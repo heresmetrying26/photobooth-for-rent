@@ -4,6 +4,10 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-11-29 — Android 1.2.41: USB & IPP report diagnostics
+- **`usbProbe()` / `usbProbeDevice()` (`NetPrintBridge.kt`):** report now adds `Recognised as` (hardcoded `EpsonLModels` vs generic ESC/P-R), print-interface endpoint list (addr/dir/maxPacket), `Printer port status` (USB printer-class GET_PORT_STATUS: bit5 paper empty/mismatch, bit4 selected, bit3 error), selected USB transport (END4 plain bulk vs CBT), `Recent USB print attempts` ring buffer (14 entries: job start with size/dpi/borderless/rhv2/quality/media, transport chosen, OK bytes+ms or FAILED with exception + message via `usbLoggedSend`), and device model/Android version.
+- **A4 note:** Windows driver A4 captures (Draft bordered `2976x4209` area `2892x4125` +42/+42; borderless `3058x4259` -13/-41; Standard 720 dpi `5952x8418`, `6116x8518` -26/-82) are within a few px of `epsonBorderlessPaper` A4 + generic bleed constants; geometry alone is unlikely to explain a stalled A4 job (suspects: paper-size mismatch with 4R loaded, tablet RAM on a 12.5 MP page, aborted job leaving the printer mid-page).
+
 ## 2026-11-29 — Android 1.2.40: L8050 default back to dsnd (RHV2 opt-in)
 - **`l8050EscprConfig` (`NetPrintBridge.kt`):** `rhv2 = optJson.optBoolean("rhv2", false)`. 1.2.37-1.2.39 forced RHV2 (`bsnd`) for every L8050 job; on the client's unit (VID 04b8 PID 1331, END4 raw USB) jobs stalled and the app errored after ~3 min, whereas the dsnd job (post rainbow-fix `917036fe`, 2026-11-24) had printed on that same unit. The 2x6->4x6 sheet fix, PID `0x1331`, CBT/END4 handling and driver-matched RHV2 header stay in the code for opt-in testing.
 

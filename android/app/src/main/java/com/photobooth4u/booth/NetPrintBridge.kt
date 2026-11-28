@@ -343,6 +343,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         for (d in devs) {
             sb.append(usbProbeDevice(d)).append("\n")
         }
+        sb.append(usbJobLogText())
+        sb.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append(" (Android ").append(Build.VERSION.RELEASE).append(")\n")
         sb.append("App: ").append(ver)
         return sb.toString()
     }
@@ -373,6 +375,56 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 else "NO — only legacy USB interface; use Wi-Fi / Wi-Fi Direct or Android print screen"
             ).append("\n")
             if (!devId.isNullOrBlank()) append("IEEE-1284 ID: ").append(devId.take(300)).append("\n")
+            val model = try { EpsonLModels.match(d) } catch (_: Exception) { null }
+            if (d.vendorId == EpsonLModels.VENDOR_ID) append("Recognised as: ").append(if (model != null) "Epson $model (hardcoded L-series path)" else "generic Epson ESC/P-R path (NOT the hardcoded L8050 path)").append("\n")
+            val ri = usbRawIface(d)
+            if (ri != null) {
+                append("Print interface: #").append(ri.id).append(" endpoints: ").append((0 until ri.endpointCount).joinToString(", ") { k ->
+                    val e = ri.getEndpoint(k); "0x%02x %s max=%d".format(e.address, if (e.direction == UsbConstants.USB_DIR_IN) "IN" else "OUT", e.maxPacketSize)
+                }).append("\n")
+            }
+            if (perm) append("Printer port status: ").append(usbPortStatus(d)).append("\n")
+            append("USB transport: ").append(if (usbEpsonHasEnd4(devId)) "plain bulk (printer lists END4)" else if (devId.isNullOrBlank() || Regex("CMD:[^;]*\\bD4[A-Z0-9]*\\b", RegexOption.IGNORE_CASE).containsMatchIn(devId)) "IEEE-1284.4 CBT, falls back to plain bulk" else "plain bulk").append("\n")
+        }
+    }
+
+    private val usbJobLog = java.util.ArrayDeque<String>()
+    private fun usbLog(msg: String) {
+        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        synchronized(usbJobLog) { usbJobLog.addLast("$t $msg"); while (usbJobLog.size > 14) usbJobLog.removeFirst() }
+    }
+    private fun usbJobLogText(): String = synchronized(usbJobLog) {
+        if (usbJobLog.isEmpty()) "Recent USB print attempts: none since the app opened\n"
+        else "Recent USB print attempts (newest last):\n  " + usbJobLog.joinToString("\n  ") + "\n"
+    }
+
+    /** USB printer-class GET_PORT_STATUS: bit5 paper empty, bit4 selected, bit3 no-error. */
+    private fun usbPortStatus(d: UsbDevice): String {
+        val iface = usbRawIface(d) ?: return "n/a (no printer-class interface)"
+        val conn = try { usb?.openDevice(d) } catch (_: Exception) { null } ?: return "could not open the device"
+        return try {
+            val b = ByteArray(1)
+            val n = conn.controlTransfer(0xA1, 1, 0, iface.id, b, 1, 800)
+            if (n < 1) "no answer (control transfer returned $n)" else {
+                val v = b[0].toInt() and 0xFF
+                "0x%02x (%s, %s, %s)".format(v,
+                    if ((v and 0x20) != 0) "PAPER EMPTY or paper size mismatch" else "paper ok",
+                    if ((v and 0x10) != 0) "selected" else "NOT selected",
+                    if ((v and 0x08) != 0) "no error" else "ERROR flagged")
+            }
+        } catch (ex: Exception) { "failed: ${ex.message}" } finally { try { conn.close() } catch (_: Exception) {} }
+    }
+
+    /** Sends one ESC/P-R job over USB and records the result (bytes, time, error) in the USB report. */
+    private fun usbLoggedSend(tag: String, d: UsbDevice, id: String, stream: ((ByteArray, Int) -> Unit) -> Unit) {
+        val t0 = System.currentTimeMillis()
+        var bytes = 0L
+        try {
+            usbSendEscprStream(d, id) { w -> stream { b, n -> bytes += n; w(b, n) } }
+            usbLog("$tag OK: $bytes bytes in ${System.currentTimeMillis() - t0} ms")
+        } catch (ex: Exception) {
+            usbLog("$tag FAILED after $bytes bytes, ${System.currentTimeMillis() - t0} ms: ${ex.javaClass.simpleName}: ${ex.message}")
+            throw ex
         }
     }
 
@@ -2283,6 +2335,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
 
                 val copyCount = copies.coerceIn(1, 20)
                 val arr = JSONArray(pagesJson)
+                val jobTag = "$model ${Math.round(widthMm)}x${Math.round(heightMm)}mm" + (l8050Cfg?.let { " dpi=${it.dpi} bl=${it.borderless} rhv2=${it.rhv2} q=${it.qualityCode} media=0x" + Integer.toHexString(it.mediaCode) } ?: "")
+                usbLog("job start: $jobTag pages=${arr.length()} copies=$copyCount")
                 for (i in 0 until arr.length()) {
                     val jpeg = decode(arr.getString(i))
                     val bmp  = android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
@@ -2291,11 +2345,11 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                         for (c in 0 until copyCount) {
                             when {
                                 l8050Cfg != null ->
-                                    usbSendEscprStream(d, id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
+                                    usbLoggedSend(jobTag, d, id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
                                 l3210Cfg != null ->
-                                    usbSendEscprStream(d, id) { writeChunk -> EpsonL3210RasterJob.stream(bmp, widthMm, heightMm, l3210Cfg, writeChunk) }
+                                    usbLoggedSend(jobTag, d, id) { writeChunk -> EpsonL3210RasterJob.stream(bmp, widthMm, heightMm, l3210Cfg, writeChunk) }
                                 escprCfg != null ->
-                                    usbSendEscprStream(d, id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, escprCfg, writeChunk) }
+                                    usbLoggedSend(jobTag, d, id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, escprCfg, writeChunk) }
                             }
                         }
                     } finally {
@@ -2305,6 +2359,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 r.put("ok", true)
             } catch (ex: Exception) {
                 Log.w(TAG, "printEpsonL failed", ex)
+                usbLog("printEpsonL error: ${ex.javaClass.simpleName}: ${ex.message}")
                 r.put("ok", false).put("error", ex.message ?: "Couldn't print to Epson L-series printer.")
             }
             deliver(r)
@@ -2606,12 +2661,15 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             end4 to d4
         }
         if (hasEnd4 || !hasD4) {
+            usbLog("transport: plain bulk (END4=$hasEnd4, D4=$hasD4)")
             usbRawStream(id, stream)
             return
         }
+        usbLog("transport: IEEE-1284.4 CBT")
         try {
             usbCbtStream(id, stream)
         } catch (ex: CbtUnavailableException) {
+            usbLog("CBT unavailable (${ex.message}); fell back to plain bulk")
             Log.w(TAG, "CBT handshake unavailable ($id): ${ex.message}; falling back to raw bulk")
             usbRawStream(id, stream)
         }

@@ -17233,6 +17233,191 @@
       display: block;
     }
 
+    /* ---- Welcome branding (Style & media + Button & text) clean spacing & responsive chips ---- */
+    #brandSection,
+    #welcomeOpts,
+    #brandSection .w7-pane,
+    #brandSection .fb-card,
+    #welcomeCardOptions {
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+
+    #brandSection .w7-pane .fb-card {
+      margin-top: 12px;
+      padding: 14px 15px;
+      border-radius: 14px;
+    }
+
+    #brandSection .w7-pane > .fb-card:first-child {
+      margin-top: 0;
+    }
+
+    #brandSection .fb-card > .sub-label {
+      margin: 0 0 8px;
+      color: var(--ink);
+      font-size: 13px;
+    }
+
+    #brandSection .fb-card .panel-hint {
+      margin: 8px 0 0;
+      line-height: 1.48;
+    }
+
+    #brandSection .chip-row {
+      gap: 8px;
+    }
+
+    #brandSection .chip {
+      min-height: 40px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.25;
+      overflow-wrap: break-word;
+      word-break: normal;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 7px;
+      min-width: 0;
+      box-sizing: border-box;
+    }
+
+    #brandSection .chip > i,
+    #brandSection .chip > span {
+      flex: 0 0 auto;
+      flex-shrink: 0;
+    }
+
+    #attractModeChips,
+    #welcomeCardShapeChips,
+    #welcomeStepStyleChips,
+    #welcomeBtnStyleChips {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    #welcomeSampleChips,
+    #welcomeSampleLayoutChips,
+    #welcomeBtnPosChips {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #welcomeCardBgChips {
+      grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+    }
+
+    #welcomeCardFontColorChips {
+      grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+    }
+
+    #welcomeDecoStyleChips {
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    }
+
+    #welcomePaletteChips {
+      grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+    }
+
+    #welcomeBtnColorChips {
+      grid-template-columns: repeat(auto-fit, minmax(106px, 1fr));
+    }
+
+    #welcomeCardBgChips .chip,
+    #welcomeCardFontColorChips .chip,
+    #welcomeDecoStyleChips .chip,
+    #welcomePaletteChips .chip,
+    #welcomeBtnColorChips .chip {
+      justify-content: flex-start;
+      text-align: left;
+      padding: 8px 11px;
+    }
+
+    #brandSection .w-color-custom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+    }
+
+    #brandSection .w-color-custom input[type="color"] {
+      width: 40px;
+      height: 30px;
+      padding: 2px;
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      cursor: pointer;
+      background: #fff;
+      flex: 0 0 auto;
+    }
+
+    #brandSection .w-media-upload-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    #brandSection .w-media-upload-grid .upload-btn {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+
+    #welcomeSampleLayoutBox {
+      margin-top: 12px !important;
+      padding-top: 12px !important;
+      border-top: 1px solid var(--line);
+    }
+
+    #attractPosterRow .fb-card {
+      background: var(--panel-2);
+      border-width: 1px;
+      padding: 10px 12px;
+    }
+
+    @media (max-width: 480px) {
+      #brandSection .w7-pane .fb-card {
+        padding: 12px;
+      }
+
+      #brandSection .chip {
+        font-size: 12.5px;
+        padding: 7px 9px;
+        min-height: 38px;
+      }
+
+      #welcomeCardShapeChips,
+      #welcomeStepStyleChips,
+      #welcomeBtnStyleChips {
+        grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+      }
+
+      #welcomeDecoStyleChips,
+      #welcomePaletteChips {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      #brandSection .w-media-upload-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .wpv-toolbar {
+        gap: 5px;
+      }
+
+      .wpv-pill {
+        padding: 3px 8px;
+        font-size: 11px;
+        min-height: 26px;
+      }
+    }
+
     /* ---- Bottom bar (Setup) ---- */
     .start-bar {
       background: rgba(255, 255, 255, .94);
@@ -26809,132 +26994,119 @@
             </div>
 
             <div class="w7-pane on" data-w7="style">
-              <p class="sub-label" style="margin:0 0 6px;">Welcome screen style</p>
-              <div class="chip-row" id="attractModeChips">
-                <button type="button" class="chip active" data-attract="card">Branded card</button>
-                <button type="button" class="chip" data-attract="camera">Live camera</button>
-                <button type="button" class="chip" data-attract="poster">Idle video / Poster</button>
+              <div class="fb-card" style="margin-top:0;">
+                <p class="sub-label">Welcome screen style</p>
+                <div class="chip-row" id="attractModeChips">
+                  <button type="button" class="chip active" data-attract="card">Branded card</button>
+                  <button type="button" class="chip" data-attract="camera">Live camera</button>
+                  <button type="button" class="chip" data-attract="poster">Idle video / Poster</button>
+                </div>
+                <p class="panel-hint" id="attractHint">Auto-generates a branded welcome card with
+                  your event title, date, 3-step guest instructions, and a sample photo print.</p>
               </div>
-              <p class="panel-hint" id="attractHint" style="margin:6px 0 0;">Auto-generates a branded welcome card with
-                your event title, date, 3-step guest instructions, and a sample photo print.</p>
 
               <div id="welcomeCardOptions">
-                <div id="welcomeSampleCardRow" class="fb-card" style="margin-top:10px;">
-                  <p class="sub-label" style="margin:0 0 6px;">Welcome card layout</p>
-                  <div class="chip-row" id="welcomeSampleChips"
-                    style="grid-template-columns: repeat(2, minmax(0, 1fr));">
-                    <button type="button" class="chip" data-sample="card-only">Card only (Centered aesthetic)</button>
+                <div id="welcomeSampleCardRow" class="fb-card">
+                  <p class="sub-label">Welcome card layout</p>
+                  <div class="chip-row" id="welcomeSampleChips">
+                    <button type="button" class="chip" data-sample="card-only">Card only (Centered)</button>
                     <button type="button" class="chip active" data-sample="with-strip">With layout sample</button>
                   </div>
                   <input type="checkbox" id="welcomeSampleToggle" checked style="display:none;">
-                  <p class="panel-hint" style="margin:6px 0 0;"><b>Card only:</b> clean, centered aesthetic card.
+                  <p class="panel-hint"><b>Card only:</b> clean, centered aesthetic card.
                     <b>With layout sample:</b> displays a sample print beside the card.</p>
 
-                  <div id="welcomeSampleLayoutBox"
-                    style="margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
-                    <p class="sub-label" style="margin:0 0 6px;">Sample layout beside card (independent)</p>
+                  <div id="welcomeSampleLayoutBox">
+                    <p class="sub-label" style="margin:0 0 8px;">Sample layout beside card (independent)</p>
                     <div class="chip-row" id="welcomeSampleLayoutChips">
                       <button type="button" class="chip active" data-sample-layout="strip">2×6 Photo strip</button>
                       <button type="button" class="chip" data-sample-layout="grid4">4R Grid (4 shots)</button>
                       <button type="button" class="chip" data-sample-layout="solo">Single frame</button>
                       <button type="button" class="chip" data-sample-layout="active">Match 3 Layout</button>
                     </div>
-                    <p class="panel-hint" style="margin:4px 0 0;">Choose which sample print is shown beside the welcome
+                    <p class="panel-hint">Choose which sample print is shown beside the welcome
                       card. Independent from 3 Layout.</p>
                   </div>
                 </div>
 
-                <div class="fb-card" style="margin-top:10px;">
-                  <p class="sub-label" style="margin:0 0 4px;">Welcome card headline / Event name</p>
+                <div class="fb-card">
+                  <p class="sub-label">Welcome card headline / Event name</p>
                   <input type="text" class="label-input" id="welcomeTitleInputCard" placeholder="Photobooth"
-                    maxlength="60" style="font-family:'Manrope',sans-serif; font-size:14px; margin-top:4px;">
-                  <p class="panel-hint" style="margin:4px 0 0;">Custom headline on the welcome card (independent from Design → Text).</p>
+                    maxlength="60" style="font-family:'Manrope',sans-serif; font-size:14px;">
+                  <p class="panel-hint">Custom headline on the welcome card (independent from Design → Text).</p>
                 </div>
 
-                <div class="fb-card" style="margin-top:10px;">
-                  <p class="sub-label" style="margin:0 0 6px;">Card background colour</p>
+                <div class="fb-card">
+                  <p class="sub-label">Card background colour</p>
                   <div class="chip-row" id="welcomeCardBgChips">
-                    <button type="button" class="chip active" data-card-bg="#ffffff"
-                      style="display:inline-flex; align-items:center; gap:6px;"><i
-                        style="width:12px;height:12px;border-radius:50%;background:#ffffff;border:1px solid rgba(0,0,0,.2);display:inline-block;"></i>White</button>
-                    <button type="button" class="chip" data-card-bg="#18181B"
-                      style="display:inline-flex; align-items:center; gap:6px;"><i
-                        style="width:12px;height:12px;border-radius:50%;background:#18181B;border:1px solid rgba(255,255,255,.2);display:inline-block;"></i>Jet
+                    <button type="button" class="chip active" data-card-bg="#ffffff"><i
+                        style="width:12px;height:12px;border-radius:50%;background:#ffffff;border:1px solid rgba(0,0,0,.22);display:inline-block;"></i>White</button>
+                    <button type="button" class="chip" data-card-bg="#18181B"><i
+                        style="width:12px;height:12px;border-radius:50%;background:#18181B;border:1px solid rgba(255,255,255,.22);display:inline-block;"></i>Jet
                       Black</button>
-                    <button type="button" class="chip" data-card-bg="#FFF0F5"
-                      style="display:inline-flex; align-items:center; gap:6px;"><i
-                        style="width:12px;height:12px;border-radius:50%;background:#FFF0F5;border:1px solid rgba(0,0,0,.15);display:inline-block;"></i>Blush
+                    <button type="button" class="chip" data-card-bg="#FFF0F5"><i
+                        style="width:12px;height:12px;border-radius:50%;background:#FFF0F5;border:1px solid rgba(0,0,0,.16);display:inline-block;"></i>Blush
                       Pink</button>
-                    <button type="button" class="chip" data-card-bg="#FDFBF7"
-                      style="display:inline-flex; align-items:center; gap:6px;"><i
-                        style="width:12px;height:12px;border-radius:50%;background:#FDFBF7;border:1px solid rgba(0,0,0,.15);display:inline-block;"></i>Warm
+                    <button type="button" class="chip" data-card-bg="#FDFBF7"><i
+                        style="width:12px;height:12px;border-radius:50%;background:#FDFBF7;border:1px solid rgba(0,0,0,.16);display:inline-block;"></i>Warm
                       Ivory</button>
-                    <button type="button" class="chip" data-card-bg="glass"
-                      style="display:inline-flex; align-items:center; gap:6px;"><i
+                    <button type="button" class="chip" data-card-bg="glass"><i
                         style="width:12px;height:12px;border-radius:50%;background:rgba(255,255,255,0.7);border:1px dashed #999;display:inline-block;"></i>Frosted
                       Glass</button>
                   </div>
-                  <div style="display:flex; align-items:center; gap:8px; margin-top:8px;">
-                    <span class="sub-label" style="font-size:12px; margin:0;">Custom background:</span>
-                    <input type="color" id="welcomeCardBgCustom" value="#ffffff"
-                      style="width:34px; height:28px; padding:0; border:1px solid var(--line); border-radius:6px; cursor:pointer; background:none;">
+                  <div class="w-color-custom">
+                    <span class="sub-label" style="font-size:12.5px; margin:0;">Custom background</span>
+                    <input type="color" id="welcomeCardBgCustom" value="#ffffff">
                   </div>
                 </div>
 
-                <div class="fb-card" style="margin-top:10px;">
-                  <p class="sub-label" style="margin:0 0 6px;">Card text &amp; font colour</p>
+                <div class="fb-card">
+                  <p class="sub-label">Card text &amp; font colour</p>
                   <div class="chip-row" id="welcomeCardFontColorChips">
-                    <button type="button" class="chip active" data-font-color=""
-                      style="display:inline-flex; align-items:center; gap:6px;">Auto (adaptive)</button>
-                    <button type="button" class="chip" data-font-color="#111827"
-                      style="display:inline-flex; align-items:center; gap:6px;"><i
+                    <button type="button" class="chip active" data-font-color="">Auto (adaptive)</button>
+                    <button type="button" class="chip" data-font-color="#111827"><i
                         style="width:12px;height:12px;border-radius:50%;background:#111827;display:inline-block;"></i>Jet
                       Black</button>
-                    <button type="button" class="chip" data-font-color="#FFFFFF"
-                      style="display:inline-flex; align-items:center; gap:6px;"><i
-                        style="width:12px;height:12px;border-radius:50%;background:#FFFFFF;border:1px solid rgba(0,0,0,.2);display:inline-block;"></i>Pure
+                    <button type="button" class="chip" data-font-color="#FFFFFF"><i
+                        style="width:12px;height:12px;border-radius:50%;background:#FFFFFF;border:1px solid rgba(0,0,0,.22);display:inline-block;"></i>Pure
                       White</button>
-                    <button type="button" class="chip" data-font-color="#4B5563"
-                      style="display:inline-flex; align-items:center; gap:6px;"><i
+                    <button type="button" class="chip" data-font-color="#4B5563"><i
                         style="width:12px;height:12px;border-radius:50%;background:#4B5563;display:inline-block;"></i>Slate
                       Grey</button>
-                    <button type="button" class="chip" data-font-color="#F28DA0"
-                      style="display:inline-flex; align-items:center; gap:6px;"><i
+                    <button type="button" class="chip" data-font-color="#F28DA0"><i
                         style="width:12px;height:12px;border-radius:50%;background:#F28DA0;display:inline-block;"></i>Blush
                       Pink</button>
                   </div>
-                  <div style="display:flex; align-items:center; gap:8px; margin-top:8px;">
-                    <span class="sub-label" style="font-size:12px; margin:0;">Custom font colour:</span>
-                    <input type="color" id="welcomeCardFontCustom" value="#111827"
-                      style="width:34px; height:28px; padding:0; border:1px solid var(--line); border-radius:6px; cursor:pointer; background:none;">
+                  <div class="w-color-custom">
+                    <span class="sub-label" style="font-size:12.5px; margin:0;">Custom font colour</span>
+                    <input type="color" id="welcomeCardFontCustom" value="#111827">
                   </div>
-                  <p class="panel-hint" style="margin:4px 0 0;">Sets the headline and details font colour on the card.
+                  <p class="panel-hint">Sets the headline and details font colour on the card.
                   </p>
                 </div>
 
-                <div class="fb-card" style="margin-top:10px;">
-                  <p class="sub-label" style="margin:0 0 6px;">Card shape &amp; corners</p>
+                <div class="fb-card">
+                  <p class="sub-label">Card shape &amp; corners</p>
                   <div class="chip-row" id="welcomeCardShapeChips">
                     <button type="button" class="chip active" data-radius="32">Modern Rounded (32px)</button>
-                    <button type="button" class="chip" data-radius="44">Pill / Ultra-curved (44px)</button>
+                    <button type="button" class="chip" data-radius="44">Ultra-curved (44px)</button>
                     <button type="button" class="chip" data-radius="16">Sleek Minimal (16px)</button>
                   </div>
                 </div>
 
-                <div class="fb-card" style="margin-top:10px;">
-                  <p class="sub-label" style="margin:0 0 6px;">Guest instructions look</p>
+                <div class="fb-card">
+                  <p class="sub-label">Guest instructions look</p>
                   <div class="chip-row" id="welcomeStepStyleChips">
-                    <button type="button" class="chip active" data-step-style="numbers">Numbered badges (1, 2,
-                      3)</button>
+                    <button type="button" class="chip active" data-step-style="numbers">Numbered (1, 2, 3)</button>
                     <button type="button" class="chip" data-step-style="bullets">Clean dots (&bull;)</button>
-                    <button type="button" class="chip" data-step-style="none">Minimalist (No steps)</button>
+                    <button type="button" class="chip" data-step-style="none">Minimalist (None)</button>
                   </div>
-                  <p class="panel-hint" style="margin:4px 0 0;"><b>Minimalist:</b> hides the 3 steps entirely, creating
+                  <p class="panel-hint"><b>Minimalist:</b> hides the 3 steps entirely, creating
                     a clean editorial billboard with just your logo, title, and start button.</p>
                 </div>
 
-                <div class="fb-card" style="margin-top:10px;">
-                  <p class="sub-label" style="margin:0 0 6px;">Card decorations &amp; aesthetics</p>
+                <div class="fb-card">
+                  <p class="sub-label">Card decorations &amp; aesthetics</p>
                   <div class="chip-row" id="welcomeDecoStyleChips">
                     <button type="button" class="chip active" data-deco="ribbon-waves">🎀 Luxe Corner Waves</button>
                     <button type="button" class="chip" data-deco="aurora-sparkles">✨ Aura &amp; Sparkles</button>
@@ -26944,64 +27116,57 @@
                     <button type="button" class="chip" data-deco="theatre-curtains">🎭 Stage Curtains</button>
                     <button type="button" class="chip" data-deco="none">◽ Minimalist (None)</button>
                   </div>
-                  <p class="panel-hint" style="margin:4px 0 0;"><b>Luxe Corner Waves:</b> sweeping designer corner
+                  <p class="panel-hint"><b>Luxe Corner Waves:</b> sweeping designer corner
                     ribbons with gold star sparkles and title swoosh (client favorite). <b>Aura &amp; Sparkles:</b>
                     dreamy glowing pastel gradient with twinkle stars.</p>
                 </div>
 
-                <div class="fb-card" style="margin-top:10px;">
-                  <p class="sub-label" style="margin:0 0 6px;">Color palette combinations</p>
+                <div class="fb-card">
+                  <p class="sub-label">Color palette combinations</p>
                   <div class="chip-row" id="welcomePaletteChips">
-                    <button type="button" class="chip active" data-palette="charm-pink"
-                      style="display:inline-flex; align-items:center; gap:6px;">
+                    <button type="button" class="chip active" data-palette="charm-pink">
                       <span
                         style="display:inline-flex; width:16px; height:16px; border-radius:50%; overflow:hidden; border:1px solid rgba(0,0,0,.15);"><i
                           style="width:50%; background:#1C233C; display:inline-block;"></i><i
                           style="width:50%; background:#F28DA0; display:inline-block;"></i></span>
                       Charm Blush &amp; Navy
                     </button>
-                    <button type="button" class="chip" data-palette="sweet-berry"
-                      style="display:inline-flex; align-items:center; gap:6px;">
+                    <button type="button" class="chip" data-palette="sweet-berry">
                       <span
                         style="display:inline-flex; width:16px; height:16px; border-radius:50%; overflow:hidden; border:1px solid rgba(0,0,0,.15);"><i
                           style="width:50%; background:#FFF0F5; display:inline-block;"></i><i
                           style="width:50%; background:#E11D48; display:inline-block;"></i></span>
                       Sweet Berry
                     </button>
-                    <button type="button" class="chip" data-palette="matcha"
-                      style="display:inline-flex; align-items:center; gap:6px;">
+                    <button type="button" class="chip" data-palette="matcha">
                       <span
                         style="display:inline-flex; width:16px; height:16px; border-radius:50%; overflow:hidden; border:1px solid rgba(0,0,0,.15);"><i
                           style="width:50%; background:#FAF8F5; display:inline-block;"></i><i
                           style="width:50%; background:#4A7C59; display:inline-block;"></i></span>
                       Matcha &amp; Cream
                     </button>
-                    <button type="button" class="chip" data-palette="midnight-gold"
-                      style="display:inline-flex; align-items:center; gap:6px;">
+                    <button type="button" class="chip" data-palette="midnight-gold">
                       <span
                         style="display:inline-flex; width:16px; height:16px; border-radius:50%; overflow:hidden; border:1px solid rgba(255,255,255,.2);"><i
                           style="width:50%; background:#18181B; display:inline-block;"></i><i
                           style="width:50%; background:#D4AF37; display:inline-block;"></i></span>
                       Midnight Gold
                     </button>
-                    <button type="button" class="chip" data-palette="lilac"
-                      style="display:inline-flex; align-items:center; gap:6px;">
+                    <button type="button" class="chip" data-palette="lilac">
                       <span
                         style="display:inline-flex; width:16px; height:16px; border-radius:50%; overflow:hidden; border:1px solid rgba(0,0,0,.15);"><i
                           style="width:50%; background:#FAF5FF; display:inline-block;"></i><i
                           style="width:50%; background:#9333EA; display:inline-block;"></i></span>
                       Lilac Dream
                     </button>
-                    <button type="button" class="chip" data-palette="peach"
-                      style="display:inline-flex; align-items:center; gap:6px;">
+                    <button type="button" class="chip" data-palette="peach">
                       <span
                         style="display:inline-flex; width:16px; height:16px; border-radius:50%; overflow:hidden; border:1px solid rgba(0,0,0,.15);"><i
                           style="width:50%; background:#FFF7ED; display:inline-block;"></i><i
                           style="width:50%; background:#F97316; display:inline-block;"></i></span>
                       Peach Sunset
                     </button>
-                    <button type="button" class="chip" data-palette="monochrome"
-                      style="display:inline-flex; align-items:center; gap:6px;">
+                    <button type="button" class="chip" data-palette="monochrome">
                       <span
                         style="display:inline-flex; width:16px; height:16px; border-radius:50%; overflow:hidden; border:1px solid rgba(0,0,0,.15);"><i
                           style="width:50%; background:#FFFFFF; display:inline-block;"></i><i
@@ -27009,27 +27174,26 @@
                       Studio Monochrome
                     </button>
                   </div>
-                  <p class="panel-hint" style="margin:4px 0 0;">One-click color harmonies setting matching card
+                  <p class="panel-hint">One-click color harmonies setting matching card
                     background, text, button, and decorative accents.</p>
                 </div>
               </div>
 
-              <div id="attractPosterRow" style="display:none; margin-top:12px;">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
-                  <p class="sub-label" style="margin:0;">Idle video / Poster slides</p>
+              <div id="attractPosterRow" class="fb-card" style="display:none;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+                  <p class="sub-label" style="margin:0; color:var(--ink); font-size:13px;">Idle video / Poster slides</p>
                   <span id="playlistCountBadge" class="chip"
-                    style="font-size:11px; padding:2px 8px; display:none; background:var(--panel-2);"></span>
+                    style="font-size:11px; min-height:0; padding:3px 9px; display:none; background:var(--panel-2);"></span>
                 </div>
 
                 <!-- Playlist slides grid / reel -->
                 <div id="attractPlaylistGrid" style="display:none; flex-direction:column; gap:6px; margin-bottom:10px;">
                 </div>
 
-                <div class="bg-row" style="flex-wrap:wrap; gap:8px;">
-                  <label class="upload-btn" for="attractVideoInput"
-                    style="display:inline-flex; align-items:center; gap:6px;">
+                <div class="w-media-upload-grid">
+                  <label class="upload-btn" for="attractVideoInput">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                      stroke-linejoin="round" style="width:16px;height:16px;">
+                      stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0;">
                       <path d="m22 8-6 4 6 4V8Z" />
                       <rect width="14" height="12" x="2" y="6" rx="2" />
                     </svg>
@@ -27038,10 +27202,9 @@
                   <input type="file" id="attractVideoInput"
                     accept="video/mp4,video/quicktime,video/webm,video/*,.mp4,.mov,.m4v,.webm" multiple>
 
-                  <label class="upload-btn" for="attractPosterInput"
-                    style="display:inline-flex; align-items:center; gap:6px;">
+                  <label class="upload-btn" for="attractPosterInput">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                      style="width:16px;height:16px;">
+                      style="width:16px;height:16px;flex-shrink:0;">
                       <path d="M12 5v14M5 12h14" />
                     </svg>
                     <span>Add poster / GIF</span>
@@ -27049,7 +27212,7 @@
                   <input type="file" id="attractPosterInput"
                     accept="image/*,video/mp4,video/quicktime,video/webm,video/*" multiple>
                 </div>
-                <button class="remove-link" id="attractPlaylistClearAll" style="display:none; margin-top:6px;">Clear all
+                <button class="remove-link" id="attractPlaylistClearAll" style="display:none; margin-top:8px;">Clear all
                   slides</button>
 
                 <div id="attractVideoSoundRow" class="fb-card" style="margin-top:10px;">
@@ -27062,7 +27225,7 @@
                     a guest starts a session.</p>
                 </div>
 
-                <div class="fb-row" style="margin-top:10px;"><span class="lbl">Media fit</span>
+                <div class="fb-row" style="margin-top:12px;"><span class="lbl">Media fit</span>
                   <select id="attractPosterFit" class="cam-select">
                     <option value="cover">Fill screen (crop edges to fit)</option>
                     <option value="contain">Show whole media (keeps shape)</option>
@@ -27070,7 +27233,7 @@
                   </select>
                 </div>
 
-                <div class="fb-row" id="attractSlideDurationRow" style="margin-top:8px; display:none;">
+                <div class="fb-row" id="attractSlideDurationRow" style="margin-top:10px; display:none;">
                   <span class="lbl">Image slide duration</span>
                   <select id="attractSlideDuration" class="mini-select">
                     <option value="4">4 seconds</option>
@@ -27081,7 +27244,7 @@
                   </select>
                 </div>
 
-                <p class="panel-hint" id="attractPosterHint" style="margin:6px 0 0;">Upload an MP4, MOV, or WebM video
+                <p class="panel-hint" id="attractPosterHint">Upload an MP4, MOV, or WebM video
                   (up to 50 MB) to loop continuously while nobody is using the booth, or mix multiple videos and posters
                   for a rotating sponsor loop. Videos are stored locally on this device so they play offline on iPad,
                   Android, and Desktop.</p>
@@ -60262,6 +60425,9 @@ function renderTabletBridgeSetup(info) {
       var welcomeCardX = null, welcomeCardY = null, welcomeCardScale = 1;
       var welcomeSampleX = null, welcomeSampleY = null, welcomeSampleScale = 1;
       var welcomeCardRect = null, welcomeSampleRect = null;
+      var welcomeAutoSpacePending = true;   // Auto-space ON by default when app opens / setup loads / orientation flips
+      var _welcomeAutoSpaceRunning = false;
+      var _welcomeLastLand = null;
       var _wpvSampleCache = null;
       // Renter's own logos (Setup 5): c = corner of the guest screen, w = on the welcome picture.
       // x, y = centre as a share of the screen (c) or of the welcome picture (w); s = logo height as a
@@ -76984,8 +77150,8 @@ function renderTabletBridgeSetup(info) {
           return {
             bh: diam + 14,
             bw: innerW,
-            padTop: land ? 32 : 20,
-            padBottom: land ? 40 : 24,
+            padTop: land ? 34 : 28,
+            padBottom: land ? 44 : 34,
             rows: 1,
             diam: diam,
             gap: gap,
@@ -76996,8 +77162,8 @@ function renderTabletBridgeSetup(info) {
           return {
             bh: land ? 92 : 78,
             bw: innerW,
-            padTop: land ? 36 : 22,
-            padBottom: land ? 44 : 24,
+            padTop: land ? 38 : 30,
+            padBottom: land ? 48 : 38,
             rows: 1,
             isIcon: false
           };
@@ -77009,8 +77175,8 @@ function renderTabletBridgeSetup(info) {
         return {
           bh: h1 + rGap + h2,
           bw: innerW,
-          padTop: land ? 30 : 20,
-          padBottom: land ? 38 : 22,
+          padTop: land ? 34 : 26,
+          padBottom: land ? 44 : 34,
           rows: 2,
           h1: h1,
           h2: h2,
@@ -77753,7 +77919,9 @@ function renderTabletBridgeSetup(info) {
       if (welcomeSampleChips) {
         welcomeSampleChips.addEventListener('click', function (e) {
           var b = e.target.closest('[data-sample]'); if (!b) return;
-          setWelcomeSampleUI(b.dataset.sample === 'with-strip');
+          var wantSample = b.dataset.sample === 'with-strip';
+          setWelcomeSampleUI(wantSample);
+          if (wantSample) welcomeAutoSpacePending = true;
           scheduleWelcomeRender();
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
@@ -77763,6 +77931,7 @@ function renderTabletBridgeSetup(info) {
         welcomeSampleLayoutChips.addEventListener('click', function (e) {
           var b = e.target.closest('[data-sample-layout]'); if (!b) return;
           setWelcomeSampleLayoutUI(b.dataset.sampleLayout);
+          welcomeAutoSpacePending = true;
           scheduleWelcomeRender();
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
@@ -77842,6 +78011,7 @@ function renderTabletBridgeSetup(info) {
       if (welcomeSampleToggle) {
         welcomeSampleToggle.addEventListener('change', function () {
           setWelcomeSampleUI(welcomeSampleToggle.checked);
+          if (welcomeSampleToggle.checked) welcomeAutoSpacePending = true;
           scheduleWelcomeRender();
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
@@ -79373,32 +79543,190 @@ function renderTabletBridgeSetup(info) {
             ? (welcomeBtnStyle === 'pill' ? (land ? W * 0.26 : W * 0.28) : (land ? W * 0.18 : W * 0.20))
             : 0;
           var usableW = W - rightReserve;
+          var hasTitleFlourish = (welcomeDecoStyle === 'ribbon-waves' || welcomeDecoStyle === 'scrapbook-doodle');
+          var measureTextBox = function (text, fontSize) {
+            var m = ctx.measureText(text || 'Mg');
+            var asc = (typeof m.actualBoundingBoxAscent === 'number' && m.actualBoundingBoxAscent > 0)
+              ? m.actualBoundingBoxAscent
+              : fontSize * 0.74;
+            var desc = (typeof m.actualBoundingBoxDescent === 'number' && m.actualBoundingBoxDescent >= 0)
+              ? m.actualBoundingBoxDescent
+              : fontSize * 0.16;
+            asc = Math.max(fontSize * 0.52, Math.min(fontSize * 1.05, asc));
+            desc = Math.max(fontSize * 0.02, Math.min(fontSize * 0.45, desc));
+            return { asc: Math.ceil(asc), desc: Math.ceil(desc) };
+          };
+          var fitWeightedFont = function (text, weight, family, start, maxW, min) {
+            var size = start;
+            var prefix = weight ? (weight + ' ') : '';
+            ctx.font = prefix + size + 'px ' + family;
+            while (size > min && ctx.measureText(text).width > maxW) {
+              size -= 2;
+              ctx.font = prefix + size + 'px ' + family;
+            }
+            return size;
+          };
+          // Single source of truth for welcome card height + inner typography spacing (portrait & landscape).
+          var measureCardLayout = function (cw, slotH, vSc) {
+            var s = vSc || 1;
+            var padX = Math.max(28, Math.round((land ? 48 : 44) * s));
+            var maxTextW = Math.max(180, cw - padX * 2);
+            var padTop = Math.max(24, Math.round((land ? 54 : 44) * s));
+            var padBotNoBtn = Math.max(24, Math.round((land ? 54 : 40) * s));
+            var y = padTop + slotH;
+
+            var greetFs = 0, greetY = 0;
+            if (hasGreeting) {
+              var greetTxt = cardGreeting.trim();
+              var greetStart = Math.max(17, Math.round((land ? 30 : 24) * s));
+              greetFs = fitWeightedFont(greetTxt, '700', 'Manrope, sans-serif', greetStart, maxTextW, 13);
+              ctx.font = '700 ' + greetFs + 'px Manrope, sans-serif';
+              var gM = measureTextBox(greetTxt, greetFs);
+              greetY = y + gM.asc;
+              y = greetY + gM.desc + Math.max(12, Math.round((land ? 20 : 18) * s));
+            }
+
+            var titleStart = Math.max(44, Math.round((land ? 92 : 76) * s));
+            var titleFs = fitFont(ctx, cardTitle, cardFont, titleStart, maxTextW, 28);
+            ctx.font = fontString(cardFont, titleFs);
+            var tM = measureTextBox(cardTitle, titleFs);
+            var titleY = y + tM.asc;
+            y = titleY + tM.desc;
+
+            var flourishY = 0;
+            if (hasTitleFlourish) {
+              flourishY = y + Math.max(8, Math.round((land ? 12 : 10) * s));
+              y = flourishY + Math.max(10, Math.round((land ? 14 : 12) * s));
+            }
+
+            var subFs = 0, subY = 0;
+            if (cardSub) {
+              y += Math.max(10, Math.round((land ? (hasTitleFlourish ? 14 : 22) : (hasTitleFlourish ? 12 : 18)) * s));
+              var subStart = Math.max(18, Math.round((land ? 36 : 28) * s));
+              subFs = fitFont(ctx, cardSub, cardSubFont, subStart, maxTextW, 16);
+              ctx.font = fontString(cardSubFont, subFs);
+              var sM = measureTextBox(cardSub, subFs);
+              subY = y + sM.asc;
+              y = subY + sM.desc;
+            }
+
+            var stepsMeta = null;
+            if (showSteps && steps.length) {
+              y += Math.max(20, Math.round((land ? 42 : 34) * s));
+              var isBullets = welcomeStepStyle === 'bullets';
+              var stepFs = Math.max(17, Math.round((land ? 31 : 24) * s));
+              var r = isBullets ? (land ? 7 : 5) : Math.max(13, Math.round((land ? 22 : 16) * s));
+              var badgeGap = Math.max(10, Math.round((land ? 18 : 14) * s));
+              var badgeRoom = isBullets ? (land ? 34 : 26) : (r * 2 + badgeGap);
+              ctx.font = '700 ' + stepFs + 'px Manrope, sans-serif';
+              var widest = Math.max.apply(null, steps.map(function (t) { return ctx.measureText(t).width; }));
+              while (stepFs > 15 && (widest + badgeRoom) > maxTextW) {
+                stepFs -= 2;
+                ctx.font = '700 ' + stepFs + 'px Manrope, sans-serif';
+                widest = Math.max.apply(null, steps.map(function (t) { return ctx.measureText(t).width; }));
+              }
+              var stM = measureTextBox('Ag', stepFs);
+              var stepH = Math.max(38, Math.round((land ? 66 : 52) * s));
+              if (!isBullets) stepH = Math.max(stepH, r * 2 + Math.max(12, Math.round((land ? 18 : 16) * s)));
+              var firstAsc = isBullets ? stM.asc : Math.max(stM.asc, Math.round(stM.asc * 0.5 + r));
+              var lastDesc = isBullets ? stM.desc : Math.max(stM.desc, Math.round(r - stM.asc * 0.5));
+              var firstStepY = y + firstAsc;
+              var numFs = Math.max(14, Math.round((land ? 24 : 18) * s));
+              ctx.font = '800 ' + numFs + 'px Manrope, sans-serif';
+              var numM = measureTextBox('2', numFs);
+              y = firstStepY + (steps.length - 1) * stepH + lastDesc;
+              stepsMeta = {
+                isBullets: isBullets,
+                stepFs: stepFs,
+                r: r,
+                badgeGap: badgeGap,
+                badgeRoom: badgeRoom,
+                widest: widest,
+                stepH: stepH,
+                firstStepY: firstStepY,
+                textAsc: stM.asc,
+                numFs: numFs,
+                numAsc: numM.asc
+              };
+            }
+
+            var contentBottomOffset = y;
+            var bm = cardHasBottomBtn
+              ? computeWelcomeCardBtnMetrics(cw, land, welcomeBtnStyle, cardItemsN)
+              : { bh: 0, bw: 0, padTop: 0, padBottom: padBotNoBtn, rows: 0 };
+            var slotPadTop = cardHasBottomBtn ? Math.max(16, Math.round((bm.padTop || (land ? 38 : 30)) * s)) : 0;
+            var slotPadBot = cardHasBottomBtn ? Math.max(20, Math.round((bm.padBottom || (land ? 48 : 38)) * s)) : padBotNoBtn;
+            var bh = cardHasBottomBtn ? Math.max(48, Math.round((bm.bh || (land ? 92 : 78)) * s)) : 0;
+            var btnTopOffset = contentBottomOffset + slotPadTop;
+            var ch = cardHasBottomBtn ? (btnTopOffset + bh + slotPadBot) : (contentBottomOffset + padBotNoBtn);
+
+            return {
+              ch: ch,
+              padX: padX,
+              padY: padTop,
+              slot: slotH,
+              vScale: s,
+              greetFs: greetFs,
+              greetY: greetY,
+              titleFs: titleFs,
+              titleY: titleY,
+              flourishY: flourishY,
+              subFs: subFs,
+              subY: subY,
+              steps: stepsMeta,
+              contentBottomOffset: contentBottomOffset,
+              btnM: bm,
+              slotPadTop: slotPadTop,
+              slotPadBot: slotPadBot,
+              bh: bh,
+              btnTopOffset: btnTopOffset
+            };
+          };
           var cardBox = function (slotH) {
             if (land) {
               var cwL = showSample ? Math.min(usableW * 0.45, 720) : Math.min(usableW * 0.68, 760);
-              var btnML = cardHasBottomBtn ? computeWelcomeCardBtnMetrics(cwL, true, welcomeBtnStyle, cardItemsN) : { bh: 0, bw: 0, padTop: 0, padBottom: 56, rows: 0 };
-              var padYL = 58;
-              var greetHL = hasGreeting ? 110 : 30;
-              var subHL = cardSub ? 54 : 0;
-              var stepHL = 64;
-              var stepsHL = (showSteps && steps.length) ? (40 + 50 + (steps.length - 1) * stepHL + 18) : 16;
-              var chL = padYL + 16 + slotH + greetHL + subHL + stepsHL + (cardHasBottomBtn ? (btnML.padTop + btnML.bh + btnML.padBottom) : 56);
+              var layL = measureCardLayout(cwL, slotH, 1);
+              var maxLandH = Math.round(H * 0.88);
+              if (layL.ch > maxLandH) {
+                var lScale = Math.max(0.62, maxLandH / layL.ch);
+                layL = measureCardLayout(cwL, Math.round(slotH * lScale), lScale);
+              }
+              var chL = layL.ch;
               if (showSample) {
-                var area = { x: usableW * 0.04, y: H * 0.08, w: usableW * 0.38, h: H * 0.84 };
+                var maxSwL = usableW * 0.38, maxShL = H * 0.82;
                 var pw = 0, ph = 0;
                 if (sample && sample.width) {
-                  var k = Math.min(area.w / sample.width, area.h / sample.height);
+                  var k = Math.min(maxSwL / sample.width, maxShL / sample.height);
                   pw = sample.width * k; ph = sample.height * k;
                 }
-                var sampleRightEdge = (pw > 0) ? (area.x + area.w / 2 + pw / 2) : (area.x + area.w);
-                var cx = Math.min(usableW - cwL - usableW * 0.03, Math.max(usableW * 0.50, sampleRightEdge + usableW * 0.055));
-                var cy = (H - chL) / 2;
-                return { ch: chL, cw: cwL, cx: cx, cy: cy, slot: slotH, stepH: stepHL, titleSize: 96, padY: padYL, vScale: 1, btnM: btnML, pw: pw, ph: ph, sampleX: area.x + area.w / 2, sampleY: area.y + area.h / 2 };
+                if (pw > 0) {
+                  // Center the [Sample + visual gap + Card] pair symmetrically inside usableW.
+                  var rotPad = Math.ceil(ph * 0.052);
+                  var decoShadowX = welcomeDecoStyle === 'pop-retro' ? 14 : 0;
+                  var pairGap = Math.round(Math.max(44, Math.min(82, usableW * 0.048)));
+                  var maxGroupW = usableW * 0.92;
+                  var groupW = pw + rotPad + pairGap + cwL + decoShadowX;
+                  if (groupW > maxGroupW) {
+                    var availSampleW = Math.max(180, maxGroupW - rotPad - pairGap - cwL - decoShadowX);
+                    var sk = Math.min(1, availSampleW / pw);
+                    pw = Math.round(pw * sk);
+                    ph = Math.round(ph * sk);
+                    rotPad = Math.ceil(ph * 0.052);
+                    groupW = pw + rotPad + pairGap + cwL + decoShadowX;
+                  }
+                  var startX = Math.max(usableW * 0.04, (usableW - groupW) / 2);
+                  var sampleX = startX + pw / 2;
+                  var cx = startX + pw + rotPad + pairGap;
+                  var cy = (H - chL) / 2;
+                  return { ch: chL, cw: cwL, cx: cx, cy: cy, slot: layL.slot, stepH: layL.steps ? layL.steps.stepH : 66, titleSize: layL.titleFs, padY: layL.padY, vScale: layL.vScale, btnM: layL.btnM, lay: layL, pw: pw, ph: ph, sampleX: sampleX, sampleY: H / 2 };
+                }
+                var cxFallback = (usableW - cwL) / 2;
+                return { ch: chL, cw: cwL, cx: cxFallback, cy: (H - chL) / 2, slot: layL.slot, stepH: layL.steps ? layL.steps.stepH : 66, titleSize: layL.titleFs, padY: layL.padY, vScale: layL.vScale, btnM: layL.btnM, lay: layL, pw: 0, ph: 0, sampleX: 0, sampleY: 0 };
               } else {
                 // Not tied to layout: perfectly centered aesthetic card
                 var cxC = (usableW - cwL) / 2;
                 var cyC = (H - chL) / 2;
-                return { ch: chL, cw: cwL, cx: cxC, cy: cyC, slot: slotH, stepH: stepHL, titleSize: 96, padY: padYL, vScale: 1, btnM: btnML, pw: 0, ph: 0, sampleX: 0, sampleY: 0 };
+                return { ch: chL, cw: cwL, cx: cxC, cy: cyC, slot: layL.slot, stepH: layL.steps ? layL.steps.stepH : 66, titleSize: layL.titleFs, padY: layL.padY, vScale: layL.vScale, btnM: layL.btnM, lay: layL, pw: 0, ph: 0, sampleX: 0, sampleY: 0 };
               }
             }
 
@@ -79409,32 +79737,25 @@ function renderTabletBridgeSetup(info) {
             var cw = Math.min(usableW * 0.88, 720);
             var cx = (usableW - cw) / 2;
             var midX = usableW / 2;
-            var btnMP = cardHasBottomBtn ? computeWelcomeCardBtnMetrics(cw, false, welcomeBtnStyle, cardItemsN) : { bh: 0, bw: 0, padTop: 0, padBottom: 32, rows: 0 };
-            var stepCount = showSteps ? steps.length : 0;
-            var stepH = 50;
-            var titleSize = 78;
-            var padY = 34;
-            var greetHP = hasGreeting ? 54 : 15;
-            var subHP = cardSub ? 40 : 0;
-            var stepsHP = stepCount > 0 ? (24 + 34 + (stepCount - 1) * stepH + 16) : 12;
-            var baseCardH = padY + 16 + slotH + greetHP + subHP + stepsHP + (cardHasBottomBtn ? (btnMP.padTop + btnMP.bh + btnMP.padBottom) : 32);
-            var ch = baseCardH;
+            var lay = measureCardLayout(cw, slotH, 1);
+            var ch = lay.ch;
             var vScale = 1;
 
             if (!showSample) {
               if (ch > safeH) {
-                vScale = safeH / ch;
-                ch = Math.round(ch * vScale);
-                slotH = Math.round(slotH * vScale);
-                padY = Math.max(18, Math.round(padY * vScale));
-                stepH = Math.max(36, Math.round(stepH * vScale));
-                titleSize = Math.max(46, Math.round(titleSize * vScale));
+                vScale = Math.max(0.55, safeH / ch);
+                lay = measureCardLayout(cw, Math.round(slotH * vScale), vScale);
+                if (lay.ch > safeH) {
+                  vScale = Math.max(0.5, vScale * (safeH / lay.ch));
+                  lay = measureCardLayout(cw, Math.round(slotH * vScale), vScale);
+                }
+                ch = lay.ch;
               }
-              var cy = Math.max(safeTop, Math.round((safeH - ch) / 2 + safeTop * 0.2));
-              return { ch: ch, cw: cw, cx: cx, cy: cy, slot: slotH, stepH: stepH, titleSize: titleSize, padY: padY, vScale: vScale, btnM: btnMP, pw: 0, ph: 0, sampleX: 0, sampleY: 0 };
+              var cy = Math.max(safeTop, Math.round(safeTop + (safeH - ch) / 2));
+              return { ch: ch, cw: cw, cx: cx, cy: cy, slot: lay.slot, stepH: lay.steps ? lay.steps.stepH : 52, titleSize: lay.titleFs, padY: lay.padY, vScale: lay.vScale, btnM: lay.btnM, lay: lay, pw: 0, ph: 0, sampleX: 0, sampleY: 0 };
             }
 
-            var maxSampleH = Math.min(500, Math.max(240, safeH - ch - 36));
+            var maxSampleH = Math.min(500, Math.max(240, safeH - ch - 44));
             var maxSampleW = Math.min(usableW * 0.74, 560);
             var pw = 0, ph = 0;
             if (sample && sample.width) {
@@ -79443,29 +79764,33 @@ function renderTabletBridgeSetup(info) {
               ph = sample.height * k;
             }
 
-            var gap = (ph > 0) ? 36 : 0;
+            var gap = (ph > 0) ? 44 : 0;
             var totalH = ph + gap + ch;
             if (totalH > safeH) {
-              var scale = safeH / totalH;
+              var scale = Math.max(0.55, safeH / totalH);
               vScale = scale;
               if (ph > 0) {
                 ph = Math.round(ph * scale);
                 pw = Math.round(pw * scale);
               }
-              ch = Math.round(ch * scale);
-              slotH = Math.round(slotH * scale);
-              padY = Math.max(18, Math.round(padY * scale));
-              stepH = Math.max(36, Math.round(stepH * scale));
-              titleSize = Math.max(46, Math.round(titleSize * scale));
               gap = Math.round(gap * scale);
+              lay = measureCardLayout(cw, Math.round(slotH * scale), scale);
+              ch = lay.ch;
               totalH = ph + gap + ch;
+              if (totalH > safeH && ph > 0) {
+                var targetPh = Math.max(160, safeH - gap - ch);
+                var pk = targetPh / ph;
+                ph = Math.round(ph * pk);
+                pw = Math.round(pw * pk);
+                totalH = ph + gap + ch;
+              }
             }
 
             var groupTop = safeTop + Math.max(0, Math.round((safeH - totalH) / 2));
             var sampleX = midX;
             var sampleY = groupTop + ph / 2;
             var cy = groupTop + (ph > 0 ? (ph + gap) : 0);
-            return { ch: ch, cw: cw, cx: cx, cy: cy, slot: slotH, stepH: stepH, titleSize: titleSize, padY: padY, vScale: vScale, btnM: btnMP, pw: pw, ph: ph, sampleX: sampleX, sampleY: sampleY };
+            return { ch: ch, cw: cw, cx: cx, cy: cy, slot: lay.slot, stepH: lay.steps ? lay.steps.stepH : 52, titleSize: lay.titleFs, padY: lay.padY, vScale: lay.vScale, btnM: lay.btnM, lay: lay, pw: pw, ph: ph, sampleX: sampleX, sampleY: sampleY };
           };
           // The renter's welcome logo gets a space at the top of the card while it sits on the card.
           var wl = brandImgFor('w'), wb = brand.w;
@@ -79531,13 +79856,14 @@ function renderTabletBridgeSetup(info) {
             ctx.strokeStyle = decoSecondary || '#F28DA0';
             ctx.lineWidth = 2.5;
             ctx.setLineDash([10, 8]);
-            roundRectPath(ctx, cx + 14, cy + 14, cw - 28, ch - 28, Math.max(12, cardRadius - 8));
+            roundRectPath(ctx, cx + 14, cy + 14, cw - 28, ch - 28, Math.max(8, cardRadius - 14));
             ctx.stroke();
             ctx.restore();
           }
           if (welcomeDecoStyle === 'scrapbook-doodle') {
             ctx.save();
-            ctx.fillStyle = 'rgba(242, 141, 160, 0.75)';
+            ctx.fillStyle = decoSecondary || '#F28DA0';
+            ctx.globalAlpha = 0.75;
             ctx.translate(cx + cw / 2, cy);
             ctx.rotate(-4 * Math.PI / 180);
             ctx.fillRect(-70, -14, 140, 28);
@@ -79546,82 +79872,84 @@ function renderTabletBridgeSetup(info) {
 
           ctx.save();
           roundRectPath(ctx, cx, cy, cw, ch, cardRadius);
-          ctx.lineWidth = isDarkCard ? 1.5 : 1.2;
-          ctx.strokeStyle = isDarkCard ? 'rgba(255,255,255,0.12)' : (isGlass ? 'rgba(255,255,255,0.45)' : 'rgba(28,26,30,0.06)');
+          ctx.lineWidth = (welcomeDecoStyle === 'pop-retro') ? 2.5 : (isDarkCard ? 1.5 : 1.2);
+          ctx.strokeStyle = (welcomeDecoStyle === 'pop-retro') ? '#18181B' : (isDarkCard ? 'rgba(255,255,255,0.12)' : (isGlass ? 'rgba(255,255,255,0.45)' : 'rgba(28,26,30,0.06)'));
           ctx.stroke();
           ctx.restore();
 
+          var lay = box.lay || measureCardLayout(cw, box.slot, vSc);
           ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-          var mid = cx + cw / 2, yy = cy + (box.padY || 34) + Math.round(16 * vSc) + box.slot;
+          var mid = cx + cw / 2;
 
-          if (hasGreeting) {
-            ctx.fillStyle = soft; ctx.font = (land ? '700 30px' : ('700 ' + Math.max(18, Math.round(24 * vSc)) + 'px')) + ' Manrope, sans-serif';
-            ctx.fillText(cardGreeting.trim(), mid, yy);
-            yy += land ? 110 : Math.round(54 * vSc);
-          } else {
-            yy += land ? 30 : Math.round(15 * vSc);
+          if (hasGreeting && lay.greetFs) {
+            ctx.fillStyle = soft;
+            ctx.font = '700 ' + lay.greetFs + 'px Manrope, sans-serif';
+            ctx.fillText(cardGreeting.trim(), mid, cy + lay.greetY);
           }
 
           ctx.fillStyle = ink;
-          var ts = fitFont(ctx, cardTitle, cardFont, box.titleSize || (land ? 96 : 78), cw - 70, 32);
-          ctx.font = fontString(cardFont, ts);
-          ctx.fillText(cardTitle, mid, yy);
-          if (welcomeDecoStyle === 'ribbon-waves' || welcomeDecoStyle === 'scrapbook-doodle') {
+          ctx.font = fontString(cardFont, lay.titleFs);
+          ctx.fillText(cardTitle, mid, cy + lay.titleY);
+          if (hasTitleFlourish && lay.flourishY) {
+            var fy = cy + lay.flourishY;
             ctx.save();
             ctx.strokeStyle = decoSecondary || '#F28DA0';
             ctx.lineWidth = Math.max(3, Math.round(W * 0.0028));
             ctx.lineCap = 'round';
             ctx.beginPath();
-            ctx.moveTo(mid - 110, yy + 14);
-            ctx.bezierCurveTo(mid - 40, yy + 26, mid + 50, yy + 16, mid + 110, yy + 18);
+            ctx.moveTo(mid - 110, fy);
+            ctx.bezierCurveTo(mid - 40, fy + 10, mid + 50, fy + 2, mid + 110, fy + 4);
             ctx.stroke();
             ctx.restore();
           }
-          if (cardSub) { yy += land ? 54 : Math.round(40 * vSc); ctx.fillStyle = soft; ctx.font = fontString(cardSubFont, land ? 38 : Math.max(20, Math.round(28 * vSc))); ctx.fillText(cardSub, mid, yy); }
+          if (cardSub && lay.subFs) {
+            ctx.fillStyle = soft;
+            ctx.font = fontString(cardSubFont, lay.subFs);
+            ctx.fillText(cardSub, mid, cy + lay.subY);
+          }
 
-          var contentBottomY = yy + Math.round(16 * vSc);
-          if (showSteps && steps.length) {
-            yy += land ? 40 : Math.round(24 * vSc);
-            var stepFs = land ? 31 : Math.max(18, Math.round(24 * vSc));
-            ctx.font = '700 ' + stepFs + 'px Manrope, sans-serif';
-            var widest = Math.max.apply(null, steps.map(function (t) { return ctx.measureText(t).width; }));
-            var badgeRoom = land ? 62 : 48;
-            while (stepFs > 16 && (widest + badgeRoom) > (cw - 64)) {
-              stepFs -= 2;
-              ctx.font = '700 ' + stepFs + 'px Manrope, sans-serif';
-              widest = Math.max.apply(null, steps.map(function (t) { return ctx.measureText(t).width; }));
-            }
-            var sx = mid - (widest + badgeRoom) / 2;
-            var stepH = box.stepH || (land ? 64 : 50);
+          if (showSteps && steps.length && lay.steps) {
+            var st = lay.steps;
+            var sx = mid - (st.widest + st.badgeRoom) / 2;
             var stepCol = welcomeBtnColor || accent || '#F28DA0';
-            var firstStepOff = land ? 50 : Math.round(34 * vSc);
+            var numInk = (typeof lumOf === 'function' && lumOf(stepCol) > 0.6) ? '#1C1A1E' : '#ffffff';
             steps.forEach(function (t, i) {
-              var sy = yy + firstStepOff + i * stepH;
-              if (welcomeStepStyle === 'bullets') {
-                var r = land ? 7 : 5;
-                ctx.fillStyle = stepCol; ctx.beginPath(); ctx.arc(sx + (land ? 14 : 10), sy - (land ? 10 : 8), r, 0, Math.PI * 2); ctx.fill();
-                ctx.textAlign = 'left'; ctx.fillStyle = ink; ctx.font = '700 ' + stepFs + 'px Manrope, sans-serif'; ctx.fillText(t, sx + (land ? 34 : 26), sy);
+              var sy = cy + st.firstStepY + i * st.stepH;
+              var rowMidY = sy - st.textAsc * 0.5;
+              if (st.isBullets) {
+                ctx.fillStyle = stepCol;
+                ctx.beginPath();
+                ctx.arc(sx + (land ? 14 : 10), rowMidY, st.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.textAlign = 'left';
+                ctx.fillStyle = ink;
+                ctx.font = '700 ' + st.stepFs + 'px Manrope, sans-serif';
+                ctx.fillText(t, sx + st.badgeRoom, sy);
               } else {
-                var r = land ? 22 : Math.max(13, Math.round(16 * vSc));
-                ctx.fillStyle = stepCol; ctx.beginPath(); ctx.arc(sx + r, sy - (r * 0.5), r, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = (typeof lumOf === 'function' && lumOf(stepCol) > 0.6) ? '#1C1A1E' : '#ffffff';
-                ctx.font = '800 ' + (land ? '24px' : Math.max(14, Math.round(18 * vSc)) + 'px') + ' Manrope, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), sx + r, sy - 2);
-                ctx.textAlign = 'left'; ctx.fillStyle = ink; ctx.font = '700 ' + stepFs + 'px Manrope, sans-serif'; ctx.fillText(t, sx + r * 2 + 14, sy);
+                ctx.fillStyle = stepCol;
+                ctx.beginPath();
+                ctx.arc(sx + st.r, rowMidY, st.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = numInk;
+                ctx.font = '800 ' + st.numFs + 'px Manrope, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(String(i + 1), sx + st.r, rowMidY + st.numAsc * 0.5);
+                ctx.textAlign = 'left';
+                ctx.fillStyle = ink;
+                ctx.font = '700 ' + st.stepFs + 'px Manrope, sans-serif';
+                ctx.fillText(t, sx + st.badgeRoom, sy);
               }
-              contentBottomY = sy + Math.round(16 * vSc);
             });
           }
           if (cardHasBottomBtn) {
-            var bm = box.btnM || computeWelcomeCardBtnMetrics(cw, land, welcomeBtnStyle, cardItemsN);
-            var slotPadTop = Math.round((bm.padTop || (land ? 30 : 18)) * vSc);
-            var slotPadBot = Math.round((bm.padBottom || (land ? 40 : 22)) * vSc);
-            var bh = Math.max(48, Math.round((bm.bh || (land ? 92 : 78)) * vSc));
-            var availBtnH = Math.max(44, (cy + ch - slotPadBot) - (contentBottomY + slotPadTop));
-            if (bh > availBtnH) bh = availBtnH;
-            ctx.font = '800 34px Manrope, sans-serif';
-            var bw = domDockOn ? (bm.bw || (cw - (land ? 64 : 44))) : Math.min(cw - 70, ctx.measureText(btnText).width + (land ? 130 : 100));
+            var bm = lay.btnM || computeWelcomeCardBtnMetrics(cw, land, welcomeBtnStyle, cardItemsN);
+            var bh = lay.bh;
+            ctx.font = '800 ' + (land ? 34 : Math.max(20, Math.round(28 * vSc))) + 'px Manrope, sans-serif';
+            var bw = domDockOn
+              ? (bm.bw || (cw - (land ? 64 : 44)))
+              : Math.min(cw - lay.padX * 2, ctx.measureText(btnText).width + (land ? 130 : 100));
             var bx = mid - bw / 2;
-            var by = Math.max(contentBottomY + slotPadTop, cy + ch - bh - slotPadBot);
+            var by = cy + lay.btnTopOffset;
             if (!domDockOn) {
               var bCol2 = welcomeBtnColor || '#F28DA0';
               ctx.save();
@@ -79631,16 +79959,47 @@ function renderTabletBridgeSetup(info) {
               ctx.restore();
               ctx.fillStyle = (typeof lumOf === 'function' && lumOf(bCol2) > 0.6) ? '#1C1A1E' : '#ffffff';
               ctx.textAlign = 'center';
-              var bs = fitFont(ctx, btnText, 'Manrope, sans-serif', land ? 34 : 28, bw - 40, 16);
+              var bs = fitWeightedFont(btnText, '800', 'Manrope, sans-serif', land ? 34 : Math.max(20, Math.round(28 * vSc)), bw - 48, 16);
               ctx.font = '800 ' + bs + 'px Manrope, sans-serif';
-              ctx.fillText(btnText, mid, by + bh / 2 + bs * 0.36);
+              ctx.fillText(btnText, mid, by + bh / 2 + bs * 0.35);
             }
             var ctaX = cardTf.centerX + (bx - baseCardMidX) * cardTf.scale;
             var ctaY = cardTf.centerY + (by - baseCardMidY) * cardTf.scale;
             localCta = { l: ctaX / W * 100, t: ctaY / H * 100, w: (bw * cardTf.scale) / W * 100, h: (bh * cardTf.scale) / H * 100, s: cardTf.scale };
           }
           ctx.restore();
-          localGeo = { W: W, H: H, mid: cardTf.centerX / W };
+          var usableRatio = usableW / Math.max(1, W);
+          localGeo = { W: W, H: H, mid: cardTf.centerX / W, usableRatio: usableRatio, land: land };
+          var nextCardRect = { x: cardTf.x / W, y: cardTf.y / H, w: cardTf.w / W, h: cardTf.h / H, cx: cardTf.centerX / W, cy: cardTf.centerY / H, s: cardTf.scale, custom: cardTf.custom };
+          var nextSampleRect = sampleTf ? { x: sampleTf.x / W, y: sampleTf.y / H, w: sampleTf.w / W, h: sampleTf.h / H, cx: sampleTf.centerX / W, cy: sampleTf.centerY / H, s: sampleTf.scale, custom: sampleTf.custom } : null;
+          // Auto-space ON by default on app open, setup load, sample toggle, or portrait/landscape flip:
+          // if the active layout would overlap or look distorted, automatically separate & center cleanly.
+          if (!previewOnly && !fastDrag && !wpvDrag && !_welcomeAutoSpaceRunning) {
+            if (_welcomeLastLand !== null && _welcomeLastLand !== land) {
+              welcomeAutoSpacePending = true;
+            }
+            _welcomeLastLand = land;
+            if (welcomeAutoSpacePending) {
+              welcomeAutoSpacePending = false;
+              var openDist = detectWelcomeDistortion(nextCardRect, nextSampleRect, land, usableRatio);
+              if (openDist && openDist.distorted) {
+                _welcomeAutoSpaceRunning = true;
+                try {
+                  autoSpaceWelcomeLayout({
+                    silent: true,
+                    skipRender: true,
+                    cardRect: nextCardRect,
+                    sampleRect: nextSampleRect,
+                    land: land,
+                    usableRatio: usableRatio
+                  });
+                  return renderWelcomeSurface(opts);
+                } finally {
+                  _welcomeAutoSpaceRunning = false;
+                }
+              }
+            }
+          }
           if (wl) {
             if (!previewOnly && !fastDrag) localBaseUrl = c.toDataURL('image/jpeg', 0.8);   // the preview in Setup drags the logo over this
             var lAuto = wb.x == null, lbh = (wb.s || BRAND_DEF_S.w) * H, lasp = wl.naturalWidth / wl.naturalHeight;
@@ -79654,8 +80013,6 @@ function renderTabletBridgeSetup(info) {
             ctx.drawImage(wl, lcx - drawW / 2, lcy - drawH / 2, drawW, drawH);
             localLogoRect = { x: lcx / W, y: lcy / H, w: drawW / W, h: drawH / H, s: (lAuto ? lbh * cardTf.scale : lbh) / H };
           }
-          var nextCardRect = { x: cardTf.x / W, y: cardTf.y / H, w: cardTf.w / W, h: cardTf.h / H, cx: cardTf.centerX / W, cy: cardTf.centerY / H, s: cardTf.scale, custom: cardTf.custom };
-          var nextSampleRect = sampleTf ? { x: sampleTf.x / W, y: sampleTf.y / H, w: sampleTf.w / W, h: sampleTf.h / H, cx: sampleTf.centerX / W, cy: sampleTf.centerY / H, s: sampleTf.scale, custom: sampleTf.custom } : null;
           if (!previewOnly && fastDrag && !ownsCanvas) {
             c.hidden = false;
             welcomeCardRect = nextCardRect;
@@ -79752,6 +80109,147 @@ function renderTabletBridgeSetup(info) {
                (a.y + tol < b.y + b.h) && (a.y + a.h - tol > b.y);
       }
 
+      // Detects overlapping, crowded, clipped, scale-squashed, or orientation-mismatched Welcome layouts.
+      function detectWelcomeDistortion(cardRect, sampleRect, isLand, usableRatio) {
+        if (!cardRect) return { distorted: false, overlapping: false, reason: '' };
+        var uR = (usableRatio > 0 && usableRatio <= 1) ? usableRatio : 1;
+        var edgeMin = 0.008;
+        var maxX = Math.max(0.5, uR) - edgeMin;
+        var hasSample = !!(sampleRect && sampleRect.w > 0 && sampleRect.h > 0);
+        var cardReqS = Number(welcomeCardScale) || 1;
+        var sampReqS = Number(welcomeSampleScale) || 1;
+
+        if (hasSample) {
+          if (wpvBoxesOverlap(cardRect, sampleRect)) {
+            return { distorted: true, overlapping: true, reason: 'overlap' };
+          }
+          // Too close / touching (shadows or pop-retro border would collide)
+          var minGap = 0.014;
+          var crowded = (cardRect.x - minGap < sampleRect.x + sampleRect.w) &&
+                        (cardRect.x + cardRect.w + minGap > sampleRect.x) &&
+                        (cardRect.y - minGap < sampleRect.y + sampleRect.h) &&
+                        (cardRect.y + cardRect.h + minGap > sampleRect.y);
+          if (crowded) {
+            return { distorted: true, overlapping: false, reason: 'crowded' };
+          }
+          if (sampleRect.x < edgeMin || sampleRect.y < edgeMin || (sampleRect.x + sampleRect.w) > maxX || (sampleRect.y + sampleRect.h) > (1 - edgeMin)) {
+            return { distorted: true, overlapping: false, reason: 'bounds' };
+          }
+          if (sampleRect.s > 0 && (sampReqS - sampleRect.s) > 0.08) {
+            return { distorted: true, overlapping: false, reason: 'scale' };
+          }
+          // Wrong layout axis for current orientation (e.g. landscape custom positions opened on portrait or vice versa)
+          if (cardRect.custom || sampleRect.custom) {
+            if (isLand && Math.abs(cardRect.cx - sampleRect.cx) < Math.min(cardRect.w, sampleRect.w) * 0.45) {
+              return { distorted: true, overlapping: false, reason: 'axis' };
+            }
+            if (!isLand && Math.abs(cardRect.cy - sampleRect.cy) < Math.min(cardRect.h, sampleRect.h) * 0.45) {
+              return { distorted: true, overlapping: false, reason: 'axis' };
+            }
+          }
+        }
+        if (cardRect.x < edgeMin || cardRect.y < edgeMin || (cardRect.x + cardRect.w) > maxX || (cardRect.y + cardRect.h) > (1 - edgeMin)) {
+          return { distorted: true, overlapping: false, reason: 'bounds' };
+        }
+        if (cardRect.s > 0 && (cardReqS - cardRect.s) > 0.08) {
+          return { distorted: true, overlapping: false, reason: 'scale' };
+        }
+        return { distorted: false, overlapping: false, reason: '' };
+      }
+
+      // Cleanly separates and centers Card (+ Sample if enabled) within the usable viewport.
+      function autoSpaceWelcomeLayout(opts) {
+        opts = opts || {};
+        var cRect = opts.cardRect || welcomeCardRect;
+        var sRect = ('sampleRect' in opts) ? opts.sampleRect : ((welcomeSampleOn !== false) ? welcomeSampleRect : null);
+        if (!cRect) return;
+        var isLand = (typeof opts.land === 'boolean') ? opts.land : (!welcomeGeo || (welcomeGeo.W >= welcomeGeo.H));
+        var uR = (opts.usableRatio > 0 && opts.usableRatio <= 1)
+          ? opts.usableRatio
+          : ((welcomeGeo && welcomeGeo.usableRatio > 0) ? welcomeGeo.usableRatio : 1);
+        var setPos = function (which, x, y) {
+          var cx = Math.max(0.02, Math.min(0.98, x));
+          var cy = Math.max(0.02, Math.min(0.98, y));
+          if (which === 'sample') { welcomeSampleX = cx; welcomeSampleY = cy; }
+          else { welcomeCardX = cx; welcomeCardY = cy; }
+        };
+        var setSc = function (which, s) {
+          var cl = Math.max(0.45, Math.min(1.5, Math.floor(s * 100) / 100));
+          if (which === 'sample') welcomeSampleScale = cl;
+          else welcomeCardScale = cl;
+        };
+        var curCardS = (cRect.s > 0) ? cRect.s : (Number(welcomeCardScale) || 1);
+
+        if (!sRect || !(sRect.w > 0 && sRect.h > 0)) {
+          // Card-only recovery: cleanly center within usable area and fit scale if clipped/crushed.
+          var maxW = Math.max(0.4, uR - 0.06);
+          var maxH = 0.88;
+          var fitK = Math.min(1, maxW / Math.max(0.01, cRect.w), maxH / Math.max(0.01, cRect.h));
+          if (fitK < 0.999 || (Number(welcomeCardScale) || 1) > curCardS + 0.05) {
+            setSc('card', curCardS * fitK);
+          }
+          welcomeCardX = null; welcomeCardY = null;
+          if (!opts.skipRender) renderWelcome();
+          if (!opts.silent && typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          return;
+        }
+
+        var curSampS = (sRect.s > 0) ? sRect.s : (Number(welcomeSampleScale) || 1);
+        if (isLand) {
+          var gap = 0.036;
+          var leftIsSample = (Math.abs(sRect.cx - cRect.cx) < 0.04) ? true : (sRect.cx <= cRect.cx);
+          var wL = leftIsSample ? sRect.w : cRect.w;
+          var wR = leftIsSample ? cRect.w : sRect.w;
+          var maxGroupW = Math.max(0.45, uR - 0.06);
+          var totalW = wL + wR + gap;
+          var shrinkW = totalW > maxGroupW ? (maxGroupW / totalW) : 1;
+          var maxBoxH = Math.max(cRect.h, sRect.h);
+          var shrinkH = maxBoxH > 0.88 ? (0.88 / maxBoxH) : 1;
+          var shrink = Math.min(shrinkW, shrinkH);
+          if (shrink < 0.999) {
+            setSc('sample', curSampS * shrink);
+            setSc('card', curCardS * shrink);
+            wL *= shrink; wR *= shrink;
+          } else {
+            if (Math.abs((Number(welcomeCardScale) || 1) - curCardS) > 0.05) setSc('card', curCardS);
+            if (Math.abs((Number(welcomeSampleScale) || 1) - curSampS) > 0.05) setSc('sample', curSampS);
+          }
+          var startX = Math.max(0.03, (uR - (wL + wR + gap)) / 2);
+          var cxL = startX + wL / 2;
+          var cxR = startX + wL + gap + wR / 2;
+          if (leftIsSample) { setPos('sample', cxL, 0.5); setPos('card', cxR, 0.5); }
+          else { setPos('card', cxL, 0.5); setPos('sample', cxR, 0.5); }
+        } else {
+          var gapP = 0.032;
+          var sampleTop = (Math.abs(sRect.cy - cRect.cy) < 0.04) ? true : (sRect.cy <= cRect.cy);
+          var hT = sampleTop ? sRect.h : cRect.h;
+          var hB = sampleTop ? cRect.h : sRect.h;
+          var maxGroupH = 0.86;
+          var totalH = hT + hB + gapP;
+          var shrinkHP = totalH > maxGroupH ? (maxGroupH / totalH) : 1;
+          var maxBoxW = Math.max(cRect.w, sRect.w);
+          var maxAllowW = Math.max(0.45, uR - 0.06);
+          var shrinkWP = maxBoxW > maxAllowW ? (maxAllowW / maxBoxW) : 1;
+          var shrinkP = Math.min(shrinkHP, shrinkWP);
+          if (shrinkP < 0.999) {
+            setSc('sample', curSampS * shrinkP);
+            setSc('card', curCardS * shrinkP);
+            hT *= shrinkP; hB *= shrinkP;
+          } else {
+            if (Math.abs((Number(welcomeCardScale) || 1) - curCardS) > 0.05) setSc('card', curCardS);
+            if (Math.abs((Number(welcomeSampleScale) || 1) - curSampS) > 0.05) setSc('sample', curSampS);
+          }
+          var midXP = uR * 0.5;
+          var startY = Math.max(0.06, (1 - (hT + hB + gapP)) / 2);
+          var cyT = startY + hT / 2;
+          var cyB = startY + hT + gapP + hB / 2;
+          if (sampleTop) { setPos('sample', midXP, cyT); setPos('card', midXP, cyB); }
+          else { setPos('card', midXP, cyT); setPos('sample', midXP, cyB); }
+        }
+        if (!opts.skipRender) renderWelcome();
+        if (!opts.silent && typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      }
+
       function syncWelcomePvOverlay() {
         var interact = document.getElementById('welcomePvInteract');
         var toolbar = document.getElementById('welcomeCardArrangeBar');
@@ -79769,7 +80267,11 @@ function renderTabletBridgeSetup(info) {
 
         var hasSample = !!(welcomeSampleOn !== false && welcomeSampleRect && welcomeSampleRect.w > 0 && welcomeSampleRect.h > 0);
         if (!hasSample && wpvSelected === 'sample') wpvSelected = 'card';
-        var isOverlapping = hasSample && wpvBoxesOverlap(welcomeCardRect, welcomeSampleRect);
+        var isLandNow = (welcomeGeo && typeof welcomeGeo.land === 'boolean') ? welcomeGeo.land : (!welcomeGeo || (welcomeGeo.W >= welcomeGeo.H));
+        var uRatioNow = (welcomeGeo && welcomeGeo.usableRatio > 0) ? welcomeGeo.usableRatio : 1;
+        var dist = detectWelcomeDistortion(welcomeCardRect, hasSample ? welcomeSampleRect : null, isLandNow, uRatioNow);
+        var isDistorted = !!(dist && dist.distorted);
+        var isOverlapping = !!(dist && dist.overlapping);
 
         if (cardBoxEl && welcomeCardRect) {
           cardBoxEl.style.left = (welcomeCardRect.x * 100).toFixed(2) + '%';
@@ -79778,7 +80280,7 @@ function renderTabletBridgeSetup(info) {
           cardBoxEl.style.height = (welcomeCardRect.h * 100).toFixed(2) + '%';
           cardBoxEl.classList.toggle('sel', wpvSelected === 'card');
           cardBoxEl.classList.toggle('tag-in', welcomeCardRect.y < 0.09);
-          cardBoxEl.classList.toggle('overlap', isOverlapping);
+          cardBoxEl.classList.toggle('overlap', isDistorted);
         }
         if (sampleBoxEl) {
           sampleBoxEl.hidden = !hasSample;
@@ -79789,7 +80291,7 @@ function renderTabletBridgeSetup(info) {
             sampleBoxEl.style.height = (welcomeSampleRect.h * 100).toFixed(2) + '%';
             sampleBoxEl.classList.toggle('sel', wpvSelected === 'sample');
             sampleBoxEl.classList.toggle('tag-in', welcomeSampleRect.y < 0.09);
-            sampleBoxEl.classList.toggle('overlap', isOverlapping);
+            sampleBoxEl.classList.toggle('overlap', isDistorted);
           }
         }
         if (targetSeg) {
@@ -79801,17 +80303,21 @@ function renderTabletBridgeSetup(info) {
         var activeRect = wpvSelected === 'sample' ? welcomeSampleRect : welcomeCardRect;
         var activeScale = (activeRect && activeRect.s > 0) ? activeRect.s : (wpvSelected === 'sample' ? (Number(welcomeSampleScale) || 1) : (Number(welcomeCardScale) || 1));
         if (sizeVal) sizeVal.textContent = Math.round(activeScale * 100) + '%';
-        if (tidyBtn) tidyBtn.hidden = !isOverlapping;
+        if (tidyBtn) tidyBtn.hidden = !isDistorted;
         var anyCustom = (welcomeCardX != null || welcomeCardY != null || Math.abs((Number(welcomeCardScale) || 1) - 1) > 0.005 ||
           welcomeSampleX != null || welcomeSampleY != null || Math.abs((Number(welcomeSampleScale) || 1) - 1) > 0.005);
         if (resetBtn) resetBtn.disabled = !anyCustom;
         if (tipEl) {
-          tipEl.classList.toggle('is-warn', isOverlapping);
-          tipEl.textContent = isOverlapping
-            ? 'Card & Sample overlap · drag apart or click Auto-space'
-            : (hasSample
-              ? 'Drag Card or Sample to move · drag corners to resize'
-              : 'Drag card on preview to move · drag corners to resize');
+          tipEl.classList.toggle('is-warn', isDistorted);
+          if (isOverlapping) {
+            tipEl.textContent = 'Card & Sample overlap · drag apart or click Auto-space';
+          } else if (isDistorted) {
+            tipEl.textContent = 'Spacing looks cramped or off-balance · click Auto-space to fix';
+          } else {
+            tipEl.textContent = hasSample
+              ? 'Auto-spaced · drag Card or Sample to move, corners to resize'
+              : 'Auto-spaced · drag card on preview to move, corners to resize';
+          }
         }
       }
 
@@ -79912,47 +80418,7 @@ function renderTabletBridgeSetup(info) {
           }
         }
         function autoSeparateBoxes() {
-          if (!welcomeCardRect || !welcomeSampleRect) return;
-          var isLand = !welcomeGeo || (welcomeGeo.W >= welcomeGeo.H);
-          var gap = 0.032;
-          if (isLand) {
-            var sampleLeft = welcomeSampleRect.cx <= welcomeCardRect.cx;
-            var leftIsSample = sampleLeft;
-            var wL = leftIsSample ? welcomeSampleRect.w : welcomeCardRect.w;
-            var wR = leftIsSample ? welcomeCardRect.w : welcomeSampleRect.w;
-            var totalW = wL + wR + gap;
-            if (totalW > 0.94) {
-              var shrink = 0.94 / totalW;
-              setTargetScale('sample', getTargetScale('sample') * shrink);
-              setTargetScale('card', getTargetScale('card') * shrink);
-              wL *= shrink; wR *= shrink;
-            }
-            var startX = Math.max(0.03, (1 - (wL + wR + gap)) / 2);
-            var cxL = startX + wL / 2;
-            var cxR = startX + wL + gap + wR / 2;
-            var yS = welcomeSampleY != null ? welcomeSampleY : welcomeSampleRect.cy;
-            var yC = welcomeCardY != null ? welcomeCardY : welcomeCardRect.cy;
-            if (leftIsSample) { setTargetPos('sample', cxL, yS); setTargetPos('card', cxR, yC); }
-            else { setTargetPos('card', cxL, yC); setTargetPos('sample', cxR, yS); }
-          } else {
-            var sampleTop = welcomeSampleRect.cy <= welcomeCardRect.cy;
-            var hT = sampleTop ? welcomeSampleRect.h : welcomeCardRect.h;
-            var hB = sampleTop ? welcomeCardRect.h : welcomeSampleRect.h;
-            var totalH = hT + hB + gap;
-            if (totalH > 0.90) {
-              var shrinkP = 0.90 / totalH;
-              setTargetScale('sample', getTargetScale('sample') * shrinkP);
-              setTargetScale('card', getTargetScale('card') * shrinkP);
-              hT *= shrinkP; hB *= shrinkP;
-            }
-            var startY = Math.max(0.05, (1 - (hT + hB + gap)) / 2);
-            var cyT = startY + hT / 2;
-            var cyB = startY + hT + gap + hB / 2;
-            if (sampleTop) { setTargetPos('sample', 0.5, cyT); setTargetPos('card', 0.5, cyB); }
-            else { setTargetPos('card', 0.5, cyT); setTargetPos('sample', 0.5, cyB); }
-          }
-          renderWelcome();
-          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          autoSpaceWelcomeLayout({ silent: false });
         }
         function syncScaleFromRect(which) {
           var rect = getTargetRect(which);
@@ -87591,6 +88057,7 @@ function fxWavUrl(kind) {
             var _wss = Number(s.welcomeSampleScale);
             welcomeSampleScale = (isFinite(_wss) && _wss > 0) ? Math.max(0.45, Math.min(1.5, _wss)) : 1;
           }
+          welcomeAutoSpacePending = true;
           if (typeof syncWelcomePvOverlay === 'function') syncWelcomePvOverlay();
           if (typeof setAttractModeUI === 'function') {
             setAttractModeUI(s.attractMode || 'card');
@@ -97358,7 +97825,7 @@ function fxWavUrl(kind) {
       buildThemeCats();
       markAccentChips();
       refreshDecorUI();
-      (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { buildThemeGrid(); loadMyThemes(); }, buildThemeGrid);
+      (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { buildThemeGrid(); loadMyThemes(); if (typeof scheduleWelcomeRender === 'function') scheduleWelcomeRender(); }, buildThemeGrid);
       refreshGuestLayoutChoices();
       markFilterChips();
       scheduleWelcomeRender();

@@ -323,6 +323,12 @@ export async function liveApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-11-29', title: 'Android 1.2.40: Epson L8050 USB Back to the Print Method That Worked', for: ['website', 'android'], android: '1.2.40',
+    items: [
+      '🖨️ Epson L8050 over USB goes back to the print method that was printing correctly for clients after the colour-band fix. The newer experimental method from the last few updates is now off by default, so 4R and 2×6 strip prints use the proven one again.'
+    ]
+  },
+  {
     date: '2026-11-29', title: 'Android 1.2.39: Epson L8050 Recognised on More USB Versions', for: ['website', 'android'], android: '1.2.39',
     items: [
       '🖨️ Some Epson L8050 printers report themselves to the tablet under a different USB code, so the tablet did not always treat them as an L8050. They are now always recognised, so the L8050 print fixes apply to them too.'

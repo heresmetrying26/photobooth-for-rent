@@ -4,6 +4,9 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-11-29 — Android 1.2.40: L8050 default back to dsnd (RHV2 opt-in)
+- **`l8050EscprConfig` (`NetPrintBridge.kt`):** `rhv2 = optJson.optBoolean("rhv2", false)`. 1.2.37-1.2.39 forced RHV2 (`bsnd`) for every L8050 job; on the client's unit (VID 04b8 PID 1331, END4 raw USB) jobs stalled and the app errored after ~3 min, whereas the dsnd job (post rainbow-fix `917036fe`, 2026-11-24) had printed on that same unit. The 2x6->4x6 sheet fix, PID `0x1331`, CBT/END4 handling and driver-matched RHV2 header stay in the code for opt-in testing.
+
 ## 2026-11-29 — Android 1.2.39: Epson L8050 USB PID 0x1331
 - **`EpsonLModels.MODELS` (`NetPrintBridge.kt`):** Added `0x1331` (4913) → `L8050`. A client's USB report showed `VID=04b8 PID=1331`, `CMD:ESCPL2,BDC,D4,D4PX,ESCPR7,END4`, interfaces `#0 7/1/2` + `#1 255/170/1`. Previously only PID `0x0866` (and a product-name fallback) mapped to the hardcoded L8050 path (`printEpsonL` → RHV2); a miss would fall through to the generic `usbIsEscpr` dsnd path. `END4` in the Device ID means `usbSendEscprStream` uses raw bulk (not CBT) for this unit.
 

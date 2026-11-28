@@ -1,1 +1,1 @@
-export default '1.2.39';
+export default '1.2.40';

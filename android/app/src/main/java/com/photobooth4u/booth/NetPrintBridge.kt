@@ -2029,7 +2029,9 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             mono = mono,
             adj = adj,
             sendSetm = false,
-            rhv2 = true
+            // Default OFF: the plain RGB (dsnd) job is what printed on the client's real L8050 after the Nov-24 rainbow fix.
+            // RHV2 (bsnd) is opt-in via {"rhv2":true} until it is proven on hardware.
+            rhv2 = optJson.optBoolean("rhv2", false)
         )
     }
 
@@ -2211,7 +2213,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                                         else -> "Epson Glossy 0x34"
                                     }
                                     val geo = if (l8050Cfg.dpi >= 720) "borderless (-22,-76)" else "borderless (-11,-38)"
-                                    "L8050 ESC/P-R2 RHV2 $transportLabel ${l8050Cfg.dpi}dpi, " + (if (l8050Cfg.borderless) geo else "3 mm border") + ", $mName, $qName, $sizeDesc"
+                                    "L8050 ESC/P-R${if (l8050Cfg.rhv2) "2 RHV2" else ""} $transportLabel ${l8050Cfg.dpi}dpi, " + (if (l8050Cfg.borderless) geo else "3 mm border") + ", $mName, $qName, $sizeDesc"
                                 } else {
                                     "ESC/P-R $transportLabel, " + (if (borderless) "borderless, Premium Glossy photo paper, " else "3 mm border, plain paper, ") + sizeDesc
                                 }

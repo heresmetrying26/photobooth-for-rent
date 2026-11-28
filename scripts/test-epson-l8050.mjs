@@ -255,8 +255,8 @@ test('L8050 USB/Wi-Fi ESC/P-R: L3210 720/1440dpi beta raster blocked, stale rnor
   assert.ok(hiIdx > 0 && bcIdx > hiIdx, 'l8050DpiFor block found');
   const mkDpiFn = (opts) => new Function('IOS_APP', 'window', 'wifiPrinter', 'wifiOpts', 'isEpsonL8050', 'epsonLNetPrinter',
     html.slice(hiIdx, bcIdx) + '; return { l8050HiResAvailable, l8050DpiFor };')(
-    opts.ios, opts.win, opts.printer, () => opts.wo, api.isEpsonL8050, (p) => !!(p && p.ip && !p.usb && !p.dialog && /L8050/i.test(p.name || ''))
-  );
+      opts.ios, opts.win, opts.printer, () => opts.wo, api.isEpsonL8050, (p) => !!(p && p.ip && !p.usb && !p.dialog && /L8050/i.test(p.name || ''))
+    );
   const p4x6 = { w: 101.6, h: 152.4 }, p5x7 = { w: 127, h: 177.8 }, pHagaki = { w: 100, h: 148 };
   const newApk = { __PBNet: { supportsL8050HiRes: () => true } };
   const oldApk = { __PBNet: {} };
@@ -289,12 +289,25 @@ test('L8050 USB/Wi-Fi ESC/P-R: L3210 720/1440dpi beta raster blocked, stale rnor
   assert.ok(/val sendSetm: Boolean = false/.test(escKt), 'EscprJob.Config defaults sendSetm=false');
   assert.ok(/val rhv2: Boolean = false/.test(escKt), 'EscprJob.Config exposes opt-in rhv2 flag');
   assert.ok(/if \(cfg\.rhv2\) 0x03 else 0x00/.test(escKt), 'EscprJob sets setq[6]=0x03 for RHV2 (bsnd) and 0x00 for legacy dsnd');
-  assert.ok(/if \(cfg\.rhv2\)\s*\{[\s\S]*?bytes\(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0\)[\s\S]*?bytes\(0x01, if \(useBleed\) 0x01 else 0x00\)/.test(escKt), 'EscprJob emits ESC/P-R2 seti[0]=0x01 + chku for RHV2');
+  assert.ok(/if \(cfg\.rhv2\)\s*\{[\s\S]*?bytes\(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0\)[\s\S]*?ascii\("chku"\), bytes\(0x01, 0x00\)/.test(escKt), 'EscprJob emits ESC/P-R2 seti[0]=0x01 + chku for RHV2');
   assert.ok(/bytes\(0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00\), ascii\("seti"\), ByteArray\(10\)/.test(escKt) && /bytes\(0x1B, 0x75, 0x02, 0x00, 0x00, 0x00\), ascii\("chku"\), bytes\(0x01, 0x01\)/.test(escKt), 'EscprJob preserves standard dsnd seti(0..0) + chku(01 01) borderless handshake');
   assert.ok(/bytes\(if \(cfg\.rhv2\) 0x00 else 0x01\)/.test(escKt), 'EscprJob emits setn=0x00 for RHV2 and 0x01 for dsnd');
   assert.ok(/internal fun rhv2CompressChannel\(/.test(escKt) && /bsndHdr\[6\] = 'b'\.code\.toByte\(\)/.test(escKt), 'EscprJob implements 16-row RHV2 bsnd band compressor');
   assert.ok(/bytes\(0x4C, 0x44, 0x00, 0x00\)/.test(escKt), 'EscprJob emits REMOTE1 LD before JE in job trailer');
-  assert.ok(/if \(cfg\.sendSetm && is4x6\)/.test(escKt) && /bytes\(0x1B, 0x6D, 0x07, 0x00, 0x00, 0x00\), ascii\("setm"\)/.test(escKt), 'optional setm is gated to 4x6 only');
+  assert.ok(/if \(cfg\.sendSetm && !cfg\.rhv2 && is4x6\)/.test(escKt) && /bytes\(0x1B, 0x6D, 0x07, 0x00, 0x00, 0x00\), ascii\("setm"\)/.test(escKt), 'optional setm is gated to 4x6 only');
+
+  // Header captured from the real Windows 'EPSON L8050 Series' driver (4x6 borderless, 5 paper types, 360+720 dpi): setm + page-level setq
+  assert.ok(/if \(is4x6\)\s*\{\s*hdr\.put\(bytes\(0x1B, 0x6D, 0x01[\s\S]*?bytes\(0x0A, if \(cfg\.borderless\) 0x01 else 0x00, 0x00, 0x63, 0x00, 0x00, 0x00\)\)[\s\S]*?ascii\("chku"\), bytes\(0x01, 0x00\)/.test(escKt), 'RHV2 header order = seti(71) seti(6d) setm chku(01 00), like the driver');
+  assert.ok(/bytes\(0x1B, 0x70, 0x0C, 0x00, 0x00, 0x00\), ascii\("setq"\),\s*bytes\(0x00, 0x03, if \(media == 0x00\) 0x13 else 0x06, 0x00, 0xDC, 0, 0, 0, 0, 0, 0, 0\)\)/.test(escKt), 'RHV2 sends the driver page-level setq (0x13 plain / 0x06 photo) between sttp and setn');
+  {
+    const drv = 'C:/temp/sim_4r_HighQuality.prn';
+    if (existsSync(drv)) {
+      const d = readFileSync(drv); const i = d.lastIndexOf(Buffer.from('1b7109000000' + Buffer.from('setq').toString('hex'), 'hex'));
+      const seg = d.subarray(i, d.indexOf('bsnd', i) - 6);
+      assert.ok(seg.includes(Buffer.from('1b7507'.slice(0,0) + '1b750200000063686b75' + '0100', 'hex')), 'driver chku payload is 01 00');
+      assert.ok(seg.includes(Buffer.from('1b700c00000073657471' + '000306' + '00dc' + '00'.repeat(6) , 'hex').subarray(0, 18)), 'driver page-level setq present with 03 06 00 dc');
+    }
+  }
 
   // Android NetPrintBridge.kt: capability flag, streaming USB (END4 & CBT) & TCP, high720, dynamic JFIF DPI
   const kt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'NetPrintBridge.kt'), 'utf8');
@@ -483,8 +496,8 @@ test('Epson L8050 Wi-Fi Direct LPD Port 515 (/PASSTHRU): discovery, SNMP/Web mod
   const store = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
   const api = new Function('localStorage', 'IOS_APP', 'printSize', 'paperFor', 'printerKey',
     html.slice(a, b) + '; return { isEpsonL8050, epsonEscprBorderlessModel, printerBorderlessKnown, wifiOptEff };')(
-    store, false, '4r', () => ({ w: 101.6, h: 152.4 }), () => 'k'
-  );
+      store, false, '4r', () => ({ w: 101.6, h: 152.4 }), () => 'k'
+    );
   const lpdL8050 = { ip: '192.168.223.1', name: 'EPSON L8050 Series', ipp: false, raw: false, escpr: true, lpd: true, epsonModel: 'L8050' };
   const lpdGenericWfd = { ip: '192.168.223.1', name: 'Epson Wi-Fi Direct (192.168.223.1)', ipp: false, raw: false, escpr: true, lpd: true };
   assert.equal(api.isEpsonL8050(lpdL8050), true, 'LPD L8050 recognized as L8050');
@@ -849,7 +862,7 @@ test('Epson L8050 2x6 strip & 4R built-in frame routing: auto-pairs 2x6 onto 4x6
     const doc = {
       createElement: () => ({
         width: 0, height: 0,
-        getContext: () => ({ fillStyle: '', imageSmoothingQuality: '', fillRect() {}, drawImage() {}, translate() {}, rotate() {} })
+        getContext: () => ({ fillStyle: '', imageSmoothingQuality: '', fillRect() { }, drawImage() { }, translate() { }, rotate() { } })
       })
     };
     const fn = new Function(
@@ -866,9 +879,9 @@ test('Epson L8050 2x6 strip & 4R built-in frame routing: auto-pairs 2x6 onto 4x6
       'strip',
       { width: 600, height: 1800 },
       doc,
-      () => {},
+      () => { },
       (s) => s,
-      () => {},
+      () => { },
       576,
       () => ({ kind: 'strip' }),
       false,
@@ -882,7 +895,7 @@ test('Epson L8050 2x6 strip & 4R built-in frame routing: auto-pairs 2x6 onto 4x6
       () => '',
       (k) => k === '4x6',
       (_ctx, _src, x, y, w, h) => { draws.push({ x, y, w, h }); },
-      () => {},
+      () => { },
       () => wp,
       wp,
       (p) => !!(p && (p.epsonModel === 'L8050' || /L8050/i.test(p.name || '')))

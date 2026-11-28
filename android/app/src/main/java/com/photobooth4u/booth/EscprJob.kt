@@ -348,8 +348,14 @@ object EscprJob {
             // ESC/P-R2 (libescpr2 clsPrvCmdSeti): bit 1 of seti[0]=0x01 is ALWAYS sent for RHV2 jobs.
             hdr.put(bytes(0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00), ascii("seti"),
                 bytes(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0))
-            hdr.put(bytes(0x1B, 0x75, 0x02, 0x00, 0x00, 0x00), ascii("chku"),
-                bytes(0x01, if (useBleed) 0x01 else 0x00))
+            // Captured from the real Windows "EPSON L8050 Series" driver (every paper type, 360 + 720 dpi):
+            // seti(0x71) -> seti(0x6d)=00 -> setm(0a bl 00 63 00 00 00) -> chku(01 00) -> setj.
+            if (is4x6) {
+                hdr.put(bytes(0x1B, 0x6D, 0x01, 0x00, 0x00, 0x00), ascii("seti"), bytes(0x00))
+                hdr.put(bytes(0x1B, 0x6D, 0x07, 0x00, 0x00, 0x00), ascii("setm"),
+                    bytes(0x0A, if (cfg.borderless) 0x01 else 0x00, 0x00, 0x63, 0x00, 0x00, 0x00))
+            }
+            hdr.put(bytes(0x1B, 0x75, 0x02, 0x00, 0x00, 0x00), ascii("chku"), bytes(0x01, 0x00))
         } else if (cfg.borderless && cfg.sendSetiChku) {
             // Standard epson-inkjet-printer-escpr dsnd borderless handshake:
             //   0x71 seti = all zeros (keeps the printer's built-in 6-ink sRGB color engine active)
@@ -357,7 +363,7 @@ object EscprJob {
             hdr.put(bytes(0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00), ascii("seti"), ByteArray(10))
             hdr.put(bytes(0x1B, 0x75, 0x02, 0x00, 0x00, 0x00), ascii("chku"), bytes(0x01, 0x01))
         }
-        if (cfg.sendSetm && is4x6) {
+        if (cfg.sendSetm && !cfg.rhv2 && is4x6) {
             // Optional 4x6 media-mode command (0x0A = 4x6 media size ID, byte 1 = borderless flag) for diagnostic A/B testing only.
             hdr.put(bytes(0x1B, 0x6D, 0x01, 0x00, 0x00, 0x00), ascii("seti"), bytes(0x00))
             hdr.put(bytes(0x1B, 0x6D, 0x07, 0x00, 0x00, 0x00), ascii("setm"),
@@ -367,6 +373,11 @@ object EscprJob {
         hdr.put(bytes(0x1B, 0x6A, 0x16, 0x00, 0x00, 0x00), ascii("setj"),
             be32(paperW), be32(paperH), be16(marginTop), be16(marginLeft), be32(areaW), be32(areaH), bytes(resByte, 0x00))
         hdr.put(bytes(0x1B, 0x70, 0x00, 0x00, 0x00, 0x00), ascii("sttp"))
+        if (cfg.rhv2) {
+            // Page-level setq the Windows L8050 driver sends after sttp (byte 2: 0x13 plain paper, 0x06 every photo paper).
+            hdr.put(bytes(0x1B, 0x70, 0x0C, 0x00, 0x00, 0x00), ascii("setq"),
+                bytes(0x00, 0x03, if (media == 0x00) 0x13 else 0x06, 0x00, 0xDC, 0, 0, 0, 0, 0, 0, 0))
+        }
         hdr.put(bytes(0x1B, 0x70, 0x01, 0x00, 0x00, 0x00), ascii("setn"), bytes(if (cfg.rhv2) 0x00 else 0x01))
         emit(hdr.toByteArray())
 

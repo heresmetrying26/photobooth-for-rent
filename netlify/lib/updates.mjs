@@ -323,6 +323,12 @@ export async function liveApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-11-29', title: 'Android 1.2.38: Epson L8050 USB Print Now Matches the Epson Driver', for: ['website', 'android'], android: '1.2.38',
+    items: [
+      '🖨️ Epson L8050 over USB now sends its print instructions exactly the way the official Epson Windows driver does (checked for every photo paper type at 360 and 720 dpi), so 4R and 2×6 strip prints start instead of leaving the printer light blinking.'
+    ]
+  },
+  {
     date: '2026-11-29', title: 'Android 1.2.37 & Website: Epson L8050 Wired USB 4R & 2×6 Strip Fix (360 & 720 dpi)', for: ['website', 'android'], android: '1.2.37',
     items: [
       '🖨️ Fixed Epson L8050 wired USB printing on Android tablets (360 dpi & 720 dpi): Updates the tablet USB print engine to use the Epson L8050 native photo format and USB packet handshake so prints start immediately instead of leaving the printer light blinking without feeding paper.',

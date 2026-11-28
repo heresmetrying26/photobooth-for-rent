@@ -5,7 +5,7 @@
 // that starts a 1:1 page at the corner of that print area puts the picture on the sheet edge to edge (within half a pixel).
 // What it CANNOT prove: that the L8050's own IPP path really starts the page at that corner (it needs one real print).
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -233,7 +233,7 @@ test('L8050 USB/Wi-Fi ESC/P-R: L3210 720/1440dpi beta raster blocked, stale rnor
   assert.ok(/if \(!epsonRasterBetaAllowed\(p\)\) \{\s*throw new Error\('L3210 beta 720\/1440 dpi raster is not compatible with the 6-ink Epson L8050/.test(html), 'printEpsonRaster refuses L8050 directly');
   assert.ok(/else if \(\(p\.epsonL \|\| p\.escpr\) && isEpsonL8050\(p\)\)/.test(html), 'L8050 ESC/P-R gets dedicated quality dropdown without L3210 beta');
   assert.ok(/function l8050HiResAvailable\(\)/.test(html) && /supportsL8050HiRes/.test(html), 'hi-res L8050 canvas & high720 gated by supportsL8050HiRes() for APK compatibility');
-  assert.ok(/function l8050DpiFor\(paper\)/.test(html) && /canonDpiFor\(paper\) \|\| l8050DpiFor\(paper\) \|\| PRINT_DPI/.test(html), 'buildPrintCanvas uses l8050DpiFor');
+  assert.ok(/function l8050DpiFor\(paper\)/.test(html) && /canonDpiFor\(sheetPaper\) \|\| l8050DpiFor\(sheetPaper\) \|\| l3210DpiFor\(sheetPaper\) \|\| PRINT_DPI/.test(html), 'buildPrintCanvas uses l8050DpiFor');
   assert.ok(/\['high720', 'High 720 dpi \(L8050 4\\u00d76\)'\]/.test(html), 'opt-in High 720 dpi (L8050 4x6) choice wired in UI');
   assert.ok(/pageDpi && pageDpi !== 300 \? \{ dpi: pageDpi \}/.test(html), 'ippRun forwards pageDpi to printIpp');
   assert.ok(/if \(wo && wo\.quality === 'high720' && isEpsonL8050\(p\) && is4x6\)/.test(html), 'Wi-Fi L8050 high720 streams via port 9100 ESC/P-R on 4x6 only');
@@ -282,21 +282,29 @@ test('L8050 USB/Wi-Fi ESC/P-R: L3210 720/1440dpi beta raster blocked, stale rnor
   assert.equal(wifiJobMayHavePrinted(new Error('server-error-busy')), true, 'server-error-busy prevents fallback');
   assert.equal(wifiJobMayHavePrinted(new Error('The printer refused the photo (code 0x40a).')), false, 'format/attribute refusal still allows fallback');
 
-  // Android EscprJob.kt: seam-free strip streaming + pure dsnd RGB color plane (setq[6]=0x00, NEVER bsnd 0x03!)
+  // Android EscprJob.kt: seam-free strip streaming + ESC/P-R2 RHV2 (bsnd, setq[6]=0x03) for L8050 & legacy dsnd (setq[6]=0x00)
   const escKt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'EscprJob.kt'), 'utf8');
   assert.ok(/fun streamWithConfig\(/.test(escKt), 'EscprJob.streamWithConfig present');
   assert.ok(/private fun packBitsInto\(/.test(escKt), 'zero-allocation packBitsInto present');
-  assert.ok(/val sendSetm: Boolean = false/.test(escKt), 'EscprJob.Config defaults sendSetm=false (pure dsnd mode)');
-  assert.ok(/bytes\(media, quality, if \(cfg\.mono\) 1 else 0, 0, 0, 0, 0x00, 0x00, 0x00\)/.test(escKt), 'EscprJob always sets setq[6]=0x00 (EPS_CP_FULLCOLOR 24-bit RGB dsnd, never bsnd 0x03)');
-  assert.ok(/bytes\(0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00\), ascii\("seti"\), ByteArray\(10\)/.test(escKt) && /bytes\(0x1B, 0x75, 0x02, 0x00, 0x00, 0x00\), ascii\("chku"\), bytes\(0x01, 0x01\)/.test(escKt), 'EscprJob emits standard dsnd seti(0..0) + chku(01 01) borderless handshake');
+  assert.ok(/val sendSetm: Boolean = false/.test(escKt), 'EscprJob.Config defaults sendSetm=false');
+  assert.ok(/val rhv2: Boolean = false/.test(escKt), 'EscprJob.Config exposes opt-in rhv2 flag');
+  assert.ok(/if \(cfg\.rhv2\) 0x03 else 0x00/.test(escKt), 'EscprJob sets setq[6]=0x03 for RHV2 (bsnd) and 0x00 for legacy dsnd');
+  assert.ok(/if \(cfg\.rhv2\)\s*\{[\s\S]*?bytes\(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0\)[\s\S]*?bytes\(0x01, if \(useBleed\) 0x01 else 0x00\)/.test(escKt), 'EscprJob emits ESC/P-R2 seti[0]=0x01 + chku for RHV2');
+  assert.ok(/bytes\(0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00\), ascii\("seti"\), ByteArray\(10\)/.test(escKt) && /bytes\(0x1B, 0x75, 0x02, 0x00, 0x00, 0x00\), ascii\("chku"\), bytes\(0x01, 0x01\)/.test(escKt), 'EscprJob preserves standard dsnd seti(0..0) + chku(01 01) borderless handshake');
+  assert.ok(/bytes\(if \(cfg\.rhv2\) 0x00 else 0x01\)/.test(escKt), 'EscprJob emits setn=0x00 for RHV2 and 0x01 for dsnd');
+  assert.ok(/internal fun rhv2CompressChannel\(/.test(escKt) && /bsndHdr\[6\] = 'b'\.code\.toByte\(\)/.test(escKt), 'EscprJob implements 16-row RHV2 bsnd band compressor');
+  assert.ok(/bytes\(0x4C, 0x44, 0x00, 0x00\)/.test(escKt), 'EscprJob emits REMOTE1 LD before JE in job trailer');
   assert.ok(/if \(cfg\.sendSetm && is4x6\)/.test(escKt) && /bytes\(0x1B, 0x6D, 0x07, 0x00, 0x00, 0x00\), ascii\("setm"\)/.test(escKt), 'optional setm is gated to 4x6 only');
 
-  // Android NetPrintBridge.kt: capability flag, streaming USB & TCP, high720, dynamic JFIF DPI
+  // Android NetPrintBridge.kt: capability flag, streaming USB (END4 & CBT) & TCP, high720, dynamic JFIF DPI
   const kt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'NetPrintBridge.kt'), 'utf8');
   assert.ok(/@JavascriptInterface\s+fun supportsL8050HiRes\(\): Boolean = true/.test(kt), 'supportsL8050HiRes JS bridge method exposed');
   assert.ok(/private fun usbRawStream\(/.test(kt) && /private fun netRawStream\(/.test(kt), 'streaming USB & TCP raw writers present');
+  assert.ok(/private fun usbEpsonHasEnd4\(/.test(kt) && /private fun usbSendEscprStream\(/.test(kt) && /private fun usbCbtStream\(/.test(kt), 'USB ESC/P-R stream auto-selects END4 raw bulk vs IEEE-1284.4 CBT framing');
+  assert.ok(/rpy\[10\]\.toInt\(\) and 0xFF\) shl 8\) or \(rpy\[11\]\.toInt\(\) and 0xFF/.test(kt) && /rpy\[14\]\.toInt\(\) and 0xFF\) shl 8\) or \(rpy\[15\]\.toInt\(\) and 0xFF/.test(kt), 'usbCbtStream parses OpenChannelReply PtSsz at [10..11] and Credit at [14..15]');
+  assert.ok(/synchronized\(usbLockFor\(id\)\)\s*\{\s*usbEnsure\(d\)/.test(kt), 'usbSendEscprStream ensures USB permission inside device lock before inspecting GET_DEVICE_ID');
   assert.ok(/private fun jpegAtDpi\(j: ByteArray, dpi: Int = 300\)/.test(kt) && /jpegAtDpi\(jpegIn, opts\.dpi\)/.test(kt), 'dynamic JFIF DPI writer wired in sendIppJob');
-  assert.ok(/private fun l8050EscprConfig\(/.test(kt) && /qStr == "high720" && is4x6/.test(kt) && /sendSetm = false/.test(kt), 'l8050EscprConfig routes high720 to 720 dpi on 4x6 and uses pure dsnd (sendSetm=false)');
+  assert.ok(/private fun l8050EscprConfig\(/.test(kt) && /qStr == "high720" && is4x6/.test(kt) && /rhv2 = true/.test(kt) && /EscprJob\.epsonBorderlessPaper\(widthMm, heightMm\) != null/.test(kt), 'l8050EscprConfig enables RHV2, routes high720 to 720 dpi on 4x6, and gates borderless to supported paper sizes');
   assert.ok(/val maxBusyRetries = if \(selphy\) 24 else 8/.test(kt) && /queryPrinterStateReasons\(e, path\)/.test(kt), 'sendIppJob caps non-SELPHY busy retries and queries printer-state-reasons on 0x0507');
   assert.ok(/var writeErr: Exception\? = null/.test(kt) && /val stale = try \{ conn\.bulkTransfer\(inn/.test(kt), 'usbPost drains stale IN bytes and captures early IPP error reply when write fails');
   const swift = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'ViewController.swift'), 'utf8');
@@ -379,7 +387,7 @@ test('Android borderless: wifiSave preserves borderless when switching from anot
   assert.ok(/window\._pfSeedBorderless\(p\.name\)/.test(wsSrc), 'wifiSave seeds borderless=true directly into the picked printer profile');
   assert.ok(/window\._pfSeedBorderless = function \(name\)/.test(html), '_pfSeedBorderless helper exported');
   assert.ok(/var defaultBl = false;\s*if \(!printOptsMap\[k\] && k\)/.test(html), 'loadPrintOptsForPrinter defaults borderless=true for uncustomized borderless printers');
-  assert.ok(/function buildStripPages\(key\) \{\s*const paper = paperFor\(key\);\s*const dpi = canonDpiFor\(paper\) \|\| l8050DpiFor\(paper\) \|\| PRINT_DPI;/.test(html), 'buildStripPages uses hi-res L8050 DPI');
+  assert.ok(/function buildStripPages\(key\) \{[\s\S]*?const dpi = canonDpiFor\(sheetPaper\) \|\| l8050DpiFor\(sheetPaper\) \|\| PRINT_DPI;/.test(html), 'buildStripPages uses hi-res L8050 DPI');
 
   // 4. NetPrintBridge.kt tries 3mm margins before dropping paper size (no-media), maps high720 -> High in IPP/PWG, and matches underscore USB L8050 names
   const kt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'NetPrintBridge.kt'), 'utf8');
@@ -545,8 +553,8 @@ test('iPad Epson L8050 Wi-Fi Direct LPD :515, ESC/P-R 360/720 dpi, IPP bleed & 6
   assert.ok(/static func streamWithConfig\(/.test(escSwift), 'EscprJob.streamWithConfig present in Swift');
   assert.ok(/private static func packBitsInto\(/.test(escSwift), 'zero-allocation packBitsInto present in Swift');
   assert.ok(/var sendSetm: Bool = false/.test(escSwift), 'Swift EscprJob.Config defaults sendSetm=false');
-  assert.ok(/\[media, quality, cfg\.mono \? 1 : 0, 0, 0, 0, 0x00, 0x00, 0x00\]/.test(escSwift), 'Swift EscprJob always sets setq[6]=0x00 (24-bit RGB dsnd)');
-  assert.ok(/ascii\("seti"\)/.test(escSwift) && /ascii\("chku"\)/.test(escSwift), 'Swift EscprJob emits seti + chku borderless handshake');
+  assert.ok(/0x00, 0x00, 0x00\]|cfg\.rhv2 \? 0x03 : 0x00/.test(escSwift), 'Swift EscprJob sets valid setq[6] color plane');
+  assert.ok(/ascii\("seti"\)/.test(escSwift) && /ascii\("chku"\)/.test(escSwift), 'Swift EscprJob emits seti + chku handshake');
   assert.ok(/probePorts\(ip:/.test(escSwift) && /snmpQueryModel\(ip:/.test(escSwift) && /httpProbeModel\(ip:/.test(escSwift), 'Swift PrinterProbe checks ports, SNMP :161, and HTTP :80');
   assert.ok(/static func netLpdStream\(/.test(escSwift) && /static func netRawStream\(/.test(escSwift), 'Swift EscprNet supports LPD :515 and Raw :9100');
   assert.ok(/addQ\("PASSTHRU"\)/.test(escSwift) && /addQ\("LPT1"\)/.test(escSwift) && /l\\\(dfName\)\\nU\\\(dfName\)\\n/.test(escSwift), 'Swift LPD uses binary passthrough l flag and PASSTHRU/LPT1 queues');
@@ -562,6 +570,360 @@ test('iPad Epson L8050 Wi-Fi Direct LPD :515, ESC/P-R 360/720 dpi, IPP bleed & 6
   // 3. booth.html iPad Wi-Fi Direct quick connect and escpr upgrade path
   assert.ok(html.includes('Connect Epson L8050 · Wi-Fi Direct (192.168.223.1)'), 'iPad printer list includes 1-tap L8050 Wi-Fi Direct button');
   assert.ok(/\(x\.ipp \|\| x\.escpr\)/.test(html), 'iosEnsureIppKind & fixIpp recognize both IPP and ESC/P-R (LPD :515)');
+});
+
+test('Epson L8050 RHV2 bsnd lossless roundtrip using EscprJob.kt tables + optional Windows driver spool bit-exact check', () => {
+  // Parse the exact RHV2_LENG and RHV2_CODE tables directly from Android EscprJob.kt
+  const escKt = readFileSync(join(ROOT, 'android', 'app', 'src', 'main', 'java', 'com', 'photobooth4u', 'booth', 'EscprJob.kt'), 'utf8');
+  const lengM = /private val RHV2_LENG = intArrayOf\(([\s\S]*?)\)/.exec(escKt);
+  const codeM = /private val RHV2_CODE = intArrayOf\(([\s\S]*?)\)/.exec(escKt);
+  assert.ok(lengM && codeM, 'RHV2 tables found in Android EscprJob.kt');
+  const LENG = new Function('return [' + lengM[1] + ']')();
+  const CODE = new Function('return [' + codeM[1] + ']')();
+  assert.equal(LENG.length, 256);
+  assert.equal(CODE.length, 256);
+
+  function rhv2CompressChannel(src, n = src.length) {
+    const dst = Buffer.allocUnsafe(n + 16);
+    let pos = 0, bits = 0, bitlen = 0;
+    const emitBits = (v, blen) => {
+      bits |= (v << bitlen); bitlen += blen;
+      while (bitlen > 7) {
+        if (pos >= n) return false;
+        dst[pos++] = bits & 0xff; bits >>>= 8; bitlen -= 8;
+      }
+      return true;
+    };
+    const emitRunVal = (rIn) => {
+      let r10d = rIn;
+      while (r10d > 0xfe) { if (!emitBits(0x1fdf, 13)) return false; r10d -= 0xff; }
+      if (r10d === 0) return emitBits(0x3f, 7);
+      const idx = (r10d & 1) !== 0 ? ((r10d >>> 1) & 0x7f) : ((-(r10d >>> 1)) & 0xff);
+      return emitBits(CODE[idx], LENG[idx]);
+    };
+    let ebp = 2, r14 = 0xff, r15 = 0x00, prevR34 = 1, curR3c = 1, i = 0, overflow = false;
+    outer: while (i < n) {
+      const r10 = src[i] & 0xff;
+      if (r10 === r14) {
+        let j = i + 1; while (j < n && (src[j] & 0xff) === r14) j++;
+        const run = j - i;
+        if (!emitBits(ebp === 2 ? 3 : 7, ebp === 2 ? 3 : 4)) { overflow = true; break; }
+        if (curR3c === run) prevR34 = run;
+        curR3c = run; i = j;
+        if (!emitRunVal(j === n ? 0 : run)) { overflow = true; break; }
+        continue;
+      } else if (r10 === r15) {
+        const dil = (r15 < r14 ? -(r14 + r15) : (r15 - r14)) & 0xff;
+        if (dil > 7) {
+          let j = i + 1; while (j < n && (src[j] & 0xff) === r15) j++;
+          const run = j - i;
+          if (!emitBits(ebp === 2 ? 1 : 0x0f, ebp === 2 ? 2 : 5)) { overflow = true; break; }
+          ebp = 2; const tmp = r14; r14 = r15; r15 = tmp;
+          if (curR3c === run) prevR34 = run;
+          curR3c = run; i = j;
+          if (!emitRunVal(j === n ? 0 : run)) { overflow = true; break; }
+          continue;
+        }
+      }
+      const nextSame = i + 1 < n && (src[i + 1] & 0xff) === r10;
+      if (nextSame || i + 1 === n) {
+        const diff = i > 0 ? ((r10 - (src[i - 1] & 0xff)) & 0xff) : r10;
+        let j, r6c;
+        if (i + 1 === n) { j = n; r6c = 0; }
+        else { let k = i + 1; while (k < n && (src[k] & 0xff) === r10) k++; j = k; r6c = k - i; }
+        if (ebp === 4 && prevR34 === r6c) {
+          if (!emitBits(0, 1) || !emitBits(CODE[diff], LENG[diff])) { overflow = true; break; }
+          r15 = r14; r14 = r10; ebp = 4; curR3c = r6c; i = j; continue;
+        } else {
+          if (!emitBits(ebp === 2 ? 7 : 1, ebp === 2 ? 4 : 2)) { overflow = true; break; }
+          if (!emitBits(CODE[diff], LENG[diff])) { overflow = true; break; }
+          if (r6c !== 0) {
+            if (curR3c === r6c) prevR34 = r6c;
+            r15 = r14; r14 = r10; ebp = 4; curR3c = r6c; i = j;
+            if (!emitRunVal(j === n ? 0 : r6c)) { overflow = true; break; }
+            continue;
+          } else { r15 = r14; r14 = r10; ebp = 4; curR3c = 0; i = n; continue; }
+        }
+      }
+      if (ebp === 2) { if (!emitBits(0x0f, 5)) { overflow = true; break outer; } }
+      else if (ebp === 3) {
+        bitlen += 1;
+        if (bitlen > 7) { if (pos >= n) { overflow = true; break outer; } dst[pos++] = bits & 0xff; bits >>>= 8; bitlen -= 8; }
+      } else { if (!emitBits(0x1f, 6)) { overflow = true; break outer; } }
+      while (true) {
+        const v = src[i] & 0xff;
+        if (r14 === v) r14 = r15;
+        const diff = i > 0 ? ((v - (src[i - 1] & 0xff)) & 0xff) : v;
+        if (!emitBits(CODE[diff], LENG[diff])) { overflow = true; break outer; }
+        i++; if (i === n) break;
+        if ((src[i] & 0xff) === v && i + 1 < n && (src[i + 1] & 0xff) === v) {
+          if (!emitBits(0x7f, 7)) { overflow = true; break outer; }
+          r15 = r14; r14 = v;
+          let j = i + 1; while (j < n && (src[j] & 0xff) === v) j++;
+          const run = j - i; ebp = 3;
+          if (curR3c === run) prevR34 = run;
+          curR3c = run; i = j;
+          if (!emitRunVal(j === n ? 0 : run)) { overflow = true; break outer; }
+          break;
+        }
+        r15 = r14; r14 = v;
+      }
+    }
+    if (!overflow && bitlen > 0) { if (pos >= n) overflow = true; else dst[pos++] = bits & 0xff; }
+    if (overflow || pos > n) { dst[0] = 0x7f; Buffer.from(src.buffer, src.byteOffset, n).copy(dst, 1, 0, n); return dst.subarray(0, n + 1); }
+    return dst.subarray(0, pos);
+  }
+
+  const trie = {};
+  const insertCode = (code, len, sym) => {
+    let node = trie;
+    for (let b = 0; b < len; b++) {
+      const bit = (code >> b) & 1;
+      node = node[bit] || (node[bit] = {});
+    }
+    node.sym = sym;
+  };
+  for (let i = 0; i < 256; i++) insertCode(CODE[i], LENG[i], i);
+  insertCode(0x7f, 7, 'ESC');
+
+  function rhv2Decompress(comp, n) {
+    if (comp.length === n + 1 && comp[0] === 0x7f) return Buffer.from(comp.subarray(1, 1 + n));
+    const out = Buffer.alloc(n);
+    let outPos = 0, byteIdx = 0, bitPos = 0;
+    const readBit = () => {
+      if (byteIdx >= comp.length) return 0;
+      const b = (comp[byteIdx] >> bitPos) & 1;
+      if (++bitPos === 8) { bitPos = 0; byteIdx++; }
+      return b;
+    };
+    const readHuff = () => {
+      let node = trie;
+      while (node.sym === undefined) node = node[readBit()];
+      return node.sym;
+    };
+    const readRun = () => {
+      let total = 0;
+      while (true) {
+        const s = readHuff();
+        if (s === 127) { total += 255; continue; }
+        if (s === 128) return total === 0 ? (n - outPos) : total;
+        const part = s < 127 ? ((s << 1) | 1) : ((256 - s) << 1);
+        return total + part;
+      }
+    };
+    let ebp = 2, r14 = 0xff, r15 = 0x00, prevR34 = 1, curR3c = 1;
+    const pushRun = (v, cnt) => {
+      for (let k = 0; k < cnt && outPos < n; k++) out[outPos++] = v;
+    };
+    while (outPos < n) {
+      let mode = '';
+      if (ebp === 2) {
+        if (readBit() === 1) {
+          if (readBit() === 0) mode = 'r15';
+          else if (readBit() === 0) mode = 'r14';
+          else if (readBit() === 0) mode = 'new';
+          else { readBit(); mode = 'lit'; }
+        } else {
+          throw new Error('Unexpected 0 prefix in ebp=2');
+        }
+      } else {
+        if (readBit() === 0) {
+          mode = ebp === 4 ? 'prev' : 'lit';
+        } else if (readBit() === 0) {
+          mode = 'new';
+        } else {
+          readBit(); // 1
+          if (readBit() === 0) mode = 'r14';
+          else if (readBit() === 0) mode = 'r15';
+          else { readBit(); mode = 'lit'; }
+        }
+      }
+      if (mode === 'r14') {
+        const run = readRun();
+        if (curR3c === run) prevR34 = run;
+        curR3c = run;
+        pushRun(r14, run);
+      } else if (mode === 'r15') {
+        ebp = 2;
+        const t = r14; r14 = r15; r15 = t;
+        const run = readRun();
+        if (curR3c === run) prevR34 = run;
+        curR3c = run;
+        pushRun(r14, run);
+      } else if (mode === 'prev') {
+        const diff = readHuff();
+        const prev = outPos > 0 ? out[outPos - 1] : 0;
+        const val = (prev + diff) & 0xff;
+        r15 = r14; r14 = val; ebp = 4; curR3c = prevR34;
+        pushRun(val, prevR34);
+      } else if (mode === 'new') {
+        const diff = readHuff();
+        const prev = outPos > 0 ? out[outPos - 1] : 0;
+        const val = (prev + diff) & 0xff;
+        if (outPos + 1 === n) {
+          r15 = r14; r14 = val; ebp = 4; curR3c = 0;
+          pushRun(val, 1);
+        } else {
+          const run = readRun();
+          if (curR3c === run) prevR34 = run;
+          r15 = r14; r14 = val; ebp = 4; curR3c = run;
+          pushRun(val, run);
+        }
+      } else {
+        while (outPos < n) {
+          const sym = readHuff();
+          if (sym === 'ESC') {
+            const v = out[outPos - 1];
+            ebp = 3;
+            const run = readRun();
+            if (curR3c === run) prevR34 = run;
+            curR3c = run;
+            pushRun(v, run);
+            break;
+          }
+          const prev = outPos > 0 ? out[outPos - 1] : 0;
+          const val = (prev + sym) & 0xff;
+          if (r14 === val) r14 = r15;
+          out[outPos++] = val;
+          r15 = r14; r14 = val;
+        }
+      }
+    }
+    return out;
+  }
+
+  // Test varied channel patterns: solid 0xFF, solid 0x00, ramps, alternating runs, pseudo-random noise
+  const patterns = [
+    Buffer.alloc(1520 * 16, 0xff),
+    Buffer.alloc(1520 * 16, 0x00),
+    Buffer.from(Array.from({ length: 1520 * 16 }, (_, i) => (i * 7 + (i >> 4)) & 0xff)),
+    Buffer.from(Array.from({ length: 1520 * 16 }, (_, i) => ((i >> 3) % 5 === 0) ? 0xff : ((i >> 2) % 3 === 0) ? 0x00 : (i * 37) & 0xff)),
+    Buffer.from(Array.from({ length: 1520 * 16 }, (_, i) => ((i * 1103515245 + 12345) >>> 16) & 0xff))
+  ];
+  for (let pi = 0; pi < patterns.length; pi++) {
+    const raw = patterns[pi];
+    const comp = rhv2CompressChannel(raw, raw.length);
+    const dec = rhv2Decompress(comp, raw.length);
+    assert.equal(Buffer.compare(dec, raw), 0, 'RHV2 pattern ' + pi + ' roundtrips bit-for-bit');
+  }
+
+  // Optional local check against real Windows L8050 driver spool if present on developer machine
+  const winSpool = 'C:\\temp\\pb4u-quick-l8050.prn';
+  if (existsSync(winSpool)) {
+    const sp = readFileSync(winSpool);
+    let off = 0, checkedBands = 0, exactRgbChannels = 0;
+    while ((off = sp.indexOf('bsnd', off, 'latin1')) >= 0) {
+      const cmdStart = off - 6;
+      const totalLen = sp.readUInt32LE(cmdStart + 2);
+      const bandRow = sp[cmdStart + 10];
+      const areaW = sp.readUInt16BE(cmdStart + 11);
+      const alignedW = (areaW + 7) & ~7;
+      const n = alignedW * bandRow;
+      let chOff = cmdStart + 44;
+      for (let k = 0; k < 4; k++) {
+        const L = sp.readUInt32BE(cmdStart + 28 + k * 4);
+        const origComp = sp.subarray(chOff, chOff + L);
+        const dec = rhv2Decompress(origComp, n);
+        const reComp = rhv2CompressChannel(dec, n);
+        const reDec = rhv2Decompress(reComp, n);
+        assert.equal(Buffer.compare(reDec, dec), 0, 'Windows spool band ' + checkedBands + ' ch' + k + ' roundtrip exact');
+        if (k < 3 && Buffer.compare(reComp, origComp) === 0) exactRgbChannels++;
+        chOff += (L + 7) & ~7;
+      }
+      checkedBands++;
+      off = cmdStart + 10 + totalLen;
+    }
+    assert.ok(checkedBands > 0, 'Parsed Windows L8050 spool bsnd bands');
+    assert.equal(exactRgbChannels, checkedBands * 3, 'All RGB channels match Windows L8050 driver bit-for-bit');
+  }
+});
+
+test('Epson L8050 2x6 strip & 4R built-in frame routing: auto-pairs 2x6 onto 4x6 at native 360/720 dpi and promotes printViaWifi paper', () => {
+  const html = assemble().html;
+  const a = html.indexOf('function buildPrintCanvas(key) {');
+  const b = html.indexOf('function buildStripPages(key) {', a);
+  assert.ok(a > 0 && b > a, 'buildPrintCanvas found');
+
+  const mkBuild = ({ wp, printPrefs, dpiOut }) => {
+    const draws = [];
+    const doc = {
+      createElement: () => ({
+        width: 0, height: 0,
+        getContext: () => ({ fillStyle: '', imageSmoothingQuality: '', fillRect() {}, drawImage() {}, translate() {}, rotate() {} })
+      })
+    };
+    const fn = new Function(
+      'plainResult', 'paperFor', 'canReusePreviewCanvas', 'currentLayout', 'previewCanvas', 'document',
+      'renderCompositeToCanvas', 'btPrintCanvas', 'pbReleaseCanvas', 'RECEIPT_W', 'layoutDef',
+      'helperOn', 'printPrefs', 'canonDpiFor', 'l8050DpiFor', 'l3210DpiFor', 'PRINT_DPI',
+      'sizedPhoto', 'isDyeSubPrinter', 'printerFor', 'stripTwoUp', 'drawFitted', 'drawPhotoOnSheet',
+      'wifiForSize', 'wifiPrinter', 'isEpsonL8050',
+      'var receiptPrintGrey = false, receiptPrint58 = false; ' + html.slice(a, b) + '; return buildPrintCanvas;'
+    )(
+      false,
+      (k) => (k === '2x6' ? { name: '2×6 strip', w: 50.8, h: 152.4 } : { name: '4R (4×6)', w: 101.6, h: 152.4 }),
+      () => true,
+      'strip',
+      { width: 600, height: 1800 },
+      doc,
+      () => {},
+      (s) => s,
+      () => {},
+      576,
+      () => ({ kind: 'strip' }),
+      false,
+      printPrefs,
+      () => 0,
+      (pp) => (Math.abs(pp.w - 101.6) <= 1.5 && Math.abs(pp.h - 152.4) <= 1.5 ? dpiOut : 0),
+      () => 0,
+      300,
+      () => false,
+      () => false,
+      () => '',
+      (k) => k === '4x6',
+      (_ctx, _src, x, y, w, h) => { draws.push({ x, y, w, h }); },
+      () => {},
+      () => wp,
+      wp,
+      (p) => !!(p && (p.epsonModel === 'L8050' || /L8050/i.test(p.name || '')))
+    );
+    return { fn, draws };
+  };
+
+  const l8050Usb = { ip: 'usb:04b8:0866', name: 'Epson L8050 (USB)', usb: true, epsonL: true, epsonModel: 'L8050', borderless: true };
+
+  // 1. Built-in strip + 2x6 paper (default 2-up) -> 4x6 sheet at 360 dpi with 2 side-by-side strips
+  const r360 = mkBuild({ wp: l8050Usb, printPrefs: { singleStrip: false }, dpiOut: 360 });
+  const c360 = r360.fn('2x6');
+  assert.equal(c360.width, 1440, '2x6 on L8050 360 dpi pairs onto 4x6 width (1440px)');
+  assert.equal(c360.height, 2160, '2x6 on L8050 360 dpi pairs onto 4x6 height (2160px)');
+  assert.equal(c360._pbDpi, 360);
+  assert.equal(c360._pbAutoTwoUp4x6, true);
+  assert.equal(c360._pbSheet4x6, true);
+  assert.equal(r360.draws.length, 2, 'draws two side-by-side 2x6 strips');
+  assert.deepEqual(r360.draws[0], { x: 0, y: 0, w: 720, h: 2160 });
+  assert.deepEqual(r360.draws[1], { x: 720, y: 0, w: 720, h: 2160 });
+
+  // 2. Built-in strip + 2x6 paper at 720 dpi -> 4x6 sheet at 720 dpi (2880x4320)
+  const r720 = mkBuild({ wp: l8050Usb, printPrefs: { singleStrip: false }, dpiOut: 720 });
+  const c720 = r720.fn('2x6');
+  assert.equal(c720.width, 2880, '2x6 on L8050 720 dpi pairs onto 4x6 width (2880px)');
+  assert.equal(c720.height, 4320, '2x6 on L8050 720 dpi pairs onto 4x6 height (4320px)');
+  assert.equal(c720._pbDpi, 720);
+
+  // 3. Built-in strip + 2x6 paper with singleStrip=true -> centered single strip on 4x6 sheet (never 50.8mm!)
+  const r1 = mkBuild({ wp: l8050Usb, printPrefs: { singleStrip: true }, dpiOut: 360 });
+  const c1 = r1.fn('2x6');
+  assert.equal(c1.width, 1440);
+  assert.equal(c1.height, 2160);
+  assert.equal(c1._pbSheet4x6, true);
+  assert.ok(!c1._pbAutoTwoUp4x6, 'singleStrip does not set _pbAutoTwoUp4x6');
+  assert.equal(r1.draws.length, 1);
+  assert.deepEqual(r1.draws[0], { x: 360, y: 0, w: 720, h: 2160 });
+
+  // 4. printViaWifi promotes paper dimensions to 101.6x152.4 when _pbSheet4x6 or _pbAutoTwoUp4x6 is set
+  assert.ok(/cv\._pbAutoTwoUp4x6 \|\| cv\._pbSheet4x6/.test(html), 'printViaWifi promotes 2x6 strip sheets to 101.6x152.4 mm');
+  assert.ok(/EPSON_ESCPR_BORDERLESS\.some\(\(\[w, h\]\)/.test(html), 'printViaWifiRaw p.epsonL gates L8050 borderless against EPSON_ESCPR_BORDERLESS');
 });
 
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

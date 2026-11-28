@@ -240,7 +240,7 @@ export const HELPER = { version: '1.1.29', date: '2026-11-28' };
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
 // after about 60 s, so on a slower connection the 18 MB file never finished ("unexpected end of stream").
 // GitHub has no such limit. (The copy in public/downloads is still kept for the /downloads page.)
-export const ANDROID = { version: ANDROID_VERSION, date: '2026-11-28', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
+export const ANDROID = { version: ANDROID_VERSION, date: '2026-11-29', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
 
 // The newest Rush ID Station tablet app (tag rushid-v<version> on GitHub, asset rush-id-station-android.apk). The Rush app asks
 // /api/updates and offers to download it when its own version is older. Found on GitHub when asked (cached 10 minutes), so a new
@@ -322,6 +322,13 @@ export async function liveApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-11-29', title: 'Android 1.2.37 & Website: Epson L8050 Wired USB 4R & 2×6 Strip Fix (360 & 720 dpi)', for: ['website', 'android'], android: '1.2.37',
+    items: [
+      '🖨️ Fixed Epson L8050 wired USB printing on Android tablets (360 dpi & 720 dpi): Updates the tablet USB print engine to use the Epson L8050 native photo format and USB packet handshake so prints start immediately instead of leaving the printer light blinking without feeding paper.',
+      '🎞️ Fixed 2×6 strips & built-in frames on Epson L8050: Choosing 2×6 strip paper with built-in strip frames on an Epson L8050 now automatically lays out crisp two-up strips (or a centered single strip when 1-strip mode is on) on real 4×6 photo paper so the printer never rejects narrow 2×6 dimensions.'
+    ]
+  },
   {
     date: '2026-11-28', title: 'Desktop 1.1.126, Android 1.2.36, iPad 1.1.51 & Website: Photoman Copies & Sync, Sharper SELPHY Prints, Mac USB Epson L805, Reliable Epson L8050 4R Printing, Separate Photoman Folders & Higher Wi-Fi Capacity', for: ['website', 'app', 'android', 'ipad'], app: '1.1.126', android: '1.2.36', ipad: '1.1.51',
     items: [

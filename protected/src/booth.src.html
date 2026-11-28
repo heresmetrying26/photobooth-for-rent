@@ -52207,29 +52207,45 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           src = r;
         }
         const useFastPoster = !!(helperOn && printPrefs && Number(printPrefs.posterDpi) === 200 && Math.max(paper.w, paper.h) >= 300 && !paper.receipt);
-        const dpi = useFastPoster ? 200 : (canonDpiFor(paper) || l8050DpiFor(paper) || l3210DpiFor(paper) || PRINT_DPI);
         // Commercial dye-sub printers (HiTi, DNP, Citizen, Sinfonia, Mitsubishi...) cut 2x6 strips from a 4x6 sheet:
         // if narrow 2x6 paper is chosen for a dye-sub queue, pair two identical strips side by side on a 4x6 sheet
         // so the printer's center cutter slices cleanly between them instead of stretching or cutting through a face.
-        const dyeSubPair2x6 = !!(paper && !paper.receipt && paper.w <= 60 && Math.abs(paper.h - 152.4) <= 6 && !(printPrefs && printPrefs.singleStrip) && !sizedPhoto() && isDyeSubPrinter(key ? printerFor(key) : ''));
-        const sheetW = dyeSubPair2x6 ? 101.6 : paper.w;
-        const sheetH = dyeSubPair2x6 ? 152.4 : paper.h;
+        // Epson ink-tank photo printers (L8050, L3210, L805...) also have no 2x6 (50.8 mm) PPD paper size (min width 88.9 mm):
+        // map narrow 2x6 strips onto a real 4x6 (101.6 x 152.4 mm) sheet so firmware never rejects 50.8 mm setj/media geometry.
+        const _wp2x6 = (typeof wifiForSize === 'function' && key ? wifiForSize(key) : null) || (typeof wifiPrinter !== 'undefined' ? wifiPrinter : null);
+        const _wpDirect = !!(_wp2x6 && !_wp2x6.dialog);
+        const _hp2x6 = key ? printerFor(key) : '';
+        const _is2x6Sheet = !!(paper && !paper.receipt && paper.w <= 60 && Math.abs(paper.h - 152.4) <= 6 && !sizedPhoto());
+        const _epsonNo2x6 = !!(_is2x6Sheet && ((_wpDirect && ((typeof isEpsonL8050 === 'function' && isEpsonL8050(_wp2x6)) || _wp2x6.epsonL || _wp2x6.escpr)) || (_hp2x6 && typeof isEpsonL8050 === 'function' && isEpsonL8050({ name: _hp2x6 }))));
+        const dyeSubPair2x6 = !!(_is2x6Sheet && !(printPrefs && printPrefs.singleStrip) && (isDyeSubPrinter(_hp2x6) || (_wpDirect && isDyeSubPrinter(_wp2x6.name))));
+        const epsonPair2x6 = !!(_epsonNo2x6 && !(printPrefs && printPrefs.singleStrip));
+        const epsonSingle2x6On4x6 = !!(_epsonNo2x6 && !epsonPair2x6 && _wpDirect);
+        const pair2x6 = dyeSubPair2x6 || epsonPair2x6;
+        const sheetW = (pair2x6 || epsonSingle2x6On4x6) ? 101.6 : paper.w;
+        const sheetH = (pair2x6 || epsonSingle2x6On4x6) ? 152.4 : paper.h;
+        const sheetPaper = (sheetW !== paper.w || sheetH !== paper.h) ? Object.assign({}, paper, { w: sheetW, h: sheetH }) : paper;
+        const dpi = useFastPoster ? 200 : (canonDpiFor(sheetPaper) || l8050DpiFor(sheetPaper) || l3210DpiFor(sheetPaper) || PRINT_DPI);
         const c = document.createElement('canvas');
         c.width = Math.round(sheetW / 25.4 * dpi);
         c.height = Math.round(sheetH / 25.4 * dpi);
         c._pbDpi = dpi;
         c._pbJpeg = useFastPoster;
         c._pbTurned = turned;           // turned 90° clockwise: the Edges settings follow the picture, not the sheet
-        if (dyeSubPair2x6) c._pbAutoTwoUp4x6 = true;
+        if (pair2x6) c._pbAutoTwoUp4x6 = true;
+        if (pair2x6 || epsonSingle2x6On4x6) c._pbSheet4x6 = true;
         const ctx = c.getContext('2d');
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, c.width, c.height);
         ctx.imageSmoothingQuality = 'high';
-        if (dyeSubPair2x6 || (stripTwoUp(key) && !sizedPhoto())) {
+        if (pair2x6 || (stripTwoUp(key) && !sizedPhoto())) {
           // Classic photo-booth sheet: two identical strips, cut down the middle on an exact integer pixel seam.
           const half = Math.round(c.width / 2);
           drawFitted(ctx, src, 0, 0, half, c.height);
           drawFitted(ctx, src, half, 0, c.width - half, c.height);
+        } else if (epsonSingle2x6On4x6) {
+          // Single 2x6 strip on a physical 4x6 sheet (Epson L-series has no 50.8 mm paper size).
+          const half = Math.round(c.width / 2);
+          drawFitted(ctx, src, Math.round((c.width - half) / 2), 0, half, c.height);
         } else {
           drawPhotoOnSheet(ctx, src, c.width, c.height, dpi);
         }
@@ -52238,18 +52254,33 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       function buildStripPages(key) {
         const paper = paperFor(key);
-        const dpi = canonDpiFor(paper) || l8050DpiFor(paper) || PRINT_DPI;
-        const sheetDpi = l3210DpiFor(paper) || dpi;
+        const _wp = (typeof wifiForSize === 'function' && key ? wifiForSize(key) : null) || (typeof wifiPrinter !== 'undefined' ? wifiPrinter : null);
+        const _epsonSheet = !!(paper && !paper.receipt && paper.w <= 60 && Math.abs(paper.h - 152.4) <= 6 && _wp && !_wp.dialog && ((typeof isEpsonL8050 === 'function' && isEpsonL8050(_wp)) || _wp.epsonL || _wp.escpr));
+        const _pair = !!(_epsonSheet && !(printPrefs && printPrefs.singleStrip));
+        const sheetPaper = _epsonSheet ? Object.assign({}, paper, { w: 101.6, h: 152.4 }) : paper;
+        const dpi = canonDpiFor(sheetPaper) || l8050DpiFor(sheetPaper) || PRINT_DPI;
+        const sheetDpi = l3210DpiFor(sheetPaper) || dpi;
         return sheetStripItems().map(function (it) {
           const src = stampTrialMark(composeSingleFrame(frameById(it.f), shotCanvases, it));
           const c = document.createElement('canvas');
-          c.width = Math.round(paper.w / 25.4 * sheetDpi);
-          c.height = Math.round(paper.h / 25.4 * sheetDpi);
+          c.width = Math.round(sheetPaper.w / 25.4 * sheetDpi);
+          c.height = Math.round(sheetPaper.h / 25.4 * sheetDpi);
           c._pbDpi = sheetDpi;
+          if (_pair) c._pbAutoTwoUp4x6 = true;
+          if (_epsonSheet) c._pbSheet4x6 = true;
           const ctx = c.getContext('2d');
           ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
           ctx.imageSmoothingQuality = 'high';
-          drawFitted(ctx, src, 0, 0, c.width, c.height);
+          if (_pair) {
+            const half = Math.round(c.width / 2);
+            drawFitted(ctx, src, 0, 0, half, c.height);
+            drawFitted(ctx, src, half, 0, c.width - half, c.height);
+          } else if (_epsonSheet) {
+            const half = Math.round(c.width / 2);
+            drawFitted(ctx, src, Math.round((c.width - half) / 2), 0, half, c.height);
+          } else {
+            drawFitted(ctx, src, 0, 0, c.width, c.height);
+          }
           pbReleaseCanvas(src);
           return c;
         });
@@ -54044,13 +54075,16 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       async function printViaWifi(all, paper, printer, wopts) {
         const p = printer || wifiPrinter;
         if (p && p.instax) { await window._instax.print(all, paper, p.name); return; }          // an Instax Link printer (Bluetooth)
+        const sendPaper = (paper && !paper.receipt && Array.isArray(all) && all.some(cv => cv && (cv._pbAutoTwoUp4x6 || cv._pbSheet4x6)))
+          ? Object.assign({}, paper, { w: 101.6, h: 152.4 })
+          : paper;
         const wo = wopts || wifiOpts(p);
         try {
-          await printViaWifiRaw(all, paper, printer, wopts);
-          printOkMark(p, paper);
-          if (p && !p.dialog) pdiagSend('print', p, { ok: true, paper: { w: paper && paper.w, h: paper && paper.h, name: paper && paper.name }, opts: { quality: wo && wo.quality, color: wo && wo.color, media: wo && wo.media, borderless: wo && wo.borderless } });
+          await printViaWifiRaw(all, sendPaper, printer, wopts);
+          printOkMark(p, sendPaper);
+          if (p && !p.dialog) pdiagSend('print', p, { ok: true, paper: { w: sendPaper && sendPaper.w, h: sendPaper && sendPaper.h, name: sendPaper && sendPaper.name }, opts: { quality: wo && wo.quality, color: wo && wo.color, media: wo && wo.media, borderless: wo && wo.borderless } });
         } catch (e) {
-          if (p) pdiagSend('print', p, { ok: false, error: e && e.message, paper: { w: paper && paper.w, h: paper && paper.h, name: paper && paper.name }, opts: { quality: wo && wo.quality, color: wo && wo.color, media: wo && wo.media, borderless: wo && wo.borderless } });
+          if (p) pdiagSend('print', p, { ok: false, error: e && e.message, paper: { w: sendPaper && sendPaper.w, h: sendPaper && sendPaper.h, name: sendPaper && sendPaper.name }, opts: { quality: wo && wo.quality, color: wo && wo.color, media: wo && wo.media, borderless: wo && wo.borderless } });
           throw e;
         }
       }
@@ -54175,9 +54209,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         }
         if (epsonRasterBetaAllowed(p) && /^r(normal|best)$/.test(wo.quality || '')) { await printEpsonRaster(all, paper, p, wo); return; }
         if (p.epsonL) {
-          // Hardcoded Epson L-series: L8050 (6-ink ESC/P-R), L3210 (720/1440 dpi ESC/P-Raster + 360 dpi ESC/P-R), L3276.
+          // Hardcoded Epson L-series: L8050 (6-ink ESC/P-R2 RHV2), L3210 (720/1440 dpi ESC/P-Raster + 360 dpi ESC/P-R), L3276.
           const packL = wifiPackPages(all, cv => cv.toDataURL('image/jpeg', 0.95));
-          const blPaperOk = !epsonLBorderlessModel(p) || EPSON_L_BORDERLESS.some(([w, h]) => Math.abs(Math.min(paper.w, paper.h) - w) <= 3.5 && Math.abs(Math.max(paper.w, paper.h) - h) <= 4);
+          const blList = isEpsonL8050(p) ? EPSON_ESCPR_BORDERLESS : EPSON_L_BORDERLESS;
+          const blPaperOk = isEpsonL8050(p)
+            ? EPSON_ESCPR_BORDERLESS.some(([w, h]) => Math.abs(Math.min(paper.w, paper.h) - w) <= 3.5 && Math.abs(Math.max(paper.w, paper.h) - h) <= 4)
+            : (!epsonLBorderlessModel(p) || blList.some(([w, h]) => Math.abs(Math.min(paper.w, paper.h) - w) <= 3.5 && Math.abs(Math.max(paper.w, paper.h) - h) <= 4));
           const isBl = !!(p.borderless && (wo.borderless !== false) && blPaperOk);
           const epsonLOpts = Object.assign({}, wo, { borderless: isBl });
           await wifiJob(id => window.__PBNet.printEpsonL(id, p.ip, paper.w, paper.h, packL.copies, JSON.stringify(packL.pics), JSON.stringify(epsonLOpts)), packL.ms);
@@ -54212,7 +54249,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         wifiTesting = true;
         let cv = null;
         try {
-          const paper = paperFor(printSize);
+          let paper = paperFor(printSize);
+          if (paper && !paper.receipt && paper.w <= 60 && Math.abs(paper.h - 152.4) <= 6 && wifiPrinter && !wifiPrinter.dialog && (isEpsonL8050(wifiPrinter) || wifiPrinter.epsonL || wifiPrinter.escpr)) {
+            paper = Object.assign({}, paper, { w: 101.6, h: 152.4, name: paper.name + ' (on 4\u00d76)' });
+          }
           const dpi = paper.receipt ? RECEIPT_DPI : (canonDpiFor(paper) || l8050DpiFor(paper) || l3210DpiFor(paper) || PRINT_DPI);
           const hMm = paper.h || 100;
           cv = document.createElement('canvas');

@@ -185,9 +185,8 @@ object EscprJob {
      * compare 360 vs 720 dpi, quality 0/1/2 (Draft/Standard/High), media codes (0x34 Epson Glossy,
      * 0x0B Premium Glossy, 0x0C Semi-Gloss, 0x05 Matte, 0x00 Plain), and L8050 vs L805 borderless geometry.
      *
-     * [sendSetm] optionally appends the L8050 4x6 media-mode command (0x6d seti + 0x6d setm) on top
-     * of the standard ESC/P-R dsnd 24-bit RGB header (setq[6]=0x00 EPS_CP_FULLCOLOR, 0x71 seti=0..0,
-     * 0x75 chku=01 01). Keep false by default because 0x03/setm come from the Windows bsnd driver.
+     * [rhv2] enables ESC/P-R2 RHV2 compression (`bsnd` 16-row bands, `setq[6]=0x03`, `seti[0]=0x01`,
+     * `setn=0x00`) required by printers like the Epson EcoTank L8050 (`*ESCPRCompression: 3, 16`).
      */
     data class Config(
         val dpi: Int = 360,
@@ -198,7 +197,8 @@ object EscprJob {
         val sendSetiChku: Boolean = true,
         val mono: Boolean = false,
         val adj: PrintColorAdj = PrintColorAdj(),
-        val sendSetm: Boolean = false
+        val sendSetm: Boolean = false,
+        val rhv2: Boolean = false
     )
 
     private const val STREAM_STRIP_H = 64
@@ -245,6 +245,7 @@ object EscprJob {
         val blTop: Int
         val useBleed: Boolean
 
+        val ep = if (cfg.borderless) epsonBorderlessPaper(widthMm, heightMm) else null
         if (cfg.borderless && cfg.l8050Geo && is4x6) {
             paperW = 1440 * scale
             paperH = 2160 * scale
@@ -255,8 +256,7 @@ object EscprJob {
             marginTop = -blTop
             marginLeft = -blLeft
             useBleed = true
-        } else if (cfg.borderless) {
-            val ep = epsonBorderlessPaper(widthMm, heightMm)
+        } else if (cfg.borderless && (!cfg.l8050Geo || ep != null)) {
             val baseW = ep?.first ?: Math.round(shortMm / 25.4 * 360).toInt()
             val baseH = ep?.second ?: Math.round(longMm / 25.4 * 360).toInt()
             paperW = baseW * scale
@@ -337,11 +337,20 @@ object EscprJob {
 
         val media = cfg.mediaCode.coerceIn(0, 0xFF)
         val quality = cfg.qualityCode.coerceIn(0, 2)
-        // Byte 6 is colorPlane (cp): MUST be 0x00 (EPS_CP_FULLCOLOR = 24-bit RGB dsnd scanlines).
-        // Never send 0x03 here: 0x03 is the Windows driver's proprietary bsnd band plane and breaks dsnd jobs!
+        // Byte 6 is colorPlane (cp):
+        //   0x00 = EPS_CP_FULLCOLOR (24-bit RGB dsnd scanlines)
+        //   0x03 = RHV2 compressed 16-row bsnd bands (required by ESC/P-R2 models like L8050).
+        // Keep setq[2]=0x00 for RHV2 even in mono mode and render luminance-equal RGBX pixels
+        // so all 4 RHV2 channels follow the verified RGBX encoding.
         hdr.put(bytes(0x1B, 0x71, 0x09, 0x00, 0x00, 0x00), ascii("setq"),
-            bytes(media, quality, if (cfg.mono) 1 else 0, 0, 0, 0, 0x00, 0x00, 0x00))
-        if (cfg.borderless && cfg.sendSetiChku) {
+            bytes(media, quality, if (!cfg.rhv2 && cfg.mono) 1 else 0, 0, 0, 0, if (cfg.rhv2) 0x03 else 0x00, 0x00, 0x00))
+        if (cfg.rhv2) {
+            // ESC/P-R2 (libescpr2 clsPrvCmdSeti): bit 1 of seti[0]=0x01 is ALWAYS sent for RHV2 jobs.
+            hdr.put(bytes(0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00), ascii("seti"),
+                bytes(0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+            hdr.put(bytes(0x1B, 0x75, 0x02, 0x00, 0x00, 0x00), ascii("chku"),
+                bytes(0x01, if (useBleed) 0x01 else 0x00))
+        } else if (cfg.borderless && cfg.sendSetiChku) {
             // Standard epson-inkjet-printer-escpr dsnd borderless handshake:
             //   0x71 seti = all zeros (keeps the printer's built-in 6-ink sRGB color engine active)
             //   0x75 chku = 01 01 (enables negative-margin borderless in dsnd mode)
@@ -358,7 +367,7 @@ object EscprJob {
         hdr.put(bytes(0x1B, 0x6A, 0x16, 0x00, 0x00, 0x00), ascii("setj"),
             be32(paperW), be32(paperH), be16(marginTop), be16(marginLeft), be32(areaW), be32(areaH), bytes(resByte, 0x00))
         hdr.put(bytes(0x1B, 0x70, 0x00, 0x00, 0x00, 0x00), ascii("sttp"))
-        hdr.put(bytes(0x1B, 0x70, 0x01, 0x00, 0x00, 0x00), ascii("setn"), bytes(0x01))
+        hdr.put(bytes(0x1B, 0x70, 0x01, 0x00, 0x00, 0x00), ascii("setn"), bytes(if (cfg.rhv2) 0x00 else 0x01))
         emit(hdr.toByteArray())
 
         // ── seam-free streaming strip rendering ──
@@ -406,78 +415,204 @@ object EscprJob {
             val gOff = bOff + (adj.green.coerceIn(-100, 100) * 2.55).toInt()
             val bOff2 = bOff + (adj.blue.coerceIn(-100, 100) * 2.55).toInt()
             val px = IntArray(areaW)
-            val row = ByteArray(areaW * 3)
-            val rleBuf = ByteArray(areaW * 3)
-            val dsndHdr = ByteArray(17)
-            dsndHdr[0] = 0x1B
-            dsndHdr[1] = 0x64
-            dsndHdr[6] = 'd'.code.toByte()
-            dsndHdr[7] = 's'.code.toByte()
-            dsndHdr[8] = 'n'.code.toByte()
-            dsndHdr[9] = 'd'.code.toByte()
-            dsndHdr[10] = 0
-            dsndHdr[11] = 0
 
-            fun emitRow(y: Int, linePx: IntArray) {
-                var white = true
-                for (x in 0 until areaW) {
-                    val c = linePx[x]
-                    var r = (c shr 16) and 0xFF
-                    var g = (c shr 8) and 0xFF
-                    var b = c and 0xFF
-                    if (cfg.mono) { val lum = (0.299 * r + 0.587 * g + 0.114 * b).toInt(); r = lum; g = lum; b = lum }
-                    if (!adj.isNoop) {
-                        r = (r + rOff).coerceIn(0, 255)
-                        g = (g + gOff).coerceIn(0, 255)
-                        b = (b + bOff2).coerceIn(0, 255)
+            if (cfg.rhv2) {
+                // ESC/P-R2 16-row RHV2 band streaming (bit-exact with epson-inkjet-printer-escpr2 RGBXVip2Rhv2Compress).
+                val alignedW = (areaW + 7) and 7.inv()
+                val bandSamplesMax = alignedW * 16
+                val bandR = ByteArray(bandSamplesMax) { 0xFF.toByte() }
+                val bandG = ByteArray(bandSamplesMax) { 0xFF.toByte() }
+                val bandB = ByteArray(bandSamplesMax) { 0xFF.toByte() }
+                val bandX = ByteArray(bandSamplesMax)
+                val compR = ByteArray(bandSamplesMax + 16)
+                val compG = ByteArray(bandSamplesMax + 16)
+                val compB = ByteArray(bandSamplesMax + 16)
+                val compX = ByteArray(bandSamplesMax + 16)
+                val bsndHdr = ByteArray(44)
+                bsndHdr[0] = 0x1B
+                bsndHdr[1] = 0x64
+                bsndHdr[6] = 'b'.code.toByte()
+                bsndHdr[7] = 's'.code.toByte()
+                bsndHdr[8] = 'n'.code.toByte()
+                bsndHdr[9] = 'd'.code.toByte()
+                // subheader[1..2] = BE16(areaW), subheader[7] = 0x01
+                bsndHdr[11] = ((areaW shr 8) and 0xFF).toByte()
+                bsndHdr[12] = (areaW and 0xFF).toByte()
+                bsndHdr[17] = 0x01
+                val zeroPad = ByteArray(8)
+
+                var bandY0 = 0
+                var bandRow = 0
+                var bandWhite = true
+
+                fun flushRhv2Band() {
+                    if (bandRow <= 0) return
+                    if (!bandWhite) {
+                        val n = alignedW * bandRow
+                        val lenR = rhv2CompressChannel(bandR, n, compR)
+                        val lenG = rhv2CompressChannel(bandG, n, compG)
+                        val lenB = rhv2CompressChannel(bandB, n, compB)
+                        val lenX = rhv2CompressChannel(bandX, n, compX)
+                        val pR = (lenR + 7) and 7.inv()
+                        val pG = (lenG + 7) and 7.inv()
+                        val pB = (lenB + 7) and 7.inv()
+                        val pX = (lenX + 7) and 7.inv()
+                        val totalLen = 18 + 16 + pR + pG + pB + pX
+                        bsndHdr[2] = (totalLen and 0xFF).toByte()
+                        bsndHdr[3] = ((totalLen shr 8) and 0xFF).toByte()
+                        bsndHdr[4] = ((totalLen shr 16) and 0xFF).toByte()
+                        bsndHdr[5] = ((totalLen shr 24) and 0xFF).toByte()
+                        bsndHdr[10] = bandRow.toByte()
+                        bsndHdr[13] = ((bandY0 ushr 24) and 0xFF).toByte()
+                        bsndHdr[14] = ((bandY0 ushr 16) and 0xFF).toByte()
+                        bsndHdr[15] = ((bandY0 ushr 8) and 0xFF).toByte()
+                        bsndHdr[16] = (bandY0 and 0xFF).toByte()
+                        fun putBe32(pos: Int, v: Int) {
+                            bsndHdr[pos] = ((v ushr 24) and 0xFF).toByte()
+                            bsndHdr[pos + 1] = ((v ushr 16) and 0xFF).toByte()
+                            bsndHdr[pos + 2] = ((v ushr 8) and 0xFF).toByte()
+                            bsndHdr[pos + 3] = (v and 0xFF).toByte()
+                        }
+                        putBe32(28, lenR); putBe32(32, lenG); putBe32(36, lenB); putBe32(40, lenX)
+                        emit(bsndHdr, 0, 44)
+                        emit(compR, 0, lenR); if (pR > lenR) emit(zeroPad, 0, pR - lenR)
+                        emit(compG, 0, lenG); if (pG > lenG) emit(zeroPad, 0, pG - lenG)
+                        emit(compB, 0, lenB); if (pB > lenB) emit(zeroPad, 0, pB - lenB)
+                        emit(compX, 0, lenX); if (pX > lenX) emit(zeroPad, 0, pX - lenX)
                     }
-                    val o = x * 3
-                    row[o] = r.toByte(); row[o + 1] = g.toByte(); row[o + 2] = b.toByte()
-                    if (r != 0xFF || g != 0xFF || b != 0xFF) white = false
+                    bandY0 += bandRow
+                    bandRow = 0
+                    bandWhite = true
                 }
-                if (white) return
-                val rleLen = packBitsInto(row, 3, rleBuf)
-                val useRle = rleLen in 1 until row.size
-                val data = if (useRle) rleBuf else row
-                val dataLen = if (useRle) rleLen else row.size
-                val len = 7 + dataLen
-                dsndHdr[2] = (len and 0xFF).toByte()
-                dsndHdr[3] = ((len shr 8) and 0xFF).toByte()
-                dsndHdr[4] = ((len shr 16) and 0xFF).toByte()
-                dsndHdr[5] = ((len shr 24) and 0xFF).toByte()
-                dsndHdr[12] = ((y shr 8) and 0xFF).toByte()
-                dsndHdr[13] = (y and 0xFF).toByte()
-                dsndHdr[14] = if (useRle) 1 else 0
-                dsndHdr[15] = ((dataLen shr 8) and 0xFF).toByte()
-                dsndHdr[16] = (dataLen and 0xFF).toByte()
-                emit(dsndHdr, 0, 17)
-                emit(data, 0, dataLen)
-            }
 
-            var y0 = 0
-            while (y0 < areaH) {
-                val sh = minOf(stripBmp.height, areaH - y0)
-                val ovTop = maxOf(0, t - y0)
-                val ovBot = minOf(sh, bEdge - y0)
-                if (ovTop < ovBot) {
-                    drawSheetSlice((t - y0).toFloat(), ovTop, ovBot)
+                fun pushRhv2Row(y: Int, linePx: IntArray) {
+                    val rowOff = bandRow * alignedW
+                    var rowWhite = true
+                    for (x in 0 until areaW) {
+                        val c = linePx[x]
+                        var r = (c shr 16) and 0xFF
+                        var g = (c shr 8) and 0xFF
+                        var b = c and 0xFF
+                        if (cfg.mono) { val lum = (0.299 * r + 0.587 * g + 0.114 * b).toInt(); r = lum; g = lum; b = lum }
+                        if (!adj.isNoop) {
+                            r = (r + rOff).coerceIn(0, 255)
+                            g = (g + gOff).coerceIn(0, 255)
+                            b = (b + bOff2).coerceIn(0, 255)
+                        }
+                        bandR[rowOff + x] = r.toByte()
+                        bandG[rowOff + x] = g.toByte()
+                        bandB[rowOff + x] = b.toByte()
+                        if (r != 0xFF || g != 0xFF || b != 0xFF) rowWhite = false
+                    }
+                    for (x in areaW until alignedW) {
+                        bandR[rowOff + x] = 0xFF.toByte()
+                        bandG[rowOff + x] = 0xFF.toByte()
+                        bandB[rowOff + x] = 0xFF.toByte()
+                    }
+                    if (!rowWhite) bandWhite = false
+                    bandRow++
+                    if (bandRow == 16 || y == areaH - 1) flushRhv2Band()
                 }
-                for (ry in 0 until sh) {
-                    val y = y0 + ry
-                    when {
-                        y < t && topEdgePx != null -> emitRow(y, topEdgePx)
-                        y >= bEdge && bottomEdgePx != null -> emitRow(y, bottomEdgePx)
-                        else -> {
-                            stripBmp.getPixels(px, l, areaW, l, ry, dstW, 1)
-                            fillHorizBleed(px)
-                            if (bottomEdgePx != null && y == bEdge - 1) {
-                                System.arraycopy(px, 0, bottomEdgePx, 0, areaW)
+
+                var y0 = 0
+                while (y0 < areaH) {
+                    val sh = minOf(stripBmp.height, areaH - y0)
+                    val ovTop = maxOf(0, t - y0)
+                    val ovBot = minOf(sh, bEdge - y0)
+                    if (ovTop < ovBot) {
+                        drawSheetSlice((t - y0).toFloat(), ovTop, ovBot)
+                    }
+                    for (ry in 0 until sh) {
+                        val y = y0 + ry
+                        when {
+                            y < t && topEdgePx != null -> pushRhv2Row(y, topEdgePx)
+                            y >= bEdge && bottomEdgePx != null -> pushRhv2Row(y, bottomEdgePx)
+                            else -> {
+                                stripBmp.getPixels(px, l, areaW, l, ry, dstW, 1)
+                                fillHorizBleed(px)
+                                if (bottomEdgePx != null && y == bEdge - 1) {
+                                    System.arraycopy(px, 0, bottomEdgePx, 0, areaW)
+                                }
+                                pushRhv2Row(y, px)
                             }
-                            emitRow(y, px)
                         }
                     }
+                    y0 += sh
                 }
-                y0 += sh
+            } else {
+                val row = ByteArray(areaW * 3)
+                val rleBuf = ByteArray(areaW * 3)
+                val dsndHdr = ByteArray(17)
+                dsndHdr[0] = 0x1B
+                dsndHdr[1] = 0x64
+                dsndHdr[6] = 'd'.code.toByte()
+                dsndHdr[7] = 's'.code.toByte()
+                dsndHdr[8] = 'n'.code.toByte()
+                dsndHdr[9] = 'd'.code.toByte()
+                dsndHdr[10] = 0
+                dsndHdr[11] = 0
+
+                fun emitRow(y: Int, linePx: IntArray) {
+                    var white = true
+                    for (x in 0 until areaW) {
+                        val c = linePx[x]
+                        var r = (c shr 16) and 0xFF
+                        var g = (c shr 8) and 0xFF
+                        var b = c and 0xFF
+                        if (cfg.mono) { val lum = (0.299 * r + 0.587 * g + 0.114 * b).toInt(); r = lum; g = lum; b = lum }
+                        if (!adj.isNoop) {
+                            r = (r + rOff).coerceIn(0, 255)
+                            g = (g + gOff).coerceIn(0, 255)
+                            b = (b + bOff2).coerceIn(0, 255)
+                        }
+                        val o = x * 3
+                        row[o] = r.toByte(); row[o + 1] = g.toByte(); row[o + 2] = b.toByte()
+                        if (r != 0xFF || g != 0xFF || b != 0xFF) white = false
+                    }
+                    if (white) return
+                    val rleLen = packBitsInto(row, 3, rleBuf)
+                    val useRle = rleLen in 1 until row.size
+                    val data = if (useRle) rleBuf else row
+                    val dataLen = if (useRle) rleLen else row.size
+                    val len = 7 + dataLen
+                    dsndHdr[2] = (len and 0xFF).toByte()
+                    dsndHdr[3] = ((len shr 8) and 0xFF).toByte()
+                    dsndHdr[4] = ((len shr 16) and 0xFF).toByte()
+                    dsndHdr[5] = ((len shr 24) and 0xFF).toByte()
+                    dsndHdr[12] = ((y shr 8) and 0xFF).toByte()
+                    dsndHdr[13] = (y and 0xFF).toByte()
+                    dsndHdr[14] = if (useRle) 1 else 0
+                    dsndHdr[15] = ((dataLen shr 8) and 0xFF).toByte()
+                    dsndHdr[16] = (dataLen and 0xFF).toByte()
+                    emit(dsndHdr, 0, 17)
+                    emit(data, 0, dataLen)
+                }
+
+                var y0 = 0
+                while (y0 < areaH) {
+                    val sh = minOf(stripBmp.height, areaH - y0)
+                    val ovTop = maxOf(0, t - y0)
+                    val ovBot = minOf(sh, bEdge - y0)
+                    if (ovTop < ovBot) {
+                        drawSheetSlice((t - y0).toFloat(), ovTop, ovBot)
+                    }
+                    for (ry in 0 until sh) {
+                        val y = y0 + ry
+                        when {
+                            y < t && topEdgePx != null -> emitRow(y, topEdgePx)
+                            y >= bEdge && bottomEdgePx != null -> emitRow(y, bottomEdgePx)
+                            else -> {
+                                stripBmp.getPixels(px, l, areaW, l, ry, dstW, 1)
+                                fillHorizBleed(px)
+                                if (bottomEdgePx != null && y == bEdge - 1) {
+                                    System.arraycopy(px, 0, bottomEdgePx, 0, areaW)
+                                }
+                                emitRow(y, px)
+                            }
+                        }
+                    }
+                    y0 += sh
+                }
             }
 
             // ── page end, job end ──
@@ -486,6 +621,7 @@ object EscprJob {
             trl.put(bytes(0x1B, 0x6A, 0x00, 0x00, 0x00, 0x00), ascii("endj"))
             trl.put(bytes(0x1B, 0x40))
             trl.put(bytes(0x1B, 0x28, 0x52, 0x08, 0x00, 0x00), ascii("REMOTE1"))
+            trl.put(bytes(0x4C, 0x44, 0x00, 0x00)) // LD (Load Default — matches libescpr2 SendEndJob & Windows L8050 driver)
             trl.put(bytes(0x4A, 0x45, 0x01, 0x00, 0x00))
             trl.put(bytes(0x1B, 0x00, 0x00, 0x00))
             emit(trl.toByteArray())
@@ -494,6 +630,187 @@ object EscprJob {
         } finally {
             try { stripBmp.recycle() } catch (_: Exception) {}
         }
+    }
+
+    // Huffman length and code tables extracted from Epson libescpr2 RHV2Comp (.rodata).
+    private val RHV2_LENG = intArrayOf(
+        3, 3, 4, 4, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7,
+        9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+        11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+        11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        7, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+        11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+        11, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+        9, 7, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 4, 4, 3
+    )
+
+    private val RHV2_CODE = intArrayOf(
+        0x5, 0x4, 0xA, 0xE, 0x21, 0x29, 0x31, 0x39, 0x43, 0x4B, 0x53, 0x5B, 0x63, 0x6B, 0x73, 0x7B,
+        0x107, 0x117, 0x127, 0x137, 0x147, 0x157, 0x167, 0x177, 0x187, 0x197, 0x1A7, 0x1B7, 0x1C7, 0x1D7, 0x1E7, 0x1F7,
+        0x40F, 0x42F, 0x44F, 0x46F, 0x48F, 0x4AF, 0x4CF, 0x4EF, 0x50F, 0x52F, 0x54F, 0x56F, 0x58F, 0x5AF, 0x5CF, 0x5EF,
+        0x60F, 0x62F, 0x64F, 0x66F, 0x68F, 0x6AF, 0x6CF, 0x6EF, 0x70F, 0x72F, 0x74F, 0x76F, 0x78F, 0x7AF, 0x7CF, 0x7EF,
+        0x101F, 0x105F, 0x109F, 0x10DF, 0x111F, 0x115F, 0x119F, 0x11DF, 0x121F, 0x125F, 0x129F, 0x12DF, 0x131F, 0x135F, 0x139F, 0x13DF,
+        0x141F, 0x145F, 0x149F, 0x14DF, 0x151F, 0x155F, 0x159F, 0x15DF, 0x161F, 0x165F, 0x169F, 0x16DF, 0x171F, 0x175F, 0x179F, 0x17DF,
+        0x181F, 0x185F, 0x189F, 0x18DF, 0x191F, 0x195F, 0x199F, 0x19DF, 0x1A1F, 0x1A5F, 0x1A9F, 0x1ADF, 0x1B1F, 0x1B5F, 0x1B9F, 0x1BDF,
+        0x1C1F, 0x1C5F, 0x1C9F, 0x1CDF, 0x1D1F, 0x1D5F, 0x1D9F, 0x1DDF, 0x1E1F, 0x1E5F, 0x1E9F, 0x1EDF, 0x1F1F, 0x1F5F, 0x1F9F, 0x1FDF,
+        0x3F, 0x1F, 0x5F, 0x9F, 0xDF, 0x11F, 0x15F, 0x19F, 0x1DF, 0x21F, 0x25F, 0x29F, 0x2DF, 0x31F, 0x35F, 0x39F,
+        0x3DF, 0x41F, 0x45F, 0x49F, 0x4DF, 0x51F, 0x55F, 0x59F, 0x5DF, 0x61F, 0x65F, 0x69F, 0x6DF, 0x71F, 0x75F, 0x79F,
+        0x7DF, 0x81F, 0x85F, 0x89F, 0x8DF, 0x91F, 0x95F, 0x99F, 0x9DF, 0xA1F, 0xA5F, 0xA9F, 0xADF, 0xB1F, 0xB5F, 0xB9F,
+        0xBDF, 0xC1F, 0xC5F, 0xC9F, 0xCDF, 0xD1F, 0xD5F, 0xD9F, 0xDDF, 0xE1F, 0xE5F, 0xE9F, 0xEDF, 0xF1F, 0xF5F, 0xF9F,
+        0xFDF, 0xF, 0x2F, 0x4F, 0x6F, 0x8F, 0xAF, 0xCF, 0xEF, 0x10F, 0x12F, 0x14F, 0x16F, 0x18F, 0x1AF, 0x1CF,
+        0x1EF, 0x20F, 0x22F, 0x24F, 0x26F, 0x28F, 0x2AF, 0x2CF, 0x2EF, 0x30F, 0x32F, 0x34F, 0x36F, 0x38F, 0x3AF, 0x3CF,
+        0x3EF, 0x7, 0x17, 0x27, 0x37, 0x47, 0x57, 0x67, 0x77, 0x87, 0x97, 0xA7, 0xB7, 0xC7, 0xD7, 0xE7,
+        0xF7, 0x3, 0xB, 0x13, 0x1B, 0x23, 0x2B, 0x33, 0x3B, 0x1, 0x9, 0x11, 0x19, 0x2, 0x6, 0x0
+    )
+
+    /** Compresses one contiguous channel of length [n] into [dst] using Epson RHV2; returns byte length. */
+    internal fun rhv2CompressChannel(src: ByteArray, n: Int, dst: ByteArray): Int {
+        var pos = 0
+        var bits = 0
+        var bitlen = 0
+        fun emitBits(v: Int, blen: Int): Boolean {
+            bits = bits or (v shl bitlen)
+            bitlen += blen
+            while (bitlen > 7) {
+                if (pos >= n) return false
+                dst[pos++] = (bits and 0xFF).toByte()
+                bits = bits ushr 8
+                bitlen -= 8
+            }
+            return true
+        }
+        fun emitRunVal(rIn: Int): Boolean {
+            var r10d = rIn
+            while (r10d > 0xFE) {
+                if (!emitBits(0x1FDF, 13)) return false
+                r10d -= 0xFF
+            }
+            if (r10d == 0) return emitBits(0x3F, 7)
+            val idx = if ((r10d and 1) != 0) (r10d ushr 1) and 0x7F else (-(r10d ushr 1)) and 0xFF
+            return emitBits(RHV2_CODE[idx], RHV2_LENG[idx])
+        }
+        var ebp = 2
+        var r14 = 0xFF
+        var r15 = 0x00
+        var prevR34 = 1
+        var curR3c = 1
+        var i = 0
+        var overflow = false
+        outer@ while (i < n) {
+            val r10 = src[i].toInt() and 0xFF
+            if (r10 == r14) {
+                var j = i + 1
+                while (j < n && (src[j].toInt() and 0xFF) == r14) j++
+                val run = j - i
+                if (!emitBits(if (ebp == 2) 3 else 7, if (ebp == 2) 3 else 4)) { overflow = true; break }
+                if (curR3c == run) prevR34 = run
+                curR3c = run
+                val r10d = if (j == n) 0 else run
+                i = j
+                if (!emitRunVal(r10d)) { overflow = true; break }
+                continue
+            } else if (r10 == r15) {
+                val dil = (if (r15 < r14) -(r14 + r15) else (r15 - r14)) and 0xFF
+                if (dil > 7) {
+                    var j = i + 1
+                    while (j < n && (src[j].toInt() and 0xFF) == r15) j++
+                    val run = j - i
+                    if (!emitBits(if (ebp == 2) 1 else 0x0F, if (ebp == 2) 2 else 5)) { overflow = true; break }
+                    ebp = 2
+                    val tmp = r14; r14 = r15; r15 = tmp
+                    if (curR3c == run) prevR34 = run
+                    curR3c = run
+                    val r10d = if (j == n) 0 else run
+                    i = j
+                    if (!emitRunVal(r10d)) { overflow = true; break }
+                    continue
+                }
+            }
+            val nextSame = i + 1 < n && (src[i + 1].toInt() and 0xFF) == r10
+            if (nextSame || i + 1 == n) {
+                val diff = if (i > 0) (r10 - (src[i - 1].toInt() and 0xFF)) and 0xFF else r10
+                val j: Int
+                val r6c: Int
+                if (i + 1 == n) {
+                    j = n; r6c = 0
+                } else {
+                    var k = i + 1
+                    while (k < n && (src[k].toInt() and 0xFF) == r10) k++
+                    j = k; r6c = k - i
+                }
+                if (ebp == 4 && prevR34 == r6c) {
+                    if (!emitBits(0, 1) || !emitBits(RHV2_CODE[diff], RHV2_LENG[diff])) { overflow = true; break }
+                    r15 = r14; r14 = r10; ebp = 4; curR3c = r6c; i = j
+                    continue
+                } else {
+                    if (!emitBits(if (ebp == 2) 7 else 1, if (ebp == 2) 4 else 2)) { overflow = true; break }
+                    if (!emitBits(RHV2_CODE[diff], RHV2_LENG[diff])) { overflow = true; break }
+                    if (r6c != 0) {
+                        if (curR3c == r6c) prevR34 = r6c
+                        r15 = r14; r14 = r10; ebp = 4
+                        val r10d = if (j == n) 0 else r6c
+                        curR3c = r6c; i = j
+                        if (!emitRunVal(r10d)) { overflow = true; break }
+                        continue
+                    } else {
+                        r15 = r14; r14 = r10; ebp = 4; curR3c = 0; i = n
+                        continue
+                    }
+                }
+            }
+            when (ebp) {
+                2 -> if (!emitBits(0x0F, 5)) { overflow = true; break@outer }
+                3 -> {
+                    bitlen += 1
+                    if (bitlen > 7) {
+                        if (pos >= n) { overflow = true; break@outer }
+                        dst[pos++] = (bits and 0xFF).toByte()
+                        bits = bits ushr 8; bitlen -= 8
+                    }
+                }
+                else -> if (!emitBits(0x1F, 6)) { overflow = true; break@outer }
+            }
+            while (true) {
+                val v = src[i].toInt() and 0xFF
+                if (r14 == v) r14 = r15
+                val diff = if (i > 0) (v - (src[i - 1].toInt() and 0xFF)) and 0xFF else v
+                if (!emitBits(RHV2_CODE[diff], RHV2_LENG[diff])) { overflow = true; break@outer }
+                i++
+                if (i == n) break
+                if ((src[i].toInt() and 0xFF) == v && i + 1 < n && (src[i + 1].toInt() and 0xFF) == v) {
+                    if (!emitBits(0x7F, 7)) { overflow = true; break@outer }
+                    r15 = r14; r14 = v
+                    var j = i + 1
+                    while (j < n && (src[j].toInt() and 0xFF) == v) j++
+                    val run = j - i
+                    ebp = 3
+                    if (curR3c == run) prevR34 = run
+                    curR3c = run
+                    val r10d = if (j == n) 0 else run
+                    i = j
+                    if (!emitRunVal(r10d)) { overflow = true; break@outer }
+                    break
+                }
+                r15 = r14; r14 = v
+            }
+        }
+        if (!overflow && bitlen > 0) {
+            if (pos >= n) overflow = true else dst[pos++] = (bits and 0xFF).toByte()
+        }
+        if (overflow || pos > n) {
+            dst[0] = 0x7F.toByte()
+            System.arraycopy(src, 0, dst, 1, n)
+            return n + 1
+        }
+        return pos
     }
 
     /**

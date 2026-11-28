@@ -2009,6 +2009,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         }
         val qStr = optJson.optString("quality", "").lowercase()
         val is4x6 = Math.abs(minOf(widthMm, heightMm) - 101.6) <= 1.5 && Math.abs(maxOf(widthMm, heightMm) - 152.4) <= 1.5
+        val blAllowed = EscprJob.epsonBorderlessPaper(widthMm, heightMm) != null
+        val effectiveBl = borderless && blAllowed
         val useDpi = if (qStr == "high720" && is4x6) 720 else 360
         val qualityCode = when (qStr) {
             "draft" -> 0
@@ -2019,12 +2021,13 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             dpi = useDpi,
             mediaCode = mediaCode,
             qualityCode = qualityCode,
-            borderless = borderless,
+            borderless = effectiveBl,
             l8050Geo = true,
             sendSetiChku = true,
             mono = mono,
             adj = adj,
-            sendSetm = false
+            sendSetm = false,
+            rhv2 = true
         )
     }
 
@@ -2171,7 +2174,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                                         }
                                     }
                                 } else {
-                                    usbRawStream(id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
+                                    usbSendEscprStream(usbFind(id), id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
                                 }
                             } else {
                                 val data = EscprJob.build(bmp, widthMm, heightMm, false, borderless = borderless, photoMedia = borderless, adj = adj, epsonBorderless = true)
@@ -2191,7 +2194,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                                         }
                                     }
                                 } else {
-                                    usbRaw(id, data)
+                                    usbSendEscprStream(usbFind(id), id) { writeChunk -> writeChunk(data, data.size) }
                                 }
                             }
                             if (net) {
@@ -2206,7 +2209,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                                         else -> "Epson Glossy 0x34"
                                     }
                                     val geo = if (l8050Cfg.dpi >= 720) "borderless (-22,-76)" else "borderless (-11,-38)"
-                                    "L8050 ESC/P-R $transportLabel ${l8050Cfg.dpi}dpi, " + (if (borderless) geo else "3 mm border") + ", $mName, $qName, $sizeDesc"
+                                    "L8050 ESC/P-R2 RHV2 $transportLabel ${l8050Cfg.dpi}dpi, " + (if (l8050Cfg.borderless) geo else "3 mm border") + ", $mName, $qName, $sizeDesc"
                                 } else {
                                     "ESC/P-R $transportLabel, " + (if (borderless) "borderless, Premium Glossy photo paper, " else "3 mm border, plain paper, ") + sizeDesc
                                 }
@@ -2227,8 +2230,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     }
 
     /**
-     * Prints JPEG pages to a hardcoded Epson L-series USB printer via ESC/P-R:
-     *   • Epson L8050  (PID 0x0866) — 6-ink photo printer, streaming ESC/P-R 360/720 dpi with L8050 geometry, setm & media (0x34)
+     * Prints JPEG pages to a hardcoded Epson L-series USB printer via ESC/P-R / ESC/P-R2:
+     *   • Epson L8050  (PID 0x0866) — 6-ink photo printer, streaming ESC/P-R2 RHV2 (`bsnd`, `setq[6]=0x03`, `seti[0]=0x01`) 360/720 dpi + CBT/END4 USB
      *   • Epson L3210  (PID 0xE671) — 4-ink all-in-one, supports borderless (up to 4R)
      *   • Epson L3276  (PID 0x445A) — 4-ink Wi-Fi AIO, supports borderless (up to 4R)
      *
@@ -2256,7 +2259,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                     ?: throw IllegalStateException(
                         "This printer (VID=%04x PID=%04x) is not one of the hardcoded Epson L-series models."
                             .format(d.vendorId, d.productId))
-                Log.i(TAG, "printEpsonL: model=$model id=$id")
+                Log.i(TAG, "printEpsonL: model=$model id=$id size=${widthMm}x${heightMm}mm")
 
                 val optJson = try { JSONObject(optionsJson) } catch (_: Exception) { JSONObject() }
                 val colour  = optJson.optString("color", "color") != "mono"
@@ -2267,7 +2270,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 val l3210Cfg = if (model == "L3210") l3210RasterConfig(optJson, borderless, adj, widthMm, heightMm) else null
                 val escprCfg = if (l8050Cfg == null && l3210Cfg == null) epsonL360EscprConfig(model, optJson, borderless, photoMedia, adj, widthMm, heightMm) else null
                 if (l8050Cfg != null) {
-                    Log.i(TAG, "printEpsonL L8050 cfg: dpi=${l8050Cfg.dpi} bl=${l8050Cfg.borderless} media=0x%02x q=${l8050Cfg.qualityCode} setm=${l8050Cfg.sendSetm} copies=$copies".format(l8050Cfg.mediaCode))
+                    Log.i(TAG, "printEpsonL L8050 cfg: dpi=${l8050Cfg.dpi} bl=${l8050Cfg.borderless} rhv2=${l8050Cfg.rhv2} media=0x%02x q=${l8050Cfg.qualityCode} copies=$copies".format(l8050Cfg.mediaCode))
                 } else if (l3210Cfg != null) {
                     Log.i(TAG, "printEpsonL L3210 raster cfg: dpiH=${l3210Cfg.dpiH} bl=${l3210Cfg.borderless} media=0x%02x mono=${l3210Cfg.mono} copies=$copies".format(l3210Cfg.mediaCode))
                 } else if (escprCfg != null) {
@@ -2284,11 +2287,11 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                         for (c in 0 until copyCount) {
                             when {
                                 l8050Cfg != null ->
-                                    usbRawStream(id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
+                                    usbSendEscprStream(d, id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
                                 l3210Cfg != null ->
-                                    usbRawStream(id) { writeChunk -> EpsonL3210RasterJob.stream(bmp, widthMm, heightMm, l3210Cfg, writeChunk) }
+                                    usbSendEscprStream(d, id) { writeChunk -> EpsonL3210RasterJob.stream(bmp, widthMm, heightMm, l3210Cfg, writeChunk) }
                                 escprCfg != null ->
-                                    usbRawStream(id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, escprCfg, writeChunk) }
+                                    usbSendEscprStream(d, id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, escprCfg, writeChunk) }
                             }
                         }
                     } finally {
@@ -2477,7 +2480,10 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             // alternate settings: explicitly select the chosen alternate setting whenever there is more than one.
             val altCount = usbIfaces(d).count { it.id == iface.id }
             if ((iface.alternateSetting != 0 || altCount > 1) && !conn.setInterface(iface)) {
-                throw IllegalStateException("Could not initialize printer USB data interface.")
+                if (iface.alternateSetting != 0) {
+                    throw IllegalStateException("Could not initialize printer USB data interface.")
+                }
+                Log.w(TAG, "usbSession setInterface(${iface.id}/${iface.alternateSetting}) returned false; continuing with default alt 0")
             }
             var out: UsbEndpoint? = null
             var inn: UsbEndpoint? = null
@@ -2569,6 +2575,234 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         }
     }
 
+    /** Indicates CBT mode is unsupported on this USB interface before data transmission begins. */
+    private class CbtUnavailableException(msg: String) : IllegalStateException(msg)
+
+    /**
+     * Parses IEEE-1284 Device ID `CMD:` field to determine if Epson USB uses raw ND4 (END4) or IEEE-1284.4 CBT,
+     * matching Epson's `ParseUsbProtocol` in `epson-usb.c`: default to CBT unless `END4` is listed.
+     */
+    private fun usbEpsonHasEnd4(devId: String?): Boolean {
+        if (devId.isNullOrBlank()) return false
+        val m = Regex("CMD:([^;]*)", RegexOption.IGNORE_CASE).find(devId) ?: return false
+        return m.groupValues[1].split(',').any { it.trim().equals("END4", ignoreCase = true) }
+    }
+
+    /**
+     * Sends an Epson ESC/P-R / ESC/P-Raster stream over USB, automatically selecting END4 raw bulk vs
+     * IEEE-1284.4 CBT framing (`EPSON-CTRL` / `EPSON-DATA`) based on the printer's IEEE-1284 Device ID.
+     */
+    private fun usbSendEscprStream(d: UsbDevice, id: String, stream: ((ByteArray, Int) -> Unit) -> Unit) {
+        val (hasEnd4, hasD4) = synchronized(usbLockFor(id)) {
+            usbEnsure(d)
+            val devId = usbIds[d.deviceName] ?: (try { usbDeviceId(d) } catch (_: Exception) { null })?.also { usbIds[d.deviceName] = it }
+            val end4 = usbEpsonHasEnd4(devId)
+            val d4 = devId.isNullOrBlank() || Regex("CMD:[^;]*\\bD4[A-Z0-9]*\\b", RegexOption.IGNORE_CASE).containsMatchIn(devId)
+            Log.i(TAG, "usbSendEscprStream id=$id hasEnd4=$end4 hasD4=$d4 devId=${devId?.take(120) ?: "(unreadable)"}")
+            end4 to d4
+        }
+        if (hasEnd4 || !hasD4) {
+            usbRawStream(id, stream)
+            return
+        }
+        try {
+            usbCbtStream(id, stream)
+        } catch (ex: CbtUnavailableException) {
+            Log.w(TAG, "CBT handshake unavailable ($id): ${ex.message}; falling back to raw bulk")
+            usbRawStream(id, stream)
+        }
+    }
+
+    /**
+     * Streams one print job wrapped in Epson's IEEE-1284.4 CBT (Epson Packing / 1284.4 packet) protocol:
+     * EpsonPacking -> Init -> GetSocketID(EPSON-CTRL) -> OpenChannel -> GetSocketID(EPSON-DATA) -> OpenChannel -> Data -> CloseChannel.
+     */
+    private fun usbCbtStream(id: String, stream: ((ByteArray, Int) -> Unit) -> Unit) {
+        synchronized(usbLockFor(id)) {
+            val d = usbFind(id)
+            usbEnsure(d)
+            val iface = usbRawIface(d) ?: usbIfaces(d).firstOrNull { it.interfaceClass == 7 }
+                ?: throw IllegalStateException("Connected USB device is not a supported printer.")
+            usbSession(d, iface) { conn, out, inn ->
+                if (inn == null) throw CbtUnavailableException("Printer USB interface has no bulk-IN endpoint for CBT.")
+                val tmp = ByteArray(1024)
+                for (i in 0 until 8) {
+                    val stale = try { conn.bulkTransfer(inn, tmp, tmp.size, 40) } catch (_: Exception) { -1 }
+                    if (stale <= 0) break
+                }
+
+                val rxAcc = ByteArrayOutputStream(2048)
+                fun nextPacket(timeoutMs: Int = 3000): ByteArray? {
+                    val deadline = System.currentTimeMillis() + timeoutMs
+                    while (true) {
+                        val cur = rxAcc.toByteArray()
+                        if (cur.size >= 6) {
+                            val pktLen = ((cur[2].toInt() and 0xFF) shl 8) or (cur[3].toInt() and 0xFF)
+                            if (pktLen >= 6 && cur.size >= pktLen) {
+                                val pkt = cur.copyOfRange(0, pktLen)
+                                rxAcc.reset()
+                                if (cur.size > pktLen) rxAcc.write(cur, pktLen, cur.size - pktLen)
+                                return pkt
+                            }
+                        }
+                        val rem = (deadline - System.currentTimeMillis()).toInt()
+                        if (rem <= 0) return null
+                        val n = conn.bulkTransfer(inn, tmp, tmp.size, minOf(rem, 1000))
+                        if (n > 0) rxAcc.write(tmp, 0, n)
+                    }
+                }
+
+                fun sendCtrlAndReadReply(req: ByteArray, expectedCmd: Int, throwUnavail: Boolean = false): ByteArray {
+                    usbWrite(conn, out, req)
+                    val wantType = (0x80 or expectedCmd) and 0xFF
+                    val deadline = System.currentTimeMillis() + if (throwUnavail) 2500 else 5000
+                    while (System.currentTimeMillis() < deadline) {
+                        val pkt = nextPacket((deadline - System.currentTimeMillis()).toInt().coerceAtLeast(100)) ?: break
+                        val sid = pkt[0].toInt() and 0xFF
+                        if (sid != 0x00) {
+                            // Grant return credit for asynchronous status packet so printer never stalls on host credit.
+                            val cr = byteArrayOf(0, 0, 0, 0x0B, 1, 0, 3, sid.toByte(), sid.toByte(), 0, 1)
+                            try { usbWrite(conn, out, cr) } catch (_: Exception) {}
+                            continue
+                        }
+                        if (pkt.size <= 6) continue
+                        val rtype = pkt[6].toInt() and 0xFF
+                        if (rtype == wantType) return pkt
+                    }
+                    val msg = "CBT reply timeout for cmd=0x%02x".format(expectedCmd)
+                    if (throwUnavail) throw CbtUnavailableException(msg)
+                    throw IllegalStateException("Printer CBT protocol error ($msg). Reconnect USB and retry.")
+                }
+
+                // 1. EpsonPacking switches USB port from AT/EJL into CBT packet mode.
+                val epsonPacking = byteArrayOf(0x00, 0x00, 0x00, 0x1B, 0x01) +
+                    "@EJL 1284.4\n@EJL\n@EJL\n".toByteArray(Charsets.ISO_8859_1)
+                val packRpy = sendCtrlAndReadReply(epsonPacking, 0x45, throwUnavail = true)
+                val packStatus = if (packRpy.size > 7) packRpy[7].toInt() and 0xFF else -1
+                if (packStatus != 0x00 && packStatus != 0x02) {
+                    throw CbtUnavailableException("EpsonPacking rejected status=$packStatus")
+                }
+
+                // 2. CBT Init (rev 0x10).
+                val initRpy = sendCtrlAndReadReply(byteArrayOf(0, 0, 0, 8, 1, 0, 0, 0x10), 0x00, throwUnavail = true)
+                if (initRpy.size <= 7 || (initRpy[7].toInt() and 0xFF) != 0) {
+                    throw CbtUnavailableException("CBT Init failed")
+                }
+
+                fun getSocketId(name: String): Int {
+                    val nb = name.toByteArray(Charsets.ISO_8859_1)
+                    val len = 7 + nb.size
+                    val req = ByteArray(len)
+                    req[2] = ((len shr 8) and 0xFF).toByte(); req[3] = (len and 0xFF).toByte()
+                    req[4] = 1; req[6] = 9
+                    System.arraycopy(nb, 0, req, 7, nb.size)
+                    val rpy = sendCtrlAndReadReply(req, 0x09)
+                    if (rpy.size <= 8 || (rpy[7].toInt() and 0xFF) != 0) {
+                        throw IllegalStateException("Printer refused CBT socket $name")
+                    }
+                    return rpy[8].toInt() and 0xFF
+                }
+
+                fun openChannel(sid: Int, isData: Boolean): Pair<Int, Int> {
+                    // Matches Epson escpr_cbt.c CbtOpenChannelCommand(fd, ..., SID, &PtSsize, &StPsize, 0, 0):
+                    // OpenChannelReply (16 bytes): [10..11]=PtSsz, [12..13]=StPsz, [14..15]=initial Credit.
+                    val reqPtS = if (isData) 0x1000 else 0x0200
+                    for (attempt in 0 until 20) {
+                        val req = byteArrayOf(
+                            0, 0, 0, 0x11, 1, 0, 1, sid.toByte(), sid.toByte(),
+                            ((reqPtS shr 8) and 0xFF).toByte(), (reqPtS and 0xFF).toByte(),
+                            0x02, 0x00, 0x00, 0x00, 0x00, 0x00
+                        )
+                        val rpy = sendCtrlAndReadReply(req, 0x01)
+                        val st = if (rpy.size > 7) rpy[7].toInt() and 0xFF else -1
+                        if (st == 0 || st == 6) {
+                            val ptS = if (rpy.size >= 12) (((rpy[10].toInt() and 0xFF) shl 8) or (rpy[11].toInt() and 0xFF)).coerceIn(64, 0x4000) else 512
+                            val cr = if (rpy.size >= 16) (((rpy[14].toInt() and 0xFF) shl 8) or (rpy[15].toInt() and 0xFF)) else 0
+                            Log.i(TAG, "usbCbtStream openChannel sid=0x%02x st=$st ptS=$ptS credit=$cr".format(sid))
+                            return ptS to cr
+                        }
+                        if (st != 4 && st != 5) {
+                            throw IllegalStateException("Printer refused CBT channel $sid (status=$st)")
+                        }
+                        try { Thread.sleep(50) } catch (_: InterruptedException) {}
+                    }
+                    throw IllegalStateException("Timed out opening printer USB data channel.")
+                }
+
+                fun closeChannel(sid: Int) {
+                    if (sid <= 0) return
+                    val req = byteArrayOf(0, 0, 0, 0x0A, 1, 0, 2, sid.toByte(), sid.toByte(), 0)
+                    try { sendCtrlAndReadReply(req, 0x02) } catch (_: Exception) {}
+                }
+
+                var ctrlSid = 0
+                var dataSid = 0
+                try {
+                    ctrlSid = getSocketId("EPSON-CTRL")
+                    openChannel(ctrlSid, isData = false)
+                    dataSid = getSocketId("EPSON-DATA")
+                    val (ptSsz, initCredit) = openChannel(dataSid, isData = true)
+                    val maxPayload = (ptSsz - 6).coerceAtLeast(64)
+                    val pktBuf = ByteArray(ptSsz)
+                    pktBuf[0] = dataSid.toByte()
+                    pktBuf[1] = dataSid.toByte()
+                    pktBuf[4] = 0x00
+                    pktBuf[5] = 0x01
+                    var credit = initCredit
+
+                    fun requestCredit(): Int {
+                        val req = byteArrayOf(
+                            0, 0, 0, 0x0D, 1, 0, 4, dataSid.toByte(), dataSid.toByte(),
+                            0x00, 0x08, 0xFF.toByte(), 0xFF.toByte()
+                        )
+                        val deadline = System.currentTimeMillis() + 60_000
+                        while (System.currentTimeMillis() < deadline) {
+                            val rpy = sendCtrlAndReadReply(req, 0x04)
+                            if (rpy.size >= 12 && (rpy[7].toInt() and 0xFF) == 0) {
+                                val granted = ((rpy[10].toInt() and 0xFF) shl 8) or (rpy[11].toInt() and 0xFF)
+                                if (granted > 0) return granted
+                            }
+                            try { Thread.sleep(50) } catch (_: InterruptedException) {}
+                        }
+                        throw IllegalStateException("Printer stopped granting USB print credits.")
+                    }
+
+                    stream { buf, len ->
+                        var off = 0
+                        while (off < len) {
+                            if (credit <= 0) credit = requestCredit()
+                            val n = minOf(maxPayload, len - off)
+                            val total = n + 6
+                            pktBuf[2] = ((total shr 8) and 0xFF).toByte()
+                            pktBuf[3] = (total and 0xFF).toByte()
+                            System.arraycopy(buf, off, pktBuf, 6, n)
+                            var pOff = 0
+                            var zeros = 0
+                            while (pOff < total) {
+                                val r = conn.bulkTransfer(out, pktBuf, pOff, total - pOff, 60_000)
+                                if (r < 0) throw IllegalStateException("Printer communication timed out.")
+                                if (r == 0) {
+                                    if (++zeros >= 10) throw IllegalStateException("Printer stopped accepting USB data.")
+                                    try { Thread.sleep(50) } catch (_: InterruptedException) {}
+                                    continue
+                                }
+                                zeros = 0
+                                pOff += r
+                            }
+                            credit--
+                            off += n
+                        }
+                    }
+                    try { Thread.sleep(300) } catch (_: InterruptedException) {}
+                } finally {
+                    closeChannel(dataSid)
+                    closeChannel(ctrlSid)
+                }
+            }
+            try { Thread.sleep(250) } catch (_: InterruptedException) {}
+        }
+    }
+
     /** Streams one whole photo job straight to USB bulk-OUT without buffering the full page in RAM. */
     private fun usbRawStream(id: String, stream: ((ByteArray, Int) -> Unit) -> Unit) {
         synchronized(usbLockFor(id)) {
@@ -2577,6 +2811,14 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             val iface = usbRawIface(d) ?: usbIfaces(d).firstOrNull { it.interfaceClass == 7 }
                 ?: throw IllegalStateException("Connected USB device is not a supported printer.")
             usbSession(d, iface) { conn, out, inn ->
+                // Drain any leftover bytes on bulk-IN from an earlier job before streaming.
+                if (inn != null) {
+                    val drain = ByteArray(1024)
+                    for (i in 0 until 4) {
+                        val stale = try { conn.bulkTransfer(inn, drain, drain.size, 30) } catch (_: Exception) { -1 }
+                        if (stale <= 0) break
+                    }
+                }
                 // Drain bidirectional printer status while writing so the printer never blocks waiting on bulk-IN.
                 val stop = java.util.concurrent.atomic.AtomicBoolean(false)
                 val reader = if (inn == null) null else Thread {

@@ -4,6 +4,9 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-11-29 — Android 1.2.39: Epson L8050 USB PID 0x1331
+- **`EpsonLModels.MODELS` (`NetPrintBridge.kt`):** Added `0x1331` (4913) → `L8050`. A client's USB report showed `VID=04b8 PID=1331`, `CMD:ESCPL2,BDC,D4,D4PX,ESCPR7,END4`, interfaces `#0 7/1/2` + `#1 255/170/1`. Previously only PID `0x0866` (and a product-name fallback) mapped to the hardcoded L8050 path (`printEpsonL` → RHV2); a miss would fall through to the generic `usbIsEscpr` dsnd path. `END4` in the Device ID means `usbSendEscprStream` uses raw bulk (not CBT) for this unit.
+
 ## 2026-11-29 — Android 1.2.38: L8050 RHV2 header now matches the Windows driver byte-for-byte
 - **Driver-captured header (`android/.../EscprJob.kt`, `scripts/test-epson-l8050.mjs`):** Captured the installed Windows `EPSON L8050 Series` driver into a file port (4x6 borderless; Plain, Matte, Ultra/Premium Glossy, Semigloss, Photo Paper Glossy; Draft/Standard/High) and aligned the RHV2 job header: order `setq` → `seti(71)` → `seti(6d)=00` → `setm(0A,bl,00,63,00,00,00)` → `chku(01 00)` (was `01 01`) → `setj` → `sttp` → **page-level `setq(00 03 06|13 00 DC 00…)`** (0x13 plain, 0x06 photo papers; was missing) → `setn(00)`. Driver Standard and High are both 720 dpi, Draft is 360 dpi — same `setj` numbers as our 360/720 modes.
 

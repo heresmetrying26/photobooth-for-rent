@@ -1510,6 +1510,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     //  Model    PID (hex)  PID (dec)  Notes
     //  ───────────────────────────────────────────────────────────────────────
     //  L8050    0x0866     2150       6-ink photo printer, ESC/P-R, borderless
+    //  L8050    0x1331     4913       same model, newer USB PID (client USB report)
     //  L3210    0xE671     58993      4-ink all-in-one, ESC/P-R
     //  L3276    0x445A     17498      4-ink Wi-Fi AIO (L3270-family USB PID)
     //
@@ -1521,6 +1522,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         // Map of INF-verified USB Product ID → friendly model name (do NOT add unverified PIDs here)
         val MODELS: Map<Int, String> = mapOf(
             0x0866 to "L8050",
+            0x1331 to "L8050",  // seen on a client tablet: VID=04b8 PID=1331 "EPSON / L8050 Series" (CMD:ESCPR7,END4)
             0xE671 to "L3210",
             0x445A to "L3276"   // L3270-series PID; L3276 is the Wi-Fi variant
         )

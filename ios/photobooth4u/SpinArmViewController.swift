@@ -1974,6 +1974,7 @@ final class SpinArmViewController: UIViewController,
     @objc private func didTapLock() {
         isScreenLocked = true
         lockOverlay.isHidden = false
+        view.bringSubviewToFront(lockOverlay)
         let autoArmed = isThresholdCalibrated && armConfig.trigger == "arm"
         lockStatusLabel.text = phase == .recording ? (centerTitleLabel.text ?? "● REC") : (autoArmed ? "● ARMED · Motion Auto-Start" : "READY · Manual")
     }
@@ -2085,6 +2086,10 @@ final class SpinArmViewController: UIViewController,
         isSettingsOpen = true
         refreshSettingsUI()
         settingsOverlay.isHidden = false
+        view.bringSubviewToFront(settingsOverlay)
+        view.bringSubviewToFront(toastLabel)
+        settingsOverlay.layoutIfNeeded()
+        settingsScroll.setContentOffset(.zero, animated: false)
         updatePendingUI()
     }
 
@@ -2816,10 +2821,18 @@ final class SpinArmViewController: UIViewController,
         settingsOverlay.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(settingsOverlay)
 
+        // Tapping the dimmed backdrop outside the settings card dismisses Settings cleanly.
+        let backdropBtn = UIButton(type: .custom)
+        backdropBtn.backgroundColor = .clear
+        backdropBtn.translatesAutoresizingMaskIntoConstraints = false
+        backdropBtn.addTarget(self, action: #selector(didTapCloseSettings), for: .touchUpInside)
+        settingsOverlay.addSubview(backdropBtn)
+
         settingsCard.backgroundColor = UIColor(red: 0.11, green: 0.10, blue: 0.12, alpha: 1)
         settingsCard.layer.cornerRadius = 18
         settingsCard.layer.borderWidth = 1
         settingsCard.layer.borderColor = UIColor(white: 1, alpha: 0.15).cgColor
+        settingsCard.clipsToBounds = true
         settingsCard.translatesAutoresizingMaskIntoConstraints = false
         settingsOverlay.addSubview(settingsCard)
 
@@ -2832,6 +2845,22 @@ final class SpinArmViewController: UIViewController,
         title.text = "360 Studio & Arm Settings"
         title.font = .systemFont(ofSize: 18, weight: .bold)
         title.textColor = .white
+
+        let closeTopBtn = UIButton(type: .system)
+        closeTopBtn.setTitle("✕", for: .normal)
+        closeTopBtn.setTitleColor(.white, for: .normal)
+        closeTopBtn.titleLabel?.font = .systemFont(ofSize: 15, weight: .bold)
+        closeTopBtn.backgroundColor = UIColor(white: 1, alpha: 0.14)
+        closeTopBtn.layer.cornerRadius = 15
+        closeTopBtn.translatesAutoresizingMaskIntoConstraints = false
+        closeTopBtn.widthAnchor.constraint(equalToConstant: 30).isActive = true
+        closeTopBtn.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        closeTopBtn.addTarget(self, action: #selector(didTapCloseSettings), for: .touchUpInside)
+
+        let headerRow = UIStackView(arrangedSubviews: [title, closeTopBtn])
+        headerRow.axis = .horizontal
+        headerRow.alignment = .center
+        headerRow.spacing = 8
 
         let note = UILabel()
         note.text = "Motion auto-start pauses while Settings is open."
@@ -3001,7 +3030,7 @@ final class SpinArmViewController: UIViewController,
         doneBtn.addTarget(self, action: #selector(didTapCloseSettings), for: .touchUpInside)
 
         let stack = UIStackView(arrangedSubviews: [
-            title, note, modeSeg, standaloneSettingsStack,
+            headerRow, note, modeSeg, standaloneSettingsStack,
             threshReadoutLabel, threshSlider, liveGyroSettingsLabel,
             calInSettingsBtn, saveRow, deskSettingsStack, doneBtn
         ])
@@ -3010,23 +3039,41 @@ final class SpinArmViewController: UIViewController,
         stack.translatesAutoresizingMaskIntoConstraints = false
         settingsScroll.addSubview(stack)
 
+        // UIScrollView has no intrinsic size, so give settingsCard an explicit preferred width and
+        // tie settingsScroll's height to its contentLayoutGuide (capped at 86% of safe-area height).
+        // Without these, Auto Layout collapses settingsCard to 0x0 and leaves the dimmed backdrop stuck on screen.
+        let prefWidth = settingsCard.widthAnchor.constraint(equalTo: settingsOverlay.safeAreaLayoutGuide.widthAnchor, constant: -28)
+        prefWidth.priority = UILayoutPriority(999)
+        let fitHeight = settingsScroll.heightAnchor.constraint(equalTo: settingsScroll.contentLayoutGuide.heightAnchor)
+        fitHeight.priority = UILayoutPriority(740)
+        let minHeight = settingsCard.heightAnchor.constraint(greaterThanOrEqualToConstant: 240)
+        minHeight.priority = UILayoutPriority(900)
+
         NSLayoutConstraint.activate([
             settingsOverlay.topAnchor.constraint(equalTo: view.topAnchor),
             settingsOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             settingsOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             settingsOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 
-            settingsCard.centerXAnchor.constraint(equalTo: settingsOverlay.centerXAnchor),
-            settingsCard.centerYAnchor.constraint(equalTo: settingsOverlay.centerYAnchor),
+            backdropBtn.topAnchor.constraint(equalTo: settingsOverlay.topAnchor),
+            backdropBtn.bottomAnchor.constraint(equalTo: settingsOverlay.bottomAnchor),
+            backdropBtn.leadingAnchor.constraint(equalTo: settingsOverlay.leadingAnchor),
+            backdropBtn.trailingAnchor.constraint(equalTo: settingsOverlay.trailingAnchor),
+
+            settingsCard.centerXAnchor.constraint(equalTo: settingsOverlay.safeAreaLayoutGuide.centerXAnchor),
+            settingsCard.centerYAnchor.constraint(equalTo: settingsOverlay.safeAreaLayoutGuide.centerYAnchor),
             settingsCard.widthAnchor.constraint(lessThanOrEqualToConstant: 420),
-            settingsCard.leadingAnchor.constraint(greaterThanOrEqualTo: settingsOverlay.leadingAnchor, constant: 14),
-            settingsCard.trailingAnchor.constraint(lessThanOrEqualTo: settingsOverlay.trailingAnchor, constant: -14),
-            settingsCard.heightAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.heightAnchor, multiplier: 0.86),
+            settingsCard.leadingAnchor.constraint(greaterThanOrEqualTo: settingsOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 14),
+            settingsCard.trailingAnchor.constraint(lessThanOrEqualTo: settingsOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -14),
+            settingsCard.heightAnchor.constraint(lessThanOrEqualTo: settingsOverlay.safeAreaLayoutGuide.heightAnchor, multiplier: 0.86),
+            prefWidth,
+            minHeight,
 
             settingsScroll.topAnchor.constraint(equalTo: settingsCard.topAnchor),
             settingsScroll.bottomAnchor.constraint(equalTo: settingsCard.bottomAnchor),
             settingsScroll.leadingAnchor.constraint(equalTo: settingsCard.leadingAnchor),
             settingsScroll.trailingAnchor.constraint(equalTo: settingsCard.trailingAnchor),
+            fitHeight,
 
             stack.topAnchor.constraint(equalTo: settingsScroll.contentLayoutGuide.topAnchor, constant: 18),
             stack.bottomAnchor.constraint(equalTo: settingsScroll.contentLayoutGuide.bottomAnchor, constant: -18),

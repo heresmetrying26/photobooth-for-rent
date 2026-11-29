@@ -76,7 +76,13 @@ assert.ok(spin.includes('AVCaptureSession.runtimeErrorNotification'), 'SpinArm r
 assert.ok(spin.includes('AVCaptureSession.interruptionEndedNotification'), 'SpinArm resumes after interruption');
 assert.ok(spin.includes('if !self.session.isRunning && !self.hasTornDown'), 'SpinArm falls back to .high wide camera if custom format fails to start');
 assert.ok(spin.includes('let done = onDismiss'), 'SpinArm preserves onDismiss callback across dismiss');
-console.log('PASS: SpinArmViewController guarantees immediate camera startup, 8-bit format selection & recovery');
+// Settings overlay must explicitly size settingsCard (UIScrollView has no intrinsic size) and dismiss on backdrop tap
+assert.ok(spin.includes('settingsScroll.heightAnchor.constraint(equalTo: settingsScroll.contentLayoutGuide.heightAnchor)'), 'SpinArm ties settingsScroll height to contentLayoutGuide so settingsCard never collapses to 0x0');
+assert.ok(spin.includes('settingsCard.widthAnchor.constraint(equalTo: settingsOverlay.safeAreaLayoutGuide.widthAnchor'), 'SpinArm gives settingsCard an explicit preferred width');
+assert.ok(spin.includes('settingsCard.clipsToBounds = true'), 'SpinArm clips settingsCard corners');
+assert.ok(spin.includes('backdropBtn.addTarget(self, action: #selector(didTapCloseSettings)'), 'SpinArm dismisses Settings when tapping dimmed backdrop');
+assert.ok(spin.includes('view.bringSubviewToFront(settingsOverlay)'), 'SpinArm brings settingsOverlay to front when opened');
+console.log('PASS: SpinArmViewController guarantees immediate camera startup, 8-bit format selection, settings sizing & recovery');
 
 // 5. Built booth.html carries viewport-fit=cover, mobile menu/step-bar fixes, and spinArmOpen camera handoff
 const booth = readFileSync(join(ROOT, 'protected/booth.html'), 'utf8');

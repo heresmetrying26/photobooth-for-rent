@@ -43,6 +43,7 @@ enum EscprJob {
         var green: Int = 0
         var blue: Int = 0
         var sendSetm: Bool = false
+        var rhv2: Bool = false                     // ESC/P-R2 RHV2 compression (setq[6]=0x03, seti[0]=0x01, setn=0x00, 16-row bsnd bands)
     }
 
     enum Failure: LocalizedError {
@@ -131,6 +132,7 @@ enum EscprJob {
         let blTopPx: Int
         let useBleed: Bool
 
+        let ep = cfg.borderless ? epsonBorderlessPaper(widthMm: widthMm, heightMm: heightMm) : nil
         if cfg.borderless && cfg.l8050Geo && is4x6 {
             paperW = 1440 * scale
             paperH = 2160 * scale
@@ -141,8 +143,7 @@ enum EscprJob {
             marginTop = -blTopPx
             marginLeft = -blLeftPx
             useBleed = true
-        } else if cfg.borderless {
-            let ep = epsonBorderlessPaper(widthMm: widthMm, heightMm: heightMm)
+        } else if cfg.borderless && (!cfg.l8050Geo || ep != nil) {
             let baseW = ep?.0 ?? Int((shortMm / 25.4 * 360.0).rounded())
             let baseH = ep?.1 ?? Int((longMm / 25.4 * 360.0).rounded())
             paperW = baseW * scale
@@ -257,11 +258,19 @@ enum EscprJob {
 
         let media = UInt8(max(0, min(0xFF, cfg.mediaCode)))
         let quality = UInt8(max(0, min(2, cfg.qualityCode)))
-        // Byte 6 is colorPlane: always 0x00 (EPS_CP_FULLCOLOR 24-bit RGB dsnd scanlines, never 0x03).
+        // Byte 6 is colorPlane: 0x00 (24-bit RGB dsnd scanlines) or 0x03 (ESC/P-R2 RHV2 16-row bsnd bands).
         hdr.append(contentsOf: [0x1B, 0x71, 0x09, 0x00, 0x00, 0x00])
         hdr.append(contentsOf: ascii("setq"))
-        hdr.append(contentsOf: [media, quality, cfg.mono ? 1 : 0, 0, 0, 0, 0x00, 0x00, 0x00])
-        if cfg.borderless && cfg.sendSetiChku {
+        hdr.append(contentsOf: [media, quality, (!cfg.rhv2 && cfg.mono) ? 1 : 0, 0, 0, 0, cfg.rhv2 ? 0x03 : 0x00, 0x00, 0x00])
+        if cfg.rhv2 {
+            // ESC/P-R2 (libescpr2 clsPrvCmdSeti): seti[0]=0x01 is always sent for RHV2 jobs.
+            hdr.append(contentsOf: [0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00])
+            hdr.append(contentsOf: ascii("seti"))
+            hdr.append(contentsOf: [0x01, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+            hdr.append(contentsOf: [0x1B, 0x75, 0x02, 0x00, 0x00, 0x00])
+            hdr.append(contentsOf: ascii("chku"))
+            hdr.append(contentsOf: [0x01, useBleed ? 0x01 : 0x00])
+        } else if cfg.borderless && cfg.sendSetiChku {
             hdr.append(contentsOf: [0x1B, 0x71, 0x0A, 0x00, 0x00, 0x00])
             hdr.append(contentsOf: ascii("seti"))
             hdr.append(contentsOf: [UInt8](repeating: 0, count: 10))
@@ -291,7 +300,7 @@ enum EscprJob {
         hdr.append(contentsOf: ascii("sttp"))
         hdr.append(contentsOf: [0x1B, 0x70, 0x01, 0x00, 0x00, 0x00])
         hdr.append(contentsOf: ascii("setn"))
-        hdr.append(0x01)
+        hdr.append(cfg.rhv2 ? 0x00 : 0x01)
         try emit(hdr)
 
         // ── 64-row CoreGraphics strip renderer ──
@@ -374,89 +383,222 @@ enum EscprJob {
             let hasAdj = (cfg.brightness != 0 || cfg.red != 0 || cfg.green != 0 || cfg.blue != 0)
 
             var rowRgba = [UInt8](repeating: 0xFF, count: bytesPerRow)
-            var rowRgb = [UInt8](repeating: 0, count: areaW * 3)
-            var rleBuf = [UInt8](repeating: 0, count: areaW * 3)
-            var dsndHdr = [UInt8](repeating: 0, count: 17)
-            dsndHdr[0] = 0x1B
-            dsndHdr[1] = 0x64
-            dsndHdr[6] = 0x64 // 'd'
-            dsndHdr[7] = 0x73 // 's'
-            dsndHdr[8] = 0x6E // 'n'
-            dsndHdr[9] = 0x64 // 'd'
-            dsndHdr[10] = 0
-            dsndHdr[11] = 0
 
-            func emitRow(_ y: Int, _ rgba: [UInt8]) throws {
-                var white = true
-                for x in 0..<areaW {
-                    let s = x * 4
-                    var r = Int(rgba[s])
-                    var g = Int(rgba[s + 1])
-                    var b = Int(rgba[s + 2])
-                    if cfg.mono {
-                        let lum = Int(0.299 * Double(r) + 0.587 * Double(g) + 0.114 * Double(b))
-                        r = lum; g = lum; b = lum
-                    }
-                    if hasAdj {
-                        r = max(0, min(255, r + rOff))
-                        g = max(0, min(255, g + gOff))
-                        b = max(0, min(255, b + bOff2))
-                    }
-                    let o = x * 3
-                    rowRgb[o] = UInt8(r)
-                    rowRgb[o + 1] = UInt8(g)
-                    rowRgb[o + 2] = UInt8(b)
-                    if r != 0xFF || g != 0xFF || b != 0xFF { white = false }
-                }
-                if white { return }
-                let rleLen = packBitsInto(rowRgb, bpp: 3, dst: &rleBuf)
-                let useRle = rleLen > 0 && rleLen < rowRgb.count
-                let dataLen = useRle ? rleLen : rowRgb.count
-                let len = 7 + dataLen
-                dsndHdr[2] = UInt8(len & 0xFF)
-                dsndHdr[3] = UInt8((len >> 8) & 0xFF)
-                dsndHdr[4] = UInt8((len >> 16) & 0xFF)
-                dsndHdr[5] = UInt8((len >> 24) & 0xFF)
-                dsndHdr[12] = UInt8((y >> 8) & 0xFF)
-                dsndHdr[13] = UInt8(y & 0xFF)
-                dsndHdr[14] = useRle ? 1 : 0
-                dsndHdr[15] = UInt8((dataLen >> 8) & 0xFF)
-                dsndHdr[16] = UInt8(dataLen & 0xFF)
-                try emit(dsndHdr, 17)
-                if useRle {
-                    try emit(rleBuf, dataLen)
-                } else {
-                    try emit(rowRgb, dataLen)
-                }
-            }
+            if cfg.rhv2 {
+                // ESC/P-R2 16-row RHV2 band streaming (bit-exact with epson-inkjet-printer-escpr2 RGBXVip2Rhv2Compress).
+                let alignedW = (areaW + 7) & ~7
+                let bandSamplesMax = alignedW * 16
+                var bandR = [UInt8](repeating: 0xFF, count: bandSamplesMax)
+                var bandG = [UInt8](repeating: 0xFF, count: bandSamplesMax)
+                var bandB = [UInt8](repeating: 0xFF, count: bandSamplesMax)
+                let bandX = [UInt8](repeating: 0x00, count: bandSamplesMax)
+                var compR = [UInt8](repeating: 0, count: bandSamplesMax + 16)
+                var compG = [UInt8](repeating: 0, count: bandSamplesMax + 16)
+                var compB = [UInt8](repeating: 0, count: bandSamplesMax + 16)
+                var compX = [UInt8](repeating: 0, count: bandSamplesMax + 16)
+                var bsndHdr = [UInt8](repeating: 0, count: 44)
+                bsndHdr[0] = 0x1B
+                bsndHdr[1] = 0x64
+                bsndHdr[6] = 0x62 // 'b'
+                bsndHdr[7] = 0x73 // 's'
+                bsndHdr[8] = 0x6E // 'n'
+                bsndHdr[9] = 0x64 // 'd'
+                bsndHdr[11] = UInt8((areaW >> 8) & 0xFF)
+                bsndHdr[12] = UInt8(areaW & 0xFF)
+                bsndHdr[17] = 0x01
+                let zeroPad = [UInt8](repeating: 0, count: 8)
 
-            var y0 = 0
-            while y0 < areaH {
-                let sh = min(stripH, areaH - y0)
-                let ovTop = max(0, t - y0)
-                let ovBot = min(sh, bEdge - y0)
-                if ovTop < ovBot {
-                    drawSheetSlice(sheetTopYInStrip: t - y0, ovTop: ovTop, ovBot: ovBot)
+                var bandY0 = 0
+                var bandRow = 0
+                var bandWhite = true
+
+                func flushRhv2Band() throws {
+                    guard bandRow > 0 else { return }
+                    if !bandWhite {
+                        let n = alignedW * bandRow
+                        let lenR = rhv2CompressChannel(bandR, count: n, dst: &compR)
+                        let lenG = rhv2CompressChannel(bandG, count: n, dst: &compG)
+                        let lenB = rhv2CompressChannel(bandB, count: n, dst: &compB)
+                        let lenX = rhv2CompressChannel(bandX, count: n, dst: &compX)
+                        let pR = (lenR + 7) & ~7
+                        let pG = (lenG + 7) & ~7
+                        let pB = (lenB + 7) & ~7
+                        let pX = (lenX + 7) & ~7
+                        let totalLen = 18 + 16 + pR + pG + pB + pX
+                        bsndHdr[2] = UInt8(totalLen & 0xFF)
+                        bsndHdr[3] = UInt8((totalLen >> 8) & 0xFF)
+                        bsndHdr[4] = UInt8((totalLen >> 16) & 0xFF)
+                        bsndHdr[5] = UInt8((totalLen >> 24) & 0xFF)
+                        bsndHdr[10] = UInt8(bandRow & 0xFF)
+                        bsndHdr[13] = UInt8((bandY0 >> 24) & 0xFF)
+                        bsndHdr[14] = UInt8((bandY0 >> 16) & 0xFF)
+                        bsndHdr[15] = UInt8((bandY0 >> 8) & 0xFF)
+                        bsndHdr[16] = UInt8(bandY0 & 0xFF)
+                        func putBe32(_ pos: Int, _ v: Int) {
+                            bsndHdr[pos] = UInt8((v >> 24) & 0xFF)
+                            bsndHdr[pos + 1] = UInt8((v >> 16) & 0xFF)
+                            bsndHdr[pos + 2] = UInt8((v >> 8) & 0xFF)
+                            bsndHdr[pos + 3] = UInt8(v & 0xFF)
+                        }
+                        putBe32(28, lenR); putBe32(32, lenG); putBe32(36, lenB); putBe32(40, lenX)
+                        try emit(bsndHdr, 44)
+                        try emit(compR, lenR); if pR > lenR { try emit(zeroPad, pR - lenR) }
+                        try emit(compG, lenG); if pG > lenG { try emit(zeroPad, pG - lenG) }
+                        try emit(compB, lenB); if pB > lenB { try emit(zeroPad, pB - lenB) }
+                        try emit(compX, lenX); if pX > lenX { try emit(zeroPad, pX - lenX) }
+                    }
+                    bandY0 += bandRow
+                    bandRow = 0
+                    bandWhite = true
                 }
-                for ry in 0..<sh {
-                    let y = y0 + ry
-                    if y < t, let top = topEdgeRgba {
-                        try emitRow(y, top)
-                    } else if y >= bEdge, hasBottomEdge {
-                        try emitRow(y, bottomEdgeRgba)
+
+                func pushRhv2Row(_ y: Int, _ rgba: [UInt8]) throws {
+                    let rowOff = bandRow * alignedW
+                    var rowWhite = true
+                    for x in 0..<areaW {
+                        let s = x * 4
+                        var r = Int(rgba[s])
+                        var g = Int(rgba[s + 1])
+                        var b = Int(rgba[s + 2])
+                        if cfg.mono {
+                            let lum = Int(0.299 * Double(r) + 0.587 * Double(g) + 0.114 * Double(b))
+                            r = lum; g = lum; b = lum
+                        }
+                        if hasAdj {
+                            r = max(0, min(255, r + rOff))
+                            g = max(0, min(255, g + gOff))
+                            b = max(0, min(255, b + bOff2))
+                        }
+                        bandR[rowOff + x] = UInt8(r)
+                        bandG[rowOff + x] = UInt8(g)
+                        bandB[rowOff + x] = UInt8(b)
+                        if r != 0xFF || g != 0xFF || b != 0xFF { rowWhite = false }
+                    }
+                    if alignedW > areaW {
+                        for x in areaW..<alignedW {
+                            bandR[rowOff + x] = 0xFF
+                            bandG[rowOff + x] = 0xFF
+                            bandB[rowOff + x] = 0xFF
+                        }
+                    }
+                    if !rowWhite { bandWhite = false }
+                    bandRow += 1
+                    if bandRow == 16 || y == areaH - 1 { try flushRhv2Band() }
+                }
+
+                var y0 = 0
+                while y0 < areaH {
+                    let sh = min(stripH, areaH - y0)
+                    let ovTop = max(0, t - y0)
+                    let ovBot = min(sh, bEdge - y0)
+                    if ovTop < ovBot {
+                        drawSheetSlice(sheetTopYInStrip: t - y0, ovTop: ovTop, ovBot: ovBot)
+                    }
+                    for ry in 0..<sh {
+                        let y = y0 + ry
+                        if y < t, let top = topEdgeRgba {
+                            try pushRhv2Row(y, top)
+                        } else if y >= bEdge, hasBottomEdge {
+                            try pushRhv2Row(y, bottomEdgeRgba)
+                        } else {
+                            let rowPtr = pxPtr.advanced(by: ry * bytesPerRow)
+                            rowRgba.withUnsafeMutableBytes { dst in
+                                dst.baseAddress?.copyMemory(from: UnsafeRawPointer(rowPtr), byteCount: bytesPerRow)
+                            }
+                            fillHorizBleed(&rowRgba)
+                            if hasBottomEdge && y == bEdge - 1 {
+                                bottomEdgeRgba = rowRgba
+                            }
+                            try pushRhv2Row(y, rowRgba)
+                        }
+                    }
+                    y0 += sh
+                }
+            } else {
+                var rowRgb = [UInt8](repeating: 0, count: areaW * 3)
+                var rleBuf = [UInt8](repeating: 0, count: areaW * 3)
+                var dsndHdr = [UInt8](repeating: 0, count: 17)
+                dsndHdr[0] = 0x1B
+                dsndHdr[1] = 0x64
+                dsndHdr[6] = 0x64 // 'd'
+                dsndHdr[7] = 0x73 // 's'
+                dsndHdr[8] = 0x6E // 'n'
+                dsndHdr[9] = 0x64 // 'd'
+                dsndHdr[10] = 0
+                dsndHdr[11] = 0
+
+                func emitRow(_ y: Int, _ rgba: [UInt8]) throws {
+                    var white = true
+                    for x in 0..<areaW {
+                        let s = x * 4
+                        var r = Int(rgba[s])
+                        var g = Int(rgba[s + 1])
+                        var b = Int(rgba[s + 2])
+                        if cfg.mono {
+                            let lum = Int(0.299 * Double(r) + 0.587 * Double(g) + 0.114 * Double(b))
+                            r = lum; g = lum; b = lum
+                        }
+                        if hasAdj {
+                            r = max(0, min(255, r + rOff))
+                            g = max(0, min(255, g + gOff))
+                            b = max(0, min(255, b + bOff2))
+                        }
+                        let o = x * 3
+                        rowRgb[o] = UInt8(r)
+                        rowRgb[o + 1] = UInt8(g)
+                        rowRgb[o + 2] = UInt8(b)
+                        if r != 0xFF || g != 0xFF || b != 0xFF { white = false }
+                    }
+                    if white { return }
+                    let rleLen = packBitsInto(rowRgb, bpp: 3, dst: &rleBuf)
+                    let useRle = rleLen > 0 && rleLen < rowRgb.count
+                    let dataLen = useRle ? rleLen : rowRgb.count
+                    let len = 7 + dataLen
+                    dsndHdr[2] = UInt8(len & 0xFF)
+                    dsndHdr[3] = UInt8((len >> 8) & 0xFF)
+                    dsndHdr[4] = UInt8((len >> 16) & 0xFF)
+                    dsndHdr[5] = UInt8((len >> 24) & 0xFF)
+                    dsndHdr[12] = UInt8((y >> 8) & 0xFF)
+                    dsndHdr[13] = UInt8(y & 0xFF)
+                    dsndHdr[14] = useRle ? 1 : 0
+                    dsndHdr[15] = UInt8((dataLen >> 8) & 0xFF)
+                    dsndHdr[16] = UInt8(dataLen & 0xFF)
+                    try emit(dsndHdr, 17)
+                    if useRle {
+                        try emit(rleBuf, dataLen)
                     } else {
-                        let rowPtr = pxPtr.advanced(by: ry * bytesPerRow)
-                        rowRgba.withUnsafeMutableBytes { dst in
-                            dst.baseAddress?.copyMemory(from: UnsafeRawPointer(rowPtr), byteCount: bytesPerRow)
-                        }
-                        fillHorizBleed(&rowRgba)
-                        if hasBottomEdge && y == bEdge - 1 {
-                            bottomEdgeRgba = rowRgba
-                        }
-                        try emitRow(y, rowRgba)
+                        try emit(rowRgb, dataLen)
                     }
                 }
-                y0 += sh
+
+                var y0 = 0
+                while y0 < areaH {
+                    let sh = min(stripH, areaH - y0)
+                    let ovTop = max(0, t - y0)
+                    let ovBot = min(sh, bEdge - y0)
+                    if ovTop < ovBot {
+                        drawSheetSlice(sheetTopYInStrip: t - y0, ovTop: ovTop, ovBot: ovBot)
+                    }
+                    for ry in 0..<sh {
+                        let y = y0 + ry
+                        if y < t, let top = topEdgeRgba {
+                            try emitRow(y, top)
+                        } else if y >= bEdge, hasBottomEdge {
+                            try emitRow(y, bottomEdgeRgba)
+                        } else {
+                            let rowPtr = pxPtr.advanced(by: ry * bytesPerRow)
+                            rowRgba.withUnsafeMutableBytes { dst in
+                                dst.baseAddress?.copyMemory(from: UnsafeRawPointer(rowPtr), byteCount: bytesPerRow)
+                            }
+                            fillHorizBleed(&rowRgba)
+                            if hasBottomEdge && y == bEdge - 1 {
+                                bottomEdgeRgba = rowRgba
+                            }
+                            try emitRow(y, rowRgba)
+                        }
+                    }
+                    y0 += sh
+                }
             }
         }
 
@@ -476,6 +618,198 @@ enum EscprJob {
         try emit(trl)
         try flushChunk()
         return totalBytes
+    }
+
+    // Huffman length and code tables extracted from Epson libescpr2 RHV2Comp (.rodata).
+    private static let rhv2Leng: [Int] = [
+        3, 3, 4, 4, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7,
+        9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+        11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+        11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        7, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+        13, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+        11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+        11, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+        9, 7, 7, 7, 7, 7, 7, 7, 7, 6, 6, 6, 6, 4, 4, 3
+    ]
+
+    private static let rhv2Code: [Int] = [
+        0x5, 0x4, 0xA, 0xE, 0x21, 0x29, 0x31, 0x39, 0x43, 0x4B, 0x53, 0x5B, 0x63, 0x6B, 0x73, 0x7B,
+        0x107, 0x117, 0x127, 0x137, 0x147, 0x157, 0x167, 0x177, 0x187, 0x197, 0x1A7, 0x1B7, 0x1C7, 0x1D7, 0x1E7, 0x1F7,
+        0x40F, 0x42F, 0x44F, 0x46F, 0x48F, 0x4AF, 0x4CF, 0x4EF, 0x50F, 0x52F, 0x54F, 0x56F, 0x58F, 0x5AF, 0x5CF, 0x5EF,
+        0x60F, 0x62F, 0x64F, 0x66F, 0x68F, 0x6AF, 0x6CF, 0x6EF, 0x70F, 0x72F, 0x74F, 0x76F, 0x78F, 0x7AF, 0x7CF, 0x7EF,
+        0x101F, 0x105F, 0x109F, 0x10DF, 0x111F, 0x115F, 0x119F, 0x11DF, 0x121F, 0x125F, 0x129F, 0x12DF, 0x131F, 0x135F, 0x139F, 0x13DF,
+        0x141F, 0x145F, 0x149F, 0x14DF, 0x151F, 0x155F, 0x159F, 0x15DF, 0x161F, 0x165F, 0x169F, 0x16DF, 0x171F, 0x175F, 0x179F, 0x17DF,
+        0x181F, 0x185F, 0x189F, 0x18DF, 0x191F, 0x195F, 0x199F, 0x19DF, 0x1A1F, 0x1A5F, 0x1A9F, 0x1ADF, 0x1B1F, 0x1B5F, 0x1B9F, 0x1BDF,
+        0x1C1F, 0x1C5F, 0x1C9F, 0x1CDF, 0x1D1F, 0x1D5F, 0x1D9F, 0x1DDF, 0x1E1F, 0x1E5F, 0x1E9F, 0x1EDF, 0x1F1F, 0x1F5F, 0x1F9F, 0x1FDF,
+        0x3F, 0x1F, 0x5F, 0x9F, 0xDF, 0x11F, 0x15F, 0x19F, 0x1DF, 0x21F, 0x25F, 0x29F, 0x2DF, 0x31F, 0x35F, 0x39F,
+        0x3DF, 0x41F, 0x45F, 0x49F, 0x4DF, 0x51F, 0x55F, 0x59F, 0x5DF, 0x61F, 0x65F, 0x69F, 0x6DF, 0x71F, 0x75F, 0x79F,
+        0x7DF, 0x81F, 0x85F, 0x89F, 0x8DF, 0x91F, 0x95F, 0x99F, 0x9DF, 0xA1F, 0xA5F, 0xA9F, 0xADF, 0xB1F, 0xB5F, 0xB9F,
+        0xBDF, 0xC1F, 0xC5F, 0xC9F, 0xCDF, 0xD1F, 0xD5F, 0xD9F, 0xDDF, 0xE1F, 0xE5F, 0xE9F, 0xEDF, 0xF1F, 0xF5F, 0xF9F,
+        0xFDF, 0xF, 0x2F, 0x4F, 0x6F, 0x8F, 0xAF, 0xCF, 0xEF, 0x10F, 0x12F, 0x14F, 0x16F, 0x18F, 0x1AF, 0x1CF,
+        0x1EF, 0x20F, 0x22F, 0x24F, 0x26F, 0x28F, 0x2AF, 0x2CF, 0x2EF, 0x30F, 0x32F, 0x34F, 0x36F, 0x38F, 0x3AF, 0x3CF,
+        0x3EF, 0x7, 0x17, 0x27, 0x37, 0x47, 0x57, 0x67, 0x77, 0x87, 0x97, 0xA7, 0xB7, 0xC7, 0xD7, 0xE7,
+        0xF7, 0x3, 0xB, 0x13, 0x1B, 0x23, 0x2B, 0x33, 0x3B, 0x1, 0x9, 0x11, 0x19, 0x2, 0x6, 0x0
+    ]
+
+    /// Compresses one contiguous channel of length `n` into `dst` using Epson RHV2; returns byte length.
+    static func rhv2CompressChannel(_ src: [UInt8], count n: Int, dst: inout [UInt8]) -> Int {
+        var pos = 0
+        var bits = 0
+        var bitlen = 0
+
+        func emitBits(_ v: Int, _ blen: Int) -> Bool {
+            bits |= (v << bitlen)
+            bitlen += blen
+            while bitlen > 7 {
+                if pos >= n { return false }
+                dst[pos] = UInt8(bits & 0xFF)
+                pos += 1
+                bits >>= 8
+                bitlen -= 8
+            }
+            return true
+        }
+
+        func emitRunVal(_ rIn: Int) -> Bool {
+            var r10d = rIn
+            while r10d > 0xFE {
+                if !emitBits(0x1FDF, 13) { return false }
+                r10d -= 0xFF
+            }
+            if r10d == 0 { return emitBits(0x3F, 7) }
+            let idx = (r10d & 1) != 0 ? ((r10d >> 1) & 0x7F) : ((-(r10d >> 1)) & 0xFF)
+            return emitBits(rhv2Code[idx], rhv2Leng[idx])
+        }
+
+        var ebp = 2
+        var r14 = 0xFF
+        var r15 = 0x00
+        var prevR34 = 1
+        var curR3c = 1
+        var i = 0
+        var overflow = false
+
+        outer: while i < n {
+            let r10 = Int(src[i])
+            if r10 == r14 {
+                var j = i + 1
+                while j < n && Int(src[j]) == r14 { j += 1 }
+                let run = j - i
+                if !emitBits(ebp == 2 ? 3 : 7, ebp == 2 ? 3 : 4) { overflow = true; break }
+                if curR3c == run { prevR34 = run }
+                curR3c = run
+                let r10d = (j == n) ? 0 : run
+                i = j
+                if !emitRunVal(r10d) { overflow = true; break }
+                continue
+            } else if r10 == r15 {
+                let dil = (r15 < r14 ? -(r14 + r15) : (r15 - r14)) & 0xFF
+                if dil > 7 {
+                    var j = i + 1
+                    while j < n && Int(src[j]) == r15 { j += 1 }
+                    let run = j - i
+                    if !emitBits(ebp == 2 ? 1 : 0x0F, ebp == 2 ? 2 : 5) { overflow = true; break }
+                    ebp = 2
+                    let tmp = r14; r14 = r15; r15 = tmp
+                    if curR3c == run { prevR34 = run }
+                    curR3c = run
+                    let r10d = (j == n) ? 0 : run
+                    i = j
+                    if !emitRunVal(r10d) { overflow = true; break }
+                    continue
+                }
+            }
+
+            let nextSame = (i + 1 < n) && (Int(src[i + 1]) == r10)
+            if nextSame || (i + 1 == n) {
+                let diff = i > 0 ? ((r10 - Int(src[i - 1])) & 0xFF) : r10
+                let j: Int
+                let r6c: Int
+                if i + 1 == n {
+                    j = n; r6c = 0
+                } else {
+                    var k = i + 1
+                    while k < n && Int(src[k]) == r10 { k += 1 }
+                    j = k; r6c = k - i
+                }
+                if ebp == 4 && prevR34 == r6c {
+                    if !emitBits(0, 1) || !emitBits(rhv2Code[diff], rhv2Leng[diff]) { overflow = true; break }
+                    r15 = r14; r14 = r10; ebp = 4; curR3c = r6c; i = j
+                    continue
+                } else {
+                    if !emitBits(ebp == 2 ? 7 : 1, ebp == 2 ? 4 : 2) { overflow = true; break }
+                    if !emitBits(rhv2Code[diff], rhv2Leng[diff]) { overflow = true; break }
+                    if r6c != 0 {
+                        if curR3c == r6c { prevR34 = r6c }
+                        r15 = r14; r14 = r10; ebp = 4
+                        let r10d = (j == n) ? 0 : r6c
+                        curR3c = r6c; i = j
+                        if !emitRunVal(r10d) { overflow = true; break }
+                        continue
+                    } else {
+                        r15 = r14; r14 = r10; ebp = 4; curR3c = 0; i = n
+                        continue
+                    }
+                }
+            }
+
+            if ebp == 2 {
+                if !emitBits(0x0F, 5) { overflow = true; break outer }
+            } else if ebp == 3 {
+                bitlen += 1
+                if bitlen > 7 {
+                    if pos >= n { overflow = true; break outer }
+                    dst[pos] = UInt8(bits & 0xFF)
+                    pos += 1
+                    bits >>= 8; bitlen -= 8
+                }
+            } else {
+                if !emitBits(0x1F, 6) { overflow = true; break outer }
+            }
+
+            while true {
+                let v = Int(src[i])
+                if r14 == v { r14 = r15 }
+                let diff = i > 0 ? ((v - Int(src[i - 1])) & 0xFF) : v
+                if !emitBits(rhv2Code[diff], rhv2Leng[diff]) { overflow = true; break outer }
+                i += 1
+                if i == n { break }
+                if Int(src[i]) == v && (i + 1 < n) && Int(src[i + 1]) == v {
+                    if !emitBits(0x7F, 7) { overflow = true; break outer }
+                    r15 = r14; r14 = v
+                    var j = i + 1
+                    while j < n && Int(src[j]) == v { j += 1 }
+                    let run = j - i
+                    ebp = 3
+                    if curR3c == run { prevR34 = run }
+                    curR3c = run
+                    let r10d = (j == n) ? 0 : run
+                    i = j
+                    if !emitRunVal(r10d) { overflow = true; break outer }
+                    break
+                }
+                r15 = r14; r14 = v
+            }
+        }
+
+        if !overflow && bitlen > 0 {
+            if pos >= n { overflow = true }
+            else { dst[pos] = UInt8(bits & 0xFF); pos += 1 }
+        }
+        if overflow || pos > n {
+            dst[0] = 0x7F
+            for k in 0..<n { dst[1 + k] = src[k] }
+            return n + 1
+        }
+        return pos
     }
 
     /// Zero-allocation PackBits over whole pixels (bpp bytes each); returns -1 if RLE is not smaller.
@@ -1238,11 +1572,12 @@ enum EscprNet {
         case "normal": qualityCode = 1
         default: qualityCode = 2
         }
+        let effectiveBl = borderless && (EscprJob.epsonBorderlessPaper(widthMm: widthMm, heightMm: heightMm) != nil)
         return EscprJob.Config(
             dpi: useDpi,
             mediaCode: mediaCode,
             qualityCode: qualityCode,
-            borderless: borderless,
+            borderless: effectiveBl,
             l8050Geo: true,
             sendSetiChku: true,
             mono: mono,
@@ -1250,7 +1585,8 @@ enum EscprNet {
             red: (opts["red"] as? NSNumber)?.intValue ?? 0,
             green: (opts["green"] as? NSNumber)?.intValue ?? 0,
             blue: (opts["blue"] as? NSNumber)?.intValue ?? 0,
-            sendSetm: false
+            sendSetm: false,
+            rhv2: true
         )
     }
 

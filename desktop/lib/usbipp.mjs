@@ -720,9 +720,114 @@ async function escprDrainInOnce(inEp) {
   }
 }
 
+function usbEpsonHasEnd4(deviceId) {
+  const m = /\bCMD:([^;]*)/i.exec(String(deviceId || ''));
+  if (!m) return false;
+  return m[1].split(',').some((t) => t.trim().toUpperCase() === 'END4');
+}
+
+async function usbEscprSendCbt(outEp, inEp, jobs, settleAfterMs) {
+  let rxAcc = Buffer.alloc(0);
+  const nextPacket = async (timeoutMs = 3000) => {
+    const deadline = Date.now() + timeoutMs;
+    while (true) {
+      if (rxAcc.length >= 6) {
+        const pktLen = rxAcc.readUInt16BE(2);
+        if (pktLen >= 6 && rxAcc.length >= pktLen) {
+          const pkt = rxAcc.subarray(0, pktLen);
+          rxAcc = rxAcc.subarray(pktLen);
+          return pkt;
+        }
+      }
+      const rem = deadline - Date.now();
+      if (rem <= 0) return null;
+      inEp.timeout = Math.min(rem, 1000);
+      try {
+        const piece = await call((cb) => inEp.transfer(4096, cb));
+        if (piece && piece.length) rxAcc = rxAcc.length ? Buffer.concat([rxAcc, piece]) : Buffer.from(piece);
+      } catch (e) {
+        if (!isUsbTimeout(e)) return null;
+      }
+    }
+  };
+  const sendCtrl = async (req, expectedCmd, unavailOk = false) => {
+    await call((cb) => outEp.transfer(req, cb));
+    const wantType = (0x80 | expectedCmd) & 0xff;
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      const pkt = await nextPacket(Math.max(100, deadline - Date.now()));
+      if (!pkt) break;
+      const sid = pkt[0] & 0xff;
+      if (sid !== 0) {
+        const cr = Buffer.from([0, 0, 0, 0x0b, 1, 0, 3, sid, sid, 0, 1]);
+        try { await call((cb) => outEp.transfer(cr, cb)); } catch { /* ignore */ }
+        continue;
+      }
+      if ((pkt[6] & 0xff) === wantType) return pkt;
+    }
+    const err = new Error('CBT reply timeout for cmd=0x' + expectedCmd.toString(16));
+    if (unavailOk) err.cbtUnavailable = true;
+    throw err;
+  };
+  const epsonPacking = Buffer.concat([
+    Buffer.from([0x00, 0x00, 0x00, 0x1b, 0x01]),
+    Buffer.from('@EJL 1284.4\n@EJL\n@EJL\n', 'latin1')
+  ]);
+  const packRpy = await sendCtrl(epsonPacking, 0x45, true);
+  const packSt = packRpy.length > 7 ? (packRpy[7] & 0xff) : -1;
+  if (packSt !== 0x00 && packSt !== 0x02) {
+    const err = new Error('EpsonPacking rejected status=' + packSt);
+    err.cbtUnavailable = true;
+    throw err;
+  }
+  await sendCtrl(Buffer.from([0x00, 0x00, 0x00, 0x08, 0x01, 0x00, 0x00, 0x10]), 0x00);
+  const openService = async (svc) => {
+    const sb = Buffer.from(svc, 'latin1');
+    const getReq = Buffer.concat([Buffer.from([0, 0, 0, 7 + sb.length, 1, 0, 0x09]), sb]);
+    const getRpy = await sendCtrl(getReq, 0x09);
+    const sid = getRpy.length > 8 ? (getRpy[8] & 0xff) : 0;
+    if (!sid) throw new Error('CBT GetSocketID failed for ' + svc);
+    const openReq = Buffer.from([0, 0, 0, 0x11, 1, 0, 0x01, sid, sid, 0x10, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00]);
+    const openRpy = await sendCtrl(openReq, 0x01);
+    const maxPkt = openRpy.length >= 12 ? openRpy.readUInt16BE(10) : 512;
+    const initCredit = openRpy.length >= 16 ? openRpy.readUInt16BE(14) : 0;
+    return { sid, maxPayload: Math.max(64, Math.min(maxPkt, 8192) - 6), credit: initCredit };
+  };
+  const ctrlCh = await openService('EPSON-CTRL');
+  const dataCh = await openService('EPSON-DATA');
+  let credit = dataCh.credit;
+  const reqCredit = async () => {
+    const req = Buffer.from([0, 0, 0, 0x0d, 1, 0, 0x04, dataCh.sid, dataCh.sid, 0, 4, 0, 4]);
+    const rpy = await sendCtrl(req, 0x04);
+    credit += rpy.length >= 12 ? rpy.readUInt16BE(10) : 1;
+  };
+  try {
+    for (let ji = 0; ji < jobs.length; ji++) {
+      const buf = Buffer.isBuffer(jobs[ji]) ? jobs[ji] : Buffer.from(jobs[ji]);
+      for (let off = 0; off < buf.length; off += dataCh.maxPayload) {
+        if (credit <= 0) await reqCredit();
+        const slice = buf.subarray(off, Math.min(buf.length, off + dataCh.maxPayload));
+        const pkt = Buffer.allocUnsafe(6 + slice.length);
+        pkt[0] = dataCh.sid; pkt[1] = dataCh.sid;
+        pkt.writeUInt16BE(pkt.length, 2);
+        pkt[4] = 0x00; pkt[5] = 0x01;
+        slice.copy(pkt, 6);
+        await call((cb) => outEp.transfer(pkt, cb));
+        credit--;
+      }
+      if (settleAfterMs > 0) await sleep(settleAfterMs);
+    }
+  } finally {
+    for (const sid of [dataCh.sid, ctrlCh.sid]) {
+      try { await sendCtrl(Buffer.from([0, 0, 0, 0x0a, 1, 0, 0x02, sid, sid, 0]), 0x02); } catch { /* ignore */ }
+    }
+  }
+}
+
 /**
  * Sends one or more Epson ESC/P-R USB jobs directly over libusb bulk OUT pipes (7/1/2 or 7/1/1).
- * Periodically drains bulk IN so the printer's bidirectional status buffer never fills and stalls writes.
+ * Automatically uses IEEE-1284.4 CBT framing when the printer advertises D4 without END4,
+ * and periodically drains bulk IN so the printer's bidirectional status buffer never fills and stalls writes.
  */
 export function usbEscprPrint(entry, jobBuffers, {
   writeTimeoutMs = 90000,
@@ -754,7 +859,8 @@ export function usbEscprPrint(entry, jobBuffers, {
       }
       const altCount = ifaces.filter((i) => i.num === want.num).length;
       if ((want.alt !== 0 || altCount > 1) && typeof iface.setAltSetting === 'function') {
-        await call((cb) => iface.setAltSetting(want.alt, cb));
+        try { await call((cb) => iface.setAltSetting(want.alt, cb)); }
+        catch (e) { if (want.alt !== 0) throw e; }
       }
       let outEp = null, inEp = null;
       for (const ep of iface.endpoints || []) {
@@ -765,6 +871,17 @@ export function usbEscprPrint(entry, jobBuffers, {
       if (!outEp) throw new Error('Epson printer has no USB data output endpoint.');
       outEp.timeout = Math.max(15000, Number(writeTimeoutMs) || 90000);
       await escprDrainInOnce(inEp);
+      const devId = String(entry.deviceId || '');
+      const hasEnd4 = usbEpsonHasEnd4(devId);
+      const hasD4 = /\bCMD:[^;]*\bD4\b/i.test(devId);
+      if (!hasEnd4 && hasD4 && inEp) {
+        try {
+          await usbEscprSendCbt(outEp, inEp, jobs, settleAfterMs);
+          return { ok: true, pages: jobs.length };
+        } catch (cbtErr) {
+          if (!cbtErr || !cbtErr.cbtUnavailable) throw cbtErr;
+        }
+      }
       const CHUNK = 32 * 1024;
       for (let ji = 0; ji < jobs.length; ji++) {
         const buf = Buffer.isBuffer(jobs[ji]) ? jobs[ji] : Buffer.from(jobs[ji]);

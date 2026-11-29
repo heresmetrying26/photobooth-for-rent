@@ -15902,6 +15902,15 @@
       color: #fff;
     }
 
+    .pill.is-disabled {
+      opacity: 0.42;
+      background: #f3f1f5;
+      color: var(--ink-dim, #6e6a74);
+      border-style: dashed;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
     /* Pill popover / hover tooltip */
     .pill-tip-popup {
       position: absolute;
@@ -26267,7 +26276,7 @@
 
               <div class="fb-row" id="gifLoopRow" style="margin-top:10px;"><span class="lbl">Loop mode</span>
                 <select id="gifLoopModeSelect" class="pillify" aria-label="GIF loop mode">
-                  <option value="boomerang" selected data-tip-title="🔄 Boomerang" data-tip-tag="Ping-Pong Loop"
+                  <option value="boomerang" selected data-tip-title="🔄 Boomerang" data-tip-tag="Recommended"
                     data-tip-desc="Plays forward to the final pose, then smoothly reverses backward in an endless, seamless bounce loop.">
                     Boomerang (Forward + Reverse)</option>
                   <option value="forward" data-tip-title="▶️ Forward Only" data-tip-tag="Continuous Loop"
@@ -26275,6 +26284,7 @@
                     Forward only</option>
                 </select>
               </div>
+              <p class="panel-hint" id="gifLoopHint" style="margin:6px 0 0; color:var(--ink-dim);"></p>
 
               <div id="gifSlideOpts" style="display:none;">
                 <div class="fb-row" style="margin-top:10px;"><span class="lbl">Slide frame</span>
@@ -33338,13 +33348,21 @@
           if (arr[i]) { pbReleaseShotCanvas(arr[i]); arr[i] = null; }
         }
       }
+      function pbClearShotMotionClip(idx) {
+        if (typeof shotMotionClips === 'undefined' || !Array.isArray(shotMotionClips)) return;
+        var clip = shotMotionClips[idx];
+        if (Array.isArray(clip)) {
+          for (var j = 0; j < clip.length; j++) {
+            if (clip[j] && typeof clip[j].getContext === 'function') pbReleaseCanvas(clip[j]);
+            else if (clip[j]) clip[j].blob = null;
+          }
+        }
+        shotMotionClips[idx] = [];
+      }
       function pbReleaseMotionClips() {
         if (typeof shotMotionClips === 'undefined' || !Array.isArray(shotMotionClips)) return;
         for (var i = 0; i < shotMotionClips.length; i++) {
-          var clip = shotMotionClips[i];
-          if (Array.isArray(clip)) {
-            for (var j = 0; j < clip.length; j++) pbReleaseCanvas(clip[j]);
-          }
+          pbClearShotMotionClip(i);
         }
         shotMotionClips = [];
       }
@@ -36154,55 +36172,178 @@ var gifSlideCard = 'white';   // slideshow card: 'white' | 'cream' | 'black' | '
 var gifSlideBg = 'white';     // slideshow background: 'white' | 'blush' | 'sunset' | 'ocean' | 'lavender' | 'mint' | 'midnight'
 var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped like the photos) | 'design' (one photo in the event's design / template) | 'layout' (event layout, still photos drop in one by one)
 
+      function gifShotCountForKey(k) {
+        if (!k) return 1;
+        if (/^frame:/.test(k)) {
+          var f = typeof frameById === 'function' ? frameById(k.slice(6)) : null;
+          return f && typeof frameShotCount === 'function' ? Math.max(1, frameShotCount(f)) : 1;
+        }
+        return Math.max(1, (typeof shotsNeeded === 'function' ? shotsNeeded(k) : 1) || 1);
+      }
+
+      function gifEffectiveShotCount(curKey) {
+        var curShots = gifShotCountForKey(curKey);
+        var maxShots = curShots, minShots = curShots;
+        if (typeof guestPickOn !== 'undefined' && guestPickOn && typeof guestChoiceKeys === 'function') {
+          try {
+            var keys = guestChoiceKeys();
+            if (Array.isArray(keys) && keys.length) {
+              keys.forEach(function (k) {
+                var c = gifShotCountForKey(k);
+                if (c > maxShots) maxShots = c;
+                if (c < minShots) minShots = c;
+              });
+            }
+          } catch (e) { }
+        }
+        return { curShots: curShots, maxShots: maxShots, minShots: minShots };
+      }
+
       function resolveGifMotionStyle(layoutKey) {
         if (gifMotionStyle && gifMotionStyle !== 'auto') return gifMotionStyle;
         var key = layoutKey || currentLayout || 'strip4';
-        var def = LAYOUT_DEFS[key] || {};
+        if (gifShotCountForKey(key) <= 1) return 'multibox';
+        if (/^sheet:/.test(key) || key === 'framesheet') return 'multibox';
+        if (/^frame:/.test(key)) {
+          var fr = typeof frameById === 'function' ? frameById(key.slice(6)) : null;
+          return (fr && (typeof isStripFrame === 'function' ? isStripFrame(fr) : fr.w / Math.max(1, fr.h) < 0.45)) ? 'sequential' : 'multibox';
+        }
+        if (key === 'myframe') {
+          var af = typeof activeFrame === 'function' ? activeFrame() : null;
+          return (af && (typeof isStripFrame === 'function' ? isStripFrame(af) : af.w / Math.max(1, af.h) < 0.45)) ? 'sequential' : 'multibox';
+        }
+        var def = (typeof layoutDef === 'function' ? layoutDef(key) : LAYOUT_DEFS[key]) || {};
         var lk = String(key).toLowerCase();
         // Vertical strips and receipt-style strips match sequential Story Replay (Box 1 -> 2 -> 3 -> 4)
-        if (def.kind === 'strip' || lk.indexOf('strip') >= 0 || lk.indexOf('receipt') >= 0) {
+        if (def.kind === 'strip' || def.kind === 'receipt' || lk.indexOf('strip') >= 0 || lk.indexOf('receipt') >= 0 || def.strip) {
           return 'sequential';
         }
         // Grids, polaroid sheets, 2x2, hero, and multi-cut sheets match simultaneous Multi-Box Boomerang
         return 'multibox';
       }
 
-      function refreshGifLayoutUI() {
+      function refreshGifLayoutUI(opts) {
+        var skipCoerce = !!(opts && opts.skipCoerce) || (typeof setupApplying !== 'undefined' && setupApplying);
         var sel = document.getElementById('gifLayoutSelect'), gh = document.getElementById('gifLayoutHint');
         var curKey = (typeof mainLayoutKey === 'function') ? mainLayoutKey() : (setupLayout || currentLayout || 'strip');
-        var curLayoutName = (typeof pickName === 'function') ? pickName(curKey) : ((LAYOUT_DEFS[currentLayout] && LAYOUT_DEFS[currentLayout].name) || 'chosen layout');
+        var curLayoutName = (typeof pickName === 'function') ? pickName(curKey) : (((typeof layoutDef === 'function' ? layoutDef(curKey) : LAYOUT_DEFS[curKey]) || {}).name || 'chosen layout');
+        var shotStats = gifEffectiveShotCount(curKey);
+        var isSoloSession = shotStats.curShots <= 1;
+        var noMultiPossible = shotStats.maxShots <= 1;
+        var soloRedundant = (curKey === 'solo' && noMultiPossible);
+
         if (sel) {
           var followOpt = sel.querySelector('option[value="follow"]');
+          var soloOpt = sel.querySelector('option[value="solo"]');
           if (followOpt && curLayoutName) {
-            var wantFollowTxt = 'Chosen layout (' + curLayoutName + ')';
-            if (followOpt.textContent.trim() !== wantFollowTxt) {
-              followOpt.textContent = wantFollowTxt;
-              if (typeof sel._pillRefresh === 'function') sel._pillRefresh();
-            }
+            followOpt.textContent = 'Chosen layout (' + curLayoutName + ')';
+            followOpt.dataset.tipTag = 'Recommended';
           }
+          if (soloOpt) {
+            soloOpt.disabled = soloRedundant;
+            if (soloRedundant) soloOpt.dataset.disabledTip = 'Your chosen layout is already Solo — use Chosen layout instead.';
+            else delete soloOpt.dataset.disabledTip;
+          }
+          if (!skipCoerce && soloRedundant && gifLayoutMode === 'solo') gifLayoutMode = 'follow';
           sel.value = gifLayoutMode;
+          if (typeof sel._pillRefresh === 'function') sel._pillRefresh();
         }
         if (gh) gh.textContent = gifLayoutMode === 'raw' ? 'The GIF is the plain camera view, without your frame or title.'
-          : gifLayoutMode === 'follow' ? 'Linked to your chosen layout (' + curLayoutName + ') — uses your branding and design.'
-            : 'The GIF sits in the one-photo Solo layout with your frame, title and design, even when the photos use a strip.';
+          : gifLayoutMode === 'follow' ? 'Recommended · Linked to your chosen layout (' + curLayoutName + ') with your branding and design.'
+            : 'The GIF sits in the one-photo Solo layout with your frame, title and design, even when photos use a strip.';
 
+        var isSingleBoxGif = noMultiPossible || gifLayoutMode === 'solo' || gifLayoutMode === 'raw';
         var mSel = document.getElementById('gifMotionStyleSelect'), mh = document.getElementById('gifMotionStyleHint');
-        if (mSel) mSel.value = gifMotionStyle;
+        if (mSel) {
+          var autoOpt = mSel.querySelector('option[value="auto"]');
+          var multiOpt = mSel.querySelector('option[value="multibox"]');
+          var seqOpt = mSel.querySelector('option[value="sequential"]');
+          var slideOpt = mSel.querySelector('option[value="slideshow"]');
+
+          if (autoOpt) {
+            if (noMultiPossible) {
+              autoOpt.textContent = '⚡ Auto · Live Loop (Recommended)';
+              autoOpt.dataset.tipTag = 'Recommended (Solo)';
+              autoOpt.dataset.tipDesc = 'Recommended for Solo (1 photo). Captures live movement during the countdown and plays it smoothly inside your frame.';
+            } else if (gifLayoutMode === 'solo') {
+              autoOpt.textContent = '⚡ Auto · Solo Reel (Recommended)';
+              autoOpt.dataset.tipTag = 'Recommended';
+              autoOpt.dataset.tipDesc = 'Plays live motion from your shots inside one large Solo frame.';
+            } else if (gifLayoutMode === 'raw') {
+              autoOpt.textContent = '⚡ Auto · Live Camera (Recommended)';
+              autoOpt.dataset.tipTag = 'Recommended';
+              autoOpt.dataset.tipDesc = 'Records live motion straight from the camera without any frame or border.';
+            } else {
+              autoOpt.textContent = '⚡ Auto (Smart Match)';
+              autoOpt.dataset.tipTag = 'Recommended (Multi)';
+              autoOpt.dataset.tipDesc = 'Automatically chooses the best motion style based on your chosen layout (Story Replay for strips, Multi-Box Boomerang for grids).';
+            }
+          }
+          if (multiOpt) {
+            multiOpt.disabled = isSingleBoxGif;
+            if (isSingleBoxGif) {
+              multiOpt.dataset.disabledTip = noMultiPossible
+                ? 'Multi-Box Boomerang needs a multi-photo layout (2+ shots). Solo has 1 photo — use Auto Live Loop or Full Session.'
+                : (gifLayoutMode === 'raw'
+                  ? 'Multi-Box Boomerang uses layout boxes. Switch GIF frame layout to "Chosen layout" or use Auto / Full Session.'
+                  : 'Multi-Box Boomerang needs "Chosen layout" with 2+ boxes, not Solo layout.');
+            } else {
+              delete multiOpt.dataset.disabledTip;
+            }
+          }
+          if (seqOpt) {
+            seqOpt.disabled = isSingleBoxGif;
+            if (isSingleBoxGif) {
+              seqOpt.dataset.disabledTip = noMultiPossible
+                ? 'Story Replay (Box 1 → 2 → 3…) needs a multi-photo layout (2+ shots). Use Auto Live Loop or Full Session for Solo.'
+                : (gifLayoutMode === 'raw'
+                  ? 'Story Replay uses layout boxes. Switch GIF frame layout to "Chosen layout" or use Auto / Full Session.'
+                  : 'Story Replay needs "Chosen layout" with 2+ boxes, not Solo layout.');
+            } else {
+              delete seqOpt.dataset.disabledTip;
+            }
+          }
+          if (slideOpt) {
+            slideOpt.disabled = noMultiPossible;
+            if (noMultiPossible) {
+              slideOpt.dataset.disabledTip = 'Final Shots Slideshow needs 2+ photos to move between shots. With 1 photo (Solo), it would stay still — use Auto Live Loop or Full Session.';
+            } else {
+              delete slideOpt.dataset.disabledTip;
+            }
+          }
+
+          if (!skipCoerce) {
+            var curOpt = mSel.querySelector('option[value="' + gifMotionStyle + '"]');
+            if (!curOpt || curOpt.disabled) gifMotionStyle = 'auto';
+          }
+          mSel.value = gifMotionStyle;
+          if (typeof mSel._pillRefresh === 'function') mSel._pillRefresh();
+        }
         if (mh) {
-          var matched = resolveGifMotionStyle(currentLayout);
-          var matchedDesc = matched === 'sequential' ? 'Story Replay (Box 1 → 2 → 3 → 4)' : 'Multi-Box Boomerang (All boxes move)';
+          var matched = resolveGifMotionStyle(curKey);
+          var matchedDesc = isSoloSession
+            ? 'Live Loop (Smooth motion in 1 frame)'
+            : (matched === 'sequential' ? 'Story Replay (Box 1 → 2 → 3…)' : 'Multi-Box Boomerang (All boxes move)');
           mh.textContent = gifMotionStyle === 'auto'
-            ? '⚡ Auto Match: ' + curLayoutName + ' automatically uses ' + matchedDesc + '. Motion is dynamically fast-forwarded based on your session length.'
+            ? (noMultiPossible
+              ? '⚡ Recommended for Solo: Records live movement before the shot and loops it inside your ' + curLayoutName + ' frame. Multi-photo options are disabled so the GIF always moves.'
+              : gifLayoutMode === 'solo'
+                ? '⚡ Auto Solo Reel: Plays your session’s live motion clips inside one large Solo frame.'
+                : gifLayoutMode === 'raw'
+                  ? '⚡ Auto Live Camera: Records live countdown movement directly from the camera with no frame.'
+                  : (isSoloSession
+                    ? '⚡ Auto Match: ' + curLayoutName + ' uses Live Loop; multi-photo guest choices use Story Replay / Multi-Box automatically.'
+                    : '⚡ Auto Match: ' + curLayoutName + ' uses ' + matchedDesc + '. Motion is dynamically fast-forwarded based on your session length.'))
             : gifMotionStyle === 'multibox'
               ? '✨ Multi-Box Boomerang: All boxes animate together in a synchronized loop. Motion captured before each shot is dynamically fast-forwarded.'
               : gifMotionStyle === 'sequential'
-                ? '🎬 Story Replay: Each box animates one by one in sequence (Box 1 → 2 → 3 → 4), then pauses on the completed photo strip.'
+                ? '🎬 Story Replay: Each box animates one by one in sequence (Box 1 → 2 → 3…), then pauses on the completed photo strip.'
                 : gifMotionStyle === 'slideshow'
                   ? '🖼️ Final Shots Slideshow: a clean slideshow of the final photos, no timelapse. Pick the slide frame below.'
                   : '🎞️ Full Session: Captures your entire session and dynamically fast-forwards it into a smooth 4–5 second recap timelapse.';
         }
         var isSlide = gifMotionStyle === 'slideshow';
-        [['gifLayoutRow', !isSlide], ['gifLayoutHint', !isSlide], ['gifLoopRow', !isSlide]].forEach(function (p) {
+        [['gifLayoutRow', !isSlide], ['gifLayoutHint', !isSlide], ['gifLoopRow', !isSlide], ['gifLoopHint', !isSlide]].forEach(function (p) {
           var el = document.getElementById(p[0]); if (el) el.style.display = p[1] ? '' : 'none';
         });
         var so = document.getElementById('gifSlideOpts'); if (so) so.style.display = isSlide ? '' : 'none';
@@ -36210,13 +36351,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (sfs) {
           var slideLayOpt = sfs.querySelector('option[value="layout"]');
           if (slideLayOpt && curLayoutName) {
-            var wantSlideTxt = 'Chosen layout, still photos (' + curLayoutName + ')';
-            if (slideLayOpt.textContent.trim() !== wantSlideTxt) {
-              slideLayOpt.textContent = wantSlideTxt;
-              if (typeof sfs._pillRefresh === 'function') sfs._pillRefresh();
-            }
+            slideLayOpt.textContent = 'Chosen layout, still photos (' + curLayoutName + ')';
           }
           sfs.value = gifSlideFrame;
+          if (typeof sfs._pillRefresh === 'function') sfs._pillRefresh();
         }
         var sco = document.getElementById('gifSlideCardOpts'); if (sco) sco.style.display = gifSlideFrame === 'card' ? '' : 'none';
         var sh = document.getElementById('gifSlideHint');
@@ -36228,8 +36366,33 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var scs = document.getElementById('gifSlideCardSelect'); if (scs) scs.value = gifSlideCard;
         var sbs = document.getElementById('gifSlideBgSelect'); if (sbs) sbs.value = gifSlideBg;
 
+        var isSoloVisual = isSoloSession || gifLayoutMode === 'solo';
         var lSel = document.getElementById('gifLoopModeSelect');
-        if (lSel) lSel.value = gifLoopMode;
+        if (lSel) {
+          lSel.value = gifLoopMode;
+          // Update pill tip tags dynamically based on context
+          var lBoomOpt = lSel.querySelector('option[value="boomerang"]');
+          var lFwdOpt = lSel.querySelector('option[value="forward"]');
+          if (lBoomOpt) {
+            lBoomOpt.dataset.tipTag = isSoloVisual ? 'Recommended (Solo)' : 'Recommended (Multi)';
+          }
+          if (lFwdOpt) {
+            lFwdOpt.dataset.tipTag = isSoloVisual ? 'Alt — restarts abruptly' : 'Alt — continuous replay';
+          }
+          if (typeof lSel._pillRefresh === 'function') lSel._pillRefresh();
+        }
+        var lh = document.getElementById('gifLoopHint');
+        if (lh) {
+          if (gifLoopMode === 'boomerang') {
+            lh.textContent = isSoloVisual
+              ? '🔄 Recommended for Solo: Motion plays forward then bounces back — always looks smooth and looping.'
+              : '🔄 Recommended: Motion plays forward then reverses back (Forward + Reverse) for a seamless synchronized bounce across all boxes.';
+          } else {
+            lh.textContent = isSoloVisual
+              ? '▶️ Plays from start to pose, then restarts from the beginning. Boomerang looks smoother for Solo.'
+              : '▶️ Plays forward through all shots from start to finish, then restarts from the beginning.';
+          }
+        }
       }
       var gifSpeed = 0;            // 0 chooses 2x or 3x automatically from the recorded session length
       var gifSessionCapture = null;
@@ -36272,6 +36435,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (hintEl) hintEl.textContent = hints[outputMode] || '';
         var gifOpts = document.getElementById('gifOptions');
         if (gifOpts) gifOpts.style.display = (outputMode === 'gif' || outputMode === 'both') ? '' : 'none';
+        if ((outputMode === 'gif' || outputMode === 'both') && typeof refreshGifLayoutUI === 'function') {
+          try { refreshGifLayoutUI({ skipCoerce: typeof setupApplying !== 'undefined' && !!setupApplying }); } catch (e) { }
+        }
         var fbOpts = document.getElementById('flipbookOptions');
         if (fbOpts) fbOpts.style.display = outputMode === 'flipbook' ? '' : 'none';
         if (outputMode === 'flipbook') { try { if (typeof drawFlipLayoutPreview === 'function') drawFlipLayoutPreview(); } catch (e) { } }
@@ -36293,12 +36459,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (ff) ff.addEventListener('change', function () { flipFrames = Number(ff.value) || 24; if (typeof scheduleSetupSave === 'function') scheduleSetupSave(); });
         var gls = document.getElementById('gifLayoutSelect');
         if (gls) gls.addEventListener('change', function () {
+          if (gls.options[gls.selectedIndex] && gls.options[gls.selectedIndex].disabled) { gls.value = gifLayoutMode; return; }
           gifLayoutMode = (gls.value === 'follow' || gls.value === 'raw') ? gls.value : 'solo';
           refreshGifLayoutUI();
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
         var gms = document.getElementById('gifMotionStyleSelect');
         if (gms) gms.addEventListener('change', function () {
+          if (gms.options[gms.selectedIndex] && gms.options[gms.selectedIndex].disabled) { gms.value = gifMotionStyle; return; }
           gifMotionStyle = (gms.value === 'multibox' || gms.value === 'sequential' || gms.value === 'session' || gms.value === 'slideshow') ? gms.value : 'auto';
           refreshGifLayoutUI();
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
@@ -36322,6 +36490,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var glm = document.getElementById('gifLoopModeSelect');
         if (glm) glm.addEventListener('change', function () {
           gifLoopMode = glm.value === 'forward' ? 'forward' : 'boomerang';
+          refreshGifLayoutUI();
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
         var fcol = document.getElementById('flipCollationSelect');
@@ -36530,53 +36699,93 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (poolHint) poolHint.style.display = hasPool ? 'block' : 'none';
       }
 
-      // Per-shot live motion buffers for multi-box boomerang GIF
+      // Per-shot live motion buffers for GIF modes
       var shotMotionClips = [];
       var activeShotMotion = null;
 
-      function startShotMotionCapture(shotIdx) {
-        if (!shotMotionClips[shotIdx]) shotMotionClips[shotIdx] = [];
-        else shotMotionClips[shotIdx].length = 0;
-        if (nativeCam.active) { nativeCam.motionCapturing = true; nativeCamPullFrame(); nativeCamSyncPump(); }
-        var intervalMs = 90; // ~11 fps for fluid, smooth live motion without dropping camera frames
-        var maxFrames = 60;  // Captures up to ~5.4s of countdown motion before the shot (dynamically fast-forwarded later)
-        var canvas = document.createElement('canvas');
+      function gifCaptureFrameSize() {
         var sz = camVideoSize();
-        var videoWidth = sz.w || 640;
-        var videoHeight = sz.h || 480;
-        var scale = Math.min(1, 640 / videoWidth, 480 / videoHeight);
-        canvas.width = Math.max(1, Math.round(videoWidth * scale));
-        canvas.height = Math.max(1, Math.round(videoHeight * scale));
-        var ctx = canvas.getContext('2d');
-        ctx.imageSmoothingEnabled = true;
+        var src = camFrameSource();
+        var vw = (sz && sz.w) || (src && (src.videoWidth || src.naturalWidth || src.width)) || 0;
+        var vh = (sz && sz.h) || (src && (src.videoHeight || src.naturalHeight || src.height)) || 0;
+        if (!vw || !vh) return null;
+        var maxSide = (typeof isLowRamIos === 'function' && isLowRamIos()) ? 600 : 720;
+        var scale = Math.min(1, maxSide / Math.max(vw, vh));
+        return { w: Math.max(2, Math.round(vw * scale)), h: Math.max(2, Math.round(vh * scale)) };
+      }
 
-        var busy = false;
-        var timer = setInterval(function () {
-          if (!activeShotMotion || activeShotMotion.shotIdx !== shotIdx || busy) return;
+      function gifCamFrameToken() {
+        if (typeof usbCam !== 'undefined' && usbCam && usbCam.active && currentDeviceId === USB_CAM_ID) {
+          return 'u:' + (usbCam.frameSeq || 0);
+        }
+        if (typeof nativeCam !== 'undefined' && nativeCam && nativeCam.active && currentDeviceId !== USB_CAM_ID) {
+          return 'n:' + (nativeCam.frameTs || 0);
+        }
+        return '';
+      }
+
+      function startShotMotionCapture(shotIdx) {
+        var clipRef = shotMotionClips[shotIdx] = [];
+        if (nativeCam.active) { nativeCam.motionCapturing = true; nativeCamPullFrame(); nativeCamSyncPump(); }
+        var intervalMs = 85;
+        var maxFrames = 60;
+        var canvas = null, ctx = null, lastW = 0, lastH = 0;
+        var busy = false, stopped = false, lastToken = '';
+        var sessShotsRef = shotCanvases;
+
+        function grabOne() {
+          if (stopped || busy) return;
+          var src = camFrameSource();
+          if (!pbDrawableReady(src)) return;
+          var tok = gifCamFrameToken();
+          var curClip = shotMotionClips[shotIdx];
+          if (tok && curClip && curClip.length > 0 && tok === lastToken) return;
+          var dims = gifCaptureFrameSize();
+          if (!dims) return;
+          if (!canvas || lastW !== dims.w || lastH !== dims.h) {
+            canvas = document.createElement('canvas');
+            canvas.width = dims.w; canvas.height = dims.h;
+            ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            lastW = dims.w; lastH = dims.h;
+          }
+          if (tok) lastToken = tok;
           busy = true;
           ctx.save();
           if (typeof mirrorOutput === 'function' && mirrorOutput()) {
             ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
           }
-          try { ctx.drawImage(camFrameSource(), 0, 0, canvas.width, canvas.height); } catch (e) { }
+          try {
+            ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+          } catch (e) {
+            ctx.restore();
+            busy = false;
+            return;
+          }
           ctx.restore();
           // Filter applied during GIF compilation to keep live camera view silky smooth during countdown
           canvas.toBlob(function (blob) {
             busy = false;
-            if (blob && activeShotMotion && activeShotMotion.shotIdx === shotIdx) {
-              var clip = shotMotionClips[shotIdx];
-              if (clip.length >= maxFrames) clip.shift();
-              clip.push({ blob: blob, time: performance.now() });
-            }
-          }, 'image/jpeg', 0.82);
-        }, intervalMs);
+            if (!blob || shotCanvases !== sessShotsRef || shotMotionClips[shotIdx] !== clipRef) return;
+            if (clipRef.length >= maxFrames) clipRef.shift();
+            clipRef.push({ blob: blob, time: performance.now() });
+          }, 'image/jpeg', 0.85);
+        }
 
-        activeShotMotion = { shotIdx: shotIdx, timer: timer };
+        grabOne();
+        var timer = setInterval(grabOne, intervalMs);
+        activeShotMotion = {
+          shotIdx: shotIdx,
+          timer: timer,
+          stop: function () { stopped = true; clearInterval(timer); }
+        };
       }
 
       function stopShotMotionCapture(shotIdx) {
         if (activeShotMotion && (shotIdx === undefined || activeShotMotion.shotIdx === shotIdx)) {
-          clearInterval(activeShotMotion.timer);
+          if (typeof activeShotMotion.stop === 'function') activeShotMotion.stop();
+          else clearInterval(activeShotMotion.timer);
           activeShotMotion = null;
           if (!gifSessionCapture && nativeCam.motionCapturing) { nativeCam.motionCapturing = false; nativeCamSyncPump(); }
         }
@@ -36585,21 +36794,29 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // Capture compressed source frames while keeping memory and CPU bounded for long sessions.
       function captureGifFrame(capture, timeMs) {
         if (capture.busy) return;
-        var sz = camVideoSize();
-        var videoWidth = sz.w || 640;
-        var videoHeight = sz.h || 480;
-        var scale = Math.min(1, 640 / videoWidth, 480 / videoHeight);
-        var width = Math.max(1, Math.round(videoWidth * scale));
-        var height = Math.max(1, Math.round(videoHeight * scale));
-        if (!capture.canvas) {
+        var src = camFrameSource();
+        if (!pbDrawableReady(src)) return;
+        var tok = gifCamFrameToken();
+        if (tok && capture.frames.length > 0 && tok === capture.lastToken) return;
+        var dims = gifCaptureFrameSize();
+        if (!dims) return;
+        if (!capture.canvas || capture.canvas.width !== dims.w || capture.canvas.height !== dims.h) {
           capture.canvas = document.createElement('canvas');
-          capture.canvas.width = width; capture.canvas.height = height;
+          capture.canvas.width = dims.w; capture.canvas.height = dims.h;
           capture.context = capture.canvas.getContext('2d');
+          capture.context.imageSmoothingEnabled = true;
+          capture.context.imageSmoothingQuality = 'high';
         }
+        if (tok) capture.lastToken = tok;
         var ctx = capture.context;
         ctx.save();
         if (typeof mirrorOutput === 'function' && mirrorOutput()) { ctx.translate(capture.canvas.width, 0); ctx.scale(-1, 1); }
-        try { ctx.drawImage(camFrameSource(), 0, 0, capture.canvas.width, capture.canvas.height); } catch (e) { }
+        try {
+          ctx.drawImage(src, 0, 0, capture.canvas.width, capture.canvas.height);
+        } catch (e) {
+          ctx.restore();
+          return;
+        }
         ctx.restore();
         capture.busy = true;
         capture.pending = new Promise(function (resolve) {
@@ -36609,17 +36826,17 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               capture.frames.push({ blob: blob, time: timeMs });
             }
             capture.busy = false; resolve();
-          }, 'image/jpeg', 0.82);
+          }, 'image/jpeg', 0.85);
         });
       }
       function startGifSessionCapture() {
         completedGifCapture = null;
         if (nativeCam.active) { nativeCam.motionCapturing = true; nativeCamPullFrame(); nativeCamSyncPump(); }
-        gifSessionCapture = { startedAt: performance.now(), frames: [], canvas: null, context: null, timer: null, busy: false, pending: Promise.resolve() };
+        gifSessionCapture = { startedAt: performance.now(), frames: [], canvas: null, context: null, timer: null, busy: false, pending: Promise.resolve(), lastToken: '' };
         captureGifFrame(gifSessionCapture, 0);
         gifSessionCapture.timer = setInterval(function () {
           if (gifSessionCapture) captureGifFrame(gifSessionCapture, performance.now() - gifSessionCapture.startedAt);
-        }, 250);
+        }, 180);
       }
       async function stopGifSessionCapture(keepFrames) {
         var capture = gifSessionCapture; gifSessionCapture = null;
@@ -36629,7 +36846,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         await capture.pending;
         var durationMs = Math.max(1, performance.now() - capture.startedAt);
         if (keepFrames) { captureGifFrame(capture, durationMs); await capture.pending; }
-        if (!keepFrames || !capture.frames.length) return null;
+        if (!keepFrames || !capture.frames.length || !capture.canvas) return null;
         // Dynamically fast-forward the session into a satisfying ~4.0 to 5.0 second GIF based on session length
         var targetSec = (gifLoopMode === 'boomerang') ? 2.8 : 4.5;
         var speed = Math.max(1.5, Math.min(12, durationMs / (targetSec * 1000)));
@@ -36680,18 +36897,29 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         '      var gpal = null;',
         '      if (d.sampleBuffer) {',
         '        var sArr = new Uint8ClampedArray(d.sampleBuffer);',
-        '        gpal = gifenc.quantize(sArr, 256, { format: "rgb565" });',
+        '        gpal = (d.sampleWidth && d.sampleHeight) ? pickLocalPalette(gifenc, sArr, d.sampleWidth, d.sampleHeight) : gifenc.quantize(sArr, 256, { format: "rgb565" });',
         '      }',
-        '      jobs[jid] = { gif: gifenc.GIFEncoder(), globalPal: gpal };',
+        '      jobs[jid] = { gif: gifenc.GIFEncoder(), globalPal: gpal, reuseIdx: {}, reuseLeft: {} };',
         '      self.postMessage({ cmd: "initDone", jobId: jid });',
         '      return;',
         '    }',
         '    var job = jobs[jid];',
         '    if (!job) return;',
         '    if (d.cmd === "frame") {',
-        '      var rgba = new Uint8ClampedArray(d.buffer);',
-        '      var pal = d.localPalettes ? pickLocalPalette(gifenc, rgba, d.width, d.height) : job.globalPal;',
-        '      var idx = gifenc.applyPalette(rgba, pal, "rgb565");',
+        '      var idx, pal;',
+        '      if (typeof d.reuseOf === "number" && job.reuseIdx && job.reuseIdx[d.reuseOf]) {',
+        '        var cached = job.reuseIdx[d.reuseOf];',
+        '        idx = cached.idx; pal = cached.pal;',
+        '        if (--job.reuseLeft[d.reuseOf] <= 0) { delete job.reuseIdx[d.reuseOf]; delete job.reuseLeft[d.reuseOf]; }',
+        '      } else {',
+        '        var rgba = new Uint8ClampedArray(d.buffer);',
+        '        pal = d.localPalettes ? pickLocalPalette(gifenc, rgba, d.width, d.height) : job.globalPal;',
+        '        idx = gifenc.applyPalette(rgba, pal, "rgb565");',
+        '        if (d.reuseCount > 0) {',
+        '          job.reuseIdx[d.frameIndex] = { idx: idx, pal: pal };',
+        '          job.reuseLeft[d.frameIndex] = d.reuseCount;',
+        '        }',
+        '      }',
         '      if (d.localPalettes || d.frameIndex === 0) {',
         '        job.gif.writeFrame(idx, d.width, d.height, { palette: pal, delay: d.delay });',
         '      } else {',
@@ -36758,6 +36986,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // Web Worker (keeping the UI smooth on Android tablets & laptops) with main-thread fallback.
       // Global palette mode shares one 256-color palette for single-scene motion clips;
       // localPalettes mode (slideshow) computes a fast per-frame palette without cross-photo banding.
+      // Frames marked with reuseOf reuse the earlier frame's quantized palette indices directly.
       async function encodeGif(framesObj, opts) {
         var encoderLib = (typeof gifenc !== 'undefined') ? gifenc : window.gifenc;
         if (!encoderLib || !encoderLib.GIFEncoder) throw new Error('gifenc library not loaded');
@@ -36769,15 +36998,29 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var height = framesObj.height;
         var useLocal = !!framesObj.localPalettes;
 
-        // 1. Sample frames only when building a shared global palette.
-        var sampleBuffer = null;
+        var reuseLeft = new Int32Array(frames.length);
+        var uniqueIndices = [];
+        for (var ri = 0; ri < frames.length; ri++) {
+          var ref = frames[ri] && frames[ri].reuseOf;
+          if (typeof ref === 'number' && ref >= 0 && ref < ri && !(frames[ref] && typeof frames[ref].reuseOf === 'number')) {
+            reuseLeft[ref]++;
+          } else {
+            uniqueIndices.push(ri);
+          }
+        }
+        if (!uniqueIndices.length) uniqueIndices.push(0);
+
+        // 1. Sample unique frames only when building a shared global palette.
+        var sampleBuffer = null, sampleW = 0, sampleH = 0;
         if (!useLocal) {
-          var sW = Math.min(360, width);
-          var sH = Math.min(240, Math.round(sW * (height / width)));
+          var sScale = Math.min(1, 360 / Math.max(width, height));
+          var sW = Math.max(2, Math.round(width * sScale));
+          var sH = Math.max(2, Math.round(height * sScale));
           var sampleIndices = [];
-          var numSamples = Math.min(6, frames.length);
+          var numSamples = Math.min(6, uniqueIndices.length);
           for (var s = 0; s < numSamples; s++) {
-            var sIdx = Math.floor(s * (frames.length - 1) / Math.max(1, numSamples - 1));
+            var uPos = Math.floor(s * (uniqueIndices.length - 1) / Math.max(1, numSamples - 1));
+            var sIdx = uniqueIndices[uPos];
             if (sampleIndices.indexOf(sIdx) < 0) sampleIndices.push(sIdx);
           }
 
@@ -36792,7 +37035,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             sCtx.drawImage(sBmp, 0, s * sH, sW, sH);
             if (sBmp.close) sBmp.close();
           }
-          sampleBuffer = sCtx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
+          sampleW = sampleCanvas.width;
+          sampleH = sampleCanvas.height;
+          sampleBuffer = sCtx.getImageData(0, 0, sampleW, sampleH).data;
         }
         if (isCancelled && isCancelled()) return null;
 
@@ -36819,32 +37064,55 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var worker = (opts && opts._noWorker) ? null : getGifWorker();
         if (worker) {
           var jobId = ++_gifJobSeq;
+          var workerReuseLeft = new Int32Array(reuseLeft);
           try {
             var initTransfer = sampleBuffer ? [sampleBuffer.buffer] : [];
-            await gifWorkerCall(worker, jobId, { cmd: 'init', jobId: jobId, sampleBuffer: sampleBuffer ? sampleBuffer.buffer : null }, initTransfer, 'initDone');
+            await gifWorkerCall(worker, jobId, {
+              cmd: 'init',
+              jobId: jobId,
+              sampleBuffer: sampleBuffer ? sampleBuffer.buffer : null,
+              sampleWidth: sampleW,
+              sampleHeight: sampleH
+            }, initTransfer, 'initDone');
             for (var i = 0; i < frames.length; i++) {
               if (isCancelled && isCancelled()) {
                 worker.postMessage({ cmd: 'abort', jobId: jobId });
                 return null;
               }
               var frame = frames[i];
-              var rgba = await frameRgba(frame);
-              if (isCancelled && isCancelled()) {
-                worker.postMessage({ cmd: 'abort', jobId: jobId });
-                return null;
-              }
               var nextTime = i + 1 < frames.length ? frames[i + 1].time : framesObj.durationMs;
               var delay = Math.max(20, Math.round((nextTime - frame.time) / framesObj.speed));
-              await gifWorkerCall(worker, jobId, {
-                cmd: 'frame',
-                jobId: jobId,
-                frameIndex: i,
-                width: width,
-                height: height,
-                delay: delay,
-                localPalettes: useLocal,
-                buffer: rgba.buffer
-              }, [rgba.buffer], 'frameDone');
+              var reuseRef = frame && frame.reuseOf;
+              if (typeof reuseRef === 'number' && reuseRef >= 0 && reuseRef < i && workerReuseLeft[reuseRef] > 0) {
+                workerReuseLeft[reuseRef]--;
+                await gifWorkerCall(worker, jobId, {
+                  cmd: 'frame',
+                  jobId: jobId,
+                  frameIndex: i,
+                  width: width,
+                  height: height,
+                  delay: delay,
+                  localPalettes: useLocal,
+                  reuseOf: reuseRef
+                }, [], 'frameDone');
+              } else {
+                var rgba = await frameRgba(frame);
+                if (isCancelled && isCancelled()) {
+                  worker.postMessage({ cmd: 'abort', jobId: jobId });
+                  return null;
+                }
+                await gifWorkerCall(worker, jobId, {
+                  cmd: 'frame',
+                  jobId: jobId,
+                  frameIndex: i,
+                  width: width,
+                  height: height,
+                  delay: delay,
+                  localPalettes: useLocal,
+                  reuseCount: workerReuseLeft[i] || 0,
+                  buffer: rgba.buffer
+                }, [rgba.buffer], 'frameDone');
+              }
             }
             if (isCancelled && isCancelled()) {
               worker.postMessage({ cmd: 'abort', jobId: jobId });
@@ -36863,17 +37131,28 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         }
 
         // 3. Main-thread fallback (yields after every frame so UI stays responsive).
-        var globalPalette = useLocal ? null : encoderLib.quantize(sampleBuffer, 256, { format: 'rgb565' });
+        var globalPalette = useLocal ? null : pickLocalPalette(encoderLib, sampleBuffer, sampleW, sampleH);
         var gif = encoderLib.GIFEncoder();
+        var fbReuseIdx = {};
+        var fbReuseLeft = new Int32Array(reuseLeft);
 
         for (var i = 0; i < frames.length; i++) {
           if (isCancelled && isCancelled()) return null;
           var frame = frames[i];
-          var rgba = await frameRgba(frame);
-          var pal = useLocal ? pickLocalPalette(encoderLib, rgba, width, height) : globalPalette;
-          var index = encoderLib.applyPalette(rgba, pal, 'rgb565');
           var nextTime = i + 1 < frames.length ? frames[i + 1].time : framesObj.durationMs;
           var delay = Math.max(20, Math.round((nextTime - frame.time) / framesObj.speed));
+          var fbRef = frame && frame.reuseOf;
+          var index, pal;
+          if (typeof fbRef === 'number' && fbRef >= 0 && fbRef < i && fbReuseIdx[fbRef]) {
+            index = fbReuseIdx[fbRef].idx;
+            pal = fbReuseIdx[fbRef].pal;
+            if (--fbReuseLeft[fbRef] <= 0) delete fbReuseIdx[fbRef];
+          } else {
+            var rgba = await frameRgba(frame);
+            pal = useLocal ? pickLocalPalette(encoderLib, rgba, width, height) : globalPalette;
+            index = encoderLib.applyPalette(rgba, pal, 'rgb565');
+            if (fbReuseLeft[i] > 0) fbReuseIdx[i] = { idx: index, pal: pal };
+          }
 
           if (useLocal || i === 0) {
             gif.writeFrame(index, width, height, { palette: pal, delay: delay });
@@ -36899,25 +37178,109 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return res;
       }
 
+      function withGifComposeState(key, fn) {
+        var suppressSoloOverlay = (key === 'solo' && typeof currentLayout !== 'undefined' && currentLayout !== 'solo');
+        var prevOverlay = overlay;
+        var prevFrameColor = currentFrameColor;
+        if (suppressSoloOverlay) {
+          overlay = null;
+          currentFrameColor = '#ffffff';
+        }
+        try { return fn(); }
+        finally {
+          overlay = prevOverlay;
+          currentFrameColor = prevFrameColor;
+        }
+      }
+
+      async function gifDrawMotionItem(sc, item, fallbackCanvas) {
+        var sCtx = sc.getContext('2d');
+        sCtx.imageSmoothingEnabled = true; sCtx.imageSmoothingQuality = 'high';
+        sCtx.clearRect(0, 0, sc.width, sc.height);
+        if (item) {
+          if (item.isCanvas && item.canvas) {
+            drawImageCover(sCtx, item.canvas, 0, 0, sc.width, sc.height);
+            return;
+          } else if (item.blob) {
+            try {
+              var bmp = await createImageBitmap(item.blob);
+              try { drawImageCover(sCtx, bmp, 0, 0, sc.width, sc.height); }
+              finally { if (bmp && bmp.close) bmp.close(); }
+              try { if (typeof applyFilterToCanvas === 'function') applyFilterToCanvas(sc); } catch (e) { }
+              return;
+            } catch (e) { }
+          }
+        }
+        if (fallbackCanvas) {
+          drawImageCover(sCtx, fallbackCanvas, 0, 0, sc.width, sc.height);
+        }
+      }
+
+      function gifComposeScaledFrame(key, box, slots, small, sx, ow, oh) {
+        withGifComposeState(key, function () { composeCanvas(key, box, slots); });
+        stampTrialMark(box);
+        sx.fillStyle = currentFrameColor || '#ffffff';
+        sx.fillRect(0, 0, ow, oh);
+        sx.drawImage(box, 0, 0, ow, oh);
+        return small;
+      }
+
+      function gifCollectSoloSequence(nFallback) {
+        var clips = [];
+        if (Array.isArray(shotMotionClips)) {
+          for (var i = 0; i < shotMotionClips.length; i++) {
+            if (shotMotionClips[i] && shotMotionClips[i].length) clips.push({ idx: i, clip: shotMotionClips[i] });
+          }
+        }
+        if (!clips.length) {
+          return (shotCanvases && shotCanvases[0]) ? [{ isCanvas: true, canvas: shotCanvases[0] }] : [];
+        }
+        if (clips.length === 1) {
+          var single = clips[0].clip.slice();
+          if (single.length === 1 && !single[0].isCanvas && shotCanvases && shotCanvases[clips[0].idx]) {
+            single.push({ isCanvas: true, canvas: shotCanvases[clips[0].idx] });
+          }
+          return single;
+        }
+        var maxTot = (gifLoopMode === 'boomerang') ? 20 : 28;
+        var perShot = Math.max(4, Math.floor(maxTot / clips.length));
+        var merged = [];
+        for (var c = 0; c < clips.length; c++) {
+          var part = sampleClipFrames(clips[c].clip, perShot);
+          for (var p = 0; p < part.length; p++) merged.push(part[p]);
+        }
+        return merged;
+      }
+
       async function gifIntoLayoutMultiBox(key, n, framesObj, styleOverride) {
         var motionStyle = styleOverride || resolveGifMotionStyle(key);
         var rawShotClips = [];
-        for (var s = 0; s < n; s++) {
-          var clip = shotMotionClips[s] || [];
-          if (!clip.length && shotCanvases[s]) {
-            rawShotClips.push([{ isCanvas: true, canvas: shotCanvases[s] }]);
-          } else if (clip.length) {
-            rawShotClips.push(clip.slice());
-          } else {
-            rawShotClips.push([]);
+        if (n === 1) {
+          rawShotClips.push(gifCollectSoloSequence(1));
+        } else {
+          for (var s = 0; s < n; s++) {
+            var clip = shotMotionClips[s] || [];
+            if (!clip.length && shotCanvases[s]) {
+              rawShotClips.push([{ isCanvas: true, canvas: shotCanvases[s] }]);
+            } else if (clip.length) {
+              var copy = clip.slice();
+              if (copy.length === 1 && !copy[0].isCanvas && shotCanvases[s]) {
+                copy.push({ isCanvas: true, canvas: shotCanvases[s] });
+              }
+              rawShotClips.push(copy);
+            } else {
+              rawShotClips.push([]);
+            }
           }
         }
 
-        var camW = (video && video.videoWidth) || (shotCanvases && shotCanvases[0] && shotCanvases[0].width) || (framesObj && framesObj.width) || 640;
-        var camH = (video && video.videoHeight) || (shotCanvases && shotCanvases[0] && shotCanvases[0].height) || (framesObj && framesObj.height) || 480;
-        var cRatio = camW / camH;
-        var sampleW = 640;
-        var sampleH = Math.max(1, Math.round(sampleW / cRatio));
+        var camW = (typeof camVideoSize === 'function' && camVideoSize().w) || (typeof video !== 'undefined' && video && video.videoWidth) || (shotCanvases && shotCanvases[0] && shotCanvases[0].width) || (framesObj && framesObj.width) || 640;
+        var camH = (typeof camVideoSize === 'function' && camVideoSize().h) || (typeof video !== 'undefined' && video && video.videoHeight) || (shotCanvases && shotCanvases[0] && shotCanvases[0].height) || (framesObj && framesObj.height) || 480;
+        var lowIos = (typeof isLowRamIos === 'function' && isLowRamIos());
+        var maxSlotSide = n === 1 ? (lowIos ? 600 : 720) : (lowIos ? 380 : 480);
+        var slotScale = Math.min(1, maxSlotSide / Math.max(camW, camH));
+        var sampleW = Math.max(2, Math.round(camW * slotScale));
+        var sampleH = Math.max(2, Math.round(camH * slotScale));
         var dummyShots = [];
         var slotCanvases = [];
         for (var d = 0; d < n; d++) {
@@ -36930,21 +37293,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           slotCanvases.push(sc);
         }
 
+        var outCap = lowIos ? 720 : 900;
         var box = document.createElement('canvas');
-        var prevOverlayInit = overlay;
-        var prevFrameColorInit = currentFrameColor;
-        if (key === 'solo') {
-          overlay = null;
-          currentFrameColor = '#ffffff';
-        }
-        try {
-          composeCanvas(key, box, dummyShots);
-        } finally {
-          overlay = prevOverlayInit;
-          currentFrameColor = prevFrameColorInit;
-        }
-        var k = Math.min(1, 900 / Math.max(box.width, box.height));
-        var ow = Math.max(1, Math.round(box.width * k)), oh = Math.max(1, Math.round(box.height * k));
+        if (lowIos) box._thumbPreview = outCap;
+        withGifComposeState(key, function () { composeCanvas(key, box, dummyShots); });
+        var k = Math.min(1, outCap / Math.max(box.width, box.height));
+        var ow = Math.max(2, Math.round(box.width * k)), oh = Math.max(2, Math.round(box.height * k));
         var small = document.createElement('canvas'); small.width = ow; small.height = oh;
         var sx = small.getContext('2d', { willReadFrequently: true });
         sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
@@ -36952,22 +37306,21 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var outFrames = [];
         var totalDurationMs = 0;
 
-        if (motionStyle === 'multibox') {
+        if (motionStyle === 'multibox' || n === 1) {
           var maxRaw = 1;
           for (var i = 0; i < n; i++) {
             if (rawShotClips[i].length > maxRaw) maxRaw = rawShotClips[i].length;
           }
 
-          // Dynamically adjust forward frames and boomerang ping-pong
           var targetForward = (gifLoopMode === 'boomerang')
-            ? Math.min(26, Math.max(10, Math.round(maxRaw * 0.75)))
-            : Math.min(36, Math.max(12, maxRaw));
+            ? Math.min(20, Math.max(8, Math.round(maxRaw * 0.65)))
+            : Math.min(28, Math.max(10, maxRaw));
 
           var shotSeqs = [];
           for (var s = 0; s < n; s++) {
             var raw = rawShotClips[s] || [];
             if (!raw.length) { shotSeqs.push([]); continue; }
-            if (raw[0] && raw[0].isCanvas) { shotSeqs.push(raw); continue; }
+            if (raw.length === 1 && raw[0] && raw[0].isCanvas) { shotSeqs.push(raw); continue; }
             var sampled = sampleClipFrames(raw, targetForward);
             if (gifLoopMode === 'boomerang' && sampled.length > 2) {
               var fwdCount = sampled.length;
@@ -36983,160 +37336,107 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             if (shotSeqs[i].length > maxFrames) maxFrames = shotSeqs[i].length;
           }
 
-          // Target ~3.8s to 4.6s total loop duration
-          var targetDurationMs = (gifLoopMode === 'boomerang') ? 4200 : 3800;
+          var targetDurationMs = (gifLoopMode === 'boomerang') ? 4000 : 3600;
           var frameDelayMs = Math.max(55, Math.min(115, Math.round(targetDurationMs / maxFrames)));
 
+          function slotsMatchAt(a, b) {
+            for (var sIdx = 0; sIdx < n; sIdx++) {
+              var seq = shotSeqs[sIdx];
+              if (!seq || !seq.length) continue;
+              if (seq[a % seq.length] !== seq[b % seq.length]) return false;
+            }
+            return true;
+          }
+
           for (var t = 0; t < maxFrames; t++) {
-            (function (frameIdx) {
-              outFrames.push({
-                time: frameIdx * frameDelayMs,
-                make: async function () {
-                  for (var sIdx = 0; sIdx < n; sIdx++) {
-                    var seq = shotSeqs[sIdx];
-                    var sc = slotCanvases[sIdx];
-                    var sCtx = sc.getContext('2d');
-                    sCtx.imageSmoothingEnabled = true; sCtx.imageSmoothingQuality = 'high';
-                    sCtx.clearRect(0, 0, sc.width, sc.height);
-                    if (seq && seq.length > 0) {
-                      var item = seq[frameIdx % seq.length];
-                      if (item.isCanvas) {
-                        drawImageCover(sCtx, item.canvas, 0, 0, sc.width, sc.height);
-                      } else if (item.blob) {
-                        var bmp = await createImageBitmap(item.blob);
-                        drawImageCover(sCtx, bmp, 0, 0, sc.width, sc.height);
-                        if (bmp.close) bmp.close();
-                        try { if (typeof applyFilterToCanvas === 'function') applyFilterToCanvas(sc); } catch (e) { }
-                      }
-                    } else if (shotCanvases[sIdx]) {
-                      drawImageCover(sCtx, shotCanvases[sIdx], 0, 0, sc.width, sc.height);
+            var reuseIdx = -1;
+            for (var u = 0; u < t; u++) {
+              if (outFrames[u].reuseOf == null && slotsMatchAt(t, u)) { reuseIdx = u; break; }
+            }
+            if (reuseIdx >= 0) {
+              outFrames.push({ time: t * frameDelayMs, reuseOf: reuseIdx });
+            } else {
+              (function (frameIdx) {
+                outFrames.push({
+                  time: frameIdx * frameDelayMs,
+                  make: async function () {
+                    for (var sIdx = 0; sIdx < n; sIdx++) {
+                      var seq = shotSeqs[sIdx];
+                      var item = (seq && seq.length > 0) ? seq[frameIdx % seq.length] : null;
+                      await gifDrawMotionItem(slotCanvases[sIdx], item, shotCanvases[sIdx]);
                     }
+                    return gifComposeScaledFrame(key, box, slotCanvases, small, sx, ow, oh);
                   }
-                  var prevOverlay = overlay;
-                  var prevFrameColor = currentFrameColor;
-                  if (key === 'solo') {
-                    overlay = null;
-                    currentFrameColor = '#ffffff';
-                  }
-                  try {
-                    composeCanvas(key, box, slotCanvases);
-                  } finally {
-                    overlay = prevOverlay;
-                    currentFrameColor = prevFrameColor;
-                  }
-                  stampTrialMark(box);
-                  sx.fillStyle = currentFrameColor || '#ffffff';
-                  sx.fillRect(0, 0, ow, oh);
-                  sx.drawImage(box, 0, 0, ow, oh);
-                  return small;
-                }
-              });
-            })(t);
+                });
+              })(t);
+            }
           }
           totalDurationMs = outFrames.length * frameDelayMs;
 
         } else if (motionStyle === 'sequential') {
-          var pauseHoldMs = 1200; // Pause at the end on the completed strip
-          var activeBudgetMs = (gifLoopMode === 'boomerang') ? 4800 : 4200;
-          var slotBudgetMs = Math.max(900, Math.round(activeBudgetMs / n));
+          var staticSlotCanvases = [];
+          for (var st = 0; st < n; st++) {
+            var stc = document.createElement('canvas');
+            stc.width = sampleW; stc.height = sampleH; stc._isShot = true;
+            if (shotCanvases[st]) {
+              var stCtx = stc.getContext('2d');
+              stCtx.imageSmoothingEnabled = true; stCtx.imageSmoothingQuality = 'high';
+              drawImageCover(stCtx, shotCanvases[st], 0, 0, stc.width, stc.height);
+            }
+            staticSlotCanvases.push(stc);
+          }
+
+          var pauseHoldMs = 1100;
+          var activeBudgetMs = (gifLoopMode === 'boomerang') ? 4200 : 3800;
+          var slotBudgetMs = Math.max(750, Math.round(activeBudgetMs / n));
 
           for (var sTarget = 0; sTarget < n; sTarget++) {
             var raw = rawShotClips[sTarget] || [];
             var sampled;
-            if (!raw.length || (raw[0] && raw[0].isCanvas)) {
+            if (!raw.length || (raw.length === 1 && raw[0] && raw[0].isCanvas)) {
               sampled = raw;
             } else {
               var targetF = (gifLoopMode === 'boomerang')
-                ? Math.min(14, Math.max(7, Math.round(raw.length * 0.6)))
-                : Math.min(20, Math.max(9, raw.length));
+                ? Math.min(9, Math.max(5, Math.round(raw.length * 0.5)))
+                : Math.min(14, Math.max(7, raw.length));
               sampled = sampleClipFrames(raw, targetF);
-              if (gifLoopMode === 'boomerang' && sampled.length > 2) {
-                var fwdLen = sampled.length;
-                for (var r = fwdLen - 2; r > 0; r--) {
-                  sampled.push(sampled[r]);
-                }
-              }
             }
 
-            var count = Math.max(1, sampled.length);
-            var stepDelayMs = Math.max(50, Math.min(110, Math.round(slotBudgetMs / count)));
+            var fwdLen = Math.max(1, sampled.length);
+            var doPong = (gifLoopMode === 'boomerang' && fwdLen > 2);
+            var totalSlotSteps = doPong ? (fwdLen * 2 - 2) : fwdLen;
+            var stepDelayMs = Math.max(55, Math.min(110, Math.round(slotBudgetMs / totalSlotSteps)));
+            var slotFwdIndices = [];
 
-            for (var t = 0; t < count; t++) {
+            for (var t = 0; t < fwdLen; t++) {
+              var idxHere = outFrames.length;
+              slotFwdIndices.push(idxHere);
               (function (targetSlot, stepItem) {
                 var curTime = totalDurationMs;
                 totalDurationMs += stepDelayMs;
                 outFrames.push({
                   time: curTime,
                   make: async function () {
-                    for (var sIdx = 0; sIdx < n; sIdx++) {
-                      var sc = slotCanvases[sIdx];
-                      var sCtx = sc.getContext('2d');
-                      sCtx.imageSmoothingEnabled = true; sCtx.imageSmoothingQuality = 'high';
-                      sCtx.clearRect(0, 0, sc.width, sc.height);
-                      if (sIdx === targetSlot && stepItem) {
-                        if (stepItem.isCanvas) {
-                          drawImageCover(sCtx, stepItem.canvas, 0, 0, sc.width, sc.height);
-                        } else if (stepItem.blob) {
-                          var bmp = await createImageBitmap(stepItem.blob);
-                          drawImageCover(sCtx, bmp, 0, 0, sc.width, sc.height);
-                          if (bmp.close) bmp.close();
-                          try { if (typeof applyFilterToCanvas === 'function') applyFilterToCanvas(sc); } catch (e) { }
-                        }
-                      } else if (shotCanvases[sIdx]) {
-                        drawImageCover(sCtx, shotCanvases[sIdx], 0, 0, sc.width, sc.height);
-                      }
-                    }
-                    var prevOverlay = overlay;
-                    var prevFrameColor = currentFrameColor;
-                    if (key === 'solo') {
-                      overlay = null;
-                      currentFrameColor = '#ffffff';
-                    }
-                    try {
-                      composeCanvas(key, box, slotCanvases);
-                    } finally {
-                      overlay = prevOverlay;
-                      currentFrameColor = prevFrameColor;
-                    }
-                    stampTrialMark(box);
-                    sx.fillStyle = currentFrameColor || '#ffffff';
-                    sx.fillRect(0, 0, ow, oh);
-                    sx.drawImage(box, 0, 0, ow, oh);
-                    return small;
+                    var frameSlots = staticSlotCanvases.slice();
+                    await gifDrawMotionItem(slotCanvases[targetSlot], stepItem, shotCanvases[targetSlot]);
+                    frameSlots[targetSlot] = slotCanvases[targetSlot];
+                    return gifComposeScaledFrame(key, box, frameSlots, small, sx, ow, oh);
                   }
                 });
               })(sTarget, sampled[t]);
             }
+            if (doPong) {
+              for (var r = fwdLen - 2; r > 0; r--) {
+                outFrames.push({ time: totalDurationMs, reuseOf: slotFwdIndices[r] });
+                totalDurationMs += stepDelayMs;
+              }
+            }
           }
 
-          // Final hold frame showing the completed strip
           outFrames.push({
             time: totalDurationMs,
             make: async function () {
-              for (var sIdx = 0; sIdx < n; sIdx++) {
-                var sc = slotCanvases[sIdx];
-                var sCtx = sc.getContext('2d');
-                sCtx.imageSmoothingEnabled = true; sCtx.imageSmoothingQuality = 'high';
-                sCtx.clearRect(0, 0, sc.width, sc.height);
-                if (shotCanvases[sIdx]) drawImageCover(sCtx, shotCanvases[sIdx], 0, 0, sc.width, sc.height);
-              }
-              var prevOverlay = overlay;
-              var prevFrameColor = currentFrameColor;
-              if (key === 'solo') {
-                overlay = null;
-                currentFrameColor = '#ffffff';
-              }
-              try {
-                composeCanvas(key, box, slotCanvases);
-              } finally {
-                overlay = prevOverlay;
-                currentFrameColor = prevFrameColor;
-              }
-              stampTrialMark(box);
-              sx.fillStyle = currentFrameColor || '#ffffff';
-              sx.fillRect(0, 0, ow, oh);
-              sx.drawImage(box, 0, 0, ow, oh);
-              return small;
+              return gifComposeScaledFrame(key, box, staticSlotCanvases, small, sx, ow, oh);
             }
           });
           totalDurationMs += pauseHoldMs;
@@ -37235,8 +37535,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (gifSlideFrame === 'layout') {
           // The event's OWN layout (strip, grid, polaroid sheet, a customer's template ...) with plain still photos, no motion.
           // The photos drop into their boxes one by one, then the finished layout holds. The layout engine sets the size.
-          var key = LAYOUT_DEFS[currentLayout] ? currentLayout : 'solo';
-          var isSolo = key === 'solo';
+          var hasLay = typeof layoutDef === 'function' ? !!layoutDef(currentLayout) : !!LAYOUT_DEFS[currentLayout];
+          var key = hasLay ? currentLayout : 'solo';
+          var isSolo = key === 'solo' && (typeof currentLayout === 'undefined' || currentLayout !== 'solo');
           var nSlots = Math.max(1, shotsNeeded(key));
           var imgs = [], blanks = [];
           for (var q = 0; q < nSlots; q++) {
@@ -37277,8 +37578,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         } else if (gifSlideFrame === 'design') {
           // Chosen layout when it holds ONE photo (this includes 1-photo custom templates); otherwise the Solo layout,
           // which still carries the event's backdrop, colours and title.
-          var key = (LAYOUT_DEFS[currentLayout] && shotsNeeded(currentLayout) === 1) ? currentLayout : 'solo';
-          var isSolo = key === 'solo';
+          var hasLayD = typeof layoutDef === 'function' ? !!layoutDef(currentLayout) : !!LAYOUT_DEFS[currentLayout];
+          var key = (hasLayD && shotsNeeded(currentLayout) === 1) ? currentLayout : 'solo';
+          var isSolo = key === 'solo' && (typeof currentLayout === 'undefined' || currentLayout !== 'solo');
           var sw = 1280;
           var preSlots = shots.map(function (src) { return steppedShotCopy(src, sw); });
           var box = document.createElement('canvas');
@@ -37384,12 +37686,20 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // so nothing big is kept in memory and no extra JPEG step slows it down.
       async function gifIntoLayout(framesObj) {
         var key = gifLayoutMode === 'follow' ? currentLayout : 'solo';
-        if (!LAYOUT_DEFS[key]) return framesObj;
+        var ld = (typeof layoutDef === 'function') ? layoutDef(key) : LAYOUT_DEFS[key];
+        if (!ld) return framesObj;
         var n = Math.max(1, shotsNeeded(key));
 
         var effectiveStyle = resolveGifMotionStyle(key);
+        if (effectiveStyle === 'slideshow' && n === 1) effectiveStyle = 'multibox';
+        // For multibox/sequential we always attempt gifIntoLayoutMultiBox — it handles empty clips gracefully
+        // by falling back to the final shot canvas. Only session-recorded framesObj is skipped (uses the path below).
         var hasMulti = Array.isArray(shotMotionClips) && shotMotionClips.some(function (c) { return c && c.length > 0; });
-        if (hasMulti && (effectiveStyle === 'multibox' || effectiveStyle === 'sequential') && gifLayoutMode !== 'raw') {
+        // Need real motion clips for a moving GIF; solo (n=1) can use gifCollectSoloSequence which always finds clips.
+        var canUseMultiPath = (effectiveStyle === 'multibox' || effectiveStyle === 'sequential')
+          && gifLayoutMode !== 'raw'
+          && (hasMulti || (n === 1 && Array.isArray(shotCanvases) && shotCanvases.some(Boolean)));
+        if (canUseMultiPath) {
           try {
             var mbRes = await gifIntoLayoutMultiBox(key, n, framesObj, effectiveStyle);
             if (mbRes && mbRes.frames && mbRes.frames.length) return mbRes;
@@ -37399,65 +37709,92 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         }
 
         if (!framesObj || !framesObj.frames || !framesObj.frames.length) return framesObj;
+        var lowIos = (typeof isLowRamIos === 'function' && isLowRamIos());
+        var outCap = lowIos ? 720 : 900;
         var box = document.createElement('canvas'), src = document.createElement('canvas');
+        if (lowIos) box._thumbPreview = outCap;
         src.width = framesObj.width; src.height = framesObj.height; src._isShot = true;
         var sc = src.getContext('2d');
-        var prevOverlayLayout = overlay;
-        var prevFrameColorLayout = currentFrameColor;
-        if (key === 'solo') {
-          overlay = null;
-          currentFrameColor = '#ffffff';
-        }
-        try {
-          composeCanvas(key, box, new Array(n).fill(src));                     // the layout's size does not depend on the picture
-        } finally {
-          overlay = prevOverlayLayout;
-          currentFrameColor = prevFrameColorLayout;
-        }
-        var k = Math.min(1, 900 / Math.max(box.width, box.height));
-        var ow = Math.max(1, Math.round(box.width * k)), oh = Math.max(1, Math.round(box.height * k));
+        withGifComposeState(key, function () { composeCanvas(key, box, new Array(n).fill(src)); });
+        var k = Math.min(1, outCap / Math.max(box.width, box.height));
+        var ow = Math.max(2, Math.round(box.width * k)), oh = Math.max(2, Math.round(box.height * k));
         var small = document.createElement('canvas'); small.width = ow; small.height = oh;
         var sx = small.getContext('2d', { willReadFrequently: true }); sx.imageSmoothingQuality = 'high';
 
-        // Full session: dynamically fast-forward across session duration, with optional boomerang reverse
-        var baseFrames = framesObj.frames || [];
-        var seq = baseFrames.slice();
-        if (gifLoopMode === 'boomerang' && seq.length > 2) {
-          var fLen = seq.length;
-          for (var r = fLen - 2; r > 0; r--) {
-            seq.push(seq[r]);
-          }
-        }
-        var targetTotalMs = (gifLoopMode === 'boomerang') ? 5000 : 4500;
-        var frameDelayMs = Math.max(30, Math.min(120, Math.round(targetTotalMs / Math.max(1, seq.length))));
+        // Full session: cap unique source frames before boomeranging to prevent encoding stalls
+        var baseFrames = sampleClipFrames(framesObj.frames || [], (gifLoopMode === 'boomerang') ? 26 : 42);
+        var fwdLen = baseFrames.length;
+        var doPong = (gifLoopMode === 'boomerang' && fwdLen > 2);
+        var totalCount = doPong ? (fwdLen * 2 - 2) : fwdLen;
+        var targetTotalMs = (gifLoopMode === 'boomerang') ? 4400 : 4000;
+        var frameDelayMs = Math.max(45, Math.min(120, Math.round(targetTotalMs / Math.max(1, totalCount))));
 
-        var frames = seq.map(function (f, idx) {
+        var frames = baseFrames.map(function (f, idx) {
           return {
             time: idx * frameDelayMs,
             make: async function () {
-              var bmp = await createImageBitmap(f.blob);
-              sc.clearRect(0, 0, src.width, src.height);
-              drawImageCover(sc, bmp, 0, 0, src.width, src.height);
-              bmp.close();
-              var prevOverlay = overlay;
-              var prevFrameColor = currentFrameColor;
-              if (key === 'solo') {
-                overlay = null;
-                currentFrameColor = '#ffffff';
-              }
-              try {
-                composeCanvas(key, box, new Array(n).fill(src));
-              } finally {
-                overlay = prevOverlay;
-                currentFrameColor = prevFrameColor;
-              }
-              stampTrialMark(box);
-              sx.fillStyle = currentFrameColor || '#ffffff'; sx.fillRect(0, 0, ow, oh); sx.drawImage(box, 0, 0, ow, oh);
-              return small;
+              await gifDrawMotionItem(src, f, null);
+              return gifComposeScaledFrame(key, box, new Array(n).fill(src), small, sx, ow, oh);
             }
           };
         });
+        if (doPong) {
+          for (var r = fwdLen - 2; r > 0; r--) {
+            frames.push({ time: frames.length * frameDelayMs, reuseOf: r });
+          }
+        }
         return { frames: frames, width: ow, height: oh, durationMs: frames.length * frameDelayMs, speed: 1 };
+      }
+
+      async function gifRawFrames(framesObj) {
+        var baseSeq = [];
+        if (framesObj && framesObj.frames && framesObj.frames.length) {
+          baseSeq = sampleClipFrames(framesObj.frames, (gifLoopMode === 'boomerang') ? 26 : 42);
+        } else {
+          baseSeq = gifCollectSoloSequence(1);
+        }
+        if (!baseSeq.length) return framesObj;
+
+        var camW = (framesObj && framesObj.width) || (typeof camVideoSize === 'function' && camVideoSize().w) || (shotCanvases && shotCanvases[0] && shotCanvases[0].width) || 640;
+        var camH = (framesObj && framesObj.height) || (typeof camVideoSize === 'function' && camVideoSize().h) || (shotCanvases && shotCanvases[0] && shotCanvases[0].height) || 480;
+        var firstItem = baseSeq[0];
+        if (firstItem && firstItem.isCanvas && firstItem.canvas) {
+          camW = firstItem.canvas.width || camW;
+          camH = firstItem.canvas.height || camH;
+        } else if (firstItem && firstItem.blob) {
+          try {
+            var probeBmp = await createImageBitmap(firstItem.blob);
+            camW = probeBmp.width || camW;
+            camH = probeBmp.height || camH;
+            if (probeBmp.close) probeBmp.close();
+          } catch (e) { }
+        }
+        var maxSide = (typeof isLowRamIos === 'function' && isLowRamIos()) ? 720 : 840;
+        var rScale = Math.min(1, maxSide / Math.max(camW, camH));
+        var ow = Math.max(2, Math.round(camW * rScale)), oh = Math.max(2, Math.round(camH * rScale));
+        var rawCanvas = document.createElement('canvas'); rawCanvas.width = ow; rawCanvas.height = oh;
+        var fwdLen = baseSeq.length;
+        var doPong = (gifLoopMode === 'boomerang' && fwdLen > 2);
+        var totalCount = doPong ? (fwdLen * 2 - 2) : fwdLen;
+        var targetRawMs = (gifLoopMode === 'boomerang') ? 4200 : 3800;
+        var rawDelayMs = Math.max(45, Math.min(120, Math.round(targetRawMs / Math.max(1, totalCount))));
+
+        var out = baseSeq.map(function (item, idx) {
+          return {
+            time: idx * rawDelayMs,
+            make: async function () {
+              await gifDrawMotionItem(rawCanvas, item, null);
+              stampTrialMark(rawCanvas);
+              return rawCanvas;
+            }
+          };
+        });
+        if (doPong) {
+          for (var r = fwdLen - 2; r > 0; r--) {
+            out.push({ time: out.length * rawDelayMs, reuseOf: r });
+          }
+        }
+        return { frames: out, width: ow, height: oh, durationMs: out.length * rawDelayMs, speed: 1 };
       }
       function gifFrameSource(fr) { return fr.make ? fr.make() : createImageBitmap(fr.blob); }
 
@@ -37517,15 +37854,24 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         }
 
         var framesObj;
+        var shotCountDone = (shotCanvases || []).filter(Boolean).length;
+        var slideshowBlocked = (gifMotionStyle === 'slideshow' && !flipbookResult && shotCountDone <= 1);
+        var usedSlideshowFallback = false;
         try {
           framesObj = completedGifCapture;
           completedGifCapture = null;
           var hasMulti = Array.isArray(shotMotionClips) && shotMotionClips.some(function (c) { return c && c.length > 0; });
-          if (gifMotionStyle === 'slideshow' && !flipbookResult) {
+          if (gifMotionStyle === 'slideshow' && !flipbookResult && !slideshowBlocked) {
             framesObj = await gifSlideshowFrames();
             if (!framesObj) throw new Error('No photos for the slideshow');
+          } else if (!framesObj && !hasMulti) {
+            // If live motion clips are empty on a multi-shot session (e.g., slow camera wake-up), fall back to still-photo animation so it still moves.
+            if (!flipbookResult && shotCountDone >= 2 && typeof gifSlideshowFrames === 'function') {
+              framesObj = await gifSlideshowFrames();
+              usedSlideshowFallback = !!framesObj;
+            }
+            if (!framesObj) throw new Error('No session GIF was recorded');
           }
-          if (!framesObj && !hasMulti) throw new Error('No session GIF was recorded');
           if (!framesObj) {
             framesObj = { frames: [], width: 640, height: 480, durationMs: 2000, speed: 1 };
           }
@@ -37538,26 +37884,20 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (myGen !== gifGeneration) return;
 
         var statusEl = document.getElementById('gifStatusMsg');
-        if (gifMotionStyle === 'slideshow' && !flipbookResult) {
-          // already framed on its Polaroid card: skip layout and boomerang handling
+        if ((gifMotionStyle === 'slideshow' && !flipbookResult && !slideshowBlocked) || usedSlideshowFallback) {
+          // already framed on its Polaroid card / slideshow layout: skip layout and boomerang handling
         } else if (gifLayoutMode !== 'raw' && !flipbookResult) {
           if (statusEl) statusEl.textContent = 'Framing your GIF, please wait…';
           try { framesObj = await gifIntoLayout(framesObj); }
           catch (e) { console.error('GIF framing failed, using the plain camera view:', e); }
           if (myGen !== gifGeneration) return;
           statusEl = document.getElementById('gifStatusMsg');
-        } else if (gifLayoutMode === 'raw' && gifLoopMode === 'boomerang' && framesObj && framesObj.frames && framesObj.frames.length > 2) {
-          var baseF = framesObj.frames.slice();
-          for (var r = baseF.length - 2; r > 0; r--) {
-            baseF.push(baseF[r]);
-          }
-          var targetRawMs = 5000;
-          var rawDelayMs = Math.max(30, Math.min(120, Math.round(targetRawMs / baseF.length)));
-          framesObj.frames = baseF.map(function (f, idx) {
-            return { blob: f.blob, time: idx * rawDelayMs };
-          });
-          framesObj.speed = 1;
-          framesObj.durationMs = baseF.length * rawDelayMs;
+        } else if (gifLayoutMode === 'raw' && !flipbookResult) {
+          if (statusEl) statusEl.textContent = 'Preparing your GIF, please wait…';
+          try { framesObj = await gifRawFrames(framesObj); }
+          catch (e) { console.error('Raw GIF preparation failed:', e); }
+          if (myGen !== gifGeneration) return;
+          statusEl = document.getElementById('gifStatusMsg');
         }
         if (statusEl) statusEl.textContent = 'Creating your GIF, please wait…';
 
@@ -44902,7 +45242,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const holdCam = () => { if (usbCam.active && currentDeviceId === USB_CAM_ID) usbCam.holdLive = true; };
         const fireNow = () => { if (!shot) shot = captureShot(index); };   // webcam: instant; USB camera: fires the real shutter
         var isGif = isGifAllowed() && (outputMode === 'gif' || outputMode === 'both');
-        if (isGif && gifMotionStyle !== 'session' && gifMotionStyle !== 'slideshow') {
+        var plannedShots = Math.max(1, (shotCanvases && shotCanvases.length) || shotsNeeded());
+        // Slideshow skips motion capture on multi-shot sessions (stills only), but keeps capturing on 1-shot layouts so Solo never fails or stays still.
+        if (isGif && gifMotionStyle !== 'session' && !(gifMotionStyle === 'slideshow' && plannedShots > 1)) {
           startShotMotionCapture(index);
         }
         // A Nikon / Canon over USB focuses once during the countdown, so the real shutter at the end only has to fire.
@@ -45346,6 +45688,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (pick === 'done' || pick === 'cancel' || sess.cancelled) return;
           if (shotCanvases[pick]) pbReleaseShotCanvas(shotCanvases[pick]);
           shotCanvases[pick] = null;
+          pbClearShotMotionClip(pick);
           if (shotCrops && shotCrops[pick]) delete shotCrops[pick];
           updateFilmTrack(); guestCall('shots');
           countdownOverlay.style.display = 'flex';
@@ -46504,10 +46847,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             sess.retake = false;
             pbReleaseShotCanvas(shotCanvases[i]);
             shotCanvases[i] = null;
-            if (shotMotionClips[i]) {
-              for (var mi = 0; mi < shotMotionClips[i].length; mi++) pbReleaseCanvas(shotMotionClips[i][mi]);
-              shotMotionClips[i] = [];
-            }
+            pbClearShotMotionClip(i);
             updateFilmTrack(); guestCall('shots');
             continue;
           }
@@ -83540,10 +83880,12 @@ function renderTabletBridgeSetup(info) {
               ? presetById(activeSheetPresetId).name
               : (LAYOUT_DEFS[main] ? LAYOUT_DEFS[main].name : main);
           guestPickHint.innerHTML = '<b>Single layout locked (' + selName + ')</b>. Guests start directly with this layout without a choice screen. Turn on <b>Let guests choose layout</b> (or click <b>Tick all layouts</b>) to offer multiple options.';
+          if (typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
           return;
         }
         var n = guestChoiceKeys().length;
         guestPickHint.innerHTML = 'Tap a card to make it default. Tick ✓ other cards to let guests pick: <b>' + n + ' to choose from</b>' + (n < 2 ? ' (tick at least one more)' : '') + '.';
+        if (typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
       }
       if (tickAllLayoutsBtn) {
         tickAllLayoutsBtn.addEventListener('click', function () {
@@ -90549,6 +90891,7 @@ function fxWavUrl(kind) {
           setupApplying = false;
         }
         if (!thumbOnly) {
+          if (!fastGuest && typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
           if (!(opts && opts.skipDesignSync) && typeof renderGuestDesignBar === 'function') renderGuestDesignBar();
           renderComposite();
           if (!fastGuest) {
@@ -100624,23 +100967,48 @@ function fxWavUrl(kind) {
       var pillSyncs = [];
       function pillify(sel) {
         var row = document.createElement('div'); row.className = 'pills'; row.setAttribute('role', 'group');
+        function applyOptMeta(b, o) {
+          if (!o) return;
+          if (o.dataset.tipTitle) b.dataset.tipTitle = o.dataset.tipTitle;
+          else delete b.dataset.tipTitle;
+          if (o.dataset.tipTag) b.dataset.tipTag = o.dataset.tipTag;
+          else delete b.dataset.tipTag;
+          if (o.dataset.tipDesc) b.dataset.tipDesc = o.dataset.tipDesc;
+          else delete b.dataset.tipDesc;
+          if (o.dataset.tipPreview) b.dataset.tipPreview = o.dataset.tipPreview;
+          else delete b.dataset.tipPreview;
+          if (o.disabled && o.dataset.disabledTip) b.dataset.disabledTip = o.dataset.disabledTip;
+          else delete b.dataset.disabledTip;
+        }
         function build() {
           row.textContent = '';
           [].forEach.call(sel.options, function (o) {
             var b = document.createElement('button'); b.type = 'button'; b.className = 'pill'; b.textContent = o.textContent.trim(); b.dataset.v = o.value;
-            if (o.dataset.tipTitle) b.dataset.tipTitle = o.dataset.tipTitle;
-            if (o.dataset.tipTag) b.dataset.tipTag = o.dataset.tipTag;
-            if (o.dataset.tipDesc) b.dataset.tipDesc = o.dataset.tipDesc;
-            if (o.dataset.tipPreview) b.dataset.tipPreview = o.dataset.tipPreview;
+            applyOptMeta(b, o);
             row.appendChild(b);
           });
         }
         build();
-        function sync() { [].forEach.call(row.children, function (b) { var on = b.dataset.v === sel.value; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
+        function sync() {
+          [].forEach.call(row.children, function (b, idx) {
+            var o = sel.options[idx];
+            var off = !!(o && o.disabled);
+            var on = !off && b.dataset.v === sel.value;
+            b.classList.toggle('on', on);
+            b.classList.toggle('is-disabled', off);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.setAttribute('aria-disabled', off ? 'true' : 'false');
+            applyOptMeta(b, o);
+          });
+        }
         // Selects whose options are rewritten later (e.g. the voucher list, one per payment option) call this to redraw their pills.
         sel._pillRefresh = function () { build(); sync(); };
         row.addEventListener('click', function (e) {
           var b = e.target.closest('.pill'); if (!b) return;
+          if (b.classList.contains('is-disabled') || b.getAttribute('aria-disabled') === 'true') {
+            if (b.dataset.disabledTip && typeof showToast === 'function') showToast(b.dataset.disabledTip, 2600);
+            return;
+          }
           sel.value = b.dataset.v; sel.dispatchEvent(new Event('change', { bubbles: true })); sync();
         });
         // Setting `.value` from code (loading a saved setup) updates the pills too.
@@ -100652,6 +101020,7 @@ function fxWavUrl(kind) {
       }
       function pillSyncAll() { pillSyncs.forEach(function (f) { f(); }); }
       [].forEach.call(document.querySelectorAll('#tabSetup select.pillify'), pillify);
+      if (typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI({ skipCoerce: true });
 
       // Pill hover tooltips (with live layout thumbnail preview for frame / layout pills)
       var pillTipEl = document.createElement('div');
@@ -100782,13 +101151,20 @@ function fxWavUrl(kind) {
         var descEl = pillTipEl.querySelector('.pill-tip-desc');
 
         titleEl.textContent = btn.dataset.tipTitle || '';
-        if (btn.dataset.tipTag) {
-          badgeEl.textContent = btn.dataset.tipTag;
+        var isDis = btn.classList.contains('is-disabled') && !!btn.dataset.disabledTip;
+        if (isDis) {
+          badgeEl.textContent = 'Unavailable';
           badgeEl.style.display = 'inline-block';
+          descEl.textContent = btn.dataset.disabledTip;
         } else {
-          badgeEl.style.display = 'none';
+          if (btn.dataset.tipTag) {
+            badgeEl.textContent = btn.dataset.tipTag;
+            badgeEl.style.display = 'inline-block';
+          } else {
+            badgeEl.style.display = 'none';
+          }
+          descEl.textContent = btn.dataset.tipDesc || '';
         }
-        descEl.textContent = btn.dataset.tipDesc || '';
 
         var pv = getPillTipPreview(btn.dataset.tipPreview);
         if (pv && pv.url) {

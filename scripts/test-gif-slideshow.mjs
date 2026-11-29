@@ -32,7 +32,11 @@ function extractRange(startMarker, endMarker) {
 // Extract __gifencFactory + gifenc + GIF encoder + slideshow helpers
 const gifencBlock = extractRange('function __gifencFactory()', '</script>');
 const gifCodecBlock = extractRange('// Uniform 2D pixel sampler', 'function sampleClipFrames(');
+const gifMotionHelpersBlock = extractRange('function gifShotCountForKey(k)', 'var gifSpeed = 0;');
+const gifMotionEngineBlock = extractRange('function sampleClipFrames(', 'var GIF_SLIDE_BGS =');
 const slideBlock = extractRange('var GIF_SLIDE_BGS =', '// Puts every GIF frame inside the booth');
+const gifLayoutAndRawBlock = extractRange('async function gifIntoLayout(framesObj)', 'function gifFrameSource(fr)');
+const pillifyBlock = extractRange('var pillSyncs = [];', 'function pillSyncAll()');
 
 // Build a deterministic mock Canvas2D environment to test real functions from booth.html
 function makeMockCanvasEnv() {
@@ -142,21 +146,61 @@ function makeMockCanvasEnv() {
     },
     window: {},
     document: {
-      createElement(tag) { assert.equal(tag, 'canvas'); return new MockCanvas(); }
+      createElement(tag) {
+        if (tag === 'canvas') return new MockCanvas();
+        throw new Error('Unexpected element creation in canvas env: ' + tag);
+      }
     },
     gifFrameSource(fr) { return fr.make ? fr.make() : Promise.resolve(fr.blob); },
     createImageBitmap(b) { return Promise.resolve(b); },
-    // Booth state stubs needed by gifSlideshowFrames
+    // Booth state stubs needed by gifSlideshowFrames / gifIntoLayout / gifRawFrames
     shotCanvases: [makeShot(3000, 2000), makeShot(3000, 2000), makeShot(3000, 2000), makeShot(3000, 2000)],
+    shotMotionClips: [],
     shotCrops: {},
     gifSlideCard: 'white',
     gifSlideBg: 'sunset',
     gifSlideFrame: 'card',
+    gifLayoutMode: 'follow',
+    gifMotionStyle: 'auto',
+    gifLoopMode: 'boomerang',
+    setupLayout: 'strip4',
     currentLayout: 'strip4',
     overlay: null,
     currentFrameColor: '#ffffff',
-    LAYOUT_DEFS: { solo: { shots: 1 }, strip4: { shots: 4 } },
-    shotsNeeded(k) { return k === 'solo' ? 1 : 4; },
+    LAYOUT_DEFS: {
+      solo: { name: 'Solo', shots: 1, kind: 'sheet' },
+      strip4: { name: 'Strip 4', shots: 4, kind: 'strip' },
+      grid4: { name: 'Grid 4', shots: 4, kind: 'sheet' },
+      receipt: { name: 'Receipt (3 shots)', shots: 3, kind: 'receipt' },
+      framesheet: { name: 'Frame collage', shots: 4, kind: 'frame' }
+    },
+    frameById(id) {
+      if (id === 'fstrip') return { id: 'fstrip', w: 600, h: 1800, spots: [{}, {}, {}] };
+      if (id === 'fgrid') return { id: 'fgrid', w: 1200, h: 1800, spots: [{}, {}, {}, {}] };
+      return null;
+    },
+    frameShotCount(f) { return (f && f.spots && f.spots.length) || 1; },
+    isStripFrame(f) { return !!(f && f.w / Math.max(1, f.h) < 0.45); },
+    pmTplById(id) {
+      if (id === 'pmstrip') return { id: 'pmstrip', w: 600, h: 1800, strip: true, spots: [{}, {}, {}] };
+      if (id === 'pmgrid') return { id: 'pmgrid', w: 1200, h: 1800, strip: false, spots: [{}, {}, {}, {}] };
+      return null;
+    },
+    pmSpotCount(t) { return (t && t.spots && t.spots.length) || 1; },
+    layoutDef(k) {
+      if (k && k.startsWith('pm:')) {
+        const pt = sandbox.pmTplById(k.slice(3));
+        return { name: k, kind: 'pm', shots: sandbox.pmSpotCount(pt), strip: !!(pt && pt.strip) };
+      }
+      return sandbox.LAYOUT_DEFS[k] || sandbox.LAYOUT_DEFS.strip4;
+    },
+    shotsNeeded(k) {
+      if (k && k.startsWith('sheet:')) return 4;
+      return sandbox.layoutDef(k).shots || 4;
+    },
+    camVideoSize() { return { w: 1280, h: 720 }; },
+    isLowRamIos() { return false; },
+    applyFilterToCanvas() {},
     drawImageCover(ctx, img, x, y, w, h) { ctx.drawImage(img, 0, 0, img.width, img.height, x, y, w, h); },
     composeCanvas(key, box, slots) {
       stats.composeCalls++;
@@ -171,7 +215,10 @@ function makeMockCanvasEnv() {
   };
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
-  vm.runInContext(gifencBlock + '\n' + gifCodecBlock + '\n' + slideBlock, ctx);
+  vm.runInContext(
+    gifencBlock + '\n' + gifCodecBlock + '\n' + gifMotionHelpersBlock + '\n' + gifMotionEngineBlock + '\n' + slideBlock + '\n' + gifLayoutAndRawBlock,
+    ctx
+  );
   return { ctx, MockCanvas, stats };
 }
 
@@ -342,4 +389,264 @@ function inspectGifBytes(buf) {
   assert.equal(hdInfo.lctCount, 11, 'Frames 1..11 must carry Local Color Tables');
   assert(hdMs < 5000, '12-frame 760x648 encoding must stay fast, got ' + hdMs + ' ms');
   console.log('PASS: 12-frame 760x648 slideshow encoded in ' + hdMs + ' ms (' + Math.round(hdBuf.length / 1024) + ' KB)');
+}
+
+// 6. Verify encodeGif reuseOf caching (both Worker & _noWorker paths skip redundant renders/quantize)
+{
+  const runReuseCheck = async (noWorker, localPalettes) => {
+    const called = [];
+    const base = [];
+    for (let i = 0; i < 4; i++) {
+      const c = new (ctx.HTMLCanvasElement)(240, 240);
+      c._seed = i + 10;
+      base.push({ time: i * 100, make: async () => { called.push(i); return c; } });
+    }
+    base.push({ time: 400, reuseOf: 2, make: async () => { called.push(4); return base[2]; } });
+    base.push({ time: 500, reuseOf: 1, make: async () => { called.push(5); return base[1]; } });
+    const blob = await ctx.encodeGif(
+      { frames: base, width: 240, height: 240, durationMs: 600, speed: 1, localPalettes },
+      noWorker ? { _noWorker: true } : {}
+    );
+    const info = inspectGifBytes(Buffer.from(await blob.arrayBuffer()));
+    assert.equal(info.frameCount, 6, 'reuseOf GIF must still emit all 6 frames');
+    assert.equal(called.includes(4), false, 'reuseOf frame 4 must never invoke make()');
+    assert.equal(called.includes(5), false, 'reuseOf frame 5 must never invoke make()');
+    if (localPalettes) assert.equal(called.length, 4, 'localPalettes reuseOf encodes only 4 unique frames');
+  };
+  await runReuseCheck(false, false);
+  await runReuseCheck(true, false);
+  await runReuseCheck(false, true);
+  console.log('PASS: encodeGif reuseOf skips re-rendering/re-quantizing on both Worker and main-thread fallback');
+}
+
+// 7. Verify resolveGifMotionStyle, gifRawFrames, and solo-fallback in gifIntoLayout
+{
+  ctx.gifMotionStyle = 'auto';
+  assert.equal(ctx.gifShotCountForKey('solo'), 1);
+  assert.equal(ctx.gifShotCountForKey('frame:fstrip'), 3);
+  assert.equal(ctx.resolveGifMotionStyle('solo'), 'multibox', 'solo auto -> multibox (1-box solo loop)');
+  assert.equal(ctx.resolveGifMotionStyle('strip4'), 'sequential', 'strip4 auto -> sequential');
+  assert.equal(ctx.resolveGifMotionStyle('receipt'), 'sequential', 'receipt auto -> sequential');
+  assert.equal(ctx.resolveGifMotionStyle('grid4'), 'multibox', 'grid4 auto -> multibox');
+  assert.equal(ctx.resolveGifMotionStyle('frame:fstrip'), 'sequential', 'narrow custom strip frame auto -> sequential');
+  assert.equal(ctx.resolveGifMotionStyle('frame:fgrid'), 'multibox', 'grid custom frame auto -> multibox');
+  assert.equal(ctx.resolveGifMotionStyle('sheet:s1'), 'multibox', 'sheet preset auto -> multibox');
+  assert.equal(ctx.resolveGifMotionStyle('pm:pmstrip'), 'sequential', 'pm strip template auto -> sequential');
+  assert.equal(ctx.resolveGifMotionStyle('pm:pmgrid'), 'multibox', 'pm grid template auto -> multibox');
+
+  // gifRawFrames: 4-frame motion clip with boomerang -> 4 fwd + 2 reuseOf = 6 frames <= 840px
+  const mkClip = (n) => Array.from({ length: n }, (_, i) => {
+    const c = new (ctx.HTMLCanvasElement)(1280, 720);
+    c._seed = i + 1;
+    return { isCanvas: true, canvas: c, time: i * 100 };
+  });
+  ctx.shotMotionClips = [mkClip(4)];
+  ctx.gifLoopMode = 'boomerang';
+  const rawBoom = await ctx.gifRawFrames(null);
+  assert.equal(rawBoom.width, 840, 'raw width capped at 840px');
+  assert.equal(rawBoom.height, 473, 'raw height preserves 16:9 aspect');
+  assert.equal(rawBoom.frames.length, 6, '4 unique frames + 2 boomerang reuseOf');
+  assert.equal(rawBoom.frames[4].reuseOf, 2);
+  assert.equal(rawBoom.frames[5].reuseOf, 1);
+
+  // Mixed guest choice fallback: slideshow selected globally, guest picked solo (1 shot)
+  ctx.gifMotionStyle = 'slideshow';
+  ctx.gifLayoutMode = 'follow';
+  ctx.currentLayout = 'solo';
+  ctx.shotCanvases = [ctx.shotCanvases[0]];
+  ctx.shotMotionClips = [mkClip(4)];
+  const soloFallback = await ctx.gifIntoLayout(null);
+  assert(soloFallback && soloFallback.frames.length > 2, 'slideshow+solo fallback must yield moving frames, got ' + (soloFallback && soloFallback.frames.length));
+  console.log('PASS: resolveGifMotionStyle, gifRawFrames, and slideshow+solo fallback verified');
+}
+
+// 8. Verify refreshGifLayoutUI & pillify disable/coercion rules
+{
+  class MockClassList {
+    constructor() { this._set = new Set(); }
+    toggle(cls, force) {
+      const on = force === undefined ? !this._set.has(cls) : !!force;
+      if (on) this._set.add(cls); else this._set.delete(cls);
+      return on;
+    }
+    contains(cls) { return this._set.has(cls); }
+    add(...c) { c.forEach((x) => this._set.add(x)); }
+    remove(...c) { c.forEach((x) => this._set.delete(x)); }
+  }
+  class MockEl {
+    constructor(tag) {
+      this.tagName = tag.toUpperCase();
+      this.classList = new MockClassList();
+      this.dataset = {};
+      this.attrs = {};
+      this.style = {};
+      this.children = [];
+      this._listeners = {};
+      this._text = '';
+      this._value = '';
+      this.disabled = false;
+      this.parentNode = null;
+      this.nextSibling = null;
+    }
+    get className() { return [...this.classList._set].join(' '); }
+    set className(v) {
+      this.classList._set = new Set(String(v || '').trim().split(/\s+/).filter(Boolean));
+    }
+    get textContent() { return this._text; }
+    set textContent(v) { this._text = String(v); if (this._text === '') this.children = []; }
+    get options() { return this.children; }
+    get selectedIndex() { return this.children.findIndex((o) => o.value === this.value); }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return this.attrs[k] ?? null; }
+    appendChild(ch) {
+      ch.parentNode = this;
+      this.children.push(ch);
+      return ch;
+    }
+    insertBefore(newNode, ref) {
+      newNode.parentNode = this;
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx >= 0) this.children.splice(idx, 0, newNode);
+      else this.children.push(newNode);
+      return newNode;
+    }
+    addEventListener(t, fn) { (this._listeners[t] = this._listeners[t] || []).push(fn); }
+    dispatchEvent(ev) {
+      ev.target = ev.target || this;
+      (this._listeners[ev.type] || []).forEach((fn) => fn(ev));
+    }
+    closest(sel) { return sel === '.pill' && this.classList.contains('pill') ? this : null; }
+    querySelector(sel) {
+      const m = /option\[value="([^"]+)"\]/.exec(sel);
+      if (m) return this.children.find((o) => o.value === m[1]) || null;
+      return null;
+    }
+  }
+  // Define native value property on MockSelectElement prototype just like HTMLSelectElement
+  class MockSelectElement extends MockEl {
+    constructor() { super('select'); }
+  }
+  Object.defineProperty(MockSelectElement.prototype, 'value', {
+    configurable: true,
+    get() { return this._value; },
+    set(v) { this._value = String(v); }
+  });
+  function mkSelect(id, opts) {
+    const parent = new MockEl('div');
+    const s = new MockSelectElement();
+    s.id = id;
+    opts.forEach(([v, txt, attrs]) => {
+      const o = new MockEl('option');
+      o.value = v; o.textContent = txt;
+      if (attrs) Object.assign(o.dataset, attrs);
+      s.appendChild(o);
+    });
+    s.value = opts[0][0];
+    parent.appendChild(s);
+    return { s, parent };
+  }
+
+  const gls = mkSelect('gifLayoutSelect', [['follow', 'Chosen layout'], ['solo', 'Solo layout'], ['raw', 'Plain camera']]);
+  const gms = mkSelect('gifMotionStyleSelect', [
+    ['auto', 'Auto'], ['multibox', 'Multi-Box'], ['sequential', 'Story Replay'], ['session', 'Full Session'], ['slideshow', 'Slideshow']
+  ]);
+  const glm = mkSelect('gifLoopModeSelect', [['boomerang', 'Boomerang'], ['forward', 'Forward']]);
+  const gsf = mkSelect('gifSlideFrameSelect', [['card', 'Card'], ['design', 'Design'], ['layout', 'Layout']]);
+  const els = {
+    gifLayoutSelect: gls.s,
+    gifMotionStyleSelect: gms.s,
+    gifLoopModeSelect: glm.s,
+    gifSlideFrameSelect: gsf.s,
+    gifLayoutHint: new MockEl('p'),
+    gifMotionStyleHint: new MockEl('p'),
+    gifLoopHint: new MockEl('p'),
+    gifLayoutRow: new MockEl('div'),
+    gifLoopRow: new MockEl('div'),
+    gifSlideOpts: new MockEl('div'),
+    gifSlideCardOpts: new MockEl('div'),
+    gifSlideHint: new MockEl('p'),
+    gifSlideCardSelect: new MockEl('select'),
+    gifSlideBgSelect: new MockEl('select')
+  };
+  const toasts = [];
+  const uiSandbox = {
+    Math, String, Array, Object,
+    Event: class { constructor(type) { this.type = type; } },
+    HTMLSelectElement: MockSelectElement,
+    document: {
+      createElement(t) { return t === 'select' ? new MockSelectElement() : new MockEl(t); },
+      getElementById(id) { return els[id] || null; }
+    },
+    showToast(msg) { toasts.push(msg); },
+    LAYOUT_DEFS: {
+      solo: { name: 'Solo', shots: 1, kind: 'sheet' },
+      strip4: { name: 'Strip 4', shots: 4, kind: 'strip' },
+      grid4: { name: 'Grid 4', shots: 4, kind: 'sheet' }
+    },
+    shotsNeeded(k) { return (uiSandbox.LAYOUT_DEFS[k] || { shots: 4 }).shots; },
+    layoutDef(k) { return uiSandbox.LAYOUT_DEFS[k]; },
+    pickName(k) { return (uiSandbox.LAYOUT_DEFS[k] && uiSandbox.LAYOUT_DEFS[k].name) || k; },
+    guestPickOn: false,
+    guestChoiceKeys() { return [uiSandbox.currentLayout, ...(uiSandbox._guestExtra || [])]; },
+    _guestExtra: [],
+    setupApplying: false,
+    setupLayout: 'solo',
+    currentLayout: 'solo',
+    gifSlideFrame: 'card',
+    gifSlideCard: 'white',
+    gifSlideBg: 'white'
+  };
+  uiSandbox.window = uiSandbox;
+  const uiCtx = vm.createContext(uiSandbox);
+  vm.runInContext(
+    gifMotionHelpersBlock + '\n' + pillifyBlock + '\n[els.gifLayoutSelect, els.gifMotionStyleSelect, els.gifLoopModeSelect, els.gifSlideFrameSelect].forEach(pillify);',
+    Object.assign(uiCtx, { els })
+  );
+
+  // Case A: Solo layout with stale gifMotionStyle='multibox' -> coerces to 'auto' and disables multi/seq/slide + 'solo' frame option
+  uiCtx.gifLayoutMode = 'follow';
+  uiCtx.gifMotionStyle = 'multibox';
+  uiCtx.gifLoopMode = 'boomerang';
+  uiCtx.refreshGifLayoutUI();
+  assert.equal(uiCtx.gifMotionStyle, 'auto', 'Solo must coerce multibox to auto');
+  assert.equal(els.gifMotionStyleSelect.querySelector('option[value="multibox"]').disabled, true);
+  assert.equal(els.gifMotionStyleSelect.querySelector('option[value="sequential"]').disabled, true);
+  assert.equal(els.gifMotionStyleSelect.querySelector('option[value="slideshow"]').disabled, true);
+  assert.equal(els.gifMotionStyleSelect.querySelector('option[value="session"]').disabled, false);
+  assert.equal(els.gifLayoutSelect.querySelector('option[value="solo"]').disabled, true);
+  const motionPills = els.gifMotionStyleSelect.parentNode.children[1].children;
+  assert.equal(motionPills[1].classList.contains('is-disabled'), true, 'multibox pill must get .is-disabled');
+  assert.equal(motionPills[1].getAttribute('aria-disabled'), 'true');
+  // Clicking disabled pill must NOT change value and must surface toast explanation
+  motionPills[1].parentNode.dispatchEvent({ type: 'click', target: motionPills[1] });
+  assert.equal(els.gifMotionStyleSelect.value, 'auto', 'clicking disabled pill must keep auto selected');
+  assert(toasts.length >= 1, 'clicking disabled pill must explain why it is unavailable');
+
+  // Case B: Switch to Strip 4 -> all motion styles enabled; switch GIF layout to 'raw' -> multibox & sequential disabled again
+  uiCtx.setupLayout = 'strip4';
+  uiCtx.currentLayout = 'strip4';
+  uiCtx.refreshGifLayoutUI();
+  assert.equal(els.gifMotionStyleSelect.querySelector('option[value="multibox"]').disabled, false);
+  assert.equal(els.gifMotionStyleSelect.querySelector('option[value="slideshow"]').disabled, false);
+  assert.equal(els.gifLayoutSelect.querySelector('option[value="solo"]').disabled, false);
+
+  uiCtx.gifLayoutMode = 'raw';
+  uiCtx.gifMotionStyle = 'sequential';
+  uiCtx.refreshGifLayoutUI();
+  assert.equal(uiCtx.gifMotionStyle, 'auto', 'raw frame layout must coerce sequential to auto');
+  assert.equal(els.gifMotionStyleSelect.querySelector('option[value="multibox"]').disabled, true);
+  assert.equal(els.gifMotionStyleSelect.querySelector('option[value="sequential"]').disabled, true);
+  assert.equal(els.gifMotionStyleSelect.querySelector('option[value="slideshow"]').disabled, false);
+
+  // Case C: Mixed guest choices (Solo + Strip 4) keeps multi-photo options enabled
+  uiCtx.setupLayout = 'solo';
+  uiCtx.currentLayout = 'solo';
+  uiCtx.gifLayoutMode = 'follow';
+  uiCtx.guestPickOn = true;
+  uiCtx._guestExtra = ['strip4'];
+  uiCtx.refreshGifLayoutUI();
+  assert.equal(els.gifMotionStyleSelect.querySelector('option[value="multibox"]').disabled, false);
+  assert.equal(els.gifMotionStyleSelect.querySelector('option[value="slideshow"]').disabled, false);
+  assert.equal(els.gifLayoutSelect.querySelector('option[value="solo"]').disabled, false);
+  console.log('PASS: refreshGifLayoutUI & pillify disable/coercion/tooltip rules verified');
 }

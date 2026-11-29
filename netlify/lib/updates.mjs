@@ -275,18 +275,25 @@ export const IOS_FALLBACK = { version: '1.1.53', url: 'https://github.com/' + RE
 let liveI = { at: 0, ttl: 0, v: null };
 export async function liveIos() {
   if (liveI.v && Date.now() - liveI.at < liveI.ttl) return liveI.v;
+  let best = null;
   try {
     const r = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=60', { headers: { accept: 'application/vnd.github+json', 'user-agent': 'photobooth4u-site' }, signal: AbortSignal.timeout(5000) });
     if (r.ok) {
-      let best = null;
       for (const rel of await r.json()) {
         const m = /^ios-v(\d+(?:\.\d+)*)$/.exec(rel.tag_name || ''); if (!m || rel.draft) continue;
         const a = (rel.assets || []).find((x) => x.name === 'photobooth4u-kiosk-ipad.ipa'); if (!a || !/^https:\/\//.test(a.browser_download_url || '')) continue;
         if (!best || verNewer(m[1], best.version)) best = { version: m[1], url: a.browser_download_url };
       }
-      if (best) { liveI = { at: Date.now(), ttl: 10 * 60000, v: best }; return best; }
     }
-  } catch { /* offline / rate limited: keep what we had */ }
+  } catch { /* offline / rate limited */ }
+  // Direct HEAD check avoids GitHub API rate limits / listing lag once the newest IOS_FALLBACK .ipa is live.
+  if (!best || verNewer(IOS_FALLBACK.version, best.version)) {
+    try {
+      const hr = await fetch(IOS_FALLBACK.url, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(4000) });
+      if (hr.status === 200 || (hr.status >= 300 && hr.status < 400)) best = IOS_FALLBACK;
+    } catch { /* ignore */ }
+  }
+  if (best) { liveI = { at: Date.now(), ttl: 10 * 60000, v: best }; return best; }
   liveI = { at: Date.now(), ttl: 2 * 60000, v: liveI.v || IOS_FALLBACK };
   return liveI.v;
 }

@@ -166,6 +166,18 @@ async function run() {
     assert.equal(dedicated.keep, true, 'must keep default DEVMODE so 2-inch cut checkbox stays intact');
   });
 
+  await check('DNP Windows PR (4x6) reported as 105x156 mm still matches 4x6 (and strip)', async () => {
+    PAPER_CACHE.set('DS-RX1', {
+      at: Date.now(),
+      def: 'PR (4x6)',
+      sizes: [{ key: 'PR (4x6)', name: 'PR (4x6)', w: 105, h: 156, borderless: true }]
+    });
+    const whole = await pickPaper('DS-RX1', 101.6, 152.4, false);
+    assert.ok(whole && whole.key === 'PR (4x6)' && whole.keep === true);
+    const strip = await pickPaper('DS-RX1', 101.6, 152.4, true);
+    assert.ok(strip && strip.key === 'PR (4x6)');
+  });
+
   await check('pickDyeSubCupsCutOption toggles DNP macOS PPD cutter options and ignores StpNoCutWaste', () => {
     const dnpPpdOpts = [
       { key: 'StpNoCutWaste', choices: [{ value: 'False', label: 'Off', selected: true }, { value: 'True', label: 'On', selected: false }] },

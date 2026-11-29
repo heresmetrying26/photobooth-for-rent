@@ -323,9 +323,15 @@ export async function liveApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-11-29', title: 'Desktop 1.1.127 & Print Helper 1.1.30: DNP DS-RX1 Paper Size Fix', for: ['website', 'app', 'helper'], app: '1.1.127', helper: '1.1.30',
+    items: [
+      'Fixed a false warning that said no 4x6 paper size for DNP DS-RX1 and DS620 printers on Windows. The app now correctly recognises the PR (4x6) slot even when the driver reports it as 105 x 156 mm.',
+    ]
+  },
+  {
     date: '2026-11-29', title: 'Android 1.2.41: Better USB Printer Report', for: ['website', 'android'], android: '1.2.41',
     items: [
-      '🧰 The USB & IPP report now also shows what the printer says about itself (paper out, paper size mismatch, error), whether the tablet recognised it as an Epson L8050, how it is connected, and a short history of the last USB prints with the exact reason when one fails. Send a screenshot of it to support if a print does not work.'
+      '🧰 The printer status report now also shows what the printer says about itself (paper out, paper size mismatch, error), whether the tablet recognised it as an Epson L8050, how it is connected, and a short history of the last USB prints with the exact reason when one fails. Send a screenshot of it to support if a print does not work.'
     ]
   },
   {

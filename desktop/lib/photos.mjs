@@ -1058,6 +1058,58 @@ let roveDeskState = {
   updatedAt: 0
 };
 let roveCmdQueue = [];
+let rovePreviewHandler = null;
+export function setRovePreviewHandler(fn) { rovePreviewHandler = typeof fn === 'function' ? fn : null; }
+function cleanRoveCrops(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(raw)) {
+    if (count >= 12) break;
+    const id = Number(k);
+    if (!Number.isInteger(id) || id < 1 || id > 9999999 || !v || typeof v !== 'object') continue;
+    const z = Math.max(1, Math.min(3, Math.round((Number(v.zoom) || 1) * 100) / 100));
+    const px = Math.max(-1, Math.min(1, Math.round((Number(v.panX) || 0) * 100) / 100));
+    const py = Math.max(-1, Math.min(1, Math.round((Number(v.panY) || 0) * 100) / 100));
+    if (z <= 1.001 && Math.abs(px) < 0.005 && Math.abs(py) < 0.005) continue;
+    out[String(id)] = { zoom: z, panX: px, panY: py };
+    count++;
+  }
+  return count > 0 ? out : null;
+}
+function handleRovePreview(req, res) {
+  const cors = { 'access-control-allow-origin': '*' };
+  if (req.method === 'OPTIONS') return send(res, 204, 'text/plain', '', { ...cors, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type', 'access-control-allow-private-network': 'true' });
+  const json = (code, o) => send(res, code, 'application/json', JSON.stringify(o), cors);
+  if (req.method !== 'POST') return send(res, 405, 'text/plain', 'Method not allowed', cors);
+  if (!rovePreviewHandler) return json(503, { ok: false, error: 'Live preview is not ready on the laptop yet.' });
+  const chunks = [];
+  let got = 0;
+  let aborted = false;
+  req.on('data', (c) => {
+    got += c.length;
+    if (got > 32768) { aborted = true; req.destroy(); return; }
+    chunks.push(c);
+  });
+  req.on('end', () => {
+    if (aborted) return json(413, { ok: false, error: 'Request too large' });
+    let body = {};
+    try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') || {}; } catch { return json(400, { ok: false, error: 'Invalid JSON' }); }
+    const ids = (Array.isArray(body.ids) ? body.ids : []).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0 && n <= 9999999).slice(0, 12);
+    if (!ids.length) return json(400, { ok: false, error: 'Pick at least 1 photo' });
+    const payload = {
+      ids,
+      original: body.original === true,
+      layoutMode: typeof body.layoutMode === 'string' ? cleanText(body.layoutMode, 80) : '',
+      crops: cleanRoveCrops(body.crops)
+    };
+    Promise.resolve(rovePreviewHandler(payload)).then((out) => {
+      if (!out || !out.ok) return json(200, { ok: false, error: (out && out.error) || 'Preview failed' });
+      return json(200, out);
+    }).catch((err) => json(500, { ok: false, error: (err && err.message) || 'Preview failed' }));
+  });
+  req.on('error', () => { if (!res.writableEnded) json(400, { ok: false, error: 'Upload aborted' }); });
+}
 export function roveStateSet(st) {
   if (!st || typeof st !== 'object') return false;
   const layouts = (Array.isArray(st.layouts) ? st.layouts : []).slice(0, 60).map((l) => ({
@@ -1139,6 +1191,12 @@ function handleRoveControl(req, res, url, kind) {
     if (!ids.length) return json(400, { ok: false, error: 'Pick at least 1 photo' });
     cmd.ids = ids;
     cmd.original = q.get('original') === '1';
+    if (q.has('crops')) {
+      try {
+        const parsedCrops = cleanRoveCrops(JSON.parse(q.get('crops') || '{}'));
+        if (parsedCrops) cmd.crops = parsedCrops;
+      } catch { /* ignore invalid crops */ }
+    }
   } else if (act === 'config') {
     if (q.has('layoutMode')) cmd.layoutMode = cleanText(q.get('layoutMode'), 80);
     if (q.has('fillMode')) cmd.fillMode = q.get('fillMode') === 'repeat1' ? 'repeat1' : 'multi';
@@ -1210,6 +1268,32 @@ input[type=file]{display:none}
 .bar{height:8px;border-radius:5px;background:#E4DCCF;overflow:hidden;margin:5px 0 2px}.bar i{display:block;height:100%;width:0;background:#2EA66B}
 .row{margin:8px 0 0;font-size:12.5px}
 .hint{font-size:12px;color:#6B666C;line-height:1.4;margin-top:6px}
+.pv-ov{position:fixed;inset:0;z-index:99;background:rgba(20,18,22,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px}
+.pv-ov[hidden]{display:none}
+.pv-card{width:100%;max-width:480px;max-height:96vh;background:#fff;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;text-align:left;box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.pv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-bottom:1px solid #EAE3D5}
+.pv-head b{font-size:14.5px;color:#1C1A1E}
+.pv-scroll{overflow-y:auto;padding:10px 12px 12px;flex:1}
+.pv-stage{position:relative;background:#1b191e;border-radius:12px;padding:8px;display:flex;align-items:center;justify-content:center;min-height:220px;overflow:hidden}
+.pv-imgwrap{position:relative;display:inline-flex;align-items:center;justify-content:center;max-width:100%;max-height:46vh;touch-action:none;user-select:none;-webkit-user-select:none}
+.pv-imgwrap img{display:block;max-width:100%;max-height:46vh;width:auto;height:auto;border-radius:6px;pointer-events:none}
+.pv-hl{position:absolute;border:2.5px dashed #ff785c;border-radius:5px;box-shadow:0 0 0 2px rgba(28,26,30,.65);pointer-events:none;box-sizing:border-box}
+.pv-hl span{position:absolute;top:3px;left:3px;padding:1px 6px;border-radius:99px;background:#C93D27;color:#fff;font:800 10px/1.2 inherit}
+.pv-spin{position:absolute;bottom:8px;right:8px;padding:3px 9px;border-radius:99px;background:rgba(28,26,30,.82);color:#fff;font-size:11px;font-weight:700}
+.pv-spin[hidden]{display:none}
+.pv-spots{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.pv-spots[hidden]{display:none}
+.pv-chip{border:1.5px solid #DED6C8;background:#fff;color:#1C1A1E;border-radius:99px;padding:5px 10px;font:800 12px inherit;cursor:pointer}
+.pv-chip.active{background:#C93D27;border-color:#C93D27;color:#fff}
+.pv-ctl{margin-top:9px;padding:9px 10px;border-radius:12px;background:#FAF6F0;border:1px solid #EAE3D5}
+.pv-ctl-h{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;color:#4a444d;margin-bottom:6px}
+.pv-zrow{display:flex;align-items:center;gap:8px}
+.pv-zrow input{flex:1;accent-color:#C93D27}
+.pv-zbtn{min-width:36px;height:36px;border-radius:10px;border:1.5px solid #DED6C8;background:#fff;color:#1C1A1E;font:800 18px/1 inherit;cursor:pointer}
+.pv-dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:250px;margin:6px auto 2px}
+.pv-pbtn{padding:9px 6px;border-radius:10px;border:1.5px solid #DED6C8;background:#fff;color:#1C1A1E;font:800 12.5px inherit;cursor:pointer}
+.pv-pbtn.mid{background:#F4EFE6;font-size:11.5px}
+.pv-foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #EAE3D5;background:#fff}
 </style></head><body>
 <h1>📷 Photoman Control &amp; Queue</h1>
 <div class="st" id="conn">Connecting to laptop…</div>
@@ -1266,9 +1350,60 @@ input[type=file]{display:none}
   </div>
   <div class="hint" id="qHint">Tap photo(s) below in order, then tap Make Print + QR.</div>
   <div class="q-grid" id="qGrid"></div>
+  <label class="chk-row" style="margin-top:8px">
+    <span>👁️ View &amp; adjust zoom/position before print</span>
+    <input type="checkbox" id="viewFirstChk" checked>
+  </label>
   <div class="btn-row">
+    <button type="button" class="btn ghost" id="viewBtn" disabled style="min-width:105px">👁️ View &amp; Adjust</button>
     <button type="button" class="btn pri" id="makeBtn" disabled>🖼️ Make Print + QR</button>
     <button type="button" class="btn ghost" id="origBtn" disabled>🖨️ Print Original</button>
+  </div>
+</div>
+
+<div class="pv-ov" id="pvModal" hidden>
+  <div class="pv-card">
+    <div class="pv-head">
+      <b id="pvTitle">👁️ View &amp; Adjust Before Print</b>
+      <span class="pill brand" id="pvMeta">Framed</span>
+    </div>
+    <div class="pv-scroll">
+      <div class="pv-stage">
+        <div class="pv-imgwrap" id="pvWrap">
+          <img id="pvImg" alt="Framed preview">
+          <div class="pv-hl" id="pvSpotHl" hidden><span id="pvSpotHlTag">Photo 1</span></div>
+        </div>
+        <div class="pv-spin" id="pvSpin" hidden>Updating…</div>
+      </div>
+      <div class="hint" id="pvTip" style="text-align:center;margin-top:5px">Drag photo to move · Pinch to zoom · Tap a photo spot to switch</div>
+      <div class="pv-spots" id="pvSpots" hidden></div>
+      <div class="pv-ctl">
+        <div class="pv-ctl-h"><span>🔍 Zoom</span><span class="pill" id="pvZoomVal">100%</span></div>
+        <div class="pv-zrow">
+          <button type="button" class="pv-zbtn" id="pvZoomOut" aria-label="Zoom out">−</button>
+          <input type="range" id="pvZoomRange" min="100" max="300" step="5" value="100" aria-label="Zoom level">
+          <button type="button" class="pv-zbtn" id="pvZoomIn" aria-label="Zoom in">＋</button>
+        </div>
+      </div>
+      <div class="pv-ctl">
+        <div class="pv-ctl-h"><span>✋ Move / Reposition</span><span id="pvPosTxt" style="font-weight:700;color:#6B666C">Centered · 1.00×</span></div>
+        <div class="pv-dpad">
+          <span></span>
+          <button type="button" class="pv-pbtn" id="pvUp">▲ Up</button>
+          <span></span>
+          <button type="button" class="pv-pbtn" id="pvLeft">◀ Left</button>
+          <button type="button" class="pv-pbtn mid" id="pvReset">↺ Center</button>
+          <button type="button" class="pv-pbtn" id="pvRight">▶ Right</button>
+          <span></span>
+          <button type="button" class="pv-pbtn" id="pvDown">▼ Down</button>
+          <span></span>
+        </div>
+      </div>
+    </div>
+    <div class="pv-foot">
+      <button type="button" class="btn ghost" id="pvCancel" style="flex:0 0 auto;min-width:86px">← Back</button>
+      <button type="button" class="btn pri" id="pvConfirm">✅ Make Print + QR</button>
+    </div>
   </div>
 </div>
 
@@ -1380,6 +1515,7 @@ function applyState(s){
     };
     grid.appendChild(b);
   });
+  $("viewBtn").disabled=!sel.length;
   $("makeBtn").disabled=!sel.length;
   $("origBtn").disabled=!sel.length;
 
@@ -1415,18 +1551,182 @@ $("fillSel").onchange=function(){cmd("do=config&fillMode="+encodeURIComponent(th
 $("orientChk").onchange=function(){cmd("do=config&orientMode="+(this.checked?"1":"0"))};
 $("autoChk").onchange=function(){cmd("do=config&autoOn="+(this.checked?"1":"0"))};
 $("qfBar").onclick=function(e){var b=e.target.closest&&e.target.closest("[data-qf]");if(!b)return;qFilter=b.getAttribute("data-qf")||"all";if(st)applyState(st)};
-$("makeBtn").onclick=function(){
+var pvFirst=true;
+try{if(localStorage.getItem("pb_rove_view_first")==="0")pvFirst=false}catch(e){}
+$("viewFirstChk").checked=pvFirst;
+$("viewFirstChk").onchange=function(){pvFirst=!!this.checked;try{localStorage.setItem("pb_rove_view_first",pvFirst?"1":"0")}catch(e){}};
+var pv={open:false,orig:false,ids:[],crops:{},activeIdx:0,boxes:[],picks:[],gen:0,timer:0,ptrs:{},drag:null,pinch:null};
+function pvCropFor(id){var c=pv.crops[String(id)];return{zoom:(c&&Number(c.zoom))||1,panX:(c&&Number(c.panX))||0,panY:(c&&Number(c.panY))||0}}
+function pvSetCrop(id,c){
+  var z=Math.max(1,Math.min(3,Math.round((Number(c&&c.zoom)||1)*100)/100));
+  var px=Math.max(-1,Math.min(1,Math.round((Number(c&&c.panX)||0)*100)/100));
+  var py=Math.max(-1,Math.min(1,Math.round((Number(c&&c.panY)||0)*100)/100));
+  if(z<=1.001&&Math.abs(px)<0.005&&Math.abs(py)<0.005)delete pv.crops[String(id)];
+  else pv.crops[String(id)]={zoom:z,panX:px,panY:py};
+}
+function pvActiveId(){if(!pv.ids.length)return 0;pv.activeIdx=Math.max(0,Math.min(pv.ids.length-1,pv.activeIdx));return pv.ids[pv.activeIdx]}
+function pvSyncUi(){
+  var id=pvActiveId(),c=pvCropFor(id),pct=Math.round(c.zoom*100);
+  $("pvZoomVal").textContent=pct+"%";
+  $("pvZoomRange").value=String(Math.max(100,Math.min(300,pct)));
+  var h=Math.abs(c.panX)<0.02?"Center H":(c.panX>0?("Left "+Math.round(c.panX*100)+"%"):("Right "+Math.round(-c.panX*100)+"%"));
+  var v=Math.abs(c.panY)<0.02?"Center V":(c.panY>0?("Up "+Math.round(c.panY*100)+"%"):("Down "+Math.round(-c.panY*100)+"%"));
+  $("pvPosTxt").textContent=(c.zoom<=1.001&&Math.abs(c.panX)<0.02&&Math.abs(c.panY)<0.02)?"Centered · 1.00×":(h+" · "+v+" · "+c.zoom.toFixed(2)+"×");
+  var sp=$("pvSpots"),multi=!pv.orig&&pv.ids.length>1;
+  sp.hidden=!multi;
+  if(multi){
+    sp.innerHTML="";
+    pv.ids.forEach(function(pid,idx){
+      var b=document.createElement("button");b.type="button";
+      b.className="pv-chip"+(idx===pv.activeIdx?" active":"");
+      b.textContent="Photo "+(idx+1)+(pv.crops[String(pid)]?" •":"");
+      b.onclick=function(){pv.activeIdx=idx;pvSyncUi();pvSyncHl()};
+      sp.appendChild(b);
+    });
+    var sw=document.createElement("button");sw.type="button";sw.className="pv-chip";sw.textContent="⇄ Swap";
+    sw.onclick=function(){if(pv.ids.length===2)pv.ids.reverse();else if(pv.ids.length>2)pv.ids.push(pv.ids.shift());sel=pv.ids.slice();pvSyncUi();pvFetch(0)};
+    sp.appendChild(sw);
+  }
+  pvSyncHl();
+}
+function pvSyncHl(){
+  var hl=$("pvSpotHl");
+  if(pv.orig||pv.ids.length<=1){hl.hidden=true;return}
+  var b=null;
+  for(var i=0;i<pv.boxes.length;i++){if(pv.boxes[i].pickIdx===pv.activeIdx){b=pv.boxes[i];break}}
+  if(!b){hl.hidden=true;return}
+  hl.hidden=false;
+  hl.style.left=(b.x*100)+"%";hl.style.top=(b.y*100)+"%";hl.style.width=(b.w*100)+"%";hl.style.height=(b.h*100)+"%";
+  $("pvSpotHlTag").textContent="Photo "+(pv.activeIdx+1);
+}
+function pvFetch(delayMs){
+  clearTimeout(pv.timer);
+  pv.timer=setTimeout(function(){
+    if(!pv.open||!pv.ids.length)return;
+    var gen=++pv.gen;
+    $("pvSpin").textContent="Updating…";$("pvSpin").hidden=false;
+    fetch(T+"/rove-preview",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ids:pv.ids,original:pv.orig,layoutMode:(st&&st.layoutMode)||"",crops:pv.crops})})
+      .then(function(r){return r.json()}).then(function(j){
+        if(gen!==pv.gen||!pv.open)return;
+        $("pvSpin").hidden=true;
+        if(j&&j.ok&&j.image){
+          $("pvImg").src=j.image;
+          if(j.label)$("pvMeta").textContent=j.label;
+          if(Array.isArray(j.slotBoxes))pv.boxes=j.slotBoxes;
+          if(Array.isArray(j.picks))pv.picks=j.picks;
+          pvSyncHl();
+        }else{
+          $("pvTip").textContent=(j&&j.error)||"Could not render preview. You can still confirm to print.";
+        }
+      }).catch(function(){
+        if(gen!==pv.gen)return;
+        $("pvSpin").hidden=true;
+        $("pvTip").textContent="Preview unavailable right now — check Wi-Fi connection.";
+      });
+  },delayMs||0);
+}
+function pvNudge(dX,dY){
+  var id=pvActiveId();if(!id)return;
+  var c=pvCropFor(id);
+  var pk=pv.picks[pv.activeIdx],b=null;
+  for(var i=0;i<pv.boxes.length;i++){if(pv.boxes[i].pickIdx===pv.activeIdx){b=pv.boxes[i];break}}
+  var canX=true,canY=true;
+  if(pk&&pk.w>0&&pk.h>0&&b&&b.w>0&&b.h>0){
+    var ir=pk.w/pk.h,im=$("pvImg"),ar=(im&&im.naturalWidth&&im.naturalHeight)?(im.naturalWidth/im.naturalHeight):0.67;
+    var bw=b.w*ar,bh=b.h,q=Math.round((b.rot||0)/90)%2!==0,br=q?(bh/bw):(bw/bh);
+    canX=ir>br*1.01;canY=br>ir*1.01;
+  }
+  if(c.zoom<=1.001&&((dX&&!canX)||(dY&&!canY)))c.zoom=1.15;
+  c.panX=Math.max(-1,Math.min(1,Math.round((c.panX+dX)*100)/100));
+  c.panY=Math.max(-1,Math.min(1,Math.round((c.panY+dY)*100)/100));
+  pvSetCrop(id,c);pvSyncUi();pvFetch(60);
+}
+function pvOpen(orig){
   if(!sel.length)return;
-  var ids=sel.slice();sel=[];
-  $("makeBtn").disabled=true;
-  cmd("do=make&ids="+ids.join(","));
-};
-$("origBtn").onclick=function(){
-  if(!sel.length)return;
-  var ids=[sel[0]];sel=[];
-  $("origBtn").disabled=true;
-  cmd("do=make&original=1&ids="+ids.join(","));
-};
+  pv.open=true;pv.orig=orig===true;pv.ids=pv.orig?[sel[0]]:sel.slice();pv.activeIdx=0;pv.boxes=[];pv.picks=[];pv.crops={};pv.ptrs={};pv.drag=null;pv.pinch=null;
+  $("pvTitle").textContent=pv.orig?"👁️ View & Adjust Original":"👁️ View & Adjust Before Print";
+  $("pvMeta").textContent=pv.orig?"Original":((st&&st.activeLabel)||"Framed");
+  $("pvConfirm").textContent=pv.orig?"✅ Print Original":"✅ Make Print + QR";
+  $("pvTip").textContent="Drag photo to move · Pinch to zoom · Tap a photo spot to switch";
+  $("pvImg").removeAttribute("src");
+  $("pvModal").hidden=false;
+  pvSyncUi();pvFetch(0);
+}
+function pvClose(){clearTimeout(pv.timer);pv.open=false;pv.ptrs={};pv.drag=null;pv.pinch=null;$("pvModal").hidden=true}
+function sendMakeNow(ids,orig,cropsObj){
+  if(!ids||!ids.length)return;
+  sel=[];
+  $("makeBtn").disabled=true;$("origBtn").disabled=true;$("viewBtn").disabled=true;
+  var q="do=make"+(orig?"&original=1":"")+"&ids="+ids.join(",");
+  if(cropsObj&&Object.keys(cropsObj).length)q+="&crops="+encodeURIComponent(JSON.stringify(cropsObj));
+  cmd(q);
+}
+$("viewBtn").onclick=function(){pvOpen(false)};
+$("makeBtn").onclick=function(){if(!sel.length)return;if(pvFirst)pvOpen(false);else sendMakeNow(sel.slice(),false,null)};
+$("origBtn").onclick=function(){if(!sel.length)return;if(pvFirst)pvOpen(true);else sendMakeNow([sel[0]],true,null)};
+$("pvCancel").onclick=pvClose;
+$("pvConfirm").onclick=function(){var ids=pv.ids.slice(),o=pv.orig,cr=Object.assign({},pv.crops);pvClose();sendMakeNow(ids,o,cr);window.scrollTo({top:0,behavior:"smooth"})};
+$("pvZoomOut").onclick=function(){var id=pvActiveId();if(!id)return;var c=pvCropFor(id);c.zoom=Math.max(1,Math.round((c.zoom-0.15)*100)/100);pvSetCrop(id,c);pvSyncUi();pvFetch(60)};
+$("pvZoomIn").onclick=function(){var id=pvActiveId();if(!id)return;var c=pvCropFor(id);c.zoom=Math.min(3,Math.round((c.zoom+0.15)*100)/100);pvSetCrop(id,c);pvSyncUi();pvFetch(60)};
+$("pvZoomRange").oninput=function(){var id=pvActiveId();if(!id)return;var c=pvCropFor(id);c.zoom=Math.max(1,Math.min(3,(Number(this.value)||100)/100));pvSetCrop(id,c);pvSyncUi();pvFetch(110)};
+$("pvLeft").onclick=function(){pvNudge(0.18,0)};
+$("pvRight").onclick=function(){pvNudge(-0.18,0)};
+$("pvUp").onclick=function(){pvNudge(0,0.18)};
+$("pvDown").onclick=function(){pvNudge(0,-0.18)};
+$("pvReset").onclick=function(){var id=pvActiveId();if(!id)return;pvSetCrop(id,null);pvSyncUi();pvFetch(0)};
+(function bindPvGestures(){
+  var wrap=$("pvWrap");if(!wrap)return;
+  function hitBox(cx,cy){
+    if(pv.orig||pv.ids.length<=1||!pv.boxes.length)return pv.activeIdx;
+    var r=wrap.getBoundingClientRect();if(!r.width||!r.height)return pv.activeIdx;
+    var nx=(cx-r.left)/r.width,ny=(cy-r.top)/r.height;
+    for(var i=0;i<pv.boxes.length;i++){var b=pv.boxes[i];if(nx>=b.x&&nx<=b.x+b.w&&ny>=b.y&&ny<=b.y+b.h)return Math.min(b.pickIdx,pv.ids.length-1)}
+    return pv.activeIdx;
+  }
+  wrap.addEventListener("pointerdown",function(e){
+    if(!pv.open)return;
+    try{wrap.setPointerCapture(e.pointerId)}catch(err){}
+    pv.ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+    var ks=Object.keys(pv.ptrs);
+    if(ks.length>=2){
+      var a=pv.ptrs[ks[0]],b=pv.ptrs[ks[1]];
+      pv.pinch={dist:Math.max(10,Math.hypot(b.x-a.x,b.y-a.y)),z0:pvCropFor(pvActiveId()).zoom};pv.drag=null;return;
+    }
+    var hit=hitBox(e.clientX,e.clientY);
+    if(hit!==pv.activeIdx){pv.activeIdx=hit;pvSyncUi()}
+    var id=pvActiveId(),c=pvCropFor(id),r=wrap.getBoundingClientRect(),bx=null;
+    for(var i=0;i<pv.boxes.length;i++){if(pv.boxes[i].pickIdx===pv.activeIdx){bx=pv.boxes[i];break}}
+    var sw=Math.max(40,(bx?bx.w:1)*r.width),sh=Math.max(40,(bx?bx.h:1)*r.height);
+    pv.drag={id:e.pointerId,x0:e.clientX,y0:e.clientY,px0:c.panX,py0:c.panY,sw:sw,sh:sh,rot:(bx&&bx.rot)||0};
+  });
+  wrap.addEventListener("pointermove",function(e){
+    if(!pv.ptrs[e.pointerId])return;
+    pv.ptrs[e.pointerId].x=e.clientX;pv.ptrs[e.pointerId].y=e.clientY;
+    var id=pvActiveId();if(!id)return;
+    if(pv.pinch){
+      var ks=Object.keys(pv.ptrs);if(ks.length<2)return;
+      var a=pv.ptrs[ks[0]],b=pv.ptrs[ks[1]],rat=Math.hypot(b.x-a.x,b.y-a.y)/(pv.pinch.dist||1);
+      var c=pvCropFor(id);c.zoom=Math.max(1,Math.min(3,Math.round(pv.pinch.z0*rat*100)/100));
+      pvSetCrop(id,c);pvSyncUi();pvFetch(130);return;
+    }
+    if(pv.drag&&pv.drag.id===e.pointerId){
+      var dx=e.clientX-pv.drag.x0,dy=e.clientY-pv.drag.y0;
+      var rad=-(pv.drag.rot||0)*Math.PI/180,ldx=rad?(dx*Math.cos(rad)-dy*Math.sin(rad)):dx,ldy=rad?(dx*Math.sin(rad)+dy*Math.cos(rad)):dy;
+      var q=Math.round((pv.drag.rot||0)/90)%2!==0,ew=q?pv.drag.sh:pv.drag.sw,eh=q?pv.drag.sw:pv.drag.sh;
+      var c2=pvCropFor(id);
+      c2.panX=Math.max(-1,Math.min(1,Math.round((pv.drag.px0-ldx/(ew*0.55||100))*100)/100));
+      c2.panY=Math.max(-1,Math.min(1,Math.round((pv.drag.py0-ldy/(eh*0.55||100))*100)/100));
+      pvSetCrop(id,c2);pvSyncUi();pvFetch(140);
+    }
+  });
+  function endP(e){
+    if(e)delete pv.ptrs[e.pointerId];
+    if(Object.keys(pv.ptrs).length<2)pv.pinch=null;
+    if(!e||(pv.drag&&pv.drag.id===e.pointerId)){pv.drag=null;if(pv.open)pvFetch(0)}
+  }
+  wrap.addEventListener("pointerup",endP);
+  wrap.addEventListener("pointercancel",endP);
+})();
 $("resPrintBtn").onclick=function(){cmd("do=print")};
 $("resNextBtn").onclick=function(){cmd("do=next")};
 
@@ -1591,6 +1891,7 @@ function handleSend(req, res, url, sm) {
   }
   if (sm[2] === 'photo') return handleRovePhoto(req, res, url);
   if (sm[2] === 'rove-state' || sm[2] === 'rove-cmd') return handleRoveControl(req, res, url, sm[2]);
+  if (sm[2] === 'rove-preview') return handleRovePreview(req, res);
   if (sm[2] === 'hello') {
     if (req.method === 'OPTIONS') return send(res, 204, 'text/plain', '', { ...cors, 'access-control-allow-methods': 'GET', 'access-control-allow-headers': 'content-type', 'access-control-allow-private-network': 'true' });
     const who = url.searchParams.get('r');                 // a recorder says hello (r=1) or that a recording just started (r=rec)
@@ -3210,7 +3511,7 @@ async function handleShare(req, res) {
       return res.end();
     }
   }
-  const sm = /^\/send\/([A-Za-z0-9]+)(?:\/(upload|file|edited|proxy|photos|photo|rove-state|rove-cmd|hello|looks|look|manifest|icon|config|clips|choice|act|cmd|arm-state|arm-poll)(?:\/([^/]+))?)?\/?$/.exec(url.pathname);
+  const sm = /^\/send\/([A-Za-z0-9]+)(?:\/(upload|file|edited|proxy|photos|photo|rove-state|rove-cmd|rove-preview|hello|looks|look|manifest|icon|config|clips|choice|act|cmd|arm-state|arm-poll)(?:\/([^/]+))?)?\/?$/.exec(url.pathname);
   if (sm) return handleSend(req, res, url, sm);
   const om = /^\/o\/([A-Za-z0-9_-]{16,40})(?:\/(f|print)\/([^/]+))?\/?$/.exec(url.pathname);
   if (om) return handleOwn(req, res, url, om);

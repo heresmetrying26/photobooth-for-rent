@@ -83,4 +83,22 @@ await test('booth.html includes #hangDiagBox and window.pbDiag flight recorder',
   assert(html.includes('https://photobooth4u.netlify.app/api/ipaddiag'), 'missing localhost->Netlify API URL');
 });
 
+await test('pbDiag flight recorder avoids savedAirPrint spam, serializes flushes, tracks LAN Print Station & resets lag on background', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'protected/booth.html'), 'utf8');
+  const start = html.indexOf('// ---- Opt-in Live Hang Flight Recorder');
+  assert(start > 0, 'pbDiag script block found');
+  const diagBlock = html.slice(start);
+
+  assert(!diagBlock.includes("wrapFn(window.__PBPrint, 'savedAirPrint'"), 'must NOT wrap savedAirPrint (prevents 3s heartbeat spam & recursive flush race)');
+  assert(!diagBlock.includes('window.__PBPrint.savedAirPrint()'), 'deviceSnapshot must read window.__pbIosAirPrint directly instead of calling wrapped savedAirPrint()');
+  assert(diagBlock.includes('window.__pbIosAirPrint'), 'deviceSnapshot reads cached __pbIosAirPrint directly');
+  assert(diagBlock.includes('window.__PBLanHttp.request'), 'wraps __PBLanHttp.request for Offline Print Station visibility');
+  assert(diagBlock.includes('window.__pbDiagState'), 'reads booth state via __pbDiagState getter');
+  assert(diagBlock.includes('window.__pbBootErrors'), 'drains early boot errors into ERR trace events');
+  assert(diagBlock.includes('if (document.hidden) { lastTick = now; return; }'), 'skips fake background sleep LAG spikes');
+  assert(diagBlock.includes('if (urgent) scheduleFlush(120)'), 'urgent events serialize through debounced fetch instead of racing sendBeacon');
+  assert(html.includes('printViaHelper POST /print'), 'printViaHelper logs LAN/local /print requests to pbDiag');
+  assert(html.includes('sendToStation page '), 'sendToStation logs cloud print station requests to pbDiag');
+});
+
 console.log(`${passed} passed`);

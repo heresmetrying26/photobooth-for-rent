@@ -223,7 +223,7 @@ test('booth.html: cloneShotForSolo caps to 1600px on 3 GB iPads and saveSoloPhot
     'document', 'isLowRamIos', 'IS_IOS_APP', 'saveSoloPhotos', 'sessionNumber', 'rawFolderKey', 'driveSubfolder',
     'filePrefix', 'deviceTag', 'soloOriginal', 'pbCanvasBlob', 'offlineJpegQuality', 'pbReleaseCanvas', 'pbReleaseShotCanvas',
     'backupDir', 'backupOk', 'DESKTOP_ONLINE', 'driveReady', 'LOCALSHARE', 'navigator', 'uploadToDrive', 'queueUpload',
-    'wait', 'softSkin', 'filterKey', 'dateStamp', 'getState',
+    'wait', 'softSkin', 'filterKey', 'dateStamp', 'isPhotomanSave', 'getState',
     'var printing, _pbLastPrintSentAt;' +
     'function _syncState(){ printing = getState().printing; _pbLastPrintSentAt = getState().lastPrintAt; }' +
     html.slice(a, b)
@@ -241,7 +241,7 @@ test('booth.html: cloneShotForSolo caps to 1600px on 3 GB iPads and saveSoloPhot
     async (_blob, name) => { stateObj.uploaded.push({ name, printingDuringUpload: stateObj.printing, t: Date.now() }); },
     async () => {},
     (ms) => new Promise((r) => { stateObj.waits.push(ms); setTimeout(r, Math.min(ms, 5)); }),
-    false, 'none', false, () => stateObj
+    false, 'none', false, () => false, () => stateObj
   );
 
   const stLow = { printing: true, lastPrintAt: 0, uploaded: [], released: [], waits: [] };
@@ -474,7 +474,7 @@ test('booth.html: lazy deferred solo saves clone 1-at-a-time AFTER printing and 
     'document', 'isLowRamIos', 'IS_IOS_APP', 'saveSoloPhotos', 'sessionNumber', 'rawFolderKey', 'driveSubfolder',
     'filePrefix', 'deviceTag', 'soloOriginal', 'pbCanvasBlob', 'offlineJpegQuality', 'pbReleaseCanvas', 'pbReleaseShotCanvas',
     'backupDir', 'backupOk', 'DESKTOP_ONLINE', 'driveReady', 'LOCALSHARE', 'navigator', 'uploadToDrive', 'queueUpload',
-    'wait', 'softSkin', 'filterKey', 'dateStamp', 'getState', 'onCloneStart', 'onCloneRelease',
+    'wait', 'softSkin', 'filterKey', 'dateStamp', 'isPhotomanSave', 'getState', 'onCloneStart', 'onCloneRelease',
     'var printing, _pbLastPrintSentAt, _pbAutoPrintPendingUntil;' +
     html.slice(a, b)
       .replace(/if \(typeof printing !== 'undefined' && printing\)/g, 'if (getState().printing)')
@@ -498,7 +498,7 @@ test('booth.html: lazy deferred solo saves clone 1-at-a-time AFTER printing and 
     },
     async () => {},
     (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 4))),
-    false, 'none', false, () => st,
+    false, 'none', false, () => false, () => st,
     (cv) => { cv._isSoloClone = true; liveClones++; if (liveClones > peakClones) peakClones = liveClones; if (st.printing) clonedDuringPrint++; },
     () => { liveClones = Math.max(0, liveClones - 1); }
   );
@@ -601,16 +601,102 @@ test('booth.html: qrPopDrawPhoto caps dpr<=1.5 on 3 GB iPads, skips unchanged re
 
 test('booth.html & Swift: early flat release, GIF collision guard, temp canvas releases, and Swift autoreleasepool hygiene', () => {
   assert.ok(/if \(needsFlatAfterBlob\) \{\s*flat\._pbFlatDone = releaseFlat;\s*\} else \{\s*\/\/ Release the flattened composite canvas[\s\S]*?pbReleaseCanvas\(flat\);/.test(html), 'uploadLayoutForQR frees flat canvas BEFORE base64 & pbSave IPC when master/cuts not needed');
-  assert.ok(/saveSoloPhotosAsync\(soloSessionNum, shotCanvases, \{ lazySource: true \}\)/.test(html), 'showQRForCurrentPhoto uses lazy solo saving on 3 GB iPads');
+  assert.ok(/saveSoloPhotosAsync\(soloSessionNum, shotCanvases, \{ lazySource: true(?:, photoman: isPhotoman)? \}\)/.test(html), 'showQRForCurrentPhoto uses lazy solo saving on 3 GB iPads');
   assert.ok(/if \(typeof pbSnapshotDeferredSoloShots === 'function'\)/.test(html), 'pbReleaseShotList snapshots pending lazy solo shots before zeroing');
   assert.ok(/function showQRForCurrentGIF\(\)[\s\S]*?if \(IS_IOS_APP \|\| isLowRamIos\(\)\)[\s\S]*?_pbActiveSavePromise[\s\S]*?_pbLastPrintSentAt/.test(html), 'showQRForCurrentGIF yields to active composite save & print on iOS/low-RAM iPads');
   assert.ok(/function shotThumb\(shot\)[\s\S]*?finally \{\s*pbReleaseCanvas\(t\);\s*\}/.test(html), 'shotThumb releases temp canvas');
   assert.ok(/function shotReviewUrl\(shot, i\)[\s\S]*?finally \{\s*pbReleaseCanvas\(t\);\s*\}/.test(html), 'shotReviewUrl releases temp canvas');
   assert.ok(/async function printExtraSheet\(sec\)[\s\S]*?finally \{\s*pbReleaseCanvas\(c\);\s*\}/.test(html), 'printExtraSheet releases sheet canvas');
   assert.ok(/helperPages\.forEach\(\(hc, idx\) => \{ if \(hc && hc !== pages\[idx\]\) pbReleaseCanvas\(hc\); \}\);/.test(html), 'printViaHelper releases receipt gray temp canvases');
+  assert.ok(/if \(lowIos && !paper\.receipt\)\s*\{\s*let q = 0\.90;/.test(html), 'sendToStation uses direct JPEG 0.90 on 3 GB iPads instead of synchronous PNG');
+  assert.ok(/if \(isExtra && !expanded\) \{\s*\/\/ Keep hidden \.extra sticker canvases at 0x0[\s\S]*?c\.width = 0; c\.height = 0;/.test(html), 'buildPropTray keeps hidden .extra sticker canvases 0x0 until expanded');
+  assert.ok(/function gsoUnmount\(\)[\s\S]*?gt\.querySelectorAll\('canvas'\)\.forEach\(pbReleaseCanvas\)/.test(html), 'gsoUnmount releases #gsoTray sticker canvases');
+  assert.ok(/function spinRenderPresetGallery\(\)[\s\S]*?grid\.querySelectorAll\('canvas'\)\.forEach\(pbReleaseCanvas\)[\s\S]*?!extraOn\('spin360'\)/.test(html), 'spinRenderPresetGallery releases old canvases and skips 360 tiles when spin360 is off');
+  assert.ok(/if \(typeof TRAY_STK_CACHE !== 'undefined' && TRAY_STK_CACHE\)[\s\S]*?pbReleaseCanvas\(TRAY_STK_CACHE\[tk\]\)/.test(html), 'pb-memory-pressure releases TRAY_STK_CACHE and offscreen tray/theme canvases');
   assert.ok(/let outcome: DriveOutcome = autoreleasepool \{/.test(localSwift), 'PBLocal.drive isolates base64/JSON/disk write inside tight autoreleasepool');
   assert.ok(/let req: URLRequest = autoreleasepool \{[\s\S]*?r\.httpBody = b\.data\(using: \.utf8\)/.test(vcSwift), 'ViewController.handleLanHttpRequest scopes POST UTF-8 encoding inside autoreleasepool');
   assert.ok(/let sentBytes: Int = autoreleasepool \{[\s\S]*?fh\.readData\(ofLength: chunkSize\)/.test(shareSwift), 'LocalShareServer.sendFileResponse wraps per-chunk FileHandle reads in autoreleasepool');
+});
+
+test('booth.html: buildPrintCanvas caps landscape->portrait rotated intermediate canvas to sheet DPI and drawFitted frees step canvases', () => {
+  const a = html.indexOf('function buildPrintCanvas(key)');
+  const b = html.indexOf('function buildStripPages(key)', a);
+  assert.ok(a > 0 && b > a, 'buildPrintCanvas block found');
+
+  const created = [];
+  const preview = { width: 2700, height: 1800, _renderedForLayout: 'myframe', _renderedSession: 9 };
+  const doc = {
+    createElement: () => {
+      const cv = {
+        width: 0, height: 0, maxW: 0, maxH: 0,
+        getContext: () => ({ fillStyle: '', imageSmoothingEnabled: true, imageSmoothingQuality: '', fillRect() {}, drawImage() {}, translate() {}, rotate() {} })
+      };
+      const proxy = new Proxy(cv, {
+        set(t, p, v) {
+          t[p] = v;
+          if (p === 'width' && v > t.maxW) t.maxW = v;
+          if (p === 'height' && v > t.maxH) t.maxH = v;
+          return true;
+        }
+      });
+      created.push(proxy);
+      return proxy;
+    }
+  };
+  const buildPrintCanvas = new Function(
+    'plainResult', 'paperFor', 'canReusePreviewCanvas', 'currentLayout', 'previewCanvas', 'document',
+    'renderCompositeToCanvas', 'btPrintCanvas', 'pbReleaseCanvas', 'RECEIPT_W', 'layoutDef',
+    'helperOn', 'printPrefs', 'canonDpiFor', 'l8050DpiFor', 'l3210DpiFor', 'PRINT_DPI',
+    'sizedPhoto', 'isDyeSubPrinter', 'printerFor', 'stripTwoUp', 'drawFitted', 'drawPhotoOnSheet',
+    'var receiptPrintGrey = false, receiptPrint58 = false; ' + html.slice(a, b) + '; return buildPrintCanvas;'
+  )(
+    false, () => ({ w: 101.6, h: 152.4, receipt: false }), () => true, 'myframe', preview, doc,
+    () => {}, (s) => s, (cv) => { if (cv) { cv.width = 0; cv.height = 0; } },
+    576, () => ({ kind: 'frame' }), true, {}, () => 0, () => 0, () => 0, 300,
+    () => false, () => false, () => '', () => false, () => {}, () => {}
+  );
+
+  const page = buildPrintCanvas('4x6');
+  assert.equal(created.length, 2, 'allocates rotated intermediate canvas r and final sheet canvas c');
+  const rotCanvas = created[0];
+  assert.equal(rotCanvas.maxW, 1200, 'rotated intermediate width capped to target sheet 1200px (not 1800px)');
+  assert.equal(rotCanvas.maxH, 1800, 'rotated intermediate height capped to target sheet 1800px (not 2700px)');
+  assert.equal(rotCanvas.width, 0, 'rotated intermediate canvas released after drawing onto final sheet');
+  assert.equal(page.width, 1200);
+  assert.equal(page.height, 1800);
+  assert.equal(preview.width, 2700, 'previewCanvas stays intact');
+
+  // Verify drawFitted releases intermediate downscaling step canvases without touching caller img.
+  const dfA = html.indexOf('function drawFitted(ctx, img, x, y, w, h, mode)');
+  const dfB = html.indexOf('function canonDpiFor(', dfA);
+  assert.ok(dfA > 0 && dfB > dfA, 'drawFitted block found');
+  const steps = [];
+  let callerReleased = false;
+  const img = { width: 3200, height: 2400 };
+  const drawFitted = new Function(
+    'document', 'pbReleaseCanvas',
+    html.slice(dfA, dfB) + '; return drawFitted;'
+  )(
+    { createElement: () => { const c = { width: 0, height: 0, getContext: () => ({ drawImage() {} }) }; steps.push(c); return c; } },
+    (cv) => { if (cv === img) callerReleased = true; if (cv) { cv.width = 0; cv.height = 0; } }
+  );
+  drawFitted({ save() {}, beginPath() {}, rect() {}, clip() {}, drawImage() {}, restore() {} }, img, 0, 0, 400, 300, 'cover');
+  assert.ok(steps.length >= 2, 'downscaled in multiple steps (' + steps.length + ')');
+  assert.ok(steps.every((s) => s.width === 0 && s.height === 0), 'every intermediate downscale step canvas released');
+  assert.equal(callerReleased, false, 'caller img is never released by drawFitted');
+});
+
+test('booth.html: nativeCam handoff & self-heal prevent stuck web-camera fallback and release hidden bg/native canvases', () => {
+  assert.ok(/function nativeCamNeedsReopen\(deviceId\)/.test(html), 'nativeCamNeedsReopen helper defined');
+  assert.ok(/function camLiveWake\(\)[\s\S]{0,220}nativeCamNeedsReopen\(\)/.test(html), 'camLiveWake reopens nativeCam when active is false');
+  assert.ok(/async function startSession\([\s\S]{0,1200}needNativeWake[\s\S]{0,250}\|\| needNativeWake/.test(html), 'startSession wakes nativeCam if nativeCam.active dropped');
+  assert.ok(/if \(hadBuiltinNative\) \{\s*nativeCam\.active = false;\s*streamActive = false;[\s\S]*?syncNativeCamLayout\(\)/.test(html), 'scanLanStationQr clears streamActive and syncs native layout on pause');
+  assert.ok(/resumeAfterQr\(attempt \+ 1\)/.test(html), 'scanLanStationQr retries initCamera if AVFoundation release races');
+  assert.ok(/resumeAfterSpin\(attempt \+ 1\)/.test(html), 'pbSpinArmClosed retries initCamera if 360 Arm Cam release races');
+  assert.ok(/if \(nativeCam\.stageCanvas\) \{ nativeCam\.stageCanvas\.style\.display = 'none'; pbReleaseCanvas\(nativeCam\.stageCanvas\); \}/.test(html), 'syncNativeCamLayout releases stageCanvas when nativeCam inactive/bypassed');
+  assert.ok(/function stopBgLive\(\)[\s\S]{0,450}pbReleaseCanvas\(bgLive\.canvas\)/.test(html), 'stopBgLive releases bgLive.canvas when bgRep is off or tab hidden');
+  assert.ok(/window\.addEventListener\('pb-memory-pressure'[\s\S]*?pbReleaseCanvas\(bgLive\.canvas\)[\s\S]*?pbReleaseCanvas\(nativeCam\.stageCanvas\)/.test(html), 'pb-memory-pressure reclaims hidden bgLive and nativeCam canvases');
+  assert.ok(/captureShot #[\s\S]{0,260}bypassed:[\s\S]{0,120}bg:/.test(html), 'pbDiag captureShot logs bypassed and bg mode');
 });
 
 for (const { name, fn } of asyncQueue) {

@@ -82,6 +82,8 @@ contextBridge.exposeInMainWorld('pb4u', {
   roveTake: (name) => ipcRenderer.invoke('pb4u:roveTake', String(name || '')),
   roveStateSet: (st) => ipcRenderer.invoke('pb4u:roveStateSet', st || {}),
   roveCmdTake: () => ipcRenderer.invoke('pb4u:roveCmdTake'),
+  onRovePreviewReq: (fn) => { ipcRenderer.on('pb4u:rovePreviewReq', (e, req) => { try { fn(req); } catch (err) { /* ignore */ } }); },
+  rovePreviewRes: (reqId, result) => ipcRenderer.send('pb4u:rovePreviewRes', String(reqId || ''), result || { ok: false }),
   // Guests asking for a print
   news: () => ipcRenderer.invoke('pb4u:news'),
   // The operator tapped "Print photo" on an earlier photo in All photos: the booth prints it now.

@@ -225,10 +225,96 @@ await test('Concern 2: Photoman copies UI, atomic deskPrintBusy lock, and Show-o
   assert.equal(ctx.printedCopies, 2);
   assert.equal(sb.deskLast.printedCopies, 2);
 
-  // Immediate double-tap within 1.5s debounce is also blocked
+  // Immediate double-tap within debounce window is also blocked
   const p3 = await sb.deskPrintCtx(ctx, false);
-  assert.equal(p3, false, 'rapid post-finish double-tap within 1.5s debounced');
+  assert.equal(p3, false, 'rapid post-finish double-tap debounced');
   assert.equal(printCalls.length, 1);
+
+  // Print again after debounce works cleanly (e.g., second click on Print again (1))
+  sb.deskLastManualPrintAt = Date.now() - 2000;
+  sb.deskSetCopies(1);
+  const p4 = sb.deskPrintCtx(ctx, false);
+  assert.equal(printCalls.length, 2, 'Print again fires second print job cleanly');
+  releasePrint();
+  assert.equal(await p4, true);
+  assert.equal(ctx.printedCopies, 3);
+});
+
+await test('Concern 2b: Photoman Print again ignores guest sessionLimit, keeps concurrent upload/print safe, and never fails silently', async () => {
+  // CSS & limitReached visibility
+  assert.ok(/body\.desk-studio-open \.printing-note,\s*html\.pb-desk-standalone \.printing-note\s*\{\s*z-index:\s*9910;/.test(html), 'printing-note renders above #deskOverlay in both embedded and popped-out Photoman');
+  assert.ok(/if \(ppv\.key\) printPreviewOk\[ppv\.key\] = true;/.test(html), 'Print Preview confirm marks the captured Photoman template key');
+
+  // Verify printsLeft skips guest sessionLimit during Photoman context while keeping eventLimit
+  const fnPrintsLeft = extractFunction(html, 'function printsLeft(');
+  const limSb = {
+    Math, Infinity,
+    window: { _deskActiveCtx: null },
+    sessPrinted: 1,
+    printCount: { used: 2, left: 4 },
+    printLimits: () => ({ se: 1, ev: 6 })
+  };
+  vm.createContext(limSb);
+  vm.runInContext(fnPrintsLeft, limSb);
+  assert.equal(limSb.printsLeft(), 0, 'guest booth screen still enforces sessionLimit=1');
+  limSb.window._deskActiveCtx = { sessionNum: 405 };
+  assert.equal(limSb.printsLeft(), 4, 'operator Photoman Print again bypasses guest sessionLimit and keeps eventLimit=4');
+
+  // Verify ref-counted deskRunWithBoothCtx keeps concurrent upload + print from corrupting main-booth state or ctx.shots
+  const fnBack = extractFunction(html, 'function deskBoothLayoutBack(');
+  const fnApply = extractFunction(html, 'function deskApplyTemplate(');
+  const fnRun = extractFunction(html, 'async function deskRunWithBoothCtx(');
+  let setLayoutCalls = 0;
+  let releaseUpload, releasePrint;
+  const ctxSb = {
+    Math, Array, Promise,
+    window: { _deskActiveCtx: null },
+    state: 'idle',
+    currentLayout: 'strip',
+    setupLayout: 'myframe',
+    setupActiveFrameId: 'f_main',
+    activeFrameId: 'f_old',
+    shotCanvases: [null, null, null],
+    plainResult: null,
+    flipbookResult: null,
+    sessionNumber: 10,
+    soloPaper: null,
+    deskKeepFrame: undefined,
+    printSize: '4x6',
+    setLayout: () => { setLayoutCalls++; },
+    enterSoloLayout: () => { ctxSb.currentLayout = 'solo'; },
+    pmTplById: () => null,
+    frameById: () => null,
+    isReceiptPaper: () => false,
+    effectiveLayoutTier: () => 'photo',
+    printSettings: () => ['4x6'],
+    refreshPrintUI: () => { }
+  };
+  vm.createContext(ctxSb);
+  vm.runInContext([fnBack, fnApply, fnRun].join('\n'), ctxSb);
+
+  const shot1 = { width: 1200, height: 1800 };
+  const pmCtx = { tpl: 'match', original: null, shots: [shot1], sessionNum: 405 };
+  const upP = ctxSb.deskRunWithBoothCtx(pmCtx, () => new Promise((r) => { releaseUpload = () => r('uploaded'); }));
+  const prP = ctxSb.deskRunWithBoothCtx(pmCtx, () => new Promise((r) => {
+    assert.equal(ctxSb.state, 'result');
+    assert.equal(ctxSb.currentLayout, 'myframe');
+    assert.equal(ctxSb.activeFrameId, 'f_main');
+    assert.notEqual(ctxSb.shotCanvases, pmCtx.shots, 'uses shallow copy so external pbReleaseShotList cannot mutate ctx.shots');
+    releasePrint = () => r('printed');
+  }));
+  // Upload finishes FIRST while print is still in flight — state must stay active!
+  releaseUpload();
+  assert.equal(await upP, 'uploaded');
+  assert.equal(ctxSb.state, 'result', 'state stays result while print is still running');
+  assert.equal(ctxSb.window._deskActiveCtx, pmCtx, '_deskActiveCtx stays set until both finish');
+  releasePrint();
+  assert.equal(await prP, 'printed');
+  assert.equal(setLayoutCalls, 0, 'deskBoothLayoutBack never calls setLayout during Photoman context');
+  assert.equal(ctxSb.state, 'idle', 'main booth state cleanly restored after both finish');
+  assert.equal(ctxSb.shotCanvases.length, 3, 'main booth shotCanvases cleanly restored');
+  assert.equal(ctxSb.window._deskActiveCtx, null, '_deskActiveCtx cleared');
+  assert.equal(pmCtx.shots[0], shot1, 'ctx.shots preserved intact for Print again');
 });
 
 // ── 3. macOS + Epson L805 USB cable driverless detection & printing ──────────
@@ -273,13 +359,33 @@ await test('Concern 3: escprusb.mjs classifies Epson L805 / L8050 vs L120 / TM t
   assert.ok(latin.includes('setj') && latin.includes('sttp') && latin.includes('setn') && latin.includes('dsnd'), 'emits setj/sttp/setn/dsnd');
   assert.ok(latin.includes('endp') && latin.includes('endj'), 'emits endp/endj trailer');
 
-  // L8050 uses L8050 borderless geometry (38/11 -> 1516x2200) and media 0x34
+  // L8050 uses ESC/P-R2 RHV2 (setq[6]=0x03, seti[0]=0x01, setn=0x00, 16-row bsnd bands),
+  // L8050 borderless geometry (38/11 -> 1516x2200 at 360 dpi, 3032x4400 at 720 dpi), and media 0x34
   const l8050Job = encodeEscprJob({ bgra, width: w, height: h, widthMm: 101.6, heightMm: 152.4, borderless: true, isL8050: true });
   assert.equal(l8050Job.media, EPSON_ESCPR_MEDIA.EPSON_GLOSSY);
+  assert.equal(l8050Job.rhv2, true);
   assert.equal(l8050Job.geo.areaW, 1516);
   assert.equal(l8050Job.geo.areaH, 2200);
   assert.equal(l8050Job.geo.marginLeft, -38);
   assert.equal(l8050Job.geo.marginTop, -11);
+  const l8050Setq = l8050Job.data.indexOf('setq', 0, 'latin1');
+  assert.ok(l8050Setq > 0, 'L8050 contains setq');
+  assert.equal(l8050Job.data[l8050Setq + 10], 0x03, 'L8050 setq colorPlane byte 6 MUST be 0x03 (RHV2 bsnd)');
+  const l8050Seti = l8050Job.data.indexOf('seti', l8050Setq, 'latin1');
+  assert.equal(l8050Job.data[l8050Seti + 4], 0x01, 'L8050 seti[0] MUST be 0x01 for RHV2');
+  const l8050Setn = l8050Job.data.indexOf('setn', l8050Seti, 'latin1');
+  assert.equal(l8050Job.data[l8050Setn + 4], 0x00, 'L8050 setn MUST be 0x00 for RHV2');
+  const l8050Latin = l8050Job.data.toString('latin1');
+  assert.ok(l8050Latin.includes('bsnd') && !l8050Latin.includes('dsnd'), 'L8050 emits bsnd RHV2 bands (not dsnd)');
+
+  const l8050HiRes = encodeEscprJob({ bgra, width: w, height: h, widthMm: 101.6, heightMm: 152.4, borderless: true, quality: 'high720', isL8050: true });
+  assert.equal(l8050HiRes.geo.dpi, 720);
+  assert.equal(l8050HiRes.geo.areaW, 3032);
+  assert.equal(l8050HiRes.geo.areaH, 4400);
+  assert.equal(l8050HiRes.geo.marginLeft, -76);
+  assert.equal(l8050HiRes.geo.marginTop, -22);
+  const hiSetj = l8050HiRes.data.indexOf('setj', 0, 'latin1');
+  assert.equal(l8050HiRes.data[hiSetj + 4 + 20], 0x01, 'L8050 720 dpi sets setj resByte=0x01');
 
   // pickUsbRawInterface prefers bidirectional 7/1/2 with bulk IN+OUT over unidirectional 7/1/1 alt setting
   const pickedRaw = pickUsbRawInterface([
@@ -365,11 +471,70 @@ await test('Concern 3: installedAs no longer confuses Epson L805 with EPSON_L805
     assert.ok(usbDirect.has(label), 'L805 registered in usbDirect even with EPSON_L8050_Series installed');
     assert.equal(directTarget(label).kind, 'usb-escpr');
 
-    // Exercise usbEscprPrint over the mocked bulk pipe
+    // Exercise usbEscprPrint over the mocked bulk pipe (END4 raw bulk)
     const payload = Buffer.from('@EJL 1284.4\nFAKE_ESCPR_STREAM', 'latin1');
     const res = await usbEscprPrint(probed[0], [payload], { settleAfterMs: 0 });
     assert.equal(res.ok, true);
     assert.equal(Buffer.concat(written).toString('latin1'), payload.toString('latin1'));
+
+    // Exercise usbEscprPrint over IEEE-1284.4 CBT framing (D4 without END4, e.g. L8050 CBT mode)
+    const cbtTx = [];
+    const cbtRx = [];
+    const l8050CbtId = 'MFG:EPSON;CMD:ESCPL2,BDC,D4,D4PX,ESCPR2;MDL:L8050 Series;CLS:PRINTER;';
+    const cbtIdBuf = Buffer.concat([Buffer.from([0x00, l8050CbtId.length + 2]), Buffer.from(l8050CbtId, 'latin1')]);
+    const cbtDev = {
+      busNumber: 1,
+      deviceAddress: 10,
+      deviceDescriptor: { idVendor: EPSON_VENDOR_ID, idProduct: 0x0866, iProduct: 1, iManufacturer: 2 },
+      configDescriptor: mockDev.configDescriptor,
+      open() { },
+      close() { },
+      getStringDescriptor(idx, cb) { cb(null, idx === 1 ? 'L8050 Series' : 'EPSON'); },
+      controlTransfer(_bm, _req, _val, _idx, _len, cb) { cb(null, cbtIdBuf); },
+      interface() {
+        return {
+          isKernelDriverActive: () => false,
+          claim() { },
+          release(_close, cb) { cb(null); },
+          endpoints: [
+            {
+              transferType: 2, direction: 'out', timeout: 0,
+              transfer(buf, cb) {
+                const b = Buffer.from(buf);
+                cbtTx.push(b);
+                if (b.length >= 7 && b[0] === 0 && b[1] === 0) {
+                  if (b.length > 10 && b.subarray(5).toString('latin1').startsWith('@EJL 1284.4')) {
+                    cbtRx.push(Buffer.from([0, 0, 0, 8, 1, 0, 0xc5, 0x00]));
+                  } else if (b[6] === 0x00) {
+                    cbtRx.push(Buffer.from([0, 0, 0, 8, 1, 0, 0x80, 0x00]));
+                  } else if (b[6] === 0x09) {
+                    const svc = b.subarray(7).toString('latin1');
+                    cbtRx.push(Buffer.from([0, 0, 0, 9, 1, 0, 0x89, 0x00, svc === 'EPSON-CTRL' ? 0x02 : 0x40]));
+                  } else if (b[6] === 0x01) {
+                    cbtRx.push(Buffer.from([0, 0, 0, 16, 1, 0, 0x81, 0x00, b[7], b[8], 0x10, 0x00, 0x02, 0x00, 0x00, 0x04]));
+                  } else if (b[6] === 0x02) {
+                    cbtRx.push(Buffer.from([0, 0, 0, 10, 1, 0, 0x82, 0x00, b[7], b[8]]));
+                  }
+                }
+                cb(null);
+              }
+            },
+            {
+              transferType: 2, direction: 'in', timeout: 0,
+              transfer(_len, cb) { cb(null, cbtRx.length ? cbtRx.shift() : Buffer.alloc(0)); }
+            }
+          ]
+        };
+      }
+    };
+    setUsbBackend({ getDeviceList: () => [cbtDev] });
+    const probedCbt = await probeUsbPrinters({ platform: 'darwin', force: true });
+    assert.equal(probedCbt.length, 1);
+    const cbtRes = await usbEscprPrint(probedCbt[0], [payload], { settleAfterMs: 0 });
+    assert.equal(cbtRes.ok, true);
+    const dataPkts = cbtTx.filter((b) => b.length > 6 && b[0] === 0x40 && b[1] === 0x40);
+    assert.equal(dataPkts.length, 1, 'CBT wrapped ESC/P-R payload on EPSON-DATA socket 0x40');
+    assert.equal(dataPkts[0].subarray(6).toString('latin1'), payload.toString('latin1'), 'CBT data packet carries exact ESC/P-R bytes');
   } finally {
     setUsbBackend(null);
     initHelper({ workerPath: '', deferWarm: true, escprJob: null });
@@ -388,7 +553,8 @@ await test('Concern 4: popped-out Photoman syncs live printer switches from main
     const fnText = extractFunction(html, 'function ' + name + '(');
     assert.ok(fnText.includes('deskNotifyPrinterChanged'), name + ' calls deskNotifyPrinterChanged()');
   }
-  assert.ok(html.includes("m.type === 'printer-sync' && DESK_STANDALONE"), 'BroadcastChannel handles printer-sync in popped-out Photoman');
+  assert.ok(html.includes("else if (m.type === 'printer-sync')"), 'BroadcastChannel handles bidirectional printer-sync between Main Booth and popped-out Photoman');
+  assert.ok(html.includes("else if (m.type === 'prints-updated')"), 'BroadcastChannel syncs Photoman Prints tab across windows');
   assert.ok(html.includes("window.addEventListener('storage'"), 'popped-out Photoman listens to storage events for printer changes');
 
   // Run snapshot -> apply -> storage sync in sandbox simulating popped-out Photoman stuck on L805 while main booth switched to L8050
@@ -474,6 +640,318 @@ await test('Concern 4: popped-out Photoman syncs live printer switches from main
   sb.deskSyncPrinterStateFromStorage();
   assert.equal(sb.printerMap['4x6'], 'Canon SELPHY CP1500');
   assert.equal(sb.deskActivePrinterLabel().text, 'Canon SELPHY CP1500 · 4×6');
+});
+
+// ── 5. Roving Photoman Prints tab, built-in printer picker & 2x6/reprint sharpness ──
+await test('Concern 5: Roving Photoman Prints tab, built-in printer picker, bidirectional sync & 2x6/reprint sharpness', () => {
+  // 1. Prints tab HTML & CSS wiring
+  for (const id of [
+    'deskPrintsTabBtn', 'deskPrintsTabCnt', 'deskSecPrints', 'deskPrintsBadge',
+    'deskPrSize', 'deskPrPrinter', 'deskPrRefresh', 'deskPrStatus',
+    'deskPrSelBar', 'deskPrCopiesMinus', 'deskPrCopiesVal', 'deskPrCopiesPlus',
+    'deskPrReprintBtn', 'deskPrShowBoothBtn', 'deskPrLoadCardBtn',
+    'deskPrTplFilter', 'deskPrSearch', 'deskPrClearBtn', 'deskPrintsGrid'
+  ]) {
+    assert.ok(html.includes('id="' + id + '"'), 'Prints tab control #' + id + ' exists in built booth.html');
+  }
+  assert.ok(html.includes("'deskSecPrints'"), 'deskSetTab recognises deskSecPrints tab');
+  assert.ok(html.includes("deskPrReprintItem(") && html.includes("photoman: true"), 'Prints tab reprints through printSavedNow with photoman: true');
+  assert.ok(html.includes("tx.objectStore('queue').put(payload, 'prints')"), 'Prints tab persists to existing queue store without IDB version bump');
+
+  // 2. Sharpness & memory improvements verified in source
+  assert.ok(html.includes("Math.min(c.width, c.height) < 500 || Math.max(c.width, c.height) < 900"), 'pbPrintOutputSharpen supports 2x6 single strips (600x1800)');
+  assert.ok(html.includes("window._deskReprintSharpen"), 'pbPrintOutputSharpen + pnRun sharpen Photoman Prints tab reprints');
+  assert.ok(html.includes("pbSteppedDecodeBitmap(bmp, 760)"), 'deskPreviewShot uses stepped decode');
+  assert.ok(html.includes("pbSteppedDecodeBitmap(bmp, 960)"), 'deskRenderPreview Original mode uses stepped decode');
+  assert.ok(html.includes("pbSteppedDecodeBitmap(bmp, 1080)"), 'deskEdOpen Photo Editor uses stepped decode');
+  assert.ok(html.includes("it.printed ? 'Printed' : 'Framed'"), 'Queue thumbnail distinguishes Framed vs Printed');
+
+  // 3. Test pbPrintOutputSharpen on a 2x6 single strip (600x1800) AND on Photoman reprint flag
+  const sharpenSrc = extractFunction(photoQualitySrc, 'function pbSharpenPage(');
+  const targetSrc = extractFunction(html, 'function activePrintTargetName(');
+  const outSharpSrc = extractFunction(html, 'function pbPrintOutputSharpen(');
+  const isSelphySrc = extractFunction(html, 'function isSelphyName(');
+  const makeStrip = (w, h) => {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const v = x < w / 2 ? 90 : 160;
+        const i = (y * w + x) * 4;
+        data[i] = data[i + 1] = data[i + 2] = v;
+        data[i + 3] = 255;
+      }
+    }
+    return { width: w, height: h, _data: data, getContext: () => ({ getImageData: () => ({ data }), putImageData: () => { } }) };
+  };
+  const sharpSb = {
+    Math, String, Number, Float32Array, Uint8ClampedArray,
+    window: { _deskReprintSharpen: true },
+    printSize: '2x6',
+    isPhotomanSave: () => false, // reprint from Prints tab uses _deskReprintSharpen, not active desk ctx
+    isReceiptPaper: () => false,
+    printerFor: () => 'EPSON L8050 Series',
+    forcedPrinterName: () => '',
+    tabletPrinterName: () => ''
+  };
+  vm.createContext(sharpSb);
+  vm.runInContext([sharpenSrc, isSelphySrc, targetSrc, outSharpSrc].join('\n'), sharpSb);
+  const stripCv = makeStrip(600, 1800);
+  sharpSb.pbPrintOutputSharpen(stripCv);
+  assert.equal(stripCv._pbSharp, true, '2x6 Photoman reprint gets sharpened via _deskReprintSharpen');
+  assert.ok(stripCv._data[(900 * 600 + 299) * 4] < 90, 'strip dark edge sharpened');
+  assert.ok(stripCv._data[(900 * 600 + 300) * 4] > 160, 'strip bright edge sharpened');
+
+  // 4. Test deskPrintsRecord / MarkPrinted / UpdateQr / deskPrApplyPaperSize / deskPrApplyPrinter
+  const fnRec = extractFunction(html, 'function deskPrintsRecord(');
+  const fnFind = extractFunction(html, 'function deskPrintsFind(');
+  const fnMark = extractFunction(html, 'function deskPrintsMarkPrinted(');
+  const fnQr = extractFunction(html, 'function deskPrintsUpdateQr(');
+  const fnPaper = extractFunction(html, 'function deskPrApplyPaperSize(');
+  const fnPrinter = extractFunction(html, 'function deskPrApplyPrinter(');
+
+  const savedStore = new Map();
+  let notifiedCount = 0;
+  let savedMapCount = 0;
+  let routeVal = 'here';
+  let statusMsg = '';
+  const fakeSizeSel = { value: '4x6', options: [{ value: '4x6' }, { value: '2x6' }, { value: 'receipt80' }] };
+  const fakePrSel = { value: 'helper:EPSON L120 Series', options: [{ value: 'helper:EPSON L120 Series' }, { value: 'helper:EPSON L8050 Series' }, { value: 'station' }] };
+  const prSb = {
+    Date, Number, String, Array, Math, Object,
+    deskPrints: [],
+    deskPrSelId: '',
+    deskPrCfg: { sizePrinters: { '4x6': 'helper:EPSON L120 Series', '2x6': 'helper:EPSON L8050 Series' } },
+    printSize: '4x6',
+    soloPaper: null,
+    printerMap: { '4x6': 'EPSON L120 Series', 'strip:4x6': 'EPSON L120 Series' },
+    window: { _syncColorAdjToPrinter: () => { } },
+    localStorage: { setItem: (k, v) => savedStore.set(k, v) },
+    document: {
+      getElementById: (id) => (id === 'deskPrSize' ? fakeSizeSel : id === 'deskPrPrinter' ? fakePrSel : null)
+    },
+    paperFor: (k) => (['4x6', '2x6', 'receipt80'].includes(k) ? { name: k, receipt: k === 'receipt80' } : null),
+    printerKey: (k) => k,
+    savePrinterMap: () => { savedMapCount++; notifiedCount++; },
+    setPrintRoute: (r) => { routeVal = r; notifiedCount++; },
+    useStation: () => routeVal === 'station',
+    wifiSyncForSize: () => { },
+    refreshPrintUI: () => { },
+    refreshPrintSummary: () => { },
+    deskUpdatePrinterBadge: () => { },
+    deskNotifyPrinterChanged: () => { notifiedCount++; },
+    deskPrSetStatus: (m) => { statusMsg = m; },
+    deskPrSyncQuickStatus: () => { },
+    deskSchedulePreview: () => { },
+    deskResultThumbFrom: () => 'data:image/jpeg;base64,AAA',
+    deskTplLabel: () => 'Wedding 4R',
+    deskPrintsRender: () => { },
+    deskPrintsScheduleSave: () => { },
+    pbReleaseCanvas: () => { }
+  };
+  vm.createContext(prSb);
+  vm.runInContext([fnRec, fnFind, fnMark, fnQr, fnPaper, fnPrinter].join('\n'), prSb);
+
+  // Record a made print, mark printed, update QR
+  const ctx = { sessionNum: 405, tpl: 'pm:wed1', tplLabel: 'Wedding 4R', isOriginal: false, itemIds: [11], qrUrl: '', printedCopies: 0 };
+  prSb.deskPrintsRecord(ctx, { width: 1200, height: 1800, toBlob: (cb) => cb({ size: 50000 }) }, false);
+  assert.equal(prSb.deskPrints.length, 1);
+  assert.equal(prSb.deskPrints[0].sessionNum, 405);
+  assert.equal(prSb.deskPrints[0].tplLabel, 'Wedding 4R');
+  assert.ok(prSb.deskPrints[0].blob, 'stores composed hi-res blob for crisp reprints');
+  prSb.deskPrintsMarkPrinted(ctx.printId, 2);
+  assert.equal(prSb.deskPrints[0].printedCopies, 2);
+  prSb.deskPrintsUpdateQr(ctx.printId, 'https://example.com/q/405');
+  assert.equal(prSb.deskPrints[0].qrUrl, 'https://example.com/q/405');
+
+  // Switch printer inside Photoman Prints tab -> updates printerMap (4x6 + strip:4x6) & notifies main booth
+  prSb.deskPrApplyPrinter('helper:EPSON L8050 Series');
+  assert.equal(prSb.printerMap['4x6'], 'EPSON L8050 Series');
+  assert.equal(prSb.printerMap['strip:4x6'], 'EPSON L8050 Series', 'keeps strip sibling synced when switching printer');
+  assert.equal(prSb.deskPrCfg.sizePrinters['4x6'], 'helper:EPSON L8050 Series');
+  assert.ok(savedMapCount >= 1 && notifiedCount >= 1, 'persists and broadcasts printer switch');
+  assert.ok(statusMsg.includes('EPSON L8050 Series'), 'updates status banner');
+
+  // Switch paper size inside Photoman Prints tab -> updates printSize, localStorage & printer dropdown
+  prSb.deskPrApplyPaperSize('2x6');
+  assert.equal(prSb.printSize, '2x6');
+  assert.equal(savedStore.get('pb_print_paper'), '2x6');
+  assert.equal(fakePrSel.value, 'helper:EPSON L8050 Series', 'selects printer mapped to 2x6');
+
+  // Switch to Online Print Station and back to local helper
+  prSb.deskPrApplyPrinter('station');
+  assert.equal(routeVal, 'station');
+  prSb.deskPrApplyPrinter('helper:EPSON L120 Series');
+  assert.equal(routeVal, 'here', 'returns from station route to local printer cleanly');
+});
+
+// ── 6. View First & Framing Adjuster (Desktop Photoman + Roving Phone Remote) ──
+await test('Concern 6: Desktop Photoman & Roving Phone View-First modal, zoom/pan crops, and preview RPC wiring', () => {
+  for (const id of [
+    'deskViewBtn', 'deskViewFirstChk', 'deskViewOverlay', 'deskViewCanvas',
+    'deskViewSpotHl', 'deskViewSpotsBox', 'deskViewSpots', 'deskViewSwapBtn',
+    'deskViewZoomOut', 'deskViewZoomRange', 'deskViewZoomIn', 'deskViewZoomVal',
+    'deskViewUp', 'deskViewLeft', 'deskViewResetBtn', 'deskViewRight', 'deskViewDown',
+    'deskViewResetAllBtn', 'deskViewFirstModalChk', 'deskViewCancel', 'deskViewCancel2', 'deskViewConfirm'
+  ]) {
+    assert.ok(html.includes('id="' + id + '"'), 'Desktop View & Adjust control #' + id + ' exists in built booth.html');
+  }
+  assert.ok(html.includes('outCv._recordSlots = true'), 'View & Adjust / Rove Preview captures exact slot boxes');
+  assert.ok(html.includes('window.pb4u.onRovePreviewReq'), 'booth.html registers Roving live preview IPC handler');
+  assert.ok(html.includes('deskApplyCropToOriginal'), 'Original prints apply zoom/pan crops cleanly');
+
+  const preloadSrc = readFileSync(join(ROOT, 'desktop', 'preload.cjs'), 'utf8');
+  const mainSrc = readFileSync(join(ROOT, 'desktop', 'main.mjs'), 'utf8');
+  assert.ok(preloadSrc.includes('onRovePreviewReq') && preloadSrc.includes('rovePreviewRes'), 'preload.cjs exposes Roving preview IPC');
+  assert.ok(mainSrc.includes('setRovePreviewHandler') && mainSrc.includes('pb4u:rovePreviewRes'), 'main.mjs wires Roving preview handler to Booth/Photoman windows');
+
+  // Execute deskCleanCrop & deskCropsForPicks in VM sandbox
+  const fnClean = extractFunction(html, 'function deskCleanCrop(');
+  const fnMap = extractFunction(html, 'function deskCropsForPicks(');
+  const sb = { Math, Number, String, Array };
+  vm.createContext(sb);
+  vm.runInContext([fnClean, fnMap].join('\n'), sb);
+
+  assert.equal(sb.deskCleanCrop({ zoom: 1, panX: 0, panY: 0 }), null, 'identity crop returns null');
+  assert.deepEqual({ ...sb.deskCleanCrop({ zoom: 5, panX: -2.5, panY: 1.8 }) }, { zoom: 3, panX: -1, panY: 1 }, 'clamps zoom 1..3 and pan -1..1');
+  assert.deepEqual({ ...sb.deskCleanCrop({ zoom: 1.456, panX: 0.254, panY: -0.333 }) }, { zoom: 1.46, panX: 0.25, panY: -0.33 });
+
+  const picks = [
+    { id: 10, crop: { zoom: 1.5, panX: 0.3, panY: -0.2 } },
+    { id: 20, crop: null }
+  ];
+  // 3 spots with 2 picks: spot 0 uses pick 10, spots 1 & 2 use pick 20 (with override for 20)
+  const mapped = sb.deskCropsForPicks(picks, 3, { '20': { zoom: 1.25, panX: -0.4, panY: 0 } });
+  assert.deepEqual({ ...mapped[0] }, { zoom: 1.5, panX: 0.3, panY: -0.2 });
+  assert.deepEqual({ ...mapped[1] }, { zoom: 1.25, panX: -0.4, panY: 0 });
+  assert.deepEqual({ ...mapped[2] }, { zoom: 1.25, panX: -0.4, panY: 0 });
+});
+
+// ── 7. Roving Photoman Auto-Look Chip Visibility & Edit Photo Auto-Apply ────
+await test('Concern 7: Auto look pill obeys [hidden], Edit photo surfaces auto-apply toggle + Apply + auto new button', () => {
+  assert.ok(/\.desk-qbar-pill\[hidden\]\s*\{\s*display:\s*none;?\s*\}/.test(html), '.desk-qbar-pill[hidden] hides #deskQueueLookChip when inactive');
+
+  const edStart = html.indexOf('id="deskEdOverlay"');
+  const advStart = html.indexOf('id="deskEdAdvPanel"', edStart);
+  const autoWrapIdx = html.indexOf('id="deskEdAutoWrap"', edStart);
+  const autoChkIdx = html.indexOf('id="deskEdAutoDefault"', edStart);
+  const applyAutoIdx = html.indexOf('id="deskEdApplyAuto"', edStart);
+  assert.ok(edStart > 0 && advStart > edStart, 'Edit photo modal and Advanced panel exist');
+  assert.ok(autoWrapIdx > edStart && autoWrapIdx < advStart, 'Auto-apply checkbox sits outside Advanced options on main Edit photo panel');
+  assert.ok(autoChkIdx > autoWrapIdx && autoChkIdx < advStart, 'deskEdAutoDefault input sits inside deskEdAutoWrap before Advanced panel');
+  assert.ok(applyAutoIdx > advStart, 'Apply + auto new button (#deskEdApplyAuto) exists in Edit photo footer');
+
+  // Exercise auto-look state, chip text/hidden state, Apply + auto new, and deskAdd in VM
+  const fnClean = extractFunction(html, 'function deskAdjClean(');
+  const fnSyncChip = extractFunction(html, 'function deskSyncLookChip(');
+  const fnSyncFromRemote = extractFunction(html, 'function deskApplyDefaultAdjFromSync(');
+  const fnSaveDefault = extractFunction(html, 'function deskSaveDefaultAdj(');
+  const fnAdd = extractFunction(html, 'function deskAdd(');
+  const fnFormat = extractFunction(html, 'function deskEdFormatVal(');
+  const fnEdSync = extractFunction(html, 'function deskEdSync(');
+  const fnEdApply = extractFunction(html, 'function deskEdApply(');
+
+  const ls = new Map();
+  const makeEl = () => ({
+    hidden: false, checked: false, disabled: false, value: '', textContent: '',
+    children: [], attrs: {},
+    _classes: new Set(),
+    classList: {
+      toggle(c, f) { if (f) this._owner._classes.add(c); else this._owner._classes.delete(c); },
+      contains(c) { return this._owner._classes.has(c); }
+    },
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+  });
+  const els = new Map();
+  const getEl = (id) => {
+    if (!els.has(id)) {
+      const e = makeEl();
+      e.classList._owner = e;
+      els.set(id, e);
+    }
+    return els.get(id);
+  };
+  getEl('deskQueueLookChip').hidden = true;
+  getEl('deskEdAdvPanel').hidden = true;
+
+  const broadcasts = [];
+  const toasts = [];
+  const sb = {
+    Math, Number, String, Array, Object, JSON, Date,
+    DESK_ALL_ADJ_KEYS: [
+      ['b', 'Exposure', -60, 60], ['c', 'Contrast', -50, 50], ['n', 'Noise', 0, 100],
+      ['w', 'Warmth', -50, 50], ['s', 'Colour', -100, 60],
+      ['sh', 'Shadows', -40, 100], ['hi', 'Highlights', -100, 40], ['cn', 'Chroma', 0, 100], ['sp', 'Crispness', 0, 100]
+    ],
+    DESK_ADV_KEYS: [['sh', 'Shadows'], ['hi', 'Highlights'], ['cn', 'Chroma'], ['sp', 'Crispness']],
+    DESK_ADJ_PRESETS: [['Original', {}], ['Crisp', { c: 16, s: 24 }]],
+    DESK_ADV_PRESETS: [],
+    DESK_DEFAULT_ADJ_KEY: 'pb_desk_default_adj_v1',
+    deskDefaultAdj: null,
+    deskSeq: 0,
+    deskQueue: [],
+    deskEd: { it: null, adj: {}, base: null, raf: 0, hold: false },
+    deskEdPre: null,
+    deskEdAdvPre: null,
+    deskEdAdvPanel: getEl('deskEdAdvPanel'),
+    deskEdAdvToggle: getEl('deskEdAdvToggle'),
+    deskEdAdvBadge: getEl('deskEdAdvBadge'),
+    deskEdAutoDefault: getEl('deskEdAutoDefault'),
+    localStorage: {
+      getItem: (k) => ls.has(k) ? ls.get(k) : null,
+      setItem: (k, v) => ls.set(k, String(v)),
+      removeItem: (k) => ls.delete(k)
+    },
+    document: { getElementById: getEl },
+    deskBroadcast: (m) => broadcasts.push(m),
+    showToast: (m) => toasts.push(m),
+    deskEdClose: () => {},
+    deskRender: () => {},
+    deskSchedulePreview: () => {},
+    deskScheduleIdbSave: () => {},
+    deskThumb: () => {},
+    deskAutoSoon: () => {}
+  };
+  vm.createContext(sb);
+  vm.runInContext([fnClean, fnSyncChip, fnSyncFromRemote, fnSaveDefault, fnAdd, fnFormat, fnEdSync, fnEdApply].join('\n'), sb);
+
+  // 1) Inactive -> look chip stays hidden
+  sb.deskSyncLookChip();
+  assert.equal(getEl('deskQueueLookChip').hidden, true, 'inactive auto look keeps chip hidden');
+
+  // 2) Editing one photo with Original -> Apply + auto new button disabled
+  const item1 = { id: 1, blob: {}, name: 'shot1.jpg', used: false, printed: false, adj: null, crop: null };
+  sb.deskQueue.push(item1);
+  sb.deskEd.it = item1;
+  sb.deskEd.adj = {};
+  sb.deskEdSync();
+  assert.equal(getEl('deskEdApplyAuto').disabled, true, 'Apply + auto new disabled when no edit active');
+
+  // 3) Pick Crisp and simulate clicking Apply + auto new -> applies to shot1 + enables auto for new incoming photos
+  sb.deskEd.adj = { c: 16, s: 24 };
+  sb.deskEdSync();
+  assert.equal(getEl('deskEdApplyAuto').disabled, false, 'Apply + auto new enabled once edit has adjustments');
+  sb.deskEdAutoDefault.checked = true;
+  sb.deskEdSync();
+  assert.equal(getEl('deskEdAutoWrap').classList.contains('is-on'), true, 'deskEdAutoWrap highlights when checked');
+  sb.deskEdApply(false);
+
+  assert.deepEqual({ ...item1.adj }, { c: 16, s: 24 }, 'selected photo gets Crisp edit');
+  assert.deepEqual({ ...sb.deskDefaultAdj }, { c: 16, s: 24 }, 'deskDefaultAdj saved for incoming photos');
+  assert.equal(ls.get('pb_desk_default_adj_v1'), JSON.stringify({ c: 16, s: 24 }));
+  assert.equal(getEl('deskQueueLookChip').hidden, false, 'Auto look chip shown when active');
+  assert.equal(getEl('deskQueueLookChip').textContent, '🎨 Auto look: Crisp ×');
+  assert.ok(broadcasts.some((b) => b.type === 'desk-default-adj' && b.adj && b.adj.c === 16), 'broadcasts default look across windows');
+
+  // 4) Newly queued photo automatically gets Crisp
+  sb.deskAdd({}, 'shot2.jpg', false);
+  assert.equal(sb.deskQueue.length, 2);
+  assert.deepEqual({ ...sb.deskQueue[1].adj }, { c: 16, s: 24 }, 'newly queued photo inherits auto look');
+
+  // 5) Clearing auto look hides chip and leaves subsequent arrivals unedited
+  sb.deskSaveDefaultAdj(null);
+  assert.equal(getEl('deskQueueLookChip').hidden, true, 'chip hidden after clearing auto look');
+  sb.deskAdd({}, 'shot3.jpg', false);
+  assert.equal(sb.deskQueue[2].adj, null, 'subsequent photo arrives unedited after clearing auto look');
 });
 
 console.log('\n' + passed + ' test groups passed');

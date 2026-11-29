@@ -23,7 +23,7 @@ try {
   const script = /<script>\s*var T=([\s\S]*)<\/script>/.exec(html);
   assert(script, 'the page script is there');
   assert.doesNotThrow(() => new Function('var T=' + script[1]), 'the page script is valid JavaScript');
-  for (const id of ['laySel', 'favBar', 'favBtn', 'fillSel', 'orientChk', 'autoChk', 'qfBar', 'qGrid', 'makeBtn', 'origBtn', 'resCard', 'resPrintBtn', 'resNextBtn']) assert(html.includes('id="' + id + '"'), 'page has #' + id);
+  for (const id of ['laySel', 'favBar', 'favBtn', 'fillSel', 'orientChk', 'autoChk', 'qfBar', 'qGrid', 'viewFirstChk', 'viewBtn', 'makeBtn', 'origBtn', 'pvModal', 'pvWrap', 'pvImg', 'pvZoomOut', 'pvZoomRange', 'pvZoomIn', 'pvLeft', 'pvRight', 'pvUp', 'pvDown', 'pvReset', 'pvCancel', 'pvConfirm', 'resCard', 'resPrintBtn', 'resNextBtn']) assert(html.includes('id="' + id + '"'), 'page has #' + id);
   assert(html.includes('object-fit:contain'), 'phone queue thumbnails are uncropped so portrait vs landscape is visible');
   assert(html.includes('since'), 'the page asks only for what changed');
   console.log('PASS: phone page served and its script parses');
@@ -94,6 +94,40 @@ try {
   assert.equal((await j(T + '/rove-cmd?do=clear')).status, 405, 'a command must be a POST');
   assert.deepEqual(P.roveCmdTake(), [], 'refused commands were not queued');
   console.log('PASS: phone commands reach the desk once, and bad ones are refused');
+
+  // 5b. Live View & Adjust preview RPC (/rove-preview) + crops on do=make
+  const noHandler = await j(T + '/rove-preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: [7] }) });
+  assert.equal(noHandler.status, 503, 'returns 503 when preview handler is not registered');
+  assert.equal((await j(pageUrl.replace(/\/send\/[^/]+/, '/send/nope123456').replace(/\/photos$/, '/rove-preview'), { method: 'POST', body: '{}' })).status, 404, 'wrong token refused on /rove-preview');
+  let gotPayload = null;
+  P.setRovePreviewHandler(async (payload) => {
+    gotPayload = payload;
+    return { ok: true, image: THUMB, label: 'Two-photo 4R', spots: 2, slotBoxes: [{ spot: 0, pickIdx: 0, itemId: 7, x: 0.1, y: 0.1, w: 0.8, h: 0.4, rot: 0 }] };
+  });
+  try {
+    const badPv = await j(T + '/rove-preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: [] }) });
+    assert.equal(badPv.status, 400, 'preview with empty ids refused');
+    const pvRes = await j(T + '/rove-preview', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ids: [7, 6], original: false, layoutMode: 'pm:wed1', crops: { '7': { zoom: 4.5, panX: -1.8, panY: 0.25 }, '6': { zoom: 1, panX: 0, panY: 0 } } })
+    });
+    assert.equal(pvRes.status, 200);
+    assert.equal(pvRes.body && pvRes.body.ok, true);
+    assert.equal(pvRes.body.image, THUMB);
+    assert.deepEqual(gotPayload.ids, [7, 6]);
+    assert.equal(gotPayload.layoutMode, 'pm:wed1');
+    assert.deepEqual(gotPayload.crops, { '7': { zoom: 3, panX: -1, panY: 0.25 } }, 'clamps zoom/pan and omits default identity crop');
+  } finally {
+    P.setRovePreviewHandler(null);
+  }
+  const cropsParam = encodeURIComponent(JSON.stringify({ '7': { zoom: 1.5, panX: 0.3, panY: -0.2 }, '6': { zoom: 1, panX: 0, panY: 0 } }));
+  assert.equal((await post('do=make&ids=7,6&crops=' + cropsParam)).body.ok, true);
+  const cropCmds = P.roveCmdTake();
+  assert.equal(cropCmds.length, 1);
+  assert.deepEqual(cropCmds[0].ids, [7, 6]);
+  assert.deepEqual(cropCmds[0].crops, { '7': { zoom: 1.5, panX: 0.3, panY: -0.2 } }, 'do=make preserves sanitized crops');
+  console.log('PASS: Roving /rove-preview RPC and zoom/pan crops on do=make work cleanly');
 
   // 6. Roving upload dedup on reconnect retry (X-Rove-Id) + offline web queues
   const jpg = Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0xFF, 0xD9]);

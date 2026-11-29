@@ -18,7 +18,7 @@ import { initServer, setBoothHtml, syncRecord, handleApi, boothPage } from './li
 import { initSetupSync, handleSetupRequest, syncAllNow } from './lib/setup-sync.mjs';
 import { allowBoothRequest } from './lib/netguard.mjs';
 import { createLanHandler, newPin, validPin } from './lib/lan.mjs';
-import { initPhotos, setLanHandler, driveRequest, startShareServer, stopShareServer, shareBase, lanAddress, sharePortNow, photosRoot, setPhotosRoot, folderPathOf, setSpinDir, spinDirNow, spinEditedDir, spinSendUrl, spinPreviewBase, spinList, spinShare, spinSaveVideo, spinConnectInfo, spinLookOfferSet, spinSendCfgSet, spinClipsSet, spinSendTake, spinArmStateNow, spinArmCmdPush, spinLookPicksTake, spinStatsFor, setWallCue, roveDirNow, roveSendUrl, rovePreviewBase, roveList, roveTake, roveStateSet, roveCmdTake, setGuestPrint, setGuestView, printReqList, printReqDone, printReqRead, printNowTake, printNowDone, setPrintNowConfig, studioFolders, studioList, studioRead, setExternalWifi, getHotspotTrafficState } from './lib/photos.mjs';
+import { initPhotos, setLanHandler, driveRequest, startShareServer, stopShareServer, shareBase, lanAddress, sharePortNow, photosRoot, setPhotosRoot, folderPathOf, setSpinDir, spinDirNow, spinEditedDir, spinSendUrl, spinPreviewBase, spinList, spinShare, spinSaveVideo, spinConnectInfo, spinLookOfferSet, spinSendCfgSet, spinClipsSet, spinSendTake, spinArmStateNow, spinArmCmdPush, spinLookPicksTake, spinStatsFor, setWallCue, roveDirNow, roveSendUrl, rovePreviewBase, roveList, roveTake, roveStateSet, roveCmdTake, setRovePreviewHandler, setGuestPrint, setGuestView, printReqList, printReqDone, printReqRead, printNowTake, printNowDone, setPrintNowConfig, studioFolders, studioList, studioRead, setExternalWifi, getHotspotTrafficState } from './lib/photos.mjs';
 import { initBridge, getBridgeInfo, renewBridgeToken, pushBridgeState, sendBridgeEvent, sendCamCommand } from './lib/guest-bridge.mjs';
 import { initLanStation, getLanStationInfo, rotateLanStationPin, setStationPrinterFilter, setStationTestSizes, setStationMode, getPendingStationJobPages, approvePendingStationJob, dismissPendingStationJob, printAllPendingStationJobs, dismissAllPendingStationJobs, buildStationTestJob, recordStationJob } from './lib/lan-print-station.mjs';
 import { initHelper, handleHelper, stopHelper } from './lib/helper.mjs';
@@ -787,6 +787,30 @@ function wireIpc() {
   ipcMain.handle('pb4u:roveTake', (e, name) => roveTake(name));
   ipcMain.handle('pb4u:roveStateSet', (e, st) => { try { return roveStateSet(st); } catch { return false; } });
   ipcMain.handle('pb4u:roveCmdTake', () => { try { return roveCmdTake(); } catch { return []; } });
+  const pendingRovePreviews = new Map();
+  let rovePreviewSeq = 0;
+  ipcMain.on('pb4u:rovePreviewRes', (e, reqId, result) => {
+    const p = pendingRovePreviews.get(String(reqId || ''));
+    if (!p) return;
+    clearTimeout(p.t);
+    pendingRovePreviews.delete(String(reqId || ''));
+    p.res(result || { ok: false, error: 'Empty preview response' });
+  });
+  setRovePreviewHandler((payload) => new Promise((resolve) => {
+    const targets = [];
+    if (photomanWin && !photomanWin.isDestroyed()) targets.push(photomanWin);
+    if (win && !win.isDestroyed()) targets.push(win);
+    if (!targets.length) return resolve({ ok: false, error: 'Booth window not ready' });
+    const reqId = 'rp_' + (++rovePreviewSeq) + '_' + Date.now();
+    const t = setTimeout(() => {
+      pendingRovePreviews.delete(reqId);
+      resolve({ ok: false, error: 'Preview timed out — keep the booth app open.' });
+    }, 6000);
+    pendingRovePreviews.set(reqId, { res: resolve, t });
+    for (const w of targets) {
+      try { w.webContents.send('pb4u:rovePreviewReq', { reqId, payload }); } catch { /* ignore */ }
+    }
+  }));
   // Guests asking for a print from their phone: switched on from the booth's Print settings; requests wait here
   ipcMain.handle('pb4u:printNowTake', () => printNowTake());
   ipcMain.handle('pb4u:printNowDone', (e, id, ok, msg) => printNowDone(id, !!ok, msg));
@@ -809,7 +833,21 @@ function wireIpc() {
   ipcMain.handle('pb4u:spinScan', () => spinList());
   ipcMain.handle('pb4u:spinShare', (e, name, folderKey, subfolder, outName, look) => spinShare(name, folderKey, subfolder, outName, look));
   // Editing (ffmpeg): environment, one job per clip, progress, cancel, the music file, the overlay picture
-  ipcMain.handle('pb4u:spinEnv', async () => ({ ffmpeg: await SPIN.hasFfmpeg(), gpu: !!(await SPIN.findHwEncoder()), music: settings.spinMusic ? basename(settings.spinMusic) : '', musicList: musicLib().map((p) => basename(p)), stingerList: stingerLib().map((p) => basename(p)) }));
+  ipcMain.handle('pb4u:spinEnv', async () => {
+    const ffmpeg = await SPIN.hasFfmpeg();
+    const diag = ffmpeg ? null : SPIN.ffmpegDiag();
+    if (!ffmpeg) writeCamLogAsync('[spin] ffmpeg unavailable (' + process.platform + '/' + process.arch + '): ' + ((diag && diag.error) || 'not found'));
+    return {
+      ffmpeg,
+      ffmpegError: diag && diag.error ? diag.error : '',
+      arch: process.arch,
+      platform: process.platform,
+      gpu: ffmpeg ? !!(await SPIN.findHwEncoder()) : false,
+      music: settings.spinMusic ? basename(settings.spinMusic) : '',
+      musicList: musicLib().map((p) => basename(p)),
+      stingerList: stingerLib().map((p) => basename(p))
+    };
+  });
   // More tracks than the one default: a look can use its own song. The page only ever names a track; the file is found here in the list.
   const musicLib = () => (Array.isArray(settings.spinMusicLib) ? settings.spinMusicLib : []).filter((p) => typeof p === 'string' && existsSync(p));
   // The same for short branded clips that open or close a look's video (stingers).

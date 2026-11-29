@@ -49,7 +49,6 @@ jobs:
         if: matrix.os == 'windows-latest'
         shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
           PB4U_REQUIRE_FFMPEG: '1'
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -57,12 +56,11 @@ jobs:
           set -euo pipefail
           npm install --no-save ffmpeg-static
           node scripts/prepare.mjs
-          ./build/ffmpeg/ffmpeg.exe -version | head -n 1
+          ./build/ffmpeg/ffmpeg.exe -version | awk 'NR==1{print}'
           npx electron-builder --win --publish never
       - name: Build Mac installers (Apple Silicon + Intel, each with native ffmpeg)
         if: matrix.os == 'macos-latest'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
           PB4U_REQUIRE_FFMPEG: '1'
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -73,9 +71,9 @@ jobs:
           echo "=== Building macOS arm64 (Apple Silicon) ==="
           npm_config_arch=arm64 PB4U_TARGET_ARCH=arm64 node scripts/prepare.mjs
           file build/ffmpeg/ffmpeg | grep -q 'arm64'
-          ./build/ffmpeg/ffmpeg -version | head -n 1
+          ./build/ffmpeg/ffmpeg -version | awk 'NR==1{print}'
           npx electron-builder --mac dmg --arm64 --publish never
-          ARM_APP=$(find dist/mac-arm64 -maxdepth 2 -name 'photobooth4u.app' | head -n 1)
+          ARM_APP=$(find dist/mac-arm64 -maxdepth 2 -name 'photobooth4u.app' | awk 'NR==1{print}')
           file "$ARM_APP/Contents/Resources/app.asar.unpacked/build/ffmpeg/ffmpeg" | grep -q 'arm64'
 
           echo "=== Building macOS x64 (Intel) ==="
@@ -85,7 +83,7 @@ jobs:
           file build/ffmpeg/ffmpeg | grep -q 'x86_64'
           npx electron-builder --mac dmg --x64 --publish never
           X64_DIR=$([ -d dist/mac-x64 ] && echo dist/mac-x64 || echo dist/mac)
-          X64_APP=$(find "$X64_DIR" -maxdepth 2 -name 'photobooth4u.app' | head -n 1)
+          X64_APP=$(find "$X64_DIR" -maxdepth 2 -name 'photobooth4u.app' | awk 'NR==1{print}')
           file "$X64_APP/Contents/Resources/app.asar.unpacked/build/ffmpeg/ffmpeg" | grep -q 'x86_64'
 
           echo "=== Verifying both Mac DMGs ==="

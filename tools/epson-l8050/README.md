@@ -98,3 +98,13 @@ Thin-line pages (`-Pattern hlines`) landed where `row = areaH/2 + (page row - 21
 right and the 0.78 mm strip at the bottom are outside it. `desktop/lib/helper.mjs` (`WIN_EPSON_L8050_EXPANSION`, `$l8050Mode`) reads the two bytes
 (only when the layout matches), draws the picture for the setting, and warns on Retain Size. `desktop/test/test-win-l8050.mjs` ties the numbers to the jobs.
 The horizontal part could not be read from the band data (blank bands are not sent, but a band's columns are not decoded), it follows from the same enlargement.
+
+## Real hardware result: Android USB (2026-11-29)
+
+A client's Android tablet with an Epson L8050 over USB (VID 04b8 **PID 0x1331**, Device ID `CMD:ESCPL2,BDC,D4,D4PX,ESCPR7,END4,GENEP`, interface `#0 7/1/2` + `#1 255/170/1`, no IPP-over-USB) **printed on Android 1.2.41**.
+
+* 1.2.41 sends the plain RGB `dsnd` job (`rhv2` is off by default; `{"rhv2":true}` opts in). The ESC/P-R2 RHV2 (`bsnd`) job of 1.2.37-1.2.39 stalled on this unit (app error after ~3 min), so it stays opt-in until proven on hardware.
+* `END4` in the Device ID means plain bulk USB; the CBT handshake is not used for this unit.
+* PID `0x1331` is in `EpsonLModels.MODELS` (the old `0x0866` came from the Windows INF and was never seen on a real printer).
+* Earlier rainbow bands came from the 4-ink L3210 raster being sent to this 6-ink printer (fixed 2026-11-24). A full-A4 layout later left the printer misbehaving; cause not established.
+* Still unverified on hardware: 2x6 strips on a 4x6 sheet, 720 dpi, A4. The USB & IPP report (1.2.41) shows printer port status and the last USB print attempts with failure reasons.

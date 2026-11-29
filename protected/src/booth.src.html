@@ -50575,6 +50575,20 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (helper && !helper.ok && helper.checked && (Date.now() - helper.checked) < 30000) return;
           checkHelper(true);
         }, 10000);
+        // Proactively warm & reconnect Laptop Print Station right after app reopen or foreground resume
+        // so the first print after restarting the app never stalls on a cold/stale helper state.
+        let lastLanWakeAt = 0;
+        const warmLanStation = () => {
+          if (!lanStationActive() || document.hidden || _checkHelperInFlight || _lanScanRunning) return;
+          const now = Date.now();
+          if (now - lastLanWakeAt < 2000) return;
+          if (helper && helper.ok && helper.checked && (now - helper.checked) < 15000) return;
+          lastLanWakeAt = now;
+          checkHelper(true).catch(() => { });
+        };
+        if (lanStationActive()) setTimeout(warmLanStation, 600);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(warmLanStation, 400); });
+        window.addEventListener('pb-app-resume', () => { setTimeout(warmLanStation, 400); });
       })();
       // The printers come from the Print Helper, so they're picked, not typed.
       const printerSelect = document.getElementById('printerSelect');
@@ -52212,10 +52226,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             await new Promise(r => setTimeout(r, 1500));
             h = await checkHelper(true);
           }
-        } else if (lanStationActive() && h.ok && !allowQueueNoPrinter && !(h.printers || []).includes(name)) {
-          // Laptop IS reachable over Wi-Fi/hotspot, but printer wasn't in the cached list yet: try once quickly.
-          await new Promise(r => setTimeout(r, 800));
-          h = await checkHelper(true);
+        } else if (lanStationActive() && (!h.ok || (!allowQueueNoPrinter && !(h.printers || []).includes(name)))) {
+          // After cold app reopen or iOS Local Network wake, the first Wi-Fi/hotspot probe can fail or miss printers:
+          // retry up to 2 times quickly before giving up so prints succeed right after reopening the app.
+          for (let li = 0; li < 2 && (!h.ok || (!allowQueueNoPrinter && !(h.printers || []).includes(name))); li++) {
+            await new Promise(r => setTimeout(r, 900));
+            h = await checkHelper(true);
+          }
         }
         if (!h.ok) {
           if (DESKTOP) showToast('The app can’t reach its printing service. Close and reopen photobooth4u, then try again.', 6500);
@@ -57343,6 +57360,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       startScreen.addEventListener('click', leaveStartScreen);
       startScreen.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); leaveStartScreen(); } });
+      window.__pbStartBound = true;
       labelInput.addEventListener('input', () => { refreshStartScreen(); guestRender(); });
 
       // =====================================================================
@@ -79095,11 +79113,17 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         // Unhide native iPad camera preview right as the welcome screen starts fading out.
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (err) { }
         setTimeout(function () {
-          beginGuestFlow(true);
-          setTimeout(function () {
-            welcomeOverlay.classList.remove('dismissing');
-            welcomeDismissing = false;
-          }, 350);
+          try {
+            var p = beginGuestFlow(true);
+            if (p && typeof p.catch === 'function') p.catch(function () { });
+          } catch (err) {
+            console.error('triggerWelcomeTap failed:', err);
+          } finally {
+            setTimeout(function () {
+              welcomeOverlay.classList.remove('dismissing');
+              welcomeDismissing = false;
+            }, 350);
+          }
         }, 200);
       }
       welcomeOverlay.addEventListener('click', triggerWelcomeTap);
@@ -80525,9 +80549,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       var flowStartedAt = 0;
       async function beginGuestFlow(skipReady) {
         var waitingGuestUi = (typeof paySheet !== 'undefined' && paySheet && !paySheet.hidden) || (typeof pickOpen !== 'undefined' && pickOpen) || (typeof btdOpen !== 'undefined' && btdOpen);
-        if (flowBusy && state === 'idle' && !waitingGuestUi && Date.now() - flowStartedAt > 90000) {
-          // A start that never finished (camera not answering) must not lock the welcome screen for good.
-          console.warn('Start was stuck for over 90 s: unlocking');
+        if (flowBusy && state === 'idle' && !waitingGuestUi && Date.now() - flowStartedAt > 20000) {
+          // A start that never finished (e.g. cold camera wake stall) must never lock "Tap to start" for long.
+          console.warn('Start was stuck for over 20 s: unlocking');
           flowBusy = false; try { readyOverlay.classList.remove('ready-active'); setGettingReady(false); } catch (e) { }
         }
         if (flowBusy) { try { showToast('Getting the camera ready\u2026 one moment.', 2500); } catch (e) { } return; }
@@ -97343,6 +97367,57 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           };
         } catch (e) { return {}; }
       };
+      window.__pbMainBooted = true;
+    })();
+  </script>
+  <script>
+    // Isolated boot-recovery watchdog: runs in its own <script> so even if a main-script error ever aborts boot
+    // before #startScreen binds, "Tap to start" never becomes a dead screen and self-recovers cleanly.
+    (function () {
+      var REC_KEY = 'pb_boot_rec_v1';
+      if (window.__pbMainBooted && window.__pbStartBound) {
+        try { sessionStorage.removeItem(REC_KEY); } catch (e) { }
+        return;
+      }
+      try {
+        window.__pbBootErrors = window.__pbBootErrors || [];
+        window.__pbBootErrors.push({ msg: 'Main booth script aborted before Tap-to-start initialized', line: 0, col: 0, at: Date.now() });
+      } catch (e) { }
+      // Clean only malformed JSON printer/station keys so valid paired Print Station settings are preserved on first retry.
+      var jsonKeys = ['pb_lan_station_cfg', 'pb_printer_map', 'pb_driver_paper_map', 'pb_print_prefs', 'pb_print_extras', 'pb_wifi_printer'];
+      for (var i = 0; i < jsonKeys.length; i++) {
+        try {
+          var raw = localStorage.getItem(jsonKeys[i]);
+          if (raw != null && raw !== '') JSON.parse(raw);
+        } catch (e) {
+          try { localStorage.removeItem(jsonKeys[i]); } catch (_) { }
+        }
+      }
+      try {
+        var rVal = localStorage.getItem('pb_print_route');
+        if (rVal && rVal !== 'here' && rVal !== 'station' && rVal !== 'bt') localStorage.removeItem('pb_print_route');
+      } catch (e) { }
+      var tried = '';
+      try { tried = sessionStorage.getItem(REC_KEY) || ''; } catch (e) { }
+      if (!tried) {
+        try { sessionStorage.setItem(REC_KEY, '1'); } catch (e) { }
+        try { if (window.location && typeof window.location.reload === 'function') { window.location.reload(); return; } } catch (e) { }
+      }
+      var ss = document.getElementById('startScreen');
+      var st = document.getElementById('ssStatus');
+      var cta = ss ? ss.querySelector('.ss-cta') : null;
+      if (st) st.textContent = 'Startup recovery needed';
+      if (cta) cta.textContent = 'Tap to recover & reload';
+      if (ss && !ss._pbWatchdogBound) {
+        ss._pbWatchdogBound = true;
+        var doRecover = function () {
+          try { sessionStorage.removeItem(REC_KEY); } catch (e) { }
+          try { localStorage.removeItem('pb_print_route'); localStorage.removeItem('pb_print_helper'); } catch (e) { }
+          try { if (window.location && typeof window.location.reload === 'function') window.location.reload(); } catch (e) { }
+        };
+        ss.addEventListener('click', doRecover);
+        ss.addEventListener('keydown', function (e) { if (e && (e.key === 'Enter' || e.key === ' ')) doRecover(); });
+      }
     })();
   </script>
   <script>

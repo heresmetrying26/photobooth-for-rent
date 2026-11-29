@@ -271,7 +271,7 @@ export async function liveRush() {
 }
 
 // The newest iPad offline app (tag ios-v<version> on GitHub, asset photobooth4u-kiosk-ipad.ipa).
-export const IOS_FALLBACK = { version: '1.1.52', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.52/photobooth4u-kiosk-ipad.ipa' };
+export const IOS_FALLBACK = { version: '1.1.53', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.53/photobooth4u-kiosk-ipad.ipa' };
 let liveI = { at: 0, ttl: 0, v: null };
 export async function liveIos() {
   if (liveI.v && Date.now() - liveI.at < liveI.ttl) return liveI.v;
@@ -325,6 +325,14 @@ export async function liveApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-11-29', title: 'iPad & iPhone 1.1.53 & Website: Instant Recovery on Reopen & Faster Laptop Print Station Reconnect', for: ['website', 'ipad'], ipad: '1.1.53',
+    items: [
+      '🔄 Never gets stuck on "Tap to start" after reopening the app: Adds a built-in startup recovery safeguard so closing and reopening the iPad app after printing always opens cleanly instead of freezing on the start screen.',
+      '🖨️ Reliable first print to Laptop Print Station after reopening: Automatically reconnects to your paired Laptop Print Station when the iPad app launches or wakes from sleep, and retries automatically if local Wi-Fi takes a moment to wake up.',
+      '📷 Smoother camera wake & lower memory use on 3 GB iPads: Automatically restores the native iPad camera after scanning a Print Station QR code or closing 360 Arm Cam, frees hidden background canvases, and unlocks the Welcome screen faster if a camera wake stalls.'
+    ]
+  },
   {
     date: '2026-11-29', title: 'Desktop 1.1.129, Print Helper 1.1.31 & Android 1.2.43: Driverless Windows USB & Auto 2×6 Cut for DNP DS-RX1', for: ['website', 'app', 'android', 'helper'], app: '1.1.129', android: '1.2.43', helper: '1.1.31',
     items: [

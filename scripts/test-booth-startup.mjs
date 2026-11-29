@@ -90,7 +90,9 @@ catch (e) { fail('bridge names: ' + String(e.stderr || e.stdout || e.message).tr
       scrollWidth: 810, scrollHeight: 1080, style, classList, dataset: {}, children: [], childNodes: [], options: [], files: [],
       parentNode: defaultParent, parentElement: defaultParent, nextSibling: null, nextElementSibling: null, previousSibling: null,
       previousElementSibling: null, firstChild: null, firstElementChild: null, lastChild: null,
-      addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; },
+      addEventListener(ev, fn) { (this._listeners = this._listeners || {})[ev] = (this._listeners[ev] || []).concat(fn); },
+      removeEventListener(ev, fn) { if (this._listeners && this._listeners[ev]) this._listeners[ev] = this._listeners[ev].filter((f) => f !== fn); },
+      dispatchEvent(e) { const list = (this._listeners && this._listeners[e && e.type]) || []; list.forEach((f) => f.call(this, e)); return true; },
       setAttribute(k, v) { attrs[k] = String(v); }, getAttribute(k) { return attrs[k] ?? null; },
       removeAttribute(k) { delete attrs[k]; }, hasAttribute(k) { return k in attrs; },
       appendChild(c) { if (c && typeof c === 'object') { c.parentNode = el; c.parentElement = el; this.children.push(c); } return c; },
@@ -120,7 +122,9 @@ catch (e) { fail('bridge names: ' + String(e.stderr || e.stdout || e.message).tr
       createElement: (t) => makeEl(t, '', body), createElementNS: (_ns, t) => makeEl(t, '', body),
       createDocumentFragment: () => makeEl('fragment', '', body), createTextNode: (t) => ({ textContent: t }),
       createComment: (t) => ({ textContent: t, parentNode: body }),
-      addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, execCommand() { return false; }
+      addEventListener(ev, fn) { (this._listeners = this._listeners || {})[ev] = (this._listeners[ev] || []).concat(fn); },
+      removeEventListener(ev, fn) { if (this._listeners && this._listeners[ev]) this._listeners[ev] = this._listeners[ev].filter((f) => f !== fn); },
+      dispatchEvent(e) { const list = (this._listeners && this._listeners[e && e.type]) || []; list.forEach((f) => f.call(this, e)); return true; }, execCommand() { return false; }
     };
     const win = {
       document: doc,
@@ -132,7 +136,9 @@ catch (e) { fail('bridge names: ' + String(e.stderr || e.stdout || e.message).tr
       performance: { now: () => Date.now() }, matchMedia: () => ({ matches: false, addEventListener() {}, addListener() {} }),
       getComputedStyle: () => new Proxy({}, { get: () => '' }),
       requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
-      addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; },
+      addEventListener(ev, fn) { (this._listeners = this._listeners || {})[ev] = (this._listeners[ev] || []).concat(fn); },
+      removeEventListener(ev, fn) { if (this._listeners && this._listeners[ev]) this._listeners[ev] = this._listeners[ev].filter((f) => f !== fn); },
+      dispatchEvent(e) { const list = (this._listeners && this._listeners[e && e.type]) || []; list.forEach((f) => f.call(this, e)); return true; },
       fetch: () => Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}), text: () => Promise.resolve('') }),
       AbortController, URL, URLSearchParams, Blob, FileReader: class { readAsDataURL() {} },
       Event: class Event { constructor(t) { this.type = t; } }, CustomEvent: class CustomEvent { constructor(t, o) { this.type = t; this.detail = o && o.detail; } },
@@ -153,6 +159,10 @@ catch (e) { fail('bridge names: ' + String(e.stderr || e.stdout || e.message).tr
       catch (e) { fail('boot [' + label + '] script #' + s.idx + ' threw ' + e.name + ': ' + e.message); return; }
     }
     if (typeof win.__pbDiagState !== 'function') fail('boot [' + label + '] did not reach end of main script (__pbDiagState missing)');
+    if (win.__pbMainBooted !== true || win.__pbStartBound !== true) fail('boot [' + label + '] missing __pbMainBooted / __pbStartBound flags');
+    const ss = getById('startScreen');
+    ss.dispatchEvent({ type: 'click' });
+    if (!ss.classList.contains('gone')) fail('boot [' + label + '] tapping "Tap to start" (#startScreen) did not dismiss startScreen');
   };
 
   const ipadUA = 'Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 PB4uIOS/1.1.50';
@@ -167,6 +177,42 @@ catch (e) { fail('bridge names: ' + String(e.stderr || e.stdout || e.message).tr
     pb_keychain_print: '1', pb_print_size: '4x6', pb_printer_map: JSON.stringify({ '4x6': 'HiTi P525L' })
   }, JSON.parse(JSON.stringify(ipadPB)), ipadUA);
   runBootProfile('Desktop baseline', {}, { desktop: { v: '1.1.126', os: 'win32' }, offline: true, type: 'rental', gifOpt: true, retakeOpt: true, lockOpt: true, traditional: true, orientation: 'either', print: { enabled: true, sizes: ['4x6', '2x6'] }, extras: { vintage: true, roving: true, flipbook: true, video: true, spin360: false } }, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0.0.0', { platform: 'Win32', touch: 0 });
+
+  // Verify the isolated boot-recovery watchdog handles an aborted main script without leaving "Tap to start" dead.
+  const watchdogScript = scripts.find((s) => s.code.includes('pb_boot_rec_v1'));
+  if (!watchdogScript) {
+    fail('isolated boot-recovery watchdog <script> missing from protected/booth.html');
+  } else {
+    const runWatchdog = (ssInit) => {
+      const ls = { pb_lan_station_cfg: lanCfg, pb_printer_map: '{bad-json', pb_print_route: 'bogus', pb_print_helper: '1' };
+      const ssStore = Object.assign({}, ssInit);
+      let reloads = 0;
+      const ctaEl = makeEl('p', '');
+      const stEl = makeEl('p', 'ssStatus');
+      const startEl = makeEl('div', 'startScreen');
+      startEl.querySelector = (sel) => (sel === '.ss-cta' ? ctaEl : null);
+      const wCtx = vm.createContext({
+        window: null,
+        document: { getElementById: (id) => (id === 'startScreen' ? startEl : id === 'ssStatus' ? stEl : null) },
+        localStorage: { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); }, removeItem: (k) => { delete ls[k]; } },
+        sessionStorage: { getItem: (k) => (k in ssStore ? ssStore[k] : null), setItem: (k, v) => { ssStore[k] = String(v); }, removeItem: (k) => { delete ssStore[k]; } },
+        location: { reload() { reloads++; } }
+      });
+      wCtx.window = wCtx;
+      vm.runInContext(watchdogScript.code, wCtx, { filename: 'boot_watchdog.js' });
+      return { ls, ssStore, getReloads: () => reloads, startEl, stEl, ctaEl, wCtx };
+    };
+    const pass1 = runWatchdog({});
+    if (pass1.getReloads() !== 1) fail('boot watchdog first failure should auto-reload once (got ' + pass1.getReloads() + ')');
+    if ('pb_printer_map' in pass1.ls) fail('boot watchdog should strip malformed pb_printer_map JSON');
+    if (pass1.ls.pb_lan_station_cfg !== lanCfg) fail('boot watchdog must preserve valid pb_lan_station_cfg on first auto-retry');
+    if ('pb_print_route' in pass1.ls) fail('boot watchdog should strip invalid pb_print_route');
+    const pass2 = runWatchdog({ pb_boot_rec_v1: '1' });
+    if (pass2.getReloads() !== 0) fail('boot watchdog second failure must not reload-loop');
+    if (!/recover/i.test(pass2.ctaEl.textContent)) fail('boot watchdog should update Tap-to-start CTA on persistent boot failure');
+    pass2.startEl.dispatchEvent({ type: 'click' });
+    if (pass2.getReloads() !== 1) fail('boot watchdog Tap-to-start fallback click must trigger recovery reload');
+  }
 }
 
 if (bad) { console.error(bad + ' problem(s).'); process.exit(1); }

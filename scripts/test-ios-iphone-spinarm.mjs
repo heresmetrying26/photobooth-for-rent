@@ -1,4 +1,4 @@
-// Regression test for iPhone full-screen scaling (UILaunchScreen + safe-area/mobile UI)
+﻿// Regression test for iPhone full-screen scaling (UILaunchScreen + safe-area/mobile UI)
 // and 360 Arm Cam immediate live-camera startup on iOS.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -82,6 +82,12 @@ assert.ok(spin.includes('settingsCard.widthAnchor.constraint(equalTo: settingsOv
 assert.ok(spin.includes('settingsCard.clipsToBounds = true'), 'SpinArm clips settingsCard corners');
 assert.ok(spin.includes('backdropBtn.addTarget(self, action: #selector(didTapCloseSettings)'), 'SpinArm dismisses Settings when tapping dimmed backdrop');
 assert.ok(spin.includes('view.bringSubviewToFront(settingsOverlay)'), 'SpinArm brings settingsOverlay to front when opened');
+// Stop & Exit / Close must wait for the clip to be saved (record -> render -> save) before dismissing, with a safety net
+assert.ok(spin.includes('private var exitAfterSave = false'), 'SpinArm tracks exit-after-save');
+assert.ok(/Stop & Exit"[\s\S]{0,260}requestExitAfterSave\(\)[\s\S]{0,80}stopRecording\(reason: "exit"\)/.test(spin), 'SpinArm Stop & Exit requests save-then-exit instead of dismissing at once');
+assert.ok(!/stopRecording\(reason: "exit"\)\s*\n\s*(self\?|self)\.dismissSelf\(\)/.test(spin), 'SpinArm no longer dismisses right after stopRecording');
+assert.ok(spin.includes('if self.exitAfterSave {') && (spin.match(/finishExitIfRequested\(\)/g) || []).length >= 5, 'SpinArm finishes the exit after save, failed save, too-short clip and upload staging');
+assert.ok(spin.includes('DispatchQueue.main.asyncAfter(deadline: .now() + 60, execute: work)'), 'SpinArm has a 60s safety net so exit never hangs');
 console.log('PASS: SpinArmViewController guarantees immediate camera startup, 8-bit format selection, settings sizing & recovery');
 
 // 5. Built booth.html carries viewport-fit=cover, mobile menu/step-bar fixes, and spinArmOpen camera handoff

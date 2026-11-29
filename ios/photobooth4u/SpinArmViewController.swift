@@ -199,6 +199,9 @@ final class SpinArmViewController: UIViewController,
     private var recClockTimer: Timer?
     private var toastWorkItem: DispatchWorkItem?
     private var hasTornDown = false
+    // "Stop & Exit" / Close while a clip is recording or rendering: keep the screen open until the clip is safely saved.
+    private var exitAfterSave = false
+    private var exitFallbackWork: DispatchWorkItem?
     private var prevIdleTimerDisabled: Bool = false
     private var prevBatteryMonitoring: Bool = false
 
@@ -369,6 +372,8 @@ final class SpinArmViewController: UIViewController,
     private func teardownRuntime() {
         guard !hasTornDown else { return }
         hasTornDown = true
+        exitFallbackWork?.cancel()
+        exitFallbackWork = nil
         heartbeatTimer?.invalidate()
         heartbeatTimer = nil
         recClockTimer?.invalidate()
@@ -1342,6 +1347,7 @@ final class SpinArmViewController: UIViewController,
                     self?.phase = .idle
                     self?.updateUIState()
                 }
+                self?.finishExitIfRequested()
             }
             return
         }
@@ -1370,6 +1376,12 @@ final class SpinArmViewController: UIViewController,
                         try? FileManager.default.removeItem(at: tmpURL)
                     }
                 }
+            }
+            if self.exitAfterSave {
+                // The raw clip is already safe in the pending folder; it uploads next time the screen opens.
+                self.updatePendingUI()
+                self.finishExitIfRequested()
+                return
             }
             if !self.uploadQueue.contains(outputFileURL) && self.currentUploadFile != outputFileURL {
                 self.uploadQueue.append(outputFileURL)
@@ -1445,6 +1457,7 @@ final class SpinArmViewController: UIViewController,
                 self.phase = .idle
                 self.updateUIState()
                 self.showToast("Could not save 360 video: \(saved.error ?? "unknown error")")
+                self.finishExitIfRequested()
                 return
             }
 
@@ -1454,6 +1467,12 @@ final class SpinArmViewController: UIViewController,
             self.cooldownStartedAt = CACurrentMediaTime()
             self.stillSince = nil
             self.updateUIState()
+
+            if self.exitAfterSave {
+                // Saved to the Sharing Station: close now without the share popup.
+                self.finishExitIfRequested()
+                return
+            }
 
             let lanBase = PBLocal.shared.lanBase()
             let localPageURL = lanBase.isEmpty ? "" : "\(lanBase)\(saved.pageUrl)"
@@ -1855,16 +1874,43 @@ final class SpinArmViewController: UIViewController,
     // MARK: - Actions
 
     @objc private func didTapClose() {
+        if exitAfterSave { return }
         if phase == .recording {
-            let ac = UIAlertController(title: "Stop recording & exit?", message: "A 360 recording is in progress.", preferredStyle: .alert)
+            let ac = UIAlertController(title: "Stop recording & exit?", message: "The clip will be saved first, then this screen closes.", preferredStyle: .alert)
             ac.addAction(UIAlertAction(title: "Keep Recording", style: .cancel))
             ac.addAction(UIAlertAction(title: "Stop & Exit", style: .destructive) { [weak self] _ in
-                self?.stopRecording(reason: "exit")
-                self?.dismissSelf()
+                guard let self = self else { return }
+                self.requestExitAfterSave()
+                self.stopRecording(reason: "exit")
             })
             present(ac, animated: true)
             return
         }
+        // Clip still being finalised or rendered: wait for it instead of discarding it.
+        if phase == .rendering || movieOutput.isRecording {
+            requestExitAfterSave()
+            return
+        }
+        dismissSelf()
+    }
+
+    private func requestExitAfterSave() {
+        guard !exitAfterSave else { return }
+        exitAfterSave = true
+        view.isUserInteractionEnabled = false
+        showToast("Saving your 360 clip before closing…")
+        // Safety net so the screen can never get stuck if saving stalls.
+        let work = DispatchWorkItem { [weak self] in self?.finishExitIfRequested() }
+        exitFallbackWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60, execute: work)
+    }
+
+    private func finishExitIfRequested() {
+        guard exitAfterSave else { return }
+        exitAfterSave = false
+        exitFallbackWork?.cancel()
+        exitFallbackWork = nil
+        view.isUserInteractionEnabled = true
         dismissSelf()
     }
 

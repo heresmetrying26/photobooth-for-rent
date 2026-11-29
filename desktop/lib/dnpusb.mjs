@@ -214,11 +214,14 @@ export function encodeDnpJob({
   const offY = (rows - dh) / 2;
 
   const clampedCopies = Math.max(1, Math.min(99, Math.floor(Number(copies) || 1)));
+  // Exact command sequence emitted by DNP's official CY Language Monitor (CSJCYlm.dll v1.2.3.0):
+  //   IMAGE MULTICUT -> CNTRL OVERCOAT -> CNTRL BUFFCNTRL (PBC_CLEAR) -> CNTRL CUTTER -> CNTRL QTY -> Y/M/C -> CNTRL START
   const pre = Buffer.concat([
-    dnpCmd('CNTRL', 'QTY', String(clampedCopies).padStart(7, '0') + '\r'),
+    dnpCmd('IMAGE', 'MULTICUT', '000000' + sheet.code),
     dnpCmd('CNTRL', 'OVERCOAT', '000000' + (matte ? '01' : '00')),
+    dnpCmd('CNTRL', 'BUFFCNTRL', '00000000'),
     dnpCmd('CNTRL', 'CUTTER', String(cut ? 120 : 0).padStart(8, '0')),
-    dnpCmd('IMAGE', 'MULTICUT', '000000' + sheet.code)
+    dnpCmd('CNTRL', 'QTY', String(clampedCopies).padStart(7, '0') + '\r')
   ]);
   const end = dnpCmd('CNTRL', 'START');
   const pad = 10;

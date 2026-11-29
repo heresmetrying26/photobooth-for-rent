@@ -4,6 +4,9 @@
 // the exact same IPP / PWG Raster jobs over USB that it sends over Wi-Fi. If it exposes only 7/1/2 (e.g. Brother HBP/PJL),
 // the probe reports the exact interfaces and IEEE-1284 ID so the app can guide the operator cleanly.
 import { createRequire } from 'node:module';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { isSelphyUsb, selphyModelName, selphyErrorDescription } from './selphyusb.mjs';
 import { isDnpUsb, dnpModelName, dnpUnsupportedReason, dnpCmd, dnpIsError, dnpStatusText, parseDnpIntReply, parseDnpMediaRemaining } from './dnpusb.mjs';
 import { isEpsonEscprUsb, epsonEscprModelName } from './escprusb.mjs';
@@ -37,7 +40,20 @@ const hex4 = (n) => Number(n || 0).toString(16).padStart(4, '0');
 
 let usbLib = null;
 let usbOverride = null;
+let winUsbPrintBridge = null;
+let winUsbPrintBridgeMock = false;
 export function setUsbBackend(mock) { usbOverride = mock || null; }
+export function setWinUsbPrintBridge(bridge, { mock = false } = {}) {
+  if (!mock && bridge && winUsbPrintBridgeMock) return;
+  winUsbPrintBridge = bridge || null;
+  winUsbPrintBridgeMock = !!(bridge && mock);
+}
+function activeWinUsbPrintBridge(platform = process.platform) {
+  if (!winUsbPrintBridge) return null;
+  if (winUsbPrintBridgeMock) return winUsbPrintBridge;
+  if (usbOverride) return null;
+  return platform === 'win32' ? winUsbPrintBridge : null;
+}
 function getUsb() {
   if (usbOverride) return usbOverride;
   if (!usbLib) {
@@ -264,8 +280,42 @@ function buildPrinterProbeEntry({ vid, pid, bus, address, interfaces, product, m
   };
 }
 
+async function mergeWinUsbPrintDevices(results, platform) {
+  const bridge = activeWinUsbPrintBridge(platform);
+  if (!bridge || typeof bridge.usbPrintList !== 'function') return results;
+  let winDevs = [];
+  try { winDevs = await bridge.usbPrintList(); } catch { return results; }
+  if (!Array.isArray(winDevs) || !winDevs.length) return results;
+  const out = Array.isArray(results) ? results.slice() : [];
+  for (const wd of winDevs) {
+    if (!wd || !wd.path) continue;
+    const vid = Number(wd.vid) || 0, pid = Number(wd.pid) || 0;
+    const existing = out.find((r) => r.vid === vid && r.pid === pid && !r.winUsbPrintPath);
+    if (existing) {
+      existing.winUsbPrintPath = String(wd.path);
+      if (existing.isDnp && !existing.dnpUnsupportedReason && !existing.hasDnpUsb) {
+        existing.hasDnpUsb = true;
+        existing.dnpIface = { num: 0, alt: 0, cls: 7, sub: 1, proto: 2, hasBulkPair: true };
+      }
+      continue;
+    }
+    if (vid && pid && isDnpUsb(vid, pid, '')) {
+      const synthIfaces = [{ num: 0, alt: 0, cls: 7, sub: 1, proto: 2, hasBulkPair: true }];
+      const entry = buildPrinterProbeEntry({
+        vid, pid, bus: 0, address: 0,
+        interfaces: synthIfaces,
+        product: '', manufacturer: '', deviceId: '',
+        platform
+      });
+      entry.winUsbPrintPath = String(wd.path);
+      out.push(entry);
+    }
+  }
+  return out;
+}
+
 /**
- * Probes every connected USB printer visible to libusb.
+ * Probes every connected USB printer visible to libusb (plus active Windows usbprint.sys interfaces).
  * Inside Electron (when no test mock is active), runs libusb inside an isolated utilityProcess
  * so slow/suspended Windows USB hubs can never block the main UI thread.
  * Never throws: returns [] if libusb is unavailable or no USB printers are attached.
@@ -274,24 +324,26 @@ export async function probeUsbPrinters({ platform = process.platform, readDescri
   if (!usbOverride && canScanUsbOffProcess()) {
     const scan = await scanUsbOffProcess({ platform, readDescriptors, force, logger });
     if (!scan.unavailable) {
-      if (!scan.ok || !Array.isArray(scan.printers)) return [];
-      return scan.printers.map((raw) => buildPrinterProbeEntry({
-        vid: raw.vid,
-        pid: raw.pid,
-        bus: raw.bus || 0,
-        address: raw.address || 0,
-        interfaces: Array.isArray(raw.interfaces) ? raw.interfaces : [],
-        product: raw.product || '',
-        manufacturer: raw.manufacturer || '',
-        deviceId: raw.deviceId || '',
-        platform
-      }));
+      const mapped = (scan.ok && Array.isArray(scan.printers))
+        ? scan.printers.map((raw) => buildPrinterProbeEntry({
+          vid: raw.vid,
+          pid: raw.pid,
+          bus: raw.bus || 0,
+          address: raw.address || 0,
+          interfaces: Array.isArray(raw.interfaces) ? raw.interfaces : [],
+          product: raw.product || '',
+          manufacturer: raw.manufacturer || '',
+          deviceId: raw.deviceId || '',
+          platform
+        }))
+        : [];
+      return await mergeWinUsbPrintDevices(mapped, platform);
     }
   }
   const u = getUsb();
-  if (!u || typeof u.getDeviceList !== 'function') return [];
+  if (!u || typeof u.getDeviceList !== 'function') return await mergeWinUsbPrintDevices([], platform);
   let devs = [];
-  try { devs = u.getDeviceList() || []; } catch { return []; }
+  try { devs = u.getDeviceList() || []; } catch { return await mergeWinUsbPrintDevices([], platform); }
   const results = [];
   for (const dev of devs) {
     const d = dev && dev.deviceDescriptor;
@@ -318,7 +370,7 @@ export async function probeUsbPrinters({ platform = process.platform, readDescri
       interfaces: ifaces, product, manufacturer, deviceId, platform
     }));
   }
-  return results;
+  return await mergeWinUsbPrintDevices(results, platform);
 }
 
 // ---- Serialized IPP-over-USB HTTP/1.1 request/response over bulk pipes ----
@@ -626,9 +678,40 @@ async function withDnpUsbSession(entry, { writeTimeoutMs = 60000 } = {}, fn) {
 
 /**
  * Queries live DNP status, free page buffers, and remaining media count (INFO MQTY) over USB.
+ * On Windows, uses built-in usbprint.sys direct device I/O (zero DNP driver / zero Zadig needed),
+ * falling back to libusb if WinUSB is bound instead.
  */
 export function usbDnpStatus(entry, { queryTimeoutMs = 4000 } = {}) {
   return enqueueUsb(entry.key || `${entry.vid}:${entry.pid}`, async () => {
+    const bridge = activeWinUsbPrintBridge();
+    if (bridge && typeof bridge.usbPrintDnpStatus === 'function') {
+      try {
+        const wr = await bridge.usbPrintDnpStatus({
+          devicePath: entry.winUsbPrintPath || '',
+          vid: entry.vid,
+          pid: entry.pid,
+          queryTimeoutMs
+        });
+        if (wr && wr.devicePath) entry.winUsbPrintPath = wr.devicePath;
+        const statusCode = parseDnpIntReply(wr && wr.statusRaw);
+        const freeBuffers = parseDnpIntReply(wr && wr.freeBufRaw);
+        const mediaRemaining = parseDnpMediaRemaining(wr && wr.mqtyRaw, entry.dnpModel || entry.name || '');
+        const mediaCode = String((wr && wr.mediaRaw) || '');
+        return {
+          ok: true,
+          model: entry.dnpModel || entry.name || 'DNP',
+          statusCode,
+          statusText: statusCode !== null ? dnpStatusText(statusCode) : 'Ready',
+          isError: statusCode !== null && dnpIsError(statusCode),
+          freeBuffers,
+          mediaRemaining,
+          mediaCode
+        };
+      } catch (e) {
+        const msg = String((e && e.message) || e || '');
+        if (!/USBPRINT_NOT_FOUND|USBPRINT_UNAVAILABLE/i.test(msg)) throw e;
+      }
+    }
     return await withDnpUsbSession(entry, {}, async (outEp, inEp) => {
       const stRaw = await dnpQuery(outEp, inEp, 'STATUS', '', queryTimeoutMs);
       const statusCode = parseDnpIntReply(stRaw);
@@ -652,7 +735,7 @@ export function usbDnpStatus(entry, { queryTimeoutMs = 4000 } = {}) {
 }
 
 /**
- * Sends one or more DNP ESC 'P' USB jobs directly over libusb bulk pipes.
+ * Sends one or more DNP ESC 'P' USB jobs directly over USB (Windows usbprint.sys direct I/O or libusb bulk pipes).
  * Mirrors android/app/src/main/java/com/photobooth4u/booth/DnpJob.send: checks STATUS and INFO FREE_PBUFFER
  * before each sheet, writes bulk payload, waits for print completion, and reports live remaining prints (INFO MQTY).
  */
@@ -667,6 +750,40 @@ export function usbDnpPrint(entry, jobBuffers, {
   const jobs = Array.isArray(jobBuffers) ? jobBuffers.filter((b) => b && b.length) : [];
   if (!jobs.length) return Promise.reject(new Error('No pages to print.'));
   return enqueueUsb(entry.key || `${entry.vid}:${entry.pid}`, async () => {
+    const bridge = activeWinUsbPrintBridge();
+    if (bridge && typeof bridge.usbPrintDnpPrint === 'function') {
+      const dir = await mkdtemp(join(tmpdir(), 'pb4u-dnp-'));
+      try {
+        const files = [];
+        for (let i = 0; i < jobs.length; i++) {
+          const f = join(dir, 'job' + (i + 1) + '.bin');
+          await writeFile(f, Buffer.isBuffer(jobs[i]) ? jobs[i] : Buffer.from(jobs[i]));
+          files.push(f);
+        }
+        const wr = await bridge.usbPrintDnpPrint({
+          devicePath: entry.winUsbPrintPath || '',
+          vid: entry.vid,
+          pid: entry.pid,
+          files,
+          pollMs,
+          busyTimeoutMs,
+          printTimeoutMs,
+          writeTimeoutMs,
+          settleAfterMs,
+          queryTimeoutMs
+        });
+        if (wr && wr.devicePath) entry.winUsbPrintPath = wr.devicePath;
+        const mediaRemaining = parseDnpMediaRemaining(wr && wr.mqtyRaw, entry.dnpModel || entry.name || '');
+        return { ok: true, pages: (wr && wr.pages) || jobs.length, mediaRemaining };
+      } catch (e) {
+        const msg = String((e && e.message) || e || '');
+        const stM = /DNP_STATUS_ERR:(\d+)/.exec(msg);
+        if (stM) throw new Error('DNP printer: ' + dnpStatusText(Number(stM[1])));
+        if (!/USBPRINT_NOT_FOUND|USBPRINT_UNAVAILABLE/i.test(msg)) throw e;
+      } finally {
+        rm(dir, { recursive: true, force: true }).catch(() => { });
+      }
+    }
     return await withDnpUsbSession(entry, { writeTimeoutMs }, async (outEp, inEp) => {
       const fail = (st) => { throw new Error('DNP printer: ' + dnpStatusText(st)); };
       let answers = !!inEp;

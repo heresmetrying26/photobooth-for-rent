@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSy
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { discoverNetworkPrinters, ippCaps, ippPrintDirect, waitIppIdle, pickMediaName, mediaSizeMm, directFormats, labelMediaType, diagNetworkInfo, ippDiagProbe, ippDiagPrint } from './netprinters.mjs';
-import { probeUsbPrinters, makeUsbIppTransport, usbSelphyPrint, usbDnpPrint, usbDnpStatus, usbEscprPrint } from './usbipp.mjs';
+import { probeUsbPrinters, makeUsbIppTransport, usbSelphyPrint, usbDnpPrint, usbDnpStatus, usbEscprPrint, setWinUsbPrintBridge } from './usbipp.mjs';
 import { canScanUsbOffProcess, scanUsbOffProcess, stopUsbEnum } from './usb-enum.mjs';
 import { SELPHY_SPECS, selphySpecFor } from './selphyusb.mjs';
 import { DNP_SHEETS, dnpSheetFor } from './dnpusb.mjs';
@@ -187,6 +187,13 @@ export function initHelper({ workerPath, logger, shrinkPage: shrink, toJpeg: jpe
   else if (typeof spinInboxDir === 'string') getSpinInboxDir = () => spinInboxDir;
   usbDirect.clear();
   usbDirectAt = 0;
+  if (IS_WIN) {
+    setWinUsbPrintBridge({
+      usbPrintList: () => getWinPrintWorker().usbPrintList(),
+      usbPrintDnpStatus: (o) => getWinPrintWorker().usbPrintDnpStatus(o),
+      usbPrintDnpPrint: (o) => getWinPrintWorker().usbPrintDnpPrint(o)
+    });
+  }
   if (directPrintersFile) { directFile = directPrintersFile; loadDirect(); }
   try { WORKER_PS = readFileSync(workerPath, 'utf8').replace(/^\uFEFF+/, ''); } catch { WORKER_PS = ''; }   // no BOM here: the one written in front of it at start-up is the only one PowerShell may see (two broke every start in 1.1.87)
   if (deferWarm) {
@@ -757,9 +764,17 @@ async function paperSizes(printer) {
 // On dye-sub printers (HiTi, DNP, Citizen, Sinfonia, Mitsubishi...), also match split/2-UP paper slots
 // when twoUp is explicitly requested, and avoid split slots when a whole 4x6 print is requested.
 const near = (s, a, b, tol = 3) => { const sa = Math.min(s.w, s.h), sb = Math.max(s.w, s.h); return Math.abs(sa - a) <= tol && Math.abs(sb - b) <= tol; };
-const SPLIT_PAPER_NAME = /(?:(?:^|[^a-z0-9])(?:split|2[\s_-]?up|div2|2[\s_-]?in(?:ch)?[\s_-]?cut|2[\s_-]?cut|2[\s_-]?strips?)(?=$|[^a-z0-9])|(?:^|[^0-9])(?:2\s*[x×]\s*6|6\s*[x×]\s*2)(?=$|[^0-9])|cut[\s_-]?2\s*[x×]\s*6|(?:^|[^0-9])(?:4\s*[x×]\s*6|6\s*[x×]\s*4)\)?\s*[*×x]\s*2(?=$|[^0-9]))/i;
+// Real 2x6 strip split paper slots (HiTi "6x4 Split", "6x4/2-UP", CUPS "w288h432-div2", explicit "2x6" / "2-inch cut").
+// Note: DNP Windows driver slots "(6x4) x 2" (6x4x2) and "PR (4x6) x 2" (PR_4x6x2) are NOT 2x6 strips — DSRX1.gpd & DSRX1rn.dll
+// define them as 2 pages packed onto a 6x8 roll (2498 rows, MULTICUT 0x0b). On DNP Windows, 2x6 strip cutting uses CUTTERCONTROL=CUT_2INCH.
+const SPLIT_PAPER_NAME = /(?:(?:^|[^a-z0-9])(?:split|2[\s_-]?up|div2|2[\s_-]?in(?:ch)?[\s_-]?cut|2[\s_-]?cut|2[\s_-]?strips?)(?=$|[^a-z0-9])|(?:^|[^0-9])(?:2\s*[x×]\s*6|6\s*[x×]\s*2)(?=$|[^0-9])|cut[\s_-]?2\s*[x×]\s*6)/i;
 export const isSplitPaperName = (s) => SPLIT_PAPER_NAME.test(String(s || ''));
 const isSplitPaper = (s) => !!(s && isSplitPaperName((s.key || '') + ' ' + (s.name || '')));
+// DNP double-length-media multi-print slots ("(6x4) x 2", "PR (4x6) x 2", "(5x3.5) x 2", "PR (3.5x5) x 2") that print two
+// separate photos on a 6x8 or 5x7 roll. Never auto-select these for single 4x6 or 2x6 strip jobs on 4x6 media.
+const DOUBLE_SHEET_PAPER_NAME = /(?:^|[^0-9])(?:4\s*[x×]\s*6|6\s*[x×]\s*4|3\.5\s*[x×]\s*5|5\s*[x×]\s*3\.5)\)?\s*[*×x]\s*2(?=$|[^0-9])/i;
+export const isDoubleSheetPaperName = (s) => DOUBLE_SHEET_PAPER_NAME.test(String(s || '')) && !isSplitPaperName(s);
+const isDoubleSheetPaper = (s) => !!(s && isDoubleSheetPaperName((s.key || '') + ' ' + (s.name || '')));
 const IS_SELPHY = /selphy|\bcp[\s_-]?(?:820|910|1000|1200|1300|1500)\b|canon.*\bcp\s?\d{3,4}\b/i;
 async function pickPaper(printer, widthMm, heightMm, twoUp) {
   if (!(widthMm > 0 && heightMm > 0)) return null;
@@ -775,7 +790,7 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
     const direct = Math.abs(sa - a) <= tol && Math.abs(sb - b) <= tol;
     const da = direct ? Math.abs(sa - a) : Math.abs(sa - a * 2);
     const db = Math.abs(sb - b);
-    return da + db - (s.borderless ? 2.5 : 0);
+    return da + db - (s.borderless ? 2.5 : 0) + (isDyeSub && !isSelphy && isDoubleSheetPaper(s) ? 20 : 0);
   };
   const betterBorderlessFor = (tol) => {
     if (!isSelphy || !d || d.borderless) return null;
@@ -787,23 +802,40 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
     }
     return bestBl;
   };
-  if (isDyeSub && !isSelphy && typeof twoUp === 'boolean') {
+  const pickDyeSubAtTol = (tol) => {
     const wantSplit = twoUp === true;
-    const cands = sizes.filter((s) => matchesDim(s, 3));
-    if (d && matchesDim(d, 3) && isSplitPaper(d) === wantSplit) return { ...d, keep: true };
+    const allCands = sizes.filter((s) => matchesDim(s, tol));
+    if (!allCands.length) return null;
+    const singleCands = allCands.filter((s) => !isDoubleSheetPaper(s));
+    const cands = singleCands.length ? singleCands : allCands;
+    const dUsable = !!(d && matchesDim(d, tol) && (!isDoubleSheetPaper(d) || !singleCands.length));
+    if (dUsable && isSplitPaper(d) === wantSplit) return { ...d, keep: true };
     const preferred = cands.filter((s) => isSplitPaper(s) === wantSplit);
     if (preferred.length) {
       let bestPref = null;
       for (const s of preferred) {
-        const score = scoreOf(s, 3);
+        const score = scoreOf(s, tol);
         if (!bestPref || score < bestPref.score) bestPref = { ...s, score };
       }
       if (bestPref) return { ...bestPref, keep: bestPref.key === def };
     }
-    // No distinct split/whole paper slot listed (e.g. a dedicated queue where 2-inch cut is a driver checkbox):
-    // preserve the queue's default when its dimensions match so saved driver preferences stay intact.
-    if (d && matchesDim(d, 3)) return { ...d, keep: true };
-  } else if (d && matchesDim(d, 3)) {
+    // No distinct split/whole paper slot listed (e.g. DNP DS-RX1 where 2-inch cut is CUTTERCONTROL in DSRX1.gpd,
+    // or a dedicated queue where 2-inch cut is a driver checkbox): preserve single-sheet default when dimensions match.
+    if (dUsable) return { ...d, keep: true };
+    let bestSingle = null;
+    for (const s of cands) {
+      const score = scoreOf(s, tol);
+      if (!bestSingle || score < bestSingle.score) bestSingle = { ...s, score };
+    }
+    return bestSingle ? { ...bestSingle, keep: bestSingle.key === def } : null;
+  };
+  if (isDyeSub && !isSelphy && typeof twoUp === 'boolean') {
+    const picked3 = pickDyeSubAtTol(3);
+    if (picked3) return picked3;
+    // Dye-sub Windows drivers (DNP DS-RX1 / DS620 "(6x4)" & "PR (4x6)") report the sheet with bleed: 105.0 x 156.1 mm (3.4 / 3.7 mm over 4x6 in).
+    const picked5 = pickDyeSubAtTol(5);
+    if (picked5) return picked5;
+  } else if (d && matchesDim(d, 3) && !(isDyeSub && !isSelphy && isDoubleSheetPaper(d))) {
     const bl = betterBorderlessFor(3);
     if (bl) return { ...bl, keep: false };
     return { ...d, keep: true };
@@ -816,17 +848,18 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
     if (!best || score < best.score) best = { ...s, score };
   }
   if (!best && (isSelphy || isDyeSub)) {
-    // Dye-sub Windows drivers (DNP DS-RX1 / DS620 "PR (4x6)") report the sheet with bleed, 105 x 156 mm: 3.4 / 3.6 mm over 4x6 in, just past the 3 mm match.
+    // Dye-sub Windows drivers (DNP DS-RX1 / DS620 "(6x4)" / "PR (4x6)") report the sheet with bleed, 105.0 x 156.1 mm: 3.4 / 3.7 mm over 4x6 in, just past the 3 mm match.
     // A Canon SELPHY Postcard sheet is 100 x 148 mm (4.4 mm shorter than 4x6 in = 101.6 x 152.4 mm).
     // When the booth is set to 4x6 and the queue only lists Postcard, match it cleanly (preferring borderless over bordered default).
-    if (d && matchesDim(d, 5)) {
+    if (d && matchesDim(d, 5) && !(isDyeSub && !isSelphy && isDoubleSheetPaper(d))) {
       const bl5 = betterBorderlessFor(5);
       if (bl5) return { ...bl5, keep: false };
       return { ...d, keep: true };
     }
     for (const s of sizes) {
       if (!matchesDim(s, 5)) continue;
-      const score = scoreOf(s, 5);
+      const splitPenalty = isDyeSub && !isSelphy && isSplitPaper(s) ? (twoUp === true || a <= 60 ? -4 : 4) : 0;
+      const score = scoreOf(s, 5) + splitPenalty;
       if (!best || score < best.score) best = { ...s, score };
     }
   }
@@ -1045,7 +1078,7 @@ export const WIN_EPSON_L8050_EXPANSION = {
   devmode: { size: 8192, driverVersion: 768, dmSize: 220, extra: 7972, level: 7940, method: 7942 }
 };
 const WIN_PRINT_PS = String.raw`
-param([string]$Printer, [string]$ListFile, [switch]$FitWidth, [string]$PaperName, [string]$Quality = 'best', [string]$MediaType = '', [switch]$Borderless, [switch]$DyeSub, [switch]$Selphy, [int]$CustomW = 0, [int]$CustomH = 0, [int]$ActualW = 0, [int]$ActualH = 0, [double]$EpsonScale = 0)
+param([string]$Printer, [string]$ListFile, [switch]$FitWidth, [string]$PaperName, [string]$Quality = 'best', [string]$MediaType = '', [switch]$Borderless, [switch]$DyeSub, [switch]$Selphy, [int]$TwoUp = -1, [switch]$DyeSubBorderless, [int]$CustomW = 0, [int]$CustomH = 0, [int]$ActualW = 0, [int]$ActualH = 0, [double]$EpsonScale = 0)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $files = @(Get-Content -LiteralPath $ListFile -Encoding UTF8 | Where-Object { $_ })
@@ -1249,6 +1282,102 @@ $applyBorderlessTicket = {
 }
 if ($Borderless -and -not $DyeSub) { & $applyBorderlessTicket }
 elseif ($Borderless -and $Selphy) { & $applyBorderlessTicket }
+# DNP DS-RX1 / Unidrv dye-sub drivers (DSRX1.gpd): CUTTERCONTROL (CUT_2INCH vs CUT_STANDARD) and PrintMargin (MarginOff)
+# are standard Unidrv DOC_PROPERTY GPD features exposed in PrintCapabilities/PrintTicket XML. Only applied when the driver
+# explicitly lists those exact features; HiTi/Citizen/other dye-sub drivers without them keep DEVMODE untouched.
+if ($DyeSub -and -not $Selphy -and ($TwoUp -eq 0 -or $TwoUp -eq 1 -or $DyeSubBorderless)) {
+  try {
+    Add-Type -AssemblyName System.Printing
+    Add-Type -AssemblyName ReachFramework
+    if (-not ('PB4U.K32' -as [type])) {
+      Add-Type -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern IntPtr GlobalLock(IntPtr h);
+[DllImport("kernel32.dll")] public static extern bool GlobalUnlock(IntPtr h);
+[DllImport("kernel32.dll")] public static extern UIntPtr GlobalSize(IntPtr h);
+[DllImport("kernel32.dll")] public static extern IntPtr GlobalFree(IntPtr h);
+'@ -Name K32 -Namespace PB4U
+    }
+    $dq = (New-Object System.Printing.LocalPrintServer).GetPrintQueue($Printer)
+    $dcx = [xml]([IO.StreamReader]::new($dq.GetPrintCapabilitiesAsXml()).ReadToEnd())
+    $wants = New-Object System.Collections.ArrayList
+    if ($TwoUp -eq 0 -or $TwoUp -eq 1) {
+      $cf = $dcx.SelectNodes("//*[local-name()='Feature']") | Where-Object { $_.GetAttribute('name') -match '(?:^|:)(?:Job|Document|Page)?CUTTERCONTROL$' } | Select-Object -First 1
+      if ($cf) {
+        $opat = if ($TwoUp -eq 1) { '(?:^|:)CUT_2INCH$' } else { '(?:^|:)CUT_STANDARD$' }
+        $co = $cf.SelectNodes("./*[local-name()='Option']") | Where-Object { $_.GetAttribute('name') -match $opat } | Select-Object -First 1
+        if ($co) { [void]$wants.Add(@{ kind = 'cutter'; featNode = $cf; featName = $cf.GetAttribute('name'); optName = $co.GetAttribute('name'); optPat = $opat; featPat = '(?:^|:)(?:Job|Document|Page)?CUTTERCONTROL$' }) }
+      }
+    }
+    if ($DyeSubBorderless) {
+      $mf = $dcx.SelectNodes("//*[local-name()='Feature']") | Where-Object { $_.GetAttribute('name') -match '(?:^|:)(?:Job|Document|Page)?PrintMargin$' } | Select-Object -First 1
+      if ($mf) {
+        $mo = $mf.SelectNodes("./*[local-name()='Option']") | Where-Object { $_.GetAttribute('name') -match '(?:^|:)MarginOff$' } | Select-Object -First 1
+        if ($mo) { [void]$wants.Add(@{ kind = 'borderless'; featNode = $mf; featName = $mf.GetAttribute('name'); optName = $mo.GetAttribute('name'); optPat = '(?:^|:)MarginOff$'; featPat = '(?:^|:)(?:Job|Document|Page)?PrintMargin$' }) }
+      }
+    }
+    if ($wants.Count -gt 0) {
+      $dconv = New-Object System.Printing.Interop.PrintTicketConverter($Printer, $dq.ClientPrintSchemaVersion)
+      $dh = $doc.PrinterSettings.GetHdevmode($doc.DefaultPageSettings)
+      $dp = [PB4U.K32]::GlobalLock($dh); $dn = ([PB4U.K32]::GlobalSize($dh)).ToUInt32()
+      $db = New-Object byte[] $dn
+      [Runtime.InteropServices.Marshal]::Copy($dp, $db, 0, $dn)
+      [void][PB4U.K32]::GlobalUnlock($dh); [void][PB4U.K32]::GlobalFree($dh)
+      $dt = $dconv.ConvertDevModeToPrintTicket($db)
+      $dx = [xml]([IO.StreamReader]::new($dt.GetXmlStream()).ReadToEnd())
+      $psfNs = 'http://schemas.microsoft.com/windows/2003/08/printing/printschemaframework'
+      $changed = $false
+      foreach ($w in $wants) {
+        $optLocal = ($w.optName -split ':')[-1]
+        $featLocal = ($w.featName -split ':')[-1]
+        $curFeat = $dx.SelectNodes("//*[local-name()='Feature']") | Where-Object { $_.GetAttribute('name') -match $w.featPat } | Select-Object -First 1
+        if ($curFeat) {
+          $curOpt = $curFeat.SelectSingleNode("./*[local-name()='Option']")
+          if ($curOpt -and $curOpt.GetAttribute('name') -notmatch $w.optPat) {
+            $curPfx = if ($curFeat.GetAttribute('name') -match '^([^:]+:)') { $Matches[1] } else { '' }
+            $curOpt.SetAttribute('name', $curPfx + $optLocal)
+            $changed = $true
+          }
+        } else {
+          $capPfx = if ($w.featName -match '^([^:]+):') { $Matches[1] } else { '' }
+          $nsUri = if ($capPfx) { $w.featNode.GetNamespaceOfPrefix($capPfx) } else { '' }
+          $usePfx = ''
+          if ($nsUri) {
+            $usePfx = 'pbdnp'
+            if (-not $dx.DocumentElement.HasAttribute('xmlns:' + $usePfx)) { $dx.DocumentElement.SetAttribute('xmlns:' + $usePfx, $nsUri) }
+            $usePfx = $usePfx + ':'
+          }
+          $nf = $dx.CreateElement('psf', 'Feature', $psfNs)
+          $nf.SetAttribute('name', $usePfx + $featLocal)
+          $no = $dx.CreateElement('psf', 'Option', $psfNs)
+          $no.SetAttribute('name', $usePfx + $optLocal)
+          [void]$nf.AppendChild($no)
+          [void]$dx.DocumentElement.AppendChild($nf)
+          $changed = $true
+        }
+      }
+      if ($changed) {
+        $dreq = New-Object System.Printing.PrintTicket((New-Object IO.MemoryStream (,[Text.Encoding]::UTF8.GetBytes($dx.OuterXml))))
+        $dvt = $dq.MergeAndValidatePrintTicket($dt, $dreq).ValidatedPrintTicket
+        $dvx = [xml]([IO.StreamReader]::new($dvt.GetXmlStream()).ReadToEnd())
+        $accepted = $false
+        $notes = New-Object System.Collections.ArrayList
+        foreach ($w in $wants) {
+          $vf = $dvx.SelectNodes("//*[local-name()='Feature']") | Where-Object { $_.GetAttribute('name') -match $w.featPat } | Select-Object -First 1
+          $vo = if ($vf) { $vf.SelectSingleNode("./*[local-name()='Option']") } else { $null }
+          if ($vo -and $vo.GetAttribute('name') -match $w.optPat) { $accepted = $true; [void]$notes.Add($w.kind + '=' + (($vo.GetAttribute('name') -split ':')[-1])) }
+        }
+        if ($accepted) {
+          $ddm = $dconv.ConvertPrintTicketToDevMode($dvt, [System.Printing.Interop.BaseDevModeType]::UserDefault)
+          $dhd = [Runtime.InteropServices.Marshal]::AllocHGlobal($ddm.Length)
+          [Runtime.InteropServices.Marshal]::Copy($ddm, 0, $dhd, $ddm.Length)
+          $doc.PrinterSettings.SetHdevmode($dhd); $doc.DefaultPageSettings.SetHdevmode($dhd)
+          [Runtime.InteropServices.Marshal]::FreeHGlobal($dhd)
+          [Console]::Out.WriteLine('info|dye-sub Unidrv ticket applied: ' + ($notes -join ', '))
+        }
+      }
+    }
+  } catch { [Console]::Out.WriteLine('info|dye-sub Unidrv ticket skipped: ' + $_.Exception.Message) }
+}
 # Epson L8050 driver, Borderless > Settings: Auto Expand (slider Min / Med / Std) or Retain Size. It decides how far the driver enlarges a
 # Borderless page, so the picture is drawn for the one that is set (see WIN_EPSON_L8050_EXPANSION). Read from the driver's own bytes of the
 # page settings, and only when their layout is the one it was measured on; otherwise the default (Auto Expand, Std) is assumed.
@@ -1457,6 +1586,10 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
       const paperArg = (pick && (!pick.keep || pick.explicit)) ? pick.key : '';
       // Cutter dye-sub printers (DNP, HiTi, Citizen...) keep private DEVMODE intact; Canon SELPHY Windows IPP/WSD queues need psk:Borderless explicitly enabled.
       const borderlessArg = (!isDyeSub || isSelphy) && (opts.borderless !== false) && !!((pick && (pick.borderless || !pick.explicit)) || (customW && customH) || isSelphy);
+      // DNP DS-RX1 Unidrv GPD (DSRX1.gpd): pass twoUp so CUTTERCONTROL (CUT_2INCH vs CUT_STANDARD) and PrintMargin (MarginOff)
+      // switch cleanly per job on a single Windows queue without touching HiTi/Citizen drivers that don't expose them.
+      const twoUpArg = (isDyeSub && !isSelphy && typeof twoUp === 'boolean' && !(pick && isSplitPaper(pick))) ? (twoUp ? 1 : 0) : -1;
+      const dyeSubBorderlessArg = !!(isDyeSub && !isSelphy && fit !== 'width' && opts.borderless !== false);
       const w = getWinPrintWorker();
       let usedWarm = false;
       if (w) {
@@ -1471,6 +1604,8 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
             borderless: borderlessArg,
             dyeSub: isDyeSub,
             selphy: isSelphy,
+            twoUp: twoUpArg,
+            dyeSubBorderless: dyeSubBorderlessArg,
             customW,
             customH,
             actualW,
@@ -1490,7 +1625,7 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
         await writeFile(list, files.join('\r\n'), 'utf8');
         const cust = (customW && customH) ? ['-CustomW', String(customW), '-CustomH', String(customH)] : [];
         const actual = (actualW && actualH) ? ['-ActualW', String(actualW), '-ActualH', String(actualH)] : [];
-        r = await run('powershell.exe', [...PS, '-File', ps1, '-Printer', printer, '-ListFile', list, ...(quality ? ['-Quality', quality] : []), ...(reqMediaType ? ['-MediaType', reqMediaType] : []), ...(fit === 'width' ? ['-FitWidth'] : []), ...(isDyeSub ? ['-DyeSub'] : []), ...(isSelphy ? ['-Selphy'] : []), ...(paperArg ? ['-PaperName', paperArg] : []), ...(borderlessArg ? ['-Borderless'] : []), '-EpsonScale', String(WIN_EPSON_L3210_SCALE), ...cust, ...actual]);
+        r = await run('powershell.exe', [...PS, '-File', ps1, '-Printer', printer, '-ListFile', list, ...(quality ? ['-Quality', quality] : []), ...(reqMediaType ? ['-MediaType', reqMediaType] : []), ...(fit === 'width' ? ['-FitWidth'] : []), ...(isDyeSub ? ['-DyeSub'] : []), ...(isSelphy ? ['-Selphy'] : []), ...(twoUpArg >= 0 ? ['-TwoUp', String(twoUpArg)] : []), ...(dyeSubBorderlessArg ? ['-DyeSubBorderless'] : []), ...(paperArg ? ['-PaperName', paperArg] : []), ...(borderlessArg ? ['-Borderless'] : []), '-EpsonScale', String(WIN_EPSON_L3210_SCALE), ...cust, ...actual]);
       }
     } else {
       const scale = fit === 'width' ? 1 : await macBorderlessScale(printer, pick);
@@ -2274,9 +2409,10 @@ export async function handleHelper(req, path, search) {
 export function stopHelper() {
   clearWarmTimers();
   try { stopUsbEnum(); } catch { /* ignore */ }
+  try { setWinUsbPrintBridge(null); } catch { /* ignore */ }
   try { cam.proc && cam.proc.kill(); } catch { /* gone */ }
   try { if (winPrintWorker) { winPrintWorker.stop(); winPrintWorker = null; } } catch { /* ignore */ }
   gopro.reset().catch(() => { });
   if (macCamP) macCamP.then((m) => m.reset()).catch(() => { });
 }
-export const _helperTest = { pickPaper, sizeFromName, formatCapsLabel, pickGlossyMediaType, decodePpdString, parsePpdChoiceLabels, parseCupsOptionsOutput, pickCupsDriverQualityOptions, pickDyeSubCupsCutOption, isAirPrintFromInfo, MAC_EPSON_L8050_CHOICE_LABELS, isSplitPaperName, DYE_SUB, IS_SELPHY, refreshUsbDirect, installedAs, codeMatchesQueueName, directTarget, usbDirect, hotFolderStore, PAPER_CACHE, CAPS_CACHE };
+export const _helperTest = { pickPaper, sizeFromName, formatCapsLabel, pickGlossyMediaType, decodePpdString, parsePpdChoiceLabels, parseCupsOptionsOutput, pickCupsDriverQualityOptions, pickDyeSubCupsCutOption, isAirPrintFromInfo, MAC_EPSON_L8050_CHOICE_LABELS, isSplitPaperName, isDoubleSheetPaperName, DYE_SUB, IS_SELPHY, refreshUsbDirect, installedAs, codeMatchesQueueName, directTarget, usbDirect, hotFolderStore, PAPER_CACHE, CAPS_CACHE };

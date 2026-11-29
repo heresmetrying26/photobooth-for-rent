@@ -18,9 +18,9 @@ function check(name, fn) {
 }
 
 async function run() {
-  const { pickPaper, isSplitPaperName, pickDyeSubCupsCutOption, DYE_SUB, PAPER_CACHE } = _helperTest;
+  const { pickPaper, isSplitPaperName, isDoubleSheetPaperName, pickDyeSubCupsCutOption, DYE_SUB, PAPER_CACHE } = _helperTest;
 
-  await check('isSplitPaperName recognizes HiTi/DNP/Citizen split slots and ignores whole 4x6 / XL strips', () => {
+  await check('isSplitPaperName recognizes HiTi/DNP/Citizen split slots and rejects DNP 6x8-roll double-sheet slots', () => {
     for (const yes of [
       '6x4 Split (6x2 2 prints)',
       '6x4 Split(6x2 2 prints)',
@@ -34,17 +34,28 @@ async function run() {
       '4x6 (2inch cut)',
       '4x6 2-cut',
       '4x6_2cut',
-      '4x6*2',
-      'PR (4x6)*2',
-      '6x4*2',
       '(2) 2x6" cut',
       '6x4 Cut2x6',
       '2x6x2'
     ]) {
       assert.equal(isSplitPaperName(yes), true, 'expected split: ' + yes);
+      assert.equal(isDoubleSheetPaperName(yes), false, 'split slot must not be double-sheet: ' + yes);
+    }
+    for (const dbl of [
+      '(6x4) x 2',
+      'PR (4x6) x 2',
+      'PR (4x6)*2',
+      '4x6*2',
+      '6x4*2',
+      '(5x3.5) x 2',
+      'PR (3.5x5) x 2'
+    ]) {
+      assert.equal(isSplitPaperName(dbl), false, 'DNP double-sheet slot is NOT 2x6 split: ' + dbl);
+      assert.equal(isDoubleSheetPaperName(dbl), true, 'expected double-sheet: ' + dbl);
     }
     for (const no of [
       '6x4',
+      '(6x4)',
       '4x6',
       'PR (4x6)',
       '4 x 6 in',
@@ -59,6 +70,7 @@ async function run() {
       'A4'
     ]) {
       assert.equal(isSplitPaperName(no), false, 'expected whole/non-split: ' + no);
+      assert.equal(isDoubleSheetPaperName(no), false, 'expected single-sheet: ' + no);
     }
   });
 
@@ -135,47 +147,47 @@ async function run() {
     assert.equal(whole.keep, true);
   });
 
-  await check('DNP Windows PR(4x6) vs PR(4x6)*2 and dedicated 2x6 queue: auto-switches or preserves private DEVMODE', async () => {
-    PAPER_CACHE.set('DP-DS620', {
-      at: Date.now(),
-      def: 'PR (4x6)',
-      sizes: [
-        { key: 'PR (4x6)', name: 'PR (4x6)', w: 101.6, h: 152.4, borderless: true },
-        { key: 'PR (4x6)*2', name: 'PR (4x6)*2', w: 101.6, h: 152.4, borderless: true },
-        { key: '6x8', name: '6x8', w: 152.4, h: 203.2, borderless: true }
-      ]
-    });
-    const strip = await pickPaper('DP-DS620', 101.6, 152.4, true);
-    assert.equal(strip.key, 'PR (4x6)*2');
-    assert.equal(strip.keep, false);
+  await check('DNP Windows DS-RX1 full DSRX1.gpd paper list (105x156 mm) avoids (6x4) x 2 / PR (4x6) x 2 double-sheet slots', async () => {
+    // Exact paper table from official DNP DSRX1.gpd v1.2.3.0 + DSRX1res.dll:
+    // (6x4) x 2 and PR (4x6) x 2 are 6x8-roll 2-up 4x6 slots (MULTICUT 0x0b), NEVER 2x6 strips!
+    const dsrx1Sizes = [
+      { key: '(5x3.5)', name: '(5x3.5)', w: 131.1, h: 92.1, borderless: true },
+      { key: '(6x4)', name: '(6x4)', w: 156.1, h: 105.0, borderless: true },
+      { key: '(5x7)', name: '(5x7)', w: 131.1, h: 181.0, borderless: true },
+      { key: '(6x8)', name: '(6x8)', w: 156.1, h: 206.2, borderless: true },
+      { key: '(6x4) x 2', name: '(6x4) x 2', w: 156.1, h: 105.0, borderless: true },
+      { key: 'PR (3.5x5)', name: 'PR (3.5x5)', w: 92.1, h: 131.1, borderless: true },
+      { key: 'PR (4x6)', name: 'PR (4x6)', w: 105.0, h: 156.1, borderless: true },
+      { key: 'PR (4x6) x 2', name: 'PR (4x6) x 2', w: 105.0, h: 156.1, borderless: true }
+    ];
 
-    const whole = await pickPaper('DP-DS620', 101.6, 152.4, false);
+    // Queue defaulted to PR (4x6): keeps PR (4x6) for both whole 4x6 and 2x6 strips (CUTTERCONTROL toggles 2-inch cut)
+    PAPER_CACHE.set('DS-RX1', { at: Date.now(), def: 'PR (4x6)', sizes: dsrx1Sizes });
+    const whole = await pickPaper('DS-RX1', 101.6, 152.4, false);
     assert.equal(whole.key, 'PR (4x6)');
     assert.equal(whole.keep, true);
+    const strip = await pickPaper('DS-RX1', 101.6, 152.4, true);
+    assert.equal(strip.key, 'PR (4x6)');
+    assert.equal(strip.keep, true);
+
+    // Queue accidentally left on PR (4x6) x 2 (6x8-roll double sheet): switches away to single-sheet (6x4) / PR (4x6)
+    PAPER_CACHE.set('DS-RX1-baddef', { at: Date.now(), def: 'PR (4x6) x 2', sizes: dsrx1Sizes });
+    const fixedWhole = await pickPaper('DS-RX1-baddef', 101.6, 152.4, false);
+    assert.equal(isDoubleSheetPaperName(fixedWhole.key), false, 'must switch away from double-sheet default');
+    const fixedStrip = await pickPaper('DS-RX1-baddef', 101.6, 152.4, true);
+    assert.equal(isDoubleSheetPaperName(fixedStrip.key), false, 'must never pick double-sheet for 2x6 strips');
 
     // Dedicated DNP Windows queue where 2-inch cut is a checkbox inside Printing Preferences (only PR (4x6) in PaperSizes)
     PAPER_CACHE.set('DNP 2x6 Strips', {
       at: Date.now(),
       def: 'PR (4x6)',
       sizes: [
-        { key: 'PR (4x6)', name: 'PR (4x6)', w: 101.6, h: 152.4, borderless: true }
+        { key: 'PR (4x6)', name: 'PR (4x6)', w: 105.0, h: 156.1, borderless: true }
       ]
     });
     const dedicated = await pickPaper('DNP 2x6 Strips', 101.6, 152.4, true);
     assert.equal(dedicated.key, 'PR (4x6)');
     assert.equal(dedicated.keep, true, 'must keep default DEVMODE so 2-inch cut checkbox stays intact');
-  });
-
-  await check('DNP Windows PR (4x6) reported as 105x156 mm still matches 4x6 (and strip)', async () => {
-    PAPER_CACHE.set('DS-RX1', {
-      at: Date.now(),
-      def: 'PR (4x6)',
-      sizes: [{ key: 'PR (4x6)', name: 'PR (4x6)', w: 105, h: 156, borderless: true }]
-    });
-    const whole = await pickPaper('DS-RX1', 101.6, 152.4, false);
-    assert.ok(whole && whole.key === 'PR (4x6)' && whole.keep === true);
-    const strip = await pickPaper('DS-RX1', 101.6, 152.4, true);
-    assert.ok(strip && strip.key === 'PR (4x6)');
   });
 
   await check('pickDyeSubCupsCutOption toggles DNP macOS PPD cutter options and ignores StpNoCutWaste', () => {
@@ -213,16 +225,21 @@ async function run() {
     }
   });
 
-  await check('Desktop helper & standalone Print Helper both protect dye-sub DEVMODE and use TileFlipXY crisp GDI+ drawing', () => {
+  await check('Desktop helper, warm print worker & standalone Print Helper protect dye-sub DEVMODE, apply DSRX1.gpd CUTTERCONTROL/PrintMargin, and use TileFlipXY', () => {
     for (const rel of ['desktop/lib/helper.mjs', 'tools/print-helper/print-helper.js']) {
       const src = readFileSync(join(root, rel), 'utf8');
       assert.ok(src.includes('[switch]$DyeSub'), rel + ' missing -DyeSub param');
       assert.ok(src.includes('if ($Borderless -and -not $DyeSub)'), rel + ' must skip Borderless PrintTicket on dye-sub');
+      assert.ok(src.includes('CUTTERCONTROL') && src.includes('CUT_2INCH') && src.includes('CUT_STANDARD'), rel + ' missing DSRX1.gpd CUTTERCONTROL PrintTicket handling');
+      assert.ok(src.includes('PrintMargin') && src.includes('MarginOff'), rel + ' missing DSRX1.gpd PrintMargin MarginOff handling');
       assert.ok(src.includes('WrapMode]::TileFlipXY'), rel + ' missing TileFlipXY edge wrap');
       assert.ok(src.includes('PixelOffsetMode]::HighQuality'), rel + ' missing PixelOffsetMode HighQuality');
       assert.ok(src.includes("isDyeSub ? ['-DyeSub'] : []"), rel + ' must pass -DyeSub for dye-sub printers');
       assert.ok(src.includes('dyeSubCupsCutOptions'), rel + ' missing macOS CUPS cut option helper');
     }
+    const wpSrc = readFileSync(join(root, 'desktop/lib/winprint-worker.mjs'), 'utf8');
+    assert.ok(wpSrc.includes('CUTTERCONTROL') && wpSrc.includes('CUT_2INCH') && wpSrc.includes('CUT_STANDARD'), 'winprint-worker.mjs missing DSRX1.gpd CUTTERCONTROL');
+    assert.ok(wpSrc.includes('PrintMargin') && wpSrc.includes('MarginOff'), 'winprint-worker.mjs missing DSRX1.gpd PrintMargin');
   });
 
   await check('Built protected/booth.html includes LumaBooth-style 2x6 Split Strips Printer card, per-slot driverPaperKey, dye-sub 2x6 guard, and Print Station strip routing', () => {

@@ -166,11 +166,12 @@ object DnpJob {
         cv.restore()
         if (turned !== src) try { turned.recycle() } catch (_: Exception) {}
 
-        // ---- job bytes ----
-        val pre = cmd("CNTRL", "QTY", "%07d\r".format(copies.coerceIn(1, 99))) +
+        // ---- job bytes (exact command order from DNP's official CSJCYlm.dll v1.2.3.0) ----
+        val pre = cmd("IMAGE", "MULTICUT", "000000" + sheet.code) +
             cmd("CNTRL", "OVERCOAT", "000000" + (if (matte) "01" else "00")) +
+            cmd("CNTRL", "BUFFCNTRL", "00000000") +
             cmd("CNTRL", "CUTTER", "%08d".format(if (cut) 120 else 0)) +
-            cmd("IMAGE", "MULTICUT", "000000" + sheet.code)
+            cmd("CNTRL", "QTY", "%07d\r".format(copies.coerceIn(1, 99)))
         val end = cmd("CNTRL", "START")
         val pad = 10
         val pixOff = 54 + 1024 + pad

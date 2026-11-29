@@ -36,6 +36,329 @@ if (-not ('PB4U.K32' -as [type])) {
 [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);
 '@ -Name K32 -Namespace PB4U
 }
+if (-not ('PB4U.UsbPrint' -as [type])) {
+  try {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace PB4U {
+  public class UsbPrintDevice {
+    public string Path;
+    public int Vid;
+    public int Pid;
+    public string Serial;
+  }
+
+  public class UsbPrintDnpStatusResult {
+    public string DevicePath;
+    public string StatusRaw;
+    public string FreeBufRaw;
+    public string MqtyRaw;
+    public string MediaRaw;
+  }
+
+  public class UsbPrintDnpPrintResult {
+    public string DevicePath;
+    public int Pages;
+    public string MqtyRaw;
+    public int LastStatus;
+  }
+
+  public static class UsbPrint {
+    public static readonly Guid GUID_DEVINTERFACE_USBPRINT = new Guid("28d78fad-5a12-11d1-ae5b-0000f803a8c2");
+    private const uint DIGCF_PRESENT = 0x02;
+    private const uint DIGCF_DEVICEINTERFACE = 0x10;
+    private const uint GENERIC_READ = 0x80000000;
+    private const uint GENERIC_WRITE = 0x40000000;
+    private const uint FILE_SHARE_READ = 0x01;
+    private const uint FILE_SHARE_WRITE = 0x02;
+    private const uint OPEN_EXISTING = 3;
+    private const uint FILE_FLAG_OVERLAPPED = 0x40000000;
+    private const int ERROR_IO_PENDING = 997;
+    private const uint WAIT_OBJECT_0 = 0;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SP_DEVICE_INTERFACE_DATA {
+      public uint cbSize;
+      public Guid InterfaceClassGuid;
+      public uint Flags;
+      public UIntPtr Reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct OVERLAPPED {
+      public UIntPtr Internal;
+      public UIntPtr InternalHigh;
+      public uint Offset;
+      public uint OffsetHigh;
+      public IntPtr hEvent;
+    }
+
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr SetupDiGetClassDevs(ref Guid ClassGuid, IntPtr Enumerator, IntPtr hwndParent, uint Flags);
+    [DllImport("setupapi.dll", SetLastError = true)]
+    private static extern bool SetupDiEnumDeviceInterfaces(IntPtr DeviceInfoSet, IntPtr DeviceInfoData, ref Guid InterfaceClassGuid, uint MemberIndex, ref SP_DEVICE_INTERFACE_DATA DeviceInterfaceData);
+    [DllImport("setupapi.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr DeviceInfoSet, ref SP_DEVICE_INTERFACE_DATA DeviceInterfaceData, IntPtr DeviceInterfaceDetailData, uint DeviceInterfaceDetailDataSize, out uint RequiredSize, IntPtr DeviceInfoData);
+    [DllImport("setupapi.dll", SetLastError = true)]
+    private static extern bool SetupDiDestroyDeviceInfoList(IntPtr DeviceInfoSet);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateFileW(string lpFileName, uint dwDesiredAccess, uint dwShareMode, IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateEventW(IntPtr lpEventAttributes, bool bManualReset, bool bInitialState, string lpName);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool WriteFile(IntPtr hFile, IntPtr lpBuffer, uint nNumberOfBytesToWrite, out uint lpNumberOfBytesWritten, ref OVERLAPPED lpOverlapped);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool ReadFile(IntPtr hFile, IntPtr lpBuffer, uint nNumberOfBytesToRead, out uint lpNumberOfBytesRead, ref OVERLAPPED lpOverlapped);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetOverlappedResult(IntPtr hFile, ref OVERLAPPED lpOverlapped, out uint lpNumberOfBytesTransferred, bool bWait);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CancelIoEx(IntPtr hFile, ref OVERLAPPED lpOverlapped);
+
+    public static UsbPrintDevice[] ListDevices() {
+      var list = new List<UsbPrintDevice>();
+      Guid g = GUID_DEVINTERFACE_USBPRINT;
+      IntPtr h = SetupDiGetClassDevs(ref g, IntPtr.Zero, IntPtr.Zero, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
+      if (h == new IntPtr(-1)) return list.ToArray();
+      try {
+        var did = new SP_DEVICE_INTERFACE_DATA();
+        did.cbSize = (uint)Marshal.SizeOf(did);
+        uint idx = 0;
+        var re = new Regex(@"vid_([0-9a-f]{4})&pid_([0-9a-f]{4})(?:&mi_[0-9a-f]{2})?#([^#]+)", RegexOptions.IgnoreCase);
+        while (SetupDiEnumDeviceInterfaces(h, IntPtr.Zero, ref g, idx++, ref did)) {
+          uint req = 0;
+          SetupDiGetDeviceInterfaceDetail(h, ref did, IntPtr.Zero, 0, out req, IntPtr.Zero);
+          if (req < 8) continue;
+          IntPtr buf = Marshal.AllocHGlobal((int)req);
+          try {
+            Marshal.WriteInt32(buf, IntPtr.Size == 8 ? 8 : 6);
+            if (SetupDiGetDeviceInterfaceDetail(h, ref did, buf, req, out req, IntPtr.Zero)) {
+              string path = Marshal.PtrToStringUni(IntPtr.Add(buf, 4)) ?? "";
+              int vid = 0, pid = 0;
+              string serial = "";
+              var m = re.Match(path);
+              if (m.Success) {
+                vid = Convert.ToInt32(m.Groups[1].Value, 16);
+                pid = Convert.ToInt32(m.Groups[2].Value, 16);
+                serial = m.Groups[3].Value;
+              }
+              list.Add(new UsbPrintDevice { Path = path, Vid = vid, Pid = pid, Serial = serial });
+            }
+          } finally { Marshal.FreeHGlobal(buf); }
+        }
+      } finally { SetupDiDestroyDeviceInfoList(h); }
+      return list.ToArray();
+    }
+
+    public static string ResolvePath(string devicePath, int vid, int pid) {
+      if (!string.IsNullOrEmpty(devicePath)) return devicePath;
+      foreach (var d in ListDevices()) {
+        if (d.Vid == vid && d.Pid == pid && !string.IsNullOrEmpty(d.Path)) return d.Path;
+      }
+      return "";
+    }
+
+    private static IntPtr OpenDevice(string path) {
+      IntPtr h = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, IntPtr.Zero);
+      if (h == new IntPtr(-1)) {
+        int err = Marshal.GetLastWin32Error();
+        throw new IOException("Could not open Windows USB printer port (Win32 error " + err + ").");
+      }
+      return h;
+    }
+
+    private static int WriteOverlapped(IntPtr hDev, byte[] data, int offset, int count, int timeoutMs) {
+      IntPtr hEv = CreateEventW(IntPtr.Zero, true, false, null);
+      if (hEv == IntPtr.Zero) throw new IOException("CreateEvent failed");
+      var pin = GCHandle.Alloc(data, GCHandleType.Pinned);
+      try {
+        var ov = new OVERLAPPED { hEvent = hEv };
+        uint written = 0;
+        IntPtr ptr = IntPtr.Add(pin.AddrOfPinnedObject(), offset);
+        bool ok = WriteFile(hDev, ptr, (uint)count, out written, ref ov);
+        if (!ok) {
+          int err = Marshal.GetLastWin32Error();
+          if (err != ERROR_IO_PENDING) throw new IOException("USB write failed (Win32 error " + err + ").");
+          uint w = WaitForSingleObject(hEv, (uint)Math.Max(500, timeoutMs));
+          if (w != WAIT_OBJECT_0) {
+            CancelIoEx(hDev, ref ov);
+            WaitForSingleObject(hEv, 1000);
+            throw new TimeoutException("USB write timed out after " + timeoutMs + " ms.");
+          }
+          if (!GetOverlappedResult(hDev, ref ov, out written, false)) {
+            throw new IOException("USB write completion failed (Win32 error " + Marshal.GetLastWin32Error() + ").");
+          }
+        }
+        return (int)written;
+      } finally {
+        pin.Free();
+        CloseHandle(hEv);
+      }
+    }
+
+    private static int ReadOverlapped(IntPtr hDev, byte[] buf, int timeoutMs) {
+      IntPtr hEv = CreateEventW(IntPtr.Zero, true, false, null);
+      if (hEv == IntPtr.Zero) return 0;
+      var pin = GCHandle.Alloc(buf, GCHandleType.Pinned);
+      try {
+        var ov = new OVERLAPPED { hEvent = hEv };
+        uint got = 0;
+        bool ok = ReadFile(hDev, pin.AddrOfPinnedObject(), (uint)buf.Length, out got, ref ov);
+        if (!ok) {
+          int err = Marshal.GetLastWin32Error();
+          if (err != ERROR_IO_PENDING) return -1;
+          uint w = WaitForSingleObject(hEv, (uint)Math.Max(20, timeoutMs));
+          if (w != WAIT_OBJECT_0) {
+            CancelIoEx(hDev, ref ov);
+            WaitForSingleObject(hEv, 500);
+            return 0;
+          }
+          if (!GetOverlappedResult(hDev, ref ov, out got, false)) return -1;
+        }
+        return (int)got;
+      } finally {
+        pin.Free();
+        CloseHandle(hEv);
+      }
+    }
+
+    private static byte[] DnpHeader(string group, string name) {
+      var h = new byte[32];
+      for (int i = 0; i < 32; i++) h[i] = 0x20;
+      h[0] = 0x1b; h[1] = 0x50;
+      var gb = Encoding.ASCII.GetBytes(group ?? "");
+      Array.Copy(gb, 0, h, 2, Math.Min(6, gb.Length));
+      var nb = Encoding.ASCII.GetBytes(name ?? "");
+      Array.Copy(nb, 0, h, 8, Math.Min(16, nb.Length));
+      return h;
+    }
+
+    private static string DnpQuery(IntPtr hDev, string group, string name, int timeoutMs) {
+      var tmp = new byte[4096];
+      for (int i = 0; i < 4; i++) {
+        if (ReadOverlapped(hDev, tmp, 40) <= 0) break;
+      }
+      var cmd = DnpHeader(group, name);
+      WriteOverlapped(hDev, cmd, 0, cmd.Length, 5000);
+      var ms = new MemoryStream();
+      var sw = System.Diagnostics.Stopwatch.StartNew();
+      int lim = Math.Max(500, timeoutMs);
+      while (sw.ElapsedMilliseconds < lim) {
+        int sliceMs = Math.Min(1200, Math.Max(150, lim - (int)sw.ElapsedMilliseconds));
+        int n = ReadOverlapped(hDev, tmp, sliceMs);
+        if (n < 0) return null;
+        if (n > 0) {
+          ms.Write(tmp, 0, n);
+          var all = ms.ToArray();
+          if (all.Length >= 8) {
+            string lenStr = Encoding.ASCII.GetString(all, 0, 8).Trim();
+            int len;
+            if (!int.TryParse(lenStr, out len)) return Encoding.ASCII.GetString(all).Trim();
+            if (all.Length >= 8 + len) return Encoding.ASCII.GetString(all, 8, len).Trim();
+          }
+        } else if (ms.Length > 0) {
+          break;
+        }
+      }
+      var fin = ms.ToArray();
+      return fin.Length > 8 ? Encoding.ASCII.GetString(fin, 8, fin.Length - 8).Trim() : null;
+    }
+
+    private static int ParseIntReply(string raw) {
+      if (string.IsNullOrEmpty(raw)) return -1;
+      var m = Regex.Match(raw, @"\d+");
+      int v;
+      return m.Success && int.TryParse(m.Value, out v) ? v : -1;
+    }
+
+    public static UsbPrintDnpStatusResult DnpStatus(string devicePath, int vid, int pid, int queryTimeoutMs) {
+      string path = ResolvePath(devicePath, vid, pid);
+      if (string.IsNullOrEmpty(path)) throw new FileNotFoundException("USBPRINT_NOT_FOUND");
+      IntPtr h = OpenDevice(path);
+      try {
+        int qt = Math.Max(500, queryTimeoutMs);
+        return new UsbPrintDnpStatusResult {
+          DevicePath = path,
+          StatusRaw = DnpQuery(h, "STATUS", "", qt) ?? "",
+          FreeBufRaw = DnpQuery(h, "INFO", "FREE_PBUFFER", qt) ?? "",
+          MqtyRaw = DnpQuery(h, "INFO", "MQTY", qt) ?? "",
+          MediaRaw = DnpQuery(h, "INFO", "MEDIA", qt) ?? ""
+        };
+      } finally { CloseHandle(h); }
+    }
+
+    public static UsbPrintDnpPrintResult DnpPrint(string devicePath, int vid, int pid, string[] jobFiles, int pollMs, int busyTimeoutMs, int printTimeoutMs, int writeTimeoutMs, int settleAfterMs, int queryTimeoutMs) {
+      string path = ResolvePath(devicePath, vid, pid);
+      if (string.IsNullOrEmpty(path)) throw new FileNotFoundException("USBPRINT_NOT_FOUND");
+      IntPtr h = OpenDevice(path);
+      try {
+        int qt = Math.Max(500, queryTimeoutMs);
+        int wt = Math.Max(10000, writeTimeoutMs);
+        bool answers = true;
+        int lastStatus = -1;
+        foreach (string jf in jobFiles) {
+          if (answers) {
+            var waitSw = System.Diagnostics.Stopwatch.StartNew();
+            while (true) {
+              int st = ParseIntReply(DnpQuery(h, "STATUS", "", qt));
+              lastStatus = st;
+              if (st < 0) { answers = false; break; }
+              if (st >= 1000) throw new InvalidOperationException("DNP_STATUS_ERR:" + st);
+              int fb = ParseIntReply(DnpQuery(h, "INFO", "FREE_PBUFFER", qt));
+              if (fb < 0 || fb > 0) break;
+              if (waitSw.ElapsedMilliseconds > Math.Max(1000, busyTimeoutMs)) {
+                throw new TimeoutException("The DNP printer stayed busy for 90 seconds. Check it and retry.");
+              }
+              if (pollMs > 0) Thread.Sleep(pollMs);
+            }
+          }
+          byte[] data = File.ReadAllBytes(jf);
+          const int CHUNK = 32768;
+          for (int off = 0; off < data.Length; off += CHUNK) {
+            int n = Math.Min(CHUNK, data.Length - off);
+            int sent = 0;
+            while (sent < n) {
+              int w = WriteOverlapped(h, data, off + sent, n - sent, wt);
+              if (w <= 0) throw new IOException("USB printer stopped accepting data.");
+              sent += w;
+            }
+          }
+        }
+        string mqtyRaw = "";
+        if (answers) {
+          var doneSw = System.Diagnostics.Stopwatch.StartNew();
+          bool started = false;
+          int pLim = Math.Max(2000, printTimeoutMs);
+          while (doneSw.ElapsedMilliseconds < pLim) {
+            if (pollMs > 0) Thread.Sleep(pollMs);
+            int st = ParseIntReply(DnpQuery(h, "STATUS", "", qt));
+            lastStatus = st;
+            if (st < 0) break;
+            if (st >= 1000) throw new InvalidOperationException("DNP_STATUS_ERR:" + st);
+            if (st == 1) started = true;
+            if ((st == 0 || st == 900) && (started || doneSw.ElapsedMilliseconds > settleAfterMs)) break;
+          }
+          try { mqtyRaw = DnpQuery(h, "INFO", "MQTY", qt) ?? ""; } catch { }
+        }
+        return new UsbPrintDnpPrintResult { DevicePath = path, Pages = jobFiles.Length, MqtyRaw = mqtyRaw, LastStatus = lastStatus };
+      } finally { CloseHandle(h); }
+    }
+  }
+}
+'@
+  } catch { }
+}
 if ($env:PB4U_PREVENT_SLEEP -eq '1') {
   try { [void][PB4U.K32]::SetThreadExecutionState([uint32]2147483649) } catch { }
 }
@@ -96,6 +419,8 @@ function Handle-Print($req) {
   $Borderless = [bool]$req.borderless
   $DyeSub = [bool]$req.dyeSub
   $Selphy = [bool]$req.selphy
+  $TwoUp = if ($null -ne $req.twoUp -and $req.twoUp -ne '') { [int]$req.twoUp } else { -1 }
+  $DyeSubBorderless = [bool]$req.dyeSubBorderless
   $CustomW = if ($req.customW) { [int]$req.customW } else { 0 }
   $CustomH = if ($req.customH) { [int]$req.customH } else { 0 }
   $ActualW = if ($req.actualW) { [int]$req.actualW } else { 0 }
@@ -257,6 +582,93 @@ function Handle-Print($req) {
     if ($Borderless -and -not $DyeSub) { & $applyBorderlessTicket }
     elseif ($Borderless -and $Selphy) { & $applyBorderlessTicket }
 
+    # DNP DS-RX1 / Unidrv dye-sub drivers (DSRX1.gpd): CUTTERCONTROL (CUT_2INCH vs CUT_STANDARD) and PrintMargin (MarginOff)
+    # are standard Unidrv DOC_PROPERTY GPD features exposed in PrintCapabilities/PrintTicket XML. Only applied when the driver
+    # explicitly lists those exact features; HiTi/Citizen/other dye-sub drivers without them keep DEVMODE untouched.
+    if ($DyeSub -and -not $Selphy -and ($TwoUp -eq 0 -or $TwoUp -eq 1 -or $DyeSubBorderless)) {
+      try {
+        $dq = (New-Object System.Printing.LocalPrintServer).GetPrintQueue($Printer)
+        $dcx = [xml]([IO.StreamReader]::new($dq.GetPrintCapabilitiesAsXml()).ReadToEnd())
+        $wants = New-Object System.Collections.ArrayList
+        if ($TwoUp -eq 0 -or $TwoUp -eq 1) {
+          $cf = $dcx.SelectNodes("//*[local-name()='Feature']") | Where-Object { $_.GetAttribute('name') -match '(?:^|:)(?:Job|Document|Page)?CUTTERCONTROL$' } | Select-Object -First 1
+          if ($cf) {
+            $opat = if ($TwoUp -eq 1) { '(?:^|:)CUT_2INCH$' } else { '(?:^|:)CUT_STANDARD$' }
+            $co = $cf.SelectNodes("./*[local-name()='Option']") | Where-Object { $_.GetAttribute('name') -match $opat } | Select-Object -First 1
+            if ($co) { [void]$wants.Add(@{ kind = 'cutter'; featNode = $cf; featName = $cf.GetAttribute('name'); optName = $co.GetAttribute('name'); optPat = $opat; featPat = '(?:^|:)(?:Job|Document|Page)?CUTTERCONTROL$' }) }
+          }
+        }
+        if ($DyeSubBorderless) {
+          $mf = $dcx.SelectNodes("//*[local-name()='Feature']") | Where-Object { $_.GetAttribute('name') -match '(?:^|:)(?:Job|Document|Page)?PrintMargin$' } | Select-Object -First 1
+          if ($mf) {
+            $mo = $mf.SelectNodes("./*[local-name()='Option']") | Where-Object { $_.GetAttribute('name') -match '(?:^|:)MarginOff$' } | Select-Object -First 1
+            if ($mo) { [void]$wants.Add(@{ kind = 'borderless'; featNode = $mf; featName = $mf.GetAttribute('name'); optName = $mo.GetAttribute('name'); optPat = '(?:^|:)MarginOff$'; featPat = '(?:^|:)(?:Job|Document|Page)?PrintMargin$' }) }
+          }
+        }
+        if ($wants.Count -gt 0) {
+          $dconv = New-Object System.Printing.Interop.PrintTicketConverter($Printer, $dq.ClientPrintSchemaVersion)
+          $dh = $doc.PrinterSettings.GetHdevmode($doc.DefaultPageSettings)
+          $dp = [PB4U.K32]::GlobalLock($dh); $dn = ([PB4U.K32]::GlobalSize($dh)).ToUInt32()
+          $db = New-Object byte[] $dn
+          [Runtime.InteropServices.Marshal]::Copy($dp, $db, 0, $dn)
+          [void][PB4U.K32]::GlobalUnlock($dh); [void][PB4U.K32]::GlobalFree($dh)
+          $dt = $dconv.ConvertDevModeToPrintTicket($db)
+          $dx = [xml]([IO.StreamReader]::new($dt.GetXmlStream()).ReadToEnd())
+          $psfNs = 'http://schemas.microsoft.com/windows/2003/08/printing/printschemaframework'
+          $changed = $false
+          foreach ($w in $wants) {
+            $optLocal = ($w.optName -split ':')[-1]
+            $featLocal = ($w.featName -split ':')[-1]
+            $curFeat = $dx.SelectNodes("//*[local-name()='Feature']") | Where-Object { $_.GetAttribute('name') -match $w.featPat } | Select-Object -First 1
+            if ($curFeat) {
+              $curOpt = $curFeat.SelectSingleNode("./*[local-name()='Option']")
+              if ($curOpt -and $curOpt.GetAttribute('name') -notmatch $w.optPat) {
+                $curPfx = if ($curFeat.GetAttribute('name') -match '^([^:]+:)') { $Matches[1] } else { '' }
+                $curOpt.SetAttribute('name', $curPfx + $optLocal)
+                $changed = $true
+              }
+            } else {
+              $capPfx = if ($w.featName -match '^([^:]+):') { $Matches[1] } else { '' }
+              $nsUri = if ($capPfx) { $w.featNode.GetNamespaceOfPrefix($capPfx) } else { '' }
+              $usePfx = ''
+              if ($nsUri) {
+                $usePfx = 'pbdnp'
+                if (-not $dx.DocumentElement.HasAttribute('xmlns:' + $usePfx)) { $dx.DocumentElement.SetAttribute('xmlns:' + $usePfx, $nsUri) }
+                $usePfx = $usePfx + ':'
+              }
+              $nf = $dx.CreateElement('psf', 'Feature', $psfNs)
+              $nf.SetAttribute('name', $usePfx + $featLocal)
+              $no = $dx.CreateElement('psf', 'Option', $psfNs)
+              $no.SetAttribute('name', $usePfx + $optLocal)
+              [void]$nf.AppendChild($no)
+              [void]$dx.DocumentElement.AppendChild($nf)
+              $changed = $true
+            }
+          }
+          if ($changed) {
+            $dreq = New-Object System.Printing.PrintTicket((New-Object IO.MemoryStream (,[Text.Encoding]::UTF8.GetBytes($dx.OuterXml))))
+            $dvt = $dq.MergeAndValidatePrintTicket($dt, $dreq).ValidatedPrintTicket
+            $dvx = [xml]([IO.StreamReader]::new($dvt.GetXmlStream()).ReadToEnd())
+            $accepted = $false
+            $notes = New-Object System.Collections.ArrayList
+            foreach ($w in $wants) {
+              $vf = $dvx.SelectNodes("//*[local-name()='Feature']") | Where-Object { $_.GetAttribute('name') -match $w.featPat } | Select-Object -First 1
+              $vo = if ($vf) { $vf.SelectSingleNode("./*[local-name()='Option']") } else { $null }
+              if ($vo -and $vo.GetAttribute('name') -match $w.optPat) { $accepted = $true; [void]$notes.Add($w.kind + '=' + (($vo.GetAttribute('name') -split ':')[-1])) }
+            }
+            if ($accepted) {
+              $ddm = $dconv.ConvertPrintTicketToDevMode($dvt, [System.Printing.Interop.BaseDevModeType]::UserDefault)
+              $dhd = [Runtime.InteropServices.Marshal]::AllocHGlobal($ddm.Length)
+              [Runtime.InteropServices.Marshal]::Copy($ddm, 0, $dhd, $ddm.Length)
+              $doc.PrinterSettings.SetHdevmode($dhd); $doc.DefaultPageSettings.SetHdevmode($dhd)
+              [Runtime.InteropServices.Marshal]::FreeHGlobal($dhd)
+              & $addLog ('info|dye-sub Unidrv ticket applied: ' + ($notes -join ', '))
+            }
+          }
+        }
+      } catch { & $addLog ('info|dye-sub Unidrv ticket skipped: ' + $_.Exception.Message) }
+    }
+
     $l8050Mode = ''; $l8050Level = 2
     if ($l8050) {
       try {
@@ -375,6 +787,39 @@ function Handle-Print($req) {
   return @{ id = $req.id; ok = $true; logs = @($logs) }
 }
 
+function Handle-UsbPrintList($req) {
+  if (-not ('PB4U.UsbPrint' -as [type])) { return @{ id = $req.id; ok = $true; devices = @() } }
+  $devs = @([PB4U.UsbPrint]::ListDevices() | ForEach-Object { @{ path = $_.Path; vid = $_.Vid; pid = $_.Pid; serial = $_.Serial } })
+  return @{ id = $req.id; ok = $true; devices = @($devs) }
+}
+
+function Handle-UsbPrintDnpStatus($req) {
+  if (-not ('PB4U.UsbPrint' -as [type])) { throw 'USBPRINT_UNAVAILABLE' }
+  $dp = if ($req.devicePath) { [string]$req.devicePath } else { '' }
+  $vid = if ($req.vid) { [int]$req.vid } else { 0 }
+  $pidv = if ($req.pid) { [int]$req.pid } else { 0 }
+  $qt = if ($req.queryTimeoutMs) { [int]$req.queryTimeoutMs } else { 4000 }
+  $r = [PB4U.UsbPrint]::DnpStatus($dp, $vid, $pidv, $qt)
+  return @{ id = $req.id; ok = $true; devicePath = $r.DevicePath; statusRaw = $r.StatusRaw; freeBufRaw = $r.FreeBufRaw; mqtyRaw = $r.MqtyRaw; mediaRaw = $r.MediaRaw }
+}
+
+function Handle-UsbPrintDnpPrint($req) {
+  if (-not ('PB4U.UsbPrint' -as [type])) { throw 'USBPRINT_UNAVAILABLE' }
+  $dp = if ($req.devicePath) { [string]$req.devicePath } else { '' }
+  $vid = if ($req.vid) { [int]$req.vid } else { 0 }
+  $pidv = if ($req.pid) { [int]$req.pid } else { 0 }
+  $files = [string[]]@($req.files | Where-Object { $_ })
+  if ($files.Count -eq 0) { throw 'No pages to print.' }
+  $pollMs = if ($null -ne $req.pollMs) { [int]$req.pollMs } else { 1000 }
+  $busyMs = if ($req.busyTimeoutMs) { [int]$req.busyTimeoutMs } else { 90000 }
+  $printMs = if ($req.printTimeoutMs) { [int]$req.printTimeoutMs } else { 120000 }
+  $writeMs = if ($req.writeTimeoutMs) { [int]$req.writeTimeoutMs } else { 60000 }
+  $settleMs = if ($null -ne $req.settleAfterMs) { [int]$req.settleAfterMs } else { 6000 }
+  $qt = if ($req.queryTimeoutMs) { [int]$req.queryTimeoutMs } else { 4000 }
+  $r = [PB4U.UsbPrint]::DnpPrint($dp, $vid, $pidv, $files, $pollMs, $busyMs, $printMs, $writeMs, $settleMs, $qt)
+  return @{ id = $req.id; ok = $true; devicePath = $r.DevicePath; pages = $r.Pages; mqtyRaw = $r.MqtyRaw; lastStatus = $r.LastStatus }
+}
+
 Send-Frame @{ ready = $true }
 
 while ($true) {
@@ -391,6 +836,9 @@ while ($true) {
     elseif ($cmd -eq 'paper') { Send-Frame (Handle-Paper $req) }
     elseif ($cmd -eq 'caps') { Send-Frame (Handle-Caps $req) }
     elseif ($cmd -eq 'print') { Send-Frame (Handle-Print $req) }
+    elseif ($cmd -eq 'usbprint-list') { Send-Frame (Handle-UsbPrintList $req) }
+    elseif ($cmd -eq 'usbprint-dnp-status') { Send-Frame (Handle-UsbPrintDnpStatus $req) }
+    elseif ($cmd -eq 'usbprint-dnp-print') { Send-Frame (Handle-UsbPrintDnpPrint $req) }
     else { Send-Frame @{ id = $req.id; ok = $false; error = ('Unknown command: ' + $cmd) } }
   } catch {
     $rid = if ($req -and $null -ne $req.id) { $req.id } else { 0 }
@@ -572,6 +1020,21 @@ export function createWinPrintWorker({ logger = () => { }, bootTimeoutMs = 25000
       const r = await callWorker({ cmd: 'print', ...opts }, timeoutMs);
       if (!r || !r.ok) throw new Error((r && r.error) || 'Print failed');
       return { logs: Array.isArray(r.logs) ? r.logs : [] };
+    },
+    async usbPrintList(timeoutMs = 10000) {
+      const r = await callWorker({ cmd: 'usbprint-list' }, timeoutMs);
+      if (!r || !r.ok) throw new Error((r && r.error) || 'USB printer enumeration failed');
+      return Array.isArray(r.devices) ? r.devices : [];
+    },
+    async usbPrintDnpStatus({ devicePath = '', vid = 0, pid = 0, queryTimeoutMs = 4000 } = {}, timeoutMs = 20000) {
+      const r = await callWorker({ cmd: 'usbprint-dnp-status', devicePath, vid, pid, queryTimeoutMs }, timeoutMs);
+      if (!r || !r.ok) throw new Error((r && r.error) || 'USB DNP status failed');
+      return { devicePath: r.devicePath || '', statusRaw: r.statusRaw || '', freeBufRaw: r.freeBufRaw || '', mqtyRaw: r.mqtyRaw || '', mediaRaw: r.mediaRaw || '' };
+    },
+    async usbPrintDnpPrint({ devicePath = '', vid = 0, pid = 0, files = [], pollMs = 1000, busyTimeoutMs = 90000, printTimeoutMs = 120000, writeTimeoutMs = 60000, settleAfterMs = 6000, queryTimeoutMs = 4000 } = {}, timeoutMs = 240000) {
+      const r = await callWorker({ cmd: 'usbprint-dnp-print', devicePath, vid, pid, files, pollMs, busyTimeoutMs, printTimeoutMs, writeTimeoutMs, settleAfterMs, queryTimeoutMs }, Math.max(timeoutMs, (busyTimeoutMs || 90000) + (printTimeoutMs || 120000) + 30000));
+      if (!r || !r.ok) throw new Error((r && r.error) || 'USB DNP print failed');
+      return { devicePath: r.devicePath || '', pages: Number(r.pages) || files.length, mqtyRaw: r.mqtyRaw || '', lastStatus: Number(r.lastStatus) };
     },
     stop() {
       stopped = true;

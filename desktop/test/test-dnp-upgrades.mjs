@@ -14,7 +14,7 @@ import {
   dnpModelName, isDnpUsb, dnpUnsupportedReason, dnpSheetFor, isDnpSingleStrip,
   dnpHeader, dnpCmd, encodeDnpJob, dnpStatusText, dnpIsError, parseDnpMediaRemaining
 } from '../lib/dnpusb.mjs';
-import { setUsbBackend, probeUsbPrinters } from '../lib/usbipp.mjs';
+import { setUsbBackend, setWinUsbPrintBridge, probeUsbPrinters } from '../lib/usbipp.mjs';
 import { createHotFolderStore, detectDnpHotFolders, dropToHotFolder } from '../lib/hotfolder.mjs';
 import { initHelper, handleHelper, stopHelper, _helperTest } from '../lib/helper.mjs';
 
@@ -157,6 +157,10 @@ async function run() {
         const caps = await worker.printerCaps('Microsoft Print to PDF');
         assert.equal(typeof caps.borderless, 'boolean');
 
+        // Driverless Windows usbprint.sys enumerator compiles & runs cleanly
+        const usbDevs = await worker.usbPrintList();
+        assert.ok(Array.isArray(usbDevs), 'usbPrintList should return an array');
+
         // Non-existent printer returns real printer error without crashing worker or setting workerTransport=true
         let err = null;
         try { await worker.paperSizes('__NON_EXISTENT_PRINTER_9999__'); } catch (e) { err = e; }
@@ -218,10 +222,11 @@ async function run() {
     assert.equal(job.copies, 2);
 
     const expectedPre = Buffer.concat([
-      dnpCmd('CNTRL', 'QTY', '0000002\r'),
+      dnpCmd('IMAGE', 'MULTICUT', '00000002'),
       dnpCmd('CNTRL', 'OVERCOAT', '00000001'),
+      dnpCmd('CNTRL', 'BUFFCNTRL', '00000000'),
       dnpCmd('CNTRL', 'CUTTER', '00000120'),
-      dnpCmd('IMAGE', 'MULTICUT', '00000002')
+      dnpCmd('CNTRL', 'QTY', '0000002\r')
     ]);
     assert.deepEqual(job.data.subarray(0, expectedPre.length), expectedPre);
 
@@ -331,6 +336,79 @@ async function run() {
       assert.equal(errRes.status, 500);
       assert.ok(/Paper end/i.test(errJson.error), 'expected Paper end, got: ' + errJson.error);
     } finally {
+      setUsbBackend(null);
+      _helperTest.usbDirect.clear();
+    }
+  });
+
+  await check('Windows driverless usbprint.sys bridge discovers DS-RX1 without libusb open, reads MQTY, prints CSJCYlm.dll jobs, and maps errors', async () => {
+    const fakePath = '\\\\?\\usb#vid_1343&pid_0005#rx1demo#{28d78fad-5a12-11d1-ae5b-0000f803a8c2}';
+    const capturedFiles = [];
+    let failPrint = false;
+    setUsbBackend({ getDeviceList: () => [] }); // simulate libusb seeing nothing or blocked by usbprint.sys
+    setWinUsbPrintBridge({
+      async usbPrintList() {
+        return [{ path: fakePath, vid: 0x1343, pid: 0x0005, serial: 'rx1demo' }];
+      },
+      async usbPrintDnpStatus({ devicePath, vid, pid }) {
+        assert.equal(vid, 0x1343);
+        assert.equal(pid, 0x0005);
+        return { devicePath: devicePath || fakePath, statusRaw: '00000', freeBufRaw: 'FBP02', mqtyRaw: '00000450', mediaRaw: '200' };
+      },
+      async usbPrintDnpPrint({ devicePath, files }) {
+        if (failPrint) throw new Error('DNP_STATUS_ERR:1100');
+        assert.equal(devicePath, fakePath);
+        assert.equal(files.length, 1);
+        capturedFiles.push(readFileSync(files[0]));
+        return { devicePath, pages: files.length, mqtyRaw: '00000449', lastStatus: 0 };
+      }
+    }, { mock: true });
+    try {
+      const found = await probeUsbPrinters({ platform: 'win32', readDescriptors: false });
+      assert.equal(found.length, 1);
+      assert.equal(found[0].dnpModel, 'DS-RX1');
+      assert.equal(found[0].hasDnpUsb, true);
+      assert.equal(found[0].winUsbPrintPath, fakePath);
+
+      const tinyBgra = Buffer.alloc(16 * 24 * 4, 180);
+      initHelper({
+        dnpJob: (_buf, opts) => encodeDnpJob({ bgra: tinyBgra, width: 16, height: 24, ...opts }),
+        dnpPrintOpts: { pollMs: 5, settleAfterMs: 10, queryTimeoutMs: 500 },
+        logger: () => { }
+      });
+      await _helperTest.refreshUsbDirect([], true, found);
+      const dnpName = [..._helperTest.usbDirect.keys()][0];
+      assert.ok(dnpName && dnpName.includes('DS-RX1') && dnpName.endsWith('(USB direct)'));
+
+      const stRes = await handleHelper(new Request('http://local/printer/dnp-status'), '/printer/dnp-status', new URLSearchParams({ printer: dnpName }));
+      const stJson = await stRes.json();
+      assert.equal(stJson.ok, true);
+      assert.equal(stJson.statusText, 'Idle');
+      assert.equal(stJson.mediaRemaining, 400);
+
+      const prRes = await handleHelper(new Request('http://local/print', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ printer: dnpName, pages: [TINY_JPG_URL], widthMm: 101.6, heightMm: 152.4, twoUp: true })
+      }), '/print', new URLSearchParams());
+      const prJson = await prRes.json();
+      assert.equal(prJson.ok, true);
+      assert.equal(prJson.mediaRemaining, 399);
+      assert.equal(capturedFiles.length, 1);
+      assert.ok(capturedFiles[0].includes(dnpCmd('CNTRL', 'BUFFCNTRL', '00000000')));
+      assert.ok(capturedFiles[0].includes(dnpCmd('CNTRL', 'CUTTER', '00000120')));
+
+      failPrint = true;
+      const errRes = await handleHelper(new Request('http://local/print', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ printer: dnpName, pages: [TINY_JPG_URL], widthMm: 101.6, heightMm: 152.4 })
+      }), '/print', new URLSearchParams());
+      const errJson = await errRes.json();
+      assert.equal(errRes.status, 500);
+      assert.ok(/Paper end/i.test(errJson.error), 'expected Paper end, got: ' + errJson.error);
+    } finally {
+      setWinUsbPrintBridge(null);
       setUsbBackend(null);
       _helperTest.usbDirect.clear();
     }

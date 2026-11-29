@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.129', date: '2026-11-29' },
   { version: '1.1.128', date: '2026-11-29' },
   { version: '1.1.127', date: '2026-11-29' },
   { version: '1.1.126', date: '2026-11-28' },
@@ -236,7 +237,7 @@ export const APP_RELEASES = [
   { version: '1.0.1', date: '2026-10-23' }
 ];
 export const APP = APP_RELEASES[0];
-export const HELPER = { version: '1.1.30', date: '2026-11-29' };
+export const HELPER = { version: '1.1.31', date: '2026-11-29' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
@@ -324,6 +325,14 @@ export async function liveApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-11-29', title: 'Desktop 1.1.129, Print Helper 1.1.31 & Android 1.2.43: Driverless Windows USB & Auto 2×6 Cut for DNP DS-RX1', for: ['website', 'app', 'android', 'helper'], app: '1.1.129', android: '1.2.43', helper: '1.1.31',
+    items: [
+      '🔌 Driverless USB printing for DNP DS-RX1, DS620, and DS40 on Windows: Plug your DNP printer straight into a Windows laptop with no DNP driver needed — photobooth4u detects it automatically, prints full-bleed 4×6 photos and cut 2×6 strips, switches Glossy or Matte finish, and shows live remaining prints on the roll.',
+      '✂️ Automatic 4×6 vs 2×6 strip cutting on a single DNP DS-RX1 Windows printer: When using the official DNP Windows printer queue, the app now automatically turns the 2-inch cut on for 2×6 strips and off for whole 4×6 prints, keeps borderless printing active, and never picks the 6×8-roll double-sheet paper slots by mistake.',
+      '🖨️ Aligned direct USB printing on Desktop and Android tablets to match the exact official DNP DS-RX1 command sequence so prints and strip cuts run reliably across laptops and tablets.'
+    ]
+  },
   {
     date: '2026-11-29', title: 'Desktop 1.1.128, Android 1.2.42, iPad 1.1.52, 360 Arm Cam iOS 1.0.3 & Website: Photoman Preview & Reprint Tab, Smoother GIFs & Boomerangs, Mac 360 Video Editing, 360 Arm Cam Fixes & Balanced Welcome Spacing', for: ['website', 'app', 'android', 'ipad'], app: '1.1.128', android: '1.2.42', ipad: '1.1.52',
     items: [

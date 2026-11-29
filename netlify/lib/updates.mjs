@@ -11,6 +11,8 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.128', date: '2026-11-29' },
+  { version: '1.1.127', date: '2026-11-29' },
   { version: '1.1.126', date: '2026-11-28' },
   { version: '1.1.125', date: '2026-11-28' },
   { version: '1.1.124', date: '2026-11-28' },
@@ -234,7 +236,7 @@ export const APP_RELEASES = [
   { version: '1.0.1', date: '2026-10-23' }
 ];
 export const APP = APP_RELEASES[0];
-export const HELPER = { version: '1.1.29', date: '2026-11-28' };
+export const HELPER = { version: '1.1.30', date: '2026-11-29' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
@@ -268,7 +270,7 @@ export async function liveRush() {
 }
 
 // The newest iPad offline app (tag ios-v<version> on GitHub, asset photobooth4u-kiosk-ipad.ipa).
-export const IOS_FALLBACK = { version: '1.1.51', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.51/photobooth4u-kiosk-ipad.ipa' };
+export const IOS_FALLBACK = { version: '1.1.52', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.52/photobooth4u-kiosk-ipad.ipa' };
 let liveI = { at: 0, ttl: 0, v: null };
 export async function liveIos() {
   if (liveI.v && Date.now() - liveI.at < liveI.ttl) return liveI.v;
@@ -322,6 +324,17 @@ export async function liveApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-11-29', title: 'Desktop 1.1.128, Android 1.2.42, iPad 1.1.52, 360 Arm Cam iOS 1.0.3 & Website: Photoman Preview & Reprint Tab, Smoother GIFs & Boomerangs, Mac 360 Video Editing, 360 Arm Cam Fixes & Balanced Welcome Spacing', for: ['website', 'app', 'android', 'ipad'], app: '1.1.128', android: '1.2.42', ipad: '1.1.52',
+    items: [
+      '📸 Photoman View First framing, phone preview & Made Prints tab: Preview and zoom or nudge each roving photo before printing (both on the laptop and right from the photographer phone remote), and browse every finished Photoman print in the new Prints tab with one-tap Reprints and a built-in printer and paper picker.',
+      '🎞️ Cleaner GIFs and faster Boomerangs: Fixed GIFs that occasionally saved as still images, automatically disables motion styles that do not fit the chosen layout, and builds Boomerang loops much faster by reusing matching frames.',
+      '🎬 Built-in 360 video editing on Intel and Apple Silicon Macs: Each Mac desktop download now ships with the matching native video engine for its processor, so 360 Desk speed effects, overlays, and music work reliably on both Intel and M-series Macs.',
+      '🎥 360 Arm Cam improvements on iPhone and iPad: Tapping Stop & Exit mid-recording now waits until your 360 clip finishes saving before closing the screen so clips are never lost, and the Settings panel sizes cleanly and closes when tapping outside.',
+      '✨ Balanced Welcome card spacing & automatic Auto-space: Keeps greeting, event headline, subtitle, steps, and start button evenly spaced without overlap across all fonts and screen shapes, cleans up the Style & media buttons on phones and laptops, and auto-spaces overlapping cards automatically when the app opens.',
+      '🖨️ Improved Epson L8050 printing & smoother low-memory iPad sessions: Upgrades Epson L8050 direct USB and iPad printing support, prevents Print Station startup freezes on iPads, and lowers memory use during printing on older 3 GB iPads.'
+    ]
+  },
   {
     date: '2026-11-29', title: 'Desktop 1.1.127 & Print Helper 1.1.30: DNP DS-RX1 Paper Size Fix', for: ['website', 'app', 'helper'], app: '1.1.127', helper: '1.1.30',
     items: [

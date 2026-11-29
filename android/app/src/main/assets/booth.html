@@ -38,6 +38,16 @@
             window.__pbBootErrors.push({ t: Date.now(), msg: 'Rejection: ' + String((r && r.message) || r || 'unknown'), line: 0, col: 0 });
           }
         });
+        // Capture early taps on "Tap to start" during initial script parse so an eager tap is never ignored.
+        var markEarlyStartTap = function (e) {
+          if (window.__pbStartBound) return;
+          var t = e && e.target;
+          if (t && typeof t.closest === 'function' && t.closest('#startScreen') && !t.closest('#appUpdateBar')) {
+            window.__pbStartTappedEarly = true;
+          }
+        };
+        document.addEventListener('click', markEarlyStartTap, true);
+        document.addEventListener('pointerup', markEarlyStartTap, true);
       } catch (e) { }
     })();
   </script>
@@ -10374,6 +10384,10 @@
       justify-content: center;
       text-align: center;
       padding: 24px;
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
       transition: opacity .35s ease;
     }
 
@@ -12789,6 +12803,10 @@
       z-index: 6;
       display: none;
       cursor: pointer;
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .welcome-overlay {
@@ -14031,6 +14049,50 @@
       color: #fff;
       font: 800 14px/22px 'Manrope', sans-serif;
       text-align: center;
+    }
+
+    .theme-pick {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(28, 26, 30, 0.22);
+      background: rgba(255, 255, 255, 0.94);
+      color: #1C1A1E;
+      font: 800 14px/23px 'Manrope', sans-serif;
+      text-align: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+      cursor: pointer;
+      z-index: 2;
+      transition: transform .12s ease, background .12s ease, color .12s ease, border-color .12s ease;
+    }
+
+    .theme-card.mine .theme-pick {
+      right: auto;
+      left: 9px;
+    }
+
+    .theme-pick:hover {
+      transform: scale(1.08);
+      border-color: var(--brand, #C93D27);
+      color: var(--brand, #C93D27);
+    }
+
+    .theme-pick.on {
+      background: var(--brand, #C93D27);
+      border-color: #fff;
+      color: #fff;
+    }
+
+    .theme-card.in-lineup {
+      border-color: var(--brand, #C93D27);
+      box-shadow: 0 0 0 2px rgba(201, 61, 39, 0.25);
+    }
+
+    .theme-card.in-lineup.active {
+      box-shadow: 0 0 0 2px #C93D27 inset;
     }
 
     #saveThemeBtn {
@@ -16459,11 +16521,12 @@
 
     .tpl-btns {
       display: flex;
+      flex-wrap: wrap;
       gap: 10px;
     }
 
     .tpl-btns .action-btn {
-      flex: 1;
+      flex: 1 1 110px;
       min-height: 48px;
       font-weight: 800;
     }
@@ -23178,6 +23241,47 @@
       font-size: 10.5px;
     }
 
+    .gd-slot .gd-x {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      margin-left: 2px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.12);
+      color: inherit;
+      font: 800 11px/16px 'Manrope', sans-serif;
+    }
+
+    .gd-slot.on .gd-x {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .gd-slot .gd-x:hover {
+      background: rgba(0, 0, 0, 0.28);
+    }
+
+    .gd-multi-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--line-dark, #c4b8aa);
+      background: #fff;
+      color: var(--ink);
+      font: 700 12px 'Manrope', sans-serif;
+      cursor: pointer;
+    }
+
+    .gd-multi-btn.on {
+      border-color: var(--brand, #c93d27);
+      background: var(--brand, #c93d27);
+      color: #fff;
+    }
+
+    .gd-multi-btn:hover {
+      border-color: var(--brand, #c93d27);
+    }
+
     .gd-add-btn {
       padding: 6px 11px;
       border-radius: 999px;
@@ -24956,11 +25060,15 @@
         <div class="panel-section d1-pane on" id="themeSection" data-d1="designs">
           <div class="guest-design-bar single-mode" id="guestDesignBar">
             <div class="guest-design-top">
-              <span class="sub-label" style="margin:0;">Guest designs (guests pick one)</span>
+              <span class="sub-label" id="guestDesignTitle" style="margin:0;">Guest designs (guests pick one)</span>
               <div class="gd-actions">
+                <button type="button" class="gd-multi-btn" id="gdMultiBtn" aria-pressed="false" title="Click multiple Ready designs directly without popups">Pick multiple</button>
+                <button type="button" class="link-btn" id="gdCatAllBtn" style="font-size:11.5px;" hidden>+ Tick all</button>
                 <button type="button" class="link-btn" id="gdRenameBtn" style="font-size:11.5px;">Rename</button>
                 <button type="button" class="link-btn" id="gdRemoveBtn" style="font-size:11.5px; color:#c0392b;"
                   hidden>Remove</button>
+                <button type="button" class="link-btn" id="gdClearBtn" style="font-size:11.5px; color:#c0392b;"
+                  hidden>Keep 1</button>
               </div>
             </div>
             <div class="guest-design-slots" id="guestDesignSlots"></div>
@@ -24968,7 +25076,7 @@
               <input type="checkbox" id="gdIncludeFramesToggle" checked>
               <span>Show uploaded frames right alongside these designs (Frame 1, Frame 2…)</span>
             </label>
-            <p class="panel-hint" id="guestDesignHint" style="margin:0; font-size:11.5px;">Tap a design above to edit its colours, text or ticked layouts.</p>
+            <p class="panel-hint" id="guestDesignHint" style="margin:0; font-size:11.5px;">Tap designs below to add or remove them for guests, or tap a pill above to edit its colours &amp; text.</p>
           </div>
           <div class="step-head">
             <p class="panel-label">Pick a design</p>
@@ -24976,8 +25084,7 @@
                 <use href="#i-bookmark" />
               </svg> Save my design</button>
           </div>
-          <p class="panel-hint step-lead">Tap one to start from it. You can change the colours after in <a href="#"
-              class="d1-jump" data-pane="colours">Colours &amp; background</a>.</p>
+          <p class="panel-hint step-lead" id="themePickLead">Tap one to start from it, or tap <b>+</b> / <b>Pick multiple</b> above to let guests choose between several designs directly.</p>
           <div class="theme-tools">
             <input type="search" class="label-input" id="themeSearch" placeholder="Search designs…"
               aria-label="Search designs">
@@ -34584,6 +34691,62 @@
         ctx.strokeRect(m, m, w - 2 * m, h - 2 * m);
         ctx.restore();
       }
+      function fillPastelGrad(ctx, w, h) {
+        var base = themeBase('#f9dbe4');
+        var topC = mixHex(base, '#fff7e8', 0.42);
+        var midC = base;
+        var botC = mixHex(base, '#d8d4f8', 0.36);
+        var g = ctx.createLinearGradient(0, 0, w * 0.85, h);
+        g.addColorStop(0, topC); g.addColorStop(0.52, midC); g.addColorStop(1, botC);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        var rg = ctx.createRadialGradient(w * 0.2, h * 0.25, 0, w * 0.2, h * 0.25, Math.max(w, h) * 0.55);
+        rg.addColorStop(0, 'rgba(255,255,255,0.45)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h);
+      }
+      function fillKraft(ctx, w, h) {
+        var base = themeBase('#e3cfb4');
+        ctx.fillStyle = vGrad(ctx, h, mixHex(base, '#fff6e8', 0.2), mixHex(base, '#c6a982', 0.25));
+        ctx.fillRect(0, 0, w, h);
+        var rand = seededRand(409), n = Math.min(260, Math.round((w * h) / 4500));
+        ctx.save();
+        for (var i = 0; i < n; i++) {
+          ctx.fillStyle = i % 2 ? 'rgba(90,62,32,0.06)' : 'rgba(255,248,236,0.12)';
+          ctx.fillRect(rand() * w, rand() * h, 1 + rand() * 3, 1 + rand() * 2);
+        }
+        var m = Math.min(w, h) * 0.032;
+        ctx.strokeStyle = 'rgba(110,78,44,0.28)'; ctx.lineWidth = Math.max(1.5, Math.min(w, h) * 0.0025);
+        ctx.strokeRect(m, m, w - 2 * m, h - 2 * m);
+        ctx.restore();
+      }
+      function fillScallop(ctx, w, h) {
+        var base = themeBase('#fde6ee');
+        ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+        var u = Math.min(w, h), pad = u * 0.048, r = Math.max(8, u * 0.03);
+        ctx.save();
+        ctx.fillStyle = mixHex(base, '#ffffff', 0.78);
+        ctx.fillRect(pad, pad, w - 2 * pad, h - 2 * pad);
+        ctx.strokeStyle = mixHex(base, '#c25b7c', 0.35); ctx.lineWidth = Math.max(1.5, u * 0.003);
+        ctx.strokeRect(pad, pad, w - 2 * pad, h - 2 * pad);
+        ctx.fillStyle = mixHex(base, '#c25b7c', 0.16);
+        for (var x = pad + r; x <= w - pad - r; x += r * 2) {
+          ctx.beginPath(); ctx.arc(x, pad, r * 0.58, 0, Math.PI, false); ctx.fill();
+          ctx.beginPath(); ctx.arc(x, h - pad, r * 0.58, Math.PI, Math.PI * 2, false); ctx.fill();
+        }
+        ctx.restore();
+      }
+      function fillIridescent(ctx, w, h) {
+        var base = themeBase('#e8e4fa');
+        var g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, mixHex(base, '#ffd6ea', 0.45));
+        g.addColorStop(0.35, mixHex(base, '#d8f3ff', 0.4));
+        g.addColorStop(0.7, mixHex(base, '#e4dcff', 0.45));
+        g.addColorStop(1, mixHex(base, '#fff3cf', 0.4));
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        var u = Math.max(w, h);
+        var s = ctx.createRadialGradient(w * 0.78, h * 0.22, 0, w * 0.78, h * 0.22, u * 0.52);
+        s.addColorStop(0, 'rgba(255,255,255,0.62)'); s.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = s; ctx.fillRect(0, 0, w, h);
+      }
       Object.assign(BACKDROP_PRESETS, {
         sunset: { fill: fillSunset, elements: 'none', base: '#ff9a62' },
         neon: { fill: fillNeon, elements: 'none', base: '#0c0a1c' },
@@ -34595,7 +34758,11 @@
         tartan: { fill: fillTartan, elements: 'none', base: '#8e1b22' },
         fairlights: { fill: fillFairyLights, elements: 'goldstars', base: '#132238', pal: Object.assign({}, buildPalette('#132238'), { gold: '#ffe082' }) },
         peppermint: { fill: fillPeppermint, elements: 'snowflakes', base: '#c62828', pal: Object.assign({}, DEFAULT_PAL, { snow: '#c62828' }) },
-        frost: { fill: fillFrost, elements: 'snowflakes', base: '#dcebf7', pal: Object.assign({}, buildPalette('#dcebf7'), { snow: '#ffffff' }) }
+        frost: { fill: fillFrost, elements: 'snowflakes', base: '#dcebf7', pal: Object.assign({}, buildPalette('#dcebf7'), { snow: '#ffffff' }) },
+        pastelgrad: { fill: fillPastelGrad, elements: 'none', base: '#f9dbe4' },
+        kraft: { fill: fillKraft, elements: 'none', base: '#e3cfb4' },
+        scallop: { fill: fillScallop, elements: 'none', base: '#fde6ee' },
+        iridescent: { fill: fillIridescent, elements: 'none', base: '#e8e4fa' }
       });
       Object.assign(BACKDROP_PRESETS, {
         grad: { fill: fillGraduation, elements: 'none', base: '#14254a' },
@@ -40670,39 +40837,50 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (!camSleeping && streamActive && !(typeof nativeCamNeedsReopen === 'function' && nativeCamNeedsReopen())) return true;
           usbPowerBusy = true;
           try {
-            if (currentDeviceId === USB_CAM_ID) {
-              if (!usbCam.active || !usbCam.camera) {
-                // Deep sleep (Sony): the camera was let go, so connect again from scratch.
-                if (camDeep) usbLog('deep-wake', { camera: usbCam.name });
-                try { return await initCamera(USB_CAM_ID); }
-                finally { camDeep = false; }
+            const wakeWork = (async function () {
+              if (currentDeviceId === USB_CAM_ID) {
+                if (!usbCam.active || !usbCam.camera) {
+                  // Deep sleep (Sony): the camera was let go, so connect again from scratch.
+                  if (camDeep) usbLog('deep-wake', { camera: usbCam.name });
+                  try { return await initCamera(USB_CAM_ID); }
+                  finally { camDeep = false; }
+                }
+                usbLog('live-wake', { camera: usbCam.name });
+                usbCam.graceUntil = Date.now() + 20000;      // no "Reconnecting" while it starts
+                await usbViewfinderOn();
+                usbCam.frameAt = 0; usbCam.kicked = false; usbCam.lastFrameAt = Date.now();
+                usbCam.shotsDone = false;
+                usbCam.sleeping = false;
+                camSleeping = false;
+                if (!IS_IOS_APP) {
+                  try {
+                    usbEnsureStream();
+                    if (video.srcObject !== usbCam.stream) video.srcObject = usbCam.stream;
+                    if (video.paused) { const pp = video.play(); if (pp && pp.catch) pp.catch(function () { }); }
+                  } catch (e) { }
+                }
+                const t0 = Date.now();
+                while (!usbCam.frameAt && usbCam.active && Date.now() - t0 < 10000) await new Promise(r => setTimeout(r, 80));
+                try { usbSyncStageCanvases(); } catch (e) { }
+                if (recDot) recDot.style.display = 'flex';
+                return !!usbCam.frameAt;
+              } else {
+                // Webcam: re-open camera stream cleanly
+                camSleeping = false;
+                usbCam.sleeping = false;
+                const targetId = (cameraSelect && cameraSelect.value && cameraSelect.value !== USB_CAM_ID) ? cameraSelect.value : (currentDeviceId || null);
+                const ok = await initCamera(targetId);
+                return ok;
               }
-              usbLog('live-wake', { camera: usbCam.name });
-              usbCam.graceUntil = Date.now() + 20000;      // no "Reconnecting" while it starts
-              await usbViewfinderOn();
-              usbCam.frameAt = 0; usbCam.kicked = false; usbCam.lastFrameAt = Date.now();
-              usbCam.shotsDone = false;
-              usbCam.sleeping = false;
-              camSleeping = false;
-              if (!IS_IOS_APP) {
-                try {
-                  usbEnsureStream();
-                  if (video.srcObject !== usbCam.stream) video.srcObject = usbCam.stream;
-                  if (video.paused) { const pp = video.play(); if (pp && pp.catch) pp.catch(function () { }); }
-                } catch (e) { }
-              }
-              const t0 = Date.now();
-              while (!usbCam.frameAt && usbCam.active && Date.now() - t0 < 10000) await new Promise(r => setTimeout(r, 80));
-              try { usbSyncStageCanvases(); } catch (e) { }
-              if (recDot) recDot.style.display = 'flex';
-              return !!usbCam.frameAt;
-            } else {
-              // Webcam: re-open camera stream cleanly
-              camSleeping = false;
-              usbCam.sleeping = false;
-              const targetId = (cameraSelect && cameraSelect.value && cameraSelect.value !== USB_CAM_ID) ? cameraSelect.value : (currentDeviceId || null);
-              const ok = await initCamera(targetId);
-              return ok;
+            })();
+            let wakeTimer = null;
+            try {
+              return await Promise.race([
+                wakeWork,
+                new Promise(function (resolve) { wakeTimer = setTimeout(function () { resolve(false); }, 16000); })
+              ]);
+            } finally {
+              if (wakeTimer) clearTimeout(wakeTimer);
             }
           } catch (e) {
             camSleeping = false;
@@ -49382,7 +49560,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         ['editorial', 'Editorial archive — magazine band & flat frames'],
         ['filmframe', '35mm contact sheet — film frame stamps']
       ];
-      var ART_KEYS = ['awning', 'teddy', 'bunny', 'linefloral', 'roses', 'pampas', 'sprockets', 'crosshair', 'ribbon', 'sparklemin', 'holly', 'boughs', 'ornaments', 'gingerbread', 'xmastree'];
+      var ART_KEYS = ['awning', 'teddy', 'bunny', 'linefloral', 'roses', 'pampas', 'sprockets', 'crosshair', 'ribbon', 'sparklemin', 'holly', 'boughs', 'ornaments', 'gingerbread', 'xmastree', 'coquette', 'cherries', 'clouds', 'kitty', 'daisy', 'champagne', 'gradcap', 'discoball'];
       var BLOCK_FONT = "'Fredoka', 'Poppins', sans-serif";
       function styleBandFactor() { return { classic: 1, wedding: 1.6, turns: 1.4, blocks: 1.65, monogram: 2, bignum: 1.6, minimal: 1.35, editorial: 1.45, filmframe: 1.4 }[titleStyle] || 1; }
       function hasArt(k) { return themeArt.indexOf(k) >= 0; }
@@ -49423,6 +49601,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         else if (hasArt('bunny')) { cx = x + w * 0.38; maxW = w * 0.58; }
         else if (hasArt('gingerbread')) { cx = x + w * 0.60; maxW = w * 0.58; }
         else if (hasArt('xmastree')) { cx = x + w * 0.59; maxW = w * 0.60; }
+        else if (hasArt('kitty')) { cx = x + w * 0.60; maxW = w * 0.58; }
+        else if (hasArt('gradcap') || hasArt('discoball') || hasArt('champagne') || hasArt('clouds')) maxW = w * 0.64;
+        else if (hasArt('coquette') || hasArt('cherries') || hasArt('daisy')) maxW = w * 0.66;
         else if (hasArt('linefloral') || hasArt('pampas') || hasArt('holly') || hasArt('boughs') || hasArt('ornaments')) maxW = w * 0.64;
         else if (hasArt('roses')) maxW = w * 0.74;
         else if (hasArt('ribbon')) maxW = Math.min(maxW, w * 0.62);
@@ -49647,6 +49828,45 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (hasArt('xmastree')) {
           var xts = Math.min(band.h * 0.82, band.w * 0.25);
           drawXmasTreeArt(ctx, band.x + xts * 0.52, bb - xts * 0.07, xts);
+        }
+        if (hasArt('coquette')) {
+          var cqs = Math.min(band.h * 0.23, band.w * 0.068);
+          drawCoquetteBow(ctx, band.x + cqs * 1.45, band.y + band.h * 0.5, cqs, -0.14);
+          drawCoquetteBow(ctx, band.x + band.w - cqs * 1.45, band.y + band.h * 0.5, cqs, 0.14);
+        }
+        if (hasArt('cherries')) {
+          var chs = Math.min(band.h * 0.25, band.w * 0.075);
+          drawCherriesArt(ctx, band.x + chs * 1.35, band.y + band.h * 0.54, chs, -0.12);
+          drawCherriesArt(ctx, band.x + band.w - chs * 1.35, band.y + band.h * 0.54, chs, 0.12);
+        }
+        if (hasArt('clouds')) {
+          var cls = Math.min(band.h * 0.26, band.w * 0.085);
+          drawCuteCloudArt(ctx, band.x + cls * 1.35, band.y + band.h * 0.54, cls, false);
+          drawCuteCloudArt(ctx, band.x + band.w - cls * 1.35, band.y + band.h * 0.54, cls, true);
+        }
+        if (hasArt('kitty')) {
+          var kts = Math.min(band.h * 0.92, band.w * 0.34);
+          drawKittyArt(ctx, band.x + kts * 0.48, bb - kts * 0.05, kts);
+        }
+        if (hasArt('daisy')) {
+          var dys = Math.min(band.h * 0.24, band.w * 0.075);
+          drawDaisyArt(ctx, band.x + dys * 1.3, band.y + band.h * 0.52, dys);
+          drawDaisyArt(ctx, band.x + band.w - dys * 1.3, band.y + band.h * 0.52, dys * 0.88);
+        }
+        if (hasArt('champagne')) {
+          var cps = Math.min(band.h * 0.28, band.w * 0.085);
+          drawChampagneArt(ctx, band.x + cps * 1.2, band.y + band.h * 0.56, cps, false);
+          drawChampagneArt(ctx, band.x + band.w - cps * 1.2, band.y + band.h * 0.56, cps, true);
+        }
+        if (hasArt('gradcap')) {
+          var gcs = Math.min(band.h * 0.26, band.w * 0.08);
+          drawGradCapArt(ctx, band.x + gcs * 1.35, band.y + band.h * 0.54, gcs, -0.14);
+          drawGradCapArt(ctx, band.x + band.w - gcs * 1.35, band.y + band.h * 0.54, gcs, 0.14);
+        }
+        if (hasArt('discoball')) {
+          var dbs = Math.min(band.h * 0.26, band.w * 0.078);
+          drawDiscoBallArt(ctx, band.x + dbs * 1.35, band.y + band.h * 0.48, dbs);
+          drawDiscoBallArt(ctx, band.x + band.w - dbs * 1.35, band.y + band.h * 0.48, dbs * 0.86);
         }
         ctx.restore();
       }
@@ -49993,6 +50213,170 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         drawStar(ctx, cx, by - 82 * u, 8.5 * u, 5, 0, apal('star', '#d4af37'), 0.95);
         ctx.restore();
       }
+      function drawCoquetteBow(ctx, cx, cy, r, rot) {
+        var col = apal('bow', apal('line', '#d97b98'));
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot || 0);
+        ctx.fillStyle = mixHex(col, '#ffffff', 0.25);
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.4, r * 0.09); ctx.lineJoin = 'round';
+        [-1, 1].forEach(function (s) {
+          ctx.beginPath(); ctx.moveTo(0, 0);
+          ctx.bezierCurveTo(s * r * 1.05, -r * 0.95, s * r * 1.28, r * 0.45, 0, r * 0.08);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, r * 0.1);
+          ctx.quadraticCurveTo(s * r * 0.42, r * 0.72, s * r * 0.68, r * 1.28);
+          ctx.stroke();
+        });
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.ellipse(0, r * 0.04, r * 0.2, r * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      function drawCherriesArt(ctx, cx, cy, r, rot) {
+        var berry = apal('cherry', '#d93654'), stem = apal('stem', '#3e7b47');
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot || 0);
+        ctx.strokeStyle = stem; ctx.lineWidth = Math.max(1.4, r * 0.1); ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.42, r * 0.2); ctx.quadraticCurveTo(-r * 0.12, -r * 0.55, r * 0.08, -r * 0.95);
+        ctx.moveTo(r * 0.42, r * 0.28); ctx.quadraticCurveTo(r * 0.24, -r * 0.48, r * 0.08, -r * 0.95);
+        ctx.stroke();
+        ctx.fillStyle = stem;
+        ctx.beginPath(); ctx.ellipse(r * 0.36, -r * 0.85, r * 0.32, r * 0.14, -0.35, 0, Math.PI * 2); ctx.fill();
+        [[-r * 0.44, r * 0.36], [r * 0.42, r * 0.44]].forEach(function (pt) {
+          var g = ctx.createRadialGradient(pt[0] - r * 0.14, pt[1] - r * 0.14, r * 0.05, pt[0], pt[1], r * 0.46);
+          g.addColorStop(0, mixHex(berry, '#ffffff', 0.45)); g.addColorStop(0.55, berry); g.addColorStop(1, mixHex(berry, '#4d0c18', 0.35));
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(pt[0], pt[1], r * 0.42, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.65)';
+          ctx.beginPath(); ctx.ellipse(pt[0] - r * 0.14, pt[1] - r * 0.14, r * 0.11, r * 0.06, -0.5, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+      }
+      function drawCuteCloudArt(ctx, cx, cy, r, withMoon) {
+        var cloud = apal('cloud', '#ffffff'), accentCol = apal('star', '#f5c451');
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.shadowColor = 'rgba(80,110,150,0.16)'; ctx.shadowBlur = r * 0.22; ctx.shadowOffsetY = r * 0.08;
+        ctx.fillStyle = cloud;
+        [[-0.45, 0.12, 0.36], [0, -0.06, 0.46], [0.46, 0.12, 0.35], [0, 0.22, 0.52]].forEach(function (c) {
+          ctx.beginPath(); ctx.arc(c[0] * r, c[1] * r, c[2] * r, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = '#4c5e78';
+        ctx.beginPath(); ctx.arc(-r * 0.16, r * 0.1, r * 0.045, 0, Math.PI * 2); ctx.arc(r * 0.16, r * 0.1, r * 0.045, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#4c5e78'; ctx.lineWidth = Math.max(1.2, r * 0.045); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(0, r * 0.14, r * 0.08, 0.2, Math.PI - 0.2); ctx.stroke();
+        ctx.fillStyle = 'rgba(242,135,160,0.45)';
+        ctx.beginPath(); ctx.ellipse(-r * 0.26, r * 0.18, r * 0.08, r * 0.045, 0, 0, Math.PI * 2);
+        ctx.ellipse(r * 0.26, r * 0.18, r * 0.08, r * 0.045, 0, 0, Math.PI * 2); ctx.fill();
+        if (withMoon) drawStar(ctx, -r * 0.65, -r * 0.48, r * 0.22, 4, 0, accentCol, 0.9);
+        else drawStar(ctx, r * 0.65, -r * 0.48, r * 0.22, 4, 0, accentCol, 0.9);
+        ctx.restore();
+      }
+      function drawKittyArt(ctx, cx, by, S) {
+        var u = S / 100, fur = apal('kitty', '#fff8fb'), ear = apal('ear', '#f7b8cc'), bow = apal('bow', '#e86f96'), inkC = '#4a2f39';
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,0.16)'; ctx.shadowBlur = 7 * u; ctx.shadowOffsetY = 3 * u;
+        ctx.fillStyle = fur;
+        // ears
+        [[-1, -18, -86, -28, -56, -6, -64], [1, 18, -86, 28, -56, 6, -64]].forEach(function (e) {
+          ctx.beginPath(); ctx.moveTo(cx + e[1] * u, by + e[2] * u); ctx.lineTo(cx + e[3] * u, by + e[4] * u); ctx.lineTo(cx + e[5] * u, by + e[6] * u); ctx.closePath(); ctx.fill();
+        });
+        ctx.beginPath(); ctx.ellipse(cx, by - 46 * u, 28 * u, 23 * u, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = mixHex(ear, '#7a4a5a', 0.35); ctx.lineWidth = 1.6 * u;
+        ctx.beginPath(); ctx.ellipse(cx, by - 46 * u, 28 * u, 23 * u, 0, 0, Math.PI * 2); ctx.stroke();
+        // inner ears
+        ctx.fillStyle = ear;
+        [[-17, -79, -22, -62, -10, -66], [17, -79, 22, -62, 10, -66]].forEach(function (e) {
+          ctx.beginPath(); ctx.moveTo(cx + e[0] * u, by + e[1] * u); ctx.lineTo(cx + e[2] * u, by + e[3] * u); ctx.lineTo(cx + e[4] * u, by + e[5] * u); ctx.closePath(); ctx.fill();
+        });
+        // cute bow on ear
+        ctx.fillStyle = bow;
+        ctx.beginPath(); ctx.ellipse(cx + 15 * u, by - 68 * u, 7.5 * u, 4.5 * u, 0.35, 0, Math.PI * 2);
+        ctx.ellipse(cx + 24 * u, by - 62 * u, 7.5 * u, 4.5 * u, 0.35, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx + 19.5 * u, by - 65 * u, 3 * u, 0, Math.PI * 2); ctx.fill();
+        // eyes, nose, whiskers
+        ctx.fillStyle = inkC;
+        ctx.beginPath(); ctx.ellipse(cx - 10 * u, by - 46 * u, 2.5 * u, 3.2 * u, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 10 * u, by - 46 * u, 2.5 * u, 3.2 * u, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f5a642';
+        ctx.beginPath(); ctx.ellipse(cx, by - 41 * u, 3.2 * u, 2.2 * u, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(244,132,164,0.45)';
+        ctx.beginPath(); ctx.ellipse(cx - 16 * u, by - 40 * u, 4.5 * u, 2.6 * u, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + 16 * u, by - 40 * u, 4.5 * u, 2.6 * u, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = inkC; ctx.lineWidth = 1.4 * u; ctx.lineCap = 'round';
+        [-1, 1].forEach(function (s) {
+          [-1, 0, 1].forEach(function (w) {
+            ctx.beginPath(); ctx.moveTo(cx + s * 20 * u, by + (-44 + w * 4) * u); ctx.lineTo(cx + s * 32 * u, by + (-46 + w * 6) * u); ctx.stroke();
+          });
+        });
+        ctx.restore();
+      }
+      function drawDaisyArt(ctx, cx, cy, r) {
+        var petal = apal('petal', '#ffffff'), center = apal('center', '#f5c342');
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.shadowColor = 'rgba(0,0,0,0.1)'; ctx.shadowBlur = r * 0.16;
+        ctx.fillStyle = petal;
+        for (var i = 0; i < 8; i++) {
+          var a = (i * Math.PI) / 4;
+          ctx.beginPath(); ctx.ellipse(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, r * 0.42, r * 0.24, a, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = center;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      function drawChampagneArt(ctx, cx, cy, r, flip) {
+        var col = apal('line', textColor), bub = apal('star', '#f3d48a');
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(flip ? -0.18 : 0.18);
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.4, r * 0.08); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.24, -r * 0.68); ctx.lineTo(r * 0.24, -r * 0.68);
+        ctx.quadraticCurveTo(r * 0.26, -r * 0.06, 0, r * 0.1);
+        ctx.quadraticCurveTo(-r * 0.26, -r * 0.06, -r * 0.24, -r * 0.68);
+        ctx.moveTo(0, r * 0.1); ctx.lineTo(0, r * 0.62);
+        ctx.moveTo(-r * 0.26, r * 0.62); ctx.lineTo(r * 0.26, r * 0.62);
+        ctx.stroke();
+        ctx.fillStyle = bub; ctx.globalAlpha = 0.7;
+        [[-0.08, -0.82, 0.07], [0.1, -0.98, 0.05], [0, -0.45, 0.06]].forEach(function (b) {
+          ctx.beginPath(); ctx.arc(b[0] * r, b[1] * r, b[2] * r, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+      }
+      function drawGradCapArt(ctx, cx, cy, r, rot) {
+        var cap = apal('cap', textColor), tas = apal('star', '#e3bf66');
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot || 0);
+        ctx.fillStyle = cap;
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.56); ctx.lineTo(r * 0.92, -r * 0.18); ctx.lineTo(0, r * 0.2); ctx.lineTo(-r * 0.92, -r * 0.18);
+        ctx.closePath(); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.48, r * 0.02); ctx.lineTo(-r * 0.48, r * 0.42);
+        ctx.quadraticCurveTo(0, r * 0.64, r * 0.48, r * 0.42); ctx.lineTo(r * 0.48, r * 0.02);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = tas; ctx.lineWidth = Math.max(1.5, r * 0.08); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(0, -r * 0.18); ctx.lineTo(r * 0.66, -r * 0.08); ctx.lineTo(r * 0.66, r * 0.46); ctx.stroke();
+        ctx.fillStyle = tas; ctx.beginPath(); ctx.arc(r * 0.66, r * 0.5, r * 0.09, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      function drawDiscoBallArt(ctx, cx, cy, r) {
+        var base = apal('ball', '#d8dee9'), hi = apal('hi', '#ffffff'), line = apal('line', '#7a869a');
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.strokeStyle = line; ctx.lineWidth = Math.max(1.2, r * 0.06);
+        ctx.beginPath(); ctx.moveTo(0, -r * 1.45); ctx.lineTo(0, -r * 0.72); ctx.stroke();
+        var g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r * 0.78);
+        g.addColorStop(0, hi); g.addColorStop(0.65, base); g.addColorStop(1, mixHex(base, '#2c3442', 0.45));
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.74, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = line; ctx.lineWidth = Math.max(1, r * 0.045); ctx.globalAlpha = 0.55;
+        [-0.4, 0, 0.4].forEach(function (yy) {
+          var hw = Math.sqrt(Math.max(0.04, 0.74 * 0.74 - yy * yy)) * r;
+          ctx.beginPath(); ctx.moveTo(-hw, yy * r); ctx.lineTo(hw, yy * r); ctx.stroke();
+        });
+        ctx.beginPath(); ctx.ellipse(0, 0, r * 0.34, r * 0.74, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+        drawStar(ctx, -r * 0.85, -r * 0.55, r * 0.2, 4, 0, hi, 0.9);
+        drawStar(ctx, r * 0.85, r * 0.48, r * 0.18, 4, 0, hi, 0.85);
+        ctx.restore();
+      }
 
       // ---- Landscape 4R layouts (event name in its own panel) ----
       function landscapeCells(key, W, H) {
@@ -50206,7 +50590,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         ['wanted', 'Retro Bounty Poster'],
         ['ticket', 'Vintage Admit-One Ticket'],
         ['wedding', 'Keepsake Vow Receipt'],
-        ['minimal', 'Minimalist Studio Tag']
+        ['minimal', 'Minimalist Studio Tag'],
+        ['boarding', 'Boarding Pass Flight Slip'],
+        ['kawaii', 'Kawaii Cafe Order Slip'],
+        ['digicam', 'Y2K Digicam Film Roll'],
+        ['loveletter', 'Coquette Ribbon Love Note'],
+        ['matchamenu', 'Artisan Cafe Menu Receipt']
       ];
       function composeReceipt(layoutKey, targetCanvas, shots) {
         const W = RECEIPT_W, color = !!layoutDef(layoutKey).color;
@@ -50906,7 +51295,213 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           return finishCanvas(ctx);
         }
 
-        // ---- 11. CLASSIC POS RECEIPT (DEFAULT) ----
+        // ---- 11. BOARDING PASS FLIGHT SLIP ----
+        if (style === 'boarding') {
+          const M = 22, inner = W - 2 * M, pM = 36, pW = W - 2 * pM;
+          const ph = n === 1 ? Math.round(pW * 1.02) : n === 2 ? Math.round(pW * 0.76) : n === 3 ? Math.round(pW * 0.64) : Math.round(pW * 0.52);
+          const gap = n === 1 ? 0 : 12;
+          const nameFit = fitText(name, '700 {S}px ' + display, pW, 40, 22, true);
+          const rNoteH = rNoteU ? 28 : 0;
+          const headH = 178 + nameFit.lines.length * nameFit.fs * 1.05;
+          const H = Math.round(headH + n * ph + (n - 1) * gap + 158 + rNoteH + 26);
+          const ctx = initCanvas(H), h = makeHelpers(ctx);
+          ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(M, M, inner, H - 2 * M);
+          ctx.fillStyle = ink; ctx.fillRect(M, M, inner, 46);
+          h.drawTxt('BOARDING PASS', '700 {S}px ' + display, 28, 'left', pM, M + 33, paperBg);
+          h.drawTxt('FLT ' + order.replace('#', ''), '700 {S}px ' + mono, 16, 'right', W - pM, M + 30, paperBg);
+          let y = M + 84;
+          h.drawTxt('HERE', '800 {S}px ' + display, 42, 'left', pM, y);
+          // Cute vector airplane in center
+          const ax = W / 2, ay = y - 14;
+          ctx.fillStyle = ink;
+          ctx.beginPath();
+          ctx.moveTo(ax + 18, ay); ctx.lineTo(ax - 10, ay - 6); ctx.lineTo(ax - 16, ay - 16); ctx.lineTo(ax - 8, ay - 16);
+          ctx.lineTo(ax + 2, ay - 4); ctx.lineTo(ax + 18, ay);
+          ctx.lineTo(ax + 2, ay + 4); ctx.lineTo(ax - 8, ay + 16); ctx.lineTo(ax - 16, ay + 16); ctx.lineTo(ax - 10, ay + 6);
+          ctx.closePath(); ctx.fill();
+          h.drawTxt('FOREVER', '800 {S}px ' + display, 42, 'right', W - pM, y);
+          y += 22;
+          h.drawTxt('GATE 01', '700 {S}px ' + mono, 14, 'left', pM, y);
+          h.drawTxt(dateTxt, '700 {S}px ' + mono, 14, 'center', W / 2, y);
+          h.drawTxt('SEAT VIP', '700 {S}px ' + mono, 14, 'right', W - pM, y);
+          y += 18; h.drawDash(M + 10, inner - 20, y); y += 22;
+          h.drawTxt(kick || 'FIRST CLASS MEMORIES', '700 {S}px ' + mono, 15, 'center', W / 2, y);
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.02; h.drawTxt(ln, '700 {S}px ' + display, nameFit.fs, 'center', W / 2, y); });
+          y += 18;
+          for (let i = 0; i < n; i++) {
+            const py = y + i * (ph + gap);
+            h.drawPhoto(shots[i], pM, py, pW, ph, { radius: 8, border: 2.5 });
+          }
+          y += n * ph + (n - 1) * gap + 26;
+          h.drawDash(M + 10, inner - 20, y); y += 24;
+          h.drawTxt('BOARDING: ' + timeTxt + '  ·  PRIORITY KEEP', '700 {S}px ' + mono, 15, 'center', W / 2, y);
+          if (rNoteU) { y += 26; h.drawTxt(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
+          y += 18;
+          h.drawBarcode(pM + 16, y, pW - 32, 46, 117);
+          y += 66;
+          h.drawTxt('BON VOYAGE  ·  NO BAGGAGE LIMIT', '700 {S}px ' + mono, 14, 'center', W / 2, y);
+          return finishCanvas(ctx);
+        }
+
+        // ---- 12. KAWAII CAFE ORDER SLIP ----
+        if (style === 'kawaii') {
+          const M = 28, inner = W - 2 * M, pM = 38, pW = W - 2 * pM;
+          const ph = n === 1 ? Math.round(pW * 1.04) : n === 2 ? Math.round(pW * 0.78) : n === 3 ? Math.round(pW * 0.66) : Math.round(pW * 0.54);
+          const gap = n === 1 ? 0 : 12;
+          const nameFit = fitText(nameRaw, '700 {S}px ' + roundF, pW, 38, 22, true);
+          const rNoteH = rNoteU ? 28 : 0;
+          const headH = 122 + nameFit.lines.length * nameFit.fs * 1.12 + (kick ? 26 : 0);
+          const H = Math.round(headH + n * ph + (n - 1) * gap + 210 + rNoteH + 30);
+          const ctx = initCanvas(H), h = makeHelpers(ctx);
+          ctx.strokeStyle = ink; ctx.lineWidth = 2.5; roundRect(ctx, M, M, inner, H - 2 * M, 18); ctx.stroke();
+          // Cute cat/bear mascot badge at top
+          const kx = W / 2, ky = 68;
+          ctx.beginPath();
+          ctx.moveTo(kx - 20, ky - 8); ctx.lineTo(kx - 26, ky - 26); ctx.lineTo(kx - 8, ky - 16);
+          ctx.moveTo(kx + 20, ky - 8); ctx.lineTo(kx + 26, ky - 26); ctx.lineTo(kx + 8, ky - 16);
+          ctx.stroke();
+          ctx.fillStyle = paperBg; ctx.beginPath(); ctx.ellipse(kx, ky, 24, 18, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = ink;
+          ctx.beginPath(); ctx.arc(kx - 8, ky - 2, 2.5, 0, Math.PI * 2); ctx.arc(kx + 8, ky - 2, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(kx, ky + 4, 4, 0.2, Math.PI - 0.2); ctx.stroke();
+          let y = 108;
+          h.drawTxt('♡  SWEET SNAP CAFE  ♡', '700 {S}px ' + mono, 16, 'center', W / 2, y);
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.08; h.drawTxt(ln, '700 {S}px ' + roundF, nameFit.fs, 'center', W / 2, y); });
+          if (kick) { y += 26; h.drawTxt(kick, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
+          y += 22; h.drawDash(pM, pW, y); y += 16;
+          for (let i = 0; i < n; i++) {
+            const py = y + i * (ph + gap);
+            h.drawPhoto(shots[i], pM, py, pW, ph, { radius: 14, border: 2.5 });
+          }
+          y += n * ph + (n - 1) * gap + 26;
+          h.drawDash(pM, pW, y);
+          [['[♥] CUTE VIBES', '100%'], ['[♥] BESTIE ENERGY', 'EXTRA'], ['[♥] SWEET MEMORY', 'FREE']].forEach(r => {
+            y += 30; h.drawTxt(r[0], '700 {S}px ' + mono, 18, 'left', pM, y); h.drawTxt(r[1], '700 {S}px ' + mono, 18, 'right', W - pM, y);
+          });
+          y += 20; h.drawDash(pM, pW, y);
+          if (rNoteU) { y += 28; h.drawTxt(rNoteU, '700 {S}px ' + mono, 16, 'center', W / 2, y); }
+          y += 18; h.drawBarcode((W - 260) / 2, y, 260, 42, 131);
+          y += 60; h.drawTxt('MADE WITH LOVE  ·  ' + dateTxt + '  ·  ' + order, '700 {S}px ' + mono, 14, 'center', W / 2, y);
+          return finishCanvas(ctx);
+        }
+
+        // ---- 13. Y2K DIGICAM FILM ROLL ----
+        if (style === 'digicam') {
+          const M = 26, inner = W - 2 * M;
+          const ph = n === 1 ? Math.round(inner * 1.04) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
+          const gap = n === 1 ? 0 : 14;
+          const nameFit = fitText(name, '700 {S}px ' + mono, inner, 34, 20, true);
+          const rNoteH = rNoteU ? 26 : 0;
+          const H = Math.round(92 + n * ph + (n - 1) * gap + 48 + nameFit.lines.length * nameFit.fs * 1.12 + (kick ? 24 : 0) + rNoteH + 86);
+          const ctx = initCanvas(H), h = makeHelpers(ctx);
+          let y = 44;
+          // REC dot + DCIM filename + Battery icon
+          ctx.fillStyle = ink;
+          ctx.beginPath(); ctx.arc(M + 8, y - 5, 7, 0, Math.PI * 2); ctx.fill();
+          h.drawTxt('REC  DCIM_' + order.replace('#', '') + '.JPG', '700 {S}px ' + mono, 16, 'left', M + 22, y);
+          // Battery icon on right
+          const bx = W - M - 40, by = y - 14;
+          ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.strokeRect(bx, by, 34, 16);
+          ctx.fillRect(bx + 34, by + 4, 4, 8);
+          ctx.fillRect(bx + 3, by + 3, 24, 10);
+          y += 16; h.drawRule(M, W - M, y, 2); y += 22;
+          for (let i = 0; i < n; i++) {
+            const py = y + i * (ph + gap);
+            h.drawPhoto(shots[i], M, py, inner, ph, { border: 2 });
+            // Viewfinder corner brackets inside photo edge
+            ctx.strokeStyle = paperBg; ctx.lineWidth = 2.5;
+            const b = 16, pad = 10;
+            [[M + pad, py + pad, 1, 1], [M + inner - pad, py + pad, -1, 1], [M + pad, py + ph - pad, 1, -1], [M + inner - pad, py + ph - pad, -1, -1]].forEach(c => {
+              ctx.beginPath(); ctx.moveTo(c[0] + c[2] * b, c[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(c[0], c[1] + c[3] * b); ctx.stroke();
+            });
+          }
+          y += n * ph + (n - 1) * gap + 24;
+          h.drawTxt('ISO 400   F/2.8   1/125s   AUTO', '700 {S}px ' + mono, 15, 'center', W / 2, y);
+          y += 14; h.drawRule(M, W - M, y, 1.5);
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.1; h.drawTxt(ln, '700 {S}px ' + mono, nameFit.fs, 'center', W / 2, y); });
+          if (kick) { y += 24; h.drawTxt(kick, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
+          if (rNoteU) { y += 26; h.drawTxt(rNoteU, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
+          y += 16; h.drawBarcode((W - 260) / 2, y, 260, 38, 149);
+          y += 56; h.drawTxt(dateTxt + '  ' + timeTxt + '  //  FLASH ON', '700 {S}px ' + mono, 14, 'center', W / 2, y);
+          return finishCanvas(ctx);
+        }
+
+        // ---- 14. COQUETTE RIBBON LOVE NOTE ----
+        if (style === 'loveletter') {
+          const M = 26, inner = W - 2 * M, pM = 40, pW = W - 2 * pM;
+          const ph = n === 1 ? Math.round(pW * 1.06) : n === 2 ? Math.round(pW * 0.78) : n === 3 ? Math.round(pW * 0.66) : Math.round(pW * 0.54);
+          const gap = n === 1 ? 0 : 12;
+          const nameFit = fitText(nameRaw, '700 {S}px ' + serif, pW, 42, 22, true);
+          const rNoteH = rNoteU ? 26 : 0;
+          const headH = 104 + nameFit.lines.length * nameFit.fs * 1.1 + (kick ? 28 : 0);
+          const H = Math.round(headH + n * ph + (n - 1) * gap + 150 + rNoteH + 28);
+          const ctx = initCanvas(H), h = makeHelpers(ctx);
+          ctx.strokeStyle = ink; ctx.lineWidth = 2; roundRect(ctx, M, M, inner, H - 2 * M, 14); ctx.stroke();
+          ctx.lineWidth = 1; roundRect(ctx, M + 7, M + 7, inner - 14, H - 2 * (M + 7), 10); ctx.stroke();
+          // Dainty ribbon bow at top center
+          const rx = W / 2, ry = 56;
+          ctx.strokeStyle = ink; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+          [-1, 1].forEach(s => {
+            ctx.beginPath(); ctx.moveTo(rx, ry);
+            ctx.bezierCurveTo(rx + s * 28, ry - 20, rx + s * 34, ry + 10, rx, ry + 2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(rx, ry + 2); ctx.quadraticCurveTo(rx + s * 10, ry + 16, rx + s * 18, ry + 28); ctx.stroke();
+          });
+          ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(rx, ry + 1, 4.5, 0, Math.PI * 2); ctx.fill();
+          let y = 102;
+          if (kick) { h.drawTxt(kick, '700 {S}px ' + mono, 15, 'center', W / 2, y); y += 10; }
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.06; h.drawTxt(ln, '700 {S}px ' + serif, nameFit.fs, 'center', W / 2, y); });
+          y += 22;
+          for (let i = 0; i < n; i++) {
+            const py = y + i * (ph + gap);
+            h.drawPhoto(shots[i], pM, py, pW, ph, { radius: 10, border: 1.5 });
+          }
+          y += n * ph + (n - 1) * gap + 28;
+          h.drawHeart(W / 2 - 22, y - 6, 7, true);
+          h.drawHeart(W / 2, y - 6, 9, false);
+          h.drawHeart(W / 2 + 22, y - 6, 7, true);
+          y += 24;
+          h.drawTxt('SEALED WITH A KISS  ·  ' + dateTxt, '700 {S}px ' + mono, 14, 'center', W / 2, y);
+          if (rNoteU) { y += 26; h.drawTxt(rNoteU, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
+          y += 16; h.drawBarcode((W - 240) / 2, y, 240, 38, 163);
+          y += 56; h.drawTxt('XOXO  ·  ' + order, '700 {S}px ' + mono, 14, 'center', W / 2, y);
+          return finishCanvas(ctx);
+        }
+
+        // ---- 15. ARTISAN CAFE MENU RECEIPT ----
+        if (style === 'matchamenu') {
+          const M = 30, inner = W - 2 * M;
+          const ph = n === 1 ? Math.round(inner * 1.04) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
+          const gap = n === 1 ? 0 : 12;
+          const nameFit = fitText(nameRaw, '700 {S}px ' + serif, inner, 42, 22, true);
+          const rNoteH = rNoteU ? 26 : 0;
+          const headH = 66 + nameFit.lines.length * nameFit.fs * 1.08 + 38;
+          const H = Math.round(headH + n * ph + (n - 1) * gap + 216 + rNoteH + 28);
+          const ctx = initCanvas(H), h = makeHelpers(ctx);
+          let y = 44;
+          h.drawTxt('ORDER NO. ' + order.replace('#', ''), '700 {S}px ' + mono, 15, 'left', M, y);
+          h.drawTxt(timeTxt, '700 {S}px ' + mono, 15, 'right', W - M, y);
+          y += 14; h.drawRule(M, W - M, y, 2);
+          nameFit.lines.forEach(ln => { y += nameFit.fs * 1.05; h.drawTxt(ln, '700 {S}px ' + serif, nameFit.fs, 'center', W / 2, y); });
+          y += 24;
+          h.drawTxt((kick || 'ARTISAN PHOTO BAR') + '  ·  ' + dateTxt, '700 {S}px ' + mono, 14, 'center', W / 2, y);
+          y += 18;
+          for (let i = 0; i < n; i++) {
+            const py = y + i * (ph + gap);
+            h.drawPhoto(shots[i], M, py, inner, ph, { border: 1.5 });
+          }
+          y += n * ph + (n - 1) * gap + 26;
+          h.drawRule(M, W - M, y, 1.5);
+          [['[✓] GOOD MOOD', 'ICED'], ['[✓] SWEETNESS', '100%'], ['[✓] EXTRA SNAP', 'KEEP']].forEach(r => {
+            y += 30; h.drawTxt(r[0], '700 {S}px ' + mono, 18, 'left', M, y); h.drawTxt(r[1], '700 {S}px ' + mono, 18, 'right', W - M, y);
+          });
+          y += 18; h.drawRule(M, W - M, y, 1.5);
+          if (rNoteU) { y += 26; h.drawTxt(rNoteU, '700 {S}px ' + mono, 15, 'center', W / 2, y); }
+          y += 18; h.drawBarcode((W - 260) / 2, y, 260, 42, 179);
+          y += 60; h.drawTxt('FRESHLY PRINTED  ·  ENJOY', '700 {S}px ' + mono, 14, 'center', W / 2, y);
+          return finishCanvas(ctx);
+        }
+
+        // ---- 16. CLASSIC POS RECEIPT (DEFAULT) ----
         const M = 34, inner = W - 2 * M;
         let ph = Math.round(inner * 0.92), gap = 14;
         if (n === 1) { ph = Math.round(inner * 1.15); gap = 0; }
@@ -61556,9 +62151,38 @@ function renderTabletBridgeSetup(info) {
         try { if (typeof refreshWelcome === 'function') refreshWelcome(); } catch (e) { }
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
       }
-      startScreen.addEventListener('click', leaveStartScreen);
+      function bindReliableTap(el, handler, ignoreSel) {
+        if (!el || typeof handler !== 'function') return;
+        let downX = 0, downY = 0, downAt = 0, firedAt = 0;
+        const fire = (e) => {
+          const now = Date.now();
+          if (now - firedAt < 380) return;
+          if (ignoreSel && e && e.target && typeof e.target.closest === 'function' && e.target.closest(ignoreSel)) return;
+          firedAt = now;
+          handler(e);
+        };
+        el.addEventListener('pointerdown', (e) => {
+          if (e && e.isPrimary === false) return;
+          downX = (e && typeof e.clientX === 'number') ? e.clientX : 0;
+          downY = (e && typeof e.clientY === 'number') ? e.clientY : 0;
+          downAt = Date.now();
+        }, { passive: true });
+        el.addEventListener('pointerup', (e) => {
+          if (!downAt || (Date.now() - downAt) > 1200) return;
+          downAt = 0;
+          const dx = Math.abs(((e && typeof e.clientX === 'number') ? e.clientX : downX) - downX);
+          const dy = Math.abs(((e && typeof e.clientY === 'number') ? e.clientY : downY) - downY);
+          if (dx <= 28 && dy <= 28) fire(e);
+        });
+        el.addEventListener('click', fire);
+      }
+      bindReliableTap(startScreen, leaveStartScreen, '#appUpdateBar');
       startScreen.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); leaveStartScreen(); } });
       window.__pbStartBound = true;
+      if (window.__pbStartTappedEarly) {
+        window.__pbStartTappedEarly = false;
+        setTimeout(leaveStartScreen, 0);
+      }
       labelInput.addEventListener('input', () => { refreshStartScreen(); guestRender(); });
 
       // =====================================================================
@@ -83324,10 +83948,10 @@ function renderTabletBridgeSetup(info) {
           }
         }, 200);
       }
-      welcomeOverlay.addEventListener('click', triggerWelcomeTap);
+      bindReliableTap(welcomeOverlay, triggerWelcomeTap, '#welcomeIconDock');
       welcomeOverlay.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') triggerWelcomeTap(e); });
       var ctaBtnEl = document.getElementById('welcomeCtaBtn');
-      if (ctaBtnEl) ctaBtnEl.addEventListener('click', triggerWelcomeTap);
+      if (ctaBtnEl) bindReliableTap(ctaBtnEl, triggerWelcomeTap);
 
       // ---- Save power while waiting: dim, then black, after the welcome screen has sat untouched ----
       // A black veil over the whole booth (works on the laptop, Android and iPad). On the Android tablet the app also lowers the
@@ -83378,6 +84002,18 @@ function renderTabletBridgeSetup(info) {
       saverVeil.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); });
       document.addEventListener('pointerdown', function () { if (!saverStage) saverIdleSince = Date.now(); }, { capture: true, passive: true });
       document.addEventListener('keydown', function (e) { if (saverStage) { e.preventDefault(); e.stopPropagation(); saverWake(); } else saverIdleSince = Date.now(); }, true);
+      // Returning from background or OS wake: ensure an invisible power-saver veil can never stay mounted over "Tap to start".
+      var clearStaleSaverOnResume = function () {
+        saverIdleSince = Date.now();
+        if (saverStage || saverVeil.classList.contains('on') || saverVeil.classList.contains('fade')) {
+          saverStage = 0;
+          clearTimeout(saverWakeTimer);
+          saverVeil.classList.remove('on', 'dim', 'off', 'fade');
+          saverNative(-1);
+        }
+      };
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) clearStaleSaverOnResume(); });
+      window.addEventListener('pb-app-resume', clearStaleSaverOnResume);
       ['saverDimMin', 'saverOffMin'].forEach(function (id) {
         var sel = document.getElementById(id);
         if (!sel) return;
@@ -83564,9 +84200,11 @@ function renderTabletBridgeSetup(info) {
       var GUEST_SLOT_KEYS = ['themeId', 'backdropPreset', 'backdropColor', 'elementsChoice', 'accent', 'frameColorChoice', 'photoPlacement', 'cropFocus',
         'textColor', 'font', 'dateFont', 'titleSize', 'titleBg', 'titleBgColor', 'outline', 'outlineColor', 'shadow',
         'filter', 'softSkin', 'dateStamp', 'overlay', 'logo', 'decor', 'myProps', 'titleStyle', 'receiptStyle', 'receiptNote', 'kicker', 'upper', 'art', 'artPal', 'label', 'dateOn', 'date'];
+      var MAX_GUEST_DESIGNS = 24;
       var guestDesigns = [];
       var activeDesignIdx = 0;
       var includeFramesInDesignPick = true;
+      var themeMultiMode = false;
       var pickDesignMode = false;
       var pickTierMode = false;
       var pickTierFilter = null;
@@ -83688,20 +84326,64 @@ function renderTabletBridgeSetup(info) {
       function renderGuestDesignBar() {
         var wrap = document.getElementById('guestDesignBar');
         var bar = document.getElementById('guestDesignSlots');
+        var titleEl = document.getElementById('guestDesignTitle');
+        var multiBtn = document.getElementById('gdMultiBtn');
+        var catAllBtn = document.getElementById('gdCatAllBtn');
+        var renBtn = document.getElementById('gdRenameBtn');
         var remBtn = document.getElementById('gdRemoveBtn');
+        var clrBtn = document.getElementById('gdClearBtn');
         var frRow = document.getElementById('gdFramesRow');
         var frChk = document.getElementById('gdIncludeFramesToggle');
+        var themeSec = document.getElementById('themeSection');
         if (!bar) return;
         ensureGuestDesigns();
         var isSingle = guestDesigns.length <= 1;
-        if (wrap) wrap.classList.toggle('single-mode', isSingle);
+        var showExpanded = !isSingle || themeMultiMode;
+        if (wrap) wrap.classList.toggle('single-mode', !showExpanded);
+        if (themeSec) themeSec.classList.toggle('multi-on', !!themeMultiMode || !isSingle);
+        if (titleEl) {
+          titleEl.textContent = isSingle
+            ? 'Pick multiple designs directly below'
+            : ('Guest designs · ' + guestDesigns.length + ' selected (guests pick one)');
+        }
+        if (multiBtn) {
+          multiBtn.classList.toggle('on', !!themeMultiMode);
+          multiBtn.setAttribute('aria-pressed', themeMultiMode ? 'true' : 'false');
+          multiBtn.textContent = themeMultiMode ? '✓ Picking multiple' : 'Pick multiple';
+        }
+        if (catAllBtn) {
+          var q = (typeof themeSearchEl !== 'undefined' && themeSearchEl && themeSearchEl.value || '').trim();
+          var catLbl = (typeof themeCat !== 'undefined' && themeCat && themeCat !== 'All') ? themeCat : (q ? 'matching' : '');
+          catAllBtn.hidden = !catLbl;
+          if (catLbl) catAllBtn.textContent = '+ Tick all ' + catLbl;
+        }
         bar.innerHTML = '';
-        if (isSingle) {
+        if (!showExpanded) {
           var promptSp = document.createElement('span');
           promptSp.className = 'panel-hint';
           promptSp.style.cssText = 'margin:0;flex:1;font-size:12px;';
-          promptSp.textContent = 'Want guests to choose between different theme designs?';
+          promptSp.textContent = 'Let guests choose between multiple Ready or Receipt designs?';
           bar.appendChild(promptSp);
+          var mBtn = document.createElement('button');
+          mBtn.type = 'button';
+          mBtn.className = 'gd-multi-btn';
+          mBtn.textContent = '✓ Pick multiple';
+          mBtn.addEventListener('click', function () {
+            themeMultiMode = true;
+            renderGuestDesignBar();
+            if (typeof markThemeCards === 'function') markThemeCards();
+            showToast('Tap any designs below to add or remove them for guests.');
+          });
+          bar.appendChild(mBtn);
+          var qNow = (typeof themeSearchEl !== 'undefined' && themeSearchEl && themeSearchEl.value || '').trim();
+          if ((typeof themeCat !== 'undefined' && themeCat && themeCat !== 'All') || qNow) {
+            var qCat = document.createElement('button');
+            qCat.type = 'button';
+            qCat.className = 'gd-add-btn';
+            qCat.textContent = '+ Tick all ' + (themeCat !== 'All' ? themeCat : 'matching');
+            qCat.addEventListener('click', function () { if (typeof selectAllVisibleThemes === 'function') selectAllVisibleThemes(); });
+            bar.appendChild(qCat);
+          }
         } else {
           guestDesigns.forEach(function (slot, i) {
             var b = document.createElement('button');
@@ -83710,24 +84392,44 @@ function renderTabletBridgeSetup(info) {
             var curGuestCount = designSlotChoiceCount(slot, i);
             var badgeLay = framesStandAlongsideDesigns() ? designSlotFallbackLayout(slot) : slot.layout;
             var badgeText = curGuestCount > 1 ? (curGuestCount + ' layouts') : (LAYOUT_DEFS[badgeLay] ? LAYOUT_DEFS[badgeLay].name : '1 layout');
-            b.innerHTML = '<span></span><small></small>';
-            b.firstChild.textContent = slot.name || ('Design ' + (i + 1));
-            b.lastChild.textContent = badgeText;
+            var nmSp = document.createElement('span');
+            nmSp.textContent = slot.name || ('Design ' + (i + 1));
+            var smSp = document.createElement('small');
+            smSp.textContent = badgeText;
+            b.append(nmSp, smSp);
+            if (!isSingle) {
+              var xSp = document.createElement('span');
+              xSp.className = 'gd-x';
+              xSp.textContent = '\u00d7';
+              xSp.title = 'Remove ' + (slot.name || ('Design ' + (i + 1)));
+              xSp.addEventListener('click', async function (e) {
+                e.stopPropagation();
+                if (guestDesigns.length <= 1) return;
+                guestDesigns.splice(i, 1);
+                activeDesignIdx = Math.max(0, Math.min(activeDesignIdx >= i && activeDesignIdx > 0 ? activeDesignIdx - 1 : activeDesignIdx, guestDesigns.length - 1));
+                await applyDesignSlot(guestDesigns[activeDesignIdx], activeDesignIdx, false);
+                if (typeof markThemeCards === 'function') markThemeCards();
+                if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+              });
+              b.appendChild(xSp);
+            }
             b.addEventListener('click', async function () {
               if (i === activeDesignIdx) return;
               syncActiveDesignSlot();
               await applyDesignSlot(guestDesigns[i], i, false);
+              if (typeof markThemeCards === 'function') markThemeCards();
               if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
             });
             bar.appendChild(b);
           });
         }
-        if (guestDesigns.length < 6) {
+        if (showExpanded && guestDesigns.length < MAX_GUEST_DESIGNS) {
           var add = document.createElement('button');
           add.type = 'button';
           add.className = 'gd-add-btn';
           add.id = 'gdAddBtn';
-          add.textContent = isSingle ? '+ Add 2nd design' : ('+ Add Design ' + (guestDesigns.length + 1));
+          add.textContent = isSingle ? '+ Clone current' : ('+ Clone active');
+          add.title = 'Duplicate the active design as a new slot so you can tweak its colours or text';
           add.addEventListener('click', async function () {
             syncActiveDesignSlot();
             var cloned = JSON.parse(JSON.stringify(guestDesigns[activeDesignIdx]));
@@ -83737,19 +84439,39 @@ function renderTabletBridgeSetup(info) {
             guestDesigns.push(cloned);
             activeDesignIdx = guestDesigns.length - 1;
             renderGuestDesignBar();
+            if (typeof markThemeCards === 'function') markThemeCards();
             if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
             showToast(cloned.name + ' added — pick its Ready design or colours now.');
           });
           bar.appendChild(add);
         }
+        if (renBtn) renBtn.hidden = isSingle;
         if (remBtn) remBtn.hidden = isSingle;
-        if (frRow) frRow.style.display = 'none';
+        if (clrBtn) clrBtn.hidden = isSingle;
+        var hasFrames = typeof myFrames !== 'undefined' && myFrames && myFrames.length > 0;
+        if (frRow) frRow.style.display = (!isSingle && hasFrames) ? '' : 'none';
         if (frChk) frChk.checked = !!includeFramesInDesignPick;
       }
       (function () {
+        var multiBtn = document.getElementById('gdMultiBtn');
+        var catAllBtn = document.getElementById('gdCatAllBtn');
         var ren = document.getElementById('gdRenameBtn');
         var rem = document.getElementById('gdRemoveBtn');
+        var clr = document.getElementById('gdClearBtn');
         var frChk = document.getElementById('gdIncludeFramesToggle');
+        if (multiBtn) {
+          multiBtn.addEventListener('click', function () {
+            themeMultiMode = !themeMultiMode;
+            renderGuestDesignBar();
+            if (typeof markThemeCards === 'function') markThemeCards();
+            if (themeMultiMode) showToast('Pick multiple ON — tap cards directly to toggle them.');
+          });
+        }
+        if (catAllBtn) {
+          catAllBtn.addEventListener('click', function () {
+            if (typeof selectAllVisibleThemes === 'function') selectAllVisibleThemes();
+          });
+        }
         if (frChk) {
           frChk.addEventListener('change', function () {
             includeFramesInDesignPick = !!frChk.checked;
@@ -83776,7 +84498,22 @@ function renderTabletBridgeSetup(info) {
             guestDesigns.splice(activeDesignIdx, 1);
             activeDesignIdx = Math.max(0, Math.min(activeDesignIdx, guestDesigns.length - 1));
             await applyDesignSlot(guestDesigns[activeDesignIdx], activeDesignIdx, false);
+            if (typeof markThemeCards === 'function') markThemeCards();
             if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          });
+        }
+        if (clr) {
+          clr.addEventListener('click', async function () {
+            ensureGuestDesigns();
+            if (guestDesigns.length <= 1) return;
+            syncActiveDesignSlot();
+            guestDesigns = [guestDesigns[activeDesignIdx]];
+            activeDesignIdx = 0;
+            themeMultiMode = false;
+            renderGuestDesignBar();
+            if (typeof markThemeCards === 'function') markThemeCards();
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+            showToast('Kept only the active design.');
           });
         }
       })();
@@ -84516,6 +85253,7 @@ function renderTabletBridgeSetup(info) {
           if (pickBackBtn) pickBackBtn.hidden = !pickBackAllowed;
           pickGrid.classList.remove('tier-mode');
           pickGrid.classList.toggle('tier-bw-step', pickTierFilter === 'receipt');
+          pickGrid.classList.toggle('pg-many', opts.length > 10);
           pickIdx = -1;
           pickGrid.innerHTML = '';
           var curSig = currentPickThumbSig();
@@ -84750,7 +85488,11 @@ function renderTabletBridgeSetup(info) {
         if (flowBusy && state === 'idle' && !waitingGuestUi && Date.now() - flowStartedAt > 20000) {
           // A start that never finished (e.g. cold camera wake stall) must never lock "Tap to start" for long.
           console.warn('Start was stuck for over 20 s: unlocking');
-          flowBusy = false; try { readyOverlay.classList.remove('ready-active'); setGettingReady(false); } catch (e) { }
+          flowBusy = false;
+          welcomeDismissing = false;
+          try { camWaking = null; usbPowerBusy = false; } catch (e) { }
+          try { welcomeOverlay.classList.remove('dismissing'); readyOverlay.classList.remove('ready-active'); setGettingReady(false); } catch (e) { }
+          try { if (typeof saverSet === 'function') saverSet(0); } catch (e) { }
         }
         if (flowBusy) { try { showToast('Getting the camera ready\u2026 one moment.', 2500); } catch (e) { } return; }
         if (state === 'capturing') return;
@@ -90893,7 +91635,8 @@ function fxWavUrl(kind) {
           if (!(opts && opts.skipDesignSync)) {
             includeFramesInDesignPick = typeof s.includeFramesInDesignPick === 'boolean' ? s.includeFramesInDesignPick : true;
             if (Array.isArray(s.guestDesigns) && s.guestDesigns.length) {
-              guestDesigns = s.guestDesigns.slice(0, 6).map(function (sl, idx) {
+              var maxGd = typeof MAX_GUEST_DESIGNS === 'number' ? MAX_GUEST_DESIGNS : 24;
+              guestDesigns = s.guestDesigns.slice(0, maxGd).map(function (sl, idx) {
                 return {
                   id: (sl && sl.id) || ('gd-' + (idx + 1)),
                   name: (sl && sl.name) || ('Design ' + (idx + 1)),
@@ -91769,6 +92512,384 @@ function fxWavUrl(kind) {
           id: 'xmas-l2-minimal-cream', name: 'Cream & Pine · Landscape 2', cats: ['Christmas', 'Minimalist', 'Corporate'], tags: 'christmas landscape two photos 2 land2 minimalist cream pine tree flat', sample: 'Happy Holidays', layout: 'land2',
           preset: 'none', color: '#faf6ef', elements: 'none', frame: 'auto', text: '#1f4b38', font: "'Playfair Display', serif", dateFont: "'Inter', sans-serif", titleBg: false, outline: false, shadow: false,
           titleStyle: 'minimal', kicker: 'PEACE & JOY', upper: true, art: ['xmastree'], artPal: { line: '#1f4b38', star: '#c89b3c' }
+        },
+        // ---- Trending & Cute Aesthetic Collection (Receipt, Coquette, Y2K, Cafe, Studio) ----
+        // Receipt (7 new)
+        { id: 'boarding-pass-receipt', name: 'Boarding Pass · Flight Slip', cats: ['Receipt', 'Summer', 'Wedding'], tags: 'receipt thermal boarding pass flight ticket travel airport cute aesthetic', sample: 'Destination Forever', layout: 'receipt1', receiptStyle: 'boarding', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Bebas Neue', cursive", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'FIRST CLASS MEMORIES' },
+        { id: 'kawaii-cafe-receipt', name: 'Kawaii Cafe Order Slip', cats: ['Receipt', 'Birthday', 'Kids Party'], tags: 'receipt thermal kawaii cute cat bear cafe sweet aesthetic b&w', sample: 'Bestie Time', layout: 'receipt', receiptStyle: 'kawaii', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Fredoka', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: '100% SWEETNESS' },
+        { id: 'kawaii-color-receipt', name: 'Strawberry Milk Cafe Receipt', cats: ['Receipt', 'Birthday', 'Debut'], tags: 'receipt colour color kawaii strawberry pink cute cafe pastel', sample: 'Sweet Moments', layout: 'receipt1c', receiptStyle: 'kawaii', preset: 'none', color: '#fff1f5', elements: 'none', frame: '#ffffff', text: '#4a2030', font: "'Fredoka', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'EXTRA CUTE ORDER' },
+        { id: 'y2k-digicam-receipt', name: 'Y2K Digicam Film Roll', cats: ['Receipt', 'Minimalist', 'Prom'], tags: 'receipt thermal digicam y2k camera viewfinder film roll retro aesthetic', sample: 'Night Out', layout: 'receipt', receiptStyle: 'digicam', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Courier New', monospace", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'FLASH MEMORY // 2026' },
+        { id: 'coquette-note-receipt', name: 'Coquette Ribbon Love Note', cats: ['Receipt', 'Debut', 'Wedding'], tags: 'receipt thermal coquette ribbon bow love note romantic aesthetic', sample: 'Forever Yours', layout: 'receipt1', receiptStyle: 'loveletter', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Playfair Display', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'SEALED WITH LOVE' },
+        { id: 'matcha-menu-receipt', name: 'Matcha Bar Order Receipt', cats: ['Receipt', 'Minimalist', 'Corporate'], tags: 'receipt thermal matcha cafe menu korean aesthetic minimalist', sample: 'Matcha Club', layout: 'receipt', receiptStyle: 'matchamenu', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Playfair Display', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'ARTISAN PHOTO BAR' },
+        { id: 'matcha-color-receipt', name: 'Matcha Oat Colour Slip', cats: ['Receipt', 'Minimalist'], tags: 'receipt colour color matcha green oat cafe menu aesthetic pastel', sample: 'Daily Ritual', layout: 'receipt1c', receiptStyle: 'matchamenu', preset: 'none', color: '#f1f5ec', elements: 'none', frame: '#ffffff', text: '#213624', font: "'Playfair Display', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'ICED & SWEET' },
+        // Minimalist (6 new)
+        {
+          id: 'milk-tea-4cut', name: 'Iced Milk Tea (4-Cut)', cats: ['Minimalist', 'Birthday'], tags: 'minimalist 4cut brown sugar milk tea latte beige aesthetic korean', sample: 'Sweet Sip', layout: 'strip4',
+          preset: 'kraft', color: '#e6d3bd', elements: 'none', frame: 'auto', text: '#3d281a', font: "'Fraunces', serif", dateFont: "'Courier New', monospace", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'minimal', kicker: 'CAFE ARCHIVE', upper: true, art: ['sparklemin'], artPal: { line: '#593b26' }
+        },
+        {
+          id: 'pistachio-4cut', name: 'Pistachio Cream (4-Cut)', cats: ['Minimalist', 'Summer'], tags: 'minimalist 4cut pistachio green pastel daisy cute korean studio', sample: 'Fresh Mood', layout: 'strip4',
+          preset: 'none', color: '#e4edd9', elements: 'none', frame: 'auto', text: '#263a26', font: "'Quicksand', sans-serif", dateFont: "'Inter', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'minimal', kicker: 'PISTACHIO STUDIO', upper: true, art: ['daisy'], artPal: { petal: '#ffffff', center: '#eab543' }
+        },
+        {
+          id: 'lavender-mist-4cut', name: 'Lavender Milk (4-Cut)', cats: ['Minimalist', 'Debut', 'Birthday'], tags: 'minimalist 4cut lavender lilac gradient pastel aura dreamy aesthetic', sample: 'Soft Violet', layout: 'strip4',
+          preset: 'pastelgrad', color: '#e6dcf8', elements: 'none', frame: 'auto', text: '#34254f', font: "'Cormorant Garamond', serif", dateFont: "'Inter', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'PASTEL DREAM', art: ['sparklemin'], artPal: { line: '#563f80' }
+        },
+        {
+          id: 'coquette-pearl-grid4', name: 'Pearl Bow Studio (Grid 4)', cats: ['Minimalist', 'Wedding', 'Debut'], tags: 'minimalist grid4 pearl cream coquette bow aesthetic clean', sample: 'Dainty Edit', layout: 'grid4',
+          preset: 'none', color: '#fcf9f7', elements: 'none', frame: 'auto', text: '#4a333b', font: "'Playfair Display', serif", dateFont: "'Inter', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'SWEET MOMENT', art: ['coquette'], artPal: { bow: '#d4879f' }
+        },
+        {
+          id: 'cherry-soda-4cut', name: 'Cherry Soda Minimal (4-Cut)', cats: ['Minimalist', 'Summer', 'Birthday'], tags: 'minimalist 4cut cherry red pink cute y2k korean aesthetic', sample: 'Cherry Pop', layout: 'strip4',
+          preset: 'none', color: '#fff5f7', elements: 'none', frame: 'auto', text: '#8f1d35', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'minimal', kicker: 'CHERRY CLUB', upper: true, art: ['cherries'], artPal: { cherry: '#d93654', stem: '#3e7b47' }
+        },
+        {
+          id: 'espresso-film-grid4', name: 'Espresso Contact (Grid 4)', cats: ['Minimalist', 'Corporate', 'Anniversary'], tags: 'minimalist grid4 espresso brown dark film analog contact sheet', sample: 'Roll 04', layout: 'grid4',
+          preset: 'none', color: '#231b18', elements: 'none', frame: 'auto', text: '#f5ebe0', font: "'Courier New', monospace", dateFont: "'Inter', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'filmframe', kicker: 'DARKROOM // 2026', upper: true, art: ['sprockets']
+        },
+        // Wedding (5 new)
+        {
+          id: 'coquette-ivory-wed', name: 'Pearl & Bow Vows (4-Cut)', cats: ['Wedding', 'Anniversary'], tags: 'wedding coquette pearl ivory bow ribbon cute romantic 4cut', sample: 'Claire & Mateo', layout: 'strip4',
+          preset: 'scallop', color: '#fcf1f4', elements: 'none', frame: '#ffffff', text: '#6e394b', font: "'Great Vibes', cursive", dateFont: "'Cormorant Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'The Wedding Of', art: ['coquette'], artPal: { bow: '#cf7d98' }
+        },
+        {
+          id: 'champagne-toast-wed', name: 'Champagne Toast (Grid 4)', cats: ['Wedding', 'Anniversary', 'New Year'], tags: 'wedding champagne toast flutes gold cream luxury minimal', sample: 'Liam & Hannah', layout: 'grid4',
+          preset: 'aura', color: '#f7eedc', elements: 'none', frame: '#ffffff', text: '#5c4627', font: "'Cinzel', serif", dateFont: "'Cormorant Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Cheers To Forever', art: ['champagne'], artPal: { line: '#8f6b32', star: '#d4af37' }
+        },
+        {
+          id: 'pressed-daisy-wed', name: 'Garden Daisy Vows (4-Cut)', cats: ['Wedding', 'Summer'], tags: 'wedding garden daisy wildflower kraft linen rustic cute', sample: 'Mia & Noah', layout: 'strip4',
+          preset: 'kraft', color: '#efe5d6', elements: 'none', frame: '#ffffff', text: '#4a3d2e', font: "'Parisienne', cursive", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Happily Ever After', art: ['daisy'], artPal: { petal: '#ffffff', center: '#eab543' }
+        },
+        {
+          id: 'velvet-blush-wed', name: 'Blush Satin Ribbon (Hero)', cats: ['Wedding', 'Debut'], tags: 'wedding blush pastel gradient coquette bow hero 1+3 romantic', sample: 'Sofia & Luca', layout: 'hero',
+          preset: 'pastelgrad', color: '#f9dfe7', elements: 'none', frame: '#ffffff', text: '#692a3f', font: "'Allura', cursive", dateFont: "'Cormorant Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Forever & Always', art: ['coquette'], artPal: { bow: '#c96f8d' }
+        },
+        {
+          id: 'olive-orchard-wed', name: 'Olive Grove Minimal (Grid 4)', cats: ['Wedding', 'Christening'], tags: 'wedding olive sage green minimal floral editorial grid4', sample: 'Elena & Marco', layout: 'grid4',
+          preset: 'none', color: '#e7ece1', elements: 'none', frame: '#fbf9f4', text: '#2f3f2b', font: "'Cormorant Garamond', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'THE WEDDING OF', upper: true, art: ['linefloral'], artPal: { line: '#445c3e' }
+        },
+        // Birthday (5 new)
+        {
+          id: 'cherry-cake-bday', name: 'Cherry On Top (4-Cut)', cats: ['Birthday', 'Summer'], tags: 'birthday cherry cute coquette pink scallop aesthetic 4cut', sample: 'Hannah Turns 21', layout: 'strip4',
+          preset: 'scallop', color: '#fff0f4', elements: 'hearts', frame: '#ffffff', text: '#a12340', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'turns', kicker: 'Cherry Sweet', art: ['cherries'], artPal: { cherry: '#d93654', stem: '#3e7b47' }
+        },
+        {
+          id: 'coquette-pink-bday', name: 'Ribbon & Blush (4-Cut)', cats: ['Birthday', 'Debut'], tags: 'birthday coquette ribbon bow blush pastel pink cute aesthetic', sample: 'Chloe', layout: 'strip4',
+          preset: 'pastelgrad', color: '#fbdce6', elements: 'none', frame: '#ffffff', text: '#7d2f4b', font: "'Dancing Script', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'turns', kicker: 'Birthday Girl', art: ['coquette'], artPal: { bow: '#d46a8e' }
+        },
+        {
+          id: 'kitty-party-bday', name: 'Strawberry Kitty (Grid 4)', cats: ['Birthday', 'Kids Party'], tags: 'birthday kids kawaii cat kitty pink polka cute pastel', sample: 'Mikaela', layout: 'grid4',
+          preset: 'polka', color: '#ffe4ee', elements: 'hearts', frame: '#ffffff', text: '#c23b6b', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'turns', kicker: 'Birthday Club', art: ['kitty'], artPal: { kitty: '#fff8fb', ear: '#f7b8cc', bow: '#e85d8a' }
+        },
+        {
+          id: 'disco-cherry-bday', name: 'Disco Birthday Club (4-Cut)', cats: ['Birthday', 'Prom', 'New Year'], tags: 'birthday disco ball iridescent holographic y2k party trendy', sample: 'Era 22', layout: 'strip4',
+          preset: 'iridescent', color: '#e7dff8', elements: 'glitter', frame: '#ffffff', text: '#352659', font: "'Montserrat', sans-serif", dateFont: "'Courier New', monospace", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'MAIN CHARACTER ERA', upper: true, art: ['discoball'], artPal: { ball: '#d8dee9', hi: '#ffffff', line: '#5f4d8a' }
+        },
+        {
+          id: 'daisy-groove-bday', name: '70s Daisy Groove (Grid 4)', cats: ['Birthday', 'Summer'], tags: 'birthday daisy flower retro 70s pastel peach yellow cute', sample: 'Sunny Vibes', layout: 'grid4',
+          preset: 'pastelgrad', color: '#ffe4b5', elements: 'none', frame: '#ffffff', text: '#8f471c', font: "'Pacifico', cursive", dateFont: "'Poppins', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'turns', kicker: 'Golden Year', art: ['daisy'], artPal: { petal: '#ffffff', center: '#f5a623' }
+        },
+        // Debut (5 new)
+        {
+          id: 'coquette-18-debut', name: 'Coquette Satin 18 (4-Cut)', cats: ['Debut', 'Birthday'], tags: 'debut 18 coquette ribbon bow blush pearl cute aesthetic', sample: 'Camille', layout: 'strip4',
+          preset: 'scallop', color: '#fcebf0', elements: 'none', frame: '#ffffff', text: '#7d2f49', font: "'Great Vibes', cursive", dateFont: "'Cormorant Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'bignum', kicker: '18', art: ['coquette'], artPal: { bow: '#d47493' }
+        },
+        {
+          id: 'cherry-velvet-18', name: 'Velvet Cherry 18 (Grid 4)', cats: ['Debut', 'Anniversary'], tags: 'debut 18 burgundy cherry velvet trendy editorial', sample: 'Bianca', layout: 'grid4',
+          preset: 'none', color: '#591322', elements: 'none', frame: '#f8ede7', text: '#fceee8', font: "'Playfair Display', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'bignum', kicker: '18', art: ['cherries'], artPal: { cherry: '#d93654', stem: '#7ca971' }
+        },
+        {
+          id: 'iridescent-18-debut', name: 'Fairycore Iridescent 18', cats: ['Debut', 'Prom'], tags: 'debut 18 fairy iridescent pastel lavender shimmer aesthetic', sample: 'Aubrey', layout: 'strip4',
+          preset: 'iridescent', color: '#e8dcfb', elements: 'butterflies', frame: '#ffffff', text: '#3d2861', font: "'Parisienne', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'bignum', kicker: '18', art: ['sparklemin'], artPal: { line: '#5f4396' }
+        },
+        {
+          id: 'champagne-18-debut', name: 'Champagne Pearl 18 (Grid 4)', cats: ['Debut', 'Wedding'], tags: 'debut 18 champagne gold pearl aura chic luxury', sample: 'Natalie', layout: 'grid4',
+          preset: 'aura', color: '#f8efe0', elements: 'glitter', frame: '#ffffff', text: '#6e5226', font: "'Cinzel', serif", dateFont: "'Cormorant Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'bignum', kicker: '18', art: ['champagne'], artPal: { line: '#9c7838', star: '#d4af37' }
+        },
+        {
+          id: 'kitty-sweet-18', name: 'Sweet Ribbon Kitty 18', cats: ['Debut', 'Birthday'], tags: 'debut 18 kawaii kitty pink ribbon cute pastel', sample: 'Kylie', layout: 'strip4',
+          preset: 'pastelgrad', color: '#ffe3ed', elements: 'hearts', frame: '#ffffff', text: '#b83966', font: "'Cookie', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'bignum', kicker: '18', art: ['kitty'], artPal: { kitty: '#fff8fb', ear: '#f7b8cc', bow: '#e85d8a' }
+        },
+        // Kids Party (5 new)
+        {
+          id: 'strawberry-kitty-kids', name: 'Strawberry Kitty Club', cats: ['Kids Party', 'Birthday'], tags: 'kids party kawaii kitty cat strawberry pink cute scallop', sample: 'Zoey', layout: 'grid4',
+          preset: 'scallop', color: '#ffe7f0', elements: 'hearts', frame: '#ffffff', text: '#c23b6b', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'turns', kicker: 'Turns 5', art: ['kitty'], artPal: { kitty: '#fff8fb', ear: '#f7b8cc', bow: '#e85d8a' }
+        },
+        {
+          id: 'dreamy-cloud-kids', name: 'Fluffy Cloud Daydream', cats: ['Kids Party', 'Baby Shower'], tags: 'kids party cloud blue sky cute kawaii pastel', sample: 'Liam', layout: 'strip4',
+          preset: 'sky', color: '#d9edff', elements: 'clouds', frame: '#ffffff', text: '#2a5685', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'turns', kicker: 'Up & Away', art: ['clouds'], artPal: { cloud: '#ffffff', star: '#f5c451' }
+        },
+        {
+          id: 'pastel-daisy-kids', name: 'Happy Daisy Picnic', cats: ['Kids Party', 'Summer'], tags: 'kids party daisy gingham yellow picnic cute blocks', sample: 'Luna', layout: 'grid4',
+          preset: 'gingham', color: '#fff1c4', elements: 'butterflies', frame: '#ffffff', text: '#b5671c', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'blocks', kicker: 'Sunny Six', art: ['daisy'], artPal: { petal: '#ffffff', center: '#f5a623' }
+        },
+        {
+          id: 'cherry-berry-kids', name: 'Sweet Cherry Pop', cats: ['Kids Party', 'Birthday'], tags: 'kids party cherries polka dots pink cute blocks', sample: 'Bella', layout: 'strip4',
+          preset: 'polka', color: '#ffdce6', elements: 'confetti', frame: '#ffffff', text: '#b8254c', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'blocks', kicker: 'Sweet Seven', art: ['cherries'], artPal: { cherry: '#d93654', stem: '#3e7b47' }
+        },
+        {
+          id: 'cotton-candy-bunny', name: 'Cotton Candy Bunny', cats: ['Kids Party', 'Baby Shower'], tags: 'kids party bunny rabbit cotton candy pastel gradient cute', sample: 'Chloe', layout: 'strip4',
+          preset: 'pastelgrad', color: '#f8dff0', elements: 'none', frame: '#ffffff', text: '#b54a78', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'turns', kicker: 'Sweet Day', art: ['bunny'], artPal: { bunny: '#f7cde0', dress: '#ffffff', bow: '#e87aa3' }
+        },
+        // Baby Shower (5 new)
+        {
+          id: 'cloud-moon-shower', name: 'Little Star & Cloud', cats: ['Baby Shower', 'Christening'], tags: 'baby shower clouds stars blue pastel cute kawaii', sample: 'Baby Noah', layout: 'strip4',
+          preset: 'pastelgrad', color: '#e2efff', elements: 'clouds', frame: '#ffffff', text: '#355c87', font: "'Dancing Script', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'turns', kicker: 'Oh Baby', art: ['clouds'], artPal: { cloud: '#ffffff', star: '#f5c451' }
+        },
+        {
+          id: 'peach-bow-shower', name: 'Sweet Peach Ribbon', cats: ['Baby Shower', 'Christening'], tags: 'baby shower peach girl coquette bow scallop cute', sample: 'Baby Peach', layout: 'grid4',
+          preset: 'scallop', color: '#ffe8dc', elements: 'none', frame: '#ffffff', text: '#9e4e3a', font: "'Allura', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Welcome Little One', art: ['coquette'], artPal: { bow: '#e0856d' }
+        },
+        {
+          id: 'butter-daisy-shower', name: 'Little Wildflower', cats: ['Baby Shower', 'Kids Party'], tags: 'baby shower yellow daisy wildflower buttercream neutral cute', sample: 'Baby Ray', layout: 'strip4',
+          preset: 'cream', color: '#fbf1d2', elements: 'none', frame: '#ffffff', text: '#6e5225', font: "'Fraunces', serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'turns', kicker: 'Baby In Bloom', art: ['daisy'], artPal: { petal: '#ffffff', center: '#eab543' }
+        },
+        {
+          id: 'pastel-kitty-shower', name: 'Sweet Pea Kitty', cats: ['Baby Shower', 'Kids Party'], tags: 'baby shower kitty pink polka cute sweet', sample: 'Baby Lily', layout: 'grid4',
+          preset: 'polka', color: '#ffe6ef', elements: 'hearts', frame: '#ffffff', text: '#ba4770', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'turns', kicker: 'Baby Shower', art: ['kitty'], artPal: { kitty: '#fff8fb', ear: '#f7b8cc', bow: '#e86f96' }
+        },
+        {
+          id: 'oatmeal-teddy-shower', name: 'Oatmeal Bear Hugs', cats: ['Baby Shower', 'Christening'], tags: 'baby shower neutral kraft beige teddy bear boho cute', sample: 'Little Bear', layout: 'strip4',
+          preset: 'kraft', color: '#efe3d2', elements: 'none', frame: '#ffffff', text: '#5c432d', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'turns', kicker: 'We Can Bearly Wait', art: ['teddy'], artPal: { fur: '#c6935c', sweater: '#e8d8c3', bow: '#7a593d' }
+        },
+        // Graduation (5 new)
+        {
+          id: 'cream-cap-grad', name: 'Ivory & Laurel Grad (4-Cut)', cats: ['Graduation', 'Minimalist'], tags: 'graduation grad cap ivory cream minimal editorial 4cut', sample: 'Class of 2026', layout: 'strip4',
+          preset: 'none', color: '#f9f5eb', elements: 'none', frame: 'auto', text: '#24304a', font: "'Playfair Display', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'COMMENCEMENT', upper: true, art: ['gradcap'], artPal: { cap: '#24304a', star: '#d4af37' }
+        },
+        {
+          id: 'midnight-cap-grad', name: 'Midnight Scholar (Grid 4)', cats: ['Graduation', 'Prom'], tags: 'graduation grad cap midnight navy gold stars grid4', sample: 'Hats Off!', layout: 'grid4',
+          preset: 'midnight', color: '#141c38', elements: 'goldstars', frame: '#f5e6c4', text: '#f6df9d', font: "'Cinzel', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Class Of 2026', art: ['gradcap'], artPal: { cap: '#f6df9d', star: '#ffffff' }
+        },
+        {
+          id: 'sage-honors-grad', name: 'Sage Honors Archive (4-Cut)', cats: ['Graduation', 'Minimalist'], tags: 'graduation sage green minimal clean 4cut grad cap', sample: 'Moving Up', layout: 'strip4',
+          preset: 'none', color: '#dce5d6', elements: 'none', frame: 'auto', text: '#203827', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'minimal', kicker: 'HONORS EDITION', upper: true, art: ['gradcap'], artPal: { cap: '#203827', star: '#c99e3c' }
+        },
+        {
+          id: 'champagne-grad', name: 'Golden Toast Class Of (Grid 4)', cats: ['Graduation', 'Corporate'], tags: 'graduation champagne gold confetti toast celebration grid4', sample: 'We Did It!', layout: 'grid4',
+          preset: 'goldconfetti', color: '#faf3e3', accent: 'gold', elements: 'glitter', frame: '#ffffff', text: '#6e4e1c', font: "'Cinzel', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Graduate', art: ['champagne'], artPal: { line: '#8a6423', star: '#d4af37' }
+        },
+        {
+          id: 'coquette-grad', name: 'Blush Bow Graduate (4-Cut)', cats: ['Graduation', 'Debut'], tags: 'graduation blush pink coquette bow cute girl 4cut', sample: 'She Did It!', layout: 'strip4',
+          preset: 'scallop', color: '#fbe8ee', elements: 'none', frame: '#ffffff', text: '#752d44', font: "'Cormorant Garamond', serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'CLASS OF 2026', upper: true, art: ['coquette'], artPal: { bow: '#cc6e8c' }
+        },
+        // Christening (5 new)
+        {
+          id: 'heavenly-clouds-chr', name: 'Cloud & Moon Blessing', cats: ['Christening', 'Baby Shower'], tags: 'christening baptism clouds pastel blue angel cute', sample: 'Lucas Mateo', layout: 'strip4',
+          preset: 'pastelgrad', color: '#e1effc', elements: 'clouds', frame: '#ffffff', text: '#2d537d', font: "'Parisienne', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'wedding', kicker: 'Baptism Of', art: ['clouds'], artPal: { cloud: '#ffffff', star: '#f5c451' }
+        },
+        {
+          id: 'ivory-bow-chr', name: 'Pearl Ribbon Dedication', cats: ['Christening', 'Baby Shower'], tags: 'christening dedication ivory pearl bow ribbon cute', sample: 'Sophia Grace', layout: 'grid4',
+          preset: 'scallop', color: '#fcf6f2', elements: 'none', frame: '#ffffff', text: '#7d4a5a', font: "'Allura', cursive", dateFont: "'Cormorant Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Christening Day', art: ['coquette'], artPal: { bow: '#d991a7' }
+        },
+        {
+          id: 'olive-dove-chr', name: 'Sage Meadow Blessing', cats: ['Christening', 'Wedding'], tags: 'christening dedication sage kraft olive floral neutral', sample: 'Noah Gabriel', layout: 'strip4',
+          preset: 'kraft', color: '#e6eadc', elements: 'none', frame: '#fbf9f4', text: '#354a30', font: "'Cormorant Garamond', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Dedication Of', art: ['linefloral'], artPal: { line: '#4d6647' }
+        },
+        {
+          id: 'cotton-bunny-chr', name: 'Soft Cream Bunny', cats: ['Christening', 'Kids Party'], tags: 'christening baptism bunny pink cream aura cute', sample: 'Clara', layout: 'grid4',
+          preset: 'aura', color: '#fdf2f5', elements: 'none', frame: '#ffffff', text: '#b54d6e', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'turns', kicker: 'Christening', art: ['bunny'], artPal: { bunny: '#f6cdd8', dress: '#ffffff', bow: '#e889a6' }
+        },
+        {
+          id: 'golden-halo-chr', name: 'Starry Blessing (4-Cut)', cats: ['Christening', 'Minimalist'], tags: 'christening sky frost blue minimal stars blessing 4cut', sample: 'Eli', layout: 'strip4',
+          preset: 'frost', color: '#e8f1fb', elements: 'goldstars', frame: '#ffffff', text: '#244166', font: "'Playfair Display', serif", dateFont: "'Inter', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'BLESSED DAY', upper: true, art: ['sparklemin'], artPal: { line: '#c9a043' }
+        },
+        // Christmas (5 new)
+        {
+          id: 'coquette-xmas-bow', name: 'Holiday Ribbon Bow (4-Cut)', cats: ['Christmas', 'Debut'], tags: 'christmas coquette ribbon bow blush pink holiday cute 4cut', sample: 'Merry & Cute', layout: 'strip4',
+          preset: 'scallop', color: '#fcebee', elements: 'snowflakes', frame: '#ffffff', text: '#992038', font: "'Playfair Display', serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'HOLIDAY WISHES', upper: true, art: ['coquette'], artPal: { bow: '#c92e4b' }
+        },
+        {
+          id: 'coco-ginger-xmas', name: 'Hot Cocoa & Cookie (Grid 4)', cats: ['Christmas', 'Kids Party'], tags: 'christmas gingerbread cookie kraft cozy warm grid4', sample: 'Cozy Christmas', layout: 'grid4',
+          preset: 'kraft', color: '#e6cdb1', elements: 'snowflakes', frame: '#fffaf2', text: '#5e3218', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'turns', kicker: 'Warm & Sweet', art: ['gingerbread'], artPal: { cookie: '#b56e35', berry: '#c82333' }
+        },
+        {
+          id: 'matcha-pine-xmas', name: 'Matcha & Holly (4-Cut)', cats: ['Christmas', 'Minimalist'], tags: 'christmas matcha green holly minimal studio 4cut', sample: 'December', layout: 'strip4',
+          preset: 'none', color: '#d9e4d1', elements: 'none', frame: 'auto', text: '#1d402b', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'minimal', kicker: 'WINTER ARCHIVE', upper: true, art: ['holly'], artPal: { leaf: '#1d6b44', berry: '#c82333' }
+        },
+        {
+          id: 'champagne-eve-xmas', name: 'Festive Flutes (Grid 4)', cats: ['Christmas', 'New Year', 'Corporate'], tags: 'christmas champagne flutes fairy lights evening gala grid4', sample: 'Holiday Cheers', layout: 'grid4',
+          preset: 'fairlights', color: '#182438', elements: 'goldstars', frame: '#fcf6ea', text: '#f6dd9c', font: "'Cinzel', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Season Of Joy', art: ['champagne'], artPal: { line: '#f6dd9c', star: '#ffe082' }
+        },
+        {
+          id: 'pink-kitty-xmas', name: 'Winter Kitty Sweater (4-Cut)', cats: ['Christmas', 'Kids Party', 'Birthday'], tags: 'christmas kitty cat pink winter snow cute 4cut', sample: 'Snow Cute', layout: 'strip4',
+          preset: 'frost', color: '#f8e4ec', elements: 'snowflakes', frame: '#ffffff', text: '#a33159', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: true, outlineColor: '#ffffff', shadow: false,
+          titleStyle: 'turns', kicker: 'Meowy Xmas', art: ['kitty'], artPal: { kitty: '#fff8fb', ear: '#f7b8cc', bow: '#c92e4b' }
+        },
+        // New Year (5 new)
+        {
+          id: 'disco-countdown-ny', name: 'Disco Midnight (4-Cut)', cats: ['New Year', 'Prom'], tags: 'new year disco ball midnight stars countdown party 4cut', sample: 'Hello 2027', layout: 'strip4',
+          preset: 'midnight', color: '#151830', elements: 'goldstars', frame: '#ffffff', text: '#f6e19b', font: "'Montserrat', sans-serif", dateFont: "'Courier New', monospace", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'MIDNIGHT DROP', upper: true, art: ['discoball'], artPal: { ball: '#e2e8f0', hi: '#ffffff', line: '#718096' }
+        },
+        {
+          id: 'champagne-pop-ny', name: 'Pop the Bubbly (Grid 4)', cats: ['New Year', 'Anniversary', 'Corporate'], tags: 'new year champagne black gold glam party grid4', sample: 'Cheers!', layout: 'grid4',
+          preset: 'blackgold', color: '#141414', accent: 'gold', elements: 'glitter', frame: '#f3e3ba', text: '#f5dc93', font: "'Great Vibes', cursive", dateFont: "'Cinzel', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Happy New Year', art: ['champagne'], artPal: { line: '#f5dc93', star: '#fff1c4' }
+        },
+        {
+          id: 'iridescent-ny', name: 'Holographic New Year', cats: ['New Year', 'Minimalist', 'Birthday'], tags: 'new year iridescent pastel holographic cute y2k 4cut', sample: 'Fresh Start', layout: 'strip4',
+          preset: 'iridescent', color: '#e7dff9', elements: 'glitter', frame: '#ffffff', text: '#2e2252', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'minimal', kicker: 'NEW CHAPTER // 2027', upper: true, art: ['sparklemin'], artPal: { line: '#4e398a' }
+        },
+        {
+          id: 'velvet-cherry-ny', name: 'Cherry Midnight Toast', cats: ['New Year', 'Debut'], tags: 'new year burgundy cherry wine champagne toast grid4', sample: 'Midnight Kiss', layout: 'grid4',
+          preset: 'none', color: '#4b1120', elements: 'glitter', frame: '#f9ece6', text: '#fceee6', font: "'Playfair Display', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'NEW YEAR EVE', upper: true, art: ['champagne'], artPal: { line: '#f7d9b8', star: '#ffe6b3' }
+        },
+        {
+          id: 'silver-disco-ny', name: 'Mirrorball Sparkle (Grid 4)', cats: ['New Year', 'Prom', 'Corporate'], tags: 'new year silver disco ball grid minimal party', sample: 'Shine On', layout: 'grid4',
+          preset: 'gridlines', color: '#eef1f6', elements: 'none', frame: '#ffffff', text: '#1b202b', font: "'Bebas Neue', cursive", dateFont: "'Courier New', monospace", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'minimal', kicker: 'COUNTDOWN EDITION', upper: true, art: ['discoball'], artPal: { ball: '#cfd6e0', hi: '#ffffff', line: '#526075' }
+        },
+        // Summer (5 new)
+        {
+          id: 'cherry-summer', name: 'Cherry Summer Club (4-Cut)', cats: ['Summer', 'Birthday'], tags: 'summer cherry fruit pastel gradient cute 4cut', sample: 'Sweet Summer', layout: 'strip4',
+          preset: 'pastelgrad', color: '#ffe7ea', elements: 'none', frame: '#ffffff', text: '#a3213e', font: "'Fredoka', sans-serif", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'turns', kicker: 'Summer Club', art: ['cherries'], artPal: { cherry: '#d93654', stem: '#3e7b47' }
+        },
+        {
+          id: 'daisy-sunshine', name: 'Golden Hour Daisy (Grid 4)', cats: ['Summer', 'Birthday'], tags: 'summer sunset daisy orange yellow beach sunny cute', sample: 'Golden Hour', layout: 'grid4',
+          preset: 'sunset', color: '#ffbe7b', elements: 'none', frame: '#ffffff', text: '#ffffff', font: "'Pacifico', cursive", dateFont: "'Poppins', sans-serif", titleBg: false, outline: false, shadow: true,
+          titleStyle: 'turns', kicker: 'Sun Kissed', art: ['daisy'], artPal: { petal: '#ffffff', center: '#f5a623' }
+        },
+        {
+          id: 'sky-clouds-summer', name: 'Cloud 9 Vacay (4-Cut)', cats: ['Summer', 'Minimalist'], tags: 'summer sky clouds blue travel vacay cute minimal 4cut', sample: 'Vacay Mode', layout: 'strip4',
+          preset: 'sky', color: '#cfe9ff', elements: 'clouds', frame: '#ffffff', text: '#1d4b7a', font: "'Quicksand', sans-serif", dateFont: "'Inter', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'minimal', kicker: 'SUNNY ESCAPE', upper: true, art: ['clouds'], artPal: { cloud: '#ffffff', star: '#f5c451' }
+        },
+        {
+          id: 'amalfi-kraft-summer', name: 'Coastal Linen (Grid 4)', cats: ['Summer', 'Minimalist', 'Wedding'], tags: 'summer coastal linen kraft daisy aesthetic neutral grid4', sample: 'Coastline', layout: 'grid4',
+          preset: 'kraft', color: '#efe3ce', elements: 'none', frame: '#ffffff', text: '#57432a', font: "'Fraunces', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'SUMMER ARCHIVE', upper: true, art: ['daisy'], artPal: { petal: '#ffffff', center: '#eab543' }
+        },
+        {
+          id: 'peach-sorbet-summer', name: 'Peach Sorbet Bow (4-Cut)', cats: ['Summer', 'Debut'], tags: 'summer peach sorbet scallop coquette bow cute pastel 4cut', sample: 'Peach Vibes', layout: 'strip4',
+          preset: 'scallop', color: '#ffe5d9', elements: 'none', frame: '#ffffff', text: '#a64d36', font: "'Cookie', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'turns', kicker: 'Sweet Escapes', art: ['coquette'], artPal: { bow: '#e07a5f' }
+        },
+        // Anniversary (5 new)
+        {
+          id: 'champagne-love-anniv', name: 'Cheers to Forever (4-Cut)', cats: ['Anniversary', 'Wedding'], tags: 'anniversary champagne flutes aura romantic milestone 4cut', sample: 'Sam & Alex', layout: 'strip4',
+          preset: 'aura', color: '#f5e8dc', elements: 'none', frame: '#ffffff', text: '#5e4228', font: "'Playfair Display', serif", dateFont: "'Cormorant Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Happy Anniversary', art: ['champagne'], artPal: { line: '#8c6533', star: '#d4af37' }
+        },
+        {
+          id: 'coquette-love-anniv', name: 'Satin Bow Keepsake (Grid 4)', cats: ['Anniversary', 'Wedding'], tags: 'anniversary coquette bow blush love keepsake grid4', sample: 'Still The One', layout: 'grid4',
+          preset: 'scallop', color: '#fbe8ee', elements: 'hearts', frame: '#ffffff', text: '#7d314a', font: "'Great Vibes', cursive", dateFont: "'Cormorant Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Another Year Of Us', art: ['coquette'], artPal: { bow: '#cc6e8c' }
+        },
+        {
+          id: 'espresso-toast-anniv', name: 'Velvet Toast (4-Cut)', cats: ['Anniversary', 'Minimalist'], tags: 'anniversary burgundy velvet champagne editorial 4cut', sample: 'Five Years', layout: 'strip4',
+          preset: 'none', color: '#3d1722', elements: 'none', frame: '#f6eadf', text: '#faeede', font: "'Cormorant Garamond', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'TO MANY MORE', upper: true, art: ['champagne'], artPal: { line: '#e8cfa0', star: '#ffe6b3' }
+        },
+        {
+          id: 'cherry-sweet-anniv', name: 'Sweetheart Cherries (4-Cut)', cats: ['Anniversary', 'Birthday'], tags: 'anniversary cherry cute pastel love couple 4cut', sample: 'Mia & Leo', layout: 'strip4',
+          preset: 'pastelgrad', color: '#fde2e8', elements: 'hearts', frame: '#ffffff', text: '#992241', font: "'Dancing Script', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Together Always', art: ['cherries'], artPal: { cherry: '#d93654', stem: '#3e7b47' }
+        },
+        {
+          id: 'linen-floral-anniv', name: 'Pressed Meadow (Grid 4)', cats: ['Anniversary', 'Wedding'], tags: 'anniversary kraft linen line floral botanical milestone grid4', sample: 'Ten Years', layout: 'grid4',
+          preset: 'kraft', color: '#ece2d3', elements: 'none', frame: '#ffffff', text: '#4c3e2e', font: "'Fraunces', serif", dateFont: "'Inter', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'LOVE STORY', upper: true, art: ['linefloral'], artPal: { line: '#6e573f' }
+        },
+        // Prom (5 new)
+        {
+          id: 'mirrorball-prom', name: 'Mirrorball Prom Night', cats: ['Prom', 'Debut'], tags: 'prom disco ball iridescent holographic y2k glam 4cut', sample: 'Prom 2026', layout: 'strip4',
+          preset: 'iridescent', color: '#e5defa', elements: 'glitter', frame: '#ffffff', text: '#2e2254', font: "'Playfair Display', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'STARRY PROM NIGHT', upper: true, art: ['discoball'], artPal: { ball: '#d8dee9', hi: '#ffffff', line: '#5f4d8a' }
+        },
+        {
+          id: 'disco-noir-prom', name: 'Midnight Disco Ball (Grid 4)', cats: ['Prom', 'New Year'], tags: 'prom disco ball midnight blue stars party glam grid4', sample: 'After Dark', layout: 'grid4',
+          preset: 'midnight', color: '#12162e', elements: 'goldstars', frame: '#f5e8c7', text: '#f6e2a1', font: "'Cinzel', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'PROM EDITION', upper: true, art: ['discoball'], artPal: { ball: '#e2e8f0', hi: '#ffffff', line: '#94a3b8' }
+        },
+        {
+          id: 'coquette-noir-prom', name: 'Black Satin Bow (4-Cut)', cats: ['Prom', 'Minimalist', 'Debut'], tags: 'prom black coquette bow minimal chic editorial 4cut', sample: 'Velvet Night', layout: 'strip4',
+          preset: 'none', color: '#161418', elements: 'none', frame: '#f5eef0', text: '#f9f1f4', font: "'Cormorant Garamond', serif", dateFont: "'Inter', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'PROM SOIREE', upper: true, art: ['coquette'], artPal: { bow: '#f2b8ca' }
+        },
+        {
+          id: 'cherry-velvet-prom', name: 'Afterparty Cherries (4-Cut)', cats: ['Prom', 'Birthday'], tags: 'prom burgundy cherry velvet trendy y2k 4cut', sample: 'Night To Remember', layout: 'strip4',
+          preset: 'none', color: '#5a1324', elements: 'none', frame: '#f9ecef', text: '#fceef0', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'minimal', kicker: 'AFTERPARTY // 26', upper: true, art: ['cherries'], artPal: { cherry: '#f24b6a', stem: '#8cc084' }
+        },
+        {
+          id: 'champagne-gala-prom', name: 'Starlight Champagne (Grid 4)', cats: ['Prom', 'Corporate'], tags: 'prom art deco navy gold champagne gala formal grid4', sample: 'Gala Night', layout: 'grid4',
+          preset: 'deco', color: '#162442', accent: 'gold', elements: 'none', frame: '#e9cf8f', text: '#f2d992', font: "'Cinzel', serif", dateFont: "'Cinzel', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'A Night In Stars', art: ['champagne'], artPal: { line: '#f2d992', star: '#fff1c4' }
+        },
+        // Corporate (5 new)
+        {
+          id: 'atelier-champagne-corp', name: 'Annual Toast Gala (Grid 4)', cats: ['Corporate', 'New Year'], tags: 'corporate gala awards dinner black gold champagne formal grid4', sample: 'Annual Awards', layout: 'grid4',
+          preset: 'blackgold', color: '#181a20', accent: 'gold', elements: 'none', frame: '#e8d29b', text: '#f3dfaa', font: "'Cinzel', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'GALA NIGHT', upper: true, art: ['champagne'], artPal: { line: '#e8d29b', star: '#fff1c4' }
+        },
+        {
+          id: 'studio-slate-corp', name: 'Slate Grid Studio (4-Cut)', cats: ['Corporate', 'Minimalist'], tags: 'corporate slate grid studio modern launch conference 4cut', sample: 'Brand Summit', layout: 'strip4',
+          preset: 'gridlines', color: '#e9edf2', elements: 'none', frame: 'auto', text: '#1b2434', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'minimal', kicker: 'EVENT STUDIO', upper: true, art: ['crosshair'], artPal: { line: '#1b2434' }
+        },
+        {
+          id: 'warm-kraft-corp', name: 'Artisan Offsite (Grid 4)', cats: ['Corporate', 'Minimalist'], tags: 'corporate kraft linen warm team offsite modern clean grid4', sample: 'Team Retreat', layout: 'grid4',
+          preset: 'kraft', color: '#ebe2d5', elements: 'none', frame: '#ffffff', text: '#2e261f', font: "'Fraunces', serif", dateFont: "'Inter', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'ANNUAL RETREAT', upper: true, art: ['sparklemin'], artPal: { line: '#594a3c' }
+        },
+        {
+          id: 'disco-mixer-corp', name: 'Year-End Party Mixer', cats: ['Corporate', 'New Year'], tags: 'corporate year end party mixer disco ball midnight 4cut', sample: 'Team Cheers', layout: 'strip4',
+          preset: 'midnight', color: '#16213e', elements: 'goldstars', frame: '#ffffff', text: '#f6e19b', font: "'Montserrat', sans-serif", dateFont: "'Inter', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'YEAR-END MIXER', upper: true, art: ['discoball'], artPal: { ball: '#e2e8f0', hi: '#ffffff', line: '#94a3b8' }
+        },
+        {
+          id: 'emerald-summit-corp', name: 'Emerald Lounge (Grid 4)', cats: ['Corporate', 'Graduation'], tags: 'corporate emerald green gold lounge executive formal grid4', sample: 'Leadership Night', layout: 'grid4',
+          preset: 'none', color: '#18352a', elements: 'none', frame: '#f3ead6', text: '#f4e2b8', font: "'Playfair Display', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'EXECUTIVE EVENING', upper: true, art: ['champagne'], artPal: { line: '#e3c478', star: '#fff1c4' }
         }
       ];
       // Landscape 2-photo twins of existing designs: the same look, laid out as two big shots on a sideways 4R sheet.
@@ -91848,7 +92969,7 @@ function fxWavUrl(kind) {
         cats.forEach(function (c) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'theme-cat' + (c === themeCat ? ' active' : '');
           b.textContent = c; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', c === themeCat ? 'true' : 'false');
-          b.addEventListener('click', function () { themeCat = c; buildThemeCats(); buildThemeGrid(); });
+          b.addEventListener('click', function () { themeCat = c; buildThemeCats(); buildThemeGrid(); if (typeof renderGuestDesignBar === 'function') renderGuestDesignBar(); });
           themeCatsEl.appendChild(b);
         });
       }
@@ -91878,15 +92999,155 @@ function fxWavUrl(kind) {
           thumbBusy = false; pumpThumbs();
         }, 16);
       }
-      function buildThemeGrid() {
+      function filteredThemeList() {
         var q = (themeSearchEl.value || '').trim().toLowerCase();
         var mine = myThemes.map(function (t) { return Object.assign({ cats: ['My themes'], tags: 'mine saved custom' }, t); });
         // Full templates (title style + artwork) first, then the classic themes.
-        var list = mine.concat(THEMES.filter(function (t) { return t.titleStyle; }), THEMES.filter(function (t) { return !t.titleStyle; })).filter(function (t) {
+        return mine.concat(THEMES.filter(function (t) { return t.titleStyle; }), THEMES.filter(function (t) { return !t.titleStyle; })).filter(function (t) {
           if (themeCat !== 'All' && t.cats.indexOf(themeCat) < 0) return false;
           if (!q) return true;
           return (t.name + ' ' + t.cats.join(' ') + ' ' + t.tags).toLowerCase().indexOf(q) >= 0;
         });
+      }
+      function buildSlotFromTheme(t, existing) {
+        var base = snapshotSetup({ skipDesignSync: true });
+        var targetLay, st;
+        if (t.mine) {
+          var mst = t.settings || {};
+          targetLay = (mst.layout && LAYOUT_DEFS[mst.layout]) ? mst.layout : (!layoutKeepsOwnLook(setupLayout) ? setupLayout : 'strip');
+          st = Object.assign({}, base, mst, {
+            themeId: t.id,
+            label: labelInput.value.trim() ? labelInput.value : (mst.label || base.label || ''),
+            dateOn: dateOn,
+            date: dateInput.value,
+            receiptNote: receiptCustomNote || mst.receiptNote || ''
+          });
+        } else {
+          targetLay = (t.layout && LAYOUT_DEFS[t.layout]) ? t.layout : (!layoutKeepsOwnLook(setupLayout) ? setupLayout : 'strip');
+          st = Object.assign({}, base, {
+            themeId: t.id,
+            backdropPreset: t.preset,
+            backdropColor: t.color || null,
+            elementsChoice: t.elements || 'auto',
+            accent: t.accent || 'gold',
+            frameColorChoice: t.frame || 'auto',
+            textColor: t.text,
+            font: t.font,
+            dateFont: t.dateFont || t.font,
+            titleBg: !!t.titleBg,
+            titleBgColor: t.titleBgColor || '#ffffff',
+            outline: !!t.outline,
+            outlineColor: t.outlineColor || '#ffffff',
+            shadow: !!t.shadow,
+            titleStyle: t.titleStyle || 'classic',
+            receiptStyle: t.receiptStyle || 'classic',
+            kicker: t.kicker || '',
+            upper: !!t.upper,
+            art: (t.art || []).slice(),
+            artPal: Object.assign({}, t.artPal || {}),
+            overlay: null,
+            logo: null,
+            decor: []
+          });
+        }
+        var slotSt = {};
+        GUEST_SLOT_KEYS.forEach(function (k) { if (k in st) slotSt[k] = st[k]; });
+        return {
+          id: (existing && existing.id) || ('gd-' + Math.random().toString(36).slice(2, 8)),
+          name: t.name || 'Design',
+          settings: slotSt,
+          layout: targetLay,
+          guestPick: false,
+          guestLayouts: [],
+          chooseIds: chooseList(),
+          activeFrameId: activeFrameId || ''
+        };
+      }
+      function isBlankMyFrameSlot(slot) {
+        if (!slot || slot.layout !== 'myframe') return false;
+        var st = slot.settings || {};
+        return !st.themeId && !st.overlay && (!st.decor || !st.decor.length) && (!st.backdropPreset || st.backdropPreset === 'none') && !st.backdropColor;
+      }
+      async function toggleThemeInLineup(t, forceAdd) {
+        ensureGuestDesigns();
+        syncActiveDesignSlot();
+        var foundIdx = guestDesigns.findIndex(function (sl) { return sl && sl.settings && sl.settings.themeId === t.id; });
+        if (foundIdx >= 0 && !forceAdd) {
+          if (guestDesigns.length <= 1) {
+            showToast('At least 1 design stays selected — tap other designs to add them.', 2600);
+            return;
+          }
+          guestDesigns.splice(foundIdx, 1);
+          activeDesignIdx = Math.max(0, Math.min(activeDesignIdx >= foundIdx && activeDesignIdx > 0 ? activeDesignIdx - 1 : activeDesignIdx, guestDesigns.length - 1));
+          await applyDesignSlot(guestDesigns[activeDesignIdx], activeDesignIdx, false);
+          markThemeCards();
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          showToast(t.name + ' removed (' + guestDesigns.length + ' selected)', 1800);
+          return;
+        }
+        if (foundIdx >= 0 && forceAdd) {
+          await applyDesignSlot(guestDesigns[foundIdx], foundIdx, false);
+          markThemeCards();
+          return;
+        }
+        var maxGd = typeof MAX_GUEST_DESIGNS === 'number' ? MAX_GUEST_DESIGNS : 24;
+        if (guestDesigns.length >= maxGd) {
+          showToast('Up to ' + maxGd + ' guest designs can be selected at once.', 3000);
+          return;
+        }
+        themeMultiMode = true;
+        if (t.mine && typeof ensureAssets === 'function') {
+          var ids = [], mst = t.settings || {};
+          if (mst.overlay && mst.overlay.id) ids.push(mst.overlay.id);
+          if (mst.logo && mst.logo.id) ids.push(mst.logo.id);
+          (mst.decor || []).forEach(function (d) { if (d.src && d.src.indexOf('a:') === 0) ids.push(d.src.slice(2)); });
+          (mst.myProps || []).forEach(function (id) { ids.push(id); });
+          if (mst.bgAssetId) ids.push(mst.bgAssetId);
+          if (ids.length) { try { await ensureAssets(ids); } catch (e) { } }
+        }
+        var replaceBlank = guestDesigns.length === 1 && isBlankMyFrameSlot(guestDesigns[0]);
+        var newSlot = buildSlotFromTheme(t, replaceBlank ? guestDesigns[0] : null);
+        if (replaceBlank) {
+          guestDesigns[0] = newSlot;
+          activeDesignIdx = 0;
+        } else {
+          guestDesigns.push(newSlot);
+          activeDesignIdx = guestDesigns.length - 1;
+        }
+        await applyDesignSlot(guestDesigns[activeDesignIdx], activeDesignIdx, false);
+        markThemeCards();
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        showToast(t.name + ' added (' + guestDesigns.length + ' selected)', 1800);
+      }
+      async function selectAllVisibleThemes() {
+        ensureGuestDesigns();
+        syncActiveDesignSlot();
+        var list = filteredThemeList();
+        if (!list.length) return;
+        var maxGd = typeof MAX_GUEST_DESIGNS === 'number' ? MAX_GUEST_DESIGNS : 24;
+        var replaceBlank = guestDesigns.length === 1 && isBlankMyFrameSlot(guestDesigns[0]);
+        if (replaceBlank) guestDesigns = [];
+        var existingIds = {};
+        guestDesigns.forEach(function (sl) { if (sl && sl.settings && sl.settings.themeId) existingIds[sl.settings.themeId] = true; });
+        var added = 0;
+        for (var i = 0; i < list.length && guestDesigns.length < maxGd; i++) {
+          var t = list[i];
+          if (existingIds[t.id]) continue;
+          guestDesigns.push(buildSlotFromTheme(t));
+          existingIds[t.id] = true;
+          added++;
+        }
+        if (!guestDesigns.length) ensureGuestDesigns();
+        themeMultiMode = true;
+        activeDesignIdx = Math.max(0, guestDesigns.length - 1);
+        await applyDesignSlot(guestDesigns[activeDesignIdx], activeDesignIdx, false);
+        markThemeCards();
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        if (added) showToast('Added ' + added + ' designs (' + guestDesigns.length + ' total for guests).', 2800);
+        else showToast('All visible designs are already selected (' + guestDesigns.length + ' total).', 2400);
+      }
+      function buildThemeGrid() {
+        var list = filteredThemeList();
         if (typeof pbReleaseCanvas === 'function') {
           themeGridEl.querySelectorAll('canvas').forEach(pbReleaseCanvas);
         }
@@ -91896,19 +93157,29 @@ function fxWavUrl(kind) {
         if (!list.length) { themeGridEl.innerHTML = '<p class="theme-empty">No themes match. Try another word or category.</p>'; return; }
         list.forEach(function (t) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'theme-card' + (t.mine ? ' mine' : ''); b.dataset.theme = t.id;
+          var pk = document.createElement('span'); pk.className = 'theme-pick'; pk.setAttribute('role', 'checkbox');
+          pk.setAttribute('aria-checked', 'false'); pk.setAttribute('aria-label', 'Include ' + t.name + ' for guests');
+          pk.title = 'Add or remove from guest designs'; pk.textContent = '+';
+          pk.addEventListener('click', function (e) { e.stopPropagation(); toggleThemeInLineup(t); });
           var n = document.createElement('span'); n.className = 'tn'; n.textContent = t.name;
           var c = document.createElement('span'); c.className = 'tc'; c.textContent = t.cats[0];
           if (t.mine) {
             var im = document.createElement('img'); im.alt = ''; im.src = t.thumb || '';
             var del = document.createElement('span'); del.className = 'theme-del'; del.textContent = '\u00d7'; del.title = 'Delete this theme';
             del.addEventListener('click', function (e) { e.stopPropagation(); deleteMyTheme(t); });
-            b.append(im, n, c, del);
-            b.addEventListener('click', function () { applyMyTheme(t); });
+            b.append(im, pk, n, c, del);
+            b.addEventListener('click', function () {
+              if (themeMultiMode || guestDesigns.length >= 2) { toggleThemeInLineup(t); return; }
+              applyMyTheme(t);
+            });
           } else {
             // Keep backing store 0x0 until IntersectionObserver scrolls this card into view (CSS aspect-ratio:2/3 reserves the box).
             var cv = document.createElement('canvas'); cv.width = 0; cv.height = 0;
-            b.append(cv, n, c);
-            b.addEventListener('click', function () { openTemplatePreview(t); });
+            b.append(cv, pk, n, c);
+            b.addEventListener('click', function () {
+              if (themeMultiMode || guestDesigns.length >= 2) { toggleThemeInLineup(t); return; }
+              openTemplatePreview(t);
+            });
             queueThumb(cv, t);
           }
           themeGridEl.appendChild(b);
@@ -91917,7 +93188,23 @@ function fxWavUrl(kind) {
         pumpThumbs();
       }
       function markThemeCards() {
-        [...themeGridEl.querySelectorAll('.theme-card')].forEach(function (b) { b.classList.toggle('active', b.dataset.theme === themeId); });
+        var lineupIds = {};
+        var showLineup = Array.isArray(guestDesigns) && (guestDesigns.length >= 2 || themeMultiMode);
+        if (showLineup) {
+          guestDesigns.forEach(function (sl) { if (sl && sl.settings && sl.settings.themeId) lineupIds[sl.settings.themeId] = true; });
+        }
+        [...themeGridEl.querySelectorAll('.theme-card')].forEach(function (b) {
+          var tid = b.dataset.theme;
+          var inLineup = !!lineupIds[tid];
+          b.classList.toggle('active', tid === themeId);
+          b.classList.toggle('in-lineup', inLineup);
+          var pk = b.querySelector('.theme-pick');
+          if (pk) {
+            pk.classList.toggle('on', inLineup);
+            pk.textContent = inLineup ? '\u2713' : '+';
+            pk.setAttribute('aria-checked', inLineup ? 'true' : 'false');
+          }
+        });
       }
       function applyTheme(t, opts) {
         themeId = t.id;
@@ -91965,7 +93252,7 @@ function fxWavUrl(kind) {
         refreshStartScreen();
         if (!opts || !opts.quiet) showToast(t.name + ' applied.');
       }
-      themeSearchEl.addEventListener('input', buildThemeGrid);
+      themeSearchEl.addEventListener('input', function () { buildThemeGrid(); if (typeof renderGuestDesignBar === 'function') renderGuestDesignBar(); });
       // Thumbnails show the event name; redraw them (gently) when it changes.
       var themeRedrawTimer = null;
       labelInput.addEventListener('input', function () { clearTimeout(themeRedrawTimer); themeRedrawTimer = setTimeout(buildThemeGrid, 1500); });
@@ -100513,7 +101800,7 @@ function fxWavUrl(kind) {
         for (var i = 0; i < all.length; i++) if (all[i].id === themeId) return all[i];
         return null;
       }
-      var PRESET_NAMES = { none: 'Plain', gold: 'Gold Glitter', sky: 'Pastel Sky', stars: 'Black & Gold', cream: 'Cream', maroon: 'Maroon & Gold', aura: 'Aura Glow', gridlines: 'Studio Grid', checker: 'Checker Trim', tartan: 'Holiday Tartan', fairlights: 'Fairy Lights', peppermint: 'Peppermint Trim', frost: 'Winter Frost', custom: 'Your photo' };
+      var PRESET_NAMES = { none: 'Plain', gold: 'Gold Glitter', sky: 'Pastel Sky', stars: 'Black & Gold', cream: 'Cream', maroon: 'Maroon & Gold', aura: 'Aura Glow', gridlines: 'Studio Grid', checker: 'Checker Trim', tartan: 'Holiday Tartan', fairlights: 'Fairy Lights', peppermint: 'Peppermint Trim', frost: 'Winter Frost', pastelgrad: 'Pastel Gradient', kraft: 'Warm Kraft', scallop: 'Scallop Frame', iridescent: 'Iridescent Sheen', custom: 'Your photo' };
       function extrasList() {
         var ex = [];
         if (typeof outputMode !== 'undefined' && outputMode !== 'photo') {
@@ -100719,7 +102006,7 @@ function fxWavUrl(kind) {
       tplModal.setAttribute('role', 'dialog'); tplModal.setAttribute('aria-modal', 'true'); tplModal.setAttribute('aria-label', 'Design preview');
       tplModal.innerHTML = '<div class="tpl-card"><canvas id="tplCanvas"></canvas><p class="tpl-name" id="tplName"></p><p class="tpl-cats" id="tplCats"></p>' +
         '<div class="tpl-lay" id="tplLay" hidden><p id="tplLayText"></p><div class="chip-row" id="tplLayChips"></div></div>' +
-        '<div class="tpl-btns"><button type="button" class="action-btn" id="tplCancel">Cancel</button><button type="button" class="action-btn primary" id="tplUse">Use this design</button></div></div>';
+        '<div class="tpl-btns"><button type="button" class="action-btn" id="tplCancel">Cancel</button><button type="button" class="action-btn" id="tplAdd">+ Add for guests</button><button type="button" class="action-btn primary" id="tplUse">Use this design</button></div></div>';
       document.body.appendChild(tplModal);
       var tplPending = null, tplLayKey = null;
       // Ready designs don't show on your own frames or the receipt (they keep their own look).
@@ -100805,10 +102092,20 @@ function fxWavUrl(kind) {
       document.getElementById('tplCancel').addEventListener('click', closeTemplatePreview);
       tplModal.addEventListener('click', function (e) { if (e.target === tplModal) closeTemplatePreview(); });
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !tplModal.hidden) closeTemplatePreview(); });
+      document.getElementById('tplAdd').addEventListener('click', function () {
+        var t = tplPending; closeTemplatePreview();
+        if (!t) return;
+        toggleThemeInLineup(t, true);
+      });
       document.getElementById('tplUse').addEventListener('click', function () {
         var t = tplPending, lay = tplLayKey; closeTemplatePreview();
         if (!t) return;
         applyTheme(t, { quiet: true, layout: lay || null });
+        if (typeof ensureGuestDesigns === 'function' && Array.isArray(guestDesigns) && guestDesigns[activeDesignIdx]) {
+          if (/^Design \d+$/.test(guestDesigns[activeDesignIdx].name || '')) guestDesigns[activeDesignIdx].name = t.name;
+          if (typeof syncActiveDesignSlot === 'function') syncActiveDesignSlot();
+          if (typeof renderGuestDesignBar === 'function') renderGuestDesignBar();
+        }
         var isRcTheme = !!(t.receiptStyle || (t.layout && LAYOUT_DEFS[t.layout] && LAYOUT_DEFS[t.layout].kind === 'receipt'));
         if (lay && layoutKeepsOwnLook(lay) && !isRcTheme) setTimeout(function () { showToast(t.name + ' saved: it shows when you pick a built-in layout in 3 \u00b7 Layout.', 5500); }, 3400);
         scheduleSetupSave();
@@ -102412,11 +103709,21 @@ function fxWavUrl(kind) {
         var rVal = localStorage.getItem('pb_print_route');
         if (rVal && rVal !== 'here' && rVal !== 'station' && rVal !== 'bt') localStorage.removeItem('pb_print_route');
       } catch (e) { }
+      var triggerReload = function (clearOta) {
+        try {
+          if (window.__PBLocal && typeof window.__PBLocal.reloadBooth === 'function') {
+            window.__PBLocal.reloadBooth(!!clearOta);
+            return;
+          }
+        } catch (e) { }
+        try { if (window.location && typeof window.location.reload === 'function') window.location.reload(); } catch (e) { }
+      };
       var tried = '';
       try { tried = sessionStorage.getItem(REC_KEY) || ''; } catch (e) { }
       if (!tried) {
         try { sessionStorage.setItem(REC_KEY, '1'); } catch (e) { }
-        try { if (window.location && typeof window.location.reload === 'function') { window.location.reload(); return; } } catch (e) { }
+        triggerReload(true);
+        return;
       }
       var ss = document.getElementById('startScreen');
       var st = document.getElementById('ssStatus');
@@ -102425,11 +103732,15 @@ function fxWavUrl(kind) {
       if (cta) cta.textContent = 'Tap to recover & reload';
       if (ss && !ss._pbWatchdogBound) {
         ss._pbWatchdogBound = true;
+        var recFired = false;
         var doRecover = function () {
+          if (recFired) return;
+          recFired = true;
           try { sessionStorage.removeItem(REC_KEY); } catch (e) { }
           try { localStorage.removeItem('pb_print_route'); localStorage.removeItem('pb_print_helper'); } catch (e) { }
-          try { if (window.location && typeof window.location.reload === 'function') window.location.reload(); } catch (e) { }
+          triggerReload(true);
         };
+        ss.addEventListener('pointerup', doRecover);
         ss.addEventListener('click', doRecover);
         ss.addEventListener('keydown', function (e) { if (e && (e.key === 'Enter' || e.key === ' ')) doRecover(); });
       }

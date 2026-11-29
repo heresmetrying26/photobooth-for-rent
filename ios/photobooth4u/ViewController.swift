@@ -41,6 +41,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private var navRetryWorkItem: DispatchWorkItem?
     private var loadStartedAt: Date?
     private var loadWatchdogWorkItem: DispatchWorkItem?
+    private var bootVerifyWorkItem: DispatchWorkItem?
+    private var bootRecoveryAttempts = 0
+    private var nativeFallbackBanner: UIButton?
     private var livenessCheckId = 0
     private var isSpinArmOpen = false
     private var isLanQrOpen = false
@@ -127,6 +130,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         checkinTimer?.invalidate()
         navRetryWorkItem?.cancel()
         loadWatchdogWorkItem?.cancel()
+        bootVerifyWorkItem?.cancel()
         _lanStationSession?.invalidateAndCancel()
         NotificationCenter.default.removeObserver(self)
     }
@@ -223,6 +227,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     }
 
     @objc private func handleAppDidBecomeActive() {
+        navRetryCount = 0
+        if presentedViewController == nil {
+            isLanQrOpen = false
+            isSpinArmOpen = false
+        }
         pushCachedBridgeState()
         pushAuthAndSyncEvent(eventName: "pb-app-resume")
         verifyWebViewAliveOnResume()
@@ -238,7 +247,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             return
         }
         if wv.isLoading {
-            if let started = loadStartedAt, Date().timeIntervalSince(started) > 12.0 {
+            if let started = loadStartedAt, Date().timeIntervalSince(started) > 8.0 {
                 wv.stopLoading()
                 IccCameraHelper.shared.ensureListening(forceRestart: true)
                 LocalShareServer.shared.ensureListening(forceRestart: false)
@@ -263,11 +272,15 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             LocalShareServer.shared.ensureListening(forceRestart: false)
             self.loadBooth()
         }
-        wv.evaluateJavaScript("document.readyState") { [weak self] val, err in
+        wv.evaluateJavaScript("document.readyState === 'complete' ? (!window.__PB || (window.__pbMainBooted === true && window.__pbStartBound === true) ? 'ok' : 'broken') : 'loading'") { [weak self] val, err in
             answered = true
             guard let self = self, self.livenessCheckId == checkId else { return }
-            if err != nil || (val as? String) == nil {
+            let state = val as? String
+            if err != nil || state == nil || state == "broken" {
                 guard self.gateContainer == nil, self.presentedViewController == nil, UIApplication.shared.applicationState == .active, self.webView?.isLoading == false else { return }
+                if state == "broken" && self.loadedViaOta {
+                    self.clearOtaCache()
+                }
                 IccCameraHelper.shared.ensureListening(forceRestart: true)
                 LocalShareServer.shared.ensureListening(forceRestart: false)
                 self.loadBooth()
@@ -324,6 +337,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         userContent.add(self, name: "pbLanHttp")
         userContent.add(self, name: "pbScanQr")
         userContent.add(self, name: "pbJoinWifi")
+        userContent.add(self, name: "pbReloadBooth")
 
         let bridgeJs = """
         (function(){
@@ -387,6 +401,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             },
             openSpinArm: function(opts) {
               try { window.webkit.messageHandlers.pbSpinArm.postMessage(opts || {}); } catch (e) {}
+            },
+            reloadBooth: function(clearOta) {
+              try { window.webkit.messageHandlers.pbReloadBooth.postMessage({ clearOta: !!clearOta }); } catch (e) {}
             },
             isOnline: function() {
               if (typeof window.__pbIosOnline === 'boolean') return window.__pbIosOnline;
@@ -928,13 +945,60 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         defaults.removeObject(forKey: otaBundledHashKey)
     }
 
+    private func hideNativeReloadFallback() {
+        nativeFallbackBanner?.removeFromSuperview()
+        nativeFallbackBanner = nil
+    }
+
+    private func showNativeReloadFallback() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.gateContainer == nil else { return }
+            self.hideNativeReloadFallback()
+            let btn = UIButton(type: .system)
+            btn.setTitle("Booth didn't finish opening — Tap to Reload", for: .normal)
+            btn.setTitleColor(.white, for: .normal)
+            btn.titleLabel?.font = UIFont.systemFont(ofSize: 18, weight: .bold)
+            btn.titleLabel?.numberOfLines = 2
+            btn.titleLabel?.textAlignment = .center
+            btn.backgroundColor = UIColor(red: 0.788, green: 0.239, blue: 0.153, alpha: 0.96)
+            btn.layer.cornerRadius = 18
+            btn.contentEdgeInsets = UIEdgeInsets(top: 18, left: 26, bottom: 18, right: 26)
+            btn.translatesAutoresizingMaskIntoConstraints = false
+            btn.addTarget(self, action: #selector(self.nativeFallbackReloadTapped), for: .touchUpInside)
+            self.view.addSubview(btn)
+            NSLayoutConstraint.activate([
+                btn.centerXAnchor.constraint(equalTo: self.view.centerXAnchor),
+                btn.centerYAnchor.constraint(equalTo: self.view.centerYAnchor),
+                btn.widthAnchor.constraint(lessThanOrEqualTo: self.view.widthAnchor, constant: -48)
+            ])
+            self.nativeFallbackBanner = btn
+        }
+    }
+
+    @objc private func nativeFallbackReloadTapped() {
+        hideNativeReloadFallback()
+        navRetryCount = 0
+        bootRecoveryAttempts = 0
+        if loadedViaOta { clearOtaCache() }
+        IccCameraHelper.shared.ensureListening(forceRestart: true)
+        LocalShareServer.shared.ensureListening(forceRestart: false)
+        loadBooth()
+    }
+
     private func loadBooth() {
         navRetryWorkItem?.cancel()
         navRetryWorkItem = nil
         loadWatchdogWorkItem?.cancel()
         loadWatchdogWorkItem = nil
+        bootVerifyWorkItem?.cancel()
+        bootVerifyWorkItem = nil
+        hideNativeReloadFallback()
         gateContainer?.removeFromSuperview()
         gateContainer = nil
+        if presentedViewController == nil {
+            isLanQrOpen = false
+            isSpinArmOpen = false
+        }
 
         guard let src = activeBoothSource() else {
             let errSt = AppLicence.Status(ok: false, reason: "none", message: "Missing booth.html in app bundle.", payload: nil, warn: "")
@@ -960,7 +1024,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         IccCameraHelper.shared.setBoothHtml(injected)
         if let url = URL(string: "http://localhost:\(IccCameraHelper.port)/booth") {
             loadStartedAt = Date()
-            let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15.0)
+            let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10.0)
             webView.load(req)
             let watch = DispatchWorkItem { [weak self] in
                 guard let self = self, self.gateContainer == nil else { return }
@@ -969,7 +1033,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     self.pendingReloadOnActive = true
                     return
                 }
-                guard self.navRetryCount < 5 else { return }
+                guard self.navRetryCount < 5 else {
+                    self.webView?.stopLoading()
+                    self.showNativeReloadFallback()
+                    return
+                }
                 self.navRetryCount += 1
                 self.webView?.stopLoading()
                 IccCameraHelper.shared.ensureListening(forceRestart: true)
@@ -977,7 +1045,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 self.loadBooth()
             }
             loadWatchdogWorkItem = watch
-            DispatchQueue.main.asyncAfter(deadline: .now() + 15.0, execute: watch)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8.0, execute: watch)
         }
     }
 
@@ -2633,6 +2701,16 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             openLanQrScanner(id: id, promptText: promptText)
         } else if message.name == "pbJoinWifi", let dict = message.body as? [String: Any] {
             handleJoinWifi(dict: dict)
+        } else if message.name == "pbReloadBooth" {
+            let clearOta = ((message.body as? [String: Any])?["clearOta"] as? Bool) ?? false
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                if clearOta && self.loadedViaOta { self.clearOtaCache() }
+                self.navRetryCount = 0
+                IccCameraHelper.shared.ensureListening(forceRestart: true)
+                LocalShareServer.shared.ensureListening(forceRestart: false)
+                self.loadBooth()
+            }
         }
     }
 
@@ -2890,21 +2968,58 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         return nil
     }
 
-    // The page was (re)loaded: tell it whether the Bluetooth printer is still connected and sync cached native state.
+    // The page was (re)loaded: tell it whether the Bluetooth printer is still connected, sync cached native state,
+    // and verify the booth JS finished binding "Tap to start" (auto-clearing broken OTA if boot aborted).
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         navRetryCount = 0
         navRetryWorkItem?.cancel()
         navRetryWorkItem = nil
         loadWatchdogWorkItem?.cancel()
         loadWatchdogWorkItem = nil
+        bootVerifyWorkItem?.cancel()
+        bootVerifyWorkItem = nil
         loadStartedAt = nil
+        hideNativeReloadFallback()
         BtPrinterBridge.shared.pushState()
         pushCachedBridgeState()
+
+        let verifyItem = DispatchWorkItem { [weak self] in
+            guard let self = self, self.gateContainer == nil, let wv = self.webView, !wv.isLoading else { return }
+            if UIApplication.shared.applicationState == .background { return }
+            wv.evaluateJavaScript("window.__PB ? (window.__pbMainBooted === true && window.__pbStartBound === true ? 'ok' : 'broken') : 'other'") { [weak self] val, err in
+                guard let self = self, self.gateContainer == nil else { return }
+                let status = val as? String
+                if status == "ok" || status == "other" {
+                    self.bootRecoveryAttempts = 0
+                    self.hideNativeReloadFallback()
+                    return
+                }
+                if self.loadedViaOta {
+                    self.clearOtaCache()
+                    self.bootRecoveryAttempts = 0
+                    IccCameraHelper.shared.ensureListening(forceRestart: true)
+                    self.loadBooth()
+                    return
+                }
+                if self.bootRecoveryAttempts < 2 {
+                    self.bootRecoveryAttempts += 1
+                    IccCameraHelper.shared.ensureListening(forceRestart: true)
+                    LocalShareServer.shared.ensureListening(forceRestart: false)
+                    self.loadBooth()
+                } else {
+                    self.showNativeReloadFallback()
+                }
+            }
+        }
+        bootVerifyWorkItem = verifyItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: verifyItem)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         loadWatchdogWorkItem?.cancel()
         loadWatchdogWorkItem = nil
+        bootVerifyWorkItem?.cancel()
+        bootVerifyWorkItem = nil
         loadStartedAt = nil
         navRetryCount = 0
         NativeCameraBridge.shared.resetForPageReload()
@@ -2933,6 +3048,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         if nsErr.domain == NSURLErrorDomain && nsErr.code == NSURLErrorCancelled { return }
         loadWatchdogWorkItem?.cancel()
         loadWatchdogWorkItem = nil
+        bootVerifyWorkItem?.cancel()
+        bootVerifyWorkItem = nil
         loadStartedAt = nil
         IccCameraHelper.shared.ensureListening(forceRestart: true)
         if loadedViaOta {
@@ -2940,7 +3057,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             loadBooth()
             return
         }
-        guard gateContainer == nil, navRetryCount < 5 else { return }
+        guard gateContainer == nil else { return }
+        guard navRetryCount < 5 else {
+            showNativeReloadFallback()
+            return
+        }
         navRetryCount += 1
         let delays: [TimeInterval] = [0.35, 0.8, 1.5, 2.5, 4.0]
         let delay = delays[min(navRetryCount - 1, delays.count - 1)]

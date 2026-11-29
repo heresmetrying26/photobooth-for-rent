@@ -161,8 +161,9 @@ catch (e) { fail('bridge names: ' + String(e.stderr || e.stdout || e.message).tr
     if (typeof win.__pbDiagState !== 'function') fail('boot [' + label + '] did not reach end of main script (__pbDiagState missing)');
     if (win.__pbMainBooted !== true || win.__pbStartBound !== true) fail('boot [' + label + '] missing __pbMainBooted / __pbStartBound flags');
     const ss = getById('startScreen');
-    ss.dispatchEvent({ type: 'click' });
-    if (!ss.classList.contains('gone')) fail('boot [' + label + '] tapping "Tap to start" (#startScreen) did not dismiss startScreen');
+    ss.dispatchEvent({ type: 'pointerdown', clientX: 200, clientY: 300, isPrimary: true });
+    ss.dispatchEvent({ type: 'pointerup', clientX: 214, clientY: 312, isPrimary: true });
+    if (!ss.classList.contains('gone')) fail('boot [' + label + '] tapping "Tap to start" (#startScreen) with slight finger drift did not dismiss startScreen');
   };
 
   const ipadUA = 'Mozilla/5.0 (iPad; CPU OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 PB4uIOS/1.1.50';
@@ -183,10 +184,11 @@ catch (e) { fail('bridge names: ' + String(e.stderr || e.stdout || e.message).tr
   if (!watchdogScript) {
     fail('isolated boot-recovery watchdog <script> missing from protected/booth.html');
   } else {
-    const runWatchdog = (ssInit) => {
+    const runWatchdog = (ssInit, withNativeReload = false) => {
       const ls = { pb_lan_station_cfg: lanCfg, pb_printer_map: '{bad-json', pb_print_route: 'bogus', pb_print_helper: '1' };
       const ssStore = Object.assign({}, ssInit);
       let reloads = 0;
+      let nativeReloads = [];
       const ctaEl = makeEl('p', '');
       const stEl = makeEl('p', 'ssStatus');
       const startEl = makeEl('div', 'startScreen');
@@ -196,22 +198,26 @@ catch (e) { fail('bridge names: ' + String(e.stderr || e.stdout || e.message).tr
         document: { getElementById: (id) => (id === 'startScreen' ? startEl : id === 'ssStatus' ? stEl : null) },
         localStorage: { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); }, removeItem: (k) => { delete ls[k]; } },
         sessionStorage: { getItem: (k) => (k in ssStore ? ssStore[k] : null), setItem: (k, v) => { ssStore[k] = String(v); }, removeItem: (k) => { delete ssStore[k]; } },
-        location: { reload() { reloads++; } }
+        location: { reload() { reloads++; } },
+        __PBLocal: withNativeReload ? { reloadBooth(clearOta) { nativeReloads.push(!!clearOta); } } : undefined
       });
       wCtx.window = wCtx;
       vm.runInContext(watchdogScript.code, wCtx, { filename: 'boot_watchdog.js' });
-      return { ls, ssStore, getReloads: () => reloads, startEl, stEl, ctaEl, wCtx };
+      return { ls, ssStore, getReloads: () => reloads, nativeReloads, startEl, stEl, ctaEl, wCtx };
     };
     const pass1 = runWatchdog({});
     if (pass1.getReloads() !== 1) fail('boot watchdog first failure should auto-reload once (got ' + pass1.getReloads() + ')');
     if ('pb_printer_map' in pass1.ls) fail('boot watchdog should strip malformed pb_printer_map JSON');
     if (pass1.ls.pb_lan_station_cfg !== lanCfg) fail('boot watchdog must preserve valid pb_lan_station_cfg on first auto-retry');
     if ('pb_print_route' in pass1.ls) fail('boot watchdog should strip invalid pb_print_route');
+    const passNative = runWatchdog({}, true);
+    if (passNative.nativeReloads.length !== 1 || passNative.nativeReloads[0] !== true) fail('boot watchdog on iOS should prefer __PBLocal.reloadBooth(true)');
     const pass2 = runWatchdog({ pb_boot_rec_v1: '1' });
     if (pass2.getReloads() !== 0) fail('boot watchdog second failure must not reload-loop');
     if (!/recover/i.test(pass2.ctaEl.textContent)) fail('boot watchdog should update Tap-to-start CTA on persistent boot failure');
+    pass2.startEl.dispatchEvent({ type: 'pointerup' });
     pass2.startEl.dispatchEvent({ type: 'click' });
-    if (pass2.getReloads() !== 1) fail('boot watchdog Tap-to-start fallback click must trigger recovery reload');
+    if (pass2.getReloads() !== 1) fail('boot watchdog Tap-to-start fallback pointerup+click must trigger recovery reload exactly once');
   }
 }
 

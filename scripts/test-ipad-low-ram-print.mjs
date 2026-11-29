@@ -697,6 +697,10 @@ test('booth.html: nativeCam handoff & self-heal prevent stuck web-camera fallbac
   assert.ok(/function stopBgLive\(\)[\s\S]{0,450}pbReleaseCanvas\(bgLive\.canvas\)/.test(html), 'stopBgLive releases bgLive.canvas when bgRep is off or tab hidden');
   assert.ok(/window\.addEventListener\('pb-memory-pressure'[\s\S]*?pbReleaseCanvas\(bgLive\.canvas\)[\s\S]*?pbReleaseCanvas\(nativeCam\.stageCanvas\)/.test(html), 'pb-memory-pressure reclaims hidden bgLive and nativeCam canvases');
   assert.ok(/captureShot #[\s\S]{0,260}bypassed:[\s\S]{0,120}bg:/.test(html), 'pbDiag captureShot logs bypassed and bg mode');
+  assert.ok(/window\.__pbStartTappedEarly/.test(html), 'early startScreen tap capture wired in head');
+  assert.ok(/function bindReliableTap\(/.test(html) && /bindReliableTap\(welcomeOverlay/.test(html), 'reliable pointerup+click tap handler wired on startScreen and welcomeOverlay');
+  assert.ok(/clearStaleSaverOnResume/.test(html), 'power-saver veil clears on background resume');
+  assert.ok(/pbReloadBooth/.test(vcSwift) && /showNativeReloadFallback/.test(vcSwift) && /window\.__pbMainBooted === true && window\.__pbStartBound === true/.test(vcSwift), 'iOS ViewController verifies booth JS boot, auto-clears broken OTA, exposes pbReloadBooth, and renders native reload fallback');
 });
 
 for (const { name, fn } of asyncQueue) {

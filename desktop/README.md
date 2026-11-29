@@ -119,9 +119,9 @@ npm start          # = node scripts/prepare.mjs && electron .
   (default `Pictures/photobooth4u/360 inbox`, changeable) by AirDrop, USB, a cloud folder or a camera's FTP, or from the recording phone's browser:
   the desk shows a QR code for a send page on the booth Wi-Fi (the address contains a code that changes each time the app starts).
 - **Editing** uses `ffmpeg`, a separate program shipped in `build/ffmpeg/` (unpacked from the asar). `scripts/prepare.mjs` copies it from the
-  `ffmpeg-static` package when it is installed; CI installs it with `npm install --no-save ffmpeg-static`. Without it the desk shares the originals.
-  Licence notice: `resources/ffmpeg-NOTICE.txt` (ships beside the program). The Mac Intel (x64) build made on an Apple-silicon runner would carry
-  an arm64 ffmpeg: the app checks that ffmpeg starts and otherwise hides the editing controls.
+  `ffmpeg-static` package when it is installed; CI installs the matching native binary for Windows (`x64`), Mac Apple Silicon (`arm64`), and Mac
+  Intel (`x64`), and verifies the Mach-O architecture before packaging. Licence notice: `resources/ffmpeg-NOTICE.txt` (ships beside the program).
+  On macOS, `lib/spin.mjs` also checks `/opt/homebrew/bin/ffmpeg` and `/usr/local/bin/ffmpeg` as fallbacks if needed.
 - **Looks**: Classic slow-mo (0.5x), Speed ramp (fast-slow-fast), Boomerang (first 5 s forward then back, 720p), Original speed; portrait or
   landscape; 1080p / 720p; the booth's frame, logo and title drawn over it; the original sound, one music file chosen on this laptop, or none.
   Finished MP4s go to `360 inbox/edited/` and are shared into the event like any photo (QR, `/e/<slug>/p/<file>`).

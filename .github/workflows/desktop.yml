@@ -43,17 +43,54 @@ jobs:
             npm install --no-audit
           }
       # The 360 desk's video editor (a separate program, not saved in package.json). See resources/ffmpeg-NOTICE.txt.
-      - run: npm install --no-save ffmpeg-static || true
-      # Gathers the booth, its server code, fonts and the licence PUBLIC key
-      # (from photobooth4u.netlify.app/api/license?pub=1, or the optional
-      # PB4U_LICENSE_PUB repository secret).
-      - run: node scripts/prepare.mjs
+      # Windows builds one x64 installer; macOS builds Apple Silicon (arm64) and Intel (x64) separately so each DMG
+      # ships with its matching native ffmpeg architecture (never an arm64 ffmpeg inside the Intel x64 DMG).
+      - name: Build Windows installer
+        if: matrix.os == 'windows-latest'
+        shell: bash
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
-      - run: npx electron-builder ${{ matrix.target }} --publish never
-        env:
-          # Not code-signed yet (see desktop/README.md). The Mac app is ad-hoc signed.
+          PB4U_REQUIRE_FFMPEG: '1'
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          npm install --no-save ffmpeg-static
+          node scripts/prepare.mjs
+          ./build/ffmpeg/ffmpeg.exe -version | head -n 1
+          npx electron-builder --win --publish never
+      - name: Build Mac installers (Apple Silicon + Intel, each with native ffmpeg)
+        if: matrix.os == 'macos-latest'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
+          PB4U_REQUIRE_FFMPEG: '1'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          npm_config_arch=arm64 npm install --no-save ffmpeg-static
+
+          echo "=== Building macOS arm64 (Apple Silicon) ==="
+          npm_config_arch=arm64 PB4U_TARGET_ARCH=arm64 node scripts/prepare.mjs
+          file build/ffmpeg/ffmpeg | grep -q 'arm64'
+          ./build/ffmpeg/ffmpeg -version | head -n 1
+          npx electron-builder --mac dmg --arm64 --publish never
+          ARM_APP=$(find dist/mac-arm64 -maxdepth 2 -name 'photobooth4u.app' | head -n 1)
+          file "$ARM_APP/Contents/Resources/app.asar.unpacked/build/ffmpeg/ffmpeg" | grep -q 'arm64'
+
+          echo "=== Building macOS x64 (Intel) ==="
+          rm -f node_modules/ffmpeg-static/ffmpeg node_modules/ffmpeg-static/ffmpeg.LICENSE node_modules/ffmpeg-static/ffmpeg.README
+          npm_config_arch=x64 node node_modules/ffmpeg-static/install.js
+          npm_config_arch=x64 PB4U_TARGET_ARCH=x64 node scripts/prepare.mjs
+          file build/ffmpeg/ffmpeg | grep -q 'x86_64'
+          npx electron-builder --mac dmg --x64 --publish never
+          X64_DIR=$([ -d dist/mac-x64 ] && echo dist/mac-x64 || echo dist/mac)
+          X64_APP=$(find "$X64_DIR" -maxdepth 2 -name 'photobooth4u.app' | head -n 1)
+          file "$X64_APP/Contents/Resources/app.asar.unpacked/build/ffmpeg/ffmpeg" | grep -q 'x86_64'
+
+          echo "=== Verifying both Mac DMGs ==="
+          ls -lh dist/*.dmg
+          ls dist/*-mac-arm64.dmg dist/*-mac-x64.dmg
       # The Mac app drives Canon cameras itself through the "usb" package: make sure it loads here and shipped inside the app.
       - if: matrix.os == 'macos-latest'
         run: |

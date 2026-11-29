@@ -12,7 +12,8 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 
 const EXE = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
-let candidates = [], resolved = undefined, resolvedHw = undefined, tempDir = null, fxDirectory = null;
+const FFMPEG_RETRY_MS = 5000;
+let candidates = [], resolved = undefined, resolvedAt = 0, lastFfmpegDiag = null, resolvedHw = undefined, tempDir = null, fxDirectory = null;
 
 // buildDir: where prepare.mjs put build/ffmpeg (inside app.asar.unpacked when packaged).
 export function configure({ buildDir, temp, fxDir, resume = false }) {
@@ -32,8 +33,18 @@ export function configure({ buildDir, temp, fxDir, resume = false }) {
     candidates.push(join(buildDir, 'ffmpeg', EXE));
   }
   try { const p = createRequire(import.meta.url)('ffmpeg-static'); if (p) candidates.push(p); } catch { /* not installed */ }
+  // GUI apps on macOS launch with a minimal PATH (/usr/bin:/bin:/usr/sbin:/sbin), so also check Homebrew / MacPorts paths.
+  if (process.platform === 'darwin') {
+    if (process.arch === 'arm64') {
+      candidates.push('/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', '/opt/local/bin/ffmpeg');
+    } else {
+      candidates.push('/usr/local/bin/ffmpeg', '/opt/homebrew/bin/ffmpeg', '/opt/local/bin/ffmpeg');
+    }
+  }
   candidates.push('ffmpeg');           // one the laptop already has
   resolved = undefined;
+  resolvedAt = 0;
+  lastFfmpegDiag = null;
   resolvedHw = undefined;
   if (resume && tempDir) {
     try { resumePendingJobs(); } catch { /* ignore */ }
@@ -93,12 +104,12 @@ function run(bin, args, { timeout = 0, watchdogMs = 0, onStdout, onProc } = {}) 
       }
     } catch { /* ignore unsupported platform */ }
     if (onProc) onProc(p);
-    const end = (code) => {
+    const end = (code, signal = null) => {
       if (done) return;
       done = true;
       if (timer) clearTimeout(timer);
       if (watchdogTimer) clearInterval(watchdogTimer);
-      resolve({ code, out, err });
+      resolve({ code, signal, out, err });
     };
     p.stdout.on('data', (d) => {
       lastActivity = Date.now();
@@ -110,8 +121,8 @@ function run(bin, args, { timeout = 0, watchdogMs = 0, onStdout, onProc } = {}) 
       const t = d.toString(); err += t;
       if (err.length > 200000) err = err.slice(-100000);
     });
-    p.on('error', (e) => end(-1, (err += String(e))));
-    p.on('close', (code) => end(code == null ? -1 : code));
+    p.on('error', (e) => { err += String(e); end(-1); });
+    p.on('close', (code, signal) => end(code == null ? -1 : code, signal || null));
     if (timeout) timer = setTimeout(() => { try { p.kill(); } catch { /* gone */ } end(-2); }, timeout);
     if (watchdogMs > 0) {
       watchdogTimer = setInterval(() => {
@@ -124,18 +135,47 @@ function run(bin, args, { timeout = 0, watchdogMs = 0, onStdout, onProc } = {}) 
   });
 }
 
-// The first ffmpeg that actually starts. Cached.
+// The first ffmpeg that actually starts. Positive results are cached; failures can retry after FFMPEG_RETRY_MS.
 export async function findFfmpeg() {
-  if (resolved !== undefined) return resolved;
+  if (resolved) return resolved;
+  if (resolved === null && Date.now() - resolvedAt < FFMPEG_RETRY_MS) return null;
+  const tried = [];
+  const seen = new Set();
   for (const c of candidates) {
+    if (!c || seen.has(c)) continue;
+    seen.add(c);
     if (c !== 'ffmpeg' && !existsSync(c)) continue;
-    const r = await run(c, ['-version'], { timeout: 8000 });
-    if (r.code === 0 && /ffmpeg version/i.test(r.out)) { resolved = c; return resolved; }
+    const r = await run(c, ['-version'], { timeout: 15000 });
+    if (r.code === 0 && /ffmpeg version/i.test(r.out)) {
+      resolved = c;
+      resolvedAt = Date.now();
+      lastFfmpegDiag = { ok: true, path: c, arch: process.arch, platform: process.platform, error: '', tried };
+      return resolved;
+    }
+    const reason = r.code === -2 ? 'timed out'
+      : (r.signal ? 'killed (' + r.signal + ')' : ((r.err || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(-1)[0] || ('exit ' + r.code)));
+    tried.push({ path: c, code: r.code, signal: r.signal || null, reason });
   }
   resolved = null;
+  resolvedAt = Date.now();
+  let summary = 'Video editor binary not found in this app.';
+  if (tried.length) {
+    const first = tried[0];
+    if (/ENOEXEC|Bad CPU|EBADARCH|cannot execute binary/i.test(first.reason)) {
+      summary = 'Bundled video editor is for the wrong Mac chip (' + process.arch + ' needed). Reinstall the latest app.';
+    } else if (/SIGKILL|EACCES|EPERM|quarantine/i.test(first.reason)) {
+      summary = 'macOS blocked the video editor (' + first.reason + '). Re-open the app from Applications.';
+    } else if (first.reason === 'timed out') {
+      summary = 'Video editor took too long to start. Try reopening 360 Desk.';
+    } else {
+      summary = 'Video editor failed to start (' + first.reason.slice(0, 120) + ').';
+    }
+  }
+  lastFfmpegDiag = { ok: false, path: null, arch: process.arch, platform: process.platform, error: summary, tried };
   return null;
 }
 export const hasFfmpeg = async () => !!(await findFfmpeg());
+export const ffmpegDiag = () => lastFfmpegDiag || { ok: !!resolved, path: resolved || null, arch: process.arch, platform: process.platform, error: '', tried: [] };
 
 // ---------- reading a clip ----------
 export function parseProbe(text) {

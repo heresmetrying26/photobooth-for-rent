@@ -7,8 +7,8 @@
 // Run from desktop/:  node scripts/prepare.mjs
 // The public key comes from (first found): env PB4U_LICENSE_PUB, env PB_LICENSE_KEY
 // (derived), desktop/license-pubkey.txt, or https://photobooth4u.netlify.app/api/license?pub=1.
-import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync, readdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync, readdirSync, chmodSync, openSync, readSync, closeSync } from 'node:fs';
+import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCipheriv, createHash, randomBytes, createPrivateKey, createPublicKey } from 'node:crypto';
 
@@ -123,32 +123,101 @@ if (nHead && existsSync(tickets)) {
 }
 cpSync(join(ROOT, 'tools', 'print-helper', 'camera-worker.ps1'), join(OUT, 'camera-worker.ps1'));
 
-// ---------- ffmpeg for the 360 desk (optional) ----------
+// ---------- ffmpeg for the 360 desk (optional locally, required in CI via PB4U_REQUIRE_FFMPEG=1) ----------
 // A separate program that edits the 360 videos. Without it the app still shares the original videos.
-// CI installs it with: npm install --no-save ffmpeg-static. Its licence notice ships beside it.
+// CI installs it with: npm install --no-save ffmpeg-static (per target arch on macOS). Its licence notice ships beside it.
+function machOArches(filePath) {
+  let fd = -1;
+  try {
+    fd = openSync(filePath, 'r');
+    const hdr = Buffer.alloc(4096);
+    const n = readSync(fd, hdr, 0, hdr.length, 0);
+    if (n < 8) return [];
+    const magicLE = hdr.readUInt32LE(0);
+    const magicBE = hdr.readUInt32BE(0);
+    const mapCpu = (c) => (c === 0x0100000c ? 'arm64' : (c === 0x01000007 ? 'x64' : null));
+    if (magicLE === 0xfeedfacf) {
+      const a = mapCpu(hdr.readUInt32LE(4));
+      return a ? [a] : [];
+    }
+    if (magicBE === 0xfeedfacf) {
+      const a = mapCpu(hdr.readUInt32BE(4));
+      return a ? [a] : [];
+    }
+    if (magicBE === 0xcafebabe || magicBE === 0xcafebabf) {
+      const is64 = magicBE === 0xcafebabf;
+      const stride = is64 ? 32 : 20;
+      const count = Math.min(hdr.readUInt32BE(4), Math.floor((n - 8) / stride));
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        const a = mapCpu(hdr.readUInt32BE(8 + i * stride));
+        if (a && !out.includes(a)) out.push(a);
+      }
+      return out;
+    }
+    return [];
+  } catch { return []; }
+  finally { if (fd >= 0) try { closeSync(fd); } catch { /* ignore */ } }
+}
+
+const archArg = (process.argv.find((a) => a.startsWith('--arch=')) || '').slice(7).trim();
+const targetArch = (archArg || process.env.PB4U_TARGET_ARCH || process.env.npm_config_arch || process.arch || '').trim();
+const requireFfmpeg = process.env.PB4U_REQUIRE_FFMPEG === '1';
 const existingFfmpeg = join(OUT, 'ffmpeg', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
 if (existsSync(existingFfmpeg)) {
   log('ffmpeg: already bundled in build/ffmpeg');
 } else {
   try {
     let ff = null;
-    try { ff = (await import('ffmpeg-static')).default; } catch {}
-    if (!ff || !existsSync(ff)) {
-      const candidates = [
-        'C:\\Program Files\\photobooth4u\\resources\\app.asar.unpacked\\build\\ffmpeg\\ffmpeg.exe',
-        process.env.PB4U_FFMPEG
-      ];
-      for (const c of candidates) if (c && existsSync(c)) { ff = c; break; }
+    if (process.env.PB4U_FFMPEG && existsSync(process.env.PB4U_FFMPEG)) {
+      ff = process.env.PB4U_FFMPEG;
+    }
+    if (!ff) {
+      try { const mod = (await import('ffmpeg-static')).default; if (mod && existsSync(mod)) ff = mod; } catch {}
+    }
+    if (!ff && process.platform === 'win32') {
+      const winInstalled = 'C:\\Program Files\\photobooth4u\\resources\\app.asar.unpacked\\build\\ffmpeg\\ffmpeg.exe';
+      if (existsSync(winInstalled)) ff = winInstalled;
+    }
+    if (ff && existsSync(ff)) {
+      if (process.platform === 'darwin' && (targetArch === 'arm64' || targetArch === 'x64')) {
+        const arches = machOArches(ff);
+        const okArch = arches.includes(targetArch);
+        if (!okArch) {
+          const msg = 'ffmpeg architecture mismatch: need ' + targetArch + ', got [' + (arches.join(', ') || 'unknown') + '] from ' + ff;
+          must(!requireFfmpeg && !archArg && !process.env.PB4U_TARGET_ARCH, msg);
+          log('warning: ' + msg + '; skipping incompatible ffmpeg binary');
+          ff = null;
+        }
+      }
     }
     if (ff && existsSync(ff)) {
       mkdirSync(join(OUT, 'ffmpeg'), { recursive: true });
       cpSync(ff, existingFfmpeg);
-      for (const n of ['LICENSE', 'README.md']) { const f = join(dirname(ff), n); if (existsSync(f)) cpSync(f, join(OUT, 'ffmpeg', 'ffmpeg-static-' + n)); }
+      if (process.platform !== 'win32') {
+        try { chmodSync(existingFfmpeg, 0o755); } catch { /* ignore */ }
+      }
+      const ffDir = dirname(ff), ffBase = basename(ff);
+      for (const [srcName, dstName] of [
+        ['LICENSE', 'ffmpeg-static-LICENSE'],
+        ['README.md', 'ffmpeg-static-README.md'],
+        [ffBase + '.LICENSE', 'ffmpeg-static-LICENSE'],
+        [ffBase + '.README', 'ffmpeg-static-README.md']
+      ]) {
+        const f = join(ffDir, srcName);
+        if (existsSync(f)) cpSync(f, join(OUT, 'ffmpeg', dstName));
+      }
       const notice = join(DESK, 'resources', 'ffmpeg-NOTICE.txt');
       if (existsSync(notice)) cpSync(notice, join(OUT, 'ffmpeg', 'ffmpeg-NOTICE.txt'));
-      log('ffmpeg: bundled for the 360 desk');
-    } else log('ffmpeg: not found; the 360 desk will share videos as they are');
-  } catch { log('ffmpeg: ffmpeg-static is not installed; the 360 desk will share videos as they are'); }
+      log('ffmpeg: bundled for the 360 desk' + (targetArch ? ' (' + process.platform + '-' + targetArch + ')' : ''));
+    } else {
+      must(!requireFfmpeg, 'ffmpeg is required (PB4U_REQUIRE_FFMPEG=1) but was not found.');
+      log('ffmpeg: not found; the 360 desk will share videos as they are');
+    }
+  } catch (err) {
+    must(!requireFfmpeg, 'ffmpeg bundling failed: ' + (err && err.message || err));
+    log('ffmpeg: ffmpeg-static is not installed; the 360 desk will share videos as they are');
+  }
 }
 
 // ---------- animated video overlays for 360 desk (spin-fx) ----------

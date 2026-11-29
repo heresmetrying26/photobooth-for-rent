@@ -36,7 +36,7 @@ import QR_JS from '../../desktop/lib/qr.js' with { type: 'text' };
 import { createWinPrintWorker } from '../../desktop/lib/winprint-worker.mjs';
 import { createHotFolderStore, detectDnpHotFolders, dropToHotFolder } from '../../desktop/lib/hotfolder.mjs';
 
-const VERSION = '1.1.29';
+const VERSION = '1.1.30';
 const PORT = 17321;
 const OPEN_STATION_ON_START = process.argv.includes('--station');
 const ALLOWED_ORIGINS = new Set([
@@ -330,7 +330,7 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
     const score = scoreOf(s, 3) + splitPenalty;
     if (!best || score < best.score) best = { ...s, score };
   }
-  if (!best && /selphy|canon.*\bCP\s?\d{3,4}\b/i.test(printer)) {
+  if (!best && (isDyeSub || /selphy|canon.*\bCP\s?\d{3,4}\b/i.test(printer))) {
     // A Canon SELPHY Postcard sheet is 100 x 148 mm (4.4 mm shorter than 4x6 in = 101.6 x 152.4 mm).
     // When the booth is set to 4x6 and the queue only lists Postcard, match it cleanly.
     if (d && matchesDim(d, 5)) return { ...d, keep: true };

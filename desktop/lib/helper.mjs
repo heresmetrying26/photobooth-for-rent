@@ -815,7 +815,8 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
     const score = scoreOf(s, 3) + splitPenalty;
     if (!best || score < best.score) best = { ...s, score };
   }
-  if (!best && isSelphy) {
+  if (!best && (isSelphy || isDyeSub)) {
+    // Dye-sub Windows drivers (DNP DS-RX1 / DS620 "PR (4x6)") report the sheet with bleed, 105 x 156 mm: 3.4 / 3.6 mm over 4x6 in, just past the 3 mm match.
     // A Canon SELPHY Postcard sheet is 100 x 148 mm (4.4 mm shorter than 4x6 in = 101.6 x 152.4 mm).
     // When the booth is set to 4x6 and the queue only lists Postcard, match it cleanly (preferring borderless over bordered default).
     if (d && matchesDim(d, 5)) {

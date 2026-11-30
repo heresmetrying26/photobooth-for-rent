@@ -4,6 +4,11 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-11-30 — Desktop 1.1.134, Android 1.2.47, iPad/iPhone 1.1.57 & Website: Faster Capture Preview and QR Result
+
+- **Canon capture preview (`protected/src/booth.src.html`):** Start the USB still transfer immediately and promote the shutter-time live-view frame to the filmstrip while the full-resolution camera file transfers. Replace the provisional frame with the camera still on success; finalize the preview as fallback on transfer failure.
+- **Result handoff (`protected/src/booth.src.html`):** Reuse the reviewed composite for standard layouts at the result transition. Queue solo-photo copies only after the composite save resolves and yield one frame so the guest QR/result view can paint first. Card and receipt layouts still re-render when their session number changes.
+
 ## 2026-11-30 — Desktop 1.1.131, Android 1.2.45, iPad/iPhone 1.1.55 & Website: Full-Screen Welcome Fix & Lifetime Online+Offline Default
 
 - **Full-Screen Welcome on All Viewports (`protected/src/booth.src.html`):** Added `body.stage-full.welcome-on .welcome-overlay img, video { object-fit: cover !important }` in both the landscape and portrait media query blocks so the canvas image fills the entire `stage-frame` with no letterboxing. Updated `renderWelcomeSurface()` to remove the `!isPort` guard: portrait now also uses exact `vpW/vpH` AR (`Math.max(0.28, Math.min(1.4, vpW/vpH))`) instead of a clamped `portAspect` formula — the canvas AR matches the viewport so `cover` and `contain` are identical. Added `welcomeKeepPanelShape()` guard (preserves 2-screen panel mode in Traditional landscape), `ensureWelcomeMatchesViewport()` (re-renders card at viewport AR when mismatch > 2% on tab switch or `refreshWelcome`), `guestViewportWelcome(baseUrl, psMode)` (re-renders card at guest window's exact VP dimensions with `renderWelcomeForViewport` caching by `wKey`), and updated `applyStageAspect()` to use `vpAr` for `isWelcomeScreen` without panel-mode exception.

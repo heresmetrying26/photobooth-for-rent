@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.134', date: '2026-11-30' },
   { version: '1.1.132', date: '2026-11-30' },
   { version: '1.1.131', date: '2026-11-30' },
   { version: '1.1.130', date: '2026-11-30' },
@@ -280,7 +281,7 @@ export async function liveRush() {
 }
 
 // The newest iPad offline app (tag ios-v<version> on GitHub, asset photobooth4u-kiosk-ipad.ipa).
-export const IOS_FALLBACK = { version: '1.1.56', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.56/photobooth4u-kiosk-ipad.ipa' };
+export const IOS_FALLBACK = { version: '1.1.57', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.57/photobooth4u-kiosk-ipad.ipa' };
 let liveI = { at: 0, ttl: 0, v: null };
 export async function liveIos() {
   if (liveI.v && Date.now() - liveI.at < liveI.ttl) return liveI.v;
@@ -377,6 +378,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-11-30', title: 'Desktop 1.1.134, Android 1.2.47, iPad & iPhone 1.1.57 & Website: Faster Photo Preview and QR Handoff', for: ['website', 'app', 'android', 'ipad'], app: '1.1.134', android: '1.2.47', ipad: '1.1.57',
+    items: [
+      '📷 Canon shots appear in the filmstrip from the captured live view while the full-resolution photo transfers, then update to the camera still when ready.',
+      '⚡ The result and QR screen can appear sooner because the booth reuses the reviewed photo and continues saving separate originals after the QR is shown.'
+    ]
+  },
   {
     date: '2026-11-30', title: 'Windows app 1.1.133: Faster webcam fallback and clearer camera saving status', for: ['app'], app: '1.1.133', os: 'win',
     items: [

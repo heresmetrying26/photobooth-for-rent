@@ -35829,10 +35829,19 @@
         addQrResult(label || 'Download', url);
       }
 
-      function canReusePreviewCanvas(layoutKey) {
+      function layoutUsesSessionNumber(layoutKey) {
+        try {
+          const kind = layoutDef(layoutKey).kind;
+          return kind === 'card' || kind === 'receipt';
+        } catch (e) { return true; }
+      }
+      function canReusePreviewCanvas(layoutKey, allowSessionAdvance) {
+        const sessionNow = sessionNumber || 0;
+        const sessionMatches = previewCanvas && previewCanvas._renderedSession === sessionNow;
+        const sessionCanAdvance = !!allowSessionAdvance && !layoutUsesSessionNumber(layoutKey);
         return !!(layoutKey === currentLayout && !btViewBack && previewCanvas && previewCanvas.width > 0 && previewCanvas.height > 0 &&
           !previewCanvas._fastPreview &&
-          previewCanvas._renderedForLayout === layoutKey && previewCanvas._renderedSession === (sessionNumber || 0) &&
+          previewCanvas._renderedForLayout === layoutKey && (sessionMatches || sessionCanAdvance) &&
           !previewCanvas._renderedBack && !previewCanvas._hasCropOverlay &&
           !(typeof tplEdit !== 'undefined' && tplEdit && tplEdit.side === 'back') &&
           !(typeof sess !== 'undefined' && sess && sess.decorating && !sess.decoPreview && guestDecor && guestDecor[selGuestDecor]) &&
@@ -36096,8 +36105,8 @@
         return clone;
       }
 
-      // Tracks lazy solo-photo jobs on low-RAM iPads so we clone one shot at a time AFTER printing finishes
-      // (instead of allocating 4x 1600x1200 = ~31 MB of cloned canvases simultaneously with print canvases).
+      // Tracks deferred solo-photo jobs so we clone one shot at a time AFTER the composite is saved
+      // (instead of allocating every full-size copy before the guest result screen can paint).
       // If the next guest starts before solo saving finishes, pbSnapshotDeferredSoloShots() snapshots only the
       // remaining unsaved shots right before pbReleaseShotList() clears shotCanvases — zero solo photos lost.
       var _pbDeferredSoloJobs = [];
@@ -36127,6 +36136,16 @@
         var job = lazy ? { source: shots, snapshots: null, nextIndex: 0, done: false } : null;
         if (job) _pbDeferredSoloJobs.push(job);
         try {
+          // The result QR is painted first. For deferred jobs, wait for the composite save to
+          // finish before copying full-size shots, while the registered job protects them if the
+          // next session starts and releases the source canvases in the meantime.
+          if (job && opts && opts.waitFor) {
+            try { await opts.waitFor; } catch (e) { }
+            await new Promise(function (r) {
+              if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { r(); });
+              else setTimeout(r, 0);
+            });
+          }
           for (var i = 0; i < count; i++) {
             if (job) job.nextIndex = i;
             if (!lazy && !shots[i]) continue;
@@ -36385,8 +36404,8 @@
         qrResults.innerHTML = '';
         lastRenderedFolderUrl = null;
         const isBoth = (outputMode === 'both');
-        const deferSoloClone = isLowRamIos();
-        var soloShotsSnapshot = (!deferSoloClone && saveSoloPhotos && shotCanvases) ? shotCanvases.map(cloneShotForSolo) : null;
+        var soloSourceShots = shotCanvases;
+        var saveSoloLater = saveSoloPhotos && Array.isArray(soloSourceShots) && soloSourceShots.every(Boolean);
         var soloSessionNum = sessionNumber || 1;
         qrSlot('photo', isBoth ? 'Your photo & GIF' : 'Your photo', isBoth ? 'Saving your photo & GIF…' : 'Saving your photo…');
         // Guests get a working QR straight away: the event's All photos page,
@@ -36410,27 +36429,21 @@
           setTimeout(fin, 40);
           try { requestAnimationFrame(function () { setTimeout(fin, 0); }); } catch (e) { fin(); }
         });
-        if (myGeneration !== qrGeneration) { clearTimeout(slowTimer); pbReleaseShotList(soloShotsSnapshot); return null; }
+        if (myGeneration !== qrGeneration) { clearTimeout(slowTimer); return null; }
         let result = null, lastError = null;
         const onRetry = () => { if (myGeneration !== qrGeneration) return; if (evFolder) setCap('All photos \u00b7 weak internet, still uploading\u2026'); else failQrSlot('photo', 'Weak internet. Trying again\u2026'); };
         const saveP = uploadLayoutForQR(currentLayout, onRetry, { photoman: isPhotoman });
         _pbActiveSavePromise = saveP;
+        // Register the solo-save job before awaiting the composite upload, but do not clone the
+        // full-size shots until that upload finishes and the guest-facing QR screen has painted.
+        if (saveSoloLater && soloSourceShots === shotCanvases && state === 'result') {
+          saveSoloPhotosAsync(soloSessionNum, soloSourceShots, { lazySource: true, waitFor: saveP, photoman: isPhotoman });
+        }
         try { result = await saveP; }
         catch (err) { lastError = err; console.error('Photo upload failed:', err); }
         finally { if (_pbActiveSavePromise === saveP) _pbActiveSavePromise = null; }
         clearTimeout(slowTimer);
-        if (myGeneration !== qrGeneration) { pbReleaseShotList(soloShotsSnapshot); return null; }
-
-        // Save solo photos AFTER the composite print layout has uploaded and registered its link.
-        // On 3 GB iPads (deferSoloClone), pass shotCanvases lazily so saveSoloPhotosAsync waits for auto-print/printing
-        // to finish first and clones ONE shot at a time (~7.7 MB peak instead of ~31 MB overlapping with print).
-        if (deferSoloClone && saveSoloPhotos && state === 'result' && shotCanvases && shotCanvases.every(Boolean)) {
-          saveSoloPhotosAsync(soloSessionNum, shotCanvases, { lazySource: true, photoman: isPhotoman });
-        } else if (saveSoloPhotos && soloShotsSnapshot && soloShotsSnapshot.length) {
-          saveSoloPhotosAsync(soloSessionNum, soloShotsSnapshot, { photoman: isPhotoman });
-        } else {
-          pbReleaseShotList(soloShotsSnapshot);
-        }
+        if (myGeneration !== qrGeneration) return null;
         if (!result && lastError && lastError.queued && !isPermanentUploadError(lastError)) {
           // Kept on this device; it uploads later. Give the guest the event's
           // All photos QR instead, where their photo will appear.
@@ -42577,7 +42590,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return out;
       }
       function finalizeShotCanvas(c, index) {
-        c = rotateCameraShotCanvas(c);
+        // A Canon may show the rotated Live View frame as a short-lived placeholder while its
+        // full still transfers. Do not rotate that same canvas a second time on capture failure.
+        if (c && c._pbShotPlaceholder) {
+          delete c._pbShotPlaceholder;
+          c._thumb = ''; c._thumbA = null;
+        } else c = rotateCameraShotCanvas(c);
         try { if (typeof webcamMarkShot === 'function') webcamMarkShot(c); } catch (e) { }
         applyBgReplace(c);
         if (filterKey !== 'none' || softSkin || dateStamp || (typeof guestLooksOn !== 'undefined' && guestLooksOn)) {
@@ -42615,9 +42633,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return c;
       }
 
-      // Webcam: the frame above is the photo. USB camera: the photo is only ever the camera's own, taken once when the shutter
-      // fires, cropped like the live view and sized for print. The live-view frame from that moment is held aside and used
-      // only if the camera fails (so a failed shot never leaves a gap); it is never put in the strip first.
+      // Webcam: the frame above is the photo. USB camera: the photo is the camera's own still, taken once when the shutter
+      // fires and sized for print. Canon can show the live-view frame in the filmstrip while the still transfers; the still
+      // replaces it automatically, and capture failure finalizes that frame as the fallback photo.
       const USB_CAPTURE_MAX_MS = 25000;   // longest wait for the camera's photo before the live view frame is used (a photo this late is the wrong moment anyway)
       const USB_REVIEW_MIN_MS = 2000;     // a USB camera's photo stays up at least this long between photos, even when the camera took most of the pause to send it
       const USB_GRACE_MS = 45000;         // after a photo, live view may take this long to come back without "Reconnecting" (a Canon saving a big file can take a while; a real unplug is still noticed at once)
@@ -45048,6 +45066,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         }
         if (typeof TABLET_CAM_ID !== 'undefined' && currentDeviceId === TABLET_CAM_ID) return captureTabletShot(index);
         const viaCam = !!(usbCam.active && usbCam.camera && currentDeviceId === USB_CAM_ID);
+        const shots = shotCanvases;
         let standIn = null, committed = false;
         if (viaCam) {
           usbCam.shooting = true; usbCam.holdLive = false;   // live view pauses while the camera takes and sends the photo
@@ -45058,15 +45077,34 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           tabletStillStart(index);   // Android tablet camera: the full-size photo replaces this frame a moment later (no wait here)
           return;
         }
-        const shots = shotCanvases;
         const finalShot = shotCanvases.every(function (c, i) { return i === index || !!c; });   // every other photo is already taken
         let afterDone = false;
+        let provisionalCanvas = null;
         const finishUsb = () => { if (afterDone) return; afterDone = true; usbCam.shooting = false; usbCam.holdLive = false; usbCam.lastFrameAt = Date.now(); usbAfterShot(finalShot); };
         try {
+          // Start the camera transfer first. Show Canon's already-captured Live View frame now,
+          // then replace it with the full-resolution still when the camera finishes sending it.
+          const captureRequest = usbCam.camera.captureImageAsFile();
+          if (standIn && (usbCam.canonDslr || camIsCanon())) {
+            const preview = rotateCameraShotCanvas(standIn);
+            if (preview !== standIn) pbReleaseCanvas(standIn);
+            standIn = null;
+            if (shotCanvases === shots && !(sess && sess.cancelled)) {
+              preview._pbShotPlaceholder = true;
+              preview._isShot = true;
+              if (shotCanvases[index] && shotCanvases[index] !== preview) pbReleaseShotCanvas(shotCanvases[index]);
+              shotCanvases[index] = preview;
+              provisionalCanvas = preview;
+              updateFilmTrack();
+              usbLog('shot-preview', { index: index + 1, w: preview.width, h: preview.height });
+            } else {
+              pbReleaseCanvas(preview);
+            }
+          }
           // Never wait forever: a camera that stops answering must not freeze the whole session.
           let capTimer;
           const file = await Promise.race([
-            usbCam.camera.captureImageAsFile(),
+            captureRequest,
             new Promise((_, rej) => { capTimer = setTimeout(() => { const e = new Error('The camera took too long to send the photo'); e.helperMsg = 'The camera took too long to send the photo.'; rej(e); }, USB_CAPTURE_MAX_MS); })
           ]).finally(() => { clearTimeout(capTimer); finishUsb(); });
           const [bmp, exif] = await Promise.all([createImageBitmap(file), pbReadExif(file).catch(() => null)]);
@@ -45111,17 +45149,20 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (DESKTOP && !mir && !bgSwapped) c._orig = file;   // the camera's own photo, for the solo shot (see soloOriginal)
           if (shotCanvases === shots) {
             if (shotCanvases[index] && shotCanvases[index] !== c) pbReleaseShotCanvas(shotCanvases[index]);
-            shotCanvases[index] = c; committed = true; updateFilmTrack(); if (qp) camQPrewarm(qp, finalShot);
+            shotCanvases[index] = c; committed = true; provisionalCanvas = null; updateFilmTrack(); if (qp) camQPrewarm(qp, finalShot);
             if (standIn) { pbReleaseCanvas(standIn); standIn = null; }
           } else {
             pbReleaseShotCanvas(c);
+            provisionalCanvas = null;
             if (standIn) { pbReleaseCanvas(standIn); standIn = null; }
           }
         } catch (err) {
           console.error('USB shot failed:', err);
           finishUsb();
           // The camera failed: the live-view frame from the shutter moment becomes the photo, so the session still has one.
-          if (standIn && !committed && shotCanvases === shots) { try { finalizeShotCanvas(standIn, index); } catch (e2) { } }
+          if (provisionalCanvas && !committed && shotCanvases === shots) { try { finalizeShotCanvas(provisionalCanvas, index); } catch (e2) { } }
+          else if (standIn && !committed && shotCanvases === shots) { try { finalizeShotCanvas(standIn, index); } catch (e2) { } }
+          provisionalCanvas = null;
           usbLog('shot-fail', usbErrInfo(err));
           canonGuideOnFail(err);   // a Canon: the checklist for a photo that was not taken (brand-canon.js)
           cdiagReport(err);   // camera diagnostics (see cdiagReport)
@@ -47565,7 +47606,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
 
         state = 'result';
         sessionNumber = nextSessionNumber();
-        renderComposite();
+        // Review already rendered the completed output. Reuse that large canvas for standard
+        // layouts instead of rebuilding it at the result transition; cards and receipts include
+        // the session number/time, so they still need a fresh composition.
+        if (canReusePreviewCanvas(currentLayout, true)) {
+          previewCanvas._renderedSession = sessionNumber || 0;
+          if (typeof window.pbDiag === 'function') window.pbDiag('STEP', 'result reused reviewed composite', { layout: currentLayout }, false);
+        } else renderComposite();
         updateUI();
         btAfterResult();
         // ── Output mode: photo / gif / both ──

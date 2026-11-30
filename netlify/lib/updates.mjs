@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.130', date: '2026-11-30' },
   { version: '1.1.129', date: '2026-11-29' },
   { version: '1.1.128', date: '2026-11-29' },
   { version: '1.1.127', date: '2026-11-29' },
@@ -243,7 +244,7 @@ export const HELPER = { version: '1.1.31', date: '2026-11-29' };
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
 // after about 60 s, so on a slower connection the 18 MB file never finished ("unexpected end of stream").
 // GitHub has no such limit. (The copy in public/downloads is still kept for the /downloads page.)
-export const ANDROID = { version: ANDROID_VERSION, date: '2026-11-29', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
+export const ANDROID = { version: ANDROID_VERSION, date: '2026-11-30', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
 
 // The newest Rush ID Station tablet app (tag rushid-v<version> on GitHub, asset rush-id-station-android.apk). The Rush app asks
 // /api/updates and offers to download it when its own version is older. Found on GitHub when asked (cached 10 minutes), so a new
@@ -271,7 +272,7 @@ export async function liveRush() {
 }
 
 // The newest iPad offline app (tag ios-v<version> on GitHub, asset photobooth4u-kiosk-ipad.ipa).
-export const IOS_FALLBACK = { version: '1.1.53', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.53/photobooth4u-kiosk-ipad.ipa' };
+export const IOS_FALLBACK = { version: '1.1.54', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.54/photobooth4u-kiosk-ipad.ipa' };
 let liveI = { at: 0, ttl: 0, v: null };
 export async function liveIos() {
   if (liveI.v && Date.now() - liveI.at < liveI.ttl) return liveI.v;
@@ -332,6 +333,15 @@ export async function liveApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-11-30', title: 'Desktop 1.1.130, Android 1.2.44, iPad & iPhone 1.1.54 & Website: One-Tap Multi-Design Picker, 5 New Receipt Templates & 75+ Cute Trending Designs', for: ['website', 'app', 'android', 'ipad'], app: '1.1.130', android: '1.2.44', ipad: '1.1.54',
+    items: [
+      '✨ Pick multiple Ready & Receipt designs straight from Design: Tap the + badge on any Ready design or My theme card (or switch on Pick multiple) to add up to 24 designs for guests without switching to Layout first, use Tick all to add an entire category like Receipt in one click, and remove any design pill with one tap.',
+      '🧾 5 trendy new thermal & colour receipt styles: Adds Boarding Pass Flight Slip, Kawaii Cafe Order Slip, Y2K Digicam Film Roll, Coquette Ribbon Love Note, and Artisan Matcha Menu Receipt — ready in both black-and-white thermal and pastel colour versions.',
+      '🎀 75+ new cute & trending designs across every category: Every Ready designs category (Receipt, Minimalist, Wedding, Birthday, Debut, Kids Party, Baby Shower, Graduation, Christening, Christmas, New Year, Summer, Anniversary, Prom, and Corporate) now includes at least 5 fresh designs with satin bows, cherries, kawaii kitty & cloud illustrations, retro daisies, champagne flutes, graduation caps, and disco balls.',
+      '📱 Reliable Tap to start & iPad recovery fallback: Keeps Tap to start responsive even with slight finger movement on touch screens, and adds an automatic native iPad reload banner if a startup check ever stalls.'
+    ]
+  },
   {
     date: '2026-11-29', title: 'iPad & iPhone 1.1.53 & Website: Instant Recovery on Reopen & Faster Laptop Print Station Reconnect', for: ['website', 'ipad'], ipad: '1.1.53',
     items: [

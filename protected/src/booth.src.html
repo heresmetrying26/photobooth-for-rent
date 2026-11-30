@@ -18447,6 +18447,25 @@
       z-index: 41;
     }
 
+    /* ---- Full-screen welcome screen: occupy the entire viewport in both landscape and portrait ---- */
+    body.stage-full.welcome-on .app-shell .stage-frame {
+      width: 100% !important;
+      height: 100% !important;
+      max-width: none !important;
+      max-height: none !important;
+      aspect-ratio: auto !important;
+      border-radius: 0 !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      margin: 0 !important;
+    }
+
+    /* Welcome img/video must cover the full frame edge-to-edge — no letterboxing */
+    body.stage-full.welcome-on .welcome-overlay img,
+    body.stage-full.welcome-on .welcome-overlay video {
+      object-fit: cover !important;
+    }
+
     body.stage-full:not(.stage-shoot) .tab-bar {
       background: rgba(0, 0, 0, .55);
       -webkit-backdrop-filter: blur(8px);
@@ -20808,13 +20827,23 @@
       }
 
       body.stage-full.welcome-on .app-shell .stage-frame {
-        max-height: 100% !important;
+        width: 100% !important;
+        max-width: none !important;
+        max-height: none !important;
         height: 100% !important;
+        aspect-ratio: auto !important;
       }
 
       body.stage-full.welcome-on .app-shell .stage-wrap {
-        height: 100% !important;
+        width: auto !important;
+        height: auto !important;
         inset: 0 !important;
+      }
+
+      /* Welcome img/video fills the full portrait frame with no bars */
+      body.stage-full.welcome-on .welcome-overlay img,
+      body.stage-full.welcome-on .welcome-overlay video {
+        object-fit: cover !important;
       }
     }
 
@@ -32552,6 +32581,7 @@
         }
         window.scrollTo(0, 0);
         if (toSession) {
+          try { if (typeof ensureWelcomeMatchesViewport === 'function') ensureWelcomeMatchesViewport(); } catch (e) { }
           try { if (typeof syncWelcomeFitUI === 'function') syncWelcomeFitUI(); } catch (e) { }
           try { if (typeof refreshWelcome === 'function') refreshWelcome(); } catch (e) { }
           try { if (typeof applyStageAspect === 'function') applyStageAspect(); } catch (e) { }
@@ -41756,14 +41786,16 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var sf = document.getElementById('stageFrame');
         var isPort = (window.innerHeight && window.innerWidth) ? (window.innerHeight > window.innerWidth) : false;
         var sa = state === 'capturing' ? box : (photoFit === 'whole' ? cam : box);                 // whole photo: camera picture between sessions; per-shot box during capture
-        // Between guests (idle, welcome, layout picker) the preview is always the
-        // standard camera shape, never the last layout's box. In portrait mode on welcome,
-        // use viewport shape so the branded card fills the screen cleanly.
+        // Between guests (idle, welcome, layout picker) use viewport shape so the
+        // welcome screen fills both landscape and portrait screens edge-to-edge
+        // (except classic 2-screen panel mode on landscape).
         try {
           if (state !== 'capturing') {
-            var isWelcomeIdle = document.body.classList.contains('welcome-on') || state === 'idle';
+            var isWelcomeScreen = document.body.classList.contains('welcome-on');
+            var isWelcomeIdle = isWelcomeScreen || state === 'idle';
             var vpAr = (window.innerWidth && window.innerHeight) ? (window.innerWidth / window.innerHeight) : cam;
-            sa = (isWelcomeIdle && (isPort || (typeof attractMode !== 'undefined' && attractMode === 'poster'))) ? vpAr : cam;
+            var keepPanel = isWelcomeScreen && typeof welcomeKeepPanelShape === 'function' && welcomeKeepPanelShape(isPort, false);
+            sa = (!keepPanel && (isWelcomeScreen || (isWelcomeIdle && (isPort || (typeof attractMode !== 'undefined' && attractMode === 'poster'))))) ? vpAr : cam;
           }
         } catch (e) { }
         var showingStrip = false;
@@ -57698,6 +57730,33 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           [...G.pkg.children].forEach((b, i) => b.classList.toggle('sel', i === pickIdx));
         } catch (e) { }
       }
+      function guestViewportWelcome(baseUrl, psMode) {
+        let url = baseUrl, waNum = (welcomeGeo && welcomeGeo.W && welcomeGeo.H) ? (welcomeGeo.W / welcomeGeo.H) : 0, fitted = false;
+        if (!psMode || !guestWin || !baseUrl || (attractMode !== 'card' && attractMode !== 'camera') || typeof renderWelcomeForViewport !== 'function') {
+          return { url, waNum, fitted };
+        }
+        const gVw = guestWin.innerWidth || 0, gVh = guestWin.innerHeight || 0;
+        const gVpAr = (gVw && gVh) ? (gVw / gVh) : 0;
+        if (!gVpAr || !waNum || Math.abs(gVpAr - waNum) / Math.max(0.2, waNum) <= 0.04) {
+          return { url, waNum, fitted };
+        }
+        let h = 0;
+        const step = Math.max(1, Math.floor(baseUrl.length / 48));
+        for (let i = 0; i < baseUrl.length; i += step) h = (h * 31 + baseUrl.charCodeAt(i)) | 0;
+        const wKey = attractMode + ':' + baseUrl.length + ':' + h + ':' + gVw + 'x' + gVh;
+        if (!G._welCache || G._welCache.key !== wKey) {
+          const rendered = renderWelcomeForViewport(gVw, gVh);
+          if (rendered && rendered.dataUrl) {
+            G._welCache = { key: wKey, url: rendered.dataUrl, wa: rendered.wa || gVpAr };
+          }
+        }
+        if (G._welCache && G._welCache.key === wKey && G._welCache.url) {
+          url = G._welCache.url;
+          waNum = G._welCache.wa;
+          fitted = true;
+        }
+        return { url, waNum, fitted };
+      }
       // Redraws the guest screen for the booth's current state.
       function guestRender() {
         if (!guestOpen()) return;
@@ -57847,8 +57906,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                 }
               }
             } else if (attractMode === 'camera') {
-              const camWelUrl = (typeof welcomeGuestDataUrl === 'string' && welcomeGuestDataUrl) ? welcomeGuestDataUrl : welcomeDataUrl;
-              if (G.res.src !== camWelUrl) G.res.src = camWelUrl;
+              const camWelBase = (typeof welcomeGuestDataUrl === 'string' && welcomeGuestDataUrl) ? welcomeGuestDataUrl : welcomeDataUrl;
+              const camWelFitted = guestViewportWelcome(camWelBase, psMode);
+              if (G.res.src !== camWelFitted.url) G.res.src = camWelFitted.url;
               G.res.style.position = 'absolute';
               G.res.style.top = '0';
               G.res.style.left = '0';
@@ -57860,7 +57920,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               G.v.style.display = 'block';
             } else {
               const welSrcUrl = (typeof welcomeGuestDataUrl === 'string' && welcomeGuestDataUrl) ? welcomeGuestDataUrl : welcomeDataUrl;
-              const targetUrl = (curSlide && !welcomeBtnOn && !(typeof brandImgFor === 'function' && brandImgFor('w')) && !(typeof shouldUseWelcomeIconDock === 'function' && shouldUseWelcomeIconDock(false))) ? curSlide.url : welSrcUrl;
+              const rawTargetUrl = (curSlide && !welcomeBtnOn && !(typeof brandImgFor === 'function' && brandImgFor('w')) && !(typeof shouldUseWelcomeIconDock === 'function' && shouldUseWelcomeIconDock(false))) ? curSlide.url : welSrcUrl;
+              const welFitted = (attractMode === 'card' && rawTargetUrl === welSrcUrl) ? guestViewportWelcome(rawTargetUrl, psMode) : { url: rawTargetUrl, waNum: (welcomeGeo && welcomeGeo.W && welcomeGeo.H) ? (welcomeGeo.W / welcomeGeo.H) : 0, fitted: false };
+              const targetUrl = welFitted.url;
               if (G.res.src !== targetUrl) G.res.src = targetUrl;
               G.res.style.position = '';
               G.res.style.top = '';
@@ -57868,9 +57930,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               G.res.style.width = '';
               G.res.style.height = '';
               let resFitCss = fitCss;
-              if (psMode && guestWin && welcomeGeo && welcomeGeo.W && welcomeGeo.H) {
+              if (psMode && guestWin && !welFitted.fitted && welFitted.waNum) {
                 const gVw = guestWin.innerWidth || 0, gVh = guestWin.innerHeight || 0;
-                const waNum = welcomeGeo.W / welcomeGeo.H;
+                const waNum = welFitted.waNum;
                 const gVpAr = (gVw && gVh) ? (gVw / gVh) : 0;
                 const isOrientationMismatch = !!(gVpAr && ((gVpAr < 1 && waNum > 1.05) || (gVpAr > 1 && waNum < 0.95)));
                 const isCardAspectMismatch = !!(attractMode === 'card' && gVpAr && Math.max(gVpAr / waNum, waNum / gVpAr) > 1.08);
@@ -77646,9 +77708,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function syncWelcomeFitUI() {
         var isPoster = attractMode === 'poster';
         var fitCss = isPoster ? (attractPosterFit === 'contain' ? 'contain' : (attractPosterFit === 'stretch' ? 'fill' : 'cover')) : 'cover';
-        document.body.classList.toggle('welcome-fit-contain', attractPosterFit === 'contain');
-        document.body.classList.toggle('welcome-fit-stretch', attractPosterFit === 'stretch');
-        document.body.classList.toggle('welcome-fit-cover', attractPosterFit !== 'contain' && attractPosterFit !== 'stretch');
+        document.body.classList.toggle('welcome-fit-contain', isPoster && attractPosterFit === 'contain');
+        document.body.classList.toggle('welcome-fit-stretch', isPoster && attractPosterFit === 'stretch');
+        document.body.classList.toggle('welcome-fit-cover', !isPoster || (attractPosterFit !== 'contain' && attractPosterFit !== 'stretch'));
         ['welcomePreview', 'welcomeVideoPreview', 'welcomeImg', 'welcomeVideo'].forEach(function (id) {
           var el = document.getElementById(id);
           if (el) el.style.objectFit = fitCss;
@@ -78327,6 +78389,26 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // of their layout, and the event name with "Tap to start". Drawn at the
       // camera's shape so it fills the live view exactly.
       var welcomeCta = null;
+      var _welVpSyncBusy = false;
+      function welcomeKeepPanelShape(isPort, hasExplicitVp) {
+        return !hasExplicitVp && !isPort && typeof attractMode !== 'undefined' && attractMode === 'card' &&
+          typeof isTraditional === 'function' && isTraditional() &&
+          typeof guestOpen === 'function' && guestOpen() &&
+          typeof guestWelcomeStyle !== 'undefined' && guestWelcomeStyle === 'panel';
+      }
+      function ensureWelcomeMatchesViewport() {
+        if (_welVpSyncBusy || wpvDrag) return;
+        if (!welcomeOn || state !== 'idle' || typeof attractMode === 'undefined' || attractMode === 'poster') return;
+        var vw = window.innerWidth || 0, vh = window.innerHeight || 0;
+        if (!vw || !vh) return;
+        var isPort = vh > vw;
+        if (welcomeKeepPanelShape(isPort, false)) return;
+        var targetAr = isPort ? Math.max(0.28, Math.min(1.0, vw / vh)) : Math.max(0.8, Math.min(3.6, vw / vh));
+        var curAr = (welcomeGeo && welcomeGeo.W && welcomeGeo.H) ? (welcomeGeo.W / welcomeGeo.H) : 0;
+        if (curAr && Math.abs(targetAr - curAr) / Math.max(0.2, targetAr) <= 0.02) return;
+        _welVpSyncBusy = true;
+        try { if (typeof renderWelcome === 'function') renderWelcome(); } finally { _welVpSyncBusy = false; }
+      }
       function renderWelcomeSurface(opts) {
         var c = null, ownsCanvas = true;
         try {
@@ -78338,13 +78420,17 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var wa = 4 / 3;
           try { wa = Math.max(0.5, Math.min(2.4, camAspect())); } catch (e) { }
           var isPort = (vpH && vpW) ? (vpH > vpW) : false;
-          if (!isPort && (hasVp || attractMode === 'poster') && vpW && vpH) {
-            wa = Math.max(0.8, Math.min(2.4, vpW / vpH));
+          // Always use the actual viewport AR (landscape or portrait) so the canvas fills edge-to-edge
+          if (!welcomeKeepPanelShape(isPort, hasVp) && vpW && vpH) {
+            if (isPort) {
+              wa = Math.max(0.28, Math.min(1.4, vpW / vpH));
+            } else {
+              wa = Math.max(0.8, Math.min(3.6, vpW / vpH));
+            }
           }
           var land = !isPort && (wa >= 1.15);
           var H = isPort ? 1600 : 1200;
-          var portAspect = (vpH && vpW) ? Math.max(0.4, Math.min(1.0, vpW / vpH)) : 0.625;
-          var W = isPort ? Math.round(H * portAspect) : Math.round(H * wa);
+          var W = Math.round(H * wa);
           var dragCanvas = (fastDrag && !previewOnly && attractMode === 'card') ? document.getElementById('welcomePvDragCanvas') : null;
           var ctx = null;
           if (dragCanvas) {
@@ -78416,6 +78502,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               placeWelcomePulse();
               welcomeDataUrl = camUrl;
               welcomeGuestDataUrl = domDockOn ? camGuestUrl : '';
+              syncWelcomeFitUI();
               welcomeImg.src = welcomeDataUrl;
               var prev = document.getElementById('welcomePreview'); if (prev) prev.src = welcomeDataUrl;
               try { syncWelcomeIconDock(); } catch (e) { }
@@ -79103,6 +79190,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               placeWelcomePulse();
               welcomeDataUrl = cardDataUrl;
               welcomeGuestDataUrl = domDockOn ? cardGuestUrl : '';
+              syncWelcomeFitUI();
               if (typeof brandPvLayout === 'function') brandPvLayout();
               welcomeImg.src = welcomeDataUrl;
               var prev = document.getElementById('welcomePreview');
@@ -79739,6 +79827,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
 
       function refreshWelcome() {
         var show = welcomeOn && state === 'idle' && !flowBusy && !pickOpen && !readyOverlay.classList.contains('ready-active');   // not while a guest's start is still being set up (camera opening): a tap then does nothing
+        var playMain = show && isMainWelcomeActive();
+        if (playMain) ensureWelcomeMatchesViewport();
         welcomeOverlay.classList.toggle('on', show);
         document.body.classList.toggle('attract-camera', attractMode === 'camera' && show);
         syncWelcomeFitUI();
@@ -79754,7 +79844,6 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var welcomeVid = document.getElementById('welcomeVideo');
         var welcomeCtaOverlay = document.getElementById('welcomeCtaOverlay');
         var hasPosterMedia = attractPlaylist.length > 0 || !!attractPosterUrl;
-        var playMain = show && isMainWelcomeActive();
 
         if (playMain && attractMode === 'poster' && hasPosterMedia) {
           startPlaylistPlayback();

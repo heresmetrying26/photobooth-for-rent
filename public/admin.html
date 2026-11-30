@@ -4056,7 +4056,7 @@
         android: { days: 30, devices: 1, lifetime: false, traditional: true, gif: true, offline: true, only: true },
         lifeonline: { days: 1, devices: 5, lifetime: true, traditional: true, gif: true, offline: false, only: false },
         lifeoffline: { days: 1, devices: 5, lifetime: true, traditional: true, gif: true, offline: true, only: true },
-        lifetime: { days: 1, devices: 5, lifetime: true, traditional: true, gif: true, offline: true, only: false }
+        lifetime: { days: 1, devices: 5, lifetime: true, traditional: true, gif: true, offline: true, only: false, both: true }
       };
       $('newPackages').addEventListener('click', function (e) {
         var b = e.target.closest('[data-pkg]'); if (!b) return;
@@ -4064,7 +4064,7 @@
         $('newDays').value = p.days; $('newDevices').value = p.devices;
         $('newLifetime').checked = p.lifetime; $('newDays').disabled = p.lifetime;
         $('newTraditional').checked = p.traditional; $('newGif').checked = p.gif; $('newOffline').checked = p.offline; $('newOfflineOnly').checked = p.only;
-        if ($('newAppBoth')) $('newAppBoth').checked = false;
+        if ($('newAppBoth')) $('newAppBoth').checked = !!p.both;
         var orRadio = document.querySelector('[name="newOrientation"][value="either"]'); if (orRadio) orRadio.checked = true;
         $('newRetake').checked = true; $('newTypes').checked = false; $('newLock').checked = true; $('newPay').checked = true;
         if ($('newArrangePrint')) $('newArrangePrint').checked = false;
@@ -4072,17 +4072,32 @@
         [].forEach.call(this.querySelectorAll('[data-pkg]'), function (x) { x.classList.toggle('primary', x === b); });
         syncEmailCreateUI();
       });
-      $('newOfflineOnly').addEventListener('change', function () { if (this.checked) $('newOffline').checked = true; });
+      $('newOfflineOnly').addEventListener('change', function () {
+        if (this.checked) {
+          $('newOffline').checked = true;
+          if ($('newAppBoth')) $('newAppBoth').checked = false;
+        }
+      });
       $('newOffline').addEventListener('change', function () {
         if (!this.checked) {
           $('newOfflineOnly').checked = false;
           if ($('newAppBoth')) $('newAppBoth').checked = false;
         }
       });
-      if ($('newAppBoth')) $('newAppBoth').addEventListener('change', function () { if (this.checked) $('newOffline').checked = true; });
+      if ($('newAppBoth')) $('newAppBoth').addEventListener('change', function () {
+        if (this.checked) {
+          $('newOffline').checked = true;
+          $('newOfflineOnly').checked = false;
+        }
+      });
       $('newLifetime').addEventListener('change', function () {
         $('newDays').disabled = this.checked;
-        if (this.checked) { $('newTraditional').checked = true; $('newGif').checked = true; $('newOffline').checked = true; }   // Lifetime includes the offline app (untick for Lifetime Online)
+        if (this.checked) {
+          $('newTraditional').checked = true; $('newGif').checked = true; $('newOffline').checked = true;   // Lifetime includes the offline app (untick for Lifetime Online)
+          if ($('newAppBoth') && !$('newOfflineOnly').checked) $('newAppBoth').checked = true;
+        } else if ($('newAppBoth')) {
+          $('newAppBoth').checked = false;
+        }
         // Lifetime codes: up to 5 devices at once by default.
         if (this.checked && $('newDevices').value === '1') $('newDevices').value = '5';
         else if (!this.checked && $('newDevices').value === '5') $('newDevices').value = '1';

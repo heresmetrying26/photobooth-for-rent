@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.131', date: '2026-11-30' },
   { version: '1.1.130', date: '2026-11-30' },
   { version: '1.1.129', date: '2026-11-29' },
   { version: '1.1.128', date: '2026-11-29' },
@@ -272,7 +273,7 @@ export async function liveRush() {
 }
 
 // The newest iPad offline app (tag ios-v<version> on GitHub, asset photobooth4u-kiosk-ipad.ipa).
-export const IOS_FALLBACK = { version: '1.1.54', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.54/photobooth4u-kiosk-ipad.ipa' };
+export const IOS_FALLBACK = { version: '1.1.55', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.55/photobooth4u-kiosk-ipad.ipa' };
 let liveI = { at: 0, ttl: 0, v: null };
 export async function liveIos() {
   if (liveI.v && Date.now() - liveI.at < liveI.ttl) return liveI.v;
@@ -333,6 +334,13 @@ export async function liveApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-11-30', title: 'Desktop 1.1.131, Android 1.2.45, iPad & iPhone 1.1.55 & Website: Full-Screen Welcome on All Displays & Lifetime Online + Offline Booth Mode', for: ['website', 'app', 'android', 'ipad'], app: '1.1.131', android: '1.2.45', ipad: '1.1.55',
+    items: [
+      '🖥️ Welcome screen now fills the full display on every screen size and orientation: The branded welcome card, event name, and Tap to start button now fill the entire screen edge-to-edge on landscape widescreen monitors, portrait tablets, ultrawide displays, and second guest monitors with no black bars or letterboxing regardless of which camera or layout is set up.',
+      '🌐 Lifetime Online + Offline booth mode: Lifetime codes that include the offline app now start in Online + Offline mode by default so you can run events online and switch to fully offline on the go without reconfiguring, while Offline-Only codes stay offline as before.'
+    ]
+  },
   {
     date: '2026-11-30', title: 'Desktop 1.1.130, Android 1.2.44, iPad & iPhone 1.1.54 & Website: One-Tap Multi-Design Picker, 5 New Receipt Templates & 75+ Cute Trending Designs', for: ['website', 'app', 'android', 'ipad'], app: '1.1.130', android: '1.2.44', ipad: '1.1.54',
     items: [

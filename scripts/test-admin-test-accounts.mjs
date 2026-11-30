@@ -172,6 +172,21 @@ const adminHtml = readFileSync(join(repo, 'public/admin.html'), 'utf8');
 check('admin.html has tester message format', adminHtml.includes("Here's your tester access code for "));
 check('admin.html has Test_ prefix input and test filter group', adminHtml.includes('id="testCreateCard"') && adminHtml.includes('id="testName"') && adminHtml.includes('test_unused') && adminHtml.includes('test_active') && adminHtml.includes('data-codemode-both-for'));
 
+// 7. Lifetime Online + Offline defaults to appMode='both' (desktop app starts in Offline Mode by default)
+const lifeBoth = (await post(admin, {
+  action: 'create', label: 'Lifetime Both', days: 1, lifetime: true, maxDevices: 5,
+  offlineOpt: true, offlineOnly: false
+}, T)).created[0];
+const lifeAct = await post(licenseFn, { action: 'activate', code: lifeBoth.code, mid: 'LIFE-BOTH-MID-01', name: 'LT1', os: 'win', ver: '1.1.130', onlineCapable: true });
+check('lifetime online+offline activates with appMode=both', lifeAct.ok === true && lifeAct.appMode === 'both' && licenseLib.readLicence(lifeAct.licence).feat.appMode === 'both');
+
+const lifeOff = (await post(admin, {
+  action: 'create', label: 'Lifetime OffOnly', days: 1, lifetime: true, maxDevices: 5,
+  offlineOpt: true, offlineOnly: true
+}, T)).created[0];
+const lifeOffAct = await post(licenseFn, { action: 'activate', code: lifeOff.code, mid: 'LIFE-OFF-MID-01', name: 'LT2', os: 'win', ver: '1.1.130', onlineCapable: true });
+check('lifetime offline-only activates with appMode=offline', lifeOffAct.ok === true && lifeOffAct.appMode === 'offline');
+
 await server.stop();
 console.log(fails ? `\n${fails} FAILED` : '\nALL ADMIN TEST ACCOUNT CHECKS PASSED');
 process.exit(fails ? 1 : 0);

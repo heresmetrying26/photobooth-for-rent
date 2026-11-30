@@ -29,11 +29,12 @@ export const APP_KINDS = { win: 'Windows app', mac: 'Mac app', android: 'Android
 export const DEVICE_MODES = ['offline', 'online', 'both'];
 
 // Code-wide default booth mode: explicit rec.appMode ('offline' | 'online' | 'both') overrides legacy fallback.
-// Defaults keep existing behaviour: offlineOpt / offlineOnly codes default to 'offline', while online-only codes
-// running on the Windows / Mac Desktop app default to 'online'.
+// Defaults: Lifetime Online + Offline codes (lifetime + offlineOpt, not offlineOnly) default to 'both'
+// (and the desktop app starts in Offline Mode by default); other offlineOpt/offlineOnly codes default to 'offline'.
 export function effectiveCodeMode(rec) {
   if (rec && DEVICE_MODES.includes(rec.appMode)) return rec.appMode;
-  if (rec && (rec.offlineOnly || rec.offlineOpt)) return 'offline';
+  if (rec && rec.offlineOnly) return 'offline';
+  if (rec && rec.offlineOpt) return rec.lifetime ? 'both' : 'offline';
   return 'online';
 }
 

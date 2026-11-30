@@ -286,11 +286,14 @@
       display: flex;
     }
     /* For PDF print: always show only frame2, hide others */
+    .sim-print-label { display: none; }
     @media print {
       .sim-frame { display: none !important; }
       #frame2 { display: flex !important; }
       #dot0, #dot1, #dot3 { background: #38353f !important; transform: none !important; }
       #dot2 { background: #ec6a55 !important; transform: scale(1.4) !important; }
+      #simLabel { display: none !important; }
+      .sim-print-label { display: block !important; }
     }
     .sim-frame-title {
       font-size: 7.6px; font-weight: 800;
@@ -741,6 +744,7 @@
         <span id="dot3"></span>
       </div>
       <div class="sim-step-label" id="simLabel">Step 3 · Plug DSLR via USB</div>
+      <div class="sim-step-label sim-print-label">Step 3 · Plug DSLR via USB (Live Camera READY)</div>
     </div><!-- /sim-box -->
 
     <div class="grid-2" style="margin-bottom:8px;">

@@ -5,20 +5,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description"
-    content="Complete consolidated feature guide for photobooth4u (Online Web, Windows & Mac, Android Tablet, and iPad Offline): Real-time QR softcopies, LumaShare Sharing Station, Receipt & Retro Box booths, Tablet Camera Bridge, PNG overlays, B&W vs Coloured split routing, USB SELPHY, 2x6 split printers, ESP32 Cash Acceptor & lighting, Trading Cards, Rush ID, Roving Photoman with offline auto-queue, GIF Slideshow, Flipbook, XL Print, and 360 Video Studio.">
-  <title>Complete Features Guide | photobooth4u</title>
+    content="See every photobooth4u feature explained simply—Android & iPad offline apps, desktop studio, printers, GIF styles, green screen, flipbook, 360 video, and more.">
+  <title>App & Features | photobooth4u</title>
   <link rel="canonical" href="https://photobooth4u.netlify.app/features/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="photobooth4u">
-  <meta property="og:title" content="photobooth4u — Complete Features Guide (Apps, Bridge, Overlays, B&amp;W Split &amp; 360)">
+  <meta property="og:title" content="photobooth4u — App & Features Guide">
   <meta property="og:description"
-    content="Every feature across Online Web, Desktop, Android Tablet, and iPad Offline: Real-time QR softcopies, LumaShare Sharing Station, Receipt &amp; Retro Box booths, Tablet Bridge Camera, PNG overlays, B&amp;W/Colour separation, USB SELPHY, dual 2x6 printers, Cash Acceptor, Trading Cards, Roving Photoman, Rush ID, GIF Slideshow, Flipbook, XL Print &amp; 360 Studio.">
+    content="Everything your booth can do—explained simply. Apps, cameras, printers, designs, GIFs, green screen, sharing, flipbook, 360 studio, and more.">
   <meta property="og:url" content="https://photobooth4u.netlify.app/features/">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&family=Manrope:wght@400;500;600;700;800&display=swap"
-    rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
       --ink: #1C1A1E;
@@ -30,635 +28,276 @@
       --line: #E4DCCF;
       --green: #1F6F62;
       --green-tint: #E6F4F1;
-    }
-
-    * {
-      box-sizing: border-box
-    }
-
-    html {
-      scroll-behavior: smooth
-    }
-
-    body {
-      margin: 0;
-      color: var(--ink);
-      font-family: 'Manrope', Arial, sans-serif;
-      background: var(--paper);
-      line-height: 1.55
-    }
-
-    a {
-      color: inherit
-    }
-
-    .wrap {
-      width: min(980px, calc(100% - 32px));
-      margin: 0 auto
-    }
-
-    /* top navigation (matches /about-us/) */
-    .topnav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px 16px;
-      flex-wrap: wrap;
-      padding: 18px 0
-    }
-
-    .nbrand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      text-decoration: none;
-      color: var(--ink)
-    }
-
-    .nmark {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 3px;
-      width: 24px;
-      height: 24px;
-      flex: none
-    }
-
-    .nmark i {
-      background: var(--ink);
-      border-radius: 4px
-    }
-
-    .nmark i:nth-child(2) {
-      background: var(--red)
-    }
-
-    .nword {
-      display: flex;
-      align-items: flex-start
-    }
-
-    .nword b {
-      font-family: 'Fraunces', Georgia, serif;
-      font-weight: 600;
-      font-size: 23px;
-      letter-spacing: -.035em;
-      line-height: 1
-    }
-
-    .nword em {
-      font-style: normal;
-      margin-left: 3px;
-      padding: 2px 6px 4px;
-      border-radius: 7px;
-      background: var(--red);
-      color: #fff;
-      font-weight: 800;
-      font-size: 11px;
-      line-height: 1;
-      transform: rotate(-7deg)
-    }
-
-    .navlinks {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 4px
-    }
-
-    .navlinks a {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--muted);
-      text-decoration: none;
-      padding: 9px 13px;
-      border-radius: 999px;
-      white-space: nowrap;
-      transition: background .2s, color .2s
-    }
-
-    .navlinks a:hover,
-    .navlinks a:focus-visible {
-      color: var(--ink);
-      background: #fff;
-      outline: none
-    }
-
-    .navlinks a[aria-current="page"] {
-      color: var(--ink);
-      background: #fff
-    }
-
-    .navlinks a.cta {
-      margin-left: 4px;
-      color: #fff;
-      background: var(--red)
-    }
-
-    .navlinks a.cta:hover,
-    .navlinks a.cta:focus-visible {
-      background: var(--red-dark);
-      color: #fff
-    }
-
-    /* hero */
-    .hero {
-      text-align: center;
-      padding: 28px 0 18px
-    }
-
-    .eyebrow {
-      margin: 0 0 10px;
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: .22em;
-      text-transform: uppercase;
-      color: var(--red)
-    }
-
-    h1 {
-      margin: 0 0 12px;
-      font-family: 'Fraunces', Georgia, serif;
-      font-weight: 600;
-      font-size: clamp(34px, 5.8vw, 56px);
-      line-height: 1.04;
-      letter-spacing: -.035em
-    }
-
-    h1 em {
-      font-style: italic;
-      font-weight: 500;
-      color: var(--red)
-    }
-
-    .hero p.lead {
-      margin: 0 auto;
-      max-width: 600px;
-      font-size: 16.5px;
-      color: var(--muted)
-    }
-
-    .jump {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      margin: 22px auto 0
-    }
-
-    .jump a {
-      padding: 8px 14px;
-      border-radius: 999px;
-      background: #fff;
-      border: 1px solid var(--line);
-      font-size: 13.5px;
-      font-weight: 700;
-      text-decoration: none;
-      transition: border-color .15s, color .15s, transform .15s
-    }
-
-    .jump a:hover,
-    .jump a:focus-visible {
-      border-color: var(--red);
-      color: var(--red);
-      transform: translateY(-1px);
-      outline: none
-    }
-
-    section.block {
-      padding: 48px 0 0;
-      scroll-margin-top: 16px
-    }
-
-    .label {
-      margin: 0 0 8px;
-      text-align: center;
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: .22em;
-      text-transform: uppercase;
-      color: var(--red)
-    }
-
-    h2 {
-      margin: 0 0 8px;
-      font-family: 'Fraunces', Georgia, serif;
-      font-weight: 600;
-      font-size: clamp(26px, 3.6vw, 34px);
-      letter-spacing: -.025em;
-      line-height: 1.12;
-      text-align: center
-    }
-
-    .sub {
-      margin: 0 auto 22px;
-      text-align: center;
-      color: var(--muted);
-      max-width: 620px;
-      font-size: 15px
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px
-    }
-
-    .grid-3 {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px
-    }
-
-    .card {
-      padding: 22px;
-      border-radius: 18px;
-      background: #fff;
-      border: 1px solid var(--line);
-      display: flex;
-      flex-direction: column
-    }
-
-    .card.dark {
-      background: var(--ink);
-      border-color: var(--ink);
-      color: #fff
-    }
-
-    .card.dark .muted {
-      color: #CFC8C0
-    }
-
-    .pill {
-      align-self: flex-start;
-      margin: 0 0 10px;
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: var(--tint);
-      color: var(--red);
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: .06em;
-      text-transform: uppercase
-    }
-
-    .pill.green {
-      background: var(--green-tint);
-      color: var(--green)
-    }
-
-    .pill.ink {
-      background: var(--ink);
-      color: #fff
-    }
-
-    .card.dark .pill {
-      background: var(--red);
-      color: #fff
-    }
-
-    .card h3 {
-      margin: 0 0 6px;
-      font-family: 'Fraunces', Georgia, serif;
-      font-weight: 600;
-      font-size: 20px;
-      letter-spacing: -.015em;
-      line-height: 1.2
-    }
-
-    .card p {
-      margin: 0 0 10px;
-      font-size: 14.5px;
-      color: var(--muted)
-    }
-
-    .card p:last-child {
-      margin-bottom: 0
-    }
-
-    .card.dark p {
-      color: #D7D0C8
-    }
-
-    .list {
-      margin: 4px 0 0;
-      padding: 0;
-      list-style: none;
-      display: grid;
-      gap: 8px;
-      font-size: 14px
-    }
-
-    .list li {
-      position: relative;
-      padding-left: 20px;
-      line-height: 1.45
-    }
-
-    .list li::before {
-      content: "\2713";
-      position: absolute;
-      left: 0;
-      font-weight: 800;
-      color: var(--red)
-    }
-
-    .list li.note-li::before {
-      content: "\2022";
-      color: var(--muted)
-    }
-
-    .card.dark .list li::before {
-      color: #F2B8AC
-    }
-
-    .callout {
-      margin-top: 14px;
-      padding: 18px 20px;
-      border-radius: 16px;
-      background: #fff;
-      border: 1.5px dashed var(--line);
-      font-size: 14.5px;
-      color: var(--muted)
-    }
-
-    .callout b,
-    .callout a {
-      color: var(--ink)
-    }
-
-    .callout a {
-      font-weight: 800;
-      color: var(--red);
-      text-decoration: none
-    }
-
-    .callout a:hover {
-      text-decoration: underline
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-      border-radius: 18px;
-      border: 1px solid var(--line);
-      background: #fff;
-      margin-top: 14px
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-      min-width: 620px
-    }
-
-    th,
-    td {
-      text-align: left;
-      padding: 12px 15px;
-      border-bottom: 1px solid var(--line);
-      vertical-align: top
-    }
-
-    th {
-      font-size: 11.5px;
-      font-weight: 800;
-      letter-spacing: .12em;
-      text-transform: uppercase;
-      color: var(--muted);
-      background: #FAF7F2
-    }
-
-    tr:last-child td {
-      border-bottom: 0
-    }
-
-    code {
-      padding: 1px 6px;
-      border-radius: 6px;
-      background: var(--paper);
-      border: 1px solid var(--line);
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: 13px;
-      color: var(--ink)
-    }
-
-    .shots {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
-      margin-top: 16px
-    }
-
-    .shots.two {
-      grid-template-columns: repeat(2, 1fr)
-    }
-
-    .shot {
-      margin: 0;
-      padding: 12px;
-      border-radius: 16px;
-      background: #fff;
-      border: 1px solid var(--line);
-      display: flex;
-      flex-direction: column;
-      gap: 8px
-    }
-
-    .shot img {
-      width: 100%;
-      aspect-ratio: 16 / 10;
-      object-fit: cover;
-      border-radius: 10px;
-      background: var(--paper);
-      display: block
-    }
-
-    .shot.contain img {
-      object-fit: contain;
-      background: #FAF7F2
-    }
-
-    .shot figcaption {
-      font-size: 13px;
-      color: var(--muted);
-      line-height: 1.4
-    }
-
-    .shot figcaption b {
-      color: var(--ink)
-    }
-
-    .yes {
-      color: var(--green);
-      font-weight: 800
-    }
-
-    .no {
-      color: var(--muted);
-      font-weight: 600
-    }
-
-    .opt {
-      color: var(--red);
-      font-weight: 800
-    }
-
+      --sim-bg: #0F0E11;
+      --sim-screen: #1A1820;
+    }
+
+    * { box-sizing: border-box }
+    html { scroll-behavior: smooth }
+    body { margin: 0; color: var(--ink); font-family: 'Manrope', Arial, sans-serif; background: var(--paper); line-height: 1.55 }
+    a { color: inherit }
+
+    .wrap { width: min(980px, calc(100% - 32px)); margin: 0 auto }
+
+    /* NAV */
+    .topnav { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; padding: 18px 0 }
+    .nbrand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink) }
+    .nmark { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 24px; height: 24px; flex: none }
+    .nmark i { background: var(--ink); border-radius: 4px }
+    .nmark i:nth-child(2) { background: var(--red) }
+    .nword { display: flex; align-items: flex-start }
+    .nword b { font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 23px; letter-spacing: -.035em; line-height: 1 }
+    .nword em { font-style: normal; margin-left: 3px; padding: 2px 6px 4px; border-radius: 7px; background: var(--red); color: #fff; font-weight: 800; font-size: 11px; line-height: 1; transform: rotate(-7deg) }
+    .navlinks { display: flex; align-items: center; flex-wrap: wrap; gap: 4px }
+    .navlinks a { font-size: 14px; font-weight: 700; color: var(--muted); text-decoration: none; padding: 9px 13px; border-radius: 999px; white-space: nowrap; transition: background .2s, color .2s }
+    .navlinks a:hover, .navlinks a:focus-visible { color: var(--ink); background: #fff; outline: none }
+    .navlinks a[aria-current="page"] { color: var(--ink); background: #fff }
+    .navlinks a.cta { margin-left: 4px; color: #fff; background: var(--red) }
+    .navlinks a.cta:hover, .navlinks a.cta:focus-visible { background: var(--red-dark); color: #fff }
+
+    /* HERO */
+    .hero { text-align: center; padding: 32px 0 24px }
+    .eyebrow { margin: 0 0 10px; font-size: 12px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--red) }
+    h1 { margin: 0 0 14px; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(32px, 5.5vw, 54px); line-height: 1.06; letter-spacing: -.03em }
+    h1 em { font-style: italic; font-weight: 500; color: var(--red) }
+    .hero p.lead { margin: 0 auto 24px; max-width: 580px; font-size: 16px; color: var(--muted) }
+
+    /* JUMP NAV — fewer, grouped */
+    .jump { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 auto }
+    .jump a { padding: 8px 14px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 13.5px; font-weight: 700; text-decoration: none; transition: border-color .15s, color .15s, transform .15s }
+    .jump a:hover, .jump a:focus-visible { border-color: var(--red); color: var(--red); transform: translateY(-1px); outline: none }
+
+    /* SECTIONS */
+    section.block { padding: 56px 0 0; scroll-margin-top: 16px }
+    .label { margin: 0 0 8px; text-align: center; font-size: 12px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--red) }
+    h2 { margin: 0 0 8px; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -.025em; line-height: 1.14; text-align: center }
+    .sub { margin: 0 auto 24px; text-align: center; color: var(--muted); max-width: 600px; font-size: 15px }
+
+    /* GRIDS */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px }
+
+    /* CARDS */
+    .card { padding: 22px; border-radius: 18px; background: #fff; border: 1px solid var(--line); display: flex; flex-direction: column }
+    .card.dark { background: var(--ink); border-color: var(--ink); color: #fff }
+    .card.dark .muted { color: #CFC8C0 }
+    .pill { align-self: flex-start; margin: 0 0 10px; padding: 3px 10px; border-radius: 999px; background: var(--tint); color: var(--red); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase }
+    .pill.green { background: var(--green-tint); color: var(--green) }
+    .pill.ink { background: var(--ink); color: #fff }
+    .card.dark .pill { background: var(--red); color: #fff }
+    .card h3 { margin: 0 0 8px; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: 19px; letter-spacing: -.015em; line-height: 1.2 }
+    .card p { margin: 0 0 10px; font-size: 14.5px; color: var(--muted) }
+    .card p:last-child { margin-bottom: 0 }
+    .card.dark p { color: #D7D0C8 }
+
+    /* LISTS */
+    .list { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px }
+    .list li { position: relative; padding-left: 20px; line-height: 1.45 }
+    .list li::before { content: "\2713"; position: absolute; left: 0; font-weight: 800; color: var(--red) }
+    .list li.note-li::before { content: "\2022"; color: var(--muted) }
+    .card.dark .list li::before { color: #F2B8AC }
+
+    /* CALLOUT */
+    .callout { margin-top: 14px; padding: 16px 20px; border-radius: 14px; background: #fff; border: 1.5px dashed var(--line); font-size: 14px; color: var(--muted) }
+    .callout b, .callout a { color: var(--ink) }
+    .callout a { font-weight: 800; color: var(--red); text-decoration: none }
+    .callout a:hover { text-decoration: underline }
+
+    /* TABLE */
+    .table-wrap { overflow-x: auto; border-radius: 18px; border: 1px solid var(--line); background: #fff; margin-top: 14px }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 600px }
+    th, td { text-align: left; padding: 12px 15px; border-bottom: 1px solid var(--line); vertical-align: top }
+    th { font-size: 11.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); background: #FAF7F2 }
+    tr:last-child td { border-bottom: 0 }
+    code { padding: 1px 6px; border-radius: 6px; background: var(--paper); border: 1px solid var(--line); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; color: var(--ink) }
+    .yes { color: var(--green); font-weight: 800 }
+    .no { color: var(--muted); font-weight: 600 }
+    .opt { color: var(--red); font-weight: 800 }
+
+    /* GUIDE LINKS — compact inline list */
+    .guide-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding: 14px 18px; border-radius: 14px; background: #fff; border: 1px solid var(--line); align-items: center }
+    .guide-links span { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 4px }
+    .guide-links a { font-size: 13px; font-weight: 700; color: var(--red); text-decoration: none; padding: 4px 10px; border-radius: 999px; background: var(--tint); transition: background .15s }
+    .guide-links a:hover { background: #f7d8d2 }
+
+    /* BANNER / CTA */
+    .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding: 26px; border-radius: 20px; background: var(--ink); color: #fff }
+    .banner h2 { text-align: left; color: #fff; margin: 0 0 6px }
+    .banner p { margin: 0; color: #CFC8C0; max-width: 520px; font-size: 15px }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 800; text-decoration: none; cursor: pointer; border: 1.5px solid var(--line); background: #fff; color: var(--ink); transition: .2s }
+    .btn:hover, .btn:focus-visible { border-color: var(--red); color: var(--red); outline: none }
+    .btn.red { background: var(--red); border-color: var(--red); color: #fff }
+    .btn.red:hover, .btn.red:focus-visible { background: var(--red-dark); border-color: var(--red-dark); color: #fff }
+    .banner .btn.ghost { background: transparent; border-color: #57525A; color: #fff }
+    .banner .btn.ghost:hover, .banner .btn.ghost:focus-visible { border-color: #fff; color: #fff }
+
+    /* FOOTER */
+    footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin: 56px 0 0; padding: 22px 0 40px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted) }
+    footer nav { display: flex; flex-wrap: wrap; gap: 16px }
+    footer nav a { font-weight: 700; color: var(--ink); text-decoration: none }
+    footer nav a:hover { color: var(--red) }
+
+    /* ===================== SIMULATIONS ===================== */
+
+    .sim-wrap { margin-top: 20px }
+    .sim-label { font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px }
+
+    /* ---- DEVICE SHELL ---- */
+    .device { background: var(--sim-bg); border-radius: 18px; overflow: hidden; border: 2px solid #333; position: relative }
+    .device-bar { background: #111; padding: 8px 14px; display: flex; align-items: center; gap: 8px }
+    .device-bar .dot { width: 8px; height: 8px; border-radius: 50% }
+    .device-bar .dot.r { background: #ff5f57 }
+    .device-bar .dot.y { background: #febc2e }
+    .device-bar .dot.g { background: #28c840 }
+    .device-bar .title { flex: 1; text-align: center; font-size: 11px; color: #9E98A6; font-weight: 700; letter-spacing: .06em }
+
+    /* ---- BOOTH FLOW SIMULATION ---- */
+    .sim-flow { display: flex; overflow: hidden; height: 220px; border-radius: 14px; background: #18151f; position: relative }
+    .sim-flow .pane { flex: none; width: 100%; padding: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; transition: transform .5s ease }
+    .sim-flow .pane-title { color: #fff; font-weight: 800; font-size: 15px; letter-spacing: .01em }
+    .sim-flow .pane-sub { color: #B8B2C0; font-size: 13px; text-align: center; max-width: 220px }
+    .sim-flow .pane-icon { font-size: 36px }
+    .sim-flow .dots { display: flex; gap: 6px; margin-top: 6px }
+    .sim-flow .dots span { width: 7px; height: 7px; border-radius: 50%; background: #444; transition: background .3s }
+    .sim-flow .dots span.active { background: var(--red) }
+
+    /* ---- TABLET BRIDGE SIM ---- */
+    .tablet-sim { display: flex; gap: 10px; align-items: flex-start }
+    .tablet-screen { flex: 1; background: #1a1820; border-radius: 12px; padding: 14px; min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px }
+    .tablet-screen .ts-label { font-size: 11px; color: #A8A2B0; font-weight: 700; letter-spacing: .1em; text-transform: uppercase }
+    .tablet-screen .ts-camera { width: 100%; max-width: 160px; aspect-ratio: 4/3; border-radius: 8px; background: #0a1a2a; border: 2px solid #1a3a5a; display: flex; align-items: center; justify-content: center; font-size: 28px; overflow: hidden; position: relative }
+    .tablet-screen .ts-fps { position: absolute; bottom: 4px; right: 6px; font-size: 10px; color: #38bdf8; font-weight: 800 }
+    .tablet-screen .ts-btn { margin-top: 4px; padding: 6px 16px; border-radius: 999px; background: var(--red); color: #fff; font-size: 12px; font-weight: 800; border: none; cursor: pointer; transition: background .2s }
+    .tablet-screen .ts-btn:hover { background: var(--red-dark) }
+    .link-line { width: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; align-self: center }
+    .link-line .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: blink 1.2s infinite }
+    .link-line .dot:nth-child(2) { animation-delay: .4s }
+    .link-line .dot:nth-child(3) { animation-delay: .8s }
+    @keyframes blink { 0%,100%{opacity:.3} 50%{opacity:1} }
+    .laptop-screen { flex: 1.3; background: #1a1820; border-radius: 12px; padding: 14px; min-height: 180px; display: flex; flex-direction: column; gap: 8px }
+    .laptop-screen .ls-label { font-size: 11px; color: #A8A2B0; font-weight: 700; letter-spacing: .1em; text-transform: uppercase }
+    .laptop-screen .ls-preview { flex: 1; border-radius: 8px; background: #111; border: 2px solid #333; display: flex; align-items: center; justify-content: center; font-size: 16px; color: #A8A2B0; min-height: 80px; position: relative; overflow: hidden }
+    .laptop-screen .ls-preview .stream-on { position: absolute; inset: 0; background: linear-gradient(135deg,#0a1a2a 60%,#1a3a5a); display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; font-weight: 700; opacity: 0; transition: opacity .4s }
+    .laptop-screen .ls-info { font-size: 11px; color: #A8A2B0; text-align: center }
+
+    /* ---- GIF PICKER SIM ---- */
+    .gif-sim { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px }
+    .gif-card { border-radius: 12px; overflow: hidden; border: 2px solid transparent; cursor: pointer; transition: border-color .2s, transform .2s; background: #18151f }
+    .gif-card:hover { transform: translateY(-2px) }
+    .gif-card.selected { border-color: var(--red) }
+    .gif-preview { width: 100%; aspect-ratio: 1; background: #18151f; display: flex; align-items: center; justify-content: center; font-size: 32px; position: relative; overflow: hidden }
+    .gif-preview .frames { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center }
+    .gif-label { padding: 6px 8px; font-size: 11px; font-weight: 800; color: #aaa; text-align: center; background: #111 }
+    .gif-label.sel { color: #fff }
+
+    /* ---- PRINT QUEUE SIM ---- */
+    .print-queue { display: flex; flex-direction: column; gap: 8px }
+    .pq-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: #1a1820; border: 1px solid #2a2730; font-size: 13px; color: #ccc }
+    .pq-item .pq-thumb { width: 36px; height: 36px; border-radius: 6px; background: #2a2730; display: flex; align-items: center; justify-content: center; font-size: 16px; flex: none }
+    .pq-item .pq-name { flex: 1; font-weight: 700 }
+    .pq-item .pq-status { font-size: 11px; font-weight: 800; letter-spacing: .05em; padding: 3px 8px; border-radius: 999px }
+    .pq-item .pq-status.done { background: #0d2a20; color: #2ecc71 }
+    .pq-item .pq-status.printing { background: #2a1a0a; color: #f39c12; animation: pulse .8s infinite }
+    .pq-item .pq-status.queued { background: #1a1a2a; color: #888 }
+    @keyframes pulse { 0%,100%{opacity:.6} 50%{opacity:1} }
+
+    /* ---- GREEN SCREEN SIM ---- */
+    .gs-sim { display: flex; gap: 10px; align-items: flex-end }
+    .gs-before, .gs-after { flex: 1; border-radius: 12px; overflow: hidden; border: 2px solid #333; position: relative; min-height: 140px; display: flex; align-items: center; justify-content: center }
+    .gs-label-abs { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 800; letter-spacing: .08em; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,.5); color: #fff; white-space: nowrap }
+    .gs-before { background: #1a4a1a }
+    .gs-after { background: linear-gradient(160deg, #1a2a6a 40%, #2a4a9a 100%) }
+    .gs-person { font-size: 44px }
+    .gs-arrow { align-self: center; font-size: 20px; color: var(--muted) }
+
+    /* ---- QR SHARE SIM ---- */
+    .qr-sim { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px; background: #18151f; border-radius: 14px }
+    .qr-box { width: 80px; height: 80px; background: #fff; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 42px }
+    .qr-caption { font-size: 12px; color: #B8B2C0; text-align: center; max-width: 210px }
+    .qr-btn { padding: 7px 18px; border-radius: 999px; background: var(--red); color: #fff; font-size: 12px; font-weight: 800; border: none; cursor: pointer; transition: background .2s }
+    .qr-btn:hover { background: var(--red-dark) }
+    .qr-saved { font-size: 11px; color: #2ecc71; font-weight: 800; min-height: 16px }
+
+    /* ---- FLIPBOOK SIM ---- */
+    .flipbook-sim { display: flex; flex-direction: column; align-items: center; gap: 10px }
+    .fb-book { position: relative; width: 120px; height: 80px; cursor: pointer; transform-style: preserve-3d; perspective: 400px; user-select: none }
+    .fb-page { position: absolute; left: 50%; top: 0; width: 55px; height: 80px; border-radius: 2px 6px 6px 2px; border: 1px solid #444; display: flex; align-items: center; justify-content: center; font-size: 20px; transform-origin: left center; transition: transform .3s; backface-visibility: hidden }
+    .fb-page.p1 { background: #e8e0d8; z-index: 3; transform: rotateY(0deg) }
+    .fb-page.p2 { background: #ddd8d0; z-index: 2; transform: rotateY(-10deg) }
+    .fb-page.p3 { background: #d4cec6; z-index: 1; transform: rotateY(-18deg) }
+    .fb-book:hover .p1, .fb-book.flipped .p1 { transform: rotateY(-135deg) }
+    .fb-book:hover .p2, .fb-book.flipped .p2 { transform: rotateY(-65deg) }
+    .fb-hint { font-size: 12px; color: #B8B2C0; text-align: center }
+
+    /* ---- 360 SIM ---- */
+    .s360-sim { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; background: #18151f; border-radius: 14px }
+    .s360-platform { width: 100px; height: 20px; background: #333; border-radius: 50%; margin: 0 auto }
+    .s360-arm { width: 4px; height: 80px; background: #555; margin: 0 auto; border-radius: 2px; transform-origin: bottom center; transition: transform .1s }
+    .s360-cam { width: 36px; height: 24px; background: #222; border-radius: 4px; border: 2px solid #444; margin: -8px auto 0; display: flex; align-items: center; justify-content: center; font-size: 14px }
+    .s360-trail { font-size: 12px; color: #B8B2C0; margin-top: 4px }
+    .s360-btn { padding: 7px 18px; border-radius: 999px; background: var(--red); color: #fff; font-size: 12px; font-weight: 800; border: none; cursor: pointer; transition: background .2s }
+    .s360-btn:hover { background: var(--red-dark) }
+
+    /* ---- CASH ACCEPTOR SIM ---- */
+    .cash-sim { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; background: #18151f; border-radius: 14px }
+    .cash-machine { width: 108px; background: #222; border-radius: 10px; border: 2px solid #444; overflow: hidden; flex: none }
+    .cash-slot { height: 10px; background: #111; margin: 12px 10px 6px; border-radius: 2px; border: 1px solid #555 }
+    .cash-display { margin: 6px 10px; padding: 6px; background: #0a1a0a; border-radius: 4px; font-size: 13px; color: #0f0; font-family: monospace; text-align: center; min-height: 28px; border: 1px solid #1a3a1a }
+    .cash-btn-row { display: flex; gap: 6px; padding: 8px 8px 12px; justify-content: center }
+    .cash-btn { width: 26px; height: 26px; border-radius: 50%; border: none; cursor: pointer; font-size: 10px; font-weight: 800; transition: transform .1s }
+    .cash-btn:active { transform: scale(.9) }
+
+    /* ---- STICKER SIM ---- */
+    .sticker-sim { position: relative; width: 100%; padding-top: 60%; background: #1a1820; border-radius: 12px; overflow: hidden; touch-action: none }
+    .sticker-sim .ss-photo { position: absolute; inset: 10px; background: #2a2030; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 36px; pointer-events: none }
+    .sticker-sim .sticker-item { position: absolute; font-size: 22px; cursor: grab; user-select: none; touch-action: none; transition: transform .15s }
+    .sticker-sim .sticker-item:hover { transform: scale(1.2) }
+    .sticker-hint { font-size: 12px; color: #B8B2C0; text-align: center; margin-top: 6px }
+
+    /* ---- LOCK SIM ---- */
+    .lock-sim { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: #18151f }
+    .lock-badge { font-size: 12px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px }
+    .lock-menu { font-size: 12px; color: #B8B2C0 }
+
+    /* SHARED SIM CONTAINER */
+    .sim-container { margin-top: 18px; padding: 16px; border-radius: 16px; background: var(--sim-bg); border: 1px solid #2a2730 }
+    .sim-container .sim-title { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #ABA5B3; margin-bottom: 12px; display: flex; align-items: center; gap: 8px }
+    .sim-container .sim-title::before { content: ''; display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--red) }
+
+    /* STEP PROCESS */
+    .steps-row { display: flex; gap: 0; align-items: stretch; margin-top: 14px }
+    .step-item { flex: 1; padding: 14px 10px; text-align: center; background: #fff; border: 1px solid var(--line); position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px }
+    .step-item:first-child { border-radius: 14px 0 0 14px }
+    .step-item:last-child { border-radius: 0 14px 14px 0 }
+    .step-item + .step-item { border-left: none }
+    .step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--red); color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none }
+    .step-emoji { font-size: 22px }
+    .step-text { font-size: 12px; font-weight: 700; color: var(--ink); line-height: 1.3 }
+    .step-sub { font-size: 11px; color: var(--muted) }
+
+    /* RESPONSIVE */
     @media (max-width: 860px) {
-      .shots {
-        grid-template-columns: 1fr 1fr
-      }
+      .grid-3 { grid-template-columns: 1fr 1fr }
+      .gif-sim { grid-template-columns: 1fr 1fr }
+      .steps-row { flex-wrap: wrap }
+      .step-item { flex: 1 1 calc(50% - 1px) }
+      .step-item:first-child { border-radius: 14px 0 0 0 }
+      .step-item:last-child { border-radius: 0 0 14px 14px }
     }
-
     @media (max-width: 640px) {
-      .shots,
-      .shots.two {
-        grid-template-columns: 1fr
-      }
-    }
-
-    .banner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 18px;
-      padding: 26px;
-      border-radius: 20px;
-      background: var(--ink);
-      color: #fff
-    }
-
-    .banner h2 {
-      text-align: left;
-      color: #fff;
-      margin: 0 0 6px
-    }
-
-    .banner p {
-      margin: 0;
-      color: #CFC8C0;
-      max-width: 540px;
-      font-size: 15px
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 11px 18px;
-      border-radius: 999px;
-      font: inherit;
-      font-size: 14px;
-      font-weight: 800;
-      text-decoration: none;
-      cursor: pointer;
-      border: 1.5px solid var(--line);
-      background: #fff;
-      color: var(--ink);
-      transition: .2s
-    }
-
-    .btn:hover,
-    .btn:focus-visible {
-      border-color: var(--red);
-      color: var(--red);
-      outline: none
-    }
-
-    .btn.red {
-      background: var(--red);
-      border-color: var(--red);
-      color: #fff
-    }
-
-    .btn.red:hover,
-    .btn.red:focus-visible {
-      background: var(--red-dark);
-      border-color: var(--red-dark);
-      color: #fff
-    }
-
-    .banner .btn.ghost {
-      background: transparent;
-      border-color: #57525A;
-      color: #fff
-    }
-
-    .banner .btn.ghost:hover,
-    .banner .btn.ghost:focus-visible {
-      border-color: #fff;
-      color: #fff
-    }
-
-    footer {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin: 56px 0 0;
-      padding: 22px 0 40px;
-      border-top: 1px solid var(--line);
-      font-size: 14px;
-      color: var(--muted)
-    }
-
-    footer nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px
-    }
-
-    footer nav a {
-      font-weight: 700;
-      color: var(--ink);
-      text-decoration: none
-    }
-
-    footer nav a:hover {
-      color: var(--red)
-    }
-
-    @media (max-width: 860px) {
-      .grid-3 {
-        grid-template-columns: 1fr 1fr
-      }
-    }
-
-    @media (max-width: 640px) {
-      .topnav {
-        justify-content: center;
-        padding: 16px 0 4px
-      }
-
-      .navlinks {
-        width: 100%;
-        justify-content: center;
-        gap: 2px
-      }
-
-      .navlinks a {
-        font-size: 13.5px;
-        padding: 8px 10px
-      }
-
-      .grid-2,
-      .grid-3 {
-        grid-template-columns: 1fr
-      }
-
-      .banner {
-        padding: 22px
-      }
+      .topnav { justify-content: center; padding: 16px 0 4px }
+      .navlinks { width: 100%; justify-content: center; gap: 2px }
+      .navlinks a { font-size: 13.5px; padding: 8px 10px }
+      .grid-2, .grid-3, .gif-sim { grid-template-columns: 1fr }
+      .tablet-sim { flex-direction: column }
+      .link-line { width: 100%; height: 24px; flex-direction: row }
+      .gs-sim { flex-direction: column }
+      .banner { padding: 22px }
+      .steps-row { flex-direction: column }
+      .step-item { border-radius: 0 !important; border-left: 1px solid var(--line) !important; border-top: none }
+      .step-item:first-child { border-radius: 14px 14px 0 0 !important; border-top: 1px solid var(--line) !important }
+      .step-item:last-child { border-radius: 0 0 14px 14px !important }
     }
   </style>
 </head>
@@ -666,9 +305,10 @@
 <body>
   <div class="wrap">
     <header class="topnav">
-      <a class="nbrand" href="/about-us/" aria-label="photobooth4u home"><span class="nmark"
-          aria-hidden="true"><i></i><i></i><i></i><i></i></span><span
-          class="nword"><b>photobooth</b><em>4u</em></span></a>
+      <a class="nbrand" href="/about-us/" aria-label="photobooth4u home">
+        <span class="nmark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="nword"><b>photobooth</b><em>4u</em></span>
+      </a>
       <nav class="navlinks" aria-label="Main">
         <a href="/about-us/">About us</a>
         <a href="/features/" aria-current="page">App &amp; features</a>
@@ -679,893 +319,807 @@
       </nav>
     </header>
 
+    <!-- HERO -->
     <section class="hero">
-      <p class="eyebrow">Full feature breakdown</p>
-      <h1>Every platform, <em>overlays</em>, B&amp;W split, Tablet Bridge &amp; more.</h1>
-      <p class="lead">Everything shipped across our Online Web, Windows/Mac Desktop, Android Tablet,
-        and iPad Offline apps—built for Traditional Booths, <b>Receipt Photobooths</b>, and <b>Photobooth-in-a-Box / Retro
-        Box</b> setups, with real-time QR softcopy scanning, LumaShare Sharing Station, Android/Huawei Tablet Camera
-        Bridge, per-frame PNG overlays, B&amp;W vs Coloured split routing, direct USB SELPHY, secondary 2&times;6 split
-        printers, ESP32 Cash Acceptor &amp; relay lighting, Trading Cards, Roving Photoman (with offline auto-queue),
-        Rush ID, GIF Slideshow, Flipbook, XL print up to 48", and 360 Studio.</p>
+      <p class="eyebrow">Everything your booth can do</p>
+      <h1>Simple, powerful, <em>offline-ready</em> photobooth features.</h1>
+      <p class="lead">One app that runs on Android, iPad, Windows & Mac. Works at weddings, debuts, corporate events, and pop-up kiosks—with or without internet.</p>
       <nav class="jump" aria-label="Jump to section">
-        <a href="#android">Android &amp; Tablet Bridge</a>
-        <a href="#desktop">Windows &amp; Mac offline</a>
-        <a href="#ipad">iPad offline &amp; 360 Arm</a>
-        <a href="#printers-2">Printers, 2&times;6 Split &amp; SELPHY</a>
-        <a href="#designs-frames">Frames, Overlays, B&amp;W Split &amp; Stickers</a>
-        <a href="#greenscreen">Green screen</a>
-        <a href="#lumashare">LumaShare &amp; Sharing Station</a>
-        <a href="#gif-styles">GIF styles &amp; Slideshow</a>
-        <a href="#flipbook">Flipbook</a>
-        <a href="#xl-print">XL print</a>
-        <a href="#extras-more">Cash, Cards, Rush ID, Roving &amp; 360</a>
-        <a href="#matrix">Platform matrix</a>
-        <a href="#lock-support">Lock mode &amp; Support</a>
+        <a href="#apps">📱 Apps & Devices</a>
+        <a href="#printing">🖨️ Printing</a>
+        <a href="#designs">🎨 Designs & Frames</a>
+        <a href="#sharing">📲 Sharing & QR</a>
+        <a href="#gif-styles">🎞️ GIFs & Flipbook</a>
+        <a href="#extras">🎉 Extra Features</a>
+        <a href="#matrix">📊 Platform Matrix</a>
       </nav>
     </section>
 
-    <!-- ANDROID OFFLINE APP -->
-    <section class="block" id="android" aria-labelledby="h-android">
-      <p class="label">Offline &middot; Android 7.0+ tablet &middot; v1.2.04</p>
-      <h2 id="h-android">Android Tablet Offline App &amp; Laptop Bridge Mode</h2>
-      <p class="sub">Run a standalone offline booth on Samsung Galaxy Tab, Huawei, Lenovo, Xiaomi, and more—OR switch to
-        <b>Laptop Guest + Camera Bridge</b> to turn your tablet into your laptop's live touch screen &amp; camera.</p>
+    <!-- ═══════════════════════════════════════════════════════════
+         SECTION 1 · APPS & DEVICES
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="block" id="apps" aria-labelledby="h-apps">
+      <p class="label">Works on your device</p>
+      <h2 id="h-apps">Pick Your App & Run Your Booth</h2>
+      <p class="sub">Same booth software, four platforms. Download once, run offline all night.</p>
 
-      <div class="grid-2">
+      <!-- HOW IT WORKS STEPS -->
+      <div class="steps-row">
+        <div class="step-item">
+          <div class="step-num">1</div>
+          <div class="step-emoji">📥</div>
+          <div class="step-text">Download the app</div>
+          <div class="step-sub">Android, iPad, Windows or Mac</div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">2</div>
+          <div class="step-emoji">🔑</div>
+          <div class="step-text">Enter your event code</div>
+          <div class="step-sub">Your settings sync instantly</div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">3</div>
+          <div class="step-emoji">📡</div>
+          <div class="step-text">Turn on built-in hotspot</div>
+          <div class="step-sub">No venue Wi-Fi needed</div>
+        </div>
+        <div class="step-item">
+          <div class="step-num">4</div>
+          <div class="step-emoji">📸</div>
+          <div class="step-text">Guests tap & shoot</div>
+          <div class="step-sub">Photos print + QR appear</div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:14px">
+        <!-- ANDROID -->
         <article class="card">
-          <span class="pill green">No internet &middot; Built-in hotspot + Sync</span>
-          <h3>Offline Photos, QR Codes, Wi-Fi &amp; Bridge</h3>
+          <span class="pill green">Android 7+ Tablet · v1.2.44</span>
+          <h3>Android Tablet — Offline App</h3>
+          <p>Perfect if you already have a Samsung, Huawei, Lenovo, or Xiaomi tablet. No internet required at the venue.</p>
           <ul class="list">
-            <li><b>100% local storage + Cloud Sync:</b> Saves photos and GIFs to <code>Pictures/photobooth4u/&lt;event&gt;/</code>
-              zero-internet during the party, with optional <b>Cloud Sync</b> to auto-upload queued captures later.</li>
-            <li><b>Laptop Guest + Camera Bridge (<a href="/how-to-tablet-camera/">guide &rarr;</a>):</b> Pair any Android or
-              Huawei tablet over <b>USB-C Tethering</b>, local Wi-Fi/Hotspot, or ADB to stream ~22 fps Camera2 preview
-              plus up to 8 MP full-res shots, play tablet TTS voice countdowns, mirror the 2-step B&amp;W/Colour picker,
-              and show guest controls—using <b>0 extra license slots</b>.</li>
-            <li><b>Built-in tablet Wi-Fi (no router needed):</b> Turn on <i>Make this tablet the booth Wi-Fi</i> (Wi-Fi
-              Direct on Android 10+, local hotspot fallback on Android 8+) and show a <b>Join Wi-Fi</b> QR code before
-              the photo QR.</li>
-            <li><b>Offline Cash Acceptor &amp; Vouchers:</b> Accepts coins &amp; bills via ESP32 (<b>Bluetooth BLE</b>, USB
-              Serial, or Keyboard HID) plus offline single-use vouchers and Thermal/Coloured tiers.</li>
+            <li><b>All photos save locally</b> on the tablet in a neat folder. When you get home, it uploads automatically to your online gallery.</li>
+            <li><b>Built-in Wi-Fi hotspot</b> — guests scan QR codes from their phones without needing venue internet.</li>
+            <li><b>Tablet as guest touchscreen + camera</b> — pair it with a laptop to give guests their own screen to interact with while the laptop does the heavy lifting. <i>No extra license needed.</i></li>
+            <li><b>Accepts cash payments</b> via coin/bill acceptor (connects via Bluetooth or USB).</li>
           </ul>
+
+          <!-- TABLET BRIDGE SIMULATION -->
+          <div class="sim-container" style="margin-top:14px">
+            <div class="sim-title">Try it: Tablet Bridge Mode</div>
+            <div class="tablet-sim">
+              <div class="tablet-screen">
+                <div class="ts-label">📱 Android Tablet</div>
+                <div class="ts-camera" id="ts-cam">
+                  <span>📷</span>
+                  <div class="ts-fps" id="ts-fps" style="display:none">22 fps</div>
+                </div>
+                <button class="ts-btn" id="ts-bridge-btn" onclick="startBridge()">▶ Connect Bridge</button>
+              </div>
+              <div class="link-line" id="ts-link" style="opacity:.2">
+                <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+              </div>
+              <div class="laptop-screen">
+                <div class="ls-label">💻 Laptop (Main Booth)</div>
+                <div class="ls-preview" id="ls-preview">
+                  <span>Waiting…</span>
+                  <div class="stream-on" id="stream-on">🎥 Live Camera</div>
+                </div>
+                <div class="ls-info" id="ls-info">Tablet camera streams here</div>
+              </div>
+            </div>
+          </div>
         </article>
 
+        <!-- DESKTOP -->
         <article class="card">
-          <span class="pill">Kiosk lock &amp; Cameras</span>
-          <h3>Event-Ready Hardware &amp; Lockdown</h3>
+          <span class="pill ink">Windows 10/11 & macOS 11+ · v1.1.130</span>
+          <h3>Windows & Mac — Desktop App</h3>
+          <p>The full flagship booth experience on your laptop or PC. Best for traditional booth setups with DSLR cameras and dye-sub printers.</p>
           <ul class="list">
-            <li><b>Full kiosk lockdown:</b> Auto-boot on power-on, optional Default Home Launcher lock, screen
-              keep-awake, brightness control, immersive full-screen bars, and back-button exit protection.</li>
-            <li><b>Flexible orientation &amp; 3-Attract screens:</b> Lock landscape or portrait, pick Card / Live Camera /
-              Poster Playlist attract screens, and customize 2–60s first/next countdowns.</li>
-            <li><b>Cameras over USB OTG:</b> Supports built-in tablet cameras, external UVC USB webcams / HDMI capture
-              cards (auto-prioritized when plugged in), <b>Canon EOS, Nikon &amp; Sony Alpha</b> DSLRs over USB, and
-              <b>GoPro HERO9+</b> (Wi-Fi / USB).</li>
-            <li><b>Companion Android APKs:</b> Free <b>Roving DSLR Bridge</b> phone app (tether DSLR to laptop
-              Photographer Desk via QR) and <b>Rush ID Station</b> tablet app.</li>
+            <li><b>DSLR & mirrorless cameras</b> — Canon, Nikon, Sony connected over USB. No extra software needed.</li>
+            <li><b>Silent auto-printing</b> — photos print automatically without any popups or dialogs.</li>
+            <li><b>Second monitor support</b> — show a live view or slideshow on a TV or guest display.</li>
+            <li><b>360 Video Studio included</b> — record cinematic 360° spin videos right from your booth setup.</li>
           </ul>
+
+          <!-- BOOTH FLOW SIM -->
+          <div class="sim-container" style="margin-top:14px">
+            <div class="sim-title">Try it: Booth Session Flow</div>
+            <div id="flow-wrap" style="position:relative;overflow:hidden;border-radius:12px;background:#18151f;height:170px">
+              <div id="flow-pane" style="display:flex;width:500%;height:100%;transition:transform .5s ease">
+                <div style="width:20%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px">
+                  <div style="font-size:38px">👋</div>
+                  <div style="color:#fff;font-weight:800;font-size:14px">Welcome Screen</div>
+                  <div style="color:#888;font-size:12px;text-align:center">Guest taps to start</div>
+                </div>
+                <div style="width:20%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px">
+                  <div style="font-size:38px">🖼️</div>
+                  <div style="color:#fff;font-weight:800;font-size:14px">Pick a Frame</div>
+                  <div style="color:#888;font-size:12px;text-align:center">Choose design & layout</div>
+                </div>
+                <div style="width:20%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px">
+                  <div style="font-size:38px" id="flow-cam">3️⃣</div>
+                  <div style="color:#fff;font-weight:800;font-size:14px">Countdown & Shoot</div>
+                  <div style="color:#888;font-size:12px;text-align:center">"3… 2… 1… Smile!"</div>
+                </div>
+                <div style="width:20%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px">
+                  <div style="font-size:38px">🖨️</div>
+                  <div style="color:#fff;font-weight:800;font-size:14px">Auto-Print</div>
+                  <div style="color:#888;font-size:12px;text-align:center">Photo prints silently</div>
+                </div>
+                <div style="width:20%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px">
+                  <div style="font-size:38px">📲</div>
+                  <div style="color:#fff;font-weight:800;font-size:14px">Scan QR & Save</div>
+                  <div style="color:#888;font-size:12px;text-align:center">Get digital copy instantly</div>
+                </div>
+              </div>
+              <!-- dots -->
+              <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px" id="flow-dots">
+                <span style="width:7px;height:7px;border-radius:50%;background:var(--red);display:block" data-step="0"></span>
+                <span style="width:7px;height:7px;border-radius:50%;background:#444;display:block" data-step="1"></span>
+                <span style="width:7px;height:7px;border-radius:50%;background:#444;display:block" data-step="2"></span>
+                <span style="width:7px;height:7px;border-radius:50%;background:#444;display:block" data-step="3"></span>
+                <span style="width:7px;height:7px;border-radius:50%;background:#444;display:block" data-step="4"></span>
+              </div>
+              <button onclick="flowNext()" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.1);border:1px solid #444;color:#fff;border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:14px">›</button>
+              <button onclick="flowPrev()" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.1);border:1px solid #444;color:#fff;border-radius:50%;width:32px;height:32px;cursor:pointer;font-size:14px">‹</button>
+            </div>
+          </div>
         </article>
       </div>
 
-      <article class="card" style="margin-top:14px;">
-        <span class="pill green">Direct Printing &amp; B&amp;W/Colour Split on Android</span>
-        <h3>Wi-Fi, USB OTG, Bluetooth Thermal &amp; Instax</h3>
-        <div class="grid-2" style="margin-top:6px;">
+      <!-- iPad -->
+      <article class="card" style="margin-top:14px">
+        <span class="pill">iPadOS / iOS 15+ · v1.1.54</span>
+        <h3>iPad — Offline App</h3>
+        <p>Smooth, beautiful photobooth on any iPad. Install once, run offline forever. Also works as a 360° arm camera via the free companion app.</p>
+        <div class="grid-2" style="margin-top:8px">
           <ul class="list">
-            <li><b>Wi-Fi printers + Split Routing (no dialog):</b> Auto-discovers AirPrint / Mopria / IPP printers (Epson
-              L8050, Canon, HP, Brother, Canon SELPHY) and routes <b>B&amp;W thermal</b> vs <b>Coloured photo</b> prints
-              to separate printers automatically.</li>
-            <li><b>Bluetooth &amp; network receipt printers:</b> Direct 58 mm &amp; 80 mm Bluetooth (RFCOMM SPP) and
-              Wi-Fi/USB thermal printing with Floyd-Steinberg dithering, darkness test strips, and smoothness presets.</li>
-            <li><b>Fujifilm Instax Link (BLE):</b> Connects via Bluetooth Low Energy to Instax Link mini, SQUARE, and
-              WIDE printers with live film &amp; battery readout.</li>
+            <li><b>Silky smooth camera</b> — tuned for iPad's GPU, even on older models.</li>
+            <li><b>Prints without AirPrint</b> — connects directly to Epson, Canon, and other printers over Wi-Fi.</li>
+            <li><b>Free 360 Arm Camera app</b> — mount an iPhone or iPad on a spinning arm. It auto-starts & stops recording using the motion sensor.</li>
           </ul>
           <ul class="list">
-            <li><b>Direct USB OTG (driverless):</b> Prints straight over a USB cable to <b>DNP DS-RX1 / RX1HS, DS620 /
-                DS620A, DS40</b> (3.5&times;5, 4&times;6, 5&times;7, 6&times;8, 6&times;9 &amp; 2&times;6 dual-cut
-              strips), <b>Canon SELPHY</b> (CP820–CP1500), <b>Epson L-series</b> (L8050, L3210, L3276, ESC/P-R / ESC/P2),
-              and IPP-over-USB printers.</li>
-            <li><b>Browse &amp; Reprint + Print Station:</b> Pick any earlier event photo to reprint on demand, or relay
-              jobs over Wi-Fi to a Windows/Mac <a href="/print-station/">Print Station</a>.</li>
-            <li class="note-li"><b>Needs the laptop app:</b> DNP DS80 / DS820 / QW410, HiTi, Citizen, Mitsubishi, and
-              Sinfonia USB printers require Windows or Mac drivers.</li>
+            <li><b>Use with a laptop</b> — pair the iPad as the camera source for your Windows/Mac booth.</li>
+            <li><b>Offline QR sharing</b> — guests save photos via QR code over your local hotspot, no internet needed.</li>
+            <li class="note-li"><b>Setup tip:</b> Install using Sideloadly (free tool). One-time setup, then it just works.</li>
           </ul>
         </div>
       </article>
+
+      <!-- GUIDE LINKS — consolidated -->
+      <div class="guide-links">
+        <span>Setup guides</span>
+        <a href="/how-to-tablet-camera/">Tablet Bridge</a>
+        <a href="/how-to-ipad-offline/">iPad Offline</a>
+        <a href="/how-to-ipad-camera/">iPad + Laptop</a>
+        <a href="/downloads/">Download apps</a>
+        <a href="/faq/">FAQ</a>
+      </div>
     </section>
 
-    <!-- DESKTOP WINDOWS & MAC OFFLINE APP -->
-    <section class="block" id="desktop" aria-labelledby="h-desktop">
-      <p class="label">Offline &middot; Windows 10/11 (x64) &amp; macOS 11+ (Apple Silicon / Intel) &middot; v1.1.99</p>
-      <h2 id="h-desktop">Windows &amp; Mac Desktop Offline App</h2>
-      <p class="sub">The full flagship studio booth packaged as a standalone desktop app—built-in silent printing,
-        driverless USB SELPHY, secondary 2&times;6 printer routing, Tablet Camera Bridge, external guest display,
-        Cloud Sync, Photoman Studio, Rush ID, and 360 Video Studio.</p>
+    <!-- ═══════════════════════════════════════════════════════════
+         SECTION 2 · PRINTING
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="block" id="printing" aria-labelledby="h-printing">
+      <p class="label">Printers & Hardware</p>
+      <h2 id="h-printing">Printing — From Receipt Rolls to XL Poster Strips</h2>
+      <p class="sub">Plug in your printer and it just works. No dialogs, no popups. Supports thermal receipts, photo dye-subs, inkjet, Instax, and more.</p>
+
+      <!-- PRINT QUEUE SIMULATION -->
+      <div class="sim-container" style="margin-bottom:16px">
+        <div class="sim-title">Try it: Live Print Queue</div>
+        <div class="print-queue" id="print-queue">
+          <div class="pq-item">
+            <div class="pq-thumb">🖼️</div>
+            <div class="pq-name">Session #001 — 4×6 Strip</div>
+            <div class="pq-status done">✓ Printed</div>
+          </div>
+          <div class="pq-item">
+            <div class="pq-thumb">🖼️</div>
+            <div class="pq-name">Session #002 — 4×6 Strip</div>
+            <div class="pq-status printing" id="pq-active">Printing…</div>
+          </div>
+          <div class="pq-item">
+            <div class="pq-thumb">🖼️</div>
+            <div class="pq-name">Session #003 — 2×6 Strip (B&W)</div>
+            <div class="pq-status queued">In queue</div>
+          </div>
+        </div>
+        <button onclick="advancePrintQueue()" style="margin-top:10px;padding:7px 16px;border-radius:999px;background:var(--red);color:#fff;font-size:12px;font-weight:800;border:none;cursor:pointer">▶ Next print</button>
+        <span id="pq-msg" style="margin-left:10px;font-size:12px;color:#888"></span>
+      </div>
 
       <div class="grid-3">
         <article class="card">
-          <span class="pill ink">Zero Venue Internet + Cloud Sync</span>
-          <h3>Offline Share, Sync &amp; Activation</h3>
+          <span class="pill">Photo Printers</span>
+          <h3>Dye-Sub & Inkjet</h3>
+          <p>High-quality photo prints on glossy paper. Auto-prints silently — no popups.</p>
           <ul class="list">
-            <li><b>Local folders + Lossless PNG Masters:</b> Sorts files into <code>Prints</code>, <code>Solo Shots</code>,
-              <code>GIFs</code>, and <code>360 Videos</code> inside <code>Pictures/photobooth4u/</code> with crisp PNG masters.</li>
-            <li><b>Offline-First Cloud Sync + Reprint Pop-up:</b> Works with zero internet, then syncs queued QR uploads to
-              online galleries when reconnected; use <b>Browse &amp; Reprint Pop-up</b> &amp; <b>Arrange &amp; Print</b> anytime.</li>
-            <li><b>Windows Mobile Hotspot:</b> 1-click laptop Wi-Fi hotspot (<code>192.168.137.1</code>) with loopback
-              setup so guests scan QRs without an external router.</li>
-            <li><b>Activate with zero internet:</b> Supports online activation plus offline Machine ID key entry
-              (<code>WIN-…</code> / <code>MAC-…</code>).</li>
+            <li>DNP, HiTi, Citizen, Mitsubishi, Sinfonia, Fujifilm dye-sub printers</li>
+            <li>Epson L8050, Canon G-series inkjet — USB or Wi-Fi</li>
+            <li>Canon SELPHY — USB cable (driverless!) or Wi-Fi</li>
+            <li>Run 2 printers at once and alternate between them automatically</li>
           </ul>
         </article>
 
         <article class="card">
-          <span class="pill">Pro Cameras, Tablet Bridge &amp; 2nd Screen</span>
-          <h3>DSLR, GoPro, Tablet Cam &amp; Monitor</h3>
+          <span class="pill green">Receipt Printers</span>
+          <h3>Thermal (58mm & 80mm)</h3>
+          <p>Compact retro-style prints on receipt rolls. Great for parties and pop-up booths.</p>
           <ul class="list">
-            <li><b>Native USB DSLR &amp; Mirrorless:</b> Drives Canon EOS (incl. 1300D/1500D/60D/6D strobe X-sync), Nikon
-              (live Camera Check exposure apply), and Sony Alpha (PC Remote) over USB without Zadig.</li>
-            <li><b>Action Cams, Webcams &amp; Gyro:</b> Supports <b>Insta360 Ace Pro</b>, <b>GoPro HERO9+</b>, UVC webcams
-              &amp; HDMI cards (pro sliders, multi-frame low-light stacking), plus <b>Windows tablet gyro</b> for 360.</li>
-            <li><b>Tablet Guest + Camera Bridge:</b> Pair an Android/Huawei tablet as a second touch screen &amp; Camera2
-              bridge (<a href="/how-to-tablet-camera/">guide</a>), or pair iPad via Camo/Iriun/Safari (<a href="/how-to-ipad-camera/">guide</a>).</li>
-            <li><b>Guest second screen:</b> Fullscreen HDMI/TV display mirroring attract screens, live view, countdowns, and
-              the 2-step B&amp;W/Colour picker.</li>
+            <li>Bluetooth or USB — works on Android & Windows/Mac</li>
+            <li>Auto B&W dithering for crisp monochrome photos</li>
+            <li>Compatible with Epson, Vozy, Xprinter, Munbyn, Star, and more</li>
+            <li>Split routing — B&W photos go to thermal, colour photos go to photo printer</li>
           </ul>
         </article>
 
         <article class="card">
-          <span class="pill">Silent Print, Desks &amp; 360 Studio</span>
-          <h3>Split Printers, Desks &amp; Record 360</h3>
+          <span class="pill">Instax & Fujifilm</span>
+          <h3>Instax Link (Bluetooth)</h3>
+          <p>Connects wirelessly to Fujifilm Instax printers — mini, SQUARE, or WIDE.</p>
           <ul class="list">
-            <li><b>Silent drivers + Direct USB SELPHY:</b> Auto-prints to DNP, HiTi, Citizen, Mitsubishi, Sinfonia, Canon
-              SELPHY USB (driverless Win/Mac, <a href="/how-to-print-selphy/">guide</a>), Canon G-series 600 DPI, Epson
-              L8050 IPP, 58/80mm thermal, &amp; Instax BLE.</li>
-            <li><b>Secondary 2&times;6 Split + B&amp;W Routing:</b> Auto-route 2-up cut strips to a dedicated 2nd dye-sub
-              printer (HiTi/DNP auto-cut) and separate B&amp;W thermal from Colour photo printers.</li>
-            <li><b>Included Desks &amp; Modes:</b> Photographer Desk (Template Maker, Auto-Frame, Photo Editor, Phone
-              Remote, Roving Bridge), Rush ID Station, ESP32 Cash Acceptor, Trading Cards &amp; Flipbook.</li>
-            <li><b>360 Video Studio (Included):</b> <b>Record 360</b> directly from DSLR/GoPro/HDMI + free iOS 360 Arm
-              Companion (iPhone/iPad gyro motion sensor), 30 presets + Auto mode, Beat-Drop, 3D LUTs &amp; Live TV Wall.</li>
+            <li>Pairs via Bluetooth Low Energy (BLE)</li>
+            <li>Shows live film & battery level</li>
+            <li>Works on Android and Desktop apps</li>
           </ul>
         </article>
       </div>
 
-      <div class="callout">
-        <b>Payments &amp; Internet note:</b> Online booths (plus offline Desktop/Android when connected with your own
-        <b>Self-Hosted Cloudflare Worker</b>) accept live GCash / Maya / ShopeePay PayMongo QRs. With zero internet,
-        Desktop &amp; Android run offline <b>Vouchers</b> and the <b>ESP32 Cash Acceptor</b> cleanly.
-      </div>
-    </section>
-
-    <!-- IPAD OFFLINE APP -->
-    <section class="block" id="ipad" aria-labelledby="h-ipad">
-      <p class="label">Offline &middot; iPadOS / iOS 15.0+ &middot; v1.1.21</p>
-      <h2 id="h-ipad">iPad Offline App, Direct IPP &amp; Free 360 Arm Companion</h2>
-      <p class="sub">Install the native iPad offline app once with Sideloadly to run full events with zero venue
-        internet, smooth GPU camera capture, direct non-AirPrint Wi-Fi printing, Print Station split routing, and the
-        free iPhone/iPad 360 Arm Camera Companion.</p>
-
-      <div class="grid-2">
+      <div class="grid-2" style="margin-top:14px">
         <article class="card">
-          <span class="pill">Zero Internet &middot; AirPrint, Direct IPP &amp; 360 Arm</span>
-          <h3>Full iPad Kiosk + Local QR &amp; Laptop Pairing</h3>
+          <span class="pill ink">Two Printers at Once</span>
+          <h3>2×6 Split Strip & Multi-Printer</h3>
           <ul class="list">
-            <li><b>Smooth 4:3 GPU camera &amp; UVC capture:</b> Tuned native iOS camera pipeline (butter-smooth even on iPad
-              A16 Center Stage), plus UVC HDMI/USB-C adapters (<a href="/how-to-ipad-offline/">iPad offline guide</a>).</li>
-            <li><b>Direct Non-AirPrint IPP + Print Station:</b> Print silently to AirPrint printers, direct network IPP
-              printers (e.g. Epson L8050 over Wi-Fi), LAN receipts (port <code>9100</code>), or relay <b>4&times;6 &amp;
-              2&times;6 split jobs</b> to a laptop <a href="/print-station/">Print Station</a>.</li>
-            <li><b>Use iPad with Laptop &amp; Local QR Sharing:</b> Pair over USB with Camo/Iriun as a laptop webcam or run
-              Safari LAN Guest Bridge (<a href="/how-to-ipad-camera/">iPad + Laptop guide</a>); offline guests save via
-              local QR or AirDrop.</li>
-            <li><b>Free 360 Arm Camera Companion (<a href="/how-to-360-arm/">guide &rarr;</a>):</b> Mount an iPhone/iPad
-              on your 360 arm for CoreMotion gyro auto-start, <code>0.5&times;</code> ultrawide 60/120 fps, AE/AF lock,
-              and accidental-tap Screen Shield streaming to Desktop 360 Desk.</li>
+            <li><b>Dedicated strip printer</b> — 2×6 cut strips automatically route to a second dye-sub printer</li>
+            <li><b>Round-robin</b> — rotate between 2 or 3 printers so one is never idle</li>
+            <li><b>B&W vs Colour split</b> — assign black-and-white designs to thermal, coloured designs to photo printer</li>
           </ul>
-          <p style="margin-top:12px;"><a class="btn" href="/how-to-ipad-offline/">Open iPad Offline Setup Guide &rarr;</a></p>
         </article>
 
-        <figure class="shot contain">
-          <img src="/how-to-ipad-offline/img/ipad-booth-ready.jpg"
-            alt="photobooth4u running full screen offline on an iPad showing Tap to start" loading="lazy">
-          <figcaption><b>iPad Offline App (v1.1.21):</b> Smooth GPU camera capture, direct IPP + Print Station 2&times;6
-            split printing, and free 360 Arm Camera Companion—no internet required.</figcaption>
-        </figure>
+        <article class="card">
+          <span class="pill green">XL Prints</span>
+          <h3>Up to 48″ / 1220mm Strips</h3>
+          <ul class="list">
+            <li>Print giant 4×12″, 8×24″, or 8×32″ strips on inkjet printers</li>
+            <li>Custom paper sizes — set any width & height from 1 to 48 inches</li>
+            <li>Fast 200 DPI JPEG mode for large strips (much faster spooling)</li>
+            <li>Works on Windows & Mac Desktop app</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="guide-links">
+        <span>Printer help</span>
+        <a href="/how-to-print-selphy/">SELPHY Guide</a>
+        <a href="/printer-test/">Printer Test Tool</a>
+        <a href="/print-station/">Print Station</a>
+        <a href="/printers/">All Printers List</a>
       </div>
     </section>
 
-    <!-- 2 PRINTERS, SPLIT 2x6, THERMAL & CANON SELPHY -->
-    <section class="block" id="printers-2" aria-labelledby="h-printers2">
-      <p class="label">Printing &amp; hardware compatibility</p>
-      <h2 id="h-printers2">Dual Printers, 2&times;6 Split, Thermal &amp; Direct USB SELPHY</h2>
-      <p class="sub">Run multiple printers simultaneously, send 2&times;6 cut strips to a dedicated second dye-sub printer,
-        separate B&amp;W thermal vs Colour photo queues, print driverless USB Canon SELPHY on Win/Mac, or reprint past
-        shots with Browse &amp; Reprint.</p>
+    <!-- ═══════════════════════════════════════════════════════════
+         SECTION 3 · DESIGNS & FRAMES
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="block" id="designs" aria-labelledby="h-designs">
+      <p class="label">Make it yours</p>
+      <h2 id="h-designs">Designs, Frames, Stickers & Customization</h2>
+      <p class="sub">Start with beautiful ready-made designs or upload your own Canva frames. Let guests add stickers and text after the shoot.</p>
 
       <div class="grid-3">
         <article class="card">
-          <span class="pill">Multi-printer &amp; 2&times;6 split</span>
-          <h3>2+ Printers &amp; 2&times;6 Split Routing</h3>
+          <span class="pill">Ready-Made Designs</span>
+          <h3>14 Event Categories</h3>
+          <p>Pick from built-in themed designs — no design skills needed.</p>
           <ul class="list">
-            <li><b>+ Add Printer 2 / 3+ (Round-Robin):</b> Rotate pages across Printer 1 &rarr; 2 &rarr; 3 with failover,
-              or trigger a parallel second paper size (e.g., 4R + thermal/Instax) automatically.</li>
-            <li><b>Dedicated Secondary 2&times;6 Strip Printer:</b> Route 2-up cut strips automatically to a 2nd HiTi
-              (P510S/P520L/P525L/P720L) or DNP (DS-RX1/DS620) printer loaded with 2&times;6 cut mode—plus 1-tap
-              <b>Test 4&times;6</b> &amp; <b>Test 2&times;6</b> buttons and Print Station split routing.</li>
-            <li><b>0.5 mm Edges &amp; Per-Printer Tuning:</b> Calibrate cut margins in 0.5 mm steps, tweak lightness/color
-              per printer, or test Wi-Fi printers safely with <a href="/printer-test/"><code>/printer-test/</code></a>.</li>
+            <li>Wedding, Birthday, Debut, Kids Party, Graduation, Prom, Corporate, Christmas, and more</li>
+            <li>Switch between B&W and Colour versions with one tap</li>
+            <li>Save your favourite setup as a Profile so you don't have to configure it again</li>
           </ul>
         </article>
 
         <article class="card">
-          <span class="pill green">80 mm wide &amp; 58 mm</span>
-          <h3>Bluetooth &amp; USB Wired Thermal</h3>
+          <span class="pill green">Custom Frames</span>
+          <h3>Upload Your Own Canva Frames</h3>
+          <p>Upload frames you designed in Canva or Photoshop — the app figures out where the photos go.</p>
           <ul class="list">
-            <li><b>Wide 80 mm &amp; portable 58 mm:</b> Compatible with Vozy G80 (80 mm auto-cut), Vozy MP210 / 50,
-              Epson TM-T20III / T88 / m30, Xprinter (XP-80C, XP-N160II, XP-58), Munbyn, Rongta, Star, ArcticBreeze RP30,
-              Goojprt PT-210 &amp; pocket printers.</li>
-            <li><b>Direct Bluetooth &amp; USB wired:</b> Pairs via Classic Bluetooth (RFCOMM SPP) on Android or prints
-              over USB / Wi-Fi ESC/POS (port <code>9100</code>) on Windows, Mac, Android, and iPad LAN.</li>
-            <li><b>Clean retro dithering:</b> Floyd-Steinberg halftone dithering, <i>Best / Normal / Draft</i> quality,
-              5-level darkness test strips, and anti-banding smooth-print calibration.</li>
+            <li>Up to 100 frames per event, up to 40 photo slots each</li>
+            <li>Detects transparent windows, tilted slots, and coloured shapes automatically</li>
+            <li>Add a PNG overlay on top (like a logo or seasonal decoration)</li>
           </ul>
         </article>
 
         <article class="card">
-          <span class="pill">Driverless USB &amp; Wi-Fi</span>
-          <h3>Canon SELPHY, Epson L8050 &amp; Canon G</h3>
+          <span class="pill">After-Shoot Decoration</span>
+          <h3>Stickers, Text & Zoom</h3>
+          <p>Guests can decorate their photo strip right after shooting.</p>
           <ul class="list">
-            <li><b>Direct USB Canon SELPHY (<a href="/how-to-print-selphy/">guide &rarr;</a>):</b> Driverless USB cable
-              printing for CP800–CP1500 right inside Desktop (Win/Mac) &amp; Android OTG—plus Wi-Fi AirPrint/IPP without
-              CP1500 multi-copy stalls and borderless Postcard (<code>100&times;148 mm</code>) priority.</li>
-            <li><b>Epson L8050 / Canon G-series:</b> Borderless USB &amp; direct non-AirPrint IPP Wi-Fi (including on
-              iPad!) plus calibrated <b>600 DPI USB</b> output for Canon G1010/G-series inkjets.</li>
-            <li><b>Studio dye-sub printers:</b> Full Windows/Mac silent support for DNP, HiTi, Citizen, Mitsubishi,
-              Sinfonia &amp; Fujifilm ASK, plus Android USB OTG for DNP RX1/DS620/DS40.</li>
+            <li>10 sticker packs — Trending, Y2K, Wedding, Birthday, Debut, Graduation, Christmas, and more</li>
+            <li>Add custom text in 5 font styles</li>
+            <li>Zoom & pan individual photo boxes (1×–2.5×)</li>
           </ul>
         </article>
       </div>
 
-      <div class="grid-2" style="margin-top:14px;">
-        <article class="card">
-          <span class="pill ink">Per-device printer routing</span>
-          <h3>Separate B&amp;W vs Colour Printers</h3>
-          <ul class="list">
-            <li><b>Opt-in routing (Setup &rsaquo; Layout &amp; Printer):</b> Assign your <b>B&amp;W &middot; thermal</b>
-              printer and <b>Colour &middot; photo</b> printer separately per device—a laptop and a tablet can even use
-              different printer pairs on the same event code.</li>
-            <li><b>Voucher/Payment tier printer lock:</b> Optionally bind each payment option (e.g. <i>Option 1
-                Thermal</i> vs <i>Option 2 Coloured</i>) to its own dedicated printer and quality profile.</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <span class="pill">Operator print control</span>
-          <h3>Print Queue, Browse &amp; Reprint &amp; Arrange</h3>
-          <ul class="list">
-            <li><b>Browse &amp; Reprint Pop-up:</b> Tap any captured session or photo in the scrollable event grid to
-              inspect, change copies, switch printer/paper, and reprint immediately.</li>
-            <li><b>Arrange &amp; Print + Queue Status:</b> Combine arbitrary captured shots into fresh custom multi-tile
-              print sheets on the fly and monitor live spool/queue jobs without leaving the booth.</li>
-          </ul>
-        </article>
-      </div>
-    </section>
-
-    <!-- READY-MADE DESIGNS, OVERLAYS, B&W SPLIT, 40-SPOT FRAMES & STICKERS -->
-    <section class="block" id="designs-frames" aria-labelledby="h-designs">
-      <p class="label">Templates, Overlays, B&amp;W Split &amp; Guest Customization</p>
-      <h2 id="h-designs">Designs, PNG Overlays, B&amp;W vs Colour Split &amp; Stickers</h2>
-      <p class="sub">Start with curated event designs, upload up to 100 Canva frames (up to 40 spots each), add crisp
-        per-frame or collage PNG overlays with white-doodle protection, optionally split B&amp;W thermal vs Coloured photo
-        designs, and let guests decorate with stickers, text, and custom framing.</p>
-
-      <div class="grid-3">
-        <article class="card">
-          <span class="pill">Ready-made &amp; Pre-categorized</span>
-          <h3>Ready-Made Designs &amp; 2-Step Picker</h3>
-          <ul class="list">
-            <li><b>14 event categories + Saved Profiles:</b> Built-in themes for Wedding, Birthday, Debut, Kids Party, Baby
-              Shower, Graduation, Christening, Christmas, New Year, Summer, Anniversary, Prom, Corporate, and Receipt
-              booths—with cloud-synced <b>Saved Profiles</b> &amp; <b>My Themes</b>.</li>
-            <li><b>Uploaded frames as top-level choices:</b> Guests can pick your custom <i>Your frames</i> right from the
-              top layout row, or choose between <i>Design 1, Design 2…</i> before shooting.</li>
-            <li><b>Opt-in B&amp;W vs Coloured Separation:</b> Toggle <i>Separate B&amp;W and colour prints</i> (optional
-              in Setup &rsaquo; Layout). Built-in layouts carry <b>B&amp;W</b> vs <b>Colour</b> tags (with 1-tap <i>Make
-              colour version</i>), uploaded frames auto-scan colour pixels so coloured artwork stays <b>Colour</b> while
-              monochrome frames can be set to <b>B&amp;W (thermal)</b>, <b>Colour (photo)</b>, or <b>Either-way</b>, and
-              guests see a clean 2-step <b>B&amp;W designs</b> vs <b>Coloured designs</b> picker with grayscale previews.</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <span class="pill">Canva PNG &middot; Overlays &amp; Edit Layout</span>
-          <h3>100 Frames, Overlays &amp; 4-in-1 Auto-Sectioning</h3>
-          <ul class="list">
-            <li><b>Auto-detect up to 40 spots/frame:</b> Upload up to 100 Canva/Photoshop frames (PNG/JPG); detects
-              transparent windows, white boxes, tilted slots, or chromakey colours—and <b>preserves enclosed white
-              doodles</b> (e.g. coffee cups, stars, text) instead of punching photo holes through them.</li>
-            <li><b>3 Ways to Add Overlays:</b> Attach a transparent PNG overlay onto <b>built-in layouts</b> (plus logo
-              corner positioning &amp; sizes), tap <b>&#129513; Add overlay</b> on any uploaded frame (with 1-tap <i>Apply
-              to all frames</i> &amp; batch drop), or add a sheet-wide <b>Collage Overlay</b>. Auto-removes outer white on
-              Canva Free PNGs while keeping white inside outlines intact!</li>
-            <li><b>4-in-1 Auto-Sectioning &amp; Edit Layout:</b> Auto-detect Polaroid, Wallet, &amp; Strip sections, rotate
-              photo spots 90&deg;/180&deg;/270&deg;, toggle <b>Strip Repeat Mode</b>, and use in-place <b>Edit Layout</b>
-              to drag/rotate spliced sections with locked print dimensions.</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <span class="pill">After the last shot</span>
-          <h3>10 Sticker Packs, Text, Crop &amp; Timer</h3>
-          <ul class="list">
-            <li><b>Adjust Framing &amp; Design:</b> After the session, tap <b>&#9986;&#65039; Adjust Framing &amp;
-                Design</b> to customize the finished print before sending it to the printer &amp; QR.</li>
-            <li><b>10 Sticker Packs + Decorate Timer:</b> Toggle curated packs (<i>Trend &amp; Y2K, Aesthetic, Party,
-                Wedding, Birthday, Debut &amp; 18, Graduation, Classic, Christmas, Christening</i>) or custom PNG props
-              with configurable decorate countdowns (<code>15 s–2 min</code> or untimed).</li>
-            <li><b>Custom text &amp; photo framing:</b> Add captions or trend phrases in 5 font styles (Pill Badge,
-              Outline, Neon Glow), plus zoom (<code>1.0&times;–2.5&times;</code>) and pan individual photo boxes.</li>
-          </ul>
-        </article>
+      <!-- STICKER DECORATION SIMULATION -->
+      <div class="sim-container" style="margin-top:14px">
+        <div class="sim-title">Try it: Guest Decoration Screen</div>
+        <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
+          <div style="flex:1;min-width:200px">
+            <div class="sticker-sim" id="sticker-canvas">
+              <div class="ss-photo">👩‍👦‍👦</div>
+              <!-- stickers dropped here by JS -->
+            </div>
+            <div class="sticker-hint">Tap stickers to add, drag to move around ↑</div>
+          </div>
+          <div style="flex:1;min-width:140px">
+            <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#B8B2C0;margin-bottom:8px">Tap to add sticker</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px" id="sticker-palette">
+              <button type="button" onclick="addSticker('🌸')" style="font-size:24px;background:none;border:none;cursor:pointer;padding:4px">🌸</button>
+              <button type="button" onclick="addSticker('⭐')" style="font-size:24px;background:none;border:none;cursor:pointer;padding:4px">⭐</button>
+              <button type="button" onclick="addSticker('🎀')" style="font-size:24px;background:none;border:none;cursor:pointer;padding:4px">🎀</button>
+              <button type="button" onclick="addSticker('💫')" style="font-size:24px;background:none;border:none;cursor:pointer;padding:4px">💫</button>
+              <button type="button" onclick="addSticker('🌈')" style="font-size:24px;background:none;border:none;cursor:pointer;padding:4px">🌈</button>
+              <button type="button" onclick="addSticker('💕')" style="font-size:24px;background:none;border:none;cursor:pointer;padding:4px">💕</button>
+              <button type="button" onclick="addSticker('✨')" style="font-size:24px;background:none;border:none;cursor:pointer;padding:4px">✨</button>
+              <button type="button" onclick="addSticker('🎉')" style="font-size:24px;background:none;border:none;cursor:pointer;padding:4px">🎉</button>
+            </div>
+            <button type="button" onclick="clearStickers()" style="margin-top:10px;padding:5px 12px;border-radius:999px;background:#2a2730;border:1px solid #3a3540;color:#B8B2C0;font-size:12px;font-weight:700;cursor:pointer">Clear all</button>
+          </div>
+        </div>
       </div>
 
-      <div class="grid-2" style="margin-top:14px;">
+      <!-- GREEN SCREEN -->
+      <div style="margin-top:14px" id="greenscreen">
         <article class="card">
-          <span class="pill">Welcome cards, Attract modes &amp; Power saver</span>
-          <h3>3 Attract Modes, Cards &amp; Color Palettes</h3>
-          <ul class="list">
-            <li><b>3 Idle / Attract Screens:</b> Choose <b>Branded Card</b>, <b>Live Camera</b> mirror idle view, or
-              <b>Idle Video / Poster Slides</b> playlist—plus kiosk <b>Power Saver</b> sleep dimming.</li>
-            <li><b>6 designer card aesthetics &amp; palettes:</b> Pick from <i>Luxe Corner Waves</i>, <i>Aura &amp;
-                Sparkles</i>, <i>Coquette Stitched</i>, <i>Pop Retro 3D</i>, <i>Scrapbook Doodles</i>, or standalone
-              cards with 1-click palettes like <i>Charm Blush &amp; Navy</i>, <i>Sweet Berry</i>, and <i>Midnight Gold</i>.</li>
-          </ul>
-        </article>
+          <span class="pill green">Green Screen</span>
+          <h3>Swap the Background Instantly</h3>
+          <p>Put guests anywhere — a beach, a galaxy, your brand backdrop. Works with or without a physical green cloth.</p>
 
-        <article class="card">
-          <span class="pill green">Voice &amp; Hands-free</span>
-          <h3>Spoken Countdowns, Timers &amp; Smile to Start</h3>
-          <ul class="list">
-            <li><b>Virtual assistant voice countdowns:</b> Friendly spoken guidance (<i>&ldquo;Get ready&hellip; Three,
-                Two, One&hellip; Smile!&rdquo;</i>) in <b>English and Tagalog</b>—even plays through paired Android
-              Tablet Bridge speakers.</li>
-            <li><b>Separate 1st &amp; Next Shot Countdowns (<code>2–60 s</code>):</b> Give guests extra pose prep for Shot 1
-              while keeping shots 2–4 snappy, with saved sync persistence.</li>
-            <li><b>Hands-free &ldquo;Smile to start&rdquo;:</b> Trigger sessions automatically by smiling, screen tap, or
-              Bluetooth shutter clicker.</li>
-          </ul>
-        </article>
-      </div>
-
-      <div class="shots" aria-label="Design and welcome card previews">
-        <figure class="shot">
-          <img src="/about-us/assets/pb4u-02-layouts-v2.jpg"
-            alt="12 built-in print layouts plus My frame and Frame collage" loading="lazy">
-          <figcaption><b>12+ layouts &amp; custom frames:</b> Strips, grids, polaroids, hero shots, landscape prints, and
-            40-spot Canva frames.</figcaption>
-        </figure>
-        <figure class="shot contain">
-          <img src="/assets/welcome-card-options-guide.png"
-            alt="Branded welcome card customization options and palettes" loading="lazy">
-          <figcaption><b>Welcome card aesthetics:</b> Customize card style, decoration waves/sparkles, and 1-click color
-            palettes.</figcaption>
-        </figure>
-        <figure class="shot contain">
-          <img src="/assets/charm-up-client-bottom-right-mockup.png"
-            alt="Branded welcome screen mockup with custom aesthetic card" loading="lazy">
-          <figcaption><b>Guest-facing welcome screen:</b> Clean standalone branded card look ready for weddings, debuts,
-            and corporate events.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- GREEN SCREEN -->
-    <section class="block" id="greenscreen" aria-labelledby="h-green">
-      <p class="label">Setup &rsaquo; Extras &rsaquo; Green screen</p>
-      <h2 id="h-green">Green Screen (Cloth &amp; No-Cloth AI)</h2>
-      <p class="sub">Swap the background live in real time and in full-resolution saved/printed photos—whether you have a
-        green or blue cloth backdrop or just a plain wall.</p>
-
-      <div class="grid-2">
-        <article class="card">
-          <span class="pill green">Best edge quality</span>
-          <h3>Green Screen (Green or Blue Cloth)</h3>
-          <ul class="list">
-            <li><b>Pick your cloth color:</b> Choose <b>Green</b>, <b>Blue</b>, or use <b>Pick from camera</b> to sample
-              your exact backdrop shade directly from the live camera feed.</li>
-            <li><b>Clean edge &amp; spill removal:</b> Adjustable <b>Strength</b> slider (<code>15%–95%</code>) keeps
-              white shirts, dark hair, and flyaway edges solid without green halos or ghosting.</li>
-            <li><b>Live view + custom scenes:</b> Preview the swapped background live while guests pose, and choose from
-              built-in scenes or upload your own backdrop image.</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <span class="pill">No cloth needed</span>
-          <h3>No-Cloth AI Background Swap (Beta)</h3>
-          <ul class="list">
-            <li><b>Works on a plain wall:</b> Remove and replace the background without hanging a green cloth—ideal for
-              tight indoor venues and roving setups.</li>
-            <li><b>Same custom backdrops:</b> Drop in your branded event graphic, travel scene, or themed artwork behind
-              guests automatically.</li>
-            <li><b>Smooth performance:</b> Keeps the live view responsive while saving full-resolution final photos.</li>
-          </ul>
-        </article>
-      </div>
-    </section>
-
-    <!-- LUMASHARE & SEPARATE SHARING STATION -->
-    <section class="block" id="lumashare" aria-labelledby="h-luma">
-      <p class="label">Setup &rsaquo; Session &rsaquo; QR &amp; after-session</p>
-      <h2 id="h-luma">LumaShare Pop-up &amp; Separate Sharing Station</h2>
-      <p class="sub">Keep the main camera moving with a LumaShare-style big photo reveal, or offload QR scanning to a
-        dedicated second screen so guests never hold up the booth line.</p>
-
-      <div class="grid-2">
-        <article class="card">
-          <span class="pill">On the booth screen</span>
-          <h3>LumaShare Pop-up Modes</h3>
-          <ul class="list">
-            <li><b>LumaShare Pop-up + QR:</b> Shows the big finished photo full-screen first (configurable
-              <code>0–8 s</code> delay), then opens a large, clean QR pop-up for instant phone saving.</li>
-            <li><b>LumaShare Pop-up &middot; No QR:</b> Displays the full-screen photo followed by a <i>Print &amp;
-                Done</i> pop-up for print-only events.</li>
-            <li><b>Print first option:</b> Optionally hold the QR pop-up until auto-print finishes so guests grab their
-              print and scan in one smooth flow.</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <span class="pill ink">Separate photo session screen</span>
-          <h3>Dedicated Sharing Station (<code>/station/</code>)</h3>
-          <ul class="list">
-            <li><b>1-scan QR pairing:</b> Tap <i>Pair Sharing Station (Scan QR)</i> to link any separate phone, tablet,
-              or laptop on a stand.</li>
-            <li><b>Zero queue bottleneck:</b> The main booth shows a quick hand-off prompt (or returns straight to Start)
-              so the next group can shoot immediately while the previous guests scan and save at the Sharing Station.</li>
-            <li><b>Session pills &amp; privacy:</b> One QR saves print, GIF, and solo photos together; choose <i>Only show
-                current session</i> for privacy or <i>Allow browsing event gallery</i>.</li>
-          </ul>
-        </article>
-      </div>
-
-      <div class="shots two" aria-label="Booth and QR sharing previews">
-        <figure class="shot">
-          <img src="/about-us/assets/pb4u-06-traditional-booth.jpg"
-            alt="Laptop booth running setup and auto-print with a second monitor for guests" loading="lazy">
-          <figcaption><b>Dual-screen or Sharing Station:</b> Run a guest monitor on HDMI, or pair a separate tablet/phone
-            as a dedicated QR Sharing Station.</figcaption>
-        </figure>
-        <figure class="shot">
-          <img src="/about-us/assets/pb4u-07-share-photos-v3.jpg"
-            alt="Guest QR code sharing for individual photos and event gallery" loading="lazy">
-          <figcaption><b>Instant QR sharing:</b> Guests scan one QR for their photo strip, solo shots, and GIFs—online
-            or offline over local Wi-Fi.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- GIF STYLES -->
-    <section class="block" id="gif-styles" aria-labelledby="h-gif">
-      <p class="label">Setup &rsaquo; Extras &rsaquo; Output mode</p>
-      <h2 id="h-gif">GIF Styles, Final Shots Slideshow &amp; Live Motion</h2>
-      <p class="sub">Available on Online, Windows/Mac Desktop, Android, and iPad Offline apps. Choose <b>GIF only</b> or
-        <b>Photo + GIF (Both)</b> to give guests a still strip and an animated GIF on one QR code.</p>
-
-      <div class="grid-3">
-        <article class="card">
-          <span class="pill">1 &middot; Picture frame</span>
-          <h3>Where the GIF &amp; Slideshow Sit</h3>
-          <ul class="list">
-            <li><b>Chosen layout / Strip &amp; Grid:</b> Places motion clips inside your active event layout with all
-              custom branding and text—or drops crisp stills one by one into your layout.</li>
-            <li><b>Solo layout / Event design:</b> Places each clip or still slide inside your Solo / event design
-              template, even when printed photos use a strip.</li>
-            <li><b>Polaroid Card / Plain camera:</b> Pick a standalone Polaroid slideshow card (7 background themes, 4
-              card colors, zero crop!) or full wide plain camera feed.</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <span class="pill">2 &middot; Animation style</span>
-          <h3>5 Motion &amp; Slideshow Styles</h3>
-          <ul class="list">
-            <li><b>&#9889; Auto (Smart Match):</b> Automatically picks <i>Story Replay</i> for vertical/receipt strips
-              and <i>Multi-Box Boomerang</i> for grids and multi-cut sheets.</li>
-            <li><b>&#10024; Multi-Box Boomerang:</b> Captures motion during the countdown before each shot; every box
-              animates together in sync.</li>
-            <li><b>&#127916; Story Replay:</b> Plays one box at a time in order (Box 1 &rarr; 2 &rarr; 3 &rarr; 4), then
-              pauses on the finished strip.</li>
-            <li><b>&#127902; Full Session:</b> Continuous recording across the whole session, dynamically fast-forwarded
-              into a smooth 4–5 second recap.</li>
-            <li><b>&#128444;&#65039; Final Shots Slideshow:</b> Crisp animated carousel of guests' full-resolution still
-              photos (Polaroid card, Event design, or Event layout drops)—zero blur!</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <span class="pill">3 &middot; Loop mode &amp; Looks</span>
-          <h3>Playback &amp; Filters</h3>
-          <ul class="list">
-            <li><b>&#128260; Boomerang (default):</b> Plays forward to the final pose, then smoothly reverses in a
-              seamless ping-pong bounce loop.</li>
-            <li><b>&#9654;&#65039; Forward only:</b> Plays straight through from start to finish and restarts, with
-              automatic fast-forward pacing so nothing feels cut short.</li>
-            <li><b>Vintage &amp; color looks:</b> Selected booth filters (Film, Faded, 70s, Instant, Noir, Soft skin)
-              apply to GIF frames too.</li>
-          </ul>
-        </article>
-      </div>
-    </section>
-
-    <!-- FLIPBOOK -->
-    <section class="block" id="flipbook" aria-labelledby="h-flip">
-      <p class="label">Included extra &middot; Website, Desktop &amp; Android</p>
-      <h2 id="h-flip">Printed Flipbook Studio</h2>
-      <p class="sub">Guests record a short motion clip, preview it in an interactive on-screen flipbook player, get an
-        animated GIF QR code, and receive print-ready cards arranged for fast cutting and binding.</p>
-
-      <div class="grid-2">
-        <article class="card">
-          <span class="pill">Capture &amp; Covers</span>
-          <h3>Recording, Cover &amp; QR Back Card</h3>
-          <ul class="list">
-            <li><b>Clip length &amp; frame count:</b> Record <code>4 s</code>, <code>5 s</code>, <code>6 s</code>
-              (default), or <code>7 s</code>; choose <code>16</code>, <code>24</code> (default), <code>30</code>, or
-              <code>40</code> frames. The booth keeps the sharpest frames spaced by movement.</li>
-            <li><b>Motion prompts:</b> Optional on-screen motion cues while guests record.</li>
-            <li><b>3 Cover card styles:</b> <i>Logo + title</i>, <i>Clip photo</i> (hero frame with dark gradient band),
-              or <i>Your image</i> (custom uploaded cover).</li>
-            <li><b>Back card with digital QR:</b> Optional back card embedding a scannable QR code to the digital
-              flipbook/GIF plus a custom caption (e.g. <i>"Scan to view &amp; share your flipbook"</i>).</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <span class="pill">Imposition &amp; Speed</span>
-          <h3>Sheet Layout, Binding &amp; Two-Printer Pooling</h3>
-          <ul class="list">
-            <li><b>Stack-cut or In-order collation:</b> <i>Stack-cut</i> arranges cards across sheets so cutting the
-              stacked pages drops every booklet into the exact page order automatically.</li>
-            <li><b>Grid presets:</b> <i>Auto</i> (~45&times;34 mm cards; 8 on 4&times;6, 32 on A4), <i>6 per sheet</i>,
-              or <i>8 per sheet</i>. Works on real sheet sizes (4&times;6, A4, Letter—not receipt rolls or narrow strips).</li>
-            <li><b>Binding gutter &amp; page numbers:</b> Optional 6 mm left binding margin with dashed fold guide,
-              staple placement dots, and rotated frame numbers.</li>
-            <li><b>Two-printer pooling:</b> Optionally assign a second printer to split sheets or copies in parallel and
-              cut guest wait time in half.</li>
-          </ul>
-        </article>
-      </div>
-    </section>
-
-    <!-- XL PRINT -->
-    <section class="block" id="xl-print" aria-labelledby="h-xl">
-      <p class="label">Large &amp; custom formats &middot; Up to 48 inches (1220 mm)</p>
-      <h2 id="h-xl">XL Print Support</h2>
-      <p class="sub">Yes—photobooth4u supports XL strips and custom paper sizes up to <b>48 inches (1220 mm)</b>,
-        built for wide-format inkjet photo printers like the Epson L8050, L3210, and other large-sheet printers.</p>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th style="width:26%">Capability</th>
-              <th style="width:44%">What it does</th>
-              <th style="width:30%">Platform support</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><b>XL Strip 4 layout (<code>stripxl</code>)</b></td>
-              <td>4 large stacked shots tuned to a <code>1:4</code> tall aspect ratio for XL strip prints.</td>
-              <td>Windows &amp; Mac, Android, Online</td>
-            </tr>
-            <tr>
-              <td><b>1-Tap XL presets &amp; Custom sizes</b></td>
-              <td>One-tap <b>+ 4&times;12 in</b>, <b>+ 8&times;24 in</b>, and <b>+ 8&times;32 in</b> presets, or enter any
-                custom width/height from <code>1–48 in</code> (<code>25–1220 mm</code>) up to 6 saved sizes.</td>
-              <td>Windows &amp; Mac, Android, Online</td>
-            </tr>
-            <tr>
-              <td><b>Fast 200 DPI JPEG XL mode</b></td>
-              <td>Switch between <code>300 DPI PNG (default)</code> and <code>200 DPI JPEG (faster XL)</code> on sheets
-                &ge; 300 mm for much faster spooling on 12–32+ in XL strips.</td>
-              <td>Windows &amp; Mac Desktop (and Print Helper)</td>
-            </tr>
-            <tr>
-              <td><b>Driver slot &amp; Media type</b></td>
-              <td>Bind an exact saved <i>User-Defined</i> driver paper slot per size, pick <i>Paper / media type</i>
-                (Glossy, Matte, Plain), and automatically request custom paper dimensions if unmatched.</td>
-              <td>Windows &amp; Mac Desktop (and Print Helper)</td>
-            </tr>
-            <tr>
-              <td><b>1 strip per sheet &amp; Auto-paper map</b></td>
-              <td>Toggle <i>1 strip per sheet</i> to disable 2-up pairing on wide sheets, and map <code>XL Strip 4</code>
-                to automatically switch to your XL paper size and printer queue.</td>
-              <td>Windows &amp; Mac Desktop, Android, Online</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="callout">
-        <b>Printer note for XL Print:</b> Full driver-level XL printing (<code>200 DPI JPEG</code> fast mode, saved
-        <code>User-Defined</code> driver paper slots, and media type control) runs on the <b>Windows &amp; Mac Desktop
-          app</b> (or Online with Print Helper). On <b>Android</b>, you can add XL sizes and print via Wi-Fi IPP or the
-        Android Print Dialog if your printer accepts that banner/custom size; thermal receipt rolls also print tall
-        strips continuously; dye-sub printers (DNP / Canon SELPHY) remain limited by their physical media sizes (up to
-        6&times;9 on Android DNP, 8&times;12 on Desktop DNP/Citizen/Mitsubishi).
-      </div>
-
-      <div class="shots two" aria-label="Keychain sheet and print preview">
-        <figure class="shot contain">
-          <img src="/keychain-guide/img/3-step3-preview-sheet.png"
-            alt="2.5 by 7.5 inch keychain strips arranged on a full sheet with cut lines" loading="lazy">
-          <figcaption><b>Exact-scale packing:</b> 2.5&times;7.5&Prime; acrylic keychain strips pack onto A4, Letter, or
-            8R sheets with thin cut lines.</figcaption>
-        </figure>
-        <figure class="shot contain">
-          <img src="/keychain-guide/img/5-print-preview-overlay.png"
-            alt="Print preview window before the first print showing paper size, printer, and layout" loading="lazy">
-          <figcaption><b>Print preview before printing:</b> Checks paper size, copies, 2-up strip split, or flipbook
-            sheets before sending the first job.</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- KEYCHAINS, CARDS, CASH, PHOTOMAN, RUSH ID, AR & 360 -->
-    <section class="block" id="extras-more" aria-labelledby="h-extras-more">
-      <p class="label">More event tools, booths &amp; revenue features</p>
-      <h2 id="h-extras-more">Trading Cards, Cash Acceptor, Photoman, Rush ID, AR &amp; 360</h2>
-      <p class="sub">Everything included with your booth—built for Traditional booths, Receipt Photobooths,
-        Photobooth-in-a-Box / Retro Box setups, roving teams, weddings, debuts, corporate events, and unattended kiosks.</p>
-
-      <div class="grid-2">
-        <article class="card">
-          <span class="pill">Included &middot; Keychains &amp; Cards / Certificates</span>
-          <h3>2.5&times;7.5&Prime; Keychains, Trading Cards &amp; Certificates</h3>
-          <ul class="list">
-            <li><b>Keychain strips at real size:</b> Pack multiple <code>2.5&times;7.5&Prime;</code> strips onto A4, Letter,
-              or 8R paper at true 100% scale with cut guides (<a href="/keychain-guide/">Keychain guide &rarr;</a>) plus
-              <b>360 Spin &amp; Print</b> frame extraction.</li>
-            <li><b>Collectible Trading Card Booth (<code>2.5&times;3.5&Prime;</code>):</b> Guest photo + name + subtitle
-              + stats, custom back-of-card Q&amp;A prompts, dual-sided printing, and interactive 3D Holo card viewer!</li>
-            <li><b>Certificate Booth &amp; Print Preview:</b> Landscape award certificates with custom circular photo,
-              seal &amp; date, plus pre-print confirmation pop-up.</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <span class="pill">Included &middot; Roaming, Photoman &amp; Rush ID</span>
-          <h3>Photoman Studio, Roving Bridge &amp; Rush ID</h3>
-          <ul class="list">
-            <li><b>Photoman Studio (<a href="/how-to-photoman/">guide &rarr;</a>):</b> Build independent <b>Photoman
-                Templates</b>, enable <b>Auto-Frame</b> for incoming DSLR shots, edit brightness &amp; exposure right on
-              the laptop station with the <b>Built-in Photo Editor</b>, trigger via <b>Phone Remote Control</b>
-              (<code>/rove/</code>), or pop out a dedicated desk window.</li>
-            <li><b>Roving DSLR Bridge (Android APK + Offline Auto-Queue):</b> Tether a Canon, Nikon, or Sony DSLR via
-              USB OTG to queue live photos over local Wi-Fi into your laptop's Photographer Desk. If Android gets
-              disconnected out of Wi-Fi range, it <b>queues photos safely offline</b> and continues sending
-              automatically once reconnected!</li>
-            <li><b>Dedicated Rush ID Station (<a href="/rush/"><code>/rush/</code></a>):</b> Included desktop/Android
-              ID &amp; passport photo tool alongside the main photobooth!</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <span class="pill">Included &middot; Guest interaction</span>
-          <h3>Video Guestbook, Print Requests &amp; AR Moving Picture</h3>
-          <ul class="list">
-            <li><b>Video Guestbook:</b> Guests record 15, 30, or 60-second audio/video messages with up to 5 custom
-              question prompts and get a QR code (plus 1-click zip download in the online gallery).</li>
-            <li><b>Guest Print Requests:</b> Guests scan their QR, tap <i>Ask for a print at the booth</i>, and
-              operators approve or dismiss from the dock (rate-limited to prevent spam).</li>
-            <li><b>AR Moving Picture (<a href="/ar/"><code>/ar/</code></a>):</b> Point a phone camera at a printed photo
-              and watch the captured motion clip play right on top of the physical print.</li>
-          </ul>
-        </article>
-
-        <article class="card">
-          <span class="pill green">Self-service monetization &amp; lighting</span>
-          <h3>Cash Acceptor, Relay Lighting, PayMongo QR &amp; Vouchers</h3>
-          <ul class="list">
-            <li><b>Offline ESP32 Cash Acceptor + Relay Lighting:</b> Connect an ESP32 bill/coin acceptor via two-way
-              <b>Bluetooth BLE / SPP</b> (Android, incl. Huawei tablets), <b>USB Serial</b> (Desktop), or <b>Keyboard HID</b>—syncs
-              live <code>price{}</code> &amp; <code>credit{}</code> status, supports configurable <b>idle credit expiry</b> (10 min default),
-              drives 4–8 relay lighting / NeoPixel channels (with <code>SN74AHCT125N</code> 5V buffer support), and works 100% offline! (<a href="/cash-acceptor/">Wiring &amp; sketch guide &rarr;</a>)</li>
-            <li><b>PayMongo QR &amp; Self-Hosted Cloudflare Worker:</b> Accept GCash, Maya, &amp; ShopeePay QRs on
-              Online booths—or point Desktop/Android at your own custom <b>Cloudflare Worker</b> URL.</li>
-            <li><b>Unlimited Payment Options &amp; Vouchers:</b> Create custom-labeled packages (e.g. <i>Option 1–4</i>,
-              <i>No print: softcopy only</i>, or <i>Thermal</i> vs <i>Coloured</i> tiers), display selected <b>Template Price</b> &amp;
-              live waiting-credit badges on cards, print compact single-use voucher batches, hide the floating welcome banner when desired,
-              and link each option to its own layout tier &amp; dedicated printer.</li>
-          </ul>
-        </article>
-
-        <article class="card" style="grid-column: 1 / -1;">
-          <span class="pill green">Included &middot; Desktop + Free iOS 360 Arm Companion</span>
-          <h3>Enhanced 360 Video Studio: Gyro Motion Sensor, DSLR/GoPro, 30 Presets, Beat-Drop &amp; Live TV Wall</h3>
-          <div class="grid-2" style="margin-top:6px;">
-            <ul class="list">
-              <li><b>Free iOS 360 Arm Camera Companion (<a href="/how-to-360-arm/">guide &rarr;</a>):</b> Mount an
-                iPhone/iPad on the spinning arm with CoreMotion <b>gyro / motion sensor auto-start &amp; stop</b>,
-                <code>0.5&times;</code> ultrawide 60/120 fps, AE/AF lock, and Screen Shield—or capture directly via
-                <b>Record 360</b> using a Canon/Nikon/Sony DSLR connected to a laptop or tablet (<a
-                  href="/how-to-360/dslr/">guide</a>), GoPro, HDMI capture card, or Windows tablet gyro!</li>
-              <li><b>Preset Styles &amp; Auto Mode:</b> Choose curated looks with custom velocity curves (0.25&times; super
-                slow-mo, speed ramp, boomerang, roller) plus automated hands-free rotation.</li>
-            </ul>
-            <ul class="list">
-              <li><b>Pro Video Finishing:</b> Beat-Drop audio sync, 3D LUT color grading, 40+ animated particle/frame
-                overlays, custom intros/outros &amp; text banners—powered by bundled GPU/<code>ffmpeg</code>.</li>
-              <li><b>Instant Share &amp; Live TV Wall:</b> Offline QR downloads, animated GIF companion export, and a
-                real-time looping <b>360 Live TV Wall</b> display for the venue.</li>
-            </ul>
+          <div class="sim-container" style="margin-top:12px">
+            <div class="sim-title">Try it: Before & After</div>
+            <div class="gs-sim">
+              <div class="gs-before">
+                <div class="gs-person">🧍</div>
+                <div class="gs-label-abs">Before — green backdrop</div>
+              </div>
+              <div class="gs-arrow">→</div>
+              <div class="gs-after" id="gs-after-panel">
+                <div class="gs-person">🧍</div>
+                <div class="gs-label-abs" id="gs-label">Beach scene</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+              <button onclick="setScene('linear-gradient(160deg,#1a2a6a,#2a4a9a)','🏖️ Beach scene')" style="padding:5px 12px;border-radius:999px;background:#1a2a6a;color:#9ac;font-size:12px;font-weight:700;border:1px solid #2a4a9a;cursor:pointer">🏖️ Beach</button>
+              <button onclick="setScene('linear-gradient(160deg,#0a0a2a,#1a0a4a)','🌌 Galaxy scene')" style="padding:5px 12px;border-radius:999px;background:#0a0a2a;color:#88a;font-size:12px;font-weight:700;border:1px solid #1a0a4a;cursor:pointer">🌌 Galaxy</button>
+              <button onclick="setScene('linear-gradient(160deg,#1a3a0a,#2a5a1a)','🌿 Garden scene')" style="padding:5px 12px;border-radius:999px;background:#1a3a0a;color:#8a8;font-size:12px;font-weight:700;border:1px solid #2a5a1a;cursor:pointer">🌿 Garden</button>
+              <button onclick="setScene('linear-gradient(160deg,#2a1a0a,#4a3a2a)','🌇 City scene')" style="padding:5px 12px;border-radius:999px;background:#2a1a0a;color:#a98;font-size:12px;font-weight:700;border:1px solid #4a3a2a;cursor:pointer">🌇 City</button>
+            </div>
           </div>
         </article>
       </div>
     </section>
 
-    <!-- QUICK PLATFORM MATRIX -->
+    <!-- ═══════════════════════════════════════════════════════════
+         SECTION 4 · SHARING & QR
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="block" id="sharing" aria-labelledby="h-sharing">
+      <p class="label">Instant photo delivery</p>
+      <h2 id="h-sharing">QR Sharing & Sharing Station</h2>
+      <p class="sub">Every guest walks away with their digital photo — scan a QR code and it's saved on their phone in seconds.</p>
+
+      <div class="grid-2">
+        <article class="card">
+          <span class="pill">On the Booth Screen</span>
+          <h3>Big Photo Reveal + QR</h3>
+          <ul class="list">
+            <li><b>Photo reveal first</b> — the finished photo shows full-screen for a moment (like LumaShare), then the QR appears</li>
+            <li><b>One QR = everything</b> — the strip, GIF, and solo shots are all behind the same QR code</li>
+            <li><b>Print first option</b> — hold the QR until printing is done so guests grab print + scan in one move</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <span class="pill ink">Separate Sharing Station</span>
+          <h3>Separate Device for Scanning</h3>
+          <ul class="list">
+            <li><b>No queue bottleneck</b> — the booth immediately resets for the next group while previous guests scan at a separate tablet or phone on a stand</li>
+            <li><b>Pair in one scan</b> — tap "Pair Sharing Station" and scan the QR on the second device</li>
+            <li><b>Privacy control</b> — show only the current session, or allow guests to browse the full event gallery</li>
+          </ul>
+
+          <!-- QR SIM -->
+          <div class="sim-container" style="margin-top:12px">
+            <div class="sim-title">Try it: Scan to Save</div>
+            <div class="qr-sim">
+              <div class="qr-box">📷</div>
+              <div class="qr-caption">Your photo is ready! Scan the QR code with your phone camera.</div>
+              <button class="qr-btn" onclick="simulateScan()">📱 Simulate Scan</button>
+              <div class="qr-saved" id="qr-saved"></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         SECTION 5 · GIFs & FLIPBOOK
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="block" id="gif-styles" aria-labelledby="h-gif">
+      <p class="label">Animated & printed fun</p>
+      <h2 id="h-gif">GIFs, Slideshow & Flipbook</h2>
+      <p class="sub">Give guests both a printed strip and a shareable GIF in one session. Or go full retro with a hand-held printed flipbook!</p>
+
+      <div class="grid-2">
+        <article class="card">
+          <span class="pill">GIF Styles</span>
+          <h3>5 Ways to Animate</h3>
+          <ul class="list">
+            <li><b>⚡ Smart Auto</b> — the app picks the best style based on your layout</li>
+            <li><b>✨ Multi-Box Boomerang</b> — all photo boxes animate together and bounce back</li>
+            <li><b>🎬 Story Replay</b> — plays photos one at a time, like a slideshow</li>
+            <li><b>📽️ Full Session</b> — continuous recording turned into a 4–5 second recap</li>
+            <li><b>🖼️ Final Shots Slideshow</b> — crisp still photos in a carousel (zero blur!)</li>
+          </ul>
+
+          <!-- GIF STYLE PICKER SIM -->
+          <div class="sim-container" style="margin-top:12px">
+            <div class="sim-title">Try it: Pick a GIF Style</div>
+            <div class="gif-sim" id="gif-picker">
+              <div class="gif-card selected" id="gif-boomerang" onclick="selectGif('boomerang')">
+                <div class="gif-preview"><div class="frames" id="frames-boomerang">🤸</div></div>
+                <div class="gif-label sel" id="label-boomerang">Boomerang</div>
+              </div>
+              <div class="gif-card" id="gif-story" onclick="selectGif('story')">
+                <div class="gif-preview"><div class="frames" id="frames-story">1️⃣</div></div>
+                <div class="gif-label" id="label-story">Story Replay</div>
+              </div>
+              <div class="gif-card" id="gif-full" onclick="selectGif('full')">
+                <div class="gif-preview"><div class="frames" id="frames-full">📽️</div></div>
+                <div class="gif-label" id="label-full">Full Session</div>
+              </div>
+            </div>
+            <div style="margin-top:8px;font-size:12px;color:#888;text-align:center" id="gif-desc">Bounces forward then reverses in a loop.</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <span class="pill green">Flipbook Studio</span>
+          <h3>Printed Flipbook for Guests</h3>
+          <p>Guests record a short 4–7 second clip. The app prints it as a stack of mini cards — bind them together and you get a physical flipbook!</p>
+          <ul class="list">
+            <li>Interactive on-screen preview before printing</li>
+            <li>QR code on the back card links to the digital GIF version</li>
+            <li>Smart stack-cut layout — just cut and stack the pages in order</li>
+            <li>Use 2 printers in parallel to cut wait time in half</li>
+          </ul>
+
+          <!-- FLIPBOOK SIM -->
+          <div class="sim-container" style="margin-top:12px">
+            <div class="sim-title">Try it: Tap or Hover to Flip</div>
+            <div class="flipbook-sim">
+              <div class="fb-book" id="fb-book" role="button" tabindex="0" aria-label="Flip preview book" onclick="toggleFlipbook()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleFlipbook();}">
+                <div class="fb-page p1">😄</div>
+                <div class="fb-page p2">😁</div>
+                <div class="fb-page p3">😆</div>
+              </div>
+              <div class="fb-hint" id="fb-hint">Tap or hover over the book to flip it open</div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         SECTION 6 · EXTRA FEATURES
+    ═══════════════════════════════════════════════════════════ -->
+    <section class="block" id="extras" aria-labelledby="h-extras">
+      <p class="label">More built-in tools</p>
+      <h2 id="h-extras">Extra Features — All Included</h2>
+      <p class="sub">Every feature below comes with your booth rental. No add-ons, no upsells.</p>
+
+      <div class="grid-2">
+        <article class="card">
+          <span class="pill">Trading Cards</span>
+          <h3>Collectible Card Booth (2.5×3.5″)</h3>
+          <p>Guests become trading card characters — their photo, name, fun stats, and a custom Q&A on the back. Kids love these!</p>
+          <ul class="list">
+            <li>Dual-sided printing (front photo + back card)</li>
+            <li>Interactive 3D Holo card viewer in the online gallery</li>
+            <li>Custom Q&A prompts on the back (e.g. "Fave song?" or "Life motto?")</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <span class="pill green">Video Guestbook</span>
+          <h3>Record a Message for the Couple</h3>
+          <p>Guests record 15–60 second video messages at the booth. Perfect for weddings and debuts.</p>
+          <ul class="list">
+            <li>Up to 5 custom question prompts shown on screen</li>
+            <li>Guests get a QR link to replay their message</li>
+            <li>Organizer downloads all videos as a zip from the online gallery</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <span class="pill">Roving Photoman</span>
+          <h3>Walk Around with a DSLR</h3>
+          <p>Your photographer roams the event with a DSLR. Photos auto-send to the laptop, get a frame applied, and print — all wirelessly.</p>
+          <ul class="list">
+            <li>DSLR connects to an Android phone via USB, phone sends over Wi-Fi</li>
+            <li>If Wi-Fi drops, photos queue offline and send automatically when reconnected</li>
+            <li>Control the whole thing from a phone using the Remote Control page</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <span class="pill">Rush ID Station</span>
+          <h3>ID & Passport Photo Printing</h3>
+          <p>Run a Rush ID station alongside the main booth — guests take their own ID photos and print instantly.</p>
+          <ul class="list">
+            <li>Included with Desktop and Android apps (no extra license)</li>
+            <li>Standard ID sizes — 1×1″, 2×2″, and passport formats</li>
+            <li>Prints multiple IDs on one sheet to save paper</li>
+          </ul>
+        </article>
+
+        <!-- CASH ACCEPTOR -->
+        <article class="card">
+          <span class="pill green">Self-Service Kiosk</span>
+          <h3>Cash Acceptor & Payments</h3>
+          <p>Turn your booth into a coin-operated kiosk. Guests insert money and the booth unlocks — no attendant needed.</p>
+
+          <div class="sim-container" style="margin-top:12px">
+            <div class="sim-title">Try it: Insert Coin</div>
+            <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+              <div class="cash-machine">
+                <div class="cash-slot"></div>
+                <div class="cash-display" id="cash-display">₱ 0</div>
+                <div class="cash-btn-row">
+                  <button class="cash-btn" style="background:#c0392b;color:#fff" onclick="insertCash(5)" title="₱5">₱5</button>
+                  <button class="cash-btn" style="background:#27ae60;color:#fff" onclick="insertCash(10)" title="₱10">₱10</button>
+                  <button class="cash-btn" style="background:#2980b9;color:#fff" onclick="insertCash(20)" title="₱20">₱20</button>
+                </div>
+              </div>
+              <div>
+                <div style="font-size:13px;color:#E5E0EB">Insert coins using the buttons</div>
+                <div style="font-size:12px;color:#B8B2C0;margin-top:4px">Booth unlocks when credit reaches ₱20</div>
+                <div style="margin-top:8px;font-size:13px;font-weight:800;color:#B8B2C0" id="cash-status">Waiting for payment…</div>
+                <button type="button" onclick="resetCash()" style="margin-top:8px;padding:4px 12px;border-radius:999px;background:#2a2730;border:1px solid #3a3540;color:#B8B2C0;font-size:11px;font-weight:700;cursor:pointer">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <ul class="list" style="margin-top:12px">
+            <li>Also accepts GCash, Maya, ShopeePay QR payments</li>
+            <li>Offline vouchers for prepaid packages</li>
+            <li>Controls LED ring lights too (lights up when booth is active)</li>
+          </ul>
+        </article>
+
+        <!-- 360 VIDEO -->
+        <article class="card">
+          <span class="pill">360° Video Studio</span>
+          <h3>Cinematic 360 Spin Videos</h3>
+          <p>Guests step onto a platform and spin while the camera records. The app edits it into a smooth, music-synced 360 video — instantly shareable.</p>
+
+          <div class="sim-container" style="margin-top:12px">
+            <div class="sim-title">Try it: 360 Arm Spin</div>
+            <div class="s360-sim">
+              <div style="text-align:center">
+                <div class="s360-cam" id="s360-cam">📷</div>
+                <div class="s360-arm" id="s360-arm"></div>
+                <div class="s360-platform"></div>
+                <div style="font-size:28px;margin-top:-4px">🧍</div>
+              </div>
+              <div class="s360-trail" id="s360-trail">Press Start to spin the arm</div>
+              <button class="s360-btn" id="s360-btn" onclick="toggle360()">▶ Start</button>
+            </div>
+          </div>
+
+          <ul class="list" style="margin-top:12px">
+            <li>Use iPhone/iPad as the spinning camera (free companion app)</li>
+            <li>Or use a DSLR, GoPro, or HDMI capture card</li>
+            <li>Beat-drop sync, 3D color grading, 30+ animation presets</li>
+            <li>Live TV Wall display for the venue screen</li>
+          </ul>
+        </article>
+      </div>
+
+      <!-- AR & KEYCHAINS -->
+      <div class="grid-2" style="margin-top:14px">
+        <article class="card">
+          <span class="pill">AR Moving Picture</span>
+          <h3>Bring Your Print to Life</h3>
+          <p>Point your phone at the printed photo and watch the GIF play on top of it — like magic!</p>
+          <ul class="list">
+            <li>Works in any browser — no app download needed</li>
+            <li>Perfect for wedding or debut keepsakes</li>
+          </ul>
+        </article>
+        <article class="card">
+          <span class="pill green">Keychains & Certificates</span>
+          <h3>2.5×7.5″ Keychain Strips</h3>
+          <p>Print slim keychain-sized strips that fit into acrylic keychain holders — popular corporate & graduation giveaway.</p>
+          <ul class="list">
+            <li>Packed at true 100% size with cut guides on A4 or Letter paper</li>
+            <li>Landscape certificate mode too — with circular photo, seal & date</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="guide-links">
+        <span>More guides</span>
+        <a href="/how-to-photoman/">Roving Photoman</a>
+        <a href="/how-to-360-arm/">360 Arm Setup</a>
+        <a href="/cash-acceptor/">Cash Acceptor Wiring</a>
+        <a href="/keychain-guide/">Keychain Guide</a>
+        <a href="/rush/">Rush ID</a>
+        <a href="/ar/">AR Moving Picture</a>
+        <a href="/how-to-extras/">All Extras</a>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         SECTION 7 · PLATFORM MATRIX
+    ═══════════════════════════════════════════════════════════ -->
     <section class="block" id="matrix" aria-labelledby="h-matrix">
       <p class="label">At a glance</p>
-      <h2 id="h-matrix">Which Setup Should You Pick?</h2>
-      <p class="sub">Compare what runs on every platform across Online Web, Windows/Mac, Android Tablet, and iPad Offline.</p>
+      <h2 id="h-matrix">Which Setup Should You Use?</h2>
+      <p class="sub">Not sure which app to pick? Here's a quick comparison.</p>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th style="width:32%">Feature / Capability</th>
-              <th style="width:17%">Online (Web)</th>
-              <th style="width:17%">Windows / Mac</th>
-              <th style="width:17%">Android Offline</th>
-              <th style="width:17%">iPad Offline</th>
+              <th style="width:35%">Feature</th>
+              <th style="width:16%">🌐 Online</th>
+              <th style="width:16%">💻 Win / Mac</th>
+              <th style="width:16%">📱 Android</th>
+              <th style="width:17%">🍎 iPad</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><b>Zero venue internet + Auto Cloud Sync</b></td>
+              <td><b>Works without internet</b></td>
               <td><span class="no">Needs internet</span></td>
-              <td><span class="yes">&#10003; Offline + Sync</span></td>
-              <td><span class="yes">&#10003; Offline + Sync</span></td>
-              <td><span class="yes">&#10003; Offline + Sync</span></td>
+              <td><span class="yes">✓ Offline</span></td>
+              <td><span class="yes">✓ Offline</span></td>
+              <td><span class="yes">✓ Offline</span></td>
             </tr>
             <tr>
-              <td><b>Built-in hotspot (no router)</b></td>
-              <td><span class="no">&ndash;</span></td>
-              <td><span class="yes">&#10003; Windows</span></td>
-              <td><span class="yes">&#10003; Wi-Fi Direct</span></td>
+              <td><b>Built-in Wi-Fi hotspot</b></td>
+              <td><span class="no">—</span></td>
+              <td><span class="yes">✓ Windows</span></td>
+              <td><span class="yes">✓ Wi-Fi Direct</span></td>
               <td><span class="opt">Personal Hotspot</span></td>
             </tr>
             <tr>
-              <td><b>Tablet Guest Screen + Camera Bridge (0 extra slots)</b></td>
-              <td><span class="no">&ndash;</span></td>
-              <td><span class="yes">&#10003; Native Host</span></td>
-              <td><span class="yes">&#10003; Native Bridge</span></td>
-              <td><span class="opt">Camo/Iriun / Safari</span></td>
+              <td><b>Use tablet as guest screen + camera</b></td>
+              <td><span class="no">—</span></td>
+              <td><span class="yes">✓ Android/iPad Bridge</span></td>
+              <td><span class="yes">✓ Native Bridge</span></td>
+              <td><span class="opt">Camo / Safari</span></td>
             </tr>
             <tr>
-              <td><b>DSLR, Mirrorless &amp; Insta360 over USB</b></td>
+              <td><b>DSLR & mirrorless over USB</b></td>
               <td><span class="opt">Chrome (Win/Mac)</span></td>
-              <td><span class="yes">&#10003; Canon/Nikon/Sony/Insta360</span></td>
-              <td><span class="yes">&#10003; USB OTG</span></td>
+              <td><span class="yes">✓ Canon/Nikon/Sony</span></td>
+              <td><span class="yes">✓ USB OTG</span></td>
               <td><span class="opt">UVC USB-C Hub</span></td>
             </tr>
             <tr>
-              <td><b>2+ Printers, Secondary 2&times;6 Split &amp; XL Print (48&Prime;)</b></td>
+              <td><b>Auto silent printing (no dialogs)</b></td>
               <td><span class="opt">With Print Helper</span></td>
-              <td><span class="yes">&#10003; Full Driver + 2&times;6 Split</span></td>
+              <td><span class="yes">✓ Full Driver</span></td>
               <td><span class="opt">IPP / Print Station</span></td>
               <td><span class="opt">AirPrint / Direct IPP</span></td>
             </tr>
             <tr>
-              <td><b>Thermal 58 / 80 mm &amp; Driverless USB SELPHY</b></td>
+              <td><b>Receipt (thermal) printing</b></td>
               <td><span class="opt">AirPrint / Helper</span></td>
-              <td><span class="yes">&#10003; USB SELPHY / BT / Wi-Fi</span></td>
-              <td><span class="yes">&#10003; Direct BT / USB OTG</span></td>
-              <td><span class="yes">&#10003; AirPrint / IPP / LAN</span></td>
+              <td><span class="yes">✓ USB / Bluetooth / Wi-Fi</span></td>
+              <td><span class="yes">✓ Bluetooth / USB OTG</span></td>
+              <td><span class="yes">✓ AirPrint / IPP / LAN</span></td>
             </tr>
             <tr>
-              <td><b>DNP / HiTi / Citizen / Mitsubishi / Sinfonia / Epson L8050</b></td>
-              <td><span class="opt">With Print Helper</span></td>
-              <td><span class="yes">&#10003; All Models</span></td>
-              <td><span class="opt">DNP RX1/620/40 + Epson USB</span></td>
-              <td><span class="opt">Epson IPP / Print Station</span></td>
+              <td><b>GIFs, Slideshow & Flipbook</b></td>
+              <td><span class="yes">✓ Included</span></td>
+              <td><span class="yes">✓ Included</span></td>
+              <td><span class="yes">✓ GIF + Slideshow</span></td>
+              <td><span class="yes">✓ GIF + Slideshow</span></td>
             </tr>
             <tr>
-              <td><b>Custom Frames (100/40 spots), PNG Overlays &amp; Edit Layout</b></td>
-              <td><span class="yes">&#10003; Included</span></td>
-              <td><span class="yes">&#10003; Included + 3600px HD</span></td>
-              <td><span class="yes">&#10003; Included</span></td>
-              <td><span class="yes">&#10003; Included</span></td>
+              <td><b>Stickers, Green Screen, Trading Cards</b></td>
+              <td><span class="yes">✓ Included</span></td>
+              <td><span class="yes">✓ Included</span></td>
+              <td><span class="yes">✓ Included</span></td>
+              <td><span class="yes">✓ Included</span></td>
             </tr>
             <tr>
-              <td><b>B&amp;W vs Coloured Split &amp; Pre-Categorized Printers</b></td>
-              <td><span class="yes">&#10003; 2-Step Picker</span></td>
-              <td><span class="yes">&#10003; 2-Step + Split Printers</span></td>
-              <td><span class="yes">&#10003; 2-Step + Split Printers</span></td>
-              <td><span class="yes">&#10003; 2-Step + Split Printers</span></td>
-            </tr>
-            <tr>
-              <td><b>GIF Styles, Final Shots Slideshow &amp; Flipbook</b></td>
-              <td><span class="yes">&#10003; Included</span></td>
-              <td><span class="yes">&#10003; Included</span></td>
-              <td><span class="yes">&#10003; GIF + Slideshow</span></td>
-              <td><span class="yes">&#10003; GIF + Slideshow</span></td>
-            </tr>
-            <tr>
-              <td><b>10 Sticker Packs, Green Screen, Trading Cards &amp; LumaShare</b></td>
-              <td><span class="yes">&#10003; Included</span></td>
-              <td><span class="yes">&#10003; Included</span></td>
-              <td><span class="yes">&#10003; Included</span></td>
-              <td><span class="yes">&#10003; Included</span></td>
-            </tr>
-            <tr>
-              <td><b>Photoman Studio, Roving Bridge &amp; Rush ID Station</b></td>
-              <td><span class="opt">Template Editor</span></td>
-              <td><span class="yes">&#10003; Full Suite + Phone Ctrl</span></td>
-              <td><span class="yes">&#10003; Roving + Rush ID APK</span></td>
-              <td><span class="opt">Web / Roving Client</span></td>
-            </tr>
-            <tr>
-              <td><b>GCash / Maya QR (PayMongo + Worker) &amp; Cash Acceptor</b></td>
-              <td><span class="yes">&#10003; Live QR + HID Cash</span></td>
-              <td><span class="yes">&#10003; USB/HID Cash + Worker QR</span></td>
-              <td><span class="yes">&#10003; BLE/USB Cash + Worker QR</span></td>
+              <td><b>GCash / Maya payment + Cash Acceptor</b></td>
+              <td><span class="yes">✓ Live QR</span></td>
+              <td><span class="yes">✓ USB/HID + Worker QR</span></td>
+              <td><span class="yes">✓ BLE/USB + Worker QR</span></td>
               <td><span class="opt">Vouchers / HID / Worker</span></td>
             </tr>
             <tr>
-              <td><b>360 Video Studio (Record 360 + Free iOS 360 Arm App)</b></td>
-              <td><span class="no">Unedited share</span></td>
-              <td><span class="yes">&#10003; Included</span></td>
-              <td><span class="opt">Send page to PC</span></td>
-              <td><span class="yes">&#10003; Free 360 Arm Cam</span></td>
+              <td><b>360° Video Studio</b></td>
+              <td><span class="no">Unedited share only</span></td>
+              <td><span class="yes">✓ Full Studio</span></td>
+              <td><span class="opt">Send to laptop</span></td>
+              <td><span class="yes">✓ Free 360 Arm Cam</span></td>
             </tr>
           </tbody>
         </table>
       </div>
+
+      <div class="sim-container" style="margin-top:14px">
+        <div class="sim-title">Try it: Which app matches your gear?</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <button type="button" onclick="pickSetup('dslr')" style="padding:6px 14px;border-radius:999px;background:#2a2730;border:1px solid #3a3540;color:#fff;font-size:12px;font-weight:700;cursor:pointer">📷 Laptop + DSLR + Dye-Sub Printer</button>
+          <button type="button" onclick="pickSetup('tablet')" style="padding:6px 14px;border-radius:999px;background:#2a2730;border:1px solid #3a3540;color:#fff;font-size:12px;font-weight:700;cursor:pointer">📱 Android Tablet Only</button>
+          <button type="button" onclick="pickSetup('ipad')" style="padding:6px 14px;border-radius:999px;background:#2a2730;border:1px solid #3a3540;color:#fff;font-size:12px;font-weight:700;cursor:pointer">🍎 iPad Booth or 360 Arm</button>
+          <button type="button" onclick="pickSetup('bridge')" style="padding:6px 14px;border-radius:999px;background:#2a2730;border:1px solid #3a3540;color:#fff;font-size:12px;font-weight:700;cursor:pointer">🔗 Laptop + Tablet Touchscreen</button>
+        </div>
+        <div id="setup-rec" style="font-size:13px;color:#E5E0EB;padding:10px 14px;border-radius:10px;background:#18151f">Tap a gear setup above to see the best app for you.</div>
+      </div>
+
+      <div class="callout" style="margin-top:14px">
+        💡 <b>Not sure what to pick?</b> Most customers start with the <b>Windows or Mac Desktop app</b> — it supports all cameras, printers, and features. If you only have a tablet, the <b>Android app</b> is a great standalone option. <a href="/about-us/#avail">Message us</a> and we'll help you choose.
+      </div>
     </section>
 
-    <!-- LOCK MODE & SUPPORT -->
+    <!-- ═══════════════════════════════════════════════════════════
+         LOCK MODE & SUPPORT
+    ═══════════════════════════════════════════════════════════ -->
     <section class="block" id="lock-support" aria-labelledby="h-lock">
-      <p class="label">Event safety &amp; assistance</p>
-      <h2 id="h-lock">Lock Mode Button &amp; Responsive Customer Support</h2>
-      <p class="sub">Keep guests out of your booth settings during live parties, and get direct help whenever you need
-        it.</p>
+      <p class="label">Event safety & help</p>
+      <h2 id="h-lock">Lock Mode & Customer Support</h2>
+      <p class="sub">Keep guests out of your settings during the event, and get direct help whenever you need it.</p>
 
       <div class="grid-2">
         <article class="card">
-          <span class="pill ink">PIN &amp; Kiosk protection</span>
-          <h3>One-Tap Lock Mode Button</h3>
+          <span class="pill ink">PIN Protection</span>
+          <h3>One-Tap Lock Mode</h3>
           <ul class="list">
-            <li><b>Instant booth lock:</b> Tap the <b>Lock</b> button in the booth dock (asks for confirmation so an
-              accidental tap never interrupts a session) to lock Setup, Camera, and Printer menus behind your <b>4-digit
-                PIN</b>.</li>
-            <li><b>Synced across devices:</b> Your PIN saves to your rental code and works on every device using that
-              code, with a discreet corner lock icon to unlock anytime.</li>
-            <li><b>Android tablet kiosk lock:</b> Keeps the screen awake, hides system navigation &amp; home bars, and
-              intercepts accidental back-button exits so guests stay inside the booth.</li>
+            <li><b>Tap Lock</b> → enter your 4-digit PIN → all settings are hidden from guests</li>
+            <li>Works on all your devices with the same event code</li>
+            <li>Android kiosk mode — hides home bar, back button, and system navigation</li>
           </ul>
+
+          <div class="sim-container" style="margin-top:12px">
+            <div class="sim-title">Try it: Lock Guest View</div>
+            <div class="lock-sim">
+              <div>
+                <div class="lock-badge" id="lock-badge">🔓 Unlocked — Setup visible</div>
+                <div class="lock-menu" id="lock-menu">Showing: Setup · Camera · Printer · Start</div>
+              </div>
+              <button type="button" onclick="toggleLock()" id="lock-btn" style="padding:7px 16px;border-radius:999px;background:var(--red);color:#fff;font-size:12px;font-weight:800;border:none;cursor:pointer">🔒 Lock Booth</button>
+            </div>
+          </div>
         </article>
 
         <article class="card">
-          <span class="pill green">Fast assistance</span>
-          <h3>Customer Support Ready to Help</h3>
+          <span class="pill green">We're here to help</span>
+          <h3>Customer Support</h3>
           <ul class="list">
-            <li><b>Direct Messenger support:</b> Need help pairing a camera, configuring a printer, or setting up before
-              an event? Message us directly and we assist as soon as possible.</li>
-            <li><b>Free trial before booking:</b> Test your exact laptop, tablet, camera, and printer with Trial Mode
-              first so everything is verified before event day.</li>
-            <li><b>Step-by-step guides &amp; tools:</b> Includes <a href="/how-to-tablet-camera/">Tablet Bridge guide</a>,
-              <a href="/how-to-ipad-camera/">iPad + Laptop guide</a>, <a href="/how-to-ipad-offline/">iPad Offline guide</a>,
-              <a href="/how-to-360-arm/">360 Arm guide</a>, <a href="/how-to-photoman/">Photoman guide</a>,
-              <a href="/printers/">printers</a>, <a href="/how-to-print-selphy/">SELPHY guide</a>,
-              <a href="/printer-test/">printer test</a>, <a href="/camera-test/">camera test</a>,
-              <a href="/how-to-extras/">extras guide</a>, and <a href="/updates/">live release notes</a>.</li>
+            <li><b>Direct Messenger</b> — message us and we respond as fast as possible</li>
+            <li><b>Free trial first</b> — test your camera and printer before the event day</li>
+            <li><b>Step-by-step guides</b> — for every camera, printer, and setup scenario</li>
           </ul>
+
+          <div class="guide-links" style="margin-top:12px">
+            <span>Guides</span>
+            <a href="/how-to-tablet-camera/">Tablet Bridge</a>
+            <a href="/how-to-ipad-offline/">iPad Offline</a>
+            <a href="/how-to-print-selphy/">SELPHY</a>
+            <a href="/how-to-photoman/">Photoman</a>
+            <a href="/camera-test/">Camera Test</a>
+            <a href="/updates/">Release Notes</a>
+          </div>
         </article>
       </div>
     </section>
@@ -1575,46 +1129,270 @@
       <div class="banner">
         <div>
           <h2>Ready to set up your booth?</h2>
-          <p>Download the Windows, Mac, Android, or iPad offline installer, test your camera and printer in Free Trial
-            mode<span id="trialInline" hidden> (code: <code id="trialCode" style="background:#2d2a30;color:#fff;border-color:#57525A;"></code>)</span>,
-            or message us on Messenger for fast support.</p>
+          <p>Download the app, test everything in Free Trial mode<span id="trialInline" hidden> (code: <code id="trialCode" style="background:#2d2a30;color:#fff;border-color:#57525A;"></code>)</span>, then book when you're confident. Need help? Message us directly — we're fast.</p>
         </div>
         <div class="actions">
           <a class="btn red" id="trialBtn" href="/">Try Free Trial</a>
-          <a class="btn ghost" href="https://web.facebook.com/roktetnachi/" target="_blank"
-            rel="noopener noreferrer">Message support</a>
+          <a class="btn ghost" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener noreferrer">Message support</a>
           <a class="btn ghost" href="/downloads/">Get the apps</a>
           <a class="btn ghost" href="/about-us/#packages">See pricing</a>
-          <a class="btn ghost" href="/printers/">Printer directory</a>
         </div>
       </div>
     </section>
 
     <footer>
-      <span><b style="color:var(--ink)">photobooth4u.netlify.app</b> &middot; Cebu</span>
+      <span><b style="color:var(--ink)">photobooth4u.netlify.app</b> · Cebu</span>
       <nav aria-label="Footer">
         <a href="/about-us/">About us</a>
         <a href="/features/">App &amp; features</a>
-        <a href="/compare/">Platform compare</a>
+        <a href="/compare/">Compare</a>
         <a href="/downloads/">Downloads</a>
-        <a href="/updates/">What’s new</a>
-        <a href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener noreferrer">Messenger</a>
+        <a href="/faq/">FAQ</a>
       </nav>
     </footer>
-  </div>
+  </div><!-- /wrap -->
+
   <script>
-    fetch('/api/trial').then(function (r) { return r.json(); }).then(function (d) {
+    // ── TABLET BRIDGE SIM ──
+    let bridgeActive = false;
+    let bridgeTimer = null;
+    function startBridge() {
+      const btn = document.getElementById('ts-bridge-btn');
+      const link = document.getElementById('ts-link');
+      const fps = document.getElementById('ts-fps');
+      const stream = document.getElementById('stream-on');
+      const info = document.getElementById('ls-info');
+      if (bridgeActive) {
+        clearTimeout(bridgeTimer);
+        bridgeActive = false;
+        link.style.opacity = '.2';
+        fps.style.display = 'none';
+        stream.style.opacity = '0';
+        info.textContent = 'Tablet camera streams here';
+        btn.textContent = '▶ Connect Bridge';
+        btn.style.background = 'var(--red)';
+        return;
+      }
+      bridgeActive = true;
+      btn.textContent = '⟳ Connecting…';
+      link.style.opacity = '1';
+      bridgeTimer = setTimeout(() => {
+        if (!bridgeActive) return;
+        fps.style.display = 'block';
+        stream.style.opacity = '1';
+        info.textContent = '✓ Streaming at ~22 fps (tap to disconnect)';
+        btn.textContent = '✓ Connected';
+        btn.style.background = '#1F6F62';
+      }, 900);
+    }
+
+    // ── BOOTH FLOW SIM ──
+    let flowStep = 0;
+    const flowPanes = document.getElementById('flow-pane');
+    const flowDots = document.querySelectorAll('#flow-dots span');
+    function setFlowStep(s) {
+      flowStep = Math.max(0, Math.min(4, s));
+      flowPanes.style.transform = `translateX(-${flowStep * 20}%)`;
+      flowDots.forEach((d, i) => d.style.background = i === flowStep ? 'var(--red)' : '#444');
+    }
+    function flowNext() { setFlowStep((flowStep + 1) % 5); }
+    function flowPrev() { setFlowStep((flowStep + 4) % 5); }
+    setInterval(() => setFlowStep((flowStep + 1) % 5), 3000);
+
+    // ── PRINT QUEUE SIM ──
+    let pqState = 1; // 0=all done, 1=printing #2, 2=printing #3
+    function advancePrintQueue() {
+      const statuses = document.querySelectorAll('.pq-status');
+      const msg = document.getElementById('pq-msg');
+      if (pqState === 1) {
+        statuses[1].textContent = '✓ Printed';
+        statuses[1].className = 'pq-status done';
+        statuses[2].textContent = 'Printing…';
+        statuses[2].className = 'pq-status printing';
+        msg.textContent = 'Session #003 sent to B&W printer';
+        pqState = 2;
+      } else if (pqState === 2) {
+        statuses[2].textContent = '✓ Printed';
+        statuses[2].className = 'pq-status done';
+        msg.textContent = '✓ All sessions printed!';
+        pqState = 0;
+      } else {
+        statuses[0].textContent = '✓ Printed'; statuses[0].className = 'pq-status done';
+        statuses[1].textContent = 'Printing…'; statuses[1].className = 'pq-status printing';
+        statuses[2].textContent = 'In queue'; statuses[2].className = 'pq-status queued';
+        msg.textContent = 'Queue reset';
+        pqState = 1;
+      }
+    }
+
+    // ── STICKER SIM ──
+    let stickerCount = 0;
+    function makeDraggable(el, canvas) {
+      let dragging = false;
+      el.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        el.setPointerCapture(e.pointerId);
+        el.style.cursor = 'grabbing';
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const r = canvas.getBoundingClientRect();
+        const x = Math.max(5, Math.min(88, ((e.clientX - r.left) / r.width) * 100 - 4));
+        const y = Math.max(5, Math.min(80, ((e.clientY - r.top) / r.height) * 100 - 8));
+        el.style.left = x + '%';
+        el.style.top = y + '%';
+      });
+      el.addEventListener('pointerup', () => { dragging = false; el.style.cursor = 'grab'; });
+      el.addEventListener('pointercancel', () => { dragging = false; el.style.cursor = 'grab'; });
+    }
+    function addSticker(emoji) {
+      if (stickerCount >= 8) return;
+      stickerCount++;
+      const canvas = document.getElementById('sticker-canvas');
+      const el = document.createElement('div');
+      el.className = 'sticker-item';
+      el.textContent = emoji;
+      el.style.top = (12 + Math.random() * 58) + '%';
+      el.style.left = (12 + Math.random() * 68) + '%';
+      el.style.fontSize = (20 + Math.random() * 10) + 'px';
+      makeDraggable(el, canvas);
+      canvas.appendChild(el);
+    }
+    function clearStickers() {
+      const canvas = document.getElementById('sticker-canvas');
+      canvas.querySelectorAll('.sticker-item').forEach(e => e.remove());
+      stickerCount = 0;
+    }
+
+    // ── GREEN SCREEN SIM ──
+    function setScene(gradient, label) {
+      document.getElementById('gs-after-panel').style.background = gradient;
+      document.getElementById('gs-label').textContent = label;
+    }
+
+    // ── QR SHARE SIM ──
+    function simulateScan() {
+      const el = document.getElementById('qr-saved');
+      el.textContent = '⟳ Opening photo gallery…';
+      setTimeout(() => { el.textContent = '✓ Photo saved to your phone!'; }, 1200);
+    }
+
+    // ── GIF PICKER SIM ──
+    const gifDescs = {
+      boomerang: 'Bounces forward then reverses in a loop.',
+      story: 'Shows each photo box one at a time, then pauses on the full strip.',
+      full: 'Continuous recording compressed into a 4–5 second recap video.'
+    };
+    const gifFrames = {
+      boomerang: ['🤸','🧍','🤸'],
+      story: ['1️⃣','2️⃣','3️⃣'],
+      full: ['📽️','⚡','🎞️']
+    };
+    let gifAnim = null;
+    function selectGif(mode) {
+      ['boomerang','story','full'].forEach(m => {
+        document.getElementById('gif-'+m).className = 'gif-card' + (m===mode?' selected':'');
+        document.getElementById('label-'+m).className = 'gif-label' + (m===mode?' sel':'');
+      });
+      document.getElementById('gif-desc').textContent = gifDescs[mode];
+      if (gifAnim) clearInterval(gifAnim);
+      let fi = 0;
+      gifAnim = setInterval(() => {
+        fi = (fi + 1) % gifFrames[mode].length;
+        document.getElementById('frames-'+mode).textContent = gifFrames[mode][fi];
+      }, 500);
+    }
+    selectGif('boomerang');
+
+    // ── FLIPBOOK SIM ──
+    function toggleFlipbook() {
+      const book = document.getElementById('fb-book');
+      const flipped = book.classList.toggle('flipped');
+      document.getElementById('fb-hint').textContent = flipped ? 'Pages flipped open — tap again to close' : 'Tap or hover over the book to flip it open';
+    }
+
+    // ── CASH ACCEPTOR SIM ──
+    let cashCredit = 0;
+    const cashTarget = 20;
+    function insertCash(amount) {
+      cashCredit = Math.min(cashCredit + amount, cashTarget + 20);
+      document.getElementById('cash-display').textContent = '₱ ' + cashCredit;
+      const st = document.getElementById('cash-status');
+      if (cashCredit >= cashTarget) {
+        st.textContent = '✓ Unlocked! Booth is ready.';
+        st.style.color = '#2ecc71';
+      } else {
+        st.textContent = '₱' + (cashTarget - cashCredit) + ' more needed';
+        st.style.color = '#B8B2C0';
+      }
+    }
+    function resetCash() {
+      cashCredit = 0;
+      document.getElementById('cash-display').textContent = '₱ 0';
+      const st = document.getElementById('cash-status');
+      st.textContent = 'Waiting for payment…';
+      st.style.color = '#B8B2C0';
+    }
+
+    // ── 360 SPIN SIM ──
+    let spinning = false;
+    let spinAngle = 0;
+    let spinRAF = null;
+    function toggle360() {
+      spinning = !spinning;
+      document.getElementById('s360-btn').textContent = spinning ? '⏹ Stop' : '▶ Start';
+      document.getElementById('s360-trail').textContent = spinning ? '🔴 Recording spin…' : '✓ Done! Processing video…';
+      if (spinning) {
+        (function loop() {
+          if (!spinning) return;
+          spinAngle += 3;
+          document.getElementById('s360-arm').style.transform = `rotate(${spinAngle}deg)`;
+          spinRAF = requestAnimationFrame(loop);
+        })();
+      } else {
+        cancelAnimationFrame(spinRAF);
+        document.getElementById('s360-arm').style.transform = 'rotate(0deg)';
+        spinAngle = 0;
+        setTimeout(() => {
+          document.getElementById('s360-trail').textContent = '✓ Video ready! Sharing QR…';
+        }, 1200);
+      }
+    }
+
+    // ── SETUP PICKER SIM ──
+    const setupRecs = {
+      dslr: '💻 Use the Windows & Mac Desktop App — full USB control for Canon, Nikon & Sony + silent dye-sub printing.',
+      tablet: '📱 Use the Android Offline App — built-in hotspot QR sharing + Bluetooth thermal or USB OTG printing.',
+      ipad: '🍎 Use the iPad Offline App (or the free 360 Arm Cam app for spinning 360 booths).',
+      bridge: '🔗 Run Desktop on your laptop + Tablet Bridge on Android/iPad — 0 extra license slots needed.'
+    };
+    function pickSetup(kind) {
+      document.getElementById('setup-rec').textContent = setupRecs[kind] || '';
+    }
+
+    // ── LOCK MODE SIM ──
+    let boothLocked = false;
+    function toggleLock() {
+      boothLocked = !boothLocked;
+      document.getElementById('lock-badge').textContent = boothLocked ? '🔒 Locked with 4-digit PIN' : '🔓 Unlocked — Setup visible';
+      document.getElementById('lock-menu').textContent = boothLocked ? 'Guest sees: Tap to Start only (settings hidden)' : 'Showing: Setup · Camera · Printer · Start';
+      const btn = document.getElementById('lock-btn');
+      btn.textContent = boothLocked ? '🔓 Unlock (PIN)' : '🔒 Lock Booth';
+      btn.style.background = boothLocked ? '#1F6F62' : 'var(--red)';
+    }
+
+    // ── LIVE TRIAL CODE ──
+    fetch('/api/trial').then(r => r.json()).then(d => {
       if (!d || !d.enabled || !d.code) return;
-      var btn = document.getElementById('trialBtn');
+      const btn = document.getElementById('trialBtn');
       if (btn) btn.href = '/?code=' + encodeURIComponent(d.code);
-      var codeEl = document.getElementById('trialCode');
-      var wrap = document.getElementById('trialInline');
+      const codeEl = document.getElementById('trialCode');
+      const wrap = document.getElementById('trialInline');
       if (codeEl && wrap) {
         codeEl.textContent = d.code;
         wrap.hidden = false;
       }
-    }).catch(function () { });
+    }).catch(() => {});
   </script>
 </body>
-
 </html>

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.132', date: '2026-11-30' },
   { version: '1.1.131', date: '2026-11-30' },
   { version: '1.1.130', date: '2026-11-30' },
   { version: '1.1.129', date: '2026-11-29' },
@@ -239,7 +240,7 @@ export const APP_RELEASES = [
   { version: '1.0.1', date: '2026-10-23' }
 ];
 export const APP = APP_RELEASES[0];
-export const HELPER = { version: '1.1.31', date: '2026-11-29' };
+export const HELPER = { version: '1.1.32', date: '2026-11-30' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
@@ -273,7 +274,7 @@ export async function liveRush() {
 }
 
 // The newest iPad offline app (tag ios-v<version> on GitHub, asset photobooth4u-kiosk-ipad.ipa).
-export const IOS_FALLBACK = { version: '1.1.55', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.55/photobooth4u-kiosk-ipad.ipa' };
+export const IOS_FALLBACK = { version: '1.1.56', url: 'https://github.com/' + REPO + '/releases/download/ios-v1.1.56/photobooth4u-kiosk-ipad.ipa' };
 let liveI = { at: 0, ttl: 0, v: null };
 export async function liveIos() {
   if (liveI.v && Date.now() - liveI.at < liveI.ttl) return liveI.v;
@@ -334,6 +335,14 @@ export async function liveApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-11-30', title: 'Desktop 1.1.132, Print Helper 1.1.32, Android 1.2.46 & iPad/iPhone 1.1.56: Easier Camera Setup & Canon Card Backup', for: ['website', 'app', 'android', 'ipad', 'helper'], app: '1.1.132', android: '1.2.46', ipad: '1.1.56', helper: '1.1.32',
+    items: [
+      '📷 Camera setup is easier to follow: Connect, Settings, and Focus & Test keep camera selection, supported controls, autofocus, and test shots in clear places while the live view stays visible.',
+      '🎛️ Adjust shutter speed, aperture, ISO, and supported white balance from the app. If a camera does not allow a setting or cannot communicate, Settings explains what to check or change on the camera.',
+      '💾 Windows Canon EOS cameras can keep a copy on the camera card while sending the booth photo to the laptop. Camera orientation controls are also easier to find.'
+    ]
+  },
   {
     date: '2026-11-30', title: 'Desktop 1.1.131, Android 1.2.45, iPad & iPhone 1.1.55 & Website: Full-Screen Welcome on All Displays & Lifetime Online + Offline Booth Mode', for: ['website', 'app', 'android', 'ipad'], app: '1.1.131', android: '1.2.45', ipad: '1.1.55',
     items: [

@@ -25959,6 +25959,47 @@
                 style="flex:1; min-width:130px; margin:0; padding:8px 12px; font-size:13px; font-weight:700; background:var(--ink); color:#fff;">📸
                 Take Test Shot</button>
             </div>
+            <details id="camSettings" open
+              style="margin-top:10px; padding:10px 12px; border-radius:10px; background:#f8f9fa; border:1px solid var(--line);">
+              <summary style="font-size:12.5px; font-weight:800; color:var(--ink); cursor:pointer;">⚙ Camera settings</summary>
+              <p class="panel-hint" id="camSettingsNote" aria-live="polite"
+                style="margin:8px 0 0; font-size:11.5px; line-height:1.45;">Connect a USB camera, then read its settings.</p>
+              <div id="camSettingsFields"
+                style="display:none; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; margin-top:8px;">
+                <label id="camSettingsShutterRow" style="display:none; font-size:11.5px; font-weight:700;">Shutter speed
+                  <input id="camSettingsShutter" type="range" min="0" max="1" step="1" value="0"
+                    style="display:block; width:100%; margin-top:6px; accent-color:#d63384;">
+                  <small id="camSettingsShutterValue" style="display:block; font-size:11px; font-weight:700;"></small>
+                  <small id="camSettingsShutterHint" style="display:block; margin-top:3px; font-size:10.5px; font-weight:400; color:var(--ink-dim);"></small>
+                </label>
+                <label id="camSettingsApertureRow" style="display:none; font-size:11.5px; font-weight:700;">Aperture
+                  <input id="camSettingsAperture" type="range" min="0" max="1" step="1" value="0"
+                    style="display:block; width:100%; margin-top:6px; accent-color:#d63384;">
+                  <small id="camSettingsApertureValue" style="display:block; font-size:11px; font-weight:700;"></small>
+                  <small id="camSettingsApertureHint" style="display:block; margin-top:3px; font-size:10.5px; font-weight:400; color:var(--ink-dim);"></small>
+                </label>
+                <label id="camSettingsIsoRow" style="display:none; font-size:11.5px; font-weight:700;">ISO
+                  <input id="camSettingsIso" type="range" min="0" max="1" step="1" value="0"
+                    style="display:block; width:100%; margin-top:6px; accent-color:#d63384;">
+                  <small id="camSettingsIsoValue" style="display:block; font-size:11px; font-weight:700;"></small>
+                  <small id="camSettingsIsoHint" style="display:block; margin-top:3px; font-size:10.5px; font-weight:400; color:var(--ink-dim);"></small>
+                </label>
+                <label id="camSettingsWbRow" style="display:none; font-size:11.5px; font-weight:700;">White balance
+                  <select id="camSettingsWb" style="display:block; width:100%; margin-top:3px; padding:6px; font-size:12px;"></select>
+                  <small id="camSettingsWbHint" style="display:block; margin-top:3px; font-size:10.5px; font-weight:400; color:var(--ink-dim);"></small>
+                </label>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:9px;">
+                <button type="button" class="action-btn" id="camSettingsReadBtn"
+                  style="width:auto; margin:0; padding:6px 12px; font-size:12px;">Read from camera</button>
+                <button type="button" class="action-btn primary" id="camSettingsApplyBtn" disabled
+                  style="width:auto; margin:0; padding:6px 12px; font-size:12px;">Apply changes</button>
+              </div>
+              <p class="panel-hint" id="camSettingsApplyMsg" aria-live="polite"
+                style="display:none; margin:6px 0 0; font-size:11.5px;"></p>
+              <p class="panel-hint" id="camSettingsHint"
+                style="margin:6px 0 0; font-size:10.5px;">The camera’s mode dial stays on the camera. Auto or scene modes may lock individual settings; the camera may choose its nearest supported value.</p>
+            </details>
             <div id="camGuide"
               style="margin-top:10px; padding:10px 12px; border-radius:10px; background:#f8f9fa; border:1px solid var(--line);">
               <div style="font-size:12.5px; font-weight:800; color:var(--ink); margin-bottom:4px;">🧭 Camera check</div>
@@ -27616,12 +27657,22 @@
               <path d="m3 21 7-7" />
             </svg>Resize on the guest screen (live)</button>
         </div>
-        <div class="panel-section d7-pane" data-d7="screen" id="orientationSection" style="display:none;">
-          <p class="panel-label">Screen orientation</p>
-          <p class="panel-hint step-lead">Lock the tablet to landscape or portrait for this event.</p>
-          <div class="chip-row" id="orientChips">
-            <button type="button" class="chip active" data-orient="landscape">Landscape</button>
-            <button type="button" class="chip" data-orient="portrait">Portrait</button>
+        <div class="panel-section d7-pane" data-d7="screen" id="orientationSection">
+          <div id="androidScreenOrientationControls" style="display:none;">
+            <p class="panel-label">Screen orientation</p>
+            <p class="panel-hint step-lead">Lock the tablet to landscape or portrait for this event.</p>
+            <div class="chip-row" id="orientChips">
+              <button type="button" class="chip active" data-orient="landscape">Landscape</button>
+              <button type="button" class="chip" data-orient="portrait">Portrait</button>
+            </div>
+          </div>
+          <div class="sub-group" id="cameraOrientationGroup" style="margin-top:0;">
+            <p class="panel-label">Camera orientation</p>
+            <p class="panel-hint step-lead">If the camera is mounted sideways, turn the live view and captured photos together.</p>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="action-btn" id="rotateCameraOrientationBtn" aria-label="Rotate camera 90 degrees clockwise">&#8635; Rotate 90&deg;</button>
+              <span class="panel-hint" id="cameraOrientationValue" aria-live="polite" style="margin:0;">Rotation: 0&deg;</span>
+            </div>
           </div>
         </div>
         <div class="panel-section d7-pane on" data-d7="welcome" id="brandSection">
@@ -38330,6 +38381,65 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (!u) return '';
         return u.charAt(0) === '/' ? nativeCamHttpBase() + u : u;
       }
+      const CAMERA_ORIENTATION_KEY = 'pb4u.cameraOrientation';
+      function normalizeCameraRotation(value) {
+        var n = Number(value);
+        return [0, 90, 180, 270].indexOf(n) >= 0 ? n : 0;
+      }
+      var cameraRotation = 0;
+      try { cameraRotation = normalizeCameraRotation(localStorage.getItem(CAMERA_ORIENTATION_KEY)); } catch (e) { }
+      var cameraRotationBaseStyles = new WeakMap();
+      function cameraTransform(mirror) {
+        return (cameraRotation ? 'rotate(' + cameraRotation + 'deg) ' : '') + (mirror ? 'scaleX(-1)' : 'scaleX(1)');
+      }
+      function applyCameraPreviewTransform(el, mirror, fitRotatedFrame) {
+        if (!el || !el.style) return;
+        var fit = !!fitRotatedFrame && (cameraRotation === 90 || cameraRotation === 270);
+        var saved = cameraRotationBaseStyles.get(el);
+        if (fit && el.parentElement) {
+          if (!saved) {
+            saved = {};
+            ['inset', 'top', 'right', 'bottom', 'left', 'width', 'height'].forEach(function (name) {
+              saved[name] = { value: el.style.getPropertyValue(name), priority: el.style.getPropertyPriority(name) };
+            });
+            cameraRotationBaseStyles.set(el, saved);
+          }
+          var parent = el.parentElement, pw = parent.clientWidth, ph = parent.clientHeight;
+          if (pw > 4 && ph > 4) {
+            var want = { inset: 'auto', width: ph + 'px', height: pw + 'px', left: ((pw - ph) / 2) + 'px', top: ((ph - pw) / 2) + 'px' };
+            Object.keys(want).forEach(function (name) { if (el.style[name] !== want[name]) el.style[name] = want[name]; });
+          }
+        } else if (saved) {
+          Object.keys(saved).forEach(function (name) {
+            if (saved[name].value) el.style.setProperty(name, saved[name].value, saved[name].priority);
+            else el.style.removeProperty(name);
+          });
+          cameraRotationBaseStyles.delete(el);
+        }
+        el.style.transformOrigin = 'center center';
+        el.style.transform = cameraTransform(!!mirror);
+      }
+      function applyCameraOrientationPreview() {
+        var mir = false; try { mir = typeof mirrorPreview === 'function' && mirrorPreview(); } catch (e) { }
+        try { if (typeof applyStageAspect === 'function') applyStageAspect(); } catch (e) { }
+        applyCameraPreviewTransform(video, mir, true);
+        var surround = document.getElementById('surroundVideo');
+        if (surround) surround.style.transform = video && video.style ? video.style.transform : cameraTransform(mir);
+        var setupVideo = document.getElementById('setupCamVideo');
+        applyCameraPreviewTransform(setupVideo, mir, true);
+        try { if (typeof scpVideo !== 'undefined' && scpVideo) applyCameraPreviewTransform(scpVideo, mir, true); } catch (e) { }
+        try { if (typeof nativeCam !== 'undefined' && nativeCam) nativeCam.lastLayoutSig = ''; if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
+        try { if (typeof usbSyncStageCanvases === 'function') usbSyncStageCanvases(); } catch (e) { }
+        try { if (typeof scpRefresh === 'function') scpRefresh(); } catch (e) { }
+        try { if (typeof syncLutLiveLoop === 'function') syncLutLiveLoop(); } catch (e) { }
+      }
+      function setCameraRotation(value) {
+        cameraRotation = normalizeCameraRotation(value);
+        try { localStorage.setItem(CAMERA_ORIENTATION_KEY, String(cameraRotation)); } catch (e) { }
+        var valueEl = document.getElementById('cameraOrientationValue');
+        if (valueEl) valueEl.textContent = 'Rotation: ' + cameraRotation + '\u00b0';
+        applyCameraOrientationPreview();
+      }
       function camVideoSize() {
         if (nativeCam.active && nativeCam.w && nativeCam.h) return { w: nativeCam.w, h: nativeCam.h };
         try {
@@ -38589,7 +38699,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var mir = false; try { mir = mirrorPreview(); } catch (e) { }
         var filt = ''; try { filt = liveFilterCss(); } catch (e) { }
         var vpH = window.innerHeight || 9999;
-        var canUseNativeStage = inSession && !showingResult && !isEditing && !welCovering && rect && rect.width > 4 && rect.height > 4 && rect.bottom > 0 && rect.top < vpH;
+        var canUseNativeStage = inSession && !showingResult && !isEditing && !welCovering && !cameraRotation && rect && rect.width > 4 && rect.height > 4 && rect.bottom > 0 && rect.top < vpH;
         if (canUseNativeStage) {
           nativeCam._rectRetryCount = 0;
           nativeCam.usingNativeStage = true;
@@ -38634,13 +38744,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var stC = showStageFallback ? ensureNativeCanvas('stage') : nativeCam.stageCanvas;
           if (stC) {
             stC.style.display = (showStageFallback && hasNativeFrame) ? 'block' : 'none';
-            stC.style.transform = mir ? 'scaleX(-1)' : 'scaleX(1)';
+            applyCameraPreviewTransform(stC, mir, true);
             stC.style.filter = filt;
           }
           var scC = inSetup4 ? ensureNativeCanvas('scp') : nativeCam.scpCanvas;
           if (scC) {
             scC.style.display = (inSetup4 && hasNativeFrame) ? 'block' : 'none';
-            scC.style.transform = mir ? 'scaleX(-1)' : 'scaleX(1)';
+            applyCameraPreviewTransform(scC, mir, true);
             scC.style.filter = filt;
           }
           if (hasNativeFrame && (showStageFallback || inSetup4)) paintNativeCanvases();
@@ -40076,7 +40186,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         // The Camera check (see camGuideProbe / camGuideApply): the camera's shutter, aperture and ISO, and a way to set them.
         // null / { supported: false } when this camera (or this older camera program) can't: the card then stays read-only.
         async getExposure() {
-          try { const j = await (await this.req('/camera/props', null, 12000)).json(); return j && j.ok && j.supported ? j : null; } catch (e) { return null; }
+          try { const j = await (await this.req('/camera/props', null, 12000)).json(); return j && j.ok ? j : null; } catch (e) { return null; }
         }
         // want: { shutter: seconds, f: f-number, iso: number, wb: number } (any subset). Answers the settings now and, per setting,
         // "set" | "same" | "locked" | "refused" | "unsupported" in results.
@@ -40683,7 +40793,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var usbLut = (typeof isCustomLutKey === 'function' && isCustomLutKey(filterKey) && typeof customLutData === 'function') ? customLutData(filterKey) : null;
         var usbLutStr = usbLut && typeof customLutStrength === 'function' ? customLutStrength(filterKey) : 1;
         var usbLutSig = usbLut ? (filterKey + '@' + Math.round(usbLutStr * 100) + '|' + (softSkin ? 1 : 0)) : '';
-        var tfStr = mir ? 'scaleX(-1)' : 'scaleX(1)';
+        var tfStr = cameraTransform(mir);
         var seq = usbCam.frameSeq || 0;
         var paintTarget = function (el, show) {
           if (!el) return;
@@ -40691,7 +40801,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var wasShown = el.style.display === 'block';
           if (el.style.display !== wantDisp) el.style.display = wantDisp;
           if (!show) return;
-          if (el._tf !== tfStr) { el.style.transform = tfStr; el._tf = tfStr; }
+          if (el._tf !== tfStr || cameraRotation) { applyCameraPreviewTransform(el, mir, true); el._tf = tfStr; }
           if (el._filt !== filt) { el.style.filter = filt; el._filt = filt; }
           var resized = (el.width !== src.width || el.height !== src.height);
           if (resized) { el.width = src.width; el.height = src.height; }
@@ -42344,7 +42454,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       function applyMirror() {
         const prev = mirrorPreview();
-        video.style.transform = prev ? 'scaleX(-1)' : 'scaleX(1)';
+        applyCameraPreviewTransform(video, prev, true);
         try { document.getElementById('surroundVideo').style.transform = video.style.transform; } catch (e) { }
         try { if (typeof scpRefresh === 'function') scpRefresh(); } catch (e) { }
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
@@ -42410,7 +42520,20 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // The whole camera picture is kept; each layout box crops it once, to its
       // own shape. (Cropping here to the 4:5 preview first and then again to a
       // wide box zoomed photos in far beyond what the camera framed.)
+      function rotateCameraShotCanvas(c) {
+        var degrees = cameraRotation, w = c && c.width, h = c && c.height;
+        if (!c || !degrees || !w || !h) return c;
+        var out = document.createElement('canvas');
+        out.width = (degrees === 90 || degrees === 270) ? h : w;
+        out.height = (degrees === 90 || degrees === 270) ? w : h;
+        var ctx = out.getContext('2d');
+        ctx.translate(out.width / 2, out.height / 2);
+        ctx.rotate(degrees * Math.PI / 180);
+        ctx.drawImage(c, -w / 2, -h / 2, w, h);
+        return out;
+      }
       function finalizeShotCanvas(c, index) {
+        c = rotateCameraShotCanvas(c);
         try { if (typeof webcamMarkShot === 'function') webcamMarkShot(c); } catch (e) { }
         applyBgReplace(c);
         if (filterKey !== 'none' || softSkin || dateStamp || (typeof guestLooksOn !== 'undefined' && guestLooksOn)) {
@@ -77213,7 +77336,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             c.classList.toggle('active', c.dataset.orient === _androidOrientationChoice);
           });
         }
-        var sec = document.getElementById('orientationSection');
+        var sec = document.getElementById('androidScreenOrientationControls');
         var allowed = !!(window.__PB && window.__PB.android && window.__PB.orientation === 'either');
         if (sec) sec.style.display = allowed ? '' : 'none';
         if (applyNative !== false && window.__PB && window.__PB.android && window.__PBLocal && typeof window.__PBLocal.setOrientation === 'function') {
@@ -77230,7 +77353,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
           });
         }
-        var sec = document.getElementById('orientationSection');
+        var sec = document.getElementById('androidScreenOrientationControls');
         if (sec) {
           var allowed = !!(window.__PB && window.__PB.android && window.__PB.orientation === 'either');
           sec.style.display = allowed ? '' : 'none';
@@ -77238,6 +77361,20 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         window.addEventListener('pb-orientation-change', function () {
           setAndroidOrientationUI(_androidOrientationChoice);
         });
+      })();
+
+      // ---- Step 7 · Camera orientation ----
+      (function () {
+        var btn = document.getElementById('rotateCameraOrientationBtn');
+        var value = document.getElementById('cameraOrientationValue');
+        if (value) value.textContent = 'Rotation: ' + cameraRotation + '\u00b0';
+        if (btn) btn.addEventListener('click', function () {
+          setCameraRotation((cameraRotation + 90) % 360);
+        });
+        window.addEventListener('resize', function () {
+          if (cameraRotation) requestAnimationFrame(applyCameraOrientationPreview);
+        });
+        if (cameraRotation) requestAnimationFrame(applyCameraOrientationPreview);
       })();
 
       // ---- Attract mode switching ----

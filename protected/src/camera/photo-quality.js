@@ -168,6 +168,7 @@
       function camGuideRender() {
         const box = document.getElementById('camGuide'), tb = document.getElementById('camGuideRows');
         if (!box || !tb) return;
+        camSettingsBind();
         const rb = document.getElementById('camGuideReadBtn'), ab = document.getElementById('camGuideApplyBtn');
         if (rb && !rb._pbBound) { rb._pbBound = true; rb.addEventListener('click', function () { camGuideMsg('Reading the camera…'); camGuideProbe().then(function () { camGuideMsg(camGuideCan ? '' : 'This camera cannot be read from here: take a test shot instead.'); }); }); }
         if (ab && !ab._pbBound) { ab._pbBound = true; ab.addEventListener('click', function () { camGuideApply(); }); }
@@ -201,14 +202,143 @@
         try { if (p && typeof p.onGuideRender === 'function') p.onGuideRender(light); } catch (e) { }
       }
 
-      // "Read from camera" and "Apply suggested settings": only where the camera program can read and set the camera's shutter, aperture
-      // and ISO (the Windows and Android camera programs for the cameras they support; for any other camera they answer "not
-      // supported" and the two buttons stay hidden). Apply sets those three numbers inside the mode the camera is in. The mode is the
-      // dial on the camera: it is never changed. A setting the camera will not take is reported, never forced.
+      // "Read from camera", manual settings and suggested settings use the native USB camera helper. Controls appear only when the
+      // connected camera reports those properties; the mode dial stays on the camera and settings the camera refuses are reported.
       var camGuideCan = false;
+      var camGuideProps = null;
+      var camGuideProbeState = 'idle';
       function camGuideCamera() { return (typeof usbCam !== 'undefined' && usbCam && usbCam.camera && typeof usbCam.camera.getExposure === 'function') ? usbCam.camera : null; }
       function camGuideMsg(t) { const e = document.getElementById('camGuideApplyMsg'); if (e) { e.textContent = t || ''; e.style.display = t ? 'block' : 'none'; } }
       function camGuideApplyUi() { const r = document.getElementById('camGuideApplyRow'); if (r) r.style.display = camGuideCan ? 'block' : 'none'; }
+      const PB_CAM_SETTING_CHOICES = {
+        shutter: [1/4, 1/5, 1/6, 1/8, 1/10, 1/13, 1/15, 1/20, 1/25, 1/30, 1/40, 1/50, 1/60, 1/80, 1/100, 1/125, 1/160, 1/200, 1/250, 1/320, 1/400, 1/500, 1/640, 1/800, 1/1000, 1/1250, 1/1600, 1/2000, 1/2500, 1/3200, 1/4000, 1/5000, 1/6400, 1/8000],
+        f: [1, 1.1, 1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.5, 2.8, 3.2, 3.5, 4, 4.5, 5, 5.6, 6.3, 7.1, 8, 9, 10, 11, 13, 16, 18, 22, 32],
+        iso: [50, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800, 25600, 51200]
+      };
+      const PB_CAM_SETTING_FIELDS = [
+        { key: 'shutter', id: 'camSettingsShutter', row: 'camSettingsShutterRow', hint: 'camSettingsShutterHint' },
+        { key: 'f', id: 'camSettingsAperture', row: 'camSettingsApertureRow', hint: 'camSettingsApertureHint' },
+        { key: 'iso', id: 'camSettingsIso', row: 'camSettingsIsoRow', hint: 'camSettingsIsoHint' },
+        { key: 'wb', id: 'camSettingsWb', row: 'camSettingsWbRow', hint: 'camSettingsWbHint' }
+      ];
+      function camSettingsFormat(key, value) {
+        if (key === 'shutter') {
+          if (!(value > 0)) return 'Auto / not reported';
+          const dial = pbSnapShutter(value);
+          return dial < 1 ? '1/' + Math.round(1 / dial) + ' s' : (Math.round(dial * 100) / 100) + ' s';
+        }
+        if (key === 'f') return value > 0 ? 'f/' + (Math.round(value * 10) / 10) : 'Not reported';
+        if (key === 'iso') return value > 0 ? 'ISO ' + Math.round(value) : 'Auto / not reported';
+        return 'WB ' + Math.round(value);
+      }
+      function camSettingsClosest(values, current, key) {
+        if (!(current > 0) || !values.length) return '';
+        let best = values[0], distance = Infinity;
+        values.forEach(function (value) {
+          const d = (key === 'shutter' || key === 'iso') ? Math.abs(Math.log(value / current)) : Math.abs(value - current);
+          if (d < distance) { distance = d; best = value; }
+        });
+        return String(best);
+      }
+      function camSettingsChanged() {
+        return PB_CAM_SETTING_FIELDS.some(function (field) {
+          const el = document.getElementById(field.id);
+          return el && !el.disabled && el.value && el.value !== el.dataset.initial;
+        });
+      }
+      function camSettingsMsg(text) {
+        const el = document.getElementById('camSettingsApplyMsg');
+        if (el) { el.textContent = text || ''; el.style.display = text ? 'block' : 'none'; }
+      }
+      function camSettingsRender() {
+        const note = document.getElementById('camSettingsNote'), fields = document.getElementById('camSettingsFields');
+        const apply = document.getElementById('camSettingsApplyBtn');
+        if (!note || !fields) return;
+        const name = (typeof usbCam !== 'undefined' && usbCam && usbCam.name) || 'This camera';
+        if (camGuideProbeState === 'reading') {
+          note.textContent = 'Reading settings from ' + name + '…';
+          fields.style.display = 'none';
+        } else if (camGuideProbeState === 'error') {
+          note.textContent = 'Could not communicate with ' + name + '. Check the USB connection and close any camera menus, then read again.';
+          fields.style.display = 'none';
+        } else if (camGuideProbeState === 'unsupported') {
+          note.textContent = name + ' can take photos through this connection, but it does not expose shutter, aperture, and ISO controls to the app. Change those settings on the camera.';
+          fields.style.display = 'none';
+        } else if (camGuideProbeState === 'available' && camGuideProps) {
+          note.textContent = 'Settings read from ' + name + '. Controls marked as locked cannot be changed in the camera’s current mode.';
+          fields.style.display = 'grid';
+          let visible = 0;
+          PB_CAM_SETTING_FIELDS.forEach(function (field) {
+            const row = document.getElementById(field.row), select = document.getElementById(field.id), hint = document.getElementById(field.hint);
+            if (!row || !select || !hint) return;
+            const settable = !!(camGuideProps.set && camGuideProps.set[field.key]);
+            let choices = field.key === 'wb'
+              ? (Array.isArray(camGuideProps.wbChoices) ? camGuideProps.wbChoices.map(function (x) { return ({ v: Number(x.v), label: String(x.label || ('WB ' + x.v)) }); }).filter(function (x) { return Number.isFinite(x.v); }) : [])
+              : PB_CAM_SETTING_CHOICES[field.key].map(function (v) { return ({ v: v, label: camSettingsFormat(field.key, v) }); });
+            const current = Number(camGuideProps[field.key]);
+            const present = field.key === 'wb' ? choices.length > 0 : (current > 0 || settable);
+            row.style.display = present ? '' : 'none';
+            if (!present) return;
+            visible++;
+            select.replaceChildren();
+            if (!(current > 0) && field.key !== 'wb') {
+              const placeholder = document.createElement('option');
+              placeholder.value = '';
+              placeholder.textContent = settable ? 'Choose a value' : 'Auto / not reported';
+              placeholder.disabled = true;
+              placeholder.selected = true;
+              select.appendChild(placeholder);
+            }
+            choices.forEach(function (choice) {
+              const option = document.createElement('option');
+              option.value = String(choice.v);
+              option.textContent = choice.label;
+              select.appendChild(option);
+            });
+            let selected = field.key === 'wb' && Number.isFinite(current)
+              ? choices.find(function (x) { return Number(x.v) === current; }) && String(current)
+              : camSettingsClosest(choices.map(function (x) { return Number(x.v); }).filter(function (x) { return Number.isFinite(x) && x > 0; }), current, field.key);
+            if (selected) select.value = selected;
+            else if (field.key === 'wb') select.selectedIndex = -1;
+            select.disabled = !settable || choices.length === 0;
+            select.dataset.initial = select.value || '';
+            const currentChoice = choices.find(function (x) { return Number(x.v) === current; });
+            hint.textContent = (Number.isFinite(current) && (current > 0 || field.key === 'wb')
+              ? 'Current: ' + (currentChoice ? currentChoice.label : camSettingsFormat(field.key, current)) + ' · '
+              : '') + (settable ? 'Can change' : 'Locked by camera mode');
+          });
+          fields.style.display = visible ? 'grid' : 'none';
+          if (!visible) note.textContent = name + ' answered, but did not provide adjustable exposure settings. Change them on the camera.';
+        } else {
+          const camera = typeof usbCam !== 'undefined' && usbCam && usbCam.camera;
+          note.textContent = camera
+            ? name + ' is connected, but this camera connection does not provide in-app exposure controls. Change settings on the camera.'
+            : 'Connect a USB camera, then read its settings. Exposure controls are available only when the camera and USB connection support them.';
+          fields.style.display = 'none';
+        }
+        if (apply) apply.disabled = camGuideProbeState !== 'available' || !camSettingsChanged();
+      }
+      function camSettingsBind() {
+        const read = document.getElementById('camSettingsReadBtn'), apply = document.getElementById('camSettingsApplyBtn');
+        if (read && !read._pbBound) {
+          read._pbBound = true;
+          read.addEventListener('click', function () { camGuideProbe(); });
+        }
+        if (apply && !apply._pbBound) {
+          apply._pbBound = true;
+          apply.addEventListener('click', function () { camSettingsApply(); });
+        }
+        PB_CAM_SETTING_FIELDS.forEach(function (field) {
+          const select = document.getElementById(field.id);
+          if (select && !select._pbBound) {
+            select._pbBound = true;
+            select.addEventListener('change', function () {
+              const button = document.getElementById('camSettingsApplyBtn');
+              if (button) button.disabled = !camSettingsChanged();
+            });
+          }
+        });
+      }
       // A camera reports its shutter as a count of 0.0001 s (1/160 s comes as 0.0063): show the speed its dial calls it (1/160, not 1/159).
       const PB_SHUTTERS = [8000, 6400, 5000, 4000, 3200, 2500, 2000, 1600, 1250, 1000, 800, 640, 500, 400, 320, 250, 200, 160, 125, 100, 80, 60, 50, 40, 30, 25, 20, 15, 13, 10, 8, 6, 5, 4];
       function pbSnapShutter(s) {
@@ -226,8 +356,26 @@
       async function camGuideProbe() {
         const cam = camGuideCamera();
         camGuideCan = false;
-        if (cam) { try { const j = await cam.getExposure(); if (j) { camGuideCan = true; camGuideTake(j); } } catch (e) { } }
+        camGuideProps = null;
+        camGuideProbeState = cam ? 'reading' : 'idle';
+        camSettingsRender();
+        if (cam) {
+          try {
+            const j = await cam.getExposure();
+            if (j && j.supported) {
+              camGuideCan = true;
+              camGuideProps = j;
+              camGuideProbeState = 'available';
+              camGuideTake(j);
+            } else if (j && j.supported === false) {
+              camGuideProbeState = 'unsupported';
+            } else {
+              camGuideProbeState = 'error';
+            }
+          } catch (e) { camGuideProbeState = 'error'; }
+        }
         camGuideApplyUi();
+        camSettingsRender();
       }
       async function camGuideApply() {
         const cam = camGuideCamera();
@@ -246,8 +394,49 @@
           if (s === 'locked') notDone.push(names[k] + ' is set by the camera in its current mode (turn the mode dial to the suggested mode first)');
           else if (s === 'refused' || s === 'unsupported') notDone.push(names[k] + ' was not accepted: change it on the camera');
         });
+        camGuideProps = j;
+        camGuideProbeState = 'available';
+        camSettingsRender();
         camGuideTake(j);
         camGuideMsg(notDone.length ? 'Done, except: ' + notDone.join('; ') + '.' : 'Done. The camera now shows the suggested settings.');
+      }
+      async function camSettingsApply() {
+        const cam = camGuideCamera();
+        if (!cam || !camGuideProps) { camSettingsMsg('Read from the camera first.'); return; }
+        const want = {};
+        PB_CAM_SETTING_FIELDS.forEach(function (field) {
+          const el = document.getElementById(field.id);
+          if (!el || el.disabled || !el.value || el.value === el.dataset.initial) return;
+          want[field.key] = Number(el.value);
+        });
+        if (!Object.keys(want).length) { camSettingsMsg('Choose at least one setting to change.'); return; }
+        const button = document.getElementById('camSettingsApplyBtn');
+        if (button) button.disabled = true;
+        camSettingsMsg('Applying settings to the camera…');
+        let j;
+        try { j = await cam.setExposure(want); }
+        catch (e) { camSettingsMsg('The camera did not answer. Check the connection and read its settings again.'); camSettingsRender(); return; }
+        if (!j || j.supported === false) {
+          camGuideProps = null;
+          camGuideCan = false;
+          camGuideProbeState = 'unsupported';
+          camGuideApplyUi();
+          camSettingsRender();
+          camSettingsMsg('This camera connection does not allow these settings to be changed. Adjust them on the camera.');
+          return;
+        }
+        camGuideProps = j;
+        camGuideProbeState = 'available';
+        camGuideCan = true;
+        camGuideTake(j);
+        const names = { shutter: 'Shutter', f: 'Aperture', iso: 'ISO', wb: 'White balance' }, notDone = [];
+        Object.keys(j.results || {}).forEach(function (key) {
+          const state = j.results[key];
+          if (state === 'locked') notDone.push(names[key] + ' is locked by the current camera mode');
+          else if (state === 'refused' || state === 'unsupported') notDone.push(names[key] + ' was not accepted by the camera');
+        });
+        camSettingsRender();
+        camSettingsMsg(notDone.length ? 'Camera updated. ' + notDone.join('; ') + '.' : 'Camera settings updated.');
       }
 
       // What to tell the operator about a photo: grain, motion blur, no focus lock. A brand can add its own lines (p.extraWarnings).

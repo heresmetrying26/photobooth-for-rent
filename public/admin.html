@@ -98,7 +98,9 @@
 
     input[type=text],
     input[type=password],
-    input[type=number] {
+    input[type=number],
+    input[type=email],
+    textarea.email-area {
       width: 100%;
       padding: 11px 12px;
       font: inherit;
@@ -110,7 +112,15 @@
       outline: none;
     }
 
-    input:focus {
+    textarea.email-area {
+      font-size: 14px;
+      line-height: 1.5;
+      resize: vertical;
+      min-height: 78px;
+    }
+
+    input:focus,
+    textarea.email-area:focus {
       border-color: var(--blue);
       background: #fff;
     }
@@ -277,9 +287,58 @@
     .newbox .code {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
+      flex-wrap: wrap;
       gap: 8px;
-      padding: 5px 0;
+      padding: 8px 0;
+      border-top: 1px solid rgba(201, 61, 39, 0.14);
+    }
+
+    .newbox .code:first-of-type {
+      border-top: 0;
+    }
+
+    .newbox .code-info {
+      flex: 1;
+      min-width: 210px;
+    }
+
+    .newbox .code-meta {
+      font-family: 'Manrope', sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--dim);
+      margin-top: 3px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .email-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+
+    .email-chip.sent {
+      background: #e3f6ea;
+      color: #1e8449;
+    }
+
+    .email-chip.failed {
+      background: #fde8e6;
+      color: #c0392b;
+    }
+
+    .email-chip.skipped {
+      background: #EAE8E4;
+      color: #4A464C;
     }
 
     .printbox {
@@ -1501,10 +1560,29 @@
                 maxlength="80" placeholder="Defaults to client / event"></div>
             <div><label>Days</label><input id="newDays" type="number" min="1" max="365" value="3"></div>
             <div><label>Devices</label><input id="newDevices" type="number" min="1" max="50" value="1"></div>
-            <div style="flex:2;min-width:180px;"><label>Renter’s email <span
-                  style="font-weight:500;color:var(--dim);">(optional)</span></label><input id="newEmail" type="email"
-                maxlength="200" placeholder="For “Forgot your code?”"></div>
             <div><label>How many</label><input id="newCount" type="number" min="1" max="20" value="1"></div>
+          </div>
+          <div class="modebox" id="newEmailBox">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <label for="newEmails" style="font-size:13px;color:var(--ink);margin:0;">Register email(s) <span
+                  style="font-weight:500;color:var(--dim);">(optional — enter 1 or multiple)</span></label>
+              <span id="newEmailCount" class="badge" style="background:#EAE8E4;color:#4A464C;">0 emails</span>
+            </div>
+            <textarea id="newEmails" class="email-area" rows="3"
+              placeholder="maria@example.com&#10;Juan Dela Cruz &lt;juan@example.com&gt;&#10;(one per line, or comma-separated — up to 30)"></textarea>
+            <div id="newEmailParseErr" class="meta" style="color:#c0392b;font-weight:700;margin:6px 0 0;display:none;"></div>
+            <div id="newEmailOpts" style="margin-top:8px;">
+              <div class="row" style="gap:10px;align-items:center;">
+                <label class="toggle" style="margin:0;"><input type="radio" name="newEmailMode" value="per_email" checked>
+                  <span><b>1 unique code per email</b> <small style="color:var(--dim);font-weight:500;">(separate code &amp; Drive folder each)</small></span></label>
+                <label class="toggle" style="margin:0;"><input type="radio" name="newEmailMode" value="shared">
+                  <span><b>Share 1 code across all emails</b> <small style="color:var(--dim);font-weight:500;">(all emails linked to one code)</small></span></label>
+              </div>
+              <div id="newEmailShareTip" class="meta" style="color:#9a5b00;margin:6px 0 0;display:none;"></div>
+              <label class="toggle" style="margin:8px 0 0;"><input type="checkbox" id="newSendEmail" checked>
+                Email credentials &amp; tailored guides to registered address(es) right away</label>
+              <div class="meta" style="margin:4px 0 0;">Each recipient gets their access code, launch/download links, and setup &amp; printer guides matching the options ticked below (and can use “Forgot your code?”).</div>
+            </div>
           </div>
           <div class="modebox">
             <label style="font-size:13px;color:var(--ink);">Package</label>
@@ -2278,6 +2356,64 @@
       var NOW = Date.now();
       var FILTERS = [['all', 'All'], ['active', 'Running'], ['scheduled', 'Upcoming'], ['unused', 'Not used'], ['lifetime', 'Lifetime'], ['expired', 'Ended'], ['revoked', 'Disabled'], ['bonus', 'Bonus codes']];
       var TEST_FILTERS = [['test', 'All test'], ['test_unused', 'Not used'], ['test_active', 'Running']];
+      var EMAIL_RE_JS = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,24}$/;
+      function emailsOfJS(l) {
+        if (!l) return [];
+        var list = [], seen = {};
+        function add(v) {
+          var e = String(v || '').trim().toLowerCase();
+          if (e && !seen[e]) { seen[e] = true; list.push(e); }
+        }
+        add(l.email);
+        if (Array.isArray(l.emails)) l.emails.forEach(add);
+        return list;
+      }
+      function parseEmailEntriesJS(raw) {
+        var chunks = String(raw || '').split(/[\r\n,;]+/);
+        var entries = [], byEmail = {};
+        function push(emailRaw, nameRaw) {
+          var email = String(emailRaw || '').trim().toLowerCase();
+          if (!email) return null;
+          if (!EMAIL_RE_JS.test(email)) return emailRaw;
+          var name = String(nameRaw || '').replace(/[<>"'\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+          if (byEmail[email]) {
+            if (!byEmail[email].name && name) byEmail[email].name = name;
+          } else {
+            var item = { email: email, name: name };
+            byEmail[email] = item;
+            entries.push(item);
+          }
+          return null;
+        }
+        for (var i = 0; i < chunks.length; i++) {
+          var c = String(chunks[i] || '').trim();
+          if (!c) continue;
+          var angle = /^(.+?)\s*<([^<>]+)>$/.exec(c);
+          if (angle) {
+            var badA = push(angle[2], angle[1].replace(/^["']|["']$/g, ''));
+            if (badA) return { ok: false, error: 'Invalid email: ' + badA, entries: entries };
+            continue;
+          }
+          if (/\s/.test(c)) {
+            var parts = c.split(/\s+/).filter(Boolean);
+            if (parts.length > 1 && parts.every(function (p) { return p.indexOf('@') !== -1; })) {
+              for (var j = 0; j < parts.length; j++) {
+                var badP = push(parts[j], '');
+                if (badP) return { ok: false, error: 'Invalid email: ' + badP, entries: entries };
+              }
+              continue;
+            }
+            if (parts.length > 1 && parts[parts.length - 1].indexOf('@') !== -1 && !parts.slice(0, -1).some(function (p) { return p.indexOf('@') !== -1; })) {
+              var badN = push(parts[parts.length - 1], parts.slice(0, -1).join(' '));
+              if (badN) return { ok: false, error: 'Invalid email: ' + badN, entries: entries };
+              continue;
+            }
+          }
+          var badS = push(c, '');
+          if (badS) return { ok: false, error: 'Invalid email: ' + badS, entries: entries };
+        }
+        return { ok: true, entries: entries };
+      }
       function effectiveCodeModeJS(l) {
         if (l && (l.appMode === 'offline' || l.appMode === 'online' || l.appMode === 'both')) return l.appMode;
         if (l && (l.offlineOnly || l.offlineOpt)) return 'offline';
@@ -2430,7 +2566,10 @@
         } else {
           el.innerHTML = rows.map(function (r) {
             var st = r.st || statusOf(r, NOW), c = esc(r.code);
-            var title = r.label && r.label !== r.code ? esc(r.label) : '<span style="color:var(--dim);font-weight:500;">(no name)</span>';
+            var ems = emailsOfJS(r);
+            var title = r.label && r.label !== r.code
+              ? esc(r.label)
+              : (ems.length ? '<span style="color:var(--dim);font-weight:600;">' + esc(ems.length > 1 ? ems[0] + ' +' + (ems.length - 1) : ems[0]) + '</span>' : '<span style="color:var(--dim);font-weight:500;">(no name)</span>');
             return '<div class="lic" data-code="' + c + '">' +
               '<div class="lic-row"><input type="checkbox" class="selc" data-c="' + c + '"' + (SEL[r.code] ? ' checked' : '') + ' aria-label="Select ' + c + '">' +
               '<button class="lic-main" data-a="toggle" data-c="' + c + '"><span class="code">' + c + '</span><span class="lbl">' + title + '</span>' +
@@ -2514,6 +2653,7 @@
           var on = x[0] === 'spin360' ? !!(l.extras && l.extras[x[0]] === true) : !(l.extras && l.extras[x[0]] === false);
           acts += '<button class="small" data-a="extra" data-x="' + x[0] + '" data-c="' + c + '">' + (on ? 'Hide ' : 'Give ') + x[1] + '</button>';
         });
+        var emList = bonus ? [] : emailsOfJS(l);
         if (!bonus) {
           acts += '<button class="small" data-a="voucherpdf" data-c="' + c + '" title="Open / print 1-page Customer Voucher PDF with access codes, QR code &amp; all guides">📄 Customer Handout (PDF)</button>';
           acts += '<button class="small" data-a="vouchermsg" data-c="' + c + '" title="Copy formatted text message for Messenger / WhatsApp">📋 Copy Message</button>';
@@ -2522,8 +2662,8 @@
             acts += '<button class="small" data-a="upgrademsg" data-c="' + c + '" title="Copy the thank-you / upgrade message for Messenger / WhatsApp">📋 Copy upgrade message</button>';
           }
           acts += '<button class="small" data-a="rename" data-c="' + c + '" title="Rename this account (updates Admin, My Events, emails and Customer Handout PDF; keeps the Drive folder unchanged)">Rename account</button>';
-          acts += '<button class="small" data-a="setemail" data-c="' + c + '">' + (l.email ? 'Change email' : 'Add email') + '</button>';
-          if (l.email) acts += '<button class="small" data-a="sendcode" data-c="' + c + '">Email code to renter</button>';
+          acts += '<button class="small" data-a="setemail" data-c="' + c + '">' + (emList.length ? 'Edit email' + (emList.length > 1 ? 's' : '') : 'Add email') + '</button>';
+          if (emList.length) acts += '<button class="small" data-a="sendcode" data-c="' + c + '">Email code &amp; guides' + (emList.length > 1 ? ' (' + emList.length + ')' : '') + '</button>';
           acts += '<button class="small" data-a="payopt" data-c="' + c + '">' + (l.payOpt ? 'Hide guest payments' : 'Give guest payments') + '</button>';
           if (l.payOpt) acts += '<button class="small" data-a="paymgr" data-c="' + c + '">Payments &amp; vouchers</button>';
           acts += '<button class="small" data-a="offlineopt" data-c="' + c + '">' + (l.offlineOpt ? 'Hide offline app' : 'Give offline app') + '</button>';
@@ -2563,7 +2703,7 @@
           '<option value="online"' + (codeDef === 'online' ? ' selected' : '') + '>Online</option>' +
           '</select>' +
           '</div>';
-        return '<div class="meta">' + (l.label ? '<b>' + esc(l.label) + '</b><br>' : '') + flags + (l.email ? 'Email: <b>' + esc(l.email) + '</b><br>' : '') + 'Drive folder: <b>' + folder + '</b><br>' + printSummary(l.print) +
+        return '<div class="meta">' + (l.label ? '<b>' + esc(l.label) + '</b><br>' : '') + flags + (emList && emList.length ? (emList.length > 1 ? 'Emails (' + emList.length + '): ' : 'Email: ') + '<b>' + esc(emList.join(', ')) + '</b><br>' : '') + 'Drive folder: <b>' + folder + '</b><br>' + printSummary(l.print) +
           '<br>Mode: <b>' + (l.traditional ? 'Traditional (laptop + guest screen)' : 'Tablet') + '</b><br>GIF mode: <b>' + (l.gifOpt ? 'Yes (Photo + GIF &amp; GIF-only options)' : 'No (Photo only)') + '</b><br>Rush ID &amp; Photo Print station (/rush): <b>' + (l.rushOpt ? 'On' : 'Off') + '</b><br>Offline Print Station (Tools): <b>' + (l.printStationOpt ? 'On' : 'Off') + '</b><br>Arrange &amp; Print: <b>' + (l.arrangePrintOpt ? 'On' : 'Off') + '</b><br>Retake switch in Setup: <b>' + (l.retakeOpt ? 'Yes (renter can turn retakes off)' : 'No (retakes always on)') + '</b><br>Lock booth: <b>' + (l.lockOpt ? 'Yes (guest-only screen with a PIN)' : 'No') + '</b><br>Card &amp; certificate booths: <b>' + (l.typesOpt ? 'Yes (Booth type switch in Setup)' : 'No') + '</b><br>Debug tools (Android printer IDs, colour tests): <b>' + (l.debugOpt ? 'On' : 'Off') + '</b><br>Android screen orientation: <b>' + (l.orientation === 'portrait' ? 'Portrait' : l.orientation === 'either' ? 'Either (renter picks in Setup)' : 'Landscape') + '</b><br>Guest payments: <b>' + (l.payOpt ? 'Yes (QR via their PayMongo, vouchers)' : 'No') + '</b>' + (bonus ? '' : '<br>Offline app (Windows / Mac): <b>' + (l.offlineOpt ? (l.offlineOnly ? 'Laptop app only' : 'Yes') + (appCount(devs) ? ' · ' + appCount(devs) + ' laptop' + (appCount(devs) === 1 ? '' : 's') + ' activated' : ' · none activated yet') : 'No') + '</b>' + codeModeRow) + '<br>' + infoLine(l, st, parentEnd) +
           '<br><span style="font-size:11.5px;">Created ' + fmtDate(l.createdAt) + '</span>' +
           (devs.length ? '<div class="devlist">' + devs.map(function (d) {
@@ -3012,17 +3152,25 @@
             return;
           }
           if (a === 'setemail') {
-            var em = prompt('Renter\u2019s email (used for \u201cForgot your code?\u201d). Leave empty to remove.', (LIC[code] && LIC[code].email) || '');
+            var curEms = emailsOfJS(LIC[code] || ROWS[code] || {}).join(', ');
+            var em = prompt('Renter email(s) — separate multiple emails with commas. Leave empty to remove.', curEms);
             if (em === null) return;
-            var re = await api({ action: 'setemail', code: code, email: em.trim() });
-            toast(re.email ? 'Email saved' : 'Email removed');
+            var re = await api({ action: 'setemail', code: code, emails: em.trim() });
+            var savedList = re.emails || (re.email ? [re.email] : []);
+            toast(savedList.length > 1 ? savedList.length + ' emails saved' : (savedList.length === 1 ? 'Email saved' : 'Email removed'));
             refresh();
             return;
           }
           if (a === 'sendcode') {
-            if (!confirm('Email the code ' + code + ' to ' + ((LIC[code] && LIC[code].email) || 'the renter') + '?')) return;
+            var emTargets = emailsOfJS(LIC[code] || ROWS[code] || {});
+            var confirmMsg = emTargets.length > 1
+              ? 'Email the code ' + code + ' and tailored guides to ' + emTargets.length + ' addresses?\n\n' + emTargets.join('\n')
+              : 'Email the code ' + code + ' and tailored guides to ' + (emTargets[0] || 'the renter') + '?';
+            if (!confirm(confirmMsg)) return;
             var rs = await api({ action: 'sendcode', code: code });
-            toast('Code emailed to ' + rs.to);
+            var sentCnt = (rs.sent && rs.sent.length) || 1;
+            var failCnt = (rs.failed && rs.failed.length) || 0;
+            toast(failCnt ? ('Emailed ' + sentCnt + ', failed ' + failCnt) : (sentCnt > 1 ? 'Code & guides emailed to ' + sentCnt + ' addresses' : 'Code & guides emailed to ' + (rs.to || emTargets[0])), failCnt > 0);
             return;
           }
           if (a === 'payopt') {
@@ -3407,27 +3555,168 @@
         if (bc) { var ok2 = await copyTextSafe(bc.dataset.copyCode); toast(ok2 ? 'Copied ' + bc.dataset.copyCode : 'Could not copy', !ok2); }
       });
 
+      var LAST_CREATED_BATCH = null;
+      function syncEmailCreateUI() {
+        var ta = $('newEmails');
+        if (!ta) return;
+        var parsed = parseEmailEntriesJS(ta.value);
+        var n = parsed.entries.length;
+        var mode = ((document.querySelector('[name="newEmailMode"]:checked') || {}).value) || 'per_email';
+        var cntBadge = $('newEmailCount');
+        var errEl = $('newEmailParseErr');
+        var tipEl = $('newEmailShareTip');
+        var sendCb = $('newSendEmail');
+        var countInput = $('newCount');
+        var devCount = Math.max(1, Number($('newDevices').value) || 1);
+
+        if (!parsed.ok) {
+          errEl.textContent = parsed.error + ' (max 30 emails per batch)';
+          errEl.style.display = 'block';
+          cntBadge.textContent = 'Check email';
+          cntBadge.className = 'badge b-revoked';
+        } else if (n > 30) {
+          errEl.textContent = 'Too many emails (' + n + '). Register up to 30 emails at a time.';
+          errEl.style.display = 'block';
+          cntBadge.textContent = n + ' / 30 max';
+          cntBadge.className = 'badge b-revoked';
+        } else {
+          errEl.style.display = 'none';
+          cntBadge.textContent = n + ' email' + (n === 1 ? '' : 's');
+          cntBadge.className = n > 0 ? 'badge b-active' : 'badge';
+          if (n === 0) cntBadge.style.cssText = 'background:#EAE8E4;color:#4A464C;';
+          else cntBadge.style.cssText = '';
+        }
+
+        if (n > 0) {
+          countInput.value = mode === 'shared' ? '1' : String(Math.min(30, n));
+          countInput.disabled = true;
+        } else {
+          countInput.disabled = false;
+        }
+
+        if (n > 1 && mode === 'shared' && n > devCount) {
+          tipEl.textContent = 'Tip: ' + n + ' emails will share 1 code. Raise Devices above to ' + n + '+ if they will run booths at the same time.';
+          tipEl.style.display = 'block';
+        } else {
+          tipEl.style.display = 'none';
+        }
+
+        if (n > 0 && sendCb && sendCb.checked) {
+          $('createBtn').textContent = 'Generate & Email (' + n + ')';
+        } else {
+          $('createBtn').textContent = 'Generate';
+        }
+      }
+
+      function renderNewBox() {
+        var box = $('newBox');
+        if (!LAST_CREATED_BATCH || !LAST_CREATED_BATCH.created || !LAST_CREATED_BATCH.created.length) {
+          box.classList.add('hidden');
+          return;
+        }
+        var created = LAST_CREATED_BATCH.created;
+        var emailResults = LAST_CREATED_BATCH.emailResults || [];
+        var byCode = {};
+        emailResults.forEach(function (r) {
+          if (!byCode[r.code]) byCode[r.code] = [];
+          byCode[r.code].push(r);
+        });
+        var sentTotal = emailResults.filter(function (r) { return r.status === 'sent'; }).length;
+        var failedList = emailResults.filter(function (r) { return r.status === 'failed'; });
+
+        var headerTxt = 'New code' + (created.length > 1 ? 's' : '') + ' (' + created.length + ')';
+        if (emailResults.length) {
+          headerTxt += ' — ' + sentTotal + ' email' + (sentTotal === 1 ? '' : 's') + ' sent';
+          if (failedList.length) headerTxt += ', ' + failedList.length + ' failed';
+        } else {
+          headerTxt += ' — copy and send to the renter';
+        }
+        var headerHtml = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">' +
+          '<b style="font-size:12.5px;">' + esc(headerTxt) + '</b>' +
+          (failedList.length ? '<button type="button" class="small primary" id="resendFailedBtn">Resend failed (' + failedList.length + ')</button>' : '') +
+          '</div>';
+
+        var rowsHtml = created.map(function (l) {
+          LIC[l.code] = l;
+          var tag = l.kind === 'bonus' ? 'bonus · ' + fmtMinutes(l.minutes) : l.lifetime ? 'lifetime' + (l.maxDevices > 1 ? ' · ' + l.maxDevices + ' devices' : '') : (l.startsAt ? 'opens ' + fmtDate(l.startsAt) : l.days + ' day' + (l.days === 1 ? '' : 's'));
+          var showName = (l.label && l.label !== l.code) ? l.label : '';
+          var resList = byCode[l.code] || [];
+          var emList = emailsOfJS(l);
+          var chipsHtml = '';
+          if (resList.length) {
+            chipsHtml = resList.map(function (r) {
+              if (r.status === 'sent') return '<span class="email-chip sent">✓ ' + esc(r.email) + '</span>';
+              return '<span class="email-chip failed" title="' + esc(r.error || 'Send failed') + '">✕ ' + esc(r.email) + ' <button type="button" class="small" style="padding:1px 6px;font-size:10.5px;margin-left:2px;" data-retry-code="' + esc(l.code) + '" data-retry-email="' + esc(r.email) + '">Retry</button></span>';
+            }).join('');
+          } else if (emList.length) {
+            chipsHtml = emList.map(function (em) {
+              return '<span class="email-chip skipped">' + esc(em) + ' (not emailed)</span>';
+            }).join('');
+          }
+          return '<div class="code">' +
+            '<div class="code-info">' +
+              '<div><span>' + esc(l.code) + '</span>' + (showName ? '<small>' + esc(showName) + '</small>' : '') + '<small>' + esc(tag) + '</small></div>' +
+              (chipsHtml ? '<div class="code-meta">' + chipsHtml + '</div>' : '') +
+            '</div>' +
+            '<div class="actions" style="flex:none;">' +
+              '<button type="button" class="small" data-copy="' + esc(l.code) + '">Copy</button>' +
+              '<button type="button" class="small" data-new-copymsg="' + esc(l.code) + '" title="Copy full message with links &amp; guides">Copy msg</button>' +
+              '<button type="button" class="small" data-new-pdf="' + esc(l.code) + '" title="Open Customer Handout PDF">PDF</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+
+        box.classList.remove('hidden');
+        box.innerHTML = headerHtml + rowsHtml;
+      }
+
+      $('newEmails').addEventListener('input', syncEmailCreateUI);
+      $('newDevices').addEventListener('input', syncEmailCreateUI);
+      $('newSendEmail').addEventListener('change', syncEmailCreateUI);
+      [].forEach.call(document.querySelectorAll('[name="newEmailMode"]'), function (r) {
+        r.addEventListener('change', syncEmailCreateUI);
+      });
+      syncEmailCreateUI();
+
       $('createBtn').addEventListener('click', async function () {
         var btn = this; btn.disabled = true;
         try {
+          var parsedEmails = parseEmailEntriesJS($('newEmails').value);
+          if (!parsedEmails.ok) {
+            toast(parsedEmails.error, true);
+            $('newEmails').focus();
+            btn.disabled = false;
+            return;
+          }
+          if (parsedEmails.entries.length > 30) {
+            toast('Register up to 30 emails at a time.', true);
+            $('newEmails').focus();
+            btn.disabled = false;
+            return;
+          }
+          var emailMode = ((document.querySelector('[name="newEmailMode"]:checked') || {}).value) || 'per_email';
+          var sendEmail = !!($('newSendEmail') && $('newSendEmail').checked) && parsedEmails.entries.length > 0;
           var np = readPrint($('newPrint'));
           var startsAt = readStartInputs($('newStartDate'), $('newStartTime'));
           var appBoth = !!($('newAppBoth') && $('newAppBoth').checked);
           var hasOff = $('newOffline').checked || $('newOfflineOnly').checked || appBoth;
-          var createBody = { action: 'create', label: $('newLabel').value, folderName: $('newFolderName').value, days: $('newDays').value, count: $('newCount').value, startsAt: startsAt, lifetime: $('newLifetime').checked, agreementAccepted: $('newAgreed').checked, maxDevices: $('newDevices').value, email: $('newEmail').value.trim(), retakeOpt: $('newRetake').checked, typesOpt: $('newTypes').checked, rushOpt: $('newRush').checked, printStationOpt: !!($('newPrintStation') && $('newPrintStation').checked), arrangePrintOpt: !!($('newArrangePrint') && $('newArrangePrint').checked), lockOpt: $('newLock').checked, extras: { vintage: $('newXVintage').checked, roving: $('newXRoving').checked, flipbook: $('newXFlipbook').checked, video: $('newXVideo').checked, spin360: $('newXSpin').checked }, payOpt: $('newPay').checked, printEnabled: np.enabled, printSizes: np.sizes, printEventLimit: np.eventLimit, printSessionLimit: np.sessionLimit, traditional: $('newTraditional').checked, gifOpt: $('newGif').checked, offlineOpt: hasOff, offlineOnly: $('newOfflineOnly').checked, appMode: appBoth ? 'both' : (hasOff ? 'offline' : null), defaultTheme: $('newTheme').value || null, orientation: (document.querySelector('[name="newOrientation"]:checked') || {}).value || 'either' };
+          var createBody = { action: 'create', label: $('newLabel').value, folderName: $('newFolderName').value, days: $('newDays').value, count: parsedEmails.entries.length ? (emailMode === 'shared' ? 1 : parsedEmails.entries.length) : $('newCount').value, startsAt: startsAt, lifetime: $('newLifetime').checked, agreementAccepted: $('newAgreed').checked, maxDevices: $('newDevices').value, emails: $('newEmails').value.trim(), emailMode: emailMode, sendEmail: sendEmail, retakeOpt: $('newRetake').checked, typesOpt: $('newTypes').checked, rushOpt: $('newRush').checked, printStationOpt: !!($('newPrintStation') && $('newPrintStation').checked), arrangePrintOpt: !!($('newArrangePrint') && $('newArrangePrint').checked), lockOpt: $('newLock').checked, extras: { vintage: $('newXVintage').checked, roving: $('newXRoving').checked, flipbook: $('newXFlipbook').checked, video: $('newXVideo').checked, spin360: $('newXSpin').checked }, payOpt: $('newPay').checked, printEnabled: np.enabled, printSizes: np.sizes, printEventLimit: np.eventLimit, printSessionLimit: np.sessionLimit, traditional: $('newTraditional').checked, gifOpt: $('newGif').checked, offlineOpt: hasOff, offlineOnly: $('newOfflineOnly').checked, appMode: appBoth ? 'both' : (hasOff ? 'offline' : null), defaultTheme: $('newTheme').value || null, orientation: (document.querySelector('[name="newOrientation"]:checked') || {}).value || 'either' };
           var j = await createWithDuplicatePrompt(createBody);
           if (!j) { btn.disabled = false; return; }
-          var box = $('newBox');
-          box.classList.remove('hidden');
-          box.innerHTML = '<b style="font-size:12px;">New code' + (j.created.length > 1 ? 's' : '') + ' — copy and send to the renter</b>' +
-            j.created.map(function (l) {
-              var tag = l.kind === 'bonus' ? 'bonus · ' + fmtMinutes(l.minutes) : l.lifetime ? 'lifetime' + (l.maxDevices > 1 ? ' · ' + l.maxDevices + ' devices' : '') : (l.startsAt ? 'opens ' + fmtDate(l.startsAt) : l.days + ' day' + (l.days === 1 ? '' : 's'));
-              return '<div class="code"><span>' + esc(l.code) + '<small>' + esc(tag) + '</small></span><button class="small" data-copy="' + esc(l.code) + '">Copy</button></div>';
-            }).join('');
-          $('newLabel').value = ''; $('newEmail').value = '';
+          LAST_CREATED_BATCH = { created: j.created || [], emailResults: j.emailResults || [] };
+          renderNewBox();
+          if (j.emailResults && j.emailResults.length) {
+            var sCnt = j.emailResults.filter(function (r) { return r.status === 'sent'; }).length;
+            var fCnt = j.emailResults.length - sCnt;
+            toast(fCnt ? ('Created ' + j.created.length + ' code(s). Sent ' + sCnt + ' email(s), ' + fCnt + ' failed.') : ('Created ' + j.created.length + ' code(s) & emailed credentials + guides to ' + sCnt + ' address(es)!'), fCnt > 0);
+          } else {
+            toast('Created ' + j.created.length + ' code' + (j.created.length === 1 ? '' : 's'));
+          }
+          $('newLabel').value = ''; $('newEmails').value = '';
           $('newStartDate').value = '';
           $('newFolderName').value = '';
           delete $('newFolderName').dataset.edited;
+          syncEmailCreateUI();
           VIEW.page = 1; load();
         } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
         btn.disabled = false;
@@ -3438,9 +3727,44 @@
       $('newFolderName').addEventListener('input', function () {
         this.dataset.edited = this.value ? 'true' : '';
       });
-      $('newBox').addEventListener('click', function (e) {
-        var b = e.target.closest('button[data-copy]'); if (!b) return;
-        navigator.clipboard.writeText(b.dataset.copy).then(function () { toast('Copied'); });
+      $('newBox').addEventListener('click', async function (e) {
+        var bCopy = e.target.closest('button[data-copy]');
+        if (bCopy) { var okC = await copyTextSafe(bCopy.dataset.copy); toast(okC ? 'Copied ' + bCopy.dataset.copy : 'Could not copy', !okC); return; }
+        var bMsg = e.target.closest('button[data-new-copymsg]');
+        if (bMsg) {
+          var recM = LIC[bMsg.dataset.newCopymsg];
+          if (recM) copyCustomerMessage({ code: recM.code, name: recM.label || recM.code, rec: recM });
+          return;
+        }
+        var bPdf = e.target.closest('button[data-new-pdf]');
+        if (bPdf) { openFreshHandout(bPdf.dataset.newPdf); return; }
+
+        var bRetry = e.target.closest('button[data-retry-email]');
+        var bResendAll = e.target.closest('#resendFailedBtn');
+        if (bRetry || bResendAll) {
+          if (!LAST_CREATED_BATCH || !LAST_CREATED_BATCH.emailResults) return;
+          var btnR = bRetry || bResendAll;
+          var targets = bRetry
+            ? [{ code: bRetry.dataset.retryCode, email: bRetry.dataset.retryEmail }]
+            : LAST_CREATED_BATCH.emailResults.filter(function (r) { return r.status === 'failed'; }).map(function (r) { return { code: r.code, email: r.email, name: r.name || '' }; });
+          if (!targets.length) return;
+          btnR.disabled = true;
+          try {
+            var rr = await api({ action: 'sendcode', targets: targets });
+            var map = {};
+            (rr.emailResults || []).forEach(function (x) { map[x.code + '|' + x.email] = x; });
+            LAST_CREATED_BATCH.emailResults = LAST_CREATED_BATCH.emailResults.map(function (x) {
+              return map[x.code + '|' + x.email] || x;
+            });
+            renderNewBox();
+            var okN = (rr.sent && rr.sent.length) || 0;
+            var badN = (rr.failed && rr.failed.length) || 0;
+            toast(badN ? ('Resent ' + okN + ', still failed: ' + badN) : ('Email sent to ' + okN + ' address' + (okN === 1 ? '' : 'es') + '!'), badN > 0);
+          } catch (err) {
+            btnR.disabled = false;
+            if (err.message !== 'auth') toast(err.message, true);
+          }
+        }
       });
 
       $('saveTrialBtn').addEventListener('click', async function () {
@@ -3746,6 +4070,7 @@
         if ($('newArrangePrint')) $('newArrangePrint').checked = false;
         $('newXSpin').checked = (p.spin === true);
         [].forEach.call(this.querySelectorAll('[data-pkg]'), function (x) { x.classList.toggle('primary', x === b); });
+        syncEmailCreateUI();
       });
       $('newOfflineOnly').addEventListener('change', function () { if (this.checked) $('newOffline').checked = true; });
       $('newOffline').addEventListener('change', function () {
@@ -3761,6 +4086,7 @@
         // Lifetime codes: up to 5 devices at once by default.
         if (this.checked && $('newDevices').value === '1') $('newDevices').value = '5';
         else if (!this.checked && $('newDevices').value === '5') $('newDevices').value = '1';
+        syncEmailCreateUI();
       });
 
       // ---- Customer Handout PDF Generator ----

@@ -25,7 +25,7 @@ export async function replaceLifetimeCode({ licenses, events, setups, putLicense
     replacedFrom: oldKey,
     replacedAt: now,
     createdAt: now,
-    revokeReason: undefined, revokedAt: undefined, replacedBy: undefined, emailWas: undefined
+    revokeReason: undefined, revokedAt: undefined, replacedBy: undefined, emailWas: undefined, emailsWas: undefined
   };
   for (const k of Object.keys(fresh)) if (fresh[k] === undefined) delete fresh[k];
 
@@ -61,6 +61,7 @@ export async function replaceLifetimeCode({ licenses, events, setups, putLicense
   old.replacedBy = key;
   old.emailWas = old.email || null;
   old.email = null;
+  if (old.emails) { old.emailsWas = old.emails; delete old.emails; }
   await putLicense(licenses, oldKey, old);
 
   return { ok: true, key, code: fresh.code, copied, paymentsNeedReconnect: !!old.payOpt };

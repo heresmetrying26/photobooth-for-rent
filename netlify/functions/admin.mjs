@@ -7,18 +7,44 @@ import {
 import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
 import { setupsStore, setupKeyFor } from '../lib/core.mjs';
 import { ownerId, eventKeyOf, getAcct, acctPublic, acctKey, payStore, unseal, pm, listJSON, usedMap, batchView, createBatch, batchKey, KEY_RE } from '../lib/pay.mjs';
-import { cleanEventName, cleanDeviceLabel, sendMail, codeEmail, upgradeEmail, PLAN_DEVICES, EMAIL_RE, logEmailChange, REVOKE_REASONS, eventsStore, getShutdown, setShutdown, trashDriveFolder, isDriveUrl, AGREEMENT_VERSION, SUBHOOK_EVENTS } from '../lib/core.mjs';
+import { cleanEventName, cleanDeviceLabel, sendMail, codeEmail, upgradeEmail, PLAN_DEVICES, EMAIL_RE, emailsOf, setEmails, parseEmailEntries, logEmailChange, REVOKE_REASONS, eventsStore, getShutdown, setShutdown, trashDriveFolder, isDriveUrl, AGREEMENT_VERSION, SUBHOOK_EVENTS } from '../lib/core.mjs';
 import { printerDiagStore, camDiagStore } from '../lib/core.mjs';
 import { replaceLifetimeCode } from '../lib/replace.mjs';
 import { buildBackup, backupName, runDriveBackup } from '../lib/backup.mjs';
 import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveCodeMode, effectiveDeviceMode } from '../lib/license.mjs';
 import { ALL_PLANS, fulfillPlanPayment, getPlanDeliverables } from '../lib/plans.mjs';
 
+const MAX_BATCH_EMAILS = 30;
+
 // Thank-you email after an upgrade. Never blocks or fails the upgrade: 'sent' | 'noemail' | 'failed'.
 async function mailUpgrade(rec, plan, req) {
-  if (!rec.email) return 'noemail';
-  try { await sendMail(Object.assign({ to: rec.email }, upgradeEmail(rec, plan, process.env.URL || new URL(req.url).origin))); return 'sent'; }
-  catch { return 'failed'; }
+  const targets = emailsOf(rec);
+  if (!targets.length) return 'noemail';
+  const origin = process.env.URL || new URL(req.url).origin;
+  let sent = 0;
+  for (const to of targets) {
+    try { await sendMail(Object.assign({ to }, upgradeEmail(rec, plan, origin))); sent++; }
+    catch { /* continue to remaining recipients */ }
+  }
+  return sent ? 'sent' : 'failed';
+}
+
+// Send tailored credentials + setup guides emails in small concurrent chunks so one failure never blocks others.
+async function sendCredentialsBatch(tasks, origin) {
+  const results = new Array(tasks.length);
+  for (let i = 0; i < tasks.length; i += 5) {
+    const chunk = tasks.slice(i, i + 5);
+    await Promise.all(chunk.map(async (t, j) => {
+      try {
+        const mail = codeEmail([t.rec], origin, { recipientEmail: t.email, recipientName: t.name || '' });
+        await sendMail({ to: t.email, ...mail });
+        results[i + j] = { email: t.email, code: t.rec.code, name: t.name || '', status: 'sent' };
+      } catch (e) {
+        results[i + j] = { email: t.email, code: t.rec.code, name: t.name || '', status: 'failed', error: e.message || 'Send failed' };
+      }
+    }));
+  }
+  return results;
 }
 
 function passwordOk(input) {
@@ -47,7 +73,7 @@ function queryIndex(ix, b, now) {
   const all = Object.values(ix.rows);
   const q = String(b.q || '').trim().toLowerCase();
   const qCode = normCode(q);
-  const match = (r) => !q || (r.label || '').toLowerCase().includes(q) || (r.folderName || '').toLowerCase().includes(q) || (r.email || '').toLowerCase().includes(q)
+  const match = (r) => !q || (r.label || '').toLowerCase().includes(q) || (r.folderName || '').toLowerCase().includes(q) || emailsOf(r).some((e) => e.includes(q))
     || (qCode.length >= 3 && normCode(r.code).includes(qCode));
   // Searching a bonus code also finds its booking.
   const hitParents = new Set(q ? all.filter((r) => r.kind === 'bonus' && r.parent && match(r)).map((r) => r.parent) : []);
@@ -343,45 +369,95 @@ export default safe(async (req, context) => {
     case 'create': {
       const lifetime = !!b.lifetime;
       const days = lifetime ? (intIn(b.days, 1, 365) || 1) : intIn(b.days, 1, 365);
-      const count = intIn(b.count || 1, 1, 20);
       const maxDevices = intIn(b.maxDevices || 1, 1, MAX_DEVICES);
       if (!days) return json({ error: 'Days must be between 1 and 365.' }, 400);
       if (!maxDevices) return json({ error: 'Devices must be between 1 and ' + MAX_DEVICES + '.' }, 400);
-      if (!count) return json({ error: 'Count must be between 1 and 20.' }, 400);
       const label = String(b.label || '').trim().slice(0, 80);
       const folderName = String(b.folderName || label).trim().slice(0, 80);
       const print = normPrint(b.printEnabled, b.printSizes, { eventLimit: b.printEventLimit, sessionLimit: b.printSessionLimit });
       if (b.printEnabled && !print.enabled) return json({ error: 'Pick at least one paper size, or turn printing off.' }, 400);
       const start = readStart(b.startsAt);
       if (!start.ok) return json({ error: 'Pick a valid opening date.' }, 400);
-      const email = String(b.email || '').trim().toLowerCase();
-      if (email && !EMAIL_RE.test(email)) return json({ error: 'That email address doesn’t look right.' }, 400);
-      if (email && count > 1) return json({ error: 'An email can be on one code only. Make one code at a time when adding an email.' }, 400);
-      if (email && lifetime && Object.values((await readIndex()).rows).some((r) => r.lifetime && r.kind !== 'bonus' && String(r.email || '').toLowerCase() === email)) {
-        return json({ error: 'That email is already on another lifetime code (one email per lifetime code).' }, 409);
+
+      const hasMulti = Array.isArray(b.emails) ? b.emails.length > 0 : !!(b.emails !== undefined && String(b.emails).trim());
+      const rawEmails = hasMulti ? b.emails : b.email;
+      const parsedEmails = parseEmailEntries(rawEmails);
+      if (!parsedEmails.ok) return json({ error: parsedEmails.error }, 400);
+      const entries = parsedEmails.entries;
+      if (entries.length > MAX_BATCH_EMAILS) {
+        return json({ error: 'Register up to ' + MAX_BATCH_EMAILS + ' emails at a time.' }, 400);
+      }
+      const emailMode = b.emailMode === 'shared' ? 'shared' : 'per_email';
+      const count = (emailMode === 'per_email' && entries.length > 1)
+        ? entries.length
+        : intIn(b.count || 1, 1, 20);
+      if (!count) return json({ error: 'Count must be between 1 and 20.' }, 400);
+      if (emailMode === 'shared' && entries.length > 0 && count > 1) {
+        return json({ error: 'Shared-code mode registers all emails on one code. Set How many to 1, or switch to 1 code per email.' }, 400);
+      }
+      if (emailMode === 'per_email' && entries.length === 1 && count > 1) {
+        return json({ error: 'An email can be on one code only. Make one code at a time when adding an email.' }, 400);
+      }
+
+      const totalToCreate = (emailMode === 'per_email' && entries.length > 0) ? entries.length : count;
+      const multiPerEmail = emailMode === 'per_email' && entries.length > 1;
+      const needIndex = (entries.length > 0 && lifetime) || (!b.sameFolderOk && !multiPerEmail);
+      const ixRows = needIndex ? Object.values((await readIndex()).rows) : [];
+
+      if (entries.length > 0 && lifetime) {
+        const taken = new Set();
+        for (const r of ixRows) {
+          if (r.lifetime && r.kind !== 'bonus') emailsOf(r).forEach((e) => taken.add(e));
+        }
+        const dup = entries.find((e) => taken.has(e.email));
+        if (dup) {
+          return json({ error: dup.email + ' is already on another lifetime code (one email per lifetime code).' }, 409);
+        }
       }
       // Drive folders are matched by name, so two bookings with the same
       // folder name would share one folder (and see each other's photos).
-      if (!b.sameFolderOk) {
-        const want = (folderName || label).toLowerCase();
-        const clash = want && Object.values((await readIndex()).rows).find((l) => l.kind !== 'bonus' && String(l.folderName || '').trim().toLowerCase() === want);
-        if (clash) return json({ error: 'The Drive folder "' + (folderName || label) + '" is already used by ' + clash.code + '. Both bookings would share one folder.', duplicate: true, code: clash.code }, 409);
+      if (!b.sameFolderOk && !multiPerEmail) {
+        const singleName = entries.length === 1 ? entries[0].name : '';
+        const want = (folderName || label || singleName).toLowerCase();
+        const clash = want && ixRows.find((l) => l.kind !== 'bonus' && String(l.folderName || '').trim().toLowerCase() === want);
+        if (clash) return json({ error: 'The Drive folder "' + (folderName || label || singleName) + '" is already used by ' + clash.code + '. Both bookings would share one folder.', duplicate: true, code: clash.code }, 409);
       }
       const created = [];
       const rawAppMode = typeof b.appMode === 'string' ? b.appMode.trim().toLowerCase() : '';
       const appMode = DEVICE_MODES.includes(rawAppMode) ? rawAppMode : null;
-      for (let i = 0; i < count; i++) {
+      const baseFolderInput = String(b.folderName || '').trim().slice(0, 80);
+      for (let i = 0; i < totalToCreate; i++) {
         const key = await freshKey(store);
+        const code = displayCode(key);
+        const entry = (emailMode === 'per_email' && entries.length > 0) ? entries[i] : null;
+        let recLabel = label || code;
+        let recFolder = folderName || code;
+        if (multiPerEmail && entry) {
+          recLabel = (label && entry.name)
+            ? (label + ' · ' + entry.name).slice(0, 80)
+            : entry.name
+              ? entry.name.slice(0, 80)
+              : label
+                ? (label + ' · ' + entry.email.split('@')[0]).slice(0, 80)
+                : code;
+          const perBaseFolder = baseFolderInput || label;
+          recFolder = b.sameFolderOk
+            ? (perBaseFolder || entry.name || code).slice(0, 80)
+            : (perBaseFolder ? (perBaseFolder + ' · ' + code) : entry.name ? (entry.name + ' · ' + code) : code).slice(0, 80);
+        } else if (emailMode === 'per_email' && entries.length === 1) {
+          recLabel = label || entries[0].name || code;
+          recFolder = folderName || entries[0].name || code;
+        }
         // Keep a dedicated Drive folder name. If neither field was supplied,
         // fall back to the code so the renter never has to configure Drive.
         const _allowedOr = ['landscape', 'portrait', 'either'];
-        const isCharm = /charm/i.test((b.startName || '') + ' ' + (label || ''));
+        const isCharm = /charm/i.test((b.startName || '') + ' ' + (recLabel || ''));
         const rec = {
           key,
-          code: displayCode(key),
+          code,
           kind: 'rental',
-          label: label || displayCode(key),
-          folderName: folderName || displayCode(key),
+          label: recLabel,
+          folderName: recFolder,
           days,
           lifetime,
           maxDevices,
@@ -414,12 +490,25 @@ export default safe(async (req, context) => {
           redeemedAt: null,
           expiresAt: null,
           deviceId: null,
-          email: email || null
+          email: null
         };
+        if (emailMode === 'shared' && entries.length > 0) {
+          setEmails(rec, entries.map((e) => e.email));
+        } else if (entry) {
+          setEmails(rec, [entry.email]);
+        }
         // A hand-made Lifetime code (for example a Messenger sale): Admin ticks that the buyer replied "I agree".
         if (lifetime && b.agreementAccepted) rec.agreement = { version: AGREEMENT_VERSION, acceptedAt: Date.now(), by: 'admin' };
         await putLicense(store, key, rec);
         created.push(rec);
+      }
+      if (b.sendEmail && entries.length > 0) {
+        const origin = process.env.URL || new URL(req.url).origin;
+        const mailTasks = emailMode === 'shared'
+          ? entries.map((e) => ({ rec: created[0], email: e.email, name: e.name }))
+          : entries.map((e, idx) => ({ rec: created[idx], email: e.email, name: e.name }));
+        const emailResults = await sendCredentialsBatch(mailTasks, origin);
+        return json({ created, emailResults });
       }
       return json({ created });
     }
@@ -726,18 +815,23 @@ export default safe(async (req, context) => {
       return json({ ok: true, orientation: rec.orientation });
     }
 
-    case 'setemail': { // the renter's email (for "Forgot your code?" and "Email code")
+    case 'setemail': { // the renter's email(s) (for "Forgot your code?" and "Email code & guides")
       const { key, rec } = await getRec();
       if (!rec) return json({ error: 'Code not found.' }, 404);
-      const email = String(b.email || '').trim().toLowerCase();
-      if (email && !EMAIL_RE.test(email)) return json({ error: 'That email address doesn’t look right.' }, 400);
-      if (email && rec.lifetime && Object.values((await readIndex()).rows).some((r) => r.lifetime && r.kind !== 'bonus' && r.key !== key && String(r.email || '').toLowerCase() === email)) {
-        return json({ error: 'That email is already on another lifetime code (one email per lifetime code).' }, 409);
+      const rawIn = b.emails !== undefined ? b.emails : b.email;
+      const parsed = parseEmailEntries(rawIn);
+      if (!parsed.ok) return json({ error: parsed.error }, 400);
+      const nextList = parsed.entries.map((e) => e.email);
+      if (nextList.length > MAX_BATCH_EMAILS) return json({ error: 'Up to ' + MAX_BATCH_EMAILS + ' emails per code.' }, 400);
+      if (nextList.length && rec.lifetime) {
+        const ixRows = Object.values((await readIndex()).rows);
+        const clash = nextList.find((em) => ixRows.some((r) => r.lifetime && r.kind !== 'bonus' && r.key !== key && emailsOf(r).includes(em)));
+        if (clash) return json({ error: clash + ' is already on another lifetime code (one email per lifetime code).' }, 409);
       }
-      logEmailChange(rec, email, Date.now(), 'admin');
-      rec.email = email || null;
+      logEmailChange(rec, nextList, Date.now(), 'admin');
+      setEmails(rec, nextList);
       await putLicense(store, key, rec);
-      return json({ ok: true, email: rec.email || '' });
+      return json({ ok: true, email: rec.email || '', emails: emailsOf(rec) });
     }
 
     case 'transfer': { // the renter sold their whole business: move the code to the new owner's email (once)
@@ -749,24 +843,55 @@ export default safe(async (req, context) => {
       if (rec.transferredAt && !b.override) {
         return json({ error: 'This code was already transferred on ' + new Date(rec.transferredAt).toLocaleDateString('en-PH') + '. A code can be transferred once. Transfer again anyway?', code: 'already-transferred' }, 409);
       }
-      if (Object.values((await readIndex()).rows).some((r) => r.lifetime && r.kind !== 'bonus' && r.key !== key && String(r.email || '').toLowerCase() === email)) {
+      if (Object.values((await readIndex()).rows).some((r) => r.lifetime && r.kind !== 'bonus' && r.key !== key && emailsOf(r).includes(email))) {
         return json({ error: 'That email is already on another lifetime code (one email per lifetime code).' }, 409);
       }
       const now = Date.now();
       logEmailChange(rec, email, now, 'admin-transfer');
-      rec.email = email;
+      setEmails(rec, [email]);
       rec.transferredAt = now;
       await putLicense(store, key, rec);
       return json({ ok: true, email, transferredAt: now });
     }
 
-    case 'sendcode': { // email the code to the renter's saved address
+    case 'sendcode': { // email the code & tailored guides to saved address(es), or retry a batch of targets
+      const origin = process.env.URL || new URL(req.url).origin;
+      if (Array.isArray(b.targets)) {
+        const list = b.targets.slice(0, MAX_BATCH_EMAILS);
+        if (!list.length) return json({ error: 'No email targets provided.' }, 400);
+        const tasks = [];
+        const recCache = new Map();
+        for (const t of list) {
+          const k = normCode(t && t.code);
+          const em = String((t && t.email) || '').trim().toLowerCase();
+          if (!k || !EMAIL_RE.test(em)) continue;
+          let rec = recCache.get(k);
+          if (rec === undefined) {
+            rec = await store.get(k, { type: 'json' });
+            recCache.set(k, rec || null);
+          }
+          if (!rec) continue;
+          if (!emailsOf(rec).includes(em)) continue;
+          tasks.push({ rec, email: em, name: String((t && t.name) || '').trim() });
+        }
+        if (!tasks.length) return json({ error: 'No matching registered emails found to send.' }, 400);
+        const emailResults = await sendCredentialsBatch(tasks, origin);
+        const sent = emailResults.filter((x) => x.status === 'sent').map((x) => x.email);
+        const failed = emailResults.filter((x) => x.status === 'failed');
+        return json({ ok: sent.length > 0, sent, failed, emailResults });
+      }
       const { rec } = await getRec();
       if (!rec) return json({ error: 'Code not found.' }, 404);
-      if (!rec.email) return json({ error: 'Add the renter’s email first.' }, 400);
-      try { await sendMail(Object.assign({ to: rec.email }, codeEmail([rec], process.env.URL || new URL(req.url).origin))); }
-      catch (e) { return json({ error: 'Couldn’t send: ' + e.message }, 502); }
-      return json({ ok: true, to: rec.email });
+      const allEmails = emailsOf(rec);
+      const singleTo = b.email ? String(b.email).trim().toLowerCase() : '';
+      if (singleTo && !EMAIL_RE.test(singleTo)) return json({ error: 'That email address doesn’t look right.' }, 400);
+      const toList = singleTo ? [singleTo] : allEmails;
+      if (!toList.length) return json({ error: 'Add the renter’s email first.' }, 400);
+      const emailResults = await sendCredentialsBatch(toList.map((email) => ({ rec, email, name: '' })), origin);
+      const sent = emailResults.filter((x) => x.status === 'sent').map((x) => x.email);
+      const failed = emailResults.filter((x) => x.status === 'failed');
+      if (!sent.length) return json({ error: 'Couldn’t send: ' + ((failed[0] && failed[0].error) || 'Send failed'), emailResults }, 502);
+      return json({ ok: true, to: sent[0], sent, failed, emailResults });
     }
 
     case 'payopt': { // guest payments add-on (vouchers + the renter's own PayMongo); an open booth picks it up within ~5 minutes

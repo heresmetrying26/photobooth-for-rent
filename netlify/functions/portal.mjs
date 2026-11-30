@@ -1,7 +1,7 @@
 import {
   safe, json, licenses, verifyToken, normCode, throttle, recordFail, clearFail,
   devicesOf, maxDevicesOf, eventsStore, isDriveUrl, DAY, EVENT_KEEP_DAYS, BONUS_KEEP_DAYS, getSettings,
-  normPrint, putLicense, readIndex, sendMail, codeEmail, EMAIL_RE, setDevices, cleanDeviceLabel,
+  normPrint, putLicense, readIndex, sendMail, codeEmail, EMAIL_RE, emailsOf, setDevices, cleanDeviceLabel,
   swapBlocked, logSwap, swapsLimited, swapsThisMonth, SWAP_LIMIT, SWAP_MSG,
   emailLocked, logEmailChange, EMAIL_LOCKED_MSG, alertDeviceFreed
 } from '../lib/core.mjs';
@@ -13,7 +13,7 @@ import { effectiveCodeMode, effectiveDeviceMode } from '../lib/license.mjs';
 // Opening this page never uses up a device slot.
 // One email per lifetime code: an address can belong to only one lifetime booking.
 async function emailTaken(email, ownKey) {
-  return Object.values((await readIndex()).rows).some((r) => r.lifetime && r.kind !== 'bonus' && r.key !== ownKey && String(r.email || '').toLowerCase() === email);
+  return Object.values((await readIndex()).rows).some((r) => r.lifetime && r.kind !== 'bonus' && r.key !== ownKey && emailsOf(r).includes(email));
 }
 
 export default safe(async (req, context) => {
@@ -33,7 +33,7 @@ export default safe(async (req, context) => {
     await recordFail(t);                      // counts requests, not just misses
     const te = await throttle('recover-mail', email, 3, 60 * 60000);
     if (!te.blocked) {
-      const rows = Object.values((await readIndex()).rows).filter((r) => r.kind !== 'bonus' && r.status !== 'revoked' && String(r.email || '').toLowerCase() === email);
+      const rows = Object.values((await readIndex()).rows).filter((r) => r.kind !== 'bonus' && r.status !== 'revoked' && emailsOf(r).includes(email));
       if (rows.length) {
         await recordFail(te);
         try { await sendMail(Object.assign({ to: email }, codeEmail(rows.slice(0, 10), process.env.URL || new URL(req.url).origin))); }
@@ -79,8 +79,11 @@ export default safe(async (req, context) => {
     // A Lifetime code's email can never be changed or cleared by the renter, only by Admin.
     if (emailChanged && emailLocked(rec)) return json({ error: EMAIL_LOCKED_MSG, field: 'email', code: 'email-locked' }, 403);
     rec.label = name;
-    if (emailChanged) logEmailChange(rec, email, now, 'renter');
-    rec.email = email || null;
+    if (emailChanged) {
+      logEmailChange(rec, email, now, 'renter');
+      rec.email = email || null;
+      if (!email) delete rec.emails;
+    }
     await putLicense(store, rec.key, rec);
     return json({ ok: true, label: rec.label, email: rec.email || '' });
   }

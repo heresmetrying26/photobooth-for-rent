@@ -1,4 +1,4 @@
-import { createHmac, createHash, timingSafeEqual, randomInt } from 'node:crypto';
+import { createHmac, createHash, timingSafeEqual, randomInt, randomBytes } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 
 export const DAY = 86400000;
@@ -128,11 +128,88 @@ export const setupKeyFor = (scope) => 'k' + createHash('sha256').update(scope).d
 // "Transfer code" after a business sale. rec.emailHistory keeps every change.
 export const EMAIL_LOCKED_MSG = 'The email on a Lifetime code can’t be changed here. If it needs fixing, or you sold your business, please message us.';
 export const emailLocked = (rec) => !!(rec && rec.lifetime && rec.email);
+export function emailsOf(rec) {
+  if (!rec) return [];
+  const list = [];
+  const seen = new Set();
+  const add = (v) => {
+    const e = String(v || '').trim().toLowerCase();
+    if (e && !seen.has(e)) { seen.add(e); list.push(e); }
+  };
+  add(rec.email);
+  if (Array.isArray(rec.emails)) rec.emails.forEach(add);
+  return list;
+}
+export function setEmails(rec, list) {
+  const clean = [];
+  const seen = new Set();
+  for (const raw of (Array.isArray(list) ? list : [list])) {
+    const e = String(raw || '').trim().toLowerCase();
+    if (e && !seen.has(e)) { seen.add(e); clean.push(e); }
+  }
+  rec.email = clean[0] || null;
+  if (clean.length > 1) rec.emails = clean;
+  else delete rec.emails;
+  return clean;
+}
+export function parseEmailEntries(raw) {
+  const chunks = Array.isArray(raw)
+    ? raw.map((x) => (x && typeof x === 'object' ? (x.name ? `${x.name} <${x.email || ''}>` : String(x.email || '')) : String(x == null ? '' : x)))
+    : String(raw || '').split(/[\r\n,;]+/);
+  const entries = [];
+  const byEmail = new Map();
+  const push = (emailRaw, nameRaw) => {
+    const email = String(emailRaw || '').trim().toLowerCase();
+    if (!email) return null;
+    if (!EMAIL_RE.test(email)) return emailRaw;
+    const name = String(nameRaw || '').replace(/[<>"'\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (byEmail.has(email)) {
+      const existing = byEmail.get(email);
+      if (!existing.name && name) existing.name = name;
+    } else {
+      const item = { email, name };
+      byEmail.set(email, item);
+      entries.push(item);
+    }
+    return null;
+  };
+  for (const rawChunk of chunks) {
+    const c = String(rawChunk || '').trim();
+    if (!c) continue;
+    const angle = /^(.+?)\s*<([^<>]+)>$/.exec(c);
+    if (angle) {
+      const bad = push(angle[2], angle[1].replace(/^["']|["']$/g, ''));
+      if (bad) return { ok: false, error: 'That email address doesn\u2019t look right: ' + bad, invalid: bad };
+      continue;
+    }
+    if (/\s/.test(c)) {
+      const parts = c.split(/\s+/).filter(Boolean);
+      if (parts.length > 1 && parts.every((p) => p.includes('@'))) {
+        for (const p of parts) {
+          const bad = push(p, '');
+          if (bad) return { ok: false, error: 'That email address doesn\u2019t look right: ' + bad, invalid: bad };
+        }
+        continue;
+      }
+      if (parts.length > 1 && parts[parts.length - 1].includes('@') && !parts.slice(0, -1).some((p) => p.includes('@'))) {
+        const bad = push(parts[parts.length - 1], parts.slice(0, -1).join(' '));
+        if (bad) return { ok: false, error: 'That email address doesn\u2019t look right: ' + bad, invalid: bad };
+        continue;
+      }
+    }
+    const bad = push(c, '');
+    if (bad) return { ok: false, error: 'That email address doesn\u2019t look right: ' + bad, invalid: bad };
+  }
+  return { ok: true, entries };
+}
 export function logEmailChange(rec, to, now, by) {
-  const from = rec.email || null;
-  if ((from || '') === (to || '')) return;
+  const fromList = emailsOf(rec);
+  const from = fromList.length > 1 ? fromList.join(', ') : (fromList[0] || null);
+  const toList = Array.isArray(to) ? to.map((x) => String(x || '').trim().toLowerCase()).filter(Boolean) : (to ? [String(to).trim().toLowerCase()] : []);
+  const next = toList.length > 1 ? toList.join(', ') : (toList[0] || null);
+  if ((from || '') === (next || '')) return;
   const first = !from && !(rec.emailHistory || []).length;   // setting the first email is not a "change"
-  rec.emailHistory = [...(rec.emailHistory || []), { from, to: to || null, at: now, by: first ? 'first' : by }].slice(-20);
+  rec.emailHistory = [...(rec.emailHistory || []), { from, to: next, at: now, by: first ? 'first' : by }].slice(-20);
 }
 
 export function logSwap(rec, now) {
@@ -229,7 +306,7 @@ export const TICKET_MS = 12 * 3600000;
 export const EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,24}$/;
 export async function sendMail({ to, subject, text, html }) {
   if (!EMAIL_RE.test(String(to || ''))) throw new Error('Bad email address');
-  const ticket = signTicket({ m: 'mail', to: String(to), s: String(subject).slice(0, 150), b: String(text).slice(0, 5000), h: String(html || '').slice(0, 20000), exp: Date.now() + 2 * 60000 });
+  const ticket = signTicket({ m: 'mail', to: String(to), s: String(subject).slice(0, 150), b: String(text).slice(0, 5000), h: String(html || '').slice(0, 20000), exp: Date.now() + 2 * 60000, n: randomBytes(4).toString('hex') });
   const r = await fetch(DRIVE_SCRIPT_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ mail: ticket }), redirect: 'follow', signal: AbortSignal.timeout(20000) });
   const j = await r.json().catch(() => ({}));
   if (!j.ok) throw new Error(j.error || 'The email could not be sent (update the Apps Script relay?)');
@@ -250,25 +327,208 @@ export async function trashDriveFolder(folderUrl) {
 }
 
 const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// "Your photobooth4u code" email; recs = the bookings registered to that address.
-export function codeEmail(recs, origin) {
+const PLAN_NAME_SUFFIX_RE = /\s*·\s*(Monthly Online|Monthly Offline \(Laptop \+ Android\)|Monthly Online \+ Offline|Event Pass \(Per Event\)|Lifetime Online|Lifetime Offline|Lifetime Online \+ Offline)$/i;
+const PLAN_NAME_PREFIX_RE = /^(Monthly Online|Monthly Offline \(Laptop \+ Android\)|Monthly Online \+ Offline|Event Pass \(Per Event\)|Lifetime Online|Lifetime Offline|Lifetime Online \+ Offline)\s*·\s*PB-/i;
+function cleanCustomerName(r) {
+  const code = (r && r.code) || '';
+  let raw = (r && r.label && r.label !== code) ? r.label : ((r && r.startName) || '');
+  if (!raw || raw === code || PLAN_NAME_PREFIX_RE.test(raw)) return '';
+  return raw.replace(PLAN_NAME_SUFFIX_RE, '').trim();
+}
+function fmtEmailDate(ms) {
+  try {
+    return new Date(ms).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric', timeZone: process.env.BOOTH_TZ || 'Asia/Manila' });
+  } catch { return new Date(ms).toISOString().slice(0, 10); }
+}
+function codeFacts(r) {
+  const code = (r && r.code) || (r && r.key ? displayCode(r.key) : '');
+  const lifetime = !!(r && r.lifetime);
+  const days = (r && r.days) || 1;
+  const devices = maxDevicesOf(r || {});
+  const offlineOpt = !!(r && (r.offlineOpt || r.offlineOnly || r.appMode === 'offline' || r.appMode === 'both'));
+  const offlineOnly = !!(r && r.offlineOnly);
+  const online = !offlineOnly;
+  const traditional = !r || r.traditional !== false;
+  const android = offlineOnly && !traditional;
+  const print = !!(r && r.print && r.print.enabled);
+  const sizesCount = (r && r.print && Array.isArray(r.print.sizes)) ? r.print.sizes.length : (print ? 1 : 0);
+  const gif = !r || r.gifOpt !== false;
+  const retake = !!(r && r.retakeOpt);
+  const lock = !!(r && r.lockOpt);
+  const pay = !!(r && r.payOpt);
+  const rush = !!(r && r.rushOpt);
+  const printStation = !!(r && r.printStationOpt);
+  const arrangePrint = !!(r && r.arrangePrintOpt);
+  const types = !!(r && r.typesOpt);
+  const ex = extrasOf(r);
+  const appBoth = (r && r.appMode === 'both') || (online && offlineOpt);
+  const modeLabel = appBoth
+    ? 'Online + Offline'
+    : offlineOnly
+      ? (traditional ? 'Offline (Laptop App)' : 'Offline (Android Tablet App)')
+      : (traditional ? 'Online (Laptop)' : 'Online (Tablet)');
+  const validity = lifetime
+    ? 'Lifetime (never expires)'
+    : (r && r.status === 'active' && r.expiresAt)
+      ? 'Valid until ' + fmtEmailDate(r.expiresAt)
+      : (r && r.startsAt)
+        ? days + ' day' + (days === 1 ? '' : 's') + ' starting ' + fmtWhen(r.startsAt)
+        : days + ' day' + (days === 1 ? '' : 's') + ' from first use';
+  const features = [traditional ? 'Laptop + guest screen' : 'Tablet booth'];
+  if (retake) features.push('Retake');
+  if (lock) features.push('Lock booth');
+  if (gif) features.push('GIF mode');
+  if (pay) features.push(online ? 'Guest payments' : 'Guest vouchers');
+  if (ex.vintage) features.push('Vintage looks');
+  if (ex.roving) features.push('Photographer desk');
+  if (ex.flipbook) features.push('Flipbook');
+  if (ex.video) features.push('Video guestbook');
+  if (ex.spin360) features.push('360 video desk');
+  if (types) features.push('Card & certificate booths');
+  if (rush) features.push('Rush ID station');
+  if (printStation) features.push('Print Station');
+  if (arrangePrint) features.push('Arrange & Print');
+  if (print) features.push('Printing' + (sizesCount > 1 ? ' (' + sizesCount + ' paper sizes' + (lifetime ? ' + custom' : '') + ')' : ''));
+  return { code, name: cleanCustomerName(r), lifetime, days, devices, offlineOpt, offlineOnly, online, traditional, android, print, sizesCount, rush, printStation, types, ex, modeLabel, validity, features };
+}
+// "Your photobooth4u credentials & setup guides" email; recs = the booking(s) registered to that address.
+export function codeEmail(recs, origin, opts = {}) {
   const site = String(origin || 'https://photobooth4u.netlify.app').replace(/\/+$/, '');
-  const name = (recs[0] && recs[0].label) || '';
-  const lines = recs.map((r) => (r.label ? r.label + ': ' : '') + r.code + (r.lifetime ? ' (lifetime)' : ''));
-  const hasLifetime = recs.some((r) => r.lifetime);   // Lifetime buyers also get the agreement and FAQ links
-  const text = 'Hi' + (name ? ' ' + name : '') + ',\n\nHere ' + (recs.length > 1 ? 'are your photobooth4u codes' : 'is your photobooth4u code') + ':\n\n' + lines.join('\n') +
-    '\n\nOpen the booth: ' + site + '\nMy Events (links, payments, printing): ' + site + '/lifetime/\nSetup guide (PDF): ' + site + '/lifetime/photobooth4u-setup-guide.pdf' +
-    (hasLifetime ? '\nLifetime Access Agreement: ' + site + '/agreement/\nLifetime FAQ: ' + site + '/faq/' : '') +
-    '\n\nKeep your code private. If you didn\u2019t ask for this email, you can ignore it.\n\nphotobooth4u';
-  const html = '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#1c1a1e;max-width:520px">' +
+  const list = (Array.isArray(recs) ? recs : [recs]).filter(Boolean);
+  const facts = list.map(codeFacts);
+  const first = facts[0] || {};
+  const name = String(opts.recipientName || first.name || '').trim();
+
+  const anyOnline = facts.some((f) => f.online);
+  const anyOffline = facts.some((f) => f.offlineOpt);
+  const anyPrint = facts.some((f) => f.print);
+  const anyLifetime = facts.some((f) => f.lifetime);
+  const anyExtras = facts.some((f) => f.ex.vintage || f.ex.roving || f.ex.flipbook);
+  const anyRoving = facts.some((f) => f.ex.roving);
+  const anySpin = facts.some((f) => f.ex.spin360);
+  const anyTypes = facts.some((f) => f.types);
+  const anyPrintStation = facts.some((f) => f.printStation);
+  const anyRush = facts.some((f) => f.rush);
+
+  // Tailored guides matching the enabled features (same links & PDFs as Customer Handout).
+  const guides = [];
+  const addGuide = (label, path, desc) => {
+    const url = site + path;
+    if (!guides.some((g) => g.url === url)) guides.push({ label, url, desc });
+  };
+  if (anyOnline) {
+    addGuide('Laptop Setup Guide (PDF)', '/lifetime/photobooth4u-setup-guide.pdf', 'Camera, lighting, gallery & printing');
+    addGuide('Tablet Guide (PDF)', '/lifetime/photobooth4u-tablet-guide.pdf', 'iPad & Android tablet setup');
+  }
+  if (anyOffline) {
+    addGuide('Offline App Guide (PDF)', '/lifetime/photobooth4u-offline-app-guide.pdf', 'Windows, Mac & Android install, activation & offline Wi-Fi sharing');
+    addGuide('Offline QR Sharing Guide', '/how-to-offline-qr/', 'Guest phone downloads over Wi-Fi with no internet');
+  }
+  if (anyPrint) {
+    addGuide('Photo Printer Guide (PDF)', '/lifetime/photobooth4u-hiti-printing-guide.pdf', 'HiTi, DNP & Canon Selphy setup');
+    addGuide('Which Printers Work', '/printers/', 'DNP, HiTi, Citizen, Mitsubishi, Sinfonia, Selphy, Epson & thermal');
+    addGuide('DNP Printer Guide', '/how-to-print-dnp/', 'RX1HS, DS620, DS40 with 2x6 strip auto-cut');
+    addGuide('Citizen Printer Guide', '/how-to-print-citizen/', 'CX-02, CX-02W, CY-02, CZ-01');
+    addGuide('Thermal Printer Guide', '/how-to-print-thermal/', '80 / 58 mm receipt printers');
+  }
+  if (anyExtras) addGuide('Booth Extras Guide', '/how-to-extras/', 'Vintage looks, photographer desk, print preview & flipbook');
+  if (anyRoving) addGuide('Roving DSLR Guide (PDF)', '/lifetime/photobooth4u-roving-dslr-guide.pdf', 'Send camera shots straight to booth, print & QR');
+  if (anySpin) addGuide('360 Video Guide', '/how-to-360/', 'Record, edit & share 360 videos');
+  if (anyTypes) addGuide('Card & Certificate Guide (PDF)', '/lifetime/photobooth4u-card-certificate-guide.pdf', 'Trading card & certificate booth modes');
+  if (anyPrintStation) addGuide('Offline Print Station Guide', '/how-to-print-station/', 'Print from iPad / Android over Wi-Fi');
+  if (anyRush) addGuide('Rush ID & Photo Print Station', '/rush', 'Open /rush with your access code');
+  addGuide('Camera Compatibility Guide', '/cameras/', 'Canon, Nikon, Sony, Fujifilm & webcams');
+  if (anyLifetime) {
+    addGuide('Lifetime Access Agreement', '/agreement/', 'Terms & device-swap policy');
+    addGuide('Lifetime FAQ', '/faq/', 'Common questions answered');
+  }
+
+  // Quick setup steps for single-code welcome emails.
+  const steps = [];
+  if (facts.length === 1) {
+    const f = first;
+    if (f.online) steps.push('Open the booth at ' + site + '/?code=' + encodeURIComponent(f.code) + ' (or tap "Enter code" and paste your Access Code).');
+    if (f.offlineOpt) steps.push(f.android ? 'Download and open the Android APK from ' + site + '/downloads/ and enter your Access Code.' : 'Download the Windows / Mac app at ' + site + '/app/#' + encodeURIComponent(f.code) + ' and enter your Access Code to activate.');
+    steps.push('Connect your camera in Setup -> Camera (webcam works right away; plug in a DSLR / mirrorless via USB in the Laptop App or Print Helper).');
+    steps.push('Customize your frame, layout & theme in Setup -> Design.' + (f.lifetime ? ' Enter an event name each time so every event gets its own folder.' : ''));
+    if (f.print) steps.push('Pick a paper size in the Print panel' + (f.lifetime ? ' (or add a custom size)' : '') + ' and follow the printer guide below.');
+  }
+
+  const textBlocks = facts.map((f, i) => {
+    const rec = list[i];
+    const regEmails = emailsOf(rec);
+    const lines = [
+      (f.name ? f.name + ' (' + f.modeLabel + ')' : f.modeLabel),
+      'Access Code: ' + f.code,
+      'Valid: ' + f.validity + ' | Devices: up to ' + f.devices + (f.devices === 1 ? ' device' : ' devices'),
+      'Includes: ' + f.features.join(', ')
+    ];
+    if (opts.recipientEmail) lines.push('Registered email: ' + opts.recipientEmail);
+    else if (regEmails.length > 1) lines.push('Registered emails: ' + regEmails.join(', '));
+    if (f.online) {
+      lines.push('Launch Booth: ' + site + '/?code=' + encodeURIComponent(f.code));
+      lines.push('My Events Portal: ' + site + '/lifetime/#' + encodeURIComponent(f.code));
+    }
+    if (f.offlineOpt) {
+      lines.push('Laptop App Downloads (Win/Mac): ' + site + '/app/#' + encodeURIComponent(f.code));
+      lines.push('Android App & Print Helper: ' + site + '/downloads/');
+    }
+    return lines.join('\n');
+  });
+
+  const text = 'Hi' + (name ? ' ' + name : '') + ',\n\n' +
+    'Here ' + (facts.length > 1 ? 'are your photobooth4u access codes and tailored setup guides' : 'are your photobooth4u credentials and setup guides') + ':\n\n' +
+    textBlocks.join('\n\n---\n\n') +
+    (steps.length ? '\n\nQuick Setup:\n' + steps.map((s, i) => (i + 1) + '. ' + s).join('\n') : '') +
+    '\n\nSetup & Feature Guides:\n' + guides.map((g) => '- ' + g.label + ': ' + g.url).join('\n') +
+    '\n\nKeep your access code private. If you didn\u2019t ask for this email, you can ignore it.\n\nphotobooth4u';
+
+  const cardHtml = facts.map((f, i) => {
+    const rec = list[i];
+    const regEmails = emailsOf(rec);
+    const actions = [];
+    if (f.online) {
+      actions.push('<a href="' + site + '/?code=' + encodeURIComponent(f.code) + '" style="color:#c93d27;font-weight:bold">Launch Booth</a>');
+      actions.push('<a href="' + site + '/lifetime/#' + encodeURIComponent(f.code) + '" style="color:#c93d27;font-weight:bold">My Events</a>');
+    }
+    if (f.offlineOpt) {
+      actions.push('<a href="' + site + '/app/#' + encodeURIComponent(f.code) + '" style="color:#c93d27;font-weight:bold">Laptop App (Win/Mac)</a>');
+      actions.push('<a href="' + site + '/downloads/" style="color:#c93d27;font-weight:bold">Android App &amp; Downloads</a>');
+    }
+    const emailLine = opts.recipientEmail
+      ? '<div style="font-size:12px;color:#6b666c;margin-top:4px">Registered email: <b>' + escHtml(opts.recipientEmail) + '</b></div>'
+      : (regEmails.length > 1 ? '<div style="font-size:12px;color:#6b666c;margin-top:4px">Shared across ' + regEmails.length + ' emails</div>' : '');
+    return '<div style="margin:10px 0;padding:14px 16px;background:#f5f1ea;border:1px solid #e4dccf;border-radius:10px">' +
+      (f.name ? '<div style="font-weight:bold;font-size:15px;margin-bottom:4px">' + escHtml(f.name) + '</div>' : '') +
+      '<div style="font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.6px;color:#c93d27">Access Code</div>' +
+      '<div style="font-family:monospace;font-size:21px;font-weight:bold;letter-spacing:1px;margin:2px 0 6px">' + escHtml(f.code) + '</div>' +
+      '<div style="font-size:13px;color:#1c1a1e"><b>' + escHtml(f.modeLabel) + '</b> &middot; ' + escHtml(f.validity) + ' &middot; up to <b>' + f.devices + '</b> device' + (f.devices === 1 ? '' : 's') + '</div>' +
+      '<div style="font-size:12px;color:#6b666c;margin-top:4px">Includes: ' + escHtml(f.features.join(', ')) + '</div>' +
+      emailLine +
+      '<div style="margin-top:8px;font-size:13px">' + actions.join(' &nbsp;&middot;&nbsp; ') + '</div>' +
+      '</div>';
+  }).join('');
+
+  const stepsHtml = steps.length
+    ? '<p style="font-weight:bold;margin:16px 0 6px">Quick Setup</p><ol style="margin:0 0 14px;padding-left:20px">' +
+      steps.map((s) => '<li style="margin-bottom:4px">' + escHtml(s) + '</li>').join('') + '</ol>'
+    : '';
+
+  const guidesHtml = '<p style="font-weight:bold;margin:16px 0 6px">Your Guides &amp; Links</p><ul style="margin:0 0 14px;padding-left:18px">' +
+    guides.map((g) => '<li style="margin-bottom:4px"><a href="' + escHtml(g.url) + '" style="color:#c93d27;font-weight:bold">' + escHtml(g.label) + '</a>' + (g.desc ? ' <span style="color:#6b666c;font-size:13px">&mdash; ' + escHtml(g.desc) + '</span>' : '') + '</li>').join('') +
+    '</ul>';
+
+  const html = '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#1c1a1e;max-width:560px">' +
     '<p style="font-size:20px;font-weight:bold;margin:0 0 12px">photobooth<span style="background:#c93d27;color:#fff;border-radius:4px;padding:0 4px;font-size:12px;vertical-align:top">4u</span></p>' +
-    '<p>Hi' + (name ? ' ' + escHtml(name) : '') + ',</p><p>Here ' + (recs.length > 1 ? 'are your codes' : 'is your code') + ':</p>' +
-    recs.map((r) => '<p style="margin:8px 0;padding:12px 14px;background:#f5f1ea;border-radius:10px">' + (r.label ? escHtml(r.label) + '<br>' : '') +
-      '<b style="font-size:20px;letter-spacing:1px">' + escHtml(r.code) + '</b>' + (r.lifetime ? ' &nbsp;<span style="font-size:12px;color:#6b666c">lifetime</span>' : '') + '</p>').join('') +
-    '<p><a href="' + site + '" style="color:#c93d27;font-weight:bold">Open the booth</a> &nbsp;·&nbsp; <a href="' + site + '/lifetime/" style="color:#c93d27;font-weight:bold">My Events</a> &nbsp;·&nbsp; <a href="' + site + '/lifetime/photobooth4u-setup-guide.pdf" style="color:#c93d27;font-weight:bold">Setup guide (PDF)</a></p>' +
-    (hasLifetime ? '<p><a href="' + site + '/agreement/" style="color:#c93d27;font-weight:bold">Lifetime Access Agreement</a> &nbsp;·&nbsp; <a href="' + site + '/faq/" style="color:#c93d27;font-weight:bold">Lifetime FAQ</a></p>' : '') +
-    '<p style="font-size:13px;color:#6b666c">Keep your code private. If you didn\u2019t ask for this email, you can ignore it.</p></div>';
-  return { subject: 'Your photobooth4u code', text, html };
+    '<p>Hi' + (name ? ' ' + escHtml(name) : '') + ',</p>' +
+    '<p>Here ' + (facts.length > 1 ? 'are your photobooth4u access codes and tailored setup guides' : 'are your photobooth4u credentials and setup guides') + ':</p>' +
+    cardHtml + stepsHtml + guidesHtml +
+    '<p style="font-size:12px;color:#6b666c">Keep your access code private. Message us anytime if you need help.</p></div>';
+
+  const subject = facts.length === 1 && first.name
+    ? ('Your photobooth4u credentials & guides — ' + first.name).slice(0, 140)
+    : 'Your photobooth4u credentials & setup guides';
+  return { subject, text, html };
 }
 
 // "Thank you, your account is upgraded" email, sent by Admin when a code goes monthly / yearly / lifetime.
@@ -329,8 +589,10 @@ export function normExtras(x) {
 }
 export const extrasOf = (rec) => normExtras(rec && rec.extras);
 export function summaryOf(rec) {
+  const emails = emailsOf(rec);
   return {
-    key: rec.key, code: rec.code, label: rec.label || '', folderName: rec.folderName || '', email: rec.email || '',
+    key: rec.key, code: rec.code, label: rec.label || '', folderName: rec.folderName || '', email: emails[0] || '',
+    ...(emails.length > 1 ? { emails } : {}),
     kind: rec.kind || 'rental', parent: rec.parent || null, bonusKey: rec.bonusKey || null,
     lifetime: !!rec.lifetime, days: rec.days || 0, minutes: rec.minutes || null, startsAt: rec.startsAt || null,
     status: rec.status, redeemedAt: rec.redeemedAt || null, expiresAt: rec.expiresAt || null,

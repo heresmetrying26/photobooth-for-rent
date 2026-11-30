@@ -245,6 +245,18 @@
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-cache"
 
+# Event Folder Audit — read-only discrepancy checker (solos + GIFs)
+[[redirects]]
+  from = "/event-audit"
+  to = "/event-audit/"
+  status = 301
+
+[[headers]]
+  for = "/event-audit/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-cache"
+
 # Live iPad / Tablet Hang Debugger & Remote Trace Viewer
 [[redirects]]
   from = "/ipad-debug"

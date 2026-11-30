@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Event Audit · photobooth4u</title>
+<meta name="robots" content="noindex,nofollow">
+<style>
+  :root {
+    --red:#C0392B; --ink:#1A1410; --muted:#8A7C6E; --card:#FFFDF9;
+    --line:#E8E0D4; --soft:#F5F0EA; --green:#1A7A3A; --green-bg:#E8F9EE;
+    --amber:#8A6000; --amber-bg:#FFF6E0; --radius:16px;
+    --warn:#C0392B; --warn-bg:#FFF5F2;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+       background:#F0EBE3;color:var(--ink);min-height:100vh;padding:0 0 60px}
+  a{color:var(--red);text-decoration:none}
+  /* ---- Header ---- */
+  .topbar{background:#fff;border-bottom:1px solid var(--line);padding:0 20px;
+          display:flex;align-items:center;gap:14px;height:52px}
+  .topbar .logo{font-weight:900;font-size:17px;color:var(--red);letter-spacing:-.3px}
+  .topbar .logo span{color:var(--ink)}
+  .topbar .sep{color:var(--line);font-size:20px}
+  .topbar .pg{font-weight:700;font-size:14px;color:var(--muted)}
+  /* ---- Layout ---- */
+  .wrap{max-width:1060px;margin:0 auto;padding:24px 16px 0}
+  .hero{background:#fff;border-radius:var(--radius);border:1px solid var(--line);
+        padding:22px 24px;margin-bottom:20px}
+  .hero h1{font-size:22px;font-weight:900;margin-bottom:6px}
+  .hero p{color:var(--muted);font-size:14px;line-height:1.6}
+  /* ---- Drop zone ---- */
+  .dropzone{background:var(--card);border:2px dashed #CBBFAD;border-radius:var(--radius);
+            padding:28px 24px;text-align:center;transition:border-color .15s,background .15s;
+            margin-bottom:20px;cursor:pointer}
+  .dropzone.over{border-color:var(--red);background:#FFF8F6}
+  .dropzone h2{font-size:18px;font-weight:800;margin-bottom:8px}
+  .dropzone p{font-size:13.5px;color:var(--muted);margin-bottom:14px}
+  .dropzone .btn-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  /* ---- Buttons ---- */
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:999px;
+       font-size:13.5px;font-weight:700;cursor:pointer;border:1.5px solid transparent;
+       transition:opacity .12s,background .12s;white-space:nowrap}
+  .btn:disabled{opacity:.45;pointer-events:none}
+  .btn.primary{background:var(--red);color:#fff;border-color:var(--red)}
+  .btn.ghost{background:#fff;border-color:var(--line);color:var(--ink)}
+  .btn.good{background:#1A7A3A;color:#fff;border-color:#1A7A3A}
+  /* ---- Summary cards ---- */
+  .summary-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+               gap:12px;margin-bottom:20px}
+  .s-card{background:#fff;border-radius:14px;border:1px solid var(--line);
+          padding:16px 18px;text-align:center}
+  .s-card .num{font-size:34px;font-weight:900;line-height:1}
+  .s-card .lbl{font-size:12px;color:var(--muted);margin-top:4px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+  .s-card.ok  .num{color:var(--green)}
+  .s-card.warn .num{color:var(--red)}
+  .s-card.amber .num{color:var(--amber)}
+  /* ---- Issue table ---- */
+  .section{background:#fff;border-radius:var(--radius);border:1px solid var(--line);
+           margin-bottom:20px;overflow:hidden}
+  .section-head{padding:14px 20px;border-bottom:1px solid var(--line);
+                display:flex;align-items:center;gap:10px}
+  .section-head h2{font-size:15px;font-weight:800}
+  .badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;
+         font-size:12px;font-weight:700;border:1px solid var(--line);background:var(--soft)}
+  .badge.ok  {background:var(--green-bg);color:var(--green);border-color:#A5D9B8}
+  .badge.warn{background:var(--warn-bg);color:var(--warn);border-color:#F5C6C0}
+  .badge.amber{background:var(--amber-bg);color:var(--amber);border-color:#E8D080}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{background:var(--soft);padding:9px 16px;text-align:left;font-size:12px;
+     font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;
+     border-bottom:1px solid var(--line)}
+  td{padding:9px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#FAFAF8}
+  .pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;
+        border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+  .pill.miss{background:var(--warn-bg);color:var(--warn)}
+  .pill.ok  {background:var(--green-bg);color:var(--green)}
+  .pill.part{background:var(--amber-bg);color:var(--amber)}
+  .miss-list{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.6}
+  /* ---- Empty / progress ---- */
+  .empty{padding:36px;text-align:center;color:var(--muted);font-size:14px}
+  .progress-wrap{margin:12px 0 0;display:none}
+  .progress-bar{background:var(--soft);border-radius:999px;height:6px;overflow:hidden}
+  .progress-fill{height:100%;background:var(--red);border-radius:999px;width:0;transition:width .2s}
+  .progress-txt{font-size:12px;color:var(--muted);margin-top:5px;text-align:center}
+  /* ---- Export ---- */
+  .export-row{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--line);
+              flex-wrap:wrap;align-items:center}
+  .export-row .hint{font-size:12.5px;color:var(--muted);flex:1 1 200px}
+  /* ---- Legend ---- */
+  .legend{font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:12px;
+          padding:0 20px 14px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  /* ---- Footer ---- */
+  footer{text-align:center;font-size:12px;color:var(--muted);padding-top:30px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="logo">photobooth<span>4u</span></span>
+  <span class="sep">·</span>
+  <span class="pg">Event Audit</span>
+</div>
+
+<div class="wrap">
+  <div class="hero">
+    <h1>📋 Event Folder Audit</h1>
+    <p>Drop your entire event folder. The tool scans <strong>Prints/</strong>, <strong>Masters/</strong>, <strong>Solos/</strong>, and <strong>GIFs/</strong> sub-folders and
+       lists every print number that is missing solo shots or GIFs — before you run the extractor.
+       Nothing is modified; this is read-only.</p>
+  </div>
+
+  <!-- Drop zone -->
+  <div class="dropzone" id="dropzone">
+    <h2>📁 Drop your Event folder here</h2>
+    <p>Must contain <code>Prints/</code>, <code>Masters/</code>, <code>Solos/</code>, and/or <code>GIFs/</code> sub-folders</p>
+    <div class="btn-row">
+      <button class="btn primary" id="pickBtn">Choose Event Folder</button>
+    </div>
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-txt" id="progressTxt">Scanning…</div>
+    </div>
+  </div>
+  <input type="file" id="folderInput" webkitdirectory directory multiple style="display:none" accept="image/png,image/jpeg,image/gif,.gif,.png,.jpg,.jpeg">
+
+  <!-- Summary row (hidden until scan) -->
+  <div class="summary-row" id="summaryRow" style="display:none">
+    <div class="s-card" id="scPrints"><div class="num" id="scnPrints">0</div><div class="lbl">Print Numbers</div></div>
+    <div class="s-card" id="scSolosOk"><div class="num" id="scnSolosOk">0</div><div class="lbl">Solos Complete</div></div>
+    <div class="s-card" id="scSolosMiss"><div class="num" id="scnSolosMiss">0</div><div class="lbl">Solos Missing</div></div>
+    <div class="s-card" id="scGifsOk"><div class="num" id="scnGifsOk">0</div><div class="lbl">GIFs Present</div></div>
+    <div class="s-card" id="scGifsMiss"><div class="num" id="scnGifsMiss">0</div><div class="lbl">GIFs Missing</div></div>
+  </div>
+
+  <!-- Issues table -->
+  <div class="section" id="resultsSection" style="display:none">
+    <div class="section-head">
+      <h2>Discrepancy Report</h2>
+      <span class="badge" id="issueCountBadge">0 issues</span>
+      <span style="flex:1"></span>
+      <button class="btn ghost" id="filterAllBtn" style="font-size:12px;padding:6px 14px">Show All</button>
+      <button class="btn ghost" id="filterIssuesBtn" style="font-size:12px;padding:6px 14px;margin-left:6px">Issues Only</button>
+    </div>
+    <div class="legend">
+      <span><span class="pill miss">missing</span> Not found in folder</span>
+      <span><span class="pill part">partial</span> Some slots present, some missing</span>
+      <span><span class="pill ok">✓ ok</span> All expected files found</span>
+    </div>
+    <div style="overflow-x:auto">
+      <table id="auditTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Print File (Prints/)</th>
+            <th>Master File</th>
+            <th>Solos</th>
+            <th>GIFs</th>
+          </tr>
+        </thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+    </div>
+    <div class="export-row">
+      <span class="hint">Export the report for your records</span>
+      <button class="btn ghost" id="exportCsvBtn">⬇ Download CSV</button>
+      <button class="btn ghost" id="exportTxtBtn">⬇ Download TXT</button>
+    </div>
+  </div>
+
+  <!-- Empty state -->
+  <div class="empty" id="emptyState">
+    Drop your event folder above to begin. No files are uploaded anywhere — everything runs in your browser.
+  </div>
+
+  <footer>photobooth4u · Event Audit · read-only, runs entirely in your browser · <a href="/extract-solos/">Solo Extractor →</a></footer>
+</div>
+
+<script>
+// =============================================================================
+// EVENT AUDIT TOOL  –  photobooth4u
+// Scans Prints/ Masters/ Solos/ GIFs/ and reports discrepancies.
+// Pure client-side; no network, no uploads, no modifications to files.
+// =============================================================================
+
+'use strict';
+
+// --------------- tiny helpers ------------------------------------------------
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// --------------- known layouts (mirrors extract-solos) -----------------------
+var KNOWN_LAYOUTS = new Set([
+  'strip','strip4','stripxl','grid','grid4','hero','solo','duo',
+  'trio','feature','film6','land2','land2t','land3','land4',
+  'receipt','receiptc','receipt1','receipt1c','receipt2','receipt2c',
+  'receipt4','receipt4c','card','cert','myframe','framesheet'
+]);
+
+// Slots-per-layout lookup (how many solos to expect per master)
+var LAYOUT_SLOTS = {
+  strip:3, strip4:4, stripxl:6, grid:4, grid4:4, hero:4, solo:1, duo:2,
+  trio:3, feature:4, film6:6, land2:2, land2t:2, land3:3, land4:4,
+  receipt:3, receiptc:3, receipt1:1, receipt1c:1, receipt2:2, receipt2c:2,
+  receipt4:4, receipt4c:4, card:1, cert:1, myframe:3, framesheet:6
+};
+
+// --------------- file name parsers -------------------------------------------
+function parsePrintOrMasterName(filename) {
+  var stem = String(filename || '').replace(/\.[^.]+$/, '');
+  // e.g. 001_strip_master, BONUS_002_grid, 003_myframe_cam2, etc.
+  var m = stem.match(/^((?:BONUS_)?)(\d+)_(.+?)(?:(_cam\d+))?(?:_master)?$/i);
+  if (!m) return null;
+  var layRaw = m[3].toLowerCase();
+  var layoutHint = KNOWN_LAYOUTS.has(layRaw) ? layRaw : (layRaw.indexOf('pm_') === 0 ? 'pm' : layRaw);
+  return {
+    prefix : m[1] ? 'BONUS_' : '',
+    num    : m[2],                    // e.g. "001"
+    layout : layoutHint,
+    cam    : m[4] || '',
+    isMaster: /_master$/i.test(stem)
+  };
+}
+
+function parseSoloName(filename) {
+  var stem = String(filename || '').replace(/\.[^.]+$/, '');
+  var m = stem.match(/^((?:BONUS_)?)(\d+)_solo_(\d+)(?:(_cam\d+))?$/i);
+  if (!m) return null;
+  return {
+    prefix : m[1] ? 'BONUS_' : '',
+    num    : m[2],
+    slot   : parseInt(m[3], 10),
+    cam    : m[4] || ''
+  };
+}
+
+function parseGifName(filename) {
+  var stem = String(filename || '').replace(/\.[^.]+$/, '');
+  // e.g. 413_gif_cam12, 001_gif, BONUS_002_gif_cam1
+  var m = stem.match(/^((?:BONUS_)?)(\d+)_gif(?:(_cam\d+))?$/i);
+  if (!m) return null;
+  return {
+    prefix : m[1] ? 'BONUS_' : '',
+    num    : m[2],
+    cam    : m[3] || ''
+  };
+}
+
+// natural sort for print numbers
+function numKey(str) { return parseInt(str, 10) || 0; }
+
+// --------------- state -------------------------------------------------------
+var allRows = [];   // { num, prefix, printFile, masterFile, layout, slotsExpected, soloFiles[], gifFiles[], issues[] }
+var showIssuesOnly = false;
+
+// --------------- scan --------------------------------------------------------
+function scanFiles(files) {
+  var prints  = {};   // num -> { file }
+  var masters = {};   // num -> { file, layout }
+  var solos   = {};   // num -> Set<slot>
+  var gifs    = {};   // num -> Set<cam|''>
+
+  for (var i = 0; i < files.length; i++) {
+    var f = files[i];
+    var parts = f.webkitRelativePath ? f.webkitRelativePath.split('/') : [f.name];
+    // We care about which sub-folder it lives in
+    // parts[0] = event root, parts[1] = subfolder, parts[last] = filename
+    var subfolder = parts.length >= 3 ? parts[1].toLowerCase() : (parts.length === 2 ? parts[0].toLowerCase() : '');
+    var fname     = parts[parts.length - 1];
+    var ext       = fname.split('.').pop().toLowerCase();
+
+    if (subfolder === 'prints' || subfolder === 'print') {
+      var pm = parsePrintOrMasterName(fname);
+      if (pm && !pm.isMaster) {
+        var k = pm.prefix + pm.num;
+        if (!prints[k]) prints[k] = { num: pm.num, prefix: pm.prefix, file: fname, layout: pm.layout, cam: pm.cam };
+      }
+    } else if (subfolder === 'masters' || subfolder === 'master') {
+      var mm = parsePrintOrMasterName(fname);
+      if (mm && mm.isMaster) {
+        var mk = mm.prefix + mm.num;
+        if (!masters[mk]) masters[mk] = { num: mm.num, prefix: mm.prefix, file: fname, layout: mm.layout, cam: mm.cam };
+      }
+    } else if (subfolder === 'solos' || subfolder === 'solo') {
+      var sm = parseSoloName(fname);
+      if (sm) {
+        var sk = sm.prefix + sm.num;
+        if (!solos[sk]) solos[sk] = new Set();
+        solos[sk].add(sm.slot);
+      }
+    } else if (subfolder === 'gifs' || subfolder === 'gif') {
+      if (ext === 'gif') {
+        var gm = parseGifName(fname);
+        if (gm) {
+          var gk = gm.prefix + gm.num;
+          if (!gifs[gk]) gifs[gk] = new Set();
+          gifs[gk].add(gm.cam || '_');
+        }
+      }
+    }
+  }
+
+  // Build master key set (union of prints + masters)
+  var allKeys = new Set(Object.keys(prints).concat(Object.keys(masters)));
+  var rows = [];
+
+  allKeys.forEach(function(k) {
+    var pInfo = prints[k];
+    var mInfo = masters[k];
+    var layout = (mInfo && mInfo.layout) || (pInfo && pInfo.layout) || '';
+    var num    = (pInfo && pInfo.num) || (mInfo && mInfo.num) || k;
+    var prefix = (pInfo && pInfo.prefix) || (mInfo && mInfo.prefix) || '';
+
+    var slotsExpected = LAYOUT_SLOTS[layout] || null; // null = unknown
+    var soloSet       = solos[k] || new Set();
+    var gifSet        = gifs[k]  || new Set();
+
+    // Determine expected solo slot numbers
+    var expectedSlots = [];
+    if (slotsExpected) {
+      for (var s = 1; s <= slotsExpected; s++) expectedSlots.push(s);
+    }
+
+    var missingSlots = expectedSlots.filter(function(s) { return !soloSet.has(s); });
+    var presentSlots = expectedSlots.filter(function(s) { return soloSet.has(s); });
+    var gifCount     = gifSet.size;
+    var hasGif       = gifCount > 0;
+
+    var issues = [];
+    // Solo issues
+    if (slotsExpected === null && soloSet.size === 0) {
+      issues.push({ type:'solo', msg:'Layout unknown — cannot predict slots; no solo found' });
+    } else if (slotsExpected !== null && missingSlots.length > 0 && presentSlots.length === 0) {
+      issues.push({ type:'solo', msg:'All ' + slotsExpected + ' solos missing' });
+    } else if (slotsExpected !== null && missingSlots.length > 0) {
+      issues.push({ type:'solo', msg:'Solo slot' + (missingSlots.length>1?'s':'') + ' ' + missingSlots.join(', ') + ' missing' });
+    }
+    // GIF issues — only flag if print/master exists (we expect a GIF for every print)
+    if (!hasGif) {
+      issues.push({ type:'gif', msg:'No GIF found' });
+    }
+
+    rows.push({
+      key: k, num: num, prefix: prefix,
+      printFile  : pInfo ? pInfo.file : null,
+      masterFile : mInfo ? mInfo.file : null,
+      layout     : layout,
+      slotsExpected: slotsExpected,
+      soloSet    : soloSet,
+      missingSlots: missingSlots,
+      presentSlots: presentSlots,
+      gifSet     : gifSet,
+      hasGif     : hasGif,
+      issues     : issues
+    });
+  });
+
+  rows.sort(function(a,b){ return numKey(a.num) - numKey(b.num); });
+  return rows;
+}
+
+// --------------- render ------------------------------------------------------
+function soloStatusPill(row) {
+  var exp = row.slotsExpected;
+  if (exp === null) {
+    if (row.soloSet.size > 0) return '<span class="pill ok">✓ ok (' + row.soloSet.size + ')</span>';
+    return '<span class="pill miss">missing (layout unknown)</span>';
+  }
+  if (row.missingSlots.length === 0) {
+    return '<span class="pill ok">✓ ok (' + exp + '/' + exp + ')</span>';
+  }
+  if (row.presentSlots.length === 0) {
+    return '<span class="pill miss">missing (0/' + exp + ')</span>' +
+           '<div class="miss-list">Slots 1–' + exp + ' not found</div>';
+  }
+  return '<span class="pill part">partial (' + row.presentSlots.length + '/' + exp + ')</span>' +
+         '<div class="miss-list">Missing slot' + (row.missingSlots.length>1?'s':'') +
+         ': ' + row.missingSlots.join(', ') + '</div>';
+}
+
+function gifStatusPill(row) {
+  if (row.hasGif) {
+    var cams = Array.from(row.gifSet).filter(function(c){return c!=='_';});
+    var label = cams.length ? cams.join(', ') : row.gifSet.size + ' file' + (row.gifSet.size>1?'s':'');
+    return '<span class="pill ok">✓ ' + esc(label) + '</span>';
+  }
+  return '<span class="pill miss">missing</span>';
+}
+
+function renderTable() {
+  var tbody = $('auditBody');
+  tbody.innerHTML = '';
+  var visible = showIssuesOnly
+    ? allRows.filter(function(r){ return r.issues.length > 0; })
+    : allRows;
+
+  if (visible.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty">No discrepancies found 🎉</td></tr>';
+    return;
+  }
+
+  visible.forEach(function(row, i) {
+    var tr = document.createElement('tr');
+    var hasIssue = row.issues.length > 0;
+    if (hasIssue) tr.style.background = '#FFFAF9';
+    tr.innerHTML =
+      '<td><strong>' + esc(row.prefix + row.num) + '</strong>' +
+        (row.layout ? '<div style="font-size:11px;color:var(--muted)">' + esc(row.layout) + '</div>' : '') +
+      '</td>' +
+      '<td>' + (row.printFile  ? '<code style="font-size:12px">' + esc(row.printFile)  + '</code>' : '<span style="color:var(--muted)">— not found</span>') + '</td>' +
+      '<td>' + (row.masterFile ? '<code style="font-size:12px">' + esc(row.masterFile) + '</code>' : '<span style="color:var(--muted)">— not found</span>') + '</td>' +
+      '<td>' + soloStatusPill(row) + '</td>' +
+      '<td>' + gifStatusPill(row) + '</td>';
+    tbody.appendChild(tr);
+  });
+}
+
+function updateSummary() {
+  var totalPrints   = allRows.length;
+  var solosOk       = allRows.filter(function(r){ return r.missingSlots.length === 0 && (r.slotsExpected === null ? r.soloSet.size > 0 : true); }).length;
+  var solosMiss     = allRows.filter(function(r){ return r.missingSlots.length > 0 || (r.slotsExpected === null && r.soloSet.size === 0); }).length;
+  var gifsOk        = allRows.filter(function(r){ return r.hasGif; }).length;
+  var gifsMiss      = allRows.filter(function(r){ return !r.hasGif; }).length;
+  var totalIssues   = allRows.filter(function(r){ return r.issues.length > 0; }).length;
+
+  $('scnPrints').textContent   = totalPrints;
+  $('scnSolosOk').textContent  = solosOk;
+  $('scnSolosMiss').textContent= solosMiss;
+  $('scnGifsOk').textContent   = gifsOk;
+  $('scnGifsMiss').textContent = gifsMiss;
+
+  $('scPrints').className   = 's-card';
+  $('scSolosOk').className  = solosOk  === totalPrints ? 's-card ok' : 's-card amber';
+  $('scSolosMiss').className= solosMiss === 0           ? 's-card ok' : 's-card warn';
+  $('scGifsOk').className   = gifsOk   === totalPrints ? 's-card ok' : 's-card amber';
+  $('scGifsMiss').className = gifsMiss  === 0           ? 's-card ok' : 's-card warn';
+
+  var badgeEl = $('issueCountBadge');
+  badgeEl.textContent = totalIssues + (totalIssues === 1 ? ' issue' : ' issues');
+  badgeEl.className   = 'badge ' + (totalIssues === 0 ? 'ok' : 'warn');
+
+  $('summaryRow').style.display   = '';
+  $('resultsSection').style.display = '';
+  $('emptyState').style.display   = 'none';
+}
+
+// --------------- export CSV / TXT -------------------------------------------
+function exportCsv() {
+  var lines = ['Print#,Prefix,Layout,PrintFile,MasterFile,SotsExpected,SolosMissing,GIFsFound,Issues'];
+  allRows.forEach(function(r) {
+    var cols = [
+      r.num, r.prefix, r.layout,
+      r.printFile  || '',
+      r.masterFile || '',
+      r.slotsExpected !== null ? r.slotsExpected : '?',
+      r.missingSlots.join(';'),
+      r.gifSet.size,
+      r.issues.map(function(i){return i.msg;}).join(' | ')
+    ];
+    lines.push(cols.map(function(c){ return '"' + String(c).replace(/"/g,'""') + '"'; }).join(','));
+  });
+  download('event-audit.csv', lines.join('\r\n'), 'text/csv');
+}
+
+function exportTxt() {
+  var lines = ['EVENT AUDIT REPORT', '==================', ''];
+  var issues = allRows.filter(function(r){ return r.issues.length > 0; });
+  lines.push('TOTAL PRINT NUMBERS : ' + allRows.length);
+  lines.push('RECORDS WITH ISSUES : ' + issues.length);
+  lines.push('');
+  lines.push('--- DISCREPANCIES ---');
+  if (issues.length === 0) {
+    lines.push('None — all good!');
+  } else {
+    issues.forEach(function(r) {
+      lines.push('');
+      lines.push('  #' + r.prefix + r.num + ' (' + (r.layout || 'unknown layout') + ')');
+      if (r.printFile)  lines.push('    Print  : ' + r.printFile);
+      if (r.masterFile) lines.push('    Master : ' + r.masterFile);
+      r.issues.forEach(function(iss) {
+        lines.push('    ⚠ ' + (iss.type === 'gif' ? 'GIF' : 'Solo') + ': ' + iss.msg);
+      });
+    });
+  }
+  lines.push('');
+  lines.push('--- FULL LIST ---');
+  allRows.forEach(function(r) {
+    var soloStatus = r.missingSlots.length === 0 ? 'OK' : 'MISS:' + r.missingSlots.join(',');
+    var gifStatus  = r.hasGif ? 'OK' : 'MISS';
+    lines.push('#' + r.prefix + r.num + '\t' + (r.layout||'?') + '\tsolos=' + soloStatus + '\tgif=' + gifStatus);
+  });
+  download('event-audit.txt', lines.join('\r\n'), 'text/plain');
+}
+
+function download(filename, text, mime) {
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+  a.download = filename;
+  a.click();
+}
+
+// --------------- entry point -------------------------------------------------
+function runScan(files) {
+  if (!files || files.length === 0) return;
+
+  // Show progress
+  $('progressWrap').style.display = '';
+  $('progressFill').style.width   = '0%';
+  $('progressTxt').textContent    = 'Scanning ' + files.length + ' files…';
+
+  setTimeout(function() {
+    allRows = scanFiles(files);
+    $('progressFill').style.width = '100%';
+    $('progressTxt').textContent  = 'Done — ' + allRows.length + ' print numbers found';
+    updateSummary();
+    renderTable();
+  }, 50); // yield to let browser paint progress bar
+}
+
+// --------------- wire events -------------------------------------------------
+// Folder picker button
+$('pickBtn').addEventListener('click', function() { $('folderInput').click(); });
+$('folderInput').addEventListener('change', function() { runScan(this.files); });
+
+// Drag & drop on drop zone
+var dz = $('dropzone');
+dz.addEventListener('dragover', function(e) { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave',function()  { dz.classList.remove('over'); });
+dz.addEventListener('drop', function(e) {
+  e.preventDefault();
+  dz.classList.remove('over');
+  var items = e.dataTransfer.items;
+  if (items) {
+    var entries = [];
+    for (var i = 0; i < items.length; i++) {
+      var entry = items[i].webkitGetAsEntry && items[i].webkitGetAsEntry();
+      if (entry && entry.isDirectory) { entries.push(entry); }
+    }
+    if (entries.length > 0) {
+      readEntries(entries, function(allFiles) { runScan(allFiles); });
+      return;
+    }
+  }
+  // Fallback: files from dataTransfer.files
+  runScan(e.dataTransfer.files);
+});
+
+// Read directory entries recursively (drag & drop path)
+function readEntries(entries, done) {
+  var allFiles = [];
+  var pending  = 0;
+  function traverse(entry, relativePath) {
+    if (entry.isFile) {
+      pending++;
+      entry.file(function(f) {
+        // Inject webkitRelativePath manually
+        Object.defineProperty(f, 'webkitRelativePath', {
+          get: function() { return relativePath + f.name; }
+        });
+        allFiles.push(f);
+        pending--;
+        if (pending === 0) done(allFiles);
+      });
+    } else if (entry.isDirectory) {
+      var reader = entry.createReader();
+      pending++;
+      (function readAll() {
+        reader.readEntries(function(batch) {
+          if (batch.length === 0) { pending--; if (pending === 0) done(allFiles); return; }
+          batch.forEach(function(e) { traverse(e, relativePath + entry.name + '/'); });
+          readAll();
+        });
+      }());
+    }
+  }
+  entries.forEach(function(e) { traverse(e, ''); });
+}
+
+// Filter buttons
+$('filterAllBtn').addEventListener('click', function() {
+  showIssuesOnly = false;
+  $('filterAllBtn').classList.add('primary');
+  $('filterAllBtn').classList.remove('ghost');
+  $('filterIssuesBtn').classList.add('ghost');
+  $('filterIssuesBtn').classList.remove('primary');
+  renderTable();
+});
+$('filterIssuesBtn').addEventListener('click', function() {
+  showIssuesOnly = true;
+  $('filterIssuesBtn').classList.add('primary');
+  $('filterIssuesBtn').classList.remove('ghost');
+  $('filterAllBtn').classList.add('ghost');
+  $('filterAllBtn').classList.remove('primary');
+  renderTable();
+});
+
+// Export buttons
+$('exportCsvBtn').addEventListener('click', exportCsv);
+$('exportTxtBtn').addEventListener('click', exportTxt);
+</script>
+</body>
+</html>

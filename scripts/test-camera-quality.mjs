@@ -116,6 +116,57 @@ test("each brand has its own tuning object (editing Canon's numbers cannot chang
   assert.equal(sb.get('CAM_Q.nikon.tune.denoise[0]'), 16);
 });
 
+test('camera setup tabs group connection, settings, and focus controls accessibly', () => {
+  const sb = makeSandbox(), nodes = {};
+  function makeNode(id, text) {
+    const names = new Set(), listeners = {};
+    const node = nodes[id] = {
+      id, textContent: text || '', children: [], parentNode: null, dataset: {}, attributes: {}, listeners,
+      hidden: true, tabIndex: 0,
+      classList: {
+        contains: name => names.has(name),
+        toggle(name, force) { if (force === undefined ? !names.has(name) : force) names.add(name); else names.delete(name); return names.has(name); }
+      },
+      setAttribute(name, value) { this.attributes[name] = value; },
+      addEventListener(type, fn) { listeners[type] = fn; },
+      focus() { this.focused = true; },
+      appendChild(child) {
+        if (child.parentNode) child.parentNode.children.splice(child.parentNode.children.indexOf(child), 1);
+        child.parentNode = this; this.children.push(child); return child;
+      },
+      remove() { if (this.parentNode) this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1); this.parentNode = null; }
+    };
+    return node;
+  }
+  const section = makeNode('cameraSection');
+  section.contains = node => { for (let p = node; p; p = p.parentNode) if (p === section) return true; return false; };
+  const nav = makeNode('camSetupTabs'), connectPane = makeNode('camConnectPane'), settingsPane = makeNode('camSettingsPane'), focusPane = makeNode('camFocusPane');
+  const connect = makeNode('camConnectControls'), settings = makeNode('camSettingsControls'), focus = makeNode('camFocusControls');
+  const tabs = [makeNode('camConnectTab'), makeNode('camSettingsTab'), makeNode('camFocusTab')];
+  [nav, connectPane, settingsPane, focusPane].forEach(n => section.appendChild(n));
+  [connect, settings, focus].forEach((n, i) => [connectPane, settingsPane, focusPane][i].appendChild(n));
+  const label = makeNode('oldCameraLabel', 'Camera'); label.classList.toggle('panel-label', true); section.appendChild(label);
+  ['cameraSelect', 'cameraHint', 'camDiagDrawer', 'androidRoveBridgeBox', 'iosSpinArmBox', 'webcamResBox', 'shotTimingBox', 'usbCamNote',
+    'camQWarnNote', 'canonGuideNote', 'usbWhyNote', 'mirrorRow', 'mirrorHint', 'mirrorOutputRow', 'mirrorOutputHint', 'camSaveRow'].forEach(id => section.appendChild(makeNode(id)));
+  const focusBox = makeNode('usbCamFocusBox'); section.appendChild(focusBox);
+  ['camSettings', 'camGuide', 'camQRow'].forEach(id => focusBox.appendChild(makeNode(id)));
+  sb.document.getElementById = id => nodes[id] || null;
+  vm.runInContext(pageFunction('camTabsInit'), sb);
+  sb.get('camTabsInit()');
+  assert.equal(nodes.cameraSelect.parentNode, connect, 'camera chooser is in Connect');
+  assert.equal(nodes.camSettings.parentNode, settings, 'exposure controls are in Settings');
+  assert.equal(focusBox.parentNode, focus, 'focus and test shot controls are in Focus & Test');
+  assert.equal(nav.hidden, false);
+  assert.equal(connectPane.hidden, false, 'Connect opens first');
+  tabs[1].listeners.click();
+  assert.equal(settingsPane.hidden, false, 'Settings tab opens its controls');
+  let prevented = false;
+  tabs[1].listeners.keydown({ key: 'ArrowRight', preventDefault() { prevented = true; } });
+  assert.equal(prevented, true, 'arrow-key navigation is handled');
+  assert.equal(focusPane.hidden, false, 'ArrowRight moves to Focus & Test');
+  assert.equal(tabs[2].attributes['aria-selected'], 'true');
+});
+
 // ---- the pixel work ----
 function noisyFlat(w, h, base, amp, seed) {
   let s = seed; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -728,6 +779,75 @@ await testAsync('camera check apply: reads the camera, sets only what differs, r
     assert(src.includes('/camera/props') && src.includes('/camera/setprops'), f + ' answers /camera/props and /camera/setprops');
   }
   assert(readFileSync(join(ROOT, 'tools/print-helper/camera-worker.ps1'), 'utf8').includes('case "setprops"'), 'the Windows camera program has the setprops command');
+});
+
+await testAsync('manual camera settings: respects locked controls, applies only changed values, and explains unsupported or unreachable cameras', async () => {
+  const sb = makeSandbox();
+  const ids = [
+    'camSettingsNote', 'camSettingsFields', 'camSettingsApplyBtn', 'camSettingsReadBtn', 'camSettingsApplyMsg',
+    'camSettingsShutter', 'camSettingsShutterValue', 'camSettingsShutterRow', 'camSettingsShutterHint',
+    'camSettingsAperture', 'camSettingsApertureValue', 'camSettingsApertureRow', 'camSettingsApertureHint',
+    'camSettingsIso', 'camSettingsIsoValue', 'camSettingsIsoRow', 'camSettingsIsoHint',
+    'camSettingsWb', 'camSettingsWbRow', 'camSettingsWbHint', 'camGuideApplyRow'
+  ];
+  const els = {};
+  function element(id) {
+    return els[id] || (els[id] = {
+      id, style: {}, dataset: {}, children: [], listeners: {}, value: '', textContent: '', disabled: false,
+      addEventListener(type, fn) { this.listeners[type] = fn; },
+      dispatch(type) { if (this.listeners[type]) this.listeners[type](); },
+      replaceChildren() { this.children = []; this.value = ''; this.selectedIndex = -1; },
+      appendChild(child) {
+        this.children.push(child);
+        if (this.selectedIndex < 0) { this.selectedIndex = 0; this.value = String(child.value); }
+      }
+    });
+  }
+  ids.forEach(element);
+  sb.document.getElementById = id => els[id] || null;
+  sb.document.createElement = () => ({ value: '', textContent: '', disabled: false, selected: false });
+  const now = {
+    ok: true, supported: true, program: 1, shutter: 1 / 60, f: 2.8, iso: 400, wb: 1,
+    wbChoices: [{ v: 0, label: 'Auto' }, { v: 1, label: 'Daylight' }, { v: 2, label: 'Shade' }],
+    set: { shutter: false, f: true, iso: true, wb: true }
+  };
+  const calls = [];
+  withCamera(sb, 'Nikon D5600', 'nikon');
+  sb.usbCam.camera.getExposure = async () => now;
+  sb.usbCam.camera.setExposure = async want => {
+    calls.push(JSON.stringify(want));
+    return { ...now, f: 5.6, wb: 2, results: { f: 'set', wb: 'set' } };
+  };
+
+  await sb.get('camGuideProbe')();
+  sb.get('camSettingsBind')();
+  assert.equal(els.camSettingsFields.style.display, 'grid');
+  assert.equal(els.camSettingsNote.textContent, 'Settings read from Nikon D5600. Controls marked as locked cannot be changed in the camera’s current mode.');
+  assert.equal(els.camSettingsShutter.disabled, true, 'locked shutter control is disabled');
+  assert.equal(els.camSettingsAperture.disabled, false);
+  assert.equal(els.camSettingsWb.value, '1', 'white balance starts at the camera value');
+
+  const aperture = Array.from(sb.get('PB_CAM_SETTING_CHOICES.f'));
+  els.camSettingsAperture.value = String(aperture.indexOf(5.6));
+  els.camSettingsAperture.dispatch('input');
+  els.camSettingsWb.value = '2';
+  els.camSettingsWb.dispatch('change');
+  assert.equal(els.camSettingsApplyBtn.disabled, false, 'Apply enables after a setting changes');
+  assert.equal(els.camSettingsApertureValue.textContent, 'Selected: f/5.6', 'slider shows its selected value');
+
+  await sb.get('camSettingsApply')();
+  assert.deepEqual(calls, ['{"f":5.6,"wb":2}'], 'only changed writable values are sent');
+  assert.equal(els.camSettingsApplyMsg.textContent, 'Camera settings updated.');
+  assert.match(els.camSettingsNote.textContent, /Settings read from Nikon D5600/);
+
+  sb.usbCam.camera.getExposure = async () => ({ ok: true, supported: false });
+  await sb.get('camGuideProbe')();
+  assert.equal(els.camSettingsFields.style.display, 'none');
+  assert.match(els.camSettingsNote.textContent, /Nikon D5600.*does not let the app change exposure settings/);
+
+  sb.usbCam.camera.getExposure = async () => null;
+  await sb.get('camGuideProbe')();
+  assert.match(els.camSettingsNote.textContent, /Could not communicate with Nikon D5600/);
 });
 
 // ---- solo shots on the laptop app: the camera's own file when the booth didn't change the picture ----

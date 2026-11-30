@@ -15465,6 +15465,12 @@
       box-shadow: 0 2px 8px rgba(70, 45, 25, .12);
     }
 
+    .camera-tabs { margin: 0 0 12px; }
+    .camera-tabs button { min-width: 0; min-height: 44px; padding: 6px 4px; font-size: 12.5px; line-height: 1.2; }
+    .camera-tab-pane[hidden] { display: none !important; }
+    .camera-tab-pane > .panel-label:first-child { margin-top: 0; }
+    .camera-tab-pane > .panel-hint { margin: 0 0 10px; }
+
     .seg-tabs button.has::after {
       content: '';
       position: absolute;
@@ -25801,8 +25807,28 @@
           </div>
         </div>
         <div class="panel-section" id="cameraSection">
+          <div class="seg-tabs camera-tabs" id="camSetupTabs" role="tablist" aria-label="Camera setup" hidden>
+            <button type="button" id="camConnectTab" role="tab" aria-selected="true" aria-controls="camConnectPane" class="on">Connect</button>
+            <button type="button" id="camSettingsTab" role="tab" aria-selected="false" aria-controls="camSettingsPane" tabindex="-1">Settings</button>
+            <button type="button" id="camFocusTab" role="tab" aria-selected="false" aria-controls="camFocusPane" tabindex="-1">Focus &amp; Test</button>
+          </div>
+          <div class="camera-tab-pane" id="camConnectPane" role="tabpanel" aria-labelledby="camConnectTab" tabindex="0" hidden>
+            <p class="panel-label">Connect a camera</p>
+            <p class="panel-hint">Choose a camera below; the app connects automatically. Live view stays above while you adjust settings.</p>
+            <div id="camConnectControls"></div>
+          </div>
+          <div class="camera-tab-pane" id="camSettingsPane" role="tabpanel" aria-labelledby="camSettingsTab" tabindex="0" hidden>
+            <p class="panel-label">Camera settings</p>
+            <p class="panel-hint">Only controls this camera supports can be changed here. If the app cannot read its settings, you’ll see what to check.</p>
+            <div id="camSettingsControls"></div>
+          </div>
+          <div class="camera-tab-pane" id="camFocusPane" role="tabpanel" aria-labelledby="camFocusTab" tabindex="0" hidden>
+            <p class="panel-label">Focus &amp; Test</p>
+            <p class="panel-hint" id="focusSupportHint">Connect a supported USB camera to use autofocus and take a test shot here. For other cameras, set focus on the camera and check framing in the live view above.</p>
+            <div id="camFocusControls"></div>
+          </div>
           <p class="panel-label">Camera</p>
-          <select class="cam-select" id="cameraSelect">
+          <select class="cam-select" id="cameraSelect" aria-label="Camera">
             <option value="">Loading cameras…</option>
           </select>
           <p class="panel-hint" id="cameraHint">Switch cameras any time before starting.</p>
@@ -25942,14 +25968,13 @@
           <div id="usbCamFocusBox"
             style="display:none; margin-top:14px; padding:12px 14px; border-radius:12px; background:#fff; border:1px solid var(--line);">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-              <b style="font-size:13.5px; color:var(--ink);">🎯 Focus Setup &amp; Test Shot</b>
+              <b style="font-size:13.5px; color:var(--ink);">Focus setup and test shot</b>
               <span class="pill ok" style="font-size:11px;">dslrBooth style</span>
             </div>
             <p class="panel-hint" style="margin:0 0 10px; font-size:12px; line-height:1.5;">
-              <b>1.</b> Set lens switch to <b>AF</b> (Auto Focus).<br>
-              <b>2.</b> Have someone stand in position, then tap <b>Auto-Focus Lens</b> or <b>Take Test Shot</b>.<br>
-              <b>3.</b> Once sharp, switch lens switch to <b>MF</b> (Manual Focus) so every event shot fires instantly
-              with zero delay!
+              <b>1.</b> Set the lens switch to <b>AF</b> (autofocus).<br>
+              <b>2.</b> Have someone stand where guests will pose, then tap <b>Auto-Focus Lens</b> or <b>Take Test Shot</b>.<br>
+              <b>3.</b> Check that the test photo is sharp. If it is, switch the lens to <b>MF</b> (manual focus) to stop it refocusing between shots.
             </p>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="button" class="action-btn" id="usbCamAfBtn"
@@ -25961,21 +25986,27 @@
             </div>
             <details id="camSettings" open
               style="margin-top:10px; padding:10px 12px; border-radius:10px; background:#f8f9fa; border:1px solid var(--line);">
-              <summary style="font-size:12.5px; font-weight:800; color:var(--ink); cursor:pointer;">⚙ Camera settings</summary>
+              <summary style="font-size:12.5px; font-weight:800; color:var(--ink); cursor:pointer;">Adjust camera exposure</summary>
               <p class="panel-hint" id="camSettingsNote" aria-live="polite"
-                style="margin:8px 0 0; font-size:11.5px; line-height:1.45;">Connect a USB camera, then read its settings.</p>
+                style="margin:8px 0 0; font-size:11.5px; line-height:1.45;">Connect a supported camera by USB, then select “Read from camera”. If no controls appear, adjust exposure on the camera itself.</p>
               <div id="camSettingsFields"
                 style="display:none; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; margin-top:8px;">
                 <label id="camSettingsShutterRow" style="display:none; font-size:11.5px; font-weight:700;">Shutter speed
-                  <select id="camSettingsShutter" style="display:block; width:100%; margin-top:3px; padding:6px; font-size:12px;"></select>
+                  <input id="camSettingsShutter" type="range" min="0" max="1" step="1" value="0"
+                    style="display:block; width:100%; margin-top:6px; accent-color:#d63384;">
+                  <small id="camSettingsShutterValue" style="display:block; font-size:11px; font-weight:700;"></small>
                   <small id="camSettingsShutterHint" style="display:block; margin-top:3px; font-size:10.5px; font-weight:400; color:var(--ink-dim);"></small>
                 </label>
                 <label id="camSettingsApertureRow" style="display:none; font-size:11.5px; font-weight:700;">Aperture
-                  <select id="camSettingsAperture" style="display:block; width:100%; margin-top:3px; padding:6px; font-size:12px;"></select>
+                  <input id="camSettingsAperture" type="range" min="0" max="1" step="1" value="0"
+                    style="display:block; width:100%; margin-top:6px; accent-color:#d63384;">
+                  <small id="camSettingsApertureValue" style="display:block; font-size:11px; font-weight:700;"></small>
                   <small id="camSettingsApertureHint" style="display:block; margin-top:3px; font-size:10.5px; font-weight:400; color:var(--ink-dim);"></small>
                 </label>
                 <label id="camSettingsIsoRow" style="display:none; font-size:11.5px; font-weight:700;">ISO
-                  <select id="camSettingsIso" style="display:block; width:100%; margin-top:3px; padding:6px; font-size:12px;"></select>
+                  <input id="camSettingsIso" type="range" min="0" max="1" step="1" value="0"
+                    style="display:block; width:100%; margin-top:6px; accent-color:#d63384;">
+                  <small id="camSettingsIsoValue" style="display:block; font-size:11px; font-weight:700;"></small>
                   <small id="camSettingsIsoHint" style="display:block; margin-top:3px; font-size:10.5px; font-weight:400; color:var(--ink-dim);"></small>
                 </label>
                 <label id="camSettingsWbRow" style="display:none; font-size:11.5px; font-weight:700;">White balance
@@ -25992,7 +26023,7 @@
               <p class="panel-hint" id="camSettingsApplyMsg" aria-live="polite"
                 style="display:none; margin:6px 0 0; font-size:11.5px;"></p>
               <p class="panel-hint" id="camSettingsHint"
-                style="margin:6px 0 0; font-size:10.5px;">The camera’s mode dial stays on the camera. Auto or scene modes may lock individual settings; the camera may choose its nearest supported value.</p>
+                style="margin:6px 0 0; font-size:10.5px;">Use the mode dial on the camera. Some modes lock settings; this app shows which controls the camera allows.</p>
             </details>
             <div id="camGuide"
               style="margin-top:10px; padding:10px 12px; border-radius:10px; background:#f8f9fa; border:1px solid var(--line);">
@@ -41153,6 +41184,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             }
             const focusBox = document.getElementById('usbCamFocusBox');
             if (focusBox) focusBox.style.display = currentDeviceId === USB_CAM_ID ? 'block' : 'none';
+            const focusHint = document.getElementById('focusSupportHint');
+            if (focusHint) focusHint.hidden = currentDeviceId === USB_CAM_ID;
             const cdRow = document.getElementById('cdiagRow');
             if (cdRow) cdRow.style.display = (currentDeviceId === USB_CAM_ID && !LANREMOTE) ? 'flex' : 'none';
           }
@@ -43577,9 +43610,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         iso: [50, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800, 25600, 51200]
       };
       const PB_CAM_SETTING_FIELDS = [
-        { key: 'shutter', id: 'camSettingsShutter', row: 'camSettingsShutterRow', hint: 'camSettingsShutterHint' },
-        { key: 'f', id: 'camSettingsAperture', row: 'camSettingsApertureRow', hint: 'camSettingsApertureHint' },
-        { key: 'iso', id: 'camSettingsIso', row: 'camSettingsIsoRow', hint: 'camSettingsIsoHint' },
+        { key: 'shutter', id: 'camSettingsShutter', value: 'camSettingsShutterValue', row: 'camSettingsShutterRow', hint: 'camSettingsShutterHint' },
+        { key: 'f', id: 'camSettingsAperture', value: 'camSettingsApertureValue', row: 'camSettingsApertureRow', hint: 'camSettingsApertureHint' },
+        { key: 'iso', id: 'camSettingsIso', value: 'camSettingsIsoValue', row: 'camSettingsIsoRow', hint: 'camSettingsIsoHint' },
         { key: 'wb', id: 'camSettingsWb', row: 'camSettingsWbRow', hint: 'camSettingsWbHint' }
       ];
       function camSettingsFormat(key, value) {
@@ -43623,7 +43656,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           note.textContent = 'Could not communicate with ' + name + '. Check the USB connection and close any camera menus, then read again.';
           fields.style.display = 'none';
         } else if (camGuideProbeState === 'unsupported') {
-          note.textContent = name + ' can take photos through this connection, but it does not expose shutter, aperture, and ISO controls to the app. Change those settings on the camera.';
+          note.textContent = name + ' can take photos through this connection, but it does not let the app change exposure settings. Adjust them on the camera.';
           fields.style.display = 'none';
         } else if (camGuideProbeState === 'available' && camGuideProps) {
           note.textContent = 'Settings read from ' + name + '. Controls marked as locked cannot be changed in the camera’s current mode.';
@@ -43633,39 +43666,43 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             const row = document.getElementById(field.row), select = document.getElementById(field.id), hint = document.getElementById(field.hint);
             if (!row || !select || !hint) return;
             const settable = !!(camGuideProps.set && camGuideProps.set[field.key]);
-            let choices = field.key === 'wb'
+            const current = Number(camGuideProps[field.key]);
+            const choices = field.key === 'wb'
               ? (Array.isArray(camGuideProps.wbChoices) ? camGuideProps.wbChoices.map(function (x) { return ({ v: Number(x.v), label: String(x.label || ('WB ' + x.v)) }); }).filter(function (x) { return Number.isFinite(x.v); }) : [])
               : PB_CAM_SETTING_CHOICES[field.key].map(function (v) { return ({ v: v, label: camSettingsFormat(field.key, v) }); });
-            const current = Number(camGuideProps[field.key]);
             const present = field.key === 'wb' ? choices.length > 0 : (current > 0 || settable);
             row.style.display = present ? '' : 'none';
             if (!present) return;
             visible++;
-            select.replaceChildren();
-            if (!(current > 0) && field.key !== 'wb') {
-              const placeholder = document.createElement('option');
-              placeholder.value = '';
-              placeholder.textContent = settable ? 'Choose a value' : 'Auto / not reported';
-              placeholder.disabled = true;
-              placeholder.selected = true;
-              select.appendChild(placeholder);
+            let currentChoice = null;
+            if (field.key === 'wb') {
+              select.replaceChildren();
+              choices.forEach(function (choice) {
+                const option = document.createElement('option');
+                option.value = String(choice.v);
+                option.textContent = choice.label;
+                select.appendChild(option);
+              });
+              currentChoice = choices.find(function (x) { return Number(x.v) === current; });
+              if (currentChoice) select.value = String(current);
+              else select.selectedIndex = -1;
+              select.disabled = !settable || choices.length === 0;
+              select.dataset.initial = select.value || '';
+            } else {
+              const rangeValues = PB_CAM_SETTING_CHOICES[field.key];
+              const selected = camSettingsClosest(rangeValues, current, field.key);
+              const index = selected ? rangeValues.findIndex(function (x) { return String(x) === selected; }) : Math.round((rangeValues.length - 1) / 2);
+              select.min = '0';
+              select.max = String(rangeValues.length - 1);
+              select.step = '1';
+              select.value = String(Math.max(0, index));
+              select.disabled = !settable;
+              select.dataset.initial = String(Math.max(0, index));
+              const value = document.getElementById(field.value);
+              if (value) value.textContent = 'Selected: ' + camSettingsFormat(field.key, rangeValues[Math.max(0, index)]);
             }
-            choices.forEach(function (choice) {
-              const option = document.createElement('option');
-              option.value = String(choice.v);
-              option.textContent = choice.label;
-              select.appendChild(option);
-            });
-            let selected = field.key === 'wb' && Number.isFinite(current)
-              ? choices.find(function (x) { return Number(x.v) === current; }) && String(current)
-              : camSettingsClosest(choices.map(function (x) { return Number(x.v); }).filter(function (x) { return Number.isFinite(x) && x > 0; }), current, field.key);
-            if (selected) select.value = selected;
-            else if (field.key === 'wb') select.selectedIndex = -1;
-            select.disabled = !settable || choices.length === 0;
-            select.dataset.initial = select.value || '';
-            const currentChoice = choices.find(function (x) { return Number(x.v) === current; });
             hint.textContent = (Number.isFinite(current) && (current > 0 || field.key === 'wb')
-              ? 'Current: ' + (currentChoice ? currentChoice.label : camSettingsFormat(field.key, current)) + ' · '
+              ? 'Current: ' + (field.key === 'wb' ? (currentChoice ? currentChoice.label : camSettingsFormat(field.key, current)) : camSettingsFormat(field.key, current)) + ' · '
               : '') + (settable ? 'Can change' : 'Locked by camera mode');
           });
           fields.style.display = visible ? 'grid' : 'none';
@@ -43673,8 +43710,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         } else {
           const camera = typeof usbCam !== 'undefined' && usbCam && usbCam.camera;
           note.textContent = camera
-            ? name + ' is connected, but this camera connection does not provide in-app exposure controls. Change settings on the camera.'
-            : 'Connect a USB camera, then read its settings. Exposure controls are available only when the camera and USB connection support them.';
+            ? name + ' is connected, but this camera connection does not provide in-app exposure controls. Adjust them on the camera.'
+            : 'Connect a supported camera by USB, then select “Read from camera”. If no controls appear, adjust exposure on the camera itself.';
           fields.style.display = 'none';
         }
         if (apply) apply.disabled = camGuideProbeState !== 'available' || !camSettingsChanged();
@@ -43693,10 +43730,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           const select = document.getElementById(field.id);
           if (select && !select._pbBound) {
             select._pbBound = true;
-            select.addEventListener('change', function () {
+            const update = function () {
+              if (field.key !== 'wb') {
+                const values = PB_CAM_SETTING_CHOICES[field.key], value = document.getElementById(field.value);
+                if (value && values[Number(select.value)] !== undefined) value.textContent = 'Selected: ' + camSettingsFormat(field.key, values[Number(select.value)]);
+              }
               const button = document.getElementById('camSettingsApplyBtn');
               if (button) button.disabled = !camSettingsChanged();
-            });
+            };
+            select.addEventListener(field.key === 'wb' ? 'change' : 'input', update);
           }
         });
       }
@@ -43768,7 +43810,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         PB_CAM_SETTING_FIELDS.forEach(function (field) {
           const el = document.getElementById(field.id);
           if (!el || el.disabled || !el.value || el.value === el.dataset.initial) return;
-          want[field.key] = Number(el.value);
+          want[field.key] = field.key === 'wb'
+            ? Number(el.value)
+            : PB_CAM_SETTING_CHOICES[field.key][Number(el.value)];
         });
         if (!Object.keys(want).length) { camSettingsMsg('Choose at least one setting to change.'); return; }
         const button = document.getElementById('camSettingsApplyBtn');
@@ -44003,8 +44047,60 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return p;
       }
 
+      // Keep camera setup in three clear tasks while preserving the element IDs used by camera and webcam code.
+      function camTabsInit() {
+        const section = document.getElementById('cameraSection'), nav = document.getElementById('camSetupTabs');
+        if (!section || !nav || nav.dataset.ready === '1') return;
+        const connectPane = document.getElementById('camConnectPane'), settingsPane = document.getElementById('camSettingsPane'), focusPane = document.getElementById('camFocusPane');
+        const connect = document.getElementById('camConnectControls'), settings = document.getElementById('camSettingsControls'), focus = document.getElementById('camFocusControls');
+        if (!connectPane || !settingsPane || !focusPane || !connect || !settings || !focus) return;
+        const move = function (id, parent) {
+          const el = document.getElementById(id);
+          if (el && section.contains(el)) parent.appendChild(el);
+        };
+        const oldLabel = Array.from(section.children).find(function (el) { return el.classList.contains('panel-label') && el.textContent.trim() === 'Camera'; });
+        if (oldLabel) oldLabel.remove();
+        ['cameraSelect', 'cameraHint', 'camDiagDrawer', 'androidRoveBridgeBox', 'iosSpinArmBox'].forEach(function (id) { move(id, connect); });
+        ['camSettings', 'camGuide', 'camQRow', 'webcamResBox', 'shotTimingBox', 'usbCamNote', 'camQWarnNote', 'canonGuideNote', 'usbWhyNote',
+          'mirrorRow', 'mirrorHint', 'mirrorOutputRow', 'mirrorOutputHint', 'camSaveRow'].forEach(function (id) { move(id, settings); });
+        move('usbCamFocusBox', focus);
+        const cameraHint = document.getElementById('cameraHint');
+        if (cameraHint) cameraHint.textContent = 'Choose a camera above. The app connects automatically; switch cameras any time before starting.';
+
+        const tabs = [document.getElementById('camConnectTab'), document.getElementById('camSettingsTab'), document.getElementById('camFocusTab')];
+        const panes = [connectPane, settingsPane, focusPane];
+        function activate(index, moveFocus) {
+          tabs.forEach(function (tab, i) {
+            const active = i === index;
+            tab.classList.toggle('on', active);
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            tab.tabIndex = active ? 0 : -1;
+            panes[i].hidden = !active;
+          });
+          if (moveFocus) tabs[index].focus();
+        }
+        tabs.forEach(function (tab, index) {
+          tab.addEventListener('click', function () { activate(index, false); });
+          tab.addEventListener('keydown', function (event) {
+            let next = index;
+            if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+            else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+            else if (event.key === 'Home') next = 0;
+            else if (event.key === 'End') next = tabs.length - 1;
+            else return;
+            event.preventDefault();
+            activate(next, true);
+          });
+        });
+        nav.hidden = false;
+        nav.dataset.ready = '1';
+        activate(0, false);
+      }
+      try { camTabsInit(); } catch (e) { }
+
       // The "<Brand> photo options" box in the Camera menu: shown only while that brand is connected.
       function camQUiSync() {
+        try { camTabsInit(); } catch (e) { }
         try { camGuideRender(); } catch (e) { }   // the Camera check card follows the connected camera too
         try { camGuideProbe(); } catch (e) { }    // and finds out once whether this camera can be read and set from here
         const row = document.getElementById('camQRow'), sel = document.getElementById('camQCleanSel');

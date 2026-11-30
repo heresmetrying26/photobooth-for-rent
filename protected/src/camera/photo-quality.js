@@ -216,9 +216,9 @@
         iso: [50, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800, 25600, 51200]
       };
       const PB_CAM_SETTING_FIELDS = [
-        { key: 'shutter', id: 'camSettingsShutter', row: 'camSettingsShutterRow', hint: 'camSettingsShutterHint' },
-        { key: 'f', id: 'camSettingsAperture', row: 'camSettingsApertureRow', hint: 'camSettingsApertureHint' },
-        { key: 'iso', id: 'camSettingsIso', row: 'camSettingsIsoRow', hint: 'camSettingsIsoHint' },
+        { key: 'shutter', id: 'camSettingsShutter', value: 'camSettingsShutterValue', row: 'camSettingsShutterRow', hint: 'camSettingsShutterHint' },
+        { key: 'f', id: 'camSettingsAperture', value: 'camSettingsApertureValue', row: 'camSettingsApertureRow', hint: 'camSettingsApertureHint' },
+        { key: 'iso', id: 'camSettingsIso', value: 'camSettingsIsoValue', row: 'camSettingsIsoRow', hint: 'camSettingsIsoHint' },
         { key: 'wb', id: 'camSettingsWb', row: 'camSettingsWbRow', hint: 'camSettingsWbHint' }
       ];
       function camSettingsFormat(key, value) {
@@ -262,7 +262,7 @@
           note.textContent = 'Could not communicate with ' + name + '. Check the USB connection and close any camera menus, then read again.';
           fields.style.display = 'none';
         } else if (camGuideProbeState === 'unsupported') {
-          note.textContent = name + ' can take photos through this connection, but it does not expose shutter, aperture, and ISO controls to the app. Change those settings on the camera.';
+          note.textContent = name + ' can take photos through this connection, but it does not let the app change exposure settings. Adjust them on the camera.';
           fields.style.display = 'none';
         } else if (camGuideProbeState === 'available' && camGuideProps) {
           note.textContent = 'Settings read from ' + name + '. Controls marked as locked cannot be changed in the camera’s current mode.';
@@ -272,39 +272,43 @@
             const row = document.getElementById(field.row), select = document.getElementById(field.id), hint = document.getElementById(field.hint);
             if (!row || !select || !hint) return;
             const settable = !!(camGuideProps.set && camGuideProps.set[field.key]);
-            let choices = field.key === 'wb'
+            const current = Number(camGuideProps[field.key]);
+            const choices = field.key === 'wb'
               ? (Array.isArray(camGuideProps.wbChoices) ? camGuideProps.wbChoices.map(function (x) { return ({ v: Number(x.v), label: String(x.label || ('WB ' + x.v)) }); }).filter(function (x) { return Number.isFinite(x.v); }) : [])
               : PB_CAM_SETTING_CHOICES[field.key].map(function (v) { return ({ v: v, label: camSettingsFormat(field.key, v) }); });
-            const current = Number(camGuideProps[field.key]);
             const present = field.key === 'wb' ? choices.length > 0 : (current > 0 || settable);
             row.style.display = present ? '' : 'none';
             if (!present) return;
             visible++;
-            select.replaceChildren();
-            if (!(current > 0) && field.key !== 'wb') {
-              const placeholder = document.createElement('option');
-              placeholder.value = '';
-              placeholder.textContent = settable ? 'Choose a value' : 'Auto / not reported';
-              placeholder.disabled = true;
-              placeholder.selected = true;
-              select.appendChild(placeholder);
+            let currentChoice = null;
+            if (field.key === 'wb') {
+              select.replaceChildren();
+              choices.forEach(function (choice) {
+                const option = document.createElement('option');
+                option.value = String(choice.v);
+                option.textContent = choice.label;
+                select.appendChild(option);
+              });
+              currentChoice = choices.find(function (x) { return Number(x.v) === current; });
+              if (currentChoice) select.value = String(current);
+              else select.selectedIndex = -1;
+              select.disabled = !settable || choices.length === 0;
+              select.dataset.initial = select.value || '';
+            } else {
+              const rangeValues = PB_CAM_SETTING_CHOICES[field.key];
+              const selected = camSettingsClosest(rangeValues, current, field.key);
+              const index = selected ? rangeValues.findIndex(function (x) { return String(x) === selected; }) : Math.round((rangeValues.length - 1) / 2);
+              select.min = '0';
+              select.max = String(rangeValues.length - 1);
+              select.step = '1';
+              select.value = String(Math.max(0, index));
+              select.disabled = !settable;
+              select.dataset.initial = String(Math.max(0, index));
+              const value = document.getElementById(field.value);
+              if (value) value.textContent = 'Selected: ' + camSettingsFormat(field.key, rangeValues[Math.max(0, index)]);
             }
-            choices.forEach(function (choice) {
-              const option = document.createElement('option');
-              option.value = String(choice.v);
-              option.textContent = choice.label;
-              select.appendChild(option);
-            });
-            let selected = field.key === 'wb' && Number.isFinite(current)
-              ? choices.find(function (x) { return Number(x.v) === current; }) && String(current)
-              : camSettingsClosest(choices.map(function (x) { return Number(x.v); }).filter(function (x) { return Number.isFinite(x) && x > 0; }), current, field.key);
-            if (selected) select.value = selected;
-            else if (field.key === 'wb') select.selectedIndex = -1;
-            select.disabled = !settable || choices.length === 0;
-            select.dataset.initial = select.value || '';
-            const currentChoice = choices.find(function (x) { return Number(x.v) === current; });
             hint.textContent = (Number.isFinite(current) && (current > 0 || field.key === 'wb')
-              ? 'Current: ' + (currentChoice ? currentChoice.label : camSettingsFormat(field.key, current)) + ' · '
+              ? 'Current: ' + (field.key === 'wb' ? (currentChoice ? currentChoice.label : camSettingsFormat(field.key, current)) : camSettingsFormat(field.key, current)) + ' · '
               : '') + (settable ? 'Can change' : 'Locked by camera mode');
           });
           fields.style.display = visible ? 'grid' : 'none';
@@ -312,8 +316,8 @@
         } else {
           const camera = typeof usbCam !== 'undefined' && usbCam && usbCam.camera;
           note.textContent = camera
-            ? name + ' is connected, but this camera connection does not provide in-app exposure controls. Change settings on the camera.'
-            : 'Connect a USB camera, then read its settings. Exposure controls are available only when the camera and USB connection support them.';
+            ? name + ' is connected, but this camera connection does not provide in-app exposure controls. Adjust them on the camera.'
+            : 'Connect a supported camera by USB, then select “Read from camera”. If no controls appear, adjust exposure on the camera itself.';
           fields.style.display = 'none';
         }
         if (apply) apply.disabled = camGuideProbeState !== 'available' || !camSettingsChanged();
@@ -332,10 +336,15 @@
           const select = document.getElementById(field.id);
           if (select && !select._pbBound) {
             select._pbBound = true;
-            select.addEventListener('change', function () {
+            const update = function () {
+              if (field.key !== 'wb') {
+                const values = PB_CAM_SETTING_CHOICES[field.key], value = document.getElementById(field.value);
+                if (value && values[Number(select.value)] !== undefined) value.textContent = 'Selected: ' + camSettingsFormat(field.key, values[Number(select.value)]);
+              }
               const button = document.getElementById('camSettingsApplyBtn');
               if (button) button.disabled = !camSettingsChanged();
-            });
+            };
+            select.addEventListener(field.key === 'wb' ? 'change' : 'input', update);
           }
         });
       }
@@ -407,7 +416,9 @@
         PB_CAM_SETTING_FIELDS.forEach(function (field) {
           const el = document.getElementById(field.id);
           if (!el || el.disabled || !el.value || el.value === el.dataset.initial) return;
-          want[field.key] = Number(el.value);
+          want[field.key] = field.key === 'wb'
+            ? Number(el.value)
+            : PB_CAM_SETTING_CHOICES[field.key][Number(el.value)];
         });
         if (!Object.keys(want).length) { camSettingsMsg('Choose at least one setting to change.'); return; }
         const button = document.getElementById('camSettingsApplyBtn');
@@ -642,8 +653,60 @@
         return p;
       }
 
+      // Keep camera setup in three clear tasks while preserving the element IDs used by camera and webcam code.
+      function camTabsInit() {
+        const section = document.getElementById('cameraSection'), nav = document.getElementById('camSetupTabs');
+        if (!section || !nav || nav.dataset.ready === '1') return;
+        const connectPane = document.getElementById('camConnectPane'), settingsPane = document.getElementById('camSettingsPane'), focusPane = document.getElementById('camFocusPane');
+        const connect = document.getElementById('camConnectControls'), settings = document.getElementById('camSettingsControls'), focus = document.getElementById('camFocusControls');
+        if (!connectPane || !settingsPane || !focusPane || !connect || !settings || !focus) return;
+        const move = function (id, parent) {
+          const el = document.getElementById(id);
+          if (el && section.contains(el)) parent.appendChild(el);
+        };
+        const oldLabel = Array.from(section.children).find(function (el) { return el.classList.contains('panel-label') && el.textContent.trim() === 'Camera'; });
+        if (oldLabel) oldLabel.remove();
+        ['cameraSelect', 'cameraHint', 'camDiagDrawer', 'androidRoveBridgeBox', 'iosSpinArmBox'].forEach(function (id) { move(id, connect); });
+        ['camSettings', 'camGuide', 'camQRow', 'webcamResBox', 'shotTimingBox', 'usbCamNote', 'camQWarnNote', 'canonGuideNote', 'usbWhyNote',
+          'mirrorRow', 'mirrorHint', 'mirrorOutputRow', 'mirrorOutputHint', 'camSaveRow'].forEach(function (id) { move(id, settings); });
+        move('usbCamFocusBox', focus);
+        const cameraHint = document.getElementById('cameraHint');
+        if (cameraHint) cameraHint.textContent = 'Choose a camera above. The app connects automatically; switch cameras any time before starting.';
+
+        const tabs = [document.getElementById('camConnectTab'), document.getElementById('camSettingsTab'), document.getElementById('camFocusTab')];
+        const panes = [connectPane, settingsPane, focusPane];
+        function activate(index, moveFocus) {
+          tabs.forEach(function (tab, i) {
+            const active = i === index;
+            tab.classList.toggle('on', active);
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            tab.tabIndex = active ? 0 : -1;
+            panes[i].hidden = !active;
+          });
+          if (moveFocus) tabs[index].focus();
+        }
+        tabs.forEach(function (tab, index) {
+          tab.addEventListener('click', function () { activate(index, false); });
+          tab.addEventListener('keydown', function (event) {
+            let next = index;
+            if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+            else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+            else if (event.key === 'Home') next = 0;
+            else if (event.key === 'End') next = tabs.length - 1;
+            else return;
+            event.preventDefault();
+            activate(next, true);
+          });
+        });
+        nav.hidden = false;
+        nav.dataset.ready = '1';
+        activate(0, false);
+      }
+      try { camTabsInit(); } catch (e) { }
+
       // The "<Brand> photo options" box in the Camera menu: shown only while that brand is connected.
       function camQUiSync() {
+        try { camTabsInit(); } catch (e) { }
         try { camGuideRender(); } catch (e) { }   // the Camera check card follows the connected camera too
         try { camGuideProbe(); } catch (e) { }    // and finds out once whether this camera can be read and set from here
         const row = document.getElementById('camQRow'), sel = document.getElementById('camQCleanSel');

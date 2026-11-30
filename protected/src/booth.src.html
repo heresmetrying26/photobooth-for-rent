@@ -15465,6 +15465,12 @@
       box-shadow: 0 2px 8px rgba(70, 45, 25, .12);
     }
 
+    .camera-tabs { margin: 0 0 12px; }
+    .camera-tabs button { min-width: 0; min-height: 44px; padding: 6px 4px; font-size: 12.5px; line-height: 1.2; }
+    .camera-tab-pane[hidden] { display: none !important; }
+    .camera-tab-pane > .panel-label:first-child { margin-top: 0; }
+    .camera-tab-pane > .panel-hint { margin: 0 0 10px; }
+
     .seg-tabs button.has::after {
       content: '';
       position: absolute;
@@ -25801,8 +25807,28 @@
           </div>
         </div>
         <div class="panel-section" id="cameraSection">
+          <div class="seg-tabs camera-tabs" id="camSetupTabs" role="tablist" aria-label="Camera setup" hidden>
+            <button type="button" id="camConnectTab" role="tab" aria-selected="true" aria-controls="camConnectPane" class="on">Connect</button>
+            <button type="button" id="camSettingsTab" role="tab" aria-selected="false" aria-controls="camSettingsPane" tabindex="-1">Settings</button>
+            <button type="button" id="camFocusTab" role="tab" aria-selected="false" aria-controls="camFocusPane" tabindex="-1">Focus &amp; Test</button>
+          </div>
+          <div class="camera-tab-pane" id="camConnectPane" role="tabpanel" aria-labelledby="camConnectTab" tabindex="0" hidden>
+            <p class="panel-label">Connect a camera</p>
+            <p class="panel-hint">Choose a camera below; the app connects automatically. Live view stays above while you adjust settings.</p>
+            <div id="camConnectControls"></div>
+          </div>
+          <div class="camera-tab-pane" id="camSettingsPane" role="tabpanel" aria-labelledby="camSettingsTab" tabindex="0" hidden>
+            <p class="panel-label">Camera settings</p>
+            <p class="panel-hint">Only controls this camera supports can be changed here. If the app cannot read its settings, you’ll see what to check.</p>
+            <div id="camSettingsControls"></div>
+          </div>
+          <div class="camera-tab-pane" id="camFocusPane" role="tabpanel" aria-labelledby="camFocusTab" tabindex="0" hidden>
+            <p class="panel-label">Focus &amp; Test</p>
+            <p class="panel-hint" id="focusSupportHint">Connect a supported USB camera to use autofocus and take a test shot here. For other cameras, set focus on the camera and check framing in the live view above.</p>
+            <div id="camFocusControls"></div>
+          </div>
           <p class="panel-label">Camera</p>
-          <select class="cam-select" id="cameraSelect">
+          <select class="cam-select" id="cameraSelect" aria-label="Camera">
             <option value="">Loading cameras…</option>
           </select>
           <p class="panel-hint" id="cameraHint">Switch cameras any time before starting.</p>
@@ -25942,14 +25968,13 @@
           <div id="usbCamFocusBox"
             style="display:none; margin-top:14px; padding:12px 14px; border-radius:12px; background:#fff; border:1px solid var(--line);">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-              <b style="font-size:13.5px; color:var(--ink);">🎯 Focus Setup &amp; Test Shot</b>
+              <b style="font-size:13.5px; color:var(--ink);">Focus setup and test shot</b>
               <span class="pill ok" style="font-size:11px;">dslrBooth style</span>
             </div>
             <p class="panel-hint" style="margin:0 0 10px; font-size:12px; line-height:1.5;">
-              <b>1.</b> Set lens switch to <b>AF</b> (Auto Focus).<br>
-              <b>2.</b> Have someone stand in position, then tap <b>Auto-Focus Lens</b> or <b>Take Test Shot</b>.<br>
-              <b>3.</b> Once sharp, switch lens switch to <b>MF</b> (Manual Focus) so every event shot fires instantly
-              with zero delay!
+              <b>1.</b> Set the lens switch to <b>AF</b> (autofocus).<br>
+              <b>2.</b> Have someone stand where guests will pose, then tap <b>Auto-Focus Lens</b> or <b>Take Test Shot</b>.<br>
+              <b>3.</b> Check that the test photo is sharp. If it is, switch the lens to <b>MF</b> (manual focus) to stop it refocusing between shots.
             </p>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button type="button" class="action-btn" id="usbCamAfBtn"
@@ -25961,9 +25986,9 @@
             </div>
             <details id="camSettings" open
               style="margin-top:10px; padding:10px 12px; border-radius:10px; background:#f8f9fa; border:1px solid var(--line);">
-              <summary style="font-size:12.5px; font-weight:800; color:var(--ink); cursor:pointer;">⚙ Camera settings</summary>
+              <summary style="font-size:12.5px; font-weight:800; color:var(--ink); cursor:pointer;">Adjust camera exposure</summary>
               <p class="panel-hint" id="camSettingsNote" aria-live="polite"
-                style="margin:8px 0 0; font-size:11.5px; line-height:1.45;">Connect a USB camera, then read its settings.</p>
+                style="margin:8px 0 0; font-size:11.5px; line-height:1.45;">Connect a supported camera by USB, then select “Read from camera”. If no controls appear, adjust exposure on the camera itself.</p>
               <div id="camSettingsFields"
                 style="display:none; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px; margin-top:8px;">
                 <label id="camSettingsShutterRow" style="display:none; font-size:11.5px; font-weight:700;">Shutter speed
@@ -25998,7 +26023,7 @@
               <p class="panel-hint" id="camSettingsApplyMsg" aria-live="polite"
                 style="display:none; margin:6px 0 0; font-size:11.5px;"></p>
               <p class="panel-hint" id="camSettingsHint"
-                style="margin:6px 0 0; font-size:10.5px;">The camera’s mode dial stays on the camera. Auto or scene modes may lock individual settings; the camera may choose its nearest supported value.</p>
+                style="margin:6px 0 0; font-size:10.5px;">Use the mode dial on the camera. Some modes lock settings; this app shows which controls the camera allows.</p>
             </details>
             <div id="camGuide"
               style="margin-top:10px; padding:10px 12px; border-radius:10px; background:#f8f9fa; border:1px solid var(--line);">
@@ -41159,6 +41184,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             }
             const focusBox = document.getElementById('usbCamFocusBox');
             if (focusBox) focusBox.style.display = currentDeviceId === USB_CAM_ID ? 'block' : 'none';
+            const focusHint = document.getElementById('focusSupportHint');
+            if (focusHint) focusHint.hidden = currentDeviceId === USB_CAM_ID;
             const cdRow = document.getElementById('cdiagRow');
             if (cdRow) cdRow.style.display = (currentDeviceId === USB_CAM_ID && !LANREMOTE) ? 'flex' : 'none';
           }

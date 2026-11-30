@@ -2329,7 +2329,8 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em;white-space:now
 .grid{display:none;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;padding:16px 20px 60px;max-width:1300px;margin:0 auto}
 .card{background:rgba(255,255,255,0.05);border-radius:14px;overflow:hidden;aspect-ratio:9/16;position:relative;cursor:pointer;border:1px solid rgba(255,255,255,0.08);transition:transform .15s}
 .card:active{transform:scale(0.97)}
-.card img,.card video{width:100%;height:100%;object-fit:cover;display:block}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.card video{width:100%;height:100%;object-fit:contain;object-position:center;background:#000;display:block}
 .card .play-pill{position:absolute;bottom:10px;right:10px;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);color:#fff;border-radius:18px;padding:4px 10px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:5px}
 .card .time{position:absolute;top:10px;left:10px;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);color:#eee;border-radius:6px;padding:3px 7px;font-size:10px;font-weight:600}
 .empty{text-align:center;color:#8E8994;padding:80px 20px;font-size:15px;grid-column:1/-1}
@@ -2351,7 +2352,7 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em;white-space:now
 .modal-overlay.open{opacity:1;pointer-events:auto}
 .modal{background:#18161D;border:1px solid rgba(255,255,255,0.12);border-radius:24px;width:100%;max-width:940px;max-height:92vh;display:flex;overflow:hidden;box-shadow:0 30px 90px rgba(0,0,0,0.8);position:relative}
 .modal-media{flex:1.2;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;min-height:360px}
-.modal-media video,.modal-media img{max-width:100%;max-height:86vh;object-fit:contain}
+.modal-media video,.modal-media img{display:block;max-width:100%;max-height:86vh;object-fit:contain}
 .modal-share{flex:1;padding:32px 28px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:#18161D;border-left:1px solid rgba(255,255,255,0.08)}
 .modal-share h2{margin:0 0 6px;font-size:24px;font-weight:800;letter-spacing:-.02em}
 .modal-share p{color:#A49FA9;font-size:13px;line-height:1.45;margin:0 0 16px;max-width:280px}
@@ -2383,7 +2384,8 @@ h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.02em;white-space:now
 @media (max-width:768px){
   .modal{flex-direction:column;max-height:96vh;overflow-y:auto}
   .modal-share{border-left:0;border-top:1px solid rgba(255,255,255,0.08);padding:20px 16px}
-  .modal-media{min-height:240px;max-height:45vh}
+  .modal-media{flex:0 0 auto;height:min(45vh,420px);min-height:0;max-height:45vh}
+  .modal-media video,.modal-media img{max-width:100%;max-height:100%;width:auto;height:auto}
   .qr-frame img{width:170px;height:170px}
 }
 </style>
@@ -2429,15 +2431,15 @@ ${QR_JS_CODE ? `<script>${QR_JS_CODE}</script>` : `<script src="/qr.js"></script
     <button type="button" class="close-btn" id="mClose">✕</button>
     <div class="modal-media" id="mMedia"></div>
     <div class="modal-share">
-      <h2>Scan to save</h2>
-      <p>Point your phone’s camera at the QR code or type the link below.</p>
+      <h2 id="mShareTitle">Scan to save</h2>
+      <p id="mShareDescription">Point your phone’s camera at the QR code or type the link below.</p>
       <div id="mSessionPills" class="session-pills" style="display:none"></div>
       <div class="qr-frame"><img id="mQr" alt="QR Code"></div>
       <div class="link-box" id="mLinkBox">
         <input type="text" id="mLinkInput" readonly aria-label="Direct share link">
         <button type="button" class="link-copy" id="mCopyLink">Copy</button>
       </div>
-      <div class="qr-session-note" id="mQrNote" style="display:none;font-size:11px;color:#8E8A93;margin:-6px 0 10px;text-align:center">1 QR saves all session photos (print, GIF & solos)</div>
+      <div class="qr-session-note" id="mQrNote" style="display:none;font-size:11px;color:#8E8A93;margin:-6px 0 10px;text-align:center">One QR opens all items from this session.</div>
       <a class="btn" id="mDl" download>Save Photo</a>
       <div class="share-box" id="mOnlineShare">
         <div class="share-row">
@@ -2580,6 +2582,8 @@ function openModal(it, sessionItems) {
   var qr = document.getElementById('mQr');
   var qrNote = document.getElementById('mQrNote');
   var dl = document.getElementById('mDl');
+  var shareTitle = document.getElementById('mShareTitle');
+  var shareDescription = document.getElementById('mShareDescription');
   var pillsBox = document.getElementById('mSessionPills');
   
   var items = sessionItems || (files && files.filter(function(f) {
@@ -2589,7 +2593,23 @@ function openModal(it, sessionItems) {
   var sessionPrefix = getSessionPrefix(it.name);
   var sessionUrl = it.sessionUrl ? (location.origin + it.sessionUrl) : (location.origin + '/e/' + SLUG + '/s/' + encodeURIComponent(sessionPrefix));
   var pageUrl = (items.length > 1) ? sessionUrl : (it.pageUrl ? (location.origin + it.pageUrl) : sessionUrl);
-  if (qrNote) qrNote.style.display = (items.length > 1) ? 'block' : 'none';
+  if (qrNote) {
+    var sessionHasVideo = items.some(function(item) { return item.kind === 'video' || item.kind === 'guestbook'; });
+    qrNote.textContent = sessionHasVideo
+      ? 'One QR opens all photos and 360 videos from this session.'
+      : 'One QR opens all photos, GIFs and solo shots from this session.';
+    qrNote.style.display = (items.length > 1) ? 'block' : 'none';
+  }
+
+  var mediaCopy = it.kind === 'video'
+    ? { title: 'Scan to save this 360 video', description: 'Scan the QR code or open the link to save this 360 video.' }
+    : it.kind === 'guestbook'
+      ? { title: 'Scan to save this video message', description: 'Scan the QR code or open the link to save this video message.' }
+      : it.kind === 'gif'
+        ? { title: 'Scan to save this GIF', description: 'Scan the QR code or open the link to save this GIF.' }
+        : { title: 'Scan to save your photo', description: 'Scan the QR code or open the link to save your photo.' };
+  if (shareTitle) shareTitle.textContent = mediaCopy.title;
+  if (shareDescription) shareDescription.textContent = mediaCopy.description;
   
   if (it.kind === 'video' || it.kind === 'guestbook') {
     med.innerHTML = '<video src="' + it.url + '" controls autoplay loop playsinline></video>';

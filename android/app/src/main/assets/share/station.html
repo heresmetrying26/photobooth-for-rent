@@ -169,11 +169,19 @@
       transform: scale(0.97)
     }
 
-    .card img,
-    .card video {
+    .card img {
       width: 100%;
       height: 100%;
       object-fit: cover;
+      display: block
+    }
+
+    .card video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center;
+      background: #000;
       display: block
     }
 
@@ -347,6 +355,7 @@
 
     .modal-media video,
     .modal-media img {
+      display: block;
       max-width: 100%;
       max-height: 86vh;
       object-fit: contain
@@ -619,8 +628,18 @@
       }
 
       .modal-media {
-        min-height: 240px;
+        flex: 0 0 auto;
+        height: min(45vh, 420px);
+        min-height: 0;
         max-height: 45vh
+      }
+
+      .modal-media video,
+      .modal-media img {
+        max-width: 100%;
+        max-height: 100%;
+        width: auto;
+        height: auto
       }
 
       .qr-frame img {
@@ -677,8 +696,8 @@
       <button type="button" class="close-btn" id="mClose">✕</button>
       <div class="modal-media" id="mMedia"></div>
       <div class="modal-share">
-        <h2>Scan to save</h2>
-        <p>Point your phone’s camera at the QR code to open and save your photo.</p>
+        <h2 id="mShareTitle">Scan to save</h2>
+        <p id="mShareDescription">Point your phone’s camera at the QR code or type the link below.</p>
         <div id="mSessionPills" class="session-pills" style="display:none"></div>
         <div class="qr-frame"><img id="mQr" alt="QR Code"></div>
         <div class="link-box" id="mLinkBox">
@@ -686,8 +705,7 @@
           <button type="button" class="link-copy" id="mCopyLink">Copy</button>
         </div>
         <div class="qr-session-note" id="mQrNote"
-          style="display:none;font-size:11px;color:#8E8A93;margin:-6px 0 10px;text-align:center">1 QR saves all session
-          photos (print, GIF & solos)</div>
+          style="display:none;font-size:11px;color:#8E8A93;margin:-6px 0 10px;text-align:center">One QR opens all items from this session.</div>
         <a class="btn" id="mDl" download>Save Photo</a>
         <button type="button" class="btn alt" id="mShareFile" style="display:none">Quick Share / Save</button>
         <div class="share-box" id="mOnlineShare">
@@ -831,6 +849,8 @@
       var qr = document.getElementById('mQr');
       var qrNote = document.getElementById('mQrNote');
       var dl = document.getElementById('mDl');
+      var shareTitle = document.getElementById('mShareTitle');
+      var shareDescription = document.getElementById('mShareDescription');
       var pillsBox = document.getElementById('mSessionPills');
 
       var items = sessionItems || (files && files.filter(function (f) {
@@ -840,7 +860,23 @@
       var sessionPrefix = getSessionPrefix(it.name);
       var sessionUrl = it.sessionUrl ? (location.origin + it.sessionUrl) : (location.origin + '/e/' + SLUG + '/s/' + encodeURIComponent(sessionPrefix));
       var pageUrl = (items.length > 1) ? sessionUrl : (it.pageUrl ? (location.origin + it.pageUrl) : sessionUrl);
-      if (qrNote) qrNote.style.display = (items.length > 1) ? 'block' : 'none';
+      if (qrNote) {
+        var sessionHasVideo = items.some(function(item) { return item.kind === 'video' || item.kind === 'guestbook'; });
+        qrNote.textContent = sessionHasVideo
+          ? 'One QR opens all photos and 360 videos from this session.'
+          : 'One QR opens all photos, GIFs and solo shots from this session.';
+        qrNote.style.display = (items.length > 1) ? 'block' : 'none';
+      }
+
+      var mediaCopy = it.kind === 'video'
+        ? { title: 'Scan to save this 360 video', description: 'Scan the QR code or open the link to save this 360 video.' }
+        : it.kind === 'guestbook'
+          ? { title: 'Scan to save this video message', description: 'Scan the QR code or open the link to save this video message.' }
+          : it.kind === 'gif'
+            ? { title: 'Scan to save this GIF', description: 'Scan the QR code or open the link to save this GIF.' }
+            : { title: 'Scan to save your photo', description: 'Scan the QR code or open the link to save your photo.' };
+      if (shareTitle) shareTitle.textContent = mediaCopy.title;
+      if (shareDescription) shareDescription.textContent = mediaCopy.description;
 
       if (it.kind === 'video' || it.kind === 'guestbook') {
         med.innerHTML = '<video src="' + it.url + '" controls autoplay loop playsinline></video>';

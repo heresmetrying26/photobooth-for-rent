@@ -795,7 +795,7 @@ namespace Pb4uCam
                 ptp.Close();
             }
             ptp = null; live = false; devId = null; nikon = false; canon = false; sony = false; sonyClock = null; sonyDestBlocked = false;
-            canonHostGaveUp = false; canonHostWorked = false; canonNoAfBad = false; canonToHost = false; canonLiveOffSw.Reset();
+            canonHostGaveUp = false; canonHostWorked = false; canonNoAfBad = false; canonToHost = false; canonSaveBoth = false; canonLiveOffSw.Reset();
             canonAspectChanged = false; canonAspectCrop = false; canonAspectOrig = 0;
             canonMovieRec = false; canonMovieRestoredHost = false; nikonMovieRec = false; nikonPrevMedia = null; nikonPrevLvSel = null;
         }
@@ -888,7 +888,7 @@ namespace Pb4uCam
                 + ",\"lensMf\":" + (mf ? "true" : "false")
                 + ",\"canonDslr\":" + (dslr ? "true" : "false")
                 + ",\"canonKeepLive\":" + (keepLive ? "true" : "false")
-                + ",\"saveTo\":" + Js(canon ? (canonToHost ? "host" : "card") : "")
+                + ",\"saveTo\":" + Js(canon ? (canonSaveBoth ? "both" : canonToHost ? "host" : "card") : "")
                 + ",\"focusInShot\":" + (canon && canonFocusInShot && !mf ? "true" : "false")
                 + ",\"noAfOff\":" + (canon && canonNoAfBad && !mf ? "true" : "false")
                 + ",\"toCard\":" + (canon && !canonToHost && !keepLive && !saveToCard ? "true" : "false")
@@ -1710,9 +1710,10 @@ namespace Pb4uCam
         const ushort EOS_AVAIL_SHOTS = 0xD11B;
         const ushort EOS_SAVETO = 0xD11C;
         const ushort EOS_MULTI_ASPECT = 0xD194;   // 0 = 3:2 (native full sensor), 1 = 1:1, 2 = 4:3, 3/7 = 16:9
-        const uint SAVETO_CARD = 2, SAVETO_HOST = 4;
+        const uint SAVETO_CARD = 2, SAVETO_HOST = 4, SAVETO_BOTH = 6;
         static Dictionary<ushort, List<uint>> eosAvail = new Dictionary<ushort, List<uint>>();   // the values the camera says a setting can take
         static bool canonToHost;          // the camera is set to send photos to the computer (put back on the card when we let go of it)
+        static bool canonSaveBoth;        // the camera is saving a backup to its card as well as sending the JPEG to the computer
         static bool canonHostGaveUp;      // it didn't work with this camera: photos stay on the card until reconnect
         static bool canonHostWorked;      // a photo has come through that way
         static uint canonDestOrig = SAVETO_CARD;
@@ -1857,7 +1858,7 @@ namespace Pb4uCam
         // the setting, doesn't offer "computer", refuses PCHDDCapacity, or still reports 0 available shots stays on the card.
         static void CanonToHost()
         {
-            canonToHost = false;
+            canonToHost = false; canonSaveBoth = false;
             if (CanonKeepCardAndLcd())
             {
                 uint curCard;
@@ -1950,11 +1951,89 @@ namespace Pb4uCam
         }
 
         // Back to the card: when the camera is let go of, or when sending to the computer proved not to work with this camera.
+        static uint CanonCardValue()
+        {
+            List<uint> av;
+            return eosAvail.TryGetValue(EOS_SAVETO, out av) && !av.Contains(SAVETO_CARD) && av.Contains(1) ? 1U : SAVETO_CARD;
+        }
+
+        // Canon EOS Utility's "Save also on the camera's memory card" mode. EOS PTP exposes this as 2 (card) + 4 (computer) = 6.
+        // Use it only when this body advertises the combined destination; otherwise the caller keeps the existing card-transfer path.
+        static bool CanonToBoth()
+        {
+            canonToHost = false; canonSaveBoth = false;
+            if (CanonKeepCardAndLcd()) { Log("Save to both: keeping this camera's SD-card mode"); return false; }
+            if (canonHostGaveUp) { Log("Save to both: computer transfer already failed; keeping the SD card"); return false; }
+            uint cur;
+            if (!eosVals.TryGetValue(EOS_SAVETO, out cur)) { Log("Save to both: this camera doesn't list SaveTo; keeping the SD card"); return false; }
+            if (ops.Count > 0 && !Has(0x911A)) { Log("Save to both: camera doesn't list PCHDDCapacity (0x911A); keeping the SD card"); return false; }
+            List<uint> av;
+            bool known = eosAvail.TryGetValue(EOS_SAVETO, out av);
+            string offered = known ? string.Join("/", av.ConvertAll(v => v.ToString()).ToArray()) : "unknown";
+            if (!known || !av.Contains(SAVETO_BOTH)) { Log("Save to both: camera doesn't offer the combined destination (offers " + offered + "); using SD-card transfer"); return false; }
+            bool hadAvail = eosVals.ContainsKey(EOS_AVAIL_SHOTS);
+            uint cardVal = CanonCardValue();
+            bool alreadyBoth = cur == SAVETO_BOTH;
+            if (!alreadyBoth)
+            {
+                uint r = SetEos(EOS_SAVETO, SAVETO_BOTH);
+                if (r != Ptp.OK) { eosVals[EOS_SAVETO] = cur; Log("Save to both: camera refused (" + H(r) + "); using SD-card transfer"); return false; }
+            }
+            if (!CanonSendCapacity())
+            {
+                Log("Save to both: PCHDDCapacity (0x911A) failed; returning to the SD card");
+                canonHostGaveUp = true;
+                try { SetEos(EOS_SAVETO, cardVal); } catch (GoneException) { throw; } catch { }
+                return false;
+            }
+            if (!alreadyBoth) CanonPoll();
+            uint now;
+            if (eosVals.TryGetValue(EOS_SAVETO, out now) && now != SAVETO_BOTH)
+            {
+                Log("Save to both: camera kept " + now + "; using SD-card transfer");
+                try { SetEos(EOS_SAVETO, cardVal); CanonPoll(); } catch (GoneException) { throw; } catch { }
+                return false;
+            }
+            uint availShots = 0;
+            if (hadAvail)
+            {
+                var w = Stopwatch.StartNew();
+                while (w.ElapsedMilliseconds < 1500)
+                {
+                    if (eosVals.TryGetValue(EOS_AVAIL_SHOTS, out availShots) && availShots > 0) break;
+                    Thread.Sleep(60);
+                    CanonPoll();
+                }
+                if (eosVals.TryGetValue(EOS_AVAIL_SHOTS, out availShots) && availShots == 0)
+                {
+                    Log("Save to both: camera still reports 0 available shots after PCHDDCapacity; returning to the SD card");
+                    canonHostGaveUp = true;
+                    try { SetEos(EOS_SAVETO, cardVal); } catch (GoneException) { throw; } catch { }
+                    return false;
+                }
+            }
+            canonDestOrig = cardVal;
+            canonToHost = true; canonSaveBoth = true;
+            Log("Save to both: computer + SD card (offers " + offered + (hadAvail ? "; available shots " + availShots : "") + "). JPEGs go to the laptop while the camera keeps its card backup");
+            return true;
+        }
+
+        static void CanonForceCard()
+        {
+            uint cur;
+            if (!eosVals.TryGetValue(EOS_SAVETO, out cur) || (cur != SAVETO_HOST && cur != SAVETO_BOTH)) return;
+            uint dest = CanonCardValue();
+            canonToHost = false; canonSaveBoth = false;
+            try { uint r = SetEos(EOS_SAVETO, dest); CanonPoll(); Log("Save to: card-only fallback: " + H(r)); }
+            catch (GoneException) { throw; }
+            catch { }
+        }
+
         static void CanonToCard(bool giveUp)
         {
             if (giveUp) canonHostGaveUp = true;
             if (!canonToHost) return;
-            canonToHost = false;
+            canonToHost = false; canonSaveBoth = false;
             try { uint r = SetEos(EOS_SAVETO, canonDestOrig); Log("Save to: back to the card: " + H(r)); }
             catch (GoneException) { throw; }
             catch { }
@@ -1964,7 +2043,7 @@ namespace Pb4uCam
         {
             setupNote = "";
             eosVals.Clear(); eosAvail.Clear(); canonNew.Clear(); gotFrame = false;
-            canonToHost = false; canonLags.Clear(); canonLiveBackPending = false; canonFocusInShot = false;
+            canonToHost = false; canonSaveBoth = false; canonLags.Clear(); canonLiveBackPending = false; canonFocusInShot = false;
             canonAspectChanged = false; canonAspectCrop = false; canonAspectOrig = 0;
             canonMovieRec = false; canonMovieRestoredHost = false; canonMovieStartedAt.Reset();
             canonLiveOffSw.Reset();
@@ -2000,7 +2079,11 @@ namespace Pb4uCam
             CanonAspect32();
             if (saveToCard)
             {
-                try { CanonToCard(false); setupNote += "Backup + RAW saved to camera SD card. "; }
+                try
+                {
+                    if (CanonToBoth()) setupNote += "Backup + RAW saved to camera SD card; JPEG also sent to laptop. ";
+                    else { CanonForceCard(); setupNote += "Backup + RAW saved to camera SD card; JPEG transferred from card. "; }
+                }
                 catch (GoneException) { throw; }
                 catch (Exception e) { Log("Canon keep card not set: " + e.Message); }
             }
@@ -2392,10 +2475,16 @@ namespace Pb4uCam
                     canonNew.Clear();
                     // A retried photo's time includes the wait for the first try: it is not the camera's real delay, never learn it.
                     if (files.Count > 0 && firstAt < 0) { firstAt = ew.ElapsedMilliseconds; if (attempt == 0) { lastShutterMs = (int)Math.Min(sw.ElapsedMilliseconds, 10000); CanonNoteLag(lastShutterMs); Log("Shutter lag " + lastShutterMs + " ms"); } }
-                    // Once a JPEG (0x3801) has arrived, wait only ~120 ms to catch any paired RAW event (so we can cancel/free it); otherwise ~220 ms.
-                    bool hasJpeg = false;
-                    foreach (var o in files) if (o[2] == 0x3801) { hasJpeg = true; break; }
-                    if (firstAt >= 0 && ew.ElapsedMilliseconds - firstAt > (hasJpeg ? 120 : ((saveToCard || !canonToHost) ? 1200 : 220))) break;
+                    // In dual-save mode, a card JPEG can be announced before the computer copy. Give the host copy a short chance to arrive, then use the card copy as fallback.
+                    bool hasJpeg = false, hasHostJpeg = false;
+                    foreach (var o in files)
+                    {
+                        if (o[2] != 0x3801) continue;
+                        hasJpeg = true;
+                        if (o[1] == 0xC186 || o[1] == 0xC1A9 || o[1] == 0xC1B8) hasHostJpeg = true;
+                    }
+                    int settleMs = hasJpeg ? (canonSaveBoth && !hasHostJpeg ? 1200 : 120) : ((saveToCard || !canonToHost) ? 1200 : 220);
+                    if (firstAt >= 0 && ew.ElapsedMilliseconds - firstAt > settleMs) break;
                     Thread.Sleep(50);
                 }
                 skipWait = false;
@@ -2404,7 +2493,7 @@ namespace Pb4uCam
                 uint avDbg = 0; bool hasAvDbg = eosVals.TryGetValue(EOS_AVAIL_SHOTS, out avDbg);
                 if (attempt == 1)
                 {
-                    Log((oldEos ? "Older EOS" : "EOS") + ": no photo " + ew.ElapsedMilliseconds + " ms after the shutter (saveTo=" + (canonToHost ? "host" : "card") + (hasAvDbg ? " avail=" + avDbg : "") + "; last poll " + lastPollAnswer + "; events seen: " + (evSeen.Count > 0 ? string.Join(" ", evSeen.ToArray()) : "none") + "). Retrying");
+                    Log((oldEos ? "Older EOS" : "EOS") + ": no photo " + ew.ElapsedMilliseconds + " ms after the shutter (saveTo=" + (canonSaveBoth ? "both" : canonToHost ? "host" : "card") + (hasAvDbg ? " avail=" + avDbg : "") + "; last poll " + lastPollAnswer + "; events seen: " + (evSeen.Count > 0 ? string.Join(" ", evSeen.ToArray()) : "none") + "). Retrying");
                     uint lvChk = 0;
                     if (live || (eosVals.TryGetValue(0xD1B0, out lvChk) && lvChk != 0))
                     {
@@ -2457,7 +2546,7 @@ namespace Pb4uCam
             if (files.Count == 0)
             {
                 uint avEnd = 0; bool hasAvEnd = eosVals.TryGetValue(EOS_AVAIL_SHOTS, out avEnd);
-                Log("No photo from the camera after " + (attempt + 1) + " tries (saveTo=" + (canonToHost ? "host" : "card") + (hasAvEnd ? " avail=" + avEnd : "") + "; last poll " + lastPollAnswer + "; events seen: " + (evSeen.Count > 0 ? string.Join(" ", evSeen.ToArray()) : "none") + ")");
+                Log("No photo from the camera after " + (attempt + 1) + " tries (saveTo=" + (canonSaveBoth ? "both" : canonToHost ? "host" : "card") + (hasAvEnd ? " avail=" + avEnd : "") + "; last poll " + lastPollAnswer + "; events seen: " + (evSeen.Count > 0 ? string.Join(" ", evSeen.ToArray()) : "none") + ")");
                 // Never leave the shutter button held down: the next live view / photo would be refused.
                 try { if (isDslr) { ptp.Op(0x9129, 2); ptp.Op(0x9129, 1); } else ptp.Op(0x9129, 3); } catch (GoneException) { throw; } catch { }
                 // Sending photos to the computer has never delivered one on this camera: it may be the cause, so go back to the card.
@@ -2476,9 +2565,11 @@ namespace Pb4uCam
             }
             string cd = (ramPhoto ? "sent to computer" : "on card") + " files " + string.Join(",", files.ConvertAll(o => o[0].ToString("X") + "/" + o[2].ToString("X")).ToArray());
             var dlSw = Stopwatch.StartNew();
+            // Prefer the laptop-memory JPEG when both destinations announce a copy; if it never arrives, use the SD JPEG.
             // JPEG first, then anything else that isn't RAW (CRW / CR2 / CR3).
             var order = new List<uint[]>();
-            foreach (var o in files) if (o[2] == 0x3801) order.Add(o);
+            foreach (var o in files) if (o[2] == 0x3801 && (!canonToHost || o[1] == 0xC186 || o[1] == 0xC1A9 || o[1] == 0xC1B8)) order.Add(o);
+            foreach (var o in files) if (o[2] == 0x3801 && canonToHost && o[1] != 0xC186 && o[1] != 0xC1A9 && o[1] != 0xC1B8) order.Add(o);
             foreach (var o in files) if (o[2] != 0x3801 && o[2] != 0xB101 && o[2] != 0xB103 && o[2] != 0xB108) order.Add(o);
             byte[] img = null;
             uint downloadedHandle = 0;

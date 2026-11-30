@@ -233,6 +233,18 @@
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-cache"
 
+# Master Solo Shot Extractor utility (100% client-side in-browser, zero upload)
+[[redirects]]
+  from = "/extract-solos"
+  to = "/extract-solos/"
+  status = 301
+
+[[headers]]
+  for = "/extract-solos/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-cache"
+
 # Live iPad / Tablet Hang Debugger & Remote Trace Viewer
 [[redirects]]
   from = "/ipad-debug"

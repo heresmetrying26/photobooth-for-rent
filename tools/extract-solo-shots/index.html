@@ -1,0 +1,3297 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Master Solo Shot Extractor — photobooth4u</title>
+  <style>
+    :root {
+      --paper: #F5F1EA;
+      --card: #FFFFFF;
+      --ink: #1C1A1E;
+      --muted: #6B666C;
+      --line: #E2DACD;
+      --soft: #EFE9DF;
+      --red: #C93D27;
+      --red-dark: #A9301D;
+      --green: #1E7E4C;
+      --green-bg: #E7F6EE;
+      --amber: #B25D09;
+      --amber-bg: #FEF3E2;
+      --blue: #2563EB;
+      --blue-bg: #EFF6FF;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: var(--paper); color: var(--ink);
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+      min-height: 100vh;
+    }
+    button, input, select { font: inherit; }
+    .app { max-width: 1360px; margin: 0 auto; padding: 20px 20px 44px; }
+
+    /* Header */
+    .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .mark { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 26px; height: 26px; flex: none; }
+    .mark i { background: var(--ink); border-radius: 4px; display: block; }
+    .mark i:nth-child(2) { background: var(--red); }
+    .brand h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; background: var(--soft); color: var(--ink); border: 1px solid var(--line);
+    }
+    .badge.ok { background: var(--green-bg); color: var(--green); border-color: #B9E5CC; }
+
+    /* Dropzone */
+    .dropzone {
+      background: var(--card); border: 2px dashed #CBBFAD; border-radius: var(--radius);
+      padding: 26px 20px; text-align: center; transition: border-color .15s, background .15s, transform .15s;
+      margin-bottom: 16px;
+    }
+    .dropzone.over { border-color: var(--red); background: #FFF8F6; transform: scale(1.004); }
+    .dropzone.compact { padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+    .dropzone h2 { margin: 0 0 6px; font-size: 17px; font-weight: 800; }
+    .dropzone.compact h2 { margin: 0; font-size: 14.5px; }
+    .dropzone p { margin: 0 0 14px; font-size: 13.5px; color: var(--muted); }
+    .dropzone.compact p { margin: 2px 0 0; font-size: 12.5px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+    .dropzone.compact .btn-row { justify-content: flex-end; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 38px; padding: 8px 15px; border-radius: 999px; border: 1.5px solid var(--line);
+      background: var(--card); color: var(--ink); font-size: 13.5px; font-weight: 700; cursor: pointer;
+      transition: background .12s, border-color .12s, color .12s, opacity .12s;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn.primary:hover:not(:disabled) { background: var(--red-dark); border-color: var(--red-dark); color: #fff; }
+    .btn.good { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn.good:hover:not(:disabled) { background: #17653C; border-color: #17653C; color: #fff; }
+    .btn.sm { min-height: 32px; padding: 5px 12px; font-size: 12.5px; }
+    .btn.xs { min-height: 28px; padding: 3px 10px; font-size: 12px; }
+    .btn.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .btn.active:hover:not(:disabled) { background: #333; border-color: #333; color: #fff; }
+
+    /* Settings bar */
+    .controls {
+      background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 14px 16px; margin-bottom: 16px; display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px 18px; align-items: end;
+    }
+    .field label.lbl {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase;
+      letter-spacing: 0.04em; margin-bottom: 6px;
+    }
+    .field label.lbl span.val { color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+    .field select, .field input[type="range"] { width: 100%; }
+    .field select {
+      padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--line);
+      background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 600;
+    }
+    .field input[type="range"] { accent-color: var(--red); margin: 4px 0; cursor: pointer; }
+    .chk-stack { display: flex; flex-direction: column; gap: 6px; }
+    .chk-wrap {
+      display: flex; align-items: center; gap: 8px; min-height: 24px;
+      font-size: 12.8px; font-weight: 600; cursor: pointer; user-select: none;
+    }
+    .chk-wrap input { width: 16px; height: 16px; accent-color: var(--red); cursor: pointer; flex: none; }
+
+    /* Main workspace */
+    .workspace { display: grid; grid-template-columns: 350px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 960px) { .workspace { grid-template-columns: 1fr; } }
+
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+    .panel-head {
+      padding: 12px 14px; border-bottom: 1px solid var(--line); background: #FAF7F2;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .panel-head h3 { margin: 0; font-size: 14px; font-weight: 800; }
+    .panel-sub { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+    /* Queue list */
+    .queue-actions { padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .progress-wrap { width: 100%; display: none; margin-top: 4px; }
+    .progress-wrap.on { display: block; }
+    .progress-bar { width: 100%; height: 7px; border-radius: 999px; background: var(--soft); overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: var(--red); transition: width .12s; }
+    .progress-txt { font-size: 12px; color: var(--muted); margin-top: 5px; font-weight: 600; }
+
+    .filter-bar {
+      padding: 7px 12px; border-bottom: 1px solid var(--line); background: #FCFBF8;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px;
+    }
+    .list { max-height: 580px; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .item {
+      display: grid; grid-template-columns: 20px 52px 1fr auto; gap: 8px; align-items: center;
+      padding: 7px 9px; border-radius: 12px; border: 1.5px solid transparent; background: #FAF8F4;
+      cursor: pointer; text-align: left; width: 100%; transition: border-color .12s, background .12s;
+    }
+    .item:hover { background: #F3EDE3; }
+    .item.sel { border-color: var(--red); background: #FFF5F2; }
+    .item.unchecked { opacity: 0.62; }
+    .item-chk { width: 16px; height: 16px; accent-color: var(--red); cursor: pointer; margin: 0; }
+    .item img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; background: var(--soft); display: block; }
+    .item-meta { min-width: 0; }
+    .item-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item-dim { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .tag { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+    .tag.wait { background: var(--soft); color: var(--muted); }
+    .tag.busy { background: var(--amber-bg); color: var(--amber); }
+    .tag.done { background: var(--green-bg); color: var(--green); }
+    .tag.custom { background: var(--blue-bg); color: var(--blue); }
+    .tag.none { background: #EDF1F7; color: #4A5B75; }
+    .tag.err { background: #FDECEC; color: #B42318; }
+
+    /* Inspector */
+    .inspector-bar {
+      padding: 10px 14px; border-bottom: 1px solid var(--line);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .toolbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .stage-wrap {
+      position: relative; background: #18161A; min-height: 460px; max-height: 620px;
+      display: flex; align-items: center; justify-content: center; overflow: hidden; user-select: none;
+      padding: 12px;
+    }
+    .stage-empty { color: #A8A1AA; text-align: center; padding: 40px 24px; font-size: 14px; line-height: 1.55; max-width: 480px; }
+    .editor-box { position: relative; display: inline-block; line-height: 0; touch-action: none; }
+    .editor-box canvas { display: block; max-width: 100%; max-height: 580px; border-radius: 4px; }
+    .compare-box { position: relative; display: inline-block; line-height: 0; max-width: 100%; max-height: 580px; cursor: ew-resize; touch-action: none; }
+    .compare-box.brush-mode { cursor: crosshair; }
+    .compare-box canvas { display: block; max-width: 100%; max-height: 580px; width: auto; height: auto; border-radius: 4px; }
+    .compare-divider {
+      position: absolute; top: 0; bottom: 0; width: 2px; background: #FFFFFF;
+      box-shadow: 0 0 0 1px rgba(0,0,0,.45), 0 0 12px rgba(0,0,0,.5); pointer-events: none;
+    }
+    .compare-knob {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 34px; height: 34px; border-radius: 50%; background: #FFFFFF; color: var(--ink);
+      display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px;
+      box-shadow: 0 4px 14px rgba(0,0,0,.45);
+    }
+    .compare-lbl {
+      position: absolute; top: 10px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(20, 18, 22, 0.78); color: #fff; font-size: 11.5px; font-weight: 800;
+      letter-spacing: 0.04em; pointer-events: none;
+    }
+    .compare-lbl.left { left: 10px; }
+    .compare-lbl.right { right: 10px; }
+
+    /* Loupe during drag */
+    .loupe {
+      position: absolute; top: 12px; right: 12px; width: 128px; height: 128px; border-radius: 12px;
+      border: 2px solid #fff; box-shadow: 0 8px 24px rgba(0,0,0,.55); background: #000;
+      pointer-events: none; overflow: hidden; z-index: 5;
+    }
+    .loupe canvas { width: 128px; height: 128px; display: block; image-rendering: pixelated; }
+
+    /* Slot strip below stage */
+    .slot-strip {
+      padding: 10px 14px; border-top: 1px solid var(--line); background: #FAF7F2;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch;
+    }
+    .slot-card {
+      display: flex; align-items: center; gap: 9px; padding: 6px 10px 6px 6px;
+      border-radius: 12px; border: 1.5px solid var(--line); background: var(--card);
+      cursor: pointer; transition: border-color .12s, background .12s;
+    }
+    .slot-card:hover { border-color: #C4B9A9; }
+    .slot-card.sel { border-color: var(--red); background: #FFF5F2; }
+    .slot-card.skipped { opacity: 0.55; border-style: dashed; }
+    .slot-card canvas { width: 48px; height: 48px; object-fit: cover; border-radius: 7px; background: #EFE9DF; display: block; flex: none; }
+    .slot-card-meta { text-align: left; min-width: 0; }
+    .slot-card-title { font-size: 12.5px; font-weight: 800; display: flex; align-items: center; gap: 5px; }
+    .slot-card-sub { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+
+    .action-bar {
+      padding: 10px 14px; border-top: 1px solid var(--line); background: #FAF7F2;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .hint { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .footer-note {
+      margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: #EFE9DF;
+      font-size: 12.5px; color: #4A454C; line-height: 1.55;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div>
+          <h1>Master Solo Shot Extractor</h1>
+          <p>Retrieves individual solo photos from your <code>Masters/</code> PNG copies at full lossless quality — 100% offline in your browser.</p>
+        </div>
+      </div>
+      <div class="pill-row">
+        <span class="badge ok">100% Local · Zero Upload</span>
+        <span class="badge">Masters Never Overwritten</span>
+        <span class="badge">1:1 Lossless Pixel Crop</span>
+      </div>
+    </header>
+
+    <section class="dropzone" id="dropzone">
+      <div>
+        <h2>Drop your <code>Masters/</code> folder (or whole Event folder) here</h2>
+        <p>Automatically detects the photo slots in strips, 4R grids, custom frames, and 2-up sheets, trims borders cleanly, and exports each solo photo at native master pixels.</p>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn primary" id="pickFolderBtn">Choose Masters Folder</button>
+        <button type="button" class="btn" id="pickFilesBtn">Choose Master Files</button>
+        <button type="button" class="btn" id="pickExistingBtn" title="Optional: select your existing Solo Shots folder so already-saved photos are skipped automatically">Check Existing Solos…</button>
+        <button type="button" class="btn hidden" id="clearAllBtn">Clear List</button>
+      </div>
+      <input type="file" id="folderInput" webkitdirectory directory multiple accept="image/png,image/jpeg,image/webp" class="hidden">
+      <input type="file" id="filesInput" multiple accept="image/png,image/jpeg,image/webp" class="hidden">
+      <input type="file" id="existingInput" webkitdirectory directory multiple accept="image/png,image/jpeg,image/webp" class="hidden">
+    </section>
+
+    <section class="controls">
+      <div class="field">
+        <label class="lbl" for="layoutSel">Layout / Slot Detection</label>
+        <select id="layoutSel">
+          <option value="auto" selected>Auto-Detect Layout &amp; Slots (Recommended)</option>
+          <option value="cv">Custom Frame / Edge Detect (My Frame / Photoman)</option>
+          <option value="strip">Classic Strip (3 shots)</option>
+          <option value="strip4">Strip 4 (4 shots)</option>
+          <option value="stripxl">XL Strip 4 (4 shots)</option>
+          <option value="grid">Polaroid 4 (2×2)</option>
+          <option value="grid4">Grid 4 (2×2)</option>
+          <option value="hero">Hero 1+3</option>
+          <option value="feature">Feature 1+2</option>
+          <option value="duo">Duo (2 stacked)</option>
+          <option value="trio">Trio (3 stacked)</option>
+          <option value="film6">Film 6 (2×3)</option>
+          <option value="land2">Landscape 2 (title bottom)</option>
+          <option value="land2t">Landscape 2 (title top)</option>
+          <option value="land3">Landscape 3</option>
+          <option value="land4">Landscape 4</option>
+          <option value="solo">Solo (1 big shot)</option>
+          <option value="strip2up">2-Up Strips on 4R (3+3)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="lbl" for="trimRange">Inner Edge Trim <span class="val" id="trimVal">0 px (Exact)</span></label>
+        <input type="range" id="trimRange" min="0" max="14" step="1" value="0">
+      </div>
+      <div class="field">
+        <label class="lbl" for="exportFmt">Output Quality</label>
+        <select id="exportFmt">
+          <option value="png" selected>PNG (Lossless · Exact Master Pixels)</option>
+          <option value="jpg100">JPEG 100% (Maximum JPEG · 300 DPI)</option>
+          <option value="jpg97">JPEG 97% (Lighter File · 300 DPI)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label class="lbl">Smart Safeguards</label>
+        <div class="chk-stack">
+          <label class="chk-wrap"><input type="checkbox" id="snapEdgesChk" checked><span>Snap boxes to clean photo border</span></label>
+          <label class="chk-wrap"><input type="checkbox" id="skipDupChk" checked><span>Skip duplicate shots (2-up strips)</span></label>
+          <label class="chk-wrap"><input type="checkbox" id="cleanDateChk" checked><span>Remove orange date stamp if present</span></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Masters (<span id="countTotal">0</span>)</h3>
+          <span class="panel-sub" id="countStats">Add master files to start</span>
+        </div>
+        <div class="queue-actions">
+          <button type="button" class="btn primary sm" id="detectAllBtn" disabled>Detect All</button>
+          <button type="button" class="btn good sm" id="saveFolderBtn" disabled title="Streams extracted solo shots straight to an empty folder (Chrome/Edge)">Save Solos to Folder</button>
+          <button type="button" class="btn sm" id="downloadZipBtn" disabled>Download ZIP</button>
+          <div class="progress-wrap" id="progressWrap">
+            <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+            <div class="progress-txt" id="progressTxt">Ready</div>
+          </div>
+        </div>
+        <div class="filter-bar hidden" id="existingSummaryBar">
+          <span id="existingSummaryTxt"></span>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <label class="chk-wrap" style="font-size:12px;"><input type="checkbox" id="onlyMissingChk" checked><span>Export missing shots only</span></label>
+            <button type="button" class="btn xs" id="selMissingBtn">Tick Missing Only</button>
+            <button type="button" class="btn xs" id="selAllBtn">Tick All</button>
+          </div>
+        </div>
+        <div class="list" id="masterList"></div>
+      </div>
+
+      <div class="panel">
+        <div class="inspector-bar">
+          <div>
+            <strong id="inspTitle" style="font-size:14px;">Slot Editor &amp; Solo Preview</strong>
+            <div class="panel-sub" id="inspSub">Select any master on the left to inspect or fine-tune crop boxes</div>
+          </div>
+          <div class="toolbar-row">
+            <button type="button" class="btn sm active" id="viewMasterBtn" disabled>Master Slot Boxes</button>
+            <button type="button" class="btn sm" id="viewSoloBtn" disabled>Extracted Solo View</button>
+            <button type="button" class="btn sm good" id="dlMasterSolosBtn" disabled>Save This Master's Solos</button>
+          </div>
+        </div>
+
+        <div class="stage-wrap" id="stageWrap">
+          <div class="stage-empty" id="stageEmpty">
+            Drop your <code>Masters/</code> folder above.<br><br>
+            The tool auto-detects each individual photo inside every master PNG, snaps cleanly inside Polaroid/template borders, removes any vintage orange date stamp if present, and saves full-resolution solo shots with <b>zero resize or quality loss</b>.
+          </div>
+          <div class="editor-box hidden" id="editorBox">
+            <canvas id="editorCanvas"></canvas>
+            <div class="loupe hidden" id="loupeBox"><canvas id="loupeCanvas" width="128" height="128"></canvas></div>
+          </div>
+          <div class="compare-box hidden" id="compareBox">
+            <canvas id="compareCanvas"></canvas>
+            <div class="compare-divider hidden" id="compareDivider"><div class="compare-knob">↔</div></div>
+            <span class="compare-lbl left hidden" id="lblLeft">BEFORE</span>
+            <span class="compare-lbl right hidden" id="lblRight">CLEANED</span>
+          </div>
+        </div>
+
+        <div class="slot-strip hidden" id="slotStrip"></div>
+
+        <div class="action-bar" id="masterToolsBar">
+          <div class="toolbar-row">
+            <button type="button" class="btn sm" id="redetectOneBtn" disabled>Auto-Detect Slots</button>
+            <button type="button" class="btn sm" id="snapOneBtn" disabled>Snap Edges</button>
+            <button type="button" class="btn sm" id="addBoxBtn" disabled>+ Add Box</button>
+            <button type="button" class="btn sm" id="rotBoxBtn" disabled>Rotate 90°</button>
+            <button type="button" class="btn sm" id="toggleSkipBtn" disabled>Skip / Keep Slot</button>
+            <button type="button" class="btn sm" id="delBoxBtn" disabled>Delete Slot</button>
+            <button type="button" class="btn sm primary" id="applyMatchingBtn" disabled title="Copy these exact crop boxes to all other masters of the same size">Apply Boxes to Matching</button>
+          </div>
+          <span class="hint" id="slotDimHint">Drag a box to move or pull its handles to adjust. Exact 1:1 native pixels are copied at export.</span>
+        </div>
+
+        <div class="action-bar hidden" id="soloToolsBar">
+          <div class="toolbar-row">
+            <button type="button" class="btn sm active" id="soloToolViewBtn">Inspect / Compare</button>
+            <button type="button" class="btn sm" id="soloToolPaintBtn" title="Paint a small area (rounded corner / tiny sticker) to heal cleanly">Spot Clean Brush +</button>
+            <button type="button" class="btn sm" id="soloToolEraseBtn" title="Erase from spot clean mask">Erase Mask −</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted);">
+              Brush
+              <input type="range" id="soloBrushRange" min="4" max="42" value="14" style="width:74px;accent-color:var(--red);">
+            </label>
+            <button type="button" class="btn sm" id="soloClearMaskBtn">Clear Spot Mask</button>
+            <button type="button" class="btn sm primary" id="soloReapplyCleanBtn">Re-Clean This Shot</button>
+            <button type="button" class="btn sm good" id="dlOneSoloBtn">Save This Shot</button>
+          </div>
+          <span class="hint" id="soloHint">Pure 1:1 crop unless orange date stamp removal or spot brush is active.</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      <b>Tip for best quality:</b> Keep Output Quality on <b>PNG (Lossless)</b> to extract exact untouched master pixels with zero re-compression, or choose <b>JPEG 100% (300 DPI)</b> if you want smaller files that match photobooth4u's native solo JPEG naming (<code>1_solo_1.jpg</code>, <code>1_solo_2.jpg</code>…). For 50–500 masters in Chrome or Edge, click <b>Save Solos to Folder</b> to stream directly into an empty folder without filling RAM.
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  // =========================================================================
+  // 1. FILENAME PARSING, DPI HEADER STAMPING & STORE ZIP BUILDER
+  // =========================================================================
+
+  var KNOWN_LAYOUTS = new Set([
+    'strip', 'strip4', 'stripxl', 'grid', 'grid4', 'hero', 'solo', 'duo',
+    'trio', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land4',
+    'receipt', 'receiptc', 'receipt1', 'receipt1c', 'receipt2', 'receipt2c',
+    'receipt4', 'receipt4c', 'card', 'cert', 'myframe', 'framesheet'
+  ]);
+
+  function parseMasterName(filename) {
+    var name = String(filename || '');
+    var stem = name.replace(/\.[^.]+$/, '');
+    var m = stem.match(/^((?:BONUS_)?)(\d+)_(.+?)(?:(_cam\d+))?(?:_master)?$/i);
+    if (m) {
+      var prefix = m[1] ? 'BONUS_' : '';
+      var num = m[2];
+      var layRaw = m[3];
+      var cam = m[4] || '';
+      var layLow = layRaw.toLowerCase();
+      var layoutHint = KNOWN_LAYOUTS.has(layLow) ? layLow : (layLow.indexOf('pm_') === 0 ? 'pm' : layLow);
+      return {
+        isSession: true,
+        isMasterFile: /_master$/i.test(stem),
+        prefix: prefix,
+        num: num,
+        layoutHint: layoutHint,
+        cam: cam,
+        base: stem.replace(/_master$/i, '')
+      };
+    }
+    return {
+      isSession: false,
+      isMasterFile: /_master$/i.test(stem),
+      prefix: '',
+      num: '',
+      layoutHint: '',
+      cam: '',
+      base: stem.replace(/_master$/i, '')
+    };
+  }
+
+  function parseSoloName(filename) {
+    var stem = String(filename || '').replace(/\.[^.]+$/, '');
+    var m = stem.match(/^((?:BONUS_)?)(\d+)_solo_(\d+)(?:(_cam\d+))?$/i);
+    if (!m) return null;
+    return {
+      prefix: m[1] ? 'BONUS_' : '',
+      num: m[2],
+      slotNum: parseInt(m[3], 10),
+      cam: m[4] || ''
+    };
+  }
+
+  function soloKey(prefix, num, slotNum, cam) {
+    return (prefix || '') + '|' + (num || '') + '|' + String(slotNum) + '|' + (cam || '');
+  }
+
+  function buildSoloFilename(meta, slotNum, fmt) {
+    var ext = fmt === 'png' ? 'png' : 'jpg';
+    if (meta && meta.isSession) {
+      return meta.prefix + meta.num + '_solo_' + slotNum + meta.cam + '.' + ext;
+    }
+    var base = (meta && meta.base) ? meta.base : 'photo';
+    return base + '_solo_' + slotNum + '.' + ext;
+  }
+
+  var CRC_TABLE = (function () {
+    var t = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(bytes, from, to) {
+    var s = from || 0, e = to == null ? bytes.length : to;
+    var c = 0xFFFFFFFF;
+    for (var i = s; i < e; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  async function stampOutputDpi(blob, dpi) {
+    try {
+      if (!blob || !(dpi > 0) || typeof blob.arrayBuffer !== 'function') return blob;
+      var d = Math.max(1, Math.min(65535, Math.round(dpi)));
+      var b = new Uint8Array(await blob.arrayBuffer());
+      if (b.length > 24 && b[0] === 0xFF && b[1] === 0xD8) {
+        if (b[2] === 0xFF && b[3] === 0xE0 && b[6] === 0x4A && b[7] === 0x46 && b[8] === 0x49 && b[9] === 0x46 && b[10] === 0) {
+          b[13] = 1;
+          b[14] = d >> 8; b[15] = d & 255;
+          b[16] = d >> 8; b[17] = d & 255;
+          return new Blob([b], { type: blob.type || 'image/jpeg' });
+        }
+        var seg = new Uint8Array([0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46, 0, 1, 1, 1, d >> 8, d & 255, d >> 8, d & 255, 0, 0]);
+        return new Blob([b.subarray(0, 2), seg, b.subarray(2)], { type: blob.type || 'image/jpeg' });
+      }
+      var sig = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+      var isPng = b.length > 33 && sig.every(function (v, idx) { return b[idx] === v; });
+      if (isPng) {
+        for (var q = 8; q + 8 <= b.length && q < 400;) {
+          var len = ((b[q] << 24) | (b[q + 1] << 16) | (b[q + 2] << 8) | b[q + 3]) >>> 0;
+          if (b[q + 4] === 0x70 && b[q + 5] === 0x48 && b[q + 6] === 0x59 && b[q + 7] === 0x73) return blob;
+          q += 12 + len;
+        }
+        var ppm = Math.round(d / 0.0254);
+        var chunk = new Uint8Array(21);
+        chunk[3] = 9;
+        chunk[4] = 0x70; chunk[5] = 0x48; chunk[6] = 0x59; chunk[7] = 0x73;
+        for (var k = 0; k < 4; k++) {
+          chunk[8 + k] = (ppm >>> (24 - 8 * k)) & 255;
+          chunk[12 + k] = (ppm >>> (24 - 8 * k)) & 255;
+        }
+        chunk[16] = 1;
+        var crc = crc32(chunk, 4, 17);
+        for (var k2 = 0; k2 < 4; k2++) chunk[17 + k2] = (crc >>> (24 - 8 * k2)) & 255;
+        return new Blob([b.subarray(0, 33), chunk, b.subarray(33)], { type: blob.type || 'image/png' });
+      }
+    } catch (e) { }
+    return blob;
+  }
+
+  function buildZipBlob(entries) {
+    var enc = new TextEncoder();
+    var now = new Date();
+    var dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    var dosDate = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    var locals = [], centrals = [], offset = 0;
+
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      var nameBytes = enc.encode(e.name);
+      var crc = crc32(e.bytes);
+      var size = e.bytes.length;
+
+      var lh = new Uint8Array(30 + nameBytes.length);
+      var ldv = new DataView(lh.buffer);
+      ldv.setUint32(0, 0x04034B50, true);
+      ldv.setUint16(4, 20, true);
+      ldv.setUint16(6, 0x0800, true);
+      ldv.setUint16(8, 0, true);
+      ldv.setUint16(10, dosTime, true);
+      ldv.setUint16(12, dosDate, true);
+      ldv.setUint32(14, crc, true);
+      ldv.setUint32(18, size, true);
+      ldv.setUint32(22, size, true);
+      ldv.setUint16(26, nameBytes.length, true);
+      ldv.setUint16(28, 0, true);
+      lh.set(nameBytes, 30);
+      locals.push(lh, e.bytes);
+
+      var ch = new Uint8Array(46 + nameBytes.length);
+      var cdv = new DataView(ch.buffer);
+      cdv.setUint32(0, 0x02014B50, true);
+      cdv.setUint16(4, 20, true);
+      cdv.setUint16(6, 20, true);
+      cdv.setUint16(8, 0x0800, true);
+      cdv.setUint16(10, 0, true);
+      cdv.setUint16(12, dosTime, true);
+      cdv.setUint16(14, dosDate, true);
+      cdv.setUint32(16, crc, true);
+      cdv.setUint32(20, size, true);
+      cdv.setUint32(24, size, true);
+      cdv.setUint16(28, nameBytes.length, true);
+      cdv.setUint16(30, 0, true);
+      cdv.setUint16(32, 0, true);
+      cdv.setUint16(34, 0, true);
+      cdv.setUint16(36, 0, true);
+      cdv.setUint32(38, 0, true);
+      cdv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      centrals.push(ch);
+
+      offset += lh.length + size;
+    }
+
+    var cdSize = 0;
+    for (var j = 0; j < centrals.length; j++) cdSize += centrals[j].length;
+    var eocd = new Uint8Array(22);
+    var edv = new DataView(eocd.buffer);
+    edv.setUint32(0, 0x06054B50, true);
+    edv.setUint16(4, 0, true);
+    edv.setUint16(6, 0, true);
+    edv.setUint16(8, entries.length, true);
+    edv.setUint16(10, entries.length, true);
+    edv.setUint32(12, cdSize, true);
+    edv.setUint32(16, offset, true);
+    edv.setUint16(20, 0, true);
+
+    return new Blob(locals.concat(centrals, [eocd]), { type: 'application/zip' });
+  }
+
+  // =========================================================================
+  // 2. EXACT PHOTOBOOTH4U BUILT-IN LAYOUT HYPOTHESES + CV SLOT DETECTOR
+  // =========================================================================
+
+  var SHEET_ROWS = {
+    grid4: [[1, 2], [1, 2]],
+    hero: [[1.55, 1], [1, 3]],
+    solo: [[1, 1]],
+    duo: [[1, 1], [1, 1]],
+    trio: [[1, 1], [1, 1], [1, 1]],
+    feature: [[1.2, 1], [1, 2]],
+    film6: [[1, 2], [1, 2], [1, 2]]
+  };
+
+  function makeSheetSlots(key, W, contentH, yOff, padRatio, minPadBase) {
+    var rows = SHEET_ROWS[key];
+    var m = W * 0.05, g = W * 0.025;
+    var iw = W - m * 2, ih = contentH - m - m * 0.5;
+    var totalWeight = rows.reduce(function (a, r) { return a + r[0]; }, 0);
+    var rowsH = ih - g * (rows.length - 1);
+    var k = W / 1200;
+    var cells = [];
+    var y = yOff + m;
+    for (var ri = 0; ri < rows.length; ri++) {
+      var weight = rows[ri][0], cols = rows[ri][1];
+      var rh = rowsH * weight / totalWeight;
+      var cw = (iw - g * (cols - 1)) / cols;
+      for (var c = 0; c < cols; c++) {
+        var cx = m + c * (cw + g);
+        var pad = padRatio > 0 ? Math.max((minPadBase || 6) * k, Math.min(cw, rh) * padRatio) : (padRatio === 0 ? 0 : Math.max(2, Math.round(Math.min(cw, rh) * 0.014)));
+        cells.push({ x: cx + pad, y: y + pad, w: cw - 2 * pad, h: rh - 2 * pad });
+      }
+      y += rh + g;
+    }
+    return cells;
+  }
+
+  function makeLandscapeSlots(key, W, H, padMode) {
+    var m = H * 0.035, g = H * 0.025, iw = W - 2 * m, ih = H - 2 * m;
+    var raw = [];
+    if (key === 'land2' || key === 'land2t') {
+      var nameH = ih * 0.2, picH = ih - g - nameH, pw2 = (iw - g) / 2, py = key === 'land2' ? m : m + nameH + g;
+      raw = [{ x: m, y: py, w: pw2, h: picH }, { x: m + pw2 + g, y: py, w: pw2, h: picH }];
+    } else if (key === 'land4') {
+      var topH = (ih - g) * 0.55, botH = ih - g - topH, bw = (iw - 2 * g) / 3, lw = (iw - g) * 0.55;
+      raw = [{ x: m, y: m, w: lw, h: topH }];
+      for (var i = 0; i < 3; i++) raw.push({ x: m + i * (bw + g), y: m + topH + g, w: bw, h: botH });
+    } else {
+      var cw = (iw - g) / 2, chh = (ih - g) / 2;
+      raw = [{ x: m + cw + g, y: m, w: cw, h: chh }, { x: m, y: m + chh + g, w: cw, h: chh }, { x: m + cw + g, y: m + chh + g, w: cw, h: chh }];
+    }
+    var k = H / 1200;
+    return raw.map(function (c) {
+      var pad = padMode === 'classic' ? Math.max(6 * k, Math.min(c.w, c.h) * 0.03) : (padMode === 'minimal' ? Math.max(2, Math.round(Math.min(c.w, c.h) * 0.014)) : 0);
+      return { x: c.x + pad, y: c.y + pad, w: c.w - 2 * pad, h: c.h - 2 * pad };
+    });
+  }
+
+  function makeClassicStripSlots(W, H, count, baseSize, xOff, subW, yOff) {
+    var k = subW / 600;
+    var size = baseSize * k, margin = 42 * k, gap = 6 * k;
+    var photo = size * 0.9;
+    var out = [];
+    for (var i = 0; i < count; i++) {
+      var cy = yOff + margin + size / 2 + i * (size + gap);
+      out.push({ x: xOff + subW / 2 - photo / 2, y: cy - photo / 2, w: photo, h: photo });
+    }
+    return out;
+  }
+
+  function makeTemplateStripSlots(W, H, count, xOff, subW, bandRatio, styleMode, sprockets, yOff) {
+    var k = subW / 600;
+    var flat = styleMode === 'minimal';
+    var m = sprockets ? subW * 0.095 : (flat ? subW * 0.068 : subW * 0.06);
+    var gap = flat ? (count >= 4 ? subW * 0.024 : subW * 0.03) : subW * 0.035;
+    var topM = flat ? m * 0.85 : m;
+    var contentH = H - H * bandRatio - yOff;
+    var ch = (contentH - topM - m * 0.35 - gap * (count - 1)) / count;
+    var cw = subW - 2 * m;
+    if (ch <= 10 || cw <= 10) return [];
+    var out = [];
+    for (var i = 0; i < count; i++) {
+      var y = yOff + topM + i * (ch + gap);
+      var pad = flat ? 0 : Math.max(6 * k, Math.min(cw, ch) * 0.025);
+      out.push({ x: xOff + m + pad, y: y + pad, w: cw - 2 * pad, h: ch - 2 * pad });
+    }
+    return out;
+  }
+
+  function makeGridPolaroidSlots(W, H, yOff) {
+    var SHOT_ASPECT = 4 / 5;
+    var GRID_MARGIN_R = 0.05, GRID_GAP_R = 0.037;
+    var GRID_FRAME_W = 1 + 0.12 / SHOT_ASPECT;
+    var GRID_FRAME_H = 1.2 / SHOT_ASPECT;
+    var m = W * GRID_MARGIN_R, gap = W * GRID_GAP_R;
+    var cellW = (W - m * 2 - gap) / 2;
+    var contentH = Math.round(W * GRID_MARGIN_R * 2 + W * GRID_GAP_R + 2 * GRID_FRAME_H * (cellW / GRID_FRAME_W));
+    var cellH = (contentH - m * 2 - gap) / 2;
+    var pw = Math.min(cellW / GRID_FRAME_W, cellH / GRID_FRAME_H);
+    var ph = pw / SHOT_ASPECT;
+    var dy = -0.04 * ph;
+    var xs = [m + cellW / 2, m + cellW * 1.5 + gap];
+    var ys = [yOff + m + cellH / 2, yOff + m + cellH * 1.5 + gap];
+    var out = [];
+    for (var i = 0; i < 4; i++) {
+      out.push({ x: xs[i % 2] - pw / 2, y: ys[Math.floor(i / 2)] + dy - ph / 2, w: pw, h: ph });
+    }
+    return out;
+  }
+
+  function buildLayoutHypotheses(layoutKey, W, H) {
+    var hyps = [];
+    var aspect = W / Math.max(1, H);
+    var isStrip = aspect < 0.45;
+    var isPortrait = W < H && aspect >= 0.45;
+    var isLandscape = W >= H;
+
+    function pushHyp(name, slots) {
+      if (!slots || !slots.length) return;
+      for (var i = 0; i < slots.length; i++) {
+        var s = slots[i];
+        if (s.w < 30 || s.h < 30 || s.x < 0 || s.y < 0 || s.x + s.w > W + 1 || s.y + s.h > H + 1) return;
+      }
+      hyps.push({ name: name, slots: slots });
+    }
+
+    var keys = [];
+    if (layoutKey === 'auto') {
+      if (isStrip) keys = aspect < 0.31 ? ['stripxl', 'strip4', 'strip'] : ['strip', 'strip4'];
+      else if (isLandscape) keys = ['land2', 'land2t', 'land3', 'land4', 'grid'];
+      else if (isPortrait) keys = ['grid', 'grid4', 'hero', 'feature', 'duo', 'trio', 'film6', 'solo', 'strip2up'];
+    } else {
+      keys = [layoutKey];
+    }
+
+    var bandRatios = [0.05, 0.16, 0.216, 0.25];
+    var yOffsets = [0, W * 0.06];
+
+    keys.forEach(function (k) {
+      if (k === 'strip' || k === 'strip4' || k === 'stripxl') {
+        var cnt = k === 'strip' ? 3 : 4;
+        var bSize = k === 'strip' ? 500 : (k === 'strip4' ? 400 : 520);
+        [0, W * 0.06, W * 0.34].forEach(function (yo) {
+          pushHyp(k + ':classic', makeClassicStripSlots(W, H, cnt, bSize, 0, W, yo));
+        });
+        [0.165, 0.175, 0.20, 0.22, 0.25].forEach(function (br) {
+          [0, W * 0.06].forEach(function (yo) {
+            pushHyp(k + ':tpl', makeTemplateStripSlots(W, H, cnt, 0, W, br, 'tpl', false, yo));
+            pushHyp(k + ':min', makeTemplateStripSlots(W, H, cnt, 0, W, br, 'minimal', false, yo));
+            pushHyp(k + ':spr', makeTemplateStripSlots(W, H, cnt, 0, W, br, 'tpl', true, yo));
+          });
+        });
+      } else if (k === 'strip2up') {
+        var hw = W / 2;
+        [3, 4].forEach(function (cnt) {
+          var bSize = cnt === 3 ? 500 : 400;
+          var left = makeClassicStripSlots(hw, H, cnt, bSize, 0, hw, 0);
+          var right = makeClassicStripSlots(hw, H, cnt, bSize, hw, hw, 0);
+          pushHyp('strip2up:' + cnt + 'classic', left.concat(right));
+          [0.17, 0.20].forEach(function (br) {
+            var lt = makeTemplateStripSlots(hw, H, cnt, 0, hw, br, 'tpl', false, 0);
+            var rt = makeTemplateStripSlots(hw, H, cnt, hw, hw, br, 'tpl', false, 0);
+            pushHyp('strip2up:' + cnt + 'tpl', lt.concat(rt));
+          });
+        });
+      } else if (k === 'grid') {
+        if (isLandscape) {
+          // Grid with side custom photo (1500x960+)
+          var sideW = W * 0.44, gw = W - sideW, gh = gw * (960 / 840);
+          var mx = gw * 0.08, my = gh * 0.06, gy = gh * 0.06, gx = gw * 0.045;
+          var topH = gh * 0.52, botH = gh - topH - my * 2 - gy, topW = gw - mx * 2;
+          var sideSlots = [{ x: sideW + mx + topW * 0.05, y: my + topH * 0.06, w: topW * 0.9, h: topH * 0.88 }];
+          var cw = (topW - gx * 2) / 3, cy = my + topH + gy + botH / 2;
+          for (var j = 0; j < 3; j++) {
+            var cx = sideW + mx + cw * (j + 0.5) + gx * j;
+            sideSlots.push({ x: cx - cw * 0.44, y: cy - botH * 0.44, w: cw * 0.88, h: botH * 0.88 });
+          }
+          pushHyp('grid:side', sideSlots);
+        } else {
+          [0, W * 0.06].forEach(function (yo) { pushHyp('grid:polaroid', makeGridPolaroidSlots(W, H, yo)); });
+        }
+      } else if (SHEET_ROWS[k]) {
+        bandRatios.forEach(function (br) {
+          yOffsets.forEach(function (yo) {
+            var ch = H - W * br - yo;
+            if (ch < H * 0.5) return;
+            pushHyp(k + ':classic', makeSheetSlots(k, W, ch, yo, 0.035, 6));
+            pushHyp(k + ':min', makeSheetSlots(k, W, ch, yo, 0, 0));
+          });
+        });
+      } else if (k === 'land2' || k === 'land2t' || k === 'land3' || k === 'land4') {
+        pushHyp(k + ':classic', makeLandscapeSlots(k, W, H, 'classic'));
+        pushHyp(k + ':min', makeLandscapeSlots(k, W, H, 'none'));
+      }
+    });
+
+    return hyps;
+  }
+
+  // Build analysis grid (maxSide <= 520) with luminance & directional gradients
+  function buildAnalysisGrid(bmp) {
+    var W = bmp.width, H = bmp.height;
+    var maxSide = 520;
+    var sc = Math.min(1, maxSide / Math.max(W, H));
+    var aw = Math.max(24, Math.round(W * sc));
+    var ah = Math.max(24, Math.round(H * sc));
+    var cv = document.createElement('canvas');
+    cv.width = aw; cv.height = ah;
+    var ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(bmp, 0, 0, aw, ah);
+    var data = ctx.getImageData(0, 0, aw, ah).data;
+    cv.width = 1; cv.height = 1;
+
+    var n = aw * ah;
+    var lum = new Float32Array(n);
+    var edgeH = new Float32Array(n);
+    var edgeV = new Float32Array(n);
+    for (var i = 0; i < n; i++) {
+      var i4 = i * 4;
+      lum[i] = 0.299 * data[i4] + 0.587 * data[i4 + 1] + 0.114 * data[i4 + 2];
+    }
+    for (var y = 1; y < ah - 1; y++) {
+      var row = y * aw;
+      for (var x = 1; x < aw - 1; x++) {
+        var idx = row + x;
+        var idxU = (idx - aw) * 4, idxD = (idx + aw) * 4;
+        var idxL = (idx - 1) * 4, idxR = (idx + 1) * 4;
+        edgeH[idx] = Math.max(
+          Math.abs(data[idxD] - data[idxU]),
+          Math.abs(data[idxD + 1] - data[idxU + 1]),
+          Math.abs(data[idxD + 2] - data[idxU + 2])
+        );
+        edgeV[idx] = Math.max(
+          Math.abs(data[idxR] - data[idxL]),
+          Math.abs(data[idxR + 1] - data[idxL + 1]),
+          Math.abs(data[idxR + 2] - data[idxL + 2])
+        );
+      }
+    }
+    return { W: W, H: H, aw: aw, ah: ah, scale: aw / W, data: data, lum: lum, edgeH: edgeH, edgeV: edgeV };
+  }
+
+  function scoreBoxOnAnalysis(ag, box) {
+    var x0 = Math.max(2, Math.min(ag.aw - 3, Math.round(box.x * ag.scale)));
+    var y0 = Math.max(2, Math.min(ag.ah - 3, Math.round(box.y * ag.scale)));
+    var x1 = Math.max(x0 + 6, Math.min(ag.aw - 3, Math.round((box.x + box.w) * ag.scale)));
+    var y1 = Math.max(y0 + 6, Math.min(ag.ah - 3, Math.round((box.y + box.h) * ag.scale)));
+    var bw = x1 - x0, bh = y1 - y0;
+    if (bw < 10 || bh < 10) return -999;
+
+    // 1. Edge alignment along all 4 boundaries (within +-1 px)
+    var hSupport = 0, hTot = 0;
+    for (var x = x0 + 2; x <= x1 - 2; x++) {
+      var tBest = Math.max(ag.edgeH[(y0 - 1) * ag.aw + x], ag.edgeH[y0 * ag.aw + x], ag.edgeH[(y0 + 1) * ag.aw + x]);
+      var bBest = Math.max(ag.edgeH[(y1 - 1) * ag.aw + x], ag.edgeH[y1 * ag.aw + x], ag.edgeH[(y1 + 1) * ag.aw + x]);
+      if (tBest > 14) hSupport++;
+      if (bBest > 14) hSupport++;
+      hTot += 2;
+    }
+    var vSupport = 0, vTot = 0;
+    for (var y = y0 + 2; y <= y1 - 2; y++) {
+      var lBest = Math.max(ag.edgeV[y * ag.aw + x0 - 1], ag.edgeV[y * ag.aw + x0], ag.edgeV[y * ag.aw + x0 + 1]);
+      var rBest = Math.max(ag.edgeV[y * ag.aw + x1 - 1], ag.edgeV[y * ag.aw + x1], ag.edgeV[y * ag.aw + x1 + 1]);
+      if (lBest > 14) vSupport++;
+      if (rBest > 14) vSupport++;
+      vTot += 2;
+    }
+    var edgeScore = (hSupport / Math.max(1, hTot) + vSupport / Math.max(1, vTot)) * 0.5;
+
+    // 2. Interior variance & inner-border purity check (penalize flat frame border accidentally inside box!)
+    var sum = 0, sum2 = 0, cnt = 0, texCnt = 0;
+    var ix0 = x0 + Math.max(2, Math.round(bw * 0.08));
+    var ix1 = x1 - Math.max(2, Math.round(bw * 0.08));
+    var iy0 = y0 + Math.max(2, Math.round(bh * 0.08));
+    var iy1 = y1 - Math.max(2, Math.round(bh * 0.08));
+    for (var yy = iy0; yy <= iy1; yy += 2) {
+      var row = yy * ag.aw;
+      for (var xx = ix0; xx <= ix1; xx += 2) {
+        var l = ag.lum[row + xx];
+        sum += l; sum2 += l * l; cnt++;
+        if (ag.edgeH[row + xx] + ag.edgeV[row + xx] > 10) texCnt++;
+      }
+    }
+    var mean = sum / Math.max(1, cnt);
+    var std = Math.sqrt(Math.max(0, sum2 / Math.max(1, cnt) - mean * mean));
+    var texFrac = texCnt / Math.max(1, cnt);
+    if (std < 5 && texFrac < 0.06) return -100;
+
+    // Check inner 2.5% margin ring on all 4 sides: penalize if inner ring looks like flat card margin
+    var ringFlat = 0, ringTot = 0;
+    var rPadY = Math.max(2, Math.round(bh * 0.02));
+    var rPadX = Math.max(2, Math.round(bw * 0.02));
+    for (var rx = x0 + rPadX; rx <= x1 - rPadX; rx += 2) {
+      var idxT = (y0 + rPadY) * ag.aw + rx;
+      var idxB = (y1 - rPadY) * ag.aw + rx;
+      if (ag.edgeH[idxT] + ag.edgeV[idxT] < 4) ringFlat++;
+      if (ag.edgeH[idxB] + ag.edgeV[idxB] < 4) ringFlat++;
+      ringTot += 2;
+    }
+    for (var ry = y0 + rPadY; ry <= y1 - rPadY; ry += 2) {
+      var idxL = ry * ag.aw + (x0 + rPadX);
+      var idxR = ry * ag.aw + (x1 - rPadX);
+      if (ag.edgeH[idxL] + ag.edgeV[idxL] < 4) ringFlat++;
+      if (ag.edgeH[idxR] + ag.edgeV[idxR] < 4) ringFlat++;
+      ringTot += 2;
+    }
+    var innerRingFlat = ringFlat / Math.max(1, ringTot);
+
+    return edgeScore * 2.2 + Math.min(1.0, std / 28) * 0.7 + Math.min(1.0, texFrac * 2.5) * 0.6 - innerRingFlat * 0.9;
+  }
+
+  function scoreHypotheses(ag, hyps) {
+    var best = null;
+    for (var i = 0; i < hyps.length; i++) {
+      var h = hyps[i];
+      var tot = 0, minSlot = 999;
+      for (var j = 0; j < h.slots.length; j++) {
+        var sc = scoreBoxOnAnalysis(ag, h.slots[j]);
+        tot += sc;
+        if (sc < minSlot) minSlot = sc;
+      }
+      var avg = tot / h.slots.length;
+      if (minSlot < -50) continue;
+      var finalScore = avg * 0.7 + minSlot * 0.3;
+      if (!best || finalScore > best.score) best = { name: h.name, slots: h.slots, score: finalScore };
+    }
+    return best;
+  }
+
+  // Estimate dominant border/frame color(s) along the canvas perimeter
+  function sampleBorderPalette(ag) {
+    var aw = ag.aw, ah = ag.ah, d = ag.data;
+    var bins = Object.create(null);
+    function addPx(x, y) {
+      var idx = y * aw + x;
+      if (ag.edgeH[idx] + ag.edgeV[idx] > 18) return;
+      var i4 = idx * 4;
+      var qr = d[i4] >> 4, qg = d[i4 + 1] >> 4, qb = d[i4 + 2] >> 4;
+      var key = (qr << 8) | (qg << 4) | qb;
+      var rec = bins[key] || (bins[key] = { c: 0, r: 0, g: 0, b: 0 });
+      rec.c++; rec.r += d[i4]; rec.g += d[i4 + 1]; rec.b += d[i4 + 2];
+    }
+    for (var x = 1; x < aw - 1; x += 2) {
+      for (var k = 1; k <= 4; k++) { addPx(x, k); addPx(x, ah - 1 - k); }
+    }
+    for (var y = 1; y < ah - 1; y += 2) {
+      for (var k2 = 1; k2 <= 4; k2++) { addPx(k2, y); addPx(aw - 1 - k2, y); }
+    }
+    // Also sample grid points in case outer margin is decorated while Polaroid borders are white
+    for (var gy = 10; gy < ah - 10; gy += Math.max(8, (ah / 24) | 0)) {
+      for (var gx = 10; gx < aw - 10; gx += Math.max(8, (aw / 24) | 0)) addPx(gx, gy);
+    }
+    var arr = Object.keys(bins).map(function (k) {
+      var b = bins[k];
+      return { c: b.c, r: b.r / b.c, g: b.g / b.c, b: b.b / b.c };
+    }).sort(function (a, b) { return b.c - a.c; });
+    return arr.slice(0, 3);
+  }
+
+  // Recursive XY-cut splitter & uniform-border trimmer for connected components
+  function trimUniformEdgesAnalysis(ag, box, pal) {
+    var x0 = box.x0, y0 = box.y0, x1 = box.x1, y1 = box.y1;
+    var aw = ag.aw, d = ag.data;
+
+    function isRowFlatFrame(y, a, b) {
+      var span = Math.max(1, b - a + 1), flat = 0;
+      var r0 = d[(y * aw + a) * 4], g0 = d[(y * aw + a) * 4 + 1], b0 = d[(y * aw + a) * 4 + 2];
+      var matchPal = pal.some(function (p) { return Math.abs(r0 - p.r) + Math.abs(g0 - p.g) + Math.abs(b0 - p.b) < 36; });
+      for (var x = a; x <= b; x++) {
+        var idx = y * aw + x, i4 = idx * 4;
+        var diffStart = Math.abs(d[i4] - r0) + Math.abs(d[i4 + 1] - g0) + Math.abs(d[i4 + 2] - b0);
+        if (ag.edgeV[idx] < 10 && (diffStart < 24 || matchPal && pal.some(function (p) {
+          return Math.abs(d[i4] - p.r) + Math.abs(d[i4 + 1] - p.g) + Math.abs(d[i4 + 2] - p.b) < 32;
+        }))) flat++;
+      }
+      return flat / span > 0.88;
+    }
+
+    function isColFlatFrame(x, a, b) {
+      var span = Math.max(1, b - a + 1), flat = 0;
+      var r0 = d[(a * aw + x) * 4], g0 = d[(a * aw + x) * 4 + 1], b0 = d[(a * aw + x) * 4 + 2];
+      var matchPal = pal.some(function (p) { return Math.abs(r0 - p.r) + Math.abs(g0 - p.g) + Math.abs(b0 - p.b) < 36; });
+      for (var y = a; y <= b; y++) {
+        var idx = y * aw + x, i4 = idx * 4;
+        var diffStart = Math.abs(d[i4] - r0) + Math.abs(d[i4 + 1] - g0) + Math.abs(d[i4 + 2] - b0);
+        if (ag.edgeH[idx] < 10 && (diffStart < 24 || matchPal && pal.some(function (p) {
+          return Math.abs(d[i4] - p.r) + Math.abs(d[i4 + 1] - p.g) + Math.abs(d[i4 + 2] - p.b) < 32;
+        }))) flat++;
+      }
+      return flat / span > 0.88;
+    }
+
+    while (y1 - y0 > 24 && isRowFlatFrame(y0, x0 + 2, x1 - 2)) y0++;
+    while (y1 - y0 > 24 && isRowFlatFrame(y1, x0 + 2, x1 - 2)) y1--;
+    while (x1 - x0 > 24 && isColFlatFrame(x0, y0 + 2, y1 - 2)) x0++;
+    while (x1 - x0 > 24 && isColFlatFrame(x1, y0 + 2, y1 - 2)) x1--;
+    return { x0: x0, y0: y0, x1: x1, y1: y1 };
+  }
+
+  function splitBoxRecursive(ag, box, pal, out, depth) {
+    var b = trimUniformEdgesAnalysis(ag, box, pal);
+    var bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1;
+    if (bw < Math.max(20, ag.aw * 0.11) || bh < Math.max(20, ag.ah * 0.07)) return;
+
+    if (depth < 5) {
+      var localPal = pal.slice();
+      var d = ag.data, aw = ag.aw;
+      if (b.y0 > 2) {
+        var mx = ((b.x0 + b.x1) >> 1), m4 = ((b.y0 - 2) * aw + mx) * 4;
+        localPal.push({ r: d[m4], g: d[m4 + 1], b: d[m4 + 2] });
+      }
+      function matchesPal(i4) {
+        for (var pi = 0; pi < localPal.length; pi++) {
+          var p = localPal[pi];
+          if (Math.abs(d[i4] - p.r) + Math.abs(d[i4 + 1] - p.g) + Math.abs(d[i4 + 2] - p.b) < 34) return true;
+        }
+        return false;
+      }
+
+      // Look for an interior horizontal divider/gutter spanning the box
+      var bestH = -1, bestHScore = 0;
+      var hPad = Math.max(12, Math.round(bh * 0.12));
+      for (var y = b.y0 + hPad; y <= b.y1 - hPad; y++) {
+        var flat = 0, lineEdge = 0, palHit = 0;
+        for (var x = b.x0 + 2; x <= b.x1 - 2; x++) {
+          var idx = y * aw + x;
+          if (ag.edgeV[idx] < 9) flat++;
+          if (ag.edgeH[idx] > 14 || (y > b.y0 + 2 && ag.edgeH[(y - 1) * aw + x] > 14)) lineEdge++;
+          if (matchesPal(idx * 4)) palHit++;
+        }
+        var span = Math.max(1, bw - 4);
+        var fFrac = flat / span, eFrac = lineEdge / span, pFrac = palHit / span;
+        var sc = (fFrac > 0.82 && eFrac > 0.62) ? (fFrac + eFrac) : ((fFrac > 0.88 && pFrac > 0.82) ? (fFrac + pFrac) : 0);
+        if (sc > bestHScore) { bestHScore = sc; bestH = y; }
+      }
+      if (bestH > 0) {
+        splitBoxRecursive(ag, { x0: b.x0, y0: b.y0, x1: b.x1, y1: bestH - 1 }, pal, out, depth + 1);
+        splitBoxRecursive(ag, { x0: b.x0, y0: bestH + 1, x1: b.x1, y1: b.y1 }, pal, out, depth + 1);
+        return;
+      }
+
+      // Look for an interior vertical divider/gutter spanning the box
+      var bestV = -1, bestVScore = 0;
+      var vPad = Math.max(12, Math.round(bw * 0.12));
+      for (var x2 = b.x0 + vPad; x2 <= b.x1 - vPad; x2++) {
+        var flat2 = 0, lineEdge2 = 0, palHit2 = 0;
+        for (var y2 = b.y0 + 2; y2 <= b.y1 - 2; y2++) {
+          var idx2 = y2 * aw + x2;
+          if (ag.edgeH[idx2] < 9) flat2++;
+          if (ag.edgeV[idx2] > 14 || (x2 > b.x0 + 2 && ag.edgeV[y2 * aw + x2 - 1] > 14)) lineEdge2++;
+          if (matchesPal(idx2 * 4)) palHit2++;
+        }
+        var span2 = Math.max(1, bh - 4);
+        var fFrac2 = flat2 / span2, eFrac2 = lineEdge2 / span2, pFrac2 = palHit2 / span2;
+        var sc2 = (fFrac2 > 0.82 && eFrac2 > 0.62) ? (fFrac2 + eFrac2) : ((fFrac2 > 0.88 && pFrac2 > 0.82) ? (fFrac2 + pFrac2) : 0);
+        if (sc2 > bestVScore) { bestVScore = sc2; bestV = x2; }
+      }
+      if (bestV > 0) {
+        splitBoxRecursive(ag, { x0: b.x0, y0: b.y0, x1: bestV - 1, y1: b.y1 }, pal, out, depth + 1);
+        splitBoxRecursive(ag, { x0: bestV + 1, y0: b.y0, x1: b.x1, y1: b.y1 }, pal, out, depth + 1);
+        return;
+      }
+    }
+
+    out.push(b);
+  }
+
+  function detectSlotsByCV(ag) {
+    var aw = ag.aw, ah = ag.ah, d = ag.data, n = aw * ah;
+    var pal = sampleBorderPalette(ag);
+    var primaryBg = pal[0] || { r: 255, g: 255, b: 255 };
+
+    // Activity map: non-background OR photographic texture
+    var act = new Uint8Array(n);
+    for (var i = 0; i < n; i++) {
+      var i4 = i * 4;
+      var diff = Math.abs(d[i4] - primaryBg.r) + Math.abs(d[i4 + 1] - primaryBg.g) + Math.abs(d[i4 + 2] - primaryBg.b);
+      var grad = ag.edgeH[i] + ag.edgeV[i];
+      if (diff > 24 || grad > 14) act[i] = 1;
+    }
+
+    // Light 3x3 closing to bridge smooth skin patches inside photos without bridging 6px+ gutters
+    var dil = new Uint8Array(n);
+    for (var y = 1; y < ah - 1; y++) {
+      var r = y * aw;
+      for (var x = 1; x < aw - 1; x++) {
+        var idx = r + x;
+        if (act[idx] || act[idx - 1] || act[idx + 1] || act[idx - aw] || act[idx + aw]) dil[idx] = 1;
+      }
+    }
+    var closed = new Uint8Array(n);
+    for (var y2 = 1; y2 < ah - 1; y2++) {
+      var r2 = y2 * aw;
+      for (var x2 = 1; x2 < aw - 1; x2++) {
+        var idx2 = r2 + x2;
+        if (dil[idx2] && dil[idx2 - 1] && dil[idx2 + 1] && dil[idx2 - aw] && dil[idx2 + aw]) closed[idx2] = 1;
+      }
+    }
+
+    // Connected components
+    var vis = new Uint8Array(n);
+    var queue = new Int32Array(n);
+    var rawBoxes = [];
+    for (var p = 0; p < n; p++) {
+      if (!closed[p] || vis[p]) continue;
+      var head = 0, tail = 0;
+      queue[tail++] = p;
+      vis[p] = 1;
+      var minX = aw, maxX = 0, minY = ah, maxY = 0, cnt = 0;
+      while (head < tail) {
+        var cur = queue[head++];
+        var cx = cur % aw, cy = (cur / aw) | 0;
+        cnt++;
+        if (cx < minX) minX = cx; if (cx > maxX) maxX = cx;
+        if (cy < minY) minY = cy; if (cy > maxY) maxY = cy;
+        if (cx > 0 && closed[cur - 1] && !vis[cur - 1]) { vis[cur - 1] = 1; queue[tail++] = cur - 1; }
+        if (cx + 1 < aw && closed[cur + 1] && !vis[cur + 1]) { vis[cur + 1] = 1; queue[tail++] = cur + 1; }
+        if (cy > 0 && closed[cur - aw] && !vis[cur - aw]) { vis[cur - aw] = 1; queue[tail++] = cur - aw; }
+        if (cy + 1 < ah && closed[cur + aw] && !vis[cur + aw]) { vis[cur + aw] = 1; queue[tail++] = cur + aw; }
+      }
+      var bw = maxX - minX + 1, bh = maxY - minY + 1;
+      if (cnt < n * 0.014 || bw < aw * 0.11 || bh < ah * 0.07) continue;
+      if (cnt / (bw * bh) < 0.42) continue; // reject sparse text blocks / scattered confetti
+      splitBoxRecursive(ag, { x0: minX, y0: minY, x1: maxX, y1: maxY }, pal, rawBoxes, 0);
+    }
+
+    // Convert to native coordinates and score/filter out thin text caption bands or tiny fragments
+    var inv = 1 / ag.scale;
+    var candidates = [];
+    for (var k = 0; k < rawBoxes.length; k++) {
+      var rb = rawBoxes[k];
+      var rw = rb.x1 - rb.x0 + 1, rh = rb.y1 - rb.y0 + 1;
+      if (rw < aw * 0.12 || rh < ah * 0.075) continue;
+      if (rw / rh > 3.2 || rh / rw > 3.2) continue;
+      if ((rw * rh) / n < 0.018) continue;
+      var nb = { x: rb.x0 * inv, y: rb.y0 * inv, w: rw * inv, h: rh * inv };
+      var sc = scoreBoxOnAnalysis(ag, nb);
+      if (sc > 0.35) candidates.push({ box: nb, score: sc });
+    }
+
+    // Fallback: straight-line edge pair finder when backdrop is super busy (glitter/photo bg)
+    if (!candidates.length) {
+      var hRows = [], vCols = [];
+      for (var ry = 4; ry < ah - 4; ry++) {
+        var rSum = 0;
+        for (var rx = 4; rx < aw - 4; rx++) if (ag.edgeH[ry * aw + rx] > 16) rSum++;
+        if (rSum > aw * 0.22) hRows.push(ry);
+      }
+      for (var cx2 = 4; cx2 < aw - 4; cx2++) {
+        var cSum = 0;
+        for (var cy2 = 4; cy2 < ah - 4; cy2++) if (ag.edgeV[cy2 * aw + cx2] > 16) cSum++;
+        if (cSum > ah * 0.12) vCols.push(cx2);
+      }
+      function clusterCoords(arr) {
+        var res = [];
+        for (var i2 = 0; i2 < arr.length; i2++) {
+          if (!res.length || arr[i2] - res[res.length - 1][1] > 4) res.push([arr[i2], arr[i2]]);
+          else res[res.length - 1][1] = arr[i2];
+        }
+        return res.map(function (p) { return (p[0] + p[1]) * 0.5; });
+      }
+      var ys = clusterCoords(hRows).slice(0, 14);
+      var xs = clusterCoords(vCols).slice(0, 14);
+      for (var yi = 0; yi < ys.length; yi++) {
+        for (var yj = yi + 1; yj < ys.length; yj++) {
+          var h2 = ys[yj] - ys[yi];
+          if (h2 < ah * 0.09 || h2 > ah * 0.94) continue;
+          for (var xi = 0; xi < xs.length; xi++) {
+            for (var xj = xi + 1; xj < xs.length; xj++) {
+              var w2 = xs[xj] - xs[xi];
+              if (w2 < aw * 0.14 || w2 > aw * 0.96) continue;
+              if (w2 / h2 > 2.8 || h2 / w2 > 2.8) continue;
+              var candBox = { x: xs[xi] * inv, y: ys[yi] * inv, w: w2 * inv, h: h2 * inv };
+              var sc2 = scoreBoxOnAnalysis(ag, candBox);
+              if (sc2 > 1.1) candidates.push({ box: candBox, score: sc2 });
+            }
+          }
+        }
+      }
+    }
+
+    // Greedy non-overlapping NMS
+    candidates.sort(function (a, b) { return b.score - a.score; });
+    var picked = [];
+    for (var ci = 0; ci < candidates.length; ci++) {
+      var cb = candidates[ci].box;
+      var overlap = false;
+      for (var pi = 0; pi < picked.length; pi++) {
+        var pb = picked[pi];
+        var ix0 = Math.max(cb.x, pb.x), iy0 = Math.max(cb.y, pb.y);
+        var ix1 = Math.min(cb.x + cb.w, pb.x + pb.w), iy1 = Math.min(cb.y + cb.h, pb.y + pb.h);
+        if (ix1 > ix0 && iy1 > iy0) {
+          var inter = (ix1 - ix0) * (iy1 - iy0);
+          var minArea = Math.min(cb.w * cb.h, pb.w * pb.h);
+          if (inter / Math.max(1, minArea) > 0.18) { overlap = true; break; }
+        }
+      }
+      if (!overlap) picked.push(cb);
+      if (picked.length >= 12) break;
+    }
+
+    // Reading order sort (row-major top-to-bottom, left-to-right)
+    picked.sort(function (a, b) {
+      var rowTol = Math.min(a.h, b.h) * 0.38;
+      if (Math.abs((a.y + a.h * 0.5) - (b.y + b.h * 0.5)) > rowTol) return a.y - b.y;
+      return a.x - b.x;
+    });
+    return picked;
+  }
+
+  // Full-resolution pixel-exact edge snapping so 0 border halo remains
+  function snapBoxFullRes(bmp, box) {
+    var W = bmp.width, H = bmp.height;
+    var bx = Math.max(0, Math.round(box.x));
+    var by = Math.max(0, Math.round(box.y));
+    var bw = Math.max(8, Math.min(W - bx, Math.round(box.w)));
+    var bh = Math.max(8, Math.min(H - by, Math.round(box.h)));
+
+    var scanOut = Math.min(36, Math.round(Math.min(bw, bh) * 0.05));
+    var scanIn = Math.min(160, Math.max(48, Math.round(Math.min(bw, bh) * 0.09)));
+    var cv = document.createElement('canvas');
+    var ctx = cv.getContext('2d', { willReadFrequently: true });
+
+    function lineStatsRow(data, w, rowIdx, a, b) {
+      var sumR = 0, sumG = 0, sumB = 0, cnt = 0;
+      var step = Math.max(1, Math.floor((b - a) / 80));
+      var valsR = [], valsG = [], valsB = [];
+      for (var x = a; x < b; x += step) {
+        var i4 = (rowIdx * w + x) * 4;
+        var r = data[i4], g = data[i4 + 1], bl = data[i4 + 2];
+        sumR += r; sumG += g; sumB += bl;
+        valsR.push(r); valsG.push(g); valsB.push(bl);
+        cnt++;
+      }
+      if (!cnt) return { mr: 0, mg: 0, mb: 0, spread: 999 };
+      var mr = sumR / cnt, mg = sumG / cnt, mb = sumB / cnt, dev = 0;
+      for (var k = 0; k < cnt; k++) {
+        dev += Math.abs(valsR[k] - mr) + Math.abs(valsG[k] - mg) + Math.abs(valsB[k] - mb);
+      }
+      return { mr: mr, mg: mg, mb: mb, spread: dev / cnt };
+    }
+
+    function colorDist(a, b) {
+      return Math.abs(a.mr - b.mr) + Math.abs(a.mg - b.mg) + Math.abs(a.mb - b.mb);
+    }
+
+    function findEdgeRow(sy, sh, fromTop) {
+      if (sh < 6) return fromTop ? by : (by + bh);
+      var sx = Math.max(0, bx + Math.round(bw * 0.12));
+      var sw = Math.max(4, Math.round(bw * 0.76));
+      cv.width = sw; cv.height = sh;
+      ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+      var d = ctx.getImageData(0, 0, sw, sh).data;
+      var stats = new Array(sh);
+      for (var r = 0; r < sh; r++) stats[r] = lineStatsRow(d, sw, r, 0, sw);
+
+      var origLocal = fromTop ? (by - sy) : (by + bh - sy);
+      var refIdx = fromTop ? Math.max(0, origLocal - Math.min(6, origLocal)) : Math.min(sh - 1, origLocal + Math.min(6, sh - 1 - origLocal));
+      var outerRef = stats[refIdx];
+      if (outerRef.spread < 8) {
+        if (fromTop) {
+          var i = refIdx;
+          while (i < sh - 2 && stats[i].spread < 9 && colorDist(stats[i], outerRef) < 20) i++;
+          if (i > refIdx && i < sh - 2) return sy + i;
+        } else {
+          var j = refIdx;
+          while (j > 1 && stats[j].spread < 9 && colorDist(stats[j], outerRef) < 20) j--;
+          if (j < refIdx && j > 1) return sy + j + 1;
+        }
+      }
+      // Fallback: snap to sharpest jump near original edge (within +-14 px)
+      var bestR = origLocal, bestJump = 16;
+      var lo = Math.max(1, origLocal - 14), hi = Math.min(sh - 2, origLocal + 14);
+      for (var k = lo; k <= hi; k++) {
+        var jmp = colorDist(stats[k], stats[k - 1]);
+        if (jmp > bestJump) { bestJump = jmp; bestR = k; }
+      }
+      return sy + bestR;
+    }
+
+    function findEdgeCol(sx, sw, fromLeft) {
+      if (sw < 6) return fromLeft ? bx : (bx + bw);
+      var sy = Math.max(0, by + Math.round(bh * 0.12));
+      var sh = Math.max(4, Math.round(bh * 0.76));
+      cv.width = sw; cv.height = sh;
+      ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+      var d = ctx.getImageData(0, 0, sw, sh).data;
+      var stats = new Array(sw);
+      var step = Math.max(1, Math.floor(sh / 80));
+      for (var c = 0; c < sw; c++) {
+        var sr = 0, sg = 0, sb = 0, cnt = 0, vr = [], vg = [], vb = [];
+        for (var y = 0; y < sh; y += step) {
+          var i4 = (y * sw + c) * 4;
+          sr += d[i4]; sg += d[i4 + 1]; sb += d[i4 + 2];
+          vr.push(d[i4]); vg.push(d[i4 + 1]); vb.push(d[i4 + 2]);
+          cnt++;
+        }
+        var mr = sr / cnt, mg = sg / cnt, mb = sb / cnt, dev = 0;
+        for (var k = 0; k < cnt; k++) dev += Math.abs(vr[k] - mr) + Math.abs(vg[k] - mg) + Math.abs(vb[k] - mb);
+        stats[c] = { mr: mr, mg: mg, mb: mb, spread: dev / cnt };
+      }
+
+      var origLocal = fromLeft ? (bx - sx) : (bx + bw - sx);
+      var refIdx = fromLeft ? Math.max(0, origLocal - Math.min(6, origLocal)) : Math.min(sw - 1, origLocal + Math.min(6, sw - 1 - origLocal));
+      var outerRef = stats[refIdx];
+      if (outerRef.spread < 8) {
+        if (fromLeft) {
+          var i = refIdx;
+          while (i < sw - 2 && stats[i].spread < 9 && colorDist(stats[i], outerRef) < 20) i++;
+          if (i > refIdx && i < sw - 2) return sx + i;
+        } else {
+          var j = refIdx;
+          while (j > 1 && stats[j].spread < 9 && colorDist(stats[j], outerRef) < 20) j--;
+          if (j < refIdx && j > 1) return sx + j + 1;
+        }
+      }
+      var bestC = origLocal, bestJump = 16;
+      var lo = Math.max(1, origLocal - 14), hi = Math.min(sw - 2, origLocal + 14);
+      for (var k2 = lo; k2 <= hi; k2++) {
+        var jmp = colorDist(stats[k2], stats[k2 - 1]);
+        if (jmp > bestJump) { bestJump = jmp; bestC = k2; }
+      }
+      return sx + bestC;
+    }
+
+    var tSy = Math.max(0, by - scanOut), tEy = Math.min(H, by + scanIn);
+    var bSy = Math.max(0, by + bh - scanIn), bEy = Math.min(H, by + bh + scanOut);
+    var lSx = Math.max(0, bx - scanOut), lEx = Math.min(W, bx + scanIn);
+    var rSx = Math.max(0, bx + bw - scanIn), rEx = Math.min(W, bx + bw + scanOut);
+
+    var ny0 = findEdgeRow(tSy, tEy - tSy, true);
+    var ny1 = findEdgeRow(bSy, bEy - bSy, false);
+    var nx0 = findEdgeCol(lSx, lEx - lSx, true);
+    var nx1 = findEdgeCol(rSx, rEx - rSx, false);
+    cv.width = 1; cv.height = 1;
+
+    if (nx1 - nx0 < 16 || ny1 - ny0 < 16) return { x: bx, y: by, w: bw, h: bh };
+    return { x: nx0, y: ny0, w: nx1 - nx0, h: ny1 - ny0 };
+  }
+
+  function markDuplicateSlots(bmp, slots) {
+    if (!slots || slots.length < 2) return;
+    var thumbW = 16, thumbH = 16;
+    var cv = document.createElement('canvas');
+    cv.width = thumbW; cv.height = thumbH;
+    var ctx = cv.getContext('2d', { willReadFrequently: true });
+    var sigs = slots.map(function (s) {
+      ctx.clearRect(0, 0, thumbW, thumbH);
+      ctx.drawImage(bmp, s.x, s.y, s.w, s.h, 0, 0, thumbW, thumbH);
+      var d = ctx.getImageData(0, 0, thumbW, thumbH).data;
+      var v = new Float32Array(thumbW * thumbH);
+      for (var i = 0; i < v.length; i++) {
+        var i4 = i * 4;
+        v[i] = 0.299 * d[i4] + 0.587 * d[i4 + 1] + 0.114 * d[i4 + 2];
+      }
+      return v;
+    });
+    cv.width = 1; cv.height = 1;
+
+    for (var i = 0; i < slots.length; i++) {
+      slots[i].isDup = false;
+      slots[i].dupOf = -1;
+    }
+    for (var a = 0; a < slots.length; a++) {
+      if (slots[a].isDup) continue;
+      var arA = slots[a].w / Math.max(1, slots[a].h);
+      for (var b = a + 1; b < slots.length; b++) {
+        if (slots[b].isDup) continue;
+        var arB = slots[b].w / Math.max(1, slots[b].h);
+        if (Math.abs(arA - arB) / Math.max(arA, arB) > 0.12) continue;
+        var diff = 0;
+        for (var k = 0; k < sigs[a].length; k++) diff += Math.abs(sigs[a][k] - sigs[b][k]);
+        if (diff / sigs[a].length < 7.5) {
+          slots[b].isDup = true;
+          slots[b].dupOf = a;
+        }
+      }
+    }
+  }
+
+  function detectMasterSlots(bmp, layoutSel, snapOn, meta) {
+    var W = bmp.width, H = bmp.height;
+    var ag = buildAnalysisGrid(bmp);
+    var mode = layoutSel || 'auto';
+    var chosen = null;
+
+    if (mode === 'auto') {
+      var hint = (meta && meta.layoutHint) || '';
+      if (hint && hint !== 'myframe' && hint !== 'framesheet' && hint !== 'pm') {
+        var hHyps = buildLayoutHypotheses(hint, W, H);
+        var hBest = scoreHypotheses(ag, hHyps);
+        if (hBest && hBest.score > 1.2) chosen = hBest.slots;
+      }
+      if (!chosen) {
+        var cvBoxes = detectSlotsByCV(ag);
+        var hyps = buildLayoutHypotheses('auto', W, H);
+        var gBest = scoreHypotheses(ag, hyps);
+        if (hint === 'myframe' || hint === 'framesheet' || hint === 'pm') {
+          chosen = cvBoxes.length ? cvBoxes : (gBest ? gBest.slots : []);
+        } else if (gBest && gBest.score > 1.45 && (!cvBoxes.length || cvBoxes.length === gBest.slots.length)) {
+          chosen = gBest.slots;
+        } else if (cvBoxes.length) {
+          chosen = cvBoxes;
+        } else if (gBest) {
+          chosen = gBest.slots;
+        }
+      }
+    } else if (mode === 'cv') {
+      chosen = detectSlotsByCV(ag);
+    } else {
+      var hyps2 = buildLayoutHypotheses(mode, W, H);
+      var best2 = scoreHypotheses(ag, hyps2);
+      chosen = best2 ? best2.slots : (hyps2[0] ? hyps2[0].slots : []);
+    }
+
+    if (!chosen || !chosen.length) {
+      chosen = [{ x: Math.round(W * 0.05), y: Math.round(H * 0.05), w: Math.round(W * 0.9), h: Math.round(H * 0.9) }];
+    }
+
+    var finalSlots = chosen.map(function (b) {
+      var snapped = snapOn ? snapBoxFullRes(bmp, b) : {
+        x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h)
+      };
+      return {
+        nx: snapped.x / W,
+        ny: snapped.y / H,
+        nw: snapped.w / W,
+        nh: snapped.h / H,
+        rot: 0,
+        skip: false,
+        isDup: false,
+        dupOf: -1
+      };
+    });
+
+    var pxBoxes = finalSlots.map(function (s) {
+      return { x: Math.round(s.nx * W), y: Math.round(s.ny * H), w: Math.round(s.nw * W), h: Math.round(s.nh * H) };
+    });
+    markDuplicateSlots(bmp, pxBoxes);
+    for (var i = 0; i < finalSlots.length; i++) {
+      finalSlots[i].isDup = pxBoxes[i].isDup;
+      finalSlots[i].dupOf = pxBoxes[i].dupOf;
+    }
+    return finalSlots;
+  }
+
+  // =========================================================================
+  // 3. ORANGE DATE STAMP DETECTION & PATCHMATCH TEXTURE INPAINTING
+  //    (Same geometry & multi-scale PatchMatch engine as /remove-date/)
+  // =========================================================================
+
+  function stampRoiFor(w, h) {
+    var fs = Math.max(14, Math.round(Math.min(w, h) * 0.04));
+    var x0 = Math.max(0, Math.floor(w - fs * 7.5));
+    var x1 = Math.min(w, Math.ceil(w - fs * 0.25));
+    var y0 = Math.max(0, Math.floor(h - fs * 2.25));
+    var y1 = Math.min(h, Math.ceil(h - fs * 0.10));
+    var cx0 = Math.max(x0, Math.floor(w - fs * 7.0));
+    var cx1 = Math.min(x1, Math.ceil(w - fs * 0.60));
+    var cy0 = Math.max(y0, Math.floor(h - fs * 1.92));
+    var cy1 = Math.min(y1, Math.ceil(h - fs * 0.42));
+    var pad = Math.max(40, Math.round(fs * 1.45));
+    var wx0 = Math.max(0, x0 - pad);
+    var wy0 = Math.max(0, y0 - pad);
+    var wx1 = Math.min(w, x1 + Math.round(fs * 0.45));
+    var wy1 = Math.min(h, y1 + Math.round(fs * 0.30));
+    return {
+      fs: fs,
+      roi: { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) },
+      charBox: { x0: cx0, y0: cy0, x1: cx1, y1: cy1 },
+      work: { x: wx0, y: wy0, w: Math.max(1, wx1 - wx0), h: Math.max(1, wy1 - wy0) }
+    };
+  }
+
+  function rgbToHueSatVal(r, g, b) {
+    var rf = r / 255, gf = g / 255, bf = b / 255;
+    var max = rf > gf ? (rf > bf ? rf : bf) : (gf > bf ? gf : bf);
+    var min = rf < gf ? (rf < bf ? rf : bf) : (gf < bf ? gf : bf);
+    var d = max - min, h = 0;
+    if (d > 1e-5) {
+      if (max === rf) h = 60 * (((gf - bf) / d) % 6);
+      else if (max === gf) h = 60 * ((bf - rf) / d + 2);
+      else h = 60 * ((rf - gf) / d + 4);
+      if (h < 0) h += 360;
+    }
+    return [h, max > 1e-5 ? d / max : 0, max];
+  }
+
+  function boxAverageRGB(rgba, w, h, rad) {
+    var n = w * h, stride = w + 1;
+    var ir = new Float64Array(stride * (h + 1));
+    var ig = new Float64Array(stride * (h + 1));
+    var ib = new Float64Array(stride * (h + 1));
+    for (var y = 0; y < h; y++) {
+      var sr = 0, sg = 0, sb = 0, rowOut = (y + 1) * stride, rowPrev = y * stride, rowIn = y * w * 4;
+      for (var x = 0; x < w; x++) {
+        var idx = rowIn + x * 4;
+        sr += rgba[idx]; sg += rgba[idx + 1]; sb += rgba[idx + 2];
+        ir[rowOut + x + 1] = ir[rowPrev + x + 1] + sr;
+        ig[rowOut + x + 1] = ig[rowPrev + x + 1] + sg;
+        ib[rowOut + x + 1] = ib[rowPrev + x + 1] + sb;
+      }
+    }
+    var out = new Uint8Array(n * 3);
+    for (var y2 = 0; y2 < h; y2++) {
+      var ay0 = Math.max(0, y2 - rad), ay1 = Math.min(h, y2 + rad + 1);
+      for (var x2 = 0; x2 < w; x2++) {
+        var ax0 = Math.max(0, x2 - rad), ax1 = Math.min(w, x2 + rad + 1);
+        var area = (ay1 - ay0) * (ax1 - ax0);
+        var a = ay0 * stride + ax0, b = ay0 * stride + ax1, c = ay1 * stride + ax0, d = ay1 * stride + ax1;
+        var o = (y2 * w + x2) * 3;
+        out[o] = (ir[d] - ir[b] - ir[c] + ir[a]) / area;
+        out[o + 1] = (ig[d] - ig[b] - ig[c] + ig[a]) / area;
+        out[o + 2] = (ib[d] - ib[b] - ib[c] + ib[a]) / area;
+      }
+    }
+    return out;
+  }
+
+  function edt1d(f, n, out) {
+    var v = new Int32Array(n), z = new Float32Array(n + 1), k = 0;
+    v[0] = 0; z[0] = -1e12; z[1] = 1e12;
+    for (var q = 1; q < n; q++) {
+      var s;
+      while (true) {
+        var vk = v[k];
+        s = ((f[q] + q * q) - (f[vk] + vk * vk)) / (2 * q - 2 * vk);
+        if (s <= z[k]) { k--; if (k < 0) { k = 0; break; } } else break;
+      }
+      k++; v[k] = q; z[k] = s; z[k + 1] = 1e12;
+    }
+    k = 0;
+    for (var q2 = 0; q2 < n; q2++) {
+      while (z[k + 1] < q2) k++;
+      var dx = q2 - v[k];
+      out[q2] = dx * dx + f[v[k]];
+    }
+  }
+
+  function distanceFromMask(mask, w, h) {
+    var INF = 1e9, tmp = new Float32Array(w * h), dist = new Float32Array(w * h);
+    var colIn = new Float32Array(h), colOut = new Float32Array(h);
+    for (var x = 0; x < w; x++) {
+      for (var y = 0; y < h; y++) colIn[y] = mask[y * w + x] ? 0 : INF;
+      edt1d(colIn, h, colOut);
+      for (var y2 = 0; y2 < h; y2++) tmp[y2 * w + x] = colOut[y2];
+    }
+    var rowIn = new Float32Array(w), rowOut = new Float32Array(w);
+    for (var y3 = 0; y3 < h; y3++) {
+      var off = y3 * w;
+      for (var x2 = 0; x2 < w; x2++) rowIn[x2] = tmp[off + x2];
+      edt1d(rowIn, w, rowOut);
+      for (var x3 = 0; x3 < w; x3++) dist[off + x3] = Math.sqrt(rowOut[x3]);
+    }
+    return dist;
+  }
+
+  function fillSmallMaskHoles(mask, w, h, maxHoleArea) {
+    var visited = new Uint8Array(w * h), queue = new Int32Array(w * h), comp = new Int32Array(w * h);
+    for (var i = 0; i < w * h; i++) {
+      if (mask[i] || visited[i]) continue;
+      var head = 0, tail = 0, cLen = 0, touchesBorder = false;
+      queue[tail++] = i; visited[i] = 1;
+      while (head < tail) {
+        var p = queue[head++];
+        comp[cLen++] = p;
+        var px = p % w, py = (p / w) | 0;
+        if (px === 0 || py === 0 || px === w - 1 || py === h - 1) touchesBorder = true;
+        if (px > 0 && !mask[p - 1] && !visited[p - 1]) { visited[p - 1] = 1; queue[tail++] = p - 1; }
+        if (px + 1 < w && !mask[p + 1] && !visited[p + 1]) { visited[p + 1] = 1; queue[tail++] = p + 1; }
+        if (py > 0 && !mask[p - w] && !visited[p - w]) { visited[p - w] = 1; queue[tail++] = p - w; }
+        if (py + 1 < h && !mask[p + w] && !visited[p + w]) { visited[p + w] = 1; queue[tail++] = p + w; }
+      }
+      if (!touchesBorder && cLen <= maxHoleArea) {
+        for (var k = 0; k < cLen; k++) mask[comp[k]] = 1;
+      }
+    }
+  }
+
+  function detectDateStampMask(workData, workW, workH, geom) {
+    var fs = geom.fs;
+    var cx0 = Math.max(0, geom.charBox.x0 - geom.work.x);
+    var cy0 = Math.max(0, geom.charBox.y0 - geom.work.y);
+    var cx1 = Math.min(workW, geom.charBox.x1 - geom.work.x);
+    var cy1 = Math.min(workH, geom.charBox.y1 - geom.work.y);
+    var rx0 = Math.max(0, geom.roi.x - geom.work.x);
+    var ry0 = Math.max(0, geom.roi.y - geom.work.y);
+    var rx1 = Math.min(workW, geom.roi.x + geom.roi.w - geom.work.x);
+    var ry1 = Math.min(workH, geom.roi.y + geom.roi.h - geom.work.y);
+
+    var bg = boxAverageRGB(workData, workW, workH, Math.max(8, Math.round(fs * 0.65)));
+    var core = new Uint8Array(workW * workH);
+    var coreCount = 0;
+    for (var y = cy0; y < cy1; y++) {
+      for (var x = cx0; x < cx1; x++) {
+        var idx = y * workW + x, p4 = idx * 4, p3 = idx * 3;
+        var r = workData[p4], g = workData[p4 + 1], b = workData[p4 + 2];
+        var hsv = rgbToHueSatVal(r, g, b);
+        var hue = hsv[0], sat = hsv[1], val = hsv[2];
+        var warmExcess = (r - b) + 0.35 * (g - b);
+        var bgDiff = (r - bg[p3]) - 0.6 * (b - bg[p3 + 2]);
+        var isOrange = hue >= 10 && hue <= 48 && sat >= 0.35 && val >= 0.42 && r >= g - 6 && g >= b + 14 && (warmExcess >= 50 || bgDiff >= 26);
+        if (isOrange) { core[idx] = 1; coreCount++; }
+      }
+    }
+
+    var minCorePx = Math.max(24, Math.round(fs * fs * 0.22));
+    if (coreCount < minCorePx) return { detected: false, mask: new Uint8Array(workW * workH) };
+
+    // Require horizontal span consistent with multi-digit "'YY MM DD"
+    var colHit = 0, minX = workW, maxX = 0, minY = workH, maxY = 0;
+    for (var x2 = cx0; x2 < cx1; x2++) {
+      var colOn = false;
+      for (var y2 = cy0; y2 < cy1; y2++) {
+        if (core[y2 * workW + x2]) {
+          colOn = true;
+          if (x2 < minX) minX = x2; if (x2 > maxX) maxX = x2;
+          if (y2 < minY) minY = y2; if (y2 > maxY) maxY = y2;
+        }
+      }
+      if (colOn) colHit++;
+    }
+    if (colHit < fs * 1.4 || (maxX - minX) < fs * 2.2) {
+      return { detected: false, mask: new Uint8Array(workW * workH) };
+    }
+
+    var mask = new Uint8Array(workW * workH);
+    var distCore = distanceFromMask(core, workW, workH);
+    var glowRad = Math.max(3, fs * 0.34);
+    for (var y3 = ry0; y3 < ry1; y3++) {
+      for (var x3 = rx0; x3 < rx1; x3++) {
+        var idx3 = y3 * workW + x3;
+        if (core[idx3]) { mask[idx3] = 1; continue; }
+        var d3 = distCore[idx3];
+        if (d3 > glowRad) continue;
+        var p4_3 = idx3 * 4, p3_3 = idx3 * 3;
+        var r3 = workData[p4_3], g3 = workData[p4_3 + 1], b3 = workData[p4_3 + 2];
+        var hsv3 = rgbToHueSatVal(r3, g3, b3);
+        var warmDelta = (r3 - bg[p3_3]) - 0.55 * (b3 - bg[p3_3 + 2]);
+        if (d3 <= Math.max(1.5, fs * 0.06)) mask[idx3] = 1;
+        else if (hsv3[0] >= 6 && hsv3[0] <= 54 && hsv3[1] >= 0.16 && r3 >= b3 + 8 && (warmDelta >= 12 || hsv3[1] >= 0.34)) mask[idx3] = 1;
+      }
+    }
+
+    fillSmallMaskHoles(mask, workW, workH, Math.max(16, Math.round(fs * fs * 0.30)));
+    var distMask = distanceFromMask(mask, workW, workH);
+    var dilatePx = Math.max(2, fs * 0.10);
+    for (var i2 = 0; i2 < workW * workH; i2++) if (distMask[i2] <= dilatePx) mask[i2] = 1;
+    return { detected: true, mask: mask };
+  }
+
+  function downsample2x(rgb, mask, w, h) {
+    var nw = Math.max(4, (w + 1) >> 1), nh = Math.max(4, (h + 1) >> 1);
+    var nrgb = new Float32Array(nw * nh * 3), nmask = new Uint8Array(nw * nh);
+    for (var y = 0; y < nh; y++) {
+      for (var x = 0; x < nw; x++) {
+        var rSum = 0, gSum = 0, bSum = 0, kCnt = 0, mCnt = 0, tCnt = 0;
+        for (var dy = 0; dy < 2; dy++) {
+          var sy = y * 2 + dy; if (sy >= h) continue;
+          for (var dx = 0; dx < 2; dx++) {
+            var sx = x * 2 + dx; if (sx >= w) continue;
+            var si = sy * w + sx, s3 = si * 3;
+            tCnt++;
+            if (mask[si]) mCnt++;
+            else { rSum += rgb[s3]; gSum += rgb[s3 + 1]; bSum += rgb[s3 + 2]; kCnt++; }
+          }
+        }
+        var di = y * nw + x, d3 = di * 3;
+        if (kCnt > 0) {
+          nrgb[d3] = rSum / kCnt; nrgb[d3 + 1] = gSum / kCnt; nrgb[d3 + 2] = bSum / kCnt;
+          nmask[di] = 0;
+        } else {
+          var fallback = (Math.min(h - 1, y * 2) * w + Math.min(w - 1, x * 2)) * 3;
+          nrgb[d3] = rgb[fallback]; nrgb[d3 + 1] = rgb[fallback + 1]; nrgb[d3 + 2] = rgb[fallback + 2];
+          nmask[di] = tCnt > 0 && mCnt > 0 ? 1 : 0;
+        }
+      }
+    }
+    return { rgb: nrgb, mask: nmask, w: nw, h: nh };
+  }
+
+  function upsampleIntoMask(cRgb, cw, ch, fRgb, fMask, fw, fh) {
+    for (var y = 0; y < fh; y++) {
+      var fy = Math.min(ch - 1, y * 0.5), y0 = fy | 0, y1 = Math.min(ch - 1, y0 + 1), wy = fy - y0;
+      for (var x = 0; x < fw; x++) {
+        var fi = y * fw + x;
+        if (!fMask[fi]) continue;
+        var fx = Math.min(cw - 1, x * 0.5), x0 = fx | 0, x1 = Math.min(cw - 1, x0 + 1), wx = fx - x0;
+        var i00 = (y0 * cw + x0) * 3, i10 = (y0 * cw + x1) * 3, i01 = (y1 * cw + x0) * 3, i11 = (y1 * cw + x1) * 3;
+        var w00 = (1 - wx) * (1 - wy), w10 = wx * (1 - wy), w01 = (1 - wx) * wy, w11 = wx * wy;
+        var f3 = fi * 3;
+        fRgb[f3] = cRgb[i00] * w00 + cRgb[i10] * w10 + cRgb[i01] * w01 + cRgb[i11] * w11;
+        fRgb[f3 + 1] = cRgb[i00 + 1] * w00 + cRgb[i10 + 1] * w10 + cRgb[i01 + 1] * w01 + cRgb[i11 + 1] * w11;
+        fRgb[f3 + 2] = cRgb[i00 + 2] * w00 + cRgb[i10 + 2] * w10 + cRgb[i01 + 2] * w01 + cRgb[i11 + 2] * w11;
+      }
+    }
+  }
+
+  function harmonicRelax(rgb, mask, w, h, passes) {
+    var list = [];
+    for (var i = 0; i < w * h; i++) if (mask[i]) list.push(i);
+    if (!list.length) return;
+    var omega = 1.65;
+    for (var pass = 0; pass < passes; pass++) {
+      var rev = (pass & 1) === 1;
+      for (var k = 0; k < list.length; k++) {
+        var idx = list[rev ? (list.length - 1 - k) : k];
+        var x = idx % w, y = (idx / w) | 0;
+        var tr = 0, tg = 0, tb = 0, wsum = 0;
+        if (x > 0) { var l3 = (idx - 1) * 3; tr += rgb[l3]; tg += rgb[l3 + 1]; tb += rgb[l3 + 2]; wsum++; }
+        if (x + 1 < w) { var r3 = (idx + 1) * 3; tr += rgb[r3]; tg += rgb[r3 + 1]; tb += rgb[r3 + 2]; wsum++; }
+        if (y > 0) { var u3 = (idx - w) * 3; tr += rgb[u3]; tg += rgb[u3 + 1]; tb += rgb[u3 + 2]; wsum++; }
+        if (y + 1 < h) { var d3 = (idx + w) * 3; tr += rgb[d3]; tg += rgb[d3 + 1]; tb += rgb[d3 + 2]; wsum++; }
+        if (!wsum) continue;
+        var o3 = idx * 3;
+        rgb[o3] += omega * (tr / wsum - rgb[o3]);
+        rgb[o3 + 1] += omega * (tg / wsum - rgb[o3 + 1]);
+        rgb[o3 + 2] += omega * (tb / wsum - rgb[o3 + 2]);
+      }
+    }
+  }
+
+  function multiGridHarmonicFill(rgb, mask, w, h) {
+    var pyr = [{ rgb: rgb, mask: mask, w: w, h: h }];
+    while (pyr[pyr.length - 1].w > 24 && pyr[pyr.length - 1].h > 24 && pyr.length < 5) {
+      var prev = pyr[pyr.length - 1];
+      var anyM = false;
+      for (var i = 0; i < prev.mask.length; i++) { if (prev.mask[i]) { anyM = true; break; } }
+      if (!anyM) break;
+      pyr.push(downsample2x(prev.rgb, prev.mask, prev.w, prev.h));
+    }
+    var top = pyr[pyr.length - 1];
+    harmonicRelax(top.rgb, top.mask, top.w, top.h, 40);
+    for (var lv = pyr.length - 2; lv >= 0; lv--) {
+      var cur = pyr[lv], coarse = pyr[lv + 1];
+      upsampleIntoMask(coarse.rgb, coarse.w, coarse.h, cur.rgb, cur.mask, cur.w, cur.h);
+      harmonicRelax(cur.rgb, cur.mask, cur.w, cur.h, lv === 0 ? 18 : 26);
+    }
+    return pyr;
+  }
+
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function patchMatchLevel(rgb, mask, w, h, patchRad, iterations, emPasses, prevNnf, maxSearchCap) {
+    var pr = patchRad, step = pr >= 4 ? 2 : 1;
+    var validSrc = new Uint8Array(w * h), validList = [];
+    var ms = new Int32Array((w + 1) * (h + 1)), st = w + 1;
+    for (var y = 0; y < h; y++) {
+      var rowSum = 0;
+      for (var x = 0; x < w; x++) {
+        rowSum += mask[y * w + x] ? 1 : 0;
+        ms[(y + 1) * st + x + 1] = ms[y * st + x + 1] + rowSum;
+      }
+    }
+    for (var sy = pr; sy < h - pr; sy++) {
+      for (var sx = pr; sx < w - pr; sx++) {
+        var ax0 = sx - pr, ay0 = sy - pr, ax1 = sx + pr + 1, ay1 = sy + pr + 1;
+        var mCount = ms[ay1 * st + ax1] - ms[ay0 * st + ax1] - ms[ay1 * st + ax0] + ms[ay0 * st + ax0];
+        if (mCount === 0) { validSrc[sy * w + sx] = 1; validList.push(sy * w + sx); }
+      }
+    }
+    if (validList.length < 16) return null;
+
+    var active = new Uint8Array(w * h);
+    var axMin = w, axMax = 0, ayMin = h, ayMax = 0;
+    for (var ty = pr; ty < h - pr; ty++) {
+      for (var tx = pr; tx < w - pr; tx++) {
+        var bx0 = tx - pr, by0 = ty - pr, bx1 = tx + pr + 1, by1 = ty + pr + 1;
+        var mc = ms[by1 * st + bx1] - ms[by0 * st + bx1] - ms[by1 * st + bx0] + ms[by0 * st + bx0];
+        if (mc > 0) {
+          active[ty * w + tx] = 1;
+          if (tx < axMin) axMin = tx; if (tx > axMax) axMax = tx;
+          if (ty < ayMin) ayMin = ty; if (ty > ayMax) ayMax = ty;
+        }
+      }
+    }
+    if (axMax < axMin) return null;
+
+    var rng = mulberry32((w * 73856093) ^ (h * 19349663) ^ (pr * 83492791));
+    var nnx = new Int16Array(w * h), nny = new Int16Array(w * h), nnd = new Float32Array(w * h);
+    nnx.fill(-1);
+
+    var maskWeight = 0.25;
+    function patchCost(tx, ty, sx, sy) {
+      var cost = 0, samples = 0;
+      for (var dy = -pr; dy <= pr; dy += step) {
+        var trOff = (ty + dy) * w, srOff = (sy + dy) * w;
+        for (var dx = -pr; dx <= pr; dx += step) {
+          var ti = trOff + tx + dx, si = srOff + sx + dx, t3 = ti * 3, s3 = si * 3;
+          var dr = rgb[t3] - rgb[s3], dg = rgb[t3 + 1] - rgb[s3 + 1], db = rgb[t3 + 2] - rgb[s3 + 2];
+          var wt = mask[ti] ? maskWeight : 2.0;
+          cost += (dr * dr + dg * dg + db * db) * wt;
+          samples += wt;
+        }
+      }
+      var ddx = tx - sx, ddy = ty - sy;
+      return (cost / samples) + (ddx * ddx + ddy * ddy) * 0.0012;
+    }
+
+    for (var iy = ayMin; iy <= ayMax; iy++) {
+      for (var ix = axMin; ix <= axMax; ix++) {
+        var idx = iy * w + ix;
+        if (!active[idx]) continue;
+        var sx0 = -1, sy0 = -1;
+        if (prevNnf) {
+          var px = Math.min(prevNnf.w - 1, ix >> 1), py = Math.min(prevNnf.h - 1, iy >> 1);
+          var pi = py * prevNnf.w + px;
+          if (prevNnf.nnx[pi] >= 0) {
+            var cx = Math.min(w - pr - 1, Math.max(pr, prevNnf.nnx[pi] * 2 + (ix & 1)));
+            var cy = Math.min(h - pr - 1, Math.max(pr, prevNnf.nny[pi] * 2 + (iy & 1)));
+            if (validSrc[cy * w + cx]) { sx0 = cx; sy0 = cy; }
+          }
+        }
+        if (sx0 < 0) {
+          var pick = validList[(rng() * validList.length) | 0];
+          sx0 = pick % w; sy0 = (pick / w) | 0;
+        }
+        nnx[idx] = sx0; nny[idx] = sy0; nnd[idx] = patchCost(ix, iy, sx0, sy0);
+      }
+    }
+
+    var maxRad = Math.min(maxSearchCap || 9999, Math.max(w, h) * 0.65);
+    var accR = new Float32Array(w * h), accG = new Float32Array(w * h), accB = new Float32Array(w * h), accW = new Float32Array(w * h);
+
+    for (var em = 0; em < emPasses; em++) {
+      maskWeight = prevNnf ? (em === 0 ? 0.75 : 1.0) : (em === 0 ? 0.20 : (em === 1 ? 0.65 : 1.0));
+      for (var ry = ayMin; ry <= ayMax; ry++) {
+        for (var rx = axMin; rx <= axMax; rx++) {
+          var ri = ry * w + rx;
+          if (active[ri]) nnd[ri] = patchCost(rx, ry, nnx[ri], nny[ri]);
+        }
+      }
+      for (var it = 0; it < iterations; it++) {
+        var rev = (it & 1) === 1;
+        var yStart = rev ? ayMax : ayMin, yEnd = rev ? ayMin - 1 : ayMax + 1, yDir = rev ? -1 : 1;
+        var xStart = rev ? axMax : axMin, xEnd = rev ? axMin - 1 : axMax + 1, xDir = rev ? -1 : 1;
+        for (var y2 = yStart; y2 !== yEnd; y2 += yDir) {
+          for (var x2 = xStart; x2 !== xEnd; x2 += xDir) {
+            var p = y2 * w + x2;
+            if (!active[p]) continue;
+            var bestX = nnx[p], bestY = nny[p], bestD = nnd[p];
+            var nx1 = x2 - xDir;
+            if (nx1 >= axMin && nx1 <= axMax) {
+              var np1 = y2 * w + nx1;
+              if (active[np1] && nnx[np1] >= 0) {
+                var cx1 = nnx[np1] + xDir, cy1 = nny[np1];
+                if (cx1 >= pr && cx1 < w - pr && validSrc[cy1 * w + cx1]) {
+                  var d1 = patchCost(x2, y2, cx1, cy1);
+                  if (d1 < bestD) { bestD = d1; bestX = cx1; bestY = cy1; }
+                }
+              }
+            }
+            var ny1 = y2 - yDir;
+            if (ny1 >= ayMin && ny1 <= ayMax) {
+              var np2 = ny1 * w + x2;
+              if (active[np2] && nnx[np2] >= 0) {
+                var cx2 = nnx[np2], cy2 = nny[np2] + yDir;
+                if (cy2 >= pr && cy2 < h - pr && validSrc[cy2 * w + cx2]) {
+                  var d2 = patchCost(x2, y2, cx2, cy2);
+                  if (d2 < bestD) { bestD = d2; bestX = cx2; bestY = cy2; }
+                }
+              }
+            }
+            for (var rad = maxRad; rad >= 2; rad *= 0.5) {
+              var rx2 = Math.round(bestX + (rng() * 2 - 1) * rad);
+              var ry2 = Math.round(bestY + (rng() * 2 - 1) * rad);
+              if (rx2 >= pr && rx2 < w - pr && ry2 >= pr && ry2 < h - pr && validSrc[ry2 * w + rx2]) {
+                var d3 = patchCost(x2, y2, rx2, ry2);
+                if (d3 < bestD) { bestD = d3; bestX = rx2; bestY = ry2; }
+              }
+            }
+            nnx[p] = bestX; nny[p] = bestY; nnd[p] = bestD;
+          }
+        }
+      }
+
+      accR.fill(0); accG.fill(0); accB.fill(0); accW.fill(0);
+      var dSum = 0, dCnt = 0;
+      for (var dy0 = ayMin; dy0 <= ayMax; dy0++) {
+        for (var dx0 = axMin; dx0 <= axMax; dx0++) {
+          var di0 = dy0 * w + dx0;
+          if (active[di0]) { dSum += nnd[di0]; dCnt++; }
+        }
+      }
+      var sigma = Math.max(16, (dCnt ? dSum / dCnt : 120) * 0.45);
+      for (var vy = ayMin; vy <= ayMax; vy++) {
+        for (var vx = axMin; vx <= axMax; vx++) {
+          var vp = vy * w + vx;
+          if (!active[vp]) continue;
+          var sxv = nnx[vp], syv = nny[vp];
+          if (sxv < 0) continue;
+          var wt = Math.exp(-nnd[vp] / sigma) + 1e-5;
+          for (var oy = -pr; oy <= pr; oy++) {
+            var tRow = (vy + oy) * w, sRow = (syv + oy) * w;
+            for (var ox = -pr; ox <= pr; ox++) {
+              var ti = tRow + vx + ox;
+              if (!mask[ti]) continue;
+              var si3 = (sRow + sxv + ox) * 3;
+              accR[ti] += rgb[si3] * wt;
+              accG[ti] += rgb[si3 + 1] * wt;
+              accB[ti] += rgb[si3 + 2] * wt;
+              accW[ti] += wt;
+            }
+          }
+        }
+      }
+      for (var ui = 0; ui < w * h; ui++) {
+        if (mask[ui] && accW[ui] > 0) {
+          var u3 = ui * 3;
+          rgb[u3] = accR[ui] / accW[ui];
+          rgb[u3 + 1] = accG[ui] / accW[ui];
+          rgb[u3 + 2] = accB[ui] / accW[ui];
+        }
+      }
+    }
+    return { nnx: nnx, nny: nny, w: w, h: h };
+  }
+
+  function inpaintROI(origRgba, mask, w, h) {
+    var rgb = new Float32Array(w * h * 3), anyMask = false;
+    for (var i = 0; i < w * h; i++) {
+      if (mask[i]) anyMask = true;
+      rgb[i * 3] = origRgba[i * 4];
+      rgb[i * 3 + 1] = origRgba[i * 4 + 1];
+      rgb[i * 3 + 2] = origRgba[i * 4 + 2];
+    }
+    var out = new Uint8ClampedArray(origRgba);
+    if (!anyMask) return out;
+
+    var pyr = multiGridHarmonicFill(rgb, mask, w, h);
+    var prevNnf = null;
+    for (var lv = pyr.length - 1; lv >= 0; lv--) {
+      var cur = pyr[lv];
+      if (lv < pyr.length - 1) upsampleIntoMask(pyr[lv + 1].rgb, pyr[lv + 1].w, pyr[lv + 1].h, cur.rgb, cur.mask, cur.w, cur.h);
+      var largeFinest = (lv === 0 && cur.w * cur.h > 200000);
+      var pr = lv === 0 ? 4 : 3;
+      var iters = largeFinest ? 2 : (lv === 0 ? 3 : 4);
+      var em = lv === 0 ? 1 : 3;
+      var searchCap = largeFinest ? 24 : (lv === 0 ? 48 : 9999);
+      prevNnf = patchMatchLevel(cur.rgb, cur.mask, cur.w, cur.h, pr, iters, em, prevNnf, searchCap);
+    }
+    rgb = pyr[0].rgb;
+
+    var invMask = new Uint8Array(w * h);
+    for (var k = 0; k < w * h; k++) invMask[k] = mask[k] ? 0 : 1;
+    var depth = distanceFromMask(invMask, w, h);
+    for (var p = 0; p < w * h; p++) {
+      if (!mask[p]) continue;
+      var a = depth[p] >= 2.0 ? 1.0 : Math.min(1.0, (depth[p] - 0.35) / 1.65);
+      if (a < 0.35) a = 0.35;
+      var p3 = p * 3, p4 = p * 4;
+      out[p4] = Math.max(0, Math.min(255, Math.round(origRgba[p4] * (1 - a) + rgb[p3] * a)));
+      out[p4 + 1] = Math.max(0, Math.min(255, Math.round(origRgba[p4 + 1] * (1 - a) + rgb[p3 + 1] * a)));
+      out[p4 + 2] = Math.max(0, Math.min(255, Math.round(origRgba[p4 + 2] * (1 - a) + rgb[p3 + 2] * a)));
+      out[p4 + 3] = origRgba[p4 + 3];
+    }
+    return out;
+  }
+
+  // =========================================================================
+  // 4. LOSSLESS 1:1 CROP, ROTATION & SPOT CLEAN ENGINE
+  // =========================================================================
+
+  function computeSlotPixelBox(slot, W, H, trimPx) {
+    var t = Math.max(0, trimPx | 0);
+    var x = Math.round(slot.nx * W) + t;
+    var y = Math.round(slot.ny * H) + t;
+    var r = Math.round((slot.nx + slot.nw) * W) - t;
+    var b = Math.round((slot.ny + slot.nh) * H) - t;
+    x = Math.max(0, Math.min(W - 8, x));
+    y = Math.max(0, Math.min(H - 8, y));
+    var w = Math.max(8, Math.min(W - x, r - x));
+    var h = Math.max(8, Math.min(H - y, b - y));
+    return { x: x, y: y, w: w, h: h };
+  }
+
+  function extractExactSlotCanvas(bmp, slot, trimPx) {
+    var W = bmp.width, H = bmp.height;
+    var px = computeSlotPixelBox(slot, W, H, trimPx);
+    var rot = ((slot.rot || 0) % 360 + 360) % 360;
+
+    var srcCv = document.createElement('canvas');
+    srcCv.width = px.w; srcCv.height = px.h;
+    var sctx = srcCv.getContext('2d', { willReadFrequently: true });
+    sctx.imageSmoothingEnabled = false;
+    sctx.drawImage(bmp, px.x, px.y, px.w, px.h, 0, 0, px.w, px.h);
+
+    if (rot === 0) return srcCv;
+
+    // Exact integer pixel permutation for 90 / 180 / 270 degrees (0 interpolation loss)
+    var sw = px.w, sh = px.h;
+    var srcD = sctx.getImageData(0, 0, sw, sh).data;
+    srcCv.width = 1; srcCv.height = 1;
+
+    var dw = (rot === 90 || rot === 270) ? sh : sw;
+    var dh = (rot === 90 || rot === 270) ? sw : sh;
+    var dstCv = document.createElement('canvas');
+    dstCv.width = dw; dstCv.height = dh;
+    var dctx = dstCv.getContext('2d', { willReadFrequently: true });
+    var outImg = dctx.createImageData(dw, dh);
+    var od = outImg.data;
+
+    for (var dy = 0; dy < dh; dy++) {
+      for (var dx = 0; dx < dw; dx++) {
+        var sx, sy;
+        if (rot === 90) { sx = dy; sy = sh - 1 - dx; }
+        else if (rot === 180) { sx = sw - 1 - dx; sy = sh - 1 - dy; }
+        else { sx = sw - 1 - dy; sy = dx; }
+        var si4 = (sy * sw + sx) * 4;
+        var di4 = (dy * dw + dx) * 4;
+        od[di4] = srcD[si4];
+        od[di4 + 1] = srcD[si4 + 1];
+        od[di4 + 2] = srcD[si4 + 2];
+        od[di4 + 3] = srcD[si4 + 3];
+      }
+    }
+    dctx.putImageData(outImg, 0, 0);
+    return dstCv;
+  }
+
+  function applyCleanupsToSlotCanvas(cv, slot, cleanDate) {
+    var w = cv.width, h = cv.height;
+    var ctx = cv.getContext('2d', { willReadFrequently: true });
+    var stampCleaned = false, spotCleaned = false;
+
+    if (cleanDate) {
+      var geom = stampRoiFor(w, h);
+      var roiData = ctx.getImageData(geom.work.x, geom.work.y, geom.work.w, geom.work.h);
+      var det = detectDateStampMask(roiData.data, geom.work.w, geom.work.h, geom);
+      if (det.detected) {
+        var cleaned = inpaintROI(roiData.data, det.mask, geom.work.w, geom.work.h);
+        ctx.putImageData(new ImageData(cleaned, geom.work.w, geom.work.h), geom.work.x, geom.work.y);
+        stampCleaned = true;
+      }
+    }
+
+    if (slot.spotMask && slot.spotMask.w && slot.spotMask.h) {
+      // Scale spot mask to full native slot dims and inpaint bounding ROI
+      var mw = slot.spotMask.w, mh = slot.spotMask.h, mData = slot.spotMask.data;
+      var minMx = mw, maxMx = -1, minMy = mh, maxMy = -1;
+      for (var my = 0; my < mh; my++) {
+        for (var mx = 0; mx < mw; mx++) {
+          if (mData[my * mw + mx]) {
+            if (mx < minMx) minMx = mx; if (mx > maxMx) maxMx = mx;
+            if (my < minMy) minMy = my; if (my > maxMy) maxMy = my;
+          }
+        }
+      }
+      if (maxMx >= minMx) {
+        var pad = Math.max(24, Math.round(Math.min(w, h) * 0.05));
+        var rx0 = Math.max(0, Math.floor((minMx / mw) * w) - pad);
+        var ry0 = Math.max(0, Math.floor((minMy / mh) * h) - pad);
+        var rx1 = Math.min(w, Math.ceil(((maxMx + 1) / mw) * w) + pad);
+        var ry1 = Math.min(h, Math.ceil(((maxMy + 1) / mh) * h) + pad);
+        var rw = rx1 - rx0, rh = ry1 - ry0;
+        if (rw > 8 && rh > 8) {
+          var fullMask = new Uint8Array(rw * rh);
+          for (var yy = 0; yy < rh; yy++) {
+            var sy = Math.min(mh - 1, Math.floor(((ry0 + yy) / h) * mh));
+            for (var xx = 0; xx < rw; xx++) {
+              var sx = Math.min(mw - 1, Math.floor(((rx0 + xx) / w) * mw));
+              if (mData[sy * mw + sx]) fullMask[yy * rw + xx] = 1;
+            }
+          }
+          var sRoi = ctx.getImageData(rx0, ry0, rw, rh);
+          var sCleaned = inpaintROI(sRoi.data, fullMask, rw, rh);
+          ctx.putImageData(new ImageData(sCleaned, rw, rh), rx0, ry0);
+          spotCleaned = true;
+        }
+      }
+    }
+    return { stampCleaned: stampCleaned, spotCleaned: spotCleaned };
+  }
+
+  function canvasToBlob(canvas, mime, quality) {
+    return new Promise(function (resolve, reject) {
+      canvas.toBlob(function (b) { if (b) resolve(b); else reject(new Error('Encode failed')); }, mime, quality);
+    });
+  }
+
+  async function decodeImage(file) {
+    if (typeof createImageBitmap === 'function') {
+      try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+      catch (e) { return await createImageBitmap(file); }
+    }
+    return await new Promise(function (resolve, reject) {
+      var u = URL.createObjectURL(file);
+      var im = new Image();
+      im.onload = function () { URL.revokeObjectURL(u); resolve(im); };
+      im.onerror = function (err) { URL.revokeObjectURL(u); reject(err); };
+      im.src = u;
+    });
+  }
+
+  async function renderSlotBlob(bmp, slot, opts) {
+    var cv = extractExactSlotCanvas(bmp, slot, opts.trimPx);
+    var res = applyCleanupsToSlotCanvas(cv, slot, opts.cleanDate);
+    var fmt = opts.exportFmt || 'png';
+    var blob;
+    if (fmt === 'png') {
+      blob = await canvasToBlob(cv, 'image/png');
+      blob = await stampOutputDpi(blob, 300);
+    } else {
+      blob = await canvasToBlob(cv, 'image/jpeg', fmt === 'jpg100' ? 1.0 : 0.97);
+      blob = await stampOutputDpi(blob, 300);
+    }
+    var w = cv.width, h = cv.height;
+    cv.width = 1; cv.height = 1;
+    return { blob: blob, w: w, h: h, stampCleaned: res.stampCleaned, spotCleaned: res.spotCleaned };
+  }
+
+  // =========================================================================
+  // 5. APP STATE, QUEUE & BATCH EXTRACTION
+  // =========================================================================
+
+  var items = [];
+  var selectedId = null;
+  var seq = 0;
+  var busy = false;
+  var existingSolos = new Set();
+  var existingLoadedCount = 0;
+
+  // Inspector state for the currently selected master
+  var viewTab = 'master'; // 'master' | 'solo'
+  var selectedSlotIdx = 0;
+  var editorTool = 'edit'; // 'edit' | 'add'
+  var soloTool = 'compare'; // 'compare' | 'paint' | 'erase'
+  var soloSplitPos = 0.5;
+
+  var previewCache = null; // { id, bmp, W, H, displayW, displayH, scale }
+  var soloPreviewCache = null; // { id, slotIdx, trimPx, cleanDate, rot, origCv, cleanCv, stampCleaned, spotCleaned }
+
+  function currentOpts() {
+    return {
+      layoutSel: $('layoutSel').value,
+      trimPx: parseInt($('trimRange').value, 10) || 0,
+      exportFmt: $('exportFmt').value,
+      snapEdges: $('snapEdgesChk').checked,
+      skipDup: $('skipDupChk').checked,
+      cleanDate: $('cleanDateChk').checked,
+      onlyMissing: existingLoadedCount > 0 && $('onlyMissingChk').checked
+    };
+  }
+
+  function isSlotActive(item, slotIdx, opts) {
+    var sl = item.slots && item.slots[slotIdx];
+    if (!sl || sl.skip) return false;
+    if (opts.skipDup && sl.isDup) return false;
+    return true;
+  }
+
+  function activeSlotExportsFor(item, opts, includeExisting) {
+    if (!item || !item.slots) return [];
+    var out = [], num = 0;
+    for (var i = 0; i < item.slots.length; i++) {
+      if (!isSlotActive(item, i, opts)) continue;
+      num++;
+      var sName = buildSoloFilename(item.meta, num, opts.exportFmt);
+      var alreadySaved = item.meta.isSession && existingSolos.has(soloKey(item.meta.prefix, item.meta.num, num, item.meta.cam));
+      if (!includeExisting && opts.onlyMissing && alreadySaved) continue;
+      out.push({ slotIdx: i, slotNum: num, filename: sName, alreadySaved: alreadySaved, slot: item.slots[i] });
+    }
+    return out;
+  }
+
+  function clearSoloPreviewCache() {
+    if (soloPreviewCache) {
+      if (soloPreviewCache.origCv) { soloPreviewCache.origCv.width = 1; soloPreviewCache.origCv.height = 1; }
+      if (soloPreviewCache.cleanCv) { soloPreviewCache.cleanCv.width = 1; soloPreviewCache.cleanCv.height = 1; }
+      soloPreviewCache = null;
+    }
+  }
+
+  function setProgress(on, pct, text) {
+    $('progressWrap').classList.toggle('on', !!on);
+    $('progressFill').style.width = Math.max(0, Math.min(100, pct)) + '%';
+    $('progressTxt').textContent = text || '';
+  }
+
+  function updateSummary() {
+    var opts = currentOpts();
+    $('countTotal').textContent = String(items.length);
+    var detected = 0, totalShots = 0, missingShots = 0;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.slots && it.slots.length) detected++;
+      if (it.checked) {
+        var allEx = activeSlotExportsFor(it, opts, true);
+        var expEx = activeSlotExportsFor(it, opts, false);
+        totalShots += expEx.length;
+        for (var j = 0; j < allEx.length; j++) if (!allEx[j].alreadySaved) missingShots++;
+      }
+    }
+    if (!items.length) $('countStats').textContent = 'Add master files to start';
+    else {
+      $('countStats').textContent = detected + '/' + items.length + ' mapped · ' + totalShots + ' to export' +
+        (existingLoadedCount ? ' (' + missingShots + ' missing)' : '');
+    }
+
+    var hasAny = items.length > 0;
+    var hasExportable = items.some(function (it) { return it.checked && it.slots && it.slots.length && activeSlotExportsFor(it, opts).length > 0; });
+    $('dropzone').classList.toggle('compact', hasAny);
+    $('clearAllBtn').classList.toggle('hidden', !hasAny);
+    $('detectAllBtn').disabled = !hasAny || busy;
+    $('saveFolderBtn').disabled = !hasExportable || busy || typeof window.showDirectoryPicker !== 'function';
+    if (typeof window.showDirectoryPicker !== 'function') {
+      $('saveFolderBtn').title = 'Direct folder saving requires Chrome or Edge — use Download ZIP in this browser';
+    }
+    $('downloadZipBtn').disabled = !hasExportable || busy;
+
+    if (existingLoadedCount > 0 && hasAny) {
+      $('existingSummaryBar').classList.remove('hidden');
+      $('existingSummaryTxt').textContent = existingSolos.size + ' existing solo files matched · ' + missingShots + ' missing shots in ticked masters';
+    } else {
+      $('existingSummaryBar').classList.add('hidden');
+    }
+  }
+
+  function renderItemRow(item) {
+    var row = item._el;
+    if (!row) return;
+    var opts = currentOpts();
+    row.classList.toggle('sel', item.id === selectedId);
+    row.classList.toggle('unchecked', !item.checked);
+    var chk = row.querySelector('.item-chk');
+    if (chk) chk.checked = !!item.checked;
+
+    var allEx = activeSlotExportsFor(item, opts, true);
+    var ex = activeSlotExportsFor(item, opts, false);
+    var miss = 0;
+    for (var i = 0; i < allEx.length; i++) if (!allEx[i].alreadySaved) miss++;
+
+    var dim = row.querySelector('.item-dim');
+    if (dim) {
+      var dStr = item.w ? (item.w + ' × ' + item.h + ' px') : (Math.round(item.file.size / 1024) + ' KB');
+      if (item.slots && item.slots.length) {
+        dStr += ' · ' + allEx.length + ' shot' + (allEx.length === 1 ? '' : 's');
+        if (existingLoadedCount && item.meta.isSession) dStr += ' (' + miss + ' missing)';
+      }
+      dim.textContent = dStr;
+    }
+    var tag = row.querySelector('.tag');
+    if (tag) {
+      if (item.status === 'busy') { tag.className = 'tag busy'; tag.textContent = 'Scanning…'; }
+      else if (item.status === 'err') { tag.className = 'tag err'; tag.textContent = 'Error'; }
+      else if (item.customBoxes && item.slots && item.slots.length) { tag.className = 'tag custom'; tag.textContent = ex.length + ' custom'; }
+      else if (item.slots && item.slots.length) { tag.className = 'tag done'; tag.textContent = ex.length + ' ready'; }
+      else { tag.className = 'tag wait'; tag.textContent = 'Pending'; }
+    }
+  }
+
+  function makeThumb(file, imgEl) {
+    var u = URL.createObjectURL(file);
+    imgEl.onload = function () { URL.revokeObjectURL(u); };
+    imgEl.onerror = function () { URL.revokeObjectURL(u); };
+    imgEl.src = u;
+  }
+
+  function registerExistingSolos(fileList) {
+    var added = 0;
+    for (var i = 0; i < fileList.length; i++) {
+      var f = fileList[i];
+      if (!f) continue;
+      var parsed = parseSoloName(f.name);
+      if (!parsed) continue;
+      existingSolos.add(soloKey(parsed.prefix, parsed.num, parsed.slotNum, parsed.cam));
+      added++;
+    }
+    existingLoadedCount += added;
+    for (var j = 0; j < items.length; j++) renderItemRow(items[j]);
+    updateSummary();
+    return added;
+  }
+
+  function addMasterFiles(fileList) {
+    // If user dropped an entire event folder containing Masters/ + Solo Shots/, register existing solos automatically
+    var allImgs = [];
+    var hasExplicitMasters = false;
+    for (var i = 0; i < fileList.length; i++) {
+      var f = fileList[i];
+      if (!f || !(/\.(png|jpe?g|webp)$/i.test(f.name) || /^image\/(png|jpeg|webp)$/.test(f.type))) continue;
+      if (/_solo_\d+/i.test(f.name)) {
+        var sp = parseSoloName(f.name);
+        if (sp) {
+          existingSolos.add(soloKey(sp.prefix, sp.num, sp.slotNum, sp.cam));
+          existingLoadedCount++;
+        }
+        continue;
+      }
+      var rel = String(f.webkitRelativePath || '').replace(/\\/g, '/');
+      if (/\/Masters\//i.test(rel) || /_master\.(png|jpe?g|webp)$/i.test(f.name)) hasExplicitMasters = true;
+      allImgs.push(f);
+    }
+
+    var added = [];
+    for (var j = 0; j < allImgs.length; j++) {
+      var mf = allImgs[j];
+      var rel2 = String(mf.webkitRelativePath || '').replace(/\\/g, '/');
+      if (hasExplicitMasters && !(/\/Masters\//i.test(rel2) || /_master\.(png|jpe?g|webp)$/i.test(mf.name))) continue;
+      var meta = parseMasterName(mf.name);
+      var item = {
+        id: ++seq,
+        file: mf,
+        name: mf.name,
+        meta: meta,
+        w: 0, h: 0,
+        checked: true,
+        status: 'wait',
+        customBoxes: false,
+        slots: null,
+        _el: null
+      };
+      var row = document.createElement('div');
+      row.className = 'item';
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
+      row.innerHTML = '<input type="checkbox" class="item-chk" checked title="Include in batch export"><img><div class="item-meta"><div class="item-name"></div><div class="item-dim"></div></div><span class="tag wait">Pending</span>';
+      row.querySelector('.item-name').textContent = item.name;
+      row.querySelector('.item-name').title = item.name;
+      makeThumb(mf, row.querySelector('img'));
+      (function (it, rEl) {
+        rEl.querySelector('.item-chk').addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          it.checked = !!this.checked;
+          renderItemRow(it);
+          updateSummary();
+        });
+        rEl.addEventListener('click', function () { selectMaster(it.id); });
+        rEl.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectMaster(it.id); }
+        });
+      })(item, row);
+      item._el = row;
+      $('masterList').appendChild(row);
+      items.push(item);
+      renderItemRow(item);
+      added.push(item);
+    }
+
+    updateSummary();
+    if (added.length && selectedId === null) selectMaster(added[0].id);
+  }
+
+  async function ensurePreviewLoaded(item) {
+    if (previewCache && previewCache.id === item.id) return previewCache;
+    if (previewCache && previewCache.bmp && typeof previewCache.bmp.close === 'function') {
+      previewCache.bmp.close();
+    }
+    var bmp = await decodeImage(item.file);
+    item.w = bmp.width; item.h = bmp.height;
+    previewCache = { id: item.id, bmp: bmp, W: bmp.width, H: bmp.height, displayW: 1, displayH: 1, scale: 1 };
+    return previewCache;
+  }
+
+  async function detectItemWithBmp(item, bmp, opts) {
+    item.status = 'busy';
+    renderItemRow(item);
+    item.w = bmp.width; item.h = bmp.height;
+    item.slots = detectMasterSlots(bmp, opts.layoutSel, opts.snapEdges, item.meta);
+    item.customBoxes = false;
+    item.status = 'done';
+    renderItemRow(item);
+  }
+
+  async function selectMaster(id) {
+    var prev = items.find(function (x) { return x.id === selectedId; });
+    selectedId = id;
+    if (prev) renderItemRow(prev);
+    var cur = items.find(function (x) { return x.id === id; });
+    if (!cur) return;
+
+    var pc = await ensurePreviewLoaded(cur);
+    if (!cur.slots && !busy) {
+      await detectItemWithBmp(cur, pc.bmp, currentOpts());
+      updateSummary();
+    }
+    if (!cur.slots || selectedSlotIdx >= cur.slots.length) selectedSlotIdx = 0;
+    soloPreviewCache = null;
+    renderItemRow(cur);
+    await renderInspector();
+  }
+
+  // =========================================================================
+  // 6. INTERACTIVE MASTER SLOT EDITOR & EXTRACTED SOLO PREVIEW
+  // =========================================================================
+
+  function updateInspectorToolbar(cur) {
+    var has = !!(cur && cur.slots);
+    var hasSel = has && cur.slots[selectedSlotIdx];
+    $('viewMasterBtn').disabled = !has;
+    $('viewSoloBtn').disabled = !hasSel;
+    $('dlMasterSolosBtn').disabled = !has || busy;
+    $('redetectOneBtn').disabled = !has || busy;
+    $('snapOneBtn').disabled = !has || busy;
+    $('addBoxBtn').disabled = !has || busy;
+    $('rotBoxBtn').disabled = !hasSel || busy;
+    $('toggleSkipBtn').disabled = !hasSel || busy;
+    $('delBoxBtn').disabled = !hasSel || cur.slots.length <= 1 || busy;
+
+    var matching = 0;
+    if (cur) {
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].id !== cur.id && items[i].w === cur.w && items[i].h === cur.h) matching++;
+      }
+      if (!matching) matching = Math.max(0, items.length - 1);
+    }
+    $('applyMatchingBtn').disabled = !has || !matching || busy;
+    $('applyMatchingBtn').textContent = matching ? ('Apply Boxes to Matching (' + matching + ')') : 'Apply Boxes to Matching';
+
+    $('viewMasterBtn').classList.toggle('active', viewTab === 'master');
+    $('viewSoloBtn').classList.toggle('active', viewTab === 'solo');
+    $('addBoxBtn').classList.toggle('active', editorTool === 'add');
+
+    $('masterToolsBar').classList.toggle('hidden', viewTab !== 'master');
+    $('soloToolsBar').classList.toggle('hidden', viewTab !== 'solo');
+
+    $('soloToolViewBtn').classList.toggle('active', soloTool === 'compare');
+    $('soloToolPaintBtn').classList.toggle('active', soloTool === 'paint');
+    $('soloToolEraseBtn').classList.toggle('active', soloTool === 'erase');
+    $('compareBox').classList.toggle('brush-mode', soloTool !== 'compare');
+  }
+
+  function renderSlotStrip(cur) {
+    var strip = $('slotStrip');
+    if (!cur || !cur.slots || !previewCache || previewCache.id !== cur.id) {
+      strip.classList.add('hidden');
+      strip.innerHTML = '';
+      return;
+    }
+    strip.classList.remove('hidden');
+    strip.innerHTML = '';
+    var opts = currentOpts();
+    var numCounter = 0;
+
+    cur.slots.forEach(function (sl, idx) {
+      var active = isSlotActive(cur, idx, opts);
+      if (active) numCounter++;
+      var px = computeSlotPixelBox(sl, cur.w, cur.h, opts.trimPx);
+      var outW = (sl.rot === 90 || sl.rot === 270) ? px.h : px.w;
+      var outH = (sl.rot === 90 || sl.rot === 270) ? px.w : px.h;
+
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'slot-card' + (idx === selectedSlotIdx ? ' sel' : '') + (!active ? ' skipped' : '');
+
+      var th = document.createElement('canvas');
+      th.width = 96; th.height = 96;
+      var tctx = th.getContext('2d');
+      var fit = Math.min(96 / px.w, 96 / px.h);
+      var dw = Math.round(px.w * fit), dh = Math.round(px.h * fit);
+      tctx.fillStyle = '#EFE9DF'; tctx.fillRect(0, 0, 96, 96);
+      tctx.save();
+      tctx.translate(48, 48);
+      if (sl.rot) tctx.rotate((sl.rot * Math.PI) / 180);
+      var rw = (sl.rot === 90 || sl.rot === 270) ? dh : dw;
+      var rh = (sl.rot === 90 || sl.rot === 270) ? dw : dh;
+      tctx.drawImage(previewCache.bmp, px.x, px.y, px.w, px.h, -rw / 2, -rh / 2, rw, rh);
+      tctx.restore();
+
+      var metaDiv = document.createElement('div');
+      metaDiv.className = 'slot-card-meta';
+      var title = document.createElement('div');
+      title.className = 'slot-card-title';
+      title.textContent = active ? ('Shot #' + numCounter) : (sl.isDup && opts.skipDup ? ('Dup #' + (idx + 1)) : ('Skipped #' + (idx + 1)));
+      var sub = document.createElement('div');
+      sub.className = 'slot-card-sub';
+      sub.textContent = outW + '×' + outH + (sl.rot ? (' · ' + sl.rot + '°') : '');
+      metaDiv.appendChild(title);
+      metaDiv.appendChild(sub);
+
+      card.appendChild(th);
+      card.appendChild(metaDiv);
+      card.addEventListener('click', function () {
+        selectedSlotIdx = idx;
+        soloPreviewCache = null;
+        renderInspector();
+      });
+      card.addEventListener('dblclick', function () {
+        selectedSlotIdx = idx;
+        viewTab = 'solo';
+        soloPreviewCache = null;
+        renderInspector();
+      });
+      strip.appendChild(card);
+    });
+  }
+
+  function handlePositionsForRect(rx, ry, rw, rh) {
+    return [
+      { id: 'nw', x: rx, y: ry },
+      { id: 'n', x: rx + rw / 2, y: ry },
+      { id: 'ne', x: rx + rw, y: ry },
+      { id: 'e', x: rx + rw, y: ry + rh / 2 },
+      { id: 'se', x: rx + rw, y: ry + rh },
+      { id: 's', x: rx + rw / 2, y: ry + rh },
+      { id: 'sw', x: rx, y: ry + rh },
+      { id: 'w', x: rx, y: ry + rh / 2 }
+    ];
+  }
+
+  function drawMasterEditor(cur) {
+    var pc = previewCache;
+    if (!pc || pc.id !== cur.id) return;
+    var maxW = Math.max(320, ($('stageWrap').clientWidth || 780) - 24);
+    var maxH = 560;
+    var sc = Math.min(maxW / pc.W, maxH / pc.H, 1);
+    var dw = Math.max(120, Math.round(pc.W * sc));
+    var dh = Math.max(120, Math.round(pc.H * sc));
+    pc.displayW = dw; pc.displayH = dh; pc.scale = dw / pc.W;
+
+    var cv = $('editorCanvas');
+    cv.width = dw; cv.height = dh;
+    var ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(pc.bmp, 0, 0, dw, dh);
+
+    var opts = currentOpts();
+    var numCounter = 0;
+
+    cur.slots.forEach(function (sl, idx) {
+      var active = isSlotActive(cur, idx, opts);
+      if (active) numCounter++;
+      var px = computeSlotPixelBox(sl, pc.W, pc.H, opts.trimPx);
+      var rx = px.x * pc.scale, ry = px.y * pc.scale, rw = px.w * pc.scale, rh = px.h * pc.scale;
+      var isSel = idx === selectedSlotIdx;
+
+      ctx.save();
+      if (!active) {
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
+        ctx.lineWidth = isSel ? 2.5 : 1.5;
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
+      } else {
+        ctx.strokeStyle = isSel ? '#C93D27' : '#22C55E';
+        ctx.lineWidth = isSel ? 2.5 : 2;
+        ctx.fillStyle = isSel ? 'rgba(201, 61, 39, 0.10)' : 'rgba(34, 197, 94, 0.08)';
+      }
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.strokeRect(rx, ry, rw, rh);
+      ctx.setLineDash([]);
+
+      // Number badge
+      var lbl = active ? ('#' + numCounter) : (sl.isDup && opts.skipDup ? ('Dup') : ('Skip'));
+      if (sl.rot) lbl += ' · ' + sl.rot + '°';
+      ctx.font = '700 11px system-ui, sans-serif';
+      var tw = ctx.measureText(lbl).width + 12;
+      ctx.fillStyle = !active ? '#B25D09' : (isSel ? '#C93D27' : '#1E7E4C');
+      ctx.fillRect(rx, Math.max(0, ry), tw, 20);
+      ctx.fillStyle = '#fff';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, rx + 6, Math.max(0, ry) + 10);
+
+      if (isSel) {
+        var handles = handlePositionsForRect(rx, ry, rw, rh);
+        handles.forEach(function (h) {
+          ctx.fillStyle = '#fff';
+          ctx.strokeStyle = '#1C1A1E';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(h.x - 4.5, h.y - 4.5, 9, 9);
+          ctx.strokeRect(h.x - 4.5, h.y - 4.5, 9, 9);
+        });
+      }
+      ctx.restore();
+    });
+
+    if (cur.slots[selectedSlotIdx]) {
+      var s = cur.slots[selectedSlotIdx];
+      var px2 = computeSlotPixelBox(s, pc.W, pc.H, opts.trimPx);
+      $('slotDimHint').textContent = 'Slot ' + (selectedSlotIdx + 1) + ': ' + px2.w + ' × ' + px2.h + ' px at (' + px2.x + ', ' + px2.y + '). Drag box or handles to refine.';
+    }
+  }
+
+  async function ensureSoloPreview(cur) {
+    var sl = cur.slots[selectedSlotIdx];
+    var opts = currentOpts();
+    if (soloPreviewCache && soloPreviewCache.id === cur.id && soloPreviewCache.slotIdx === selectedSlotIdx &&
+        soloPreviewCache.trimPx === opts.trimPx && soloPreviewCache.cleanDate === opts.cleanDate &&
+        soloPreviewCache.rot === (sl.rot || 0) && soloPreviewCache.maskVer === (sl.maskVer || 0)) {
+      return soloPreviewCache;
+    }
+    var pc = previewCache;
+    var origCv = extractExactSlotCanvas(pc.bmp, sl, opts.trimPx);
+    var cleanCv = document.createElement('canvas');
+    cleanCv.width = origCv.width; cleanCv.height = origCv.height;
+    cleanCv.getContext('2d').drawImage(origCv, 0, 0);
+    var res = applyCleanupsToSlotCanvas(cleanCv, sl, opts.cleanDate);
+
+    soloPreviewCache = {
+      id: cur.id,
+      slotIdx: selectedSlotIdx,
+      trimPx: opts.trimPx,
+      cleanDate: opts.cleanDate,
+      rot: sl.rot || 0,
+      maskVer: sl.maskVer || 0,
+      origCv: origCv,
+      cleanCv: cleanCv,
+      stampCleaned: res.stampCleaned,
+      spotCleaned: res.spotCleaned
+    };
+    return soloPreviewCache;
+  }
+
+  async function drawSoloPreview(cur) {
+    var sc = await ensureSoloPreview(cur);
+    var maxW = Math.max(320, ($('stageWrap').clientWidth || 780) - 24);
+    var maxH = 560;
+    var fit = Math.min(maxW / sc.cleanCv.width, maxH / sc.cleanCv.height, 1);
+    var dw = Math.max(80, Math.round(sc.cleanCv.width * fit));
+    var dh = Math.max(80, Math.round(sc.cleanCv.height * fit));
+
+    var cv = $('compareCanvas');
+    cv.width = dw; cv.height = dh;
+    var ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    var showCompare = (sc.stampCleaned || sc.spotCleaned) && soloTool === 'compare';
+    if (soloTool !== 'compare') {
+      ctx.drawImage(sc.cleanCv, 0, 0, dw, dh);
+      var sl = cur.slots[selectedSlotIdx];
+      if (sl.spotMask && sl.spotMask.w && sl.spotMask.h) {
+        var mCv = document.createElement('canvas');
+        mCv.width = sl.spotMask.w; mCv.height = sl.spotMask.h;
+        var mCtx = mCv.getContext('2d');
+        var img = mCtx.createImageData(sl.spotMask.w, sl.spotMask.h);
+        for (var i = 0; i < sl.spotMask.data.length; i++) {
+          if (sl.spotMask.data[i]) {
+            img.data[i * 4] = 255; img.data[i * 4 + 1] = 30; img.data[i * 4 + 2] = 170; img.data[i * 4 + 3] = 155;
+          }
+        }
+        mCtx.putImageData(img, 0, 0);
+        ctx.drawImage(mCv, 0, 0, dw, dh);
+      }
+      $('compareDivider').classList.add('hidden');
+      $('lblLeft').textContent = soloTool === 'paint' ? 'PAINT SPOT MASK (+)' : 'ERASE MASK (−)';
+      $('lblLeft').classList.remove('hidden');
+      $('lblRight').classList.add('hidden');
+    } else if (showCompare) {
+      var sx = Math.round(dw * soloSplitPos);
+      ctx.drawImage(sc.cleanCv, 0, 0, dw, dh);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, sx, dh); ctx.clip();
+      ctx.drawImage(sc.origCv, 0, 0, dw, dh);
+      ctx.restore();
+      $('compareDivider').classList.remove('hidden');
+      $('compareDivider').style.left = (soloSplitPos * 100) + '%';
+      $('lblLeft').textContent = 'CROPPED';
+      $('lblRight').textContent = 'CLEANED';
+      $('lblLeft').classList.remove('hidden');
+      $('lblRight').classList.remove('hidden');
+    } else {
+      ctx.drawImage(sc.cleanCv, 0, 0, dw, dh);
+      $('compareDivider').classList.add('hidden');
+      $('lblLeft').textContent = 'LOSSLESS 1:1 (' + sc.cleanCv.width + '×' + sc.cleanCv.height + ')';
+      $('lblLeft').classList.remove('hidden');
+      $('lblRight').classList.add('hidden');
+    }
+    $('soloHint').textContent = sc.cleanCv.width + ' × ' + sc.cleanCv.height + ' px · ' +
+      (sc.stampCleaned ? 'Orange date stamp cleaned · ' : '') +
+      (sc.spotCleaned ? 'Spot mask cleaned · ' : '') +
+      ((!sc.stampCleaned && !sc.spotCleaned) ? 'Untouched lossless pixels copied straight from master.' : 'Rest of image untouched.');
+  }
+
+  async function renderInspector() {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || !previewCache || previewCache.id !== cur.id) {
+      $('stageEmpty').classList.remove('hidden');
+      $('editorBox').classList.add('hidden');
+      $('compareBox').classList.add('hidden');
+      $('slotStrip').classList.add('hidden');
+      $('inspTitle').textContent = 'Slot Editor & Solo Preview';
+      $('inspSub').textContent = 'Select any master on the left to inspect or fine-tune crop boxes';
+      updateInspectorToolbar(null);
+      return;
+    }
+
+    $('stageEmpty').classList.add('hidden');
+    var opts = currentOpts();
+    var ex = activeSlotExportsFor(cur, opts);
+    $('inspTitle').textContent = cur.name;
+    $('inspSub').textContent = cur.w + ' × ' + cur.h + ' px · ' + cur.slots.length + ' detected slot' + (cur.slots.length === 1 ? '' : 's') +
+      ' (' + ex.length + ' active export' + (ex.length === 1 ? '' : 's') + ')';
+
+    updateInspectorToolbar(cur);
+    renderSlotStrip(cur);
+
+    if (viewTab === 'master') {
+      $('editorBox').classList.remove('hidden');
+      $('compareBox').classList.add('hidden');
+      drawMasterEditor(cur);
+    } else {
+      $('editorBox').classList.add('hidden');
+      $('compareBox').classList.remove('hidden');
+      await drawSoloPreview(cur);
+    }
+  }
+
+  // Interactive mouse/pointer drag on Master Editor
+  var dragState = null;
+
+  function showLoupeAt(nativeX, nativeY) {
+    if (!previewCache) return;
+    var loupe = $('loupeBox'), lcv = $('loupeCanvas');
+    loupe.classList.remove('hidden');
+    var lctx = lcv.getContext('2d');
+    lctx.imageSmoothingEnabled = false;
+    var sampleSpan = 32; // 4x zoom into 128x128
+    lctx.fillStyle = '#000';
+    lctx.fillRect(0, 0, 128, 128);
+    lctx.drawImage(previewCache.bmp, nativeX - sampleSpan / 2, nativeY - sampleSpan / 2, sampleSpan, sampleSpan, 0, 0, 128, 128);
+    lctx.strokeStyle = 'rgba(201, 61, 39, 0.85)';
+    lctx.lineWidth = 1;
+    lctx.beginPath();
+    lctx.moveTo(64, 0); lctx.lineTo(64, 128);
+    lctx.moveTo(0, 64); lctx.lineTo(128, 64);
+    lctx.stroke();
+  }
+
+  function pointerToDisplay(e, canvas) {
+    var rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width,
+      y: ((e.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height
+    };
+  }
+
+  $('editorCanvas').addEventListener('pointerdown', function (e) {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || !previewCache) return;
+    var pt = pointerToDisplay(e, $('editorCanvas'));
+    var opts = currentOpts();
+    var sc = previewCache.scale;
+
+    if (editorTool === 'add') {
+      var nx = Math.max(0, Math.min(0.95, pt.x / previewCache.displayW));
+      var ny = Math.max(0, Math.min(0.95, pt.y / previewCache.displayH));
+      var newSlot = { nx: nx, ny: ny, nw: 0.02, nh: 0.02, rot: 0, skip: false, isDup: false, dupOf: -1 };
+      cur.slots.push(newSlot);
+      selectedSlotIdx = cur.slots.length - 1;
+      cur.customBoxes = true;
+      dragState = { mode: 'handle', handle: 'se', startPt: pt, origSlot: Object.assign({}, newSlot), isNew: true };
+      $('editorCanvas').setPointerCapture(e.pointerId);
+      renderInspector();
+      return;
+    }
+
+    // 1. Check handles on selected slot first
+    if (cur.slots[selectedSlotIdx]) {
+      var selPx = computeSlotPixelBox(cur.slots[selectedSlotIdx], previewCache.W, previewCache.H, opts.trimPx);
+      var handles = handlePositionsForRect(selPx.x * sc, selPx.y * sc, selPx.w * sc, selPx.h * sc);
+      for (var hi = 0; hi < handles.length; hi++) {
+        if (Math.hypot(pt.x - handles[hi].x, pt.y - handles[hi].y) <= 10) {
+          dragState = { mode: 'handle', handle: handles[hi].id, startPt: pt, origSlot: Object.assign({}, cur.slots[selectedSlotIdx]) };
+          $('editorCanvas').setPointerCapture(e.pointerId);
+          return;
+        }
+      }
+    }
+
+    // 2. Check box bodies (selected first, then reverse order)
+    var hit = -1;
+    for (var i = cur.slots.length - 1; i >= 0; i--) {
+      var px = computeSlotPixelBox(cur.slots[i], previewCache.W, previewCache.H, opts.trimPx);
+      var rx = px.x * sc, ry = px.y * sc, rw = px.w * sc, rh = px.h * sc;
+      if (pt.x >= rx && pt.x <= rx + rw && pt.y >= ry && pt.y <= ry + rh) { hit = i; break; }
+    }
+    if (hit >= 0) {
+      selectedSlotIdx = hit;
+      soloPreviewCache = null;
+      dragState = { mode: 'move', startPt: pt, origSlot: Object.assign({}, cur.slots[hit]) };
+      $('editorCanvas').setPointerCapture(e.pointerId);
+      renderInspector();
+    }
+  });
+
+  $('editorCanvas').addEventListener('pointermove', function (e) {
+    if (!dragState || !previewCache) return;
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || !cur.slots[selectedSlotIdx]) return;
+    var pt = pointerToDisplay(e, $('editorCanvas'));
+    var dw = previewCache.displayW, dh = previewCache.displayH;
+    var sl = cur.slots[selectedSlotIdx], o = dragState.origSlot;
+    var dx = (pt.x - dragState.startPt.x) / dw;
+    var dy = (pt.y - dragState.startPt.y) / dh;
+    var minN = 0.02;
+
+    if (dragState.mode === 'move') {
+      sl.nx = Math.max(0, Math.min(1 - o.nw, o.nx + dx));
+      sl.ny = Math.max(0, Math.min(1 - o.nh, o.ny + dy));
+      $('loupeBox').classList.add('hidden');
+    } else if (dragState.mode === 'handle') {
+      var h = dragState.handle;
+      var x0 = o.nx, y0 = o.ny, x1 = o.nx + o.nw, y1 = o.ny + o.nh;
+      if (h.indexOf('w') >= 0) x0 = Math.max(0, Math.min(x1 - minN, o.nx + dx));
+      if (h.indexOf('e') >= 0) x1 = Math.min(1, Math.max(x0 + minN, o.nx + o.nw + dx));
+      if (h.indexOf('n') >= 0) y0 = Math.max(0, Math.min(y1 - minN, o.ny + dy));
+      if (h.indexOf('s') >= 0) y1 = Math.min(1, Math.max(y0 + minN, o.ny + o.nh + dy));
+      sl.nx = x0; sl.ny = y0; sl.nw = x1 - x0; sl.nh = y1 - y0;
+      var lx = h.indexOf('w') >= 0 ? x0 : (h.indexOf('e') >= 0 ? x1 : (x0 + x1) * 0.5);
+      var ly = h.indexOf('n') >= 0 ? y0 : (h.indexOf('s') >= 0 ? y1 : (y0 + y1) * 0.5);
+      showLoupeAt(lx * previewCache.W, ly * previewCache.H);
+    }
+    sl.isDup = false; sl.dupOf = -1;
+    cur.customBoxes = true;
+    soloPreviewCache = null;
+    drawMasterEditor(cur);
+  });
+
+  function endMasterDrag() {
+    if (!dragState) return;
+    var wasNew = dragState.isNew;
+    dragState = null;
+    $('loupeBox').classList.add('hidden');
+    if (wasNew) editorTool = 'edit';
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (cur) { renderItemRow(cur); updateSummary(); renderInspector(); }
+  }
+  $('editorCanvas').addEventListener('pointerup', endMasterDrag);
+  $('editorCanvas').addEventListener('pointercancel', endMasterDrag);
+
+  // Solo compare & spot brush pointer handling
+  var soloPointerDown = false;
+  function handleSoloPointer(e) {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || !cur.slots[selectedSlotIdx] || !soloPreviewCache) return;
+    var cv = $('compareCanvas');
+    var rect = cv.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    if (soloTool === 'compare') {
+      soloSplitPos = Math.max(0.02, Math.min(0.98, (e.clientX - rect.left) / rect.width));
+      drawSoloPreview(cur);
+      return;
+    }
+
+    var sl = cur.slots[selectedSlotIdx];
+    if (!sl.spotMask) {
+      var sc = Math.min(1, 640 / Math.max(soloPreviewCache.origCv.width, soloPreviewCache.origCv.height));
+      var mw = Math.max(32, Math.round(soloPreviewCache.origCv.width * sc));
+      var mh = Math.max(32, Math.round(soloPreviewCache.origCv.height * sc));
+      sl.spotMask = { w: mw, h: mh, data: new Uint8Array(mw * mh) };
+    }
+    var m = sl.spotMask;
+    var gx = Math.floor(((e.clientX - rect.left) / rect.width) * m.w);
+    var gy = Math.floor(((e.clientY - rect.top) / rect.height) * m.h);
+    var r = parseInt($('soloBrushRange').value, 10) || 14;
+    var val = soloTool === 'paint' ? 1 : 0;
+    var r2 = r * r;
+    for (var dy = -r; dy <= r; dy++) {
+      var ny = gy + dy; if (ny < 0 || ny >= m.h) continue;
+      for (var dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy > r2) continue;
+        var nx = gx + dx; if (nx < 0 || nx >= m.w) continue;
+        m.data[ny * m.w + nx] = val;
+      }
+    }
+    drawSoloPreview(cur);
+  }
+
+  $('compareBox').addEventListener('pointerdown', function (e) {
+    soloPointerDown = true;
+    $('compareBox').setPointerCapture(e.pointerId);
+    handleSoloPointer(e);
+  });
+  $('compareBox').addEventListener('pointermove', function (e) { if (soloPointerDown) handleSoloPointer(e); });
+  $('compareBox').addEventListener('pointerup', function () { soloPointerDown = false; });
+  $('compareBox').addEventListener('pointercancel', function () { soloPointerDown = false; });
+
+  // =========================================================================
+  // 7. BATCH ACTIONS, CONTROLS & FILE EXPORT
+  // =========================================================================
+
+  $('pickFolderBtn').addEventListener('click', function () { $('folderInput').click(); });
+  $('pickFilesBtn').addEventListener('click', function () { $('filesInput').click(); });
+  $('pickExistingBtn').addEventListener('click', function () { $('existingInput').click(); });
+  $('folderInput').addEventListener('change', function () { addMasterFiles(this.files); this.value = ''; });
+  $('filesInput').addEventListener('change', function () { addMasterFiles(this.files); this.value = ''; });
+  $('existingInput').addEventListener('change', function () { registerExistingSolos(this.files); this.value = ''; });
+
+  $('clearAllBtn').addEventListener('click', function () {
+    if (busy) return;
+    if (previewCache && previewCache.bmp && typeof previewCache.bmp.close === 'function') previewCache.bmp.close();
+    previewCache = null;
+    soloPreviewCache = null;
+    items = [];
+    selectedId = null;
+    existingSolos.clear();
+    existingLoadedCount = 0;
+    $('masterList').innerHTML = '';
+    setProgress(false, 0, '');
+    updateSummary();
+    renderInspector();
+  });
+
+  // Drag & drop (recursively gathers folders)
+  async function readEntryFiles(entry, out) {
+    if (entry.isFile) {
+      await new Promise(function (res) { entry.file(function (f) { out.push(f); res(); }, res); });
+    } else if (entry.isDirectory) {
+      var reader = entry.createReader();
+      while (true) {
+        var batch = await new Promise(function (res) { reader.readEntries(res, function () { res([]); }); });
+        if (!batch || !batch.length) break;
+        for (var i = 0; i < batch.length; i++) await readEntryFiles(batch[i], out);
+      }
+    }
+  }
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    $('dropzone').addEventListener(ev, function (e) { e.preventDefault(); $('dropzone').classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    $('dropzone').addEventListener(ev, function (e) { e.preventDefault(); $('dropzone').classList.remove('over'); });
+  });
+  $('dropzone').addEventListener('drop', async function (e) {
+    var dt = e.dataTransfer;
+    if (!dt) return;
+    if (dt.items && dt.items.length && typeof dt.items[0].webkitGetAsEntry === 'function') {
+      var gathered = [];
+      for (var i = 0; i < dt.items.length; i++) {
+        var entry = dt.items[i].webkitGetAsEntry();
+        if (entry) await readEntryFiles(entry, gathered);
+      }
+      if (gathered.length) { addMasterFiles(gathered); return; }
+    }
+    if (dt.files && dt.files.length) addMasterFiles(dt.files);
+  });
+
+  // Controls
+  $('trimRange').addEventListener('input', function () {
+    var v = parseInt(this.value, 10) || 0;
+    $('trimVal').textContent = v === 0 ? '0 px (Exact)' : (v + ' px inward');
+    soloPreviewCache = null;
+    renderInspector();
+  });
+  $('layoutSel').addEventListener('change', async function () {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (cur && previewCache && previewCache.id === cur.id && !busy) {
+      await detectItemWithBmp(cur, previewCache.bmp, currentOpts());
+      if (selectedSlotIdx >= cur.slots.length) selectedSlotIdx = 0;
+      soloPreviewCache = null;
+      updateSummary();
+      renderInspector();
+    }
+  });
+  $('skipDupChk').addEventListener('change', function () {
+    for (var i = 0; i < items.length; i++) renderItemRow(items[i]);
+    updateSummary();
+    renderInspector();
+  });
+  $('cleanDateChk').addEventListener('change', function () {
+    soloPreviewCache = null;
+    renderInspector();
+  });
+  $('exportFmt').addEventListener('change', updateSummary);
+  $('onlyMissingChk').addEventListener('change', function () {
+    for (var i = 0; i < items.length; i++) renderItemRow(items[i]);
+    updateSummary();
+    renderInspector();
+  });
+
+  $('selMissingBtn').addEventListener('click', function () {
+    var opts = currentOpts();
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var allEx = activeSlotExportsFor(it, opts, true);
+      it.checked = allEx.some(function (e) { return !e.alreadySaved; });
+      renderItemRow(it);
+    }
+    updateSummary();
+  });
+  $('selAllBtn').addEventListener('click', function () {
+    for (var i = 0; i < items.length; i++) {
+      items[i].checked = true;
+      renderItemRow(items[i]);
+    }
+    updateSummary();
+  });
+
+  // Inspector buttons
+  $('viewMasterBtn').addEventListener('click', function () { viewTab = 'master'; renderInspector(); });
+  $('viewSoloBtn').addEventListener('click', function () { viewTab = 'solo'; soloTool = 'compare'; renderInspector(); });
+  $('addBoxBtn').addEventListener('click', function () { editorTool = editorTool === 'add' ? 'edit' : 'add'; updateInspectorToolbar(items.find(function (x) { return x.id === selectedId; })); });
+
+  $('redetectOneBtn').addEventListener('click', async function () {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !previewCache || busy) return;
+    await detectItemWithBmp(cur, previewCache.bmp, currentOpts());
+    if (selectedSlotIdx >= cur.slots.length) selectedSlotIdx = 0;
+    soloPreviewCache = null;
+    updateSummary();
+    renderInspector();
+  });
+
+  $('snapOneBtn').addEventListener('click', function () {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || !previewCache || busy) return;
+    var W = previewCache.W, H = previewCache.H;
+    for (var i = 0; i < cur.slots.length; i++) {
+      var s = cur.slots[i];
+      var sn = snapBoxFullRes(previewCache.bmp, { x: s.nx * W, y: s.ny * H, w: s.nw * W, h: s.nh * H });
+      s.nx = sn.x / W; s.ny = sn.y / H; s.nw = sn.w / W; s.nh = sn.h / H;
+    }
+    cur.customBoxes = true;
+    soloPreviewCache = null;
+    renderItemRow(cur);
+    renderInspector();
+  });
+
+  $('rotBoxBtn').addEventListener('click', function () {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || !cur.slots[selectedSlotIdx]) return;
+    cur.slots[selectedSlotIdx].rot = ((cur.slots[selectedSlotIdx].rot || 0) + 90) % 360;
+    cur.customBoxes = true;
+    soloPreviewCache = null;
+    renderItemRow(cur);
+    renderInspector();
+  });
+
+  $('toggleSkipBtn').addEventListener('click', function () {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || !cur.slots[selectedSlotIdx]) return;
+    var sl = cur.slots[selectedSlotIdx];
+    if (sl.isDup && $('skipDupChk').checked) {
+      sl.isDup = false;
+      sl.skip = false;
+    } else {
+      sl.skip = !sl.skip;
+    }
+    cur.customBoxes = true;
+    renderItemRow(cur);
+    updateSummary();
+    renderInspector();
+  });
+
+  $('delBoxBtn').addEventListener('click', function () {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || cur.slots.length <= 1) return;
+    cur.slots.splice(selectedSlotIdx, 1);
+    if (selectedSlotIdx >= cur.slots.length) selectedSlotIdx = cur.slots.length - 1;
+    cur.customBoxes = true;
+    soloPreviewCache = null;
+    renderItemRow(cur);
+    updateSummary();
+    renderInspector();
+  });
+
+  $('applyMatchingBtn').addEventListener('click', function () {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots) return;
+    var applied = 0;
+    var hasSameDim = items.some(function (it) { return it.id !== cur.id && it.w === cur.w && it.h === cur.h; });
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.id === cur.id) continue;
+      if (hasSameDim && it.w && it.h && (it.w !== cur.w || it.h !== cur.h)) continue;
+      it.slots = cur.slots.map(function (s) {
+        return { nx: s.nx, ny: s.ny, nw: s.nw, nh: s.nh, rot: s.rot || 0, skip: !!s.skip, isDup: !!s.isDup, dupOf: s.dupOf };
+      });
+      it.customBoxes = true;
+      it.status = 'done';
+      renderItemRow(it);
+      applied++;
+    }
+    updateSummary();
+    setProgress(true, 100, 'Applied crop boxes to ' + applied + ' matching master' + (applied === 1 ? '' : 's') + '.');
+  });
+
+  // Solo preview toolbar
+  $('soloToolViewBtn').addEventListener('click', function () { soloTool = 'compare'; renderInspector(); });
+  $('soloToolPaintBtn').addEventListener('click', function () { soloTool = 'paint'; renderInspector(); });
+  $('soloToolEraseBtn').addEventListener('click', function () { soloTool = 'erase'; renderInspector(); });
+  $('soloClearMaskBtn').addEventListener('click', function () {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || !cur.slots[selectedSlotIdx]) return;
+    delete cur.slots[selectedSlotIdx].spotMask;
+    cur.slots[selectedSlotIdx].maskVer = (cur.slots[selectedSlotIdx].maskVer || 0) + 1;
+    soloPreviewCache = null;
+    renderInspector();
+  });
+  $('soloReapplyCleanBtn').addEventListener('click', function () {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || !cur.slots[selectedSlotIdx]) return;
+    cur.slots[selectedSlotIdx].maskVer = (cur.slots[selectedSlotIdx].maskVer || 0) + 1;
+    soloTool = 'compare';
+    soloPreviewCache = null;
+    renderInspector();
+  });
+
+  $('dlOneSoloBtn').addEventListener('click', async function () {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || !cur.slots[selectedSlotIdx] || !previewCache) return;
+    var opts = currentOpts();
+    var ex = activeSlotExportsFor(cur, opts, true);
+    var rec = ex.find(function (e) { return e.slotIdx === selectedSlotIdx; });
+    var filename = rec ? rec.filename : buildSoloFilename(cur.meta, selectedSlotIdx + 1, opts.exportFmt);
+    var res = await renderSlotBlob(previewCache.bmp, cur.slots[selectedSlotIdx], opts);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(res.blob);
+    a.download = filename;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  });
+
+  $('dlMasterSolosBtn').addEventListener('click', async function () {
+    var cur = items.find(function (x) { return x.id === selectedId; });
+    if (!cur || !cur.slots || !previewCache || busy) return;
+    var opts = currentOpts();
+    var ex = activeSlotExportsFor(cur, opts);
+    if (!ex.length) return;
+    for (var i = 0; i < ex.length; i++) {
+      var res = await renderSlotBlob(previewCache.bmp, ex[i].slot, opts);
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(res.blob);
+      a.download = ex[i].filename;
+      a.click();
+      setTimeout((function (u) { return function () { URL.revokeObjectURL(u); }; })(a.href), 5000);
+      await new Promise(function (r) { setTimeout(r, 150); });
+    }
+  });
+
+  // Batch Detect All
+  $('detectAllBtn').addEventListener('click', async function () {
+    if (busy || !items.length) return;
+    busy = true;
+    updateSummary();
+    var opts = currentOpts();
+    var t0 = performance.now();
+    try {
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        setProgress(true, (i / items.length) * 100, 'Scanning ' + (i + 1) + ' of ' + items.length + ': ' + it.name);
+        try {
+          var bmp = (previewCache && previewCache.id === it.id) ? previewCache.bmp : await decodeImage(it.file);
+          try {
+            await detectItemWithBmp(it, bmp, opts);
+          } finally {
+            if (!previewCache || previewCache.id !== it.id) {
+              if (bmp && typeof bmp.close === 'function') bmp.close();
+            }
+          }
+        } catch (err) {
+          it.status = 'err';
+          renderItemRow(it);
+          console.error(err);
+        }
+        if (it.id === selectedId) {
+          soloPreviewCache = null;
+          await renderInspector();
+        }
+        await new Promise(function (r) { setTimeout(r, 0); });
+      }
+      var secs = ((performance.now() - t0) / 1000).toFixed(1);
+      setProgress(true, 100, 'Detected slots across ' + items.length + ' masters in ' + secs + 's.');
+    } finally {
+      busy = false;
+      updateSummary();
+      renderInspector();
+    }
+  });
+
+  function uniqueName(name, used) {
+    if (!used[name]) { used[name] = 1; return name; }
+    var dot = name.lastIndexOf('.');
+    var base = dot > 0 ? name.slice(0, dot) : name;
+    var ext = dot > 0 ? name.slice(dot) : '';
+    var n = ++used[name];
+    return base + '_' + n + ext;
+  }
+
+  // Save directly to user-picked folder (streaming 1-by-1, low RAM)
+  $('saveFolderBtn').addEventListener('click', async function () {
+    if (busy || typeof window.showDirectoryPicker !== 'function') return;
+    var list = items.filter(function (it) { return it.checked && it.slots && it.slots.length; });
+    if (!list.length) return;
+    var dirHandle;
+    try {
+      dirHandle = await window.showDirectoryPicker({ mode: 'readwrite', startIn: 'pictures' });
+    } catch (e) { return; }
+
+    busy = true;
+    updateSummary();
+    var opts = currentOpts();
+    var used = {};
+    var saved = 0;
+    try {
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        var ex = activeSlotExportsFor(it, opts);
+        if (!ex.length) continue;
+        setProgress(true, (i / list.length) * 100, 'Extracting ' + (i + 1) + ' of ' + list.length + ': ' + it.name);
+        var bmp = (previewCache && previewCache.id === it.id) ? previewCache.bmp : await decodeImage(it.file);
+        try {
+          for (var j = 0; j < ex.length; j++) {
+            var res = await renderSlotBlob(bmp, ex[j].slot, opts);
+            var outName = uniqueName(ex[j].filename, used);
+            var fh = await dirHandle.getFileHandle(outName, { create: true });
+            var wr = await fh.createWritable();
+            await wr.write(res.blob);
+            await wr.close();
+            saved++;
+          }
+        } finally {
+          if (!previewCache || previewCache.id !== it.id) {
+            if (bmp && typeof bmp.close === 'function') bmp.close();
+          }
+        }
+        await new Promise(function (r) { setTimeout(r, 0); });
+      }
+      setProgress(true, 100, 'Saved ' + saved + ' lossless solo shots to "' + dirHandle.name + '".');
+    } catch (err) {
+      setProgress(true, 0, 'Save stopped: ' + (err && err.message || err));
+      console.error(err);
+    } finally {
+      busy = false;
+      updateSummary();
+    }
+  });
+
+  // Download all as ZIP
+  $('downloadZipBtn').addEventListener('click', async function () {
+    if (busy) return;
+    var list = items.filter(function (it) { return it.checked && it.slots && it.slots.length; });
+    if (!list.length) return;
+    busy = true;
+    updateSummary();
+    var opts = currentOpts();
+    var used = {};
+    var entries = [];
+    try {
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        var ex = activeSlotExportsFor(it, opts);
+        if (!ex.length) continue;
+        setProgress(true, (i / list.length) * 90, 'Extracting ' + (i + 1) + ' of ' + list.length + ': ' + it.name);
+        var bmp = (previewCache && previewCache.id === it.id) ? previewCache.bmp : await decodeImage(it.file);
+        try {
+          for (var j = 0; j < ex.length; j++) {
+            var res = await renderSlotBlob(bmp, ex[j].slot, opts);
+            var bytes = new Uint8Array(await res.blob.arrayBuffer());
+            entries.push({ name: uniqueName(ex[j].filename, used), bytes: bytes });
+          }
+        } finally {
+          if (!previewCache || previewCache.id !== it.id) {
+            if (bmp && typeof bmp.close === 'function') bmp.close();
+          }
+        }
+        await new Promise(function (r) { setTimeout(r, 0); });
+      }
+      setProgress(true, 95, 'Packing ZIP archive…');
+      var zipBlob = buildZipBlob(entries);
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(zipBlob);
+      a.download = 'solo-shots-extracted-' + new Date().toISOString().slice(0, 10) + '.zip';
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+      setProgress(true, 100, 'ZIP ready (' + entries.length + ' solo shots, ' + (zipBlob.size / (1024 * 1024)).toFixed(1) + ' MB).');
+    } catch (err) {
+      setProgress(true, 0, 'ZIP failed: ' + (err && err.message || err));
+      console.error(err);
+    } finally {
+      busy = false;
+      updateSummary();
+    }
+  });
+
+  // Expose internal hooks for automated testing
+  window.__PBSoloExtractor = {
+    parseMasterName: parseMasterName,
+    parseSoloName: parseSoloName,
+    buildSoloFilename: buildSoloFilename,
+    detectMasterSlots: detectMasterSlots,
+    snapBoxFullRes: snapBoxFullRes,
+    extractExactSlotCanvas: extractExactSlotCanvas,
+    renderSlotBlob: renderSlotBlob,
+    stampOutputDpi: stampOutputDpi,
+    buildZipBlob: buildZipBlob,
+    addMasterFiles: addMasterFiles,
+    registerExistingSolos: registerExistingSolos,
+    getItems: function () { return items; },
+    activeSlotExportsFor: activeSlotExportsFor,
+    currentOpts: currentOpts
+  };
+})();
+</script>
+</body>
+</html>

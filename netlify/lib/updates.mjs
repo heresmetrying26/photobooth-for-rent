@@ -321,7 +321,7 @@ export function appDownloads(v = APP.version) {
 const WINDOWS_APP_RELEASES = [
   ...WINDOWS_ONLY_APP_RELEASES,
   ...APP_RELEASES.map((rel) => ({ ...rel, tag: 'desktop-v' + rel.version }))
-];
+].sort((a, b) => verNewer(a.version, b.version) ? -1 : verNewer(b.version, a.version) ? 1 : 0);
 export function windowsAppDownloads(rel = WINDOWS_APP_RELEASES[0]) {
   if (typeof rel === 'string') rel = WINDOWS_APP_RELEASES.find((r) => r.version === rel) || { version: rel, tag: 'desktop-v' + rel };
   const version = String(rel && rel.version || APP.version);

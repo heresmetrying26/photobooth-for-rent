@@ -72,6 +72,14 @@ class UsbCameraHelper(private val ctx: Context) {
         private val ALL_ONES = 0xFFFFFFFFL.toInt()
         private val SDRAM_HANDLE = 0xFFFF0001L.toInt()
         private const val SONY_HINT = "On the camera set PC Remote: On (MENU > Network > PC Remote Function) and USB Connection to PC Remote (MENU > Setup > USB), close Imaging Edge and other camera apps, switch the camera off and on, unplug and replug the USB cable, then try again."
+        private const val ZVE10_HINT = "ZV-E10 extra step: also set MENU > Network > Ctrl w/ Smartphone to Off — if left On it blocks PC Remote."
+
+        fun isSonyZvE10(d: UsbDevice): Boolean {
+            if (d.vendorId != VENDOR_SONY) return false
+            val pname = try { d.productName ?: "" } catch (_: Exception) { "" }
+            if (pname.contains("ZV-E10", ignoreCase = true)) return true
+            return d.productId == 0x0DE3 || d.productId == 0x0D97 || d.productId == 0x0D95
+        }
 
         @Volatile
         var activeInstance: UsbCameraHelper? = null
@@ -782,7 +790,7 @@ class UsbCameraHelper(private val ctx: Context) {
         var itf: UsbInterface? = null
         for (i in 0 until d.interfaceCount) if (d.getInterface(i).interfaceClass == 6) { itf = d.getInterface(i); break }
         if (itf == null) {
-            if (d.vendorId == VENDOR_SONY) throw CamErr("MODE", "The Sony camera is connected as a file-transfer drive, not for remote control. $SONY_HINT")
+            if (d.vendorId == VENDOR_SONY) throw CamErr("MODE", "The Sony camera is connected as a file-transfer drive, not for remote control. $SONY_HINT" + if (isSonyZvE10(d)) " $ZVE10_HINT" else "")
             if (d.vendorId == VENDOR_INSTA360) throw CamErr("MODE", "The Insta360 is not in webcam mode, so the tablet cannot use it. $INSTA360_HINT")
             if (d.vendorId == VENDOR_DJI) throw CamErr("MODE", "The DJI Osmo is not in webcam mode, so the tablet cannot use it. $DJI_HINT")
             throw CamErr("UNSUPPORTED", "This camera is not in a USB mode the booth can control. Set its USB mode to PTP / MTP (Nikon: Setup menu > USB; Canon: Photo Import / Remote Control), then plug it in again.")
@@ -1683,7 +1691,8 @@ class UsbCameraHelper(private val ctx: Context) {
             "ILCE-7RM2", "A7R II", "ILCE-7RM3", "A7R III", "ILCE-7RM3A", "A7R IIIA", "ILCE-7RM4", "A7R IV", "ILCE-7RM4A", "A7R IVA", "ILCE-7RM5", "A7R V",
             "ILCE-7SM2", "A7S II", "ILCE-7SM3", "A7S III", "ILCE-7C", "A7C", "ILCE-7CM2", "A7C II", "ILCE-7CR", "A7CR",
             "ILCE-9", "A9", "ILCE-9M2", "A9 II", "ILCE-9M3", "A9 III", "ILCE-1", "A1",
-            "ILCE-6100", "A6100", "ILCE-6400", "A6400", "ILCE-6600", "A6600", "ILCE-6700", "A6700")
+            "ILCE-6100", "A6100", "ILCE-6400", "A6400", "ILCE-6600", "A6600", "ILCE-6700", "A6700",
+            "ZV-E10", "ZV-E10", "ZV-E10M2", "ZV-E10 II")
         var k = 0
         while (k + 1 < map.size) { if (key == map[k]) return "Sony " + map[k + 1]; k += 2 }
         return "Sony " + (if (key.isEmpty()) "camera" else key)
@@ -1852,7 +1861,7 @@ class UsbCameraHelper(private val ctx: Context) {
         sonyAt = -1L
         sonyDestBlocked = false
         if (!ops.contains(0x9201) || !ops.contains(0x9202))
-            throw CamErr("MODE", "The $camName is connected as a file-transfer drive, not for remote control. $SONY_HINT [$diag]")
+            throw CamErr("MODE", "The $camName is connected as a file-transfer drive, not for remote control. $SONY_HINT" + (if (camModel.contains("ZV-E10", ignoreCase = true)) " $ZVE10_HINT" else "") + " [$diag]")
         var r = sonyConnectPhase(1); if (r != OK) throw sonyFail("connect 1", r)
         r = sonyConnectPhase(2); if (r != OK) throw sonyFail("connect 2", r)
         val isA7M3 = camModel.contains("ILCE-7M3", ignoreCase = true)
@@ -1898,6 +1907,10 @@ class UsbCameraHelper(private val ctx: Context) {
         }
         ensureSonySaveDest(p)
         live = true      // Sony live view has no start command: the frames are simply there
+        // ZV-E10 / ZV-E10 II reminder: Ctrl w/ Smartphone must be Off or PC Remote is blocked.
+        if (camModel.contains("ZV-E10", ignoreCase = true)) {
+            setupNote += "ZV-E10 tip: keep MENU > Network > Ctrl w/ Smartphone set to Off to avoid reconnect failures. "
+        }
     }
 
     private fun sonyJpeg(d: ByteArray): ByteArray? {

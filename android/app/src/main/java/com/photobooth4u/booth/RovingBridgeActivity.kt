@@ -3265,8 +3265,13 @@ class RovingBridgeActivity : AppCompatActivity() {
                         lastWorkerBatteryAt = 0L
                     }
                     val battery = if (connected) cachedWorkerBattery else -1
-                    val note = if (connected) cam.cameraSetupNote().trim() else ""
-                    val sdHint = if (note.isNotEmpty()) note else if (saveToCardEnabled) "Backup + RAW saved to camera SD card" else ""
+                    val usbHint = if (!connected) detectDisconnectedCameraHint() else ""
+                    val note = if (connected) cam.cameraSetupNote().trim() else usbHint
+                    val sdHint = if (connected) {
+                        if (note.isNotEmpty()) note else if (saveToCardEnabled) "Backup + RAW saved to camera SD card" else ""
+                    } else {
+                        usbHint
+                    }
 
                     if (lastUiConnected != connected || lastUiName != camName || lastUiBattery != battery || lastUiSdHint != sdHint) {
                         lastUiConnected = connected
@@ -3336,8 +3341,29 @@ class RovingBridgeActivity : AppCompatActivity() {
                 lastUiPillConnected = false
             }
             cameraTitle.text = "No DSLR Connected"
-            cameraSub.text = "Plug your Canon, Nikon, or Sony DSLR into this phone or tablet with a USB cable."
+            cameraSub.text = if (note.isNotEmpty()) {
+                note
+            } else {
+                "Plug your Canon, Nikon, or Sony DSLR into this phone or tablet with a USB cable."
+            }
             triggerButton.isEnabled = false
+        }
+    }
+
+    private fun detectDisconnectedCameraHint(): String {
+        val usbMan = try {
+            getSystemService(Context.USB_SERVICE) as? android.hardware.usb.UsbManager
+        } catch (_: Exception) {
+            null
+        } ?: return ""
+        val sonyDev = usbMan.deviceList.values.firstOrNull { it.vendorId == 0x054c } ?: return ""
+        return if (UsbCameraHelper.isSonyZvE10(sonyDev)) {
+            "Sony ZV-E10 detected — before connecting:\n" +
+            "① MENU › Network › Ctrl w/ Smartphone → Off\n" +
+            "② MENU › Setup › USB › USB Connection Mode → PC Remote\n" +
+            "Then unplug and replug the USB cable."
+        } else {
+            "Sony camera detected — set USB Connection Mode to PC Remote\n(MENU › Setup › USB) and unplug/replug the cable."
         }
     }
 

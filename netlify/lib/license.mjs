@@ -28,13 +28,19 @@ export const MID_RE = /^[A-Za-z0-9-]{8,64}$/;
 export const APP_KINDS = { win: 'Windows app', mac: 'Mac app', android: 'Android app', ios: 'iPad app' };
 export const DEVICE_MODES = ['offline', 'online', 'both'];
 
-// Per-device booth mode: dev.mode overrides the code default without affecting other devices on the same code.
+// Code-wide default booth mode: explicit rec.appMode ('offline' | 'online' | 'both') overrides legacy fallback.
 // Defaults keep existing behaviour: offlineOpt / offlineOnly codes default to 'offline', while online-only codes
 // running on the Windows / Mac Desktop app default to 'online'.
-export function effectiveDeviceMode(rec, dev) {
-  if (dev && DEVICE_MODES.includes(dev.mode)) return dev.mode;
+export function effectiveCodeMode(rec) {
+  if (rec && DEVICE_MODES.includes(rec.appMode)) return rec.appMode;
   if (rec && (rec.offlineOnly || rec.offlineOpt)) return 'offline';
   return 'online';
+}
+
+// Per-device booth mode: dev.mode overrides the code default without affecting other devices on the same code.
+export function effectiveDeviceMode(rec, dev) {
+  if (dev && DEVICE_MODES.includes(dev.mode)) return dev.mode;
+  return effectiveCodeMode(rec);
 }
 export function deviceAllowsOnline(rec, dev) {
   const m = effectiveDeviceMode(rec, dev);

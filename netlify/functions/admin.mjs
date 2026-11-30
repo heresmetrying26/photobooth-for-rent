@@ -11,7 +11,7 @@ import { cleanEventName, cleanDeviceLabel, sendMail, codeEmail, upgradeEmail, PL
 import { printerDiagStore, camDiagStore } from '../lib/core.mjs';
 import { replaceLifetimeCode } from '../lib/replace.mjs';
 import { buildBackup, backupName, runDriveBackup } from '../lib/backup.mjs';
-import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveDeviceMode } from '../lib/license.mjs';
+import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveCodeMode, effectiveDeviceMode } from '../lib/license.mjs';
 import { ALL_PLANS, fulfillPlanPayment, getPlanDeliverables } from '../lib/plans.mjs';
 
 // Thank-you email after an upgrade. Never blocks or fails the upgrade: 'sent' | 'noemail' | 'failed'.
@@ -39,6 +39,8 @@ function statusOf(r, now) {
 }
 const THEME_ID_RE = /^[a-z0-9-]{1,40}$/;
 const cleanTheme = (v) => (typeof v === 'string' && THEME_ID_RE.test(v)) ? v : null;
+const isTestRow = (r) => !!(r && r.kind !== 'bonus' && /^test/i.test(String(r.label || '').trim()));
+
 // Search + filter over the index. Bonus codes are listed inside their booking
 // (filter "bonus" lists them on their own).
 function queryIndex(ix, b, now) {
@@ -50,11 +52,16 @@ function queryIndex(ix, b, now) {
   // Searching a bonus code also finds its booking.
   const hitParents = new Set(q ? all.filter((r) => r.kind === 'bonus' && r.parent && match(r)).map((r) => r.parent) : []);
   const rows = all.filter((r) => match(r) || hitParents.has(r.key)).map((r) => Object.assign({}, r, { st: statusOf(r, now) }));
-  const counts = { all: 0, active: 0, scheduled: 0, unused: 0, lifetime: 0, expired: 0, revoked: 0, bonus: 0 };
+  const counts = { all: 0, active: 0, scheduled: 0, unused: 0, lifetime: 0, expired: 0, revoked: 0, bonus: 0, test: 0, test_unused: 0, test_active: 0 };
   rows.forEach((r) => {
     if (r.kind === 'bonus') { counts.bonus++; return; }
     counts.all++; counts[r.st]++;
     if (r.lifetime) counts.lifetime++;
+    if (isTestRow(r)) {
+      counts.test++;
+      if (r.st === 'unused') counts.test_unused++;
+      if (r.st === 'active') counts.test_active++;
+    }
   });
   const f = String(b.filter || 'all');
   let list = rows.filter((r) => {
@@ -62,6 +69,9 @@ function queryIndex(ix, b, now) {
     if (r.kind === 'bonus') return false;
     if (f === 'all') return true;
     if (f === 'lifetime') return r.lifetime;
+    if (f === 'test') return isTestRow(r);
+    if (f === 'test_unused') return isTestRow(r) && r.st === 'unused';
+    if (f === 'test_active') return isTestRow(r) && r.st === 'active';
     return r.st === f;
   });
   const sort = String(b.sort || 'newest');
@@ -358,6 +368,8 @@ export default safe(async (req, context) => {
         if (clash) return json({ error: 'The Drive folder "' + (folderName || label) + '" is already used by ' + clash.code + '. Both bookings would share one folder.', duplicate: true, code: clash.code }, 409);
       }
       const created = [];
+      const rawAppMode = typeof b.appMode === 'string' ? b.appMode.trim().toLowerCase() : '';
+      const appMode = DEVICE_MODES.includes(rawAppMode) ? rawAppMode : null;
       for (let i = 0; i < count; i++) {
         const key = await freshKey(store);
         // Keep a dedicated Drive folder name. If neither field was supplied,
@@ -393,8 +405,9 @@ export default safe(async (req, context) => {
           typesOpt: !!b.typesOpt,
           lockOpt: b.lockOpt !== false,
           payOpt: b.payOpt !== false,
-          offlineOpt: !!(b.offlineOpt || b.offlineOnly),
+          offlineOpt: !!(b.offlineOpt || b.offlineOnly || appMode === 'offline' || appMode === 'both'),
           offlineOnly: !!b.offlineOnly,
+          appMode: appMode || null,
           orientation: _allowedOr.includes(b.orientation) ? b.orientation : 'either',
           status: 'unused',
           createdAt: Date.now(),
@@ -769,7 +782,10 @@ export default safe(async (req, context) => {
       const { key, rec } = await getRec();
       if (!rec || rec.kind === 'bonus') return json({ error: 'Code not found.' }, 404);
       rec.offlineOpt = !!b.offlineOpt;
-      if (!rec.offlineOpt) rec.offlineOnly = false;
+      if (!rec.offlineOpt) {
+        rec.offlineOnly = false;
+        if (rec.appMode === 'offline' || rec.appMode === 'both') delete rec.appMode;
+      }
       await putLicense(store, key, rec);
       return json({ ok: true, offlineOpt: rec.offlineOpt, keyReady: licenceReady() });
     }
@@ -788,6 +804,26 @@ export default safe(async (req, context) => {
       if (rec.offlineOnly) rec.offlineOpt = true;
       await putLicense(store, key, rec);
       return json({ ok: true, offlineOnly: rec.offlineOnly, offlineOpt: !!rec.offlineOpt });
+    }
+
+    case 'codemode': { // code-wide Online / Offline / Both default (for all devices using Default)
+      const { key, rec } = await getRec();
+      if (!rec || rec.kind === 'bonus') return json({ error: 'Code not found.' }, 404);
+      const raw = String(b.mode || '').trim().toLowerCase();
+      if (b.mode !== null && b.mode !== undefined && b.mode !== '' && !DEVICE_MODES.includes(raw)) {
+        return json({ error: 'Mode must be offline, online, or both.' }, 400);
+      }
+      const next = DEVICE_MODES.includes(raw) ? raw : null;
+      if (next) rec.appMode = next;
+      else delete rec.appMode;
+      if (next === 'offline' || next === 'both') rec.offlineOpt = true;
+      await putLicense(store, key, rec);
+      return json({
+        ok: true,
+        appMode: rec.appMode || null,
+        effectiveMode: effectiveCodeMode(rec),
+        offlineOpt: !!rec.offlineOpt
+      });
     }
 
     case 'devmode': { // per-device Online / Offline / Both override (not tied to the whole code)

@@ -5,7 +5,7 @@ import {
   swapBlocked, logSwap, swapsLimited, swapsThisMonth, SWAP_LIMIT, SWAP_MSG,
   emailLocked, logEmailChange, EMAIL_LOCKED_MSG, alertDeviceFreed
 } from '../lib/core.mjs';
-import { effectiveDeviceMode } from '../lib/license.mjs';
+import { effectiveCodeMode, effectiveDeviceMode } from '../lib/license.mjs';
 
 // Backs the /lifetime customer page: sign in with the rental code (or, on a
 // booth device, the booth's own saved token) and get every event folder this
@@ -155,6 +155,8 @@ export default safe(async (req, context) => {
     traditional: !!rec.traditional,
     offlineOpt: !!rec.offlineOpt,
     offlineOnly: !!rec.offlineOnly,
+    appMode: effectiveCodeMode(rec),
+    appOnline: effectiveCodeMode(rec) === 'online' || effectiveCodeMode(rec) === 'both',
     print: rec.print && rec.print.enabled ? normPrint(true, rec.print.sizes, rec.print) : { enabled: false, sizes: [] },
     folderPrefix: rec.lifetime ? (rec.folderName || rec.label || rec.code) : null,
     devices: { used: devicesOf(rec).length, max: maxDevicesOf(rec),

@@ -454,6 +454,66 @@
     .devmode-sel.m-online { background: #e8f1fc; border-color: #235ea8; color: #1a4780; }
     .devmode-sel.m-both { background: #e4f5f1; border-color: #196f60; color: #125247; }
     .devmode-sel.m-offline { background: #f5f1ea; border-color: #c9bfb0; color: #524b50; }
+    .b-both { background: #e4f5f1; color: #125247; }
+    .prefix-wrap {
+      display: flex;
+      align-items: stretch;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      background: #FAF7F2;
+      overflow: hidden;
+    }
+    .prefix-wrap:focus-within {
+      border-color: var(--blue);
+      background: #fff;
+    }
+    .prefix-tag {
+      display: flex;
+      align-items: center;
+      padding: 0 10px 0 12px;
+      background: #EFE9DF;
+      border-right: 1.5px solid var(--line);
+      font-weight: 800;
+      font-size: 14.5px;
+      color: var(--ink);
+      user-select: none;
+    }
+    .prefix-wrap input {
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      outline: none !important;
+      box-shadow: none !important;
+    }
+    .copy-pre {
+      margin: 8px 0;
+      padding: 10px 12px;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: all;
+    }
+    .codemode-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 6px 0 2px;
+    }
+    .codemode-tick {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      margin: 0;
+    }
 
     #newDays:disabled {
       opacity: .45;
@@ -612,6 +672,32 @@
       font-style: normal;
       opacity: .65;
       margin-left: 4px;
+    }
+
+    .fchip-group {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 3px 8px;
+      border: 1.5px solid var(--line);
+      border-radius: 999px;
+      background: #FAF7F2;
+    }
+
+    .fchip-group-lbl {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .6px;
+      text-transform: uppercase;
+      color: var(--blue);
+      padding: 0 2px 0 4px;
+    }
+
+    @media (max-width:640px) {
+      .fchip-group {
+        border-radius: 14px;
+      }
     }
 
     .bulkbar.hidden {
@@ -1384,6 +1470,28 @@
       </nav>
 
       <div class="tabpane" data-pane="create">
+        <div class="card" id="testCreateCard">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h2 style="margin:0;">Create test account</h2>
+            <span class="badge b-unused">5 days · 1 device · Offline Mode</span>
+          </div>
+          <div class="row" style="align-items:flex-end;">
+            <div style="flex:3;min-width:220px;">
+              <label for="testName">Tester name</label>
+              <div class="prefix-wrap">
+                <span class="prefix-tag">Test_</span>
+                <input id="testName" type="text" maxlength="75" placeholder="e.g. Blessh" autocomplete="off">
+              </div>
+            </div>
+            <div style="flex:0 0 auto;min-width:auto;">
+              <button class="primary" id="testCreateBtn" type="button" style="min-height:44px;padding:0 20px;">Generate</button>
+            </div>
+          </div>
+          <div class="meta" style="margin:8px 0 0;">
+            Creates <b>Test_&lt;Name&gt;</b> for <b>5 days</b>, <b>1 device</b>, in <b>Offline Mode</b> by default (Laptop app only — you can tick Online + Offline on the code later), with printing (all sizes), guest screen, GIF, retake, lock booth, guest payments &amp; extras (excl. 360). Copies the ready-to-paste tester message automatically.
+          </div>
+          <div id="testNewBox" class="newbox hidden"></div>
+        </div>
         <div class="card" id="createCard">
           <h2>Create rental codes</h2>
           <div class="row">
@@ -1505,6 +1613,7 @@
             <label class="toggle"><input type="checkbox" id="newOffline"> Offline app (Windows / Mac / Android)</label>
             <label class="toggle" style="margin-top:6px;"><input type="checkbox" id="newOfflineOnly"> Laptop app only
               (the website booth refuses this code)</label>
+            <label class="toggle" style="margin-top:6px;"><input type="checkbox" id="newAppBoth"> Allow Online + Offline switching in the app (starts in Offline Mode)</label>
             <div class="meta" style="margin:6px 0 0;">Laptop Booth, Lifetime Offline and Lifetime Online + Offline
               include the offline app. Lifetime Offline is laptop app only (the website booth refuses it).</div>
           </div>
@@ -2168,6 +2277,42 @@
       var SEL = {};       // code -> true (selected for bulk actions, kept across pages)
       var NOW = Date.now();
       var FILTERS = [['all', 'All'], ['active', 'Running'], ['scheduled', 'Upcoming'], ['unused', 'Not used'], ['lifetime', 'Lifetime'], ['expired', 'Ended'], ['revoked', 'Disabled'], ['bonus', 'Bonus codes']];
+      var TEST_FILTERS = [['test', 'All test'], ['test_unused', 'Not used'], ['test_active', 'Running']];
+      function effectiveCodeModeJS(l) {
+        if (l && (l.appMode === 'offline' || l.appMode === 'online' || l.appMode === 'both')) return l.appMode;
+        if (l && (l.offlineOnly || l.offlineOpt)) return 'offline';
+        return 'online';
+      }
+      function testerMessageText(code, days) {
+        var d = Math.max(1, Math.floor(Number(days) || 5));
+        return "Here's your tester access code for " + d + " day" + (d === 1 ? "" : "s") + ":\n" + code;
+      }
+      async function copyTextSafe(text) {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch (e) { }
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          var ok = document.execCommand('copy');
+          ta.remove();
+          return !!ok;
+        } catch (e) { return false; }
+      }
+      function buildTestName(raw) {
+        var s = String(raw || '').trim();
+        if (!s || /^test$/i.test(s)) return '';
+        if (/^test[_\s-]+(.+)$/i.test(s)) return ('Test_' + RegExp.$1.trim()).slice(0, 80);
+        return ('Test_' + s).slice(0, 80);
+      }
 
       async function load() {
         var listEl = $('list');
@@ -2238,7 +2383,13 @@
       function renderChips(counts) {
         $('fchips').innerHTML = FILTERS.map(function (f) {
           return '<button class="small fchip' + (VIEW.filter === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '<i>' + (counts[f[0]] || 0) + '</i></button>';
-        }).join('');
+        }).join('') +
+          '<span class="fchip-group" role="group" aria-label="Test accounts">' +
+          '<span class="fchip-group-lbl">Test</span>' +
+          TEST_FILTERS.map(function (f) {
+            return '<button class="small fchip' + (VIEW.filter === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '<i>' + (counts[f[0]] || 0) + '</i></button>';
+          }).join('') +
+          '</span>';
       }
 
       // One-line summary used in the compact row.
@@ -2263,6 +2414,7 @@
           (l.bonus ? '<span class="badge b-bonus" title="Has a bonus code: ' + esc(l.bonus.code) + '">+bonus</span>' : '') +
           (l.lifetime ? '<span class="badge b-lifetime">lifetime</span>' : '') +
           (maxD > 1 ? '<span class="badge b-devices">' + devCount(l) + '/' + maxD + ' dev</span>' : '') +
+          (l.appMode === 'both' ? '<span class="badge b-both" title="Online + Offline switching enabled on this code">online+offline</span>' : '') +
           (l.traditional ? '<span class="badge b-trad">laptop</span>' : '') + (printOn ? '<span class="badge b-print">print</span>' : '') +
           '<span class="badge b-' + st + '">' + (ST_NAME[st] || st) + '</span>';
       }
@@ -2397,18 +2549,31 @@
           (l.transferredAt ? 'Transferred to this owner on <b>' + fmtDate(l.transferredAt) + '</b><br>' : '') +
           (l.paymentReview ? '<span style="color:#b3261e;font-weight:700;">&#9888; Payment ' + esc(l.paymentReview.reason) + ' on ' + fmtDate(l.paymentReview.at) + ' &mdash; review this code (Disable it if the money was not kept).</span><br>' : '') +
           (l.lifetime && !bonus ? 'Agreement: <b>' + (l.agreement ? 'v' + esc(l.agreement) + ' accepted' + (l.agreementAt ? ' (' + fmtDate(l.agreementAt) + ')' : '') : 'not recorded') + '</b><br>' : '');
+        var codeDef = effectiveCodeModeJS(l);
+        var modeDesc = codeDef === 'both' ? 'Online + Offline' : codeDef === 'online' ? 'Online' : 'Offline';
+        var codeModeRow = bonus ? '' :
+          '<div class="codemode-row">' +
+          '<span>App mode (code default):</span>' +
+          '<label class="codemode-tick" title="Tick to turn on Online + Offline switching on the code itself (applies to any device on Default)">' +
+          '<input type="checkbox" data-codemode-both-for="' + c + '"' + (codeDef === 'both' ? ' checked' : '') + '> Online + Offline' +
+          '</label>' +
+          '<select class="devmode-sel m-' + codeDef + '" data-codemode-for="' + c + '" title="Set Offline / Online / Both on the code itself (for all devices using Default)">' +
+          '<option value="offline"' + (codeDef === 'offline' ? ' selected' : '') + '>Offline</option>' +
+          '<option value="both"' + (codeDef === 'both' ? ' selected' : '') + '>Online + Offline (Both)</option>' +
+          '<option value="online"' + (codeDef === 'online' ? ' selected' : '') + '>Online</option>' +
+          '</select>' +
+          '</div>';
         return '<div class="meta">' + (l.label ? '<b>' + esc(l.label) + '</b><br>' : '') + flags + (l.email ? 'Email: <b>' + esc(l.email) + '</b><br>' : '') + 'Drive folder: <b>' + folder + '</b><br>' + printSummary(l.print) +
-          '<br>Mode: <b>' + (l.traditional ? 'Traditional (laptop + guest screen)' : 'Tablet') + '</b><br>GIF mode: <b>' + (l.gifOpt ? 'Yes (Photo + GIF &amp; GIF-only options)' : 'No (Photo only)') + '</b><br>Rush ID &amp; Photo Print station (/rush): <b>' + (l.rushOpt ? 'On' : 'Off') + '</b><br>Offline Print Station (Tools): <b>' + (l.printStationOpt ? 'On' : 'Off') + '</b><br>Arrange &amp; Print: <b>' + (l.arrangePrintOpt ? 'On' : 'Off') + '</b><br>Retake switch in Setup: <b>' + (l.retakeOpt ? 'Yes (renter can turn retakes off)' : 'No (retakes always on)') + '</b><br>Lock booth: <b>' + (l.lockOpt ? 'Yes (guest-only screen with a PIN)' : 'No') + '</b><br>Card &amp; certificate booths: <b>' + (l.typesOpt ? 'Yes (Booth type switch in Setup)' : 'No') + '</b><br>Debug tools (Android printer IDs, colour tests): <b>' + (l.debugOpt ? 'On' : 'Off') + '</b><br>Android screen orientation: <b>' + (l.orientation === 'portrait' ? 'Portrait' : l.orientation === 'either' ? 'Either (renter picks in Setup)' : 'Landscape') + '</b><br>Guest payments: <b>' + (l.payOpt ? 'Yes (QR via their PayMongo, vouchers)' : 'No') + '</b>' + (bonus ? '' : '<br>Offline app (Windows / Mac): <b>' + (l.offlineOpt ? (l.offlineOnly ? 'Laptop app only' : 'Yes') + (appCount(devs) ? ' · ' + appCount(devs) + ' laptop' + (appCount(devs) === 1 ? '' : 's') + ' activated' : ' · none activated yet') : 'No') + '</b>') + '<br>' + infoLine(l, st, parentEnd) +
+          '<br>Mode: <b>' + (l.traditional ? 'Traditional (laptop + guest screen)' : 'Tablet') + '</b><br>GIF mode: <b>' + (l.gifOpt ? 'Yes (Photo + GIF &amp; GIF-only options)' : 'No (Photo only)') + '</b><br>Rush ID &amp; Photo Print station (/rush): <b>' + (l.rushOpt ? 'On' : 'Off') + '</b><br>Offline Print Station (Tools): <b>' + (l.printStationOpt ? 'On' : 'Off') + '</b><br>Arrange &amp; Print: <b>' + (l.arrangePrintOpt ? 'On' : 'Off') + '</b><br>Retake switch in Setup: <b>' + (l.retakeOpt ? 'Yes (renter can turn retakes off)' : 'No (retakes always on)') + '</b><br>Lock booth: <b>' + (l.lockOpt ? 'Yes (guest-only screen with a PIN)' : 'No') + '</b><br>Card &amp; certificate booths: <b>' + (l.typesOpt ? 'Yes (Booth type switch in Setup)' : 'No') + '</b><br>Debug tools (Android printer IDs, colour tests): <b>' + (l.debugOpt ? 'On' : 'Off') + '</b><br>Android screen orientation: <b>' + (l.orientation === 'portrait' ? 'Portrait' : l.orientation === 'either' ? 'Either (renter picks in Setup)' : 'Landscape') + '</b><br>Guest payments: <b>' + (l.payOpt ? 'Yes (QR via their PayMongo, vouchers)' : 'No') + '</b>' + (bonus ? '' : '<br>Offline app (Windows / Mac): <b>' + (l.offlineOpt ? (l.offlineOnly ? 'Laptop app only' : 'Yes') + (appCount(devs) ? ' · ' + appCount(devs) + ' laptop' + (appCount(devs) === 1 ? '' : 's') + ' activated' : ' · none activated yet') : 'No') + '</b>' + codeModeRow) + '<br>' + infoLine(l, st, parentEnd) +
           '<br><span style="font-size:11.5px;">Created ' + fmtDate(l.createdAt) + '</span>' +
           (devs.length ? '<div class="devlist">' + devs.map(function (d) {
             var isDeskApp = !!(d.app && (d.app.os === 'win' || d.app.os === 'mac'));
-            var codeDef = (l.offlineOnly || l.offlineOpt) ? 'offline' : 'online';
             var curMode = (d.mode === 'offline' || d.mode === 'online' || d.mode === 'both') ? d.mode : '';
             var effMode = curMode || codeDef;
             var lblText = d.label ? (' · <b>' + esc(d.label) + '</b>' + (d.app && d.app.name && d.app.name !== d.label ? ' (' + esc(d.app.name) + ')' : '')) : (d.app && d.app.name ? ' · ' + esc(d.app.name) : '');
             var modeCtrl = isDeskApp
               ? '<select class="devmode-sel m-' + effMode + '" data-devmode-for="' + c + '" data-n="' + d.no + '" title="Set Offline / Online / Both for this specific device (overrides code default)">' +
-                '<option value=""' + (!curMode ? ' selected' : '') + '>Default (' + (codeDef === 'online' ? 'Online' : 'Offline') + ')</option>' +
+                '<option value=""' + (!curMode ? ' selected' : '') + '>Default (' + modeDesc + ')</option>' +
                 '<option value="offline"' + (curMode === 'offline' ? ' selected' : '') + '>Offline</option>' +
                 '<option value="online"' + (curMode === 'online' ? ' selected' : '') + '>Online</option>' +
                 '<option value="both"' + (curMode === 'both' ? ' selected' : '') + '>Both</option>' +
@@ -2439,7 +2604,7 @@
           '<div class="printbox hidden" data-pay-box></div>' +
           '<div class="printbox hidden" data-offkey-box></div>' +
           '<div class="printbox hidden" data-sched-edit></div>' +
-          '<div class="actions"><button class="small" data-a="copy" data-c="' + c + '">Copy code</button>' + (bonus ? '' : '<button class="small" data-a="portal" data-c="' + c + '" title="Link to the customer\'s My Events page (signs them in with this code)">Copy events page link</button>') + '<button class="small" data-a="previewcard" data-c="' + c + '" title="Instant live preview of the branded welcome card in a popup">Preview card 👁</button><button class="small" data-a="preview" data-c="' + c + '" title="Open this code in the photobooth (admin preview mode, zero devices used)">Preview booth &nearr;</button>' + acts + '</div>';
+          '<div class="actions"><button class="small" data-a="copy" data-c="' + c + '">Copy code</button>' + (!bonus && /^test/i.test(String(l.label || '').trim()) ? '<button class="small" data-a="copytester" data-c="' + c + '" title="Copy the ready-to-paste tester access message">📋 Copy tester msg</button>' : '') + (bonus ? '' : '<button class="small" data-a="portal" data-c="' + c + '" title="Link to the customer\'s My Events page (signs them in with this code)">Copy events page link</button>') + '<button class="small" data-a="previewcard" data-c="' + c + '" title="Instant live preview of the branded welcome card in a popup">Preview card 👁</button><button class="small" data-a="preview" data-c="' + c + '" title="Open this code in the photobooth (admin preview mode, zero devices used)">Preview booth &nearr;</button>' + acts + '</div>';
       }
 
       // ---- Guest payments box (one booking): PayMongo status — never the key — money taken, vouchers ----
@@ -2605,6 +2770,35 @@
           } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
           return;
         }
+        var cmBoth = e.target.closest('[data-codemode-both-for]');
+        if (cmBoth) {
+          var cbCode = cmBoth.dataset.codemodeBothFor;
+          var recObj = LIC[cbCode] || ROWS[cbCode] || {};
+          var nextM = cmBoth.checked ? 'both' : ((recObj.offlineOnly || recObj.offlineOpt) ? 'offline' : 'online');
+          cmBoth.disabled = true;
+          try {
+            var rcm1 = await api({ action: 'codemode', code: cbCode, mode: nextM });
+            var eff1 = (rcm1 && rcm1.effectiveMode) || nextM;
+            toast('Code mode → ' + (eff1 === 'both' ? 'Online + Offline (all default devices)' : eff1 === 'online' ? 'Online' : 'Offline') + ' · applies on check-in');
+            await refresh();
+          } catch (err) { if (err.message !== 'auth') toast(err.message, true); openRow(cbCode, true); }
+          finally { cmBoth.disabled = false; }
+          return;
+        }
+        var cm = e.target.closest('[data-codemode-for]');
+        if (cm) {
+          var cmCode = cm.dataset.codemodeFor, cmVal = cm.value;
+          cm.disabled = true;
+          try {
+            var rcm = await api({ action: 'codemode', code: cmCode, mode: cmVal });
+            var effC = (rcm && rcm.effectiveMode) || cmVal || 'offline';
+            cm.className = 'devmode-sel m-' + effC;
+            toast('Code mode → ' + (effC === 'both' ? 'Online + Offline (Both)' : effC.toUpperCase()) + ' · applies on check-in');
+            await refresh();
+          } catch (err) { if (err.message !== 'auth') toast(err.message, true); openRow(cmCode, true); }
+          finally { cm.disabled = false; }
+          return;
+        }
         var dm = e.target.closest('[data-devmode-for]');
         if (dm) {
           var dCode = dm.dataset.devmodeFor, dNo = Number(dm.dataset.n), dVal = dm.value;
@@ -2627,6 +2821,13 @@
         try {
           if (a === 'toggle') { if (OPEN[code]) closeRow(code); else await openRow(code); return; }
           if (a === 'copy') { await navigator.clipboard.writeText(code); toast('Copied ' + code); return; }
+          if (a === 'copytester') {
+            var trec = LIC[code] || ROWS[code] || {};
+            var tmsg = testerMessageText(code, trec.days || 5);
+            var okCopy = await copyTextSafe(tmsg);
+            toast(okCopy ? 'Tester message copied!' : 'Could not copy. Code: ' + code, !okCopy);
+            return;
+          }
           if (a === 'sframe') { b.parentNode.querySelector('[data-sframe-for]').click(); return; }
           if (a === 'sframeoff') {
             if (!confirm('Remove the starting frame from ' + code + '? Renters who already received it keep their copy.')) return;
@@ -3123,20 +3324,99 @@
         } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
       });
 
+      var ALL_DEFAULT_SIZES = PAPER.map(function (p) { return p[0]; }).concat(['4x12in', '8x24in']);
+      async function createWithDuplicatePrompt(createBody) {
+        try { return await api(createBody); }
+        catch (e1) {
+          if (!(e1.data && e1.data.duplicate)) throw e1;
+          if (!confirm(e1.message + '\n\nOK = use the same folder anyway (e.g. a returning client)\nCancel = go back and change the Drive folder name')) return null;
+          createBody.sameFolderOk = true;
+          return await api(createBody);
+        }
+      }
+
+      async function generateTestAccount() {
+        var name = buildTestName($('testName').value);
+        if (!name) {
+          toast('Type the tester’s name first.', true);
+          $('testName').focus();
+          return;
+        }
+        var btn = $('testCreateBtn'); btn.disabled = true;
+        try {
+          var createBody = {
+            action: 'create',
+            label: name,
+            folderName: name,
+            days: 5,
+            count: 1,
+            startsAt: null,
+            lifetime: false,
+            agreementAccepted: false,
+            maxDevices: 1,
+            email: '',
+            retakeOpt: true,
+            typesOpt: false,
+            rushOpt: false,
+            printStationOpt: false,
+            arrangePrintOpt: false,
+            lockOpt: true,
+            extras: { vintage: true, roving: true, flipbook: true, video: true, spin360: false },
+            payOpt: true,
+            printEnabled: true,
+            printSizes: ALL_DEFAULT_SIZES,
+            printEventLimit: 0,
+            printSessionLimit: 0,
+            traditional: true,
+            gifOpt: true,
+            offlineOpt: true,
+            offlineOnly: true,
+            appMode: 'offline',
+            defaultTheme: null,
+            orientation: 'either'
+          };
+          var j = await createWithDuplicatePrompt(createBody);
+          if (!j) { btn.disabled = false; return; }
+          var rec = j.created[0];
+          var msg = testerMessageText(rec.code, rec.days || 5);
+          var copied = await copyTextSafe(msg);
+          var box = $('testNewBox');
+          box.classList.remove('hidden');
+          box.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<b style="font-size:12.5px;">' + esc(rec.label) + ' · ' + esc(rec.code) + ' <small style="font-weight:600;color:var(--dim);">(5 days · 1 device · Offline Mode)</small></b>' +
+              '<span class="badge ' + (copied ? 'b-active' : 'b-unused') + '">' + (copied ? 'Copied to clipboard ✓' : 'Ready to copy') + '</span>' +
+            '</div>' +
+            '<pre class="copy-pre">' + esc(msg) + '</pre>' +
+            '<div class="actions">' +
+              '<button type="button" class="small primary" data-copy-msg="' + esc(msg) + '">Copy message</button>' +
+              '<button type="button" class="small" data-copy-code="' + esc(rec.code) + '">Copy code only</button>' +
+            '</div>';
+          $('testName').value = '';
+          toast(copied ? 'Created ' + rec.label + ' & copied tester message!' : 'Created ' + rec.label + ' — click Copy message below');
+          VIEW.page = 1; load();
+        } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+        btn.disabled = false;
+      }
+      $('testCreateBtn').addEventListener('click', generateTestAccount);
+      $('testName').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); generateTestAccount(); } });
+      $('testNewBox').addEventListener('click', async function (e) {
+        var bm = e.target.closest('button[data-copy-msg]');
+        if (bm) { var ok = await copyTextSafe(bm.dataset.copyMsg); toast(ok ? 'Tester message copied!' : 'Could not copy', !ok); return; }
+        var bc = e.target.closest('button[data-copy-code]');
+        if (bc) { var ok2 = await copyTextSafe(bc.dataset.copyCode); toast(ok2 ? 'Copied ' + bc.dataset.copyCode : 'Could not copy', !ok2); }
+      });
+
       $('createBtn').addEventListener('click', async function () {
         var btn = this; btn.disabled = true;
         try {
           var np = readPrint($('newPrint'));
           var startsAt = readStartInputs($('newStartDate'), $('newStartTime'));
-          var createBody = { action: 'create', label: $('newLabel').value, folderName: $('newFolderName').value, days: $('newDays').value, count: $('newCount').value, startsAt: startsAt, lifetime: $('newLifetime').checked, agreementAccepted: $('newAgreed').checked, maxDevices: $('newDevices').value, email: $('newEmail').value.trim(), retakeOpt: $('newRetake').checked, typesOpt: $('newTypes').checked, rushOpt: $('newRush').checked, printStationOpt: !!($('newPrintStation') && $('newPrintStation').checked), arrangePrintOpt: !!($('newArrangePrint') && $('newArrangePrint').checked), lockOpt: $('newLock').checked, extras: { vintage: $('newXVintage').checked, roving: $('newXRoving').checked, flipbook: $('newXFlipbook').checked, video: $('newXVideo').checked, spin360: $('newXSpin').checked }, payOpt: $('newPay').checked, printEnabled: np.enabled, printSizes: np.sizes, printEventLimit: np.eventLimit, printSessionLimit: np.sessionLimit, traditional: $('newTraditional').checked, gifOpt: $('newGif').checked, offlineOpt: $('newOffline').checked || $('newOfflineOnly').checked, offlineOnly: $('newOfflineOnly').checked, defaultTheme: $('newTheme').value || null, orientation: (document.querySelector('[name="newOrientation"]:checked') || {}).value || 'either' };
-          var j;
-          try { j = await api(createBody); }
-          catch (e1) {
-            if (!(e1.data && e1.data.duplicate)) throw e1;
-            if (!confirm(e1.message + '\n\nOK = use the same folder anyway (e.g. a returning client)\nCancel = go back and change the Drive folder name')) { btn.disabled = false; return; }
-            createBody.sameFolderOk = true;
-            j = await api(createBody);
-          }
+          var appBoth = !!($('newAppBoth') && $('newAppBoth').checked);
+          var hasOff = $('newOffline').checked || $('newOfflineOnly').checked || appBoth;
+          var createBody = { action: 'create', label: $('newLabel').value, folderName: $('newFolderName').value, days: $('newDays').value, count: $('newCount').value, startsAt: startsAt, lifetime: $('newLifetime').checked, agreementAccepted: $('newAgreed').checked, maxDevices: $('newDevices').value, email: $('newEmail').value.trim(), retakeOpt: $('newRetake').checked, typesOpt: $('newTypes').checked, rushOpt: $('newRush').checked, printStationOpt: !!($('newPrintStation') && $('newPrintStation').checked), arrangePrintOpt: !!($('newArrangePrint') && $('newArrangePrint').checked), lockOpt: $('newLock').checked, extras: { vintage: $('newXVintage').checked, roving: $('newXRoving').checked, flipbook: $('newXFlipbook').checked, video: $('newXVideo').checked, spin360: $('newXSpin').checked }, payOpt: $('newPay').checked, printEnabled: np.enabled, printSizes: np.sizes, printEventLimit: np.eventLimit, printSessionLimit: np.sessionLimit, traditional: $('newTraditional').checked, gifOpt: $('newGif').checked, offlineOpt: hasOff, offlineOnly: $('newOfflineOnly').checked, appMode: appBoth ? 'both' : (hasOff ? 'offline' : null), defaultTheme: $('newTheme').value || null, orientation: (document.querySelector('[name="newOrientation"]:checked') || {}).value || 'either' };
+          var j = await createWithDuplicatePrompt(createBody);
+          if (!j) { btn.disabled = false; return; }
           var box = $('newBox');
           box.classList.remove('hidden');
           box.innerHTML = '<b style="font-size:12px;">New code' + (j.created.length > 1 ? 's' : '') + ' — copy and send to the renter</b>' +
@@ -3433,7 +3713,7 @@
       });
 
       // New codes start with every built-in size plus the two long ones (4x12 in and 8x24 in) ticked.
-      printPicker($('newPrint'), { enabled: true, sizes: PAPER.map(function (p) { return p[0]; }).concat(['4x12in', '8x24in']) }, 'Allow printing for these codes');
+      printPicker($('newPrint'), { enabled: true, sizes: ALL_DEFAULT_SIZES }, 'Allow printing for these codes');
       $('newTheme').innerHTML = themeOptions('');
       // Remember whether the Trial / QR / PayMongo cards are open.
       ['trialCard', 'qrCard', 'paymongoCard'].forEach(function (id) {
@@ -3460,6 +3740,7 @@
         $('newDays').value = p.days; $('newDevices').value = p.devices;
         $('newLifetime').checked = p.lifetime; $('newDays').disabled = p.lifetime;
         $('newTraditional').checked = p.traditional; $('newGif').checked = p.gif; $('newOffline').checked = p.offline; $('newOfflineOnly').checked = p.only;
+        if ($('newAppBoth')) $('newAppBoth').checked = false;
         var orRadio = document.querySelector('[name="newOrientation"][value="either"]'); if (orRadio) orRadio.checked = true;
         $('newRetake').checked = true; $('newTypes').checked = false; $('newLock').checked = true; $('newPay').checked = true;
         if ($('newArrangePrint')) $('newArrangePrint').checked = false;
@@ -3467,7 +3748,13 @@
         [].forEach.call(this.querySelectorAll('[data-pkg]'), function (x) { x.classList.toggle('primary', x === b); });
       });
       $('newOfflineOnly').addEventListener('change', function () { if (this.checked) $('newOffline').checked = true; });
-      $('newOffline').addEventListener('change', function () { if (!this.checked) $('newOfflineOnly').checked = false; });
+      $('newOffline').addEventListener('change', function () {
+        if (!this.checked) {
+          $('newOfflineOnly').checked = false;
+          if ($('newAppBoth')) $('newAppBoth').checked = false;
+        }
+      });
+      if ($('newAppBoth')) $('newAppBoth').addEventListener('change', function () { if (this.checked) $('newOffline').checked = true; });
       $('newLifetime').addEventListener('change', function () {
         $('newDays').disabled = this.checked;
         if (this.checked) { $('newTraditional').checked = true; $('newGif').checked = true; $('newOffline').checked = true; }   // Lifetime includes the offline app (untick for Lifetime Online)

@@ -4,7 +4,7 @@
 //   POST { action: 'deactivate', licence, mid }                          -> { ok }   (frees this laptop's device slot)
 //   GET  /api/license?pub=1                                              -> the public key the app checks licences with
 import { safe, json, licenses, normCode, throttle, recordFail, clearFail, DAY, MIN, fmtWhen, LIFETIME_EXP, devicesOf, setDevices, putLicense, windowEnd, getShutdown, swapBlocked, logSwap, SWAP_MSG, alertDeviceFreed, getSettings, cleanDeviceLabel, extrasOf } from '../lib/core.mjs';
-import { readLicence, licenceFor, activateOn, saveMap, readMap, dropMap, appDevice, publicKeyInfo, MID_RE, isTrialCode, trialLicence, effectiveDeviceMode, deviceAllowsOffline, parseSpin360Code, spin360CompanionLicence } from '../lib/license.mjs';
+import { readLicence, licenceFor, activateOn, saveMap, readMap, dropMap, appDevice, publicKeyInfo, MID_RE, isTrialCode, trialLicence, effectiveCodeMode, effectiveDeviceMode, deviceAllowsOffline, parseSpin360Code, spin360CompanionLicence } from '../lib/license.mjs';
 import { liveApp } from '../lib/updates.mjs';
 
 const NO_ADDON = 'The offline app isn’t included in your plan yet. Message us to add it to your code.';
@@ -80,7 +80,8 @@ export default safe(async (req, context) => {
     // apps still require offlineOpt (or an Admin per-device Offline/Both override on this device).
     const isDesktopOs = b.os === 'win' || b.os === 'mac';
     const existingDev = appDevice(rec, (a) => a.mid === mid);
-    const allowsOff = !!(rec.offlineOpt || (existingDev && deviceAllowsOffline(rec, existingDev)));
+    const codeMode = effectiveCodeMode(rec);
+    const allowsOff = !!(rec.offlineOpt || codeMode === 'offline' || codeMode === 'both' || (existingDev && deviceAllowsOffline(rec, existingDev)));
     const canOnlineDesktop = isDesktopOs && b.onlineCapable === true;
     if (!allowsOff && !(sd.on && rec.lifetime) && !canOnlineDesktop) return json({ error: NO_ADDON, code: 'no-addon' }, 403);
     if (rec.status !== 'active') {

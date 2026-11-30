@@ -5,8 +5,8 @@
 //      below with a note in NOTES, and push.
 //   2. Push a tag desktop-v1.0.3 (git tag desktop-v1.0.3 && git push origin desktop-v1.0.3).
 //      GitHub Actions builds the installers and attaches them to the release "desktop-v1.0.3".
-//   That's all: the site only offers a version once its 3 installers are on GitHub (checked
-//   below), so /app/ and the laptops' "update" prompt switch over by themselves after the build.
+//   The shared feed only offers a version once its 3 installers are on GitHub. This Windows-only
+//   release uses WINDOWS_ONLY_APP_RELEASES; the API routes existing Electron Windows clients to it.
 import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
@@ -240,6 +240,12 @@ export const APP_RELEASES = [
   { version: '1.0.1', date: '2026-10-23' }
 ];
 export const APP = APP_RELEASES[0];
+// Windows-only desktop builds can ship without asking Mac users to install a version
+// that has no matching Mac installers. Keep these newest first; the updater checks the
+// Windows asset before offering a version.
+export const WINDOWS_ONLY_APP_RELEASES = [
+  { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
+];
 export const HELPER = { version: '1.1.32', date: '2026-11-30' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
@@ -311,6 +317,18 @@ export function appDownloads(v = APP.version) {
   };
 }
 
+const WINDOWS_APP_RELEASES = [
+  ...WINDOWS_ONLY_APP_RELEASES,
+  ...APP_RELEASES.map((rel) => ({ ...rel, tag: 'desktop-v' + rel.version }))
+];
+export function windowsAppDownloads(rel = WINDOWS_APP_RELEASES[0]) {
+  if (typeof rel === 'string') rel = WINDOWS_APP_RELEASES.find((r) => r.version === rel) || { version: rel, tag: 'desktop-v' + rel };
+  const version = String(rel && rel.version || APP.version);
+  const tag = String(rel && rel.tag || 'desktop-v' + version);
+  const base = 'https://github.com/' + REPO + '/releases/download/' + tag + '/';
+  return { version, date: String(rel && rel.date || ''), tag, windows: base + 'photobooth4u-' + version + '-windows-x64.exe' };
+}
+
 // Is this version's release on GitHub with all 3 installers? (null = couldn't check)
 async function released(v) {
   const d = appDownloads(v);
@@ -331,10 +349,41 @@ export async function liveApp() {
   }
   return APP;
 }
+let liveW = { at: 0, ttl: 0, v: null };
+async function releasedWindows(rel) {
+  const d = windowsAppDownloads(rel);
+  try {
+    const r = await fetch(d.windows, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(5000) });
+    return r.status === 200 || (r.status >= 300 && r.status < 400);
+  } catch { return null; }
+}
+// Windows can move ahead independently; Mac continues to use the shared release list above.
+export async function liveWindowsApp() {
+  if (liveW.v && Date.now() - liveW.at < liveW.ttl) return liveW.v;
+  for (let i = 0; i < WINDOWS_APP_RELEASES.length; i++) {
+    const rel = WINDOWS_APP_RELEASES[i];
+    if (i === WINDOWS_APP_RELEASES.length - 1) {
+      const v = windowsAppDownloads(rel); liveW = { at: Date.now(), ttl: 2 * 60000, v }; return v;
+    }
+    const ready = await releasedWindows(rel);
+    if (ready) {
+      const v = windowsAppDownloads(rel); liveW = { at: Date.now(), ttl: i === 0 ? 10 * 60000 : 60000, v }; return v;
+    }
+  }
+  const v = windowsAppDownloads(WINDOWS_APP_RELEASES[WINDOWS_APP_RELEASES.length - 1]);
+  liveW = { at: Date.now(), ttl: 2 * 60000, v }; return v;
+}
 
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-11-30', title: 'Windows app 1.1.133: Faster webcam fallback and clearer camera saving status', for: ['app'], app: '1.1.133', os: 'win',
+    items: [
+      'Camera logs show whether the Canon photo is saving to the laptop, SD card, or both, and add battery and USB connection hints.',
+      'If a full-resolution webcam photo is slow, the booth keeps the instant live-view photo so the guest session can continue.'
+    ]
+  },
   {
     date: '2026-11-30', title: 'Desktop 1.1.132, Print Helper 1.1.32, Android 1.2.46 & iPad/iPhone 1.1.56: Easier Camera Setup & Canon Card Backup', for: ['website', 'app', 'android', 'ipad', 'helper'], app: '1.1.132', android: '1.2.46', ipad: '1.1.56', helper: '1.1.32',
     items: [

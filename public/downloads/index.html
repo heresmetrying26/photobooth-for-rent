@@ -1197,20 +1197,30 @@
         text.textContent = arm ? 'Download for Apple Silicon' : 'Download for Mac Intel';
         detected.textContent = arm ? 'Detected Apple Silicon Mac' : 'For an Intel Mac · check About This Mac if unsure';
       }
-      let curV = '1.1.132'; let detectedArch = null;
-      function applyVersion(v) {
+      let curV = '1.1.132', curWinV = '1.1.132'; let detectedArch = null;
+      function updateDesktopVersionLabel() {
+        const hV = document.getElementById('heroVersion');
+        if (hV && !isIPad && !isAndroid) hV.textContent = curWinV === curV ? 'Version ' + curV + ' · Windows and macOS' : 'Windows ' + curWinV + ' · macOS ' + curV;
+      }
+      function applyMacVersion(v) {
         if (!v) return;
         curV = v;
-        const hV = document.getElementById('heroVersion');
-        if (hV && !isIPad && !isAndroid) hV.textContent = 'Version ' + v + ' · Windows and macOS';
-        const wD = document.getElementById('winDesc'); if (wD) wD.textContent = '64-bit installer · version ' + v;
-        const wL = document.getElementById('winLink'); if (wL) wL.href = 'https://github.com/heresmetrying26/photobooth-for-rent/releases/download/desktop-v' + v + '/photobooth4u-' + v + '-windows-x64.exe';
         const aD = document.getElementById('macArmDesc'); if (aD) aD.textContent = 'For Macs with an Apple M-series chip · version ' + v;
         const aL = document.getElementById('macArmLink'); if (aL) aL.href = 'https://github.com/heresmetrying26/photobooth-for-rent/releases/download/desktop-v' + v + '/photobooth4u-' + v + '-mac-arm64.dmg';
         const iD = document.getElementById('macIntelDesc'); if (iD) iD.textContent = 'For Intel-based Macs · version ' + v;
         const iL = document.getElementById('macIntelLink'); if (iL) iL.href = 'https://github.com/heresmetrying26/photobooth-for-rent/releases/download/desktop-v' + v + '/photobooth4u-' + v + '-mac-x64.dmg';
-        if (isWindows) hero.href = 'https://github.com/heresmetrying26/photobooth-for-rent/releases/download/desktop-v' + v + '/photobooth4u-' + v + '-windows-x64.exe';
         if (isMac) setMac(detectedArch, v);
+        updateDesktopVersionLabel();
+      }
+      function applyWindowsApp(w) {
+        if (!w || !w.version) return;
+        curWinV = w.version;
+        const wD = document.getElementById('winDesc'); if (wD) wD.textContent = '64-bit installer · version ' + curWinV;
+        const wL = document.getElementById('winLink');
+        const url = w.windows || ('https://github.com/heresmetrying26/photobooth-for-rent/releases/download/' + (w.tag || ('desktop-v' + curWinV)) + '/photobooth4u-' + curWinV + '-windows-x64.exe');
+        if (wL) wL.href = url;
+        if (isWindows) hero.href = url;
+        updateDesktopVersionLabel();
       }
       // The Android APK follows the live feed too, so this page never lags behind a new Android release.
       let curA = '1.2.46';
@@ -1233,7 +1243,12 @@
           if (det) det.textContent = 'Detected iPad · runs in Safari or install iPad Offline v' + curI + ' (.ipa) below';
         }
       }
-      fetch('/api/updates').then(r => r.json()).then(j => { if (j && j.app && j.app.version) applyVersion(j.app.version); if (j) applyAndroid(j.android); if (j) applyIos(j.ios); }).catch(() => { });
+      fetch('/api/updates').then(r => r.json()).then(j => {
+        if (j && j.app && j.app.version) applyMacVersion(j.app.version);
+        if (j && j.windowsApp) applyWindowsApp(j.windowsApp);
+        else if (j && j.app && j.app.version) applyWindowsApp({ version: j.app.version });
+        if (j) applyAndroid(j.android); if (j) applyIos(j.ios);
+      }).catch(() => { });
       // Standalone companion apps have their own releases (tags rushid-v*, roving-v*)
       function verNewer(a, b) {
         const x = String(a).split('.').map(n => parseInt(n, 10) || 0);

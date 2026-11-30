@@ -18,7 +18,7 @@ const REPO = 'heresmetrying26/photobooth-for-rent';
 const IS_WIN = process.platform === 'win32';
 const IS_MAC = process.platform === 'darwin';
 let cfg = { server: '', version: '', log: () => {}, notify: () => {} };
-let st = { latest: '', notes: '', date: '', state: 'idle', progress: 0, error: '', file: '' };
+let st = { latest: '', tag: '', notes: '', date: '', state: 'idle', progress: 0, error: '', file: '' };
 let launched = false, timer = null;
 let lastCheck = { at: 0, offline: false };   // Setup → App updates: when the server last answered
 
@@ -28,7 +28,10 @@ function assetName(v) {
   if (IS_WIN) return 'photobooth4u-' + v + '-windows-x64.exe';
   return 'photobooth4u-' + v + '-mac-' + (process.arch === 'arm64' ? 'arm64' : 'x64') + '.dmg';
 }
-export function assetUrl(v) { return 'https://github.com/' + REPO + '/releases/download/desktop-v' + v + '/' + assetName(v); }
+export function assetUrl(v, tag) {
+  const safeTag = /^desktop-(?:win-)?v\d+\.\d+\.\d+$/.test(String(tag || '')) ? tag : 'desktop-v' + v;
+  return 'https://github.com/' + REPO + '/releases/download/' + safeTag + '/' + assetName(v);
+}
 function updDir() { const d = IS_MAC ? app.getPath('downloads') : join(app.getPath('userData'), 'updates'); try { mkdirSync(d, { recursive: true }); } catch { /* exists */ } return d; }
 function tell() { try { cfg.notify(info()); } catch { /* window gone */ } }
 
@@ -72,11 +75,14 @@ export async function check() {
   try {
     const r = await net.fetch(cfg.server + '/api/updates', { cache: 'no-store' });
     const j = await r.json();
-    v = String(j && j.app && j.app.version || ''); date = String(j && j.app && j.app.date || '');
+    const appInfo = IS_WIN ? (j && (j.windowsApp || j.app)) : (j && j.app);
+    v = String(appInfo && appInfo.version || ''); date = String(appInfo && appInfo.date || '');
+    var tag = String(appInfo && appInfo.tag || 'desktop-v' + v);
+    if (!/^desktop-(?:win-)?v\d+\.\d+\.\d+$/.test(tag)) tag = 'desktop-v' + v;
     lastCheck = { at: Date.now(), offline: false };
   } catch { lastCheck.offline = true; return info(); }   // offline
   if (!/^\d+\.\d+\.\d+$/.test(v) || !newer(v, cfg.version)) return info();
-  if (st.latest !== v) st = { latest: v, date, state: 'available', progress: 0, error: '', file: '' };
+  if (st.latest !== v || st.tag !== tag) st = { latest: v, tag, date, state: 'available', progress: 0, error: '', file: '' };
   // Windows downloads by itself, but only starts once per version (a failed download retries on its own timer).
   if (IS_WIN) { if (st.state === 'available') download().catch(() => {}); }
   else tell();
@@ -90,7 +96,7 @@ export async function download() {
   st.state = 'downloading'; st.progress = 0; st.error = ''; tell();
   cfg.log('Update ' + st.latest + ': downloading ' + assetName(st.latest));
   try {
-    const r = await net.fetch(assetUrl(st.latest), { cache: 'no-store' });
+    const r = await net.fetch(assetUrl(st.latest, st.tag), { cache: 'no-store' });
     if (!r.ok || !r.body) throw new Error('The download isn’t ready yet (' + r.status + ').');
     const total = Number(r.headers.get('content-length')) || 0;
     let got = 0, lastTell = 0;

@@ -1,10 +1,17 @@
 import { safe, json, licenses, normCode, throttle, recordFail, clearFail, devicesOf, maxDevicesOf } from '../lib/core.mjs';
-import { HELPER, ANDROID, NOTES, appDownloads, liveApp, liveRush, liveIos } from '../lib/updates.mjs';
+import { HELPER, ANDROID, NOTES, appDownloads, windowsAppDownloads, liveApp, liveWindowsApp, liveRush, liveIos } from '../lib/updates.mjs';
 
 // GET  /api/updates            -> { ok, app, helper, notes }   (public: the What's new page)
 // POST /api/updates { code }   -> the laptop app downloads for that code (if it includes the app)
 export default safe(async (req, context) => {
-  if (req.method === 'GET') return json({ ok: true, app: await liveApp(), helper: HELPER, android: ANDROID, rush: await liveRush(), ios: await liveIos(), notes: NOTES });
+  if (req.method === 'GET') {
+    const [app, windowsApp, rush, ios] = await Promise.all([liveApp(), liveWindowsApp(), liveRush(), liveIos()]);
+    // Existing Windows installers only know the legacy `app` field and desktop-v<version> URL.
+    // Route Electron on Windows to its Windows build while Mac and web clients keep the shared release.
+    const ua = String(req.headers.get('user-agent') || '');
+    const windowsDesktop = /Electron\//i.test(ua) && /Windows NT/i.test(ua);
+    return json({ ok: true, app: windowsDesktop ? windowsApp : app, windowsApp, helper: HELPER, android: ANDROID, rush, ios, notes: NOTES });
+  }
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const b = await req.json().catch(() => null);
   if (!b || !b.code) return json({ error: 'Type your code.' }, 400);
@@ -19,14 +26,26 @@ export default safe(async (req, context) => {
   if (rec.status === 'revoked') return json({ error: 'This code has been disabled. Please contact us.' }, 403);
   const now = Date.now();
   const expired = !rec.lifetime && rec.expiresAt && rec.expiresAt <= now;
+  const [app, windowsApp] = await Promise.all([liveApp(), liveWindowsApp()]);
   const out = {
     ok: true, code: rec.code, label: rec.label || rec.code, lifetime: !!rec.lifetime,
     expiresAt: rec.lifetime ? null : rec.expiresAt || null, expired: !!expired,
     hasApp: !!rec.offlineOpt, offlineOnly: !!rec.offlineOnly,
     devices: { used: devicesOf(rec).length, max: maxDevicesOf(rec), apps: devicesOf(rec).filter((d) => /app$/.test(d.kind || '')).length },
-    app: await liveApp()
+    app, windowsApp
   };
-  if (rec.offlineOpt) out.downloads = appDownloads(out.app.version);
+  if (rec.offlineOpt) {
+    const macDownloads = appDownloads(out.app.version);
+    const winDownloads = windowsAppDownloads(out.windowsApp);
+    out.downloads = {
+      version: winDownloads.version,
+      windowsVersion: winDownloads.version,
+      macVersion: out.app.version,
+      windows: winDownloads.windows,
+      macArm: macDownloads.macArm,
+      macIntel: macDownloads.macIntel
+    };
+  }
   return json(out);
 });
 

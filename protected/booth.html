@@ -35923,6 +35923,7 @@
             if (flatRefs === 0) pbReleaseCanvas(flat);
             const err = lastErr || new Error('Upload failed');
             err.queued = queued;
+            if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'uploadLayoutForQR kept for later', { state: 'queued', route: LOCALSHARE ? 'laptop' : 'cloud', ms: Math.round(performance.now() - _dgT0), bytesKB: Math.round((blob ? blob.size : 0) / 1024), queued: queued }, true);
             throw err;
           }
           if (queueCount) scheduleQueue(1500);
@@ -35938,11 +35939,13 @@
             }
           }
           if (flatRefs === 0) { flat._pbFlatDone = null; pbReleaseCanvas(flat); }
+          if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'uploadLayoutForQR saved (' + (LOCALSHARE ? 'laptop' : 'cloud') + ')', { state: 'end', route: LOCALSHARE ? 'laptop' : 'cloud', ms: Math.round(performance.now() - _dgT0), bytesKB: Math.round((blob ? blob.size : 0) / 1024) }, true);
           return { label: label + ' (Google Drive)', url: drive.downloadUrl, fileId: drive.fileId };
         } else {
           flat._pbFlatDone = null;
           pbReleaseCanvas(flat);
           const url = await uploadToLitterbox(blob, filename, '1h');
+          if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'uploadLayoutForQR shared', { state: 'end', route: 'internet', ms: Math.round(performance.now() - _dgT0), bytesKB: Math.round((blob ? blob.size : 0) / 1024) }, true);
           return { label: label, url: url };
         }
       }
@@ -39050,6 +39053,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return false;
       }
       function isMaxWebcamShotEligible() {
+        try { if (webcamMaxSlow.off && webcamMaxSlow.offDevice === currentDeviceId) return false; } catch (e) { }   // too slow earlier: instant live-view frame only
         if (currentDeviceId === USB_CAM_ID || (typeof TABLET_CAM_ID !== 'undefined' && currentDeviceId === TABLET_CAM_ID)) return false;
         if (currentDeviceId === UVC_ID) return true;
         if (isBuiltInCamera()) return false;
@@ -40186,6 +40190,18 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           const r = await this.req('/camera/open' + (qs ? '?' + qs : ''), { method: 'POST' }, 70000);
           this.info = await r.json();
           this.name = this.info.name || 'USB camera';
+          try {
+            const i = this.info, sv = String(i.saveTo || '');
+            usbCam.lastBatt = i.battery != null ? i.battery : usbCam.lastBatt;
+            usbLog('save-mode', {
+              camera: this.name, saveTo: sv || 'n/a',
+              meaning: sv === 'host' ? 'laptop only (fast)' : sv === 'both' ? 'laptop + SD card (fast)' : sv === 'card' ? 'SD card first, then copied (SLOW)' : '',
+              sdBackupOn: (function () { try { return localStorage.getItem('pb_cam_save_card') === '1'; } catch (e) { return false; } })(),
+              battery: i.battery != null && i.battery >= 0 ? i.battery + '%' : 'unknown',
+              olderCanon: !!i.olderCanon, note: String(i.note || '').slice(0, 160)
+            });
+            if (i.battery != null && i.battery >= 0 && i.battery <= 25) usbLog('battery-low', { camera: this.name, battery: i.battery + '%', hint: 'Low battery can make the camera drop off USB. Charge it or use the AC adapter.' });
+          } catch (e) { }
           try { localStorage.setItem(CAM_HELPER_SEEN_KEY, '1'); } catch (e) { }
         }
         async setConfigValue(name, value) {
@@ -41379,6 +41395,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           const pct = m ? Number(m[1]) : null;
           const low = pct !== null ? pct <= USB_BATT_LOW : /low|empty|exhaust/i.test(v);   // Canon quarter steps report exactly 25%
           usbCamNote('Camera battery: ' + v + (low ? ' — swap it or plug in mains power soon.' : ''), low);
+          if (usbCam.lastBattTxt !== v) { usbCam.lastBattTxt = v; usbCam.lastBatt = pct; usbLog(low ? 'battery-low' : 'battery', { camera: usbCam.name, battery: v, hint: low ? 'Low battery can make the camera drop off USB. Charge it or use the AC adapter.' : undefined }); }
           if (low && Date.now() - usbBattWarnedAt > 10 * 60 * 1000) {
             usbBattWarnedAt = Date.now();
             showToast('Camera battery low (' + v + '). Connect external power before continuing.', 8000);
@@ -41408,7 +41425,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const wasHelper = usbIsHelper();
         const wasLive = usbCam.active && currentDeviceId === USB_CAM_ID && streamActive;
         const why = reason || (usbIsCritical(err) ? 'critical' : 'error');
-        usbLog('drop', Object.assign({ reason: why, camera: usbCam.name, id: usbCam.devId, live: !!wasLive, sinceFrameMs: usbCam.lastFrameAt ? Date.now() - usbCam.lastFrameAt : null, shooting: usbCam.shooting, connects: usbCam.libGen, heapMB: usbHeapMB() }, usbErrInfo(err)));
+        usbLog('drop', Object.assign({ reason: why, camera: usbCam.name, id: usbCam.devId, live: !!wasLive, sinceFrameMs: usbCam.lastFrameAt ? Date.now() - usbCam.lastFrameAt : null, shooting: usbCam.shooting, connects: usbCam.libGen, heapMB: usbHeapMB(), lastBattery: usbCam.lastBattTxt || (usbCam.lastBatt != null && usbCam.lastBatt >= 0 ? usbCam.lastBatt + '%' : 'unknown'), hint: (err && (err.code === 'GONE' || /disconnected|switched off/i.test(String(err.message || '')))) ? 'Camera vanished from USB: check Auto power off (set to Disable), battery/AC adapter, cable and USB port.' : undefined }, usbErrInfo(err)));
         usbDevicesNow().then(list => usbLog('drop-usb', { listed: list }));
         usbCam.camera = null;
         usbCam.shooting = false;
@@ -42742,10 +42759,26 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         }
         return await ic.takePhoto(opts);
       }
+      // Hard limit on the "full camera resolution" photo: guests must never sit on "Saving" for long. If the webcam's full-size
+      // photo takes longer than WEBCAM_MAX_LIMIT_MS the instant live-view frame is used instead, and after WEBCAM_MAX_STRIKES slow
+      // photos in a row full-size is switched off for that camera until the app restarts (so every later photo is instant).
+      const WEBCAM_MAX_LIMIT_MS = 2200, WEBCAM_MAX_STRIKES = 2;
+      const webcamMaxSlow = { strikes: 0, off: false, offDevice: '' };
       async function webcamMaxShot(index) {
         const shots = shotCanvases;
+        const t0 = Date.now();
         try {
-          let blob = await webcamMaxStill(true);
+          let tmr, blob;
+          try {
+            blob = await Promise.race([
+              webcamMaxStill(true),
+              new Promise(function (_, rej) { tmr = setTimeout(function () { const e = new Error('webcam full-size photo too slow'); e.slow = true; rej(e); }, WEBCAM_MAX_LIMIT_MS); })
+            ]);
+          } finally { clearTimeout(tmr); }
+          const ms = Date.now() - t0;
+          try { usbLog('webcam-max-ms', { ms: ms, bytesKB: Math.round(blob.size / 1024) }); } catch (e) { }
+          webcamMaxSlow.strikes = ms > WEBCAM_MAX_LIMIT_MS * 0.8 ? webcamMaxSlow.strikes + 1 : 0;
+          if (webcamMaxSlow.strikes >= WEBCAM_MAX_STRIKES) { webcamMaxSlow.off = true; webcamMaxSlow.offDevice = currentDeviceId; try { usbLog('webcam-max-off', { why: 'slow', ms: ms }); } catch (e) { } }
           if (await isJpegTruncated(blob)) {
             console.warn('Webcam max photo returned truncated JPEG, retrying unconstrained…');
             try { blob = await webcamMaxStill(false); } catch (e) { }
@@ -42792,6 +42825,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             pbReleaseShotCanvas(c);
           }
         } catch (err) {
+          if (err && err.slow) {
+            webcamMaxSlow.strikes++;
+            if (webcamMaxSlow.strikes >= WEBCAM_MAX_STRIKES) { webcamMaxSlow.off = true; webcamMaxSlow.offDevice = currentDeviceId; try { usbLog('webcam-max-off', { why: 'timeout' }); } catch (e) { } }
+          }
           console.warn('Webcam max photo failed, live frame used:', err);
           try { usbLog('webcam-max-fail', { error: String(err && err.message || err) }); } catch (e) { }
         }
@@ -42803,7 +42840,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // before, and the full-size photo is asked for in the background and swapped in behind it, cropped to the same picture the
       // guests saw. The strip waits (a few seconds at most) for the last one. A tablet that cannot do it, or is slow, keeps the
       // live-view frame, drops the attempt for the rest of the day, and the Camera menu says so.
-      const TABLET_STILL_MAX_MS = 4500;   // longest wait for one full-size photo; past it the live-view frame stays and "hd" is switched off
+      const TABLET_STILL_MAX_MS = 2500;   // longest wait for one full-size photo; past it the live-view frame stays and "hd" is switched off
       // The laptop app does the same for a built-in webcam: its "Full camera resolution" setting used to be ignored for a built-in
       // camera (only USB webcams honoured it), so a laptop's photos were also the 1280 x 720 live-view frame.
       function tabletStillEligible() {

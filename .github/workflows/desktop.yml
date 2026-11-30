@@ -1,13 +1,14 @@
 # Builds the photobooth4u Windows + Mac app (desktop/) on GitHub's computers.
 # Run it from the repo's Actions tab ("Desktop app" -> Run workflow), or push a
-# tag like desktop-v1.0.0 to also attach the installers to a GitHub release.
+# tag like desktop-v1.0.0 to also attach the installers to a GitHub release. The
+# Windows-only 1.1.133 tag is handled by desktop-windows.yml.
 # The website (Netlify) is not affected: it never builds desktop/.
 name: Desktop app
 
 on:
   workflow_dispatch:
   push:
-    tags: ['desktop-v*']
+    tags: ['desktop-v*', '!desktop-v1.1.133']
 
 permissions:
   contents: write

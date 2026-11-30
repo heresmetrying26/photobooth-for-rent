@@ -163,7 +163,8 @@
     if(m){ var btn = document.querySelector('.chips button[data-f="' + m[1] + '"]'); if(btn) btn.click(); }
     fetch('/api/updates').then(function(r){ return r.json(); }).then(function(j){
       notes = j.notes || [];
-      if(j.app) document.getElementById('appVer').textContent = 'Version ' + j.app.version + ' · Windows & Mac';
+      if(j.windowsApp && j.app) document.getElementById('appVer').textContent = 'Windows ' + j.windowsApp.version + ' · Mac ' + j.app.version;
+      else if(j.app) document.getElementById('appVer').textContent = 'Version ' + j.app.version + ' · Windows & Mac';
       if(j.helper) document.getElementById('helperVer').textContent = 'Version ' + j.helper.version + ' · Windows & Mac';
       draw();
     }).catch(function(){ document.getElementById('notes').innerHTML = '<p class="muted">Can’t load the updates right now. Check your internet connection.</p>'; });

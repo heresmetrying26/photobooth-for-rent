@@ -1,0 +1,50 @@
+# Windows-only 1.1.133 release. It uses the standard asset tag for older Windows updaters.
+name: Windows desktop app
+
+on:
+  push:
+    tags: ['desktop-v1.1.133']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        shell: bash
+        run: |
+          npm ci || {
+            echo "::warning::npm ci failed; clearing node_modules and running npm install"
+            rm -rf node_modules
+            npm install --no-audit
+          }
+      - name: Build Windows installer
+        shell: bash
+        env:
+          PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
+          PB4U_REQUIRE_FFMPEG: '1'
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          npm install --no-save ffmpeg-static
+          node scripts/prepare.mjs
+          ./build/ffmpeg/ffmpeg.exe -version | awk 'NR==1{print}'
+          npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: photobooth4u-windows
+          path: desktop/dist/*.exe
+          if-no-files-found: error
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: desktop/dist/*.exe
+          make_latest: false

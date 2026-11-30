@@ -667,8 +667,9 @@
     var ua = navigator.userAgent || '', isMac = /Macintosh|Mac OS X/.test(ua) && !(navigator.maxTouchPoints > 1), isWin = /Windows/.test(ua);
     function store(v) { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (e) { } }
     fetch('/api/updates').then(function (r) { return r.json(); }).then(function (j) {
-      latest = j.app;
-      var n = (j.notes || []).filter(function (x) { return (x.for || []).indexOf('app') >= 0; }).slice(0, 3);
+      latest = isWin ? (j.windowsApp || j.app) : j.app;
+      var os = isWin ? 'win' : isMac ? 'mac' : '';
+      var n = (j.notes || []).filter(function (x) { return (x.for || []).indexOf('app') >= 0 && (!x.os || !os || x.os === os); }).slice(0, 3);
       $('appNotes').innerHTML = n.length ? n.map(noteHtml).join('') : '<p class="muted">No app updates yet.</p>';
     }).catch(function () { $('appNotes').innerHTML = '<p class="muted">Can’t load the updates right now.</p>'; });
     function fmt(t) { try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } }
@@ -682,10 +683,12 @@
         $('resBody').innerHTML = '<div class="tips"><p><b>This code doesn’t include the laptop app.</b> It works in the online booth: open <a href="/">photobooth4u.netlify.app</a> on your tablet or laptop, and see your events in <a href="/lifetime/">My events</a>.</p><p>Want the app too, for events with no internet? <a href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a>.</p></div>';
         return;
       }
-      var dl = d.downloads, v = esc(dl.version), when = d.app && d.app.date ? ' · ' + esc(fmtDate(d.app.date)) : '';
+      var dl = d.downloads, v = esc(isWin ? (dl.windowsVersion || dl.version) : (dl.macVersion || dl.version));
+      var release = isWin ? (d.windowsApp || d.app) : d.app;
+      var when = release && release.date ? ' · ' + esc(fmtDate(release.date)) : '';
       var macPick = isMac ? 'mine' : '';
       $('resBody').innerHTML =
-        '<p style="margin:16px 0 0;font-weight:800">Latest version: ' + v + when + '</p>' +
+        '<p style="margin:16px 0 0;font-weight:800">Latest ' + (isWin ? 'Windows' : 'Mac') + ' version: ' + v + when + '</p>' +
         '<div class="dl">' +
         '<a class="' + (isWin ? 'mine' : '') + '" href="' + esc(dl.windows) + '"><b>Windows</b><span>Windows 10 / 11 · 64-bit</span></a>' +
         '<a class="' + macPick + '" href="' + esc(dl.macArm) + '"><b>Mac · Apple Silicon</b><span>M1, M2, M3, M4</span></a>' +

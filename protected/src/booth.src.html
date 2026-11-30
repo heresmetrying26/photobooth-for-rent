@@ -23146,6 +23146,47 @@
       justify-content: space-between;
     }
 
+    .gd-frames-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 4px 0 0;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px dashed var(--line, #ded6ca);
+      font-size: 12px;
+    }
+
+    .gd-frames-label-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-left: 22px;
+    }
+
+    .gd-frames-label-row.is-off {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .gd-flbl-preset {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--line, #d8cfc3);
+      background: #fff;
+      color: var(--ink-soft, #5f554a);
+      cursor: pointer;
+    }
+
+    .gd-flbl-preset.active {
+      border-color: var(--ink, #1c1a1e);
+      background: var(--ink, #1c1a1e);
+      color: #fff;
+    }
+
     /* Progressive disclosure drawers (.pb-more) across all platforms */
     details.pb-more {
       margin-top: 10px;
@@ -25072,10 +25113,18 @@
               </div>
             </div>
             <div class="guest-design-slots" id="guestDesignSlots"></div>
-            <label class="toggle-row" id="gdFramesRow" style="display:none; margin:2px 0 0; font-size:12px;">
-              <input type="checkbox" id="gdIncludeFramesToggle" checked>
-              <span>Show uploaded frames right alongside these designs (Frame 1, Frame 2…)</span>
-            </label>
+            <div class="gd-frames-wrap" id="gdFramesRow" style="display:none;">
+              <label class="toggle-row" style="margin:0; font-size:12px;">
+                <input type="checkbox" id="gdIncludeFramesToggle" checked>
+                <span>Keep added/customised frames in their own guest category (instead of inside each Ready design)</span>
+              </label>
+              <div class="gd-frames-label-row" id="gdFramesLabelRow">
+                <label for="gdFramesLabelInput" style="font-size:11.5px;font-weight:700;color:var(--ink-soft,#6b5f52);">Guest category label:</label>
+                <input type="text" id="gdFramesLabelInput" class="label-input" maxlength="28" placeholder="Customised frames" style="width:170px;min-height:28px;padding:3px 8px;font-size:12px;">
+                <button type="button" class="gd-flbl-preset" data-flbl="Customised frames">Customised frames</button>
+                <button type="button" class="gd-flbl-preset" data-flbl="My frames">My frames</button>
+              </div>
+            </div>
             <p class="panel-hint" id="guestDesignHint" style="margin:0; font-size:11.5px;">Tap designs below to add or remove them for guests, or tap a pill above to edit its colours &amp; text.</p>
           </div>
           <div class="step-head">
@@ -57604,7 +57653,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (G.pkBack) G.pkBack.classList.toggle('hide', !pickBackAllowed);
           G.pkg.classList.toggle('tier', !!pickTierMode);
           G.pkg.classList.toggle('tier-bw', !pickTierMode && pickTierFilter === 'receipt');
-          const sig = (pickTierMode ? 'T:' : (pickDesignMode ? 'D:' : 'L:')) + (pickTierFilter || '') + ':' + pickKeys.join(',');
+          const nameSig = pickDesignMode ? (typeof pickDesignsList !== 'undefined' ? pickDesignsList.map(o => o.name || '').join('|') : '') : pickKeys.map(pickName).join('|');
+          const sig = (pickTierMode ? 'T:' : (pickDesignMode ? 'D:' : 'L:')) + (pickTierFilter || '') + ':' + pickTitleText() + ':' + pickKeys.join(',') + ':' + nameSig;
           if (G.pkSig !== sig) {
             G.pkSig = sig;
             G.pkg.innerHTML = '';
@@ -80006,24 +80056,41 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       var guestDesigns = [];
       var activeDesignIdx = 0;
       var includeFramesInDesignPick = true;
+      var customFramesLabel = 'Customised frames';
       var themeMultiMode = false;
       var pickDesignMode = false;
       var pickTierMode = false;
       var pickTierFilter = null;
       var pickBackAllowed = false;
       var pickDesignsList = [];
+      var pickCustomTitle = '';
+      var pickCustomSub = '';
 
+      function effectiveCustomFramesLabel() {
+        var v = typeof customFramesLabel === 'string' ? customFramesLabel.trim() : '';
+        return v || 'Customised frames';
+      }
+      function isCustomFrameKey(k) {
+        return typeof k === 'string' && (/^frame:/.test(k) || /^sheet:/.test(k) || k === 'framesheet');
+      }
+      function hasAnyCustomFrameTarget() {
+        return (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.length > 0)
+          || (typeof sheetPresets !== 'undefined' && Array.isArray(sheetPresets) && sheetPresets.length > 1);
+      }
+      function isCustomNamedDesign(slot) {
+        if (!slot || !slot.name) return false;
+        return !!(slot.customNamed || !/^Design \d+$/.test(slot.name));
+      }
       function framesStandAlongsideDesigns() {
         if (!includeFramesInDesignPick || !(typeof myFrames !== 'undefined' && myFrames && myFrames.length)) return false;
         // Only with 2+ designs do uploaded frames stand as their own top-level choices next to the designs.
-        // With a single design the frames are ordinary layout cards: they can be the main layout and be ticked
-        // (several at once) for guests to choose. Before, a stale design-1 layout ('strip') made this true with
-        // one design, so every tick on an uploaded frame was ignored and snapped back off (Android: "can't tick").
+        // With a single design the frames are ordinary layout cards in Setup: they can be the main layout and be ticked
+        // (several at once) for guests to choose. Photo Session still categorises them separately via shouldSeparateCustomFrames().
         return guestDesigns.length >= 2;
       }
       function designSlotFallbackLayout(slot) {
-        if (slot && slot.layout && slot.layout !== 'myframe' && LAYOUT_DEFS[slot.layout]) return slot.layout;
-        var gl = slot && Array.isArray(slot.guestLayouts) ? slot.guestLayouts.find(function (k) { return LAYOUT_DEFS[k] && k !== 'myframe'; }) : null;
+        if (slot && slot.layout && slot.layout !== 'myframe' && !isCustomFrameKey(slot.layout) && LAYOUT_DEFS[slot.layout]) return slot.layout;
+        var gl = slot && Array.isArray(slot.guestLayouts) ? slot.guestLayouts.find(function (k) { return LAYOUT_DEFS[k] && k !== 'myframe' && !isCustomFrameKey(k); }) : null;
         return gl || 'strip';
       }
       function captureCurrentDesignSlot(existing) {
@@ -80038,6 +80105,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return {
           id: (existing && existing.id) || ('gd-' + Math.random().toString(36).slice(2, 8)),
           name: (existing && existing.name) || ('Design ' + (guestDesigns.length + 1)),
+          customNamed: !!(existing && existing.customNamed),
           settings: st,
           layout: lay,
           guestPick: !!guestPickOn,
@@ -80083,7 +80151,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var st = slot.settings || {};
         var bg = (st.bgAssetId && typeof ASSETS !== 'undefined' && ASSETS[st.bgAssetId]) ? ASSETS[st.bgAssetId].url : (st.bgAssetUrl || null);
         var base = snapshotSetup({ skipDesignSync: true });
-        var targetLayout = (forGuest && framesStandAlongsideDesigns()) ? designSlotFallbackLayout(slot) : (slot.layout || base.layout);
+        var targetLayout = (forGuest && shouldSeparateCustomFrames()) ? designSlotFallbackLayout(slot) : (slot.layout || base.layout);
         var next = Object.assign({}, base, st, {
           layout: targetLayout,
           guestPick: !!slot.guestPick,
@@ -80092,7 +80160,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           activeFrame: slot.activeFrameId || base.activeFrame || '',
           guestDesigns: guestDesigns,
           activeDesignIdx: activeDesignIdx,
-          includeFramesInDesignPick: includeFramesInDesignPick
+          includeFramesInDesignPick: includeFramesInDesignPick,
+          customFramesLabel: customFramesLabel
         });
         var thumbOnly = !!(opts && opts.thumbOnly);
         var fastGuest = !!((forGuest || (opts && opts.fastGuest)) && !thumbOnly);
@@ -80118,7 +80187,82 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         }
         applyDesignSlotSync(slot, idx, forGuest, opts);
       }
+      function selectedCustomFrameKeys(tierFilter) {
+        if (!includeFramesInDesignPick || !hasAnyCustomFrameTarget()) return [];
+        ensureGuestDesigns();
+        var multi = guestDesigns.length >= 2;
+        if (!multi && !guestPickOn) return [];
+        var out = [];
+        var add = function (k) { if (k && out.indexOf(k) < 0) out.push(k); };
+        var frames = (typeof myFrames !== 'undefined' && Array.isArray(myFrames)) ? myFrames : [];
+        var anyChooseIds = chooseIds.slice();
+        guestDesigns.forEach(function (sl) {
+          if (sl && Array.isArray(sl.chooseIds)) {
+            sl.chooseIds.forEach(function (cid) { if (anyChooseIds.indexOf(cid) < 0) anyChooseIds.push(cid); });
+          }
+        });
+        if (frames.length) {
+          frames.forEach(function (f) {
+            if (!f) return;
+            var picked = guestPickOn
+              ? (anyChooseIds.indexOf(f.id) >= 0 || (setupLayout === 'myframe' && f.id === activeFrameId))
+              : (anyChooseIds.indexOf(f.id) >= 0 || (multi && !anyChooseIds.length) || (setupLayout === 'myframe' && f.id === activeFrameId));
+            if (picked) add('frame:' + f.id);
+          });
+        }
+        var anySlotHasKey = function (k) {
+          if (setupLayout === 'framesheet' && k === 'framesheet') return true;
+          if (setupLayout === 'framesheet' && k === 'sheet:' + activeSheetPresetId) return true;
+          if (guestPickOn && guestLayoutSet.indexOf(k) >= 0) return true;
+          return guestDesigns.some(function (sl) {
+            if (!sl) return false;
+            if (k === 'framesheet' && sl.layout === 'framesheet') return true;
+            return !!(sl.guestPick && Array.isArray(sl.guestLayouts) && sl.guestLayouts.indexOf(k) >= 0);
+          });
+        };
+        if (typeof sheetPresets !== 'undefined' && Array.isArray(sheetPresets) && sheetPresets.length > 1) {
+          sheetPresets.forEach(function (p) {
+            if (!p) return;
+            var k = 'sheet:' + p.id;
+            if (anySlotHasKey(k)) add(k);
+          });
+        } else if (frames.length) {
+          if (anySlotHasKey('framesheet')) add('framesheet');
+        }
+        if (tierFilter) {
+          out = out.filter(function (k) { return layoutFitsTier(k, tierFilter); });
+        }
+        return out;
+      }
+      function designSlotStandardKeys(slot, idx, tierFilter) {
+        var keys = (idx === activeDesignIdx) ? guestChoiceKeys(null, false) : designSlotCandidateKeys(slot, idx);
+        keys = keys.filter(function (k) { return !isCustomFrameKey(k) && k !== 'myframe'; });
+        if (!keys.length) {
+          var fb = designSlotFallbackLayout(slot);
+          if (fb && !isCustomFrameKey(fb) && fb !== 'myframe') keys = [fb];
+        }
+        if (tierFilter) {
+          keys = keys.filter(function (k) { return layoutFitsTier(k, tierFilter); });
+        }
+        return keys;
+      }
+      function shouldSeparateCustomFrames(tierFilter) {
+        if (!includeFramesInDesignPick || !hasAnyCustomFrameTarget()) return false;
+        ensureGuestDesigns();
+        var cf = selectedCustomFrameKeys(tierFilter);
+        if (!cf.length) return false;
+        if (guestDesigns.length >= 2) return true;
+        // Single Ready design: separate whenever guests ALSO have built-in/receipt Ready-design layout(s) to pick from.
+        if (!guestPickOn) return false;
+        var effTier = tierFilter || ((typeof payActive === 'function' && payActive() && payCfg && payCfg.dual && sessionTier) ? sessionTier : null);
+        var isStd = function (k) {
+          if (!k || isCustomFrameKey(k) || k === 'myframe' || !LAYOUT_DEFS[k]) return false;
+          return !effTier || layoutFitsTier(k, effTier);
+        };
+        return isStd(setupLayout) || guestLayoutSet.some(isStd);
+      }
       function designSlotChoiceCount(slot, idx) {
+        if (shouldSeparateCustomFrames()) return designSlotStandardKeys(slot, idx).length;
         if (idx === activeDesignIdx) return guestChoiceKeys().length;
         if (!slot || !slot.guestPick) return 1;
         var stdCount = (slot.guestLayouts || []).filter(function (k) { return !/^frame:/.test(k); }).length + 1;
@@ -80136,16 +80280,19 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var clrBtn = document.getElementById('gdClearBtn');
         var frRow = document.getElementById('gdFramesRow');
         var frChk = document.getElementById('gdIncludeFramesToggle');
+        var frLblIn = document.getElementById('gdFramesLabelInput');
+        var frLblRow = document.getElementById('gdFramesLabelRow');
         var themeSec = document.getElementById('themeSection');
         if (!bar) return;
         ensureGuestDesigns();
         var isSingle = guestDesigns.length <= 1;
-        var showExpanded = !isSingle || themeMultiMode;
+        var sepFrames = shouldSeparateCustomFrames();
+        var showExpanded = !isSingle || themeMultiMode || sepFrames;
         if (wrap) wrap.classList.toggle('single-mode', !showExpanded);
         if (themeSec) themeSec.classList.toggle('multi-on', !!themeMultiMode || !isSingle);
         if (titleEl) {
           titleEl.textContent = isSingle
-            ? 'Pick multiple designs directly below'
+            ? (sepFrames ? 'Ready design (kept separate from your custom frames)' : 'Pick multiple designs directly below')
             : ('Guest designs · ' + guestDesigns.length + ' selected (guests pick one)');
         }
         if (multiBtn) {
@@ -80192,7 +80339,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             b.type = 'button';
             b.className = 'gd-slot' + (i === activeDesignIdx ? ' on' : '');
             var curGuestCount = designSlotChoiceCount(slot, i);
-            var badgeLay = framesStandAlongsideDesigns() ? designSlotFallbackLayout(slot) : slot.layout;
+            var badgeLay = (framesStandAlongsideDesigns() || sepFrames) ? designSlotFallbackLayout(slot) : slot.layout;
             var badgeText = curGuestCount > 1 ? (curGuestCount + ' layouts') : (LAYOUT_DEFS[badgeLay] ? LAYOUT_DEFS[badgeLay].name : '1 layout');
             var nmSp = document.createElement('span');
             nmSp.textContent = slot.name || ('Design ' + (i + 1));
@@ -80237,7 +80384,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             var cloned = JSON.parse(JSON.stringify(guestDesigns[activeDesignIdx]));
             cloned.id = 'gd-' + Math.random().toString(36).slice(2, 8);
             cloned.name = 'Design ' + (guestDesigns.length + 1);
-            if (cloned.layout === 'myframe') cloned.layout = designSlotFallbackLayout(cloned);
+            cloned.customNamed = false;
+            if (cloned.layout === 'myframe' || isCustomFrameKey(cloned.layout)) cloned.layout = designSlotFallbackLayout(cloned);
             guestDesigns.push(cloned);
             activeDesignIdx = guestDesigns.length - 1;
             renderGuestDesignBar();
@@ -80247,12 +80395,18 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           });
           bar.appendChild(add);
         }
-        if (renBtn) renBtn.hidden = isSingle;
+        if (renBtn) renBtn.hidden = !showExpanded;
         if (remBtn) remBtn.hidden = isSingle;
         if (clrBtn) clrBtn.hidden = isSingle;
-        var hasFrames = typeof myFrames !== 'undefined' && myFrames && myFrames.length > 0;
-        if (frRow) frRow.style.display = (!isSingle && hasFrames) ? '' : 'none';
+        var hasFrames = hasAnyCustomFrameTarget();
+        var showFrRow = hasFrames && (!isSingle || guestPickOn || selectedCustomFrameKeys().length > 0);
+        if (frRow) frRow.style.display = showFrRow ? '' : 'none';
         if (frChk) frChk.checked = !!includeFramesInDesignPick;
+        if (frLblRow) frLblRow.classList.toggle('is-off', !includeFramesInDesignPick);
+        if (frLblIn && document.activeElement !== frLblIn) frLblIn.value = customFramesLabel || 'Customised frames';
+        document.querySelectorAll('.gd-flbl-preset').forEach(function (pb) {
+          pb.classList.toggle('active', effectiveCustomFramesLabel().toLowerCase() === (pb.dataset.flbl || '').toLowerCase());
+        });
       }
       (function () {
         var multiBtn = document.getElementById('gdMultiBtn');
@@ -80261,6 +80415,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var rem = document.getElementById('gdRemoveBtn');
         var clr = document.getElementById('gdClearBtn');
         var frChk = document.getElementById('gdIncludeFramesToggle');
+        var frLblIn = document.getElementById('gdFramesLabelInput');
         if (multiBtn) {
           multiBtn.addEventListener('click', function () {
             themeMultiMode = !themeMultiMode;
@@ -80282,15 +80437,41 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
           });
         }
+        if (frLblIn) {
+          frLblIn.addEventListener('input', function () {
+            customFramesLabel = frLblIn.value.slice(0, 28);
+            document.querySelectorAll('.gd-flbl-preset').forEach(function (pb) {
+              pb.classList.toggle('active', effectiveCustomFramesLabel().toLowerCase() === (pb.dataset.flbl || '').toLowerCase());
+            });
+            try { if (typeof G !== 'undefined' && G) G.pkSig = ''; } catch (e) { }
+            if (typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          });
+        }
+        document.querySelectorAll('.gd-flbl-preset').forEach(function (pb) {
+          pb.addEventListener('click', function () {
+            customFramesLabel = pb.dataset.flbl || 'Customised frames';
+            if (frLblIn) frLblIn.value = customFramesLabel;
+            renderGuestDesignBar();
+            try { if (typeof G !== 'undefined' && G) G.pkSig = ''; } catch (e) { }
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          });
+        });
         if (ren) {
           ren.addEventListener('click', async function () {
             ensureGuestDesigns();
             var cur = guestDesigns[activeDesignIdx];
-            var nm = await askText({ title: 'Rename guest design', placeholder: cur.name || 'Design 1', initial: cur.name || '', ok: 'Save name', max: 28 });
+            var nm = await askText({ title: 'Rename guest design', placeholder: cur.name || 'Design 1', value: cur.name || '', ok: 'Save name', max: 28 });
             if (!nm || !nm.trim()) return;
             cur.name = nm.trim().slice(0, 28);
+            cur.customNamed = true;
+            try { if (typeof G !== 'undefined' && G) G.pkSig = ''; } catch (e) { }
             renderGuestDesignBar();
+            if (typeof refreshWelcome === 'function') refreshWelcome();
+            if (typeof guestRender === 'function') guestRender();
+            if (typeof tabletBridgeSync === 'function') try { tabletBridgeSync(); } catch (e) { }
             if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+            showToast('Renamed to “' + cur.name + '”', 1800);
           });
         }
         if (rem) {
@@ -80446,8 +80627,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
           return;
         }
-        var n = guestChoiceKeys().length;
-        guestPickHint.innerHTML = 'Tap a card to make it default. Tick ✓ other cards to let guests pick: <b>' + n + ' to choose from</b>' + (n < 2 ? ' (tick at least one more)' : '') + '.';
+        var n = guestChoiceKeys(null, true).length;
+        var sepNote = shouldSeparateCustomFrames() ? (' (added/customised frames in “' + effectiveCustomFramesLabel() + '”)') : '';
+        guestPickHint.innerHTML = 'Tap a card to make it default. Tick ✓ other cards to let guests pick: <b>' + n + ' to choose from</b>' + sepNote + (n < 2 ? ' (tick at least one more)' : '') + '.';
         if (typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
       }
       if (tickAllLayoutsBtn) {
@@ -80482,8 +80664,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       });
       function guestChoiceKeys(tierFilter, mergeStandaloneFrames) {
-        var includeAllFrames = !!(mergeStandaloneFrames && framesStandAlongsideDesigns());
-        var standAlone = !mergeStandaloneFrames && framesStandAlongsideDesigns();
+        var sepOn = shouldSeparateCustomFrames(tierFilter);
+        var includeAllFrames = !!(mergeStandaloneFrames && (framesStandAlongsideDesigns() || sepOn));
+        var standAlone = !mergeStandaloneFrames && (framesStandAlongsideDesigns() || sepOn);
         var main = mainLayoutKey(), keys = [];
         var addKey = function (k) { if (k && keys.indexOf(k) < 0) keys.push(k); };
         if (!guestPickOn) {
@@ -80497,14 +80680,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               var k = 'frame:' + f.id;
               if (includeAllFrames || k === main || chooseIds.indexOf(f.id) >= 0) addKey(k);
             });
-          }
-          if (typeof sheetPresets !== 'undefined' && sheetPresets.length > 1) {
-            sheetPresets.forEach(function (p) {
-              var k = 'sheet:' + p.id;
-              if (k === main || guestLayoutSet.indexOf(k) >= 0) addKey(k);
-            });
-          } else if (myFrames && myFrames.length) {
-            if ('framesheet' === main || guestLayoutSet.indexOf('framesheet') >= 0) addKey('framesheet');
+            if (typeof sheetPresets !== 'undefined' && sheetPresets.length > 1) {
+              sheetPresets.forEach(function (p) {
+                var k = 'sheet:' + p.id;
+                if (k === main || guestLayoutSet.indexOf(k) >= 0) addKey(k);
+              });
+            } else if (myFrames && myFrames.length) {
+              if ('framesheet' === main || guestLayoutSet.indexOf('framesheet') >= 0) addKey('framesheet');
+            }
           }
           LAYOUT_ORDER.forEach(function (k) {
             if (!LAYOUT_DEFS[k]) return;
@@ -80533,27 +80716,27 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function designSlotCandidateKeys(slot, idx) {
         if (idx === activeDesignIdx) return guestChoiceKeys(null, false);
         if (!slot) return [];
-        var standAlone = framesStandAlongsideDesigns();
-        var main = (standAlone && slot.layout === 'myframe') ? designSlotFallbackLayout(slot)
+        var standAlone = framesStandAlongsideDesigns() || shouldSeparateCustomFrames();
+        var main = (standAlone && (slot.layout === 'myframe' || isCustomFrameKey(slot.layout))) ? designSlotFallbackLayout(slot)
           : (slot.layout === 'myframe' && slot.activeFrameId ? 'frame:' + slot.activeFrameId : (slot.layout || 'strip'));
         if (!slot.guestPick) return [main];
         var keys = [];
         var addKey = function (k) { if (k && keys.indexOf(k) < 0) keys.push(k); };
+        var gl = Array.isArray(slot.guestLayouts) ? slot.guestLayouts : [];
         if (!standAlone) {
           var cids = Array.isArray(slot.chooseIds) ? slot.chooseIds : [];
           (myFrames || []).forEach(function (f) {
             var k = 'frame:' + f.id;
             if (k === main || cids.indexOf(f.id) >= 0) addKey(k);
           });
-        }
-        var gl = Array.isArray(slot.guestLayouts) ? slot.guestLayouts : [];
-        if (typeof sheetPresets !== 'undefined' && sheetPresets.length > 1) {
-          sheetPresets.forEach(function (p) {
-            var k = 'sheet:' + p.id;
-            if (k === main || gl.indexOf(k) >= 0) addKey(k);
-          });
-        } else if (myFrames && myFrames.length) {
-          if ('framesheet' === main || gl.indexOf('framesheet') >= 0) addKey('framesheet');
+          if (typeof sheetPresets !== 'undefined' && sheetPresets.length > 1) {
+            sheetPresets.forEach(function (p) {
+              var k = 'sheet:' + p.id;
+              if (k === main || gl.indexOf(k) >= 0) addKey(k);
+            });
+          } else if (myFrames && myFrames.length) {
+            if ('framesheet' === main || gl.indexOf('framesheet') >= 0) addKey('framesheet');
+          }
         }
         LAYOUT_ORDER.forEach(function (k) {
           if (!LAYOUT_DEFS[k]) return;
@@ -80570,15 +80753,18 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       // "Choose your design" when picking from multiple guest designs, custom frames or collage sheets.
       function pickTitleText() {
+        if (pickCustomTitle) return pickCustomTitle;
         if (pickTierMode) return 'B&W or Coloured?';
         if (pickTierFilter === 'receipt') return 'B&W designs';
         if (pickTierFilter === 'photo') return 'Coloured designs';
         if (pickDesignMode) return 'Choose your design';
-        return pickKeys.length && pickKeys.every(function (k) { return /^frame:/.test(k) || /^sheet:/.test(k); }) ? 'Choose your design' : 'Choose your layout';
+        return pickKeys.length && pickKeys.every(function (k) { return isCustomFrameKey(k); }) ? effectiveCustomFramesLabel() : 'Choose your layout';
       }
       function pickSubText() {
+        if (pickCustomSub) return pickCustomSub;
         if (pickTierMode) return 'Pick a style to see its layouts';
-        if (pickDesignMode) return 'Pick a design or frame first';
+        if (pickDesignMode) return 'Pick a design or frame category first';
+        if (pickKeys.length && pickKeys.every(function (k) { return isCustomFrameKey(k); })) return 'Tap a frame to start your session';
         return 'Tap a layout to start your session';
       }
       function pickName(k) {
@@ -80731,22 +80917,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function guestTopDesignOptions(tierFilter) {
         ensureGuestDesigns();
         var opts = [];
-        var standAloneFrames = framesStandAlongsideDesigns();
-        var frames = (typeof myFrames !== 'undefined' && Array.isArray(myFrames)) ? myFrames : [];
         var effTier = tierFilter || ((typeof payActive === 'function' && payActive() && payCfg && payCfg.dual && sessionTier) ? sessionTier : null);
-        var filteredFrames = standAloneFrames ? frames.filter(function (f) {
-          if (!f) return false;
-          var picked = guestPickOn ? (chooseIds.indexOf(f.id) >= 0 || (setupLayout === 'myframe' && f.id === activeFrameId)) : (chooseIds.indexOf(f.id) >= 0 || !chooseIds.length);
-          if (!picked) return false;
-          if (!effTier) return true;
-          var ft = frameTier(f);
-          if (effTier === 'receipt') return ft === 'receipt' || ft === 'all';
-          return ft === 'photo' || ft === 'all';
-        }) : [];
-        var includeDesigns = guestDesigns.length >= 2 || (standAloneFrames && filteredFrames.length > 0);
+        var sepFrames = shouldSeparateCustomFrames(effTier);
+        var cfKeys = sepFrames ? selectedCustomFrameKeys(effTier) : [];
+        var includeDesigns = guestDesigns.length >= 2 || (sepFrames && cfKeys.length > 0);
         if (includeDesigns) {
           guestDesigns.forEach(function (sl, i) {
-            var tks = effTier ? designSlotKeysForTier(sl, i, effTier) : null;
+            var tks = sepFrames
+              ? designSlotStandardKeys(sl, i, effTier)
+              : (effTier ? designSlotKeysForTier(sl, i, effTier) : null);
             if (effTier && (!tks || !tks.length)) return;
             opts.push({
               key: 'gd:' + i,
@@ -80758,15 +80937,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             });
           });
         }
-        filteredFrames.forEach(function (f, fi) {
+        if (cfKeys.length) {
           opts.push({
-            key: 'frame:' + f.id,
-            kind: 'frame',
-            frame: f,
-            frameId: f.id,
-            name: f.name || ('Uploaded Frame ' + (fi + 1))
+            key: 'cat:frames',
+            kind: 'framecat',
+            keys: cfKeys,
+            repKey: cfKeys[0],
+            name: effectiveCustomFramesLabel()
           });
-        });
+        }
         return opts;
       }
       // When "Separate B&W and colour prints" is on and guests have options in BOTH kinds (and payment did not already pick one),
@@ -80775,7 +80954,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (!tierSplitOn()) return null;
         if (typeof payActive === 'function' && payActive() && payCfg && payCfg.dual && sessionTier) return null;
         ensureGuestDesigns();
-        if (guestDesigns.length < 2) {
+        var sepAny = shouldSeparateCustomFrames();
+        if (guestDesigns.length < 2 && !sepAny) {
           var allKeys = guestChoiceKeys(null, true);
           var bwKeys = guestChoiceKeys('receipt', true);
           var colKeys = guestChoiceKeys('photo', true);
@@ -80788,7 +80968,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             bw: {
               keys: bwKeys,
               displayCount: bwKeys.length,
-              unit: bwKeys.every(function (k) { return /^frame:/.test(k) || /^sheet:/.test(k); }) ? 'design' : 'layout',
+              unit: bwKeys.every(function (k) { return isCustomFrameKey(k); }) ? 'design' : 'layout',
               repKey: bwRep,
               repSlot: null,
               repIdx: 0
@@ -80796,7 +80976,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             col: {
               keys: colKeys,
               displayCount: colKeys.length,
-              unit: colKeys.every(function (k) { return /^frame:/.test(k) || /^sheet:/.test(k); }) ? 'design' : 'layout',
+              unit: colKeys.every(function (k) { return isCustomFrameKey(k); }) ? 'design' : 'layout',
               repKey: colRep,
               repSlot: null,
               repIdx: 0
@@ -80812,6 +80992,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             if (o.kind === 'frame') {
               count++;
               if (!repKey && layoutTier(o.key) === tier) repKey = o.key;
+            } else if (o.kind === 'framecat') {
+              var fks = o.keys || [];
+              count += fks.length;
+              var strictF = fks.find(function (k) { return layoutTier(k) === tier; });
+              if (!repKey && strictF) repKey = strictF;
             } else {
               var tks = o.tierKeys || designSlotKeysForTier(o.slot, o.idx, tier);
               count += tks.length;
@@ -80822,6 +81007,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (!repKey && topList.length) {
             var first = topList[0];
             if (first.kind === 'frame') repKey = first.key;
+            else if (first.kind === 'framecat') repKey = (first.keys && first.keys[0]) || 'myframe';
             else {
               var fk = first.tierKeys || designSlotKeysForTier(first.slot, first.idx, tier);
               repKey = fk[0] || designSlotFallbackLayout(first.slot);
@@ -80924,7 +81110,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               var tops = typeof guestTopDesignOptions === 'function' ? guestTopDesignOptions() : [];
               tops.forEach(function (o) {
                 if (o.kind === 'design') tasks.push({ slot: o.slot, idx: o.idx, lay: designSlotFallbackLayout(o.slot), gray: false });
-                else tasks.push({ slot: null, idx: 0, lay: o.key, gray: false });
+                else tasks.push({ slot: null, idx: 0, lay: o.repKey || o.key, gray: false });
               });
             }
           } catch (e) { }
@@ -81001,6 +81187,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           pickDesignMode = true;
           pickTierFilter = null;
           pickBackAllowed = false;
+          pickCustomTitle = '';
+          pickCustomSub = '';
           pickDesignsList = opts;
           pickOpen = true; pickResolve = resolve;
           pickKeys = opts.map(function (o) { return o.key; });
@@ -81047,6 +81235,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           pickDesignMode = true;
           pickTierFilter = tier;
           pickBackAllowed = !!(uiOpts && uiOpts.canBack);
+          pickCustomTitle = (uiOpts && uiOpts.title) || '';
+          pickCustomSub = (uiOpts && uiOpts.sub) || '';
           pickDesignsList = opts;
           pickOpen = true; pickResolve = resolve;
           pickKeys = opts.map(function (o) { return o.key; });
@@ -81062,6 +81252,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (pickThumbs.sig !== curSig) pickThumbs = { sig: curSig, urls: {} };
           var pending = [];
           var wantGray = tier === 'receipt';
+          var hasMixedKinds = opts.some(function (x) { return x.kind === 'design'; }) && opts.some(function (x) { return x.kind === 'framecat' || x.kind === 'frame'; });
           opts.forEach(function (o, i) {
             var b = document.createElement('button'); b.type = 'button'; b.className = 'pick-btn';
             var im = document.createElement('img'); im.alt = ''; im.decoding = 'async';
@@ -81079,13 +81270,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                 pending.push({ i: i, slot: o.slot, idx: o.idx, lay: prefLay || designSlotFallbackLayout(o.slot), gray: wantGray, im: im });
               }
             } else {
-              cachedUrl = !wantGray ? (pickThumbs.urls[o.key] || '') : '';
+              var thumbKey = o.repKey || o.key;
+              cachedUrl = !wantGray ? (pickThumbs.urls[thumbKey] || '') : '';
               if (cachedUrl) {
                 im.src = cachedUrl;
               } else {
-                var quick = /^frame:/.test(o.key) && typeof assetThumbUrl === 'function' ? assetThumbUrl(o.key.slice(6)) : '';
+                var quick = /^frame:/.test(thumbKey) && typeof assetThumbUrl === 'function' ? assetThumbUrl(thumbKey.slice(6)) : '';
                 if (quick) im.src = quick;
-                pending.push({ i: i, slot: null, idx: 0, lay: o.key, gray: wantGray, im: im });
+                pending.push({ i: i, slot: null, idx: 0, lay: thumbKey, gray: wantGray, im: im });
               }
             }
             var sp = document.createElement('span'); sp.className = 'pick-name'; sp.textContent = o.name;
@@ -81094,11 +81286,20 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               var nLay = Array.isArray(o.tierKeys) ? o.tierKeys.length : designSlotChoiceCount(o.slot, o.idx);
               var fbLay = (Array.isArray(o.tierKeys) && o.tierKeys.length) ? o.tierKeys[0] : designSlotFallbackLayout(o.slot);
               shBadge.textContent = nLay > 1 ? (nLay + ' layouts') : (pickName(fbLay) || 'Ready');
+            } else if (o.kind === 'framecat') {
+              var fcCount = (o.keys || []).length;
+              shBadge.textContent = fcCount + (fcCount === 1 ? ' frame' : ' frames');
             } else {
               var shots = typeof frameShotCount === 'function' ? frameShotCount(o.frame) : 4;
               shBadge.textContent = shots + (shots === 1 ? ' shot' : ' shots');
             }
             b.append(im, sp, shBadge);
+            if (hasMixedKinds) {
+              var catTag = document.createElement('span');
+              catTag.className = 'pick-tier-tag ' + (o.kind === 'design' ? 'color' : 'any');
+              catTag.textContent = o.kind === 'design' ? '✨ Ready design' : '🖼️ Custom frames';
+              b.append(catTag);
+            }
             b.addEventListener('click', function (e) { e.stopPropagation(); finishPick(o); });
             pickGrid.appendChild(b);
           });
@@ -81120,6 +81321,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           pickDesignMode = false;
           pickTierFilter = (uiOpts && uiOpts.tier) || null;
           pickBackAllowed = !!(uiOpts && uiOpts.canBack);
+          pickCustomTitle = (uiOpts && uiOpts.title) || '';
+          pickCustomSub = (uiOpts && uiOpts.sub) || '';
           pickOpen = true; pickResolve = resolve; pickKeys = keys;
           var pt = document.getElementById('pickTitle'); if (pt) pt.textContent = pickTitleText();
           var ps = document.getElementById('pickSub'); if (ps) ps.textContent = pickSubText();
@@ -81233,6 +81436,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         pickTierMode = false;
         pickTierFilter = null;
         pickBackAllowed = false;
+        pickCustomTitle = '';
+        pickCustomSub = '';
         if (pickBackBtn) pickBackBtn.hidden = true;
         pickGrid.classList.remove('tier-mode', 'tier-bw-step');
         pickOverlay.classList.remove('on');
@@ -81358,31 +81563,70 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                           key = 'frame:' + chosenTierTop.frameId;
                           break;
                         }
+                        if (chosenTierTop.kind === 'framecat') {
+                          var cfTierKeys = chosenTierTop.keys || [];
+                          if (cfTierKeys.length <= 1) {
+                            key = cfTierKeys[0] || 'myframe';
+                            break;
+                          }
+                          var cfTierPick = await pickLayout(cfTierKeys, { canBack: true, tier: chosenTier, title: chosenTierTop.name, sub: 'Tap a frame to start your session' });
+                          if (cfTierPick === '__back__') continue;
+                          if (!cfTierPick) { resetForNextGuest(); return; }
+                          key = cfTierPick;
+                          break;
+                        }
                         await applyDesignSlot(chosenTierTop.slot, chosenTierTop.idx, true, { fastGuest: true });
+                        keys = guestChoiceKeys(chosenTier, false);
+                        if (keys.length > 1) {
+                          var layPick = await pickLayout(keys, { canBack: true, tier: chosenTier, title: isCustomNamedDesign(chosenTierTop.slot) ? chosenTierTop.name : '' });
+                          if (layPick === '__back__') continue;
+                          if (!layPick) { resetForNextGuest(); return; }
+                          key = layPick;
+                        } else {
+                          key = keys[0] || setupLayout;
+                        }
+                        break;
                       } else if (tierTopOpts.length === 1) {
                         if (tierTopOpts[0].kind === 'frame') {
                           key = 'frame:' + tierTopOpts[0].frameId;
                           break;
                         }
-                        await applyDesignSlot(tierTopOpts[0].slot, tierTopOpts[0].idx, true, { fastGuest: true });
-                      }
-                      keys = guestChoiceKeys(chosenTier, false);
-                      if (keys.length > 1) {
-                        var layPick = await pickLayout(keys, { canBack: true, tier: chosenTier });
-                        if (layPick === '__back__') {
-                          if (tierTopOpts.length >= 2) continue;
-                          backToTier = true;
+                        if (tierTopOpts[0].kind === 'framecat') {
+                          var singleCfKeys = tierTopOpts[0].keys || [];
+                          keys = singleCfKeys;
+                          if (singleCfKeys.length > 1) {
+                            var singleCfPick = await pickLayout(singleCfKeys, { canBack: true, tier: chosenTier, title: tierTopOpts[0].name, sub: 'Tap a frame to start your session' });
+                            if (singleCfPick === '__back__') { backToTier = true; break; }
+                            if (!singleCfPick) { resetForNextGuest(); return; }
+                            key = singleCfPick;
+                          } else {
+                            key = singleCfKeys[0] || 'myframe';
+                          }
                           break;
                         }
-                        if (!layPick) {
-                          resetForNextGuest();
-                          return;
+                        await applyDesignSlot(tierTopOpts[0].slot, tierTopOpts[0].idx, true, { fastGuest: true });
+                        keys = guestChoiceKeys(chosenTier, false);
+                        if (keys.length > 1) {
+                          var layPick1 = await pickLayout(keys, { canBack: true, tier: chosenTier, title: isCustomNamedDesign(tierTopOpts[0].slot) ? tierTopOpts[0].name : '' });
+                          if (layPick1 === '__back__') { backToTier = true; break; }
+                          if (!layPick1) { resetForNextGuest(); return; }
+                          key = layPick1;
+                        } else {
+                          key = keys[0] || setupLayout;
                         }
-                        key = layPick;
+                        break;
                       } else {
-                        key = keys[0] || setupLayout;
+                        keys = guestChoiceKeys(chosenTier, false);
+                        if (keys.length > 1) {
+                          var layPickFallback = await pickLayout(keys, { canBack: true, tier: chosenTier });
+                          if (layPickFallback === '__back__') { backToTier = true; break; }
+                          if (!layPickFallback) { resetForNextGuest(); return; }
+                          key = layPickFallback;
+                        } else {
+                          key = keys[0] || setupLayout;
+                        }
+                        break;
                       }
-                      break;
                     }
                     if (backToTier) continue;
                     break;
@@ -81391,23 +81635,48 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               } else {
                 var topOpts = guestTopDesignOptions();
                 if (topOpts.length >= 2) {
-                  var chosenOpt = await pickTopOptions(topOpts);
-                  if (!chosenOpt) {
-                    resetForNextGuest();
-                    return;
-                  }
-                  didPickTop = true;
-                  if (chosenOpt.kind === 'frame') {
-                    key = 'frame:' + chosenOpt.frameId;
-                  } else {
+                  while (true) {
+                    var chosenOpt = await pickTopOptions(topOpts);
+                    if (!chosenOpt) {
+                      resetForNextGuest();
+                      return;
+                    }
+                    didPickTop = true;
+                    if (chosenOpt.kind === 'frame') {
+                      key = 'frame:' + chosenOpt.frameId;
+                      break;
+                    }
+                    if (chosenOpt.kind === 'framecat') {
+                      var cfKeys = chosenOpt.keys || [];
+                      if (cfKeys.length <= 1) {
+                        key = cfKeys[0] || 'myframe';
+                        break;
+                      }
+                      var cfPick = await pickLayout(cfKeys, { canBack: true, title: chosenOpt.name, sub: 'Tap a frame to start your session' });
+                      if (cfPick === '__back__') continue;
+                      if (!cfPick) { resetForNextGuest(); return; }
+                      key = cfPick;
+                      break;
+                    }
                     await applyDesignSlot(chosenOpt.slot, chosenOpt.idx, true, { fastGuest: true });
+                    keys = guestChoiceKeys();
+                    if (keys.length > 1) {
+                      var pickedLay = await pickLayout(keys, { canBack: true, title: isCustomNamedDesign(chosenOpt.slot) ? chosenOpt.name : '' });
+                      if (pickedLay === '__back__') continue;
+                      if (!pickedLay) { resetForNextGuest(); return; }
+                      key = pickedLay;
+                    } else {
+                      key = keys[0] || setupLayout;
+                    }
+                    break;
                   }
                 }
               }
             }
             if (!key) {
               keys = guestChoiceKeys();
-              key = keys.length > 1 ? await pickLayout(keys) : (keys[0] || setupLayout);
+              var activeSlotTitle = (guestDesigns[activeDesignIdx] && isCustomNamedDesign(guestDesigns[activeDesignIdx])) ? guestDesigns[activeDesignIdx].name : '';
+              key = keys.length > 1 ? await pickLayout(keys, activeSlotTitle ? { title: activeSlotTitle } : undefined) : (keys[0] || setupLayout);
             }
             if (!key) {
               resetForNextGuest();
@@ -85977,6 +86246,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             return {
               id: sl.id,
               name: sl.name,
+              customNamed: !!sl.customNamed,
               settings: sl.settings ? JSON.parse(JSON.stringify(sl.settings)) : {},
               layout: sl.layout,
               guestPick: !!sl.guestPick,
@@ -85991,7 +86261,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           themeId: themeId,
           layout: setupLayout,
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(),
-          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: includeFramesInDesignPick,
+          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: includeFramesInDesignPick, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome,
@@ -86619,12 +86889,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           }
           if (!(opts && opts.skipDesignSync)) {
             includeFramesInDesignPick = typeof s.includeFramesInDesignPick === 'boolean' ? s.includeFramesInDesignPick : true;
+            customFramesLabel = typeof s.customFramesLabel === 'string' ? s.customFramesLabel.slice(0, 28) : 'Customised frames';
             if (Array.isArray(s.guestDesigns) && s.guestDesigns.length) {
               var maxGd = typeof MAX_GUEST_DESIGNS === 'number' ? MAX_GUEST_DESIGNS : 24;
               guestDesigns = s.guestDesigns.slice(0, maxGd).map(function (sl, idx) {
                 return {
                   id: (sl && sl.id) || ('gd-' + (idx + 1)),
                   name: (sl && sl.name) || ('Design ' + (idx + 1)),
+                  customNamed: !!(sl && sl.customNamed),
                   settings: (sl && sl.settings && typeof sl.settings === 'object') ? JSON.parse(JSON.stringify(sl.settings)) : {},
                   layout: (sl && LAYOUT_DEFS[sl.layout]) ? sl.layout : setupLayout,
                   guestPick: !!(sl && sl.guestPick),
@@ -90173,6 +90445,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         await ensureAssets(ids);
         var bg = st.bgAssetId && ASSETS[st.bgAssetId] ? ASSETS[st.bgAssetId].url : null;
         applySetup(Object.assign(snapshotSetup(), st, { themeId: t.id }), bg);
+        if (typeof ensureGuestDesigns === 'function' && Array.isArray(guestDesigns) && guestDesigns[activeDesignIdx]) {
+          if (!guestDesigns[activeDesignIdx].customNamed && t.name) guestDesigns[activeDesignIdx].name = t.name;
+          if (typeof syncActiveDesignSlot === 'function') syncActiveDesignSlot();
+          if (typeof renderGuestDesignBar === 'function') renderGuestDesignBar();
+        }
         bgImageDataUrl = bg; imageDirty = true;
         lastSavedJson = null; scheduleSetupSave();
         showToast(t.name + ' applied');
@@ -97087,7 +97364,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (!t) return;
         applyTheme(t, { quiet: true, layout: lay || null });
         if (typeof ensureGuestDesigns === 'function' && Array.isArray(guestDesigns) && guestDesigns[activeDesignIdx]) {
-          if (/^Design \d+$/.test(guestDesigns[activeDesignIdx].name || '')) guestDesigns[activeDesignIdx].name = t.name;
+          if (!guestDesigns[activeDesignIdx].customNamed && t.name) guestDesigns[activeDesignIdx].name = t.name;
           if (typeof syncActiveDesignSlot === 'function') syncActiveDesignSlot();
           if (typeof renderGuestDesignBar === 'function') renderGuestDesignBar();
         }

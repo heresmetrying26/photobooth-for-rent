@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Full camera compatibility list for photobooth4u — Canon EOS R & DSLR, Nikon DSLR & Z, Sony Alpha, Fujifilm X & GFX, webcams, and HDMI capture cards. 200+ supported models.">
+  <title>Compatible Cameras | photobooth4u</title>
+  <link rel="canonical" href="https://photobooth4u.netlify.app/cameras/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="photobooth4u">
+  <meta property="og:title" content="Compatible Cameras — photobooth4u">
+  <meta property="og:description" content="Canon EOS R & DSLR, Nikon DSLR & Z, Sony Alpha, Fujifilm X & GFX, webcams, and HDMI capture cards. 200+ supported models.">
+  <meta property="og:url" content="https://photobooth4u.netlify.app/cameras/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    /* ═══════════════════════════════════════
+       DESIGN TOKENS
+    ═══════════════════════════════════════ */
+    :root {
+      --ink:        #0F0D12;
+      --ink80:      #0F0D12CC;
+      --muted:      #6B666C;
+      --muted2:     #9A969C;
+      --red:        #C93D27;
+      --red-dark:   #A9301D;
+      --tint:       #FBEDEA;
+      --paper:      #F5F1EA;
+      --line:       #E4DCCF;
+      --white:      #fff;
+      --green:      #1F6F62;
+      --green-tint: #E6F4F1;
+
+      --radius-card: 24px;
+      --shadow-sm:   0 2px 8px #0000000D;
+      --shadow-md:   0 8px 32px #00000014;
+      --shadow-lg:   0 20px 60px #00000018;
+    }
+
+    /* ═══════════════════════════════════════
+       RESET & BASE
+    ═══════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0 }
+    html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased }
+    body {
+      font-family: 'Manrope', Arial, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none }
+    img { display: block; max-width: 100% }
+
+    .wrap { width: min(1080px, calc(100% - 40px)); margin: 0 auto }
+
+    /* ═══════════════════════════════════════
+       NAVIGATION
+    ═══════════════════════════════════════ */
+    .nav-bar {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(245,241,234,.9);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 14px 0;
+    }
+    .nbrand {
+      display: flex; align-items: center; gap: 10px;
+    }
+    .nmark {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 3px;
+      width: 26px; height: 26px; flex: none;
+    }
+    .nmark i { background: var(--ink); border-radius: 4px; display: block }
+    .nmark i:nth-child(2) { background: var(--red) }
+    .nword b {
+      font-family: 'Fraunces', Georgia, serif;
+      font-weight: 600; font-size: 22px; letter-spacing: -.04em;
+    }
+    .navlinks { display: flex; align-items: center; gap: 2px; flex-wrap: wrap }
+    .navlinks a {
+      font-size: 13.5px; font-weight: 700; color: var(--muted);
+      padding: 8px 14px; border-radius: 999px; transition: all .2s;
+    }
+    .navlinks a:hover { color: var(--ink); background: #fff }
+    .navlinks a[aria-current] { color: var(--ink); background: #fff }
+    .navlinks .cta-nav {
+      color: #fff; background: var(--red); margin-left: 6px;
+    }
+    .navlinks .cta-nav:hover { background: var(--red-dark); color: #fff }
+
+    /* ═══════════════════════════════════════
+       HERO
+    ═══════════════════════════════════════ */
+    .hero {
+      position: relative;
+      text-align: center;
+      padding: 80px 0 64px;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 50% -10%, #C93D2714 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 11.5px; font-weight: 800; letter-spacing: .22em;
+      text-transform: uppercase; color: var(--red);
+      padding: 6px 14px; background: var(--tint); border-radius: 999px;
+      margin-bottom: 20px;
+    }
+    .hero-eyebrow::before { content: ''; width: 6px; height: 6px; background: var(--red); border-radius: 50% }
+    .hero h1 {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: clamp(38px, 6vw, 68px);
+      font-weight: 600; line-height: 1.03; letter-spacing: -.04em;
+      margin-bottom: 20px;
+    }
+    .hero h1 em { font-style: italic; font-weight: 300; color: var(--red) }
+    .hero .lead {
+      font-size: 17px; color: var(--muted); line-height: 1.65;
+      max-width: 560px; margin: 0 auto 36px;
+    }
+
+    /* ── Stats pills ── */
+    .stats-row {
+      display: flex; justify-content: center; flex-wrap: wrap; gap: 10px;
+      margin-bottom: 48px;
+    }
+    .stat-pill {
+      display: flex; align-items: center; gap: 8px;
+      background: #fff; border: 1.5px solid var(--line);
+      border-radius: 999px; padding: 10px 20px;
+      font-weight: 700; font-size: 14px;
+    }
+    .stat-pill span:first-child {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 22px; font-weight: 600; letter-spacing: -.03em;
+      color: var(--red);
+    }
+
+    /* ── Search ── */
+    .search-wrap { display: flex; justify-content: center; margin-bottom: 72px }
+    .search-box {
+      position: relative; width: min(520px, 100%);
+    }
+    .search-box svg {
+      position: absolute; left: 18px; top: 50%; transform: translateY(-50%);
+      pointer-events: none; color: var(--muted2);
+    }
+    #search {
+      width: 100%;
+      padding: 16px 20px 16px 50px;
+      border-radius: 999px;
+      border: 2px solid var(--line);
+      background: #fff;
+      font-family: 'Manrope', Arial, sans-serif;
+      font-size: 15.5px; font-weight: 500;
+      color: var(--ink);
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+      box-shadow: var(--shadow-sm);
+    }
+    #search::placeholder { color: var(--muted2) }
+    #search:focus {
+      border-color: var(--red);
+      box-shadow: 0 0 0 4px #C93D2718;
+    }
+
+    /* ═══════════════════════════════════════
+       BRAND SECTION HEADER
+    ═══════════════════════════════════════ */
+    .section-label {
+      font-size: 11px; font-weight: 800; letter-spacing: .2em;
+      text-transform: uppercase; color: var(--muted); text-align: center;
+      margin-bottom: 10px;
+    }
+    .section-title {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: clamp(24px, 3vw, 32px);
+      font-weight: 600; letter-spacing: -.03em;
+      text-align: center; margin-bottom: 8px;
+    }
+    .section-sub {
+      text-align: center; color: var(--muted); font-size: 15px;
+      max-width: 560px; margin: 0 auto 40px;
+    }
+
+    /* ═══════════════════════════════════════
+       BRAND CARDS — full-width, horizontal
+    ═══════════════════════════════════════ */
+    .brands { display: flex; flex-direction: column; gap: 28px; margin-bottom: 80px }
+
+    .brand-card {
+      background: #fff;
+      border-radius: var(--radius-card);
+      border: 1.5px solid var(--line);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow .3s, transform .3s;
+    }
+    .brand-card:hover {
+      box-shadow: var(--shadow-lg);
+      transform: translateY(-3px);
+    }
+
+    /* ── Top band (accent colour per brand) ── */
+    .brand-band {
+      height: 5px;
+      background: var(--brand-color, var(--red));
+    }
+
+    .brand-layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 0;
+    }
+
+    /* ── Camera photo panel ── */
+    .brand-photo {
+      position: relative;
+      background: var(--brand-bg, #111);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 32px 24px;
+      min-height: 280px;
+      overflow: hidden;
+    }
+    .brand-photo::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, #ffffff08 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .brand-photo img {
+      width: 100%;
+      max-width: 240px;
+      object-fit: contain;
+      object-position: center;
+      filter: drop-shadow(0 12px 32px #00000060);
+      transition: transform .4s cubic-bezier(.22,.68,0,1.2);
+      position: relative; z-index: 1;
+    }
+    .brand-card:hover .brand-photo img { transform: scale(1.05) translateY(-4px) }
+
+    .brand-name-badge {
+      position: relative; z-index: 1;
+      margin-top: 20px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .brand-logo-pill {
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.18);
+      backdrop-filter: blur(8px);
+      border-radius: 999px;
+      padding: 6px 16px;
+      color: #fff; font-weight: 800; font-size: 15px;
+      letter-spacing: .01em;
+    }
+    .brand-model-count {
+      color: rgba(255,255,255,.6);
+      font-size: 12px; font-weight: 600;
+    }
+
+    /* ── Model list panel ── */
+    .brand-models {
+      padding: 28px 32px 28px 28px;
+      display: flex; flex-direction: column; gap: 20px;
+      border-left: 1px solid var(--line);
+    }
+
+    .series { }
+    .series-label {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 10.5px; font-weight: 800; letter-spacing: .18em;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .series-label::after {
+      content: ''; flex: 1; height: 1px; background: var(--line);
+    }
+
+    .chips {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .chip {
+      font-size: 13px; font-weight: 600;
+      padding: 5px 12px;
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: default;
+      transition: background .15s, border-color .15s, color .15s;
+    }
+    .chip:hover {
+      background: var(--tint);
+      border-color: #E8B5AC;
+      color: var(--red-dark);
+    }
+    .chip.warn {
+      background: #FDF6E8;
+      border-color: #E8C88A;
+      color: #7A5C1A;
+    }
+    .chip.warn::after { content: ' ⚠'; font-size: 10px }
+
+    /* ── Webcam list ── */
+    .webcam-features {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .wcf {
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+    .wcf-icon { font-size: 20px; flex: none; line-height: 1.3 }
+    .wcf-text { font-size: 13px; line-height: 1.5 }
+    .wcf-text strong { display: block; font-weight: 700; margin-bottom: 2px }
+
+    /* ═══════════════════════════════════════
+       NOTES
+    ═══════════════════════════════════════ */
+    .notes-section { margin-bottom: 80px }
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    .note-card {
+      background: #fff;
+      border: 1.5px solid var(--line);
+      border-radius: 18px;
+      padding: 18px 20px;
+      display: flex; gap: 12px; align-items: flex-start;
+      box-shadow: var(--shadow-sm);
+    }
+    .note-icon { font-size: 20px; flex: none; line-height: 1.4 }
+    .note-body { font-size: 13.5px; color: var(--muted); line-height: 1.55 }
+    .note-body strong { color: var(--ink) }
+
+    /* ═══════════════════════════════════════
+       HOW TO CONNECT
+    ═══════════════════════════════════════ */
+    .steps-section { margin-bottom: 80px }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 16px;
+    }
+    .step {
+      background: #fff;
+      border-radius: 20px;
+      border: 1.5px solid var(--line);
+      padding: 24px 22px;
+      box-shadow: var(--shadow-sm);
+      position: relative; overflow: hidden;
+    }
+    .step::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: var(--red);
+    }
+    .step-num {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 42px; font-weight: 600; line-height: 1;
+      color: var(--red); opacity: .2;
+      margin-bottom: 12px;
+    }
+    .step-title { font-weight: 800; font-size: 15px; margin-bottom: 6px }
+    .step-desc { font-size: 13px; color: var(--muted); line-height: 1.55 }
+
+    /* ═══════════════════════════════════════
+       CTA BAND
+    ═══════════════════════════════════════ */
+    .cta-band {
+      background: var(--ink);
+      border-radius: 28px;
+      text-align: center;
+      padding: 60px 32px;
+      margin-bottom: 64px;
+      position: relative; overflow: hidden;
+    }
+    .cta-band::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(ellipse 60% 80% at 70% 50%, #C93D2730 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .cta-band h2 {
+      font-family: 'Fraunces', Georgia, serif;
+      color: #fff;
+      font-size: clamp(26px, 4vw, 40px);
+      letter-spacing: -.03em; line-height: 1.1;
+      margin-bottom: 12px; position: relative;
+    }
+    .cta-band p { color: #AAA8AD; font-size: 16px; margin-bottom: 28px; position: relative }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; position: relative }
+    .btn {
+      display: inline-block; padding: 15px 30px;
+      border-radius: 999px;
+      font-family: 'Manrope', Arial, sans-serif;
+      font-weight: 800; font-size: 15px;
+      text-decoration: none;
+      transition: transform .15s, background .2s;
+    }
+    .btn:hover { transform: translateY(-2px) }
+    .btn-red { background: var(--red); color: #fff }
+    .btn-red:hover { background: var(--red-dark) }
+    .btn-ghost {
+      background: rgba(255,255,255,.1);
+      color: #fff;
+      border: 1.5px solid rgba(255,255,255,.25);
+    }
+    .btn-ghost:hover { background: rgba(255,255,255,.18) }
+
+    /* ═══════════════════════════════════════
+       FOOTER
+    ═══════════════════════════════════════ */
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 28px 0 36px;
+      text-align: center;
+      font-size: 13px; color: var(--muted);
+    }
+    footer a { font-weight: 700; transition: color .2s }
+    footer a:hover { color: var(--ink) }
+    .foot-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 10px }
+
+    /* ═══════════════════════════════════════
+       SEARCH HIDE
+    ═══════════════════════════════════════ */
+    .chip.sch-hidden { display: none }
+    .brand-card.sch-hidden { display: none }
+
+    /* ═══════════════════════════════════════
+       RESPONSIVE
+    ═══════════════════════════════════════ */
+    @media (max-width: 760px) {
+      .brand-layout { grid-template-columns: 1fr }
+      .brand-photo { min-height: 200px; padding: 24px }
+      .brand-photo img { max-width: 180px }
+      .brand-models { border-left: none; border-top: 1px solid var(--line); padding: 22px 20px }
+      .hero { padding: 56px 0 44px }
+    }
+    @media (max-width: 480px) {
+      .stat-pill { padding: 8px 14px; font-size: 13px }
+      .stat-pill span:first-child { font-size: 18px }
+      .steps { grid-template-columns: 1fr 1fr }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ══ NAV ══ -->
+  <header class="nav-bar">
+    <div class="wrap">
+      <nav class="nav-inner">
+        <a class="nbrand" href="/">
+          <span class="nmark"><i></i><i></i><i></i><i></i></span>
+          <span class="nword"><b>photobooth4u</b></span>
+        </a>
+        <div class="navlinks">
+          <a href="/features/">Features</a>
+          <a href="/cameras/" aria-current="page">Cameras</a>
+          <a href="/compare/">Compare</a>
+          <a href="https://app.photobooth4u.com" class="cta-nav">Get the App</a>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ══ HERO ══ -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-eyebrow">Windows Camera Compatibility</div>
+      <h1>Your camera,<br><em>perfectly paired</em></h1>
+      <p class="lead">
+        Connect a Canon, Nikon, Sony, Fujifilm, webcam, or HDMI capture card and start
+        shooting in minutes — no extra software needed for most cameras.
+      </p>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-pill"><span id="totalCount">200</span> <span>Camera models</span></div>
+        <div class="stat-pill"><span>5</span> <span>Brands</span></div>
+        <div class="stat-pill"><span>USB</span> <span>Plug &amp; play</span></div>
+        <div class="stat-pill"><span>HDMI</span> <span>Capture cards</span></div>
+      </div>
+
+      <!-- Search -->
+      <div class="search-wrap">
+        <div class="search-box">
+          <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7"/><line x1="17" y1="17" x2="22" y2="22"/>
+          </svg>
+          <input type="search" id="search" placeholder="Search a model — R5, Z7 II, A7 IV, X-T5…" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+
+    <!-- ══ BRAND CARDS ══ -->
+    <div class="brands" id="brandsGrid">
+
+      <!-- ═══════════ CANON ═══════════ -->
+      <div class="brand-card" id="card-canon" style="--brand-color:#CC0000">
+        <div class="brand-band"></div>
+        <div class="brand-layout">
+
+          <div class="brand-photo" style="--brand-bg:#1A0A0A">
+            <img
+              src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/16/Canon_EOS_R5_%2850075282968%29.jpg/640px-Canon_EOS_R5_%2850075282968%29.jpg"
+              alt="Canon EOS R5 mirrorless camera"
+              loading="eager"
+              width="240" height="200">
+            <div class="brand-name-badge">
+              <span class="brand-logo-pill">Canon</span>
+              <span class="brand-model-count">EOS R · DSLR · EOS M</span>
+            </div>
+          </div>
+
+          <div class="brand-models">
+
+            <div class="series">
+              <div class="series-label">EOS R Series — Mirrorless</div>
+              <div class="chips" data-series="canon eos r">
+                <span class="chip">R</span><span class="chip">R1</span><span class="chip">R3</span>
+                <span class="chip">R5</span><span class="chip">R5 Mark II</span>
+                <span class="chip">R6</span><span class="chip">R6 Mark II</span>
+                <span class="chip">R6 Mark III</span><span class="chip">R6 V</span>
+                <span class="chip">R7</span><span class="chip">R8</span>
+                <span class="chip">R8 Mark II</span><span class="chip">R10</span>
+                <span class="chip">R50</span><span class="chip">R50 V</span>
+                <span class="chip">R100</span><span class="chip">Ra</span><span class="chip">RP</span>
+              </div>
+            </div>
+
+            <div class="series">
+              <div class="series-label">EOS DSLR Series</div>
+              <div class="chips" data-series="canon eos dslr">
+                <span class="chip">1000D</span><span class="chip">1100D</span><span class="chip">1200D</span>
+                <span class="chip">1300D</span><span class="chip">1500D</span><span class="chip">3000D</span>
+                <span class="chip">100D</span><span class="chip">200D</span><span class="chip">200D II</span>
+                <span class="chip">450D</span><span class="chip">500D</span><span class="chip">550D</span>
+                <span class="chip">600D</span><span class="chip">650D</span><span class="chip">700D</span>
+                <span class="chip">750D</span><span class="chip">760D</span><span class="chip">800D</span>
+                <span class="chip">850D</span><span class="chip">40D</span><span class="chip">50D</span>
+                <span class="chip">60D</span><span class="chip">70D</span><span class="chip">77D</span>
+                <span class="chip">80D</span><span class="chip">90D</span>
+                <span class="chip">5D Mark II</span><span class="chip">5D Mark III</span>
+                <span class="chip">5D Mark IV</span><span class="chip">5DS</span><span class="chip">5DS R</span>
+                <span class="chip">6D</span><span class="chip">6D Mark II</span>
+                <span class="chip">7D</span><span class="chip">7D Mark II</span>
+                <span class="chip">1D C</span><span class="chip">1D Mark III</span>
+                <span class="chip">1D Mark IV</span><span class="chip">1D X</span>
+                <span class="chip">1D X Mark II</span><span class="chip">1D X Mark III</span>
+                <span class="chip">1Ds Mark III</span>
+              </div>
+            </div>
+
+            <div class="series">
+              <div class="series-label">EOS M Series</div>
+              <div class="chips" data-series="canon eos m">
+                <span class="chip">M200</span>
+                <span class="chip warn" title="Remote shutter has restrictions from Canon">M50</span>
+                <span class="chip warn" title="Remote shutter has restrictions from Canon">M50 Mark II</span>
+                <span class="chip warn" title="Remote shutter has restrictions from Canon">M6 Mark II</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══════════ NIKON ═══════════ -->
+      <div class="brand-card" id="card-nikon" style="--brand-color:#D4A017">
+        <div class="brand-band"></div>
+        <div class="brand-layout">
+
+          <div class="brand-photo" style="--brand-bg:#0E0C07">
+            <img
+              src="https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Nikon_D750_%2815244056038%29.jpg/640px-Nikon_D750_%2815244056038%29.jpg"
+              alt="Nikon D750 DSLR camera"
+              loading="lazy"
+              width="240" height="200">
+            <div class="brand-name-badge">
+              <span class="brand-logo-pill" style="border-color:rgba(212,160,23,.4)">Nikon</span>
+              <span class="brand-model-count">DSLR · Mirrorless Z</span>
+            </div>
+          </div>
+
+          <div class="brand-models">
+
+            <div class="series">
+              <div class="series-label">DSLR Series</div>
+              <div class="chips" data-series="nikon dslr">
+                <span class="chip">D3</span><span class="chip">D3S</span><span class="chip">D3X</span>
+                <span class="chip">D4</span><span class="chip">D45</span>
+                <span class="chip">D5</span><span class="chip">D6</span><span class="chip">D90</span>
+                <span class="chip">D300</span><span class="chip">D300S</span><span class="chip">D500</span>
+                <span class="chip">D600</span><span class="chip">D610</span><span class="chip">D700</span>
+                <span class="chip">D750</span><span class="chip">D780</span>
+                <span class="chip">D800</span><span class="chip">D800E</span>
+                <span class="chip">D810</span><span class="chip">D810A</span><span class="chip">D850</span>
+                <span class="chip">D5000</span><span class="chip">D5100</span><span class="chip">D5200</span>
+                <span class="chip">D5300</span><span class="chip">D5500</span><span class="chip">D5600</span>
+                <span class="chip">D7000</span><span class="chip">D7100</span>
+                <span class="chip">D7200</span><span class="chip">D7500</span>
+                <span class="chip">Df</span><span class="chip">Nikon 1 V3</span>
+              </div>
+            </div>
+
+            <div class="series">
+              <div class="series-label">Mirrorless Z Series</div>
+              <div class="chips" data-series="nikon z mirrorless">
+                <span class="chip">Z5</span><span class="chip">Z5 II</span><span class="chip">Z5IIc</span>
+                <span class="chip">Z6</span><span class="chip">Z6 II</span><span class="chip">Z6 III</span>
+                <span class="chip">Z7</span><span class="chip">Z7 II</span>
+                <span class="chip">Z8</span><span class="chip">Z9</span>
+                <span class="chip">Z30</span><span class="chip">Z50</span><span class="chip">Z50 II</span>
+                <span class="chip">Zf</span><span class="chip">Zfc</span><span class="chip">ZR</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══════════ SONY ═══════════ -->
+      <div class="brand-card" id="card-sony" style="--brand-color:#1A1A1A">
+        <div class="brand-band"></div>
+        <div class="brand-layout">
+
+          <div class="brand-photo" style="--brand-bg:#0A0A0A">
+            <img
+              src="https://upload.wikimedia.org/wikipedia/commons/thumb/9/95/Sony_Alpha_A7_IV_%28ILCE-7M4%29_%282021%29_front.jpg/640px-Sony_Alpha_A7_IV_%28ILCE-7M4%29_%282021%29_front.jpg"
+              alt="Sony Alpha A7 IV mirrorless camera"
+              loading="lazy"
+              width="240" height="200">
+            <div class="brand-name-badge">
+              <span class="brand-logo-pill">Sony α</span>
+              <span class="brand-model-count">USB Remote · External Transfer</span>
+            </div>
+          </div>
+
+          <div class="brand-models">
+
+            <div class="series">
+              <div class="series-label">USB Remote Shooting <span style="font-size:10px;letter-spacing:0;text-transform:none;font-weight:500;color:var(--muted)">— Windows 11 x64</span></div>
+              <div class="chips" data-series="sony alpha usb remote">
+                <span class="chip">A6700</span><span class="chip">A1</span><span class="chip">A1 II</span>
+                <span class="chip">A9 II</span><span class="chip">A9 III</span>
+                <span class="chip">A7 IV</span><span class="chip">A7 V</span>
+                <span class="chip">A7R IV</span><span class="chip">A7R IVA</span>
+                <span class="chip">A7R V</span><span class="chip">A7R VI</span><span class="chip">A7S III</span>
+                <span class="chip">A7C</span><span class="chip">A7C II</span><span class="chip">A7CR</span>
+                <span class="chip">ZV-E10 II</span><span class="chip">ZV-E1</span>
+                <span class="chip">RX1R III</span><span class="chip">RX0 II</span>
+                <span class="chip">FX2</span><span class="chip">FX3</span><span class="chip">FX3A</span>
+                <span class="chip">FX30</span><span class="chip">ILX-LR1</span>
+              </div>
+            </div>
+
+            <div class="series">
+              <div class="series-label">External Photo Transfer <span style="font-size:10px;letter-spacing:0;text-transform:none;font-weight:500;color:var(--muted)">— all Windows</span></div>
+              <div class="chips" data-series="sony alpha external transfer">
+                <span class="chip">A6000</span><span class="chip">A6100</span>
+                <span class="chip">A6300</span><span class="chip">A6400</span>
+                <span class="chip">A6500</span><span class="chip">A6600</span>
+                <span class="chip">A7 III</span><span class="chip">ZV-E10</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══════════ FUJIFILM ═══════════ -->
+      <div class="brand-card" id="card-fuji" style="--brand-color:#1A5C3A">
+        <div class="brand-band"></div>
+        <div class="brand-layout">
+
+          <div class="brand-photo" style="--brand-bg:#0A1A0F">
+            <img
+              src="https://upload.wikimedia.org/wikipedia/commons/thumb/f/f6/Fujifilm_X-T4_with_XF_18-55_lens.jpg/640px-Fujifilm_X-T4_with_XF_18-55_lens.jpg"
+              alt="Fujifilm X-T4 mirrorless camera"
+              loading="lazy"
+              width="240" height="200">
+            <div class="brand-name-badge">
+              <span class="brand-logo-pill" style="border-color:rgba(26,92,58,.5)">Fujifilm</span>
+              <span class="brand-model-count">X Series · GFX Medium Format</span>
+            </div>
+          </div>
+
+          <div class="brand-models">
+
+            <div class="series">
+              <div class="series-label">X Series — APS-C Mirrorless</div>
+              <div class="chips" data-series="fujifilm fuji x series">
+                <span class="chip">X-M5</span><span class="chip">X-T3</span><span class="chip">X-T4</span>
+                <span class="chip">X-T5</span><span class="chip">X-Pro3</span>
+                <span class="chip">X-S10</span><span class="chip">X-S20</span>
+                <span class="chip">X-H2</span><span class="chip">X-H2S</span>
+              </div>
+            </div>
+
+            <div class="series">
+              <div class="series-label">GFX Series — Medium Format</div>
+              <div class="chips" data-series="fujifilm fuji gfx medium format">
+                <span class="chip">GFX 50S</span><span class="chip">GFX 50R</span>
+                <span class="chip">GFX50S II</span><span class="chip">GFX100</span>
+                <span class="chip">GFX100S</span><span class="chip">GFX100 II</span>
+                <span class="chip">GFX100S II</span><span class="chip">GFX100RF</span>
+                <span class="chip">GFX ETERNA 55</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══════════ WEBCAMS ═══════════ -->
+      <div class="brand-card" id="card-webcam" style="--brand-color:#1A4D99">
+        <div class="brand-band"></div>
+        <div class="brand-layout">
+
+          <div class="brand-photo" style="--brand-bg:#060E1E">
+            <img
+              src="https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Logitech_StreamCam_USB_webcam_in_packaging_%2848944695987%29.jpg/640px-Logitech_StreamCam_USB_webcam_in_packaging_%2848944695987%29.jpg"
+              alt="USB Webcam and HDMI capture card"
+              loading="lazy"
+              width="200" height="200">
+            <div class="brand-name-badge">
+              <span class="brand-logo-pill" style="border-color:rgba(26,77,153,.5)">USB &amp; HDMI</span>
+              <span class="brand-model-count">Webcams · Capture Cards</span>
+            </div>
+          </div>
+
+          <div class="brand-models">
+            <div class="webcam-features">
+              <div class="wcf">
+                <span class="wcf-icon">📷</span>
+                <div class="wcf-text">
+                  <strong>USB Webcams</strong>
+                  Logitech, Razer Kiyo, Elgato Facecam, Microsoft LifeCam — any UVC webcam works
+                </div>
+              </div>
+              <div class="wcf">
+                <span class="wcf-icon">🎞️</span>
+                <div class="wcf-text">
+                  <strong>HDMI Capture Cards</strong>
+                  Elgato Cam Link 4K, AVerMedia, Magewell, Blackmagic Web Presenter
+                </div>
+              </div>
+              <div class="wcf">
+                <span class="wcf-icon">🎬</span>
+                <div class="wcf-text">
+                  <strong>Action Cameras via HDMI</strong>
+                  GoPro Hero, DJI Action, Insta360 — connect via any capture card
+                </div>
+              </div>
+              <div class="wcf">
+                <span class="wcf-icon">🎥</span>
+                <div class="wcf-text">
+                  <strong>Cinema &amp; Broadcast Cameras</strong>
+                  Any camera with clean HDMI out — no brand restrictions
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /brands -->
+
+    <!-- ══ NOTES ══ -->
+    <div class="notes-section">
+      <p class="section-label">Good to know</p>
+      <h2 class="section-title">Compatibility notes</h2>
+      <p class="section-sub">A few things to check before your event.</p>
+      <div class="notes-grid">
+        <div class="note-card">
+          <span class="note-icon">🔵</span>
+          <div class="note-body">
+            <strong>Sony USB Remote Shooting</strong> requires <strong>Windows 11 x64</strong>.
+            Sony Imaging Edge is bundled with photobooth4u — no separate download needed.
+          </div>
+        </div>
+        <div class="note-card">
+          <span class="note-icon">⚠️</span>
+          <div class="note-body">
+            <strong>Canon EOS M50 / M50 Mark II / M6 Mark II</strong> have remote shutter restrictions from Canon.
+            The physical shutter button still works in Roving mode.
+          </div>
+        </div>
+        <div class="note-card">
+          <span class="note-icon">🟢</span>
+          <div class="note-body">
+            <strong>Fujifilm cameras</strong> must be set to <strong>PC Shooting / Tethered Shooting</strong>
+            mode in the camera menu before connecting USB.
+          </div>
+        </div>
+        <div class="note-card">
+          <span class="note-icon">✅</span>
+          <div class="note-body">
+            <strong>All Canon EOS R and DSLR bodies</strong> connect via USB with live view + remote shutter
+            out of the box — no extra setup needed.
+          </div>
+        </div>
+        <div class="note-card">
+          <span class="note-icon">🔌</span>
+          <div class="note-body">
+            <strong>HDMI capture cards</strong> require a <strong>clean HDMI output</strong> (no on-screen overlays).
+            Most modern cameras support this in settings.
+          </div>
+        </div>
+        <div class="note-card">
+          <span class="note-icon">📡</span>
+          <div class="note-body">
+            <strong>Sony External Photo Transfer</strong> works with older Alpha bodies on all Windows versions —
+            photos transfer automatically after each shot.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ HOW TO CONNECT ══ -->
+    <div class="steps-section">
+      <p class="section-label">Setup guide</p>
+      <h2 class="section-title">Up and running in minutes</h2>
+      <p class="section-sub">Most cameras are plug-and-play — no drivers required.</p>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-title">Plug in via USB</div>
+          <div class="step-desc">Use your camera's original USB cable. Set the camera to PC Tethering or PC Remote mode in settings.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-title">Open photobooth4u</div>
+          <div class="step-desc">Launch the Desktop app or Print Helper. It auto-detects your camera instantly.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-title">Test your camera</div>
+          <div class="step-desc">Go to <strong>Settings → Camera Test</strong> to confirm live view and shutter work before your event.</div>
+        </div>
+        <div class="step">
+          <div class="step-num">4</div>
+          <div class="step-title">Start shooting!</div>
+          <div class="step-desc">That's it. Your camera is ready. Set up your booth and start taking photos.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ CTA ══ -->
+    <div class="cta-band">
+      <h2>Ready to try with your camera?</h2>
+      <p>Download the app free and connect your camera in under 5 minutes.</p>
+      <div class="btn-row">
+        <a href="https://app.photobooth4u.com" class="btn btn-red">Get the App — Free</a>
+        <a href="/camera-test/windows/" class="btn btn-ghost">Camera Test Page</a>
+      </div>
+    </div>
+
+    <!-- ══ FOOTER ══ -->
+    <footer>
+      <div class="foot-links">
+        <a href="/">Home</a>
+        <a href="/features/">Features</a>
+        <a href="/cameras/">Cameras</a>
+        <a href="/compare/">Compare</a>
+        <a href="/faq/">FAQ</a>
+      </div>
+      <p>Compatibility and available features depend on firmware version and connection method.</p>
+    </footer>
+
+  </div><!-- /wrap -->
+
+  <script>
+    // ── Live search ────────────────────────────────────────
+    const searchEl = document.getElementById('search');
+    const allCards = [...document.querySelectorAll('.brand-card')];
+
+    searchEl.addEventListener('input', () => {
+      const q = searchEl.value.trim().toLowerCase();
+
+      allCards.forEach(card => {
+        if (!q) {
+          card.classList.remove('sch-hidden');
+          card.querySelectorAll('.chip').forEach(c => c.classList.remove('sch-hidden'));
+          return;
+        }
+
+        const chips = [...card.querySelectorAll('.chip')];
+        const seriesTexts = [...card.querySelectorAll('[data-series]')]
+          .map(el => el.dataset.series.toLowerCase()).join(' ');
+        const brandId = (card.id || '').toLowerCase();
+
+        // Brand-level match — show entire card if brand name matches
+        if (brandId.includes(q) || seriesTexts.includes(q)) {
+          card.classList.remove('sch-hidden');
+          chips.forEach(c => c.classList.remove('sch-hidden'));
+          return;
+        }
+
+        let anyMatch = false;
+        chips.forEach(chip => {
+          const matches = chip.textContent.trim().toLowerCase().includes(q);
+          chip.classList.toggle('sch-hidden', !matches);
+          if (matches) anyMatch = true;
+        });
+
+        // Check webcam list items too
+        [...card.querySelectorAll('.wcf-text')].forEach(el => {
+          if (el.textContent.toLowerCase().includes(q)) anyMatch = true;
+        });
+
+        card.classList.toggle('sch-hidden', !anyMatch);
+      });
+    });
+
+    // ── Auto-count total models ───────────────────────────
+    const total = document.querySelectorAll('#card-canon .chip, #card-nikon .chip, #card-sony .chip, #card-fuji .chip').length;
+    document.getElementById('totalCount').textContent = total + '+';
+  </script>
+
+</body>
+</html>

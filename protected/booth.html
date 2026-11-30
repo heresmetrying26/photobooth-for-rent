@@ -2895,6 +2895,12 @@
       letter-spacing: 0.5px;
     }
 
+    .layout-btn.design-layout-disabled {
+      opacity: .42;
+      filter: grayscale(.35);
+      cursor: not-allowed;
+    }
+
     .layout-btn.active {
       border-color: var(--blue-deep);
       color: var(--ink);
@@ -23198,12 +23204,7 @@
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
-      padding-left: 22px;
-    }
-
-    .gd-frames-label-row.is-off {
-      opacity: 0.45;
-      pointer-events: none;
+      padding-left: 0;
     }
 
     .gd-flbl-preset {
@@ -25149,10 +25150,7 @@
             </div>
             <div class="guest-design-slots" id="guestDesignSlots"></div>
             <div class="gd-frames-wrap" id="gdFramesRow" style="display:none;">
-              <label class="toggle-row" style="margin:0; font-size:12px;">
-                <input type="checkbox" id="gdIncludeFramesToggle" checked>
-                <span>Keep added/customised frames in their own guest category (instead of inside each Ready design)</span>
-              </label>
+              <p class="panel-hint" style="margin:0 0 6px; font-size:12px;">Added/customised frames always stay in their own guest category.</p>
               <div class="gd-frames-label-row" id="gdFramesLabelRow">
                 <label for="gdFramesLabelInput" style="font-size:11.5px;font-weight:700;color:var(--ink-soft,#6b5f52);">Guest category label:</label>
                 <input type="text" id="gdFramesLabelInput" class="label-input" maxlength="28" placeholder="Customised frames" style="width:170px;min-height:28px;padding:3px 8px;font-size:12px;">
@@ -48091,6 +48089,36 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (currentLayout === 'framesheet' && typeof activeSheetPresetId !== 'undefined' && activeSheetPresetId && typeof sheetPresets !== 'undefined' && sheetPresets.length > 1) return 'sheet:' + activeSheetPresetId;
         return currentLayout;
       }
+      function themeForDesignId(id) {
+        if (!id) return null;
+        var list = [];
+        if (typeof myThemes !== 'undefined' && Array.isArray(myThemes)) list = list.concat(myThemes);
+        if (typeof THEMES !== 'undefined' && Array.isArray(THEMES)) list = list.concat(THEMES);
+        return list.find(function (t) { return t && t.id === id; }) || null;
+      }
+      function themeCategoryForId(id) {
+        var t = themeForDesignId(id);
+        if (!t) return '';
+        if (t.mine) return 'My themes';
+        return Array.isArray(t.cats) && t.cats.length ? t.cats[0] : '';
+      }
+      function selectedDesignCategory(t) {
+        var selected = typeof themeCat === 'string' ? themeCat : 'All';
+        if (selected !== 'All' && t && (selected === 'My themes' || Array.isArray(t.cats) && t.cats.indexOf(selected) >= 0)) return selected;
+        if (t && t.mine) return 'My themes';
+        return t && Array.isArray(t.cats) && t.cats.length ? t.cats[0] : '';
+      }
+      function layoutAllowedForDesign(slot, key) {
+        var def = LAYOUT_DEFS[key];
+        if (!def) return true;
+        var themeId = slot && slot.settings && slot.settings.themeId;
+        if (!themeId) return true;
+        var category = (slot && slot.designCategory) || themeCategoryForId(themeId);
+        return category === 'Receipt' ? def.kind === 'receipt' : def.kind !== 'receipt';
+      }
+      function layoutAllowedForActiveDesign(key) {
+        return layoutAllowedForDesign(Array.isArray(guestDesigns) ? guestDesigns[activeDesignIdx] : null, key);
+      }
       function layoutCard(key) {
         const isFrame = /^frame:/.test(key), f = isFrame ? frameById(key.slice(6)) : null;
         const isPreset = /^sheet:/.test(key), p = isPreset && typeof presetById === 'function' ? presetById(key.slice(6)) : null;
@@ -48359,6 +48387,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const btn = tgtEl && tgtEl.closest ? tgtEl.closest('.layout-btn') : null;
         if (!btn || btn.dataset.layout === 'add') return;           // "Add frame" opens the file picker by itself
         const key = btn.dataset.layout;
+        if (!layoutAllowedForActiveDesign(key)) return;
         layoutPicked = true;
         // With "Let guests choose" on, tapping another card makes it the main layout but keeps the old main ticked,
         // so tapping several cards (also on Android, where the small ✓ is hard to hit) builds up the guests' choices.
@@ -84893,6 +84922,7 @@ function renderTabletBridgeSetup(info) {
           id: (existing && existing.id) || ('gd-' + Math.random().toString(36).slice(2, 8)),
           name: (existing && existing.name) || ('Design ' + (guestDesigns.length + 1)),
           customNamed: !!(existing && existing.customNamed),
+          designCategory: (existing && existing.designCategory) || themeCategoryForId(st.themeId),
           settings: st,
           layout: lay,
           guestPick: !!guestPickOn,
@@ -84908,8 +84938,9 @@ function renderTabletBridgeSetup(info) {
         }
         if (activeDesignIdx < 0 || activeDesignIdx >= guestDesigns.length) activeDesignIdx = 0;
       }
-      function syncActiveDesignSlot() {
+      function syncActiveDesignSlot(categoryOverride) {
         ensureGuestDesigns();
+        if (categoryOverride) guestDesigns[activeDesignIdx].designCategory = categoryOverride;
         guestDesigns[activeDesignIdx] = captureCurrentDesignSlot(guestDesigns[activeDesignIdx]);
       }
       var _pbBgImgCache = Object.create(null);
@@ -84953,7 +84984,10 @@ function renderTabletBridgeSetup(info) {
         var thumbOnly = !!(opts && opts.thumbOnly);
         var fastGuest = !!((forGuest || (opts && opts.fastGuest)) && !thumbOnly);
         applySetup(next, bg, { skipDesignSync: true, thumbOnly: thumbOnly, fastGuest: fastGuest });
-        if (!forGuest && !thumbOnly) renderGuestDesignBar();
+        if (!forGuest && !thumbOnly) {
+          if (typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
+          renderGuestDesignBar();
+        }
       }
       async function applyDesignSlot(slot, idx, forGuest, opts) {
         if (!slot) return;
@@ -85066,9 +85100,7 @@ function renderTabletBridgeSetup(info) {
         var remBtn = document.getElementById('gdRemoveBtn');
         var clrBtn = document.getElementById('gdClearBtn');
         var frRow = document.getElementById('gdFramesRow');
-        var frChk = document.getElementById('gdIncludeFramesToggle');
         var frLblIn = document.getElementById('gdFramesLabelInput');
-        var frLblRow = document.getElementById('gdFramesLabelRow');
         var themeSec = document.getElementById('themeSection');
         if (!bar) return;
         ensureGuestDesigns();
@@ -85188,8 +85220,6 @@ function renderTabletBridgeSetup(info) {
         var hasFrames = hasAnyCustomFrameTarget();
         var showFrRow = hasFrames && (!isSingle || guestPickOn || selectedCustomFrameKeys().length > 0);
         if (frRow) frRow.style.display = showFrRow ? '' : 'none';
-        if (frChk) frChk.checked = !!includeFramesInDesignPick;
-        if (frLblRow) frLblRow.classList.toggle('is-off', !includeFramesInDesignPick);
         if (frLblIn && document.activeElement !== frLblIn) frLblIn.value = customFramesLabel || 'Customised frames';
         document.querySelectorAll('.gd-flbl-preset').forEach(function (pb) {
           pb.classList.toggle('active', effectiveCustomFramesLabel().toLowerCase() === (pb.dataset.flbl || '').toLowerCase());
@@ -85201,7 +85231,6 @@ function renderTabletBridgeSetup(info) {
         var ren = document.getElementById('gdRenameBtn');
         var rem = document.getElementById('gdRemoveBtn');
         var clr = document.getElementById('gdClearBtn');
-        var frChk = document.getElementById('gdIncludeFramesToggle');
         var frLblIn = document.getElementById('gdFramesLabelInput');
         if (multiBtn) {
           multiBtn.addEventListener('click', function () {
@@ -85214,14 +85243,6 @@ function renderTabletBridgeSetup(info) {
         if (catAllBtn) {
           catAllBtn.addEventListener('click', function () {
             if (typeof selectAllVisibleThemes === 'function') selectAllVisibleThemes();
-          });
-        }
-        if (frChk) {
-          frChk.addEventListener('change', function () {
-            includeFramesInDesignPick = !!frChk.checked;
-            refreshGuestLayoutChoices();
-            renderGuestDesignBar();
-            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
           });
         }
         if (frLblIn) {
@@ -85305,7 +85326,7 @@ function renderTabletBridgeSetup(info) {
         return guestLayoutSet.indexOf(k) >= 0;
       }
       function allSelectableLayoutKeys() {
-        return [].map.call(layoutGrid.querySelectorAll('[data-tick]'), function (t) { return t.dataset.tick; }).filter(Boolean);
+        return [].map.call(layoutGrid.querySelectorAll('[data-tick]'), function (t) { return t.dataset.tick; }).filter(function (k) { return !!k && layoutAllowedForActiveDesign(k); });
       }
       function allLayoutsTicked() {
         var all = allSelectableLayoutKeys();
@@ -85318,6 +85339,12 @@ function renderTabletBridgeSetup(info) {
       }
       function toggleGuestKey(k) {
         var curMain = mainLayoutKey();
+        if (!layoutAllowedForActiveDesign(k)) {
+          showToast(LAYOUT_DEFS[k] && LAYOUT_DEFS[k].kind === 'receipt'
+            ? 'Receipt layouts are only available for Ready designs selected from the Receipt category.'
+            : 'Receipt-category Ready designs use Receipt layouts.', 3500);
+          return;
+        }
         if (!guestPickOn) {
           if (k === curMain) { showToast('Tick another frame or layout to let guests choose between multiple layouts.', 3500); return; }
           guestPickOn = true;
@@ -85390,12 +85417,28 @@ function renderTabletBridgeSetup(info) {
       function refreshGuestLayoutChoices() {
         layoutGrid.classList.toggle('guest-on', guestPickOn);
         var main = mainLayoutKey();
+        var activeSlot = Array.isArray(guestDesigns) ? guestDesigns[activeDesignIdx] : null;
+        if (activeSlot) {
+          guestLayoutSet = guestLayoutSet.filter(function (k) { return k === main || layoutAllowedForDesign(activeSlot, k); });
+          activeSlot.guestLayouts = guestLayoutSet.slice();
+        }
         [].forEach.call(layoutGrid.querySelectorAll('[data-tick]'), function (t) {
-          var on = guestPickOn ? isGuestKey(t.dataset.tick) : (t.dataset.tick === main);
+          var allowed = layoutAllowedForActiveDesign(t.dataset.tick);
+          var on = allowed && (guestPickOn ? isGuestKey(t.dataset.tick) : (t.dataset.tick === main));
           t.classList.toggle('on', on); t.classList.toggle('locked', t.dataset.tick === main);
           t.setAttribute('aria-checked', on ? 'true' : 'false');
+          t.setAttribute('aria-disabled', allowed ? 'false' : 'true');
           var cardBtn = t.closest ? t.closest('.layout-btn') : null;
-          if (cardBtn) cardBtn.classList.toggle('guest-picked', guestPickOn && on);
+          if (cardBtn) {
+            cardBtn.classList.toggle('guest-picked', guestPickOn && on);
+            cardBtn.classList.toggle('design-layout-disabled', !allowed);
+            cardBtn.disabled = !allowed;
+            cardBtn.setAttribute('aria-disabled', allowed ? 'false' : 'true');
+            if (!allowed) cardBtn.title = LAYOUT_DEFS[t.dataset.tick] && LAYOUT_DEFS[t.dataset.tick].kind === 'receipt'
+              ? 'Not available: select a Ready design from the Receipt category to use Receipt layouts.'
+              : 'Not available: Ready designs selected from the Receipt category use Receipt layouts.';
+            else cardBtn.title = cardBtn.querySelector('.ln').textContent + (cardBtn.querySelector('.ls').textContent ? (' · ' + cardBtn.querySelector('.ls').textContent) : '') + (cardBtn.querySelector('.lpaper').textContent ? (' · ' + cardBtn.querySelector('.lpaper').textContent) : '');
+          }
         });
         if (tickAllLayoutsBtn) {
           var hasMany = allSelectableLayoutKeys().length > 1;
@@ -85488,12 +85531,13 @@ function renderTabletBridgeSetup(info) {
             return (/^frame:/.test(k) || LAYOUT_DEFS[k]) && layoutFitsTier(k, 'receipt');
           });
           if (tierFilter) keys = rKeys;
-          else keys = rKeys.length ? rKeys : ['receipt'];
+          else keys = rKeys.length ? rKeys : (layoutAllowedForActiveDesign('receipt') ? ['receipt'] : []);
         } else if (effTier === 'photo') {
           var pKeys = keys.filter(function (k) { return layoutFitsTier(k, 'photo'); });
           if (tierFilter) keys = pKeys;
           else keys = pKeys.length ? pKeys : ['strip'];
         }
+        keys = keys.filter(function (k) { return k === main || layoutAllowedForActiveDesign(k); });
         if (!tierFilter && keys.length === 1 && /^frame:/.test(keys[0])) {
           activeFrameId = keys[0].slice(6);
           return [keys[0]];
@@ -85529,6 +85573,7 @@ function renderTabletBridgeSetup(info) {
           if (!LAYOUT_DEFS[k]) return;
           if (k === main || gl.indexOf(k) >= 0) addKey(k);
         });
+        keys = keys.filter(function (k) { return k === main || layoutAllowedForDesign(slot, k); });
         return keys.length ? keys : [main];
       }
       function designSlotKeysForTier(slot, idx, tier) {
@@ -91851,6 +91896,7 @@ function fxWavUrl(kind) {
               id: sl.id,
               name: sl.name,
               customNamed: !!sl.customNamed,
+              designCategory: sl.designCategory || themeCategoryForId(sl.settings && sl.settings.themeId),
               settings: sl.settings ? JSON.parse(JSON.stringify(sl.settings)) : {},
               layout: sl.layout,
               guestPick: !!sl.guestPick,
@@ -91865,7 +91911,7 @@ function fxWavUrl(kind) {
           themeId: themeId,
           layout: setupLayout,
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(),
-          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: includeFramesInDesignPick, customFramesLabel: customFramesLabel,
+          guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome,
@@ -92478,7 +92524,6 @@ function fxWavUrl(kind) {
           if (!thumbOnly) syncBoothTypeUI(true);
           if (state !== 'capturing') setLayout(setupLayout, thumbOnly ? { thumbOnly: true } : (fastGuest ? { skipPreview: true } : undefined));
           if (!thumbOnly) {
-            refreshGuestLayoutChoices();
             dateInput.value = /^\d{4}-\d{2}-\d{2}$/.test(s.date || '') ? s.date : '';
             dateOn = false;
             setDateOn(!!s.dateOn);
@@ -92492,7 +92537,7 @@ function fxWavUrl(kind) {
             dateOn = !!s.dateOn;
           }
           if (!(opts && opts.skipDesignSync)) {
-            includeFramesInDesignPick = typeof s.includeFramesInDesignPick === 'boolean' ? s.includeFramesInDesignPick : true;
+            includeFramesInDesignPick = true;
             customFramesLabel = typeof s.customFramesLabel === 'string' ? s.customFramesLabel.slice(0, 28) : 'Customised frames';
             if (Array.isArray(s.guestDesigns) && s.guestDesigns.length) {
               var maxGd = typeof MAX_GUEST_DESIGNS === 'number' ? MAX_GUEST_DESIGNS : 24;
@@ -92501,6 +92546,7 @@ function fxWavUrl(kind) {
                   id: (sl && sl.id) || ('gd-' + (idx + 1)),
                   name: (sl && sl.name) || ('Design ' + (idx + 1)),
                   customNamed: !!(sl && sl.customNamed),
+                  designCategory: (sl && sl.designCategory) || themeCategoryForId(sl && sl.settings && sl.settings.themeId),
                   settings: (sl && sl.settings && typeof sl.settings === 'object') ? JSON.parse(JSON.stringify(sl.settings)) : {},
                   layout: (sl && LAYOUT_DEFS[sl.layout]) ? sl.layout : setupLayout,
                   guestPick: !!(sl && sl.guestPick),
@@ -92518,6 +92564,7 @@ function fxWavUrl(kind) {
         } finally {
           setupApplying = false;
         }
+        if (!thumbOnly && !fastGuest && typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
         if (!thumbOnly) {
           if (!fastGuest && typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
           if (!(opts && opts.skipDesignSync) && typeof renderGuestDesignBar === 'function') renderGuestDesignBar();
@@ -93916,6 +93963,7 @@ function fxWavUrl(kind) {
         return {
           id: (existing && existing.id) || ('gd-' + Math.random().toString(36).slice(2, 8)),
           name: t.name || 'Design',
+          designCategory: selectedDesignCategory(t),
           settings: slotSt,
           layout: targetLay,
           guestPick: false,
@@ -96049,9 +96097,11 @@ function fxWavUrl(kind) {
         await ensureAssets(ids);
         var bg = st.bgAssetId && ASSETS[st.bgAssetId] ? ASSETS[st.bgAssetId].url : null;
         applySetup(Object.assign(snapshotSetup(), st, { themeId: t.id }), bg);
-        if (typeof ensureGuestDesigns === 'function' && Array.isArray(guestDesigns) && guestDesigns[activeDesignIdx]) {
+        if (typeof ensureGuestDesigns === 'function') ensureGuestDesigns();
+        if (Array.isArray(guestDesigns) && guestDesigns[activeDesignIdx]) {
           if (!guestDesigns[activeDesignIdx].customNamed && t.name) guestDesigns[activeDesignIdx].name = t.name;
-          if (typeof syncActiveDesignSlot === 'function') syncActiveDesignSlot();
+          if (typeof syncActiveDesignSlot === 'function') syncActiveDesignSlot('My themes');
+          if (typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
           if (typeof renderGuestDesignBar === 'function') renderGuestDesignBar();
         }
         bgImageDataUrl = bg; imageDirty = true;
@@ -102967,9 +103017,11 @@ function fxWavUrl(kind) {
         var t = tplPending, lay = tplLayKey; closeTemplatePreview();
         if (!t) return;
         applyTheme(t, { quiet: true, layout: lay || null });
-        if (typeof ensureGuestDesigns === 'function' && Array.isArray(guestDesigns) && guestDesigns[activeDesignIdx]) {
+        if (typeof ensureGuestDesigns === 'function') ensureGuestDesigns();
+        if (Array.isArray(guestDesigns) && guestDesigns[activeDesignIdx]) {
           if (!guestDesigns[activeDesignIdx].customNamed && t.name) guestDesigns[activeDesignIdx].name = t.name;
-          if (typeof syncActiveDesignSlot === 'function') syncActiveDesignSlot();
+          if (typeof syncActiveDesignSlot === 'function') syncActiveDesignSlot(selectedDesignCategory(t));
+          if (typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
           if (typeof renderGuestDesignBar === 'function') renderGuestDesignBar();
         }
         var isRcTheme = !!(t.receiptStyle || (t.layout && LAYOUT_DEFS[t.layout] && LAYOUT_DEFS[t.layout].kind === 'receipt'));

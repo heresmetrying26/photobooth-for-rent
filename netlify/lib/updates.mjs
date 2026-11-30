@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.136', date: '2026-12-01' },
   { version: '1.1.134', date: '2026-11-30' },
   { version: '1.1.132', date: '2026-11-30' },
   { version: '1.1.131', date: '2026-11-30' },
@@ -378,6 +379,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-01', title: 'Desktop 1.1.136, Android 1.2.49, iPad & iPhone 1.1.59 & Website: Clearer Ready Design Choices', for: ['website', 'app', 'android', 'ipad'], app: '1.1.136', android: '1.2.49', ipad: '1.1.59',
+    items: [
+      'Added and customised frames now stay together in their own guest category by default.',
+      'Layout choices now follow the category you picked a Ready design from: Receipt designs offer Receipt layouts, and other categories cannot select Receipt layouts.'
+    ]
+  },
   {
     date: '2026-11-30', title: 'Desktop 1.1.134, Android 1.2.47, iPad & iPhone 1.1.57 & Website: Faster Photo Preview and QR Handoff', for: ['website', 'app', 'android', 'ipad'], app: '1.1.134', android: '1.2.47', ipad: '1.1.57',
     items: [

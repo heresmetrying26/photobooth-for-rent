@@ -4,6 +4,11 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-01 — Desktop 1.1.136, Android 1.2.49, iPad/iPhone 1.1.59 & Website: Ready Design Category Layout Filtering
+
+- **Custom frames stay in their own guest category (`protected/src/booth.src.html`):** Removed the optional checkbox and made the separate custom-frame category the default for multi-design picking, including when restoring older saved setups.
+- **Layout eligibility follows the selected Ready design category (`protected/src/booth.src.html`):** Persisted `designCategory` on guest design slots, restrict layout cards to the Receipt or photo family selected for that Ready design, and filter incompatible stored/tier choices from guest candidates.
+
 ## 2026-11-30 — Desktop 1.1.134, Android 1.2.47, iPad/iPhone 1.1.57 & Website: Faster Capture Preview and QR Result
 
 - **Canon capture preview (`protected/src/booth.src.html`):** Start the USB still transfer immediately and promote the shutter-time live-view frame to the filmstrip while the full-resolution camera file transfers. Replace the provisional frame with the camera still on success; finalize the preview as fallback on transfer failure.

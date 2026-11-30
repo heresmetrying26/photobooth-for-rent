@@ -2,15 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Roving DSLR Photobooth Setup Guide · photobooth4u</title>
+  <title>Roving DSLR &amp; Photoman Quick Field Guide · photobooth4u</title>
   <!--
-    photobooth4u Roving DSLR Photoman Guide
-    Covers:
-    - Wired DSLR to Pocket Android Wireless Bridge Architecture
-    - Canon, Nikon & Sony DSLR/Mirrorless Menu Configurations
-    - Android Bridge App Zero-License Setup & Pocket Lock Mode
-    - Laptop Base Station Photographer Desk Queue & Solo Framing
-    - On-Demand Dye-Sub Printing & Instant Local Wi-Fi QR Delivery
+    photobooth4u Roving DSLR & Photoman Quick Field Guide (6 Pages)
+    - Page 1: Visual 3-Step App Simulation + Hardware Kit + 3 Capture Paths + Cable Quick-Match
+    - Page 2: Universal Brand Camera Setup (No Specific Model Numbers) + Android & iOS Install
+    - Page 3: Roving Bridge App Walkthrough (QR Pairing, Auto-Send / Pick-to-Send, Brightness, Pocket Lock)
+    - Page 4: Base Station Photographer Desk (Queue, Pop-Out, View & Adjust, Edit Photo, Prints Tab)
+    - Page 5: Orientation Auto-Switch, Template Maker, Phone Remote & 4 Quick Setups
+    - Page 6: Printers, 2-Step Guest QR, 5GHz Wi-Fi, Quick Fixes & Pre-Flight Checklist
   -->
   <style>
     @font-face {
@@ -82,7 +82,7 @@
       font-family: 'Manrope', -apple-system, system-ui, sans-serif;
       color: var(--body);
       font-size: 11px;
-      line-height: 1.5;
+      line-height: 1.48;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -95,44 +95,26 @@
       height: 297mm;
       position: relative;
       overflow: hidden;
-      padding: 42px 48px 38px;
+      padding: 32px 42px 36px;
       background: #fff;
       page-break-after: always;
       break-after: page;
     }
-    .page:last-child {
-      page-break-after: auto;
-      break-after: auto;
-    }
+    .page:last-child { page-break-after: auto; break-after: auto; }
 
     /* Top bar */
     .top-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 14px;
-      padding-bottom: 10px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
       border-bottom: 1px solid var(--line);
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .brand-mark {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 2.5px;
-      width: 18px;
-      height: 18px;
-    }
-    .brand-mark i {
-      background: var(--ink);
-      border-radius: 2.5px;
-    }
-    .brand-mark i:nth-child(2) {
-      background: var(--red);
-    }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand-mark { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5px; width: 18px; height: 18px; }
+    .brand-mark i { background: var(--ink); border-radius: 2.5px; }
+    .brand-mark i:nth-child(2) { background: var(--red); }
     .brand-word {
       font-family: 'Fraunces', Georgia, serif;
       font-weight: 700;
@@ -142,8 +124,8 @@
     }
     .brand-word em {
       display: inline-block;
-      margin-left: 2px;
-      padding: 1px 4px;
+      margin-left: 3px;
+      padding: 1px 5px;
       border-radius: 4px;
       background: var(--red);
       color: #fff;
@@ -156,7 +138,7 @@
     .top-tag {
       font-size: 8px;
       font-weight: 800;
-      letter-spacing: .15em;
+      letter-spacing: .14em;
       color: var(--dim);
       text-transform: uppercase;
     }
@@ -164,56 +146,59 @@
     /* Footer */
     .foot {
       position: absolute;
-      left: 48px;
-      right: 48px;
-      bottom: 20px;
+      left: 42px;
+      right: 42px;
+      bottom: 16px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 8px;
       font-weight: 700;
-      letter-spacing: .12em;
+      letter-spacing: .11em;
       color: var(--dim);
       text-transform: uppercase;
       border-top: 1px solid var(--line);
-      padding-top: 8px;
+      padding-top: 6px;
     }
+    .foot .pg { color: var(--red); font-weight: 800; }
 
     /* Headings */
-    .title-group {
-      margin-bottom: 14px;
-    }
+    .title-group { margin-bottom: 10px; }
     .kicker {
-      font-size: 8.5px;
+      font-size: 8.2px;
       font-weight: 800;
       letter-spacing: .16em;
       color: var(--red);
       text-transform: uppercase;
-      margin-bottom: 4px;
+      margin-bottom: 2px;
     }
     h1.hero-title {
-      font-size: 25px;
-      line-height: 1.15;
-      margin: 0 0 6px;
+      font-size: 22px;
+      line-height: 1.14;
+      margin: 0 0 4px;
       font-weight: 600;
     }
     .hero-sub {
-      font-size: 11.5px;
+      font-size: 10.6px;
       color: var(--dim);
       margin: 0;
-      line-height: 1.45;
+      line-height: 1.42;
+    }
+    h3.sec-h {
+      font-size: 13px;
+      margin: 10px 0 5px;
+      color: var(--ink);
     }
 
     /* Layout Grids */
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
-    .grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 
     /* Cards */
     .card {
       border: 1px solid var(--line);
       border-radius: 10px;
-      padding: 12px 14px;
+      padding: 10px 12px;
       background: var(--card);
     }
     .card.cream { background: var(--cream); border-color: #dfd7cc; }
@@ -221,57 +206,259 @@
     .card.blue { background: var(--blue-bg); border-color: #bfe0f2; }
     .card.purple { background: var(--purple-bg); border-color: #d8ccee; }
     .card.amber { background: var(--amber-bg); border-color: #f7dfbe; }
+    .card.red { background: var(--red-soft); border-color: #f1cfc5; }
 
     .card-title {
-      font-size: 12px;
+      font-size: 11.4px;
       font-weight: 700;
-      margin: 0 0 6px;
+      margin: 0 0 5px;
       display: flex;
       align-items: center;
       gap: 6px;
     }
 
-    /* Architecture / Flow diagram */
-    .flow-bar {
+    /* =====================================================================
+       ANIMATED SIMULATION PANEL
+       ===================================================================== */
+    .sim-box {
+      background: #141318;
+      border-radius: 12px;
+      padding: 11px 14px 10px;
+      margin: 8px 0 10px;
+      color: #e6e0d8;
+      position: relative;
+      overflow: hidden;
+    }
+    .sim-head {
       display: flex;
       align-items: center;
+      gap: 7px;
+      font-size: 8.2px;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: #b8b0be;
+      margin-bottom: 8px;
+    }
+    /* blinking red dot */
+    .sim-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--red); display: inline-block;
+      animation: simBlink 1.1s ease-in-out infinite;
+    }
+    @keyframes simBlink { 0%,100%{opacity:1} 50%{opacity:.25} }
+
+    /* ---- OUTER WRAPPER: hides overflow, clips the sliding panes ---- */
+    .sim-stage {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 7px;
+      align-items: stretch;
+      height: 148px;
+    }
+
+    /* ---- PHONE PANE (left) ---- */
+    .sim-phone {
+      background: #1e1c24;
+      border: 1px solid #322f3c;
+      border-radius: 9px;
+      padding: 7px 9px 7px;
+      font-size: 8px;
+      line-height: 1.35;
+      position: relative;
+      overflow: hidden;
+      height: 148px;
+    }
+    /* slide-track inside phone */
+    .sim-phone-track {
+      display: flex;
+      flex-direction: column;
+      transition: transform .55s cubic-bezier(.4,0,.2,1);
+    }
+    .sim-frame {
+      height: 148px;
+      flex-shrink: 0;
+      display: none;
+      flex-direction: column;
       justify-content: space-between;
-      background: var(--cream);
-      border: 1px solid #dfd7cc;
-      border-radius: 10px;
-      padding: 10px 14px;
-      margin: 12px 0 16px;
     }
-    .flow-step {
-      text-align: center;
+    .sim-frame.active-frame {
+      display: flex;
+    }
+    /* For PDF print: always show only frame2, hide others */
+    @media print {
+      .sim-frame { display: none !important; }
+      #frame2 { display: flex !important; }
+      #dot0, #dot1, #dot3 { background: #38353f !important; transform: none !important; }
+      #dot2 { background: #ec6a55 !important; transform: scale(1.4) !important; }
+    }
+    .sim-frame-title {
+      font-size: 7.6px; font-weight: 800;
+      letter-spacing: .06em; text-transform: uppercase;
+      color: #ec6a55; margin-bottom: 5px;
+    }
+    .sim-screen-inner {
+      background: #f5f1ea;
+      color: #1a171c;
+      border-radius: 7px;
+      padding: 6px 7px;
       flex: 1;
+      font-size: 7.8px;
+      line-height: 1.35;
     }
-    .flow-icon {
-      font-size: 20px;
-      margin-bottom: 2px;
+    .sim-label {
+      font-size: 7.6px; color: #9994a4;
+      margin-top: 5px; line-height: 1.3;
     }
-    .flow-name {
-      font-weight: 800;
-      font-size: 10.5px;
-      color: var(--ink);
+    .sim-label b { color: #e6e0d8; }
+
+    /* phone status pill */
+    .sim-status {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 7.3px; font-weight: 800;
+      padding: 1.5px 5px; border-radius: 4px;
+      margin-bottom: 3px;
     }
-    .flow-detail {
-      font-size: 8.5px;
-      color: var(--dim);
+    .sim-status.wait { background: #4a2320; color: #f59c8e; }
+    .sim-status.ok   { background: #195642; color: #7ae2be; }
+    .sim-status.send { background: #1a3d6e; color: #74bbf5; }
+    .sim-status-dot {
+      width: 5px; height: 5px; border-radius: 50%; background: currentColor;
+      animation: simBlink 1s ease-in-out infinite;
     }
-    .flow-arrow {
-      color: var(--red);
-      font-size: 14px;
-      font-weight: 800;
-      padding: 0 4px;
+
+    /* red QR button */
+    .sim-btn-red {
+      display: block; text-align: center;
+      background: #c83924; color: #fff;
+      border-radius: 5px; padding: 3px 5px;
+      font-weight: 800; font-size: 7.6px;
+      margin-top: 4px;
+    }
+    /* green confirm */
+    .sim-confirm {
+      background: #e6f4ef; color: #1b7358;
+      border-radius: 4px; padding: 3px 5px;
+      font-weight: 800; font-size: 7.6px;
+      margin-top: 3px;
+      animation: simPop .4s ease;
+    }
+    @keyframes simPop { 0%{transform:scale(.9);opacity:0} 100%{transform:scale(1);opacity:1} }
+
+    /* camera line */
+    .sim-cam-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #ece6dc; border-radius: 4px;
+      padding: 2.5px 5px; font-size: 7.6px; font-weight: 800;
+      color: #1a171c; margin: 3px 0;
+    }
+
+    /* progress bar */
+    .sim-progress-wrap {
+      background: #2d2b35; border-radius: 3px;
+      height: 5px; margin: 4px 0 2px; overflow: hidden;
+    }
+    .sim-progress-bar {
+      height: 100%; border-radius: 3px;
+      background: linear-gradient(90deg, #4CAF50, #81e6a0);
+      width: 0%;
+      transition: width .05s linear;
+    }
+
+    /* photo counter */
+    .sim-counter {
+      font-weight: 800; color: #7ae2be;
+      font-size: 8.2px; letter-spacing: .04em;
+    }
+
+    /* ---- ARROW ---- */
+    .sim-arrow {
+      align-self: center;
+      color: #ec6a55;
+      font-size: 15px; font-weight: 800;
+      animation: simArrowPulse 1.4s ease-in-out infinite;
+    }
+    @keyframes simArrowPulse { 0%,100%{opacity:.4;transform:translateX(0)} 50%{opacity:1;transform:translateX(2px)} }
+
+    /* ---- DESK PANE (right) ---- */
+    .sim-desk {
+      background: #1e1c24;
+      border: 1px solid #322f3c;
+      border-radius: 9px;
+      padding: 7px 9px;
+      font-size: 8px;
+      line-height: 1.35;
+      position: relative;
+      overflow: hidden;
+      height: 148px;
+    }
+    .sim-desk-title {
+      font-size: 7.6px; font-weight: 800;
+      letter-spacing: .06em; text-transform: uppercase;
+      color: #ec6a55; margin-bottom: 5px;
+    }
+    .sim-queue {
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .sim-queue-row {
+      display: flex; align-items: center; gap: 5px;
+      background: #2d2b35; border-radius: 5px;
+      padding: 3.5px 6px;
+      opacity: 0;
+      transform: translateX(10px);
+      transition: opacity .4s ease, transform .4s ease;
+    }
+    .sim-queue-row.visible { opacity: 1; transform: translateX(0); }
+    .sim-queue-row.new { border-left: 2px solid #7ae2be; }
+    .sim-thumb {
+      width: 20px; height: 15px; border-radius: 2px;
+      background: linear-gradient(135deg, #6c4bd4 0%, #c83924 100%);
+      flex-shrink: 0;
+    }
+    .sim-queue-info { flex: 1; }
+    .sim-queue-name { font-size: 7.6px; font-weight: 700; color: #e6e0d8; }
+    .sim-queue-time { font-size: 6.8px; color: #6e6a78; }
+    .sim-queue-pill {
+      font-size: 6.8px; font-weight: 800;
+      padding: 1px 4px; border-radius: 3px;
+    }
+    .sim-queue-pill.q  { background: #2a2050; color: #c4a8f5; }
+    .sim-queue-pill.ok { background: #195642; color: #7ae2be; }
+
+    .sim-desk-label {
+      font-size: 7.6px; color: #9994a4;
+      margin-top: 5px; line-height: 1.3;
+    }
+    .sim-desk-label b { color: #e6e0d8; }
+
+    /* ---- STEP DOTS ---- */
+    .sim-dots {
+      display: flex; justify-content: center; gap: 5px;
+      margin-top: 7px;
+    }
+    .sim-dots span {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: #38353f;
+      transition: background .3s, transform .3s;
+    }
+    .sim-dots span.active { background: #ec6a55; transform: scale(1.4); }
+
+    /* ---- STEP LABEL ---- */
+    .sim-step-label {
+      text-align: center;
+      font-size: 7.8px; font-weight: 800;
+      color: #9994a4;
+      letter-spacing: .05em;
+      margin-top: 4px;
+      transition: opacity .3s;
     }
 
     /* Badges & Pills */
     .badge {
       display: inline-block;
-      padding: 2px 6px;
+      padding: 1.5px 6px;
       border-radius: 4px;
-      font-size: 8.5px;
+      font-size: 7.8px;
       font-weight: 800;
       letter-spacing: .04em;
       text-transform: uppercase;
@@ -280,31 +467,47 @@
     .badge.green { background: var(--green-bg); color: var(--green); }
     .badge.blue { background: var(--blue-bg); color: var(--blue); }
     .badge.purple { background: var(--purple-bg); color: var(--purple); }
+    .badge.amber { background: var(--amber-bg); color: var(--amber); }
+
+    .ui {
+      display: inline-block;
+      font-size: 8.6px;
+      font-weight: 700;
+      color: var(--ink);
+      background: #f0ebe2;
+      border: 1px solid #ddd3c5;
+      border-radius: 4px;
+      padding: 0 4px;
+      white-space: nowrap;
+    }
 
     /* Tables */
     table.data-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 9.5px;
-      margin: 8px 0;
+      font-size: 9.7px;
+      margin: 6px 0;
     }
     table.data-table th, table.data-table td {
-      padding: 6px 8px;
+      padding: 6.5px 9px;
       border: 1px solid var(--line);
       text-align: left;
+      vertical-align: top;
+      line-height: 1.42;
     }
     table.data-table th {
       background: var(--cream);
       color: var(--ink);
       font-weight: 800;
+      font-size: 8.4px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
     }
-    table.data-table tr:nth-child(even) td {
-      background: #faf8f5;
-    }
+    table.data-table tr:nth-child(even) td { background: #faf8f5; }
 
     code {
       font-family: var(--mono);
-      font-size: 9.5px;
+      font-size: 8.8px;
       background: #f0ebe2;
       padding: 1px 4px;
       border-radius: 3px;
@@ -315,35 +518,104 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 18px;
-      height: 18px;
+      width: 16px;
+      height: 16px;
       background: var(--red);
       color: #fff;
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 800;
       border-radius: 50%;
       margin-right: 4px;
       flex-shrink: 0;
     }
+    .step-num.blue { background: var(--blue); }
+    .step-num.purple { background: var(--purple); }
 
-    ul.clean-list {
-      margin: 4px 0;
-      padding-left: 16px;
-    }
-    ul.clean-list li {
-      margin-bottom: 4px;
+    ul.clean-list { margin: 3px 0; padding-left: 14px; }
+    ul.clean-list li { margin-bottom: 3.5px; }
+    ul.chk-list { list-style: none; margin: 4px 0 0; padding-left: 0; }
+    ul.chk-list li { margin-bottom: 3.5px; padding-left: 15px; position: relative; }
+    ul.chk-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 2.5px;
+      width: 9px;
+      height: 9px;
+      border: 1.4px solid var(--ink);
+      border-radius: 2px;
+      background: #fff;
     }
 
     .callout {
       border-left: 3px solid var(--red);
       background: var(--red-soft);
-      padding: 8px 12px;
+      padding: 7px 11px;
       border-radius: 0 6px 6px 0;
-      margin: 10px 0;
-      font-size: 10px;
+      margin: 7px 0;
+      font-size: 9.4px;
+      line-height: 1.4;
     }
     .callout.green { border-color: var(--green); background: var(--green-bg); }
     .callout.blue { border-color: var(--blue); background: var(--blue-bg); }
+    .callout.amber { border-color: var(--amber); background: var(--amber-bg); }
+
+    /* Mock UI Chrome */
+    .nav-mock {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      background: #1c1a1e;
+      padding: 6px 8px;
+      border-radius: 7px;
+      margin: 5px 0 8px;
+    }
+    .nav-mock span {
+      font-size: 8.4px;
+      font-weight: 700;
+      color: #d0c8c0;
+      padding: 3px 7px;
+      border-radius: 5px;
+      background: rgba(255,255,255,.08);
+    }
+    .nav-mock span.active { background: var(--red); color: #fff; }
+    .nav-mock span.right { margin-left: auto; background: rgba(255,255,255,.15); color: #fff; }
+
+    /* Phone UI Wireframe Card */
+    .phone-mock {
+      background: #f5f1ea;
+      border: 1.5px solid #d5ccbf;
+      border-radius: 12px;
+      padding: 8px;
+      font-size: 8.5px;
+    }
+    .pm-card {
+      background: #fff;
+      border: 1px solid #e6dfd5;
+      border-radius: 8px;
+      padding: 6px 8px;
+      margin-bottom: 5px;
+    }
+    .pm-card:last-child { margin-bottom: 0; }
+    .pm-pill-ok {
+      display: inline-block;
+      background: #e6f4ef;
+      color: #1b7358;
+      font-weight: 800;
+      font-size: 7.5px;
+      padding: 1.5px 6px;
+      border-radius: 6px;
+    }
+    .pm-btn-row { display: flex; gap: 5px; margin-top: 4px; }
+    .pm-btn {
+      flex: 1;
+      text-align: center;
+      padding: 4.5px 5px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 8px;
+      color: #fff;
+    }
   </style>
 </head>
 <body>
@@ -355,128 +627,182 @@
         <div class="brand-mark"><i></i><i></i><i></i><i></i></div>
         <div class="brand-word">photobooth4u<em>ROVE</em></div>
       </div>
-      <div class="top-tag">Hardware &amp; Camera Tethering Guide</div>
+      <div class="top-tag">Quick Field Guide · How It Works</div>
     </div>
 
     <div class="title-group">
-      <div class="kicker">Roving Photographer System Architecture</div>
-      <h1 class="hero-title">Wired DSLR to Pocket Android Wireless Bridge</h1>
-      <p class="hero-sub">How to tether any Canon, Nikon, or Sony DSLR via USB OTG to a pocket Android phone and stream roving guest photos wirelessly in real time to the laptop base station for review and on-demand printing.</p>
+      <div class="kicker">Roving DSLR Bridge &amp; Photographer Desk</div>
+      <h1 class="hero-title">Shoot Anywhere. Stream to Laptop &amp; Print Instantly.</h1>
+      <p class="hero-sub">Plug your camera into a pocket phone (Android or iPhone). Every click of your camera shutter streams over offline Wi-Fi to the laptop Photographer Desk in under half a second.</p>
     </div>
 
-    <!-- Visual Architecture Flow Diagram -->
-    <div class="flow-bar">
-      <div class="flow-step">
-        <div class="flow-icon">📷</div>
-        <div class="flow-name">DSLR Camera</div>
-        <div class="flow-detail">Canon / Nikon / Sony</div>
-      </div>
-      <div class="flow-arrow">➔</div>
-      <div class="flow-step">
-        <div class="flow-icon">🔌</div>
-        <div class="flow-name">USB OTG Cable</div>
-        <div class="flow-detail">High-speed PTP Tether</div>
-      </div>
-      <div class="flow-arrow">➔</div>
-      <div class="flow-step">
-        <div class="flow-icon">📱</div>
-        <div class="flow-name">Android Phone</div>
-        <div class="flow-detail">Pocket Transmitter Mode</div>
-      </div>
-      <div class="flow-arrow">➔</div>
-      <div class="flow-step">
-        <div class="flow-icon">📶</div>
-        <div class="flow-name">Local 5GHz Wi-Fi</div>
-        <div class="flow-detail">Sub-second Stream (&lt;0.5s)</div>
-      </div>
-      <div class="flow-arrow">➔</div>
-      <div class="flow-step">
-        <div class="flow-icon">💻</div>
-        <div class="flow-name">Laptop Base Station</div>
-        <div class="flow-detail">Photographer Desk Queue</div>
-      </div>
-      <div class="flow-arrow">➔</div>
-      <div class="flow-step">
-        <div class="flow-icon">&#128424;</div>
-        <div class="flow-name">Dye-Sub Printer</div>
-        <div class="flow-detail">DNP / HiTi / SELPHY</div>
-      </div>
-    </div>
+    <!-- ANIMATED SIMULATION AT THE VERY TOP -->
+    <div class="sim-box">
+      <div class="sim-head"><span class="sim-dot"></span> Live App Simulation — Watch How It Works</div>
+      <div class="sim-stage">
 
-    <div class="grid-2">
-      <!-- HARDWARE CHECKLIST -->
+        <!-- ── PHONE PANE (animated states) ── -->
+        <div class="sim-phone">
+          <div class="sim-phone-track" id="phoneTrack">
+
+            <!-- Frame 0: App open, waiting -->
+            <div class="sim-frame" id="frame0">
+              <div class="sim-frame-title">📱 Roving Bridge App</div>
+              <div class="sim-screen-inner">
+                <div class="sim-status wait"><span class="sim-status-dot"></span> WAITING</div>
+                <div style="font-weight:800;font-size:8px;margin:3px 0 2px;">Roving DSLR Bridge</div>
+                <div style="color:#6e6670;font-size:7.3px;margin-bottom:4px;">Join Booth Wi-Fi first, then:</div>
+                <div class="sim-btn-red">📷 Scan QR Code on Laptop</div>
+              </div>
+              <div class="sim-label"><b>Open the app</b> and tap Scan QR — takes 2 seconds.</div>
+            </div>
+
+            <!-- Frame 1: QR scanned, connected -->
+            <div class="sim-frame" id="frame1">
+              <div class="sim-frame-title">📱 Roving Bridge App</div>
+              <div class="sim-screen-inner">
+                <div class="sim-status ok"><span class="sim-status-dot"></span> CONNECTED</div>
+                <div style="font-weight:800;font-size:8px;margin:3px 0 2px;">Linked to Laptop Desk</div>
+                <div class="sim-confirm">✓ Laptop ready to receive!</div>
+                <div style="color:#6e6670;font-size:7.3px;margin-top:4px;">Now plug in your camera via USB…</div>
+              </div>
+              <div class="sim-label"><b>QR scanned.</b> Phone is now linked — no typing needed.</div>
+            </div>
+
+            <!-- Frame 2: Camera plugged in, READY (default visible for PDF freeze) -->
+            <div class="sim-frame active-frame" id="frame2">
+              <div class="sim-frame-title">📱 Roving Bridge App</div>
+              <div class="sim-screen-inner">
+                <div class="sim-status ok"><span class="sim-status-dot"></span> READY</div>
+                <div class="sim-cam-row"><span>DSLR Camera</span><span>⇄ USB</span><span>Phone</span></div>
+                <div style="font-weight:800;color:#1b7358;font-size:7.8px;">● Battery 88% · SD: ON</div>
+                <div style="color:#6e6670;font-size:7.3px;">RAW+JPEG both saved to card.</div>
+              </div>
+              <div class="sim-label"><b>Camera detected!</b> Green READY = you're set to shoot.</div>
+            </div>
+
+            <!-- Frame 3: Shutter pressed, sending -->
+            <div class="sim-frame" id="frame3">
+              <div class="sim-frame-title">📱 Roving Bridge App</div>
+              <div class="sim-screen-inner">
+                <div class="sim-status send"><span class="sim-status-dot"></span> SENDING…</div>
+                <div style="font-weight:800;font-size:8px;margin:3px 0 2px;">📸 Shutter pressed!</div>
+                <div class="sim-progress-wrap"><div class="sim-progress-bar" id="pBar"></div></div>
+                <div class="sim-counter" id="photoCounter">43 Photos Sent ✓</div>
+              </div>
+              <div class="sim-label"><b>Photo streams to Desk</b> in under 0.5 s. Phone buzzes to confirm.</div>
+            </div>
+
+          </div><!-- /phoneTrack -->
+        </div><!-- /sim-phone -->
+
+        <!-- ── ARROW ── -->
+        <div class="sim-arrow">&#10132;</div>
+
+        <!-- ── DESK PANE ── -->
+        <div class="sim-desk">
+          <div class="sim-desk-title">🖥️ Photographer Desk Queue</div>
+          <div class="sim-queue">
+            <div class="sim-queue-row visible" id="qRow0">
+              <div class="sim-thumb" style="background:linear-gradient(135deg,#4a3080,#c83924);"></div>
+              <div class="sim-queue-info">
+                <div class="sim-queue-name">Shot #41</div>
+                <div class="sim-queue-time">2 mins ago</div>
+              </div>
+              <div class="sim-queue-pill ok">Printed</div>
+            </div>
+            <div class="sim-queue-row visible" id="qRow1">
+              <div class="sim-thumb" style="background:linear-gradient(135deg,#1a3d6e,#1b7358);"></div>
+              <div class="sim-queue-info">
+                <div class="sim-queue-name">Shot #42</div>
+                <div class="sim-queue-time">45 secs ago</div>
+              </div>
+              <div class="sim-queue-pill q">In Queue</div>
+            </div>
+            <div class="sim-queue-row" id="qRow2">
+              <div class="sim-thumb" style="background:linear-gradient(135deg,#6c3020,#ec6a55);"></div>
+              <div class="sim-queue-info">
+                <div class="sim-queue-name">Shot #43 <span style="color:#7ae2be;font-size:6.5px;">NEW</span></div>
+                <div class="sim-queue-time">just now</div>
+              </div>
+              <div class="sim-queue-pill ok">✓ Received</div>
+            </div>
+          </div>
+          <div class="sim-desk-label" id="deskLabel"><b>Tap any photo</b> to frame, adjust &amp; print — or hit Make Print + QR.</div>
+        </div>
+
+      </div><!-- /sim-stage -->
+
+      <!-- Step dots + label -->
+      <div class="sim-dots">
+        <span id="dot0"></span>
+        <span id="dot1"></span>
+        <span class="active" id="dot2"></span>
+        <span id="dot3"></span>
+      </div>
+      <div class="sim-step-label" id="simLabel">Step 3 · Plug DSLR via USB</div>
+    </div><!-- /sim-box -->
+
+    <div class="grid-2" style="margin-bottom:8px;">
+      <!-- GEAR CHECKLIST -->
       <div class="card cream">
-        <h4 class="card-title">📦 Required Hardware Checklist</h4>
-        <ul class="clean-list" style="font-size:10px;">
-          <li><b>1. DSLR / Mirrorless Body:</b> Canon EOS (Rebel, 60D, 70D, 80D, 5D, R-series), Nikon (D3000, D5000, D7000, Z-series), or Sony Alpha (A6000, A7-series in PC Remote).</li>
-          <li><b>2. USB OTG Cable or Adapter:</b> USB-C to Camera Mini-USB/Micro-USB or USB-C. Ensure the <i>Host/OTG</i> side plugs into the Android phone.</li>
-          <li><b>3. Android Phone (Transmitter):</b> Any phone running Android 7.0 or newer with USB OTG. Free standalone <b>Roving DSLR Bridge v1.1.1+</b> app (<code>roving-dslr-bridge-android.apk</code> — zero license fee, no booth code needed).</li>
-          <li><b>4. Base Station (Laptop or Tablet):</b> Windows 10/11 or macOS running <b>photobooth4u Desktop (v1.1.55+)</b>, or an Android tablet running the <b>photobooth4u Offline App (v1.1.70+)</b>.</li>
-          <li><b>5. Built-in Booth Wi-Fi or Router:</b> Turn on <b>“Make this laptop/tablet the booth Wi-Fi”</b> in <b>Setup &rarr; Share &amp; start</b>, or use a 5GHz router / OS Mobile Hotspot. <b>100% offline</b>: no internet needed.</li>
+        <h4 class="card-title">What You Need</h4>
+        <ul class="clean-list" style="font-size:9.6px;">
+          <li><b>Camera:</b> Any Canon, Nikon, or Sony camera with USB tethering / PTP (plus Olympus &amp; standard PTP on iPhone).</li>
+          <li><b>Pocket Phone:</b> Android (7.0+) or iPhone / iPad (iOS 15+). <b>Free companion app — no license code needed on phone.</b></li>
+          <li><b>USB Data Cable:</b> Short 0.5–1 m <b>data</b> cable (never charge-only).</li>
+          <li><b>Base Station:</b> Windows/Mac laptop or Android tablet running photobooth4u (with <i>Photographer desk</i> extra).</li>
+          <li><b>Offline Wi-Fi:</b> Built-in Booth Wi-Fi toggle, hotspot, or 5GHz router. <b>No internet required.</b></li>
         </ul>
       </div>
 
-      <!-- KEY ARCHITECTURAL ADVANTAGES -->
+      <!-- 3 WAYS TO SEND -->
       <div class="card green">
-        <h4 class="card-title" style="color:var(--green);">⚡ Why This Pipeline Beats Wi-Fi SD &amp; Cam Apps</h4>
-        <ul class="clean-list" style="font-size:10px;">
-          <li><b>Native Physical Shutter Polling:</b> The phone's background helper detects the exact millisecond you press the camera shutter button on the body. No touchscreen tapping needed.</li>
-          <li><b>Sub-Second Beaming (&lt;500ms):</b> USB transfer into phone memory happens at 480 Mbps; local Wi-Fi transmission to laptop takes only ~300ms.</li>
-          <li><b>Pocket Mode &amp; Haptic Buzz:</b> Screen dims to 5% brightness and ignores pocket touch friction; the phone vibrates in your pocket to confirm successful delivery.</li>
-          <li><b>Offline Disk Queue &amp; Auto-Retry:</b> Shoot rapid bursts or walk beyond Wi-Fi range without losing shots. Photos queue safely on phone storage and auto-upload in order when Wi-Fi reconnects.</li>
+        <h4 class="card-title" style="color:var(--green);">3 Ways Photos Reach the Laptop</h4>
+        <ul class="clean-list" style="font-size:9.6px;">
+          <li><b>A. Wired DSLR + Phone Bridge (Main):</b> Fast USB capture (&lt;0.5s), real camera shutter, pocket vibration buzz, keeps RAW+JPEG on SD card.</li>
+          <li><b>B. Phone QR Browser Page (No App):</b> Scan the Desk QR with any phone camera to shoot/upload from phone or remote-control the Desk.</li>
+          <li><b>C. Watched Folder / Drag &amp; Drop (Any Brand):</b> Point <b>Connect &amp; QR &rarr; Choose folder</b> to any Wi-Fi FTP or tether folder. Works with <b>every</b> camera brand.</li>
         </ul>
       </div>
     </div>
 
-    <!-- CAMERA SETTINGS TABLE -->
-    <h3 style="font-size:14px;margin:14px 0 6px;">Camera Menu Configuration (Set Before Connecting)</h3>
+    <!-- USB CABLE QUICK MATCH -->
+    <h3 class="sec-h">USB Cable &amp; Adapter Quick-Match</h3>
     <table class="data-table">
       <thead>
         <tr>
-          <th style="width:18%;">Brand</th>
-          <th style="width:24%;">Dial &amp; Focus Mode</th>
-          <th style="width:28%;">Image Quality / Format</th>
-          <th style="width:30%;">Required Camera Menu Settings</th>
+          <th style="width:24%;">Your Phone</th>
+          <th style="width:24%;">Camera Port</th>
+          <th style="width:52%;">Cable / Adapter Needed</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td><b>Canon EOS</b><br><span style="color:var(--dim);font-size:8.5px;">Rebel, 60D-90D, 5D, R-series</span></td>
-          <td><b>M</b>, <b>Av</b>, <b>Tv</b>, or <b>P</b><br>Single-point One-Shot AF</td>
-          <td><b>JPEG (Large / Fine)</b><br><span style="color:var(--dim);font-size:8.5px;">RAW + JPEG also supported (JPEG is automatically selected)</span></td>
-          <td>
-            • Turn <b>Wi-Fi / Bluetooth OFF</b> in camera settings.<br>
-            • Ensure camera mode dial is NOT set to Movie/Video.<br>
-            • Insert an SD card with free space.
-          </td>
+          <td><b>Android (USB-C)</b></td>
+          <td>USB-C, Micro, or Mini-USB</td>
+          <td>Short <b>USB-C OTG-to-Camera data cable</b> (Host/OTG end goes in the phone).</td>
         </tr>
         <tr>
-          <td><b>Nikon DSLR / Z</b><br><span style="color:var(--dim);font-size:8.5px;">D3200-D7500, D610-D850, Z5/6/7</span></td>
-          <td><b>M</b>, <b>A</b>, <b>S</b>, or <b>P</b><br>AF-S (Single Servo)</td>
-          <td><b>JPEG Fine or Normal</b><br><span style="color:var(--dim);font-size:8.5px;">Bridge fetches camera memory buffer &amp; SDRAM object</span></td>
-          <td>
-            • Turn <b>Airplane mode ON</b> (or disable SnapBridge Wi-Fi).<br>
-            • In USB settings, select <b>MTP/PTP</b> if asked.<br>
-            • Close in-camera menus before tethering.
-          </td>
+          <td><b>iPhone / iPad (USB-C)</b></td>
+          <td>USB-C, Micro, or Mini-USB</td>
+          <td>Direct short <b>USB-C data cable</b> (no adapter or extra power needed).</td>
         </tr>
         <tr>
-          <td><b>Sony Alpha</b><br><span style="color:var(--dim);font-size:8.5px;">A6000-A6700, A7 II / III / IV, A7R</span></td>
-          <td><b>M</b>, <b>A</b>, or <b>S</b><br>AF-S or Manual Focus (MF)</td>
-          <td><b>File Format: JPEG</b><br><span style="color:var(--dim);font-size:8.5px;">Set JPEG Quality to Fine</span></td>
-          <td>
-            • <b>USB Connection: PC Remote</b> (Setup &gt; USB).<br>
-            • <b>Still Img. Save Dest.: PC + Camera</b> (Setup &gt; USB).<br>
-            • <b>Release w/o Card: Enable</b>.<br>
-            • Turn off Smartphone Connection / Imaging Edge.
-          </td>
+          <td><b>iPhone / iPad (Lightning)</b></td>
+          <td>Any camera USB cable</td>
+          <td>Official <b>Apple Lightning to USB 3 Camera Adapter</b> + small power bank plugged into adapter.</td>
         </tr>
       </tbody>
     </table>
 
+    <div class="callout amber" style="margin-top:8px;">
+      <b>Avoid Charge-Only Cables:</b> Cheap charging cords lack data wires inside. Always pack a tested <b>USB data cable</b> and loop it once around your camera strap so tugs don't bend the port.
+    </div>
+
     <div class="foot">
-      <span>photobooth4u · Roving DSLR Photoman System Guide</span>
-      <span>Page 1 of 4 · Hardware &amp; Camera Tethering</span>
+      <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
+      <span class="pg">Page 1 of 6 · Simulation &amp; Setup Kit</span>
     </div>
   </section>
 
@@ -488,113 +814,112 @@
         <div class="brand-mark"><i></i><i></i><i></i><i></i></div>
         <div class="brand-word">photobooth4u<em>ROVE</em></div>
       </div>
-      <div class="top-tag">Android Transmitter App Operation</div>
+      <div class="top-tag">Camera Setup &amp; App Install</div>
     </div>
 
     <div class="title-group">
-      <div class="kicker">Operator Step-by-Step Instructions</div>
-      <h1 class="hero-title">Android Bridge App &amp; Pocket Mode Setup</h1>
-      <p class="hero-sub">Step-by-step pairing to your laptop base station, physical shutter confirmation, and battery-saving pocket mode.</p>
+      <div class="kicker">Works Across Camera Models Within Each Brand</div>
+      <h1 class="hero-title">Camera Settings &amp; App Install</h1>
+      <p class="hero-sub">Set your camera once before plugging in the USB cable. Any model in these camera families works as long as USB tethering/PTP and JPEG are enabled.</p>
+    </div>
+
+    <!-- CAMERA SETTINGS TABLE (NO SPECIFIC MODEL NUMBERS!) -->
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:20%;">Camera Brand</th>
+          <th style="width:18%;">Dial &amp; Quality</th>
+          <th style="width:62%;">Required Camera Settings (Before Plugging USB)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>Canon EOS</b><br><span style="color:var(--dim);font-size:8px;">All DSLR &amp; Mirrorless</span><br><span class="badge green" style="margin-top:2px;">Android &amp; iOS</span></td>
+          <td><b>M, Av, Tv, or P</b><br>JPEG or RAW+JPEG</td>
+          <td>
+            &bull; Turn <b>Wi-Fi / Bluetooth / NFC OFF</b>.<br>
+            &bull; Newer mirrorless (if menu shows): <i>Setup &rarr; Choose USB connection app</i> &rarr; <b>Photo Import / Remote Control</b> <span style="color:var(--red);font-weight:700;">(never &ldquo;Canon app(s) for iPhone&rdquo;)</span>.<br>
+            &bull; SD card inserted, menus closed, Auto Power Off set to Long/Off.
+          </td>
+        </tr>
+        <tr>
+          <td><b>Nikon</b><br><span style="color:var(--dim);font-size:8px;">All DSLR &amp; Z-Series</span><br><span class="badge green" style="margin-top:2px;">Android &amp; iOS</span></td>
+          <td><b>M, A, S, or P</b><br>JPEG Fine/Normal or RAW+JPEG</td>
+          <td>
+            &bull; Turn <b>Airplane Mode ON</b> (SnapBridge / Wi-Fi OFF).<br>
+            &bull; If USB menu appears: choose <b>MTP/PTP</b>.<br>
+            &bull; SD card inserted, menus closed, lengthen Standby Timer.
+          </td>
+        </tr>
+        <tr>
+          <td><b>Sony</b><br><span style="color:var(--dim);font-size:8px;">All Mirrorless / Alpha</span><br><span class="badge green" style="margin-top:2px;">Android &amp; iOS</span></td>
+          <td><b>M, A, or S</b><br>JPEG or RAW+JPEG<br>Single Shoot</td>
+          <td>
+            &bull; <b>USB Connection: PC Remote</b> (or <i>PC Remote Function: On</i>). If camera asks on plug-in, tap <b>PC Remote</b>.<br>
+            &bull; <b>Still Img. Save Dest.: PC + Camera</b> (keeps SD backup) &middot; <b>Release w/o Card: Enable</b>.<br>
+            &bull; Turn <b>Smartphone Connection / Imaging Edge OFF</b>.
+          </td>
+        </tr>
+        <tr>
+          <td><b>Olympus / OM, Fujifilm, Panasonic, Pentax, Ricoh</b><br><span class="badge blue" style="margin-top:2px;">iOS PTP / Watched Folder</span></td>
+          <td><b>M, A, S, or P</b><br>JPEG or RAW+JPEG</td>
+          <td>
+            &bull; <b>On iPhone / iPad:</b> Set USB Mode to <b>PTP / Tether / Storage-PTP</b>, Wi-Fi OFF, and shoot with camera shutter.<br>
+            &bull; <b>On Laptop / Android:</b> Use <b>Watched Folder</b> (Wi-Fi FTP / vendor tether app) or <b>Phone QR</b> — works with <b>100% of brands</b>.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout blue" style="margin:6px 0 8px;">
+      <b>Best Photo Format Tip:</b> Use <b>JPEG Medium (~3–6 MB)</b> — it sends 2&times; faster across crowded halls and still prints crisp 4R. Want full archives? Shoot <b>RAW + JPEG</b>; the app sends only the JPEG and leaves RAW safe on your SD card. <i>(GoPro/DJI/Insta360 do not work as USB PTP DSLRs.)</i>
+    </div>
+
+    <h3 class="sec-h">Install Roving DSLR Bridge (Free &middot; No Booth Code Needed)</h3>
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="card">
+        <h4 class="card-title"><span class="badge red">Android</span> Install .APK (No PC Needed)</h4>
+        <ul class="clean-list" style="font-size:9.8px;">
+          <li><span class="step-num">1</span>Download <code>roving-dslr-bridge-android.apk</code> at <code>/downloads/#roving-bridge</code> and tap <b>Install</b> (allow unknown apps if asked).</li>
+          <li><span class="step-num">2</span>Set phone Battery for the app to <b>Unrestricted</b> so Android never sleeps the USB link.</li>
+          <li><span class="step-num">3</span>Plug in camera and check <b>Always allow</b> on the USB popup.</li>
+          <li><span class="step-num">4</span>Includes <b>Pick-to-Send Review</b> &amp; <b>Brightness</b> tools.</li>
+        </ul>
+      </div>
+
+      <div class="card blue">
+        <h4 class="card-title" style="color:var(--blue);"><span class="badge blue">iPhone / iPad</span> Install .IPA (Sideloadly)</h4>
+        <ul class="clean-list" style="font-size:9.8px;">
+          <li><span class="step-num blue">1</span>Install free <b>Sideloadly</b> on PC/Mac, download <code>roving-dslr-bridge-ios.ipa</code> (don't unzip), plug iPhone in, and click <b>Start</b> with any Apple ID.</li>
+          <li><span class="step-num blue">2</span>In iPhone Settings: <b>Trust</b> developer app + turn <b>Developer Mode ON</b> (iOS 16+).</li>
+          <li><span class="step-num blue">3</span>Allow <b>Camera</b>, <b>Local Network</b>, and <b>USB Accessories</b>.</li>
+          <li><span class="step-num blue">4</span><b>7-Day Refresh:</b> Re-run Sideloadly weekly without deleting the app. Use <b>Guided Access</b> so Pocket Mode never locks!</li>
+        </ul>
+      </div>
     </div>
 
     <div class="grid-2">
-      <!-- STEP 1 & 2 -->
-      <div class="card">
-        <h4 class="card-title"><span class="step-num">1</span> Install &amp; Launch Standalone Bridge</h4>
-        <p style="margin:0 0 6px;">Install the dedicated <b>Roving DSLR Bridge</b> app on the photographer's Android phone:</p>
-        <ul class="clean-list" style="font-size:10px;">
-          <li><b>Scan &amp; Install:</b> Scan the download QR on <code>/downloads/#roving-bridge</code> for <code>roving-dslr-bridge-android.apk</code> (v1.1.1+), or launch it straight from the <b>photobooth4u Android app</b> (App Drawer, Extras dock, Camera setup, or Photographer Desk).</li>
-          <li>Tap the downloaded APK on the phone and choose <b>Install</b>, then open <b>"📷 Roving DSLR Bridge"</b>.</li>
-          <li>Opens directly to the bridge transmitter—<b>no rental code, no kiosk lock, no license fees!</b></li>
-        </ul>
-        <div class="callout green" style="margin:6px 0 0;font-size:9.5px;">
-          <b>Zero extra license fee:</b> Dedicated standalone app installs cleanly beside any other apps.
-        </div>
-      </div>
-
-      <div class="card">
-        <h4 class="card-title"><span class="step-num">2</span> Instant 1-Second Camera QR Pairing</h4>
-        <p style="margin:0 0 6px;">Connect your phone to the base station laptop via local Wi-Fi with zero typing:</p>
-        <ul class="clean-list" style="font-size:10px;">
-          <li>Ensure the phone is on the same Wi-Fi or hotspot as the laptop.</li>
-          <li>On the laptop, open <b>Photographer Desk</b> (the pairing QR appears on screen).</li>
-          <li>In the phone app, tap the red button: <b>"📷 Scan QR Code on Laptop"</b>.</li>
-          <li>Point phone camera at the laptop screen. It auto-configures, tests the connection, and flashes: <code>✅ Connected! Base station ready.</code></li>
-          <li><i>(Optional manual entry: paste or type the URL and tap "Save &amp; Test Connection").</i></li>
+      <div class="card cream">
+        <h4 class="card-title">iPhone Hardware: USB-C vs. Lightning</h4>
+        <ul class="clean-list" style="font-size:9.6px;">
+          <li><b>USB-C iPhones / iPads:</b> Plug straight in with a short USB-C data cable.</li>
+          <li><b>Lightning iPhones / iPads:</b> Needs official <b>Apple Lightning to USB 3 Camera Adapter</b> + power bank plugged in (cheap adapters fail power check).</li>
+          <li><b>Live Diagnostics:</b> Tap <b>Diag</b> in iOS app top bar to inspect or copy USB logs.</li>
         </ul>
       </div>
-    </div>
-
-    <div class="grid-2" style="margin-top:12px;">
-      <!-- STEP 3 & 4 -->
-      <div class="card">
-        <h4 class="card-title"><span class="step-num">3</span> Plug in DSLR via USB OTG</h4>
-        <p style="margin:0 0 6px;">Connect the USB OTG cable from the phone's charging port to the camera's digital USB port:</p>
-        <ul class="clean-list" style="font-size:10px;">
-          <li>Turn on your camera body.</li>
-          <li>If Android shows a popup asking <i>"Open Roving DSLR Bridge when this USB device is connected?"</i>, check <b>"Always allow"</b> and tap <b>OK</b>.</li>
-          <li>The Camera Status Card immediately updates from <code>● WAITING</code> to <code>● READY</code> with camera model and battery percentage.</li>
-          <li>Tap <b>"Test Shutter"</b> to verify camera firing and transmission.</li>
-        </ul>
-      </div>
-
       <div class="card purple">
-        <h4 class="card-title" style="color:var(--purple);"><span class="step-num">4</span> Engage Pocket Lock Mode</h4>
-        <p style="margin:0 0 6px;">Before slipping the phone into your pocket or belt holster:</p>
-        <ul class="clean-list" style="font-size:10px;">
-          <li>Tap the dark button: <b>"🔒 Pocket Mode"</b>.</li>
-          <li>The screen displays a black lock screen and dims to minimum brightness (0.05) to conserve phone battery all night.</li>
-          <li>All accidental touch inputs in your pocket are safely blocked.</li>
-          <li><b>Shutter remains 100% LIVE</b>: the background helper keeps polling your camera's shutter button continuously.</li>
-          <li><b>To Unlock:</b> Tap the unlock button <b>3 times</b> to return to UI.</li>
+        <h4 class="card-title" style="color:var(--purple);">Event Crowd Shooting Cheat Sheet</h4>
+        <ul class="clean-list" style="font-size:9.6px;">
+          <li><b>Aperture <code>f/4</code>–<code>f/5.6</code>:</b> Keeps everyone sharp in group shots.</li>
+          <li><b>Shutter <code>1/160s</code>–<code>1/250s</code>:</b> Freezes dancing with bounce flash (ISO 400–800).</li>
+          <li><b>Shoot Vertical &amp; Horizontal:</b> Vertical shots auto-pair into Polaroids; horizontal shots print 4R!</li>
         </ul>
-      </div>
-    </div>
-
-    <!-- ROVING PHOTOGRAPHER WORKFLOW IN ACTION -->
-    <h3 style="font-size:14px;margin:16px 0 8px;">Shooting the Crowd: Real-Time Feedback Loop</h3>
-    <div class="card cream" style="padding:14px 16px;">
-      <div class="grid-3" style="text-align:center;">
-        <div>
-          <div style="font-size:24px;margin-bottom:4px;">🎯</div>
-          <b style="font-size:11px;">1. Frame &amp; Click</b>
-          <p style="font-size:9.5px;color:var(--dim);margin:2px 0 0;">Approach event guests and press your camera shutter button normally. Camera focuses and snaps the photo.</p>
-        </div>
-        <div>
-          <div style="font-size:24px;margin-bottom:4px;">📳</div>
-          <b style="font-size:11px;">2. Pocket Haptic Buzz</b>
-          <p style="font-size:9.5px;color:var(--dim);margin:2px 0 0;">Within ~0.5s, the phone vibrates in your pocket with a crisp haptic pulse. You know with 100% certainty the photo reached the laptop!</p>
-        </div>
-        <div>
-          <div style="font-size:24px;margin-bottom:4px;">📥</div>
-          <b style="font-size:11px;">3. Queued at Desk</b>
-          <p style="font-size:9.5px;color:var(--dim);margin:2px 0 0;">Photo lands instantly in the Photographer Desk queue at the base station, ready for review and printing.</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- UI CHEAT SHEET DIAGRAM -->
-    <div class="card blue" style="margin-top:12px;">
-      <h4 class="card-title" style="color:var(--blue);">📱 Android Bridge UI &amp; Controls Quick Reference (v1.1.1)</h4>
-      <div class="grid-3" style="font-size:9.3px;margin-top:4px;">
-        <div>
-          <span class="badge green">● READY</span> / <span class="badge red">● DISCONNECTED</span><br>
-          Live USB shutter status + benchmark timer (<code>Last photo sent 480ms</code>).
-        </div>
-        <div>
-          <span class="badge purple">📷 Sent Photos Gallery</span><br>
-          Tap the card or button for a 3-column grid with <code>✓</code>/<code>✗</code> badges and fullscreen preview (timestamp &amp; MB).
-        </div>
-        <div>
-          <span class="badge blue">💻 Queue · 📖 Guide · ✨ Updates</span><br>
-          Open base station queue (<code>&lt;url&gt;/photos</code>) in browser, view this PDF, or run <b>Check Online</b> for APK updates.
-        </div>
       </div>
     </div>
 
     <div class="foot">
-      <span>photobooth4u · Roving DSLR Photoman System Guide</span>
-      <span>Page 2 of 4 · Android Bridge Transmitter Setup</span>
+      <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
+      <span class="pg">Page 2 of 6 · Camera Setup &amp; App Install</span>
     </div>
   </section>
 
@@ -606,89 +931,127 @@
         <div class="brand-mark"><i></i><i></i><i></i><i></i></div>
         <div class="brand-word">photobooth4u<em>ROVE</em></div>
       </div>
-      <div class="top-tag">Base Station &amp; Printing Workflow</div>
+      <div class="top-tag">Bridge App Walkthrough</div>
     </div>
 
     <div class="title-group">
-      <div class="kicker">Laptop Base Station Operator Workflow</div>
-      <h1 class="hero-title">Photographer Desk Queue &amp; On-Demand Printing</h1>
-      <p class="hero-sub">How incoming roving photos land in the Photographer Desk queue, how to review and apply custom event frames, and how to print on demand without disrupting the main photobooth.</p>
+      <div class="kicker">On Your Pocket Phone</div>
+      <h1 class="hero-title">Using Roving DSLR Bridge at the Event</h1>
+      <p class="hero-sub">Pair in 1 second, verify green <b>READY</b>, pick Auto-Send or Pick-to-Send, brighten dark shots if needed, and drop the phone in your pocket.</p>
     </div>
 
-    <div class="grid-2">
-      <!-- PHOTOGRAPHER DESK OVERVIEW -->
-      <div class="card white">
-        <h4 class="card-title">💻 Accessing the Photographer Desk</h4>
-        <p style="font-size:10px;margin:0 0 6px;">The Photographer Desk is the command center at your base station laptop:</p>
-        <ul class="clean-list" style="font-size:10px;">
-          <li>In the desktop booth app, look for the floating camera button (<code>deskFab</code>) at the top or open the side menu and click <b>Photographer Desk</b>.</li>
-          <li><b>Unseen Photo Badge:</b> When the roving photographer snaps photos in the crowd, a red counter badge (e.g. <code>[ 3 ]</code>) appears on the icon and a toast banner pops up: <i>"📷 Roving photo queued in Photographer desk (3 waiting)"</i>.</li>
-          <li>Click the button to open the Photographer Desk overlay.</li>
-        </ul>
+    <div class="grid-2" style="grid-template-columns:0.96fr 1.04fr;align-items:start;">
+      <!-- LEFT: VISUAL UI WIREFRAME -->
+      <div>
+        <div class="phone-mock">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding:0 2px;">
+            <div>
+              <b style="font-size:10px;color:var(--ink);">Roving DSLR Bridge</b><br>
+              <span style="font-size:7.6px;color:var(--dim);">Wired DSLR &rarr; Wireless Streamer</span>
+            </div>
+            <div style="display:flex;gap:3px;">
+              <span class="ui" style="background:#eaf3fa;color:#1d6fa5;">Queue</span>
+              <span class="ui" style="background:#fbeee9;color:#c83924;">Guide</span>
+              <span class="ui" style="background:#eaf7ef;color:#1b7358;">Diag</span>
+              <span class="ui" style="background:#fef5e7;color:#b86c12;">Upd</span>
+            </div>
+          </div>
+
+          <div class="pm-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="pm-pill-ok">&#9679; READY</span>
+              <span style="font-size:7.6px;color:var(--dim);font-weight:700;">USB &middot; Battery 88%</span>
+            </div>
+            <div style="font-weight:800;font-size:9.5px;color:var(--ink);margin-top:3px;">Camera Connected &amp; Live</div>
+            <div style="border-top:1px solid #eee7dd;margin-top:4px;padding-top:4px;display:flex;justify-content:space-between;align-items:center;">
+              <span><b>Save Backup + RAW on SD Card</b><br><span style="font-size:7.5px;color:var(--dim);">Keeps RAW+JPEG on card, sends JPEG</span></span>
+              <span class="badge green">ON</span>
+            </div>
+          </div>
+
+          <div class="pm-card">
+            <b>Base Station Connection</b>
+            <div style="background:#c83924;color:#fff;text-align:center;border-radius:6px;padding:5px;font-weight:800;margin:4px 0 3px;">Scan QR Code on Laptop</div>
+            <div style="background:#f5f1ea;border-radius:4px;padding:3px 6px;font-family:var(--mono);font-size:7.6px;color:var(--dim);">http://192.168.137.1:47777/send/...</div>
+            <div style="font-size:7.8px;color:#1b7358;font-weight:700;margin-top:3px;">&#10004; Connected! Laptop ready.</div>
+          </div>
+
+          <div class="pm-card">
+            <b>Send Mode &amp; Brightness (Android)</b>
+            <div class="pm-btn-row">
+              <div class="pm-btn" style="background:#2ea66b;">Auto-Send All</div>
+              <div class="pm-btn" style="background:#4f46e5;">Pick to Send</div>
+            </div>
+            <div style="margin-top:5px;font-size:7.8px;"><b>Brightness before sending: +10%</b></div>
+            <div style="height:4px;background:#e6dfd5;border-radius:3px;margin:3px 0;"><div style="width:57%;height:4px;background:#c83924;border-radius:3px;"></div></div>
+            <div style="display:flex;gap:3px;font-size:7.2px;text-align:center;">
+              <span class="ui" style="flex:1;">-10%</span><span class="ui" style="flex:1;">0%</span><span class="ui" style="flex:1;background:#fbeee9;color:#c83924;">+10%</span><span class="ui" style="flex:1;">+20%</span><span class="ui" style="flex:1;">+30%</span>
+            </div>
+          </div>
+
+          <div class="pm-card" style="display:flex;gap:8px;align-items:center;">
+            <div style="width:36px;height:36px;background:#1e1c21;border-radius:5px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:9px;">IMG</div>
+            <div>
+              <b style="color:#2ea66b;font-size:10px;">42 Photos Sent</b><br>
+              <span style="font-size:7.8px;color:var(--dim);">Last photo sent in 420ms</span><br>
+              <span style="font-size:7.6px;color:#1d6fa5;font-weight:700;">Tap to review, pick &amp; adjust &rarr;</span>
+            </div>
+          </div>
+
+          <div class="pm-card" style="background:#fef5e7;border-color:#f2d8ae;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:7.8px;color:#9a5b04;font-weight:700;">2 queued &mdash; sends when Wi-Fi returns</span>
+              <span class="ui" style="background:#d97706;color:#fff;border:0;">Retry Now</span>
+            </div>
+          </div>
+
+          <div class="pm-btn-row">
+            <div class="pm-btn" style="background:#2ea66b;padding:6px;">Test Shutter</div>
+            <div class="pm-btn" style="background:#5a535c;padding:6px;">Pocket Mode</div>
+          </div>
+          <div class="pm-btn" style="background:#e4dccf;color:#1c1a1e;padding:5px;margin-top:4px;">View Sent Photos Gallery</div>
+        </div>
       </div>
 
-      <!-- QUEUE VS AUTO-PRINT PHILOSOPHY -->
-      <div class="card cream">
-        <h4 class="card-title">✓ Why Photos Are Queued (Not Auto-Printed)</h4>
-        <p style="font-size:10px;margin:0 0 6px;">Unlike fixed kiosk booths that auto-print immediately, roving crowd photography requires quality control:</p>
-        <ul class="clean-list" style="font-size:10px;">
-          <li><b>Zero Paper Waste:</b> If a guest blinked, turned away, or if you took test shots while walking, unwanted photos will never be printed.</li>
-          <li><b>No Printer Bottlenecks:</b> Dye-sub printers print at ~12 seconds per 4x6 print. Queuing prevents long print spooler queues.</li>
-          <li><b>Guest Selection:</b> When guests come to the booth to claim their roving picture, the operator selects their favorite shot and prints it in 1 click.</li>
-        </ul>
-      </div>
-    </div>
+      <!-- RIGHT: SIMPLE STEP CARDS -->
+      <div>
+        <div class="card" style="margin-bottom:8px;">
+          <h4 class="card-title"><span class="step-num">1</span> Pair &amp; Test in 10 Seconds</h4>
+          <ul class="clean-list" style="font-size:9.3px;">
+            <li>Put phone and laptop on the <b>same Wi-Fi</b>.</li>
+            <li>On laptop, open <b>Tools &rarr; Photographer desk &rarr; Connect &amp; QR</b>.</li>
+            <li>On phone, tap <span class="ui">Scan QR Code on Laptop</span> &rarr; wait for green <b>Connected!</b></li>
+            <li>Plug in DSLR &rarr; wait for green <b>READY</b> &rarr; tap <span class="ui">Test Shutter</span> once.</li>
+          </ul>
+        </div>
 
-    <!-- WORKFLOW BREAKDOWN -->
-    <h3 style="font-size:14px;margin:14px 0 6px;">Review, Frame, and Print in 3 Easy Steps</h3>
-    <div class="grid-3">
-      <div class="card">
-        <div style="font-size:18px;margin-bottom:4px;">🔍</div>
-        <b style="font-size:11px;">Step 1: Inspect Thumbnail</b>
-        <p style="font-size:9.5px;color:var(--dim);margin:4px 0 0;">New photos appear in chronological order in the Photographer Desk grid. Click any thumbnail to expand high-resolution preview.</p>
-      </div>
-      <div class="card">
-        <div style="font-size:18px;margin-bottom:4px;">📷</div>
-        <b style="font-size:11px;">Step 2: Pick the Photoman Template</b>
-        <p style="font-size:9.5px;color:var(--dim);margin:4px 0 0;">Choose a <b>Photoman template</b>: Solo (one big print), any built-in layout, or one of your own uploaded frames, for example a 2-photo 4R frame. It never changes the booth's layout. Turn on <b>&#9889; Auto-frame</b> to frame each new shot (or each pair) by itself. The photographer can also do all of this from a phone.</p>
-      </div>
-      <div class="card">
-        <div style="font-size:18px;margin-bottom:4px;">&#128424;</div>
-        <b style="font-size:11px;">Step 3: Print On Demand</b>
-        <p style="font-size:9.5px;color:var(--dim);margin:4px 0 0;">Click <b>"Print"</b>. The app composites your custom event frame, overlay graphics, and branding, then sends it to the dye-sub spooler.</p>
-      </div>
-    </div>
+        <div class="card purple" style="margin-bottom:8px;">
+          <h4 class="card-title" style="color:var(--purple);"><span class="step-num purple">2</span> Auto-Send vs. Pick to Send (Android)</h4>
+          <ul class="clean-list" style="font-size:9.3px;">
+            <li><b>Auto-Send All:</b> Every camera click beams straight to the laptop right away.</li>
+            <li><b>Pick to Send:</b> Shots stay on your phone first. Tap <span class="ui">Review</span> to swipe, check <code>Port / Land</code> badges, skip blinks, or batch-send with <span class="ui">Multi-Pick</span>.</li>
+            <li><b>Brightness (-30% to +40%):</b> Lighten dark shots live before uploading. Leave at <b>0%</b> to keep original DSLR JPEG untouched.</li>
+          </ul>
+        </div>
 
-    <!-- PRINTER INTEGRATION & SIZING -->
-    <div class="grid-2" style="margin-top:12px;">
-      <div class="card green">
-        <h4 class="card-title" style="color:var(--green);">&#128424; Dye-Sub, Instax &amp; Tablet Printing</h4>
-        <p style="font-size:9.3px;margin:0 0 5px;">Silent printing on Windows/macOS &amp; <b>Android Tablet Direct Printing</b>:</p>
-        <ul class="clean-list" style="font-size:9.3px;">
-          <li><b>DNP &amp; HiTi Dye-Sub:</b> DS-RX1HS, DS620A, DS40, QW410 (Windows/Mac + direct USB on Android) and HiTi P525L/P510S/P720L with 2&times;6 strips, <b>XL strips</b>, 4&times;6, or 6&times;8.</li>
-          <li><b>Canon SELPHY &amp; Epson:</b> CP1300/CP1500 &amp; Epson L8050/L805/L3210 borderless via Wi-Fi or USB.</li>
-          <li><b>Instax &amp; Thermal:</b> <b>Fujifilm Instax Link Wide</b> and 58/80 mm Bluetooth thermal receipt rolls.</li>
-        </ul>
-      </div>
+        <div class="card cream" style="margin-bottom:8px;">
+          <h4 class="card-title"><span class="step-num">3</span> Pocket Mode &amp; Haptic Buzz</h4>
+          <ul class="clean-list" style="font-size:9.3px;">
+            <li>Tap <span class="ui">Pocket Mode</span> before slipping the phone in your pocket.</li>
+            <li>Screen goes OLED black (1–5% brightness) and blocks pocket touches.</li>
+            <li>Phone <b>vibrates</b> every time a shot reaches the laptop. Tap unlock <b>3 times</b> to exit.</li>
+          </ul>
+        </div>
 
-      <div class="card blue">
-        <h4 class="card-title" style="color:var(--blue);">📲 Instant Local QR Sharing &amp; Print Requests</h4>
-        <p style="font-size:9.3px;margin:0 0 5px;">Guests get photos on their phones with zero internet:</p>
-        <ul class="clean-list" style="font-size:9.3px;">
-          <li>Uploaded shots and solo prints appear in a dedicated <b>Solo Photos</b> tab on the local gallery (port <code>47777</code>) with badges and direct save buttons.</li>
-          <li>Display the <b>QR Sharing Screen</b> on an iPad or tablet at your table, or turn on <b>Let guests ask for a print from their phone</b> (queued in <b>Print requests</b>).</li>
-        </ul>
+        <div class="callout amber" style="margin:0;">
+          <b>iPhone Pocket Warning + Offline Queue:</b> On iPhone, keep Pocket Mode open on screen — <b>never press the side lock button</b> (use Guided Access). If Wi-Fi drops, photos save safely on your phone and auto-send in order when signal returns.
+        </div>
       </div>
-    </div>
-
-    <div class="card amber" style="margin-top:12px;">
-      <h4 class="card-title" style="color:var(--amber);">💡 Pro Operator Tip: Two Roving Photographers on One Laptop</h4>
-      <p style="margin:0;font-size:9.5px;">You can connect <b>multiple roving photographers</b> simultaneously to the same base station! Each photographer simply points their phone bridge to the same laptop URL (<code>http://&lt;laptop-ip&gt;:47777</code>). Both streams merge seamlessly into the single Photographer Desk queue with individual timestamps.</p>
     </div>
 
     <div class="foot">
-      <span>photobooth4u · Roving DSLR Photoman System Guide</span>
-      <span>Page 3 of 4 · Base Station &amp; Queue Management</span>
+      <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
+      <span class="pg">Page 3 of 6 · Pocket App Controls</span>
     </div>
   </section>
 
@@ -700,123 +1063,411 @@
         <div class="brand-mark"><i></i><i></i><i></i><i></i></div>
         <div class="brand-word">photobooth4u<em>ROVE</em></div>
       </div>
-      <div class="top-tag">Pro Tips &amp; Troubleshooting</div>
+      <div class="top-tag">Laptop &amp; Tablet Base Station</div>
     </div>
 
     <div class="title-group">
-      <div class="kicker">Field Operations &amp; Reliability Guide</div>
-      <h1 class="hero-title">Pro Techniques, Wi-Fi Range &amp; Troubleshooting</h1>
-      <p class="hero-sub">Field-tested solutions for venue interference, battery optimization, rapid shooting, and common operator mistakes.</p>
+      <div class="kicker">Photographer Desk Studio</div>
+      <h1 class="hero-title">Review, Adjust, Edit &amp; Print From the Base Station</h1>
+      <p class="hero-sub">Open <b>Tools &rarr; Photographer desk</b> (or click the camera icon). Incoming photos wait cleanly in the Queue so you never waste paper on test shots or blinks.</p>
     </div>
 
-    <!-- PRO FIELD TECHNIQUES -->
-    <div class="grid-2">
-      <div class="card cream">
-        <h4 class="card-title">🔋 Battery &amp; Rig Ergonomics</h4>
-        <ul class="clean-list" style="font-size:9.5px;">
-          <li><b>Cable Management:</b> Use a 0.5-meter coiled USB cable. Wrap it once around your camera neck strap so accidental tugs pull against the strap, not your camera's USB port.</li>
-          <li><b>Phone Battery Life:</b> In <b>Pocket Lock Mode</b>, screen brightness drops to 5%, yielding <b>6–8 hours</b> of continuous shooting on a single charge.</li>
-          <li><b>Camera Battery:</b> Camera internal battery powers the sensor and shutter. Bring 2 spare camera batteries for a 4-hour event.</li>
-          <li><b>Phone Holster:</b> Carry the phone in a running armband or front pocket with the USB port facing upwards for free cable movement.</li>
+    <div class="nav-mock">
+      <span class="active">Queue</span>
+      <span>Prints</span>
+      <span>Template &amp; Flow</span>
+      <span>Template Maker</span>
+      <span>Connect &amp; QR</span>
+      <span>Live Preview</span>
+      <span class="right">? Guide &middot; Pop Out</span>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="card cream" style="padding:11px 13px;">
+        <h4 class="card-title">1. Queue &amp; Pop Out Window</h4>
+        <ul class="clean-list" style="font-size:10px;">
+          <li><b>Uncropped Thumbnails:</b> Photos keep their full shape with <code>Portrait</code> / <code>Landscape</code> badges and filter buttons.</li>
+          <li><b>Tap in Order:</b> Tap photo 1 for Spot 1, photo 2 for Spot 2. Click <span class="ui">Swap spots</span> anytime.</li>
+          <li><b>Favorite Quick-Switch:</b> Pin templates to the top bar for 1-tap switching.</li>
+          <li><b>Pop Out (Busy Events):</b> Opens Desk in its own window so it prints while the main booth serves guests.</li>
         </ul>
       </div>
 
-      <div class="card white">
-        <h4 class="card-title">📶 Built-In Booth Wi-Fi &amp; 5GHz Range</h4>
-        <ul class="clean-list" style="font-size:9.5px;">
-          <li><b>1-Switch Built-In Booth Wi-Fi:</b> Turn on <b>“Make this laptop/tablet the booth Wi-Fi”</b> in <b>Setup &rarr; Share &amp; start</b> (Windows, Mac &amp; Android) to host your own offline network without any external router.</li>
-          <li><b>Dedicated 5GHz Router:</b> In crowded ballrooms, a pocket router (GL.iNet GL-MT3000 or TP-Link AC750) elevated on a light stand gives 40+ meter 5GHz range.</li>
-          <li><b>OS Mobile Hotspot:</b> Windows 10/11 or macOS 5GHz <i>Mobile Hotspot</i> also connects the roving phone directly.</li>
-          <li><b>100% Offline:</b> No internet or SIM card required. All photo streaming stays on local LAN.</li>
+      <div class="card blue" style="padding:11px 13px;">
+        <h4 class="card-title" style="color:var(--blue);">2. View &amp; Adjust Framing</h4>
+        <ul class="clean-list" style="font-size:10px;">
+          <li>Keep <span class="ui">View &amp; adjust framing before Make print + QR</span> ticked (or click <span class="ui">View &amp; Adjust</span>).</li>
+          <li><b>Zoom (100%–300%):</b> Pinch, scroll, or use the slider to crop tighter.</li>
+          <li><b>Move / Reposition:</b> Drag the photo or tap arrow buttons so no heads get cut off.</li>
+          <li>Works on <b>both</b> the laptop Desk and the photographer's Phone Remote!</li>
         </ul>
       </div>
     </div>
 
-    <!-- TROUBLESHOOTING MATRIX TABLE -->
-    <h3 style="font-size:14px;margin:14px 0 6px;">Field Troubleshooting Matrix</h3>
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="card purple" style="padding:11px 13px;">
+        <h4 class="card-title" style="color:var(--purple);">3. Edit Photo (Dark Venue Fix)</h4>
+        <ul class="clean-list" style="font-size:10px;">
+          <li>Pick a photo &rarr; click <span class="ui">Edit photo</span>.</li>
+          <li>Choose <b>7 quick looks</b> (Brighten, Warm, Vivid, B&amp;W…) or tweak sliders.</li>
+          <li>Open <b>Advanced options</b> for high-ISO DSLR shadow lift &amp; crispness.</li>
+          <li>Click <span class="ui">Apply + auto new</span> to auto-edit all incoming shots (originals stay untouched).</li>
+        </ul>
+      </div>
+
+      <div class="card green" style="padding:11px 13px;">
+        <h4 class="card-title" style="color:var(--green);">4. Prints Tab &amp; Live Preview</h4>
+        <ul class="clean-list" style="font-size:10px;">
+          <li><b>Live Preview:</b> Switch between <span class="ui">Framed + QR</span> and <span class="ui">Original</span> anytime.</li>
+          <li><b>Make print + QR:</b> Frames photo, builds Guest QR, and prints.</li>
+          <li><b>Prints Tab:</b> Change printer or paper size, search <code>#session</code>, set copies, or click <span class="ui">Reprint</span> / <span class="ui">Show QR &amp; Card</span>.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- 5-STEP DESK FLOW -->
+    <div style="display:flex;align-items:center;justify-content:space-between;background:var(--cream);border:1px solid #dfd7cc;border-radius:10px;padding:9px 12px;margin:8px 0 10px;text-align:center;">
+      <div style="flex:1;"><b style="font-size:9.5px;">1. Tap Queue</b><br><span style="font-size:8.2px;color:var(--dim);">Filter Port / Land</span></div>
+      <div style="color:var(--red);font-weight:800;">&#10132;</div>
+      <div style="flex:1;"><b style="font-size:9.5px;">2. Optional Edit</b><br><span style="font-size:8.2px;color:var(--dim);">Dark-venue lift</span></div>
+      <div style="color:var(--red);font-weight:800;">&#10132;</div>
+      <div style="flex:1;"><b style="font-size:9.5px;">3. View &amp; Adjust</b><br><span style="font-size:8.2px;color:var(--dim);">Zoom &amp; center</span></div>
+      <div style="color:var(--red);font-weight:800;">&#10132;</div>
+      <div style="flex:1;"><b style="font-size:9.5px;">4. Make Print + QR</b><br><span style="font-size:8.2px;color:var(--dim);">Frame &amp; spool</span></div>
+      <div style="color:var(--red);font-weight:800;">&#10132;</div>
+      <div style="flex:1;"><b style="font-size:9.5px;">5. Ready Card</b><br><span style="font-size:8.2px;color:var(--dim);">Reprint &amp; 2-Step QR</span></div>
+    </div>
+
+    <h3 class="sec-h">Live Preview Captions Explained</h3>
     <table class="data-table">
       <thead>
         <tr>
-          <th style="width:25%;">Symptom</th>
-          <th style="width:30%;">Probable Cause</th>
-          <th style="width:45%;">Exact Remediation Step</th>
+          <th style="width:48%;">What You See Under Preview</th>
+          <th style="width:52%;">Meaning</th>
         </tr>
       </thead>
       <tbody>
         <tr>
-          <td><b>"No DSLR Connected"</b><br><span style="color:var(--dim);font-size:8.5px;">Phone stays on WAITING</span></td>
-          <td>• OTG cable plugged in backwards.<br>• Camera menu open.<br>• Sony USB not in PC Remote.</td>
-          <td>
-            1. Unplug the USB cable. Ensure the <b>Host/OTG</b> end is in the phone.<br>
-            2. Turn camera power switch off, wait 3 seconds, turn on.<br>
-            3. On Sony, verify: <i>Menu &gt; USB Connection &gt; PC Remote</i>.<br>
-            4. On Canon, close all menus; dial must be on P/Av/Tv/M.
-          </td>
+          <td><code>Sample preview — tap photo(s) in queue to fill</code></td>
+          <td>Nothing picked yet. Tap photo(s) in Queue to preview.</td>
         </tr>
         <tr>
-          <td><b>"Could not reach laptop"</b><br><span style="color:var(--dim);font-size:8.5px;">Save &amp; Test fails (Red ❌)</span></td>
-          <td>• Phone and laptop on different Wi-Fi.<br>• Windows Defender Firewall blocking.<br>• Wrong IP address entered.</td>
-          <td>
-            1. Verify phone and laptop Wi-Fi network names (SSID) match exactly.<br>
-            2. In phone app, tap <b>"📷 Scan QR Code"</b> and point at laptop Photographer Desk.<br>
-            3. On laptop, set your Wi-Fi network profile to <b>Private Network</b>.<br>
-            4. Test URL in phone Chrome browser: <code>http://&lt;laptop-ip&gt;:47777/hello</code>.
-          </td>
+          <td><code>Auto-frame preview — waiting for new camera photos</code></td>
+          <td>Auto-frame is ON and ready for incoming shots.</td>
         </tr>
         <tr>
-          <td><b>"Camera saved a RAW photo"</b><br><span style="color:var(--dim);font-size:8.5px;">Shutter clicked but transfer failed</span></td>
-          <td>Camera image quality set to RAW only (CR2, CR3, NEF, ARW).</td>
-          <td>
-            1. Open camera menu and change <b>Image Quality to JPEG</b> (or RAW+JPEG).<br>
-            2. The bridge extracts the high-resolution JPEG for instant printing.<br>
-            3. For maximum speed, set JPEG size to <b>Medium (approx. 4MB–6MB)</b>.
-          </td>
+          <td><code>Auto-frame: 2 of 4 photos arrived — waiting for the rest</code></td>
+          <td>Waiting for the remaining shots to finish a multi-spot frame.</td>
         </tr>
         <tr>
-          <td><b>Haptic buzz didn't fire</b><br><span style="color:var(--dim);font-size:8.5px;">Photo took &gt;3s to appear</span></td>
-          <td>Weak Wi-Fi signal at far edge of venue or heavy channel interference.</td>
-          <td>
-            1. Move 5–10 steps closer to the booth or elevate your Wi-Fi router.<br>
-            2. The app saves the full-resolution JPEG in its offline disk queue and automatically re-uploads in order as soon as Wi-Fi signal recovers (or tap <b>Retry Now</b> anytime). No photos are lost.
-          </td>
+          <td><code>Just made: … &middot; Session #12</code></td>
+          <td>Shows your last finished print. Click <span class="ui">Done</span> or tap another photo.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="foot">
+      <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
+      <span class="pg">Page 4 of 6 · Base Station Desk</span>
+    </div>
+  </section>
+
+
+  <!-- ================================================================= PAGE 5 -->
+  <section class="page">
+    <div class="top-bar">
+      <div class="brand">
+        <div class="brand-mark"><i></i><i></i><i></i><i></i></div>
+        <div class="brand-word">photobooth4u<em>ROVE</em></div>
+      </div>
+      <div class="top-tag">Templates, Auto-Switch &amp; Phone Remote</div>
+    </div>
+
+    <div class="title-group">
+      <div class="kicker">Automated Framing &amp; Mobile Remote</div>
+      <h1 class="hero-title">Auto-Switch Templates, Designer &amp; Phone Remote</h1>
+      <p class="hero-sub">Photoman templates stay <b>100% separate from your main photobooth layout</b>. Route vertical portraits to Polaroids and horizontal group shots to 4R automatically.</p>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="card purple" style="padding:11px 13px;">
+        <h4 class="card-title" style="color:var(--purple);">Auto-Switch by Orientation</h4>
+        <ul class="clean-list" style="font-size:9.9px;">
+          <li>In <b>Template &amp; Flow</b>, tick <span class="ui">Auto-switch by orientation</span>.</li>
+          <li>Pick a <b>Portrait template</b> (e.g. <i>4R 2-up Polaroid</i>) and a <b>Landscape template</b> (e.g. <i>4R Landscape 1-Spot</i>).</li>
+          <li><b>Hands-Free Auto-frame:</b> Portraits pair into 2-up Polaroids while wide shots print 4R landscape immediately — never mixed!</li>
+          <li><b>Smart Pause:</b> Pauses 30s if you tap photos by hand, or while editing/printing.</li>
+        </ul>
+      </div>
+
+      <div class="card cream" style="padding:11px 13px;">
+        <h4 class="card-title">Independent Template Maker</h4>
+        <ul class="clean-list" style="font-size:9.9px;">
+          <li><b>11 Presets or Canva PNG:</b> Pick a starter or import a PNG (<span class="ui">Detect spots</span> + <i>Knock out white boxes</i>).</li>
+          <li><b>24 Backgrounds &amp; Decor:</b> Add florals, borders, stickers, logos, rotated side text (<code>&plusmn;90&deg;</code>), and <span class="ui">2-up half-sheet decor</span>.</li>
+          <li><b>Mirror Half:</b> Copies stickers/text cleanly across both sides of a 2-up sheet.</li>
+          <li><b>Make Pair:</b> 1-click builds your matching Portrait + Landscape twin &amp; pins both to Favorites!</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- VISUAL MATCHING PAIR DIAGRAM -->
+    <div class="card" style="background:#faf7f2;margin-bottom:10px;padding:9px 12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div style="flex:1;display:flex;align-items:center;gap:8px;">
+          <div style="width:52px;height:36px;background:#fff;border:1.5px solid var(--purple);border-radius:5px;padding:3px;display:flex;gap:3px;flex-shrink:0;">
+            <div style="flex:1;background:#ede7f7;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:800;color:var(--purple);">P1</div>
+            <div style="flex:1;background:#ede7f7;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:7px;font-weight:800;color:var(--purple);">P2</div>
+          </div>
+          <div style="font-size:9px;"><b>Vertical Portraits &rarr; 4R 2-up Polaroid</b><br><span style="color:var(--dim);">2 vertical shots pair side-by-side (cut in half for 2 keepsakes).</span></div>
+        </div>
+        <div style="width:1px;height:32px;background:var(--line);"></div>
+        <div style="flex:1;display:flex;align-items:center;gap:8px;">
+          <div style="width:52px;height:36px;background:#fff;border:1.5px solid var(--green);border-radius:5px;padding:3px;display:flex;flex-shrink:0;">
+            <div style="flex:1;background:#e6f4ef;border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:7.5px;font-weight:800;color:var(--green);">WIDE</div>
+          </div>
+          <div style="font-size:9px;"><b>Horizontal Groups &rarr; 4R Landscape</b><br><span style="color:var(--dim);">Wide table/group shots print immediately in matching theme.</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card blue" style="margin-bottom:10px;padding:10px 13px;">
+      <h4 class="card-title" style="color:var(--blue);">Phone Remote Control (Run the Desk From the Floor)</h4>
+      <p style="margin:0 0 5px;font-size:9.6px;">Scan the QR in <b>Connect &amp; QR</b> with any phone browser (or tap <span class="ui">Queue</span> in Roving Bridge):</p>
+      <div class="grid-3" style="font-size:9.4px;">
+        <div><b>1. Switch Templates</b><br>Tap pinned <b>Favorites</b>, toggle <b>Auto-switch</b> or <b>Auto-frame</b> — laptop syncs instantly.</div>
+        <div><b>2. Pick &amp; Zoom on Phone</b><br>Filter <code>Portrait / Landscape</code>, tap shots, and adjust zoom/pan right on your phone!</div>
+        <div><b>3. Print &amp; Show Guest QR</b><br>Tap <span class="ui">Make Print + QR</span>, then hold your phone up so guests scan right away.</div>
+      </div>
+    </div>
+
+    <h3 class="sec-h">4 Quick Event Setups</h3>
+    <div class="grid-2">
+      <div class="card cream" style="padding:9px 12px;">
+        <b style="font-size:10px;color:var(--purple);">1. Polaroid + Landscape Auto-Switch</b>
+        <p style="margin:3px 0 0;font-size:9.4px;">Design a <b>4R 2-up Polaroid</b> &rarr; click <span class="ui">Make Pair</span> &rarr; turn on <b>Auto-switch</b>. Solo shots pair up; group shots print wide.</p>
+      </div>
+      <div class="card cream" style="padding:9px 12px;">
+        <b style="font-size:10px;color:var(--green);">2. Hands-Free Auto-Print</b>
+        <p style="margin:3px 0 0;font-size:9.4px;">Turn on <b>Auto-frame</b> + <b>Print after each session</b>. Every shot auto-frames, prints, and pops up its Guest QR.</p>
+      </div>
+      <div class="card cream" style="padding:9px 12px;">
+        <b style="font-size:10px;color:var(--blue);">3. Curated Pick + Dark Venue Fix</b>
+        <p style="margin:3px 0 0;font-size:9.4px;">Use <b>Pick to Send</b> on Android (or manual Desk pick). Skip blinks, brighten dim shots, adjust crop, then print.</p>
+      </div>
+      <div class="card cream" style="padding:9px 12px;">
+        <b style="font-size:10px;color:var(--red);">4. Main Booth + Roving Photoman</b>
+        <p style="margin:3px 0 0;font-size:9.4px;">Click <span class="ui">Pop Out</span> so Photoman prints in its own window while the main booth keeps serving guests.</p>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
+      <span class="pg">Page 5 of 6 · Templates &amp; Phone Remote</span>
+    </div>
+  </section>
+
+
+  <!-- ================================================================= PAGE 6 -->
+  <section class="page">
+    <div class="top-bar">
+      <div class="brand">
+        <div class="brand-mark"><i></i><i></i><i></i><i></i></div>
+        <div class="brand-word">photobooth4u<em>ROVE</em></div>
+      </div>
+      <div class="top-tag">Sharing, Wi-Fi, Quick Fixes &amp; Checklist</div>
+    </div>
+
+    <div class="title-group">
+      <div class="kicker">Delivery, Field Reliability &amp; Pre-Flight Check</div>
+      <h1 class="hero-title">Guest QR, 5GHz Wi-Fi, Quick Fixes &amp; Checklist</h1>
+      <p class="hero-sub">Share offline in 2 scans, keep Wi-Fi strong across large ballrooms, and troubleshoot any USB or network hiccup fast.</p>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:8px;">
+      <div class="card green" style="padding:9px 11px;">
+        <h4 class="card-title" style="color:var(--green);">Printers &amp; 2-Step Offline Guest QR</h4>
+        <ul class="clean-list" style="font-size:9.1px;">
+          <li><b>Supported Printers:</b> DNP &amp; HiTi dye-sub, Canon SELPHY, Epson photo inkjets, Fujifilm Instax Link Wide, and 58/80mm thermal printers.</li>
+          <li><b>2-Step Guest QR:</b> Guests scan <b>Step 1 (Booth Wi-Fi QR)</b> to auto-join Wi-Fi, then <b>Step 2 (Guest Photo QR)</b> to save (also on the <i>Solo Photos</i> gallery tab &amp; Sharing Screen).</li>
+          <li><b>Multi-Photographer:</b> 2+ shooters scan the same Desk QR — all photos merge into one queue.</li>
+        </ul>
+      </div>
+
+      <div class="card cream" style="padding:9px 11px;">
+        <h4 class="card-title">5GHz Wi-Fi Range &amp; Rig Tips</h4>
+        <ul class="clean-list" style="font-size:9.1px;">
+          <li><b>1-Switch Booth Wi-Fi:</b> Turn on <i>Make this laptop/tablet the booth Wi-Fi</i> in <b>Setup &rarr; Share &amp; start</b>.</li>
+          <li><b>Large Ballrooms:</b> Mount a 5GHz travel router <b>2+ meters high</b> on a light stand for 35–50m range.</li>
+          <li><b>Windows Firewall:</b> Set your Wi-Fi profile to <b>Private Network</b> so port <code>47777</code> stays open.</li>
+          <li><b>Battery &amp; Strap:</b> Pocket Mode lasts 6–8 hrs; loop cable around camera strap; carry phone USB-port-up.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- TROUBLESHOOTING -->
+    <h3 class="sec-h" style="margin-top:6px;">Quick Fixes</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width:28%;">Problem</th>
+          <th style="width:72%;">Quick Fix</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>Stays on <code>WAITING</code> (No DSLR)</b></td>
+          <td>Swap to a verified <b>data</b> USB cable; turn camera off 3s &amp; on; close menus; turn camera Wi-Fi OFF. Canon mirrorless: <i>Photo Import/Remote Control</i>. Sony: <i>PC Remote</i>. Nikon: <i>MTP/PTP</i>.</td>
+        </tr>
+        <tr>
+          <td><b>Lightning iPhone power error</b></td>
+          <td>Use the official <b>Apple Lightning to USB 3 Camera Adapter</b> with a power bank plugged into it (or a USB-C iPhone/iPad).</td>
+        </tr>
+        <tr>
+          <td><b>iPhone stops catching shots in pocket</b></td>
+          <td>Keep <b>Pocket Mode</b> open on screen — never press the side lock button. Turn on iPhone <b>Guided Access</b> before walking.</td>
+        </tr>
+        <tr>
+          <td><b>Can't reach laptop / QR won't open</b></td>
+          <td>Verify same Wi-Fi SSID. Windows: set Wi-Fi to <b>Private Network</b>. iOS: allow <b>Local Network</b>. Click <b>Refresh</b> in <i>Connect &amp; QR</i> and rescan.</td>
+        </tr>
+        <tr>
+          <td><b>Shutter clicked, no photo on laptop</b></td>
+          <td>Change camera from RAW-only to <b>JPEG</b> (or RAW+JPEG). On Android, check if <b>Pick to Send</b> is active (open <i>Review</i> to send).</td>
+        </tr>
+        <tr>
+          <td><b>Guest QR doesn't load on phone</b></td>
+          <td>Guest must scan <b>Booth Wi-Fi QR</b> first and tap <b>Stay connected</b> if Android warns &ldquo;No internet&rdquo; (turn off VPN if active).</td>
         </tr>
       </tbody>
     </table>
 
     <!-- PRE-EVENT CHECKLIST -->
-    <h3 style="font-size:14px;margin:14px 0 6px;">Event-Day Pre-Flight Checklist (Print &amp; Keep in Camera Bag)</h3>
-    <div class="card white" style="border:1.5px solid var(--ink);padding:10px 14px;">
-      <div class="grid-2" style="margin:0;">
-        <div>
-          <b style="font-size:10.5px;color:var(--red);">Roving Photographer Rig:</b>
-          <ul class="clean-list" style="font-size:9.5px;margin-top:2px;">
-            <li>[ ] DSLR camera battery charged + 1 spare in pocket.</li>
-            <li>[ ] Camera set to M or Av mode, JPEG Fine (or RAW+JPEG).</li>
-            <li>[ ] Speedlight flash fresh batteries installed.</li>
-            <li>[ ] USB OTG cable tested and wrapped to camera strap.</li>
-            <li>[ ] Phone bridge app connected: green <code>● READY</code> confirmed.</li>
-            <li>[ ] Pocket Lock Mode engaged before walking the floor.</li>
-          </ul>
-        </div>
-        <div>
-          <b style="font-size:10.5px;color:var(--red);">Base Station Laptop &amp; Printer:</b>
-          <ul class="clean-list" style="font-size:9.5px;margin-top:2px;">
-            <li>[ ] Laptop on 5GHz Wi-Fi or pocket hotspot.</li>
-            <li>[ ] photobooth4u app running with Photographer Desk open.</li>
-            <li>[ ] Event overlay frame &amp; branding verified.</li>
-            <li>[ ] Dye-sub photo printer loaded with fresh roll/ribbon.</li>
-            <li>[ ] Test shot taken on camera: confirmed haptic buzz &amp; desk badge.</li>
-            <li>[ ] Test print executed from Photographer Desk in &lt;15 seconds.</li>
-          </ul>
-        </div>
+    <h3 class="sec-h" style="margin-top:7px;">3-Minute Event-Day Checklist</h3>
+    <div class="grid-3">
+      <div class="card cream" style="padding:8px 10px;">
+        <b style="font-size:9.4px;color:var(--red);">1. Camera &amp; Cable</b>
+        <ul class="chk-list" style="font-size:8.7px;">
+          <li>Batteries + flash charged</li>
+          <li>Dial on M / Av / Tv / P</li>
+          <li>JPEG (or RAW+JPEG)</li>
+          <li>Camera Wi-Fi / BT OFF</li>
+          <li>USB mode set for brand</li>
+          <li>Data cable looped on strap</li>
+        </ul>
+      </div>
+
+      <div class="card white" style="padding:8px 10px;border-color:#d8cfc2;">
+        <b style="font-size:9.4px;color:var(--blue);">2. Phone Bridge</b>
+        <ul class="chk-list" style="font-size:8.7px;">
+          <li>Joined Booth 5GHz Wi-Fi</li>
+          <li>iOS 7-day Sideloadly fresh</li>
+          <li>Desk QR scanned (green OK)</li>
+          <li>USB shows green <code>READY</code></li>
+          <li>Send Mode &amp; SD Backup set</li>
+          <li>Pocket Mode + Guided Access</li>
+        </ul>
+      </div>
+
+      <div class="card white" style="padding:8px 10px;border-color:#d8cfc2;">
+        <b style="font-size:9.4px;color:var(--green);">3. Laptop &amp; Printer</b>
+        <ul class="chk-list" style="font-size:8.7px;">
+          <li>Windows Wi-Fi = Private</li>
+          <li>Pop Out Desk if booth runs</li>
+          <li>Portrait + Landscape pinned</li>
+          <li>Printer &amp; paper size matched</li>
+          <li>1 test shot printed</li>
+          <li>Guest 2-Step QR tested</li>
+        </ul>
       </div>
     </div>
 
     <div class="foot">
-      <span>photobooth4u · Roving DSLR Photoman System Guide</span>
-      <span>Page 4 of 4 · Pro Tips &amp; Field Troubleshooting</span>
+      <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
+      <span class="pg">Page 6 of 6 · Sharing, Fixes &amp; Checklist</span>
     </div>
   </section>
+
+<script>
+/* ============================================================
+   ROVING GUIDE SIMULATION ENGINE
+   Cycles: 0 → 1 → 2 → 3 → 0 …
+   State 0: App open, waiting       Step 1
+   State 1: QR scanned, connected   Step 2
+   State 2: Camera plugged, READY   Step 3
+   State 3: Shutter → sending       Step 4
+   Uses display:none/flex toggle so PDF capture sees only 1 frame.
+   Starts at state 2 (Camera READY) — most informative frozen frame.
+   ============================================================ */
+(function() {
+  var STATES  = 4;
+  var HOLD_MS = [2200, 1800, 2000, 2800];
+  var LABELS  = [
+    'Step 1 \u00b7 Open App \u0026 Join Wi-Fi',
+    'Step 2 \u00b7 Scan Desk QR Code',
+    'Step 3 \u00b7 Plug DSLR via USB',
+    'Step 4 \u00b7 Shoot \u2192 Photo Streams to Desk'
+  ];
+  var current = 2; // start here for PDF freeze
+  var pBarAnimId = null;
+
+  function dots(n) {
+    for (var i = 0; i < STATES; i++) {
+      var d = document.getElementById('dot' + i);
+      if (d) d.className = (i === n) ? 'active' : '';
+    }
+    var lbl = document.getElementById('simLabel');
+    if (lbl) lbl.textContent = LABELS[n];
+  }
+
+  function showFrame(n) {
+    for (var i = 0; i < STATES; i++) {
+      var f = document.getElementById('frame' + i);
+      if (!f) continue;
+      var cls = f.className.replace(/\s*active-frame/g, '');
+      f.className = (i === n) ? cls + ' active-frame' : cls;
+    }
+  }
+
+  function runProgressBar() {
+    var bar = document.getElementById('pBar');
+    if (!bar) return;
+    bar.style.width = '0%';
+    var w = 0;
+    if (pBarAnimId) clearInterval(pBarAnimId);
+    pBarAnimId = setInterval(function() {
+      w += 4;
+      bar.style.width = Math.min(w, 100) + '%';
+      if (w >= 100) {
+        clearInterval(pBarAnimId);
+        var r = document.getElementById('qRow2');
+        if (r && r.className.indexOf('visible') === -1) {
+          r.className += ' visible new';
+        }
+      }
+    }, 50);
+  }
+
+  function goToState(n) {
+    current = n;
+    dots(n);
+    showFrame(n);
+    if (n === 3) runProgressBar();
+  }
+
+  function schedule(n) {
+    setTimeout(function() {
+      var next = (n + 1) % STATES;
+      goToState(next);
+      schedule(next);
+    }, HOLD_MS[n]);
+  }
+
+  // Immediately show state 2 (Camera READY) — PDF freezes here
+  goToState(2);
+  // Then start the cycle from state 2
+  schedule(2);})();
+</script>
 
 </body>
 </html>

@@ -46,6 +46,10 @@
       font-size: 12px; font-weight: 700; background: var(--soft); color: var(--ink); border: 1px solid var(--line);
     }
     .badge.ok { background: var(--green-bg); color: var(--green); border-color: #B9E5CC; }
+    .badge.lossless { background: #E8F9EE; color: #1A7A3A; border-color: #A5D9B8; }
+    .badge.maxjpeg  { background: #FFF6E0; color: #8A6000; border-color: #E8D080; }
+    .badge.highjpeg { background: #FFF3DA; color: #7A5500; border-color: #DECA70; }
+    #qualBadge { margin-top: 7px; display: inline-flex; }
 
     /* Dropzone */
     .dropzone {
@@ -294,6 +298,7 @@
           <option value="jpg100">JPEG 100% (Maximum JPEG · 300 DPI)</option>
           <option value="jpg97">JPEG 97% (Lighter File · 300 DPI)</option>
         </select>
+        <span id="qualBadge" class="badge lossless">✅ Lossless PNG — zero pixel loss</span>
       </div>
       <div class="field">
         <label class="lbl">Smart Safeguards</label>
@@ -2963,6 +2968,22 @@
     renderInspector();
   });
   $('exportFmt').addEventListener('change', updateSummary);
+  (function syncQualBadge() {
+    var BADGE_MAP = {
+      png:    { cls: 'lossless', txt: '✅ Lossless PNG — zero pixel loss' },
+      jpg100: { cls: 'maxjpeg',  txt: '🟡 JPEG 100% — maximum JPEG quality' },
+      jpg97:  { cls: 'highjpeg', txt: '🟡 JPEG 97% — high quality, smaller file' }
+    };
+    function update() {
+      var v = $('exportFmt').value;
+      var b = BADGE_MAP[v] || BADGE_MAP.png;
+      var el = $('qualBadge');
+      el.className = 'badge ' + b.cls;
+      el.textContent = b.txt;
+    }
+    $('exportFmt').addEventListener('change', update);
+    update();
+  }());
   $('onlyMissingChk').addEventListener('change', function () {
     for (var i = 0; i < items.length; i++) renderItemRow(items[i]);
     updateSummary();

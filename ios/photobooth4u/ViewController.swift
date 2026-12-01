@@ -46,6 +46,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private var nativeFallbackBanner: UIButton?
     private var livenessCheckId = 0
     private var isSpinArmOpen = false
+    private var isGuestBridgeOpen = false
     private var isLanQrOpen = false
     private var airPrintBusy = false
     private var airPrintQueue: [(jobName: String, ptW: Double, ptH: Double, pdfUrl: URL)] = []
@@ -231,6 +232,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         if presentedViewController == nil {
             isLanQrOpen = false
             isSpinArmOpen = false
+            isGuestBridgeOpen = false
         }
         pushCachedBridgeState()
         pushAuthAndSyncEvent(eventName: "pb-app-resume")
@@ -338,6 +340,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         userContent.add(self, name: "pbScanQr")
         userContent.add(self, name: "pbJoinWifi")
         userContent.add(self, name: "pbReloadBooth")
+        userContent.add(self, name: "pbGuestBridge")
 
         let bridgeJs = """
         (function(){
@@ -998,6 +1001,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         if presentedViewController == nil {
             isLanQrOpen = false
             isSpinArmOpen = false
+            isGuestBridgeOpen = false
         }
 
         guard let src = activeBoothSource() else {
@@ -1273,6 +1277,18 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         spinArmNote.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(spinArmNote)
 
+        let bridgeBtn = UIButton(type: .system)
+        bridgeBtn.setTitle("🖥️ Laptop Guest Screen + Camera Bridge", for: .normal)
+        bridgeBtn.titleLabel?.font = UIFont.systemFont(ofSize: 14, weight: .bold)
+        bridgeBtn.backgroundColor = UIColor(red: 0.99, green: 0.93, blue: 0.92, alpha: 1.0) // #FDEEEB
+        bridgeBtn.setTitleColor(UIColor(red: 0.79, green: 0.24, blue: 0.15, alpha: 1.0), for: .normal)
+        bridgeBtn.layer.cornerRadius = 12
+        bridgeBtn.layer.borderWidth = 1
+        bridgeBtn.layer.borderColor = UIColor(red: 0.79, green: 0.24, blue: 0.15, alpha: 1.0).cgColor
+        bridgeBtn.translatesAutoresizingMaskIntoConstraints = false
+        bridgeBtn.addTarget(self, action: #selector(didTapOpenGuestBridge), for: .touchUpInside)
+        container.addSubview(bridgeBtn)
+
         let mid = UILabel()
         mid.text = "iPad ID: \(AppLicence.shared.machineId())"
         mid.font = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular)
@@ -1314,9 +1330,41 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             spinArmNote.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 24),
             spinArmNote.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -24),
 
-            mid.topAnchor.constraint(equalTo: spinArmNote.bottomAnchor, constant: 16),
+            bridgeBtn.topAnchor.constraint(equalTo: spinArmNote.bottomAnchor, constant: 14),
+            bridgeBtn.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            bridgeBtn.widthAnchor.constraint(equalToConstant: 300),
+            bridgeBtn.heightAnchor.constraint(equalToConstant: 46),
+
+            mid.topAnchor.constraint(equalTo: bridgeBtn.bottomAnchor, constant: 16),
             mid.centerXAnchor.constraint(equalTo: container.centerXAnchor)
         ])
+    }
+
+    @objc private func didTapOpenGuestBridge() {
+        openGuestBridge()
+    }
+
+    /// Laptop Guest Screen + Camera Bridge: this iPad becomes the guest screen and camera of a laptop running photobooth4u.
+    /// The booth's own camera is closed first so the bridge can have it.
+    private func openGuestBridge() {
+        if isGuestBridgeOpen || presentedViewController is GuestBridgeViewController { return }
+        isGuestBridgeOpen = true
+        NativeCameraBridge.shared.stop { [weak self] in
+            guard let self = self else { return }
+            let vc = GuestBridgeViewController()
+            vc.modalPresentationStyle = .fullScreen
+            vc.onDismiss = { [weak self] in
+                guard let self = self else { return }
+                self.isGuestBridgeOpen = false
+                // pbSpinArmClosed makes the booth page reopen its own camera (same as after the 360 arm screen).
+                self.webView?.evaluateJavaScript("window.dispatchEvent(new Event('pbGuestBridgeClosed'));window.dispatchEvent(new Event('pbSpinArmClosed'));", completionHandler: nil)
+            }
+            if let presented = self.presentedViewController {
+                presented.dismiss(animated: false) { self.present(vc, animated: true) }
+            } else {
+                self.present(vc, animated: true)
+            }
+        }
     }
 
     @objc private func didTapOpenSpinArm() {
@@ -2601,7 +2649,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 }
             }
 
-            let spinArmBusy = isSpinArmOpen || isLanQrOpen || (presentedViewController is SpinArmViewController) || (presentedViewController is LanQrScannerViewController)
+            let spinArmBusy = isSpinArmOpen || isLanQrOpen || isGuestBridgeOpen || (presentedViewController is GuestBridgeViewController) || (presentedViewController is SpinArmViewController) || (presentedViewController is LanQrScannerViewController)
 
             switch op {
             case "list":
@@ -2701,6 +2749,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             openLanQrScanner(id: id, promptText: promptText)
         } else if message.name == "pbJoinWifi", let dict = message.body as? [String: Any] {
             handleJoinWifi(dict: dict)
+        } else if message.name == "pbGuestBridge" {
+            DispatchQueue.main.async { [weak self] in self?.openGuestBridge() }
         } else if message.name == "pbReloadBooth" {
             let clearOta = ((message.body as? [String: Any])?["clearOta"] as? Bool) ?? false
             DispatchQueue.main.async { [weak self] in
@@ -3752,7 +3802,7 @@ enum IppNet {
 
 // MARK: - Lightweight Native QR Scanner (Offline Print Station 1-Scan Pairing)
 
-private final class LanQrScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+final class LanQrScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
 
     var onResult: ((String?, String?) -> Void)?
 

@@ -1048,6 +1048,19 @@ class PBLocal(private val ctx: Context) {
         }
     }
 
+    /** Opens the Laptop Guest Screen + Camera Bridge (Setup ⋯ menu), so no long-press on the booth screen is needed. */
+    @JavascriptInterface
+    fun openGuestBridge() {
+        try {
+            val i = android.content.Intent(ctx, GuestBridgeActivity::class.java).apply {
+                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            ctx.startActivity(i)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not open GuestBridgeActivity", e)
+        }
+    }
+
     /** Opens the dedicated Roving DSLR Bridge activity */
     @JavascriptInterface
     fun openRoveBridge() {

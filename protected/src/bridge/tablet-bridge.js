@@ -661,7 +661,8 @@ async function buildAndPushTabletState() {
     useRemoteStream: !!useRemoteStream,
     remoteMirror: !!(mirror && !bgActive),
     mirror,
-    filterCss: filterCss || '',
+    // What the tablet shows: the look plus Live view brightness (screen only; filterCss above still decides the stream).
+    filterCss: T('live preview', () => (typeof livePreviewCss === 'function' ? livePreviewCss() : filterCss), filterCss) || '',
     resSrc,
     resFit,
     ev: eventName,
@@ -914,6 +915,21 @@ function renderTabletBridgeSetup(info) {
       guideBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
   }
+
+  // iPad app: this iPad can itself become a laptop's guest screen + camera (GuestBridgeViewController.swift).
+  // Only iPad apps that have the native screen expose pbGuestBridge, so older installs never show a dead button.
+  try {
+    const ipadBox = document.getElementById('ipadBridgeBox');
+    const ipadBtn = document.getElementById('ipadBridgeOpenBtn');
+    const mh = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pbGuestBridge;
+    if (ipadBox && ipadBtn && mh) {
+      ipadBox.classList.remove('hidden');
+      ipadBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        try { window.webkit.messageHandlers.pbGuestBridge.postMessage({}); } catch (err) { }
+      });
+    }
+  } catch (e) { }
 
   const isDesktop = !!(DESKTOP && window.pb4u && window.pb4u.bridge);
   const isTabletOrRemote = (typeof TABLET_LOCAL !== 'undefined' && TABLET_LOCAL) || (typeof LANREMOTE !== 'undefined' && LANREMOTE);

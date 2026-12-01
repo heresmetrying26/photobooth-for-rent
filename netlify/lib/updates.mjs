@@ -380,6 +380,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-01', title: 'Website: Smarter frame photo spots & printer settings in Photoman', for: ['website'],
+    items: [
+      '🖼️ Uploaded frames now find their photo spots on their own, even when the windows are grey, red, yellow or another colour (not only white). Rounded corners and stickers that sit over the windows are handled too.',
+      '📸 Photoman: a Canva or PNG template with white or coloured photo windows now sets up its photo spots, rounded corners and see-through windows by itself.',
+      '🖨️ Photoman Prints tab: a new Printer settings section lets you change print quality, paper type, borderless, edges and colour correction without going back to the main booth. What you set there is used by the booth too.',
+      'Print quality and paper type show up when the Print Helper is on, the same as in Setup.'
+    ]
+  },
+  {
     date: '2026-12-01', title: 'Desktop 1.1.136, Android 1.2.49, iPad & iPhone 1.1.59 & Website: Clearer Ready Design Choices', for: ['website', 'app', 'android', 'ipad'], app: '1.1.136', android: '1.2.49', ipad: '1.1.59',
     items: [
       'Added and customised frames now stay together in their own guest category by default.',

@@ -408,7 +408,7 @@ class GuestBridgeActivity : AppCompatActivity() {
         }
 
         val tip = TextView(this).apply {
-            text = "1. Connect both devices to the same Wi-Fi router (online or offline) or the laptop's Booth Wi-Fi / Hotspot.\n2. On the laptop, open Setup → 7 Session → Screen & lock → Guest screen and scan the QR above (or paste the link below)."
+            text = "1. Connect both devices to the same Wi-Fi router (online or offline) or the laptop's Booth Wi-Fi / Hotspot.\n2. On the laptop, open Setup → 7 Session → Screen & lock → Guest screen and scan the QR above (or paste the link below).\n3. While the guest screen shows, long-press the top-left corner for the menu: switch camera, change laptop, exit."
             textSize = 13f
             setTextColor(Color.parseColor("#5A5560"))
             setPadding(0, dp(18), 0, dp(10))

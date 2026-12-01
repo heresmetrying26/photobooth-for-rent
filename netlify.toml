@@ -245,6 +245,18 @@
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-cache"
 
+# Event Photo Sorter utility (100% client-side in-browser, zero upload): splits a flat Drive event folder into Prints / Solo Shots / GIFs / 360 Videos / Masters
+[[redirects]]
+  from = "/sort-photos"
+  to = "/sort-photos/"
+  status = 301
+
+[[headers]]
+  for = "/sort-photos/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-cache"
+
 # Event Folder Audit — read-only discrepancy checker (solos + GIFs)
 [[redirects]]
   from = "/event-audit"

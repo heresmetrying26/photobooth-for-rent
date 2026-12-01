@@ -176,20 +176,73 @@ function resolveTicketFolder_(t) {
   }
 }
 
+// ---------- sub-folders (Prints / Solo Shots / GIFs / 360 Videos / Masters) ----------
+// With SORT_INTO_SUBFOLDERS on, every upload is filed by its file name into the same sub-folders the laptop app
+// uses, so an online event is not one flat pile. Set it to false to go back to one flat folder.
+// Keep fileCategory_ in sync with categoryOf() in desktop/lib/photos.mjs and with /sort-photos/.
+// IMPORTANT: apps-script/cleanup.gs must be the version that looks inside these folders too (newestFileDate_),
+// otherwise an event would look empty and be kept 60 days instead of 7.
+var SORT_INTO_SUBFOLDERS = true;
+// Folders whose files count for session numbering ("Masters" repeats numbers already in Prints, so it is skipped).
+var NUMBERED_FOLDERS = ['Prints', 'Solo Shots', 'GIFs', '360 Videos'];
+
+function fileCategory_(name) {
+  var n = String(name || '');
+  if (/_master\.png$/i.test(n)) return 'Masters';
+  if (/\.(mp4|webm|mov|m4v)$/i.test(n) || /^360_|_360\./i.test(n)) return '360 Videos';
+  if (/\.gif$/i.test(n) || /_gif\./i.test(n)) return 'GIFs';
+  if (/_solo_\d+/i.test(n)) return 'Solo Shots';
+  return 'Prints';
+}
+
+// The category folder inside the event folder (made when first needed). Remembered for 6 hours so most
+// uploads skip the folder search. Two devices at once must not make two folders with one name.
+function categoryFolder_(parent, cat) {
+  var cache = CacheService.getScriptCache(), key = 'sub_' + parent.getId() + '_' + cat.replace(/[^A-Za-z0-9]/g, '');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var cached = cache.get(key);
+    if (cached) {
+      try {
+        var hit = DriveApp.getFolderById(cached);
+        if (!hit.isTrashed()) return hit;
+      } catch (err) { /* folder is gone: look again */ }
+    }
+    var folder = findChild_(parent, cat);
+    if (!folder) {
+      folder = parent.createFolder(cat);
+      folder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    }
+    cache.put(key, folder.getId(), 21600);
+    return folder;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 // Next free session number from the files already in the folder
-// ("3_strip.png", "3_strip_cam2.png" -> 4).
+// ("3_strip.png", "3_strip_cam2.png" -> 4). Looks in the folder itself (events saved before sorting)
+// and in the sub-folders.
 function getNextSessionNumber(folder) {
-  var files = folder.getFiles();
   var maxNum = 0;
   var re = /^(\d+)_/;
-  while (files.hasNext()) {
-    var f = files.next();
-    if (f.isTrashed()) continue;
-    var m = f.getName().match(re);
-    if (m) {
-      var n = parseInt(m[1], 10);
-      if (n > maxNum) maxNum = n;
+  function scan(dir) {
+    var files = dir.getFiles();
+    while (files.hasNext()) {
+      var f = files.next();
+      if (f.isTrashed()) continue;
+      var m = f.getName().match(re);
+      if (m) {
+        var n = parseInt(m[1], 10);
+        if (n > maxNum) maxNum = n;
+      }
     }
+  }
+  scan(folder);
+  for (var i = 0; i < NUMBERED_FOLDERS.length; i++) {
+    var sub = findChild_(folder, NUMBERED_FOLDERS[i]);
+    if (sub) scan(sub);
   }
   return maxNum + 1;
 }
@@ -232,7 +285,16 @@ function doPost(e) {
     // Photos, GIFs and (360 / guestbook) videos. Videos are shared by their Drive preview, not relayed.
     var mime = /^(image\/(png|jpeg|webp|gif)|video\/(mp4|quicktime|webm|x-m4v))$/.test(data.mimeType || '') ? data.mimeType : 'image/png';
     var name = String(data.filename || ('photo-' + Date.now() + '.png')).replace(/[\/\\]/g, '_').slice(0, 120);
-    var file = folder.createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, name));
+    var target = SORT_INTO_SUBFOLDERS ? categoryFolder_(folder, fileCategory_(name)) : folder;
+    var bytes = Utilities.base64Decode(b64);
+    // The booth keeps a copy of every solo shot and GIF until Drive confirms it, and tries again when no answer came back.
+    // If the first try actually landed (the reply was lost), the same file name with the same size is the same file: do not save it twice.
+    var same = target.getFilesByName(name), file = null;
+    while (same.hasNext()) {
+      var ex = same.next();
+      if (!ex.isTrashed() && ex.getSize() === bytes.length) { file = ex; break; }
+    }
+    if (!file) file = target.createFile(Utilities.newBlob(bytes, mime, name));
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
     return jsonOut({
@@ -240,7 +302,7 @@ function doPost(e) {
       fileId: file.getId(),
       fileName: file.getName(),
       folderName: folder.getName(),
-      folderUrl: folder.getUrl(),
+      folderUrl: folder.getUrl(),   // the event folder (its sub-folders are inside it)
       downloadUrl: 'https://drive.google.com/uc?export=download&id=' + file.getId()
     });
   } catch (err) {

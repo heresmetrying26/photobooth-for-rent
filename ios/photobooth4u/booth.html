@@ -4082,6 +4082,45 @@
       border-color: #f4c6a8;
     }
 
+    .desk-pr-more {
+      border-radius: 10px;
+      background: #fff;
+      border: 1.5px solid #e6ddd0;
+    }
+
+    .desk-pr-more>summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 8px 11px;
+      font: 800 12px/1.3 'Manrope', sans-serif;
+      color: #2f2a2e;
+    }
+
+    .desk-pr-more>summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .desk-pr-more>summary small {
+      display: block;
+      margin-top: 1px;
+      font: 600 11px/1.3 'Manrope', sans-serif;
+      color: #6B666C;
+    }
+
+    .desk-pr-more>summary::after {
+      content: '▾';
+      float: right;
+      color: #6B666C;
+    }
+
+    .desk-pr-more[open]>summary::after {
+      content: '▴';
+    }
+
+    .desk-pr-more-body {
+      padding: 2px 11px 10px;
+    }
+
     .desk-pr-selbar {
       padding: 10px 11px;
       border-radius: 12px;
@@ -23312,6 +23351,12 @@
       color: #fff;
     }
 
+    .gd-slot .gd-pen {
+      font-size: 11px;
+      opacity: .75;
+      margin-left: 2px;
+    }
+
     .gd-slot small {
       font-weight: 600;
       opacity: .82;
@@ -25830,6 +25875,17 @@
             <option value="">Loading cameras…</option>
           </select>
           <p class="panel-hint" id="cameraHint">Switch cameras any time before starting.</p>
+          <details class="setup-tools-drawer" id="cameraModelGuides">
+            <summary>Camera setup guides</summary>
+            <p class="panel-hint" style="margin:0 0 8px;">Roving Photoman runs on your phone; connect the camera to the booth computer by USB and keep the phone on the booth Wi-Fi. Choose your camera family or model for setup advice.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="chip" data-camera-guide="a6300" aria-controls="cameraGuideInfo" aria-pressed="false">Sony A6300</button>
+              <button type="button" class="chip" data-camera-guide="a7iv" aria-controls="cameraGuideInfo" aria-pressed="false">Sony A7 IV</button>
+              <button type="button" class="chip" data-camera-guide="canon" aria-controls="cameraGuideInfo" aria-pressed="false">Canon EOS</button>
+              <button type="button" class="chip" data-camera-guide="nikon" aria-controls="cameraGuideInfo" aria-pressed="false">Nikon DSLR / Z</button>
+            </div>
+            <div id="cameraGuideInfo" role="region" aria-live="polite" aria-label="Camera setup advice" hidden style="margin-top:10px;padding:8px 10px;border-radius:8px;background:#fff;border:1px solid var(--line);"></div>
+          </details>
           <div id="webcamResBox" style="display:none; margin-top:8px;">
             <p class="panel-label" style="margin-top:6px;">Live viewfinder resolution</p>
             <select class="cam-select" id="webcamPreviewRes">
@@ -25946,6 +26002,29 @@
           </label>
           <p class="panel-hint" id="mirrorOutputHint" style="display:none;">Off (recommended): prints and saved photos
             flip back to normal orientation. Turn on only if you want selfie-mirrored prints.</p>
+          <div id="liveBrightBox" style="margin-top:8px;">
+            <p class="panel-label" style="margin-top:6px;">Live view brightness</p>
+            <p class="panel-hint" id="liveBrightNote" style="margin:0 0 6px; font-weight:600;">Live preview only: saved
+              and printed photos are never changed.</p>
+            <label class="switch-row" id="liveBrightAutoRow">
+              <span>Auto-adjust live view brightness</span>
+              <input type="checkbox" id="liveBrightAutoToggle">
+            </label>
+            <p class="panel-hint" id="liveBrightAutoHint" style="margin-top:4px;">On: the booth checks the live picture
+              a few times a second and brightens it only when it is dark (up to 300%). It never goes below the manual
+              setting below, and never darkens the picture.</p>
+            <select class="cam-select" id="liveBrightSel" aria-label="Live view brightness (manual)">
+              <option value="1">Manual: Normal</option>
+              <option value="1.25">Manual: Brighter (125%)</option>
+              <option value="1.5">Manual: Brighter (150%)</option>
+              <option value="2">Manual: Much brighter (200%)</option>
+              <option value="2.5">Manual: Much brighter (250%)</option>
+              <option value="3">Manual: Brightest (300%)</option>
+            </select>
+            <p class="panel-hint" id="liveBrightHint" style="margin-top:4px;">Use it when a flash or studio light makes
+              the live picture dark but the photos come out bright, or behind a mirror booth's glass. With Auto on, this
+              is the lowest brightness the live picture gets.</p>
+          </div>
           <div id="camSaveRow" style="display:none; margin-top:10px;">
             <p class="panel-hint" id="camSaveHint">The camera sensor, light and mirror rest when not in use, to save
               battery and prevent heating.
@@ -28273,11 +28352,11 @@
             presenter clicker. Setup, printing and the QR code stay on this screen.</p>
           <div id="tabletBridgeBox" style="display:none; margin-top:14px; padding-top:12px; border-top:1px solid var(--line);">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 6px;">
-              <p class="sub-label" style="margin:0;">Huawei / Android Tablet Bridge (Guest Screen + Camera)</p>
+              <p class="sub-label" style="margin:0;">Tablet Bridge: Android or iPad (Guest Screen + Camera)</p>
               <button type="button" class="pb-guide-q" id="tabletBridgeGuideBtn" aria-expanded="false" aria-controls="tabletBridgeGuide" title="How to connect laptop &amp; tablet (online or offline)">?</button>
             </div>
             <div id="tabletBridgeGuide" class="tb-guide print-guide" hidden>
-              <h4>How to connect your Android / Huawei tablet</h4>
+              <h4>How to connect your Android / Huawei tablet or iPad</h4>
               <p class="tb-g-head">1. Laptop online (same Wi-Fi router)</p>
               <ol>
                 <li>Connect both the <b>laptop</b> and <b>Android tablet</b> to the <b>exact same Wi-Fi router</b> (avoid hotel/mall &ldquo;Guest Wi-Fi&rdquo;).</li>
@@ -28288,12 +28367,25 @@
               <ol>
                 <li>Use the <b>photobooth4u Desktop App</b> (works 100% offline — or if the online website + Print Helper were already opened before Wi-Fi dropped, the local bridge keeps running).</li>
                 <li>Connect both devices to your own <b>offline pocket router</b> (same SSID) or the laptop’s <b>Booth Wi-Fi / Mobile Hotspot</b> <i>(avoid USB Tethering — use Wi-Fi instead)</i>.</li>
-                <li>On the tablet, keep <b>&ldquo;Make this tablet the booth Wi-Fi&rdquo; OFF</b>. On the Activation screen tap <b>Laptop Guest + Camera Bridge</b> — or if already activated, <b>long-press (~1s) an empty area of the screen</b> to open <b>Operator Menu → Laptop Guest + Camera Bridge</b>, then scan this QR.</li>
+                <li>On the tablet, keep <b>&ldquo;Make this tablet the booth Wi-Fi&rdquo; OFF</b>. On the Activation screen tap <b>Laptop Guest + Camera Bridge</b> — or if already activated, open <b>Setup</b> and tap <b>⋯</b> (next to Start photo session) → <b>Laptop Guest Screen + Camera Bridge</b>, then scan this QR.</li>
               </ol>
-              <p class="tb-g-head">3. If it says &ldquo;Timed out&rdquo; / &ldquo;Could not reach laptop&rdquo;</p>
+              <p class="tb-g-head">3. iPad (Wi-Fi only)</p>
+              <ol>
+                <li><b>An iPad cannot use USB tethering</b> with the laptop (only Android tablets can). Put the iPad and laptop on the <b>same Wi-Fi router</b> or the laptop&rsquo;s <b>Booth Wi-Fi / Mobile Hotspot</b>.</li>
+                <li>Update the <b>photobooth4u iPad app</b>. On the Activation screen tap <b>Laptop Guest Screen + Camera Bridge</b> &mdash; or if already activated, open <b>Setup</b> on the iPad and tap <b>⋯</b> (next to Start photo session) &rarr; <b>Laptop Guest Screen + Camera Bridge</b>. Then tap <b>Scan Pairing QR on Laptop</b> and scan this QR.</li>
+                <li>The first time, the iPad asks to <b>find devices on your local network</b> and to use the <b>camera</b>: tap <b>Allow</b> for both. If you tapped Don&rsquo;t Allow, turn them on in <b>iPad Settings &rarr; photobooth4u</b>.</li>
+                <li>Older iPad app? You can still use the iPad as the <b>guest screen only</b>: scan this QR with the normal iPad Camera app to open it in Safari (the laptop then needs its own camera). Turn on <b>Guided Access</b> and set <b>Auto-Lock: Never</b> so guests can&rsquo;t leave the page.</li>
+              </ol>
+              <p class="tb-g-head">4. Tablet menu while the guest screen is showing (Android &amp; iPad)</p>
+              <ul>
+                <li><b>Long-press the top-left corner</b> of the tablet screen (about 1 second) to open the <b>Tablet Bridge menu</b>: switch front / rear camera, change laptop / scan the QR again, or exit the bridge.</li>
+                <li>Not in the bridge yet? On the tablet open <b>Setup</b> and tap <b>⋯</b> (next to Start photo session) &rarr; <b>Laptop Guest Screen + Camera Bridge</b>. No long-press needed.</li>
+              </ul>
+              <p class="tb-g-head">5. If it says &ldquo;Timed out&rdquo; / &ldquo;Could not reach laptop&rdquo;</p>
               <ul>
                 <li><b>Windows Firewall:</b> Set your Wi-Fi network profile to <b>Private</b> in Windows Settings → Wi-Fi (or click <b>Allow</b> for both Private &amp; Public when Windows Firewall asks for photobooth4u / Print Helper).</li>
                 <li><b>Router setting:</b> Turn <b>AP / Client Isolation OFF</b> so devices on the Wi-Fi can talk to each other.</li>
+                <li><b>iPad:</b> check <b>iPad Settings &rarr; photobooth4u &rarr; Local Network</b> is ON.</li>
                 <li><b>Offline / Huawei tablet (&ldquo;Avoided poor Internet connection&rdquo;):</b> Turn <b>Airplane Mode ON → Wi-Fi back ON</b>; on Huawei open <b>Wi-Fi → More settings → Wi-Fi+ OFF</b>, tap <b>(i) → Forget</b> on the booth Wi-Fi if it says &ldquo;Avoided poor Internet&rdquo;, reconnect, and tap <b>Stay connected</b>.</li>
               </ul>
               <p class="tb-g-foot"><a href="/how-to-tablet-camera/" target="_blank" rel="noopener">Open full visual Tablet Bridge guide ↗</a></p>
@@ -28309,7 +28401,7 @@
             <div id="tabletBridgeQrRow" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:8px 0;">
               <img id="tabletBridgeQr" alt="Tablet bridge pairing QR" style="width:156px; height:156px; border-radius:10px; background:#fff; padding:6px; border:1px solid var(--line); object-fit:contain; image-rendering:pixelated;">
               <div style="flex:1; min-width:180px;">
-                <p class="panel-hint" id="tabletBridgeHint" style="margin:0 0 6px;">1. Connect both devices to the <b>same Wi-Fi router</b> (online or offline) or the laptop’s <b>Booth Wi-Fi / Hotspot</b>.<br>2. Open <b>photobooth4u → Laptop Guest + Camera Bridge</b> on the tablet <i>(if already activated, long-press screen → Operator Menu)</i> and scan this QR.</p>
+                <p class="panel-hint" id="tabletBridgeHint" style="margin:0 0 6px;">1. Connect both devices to the <b>same Wi-Fi router</b> (online or offline) or the laptop’s <b>Booth Wi-Fi / Hotspot</b>.<br>2. Open <b>photobooth4u → Laptop Guest + Camera Bridge</b> on the tablet <i>(if already activated: Setup → <b>⋯</b> next to Start photo session → Laptop Guest Screen + Camera Bridge)</i> and scan this QR. iPad: Wi-Fi only, no USB tethering — tap <b>?</b> for help.<br>3. While the guest screen shows, <b>long-press the top-left corner</b> of the tablet (Android &amp; iPad) for its menu: switch camera, change laptop, exit.</p>
                 <p class="panel-hint" id="tabletBridgeUrl" style="margin:0; font-family:monospace; font-size:11px; white-space:pre-wrap; word-break:break-all;"></p>
               </div>
             </div>
@@ -28319,6 +28411,11 @@
               <button type="button" class="action-btn" id="tabletBridgeRenewBtn" style="width:auto; margin:0;">New pairing code</button>
             </div>
           </div>
+        </div>
+        <div class="panel-section hidden d7-pane" data-d7="screen" id="ipadBridgeBox">
+          <p class="panel-label">Use this iPad as a laptop guest screen + camera</p>
+          <p class="panel-hint" style="margin:0 0 8px;">Running photobooth4u on a Windows or Mac laptop? This iPad can be its guest screen and camera. Connect the iPad and laptop to the <b>same Wi-Fi</b> (an iPad cannot use USB tethering), then scan the QR shown on the laptop in Setup → Guest screen.</p>
+          <button type="button" class="action-btn primary" id="ipadBridgeOpenBtn" style="width:auto; margin:0;">Open Laptop Guest Screen + Camera Bridge</button>
         </div>
         <div class="panel-section d7-pane" data-d7="screen" id="lockSection" style="display:none;">
           <p class="panel-label">Lock booth</p>
@@ -28419,6 +28516,7 @@
             <button type="button" class="menu-btn" id="setupMenuBtn" aria-label="More" aria-haspopup="true">⋯</button>
             <div class="menu" id="setupMenu" hidden>
               <button type="button" id="menuMyEvents" hidden>My Events ↗ (links, payments, printing)</button>
+              <button type="button" id="menuGuestBridge" hidden title="Use this tablet as the guest screen and camera of a laptop running photobooth4u">Laptop Guest Screen + Camera Bridge</button>
               <button type="button" id="menuPrintStation" hidden><span>Offline Print Station (iPad / Tablet)</span><span class="menu-badge" id="menuPrintStationBadge" hidden></span></button>
               <div id="setupMenuTools" hidden>
                 <div class="menu-sep">Tools</div>
@@ -31483,6 +31581,15 @@
               </label>
             </div>
             <div class="desk-pr-status" id="deskPrStatus">Checking printer…</div>
+            <!-- The same print settings as Setup → Printer (quality, paper type, photo size, borderless, edges, lightness & colour,
+                 Wi-Fi / USB printer search on tablets). The real controls are moved in here while this is open, so nothing is duplicated
+                 and whatever is set here is what the booth uses (and the other way round). -->
+            <details class="desk-pr-more" id="deskPrMore">
+              <summary>⚙️ Printer settings <small id="deskPrMoreSub">Quality, paper type, borderless &amp; colour</small></summary>
+              <div class="desk-pr-more-body" id="deskPrOptsHost">
+                <p class="panel-hint" id="deskPrOptsNote" style="margin:0 0 6px;">These are the same settings as Setup → Printer, saved for the printer chosen above. A change here is used by the booth too.</p>
+              </div>
+            </details>
           </div>
 
           <div class="desk-pr-selbar" id="deskPrSelBar" hidden>
@@ -31696,7 +31803,7 @@
                 <button type="button" class="desk-btn" id="pmOvClear" hidden style="padding:6px 10px;font-size:12px;color:#b42318;">Remove PNG</button>
               </div>
               <input type="file" id="pmOvFile" accept="image/png,image/webp,image/jpeg" hidden>
-              <label class="desk-tpl-chk" for="pmPunchWhite" id="pmPunchWhiteWrap" hidden style="flex:1 0 100%;padding:4px 0 0;font-size:12px;"><input type="checkbox" id="pmPunchWhite"> <span>Knock out white boxes (Canva Free PNG)</span></label>
+              <label class="desk-tpl-chk" for="pmPunchWhite" id="pmPunchWhiteWrap" hidden style="flex:1 0 100%;padding:4px 0 0;font-size:12px;"><input type="checkbox" id="pmPunchWhite"> <span>Knock out white or coloured boxes (Canva Free PNG)</span></label>
             </div>
 
             <div class="pm-action-card">
@@ -33599,8 +33706,31 @@
         c._orig = null;
         pbReleaseCanvas(c);
       }
+      // ---- GIF source hand-over ----
+      // A GIF is framed and encoded after the result screen appears and can still be running when the guest taps Done, the
+      // timer ends or the next session starts. Its session's photos, motion clips and layout are held here: the booth then
+      // swaps in fresh lists instead of freeing them, and the GIF job frees them once its GIF is saved (see showQRForCurrentGIF).
+      var _gifSrc = null;     // the session the running GIF job reads from (GIF jobs run one at a time)
+      var _gifHeld = [];      // sessions whose GIF is still queued or running
+      function gifSrcShots() { return _gifSrc ? _gifSrc.shots : shotCanvases; }
+      function gifSrcClips() { return _gifSrc ? _gifSrc.clips : shotMotionClips; }
+      function gifSrcLayout() { return _gifSrc ? _gifSrc.layout : currentLayout; }
+      function gifHolds(list) { return !!list && _gifHeld.some(function (h) { return h.shots === list || h.clips === list; }); }
+      function pbReleaseClipList(clips) {
+        if (!Array.isArray(clips)) return;
+        for (var i = 0; i < clips.length; i++) {
+          var clip = clips[i];
+          if (!Array.isArray(clip)) continue;
+          for (var j = 0; j < clip.length; j++) {
+            if (clip[j] && typeof clip[j].getContext === 'function') pbReleaseCanvas(clip[j]);
+            else if (clip[j]) clip[j].blob = null;
+          }
+          clips[i] = [];
+        }
+      }
       function pbReleaseShotList(arr) {
         if (!Array.isArray(arr)) return;
+        if (gifHolds(arr)) return;   // a GIF still needs these photos: it frees them itself (callers swap in a new list)
         if (typeof pbSnapshotDeferredSoloShots === 'function') {
           try { pbSnapshotDeferredSoloShots(arr); } catch (e) { }
         }
@@ -33621,6 +33751,7 @@
       }
       function pbReleaseMotionClips() {
         if (typeof shotMotionClips === 'undefined' || !Array.isArray(shotMotionClips)) return;
+        if (gifHolds(shotMotionClips)) { shotMotionClips = []; return; }   // the GIF job frees these clips when its GIF is saved
         for (var i = 0; i < shotMotionClips.length; i++) {
           pbClearShotMotionClip(i);
         }
@@ -35505,7 +35636,7 @@
         const m = String((err && err.message) || err || '');
         return /only use its own event folder|locked|trial-ended|expired|Could not get permission|ticket/i.test(m);
       }
-      async function queueUpload(blob, filename, dest) {
+      async function queueUpload(blob, filename, dest, opts) {
         const isPhotoman = !!(dest && dest.photoman);
         const item = {
           id: dest.folderKey + '|' + (dest.subfolder || '') + '|' + (isPhotoman ? 'pm|' : '') + filename,
@@ -35514,9 +35645,37 @@
           t: Date.now(), error: ''
         };
         await dbDo('uploads', 'readwrite', st => st.put(item));
+        if (opts && opts.quiet) return true;      // outbox copy (see uploadViaOutbox): the upload is about to start, no banner, no timer
         await refreshQueueUI();
         scheduleQueue(30000);
         return true;
+      }
+      // Solo shots and GIFs: keep a copy on this device FIRST (the same waiting-to-upload store a weak connection uses), then upload,
+      // and remove the copy only once Drive has the file. If the upload fails, the app is closed, the laptop sleeps or the booth
+      // restarts, the copy is still there and uploads by itself later (processQueue also runs at start-up). The guest's QR does not
+      // wait for any of this: it comes from the print's upload, which has already finished when the solos and the GIF start.
+      var outboxBusy = {};
+      async function uploadViaOutbox(blob, filename, dest, tries) {
+        const id = dest.folderKey + '|' + (dest.subfolder || '') + '|' + (dest.photoman ? 'pm|' : '') + filename;
+        let kept = false, lastErr = null;
+        try { kept = await queueUpload(blob, filename, dest, { quiet: true }); } catch (e) { console.warn('Could not keep a waiting copy:', e); }
+        outboxBusy[id] = 1;
+        try {
+          for (let a = 0; a < (tries || 2); a++) {
+            if (a) await wait(2500);
+            if (navigator.onLine === false) { lastErr = new Error('offline'); break; }
+            try {
+              const r = await uploadToDrive(blob, filename, dest);
+              if (kept) { try { await dbDo('uploads', 'readwrite', st => st.delete(id)); } catch (e) { } }
+              return r;
+            } catch (e) { lastErr = e; if (isPermanentUploadError(e)) break; }
+          }
+        } finally { delete outboxBusy[id]; }
+        if (!kept) { try { kept = await queueUpload(blob, filename, dest); } catch (e) { console.error('Could not keep the file for later:', e); } }
+        else { try { await refreshQueueUI(); } catch (e) { } scheduleQueue(15000); }
+        const err = lastErr || new Error('Upload failed');
+        err.queued = !!kept;
+        throw err;
       }
       async function queuedItems() {
         try { return (await dbDo('uploads', 'readonly', st => st.getAll())) || []; } catch (e) { return []; }
@@ -35549,6 +35708,7 @@
           const items = (await queuedItems()).sort((a, b) => a.t - b.t);
           for (const it of items) {
             if (it.error && !manual) continue;          // needs the operator's attention
+            if (outboxBusy[it.id]) continue;            // being uploaded right now (solo shot / GIF): not twice
             if (!LOCALSHARE && !navigator.onLine && !manual) break;
             try {
               const r = await uploadToDrive(it.blob, it.filename, { folderKey: it.folderKey, subfolder: it.subfolder, photoman: !!it.photoman });
@@ -36201,18 +36361,21 @@
               }
 
               if (driveReady() || LOCALSHARE) {
-                var online = LOCALSHARE || navigator.onLine !== false;
-                var uploaded = false;
-                if (online) {
+                if (!LOCALSHARE) {
+                  // Online: a copy is kept on this device first, then uploaded (retried here, then in the background).
+                  try { await uploadViaOutbox(blob, soloFilename, dest, 2); }
+                  catch (err) { console.warn('Solo photo not uploaded yet' + (err && err.queued ? ' (kept on this device, will retry)' : '') + ':', err); }
+                } else {
+                  var uploaded = false;
                   try {
                     await uploadToDrive(blob, soloFilename, dest);
                     uploaded = true;
                   } catch (err) {
                     console.warn('Solo photo direct upload failed, will queue:', err);
                   }
-                }
-                if (!uploaded) {
-                  try { await queueUpload(blob, soloFilename, dest); } catch (e) { console.error('Queue solo photo failed:', e); }
+                  if (!uploaded) {
+                    try { await queueUpload(blob, soloFilename, dest); } catch (e) { console.error('Queue solo photo failed:', e); }
+                  }
                 }
               }
             } catch (err) {
@@ -36286,11 +36449,25 @@
           }
           var fid = gvFolderId(getCachedFolderUrl()); if (!fid) return;
           if (gvSent[fid] === gvMode) return;
+          // Everyone's photos is the server's default: only tell it when this booth set Mine first / Only their own for this event
+          // before (so an event never used with this choice is not touched, and a switch back to Everyone's photos does reach the server).
+          var gvKey = 'pb_gvm:' + fid, gvWas = ''; try { gvWas = localStorage.getItem(gvKey) || ''; } catch (e) { }
+          if (gvMode === 'all' && !gvWas) return;
           var j = await gvApi({ action: 'mode', folderKey: rawFolderKey(), folder: fid, mode: gvMode });
-          gvSent[fid] = gvMode;
+          gvSent[fid] = gvMode; gvApplyErr = '';
+          try { if (gvMode === 'all') localStorage.removeItem(gvKey); else localStorage.setItem(gvKey, gvMode); } catch (e) { }
           if (j && j.opKey) { try { localStorage.setItem('pb_gvk:' + fid, j.opKey); } catch (e) { } try { showDriveFolderPreview(getCachedFolderUrl(), ''); } catch (e) { } }
-        } catch (e) { console.error('Guest view:', e); }
+          try { refreshGvUI(); } catch (e) { }
+        } catch (e) {
+          // The server never heard the choice, so guests could still get the OLD setting (an event left on "Only their own"
+          // shows every guest "This gallery is private"). Say so, and try again by itself until it works.
+          console.error('Guest view:', e);
+          gvApplyErr = String((e && e.message) || e);
+          try { refreshGvUI(); } catch (e2) { }
+          if (!/belongs|locked|Bad request|event folder|letters and numbers/i.test(gvApplyErr)) { clearTimeout(gvRetryT); gvRetryT = setTimeout(gvApply, 20000); }
+        }
       }
+      var gvApplyErr = '', gvRetryT = null;
       // Website: every saved file of a guest's session is added to their page. Kept and retried if the internet drops.
       function gvQueueLoad() { if (!gvLinkQ.length) { var q = gvStore('pb_gvq'); if (Array.isArray(q)) gvLinkQ = q.slice(0, 100); } }
       function gvQueueSave() { try { localStorage.setItem('pb_gvq', JSON.stringify(gvLinkQ)); } catch (e) { } }
@@ -36310,7 +36487,10 @@
       }
       // Called after every upload (see uploadToDrive).
       function gvAfterUpload(filename, mime, data, folderKey) {
-        if ((!gvActive() && outputMode !== 'both') || LOCALSHARE) return;
+        if (LOCALSHARE) return;
+        // Whatever the choice is (even Everyone's photos), the server must have it: an old "Only their own" would still lock guests out.
+        try { if (gvAvailable()) gvApply(); } catch (e) { }
+        if (!gvActive() && outputMode !== 'both') return;
         var n = gvFileNum(filename), fid = gvFolderId(data.folderUrl || getCachedFolderUrl());
         if (!n || !fid || !data.fileId) return;
         gvApply();
@@ -36328,7 +36508,7 @@
         box.style.display = gvAvailable() ? '' : 'none';
         setSelectValue('gvSelect', gvMode);
         try { pillSyncAll(); } catch (e) { }
-        document.getElementById('gvHint').textContent = GV_HINTS[gvMode] || '';
+        document.getElementById('gvHint').textContent = (GV_HINTS[gvMode] || '') + (gvApplyErr ? ' ⚠ Could not save this choice online yet (' + gvApplyErr + '). Guests may still see the old setting.' : '');
       }
       function gvChanged() {
         refreshGvUI();
@@ -36352,7 +36532,8 @@
       // ---- The guest's own QR codes, shown after each session ----
       // The session QR opens the saved photo in the online gallery (or, when guests may only see their own photos, their own page).
       function fileShareUrl(fileId, own) {
-        if (own && (gvActive() || outputMode === 'both')) { const u = gvSessionUrl(); if (u || gvPrivate()) return u; }
+        // "Only their own": a guest's link is always their own page, never the event gallery (it is closed to guests and shows "This gallery is private").
+        if ((own || gvPrivate()) && (gvActive() || outputMode === 'both')) { const u = gvSessionUrl(); if (u || gvPrivate()) return u; }
         if (LOCALSHARE) { const i = String(fileId).indexOf('/'); return i > 0 ? localShareUrl('pb4u-local:' + fileId.slice(0, i), fileId.slice(i + 1)) : null; }
         const folderUrl = getCachedFolderUrl();
         const g = folderUrl && usesGallery(folderUrl) ? galleryUrlFor(folderUrl) : null;
@@ -36467,7 +36648,9 @@
           showToast('Photo not saved. ' + driveErrorText(lastError), 7000);
           return null;
         }
-        setCap(qrResults.querySelector('.qr-result[data-kind="wifi"]') ? (isBoth ? '2 \u00b7 Your photo & GIF' : '2 \u00b7 Your photo') : (isBoth ? 'Your photo & GIF' : 'Your photo'));
+        // Photo + GIF: the GIF usually lands a few seconds after the photo, on the same page; say so until it does.
+        const gifSoon = isBoth && typeof gifPendingSession !== 'undefined' && gifPendingSession === soloSessionNum ? GIF_SOON_NOTE : '';
+        setCap((qrResults.querySelector('.qr-result[data-kind="wifi"]') ? (isBoth ? '2 \u00b7 Your photo & GIF' : '2 \u00b7 Your photo') : (isBoth ? 'Your photo & GIF' : 'Your photo')) + gifSoon);
         fillQrSlot('photo', result.fileId ? fileShareUrl(result.fileId, true) : result.url);
         showToast(isBoth ? 'Photo saved (GIF creating…)' : 'Photo saved');
         return myGeneration;
@@ -37515,9 +37698,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
 
       function withGifComposeState(key, fn) {
-        var suppressSoloOverlay = (key === 'solo' && typeof currentLayout !== 'undefined' && currentLayout !== 'solo');
+        var suppressSoloOverlay = (key === 'solo' && typeof gifSrcLayout() !== 'undefined' && gifSrcLayout() !== 'solo');
         var prevOverlay = overlay;
         var prevFrameColor = currentFrameColor;
+        // A GIF that outlives its result screen draws with its own guest's crops and stickers, not the next guest's.
+        var src = _gifSrc, prevCrops = shotCrops, prevDecor = guestDecor;
+        if (src) { shotCrops = src.crops || {}; guestDecor = src.decor || []; }
         if (suppressSoloOverlay) {
           overlay = null;
           currentFrameColor = '#ffffff';
@@ -37526,6 +37712,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         finally {
           overlay = prevOverlay;
           currentFrameColor = prevFrameColor;
+          if (src) { shotCrops = prevCrops; guestDecor = prevDecor; }
         }
       }
 
@@ -37563,18 +37750,18 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
 
       function gifCollectSoloSequence(nFallback) {
         var clips = [];
-        if (Array.isArray(shotMotionClips)) {
-          for (var i = 0; i < shotMotionClips.length; i++) {
-            if (shotMotionClips[i] && shotMotionClips[i].length) clips.push({ idx: i, clip: shotMotionClips[i] });
+        if (Array.isArray(gifSrcClips())) {
+          for (var i = 0; i < gifSrcClips().length; i++) {
+            if (gifSrcClips()[i] && gifSrcClips()[i].length) clips.push({ idx: i, clip: gifSrcClips()[i] });
           }
         }
         if (!clips.length) {
-          return (shotCanvases && shotCanvases[0]) ? [{ isCanvas: true, canvas: shotCanvases[0] }] : [];
+          return (gifSrcShots() && gifSrcShots()[0]) ? [{ isCanvas: true, canvas: gifSrcShots()[0] }] : [];
         }
         if (clips.length === 1) {
           var single = clips[0].clip.slice();
-          if (single.length === 1 && !single[0].isCanvas && shotCanvases && shotCanvases[clips[0].idx]) {
-            single.push({ isCanvas: true, canvas: shotCanvases[clips[0].idx] });
+          if (single.length === 1 && !single[0].isCanvas && gifSrcShots() && gifSrcShots()[clips[0].idx]) {
+            single.push({ isCanvas: true, canvas: gifSrcShots()[clips[0].idx] });
           }
           return single;
         }
@@ -37595,13 +37782,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           rawShotClips.push(gifCollectSoloSequence(1));
         } else {
           for (var s = 0; s < n; s++) {
-            var clip = shotMotionClips[s] || [];
-            if (!clip.length && shotCanvases[s]) {
-              rawShotClips.push([{ isCanvas: true, canvas: shotCanvases[s] }]);
+            var clip = gifSrcClips()[s] || [];
+            if (!clip.length && gifSrcShots()[s]) {
+              rawShotClips.push([{ isCanvas: true, canvas: gifSrcShots()[s] }]);
             } else if (clip.length) {
               var copy = clip.slice();
-              if (copy.length === 1 && !copy[0].isCanvas && shotCanvases[s]) {
-                copy.push({ isCanvas: true, canvas: shotCanvases[s] });
+              if (copy.length === 1 && !copy[0].isCanvas && gifSrcShots()[s]) {
+                copy.push({ isCanvas: true, canvas: gifSrcShots()[s] });
               }
               rawShotClips.push(copy);
             } else {
@@ -37610,8 +37797,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           }
         }
 
-        var camW = (typeof camVideoSize === 'function' && camVideoSize().w) || (typeof video !== 'undefined' && video && video.videoWidth) || (shotCanvases && shotCanvases[0] && shotCanvases[0].width) || (framesObj && framesObj.width) || 640;
-        var camH = (typeof camVideoSize === 'function' && camVideoSize().h) || (typeof video !== 'undefined' && video && video.videoHeight) || (shotCanvases && shotCanvases[0] && shotCanvases[0].height) || (framesObj && framesObj.height) || 480;
+        var camW = (typeof camVideoSize === 'function' && camVideoSize().w) || (typeof video !== 'undefined' && video && video.videoWidth) || (gifSrcShots() && gifSrcShots()[0] && gifSrcShots()[0].width) || (framesObj && framesObj.width) || 640;
+        var camH = (typeof camVideoSize === 'function' && camVideoSize().h) || (typeof video !== 'undefined' && video && video.videoHeight) || (gifSrcShots() && gifSrcShots()[0] && gifSrcShots()[0].height) || (framesObj && framesObj.height) || 480;
         var lowIos = (typeof isLowRamIos === 'function' && isLowRamIos());
         var maxSlotSide = n === 1 ? (lowIos ? 600 : 720) : (lowIos ? 380 : 480);
         var slotScale = Math.min(1, maxSlotSide / Math.max(camW, camH));
@@ -37699,7 +37886,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                     for (var sIdx = 0; sIdx < n; sIdx++) {
                       var seq = shotSeqs[sIdx];
                       var item = (seq && seq.length > 0) ? seq[frameIdx % seq.length] : null;
-                      await gifDrawMotionItem(slotCanvases[sIdx], item, shotCanvases[sIdx]);
+                      await gifDrawMotionItem(slotCanvases[sIdx], item, gifSrcShots()[sIdx]);
                     }
                     return gifComposeScaledFrame(key, box, slotCanvases, small, sx, ow, oh);
                   }
@@ -37714,10 +37901,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           for (var st = 0; st < n; st++) {
             var stc = document.createElement('canvas');
             stc.width = sampleW; stc.height = sampleH; stc._isShot = true;
-            if (shotCanvases[st]) {
+            if (gifSrcShots()[st]) {
               var stCtx = stc.getContext('2d');
               stCtx.imageSmoothingEnabled = true; stCtx.imageSmoothingQuality = 'high';
-              drawImageCover(stCtx, shotCanvases[st], 0, 0, stc.width, stc.height);
+              drawImageCover(stCtx, gifSrcShots()[st], 0, 0, stc.width, stc.height);
             }
             staticSlotCanvases.push(stc);
           }
@@ -37754,7 +37941,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                   time: curTime,
                   make: async function () {
                     var frameSlots = staticSlotCanvases.slice();
-                    await gifDrawMotionItem(slotCanvases[targetSlot], stepItem, shotCanvases[targetSlot]);
+                    await gifDrawMotionItem(slotCanvases[targetSlot], stepItem, gifSrcShots()[targetSlot]);
                     frameSlots[targetSlot] = slotCanvases[targetSlot];
                     return gifComposeScaledFrame(key, box, frameSlots, small, sx, ow, oh);
                   }
@@ -37842,7 +38029,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // design (template, backdrop, title, overlay, paper size) through the normal layout engine, so a customer's own template
       // sets the size.
       async function gifSlideshowFrames() {
-        var shots = (shotCanvases || []).filter(function (c) { return !!c; });
+        var shots = (gifSrcShots() || []).filter(function (c) { return !!c; });
         if (!shots.length) return null;
         var n = shots.length;
         var HOLD = 1300, FADE = 70, STEPS = [0.33, 0.66];
@@ -37871,13 +38058,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (gifSlideFrame === 'layout') {
           // The event's OWN layout (strip, grid, polaroid sheet, a customer's template ...) with plain still photos, no motion.
           // The photos drop into their boxes one by one, then the finished layout holds. The layout engine sets the size.
-          var hasLay = typeof layoutDef === 'function' ? !!layoutDef(currentLayout) : !!LAYOUT_DEFS[currentLayout];
-          var key = hasLay ? currentLayout : 'solo';
-          var isSolo = key === 'solo' && (typeof currentLayout === 'undefined' || currentLayout !== 'solo');
+          var hasLay = typeof layoutDef === 'function' ? !!layoutDef(gifSrcLayout()) : !!LAYOUT_DEFS[gifSrcLayout()];
+          var key = hasLay ? gifSrcLayout() : 'solo';
+          var isSolo = key === 'solo' && (typeof gifSrcLayout() === 'undefined' || gifSrcLayout() !== 'solo');
           var nSlots = Math.max(1, shotsNeeded(key));
           var imgs = [], blanks = [];
           for (var q = 0; q < nSlots; q++) {
-            var src = shotCanvases[q] || null;
+            var src = gifSrcShots()[q] || null;
             imgs.push(src ? steppedShotCopy(src, 1280) : null);
             var bl = document.createElement('canvas'); bl.width = 64; bl.height = 64; bl._isShot = true; blanks.push(bl);   // empty box
           }
@@ -37914,9 +38101,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         } else if (gifSlideFrame === 'design') {
           // Chosen layout when it holds ONE photo (this includes 1-photo custom templates); otherwise the Solo layout,
           // which still carries the event's backdrop, colours and title.
-          var hasLayD = typeof layoutDef === 'function' ? !!layoutDef(currentLayout) : !!LAYOUT_DEFS[currentLayout];
-          var key = (hasLayD && shotsNeeded(currentLayout) === 1) ? currentLayout : 'solo';
-          var isSolo = key === 'solo' && (typeof currentLayout === 'undefined' || currentLayout !== 'solo');
+          var hasLayD = typeof layoutDef === 'function' ? !!layoutDef(gifSrcLayout()) : !!LAYOUT_DEFS[gifSrcLayout()];
+          var key = (hasLayD && shotsNeeded(gifSrcLayout()) === 1) ? gifSrcLayout() : 'solo';
+          var isSolo = key === 'solo' && (typeof gifSrcLayout() === 'undefined' || gifSrcLayout() !== 'solo');
           var sw = 1280;
           var preSlots = shots.map(function (src) { return steppedShotCopy(src, sw); });
           var box = document.createElement('canvas');
@@ -38021,7 +38208,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // The frames are drawn one at a time while the GIF is encoded (each has a make() that returns the framed picture),
       // so nothing big is kept in memory and no extra JPEG step slows it down.
       async function gifIntoLayout(framesObj) {
-        var key = gifLayoutMode === 'follow' ? currentLayout : 'solo';
+        var key = gifLayoutMode === 'follow' ? gifSrcLayout() : 'solo';
         var ld = (typeof layoutDef === 'function') ? layoutDef(key) : LAYOUT_DEFS[key];
         if (!ld) return framesObj;
         var n = Math.max(1, shotsNeeded(key));
@@ -38030,11 +38217,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (effectiveStyle === 'slideshow' && n === 1) effectiveStyle = 'multibox';
         // For multibox/sequential we always attempt gifIntoLayoutMultiBox — it handles empty clips gracefully
         // by falling back to the final shot canvas. Only session-recorded framesObj is skipped (uses the path below).
-        var hasMulti = Array.isArray(shotMotionClips) && shotMotionClips.some(function (c) { return c && c.length > 0; });
+        var hasMulti = Array.isArray(gifSrcClips()) && gifSrcClips().some(function (c) { return c && c.length > 0; });
         // Need real motion clips for a moving GIF; solo (n=1) can use gifCollectSoloSequence which always finds clips.
         var canUseMultiPath = (effectiveStyle === 'multibox' || effectiveStyle === 'sequential')
           && gifLayoutMode !== 'raw'
-          && (hasMulti || (n === 1 && Array.isArray(shotCanvases) && shotCanvases.some(Boolean)));
+          && (hasMulti || (n === 1 && Array.isArray(gifSrcShots()) && gifSrcShots().some(Boolean)));
         if (canUseMultiPath) {
           try {
             var mbRes = await gifIntoLayoutMultiBox(key, n, framesObj, effectiveStyle);
@@ -38091,8 +38278,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         }
         if (!baseSeq.length) return framesObj;
 
-        var camW = (framesObj && framesObj.width) || (typeof camVideoSize === 'function' && camVideoSize().w) || (shotCanvases && shotCanvases[0] && shotCanvases[0].width) || 640;
-        var camH = (framesObj && framesObj.height) || (typeof camVideoSize === 'function' && camVideoSize().h) || (shotCanvases && shotCanvases[0] && shotCanvases[0].height) || 480;
+        var camW = (framesObj && framesObj.width) || (typeof camVideoSize === 'function' && camVideoSize().w) || (gifSrcShots() && gifSrcShots()[0] && gifSrcShots()[0].width) || 640;
+        var camH = (framesObj && framesObj.height) || (typeof camVideoSize === 'function' && camVideoSize().h) || (gifSrcShots() && gifSrcShots()[0] && gifSrcShots()[0].height) || 480;
         var firstItem = baseSeq[0];
         if (firstItem && firstItem.isCanvas && firstItem.canvas) {
           camW = firstItem.canvas.width || camW;
@@ -38135,14 +38322,22 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function gifFrameSource(fr) { return fr.make ? fr.make() : createImageBitmap(fr.blob); }
 
       var gifGeneration = 0;
-      async function showQRForCurrentGIF() {
+      var gifPendingSession = 0;          // the session whose GIF is still being made: its photo QR caption says so
+      var _gifChain = Promise.resolve();  // GIF jobs run one after another (see _gifSrc)
+      var GIF_SOON_NOTE = ' · GIF ready in a few seconds';
+      function showQRForCurrentGIF() {
         var myGen = ++gifGeneration;
         var isBoth = (outputMode === 'both');
         var gvInstant = !isBoth && typeof gvActive === 'function' && gvActive() && typeof gvSessionUrl === 'function' && !!gvSessionUrl();
-        var setGifCap = function (t) {
-          var el = qrResults.querySelector('.qr-result[data-kind="gif"] .qr-caption');
-          if (el) el.textContent = t;
+        // Everything this GIF is made from, taken now. The GIF keeps building and is still saved to this guest's page
+        // after they tap Done or the next session starts; the booth hands these over instead of freeing them.
+        var src = {
+          shots: shotCanvases, clips: shotMotionClips, layout: currentLayout, session: sessionNumber || 1,
+          crops: shotCrops, decor: guestDecor, flip: flipbookResult, capture: completedGifCapture
         };
+        completedGifCapture = null;
+        _gifHeld.push(src);
+        gifPendingSession = src.session;
         // Add a GIF QR slot next to any existing photo slot.
         var existing = qrResults.querySelector('.qr-result[data-kind="gif"]');
         if (!isBoth && !existing) {
@@ -38150,14 +38345,47 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           slot.className = 'qr-result'; slot.dataset.kind = 'gif';
           var box = document.createElement('div'); box.className = 'qr-box';
           var wait0 = document.createElement('span'); wait0.className = 'qr-wait';
-          wait0.id = 'gifStatusMsg'; wait0.textContent = 'Preparing your GIF, please wait…';
+          wait0.id = 'gifStatusMsg'; wait0.textContent = 'Your GIF will be ready in a few seconds…';
           box.appendChild(wait0);
-          var cap = document.createElement('p'); cap.className = 'qr-caption'; cap.textContent = gvInstant ? 'Your GIF · creating…' : 'Your GIF';
+          var cap = document.createElement('p'); cap.className = 'qr-caption'; cap.textContent = gvInstant ? 'Your GIF · ready in a few seconds' : 'Your GIF';
           slot.append(box, cap);
           qrResults.appendChild(slot);
           if (gvInstant) fillQrSlot('gif', gvSessionUrl());
         }
         if (typeof guestRender === 'function') guestRender();
+        var run = _gifChain.then(function () { return gifJobRun(src, myGen, isBoth, gvInstant); });
+        _gifChain = run.catch(function () { });
+        return run;
+      }
+      async function gifJobRun(src, myGen, isBoth, gvInstant) {
+        // Only the GIF of the guest on screen updates the result card; an earlier guest's GIF still finishes and saves.
+        var onScreen = function () { return myGen === gifGeneration; };
+        var setGifCap = function (t) {
+          if (!onScreen()) return;
+          var el = qrResults.querySelector('.qr-result[data-kind="gif"] .qr-caption');
+          if (el) el.textContent = t;
+        };
+        _gifSrc = src;
+        try {
+          await gifJobBody(src, isBoth, gvInstant, onScreen, setGifCap);
+        } finally {
+          if (_gifSrc === src) _gifSrc = null;
+          var hi = _gifHeld.indexOf(src); if (hi >= 0) _gifHeld.splice(hi, 1);
+          if (gifPendingSession === src.session) gifPendingSession = 0;
+          if (isBoth && onScreen()) {
+            var pcap = qrResults.querySelector('.qr-result[data-kind="photo"] .qr-caption');
+            if (pcap && pcap.textContent.indexOf(GIF_SOON_NOTE) >= 0) {
+              pcap.textContent = pcap.textContent.replace(GIF_SOON_NOTE, '');
+              if (typeof guestRender === 'function') guestRender();
+            }
+          }
+          // Free this session's photos and clips now, unless its result screen still shows them (the booth frees them later).
+          if (src.shots !== shotCanvases) pbReleaseShotList(src.shots);
+          if (src.clips !== shotMotionClips) pbReleaseClipList(src.clips);
+          src.capture = null;
+        }
+      }
+      async function gifJobBody(src, isBoth, gvInstant, onScreen, setGifCap) {
         // Let the finished result & status paint before encoding or uploading.
         await new Promise(function (r) {
           var done = false;
@@ -38165,44 +38393,39 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           setTimeout(fin, 40);
           try { requestAnimationFrame(function () { setTimeout(fin, 0); }); } catch (e) { fin(); }
         });
-        if (myGen !== gifGeneration) return;
 
         // On iOS / 3 GB iPads in Photo+GIF mode, let the composite photo save and active auto-print finish first
         // so GIF framing + LZW encoding never collide with QR save or Print Station canvas allocation.
         if (IS_IOS_APP || isLowRamIos()) {
           if (_pbActiveSavePromise) {
             try { await Promise.race([_pbActiveSavePromise.catch(function () { }), wait(4000)]); } catch (e) { }
-            if (myGen !== gifGeneration) return;
           }
           if (typeof _pbAutoPrintPendingUntil === 'number' && _pbAutoPrintPendingUntil > Date.now()) {
-            for (var gaw = 0; gaw < 12 && _pbAutoPrintPendingUntil > Date.now() && !printing && myGen === gifGeneration; gaw++) await wait(100);
-            if (myGen !== gifGeneration) return;
+            for (var gaw = 0; gaw < 12 && _pbAutoPrintPendingUntil > Date.now() && !printing; gaw++) await wait(100);
           }
           if (typeof printing !== 'undefined' && printing) {
-            for (var gpw = 0; gpw < 80 && printing && myGen === gifGeneration; gpw++) await wait(150);
-            if (myGen !== gifGeneration) return;
+            for (var gpw = 0; gpw < 80 && printing; gpw++) await wait(150);
           }
           if (typeof _pbLastPrintSentAt === 'number' && _pbLastPrintSentAt > 0) {
             var sinceGifPrint = Date.now() - _pbLastPrintSentAt;
             if (sinceGifPrint >= 0 && sinceGifPrint < 2500) await wait(2500 - sinceGifPrint);
-            if (myGen !== gifGeneration) return;
           }
         }
 
         var framesObj;
-        var shotCountDone = (shotCanvases || []).filter(Boolean).length;
-        var slideshowBlocked = (gifMotionStyle === 'slideshow' && !flipbookResult && shotCountDone <= 1);
+        var shotCountDone = (src.shots || []).filter(Boolean).length;
+        var slideshowBlocked = (gifMotionStyle === 'slideshow' && !src.flip && shotCountDone <= 1);
         var usedSlideshowFallback = false;
         try {
-          framesObj = completedGifCapture;
-          completedGifCapture = null;
-          var hasMulti = Array.isArray(shotMotionClips) && shotMotionClips.some(function (c) { return c && c.length > 0; });
-          if (gifMotionStyle === 'slideshow' && !flipbookResult && !slideshowBlocked) {
+          framesObj = src.capture;
+          src.capture = null;
+          var hasMulti = Array.isArray(src.clips) && src.clips.some(function (c) { return c && c.length > 0; });
+          if (gifMotionStyle === 'slideshow' && !src.flip && !slideshowBlocked) {
             framesObj = await gifSlideshowFrames();
             if (!framesObj) throw new Error('No photos for the slideshow');
           } else if (!framesObj && !hasMulti) {
             // If live motion clips are empty on a multi-shot session (e.g., slow camera wake-up), fall back to still-photo animation so it still moves.
-            if (!flipbookResult && shotCountDone >= 2 && typeof gifSlideshowFrames === 'function') {
+            if (!src.flip && shotCountDone >= 2 && typeof gifSlideshowFrames === 'function') {
               framesObj = await gifSlideshowFrames();
               usedSlideshowFallback = !!framesObj;
             }
@@ -38213,63 +38436,61 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           }
         } catch (e) {
           console.error('GIF capture failed:', e);
-          var w = qrResults.querySelector('.qr-result[data-kind="gif"] .qr-wait');
+          var w = onScreen() ? qrResults.querySelector('.qr-result[data-kind="gif"] .qr-wait') : null;
           if (w) w.textContent = 'GIF capture failed.';
           return;
         }
-        if (myGen !== gifGeneration) return;
 
-        var statusEl = document.getElementById('gifStatusMsg');
-        if ((gifMotionStyle === 'slideshow' && !flipbookResult && !slideshowBlocked) || usedSlideshowFallback) {
+        var statusEl = onScreen() ? document.getElementById('gifStatusMsg') : null;
+        if ((gifMotionStyle === 'slideshow' && !src.flip && !slideshowBlocked) || usedSlideshowFallback) {
           // already framed on its Polaroid card / slideshow layout: skip layout and boomerang handling
-        } else if (gifLayoutMode !== 'raw' && !flipbookResult) {
+        } else if (gifLayoutMode !== 'raw' && !src.flip) {
           if (statusEl) statusEl.textContent = 'Framing your GIF, please wait…';
           try { framesObj = await gifIntoLayout(framesObj); }
           catch (e) { console.error('GIF framing failed, using the plain camera view:', e); }
-          if (myGen !== gifGeneration) return;
-          statusEl = document.getElementById('gifStatusMsg');
-        } else if (gifLayoutMode === 'raw' && !flipbookResult) {
+          statusEl = onScreen() ? document.getElementById('gifStatusMsg') : null;
+        } else if (gifLayoutMode === 'raw' && !src.flip) {
           if (statusEl) statusEl.textContent = 'Preparing your GIF, please wait…';
           try { framesObj = await gifRawFrames(framesObj); }
           catch (e) { console.error('Raw GIF preparation failed:', e); }
-          if (myGen !== gifGeneration) return;
-          statusEl = document.getElementById('gifStatusMsg');
+          statusEl = onScreen() ? document.getElementById('gifStatusMsg') : null;
         }
         if (statusEl) statusEl.textContent = 'Creating your GIF, please wait…';
 
         var blob;
         try {
-          blob = await encodeGif(framesObj, { isCancelled: function () { return myGen !== gifGeneration; } });
+          blob = await encodeGif(framesObj, {});
         } catch (e) {
           console.error('GIF encode failed:', e);
-          var w2 = qrResults.querySelector('.qr-result[data-kind="gif"] .qr-wait');
+          var w2 = onScreen() ? qrResults.querySelector('.qr-result[data-kind="gif"] .qr-wait') : null;
           if (w2) w2.textContent = 'GIF encoding failed.';
           return;
         }
         framesObj = null;
-        if (!blob || myGen !== gifGeneration) return;
+        if (!blob) return;
 
         if (statusEl) statusEl.textContent = 'Uploading GIF, please wait…';
         else if (gvInstant) setGifCap('Your GIF · saving…');
 
         var gifFilename = (typeof filePrefix === 'function' ? filePrefix() : '') +
-          (sessionNumber || 1) + '_gif' +
+          src.session + '_gif' +
           (typeof deviceTag === 'function' ? deviceTag() : '') + '.gif';
         var dest = { folderKey: (typeof rawFolderKey === 'function' ? rawFolderKey() : ''), subfolder: (typeof driveSubfolder === 'function' ? driveSubfolder() : '') };
         if (DESKTOP_ONLINE) saveDesktopLocalCopy(blob, gifFilename, dest);
 
-        var gifResult = null;
+        var gifResult = null, gifKept = false;
         try {
-          gifResult = await uploadToDrive(blob, gifFilename, dest);
+          // Online: kept on this device first, retried, and uploaded later if the internet is weak (it used to be lost).
+          gifResult = LOCALSHARE ? await uploadToDrive(blob, gifFilename, dest) : await uploadViaOutbox(blob, gifFilename, dest, 3);
         } catch (e) {
-          console.error('GIF upload failed:', e);
+          gifKept = !!(e && e.queued);
+          console.error('GIF upload failed' + (gifKept ? ' (kept on this device, will retry)' : '') + ':', e);
         }
-        if (myGen !== gifGeneration) return;
 
         if (isBoth) {
           if (gifResult && gifResult.fileId) {
-            showToast('Photo & GIF saved');
-            if (flipbookResult && flipBack && typeof makeFlipBack === 'function') {
+            if (onScreen()) showToast('Photo & GIF saved');
+            if (onScreen() && src.flip && src.flip === flipbookResult && flipBack && typeof makeFlipBack === 'function') {
               var gifUrl = fileShareUrl(gifResult.fileId, true);
               if (gifUrl) {
                 if (flipbookResult.back) pbReleaseCanvas(flipbookResult.back);
@@ -38282,6 +38503,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           return;
         }
 
+        if (!onScreen()) return;
         var gifSlot = qrResults.querySelector('.qr-result[data-kind="gif"]');
         if (!gifSlot) return;
         setGifCap('Your GIF');
@@ -38303,7 +38525,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             }
             if (oldLink) oldLink.remove();
             showToast('GIF saved');
-            if (flipbookResult && flipBack && typeof makeFlipBack === 'function') {
+            if (src.flip && src.flip === flipbookResult && flipBack && typeof makeFlipBack === 'function') {
               if (flipbookResult.back) pbReleaseCanvas(flipbookResult.back);
               flipbookResult.back = makeFlipBack(gifUrl);
               if (typeof renderComposite === 'function') renderComposite();
@@ -38317,7 +38539,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         } else {
           gifBox.innerHTML = '';
           if (oldLink) oldLink.remove();
-          var w3 = document.createElement('span'); w3.className = 'qr-wait'; w3.textContent = 'GIF upload failed. Check internet.';
+          var w3 = document.createElement('span'); w3.className = 'qr-wait'; w3.textContent = gifKept ? 'Weak internet. Your GIF is saved on this booth and uploads by itself.' : 'GIF upload failed. Check internet.';
           gifBox.appendChild(w3);
         }
         if (typeof guestRender === 'function') guestRender();
@@ -38736,7 +38958,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var sf = document.getElementById('stageFrame');
         var rect = (inSession && !showingResult && !isEditing && !welCovering && sf) ? sf.getBoundingClientRect() : null;
         var mir = false; try { mir = mirrorPreview(); } catch (e) { }
-        var filt = ''; try { filt = liveFilterCss(); } catch (e) { }
+        var filt = ''; try { filt = livePreviewCss(); } catch (e) { }
         var vpH = window.innerHeight || 9999;
         var canUseNativeStage = inSession && !showingResult && !isEditing && !welCovering && !cameraRotation && rect && rect.width > 4 && rect.height > 4 && rect.bottom > 0 && rect.top < vpH;
         if (canUseNativeStage) {
@@ -40841,7 +41063,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var showStage = live && inSession && !showingRes && !bgOn && !vgOn && !hasErr;
         var showScp = live && inSetup4 && !vgOn && !hasErr;
         var mir = false; try { mir = mirrorPreview(); } catch (e) { }
-        var filt = ''; try { filt = liveFilterCss(); } catch (e) { }
+        var filt = ''; try { filt = livePreviewCss(); } catch (e) { }
         var usbLut = (typeof isCustomLutKey === 'function' && isCustomLutKey(filterKey) && typeof customLutData === 'function') ? customLutData(filterKey) : null;
         var usbLutStr = usbLut && typeof customLutStrength === 'function' ? customLutStrength(filterKey) : 1;
         var usbLutSig = usbLut ? (filterKey + '@' + Math.round(usbLutStr * 100) + '|' + (softSkin ? 1 : 0)) : '';
@@ -42540,6 +42762,27 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           o.addEventListener('change', () => {
             try { localStorage.setItem(MIRROR_OUT_KEY, o.checked ? 'on' : 'off'); } catch (e) { }
             applyMirror();
+          });
+        }
+        // Live view brightness: screen only (see livePreviewCss). applyLiveFilter repaints every live picture and the tablet guest screen.
+        const la = document.getElementById('liveBrightAutoToggle');
+        if (la) {
+          la.checked = liveBrightAutoOn();
+          la.addEventListener('change', () => {
+            try { if (la.checked) localStorage.setItem(liveBrightAutoKey(), '1'); else localStorage.removeItem(liveBrightAutoKey()); } catch (e) { }
+            liveAutoReset();   // start from the plain picture; Auto settles within a couple of seconds
+            try { if (typeof applyLiveFilter === 'function') applyLiveFilter(); } catch (e) { }
+            try { guestCall('camera'); } catch (e) { }
+          });
+        }
+        const lb = document.getElementById('liveBrightSel');
+        if (lb) {
+          const cur = String(liveBrightness());
+          lb.value = Array.from(lb.options).some(op => op.value === cur) ? cur : '1';
+          lb.addEventListener('change', () => {
+            try { if (lb.value === '1') localStorage.removeItem(liveBrightKey()); else localStorage.setItem(liveBrightKey(), lb.value); } catch (e) { }
+            try { if (typeof applyLiveFilter === 'function') applyLiveFilter(); } catch (e) { }
+            try { guestCall('camera'); } catch (e) { }
           });
         }
       })();
@@ -44364,6 +44607,111 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           flashHow: 'Raise the flash (or switch the flash on the hot shoe on) and set Flash mode to Fill-flash. Then take the test shot again.'
         }
       });
+      // Camera-family USB setup notes for the camera section. The phone's Roving page controls the booth computer;
+      // cameras connect to that computer over USB rather than directly to the phone.
+      (function initCameraModelGuides() {
+        const root = document.getElementById('cameraModelGuides');
+        const info = document.getElementById('cameraGuideInfo');
+        if (!root || !info) return;
+
+        const guides = {
+          a6300: {
+            title: 'Sony A6300',
+            connection: [
+              'On the camera, open MENU → Setup → USB Connection → PC Remote.',
+              'Connect the camera to the booth computer with a USB data cable (Micro-USB on the A6300), then turn the camera on.',
+              'Close Sony Imaging Edge, Remote Camera Control, and any other app using the camera before connecting.'
+            ],
+            settings: [
+              'Use still-photo mode and Single Shooting. Set image quality to JPEG or RAW+JPEG; avoid RAW-only.',
+              'For this booth, use PC Only as the remote save destination when the camera offers it. Keep an SD card inserted if PC Only is unavailable.',
+              'For flash, start at 1/160 s or slower; adjust aperture and ISO for your light and group depth.',
+              'Keep the camera menu closed during live view. Use a charged battery or AC/dummy-battery power and disable Auto Power OFF for long events.'
+            ]
+          },
+          a7iv: {
+            title: 'Sony A7 IV',
+            connection: [
+              'On the camera, open MENU → Setup → USB → USB Connection Mode → Remote Shooting.',
+              'If USB Connection Mode is Sel. When Connect, connect the USB-C data cable and choose Remote Shooting on the camera prompt.',
+              'Close Sony Imaging Edge and any other app using the camera. Do not keep the camera connected to a smartphone while using computer remote control.'
+            ],
+            settings: [
+              'Use still-photo mode and Single Shooting. Set image quality to JPEG or RAW+JPEG; avoid RAW-only.',
+              'Set MENU → Network → ImageCnct./Remote Sht. → Remote Shoot Setting → Still Img. Save Dest. to Destination Only (PC Only). Keep a card in slot 1 if Destination Only is unavailable.',
+              'For flash, start at 1/160 s or slower; adjust aperture and ISO for your light and group depth.',
+              'Keep the camera menu closed during live view. Use a charged battery or reliable external power and disable Auto Power OFF for long events.'
+            ]
+          },
+          canon: {
+            title: 'Canon EOS DSLR / M / R',
+            connection: [
+              'Connect the camera directly to the booth computer with a data USB cable (no hub). Use a charged battery or AC/dummy-battery power; the laptop may not power the camera.',
+              'On EOS R models with Choose USB connection app, select Photo Import/Remote Control. Menu names and availability vary by body.',
+              'Turn Wi-Fi/NFC off if enabled. Close EOS Utility and photo-import apps, then power-cycle and reconnect the camera.'
+            ],
+            settings: [
+              'Use still-photo mode (P, Tv, Av, or M), not Movie mode. Use Single frame drive and leave the lens on AF unless you pre-focus manually.',
+              'Use JPEG or RAW+JPEG, not RAW-only. Keep a formatted, unlocked, fast SD card with free space; JPEG-only can shorten saving time when photos go to the card.',
+              'For manual flash/strobe in Live View, disable Silent LV shooting and Exposure simulation if available; for a Canon Speedlite, make sure Flash firing is enabled. Start at 1/160 s or slower in M mode.',
+              'Keep the camera menu closed during live view. Disable Auto Power OFF for long events; use external power if the camera will stay on for hours.'
+            ]
+          },
+          nikon: {
+            title: 'Nikon DSLR / Z series',
+            connection: [
+              'Connect the camera directly to the booth computer with a data USB cable (no hub). Use the camera’s USB data port and turn it on.',
+              'If the camera offers USB or USB data connection mode, choose MTP/PTP (older bodies may call this PTP). Do not choose USB streaming, iPhone, or USB-LAN for booth capture.',
+              'Turn Wi-Fi off and close NX Tether, Nikon Transfer, or another app that may already be using the camera.'
+            ],
+            settings: [
+              'Use still-photo mode (M, P, A, or S), Single frame drive, and AF on the lens for normal autofocus. For manual focus, focus once on the guest spot.',
+              'The booth normally requests JPEG Fine and a suitable still-photo size. To keep RAW backups, enable camera-card backup in the booth and use RAW+JPEG; avoid RAW-only.',
+              'For flash, start at 1/160 s or slower and set aperture/ISO for the room and group depth.',
+              'Keep the camera menu closed during live view. Use a charged battery or external power and disable Auto Power OFF for long events.'
+            ]
+          }
+        };
+
+        function addList(title, items) {
+          const heading = document.createElement('p');
+          heading.className = 'panel-label';
+          heading.style.margin = '10px 0 4px';
+          heading.textContent = title;
+          info.appendChild(heading);
+          const list = document.createElement('ul');
+          list.style.margin = '0';
+          list.style.paddingLeft = '20px';
+          items.forEach(function (text) {
+            const item = document.createElement('li');
+            item.style.marginTop = '4px';
+            item.textContent = text;
+            list.appendChild(item);
+          });
+          info.appendChild(list);
+        }
+
+        root.querySelectorAll('[data-camera-guide]').forEach(function (button) {
+          button.addEventListener('click', function () {
+            const guide = guides[button.getAttribute('data-camera-guide')];
+            if (!guide) return;
+            root.querySelectorAll('[data-camera-guide]').forEach(function (other) {
+              const selected = other === button;
+              other.classList.toggle('active', selected);
+              other.setAttribute('aria-pressed', selected ? 'true' : 'false');
+            });
+            info.replaceChildren();
+            const title = document.createElement('p');
+            title.className = 'panel-label';
+            title.style.margin = '0';
+            title.textContent = guide.title + ' · setup for Roving Photoman';
+            info.appendChild(title);
+            addList('Connect', guide.connection);
+            addList('Recommended settings', guide.settings);
+            info.hidden = false;
+          });
+        });
+      })();
       // ---- Webcam Pro: photo clean-up, multi-frame low-light stacking, live FPS warning, and hardware UVC controls ----
       // Works with any standard USB / built-in webcam (Logitech, Razer, Elgato, OBSBOT, Insta360, DJI Osmo, Anker, Surface, etc.).
       // Registers CAM_Q.webcam with is: () => false so DSLR brand detection (camQProfile) stays untouched; webcam shots are
@@ -48383,7 +48731,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       layoutGrid.addEventListener('click', (e) => {
         const tgtEl = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
         const tk = tgtEl && tgtEl.closest ? tgtEl.closest('[data-tick]') : null;
-        if (tk) { e.preventDefault(); e.stopPropagation(); toggleGuestKey(tk.dataset.tick); return; }
+        if (tk) { e.preventDefault(); e.stopPropagation(); if (layoutAllowedForActiveDesign(tk.dataset.tick)) toggleGuestKey(tk.dataset.tick); return; }
         const btn = tgtEl && tgtEl.closest ? tgtEl.closest('.layout-btn') : null;
         if (!btn || btn.dataset.layout === 'add') return;           // "Add frame" opens the file picker by itself
         const key = btn.dataset.layout;
@@ -49578,7 +49926,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       var PM_PUNCH_CACHE = {};
       function pmPunchedOverlay(t, ovImg, fastPreview) {
         if (!t || !pbDrawableReady(ovImg) || !t.overlayAssetId) return ovImg;
-        var sig = (fastPreview ? 'p|' : 'f|') + t.overlayAssetId + '|' + (t.spots || []).map(function (s) {
+        var winKey = (t.overlayKey && Array.isArray(t.overlayKey.c)) ? t.overlayKey : null;   // window colour found on a flat PNG (null = white)
+        var sig = (fastPreview ? 'p|' : 'f|') + t.overlayAssetId + '|' + (winKey ? winKey.c.join('.') + ':' + winKey.t : '') + '|' + (t.spots || []).map(function (s) {
           return [s.x, s.y, s.w, s.h, s.a || 0].map(function (v) { return Number(v || 0).toFixed(4); }).join(',');
         }).join(';');
         var slot = fastPreview ? 'pv' : 'full';
@@ -49599,7 +49948,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           }
           src = rec.smallOv;
         }
-        var out = (typeof punchFrame === 'function') ? punchFrame(src, t.spots || [], null) : src;
+        var out = (typeof punchFrame === 'function') ? punchFrame(src, t.spots || [], winKey) : src;
         rec[slot] = { img: ovImg, sig: sig, punched: out };
         return out;
       }
@@ -49749,7 +50098,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var ovIm = (t && t.overlayAssetId && typeof assetImg === 'function') ? assetImg(t.overlayAssetId) : null;
 
         var canPmBaseCache = !hiRes && !!opts.previewMaxSide && typeof pbShotsMatch === 'function';
-        var pmBaseSig = canPmBaseCache ? [t ? t.id : '', W, H, !!opts.wireframeOnly, pmBgPreset, pmBgEl, pmBgAcc, pmBgCol, (t && t.bgAssetId) || '', pmDecor, (t && t.decorColor) || '', !!(t && t.splitHalf), (t && t.overlayAssetId) || '', !!(t && t.punchWhite), JSON.stringify(spots)].join('|') : '';
+        var pmBaseSig = canPmBaseCache ? [t ? t.id : '', W, H, !!opts.wireframeOnly, pmBgPreset, pmBgEl, pmBgAcc, pmBgCol, (t && t.bgAssetId) || '', pmDecor, (t && t.decorColor) || '', !!(t && t.splitHalf), (t && t.overlayAssetId) || '', !!(t && t.punchWhite), (t && t.overlayKey) ? JSON.stringify(t.overlayKey) : '', JSON.stringify(spots)].join('|') : '';
         var pmBaseRec = canPmBaseCache ? targetCanvas._pmBase : null;
         var pmBaseHit = !!(canPmBaseCache && pmBaseRec && pbDrawableReady(pmBaseRec.cv) && pmBaseRec.sig === pmBaseSig && pmBaseRec.bgIm === bgIm && pmBaseRec.ovIm === ovIm && pbShotsMatch(list, pmBaseRec.shots) && (!pmBaseRec.shots || pmBaseRec.shots.every(function (s) { return !s || pbDrawableReady(s); })));
 
@@ -56679,8 +57028,57 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // Print settings live in a pop-up (floating button) so the live view keeps the room.
       const printModal = document.getElementById('printModal'), printFab = document.getElementById('printFab');
       document.getElementById('printModalBody').appendChild(printSection);
-      function openPrintModal() { try { closeCamModal(); } catch (e) { } printModal.hidden = false; checkHelper(true); try { schedulePrintThumb(); } catch (e) { } }
-      function closePrintModal() { printModal.hidden = true; }
+      // "Separate B&W and colour prints" is on: fill in Printer 1 and Printer 2 from the two printers chosen at the top of the Printer tab,
+      // so each only has to be configured. Printer 1 is the one for the paper in use now; the other kind becomes Printer 2.
+      // (Prints still go to the printer of the layout's kind; the Printer 2 entry is never printed on top of it, see isTierAutoExtra.)
+      function applyTierPrinters() {
+        if (!tierSplitOn() || !helperOn || !helper || !helper.ok || !printSize) return false;
+        const sizes = printSettings() || [], avail = helper.printers || [];
+        const okName = n => (n && avail.includes(n)) ? n : '';
+        const rName = okName(tierPrinters.receipt), pName = okName(tierPrinters.photo);
+        if (!rName && !pName) return false;
+        const curIsR = isReceiptPaper(printSize);
+        const rKey = curIsR ? printSize : (sizes.find(k => paperFor(k) && isReceiptPaper(k)) || '');
+        const pKey = !curIsR ? printSize : (sizes.find(k => paperFor(k) && !isReceiptPaper(k)) || '');
+        let changed = false;
+        [[rKey, rName], [pKey, pName]].forEach(([k, n]) => {
+          if (!k || !n || printerFor(k) === n) return;
+          printerMap[k === printSize ? printerKey(k) : k] = n;
+          changed = true;
+        });
+        if (changed) savePrinterMap();
+        const otherName = curIsR ? pName : rName, otherKey = curIsR ? pKey : rKey, p1Name = printerFor(printSize);
+        const store = extraPrintersStore();
+        const next = store.filter(x => !(x && x.mode === 'extra' && (x.name === rName || x.name === pName)));
+        if (otherName && otherKey && otherName !== p1Name) next.unshift({ name: otherName, mode: 'extra', size: otherKey });
+        const sig = l => JSON.stringify(l.map(x => [x.name, x.mode, x.size || '']));
+        const out = next.slice(0, MAX_EXTRA_PRINTERS);
+        if (sig(out) !== sig(store)) { saveExtraPrinters(out); changed = true; }
+        if (changed) {
+          try { fillPrinterSelect(); } catch (e) { }
+          try { refreshSecondPrinterUI(); } catch (e) { }
+          try { updateAutoPrintUI(); } catch (e) { }
+          try { refreshPrinterHint(); } catch (e) { }
+          try { refreshStep4Printer(); } catch (e) { }
+        }
+        return changed;
+      }
+      // The auto-filled Printer 2 of the B&W / colour split is only for its settings: it must not print a second sheet.
+      function isTierAutoExtra(x) {
+        return !!(tierSplitOn() && x && x.mode === 'extra' && x.name && (x.name === tierPrinters.receipt || x.name === tierPrinters.photo));
+      }
+      // Opened from Setup > Printer, the "Print after each session" switch is already on that tab, so the pop-up does not repeat it.
+      var printModalFromSetup = false;
+      function openPrintModal(o) {
+        printModalFromSetup = !!(o && o.fromSetup === true);
+        try { closeCamModal(); } catch (e) { }
+        printModal.hidden = false;
+        try { applyTierPrinters(); } catch (e) { }
+        Promise.resolve(checkHelper(true)).then(function () { try { applyTierPrinters(); } catch (e) { } }, function () { });
+        try { schedulePrintThumb(); } catch (e) { }
+        try { updateAutoPrintUI(); } catch (e) { }
+      }
+      function closePrintModal() { printModal.hidden = true; printModalFromSetup = false; try { updateAutoPrintUI(); } catch (e) { } }
       printFab.addEventListener('click', openPrintModal);
       document.getElementById('printQuickBtn').addEventListener('click', (e) => { e.stopPropagation(); guestPrintTap(); });
       document.getElementById('printModalClose').addEventListener('click', closePrintModal);
@@ -57296,7 +57694,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         });
         schedulePrintThumb();
       }
-      document.getElementById('s4PrinterBtn').addEventListener('click', () => openPrintModal());
+      document.getElementById('s4PrinterBtn').addEventListener('click', () => openPrintModal({ fromSetup: true }));
       document.getElementById('s4PreviewBtn').addEventListener('click', () => showPrintPreview(false, opCopies || 1, true));
 
       // ---- Separate B&W and colour prints (optional, off by default) ----
@@ -57381,6 +57779,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           try { buildLayoutPicker(); } catch (e) { }
           try { setLayout(currentLayout); } catch (e) { }          // moves the layout onto the thermal roll or the photo paper it belongs to
           try { refreshTierUI(); refreshFrameUI(); } catch (e) { }
+          try { applyTierPrinters(); } catch (e) { }
           printPrefsChanged();
           showToast(tierSplit ? 'B&W and colour are now separate. Follow the 3 steps at the top of Layout.' : 'Back to one printer per paper size. Nothing is sorted.', 4500);
         });
@@ -57408,7 +57807,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var sel = document.getElementById(p[0]);
           if (sel) sel.addEventListener('change', function () {
             setTierPrinter(p[1], sel.value);
-            try { refreshTierUI(); refreshLayoutTierRow(); refreshPrintUI(); refreshStep4Printer(); } catch (e) { }
+            try { applyTierPrinters(); } catch (e) { }
+            try { refreshTierUI();refreshLayoutTierRow(); refreshPrintUI(); refreshStep4Printer(); } catch (e) { }
             showToast(sel.value ? p[2] + ' layouts now print on “' + sel.value + '” (this device).' : p[2] + ' layouts use the printer for their paper size again.', 4000);
           });
         });
@@ -60331,7 +60731,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           }
           if (helperOn && (pname || lanStationQueueNoPrinter()) && !fpBt && !fpWifi) {
             let sent = true;
-            const extras = fp ? [] : activeExtraPrinters();       // a linked printer prints on its own
+            const extras = fp ? [] : activeExtraPrinters().filter(x => !isTierAutoExtra(x));       // a linked printer prints on its own
             const extraJob = printExtraPrinters(extras);          // e.g. receipt / Instax / second photo size in parallel
             const allPrintersLabel = [pname || 'Laptop Print Station'].concat(extras.map(x => x.name)).join(' & ');
             if (!fp && pname && flipbookResult && flipPrinterPool && flipPrinterPool !== pname && helper && Array.isArray(helper.printers) && helper.printers.indexOf(flipPrinterPool) >= 0) {
@@ -60517,7 +60917,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const p1Opts = document.getElementById('printer1OptsBody');
         const p1Card = document.getElementById('printer1Card');
         const mobOpts = document.getElementById('mobilePrintOpts');
-        if (p1Opts && p1Card && mobOpts) {
+        if (p1Opts && p1Card && mobOpts && !p1Opts.dataset.deskHosted) {       // not while the Photoman Prints tab is showing them
           if (showDesktopPick) {
             if (p1Opts.parentNode !== p1Card) p1Card.appendChild(p1Opts);
             mobOpts.style.display = 'none';
@@ -60697,8 +61097,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         setTimeout(function () { try { renderPrintSteps(); } catch (e) { } }, 0);
         const show = !!printSettings();
         const canAuto = LAPTOP_PRINT || useStation() || !!(helperOn && helper && helper.ok);
-        autoPrintRow.classList.toggle('hidden', !show || !canAuto);
-        autoPrintHint.classList.toggle('hidden', !show || !canAuto);
+        const hideDupe = (typeof printModalFromSetup !== 'undefined' && printModalFromSetup);   // the same switch is on the Printer tab behind the pop-up
+        autoPrintRow.classList.toggle('hidden', !show || !canAuto || hideDupe);
+        autoPrintHint.classList.toggle('hidden', !show || !canAuto || hideDupe);
         autoPrintToggle.checked = autoPrint;
         autoPrintHint.textContent = autoPrintHintText();
         const pa = document.getElementById('ppAuto'); if (pa) pa.checked = autoPrint;
@@ -61107,7 +61508,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             if (gsrc && G.v.srcObject !== gsrc) { G.v.srcObject = gsrc; G.v.play().catch(() => { }); }
             const preMirrored = !!(gsrc === bgStream || (gsrc === lutStream && typeof lutLive !== 'undefined' && lutLive.activeBg));
             G.v.style.transform = mirrorPreview() && !preMirrored ? 'scaleX(-1)' : 'scaleX(1)';
-            G.v.style.filter = liveFilterCss();
+            G.v.style.filter = livePreviewCss();
           } else if (what === 'review') {
             G.cd.style.display = 'none';
             if (G.d && G.d.body) { G.d.body.classList.add('in-review'); G.d.body.classList.remove('in-pause'); }
@@ -62216,7 +62617,8 @@ async function buildAndPushTabletState() {
     useRemoteStream: !!useRemoteStream,
     remoteMirror: !!(mirror && !bgActive),
     mirror,
-    filterCss: filterCss || '',
+    // What the tablet shows: the look plus Live view brightness (screen only; filterCss above still decides the stream).
+    filterCss: T('live preview', () => (typeof livePreviewCss === 'function' ? livePreviewCss() : filterCss), filterCss) || '',
     resSrc,
     resFit,
     ev: eventName,
@@ -62469,6 +62871,21 @@ function renderTabletBridgeSetup(info) {
       guideBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
   }
+
+  // iPad app: this iPad can itself become a laptop's guest screen + camera (GuestBridgeViewController.swift).
+  // Only iPad apps that have the native screen expose pbGuestBridge, so older installs never show a dead button.
+  try {
+    const ipadBox = document.getElementById('ipadBridgeBox');
+    const ipadBtn = document.getElementById('ipadBridgeOpenBtn');
+    const mh = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pbGuestBridge;
+    if (ipadBox && ipadBtn && mh) {
+      ipadBox.classList.remove('hidden');
+      ipadBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        try { window.webkit.messageHandlers.pbGuestBridge.postMessage({}); } catch (err) { }
+      });
+    }
+  } catch (e) { }
 
   const isDesktop = !!(DESKTOP && window.pb4u && window.pb4u.bridge);
   const isTabletOrRemote = (typeof TABLET_LOCAL !== 'undefined' && TABLET_LOCAL) || (typeof LANREMOTE !== 'undefined' && LANREMOTE);
@@ -63030,6 +63447,59 @@ function renderTabletBridgeSetup(info) {
         // Lightness / colour correction is for the printed photo only (see printAdjust): the guest's camera stays natural.
         return f.trim();
       }
+      // ---- Live view brightness (Setup → Camera) ----
+      // With a flash or studio strobe the camera's live view shows the dark room (its settings are set for the flash), while the
+      // photo comes out bright. This brightens only what is shown on screen: livePreviewCss() is used where the live picture is
+      // displayed (stage, Setup preview, guest window, tablet guest screen), never where a look is saved into a photo or video
+      // (liveFilterCss stays look-only for vgBoothLook). Kept per device, like Mirror.
+      function liveBrightKey() { return 'pb4u.liveBright'; }   // a function, not a var: the Camera panel reads it earlier in the script
+      function liveBrightAutoKey() { return 'pb4u.liveBrightAuto'; }
+      function liveBrightAutoOn() { try { return localStorage.getItem(liveBrightAutoKey()) === '1'; } catch (e) { return false; } }
+      var _liveAutoVal = 1;   // what Auto measured last (1 = leave the picture alone); read before this line runs at start-up, so always check it is a number
+      function liveBrightness() {
+        var v = 1;
+        try { v = Number(localStorage.getItem(liveBrightKey())) || 1; } catch (e) { }
+        if (typeof _liveAutoVal === 'number' && _liveAutoVal > v && liveBrightAutoOn()) v = _liveAutoVal;
+        return Math.max(1, Math.min(3, v));
+      }
+      // Auto: look at the raw camera picture (drawImage ignores the CSS brightness, so the measurement is never fooled by our own boost),
+      // work out how much brightening a dark picture needs to reach a normal level, smooth it, and apply it in 0.1 steps.
+      // Nothing here touches shotCanvases, the composite, prints or saved files: only the CSS filter on the on-screen live picture.
+      var LIVE_AUTO_TARGET = 0.42, LIVE_AUTO_MAX = 3;
+      var _liveAutoCv = null, _liveAutoApplied = 1, _liveAutoSmooth = 1;
+      function liveAutoMeasure() {
+        var src = (typeof camFrameSource === 'function') ? camFrameSource() : video;
+        if (!src) return -1;
+        var w = src.videoWidth || src.width || 0, h = src.videoHeight || src.height || 0;
+        if (!w || !h || (src.readyState !== undefined && src.readyState < 2)) return -1;
+        if (!_liveAutoCv) { _liveAutoCv = document.createElement('canvas'); _liveAutoCv.width = 32; _liveAutoCv.height = 24; }
+        var x = _liveAutoCv.getContext('2d', { willReadFrequently: true });
+        x.drawImage(src, 0, 0, 32, 24);
+        var d = x.getImageData(0, 0, 32, 24).data, sum = 0, n = 0;
+        for (var i = 0; i < d.length; i += 4) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+        return n ? sum / n / 255 : -1;
+      }
+      function liveAutoReset() {
+        _liveAutoVal = 1; _liveAutoApplied = 1; _liveAutoSmooth = 1;
+      }
+      setInterval(function () {
+        try {
+          if (document.hidden || !liveBrightAutoOn() || !streamActive || camSleeping) return;
+          var m = liveAutoMeasure();
+          if (m < 0) return;
+          var raw = Math.max(1, Math.min(LIVE_AUTO_MAX, LIVE_AUTO_TARGET / Math.max(m, 0.02)));
+          _liveAutoSmooth += (raw - _liveAutoSmooth) * 0.5;
+          var q = Math.round(_liveAutoSmooth * 10) / 10;
+          if (Math.abs(q - _liveAutoApplied) >= 0.1) {
+            _liveAutoApplied = q; _liveAutoVal = q;
+            applyLiveFilter();
+          }
+        } catch (e) { }
+      }, 500);
+      function livePreviewCss() {
+        var f = liveFilterCss(), b = liveBrightness();
+        return b > 1 ? (f + ' brightness(' + b + ')').trim() : f;
+      }
       // ---- Live WebGL LUT preview overlay (runs ONLY when a custom .cube LUT is selected) ----
       var lutLive = { canvas: null, scpCanvas: null, gl: null, scpGl: null, raf: 0, last: 0, gap: 32, stream: null, activeBg: false };
       (function () {
@@ -63094,7 +63564,7 @@ function renderTabletBridgeSetup(info) {
         var dLut = customLutData(filterKey), str = customLutStrength(filterKey);
         if (!dLut || typeof lutCreateGlRunner !== 'function') { stopLutLive(); return; }
         var _clLive = customLutById(filterKey);
-        var keySig = filterKey + '|' + (_clLive ? _clLive.assetId : '') + '|' + dLut.size, cssFilt = liveFilterCss();
+        var keySig = filterKey + '|' + (_clLive ? _clLive.assetId : '') + '|' + dLut.size, cssFilt = livePreviewCss();
 
         if (wantStage) {
           var bgOn = typeof bgLive !== 'undefined' && bgLive && bgLive.canvas && bgLive.canvas.style.display !== 'none';
@@ -63147,7 +63617,7 @@ function renderTabletBridgeSetup(info) {
       document.addEventListener('visibilitychange', function () { if (document.hidden) stopLutLive(); });
 
       function applyLiveFilter() {
-        video.style.filter = liveFilterCss();
+        video.style.filter = livePreviewCss();
         try { document.getElementById('surroundVideo').style.filter = video.style.filter; } catch (e) { }
         try { syncCustomLutToNative(); } catch (e) { }
         try { if (hasNativeCamBridge()) window.__PBCam.setFilter(filterKey || 'none', !!softSkin); } catch (e) { }
@@ -63157,7 +63627,7 @@ function renderTabletBridgeSetup(info) {
         try { if (typeof scpRefresh === 'function') scpRefresh(); } catch (e) { }
         try { syncLutLiveLoop(); } catch (e) { }
         try { if (typeof refreshLutActiveBar === 'function') refreshLutActiveBar(); } catch (e) { }
-        if (localGuestOpen()) { try { G.v.style.filter = liveFilterCss(); } catch (e) { } }
+        if (localGuestOpen()) { try { G.v.style.filter = livePreviewCss(); } catch (e) { } }
         if (typeof tabletBridgeSync === 'function') tabletBridgeSync();
       }
       // Per-look grain strength, vignette strength and light leak for the vintage looks.
@@ -65703,10 +66173,22 @@ function renderTabletBridgeSetup(info) {
       var EXTRA_IDS = ['camFab', 'printFab', 'pstatFab', 'backupFab', 'galleryFab', 'wifiFab', 'scaleFab', 'deskFab', 'spinFab', 'reqFab', 'studioFab', 'vgFab', 'roveBridgeFab', 'spinArmFab', 'printStationFab'];
       var extrasFab = document.getElementById('extrasFab'), extrasPop = document.getElementById('extrasPop');
       function closeExtras() { extrasPop.hidden = true; extrasFab.setAttribute('aria-expanded', 'false'); }
+      function guestBridgeOpener() {
+        try {
+          if (window.__PBLocal && typeof window.__PBLocal.openGuestBridge === 'function') return function () { window.__PBLocal.openGuestBridge(); };
+          var mh = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pbGuestBridge;
+          if (mh) return function () { window.webkit.messageHandlers.pbGuestBridge.postMessage({}); };
+        } catch (e) { }
+        return null;
+      }
+      window.pbGuestBridgeOpener = guestBridgeOpener;   // the ⋯ menu's click handler lives in another part of the page
       function syncSetupToolsMenu() {
         var menu = document.getElementById('setupMenu'), wrap = document.getElementById('setupMenuTools'), psBtn = document.getElementById('menuPrintStation');
         if (!menu || !wrap) return;
         var psOn = printStationAllowed();
+        // This tablet (Android or iPad app) can become a laptop's guest screen + camera. Older apps without the native screen hide it.
+        var gbBtn = document.getElementById('menuGuestBridge');
+        if (gbBtn) gbBtn.hidden = !guestBridgeOpener();
         if (psBtn) {
           psBtn.hidden = !psOn;
           var psBadge = document.getElementById('menuPrintStationBadge'), psSrc = document.getElementById('printStationFab');
@@ -67955,6 +68437,7 @@ function renderTabletBridgeSetup(info) {
         if (gm) gm.hidden = true;
         pmHoverPreset = '';
         pmHidePresetHoverPop();
+        try { var prMore = document.getElementById('deskPrMore'); if (prMore) prMore.open = false; if (typeof deskPrReturnOpts === 'function') deskPrReturnOpts(); } catch (e) { }   // the printer settings go back to Setup → Printer
         if (DESK_STANDALONE) {
           if (window.pb4u && window.pb4u.focusBoothWindow) { window.pb4u.focusBoothWindow(); }
           try { window.close(); } catch (e) { }
@@ -69847,16 +70330,28 @@ function renderTabletBridgeSetup(info) {
           return tested > 0 && whitePts / tested >= 0.45;
         } catch (e) { return false; }
       }
-      function pmDetectSpotsWithPairs(img) {
-        var list = [];
-        try { if (typeof detectSpots === 'function') list = detectSpots(img) || []; } catch (e) { list = []; }
+      // tplW = width of the template the spots go into (its radius is in template pixels); defaults to the usual size for this picture.
+      function pmDetectSpotsWithPairs(img, tplW) {
+        var list = [], radii = [], winKey = null;
+        try {
+          // A flat PNG (nothing see-through) may have grey / red / yellow windows: let detection find the window colour.
+          // Overlays that already have see-through parts keep the plain white / see-through scan.
+          if (typeof detectSpotsAuto === 'function' && seeThroughShare(img) < 0.03) { var au = detectSpotsAuto(img); list = au.spots || []; winKey = au.key || null; }
+          else if (typeof detectSpots === 'function') list = detectSpots(img) || [];
+        } catch (e) { list = []; winKey = null; }
+        try { if (list.length && typeof measureCornerRadii === 'function') radii = measureCornerRadii(img, list, winKey); } catch (e) { radii = []; }
+        var iw = img.naturalWidth || img.width || 1, ih = img.naturalHeight || img.height || 1;
+        var tw = Number(tplW) || (iw / ih < 0.45 ? 600 : (iw > ih ? 1800 : 1200));
         var out = list.map(function (sp, i) {
+          // rounded photo windows: the picture's corner radius, in template pixels, in the slider's steps of 2 (0-90)
+          var rad = Math.max(0, Math.min(90, Math.round((radii[i] || 0) * tw / iw / 2) * 2));
           return {
             x: Number(sp.x) || 0, y: Number(sp.y) || 0,
             w: Math.max(0.04, Number(sp.w) || 0.2), h: Math.max(0.035, Number(sp.h) || 0.2),
-            s: i + 1, a: Number(sp.a) || 0, r: 0, radius: 0, borderW: 0, borderColor: '#ffffff'
+            s: i + 1, a: Number(sp.a) || 0, r: 0, radius: rad, borderW: 0, borderColor: '#ffffff'
           };
         });
+        out.key = winKey;                                          // window colour found by itself (null = white / see-through)
         if (out.length >= 2 && typeof autoSectionFrame === 'function') {
           try {
             var tmp = { w: img.width || 1200, h: img.height || 1800, spots: out };
@@ -69883,11 +70378,13 @@ function renderTabletBridgeSetup(info) {
           var dataUrl = await readImageFile(file, LOCALSHARE ? 3000 : 2200);
           var img = await loadImageUrl(dataUrl);
           var aid = await addAsset(dataUrl, null, img);
-          var detected = pmDetectSpotsWithPairs(img);
-          var hasWhite = pmSpotsHaveWhiteFill(img, detected);
           var isStrip = (img.width / Math.max(1, img.height)) < 0.45;
           var cw = isStrip ? 600 : (img.width > img.height ? 1800 : 1200);
-          var ch = Math.max(300, Math.round(cw * img.height / Math.max(1, img.width)));
+          // the template keeps its own width unless this picture changes its shape (see below)
+          var keepW = !asNew && Math.abs((pmActive().w || 1200) / Math.max(1, pmActive().h || 1800) - img.width / Math.max(1, img.height)) <= 0.12;
+          var detected = pmDetectSpotsWithPairs(img, keepW ? pmActive().w : cw);
+          var hasWhite = !!detected.key || pmSpotsHaveWhiteFill(img, detected);   // a window colour found by itself is knocked out the same way
+          var ch =Math.max(300, Math.round(cw * img.height / Math.max(1, img.width)));
           var t;
           if (asNew) {
             var nm = String(file.name || 'PNG Template').replace(/\.[^.]+$/, '').slice(0, 48) || 'PNG Template';
@@ -69900,6 +70397,7 @@ function renderTabletBridgeSetup(info) {
               spots: detected.length ? detected : [{ x: 0.06, y: 0.06, w: 0.88, h: 0.78, s: 1, a: 0, radius: 0, borderW: 0, borderColor: '#ffffff' }],
               texts: []
             };
+            if (detected.key) t.overlayKey = detected.key;
             pmTpls.push(t);
             pmActiveId = t.id;
           } else {
@@ -69907,6 +70405,7 @@ function renderTabletBridgeSetup(info) {
             var hadOverlay = !!t.overlayAssetId;
             t.overlayAssetId = aid;
             t.punchWhite = hasWhite;
+            if (detected.key) t.overlayKey = detected.key; else delete t.overlayKey;
             var curRatio = (t.w || 1200) / Math.max(1, t.h || 1800);
             var imgRatio = img.width / Math.max(1, img.height);
             if (Math.abs(curRatio - imgRatio) > 0.12) {
@@ -69925,7 +70424,7 @@ function renderTabletBridgeSetup(info) {
           pmRefreshAllUi();
           showToast(
             detected.length
-              ? ('PNG frame loaded (' + detected.length + ' spot' + (detected.length === 1 ? '' : 's') + (hasWhite ? ', white boxes knocked out' : '') + ').')
+              ? ('PNG frame loaded (' + detected.length + ' spot' + (detected.length === 1 ? '' : 's') + (hasWhite ? (detected.key ? ', window colour boxes knocked out' : ', white boxes knocked out') : '') + ').')
               : 'PNG overlay uploaded — adjust or add photo spots.',
             3500
           );
@@ -69937,10 +70436,11 @@ function renderTabletBridgeSetup(info) {
         var t = pmActive();
         var ovIm = (t.overlayAssetId && typeof assetImg === 'function') ? assetImg(t.overlayAssetId) : null;
         if (!ovIm || !(ovIm.naturalWidth || ovIm.width)) { showToast('Upload a PNG overlay first.', 2500); return; }
-        var detected = pmDetectSpotsWithPairs(ovIm);
+        var detected = pmDetectSpotsWithPairs(ovIm, t.w);
         if (!detected.length) { showToast('No transparent or white photo windows detected — drag spots manually.', 3200); return; }
         t.spots = detected;
-        t.punchWhite = pmSpotsHaveWhiteFill(ovIm, detected);
+        t.punchWhite = !!detected.key || pmSpotsHaveWhiteFill(ovIm, detected);
+        if (detected.key) t.overlayKey = detected.key; else delete t.overlayKey;
         t.updatedAt = Date.now();
         pmSel = { kind: 'spot', idx: 0 };
         pmSaveAll(); pmRefreshAllUi();
@@ -70665,7 +71165,7 @@ function renderTabletBridgeSetup(info) {
           if (file) pmImportOverlayFile(file, pmOvImportAsNew);
           pmOvImportAsNew = false;
         });
-        bind('pmOvClear', 'click', function () { var t = pmActive(); t.overlayAssetId = ''; t.punchWhite = false; pmSaveAll(); pmRefreshAllUi(); });
+        bind('pmOvClear', 'click', function () { var t = pmActive(); t.overlayAssetId = ''; t.punchWhite = false; delete t.overlayKey; pmSaveAll(); pmRefreshAllUi(); });
         bind('pmPunchWhite', 'change', function () { var t = pmActive(); t.punchWhite = !!this.checked; pmSaveAll(); pmScheduleStage(true); });
         bind('pmFilterChk', 'change', function () { var t = pmActive(); t.applyBoothFilter = !!this.checked; pmSaveAll(); });
         bind('pmStageSamples', 'change', function () { pmScheduleStage(false); });
@@ -71572,6 +72072,7 @@ function renderTabletBridgeSetup(info) {
         el.className = 'desk-pr-status' + (isWarn ? ' warn' : '');
       }
       function deskPrSyncQuickStatus() {
+        try { if (typeof deskPrOptsSub === 'function') deskPrOptsSub(); } catch (e) { }
         if (deskPrBusy) return;
         var info = deskActivePrinterLabel();
         if (info && info.text) {
@@ -72035,7 +72536,49 @@ function renderTabletBridgeSetup(info) {
         closeDesk();
         startDeskResult([cv], { solo: true, original: cv, qrUrl: item.qrUrl || '', back: 'desk', noAutoPrint: true });
       }
+      // ---- Printer settings inside the Prints tab ----
+      // The settings are the ones in Setup → Printer. Their real controls are moved into the "Printer settings" drawer while it is
+      // open (so every handler keeps working and nothing is copied), and put back when it closes or the desk closes.
+      var deskPrOptsHomes = [], deskPrFineWasOpen = null;
+      function deskPrOptsSub() {
+        var s = document.getElementById('deskPrMoreSub'); if (!s) return;
+        var info = null; try { info = deskActivePrinterLabel(); } catch (e) { }
+        s.textContent = (info && info.ok && info.text) ? 'For ' + info.text : 'Quality, paper type, borderless & colour';
+      }
+      function deskPrRefreshOpts() {
+        try { if (typeof refreshPrintExtras === 'function') refreshPrintExtras(); } catch (e) { }
+        try { if (typeof refreshPrintUI === 'function') refreshPrintUI(); } catch (e) { }
+        try { if (typeof wifiPrinterUI === 'function') wifiPrinterUI(); } catch (e) { }
+        deskPrOptsSub();
+      }
+      function deskPrAdoptOpts() {
+        var host = document.getElementById('deskPrOptsHost'); if (!host) return;
+        ['printer1OptsBody', 'wifiPrinterRow'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (!el || el.parentNode === host) return;
+          deskPrOptsHomes.push({ el: el, parent: el.parentNode, next: el.nextSibling });
+          el.dataset.deskHosted = '1';
+          host.appendChild(el);
+        });
+        var fine = document.getElementById('pbMoreOptions');
+        if (fine) { if (deskPrFineWasOpen === null) deskPrFineWasOpen = fine.open; fine.open = true; }   // no second tap to reach the settings
+        deskPrRefreshOpts();
+      }
+      function deskPrReturnOpts() {
+        var homes = deskPrOptsHomes.splice(0);
+        for (var i = homes.length - 1; i >= 0; i--) {
+          var h = homes[i];
+          delete h.el.dataset.deskHosted;
+          if (h.next && h.next.parentNode === h.parent) h.parent.insertBefore(h.el, h.next); else h.parent.appendChild(h.el);
+        }
+        var fine = document.getElementById('pbMoreOptions');
+        if (fine && deskPrFineWasOpen !== null) fine.open = deskPrFineWasOpen;
+        deskPrFineWasOpen = null;
+        if (homes.length) deskPrRefreshOpts();
+      }
       (function bindDeskPrintsTab() {
+        var more = document.getElementById('deskPrMore');
+        if (more) more.addEventListener('toggle', function () { if (more.open) deskPrAdoptOpts(); else deskPrReturnOpts(); });
         var szSel = document.getElementById('deskPrSize');
         var prSel = document.getElementById('deskPrPrinter');
         var refBtn = document.getElementById('deskPrRefresh');
@@ -72111,7 +72654,7 @@ function renderTabletBridgeSetup(info) {
             try { queued = await queueUpload(blob, filename, dest); } catch (e) { console.error('Could not keep the photo for later:', e); }
             if (!queued) throw lastErr || new Error('Upload failed');
             var fu = getCachedFolderUrl();
-            return { queued: true, url: fu ? (shareUrlFor(fu) || '') : '' };   // the event gallery, where it appears once it uploads
+            return { queued: true, url: gvPrivate() ? (gvSessionUrl() || '') : fu ? (shareUrlFor(fu) || '') : '' };   // the event gallery (or, when guests may only see their own, their page), where it appears once it uploads
           }
           if (queueCount) scheduleQueue(1500);
           if (drive.folderUrl) rememberFolderUrl(drive.folderUrl);
@@ -85181,8 +85724,21 @@ function renderTabletBridgeSetup(info) {
               });
               b.appendChild(xSp);
             }
+            if (i === activeDesignIdx) {
+              var pen = document.createElement('span');
+              pen.className = 'gd-pen';
+              pen.textContent = '✎';
+              pen.setAttribute('aria-hidden', 'true');
+              b.title = 'Tap again to rename “' + (slot.name || ('Design ' + (i + 1))) + '”';
+              nmSp.appendChild(document.createTextNode(' '));
+              nmSp.appendChild(pen);
+            }
             b.addEventListener('click', async function () {
-              if (i === activeDesignIdx) return;
+              if (i === activeDesignIdx) {          // tapping the active pill again renames it
+                var rbtn = document.getElementById('gdRenameBtn');
+                if (rbtn) rbtn.click();
+                return;
+              }
               syncActiveDesignSlot();
               await applyDesignSlot(guestDesigns[i], i, false);
               if (typeof markThemeCards === 'function') markThemeCards();
@@ -85267,19 +85823,23 @@ function renderTabletBridgeSetup(info) {
         });
         if (ren) {
           ren.addEventListener('click', async function () {
-            ensureGuestDesigns();
-            var cur = guestDesigns[activeDesignIdx];
-            var nm = await askText({ title: 'Rename guest design', placeholder: cur.name || 'Design 1', value: cur.name || '', ok: 'Save name', max: 28 });
-            if (!nm || !nm.trim()) return;
-            cur.name = nm.trim().slice(0, 28);
-            cur.customNamed = true;
-            try { if (typeof G !== 'undefined' && G) G.pkSig = ''; } catch (e) { }
-            renderGuestDesignBar();
-            if (typeof refreshWelcome === 'function') refreshWelcome();
-            if (typeof guestRender === 'function') guestRender();
-            if (typeof tabletBridgeSync === 'function') try { tabletBridgeSync(); } catch (e) { }
-            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
-            showToast('Renamed to “' + cur.name + '”', 1800);
+            try {
+              ensureGuestDesigns();
+              var cur = guestDesigns[activeDesignIdx];
+              var nm = await askText({ title: 'Rename “' + (cur.name || 'Design 1') + '”', placeholder: cur.name || 'Design 1', value: cur.name || '', ok: 'Save name', max: 28 });
+              if (!nm || !nm.trim()) return;
+              cur.name = nm.trim().slice(0, 28);
+              cur.customNamed = true;
+              try { if (typeof G !== 'undefined' && G) G.pkSig = ''; } catch (e) { }
+              renderGuestDesignBar();           // show the new name first, whatever the steps below do
+              showToast('Renamed to “' + cur.name + '”', 1800);
+              try { if (typeof refreshWelcome === 'function') refreshWelcome(); } catch (e) { }
+              try { if (typeof guestRender === 'function') guestRender(); } catch (e) { }
+              try { if (typeof tabletBridgeSync === 'function') tabletBridgeSync(); } catch (e) { }
+              if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+            } catch (err) {
+              showToast('Could not rename: ' + ((err && err.message) || 'try again'), 4000);
+            }
           });
         }
         if (rem) {
@@ -90432,7 +90992,7 @@ async function cashStopLink(keepEnabled) {
           c.style.display = 'block';
           try { guestCall('camera'); } catch (e) { }
         }
-        c.style.filter = liveFilterCss();
+        c.style.filter = livePreviewCss();
         // Slower devices: fewer frames, so the countdown and buttons stay smooth.
         const took = performance.now() - t0;
         bgLive.gap = Math.max(33, Math.min(160, took * 2.2));
@@ -92567,7 +93127,10 @@ function fxWavUrl(kind) {
         if (!thumbOnly && !fastGuest && typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
         if (!thumbOnly) {
           if (!fastGuest && typeof refreshGifLayoutUI === 'function') refreshGifLayoutUI();
-          if (!(opts && opts.skipDesignSync) && typeof renderGuestDesignBar === 'function') renderGuestDesignBar();
+          if (!(opts && opts.skipDesignSync)) {
+            if (typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
+            if (typeof renderGuestDesignBar === 'function') renderGuestDesignBar();
+          }
           renderComposite();
           if (!fastGuest) {
             renderSetupPreview(); refreshStartScreen(); guestRender(); scheduleWelcomeRender(); refreshWelcome();
@@ -92926,11 +93489,12 @@ function fxWavUrl(kind) {
           await ensureAssets([sf.id]);
           if (!ASSETS[sf.id]) return;                              // offline: try again next time
           var img = await loadImageUrl(ASSETS[sf.id].url);
-          var spots = detectSpots(img);
+          var sfAuto = detectSpotsAuto(img), spots = sfAuto.spots;
           startFrameDone = sf.id;
           if (!spots.length || (spots.length === 1 && spots[0].w * spots[0].h > 0.75) || myFrames.length >= MAX_FRAMES) { scheduleSetupSave(); return; }
           if (typeof frameTomb !== 'undefined' && frameTomb) delete frameTomb[sf.id];
           var sfObj = { id: sf.id, name: String(sf.name || '').slice(0, 40) || undefined, w: img.width, h: img.height, spots: spots, overlays: [], savedAt: Date.now() };
+          if (sfAuto.key) sfObj.key = sfAuto.key;
           myFrames.push(sfObj);
           if (fresh) { activeFrameId = sf.id; setupLayout = 'myframe'; layoutPicked = true; if (chooseIds.indexOf(sf.id) < 0) chooseIds.push(sf.id); }
           framesChanged(fresh ? { layout: 'myframe' } : {});
@@ -98568,21 +99132,59 @@ function fxWavUrl(kind) {
           if (a < 60) cls[i] = 1;
           else if (slotPixel(r, g, b, a, key)) cls[i] = 2;
         }
-        var seen = new Uint8Array(n), q = new Int32Array(n), spots = [];
+        var q = new Int32Array(n), spots = [], rej = null;
+        scan(cls, true);
+        // A window that touches thin white/colour strips of the background (a stripe, a ray, a gap between two
+        // windows) joins them into one blob and is thrown out. Cut the thin parts off (a morphological opening)
+        // for the blobs that were thrown out, and look at what is left.
+        if (rej) scan(openMask(), false);
+        return refineSpots(img, sortSpots(spots).slice(0, MAX_SPOTS), key);
+        function openMask() {
+          var out = new Uint8Array(n), R = Math.max(3, Math.round(Math.min(w, h) * 0.025)), kk, i;
+          for (kk = 1; kk <= 2; kk++) {
+            var m = new Uint8Array(n), any = false;
+            for (i = 0; i < n; i++) if (cls[i] === kk && rej[i]) { m[i] = 1; any = true; }
+            if (!any) continue;
+            var opened = boxMorph(boxMorph(m, R, true), R, false);
+            for (i = 0; i < n; i++) if (opened[i]) out[i] = kk;
+          }
+          return out;
+        }
+        // Square erosion (keep a pixel when its whole window is set) or dilation (when any of it is), from an integral image.
+        function boxMorph(m, R, erode) {
+          var W1 = w + 1, I = new Int32Array(W1 * (h + 1)), out = new Uint8Array(n), x, y, row;
+          for (y = 0; y < h; y++) { row = 0; for (x = 0; x < w; x++) { row += m[y * w + x]; I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + row; } }
+          for (y = 0; y < h; y++) {
+            var y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+            for (x = 0; x < w; x++) {
+              var x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
+              var c = I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0];   // outside the picture counts as set when eroding
+              out[y * w + x] = erode ? (c === (x1 - x0) * (y1 - y0) ? 1 : 0) : (c > 0 ? 1 : 0);
+            }
+          }
+          return out;
+        }
+        function scan(cl, mark) {
+        var seen = new Uint8Array(n);
         for (var s = 0; s < n; s++) {
-          if (!cls[s] || seen[s]) continue;
-          var k = cls[s], head = 0, tail = 0, minX = w, minY = h, maxX = 0, maxY = 0, cnt = 0, edge = false;
+          if (!cl[s] || seen[s]) continue;
+          var k = cl[s], head = 0, tail = 0, minX = w, minY = h, maxX = 0, maxY = 0, cnt = 0, edge = false;
           q[tail++] = s; seen[s] = 1;
           while (head < tail) {
             var p = q[head++], px = p % w, py = (p - px) / w;
             cnt++;
             if (px < minX) minX = px; if (px > maxX) maxX = px; if (py < minY) minY = py; if (py > maxY) maxY = py;
             if (px === 0 || py === 0 || px === w - 1 || py === h - 1) edge = true;
-            if (px > 0 && !seen[p - 1] && cls[p - 1] === k) { seen[p - 1] = 1; q[tail++] = p - 1; }
-            if (px < w - 1 && !seen[p + 1] && cls[p + 1] === k) { seen[p + 1] = 1; q[tail++] = p + 1; }
-            if (py > 0 && !seen[p - w] && cls[p - w] === k) { seen[p - w] = 1; q[tail++] = p - w; }
-            if (py < h - 1 && !seen[p + w] && cls[p + w] === k) { seen[p + w] = 1; q[tail++] = p + w; }
+            if (px > 0 && !seen[p - 1] && cl[p - 1] === k) { seen[p - 1] = 1; q[tail++] = p - 1; }
+            if (px < w - 1 && !seen[p + 1] && cl[p + 1] === k) { seen[p + 1] = 1; q[tail++] = p + 1; }
+            if (py > 0 && !seen[p - w] && cl[p - w] === k) { seen[p - w] = 1; q[tail++] = p - w; }
+            if (py < h - 1 && !seen[p + w] && cl[p + w] === k) { seen[p + w] = 1; q[tail++] = p + w; }
           }
+          var throwOut = function () {
+            if (!mark || cnt < n * 0.01) return;
+            if (!rej) rej = new Uint8Array(n);
+            for (var ri = 0; ri < tail; ri++) rej[q[ri]] = 1;
+          };
           var bw = maxX - minX + 1, bh = maxY - minY + 1;
           // A white area split by very faint lines (light grey dividers between
           // borderless boxes) is several photo spots, not one.
@@ -98601,7 +99203,7 @@ function fxWavUrl(kind) {
           // Borderless designs run their photo boxes to the edge, though: keep
           // those when they're a solid rectangle and not most of the image.
           var sides = (minX === 0) + (maxX === w - 1) + (minY === 0) + (maxY === h - 1);
-          if (edge && !(cnt / (bw * bh) >= 0.9 && bw * bh < n * 0.45 && sides <= 3)) continue;
+          if (edge && !(cnt / (bw * bh) >= 0.9 && bw * bh < n * 0.45 && sides <= 3)) { throwOut(); continue; }
           if (bw < w * 0.048 || bh < h * 0.035 || bw * bh < n * 0.004) continue;   // text, specks (still catches 4-shot mini strips)
           var smallSpot = (bw < w * 0.08 || bw * bh < n * 0.008);
           if (smallSpot && cnt / (bw * bh) < 0.80) continue;   // tiny shapes must be crisp rectangles, not text blobs
@@ -98613,15 +99215,27 @@ function fxWavUrl(kind) {
             for (var ry = 0; ry < bh; ry++) { if (rmax[ry] < 0) continue; var yy = ry + minY; pts.push([rmin[ry], yy], [rmax[ry] + 1, yy], [rmin[ry], yy + 1], [rmax[ry] + 1, yy + 1]); }
             tb = minAreaBox(pts);
           }
-          if (tb && Math.abs(tb.a) >= 0.8 && cnt / (tb.w * tb.h) >= 0.8) {
+          // A sticker laid over a corner nibbles the window and can make a straight box look slightly turned.
+          // Only call it tilted when the turned box really explains the shape better than the straight one.
+          var tbFill = tb ? cnt / (tb.w * tb.h) : 0, bbFill = cnt / (bw * bh);
+          if (tb && Math.abs(tb.a) >= 0.8 && tbFill >= 0.8 && (Math.abs(tb.a) >= 6 || tbFill - bbFill >= 0.02)) {
             var sw = tb.w / w, sh = tb.h / h;
             spots.push({ x: tb.cx / w - sw / 2, y: tb.cy / h - sh / 2, w: sw, h: sh, a: Math.round(tb.a * 10) / 10, _exact: true });
             continue;
           }
-          if (cnt / (bw * bh) < 0.7) continue;                  // not box-shaped
-          spots.push({ x: minX / w, y: minY / h, w: bw / w, h: bh / h });
+          if (cnt / (bw * bh) < 0.7) { throwOut(); continue; }  // not box-shaped
+          // Trim thin tails (a stripe running off the window to the picture's edge) off the box: a side only counts
+          // while at least half of its row/column belongs to the window. Corners nibbled by stickers stay inside.
+          var colCnt = new Int32Array(bw), rowCnt = new Int32Array(bh), tx0 = 0, tx1 = bw - 1, ty0 = 0, ty1 = bh - 1, ti;
+          for (ti = 0; ti < tail; ti++) { var tp = q[ti], tpx = tp % w; colCnt[tpx - minX]++; }
+          while (tx0 < tx1 && colCnt[tx0] < bh * 0.5) tx0++;
+          while (tx1 > tx0 && colCnt[tx1] < bh * 0.5) tx1--;
+          for (ti = 0; ti < tail; ti++) { var tq = q[ti], tqx = tq % w - minX; if (tqx >= tx0 && tqx <= tx1) rowCnt[(tq - tq % w) / w - minY]++; }
+          while (ty0 < ty1 && rowCnt[ty0] < (tx1 - tx0 + 1) * 0.5) ty0++;
+          while (ty1 > ty0 && rowCnt[ty1] < (tx1 - tx0 + 1) * 0.5) ty1--;
+          spots.push({ x: (minX + tx0) / w, y: (minY + ty0) / h, w: (tx1 - tx0 + 1) / w, h: (ty1 - ty0 + 1) / h });
         }
-        return refineSpots(img, sortSpots(spots).slice(0, MAX_SPOTS), key);
+        }
         // Finds rows/columns of faint grey (not pure white) running across the
         // area and cuts it into the cells between them, keeping pure-white cells.
         function splitFaint(x0, y0, x1, y1) {
@@ -98652,6 +99266,123 @@ function fxWavUrl(kind) {
           });
           return cellsOut;
         }
+      }
+      // Frames whose photo windows are not white (grey, red, yellow ...): find the flat colours that cover a fair
+      // share of the picture, biggest first. White and see-through are handled by the normal scan.
+      function autoWindowCandidates(img) {
+        var S = 320, sc = Math.min(1, S / Math.max(img.width, img.height));
+        var w = Math.max(8, Math.round(img.width * sc)), h = Math.max(8, Math.round(img.height * sc));
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+        var d = x.getImageData(0, 0, w, h).data, N = 16, B = N * N * N;
+        var cnt = new Float64Array(B), sr = new Float64Array(B), sg = new Float64Array(B), sb = new Float64Array(B), i;
+        for (i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 200) continue;
+          var r = d[i], g = d[i + 1], b = d[i + 2], mn = Math.min(r, g, b), mx = Math.max(r, g, b);
+          if (mn > 228 && mx - mn < 24) continue;                 // white: the normal scan covers it
+          var bin = ((r >> 4) * N + (g >> 4)) * N + (b >> 4);
+          cnt[bin]++; sr[bin] += r; sg[bin] += g; sb[bin] += b;
+        }
+        // Noisy fills (JPEG) spread over neighbouring bins: add each bin to its 26 neighbours before comparing.
+        var sm = new Float64Array(B), smr = new Float64Array(B), smg = new Float64Array(B), smb = new Float64Array(B);
+        var bi, gi, ri, dr, dg, db;
+        for (ri = 0; ri < N; ri++) for (gi = 0; gi < N; gi++) for (bi = 0; bi < N; bi++) {
+          var at = (ri * N + gi) * N + bi;
+          for (dr = -1; dr <= 1; dr++) for (dg = -1; dg <= 1; dg++) for (db = -1; db <= 1; db++) {
+            var r2 = ri + dr, g2 = gi + dg, b2 = bi + db;
+            if (r2 < 0 || g2 < 0 || b2 < 0 || r2 >= N || g2 >= N || b2 >= N) continue;
+            var nb = (r2 * N + g2) * N + b2;
+            sm[at] += cnt[nb]; smr[at] += sr[nb]; smg[at] += sg[nb]; smb[at] += sb[nb];
+          }
+        }
+        var list = [];
+        for (ri = 0; ri < N; ri++) for (gi = 0; gi < N; gi++) for (bi = 0; bi < N; bi++) {
+          var a0 = (ri * N + gi) * N + bi;
+          if (!cnt[a0] || sm[a0] < w * h * 0.01) continue;
+          list.push({ n: cnt[a0], c: [Math.round(smr[a0] / sm[a0]), Math.round(smg[a0] / sm[a0]), Math.round(smb[a0] / sm[a0])] });
+        }
+        list.sort(function (p, q) { return q.n - p.n; });
+        var out = [];
+        list.forEach(function (cd) {
+          if (out.length >= 5) return;
+          if (out.some(function (o) { return keyDist(cd.c[0], cd.c[1], cd.c[2], { c: o.c }) < 30; })) return;
+          out.push(cd);
+        });
+        return out;
+      }
+      // A window colour also shows up in pictures, sparkles and lettering. A real photo window is (nearly) all that
+      // colour inside its box, rounded corners and a sticker on one corner included, so drop boxes that are not.
+      function keepSolidWindows(img, spots, key) {
+        try {
+          var sc = Math.min(1, 500 / Math.max(img.width, img.height));
+          var w = Math.max(8, Math.round(img.width * sc)), h = Math.max(8, Math.round(img.height * sc));
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+          var d = x.getImageData(0, 0, w, h).data;
+          return spots.filter(function (sp) {
+            if (sp.a) return true;                               // a turned box: its straight outline is no test
+            var x0 = Math.max(0, Math.floor(sp.x * w)), x1 = Math.min(w, Math.ceil((sp.x + sp.w) * w));
+            var y0 = Math.max(0, Math.floor(sp.y * h)), y1 = Math.min(h, Math.ceil((sp.y + sp.h) * h)), t = 0, k = 0;
+            for (var yy = y0; yy < y1; yy++) for (var xx = x0; xx < x1; xx++) { var i = (yy * w + xx) * 4; t++; if (slotPixel(d[i], d[i + 1], d[i + 2], d[i + 3], key)) k++; }
+            return t > 0 && k / t >= 0.85;
+          });
+        } catch (e) { return spots; }
+      }
+      // Corner radius of each straight photo window, in pixels of the picture (0 = square corners). From each corner
+      // of the box, walk the diagonal inward to the first window pixel: a round corner of radius r meets the diagonal
+      // 0.2929 r in from each side. A sticker over a corner only pushes that corner's reading up, so the smallest of
+      // the four corners is used.
+      function measureCornerRadii(img, spots, key) {
+        var out = spots.map(function () { return 0; });
+        try {
+          var sc = Math.min(1, 1600 / Math.max(img.width, img.height));
+          var w = Math.max(8, Math.round(img.width * sc)), h = Math.max(8, Math.round(img.height * sc));
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+          var d = x.getImageData(0, 0, w, h).data;
+          var open = function (px, py) {
+            if (px < 0 || py < 0 || px >= w || py >= h) return false;
+            var i = (py * w + px) * 4;
+            return slotPixel(d[i], d[i + 1], d[i + 2], d[i + 3], key);
+          };
+          spots.forEach(function (sp, si) {
+            if (sp.a) return;                                    // a turned box: its corners are not on the straight box
+            var x0 = Math.round(sp.x * w), y0 = Math.round(sp.y * h), x1 = Math.round((sp.x + sp.w) * w) - 1, y1 = Math.round((sp.y + sp.h) * h) - 1;
+            var lim = Math.floor(Math.min(x1 - x0, y1 - y0) / 2), best = Infinity;
+            [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]].forEach(function (cn) {
+              // Walk back out from inside the window: the corner starts where the window pixels stop (an outline or
+              // white paper beyond a round corner is not the window).
+              var k = lim;
+              if (k < 2 || !open(cn[0] + cn[2] * k, cn[1] + cn[3] * k)) return;   // covered by a sticker: no reading
+              while (k > 0 && open(cn[0] + cn[2] * (k - 1), cn[1] + cn[3] * (k - 1))) k--;
+              best = Math.min(best, k);
+            });
+            if (!isFinite(best)) return;
+            var r = best / 0.2929 / sc;
+            out[si] = r < Math.max(img.width, img.height) * 0.004 ? 0 : Math.round(r);   // under ~0.4% of the picture: square
+          });
+        } catch (e) { }
+        return out;
+      }
+      function spotsAreaSum(list) { var a = 0; list.forEach(function (s) { a += s.w * s.h; }); return a; }
+      // The normal scan (white / see-through) first. When it finds little, try the flat colours of the design as the
+      // window colour and keep the one that makes the most photo window area. Returns { spots, key } (key null = white).
+      function detectSpotsAuto(img) {
+        var white = detectSpots(img), wArea = spotsAreaSum(white);
+        if (wArea >= 0.15) return { spots: white, key: null };
+        var best = null;
+        try {
+          autoWindowCandidates(img).forEach(function (cd) {
+            var key = { c: cd.c, t: 26 }, s = keepSolidWindows(img, detectSpots(img, key), key), a = spotsAreaSum(s);
+            // a flat patch far smaller than the real windows (a sparkle, a label) is not a photo window
+            var big = 0; s.forEach(function (sp) { big = Math.max(big, sp.w * sp.h); });
+            s = s.filter(function (sp) { return sp.w * sp.h >= big * 0.12; }); a = spotsAreaSum(s);
+            if (!s.length || (s.length === 1 && a > 0.75)) return;   // one huge area is the background, not a window
+            if (!best || a > best.area) best = { spots: s, key: key, area: a };
+          });
+        } catch (e) { best = null; }
+        if (best && best.area >= 0.04 && best.area > wArea * 1.5) return { spots: best.spots, key: best.key };
+        return { spots: white, key: null };
       }
       // The scan runs on a small copy, so snap each box's edges to the real
       // white/see-through edge at full size (no white hairlines around photos).
@@ -100082,13 +100813,17 @@ function fxWavUrl(kind) {
       });
       document.getElementById('spotRedetect').addEventListener('click', function () {
         var f = spotEdit && frameById(spotEdit.f), img = f && assetImg(f.id); if (!img) return;
-        var s = detectSpots(img, f.key);
+        var autoKey = null, s;
+        if (f.key) s = detectSpots(img, f.key);
+        else { var au = detectSpotsAuto(img); s = au.spots; autoKey = au.key; }
         if (!s.length) { showToast(f.key ? 'No areas of the picked colour found. Raise \u201cMatch\u201d, or pick the colour again.' : 'No white or see-through boxes found in this frame. Tap \u201cPick window colour\u201d, then tap a photo window.'); return; }
         f.spots = s; delete f.sections; spotEdit.sel = -1; spotEdit.sec = -1;
+        if (autoKey) { f.key = autoKey; f.color = frameHasColour(img, f.key); }
         framesChanged({ layout: 'myframe', spotOnly: true });
+        if (autoKey && typeof refreshKeyUI === 'function') refreshKeyUI();
         var turned = s.filter(function (p) { return p.a; }).length;
         var rotCnt = s.filter(function (p) { return p.r; }).length;
-        showToast('Found ' + s.length + ' photo spot' + (s.length === 1 ? '' : 's') + (rotCnt ? ' (' + rotCnt + ' rotated)' : '') + (turned ? ' (' + turned + ' tilted)' : '') + '.', 4000);
+        showToast('Found ' + s.length + ' photo spot' + (s.length === 1 ? '' : 's') + (autoKey ? ' by their colour' : '') + (rotCnt ? ' (' + rotCnt + ' rotated)' : '') + (turned ? ' (' + turned + ' tilted)' : '') + '.', 4000);
       });
       document.getElementById('spotDone').addEventListener('click', function () {
         spotEdit = null; refreshFrameUI(); renderSetupPreview();
@@ -101363,7 +102098,7 @@ function fxWavUrl(kind) {
           try {
             var url = await readImageFile(files[i], LOCALSHARE ? 3600 : 2400);
             var img = await loadImageUrl(url);
-            var spots = detectSpots(img), needPick = false;
+            var auto = detectSpotsAuto(img), spots = auto.spots, needPick = false;   // white, see-through, or a window colour found by itself
             // One see-through middle covering most of the image is a border overlay, not a photo frame.
             if (spots.length === 1 && spots[0].w * spots[0].h > 0.75) spots = [];
             // No white or see-through windows, and nothing see-through at all: a frame
@@ -101376,10 +102111,11 @@ function fxWavUrl(kind) {
               var isTallReceipt = (img.height / img.width >= 2.2);
               var autoTier = isTallReceipt || /thermal|receipt|b&w|bw/i.test(initName) ? 'receipt' : 'all';
               // Has this frame got colour? (Frames with coloured photo windows are checked once the window colour is picked.)
-              var hasCol = needPick ? undefined : frameHasColour(img);
+              var hasCol = needPick ? undefined : frameHasColour(img, auto.key);
               if (hasCol && tierSplitOn()) autoTier = 'photo';          // B&W / colour separated: a colour frame is never tagged thermal
               delete frameTomb[id];
               var newFrame = { id: id, name: initName, w: img.width, h: img.height, spots: spots, tier: autoTier, color: hasCol, overlays: [], savedAt: Date.now() };
+              if (auto.key && !needPick && spots === auto.spots) newFrame.key = auto.key;
               myFrames.push(newFrame);
               added.push(newFrame);
               if (needPick) added[added.length - 1]._pick = true;
@@ -102884,6 +103620,14 @@ function fxWavUrl(kind) {
       });
       document.addEventListener('click', function (e) { if (!setupMenu.hidden && !setupMenu.contains(e.target)) setupMenu.hidden = true; });
       setupMenu.addEventListener('click', function (e) {
+        var gb = e.target && e.target.closest ? e.target.closest('#menuGuestBridge') : null;
+        if (gb) {
+          e.stopPropagation();
+          setupMenu.hidden = true;
+          var openGb = typeof window.pbGuestBridgeOpener === 'function' ? window.pbGuestBridgeOpener() : null;
+          if (openGb) { try { openGb(); } catch (err) { } }
+          return;
+        }
         var ps = e.target && e.target.closest ? e.target.closest('#menuPrintStation') : null;
         if (ps) {
           e.stopPropagation();
@@ -104737,6 +105481,8 @@ function fxWavUrl(kind) {
         cameraSelect: 'Switch between connected webcams, HDMI capture cards, and USB Canon/Nikon/Sony cameras before starting.',
         shotTimingSel: 'Auto aligns shutter timing with camera preview delay. Choose an earlier offset if guests move slightly before capture.',
         mirrorToggle: 'When On, guests see themselves mirrored like a bathroom mirror while saved/printed photos keep natural framing.',
+        liveBrightSel: 'Brightens only the on-screen live picture (for flash or studio-light setups where the preview looks dark). Photos and prints are not changed.',
+        liveBrightAutoToggle: 'Automatically brightens the on-screen live picture when it is dark. Live preview only: photos, prints and GIFs are not changed.',
         guestPickToggle: 'Lets guests choose between the ticked layouts (or all layouts when Tick all layouts is clicked) before their session.',
         afterPrintFirstToggle: 'Holds the download QR code until automatic printing finishes — useful when prints should finish before guests walk away.',
         allowRetakeToggle: 'Allows guests to tap a shot during review and retake it before printing/saving.',

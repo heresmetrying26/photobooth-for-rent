@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Event Photo Sorter — photobooth4u</title>
+  <style>
+    :root {
+      --paper: #F5F1EA; --card: #FFFFFF; --ink: #1C1A1E; --muted: #6B666C; --line: #E2DACD; --soft: #EFE9DF;
+      --red: #C93D27; --red-dark: #A9301D; --green: #1E7E4C; --green-bg: #E7F6EE; --amber: #B25D09; --amber-bg: #FEF3E2;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; min-height: 100vh; }
+    button, input, select { font: inherit; }
+    .app { max-width: 1100px; margin: 0 auto; padding: 20px 20px 44px; }
+    .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .mark { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 26px; height: 26px; flex: none; }
+    .mark i { background: var(--ink); border-radius: 4px; display: block; }
+    .mark i:nth-child(2) { background: var(--red); }
+    .brand h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--green-bg); color: var(--green); border: 1px solid #B9E5CC; }
+
+    .dropzone { background: var(--card); border: 2px dashed #CBBFAD; border-radius: var(--radius); padding: 28px 20px; text-align: center; transition: border-color .15s, background .15s; margin-bottom: 16px; }
+    .dropzone.over { border-color: var(--red); background: #FFF8F6; }
+    .dropzone h2 { margin: 0 0 6px; font-size: 18px; font-weight: 800; }
+    .dropzone p { margin: 0 0 14px; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font-size: 14px; font-weight: 700; cursor: pointer; }
+    .btn:hover:not(:disabled) { border-color: var(--ink); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn.primary:hover:not(:disabled) { background: var(--red-dark); border-color: var(--red-dark); }
+    .btn.warn { background: var(--amber-bg); border-color: #F0C98E; color: var(--amber); }
+
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 16px; }
+    .panel h3 { margin: 0 0 4px; font-size: 15px; font-weight: 800; }
+    .panel .sub { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+    .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+    .cat { border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 13px; background: #FCFAF6; }
+    .cat.off { opacity: .5; }
+    .cat label { display: flex; align-items: center; gap: 9px; cursor: pointer; font-weight: 800; font-size: 15px; }
+    .cat .n { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin-top: 4px; }
+    .cat .meta { font-size: 12.5px; color: var(--muted); }
+    .cat .why { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+    .cat details { margin-top: 8px; font-size: 12px; }
+    .cat details summary { cursor: pointer; color: var(--muted); font-weight: 700; }
+    .cat ul { margin: 6px 0 0; padding-left: 16px; max-height: 150px; overflow: auto; color: var(--ink); }
+    .opts { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; }
+    .opts label { display: flex; gap: 9px; align-items: flex-start; cursor: pointer; line-height: 1.4; }
+    .opts small { color: var(--muted); display: block; }
+    .note { padding: 10px 13px; border-radius: 10px; font-size: 13px; line-height: 1.5; margin-top: 10px; }
+    .note.warn { background: var(--amber-bg); color: var(--amber); }
+    .note.ok { background: var(--green-bg); color: var(--green); }
+    progress { width: 100%; height: 12px; accent-color: var(--red); }
+    .status { font-size: 13.5px; margin: 8px 0 0; color: var(--muted); }
+    #log { font: 12px/1.5 ui-monospace, Consolas, monospace; max-height: 170px; overflow: auto; background: #FCFAF6; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-top: 10px; white-space: pre-wrap; }
+    footer { font-size: 12px; color: var(--muted); text-align: center; margin-top: 22px; }
+    footer a { color: var(--red); }
+    ol.steps { margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.7; color: var(--ink); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="brand">
+      <div class="mark"><i></i><i></i><i></i><i></i></div>
+      <div>
+        <h1>Event Photo Sorter</h1>
+        <p>Splits a flat Google Drive event folder into Prints, Solo Shots, GIFs, 360 Videos and Masters.</p>
+      </div>
+    </div>
+    <span class="badge">Runs in your browser · nothing is uploaded</span>
+  </div>
+
+  <div class="panel" id="howto">
+    <h3>How to use</h3>
+    <ol class="steps">
+      <li>On Google Drive, right-click the event folder → <b>Download</b>. Drive gives you one or more <b>.zip</b> files. (Or use the Drive for desktop copy of the folder.)</li>
+      <li>Drop the zip files (or the folder) below, or use the buttons.</li>
+      <li>Check the counts, then <b>Save sorted folders</b> (recommended) or <b>Download sorted ZIPs</b>.</li>
+      <li>Optional: drag the sorted sub-folders back into the event folder on Drive.</li>
+    </ol>
+  </div>
+
+  <div class="dropzone" id="drop">
+    <h2>Drop the event's ZIP files or folder here</h2>
+    <p>Your original files are never changed unless you pick “Sort inside this folder”.<br>
+       Chrome or Edge on a laptop is recommended (it can save straight into folders).</p>
+    <div class="btn-row">
+      <button class="btn primary" id="pickFolder" type="button">Choose Folder</button>
+      <button class="btn" id="pickZip" type="button">Choose ZIP files</button>
+      <button class="btn" id="clearAll" type="button" hidden>Start over</button>
+    </div>
+    <input id="zipInput" type="file" accept=".zip,application/zip" multiple hidden>
+    <input id="dirInput" type="file" webkitdirectory multiple hidden>
+  </div>
+
+  <div class="panel" id="scanPanel" hidden>
+    <h3 id="scanTitle">Reading…</h3>
+    <progress id="scanBar" max="100" value="0" hidden></progress>
+    <p class="status" id="scanStatus"></p>
+  </div>
+
+  <div class="panel" id="resultPanel" hidden>
+    <h3>Sorted preview</h3>
+    <p class="sub" id="resultSub"></p>
+    <div class="cats" id="cats"></div>
+    <div class="note warn" id="warnBox" hidden></div>
+  </div>
+
+  <div class="panel" id="optPanel" hidden>
+    <h3>Options</h3>
+    <div class="opts">
+      <label><input type="checkbox" id="optDup" checked><span>Skip exact duplicates<small>Same file name and size found twice (for example in two zip parts) is only kept once.</small></span></label>
+      <label><input type="checkbox" id="optSession"><span>Also split each type by guest session<small>Adds a sub-folder per session number, e.g. Solo Shots/Session 12/. Off by default.</small></span></label>
+    </div>
+  </div>
+
+  <div class="panel" id="savePanel" hidden>
+    <h3>Save the sorted result</h3>
+    <p class="sub" id="saveSub"></p>
+    <div class="btn-row" style="justify-content:flex-start">
+      <button class="btn primary" id="saveFolder" type="button">Save sorted folders…</button>
+      <button class="btn" id="saveZip" type="button">Download sorted ZIPs</button>
+      <button class="btn warn" id="moveInPlace" type="button" hidden>Sort inside this folder (moves files)</button>
+      <button class="btn" id="cancelBtn" type="button" hidden>Stop</button>
+    </div>
+    <progress id="saveBar" max="100" value="0" hidden style="margin-top:12px"></progress>
+    <p class="status" id="saveStatus"></p>
+    <div id="log" hidden></div>
+  </div>
+
+  <footer>photobooth4u · Event Photo Sorter · uses the same file-name rules as the booth · <a href="/extract-solos/">Solo Extractor →</a> · <a href="/event-audit/">Event Audit →</a></footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------- file-name rules
+  // Mirrors categoryOf() in desktop/lib/photos.mjs and fileCategory() in the booth, plus Masters.
+  var CATS = [
+    { id: 'Prints',     why: 'Finished template photos and strips (everything that is not one of the types below).' },
+    { id: 'Solo Shots', why: 'Single photos named …_solo_1, …_solo_2 and so on.' },
+    { id: 'GIFs',       why: 'Animated GIFs.' },
+    { id: '360 Videos', why: '360 videos and guestbook video messages (mp4, mov, webm).' },
+    { id: 'Masters',    why: 'Lossless PNG copies named …_master.png (for the operator only).' }
+  ];
+  var MEDIA_RE = /\.(png|jpe?g|webp|gif|heic|heif|mp4|mov|webm|m4v)$/i;
+  var IGNORE_RE = /^(desktop\.ini|thumbs\.db|\.ds_store)$/i;
+  function categoryOf(name) {
+    var n = String(name || '');
+    if (/_master\.png$/i.test(n)) return 'Masters';
+    if (/\.(mp4|webm|mov|m4v)$/i.test(n) || /^360_|_360\./i.test(n)) return '360 Videos';
+    if (/\.gif$/i.test(n) || /_gif\./i.test(n)) return 'GIFs';
+    if (/_solo_\d+/i.test(n)) return 'Solo Shots';
+    return 'Prints';
+  }
+  // "12_strip_solo_2_cam2.jpg" -> 12 (the booth numbers every guest session). Optional file prefix like "ABC-".
+  function sessionOf(name) {
+    var m = String(name || '').match(/(?:^|[^0-9])(\d{1,5})_(?=[A-Za-z]|360)/);
+    return m ? parseInt(m[1], 10) : null;
+  }
+  function cleanSeg(s) { return String(s).replace(/[\\/:*?"<>|]/g, '_').trim() || '_'; }
+
+  // ---------------------------------------------------------------- tiny helpers
+  var $ = function (id) { return document.getElementById(id); };
+  function fmtSize(n) {
+    if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB';
+    if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB';
+    if (n >= 1024) return Math.round(n / 1024) + ' KB';
+    return n + ' B';
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
+  function logLine(t) { var l = $('log'); l.hidden = false; l.textContent += t + '\n'; l.scrollTop = l.scrollHeight; }
+
+  // ---------------------------------------------------------------- ZIP reading (stored + deflate, zip64 aware)
+  var CRC_TABLE = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crcUpdate(c, u8) { for (var i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 255] ^ (c >>> 8); return c; }
+  async function crcOfBlob(blob) {
+    var reader = blob.stream().getReader(), c = 0xFFFFFFFF;
+    for (;;) { var r = await reader.read(); if (r.done) break; c = crcUpdate(c, r.value); }
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  async function readZip(file) {
+    var size = file.size;
+    if (size < 22) throw new Error('not a zip file');
+    var tailLen = Math.min(size, 65557 + 22);
+    var tail = new DataView(await file.slice(size - tailLen).arrayBuffer());
+    var e = -1;
+    for (var i = tail.byteLength - 22; i >= 0; i--) { if (tail.getUint32(i, true) === 0x06054b50) { e = i; break; } }
+    if (e < 0) throw new Error('not a zip file (no end record)');
+    var total = tail.getUint16(e + 10, true), cdSize = tail.getUint32(e + 12, true), cdOff = tail.getUint32(e + 16, true);
+    if ((cdOff === 0xFFFFFFFF || total === 0xFFFF || cdSize === 0xFFFFFFFF) && e >= 20 && tail.getUint32(e - 20, true) === 0x07064b50) {
+      var z64off = Number(tail.getBigUint64(e - 20 + 8, true));
+      var z = new DataView(await file.slice(z64off, z64off + 56).arrayBuffer());
+      if (z.getUint32(0, true) === 0x06064b50) { total = Number(z.getBigUint64(32, true)); cdSize = Number(z.getBigUint64(40, true)); cdOff = Number(z.getBigUint64(48, true)); }
+    }
+    var cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+    var dec = new TextDecoder('utf-8'), entries = [], skipped = 0, p = 0;
+    while (p + 46 <= cd.byteLength && cd.getUint32(p, true) === 0x02014b50) {
+      var flags = cd.getUint16(p + 8, true), method = cd.getUint16(p + 10, true), crc = cd.getUint32(p + 16, true);
+      var csize = cd.getUint32(p + 20, true), usize = cd.getUint32(p + 24, true);
+      var nlen = cd.getUint16(p + 28, true), elen = cd.getUint16(p + 30, true), clen = cd.getUint16(p + 32, true), lho = cd.getUint32(p + 42, true);
+      var name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nlen));
+      if (usize === 0xFFFFFFFF || csize === 0xFFFFFFFF || lho === 0xFFFFFFFF) {
+        var x = p + 46 + nlen, xEnd = x + elen;
+        while (x + 4 <= xEnd) {
+          var id = cd.getUint16(x, true), len = cd.getUint16(x + 2, true), q = x + 4;
+          if (id === 1) {
+            if (usize === 0xFFFFFFFF) { usize = Number(cd.getBigUint64(q, true)); q += 8; }
+            if (csize === 0xFFFFFFFF) { csize = Number(cd.getBigUint64(q, true)); q += 8; }
+            if (lho === 0xFFFFFFFF) { lho = Number(cd.getBigUint64(q, true)); q += 8; }
+          }
+          x += 4 + len;
+        }
+      }
+      p += 46 + nlen + elen + clen;
+      if (name.slice(-1) === '/') continue;                  // folder entry
+      if ((flags & 1) || (method !== 0 && method !== 8)) { skipped++; continue; }
+      entries.push({ name: name, file: file, lho: lho, csize: csize, usize: usize, method: method, crc: crc, dataStart: -1 });
+    }
+    return { entries: entries, skipped: skipped };
+  }
+  async function zipDataStart(z) {
+    if (z.dataStart >= 0) return z.dataStart;
+    var h = new DataView(await z.file.slice(z.lho, z.lho + 30).arrayBuffer());
+    z.dataStart = z.lho + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+    return z.dataStart;
+  }
+
+  // ---------------------------------------------------------------- items
+  // item: { name, path, size, cat, session, file | zip, parent (dir handle, in-place only), archive }
+  async function openStream(it) {
+    if (it.zip) {
+      var ds = await zipDataStart(it.zip), blob = it.zip.file.slice(ds, ds + it.zip.csize);
+      return it.zip.method === 0 ? blob.stream() : blob.stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    }
+    return it.file.stream();
+  }
+  async function getBlob(it) {
+    if (it.zip) {
+      var ds = await zipDataStart(it.zip);
+      if (it.zip.method === 0) return it.zip.file.slice(ds, ds + it.zip.csize);
+      return new Response(await openStream(it)).blob();
+    }
+    return it.file;
+  }
+  function makeItem(path, size) {
+    var name = path.split('/').pop();
+    return { name: name, path: path, size: size, cat: categoryOf(name), session: sessionOf(name) };
+  }
+
+  var state = { items: [], others: 0, zipsRead: 0, zipProblems: [], rootHandle: null, busy: false, cancel: false, off: {} };
+
+  function resetState() {
+    state = { items: [], others: 0, zipsRead: 0, zipProblems: [], rootHandle: null, busy: false, cancel: false, off: {} };
+  }
+
+  async function addZip(file, label) {
+    try {
+      var r = await readZip(file);
+      state.zipsRead++;
+      r.entries.forEach(function (z) {
+        var base = z.name.split('/').pop();
+        if (IGNORE_RE.test(base)) return;
+        if (!MEDIA_RE.test(base)) { state.others++; return; }
+        var it = makeItem((label || file.name) + '/' + z.name, z.usize);
+        it.zip = z; it.archive = file.name;
+        state.items.push(it);
+      });
+      if (r.skipped) state.zipProblems.push(file.name + ': ' + r.skipped + ' file(s) could not be read (password-protected or unusual compression).');
+    } catch (err) {
+      state.zipProblems.push(file.name + ': ' + (err && err.message || err));
+    }
+  }
+  async function addPlainFile(file, path, parent) {
+    var base = file.name;
+    if (/\.zip$/i.test(base)) { await addZip(file, path.replace(/\.zip$/i, '')); return; }
+    if (IGNORE_RE.test(base)) return;
+    if (!MEDIA_RE.test(base)) { state.others++; return; }
+    var it = makeItem(path, file.size);
+    it.file = file; it.parent = parent || null;
+    state.items.push(it);
+  }
+
+  var scanCount = 0;
+  function scanStatus(t) { $('scanStatus').textContent = t; }
+  async function walkHandle(dir, prefix, isRoot) {
+    for await (var pair of dir.entries()) {
+      var name = pair[0], h = pair[1];
+      if (h.kind === 'directory') { await walkHandle(h, prefix + name + '/', false); }
+      else {
+        var f = await h.getFile();
+        await addPlainFile(f, prefix + name, dir);
+        if (++scanCount % 40 === 0) { scanStatus(scanCount + ' files read…'); await tick(); }
+      }
+    }
+  }
+  async function walkEntry(entry, prefix) {
+    if (entry.isFile) {
+      var f = await new Promise(function (res, rej) { entry.file(res, rej); });
+      await addPlainFile(f, prefix + entry.name, null);
+      if (++scanCount % 40 === 0) { scanStatus(scanCount + ' files read…'); await tick(); }
+    } else if (entry.isDirectory) {
+      var reader = entry.createReader(), all = [];
+      for (;;) {
+        var batch = await new Promise(function (res, rej) { reader.readEntries(res, rej); });
+        if (!batch.length) break;
+        all = all.concat(Array.prototype.slice.call(batch));
+      }
+      for (var i = 0; i < all.length; i++) await walkEntry(all[i], prefix + entry.name + '/');
+    }
+  }
+
+  function beginScan(title) {
+    $('scanPanel').hidden = false; $('scanTitle').textContent = title; scanStatus('');
+    ['resultPanel', 'optPanel', 'savePanel'].forEach(function (id) { $(id).hidden = true; });
+    scanCount = 0;
+  }
+  async function endScan() {
+    $('scanPanel').hidden = true;
+    $('clearAll').hidden = false;
+    renderResult();
+  }
+
+  async function scanFiles(files) {          // plain File list (zip picker / <input webkitdirectory>)
+    beginScan('Reading files…');
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i], rel = f.webkitRelativePath || f.name;
+      await addPlainFile(f, rel, null);
+      if (i % 40 === 0) { scanStatus((i + 1) + ' of ' + files.length + ' files read…'); await tick(); }
+    }
+    await endScan();
+  }
+  async function scanDirHandle(handle) {
+    beginScan('Reading folder “' + handle.name + '”…');
+    state.rootHandle = handle;
+    await walkHandle(handle, handle.name + '/', true);
+    await endScan();
+  }
+  async function scanDrop(dt) {
+    beginScan('Reading dropped items…');
+    var list = Array.prototype.slice.call(dt.items || []);
+    var handles = [], entries = [], files = [];
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (item.kind !== 'file') continue;
+      if (item.getAsFileSystemHandle) { try { var h = await item.getAsFileSystemHandle(); if (h) { handles.push(h); continue; } } catch (e) { /* fall through */ } }
+      var en = item.webkitGetAsEntry && item.webkitGetAsEntry();
+      if (en) entries.push(en); else { var f = item.getAsFile(); if (f) files.push(f); }
+    }
+    if (!handles.length && !entries.length && !files.length) files = Array.prototype.slice.call(dt.files || []);
+    if (handles.length === 1 && handles[0].kind === 'directory') state.rootHandle = handles[0];
+    for (var a = 0; a < handles.length; a++) {
+      var hd = handles[a];
+      if (hd.kind === 'directory') await walkHandle(hd, hd.name + '/', true);
+      else await addPlainFile(await hd.getFile(), hd.name, null);
+    }
+    for (var b = 0; b < entries.length; b++) await walkEntry(entries[b], '');
+    for (var c = 0; c < files.length; c++) await addPlainFile(files[c], files[c].name, null);
+    await endScan();
+  }
+
+  // ---------------------------------------------------------------- plan (names, duplicates, session folders)
+  function activeItems() { return state.items.filter(function (it) { return !state.off[it.cat]; }); }
+  function relDir(it, bySession) {
+    var d = it.cat;
+    if (bySession) d += '/' + (it.session != null ? 'Session ' + it.session : 'No session number');
+    return d;
+  }
+  function buildPlan(opts) {
+    var seen = {}, plan = [], dupes = 0;
+    activeItems().forEach(function (it) {
+      var dir = relDir(it, opts.bySession);
+      var key = dir + '/' + it.name.toLowerCase(), prior = seen[key] || (seen[key] = []);
+      if (opts.skipDupes && prior.indexOf(it.size) >= 0) { dupes++; return; }
+      var name = it.name;
+      if (prior.length) {
+        var dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+        var n = prior.length + 1; name = stem + ' (' + n + ')' + ext;
+      }
+      prior.push(it.size);
+      plan.push({ item: it, dir: dir, name: name, sorted: isAlreadySorted(it, dir) });
+    });
+    plan.dupes = dupes;
+    return plan;
+  }
+  // File already sits at <root>/<cat>/<name> (or <root>/<cat>/<Session n>/<name>) in the chosen folder.
+  function isAlreadySorted(it, dir) {
+    if (!state.rootHandle || !it.parent) return false;
+    var parts = it.path.split('/');             // [rootName, ...folders, file]
+    return parts.slice(1, -1).join('/') === dir && parts[parts.length - 1] === it.name;
+  }
+  function currentOpts() { return { skipDupes: $('optDup').checked, bySession: $('optSession').checked }; }
+
+  // ---------------------------------------------------------------- preview
+  function renderResult() {
+    var total = state.items.length;
+    $('resultPanel').hidden = false;
+    $('optPanel').hidden = total === 0;
+    $('savePanel').hidden = total === 0;
+    var bytes = 0; state.items.forEach(function (it) { bytes += it.size; });
+    $('resultSub').textContent = total
+      ? total + ' photos and videos found (' + fmtSize(bytes) + ')' + (state.zipsRead ? ' in ' + state.zipsRead + ' zip file' + (state.zipsRead === 1 ? '' : 's') : '') + '. Untick a type to leave it out.'
+      : 'No photos or videos were found in what you picked.';
+    var html = '';
+    CATS.forEach(function (c) {
+      var mine = state.items.filter(function (it) { return it.cat === c.id; });
+      var sz = 0; mine.forEach(function (it) { sz += it.size; });
+      var off = !!state.off[c.id];
+      var names = mine.slice(0, 200).map(function (it) { return '<li>' + esc(it.name) + '</li>'; }).join('');
+      html += '<div class="cat' + (off ? ' off' : '') + '" data-cat="' + esc(c.id) + '">' +
+        '<label><input type="checkbox" data-cat-toggle="' + esc(c.id) + '"' + (off ? '' : ' checked') + (mine.length ? '' : ' disabled') + '> ' + esc(c.id) + '</label>' +
+        '<div class="n" data-count="' + esc(c.id) + '">' + mine.length + '</div><div class="meta">' + fmtSize(sz) + '</div>' +
+        '<div class="why">' + esc(c.why) + '</div>' +
+        (mine.length ? '<details><summary>Show file names</summary><ul>' + names + (mine.length > 200 ? '<li>…and ' + (mine.length - 200) + ' more</li>' : '') + '</ul></details>' : '') +
+        '</div>';
+    });
+    $('cats').innerHTML = html;
+    Array.prototype.forEach.call($('cats').querySelectorAll('[data-cat-toggle]'), function (cb) {
+      cb.addEventListener('change', function () { state.off[cb.getAttribute('data-cat-toggle')] = !cb.checked; renderResult(); });
+    });
+    var warn = [];
+    if (state.others) warn.push(state.others + ' other file(s) (not photos or videos) are left alone.');
+    state.zipProblems.forEach(function (p) { warn.push(p); });
+    var wb = $('warnBox'); wb.hidden = !warn.length; wb.innerHTML = warn.map(esc).join('<br>');
+    updateSaveInfo();
+  }
+  function updateSaveInfo() {
+    var hasFS = typeof window.showDirectoryPicker === 'function';
+    var plan = buildPlan(currentOpts());
+    var sorted = plan.filter(function (p) { return p.sorted; }).length;
+    var text = plan.length + ' file' + (plan.length === 1 ? '' : 's') + ' will be sorted' +
+      (plan.dupes ? ' (' + plan.dupes + ' duplicate' + (plan.dupes === 1 ? '' : 's') + ' skipped)' : '') +
+      (sorted ? ', ' + sorted + ' already in the right folder' : '') + '.';
+    if (!hasFS) text += ' This browser cannot save straight into folders, so use “Download sorted ZIPs” (or open this page in Chrome or Edge).';
+    $('saveSub').textContent = text;
+    $('saveFolder').hidden = !hasFS;
+    $('saveFolder').disabled = state.busy || !plan.length;
+    $('saveZip').disabled = state.busy || !plan.length;
+    $('moveInPlace').hidden = !(hasFS && state.rootHandle);
+    $('moveInPlace').disabled = state.busy || !plan.length;
+  }
+
+  // ---------------------------------------------------------------- saving: folders
+  function setBusy(b) { state.busy = b; $('cancelBtn').hidden = !b; updateSaveInfo(); }
+  function setProgress(done, total, text) {
+    var bar = $('saveBar'); bar.hidden = false; bar.max = Math.max(1, total); bar.value = done;
+    $('saveStatus').textContent = text || '';
+  }
+  async function getDir(root, relPath) {
+    var d = root, parts = relPath.split('/');
+    for (var i = 0; i < parts.length; i++) d = await d.getDirectoryHandle(cleanSeg(parts[i]), { create: true });
+    return d;
+  }
+  async function fileSizeIn(dir, name) {
+    try { var fh = await dir.getFileHandle(name); return (await fh.getFile()).size; } catch (e) { return -1; }
+  }
+  async function writeFileTo(dir, name, it) {
+    var fh = await dir.getFileHandle(name, { create: true });
+    var w = await fh.createWritable();
+    await (await openStream(it)).pipeTo(w);
+    return (await fh.getFile()).size;
+  }
+  async function runSaveFolder(root, plan, move) {
+    var done = 0, copied = 0, skipped = 0, moved = 0, failed = 0, total = plan.length, dirCache = {};
+    $('log').textContent = ''; $('log').hidden = false;
+    setBusy(true); state.cancel = false;
+    try {
+      for (var i = 0; i < plan.length; i++) {
+        if (state.cancel) { logLine('Stopped by you.'); break; }
+        var p = plan[i], it = p.item;
+        setProgress(i, total, 'Saving ' + (i + 1) + ' of ' + total + ': ' + p.dir + '/' + p.name);
+        try {
+          if (move && p.sorted) { skipped++; done++; continue; }
+          var dir = dirCache[p.dir] || (dirCache[p.dir] = await getDir(root, p.dir));
+          var name = p.name, existing = await fileSizeIn(dir, name);
+          if (existing === it.size) { skipped++; logLine('Already there, skipped: ' + p.dir + '/' + name); }
+          else {
+            if (existing >= 0) {                              // different file with the same name: keep both
+              var dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '', n = 2;
+              while (await fileSizeIn(dir, stem + ' (' + n + ')' + ext) >= 0) n++;
+              name = stem + ' (' + n + ')' + ext;
+            }
+            var wrote = await writeFileTo(dir, name, it);
+            if (wrote !== it.size) throw new Error('size mismatch after saving (' + wrote + ' vs ' + it.size + ')');
+            copied++;
+          }
+          if (move && it.parent && !it.zip) {                 // only after the copy is verified
+            await it.parent.removeEntry(it.name);
+            moved++;
+          }
+        } catch (err) {
+          failed++; logLine('Problem with ' + p.name + ': ' + (err && err.message || err));
+        }
+        done++;
+        if (i % 10 === 0) await tick();
+      }
+      setProgress(done, total, (state.cancel ? 'Stopped. ' : 'Done. ') + copied + ' saved' + (moved ? ', ' + moved + ' moved' : '') + (skipped ? ', ' + skipped + ' already in place' : '') + (failed ? ', ' + failed + ' problem(s) (see the log)' : '') + '.');
+    } finally { setBusy(false); }
+  }
+
+  // ---------------------------------------------------------------- saving: zip files
+  var ZIP_LIMIT = 1.2 * 1024 * 1024 * 1024;
+  function dosStamp() {
+    var d = new Date();
+    return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
+  }
+  // entries: [{ name, blob, size, crc }] -> Blob (stored, no compression: photos are already compressed)
+  function buildZip(entries) {
+    var parts = [], central = [], offset = 0, enc = new TextEncoder(), st = dosStamp();
+    entries.forEach(function (e) {
+      var name = enc.encode(e.name), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, st.time, true); h.setUint16(12, st.date, true); h.setUint32(14, e.crc, true);
+      h.setUint32(18, e.size, true); h.setUint32(22, e.size, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(h.buffer, name, e.blob);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, st.time, true); c.setUint16(14, st.date, true); c.setUint32(16, e.crc, true); c.setUint32(20, e.size, true); c.setUint32(24, e.size, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+      central.push(c.buffer, name);
+      offset += 30 + name.length + e.size;
+    });
+    var cdSize = central.reduce(function (n, b) { return n + b.byteLength; }, 0);
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [end.buffer]), { type: 'application/zip' });
+  }
+  function groupBySize(plan) {
+    var groups = [], cur = [], sz = 0;
+    plan.forEach(function (p) {
+      if (cur.length && sz + p.item.size > ZIP_LIMIT) { groups.push(cur); cur = []; sz = 0; }
+      cur.push(p); sz += p.item.size;
+    });
+    if (cur.length) groups.push(cur);
+    return groups;
+  }
+  async function zipEntryFor(p) {
+    var blob = await getBlob(p.item);
+    var crc = p.item.zip ? p.item.zip.crc : await crcOfBlob(blob);
+    return { name: p.dir.split('/').map(cleanSeg).join('/') + '/' + cleanSeg(p.name), blob: blob, size: blob.size, crc: crc };
+  }
+  function saveBlob(blob, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 120000);
+  }
+  async function runSaveZips(plan, deliver) {
+    var groups = groupBySize(plan), made = 0, done = 0;
+    $('log').textContent = ''; $('log').hidden = true;
+    setBusy(true); state.cancel = false;
+    try {
+      for (var g = 0; g < groups.length; g++) {
+        var entries = [];
+        for (var i = 0; i < groups[g].length; i++) {
+          if (state.cancel) break;
+          setProgress(done, plan.length, 'Packing ' + (done + 1) + ' of ' + plan.length + (groups.length > 1 ? ' (zip ' + (g + 1) + ' of ' + groups.length + ')' : '') + '…');
+          entries.push(await zipEntryFor(groups[g][i])); done++;
+          if (i % 10 === 0) await tick();
+        }
+        if (state.cancel) break;
+        var blob = buildZip(entries), name = 'Sorted photos' + (groups.length > 1 ? ' (' + (g + 1) + ' of ' + groups.length + ')' : '') + '.zip';
+        await deliver(blob, name); made++;
+        if (g < groups.length - 1) await new Promise(function (r) { setTimeout(r, 900); });
+      }
+      setProgress(done, plan.length, state.cancel ? 'Stopped.' : 'Done. ' + made + ' zip file' + (made === 1 ? '' : 's') + ' downloaded. Unzip, then drag the sorted folders back into the event folder on Drive.');
+    } finally { setBusy(false); }
+  }
+
+  // ---------------------------------------------------------------- wiring
+  $('pickFolder').addEventListener('click', async function () {
+    if (typeof window.showDirectoryPicker === 'function') {
+      try { resetState(); var h = await window.showDirectoryPicker({ id: 'sorter-in', mode: 'read' }); await scanDirHandle(h); }
+      catch (err) { if (err && err.name !== 'AbortError') { $('scanPanel').hidden = false; $('scanTitle').textContent = 'Could not open the folder'; scanStatus(String(err && err.message || err)); } else { $('scanPanel').hidden = true; } }
+    } else { $('dirInput').click(); }
+  });
+  $('pickZip').addEventListener('click', function () { $('zipInput').click(); });
+  $('zipInput').addEventListener('change', async function (e) { var f = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; if (f.length) { resetState(); await scanFiles(f); } });
+  $('dirInput').addEventListener('change', async function (e) { var f = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; if (f.length) { resetState(); await scanFiles(f); } });
+  $('clearAll').addEventListener('click', function () { resetState(); ['scanPanel', 'resultPanel', 'optPanel', 'savePanel'].forEach(function (id) { $(id).hidden = true; }); $('clearAll').hidden = true; $('saveBar').hidden = true; $('saveStatus').textContent = ''; $('log').hidden = true; });
+  var dz = $('drop');
+  ['dragenter', 'dragover'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.remove('over'); }); });
+  dz.addEventListener('drop', async function (e) { e.preventDefault(); if (state.busy) return; resetState(); await scanDrop(e.dataTransfer); });
+  document.addEventListener('dragover', function (e) { e.preventDefault(); });
+  document.addEventListener('drop', function (e) { if (!dz.contains(e.target)) e.preventDefault(); });
+  $('optDup').addEventListener('change', updateSaveInfo);
+  $('optSession').addEventListener('change', updateSaveInfo);
+  $('cancelBtn').addEventListener('click', function () { state.cancel = true; });
+
+  $('saveFolder').addEventListener('click', async function () {
+    var plan = buildPlan(currentOpts());
+    if (!plan.length) return;
+    try {
+      var root = await window.showDirectoryPicker({ id: 'sorter-out', mode: 'readwrite' });
+      await runSaveFolder(root, plan, false);
+    } catch (err) { if (err && err.name !== 'AbortError') { $('saveStatus').textContent = 'Could not save: ' + (err && err.message || err) + ' Try a different folder (not Documents or Downloads itself).'; } }
+  });
+  $('saveZip').addEventListener('click', async function () {
+    var plan = buildPlan(currentOpts());
+    if (plan.length) await runSaveZips(plan, async function (blob, name) { saveBlob(blob, name); });
+  });
+  $('moveInPlace').addEventListener('click', async function () {
+    var plan = buildPlan(currentOpts());
+    if (!plan.length || !state.rootHandle) return;
+    var movable = plan.filter(function (p) { return p.item.parent && !p.item.zip && !p.sorted; }).length;
+    var ok = window.confirm('Sort inside “' + state.rootHandle.name + '”?\n\n' + movable + ' file(s) will be MOVED into Prints / Solo Shots / GIFs / 360 Videos / Masters sub-folders inside this folder. Files are checked after copying before the old one is removed. Photos from zip files are extracted next to them (the zips stay).\n\nIf this is a Google Drive for desktop folder, Drive will sync the new layout.\n\nContinue?');
+    if (!ok) return;
+    try {
+      var perm = await state.rootHandle.requestPermission({ mode: 'readwrite' });
+      if (perm !== 'granted') { $('saveStatus').textContent = 'Permission to change the folder was not given.'; return; }
+      await runSaveFolder(state.rootHandle, plan, true);
+    } catch (err) { $('saveStatus').textContent = 'Could not sort the folder: ' + (err && err.message || err); }
+  });
+
+  window.__sorter = {
+    categoryOf: categoryOf, sessionOf: sessionOf, readZip: readZip, buildZip: buildZip, crcOfBlob: crcOfBlob,
+    getBlob: getBlob, buildPlan: buildPlan, state: function () { return state; }, reset: resetState,
+    addFiles: async function (files) { resetState(); await scanFiles(files); },
+    scanHandle: async function (h) { resetState(); await scanDirHandle(h); },
+    saveToHandle: function (root, plan, move) { return runSaveFolder(root, plan, move); },
+    zipsFor: async function (plan) { var out = []; var groups = groupBySize(plan); for (var g = 0; g < groups.length; g++) { var es = []; for (var i = 0; i < groups[g].length; i++) es.push(await zipEntryFor(groups[g][i])); out.push(buildZip(es)); } return out; }
+  };
+})();
+</script>
+</body>
+</html>

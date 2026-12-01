@@ -16,6 +16,7 @@
 		100100012CE8000100000007 /* VoiceBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000007 /* VoiceBridge.swift */; };
 		100100012CE8000100000020 /* BtPrinterBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000020 /* BtPrinterBridge.swift */; };
 		100100012CE8000100000021 /* NativeCameraBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000021 /* NativeCameraBridge.swift */; };
+		100100012CE8000100000029 /* GuestBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000029 /* GuestBridgeViewController.swift */; };
 		100100012CE8000100000022 /* SpinArmViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000022 /* SpinArmViewController.swift */; };
 		100100012CE8000100000023 /* EscprLpdPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000023 /* EscprLpdPrint.swift */; };
 		100100012CE8000100000024 /* SpinRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000024 /* SpinRenderer.swift */; };
@@ -56,6 +57,7 @@
 		200100012CE8000100000007 /* VoiceBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceBridge.swift; sourceTree = "<group>"; };
 		200100012CE8000100000020 /* BtPrinterBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BtPrinterBridge.swift; sourceTree = "<group>"; };
 		200100012CE8000100000021 /* NativeCameraBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeCameraBridge.swift; sourceTree = "<group>"; };
+		200100012CE8000100000029 /* GuestBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestBridgeViewController.swift; sourceTree = "<group>"; };
 		200100012CE8000100000022 /* SpinArmViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinArmViewController.swift; sourceTree = "<group>"; };
 		200100012CE8000100000023 /* EscprLpdPrint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EscprLpdPrint.swift; sourceTree = "<group>"; };
 		200100012CE8000100000024 /* SpinRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinRenderer.swift; sourceTree = "<group>"; };
@@ -124,6 +126,7 @@
 				200100012CE8000100000007 /* VoiceBridge.swift */,
 				200100012CE8000100000020 /* BtPrinterBridge.swift */,
 				200100012CE8000100000021 /* NativeCameraBridge.swift */,
+				200100012CE8000100000029 /* GuestBridgeViewController.swift */,
 				200100012CE8000100000022 /* SpinArmViewController.swift */,
 				200100012CE8000100000023 /* EscprLpdPrint.swift */,
 				200100012CE8000100000024 /* SpinRenderer.swift */,
@@ -311,6 +314,7 @@
 				100100012CE8000100000007 /* VoiceBridge.swift in Sources */,
 				100100012CE8000100000020 /* BtPrinterBridge.swift in Sources */,
 				100100012CE8000100000021 /* NativeCameraBridge.swift in Sources */,
+				100100012CE8000100000029 /* GuestBridgeViewController.swift in Sources */,
 				100100012CE8000100000022 /* SpinArmViewController.swift in Sources */,
 				100100012CE8000100000023 /* EscprLpdPrint.swift in Sources */,
 				100100012CE8000100000024 /* SpinRenderer.swift in Sources */,

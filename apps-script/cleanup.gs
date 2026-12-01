@@ -53,15 +53,26 @@ function deleteExpiredFolders() {
   }
 }
 
-// Newest photo directly in the folder (photos in the Bonus folder don't count).
+// Newest photo in the folder or in its sort sub-folders (Prints, Solo Shots, GIFs, 360 Videos, Masters).
+// Photos in the Bonus folder don't count. Sub-folders matter: the upload relay files photos into them,
+// so looking only at the top level would make a busy event look empty and keep it 60 days instead of 7.
 function newestFileDate_(folder) {
   let newest = null;
-  const files = folder.getFiles();
-  while (files.hasNext()) {
-    const f = files.next();
-    if (f.isTrashed()) continue;
-    const d = f.getDateCreated();
-    if (!newest || d > newest) newest = d;
+  const scan = function (dir) {
+    const files = dir.getFiles();
+    while (files.hasNext()) {
+      const f = files.next();
+      if (f.isTrashed()) continue;
+      const d = f.getDateCreated();
+      if (!newest || d > newest) newest = d;
+    }
+  };
+  scan(folder);
+  const subs = folder.getFolders();
+  while (subs.hasNext()) {
+    const sub = subs.next();
+    if (sub.isTrashed() || sub.getName() === BONUS_NAME) continue;
+    scan(sub);
   }
   return newest;
 }

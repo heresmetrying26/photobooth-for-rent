@@ -3033,7 +3033,7 @@ namespace Pb4uCam
                 "ILCE-7RM2", "A7R II", "ILCE-7RM3", "A7R III", "ILCE-7RM3A", "A7R IIIA", "ILCE-7RM4", "A7R IV", "ILCE-7RM4A", "A7R IVA", "ILCE-7RM5", "A7R V",
                 "ILCE-7SM2", "A7S II", "ILCE-7SM3", "A7S III", "ILCE-7C", "A7C", "ILCE-7CM2", "A7C II", "ILCE-7CR", "A7CR",
                 "ILCE-9", "A9", "ILCE-9M2", "A9 II", "ILCE-9M3", "A9 III", "ILCE-1", "A1",
-                "ILCE-6100", "A6100", "ILCE-6400", "A6400", "ILCE-6600", "A6600", "ILCE-6700", "A6700" };
+                "ILCE-6100", "A6100", "ILCE-6300", "A6300", "ILCE-6400", "A6400", "ILCE-6600", "A6600", "ILCE-6700", "A6700" };
             for (int k = 0; k + 1 < map.Length; k += 2) if (key == map[k]) return "Sony " + map[k + 1];
             return "Sony " + (key == "" ? "camera" : key);
         }

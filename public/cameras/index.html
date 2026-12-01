@@ -328,7 +328,7 @@
     .model-guide-route.hdmi { background: #FDF3E2; color: #805619; }
     .model-guide-route.limited { background: #FFF0ED; color: #9B2F20; }
     .model-guide-desc { color: var(--muted); font-size: 13px; line-height: 1.5; }
-    .model-guide-list { display: grid; gap: 4px; margin: 0; padding-left: 20px; color: var(--ink); font-size: 12.5px; line-height: 1.5; }
+    .model-guide-list { display: grid; gap: 4px; margin: 0; padding-left: 22px; color: var(--ink); font-size: 12.5px; line-height: 1.5; list-style: decimal; }
 
     /* ── Webcam list ── */
     .webcam-features {
@@ -1233,25 +1233,59 @@
         if (/^m10$/i.test(model)) return {
           title: 'Canon EOS M10', route: 'HDMI capture card required', tone: 'hdmi',
           description: 'This model’s USB connection is for photo transfer only; use HDMI for a live camera picture.',
-          requirements: ['Connect clean HDMI output to a capture card, then connect the card to the booth computer by USB.', 'Disable HDMI overlays. USB alone will not provide the booth’s live camera feed.', 'Use a supported method to trigger the shutter; a capture card itself does not control it.']
+          requirements: ['Connect the camera’s HDMI output to a capture card, then connect the card to the booth computer by USB.', 'If the camera offers MENU → Shooting settings → HDMI info disp, choose a clean output; otherwise use INFO/DISP to hide overlays.', 'USB alone will not provide the live camera feed. Trigger the shutter with a supported camera-control method; the capture card does not control it.']
         };
         if (/M50|M6 Mark II/i.test(model)) return {
           title: 'Canon EOS ' + model, route: 'USB supported · shutter has limits', tone: 'limited',
           description: 'A capture card is not required for the listed USB connection. Canon restricts remote shutter control on these bodies.',
-          requirements: ['Connect by USB with a data cable and close EOS Utility or photo-import apps.', 'In Roving mode, the camera’s physical shutter still works.', 'A capture card is an alternative for clean HDMI video; it does not remove the remote-shutter restriction.']
+          requirements: ['If a Wi-Fi connection is active, disconnect it before wired USB; Canon notes that Wi-Fi can block USB communication on these models.', 'Connect a data-capable USB cable directly to the computer and use still-photo mode.', 'In Roving mode, the physical shutter works. A capture card can provide HDMI video but does not remove the remote-shutter restriction.']
+        };
+        if (series.includes('eos r')) return {
+          title: 'Canon EOS ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
+          description: 'EOS R bodies use USB for camera control. Choose the computer/remote-control USB app before connecting.',
+          requirements: ['If the camera is connected to Wi-Fi, end that connection first; Canon says a live Wi-Fi connection prevents USB communication.', 'Before plugging in, open MENU → Choose USB connection app → Photo Import/Remote Control. On some bodies this is under Set-up; on others it is under Communication functions.', 'Turn the camera off, connect a data-capable USB cable directly to the computer, then turn it on in still-photo mode.', 'Close any other camera-control app that may already be using the camera.']
+        };
+        if (series.includes('eos dslr')) return {
+          title: 'Canon EOS ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
+          description: 'These EOS DSLRs connect over USB; there is no PC Remote menu on most bodies. Wi-Fi must be disconnected on some models.',
+          requirements: ['If Wi-Fi is on or connected, turn it off before attaching USB. Canon specifically flags several EOS DSLRs where Wi-Fi blocks wired computer communication; menu wording varies by body.', 'Use a data USB cable connected directly to the computer, then turn the camera on in still-photo mode.', 'If the camera asks which computer app to use, choose the computer/EOS Utility connection. Close other camera-control software.', 'Keep a formatted, unlocked memory card inserted. No HDMI capture card is needed for the USB route.']
+        };
+        if (series.includes('eos m')) return {
+          title: 'Canon EOS ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
+          description: 'Use a wired USB connection for the listed EOS M models. Disconnect an active Wi-Fi link first.',
+          requirements: ['If Wi-Fi is active, end the wireless connection before attaching the cable; some EOS M models cannot communicate with a computer over USB while Wi-Fi is enabled.', 'Connect a data-capable USB cable directly to the computer and turn the camera on in still-photo mode.', 'If a Choose USB connection app item appears, select Photo Import/Remote Control. Close other camera apps.', 'No HDMI card is required for supported USB capture; the M10 is the exception and uses the HDMI route.']
         };
         return {
           title: 'Canon EOS ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
-          description: 'The listed EOS R, DSLR, and other supported EOS models use USB for live view and camera capture.',
-          requirements: ['Connect directly by USB with a data cable; turn Wi-Fi/NFC off if enabled and close EOS Utility.', 'On EOS R bodies that show Choose USB connection app, select Photo Import/Remote Control.', 'Use still-photo mode and keep a formatted, unlocked SD card inserted.']
+          description: 'Use a direct USB connection for this listed Canon model. Menu wording varies across camera generations.',
+          requirements: ['Disconnect any active Wi-Fi camera connection before using wired USB.', 'Connect a data-capable USB cable directly to the computer and turn the camera on in still-photo mode.', 'If the camera shows Choose USB connection app, select Photo Import/Remote Control. Keep a formatted, unlocked memory card inserted.']
         };
       }
-      if (card.id === 'card-nikon') return {
-        title: 'Nikon ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
-        description: 'The listed Nikon DSLR and Z-series models connect by USB for live view and remote capture.',
-        requirements: ['Connect directly with a data USB cable. If offered, set USB connection to MTP/PTP.', 'Turn Wi-Fi off and close NX Tether, Nikon Transfer, or other camera-control apps.', 'Use still-photo mode; the booth normally selects JPEG Fine.']
-      };
+      if (card.id === 'card-nikon') {
+        if (series.includes('nikon z')) {
+          let usbMenuStep = 'If your model has a USB setting, select MTP/PTP. Newer Z bodies put this under MENU → Network → USB; menu names and availability depend on model and firmware.';
+          if (/^z5$/i.test(model)) usbMenuStep = 'On Z5 bodies with C firmware 1.40 or later, set MENU → Setup → USB → MTP/PTP. If USB is not listed, keep the existing setting; the menu depends on firmware.';
+          else if (/^z(fc)$/i.test(model)) usbMenuStep = 'On Z fc bodies with C firmware 1.40 or later, set MENU → Setup → USB → MTP/PTP. If USB is not listed, keep the existing setting; the menu depends on firmware.';
+          else if (/^z[67] ii$/i.test(model)) usbMenuStep = 'On Z6 II / Z7 II bodies with C firmware 1.50 or later, set MENU → Setup → USB → MTP/PTP. If USB is not listed, keep the existing setting; the menu depends on firmware.';
+          else if (/^(z5 ii|z5iic|z6 iii|z50 ii|z8|z9|zf|zr)$/i.test(model)) usbMenuStep = 'Set MENU → Network → USB → MTP/PTP before connecting. Do not choose iPhone, USB-LAN, or USB streaming for camera control.';
+          return {
+            title: 'Nikon ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
+            description: 'Use MTP/PTP for wired computer control when that USB menu is available. Disconnect any active wireless link first.',
+            requirements: [usbMenuStep, 'End an active SnapBridge or Wi-Fi connection to a phone/computer before connecting by cable.', 'Connect a data-capable USB cable directly to the computer and turn the camera on in still-photo mode.', 'Close NX Tether, NX Studio, Nikon Transfer, and other camera-control apps before opening the booth.']
+          };
+        }
+        return {
+          title: 'Nikon ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
+          description: 'Most listed Nikon DSLRs do not need a PC Remote menu for USB tethering. Use the USB mode only if your body provides one.',
+          requirements: ['If MENU → Setup → USB is available, choose MTP/PTP (some older bodies label this PTP/MTP). If that item is absent, leave the camera’s USB setting as-is.', 'If the camera is connected to SnapBridge or another device over Wi-Fi, end that wireless connection before using USB.', 'Turn the camera off, connect a data-capable USB cable directly to the computer, then turn it on in still-photo mode.', 'Close Nikon Transfer, NX Studio, NX Tether, and other camera-control apps. The booth normally selects JPEG Fine; no HDMI capture card is needed for the USB route.']
+        };
+      }
       if (card.id === 'card-sony') {
+        if (/^a6400$/i.test(model)) return {
+          title: 'Sony α6400 (ILCE-6400)', route: 'USB PC Remote — no HDMI card', tone: 'usb',
+          description: 'For wired control, turn off smartphone control and set USB Connection to PC Remote before connecting.',
+          requirements: ['Before plugging in: MENU → Image (Network) → Ctrl w/ Smartphone → Ctrl w/ Smartphone → Off.', 'Then set MENU → Image (Setup) → USB Connection → PC Remote.', 'Now connect the USB data cable directly to the computer. If it was already plugged in, unplug and reconnect it after changing the settings.', 'No HDMI capture card is needed for wired PC Remote control. Use HDMI capture only if you want a separate video-input route.']
+        };
         if (series.includes('external transfer')) return {
           title: 'Sony ' + model, route: 'USB photo transfer · HDMI optional for live view', tone: 'limited',
           description: 'This group transfers captured still photos over USB. A capture card is not needed for photo delivery.',
@@ -1304,7 +1338,7 @@
       const description = document.createElement('p');
       description.className = 'model-guide-desc';
       description.textContent = guide.description;
-      const list = document.createElement('ul');
+      const list = document.createElement('ol');
       list.className = 'model-guide-list';
       guide.requirements.forEach(text => {
         const li = document.createElement('li');

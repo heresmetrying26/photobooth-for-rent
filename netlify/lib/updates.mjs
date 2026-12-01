@@ -381,9 +381,8 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-01', title: 'Desktop 1.1.137, Print Helper 1.1.33, Android 1.2.50, iPad & iPhone 1.1.60 & Website: iPad guest screen, Photoman printer settings & smarter frames', for: ['website', 'app', 'android', 'ipad', 'helper'], app: '1.1.137', android: '1.2.50', ipad: '1.1.60', helper: '1.1.33',
+    date: '2026-12-01', title: 'Desktop 1.1.137 & Website: Photoman printer settings, smarter frame photo spots & online upload fixes', for: ['website', 'app'], app: '1.1.137',
     items: [
-      '📱 The iPad can now be the guest screen and camera for your laptop booth over Wi-Fi.',
       '🖨️ Photoman Prints tab: a new Printer settings section lets you change print quality, paper type, borderless, edges and colour correction without going back to the main booth. What you set there is used by the booth too. Print quality and paper type show up when the Print Helper is on, the same as in Setup.',
       '🖼️ Uploaded frames now find their photo spots on their own, even when the windows are grey, red, yellow or another colour (not only white). Rounded corners and stickers that sit over the windows are handled too.',
       '📸 Photoman: a Canva or PNG template with white or coloured photo windows now sets up its photo spots, rounded corners and see-through windows by itself.',
@@ -392,7 +391,7 @@ export const NOTES = [
       '🎞️ A GIF keeps making when the guest taps Done or the next guest starts, and tells the guest it will be ready in a few seconds.',
       '🖨️ With separate B&W and colour prints on, Printer 1 and Printer 2 fill in from the two printers you picked at the top. The duplicate Auto-print switch is gone, and tapping the active design again renames it.',
       '🌗 Setup, Camera: a new Live view brightness setting makes a dim live view brighter on screen only (handy with a flash). Photos are not changed.',
-      '📷 New step-by-step setup for the Sony A7 III, and the Sony A6300 is now recognised.'
+      '📷 New step-by-step setup for the Sony A7 III, and the Sony A6300 is now recognised by the laptop app.'
     ]
   },
   {

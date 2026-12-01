@@ -298,7 +298,7 @@
       border: 1.5px solid var(--line);
       border-radius: 999px;
       white-space: nowrap;
-      cursor: default;
+      cursor: pointer;
       transition: background .15s, border-color .15s, color .15s;
     }
     .chip:hover {
@@ -312,6 +312,23 @@
       color: #7A5C1A;
     }
     .chip.warn::after { content: ' ⚠'; font-size: 10px }
+    .chip.selected { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .chip:focus-visible, .wcf[tabindex="0"]:focus-visible { outline: 3px solid #C93D2770; outline-offset: 2px; }
+    .camera-guide-help { margin: 12px 0 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .model-guide-panel {
+      display: grid; gap: 8px; margin-top: 14px; padding: 16px;
+      background: #fff; border: 1.5px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-sm);
+    }
+    .model-guide-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .model-guide-title { font-size: 15px; font-weight: 800; }
+    .model-guide-route {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      background: var(--green-tint); color: var(--green); font-size: 11.5px; font-weight: 800;
+    }
+    .model-guide-route.hdmi { background: #FDF3E2; color: #805619; }
+    .model-guide-route.limited { background: #FFF0ED; color: #9B2F20; }
+    .model-guide-desc { color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .model-guide-list { display: grid; gap: 4px; margin: 0; padding-left: 20px; color: var(--ink); font-size: 12.5px; line-height: 1.5; }
 
     /* ── Webcam list ── */
     .webcam-features {
@@ -325,7 +342,9 @@
       border-radius: 16px;
       padding: 14px 16px;
       display: flex; gap: 10px; align-items: flex-start;
+      cursor: pointer; transition: border-color .15s, transform .15s, box-shadow .15s;
     }
+    .wcf:hover { border-color: #E8B5AC; transform: translateY(-1px); box-shadow: var(--shadow-md); }
     .wcf-icon { font-size: 20px; flex: none; line-height: 1.3 }
     .wcf-text { font-size: 13px; line-height: 1.5 }
     .wcf-text strong { display: block; font-weight: 700; margin-bottom: 2px }
@@ -510,6 +529,7 @@
           <input type="search" id="search" placeholder="Search a model — R5, Z7 II, A7 IV, X-T5…" autocomplete="off" spellcheck="false">
         </div>
       </div>
+      <p class="camera-guide-help">Tap any camera model or connection type below to see what it needs, including whether an HDMI capture card is required.</p>
     </div>
   </section>
 
@@ -983,28 +1003,28 @@
 
           <div class="brand-models">
             <div class="webcam-features">
-              <div class="wcf">
+              <div class="wcf" data-camera-guide="uvc" role="button" tabindex="0" aria-expanded="false">
                 <span class="wcf-icon">📷</span>
                 <div class="wcf-text">
                   <strong>USB Webcams</strong>
                   Logitech, Razer Kiyo, Elgato Facecam, Microsoft LifeCam — any UVC webcam works
                 </div>
               </div>
-              <div class="wcf">
+              <div class="wcf" data-camera-guide="capture" role="button" tabindex="0" aria-expanded="false">
                 <span class="wcf-icon">🎞️</span>
                 <div class="wcf-text">
                   <strong>HDMI Capture Cards</strong>
                   Elgato Cam Link 4K, AVerMedia, Magewell, Blackmagic Web Presenter
                 </div>
               </div>
-              <div class="wcf">
+              <div class="wcf" data-camera-guide="action" role="button" tabindex="0" aria-expanded="false">
                 <span class="wcf-icon">🎬</span>
                 <div class="wcf-text">
                   <strong>Action Cameras via HDMI</strong>
                   GoPro Hero, DJI Action, Insta360 — connect via any capture card
                 </div>
               </div>
-              <div class="wcf">
+              <div class="wcf" data-camera-guide="cinema" role="button" tabindex="0" aria-expanded="false">
                 <span class="wcf-icon">🎥</span>
                 <div class="wcf-text">
                   <strong>Cinema &amp; Broadcast Cameras</strong>
@@ -1129,6 +1149,11 @@
 
     searchEl.addEventListener('input', () => {
       const q = searchEl.value.trim().toLowerCase();
+      document.querySelectorAll('.model-guide-panel').forEach(panel => { panel.hidden = true; });
+      document.querySelectorAll('.chip.selected, .wcf.selected').forEach(item => {
+        item.classList.remove('selected');
+        item.setAttribute('aria-expanded', 'false');
+      });
 
       allCards.forEach(card => {
         if (!q) {
@@ -1163,6 +1188,146 @@
 
         card.classList.toggle('sch-hidden', !anyMatch);
       });
+    });
+
+    // ── Model-specific connection and HDMI guidance ──────────
+    const cameraActionSelector = '.chip, .wcf[data-camera-guide]';
+    document.querySelectorAll(cameraActionSelector).forEach(item => {
+      item.setAttribute('role', 'button');
+      item.setAttribute('tabindex', '0');
+      item.setAttribute('aria-expanded', 'false');
+    });
+
+    function cameraGuideFor(item) {
+      const card = item.closest('.brand-card');
+      if (!card) {
+        const type = item.getAttribute('data-camera-guide');
+        const guides = {
+          uvc: {
+            title: 'USB Webcams', route: 'Direct USB — no HDMI card', tone: 'usb',
+            description: 'A standard UVC webcam connects straight to the booth computer over USB.',
+            requirements: ['Use a data-capable USB cable and connect directly to the computer.', 'Choose the webcam in the booth camera menu; no camera tethering mode or HDMI capture card is needed.']
+          },
+          capture: {
+            title: 'HDMI Capture Cards', route: 'Capture card required', tone: 'hdmi',
+            description: 'Use this route when the camera sends its picture over HDMI instead of supported USB tethering.',
+            requirements: ['Connect the camera’s clean HDMI output to the capture card, then connect the card to the computer by USB.', 'Turn off HDMI overlays such as focus boxes, menus, and status icons.', 'The capture card provides video; it does not add remote shutter control to the camera.']
+          },
+          action: {
+            title: 'Action Cameras via HDMI', route: 'HDMI capture card required', tone: 'hdmi',
+            description: 'GoPro, DJI Action, and Insta360 cameras listed here use their HDMI video output as the booth camera input.',
+            requirements: ['Connect clean HDMI out to a capture card, then connect the card to the booth computer by USB.', 'Disable HDMI overlays. Check that the camera can stay powered and output video for the event.', 'The capture card sends the picture; operate the camera shutter separately unless its own USB control is supported.']
+          },
+          cinema: {
+            title: 'Cinema & Broadcast Cameras', route: 'HDMI capture card required', tone: 'hdmi',
+            description: 'Any camera with clean HDMI output can be used as a live video source through a capture card.',
+            requirements: ['Connect clean HDMI output to a capture card and the card to the computer by USB.', 'Disable on-screen display overlays and select a compatible HDMI output format.', 'The card provides live video, not camera shutter control.']
+          }
+        };
+        return guides[type] || null;
+      }
+
+      const model = item.textContent.trim();
+      const series = (item.closest('[data-series]')?.getAttribute('data-series') || '').toLowerCase();
+      if (card.id === 'card-canon') {
+        if (/^m10$/i.test(model)) return {
+          title: 'Canon EOS M10', route: 'HDMI capture card required', tone: 'hdmi',
+          description: 'This model’s USB connection is for photo transfer only; use HDMI for a live camera picture.',
+          requirements: ['Connect clean HDMI output to a capture card, then connect the card to the booth computer by USB.', 'Disable HDMI overlays. USB alone will not provide the booth’s live camera feed.', 'Use a supported method to trigger the shutter; a capture card itself does not control it.']
+        };
+        if (/M50|M6 Mark II/i.test(model)) return {
+          title: 'Canon EOS ' + model, route: 'USB supported · shutter has limits', tone: 'limited',
+          description: 'A capture card is not required for the listed USB connection. Canon restricts remote shutter control on these bodies.',
+          requirements: ['Connect by USB with a data cable and close EOS Utility or photo-import apps.', 'In Roving mode, the camera’s physical shutter still works.', 'A capture card is an alternative for clean HDMI video; it does not remove the remote-shutter restriction.']
+        };
+        return {
+          title: 'Canon EOS ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
+          description: 'The listed EOS R, DSLR, and other supported EOS models use USB for live view and camera capture.',
+          requirements: ['Connect directly by USB with a data cable; turn Wi-Fi/NFC off if enabled and close EOS Utility.', 'On EOS R bodies that show Choose USB connection app, select Photo Import/Remote Control.', 'Use still-photo mode and keep a formatted, unlocked SD card inserted.']
+        };
+      }
+      if (card.id === 'card-nikon') return {
+        title: 'Nikon ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
+        description: 'The listed Nikon DSLR and Z-series models connect by USB for live view and remote capture.',
+        requirements: ['Connect directly with a data USB cable. If offered, set USB connection to MTP/PTP.', 'Turn Wi-Fi off and close NX Tether, Nikon Transfer, or other camera-control apps.', 'Use still-photo mode; the booth normally selects JPEG Fine.']
+      };
+      if (card.id === 'card-sony') {
+        if (series.includes('external transfer')) return {
+          title: 'Sony ' + model, route: 'USB photo transfer · HDMI optional for live view', tone: 'limited',
+          description: 'This group transfers captured still photos over USB. A capture card is not needed for photo delivery.',
+          requirements: ['Connect with a data USB cable and use the camera’s PC Remote/USB remote setting where available.', 'For a continuous live video feed, use a capture card with clean HDMI output.', 'The capture card supplies video; it does not add USB remote shutter control.']
+        };
+        return {
+          title: 'Sony ' + model, route: 'USB remote shooting — no HDMI card', tone: 'usb',
+          description: 'This group uses USB remote shooting; HDMI capture is not required. The page lists Windows 11 x64 for this mode.',
+          requirements: ['Set USB connection to PC Remote / Remote Shooting and use a data USB cable.', 'Close other Sony camera apps that may already be using the camera.', 'Use still-photo mode and JPEG or RAW+JPEG; avoid RAW-only.']
+        };
+      }
+      if (card.id === 'card-fuji') return {
+        title: 'Fujifilm ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
+        description: 'The listed Fujifilm models use PC Shooting / Tethered Shooting for USB capture.',
+        requirements: ['Set the camera to PC Shooting or Tethered Shooting before connecting.', 'Use a data-capable USB cable and connect directly to the booth computer.', 'Use HDMI capture only if you choose HDMI video input or USB tethering is unavailable for your setup.']
+      };
+      return null;
+    }
+
+    function showCameraGuide(item) {
+      const guide = cameraGuideFor(item);
+      if (!guide) return;
+      const wasOpen = item.getAttribute('aria-expanded') === 'true';
+      document.querySelectorAll('.model-guide-panel').forEach(panel => { panel.hidden = true; });
+      document.querySelectorAll('.chip.selected, .wcf.selected').forEach(active => {
+        active.classList.remove('selected');
+        active.setAttribute('aria-expanded', 'false');
+      });
+      if (wasOpen) return;
+
+      const host = item.closest('.series') || item.closest('.brand-models');
+      if (!host) return;
+      let panel = host.querySelector('.model-guide-panel');
+      if (!panel) {
+        panel = document.createElement('div');
+        panel.className = 'model-guide-panel';
+        panel.setAttribute('role', 'region');
+        panel.setAttribute('aria-live', 'polite');
+        host.appendChild(panel);
+      }
+      const header = document.createElement('div');
+      header.className = 'model-guide-header';
+      const title = document.createElement('h3');
+      title.className = 'model-guide-title';
+      title.textContent = guide.title;
+      const route = document.createElement('span');
+      route.className = 'model-guide-route' + (guide.tone === 'hdmi' ? ' hdmi' : guide.tone === 'limited' ? ' limited' : '');
+      route.textContent = guide.route;
+      header.append(title, route);
+      const description = document.createElement('p');
+      description.className = 'model-guide-desc';
+      description.textContent = guide.description;
+      const list = document.createElement('ul');
+      list.className = 'model-guide-list';
+      guide.requirements.forEach(text => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        list.appendChild(li);
+      });
+      panel.replaceChildren(header, description, list);
+      panel.hidden = false;
+      item.classList.add('selected');
+      item.setAttribute('aria-expanded', 'true');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    document.addEventListener('click', event => {
+      const item = event.target.closest(cameraActionSelector);
+      if (item) showCameraGuide(item);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const item = event.target.closest(cameraActionSelector);
+      if (!item) return;
+      event.preventDefault();
+      showCameraGuide(item);
     });
 
     // ── Auto-count total models ───────────────────────────

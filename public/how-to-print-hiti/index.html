@@ -562,19 +562,28 @@
   <!-- BOOTH SETTINGS -->
   <section class="part" id="booth">
     <p class="kicker">Step 3 · Inside photobooth4u</p>
-    <h2>Assign Primary (4×6) &amp; Secondary (2×6 Split) Printers</h2>
+    <h2>Choose Your Printers: 4R Photos &amp; 2×6 Strips</h2>
     <p class="why">
-      Both printers are configured right next to each other in <b>Setup &rarr; 4 Printer</b> (or the <b>&#128424; Print settings</b> button in Photo Session).
+      Two kinds of templates, two choices, all in one place: <b>Setup &rarr; Printer &rarr; Choose printer &amp; paper</b> (or the <b>&#128424; Print settings</b> button in Photo Session).
+      The <b>Where prints go</b> box at the top shows which printer each kind of template uses, whichever template is open.
       If you use the web browser instead of the Laptop App, open the <a href="/downloads/">photobooth4u Print Helper</a> first.
     </p>
 
     <div class="ui-mock" aria-label="photobooth4u Print Settings preview">
+      <div class="ui-slot" style="background:#faf6f0;">
+        <div class="ui-head">
+          <span class="ui-title" style="text-transform:uppercase;font-size:11.5px;letter-spacing:.04em;color:var(--dim);">Where prints go</span>
+        </div>
+        <p style="margin:4px 0;font-size:13px;"><b>Strip templates</b> <small style="color:var(--dim);">2 strips on one sheet, auto-cut</small> &nbsp; <b style="color:#166534;">HiTi P525L</b></p>
+        <p style="margin:4px 0;font-size:13px;"><b>4R (4×6) photo templates</b> <small style="color:var(--dim);">whole page</small> &nbsp; <b style="color:#166534;">HiTi P525L</b></p>
+      </div>
+
       <div class="ui-slot">
         <div class="ui-head">
-          <span class="ui-title"><span class="ui-num">1</span> Printer 1 <small style="color:var(--dim);font-weight:600;">for 4R (4×6)</small></span>
-          <span class="ui-badge">HiTi 4x6</span>
+          <span class="ui-title"><span class="ui-num">1</span> Printer 1 <small style="color:var(--dim);font-weight:600;">for 4R (4×6) &middot; whole-page templates</small></span>
+          <span class="ui-badge">HiTi P525L</span>
         </div>
-        <div class="ui-select">HiTi 4x6 &#9662;</div>
+        <div class="ui-select">HiTi P525L &#9662;</div>
         <div class="ui-btns">
           <span class="ui-btn">Configure printer</span>
           <span class="ui-btn">Lightness &amp; Colour (4×6)</span>
@@ -584,13 +593,12 @@
 
       <div class="ui-slot" style="border-color:#d9c8ff; background:#fcfaff;">
         <div class="ui-head">
-          <span class="ui-title"><span class="ui-num purple">2×6</span> 2×6 Split Strips Printer <small style="color:var(--dim);font-weight:600;">for strip layouts</small></span>
-          <span class="ui-badge">HiTi 2x6 cut</span>
+          <span class="ui-title"><span class="ui-num purple">2×6</span> Strip templates <small style="color:var(--dim);font-weight:600;">2 strips on one sheet, auto-cut</small></span>
+          <span class="ui-badge">Same as Printer 1</span>
         </div>
-        <div class="ui-select">HiTi 2x6 cut &#9662; <span style="color:var(--dim);font-weight:500;">&nbsp;(or "Same as 4×6 — auto-switch Split")</span></div>
+        <div class="ui-select">Same as Printer 1 (HiTi P525L) &#9662; <span style="color:var(--dim);font-weight:500;">&nbsp;(or a separate "HiTi 2x6 cut" queue)</span></div>
         <div class="ui-btns">
-          <span class="ui-btn">Configure 2×6 printer</span>
-          <span class="ui-btn primary">Test 4×6 whole</span>
+          <span class="ui-btn primary">Test whole 4×6 page</span>
           <span class="ui-btn primary" style="background:var(--purple);border-color:var(--purple);">Test 2×6 strips (cut)</span>
         </div>
       </div>
@@ -607,24 +615,31 @@
       <li>
         <span class="n">2</span>
         <div>
-          <h3>Pick Printer 1 for 4×6 Whole</h3>
-          <p>In <b>Printer 1</b>, pick <code>HiTi 4x6</code> (or your single <code>HiTi P525L</code> queue).</p>
+          <h3>Pick Printer 1 (Your 4R Photo Templates)</h3>
+          <p>In <b>Printer 1</b>, pick your HiTi (<code>HiTi P525L</code> if you have one queue, or <code>HiTi 4x6</code>). Printer 1 is always the printer for <b>whole 4R templates</b>, whether a strip template or a 4R template is open on screen.</p>
         </div>
       </li>
       <li>
         <span class="n purple">3</span>
         <div>
-          <h3>Pick Your Secondary Printer for 2×6 Split Strips</h3>
-          <p>Open <b>2×6 Split Strips Printer</b> right below Printer 1:<br>
-            &bull; <b>Dual-Queue (Recommended):</b> pick <code>HiTi 2x6 cut</code>. Its own independent <b>Driver paper slot</b>, <b>Edges</b>, and <b>Lightness &amp; Colour Correction</b> appear right inside this card.<br>
-            &bull; <b>Single-Queue:</b> leave on <b>Same as 4×6 (auto-switch Split)</b> — the booth automatically selects your driver's <code>6x4 Split</code> / <code>2-UP</code> slot (or pick it manually under <b>2×6 split driver paper slot</b>).</p>
+          <h3>Strip Templates: Usually Nothing to Do</h3>
+          <p>Right below Printer 1 is the <b>Strip templates</b> card:<br>
+            &bull; <b>One HiTi queue (most booths):</b> leave it on <b>Same as Printer 1</b>. The booth prints two strips on one 4×6 sheet and uses your driver's <code>6x4 Split</code> / <code>2-UP</code> slot automatically (or pick the slot yourself under <b>Advanced</b>).<br>
+            &bull; <b>Two queues (<code>HiTi 4x6</code> + <code>HiTi 2x6 cut</code>):</b> pick <code>HiTi 2x6 cut</code> here. It keeps its own <b>Driver paper slot</b>, <b>Edges</b> and <b>Lightness &amp; Colour Correction</b> inside this card.</p>
         </div>
       </li>
       <li>
         <span class="n">4</span>
         <div>
+          <h3>Check the &ldquo;Where Prints Go&rdquo; Box</h3>
+          <p>Both lines must show a printer name. A line that says <b>No printer chosen</b> means that kind of template will <b>not print</b> after a session (strip templates or 4R templates). Fix it with Printer 1 or the Strip templates card.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">5</span>
+        <div>
           <h3>Verify Both Formats in 20 Seconds, Then Turn On Auto-Print</h3>
-          <p>Tap <b>Test 4×6 whole</b> (check uncut full-bleed photo &amp; colour swatches), then tap <b>Test 2×6 strips (cut)</b> (check two clean 2×6 strips cut right on the dashed center line). Once both look sharp, switch on <b>Send a print automatically after each session</b>.</p>
+          <p>Tap <b>Test whole 4×6 page</b> (check uncut full-bleed photo &amp; colour swatches), then tap <b>Test 2×6 strips (cut)</b> (check two clean 2×6 strips cut right on the dashed center line). Once both look sharp, switch on <b>Print after each session</b> (Setup &rarr; Printer). Without it nothing prints by itself: guests have to tap Print.</p>
         </div>
       </li>
     </ol>
@@ -644,7 +659,7 @@
         <h3>Method 1 · Laptop App LAN Sharing <span class="tag ok">Best for iPad · Offline</span></h3>
         <ol>
           <li>Plug the HiTi into your laptop and open the <b>photobooth4u Laptop App</b>.</li>
-          <li>Configure <b>Printer 1</b> (<code>HiTi 4x6</code>) and <b>2×6 Split Strips Printer</b> (<code>HiTi 2x6 cut</code>) on the laptop.</li>
+          <li>Choose <b>Printer 1</b> (<code>HiTi 4x6</code>) and, if you have a separate cut queue, the <b>Strip templates</b> printer (<code>HiTi 2x6 cut</code>) on the laptop. Otherwise leave Strip templates on <b>Same as Printer 1</b>.</li>
           <li>Go to <b>Setup &rarr; Share &amp; start</b> and enable <b>iPad sharing</b>.</li>
           <li>Open the shown local link (<code>http://&lt;laptop&gt;:47777/ipad/&lt;PIN&gt;</code>) on your iPad. Every 4×6 and 2×6 print goes straight to the laptop over local Wi-Fi at <b>300 DPI lossless PNG</b> — no internet needed.</li>
         </ol>
@@ -710,12 +725,16 @@
         </thead>
         <tbody>
           <tr>
+            <td>Test prints work, but nothing prints after a photo session</td>
+            <td>Open <b>Setup &rarr; Printer &rarr; Choose printer &amp; paper</b> and look at <b>Where prints go</b>. Each line (strip templates, 4R photo templates) must show your HiTi. If a line says <b>No printer chosen</b>, that kind of template prints nothing: pick the printer in <b>Printer 1</b> (4R templates) or in <b>Strip templates</b>. Then make sure <b>Print after each session</b> is on (Setup &rarr; Printer), or guests tap Print themselves. Update the Laptop App to the latest version first.</td>
+          </tr>
+          <tr>
             <td>Strips print side-by-side but aren't cut</td>
-            <td>Open <code>HiTi 2x6 cut</code> &rarr; <b>Printing preferences</b> (Windows) or <code>localhost:631/printers</code> &rarr; <b>Set Default Options</b> (Mac) and make sure <b>6x4 Split (6x2 2 prints)</b> / <b>2-inch cut</b> is saved as the default. In photobooth4u, verify <b>2×6 Split Strips Printer</b> is set to <code>HiTi 2x6 cut</code>.</td>
+            <td>Open <code>HiTi 2x6 cut</code> &rarr; <b>Printing preferences</b> (Windows) or <code>localhost:631/printers</code> &rarr; <b>Set Default Options</b> (Mac) and make sure <b>6x4 Split (6x2 2 prints)</b> / <b>2-inch cut</b> is saved as the default. In photobooth4u, verify <b>Strip templates</b> is set to <code>HiTi 2x6 cut</code> (or, on one queue, that its driver paper slot under <b>Advanced</b> is the Split / 2-UP one).</td>
           </tr>
           <tr>
             <td>Whole 4×6 photo gets cut in half</td>
-            <td>Check <code>HiTi 4x6</code> driver defaults — set paper to regular uncut <b>6×4</b> (not Split). In single-queue mode, check <b>Driver paper size / slot</b> under Printer 1 is on <b>Auto match</b> or <code>6x4</code>.</td>
+            <td>Check <code>HiTi 4x6</code> driver defaults — set paper to regular uncut <b>6×4</b> (not Split). On one queue, check the <b>Driver paper size / slot</b> under Printer 1 is on <b>Auto match</b> or <code>6x4</code>.</td>
           </tr>
           <tr>
             <td>HiTi LCD shows &ldquo;Paper Mismatch&rdquo;</td>

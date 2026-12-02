@@ -349,4 +349,45 @@ const PACK = (sig) => ({ type: 'sounds', sig, sounds: { shut: WAV, b1: WAV, b2: 
   console.log('PASS: portrait panel layout, corner logo, welcome orientation guard, fullscreen frame reset, viewportCaps, and tap trigger verified');
 }
 
+// 9. Whole-camera live view ("Show the whole camera picture"): dashed "Photo area" highlight on the tablet guest screen
+{
+  assert(html.includes('id="guide"'), 'guest page has the photo-area guide element');
+  assert(html.includes('Photo area'), 'guest page labels the guide box');
+  assert(/\.guide\{[^}]*box-shadow:0 0 0 9999px/.test(html), 'guest page dims outside the photo box');
+  const pg = makePage({ width: 1280, height: 800 });
+  pg.open();
+
+  // Shooting with full-frame highlight: 1:1 square inside 4:3 frame
+  pg.msg({ type: 'state', state: { psMode: true, ga: 1.3333, hideCam: false, isShooting: true, guide: { l: 12.5, t: 0, w: 75, h: 100 } } });
+  assert.equal(pg.els.guide.has('on'), true, 'guide turns on when st.guide is provided during live view');
+  assert.equal(pg.els.guide.style.left, '12.5%');
+  assert.equal(pg.els.guide.style.top, '0%');
+  assert.equal(pg.els.guide.style.width, '75%');
+  assert.equal(pg.els.guide.style.height, '100%');
+
+  // Wider box (l = 0, top/bottom dimmed): zero offset must still show
+  pg.msg({ type: 'state', state: { psMode: true, ga: 1.3333, hideCam: false, isShooting: true, guide: { l: 0, t: 16.667, w: 100, h: 66.667 } } });
+  assert.equal(pg.els.guide.has('on'), true, 'guide turns on when left is 0%');
+  assert.equal(pg.els.guide.style.left, '0%');
+  assert.equal(pg.els.guide.style.top, '16.667%');
+  assert.equal(pg.els.guide.style.width, '100%');
+  assert.equal(pg.els.guide.style.height, '66.667%');
+
+  // Hides when hideCam, isResult, pickOpen, editPreview, null guide, or invalid bounds
+  pg.msg({ type: 'state', state: { psMode: true, ga: 1.3333, hideCam: true, guide: { l: 12.5, t: 0, w: 75, h: 100 } } });
+  assert.equal(pg.els.guide.has('on'), false, 'guide hides when camera is hidden (shot review / welcome / result)');
+  pg.msg({ type: 'state', state: { psMode: true, ga: 1.3333, hideCam: false, isResult: true, guide: { l: 12.5, t: 0, w: 75, h: 100 } } });
+  assert.equal(pg.els.guide.has('on'), false, 'guide hides on result screen');
+  pg.msg({ type: 'state', state: { psMode: true, ga: 1.3333, hideCam: false, pickOpen: true, guide: { l: 12.5, t: 0, w: 75, h: 100 } } });
+  assert.equal(pg.els.guide.has('on'), false, 'guide hides when layout picker is open');
+  pg.msg({ type: 'state', state: { psMode: true, ga: 1.3333, hideCam: false, editPreview: true, guide: { l: 12.5, t: 0, w: 75, h: 100 } } });
+  assert.equal(pg.els.guide.has('on'), false, 'guide hides during live resize preview');
+  pg.msg({ type: 'state', state: { psMode: true, ga: 1.3333, hideCam: false, guide: null } });
+  assert.equal(pg.els.guide.has('on'), false, 'guide hides when st.guide is null');
+  pg.msg({ type: 'state', state: { psMode: true, ga: 1.3333, hideCam: false, guide: { l: 0, t: 0, w: 0, h: 100 } } });
+  assert.equal(pg.els.guide.has('on'), false, 'guide hides on zero-width rect');
+
+  console.log('PASS: photo-area guide highlight on tablet guest page verified');
+}
+
 console.log('All guest page voice and label tests passed!');

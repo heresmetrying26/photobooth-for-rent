@@ -694,7 +694,10 @@ html,body{margin:0;height:100%;background:transparent;color:var(--ink);font-fami
 .sub{font-weight:700;letter-spacing:.24em;text-transform:uppercase;font-size:clamp(10px,.85vw,15px);color:var(--red);margin:1.4vh 0 0;max-width:100%;overflow-wrap:anywhere;}
 .frame{position:relative;height:min(94vh,calc(56vw / var(--fa,0.8)));aspect-ratio:var(--fa,0.8);border-radius:18px;overflow:hidden;background:transparent;box-shadow:0 20px 50px rgba(60,40,20,.22);}
 body:not(.ps):not(.wel) .frame{max-width:56vw;max-height:94vh;}
-.frame img.vremote,.frame img.res{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}.frame img.vremote{display:none;}.frame img.res{object-fit:contain;background:var(--bg);display:none;}
+.frame img.vremote,.frame img.res{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}.frame img.vremote{display:none;}.frame img.res{object-fit:contain;background:var(--bg);display:none;z-index:3;}
+.guide{position:absolute;z-index:2;display:none;pointer-events:none;border:3px dashed rgba(255,255,255,.9);border-radius:8px;box-shadow:0 0 0 9999px rgba(10,8,12,.45);}
+.guide.on{display:block;}
+.guide span{position:absolute;left:8px;top:6px;font:800 10px Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;opacity:.85;text-shadow:0 1px 4px rgba(0,0,0,.6);}
 .cd{position:absolute;top:2.5%;right:2%;display:none;align-items:center;justify-content:center;z-index:4;opacity:var(--ui-cd-opacity,1);}
 .cdw{position:relative;width:calc(min(18vh,11vw) * var(--ui-cd-scale,1));aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;}
 .cdw svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);}
@@ -803,7 +806,7 @@ body.ps.is-result.res-themed .qrs{background:transparent;border:0;padding:0;}
 body.ps.is-result.res-themed .qrl{color:var(--res-card-ink,#111827);}
 body.ps.is-result.res-themed .gbtn{background:rgba(128,128,128,.08);color:var(--res-card-ink,#111827);border:1.5px solid var(--res-card-border,rgba(28,26,30,.18));}
 body.ps.is-result.res-themed .gbtn.strong{background:var(--res-btn-bg,#C93D27);border-color:transparent;color:var(--res-btn-ink,#fff);}
-body.edit-preview .frame img.res,body.edit-preview .gready,body.edit-preview .pk{display:none !important;}body.edit-preview .cd{display:flex !important;}body.edit-preview .gb{display:flex !important;}body.edit-preview .gb .gbtn{display:inline-flex !important;align-items:center;justify-content:center;}body.edit-preview .film{display:flex !important;}body.edit-preview .film div.f{display:block !important;}body.wel .g{display:block;padding:0;}body.wel .side,body.wel .clogo{display:none !important;}
+body.edit-preview .frame img.res,body.edit-preview .guide,body.edit-preview .gready,body.edit-preview .pk{display:none !important;}body.edit-preview .cd{display:flex !important;}body.edit-preview .gb{display:flex !important;}body.edit-preview .gb .gbtn{display:inline-flex !important;align-items:center;justify-content:center;}body.edit-preview .film{display:flex !important;}body.edit-preview .film div.f{display:block !important;}body.wel .g{display:block;padding:0;}body.wel .side,body.wel .clogo{display:none !important;}
 body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,calc(100vh * var(--wa,1.3333))) !important;height:min(100vh,calc(100vw / var(--wa,1.3333))) !important;max-width:none !important;max-height:none !important;aspect-ratio:var(--wa,1.3333) !important;border-radius:0;box-shadow:none;}
 @media (orientation:portrait){
   body:not(.ps):not(.wel) .g{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:1.4vh;padding:2vh 3vw;}
@@ -859,6 +862,7 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
   </div>
   <div class="frame" id="frame">
     <img id="vRemote" class="vremote" alt="">
+    <div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div>
     <img id="res" class="res" alt="Your photo">
     <div class="gready hide" id="gReady"><p class="gready-title">Get ready!</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Start</button></div>
     <div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>
@@ -893,7 +897,7 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
     g: $('gGrid'), sideL: $('sideL'), sideR: $('sideR'), sideRRes: $('sideRRes'),
     glogo: $('glogo'), lgImg: $('lgImg'), clogo: $('clogo'), pwr: $('pwr'),
     msg: $('msg'), sub: $('sub'), ev: $('ev'), dt: $('dt'), chip: $('chip'),
-    frame: $('frame'), vRemote: $('vRemote'), res: $('res'),
+    frame: $('frame'), vRemote: $('vRemote'), guide: $('guide'), res: $('res'),
     gReady: $('gReady'), gReadySub: $('gReadySub'), gReadyBtn: $('gReadyBtn'),
     cd: $('cd'), bar: $('bar'), num: $('num'), flash: $('flash'),
     lk: $('lk'), lkPill: $('lkPill'), lkRow: $('lkRow'),
@@ -1091,6 +1095,19 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
       } else {
         els.vRemote.style.display = 'none';
       }
+    });
+
+    safe('photo guide', function(){
+      var g = st.guide;
+      var l = g ? Number(g.l) : -1, t = g ? Number(g.t) : -1, w = g ? Number(g.w) : 0, h = g ? Number(g.h) : 0;
+      var on = !!(g && !st.hideCam && !st.isResult && !st.pickOpen && !st.editPreview && l >= 0 && l <= 100 && t >= 0 && t <= 100 && w > 0 && w <= 100 && h > 0 && h <= 100);
+      if (on) {
+        els.guide.style.left = l + '%';
+        els.guide.style.top = t + '%';
+        els.guide.style.width = w + '%';
+        els.guide.style.height = h + '%';
+      }
+      els.guide.classList.toggle('on', on);
     });
 
     safe('countdown', function(){

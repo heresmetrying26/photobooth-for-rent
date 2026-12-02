@@ -130,6 +130,7 @@ console.log('--- Testing Guest Screen + Camera Bridge ---');
   // The tablet's guest screen follows the booth's size settings and the live resize preview, like the laptop's guest window
   assert(html.includes('--ui-cd-scale') && html.includes('--ui-btn-scale') && html.includes('--ui-film-scale'), 'guest page uses the booth size settings');
   assert(html.includes('body.edit-preview .cd') && html.includes("st.editPreview"), 'guest page has the live resize preview');
+  assert(html.includes('id="guide"') && html.includes("safe('photo guide'"), 'guest page has the photo-area highlight guide');
   assert(html.includes("safe('QR codes'"), 'guest page draws the QR codes on their own, so another part cannot stop them');
   console.log('PASS: guestBridgeHtml syntax and print UI verified');
 }

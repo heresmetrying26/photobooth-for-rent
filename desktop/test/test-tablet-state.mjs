@@ -51,7 +51,8 @@ function makeCtx(opts = {}) {
     attractPlaylist: [], attractPosterUrl: '', attractPosterType: 'image', attractPlayIndex: 0, attractPosterFit: 'cover', welcomeBtnOn: false, welcomeGeo: null,
     bgGuestStream: () => null, liveFilterCss: () => '', currentDeviceId: 'tablet-bridge', mirrorPreview: () => true,
     previewCanvas: { toDataURL: () => JPEG('strip') },
-    labelInput: { value: 'Birthday' }, currentDateLabel: () => 'NOV 19', currentBoxAspect: () => 0.8, camAspect: () => 1.3333, shotBoxAspect: () => 0.75, stageShot: 0,
+    labelInput: { value: 'Birthday' }, currentDateLabel: () => 'NOV 19', currentBoxAspect: () => 0.8, camAspect: () => 1.3333, camViewAspect: () => ctx.camAspect(), shotBoxAspect: () => 0.75, stageShot: 0, liveFullOn: false,
+    guideRect: (cam, box) => (box < cam ? { l: (100 - box / cam * 100) / 2, t: 0, w: box / cam * 100, h: 100 } : { l: 0, t: (100 - cam / box * 100) / 2, w: 100, h: cam / box * 100 }),
     qrResults: { querySelectorAll: () => ctx.__slots || [] }, printFirstHolding: false,
     filmTrack: { children: [] }, shotThumb: () => 'data:image/jpeg;base64,THUMB',
     pickKeys: [], pickGrid: { children: [] }, pickDesignMode: false, pickTierMode: false, pickTierFilter: null, pickBackAllowed: false, pickDesignsList: [], pickIdx: 0,
@@ -70,6 +71,7 @@ function makeCtx(opts = {}) {
     updateGuestStatus() { }, updateFullStage() { }, cameraSelect: { options: [], value: '' }, streamActive: false, qrcode: null
   };
   ctx.document = {
+    body: { classList: { contains: () => false } },
     documentElement: { style: { getPropertyValue: (k) => ctx.__ui[k] || '' } },
     getElementById: (id) => (id === 'galleryPopQr' ? { src: '' } : id === 'qrSectionTitle' ? { textContent: ctx.__qrTitle || '' } : null),
     createElement: () => ({ style: {}, classList: { add() { }, remove() { } }, appendChild() { } })
@@ -275,6 +277,82 @@ await section(async () => {
   ctx.currentBoxAspect = () => 0.8; ctx.tabletBridgeAspect(); await wait(150);
   assert(pushed.length > before, 'a changed shape sends the screen again');
   console.log('PASS: guest picture and strip shapes');
+});
+
+// 9b. "Show the whole camera picture" (liveFullOn) on the tablet guest screen: full camera frame + centred highlight box
+await section(async () => {
+  const { ctx, pushed } = makeCtx();
+  ctx.camAspect = () => 4 / 3;
+  ctx.camViewAspect = () => 4 / 3;
+  ctx.currentBoxAspect = () => 1;
+  ctx.shotBoxAspect = () => 1;
+  ctx.state = 'capturing'; ctx.sess = {}; ctx.shotCanvases = shots(0);
+
+  // Off (default): cut to the photo box, no highlight
+  ctx.liveFullOn = false;
+  ctx.tabletBridgeSync(); await wait(150);
+  let p = last(pushed);
+  assert.equal(p.ga, 1, 'with liveFullOn off, ga follows the shot box');
+  assert.equal(p.guide, null, 'with liveFullOn off, no highlight box is sent');
+
+  // On: whole 4:3 camera frame with 1:1 centred highlight (75% wide, 12.5% margin each side)
+  ctx.liveFullOn = true;
+  ctx.tabletBridgeAspect(); await wait(150);
+  p = last(pushed);
+  assert.equal(p.ga, 1.3333, 'with liveFullOn on, ga keeps the camera shape');
+  assert.deepEqual({ ...p.guide }, { l: 12.5, t: 0, w: 75, h: 100 }, 'square box in 4:3 frame is centred at 75% width');
+
+  // Shot 2 has a different box shape (2:3 portrait): tabletBridgeAspect must push even though ga is still 4:3
+  const beforeShot2 = pushed.length;
+  ctx.shotBoxAspect = () => 2 / 3;
+  ctx.tabletBridgeAspect(); await wait(150);
+  assert(pushed.length > beforeShot2, 'shot-to-shot box shape change pushes a new guide even when camera shape stays 4:3');
+  assert.deepEqual({ ...last(pushed).guide }, { l: 25, t: 0, w: 50, h: 100 }, '2:3 box in 4:3 frame is centred at 50% width');
+
+  // Wider box than camera (2:1 in 4:3): full width, top and bottom dimmed
+  ctx.shotBoxAspect = () => 2;
+  ctx.tabletBridgeAspect(); await wait(150);
+  assert.deepEqual({ ...last(pushed).guide }, { l: 0, t: 16.667, w: 100, h: 66.667 }, 'wide box dims top and bottom');
+
+  // Box already matches camera (4:3 in 4:3): no highlight needed
+  ctx.shotBoxAspect = () => 4 / 3;
+  ctx.tabletBridgeAspect(); await wait(150);
+  assert.equal(last(pushed).guide, null, 'no highlight when the box already fills the whole camera picture');
+
+  // Rotated camera (90/270 -> 3:4) with a 1:1 box: full width, 75% height centred
+  ctx.camViewAspect = () => 3 / 4;
+  ctx.shotBoxAspect = () => 1;
+  ctx.tabletBridgeAspect(); await wait(150);
+  p = last(pushed);
+  assert.equal(p.ga, 0.75, 'rotated camera uses swapped camViewAspect');
+  assert.deepEqual({ ...p.guide }, { l: 0, t: 12.5, w: 100, h: 75 }, 'square box in rotated 3:4 frame dims top and bottom');
+
+  // Hidden during shot review, then restored on reviewEnd
+  ctx.camViewAspect = () => 4 / 3;
+  ctx.tabletBridgePushEvent('review', JPEG('shot1')); await wait(150);
+  assert.equal(last(pushed).guide, null, 'highlight hides while reviewing the shot just taken');
+  assert.equal(last(pushed).ga, 1.3333, 'frame keeps camera shape during shot review so cropped shot aligns');
+  ctx.tabletBridgePushEvent('reviewEnd'); await wait(150);
+  assert.deepEqual({ ...last(pushed).guide }, { l: 12.5, t: 0, w: 75, h: 100 }, 'highlight returns after reviewEnd');
+
+  // Hidden during strip review, decorating, layout picker, resize preview, and result
+  ctx.sess = { reviewing: true };
+  ctx.tabletBridgeSync(); await wait(150);
+  assert.equal(last(pushed).guide, null, 'highlight hides during strip review');
+  ctx.sess = { decorating: true };
+  ctx.tabletBridgeSync(); await wait(150);
+  assert.equal(last(pushed).guide, null, 'highlight hides while decorating');
+  ctx.sess = {}; ctx.pickOpen = true;
+  ctx.tabletBridgeSync(); await wait(150);
+  assert.equal(last(pushed).guide, null, 'highlight hides when layout picker is open');
+  ctx.pickOpen = false; ctx.layoutEditorActive = true;
+  ctx.tabletBridgeSync(); await wait(150);
+  assert.equal(last(pushed).guide, null, 'highlight hides during resize preview');
+  ctx.layoutEditorActive = false; ctx.state = 'result'; ctx.shotCanvases = shots(4);
+  ctx.tabletBridgeSync(); await wait(150);
+  assert.equal(last(pushed).guide, null, 'highlight hides on the result screen');
+
+  console.log('PASS: whole-camera live view highlight on the tablet guest screen');
 });
 
 // 10. A screen that cannot be built at all is shown in Setup, not swallowed

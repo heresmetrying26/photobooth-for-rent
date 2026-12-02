@@ -144,27 +144,30 @@ function tabletPicSig(src) {
   return t.length + ':' + h;
 }
 // The shape of the guest picture (ga) and of one photo in the side strip (film), worked out the way applyStageAspect() does it for the
-// laptop's own guest window: the finished strip's shape, the shot's box while shooting, the camera's shape between guests.
+// laptop's own guest window: the finished strip's shape, the camera shape (with a highlight box) when "Show the whole camera picture"
+// is on while shooting, otherwise the shot's box while shooting, and the camera's shape between guests.
 // (This used to call a function called layoutBoxAspect that the booth does not have, so building the screen state threw every
 // time and the tablet never got a screen state: no shot preview, no QR code, no sizes. The error was swallowed.)
 function tabletGuestAspects() {
-  let film = 0.8, ga = 1.3333;
-  try { film = currentBoxAspect(); } catch (e) { }
+  let film = 0.8, ga = 1.3333, box = 0.8, full = false;
+  try { film = currentBoxAspect(); box = film; } catch (e) { }
   try {
     const cam = camAspect();
-    let box = film;
     try { if (state === 'capturing') box = shotBoxAspect(stageShot); } catch (e) { }
     let strip = false;
     try { strip = (state === 'result' || !!(sess && sess.reviewing)) && previewCanvas.width > 0 && previewCanvas.style.display !== 'none'; } catch (e) { }
-    ga = strip ? previewCanvas.width / previewCanvas.height : (state === 'capturing' ? box : cam);
+    const fullView = typeof liveFullOn !== 'undefined' && !!liveFullOn && state === 'capturing';
+    const camV = fullView && typeof camViewAspect === 'function' ? camViewAspect() : cam;
+    full = !!(fullView && !strip);
+    ga = strip ? previewCanvas.width / previewCanvas.height : (state === 'capturing' ? (fullView ? camV : box) : cam);
   } catch (e) { }
-  return { ga: ga > 0 ? ga : 1.3333, film: film > 0 ? film : 0.8 };
+  return { ga: ga > 0 ? ga : 1.3333, film: film > 0 ? film : 0.8, box: box > 0 ? box : 0.8, full };
 }
-// Called by applyStageAspect(): send the screen again when the shapes changed (a new layout, shooting starts, the strip is shown).
+// Called by applyStageAspect(): send the screen again when the shapes or the photo-area highlight changed.
 function tabletBridgeAspect() {
   if (!tabletGuestOpen()) return;
   const a = tabletGuestAspects();
-  const key = a.ga.toFixed(4) + '|' + a.film.toFixed(4);
+  const key = a.ga.toFixed(4) + '|' + a.film.toFixed(4) + '|' + (a.full ? a.box.toFixed(4) : '0');
   if (tabletBridge.aspKey !== key) { tabletBridge.aspKey = key; tabletBridgeSync(); }
 }
 // The booth's size and opacity settings for the countdown, the buttons and the photo strip (Setup: Display & monitor size,
@@ -641,6 +644,19 @@ async function buildAndPushTabletState() {
     } catch (e) { }
   }
 
+  const hideCam = !!(result || reviewing || shotReview || (welcome && attractMode !== 'camera'));
+  let guide = null;
+  if (asp.full && !ed && !hideCam && !pickOpen && !ready && asp.ga > 0 && asp.box > 0) {
+    const r = typeof guideRect === 'function'
+      ? guideRect(asp.ga, asp.box)
+      : (asp.box < asp.ga
+        ? { l: (100 - asp.box / asp.ga * 100) / 2, t: 0, w: asp.box / asp.ga * 100, h: 100 }
+        : { l: 0, t: (100 - asp.ga / asp.box * 100) / 2, w: 100, h: asp.ga / asp.box * 100 });
+    if (!(r.w > 97 && r.h > 97)) {
+      guide = { l: Number(r.l.toFixed(3)), t: Number(r.t.toFixed(3)), w: Number(r.w.toFixed(3)), h: Number(r.h.toFixed(3)) };
+    }
+  }
+
   const payload = Object.assign({
     psMode,
     isWelcome: !!welcome,
@@ -655,9 +671,10 @@ async function buildAndPushTabletState() {
     ga: Number(asp.ga.toFixed(4)),
     wa: welWa,
     boxAspect: Number(asp.film.toFixed(4)),
+    guide,
     welFull: !!(welcome && !psMode && welcomeGeo && guestWelcomeStyle !== 'panel'),
     welFullPs: !!(psMode && welcome),
-    hideCam: !!(result || reviewing || shotReview || (welcome && attractMode !== 'camera')),
+    hideCam,
     useRemoteStream: !!useRemoteStream,
     remoteMirror: !!(mirror && !bgActive),
     mirror,

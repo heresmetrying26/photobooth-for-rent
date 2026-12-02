@@ -20734,14 +20734,19 @@
         inset: 0 !important;
       }
 
-      /* Camera frame spans 100vw width and is centered (when bottom bar is active, clears it cleanly) */
+      /* Camera frame keeps exact --cam-aspect and fits within 100vw x 100dvh (tall/rotated cameras stay unclipped) */
       body.stage-full .app-shell .stage-frame,
       body.stage-full.in-session.shooting .app-shell.capturing .stage-frame,
       body.stage-full.film-pos-side.has-film-shots .app-shell .stage-frame,
       body.stage-full.film-pos-side.has-film-shots.in-session.shooting .app-shell.capturing .stage-frame {
-        width: 100vw !important;
+        width: min(100vw, calc(var(--vh, 100dvh) * var(--cam-aspect, .8))) !important;
+        width: min(100vw, calc(100dvh * var(--cam-aspect, .8))) !important;
         max-width: 100vw !important;
-        margin: auto 0 !important;
+        max-height: var(--vh, 100dvh) !important;
+        max-height: 100dvh !important;
+        height: auto !important;
+        flex: 0 0 auto !important;
+        margin: auto !important;
       }
 
       body.stage-full:not(.film-pos-side).stage-review .app-shell:not(.result) .stage-frame,
@@ -26018,6 +26023,13 @@
           </label>
           <p class="panel-hint" id="mirrorOutputHint" style="display:none;">Off (recommended): prints and saved photos
             flip back to normal orientation. Turn on only if you want selfie-mirrored prints.</p>
+          <label class="switch-row" id="liveFullRow" style="margin-top:8px;">
+            <span>Show the whole camera picture</span>
+            <input type="checkbox" id="liveFullToggle">
+          </label>
+          <p class="panel-hint" id="liveFullHint">Off: the live view is cut to the shape of the photo box, so guests see
+            exactly what prints. On: guests see everything the camera sees, and the part that goes into the photo is lit
+            up while the rest is dimmed. Saved and printed photos are the same either way.</p>
           <div id="liveBrightBox" style="margin-top:8px;">
             <p class="panel-label" style="margin-top:6px;">Live view brightness</p>
             <p class="panel-hint" id="liveBrightNote" style="margin:0 0 6px; font-weight:600;">Live preview only: saved
@@ -42279,6 +42291,24 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var sz = camVideoSize();
         return (sz.w && sz.h) ? sz.w / sz.h : 4 / 3;
       }
+      // The camera picture the way the guest sees it: a camera turned 90 / 270 degrees swaps width and height.
+      function camViewAspect() {
+        var a = camAspect();
+        return (a > 0 && (cameraRotation === 90 || cameraRotation === 270)) ? 1 / a : a;
+      }
+      // Setup > Camera > "Show the whole camera picture". Off (default): the live view is cut to the photo box. On: the live
+      // view shows everything the camera sees and the box is only highlighted. Shots are stored whole either way, so prints
+      // do not change. Saved with the rest of Setup (snapshotSetup / applySetup).
+      var liveFullOn = false;
+      (function () {
+        var t = document.getElementById('liveFullToggle');
+        if (!t) return;
+        t.addEventListener('change', function (e) {
+          liveFullOn = !!e.target.checked;
+          try { applyStageAspect(); } catch (er) { }
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        });
+      })();
       // Largest centred box of the photo's shape inside the camera picture, in %.
       function guideRect(cam, box) {
         if (box < cam) { var wp = box / cam * 100; return { l: (100 - wp) / 2, t: 0, w: wp, h: 100 }; }
@@ -42300,7 +42330,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         try { if (state === 'capturing') box = shotBoxAspect(stageShot); } catch (e) { }
         var sf = document.getElementById('stageFrame');
         var isPort = (window.innerHeight && window.innerWidth) ? (window.innerHeight > window.innerWidth) : false;
-        var sa = state === 'capturing' ? box : (photoFit === 'whole' ? cam : box);                 // whole photo: camera picture between sessions; per-shot box during capture
+        // "Show the whole camera picture": while shooting, the stage takes the camera's own shape and the photo box is only
+        // highlighted (the rest dimmed), like dslrBooth. Otherwise the stage is cut to the box (what you see is what prints).
+        var fullView = !!liveFullOn && state === 'capturing', camV = fullView ? camViewAspect() : cam;
+        var sa = state === 'capturing' ? (fullView ? camV : box) : (photoFit === 'whole' ? cam : box);                 // whole photo: camera picture between sessions; per-shot box during capture
         // Between guests (idle, welcome, layout picker) use viewport shape so the
         // welcome screen fills both landscape and portrait screens edge-to-edge
         // (except classic 2-screen panel mode on landscape).
@@ -42331,11 +42364,26 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         try { if (typeof positionLayoutEditOverlays === 'function') positionLayoutEditOverlays(); } catch (e) { }
         var live = true;
         try { live = state !== 'result' && !(sess && sess.reviewing); } catch (e) { }
-        placeGuide(document.getElementById('boxGuide'), cam, box, false);
+        var decorating = !!(sess && sess.decorating);
+        var editing = typeof layoutEditorActive !== 'undefined' && !!layoutEditorActive;
+        var guideOn = fullView && !showingStrip && !decorating && !editing;   // highlight the part of the camera picture that goes into this shot's box
+        placeGuide(document.getElementById('boxGuide'), camV, box, guideOn);
+        if (typeof cameraRotation !== 'undefined' && (cameraRotation === 90 || cameraRotation === 270) && typeof applyCameraPreviewTransform === 'function') {
+          var _fitRotStage = function () {
+            try {
+              var mirR = typeof mirrorPreview === 'function' && mirrorPreview();
+              applyCameraPreviewTransform(video, mirR, true);
+              if (typeof nativeCam !== 'undefined' && nativeCam && nativeCam.stageCanvas) applyCameraPreviewTransform(nativeCam.stageCanvas, mirR, true);
+              if (typeof usbCam !== 'undefined' && usbCam && usbCam.stageCanvas) applyCameraPreviewTransform(usbCam.stageCanvas, mirR, true);
+            } catch (e) { }
+          };
+          _fitRotStage();
+          try { requestAnimationFrame(_fitRotStage); } catch (e) { }
+        }
         try {
           if (typeof G !== 'undefined' && G && G.d) {
             var gf = G.d.getElementById('frame');
-            var ga = showingStrip ? sa : state === 'capturing' ? box : cam;   // the finished strip's shape / standard camera shape between guests
+            var ga = showingStrip ? sa : state === 'capturing' ? (fullView ? camV : box) : cam;   // the finished strip's shape / standard camera shape between guests
             G.d.body.style.setProperty('--ga', ga.toFixed(4));
             if (gf) {
               if (guestWelcomeStyle !== 'panel') { gf.style.aspectRatio = ''; gf.style.height = ''; }
@@ -42348,7 +42396,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                 gf.style.height = gPort ? ('min(58vh, ' + (92 / panelAr).toFixed(2) + 'vw)') : ('min(94vh, ' + (60 / panelAr).toFixed(2) + 'vw)');
               }
             }
-            placeGuide(G.d.getElementById('guide'), cam, box, false);
+            placeGuide(G.d.getElementById('guide'), camV, box, guideOn);
             G.film.style.setProperty('--box-aspect', filmBox.toFixed(4));
           }
         } catch (e) { }
@@ -62563,7 +62611,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         '.gb{display:flex;flex-direction:column;gap:calc(1.4vh * min(var(--ui-btn-scale,1),2));width:min(100%,calc(22vw * max(1,min(var(--ui-btn-scale,1),2))));min-width:0;opacity:var(--ui-btn-opacity,1);}' +
         '.gbtn{min-height:calc(max(56px,7vh) * min(var(--ui-btn-scale,1),2));padding:calc(1vh * min(var(--ui-btn-scale,1),2)) calc(1.2vw * min(var(--ui-btn-scale,1),2));border-radius:99px;border:2px solid var(--ink);background:#fff;color:var(--ink);font:800 calc(clamp(15px,1.3vw,26px) * min(var(--ui-btn-scale,1),2)) Manrope,sans-serif;cursor:pointer;touch-action:manipulation;max-width:100%;}' +
         '.gbtn.strong{background:var(--red);border-color:var(--red);color:#fff;}' +
-        '.guide{position:absolute;z-index:2;display:none;pointer-events:none;border:3px dashed rgba(255,255,255,.9);border-radius:8px;box-shadow:0 0 0 9999px rgba(10,8,12,.45);}.guide.on{display:block;}' +
+        '.guide{position:absolute;z-index:2;display:none;pointer-events:none;border:3px dashed rgba(255,255,255,.9);border-radius:8px;box-shadow:0 0 0 9999px rgba(10,8,12,.45);}.guide.on{display:block;}.guide span{position:absolute;left:8px;top:6px;font:800 10px Manrope,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;opacity:.85;text-shadow:0 1px 4px rgba(0,0,0,.6);}body.in-review .guide,body.edit-preview .guide{display:none !important;}' +
         '.film div.f{border:2px solid var(--red);}' +
         '.chip{padding:.8vh 1.2vw;border-radius:99px;background:var(--ink);color:#fff;font-weight:800;font-size:clamp(10px,.85vw,15px);letter-spacing:.18em;text-transform:uppercase;}' +
         '.qrs{display:flex;flex-direction:column;gap:2.4vh;align-items:center;}' +
@@ -62705,7 +62753,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         '<div><p class="msg" id="msg">Tap or press the button to start</p><p class="sub" id="sub"></p></div>' +
         '<div><p class="ev" id="ev"></p><p class="dt" id="dt"></p><div class="pwr hide" id="pwr"></div></div>' +
         '</div>' +
-        '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide"></div><img class="res" id="res" alt="Your photo">' +
+        '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo">' +
         '<div class="gready hide" id="gReady"><p class="gready-title">Get ready!</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Start</button></div>' +
         '<div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>' +
         '<div class="flash" id="flash"></div>' +
@@ -63072,8 +63120,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           const camA = typeof camAspect === 'function' ? camAspect() : 4 / 3;
           const shotBoxA = state === 'capturing' && typeof shotBoxAspect === 'function' ? shotBoxAspect(stageShot) : (typeof currentBoxAspect === 'function' ? currentBoxAspect() : 0.8);
           const filmBoxA = typeof currentBoxAspect === 'function' ? currentBoxAspect() : 0.8;
-          const gaVal = showingStripG ? (previewCanvas.width / previewCanvas.height) : (state === 'capturing' ? shotBoxA : camA);
+          const gaVal = showingStripG ? (previewCanvas.width / previewCanvas.height) : (state === 'capturing' ? ((liveFullOn && typeof camViewAspect === 'function') ? camViewAspect() : shotBoxA) : camA);   // liveFullOn: the whole camera picture, box only highlighted
           G.d.body.style.setProperty('--ga', gaVal.toFixed(4));
+          if (typeof placeGuide === 'function') {
+            const guideOnG = !!(typeof liveFullOn !== 'undefined' && liveFullOn) && state === 'capturing' && !showingStripG && !resultPre && !reviewingPre && !(typeof layoutEditorActive !== 'undefined' && layoutEditorActive) && !G.d.body.classList.contains('in-review');
+            placeGuide(G.d.getElementById('guide'), gaVal, shotBoxA, guideOnG);
+          }
           if (G.film) G.film.style.setProperty('--box-aspect', filmBoxA.toFixed(4));
           if (gf && psMode) {
             gf.style.aspectRatio = '';
@@ -63435,27 +63487,30 @@ function tabletPicSig(src) {
   return t.length + ':' + h;
 }
 // The shape of the guest picture (ga) and of one photo in the side strip (film), worked out the way applyStageAspect() does it for the
-// laptop's own guest window: the finished strip's shape, the shot's box while shooting, the camera's shape between guests.
+// laptop's own guest window: the finished strip's shape, the camera shape (with a highlight box) when "Show the whole camera picture"
+// is on while shooting, otherwise the shot's box while shooting, and the camera's shape between guests.
 // (This used to call a function called layoutBoxAspect that the booth does not have, so building the screen state threw every
 // time and the tablet never got a screen state: no shot preview, no QR code, no sizes. The error was swallowed.)
 function tabletGuestAspects() {
-  let film = 0.8, ga = 1.3333;
-  try { film = currentBoxAspect(); } catch (e) { }
+  let film = 0.8, ga = 1.3333, box = 0.8, full = false;
+  try { film = currentBoxAspect(); box = film; } catch (e) { }
   try {
     const cam = camAspect();
-    let box = film;
     try { if (state === 'capturing') box = shotBoxAspect(stageShot); } catch (e) { }
     let strip = false;
     try { strip = (state === 'result' || !!(sess && sess.reviewing)) && previewCanvas.width > 0 && previewCanvas.style.display !== 'none'; } catch (e) { }
-    ga = strip ? previewCanvas.width / previewCanvas.height : (state === 'capturing' ? box : cam);
+    const fullView = typeof liveFullOn !== 'undefined' && !!liveFullOn && state === 'capturing';
+    const camV = fullView && typeof camViewAspect === 'function' ? camViewAspect() : cam;
+    full = !!(fullView && !strip);
+    ga = strip ? previewCanvas.width / previewCanvas.height : (state === 'capturing' ? (fullView ? camV : box) : cam);
   } catch (e) { }
-  return { ga: ga > 0 ? ga : 1.3333, film: film > 0 ? film : 0.8 };
+  return { ga: ga > 0 ? ga : 1.3333, film: film > 0 ? film : 0.8, box: box > 0 ? box : 0.8, full };
 }
-// Called by applyStageAspect(): send the screen again when the shapes changed (a new layout, shooting starts, the strip is shown).
+// Called by applyStageAspect(): send the screen again when the shapes or the photo-area highlight changed.
 function tabletBridgeAspect() {
   if (!tabletGuestOpen()) return;
   const a = tabletGuestAspects();
-  const key = a.ga.toFixed(4) + '|' + a.film.toFixed(4);
+  const key = a.ga.toFixed(4) + '|' + a.film.toFixed(4) + '|' + (a.full ? a.box.toFixed(4) : '0');
   if (tabletBridge.aspKey !== key) { tabletBridge.aspKey = key; tabletBridgeSync(); }
 }
 // The booth's size and opacity settings for the countdown, the buttons and the photo strip (Setup: Display & monitor size,
@@ -63932,6 +63987,19 @@ async function buildAndPushTabletState() {
     } catch (e) { }
   }
 
+  const hideCam = !!(result || reviewing || shotReview || (welcome && attractMode !== 'camera'));
+  let guide = null;
+  if (asp.full && !ed && !hideCam && !pickOpen && !ready && asp.ga > 0 && asp.box > 0) {
+    const r = typeof guideRect === 'function'
+      ? guideRect(asp.ga, asp.box)
+      : (asp.box < asp.ga
+        ? { l: (100 - asp.box / asp.ga * 100) / 2, t: 0, w: asp.box / asp.ga * 100, h: 100 }
+        : { l: 0, t: (100 - asp.ga / asp.box * 100) / 2, w: 100, h: asp.ga / asp.box * 100 });
+    if (!(r.w > 97 && r.h > 97)) {
+      guide = { l: Number(r.l.toFixed(3)), t: Number(r.t.toFixed(3)), w: Number(r.w.toFixed(3)), h: Number(r.h.toFixed(3)) };
+    }
+  }
+
   const payload = Object.assign({
     psMode,
     isWelcome: !!welcome,
@@ -63946,9 +64014,10 @@ async function buildAndPushTabletState() {
     ga: Number(asp.ga.toFixed(4)),
     wa: welWa,
     boxAspect: Number(asp.film.toFixed(4)),
+    guide,
     welFull: !!(welcome && !psMode && welcomeGeo && guestWelcomeStyle !== 'panel'),
     welFullPs: !!(psMode && welcome),
-    hideCam: !!(result || reviewing || shotReview || (welcome && attractMode !== 'camera')),
+    hideCam,
     useRemoteStream: !!useRemoteStream,
     remoteMirror: !!(mirror && !bgActive),
     mirror,
@@ -93879,7 +93948,7 @@ function fxWavUrl(kind) {
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, photoFit: photoFit,
-          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome,
+          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome,
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
           outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
@@ -94040,6 +94109,7 @@ function fxWavUrl(kind) {
           if (typeof s.reviewEach === 'boolean') { reviewEach = s.reviewEach; reviewEachToggle.checked = s.reviewEach; }
           if (typeof s.resultReviewSec === 'number') { resultReviewSec = Math.max(0, Math.min(300, Math.floor(s.resultReviewSec) || 0)); setSelectValue('resultReviewSelect', resultReviewSec); }
           if (typeof s.reviewFraming === 'boolean') { reviewFramingOn = s.reviewFraming; var rft = document.getElementById('reviewFramingToggle'); if (rft) rft.checked = reviewFramingOn; }
+          if (typeof s.liveFull === 'boolean') { liveFullOn = s.liveFull; var lft = document.getElementById('liveFullToggle'); if (lft) lft.checked = liveFullOn; }
           if (typeof s.qrPop === 'boolean') { qrPopOn = s.qrPop; refreshQrPopUI(); }
           if (typeof s.hideQr === 'boolean') { hideQrOn = s.hideQr; refreshQrPopUI(); }
           if (typeof s.qrPopDelay === 'number') { qrPopDelay = Math.max(0, Math.min(15, s.qrPopDelay)); setSelectValue('qrPopDelaySelect', qrPopDelay); }

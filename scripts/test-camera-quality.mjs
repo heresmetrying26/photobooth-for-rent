@@ -1221,6 +1221,56 @@ test('offlineOutputScale, offlineShotMaxPx, and offlineJpegQuality enforce ~5x d
   assert.equal(o.sb.offlineJpegQuality('print'), 0.95);
 });
 
+// ---- Setup > Camera > "Show the whole camera picture": the live view keeps the camera's own shape and the photo box is only
+// highlighted (like dslrBooth). Shots are stored whole either way, so prints do not change. ----
+test('whole-camera live view: a turned camera swaps the shape, the highlight sits centred, and it hides when the box already matches', () => {
+  const mk = (w, h, rot) => {
+    const sb = { cameraRotation: rot, camVideoSize: () => ({ w, h }) };
+    vm.createContext(sb);
+    vm.runInContext(['camAspect', 'camViewAspect', 'guideRect', 'placeGuide'].map(pageFunction).join('\n'), sb);
+    return sb;
+  };
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const ipad = mk(1440, 1080, 0);
+  assert(near(ipad.camViewAspect(), 4 / 3), 'iPad 4:3 stays 4:3');
+  assert(near(mk(1440, 1080, 90).camViewAspect(), 3 / 4), 'camera turned 90: the guest sees 3:4');
+  assert(near(mk(1440, 1080, 270).camViewAspect(), 3 / 4), 'camera turned 270: the guest sees 3:4');
+  assert(near(mk(1440, 1080, 180).camViewAspect(), 4 / 3), 'camera turned 180: same shape');
+  assert(near(mk(0, 0, 0).camViewAspect(), 4 / 3), 'no picture yet: 4:3');
+  // a square strip photo inside a 4:3 picture: full height, a quarter of the width cut (12.5% each side)
+  const sq = ipad.guideRect(4 / 3, 1);
+  assert(near(sq.l, 12.5) && near(sq.t, 0) && near(sq.w, 75) && near(sq.h, 100), JSON.stringify(sq));
+  // a box wider than the picture: full width, top and bottom cut
+  const wide = ipad.guideRect(4 / 3, 2);
+  assert(near(wide.l, 0) && near(wide.w, 100) && near(wide.h, 200 / 3) && near(wide.t, 100 / 6), JSON.stringify(wide));
+  const el = () => ({ style: {}, classList: { on: false, toggle(c, v) { this.on = !!v; } } });
+  const g = el(); ipad.placeGuide(g, 4 / 3, 1, true);
+  assert(g.classList.on && g.style.left === '12.5%' && g.style.width === '75%' && g.style.height === '100%', 'highlight shown, centred');
+  const off = el(); ipad.placeGuide(off, 4 / 3, 1, false);
+  assert(!off.classList.on, 'highlight stays hidden when the option is off');
+  const same = el(); ipad.placeGuide(same, 1.5, 1.5, true);
+  assert(!same.classList.on, 'no highlight when the box is already the whole picture');
+});
+test('whole-camera live view: stage, guest window and saved setup all follow the same switch; the default stays "cut to the box"', () => {
+  assert(/var liveFullOn = false;/.test(page), 'off by default');
+  assert(page.includes("var fullView = !!liveFullOn && state === 'capturing', camV = fullView ? camViewAspect() : cam;"), 'stage decides full view only while shooting');
+  assert(page.includes("var sa = state === 'capturing' ? (fullView ? camV : box)"), 'stage takes the camera shape in full view, the box shape otherwise');
+  assert(page.includes("placeGuide(document.getElementById('boxGuide'), camV, box, guideOn)"), 'main stage highlight');
+  assert(page.includes("var guideOn = fullView && !showingStrip && !decorating && !editing;"), 'main stage highlight hides while decorating or editing layout');
+  assert(page.includes("placeGuide(G.d.getElementById('guide'), camV, box, guideOn)"), 'guest window highlight');
+  assert(page.includes("body.in-review .guide,body.edit-preview .guide{display:none !important;}"), 'guest window highlight hides during shot review and resize preview');
+  assert(page.includes('<div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div>'), 'guest window highlight carries the Photo area label');
+  assert(page.includes("(liveFullOn && typeof camViewAspect === 'function') ? camViewAspect() : shotBoxA"), 'guest window shape in guestRender');
+  assert(page.includes("placeGuide(G.d.getElementById('guide'), gaVal, shotBoxA, guideOnG)"), 'guestRender keeps guest window highlight in sync');
+  assert(page.includes("var _fitRotStage = function ()"), 'applyStageAspect re-fits rotated camera preview when stage shape changes');
+  assert(page.includes('liveFull: !!liveFullOn'), 'saved with Setup');
+  assert(/typeof s\.liveFull === 'boolean'/.test(page), 'restored from Setup');
+  assert(page.includes('id="liveFullToggle"'), 'Setup has the switch');
+  // shots are always the whole camera frame, so the print never depends on the switch
+  const grab = pageFunction('grabFrameCanvas');
+  assert(/sx = 0, sy = 0, sw = vw, sh = vh/.test(grab), 'shots are stored whole');
+});
+
 // ---- the committed page is what the sources make ----
 test('protected/booth.html is exactly what protected/src builds (run npm run build if this fails)', () => {
   const built = assemble();

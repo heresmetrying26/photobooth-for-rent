@@ -14,6 +14,10 @@ import {
   buildChromiumSwitches,
   markStartupBegin,
   markStartupReady,
+  markRunBegin,
+  markRunClean,
+  windowsUnexpectedShutdowns,
+  RESTARTS_FOR_SAFE,
   recordGpuCrash,
   recordUnresponsive,
   markAutoRelaunch,
@@ -258,4 +262,101 @@ test('initHelper({ deferWarm: true }) schedules staggered warm-up and cleans up 
   initHelper({ workerPath: '', deferWarm: true, logger: () => { } });
   stopHelper();
   assert.ok(true);
+});
+
+// ---- laptop restarts: Windows log + run marker -> Safe Graphics on the 2nd unexpected restart in 7 days ----
+const EVT = ['2026-12-02T01:02:03.0000000+08:00|1001|The computer has rebooted from a bugcheck. The bugcheck was: 0x00000116 (0x1, 0x2, 0x3, 0x4).'];
+
+test('a laptop restart (run marker left behind + Windows unexpected-shutdown event) counts; the 2nd in a week turns Safe Graphics on', () => {
+  const dir = makeTmpDir();
+  try {
+    const t0 = Date.parse('2026-12-02T00:00:00Z');
+    markRunBegin(dir, t0);
+    const a = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 3600e3, shutdownCheck: () => EVT, uptimeMs: 600e3 });
+    assert.ok(a.restart, 'first unexpected restart is reported');
+    assert.equal(a.restart.count, 1);
+    assert.equal(a.restart.switchedToSafe, false, 'one restart alone does not slow every guest down');
+    assert.equal(a.safe, false);
+    assert.deepEqual(a.restart.events, EVT);
+    assert.equal(a.restart.viaEventLog, true);
+    // The same marker read again (a second launch that quit at once, or the same start probed twice) is not counted twice.
+    const again = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 3601e3, shutdownCheck: () => EVT, uptimeMs: 600e3 });
+    assert.equal(again.restart, null, 'same run marker is only counted once');
+    assert.equal(again.safe, false);
+    // Next run starts, then the laptop dies again.
+    markRunBegin(dir, t0 + 2 * 3600e3);
+    const b = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 3 * 3600e3, shutdownCheck: () => EVT, uptimeMs: 600e3 });
+    assert.equal(RESTARTS_FOR_SAFE, 2);
+    assert.ok(b.restart && b.restart.switchedToSafe, 'second restart switches Safe Graphics on');
+    assert.equal(b.safe, true);
+    assert.equal(b.reason, 'laptop-restart');
+    assert.ok(Math.abs(b.safeAt - (t0 + 3 * 3600e3)) < 1000);
+    // And the summary shown in Setup reports why.
+    assert.equal(graphicsStatusSummary({ dataDir: dir, activeSafe: true, activeReason: b.reason }).lastReason, 'laptop-restart');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('an app crash or a normal Windows restart is not counted, and neither is anything outside Windows', () => {
+  const dir = makeTmpDir();
+  try {
+    const t0 = Date.parse('2026-12-02T00:00:00Z');
+    markRunBegin(dir, t0);
+    // The app died alone (Task Manager, crash): Windows reports no unexpected shutdown.
+    const none = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 1000, shutdownCheck: () => [], uptimeMs: 99e9 });
+    assert.equal(none.restart, null);
+    assert.equal(none.safe, false);
+    // A Mac laptop never looks at the marker.
+    const mac = evaluateGraphicsMode({ dataDir: dir, platform: 'darwin', now: t0 + 1000, shutdownCheck: () => { throw new Error('must not be asked'); }, uptimeMs: 1000 });
+    assert.equal(mac.restart, null);
+    // A normal quit removes the marker: nothing to count even if the log has old events.
+    markRunClean(dir);
+    assert.equal(existsSync(join(dir, 'run-marker')), false);
+    const clean = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 2000, shutdownCheck: () => EVT, uptimeMs: 1000 });
+    assert.equal(clean.restart, null);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('when the Windows log cannot be read the laptop start time decides; an operator who chose normal graphics is never switched', () => {
+  const dir = makeTmpDir();
+  try {
+    const t0 = Date.parse('2026-12-02T00:00:00Z');
+    // Log unreadable, laptop booted AFTER the app started: counted.
+    markRunBegin(dir, t0);
+    const booted = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 3600e3, shutdownCheck: () => null, uptimeMs: 600e3 });
+    assert.ok(booted.restart && booted.restart.viaEventLog === false);
+    // Log unreadable, laptop was already running when the app started (the app alone died): not counted.
+    markRunBegin(dir, t0 + 7200e3);
+    const same = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 7300e3, shutdownCheck: () => null, uptimeMs: 30 * 24 * 3600e3 });
+    assert.equal(same.restart, null);
+    // The operator pressed "Use normal graphics": restarts are counted but never switch it on.
+    setManualSafeGraphics({ dataDir: dir, mode: 'off' });
+    markRunBegin(dir, t0 + 8000e3);
+    const e1 = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 8100e3, shutdownCheck: () => EVT, uptimeMs: 100e3 });
+    markRunBegin(dir, t0 + 8200e3);
+    const e2 = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 8300e3, shutdownCheck: () => EVT, uptimeMs: 100e3 });
+    assert.ok(e1.restart && e2.restart);
+    assert.equal(e2.restart.switchedToSafe, false);
+    assert.equal(e2.safe, false);
+    assert.equal(e2.reason, 'manual-off');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('windowsUnexpectedShutdowns reads the System log through PowerShell and says null when it cannot', () => {
+  const asked = [];
+  const ok = (cmd, args, opts) => { asked.push({ cmd, args, opts }); return { status: 0, stdout: EVT[0] + '\r\n\r\n' }; };
+  const since = Date.parse('2026-12-02T00:00:00Z');
+  const lines = windowsUnexpectedShutdowns(since, ok, 'win32');
+  assert.deepEqual(lines, EVT);
+  assert.equal(asked[0].cmd, 'powershell.exe');
+  const script = asked[0].args[asked[0].args.length - 1];
+  assert.ok(/Id=41,1001,6008/.test(script) && /LogName='System'/.test(script), 'asks for events 41 / 1001 / 6008 from the System log');
+  assert.ok(script.includes('FromUnixTimeMilliseconds(' + since + ')'), 'only events since the run started');
+  assert.ok(script.includes("-replace '\\s+',' '"), 'PowerShell gets a real whitespace pattern, not a bare s+');
+  assert.ok(/exit 0\s*$/.test(script), 'no matching event must come back as an empty list, not as a failure (PowerShell exits 1 when nothing matched)');
+  assert.ok(asked[0].opts.timeout > 0 && asked[0].opts.timeout <= 10000, 'never hangs the start-up');
+  assert.deepEqual(windowsUnexpectedShutdowns(1, () => ({ status: 0, stdout: '' }), 'win32'), [], 'no events = empty list');
+  assert.equal(windowsUnexpectedShutdowns(1, () => ({ status: 1, stdout: '' }), 'win32'), null);
+  assert.equal(windowsUnexpectedShutdowns(1, () => ({ error: new Error('ENOENT') }), 'win32'), null);
+  assert.equal(windowsUnexpectedShutdowns(1, () => { throw new Error('boom'); }, 'win32'), null);
+  assert.equal(windowsUnexpectedShutdowns(1, ok, 'darwin'), null, 'only on Windows');
 });

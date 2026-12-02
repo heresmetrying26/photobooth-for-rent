@@ -16,8 +16,14 @@
 //      and switch automatically to Safe Graphics (hardware acceleration off) for 30 days.
 //   4. Operators can also toggle Safe Graphics manually in Setup -> licence & diagnostics, or pass
 //      --safe-graphics / --disable-gpu on the command line.
+//   5. Windows only: a laptop that powers off or blue-screens takes the app with it, so nothing can be recorded at the time.
+//      The app leaves a run marker while it runs and removes it on a normal quit. If the marker is still there at the next start
+//      and Windows logged an unexpected shutdown since (event 41 / 6008 / 1001), that is counted; the 2nd unexpected restart in 7 days
+//      switches Safe Graphics on for 30 days (it also clears the GPU caches) and the Windows reason goes into camera.log.
 import { readFileSync, writeFileSync, rmSync, existsSync, openSync, writeSync, fsyncSync, closeSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { uptime } from 'node:os';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const SAFE_GFX_DAYS = 30;
@@ -26,8 +32,42 @@ export const STARTUP_HANG_WINDOW_MS = DAY_MS;
 export const AUTO_RELAUNCH_COOLDOWN_MS = 5 * 60 * 1000;
 export const GPU_CACHE_DIRS = ['GPUCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'GrShaderCache', 'ShaderCache'];
 
+export const RESTART_WINDOW_MS = 7 * DAY_MS;
+export const RESTARTS_FOR_SAFE = 2;
+
 const gfxPath = (dataDir) => join(dataDir, 'graphics.json');
 const probePath = (dataDir) => join(dataDir, 'startup-probe');
+const runPath = (dataDir) => join(dataDir, 'run-marker');
+
+/** Written once this copy of the app owns the single-instance lock; removed on a normal quit or a Windows sign-out / shutdown. */
+export function markRunBegin(dataDir, now = Date.now()) {
+  if (!dataDir) return;
+  try {
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(runPath(dataDir), JSON.stringify({ at: now }));
+  } catch { /* ignore */ }
+}
+
+export function markRunClean(dataDir) {
+  if (!dataDir) return;
+  try { rmSync(runPath(dataDir), { force: true }); } catch { /* ignore */ }
+}
+
+/**
+ * Windows System log: unexpected-shutdown events since `sinceMs` (Kernel-Power 41, "previous shutdown was unexpected" 6008,
+ * "rebooted from a bugcheck" 1001, which carries the stop code). Returns lines "time|id|text", [] when there are none, and null
+ * when the log could not be read (not Windows, PowerShell missing or slow). `run` is replaceable for tests.
+ */
+export function windowsUnexpectedShutdowns(sinceMs, run = spawnSync, platform = process.platform) {
+  if (platform !== 'win32') return null;
+  const script = "$ErrorActionPreference='SilentlyContinue'; $s=[DateTimeOffset]::FromUnixTimeMilliseconds(" + Math.max(0, Math.floor(Number(sinceMs) || 0)) + ").LocalDateTime; "
+    + "Get-WinEvent -FilterHashtable @{LogName='System';Id=41,1001,6008;StartTime=$s} -MaxEvents 6 | ForEach-Object { $m=($_.Message -replace '\\s+',' '); if($m.Length -gt 240){$m=$m.Substring(0,240)}; '{0}|{1}|{2}' -f $_.TimeCreated.ToString('o'),$_.Id,$m }; exit 0";   // exit 0: PowerShell exits 1 when no event matched, which is the good news here
+  try {
+    const r = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { timeout: 8000, windowsHide: true, encoding: 'utf8' });
+    if (!r || r.error || r.status !== 0) return null;
+    return String(r.stdout || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  } catch { return null; }
+}
 
 function cleanTsList(arr, now, windowMs) {
   return (Array.isArray(arr) ? arr : [])
@@ -46,7 +86,9 @@ export function readGraphicsState(dataDir) {
     manualSafe: typeof raw.manualSafe === 'boolean' ? raw.manualSafe : null,
     clearCache: !!raw.clearCache,
     lastAutoRelaunchAt: Number(raw.lastAutoRelaunchAt) || 0,
-    lastReason: typeof raw.lastReason === 'string' ? raw.lastReason : ''
+    lastReason: typeof raw.lastReason === 'string' ? raw.lastReason : '',
+    restarts: Array.isArray(raw.restarts) ? raw.restarts : [],
+    lastRestartRunAt: Number(raw.lastRestartRunAt) || 0
   };
 }
 
@@ -78,7 +120,7 @@ export function clearGpuCaches(dataDir) {
  * Evaluates whether this launch should run in Safe Graphics mode (hardware acceleration off).
  * Must be called BEFORE app.whenReady() and before Chromium creates any GPU/shader cache files.
  */
-export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now() }) {
+export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), platform = process.platform, uptimeMs = uptime() * 1000, shutdownCheck = windowsUnexpectedShutdowns }) {
   const args = Array.isArray(argv) ? argv : [];
   const cliSafe = args.some((a) => a === '--safe-graphics' || a === '--disable-gpu');
   const st = readGraphicsState(dataDir);
@@ -101,6 +143,35 @@ export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now() }) {
       st.crashes = [];
     }
     dirty = true;
+  }
+
+  // The previous run never removed its run marker. If Windows logged an unexpected shutdown since then, the laptop itself went down.
+  // The marker is not removed here (a second launch that quits at once must not hide it); the run that owns the lock overwrites it.
+  let restart = null;
+  const runFile = runPath(dataDir);
+  if (platform === 'win32' && existsSync(runFile)) {
+    let at = 0;
+    try { at = Number(JSON.parse(readFileSync(runFile, 'utf8')).at) || 0; } catch { at = 0; }
+    if (at > 0 && at !== st.lastRestartRunAt) {
+      let events = null;
+      try { events = shutdownCheck(at - 60 * 1000); } catch { events = null; }
+      // Windows' own log is the proof. Only when it cannot be read, fall back to "the laptop booted after the app started".
+      const restarted = Array.isArray(events) ? events.length > 0 : (now - uptimeMs) > at + 5000;
+      if (restarted) {
+        st.lastRestartRunAt = at;
+        st.restarts = cleanTsList(st.restarts, now, RESTART_WINDOW_MS).concat(now);
+        st.clearCache = true;   // a power cut can leave half-written GPU shader caches
+        let switchedToSafe = false;
+        if (st.manualSafe !== false && st.restarts.length >= RESTARTS_FOR_SAFE) {
+          st.safeAt = now;
+          st.lastReason = 'laptop-restart';
+          st.restarts = [];
+          switchedToSafe = true;
+        }
+        restart = { at, count: st.restarts.length, switchedToSafe, events: Array.isArray(events) ? events : [], viaEventLog: Array.isArray(events) };
+        dirty = true;
+      }
+    }
   }
 
   let safe = false;
@@ -135,6 +206,7 @@ export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now() }) {
     clearedCaches,
     manualSafe: st.manualSafe,
     safeAt: st.safeAt,
+    restart,
     state: st
   };
 }

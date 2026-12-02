@@ -333,9 +333,9 @@ function masterSandbox(o) {
   sb.calls = calls; sb.store = store; sb.get = e => vm.runInContext(e, sb);
   return sb;
 }
-test('master PNG: on by default on the laptop app only, and the per-laptop setting turns it off', () => {
+test('master PNG: off by default, laptop app only, and the per-laptop setting turns it on', () => {
   assert.equal(masterSandbox({ desktop: false }).get('masterPngOn()'), false, 'tablet / web booth: never');
-  assert.equal(masterSandbox({ desktop: true }).get('masterPngOn()'), true, 'laptop: default on');
+  assert.equal(masterSandbox({ desktop: true }).get('masterPngOn()'), false, 'laptop: default off (a lossless PNG every session is heavy; prints are 100% JPEG)');
   assert.equal(masterSandbox({ desktop: true, store: [['pb4u.masterPng', '0']] }).get('masterPngOn()'), false, 'turned off');
   assert.equal(masterSandbox({ desktop: true, store: [['pb4u.masterPng', '1']] }).get('masterPngOn()'), true);
 });

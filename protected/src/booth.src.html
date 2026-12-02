@@ -26309,7 +26309,8 @@
                 <label class="switch-row" id="ppPrintFirstRow"><span>Print first before showing QR</span><input
                     type="checkbox" id="ppPrintFirst"></label>
                 <p class="panel-hint" id="ppPrintFirstHint" style="margin:2px 0 6px;">Wait until printing completes before
-                  showing the QR code on screen.</p>
+                  showing the QR code on screen (up to 25 seconds, and the next guest waits too). Leave it off to show the QR right
+                  away while the photo prints.</p>
                 <label class="switch-row" id="ppGuestReqRow" style="display:none;"><span>Let guests ask for a print from
                     their phone</span><input type="checkbox" id="ppGuestReq"></label>
                 <p class="panel-hint" id="ppGuestReqHint" style="margin:2px 0 6px; display:none;">Their photo page gets an
@@ -27384,11 +27385,14 @@
           <p class="panel-hint" id="qrPopHint" style="margin:2px 0 8px;">Shows the finished picture on its own first,
             then opens a big pop-up with the QR code (or Print &amp; Done when No QR is chosen).</p>
           <label class="switch-row" id="afterPrintFirstRow" style="margin-top:6px;">
-            <span>Print first before showing QR pop-up</span>
+            <span>Wait for the print before showing the QR</span>
             <input type="checkbox" id="afterPrintFirstToggle">
           </label>
-          <p class="panel-hint" id="afterPrintFirstHint" style="margin:2px 0 8px;">Synced with Automatic printing in the Printer tab. Waits
-            until auto-print finishes before revealing the download QR (or switches Print &amp; Done straight to Ready).
+          <p class="panel-hint" id="afterPrintFirstHint" style="margin:2px 0 8px;"><b>Off (the QR shows right away):</b> the
+            QR appears next to the photo as soon as the session ends, while it prints. <b>On:</b> the QR stays hidden under
+            &ldquo;Printing in progress&hellip;&rdquo; until the print is done (up to 25 seconds), and the next guest waits too. This
+            applies to the side-by-side layout and to the pop-up. It is the same switch as &ldquo;Print first before showing QR&rdquo;
+            in the Printer tab, and does nothing with No QR.
           </p>
           <div class="opt-row" id="resultReviewRow" style="margin-top:8px;">
             <span class="lbl">Auto-return for next guest</span>
@@ -27459,10 +27463,12 @@
           <div class="sub-group" id="masterBox" style="margin-top:12px; display:none;">
             <p class="sub-label">Master copy (laptop app)</p>
             <label class="switch-row"><span>Also keep a lossless PNG master</span><input type="checkbox"
-                id="masterPngToggle" checked></label>
-            <p class="panel-hint" style="margin-top:6px;">Saves every finished strip / print a second time as a lossless PNG
-              (about 5&ndash;15 MB each) in a &ldquo;Masters&rdquo; folder inside the event folder. It is for you only: it never
-              appears in the gallery, on a guest&rsquo;s page or over the booth Wi-Fi. Uses about 10 MB of disk per session.</p>
+                id="masterPngToggle"></label>
+            <p class="panel-hint" style="margin-top:6px;">Off by default. Prints are already saved at the best JPEG quality and solo
+              photos keep the camera&rsquo;s own file, so most events do not need this. When on, it saves every finished strip / print
+              a second time as a lossless PNG (about 5&ndash;15 MB each) in a &ldquo;Masters&rdquo; folder inside the event folder.
+              It is for you only: it never appears in the gallery, on a guest&rsquo;s page or over the booth Wi-Fi. It uses about
+              10 MB of disk per session, and extra memory and processor time on the laptop after each session.</p>
           </div>
         </div>
         <div class="panel-section d7-pane" data-d7="pay" id="paySection" style="display:none;">
@@ -36126,11 +36132,14 @@
       // Every finished picture is also saved as a lossless PNG (<n>_<layout>_master.png) into a "Masters" folder inside the event
       // folder: the closest thing to a camera original, for the operator. The laptop app keeps it out of the gallery, the guest pages
       // and every file route (see MASTER_RE in desktop/lib/photos.mjs), and uploadToDrive keeps it out of the guest-link machinery.
-      // The setting is per laptop (on by default). It runs after the JPEG is saved and never delays or fails the guest's session.
+      // The setting is per laptop and OFF by default (it was on until 2026-12-02: a 24-million-pixel PNG every session is a lot of
+      // memory and processor time on a small laptop, and prints / solo photos are already saved at full quality). A laptop whose
+      // operator ticked it keeps it: the switch stores '1' when on and '0' when off. It runs after the JPEG is saved and never delays
+      // or fails the guest's session.
       const MASTER_PNG_KEY = 'pb4u.masterPng';
       function masterPngOn() {
         if (!DESKTOP) return false;
-        try { return localStorage.getItem(MASTER_PNG_KEY) !== '0'; } catch (e) { return true; }
+        try { return localStorage.getItem(MASTER_PNG_KEY) === '1'; } catch (e) { return false; }
       }
       async function saveMasterPng(canvas, jpgName, dest) {
         try {
@@ -36584,6 +36593,7 @@
         if (!shotCanvases.every(Boolean)) return;
         const isPhotoman = isPhotomanSave();
         const myGeneration = ++qrGeneration;
+        const qrT0 = performance.now(); let qrFirstMs = null;   // timing for the camera log ("qr-timing"): how long the guest waited for a QR
         qrResults.innerHTML = '';
         lastRenderedFolderUrl = null;
         const isBoth = (outputMode === 'both');
@@ -36602,6 +36612,7 @@
         if (evFolder || gv) {
           setCap(gv ? (navigator.onLine === false && !LOCALSHARE ? OFFLINE_CAP : (isBoth ? 'Your photo & GIF \u00b7 saving\u2026' : 'Your photos \u00b7 saving\u2026')) : LOCALSHARE ? 'All photos \u00b7 saving your photo\u2026' : navigator.onLine === false ? OFFLINE_CAP : 'All photos \u00b7 your photo is uploading\u2026');
           fillQrSlot('photo', qrFallbackUrl(evFolder));
+          qrFirstMs = Math.round(performance.now() - qrT0);
           slowTimer = setTimeout(() => { if (myGeneration === qrGeneration) setCap(gv ? (isBoth ? 'Your photo & GIF \u00b7 they will appear here shortly' : 'Your photos \u00b7 they will appear here shortly') : 'All photos \u00b7 your photo will appear here shortly'); }, 60000);
         }
         guestRender();
@@ -36656,6 +36667,10 @@
         const gifSoon = isBoth && typeof gifPendingSession !== 'undefined' && gifPendingSession === soloSessionNum ? GIF_SOON_NOTE : '';
         setCap((qrResults.querySelector('.qr-result[data-kind="wifi"]') ? (isBoth ? '2 \u00b7 Your photo & GIF' : '2 \u00b7 Your photo') : (isBoth ? 'Your photo & GIF' : 'Your photo')) + gifSoon);
         fillQrSlot('photo', result.fileId ? fileShareUrl(result.fileId, true) : result.url);
+        // Camera log: "firstQrMs" is when a QR (the event's All photos link or the guest's own page) was first on screen (null = none until the
+        // photo was saved); "ownQrMs" is when the QR for this guest's own photo replaced it. A slow ownQrMs with a fast firstQrMs means guests
+        // already had a working QR; a slow firstQrMs is what a guest would notice.
+        try { usbLog('qr-timing', { layout: currentLayout, firstQrMs: qrFirstMs, ownQrMs: Math.round(performance.now() - qrT0), withGif: isBoth, printFirst: !!printFirstHolding }); } catch (e) { }
         showToast(isBoth ? 'Photo saved (GIF creating…)' : 'Photo saved');
         return myGeneration;
       }
@@ -60199,6 +60214,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           else if (m === 'popup-noqr') { hideQrOn = true; qrPopOn = true; shareStationOn = false; }
           else if (m === 'side-noqr') { hideQrOn = true; qrPopOn = false; shareStationOn = false; }
           else if (m === 'station') { shareStationOn = true; qrPopOn = false; }
+          // Side-by-side is meant to show the QR right away; a switched-on "Wait for the print" would still hide it until the print is done.
+          try { if (m === 'side-qr' && printPrefs.printFirst) showToast('"Wait for the print before showing the QR" is on, so the QR stays hidden until the print is done. Turn it off below to show the QR right away.', 8000); } catch (err) { }
           refreshQrPopUI();
           refreshShareStationUI();
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();

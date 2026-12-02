@@ -33,7 +33,7 @@ import { initHotspot, hotspotInfo, hotspotStart, hotspotStop, hotspotStopOnQuit,
 import { freeCamera, guardCamera, stopGuardCamera } from './lib/camfree.mjs';
 import { scanUsb } from './lib/usbscan.mjs';
 import { stopUsbEnum } from './lib/usb-enum.mjs';
-import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStartupReady, recordGpuCrash, recordUnresponsive, markAutoRelaunch, setManualSafeGraphics, graphicsStatusSummary } from './lib/stability.mjs';
+import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStartupReady, markRunBegin, markRunClean, recordGpuCrash, recordUnresponsive, markAutoRelaunch, setManualSafeGraphics, graphicsStatusSummary } from './lib/stability.mjs';
 import * as U from './lib/updater.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -76,6 +76,16 @@ function writeCamLogAsync(m) {
   });
 }
 
+// The laptop itself restarted while the app was running (power cut, blue screen): nothing could be recorded at the time, so the
+// next start reads Windows' own log (see lib/stability.mjs). Written to camera.log so "Copy camera log" shows Windows' reason.
+if (gfxEval.restart) {
+  const rs = gfxEval.restart;
+  const why = rs.viaEventLog ? 'Windows log: ' + rs.events.join(' || ') : 'found by comparing start times, Windows log could not be read';
+  console.log('[stability] the laptop restarted while the app was running (' + why + ')');
+  writeCamLogAsync('[stability] The laptop restarted while photobooth4u was running (' + why + ').'
+    + (rs.switchedToSafe ? ' Safe graphics is on for the next 30 days.' : ' Unexpected restarts counted this week: ' + rs.count + '; Safe graphics turns on at the 2nd.'));
+}
+
 app.on('child-process-gone', (e, d) => {
   if (!d || d.type !== 'GPU' || d.reason === 'clean-exit' || d.reason === 'killed') return;
   console.log('[graphics] the graphics process stopped: ' + d.reason);
@@ -88,6 +98,7 @@ app.on('child-process-gone', (e, d) => {
 });
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+try { markRunBegin(app.getPath('userData')); } catch { /* ignore */ }   // removed again on a normal quit (cleanupForExit) or a Windows sign-out / shutdown (session-end)
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'app',
@@ -351,6 +362,7 @@ function cleanupForExit() {
   if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
   if (checkinTimer) { clearInterval(checkinTimer); checkinTimer = null; }
   try { markStartupReady(dataDir()); } catch { /* ignore */ }
+  try { markRunClean(dataDir()); } catch { /* ignore */ }
   try { stopSensor(); } catch { /* ignore */ }
   try { stopUsbEnum(); } catch { /* ignore */ }
   try { stopHelper(); } catch { /* ignore */ }
@@ -456,6 +468,8 @@ function createWindow() {
   });
   attachStabilityWatchdogs(win, { primary: true, reloadUrl: ORIGIN + '/' });
   wireContents(win.webContents);
+  // Windows is signing out or shutting down / restarting on purpose: that is not a crash, so the next start must not count it.
+  win.on('session-end', () => { try { markRunClean(dataDir()); } catch { /* ignore */ } });
   win.loadURL(ORIGIN + '/');
   win.on('closed', () => {
     clearTimeout(showFallback);

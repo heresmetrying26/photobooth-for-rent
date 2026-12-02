@@ -54462,6 +54462,24 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         });
       })();
 
+      // Faint dotted line down the middle of a sheet that holds two strips, so the guest (or you) can see where to cut.
+      // Kept light on purpose (about 0.17 mm wide, 28% grey) so it never competes with the photos. Not drawn for dye-sub
+      // printers: they cut the sheet themselves.
+      function drawStripCutGuide(ctx, w, h, dpi) {
+        try {
+          const d = Math.max(150, Number(dpi) || 300);
+          const x = Math.round(w / 2);
+          ctx.save();
+          ctx.globalAlpha = 0.28;
+          ctx.strokeStyle = '#555555';
+          ctx.lineWidth = Math.max(1, Math.round(d / 150));
+          ctx.lineCap = 'butt';
+          ctx.setLineDash([Math.round(d / 40), Math.round(d / 25)]);
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+          ctx.restore();
+        } catch (e) { }
+      }
+
       // Fill only when the shapes are practically the same (a trim of about 1 mm, so the print runs
       // edge to edge); otherwise fit the whole image with white space, so nothing is ever cut off
       // (a 4x6 layout on 4.3 x 6.2 in paper differs by about 4%, which used to zoom in and trim it).
@@ -54651,6 +54669,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           const half = Math.round(c.width / 2);
           drawFitted(ctx, src, 0, 0, half, c.height);
           drawFitted(ctx, src, half, 0, c.width - half, c.height);
+          if (!dyeSubPair2x6 && !isDyeSubPrinter(_hp2x6) && !(_wpDirect && isDyeSubPrinter(_wp2x6.name))) drawStripCutGuide(ctx, c.width, c.height, dpi);
         } else if (epsonSingle2x6On4x6) {
           // Single 2x6 strip on a physical 4x6 sheet (Epson L-series has no 50.8 mm paper size).
           const half = Math.round(c.width / 2);
@@ -54684,6 +54703,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             const half = Math.round(c.width / 2);
             drawFitted(ctx, src, 0, 0, half, c.height);
             drawFitted(ctx, src, half, 0, c.width - half, c.height);
+            drawStripCutGuide(ctx, c.width, c.height, sheetDpi);
           } else if (_epsonSheet) {
             const half = Math.round(c.width / 2);
             drawFitted(ctx, src, Math.round((c.width - half) / 2), 0, half, c.height);

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.138', date: '2026-12-02' },
   { version: '1.1.137', date: '2026-12-01' },
   { version: '1.1.136', date: '2026-12-01' },
   { version: '1.1.134', date: '2026-11-30' },
@@ -381,12 +382,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-02', title: 'Android 1.2.50: Epson L3210 matte paper and a one-tap Matte + Best quality', for: ['android'], android: '1.2.50',
+    date: '2026-12-02', title: 'Desktop 1.1.138, Android 1.2.50, iPad & iPhone 1.1.60 & Website: Epson matte photos, Matte + Best quality, 2×6 cut guide & steadier laptop booth', for: ['website', 'app', 'android', 'ipad'], app: '1.1.138', android: '1.2.50', ipad: '1.1.60',
     items: [
-      '🖨️ Epson L3210 on matte paper: dark areas and black now print the way the Epson printer driver prints them on matte paper, so photos on Epson Matte look deeper and less muddy.',
-      '🖨️ New one-tap button under Printer options for Epson L-series printers: Matte paper + Best quality (like Epson Matte High). It sets the paper type and the quality together.',
-      '🖨️ The quality list now says which choice matches the Epson driver: Best 1440×720 is the same as the driver’s High, and High 720 dpi is the same as its Standard.',
-      '🖨️ The L3210 paper list now calls its premium photo paper Premium glossy (it was labelled ultra glossy; the paper it prints on is unchanged).'
+      '✂️ Printing a 2×6 strip? Two strips now print side by side with a faint dotted line down the middle, so you can see where to cut. It is light on purpose, and it is not added for DNP, HiTi and other printers that cut the sheet for you.',
+      '🖨️ Epson L3210 on matte paper (Android): dark areas and black now print the way the Epson printer driver prints them on matte paper, so photos on Epson Matte look deeper and less muddy.',
+      '🖨️ New one-tap button in the printer settings for Epson L-series printers: Matte paper + Best quality (like Epson Matte High). It sets the paper type and the quality together. It is in the Android printer options and in the laptop app (Setup and the Photographer desk).',
+      '🖨️ Laptop app with an Epson L3210 or L8050: choosing a paper type no longer drops the quality back to Standard. The quality you picked (for example High) is now the one that prints.',
+      '🖨️ The quality list now says which choice matches the Epson driver: Best 1440×720 is the same as the driver’s High, and High 720 dpi is the same as its Standard. The L3210 premium photo paper is now called Premium glossy (the paper it prints on is unchanged).',
+      '💻 Laptop app: if the laptop restarts by itself, the app now notices on the next start and writes the reason in the camera log. If it happens twice in a week, Safe graphics turns on by itself.',
+      '💻 Laptop app: the full-size lossless master copy of each session is now off by default, which saves memory on smaller laptops. You can turn it back on in Setup.',
+      '📲 The switch that holds the QR until the print finishes is now called Wait for the print before showing the QR, with a clear explanation. Turn it off to show the QR right away next to the print.'
     ]
   },
   {

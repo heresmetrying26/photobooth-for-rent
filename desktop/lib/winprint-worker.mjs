@@ -452,6 +452,7 @@ function Handle-Print($req) {
           $tn = New-Object Xml.XmlNamespaceManager($tx.NameTable)
           $tn.AddNamespace('psf', 'http://schemas.microsoft.com/windows/2003/08/printing/printschemaframework')
           $cx = [xml]([IO.StreamReader]::new($pq.GetPrintCapabilitiesAsXml()).ReadToEnd())
+          $best = $null
           if (-not $DyeSub) {
             $qo = @($cx.SelectNodes("//*[local-name()='Feature' and @name='psk:PageOutputQuality']/*[local-name()='Option']") | ForEach-Object { $_.name })
             $qpat = switch ($Quality) { 'draft' { 'Draft|Fast|Economy' } 'normal' { 'Normal|Standard' } default { 'HighQuality|Best|Photographic|^psk:High$' } }
@@ -490,6 +491,20 @@ function Handle-Print($req) {
                 $mvx = [xml]([IO.StreamReader]::new($mvt.GetXmlStream()).ReadToEnd())
                 $mvo = $mvx.SelectSingleNode("//*[local-name()='Feature' and @name='psk:PageMediaType']/*[local-name()='Option']")
                 if ($mvo -and $mvo.GetAttribute('name') -eq $MediaType) {
+                  # The Epson L3210 / L8050 drivers put the quality back to Standard whenever the paper type changes (read from the installed
+                  # drivers), so a Matte or Glossy print came out at Standard even with Best picked. Set the quality again on top of the new paper.
+                  if ($best -and -not $DyeSub) {
+                    $rx = [xml]([IO.StreamReader]::new($mvt.GetXmlStream()).ReadToEnd())
+                    $rq = $rx.SelectSingleNode("//*[local-name()='Feature' and @name='psk:PageOutputQuality']/*[local-name()='Option']")
+                    if ($rq -and $rq.GetAttribute('name') -ne $best) {
+                      $rq.SetAttribute('name', $best)
+                      $rvt = $pq.MergeAndValidatePrintTicket($mvt, (New-Object System.Printing.PrintTicket((New-Object IO.MemoryStream (,[Text.Encoding]::UTF8.GetBytes($rx.OuterXml)))))).ValidatedPrintTicket
+                      $rvx = [xml]([IO.StreamReader]::new($rvt.GetXmlStream()).ReadToEnd())
+                      $rvq = $rvx.SelectSingleNode("//*[local-name()='Feature' and @name='psk:PageOutputQuality']/*[local-name()='Option']")
+                      $rvm = $rvx.SelectSingleNode("//*[local-name()='Feature' and @name='psk:PageMediaType']/*[local-name()='Option']")
+                      if ($rvq -and $rvq.GetAttribute('name') -eq $best -and $rvm -and $rvm.GetAttribute('name') -eq $MediaType) { $mvt = $rvt; & $addLog ('info|quality ' + $best + ' (set again after the paper type)') }
+                    }
+                  }
                   $mdm = $mconv.ConvertPrintTicketToDevMode($mvt, [System.Printing.Interop.BaseDevModeType]::UserDefault)
                   $mhd = [Runtime.InteropServices.Marshal]::AllocHGlobal($mdm.Length)
                   [Runtime.InteropServices.Marshal]::Copy($mdm, 0, $mhd, $mdm.Length)

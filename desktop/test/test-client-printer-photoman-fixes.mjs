@@ -342,6 +342,14 @@ await test('Concern 3: escprusb.mjs classifies Epson L805 / L8050 vs L120 / TM t
 
   const l805Job = encodeEscprJob({ bgra, width: w, height: h, widthMm: 101.6, heightMm: 152.4, borderless: true, isL8050: false });
   assert.equal(l805Job.media, EPSON_ESCPR_MEDIA.PREMIUM_GLOSSY, 'L805 borderless uses Premium Glossy (0x0B)');
+  // Best (the app default) is High on every Epson over USB, L3210 included, not only the L8050; Normal and Draft stay lower.
+  const qOf = (quality, isL8050) => encodeEscprJob({ bgra, width: w, height: h, widthMm: 101.6, heightMm: 152.4, borderless: true, isL8050, quality }).qualityCode;
+  for (const isL of [false, true]) {
+    assert.equal(qOf('best', isL), 2, 'best = High');
+    assert.equal(qOf('', isL), 2, 'no quality = High');
+    assert.equal(qOf('normal', isL), 1, 'normal');
+    assert.equal(qOf('draft', isL), 0, 'draft');
+  }
   assert.equal(l805Job.geo.paperW, 1440);
   assert.equal(l805Job.geo.paperH, 2160);
   assert.equal(l805Job.geo.areaW, 1512);

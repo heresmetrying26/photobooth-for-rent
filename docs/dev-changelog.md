@@ -4,6 +4,18 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-02 — Desktop 1.1.138, Android 1.2.50, iPad & iPhone 1.1.60: combined release (L3210 matte, Matte + High on Windows, 2x6 cut guide, 1100D crash safeguards)
+
+- **What is in it:** the Android 1.2.50 L3210 matte work (entry below), the Windows "Matte + High" fix and one-tap (entry below), `d79b5120` (laptop restart detection + Safe Graphics, master copy off by default, print-first switch relabelled, `qr-timing` log line; entries below), and the 2x6 cut guide (entry below). The iPad / iPhone build carries the same booth page (cut guide only reaches an iPad print on a 2-up sheet).
+- **Built from a clean tree:** `release/combined-l3210-1100d` = `release/android-1.2.50` + `d79b5120` + the Windows matte files + the cut guide. The other uncommitted work in the main working tree (boutique templates, `land3b`, X-T30 III camera page) is NOT in this release.
+- **Not verified:** nothing printed on paper; Kotlin and Swift not compiled here; Mac installer not run.
+
+## 2026-12-02 — 2x6 cut guide: faint dotted line between two strips on one sheet
+
+- **What (`protected/src/booth.src.html`):** `drawStripCutGuide(ctx, w, h, dpi)` draws a dotted vertical line down the middle (28% opacity, `#555`, width `dpi/150` px, dashes `dpi/40` on / `dpi/25` off). Called after the two strips are drawn in `composeSheet` (the `pair2x6 || stripTwoUp` branch) and in `buildStripPages` (Epson 2-up). Not drawn when the printer is a dye-sub (`isDyeSubPrinter`), because those cut the sheet themselves, nor for 1 strip per sheet.
+- **Where it prints:** the canvas feeds every print path (Windows driver, Android raw Epson, iPad AirPrint), so there is no per-platform code.
+- **Not verified:** not printed on paper; the line sits on the seam, so about half of its width lands on each strip edge.
+
 ## 2026-12-02 — Android 1.2.50: Epson Matte on the Android L3210 engine (colour tables from the driver) + one-tap Matte + Best
 
 - **Who:** the client with the L3210 prints from a Huawei tablet (Android app), not a laptop, and said prints look "standard" next to dslrbooth with the driver's Epson Matte + High. The Windows fixes below do not touch her.
@@ -16,6 +28,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Other papers, captured the same way (Standard + High, 4x6, same chart) - findings only, NOT changed in code:** Photo Paper Glossy `MI` 0x34, Premium Glossy 0x0b and Semigloss 0x0c print byte-identical dot data, so they correctly keep the glossy tables. Ultra Glossy is `MI` 0x26 and the driver prints it at High (`m` 0x70, `e` 0x13) whatever quality is picked, with the same dots as glossy. The app's L3210 "photopg" option sends 0x0b (= Premium Glossy) though it was labelled "ultra glossy"; only the label was fixed (now "premium glossy"). Ultra (0x26, forced 1440) was prototyped and taken out again on purpose: no change to what is sent to the printer beyond the matte tables. `NetPrintBridge.kt` and the paper-code mapping are exactly as committed.
 - **Plain paper is NOT fixed (needs engine work):** the driver prints Plain in a different mode (`m` 0x22 / 0x30, `e` 0x14 / 0x12, 360x360 at Standard and 360x720 at High) and puts down roughly 1/4 (Standard) to 1/2 (High) of the ink of the glossy modes (drop-size totals, 4x6 chart: C 1.5M vs 6.5M at Standard). The app sends its 720 / 1440 glossy-level job on plain paper (`MI` 0x00), so plain prints are heavily over-inked (wet, bleeding). Fix = a 360 dpi pipeline with its own tables and weave, not just a table.
 - **Not verified:** Kotlin was not compiled here and nothing was printed on paper; the checks are `scripts/test-epson-l3210.mjs` (table sizes, K-only black, paper codes, wiring) plus the glossy reproduction above.
+
+## 2026-12-02 — Desktop 1.1.138: "Matte + High" one-tap for Epson L3210 / L8050 on the laptop app (Windows)
+
+- **Trigger:** a client on an L3210 said prints from the app look "standard" next to dslrbooth with the driver's Epson Matte + High.
+- **One tap (`matteHighMedia` in `protected/src/booth.src.html`, `printerMatteHighBtn`, desk drawer chip):** picks the driver's own matte paper type from `/printer/caps` and sets Print quality to Best. Shown only when the printer lists a matte type, so it appears for L3210, L8050 and any other driver with one. On Windows Best maps to the driver's `ns0000:HighQuality`.
+- **Direct USB (no driver) quality (`desktop/lib/escprusb.mjs`):** Best / default used `isL8050 && ...` so every other Epson (L3210, L805) sent setq quality `1` (Normal). Now Best = `2` (High) for all, Normal = `1`, Draft = `0`, same as `epsonL360EscprConfig` on Android. Test in `test-client-printer-photoman-fixes.mjs`.
+- **Root cause found on the installed drivers (this laptop has the real L3210 / L8050 Windows drivers):** the app set quality High first, then the paper type; the driver resets quality to `ns0000:Standard` on every paper change. So every Windows L3210 / L8050 print with a paper type set (Auto glossy included) went out at Standard. Fix in both script copies (`desktop/lib/winprint-worker.mjs`, inline script in `desktop/lib/helper.mjs`): after the paper is validated, set the quality again and keep it only if the paper stays. Checked in memory through the real DEVMODE round trip: Matte + Best -> `psk:PhotographicMatte` / `ns0000:HighQuality` (was Standard); Normal still gives Standard. Test: `desktop/test/test-win-quality-after-media.mjs`.
+- **Real option names:** L3210 and L8050 both list `psk:PhotographicMatte` = "Epson Matte", `ns0000:HighQuality` = "High".
+- **Not verified:** nothing was printed on paper (no ink or paper used); the L3210 USB-direct quality byte follows the Android code.
 
 ## 2026-12-02 — Unreleased: Side-by-side QR "right away": the print-first switch says what it does
 

@@ -457,7 +457,9 @@ export function encodeEscprJob({
   const t = useBleed ? Math.max(0, Math.min(blTop, areaH - paperH)) : 0;
 
   const media = resolveMediaCode(mediaType, { isL8050, useBleed });
-  const qualityCode = qLower === 'draft' ? 0x00 : (isL8050 && (qLower === 'best' || qLower === 'high' || qLower === 'high720' || !qLower) ? 0x02 : 0x01);
+  // 0 draft, 1 normal, 2 high. Best / High is the app's default, so every Epson over USB (L3210 and L805 too, not only the L8050) prints at High
+  // unless Normal or Draft is picked; before, anything but the L8050 fell to Normal and looked "standard" next to the driver's Matte High.
+  const qualityCode = qLower === 'draft' ? 0x00 : (qLower === 'normal' || qLower === 'standard' ? 0x01 : 0x02);
 
   const chunks = [];
   // ── Job start header ──

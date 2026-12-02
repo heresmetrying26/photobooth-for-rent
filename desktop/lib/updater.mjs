@@ -161,8 +161,64 @@ function runInstaller(reopen) {
   } catch { viaElevate(); }
   return true;
 }
+// The silent install shows no window for 3-4 minutes (Windows checks the new files first), so after "Restart now" the
+// booth would just vanish and the renter thinks it was uninstalled. This small notice lives in its own PowerShell process
+// (the app has quit by then) and closes itself when the updated photobooth4u opens, or after 12 minutes.
+export const UPDATING_NOTICE_PS = `
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$old = @(Get-Process -Name photobooth4u -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+$f = New-Object System.Windows.Forms.Form
+$f.Text = 'photobooth4u'
+$f.StartPosition = 'CenterScreen'
+$f.TopMost = $true
+$f.FormBorderStyle = 'FixedDialog'
+$f.ControlBox = $false
+$f.MaximizeBox = $false
+$f.MinimizeBox = $false
+$f.ShowInTaskbar = $true
+$f.ClientSize = New-Object System.Drawing.Size(520, 230)
+$f.BackColor = [System.Drawing.Color]::White
+$t = New-Object System.Windows.Forms.Label
+$t.Text = 'Updating photobooth4u...'
+$t.Font = New-Object System.Drawing.Font('Segoe UI', 17, [System.Drawing.FontStyle]::Bold)
+$t.AutoSize = $false
+$t.SetBounds(24, 20, 472, 40)
+$f.Controls.Add($t)
+$m = New-Object System.Windows.Forms.Label
+$m.Text = "Please wait 3 to 4 minutes. photobooth4u will open again by itself.\`r\`n\`r\`nIt was NOT uninstalled. Your licence code, settings and photos are kept. Please don't install it again and don't turn off the laptop."
+$m.Font = New-Object System.Drawing.Font('Segoe UI', 11)
+$m.AutoSize = $false
+$m.SetBounds(24, 70, 472, 110)
+$f.Controls.Add($m)
+$bar = New-Object System.Windows.Forms.ProgressBar
+$bar.Style = 'Marquee'
+$bar.MarqueeAnimationSpeed = 30
+$bar.SetBounds(24, 190, 472, 18)
+$f.Controls.Add($bar)
+$started = Get-Date
+$tick = New-Object System.Windows.Forms.Timer
+$tick.Interval = 2000
+$tick.Add_Tick({
+  $now = @(Get-Process -Name photobooth4u -ErrorAction SilentlyContinue | Where-Object { $old -notcontains $_.Id })
+  if ($now.Count -gt 0 -or ((Get-Date) - $started).TotalMinutes -gt 12) { $tick.Stop(); $f.Close() }
+})
+$tick.Start()
+[void]$f.ShowDialog()
+`;
+function showUpdatingNotice() {
+  if (!IS_WIN) return;
+  try {
+    const enc = Buffer.from(UPDATING_NOTICE_PS, 'utf16le').toString('base64');
+    const c = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', enc],
+      { detached: true, stdio: 'ignore', windowsHide: true });
+    c.on('error', (e) => cfg.log('updating notice: ' + e.message));
+    c.unref();
+  } catch (e) { cfg.log('updating notice: ' + (e && e.message)); }
+}
 export function installNow() {
   if (!runInstaller(true)) return false;
+  showUpdatingNotice();
   setTimeout(() => app.quit(), 600);
   return true;
 }

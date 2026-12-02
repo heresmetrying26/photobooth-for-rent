@@ -381,6 +381,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-02', title: 'Android 1.2.50: Epson L3210 matte paper and a one-tap Matte + Best quality', for: ['android'], android: '1.2.50',
+    items: [
+      '🖨️ Epson L3210 on matte paper: dark areas and black now print the way the Epson printer driver prints them on matte paper, so photos on Epson Matte look deeper and less muddy.',
+      '🖨️ New one-tap button under Printer options for Epson L-series printers: Matte paper + Best quality (like Epson Matte High). It sets the paper type and the quality together.',
+      '🖨️ The quality list now says which choice matches the Epson driver: Best 1440×720 is the same as the driver’s High, and High 720 dpi is the same as its Standard.',
+      '🖨️ The L3210 paper list now calls its premium photo paper Premium glossy (it was labelled ultra glossy; the paper it prints on is unchanged).'
+    ]
+  },
+  {
     date: '2026-12-01', title: 'Desktop 1.1.137 & Website: Photoman printer settings, smarter frame photo spots & online upload fixes', for: ['website', 'app'], app: '1.1.137',
     items: [
       '🖨️ Photoman Prints tab: a new Printer settings section lets you change print quality, paper type, borderless, edges and colour correction without going back to the main booth. What you set there is used by the booth too. Print quality and paper type show up when the Print Helper is on, the same as in Setup.',

@@ -29138,6 +29138,9 @@
                         <button type="button" class="print-size-btn" data-pq="draft">Draft</button>
                       </div>
                       <p class="panel-hint" id="printerQualityHint" style="margin:2px 0 6px;"></p>
+                      <div class="print-size-row" id="printerMatteRow" style="display:none;margin:0 0 6px;">
+                        <button type="button" class="print-size-btn" id="printerMatteHighBtn">Matte paper · Best quality</button>
+                      </div>
                       <div id="printerMediaWrap" style="margin:8px 0 4px;">
                         <label class="sub-label" for="printerMediaSelect" style="display:block;margin:0 0 4px;">Paper /
                           media type</label>
@@ -29435,6 +29438,7 @@
                   <select id="wifiOptQuality" class="printer-input"></select>
                   <label class="sub-label" style="display:block;margin:6px 0 2px;" id="wifiOptMediaLbl">Paper type</label>
                   <select id="wifiOptMedia" class="printer-input"></select>
+                  <button type="button" class="print-size-btn" id="wifiOptMatteHigh" style="display:none;margin:6px 0 0;"></button>
                   <label class="sub-label" style="display:block;margin:6px 0 2px;" id="wifiOptCanonModeLbl">Canon print language</label>
                   <select id="wifiOptCanonMode" class="printer-input"></select>
                 </div>
@@ -51151,6 +51155,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const a = caps && caps.state === 'ok' && caps.autoMedia;
         return a ? 'Auto: ' + ((caps.mediaLabels && caps.mediaLabels[a]) || a) + ' (recommended)' : 'Auto (recommended)';
       }
+      // One-tap "matte paper + best quality" (what an Epson driver calls Epson Matte + High): the printer's own matte paper type from its
+      // list, or '' when the printer has none. Used by the Print settings and the Photographer desk; it only picks values the driver lists.
+      function matteHighMedia(caps) {
+        const list = caps && caps.state === 'ok' && Array.isArray(caps.mediaTypes) ? caps.mediaTypes : [];
+        const lab = (m) => String((caps.mediaLabels && caps.mediaLabels[m]) || '') + ' ' + m;
+        const ok = list.filter((m) => /matte/i.test(lab(m)) && !/heavy|double|canvas|card|plain|contents|post.?card|hagaki/i.test(lab(m)));
+        return ok.find((m) => /epson.*matte|matte.*epson/i.test(lab(m))) || ok[0] || '';
+      }
       async function fetchPrinterCaps(name) {
         if (!name || !helperOn || isInstaxPrinter(name) || capsChecks[name]) return capsChecks[name] || null;
         if (lanStationActive() && (!helper || !helper.ok)) return null;
@@ -52813,6 +52825,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           body.appendChild(mkChipRow([['best', 'Best'], ['normal', 'Normal'], ['draft', 'Draft']], opts.printerQuality || 'best', (v) => {
             saveOptsForPrinter(pName, { printerQuality: v }); refreshAll();
           }));
+          const matteV = matteHighMedia(caps);
+          if (matteV) {
+            const mrow = mkChipRow([['mh', ((caps.mediaLabels && caps.mediaLabels[matteV]) || 'Matte') + ' · Best quality']], (opts.mediaType === matteV && (opts.printerQuality || 'best') === 'best') ? 'mh' : '', () => {
+              saveOptsForPrinter(pName, { mediaType: matteV, printerQuality: 'best' }); refreshAll();
+            });
+            mrow.style.marginTop = '8px';
+            body.appendChild(mrow);
+          }
           body.appendChild(Object.assign(mkP('sub-label', 'Paper / media type'), { style: 'margin:10px 0 4px;' }));
           const mSel = document.createElement('select'); mSel.className = 'printer-input';
           const addM = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; mSel.appendChild(o); };
@@ -53947,6 +53967,16 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                 if (curMt && ![...mediaSel.options].some(o => o.value === curMt)) addM(curMt, curMt);
                 mediaSel.value = curMt;
               }
+              try {
+                const mRow = document.getElementById('printerMatteRow'), mBtn = document.getElementById('printerMatteHighBtn');
+                const mv = matteHighMedia(caps);
+                if (mRow && mBtn) {
+                  mRow.style.display = mv ? '' : 'none';
+                  mBtn.dataset.media = mv;
+                  mBtn.textContent = mv ? (((caps.mediaLabels && caps.mediaLabels[mv]) || 'Matte') + ' · Best quality') : '';
+                  mBtn.classList.toggle('active', !!mv && curMt === mv && (printPrefs.printerQuality || 'best') === 'best');
+                }
+              } catch (e) { }
               if (mediaHint) {
                 mediaHint.textContent = caps && caps.state === 'loading' ? 'Checking media types supported by ' + pname + '…'
                   : (caps && caps.state === 'ok' && caps.mediaTypes && caps.mediaTypes.length)
@@ -54188,6 +54218,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const b = e.target.closest('[data-pq]');
         if (!b) return;
         printPrefs.printerQuality = b.dataset.pq;
+        printPrefsChanged();
+      });
+      const printerMatteBtn = document.getElementById('printerMatteHighBtn');
+      if (printerMatteBtn) printerMatteBtn.addEventListener('click', () => {
+        if (!printerMatteBtn.dataset.media) return;
+        printPrefs.mediaType = printerMatteBtn.dataset.media;
+        printPrefs.printerQuality = 'best';
         printPrefsChanged();
       });
       const printerMediaSel = document.getElementById('printerMediaSelect');
@@ -55529,7 +55566,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           else if (p.epsonL && isEpsonL3210(p) && l3210HiResAvailable(p)) {
             qualCh = [
               ['high720', 'High 720 dpi (L3210 \u00b7 recommended)'],
-              ['rbest', 'Best 1440\u00d7720 dpi (slowest)'],
+              ['rbest', 'Best 1440\u00d7720 dpi (same as Epson "High" \u00b7 slowest)'],
               ['normal', 'Normal (360 dpi)'],
               ['draft', 'Draft (fast)']
             ];
@@ -55553,7 +55590,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (p.escp2) mediaCh = [['', 'Plain paper'], ['photo', 'Photo paper (glossy)'], ['matte', 'Matte / inkjet paper']];
           else if (p.canon) mediaCh = [['', 'Plain paper'], ['photo', 'Photo paper, glossy'], ['matte', 'Matte photo paper']];
           else if ((p.epsonL || p.escpr) && isEpsonL8050(p)) mediaCh = [['photo', 'Photo paper (glossy)'], ['photopg', 'Photo paper (premium glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
-          else if (p.epsonL && isEpsonL3210(p) && l3210HiResAvailable(p)) mediaCh = [['photo', 'Photo paper (glossy)'], ['photopg', 'Photo paper (ultra glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
+          else if (p.epsonL && isEpsonL3210(p) && l3210HiResAvailable(p)) mediaCh = [['photo', 'Photo paper (glossy)'], ['photopg', 'Photo paper (premium glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
           else if (p.epsonL) mediaCh = [['plain', 'Plain paper'], ['photo', 'Photo paper (glossy)']];
           else if (epsonLUsbIpp(p)) mediaCh = [['photo', 'Photo paper (glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
           else if (p.dnp) mediaCh = [['', 'Glossy finish'], ['matte', 'Matte finish']];
@@ -55567,6 +55604,23 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         fill('wifiOptColor', 'wifiOptColorLbl', colorCh, 'color');
         fill('wifiOptQuality', 'wifiOptQualityLbl', qualCh, 'quality');
         fill('wifiOptMedia', 'wifiOptMediaLbl', mediaCh, 'media');
+        // One tap for "Epson Matte + the best quality" (what the Epson driver calls Matte + High): an Epson L-series with a matte paper type.
+        try {
+          const mh = document.getElementById('wifiOptMatteHigh');
+          if (mh) {
+            const hasMatte = mediaCh.some(c => c[0] === 'matte');
+            const bestQ = ['rbest', 'high720', 'high'].find(q => qualCh.some(c => c[0] === q)) || '';
+            const epsonMh = !!(p && (p.epsonL || (p.escpr && isEpsonL8050(p))));
+            const on = epsonMh && hasMatte && !!bestQ;
+            mh.style.display = on ? '' : 'none';
+            if (on) {
+              const qLabel = (qualCh.find(c => c[0] === bestQ) || [0, ''])[1].replace(/\s*\(.*$/, '');
+              mh.textContent = 'Matte paper + ' + qLabel + ' (like Epson Matte High)';
+              mh.dataset.q = bestQ;
+              mh.classList.toggle('active', wifiOptEff(p, 'media') === 'matte' && wifiOptEff(p, 'quality') === bestQ);
+            }
+          }
+        } catch (e) { }
         // Canon G-series over USB: which page language to send. Automatic tries the newer one (G3010 family) and, if the printer
         // ignores it, the older one (G1000 family); pick one to skip the other.
         const canonModeCh = (p && p.canon) ? [['', 'Automatic (recommended)'], ['ivec', 'Newer (G3010 style)'], ['legacy', 'Older (G1000 style)']] : [];
@@ -56147,6 +56201,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (calReset) calReset.addEventListener('click', () => { wifiCal = Object.assign({}, WIFI_CAL_DEFAULT); wifiCalSave(); wifiCalFill(); });
         wifiCalFill();
         document.querySelectorAll('#wifiDiag [data-diag]').forEach(b => b.addEventListener('click', () => wifiDiag(parseInt(b.getAttribute('data-diag'), 10))));
+        const wifiMatteHighBtn = document.getElementById('wifiOptMatteHigh');
+        if (wifiMatteHighBtn) wifiMatteHighBtn.addEventListener('click', () => {
+          if (!wifiPrinter || !wifiMatteHighBtn.dataset.q) return;
+          wifiOptsSet(wifiPrinter, 'media', 'matte');
+          wifiOptsSet(wifiPrinter, 'quality', wifiMatteHighBtn.dataset.q);
+          try { wifiOptsUI(); } catch (e) { }
+        });
         [['wifiOptColor', 'color'], ['wifiOptQuality', 'quality'], ['wifiOptMedia', 'media'], ['wifiOptCanonMode', 'canonMode']].forEach(([id, key]) => {
           const el = document.getElementById(id);
           if (el) el.addEventListener('change', () => {

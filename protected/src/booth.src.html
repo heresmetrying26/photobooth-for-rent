@@ -39781,7 +39781,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (cameraSelect && cameraSelect.value === USB_CAM_ID) {
           cameraErrorText.textContent = (usbIsHelper() && usbCam.lastMsg) ? usbCam.lastMsg
             : (usbIsHelper() && (usbCam.dropWhy === 'stalled' || usbCam.dropWhy === 'giveup')) ? 'Camera stopped sending live view (it may have gone to sleep). Reconnecting… If it stays like this, switch the camera off and on.'
-              : 'Camera disconnected. Reconnecting… Check the camera is on and its USB cable is plugged in.';
+              : 'Camera disconnected. Reconnecting… Check the camera is on and its USB cable is plugged in.' + (IS_ANDROID_APP ? ' If Android asks to allow access to the camera, tap OK.' : '');
         } else {
           cameraErrorText.textContent = 'Camera disconnected. Reconnecting…';
         }
@@ -40642,6 +40642,39 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           }
         }, 10000);
       }
+      // Android tells the page the moment a USB device is plugged in ('pb-usb-attached', from MainActivity.onNewIntent).
+      // When it is the DSLR / mirrorless camera, connect now instead of waiting for the retry timer (up to 2.5 s) or the
+      // plugged-in check above (10 s), and remind the operator that Android may ask to allow access: Android forgets that
+      // OK when the cable is pulled, and nothing connects until it is given again (the camera then shows
+      // "Check the connected device").
+      let usbAttachBusy = false;
+      async function handleUsbCamAttached() {
+        if (usbAttachBusy || DESK_STANDALONE || !usbCam.viaHelper) return;
+        usbAttachBusy = true;
+        try {
+          await wait(1200);                                                  // Android needs a moment to list the new device
+          if (document.hidden || state === 'capturing') return;
+          if (currentDeviceId === USB_CAM_ID && streamActive && usbCam.camera) return;   // already running
+          if (!(await camHelperProbe(5000))) return;                         // not a camera (a printer, a card reader...)
+          const saved = savedCamera();
+          const wantsUsb = cameraSelect.value === USB_CAM_ID || currentDeviceId === USB_CAM_ID || !!(saved && saved.id === USB_CAM_ID);
+          if (!wantsUsb && ((saved && saved.id) || reconnectTimer)) return;  // the operator chose another camera: keep it
+          showToast('Camera plugged in. If Android asks to allow access, tap OK.', 8000);
+          if (camInitInFlight || usbCam.initing) return;                     // already connecting (it may be waiting for that OK)
+          try { await enumerateCameras({ noProbe: true }); } catch (e) { }
+          if (!Array.from(cameraSelect.options).some(o => o.value === USB_CAM_ID)) return;
+          const wasLooping = !!reconnectTimer;
+          cameraSelect.value = USB_CAM_ID;
+          if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+          try { usbLog('usb-attached', { camera: usbCam.helperName || '', retryLoop: wasLooping }); } catch (e) { }
+          let ok = false;
+          try { ok = await initCamera(USB_CAM_ID); } catch (e) { }
+          if (ok) showToast((usbCam.name || 'Camera') + ' connected.', 4000);
+          else if (wasLooping && !streamActive) cameraLost();               // not up yet: the retry loop carries on
+        } catch (e) { }
+        finally { usbAttachBusy = false; }
+      }
+      window.addEventListener('pb-usb-attached', function () { handleUsbCamAttached(); });
       // Mac: when a camera is plugged in, let go of it (macOS grabs it first) and connect, like the Windows helper does.
       // In Chrome this needs the Helper (it was seen here before); the camera must have been allowed once.
       if (!usbCam.viaHelper && usbCam.supported && navigator.usb && navigator.usb.addEventListener && usbCanFree()) {
@@ -50166,15 +50199,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         ctx.globalAlpha = 1;
         // 2. Top floral rose & eucalyptus spray (on portrait / strip layouts)
         if (H > W * 1.1) {
-          var tr = W * 0.078;
-          drawEucSprig(ctx, W * 0.14, tr * 0.55, tr * 2.5, 0.12, leaf);
-          drawEucSprig(ctx, W * 0.86, tr * 0.65, tr * 2.3, Math.PI - 0.15, leaf);
-          drawEucSprig(ctx, W * 0.05, tr * 1.15, tr * 2.1, 1.25, leaf);
-          drawWatercolorRose(ctx, W * 0.16, tr * 0.62, tr * 1.05, 0.2, rMain, rDark, rLight);
-          drawWatercolorRose(ctx, W * 0.34, tr * 0.54, tr * 0.86, -0.4, rLight, rMain, '#f4f7fb');
-          drawWatercolorRose(ctx, W * 0.50, tr * 0.48, tr * 0.72, 0.3, '#edf1f7', rLight, '#ffffff');
-          drawWatercolorRose(ctx, W * 0.78, tr * 0.62, tr * 0.92, -0.25, rMain, rDark, rLight);
-          drawWatercolorRose(ctx, W * 0.06, tr * 1.48, tr * 0.62, 0.5, rMain, rDark, rLight);
+          var tr = W * 0.082;
+          drawEucSprig(ctx, W * 0.14, tr * 0.62, tr * 2.6, 0.12, leaf);
+          drawEucSprig(ctx, W * 0.88, tr * 0.68, tr * 2.4, Math.PI - 0.14, leaf);
+          drawEucSprig(ctx, W * 0.04, tr * 1.12, tr * 2.0, 1.38, leaf);
+          drawWatercolorRose(ctx, W * 0.16, tr * 0.68, tr * 1.08, 0.2, rMain, rDark, rLight);
+          drawWatercolorRose(ctx, W * 0.35, tr * 0.58, tr * 0.88, -0.4, rLight, rMain, '#f4f7fb');
+          drawWatercolorRose(ctx, W * 0.52, tr * 0.50, tr * 0.72, 0.3, '#edf1f7', rLight, '#ffffff');
+          drawWatercolorRose(ctx, W * 0.78, tr * 0.66, tr * 0.96, -0.25, rMain, rDark, rLight);
+          drawWatercolorRose(ctx, W * 0.06, tr * 1.50, tr * 0.64, 0.5, rMain, rDark, rLight);
         }
         // 3. Footer double-layered octagonal geometric silver frame + corner navy roses
         var pcx = band.x + band.w * 0.5, pcy = band.y + band.h * 0.50;
@@ -50191,16 +50224,16 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         };
         drawPoly(pr, Math.PI / 8, Math.max(1.5, pr * 0.015), 0.75);
         drawPoly(pr * 0.96, Math.PI / 8 + 0.16, Math.max(1.1, pr * 0.011), 0.52);
-        // Navy watercolor roses hugging top-right & bottom-left vertices of the polygon
+        // Navy watercolor roses hugging outer top-right & bottom-left facets (leaves sweep outward, keeping inner text clear)
         var fr = pr * 0.28;
-        drawEucSprig(ctx, pcx + pr * 0.42, pcy - pr * 0.85, fr * 2.6, 0.45, leaf);
-        drawEucSprig(ctx, pcx + pr * 0.62, pcy - pr * 0.72, fr * 2.2, 2.75, leaf);
-        drawWatercolorRose(ctx, pcx + pr * 0.62, pcy - pr * 0.72, fr * 1.05, 0.2, rMain, rDark, rLight);
-        drawWatercolorRose(ctx, pcx + pr * 0.34, pcy - pr * 0.86, fr * 0.72, -0.3, rLight, rMain, '#f5f8fc');
-        drawEucSprig(ctx, pcx - pr * 0.52, pcy + pr * 0.78, fr * 2.6, -2.55, leaf);
-        drawEucSprig(ctx, pcx - pr * 0.68, pcy + pr * 0.66, fr * 2.2, -0.28, leaf);
+        drawEucSprig(ctx, pcx + pr * 0.62, pcy - pr * 0.72, fr * 2.3, 0.78, leaf);
+        drawEucSprig(ctx, pcx + pr * 0.48, pcy - pr * 0.84, fr * 2.0, -2.95, leaf);
+        drawWatercolorRose(ctx, pcx + pr * 0.64, pcy - pr * 0.72, fr * 1.05, 0.2, rMain, rDark, rLight);
+        drawWatercolorRose(ctx, pcx + pr * 0.36, pcy - pr * 0.88, fr * 0.70, -0.3, rLight, rMain, '#f5f8fc');
+        drawEucSprig(ctx, pcx - pr * 0.64, pcy + pr * 0.72, fr * 2.3, -2.32, leaf);
+        drawEucSprig(ctx, pcx - pr * 0.50, pcy + pr * 0.86, fr * 2.0, 0.18, leaf);
         drawWatercolorRose(ctx, pcx - pr * 0.64, pcy + pr * 0.72, fr * 1.02, -0.35, rMain, rDark, rLight);
-        drawWatercolorRose(ctx, pcx - pr * 0.36, pcy + pr * 0.86, fr * 0.72, 0.4, rLight, rMain, '#f5f8fc');
+        drawWatercolorRose(ctx, pcx - pr * 0.36, pcy + pr * 0.88, fr * 0.70, 0.4, rLight, rMain, '#f5f8fc');
         ctx.restore();
       }
       function drawGoldFrameArt(ctx, W, H, band) {
@@ -50218,16 +50251,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var cream = apal('cream', '#f7efe1'), leaf = apal('leaf', '#6d8a74');
         var u = Math.min(W, H), fr = u * 0.068;
         ctx.save();
-        // 1. Lush top-left corner sweeping garland (wrapping above title panel on land3)
-        drawEucSprig(ctx, W * 0.02, H * 0.03, fr * 3.4, 0.12, leaf);
-        drawEucSprig(ctx, W * 0.03, H * 0.05, fr * 3.6, 1.38, leaf);
-        drawEucSprig(ctx, W * 0.22, H * 0.02, fr * 3.2, 0.18, leaf);
-        drawEucSprig(ctx, W * 0.42, H * 0.02, fr * 2.8, 0.35, leaf);
-        drawEucSprig(ctx, W * 0.10, H * 0.06, fr * 2.7, 0.88, leaf);
+        // 1. Lush top-left corner sweeping garland (wrapping cleanly above & beside title panel)
+        drawEucSprig(ctx, W * 0.02, H * 0.03, fr * 3.4, 0.10, leaf);
+        drawEucSprig(ctx, W * 0.022, H * 0.05, fr * 3.0, 1.50, leaf);
+        drawEucSprig(ctx, W * 0.22, H * 0.02, fr * 3.2, 0.14, leaf);
+        drawEucSprig(ctx, W * 0.42, H * 0.02, fr * 2.8, 0.24, leaf);
         drawHydrangeaCluster(ctx, W * 0.46, H * 0.06, fr * 0.92, rLight, '#dbe7f5', rMain);
         drawWatercolorRose(ctx, W * 0.20, H * 0.05, fr * 1.18, 0.15, cream, '#d6c6ae', '#ffffff');
         drawWatercolorRose(ctx, W * 0.35, H * 0.04, fr * 1.24, -0.25, rMain, rDark, rLight);
-        drawWatercolorRose(ctx, W * 0.09, H * 0.12, fr * 1.10, 0.4, rMain, rDark, rLight);
+        drawWatercolorRose(ctx, W * 0.08, H * 0.11, fr * 1.06, 0.4, rMain, rDark, rLight);
         drawWatercolorRose(ctx, W * 0.03, H * 0.04, fr * 0.82, -0.1, '#eef2f7', rLight, '#ffffff');
         drawWatercolorRose(ctx, W * 0.54, H * 0.03, fr * 0.74, 0.2, rMain, rDark, rLight);
         // 2. Complementary bottom-right corner spray
@@ -50242,24 +50274,32 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function drawBohoPampasPlume(ctx, x, y, len, ang, colBase, colTip, seed) {
         ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
         ctx.lineCap = 'round';
-        ctx.strokeStyle = mixHex(colBase, '#7d5d3d', 0.42);
-        ctx.lineWidth = Math.max(1, len * 0.01);
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.48, -len * 0.06, len, 0); ctx.stroke();
+        // Soft fluffy feathery under-wash so plumes look lush and airy like dried pampas grass
+        var cloudG = ctx.createRadialGradient(len * 0.62, 0, len * 0.02, len * 0.62, 0, len * 0.36);
+        cloudG.addColorStop(0, mixHex(colBase, colTip, 0.45));
+        cloudG.addColorStop(0.65, mixHex(colBase, '#ffffff', 0.35));
+        cloudG.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.save(); ctx.globalAlpha = 0.46; ctx.fillStyle = cloudG;
+        ctx.beginPath(); ctx.ellipse(len * 0.62, 0, len * 0.38, len * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = mixHex(colBase, '#7d5d3d', 0.38);
+        ctx.lineWidth = Math.max(1, len * 0.009);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.48, -len * 0.05, len, 0); ctx.stroke();
         var rand = seededRand(seed || 91);
-        var count = 58;
+        var count = 88;
         for (var i = 0; i < count; i++) {
-          var t = 0.24 + (i / count) * 0.76;
-          var px = t * len, py = -Math.sin(t * Math.PI) * len * 0.03;
-          var env = Math.sin(Math.PI * Math.min(1, (t - 0.22) / 0.78));
-          var fl = len * (0.07 + 0.16 * env);
+          var t = 0.20 + (i / count) * 0.80;
+          var px = t * len, py = -Math.sin(t * Math.PI) * len * 0.025;
+          var env = Math.sin(Math.PI * Math.min(1, (t - 0.18) / 0.82));
+          var fl = len * (0.08 + 0.19 * env);
           var side = (i % 2 === 0 ? 1 : -1);
-          var fa = side * (0.55 + rand() * 0.55);
-          ctx.strokeStyle = mixHex(colBase, colTip, rand() * 0.78);
-          ctx.globalAlpha = 0.42 + rand() * 0.44;
-          ctx.lineWidth = Math.max(0.8, len * (0.005 + rand() * 0.007));
+          var fa = side * (0.48 + rand() * 0.62);
+          ctx.strokeStyle = mixHex(colBase, colTip, rand() * 0.82);
+          ctx.globalAlpha = 0.38 + rand() * 0.48;
+          ctx.lineWidth = Math.max(0.9, len * (0.006 + rand() * 0.009));
           ctx.beginPath();
           ctx.moveTo(px, py);
-          ctx.quadraticCurveTo(px + Math.cos(fa) * fl * 0.55, py + Math.sin(fa) * fl * 0.45, px + Math.cos(fa) * fl, py + Math.sin(fa) * fl);
+          ctx.quadraticCurveTo(px + Math.cos(fa) * fl * 0.58, py + Math.sin(fa) * fl * 0.48, px + Math.cos(fa) * fl, py + Math.sin(fa) * fl);
           ctx.stroke();
         }
         ctx.restore();
@@ -50306,30 +50346,30 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         });
         ctx.globalAlpha = 1;
         // 2. Soft corner boho pampas plumes (TL, TR, BL)
-        var cl = u * 0.19;
+        var cl = u * 0.21;
         drawBohoPampasPlume(ctx, 0, 0, cl * 0.95, 0.72, pam, '#fff8ee', 11);
-        drawBohoPampasPlume(ctx, 0, cl * 0.12, cl * 0.75, 0.38, blush, '#fff5ec', 12);
-        drawBohoPampasPlume(ctx, W, 0, cl * 1.12, 2.38, pam, '#fff8ee', 13);
-        drawBohoPampasPlume(ctx, W, cl * 0.16, cl * 0.88, 2.74, pamD, '#f5e4cd', 14);
-        drawBohoPampasPlume(ctx, 0, H, cl * 1.05, -0.78, pam, '#fff8ee', 15);
-        drawBohoPampasPlume(ctx, cl * 0.08, H, cl * 0.82, -0.35, blush, '#fff5ec', 16);
+        drawBohoPampasPlume(ctx, 0, cl * 0.12, cl * 0.78, 0.38, blush, '#fff5ec', 12);
+        drawBohoPampasPlume(ctx, W, 0, cl * 1.15, 2.38, pam, '#fff8ee', 13);
+        drawBohoPampasPlume(ctx, W, cl * 0.16, cl * 0.92, 2.74, pamD, '#f5e4cd', 14);
+        drawBohoPampasPlume(ctx, 0, H, cl * 1.08, -0.78, pam, '#fff8ee', 15);
+        drawBohoPampasPlume(ctx, cl * 0.08, H, cl * 0.85, -0.35, blush, '#fff5ec', 16);
         // 3. Title panel thin metallic gold circular wreath + lush boho pampas left crescent
-        var wcx = band.x + band.w * 0.56, wcy = band.y + band.h * 0.50;
-        var wr = Math.min(band.w * 0.37, band.h * 0.43);
+        var wcx = band.x + band.w * 0.58, wcy = band.y + band.h * 0.50;
+        var wr = Math.min(band.w * 0.36, band.h * 0.43);
         var rg = ctx.createLinearGradient(wcx - wr, wcy - wr, wcx + wr, wcy + wr);
         rg.addColorStop(0, '#b58d42'); rg.addColorStop(0.45, '#f2da91'); rg.addColorStop(1, '#9e742b');
         ctx.strokeStyle = rg; ctx.lineWidth = Math.max(1.5, wr * 0.015);
         ctx.beginPath(); ctx.arc(wcx, wcy, wr, 0, Math.PI * 2); ctx.stroke();
-        // Dried palm spear fan + feathery pampas plumes hugging left crescent arc of wreath
-        var ax = wcx - wr * 0.92, ay = wcy + wr * 0.05;
-        drawDriedPalmFan(ctx, ax + wr * 0.08, ay - wr * 0.15, wr * 0.62, -2.15, pam);
-        drawDriedPalmFan(ctx, ax + wr * 0.06, ay + wr * 0.22, wr * 0.56, 2.25, blush);
-        drawBohoPampasPlume(ctx, ax, ay + wr * 0.05, wr * 1.24, -1.32, pam, '#fffaf2', 21);
-        drawBohoPampasPlume(ctx, ax + wr * 0.06, ay - wr * 0.12, wr * 1.12, -0.96, pamD, '#f7e7cf', 22);
-        drawBohoPampasPlume(ctx, ax - wr * 0.04, ay - wr * 0.04, wr * 0.96, -1.85, blush, '#fff6ee', 23);
-        drawBohoPampasPlume(ctx, ax, ay + wr * 0.08, wr * 1.20, 1.32, pam, '#fffaf2', 24);
-        drawBohoPampasPlume(ctx, ax + wr * 0.08, ay + wr * 0.22, wr * 1.06, 0.92, pamD, '#f7e7cf', 25);
-        drawBohoPampasPlume(ctx, ax - wr * 0.05, ay + wr * 0.12, wr * 0.90, 1.82, blush, '#fff6ee', 26);
+        // Dried palm spear fans + lush feathery pampas plumes hugging left crescent arc cleanly outside text
+        var ax = wcx - wr * 0.98, ay = wcy + wr * 0.04;
+        drawDriedPalmFan(ctx, ax + wr * 0.02, ay - wr * 0.16, wr * 0.62, -2.28, pam);
+        drawDriedPalmFan(ctx, ax + wr * 0.02, ay + wr * 0.22, wr * 0.58, 2.32, blush);
+        drawBohoPampasPlume(ctx, ax, ay + wr * 0.04, wr * 1.22, -1.44, pam, '#fffaf2', 21);
+        drawBohoPampasPlume(ctx, ax + wr * 0.04, ay - wr * 0.10, wr * 1.06, -1.16, pamD, '#f7e7cf', 22);
+        drawBohoPampasPlume(ctx, ax - wr * 0.06, ay - wr * 0.02, wr * 1.00, -1.86, blush, '#fff6ee', 23);
+        drawBohoPampasPlume(ctx, ax, ay + wr * 0.08, wr * 1.20, 1.44, pam, '#fffaf2', 24);
+        drawBohoPampasPlume(ctx, ax + wr * 0.04, ay + wr * 0.20, wr * 1.04, 1.16, pamD, '#f7e7cf', 25);
+        drawBohoPampasPlume(ctx, ax - wr * 0.06, ay + wr * 0.12, wr * 0.96, 1.84, blush, '#fff6ee', 26);
         ctx.restore();
       }
 
@@ -56507,6 +56547,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           return !!((pbNet && typeof pbNet.supportsL3210HiRes === 'function' && pbNet.supportsL3210HiRes()) || (p && p.l3210HiRes));
         } catch (e) { return false; }
       }
+      function l3210L382Available(p) {
+        try {
+          const pbNet = typeof window !== 'undefined' ? window.__PBNet : null;
+          return !!((pbNet && typeof pbNet.supportsL3210L382 === 'function' && pbNet.supportsL3210L382()) || (p && p.l3210L382));
+        } catch (e) { return false; }
+      }
       // L3210-family 4-ink ESC i raster (720/1440 dpi beta) uses 59-nozzle CMYK offsets and must NEVER run on the 6-ink ESC/P-R L8050/L18050, nor when the APK's native Kotlin L3210 engine is present.
       function epsonRasterBetaAllowed(p) {
         return !!(p && p.epsonL && !isEpsonL8050(p) && !(isEpsonL3210(p) && l3210HiResAvailable(p)) && !/\b(L\s?18050|ET-?18100)\b/i.test(String(p.name || '')));
@@ -56715,6 +56761,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const l3210Native = !!(isEpsonL3210(p) && l3210HiResAvailable(p));
         if (key === 'quality' && /^r(normal|best)$/.test(v) && !l3210Native && (!pbDebug() || !epsonRasterBetaAllowed(p))) v = '';
         if (key === 'quality' && v === 'rnormal' && l3210Native) v = 'high720';
+        if (key === 'media' && v === 'photol382' && !l3210L382Available(p)) v = 'photo';
         if (v) return v;
         const own = (p && (wifiOptsMap[wifiPKey(p)] || wifiOptsMap[p.ip])) || {};
         return (epsonLUsbIpp(p) || isEpsonL8050(p) || l3210Native || !(key in own)) ? wifiDefaultFor(p, key) : '';
@@ -56795,7 +56842,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (p.escp2) mediaCh = [['', 'Plain paper'], ['photo', 'Photo paper (glossy)'], ['matte', 'Matte / inkjet paper']];
           else if (p.canon) mediaCh = [['', 'Plain paper'], ['photo', 'Photo paper, glossy'], ['matte', 'Matte photo paper']];
           else if ((p.epsonL || p.escpr) && isEpsonL8050(p)) mediaCh = [['photo', 'Photo paper (glossy)'], ['photopg', 'Photo paper (premium glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
-          else if (p.epsonL && isEpsonL3210(p) && l3210HiResAvailable(p)) mediaCh = [['photo', 'Photo paper (glossy)'], ['photopg', 'Photo paper (premium glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
+          else if (p.epsonL && isEpsonL3210(p) && l3210HiResAvailable(p)) {
+            mediaCh = [['photo', 'Photo paper (glossy)'], ['photopg', 'Photo paper (premium glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
+            if (l3210L382Available(p)) mediaCh.splice(1, 0, ['photol382', 'Photo paper (glossy \u00b7 L382 rich colour)']);
+          }
           else if (p.epsonL) mediaCh = [['plain', 'Plain paper'], ['photo', 'Photo paper (glossy)']];
           else if (epsonLUsbIpp(p)) mediaCh = [['photo', 'Photo paper (glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
           else if (p.dnp) mediaCh = [['', 'Glossy finish'], ['matte', 'Matte finish']];

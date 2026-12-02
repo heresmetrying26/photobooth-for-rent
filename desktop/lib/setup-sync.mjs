@@ -70,6 +70,7 @@ let syncState = {
   dirtyProfiles: false,
   dirtyThemes: false,
   dirtyFrames: false,
+  dirtySpin: false,
   lastSyncAt: 0
 };
 
@@ -88,6 +89,7 @@ function loadSyncState() {
         dirtyProfiles: !!raw.dirtyProfiles,
         dirtyThemes: !!raw.dirtyThemes,
         dirtyFrames: !!raw.dirtyFrames,
+        dirtySpin: !!raw.dirtySpin,
         lastSyncAt: Number(raw.lastSyncAt) || 0
       };
     }
@@ -352,6 +354,51 @@ export async function handleSetupRequest(req) {
     return jsonRes({ ok: true, themes: localThemes, deleted: localDeleted, synced: false });
   }
 
+  // 4b. 360 Studio & Arm Cam synced template + custom presets (Laptop <-> Phone)
+  if (b.action === 'spin-get' || b.action === 'spin-save') {
+    const loc = await localCall(b);
+    if (!loc.ok) return loc.res;
+    const localDoc = (await store.get(LOCAL_OWNER_ID + '_spin360', { type: 'json' })) || {};
+    const localPresets = Array.isArray(localDoc.presets) ? localDoc.presets : (Array.isArray(loc.j.presets) ? loc.j.presets : []);
+    const localDeleted = (localDoc.deleted && typeof localDoc.deleted === 'object') ? localDoc.deleted : (loc.j.deleted || {});
+    const localActive = localDoc.activeLook || loc.j.activeLook || null;
+
+    await pushLocalAssets(collectAssetIds({ activeLook: localActive, presets: localPresets }));
+    const r = await remotePost({
+      action: 'spin-save',
+      activeLook: localActive,
+      presets: localPresets,
+      deleted: localDeleted,
+      forceActiveLook: b.action === 'spin-save' && b.forceActiveLook === true
+    }, 15000);
+    if (r && r.ok && r.j) {
+      const merged = {
+        activeLook: r.j.activeLook || null,
+        presets: Array.isArray(r.j.presets) ? r.j.presets : [],
+        deleted: r.j.deleted || {},
+        updatedAt: r.j.updatedAt || Date.now()
+      };
+      await store.setJSON(LOCAL_OWNER_ID + '_spin360', merged);
+      syncState.dirtySpin = false;
+      syncState.lastSyncAt = Date.now();
+      saveSyncState();
+      pullRemoteAssets(collectAssetIds(merged)).catch(() => { });
+      return jsonRes({ ok: true, ...merged, synced: true });
+    }
+    if (b.action === 'spin-save') {
+      syncState.dirtySpin = true;
+      saveSyncState();
+    }
+    return jsonRes({
+      ok: true,
+      activeLook: localActive,
+      presets: localPresets,
+      deleted: localDeleted,
+      updatedAt: localDoc.updatedAt || 0,
+      synced: false
+    });
+  }
+
   // 5. Current event setup (save / get)
   const cleanEv = cleanEventName(b.event || '');
   const evKey = cleanEv.toLowerCase() || '_';
@@ -566,6 +613,33 @@ export async function syncAllNow() {
       await store.setJSON(LOCAL_OWNER_ID + '_frames', { frames: fr.j.frames, deleted: fr.j.deleted || {}, updatedAt: fr.j.updatedAt || Date.now(), rescued: true });
       syncState.dirtyFrames = false;
       await pullRemoteAssets(collectAssetIds(fr.j.frames));
+    }
+
+    // 6. Two-way merge 360 Studio & Arm Cam Templates / Presets
+    const spDoc = (await store.get(LOCAL_OWNER_ID + '_spin360', { type: 'json' })) || {};
+    const localSpinPresets = Array.isArray(spDoc.presets) ? spDoc.presets : [];
+    const localSpinDel = (spDoc.deleted && typeof spDoc.deleted === 'object') ? spDoc.deleted : {};
+    const localSpinActive = spDoc.activeLook || null;
+    await pushLocalAssets(collectAssetIds({ activeLook: localSpinActive, presets: localSpinPresets }));
+    const sr = await remotePost({
+      action: 'spin-save',
+      activeLook: localSpinActive,
+      presets: localSpinPresets,
+      deleted: localSpinDel
+    }, 15000);
+    if (sr && sr.ok && sr.j) {
+      const mergedSpin = {
+        activeLook: sr.j.activeLook || null,
+        presets: Array.isArray(sr.j.presets) ? sr.j.presets : [],
+        deleted: sr.j.deleted || {},
+        updatedAt: sr.j.updatedAt || Date.now()
+      };
+      const prevSig = JSON.stringify({ a: localSpinActive && localSpinActive.updatedAt, p: localSpinPresets.map((x) => x.id + '@' + x.savedAt).sort() });
+      const nextSig = JSON.stringify({ a: mergedSpin.activeLook && mergedSpin.activeLook.updatedAt, p: mergedSpin.presets.map((x) => x.id + '@' + x.savedAt).sort() });
+      if (prevSig !== nextSig) changed = true;
+      await store.setJSON(LOCAL_OWNER_ID + '_spin360', mergedSpin);
+      syncState.dirtySpin = false;
+      await pullRemoteAssets(collectAssetIds(mergedSpin));
     }
 
     syncState.lastSyncAt = Date.now();

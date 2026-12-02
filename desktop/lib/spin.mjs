@@ -1166,3 +1166,43 @@ export async function extractFrames({ inputPath, times = [1.0] }) {
   }
   return results;
 }
+
+// Prepares a compact 45-second 128 kbps AAC (.m4a) clip (~700 KB) of a 360 music track
+// so it stays comfortably under Netlify's 6 MB payload ceiling and plays natively on iOS & Android.
+export async function prepareSyncAudio(inputPath, maxSec = 45) {
+  const src = String(inputPath || '').trim();
+  if (!src || !existsSync(src)) return { ok: false, error: 'Music file not found.' };
+  const bin = await findFfmpeg();
+  if (!bin) return { ok: false, error: 'FFmpeg is not available on this laptop.' };
+  const dur = clamp(Number(maxSec) || 45, 5, 60);
+  const dir = tempDir || os.tmpdir();
+  mkdirSync(dir, { recursive: true });
+  const out = join(dir, 'spin-sync-audio-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7) + '.m4a');
+  try {
+    const r = await run(bin, [
+      '-hide_banner', '-y', '-i', src,
+      '-vn', '-t', f2(dur),
+      '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '44100',
+      '-movflags', '+faststart',
+      out
+    ], { timeout: 60000 });
+    if (r.code !== 0 || !existsSync(out)) {
+      return { ok: false, error: 'Could not prepare music clip for phone sync.' };
+    }
+    const buf = readFileSync(out);
+    if (!buf.length || buf.length > 2_800_000) {
+      return { ok: false, error: 'Prepared music clip is too large to sync.' };
+    }
+    const baseName = basename(src).replace(/\.[^.]+$/, '') + '.m4a';
+    return {
+      ok: true,
+      name: baseName.slice(0, 80),
+      size: buf.length,
+      dataUrl: 'data:audio/mp4;base64,' + buf.toString('base64')
+    };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  } finally {
+    try { if (existsSync(out)) unlinkSync(out); } catch { /* ignore */ }
+  }
+}

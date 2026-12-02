@@ -2,12 +2,7 @@ package com.photobooth4u.booth
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.SurfaceTexture
-import android.graphics.Typeface
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
@@ -27,39 +22,49 @@ import android.opengl.Matrix
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
-import android.text.Layout
-import android.text.StaticLayout
-import android.text.TextPaint
 import android.view.Surface
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.UUID
-import kotlin.math.abs
-import kotlin.math.ceil
+import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.math.sin
 
 /**
- * Hardware-accelerated on-device 360 video composer using MediaExtractor + OpenGL ES + MediaCodec + MediaMuxer.
- * Supports speed presets (Original, Slow-Mo, Super Slow, Speed Ramp, Boomerang),
- * 9:16 / 1:1 / 16:9 aspect ratios, transparent PNG frame overlays, event title text, color looks,
- * and looped background music with smooth end fade-out.
+ * Hardware-accelerated on-device 360 video composer using MediaExtractor + OpenGL ES 2.0 +
+ * MediaCodec + MediaMuxer with full Laptop 360 Studio parity:
+ * - All 8 motion modes (`classic`, `super`, `ramp`, `fsf`, `fastslow`, `roller`, `boomerang`, `plain`)
+ *   plus arbitrary custom `rates[]` / reverse
+ * - Dynamic Zoom & Beat Flash accents
+ * - 9:16 / 1:1 / 16:9 aspect ratios and 1080p / 720p / 540p quality tiers
+ * - All 6 GPU color grades (`none`, `glam_bw`, `teal_orange`, `golden_hour`, `vibrant`, `vintage`)
+ * - All 4 designer frames + custom PNG + full styled/colored multi-line text with fade timing
+ * - Hybrid 40-FX engine: Layer A zero-allocation half-res procedural particle buffer (20 FX) +
+ *   Layer B hardware-decoded H.264 screen-blend optical loops from `assets/spin-fx/` (20 FX)
+ * - Background music / original audio / mute with volume gain and smooth fade-in/fade-out
  */
 object SpinRenderer {
 
     enum class MotionPreset(val id: String, val label: String, val shortLabel: String) {
-        SLOW_MO("slow", "Slow-Mo (0.5×)", "Slow-Mo"),
-        SUPER_SLOW("super", "Super Slow (0.33×)", "Super Slow"),
+        SLOW_MO("classic", "Slow-Mo (0.5×)", "Slow-Mo"),
+        SUPER_SLOW("super", "Super Slow (0.25×)", "Super Slow"),
         SPEED_RAMP("ramp", "Speed Ramp", "Speed Ramp"),
+        FAST_SLOW_FAST("fsf", "Fast-Slow-Fast", "Fast-Slow-Fast"),
+        FAST_THEN_SLOW("fastslow", "Fast → Slow", "Fast → Slow"),
+        SLOW_MO_ROLLER("roller", "Slow-Mo Roller", "Slow-Mo Roller"),
         BOOMERANG("boomerang", "Boomerang", "Boomerang"),
-        ORIGINAL("original", "Original (1×)", "Original");
+        ORIGINAL("plain", "Original (1×)", "Original");
 
         companion object {
-            fun fromId(id: String?): MotionPreset = values().firstOrNull { it.id == id } ?: SLOW_MO
+            fun fromId(id: String?): MotionPreset {
+                val norm = SpinStudioLook.normalizeMotionId(id)
+                return values().firstOrNull { it.id == norm } ?: SLOW_MO
+            }
         }
     }
 
@@ -68,29 +73,43 @@ object SpinRenderer {
         SQUARE_1X1("square", "1:1 Square", 1080, 1080),
         LANDSCAPE_16X9("landscape", "16:9 Landscape", 1920, 1080);
 
+        fun dimensions(quality: Int): Pair<Int, Int> {
+            val shortTarget = when (quality) {
+                540 -> 540
+                720 -> 720
+                else -> 1080
+            }
+            val scale = shortTarget.toDouble() / min(width, height).toDouble()
+            val w = max(2, ((width * scale).roundToInt() / 2) * 2)
+            val h = max(2, ((height * scale).roundToInt() / 2) * 2)
+            return Pair(w, h)
+        }
+
         companion object {
             fun fromId(id: String?): OutputAspect = values().firstOrNull { it.id == id } ?: PORTRAIT_9X16
         }
     }
 
     enum class ColorLook(val id: String, val label: String) {
-        NATURAL("natural", "Natural"),
+        NATURAL("none", "Natural"),
         GLAM_BW("glam_bw", "Glam B&W"),
-        WARM_GLOW("warm_glow", "Warm Glow"),
-        VIBRANT("vibrant", "Vibrant Pop");
+        TEAL_ORANGE("teal_orange", "Teal & Orange"),
+        WARM_GLOW("golden_hour", "Golden Hour"),
+        VIBRANT("vibrant", "Vibrant Pop"),
+        VINTAGE("vintage", "Vintage Film");
 
         companion object {
-            fun fromId(id: String?): ColorLook = values().firstOrNull { it.id == id } ?: NATURAL
+            fun fromId(id: String?): ColorLook {
+                val norm = SpinStudioLook.normalizeLutId(id)
+                return values().firstOrNull { it.id == norm } ?: NATURAL
+            }
         }
     }
 
     data class Options(
-        val motion: MotionPreset = MotionPreset.SLOW_MO,
-        val aspect: OutputAspect = OutputAspect.PORTRAIT_9X16,
-        val colorLook: ColorLook = ColorLook.NATURAL,
-        val overlayBitmap: Bitmap? = null,
-        val titleText: String = "",
-        val subtitleText: String = "",
+        val look: SpinStudioLook = SpinStudioLook(),
+        val customOverlayBitmap: Bitmap? = null,
+        val customOverlayKey: String = "",
         val musicFile: File? = null,
         val trimStartSec: Double = 0.25,
         val maxSourceSec: Double = 10.0
@@ -156,41 +175,65 @@ object SpinRenderer {
             throw IllegalStateException("Could not read captured video dimensions.")
         }
 
+        val studioLook = options.look
+        val motion = MotionPreset.fromId(studioLook.preset)
+        val aspect = OutputAspect.fromId(studioLook.orient)
+        val colorLook = ColorLook.fromId(studioLook.lut)
+        val wantsReverse = studioLook.reverse || motion == MotionPreset.BOOMERANG || motion == MotionPreset.SLOW_MO_ROLLER
+
         val trimStart = if (totalDurSec > options.trimStartSec + 0.6) options.trimStartSec else 0.0
-        val usableLimit = if (options.motion == MotionPreset.BOOMERANG) min(options.maxSourceSec, 3.0) else options.maxSourceSec
+        val usableLimit = if (wantsReverse) min(options.maxSourceSec, 3.2) else options.maxSourceSec
         val usableDur = max(0.35, min(usableLimit, totalDurSec - trimStart))
         val trimEnd = trimStart + usableDur
 
-        var outW = options.aspect.width
-        var outH = options.aspect.height
-        var overlayBmp: Bitmap? = null
+        // Cap reverse modes to 720p max so chunked reverse stays fast and memory-safe on all phones
+        val effectiveQuality = if (wantsReverse && studioLook.quality > 720) 720 else studioLook.quality
+        var (outW, outH) = aspect.dimensions(effectiveQuality)
 
+        val plan = buildMotionPlan(studioLook, motion, usableDur)
         val videoTemp = File(ctx.cacheDir, "pb4u-spin-v-${UUID.randomUUID()}.mp4")
         val finalOut = File(ctx.cacheDir, "pb4u-spin-${UUID.randomUUID()}.mp4")
         try {
-            fun runEncode(w: Int, h: Int) {
-                overlayBmp?.recycle()
-                overlayBmp = renderOverlayBitmap(w, h, options.overlayBitmap, options.titleText, options.subtitleText)
-                if (options.motion == MotionPreset.BOOMERANG) {
-                    encodeBoomerang(sourceFile, videoTemp, w, h, rotationDeg, options.colorLook, overlayBmp, trimStart, usableDur, onProgress)
+            fun runEncode(w: Int, h: Int, quality: Int) {
+                val frameBmp = SpinFrameRenderer.renderFrameBitmap(w, h, studioLook, options.customOverlayBitmap, options.customOverlayKey)
+                val textBmp = SpinFrameRenderer.renderTextBitmap(ctx, w, h, studioLook)
+                if (plan.includeReverse) {
+                    encodeWithReverse(
+                        ctx, sourceFile, videoTemp, w, h, quality, rotationDeg,
+                        colorLook, studioLook, plan, frameBmp, textBmp, trimStart, usableDur, onProgress
+                    )
                 } else {
-                    encodeForward(sourceFile, videoTemp, w, h, rotationDeg, options.motion, options.colorLook, overlayBmp, trimStart, usableDur, trimEnd, onProgress)
+                    encodeForward(
+                        ctx, sourceFile, videoTemp, w, h, quality, rotationDeg,
+                        colorLook, studioLook, plan, frameBmp, textBmp, trimStart, trimEnd, onProgress
+                    )
                 }
             }
             try {
-                runEncode(outW, outH)
+                runEncode(outW, outH, effectiveQuality)
             } catch (_: MediaCodec.CodecException) {
-                // Fallback to 720p for budget phones that cap hardware H.264 encoder below 1080p
-                val scale = 720.0 / min(outW, outH).toDouble()
-                outW = max(2, ((outW * scale).toInt() / 2) * 2)
-                outH = max(2, ((outH * scale).toInt() / 2) * 2)
-                runEncode(outW, outH)
+                // Fallback to 720p (or 540p if already 720p) for budget phones with strict codec caps
+                val fallbackQ = if (min(outW, outH) > 720) 720 else 540
+                val dims = aspect.dimensions(fallbackQ)
+                outW = dims.first
+                outH = dims.second
+                runEncode(outW, outH, fallbackQ)
             }
 
-            if (options.musicFile != null && options.musicFile.exists() && options.musicFile.length() > 0L) {
+            val volGain = (studioLook.volume.coerceIn(0, 100) / 100f)
+            val audioMode = studioLook.audio.lowercase()
+            if (audioMode == "music" && options.musicFile != null && options.musicFile.exists() && options.musicFile.length() > 0L && volGain > 0.01f) {
                 onProgress(0.88f)
-                val okMusic = attachMusic(videoTemp, options.musicFile, finalOut)
+                val okMusic = attachAudio(videoTemp, options.musicFile, finalOut, startOffsetUs = 0L, loop = true, volumeGain = volGain)
                 if (okMusic && finalOut.exists() && finalOut.length() > 1024L) {
+                    videoTemp.delete()
+                    onProgress(1.0f)
+                    return finalOut
+                }
+            } else if (audioMode == "original" && motion == MotionPreset.ORIGINAL && !plan.includeReverse && volGain > 0.01f) {
+                onProgress(0.88f)
+                val okOrig = attachAudio(videoTemp, sourceFile, finalOut, startOffsetUs = (trimStart * 1_000_000.0).toLong(), loop = false, volumeGain = volGain)
+                if (okOrig && finalOut.exists() && finalOut.length() > 1024L) {
                     videoTemp.delete()
                     onProgress(1.0f)
                     return finalOut
@@ -204,47 +247,106 @@ object SpinRenderer {
             try { videoTemp.delete() } catch (_: Exception) { }
             try { finalOut.delete() } catch (_: Exception) { }
             throw t
-        } finally {
-            overlayBmp?.recycle()
         }
     }
 
-    // MARK: - Speed Mapping (Seconds)
+    // MARK: - Speed Mapping, Dynamic Zoom & Beat Flash
 
-    private data class OutSegment(val outDurSec: Double, val srcStartSec: Double, val srcEndSec: Double)
+    private data class OutSegment(
+        val outDurSec: Double,
+        val srcStartSec: Double,
+        val srcEndSec: Double,
+        val rate: Double
+    )
 
-    private fun buildSegments(preset: MotionPreset, usableDur: Double): Pair<List<OutSegment>, Double> {
+    private data class MotionPlan(
+        val segments: List<OutSegment>,
+        val totalFwdOutSec: Double,
+        val totalOutSec: Double,
+        val includeReverse: Boolean,
+        val flashTimes: List<Double>,
+        val zoomWindow: Pair<Double, Double>?
+    )
+
+    private fun buildMotionPlan(look: SpinStudioLook, motion: MotionPreset, usableDur: Double): MotionPlan {
         val segs = mutableListOf<OutSegment>()
-        when (preset) {
-            MotionPreset.ORIGINAL -> {
-                segs.add(OutSegment(usableDur, 0.0, usableDur))
+        val includeReverse = look.reverse || motion == MotionPreset.BOOMERANG || motion == MotionPreset.SLOW_MO_ROLLER
+
+        fun addEqualRates(rates: List<Double>) {
+            val clean = rates.filter { it in 0.25..4.0 }
+            if (clean.isEmpty()) {
+                segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
+                return
             }
-            MotionPreset.SLOW_MO -> {
-                segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur))
-            }
-            MotionPreset.SUPER_SLOW -> {
-                segs.add(OutSegment(usableDur * 3.0, 0.0, usableDur))
-            }
-            MotionPreset.SPEED_RAMP -> {
-                if (usableDur < 1.2) {
-                    segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur))
-                } else {
-                    val t1 = usableDur * 0.25
-                    val t2 = usableDur * 0.72
-                    val d1 = t1 / 2.0        // 2x fast entry
-                    val d2 = (t2 - t1) / 0.30 // 0.3x hero slow-mo
-                    val d3 = (usableDur - t2) / 2.0 // 2x fast exit
-                    segs.add(OutSegment(d1, 0.0, t1))
-                    segs.add(OutSegment(d2, t1, t2))
-                    segs.add(OutSegment(d3, t2, usableDur))
-                }
-            }
-            MotionPreset.BOOMERANG -> {
-                segs.add(OutSegment(usableDur, 0.0, usableDur))
+            val slice = usableDur / clean.size.toDouble()
+            clean.forEachIndexed { idx, r ->
+                val s0 = idx * slice
+                val s1 = if (idx == clean.lastIndex) usableDur else (idx + 1) * slice
+                val outD = max(0.08, (s1 - s0) / r)
+                segs.add(OutSegment(outD, s0, s1, r))
             }
         }
-        val totalOut = segs.sumOf { it.outDurSec }
-        return Pair(segs, totalOut)
+
+        if (look.speed == "custom" && look.rates.isNotEmpty()) {
+            addEqualRates(look.rates)
+        } else {
+            when (motion) {
+                MotionPreset.ORIGINAL -> segs.add(OutSegment(usableDur, 0.0, usableDur, 1.0))
+                MotionPreset.SLOW_MO -> segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
+                MotionPreset.SUPER_SLOW -> segs.add(OutSegment(usableDur * 4.0, 0.0, usableDur, 0.25))
+                MotionPreset.SPEED_RAMP -> {
+                    if (usableDur < 1.1) {
+                        segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
+                    } else {
+                        val t1 = usableDur * 0.25
+                        val t2 = usableDur * 0.72
+                        segs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0))
+                        segs.add(OutSegment((t2 - t1) / 0.30, t1, t2, 0.30))
+                        segs.add(OutSegment((usableDur - t2) / 2.0, t2, usableDur, 2.0))
+                    }
+                }
+                MotionPreset.FAST_SLOW_FAST -> addEqualRates(listOf(2.0, 0.5, 2.0))
+                MotionPreset.FAST_THEN_SLOW -> addEqualRates(listOf(2.0, 0.5))
+                MotionPreset.SLOW_MO_ROLLER -> addEqualRates(listOf(1.0, 0.25, 2.0, 0.5))
+                MotionPreset.BOOMERANG -> segs.add(OutSegment(usableDur, 0.0, usableDur, 1.0))
+            }
+        }
+
+        val totalFwd = segs.sumOf { it.outDurSec }
+        val revDur = if (includeReverse) usableDur else 0.0
+        val totalOut = totalFwd + revDur
+
+        // Beat flash timestamps: at speed transitions (and turnaround for reverse modes)
+        val flashes = mutableListOf<Double>()
+        var acc = 0.0
+        for (i in segs.indices) {
+            if (i > 0) flashes.add(acc)
+            acc += segs[i].outDurSec
+        }
+        if (includeReverse) flashes.add(totalFwd)
+        if (flashes.isEmpty() && totalOut > 1.2) {
+            flashes.add(totalOut * 0.28)
+        }
+
+        // Dynamic zoom window: focus on the slowest hero segment (or center 60% of clip)
+        var zoomWin: Pair<Double, Double>? = null
+        var bestIdx = -1
+        var lowestRate = 10.0
+        segs.forEachIndexed { idx, s ->
+            if (s.rate < lowestRate) {
+                lowestRate = s.rate
+                bestIdx = idx
+            }
+        }
+        if (bestIdx >= 0 && lowestRate < 0.9) {
+            var zStart = 0.0
+            for (i in 0 until bestIdx) zStart += segs[i].outDurSec
+            zoomWin = Pair(zStart, zStart + segs[bestIdx].outDurSec)
+        } else if (totalOut > 0.6) {
+            zoomWin = Pair(totalOut * 0.18, totalOut * 0.78)
+        }
+
+        return MotionPlan(segs, totalFwd, totalOut, includeReverse, flashes, zoomWin)
     }
 
     private fun mapOutToRelSrcSec(outSec: Double, segs: List<OutSegment>): Double {
@@ -259,24 +361,58 @@ object SpinRenderer {
         return segs.last().srcEndSec
     }
 
+    private fun computeZoom(outSec: Double, plan: MotionPlan, enabled: Boolean): Float {
+        if (!enabled) return 1.0f
+        val win = plan.zoomWindow ?: return 1.0f
+        if (outSec < win.first || outSec > win.second) return 1.0f
+        val u = ((outSec - win.first) / max(0.01, win.second - win.first)).coerceIn(0.0, 1.0)
+        return (1.0 + 0.14 * sin(u * PI)).toFloat()
+    }
+
+    private fun computeFlash(outSec: Double, plan: MotionPlan, enabled: Boolean): Float {
+        if (!enabled || plan.flashTimes.isEmpty()) return 0.0f
+        var best = 0.0f
+        for (ft in plan.flashTimes) {
+            val dt = outSec - ft
+            if (dt in 0.0..0.18) {
+                val v = ((1.0 - dt / 0.18) * 0.62).toFloat()
+                if (v > best) best = v
+            }
+        }
+        return best
+    }
+
+    private fun computeTextAlpha(outSec: Double, totalOutSec: Double, timing: String): Float {
+        if (timing != "fade" || totalOutSec <= 0.8) return 1.0f
+        val fadeIn = min(0.45, totalOutSec * 0.18)
+        val fadeOut = min(0.55, totalOutSec * 0.22)
+        return when {
+            outSec < fadeIn -> (outSec / max(0.01, fadeIn)).toFloat().coerceIn(0f, 1f)
+            outSec > totalOutSec - fadeOut -> ((totalOutSec - outSec) / max(0.01, fadeOut)).toFloat().coerceIn(0f, 1f)
+            else -> 1.0f
+        }
+    }
+
     // MARK: - Forward Retimed Render
 
     private fun encodeForward(
+        ctx: Context,
         sourceFile: File,
         outFile: File,
         outW: Int,
         outH: Int,
+        quality: Int,
         rotationDeg: Int,
-        preset: MotionPreset,
-        look: ColorLook,
-        overlayBmp: Bitmap?,
+        colorLook: ColorLook,
+        studioLook: SpinStudioLook,
+        plan: MotionPlan,
+        frameBmp: Bitmap?,
+        textBmp: Bitmap?,
         trimStart: Double,
-        usableDur: Double,
         trimEnd: Double,
         onProgress: (Float) -> Unit
     ) {
-        val (segs, totalOutSec) = buildSegments(preset, usableDur)
-        val totalOutFrames = max(2, (totalOutSec * OUT_FPS).roundToInt())
+        val totalOutFrames = max(2, (plan.totalFwdOutSec * OUT_FPS).roundToInt())
 
         val extractor = MediaExtractor()
         extractor.setDataSource(sourceFile.absolutePath)
@@ -294,10 +430,29 @@ object SpinRenderer {
         }
         val mime = inFmt.getString(MediaFormat.KEY_MIME) ?: MediaFormat.MIMETYPE_VIDEO_AVC
 
-        val encInfo = createVideoEncoder(outW, outH)
+        val fxNorm = SpinPresetCatalog.normalizeFxId(studioLook.fx)
+        val useParticles = SpinFxEngine.isParticleFx(fxNorm) && studioLook.fxOpacity > 0
+        val opticalAsset = if (!useParticles && studioLook.fxOpacity > 0) SpinFxEngine.opticalAssetPath(ctx, fxNorm) else null
+
+        val particleBuf = if (useParticles) SpinFxEngine.ParticleBuffer(outW, outH) else null
+        val encInfo = createVideoEncoder(outW, outH, quality)
         val encoder = encInfo.codec
         val encSurface = encInfo.inputSurface
-        val gl = SpinGlPipeline(encSurface, outW, outH, rawW, rawH, rotationDeg, look, overlayBmp)
+        val gl = SpinGlPipeline(
+            encSurface, outW, outH, rawW, rawH, rotationDeg,
+            colorLook, frameBmp, textBmp,
+            particleW = particleBuf?.width ?: 0,
+            particleH = particleBuf?.height ?: 0,
+            enableOpticalFx = opticalAsset != null
+        )
+
+        var opticalDec: OpticalLoopDecoder? = null
+        if (opticalAsset != null) {
+            opticalDec = OpticalLoopDecoder.create(ctx, opticalAsset, gl, outW, outH)
+            if (opticalDec == null) {
+                gl.disableOpticalFx()
+            }
+        }
 
         val muxer = MediaMuxer(outFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         var muxTrack = -1
@@ -310,6 +465,9 @@ object SpinRenderer {
         val startUs = (trimStart * 1_000_000.0).toLong()
         val endUs = (trimEnd * 1_000_000.0).toLong()
         if (startUs > 0L) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+
+        val fxOpacityFrac = (studioLook.fxOpacity.coerceIn(0, 100) / 100f)
+        val fxSpeedMult = (studioLook.fxSpeed.coerceIn(20, 300) / 100.0)
 
         try {
             val inInfo = MediaCodec.BufferInfo()
@@ -326,7 +484,7 @@ object SpinRenderer {
 
             fun nextTargetSrcUs(): Long {
                 val outSec = currentOutFrame.toDouble() / OUT_FPS.toDouble()
-                return startUs + (mapOutToRelSrcSec(outSec, segs) * 1_000_000.0).roundToLong()
+                return startUs + (mapOutToRelSrcSec(outSec, plan.segments) * 1_000_000.0).roundToLong()
             }
 
             fun drainEncoder(endOfStream: Boolean) {
@@ -358,6 +516,19 @@ object SpinRenderer {
                         }
                     }
                 }
+            }
+
+            fun emitFrame(frameIdx: Int) {
+                val outSec = frameIdx.toDouble() / OUT_FPS.toDouble()
+                if (particleBuf != null) {
+                    val bmp = particleBuf.renderFrame(fxNorm, outSec, studioLook)
+                    gl.uploadParticleBitmap(bmp)
+                }
+                opticalDec?.advanceTo(outSec * fxSpeedMult)
+                val zoom = computeZoom(outSec, plan, studioLook.zoom)
+                val flash = computeFlash(outSec, plan, studioLook.flash)
+                val textAlpha = computeTextAlpha(outSec, plan.totalOutSec, studioLook.textTiming)
+                gl.drawToEncoder(frameIdx * FRAME_US * 1000L, zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f)
             }
 
             while (!encDone && (!decDone || currentOutFrame < totalOutFrames)) {
@@ -396,7 +567,7 @@ object SpinRenderer {
                             hasRenderedFrame = true
                             lastDecodedPtsUs = pts
                             while (currentOutFrame < totalOutFrames && nextTargetSrcUs() <= lastDecodedPtsUs + 16_000L) {
-                                gl.drawToEncoder(currentOutFrame * FRAME_US * 1000L)
+                                emitFrame(currentOutFrame)
                                 currentOutFrame++
                                 drainEncoder(false)
                                 onProgress(0.08f + 0.78f * (currentOutFrame.toFloat() / totalOutFrames))
@@ -406,7 +577,7 @@ object SpinRenderer {
                     }
                 } else if (hasRenderedFrame && currentOutFrame < totalOutFrames) {
                     while (currentOutFrame < totalOutFrames) {
-                        gl.drawToEncoder(currentOutFrame * FRAME_US * 1000L)
+                        emitFrame(currentOutFrame)
                         currentOutFrame++
                         drainEncoder(false)
                         onProgress(0.08f + 0.78f * (currentOutFrame.toFloat() / totalOutFrames))
@@ -420,6 +591,8 @@ object SpinRenderer {
             }
             drainEncoder(true)
         } finally {
+            try { opticalDec?.release() } catch (_: Exception) { }
+            try { particleBuf?.release() } catch (_: Exception) { }
             try { decoder.stop() } catch (_: Exception) { }
             try { decoder.release() } catch (_: Exception) { }
             try { encoder.stop() } catch (_: Exception) { }
@@ -431,16 +604,21 @@ object SpinRenderer {
         }
     }
 
-    // MARK: - Chunked Memory-Safe Boomerang Render
+    // MARK: - Chunked Memory-Safe Reverse Render (Boomerang, Slow-Mo Roller, Custom Reverse)
 
-    private fun encodeBoomerang(
+    private fun encodeWithReverse(
+        ctx: Context,
         sourceFile: File,
         outFile: File,
         outW: Int,
         outH: Int,
+        quality: Int,
         rotationDeg: Int,
-        look: ColorLook,
-        overlayBmp: Bitmap?,
+        colorLook: ColorLook,
+        studioLook: SpinStudioLook,
+        plan: MotionPlan,
+        frameBmp: Bitmap?,
+        textBmp: Bitmap?,
         trimStart: Double,
         usableDur: Double,
         onProgress: (Float) -> Unit
@@ -461,13 +639,31 @@ object SpinRenderer {
         }
         val mime = inFmt.getString(MediaFormat.KEY_MIME) ?: MediaFormat.MIMETYPE_VIDEO_AVC
 
-        val encInfo = createVideoEncoder(outW, outH)
+        val fxNorm = SpinPresetCatalog.normalizeFxId(studioLook.fx)
+        val useParticles = SpinFxEngine.isParticleFx(fxNorm) && studioLook.fxOpacity > 0
+        val opticalAsset = if (!useParticles && studioLook.fxOpacity > 0) SpinFxEngine.opticalAssetPath(ctx, fxNorm) else null
+        val particleBuf = if (useParticles) SpinFxEngine.ParticleBuffer(outW, outH) else null
+
+        val encInfo = createVideoEncoder(outW, outH, quality)
         val encoder = encInfo.codec
         val encSurface = encInfo.inputSurface
-        val gl = SpinGlPipeline(encSurface, outW, outH, rawW, rawH, rotationDeg, look, overlayBmp)
+        val gl = SpinGlPipeline(
+            encSurface, outW, outH, rawW, rawH, rotationDeg,
+            colorLook, frameBmp, textBmp,
+            particleW = particleBuf?.width ?: 0,
+            particleH = particleBuf?.height ?: 0,
+            enableOpticalFx = opticalAsset != null
+        )
 
-        // Cap reverse capture buffer to max 720px short edge so peak RAM stays <= ~55 MB on any phone
-        val revScale = min(1.0, 720.0 / min(outW, outH).toDouble())
+        var opticalDec: OpticalLoopDecoder? = null
+        if (opticalAsset != null) {
+            opticalDec = OpticalLoopDecoder.create(ctx, opticalAsset, gl, outW, outH)
+            if (opticalDec == null) gl.disableOpticalFx()
+        }
+
+        // Cap reverse capture buffer to max 540px short edge so peak RAM stays <= ~29 MB & glReadPixels is ~44% faster
+        // while full-res frame, text & FX still composite crisply at outW x outH on top!
+        val revScale = min(1.0, 540.0 / min(outW, outH).toDouble())
         val revW = max(2, ((outW * revScale).toInt() / 2) * 2)
         val revH = max(2, ((outH * revScale).toInt() / 2) * 2)
         gl.initReverseFbo(revW, revH)
@@ -477,6 +673,9 @@ object SpinRenderer {
         var muxStarted = false
         val outInfo = MediaCodec.BufferInfo()
         var outFrameIdx = 0
+
+        val fxOpacityFrac = (studioLook.fxOpacity.coerceIn(0, 100) / 100f)
+        val fxSpeedMult = (studioLook.fxSpeed.coerceIn(20, 300) / 100.0)
 
         fun drainEncoder(endOfStream: Boolean) {
             if (endOfStream) encoder.signalEndOfInputStream()
@@ -508,9 +707,9 @@ object SpinRenderer {
 
         val startUs = (trimStart * 1_000_000.0).toLong()
         val endUs = ((trimStart + usableDur) * 1_000_000.0).toLong()
-        val totalFwdFrames = max(2, (usableDur * OUT_FPS).roundToInt())
+        val totalFwdFrames = max(2, (plan.totalFwdOutSec * OUT_FPS).roundToInt())
 
-        // Pass 1: Forward clip (normal speed)
+        // Pass 1: Forward retimed clip (supports Boomerang 1x AND Slow-Mo Roller multi-speed)
         try {
             val dec = MediaCodec.createDecoderByType(mime)
             dec.configure(inFmt, gl.decoderSurface, null, 0)
@@ -521,9 +720,32 @@ object SpinRenderer {
             var extDone = false
             var decDone = false
             var prevPts = Long.MIN_VALUE
+            var hasFwdFrame = false
             var fwdOutCount = 0
+
+            fun nextTargetFwdSrcUs(): Long {
+                val outSec = fwdOutCount.toDouble() / OUT_FPS.toDouble()
+                return startUs + (mapOutToRelSrcSec(outSec, plan.segments) * 1_000_000.0).roundToLong()
+            }
+
+            fun emitFwdFrame() {
+                val outSec = outFrameIdx.toDouble() / OUT_FPS.toDouble()
+                if (particleBuf != null) {
+                    gl.uploadParticleBitmap(particleBuf.renderFrame(fxNorm, outSec, studioLook))
+                }
+                opticalDec?.advanceTo(outSec * fxSpeedMult)
+                val zoom = computeZoom(outSec, plan, studioLook.zoom)
+                val flash = computeFlash(outSec, plan, studioLook.flash)
+                val textAlpha = computeTextAlpha(outSec, plan.totalOutSec, studioLook.textTiming)
+                gl.drawToEncoder(outFrameIdx * FRAME_US * 1000L, zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f)
+                outFrameIdx++
+                fwdOutCount++
+                drainEncoder(false)
+                onProgress(0.08f + 0.36f * (fwdOutCount.toFloat() / totalFwdFrames))
+            }
+
             try {
-                while (!decDone && fwdOutCount < totalFwdFrames) {
+                while ((!decDone || fwdOutCount < totalFwdFrames) && fwdOutCount < totalFwdFrames) {
                     if (!extDone) {
                         val ii = dec.dequeueInputBuffer(CODEC_TIMEOUT_US)
                         if (ii >= 0) {
@@ -545,25 +767,29 @@ object SpinRenderer {
                             }
                         }
                     }
-                    val oi = dec.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)
-                    if (oi >= 0) {
-                        val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-                        val pts = info.presentationTimeUs
-                        val want = info.size > 0 && pts >= startUs - 50_000L && pts <= endUs + 30_000L
-                        dec.releaseOutputBuffer(oi, want)
-                        if (want && pts >= prevPts) {
-                            prevPts = pts
-                            gl.awaitDecoderFrame()
-                            val targetTarget = startUs + ((fwdOutCount.toDouble() / OUT_FPS) * 1_000_000.0).roundToLong()
-                            while (fwdOutCount < totalFwdFrames && targetTarget <= pts + 16_000L) {
-                                gl.drawToEncoder(outFrameIdx * FRAME_US * 1000L)
-                                outFrameIdx++
-                                fwdOutCount++
-                                drainEncoder(false)
-                                onProgress(0.08f + 0.36f * (fwdOutCount.toFloat() / totalFwdFrames))
+                    if (!decDone) {
+                        val oi = dec.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)
+                        if (oi >= 0) {
+                            val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                            val pts = info.presentationTimeUs
+                            val want = info.size > 0 && pts >= startUs - 50_000L && pts <= endUs + 50_000L
+                            dec.releaseOutputBuffer(oi, want)
+                            if (want && pts >= prevPts) {
+                                prevPts = pts
+                                gl.awaitDecoderFrame()
+                                hasFwdFrame = true
+                                while (fwdOutCount < totalFwdFrames && nextTargetFwdSrcUs() <= pts + 16_000L) {
+                                    emitFwdFrame()
+                                }
                             }
+                            if (eos) decDone = true
                         }
-                        if (eos) decDone = true
+                    } else if (hasFwdFrame) {
+                        while (fwdOutCount < totalFwdFrames) {
+                            emitFwdFrame()
+                        }
+                    } else {
+                        break
                     }
                 }
             } finally {
@@ -572,6 +798,7 @@ object SpinRenderer {
             }
 
             // Pass 2: Chunked reverse pass in small 0.45s batches (max ~14 buffers)
+            // Captures color-graded base video only, then composites live FX/Flash/Frame/Text in forward time!
             val chunkDurUs = 450_000L
             val maxBatch = 14
             val frameBytes = revW * revH * 4
@@ -624,7 +851,7 @@ object SpinRenderer {
                                 val buf = if (pool.isNotEmpty()) pool.removeAt(pool.lastIndex)
                                     else ByteBuffer.allocateDirect(frameBytes).order(ByteOrder.nativeOrder())
                                 buf.clear()
-                                gl.captureRenderedToBuffer(buf)
+                                gl.captureCleanVideoToBuffer(buf)
                                 captured.add(buf)
                             }
                             if (eos) dDone = true
@@ -637,7 +864,18 @@ object SpinRenderer {
 
                 for (k in captured.indices.reversed()) {
                     val buf = captured[k]
-                    gl.drawCapturedBufferToEncoder(buf, outFrameIdx * FRAME_US * 1000L)
+                    val outSec = outFrameIdx.toDouble() / OUT_FPS.toDouble()
+                    if (particleBuf != null) {
+                        gl.uploadParticleBitmap(particleBuf.renderFrame(fxNorm, outSec, studioLook))
+                    }
+                    opticalDec?.advanceTo(outSec * fxSpeedMult)
+                    val zoom = computeZoom(outSec, plan, studioLook.zoom)
+                    val flash = computeFlash(outSec, plan, studioLook.flash)
+                    val textAlpha = computeTextAlpha(outSec, plan.totalOutSec, studioLook.textTiming)
+                    gl.drawCapturedBufferToEncoder(
+                        buf, outFrameIdx * FRAME_US * 1000L,
+                        zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f
+                    )
                     outFrameIdx++
                     drainEncoder(false)
                     pool.add(buf)
@@ -649,6 +887,8 @@ object SpinRenderer {
             }
             drainEncoder(true)
         } finally {
+            try { opticalDec?.release() } catch (_: Exception) { }
+            try { particleBuf?.release() } catch (_: Exception) { }
             try { encoder.stop() } catch (_: Exception) { }
             try { encoder.release() } catch (_: Exception) { }
             try { if (muxStarted) muxer.stop() } catch (_: Exception) { }
@@ -658,9 +898,16 @@ object SpinRenderer {
         }
     }
 
-    // MARK: - Background Music Mux + Linear Fade-Out
+    // MARK: - Background Music / Original Audio Mux + Volume + Fade-In/Out
 
-    private fun attachMusic(silentVideo: File, musicFile: File, outFile: File): Boolean {
+    private fun attachAudio(
+        silentVideo: File,
+        audioSource: File,
+        outFile: File,
+        startOffsetUs: Long,
+        loop: Boolean,
+        volumeGain: Float
+    ): Boolean {
         val vExt = MediaExtractor()
         val aExt = MediaExtractor()
         var muxer: MediaMuxer? = null
@@ -673,7 +920,7 @@ object SpinRenderer {
             val vFmt = vExt.getTrackFormat(vTrack)
             val vDurUs = if (vFmt.containsKey(MediaFormat.KEY_DURATION)) vFmt.getLong(MediaFormat.KEY_DURATION) else 0L
 
-            aExt.setDataSource(musicFile.absolutePath)
+            aExt.setDataSource(audioSource.absolutePath)
             var aTrack = -1
             for (i in 0 until aExt.trackCount) {
                 val fmt = aExt.getTrackFormat(i)
@@ -688,10 +935,9 @@ object SpinRenderer {
             val sampleRate = if (aFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) aFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100
             val channels = min(2, max(1, if (aFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) aFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 2))
 
-            // Decode music to PCM, loop & apply end fade-out, encode clean AAC alongside video
             val pcmFile = File(outFile.parentFile, "pb4u-pcm-${UUID.randomUUID()}.raw")
             try {
-                val decoded = decodeAudioToPcm(aExt, aFmt, pcmFile, vDurUs, sampleRate, channels)
+                val decoded = decodeAudioToPcm(aExt, aFmt, pcmFile, vDurUs, sampleRate, channels, startOffsetUs, loop, volumeGain)
                 if (!decoded) return false
 
                 val aacMime = MediaFormat.MIMETYPE_AUDIO_AAC
@@ -709,7 +955,6 @@ object SpinRenderer {
                 val outVTrack = m.addTrack(vFmt)
                 var outATrack = -1
 
-                // First drive audio encoder output format so both tracks register before MediaMuxer.start()
                 val aBufInfo = MediaCodec.BufferInfo()
                 val pcmStream = pcmFile.inputStream().buffered()
                 val frameBytes = 1024 * channels * 2
@@ -805,11 +1050,15 @@ object SpinRenderer {
         pcmOut: File,
         targetDurUs: Long,
         sampleRate: Int,
-        channels: Int
+        channels: Int,
+        startOffsetUs: Long,
+        loop: Boolean,
+        volumeGain: Float
     ): Boolean {
         val mime = fmt.getString(MediaFormat.KEY_MIME) ?: return false
         val totalSamplesTarget = max(1L, (targetDurUs * sampleRate) / 1_000_000L)
-        val fadeSamples = if (totalSamplesTarget > (sampleRate * 0.8)) {
+        val fadeInSamples = if (totalSamplesTarget > sampleRate) (sampleRate * 0.20).toLong() else 0L
+        val fadeOutSamples = if (totalSamplesTarget > (sampleRate * 0.8)) {
             min((sampleRate * 0.6).toLong(), (totalSamplesTarget * 0.15).toLong())
         } else 0L
 
@@ -822,9 +1071,10 @@ object SpinRenderer {
 
         try {
             var loopGuard = 0
-            while (samplesWritten < totalSamplesTarget && loopGuard < 20) {
+            val maxPasses = if (loop) 20 else 1
+            while (samplesWritten < totalSamplesTarget && loopGuard < maxPasses) {
                 loopGuard++
-                ext.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                ext.seekTo(if (loopGuard == 1) startOffsetUs else 0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
                 dec.flush()
                 var extDone = false
                 var decDone = false
@@ -859,18 +1109,22 @@ object SpinRenderer {
                             val outBytes = ByteArray(keepFrames * channels * 2)
                             val shortOut = ByteBuffer.wrap(outBytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                             for (f in 0 until keepFrames) {
-                                val fadeIdx = samplesWritten + f
-                                val gain = if (fadeSamples > 0 && fadeIdx >= totalSamplesTarget - fadeSamples) {
-                                    ((totalSamplesTarget - fadeIdx).toFloat() / fadeSamples.toFloat()).coerceIn(0f, 1f)
-                                } else 1f
+                                val idx = samplesWritten + f
+                                var env = volumeGain
+                                if (fadeInSamples > 0 && idx < fadeInSamples) {
+                                    env *= (idx.toFloat() / fadeInSamples.toFloat()).coerceIn(0f, 1f)
+                                }
+                                if (fadeOutSamples > 0 && idx >= totalSamplesTarget - fadeOutSamples) {
+                                    env *= ((totalSamplesTarget - idx).toFloat() / fadeOutSamples.toFloat()).coerceIn(0f, 1f)
+                                }
                                 if (channels == 1) {
-                                    val s = (shortIn.get(f * decChannels) * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                                    val s = (shortIn.get(f * decChannels) * env).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                                     shortOut.put(f, s)
                                 } else {
                                     val l = shortIn.get(f * decChannels)
                                     val r = if (decChannels >= 2) shortIn.get(f * decChannels + 1) else l
-                                    shortOut.put(f * 2, (l * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
-                                    shortOut.put(f * 2 + 1, (r * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+                                    shortOut.put(f * 2, (l * env).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+                                    shortOut.put(f * 2 + 1, (r * env).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
                                 }
                             }
                             out.write(outBytes)
@@ -892,76 +1146,20 @@ object SpinRenderer {
         }
     }
 
-    // MARK: - Overlay + Title Bitmap Compositor
-
-    private fun renderOverlayBitmap(
-        width: Int,
-        height: Int,
-        overlay: Bitmap?,
-        titleText: String,
-        subtitleText: String
-    ): Bitmap? {
-        val t1 = titleText.trim()
-        val t2 = subtitleText.trim()
-        if (overlay == null && t1.isEmpty() && t2.isEmpty()) return null
-
-        val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        if (overlay != null && !overlay.isRecycled) {
-            val dest = RectF(0f, 0f, width.toFloat(), height.toFloat())
-            val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            canvas.drawBitmap(overlay, null, dest, p)
-        }
-
-        if (t1.isNotEmpty() || t2.isNotEmpty()) {
-            val padX = width * 0.08f
-            val maxW = max(60, (width - padX * 2).toInt())
-            var curBottom = height * 0.935f
-
-            if (t2.isNotEmpty()) {
-                val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.argb(235, 255, 255, 255)
-                    textSize = min(width, height) * 0.030f
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    setShadowLayer(12f, 0f, 3f, Color.argb(185, 0, 0, 0))
-                }
-                @Suppress("DEPRECATION")
-                val layout = StaticLayout(t2, subPaint, maxW, Layout.Alignment.ALIGN_CENTER, 1.0f, 0f, false)
-                curBottom -= layout.height.toFloat()
-                canvas.save()
-                canvas.translate(padX, curBottom)
-                layout.draw(canvas)
-                canvas.restore()
-                curBottom -= 8f
-            }
-
-            if (t1.isNotEmpty()) {
-                val mainPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.WHITE
-                    textSize = min(width, height) * 0.052f
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                    setShadowLayer(14f, 0f, 4f, Color.argb(195, 0, 0, 0))
-                }
-                @Suppress("DEPRECATION")
-                val layout = StaticLayout(t1, mainPaint, maxW, Layout.Alignment.ALIGN_CENTER, 1.0f, 0f, false)
-                curBottom -= layout.height.toFloat()
-                canvas.save()
-                canvas.translate(padX, curBottom)
-                layout.draw(canvas)
-                canvas.restore()
-            }
-        }
-        return bmp
-    }
-
     // MARK: - MediaCodec / Extractor Helpers
 
     private data class EncoderHolder(val codec: MediaCodec, val inputSurface: Surface)
 
-    private fun createVideoEncoder(width: Int, height: Int): EncoderHolder {
+    private fun createVideoEncoder(width: Int, height: Int, quality: Int): EncoderHolder {
+        val shortSide = min(width, height)
+        val bitrate = when {
+            shortSide <= 560 || quality <= 540 -> 2_200_000
+            shortSide <= 740 || quality <= 720 -> 4_000_000
+            else -> 7_500_000
+        }
         val fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, 12_000_000)
+            setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
             setInteger(MediaFormat.KEY_FRAME_RATE, OUT_FPS)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
@@ -981,7 +1179,107 @@ object SpinRenderer {
         return -1
     }
 
-    // MARK: - Hardware OpenGL ES 2.0 Pipeline (Crop + Rotate + Color Look + Overlay)
+    // MARK: - Layer B Optical H.264 Loop Decoder (`assets/spin-fx/*.mp4`)
+
+    private class OpticalLoopDecoder private constructor(
+        private val extractor: MediaExtractor,
+        private val decoder: MediaCodec,
+        private val gl: SpinGlPipeline,
+        private val loopDurUs: Long
+    ) {
+        private var lastPtsUs = -1L
+        private var extDone = false
+        private val info = MediaCodec.BufferInfo()
+
+        fun advanceTo(timeSec: Double) {
+            if (loopDurUs <= 10_000L) return
+            val targetUs = ((timeSec * 1_000_000.0).toLong() % loopDurUs + loopDurUs) % loopDurUs
+            if (lastPtsUs >= 0L && targetUs < lastPtsUs - 50_000L) {
+                extractor.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                decoder.flush()
+                lastPtsUs = -1L
+                extDone = false
+            }
+            var iters = 0
+            while ((lastPtsUs < 0L || lastPtsUs < targetUs - 14_000L) && iters < 75) {
+                iters++
+                if (!extDone) {
+                    val ii = decoder.dequeueInputBuffer(4_000L)
+                    if (ii >= 0) {
+                        val ib = decoder.getInputBuffer(ii)!!
+                        val sz = extractor.readSampleData(ib, 0)
+                        if (sz < 0) {
+                            decoder.queueInputBuffer(ii, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            extDone = true
+                        } else {
+                            decoder.queueInputBuffer(ii, 0, sz, extractor.sampleTime, 0)
+                            extractor.advance()
+                        }
+                    }
+                }
+                val oi = decoder.dequeueOutputBuffer(info, 4_000L)
+                if (oi >= 0) {
+                    val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                    val pts = info.presentationTimeUs
+                    val render = info.size > 0
+                    decoder.releaseOutputBuffer(oi, render)
+                    if (render) {
+                        gl.awaitFxDecoderFrame()
+                        lastPtsUs = pts
+                    }
+                    if (eos) {
+                        extractor.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                        decoder.flush()
+                        extDone = false
+                        break
+                    }
+                }
+            }
+        }
+
+        fun release() {
+            try { decoder.stop() } catch (_: Exception) { }
+            try { decoder.release() } catch (_: Exception) { }
+            try { extractor.release() } catch (_: Exception) { }
+        }
+
+        companion object {
+            fun create(ctx: Context, assetPath: String, gl: SpinGlPipeline, outW: Int, outH: Int): OpticalLoopDecoder? {
+                val fxSurf = gl.fxDecoderSurface ?: return null
+                var ext: MediaExtractor? = null
+                var dec: MediaCodec? = null
+                return try {
+                    ext = MediaExtractor()
+                    ctx.assets.openFd(assetPath).use { afd ->
+                        ext.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                    }
+                    val vTrack = selectVideoTrack(ext)
+                    if (vTrack < 0) {
+                        ext.release()
+                        return null
+                    }
+                    ext.selectTrack(vTrack)
+                    val fmt = ext.getTrackFormat(vTrack)
+                    val fw = fmt.getInteger(MediaFormat.KEY_WIDTH)
+                    val fh = fmt.getInteger(MediaFormat.KEY_HEIGHT)
+                    val durUs = if (fmt.containsKey(MediaFormat.KEY_DURATION)) fmt.getLong(MediaFormat.KEY_DURATION) else 4_000_000L
+                    val mime = fmt.getString(MediaFormat.KEY_MIME) ?: MediaFormat.MIMETYPE_VIDEO_AVC
+                    gl.setFxAspectCrop(fw, fh, outW, outH)
+                    dec = MediaCodec.createDecoderByType(mime)
+                    dec.configure(fmt, fxSurf, null, 0)
+                    dec.start()
+                    OpticalLoopDecoder(ext, dec, gl, max(500_000L, durUs))
+                } catch (_: Throwable) {
+                    try { dec?.stop() } catch (_: Exception) { }
+                    try { dec?.release() } catch (_: Exception) { }
+                    try { ext?.release() } catch (_: Exception) { }
+                    null
+                }
+            }
+        }
+    }
+
+    // MARK: - Hardware OpenGL ES 2.0 Pipeline (Crop + Rotate + Zoom + 6 Grades + Flash + Hybrid FX + Frame + Fade Text)
 
     private class SpinGlPipeline(
         encSurface: Surface,
@@ -990,12 +1288,18 @@ object SpinRenderer {
         rawW: Int,
         rawH: Int,
         rotationDeg: Int,
-        private val look: ColorLook,
-        overlayBmp: Bitmap?
+        colorLook: ColorLook,
+        frameBmp: Bitmap?,
+        textBmp: Bitmap?,
+        private val particleW: Int,
+        private val particleH: Int,
+        enableOpticalFx: Boolean
     ) {
         private val waitThread = HandlerThread("SpinGlWait").apply { start() }
         private val frameLock = Object()
         private var frameAvailable = false
+        private val fxLock = Object()
+        private var fxFrameAvailable = false
 
         private val eglDisplay: EGLDisplay
         private val eglContext: EGLContext
@@ -1005,10 +1309,20 @@ object SpinRenderer {
         private val oesTexId: Int
         private val surfaceTexture: SurfaceTexture
         val decoderSurface: Surface
-        private val overlayTexId: Int
+
+        private var fxOesTexId = 0
+        private var fxSurfaceTexture: SurfaceTexture? = null
+        var fxDecoderSurface: Surface? = null
+            private set
+
+        private val frameTexId: Int
+        private val textTexId: Int
+        private val particleTexId: Int
+        private var opticalFxActive = enableOpticalFx
 
         private val oesProg: Int
-        private val tex2dProg: Int
+        private val revCaptureProg: Int
+        private val tex2dCompositeProg: Int
 
         private val posBuf: FloatBuffer
         private val uvVideoBuf: FloatBuffer
@@ -1016,6 +1330,9 @@ object SpinRenderer {
         private val uvFboUpBuf: FloatBuffer
         private val stMatrix = FloatArray(16)
         private val cropRotMatrix = FloatArray(16)
+        private val fxStMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
+        private val fxCropMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
+        private val identMatrix = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
 
         private var revFbo = 0
         private var revTex = 0
@@ -1051,66 +1368,166 @@ object SpinRenderer {
 
             posBuf = floatBuf(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
             uvVideoBuf = floatBuf(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f))
-            // Bitmaps loaded via GLUtils have row 0 at uv.y=0, so screen top (+1) maps to uv.y=0
             uvOverlayBuf = floatBuf(floatArrayOf(0f, 1f, 1f, 1f, 0f, 0f, 1f, 0f))
-            // FBO glReadPixels outputs bottom row first -> GLUtils upload places bottom row at uv.y=0
             uvFboUpBuf = floatBuf(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f))
 
-            val texIds = IntArray(2)
-            GLES20.glGenTextures(2, texIds, 0)
-            oesTexId = texIds[0]
-            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexId)
-            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            val waitHandler = Handler(waitThread.looper)
 
+            // Main video OES texture
+            val mainIds = IntArray(1)
+            GLES20.glGenTextures(1, mainIds, 0)
+            oesTexId = mainIds[0]
+            setupOesTex(oesTexId)
             surfaceTexture = SurfaceTexture(oesTexId)
             surfaceTexture.setOnFrameAvailableListener({
                 synchronized(frameLock) {
                     frameAvailable = true
                     frameLock.notifyAll()
                 }
-            }, Handler(waitThread.looper))
+            }, waitHandler)
             decoderSurface = Surface(surfaceTexture)
 
-            overlayTexId = if (overlayBmp != null) {
-                val oid = texIds[1]
-                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, oid)
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-                GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, overlayBmp, 0)
-                oid
-            } else {
-                0
+            // Optional Layer B optical loop OES texture
+            if (enableOpticalFx) {
+                val fxIds = IntArray(1)
+                GLES20.glGenTextures(1, fxIds, 0)
+                fxOesTexId = fxIds[0]
+                setupOesTex(fxOesTexId)
+                fxSurfaceTexture = SurfaceTexture(fxOesTexId).apply {
+                    setOnFrameAvailableListener({
+                        synchronized(fxLock) {
+                            fxFrameAvailable = true
+                            fxLock.notifyAll()
+                        }
+                    }, waitHandler)
+                }
+                fxDecoderSurface = Surface(fxSurfaceTexture)
             }
 
-            computeCropRotMatrix(rawW, rawH, rotationDeg, outW, outH)
-            oesProg = linkProgram(VS_QUAD, fsOes(look, overlayTexId != 0))
-            tex2dProg = linkProgram(VS_QUAD, FS_PASSTHROUGH_2D)
+            frameTexId = if (frameBmp != null && !frameBmp.isRecycled) uploadStatic2d(frameBmp) else 0
+            textTexId = if (textBmp != null && !textBmp.isRecycled) uploadStatic2d(textBmp) else 0
+            particleTexId = if (particleW > 0 && particleH > 0) allocDynamic2d(particleW, particleH) else 0
+
+            computeCropRotMatrix(rawW, rawH, rotationDeg, outW, outH, cropRotMatrix)
+
+            val linkedOes = linkProgram(
+                VS_QUAD,
+                fsComposite(
+                    videoIsOes = true,
+                    look = colorLook,
+                    hasFrame = frameTexId != 0,
+                    hasText = textTexId != 0,
+                    hasParticles = particleTexId != 0,
+                    hasOptical = enableOpticalFx
+                )
+            )
+            // Some budget GPU drivers only allow 1 samplerExternalOES per fragment shader.
+            // If linking with optical OES fails, gracefully re-link without optical FX so export never renders black!
+            if (linkedOes == 0 && enableOpticalFx) {
+                opticalFxActive = false
+                oesProg = linkProgram(
+                    VS_QUAD,
+                    fsComposite(
+                        videoIsOes = true,
+                        look = colorLook,
+                        hasFrame = frameTexId != 0,
+                        hasText = textTexId != 0,
+                        hasParticles = particleTexId != 0,
+                        hasOptical = false
+                    )
+                )
+            } else {
+                oesProg = linkedOes
+            }
+            revCaptureProg = linkProgram(
+                VS_QUAD,
+                fsComposite(
+                    videoIsOes = true,
+                    look = colorLook,
+                    hasFrame = false,
+                    hasText = false,
+                    hasParticles = false,
+                    hasOptical = false
+                )
+            )
+            tex2dCompositeProg = linkProgram(
+                VS_QUAD,
+                fsComposite(
+                    videoIsOes = false,
+                    look = ColorLook.NATURAL, // already color-graded in capture pass
+                    hasFrame = frameTexId != 0,
+                    hasText = textTexId != 0,
+                    hasParticles = particleTexId != 0,
+                    hasOptical = opticalFxActive
+                )
+            )
         }
 
-        private fun computeCropRotMatrix(rawW: Int, rawH: Int, rotDeg: Int, dstW: Int, dstH: Int) {
+        fun disableOpticalFx() {
+            opticalFxActive = false
+        }
+
+        fun setFxAspectCrop(fxW: Int, fxH: Int, dstW: Int, dstH: Int) {
+            computeCropRotMatrix(fxW, fxH, 0, dstW, dstH, fxCropMatrix)
+        }
+
+        private fun setupOesTex(id: Int) {
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, id)
+            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        }
+
+        private fun uploadStatic2d(bmp: Bitmap): Int {
+            val t = IntArray(1)
+            GLES20.glGenTextures(1, t, 0)
+            val id = t[0]
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)
+            return id
+        }
+
+        private fun allocDynamic2d(w: Int, h: Int): Int {
+            val t = IntArray(1)
+            GLES20.glGenTextures(1, t, 0)
+            val id = t[0]
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
+            return id
+        }
+
+        fun uploadParticleBitmap(bmp: Bitmap) {
+            if (particleTexId == 0 || bmp.isRecycled) return
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, particleTexId)
+            GLUtils.texSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, bmp)
+        }
+
+        private fun computeCropRotMatrix(rawW: Int, rawH: Int, rotDeg: Int, dstW: Int, dstH: Int, outM: FloatArray) {
             val swap = (rotDeg == 90 || rotDeg == 270)
             val effW = (if (swap) rawH else rawW).toFloat()
             val effH = (if (swap) rawW else rawH).toFloat()
             val effRatio = effW / max(1f, effH)
             val dstRatio = dstW.toFloat() / max(1f, dstH.toFloat())
 
-            // Aspect-fill UV crop box inside upright [0,1]^2
             val cropScaleX = if (effRatio > dstRatio) dstRatio / effRatio else 1.0f
             val cropScaleY = if (effRatio < dstRatio) effRatio / dstRatio else 1.0f
 
-            // Map upright output UV -> crop centered -> rotate -> raw decoder UV
             val m = FloatArray(16)
             Matrix.setIdentityM(m, 0)
             Matrix.translateM(m, 0, 0.5f, 0.5f, 0f)
             if (rotDeg != 0) Matrix.rotateM(m, 0, rotDeg.toFloat(), 0f, 0f, 1f)
             Matrix.scaleM(m, 0, cropScaleX, cropScaleY, 1f)
             Matrix.translateM(m, 0, -0.5f, -0.5f, 0f)
-            System.arraycopy(m, 0, cropRotMatrix, 0, 16)
+            System.arraycopy(m, 0, outM, 0, 16)
         }
 
         fun awaitDecoderFrame() {
@@ -1127,10 +1544,37 @@ object SpinRenderer {
             surfaceTexture.getTransformMatrix(stMatrix)
         }
 
-        fun drawToEncoder(ptsNs: Long) {
+        fun awaitFxDecoderFrame() {
+            val st = fxSurfaceTexture ?: return
+            synchronized(fxLock) {
+                val deadline = System.currentTimeMillis() + 400L
+                while (!fxFrameAvailable) {
+                    val left = deadline - System.currentTimeMillis()
+                    if (left <= 0) break
+                    fxLock.wait(left)
+                }
+                fxFrameAvailable = false
+            }
+            st.updateTexImage()
+            st.getTransformMatrix(fxStMatrix)
+        }
+
+        fun drawToEncoder(ptsNs: Long, zoom: Float, flash: Float, textAlpha: Float, opticalOpacity: Float) {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
             GLES20.glViewport(0, 0, outW, outH)
-            renderOesQuad()
+            val combined = FloatArray(16)
+            Matrix.multiplyMM(combined, 0, stMatrix, 0, cropRotMatrix, 0)
+            drawCompositeProgram(
+                prog = oesProg,
+                videoTexIsOes = true,
+                videoTex = oesTexId,
+                videoTexMatrix = combined,
+                uvBuf = uvVideoBuf,
+                zoom = zoom,
+                flash = flash,
+                textAlpha = textAlpha,
+                opticalOpacity = if (opticalFxActive) opticalOpacity else 0f
+            )
             EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, ptsNs)
             EGL14.eglSwapBuffers(eglDisplay, eglSurface)
         }
@@ -1153,71 +1597,130 @@ object SpinRenderer {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         }
 
-        fun captureRenderedToBuffer(buf: ByteBuffer) {
+        fun captureCleanVideoToBuffer(buf: ByteBuffer) {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, revFbo)
             GLES20.glViewport(0, 0, revW, revH)
-            renderOesQuad()
+            val combined = FloatArray(16)
+            Matrix.multiplyMM(combined, 0, stMatrix, 0, cropRotMatrix, 0)
+            drawCompositeProgram(
+                prog = revCaptureProg,
+                videoTexIsOes = true,
+                videoTex = oesTexId,
+                videoTexMatrix = combined,
+                uvBuf = uvVideoBuf,
+                zoom = 1.0f,
+                flash = 0.0f,
+                textAlpha = 0.0f,
+                opticalOpacity = 0.0f
+            )
             buf.position(0)
             GLES20.glReadPixels(0, 0, revW, revH, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buf)
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
         }
 
-        fun drawCapturedBufferToEncoder(buf: ByteBuffer, ptsNs: Long) {
+        fun drawCapturedBufferToEncoder(
+            buf: ByteBuffer,
+            ptsNs: Long,
+            zoom: Float,
+            flash: Float,
+            textAlpha: Float,
+            opticalOpacity: Float
+        ) {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
             GLES20.glViewport(0, 0, outW, outH)
-            GLES20.glUseProgram(tex2dProg)
-
-            val ident = FloatArray(16).apply { Matrix.setIdentityM(this, 0) }
-            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(tex2dProg, "uTexM"), 1, false, ident, 0)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, revTex)
             buf.position(0)
             GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 0, 0, revW, revH, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buf)
-            GLES20.glUniform1i(GLES20.glGetUniformLocation(tex2dProg, "uTex"), 0)
 
-            val aPos = GLES20.glGetAttribLocation(tex2dProg, "aPos")
-            val aUv = GLES20.glGetAttribLocation(tex2dProg, "aUv")
-            val aOvUv = GLES20.glGetAttribLocation(tex2dProg, "aOvUv")
-            GLES20.glEnableVertexAttribArray(aPos)
-            GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 0, posBuf)
-            GLES20.glEnableVertexAttribArray(aUv)
-            GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, 0, uvFboUpBuf)
-            if (aOvUv >= 0) {
-                GLES20.glEnableVertexAttribArray(aOvUv)
-                GLES20.glVertexAttribPointer(aOvUv, 2, GLES20.GL_FLOAT, false, 0, uvFboUpBuf)
-            }
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-
+            drawCompositeProgram(
+                prog = tex2dCompositeProg,
+                videoTexIsOes = false,
+                videoTex = revTex,
+                videoTexMatrix = identMatrix,
+                uvBuf = uvFboUpBuf,
+                zoom = zoom,
+                flash = flash,
+                textAlpha = textAlpha,
+                opticalOpacity = if (opticalFxActive) opticalOpacity else 0f
+            )
             EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, ptsNs)
             EGL14.eglSwapBuffers(eglDisplay, eglSurface)
         }
 
-        private fun renderOesQuad() {
-            GLES20.glUseProgram(oesProg)
-            val combined = FloatArray(16)
-            Matrix.multiplyMM(combined, 0, stMatrix, 0, cropRotMatrix, 0)
-            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(oesProg, "uTexM"), 1, false, combined, 0)
+        private fun drawCompositeProgram(
+            prog: Int,
+            videoTexIsOes: Boolean,
+            videoTex: Int,
+            videoTexMatrix: FloatArray,
+            uvBuf: FloatBuffer,
+            zoom: Float,
+            flash: Float,
+            textAlpha: Float,
+            opticalOpacity: Float
+        ) {
+            GLES20.glUseProgram(prog)
+            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(prog, "uTexM"), 1, false, videoTexMatrix, 0)
+            val uZoomLoc = GLES20.glGetUniformLocation(prog, "uZoom")
+            if (uZoomLoc >= 0) GLES20.glUniform1f(uZoomLoc, max(1.0f, zoom))
+            val uFlashLoc = GLES20.glGetUniformLocation(prog, "uFlash")
+            if (uFlashLoc >= 0) GLES20.glUniform1f(uFlashLoc, flash)
+            val uTextALoc = GLES20.glGetUniformLocation(prog, "uTextAlpha")
+            if (uTextALoc >= 0) GLES20.glUniform1f(uTextALoc, textAlpha)
+            val uFxOpLoc = GLES20.glGetUniformLocation(prog, "uFxOpacity")
+            if (uFxOpLoc >= 0) GLES20.glUniform1f(uFxOpLoc, opticalOpacity)
 
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexId)
-            GLES20.glUniform1i(GLES20.glGetUniformLocation(oesProg, "uVideoTex"), 0)
-
-            if (overlayTexId != 0) {
-                GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
-                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, overlayTexId)
-                GLES20.glUniform1i(GLES20.glGetUniformLocation(oesProg, "uOverlayTex"), 1)
+            val uFxMLoc = GLES20.glGetUniformLocation(prog, "uFxTexM")
+            if (uFxMLoc >= 0) {
+                val fxCombined = FloatArray(16)
+                Matrix.multiplyMM(fxCombined, 0, fxStMatrix, 0, fxCropMatrix, 0)
+                GLES20.glUniformMatrix4fv(uFxMLoc, 1, false, fxCombined, 0)
             }
 
-            val aPos = GLES20.glGetAttribLocation(oesProg, "aPos")
-            val aUv = GLES20.glGetAttribLocation(oesProg, "aUv")
-            val aOvUv = GLES20.glGetAttribLocation(oesProg, "aOvUv")
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            GLES20.glBindTexture(if (videoTexIsOes) GLES11Ext.GL_TEXTURE_EXTERNAL_OES else GLES20.GL_TEXTURE_2D, videoTex)
+            GLES20.glUniform1i(GLES20.glGetUniformLocation(prog, "uVideoTex"), 0)
+
+            val uFrameLoc = GLES20.glGetUniformLocation(prog, "uOverlayTex")
+            if (frameTexId != 0 && uFrameLoc >= 0) {
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, frameTexId)
+                GLES20.glUniform1i(uFrameLoc, 1)
+            }
+            val uTextLoc = GLES20.glGetUniformLocation(prog, "uTextTex")
+            if (textTexId != 0 && uTextLoc >= 0) {
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE2)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textTexId)
+                GLES20.glUniform1i(uTextLoc, 2)
+            }
+            val uPartLoc = GLES20.glGetUniformLocation(prog, "uFxTex")
+            if (particleTexId != 0 && uPartLoc >= 0) {
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE3)
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, particleTexId)
+                GLES20.glUniform1i(uPartLoc, 3)
+            }
+            val uOptLoc = GLES20.glGetUniformLocation(prog, "uFxOesTex")
+            if (fxOesTexId != 0 && uOptLoc >= 0) {
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE4)
+                GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, fxOesTexId)
+                GLES20.glUniform1i(uOptLoc, 4)
+            }
+
+            val aPos = GLES20.glGetAttribLocation(prog, "aPos")
+            val aUv = GLES20.glGetAttribLocation(prog, "aUv")
+            val aOvUv = GLES20.glGetAttribLocation(prog, "aOvUv")
+            val aFxUv = GLES20.glGetAttribLocation(prog, "aFxUv")
+
             GLES20.glEnableVertexAttribArray(aPos)
             GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 0, posBuf)
             GLES20.glEnableVertexAttribArray(aUv)
-            GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, 0, uvVideoBuf)
+            GLES20.glVertexAttribPointer(aUv, 2, GLES20.GL_FLOAT, false, 0, uvBuf)
             if (aOvUv >= 0) {
                 GLES20.glEnableVertexAttribArray(aOvUv)
                 GLES20.glVertexAttribPointer(aOvUv, 2, GLES20.GL_FLOAT, false, 0, uvOverlayBuf)
+            }
+            if (aFxUv >= 0) {
+                GLES20.glEnableVertexAttribArray(aFxUv)
+                GLES20.glVertexAttribPointer(aFxUv, 2, GLES20.GL_FLOAT, false, 0, uvVideoBuf)
             }
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         }
@@ -1225,11 +1728,16 @@ object SpinRenderer {
         fun release() {
             try { decoderSurface.release() } catch (_: Exception) { }
             try { surfaceTexture.release() } catch (_: Exception) { }
+            try { fxDecoderSurface?.release() } catch (_: Exception) { }
+            try { fxSurfaceTexture?.release() } catch (_: Exception) { }
             try { waitThread.quitSafely() } catch (_: Exception) { }
             try {
                 if (revFbo != 0) GLES20.glDeleteFramebuffers(1, intArrayOf(revFbo), 0)
                 if (revTex != 0) GLES20.glDeleteTextures(1, intArrayOf(revTex), 0)
-                if (overlayTexId != 0) GLES20.glDeleteTextures(1, intArrayOf(overlayTexId), 0)
+                if (frameTexId != 0) GLES20.glDeleteTextures(1, intArrayOf(frameTexId), 0)
+                if (textTexId != 0) GLES20.glDeleteTextures(1, intArrayOf(textTexId), 0)
+                if (particleTexId != 0) GLES20.glDeleteTextures(1, intArrayOf(particleTexId), 0)
+                if (fxOesTexId != 0) GLES20.glDeleteTextures(1, intArrayOf(fxOesTexId), 0)
                 GLES20.glDeleteTextures(1, intArrayOf(oesTexId), 0)
             } catch (_: Exception) { }
             try {
@@ -1248,12 +1756,23 @@ object SpinRenderer {
         private fun linkProgram(vs: String, fs: String): Int {
             val v = compile(GLES20.GL_VERTEX_SHADER, vs)
             val f = compile(GLES20.GL_FRAGMENT_SHADER, fs)
+            if (v == 0 || f == 0) {
+                if (v != 0) GLES20.glDeleteShader(v)
+                if (f != 0) GLES20.glDeleteShader(f)
+                return 0
+            }
             val p = GLES20.glCreateProgram()
             GLES20.glAttachShader(p, v)
             GLES20.glAttachShader(p, f)
             GLES20.glLinkProgram(p)
             GLES20.glDeleteShader(v)
             GLES20.glDeleteShader(f)
+            val status = IntArray(1)
+            GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, status, 0)
+            if (status[0] == 0) {
+                GLES20.glDeleteProgram(p)
+                return 0
+            }
             return p
         }
 
@@ -1261,6 +1780,12 @@ object SpinRenderer {
             val s = GLES20.glCreateShader(type)
             GLES20.glShaderSource(s, src)
             GLES20.glCompileShader(s)
+            val status = IntArray(1)
+            GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, status, 0)
+            if (status[0] == 0) {
+                GLES20.glDeleteShader(s)
+                return 0
+            }
             return s
         }
 
@@ -1269,62 +1794,126 @@ object SpinRenderer {
                 attribute vec2 aPos;
                 attribute vec2 aUv;
                 attribute vec2 aOvUv;
+                attribute vec2 aFxUv;
                 uniform mat4 uTexM;
+                uniform mat4 uFxTexM;
+                uniform float uZoom;
                 varying vec2 vUv;
                 varying vec2 vOvUv;
+                varying vec2 vFxOesUv;
                 void main() {
                     gl_Position = vec4(aPos, 0.0, 1.0);
-                    vUv = (uTexM * vec4(aUv, 0.0, 1.0)).xy;
+                    float z = max(1.0, uZoom);
+                    vec2 zUv = (aUv - 0.5) / z + 0.5;
+                    vUv = (uTexM * vec4(zUv, 0.0, 1.0)).xy;
                     vOvUv = aOvUv;
+                    vFxOesUv = (uFxTexM * vec4(aFxUv, 0.0, 1.0)).xy;
                 }
             """
 
-            private const val FS_PASSTHROUGH_2D = """
-                precision mediump float;
-                uniform sampler2D uTex;
-                varying vec2 vUv;
-                void main() {
-                    gl_FragColor = texture2D(uTex, vUv);
-                }
-            """
+            private fun fsComposite(
+                videoIsOes: Boolean,
+                look: ColorLook,
+                hasFrame: Boolean,
+                hasText: Boolean,
+                hasParticles: Boolean,
+                hasOptical: Boolean
+            ): String {
+                val needExt = videoIsOes || hasOptical
+                val extDecl = if (needExt) "#extension GL_OES_EGL_image_external : require" else ""
+                val vidSampler = if (videoIsOes) "uniform samplerExternalOES uVideoTex;" else "uniform sampler2D uVideoTex;"
 
-            private fun fsOes(look: ColorLook, hasOverlay: Boolean): String {
                 val colorFn = when (look) {
                     ColorLook.NATURAL -> ""
                     ColorLook.GLAM_BW -> """
                         float luma = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-                        c.rgb = vec3(clamp((luma - 0.5) * 1.16 + 0.52, 0.0, 1.0));
+                        c.rgb = vec3(clamp((luma - 0.5) * 1.18 + 0.52, 0.0, 1.0));
+                    """
+                    ColorLook.TEAL_ORANGE -> """
+                        float lumaTO = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+                        vec3 shTO = vec3(0.0, 0.07, 0.10) * (1.0 - smoothstep(0.15, 0.65, lumaTO));
+                        vec3 hiTO = vec3(0.10, 0.03, -0.05) * smoothstep(0.35, 0.85, lumaTO);
+                        c.rgb = clamp(c.rgb + shTO + hiTO, 0.0, 1.0);
+                        float lumaTO2 = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+                        c.rgb = clamp(mix(vec3(lumaTO2), c.rgb, 1.22), 0.0, 1.0);
+                        c.rgb = clamp((c.rgb - 0.5) * 1.08 + 0.5, 0.0, 1.0);
                     """
                     ColorLook.WARM_GLOW -> """
-                        c.r = clamp(c.r * 1.08 + 0.02, 0.0, 1.0);
-                        c.g = clamp(c.g * 1.02 + 0.005, 0.0, 1.0);
-                        c.b = clamp(c.b * 0.90, 0.0, 1.0);
+                        c.r = clamp(c.r * 1.09 + 0.025, 0.0, 1.0);
+                        c.g = clamp(c.g * 1.03 + 0.008, 0.0, 1.0);
+                        c.b = clamp(c.b * 0.88, 0.0, 1.0);
                         float lumaW = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-                        c.rgb = clamp(mix(vec3(lumaW), c.rgb, 1.24), 0.0, 1.0);
+                        c.rgb = clamp(mix(vec3(lumaW), c.rgb, 1.22), 0.0, 1.0);
                     """
                     ColorLook.VIBRANT -> """
                         float lumaV = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-                        c.rgb = clamp(mix(vec3(lumaV), c.rgb, 1.26), 0.0, 1.0);
+                        c.rgb = clamp(mix(vec3(lumaV), c.rgb, 1.28), 0.0, 1.0);
                         c.rgb = clamp((c.rgb - 0.5) * 1.08 + 0.5, 0.0, 1.0);
                     """
+                    ColorLook.VINTAGE -> """
+                        float lumaVn = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+                        vec3 sep = vec3(
+                            dot(c.rgb, vec3(0.393, 0.769, 0.189)),
+                            dot(c.rgb, vec3(0.349, 0.686, 0.168)),
+                            dot(c.rgb, vec3(0.272, 0.534, 0.131))
+                        );
+                        c.rgb = mix(c.rgb, sep, 0.35);
+                        c.rgb = clamp(mix(vec3(lumaVn), c.rgb, 0.84) * 0.96 + vec3(0.03, 0.025, 0.015), 0.0, 1.0);
+                    """
                 }
-                val ovCode = if (hasOverlay) """
+
+                val partDecl = if (hasParticles) "uniform sampler2D uFxTex;" else ""
+                val partCode = if (hasParticles) """
+                    vec4 pfx = texture2D(uFxTex, vOvUv);
+                    c.rgb = clamp(c.rgb * (1.0 - pfx.a) + pfx.rgb, 0.0, 1.0);
+                """ else ""
+
+                val optDecl = if (hasOptical) "uniform samplerExternalOES uFxOesTex; uniform float uFxOpacity;" else ""
+                val optCode = if (hasOptical) """
+                    if (uFxOpacity > 0.01) {
+                        vec4 ofx = texture2D(uFxOesTex, vFxOesUv);
+                        vec3 scr = vec3(1.0) - (vec3(1.0) - c.rgb) * (vec3(1.0) - ofx.rgb);
+                        c.rgb = clamp(mix(c.rgb, scr, uFxOpacity), 0.0, 1.0);
+                    }
+                """ else ""
+
+                val frameDecl = if (hasFrame) "uniform sampler2D uOverlayTex;" else ""
+                val frameCode = if (hasFrame) """
                     vec4 ov = texture2D(uOverlayTex, vOvUv);
                     c.rgb = clamp(c.rgb * (1.0 - ov.a) + ov.rgb, 0.0, 1.0);
                 """ else ""
-                val ovDecl = if (hasOverlay) "uniform sampler2D uOverlayTex;" else ""
+
+                val textDecl = if (hasText) "uniform sampler2D uTextTex; uniform float uTextAlpha;" else ""
+                val textCode = if (hasText) """
+                    if (uTextAlpha > 0.01) {
+                        vec4 tx = texture2D(uTextTex, vOvUv);
+                        float ta = tx.a * uTextAlpha;
+                        c.rgb = clamp(c.rgb * (1.0 - ta) + tx.rgb * uTextAlpha, 0.0, 1.0);
+                    }
+                """ else ""
 
                 return """
-                    #extension GL_OES_EGL_image_external : require
+                    $extDecl
                     precision mediump float;
-                    uniform samplerExternalOES uVideoTex;
-                    $ovDecl
+                    $vidSampler
+                    uniform float uFlash;
+                    $partDecl
+                    $optDecl
+                    $frameDecl
+                    $textDecl
                     varying vec2 vUv;
                     varying vec2 vOvUv;
+                    varying vec2 vFxOesUv;
                     void main() {
                         vec4 c = texture2D(uVideoTex, vUv);
                         $colorFn
-                        $ovCode
+                        if (uFlash > 0.005) {
+                            c.rgb = clamp(c.rgb + vec3(uFlash), 0.0, 1.0);
+                        }
+                        $partCode
+                        $optCode
+                        $frameCode
+                        $textCode
                         gl_FragColor = vec4(c.rgb, 1.0);
                     }
                 """

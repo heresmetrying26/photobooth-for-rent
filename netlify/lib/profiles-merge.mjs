@@ -4,8 +4,10 @@
 export const MAX_PROFILES = 12;
 export const MAX_THEMES = 40;
 export const MAX_FRAMES = 100;
+export const MAX_SPIN_PRESETS = 30;
 export const MAX_TOMBS = 60;
 export const MAX_FRAME_TOMBS = 200;
+export const MAX_SPIN_TOMBS = 100;
 
 const ASSET_ID_RE = /^a[A-Za-z0-9]{8,32}$/;
 const THUMB_RE = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/;
@@ -202,4 +204,173 @@ export function collectAssetIds(root) {
   };
   walk(root, 0);
   return Array.from(found);
+}
+
+// ---------- 360 Studio & Arm Cam synced templates / custom presets ----------
+const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
+const SPIN_ID_RE = /^[A-Za-z0-9_-]{1,50}$/;
+const SPIN_STYLE_ENUM = new Set(['classic', 'super', 'ramp', 'fsf', 'fastslow', 'roller', 'boomerang', 'plain', 'custom']);
+const SPIN_SPEED_ENUM = new Set(['slow', 'ramp', 'boomerang', 'normal', 'custom']);
+const SPIN_ORIENT_ENUM = new Set(['portrait', 'landscape', 'square']);
+const SPIN_FRAME_ENUM = new Set(['floral_gold', 'gilded_art_deco', 'neon_cyberpunk', 'classic_box', 'custom', 'none']);
+const SPIN_LUT_ENUM = new Set(['none', 'glam_bw', 'teal_orange', 'golden_hour', 'vibrant', 'vintage']);
+const SPIN_FONT_ENUM = new Set(['cursive', 'dancing', 'serif', 'playfair', 'sans', 'impact', 'oswald', 'typewriter']);
+const SPIN_MOVE_ENUM = new Set(['vortex', 'fall', 'rise', 'burst', 'beat_pulse', 'drift', 'none']);
+const SPIN_LOC_ENUM = new Set(['full', 'center', 'edges', 'top', 'bottom']);
+const SPIN_ALIGN_ENUM = new Set(['left', 'center', 'right']);
+const SPIN_TIMING_ENUM = new Set(['always', 'fade']);
+const SPIN_AUDIO_ENUM = new Set(['music', 'original', 'none']);
+const SPIN_FX_ID_RE = /^[a-z0-9_]{1,40}$/;
+
+const clampNum = (v, lo, hi, fallback) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
+};
+const cleanStr = (v, maxLen) => String(v || '').replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, maxLen);
+
+export function cleanSpinLook(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = {};
+  if (typeof raw.activeDesignPreset === 'string') out.activeDesignPreset = cleanStr(raw.activeDesignPreset, 60);
+  if (typeof raw.templateName === 'string') out.templateName = cleanStr(raw.templateName, 50);
+
+  const rawPreset = String(raw.preset || raw.style || '').toLowerCase();
+  const presetAlias = rawPreset === 'slow' ? 'classic' : (rawPreset === 'original' ? 'plain' : rawPreset);
+  if (SPIN_STYLE_ENUM.has(presetAlias)) out.preset = presetAlias;
+
+  const rawSpeed = String(raw.speed || '').toLowerCase();
+  if (SPIN_SPEED_ENUM.has(rawSpeed)) out.speed = rawSpeed;
+
+  if (Array.isArray(raw.rates)) {
+    out.rates = raw.rates.map(Number).filter((r) => Number.isFinite(r) && r >= 0.25 && r <= 4.0).slice(0, 6);
+  }
+  if (typeof raw.reverse === 'boolean') out.reverse = raw.reverse;
+  if (typeof raw.smooth === 'boolean') out.smooth = raw.smooth;
+  if (typeof raw.zoom === 'boolean') out.zoom = raw.zoom;
+  if (typeof raw.flash === 'boolean') out.flash = raw.flash;
+
+  const orient = String(raw.orient || '').toLowerCase();
+  if (SPIN_ORIENT_ENUM.has(orient)) out.orient = orient;
+
+  const qual = Number(raw.quality);
+  if (qual === 1080 || qual === 720 || qual === 540) out.quality = qual;
+
+  const rawLut = String(raw.lut || '').toLowerCase();
+  const lutAlias = rawLut === 'natural' ? 'none' : (rawLut === 'warm_glow' ? 'golden_hour' : rawLut);
+  if (SPIN_LUT_ENUM.has(lutAlias)) out.lut = lutAlias;
+
+  if (typeof raw.overlay === 'boolean') out.overlay = raw.overlay;
+  const fs = String(raw.frameStyle || '').toLowerCase();
+  if (SPIN_FRAME_ENUM.has(fs)) out.frameStyle = fs;
+  if (typeof raw.classicBorderColor === 'string' && HEX_RE.test(raw.classicBorderColor)) out.classicBorderColor = raw.classicBorderColor;
+  if (typeof raw.classicBandOn === 'boolean') out.classicBandOn = raw.classicBandOn;
+  if (typeof raw.classicBandColor === 'string' && HEX_RE.test(raw.classicBandColor)) out.classicBandColor = raw.classicBandColor;
+  if (raw.classicBandAlpha !== undefined) out.classicBandAlpha = Math.round(clampNum(raw.classicBandAlpha, 0, 100, 85));
+
+  if (typeof raw.customFrameAssetId === 'string') {
+    out.customFrameAssetId = ASSET_ID_RE.test(raw.customFrameAssetId) ? raw.customFrameAssetId : '';
+  }
+
+  const fx = String(raw.fx || '').toLowerCase().trim();
+  if (fx && SPIN_FX_ID_RE.test(fx)) out.fx = fx;
+  const fm = String(raw.fxMovement || '').toLowerCase();
+  if (SPIN_MOVE_ENUM.has(fm)) out.fxMovement = fm;
+  const fl = String(raw.fxLocation || '').toLowerCase();
+  if (SPIN_LOC_ENUM.has(fl)) out.fxLocation = fl;
+  if (raw.fxSpeed !== undefined) out.fxSpeed = Math.round(clampNum(raw.fxSpeed, 20, 300, 100));
+  if (raw.fxOpacity !== undefined) out.fxOpacity = Math.round(clampNum(raw.fxOpacity, 0, 100, 85));
+  if (raw.fxScale !== undefined) out.fxScale = Math.round(clampNum(raw.fxScale, 40, 250, 100));
+  if (raw.fxWobble !== undefined) out.fxWobble = Math.round(clampNum(raw.fxWobble, 0, 100, 50));
+
+  if (typeof raw.textOn === 'boolean') out.textOn = raw.textOn;
+  if (typeof raw.text1 === 'string') out.text1 = cleanStr(raw.text1, 80);
+  if (typeof raw.text1Font === 'string' && SPIN_FONT_ENUM.has(raw.text1Font)) out.text1Font = raw.text1Font;
+  if (typeof raw.text1Color === 'string' && HEX_RE.test(raw.text1Color)) out.text1Color = raw.text1Color;
+  if (raw.text1Size !== undefined) out.text1Size = Math.round(clampNum(raw.text1Size, 14, 140, 52));
+  if (raw.text1X !== undefined) out.text1X = Math.round(clampNum(raw.text1X, 0, 100, 50) * 10) / 10;
+  if (raw.text1Y !== undefined) out.text1Y = Math.round(clampNum(raw.text1Y, 0, 100, 18) * 10) / 10;
+
+  if (typeof raw.text2 === 'string') out.text2 = cleanStr(raw.text2, 80);
+  if (typeof raw.text2Font === 'string' && SPIN_FONT_ENUM.has(raw.text2Font)) out.text2Font = raw.text2Font;
+  if (typeof raw.text2Color === 'string' && HEX_RE.test(raw.text2Color)) out.text2Color = raw.text2Color;
+  if (raw.text2Size !== undefined) out.text2Size = Math.round(clampNum(raw.text2Size, 12, 120, 34));
+  if (raw.text2X !== undefined) out.text2X = Math.round(clampNum(raw.text2X, 0, 100, 50) * 10) / 10;
+  if (raw.text2Y !== undefined) out.text2Y = Math.round(clampNum(raw.text2Y, 0, 100, 26) * 10) / 10;
+
+  const ta = String(raw.textAlign || '').toLowerCase();
+  if (SPIN_ALIGN_ENUM.has(ta)) out.textAlign = ta;
+  const tt = String(raw.textTiming || '').toLowerCase();
+  if (SPIN_TIMING_ENUM.has(tt)) out.textTiming = tt;
+
+  const aud = String(raw.audio || '').toLowerCase();
+  if (SPIN_AUDIO_ENUM.has(aud)) out.audio = aud;
+  if (raw.volume !== undefined) out.volume = Math.round(clampNum(raw.volume, 0, 100, 80));
+  if (typeof raw.musicAssetId === 'string') {
+    out.musicAssetId = ASSET_ID_RE.test(raw.musicAssetId) ? raw.musicAssetId : '';
+  }
+  if (typeof raw.musicName === 'string') out.musicName = cleanStr(raw.musicName, 80);
+
+  if (raw.updatedAt !== undefined) out.updatedAt = Math.max(0, Math.trunc(Number(raw.updatedAt) || 0));
+  if (typeof raw.source === 'string') out.source = cleanStr(raw.source, 20);
+  return Object.keys(out).length ? out : null;
+}
+
+export function cleanSpinTombs(t) {
+  const out = {};
+  if (t && typeof t === 'object' && !Array.isArray(t)) {
+    for (const k of Object.keys(t).slice(0, 200)) {
+      if (SPIN_ID_RE.test(k) && Number(t[k]) > 0) out[k] = Number(t[k]);
+    }
+  }
+  return out;
+}
+
+export function cleanSpinPresets(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((p) => p && typeof p === 'object' && typeof p.id === 'string' && SPIN_ID_RE.test(p.id)
+      && typeof p.name === 'string' && p.name.trim().length > 0)
+    .map((p) => {
+      const look = cleanSpinLook(p.look || p);
+      if (!look) return null;
+      return {
+        id: p.id,
+        name: cleanStr(p.name, 40),
+        savedAt: Math.max(1, Math.trunc(Number(p.savedAt) || Date.now())),
+        look,
+      };
+    })
+    .filter(Boolean);
+}
+
+export function mergeSpinPresets(a, ta, b, tb) {
+  const tomb = {};
+  for (const t of [cleanSpinTombs(ta), cleanSpinTombs(tb)]) {
+    for (const k of Object.keys(t)) tomb[k] = Math.max(tomb[k] || 0, t[k]);
+  }
+  const keep = Object.keys(tomb).sort((x, y) => tomb[y] - tomb[x]).slice(0, MAX_SPIN_TOMBS);
+  const tombs = {};
+  for (const k of keep) tombs[k] = tomb[k];
+
+  const byId = {};
+  for (const p of cleanSpinPresets(a).concat(cleanSpinPresets(b))) {
+    const o = byId[p.id];
+    if (!o || p.savedAt > o.savedAt) byId[p.id] = p;
+  }
+  const presets = Object.values(byId)
+    .filter((p) => !(tombs[p.id] && tombs[p.id] >= p.savedAt))
+    .sort((x, y) => y.savedAt - x.savedAt)
+    .slice(0, MAX_SPIN_PRESETS);
+  return { presets, deleted: tombs };
+}
+
+export function mergeSpinActiveLook(existing, incoming, forceIncoming = false) {
+  const a = cleanSpinLook(existing);
+  const b = cleanSpinLook(incoming);
+  if (!b) return a;
+  if (!a || forceIncoming) {
+    return { ...b, updatedAt: Math.max(Date.now(), (a && a.updatedAt ? a.updatedAt + 1 : 0), b.updatedAt || 0) };
+  }
+  const ta = Number(a.updatedAt) || 0;
+  const tb = Number(b.updatedAt) || 0;
+  return tb >= ta ? b : a;
 }

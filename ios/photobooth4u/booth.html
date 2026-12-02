@@ -19943,6 +19943,65 @@
       border-color: #bbf7d0;
     }
 
+    /* "Where prints go": one line per kind of template, so it is clear which printer each one uses */
+    .print-route {
+      margin: 10px 0 8px;
+      padding: 8px 12px;
+      border: 1px solid var(--line, #e5dfd5);
+      border-radius: 10px;
+      background: var(--panel-2, #faf6f0);
+      font-size: 13px;
+    }
+
+    .print-route[hidden] {
+      display: none;
+    }
+
+    .print-route .rn-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      color: var(--ink-dim);
+      margin-bottom: 4px;
+    }
+
+    .print-route .rn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      align-items: baseline;
+      padding: 3px 0;
+    }
+
+    .print-route .rn-k {
+      font-weight: 700;
+    }
+
+    .print-route .rn-k small {
+      font-weight: 600;
+      color: var(--ink-dim);
+    }
+
+    .print-route .rn-v {
+      color: #166534;
+      font-weight: 700;
+    }
+
+    .print-route .rn-v.rn-bad {
+      color: #b91c1c;
+    }
+
+    .print-route .rn-now {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid var(--line, #e5dfd5);
+      color: var(--ink-dim);
+    }
+
     .pr-opts-body {
       margin-top: 12px;
       padding-top: 12px;
@@ -22464,8 +22523,9 @@
       font-size: calc(clamp(15px, 2vmin, 20px) * var(--ui-cd-scale, 1)) !important;
     }
 
-    /* Countdown on a full-screen booth: big, in the free band above the live view, never over it.
-       layoutCountdownTop() turns .cd-top on and sets --cd-d (ring size), --cd-top and --cd-reserve (see cdTopPlan). */
+    /* Countdown on a full-screen booth: big, at the top (in the free band above the live view when there is one, otherwise over the top
+       of the picture). It never moves or shrinks the live view. layoutCountdownTop() turns .cd-top on and sets --cd-d (ring size)
+       and --cd-top (see cdTopPlan). */
     body.stage-full.stage-shoot.cd-top:not(.layout-editing) .countdown-overlay {
       top: var(--cd-top, 16px) !important;
     }
@@ -22488,23 +22548,6 @@
 
     body.stage-full.stage-shoot.cd-top:not(.layout-editing) .cd-shot {
       font-size: clamp(16px, calc(var(--cd-d, 120px) * .13), 38px) !important;
-    }
-
-    /* When the live view fills the screen, it sits lower by --cd-reserve so the countdown has a band of its own (same idea as the review reserve). */
-    body.stage-full:not(.film-pos-side).stage-shoot.cd-top:not(.stage-review):not(.layout-editing) .app-shell:not(.result) .stage-wrap {
-      box-sizing: border-box !important;
-      padding-top: var(--cd-reserve, 0px) !important;
-    }
-
-    body.stage-full:not(.film-pos-side).stage-shoot.cd-top:not(.stage-review):not(.layout-editing) .app-shell:not(.result) .stage-frame,
-    body.stage-full:not(.film-pos-side).stage-shoot.cd-top:not(.stage-review):not(.layout-editing).in-session.shooting .app-shell.capturing .stage-frame {
-      width: min(100vw, calc((var(--vh, 100dvh) - var(--cd-reserve, 0px)) * var(--cam-aspect, .8))) !important;
-      width: min(100vw, calc((100dvh - var(--cd-reserve, 0px)) * var(--cam-aspect, .8))) !important;
-      max-width: 100vw !important;
-      height: auto !important;
-      max-height: calc(var(--vh, 100dvh) - var(--cd-reserve, 0px)) !important;
-      max-height: calc(100dvh - var(--cd-reserve, 0px)) !important;
-      margin: auto !important;
     }
 
     .sc-btn {
@@ -29106,6 +29149,9 @@
             </div>
           </div>
 
+          <!-- Which printer each kind of template (strips / whole 4R pages) prints on -->
+          <div class="print-route" id="printRouteNow" hidden></div>
+
           <!-- Card 1 · Printer 1 & ALL options for Printer 1 -->
           <div class="printer-pick" id="printerPick">
             <details class="pr-card" id="printer1Card" open>
@@ -29392,34 +29438,39 @@
               </div>
             </details>
 
+            <!-- Strip templates: the printer that prints 2 strips on one sheet (the printer cuts them). It sits right under Printer 1, not
+                 inside "More printers", so a booth with strip and 4R templates sees both choices at once. -->
+            <details class="pr-card" id="stripPrinterCard" open hidden style="margin-top:10px;">
+              <summary class="pr-card-head">
+                <span class="pr-card-title"><span class="pr-card-num" style="background:#7c3aed;">2&times;6</span> Strip templates
+                  <small style="font-weight:600;color:var(--ink-dim);">2 strips on one sheet, auto-cut</small></span>
+                <span style="display:flex;align-items:center;gap:6px;">
+                  <span class="pr-card-badge" id="stripPrinterBadge">Same as Printer 1</span>
+                  <span class="pr-chev" aria-hidden="true">&#9656;</span>
+                </span>
+              </summary>
+              <p class="panel-hint" style="margin:4px 0 8px;">Templates made of 2&times;6 strips print <b>two strips on one 4&times;6 sheet</b> and your printer cuts them down the middle. <b>Leave this on &ldquo;Same as Printer 1&rdquo;</b> unless you have a separate 2&times;6 cut queue (like &ldquo;HiTi 2x6 cut&rdquo;).</p>
+              <select id="stripPrinterSelect" class="printer-input" aria-label="Printer for strip templates"></select>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                <button type="button" class="action-btn" id="stripPrinterSetupBtn" style="display:none;width:auto;margin:0;">Configure strip printer</button>
+                <button type="button" class="action-btn" id="testWhole4x6Btn" style="width:auto;margin:0;">Test whole 4&times;6 page</button>
+                <button type="button" class="action-btn" id="testStrip2x6Btn" style="width:auto;margin:0;">Test 2&times;6 strips (cut)</button>
+              </div>
+              <p class="panel-hint" id="stripPrinterHint" style="margin:6px 0 4px;"></p>
+              <details class="pb-more" id="stripSingleSlotWrap" hidden style="margin:8px 0 4px;">
+                <summary>Advanced <small>Printer paper slot for strips</small></summary>
+                <div class="pb-more-body">
+                  <label class="sub-label" for="stripDriverPaperSelect" style="display:block;margin:0 0 4px;">Driver paper slot for 2&times;6 strips</label>
+                  <select id="stripDriverPaperSelect" class="printer-input"></select>
+                  <p class="panel-hint" id="stripDriverPaperHint" style="margin:3px 0 4px;"></p>
+                </div>
+              </details>
+              <div class="pr-opts-body" id="stripPrinterOptsBody" hidden></div>
+            </details>
+
             <details class="pb-more" id="multiPrinterDetails" style="margin-top:10px;">
-              <summary>Multiple printers &amp; 2&times;6 strip cutter <small id="multiPrinterSub">Add Printer 2+ or a dedicated 2&times;6 cut queue</small></summary>
+              <summary>More printers <small id="multiPrinterSub">Printer 2+ to share the work or print another size</small></summary>
               <div class="pb-more-body">
-                <!-- Dedicated 2x6 Split Strips Printer (LumaBooth-style secondary printer for strip layouts on 4R/wide paper) -->
-                <details class="pr-card" id="stripPrinterCard" hidden style="margin-top:4px;">
-                  <summary class="pr-card-head">
-                    <span class="pr-card-title"><span class="pr-card-num" style="background:#7c3aed;">2&times;6</span> 2&times;6 Split Strips Printer
-                      <small style="font-weight:600;color:var(--ink-dim);">for strip layouts</small></span>
-                    <span style="display:flex;align-items:center;gap:6px;">
-                      <span class="pr-card-badge" id="stripPrinterBadge">Same as 4&times;6 (auto-split)</span>
-                      <span class="pr-chev" aria-hidden="true">&#9656;</span>
-                    </span>
-                  </summary>
-                  <p class="panel-hint" style="margin:4px 0 8px;">When a <b>2&times;6 strip</b> layout is chosen on <b>4R (4&times;6)</b> paper, the booth automatically routes it here with its own driver settings, edges &amp; colour (just like a secondary printer). Leave on <b>Same as 4&times;6</b> to auto-switch a single DNP / HiTi / dye-sub queue between <code>4x6</code> and <code>2x6 Split</code>.</p>
-                  <select id="stripPrinterSelect" class="printer-input" aria-label="2x6 Split Strips Printer"></select>
-                  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                    <button type="button" class="action-btn" id="stripPrinterSetupBtn" style="display:none;width:auto;margin:0;">Configure 2&times;6 printer</button>
-                    <button type="button" class="action-btn" id="testWhole4x6Btn" style="width:auto;margin:0;">Test 4&times;6 whole</button>
-                    <button type="button" class="action-btn" id="testStrip2x6Btn" style="width:auto;margin:0;">Test 2&times;6 strips (cut)</button>
-                  </div>
-                  <p class="panel-hint" id="stripPrinterHint" style="margin:6px 0 4px;"></p>
-                  <div id="stripSingleSlotWrap" hidden style="margin:8px 0 4px;">
-                    <label class="sub-label" for="stripDriverPaperSelect" style="display:block;margin:0 0 4px;">2&times;6 split driver paper slot</label>
-                    <select id="stripDriverPaperSelect" class="printer-input"></select>
-                    <p class="panel-hint" id="stripDriverPaperHint" style="margin:3px 0 4px;"></p>
-                  </div>
-                  <div class="pr-opts-body" id="stripPrinterOptsBody" hidden></div>
-                </details>
 
                 <!-- Extra printers (Printer 2, Printer 3, ... — collapsible cards with all options) -->
                 <div id="extraPrintersList"></div>
@@ -30527,8 +30578,15 @@
             </div>
             <div class="spin-auto-summary spin-adv" id="spinAutoSummary"></div>
           </div>
-          <p class="spin-preset-lead">Pick a look. One tap sets the frame, animated effect, text style, speed and
-            colour.</p>
+          <div id="spinPhoneSyncBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 4px;">
+            <p class="spin-preset-lead" style="margin:0;">Pick a look. One tap sets the frame, effect, text &amp; speed.</p>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="spin-dim" id="spinSyncStatus" style="font-size:11px;font-weight:600;"></span>
+              <button type="button" class="desk-btn primary" id="spinSyncPhoneBtn"
+                style="padding:4px 10px;font-size:11.5px;font-weight:800;white-space:nowrap;"
+                title="Save this 360 template (frame, motion, animated effect, text & music) to the cloud so your 360 Arm Cam phone loads it automatically">📱 Sync to 360 Arm Cam</button>
+            </div>
+          </div>
           <div class="spin-chip-row" id="spinPresetCats" role="tablist" aria-label="Preset categories"></div>
           <div class="spin-preset-grid" id="spinPresetGrid"></div>
           <div class="spin-row spin-adv" style="gap:8px;align-items:center;">
@@ -42377,31 +42435,56 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (box < cam) { var wp = box / cam * 100; return { l: (100 - wp) / 2, t: 0, w: wp, h: 100 }; }
         var hp = cam / box * 100; return { l: 0, t: (100 - hp) / 2, w: 100, h: hp };
       }
-      function placeGuide(el, cam, box, show) {
+      function placeGuide(el, cam, box, show, rect) {
         if (!el) return;
-        var r = guideRect(cam, box), whole = r.w > 97 && r.h > 97;
+        var r = rect || guideRect(cam, box), whole = r.w > 97 && r.h > 97;
         el.style.left = r.l + '%'; el.style.top = r.t + '%'; el.style.width = r.w + '%'; el.style.height = r.h + '%';
         el.classList.toggle('on', !!show && !whole);
       }
-      // ---- Countdown: big, in the free band above the live view, never over it ----
-      // On a full-screen booth (mirror kiosk, laptop touchscreen, tablet) the live view takes the photo box's shape and sits in the
-      // middle, so there is usually a black band above it. The countdown goes there, as big as the band allows (up to 24% of the
-      // short side, times the operator's Countdown size). When the live view fills the screen there is no band: the live view is moved
-      // down just enough to make one (never more than 15% of the height) instead of the countdown being drawn over the picture.
-      // Pure maths, in px: d = ring size, top = gap above the countdown, reserve = extra space the live view leaves at the top.
+      // "Show the whole camera picture" on a full-screen booth: when the camera's shape is close to the screen's (a 16:9 webcam on a
+      // 16:10 laptop window) the live view fills the whole window edge to edge, like the welcome screen's background, and the picture is
+      // cropped a little at the edges, instead of leaving black bars. It only does that when the guest still sees (at least 85% of) the
+      // whole photo area; otherwise, or when the shapes differ a lot (a wide camera on a portrait kiosk), it keeps the camera's own shape.
+      // camA = camera picture w/h, vpA = window w/h (0 when the stage is not the whole window), box = photo box w/h.
+      // Returns sa (the stage's w/h), cover (true = fills the window) and guide (where the photo box sits in the stage, in %, cut to the stage).
+      function fullViewPlan(camA, vpA, box) {
+        function layout(s) {                                          // the stage is s wide x 1 high
+          var picW, picH;                                             // the camera picture drawn to cover the stage, same units
+          if (camA >= s) { picW = camA; picH = 1; } else { picW = s; picH = s / camA; }
+          var bw, bh;                                                 // the largest photo box inside the picture (shots are cropped from the whole picture, centred)
+          if (box < camA) { bh = picH; bw = picH * box; } else { bw = picW; bh = picW / box; }
+          var wp = bw / s * 100, hp = bh * 100;
+          var l0 = (100 - wp) / 2, t0 = (100 - hp) / 2;
+          var l = Math.max(0, l0), t = Math.max(0, t0);
+          var w = Math.min(100, l0 + wp) - l, h = Math.min(100, t0 + hp) - t;
+          return { sa: s, cover: false, seen: Math.min(w / wp, h / hp), guide: { l: l, t: t, w: w, h: h } };
+        }
+        if (camA > 0 && vpA > 0 && box > 0 && Math.max(camA, vpA) / Math.min(camA, vpA) <= 1.3) {
+          var c = layout(vpA);
+          if (c.seen >= 0.85) { c.cover = true; return c; }
+        }
+        return layout(camA > 0 ? camA : 4 / 3);
+      }
+      // ---- end fullViewPlan ----
+      // ---- Countdown: big, at the top ----
+      // On a full-screen booth (mirror kiosk, laptop touchscreen, tablet) the live view often leaves a black band above it (a wide
+      // camera on a tall screen). The countdown goes in that band, as big as the band allows (up to 24% of the short side, times the
+      // operator's Countdown size), so it never covers the picture. When the picture fills the window there is no band: the live view
+      // is NOT shrunk to make one; the countdown sits over the top of the picture, reaching at most 26% of the height down.
+      // Pure maths, in px: d = ring size, top = gap above the countdown, bottom = where it ends, over = how far it reaches into the picture.
       function cdTopPlan(vw, vh, sa, scale, safeTop) {
         scale = scale > 0 ? scale : 1;
         var vmin = Math.min(vw, vh);
         var ideal = Math.max(110, Math.min(260, vmin * 0.24)) * scale;
         var top = Math.max(16, safeTop || 0), chrome = 20 * scale + 2, extra = 12, MIN_D = 64;
         var stageW = Math.min(vw, vh * sa), stageH = stageW / sa;
-        var g = Math.max(0, (vh - stageH) / 2);                       // free band above the live view as it is now
+        var g = Math.max(0, (vh - stageH) / 2);                       // free band above the live view
         var need = top + ideal + chrome + extra;
-        var band = Math.min(need, Math.max(g, vh * 0.15));            // the free band, or up to 15% of the height
+        var floorNeed = top + MIN_D + chrome + extra;                 // the smallest countdown that still reads
+        var band = g >= floorNeed ? Math.min(need, g) : Math.min(need, Math.max(vh * 0.26, floorNeed));
         var d = Math.max(MIN_D, band - top - chrome - extra);
-        band = top + d + chrome + extra;
-        var reserve = g >= band ? 0 : (g >= band / 2 ? 2 * (band - g) : band);
-        return { d: Math.round(d), top: Math.round(top), reserve: Math.round(reserve), bottom: Math.round(top + d + chrome) };
+        var bottom = top + d + chrome;
+        return { d: Math.round(d), top: Math.round(top), bottom: Math.round(bottom), over: Math.max(0, Math.round(bottom - g)) };
       }
       // ---- end cdTopPlan ----
       var _cdSafeProbe = null;
@@ -42434,19 +42517,6 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (on && p) {
           b.style.setProperty('--cd-d', p.d + 'px');
           b.style.setProperty('--cd-top', p.top + 'px');
-          b.style.setProperty('--cd-reserve', p.reserve + 'px');
-          b.classList.add('cd-top');
-          // Look at where the picture really starts, not just the maths: other things in the column (buttons, controls) can shift it.
-          // If it still starts above the countdown's bottom edge, make more room and look again (at most 3 times, up to 30% of the height).
-          try {
-            var sfm = document.getElementById('stageFrame'), capPx = Math.max(vh * 0.3, 160);
-            for (var i = 0; i < 3 && sfm; i++) {
-              var short = p.bottom + 12 - sfm.getBoundingClientRect().top;
-              if (short <= 1 || p.reserve >= capPx) break;
-              p.reserve = Math.min(capPx, p.reserve + Math.ceil(short * 2));   // a centred picture moves half of what is added; one that fills the height moves all of it
-              b.style.setProperty('--cd-reserve', p.reserve + 'px');
-            }
-          } catch (e) { }
         }
         b.classList.toggle('cd-top', !!(on && p));
       }
@@ -42464,6 +42534,22 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         // highlighted (the rest dimmed), like dslrBooth. Otherwise the stage is cut to the box (what you see is what prints).
         var fullView = !!liveFullOn && state === 'capturing', camV = fullView ? camViewAspect() : cam;
         var sa = state === 'capturing' ? (fullView ? camV : box) : (photoFit === 'whole' ? cam : box);                 // whole photo: camera picture between sessions; per-shot box during capture
+        var fvp = null;   // whole-camera live view: its stage shape and where the photo box sits in it
+        if (fullView) {
+          // On the host's full-screen stage (not review, not the side film strip) the live view fills the whole window when the camera's
+          // shape is close to the window's, like the welcome screen, instead of sitting in black bars. vpA 0 = keep the camera's own shape.
+          var fvA = 0;
+          try {
+            var bcl = document.body.classList;
+            if (bcl.contains('stage-full') && !bcl.contains('stage-review') && !bcl.contains('film-pos-side')) {
+              var fwr = sf && sf.parentElement ? sf.parentElement.getBoundingClientRect() : null;
+              var fvw = (fwr && fwr.width > 50) ? fwr.width : (window.innerWidth || 0), fvh = (fwr && fwr.height > 50) ? fwr.height : (window.innerHeight || 0);
+              if (fvw > 0 && fvh > 0) fvA = fvw / fvh;
+            }
+          } catch (e) { fvA = 0; }
+          fvp = fullViewPlan(camV, fvA, box);
+          sa = fvp.sa;
+        }
         // Between guests (idle, welcome, layout picker) use viewport shape so the
         // welcome screen fills both landscape and portrait screens edge-to-edge
         // (except classic 2-screen panel mode on landscape).
@@ -42508,7 +42594,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var decorating = !!(sess && sess.decorating);
         var editing = typeof layoutEditorActive !== 'undefined' && !!layoutEditorActive;
         var guideOn = fullView && !showingStrip && !decorating && !editing;   // highlight the part of the camera picture that goes into this shot's box
-        placeGuide(document.getElementById('boxGuide'), camV, box, guideOn);
+        placeGuide(document.getElementById('boxGuide'), camV, box, guideOn, fvp ? fvp.guide : null);
         if (typeof cameraRotation !== 'undefined' && (cameraRotation === 90 || cameraRotation === 270) && typeof applyCameraPreviewTransform === 'function') {
           var _fitRotStage = function () {
             try {
@@ -55931,7 +56017,17 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // Strip layouts printed two-up on wider paper (cut down the middle) can use
       // their own printer setup, e.g. the same HiTi added again with "2x6 cut" on.
       function printerKey(key) { return key && typeof stripTwoUp === 'function' && stripTwoUp(key) ? 'strip:' + key : key; }
-      function printerFor(key) { if (!key) return ''; var k = printerKey(key); return printerMap[k] || (k !== key ? printerMap[key] || '' : ''); }
+      // The printer for whole (uncut) pages of this paper. Older versions saved the printer picked while a strip template was open only
+      // under the strip slot, so 4R templates had no printer at all: the test prints worked but a real session printed nothing.
+      // A normal printer saved for strips therefore also covers whole pages, unless its name says it is a dedicated 2x6 cut queue.
+      function isCutQueueName(n) { return /(?:^|[^0-9])2\s*[x×]\s*6|strip|split|cut/i.test(String(n || '')); }
+      function wholePrinterFor(key) {
+        if (!key) return '';
+        if (printerMap[key]) return printerMap[key];
+        var s = printerMap['strip:' + key];
+        return s && !isCutQueueName(s) ? s : '';
+      }
+      function printerFor(key) { if (!key) return ''; var k = printerKey(key); return k !== key ? (printerMap[k] || printerMap[key] || '') : wholePrinterFor(key); }
       function savePrinterMap() {
         try { localStorage.setItem(PRINTER_MAP_KEY, JSON.stringify(printerMap)); } catch (e) { }
         try { if (typeof printPreviewOk !== 'undefined') delete printPreviewOk[printPreviewKey()]; printPrefs.preview = true; } catch (e) { }
@@ -56827,7 +56923,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             if (!rr.ok || !jj.ok) throw new Error(jj.error || 'Update the Laptop App / Print Helper to use Hot Folders.');
             renderHotFolders(jj);
             hfStatus.textContent = (jj.folders && jj.folders.length)
-              ? 'Saved Hot Folders appear in Printer 1 and 2×6 Split Strips Printer.'
+              ? 'Saved Hot Folders appear in Printer 1 and the Strip templates printer.'
               : 'Pick a DNP Hot Folder Print watch folder (e.g. C:\\DNP\\Hot Folder\\Prints\\4x6 or 2x6) so prints bypass the OS spooler.';
           } catch (e) { hfStatus.textContent = (e && e.message) || 'Could not load Hot Folders.'; }
         };
@@ -56952,7 +57048,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       if (printerSetupBtn) {
         printerSetupBtn.style.display = DESKTOP ? '' : 'none';
         printerSetupBtn.addEventListener('click', async function () {
-          const name = printerFor(printSize); if (!name) return showToast('Choose a printer first.', 3000);
+          const name = wholePrinterFor(printSize); if (!name) return showToast('Choose a printer first.', 3000);
           if (isInstaxPrinter(name)) { printerOptionsBox.style.display = 'block'; printerOptionsBox.textContent = 'An Instax printer has no driver settings. Its film size is fixed; use Connect Instax printer if it lost the link.'; return; }
           printerSetupBtn.disabled = true; printerOptionsBox.style.display = 'block'; printerOptionsBox.textContent = 'Loading printer settings\u2026';
           try {
@@ -57105,7 +57201,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       function fillPrinterSelect() {
         if (!printerSelect) return;
-        const cur = printSize ? (printerMap[printerKey(printSize)] || '') : '';
+        const cur = printSize ? wholePrinterFor(printSize) : '';      // Printer 1 is always the whole-page printer, even while a strip template is open
         const ixAvail = !!(window._instax && window._instax.available());
         const ixList = instaxNames();
         const live = (helperOn && helper.ok) || (ixAvail && ixList.length > 0);
@@ -57133,7 +57229,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       if (printerSelect) printerSelect.addEventListener('change', () => {
         if (!printSize) return;
-        const v = printerSelect.value, k = printerKey(printSize);
+        const v = printerSelect.value, k = printSize;        // whole-page slot: strip templates have their own picker (2x6 strips card)
         if (v === '__instax_connect__') {                          // the "connect an Instax printer" entry is an action, not a printer
           fillPrinterSelect();
           instaxConnect().finally(() => { try { fillPrinterSelect(); } catch (e) { } });
@@ -57150,7 +57246,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (DESKTOP && v && printerSetupBtn && !isInstaxPrinter(v)) printerSetupBtn.click();
       });
       function refreshPrinterHint() {
-        const name = printerFor(printSize);
+        const name = wholePrinterFor(printSize);        // Printer 1 = whole pages; strip templates have their own card
         try { wifiSyncForSize(); } catch (e) { }        // Android: the Wi-Fi / USB printer chosen for this paper size
         try { if (window._syncColorAdjToPrinter) window._syncColorAdjToPrinter(); } catch (e) { }
         const p1Badge = document.getElementById('printer1Badge');
@@ -57159,7 +57255,23 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           p1Badge.textContent = name || 'Not chosen';
           p1Badge.className = 'pr-card-badge' + (p1Ready ? ' ready' : '');
         }
-        if (printSize) printerPickSize.textContent = paperFor(printSize).name + (printerKey(printSize) !== printSize ? ' \u00b7 strip layouts (2 strips, cut)' : '');
+        // Strip-capable paper (4R and wider): say Printer 1 is for whole-page templates, and show where each kind of template prints.
+        let stripCapable = false;
+        try { const pp = printSize ? paperFor(printSize) : null; stripCapable = !!(pp && !isReceiptPaper(printSize) && pp.w / pp.h >= 0.5); } catch (e) { }
+        if (printSize) printerPickSize.textContent = paperFor(printSize).name + (stripCapable ? ' \u00b7 whole-page templates' : '');
+        try {
+          const rn = document.getElementById('printRouteNow');
+          if (rn) {
+            rn.hidden = !stripCapable;
+            if (stripCapable) {
+              const strips = printerMap['strip:' + printSize] || name, nowStrip = !!(stripTwoUp(printSize) && !sizedPhoto());
+              const row = (label, p, now) => '<div class="rn-row"><span class="rn-k">' + label + '</span><span class="rn-v' + (p ? '' : ' rn-bad') + '">' + (p ? escHtml(p) : 'No printer chosen') + '</span>' + (now ? '<span class="rn-now">open now</span>' : '') + '</div>';
+              rn.innerHTML = '<div class="rn-title">Where prints go</div>'
+                + row('Strip templates <small>2 strips on one sheet, auto-cut</small>', strips, nowStrip)
+                + row(escHtml(paperFor(printSize).name) + ' photo templates <small>whole page</small>', name, !nowStrip);
+            }
+          }
+        } catch (e) { }
         if (printerSetupBtn) {
           const canOpen = DESKTOP || (!lanStationActive() && helperOn && helper.ok && helperAtLeast('1.1.7') && !!name && helper.printers.includes(name));
           printerSetupBtn.style.display = canOpen ? '' : 'none';
@@ -57324,7 +57436,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       printerNameInput.addEventListener('input', () => {
         if (!printSize) return;
-        const v = printerNameInput.value.trim(), k = printerKey(printSize);
+        const v = printerNameInput.value.trim(), k = printSize;
         if (v) printerMap[k] = v; else delete printerMap[k];
         savePrinterMap();
         refreshPrinterHint();
@@ -58026,7 +58138,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (!show) return;
         const baseKey = printSize;
         const stripKey = 'strip:' + baseKey;
-        const wholeP = printerMap[baseKey] || '';
+        const wholeP = wholePrinterFor(baseKey);
         const stripSaved = printerMap[stripKey] || '';
         const effectiveStripP = stripSaved || wholeP;
         const list = (helper && helper.printers) || [];
@@ -58043,14 +58155,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (sel && document.activeElement !== sel) {
           sel.innerHTML = '';
           const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
-          add('', wholeP ? ('Same as 4\u00d76 (' + wholeP + ' \u2014 auto-switch Split)') : 'Same as 4\u00d76 printer (auto-switch Split)');
+          add('', wholeP ? ('Same as Printer 1 (' + wholeP + ')') : 'Same as Printer 1');
           list.forEach(n => add(n, n));
           if (stripSaved && !list.includes(stripSaved)) add(stripSaved, stripSaved + ' (not found)');
           sel.value = stripSaved;
         }
         if (badge) {
           const ok = !!(effectiveStripP && list.includes(effectiveStripP));
-          badge.textContent = distinct ? stripSaved : (wholeP ? 'Auto-split on ' + wholeP : 'Same as 4\u00d76');
+          badge.textContent = distinct ? stripSaved : (wholeP ? 'Same as Printer 1' : 'Not chosen');
           badge.className = 'pr-card-badge' + (ok ? ' ready' : '');
         }
         if (setupBtn) {
@@ -58063,11 +58175,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           const pChk2 = paperChecks[pk2];
           if (hint) {
             if (distinct) {
-              hint.textContent = '2\u00d76 strip layouts automatically print on \u201c' + stripSaved + '\u201d with its own settings below' + (pChk2 && pChk2.state === 'ok' ? ' (' + pChk2.name + ')' : '') + '. Whole 4\u00d76 layouts stay on \u201c' + (wholeP || 'Printer 1') + '\u201d.';
+              hint.textContent = 'Strip templates print on \u201c' + stripSaved + '\u201d' + (pChk2 && pChk2.state === 'ok' ? ' (paper: ' + pChk2.name + ')' : '') + ', with the settings below. Whole 4\u00d76 photo templates print on \u201c' + (wholeP || 'Printer 1') + '\u201d.';
             } else if (pChk2 && pChk2.state === 'ok') {
-              hint.textContent = 'Single-printer mode: 2\u00d76 strips will use \u201c' + pChk2.name + '\u201d on ' + effectiveStripP + '. For DNP/HiTi/dye-sub drivers whose 2-inch cut is a checkbox instead of a paper size, add a second copy of the printer (\u201cDNP 2x6 Strips\u201d or \u201cHiTi 2x6 cut\u201d) and pick it above.';
+              hint.textContent = 'Strip templates print on \u201c' + effectiveStripP + '\u201d (paper: ' + pChk2.name + '). Nothing else to set.';
             } else {
-              hint.textContent = 'Pick a dedicated 2\u00d76 cut queue (e.g. \u201cDNP 2x6 Strips\u201d or \u201cHiTi 2x6 cut\u201d) above, or leave on Same as 4\u00d76 for automatic split-paper detection.';
+              hint.textContent = 'Strip templates print on \u201c' + effectiveStripP + '\u201d. If your printer has a separate 2\u00d76 cut queue (like \u201cHiTi 2x6 cut\u201d), pick it above.';
             }
           }
           if (singleWrap && singleSel) {
@@ -58092,7 +58204,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             }
           }
         } else {
-          if (hint) hint.textContent = 'Choose Printer 1 above first, or pick a dedicated 2\u00d76 cut printer here.';
+          if (hint) hint.textContent = 'Choose Printer 1 above first. Strip templates use it too, or pick a separate 2\u00d76 cut printer here.';
           if (singleWrap) singleWrap.hidden = true;
         }
         if (optsBody) {
@@ -58152,7 +58264,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       async function runDyeSubModeTest(btn, isTwoUp) {
         if (!printSize || btn.disabled) return;
         const paper = paperFor(printSize); if (!paper) return;
-        const pname = isTwoUp ? (printerMap['strip:' + printSize] || printerMap[printSize] || '') : (printerMap[printSize] || printerFor(printSize) || '');
+        const pname = isTwoUp ? (printerMap['strip:' + printSize] || wholePrinterFor(printSize)) : wholePrinterFor(printSize);
         if (!pname) { showToast('Choose a printer first.', 3500); return; }
         btn.disabled = true;
         try {
@@ -58172,13 +58284,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         refreshExtraPrintersUI();
         try {
           const mpDet = document.getElementById('multiPrinterDetails');
-          const stripCard = document.getElementById('stripPrinterCard');
           const addBtn = document.getElementById('addPrinter2Btn');
           const extras = extraPrintersStore();
           if (mpDet) {
-            const hasAnything = (stripCard && !stripCard.hidden) || (addBtn && !addBtn.hidden) || (extras && extras.length > 0);
+            // The strip printer has its own card now; "More printers" is only for Printer 2+.
+            const hasAnything = (addBtn && !addBtn.hidden) || (extras && extras.length > 0);
             mpDet.style.display = hasAnything ? '' : 'none';
-            if ((extras && extras.length > 0) || (printSize && printerMap['strip:' + printSize])) mpDet.open = true;
+            if (extras && extras.length > 0) mpDet.open = true;
           }
         } catch (e) { }
       }
@@ -58635,7 +58747,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         } else {
           printHint.textContent = 'Prints at ' + paperFor(printSize).name + ' size.' + paperMatchTip();
         }
-        if (printSize && document.activeElement !== printerNameInput) printerNameInput.value = printerMap[printerKey(printSize)] || '';
+        if (printSize && document.activeElement !== printerNameInput) printerNameInput.value = wholePrinterFor(printSize);
         fillPrinterSelect();
         document.getElementById('printerPick').style.display = printSize ? '' : 'none';
         refreshPrinterHint();
@@ -74626,9 +74738,10 @@ function renderTabletBridgeSetup(info) {
       };
       var SPIN_LOOK_KEY = 'pb_spin_look';
       var SPIN_CUSTOM_PRESETS_KEY = 'pb_spin_custom_presets';
+      var SPIN_CUSTOM_PRESETS_DEL_KEY = 'pb_spin_custom_presets_del';
       var spinLook = {
         preset: 'classic', speed: 'slow', smooth: false, gpu: false, orient: 'portrait', quality: 1080,
-        overlay: true, frameStyle: 'floral_gold', zoom: true, flash: true, fx: 'gold_dust', audio: 'music', volume: 80,
+        overlay: true, frameStyle: 'floral_gold', customFrameAssetId: '', zoom: true, flash: true, fx: 'gold_dust', audio: 'music', volume: 80,
         auto: false, autoShare: false, autoPrint: false, printSolo: false, rates: [], reverse: false,
         fxMovement: 'vortex', fxSpeed: 100, fxOpacity: 85, fxScale: 100, fxWobble: 50, fxLocation: 'full',
         textOn: true,
@@ -74636,7 +74749,7 @@ function renderTabletBridgeSetup(info) {
         text2: '', text2Font: 'serif', text2Color: '#FFFFFF', text2Size: 34, text2X: 50, text2Y: 26,
         textPos: 'top', textAlign: 'center', textTiming: 'always',
         classicBorderColor: '#D4AF37', classicBandOn: true, classicBandColor: '#1C1A1E', classicBandAlpha: 85,
-        activeDesignPreset: 'wedding_floral', presetMotion: true, oneTap: false, guestPick: false, guestSec: 20, guestPresets: [], rotate: false, rotateMode: 'shuffle', rotateBag: [], rotateLast: '', autoText: '', alsoGif: false, music: '', musicByLook: {}, intro: '', outro: '', stingerByLook: {}
+        activeDesignPreset: 'wedding_floral', presetMotion: true, oneTap: false, guestPick: false, guestSec: 20, guestPresets: [], rotate: false, rotateMode: 'shuffle', rotateBag: [], rotateLast: '', autoText: '', alsoGif: false, music: '', musicAssetId: '', musicName: '', musicByLook: {}, intro: '', outro: '', stingerByLook: {}, updatedAt: 0
       };
       // Effects were renamed once. An old name has no option in the effect list and no loop in the app, so the render came out with no effect.
       var SPIN_FX_ALIASES = {
@@ -74926,9 +75039,9 @@ function renderTabletBridgeSetup(info) {
         }
       };
       var SPIN_PRESET_CATS = [['all', 'All'], ['wedding', 'Wedding & Debut'], ['party', 'Birthday & Family'], ['corporate', 'Corporate & School'], ['season', 'Holidays'], ['night', 'Nightlife'], ['mine', '⭐ My presets']];
-      var SPIN_PRESET_DESIGN_KEYS = ['frameStyle', 'fx', 'fxMovement', 'fxLocation', 'fxSpeed', 'fxOpacity', 'fxScale', 'fxWobble',
-        'text1Font', 'text1Color', 'text1Size', 'text1X', 'text1Y', 'text2Font', 'text2Color', 'text2Size', 'text2X', 'text2Y', 'textAlign', 'textTiming',
-        'classicBorderColor', 'classicBandOn', 'classicBandColor', 'classicBandAlpha'];
+      var SPIN_PRESET_DESIGN_KEYS = ['frameStyle', 'customFrameAssetId', 'fx', 'fxMovement', 'fxLocation', 'fxSpeed', 'fxOpacity', 'fxScale', 'fxWobble',
+        'textOn', 'text1', 'text1Font', 'text1Color', 'text1Size', 'text1X', 'text1Y', 'text2', 'text2Font', 'text2Color', 'text2Size', 'text2X', 'text2Y', 'textAlign', 'textTiming',
+        'classicBorderColor', 'classicBandOn', 'classicBandColor', 'classicBandAlpha', 'orient', 'quality', 'audio', 'volume', 'musicAssetId', 'musicName'];
       var SPIN_PRESET_MOTION_KEYS = ['preset', 'speed', 'rates', 'reverse', 'smooth', 'lut', 'zoom', 'flash'];
       var spinPresetCat = 'all';
 
@@ -75185,6 +75298,9 @@ function renderTabletBridgeSetup(info) {
         var known = (spinFxCatalog || []).some(function (x) { return x.id === spinLook.fx; });
         if (spinLook.fx !== 'none' && !known && spinFxCatalog && spinFxCatalog.length) spinLook.fx = 'none';
         spinLook.overlay = spinLook.frameStyle !== 'none' ? true : spinLook.overlay;
+        if (spinLook.frameStyle === 'custom' && spinLook.customFrameAssetId && typeof spinHydrateCustomFrameAsset === 'function') {
+          spinHydrateCustomFrameAsset(spinLook.customFrameAssetId);
+        }
         spinLookToUI();
         // Clips waiting in the queue must not keep an effect / frame picked for an earlier look; the open one follows the preset.
         spinQueue.forEach(function (q) {
@@ -75205,13 +75321,258 @@ function renderTabletBridgeSetup(info) {
         return true;
       }
 
+      var spinUploadedAssetCache = {};
+      function spinPresetIdForName(name) {
+        var base = String(name || 'preset').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || 'preset';
+        var h = 2166136261;
+        for (var i = 0; i < name.length; i++) { h ^= name.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return 'sp_' + base + '_' + (h >>> 0).toString(36).slice(0, 8);
+      }
+      function spinGetCustomPresetsDel() {
+        try { return JSON.parse(localStorage.getItem(SPIN_CUSTOM_PRESETS_DEL_KEY) || '{}') || {}; } catch (e) { return {}; }
+      }
+      function spinMakeAssetId() {
+        return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+      }
+      async function spinUploadAssetDataUrl(aid, dataUrl) {
+        if (!aid || !dataUrl || spinUploadedAssetCache[aid]) return !!spinUploadedAssetCache[aid];
+        try {
+          var r = await fetch('/api/setup', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: setupBody({ action: 'asset-put', id: aid, data: dataUrl })
+          });
+          var j = await r.json().catch(function () { return {}; });
+          if (r.ok && j && j.ok) {
+            spinUploadedAssetCache[aid] = true;
+            return true;
+          }
+        } catch (e) { }
+        return false;
+      }
+      async function spinHydrateCustomFrameAsset(aid) {
+        if (!aid || !/^a[A-Za-z0-9]{8,32}$/.test(aid)) return;
+        try {
+          var r = await fetch('/api/setup', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: setupBody({ action: 'asset-get', ids: [aid] })
+          });
+          var j = await r.json().catch(function () { return {}; });
+          var dataUrl = j && j.assets && j.assets[aid];
+          if (!dataUrl) return;
+          var img = new Image();
+          img.onload = function () {
+            spinModalCustomImage = img;
+            if (spinCur) spinCur.customFrameImage = img;
+            renderSpinModalPreview();
+          };
+          img.src = dataUrl;
+        } catch (e) { }
+      }
+      function spinBuildCloudLook(extra) {
+        var out = {
+          activeDesignPreset: String(spinLook.activeDesignPreset || ''),
+          templateName: typeof spinLookName === 'function' ? spinLookName() : String(spinLook.activeDesignPreset || 'Custom Look'),
+          preset: spinLook.preset || 'classic',
+          speed: spinLook.speed || 'slow',
+          rates: Array.isArray(spinLook.rates) ? spinLook.rates.slice(0, 6) : [],
+          reverse: !!spinLook.reverse,
+          smooth: !!spinLook.smooth,
+          zoom: spinLook.zoom !== false,
+          flash: spinLook.flash !== false,
+          orient: spinLook.orient || 'portrait',
+          quality: Number(spinLook.quality) || 1080,
+          lut: spinLook.lut || 'none',
+          overlay: spinLook.overlay !== false,
+          frameStyle: spinLook.frameStyle || 'floral_gold',
+          classicBorderColor: spinLook.classicBorderColor || '#D4AF37',
+          classicBandOn: spinLook.classicBandOn !== false,
+          classicBandColor: spinLook.classicBandColor || '#1C1A1E',
+          classicBandAlpha: spinLook.classicBandAlpha != null ? Number(spinLook.classicBandAlpha) : 85,
+          customFrameAssetId: spinLook.frameStyle === 'custom' ? String(spinLook.customFrameAssetId || '') : '',
+          fx: spinFxNorm(spinLook.fx),
+          fxMovement: spinLook.fxMovement || 'vortex',
+          fxLocation: spinLook.fxLocation || 'full',
+          fxSpeed: spinLook.fxSpeed != null ? Number(spinLook.fxSpeed) : 100,
+          fxOpacity: spinLook.fxOpacity != null ? Number(spinLook.fxOpacity) : 85,
+          fxScale: spinLook.fxScale != null ? Number(spinLook.fxScale) : 100,
+          fxWobble: spinLook.fxWobble != null ? Number(spinLook.fxWobble) : 50,
+          textOn: spinLook.textOn !== false,
+          text1: String(spinLook.text1 || ''),
+          text1Font: spinLook.text1Font || 'cursive',
+          text1Color: spinLook.text1Color || '#FFF2A8',
+          text1Size: Number(spinLook.text1Size) || 52,
+          text1X: spinLook.text1X != null ? Number(spinLook.text1X) : 50,
+          text1Y: spinLook.text1Y != null ? Number(spinLook.text1Y) : 18,
+          text2: String(spinLook.text2 || ''),
+          text2Font: spinLook.text2Font || 'serif',
+          text2Color: spinLook.text2Color || '#FFFFFF',
+          text2Size: Number(spinLook.text2Size) || 34,
+          text2X: spinLook.text2X != null ? Number(spinLook.text2X) : 50,
+          text2Y: spinLook.text2Y != null ? Number(spinLook.text2Y) : 26,
+          textAlign: spinLook.textAlign || 'center',
+          textTiming: spinLook.textTiming || 'always',
+          audio: spinLook.audio || 'music',
+          volume: spinLook.volume != null ? Number(spinLook.volume) : 80,
+          musicAssetId: String(spinLook.musicAssetId || ''),
+          musicName: String(spinLook.musicName || spinLook.music || (spinEnv && spinEnv.music) || ''),
+          updatedAt: Date.now(),
+          source: 'laptop'
+        };
+        if (extra && typeof extra === 'object') Object.assign(out, extra);
+        return out;
+      }
+      function spinCustomMapToCloudArray(mapObj) {
+        var out = [];
+        Object.keys(mapObj || {}).forEach(function (name) {
+          var p = mapObj[name];
+          if (!p || typeof p !== 'object') return;
+          out.push({
+            id: p.id || spinPresetIdForName(name),
+            name: String(p.name || name).slice(0, 40),
+            savedAt: Number(p.savedAt) || Date.now(),
+            look: p.look || p
+          });
+        });
+        return out;
+      }
+      function spinApplyMergedCloudPresets(presetsArr, deletedObj) {
+        if (!Array.isArray(presetsArr)) return;
+        var nextMap = {};
+        presetsArr.forEach(function (item) {
+          if (!item || !item.name || !item.look) return;
+          nextMap[item.name] = Object.assign({ id: item.id, name: item.name, savedAt: item.savedAt }, item.look);
+        });
+        try {
+          localStorage.setItem(SPIN_CUSTOM_PRESETS_KEY, JSON.stringify(nextMap));
+          localStorage.setItem(SPIN_CUSTOM_PRESETS_DEL_KEY, JSON.stringify(deletedObj || {}));
+        } catch (e) { }
+        spinPopulateDesignPresetsUI(spinLook.activeDesignPreset);
+        spinRenderPresetGallery();
+      }
+      function spinUpdateSyncBadge(text, ok) {
+        var el = document.getElementById('spinSyncStatus');
+        if (!el) return;
+        el.textContent = text;
+        el.style.color = ok ? '#2f8f5b' : '';
+      }
+      async function spinSyncToCloud(opts) {
+        opts = opts || {};
+        var btn = document.getElementById('spinSyncPhoneBtn');
+        if (btn && !opts.quiet) { btn.disabled = true; btn.textContent = '☁️ Syncing…'; }
+        try {
+          if (spinLook.audio === 'music' && window.pb4u && window.pb4u.spinPrepareSyncAudio) {
+            var wantTrack = spinLook.music || (spinEnv && spinEnv.music) || '';
+            if (wantTrack) {
+              var prep = await window.pb4u.spinPrepareSyncAudio(wantTrack);
+              if (prep && prep.ok && prep.assetId && prep.dataUrl) {
+                var uploaded = await spinUploadAssetDataUrl(prep.assetId, prep.dataUrl);
+                if (uploaded) {
+                  spinLook.musicAssetId = prep.assetId;
+                  spinLook.musicName = prep.name || wantTrack;
+                }
+              }
+            }
+          } else if (spinLook.audio !== 'music') {
+            spinLook.musicAssetId = '';
+          }
+          var activeLook = spinBuildCloudLook();
+          spinLook.updatedAt = activeLook.updatedAt;
+          try { localStorage.setItem(SPIN_LOOK_KEY, JSON.stringify(spinLook)); } catch (e) { }
+          var custom = spinGetCustomPresets();
+          var deleted = spinGetCustomPresetsDel();
+          var r = await fetch('/api/setup', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: setupBody({
+              action: 'spin-save',
+              activeLook: activeLook,
+              presets: spinCustomMapToCloudArray(custom),
+              deleted: deleted,
+              forceActiveLook: opts.forceActive === true
+            })
+          });
+          var j = await r.json().catch(function () { return {}; });
+          if (r.ok && j && j.ok) {
+            if (Array.isArray(j.presets)) spinApplyMergedCloudPresets(j.presets, j.deleted);
+            if (j.synced === false) {
+              spinUpdateSyncBadge('Saved on laptop — will auto-sync to phone once online', false);
+              if (!opts.quiet) showToast('Saved locally. Connect Wi-Fi once to sync to 360 Arm Cam.');
+            } else {
+              spinUpdateSyncBadge('☁️ Ready on Phone · synced just now', true);
+              if (!opts.quiet) showToast('✓ Synced! Open 360 Arm Cam on your phone — it is all set.');
+            }
+            return true;
+          }
+          if (!opts.quiet) showToast((j && j.error) || 'Could not sync 360 template right now.');
+          return false;
+        } catch (e) {
+          if (!opts.quiet) showToast('Saved locally — connect Wi-Fi to sync to phone.');
+          return false;
+        } finally {
+          if (btn && !opts.quiet) { btn.disabled = false; btn.textContent = '📱 Sync to 360 Arm Cam'; }
+        }
+      }
+      async function spinPullFromCloud(opts) {
+        opts = opts || {};
+        try {
+          var r = await fetch('/api/setup', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: setupBody({ action: 'spin-get' })
+          });
+          var j = await r.json().catch(function () { return {}; });
+          if (!r.ok || !j || !j.ok) return;
+          if (Array.isArray(j.presets) || (j.deleted && typeof j.deleted === 'object')) {
+            var local = spinGetCustomPresets();
+            var localDel = spinGetCustomPresetsDel();
+            var mergedDel = Object.assign({}, localDel);
+            if (j.deleted && typeof j.deleted === 'object') {
+              Object.keys(j.deleted).forEach(function (k) {
+                var ts = Number(j.deleted[k]) || 0;
+                if (ts > (Number(mergedDel[k]) || 0)) mergedDel[k] = ts;
+              });
+            }
+            var merged = Object.assign({}, local);
+            (j.presets || []).forEach(function (item) {
+              if (!item || !item.name || !item.look) return;
+              var cur = merged[item.name];
+              if (!cur || (Number(item.savedAt) || 0) >= (Number(cur.savedAt) || 0)) {
+                merged[item.name] = Object.assign({ id: item.id, name: item.name, savedAt: item.savedAt }, item.look);
+              }
+            });
+            // Propagate remote tombstones immediately so presets deleted on phone vanish cleanly on laptop
+            Object.keys(merged).forEach(function (name) {
+              var p = merged[name];
+              var pid = (p && p.id) || spinPresetIdForName(name);
+              var delAt = Number(mergedDel[pid]) || 0;
+              if (delAt > 0 && delAt >= (Number(p && p.savedAt) || 0)) delete merged[name];
+            });
+            try {
+              localStorage.setItem(SPIN_CUSTOM_PRESETS_KEY, JSON.stringify(merged));
+              localStorage.setItem(SPIN_CUSTOM_PRESETS_DEL_KEY, JSON.stringify(mergedDel));
+            } catch (e) { }
+            spinPopulateDesignPresetsUI(spinLook.activeDesignPreset);
+            spinRenderPresetGallery();
+          }
+          if (spinLook.frameStyle === 'custom' && spinLook.customFrameAssetId && !spinModalCustomImage) {
+            spinHydrateCustomFrameAsset(spinLook.customFrameAssetId);
+          }
+          if (j.updatedAt > 0) {
+            spinUpdateSyncBadge('☁️ Synced with 360 Arm Cam', true);
+          }
+        } catch (e) { }
+      }
+
       async function spinSaveCustomPreset() {
         // in-page name box: the laptop app has no prompt(), so the old Save As Preset did nothing there
         var name = await askText({ title: 'Name this design preset', hint: 'For example “Sarah & Michael Wedding” or “Birthday Gold”.', placeholder: 'Preset name', ok: 'Save preset', max: 40 });
         if (!name || !name.trim()) return;
         name = name.trim();
         var custom = spinGetCustomPresets();
-        var saved = { name: name };
+        var id = (custom[name] && custom[name].id) || spinPresetIdForName(name);
+        var saved = { id: id, name: name, savedAt: Date.now() };
         SPIN_PRESET_DESIGN_KEYS.concat(SPIN_PRESET_MOTION_KEYS).forEach(function (k) { if (spinLook[k] !== undefined) saved[k] = Array.isArray(spinLook[k]) ? spinLook[k].slice() : spinLook[k]; });
         saved.fx = spinFxNorm(saved.fx);
         custom[name] = saved;
@@ -75219,7 +75580,8 @@ function renderTabletBridgeSetup(info) {
         spinLook.activeDesignPreset = 'custom:' + name;
         spinPopulateDesignPresetsUI('custom:' + name);
         spinRenderPresetGallery();
-        showToast('Preset "' + name + '" saved!');
+        showToast('Preset "' + name + '" saved — syncing to phone…');
+        spinSyncToCloud({ forceActive: true, quiet: true });
       }
 
       async function spinDeleteCustomPreset() {
@@ -75232,12 +75594,19 @@ function renderTabletBridgeSetup(info) {
         var del = await pbChoose({ title: 'Delete preset “' + name + '”?', body: 'Videos you already made are not affected.', buttons: [{ label: 'Delete preset', value: 'yes', kind: 'danger' }, { label: 'Keep it', value: null }] });
         if (!del) return;
         var custom = spinGetCustomPresets();
+        var removedId = (custom[name] && custom[name].id) || spinPresetIdForName(name);
         delete custom[name];
-        try { localStorage.setItem(SPIN_CUSTOM_PRESETS_KEY, JSON.stringify(custom)); } catch (e) { }
+        var tombs = spinGetCustomPresetsDel();
+        tombs[removedId] = Date.now();
+        try {
+          localStorage.setItem(SPIN_CUSTOM_PRESETS_KEY, JSON.stringify(custom));
+          localStorage.setItem(SPIN_CUSTOM_PRESETS_DEL_KEY, JSON.stringify(tombs));
+        } catch (e) { }
         spinLook.activeDesignPreset = 'wedding_floral';
         spinPopulateDesignPresetsUI('wedding_floral');
         spinApplyDesignPreset('wedding_floral', { quiet: true });
         showToast('Preset deleted.');
+        spinSyncToCloud({ forceActive: false, quiet: true });
       }
 
       var DEFAULT_SPIN_FX_CATALOG = [
@@ -76625,6 +76994,7 @@ function renderTabletBridgeSetup(info) {
           spinOverlay._setStep('rec');
         }
         spinRender(); spinSetupInfo().then(function () { spinConnectRefresh(false); if (!isKiosk) spinFirstRunPrompt(); }); spinWebShow();
+        if (typeof spinPullFromCloud === 'function') spinPullFromCloud({ silent: true });
         if (spinArmTimer) { clearInterval(spinArmTimer); spinArmTimer = null; }
         spinArmRefresh();
         spinArmTimer = setInterval(spinArmRefresh, 1200);
@@ -81426,12 +81796,17 @@ function renderTabletBridgeSetup(info) {
             var img = new Image();
             img.onload = function () {
               spinModalCustomImage = img;
+              spinLook.frameStyle = 'custom';
               var fSel = document.getElementById('spinFrameStyle');
               if (fSel) fSel.value = 'custom';
               var fSelM = document.getElementById('spinModalFrameStyle');
               if (fSelM) fSelM.value = 'custom';
               if (spinCur) spinCur.customFrameImage = img;
               renderSpinModalPreview();
+              var aid = spinMakeAssetId();
+              spinLook.customFrameAssetId = aid;
+              try { localStorage.setItem(SPIN_LOOK_KEY, JSON.stringify(spinLook)); } catch (ex) { }
+              spinUploadAssetDataUrl(aid, evt.target.result);
               showToast('Custom frame loaded!', 2000);
             };
             img.src = evt.target.result;
@@ -81573,6 +81948,12 @@ function renderTabletBridgeSetup(info) {
       if (savePresetBtn) {
         savePresetBtn.addEventListener('click', function () {
           spinSaveCustomPreset();
+        });
+      }
+      var syncPhoneBtn = document.getElementById('spinSyncPhoneBtn');
+      if (syncPhoneBtn) {
+        syncPhoneBtn.addEventListener('click', function () {
+          spinSyncToCloud({ forceActive: true, quiet: false });
         });
       }
       var deletePresetBtn = document.getElementById('spinDeletePresetBtn');

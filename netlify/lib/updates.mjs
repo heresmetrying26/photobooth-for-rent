@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.145', date: '2026-12-02' },
   { version: '1.1.144', date: '2026-12-02' },
   { version: '1.1.143', date: '2026-12-02' },
   { version: '1.1.142', date: '2026-12-02' },
@@ -387,6 +388,19 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-02', title: 'Desktop 1.1.145, Android 1.2.58, iPad & iPhone 1.1.67 & Website: Live view fills the whole screen, clearer printer setup, and full 360 Studio on your phone', for: ['website', 'app', 'android', 'ipad'], app: '1.1.145', android: '1.2.58', ipad: '1.1.67',
+    items: [
+      '📷 Full-screen live view: while guests get ready and pose, the camera picture now fills the whole screen edge to edge, like the welcome card, instead of sitting in a small box with black bars. The bright box still shows exactly what goes into each photo. On a tall kiosk screen with a wide camera, the picture keeps its own shape so nothing gets cut off.',
+      '⏱️ Countdown: it stays big at the top of the screen. When the picture fills the screen, the countdown sits over the top of the picture instead of making the picture smaller. This fixes the smaller live view some booths showed on the Get ready screen in Desktop 1.1.143 and 1.1.144.',
+      '🖨️ Printer setup is clearer: Printer 1 now always means your photo-size prints (like 4R), and 2×6 strips have their own Strip templates card that can use the same printer. A new Where prints go summary shows which printer each kind of template uses and warns in red when none is chosen. Booths that already print keep working without changes, and the HiTi printing guide on the website matches the new screen.',
+      '📱 Run a full 360 event with just your phone and iPad Sharing Station (no laptop needed at the venue): 360 Arm Cam on iPhone and Android now includes a translucent 5-tab 360 Studio drawer right over the live camera preview.',
+      '🎬 All 8 motion styles on your phone: Fast-Slow-Fast, Slow-Mo, Super Slow, Speed Ramp, Fast then Slow, Slow-Mo Roller, Boomerang, and Original, plus Dynamic Zoom and Beat Flash accents.',
+      '✨ 30 one-tap designer presets, 4 built-in frames (Wedding Floral and Gold, Gilded Art Deco, Neon Cyberpunk, Classic Label Band) plus custom PNG overlays, 40 animated effects, 6 colour looks, 8 stylish fonts, custom text colours, and background music preview.',
+      '☁️ Laptop-to-Phone Template Sync: prepare your 360 look, custom PNG frame, event text, and music on your laptop 360 Desk at home and tap Sync to 360 Arm Cam. When you open 360 Arm Cam on your phone, your template and saved presets load automatically and stay cached for offline venue use.',
+      '⚡ Faster non-stop events: choose 1080p, 720p Fast, or 540p Lite export quality, and when Skip Quick Share popup is turned on, clips render quietly in the background while the next guest steps on the platform.'
+    ]
+  },
   {
     date: '2026-12-02', title: 'Desktop 1.1.144, Android 1.2.57, iPad & iPhone 1.1.66 & Website: Final photo and QR appear sooner', for: ['website', 'app', 'android', 'ipad'], app: '1.1.144', android: '1.2.57', ipad: '1.1.66',
     items: [

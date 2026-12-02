@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -38,9 +39,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.OpenableColumns
-import android.text.Editable
-import android.text.TextWatcher
 import android.util.Log
 import android.util.Range
 import android.util.Size
@@ -150,14 +150,15 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     // Config & State
     private var isStandaloneMode: Boolean = true
-    private var saMotion: SpinRenderer.MotionPreset = SpinRenderer.MotionPreset.SLOW_MO
-    private var saAspect: SpinRenderer.OutputAspect = SpinRenderer.OutputAspect.PORTRAIT_9X16
-    private var saLook: SpinRenderer.ColorLook = SpinRenderer.ColorLook.NATURAL
+    private var studioLook: SpinStudioLook = SpinStudioLook()
+    private var savedPresets: List<SpinSavedPreset> = emptyList()
+    private var syncStatusLabel: String = ""
+    private var isCloudSyncing: Boolean = false
+    private var lastAutoPullAt: Long = 0L
     private var saOverlayFilename: String = ""
     private var saOverlayBitmap: Bitmap? = null
     private var saMusicFilename: String = ""
-    private var saTitleText: String = ""
-    private var saSubText: String = ""
+    private var saMusicDisplayName: String = ""
     private var saTrigger: String = "manual"
     private var saStopMode: String = "follow"
     private var saFixedSec: Double = 8.0
@@ -179,10 +180,32 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     private var phase: ArmPhase = ArmPhase.IDLE
     private var isSettingsOpen: Boolean = false
+    private var isStudioSheetOpen: Boolean = false
     private var isScreenLocked: Boolean = false
     private var aeAfLocked: Boolean = false
+    private var isThermallyThrottled: Boolean = false
+    private var thermalListener: Any? = null
     private var renderProgress: Float = 0f
     private var sentCount: Int = 0
+
+    // Non-blocking background render queue (used when skipQuickSharePopup is ON)
+    private data class BgRenderJob(
+        val rawFile: File,
+        val look: SpinStudioLook,
+        val customOverlay: Bitmap?,
+        val customOverlayKey: String,
+        val musicFile: File?
+    )
+    private val bgRenderQueue = ArrayDeque<BgRenderJob>()
+    private var isBgRendering: Boolean = false
+    private var bgRenderPct: Int = 0
+    private var lastPreviewRenderSig: String = ""
+    private var cachedSyncedOverlayId: String = ""
+    private var cachedSyncedOverlayBmp: Bitmap? = null
+    private val previewGen = java.util.concurrent.atomic.AtomicInteger(0)
+    private val previewExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "pb-spin-preview").apply { isDaemon = true }
+    }
 
     // Motion state
     private var startThresholdDps: Double = 25.0
@@ -229,6 +252,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     // UI Elements
     private lateinit var previewTex: TextureView
+    private lateinit var liveFxView: SpinLiveFxPreviewView
     private lateinit var overlayPreviewImg: ImageView
     private lateinit var connPill: TextView
     private lateinit var lensBtns: MutableMap<LensChoice, Button>
@@ -244,6 +268,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var lockBtn: Button
     private lateinit var pairBtn: Button
     private lateinit var lookQuickBtn: Button
+    private lateinit var bgRenderPill: TextView
     private lateinit var pendingBtn: Button
     private lateinit var toastLabel: TextView
 
@@ -254,19 +279,15 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var centerProg: ProgressBar
     private lateinit var centerCancelBtn: Button
 
-    // Settings UI
+    // 360 Studio Sheet (Creative controls: Presets, Motion, Frame & FX, Text, Music)
+    private lateinit var studioSheet: SpinStudioSheet
+
+    // Arm & Hardware Settings UI
     private lateinit var settingsOverlay: FrameLayout
     private lateinit var modeSaBtn: Button
     private lateinit var modeDeskBtn: Button
     private lateinit var standaloneSettingsBox: LinearLayout
     private lateinit var deskSettingsBox: LinearLayout
-    private lateinit var motionBtn: Button
-    private lateinit var aspectButtons: MutableList<Pair<SpinRenderer.OutputAspect, Button>>
-    private lateinit var lookBtn: Button
-    private lateinit var overlayStatusLabel: TextView
-    private lateinit var musicStatusLabel: TextView
-    private lateinit var titleField: EditText
-    private lateinit var subField: EditText
     private lateinit var trigAutoBtn: Button
     private lateinit var trigManualBtn: Button
     private lateinit var stopFollowBtn: Button
@@ -329,11 +350,14 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         try { toneGen = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85) } catch (_: Throwable) { }
 
         discoverCameras()
+        SpinPresetCatalog.ensureLoaded(applicationContext)
         loadPreferences()
         buildUI()
+        registerThermalGuard()
         refreshPendingQueueFromDisk()
         updateUIState()
         requestPermissionsAndBoot()
+        pullCloudTemplates(silent = true, forceApply = false)
     }
 
     override fun onResume() {
@@ -345,24 +369,73 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         if (previewTex.isAvailable && hasCameraPermission() && cameraDevice == null) {
             openSelectedCamera()
         }
+        refreshOverlayPreview()
+        if (System.currentTimeMillis() - lastAutoPullAt > 15_000L) {
+            pullCloudTemplates(silent = true, forceApply = false)
+        }
     }
 
     override fun onPause() {
         super.onPause()
         sensorManager.unregisterListener(this)
         stopHeartbeat()
+        liveFxView.stop()
+        if (::studioSheet.isInitialized) studioSheet.stopMusicPreview()
         if (phase == ArmPhase.RECORDING) stopRecording("background")
         closeCamera()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        studioSheet.updateLayoutForOrientation()
+        lastPreviewRenderSig = ""
+        mainHandler.post { refreshOverlayPreview() }
+    }
+
     override fun onDestroy() {
+        unregisterThermalGuard()
         stopHeartbeat()
         recClockRunnable?.let { mainHandler.removeCallbacks(it) }
         toastHideRunnable?.let { mainHandler.removeCallbacks(it) }
+        liveFxView.stop()
+        studioSheet.release()
+        try { previewExecutor.shutdownNow() } catch (_: Exception) { }
         closeCamera()
         stopCamThread()
         try { toneGen?.release() } catch (_: Exception) { }
         super.onDestroy()
+    }
+
+    private fun registerThermalGuard() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            isThermallyThrottled = pm.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
+            val listener = PowerManager.OnThermalStatusChangedListener { status ->
+                val hot = status >= PowerManager.THERMAL_STATUS_SEVERE
+                if (hot != isThermallyThrottled) {
+                    isThermallyThrottled = hot
+                    mainHandler.post {
+                        if (!isFinishing && !isDestroyed) {
+                            refreshOverlayPreview()
+                            if (hot) showToast("Device warm — pausing live FX & capping render at 720p")
+                        }
+                    }
+                }
+            }
+            pm.addThermalStatusListener(listener)
+            thermalListener = listener
+        } catch (_: Throwable) { }
+    }
+
+    private fun unregisterThermalGuard() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        try {
+            val l = thermalListener as? PowerManager.OnThermalStatusChangedListener ?: return
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            pm.removeThermalStatusListener(l)
+        } catch (_: Throwable) { }
+        thermalListener = null
     }
 
     // MARK: - Helpers
@@ -444,9 +517,6 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         } else {
             sendUrl.isEmpty()
         }
-        saMotion = SpinRenderer.MotionPreset.fromId(sp.getString(KEY_MOTION, "slow"))
-        saAspect = SpinRenderer.OutputAspect.fromId(sp.getString(KEY_ASPECT, "portrait"))
-        saLook = SpinRenderer.ColorLook.fromId(sp.getString(KEY_LOOK, "natural"))
 
         saOverlayFilename = sp.getString(KEY_OVERLAY_FILE, "") ?: ""
         if (saOverlayFilename.isNotEmpty()) {
@@ -458,9 +528,40 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         if (saMusicFilename.isNotEmpty() && !File(store.overlaysDirectory(), saMusicFilename).isFile) {
             saMusicFilename = ""
         }
-        saTitleText = sp.getString(KEY_TITLE, "") ?: ""
-        if (saTitleText.isEmpty()) saTitleText = PBLocal.spinContext.eventName
-        saSubText = sp.getString(KEY_SUBTITLE, "") ?: ""
+
+        savedPresets = SpinCloudSync.loadSavedPresets(this)
+        val storedLook = SpinCloudSync.loadLocalLook(this)
+        if (storedLook != null) {
+            studioLook = storedLook
+        } else {
+            // One-time migration from legacy SharedPreferences keys
+            val migrated = SpinStudioLook()
+            val legacyMotion = sp.getString(KEY_MOTION, null)
+            if (!legacyMotion.isNullOrEmpty()) migrated.applyMotionPreset(legacyMotion)
+            val legacyAspect = sp.getString(KEY_ASPECT, null)
+            if (!legacyAspect.isNullOrEmpty()) migrated.orient = legacyAspect
+            val legacyLut = sp.getString(KEY_LOOK, null)
+            if (!legacyLut.isNullOrEmpty()) migrated.lut = SpinStudioLook.normalizeLutId(legacyLut)
+            val legacyTitle = sp.getString(KEY_TITLE, "") ?: ""
+            migrated.text1 = legacyTitle.ifEmpty { PBLocal.spinContext.eventName }
+            migrated.text2 = sp.getString(KEY_SUBTITLE, "") ?: ""
+            if (saOverlayBitmap != null) {
+                migrated.overlay = true
+                migrated.frameStyle = "custom"
+            }
+            if (saMusicFilename.isNotEmpty()) {
+                migrated.audio = "music"
+                migrated.musicName = saMusicFilename
+            }
+            studioLook = migrated
+            SpinCloudSync.saveLocalLook(this, studioLook)
+        }
+        if (studioLook.text1.isEmpty() && PBLocal.spinContext.eventName.isNotEmpty()) {
+            studioLook.text1 = PBLocal.spinContext.eventName
+        }
+        val lastSynced = SpinCloudSync.lastSyncLabel(this)
+        if (lastSynced.isNotEmpty()) syncStatusLabel = "Synced: $lastSynced"
+
         val trig = sp.getString(KEY_TRIGGER, "manual") ?: "manual"
         saTrigger = if (trig == "arm" && hasGyro && isThresholdCalibrated) "arm" else "manual"
         val stop = sp.getString(KEY_STOP_MODE, "follow") ?: "follow"
@@ -472,6 +573,127 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             armConfig.trigger = saTrigger
             armConfig.stopMode = saStopMode
             armConfig.fixedSec = saFixedSec
+        }
+    }
+
+    private fun resolveActiveOverlayBitmap(): Bitmap? {
+        val aid = studioLook.customFrameAssetId
+        if (aid.isNotEmpty()) {
+            val cached = cachedSyncedOverlayBmp
+            if (aid == cachedSyncedOverlayId && cached != null && !cached.isRecycled) return cached
+            val decoded = SpinCloudSync.cachedOverlayBitmap(store, aid)
+            if (decoded != null) {
+                cachedSyncedOverlayId = aid
+                cachedSyncedOverlayBmp = decoded
+                return decoded
+            }
+        }
+        return saOverlayBitmap?.takeIf { !it.isRecycled }
+    }
+
+    private fun activeOverlayKey(): String {
+        if (studioLook.customFrameAssetId.isNotEmpty()) return studioLook.customFrameAssetId
+        return saOverlayFilename
+    }
+
+    private fun resolveActiveMusicFile(): File? {
+        if (studioLook.musicAssetId.isNotEmpty()) {
+            SpinCloudSync.existingMusicFile(store, studioLook.musicAssetId)?.let { return it }
+        }
+        if (saMusicFilename.isNotEmpty()) {
+            val f = File(store.overlaysDirectory(), saMusicFilename)
+            if (f.isFile) return f
+        }
+        return null
+    }
+
+    private fun activeMusicDisplayLabel(): String {
+        val f = resolveActiveMusicFile()
+        if (f == null) return "No music selected"
+        val name = studioLook.musicName.ifEmpty { saMusicDisplayName }.ifEmpty { f.name }
+        return "🎵 $name"
+    }
+
+    private fun pullCloudTemplates(silent: Boolean, forceApply: Boolean) {
+        if (isCloudSyncing) return
+        if (!SpinCloudSync.canSyncToCloud(this)) {
+            if (!silent) showToast("Activate with your -360 code to sync templates.")
+            return
+        }
+        isCloudSyncing = true
+        lastAutoPullAt = System.currentTimeMillis()
+        if (::studioSheet.isInitialized) {
+            studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, syncing = true)
+        }
+        SpinCloudSync.pullFromCloud(this, store, studioLook, forceApplyRemote = forceApply) { res ->
+            isCloudSyncing = false
+            if (isFinishing || isDestroyed) return@pullFromCloud
+            savedPresets = res.presets
+            if (res.ok) {
+                if (res.appliedRemoteLook && res.syncedLook != null) {
+                    studioLook = res.syncedLook
+                    SpinCloudSync.saveLocalLook(this, studioLook)
+                    syncStatusLabel = "Synced: ${studioLook.templateName}"
+                    lastPreviewRenderSig = ""
+                    showToast("☁ Loaded template: ${studioLook.templateName}")
+                } else {
+                    val lbl = res.syncedLook?.templateName?.takeIf { it.isNotEmpty() } ?: studioLook.templateName
+                    syncStatusLabel = "Synced: $lbl"
+                    if (!silent) showToast("☁ Templates up to date (${savedPresets.size} saved)")
+                }
+            } else if (!silent) {
+                showToast(res.error ?: "Offline — using cached template.")
+            }
+            if (::studioSheet.isInitialized) {
+                studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, syncing = false)
+            }
+            updateUIState()
+        }
+    }
+
+    private fun saveCurrentAsPresetAndSync(name: String) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val id = cleanName.lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "preset_$now" }
+        val snap = studioLook.copy(
+            templateName = cleanName,
+            activeDesignPreset = "custom:$cleanName",
+            updatedAt = now,
+            source = "android"
+        )
+        studioLook = snap
+        SpinCloudSync.saveLocalLook(this, studioLook)
+        val next = savedPresets.filterNot { it.id == id || it.name.equals(cleanName, ignoreCase = true) }.toMutableList()
+        next.add(0, SpinSavedPreset(id, cleanName, now, snap))
+        savedPresets = next.take(30)
+        SpinCloudSync.saveLocalPresets(this, savedPresets)
+        val tombs = SpinCloudSync.loadDeletedTombs(this)
+        if (tombs.remove(id) != null) SpinCloudSync.saveDeletedTombs(this, tombs)
+        studioSheet.refreshState(studioLook, savedPresets, "Syncing $cleanName…", syncing = true)
+        updateUIState()
+        SpinCloudSync.pushToCloud(this, store, studioLook, resolveActiveOverlayBitmap(), forceActiveLook = true) { ok, err ->
+            if (isFinishing || isDestroyed) return@pushToCloud
+            savedPresets = SpinCloudSync.loadSavedPresets(this)
+            SpinCloudSync.loadLocalLook(this)?.let { studioLook = it }
+            syncStatusLabel = if (ok) "Synced: $cleanName" else "Saved locally ($cleanName)"
+            studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, syncing = false)
+            showToast(if (ok) "☁ Saved & synced \"$cleanName\"" else (err ?: "Saved locally — will sync when online."))
+        }
+    }
+
+    private fun deleteSavedPresetAndSync(preset: SpinSavedPreset) {
+        val now = System.currentTimeMillis()
+        savedPresets = savedPresets.filterNot { it.id == preset.id }
+        SpinCloudSync.saveLocalPresets(this, savedPresets)
+        val tombs = SpinCloudSync.loadDeletedTombs(this)
+        tombs[preset.id] = now
+        SpinCloudSync.saveDeletedTombs(this, tombs)
+        studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, syncing = true)
+        SpinCloudSync.pushToCloud(this, store, studioLook, resolveActiveOverlayBitmap(), forceActiveLook = false) { ok, _ ->
+            if (isFinishing || isDestroyed) return@pushToCloud
+            studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, syncing = false)
+            showToast(if (ok) "Deleted \"${preset.name}\" across devices" else "Deleted locally")
         }
     }
 
@@ -889,19 +1111,35 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun renderAndSaveStandaloneClip(rawFile: File) {
+        val snapLook = studioLook.copy()
+        if (isThermallyThrottled && snapLook.quality > 720) {
+            snapLook.quality = 720
+        }
+        val overlayBmp = resolveActiveOverlayBitmap()
+        val overlayKey = activeOverlayKey()
+        val musicFile = resolveActiveMusicFile()
+
+        // High-throughput mode: when Quick Share popup is skipped (or a background render is already in flight),
+        // serialize renders in the background queue so ONLY ONE OpenGL/MediaCodec pipeline runs at once!
+        if ((skipQuickSharePopup && bgRenderQueue.size < 3) || isBgRendering) {
+            bgRenderQueue.addLast(BgRenderJob(rawFile, snapLook, overlayBmp, overlayKey, musicFile))
+            phase = ArmPhase.COOLDOWN
+            cooldownStartedAt = System.currentTimeMillis()
+            stillSince = 0L
+            updateUIState()
+            processNextBgRenderIfNeeded()
+            return
+        }
+
         phase = ArmPhase.RENDERING
         renderProgress = 0f
         updateUIState()
 
-        val music = if (saMusicFilename.isNotEmpty()) File(store.overlaysDirectory(), saMusicFilename).takeIf { it.isFile } else null
         val opts = SpinRenderer.Options(
-            motion = saMotion,
-            aspect = saAspect,
-            colorLook = saLook,
-            overlayBitmap = saOverlayBitmap,
-            titleText = saTitleText,
-            subtitleText = saSubText,
-            musicFile = music
+            look = snapLook,
+            customOverlayBitmap = overlayBmp,
+            customOverlayKey = overlayKey,
+            musicFile = musicFile
         )
 
         SpinRenderer.render(applicationContext, rawFile, opts, onProgress = { p ->
@@ -919,34 +1157,80 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             if (res.isSuccess) {
                 cleanupList.add(finalSrc)
             }
-            finishSaveAndShare(finalSrc, cleanupList)
+            finishSaveAndShare(finalSrc, cleanupList, fromBgQueue = false)
         }
     }
 
-    private fun finishSaveAndShare(source: File, cleanupFiles: List<File>) {
+    private fun processNextBgRenderIfNeeded() {
+        updateBgRenderUI()
+        if (isBgRendering) return
+        val job = bgRenderQueue.removeFirstOrNull() ?: return
+        isBgRendering = true
+        bgRenderPct = 0
+        updateBgRenderUI()
+
+        val opts = SpinRenderer.Options(
+            look = job.look,
+            customOverlayBitmap = job.customOverlay,
+            customOverlayKey = job.customOverlayKey,
+            musicFile = job.musicFile
+        )
+        SpinRenderer.render(applicationContext, job.rawFile, opts, onProgress = { p ->
+            bgRenderPct = (p * 100f).roundToInt()
+            updateBgRenderUI()
+        }) { res ->
+            isBgRendering = false
+            val cleanupList = mutableListOf(job.rawFile)
+            val finalSrc = res.getOrElse { err ->
+                if (!isFinishing && !isDestroyed) showToast("Render fallback (raw saved): ${err.message}")
+                job.rawFile
+            }
+            if (res.isSuccess) cleanupList.add(finalSrc)
+            finishSaveAndShare(finalSrc, cleanupList, fromBgQueue = true)
+            processNextBgRenderIfNeeded()
+        }
+    }
+
+    private fun updateBgRenderUI() {
+        if (!::bgRenderPill.isInitialized) return
+        val queued = bgRenderQueue.size
+        if (!isBgRendering && queued == 0) {
+            bgRenderPill.visibility = View.GONE
+            return
+        }
+        val qTag = if (queued > 0) " (+$queued queued)" else ""
+        bgRenderPill.text = "✨ Rendering $bgRenderPct%$qTag"
+        bgRenderPill.visibility = View.VISIBLE
+    }
+
+    private fun finishSaveAndShare(source: File, cleanupFiles: List<File>, fromBgQueue: Boolean = false) {
         val ctx = PBLocal.spinContext
         val saved = store.saveVideoFile(source, ctx.folderKey.ifEmpty { null }, null, null, saveToGallery)
         for (f in cleanupFiles) { try { f.delete() } catch (_: Exception) { } }
 
         if (!saved.ok || saved.destFile == null) {
-            phase = ArmPhase.IDLE
-            updateUIState()
-            showToast("Could not save 360 video: ${saved.error ?: "error"}")
+            if (!fromBgQueue) {
+                phase = ArmPhase.IDLE
+                updateUIState()
+            }
+            if (!isFinishing && !isDestroyed) showToast("Could not save 360 video: ${saved.error ?: "error"}")
             return
         }
 
         PBLocal.ensureShareServer(applicationContext)
         sentCount++
-        phase = ArmPhase.COOLDOWN
-        cooldownStartedAt = System.currentTimeMillis()
-        stillSince = 0L
+        if (!fromBgQueue) {
+            phase = ArmPhase.COOLDOWN
+            cooldownStartedAt = System.currentTimeMillis()
+            stillSince = 0L
+        }
         updateUIState()
 
         val lanBase = store.lanBase()
         val localPage = if (lanBase.isNotEmpty()) "$lanBase${saved.pageUrl}" else ""
         val stUrl = store.stationUrl()
 
-        if (skipQuickSharePopup || isFinishing || isDestroyed) {
+        if (fromBgQueue || skipQuickSharePopup || isFinishing || isDestroyed) {
             if (!isFinishing && !isDestroyed) {
                 showToast("✓ 360 video ready on Sharing Station ($sentCount)")
             }
@@ -1015,7 +1299,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 }
             }
             ArmPhase.IDLE -> {
-                if (!isThresholdCalibrated || isSettingsOpen || stationOverlay.visibility == View.VISIBLE || calIntroOverlay.visibility == View.VISIBLE || armConfig.trigger != "arm") {
+                if (!isThresholdCalibrated || isSettingsOpen || isStudioSheetOpen || stationOverlay.visibility == View.VISIBLE || calIntroOverlay.visibility == View.VISIBLE || armConfig.trigger != "arm") {
                     aboveThresholdSince = 0L
                     return
                 }
@@ -1070,6 +1354,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private fun startCalibration() {
         if (!hasGyro) { showToast("This phone has no hardware gyroscope sensor."); return }
         if (phase == ArmPhase.RECORDING || phase == ArmPhase.RENDERING) return
+        if (isStudioSheetOpen) closeStudioSheet()
         if (isSettingsOpen) closeSettings()
         calIntroOverlay.visibility = View.GONE
         if (!hasSeenCalibrationIntro) {
@@ -1400,10 +1685,19 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             saOverlayFilename = safeName
             saOverlayBitmap = raw
             prefs().edit().putString(KEY_OVERLAY_FILE, safeName).apply()
+            studioLook = studioLook.copy(
+                overlay = true,
+                frameStyle = "custom",
+                customFrameAssetId = "",
+                updatedAt = System.currentTimeMillis(),
+                source = "android"
+            )
+            SpinCloudSync.saveLocalLook(this, studioLook)
+            lastPreviewRenderSig = ""
+            if (::studioSheet.isInitialized) studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, isCloudSyncing)
             refreshOverlayPreview()
-            syncSettingsUI()
             updateUIState()
-            showToast("✓ PNG Overlay active")
+            showToast("✓ Custom PNG Frame active")
         } catch (e: Exception) {
             showToast("Overlay error: ${e.message}")
         }
@@ -1419,8 +1713,18 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 dest.outputStream().use { outs -> ins.copyTo(outs, 65536) }
             } ?: run { showToast("Could not read audio file."); return }
             saMusicFilename = safeName
+            saMusicDisplayName = name
             prefs().edit().putString(KEY_MUSIC_FILE, safeName).apply()
-            syncSettingsUI()
+            studioLook = studioLook.copy(
+                audio = "music",
+                musicAssetId = "",
+                musicName = name,
+                updatedAt = System.currentTimeMillis(),
+                source = "android"
+            )
+            SpinCloudSync.saveLocalLook(this, studioLook)
+            if (::studioSheet.isInitialized) studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, isCloudSyncing)
+            updateUIState()
             showToast("✓ Music attached: $name")
         } catch (e: Exception) {
             showToast("Music error: ${e.message}")
@@ -1467,9 +1771,14 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         })
         previewTex.setOnTouchListener { _, ev -> detector.onTouchEvent(ev) }
 
+        liveFxView = SpinLiveFxPreviewView(this).apply {
+            visibility = View.GONE
+        }
+        root.addView(liveFxView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+
         overlayPreviewImg = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_XY
-            alpha = 0.85f
+            alpha = 0.94f
             visibility = View.GONE
         }
         root.addView(overlayPreviewImg, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
@@ -1634,13 +1943,25 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         bottomBar.addView(pendingBtn)
 
+        bgRenderPill = TextView(this).apply {
+            textSize = 11.5f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = pillBg("#B32B3A67", 10, "#4D5FA8FF")
+            setPadding(px(10), px(5), px(10), px(5))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(6) }
+            visibility = View.GONE
+        }
+        bottomBar.addView(bgRenderPill)
+
         lookQuickBtn = Button(this).apply {
             textSize = 12f
             isAllCaps = false
             setTextColor(Color.WHITE)
             background = pillBg("#29FFFFFF", 10)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(34)).apply { bottomMargin = px(6) }
-            setOnClickListener { openSettings() }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(36)).apply { bottomMargin = px(6) }
+            setOnClickListener { openStudioSheet() }
         }
         bottomBar.addView(lookQuickBtn)
 
@@ -1709,10 +2030,76 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         bottomBar.addView(btnRow)
 
+        buildStudioSheet(root)
         buildSettingsOverlay(root)
         buildStationOverlay(root)
         buildCalibrationIntroOverlay(root)
         buildLockOverlay(root)
+    }
+
+    private fun buildStudioSheet(root: FrameLayout) {
+        studioSheet = SpinStudioSheet(this, object : SpinStudioSheet.Callbacks {
+            override fun onLookChanged(look: SpinStudioLook) {
+                studioLook = look
+                SpinCloudSync.saveLocalLook(this@SpinArmActivity, studioLook)
+                lastPreviewRenderSig = ""
+                updateUIState()
+            }
+            override fun onRequestPickPng() {
+                overlayPickerLauncher.launch("image/*")
+            }
+            override fun onRequestClearPng() {
+                saOverlayFilename = ""
+                saOverlayBitmap = null
+                prefs().edit().remove(KEY_OVERLAY_FILE).apply()
+                studioLook = studioLook.copy(
+                    customFrameAssetId = "",
+                    frameStyle = if (studioLook.frameStyle == "custom") "none" else studioLook.frameStyle,
+                    overlay = if (studioLook.frameStyle == "custom") false else studioLook.overlay,
+                    updatedAt = System.currentTimeMillis(),
+                    source = "android"
+                )
+                SpinCloudSync.saveLocalLook(this@SpinArmActivity, studioLook)
+                lastPreviewRenderSig = ""
+                studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, isCloudSyncing)
+                updateUIState()
+            }
+            override fun onRequestPickMusic() {
+                musicPickerLauncher.launch("audio/*")
+            }
+            override fun onRequestClearMusic() {
+                saMusicFilename = ""
+                saMusicDisplayName = ""
+                prefs().edit().remove(KEY_MUSIC_FILE).apply()
+                studioLook = studioLook.copy(
+                    musicAssetId = "",
+                    musicName = "",
+                    updatedAt = System.currentTimeMillis(),
+                    source = "android"
+                )
+                SpinCloudSync.saveLocalLook(this@SpinArmActivity, studioLook)
+                studioSheet.refreshState(studioLook, savedPresets, syncStatusLabel, isCloudSyncing)
+                updateUIState()
+            }
+            override fun onRequestCloudSync() {
+                pullCloudTemplates(silent = false, forceApply = false)
+            }
+            override fun onRequestSavePreset(name: String) {
+                saveCurrentAsPresetAndSync(name)
+            }
+            override fun onRequestDeletePreset(preset: SpinSavedPreset) {
+                deleteSavedPresetAndSync(preset)
+            }
+            override fun onClose() {
+                closeStudioSheet()
+            }
+            override fun resolveActiveMusicFile(): File? = this@SpinArmActivity.resolveActiveMusicFile()
+            override fun activeCustomOverlayLabel(): String {
+                return if (resolveActiveOverlayBitmap() != null) "Custom PNG ✓ (Change)" else "Pick Custom PNG Overlay"
+            }
+            override fun activeMusicLabel(): String = activeMusicDisplayLabel()
+        })
+        root.addView(studioSheet, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     }
 
     private fun hudBtn(label: String, bgHex: String, onClick: () -> Unit): Button = Button(this).apply {
@@ -1740,7 +2127,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         val hdr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val hTitle = TextView(this).apply {
-            text = "360 Booth Settings"
+            text = "Arm & Hardware Settings"
             textSize = 17f; setTypeface(null, Typeface.BOLD); setTextColor(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -1771,104 +2158,17 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         modeRow.addView(modeSaBtn); modeRow.addView(modeDeskBtn)
         body.addView(modeRow)
 
-        // Standalone Section
+        // Standalone Hardware Section (Creative controls live in the translucent 360 Studio Sheet)
         standaloneSettingsBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, px(10), 0, 0)
         }
-        motionBtn = hudBtn("Motion: ${saMotion.label}", "#26FFFFFF") { cycleMotionPreset() }
-        motionBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(40)).apply { bottomMargin = px(8) }
-        standaloneSettingsBox.addView(motionBtn)
-
-        val aspRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(8) }
+        val openStudioShortcut = hudBtn("✨ Open 360 Studio (Presets, Motion, FX, Text, Music)", "#2B3A67") {
+            closeSettings()
+            openStudioSheet()
         }
-        aspectButtons = mutableListOf()
-        for (a in SpinRenderer.OutputAspect.values()) {
-            val b = hudBtn(a.id.uppercase(Locale.US), "#26FFFFFF") {
-                saAspect = a
-                prefs().edit().putString(KEY_ASPECT, a.id).apply()
-                refreshOverlayPreview()
-                syncSettingsUI()
-                updateUIState()
-            }
-            b.layoutParams = LinearLayout.LayoutParams(0, px(36), 1f).apply { rightMargin = px(4) }
-            aspectButtons.add(Pair(a, b))
-            aspRow.addView(b)
-        }
-        standaloneSettingsBox.addView(aspRow)
-
-        lookBtn = hudBtn("Color Look: ${saLook.label}", "#26FFFFFF") { cycleColorLook() }
-        lookBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(40)).apply { bottomMargin = px(8) }
-        standaloneSettingsBox.addView(lookBtn)
-
-        // Overlay picker row
-        overlayStatusLabel = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#B8B4BE")) }
-        standaloneSettingsBox.addView(overlayStatusLabel)
-        val ovRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(4); bottomMargin = px(8) }
-        }
-        val pickOv = hudBtn("Pick PNG Overlay", "#1F8E4D") { overlayPickerLauncher.launch("image/*") }
-        val clrOv = hudBtn("Clear", "#33FFFFFF") {
-            saOverlayFilename = ""; saOverlayBitmap = null
-            prefs().edit().remove(KEY_OVERLAY_FILE).apply()
-            refreshOverlayPreview(); syncSettingsUI(); updateUIState()
-        }
-        pickOv.layoutParams = LinearLayout.LayoutParams(0, px(38), 2f).apply { rightMargin = px(6) }
-        clrOv.layoutParams = LinearLayout.LayoutParams(0, px(38), 1f)
-        ovRow.addView(pickOv); ovRow.addView(clrOv)
-        standaloneSettingsBox.addView(ovRow)
-
-        // Music picker row
-        musicStatusLabel = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#B8B4BE")) }
-        standaloneSettingsBox.addView(musicStatusLabel)
-        val musRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(4); bottomMargin = px(8) }
-        }
-        val pickMus = hudBtn("Pick Music (.mp3/.m4a)", "#26FFFFFF") { musicPickerLauncher.launch("audio/*") }
-        val clrMus = hudBtn("Clear", "#33FFFFFF") {
-            saMusicFilename = ""; prefs().edit().remove(KEY_MUSIC_FILE).apply(); syncSettingsUI()
-        }
-        pickMus.layoutParams = LinearLayout.LayoutParams(0, px(38), 2f).apply { rightMargin = px(6) }
-        clrMus.layoutParams = LinearLayout.LayoutParams(0, px(38), 1f)
-        musRow.addView(pickMus); musRow.addView(clrMus)
-        standaloneSettingsBox.addView(musRow)
-
-        // Event title + subtitle inputs
-        titleField = EditText(this).apply {
-            hint = "Event Title on video (optional)"
-            setText(saTitleText)
-            setHintTextColor(Color.parseColor("#8D8994")); setTextColor(Color.WHITE)
-            background = pillBg("#18FFFFFF", 8); setPadding(px(10), px(8), px(10), px(8))
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: Editable?) {
-                    saTitleText = s?.toString() ?: ""
-                    prefs().edit().putString(KEY_TITLE, saTitleText).apply()
-                }
-            })
-        }
-        subField = EditText(this).apply {
-            hint = "Subtitle / Date (optional)"
-            setText(saSubText)
-            setHintTextColor(Color.parseColor("#8D8994")); setTextColor(Color.WHITE)
-            background = pillBg("#18FFFFFF", 8); setPadding(px(10), px(8), px(10), px(8))
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: Editable?) {
-                    saSubText = s?.toString() ?: ""
-                    prefs().edit().putString(KEY_SUBTITLE, saSubText).apply()
-                }
-            })
-        }
-        titleField.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(40)).apply { bottomMargin = px(6) }
-        subField.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(40)).apply { bottomMargin = px(8) }
-        standaloneSettingsBox.addView(titleField); standaloneSettingsBox.addView(subField)
+        openStudioShortcut.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(42)).apply { bottomMargin = px(10) }
+        standaloneSettingsBox.addView(openStudioShortcut)
 
         // Trigger row
         val trigRow = LinearLayout(this).apply {
@@ -2144,7 +2444,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private fun showCalibrationIntroIfNeeded() {
         if (!hasGyro || hasSeenCalibrationIntro || isThresholdCalibrated) return
         if (!isStandaloneMode && sendUrl.isEmpty()) return
-        if (phase != ArmPhase.IDLE || isSettingsOpen || stationOverlay.visibility == View.VISIBLE) return
+        if (phase != ArmPhase.IDLE || isSettingsOpen || isStudioSheetOpen || stationOverlay.visibility == View.VISIBLE) return
         calIntroOverlay.visibility = View.VISIBLE
     }
 
@@ -2159,6 +2459,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 calIntroOverlay.visibility = View.GONE
                 updateUIState()
             }
+            isStudioSheetOpen -> closeStudioSheet()
             isSettingsOpen -> closeSettings()
             stationOverlay.visibility == View.VISIBLE -> stationOverlay.visibility = View.GONE
             else -> super.onBackPressed()
@@ -2211,20 +2512,6 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         refreshOverlayPreview()
         syncSettingsUI()
         updateUIState()
-    }
-
-    private fun cycleMotionPreset() {
-        val all = SpinRenderer.MotionPreset.values()
-        saMotion = all[(all.indexOf(saMotion) + 1) % all.size]
-        prefs().edit().putString(KEY_MOTION, saMotion.id).apply()
-        syncSettingsUI(); updateUIState()
-    }
-
-    private fun cycleColorLook() {
-        val all = SpinRenderer.ColorLook.values()
-        saLook = all[(all.indexOf(saLook) + 1) % all.size]
-        prefs().edit().putString(KEY_LOOK, saLook.id).apply()
-        syncSettingsUI(); updateUIState()
     }
 
     private fun setStandaloneStop(mode: String, fixed: Double) {
@@ -2280,7 +2567,26 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         } catch (_: Exception) { }
     }
 
-    private fun openSettings() { isSettingsOpen = true; syncSettingsUI(); settingsOverlay.visibility = View.VISIBLE }
+    private fun openStudioSheet() {
+        if (!isStandaloneMode) { openSettings(); return }
+        if (isSettingsOpen) closeSettings()
+        isStudioSheetOpen = true
+        studioSheet.show(studioLook, savedPresets, syncStatusLabel)
+        refreshOverlayPreview()
+    }
+
+    private fun closeStudioSheet() {
+        isStudioSheetOpen = false
+        studioSheet.hide()
+        refreshOverlayPreview()
+    }
+
+    private fun openSettings() {
+        if (isStudioSheetOpen) closeStudioSheet()
+        isSettingsOpen = true
+        syncSettingsUI()
+        settingsOverlay.visibility = View.VISIBLE
+    }
     private fun closeSettings() { isSettingsOpen = false; settingsOverlay.visibility = View.GONE }
 
     private fun promptPairMethod() {
@@ -2340,11 +2646,45 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun refreshOverlayPreview() {
-        if (isStandaloneMode && saOverlayBitmap != null) {
-            overlayPreviewImg.setImageBitmap(saOverlayBitmap)
-            overlayPreviewImg.visibility = View.VISIBLE
-        } else {
+        if (!isStandaloneMode) {
             overlayPreviewImg.visibility = View.GONE
+            liveFxView.visibility = View.GONE
+            liveFxView.stop()
+            return
+        }
+
+        // Update live 24 fps procedural particle preview (auto-pauses during record, render, lock, or heat)
+        val pauseFx = phase == ArmPhase.RECORDING || phase == ArmPhase.RENDERING || isThermallyThrottled || isScreenLocked
+        val hasParticleFx = SpinFxEngine.isParticleFx(studioLook.fx) && studioLook.fxOpacity > 0
+        liveFxView.visibility = if (hasParticleFx) View.VISIBLE else View.GONE
+        liveFxView.update(studioLook, pauseFx)
+
+        // Render pre-baked designer frame + styled text overlay OFF the main thread so typing & tapping stay 60/120Hz smooth
+        val aspect = SpinRenderer.OutputAspect.fromId(studioLook.orient)
+        val (pw, ph) = aspect.dimensions(540)
+        val ovKey = activeOverlayKey()
+        val sig = "${pw}x${ph}|${studioLook.frameCacheSignature(ovKey)}|${studioLook.textCacheSignature()}"
+        if (sig != lastPreviewRenderSig) {
+            lastPreviewRenderSig = sig
+            val gen = previewGen.incrementAndGet()
+            val lookSnap = studioLook.copy()
+            val appCtx = applicationContext
+            try {
+                previewExecutor.execute {
+                    val customOv = resolveActiveOverlayBitmap()
+                    val bmp = SpinFrameRenderer.renderCombinedPreview(appCtx, pw, ph, lookSnap, customOv, ovKey)
+                    mainHandler.post {
+                        if (isFinishing || isDestroyed || previewGen.get() != gen) return@post
+                        if (bmp != null) {
+                            overlayPreviewImg.setImageBitmap(bmp)
+                            overlayPreviewImg.visibility = View.VISIBLE
+                        } else {
+                            overlayPreviewImg.setImageBitmap(null)
+                            overlayPreviewImg.visibility = View.GONE
+                        }
+                    }
+                }
+            } catch (_: Exception) { }
         }
     }
 
@@ -2355,13 +2695,6 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         standaloneSettingsBox.visibility = if (isStandaloneMode) View.VISIBLE else View.GONE
         deskSettingsBox.visibility = if (isStandaloneMode) View.GONE else View.VISIBLE
 
-        motionBtn.text = "Motion: ${saMotion.label}"
-        lookBtn.text = "Color Look: ${saLook.label}"
-        for ((a, b) in aspectButtons) {
-            b.background = pillBg(if (a == saAspect) "#C93D27" else "#26FFFFFF", 10)
-        }
-        overlayStatusLabel.text = if (saOverlayFilename.isEmpty()) "Frame Overlay: None (clear PNG)" else "Frame Overlay: Active ✓"
-        musicStatusLabel.text = if (saMusicFilename.isEmpty()) "Background Music: None" else "Background Music: $saMusicFilename"
         trigAutoBtn.background = pillBg(if (saTrigger == "arm" && isThresholdCalibrated) "#C93D27" else "#26FFFFFF", 10)
         trigManualBtn.background = pillBg(if (saTrigger == "manual" || !isThresholdCalibrated) "#C93D27" else "#26FFFFFF", 10)
         threshReadoutLabel.text = if (isThresholdCalibrated) {
@@ -2442,19 +2775,22 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
         lookQuickBtn.visibility = if (isStandaloneMode) View.VISIBLE else View.GONE
         if (isStandaloneMode) {
-            val aspTag = when (saAspect) {
+            val motionTag = SpinRenderer.MotionPreset.fromId(studioLook.preset).shortLabel
+            val aspTag = when (SpinRenderer.OutputAspect.fromId(studioLook.orient)) {
                 SpinRenderer.OutputAspect.PORTRAIT_9X16 -> "9:16"
                 SpinRenderer.OutputAspect.SQUARE_1X1 -> "1:1"
                 SpinRenderer.OutputAspect.LANDSCAPE_16X9 -> "16:9"
             }
-            val ovTag = if (saOverlayBitmap != null) " · Overlay ✓" else ""
-            lookQuickBtn.text = "🎨 ${saMotion.shortLabel} · $aspTag$ovTag · Edit"
+            val fxTag = if (SpinPresetCatalog.normalizeFxId(studioLook.fx) != "none" && studioLook.fxOpacity > 0) " · FX ✓" else ""
+            val nameTag = studioLook.templateName.takeIf { it.isNotEmpty() }?.take(18) ?: "Studio"
+            lookQuickBtn.text = "✨ $nameTag · $motionTag · $aspTag$fxTag ▾"
             pairBtn.text = "📱 Station"
         } else {
             pairBtn.text = "📷 Pair QR"
         }
 
         refreshOverlayPreview()
+        updateBgRenderUI()
         updatePendingUI()
         updateMeterUI()
 
@@ -2485,7 +2821,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 centerOverlay.visibility = View.VISIBLE; centerCancelBtn.visibility = View.GONE; centerProg.visibility = View.VISIBLE
                 centerIconLabel.text = "✨"
                 centerTitleLabel.text = "Rendering ${(renderProgress * 100f).roundToInt()}%"
-                centerSubLabel.text = "Applying ${saMotion.shortLabel} & overlay…"
+                centerSubLabel.text = "Applying ${SpinRenderer.MotionPreset.fromId(studioLook.preset).shortLabel} & studio look…"
                 stateBanner.text = "Rendering 360 video…"
                 recBtn.text = "● Record"; recBtn.background = pillBg("#C93D27", 12)
                 recBtn.isEnabled = false; calBtn.isEnabled = false

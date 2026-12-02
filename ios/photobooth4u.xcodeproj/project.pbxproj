@@ -21,11 +21,19 @@
 		100100012CE8000100000023 /* EscprLpdPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000023 /* EscprLpdPrint.swift */; };
 		100100012CE8000100000024 /* SpinRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000024 /* SpinRenderer.swift */; };
 		100100012CE8000100000025 /* SpinQuickShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000025 /* SpinQuickShareViewController.swift */; };
+		100100012CE8000100000030 /* SpinPresetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000030 /* SpinPresetCatalog.swift */; };
+		100100012CE8000100000031 /* SpinFrameRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000031 /* SpinFrameRenderer.swift */; };
+		100100012CE8000100000032 /* SpinFxEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000032 /* SpinFxEngine.swift */; };
+		100100012CE8000100000033 /* SpinCloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000033 /* SpinCloudSync.swift */; };
+		100100012CE8000100000034 /* SpinStudioSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000034 /* SpinStudioSheetView.swift */; };
 		100100012CE8000100000008 /* AppLicence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000008 /* AppLicence.swift */; };
 		100100012CE8000100000009 /* booth.html in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000009 /* booth.html */; };
 		100100012CE8000100000026 /* station.html in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000026 /* station.html */; };
 		100100012CE8000100000027 /* qr.js in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000027 /* qr.js */; };
 		100100012CE8000100000028 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000028 /* Assets.xcassets */; };
+		100100012CE8000100000035 /* spin-presets.json in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000035 /* spin-presets.json */; };
+		100100012CE8000100000036 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000036 /* Fonts */; };
+		100100012CE8000100000037 /* SpinFxLoops in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000037 /* SpinFxLoops */; };
 		100200012CE8000100000001 /* RovingAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200200012CE8000100000001 /* RovingAppDelegate.swift */; };
 		100200012CE8000100000002 /* RovingSceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200200012CE8000100000002 /* RovingSceneDelegate.swift */; };
 		100200012CE8000100000003 /* RovingBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200200012CE8000100000003 /* RovingBridgeViewController.swift */; };
@@ -42,6 +50,14 @@
 		100300012CE8000100000010 /* station.html in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000026 /* station.html */; };
 		100300012CE8000100000011 /* qr.js in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000027 /* qr.js */; };
 		100300012CE8000100000012 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200300012CE8000100000005 /* Assets.xcassets */; };
+		100300012CE8000100000013 /* SpinPresetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000030 /* SpinPresetCatalog.swift */; };
+		100300012CE8000100000014 /* SpinFrameRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000031 /* SpinFrameRenderer.swift */; };
+		100300012CE8000100000015 /* SpinFxEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000032 /* SpinFxEngine.swift */; };
+		100300012CE8000100000016 /* SpinCloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000033 /* SpinCloudSync.swift */; };
+		100300012CE8000100000017 /* SpinStudioSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000034 /* SpinStudioSheetView.swift */; };
+		100300012CE8000100000018 /* spin-presets.json in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000035 /* spin-presets.json */; };
+		100300012CE8000100000019 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000036 /* Fonts */; };
+		100300012CE8000100000020 /* SpinFxLoops in Resources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000037 /* SpinFxLoops */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -62,6 +78,14 @@
 		200100012CE8000100000023 /* EscprLpdPrint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EscprLpdPrint.swift; sourceTree = "<group>"; };
 		200100012CE8000100000024 /* SpinRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinRenderer.swift; sourceTree = "<group>"; };
 		200100012CE8000100000025 /* SpinQuickShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinQuickShareViewController.swift; sourceTree = "<group>"; };
+		200100012CE8000100000030 /* SpinPresetCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinPresetCatalog.swift; sourceTree = "<group>"; };
+		200100012CE8000100000031 /* SpinFrameRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinFrameRenderer.swift; sourceTree = "<group>"; };
+		200100012CE8000100000032 /* SpinFxEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinFxEngine.swift; sourceTree = "<group>"; };
+		200100012CE8000100000033 /* SpinCloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinCloudSync.swift; sourceTree = "<group>"; };
+		200100012CE8000100000034 /* SpinStudioSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinStudioSheetView.swift; sourceTree = "<group>"; };
+		200100012CE8000100000035 /* spin-presets.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "spin-presets.json"; sourceTree = "<group>"; };
+		200100012CE8000100000036 /* Fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fonts; sourceTree = "<group>"; };
+		200100012CE8000100000037 /* SpinFxLoops */ = {isa = PBXFileReference; lastKnownFileType = folder; path = SpinFxLoops; sourceTree = "<group>"; };
 		200100012CE8000100000008 /* AppLicence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLicence.swift; sourceTree = "<group>"; };
 		200100012CE8000100000009 /* booth.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = booth.html; sourceTree = "<group>"; };
 		200100012CE8000100000026 /* station.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = station.html; sourceTree = "<group>"; };
@@ -131,10 +155,18 @@
 				200100012CE8000100000023 /* EscprLpdPrint.swift */,
 				200100012CE8000100000024 /* SpinRenderer.swift */,
 				200100012CE8000100000025 /* SpinQuickShareViewController.swift */,
+				200100012CE8000100000030 /* SpinPresetCatalog.swift */,
+				200100012CE8000100000031 /* SpinFrameRenderer.swift */,
+				200100012CE8000100000032 /* SpinFxEngine.swift */,
+				200100012CE8000100000033 /* SpinCloudSync.swift */,
+				200100012CE8000100000034 /* SpinStudioSheetView.swift */,
 				200100012CE8000100000008 /* AppLicence.swift */,
 				200100012CE8000100000009 /* booth.html */,
 				200100012CE8000100000026 /* station.html */,
 				200100012CE8000100000027 /* qr.js */,
+				200100012CE8000100000035 /* spin-presets.json */,
+				200100012CE8000100000036 /* Fonts */,
+				200100012CE8000100000037 /* SpinFxLoops */,
 				200100012CE8000100000010 /* Info.plist */,
 				200100012CE8000100000028 /* Assets.xcassets */,
 			);
@@ -278,6 +310,9 @@
 				100100012CE8000100000026 /* station.html in Resources */,
 				100100012CE8000100000027 /* qr.js in Resources */,
 				100100012CE8000100000028 /* Assets.xcassets in Resources */,
+				100100012CE8000100000035 /* spin-presets.json in Resources */,
+				100100012CE8000100000036 /* Fonts in Resources */,
+				100100012CE8000100000037 /* SpinFxLoops in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -295,6 +330,9 @@
 				100300012CE8000100000010 /* station.html in Resources */,
 				100300012CE8000100000011 /* qr.js in Resources */,
 				100300012CE8000100000012 /* Assets.xcassets in Resources */,
+				100300012CE8000100000018 /* spin-presets.json in Resources */,
+				100300012CE8000100000019 /* Fonts in Resources */,
+				100300012CE8000100000020 /* SpinFxLoops in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -319,6 +357,11 @@
 				100100012CE8000100000023 /* EscprLpdPrint.swift in Sources */,
 				100100012CE8000100000024 /* SpinRenderer.swift in Sources */,
 				100100012CE8000100000025 /* SpinQuickShareViewController.swift in Sources */,
+				100100012CE8000100000030 /* SpinPresetCatalog.swift in Sources */,
+				100100012CE8000100000031 /* SpinFrameRenderer.swift in Sources */,
+				100100012CE8000100000032 /* SpinFxEngine.swift in Sources */,
+				100100012CE8000100000033 /* SpinCloudSync.swift in Sources */,
+				100100012CE8000100000034 /* SpinStudioSheetView.swift in Sources */,
 				100100012CE8000100000008 /* AppLicence.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -344,6 +387,11 @@
 				100300012CE8000100000004 /* SpinArmViewController.swift in Sources */,
 				100300012CE8000100000005 /* SpinRenderer.swift in Sources */,
 				100300012CE8000100000006 /* SpinQuickShareViewController.swift in Sources */,
+				100300012CE8000100000013 /* SpinPresetCatalog.swift in Sources */,
+				100300012CE8000100000014 /* SpinFrameRenderer.swift in Sources */,
+				100300012CE8000100000015 /* SpinFxEngine.swift in Sources */,
+				100300012CE8000100000016 /* SpinCloudSync.swift in Sources */,
+				100300012CE8000100000017 /* SpinStudioSheetView.swift in Sources */,
 				100300012CE8000100000007 /* LocalShareServer.swift in Sources */,
 				100300012CE8000100000008 /* PBLocal.swift in Sources */,
 				100300012CE8000100000009 /* AppLicence.swift in Sources */,

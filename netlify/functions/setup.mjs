@@ -1,5 +1,5 @@
-import { safe, json, checkLicense, verifyToken, licenses, setupsStore, cleanEventName, setupKeyFor as keyFor } from '../lib/core.mjs';
-import { mergeProfiles, mergeThemes, mergeFrames } from '../lib/profiles-merge.mjs';
+import { safe, json, checkLicense, verifyToken, licenses, setupsStore, cleanEventName, setupKeyFor as keyFor, extrasOf } from '../lib/core.mjs';
+import { mergeProfiles, mergeThemes, mergeFrames, cleanSpinLook, mergeSpinPresets, mergeSpinActiveLook } from '../lib/profiles-merge.mjs';
 import { readLicence, readMap, appDevice } from '../lib/license.mjs';
 
 // Saves and loads the booth's Setup (layout, theme, backdrop, event name,
@@ -9,9 +9,10 @@ import { readLicence, readMap, appDevice } from '../lib/license.mjs';
 //   rental / bonus code -> one setup per booking (a bonus code shares its booking's)
 //   lifetime code       -> one setup per event name
 // Also keeps, per customer (booking / lifetime code):
-//   assets  -> uploaded frame overlays, logos and props (images), and own shutter / countdown sounds (short WAV)
+//   assets  -> uploaded frame overlays, logos and props (images), own shutter sounds (WAV), and trimmed 360 music clips (M4A/MP3)
 //   frames  -> uploaded frames library (spots, names, tiers, overlays), shared across all events & devices
 //   themes  -> "My themes" saved from the booth
+//   spin360 -> 360 Studio active template & custom presets synced between Laptop 360 Desk and Phone 360 Arm Cam
 // Trials keep everything on the device only.
 const MAX_SETTINGS = 350000;         // bytes of setup JSON (supports up to 100 frames + 6 guest designs)
 const MAX_IMAGE = 3500000;           // characters of one image (data URL)
@@ -19,13 +20,17 @@ const MAX_THEMES_JSON = 400000;      // all of a customer's saved themes (incl. 
 const MAX_THEMES = 40;
 const MAX_FRAMES_JSON = 1500000;     // all of a customer's uploaded frames metadata (up to 100 frames)
 const MAX_PROFILES_JSON = 3000000;   // all of a customer's saved profiles (each is one setup, up to 40 KB, plus a small thumbnail)
+const MAX_SPIN_JSON = 500000;        // 360 active look + up to 30 custom presets
 const MAX_ASSET_BATCH_BYTES = 4400000; // safely below Netlify Functions' 6 MB HTTP response limit
 const IMAGE_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const ASSET_IMAGE_RE = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;   // uploaded pictures may also be small animated GIFs
-// Own shutter / countdown sounds: the booth trims them to a short WAV before uploading.
+// Own shutter / countdown sounds (WAV) and trimmed 360 booth music loops (M4A / AAC / MP3).
 const MAX_SOUND = 600000;
 const SOUND_RE = /^data:audio\/wav;base64,[A-Za-z0-9+/=]+$/;
+const MAX_MUSIC = 3900000;           // ~2.9 MB binary (~45s 128kbps AAC M4A is ~700 KB; stays well below Netlify's 6 MB payload cap)
+const MUSIC_RE = /^data:audio\/(mp4|x-m4a|m4a|aac|mpeg|mp3);base64,[A-Za-z0-9+/=]+$/;
 const ASSET_ID_RE = /^a[A-Za-z0-9]{8,32}$/;
+const SPIN360_ACTIONS = new Set(['spin-get', 'spin-save', 'asset-get', 'asset-put', 'asset-delete']);
 
 export default safe(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -45,8 +50,10 @@ export default safe(async (req) => {
   let codeKey = null;
   let rec = null;
   let folderPrefix = null;
+  let isSpin360Only = false;
 
-  // Offline apps (Windows, Mac, Android, iPad) authenticate with their signed PB4U-LIC1 licence + machine id.
+  // Offline apps (Windows, Mac, Android, iPad) and standalone 360 Arm Cam (-360) authenticate
+  // with their signed PB4U-LIC1 licence + machine id.
   if (b.licence && b.mid && process.env.PB_LICENSE_KEY) {
     const lp = readLicence(b.licence);
     const mid = String(b.mid || '').trim().toUpperCase();
@@ -55,10 +62,18 @@ export default safe(async (req) => {
     }
     const map = await readMap(lp.lid);
     rec = map ? await licenses().get(map.key, { type: 'json' }) : null;
-    const dev = rec && appDevice(rec, (a) => a.lid === lp.lid && a.mid === mid);
-    if (!rec || !dev) return json({ error: 'locked', reason: 'device-removed' }, 401);
-    if (rec.status === 'revoked') return json({ error: 'locked', reason: 'revoked' }, 401);
-    if (rec.status !== 'active' || rec.expiresAt <= Date.now()) return json({ error: 'locked', reason: 'expired' }, 401);
+    if (lp.feat && lp.feat.spin360Only) {
+      if (!map || map.mid !== mid || !rec) return json({ error: 'locked', reason: 'device-removed' }, 401);
+      if (rec.status === 'revoked') return json({ error: 'locked', reason: 'revoked' }, 401);
+      if (rec.status !== 'active' || rec.expiresAt <= Date.now()) return json({ error: 'locked', reason: 'expired' }, 401);
+      if (!extrasOf(rec).spin360) return json({ error: 'locked', reason: 'no-spin360' }, 403);
+      isSpin360Only = true;
+    } else {
+      const dev = rec && appDevice(rec, (a) => a.lid === lp.lid && a.mid === mid);
+      if (!rec || !dev) return json({ error: 'locked', reason: 'device-removed' }, 401);
+      if (rec.status === 'revoked') return json({ error: 'locked', reason: 'revoked' }, 401);
+      if (rec.status !== 'active' || rec.expiresAt <= Date.now()) return json({ error: 'locked', reason: 'expired' }, 401);
+    }
     codeKey = map.key;
     folderPrefix = rec.lifetime ? ((rec.folderName || rec.label || rec.code || '').trim() || null) : null;
   } else {
@@ -69,6 +84,10 @@ export default safe(async (req) => {
     codeKey = p.k;
     rec = await licenses().get(codeKey, { type: 'json' });
     folderPrefix = lic.folderPrefix;
+  }
+
+  if (isSpin360Only && !SPIN360_ACTIONS.has(b.action)) {
+    return json({ error: '360 Arm Cam licences can only sync 360 templates and assets.' }, 403);
   }
 
   const owner = rec && rec.kind === 'bonus' && rec.parent ? rec.parent : codeKey;
@@ -219,13 +238,20 @@ export default safe(async (req) => {
       return json({ ok: true, updatedAt });
     }
 
-    // ---- Uploaded images (frame overlay, logo, props), shared by all of this customer's events ----
+    // ---- Uploaded images (frame overlay, logo, props), shutter WAVs, and trimmed 360 music loops ----
     case 'asset-put': {
       const aid = String(b.id || '');
       const data = String(b.data || '');
       if (!ASSET_ID_RE.test(aid)) return json({ error: 'Bad image id' }, 400);
       const isSound = SOUND_RE.test(data);
-      if (isSound ? data.length > MAX_SOUND : (data.length > MAX_IMAGE || !ASSET_IMAGE_RE.test(data))) return json({ error: isSound ? 'That sound is too long.' : 'That image is too large or not a PNG/JPEG/GIF.' }, 413);
+      const isMusic = !isSound && MUSIC_RE.test(data);
+      if (isSound) {
+        if (data.length > MAX_SOUND) return json({ error: 'That sound is too long.' }, 413);
+      } else if (isMusic) {
+        if (data.length > MAX_MUSIC) return json({ error: 'That music clip is too large to sync (max ~2.8 MB).' }, 413);
+      } else if (data.length > MAX_IMAGE || !ASSET_IMAGE_RE.test(data)) {
+        return json({ error: 'That image is too large or not a PNG/JPEG/GIF/M4A.' }, 413);
+      }
       await store.set(ownerId + '_a_' + aid, data);
       return json({ ok: true, id: aid });
     }
@@ -320,6 +346,50 @@ export default safe(async (req) => {
       if (raw.length > MAX_PROFILES_JSON) return json({ error: 'Too many saved profiles — delete a few first.' }, 413);
       await store.setJSON(ownerId + '_profiles', { profiles: merged.profiles, deleted: merged.deleted, updatedAt: Date.now() });
       return json({ ok: true, profiles: merged.profiles, deleted: merged.deleted });
+    }
+
+    // ---- 360 Studio & Arm Cam synced template + custom presets (Laptop <-> Phone) ----
+    case 'spin-get': {
+      const doc = await store.get(ownerId + '_spin360', { type: 'json' });
+      return json({
+        ok: true,
+        activeLook: doc && doc.activeLook ? cleanSpinLook(doc.activeLook) : null,
+        presets: doc && Array.isArray(doc.presets) ? doc.presets : [],
+        deleted: doc && doc.deleted && typeof doc.deleted === 'object' ? doc.deleted : {},
+        updatedAt: (doc && Number(doc.updatedAt)) || 0
+      });
+    }
+    case 'spin-save': {
+      const old = await store.get(ownerId + '_spin360', { type: 'json' });
+      const mergedPresets = mergeSpinPresets(
+        old && old.presets,
+        old && old.deleted,
+        Array.isArray(b.presets) ? b.presets : [],
+        b.deleted && typeof b.deleted === 'object' ? b.deleted : {}
+      );
+      const activeLook = mergeSpinActiveLook(
+        old && old.activeLook,
+        b.activeLook,
+        b.forceActiveLook === true
+      );
+      const updatedAt = Math.max(Date.now(), (old && Number(old.updatedAt) ? Number(old.updatedAt) + 1 : 0));
+      const nextDoc = {
+        activeLook: activeLook || null,
+        presets: mergedPresets.presets,
+        deleted: mergedPresets.deleted,
+        updatedAt
+      };
+      if (JSON.stringify(nextDoc).length > MAX_SPIN_JSON) {
+        return json({ error: 'Too many saved 360 presets — remove a few first.' }, 413);
+      }
+      await store.setJSON(ownerId + '_spin360', nextDoc);
+      return json({
+        ok: true,
+        activeLook: nextDoc.activeLook,
+        presets: nextDoc.presets,
+        deleted: nextDoc.deleted,
+        updatedAt
+      });
     }
 
     default:

@@ -68,6 +68,17 @@
         <key>NSAllowsLocalNetworking</key>
         <true/>
     </dict>
+    <key>UIAppFonts</key>
+    <array>
+        <string>Fonts/SpinGreatVibes.ttf</string>
+        <string>Fonts/SpinDancingScript.ttf</string>
+        <string>Fonts/SpinCinzelBold.ttf</string>
+        <string>Fonts/SpinPlayfairBold.ttf</string>
+        <string>Fonts/SpinMontserratBold.ttf</string>
+        <string>Fonts/SpinBebasNeue.ttf</string>
+        <string>Fonts/SpinOswaldBold.ttf</string>
+        <string>Fonts/SpinCourierPrimeBold.ttf</string>
+    </array>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>

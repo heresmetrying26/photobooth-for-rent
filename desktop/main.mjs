@@ -915,6 +915,21 @@ function wireIpc() {
   ipcMain.handle('pb4u:spinFxList', () => SPIN.listFx());
   ipcMain.handle('pb4u:spinOverlay', (e, bytes) => SPIN.saveOverlay(bytes));
   ipcMain.handle('pb4u:spinFxBake', (e, bytes) => SPIN.saveFxBake(bytes));
+  ipcMain.handle('pb4u:spinPrepareSyncAudio', async (e, wantName) => {
+    try {
+      const want = String(wantName || '').trim();
+      const filePath = (want && musicLib().find((p) => basename(p) === want))
+        || (settings.spinMusic && existsSync(settings.spinMusic) ? settings.spinMusic : null);
+      if (!filePath || !existsSync(filePath)) return { ok: false, none: true };
+      const st = statSync(filePath);
+      const assetId = 'a' + createHash('sha256').update('spin-mus|' + filePath + '|' + st.size + '|' + Math.trunc(st.mtimeMs)).digest('hex').slice(0, 18);
+      const prep = await SPIN.prepareSyncAudio(filePath, 45);
+      if (!prep || !prep.ok) return prep || { ok: false, error: 'Audio trim failed.' };
+      return { ok: true, assetId, name: prep.name, size: prep.size, dataUrl: prep.dataUrl };
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+  });
   // A preview-only H.264 copy of an inbox clip the preview cannot play (iPhone HEVC .mov). Answers its name under /send/<token>/proxy/.
   ipcMain.handle('pb4u:spinProxy', async (e, name) => {
     try {

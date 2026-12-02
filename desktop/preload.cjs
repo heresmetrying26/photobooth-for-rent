@@ -69,6 +69,7 @@ contextBridge.exposeInMainWorld('pb4u', {
   spinProcess: (req) => ipcRenderer.invoke('pb4u:spinProcess', req),
   spinJob: (id) => ipcRenderer.invoke('pb4u:spinJob', id),
   spinCancel: (id) => ipcRenderer.invoke('pb4u:spinCancel', id),
+  spinPrepareSyncAudio: (name) => ipcRenderer.invoke('pb4u:spinPrepareSyncAudio', String(name || '')),
   spinExtractFrames: (req) => ipcRenderer.invoke('pb4u:spinExtractFrames', req),
   spinDelete: (name) => ipcRenderer.invoke('pb4u:spinDelete', name),
   setWallCue: (action, text, durationMs) => ipcRenderer.invoke('pb4u:setWallCue', action, text, durationMs),

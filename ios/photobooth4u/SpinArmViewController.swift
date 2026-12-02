@@ -17,7 +17,8 @@ final class SpinArmViewController: UIViewController,
     URLSessionDataDelegate,
     UIDocumentPickerDelegate,
     PHPickerViewControllerDelegate,
-    UITextFieldDelegate {
+    UITextFieldDelegate,
+    UIColorPickerViewControllerDelegate {
 
     // MARK: - Persistence Keys
 
@@ -106,14 +107,34 @@ final class SpinArmViewController: UIViewController,
 
     // Standalone 360 Mode state
     private var isStandaloneMode: Bool = true
-    private var saMotion: SpinRenderer.MotionPreset = .slowMo
-    private var saAspect: SpinRenderer.OutputAspect = .portrait9x16
-    private var saLook: SpinRenderer.ColorLook = .natural
+    private var studioLook: SpinStudioLook = SpinStudioLook()
+    private var savedPresets: [SpinSavedPreset] = []
+    private var isStudioSheetOpen: Bool = false
+    private var isCloudSyncing: Bool = false
+    private var colorPickerCallback: ((UIColor) -> Void)?
+    private var saMotion: SpinRenderer.MotionPreset {
+        get { SpinRenderer.MotionPreset(compatibleRaw: studioLook.preset) }
+        set { studioLook.applyMotionPreset(newValue.rawValue) }
+    }
+    private var saAspect: SpinRenderer.OutputAspect {
+        get { SpinRenderer.OutputAspect(rawValue: studioLook.orient) ?? .portrait9x16 }
+        set { studioLook.orient = newValue.rawValue }
+    }
+    private var saLook: SpinRenderer.ColorLook {
+        get { SpinRenderer.ColorLook(compatibleRaw: studioLook.lut) }
+        set { studioLook.lut = newValue.rawValue }
+    }
     private var saOverlayFilename: String = ""
     private var saOverlayImage: UIImage? = nil
     private var saMusicFilename: String = ""
-    private var saTitleText: String = ""
-    private var saSubText: String = ""
+    private var saTitleText: String {
+        get { studioLook.text1 }
+        set { studioLook.text1 = newValue }
+    }
+    private var saSubText: String {
+        get { studioLook.text2 }
+        set { studioLook.text2 = newValue }
+    }
     private var saTrigger: String = "manual"
     private var saStopMode: String = "follow"
     private var saFixedSec: Double = 8.0
@@ -122,6 +143,16 @@ final class SpinArmViewController: UIViewController,
     private var isQuickSharePresented: Bool = false
     private weak var activeQuickShareVC: SpinQuickShareViewController?
     private var renderProgress: Float = 0.0
+    // Non-blocking background render queue (used when Send straight to Sharing Station is ON)
+    private var bgRenderQueue: [(URL, SpinRenderer.Options)] = []
+    private var isBgRendering: Bool = false
+    private var bgRenderPct: Int = 0
+    private var thermalThrottled: Bool = false
+    private var thermalObserver: NSObjectProtocol?
+    private var hydratedOverlayKey: String = ""
+    private var lastLiveOverlaySig: String = ""
+    private var overlayPreviewGen: Int = 0
+    private let overlayPreviewQueue = DispatchQueue(label: "com.photobooth4u.spinarm.preview", qos: .userInitiated)
 
     private var lensChoice: LensChoice = .ultrawide
     private var targetFps: Int = 60
@@ -208,7 +239,10 @@ final class SpinArmViewController: UIViewController,
     // MARK: - UI Elements
 
     private let previewContainer = UIView()
+    private let liveFxPreviewView = SpinLiveFxPreviewView()
     private let overlayPreviewView = UIImageView()
+    private let studioSheet = SpinStudioSheetView()
+    private let bgRenderPill = UILabel()
     private let topBar = UIView()
     private let connPill = UILabel()
     private let lensSeg = UISegmentedControl(items: ["0.5×", "1×", "Front"])
@@ -309,7 +343,12 @@ final class SpinArmViewController: UIViewController,
         orientationObserver = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             self?.syncOrientationIfIdle()
             self?.ensureCameraRunningIfNeeded()
+            self?.syncTemplatesFromCloud(forceApply: false, silent: true)
         }
+        thermalObserver = NotificationCenter.default.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.handleThermalStateChanged()
+        }
+        handleThermalStateChanged()
         sessionRuntimeObserver = NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: .main) { [weak self] _ in
             self?.scheduleCameraRecovery(reconfigure: true)
         }
@@ -363,6 +402,7 @@ final class SpinArmViewController: UIViewController,
     deinit {
         NotificationCenter.default.removeObserver(self)
         if let obs = orientationObserver { NotificationCenter.default.removeObserver(obs) }
+        if let obs = thermalObserver { NotificationCenter.default.removeObserver(obs) }
         if let obs = sessionRuntimeObserver { NotificationCenter.default.removeObserver(obs) }
         if let obs = sessionInterruptedObserver { NotificationCenter.default.removeObserver(obs) }
         if let obs = sessionInterruptionEndedObserver { NotificationCenter.default.removeObserver(obs) }
@@ -382,6 +422,12 @@ final class SpinArmViewController: UIViewController,
         toastWorkItem = nil
         cameraRecoveryWorkItem?.cancel()
         cameraRecoveryWorkItem = nil
+        liveFxPreviewView.stopLink()
+        studioSheet.stopPreviewAudio()
+        if let obs = thermalObserver {
+            NotificationCenter.default.removeObserver(obs)
+            thermalObserver = nil
+        }
         if let obs = sessionRuntimeObserver {
             NotificationCenter.default.removeObserver(obs)
             sessionRuntimeObserver = nil
@@ -450,24 +496,33 @@ final class SpinArmViewController: UIViewController,
             isStandaloneMode = sendUrl.isEmpty
         }
 
-        if let rawMot = ud.string(forKey: Keys.motionPreset), let m = SpinRenderer.MotionPreset(rawValue: rawMot) {
-            saMotion = m
-        }
-        if let rawAsp = ud.string(forKey: Keys.outputAspect), let a = SpinRenderer.OutputAspect(rawValue: rawAsp) {
-            saAspect = a
-        }
-        if let rawLk = ud.string(forKey: Keys.colorLook), let l = SpinRenderer.ColorLook(rawValue: rawLk) {
-            saLook = l
-        }
-        saOverlayFilename = ud.string(forKey: Keys.overlayFile) ?? ""
-        if !saOverlayFilename.isEmpty {
-            let u = PBLocal.shared.overlaysDirectory().appendingPathComponent(saOverlayFilename)
-            if let data = try? Data(contentsOf: u), let img = UIImage(data: data) {
-                saOverlayImage = img
-            } else {
-                saOverlayFilename = ""
+        savedPresets = SpinCloudSync.shared.loadSavedPresets()
+        if let savedLook = SpinCloudSync.shared.loadLocalLook() {
+            studioLook = savedLook
+        } else {
+            var migrated = SpinStudioLook()
+            if let rawMot = ud.string(forKey: Keys.motionPreset) {
+                migrated.applyMotionPreset(rawMot)
             }
+            if let rawAsp = ud.string(forKey: Keys.outputAspect), ["portrait", "square", "landscape"].contains(rawAsp) {
+                migrated.orient = rawAsp
+            }
+            if let rawLk = ud.string(forKey: Keys.colorLook) {
+                migrated.lut = SpinStudioLook.normalizeLutId(rawLk)
+            }
+            let legacyTitle = ud.string(forKey: Keys.overlayTitle) ?? ""
+            migrated.text1 = legacyTitle.isEmpty ? PBLocal.shared.spinContext.eventName : legacyTitle
+            migrated.text2 = ud.string(forKey: Keys.overlaySub) ?? ""
+            if !(ud.string(forKey: Keys.overlayFile) ?? "").isEmpty {
+                migrated.frameStyle = "custom"
+                migrated.overlay = true
+            }
+            studioLook = migrated
+            SpinCloudSync.shared.saveLocalLook(studioLook)
         }
+
+        saOverlayFilename = ud.string(forKey: Keys.overlayFile) ?? ""
+        hydrateOverlayImageFromState()
         saMusicFilename = ud.string(forKey: Keys.musicFile) ?? ""
         if !saMusicFilename.isEmpty {
             let mu = PBLocal.shared.overlaysDirectory().appendingPathComponent(saMusicFilename)
@@ -475,11 +530,6 @@ final class SpinArmViewController: UIViewController,
                 saMusicFilename = ""
             }
         }
-        saTitleText = ud.string(forKey: Keys.overlayTitle) ?? ""
-        if saTitleText.isEmpty {
-            saTitleText = PBLocal.shared.spinContext.eventName
-        }
-        saSubText = ud.string(forKey: Keys.overlaySub) ?? ""
         if let stTrig = ud.string(forKey: Keys.saTrigger), ["arm", "manual"].contains(stTrig) {
             saTrigger = (stTrig == "arm" && !isThresholdCalibrated) ? "manual" : stTrig
         } else {
@@ -595,6 +645,7 @@ final class SpinArmViewController: UIViewController,
             verifyPairAndFetchConfig(url: sendUrl, silent: true)
             processNextUploadIfNeeded()
         }
+        syncTemplatesFromCloud(forceApply: false, silent: true)
         showCalibrationIntroIfNeeded()
         // Request microphone permission in parallel without blocking initial live camera preview.
         if !hasRequestedAudioOnce && AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
@@ -1086,7 +1137,7 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func handleIdleMotionTick(now: CFTimeInterval) {
-        guard isThresholdCalibrated, !isPairingScan, !isSettingsOpen, !isQuickSharePresented, stationOverlay.isHidden, calIntroOverlay.isHidden, armConfig.trigger == "arm", !movieOutput.isRecording else {
+        guard isThresholdCalibrated, !isPairingScan, !isSettingsOpen, !isStudioSheetOpen, !isQuickSharePresented, stationOverlay.isHidden, calIntroOverlay.isHidden, armConfig.trigger == "arm", !movieOutput.isRecording else {
             aboveThresholdSince = nil
             return
         }
@@ -1266,6 +1317,7 @@ final class SpinArmViewController: UIViewController,
         recordingStartedAt = CACurrentMediaTime()
         belowStopSince = nil
         tailStartAt = nil
+        refreshLiveOverlayPreview()
         aboveThresholdSince = nil
 
         AudioServicesPlaySystemSound(1113)
@@ -1301,6 +1353,7 @@ final class SpinArmViewController: UIViewController,
         cooldownStartedAt = CACurrentMediaTime()
         stillSince = nil
         updateUIState()
+        refreshLiveOverlayPreview()
         sendHeartbeat(force: true)
 
         camQueue.async { [weak self] in
@@ -1391,33 +1444,76 @@ final class SpinArmViewController: UIViewController,
         }
     }
 
-    // MARK: - Standalone 360 On-Device Render + Sharing Station
+    // MARK: - Standalone 360 On-Device Render + Non-Blocking Queue + Sharing Station
 
-    private func currentRenderOptions() -> SpinRenderer.Options {
-        var musicURL: URL? = nil
+    private func resolvedMusicURL() -> URL? {
+        if !studioLook.musicAssetId.isEmpty, let synced = SpinCloudSync.shared.existingMusicURL(for: studioLook.musicAssetId) {
+            return synced
+        }
         if !saMusicFilename.isEmpty {
             let u = PBLocal.shared.overlaysDirectory().appendingPathComponent(saMusicFilename)
-            if FileManager.default.fileExists(atPath: u.path) { musicURL = u }
+            if FileManager.default.fileExists(atPath: u.path) { return u }
         }
-        return SpinRenderer.Options(
-            motion: saMotion,
-            aspect: saAspect,
-            colorLook: saLook,
-            overlayImage: saOverlayImage,
-            titleText: saTitleText,
-            subtitleText: saSubText,
-            musicURL: musicURL,
-            trimStartSec: 0.25,
-            maxSourceSec: 10.0
-        )
+        return nil
+    }
+
+    private func hydrateOverlayImageFromState() {
+        let desiredKey = !studioLook.customFrameAssetId.isEmpty ? "cloud:\(studioLook.customFrameAssetId)" : "local:\(saOverlayFilename)"
+        if desiredKey == hydratedOverlayKey && (saOverlayImage != nil || (studioLook.customFrameAssetId.isEmpty && saOverlayFilename.isEmpty)) {
+            return
+        }
+        hydratedOverlayKey = desiredKey
+        if !studioLook.customFrameAssetId.isEmpty, let syncedImg = SpinCloudSync.shared.cachedOverlayImage(for: studioLook.customFrameAssetId) {
+            saOverlayImage = syncedImg
+            return
+        }
+        if !saOverlayFilename.isEmpty {
+            let u = PBLocal.shared.overlaysDirectory().appendingPathComponent(saOverlayFilename)
+            if let data = try? Data(contentsOf: u), let img = UIImage(data: data) {
+                saOverlayImage = img
+                return
+            } else {
+                saOverlayFilename = ""
+                hydratedOverlayKey = "local:"
+            }
+        }
+        saOverlayImage = nil
+    }
+
+    private func currentRenderOptions() -> SpinRenderer.Options {
+        var opts = SpinRenderer.Options()
+        var snap = studioLook
+        if thermalThrottled && snap.quality > 720 {
+            snap.quality = 720
+        }
+        opts.look = snap
+        opts.customOverlayImage = saOverlayImage
+        opts.customOverlayKey = !snap.customFrameAssetId.isEmpty ? snap.customFrameAssetId : saOverlayFilename
+        opts.musicURL = resolvedMusicURL()
+        opts.trimStartSec = 0.25
+        opts.maxSourceSec = 10.0
+        return opts
     }
 
     private func renderAndSaveStandaloneClip(rawURL: URL) {
+        let opts = currentRenderOptions()
+        // When "Send straight to Sharing Station" is ON (or a background render is already in flight),
+        // serialize renders in the background queue so we NEVER run two concurrent Metal pipelines (prevents OOM!).
+        if (skipQuickSharePopup && bgRenderQueue.count < 3) || isBgRendering {
+            bgRenderQueue.append((rawURL, opts))
+            phase = .cooldown
+            cooldownStartedAt = CACurrentMediaTime()
+            stillSince = nil
+            updateUIState()
+            processNextBgRenderIfNeeded()
+            return
+        }
+
         phase = .rendering
         renderProgress = 0.0
         updateUIState()
+        refreshLiveOverlayPreview()
 
-        let opts = currentRenderOptions()
         let folderKey = PBLocal.shared.spinContext.folderKey
         let wantPhotos = saveToPhotos
 
@@ -1427,90 +1523,143 @@ final class SpinArmViewController: UIViewController,
             self.centerProg.progress = p
             self.centerTitleLabel.text = "Rendering \(Int((p * 100).rounded()))%"
         }) { [weak self] result in
+            self?.finishRenderedStandaloneClip(rawURL: rawURL, result: result, folderKey: folderKey, wantPhotos: wantPhotos, isBackground: false)
+        }
+    }
+
+    private func processNextBgRenderIfNeeded() {
+        guard !isBgRendering, !bgRenderQueue.isEmpty else {
+            updateBgRenderPill()
+            refreshLiveOverlayPreview()
+            if !isBgRendering && bgRenderQueue.isEmpty && exitAfterSave {
+                finishExitIfRequested()
+            }
+            return
+        }
+        let (rawURL, opts) = bgRenderQueue.removeFirst()
+        isBgRendering = true
+        bgRenderPct = 0
+        updateBgRenderPill()
+        refreshLiveOverlayPreview() // pauses live particle viewfinder preview while Metal exports!
+
+        let folderKey = PBLocal.shared.spinContext.folderKey
+        let wantPhotos = saveToPhotos
+
+        SpinRenderer.render(sourceURL: rawURL, options: opts, progress: { [weak self] p in
+            guard let self = self else { return }
+            self.bgRenderPct = Int((p * 100).rounded())
+            self.updateBgRenderPill()
+        }) { [weak self] result in
             guard let self = self else {
                 try? FileManager.default.removeItem(at: rawURL)
                 return
             }
-
-            let sourceToSave: URL
-            var removeAfterSave: [URL] = []
-            switch result {
-            case .success(let renderedURL):
-                sourceToSave = renderedURL
-                removeAfterSave = [rawURL, renderedURL]
-            case .failure(let err):
-                sourceToSave = rawURL
-                removeAfterSave = [rawURL]
-                self.showToast("Render fallback (raw saved): \(err.localizedDescription)")
-            }
-
-            let saved = PBLocal.shared.saveVideoFile(
-                from: sourceToSave,
-                folderKey: folderKey.isEmpty ? nil : folderKey,
-                subfolder: nil,
-                filename: nil,
-                saveToPhotos: wantPhotos
-            )
-            for u in removeAfterSave { try? FileManager.default.removeItem(at: u) }
-
-            guard saved.ok, let destURL = saved.destURL else {
-                self.phase = .idle
-                self.updateUIState()
-                self.showToast("Could not save 360 video: \(saved.error ?? "unknown error")")
-                self.finishExitIfRequested()
-                return
-            }
-
-            LocalShareServer.shared.ensureListening(forceRestart: false)
-            self.sentCount += 1
-            self.phase = .cooldown
-            self.cooldownStartedAt = CACurrentMediaTime()
-            self.stillSince = nil
-            self.updateUIState()
-
-            if self.exitAfterSave {
-                // Saved to the Sharing Station: close now without the share popup.
-                self.finishExitIfRequested()
-                return
-            }
-
-            let lanBase = PBLocal.shared.lanBase()
-            let localPageURL = lanBase.isEmpty ? "" : "\(lanBase)\(saved.pageUrl)"
-            let stationURL = PBLocal.shared.stationUrl()
-
-            if self.skipQuickSharePopup {
-                self.activeQuickShareVC = nil
-                self.showToast("✓ 360 video ready on Sharing Station (\(self.sentCount))")
-                self.uploadRenderedVideoToDriveIfConfigured(fileURL: destURL, slug: saved.slug, filename: saved.filename)
-                return
-            }
-
-            if self.isScreenLocked {
-                self.isScreenLocked = false
-                self.lockOverlay.isHidden = true
-            }
-
-            let vc = SpinQuickShareViewController(
-                videoURL: destURL,
-                localPageURL: localPageURL,
-                stationURL: stationURL,
-                eventTitle: saved.eventTitle,
-                slug: saved.slug,
-                filename: saved.filename,
-                initialOnlineURL: PBLocal.shared.onlineShareUrl(slug: saved.slug, filename: saved.filename)
-            )
-            vc.onDone = { [weak self] in
-                guard let self = self else { return }
-                self.activeQuickShareVC = nil
-                self.isQuickSharePresented = false
-                self.phase = .idle
-                self.updateUIState()
-            }
-            self.activeQuickShareVC = vc
-            self.isQuickSharePresented = true
-            self.present(vc, animated: true)
-            self.uploadRenderedVideoToDriveIfConfigured(fileURL: destURL, slug: saved.slug, filename: saved.filename)
+            self.isBgRendering = false
+            self.finishRenderedStandaloneClip(rawURL: rawURL, result: result, folderKey: folderKey, wantPhotos: wantPhotos, isBackground: true)
+            self.processNextBgRenderIfNeeded()
         }
+    }
+
+    private func updateBgRenderPill() {
+        if isBgRendering {
+            let queuedExtra = bgRenderQueue.isEmpty ? "" : " (+\(bgRenderQueue.count) queued)"
+            bgRenderPill.text = "  ⏳ Rendering clip #\(sentCount + 1) · \(bgRenderPct)%\(queuedExtra) · Ready to spin  "
+            bgRenderPill.isHidden = false
+            view.bringSubviewToFront(bgRenderPill)
+        } else {
+            bgRenderPill.isHidden = true
+        }
+    }
+
+    private func finishRenderedStandaloneClip(
+        rawURL: URL,
+        result: Result<URL, Error>,
+        folderKey: String,
+        wantPhotos: Bool,
+        isBackground: Bool
+    ) {
+        let sourceToSave: URL
+        var removeAfterSave: [URL] = []
+        switch result {
+        case .success(let renderedURL):
+            sourceToSave = renderedURL
+            removeAfterSave = [rawURL, renderedURL]
+        case .failure(let err):
+            sourceToSave = rawURL
+            removeAfterSave = [rawURL]
+            showToast("Render fallback (raw saved): \(err.localizedDescription)")
+        }
+
+        let saved = PBLocal.shared.saveVideoFile(
+            from: sourceToSave,
+            folderKey: folderKey.isEmpty ? nil : folderKey,
+            subfolder: nil,
+            filename: nil,
+            saveToPhotos: wantPhotos
+        )
+        for u in removeAfterSave { try? FileManager.default.removeItem(at: u) }
+
+        guard saved.ok, let destURL = saved.destURL else {
+            if !isBackground {
+                phase = .idle
+                updateUIState()
+            }
+            showToast("Could not save 360 video: \(saved.error ?? "unknown error")")
+            if !isBackground { finishExitIfRequested() }
+            return
+        }
+
+        LocalShareServer.shared.ensureListening(forceRestart: false)
+        sentCount += 1
+        if !isBackground {
+            phase = .cooldown
+            cooldownStartedAt = CACurrentMediaTime()
+            stillSince = nil
+        }
+        updateUIState()
+        refreshLiveOverlayPreview()
+
+        if exitAfterSave && !isBgRendering && bgRenderQueue.isEmpty {
+            finishExitIfRequested()
+            return
+        }
+
+        let lanBase = PBLocal.shared.lanBase()
+        let localPageURL = lanBase.isEmpty ? "" : "\(lanBase)\(saved.pageUrl)"
+        let stationURL = PBLocal.shared.stationUrl()
+
+        if skipQuickSharePopup || isBackground {
+            activeQuickShareVC = nil
+            showToast("✓ 360 video ready on Sharing Station (\(sentCount))")
+            uploadRenderedVideoToDriveIfConfigured(fileURL: destURL, slug: saved.slug, filename: saved.filename)
+            return
+        }
+
+        if isScreenLocked {
+            isScreenLocked = false
+            lockOverlay.isHidden = true
+        }
+
+        let vc = SpinQuickShareViewController(
+            videoURL: destURL,
+            localPageURL: localPageURL,
+            stationURL: stationURL,
+            eventTitle: saved.eventTitle,
+            slug: saved.slug,
+            filename: saved.filename,
+            initialOnlineURL: PBLocal.shared.onlineShareUrl(slug: saved.slug, filename: saved.filename)
+        )
+        vc.onDone = { [weak self] in
+            guard let self = self else { return }
+            self.activeQuickShareVC = nil
+            self.isQuickSharePresented = false
+            self.phase = .idle
+            self.updateUIState()
+        }
+        activeQuickShareVC = vc
+        isQuickSharePresented = true
+        present(vc, animated: true)
+        uploadRenderedVideoToDriveIfConfigured(fileURL: destURL, slug: saved.slug, filename: saved.filename)
     }
 
     private func uploadRenderedVideoToDriveIfConfigured(fileURL: URL, slug: String, filename: String) {
@@ -1887,7 +2036,7 @@ final class SpinArmViewController: UIViewController,
             return
         }
         // Clip still being finalised or rendered: wait for it instead of discarding it.
-        if phase == .rendering || movieOutput.isRecording {
+        if phase == .rendering || isBgRendering || !bgRenderQueue.isEmpty || movieOutput.isRecording {
             requestExitAfterSave()
             return
         }
@@ -2015,6 +2164,7 @@ final class SpinArmViewController: UIViewController,
         let inset = showing ? max(0, endFrame.height - view.safeAreaInsets.bottom + 12) : 0
         settingsScroll.contentInset.bottom = inset
         settingsScroll.verticalScrollIndicatorInsets.bottom = inset
+        studioSheet.setKeyboardInset(inset)
     }
 
     @objc private func didTapLock() {
@@ -2053,7 +2203,185 @@ final class SpinArmViewController: UIViewController,
     }
 
     @objc private func didTapQuickLook() {
-        didTapSettings()
+        openStudioSheet(initialTab: nil)
+    }
+
+    private func openStudioSheet(initialTab: SpinStudioSheetView.StudioTab?) {
+        guard isStandaloneMode else {
+            didTapSettings()
+            return
+        }
+        if isSettingsOpen {
+            isSettingsOpen = false
+            settingsOverlay.isHidden = true
+        }
+        isStudioSheetOpen = true
+        studioSheet.configure(
+            look: studioLook,
+            savedPresets: savedPresets,
+            customOverlayImage: saOverlayImage,
+            musicURL: resolvedMusicURL(),
+            isSyncing: isCloudSyncing,
+            initialTab: initialTab
+        )
+        studioSheet.isHidden = false
+        view.bringSubviewToFront(studioSheet)
+        view.bringSubviewToFront(toastLabel)
+        refreshLiveOverlayPreview()
+    }
+
+    private func closeStudioSheet() {
+        view.endEditing(true)
+        studioSheet.stopPreviewAudio()
+        isStudioSheetOpen = false
+        studioSheet.isHidden = true
+        SpinCloudSync.shared.saveLocalLook(studioLook)
+        refreshLiveOverlayPreview()
+        updateUIState()
+    }
+
+    private func handleStudioLookChanged(_ next: SpinStudioLook) {
+        var updated = next
+        updated.updatedAt = Int64(Date().timeIntervalSince1970 * 1000)
+        updated.source = "ios"
+        studioLook = updated
+        hydrateOverlayImageFromState()
+        SpinCloudSync.shared.saveLocalLook(studioLook)
+        refreshLiveOverlayPreview()
+        updateUIState()
+    }
+
+    private func syncTemplatesFromCloud(forceApply: Bool, silent: Bool) {
+        guard !isCloudSyncing, SpinCloudSync.shared.canSyncToCloud else {
+            if !silent {
+                showToast("Activate with your -360 code to sync Laptop templates.")
+            }
+            return
+        }
+        isCloudSyncing = true
+        if isStudioSheetOpen {
+            studioSheet.configure(look: studioLook, savedPresets: savedPresets, customOverlayImage: saOverlayImage, musicURL: resolvedMusicURL(), isSyncing: true)
+        }
+        SpinCloudSync.shared.pullFromCloud(currentLook: studioLook, forceApplyRemote: forceApply) { [weak self] res in
+            guard let self = self else { return }
+            self.isCloudSyncing = false
+            self.savedPresets = res.presets
+            if res.ok, res.appliedRemoteLook, let synced = res.syncedLook {
+                self.studioLook = synced
+                SpinCloudSync.shared.saveLocalLook(synced)
+                self.hydrateOverlayImageFromState()
+                self.refreshLiveOverlayPreview()
+                self.updateUIState()
+                let lbl = synced.templateName.isEmpty ? "Laptop template" : synced.templateName
+                self.showToast("☁️ Loaded template from Laptop: \"\(lbl)\"")
+            } else if !silent {
+                if res.ok {
+                    self.showToast("✓ Up to date (\(res.presets.count) saved presets)")
+                } else {
+                    self.showToast(res.error ?? "Offline — using saved template")
+                }
+            }
+            if self.isStudioSheetOpen {
+                self.studioSheet.configure(look: self.studioLook, savedPresets: self.savedPresets, customOverlayImage: self.saOverlayImage, musicURL: self.resolvedMusicURL(), isSyncing: false)
+            }
+        }
+    }
+
+    private func promptSaveCustomPreset() {
+        let ac = UIAlertController(
+            title: "Save 360 Preset",
+            message: "Name this look (it also syncs back to your Laptop 360 Desk when online).",
+            preferredStyle: .alert
+        )
+        ac.addTextField { [weak self] tf in
+            tf.placeholder = "e.g. Sarah & Michael Wedding"
+            tf.text = self?.studioLook.text1.isEmpty == false ? self?.studioLook.text1 : self?.studioLook.templateName
+            tf.autocapitalizationType = .words
+        }
+        ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Save & Sync", style: .default) { [weak self] _ in
+            guard let self = self else { return }
+            let raw = (ac.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !raw.isEmpty else { return }
+            let name = String(raw.prefix(40))
+            let id = self.savedPresets.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame })?.id
+                ?? "sp_ios_\(Int64(Date().timeIntervalSince1970))"
+            var lookCopy = self.studioLook
+            lookCopy.activeDesignPreset = "custom:\(name)"
+            lookCopy.templateName = name
+            lookCopy.updatedAt = Int64(Date().timeIntervalSince1970 * 1000)
+            lookCopy.source = "ios"
+            let item = SpinSavedPreset(id: id, name: name, savedAt: lookCopy.updatedAt, look: lookCopy)
+
+            self.savedPresets.removeAll { $0.id == id || $0.name.caseInsensitiveCompare(name) == .orderedSame }
+            self.savedPresets.insert(item, at: 0)
+            SpinCloudSync.shared.saveLocalPresets(self.savedPresets)
+            self.studioLook = lookCopy
+            SpinCloudSync.shared.saveLocalLook(lookCopy)
+            self.updateUIState()
+            if self.isStudioSheetOpen {
+                self.studioSheet.configure(look: self.studioLook, savedPresets: self.savedPresets, customOverlayImage: self.saOverlayImage, musicURL: self.resolvedMusicURL(), isSyncing: true)
+            }
+            self.showToast("💾 Saved \"\(name)\" — syncing…")
+            SpinCloudSync.shared.pushToCloud(activeLook: lookCopy, customOverlayImage: self.saOverlayImage, forceActiveLook: true) { [weak self] ok, _ in
+                guard let self = self else { return }
+                self.savedPresets = SpinCloudSync.shared.loadSavedPresets()
+                if self.isStudioSheetOpen {
+                    self.studioSheet.configure(look: self.studioLook, savedPresets: self.savedPresets, customOverlayImage: self.saOverlayImage, musicURL: self.resolvedMusicURL(), isSyncing: false)
+                }
+                if ok { self.showToast("☁️ Preset \"\(name)\" synced!") }
+            }
+        })
+        present(ac, animated: true)
+    }
+
+    private func deleteSavedPreset(_ preset: SpinSavedPreset) {
+        let ac = UIAlertController(title: "Delete \"\(preset.name)\"?", message: "Existing videos are not affected.", preferredStyle: .alert)
+        ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        ac.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+            guard let self = self else { return }
+            self.savedPresets.removeAll { $0.id == preset.id }
+            SpinCloudSync.shared.saveLocalPresets(self.savedPresets)
+            var tombs = SpinCloudSync.shared.loadDeletedTombs()
+            tombs[preset.id] = Int64(Date().timeIntervalSince1970 * 1000)
+            SpinCloudSync.shared.saveDeletedTombs(tombs)
+            if self.isStudioSheetOpen {
+                self.studioSheet.configure(look: self.studioLook, savedPresets: self.savedPresets, customOverlayImage: self.saOverlayImage, musicURL: self.resolvedMusicURL(), isSyncing: false)
+            }
+            SpinCloudSync.shared.pushToCloud(activeLook: self.studioLook, customOverlayImage: self.saOverlayImage, forceActiveLook: false)
+            self.showToast("Deleted \"\(preset.name)\"")
+        })
+        present(ac, animated: true)
+    }
+
+    private func openColorPicker(initial: UIColor, onPick: @escaping (UIColor) -> Void) {
+        colorPickerCallback = onPick
+        let cp = UIColorPickerViewController()
+        cp.selectedColor = initial
+        cp.supportsAlpha = false
+        cp.delegate = self
+        present(cp, animated: true)
+    }
+
+    func colorPickerViewControllerDidSelectColor(_ viewController: UIColorPickerViewController) {
+        colorPickerCallback?(viewController.selectedColor)
+    }
+
+    func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {
+        colorPickerCallback?(viewController.selectedColor)
+        colorPickerCallback = nil
+    }
+
+    private func handleThermalStateChanged() {
+        let state = ProcessInfo.processInfo.thermalState
+        let hot = (state == .serious || state == .critical)
+        if hot != thermalThrottled {
+            thermalThrottled = hot
+            refreshLiveOverlayPreview()
+            if hot && studioLook.quality == 1080 {
+                showToast("🌡️ Phone is warm — paused live FX preview (720p Fast recommended)")
+            }
+        }
     }
 
     private func openStationModal() {
@@ -2324,6 +2652,7 @@ final class SpinArmViewController: UIViewController,
     }
 
     @objc private func commitTextFields() {
+        guard saTitleField.superview != nil else { return }
         saTitleText = (saTitleField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         saSubText = (saSubField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         UserDefaults.standard.set(saTitleText, forKey: Keys.overlayTitle)
@@ -2359,8 +2688,17 @@ final class SpinArmViewController: UIViewController,
         }
         saOverlayFilename = ""
         saOverlayImage = nil
+        studioLook.customFrameAssetId = ""
+        if studioLook.frameStyle == "custom" {
+            studioLook.frameStyle = "none"
+            studioLook.overlay = false
+        }
+        SpinCloudSync.shared.saveLocalLook(studioLook)
         UserDefaults.standard.set("", forKey: Keys.overlayFile)
         refreshLiveOverlayPreview()
+        if isStudioSheetOpen {
+            studioSheet.configure(look: studioLook, savedPresets: savedPresets, customOverlayImage: saOverlayImage, musicURL: resolvedMusicURL(), isSyncing: isCloudSyncing)
+        }
         refreshSettingsUI()
         updateUIState()
     }
@@ -2378,13 +2716,48 @@ final class SpinArmViewController: UIViewController,
             try? FileManager.default.removeItem(at: PBLocal.shared.overlaysDirectory().appendingPathComponent(saMusicFilename))
         }
         saMusicFilename = ""
+        studioLook.musicAssetId = ""
+        studioLook.musicName = ""
+        SpinCloudSync.shared.saveLocalLook(studioLook)
         UserDefaults.standard.set("", forKey: Keys.musicFile)
+        if isStudioSheetOpen {
+            studioSheet.configure(look: studioLook, savedPresets: savedPresets, customOverlayImage: saOverlayImage, musicURL: resolvedMusicURL(), isSyncing: isCloudSyncing)
+        }
         refreshSettingsUI()
     }
 
     private func refreshLiveOverlayPreview() {
-        overlayPreviewView.image = saOverlayImage
-        overlayPreviewView.isHidden = (!isStandaloneMode || isPairingScan || saOverlayImage == nil)
+        guard isStandaloneMode && !isPairingScan else {
+            lastLiveOverlaySig = ""
+            overlayPreviewView.image = nil
+            overlayPreviewView.isHidden = true
+            liveFxPreviewView.isHidden = true
+            liveFxPreviewView.update(look: studioLook, pausedForPerf: true)
+            return
+        }
+        // Live 24fps particle FX viewfinder preview (auto-paused during recording, export, or thermal throttling!)
+        let perfPaused = (phase == .recording || phase == .rendering || isBgRendering || thermalThrottled)
+        liveFxPreviewView.isHidden = !(SpinFxEngine.isParticleFx(studioLook.fx) && studioLook.fxOpacity > 0)
+        liveFxPreviewView.update(look: studioLook, pausedForPerf: perfPaused)
+
+        // Pre-baked 540p static preview (Designer Frame / Custom PNG + Styled Text) rendered OFF main thread
+        let previewSize = saAspect.renderSize(quality: 540)
+        let key = !studioLook.customFrameAssetId.isEmpty ? studioLook.customFrameAssetId : saOverlayFilename
+        let sig = "\(Int(previewSize.width))x\(Int(previewSize.height))|\(studioLook.frameCacheSignature(customOverlayId: key))|\(studioLook.textCacheSignature())"
+        if sig == lastLiveOverlaySig { return }
+        lastLiveOverlaySig = sig
+        overlayPreviewGen += 1
+        let gen = overlayPreviewGen
+        let lookSnap = studioLook
+        let imgSnap = saOverlayImage
+        overlayPreviewQueue.async { [weak self] in
+            let baked = SpinFrameRenderer.renderCombinedPreview(size: previewSize, look: lookSnap, customOverlay: imgSnap, customOverlayKey: key)
+            DispatchQueue.main.async {
+                guard let self = self, self.overlayPreviewGen == gen else { return }
+                self.overlayPreviewView.image = baked
+                self.overlayPreviewView.isHidden = (baked == nil)
+            }
+        }
     }
 
     private func installOverlayImageData(_ data: Data) {
@@ -2402,11 +2775,20 @@ final class SpinArmViewController: UIViewController,
         try? pngData.write(to: dest)
         saOverlayFilename = name
         saOverlayImage = UIImage(data: pngData) ?? img
+        hydratedOverlayKey = "local:\(name)"
+        lastLiveOverlaySig = ""
+        studioLook.frameStyle = "custom"
+        studioLook.overlay = true
+        studioLook.customFrameAssetId = ""
+        SpinCloudSync.shared.saveLocalLook(studioLook)
         UserDefaults.standard.set(name, forKey: Keys.overlayFile)
         refreshLiveOverlayPreview()
+        if isStudioSheetOpen {
+            studioSheet.configure(look: studioLook, savedPresets: savedPresets, customOverlayImage: saOverlayImage, musicURL: resolvedMusicURL(), isSyncing: isCloudSyncing)
+        }
         refreshSettingsUI()
         updateUIState()
-        showToast("✓ Overlay frame loaded")
+        showToast("✓ Custom PNG frame loaded")
     }
 
     // MARK: - PHPickerViewControllerDelegate & UIDocumentPickerDelegate
@@ -2474,7 +2856,14 @@ final class SpinArmViewController: UIViewController,
             try? FileManager.default.removeItem(at: dest)
             if (try? FileManager.default.copyItem(at: src, to: dest)) != nil {
                 saMusicFilename = dest.lastPathComponent
+                studioLook.musicAssetId = ""
+                studioLook.musicName = saMusicFilename
+                studioLook.audio = "music"
+                SpinCloudSync.shared.saveLocalLook(studioLook)
                 UserDefaults.standard.set(saMusicFilename, forKey: Keys.musicFile)
+                if isStudioSheetOpen {
+                    studioSheet.configure(look: studioLook, savedPresets: savedPresets, customOverlayImage: saOverlayImage, musicURL: resolvedMusicURL(), isSyncing: isCloudSyncing)
+                }
                 refreshSettingsUI()
                 showToast("✓ Music loaded: \(saMusicFilename)")
             } else {
@@ -2520,10 +2909,15 @@ final class SpinArmViewController: UIViewController,
         previewLayer.frame = previewContainer.bounds
         previewContainer.layer.addSublayer(previewLayer)
 
+        liveFxPreviewView.frame = previewContainer.bounds
+        liveFxPreviewView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        liveFxPreviewView.isHidden = true
+        previewContainer.addSubview(liveFxPreviewView)
+
         overlayPreviewView.frame = previewContainer.bounds
         overlayPreviewView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         overlayPreviewView.contentMode = .scaleAspectFit
-        overlayPreviewView.alpha = 0.85
+        overlayPreviewView.alpha = 0.92
         overlayPreviewView.isUserInteractionEnabled = false
         overlayPreviewView.isHidden = true
         previewContainer.addSubview(overlayPreviewView)
@@ -2541,9 +2935,22 @@ final class SpinArmViewController: UIViewController,
         buildBottomBar()
         buildQROverlay()
         buildSettingsOverlay()
+        buildStudioSheet()
         buildStationOverlay()
         buildCalibrationIntroOverlay()
         buildLockOverlay()
+
+        bgRenderPill.backgroundColor = UIColor(red: 0.12, green: 0.23, blue: 0.32, alpha: 0.92)
+        bgRenderPill.textColor = .white
+        bgRenderPill.font = .monospacedDigitSystemFont(ofSize: 12, weight: .bold)
+        bgRenderPill.textAlignment = .center
+        bgRenderPill.layer.cornerRadius = 13
+        bgRenderPill.layer.borderWidth = 1
+        bgRenderPill.layer.borderColor = UIColor(white: 1, alpha: 0.22).cgColor
+        bgRenderPill.clipsToBounds = true
+        bgRenderPill.isHidden = true
+        bgRenderPill.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(bgRenderPill)
 
         toastLabel.backgroundColor = UIColor(white: 0.1, alpha: 0.88)
         toastLabel.textColor = .white
@@ -2557,9 +2964,37 @@ final class SpinArmViewController: UIViewController,
         view.addSubview(toastLabel)
 
         NSLayoutConstraint.activate([
-            toastLabel.topAnchor.constraint(equalTo: topBar.bottomAnchor, constant: 12),
+            bgRenderPill.topAnchor.constraint(equalTo: topBar.bottomAnchor, constant: 8),
+            bgRenderPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            bgRenderPill.heightAnchor.constraint(equalToConstant: 26),
+            bgRenderPill.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -24),
+
+            toastLabel.topAnchor.constraint(equalTo: bgRenderPill.bottomAnchor, constant: 6),
             toastLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             toastLabel.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -32)
+        ])
+    }
+
+    private func buildStudioSheet() {
+        studioSheet.isHidden = true
+        studioSheet.translatesAutoresizingMaskIntoConstraints = false
+        studioSheet.onLookChanged = { [weak self] next in self?.handleStudioLookChanged(next) }
+        studioSheet.onDismiss = { [weak self] in self?.closeStudioSheet() }
+        studioSheet.onSyncNow = { [weak self] in self?.syncTemplatesFromCloud(forceApply: true, silent: false) }
+        studioSheet.onSavePresetRequested = { [weak self] in self?.promptSaveCustomPreset() }
+        studioSheet.onDeleteSavedPreset = { [weak self] p in self?.deleteSavedPreset(p) }
+        studioSheet.onPickOverlayPhotos = { [weak self] in self?.didTapPickOverlayPhotos() }
+        studioSheet.onPickOverlayFiles = { [weak self] in self?.didTapPickOverlayFiles() }
+        studioSheet.onClearOverlay = { [weak self] in self?.didTapClearOverlay() }
+        studioSheet.onPickMusic = { [weak self] in self?.didTapPickMusic() }
+        studioSheet.onClearMusic = { [weak self] in self?.didTapClearMusic() }
+        studioSheet.onRequestColorPicker = { [weak self] col, cb in self?.openColorPicker(initial: col, onPick: cb) }
+        view.addSubview(studioSheet)
+        NSLayoutConstraint.activate([
+            studioSheet.topAnchor.constraint(equalTo: view.topAnchor),
+            studioSheet.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            studioSheet.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            studioSheet.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
     }
 
@@ -2888,7 +3323,7 @@ final class SpinArmViewController: UIViewController,
         settingsCard.addSubview(settingsScroll)
 
         let title = UILabel()
-        title.text = "360 Studio & Arm Settings"
+        title.text = "Arm & Hardware Settings"
         title.font = .systemFont(ofSize: 18, weight: .bold)
         title.textColor = .white
 
@@ -3005,7 +3440,18 @@ final class SpinArmViewController: UIViewController,
         skipRow.alignment = .center
         skipRow.spacing = 8
 
-        [motionMenuBtn, aspectSeg, lookMenuBtn, ovInfoRow, ovBtnRow, saTitleField, saSubField, musicStatusLabel, musRow, trigLabel, saTriggerSeg, saStopSeg, saFpsSeg, skipRow].forEach {
+        let openStudioBtn = UIButton(type: .system)
+        openStudioBtn.setTitle("🎨 Open 360 Studio (Presets, Motion, FX & Text)", for: .normal)
+        openStudioBtn.setTitleColor(.white, for: .normal)
+        openStudioBtn.titleLabel?.font = .systemFont(ofSize: 13.5, weight: .bold)
+        openStudioBtn.backgroundColor = UIColor(red: 0.79, green: 0.24, blue: 0.15, alpha: 0.92)
+        openStudioBtn.layer.cornerRadius = 11
+        openStudioBtn.contentEdgeInsets = UIEdgeInsets(top: 11, left: 12, bottom: 11, right: 12)
+        openStudioBtn.addAction(UIAction { [weak self] _ in
+            self?.openStudioSheet(initialTab: .presets)
+        }, for: .touchUpInside)
+
+        [openStudioBtn, trigLabel, saTriggerSeg, saStopSeg, saFpsSeg, skipRow].forEach {
             standaloneSettingsStack.addArrangedSubview($0)
         }
 
@@ -3363,7 +3809,7 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func showCalibrationIntroIfNeeded() {
-        guard hasBootedCameraAndSensors, !hasSeenCalibrationIntro, !isThresholdCalibrated, !isPairingScan, !isSettingsOpen, stationOverlay.isHidden, phase == .idle else {
+        guard hasBootedCameraAndSensors, !hasSeenCalibrationIntro, !isThresholdCalibrated, !isPairingScan, !isSettingsOpen, !isStudioSheetOpen, stationOverlay.isHidden, phase == .idle else {
             return
         }
         guard motionManager.isDeviceMotionAvailable || motionManager.isGyroAvailable else { return }
@@ -3515,9 +3961,11 @@ final class SpinArmViewController: UIViewController,
 
         lookQuickBtn.isHidden = !isStandaloneMode
         if isStandaloneMode {
-            let aspTag = saAspect == .portrait9x16 ? "9:16" : (saAspect == .square1x1 ? "1:1" : "16:9")
-            let ovTag = saOverlayImage != nil ? " · Overlay ✓" : ""
-            lookQuickBtn.setTitle("🎨 \(saMotion.shortLabel) · \(aspTag)\(ovTag) · Edit", for: .normal)
+            let motIcon = SpinPresetCatalog.shared.motionItem(for: studioLook.preset)?.icon ?? "🎬"
+            let motShort = SpinPresetCatalog.shared.motionShortLabel(for: studioLook.preset)
+            let fxTag = (studioLook.fx != "none" && studioLook.fxOpacity > 0) ? " · ✨ \(SpinPresetCatalog.shared.fxName(for: studioLook.fx))" : ""
+            let nameTag = studioLook.templateName.isEmpty ? "" : " · \(studioLook.templateName)"
+            lookQuickBtn.setTitle("\(motIcon) \(motShort)\(nameTag)\(fxTag) ▾", for: .normal)
             pairBtn.setTitle("📱 Station", for: .normal)
         } else {
             pairBtn.setTitle("📷 Pair QR", for: .normal)

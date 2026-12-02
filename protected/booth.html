@@ -25594,6 +25594,7 @@
                 </div>
                 <div style="display:flex;align-items:center;gap:6px;">
                   <button type="button" class="action-btn" id="spotAdd" style="width:auto;margin:0;padding:6px 11px;font-size:12px;">+ Add box</button>
+                  <button type="button" class="action-btn" id="spotAddCircle" style="width:auto;margin:0;padding:6px 11px;font-size:12px;" title="Add a round photo spot (a round keychain, a badge)">+ Add circle</button>
                   <button type="button" class="action-btn primary" id="spotDone" style="width:auto;margin:0;padding:6px 14px;">&#10003; Done</button>
                 </div>
               </div>
@@ -25615,6 +25616,13 @@
                   <div class="spot-shot-chips" id="spotShotChips"></div>
                 </div>
                 <p class="panel-hint" style="margin:-2px 0 0;font-size:11.5px;">Boxes with the same number show the same photo.</p>
+                <div class="spot-photo-ctrl">
+                  <span class="spot-shot-title">Shape</span>
+                  <div class="spot-shot-chips" id="spotShapeChips">
+                    <button type="button" class="spot-quick-chip active" data-spot-shape="rect">&#9645; Box</button>
+                    <button type="button" class="spot-quick-chip" data-spot-shape="circle">&#9679; Circle</button>
+                  </div>
+                </div>
                 <div class="spot-box-acts">
                   <button type="button" class="action-btn" id="spotSnap"
                     title="Fit this box to the photo window under it: edges, size and tilt">&#129522; Fit to window</button>
@@ -100407,6 +100415,8 @@ function fxWavUrl(kind) {
         if (src.a) c.a = src.a;
         if (src.r) c.r = normalizeSpotRot(src.r);
         if (src.z) c.z = src.z;
+        if (src.k && Array.isArray(src.k.c)) c.k = { c: src.k.c.slice(), t: src.k.t };
+        if (src.round) c.round = true;
         if (samePhoto) {
           c.s = src.s || (idx + 1);
         } else if (frameManual(f)) {
@@ -101060,9 +101070,10 @@ function fxWavUrl(kind) {
         if (key) {
           var gone = turned ? null : new Uint8Array(n);
           for (var i = 0, p = 0; i < d.length; i += 4, p++) {
-            if (turned) {
+            if (turned || sp.round) {
               var L = spotLocal(g, x0 + (p % rw) + 0.5, y0 + Math.floor(p / rw) + 0.5);
-              if (Math.abs(L.x) > g.w / 2 + 2 || Math.abs(L.y) > g.h / 2 + 2) continue;
+              if (turned && (Math.abs(L.x) > g.w / 2 + 2 || Math.abs(L.y) > g.h / 2 + 2)) continue;
+              if (sp.round && (L.x * L.x) / ((g.w / 2 + 2) * (g.w / 2 + 2)) + (L.y * L.y) / ((g.h / 2 + 2) * (g.h / 2 + 2)) > 1) continue;   // a round spot cuts only inside its circle
             }
             var kd = keyDist(d[i], d[i + 1], d[i + 2], key);
             if (kd <= key.t) { d[i + 3] = 0; if (gone) gone[p] = 1; continue; }
@@ -101076,9 +101087,10 @@ function fxWavUrl(kind) {
         var cls = new Uint8Array(n);
         var insideCnt = 0, transCnt = 0;
         for (var p0 = 0; p0 < n; p0++) {
-          if (turned) {
+          if (turned || sp.round) {
             var L0 = spotLocal(g, x0 + (p0 % rw) + 0.5, y0 + Math.floor(p0 / rw) + 0.5);
-            if (Math.abs(L0.x) > g.w / 2 + 2 || Math.abs(L0.y) > g.h / 2 + 2) continue;
+            if (turned && (Math.abs(L0.x) > g.w / 2 + 2 || Math.abs(L0.y) > g.h / 2 + 2)) continue;
+            if (sp.round && (L0.x * L0.x) / ((g.w / 2 + 2) * (g.w / 2 + 2)) + (L0.y * L0.y) / ((g.h / 2 + 2) * (g.h / 2 + 2)) > 1) continue;
           }
           insideCnt++;
           var k0 = p0 * 4, a0 = d[k0 + 3];
@@ -101163,7 +101175,7 @@ function fxWavUrl(kind) {
       }
       function spotsKey(f) {
         var sk = (f && Array.isArray(f.spots) ? f.spots : []).map(function (s) {
-          return [s.x, s.y, s.w, s.h].map(function (v) { return v.toFixed(4); }).join(',') + (s.a ? '@' + s.a : '') + (s.r ? 'r' + normalizeSpotRot(s.r) : '') + (s.z ? '^' + s.z : '') + (s.k && s.k.c ? 'k' + s.k.c.join('.') : '');
+          return [s.x, s.y, s.w, s.h].map(function (v) { return v.toFixed(4); }).join(',') + (s.a ? '@' + s.a : '') + (s.r ? 'r' + normalizeSpotRot(s.r) : '') + (s.z ? '^' + s.z : '') + (s.k && s.k.c ? 'k' + s.k.c.join('.') : '') + (s.round ? 'o' : '');
         }).join(';') + (f && f.key ? '#' + f.key.c.join('.') + ':' + f.key.t : '');
         if (f && Array.isArray(f.sections) && hasAnySplice(f.sections)) {
           var ak = f.sections.map(function (sec, idx) {
@@ -101320,7 +101332,8 @@ function fxWavUrl(kind) {
           var paint = function (c2, ox, oy) {
             c2.save(); c2.translate(ox + g.cx, oy + g.cy);
             if (g.a || rotDeg) c2.rotate(g.a + rotDeg * Math.PI / 180);
-            if (!mask && fast) { c2.beginPath(); c2.rect(-drawW / 2, -drawH / 2, drawW, drawH); c2.clip(); }
+            if (sp.round) { c2.beginPath(); c2.ellipse(0, 0, drawW / 2 + e, drawH / 2 + e, 0, 0, Math.PI * 2); c2.clip(); }   // a round spot: the photo is a circle
+            else if (!mask && fast) { c2.beginPath(); c2.rect(-drawW / 2, -drawH / 2, drawW, drawH); c2.clip(); }
             if (shot) {
               if (BOX_PROBE && BOX_PROBE.set.has(shot) && drawW > 0 && drawH > 0) {
                 if (!BOX_PROBE.aspect) BOX_PROBE.aspect = drawW / drawH;
@@ -102361,6 +102374,34 @@ function fxWavUrl(kind) {
         if (frameManual(f)) nsp.s = Math.min(MAX_SPOTS, Math.max.apply(null, f.spots.map(function (o) { return o.s || 0; })) + 1);   // numbered by hand: a new box is a new photo
         f.spots.push(nsp); spotEdit.sel = f.spots.length - 1; reconcileFrameSections(f); framesChanged({ layout: 'myframe', spotOnly: true });
       });
+      // A round photo spot (a round keychain, a badge): a circle that stays round when it is resized.
+      document.getElementById('spotAddCircle').addEventListener('click', function () {
+        var f = spotEdit && frameById(spotEdit.f); if (!f) return;
+        if (f.spots.length >= MAX_SPOTS) { showToast('Up to ' + MAX_SPOTS + ' photo spots.'); return; }
+        var dw = 0.3, dh = Math.min(0.9, dw * f.w / f.h);
+        var nsp = { x: 0.35, y: Math.max(0, Math.min(1 - dh, 0.4)), w: dw, h: dh, round: true };
+        if (frameManual(f)) nsp.s = Math.min(MAX_SPOTS, Math.max.apply(null, f.spots.map(function (o) { return o.s || 0; })) + 1);   // numbered by hand: a new circle is a new photo
+        f.spots.push(nsp); spotEdit.sel = f.spots.length - 1; reconcileFrameSections(f); framesChanged({ layout: 'myframe', spotOnly: true });
+        showToast('Added a round spot. Drag it onto a round window; resize it by the square corner.', 4000);
+      });
+      // Box / Circle for the selected spot (a circle is the largest round shape that fits its box, kept in the middle).
+      Array.prototype.forEach.call(document.querySelectorAll('#spotShapeChips [data-spot-shape]'), function (b) {
+        b.addEventListener('click', function () {
+          var f = spotEdit && frameById(spotEdit.f), s = f && f.spots[spotEdit.sel];
+          if (!s) { showToast('Tap a box first.'); return; }
+          if (b.getAttribute('data-spot-shape') === 'circle') {
+            var cx = s.x + s.w / 2, cy = s.y + s.h / 2, dPx = Math.min(s.w * f.w, s.h * f.h);
+            s.w = dPx / f.w; s.h = dPx / f.h; s.x = cx - s.w / 2; s.y = cy - s.h / 2; s.round = true;
+          } else delete s.round;
+          framesChanged({ layout: 'myframe', spotOnly: true });
+        });
+      });
+      function refreshSpotShapeUI() {
+        var f = spotEdit && frameById(spotEdit.f), s = f && f.spots[spotEdit.sel];
+        Array.prototype.forEach.call(document.querySelectorAll('#spotShapeChips [data-spot-shape]'), function (b) {
+          b.classList.toggle('active', !!s && (b.getAttribute('data-spot-shape') === 'circle') === !!s.round);
+        });
+      }
       var spotDupSameBtn = document.getElementById('spotDupSame');
       if (spotDupSameBtn) {
         spotDupSameBtn.addEventListener('click', function () {
@@ -102385,7 +102426,15 @@ function fxWavUrl(kind) {
       document.getElementById('spotRedetect').addEventListener('click', function () {
         var f = spotEdit && frameById(spotEdit.f), img = f && assetImg(f.id); if (!img) return;
         var autoKey = null, s;
-        if (f.key && !f.spots.some(function (sp) { return sp.k; })) s = detectSpots(img, f.key);   // one picked colour; a frame with a colour per photo is found again below
+        if (f.key && !f.spots.some(function (sp) { return sp.k; })) {
+          s = detectSpots(img, f.key);   // one picked colour
+          // A frame saved before the colours were kept (one colour per photo): if the auto search finds the same main colour with
+          // more colours, take that, so it is repaired. A colour you picked yourself that is not the main one stays as picked.
+          try {
+            var au0 = detectSpotsAuto(img);
+            if (au0.key && au0.spots.some(function (sp) { return sp.k; }) && keyDist(au0.key.c[0], au0.key.c[1], au0.key.c[2], f.key) <= Math.max(30, f.key.t)) { s = au0.spots; autoKey = au0.key; }
+          } catch (e) { }
+        }
         else { var au = detectSpotsAuto(img); s = au.spots; autoKey = au.key; }
         if (!s.length) { showToast(f.key ? 'No areas of the picked colour found. Raise \u201cMatch\u201d, or pick the colour again.' : 'No white or see-through boxes found in this frame. Tap \u201cPick window colour\u201d, then tap a photo window.'); return; }
         f.spots = s; delete f.sections; spotEdit.sel = -1; spotEdit.sec = -1;
@@ -102533,6 +102582,7 @@ function fxWavUrl(kind) {
         var advDet = document.getElementById('spotAdvDetails');
         if (advDet && spotEdit && spotEdit.pick) advDet.open = true;
         try { refreshKeyUI(); } catch (e) { }
+        try { refreshSpotShapeUI(); } catch (e) { }
         try { refreshSpotSecUI(); } catch (e) { }
         var totalShots = f ? frameShotCount(f) : 0;
         var badge = document.getElementById('spotShotBadge');
@@ -104028,10 +104078,12 @@ function fxWavUrl(kind) {
             s.x = Math.max(-s.w / 2, Math.min(1 - s.w / 2, pt.x + fdrag.dx)); s.y = Math.max(-s.h / 2, Math.min(1 - s.h / 2, pt.y + fdrag.dy));
           } else if (!s.a) {
             s.w = Math.max(0.05, Math.min(1 - s.x, pt.x - s.x)); s.h = Math.max(0.03, Math.min(1 - s.y, pt.y - s.y));
+            if (s.round) { var dRound = Math.min(Math.max(s.w * f.w, s.h * f.h), (1 - s.x) * f.w, (1 - s.y) * f.h); s.w = dRound / f.w; s.h = dRound / f.h; }   // a circle stays round
           } else {
             var ga = s.a * Math.PI / 180, ca = Math.cos(ga), sa = Math.sin(ga);
             var vx = pt.x * f.w - fdrag.fx, vy = pt.y * f.h - fdrag.fy;
             var lw = Math.max(f.w * 0.05, vx * ca + vy * sa), lh = Math.max(f.h * 0.03, -vx * sa + vy * ca);
+            if (s.round) lw = lh = Math.max(lw, lh);
             setSpotPx(s, f, fdrag.fx + (lw / 2) * ca - (lh / 2) * sa, fdrag.fy + (lw / 2) * sa + (lh / 2) * ca, lw, lh);
           }
         }
@@ -104197,10 +104249,17 @@ function fxWavUrl(kind) {
             var shotNum = repMap ? repMap[i] + 1 : i + 1;
             var isDup = (shotFreq[shotNum] || 0) > 1;
             ctx.save(); ctx.translate(g.cx, g.cy); if (g.a) ctx.rotate(g.a);
-            ctx.fillStyle = on ? 'rgba(201,61,39,.18)' : 'rgba(255,255,255,.12)'; ctx.fillRect(x, y, w, h);
+            // the box, or its circle when the spot is round
+            var outline = function (stroke) {
+              if (s.round) { ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); if (stroke) ctx.stroke(); else ctx.fill(); }
+              else if (stroke) ctx.strokeRect(x, y, w, h);
+              else ctx.fillRect(x, y, w, h);
+            };
+            ctx.fillStyle = on ? 'rgba(201,61,39,.18)' : 'rgba(255,255,255,.12)'; outline(false);
             ctx.lineWidth = Math.max(2, u * 0.004); ctx.setLineDash([u * 0.012, u * 0.008]);
-            ctx.strokeStyle = on ? '#C93D27' : '#ffffff'; ctx.strokeRect(x, y, w, h);
-            ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineDashOffset = u * 0.01; ctx.strokeRect(x, y, w, h); ctx.lineDashOffset = 0;
+            ctx.strokeStyle = on ? '#C93D27' : '#ffffff'; outline(true);
+            ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineDashOffset = u * 0.01; outline(true); ctx.lineDashOffset = 0;
+            if (s.round && on) { ctx.save(); ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(201,61,39,.55)'; ctx.strokeRect(x, y, w, h); ctx.restore(); }   // the square its resize handle belongs to
             // TOP edge indicator: shows which edge is the top of the photo when rotated (or selected)
             if (sRot || on) {
               var bar = Math.max(4, Math.min(w, h) * 0.06);
@@ -104329,6 +104388,8 @@ function fxWavUrl(kind) {
               var sr = normalizeSpotRot(s.r); if (sr) q.r = sr;
               if (s.z) q.z = s.z;
               if (s.s >= 1) q.s = s.s;
+              if (s.k && Array.isArray(s.k.c) && s.k.c.length === 3) q.k = { c: s.k.c.slice(), t: s.k.t };   // a window of its own colour (one colour per photo): without this the colours are lost on the first save
+              if (s.round) q.round = true;
               return q;
             })
           };
@@ -104386,6 +104447,7 @@ function fxWavUrl(kind) {
           var sn = Math.round(num(p.s, 0, MAX_SPOTS, 0)); if (sn >= 1) o.s = sn;
           // a window of its own colour (one colour per photo): kept so it is cut out in that colour
           if (p.k && Array.isArray(p.k.c) && p.k.c.length === 3) o.k = { c: p.k.c.map(function (v) { return Math.round(num(v, 0, 255, 0)); }), t: Math.round(num(p.k.t, 4, 100, 26)) };
+          if (p.round === true) o.round = true;          // a round (circle) photo spot
           return o;
         });
         var sections = (Array.isArray(f.sections) && f.sections.length > 1) ? f.sections.slice(0, 20).map(function (sec, si) {

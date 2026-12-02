@@ -270,6 +270,56 @@ const alphaAt = (f, x, y) => f.data[(y * f.width + x) * 4 + 3];
   check('flat background: no colour key', !r.key);
 }
 
+// 8. Saving and loading frames (the local copy, the account sync): every spot keeps its own window colour (k), its round flag and its
+//    photo number. Losing k after the first save is what made the blue and red windows come back with their numbers in a photo session.
+//    Round (circle) spots, also added by hand with "+ Add circle", cut and clip to their circle only.
+const frameApi = (() => {
+  const grabFn = (name) => {
+    const i = src.findIndex((l) => l.startsWith('      function ' + name + '('));
+    if (i < 0) throw new Error('function ' + name + ' not found');
+    let j = i; while (src[j] !== '      }') j++;
+    return src.slice(i, j + 1).join('\n');
+  };
+  const stubs = 'var frameRepeat = function () { return 0; }, frameOverlayList = function () { return []; }, cleanFrameOverlays = function () { return undefined; }, okFrameAssetId = function () { return true; }, frameManualize = function () { }, frameManual = function () { return false; }, reconcileFrameSections = function () { };';
+  const names = ['normalizeSpotRot', 'spotPx', 'spotLocal', 'punchEnclosedLabels', 'punchOneSpotOnCanvas', 'serializeFramesList', 'sanitizeFrameObj', 'cloneFrameSpot'];
+  return new Function('MAX_SPOTS', code + '\n' + stubs + '\n' + names.map(grabFn).join('\n') + '\nreturn { serializeFramesList, sanitizeFrameObj, cloneFrameSpot, punchOneSpotOnCanvas };')(40);
+})();
+{
+  const green = [115, 212, 77], blue = [15, 184, 218];
+  const fr = { id: 'aTestFrame1234', w: 468, h: 699, key: { c: green, t: 26 }, savedAt: 1, spots: [
+    { x: 0.03, y: 0.03, w: 0.46, h: 0.27, s: 1, k: { c: green, t: 26 } },
+    { x: 0.57, y: 0.45, w: 0.37, h: 0.25, s: 2, k: { c: blue, t: 26 }, round: true },
+  ] };
+  const saved = JSON.parse(JSON.stringify(frameApi.serializeFramesList([fr])[0]));
+  check('save: a spot keeps its own window colour and its round flag', !!saved.spots[1].k && saved.spots[1].k.c.join() === blue.join() && saved.spots[1].k.t === 26 && saved.spots[1].round === true && saved.spots[0].k.c.join() === green.join() && !saved.spots[0].round, JSON.stringify(saved.spots));
+  const back = frameApi.sanitizeFrameObj(saved);
+  check('load: the colour, round flag and photo number are still there after a save and a load', !!back && back.spots[1].k.c.join() === blue.join() && back.spots[1].round === true && back.spots[1].s === 2 && back.spots[0].k.c.join() === green.join() && !back.spots[0].round, JSON.stringify(back && back.spots));
+  const cl = { id: fr.id, w: 468, h: 699, spots: fr.spots.map((s) => ({ ...s, k: s.k && { c: s.k.c.slice(), t: s.k.t } })) };
+  const c = frameApi.cloneFrameSpot(cl, 1, true, 40);
+  check('duplicate: a copy of a round spot is round and has the same colour', !!c && c.round === true && c.k.c.join() === blue.join() && c.k.c !== cl.spots[1].k.c);
+}
+{
+  // a round spot over a white window on a white sheet cuts only its circle (a box would cut the white corners too)
+  const box = { x: 50 / 300, y: 50 / 300, w: 200 / 300, h: 200 / 300 };
+  const fr = frame(300, 300, [255, 255, 255]), fb = frame(300, 300, [255, 255, 255]);
+  frameApi.punchOneSpotOnCanvas(ctxFor(fr), 300, 300, { ...box, round: true }, null);
+  frameApi.punchOneSpotOnCanvas(ctxFor(fb), 300, 300, { ...box }, null);
+  check('round spot: the white circle is cut, its box corners stay', alphaAt(fr, 150, 150) === 0 && alphaAt(fr, 60, 60) === 255 && alphaAt(fr, 240, 240) === 255, 'alpha centre/corners ' + [alphaAt(fr, 150, 150), alphaAt(fr, 60, 60), alphaAt(fr, 240, 240)].join(','));
+  check('box spot: the whole white box is cut (unchanged)', alphaAt(fb, 150, 150) === 0 && alphaAt(fb, 60, 60) === 0, 'alpha ' + [alphaAt(fb, 150, 150), alphaAt(fb, 60, 60)].join(','));
+  // a window colour: a round spot cuts that colour inside its circle only
+  const g = [115, 212, 77], fg = frame(300, 300, [39, 47, 66]);
+  fill(fg, 40, 40, 220, 220, g);
+  frameApi.punchOneSpotOnCanvas(ctxFor(fg), 300, 300, { ...box, round: true, k: { c: g, t: 26 } }, null);
+  check('round spot: its own window colour is cut inside the circle only', alphaAt(fg, 150, 150) === 0 && alphaAt(fg, 60, 60) === 255, 'alpha ' + [alphaAt(fg, 150, 150), alphaAt(fg, 60, 60)].join(','));
+}
+{
+  // the editor wiring (a page test, not a browser run): + Add circle, Box / Circle chips, circle outline, square-locked resize, circle clip
+  const page = src.join('\n');
+  const has = (s) => page.includes(s);
+  check('editor: + Add circle button, Box / Circle chips, circle outline, square resize and circle clip are in the page',
+    has('id="spotAddCircle"') && has('data-spot-shape="circle"') && has("getElementById('spotAddCircle')") && has('ctx.ellipse(0, 0, w / 2, h / 2') && has('if (s.round) { var dRound') && has('c2.ellipse(0, 0, drawW / 2 + e, drawH / 2 + e'));
+}
+
 for (const a of process.argv.slice(2)) {
   const m = a.match(/^(.*):([0-9]+):([0-9]+)$/), file = m[1], w = m[2], h = m[3];
   const img = { width: +w, height: +h, data: new Uint8ClampedArray(fs.readFileSync(file)) };

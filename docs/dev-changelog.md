@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-02 — Final review follows the photo-pause setting (Desktop 1.1.144, Android 1.2.57, iPad & iPhone 1.1.66)
+
+- **Why:** the final-photo review used the QR screen's Auto-return setting and had a 45-second minimum, so it could remain open much longer than the selected pause. Guests had to wait or press Print Photo to reach the result / QR screen.
+- **What (`protected/src/booth.src.html`):** the final review now continues to result / QR after Setup > Pause between photos; setting it to 0 proceeds right away. Touch, pointer movement, or a key restarts the interval while the guest is active. Auto-return still controls the QR / Done screen duration. The QR is held for printing only when Print first and automatic printing are both enabled.
+- **Checked:** controlled timer simulation from the source block: 3 seconds fired at 3,000 ms; 0 seconds fired immediately; a touch at 1,500 ms restarted the 3-second interval. Real-camera and QR-generation retest remains pending.
+
 ## 2026-12-02 — Full-camera live view with photo-box highlight, mirror booth rotated sizing/auto-brightness/countdown, tablet guest screen highlight, and Booth Wi-Fi Fix Firewall (Desktop 1.1.143, Android 1.2.56, iPad & iPhone 1.1.65, Print Helper 1.1.33)
 
 - **Whole-camera live view & photo-box highlight (Setup > Camera > "Show the whole camera picture", on by default):** `liveFullOn = true` (`#liveFullToggle` checked, saved as `liveFull` in `snapshotSetup` / `applySetup`). While shooting with it on, the stage takes the camera's full orientation-adjusted shape (`camViewAspect()`) and `placeGuide` highlights the active shot's template box with a crisp `2px solid rgba(255,255,255,.85)` outline and `rgba(0,0,0,.62)` outer dim mask (`.box-guide` on main stage, `.guide` on laptop `GUEST_HTML` and tablet `guest-bridge.mjs`; `"Photo area"` label hidden in full-screen `body.stage-full` / `body.ps` modes; `body.stage-full .shot-review { background: #000; }`). Hides during shot review, strip review, `sess.decorating`, `layoutEditorActive`, and resize preview (`body.in-review` / `body.edit-preview`). Shots are still stored whole (`grabFrameCanvas`) and cropped once to the layout box, so prints/GIFs do not change.

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.144', date: '2026-12-02' },
   { version: '1.1.143', date: '2026-12-02' },
   { version: '1.1.142', date: '2026-12-02' },
   { version: '1.1.141', date: '2026-12-02' },
@@ -386,6 +387,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-02', title: 'Desktop 1.1.144, Android 1.2.57, iPad & iPhone 1.1.66 & Website: Final photo and QR appear sooner', for: ['website', 'app', 'android', 'ipad'], app: '1.1.144', android: '1.2.57', ipad: '1.1.66',
+    items: [
+      '⏱️ After the last photo, the final review now continues to the finished photo and QR after the Pause between photos setting. Choose 0 seconds to continue right away. Touch the screen, move the pointer or press a key to keep reviewing, retaking or printing.',
+      '📲 The QR pop-up’s No wait setting still controls its own delay. If Print first is on and the booth is set to print automatically, the QR appears after printing finishes.'
+    ]
+  },
   {
     date: '2026-12-02', title: 'Desktop 1.1.143, Android 1.2.56, iPad & iPhone 1.1.65, Print Helper 1.1.33 & Website: Full camera live view with highlighted photo box, brighter dark-room preview, mirror booth fixes & Booth Wi-Fi Fix Firewall', for: ['website', 'app', 'android', 'ipad', 'helper'], app: '1.1.143', android: '1.2.56', ipad: '1.1.65', helper: '1.1.33',
     items: [

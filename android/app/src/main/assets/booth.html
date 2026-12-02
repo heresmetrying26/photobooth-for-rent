@@ -27404,6 +27404,7 @@
                 <option value="6">6s</option>
               </select>
             </div>
+            <p class="panel-hint" style="margin:2px 0 0;">After the last photo, the final preview continues to the result and QR after this pause if nobody interacts. Touches restart the timer.</p>
             <label class="toggle-row" style="margin-top:10px;"><input type="checkbox" id="reviewEachToggle" checked>
               Show each photo in the pause</label>
             <label class="toggle-row" id="allowRetakeRow" style="margin-top:6px; display:none;"><input type="checkbox"
@@ -47049,29 +47050,34 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               : '\u2713 Save Photo \u2192');
           updateFilmTrack();
           var tick = null;
-          // When Auto-return for next guest is enabled (unattended kiosk), auto-proceed if a guest walks away from Review.
-          // Resets on every touch/drag/key so guests actively framing or retaking are never rushed.
+          // Continue from final review after the configured photo pause when the guest is idle.
+          // Guest input restarts the timer so active framing or retaking is not interrupted.
           var reviewIdleTimer = null;
-          var reviewIdleSec = (typeof resultReviewSec === 'number' && resultReviewSec > 0) ? Math.max(45, resultReviewSec) : 0;
+          var reviewIdleSec = Math.max(0, Number(betweenSec) || 0);
+          var reviewLastMoveAt = 0;
           function bumpReviewIdle() {
-            if (!reviewIdleSec || !sess || !sess.reviewing) return;
+            if (!sess || !sess.reviewing) return;
             clearTimeout(reviewIdleTimer);
             reviewIdleTimer = setTimeout(function () {
               if (sess && sess.reviewing && sess.reviewEnd) sess.reviewEnd('done');
             }, reviewIdleSec * 1000);
           }
-          if (reviewIdleSec) {
-            document.addEventListener('pointerdown', bumpReviewIdle, true);
-            document.addEventListener('keydown', bumpReviewIdle, true);
+          function bumpReviewIdleOnMove() {
+            var now = Date.now();
+            if (now - reviewLastMoveAt < 500) return;
+            reviewLastMoveAt = now;
             bumpReviewIdle();
           }
+          document.addEventListener('pointerdown', bumpReviewIdle, true);
+          document.addEventListener('pointermove', bumpReviewIdleOnMove, { capture: true, passive: true });
+          document.addEventListener('keydown', bumpReviewIdle, true);
+          bumpReviewIdle();
           function finish(v) {
             clearInterval(tick);
             clearTimeout(reviewIdleTimer);
-            if (reviewIdleSec) {
-              document.removeEventListener('pointerdown', bumpReviewIdle, true);
-              document.removeEventListener('keydown', bumpReviewIdle, true);
-            }
+            document.removeEventListener('pointerdown', bumpReviewIdle, true);
+            document.removeEventListener('pointermove', bumpReviewIdleOnMove, true);
+            document.removeEventListener('keydown', bumpReviewIdle, true);
             rfClearPointers();
             document.body.classList.remove('stage-framing');
             var rfbEnd = document.getElementById('reviewFramingBar');
@@ -64864,7 +64870,7 @@ function renderTabletBridgeSetup(info) {
       var welcomeMsg = '';
       var saverDimMin = 0, saverOffMin = 0;   // Setup → Welcome screen → "Save power while waiting" (minutes; 0 = never)
       var reviewEach = true;     // show each photo during the pause between shots
-      var resultReviewSec = 0;     // 0 = finished photo stays until the next tap
+      var resultReviewSec = 0;     // 0 = QR / Done screen stays until the next tap
       var qrPopOn = false;         // Step 7: QR code in a pop-up, after the finished photo is shown on its own
       var hideQrOn = false;        // Step 7: no QR code at all for the guest (prints only); the photo is still saved
       var qrPopDelay = 3;          // seconds the photo is shown before the pop-up

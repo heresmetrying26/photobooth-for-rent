@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.142', date: '2026-12-02' },
   { version: '1.1.141', date: '2026-12-02' },
   { version: '1.1.140', date: '2026-12-02' },
   { version: '1.1.139', date: '2026-12-02' },
@@ -384,6 +385,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-02', title: 'Desktop 1.1.142, Android 1.2.55, iPad & iPhone 1.1.64 & Website: Window colours stay put after saving a template, and + Add circle in Edit photo spots', for: ['website', 'app', 'android', 'ipad'], app: '1.1.142', android: '1.2.55', ipad: '1.1.64',
+    items: [
+      '🎨 Templates with a different colour for each photo: the colours and photo numbers are now kept when the frame is saved. Before, opening Edit photo spots, or finishing a photo session, could bring the numbers back inside the windows. If a template you already uploaded shows numbers again, open Edit photo spots and tap Find spots again, or upload the template once more.',
+      '⭕ Edit photo spots (the normal booth): a new + Add circle button next to + Add spot, and Box or Circle choices for the selected spot. A circle spot stays round when you resize it, and photos are cut to a true circle in the strip.',
+      '⭕ Copying a photo spot now also copies its colour and round shape.'
+    ]
+  },
   {
     date: '2026-12-02', title: 'Desktop 1.1.141, Android 1.2.54, iPad & iPhone 1.1.63 & Website: Epson L3210 rich glossy colour, faster Android camera reconnect & design setup fixes', for: ['website', 'app', 'android', 'ipad'], app: '1.1.141', android: '1.2.54', ipad: '1.1.63',
     items: [

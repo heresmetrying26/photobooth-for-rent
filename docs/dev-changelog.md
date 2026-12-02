@@ -4,7 +4,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-02 — Window colours were lost on save (numbers came back) + "+ Add circle" in the main booth's "Edit photo spots" (unreleased)
+## 2026-12-02 — Window colours were lost on save (numbers came back) + "+ Add circle" in the main booth's "Edit photo spots" (Desktop 1.1.142, Android 1.2.55, iPad & iPhone 1.1.64)
 
 - **Bug (found by the client template, after Desktop 1.1.140):** a frame with a colour per photo looked right right after upload, but after the first save, sync or page reload (and so in a photo session) only the green windows were cut out; the blue and red windows came back with their numbers. Cause: `serializeFramesList` (writes frames to the local copy `pb_frames:*`, the account sync and the setup) wrote only `x, y, w, h, a, r, z, s` per spot, so the per-spot colour `k` was never saved. 1.1.140 had fixed the reader (`sanitizeFrameObj`) but not this writer. Reproduced with the released page and the client picture: 0 of 6 spots saved with `k`; after a reload the preview matched the client's screenshot.
 - **Fix:** `serializeFramesList` saves `k` and `round`; `sanitizeFrameObj` keeps `round`; `cloneFrameSpot` (Duplicate / Copy) copies both; `spotsKey` includes `round` so a cached cut is not reused.

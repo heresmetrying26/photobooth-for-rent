@@ -266,6 +266,48 @@ await test('composePmCanvas draws background full-bleed, custom PNG frame, and n
   assert.equal(bgFill.clip, null, 'Background fillRect must not be clipped to previous spot');
 });
 
+await test('Photoman round spot is a true circle; the Rounded Corners radius is still capped at half the box', () => {
+  const sb = makeCanvasSandbox();
+  const rr = [];
+  sb.roundRectPath = (c2, x, y, w, h, r) => { rr.push({ w, h, r }); c2.beginPath(); c2.rect(x, y, w, h); };
+  vm.runInContext(
+    extractBlock('function pbReleaseCanvas(cv) {', 'function pbReleaseMotionClips() {') + '\n' +
+    extractBlock('function pbShotsMatch(a, b) {', 'function pbCaptureDecorBase(') + '\n' +
+    extractBlock('function drawImageCover(', 'function drawPolaroid(') + '\n' +
+    extractBlock('var PM_PUNCH_CACHE =', 'function pmDrawFrameDecor(') + '\n' +
+    'function pmDrawFrameDecor() {}\n' +
+    extractBlock('function composePmCanvas(', 'function composeCanvas('),
+    sb
+  );
+  const tpl = {
+    id: 't2', w: 1200, h: 1800, bgColor: '#ffffff', bgPreset: 'none', bgElements: 'none', bgAccent: 'gold',
+    frameDecor: 'none', bgAssetId: '', overlayAssetId: '', punchWhite: false,
+    spots: [
+      { x: 0.1, y: 0.1, w: 0.3, h: 0.2, s: 1, a: 0, r: 0, radius: 90, round: true, borderW: 0 },   // 360 x 360 px: a circle
+      { x: 0.5, y: 0.1, w: 0.3, h: 0.2, s: 2, a: 0, r: 0, radius: 90, borderW: 0 },                // same box, Rounded Corners 90 px
+      { x: 0.1, y: 0.5, w: 0.1, h: 0.0667, s: 3, a: 0, r: 0, radius: 90, borderW: 0 }              // 120 x 120 px box: radius capped at 60
+    ],
+    stickers: [], texts: []
+  };
+  const cv = sb._createCanvas();
+  sb.composePmCanvas('pm:t2', cv, [{ width: 400, height: 300 }], { template: tpl, previewMaxSide: 840 });
+  const px = cv.width / 1200;
+  assert.equal(rr.length, 3, 'all three spots are drawn with a rounded outline');
+  assert.ok(Math.abs(rr[0].w - rr[0].h) < 1 && Math.abs(rr[0].r - rr[0].w / 2) < 0.01, 'round spot: radius is half the box, a circle');
+  assert.ok(Math.abs(rr[0].r - 180 * px) < 0.5, 'round spot is as big as its box (360 px of the template), not capped at the 90 px slider');
+  assert.ok(Math.abs(rr[1].r - 90 * px) < 0.5, 'a box with Rounded Corners 90 stays at 90 template px');
+  assert.ok(Math.abs(rr[2].r - rr[2].w / 2) < 0.01, 'a radius bigger than half the box is capped at half the box');
+});
+
+await test('Photoman has Circle controls: + Circle button, Box/Circle chips, round box, square-locked resize', () => {
+  assert.match(html, /id="pmAddCircleBtn"/);
+  assert.match(html, /id="pmSpShapeBtns"[\s\S]*?data-pm-shape="rect"[\s\S]*?data-pm-shape="circle"/);
+  assert.match(html, /bind\('pmAddCircleBtn',\s*'click'[\s\S]*?round: true/);
+  assert.match(html, /\.pm-box\.is-round\s*\{\s*border-radius:\s*50%/);
+  assert.match(html, /if \(sp\.round\) \{\s*\/\/ a circle stays a circle/);
+  assert.match(html, /if \(sp\.round\) \{ o\.round = true; o\.radius = 90; \}/);
+});
+
 await test('Photoman upload handlers preload images synchronously into addAsset', () => {
   assert.match(html, /bind\('pmBgFile',\s*'change'[\s\S]*?loadImageUrl\(dataUrl\)[\s\S]*?addAsset\(dataUrl,\s*null,\s*img\)/);
   assert.match(html, /async function pmImportOverlayFile[\s\S]*?loadImageUrl\(dataUrl\)[\s\S]*?addAsset\(dataUrl,\s*null,\s*img\)/);

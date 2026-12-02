@@ -5405,6 +5405,10 @@
       touch-action: none;
     }
 
+    .pm-box.is-round {
+      border-radius: 50%;
+    }
+
     .pm-box.kind-text {
       border-color: rgba(46, 166, 107, 0.7);
       min-width: 44px;
@@ -31954,6 +31958,7 @@
               <span>Add Elements</span>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 <button type="button" class="desk-btn" id="pmAddSpotBtn" style="padding:4px 9px;font-size:11.5px;">+ Spot</button>
+                <button type="button" class="desk-btn" id="pmAddCircleBtn" style="padding:4px 9px;font-size:11.5px;" title="Add a round photo spot (a round keychain, a badge)">+ Circle</button>
                 <button type="button" class="desk-btn" id="pmAddTextBtn" style="padding:4px 9px;font-size:11.5px;">+ Text</button>
                 <button type="button" class="desk-btn" id="pmAddStickerBtn" style="padding:4px 9px;font-size:11.5px;">+ Sticker</button>
                 <button type="button" class="desk-btn" id="pmLogoBtn" style="padding:4px 9px;font-size:11.5px;">+ Logo</button>
@@ -32000,6 +32005,12 @@
                     <option value="8">Photo #8</option>
                   </select>
                 </label>
+                <div class="pm-field"><span>Spot Shape</span>
+                  <div class="pm-ratio-chips" id="pmSpShapeBtns">
+                    <button type="button" class="pm-ratio-btn active" data-pm-shape="rect">&#9645; Box</button>
+                    <button type="button" class="pm-ratio-btn" data-pm-shape="circle">&#9679; Circle</button>
+                  </div>
+                </div>
                 <div class="pm-field"><span>Quick Aspect Shape</span>
                   <div class="pm-ratio-chips" id="pmSpRatios">
                     <button type="button" class="pm-ratio-btn" data-ratio="0.6667">2:3</button>
@@ -50268,7 +50279,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             var rotDeg = ((Math.round((Number(sp.r) || 0) / 90) * 90) % 360 + 360) % 360;
             var quarter = (rotDeg === 90 || rotDeg === 270);
             var drawW = quarter ? sh : sw, drawH = quarter ? sw : sh;
-            var rad = Math.min(sw / 2, sh / 2, Math.max(0, (Number(sp.radius) || 0) * pxScale));
+            // round = a circle (full corner radius); otherwise the "Rounded Corners" radius, never more than half the box
+            var rad = sp.round ? Math.min(sw / 2, sh / 2) : Math.min(sw / 2, sh / 2, Math.max(0, (Number(sp.radius) || 0) * pxScale));
             var si = (Number(sp.s) >= 1) ? (Number(sp.s) - 1) : i;
             var shot = list.length ? (list[si] || list[si % list.length] || list[0]) : null;
 
@@ -71608,11 +71620,14 @@ function renderTabletBridgeSetup(info) {
         var out = list.map(function (sp, i) {
           // rounded photo windows: the picture's corner radius, in template pixels, in the slider's steps of 2 (0-90)
           var rad = Math.max(0, Math.min(90, Math.round((radii[i] || 0) * tw / iw / 2) * 2));
-          return {
+          var o = {
             x: Number(sp.x) || 0, y: Number(sp.y) || 0,
             w: Math.max(0.04, Number(sp.w) || 0.2), h: Math.max(0.035, Number(sp.h) || 0.2),
             s: i + 1, a: Number(sp.a) || 0, r: 0, radius: rad, borderW: 0, borderColor: '#ffffff'
           };
+          // a round window: drawn as a true circle (round). radius 90 is only what an older app, which does not know "round", shows.
+          if (sp.round) { o.round = true; o.radius = 90; }
+          return o;
         });
         out.key = winKey;                                          // window colour found by itself (null = white / see-through)
         if (out.length >= 2 && typeof autoSectionFrame === 'function') {
@@ -71777,7 +71792,7 @@ function renderTabletBridgeSetup(info) {
         function addBox(kind, idx, rect, label, allowResize, rotDeg) {
           var box = document.createElement('div');
           var isSel = pmSel.kind === kind && pmSel.idx === idx;
-          box.className = 'pm-box kind-' + kind + (isSel ? ' sel' : '');
+          box.className = 'pm-box kind-' + kind + (isSel ? ' sel' : '') + (kind === 'spot' && rect && rect.round ? ' is-round' : '');
           box.dataset.kind = kind; box.dataset.idx = String(idx);
           box.style.left = (rect.x * 100).toFixed(3) + '%';
           box.style.top = (rect.y * 100).toFixed(3) + '%';
@@ -71963,8 +71978,11 @@ function renderTabletBridgeSetup(info) {
           document.querySelectorAll('#pmSpRotBtns [data-pm-rot]').forEach(function (rb) {
             rb.classList.toggle('active', Number(rb.dataset.pmRot) === curRot);
           });
-          document.getElementById('pmSpRadius').value = String(Number(sp.radius) || 0);
-          document.getElementById('pmSpRadiusVal').textContent = String(Number(sp.radius) || 0);
+          document.getElementById('pmSpRadius').value = String(sp.round ? 90 : (Number(sp.radius) || 0));
+          document.getElementById('pmSpRadiusVal').textContent = sp.round ? 'full (circle)' : String(Number(sp.radius) || 0);
+          document.querySelectorAll('#pmSpShapeBtns [data-pm-shape]').forEach(function (sb) {
+            sb.classList.toggle('active', (sb.dataset.pmShape === 'circle') === !!sp.round);
+          });
           document.getElementById('pmSpBorderW').value = String(Number(sp.borderW) || 0);
           document.getElementById('pmSpBorderVal').textContent = String(Number(sp.borderW) || 0);
           document.getElementById('pmSpBorderColor').value = sp.borderColor || '#ffffff';
@@ -72146,6 +72164,14 @@ function renderTabletBridgeSetup(info) {
               if (h.indexOf('s') >= 0) nh = Math.max(0.05, o.h + dy);
               if (h.indexOf('w') >= 0) { nw = Math.max(0.06, o.w - dx); nx = o.x + (o.w - nw); }
               if (h.indexOf('n') >= 0) { nh = Math.max(0.05, o.h - dy); ny = o.y + (o.h - nh); }
+              if (sp.round) {
+                // a circle stays a circle: one side in pixels, grown from the corner being dragged (the other axis stays centred)
+                var rbw = t.w || 1200, rbh = t.h || 1800;
+                var side = Math.min(1.3 * Math.min(rbw, rbh), Math.max(nw * rbw, nh * rbh, 0.06 * rbw));
+                nw = side / rbw; nh = side / rbh;
+                nx = (h.indexOf('w') >= 0) ? (o.x + o.w - nw) : (h.indexOf('e') >= 0) ? o.x : (o.x + (o.w - nw) / 2);
+                ny = (h.indexOf('n') >= 0) ? (o.y + o.h - nh) : (h.indexOf('s') >= 0) ? o.y : (o.y + (o.h - nh) / 2);
+              }
               sp.x = Number(nx.toFixed(4)); sp.y = Number(ny.toFixed(4));
               sp.w = Number(Math.min(1.3, nw).toFixed(4)); sp.h = Number(Math.min(1.3, nh).toFixed(4));
             }
@@ -72440,6 +72466,16 @@ function renderTabletBridgeSetup(info) {
           pmSelectLayer('spot', t.spots.length - 1);
           pmSaveAll(); pmRefreshAllUi();
         });
+        // A round photo spot (a round keychain, a badge): a square box, drawn as a circle. Click the box and drag a corner to size it.
+        bind('pmAddCircleBtn', 'click', function () {
+          var t = pmActive(), nextS = t.spots.length + 1;
+          var baseW = t.w || 1200, baseH = t.h || 1800;
+          var sidePx = Math.min(baseW, baseH) * 0.34, off = (t.spots.length % 4) * 0.04;
+          var cw = sidePx / baseW, ch = sidePx / baseH;
+          t.spots.push({ x: Number(Math.min(1 - cw, 0.14 + off).toFixed(4)), y: Number(Math.min(1 - ch, 0.14 + off).toFixed(4)), w: Number(cw.toFixed(4)), h: Number(ch.toFixed(4)), s: Math.min(8, nextS), a: 0, radius: 90, round: true, borderW: 0, borderColor: '#ffffff' });
+          pmSelectLayer('spot', t.spots.length - 1);
+          pmSaveAll(); pmRefreshAllUi();
+        });
         bind('pmAddTextBtn', 'click', function () {
           var t = pmActive();
           t.texts.push({ id: 't' + Date.now(), text: 'Text Layer', x: 0.5, y: 0.86, font: "'Playfair Display', serif", size: Math.max(44, Math.round((t.w || 1200) * 0.055)), color: '#1C1A1E', bold: true, italic: false, align: 'center', shadow: false, bgColor: '', rot: 0, strokeW: 0, strokeColor: '#ffffff' });
@@ -72497,6 +72533,7 @@ function renderTabletBridgeSetup(info) {
           rb.addEventListener('click', function () {
             var t = pmActive(), sp = t.spots[pmSel.idx]; if (!sp) return;
             var r = Number(rb.dataset.ratio) || 1, cx = sp.x + sp.w / 2, cy = sp.y + sp.h / 2;
+            if (sp.round && Math.abs(r - 1) > 0.01) { delete sp.round; sp.radius = 0; }   // a taller / wider shape is a box again; 1:1 stays a circle
             var baseW = t.w || 1200, baseH = t.h || 1800;
             var pxW = sp.w * baseW, pxH = pxW / r;
             var nh = Math.max(0.06, Math.min(0.95, pxH / baseH));
@@ -72504,6 +72541,23 @@ function renderTabletBridgeSetup(info) {
             sp.w = Number(nw.toFixed(4)); sp.h = Number(nh.toFixed(4));
             sp.x = Number(Math.max(0, Math.min(1 - sp.w, cx - sp.w / 2)).toFixed(4));
             sp.y = Number(Math.max(0, Math.min(1 - sp.h, cy - sp.h / 2)).toFixed(4));
+            pmSaveAll(); pmRefreshAllUi();
+          });
+        });
+        // Box / Circle: Circle makes the spot square (its smaller side, around the same centre) and draws it round.
+        document.querySelectorAll('#pmSpShapeBtns [data-pm-shape]').forEach(function (sb) {
+          sb.addEventListener('click', function () {
+            var t = pmActive(), sp = t.spots[pmSel.idx]; if (!sp) return;
+            if (sb.dataset.pmShape === 'circle') {
+              var baseW = t.w || 1200, baseH = t.h || 1800, cx = sp.x + sp.w / 2, cy = sp.y + sp.h / 2;
+              var sidePx = Math.max(24, Math.min(sp.w * baseW, sp.h * baseH));
+              sp.w = Number((sidePx / baseW).toFixed(4)); sp.h = Number((sidePx / baseH).toFixed(4));
+              sp.x = Number((cx - sp.w / 2).toFixed(4)); sp.y = Number((cy - sp.h / 2).toFixed(4));
+              sp.round = true; sp.radius = 90;
+            } else {
+              delete sp.round;
+              sp.radius = 0;
+            }
             pmSaveAll(); pmRefreshAllUi();
           });
         });
@@ -72529,6 +72583,11 @@ function renderTabletBridgeSetup(info) {
         bind('pmSpRadius', 'input', function () {
           var t = pmActive(), sp = t.spots[pmSel.idx]; if (!sp) return;
           sp.radius = Number(this.value) || 0;
+          if (sp.round) {          // moving the corner slider is choosing a box with rounded corners again
+            delete sp.round;
+            document.querySelectorAll('#pmSpShapeBtns [data-pm-shape]').forEach(function (sb) { sb.classList.toggle('active', sb.dataset.pmShape === 'rect'); });
+            pmSyncOverlayBoxes(t);
+          }
           document.getElementById('pmSpRadiusVal').textContent = String(sp.radius);
           pmSaveAll({ debounce: true }); pmScheduleStage(true);
         });
@@ -100532,6 +100591,25 @@ function fxWavUrl(kind) {
           if (bw < w * 0.048 || bh < h * 0.035 || bw * bh < n * 0.004) continue;   // text, specks (still catches 4-shot mini strips)
           var smallSpot = (bw < w * 0.08 || bw * bh < n * 0.008);
           if (smallSpot && cnt / (bw * bh) < 0.80) continue;   // tiny shapes must be crisp rectangles, not text blobs
+          // A round window (a keychain, a badge): keep the WHOLE circle as the photo box and mark it round. A circle fills
+          // about 78% of its box, so the "trim thin tails" step below would shave its curve into a smaller, uneven box and
+          // leave slivers of background at its edges. It counts as a circle when it is close to square and almost the same
+          // shape as the ellipse in its box (a window with squarer, rounded corners fills more of the box and fails this).
+          if (cnt > 200 && Math.abs(bw - bh) <= 0.06 * Math.max(bw, bh)) {
+            var rFill = cnt / (bw * bh);
+            if (rFill > 0.72 && rFill < 0.84) {
+              var rEa = bw / 2, rEb = bh / 2, rCx = minX + rEa, rCy = minY + rEb, rIn = 0;
+              for (var rI = 0; rI < tail; rI++) {
+                var rP = q[rI], rPx = rP % w, rUx = (rPx + 0.5 - rCx) / rEa, rUy = ((rP - rPx) / w + 0.5 - rCy) / rEb;
+                if (rUx * rUx + rUy * rUy <= 1) rIn++;
+              }
+              if (rIn / (cnt + Math.PI * rEa * rEb - rIn) >= 0.94) {
+                var rD = (bw + bh) / 2;                         // a circle: the same width and height in pixels
+                spots.push({ x: (rCx - rD / 2) / w, y: (rCy - rD / 2) / h, w: rD / w, h: rD / h, _exact: true, round: true });
+                continue;
+              }
+            }
+          }
           // A tilted photo window: the smallest turned box around it.
           var tb = null;
           if (cnt > 60 && cnt / (bw * bh) < 0.97) {             // a straight box fills its outline: skip
@@ -100648,7 +100726,12 @@ function fxWavUrl(kind) {
             if (sp.a) return true;                               // a turned box: its straight outline is no test
             var x0 = Math.max(0, Math.floor(sp.x * w)), x1 = Math.min(w, Math.ceil((sp.x + sp.w) * w));
             var y0 = Math.max(0, Math.floor(sp.y * h)), y1 = Math.min(h, Math.ceil((sp.y + sp.h) * h)), t = 0, k = 0;
-            for (var yy = y0; yy < y1; yy++) for (var xx = x0; xx < x1; xx++) { var i = (yy * w + xx) * 4; t++; if (slotPixel(d[i], d[i + 1], d[i + 2], d[i + 3], key)) k++; }
+            // a round window: only the pixels inside its circle count (its box corners are meant to be the design)
+            var rcx = (sp.x + sp.w / 2) * w, rcy = (sp.y + sp.h / 2) * h, rra = Math.max(1, sp.w * w / 2), rrb = Math.max(1, sp.h * h / 2);
+            for (var yy = y0; yy < y1; yy++) for (var xx = x0; xx < x1; xx++) {
+              if (sp.round) { var rux = (xx + 0.5 - rcx) / rra, ruy = (yy + 0.5 - rcy) / rrb; if (rux * rux + ruy * ruy > 1) continue; }
+              var i = (yy * w + xx) * 4; t++; if (slotPixel(d[i], d[i + 1], d[i + 2], d[i + 3], key)) k++;
+            }
             return t > 0 && k / t >= 0.85;
           });
         } catch (e) { return spots; }
@@ -100671,7 +100754,7 @@ function fxWavUrl(kind) {
             return slotPixel(d[i], d[i + 1], d[i + 2], d[i + 3], key);
           };
           spots.forEach(function (sp, si) {
-            if (sp.a) return;                                    // a turned box: its corners are not on the straight box
+            if (sp.a || sp.round) return;                        // a turned box: its corners are not on the straight box; a circle has no corners to measure
             var x0 = Math.round(sp.x * w), y0 = Math.round(sp.y * h), x1 = Math.round((sp.x + sp.w) * w) - 1, y1 = Math.round((sp.y + sp.h) * h) - 1;
             var lim = Math.floor(Math.min(x1 - x0, y1 - y0) / 2), best = Infinity;
             [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]].forEach(function (cn) {
@@ -100727,7 +100810,7 @@ function fxWavUrl(kind) {
             return t ? n / t : 0;
           };
           return spots.map(function (sp) {
-            if (sp._exact) { var o = { x: sp.x, y: sp.y, w: sp.w, h: sp.h }; if (sp.a) o.a = sp.a; return o; }
+            if (sp._exact) { var o = { x: sp.x, y: sp.y, w: sp.w, h: sp.h }; if (sp.a) o.a = sp.a; if (sp.round) o.round = true; return o; }
             var x0 = Math.round(sp.x * W), y0 = Math.round(sp.y * H), x1 = Math.round((sp.x + sp.w) * W) - 1, y1 = Math.round((sp.y + sp.h) * H) - 1;
             var lim = Math.ceil(Math.max(W, H) * 0.02);
             for (var k = 0; k < lim && y0 > 0 && share(true, y0 - 1, x0, x1) > 0.6; k++) y0--;

@@ -145,6 +145,47 @@ const fmt = (spots) => spots.map((s) => [s.x, s.y, s.w, s.h].map((v) => v.toFixe
   check('corner radius: outlined grey windows on white paper read about 36 px', !!r.key && radii.length === 2 && radii.every((v) => near(v, 36, 9)), JSON.stringify(radii));
 }
 
+// 6. Round windows (round keychain, badge): the whole circle is the photo box and is marked round; rounded squares and ovals are not
+{
+  const W = 1200, H = 1800, win = [255, 255, 255];
+  const f = frame(W, H, [240, 160, 180]);
+  roundBox(f, 70, 70, 480, 520, 0, win, 0, 0);              // an ordinary strip window
+  blob(f, 900, 420, 180, win);                              // a 360 px circle (a keychain)
+  roundBox(f, 700, 1000, 400, 300, 0, win, 0, 0);           // a rectangle keychain
+  const spots = api.detectSpots(f), radii = api.measureCornerRadii(f, spots, null);
+  const byY = spots.map((s, i) => ({ s, r: radii[i] })).sort((a, b) => a.s.y - b.s.y || a.s.x - b.s.x);
+  check('circle: strip, circle and rectangle all found', byY.length === 3, fmt(spots));
+  const circ = byY.find((o) => o.s.round);
+  check('circle: exactly one window is marked round', byY.filter((o) => o.s.round).length === 1);
+  if (circ) {
+    check('circle: the box is the whole circle (360 px, not trimmed)', near(circ.s.w * W, 360, 5) && near(circ.s.h * H, 360, 5), (circ.s.w * W).toFixed(1) + ' x ' + (circ.s.h * H).toFixed(1));
+    check('circle: centred on the circle', near((circ.s.x + circ.s.w / 2) * W, 900, 4) && near((circ.s.y + circ.s.h / 2) * H, 420, 4), ((circ.s.x + circ.s.w / 2) * W).toFixed(1) + ',' + ((circ.s.y + circ.s.h / 2) * H).toFixed(1));
+    check('circle: no corner radius is measured for it', circ.r === 0, String(circ.r));
+  }
+  check('circle: rectangles stay square boxes (not marked round)', byY.filter((o) => !o.s.round).length === 2);
+}
+{
+  // a window with big rounded corners, and an oval, are not circles
+  const f = frame(1200, 1800, [240, 160, 180]);
+  roundBox(f, 100, 100, 400, 400, 110, [255, 255, 255], 0, 0);          // rounded square, radius 27% of the side
+  for (let yy = 700; yy < 1100; yy++) for (let xx = 600; xx < 1100; xx++) {                      // an oval, 500 x 400
+    if (((xx - 850) / 250) ** 2 + ((yy - 900) / 200) ** 2 <= 1) put(f, xx, yy, [255, 255, 255]);
+  }
+  const spots = api.detectSpots(f);
+  check('circle: rounded square and oval are found but not marked round', spots.length === 2 && spots.every((s) => !s.round), fmt(spots) + ' round=' + spots.map((s) => !!s.round));
+}
+{
+  // round windows in a flat window colour (red on yellow) are found by colour too, and still marked round
+  const f = frame(800, 1200, [250, 220, 40]), red = [220, 30, 30];
+  roundBox(f, 40, 40, 340, 400, 0, red, 0, 0);
+  roundBox(f, 420, 40, 340, 400, 0, red, 0, 0);
+  blob(f, 400, 800, 170, red);
+  const r = api.detectSpotsAuto(f);
+  check('circle: red circle among red boxes is found by colour', !!r.key && r.spots.length === 3, fmt(r.spots));
+  const c = r.spots.find((s) => s.round);
+  check('circle: the coloured circle is marked round with its full 340 px box', !!c && near(c.w * 800, 340, 5) && near(c.h * 1200, 340, 5), c ? (c.w * 800).toFixed(1) + ' x ' + (c.h * 1200).toFixed(1) : 'none');
+}
+
 // 4. A plain background colour is never mistaken for a window
 {
   const f = frame(600, 900, [230, 60, 60]);

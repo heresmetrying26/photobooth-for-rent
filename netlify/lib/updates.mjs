@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.143', date: '2026-12-02' },
   { version: '1.1.142', date: '2026-12-02' },
   { version: '1.1.141', date: '2026-12-02' },
   { version: '1.1.140', date: '2026-12-02' },
@@ -254,7 +255,7 @@ export const APP = APP_RELEASES[0];
 export const WINDOWS_ONLY_APP_RELEASES = [
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
 ];
-export const HELPER = { version: '1.1.32', date: '2026-11-30' };
+export const HELPER = { version: '1.1.33', date: '2026-12-02' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
@@ -385,6 +386,16 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-02', title: 'Desktop 1.1.143, Android 1.2.56, iPad & iPhone 1.1.65, Print Helper 1.1.33 & Website: Full camera live view with highlighted photo box, brighter dark-room preview, mirror booth fixes & Booth Wi-Fi Fix Firewall', for: ['website', 'app', 'android', 'ipad', 'helper'], app: '1.1.143', android: '1.2.56', ipad: '1.1.65', helper: '1.1.33',
+    items: [
+      '📷 Full camera live view (on by default): while guests are posing, the screen now shows the whole camera picture and highlights the exact area that goes into the template photo box while dimming the edges — on the main booth, the laptop guest window, and the connected tablet guest screen. It changes shape from shot to shot when a template has different photo box sizes, and prints stay identical. Prefer the cropped live view? Turn off Show the whole camera picture in Setup → Camera.',
+      '🪞 Mirror booths & sideways cameras: when a camera is mounted vertically (rotated 90° or 270°), the live view now fills the screen properly across every shot instead of shrinking into a small square, and mirrored previews and saved photos stay upright.',
+      '⏱️ Full-screen countdown: the countdown now sits larger in the space above the live view instead of covering guests’ faces.',
+      '💡 Automatic live view brightness (on by default): dark venues, flash setups, and mirror booths are now brightened automatically in the live view while protecting bright areas from washing out. For Canon USB cameras, the laptop app and Print Helper also turn off exposure simulation during sessions for a brighter live picture and restore the camera setting when done. Saved and printed photos are never changed.',
+      '📶 Booth Wi-Fi on Windows: a new Fix Firewall button in Booth Wi-Fi setup checks and repairs Windows Firewall rules that can block guest phones from opening the QR gallery, and flags third-party antivirus firewalls if one is active.'
+    ]
+  },
   {
     date: '2026-12-02', title: 'Desktop 1.1.142, Android 1.2.55, iPad & iPhone 1.1.64 & Website: Window colours stay put after saving a template, and + Add circle in Edit photo spots', for: ['website', 'app', 'android', 'ipad'], app: '1.1.142', android: '1.2.55', ipad: '1.1.64',
     items: [

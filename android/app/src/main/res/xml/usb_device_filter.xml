@@ -13,13 +13,16 @@
     <!--
         Epson ink-tank photo & AIO printers (Seiko Epson Corp. Vendor ID 1208 / 0x04B8)
         Product IDs (decimal):
-          - Epson L8050: 2150 (0x0866)
-          - Epson L3210: 58993 (0xE671)
-          - Epson L3276: 17498 (0x445A)
+          - Epson L8050: 4913 (0x1331 real USB PID), 2150 (0x0866 legacy)
+          - Epson L3210: 4488 (0x1188 real USB PID), 58993 (0xE671 legacy)
+          - Epson L3276: 4552 (0x11C8 real USB PID), 17498 (0x445A legacy)
           - Epson L120 / L121: 94 (0x005E)
     -->
+    <usb-device vendor-id="1208" product-id="4913" />
     <usb-device vendor-id="1208" product-id="2150" />
+    <usb-device vendor-id="1208" product-id="4488" />
     <usb-device vendor-id="1208" product-id="58993" />
+    <usb-device vendor-id="1208" product-id="4552" />
     <usb-device vendor-id="1208" product-id="17498" />
     <usb-device vendor-id="1208" product-id="94" />
 

@@ -257,7 +257,7 @@ export const HELPER = { version: '1.1.32', date: '2026-11-30' };
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
 // after about 60 s, so on a slower connection the 18 MB file never finished ("unexpected end of stream").
 // GitHub has no such limit. (The copy in public/downloads is still kept for the /downloads page.)
-export const ANDROID = { version: ANDROID_VERSION, date: '2026-11-30', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
+export const ANDROID = { version: ANDROID_VERSION, date: '2026-12-02', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
 
 // The newest Rush ID Station tablet app (tag rushid-v<version> on GitHub, asset rush-id-station-android.apk). The Rush app asks
 // /api/updates and offers to download it when its own version is older. Found on GitHub when asked (cached 10 minutes), so a new
@@ -382,6 +382,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-02', title: 'Android 1.2.52 & Website: Epson L3210 Paper Type, Quality & Matte + Best Options', for: ['website', 'android'], android: '1.2.52',
+    items: [
+      '🖨️ Epson L3210 over USB on Android tablets: fixed an issue where some L3210 printers showed up as a generic photo printer with no Paper type, Quality, Colour or Matte + Best options under Printer options.',
+      '🖨️ After updating to Android 1.2.52, an already-saved Epson L3210 automatically unlocks Colour, Quality (including High 720 dpi and Best 1440×720 dpi matching Epson High), Paper type (including Matte and Glossy photo papers), and the one-tap Matte paper + Best quality button — no need to forget and reconnect the printer.',
+      '🖨️ Epson L3276 over USB is now recognised by its hardware USB code as well.'
+    ]
+  },
   {
     date: '2026-12-02', title: 'Desktop 1.1.139, Android 1.2.51, iPad & iPhone 1.1.61 & Website: Send diagnostics log to support & a clearer laptop update screen', for: ['website', 'app', 'android', 'ipad'], app: '1.1.139', android: '1.2.51', ipad: '1.1.61',
     items: [

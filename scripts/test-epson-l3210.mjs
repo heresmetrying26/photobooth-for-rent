@@ -154,8 +154,91 @@ test('Android Kotlin: EpsonL3210RasterJob geometry, LUTs, nozzle alignment, NetP
   assert.ok(/EpsonL3210RasterJob\.isBorderlessSize\(widthMm, heightMm\)/.test(pFhBody), 'printFromHelper enforces L3210 borderless paper sizes');
 
   assert.ok(/\.put\("l3210HiRes", epsonModelName == "L3210"\)/.test(bridgeKt), 'usbListInto flags l3210HiRes');
+  assert.ok(/0x1188 to "L3210"/.test(bridgeKt), 'EpsonLModels maps real Epson L3210 USB PID 0x1188');
+  assert.ok(/0x11C8 to "L3276"/.test(bridgeKt), 'EpsonLModels maps real Epson L3270/L3276 USB PID 0x11C8');
+  assert.ok(/Regex\("\(\?i\)\(\?:\^\|\[\^A-Za-z0-9\]\)L3210\(\?!\[0-9\]\)"\)\.containsMatchIn\(prod\) -> "L3210"/.test(bridgeKt), 'EpsonLModels matches L3210 by product name / IEEE-1284 fallback');
+  assert.ok(/vendor-id="1208" product-id="4488"/.test(read('android', 'app', 'src', 'main', 'res', 'xml', 'usb_device_filter.xml')), 'usb_device_filter includes real L3210 PID 4488 (0x1188)');
+  assert.ok(/\[0x1188,\s*'L3210'\]/.test(read('desktop', 'lib', 'escprusb.mjs')), 'desktop escprusb includes real L3210 PID 0x1188');
   assert.ok(/req\.optJSONObject\("options"\)/.test(helperKt), 'UsbCameraHelper forwards optional print options to printFromHelper');
   assert.ok(read('android', 'app', 'src', 'main', 'assets', 'booth.html') === read('protected', 'booth.html'), 'Android assets booth.html synced with protected/booth.html');
+});
+
+test('Web UI: real L3210 PID 4488 (0x1188), saved-printer auto-upgrade via wifiRelink, and Paper type / Quality options UI', () => {
+  const html = assemble().html;
+  const a = html.indexOf('const WIFI_OPTS_KEY'), b = html.indexOf('function wifiSave(p) {');
+  assert.ok(a > 0 && b > a, 'wifi options + relink block found');
+  const slice = html.slice(a, b);
+
+  // Build minimal DOM harness for wifiOptsUI
+  const mkEl = (id) => ({
+    id,
+    style: { display: '' },
+    textContent: '',
+    value: '',
+    dataset: {},
+    children: [],
+    appendChild(c) { this.children.push(c); },
+    classList: { _s: new Set(), toggle(k, v) { if (v) this._s.add(k); else this._s.delete(k); } }
+  });
+  const ids = ['wifiOptions', 'wifiOptColor', 'wifiOptColorLbl', 'wifiOptQuality', 'wifiOptQualityLbl', 'wifiOptMedia', 'wifiOptMediaLbl', 'wifiOptMatteHigh', 'wifiOptCanonMode', 'wifiOptCanonModeLbl', 'wifiOptUpdateHint'];
+  const els = Object.fromEntries(ids.map(id => [id, mkEl(id)]));
+  const fakeDoc = {
+    getElementById: (id) => els[id] || null,
+    createElement: (tag) => ({ tag, value: '', textContent: '' })
+  };
+
+  // Start with a stale saved L3210 printer from an older APK (PID 4488 missed 0xE671 -> saved as generic escpr with epsonL=false)
+  const staleL3210 = { ip: 'usb:/dev/bus/usb/001/002', name: 'Epson L3210 Series (USB)', usb: true, escpr: true, ipp: false, raw: false, epsonL: false, epsonModel: '', l3210HiRes: false, borderless: false, vid: 1208, pid: 4488, qualities: [], colorModes: [], mediaTypes: [] };
+  const mem = { pb_wifi_printer_by_size: JSON.stringify({ '4r': staleL3210 }) };
+  const store = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
+  const fakeWin = { __PBNet: { supportsL3210HiRes: () => true, supportsL8050HiRes: () => true }, __PB: { debugOpt: false } };
+
+  const api = new Function(
+    'window', 'document', 'localStorage', 'IOS_APP', 'printSize', 'paperFor', 'printerKey', 'printPrefs',
+    'stripTwoUp', 'sizedPhoto', 'l8050HiResAvailable', 'wifiNetAvailable', 'WIFI_PRINTER_KEY', 'wifiPrinter', 'wifiDefault',
+    slice + '; return { isEpsonL3210, wifiRelink, wifiOptsUI, getPrinter: () => wifiPrinter, setPrinter: (p) => { wifiPrinter = p; }, getSizeMap: () => wifiSizeMap };'
+  )(fakeWin, fakeDoc, store, false, '4r', () => ({ w: 101.6, h: 152.4 }), () => '4r', { borderless: true, thermalQuality: 'best' },
+    () => false, () => false, () => true, () => true, 'pb_wifi_printer', Object.assign({}, staleL3210), Object.assign({}, staleL3210));
+
+  assert.equal(api.isEpsonL3210({ usb: true, vid: 1208, pid: 4488, name: 'USB printer' }), true, 'real L3210 PID 4488 (0x1188) recognized in JS');
+
+  // 1) Before APK upgrade (epsonL=false): shows update hint instead of hiding the box silently
+  api.wifiOptsUI();
+  assert.equal(els.wifiOptions.style.display, '', 'options box visible with APK update hint on legacy APK');
+  assert.equal(els.wifiOptUpdateHint.style.display, '', 'update hint shown on legacy APK');
+  assert.match(els.wifiOptUpdateHint.textContent, /Update the photobooth4u Android app/, 'update hint guides operator');
+  assert.equal(els.wifiOptQuality.style.display, 'none', 'legacy APK does not show broken L3210 quality dropdown');
+
+  // 2) After APK upgrade (same USB path): wifiRelink upgrades stale saved L3210 to epsonL=true, l3210HiRes=true
+  const liveL3210 = { ip: 'usb:/dev/bus/usb/001/002', name: 'Epson L3210 (USB)', usb: true, escpr: true, ipp: false, raw: false, epsonL: true, epsonModel: 'L3210', l3210HiRes: true, borderless: true, vid: 1208, pid: 4488, needsPermission: false, noDriver: false };
+  api.wifiRelink({ printers: [liveL3210] });
+  const upgraded = api.getPrinter();
+  assert.equal(upgraded.epsonL, true, 'wifiRelink upgraded epsonL=true at same USB address');
+  assert.equal(upgraded.name, 'Epson L3210 (USB)', 'wifiRelink updated display name to canonical Epson L3210 (USB)');
+  assert.equal(upgraded.epsonModel, 'L3210', 'wifiRelink set epsonModel=L3210');
+  assert.equal(upgraded.l3210HiRes, true, 'wifiRelink set l3210HiRes=true');
+  assert.equal(upgraded.borderless, true, 'wifiRelink set borderless=true');
+  assert.equal(api.getSizeMap()['4r'].epsonL, true, 'saved size map also upgraded');
+  assert.equal(api.getSizeMap()['4r'].name, 'Epson L3210 (USB)', 'saved size map name updated');
+
+  // 3) wifiOptsUI now exposes Colour, Quality (4 choices), Paper type (5 choices including Matte), and Matte + Best one-tap
+  api.wifiOptsUI();
+  assert.equal(els.wifiOptions.style.display, '', 'options box visible after upgrade');
+  assert.equal(els.wifiOptUpdateHint.style.display, 'none', 'update hint hidden once epsonL is active');
+  assert.equal(els.wifiOptColor.style.display, '', 'Colour dropdown shown');
+  assert.equal(els.wifiOptQuality.style.display, '', 'Quality dropdown shown');
+  assert.deepEqual(els.wifiOptQuality.children.map(o => o.value), ['high720', 'rbest', 'normal', 'draft'], 'all 4 L3210 quality choices listed');
+  assert.equal(els.wifiOptMedia.style.display, '', 'Paper type dropdown shown');
+  assert.deepEqual(els.wifiOptMedia.children.map(o => o.value), ['photo', 'photopg', 'photosg', 'matte', 'plain'], 'all 5 L3210 paper types listed');
+  assert.equal(els.wifiOptMatteHigh.style.display, '', 'Matte + Best one-tap button shown');
+  assert.equal(els.wifiOptMatteHigh.dataset.q, 'rbest', 'Matte + Best picks 1440x720 Best');
+
+  // 4) Replugged at a new USB bus path after rename ("Epson L3210 Series (USB)" -> "Epson L3210 (USB)") without vid/pid
+  const staleNoPid = { ip: 'usb:/dev/bus/usb/001/002', name: 'Epson L3210 Series (USB)', usb: true, escpr: true, epsonL: false, vid: 0, pid: 0 };
+  api.setPrinter(staleNoPid);
+  api.wifiRelink({ printers: [Object.assign({}, liveL3210, { ip: 'usb:/dev/bus/usb/001/009' })] });
+  assert.equal(api.getPrinter().ip, 'usb:/dev/bus/usb/001/009', 'relinks across USB bus path change & display rename');
+  assert.equal(api.getPrinter().epsonL, true, 'upgrades epsonL after bus path change');
 });
 
 test('Python cross-check: all L3210 hybrid borderless and bordered weave schedules cover 100% of rows', () => {

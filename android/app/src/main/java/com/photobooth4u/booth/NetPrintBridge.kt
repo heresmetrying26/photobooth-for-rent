@@ -375,8 +375,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 else "NO — only legacy USB interface; use Wi-Fi / Wi-Fi Direct or Android print screen"
             ).append("\n")
             if (!devId.isNullOrBlank()) append("IEEE-1284 ID: ").append(devId.take(300)).append("\n")
-            val model = try { EpsonLModels.match(d) } catch (_: Exception) { null }
-            if (d.vendorId == EpsonLModels.VENDOR_ID) append("Recognised as: ").append(if (model != null) "Epson $model (hardcoded L-series path)" else "generic Epson ESC/P-R path (NOT the hardcoded L8050 path)").append("\n")
+            val model = try { EpsonLModels.match(d, devId) } catch (_: Exception) { null }
+            if (d.vendorId == EpsonLModels.VENDOR_ID) append("Recognised as: ").append(if (model != null) "Epson $model (hardcoded L-series path)" else "generic Epson ESC/P-R path (NOT a hardcoded L-series path)").append("\n")
             val ri = usbRawIface(d)
             if (ri != null) {
                 append("Print interface: #").append(ri.id).append(" endpoints: ").append((0 until ri.endpointCount).joinToString(", ") { k ->
@@ -1561,37 +1561,46 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     //
     //  Model    PID (hex)  PID (dec)  Notes
     //  ───────────────────────────────────────────────────────────────────────
-    //  L8050    0x0866     2150       6-ink photo printer, ESC/P-R, borderless
-    //  L8050    0x1331     4913       same model, newer USB PID (client USB report)
-    //  L3210    0xE671     58993      4-ink all-in-one, ESC/P-R
-    //  L3276    0x445A     17498      4-ink Wi-Fi AIO (L3270-family USB PID)
+    //  L8050    0x1331     4913       6-ink photo printer, real USB PID (client USB report: "EPSON / L8050 Series")
+    //  L8050    0x0866     2150       legacy INF USBPRINT suffix kept for compatibility
+    //  L3210    0x1188     4488       4-ink AIO, real USB PID ("EPSON / L3210 Series")
+    //  L3210    0xE671     58993      legacy INF USBPRINT suffix kept for compatibility
+    //  L3276    0x11C8     4552       4-ink Wi-Fi AIO, real L3270/L3276 USB PID
+    //  L3276    0x445A     17498      legacy INF USBPRINT suffix kept for compatibility
     //
-    // These are the exact PIDs from the Windows INF files installed on the
-    // operator's laptop (e1wf1b0e.inf for L8050, e_wf1yxe.inf for L3210/L3276).
+    // Real USB hardware PIDs plus a strict model-name fallback (L8050 / L3210 / L3276)
+    // so regional PID variants of these exact models still use their native print engines.
     object EpsonLModels {
         const val VENDOR_ID = 0x04B8
 
-        // Map of INF-verified USB Product ID → friendly model name (do NOT add unverified PIDs here)
         val MODELS: Map<Int, String> = mapOf(
             0x0866 to "L8050",
             0x1331 to "L8050",  // seen on a client tablet: VID=04b8 PID=1331 "EPSON / L8050 Series" (CMD:ESCPR7,END4)
-            0xE671 to "L3210",
-            0x445A to "L3276"   // L3270-series PID; L3276 is the Wi-Fi variant
+            0x1188 to "L3210",  // real USB hardware PID for Epson EcoTank L3210 Series (04b8:1188)
+            0xE671 to "L3210",  // legacy INF USBPRINT suffix kept for compatibility
+            0x11C8 to "L3276",  // real USB hardware PID for Epson EcoTank L3270/L3276 Series (04b8:11c8)
+            0x445A to "L3276"   // legacy INF USBPRINT suffix kept for compatibility
         )
 
-        fun match(d: UsbDevice): String? {
+        fun match(d: UsbDevice, extraInfo: String? = null): String? {
             if (d.vendorId != VENDOR_ID) return null
             MODELS[d.productId]?.let { return it }
             // Other ESC/P-R models (L805, L3250, L210…) intentionally go through usbIsEscpr -> printEscpr(epsonBorderless=true).
-            val prod = try { d.productName ?: "" } catch (_: Exception) { "" }
-            return if (Regex("(?i)(?:^|[^A-Za-z0-9])L8050(?![0-9])").containsMatchIn(prod)) "L8050" else null
+            val rawProd = try { d.productName ?: "" } catch (_: Exception) { "" }
+            val prod = if (extraInfo.isNullOrEmpty()) rawProd else "$rawProd $extraInfo"
+            return when {
+                Regex("(?i)(?:^|[^A-Za-z0-9])L8050(?![0-9])").containsMatchIn(prod) -> "L8050"
+                Regex("(?i)(?:^|[^A-Za-z0-9])L3210(?![0-9])").containsMatchIn(prod) -> "L3210"
+                Regex("(?i)(?:^|[^A-Za-z0-9])L3276(?![0-9])").containsMatchIn(prod) -> "L3276"
+                else -> null
+            }
         }
 
         /** True when this is one of the three hardcoded Epson photo/AIO printers. */
-        fun isKnown(d: UsbDevice): Boolean = match(d) != null
+        fun isKnown(d: UsbDevice, extraInfo: String? = null): Boolean = match(d, extraInfo) != null
 
         /** True for models that support borderless photo printing (L8050, L3210, L3276). */
-        fun isBorderless(d: UsbDevice): Boolean = isKnown(d)
+        fun isBorderless(d: UsbDevice, extraInfo: String? = null): Boolean = isKnown(d, extraInfo)
     }
     // ─────────────────────────────────────────────────────────────────────────
 
@@ -2197,12 +2206,17 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 ) {
                     probedModel = fetchWebModel(netEntry ?: Entry(id))
                 }
-                val isL8050 = (usbDev != null && (EpsonLModels.match(usbDev) == "L8050" || isL8050Name(usbName(usbDev)))) ||
+                val isL8050 = (usbDev != null && (EpsonLModels.match(usbDev, usbIds[usbDev.deviceName]) == "L8050" || isL8050Name(usbName(usbDev)))) ||
                     optJson.optString("epsonModel", "").equals("L8050", ignoreCase = true) ||
                     isL8050Name(optJson.optString("printerName", "")) ||
                     isL8050Name(probedModel) ||
                     (netEntry != null && isL8050Name(netEntry.model + " " + netEntry.name))
                 val l8050Cfg = if (isL8050) l8050EscprConfig(optJson, borderless, adj, widthMm, heightMm) else null
+                val isL3210Usb = !net && usbDev != null && EpsonLModels.match(usbDev, usbIds[usbDev.deviceName]) == "L3210"
+                val l3210Cfg = if (isL3210Usb) l3210RasterConfig(optJson, borderless, adj, widthMm, heightMm) else null
+                val l3210EscprCfg = if (isL3210Usb && l3210Cfg == null) {
+                    epsonL360EscprConfig("L3210", optJson, borderless, optJson.optString("media", "") != "plain", adj, widthMm, heightMm)
+                } else null
                 val useLpdFirst = net && (optJson.optBoolean("lpd", false) || (netEntry != null && netEntry.rawPort == 0 && netEntry.lpdPort > 0))
                 val arr = JSONArray(pagesJson)
                 for (c in 0 until copies.coerceIn(1, 20)) {
@@ -2232,6 +2246,10 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                                 } else {
                                     usbSendEscprStream(usbFind(id), id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l8050Cfg, writeChunk) }
                                 }
+                            } else if (l3210Cfg != null) {
+                                usbSendEscprStream(usbFind(id), id) { writeChunk -> EpsonL3210RasterJob.stream(bmp, widthMm, heightMm, l3210Cfg, writeChunk) }
+                            } else if (l3210EscprCfg != null) {
+                                usbSendEscprStream(usbFind(id), id) { writeChunk -> EscprJob.streamWithConfig(bmp, widthMm, heightMm, l3210EscprCfg, writeChunk) }
                             } else {
                                 val data = EscprJob.build(bmp, widthMm, heightMm, false, borderless = borderless, photoMedia = borderless, adj = adj, epsonBorderless = true)
                                 if (net) {
@@ -2311,7 +2329,11 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             try {
                 val d = usbFind(id)
                 usbEnsure(d)
-                val model = EpsonLModels.match(d)
+                val devId = usbIds[d.deviceName]
+                    ?: if (EpsonLModels.match(d) == null) {
+                        (try { usbDeviceId(d) } catch (_: Exception) { null })?.also { usbIds[d.deviceName] = it }
+                    } else null
+                val model = EpsonLModels.match(d, devId)
                     ?: throw IllegalStateException(
                         "This printer (VID=%04x PID=%04x) is not one of the hardcoded Epson L-series models."
                             .format(d.vendorId, d.productId))
@@ -2319,7 +2341,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
 
                 val optJson = try { JSONObject(optionsJson) } catch (_: Exception) { JSONObject() }
                 val colour  = optJson.optString("color", "color") != "mono"
-                val borderless = (optJson.optBoolean("borderless", false) || optJson.optBoolean("bl", false)) && EpsonLModels.isBorderless(d)
+                val borderless = (optJson.optBoolean("borderless", false) || optJson.optBoolean("bl", false)) && EpsonLModels.isBorderless(d, devId)
                 val photoMedia = optJson.optString("media", "") == "photo" || borderless
                 val adj = PrintColorAdj.from(optJson)
                 val l8050Cfg = if (model == "L8050") l8050EscprConfig(optJson, borderless, adj, widthMm, heightMm) else null
@@ -2335,7 +2357,12 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
 
                 val copyCount = copies.coerceIn(1, 20)
                 val arr = JSONArray(pagesJson)
-                val jobTag = "$model ${Math.round(widthMm)}x${Math.round(heightMm)}mm" + (l8050Cfg?.let { " dpi=${it.dpi} bl=${it.borderless} rhv2=${it.rhv2} q=${it.qualityCode} media=0x" + Integer.toHexString(it.mediaCode) } ?: "")
+                val jobTag = "$model ${Math.round(widthMm)}x${Math.round(heightMm)}mm" + (
+                    l8050Cfg?.let { " dpi=${it.dpi} bl=${it.borderless} rhv2=${it.rhv2} q=${it.qualityCode} media=0x" + Integer.toHexString(it.mediaCode) }
+                        ?: l3210Cfg?.let { " dpiH=${it.dpiH} bl=${it.borderless} mono=${it.mono} media=0x" + Integer.toHexString(it.mediaCode) }
+                        ?: escprCfg?.let { " dpi=${it.dpi} bl=${it.borderless} q=${it.qualityCode} media=0x" + Integer.toHexString(it.mediaCode) }
+                        ?: ""
+                )
                 usbLog("job start: $jobTag pages=${arr.length()} copies=$copyCount")
                 for (i in 0 until arr.length()) {
                     val jpeg = decode(arr.getString(i))
@@ -2373,7 +2400,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         // Canon SELPHY compact dye-sub photo printers (CP1500, CP1300, CP1200, CP1000, CP910, CP820) — exact name before USB permission.
         CanonSelphyJob.modelName(d.vendorId, d.productId)?.let { return "Canon SELPHY $it" }
         // Hardcoded Epson L-series inkjet: return the exact marketing name immediately.
-        EpsonLModels.match(d)?.let { return "Epson $it" }
+        EpsonLModels.match(d, usbIds[d.deviceName])?.let { return "Epson $it" }
         // Hardcoded Epson ESC/P2 inkjet (L120, L121).
         EpsonEscp2Models.match(d)?.let { return "Epson $it" }
         // Hardcoded Canon PIXMA G-series inkjet (G1010, G3030, etc.).
@@ -2446,8 +2473,11 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             val raw = !dnp && !ipp && usbRawIface(d) != null && usbLooksLikeReceipt(d)
             // Hardcoded Epson L-series check first — no USB control transfer required,
             // so the printer appears in the list the moment permission is granted.
-            val epsonL = !ipp && !raw && EpsonLModels.isKnown(d)
+            var epsonL = !ipp && !raw && EpsonLModels.isKnown(d, usbIds[d.deviceName])
             val escpr = !ipp && !raw && !epsonL && usbIsEscpr(d)
+            if (!epsonL && escpr && EpsonLModels.isKnown(d, usbIds[d.deviceName])) {
+                epsonL = true
+            }
             val perm = m.hasPermission(d)
             val ippEntry = if (ipp && perm) {
                 usbEntries.getOrPut("usb:" + d.deviceName) { Entry("usb:" + d.deviceName) }.also {
@@ -2465,7 +2495,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 Log.i(TAG, "brother usb %04x:%04x ifaces=[%s] id=%s".format(d.vendorId, d.productId, usbIfacesSummary(d), bid ?: "(unreadable)"))
             }
             val id = "usb:" + d.deviceName
-            val epsonModelName = if (epsonL) (EpsonLModels.match(d) ?: "")
+            val epsonModelName = if (epsonL) (EpsonLModels.match(d, usbIds[d.deviceName]) ?: "")
                 else if (escp2) (EpsonEscp2Models.match(d) ?: "")
                 else ""
             val canonModelName = if (canon) (CanonGModels.match(d) ?: "") else ""
@@ -2476,7 +2506,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 .put("epsonL", epsonL)
                 .put("epsonModel", epsonModelName)
                 .put("l3210HiRes", epsonModelName == "L3210")
-                .put("borderless", epsonL && EpsonLModels.isBorderless(d))
+                .put("borderless", epsonL && EpsonLModels.isBorderless(d, usbIds[d.deviceName]))
                 .put("escp2", escp2)
                 .put("canon", canon)
                 .put("canonModel", canonModelName)
@@ -4704,8 +4734,11 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
 
                 val ipp = usbIppIface(d) != null
                 val raw = !ipp && usbRawIface(d) != null && usbLooksLikeReceipt(d)
-                val epsonL = !ipp && !raw && EpsonLModels.isKnown(d)
+                var epsonL = !ipp && !raw && EpsonLModels.isKnown(d, usbIds[d.deviceName])
                 val escpr = !ipp && !raw && !epsonL && usbIsEscpr(d)
+                if (!epsonL && escpr && EpsonLModels.isKnown(d, usbIds[d.deviceName])) {
+                    epsonL = true
+                }
                 val escp2 = !ipp && !raw && !epsonL && !escpr && usbIsEscp2(d)
                 val selphy = !ipp && !raw && !epsonL && !escpr && !escp2 && usbIsSelphy(d)
                 val canon = !ipp && !raw && !epsonL && !escpr && !escp2 && !selphy && usbIsCanon(d)
@@ -4713,11 +4746,11 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 when {
                     epsonL || escpr -> {
                         val optJson = options ?: JSONObject()
-                        val model = EpsonLModels.match(d) ?: ""
+                        val model = EpsonLModels.match(d, usbIds[d.deviceName]) ?: ""
                         val isL8050 = model == "L8050" || isL8050Name(usbName(d))
                         val isL3210 = model == "L3210"
                         val blReq = optJson.optBoolean("borderless", true)
-                        val borderless = blReq && (if (isL3210 || model == "L3276") EpsonL3210RasterJob.isBorderlessSize(widthMm, heightMm) else ((epsonL && EpsonLModels.isBorderless(d)) || escpr))
+                        val borderless = blReq && (if (isL3210 || model == "L3276") EpsonL3210RasterJob.isBorderlessSize(widthMm, heightMm) else ((epsonL && EpsonLModels.isBorderless(d, usbIds[d.deviceName])) || escpr))
                         val photoMedia = optJson.optString("media", "") != "plain"
                         val adj = PrintColorAdj.from(optJson)
                         val l8050Cfg = if (isL8050) l8050EscprConfig(optJson, borderless, adj, widthMm, heightMm) else null

@@ -29453,6 +29453,7 @@
                   <button type="button" class="print-size-btn" id="wifiOptMatteHigh" style="display:none;margin:6px 0 0;"></button>
                   <label class="sub-label" style="display:block;margin:6px 0 2px;" id="wifiOptCanonModeLbl">Canon print language</label>
                   <select id="wifiOptCanonMode" class="printer-input"></select>
+                  <p class="panel-hint" id="wifiOptUpdateHint" style="display:none;margin:4px 0 0;"></p>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                   <input type="text" id="wifiPrinterIp" class="printer-input" inputmode="decimal"
@@ -56477,15 +56478,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // Keyed by the printer's name, not its address: a USB printer gets a new address each time it is plugged in and a Wi-Fi
       // printer can get a new one from the router, but "Epson L3210 (USB)" stays the same, so its settings are still there.
       // Epson L-series models the app can also drive itself over USB (vendor 0x04B8 = 1208): product id -> model.
-      const EPSON_L_PIDS = { 2150: 'L8050', 58993: 'L3210', 17498: 'L3276' };
+      const EPSON_L_PIDS = { 2150: 'L8050', 4913: 'L8050', 4488: 'L3210', 58993: 'L3210', 4552: 'L3276', 17498: 'L3276' };
       function isEpsonL8050(p) {
         return !!(p && (String(p.epsonModel || '').toUpperCase() === 'L8050' ||
-          (p.usb && p.vid === 1208 && p.pid === 2150) ||
+          (p.usb && p.vid === 1208 && (p.pid === 2150 || p.pid === 4913)) ||
           /(?:^|[^A-Za-z0-9])L8050(?![0-9])/i.test(String(p.name || ''))));
       }
       function isEpsonL3210(p) {
         return !!(p && (String(p.epsonModel || '').toUpperCase() === 'L3210' ||
-          (p.usb && p.vid === 1208 && p.pid === 58993) ||
+          (p.usb && p.vid === 1208 && (p.pid === 4488 || p.pid === 58993)) ||
           /(?:^|[^A-Za-z0-9])L3210(?![0-9])/i.test(String(p.name || ''))));
       }
       function l3210HiResAvailable(p) {
@@ -56558,14 +56559,44 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           let changed = false;
           const fix = (sp) => {
             if (!sp || !sp.usb || !sp.name) return;
-            if (list.some(q => q.usb && q.ip === sp.ip)) return;          // still at the same address
-            let same = list.filter(q => q.usb && q.name === sp.name);
-            // Until Android allows USB access again, a replugged printer has no model name yet (a SELPHY shows as
-            // "Canon printer"), so find it by its USB vendor + product id instead. The saved name is kept: its settings
-            // (paper size, colour, quality) are filed under it.
-            if (same.length !== 1 && sp.vid && sp.pid) same = list.filter(q => q.usb && q.vid === sp.vid && q.pid === sp.pid);
-            if (same.length === 1 && same[0].ip && same[0].ip !== sp.ip) {
-              sp.ip = same[0].ip; sp.vid = same[0].vid || sp.vid; sp.pid = same[0].pid || sp.pid; changed = true;
+            let q = list.find(x => x.usb && x.ip === sp.ip) || null;
+            if (!q) {
+              let same = list.filter(x => x.usb && x.name === sp.name);
+              // Until Android allows USB access again, a replugged printer has no model name yet (a SELPHY shows as
+              // "Canon printer"), so find it by its USB vendor + product id instead. The saved name is kept: its settings
+              // (paper size, colour, quality) are filed under it.
+              if (same.length !== 1 && sp.vid && sp.pid) same = list.filter(x => x.usb && x.vid === sp.vid && x.pid === sp.pid);
+              // Also follow model renames after an APK upgrade (e.g. "Epson L3210 Series (USB)" -> "Epson L3210 (USB)").
+              if (same.length !== 1 && isEpsonL3210(sp)) same = list.filter(x => x.usb && isEpsonL3210(x));
+              if (same.length !== 1 && isEpsonL8050(sp)) same = list.filter(x => x.usb && isEpsonL8050(x));
+              if (same.length === 1) q = same[0];
+            }
+            if (!q) return;
+            if (q.ip && q.ip !== sp.ip) { sp.ip = q.ip; changed = true; }
+            if (q.vid && q.vid !== sp.vid) { sp.vid = q.vid; changed = true; }
+            if (q.pid && q.pid !== sp.pid) { sp.pid = q.pid; changed = true; }
+            // Upgrade saved USB printer capabilities when an APK update newly recognises a hardcoded Epson L model
+            // (e.g. L3210 previously saved as generic ESC/P-R with epsonL=false -> now epsonL=true, l3210HiRes=true).
+            if (!sp.epsonLForced && !sp.forcedRaw && !q.needsPermission && !q.noDriver) {
+              if (!sp.epsonL && q.epsonL) {
+                const oldKey = wifiPKey(sp);
+                sp.epsonL = true; sp.escpr = !!q.escpr; sp.ipp = !!q.ipp; sp.raw = !!q.raw;
+                if (q.epsonModel) sp.epsonModel = q.epsonModel;
+                if (q.l3210HiRes) sp.l3210HiRes = true;
+                if (q.borderless) sp.borderless = true;
+                if (q.name && q.name !== sp.name) {
+                  if (oldKey && wifiOptsMap[oldKey] && !wifiOptsMap[q.name]) {
+                    wifiOptsMap[q.name] = Object.assign({}, wifiOptsMap[oldKey]);
+                    try { localStorage.setItem(WIFI_OPTS_MAP_KEY, JSON.stringify(wifiOptsMap)); } catch (e) { }
+                  }
+                  sp.name = q.name;
+                }
+                changed = true;
+              } else {
+                if (q.epsonModel && !sp.epsonModel) { sp.epsonModel = q.epsonModel; changed = true; }
+                if (q.l3210HiRes && !sp.l3210HiRes) { sp.l3210HiRes = true; changed = true; }
+                if (q.borderless && !sp.borderless) { sp.borderless = true; changed = true; }
+              }
             }
           };
           // A Wi-Fi Epson photo printer (L805…) saved by an older app version as a receipt printer: the app now prints photos on it.
@@ -56787,7 +56818,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         // ignores it, the older one (G1000 family); pick one to skip the other.
         const canonModeCh = (p && p.canon) ? [['', 'Automatic (recommended)'], ['ivec', 'Newer (G3010 style)'], ['legacy', 'Older (G1000 style)']] : [];
         fill('wifiOptCanonMode', 'wifiOptCanonModeLbl', canonModeCh, 'canonMode');
-        box.style.display = (colorCh.length > 1 || qualCh.length > 1 || mediaCh.length > 1 || canonModeCh.length > 1) ? '' : 'none';
+        const updHint = document.getElementById('wifiOptUpdateHint');
+        const needsApkUpdate = !!(p && p.usb && !p.epsonL && !p.ipp && (isEpsonL3210(p) || isEpsonL8050(p)));
+        if (updHint) {
+          updHint.style.display = needsApkUpdate ? '' : 'none';
+          if (needsApkUpdate) updHint.textContent = 'Update the photobooth4u Android app to unlock Paper type, Quality and Matte + Best options for this Epson printer.';
+        }
+        box.style.display = (colorCh.length > 1 || qualCh.length > 1 || mediaCh.length > 1 || canonModeCh.length > 1 || needsApkUpdate) ? '' : 'none';
       }
       function wifiSave(p) {
         // The printer is picked for the paper size on screen (so Brother can do A4 while the Epson does 4x6); the last one
@@ -57004,14 +57041,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           box.appendChild(b);
           // Epson L-series photo printers that also offer driverless printing (IPP) are used that way by default. For these
           // models the app has its own Epson mode too, which gives Normal / Draft quality, colour mode and borderless.
-          const lModel = (p.usb && p.ipp && p.vid === 1208) ? (EPSON_L_PIDS[p.pid] || (isEpsonL8050(p) ? 'L8050' : '')) : '';
+          const lModel = (p.usb && p.ipp && p.vid === 1208) ? (EPSON_L_PIDS[p.pid] || (isEpsonL8050(p) ? 'L8050' : isEpsonL3210(p) ? 'L3210' : '')) : '';
           if (lModel) {
             const b2 = document.createElement('button');
             b2.type = 'button'; b2.className = 'action-btn'; b2.style.cssText = 'width:auto;margin:0;text-align:left;';
             const sel2 = !!(wifiPrinter && wifiPrinter.ip === p.ip && wifiPrinter.epsonLForced);
-            b2.textContent = (sel2 ? '✓ ' : '') + 'Epson ' + lModel + (lModel === 'L8050' ? ' · built-in Epson mode (ESC/P-R)' : ' · built-in Epson mode (Normal / Draft)');
+            b2.textContent = (sel2 ? '✓ ' : '') + 'Epson ' + lModel + (lModel === 'L8050' ? ' · built-in Epson mode (ESC/P-R)' : lModel === 'L3210' ? ' · built-in Epson mode (720 / 1440 dpi)' : ' · built-in Epson mode (Normal / Draft)');
             b2.addEventListener('click', () => {
-              wifiSave({ ip: p.ip, name: p.name, ipp: false, raw: false, usb: true, escpr: true, escp2: false, canon: false, canonModel: '', selphy: false, epsonL: true, epsonLForced: true, epsonModel: lModel, borderless: true, info: p.info || '', vid: p.vid || 0, pid: p.pid || 0, qualities: [], colorModes: [], mediaTypes: [] });
+              wifiSave({ ip: p.ip, name: p.name, ipp: false, raw: false, usb: true, escpr: true, escp2: false, canon: false, canonModel: '', selphy: false, epsonL: true, epsonLForced: true, epsonModel: lModel, l3210HiRes: lModel === 'L3210', borderless: true, info: p.info || '', vid: p.vid || 0, pid: p.pid || 0, qualities: [], colorModes: [], mediaTypes: [] });
               showToast('Epson ' + lModel + ' will print with the app\'s own Epson mode. Tap Test print to check it. If nothing prints, tap the other ' + lModel + ' entry to go back.', 8000);
               wifiRenderList(wifiList());
               refreshPrintUI();
@@ -57028,6 +57065,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                 : 'No printers found. Ensure Wi-Fi printers are on the same network or USB printers are connected via USB-OTG.');
         }
         if (st && d.addNote) st.textContent = d.addNote;
+        try { wifiOptsUI(); } catch (e) { }
       }
       function wifiScan() {
         if (!wifiNetAvailable()) return;
@@ -57049,7 +57087,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         tick();
       }
       function wifiPrinterUI() {
-        try { wifiSyncForSize(); } catch (e) { }
+        try { wifiRelink(); wifiSyncForSize(); } catch (e) { }
         const row = document.getElementById('wifiPrinterRow');
         if (!row) return;
         row.style.display = wifiNetAvailable() && printSize && !useStation() && !lanStationActive() ? '' : 'none';
@@ -57388,7 +57426,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           const row = document.getElementById('wifiPrinterRow');
           if (!row || row.style.display === 'none' || row.offsetParent === null || !wifiNetAvailable() || wifiScanTimer) return;
           const d = wifiList();
-          const sig = JSON.stringify([!!(d && d.scanning), ((d && d.printers) || []).map(q => [q.ip, q.name, q.ipp, q.escpr, q.needsPermission, q.borderless, q.qualities && q.qualities.length]), wifiPrinter ? wifiPrinter.ip : '']);
+          const sig = JSON.stringify([!!(d && d.scanning), ((d && d.printers) || []).map(q => [q.ip, q.name, q.ipp, q.escpr, q.epsonL, q.l3210HiRes, q.needsPermission, q.borderless, q.qualities && q.qualities.length, q.mediaTypes && q.mediaTypes.length]), wifiPrinter ? [wifiPrinter.ip, !!wifiPrinter.epsonL] : '']);
           if (sig !== _lastWifiPollSig) { _lastWifiPollSig = sig; wifiRenderList(d); }
         }, 3000);
         if (g) g.addEventListener('click', () => { if (IOS_APP && wifiPrinter && !wifiPrinter.dialog && !wifiPrinter.usb && wifiPrinter.ip && window.__PBNet && typeof window.__PBNet.forgetIp === 'function') { try { window.__PBNet.forgetIp(wifiPrinter.ip); } catch (e) { } } wifiSave(null); wifiRenderList(wifiList()); refreshPrintUI(); });

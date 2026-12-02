@@ -29,8 +29,11 @@ const BL_EXTRA_H = 112;
 // Known USB PIDs from Epson drivers & Android NetPrintBridge.kt
 const EPSON_ESCP2_ONLY_PIDS = new Set([0x005e]); // L120 / L121 (ESC/P2 only, no ESC/P-R)
 const EPSON_ESCPR_KNOWN_PIDS = new Map([
+  [0x1331, 'L8050'],
   [0x0866, 'L8050'],
+  [0x1188, 'L3210'],
   [0xe671, 'L3210'],
+  [0x11c8, 'L3276'],
   [0x445a, 'L3276']
 ]);
 

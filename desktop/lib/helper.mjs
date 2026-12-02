@@ -214,18 +214,39 @@ export function initHelper({ workerPath, logger, shrinkPage: shrink, toJpeg: jpe
   }
 }
 
-function run(cmd, args, input) {
+// Every command gets a time limit. Without one, a stuck Windows print spooler (Get-CimInstance Win32_Printer waits on it) or a
+// CUPS queue whose network printer is switched off (lpstat / lpoptions / lp wait for it) never answered: the printer list stayed
+// "loading" for the rest of the session and every later print for that printer queued behind the one that never finished.
+const RUN_TIMEOUT_MS = 60 * 1000;          // look-ups: printer list, paper sizes, queue options
+export const RUN_PRINT_TIMEOUT_MS = 4 * 60 * 1000;   // sending a job (large pages, several copies, a busy spooler)
+function killTree(p) {
+  try {
+    if (process.platform === 'win32' && p.pid) spawn('taskkill', ['/PID', String(p.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => { });
+    else p.kill('SIGKILL');
+  } catch { /* already gone */ }
+}
+function run(cmd, args, input, timeoutMs = RUN_TIMEOUT_MS) {
   return new Promise((resolve) => {
-    let out = '', err = '', p;
-    try { p = spawn(cmd, args, { windowsHide: true }); } catch (e) { resolve({ code: -1, out: '', err: String(e && e.message || e) }); return; }
+    let out = '', err = '', p, done = false, timer = null;
+    const finish = (r) => { if (done) return; done = true; if (timer) clearTimeout(timer); resolve(r); };
+    try { p = spawn(cmd, args, { windowsHide: true }); } catch (e) { finish({ code: -1, out: '', err: String(e && e.message || e) }); return; }
+    timer = setTimeout(() => {
+      killTree(p);
+      log('"' + cmd + '" did not finish in ' + Math.round(timeoutMs / 1000) + ' s and was stopped');
+      finish({ code: -2, out, err: (err ? err + '\n' : '') + cmd + ' timed out after ' + Math.round(timeoutMs / 1000) + ' s' });
+    }, timeoutMs);
+    if (timer.unref) timer.unref();
     p.stdout.on('data', (d) => { out += d; });
     p.stderr.on('data', (d) => { err += d; });
-    p.on('error', (e) => resolve({ code: -1, out, err: String(e && e.message || e) }));
-    p.on('close', (code) => resolve({ code, out, err }));
+    p.on('error', (e) => finish({ code: -1, out, err: String(e && e.message || e) }));
+    p.on('close', (code) => finish({ code, out, err }));
+    p.stdin.on('error', () => { });   // the command ended before reading its input
     if (input !== undefined) p.stdin.write(input);
     p.stdin.end();
   });
 }
+
+export const _runForTest = run;   // scripts/test-perf-hotpaths.mjs
 
 // ---------- printers (listed in the background, so /status answers at once) ----------
 let printersCache = { at: 0, list: [], loading: null };
@@ -522,7 +543,7 @@ async function addNetworkPrinter({ ip, port, path, name }) {
   if (!IS_WIN && await takesOnlyRaster(ip, p, rp)) { log('Raster-only printer at ' + ip + ': used straight from the app, no Mac driver.'); return addDirectPrinter({ ip, port: p, path: rp, name }); }
   if (IS_WIN) {
     const script = '$ErrorActionPreference="Stop"; $b=@(Get-Printer|ForEach-Object Name); Add-Printer -IppURL "' + url + '"; $a=@(Get-Printer|ForEach-Object Name); ($a|Where-Object{$b -notcontains $_}) -join "`n"';
-    const r = await run('powershell.exe', [...PS, '-Command', script]);
+    const r = await run('powershell.exe', [...PS, '-Command', script], undefined, RUN_PRINT_TIMEOUT_MS);   // driver install can be slow
     const added = r.out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0];
     if (r.code === 0 && added) { await printers(true); return { ok: true, printer: added }; }
     // Windows could not add it, but the app can print to it by itself (a Brother DCP-T420W): no driver needed.
@@ -1625,7 +1646,7 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
         await writeFile(list, files.join('\r\n'), 'utf8');
         const cust = (customW && customH) ? ['-CustomW', String(customW), '-CustomH', String(customH)] : [];
         const actual = (actualW && actualH) ? ['-ActualW', String(actualW), '-ActualH', String(actualH)] : [];
-        r = await run('powershell.exe', [...PS, '-File', ps1, '-Printer', printer, '-ListFile', list, ...(quality ? ['-Quality', quality] : []), ...(reqMediaType ? ['-MediaType', reqMediaType] : []), ...(fit === 'width' ? ['-FitWidth'] : []), ...(isDyeSub ? ['-DyeSub'] : []), ...(isSelphy ? ['-Selphy'] : []), ...(twoUpArg >= 0 ? ['-TwoUp', String(twoUpArg)] : []), ...(dyeSubBorderlessArg ? ['-DyeSubBorderless'] : []), ...(paperArg ? ['-PaperName', paperArg] : []), ...(borderlessArg ? ['-Borderless'] : []), '-EpsonScale', String(WIN_EPSON_L3210_SCALE), ...cust, ...actual]);
+        r = await run('powershell.exe', [...PS, '-File', ps1, '-Printer', printer, '-ListFile', list, ...(quality ? ['-Quality', quality] : []), ...(reqMediaType ? ['-MediaType', reqMediaType] : []), ...(fit === 'width' ? ['-FitWidth'] : []), ...(isDyeSub ? ['-DyeSub'] : []), ...(isSelphy ? ['-Selphy'] : []), ...(twoUpArg >= 0 ? ['-TwoUp', String(twoUpArg)] : []), ...(dyeSubBorderlessArg ? ['-DyeSubBorderless'] : []), ...(paperArg ? ['-PaperName', paperArg] : []), ...(borderlessArg ? ['-Borderless'] : []), '-EpsonScale', String(WIN_EPSON_L3210_SCALE), ...cust, ...actual], undefined, RUN_PRINT_TIMEOUT_MS);
       }
     } else {
       const scale = fit === 'width' ? 1 : await macBorderlessScale(printer, pick);
@@ -1657,7 +1678,7 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
       const qopts = fit === 'width' ? [] : await airPrintQualityOptions(printer, quality, !!(reqMediaType || keepDriverMedia));
       const dqopts = (fit === 'width' || qopts.length) ? [] : await cupsDriverQualityOptions(printer, quality, reqMediaType);
       const orientOpts = fit === 'width' ? ['-o', 'orientation-requested=3'] : [];
-      r = await run('lp', ['-d', printer, ...media, ...orientOpts, ...cutOpts, ...mopts, ...qopts, ...dqopts, '-o', 'fit-to-page', '-t', 'photobooth4u', ...files]);
+      r = await run('lp', ['-d', printer, ...media, ...orientOpts, ...cutOpts, ...mopts, ...qopts, ...dqopts, '-o', 'fit-to-page', '-t', 'photobooth4u', ...files], undefined, RUN_PRINT_TIMEOUT_MS);
     }
     if (r.code !== 0) throw new Error((r.err || r.out || ('exit ' + r.code)).trim().slice(0, 300));
     for (const line of String(r.out || '').split(/\r?\n/)) {

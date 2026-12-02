@@ -241,16 +241,48 @@ function wsClose(socket, code = 1000, reason = '') {
   try { socket.end(); } catch { /* ignore */ }
 }
 
+// Copy a masked WebSocket payload out of `buf` (mask at `off`, data after it) and XOR the mask off. Whole 32-bit words
+// at a time (about 3x faster than one byte per loop turn); the last 0-3 bytes and any unaligned buffer go byte by byte.
+function unmaskPayload(buf, off, len) {
+  const payload = Buffer.allocUnsafe(len);
+  buf.copy(payload, 0, off + 4, off + 4 + len);
+  const m0 = buf[off], m1 = buf[off + 1], m2 = buf[off + 2], m3 = buf[off + 3];
+  let i = 0;
+  if (len >= 64 && (payload.byteOffset & 3) === 0) {
+    const word = new Uint32Array(Uint8Array.of(m0, m1, m2, m3).buffer)[0];   // same byte order as the view below
+    const v = new Uint32Array(payload.buffer, payload.byteOffset, len >>> 2);
+    for (let k = 0; k < v.length; k++) v[k] ^= word;
+    i = v.length << 2;
+  }
+  const mask = [m0, m1, m2, m3];
+  for (; i < len; i++) payload[i] ^= mask[i & 3];
+  return payload;
+}
+
 function attachWsReader(socket, onMessage, onDone) {
   let buf = Buffer.alloc(0);
   let fragOpcode = 0;
   let fragChunks = [];
   let fragLen = 0;
 
+  // A large camera frame arrives in many 16-64 KB network chunks. Re-joining the whole pending buffer on every chunk
+  // copies it again and again (a 6 MB frame took ~125 ms of frozen main thread). Once a frame's size is known, hold its
+  // chunks in a list and join them once, when the last one arrives.
+  let inChunks = [];
+  let inHave = 0;
+  let pendingNeed = 0;
   socket._pbSeenAt = Date.now();
   socket.on('data', (chunk) => {
     socket._pbSeenAt = Date.now();
-    buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+    if (pendingNeed) {
+      inChunks.push(chunk);
+      inHave += chunk.length;
+      if (inHave < pendingNeed) return;
+      buf = Buffer.concat(inChunks, inHave);
+      inChunks = []; inHave = 0; pendingNeed = 0;
+    } else {
+      buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+    }
     while (buf.length >= 2) {
       const b0 = buf[0];
       const b1 = buf[1];
@@ -273,13 +305,13 @@ function attachWsReader(socket, onMessage, onDone) {
       }
       if (len > MAX_WS_PAYLOAD) { wsClose(socket, 1009, 'too big'); return; }
       const need = off + (masked ? 4 : 0) + len;
-      if (buf.length < need) return;
+      if (buf.length < need) {
+        if (need > 65536) { pendingNeed = need; inChunks = [buf]; inHave = buf.length; buf = Buffer.alloc(0); }
+        return;
+      }
       let payload;
       if (masked) {
-        const mask = buf.subarray(off, off + 4);
-        const raw = buf.subarray(off + 4, need);
-        payload = Buffer.allocUnsafe(len);
-        for (let i = 0; i < len; i++) payload[i] = raw[i] ^ mask[i & 3];
+        payload = unmaskPayload(buf, off, len);
       } else {
         payload = Buffer.from(buf.subarray(off, need));
       }

@@ -277,6 +277,8 @@ function findFileInDir(dir, name) {
 // prevents 15-20 phones opening the gallery at once from running thousands of synchronous statSync() calls on the main thread.
 const PHOTOS_CACHE_TTL_MS = 2000;
 const photosInCache = new Map();
+const photoTimeMemo = new Map();   // full path -> mtimeMs (see photosIn)
+const PHOTO_TIME_MEMO_MAX = 60000;
 function invalidatePhotosCache(dir) {
   if (!dir) { photosInCache.clear(); return; }
   photosInCache.delete(dir);
@@ -288,6 +290,7 @@ function photosIn(dir) {
   if (cached && now - cached.at < PHOTOS_CACHE_TTL_MS) return cached.files;
   const files = [];
   const seen = new Set();
+  if (photoTimeMemo.size > PHOTO_TIME_MEMO_MAX) photoTimeMemo.clear();
   const scanRoot = (rootDir) => {
     const scan = (d) => {
       let entries = [];
@@ -301,8 +304,14 @@ function photosIn(dir) {
         } else if (IMG_RE.test(n)) {
           if (!seen.has(n)) {
             seen.add(n);
-            let t = 0;
-            try { t = statSync(full).mtimeMs; } catch { }
+            // A saved photo's time does not change, so remember it: re-listing a 10,000-photo event every 2 s (phones
+            // polling the gallery) stat'ed every file each time, ~250 ms of frozen app on a fast SSD, seconds on a slow disk.
+            let t = photoTimeMemo.get(full);
+            if (t === undefined) {
+              t = 0;
+              try { t = statSync(full).mtimeMs; } catch { }
+              if (t) photoTimeMemo.set(full, t);
+            }
             files.push({ n, t });
           }
         }
@@ -318,6 +327,7 @@ function photosIn(dir) {
   photosInCache.set(dir, { at: now, files });
   return files;
 }
+export const _photosInForTest = photosIn;   // scripts/test-perf-hotpaths.mjs
 function nextSession(dir) {
   let max = 0;
   for (const { n } of photosIn(dir)) { const m = /^(?:BONUS_)?(\d+)_/.exec(n); if (m) max = Math.max(max, Number(m[1])); }

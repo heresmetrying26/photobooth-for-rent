@@ -12277,9 +12277,10 @@
       z-index: 2;
       display: none;
       pointer-events: none;
-      border: 2px dashed rgba(255, 255, 255, .9);
-      border-radius: 6px;
-      box-shadow: 0 0 0 9999px rgba(10, 8, 12, .45);
+      box-sizing: border-box;
+      border: 2px solid rgba(255, 255, 255, .85);
+      border-radius: 3px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, .62);
     }
 
     .box-guide.on {
@@ -12295,6 +12296,10 @@
       text-transform: uppercase;
       color: #fff;
       opacity: .85;
+    }
+
+    body.stage-full .box-guide span {
+      display: none;
     }
 
     /* Session controls under the live view */
@@ -13360,6 +13365,10 @@
       background: #0e1216;
       z-index: 3;
       display: none;
+    }
+
+    body.stage-full .shot-review {
+      background: #000;
     }
 
     .shot-review.on {
@@ -22455,6 +22464,49 @@
       font-size: calc(clamp(15px, 2vmin, 20px) * var(--ui-cd-scale, 1)) !important;
     }
 
+    /* Countdown on a full-screen booth: big, in the free band above the live view, never over it.
+       layoutCountdownTop() turns .cd-top on and sets --cd-d (ring size), --cd-top and --cd-reserve (see cdTopPlan). */
+    body.stage-full.stage-shoot.cd-top:not(.layout-editing) .countdown-overlay {
+      top: var(--cd-top, 16px) !important;
+    }
+
+    body.stage-full.stage-shoot.cd-top:not(.layout-editing) .cd-wrap {
+      width: var(--cd-d, 120px) !important;
+    }
+
+    body.stage-full.stage-shoot.cd-top:not(.layout-editing) .cd-wrap .countdown-num {
+      font-size: calc(var(--cd-d, 120px) * .52) !important;
+    }
+
+    body.stage-full.stage-shoot.cd-top:not(.layout-editing) .cd-wrap .countdown-num.two-digits {
+      font-size: calc(var(--cd-d, 120px) * .42) !important;
+    }
+
+    body.stage-full.stage-shoot.cd-top:not(.layout-editing) .cd-wrap .countdown-num.word {
+      font-size: calc(var(--cd-d, 120px) * .21) !important;
+    }
+
+    body.stage-full.stage-shoot.cd-top:not(.layout-editing) .cd-shot {
+      font-size: clamp(16px, calc(var(--cd-d, 120px) * .13), 38px) !important;
+    }
+
+    /* When the live view fills the screen, it sits lower by --cd-reserve so the countdown has a band of its own (same idea as the review reserve). */
+    body.stage-full:not(.film-pos-side).stage-shoot.cd-top:not(.stage-review):not(.layout-editing) .app-shell:not(.result) .stage-wrap {
+      box-sizing: border-box !important;
+      padding-top: var(--cd-reserve, 0px) !important;
+    }
+
+    body.stage-full:not(.film-pos-side).stage-shoot.cd-top:not(.stage-review):not(.layout-editing) .app-shell:not(.result) .stage-frame,
+    body.stage-full:not(.film-pos-side).stage-shoot.cd-top:not(.stage-review):not(.layout-editing).in-session.shooting .app-shell.capturing .stage-frame {
+      width: min(100vw, calc((var(--vh, 100dvh) - var(--cd-reserve, 0px)) * var(--cam-aspect, .8))) !important;
+      width: min(100vw, calc((100dvh - var(--cd-reserve, 0px)) * var(--cam-aspect, .8))) !important;
+      max-width: 100vw !important;
+      height: auto !important;
+      max-height: calc(var(--vh, 100dvh) - var(--cd-reserve, 0px)) !important;
+      max-height: calc(100dvh - var(--cd-reserve, 0px)) !important;
+      margin: auto !important;
+    }
+
     .sc-btn {
       font-size: calc(15px * min(var(--ui-btn-scale, 1), 2)) !important;
       min-height: calc(44px * min(var(--ui-btn-scale, 1), 2)) !important;
@@ -26025,22 +26077,23 @@
             flip back to normal orientation. Turn on only if you want selfie-mirrored prints.</p>
           <label class="switch-row" id="liveFullRow" style="margin-top:8px;">
             <span>Show the whole camera picture</span>
-            <input type="checkbox" id="liveFullToggle">
+            <input type="checkbox" id="liveFullToggle" checked>
           </label>
-          <p class="panel-hint" id="liveFullHint">Off: the live view is cut to the shape of the photo box, so guests see
-            exactly what prints. On: guests see everything the camera sees, and the part that goes into the photo is lit
-            up while the rest is dimmed. Saved and printed photos are the same either way.</p>
+          <p class="panel-hint" id="liveFullHint">On (recommended): guests see everything the camera sees, and only the
+            part that fits the template photo box is highlighted while the rest is dimmed (like dslrBooth). Off: the
+            live view is cut to the shape of the photo box. Saved and printed photos are the same either way.</p>
           <div id="liveBrightBox" style="margin-top:8px;">
             <p class="panel-label" style="margin-top:6px;">Live view brightness</p>
             <p class="panel-hint" id="liveBrightNote" style="margin:0 0 6px; font-weight:600;">Live preview only: saved
               and printed photos are never changed.</p>
             <label class="switch-row" id="liveBrightAutoRow">
               <span>Auto-adjust live view brightness</span>
-              <input type="checkbox" id="liveBrightAutoToggle">
+              <input type="checkbox" id="liveBrightAutoToggle" checked>
             </label>
-            <p class="panel-hint" id="liveBrightAutoHint" style="margin-top:4px;">On: the booth checks the live picture
-              a few times a second and brightens it only when it is dark (up to 300%). It never goes below the manual
-              setting below, and never darkens the picture.</p>
+            <p class="panel-hint" id="liveBrightAutoHint" style="margin-top:4px;">On (default): the booth checks the
+              live picture continuously and brightens dark rooms, flash setups, and mirror glass automatically (up to
+              300%) while protecting bright whites. It never goes below the manual setting below, and never darkens an
+              already bright picture.</p>
             <select class="cam-select" id="liveBrightSel" aria-label="Live view brightness (manual)">
               <option value="1">Manual: Normal</option>
               <option value="1.25">Manual: Brighter (125%)</option>
@@ -38761,7 +38814,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       try { cameraRotation = normalizeCameraRotation(localStorage.getItem(CAMERA_ORIENTATION_KEY)); } catch (e) { }
       var cameraRotationBaseStyles = new WeakMap();
       function cameraTransform(mirror) {
-        return (cameraRotation ? 'rotate(' + cameraRotation + 'deg) ' : '') + (mirror ? 'scaleX(-1)' : 'scaleX(1)');
+        // Mirror AFTER rotation (CSS applies transforms right-to-left) so a 90°/270° mounted camera
+        // stays upright and mirrors left-to-right instead of flipping upside-down.
+        return (mirror ? 'scaleX(-1)' : 'scaleX(1)') + (cameraRotation ? ' rotate(' + cameraRotation + 'deg)' : '');
       }
       function applyCameraPreviewTransform(el, mirror, fitRotatedFrame) {
         if (!el || !el.style) return;
@@ -41106,12 +41161,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             }
             if (usbCam.canvas.width !== sw || usbCam.canvas.height !== sh) {
               usbCam.canvas.width = sw; usbCam.canvas.height = sh;
+              try { if (typeof applyStageAspect === 'function') applyStageAspect(); } catch (e) { }
             }
             usbCam.ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh); bmp.close();
+            const wasFirstUsbFrame = !usbCam.hasFrame;
             usbCam.hasFrame = true; fails = 0;
             usbCam.frameSeq = (usbCam.frameSeq || 0) + 1;
             usbCam.lastFrameAt = Date.now();
             usbCam.frameAt = usbCam.lastFrameAt;   // the real time of the last picture (lastFrameAt is held back during the after-photo grace)
+            if (wasFirstUsbFrame || usbCam.shotAt) { try { if (typeof liveAutoTick === 'function') liveAutoTick(true); } catch (e) { } }
             if (IS_IOS_APP) { try { usbSyncStageCanvases(); } catch (e) { } }
             if (usbCam.shotAt) { usbLog('live-back', { afterShotMs: usbCam.frameAt - usbCam.shotAt, camera: usbCam.name }); usbCam.shotAt = 0; }
             usbCam.kicked = false;
@@ -42299,13 +42357,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var a = camAspect();
         return (a > 0 && (cameraRotation === 90 || cameraRotation === 270)) ? 1 / a : a;
       }
-      // Setup > Camera > "Show the whole camera picture". Off (default): the live view is cut to the photo box. On: the live
-      // view shows everything the camera sees and the box is only highlighted. Shots are stored whole either way, so prints
-      // do not change. Saved with the rest of Setup (snapshotSetup / applySetup).
-      var liveFullOn = false;
+      // Setup > Camera > "Show the whole camera picture". On (default, like dslrBooth): the live view shows everything
+      // the camera sees and only the template photo box is highlighted while the rest is dimmed. Off: the live view is
+      // cut to the photo box. Shots are stored whole either way, so prints do not change. Saved with Setup.
+      var liveFullOn = true;
       (function () {
         var t = document.getElementById('liveFullToggle');
         if (!t) return;
+        t.checked = liveFullOn;
         t.addEventListener('change', function (e) {
           liveFullOn = !!e.target.checked;
           try { applyStageAspect(); } catch (er) { }
@@ -42322,6 +42381,73 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var r = guideRect(cam, box), whole = r.w > 97 && r.h > 97;
         el.style.left = r.l + '%'; el.style.top = r.t + '%'; el.style.width = r.w + '%'; el.style.height = r.h + '%';
         el.classList.toggle('on', !!show && !whole);
+      }
+      // ---- Countdown: big, in the free band above the live view, never over it ----
+      // On a full-screen booth (mirror kiosk, laptop touchscreen, tablet) the live view takes the photo box's shape and sits in the
+      // middle, so there is usually a black band above it. The countdown goes there, as big as the band allows (up to 24% of the
+      // short side, times the operator's Countdown size). When the live view fills the screen there is no band: the live view is moved
+      // down just enough to make one (never more than 15% of the height) instead of the countdown being drawn over the picture.
+      // Pure maths, in px: d = ring size, top = gap above the countdown, reserve = extra space the live view leaves at the top.
+      function cdTopPlan(vw, vh, sa, scale, safeTop) {
+        scale = scale > 0 ? scale : 1;
+        var vmin = Math.min(vw, vh);
+        var ideal = Math.max(110, Math.min(260, vmin * 0.24)) * scale;
+        var top = Math.max(16, safeTop || 0), chrome = 20 * scale + 2, extra = 12, MIN_D = 64;
+        var stageW = Math.min(vw, vh * sa), stageH = stageW / sa;
+        var g = Math.max(0, (vh - stageH) / 2);                       // free band above the live view as it is now
+        var need = top + ideal + chrome + extra;
+        var band = Math.min(need, Math.max(g, vh * 0.15));            // the free band, or up to 15% of the height
+        var d = Math.max(MIN_D, band - top - chrome - extra);
+        band = top + d + chrome + extra;
+        var reserve = g >= band ? 0 : (g >= band / 2 ? 2 * (band - g) : band);
+        return { d: Math.round(d), top: Math.round(top), reserve: Math.round(reserve), bottom: Math.round(top + d + chrome) };
+      }
+      // ---- end cdTopPlan ----
+      var _cdSafeProbe = null;
+      function cdSafeTop() {
+        try {
+          if (!_cdSafeProbe) {
+            _cdSafeProbe = document.createElement('div');
+            _cdSafeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top, 0px);';
+            document.body.appendChild(_cdSafeProbe);
+          }
+          return parseFloat(getComputedStyle(_cdSafeProbe).paddingTop) || 0;
+        } catch (e) { return 0; }
+      }
+      // Turns the big top countdown on while a full-screen session is shooting (not in review, side film strip or the layout editor).
+      function layoutCountdownTop(sa) {
+        var b = document.body, on = false, p = null;
+        try {
+          // The full-screen stage container is what the live view is centred in, so measure that (it is the layout viewport; on some
+          // browsers and WebViews window.innerHeight is a few % off from it, which would put the countdown over the picture).
+          var sfEl = document.getElementById('stageFrame'), wrapEl = sfEl && sfEl.parentElement, wr = wrapEl ? wrapEl.getBoundingClientRect() : null;
+          var vw = (wr && wr.width > 50) ? wr.width : (window.innerWidth || 0), vh = (wr && wr.height > 50) ? wr.height : (window.innerHeight || 0);
+          var editing = typeof layoutEditorActive !== 'undefined' && layoutEditorActive;
+          on = b.classList.contains('stage-full') && b.classList.contains('stage-shoot') && !b.classList.contains('stage-review') &&
+            !b.classList.contains('film-pos-side') && !editing && vw > 0 && vh > 0 && sa > 0;
+          if (on) {
+            var sc = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-cd-scale')) || 1;
+            p = cdTopPlan(vw, vh, sa, sc, cdSafeTop());
+          }
+        } catch (e) { on = false; p = null; }
+        if (on && p) {
+          b.style.setProperty('--cd-d', p.d + 'px');
+          b.style.setProperty('--cd-top', p.top + 'px');
+          b.style.setProperty('--cd-reserve', p.reserve + 'px');
+          b.classList.add('cd-top');
+          // Look at where the picture really starts, not just the maths: other things in the column (buttons, controls) can shift it.
+          // If it still starts above the countdown's bottom edge, make more room and look again (at most 3 times, up to 30% of the height).
+          try {
+            var sfm = document.getElementById('stageFrame'), capPx = Math.max(vh * 0.3, 160);
+            for (var i = 0; i < 3 && sfm; i++) {
+              var short = p.bottom + 12 - sfm.getBoundingClientRect().top;
+              if (short <= 1 || p.reserve >= capPx) break;
+              p.reserve = Math.min(capPx, p.reserve + Math.ceil(short * 2));   // a centred picture moves half of what is added; one that fills the height moves all of it
+              b.style.setProperty('--cd-reserve', p.reserve + 'px');
+            }
+          } catch (e) { }
+        }
+        b.classList.toggle('cd-top', !!(on && p));
       }
       // The live view takes the exact shape of the layout's photo box, so guests
       // see precisely what will be in the photo (the camera picture is cropped
@@ -42356,6 +42482,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var a = sa.toFixed(4);
           if (sf.style.aspectRatio !== a) { sf.style.aspectRatio = a; sf.style.setProperty('--cam-aspect', a); }
         }
+        try { layoutCountdownTop(sa); } catch (e) { }   // before the stage is measured: it may move the live view down for the countdown
         var ft = document.getElementById('filmTrack');
         if (ft) {
           ft.style.setProperty('--box-aspect', filmBox.toFixed(4));
@@ -42365,6 +42492,16 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         layoutSessionStage(filmBox, sa);
         try { layoutDock(filmBox, sa); } catch (e) { }
         try { if (typeof positionLayoutEditOverlays === 'function') positionLayoutEditOverlays(); } catch (e) { }
+        // Keep a 90°/270° rotated camera fitted to the stage's current width/height after every shot, resize or tab switch.
+        // Without this, rotating a 100%x100% <video> inside a wide/tall stage clips it to a small min(W,H) square.
+        var mirNow = false;
+        try { mirNow = typeof mirrorPreview === 'function' && mirrorPreview(); } catch (e) { }
+        try { if (typeof applyCameraPreviewTransform === 'function') applyCameraPreviewTransform(video, mirNow, true); } catch (e) { }
+        try {
+          if (typeof lutLive !== 'undefined' && lutLive && lutLive.canvas && lutLive.canvas.style.display !== 'none' && !lutLive.activeBg && typeof applyCameraPreviewTransform === 'function') {
+            applyCameraPreviewTransform(lutLive.canvas, mirNow, true);
+          }
+        } catch (e) { }
         var live = true;
         try { live = state !== 'result' && !(sess && sess.reviewing); } catch (e) { }
         var decorating = !!(sess && sess.decorating);
@@ -42376,6 +42513,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             try {
               var mirR = typeof mirrorPreview === 'function' && mirrorPreview();
               applyCameraPreviewTransform(video, mirR, true);
+              if (typeof lutLive !== 'undefined' && lutLive && lutLive.canvas && lutLive.canvas.style.display !== 'none' && !lutLive.activeBg) applyCameraPreviewTransform(lutLive.canvas, mirR, true);
               if (typeof nativeCam !== 'undefined' && nativeCam && nativeCam.stageCanvas) applyCameraPreviewTransform(nativeCam.stageCanvas, mirR, true);
               if (typeof usbCam !== 'undefined' && usbCam && usbCam.stageCanvas) applyCameraPreviewTransform(usbCam.stageCanvas, mirR, true);
             } catch (e) { }
@@ -42398,6 +42536,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                 gf.style.aspectRatio = panelAr.toFixed(4);
                 gf.style.height = gPort ? ('min(58vh, ' + (92 / panelAr).toFixed(2) + 'vw)') : ('min(94vh, ' + (60 / panelAr).toFixed(2) + 'vw)');
               }
+            }
+            if (G.v && typeof applyCameraPreviewTransform === 'function') {
+              var gBgOn = !!(typeof bgLive !== 'undefined' && bgLive && bgLive.canvas && bgLive.canvas.style.display !== 'none');
+              applyCameraPreviewTransform(G.v, mirNow && !gBgOn, true);
             }
             placeGuide(G.d.getElementById('guide'), camV, box, guideOn);
             G.film.style.setProperty('--box-aspect', filmBox.toFixed(4));
@@ -42766,6 +42908,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       video.addEventListener('loadedmetadata', function () { applyStageAspect(); });
       video.addEventListener('resize', function () { applyStageAspect(); });
+      video.addEventListener('playing', function () { try { if (typeof liveAutoTick === 'function') liveAutoTick(true); } catch (e) { } });
       // A small preview of a shot cropped like its photo box (cached per shot).
       function shotThumb(shot) {
         if (!shot) return '';
@@ -42943,20 +43086,21 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             applyMirror();
           });
         }
-        // Live view brightness: screen only (see livePreviewCss). applyLiveFilter repaints every live picture and the tablet guest screen.
+        // Live view brightness: screen only (see livePreviewCss / liveStageFilterCss). applyLiveFilter repaints every live picture and the tablet guest screen.
         const la = document.getElementById('liveBrightAutoToggle');
         if (la) {
           la.checked = liveBrightAutoOn();
           la.addEventListener('change', () => {
-            try { if (la.checked) localStorage.setItem(liveBrightAutoKey(), '1'); else localStorage.removeItem(liveBrightAutoKey()); } catch (e) { }
-            liveAutoReset();   // start from the plain picture; Auto settles within a couple of seconds
+            try { localStorage.setItem(liveBrightAutoKey(), la.checked ? '1' : '0'); } catch (e) { }
+            liveAutoReset();   // start from the plain picture; Auto settles on the next frame
+            try { if (la.checked && typeof liveAutoTick === 'function') liveAutoTick(true); } catch (e) { }
             try { if (typeof applyLiveFilter === 'function') applyLiveFilter(); } catch (e) { }
             try { guestCall('camera'); } catch (e) { }
           });
         }
         const lb = document.getElementById('liveBrightSel');
         if (lb) {
-          const cur = String(liveBrightness());
+          const cur = String(liveManualBrightness());
           lb.value = Array.from(lb.options).some(op => op.value === cur) ? cur : '1';
           lb.addEventListener('change', () => {
             try { if (lb.value === '1') localStorage.removeItem(liveBrightKey()); else localStorage.setItem(liveBrightKey(), lb.value); } catch (e) { }
@@ -43000,6 +43144,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function rotateCameraShotCanvas(c) {
         var degrees = cameraRotation, w = c && c.width, h = c && c.height;
         if (!c || !degrees || !w || !h) return c;
+        // Callers mirror horizontally before rotating; for 90°/270°, M_x·R(θ) = R(-θ)·M_x keeps mirrored output upright.
+        if (typeof mirrorOutput === 'function' && mirrorOutput() && (degrees === 90 || degrees === 270)) degrees = (360 - degrees) % 360;
         var out = document.createElement('canvas');
         out.width = (degrees === 90 || degrees === 270) ? h : w;
         out.height = (degrees === 90 || degrees === 270) ? w : h;
@@ -46496,6 +46642,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         stageShot = index;
         await usbEnsureLive();   // a retake after the camera went to sleep waits for the picture
         applyStageAspect();   // frame this shot's box
+        try { if (typeof liveAutoTick === 'function') liveAutoTick(true); } catch (e) { }
         const shotSec = index === 0 ? firstTimerSec : timerSec;
         try { voiceReady(index, !!noPause, shotSec); } catch (e) { }
         // The photo is wanted 0.6 s after "Pose". A camera that needs `lead` ms between the shutter command and the exposure
@@ -62614,7 +62761,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         '.gb{display:flex;flex-direction:column;gap:calc(1.4vh * min(var(--ui-btn-scale,1),2));width:min(100%,calc(22vw * max(1,min(var(--ui-btn-scale,1),2))));min-width:0;opacity:var(--ui-btn-opacity,1);}' +
         '.gbtn{min-height:calc(max(56px,7vh) * min(var(--ui-btn-scale,1),2));padding:calc(1vh * min(var(--ui-btn-scale,1),2)) calc(1.2vw * min(var(--ui-btn-scale,1),2));border-radius:99px;border:2px solid var(--ink);background:#fff;color:var(--ink);font:800 calc(clamp(15px,1.3vw,26px) * min(var(--ui-btn-scale,1),2)) Manrope,sans-serif;cursor:pointer;touch-action:manipulation;max-width:100%;}' +
         '.gbtn.strong{background:var(--red);border-color:var(--red);color:#fff;}' +
-        '.guide{position:absolute;z-index:2;display:none;pointer-events:none;border:3px dashed rgba(255,255,255,.9);border-radius:8px;box-shadow:0 0 0 9999px rgba(10,8,12,.45);}.guide.on{display:block;}.guide span{position:absolute;left:8px;top:6px;font:800 10px Manrope,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;opacity:.85;text-shadow:0 1px 4px rgba(0,0,0,.6);}body.in-review .guide,body.edit-preview .guide{display:none !important;}' +
+        '.guide{position:absolute;z-index:2;display:none;pointer-events:none;box-sizing:border-box;border:2px solid rgba(255,255,255,.85);border-radius:3px;box-shadow:0 0 0 9999px rgba(0,0,0,.62);}.guide.on{display:block;}.guide span{position:absolute;left:8px;top:6px;font:800 10px Manrope,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;opacity:.85;text-shadow:0 1px 4px rgba(0,0,0,.6);}body.ps .guide span{display:none;}body.in-review .guide,body.edit-preview .guide{display:none !important;}' +
         '.film div.f{border:2px solid var(--red);}' +
         '.chip{padding:.8vh 1.2vw;border-radius:99px;background:var(--ink);color:#fff;font-weight:800;font-size:clamp(10px,.85vw,15px);letter-spacing:.18em;text-transform:uppercase;}' +
         '.qrs{display:flex;flex-direction:column;gap:2.4vh;align-items:center;}' +
@@ -62893,8 +63040,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             const gsrc = lutStream || bgStream || currentStream;
             if (gsrc && G.v.srcObject !== gsrc) { G.v.srcObject = gsrc; G.v.play().catch(() => { }); }
             const preMirrored = !!(gsrc === bgStream || (gsrc === lutStream && typeof lutLive !== 'undefined' && lutLive.activeBg));
-            G.v.style.transform = mirrorPreview() && !preMirrored ? 'scaleX(-1)' : 'scaleX(1)';
-            G.v.style.filter = livePreviewCss();
+            if (typeof applyCameraPreviewTransform === 'function') applyCameraPreviewTransform(G.v, mirrorPreview() && !preMirrored, true);
+            else G.v.style.transform = mirrorPreview() && !preMirrored ? 'scaleX(-1)' : 'scaleX(1)';
+            G.v.style.filter = (typeof liveStageFilterCss === 'function') ? liveStageFilterCss(G.d) : livePreviewCss();
           } else if (what === 'review') {
             G.cd.style.display = 'none';
             if (G.d && G.d.body) { G.d.body.classList.add('in-review'); G.d.body.classList.remove('in-pause'); }
@@ -64855,57 +65003,186 @@ function renderTabletBridgeSetup(info) {
         return f.trim();
       }
       // ---- Live view brightness (Setup → Camera) ----
-      // With a flash or studio strobe the camera's live view shows the dark room (its settings are set for the flash), while the
-      // photo comes out bright. This brightens only what is shown on screen: livePreviewCss() is used where the live picture is
-      // displayed (stage, Setup preview, guest window, tablet guest screen), never where a look is saved into a photo or video
-      // (liveFilterCss stays look-only for vgBoothLook). Kept per device, like Mirror.
+      // With a flash, studio strobe, or two-way mirror glass the camera's live view shows the darker ambient room while the
+      // flash photo comes out bright. This brightens only what is shown on screen: liveStageFilterCss() / livePreviewCss()
+      // are used where the live picture is displayed (stage, Setup preview, guest window, tablet guest screen), never where
+      // a look is saved into a photo or video (liveFilterCss stays look-only for vgBoothLook). Kept per device, like Mirror.
       function liveBrightKey() { return 'pb4u.liveBright'; }   // a function, not a var: the Camera panel reads it earlier in the script
       function liveBrightAutoKey() { return 'pb4u.liveBrightAuto'; }
-      function liveBrightAutoOn() { try { return localStorage.getItem(liveBrightAutoKey()) === '1'; } catch (e) { return false; } }
-      var _liveAutoVal = 1;   // what Auto measured last (1 = leave the picture alone); read before this line runs at start-up, so always check it is a number
-      function liveBrightness() {
+      function liveBrightAutoOn() {
+        try {
+          var v = localStorage.getItem(liveBrightAutoKey());
+          return v === null ? true : v === '1';   // on by default (like dslrBooth) so dark flash/mirror previews auto-brighten
+        } catch (e) { return true; }
+      }
+      function liveManualBrightness() {
         var v = 1;
         try { v = Number(localStorage.getItem(liveBrightKey())) || 1; } catch (e) { }
-        if (typeof _liveAutoVal === 'number' && _liveAutoVal > v && liveBrightAutoOn()) v = _liveAutoVal;
         return Math.max(1, Math.min(3, v));
       }
-      // Auto: look at the raw camera picture (drawImage ignores the CSS brightness, so the measurement is never fooled by our own boost),
-      // work out how much brightening a dark picture needs to reach a normal level, smooth it, and apply it in 0.1 steps.
-      // Nothing here touches shotCanvases, the composite, prints or saved files: only the CSS filter on the on-screen live picture.
-      var LIVE_AUTO_TARGET = 0.42, LIVE_AUTO_MAX = 3;
-      var _liveAutoCv = null, _liveAutoApplied = 1, _liveAutoSmooth = 1;
+      var LIVE_AUTO_TARGET = 0.56, LIVE_AUTO_MAX = 3;
+      // Pure tone-lift planner: lifts dark faces/midtones via highlight-safe sRGB gamma + gain so bright backgrounds do not clip.
+      function liveAutoPlan(gm, p90, manualMin) {
+        var mMin = Math.max(1, Math.min(LIVE_AUTO_MAX, Number(manualMin) || 1));
+        var autoNeed = (gm > 0 && gm < LIVE_AUTO_TARGET) ? Math.min(LIVE_AUTO_MAX, LIVE_AUTO_TARGET / Math.max(gm, 0.04)) : 1;
+        var b = Math.max(mMin, autoNeed);
+        if (b <= 1.02) return { b: 1, amp: 1, exp: 1 };
+        var safeP90 = Math.max(0.18, Math.min(0.98, p90 > 0 ? p90 : 0.65));
+        var linCap = Math.max(1.05, Math.min(1.45, 0.96 / safeP90));
+        var amp = Math.min(b, linCap);
+        var rem = b / amp;
+        var ref = Math.max(0.12, Math.min(0.45, gm > 0 ? gm : 0.28));
+        var exp = rem > 1.01 ? Math.max(0.48, Math.min(1, 1 + Math.log(rem) / Math.log(ref))) : 1;
+        return {
+          b: Math.round(b * 20) / 20,
+          amp: Math.round(amp * 100) / 100,
+          exp: Math.round(exp * 100) / 100
+        };
+      }
+      var _liveAutoVal = 1, _liveAutoGm = 0, _liveAutoP90 = 0;   // what Auto measured last; read before init, so guard types
+      function liveCurrentPlan() {
+        var manual = liveManualBrightness();
+        var auto = liveBrightAutoOn();
+        return liveAutoPlan(auto ? _liveAutoGm : 0, _liveAutoP90, manual);
+      }
+      function liveBrightness() {
+        var p = liveCurrentPlan();
+        var v = p.b;
+        if (typeof _liveAutoVal === 'number' && _liveAutoVal > v && liveBrightAutoOn()) v = _liveAutoVal;
+        return Math.max(1, Math.min(LIVE_AUTO_MAX, v));
+      }
+      // Auto: sample the raw camera picture (drawImage ignores CSS/SVG filters, so our own boost never fools the meter).
+      // Weights the centre subject zone 2.5x and uses log-average + 90th-percentile headroom so white walls behind a dark face
+      // do not suppress brightening, and bright highlights do not wash out.
+      var _liveAutoCv = null, _liveAutoSig = '', _liveAutoSmoothGm = 0, _liveAutoSmoothP90 = 0;
+      var _liveAutoHist = new Uint16Array(64);
       function liveAutoMeasure() {
         var src = (typeof camFrameSource === 'function') ? camFrameSource() : video;
-        if (!src) return -1;
+        if (!src) return null;
         var w = src.videoWidth || src.width || 0, h = src.videoHeight || src.height || 0;
-        if (!w || !h || (src.readyState !== undefined && src.readyState < 2)) return -1;
+        if (!w || !h || (src.readyState !== undefined && src.readyState < 2)) return null;
         if (!_liveAutoCv) { _liveAutoCv = document.createElement('canvas'); _liveAutoCv.width = 32; _liveAutoCv.height = 24; }
         var x = _liveAutoCv.getContext('2d', { willReadFrequently: true });
         x.drawImage(src, 0, 0, 32, 24);
-        var d = x.getImageData(0, 0, 32, 24).data, sum = 0, n = 0;
-        for (var i = 0; i < d.length; i += 4) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
-        return n ? sum / n / 255 : -1;
+        var d = x.getImageData(0, 0, 32, 24).data;
+        _liveAutoHist.fill(0);
+        var logSum = 0, wSum = 0, n = 0;
+        for (var py = 0; py < 24; py++) {
+          var inY = py >= 4 && py <= 19;
+          for (var px = 0; px < 32; px++) {
+            var i = (py * 32 + px) * 4;
+            var y = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+            var wt = (inY && px >= 6 && px <= 25) ? 2.5 : 1;
+            logSum += wt * Math.log(y > 0.015 ? y : 0.015);
+            wSum += wt;
+            var bin = Math.min(63, Math.max(0, (y * 63) | 0));
+            _liveAutoHist[bin]++;
+            n++;
+          }
+        }
+        if (!n || !wSum) return null;
+        var target90 = Math.floor(n * 0.9), acc = 0, p90 = 0;
+        for (var b = 0; b < 64; b++) {
+          acc += _liveAutoHist[b];
+          if (acc >= target90) { p90 = (b + 0.5) / 64; break; }
+        }
+        if (p90 < 0.015) return null;   // all-black unready or sleeping placeholder frame: ignore so wake never flashes white
+        return { gm: Math.exp(logSum / wSum), p90: p90 };
       }
       function liveAutoReset() {
-        _liveAutoVal = 1; _liveAutoApplied = 1; _liveAutoSmooth = 1;
+        _liveAutoVal = 1; _liveAutoGm = 0; _liveAutoP90 = 0;
+        _liveAutoSig = ''; _liveAutoSmoothGm = 0; _liveAutoSmoothP90 = 0;
       }
-      setInterval(function () {
+      function liveAutoTick(instant) {
         try {
           if (document.hidden || !liveBrightAutoOn() || !streamActive || camSleeping) return;
+          if (typeof usbCam !== 'undefined' && usbCam && usbCam.shooting) return;
+          if (typeof flashOverlay !== 'undefined' && flashOverlay && flashOverlay.classList.contains('flash-active')) return;
+          if (typeof screenFlash !== 'undefined' && screenFlash && screenFlash.classList.contains('on')) return;
+          if (typeof shotReview !== 'undefined' && shotReview && shotReview.classList.contains('on')) return;
           var m = liveAutoMeasure();
-          if (m < 0) return;
-          var raw = Math.max(1, Math.min(LIVE_AUTO_MAX, LIVE_AUTO_TARGET / Math.max(m, 0.02)));
-          _liveAutoSmooth += (raw - _liveAutoSmooth) * 0.5;
-          var q = Math.round(_liveAutoSmooth * 10) / 10;
-          if (Math.abs(q - _liveAutoApplied) >= 0.1) {
-            _liveAutoApplied = q; _liveAutoVal = q;
+          if (!m) return;
+          if (instant || !_liveAutoSmoothGm) {
+            _liveAutoSmoothGm = m.gm;
+            _liveAutoSmoothP90 = m.p90;
+          } else {
+            _liveAutoSmoothGm += (m.gm - _liveAutoSmoothGm) * 0.4;
+            _liveAutoSmoothP90 += (m.p90 - _liveAutoSmoothP90) * 0.4;
+          }
+          _liveAutoGm = _liveAutoSmoothGm;
+          _liveAutoP90 = _liveAutoSmoothP90;
+          var p = liveAutoPlan(_liveAutoGm, _liveAutoP90, liveManualBrightness());
+          _liveAutoVal = p.b;
+          var sig = p.b.toFixed(2) + '|' + p.amp.toFixed(2) + '|' + p.exp.toFixed(2);
+          if (sig !== _liveAutoSig) {
+            _liveAutoSig = sig;
             applyLiveFilter();
           }
         } catch (e) { }
-      }, 500);
+      }
+      setInterval(function () { liveAutoTick(false); }, 350);
+      // Alternating SVG gamma filters (pbLiveLiftA / pbLiveLiftB) per document so Chromium always invalidates its GPU filter cache
+      // when amplitude/exponent change. Never used on iOS WKWebView or remote tablet bridges (those use portable livePreviewCss).
+      function liveEnsureSvgFilter(doc, amp, exp) {
+        try {
+          if (!doc || !doc.createElementNS || !doc.body || (typeof IS_IOS_APP !== 'undefined' && IS_IOS_APP)) return '';
+          var ns = 'http://www.w3.org/2000/svg';
+          var svg = doc.getElementById('pbLiveLiftSvg');
+          if (!svg) {
+            svg = doc.createElementNS(ns, 'svg');
+            svg.id = 'pbLiveLiftSvg';
+            svg.setAttribute('aria-hidden', 'true');
+            svg.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;';
+            var defs = doc.createElementNS(ns, 'defs');
+            ['A', 'B'].forEach(function (k) {
+              var fl = doc.createElementNS(ns, 'filter');
+              fl.id = 'pbLiveLift' + k;
+              fl.setAttribute('color-interpolation-filters', 'sRGB');
+              var ct = doc.createElementNS(ns, 'feComponentTransfer');
+              ['R', 'G', 'B'].forEach(function (ch) {
+                var fn = doc.createElementNS(ns, 'feFunc' + ch);
+                fn.setAttribute('type', 'gamma');
+                fn.setAttribute('amplitude', '1');
+                fn.setAttribute('exponent', '1');
+                fn.setAttribute('offset', '0');
+                ct.appendChild(fn);
+              });
+              fl.appendChild(ct);
+              defs.appendChild(fl);
+            });
+            svg.appendChild(defs);
+            doc.body.appendChild(svg);
+            svg._slot = 'A';
+            svg._sig = '';
+          }
+          var sig = amp.toFixed(2) + '|' + exp.toFixed(2);
+          if (svg._sig !== sig) {
+            svg._slot = svg._slot === 'A' ? 'B' : 'A';
+            var fl = doc.getElementById('pbLiveLift' + svg._slot);
+            if (fl) {
+              var fns = fl.querySelectorAll('feFuncR,feFuncG,feFuncB');
+              for (var i = 0; i < fns.length; i++) {
+                fns[i].setAttribute('amplitude', String(amp));
+                fns[i].setAttribute('exponent', String(exp));
+              }
+            }
+            svg._sig = sig;
+          }
+          return 'url(#pbLiveLift' + svg._slot + ')';
+        } catch (e) { return ''; }
+      }
       function livePreviewCss() {
         var f = liveFilterCss(), b = liveBrightness();
-        return b > 1 ? (f + ' brightness(' + b + ')').trim() : f;
+        return b > 1.02 ? (f + ' brightness(' + b + ')').trim() : f;
+      }
+      function liveStageFilterCss(doc) {
+        var f = liveFilterCss(), p = liveCurrentPlan();
+        if (p.b <= 1.02) return f;
+        if (p.exp < 0.99) {
+          var u = liveEnsureSvgFilter(doc || document, p.amp, p.exp);
+          if (u) return (f + ' ' + u).trim();
+        }
+        return (f + ' brightness(' + p.b + ')').trim();
       }
       // ---- Live WebGL LUT preview overlay (runs ONLY when a custom .cube LUT is selected) ----
       var lutLive = { canvas: null, scpCanvas: null, gl: null, scpGl: null, raf: 0, last: 0, gap: 32, stream: null, activeBg: false };
@@ -64971,7 +65248,7 @@ function renderTabletBridgeSetup(info) {
         var dLut = customLutData(filterKey), str = customLutStrength(filterKey);
         if (!dLut || typeof lutCreateGlRunner !== 'function') { stopLutLive(); return; }
         var _clLive = customLutById(filterKey);
-        var keySig = filterKey + '|' + (_clLive ? _clLive.assetId : '') + '|' + dLut.size, cssFilt = livePreviewCss();
+        var keySig = filterKey + '|' + (_clLive ? _clLive.assetId : '') + '|' + dLut.size, cssFilt = liveStageFilterCss(document);
 
         if (wantStage) {
           var bgOn = typeof bgLive !== 'undefined' && bgLive && bgLive.canvas && bgLive.canvas.style.display !== 'none';
@@ -64983,7 +65260,9 @@ function renderTabletBridgeSetup(info) {
             if (!lutLive.gl) lutLive.gl = lutCreateGlRunner(lutLive.canvas);
             if (lutLive.gl.render(src, dLut, keySig, str, w, h, false)) {
               lutLive.activeBg = bgOn;
-              lutLive.canvas.style.transform = bgOn ? '' : (video.style.transform || '');
+              if (bgOn) lutLive.canvas.style.transform = '';
+              else if (typeof applyCameraPreviewTransform === 'function') applyCameraPreviewTransform(lutLive.canvas, typeof mirrorPreview === 'function' && mirrorPreview(), true);
+              else lutLive.canvas.style.transform = video.style.transform || '';
               lutLive.canvas.style.filter = cssFilt;
               if (lutLive.canvas.style.display === 'none') {
                 lutLive.canvas.style.display = 'block';
@@ -65024,8 +65303,10 @@ function renderTabletBridgeSetup(info) {
       document.addEventListener('visibilitychange', function () { if (document.hidden) stopLutLive(); });
 
       function applyLiveFilter() {
-        video.style.filter = livePreviewCss();
-        try { document.getElementById('surroundVideo').style.filter = video.style.filter; } catch (e) { }
+        var stageFilt = liveStageFilterCss(document);
+        video.style.filter = stageFilt;
+        try { document.getElementById('surroundVideo').style.filter = stageFilt; } catch (e) { }
+        try { if (lutLive && lutLive.canvas && lutLive.canvas.style.display !== 'none') lutLive.canvas.style.filter = stageFilt; } catch (e) { }
         try { syncCustomLutToNative(); } catch (e) { }
         try { if (hasNativeCamBridge()) window.__PBCam.setFilter(filterKey || 'none', !!softSkin); } catch (e) { }
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
@@ -65034,7 +65315,7 @@ function renderTabletBridgeSetup(info) {
         try { if (typeof scpRefresh === 'function') scpRefresh(); } catch (e) { }
         try { syncLutLiveLoop(); } catch (e) { }
         try { if (typeof refreshLutActiveBar === 'function') refreshLutActiveBar(); } catch (e) { }
-        if (localGuestOpen()) { try { G.v.style.filter = livePreviewCss(); } catch (e) { } }
+        if (localGuestOpen()) { try { G.v.style.filter = liveStageFilterCss(G.d); } catch (e) { } }
         if (typeof tabletBridgeSync === 'function') tabletBridgeSync();
       }
       // Per-look grain strength, vignette strength and light leak for the vintage looks.
@@ -107020,12 +107301,13 @@ function fxWavUrl(kind) {
         if (!show) return;
         if (stream && scpVideo.paused) { try { var pr = scpVideo.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { } }
         if (stream && typeof camVerifyVisibleFrame === 'function') { try { camVerifyVisibleFrame(scpVideo); } catch (e) { } }
-        scpVideo.style.transform = video.style.transform || '';
-        scpVideo.style.filter = video.style.filter || '';
-        var layout = scpFit === 'layout', a = camAspect();
+        var layout = scpFit === 'layout', a = (typeof camViewAspect === 'function') ? camViewAspect() : camAspect();
         if (layout) { try { a = currentBoxAspect(); } catch (e) { } }
         scpFrame.style.setProperty('--scp-aspect', a.toFixed(4));
         scpFrame.classList.toggle('crop', layout);
+        if (typeof applyCameraPreviewTransform === 'function') applyCameraPreviewTransform(scpVideo, typeof mirrorPreview === 'function' && mirrorPreview(), true);
+        else scpVideo.style.transform = video.style.transform || '';
+        scpVideo.style.filter = video.style.filter || '';
         var sz = camVideoSize();
         var hasNativeFrame = useNative && nativeCamHasFrame();
         var isDslr = currentDeviceId === USB_CAM_ID;

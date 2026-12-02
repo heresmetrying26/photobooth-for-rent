@@ -695,9 +695,10 @@ html,body{margin:0;height:100%;background:transparent;color:var(--ink);font-fami
 .frame{position:relative;height:min(94vh,calc(56vw / var(--fa,0.8)));aspect-ratio:var(--fa,0.8);border-radius:18px;overflow:hidden;background:transparent;box-shadow:0 20px 50px rgba(60,40,20,.22);}
 body:not(.ps):not(.wel) .frame{max-width:56vw;max-height:94vh;}
 .frame img.vremote,.frame img.res{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}.frame img.vremote{display:none;}.frame img.res{object-fit:contain;background:var(--bg);display:none;z-index:3;}
-.guide{position:absolute;z-index:2;display:none;pointer-events:none;border:3px dashed rgba(255,255,255,.9);border-radius:8px;box-shadow:0 0 0 9999px rgba(10,8,12,.45);}
+.guide{position:absolute;z-index:2;display:none;pointer-events:none;box-sizing:border-box;border:2px solid rgba(255,255,255,.85);border-radius:3px;box-shadow:0 0 0 9999px rgba(0,0,0,.62);}
 .guide.on{display:block;}
 .guide span{position:absolute;left:8px;top:6px;font:800 10px Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;opacity:.85;text-shadow:0 1px 4px rgba(0,0,0,.6);}
+body.ps .guide span{display:none;}
 .cd{position:absolute;top:2.5%;right:2%;display:none;align-items:center;justify-content:center;z-index:4;opacity:var(--ui-cd-opacity,1);}
 .cdw{position:relative;width:calc(min(18vh,11vw) * var(--ui-cd-scale,1));aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;}
 .cdw svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);}

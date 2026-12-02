@@ -783,6 +783,7 @@ namespace Pb4uCam
                     try { if (canonMovieRec) { SetEos(0xD1B8, 0); canonMovieRec = false; } } catch { }
                     try { CanonToCard(false); } catch { }
                     try { CanonRestoreAspect(); } catch { }
+                    try { CanonRestoreExpSim(); } catch { }
                     try { if (live) SetEos(0xD1B0, 0); ptp.Op(0x9115, 0); ptp.Op(0x9114, 0); } catch { }
                 }
                 if (nikon)
@@ -797,6 +798,7 @@ namespace Pb4uCam
             ptp = null; live = false; devId = null; nikon = false; canon = false; sony = false; sonyClock = null; sonyDestBlocked = false;
             canonHostGaveUp = false; canonHostWorked = false; canonNoAfBad = false; canonToHost = false; canonSaveBoth = false; canonLiveOffSw.Reset();
             canonAspectChanged = false; canonAspectCrop = false; canonAspectOrig = 0;
+            canonExpSimChanged = false; canonExpSimOrig = 0;
             canonMovieRec = false; canonMovieRestoredHost = false; nikonMovieRec = false; nikonPrevMedia = null; nikonPrevLvSel = null;
         }
 
@@ -1710,6 +1712,7 @@ namespace Pb4uCam
         const ushort EOS_AVAIL_SHOTS = 0xD11B;
         const ushort EOS_SAVETO = 0xD11C;
         const ushort EOS_MULTI_ASPECT = 0xD194;   // 0 = 3:2 (native full sensor), 1 = 1:1, 2 = 4:3, 3/7 = 16:9
+        const ushort EOS_EXPSIM = 0xD1B7;         // 0 = Exposure simulation disabled (auto-bright live view), 1 = enabled
         const uint SAVETO_CARD = 2, SAVETO_HOST = 4, SAVETO_BOTH = 6;
         static Dictionary<ushort, List<uint>> eosAvail = new Dictionary<ushort, List<uint>>();   // the values the camera says a setting can take
         static bool canonToHost;          // the camera is set to send photos to the computer (put back on the card when we let go of it)
@@ -1720,6 +1723,8 @@ namespace Pb4uCam
         static bool canonAspectChanged;   // 0xD194 was cropped (16:9, 1:1, 4:3) and switched to 3:2 (0); restore on CloseCamera
         static bool canonAspectCrop;      // 0xD194 is non-3:2 and could not be switched to 3:2
         static uint canonAspectOrig = 0;
+        static bool canonExpSimChanged;   // 0xD1B7 was enabled (1) and disabled (0) for bright live view; restore on CloseCamera
+        static uint canonExpSimOrig = 0;
         static bool canonMovieRec = false;
         static bool canonMovieRestoredHost = false;
         static Stopwatch canonMovieStartedAt = new Stopwatch();
@@ -2045,6 +2050,7 @@ namespace Pb4uCam
             eosVals.Clear(); eosAvail.Clear(); canonNew.Clear(); gotFrame = false;
             canonToHost = false; canonSaveBoth = false; canonLags.Clear(); canonLiveBackPending = false; canonFocusInShot = false;
             canonAspectChanged = false; canonAspectCrop = false; canonAspectOrig = 0;
+            canonExpSimChanged = false; canonExpSimOrig = 0;
             canonMovieRec = false; canonMovieRestoredHost = false; canonMovieStartedAt.Reset();
             canonLiveOffSw.Reset();
             if (recoverNext)
@@ -2077,6 +2083,7 @@ namespace Pb4uCam
             lastShutterMs = 0;
             CanonSingleShot();
             CanonAspect32();
+            CanonExpSimOff();
             if (saveToCard)
             {
                 try
@@ -2154,6 +2161,38 @@ namespace Pb4uCam
             if (!canonAspectChanged) return;
             canonAspectChanged = false;
             try { uint r = SetEos(EOS_MULTI_ASPECT, canonAspectOrig); Log("Aspect ratio: restored to " + canonAspectOrig + ": " + H(r)); }
+            catch (GoneException) { throw; }
+            catch { }
+        }
+
+        // Canon EOS Exposure simulation (0xD1B7): when enabled (1) in Manual flash/strobe mode, Live View simulates the dark
+        // ambient exposure and looks dim behind mirror glass while the flash photo comes out bright. Disable (0) for the booth
+        // session so Live View stays bright like dslrBooth, and restore the photographer's original setting on CloseCamera().
+        static void CanonExpSimOff()
+        {
+            uint es;
+            if (!eosVals.TryGetValue(EOS_EXPSIM, out es) || es == 0) return;
+            try
+            {
+                uint r = SetEos(EOS_EXPSIM, 0);
+                if (r == Ptp.OK) CanonPoll();
+                uint now = es;
+                bool hasNow = eosVals.TryGetValue(EOS_EXPSIM, out now);
+                bool ok = r == Ptp.OK && (!hasNow || now == 0);
+                Log("Exposure simulation was " + es + ": disabled (0) for bright live view: " + H(r) + (ok ? "" : " (kept " + (hasNow ? now : es) + ")"));
+                if (ok && !canonExpSimChanged) { canonExpSimOrig = es; canonExpSimChanged = true; }
+            }
+            catch (GoneException) { throw; }
+            catch (Exception e)
+            {
+                Log("Exposure simulation not changed: " + e.Message);
+            }
+        }
+        static void CanonRestoreExpSim()
+        {
+            if (!canonExpSimChanged) return;
+            canonExpSimChanged = false;
+            try { uint r = SetEos(EOS_EXPSIM, canonExpSimOrig); Log("Exposure simulation: restored to " + canonExpSimOrig + ": " + H(r)); }
             catch (GoneException) { throw; }
             catch { }
         }

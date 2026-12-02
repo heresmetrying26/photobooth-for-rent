@@ -15,6 +15,7 @@ const NOTREADY = 0xA102;                 // Canon: "not ready yet, ask again"
 const EOS_AVAIL_SHOTS = 0xD11B;
 const EOS_SAVETO = 0xD11C;
 const EOS_MULTI_ASPECT = 0xD194;         // 0 = 3:2 (native full sensor), 1 = 1:1, 2 = 4:3, 3/7 = 16:9
+const EOS_EXPSIM = 0xD1B7;               // 0 = Exposure simulation disabled (auto-bright live view), 1 = enabled
 const SAVETO_CARD = 2, SAVETO_HOST = 4;
 const CANON = 0x04a9, NIKON = 0x04b0, SONY = 0x054c;   // USB vendor ids
 const BRANDS = new Map([[CANON, 'canon'], [NIKON, 'nikon'], [SONY, 'sony']]);
@@ -43,7 +44,7 @@ const s = {
   ops: [], props: [], live: false, gotFrame: false, setupNote: '', diag: '',
   eosVals: new Map(), eosAvail: new Map(), newFiles: [], pollAt: 0, keepAt: 0, liveAt: 0, liveOffAt: 0, lastShutterMs: 0, recoverNext: false, saveToCard: false,
   toHost: false, hostGaveUp: false, hostWorked: false, destOrig: SAVETO_CARD, lastPollEvents: 0,
-  aspectChanged: false, aspectCrop: false, aspectOrig: 0, movieRec: false, movieRestoredHost: false
+  aspectChanged: false, aspectCrop: false, aspectOrig: 0, expSimChanged: false, expSimOrig: 0, movieRec: false, movieRestoredHost: false
 };
 
 const has = (op) => s.ops.includes(op);
@@ -253,9 +254,33 @@ async function canonRestoreAspect() {
   catch (e) { if (e instanceof GoneError) throw e; }
 }
 
+// Canon EOS Exposure simulation (0xD1B7): when enabled (1) in Manual flash/strobe mode, Live View simulates the dark
+// ambient exposure and looks dim behind mirror glass while the flash photo comes out bright. Disable (0) for the booth
+// session so Live View stays bright like dslrBooth, and restore the photographer's original setting on closeCamera().
+async function canonExpSimOff() {
+  const es = s.eosVals.get(EOS_EXPSIM);
+  if (es === undefined || es === 0) return;
+  try {
+    const r = await setEos(EOS_EXPSIM, 0);
+    if (r === OK) await poll();
+    const now = s.eosVals.get(EOS_EXPSIM);
+    const ok = r === OK && (now === undefined || now === 0);
+    log('Exposure simulation was ' + es + ': disabled (0) for bright live view: ' + hex(r) + (ok ? '' : ' (kept ' + now + ')'));
+    if (ok && !s.expSimChanged) { s.expSimOrig = es; s.expSimChanged = true; }
+  } catch (e) { if (e instanceof GoneError) throw e; log('Exposure simulation not changed: ' + e.message); }
+}
+
+async function canonRestoreExpSim() {
+  if (!s.expSimChanged) return;
+  s.expSimChanged = false;
+  try { const r = await setEos(EOS_EXPSIM, s.expSimOrig); log('Exposure simulation: restored to ' + s.expSimOrig + ': ' + hex(r)); }
+  catch (e) { if (e instanceof GoneError) throw e; }
+}
+
 async function prepare() {
   s.setupNote = ''; s.eosVals.clear(); s.eosAvail.clear(); s.newFiles = []; s.gotFrame = false;
   s.toHost = false; s.hostWorked = false; s.liveOffAt = 0; s.aspectChanged = false; s.aspectCrop = false; s.aspectOrig = 0;
+  s.expSimChanged = false; s.expSimOrig = 0;
   s.movieRec = false; s.movieRestoredHost = false;
   if (s.recoverNext) {
     s.recoverNext = false;
@@ -278,6 +303,7 @@ async function prepare() {
   s.lastShutterMs = 0;
   await singleShot();
   await canonAspect32();
+  await canonExpSimOff();
   try { await canonToHost(); } catch (e) { if (e instanceof GoneError) throw e; log('Save to host not set: ' + e.message); }
   s.keepAt = Date.now();
 }
@@ -616,6 +642,7 @@ async function closeCamera() {
       try { if (s.movieRec) { await setEos(0xD1B8, 0); s.movieRec = false; } } catch { /* ignore */ }
       try { await canonToCard(false); } catch { /* ignore */ }
       try { await canonRestoreAspect(); } catch { /* ignore */ }
+      try { await canonRestoreExpSim(); } catch { /* ignore */ }
       try { if (s.live) await setEos(0xD1B0, 0); await p.op(0x9115, 0); await p.op(0x9114, 0); } catch { /* ignore */ }
     }
     try { await p.closeSession(); } catch { /* ignore */ }
@@ -623,6 +650,7 @@ async function closeCamera() {
   }
   s.ptp = null; s.entry = null; s.live = false; s.liveOffAt = 0; s.ops = []; s.props = []; s.drv = null; s.brand = 'canon'; s.battery = -1;
   s.toHost = false; s.hostGaveUp = false; s.hostWorked = false; s.aspectChanged = false; s.aspectCrop = false; s.aspectOrig = 0;
+  s.expSimChanged = false; s.expSimOrig = 0;
   s.movieRec = false; s.movieRestoredHost = false;
 }
 

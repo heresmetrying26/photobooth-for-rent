@@ -34,6 +34,9 @@ namespace PbCanonTest
         public uint AvailShots = 500;
         public uint AspectRatio = 0;
         public bool RefuseAspect = false;
+        public uint ExpSim = 0;
+        public bool HasExpSim = false;
+        public bool RefuseExpSim = false;
         public bool LiveOn = false;
         public uint LiveOut = 0;
         public bool RefuseLcdLive = false;
@@ -211,6 +214,12 @@ namespace PbCanonTest
                 AspectRatio = val;
                 EvProp(0xD194, val);
             }
+            else if (prop == 0xD1B7)
+            {
+                if (RefuseExpSim) return 0x2005;
+                ExpSim = val;
+                EvProp(0xD1B7, val);
+            }
             return OK;
         }
     }
@@ -242,6 +251,7 @@ $mClose = $W.GetMethod('CloseCamera', $flags)
 $mIsDslr = $W.GetMethod('CanonIsDslr', $flags)
 $mInfoJson = $W.GetMethod('InfoJson', $flags)
 $mAspect32 = $W.GetMethod('CanonAspect32', $flags)
+$mExpSimOff = $W.GetMethod('CanonExpSimOff', $flags)
 $mCheck = [Pb4uCam.Ptp].GetMethod('Check', $flags)
 
 function Reset-Worker([PbCanonTest.RealisticEos]$cam, [string]$model, [uint16[]]$opList, [uint32]$initialSaveTo, [uint32]$afMode) {
@@ -263,6 +273,8 @@ function Reset-Worker([PbCanonTest.RealisticEos]$cam, [string]$model, [uint16[]]
     $W.GetField('canonAspectChanged', $flags).SetValue($null, $false)
     $W.GetField('canonAspectCrop', $flags).SetValue($null, $false)
     $W.GetField('canonAspectOrig', $flags).SetValue($null, [uint32]0)
+    $W.GetField('canonExpSimChanged', $flags).SetValue($null, $false)
+    $W.GetField('canonExpSimOrig', $flags).SetValue($null, [uint32]0)
     $W.GetField('canonLiveOffSw', $flags).GetValue($null).Reset()
     $cam.SaveTo = $initialSaveTo
     $cam.AvailShots = if ($initialSaveTo -eq 4) { 0 } else { 500 }
@@ -271,6 +283,7 @@ function Reset-Worker([PbCanonTest.RealisticEos]$cam, [string]$model, [uint16[]]
     $cam.EvProp(0xD11B, $cam.AvailShots)
     $cam.EvProp(0xD108, $afMode)
     $cam.EvProp(0xD194, $cam.AspectRatio)
+    if ($cam.HasExpSim) { $cam.EvProp(0xD1B7, $cam.ExpSim) }
     [void]$mPoll.Invoke($null, $null)
 }
 
@@ -490,6 +503,33 @@ Reset-Worker $cam1500Busy 'Canon EOS 1500D' $eos60Ops 2 3
 Check '1500D transient BUSY on 0xD1B0=3 does not downgrade to PC-only (0xD1B0=2)' (
     $cam1500Busy.LiveOut -eq 0 -and -not ($cam1500Busy.LogOps -contains 'SET_D1B0=2')
 ) ("out=$($cam1500Busy.LiveOut) ops=$($cam1500Busy.LogOps -join ' ')")
+
+# --- 16. Canon EOS Exposure simulation (0xD1B7=1) disabled for bright live view and restored on CloseCamera() ---
+$camExp = New-Object PbCanonTest.RealisticEos
+$camExp.IsDslr = $true
+$camExp.HasExpSim = $true
+$camExp.ExpSim = 1
+Reset-Worker $camExp 'Canon EOS 6D' $eos60Ops 2 3
+[void]$mExpSimOff.Invoke($null, $null)
+Check 'Canon 6D disables Exposure simulation (0xD1B7: 1 -> 0) for bright live view' (
+    $camExp.ExpSim -eq 0 -and ($W.GetField('canonExpSimChanged', $flags).GetValue($null) -eq $true)
+) ("expSim=$($camExp.ExpSim) changed=$($W.GetField('canonExpSimChanged', $flags).GetValue($null))")
+[void]$mClose.Invoke($null, $null)
+Check 'Canon 6D CloseCamera() restores original Exposure simulation (0xD1B7 -> 1)' (
+    $camExp.ExpSim -eq 1 -and (-not $W.GetField('canonExpSimChanged', $flags).GetValue($null))
+) ("expSim=$($camExp.ExpSim) changed=$($W.GetField('canonExpSimChanged', $flags).GetValue($null))")
+
+# --- 17. Canon EOS refusing 0xD1B7 (or without 0xD1B7) is safely ignored without failing ---
+$camExpRef = New-Object PbCanonTest.RealisticEos
+$camExpRef.IsDslr = $true
+$camExpRef.HasExpSim = $true
+$camExpRef.ExpSim = 1
+$camExpRef.RefuseExpSim = $true
+Reset-Worker $camExpRef 'Canon EOS 1300D' $eos60Ops 2 3
+[void]$mExpSimOff.Invoke($null, $null)
+Check 'Canon refusing 0xD1B7 does not throw and leaves canonExpSimChanged=false' (
+    $camExpRef.ExpSim -eq 1 -and (-not $W.GetField('canonExpSimChanged', $flags).GetValue($null))
+) ("expSim=$($camExpRef.ExpSim) changed=$($W.GetField('canonExpSimChanged', $flags).GetValue($null))")
 
 [void]$mClose.Invoke($null, $null)
 if ($fails -eq 0) { Write-Output 'PASS'; exit 0 } else { Write-Output "FAIL ($fails)"; exit 1 }

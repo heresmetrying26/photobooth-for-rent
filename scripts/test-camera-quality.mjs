@@ -1251,8 +1251,8 @@ test('whole-camera live view: a turned camera swaps the shape, the highlight sit
   const same = el(); ipad.placeGuide(same, 1.5, 1.5, true);
   assert(!same.classList.on, 'no highlight when the box is already the whole picture');
 });
-test('whole-camera live view: stage, guest window and saved setup all follow the same switch; the default stays "cut to the box"', () => {
-  assert(/var liveFullOn = false;/.test(page), 'off by default');
+test('whole-camera live view: stage, guest window and saved setup all follow the same switch; default is whole camera + highlighted box', () => {
+  assert(/var liveFullOn = true;/.test(page), 'on by default (like dslrBooth)');
   assert(page.includes("var fullView = !!liveFullOn && state === 'capturing', camV = fullView ? camViewAspect() : cam;"), 'stage decides full view only while shooting');
   assert(page.includes("var sa = state === 'capturing' ? (fullView ? camV : box)"), 'stage takes the camera shape in full view, the box shape otherwise');
   assert(page.includes("placeGuide(document.getElementById('boxGuide'), camV, box, guideOn)"), 'main stage highlight');
@@ -1265,10 +1265,100 @@ test('whole-camera live view: stage, guest window and saved setup all follow the
   assert(page.includes("var _fitRotStage = function ()"), 'applyStageAspect re-fits rotated camera preview when stage shape changes');
   assert(page.includes('liveFull: !!liveFullOn'), 'saved with Setup');
   assert(/typeof s\.liveFull === 'boolean'/.test(page), 'restored from Setup');
-  assert(page.includes('id="liveFullToggle"'), 'Setup has the switch');
+  assert(page.includes('id="liveFullToggle" checked'), 'Setup switch starts checked');
   // shots are always the whole camera frame, so the print never depends on the switch
   const grab = pageFunction('grabFrameCanvas');
   assert(/sx = 0, sy = 0, sw = vw, sh = vh/.test(grab), 'shots are stored whole');
+});
+
+test('rotated camera live view: applyStageAspect refits 90/270 video to current stage dimensions (no tiny square crop)', () => {
+  const applyStage = pageFunction('applyStageAspect');
+  assert(applyStage.includes('applyCameraPreviewTransform(video, mirNow, true)'), 'applyStageAspect refits rotated stage video after sizing');
+  assert(applyStage.includes('applyCameraPreviewTransform(G.v, mirNow && !gBgOn, true)'), 'applyStageAspect refits rotated guest video');
+  // Simulate a 1080x490 wide Shot 1 and 1080x1620 portrait full-camera stage with 90° camera rotation
+  const sb = {
+    cameraRotation: 90,
+    cameraRotationBaseStyles: new WeakMap(),
+  };
+  vm.createContext(sb);
+  vm.runInContext(['cameraTransform', 'applyCameraPreviewTransform'].map(pageFunction).join('\n'), sb);
+  const mkStyle = () => {
+    const s = {};
+    s.getPropertyValue = (k) => s[k] || '';
+    s.getPropertyPriority = () => '';
+    s.setProperty = (k, v) => { s[k] = v; };
+    s.removeProperty = (k) => { delete s[k]; };
+    return s;
+  };
+  const el = { style: mkStyle(), parentElement: { clientWidth: 1080, clientHeight: 490 } };
+  sb.applyCameraPreviewTransform(el, true, true);
+  assert.equal(el.style.transform, 'scaleX(-1) rotate(90deg)', 'rotated mirror applies scaleX(-1) AFTER rotate(90deg) so guests stay upright');
+  assert.equal(el.style.width, '490px', 'wide stage: pre-rotation width = parent height');
+  assert.equal(el.style.height, '1080px', 'wide stage: pre-rotation height = parent width');
+  assert.equal(el.style.left, '295px', 'wide stage: centered horizontally');
+  assert.equal(el.style.top, '-295px', 'wide stage: centered vertically');
+  // Resize parent to 1080x1620 (portrait full-camera stage) and refit
+  el.parentElement.clientWidth = 1080; el.parentElement.clientHeight = 1620;
+  sb.applyCameraPreviewTransform(el, true, true);
+  assert.equal(el.style.width, '1620px', 'portrait full stage: pre-rotation width = 1620px');
+  assert.equal(el.style.height, '1080px', 'portrait full stage: pre-rotation height = 1080px');
+  assert.equal(el.style.left, '-270px', 'portrait full stage: centered horizontally');
+  assert.equal(el.style.top, '270px', 'portrait full stage: centered vertically');
+  assert.equal(el.style.transform, 'scaleX(-1) rotate(90deg)', 'mirror runs after 90° rotation so preview stays upright');
+  // Captured mirrored shot at 90°/270° uses R(-θ)·M_x so saved photos stay upright too
+  let lastRot = 0;
+  const rsb = {
+    cameraRotation: 90,
+    mirrorOutput: () => true,
+    document: {
+      createElement: () => ({
+        width: 0, height: 0,
+        getContext: () => ({ translate() {}, rotate(r) { lastRot = Math.round(r * 180 / Math.PI); }, drawImage() {} })
+      })
+    }
+  };
+  vm.createContext(rsb);
+  vm.runInContext(pageFunction('rotateCameraShotCanvas'), rsb);
+  rsb.rotateCameraShotCanvas({ width: 1200, height: 800 });
+  assert.equal(lastRot, 270, 'mirrored 90° shot rotates 270° so pre-mirrored frame stays upright');
+});
+
+test('live view auto-brightness: on by default, respects explicit off, lifts dark mirror/flash scenes without blowing out whites', () => {
+  const store = new Map();
+  const sb = {
+    LIVE_AUTO_TARGET: 0.56,
+    LIVE_AUTO_MAX: 3,
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k)
+    }
+  };
+  vm.createContext(sb);
+  vm.runInContext(['liveBrightKey', 'liveBrightAutoKey', 'liveBrightAutoOn', 'liveManualBrightness', 'liveAutoPlan'].map(pageFunction).join('\n'), sb);
+  assert.equal(sb.liveBrightAutoOn(), true, 'auto-brighten is ON by default');
+  store.set(sb.liveBrightAutoKey(), '0');
+  assert.equal(sb.liveBrightAutoOn(), false, 'explicitly turning auto-brighten off persists as "0"');
+  store.set(sb.liveBrightAutoKey(), '1');
+  assert.equal(sb.liveBrightAutoOn(), true, 'explicitly turning auto-brighten on works');
+  // 1. Dark mirror booth (bright walls p90=0.65, dark subject gm=0.30): lifts face via gamma + gain without blowing highlights
+  const mirror = sb.liveAutoPlan(0.30, 0.65, 1);
+  assert(mirror.b >= 1.8 && mirror.amp <= 1.5 && mirror.exp < 0.9, 'mirror scene uses highlight-safe gamma lift: ' + JSON.stringify(mirror));
+  const faceLifted = mirror.amp * Math.pow(0.20, mirror.exp);
+  assert(faceLifted >= 0.36, 'dark face (0.20) lifted near 2x: ' + faceLifted.toFixed(3));
+  // 2. Very dark manual flash DSLR (gm=0.12, p90=0.22): hits max boost 3.0
+  const flash = sb.liveAutoPlan(0.12, 0.22, 1);
+  assert.equal(flash.b, 3, 'very dark flash live view reaches 3x boost: ' + JSON.stringify(flash));
+  // 3. Backlit scene (gm=0.25, bright window p90=0.92): keeps linear gain low and shifts lift into shadow gamma
+  const backlit = sb.liveAutoPlan(0.25, 0.92, 1);
+  assert(backlit.amp <= 1.1 && backlit.exp <= 0.6, 'backlit scene protects highlights via gamma: ' + JSON.stringify(backlit));
+  // 4. Already bright studio (gm=0.62, p90=0.85): untouched
+  const bright = sb.liveAutoPlan(0.62, 0.85, 1);
+  assert.equal(bright.b, 1, 'already bright picture stays untouched');
+  assert.equal(bright.exp, 1, 'already bright picture applies no gamma');
+  // 5. Manual floor always respected even in bright room
+  const manual = sb.liveAutoPlan(0.62, 0.70, 2);
+  assert.equal(manual.b, 2, 'manual brightness floor respected: ' + JSON.stringify(manual));
 });
 
 // ---- the committed page is what the sources make ----

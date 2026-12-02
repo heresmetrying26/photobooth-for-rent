@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-02 — Setup > Design: design rename now sticks, guest category label tucked away (unreleased)
+
+- **Rename did nothing (`gdRenameBtn` handler, `protected/src/booth.src.html`):** the handler took `cur = guestDesigns[activeDesignIdx]`, awaited the name box (`askText`), then wrote `cur.name`. While the box was open the setup auto-save ran `syncActiveDesignSlot()`, which replaces `guestDesigns[activeDesignIdx]` with a new object (`captureCurrentDesignSlot`), so the new name went onto a detached copy: the toast said "Renamed to …" but the pill kept its old name. Reproduced in the browser preview (toast right, pill "Design 1"); now `cur` is looked up again by `id` after the box closes. The 2026-12-01 "pill rename" entry missed this because it only moved the click target.
+- **Guest category label:** the "Guest category label" box (default "Customised frames") no longer shows by default under Pick multiple. The hint line gets a "Rename category" link that opens it (`gdFramesLabelToggle`, `gdFramesLabelOpen`); it also opens by itself when a non-default label is already saved. `.gd-frames-label-row[hidden]` added because the row's `display:flex` overrode `hidden`.
+- **Checked:** preview run (Pick multiple, Rename, new name shown in the pill; label box collapsed, opens from the link). Not checked with real uploaded custom frames (label box is only drawn when frames exist), nor on tablets / the laptop app. `npm run build` run; `assemble-booth --check` and `test-booth-startup` pass; `test-camera-quality` still fails 2 iOS Swift checks that do not touch this change.
+
 ## 2026-12-02 — Tablet app: a camera plugged back in connects at once (Sony A6400 "Check the connected device") (unreleased)
 
 - **Why:** a client's Sony A6400 on an Android tablet worked, then after unplug + replug the camera screen showed "Check the connected device" (the camera's own message: USB link up, no PTP session opened by the host). Root cause is NOT confirmed; the most likely cause is that Android drops the USB permission when the cable is pulled and `UsbCameraHelper.requestPermission` waits up to 60 s for the operator to tap OK on a popup they may never see. Waiting for the client's "Copy camera log" (look for `drop`, `drop-usb`, `usb-attached`, `frame-fail` lines).

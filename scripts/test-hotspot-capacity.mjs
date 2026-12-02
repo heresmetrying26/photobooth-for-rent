@@ -322,20 +322,50 @@ await check('Embedded Windows PowerShell scripts parse cleanly and avoid heavy W
   }
 });
 
-await check('Desktop main.mjs, preload.cjs, and built protected/booth.html wire boost, recycle & auto-recycle cleanly', async () => {
+await check('Firewall repair result formatter handles block rules, Public/Private block-all profiles, and 3rd-party firewalls', async () => {
+  const clean = hotspot.formatFirewallFixResult({ removedBlocks: 0, unblockedProfiles: [], stillBlockedProfiles: [], thirdPartyFirewalls: [] });
+  assert.equal(clean.ok, true);
+  assert.equal(clean.warning, '');
+  assert.match(clean.message, /Windows Firewall updated/);
+
+  const fixed = hotspot.formatFirewallFixResult({ removedBlocks: 2, unblockedProfiles: ['Public'], stillBlockedProfiles: [], thirdPartyFirewalls: [] });
+  assert.equal(fixed.removedBlocks, 2);
+  assert.deepEqual(fixed.unblockedProfiles, ['Public']);
+  assert.equal(fixed.warning, '');
+  assert.match(fixed.message, /cleared 2 block rules/);
+  assert.match(fixed.message, /Block all incoming connections.*Public/);
+
+  const thirdParty = hotspot.formatFirewallFixResult({ removedBlocks: 0, unblockedProfiles: [], stillBlockedProfiles: [], thirdPartyFirewalls: 'McAfee' });
+  assert.deepEqual(thirdParty.thirdPartyFirewalls, ['McAfee']);
+  assert.match(thirdParty.warning, /McAfee/);
+  assert.match(thirdParty.message, /McAfee/);
+
+  const locked = hotspot.formatFirewallFixResult({ removedBlocks: 1, unblockedProfiles: [], stillBlockedProfiles: ['Public'], thirdPartyFirewalls: ['ESET Firewall', 'Avast'] });
+  assert.match(locked.warning, /locked ON for Public/);
+  assert.match(locked.warning, /ESET Firewall, Avast/);
+});
+
+await check('Desktop main.mjs, preload.cjs, and built protected/booth.html wire boost, recycle, auto-recycle & Step 6 Fix Firewall cleanly', async () => {
   assert.match(mainSrc, /getHotspotTrafficState/);
   assert.match(mainSrc, /ipcMain\.handle\('pb4u:hotspotRaiseLimit'/);
   assert.match(mainSrc, /ipcMain\.handle\('pb4u:hotspotRecycle'/);
   assert.match(mainSrc, /ipcMain\.handle\('pb4u:hotspotAutoRecycle'/);
+  assert.match(mainSrc, /ipcMain\.handle\('pb4u:hotspotFixFirewall'/);
   assert.match(preloadSrc, /hotspotRaiseLimit:/);
   assert.match(preloadSrc, /hotspotRecycle:/);
   assert.match(preloadSrc, /hotspotAutoRecycle:/);
+  assert.match(preloadSrc, /hotspotFixFirewall:/);
+  assert.match(hotspotSrc, /AllowInboundRules/);
+  assert.match(hotspotSrc, /FirewallProduct/);
   assert.match(boothHtml, /id="deskHotspotBoost"/);
   assert.match(boothHtml, /id="deskHotspotRecycle"/);
   assert.match(boothHtml, /id="deskHotspotAutoRecycle"/);
+  assert.match(boothHtml, /id="deskHotspotFw"/);
+  assert.match(boothHtml, /id="deskHotspotFwHint"/);
   assert.match(boothHtml, /api\.hotspotRaiseLimit\(20\)/);
   assert.match(boothHtml, /api\.hotspotRecycle\(\)/);
   assert.match(boothHtml, /api\.hotspotAutoRecycle\(/);
+  assert.match(boothHtml, /api\.hotspotFixFirewall\(\)/);
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

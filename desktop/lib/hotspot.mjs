@@ -354,11 +354,20 @@ public static class Pb4uLoop {
 `;
 
 // Firewall-only elevated fix (Windows): removes any auto-created Inbound Block rules (which override Allow on Public/Hotspot
-// profiles) and adds profile=any Allow rules for ports 47777-47797 + 192.168.137.0/24. Runs only when explicitly clicked.
+// profiles), adds profile=any Allow rules for ports 47777-47797 + 192.168.137.0/24, disables "Block all incoming connections"
+// (AllowInboundRules=False) if enabled on Public/Private, and reports any active 3rd-party firewall (McAfee, Avast, ESET, etc.).
+// Runs only when explicitly clicked.
 const FIX_FIREWALL_PS = String.raw`$ErrorActionPreference = 'Stop'
 $out = '@OUT@'
 $exe = '@EXE@'
-$res = @{ ok = $false; removedBlocks = 0; error = '' }
+$res = @{
+  ok = $false
+  removedBlocks = 0
+  unblockedProfiles = @()
+  stillBlockedProfiles = @()
+  thirdPartyFirewalls = @()
+  error = ''
+}
 try {
   try {
     $blocks = @(Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | Where-Object { $_.Program -eq $exe -or $_.Program -like '*photobooth4u*.exe' } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' })
@@ -373,6 +382,38 @@ try {
   netsh advfirewall firewall add rule name="photobooth4u local booth" dir=in action=allow program="$exe" protocol=TCP localport=47777-47797 enable=yes profile=any remoteip=192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 | Out-Null
   netsh advfirewall firewall delete rule name="photobooth4u local booth port" | Out-Null
   netsh advfirewall firewall add rule name="photobooth4u local booth port" dir=in action=allow protocol=TCP localport=47777-47797 enable=yes profile=any remoteip=192.168.137.0/24,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 | Out-Null
+  try {
+    $unblocked = New-Object System.Collections.ArrayList
+    $stillBlocked = New-Object System.Collections.ArrayList
+    foreach ($pname in @('Public', 'Private')) {
+      $prof = Get-NetFirewallProfile -Name $pname -ErrorAction SilentlyContinue
+      if ($prof -and ([string]$prof.AllowInboundRules -eq 'False')) {
+        try { Set-NetFirewallProfile -Name $pname -AllowInboundRules True -ErrorAction SilentlyContinue } catch { }
+        $after = Get-NetFirewallProfile -Name $pname -ErrorAction SilentlyContinue
+        if ($after -and ([string]$after.AllowInboundRules -eq 'False')) {
+          [void]$stillBlocked.Add($pname)
+        } else {
+          [void]$unblocked.Add($pname)
+        }
+      }
+    }
+    $res.unblockedProfiles = @($unblocked)
+    $res.stillBlockedProfiles = @($stillBlocked)
+  } catch { }
+  try {
+    $tpList = New-Object System.Collections.ArrayList
+    $fws = @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName 'FirewallProduct' -ErrorAction SilentlyContinue)
+    foreach ($fw in $fws) {
+      $nm = ([string]$fw.displayName).Trim()
+      if (-not $nm -or $nm -match 'Windows\s+(Defender|Firewall)') { continue }
+      $state = 0
+      try { $state = [uint32]$fw.productState } catch { }
+      if (($state -band 0xF000) -eq 0x1000) {
+        if (-not $tpList.Contains($nm)) { [void]$tpList.Add($nm) }
+      }
+    }
+    $res.thirdPartyFirewalls = @($tpList)
+  } catch { }
   try {
     $icsKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\icssvc\Settings'
     if (-not (Test-Path $icsKey)) { New-Item -Path $icsKey -Force | Out-Null }
@@ -1130,7 +1171,46 @@ export async function hotspotSetup() {
   }
 }
 
-// On-demand elevated Windows Firewall repair for Offline Print Station / Hotspot (Public profile).
+function toStringList(v) {
+  if (Array.isArray(v)) return v.map((s) => String(s || '').trim()).filter(Boolean);
+  if (typeof v === 'string' && v.trim()) return [v.trim()];
+  return [];
+}
+
+// Pure formatter for FIX_FIREWALL_PS output (unit-testable).
+export function formatFirewallFixResult(raw) {
+  const removedBlocks = Math.max(0, Number(raw && raw.removedBlocks) || 0);
+  const unblockedProfiles = toStringList(raw && raw.unblockedProfiles);
+  const stillBlockedProfiles = toStringList(raw && raw.stillBlockedProfiles);
+  const thirdPartyFirewalls = toStringList(raw && raw.thirdPartyFirewalls);
+
+  const notes = [];
+  if (removedBlocks > 0) notes.push('cleared ' + removedBlocks + ' block rule' + (removedBlocks === 1 ? '' : 's'));
+  if (unblockedProfiles.length) notes.push('turned off \u201cBlock all incoming connections\u201d on ' + unblockedProfiles.join(' & '));
+
+  const warns = [];
+  if (stillBlockedProfiles.length) {
+    warns.push('Windows Firewall still has \u201cBlock all incoming connections\u201d locked ON for ' + stillBlockedProfiles.join(' & ') + ' \u2014 open Windows Security \u2192 Firewall & network protection and turn it OFF.');
+  }
+  if (thirdPartyFirewalls.length) {
+    warns.push('Active 3rd-party firewall detected (' + thirdPartyFirewalls.join(', ') + ') \u2014 temporarily pause its Firewall or allow photobooth4u / port 47777 if phones still can\u2019t load.');
+  }
+
+  const summary = 'Windows Firewall updated \u2713' + (notes.length ? ' (' + notes.join('; ') + ')' : '') + '.';
+  const warning = warns.join(' ');
+  const message = warning ? (summary + ' \u26a0 ' + warning) : summary;
+  return {
+    ok: true,
+    removedBlocks,
+    unblockedProfiles,
+    stillBlockedProfiles,
+    thirdPartyFirewalls,
+    warning,
+    message
+  };
+}
+
+// On-demand elevated Windows Firewall repair for Booth Wi-Fi / Offline Print Station (Public & Private profiles).
 export async function hotspotFixFirewall() {
   if (!IS_WIN) return { ok: false, error: 'Firewall repair is only needed on Windows.' };
   if (st.busy) return { ok: false, error: 'Busy. Try again in a moment.' };
@@ -1151,8 +1231,13 @@ export async function hotspotFixFirewall() {
       return { ok: false, error: declined ? 'Cancelled. Click Fix Firewall again and choose Yes when Windows asks.' : 'Firewall update didn’t finish.' };
     }
     if (!res.ok) return { ok: false, error: 'Firewall update failed: ' + String(res.error || '').slice(0, 140) };
-    log('firewall repaired (removedBlocks=' + (res.removedBlocks || 0) + ')');
-    return { ok: true, removedBlocks: Number(res.removedBlocks) || 0 };
+    const formatted = formatFirewallFixResult(res);
+    log('firewall repaired (removedBlocks=' + formatted.removedBlocks
+      + (formatted.unblockedProfiles.length ? ', unblocked=' + formatted.unblockedProfiles.join(',') : '')
+      + (formatted.stillBlockedProfiles.length ? ', stillBlocked=' + formatted.stillBlockedProfiles.join(',') : '')
+      + (formatted.thirdPartyFirewalls.length ? ', thirdParty=' + formatted.thirdPartyFirewalls.join(',') : '')
+      + ')');
+    return formatted;
   } catch (e) {
     return { ok: false, error: 'Firewall update failed: ' + String(e && e.message || e).slice(0, 140) };
   } finally {

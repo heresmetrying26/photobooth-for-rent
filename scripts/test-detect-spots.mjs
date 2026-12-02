@@ -186,6 +186,82 @@ const fmt = (spots) => spots.map((s) => [s.x, s.y, s.w, s.h].map((v) => v.toFixe
   check('circle: the coloured circle is marked round with its full 340 px box', !!c && near(c.w * 800, 340, 5) && near(c.h * 1200, 340, 5), c ? (c.w * 800).toFixed(1) + ' x ' + (c.h * 1200).toFixed(1) : 'none');
 }
 
+// 7. A colour per photo (client's keychain sheet): green = photo 1, blue = 2, red = 3, each in a strip box AND a keychain box
+//    (a rectangle and two circles), a number printed in every window, thin divider lines, two slightly different reds.
+const punchApi = (() => {
+  const grab = (name) => {
+    const i = src.findIndex((l) => l.startsWith('      function ' + name + '('));
+    if (i < 0) throw new Error('function ' + name + ' not found');
+    let j = i; while (src[j] !== '      }') j++;
+    return src.slice(i, j + 1).join('\n');
+  };
+  return new Function('MAX_SPOTS', code + '\n' + ['spotPx', 'spotLocal', 'punchEnclosedLabels', 'punchOneSpotOnCanvas'].map(grab).join('\n') + '\nreturn { punchOneSpotOnCanvas };')(40);
+})();
+function ctxFor(f) {
+  return {
+    getImageData(x0, y0, rw, rh) {
+      const out = new Uint8ClampedArray(rw * rh * 4);
+      for (let yy = 0; yy < rh; yy++) for (let xx = 0; xx < rw; xx++) { const s = ((y0 + yy) * f.width + x0 + xx) * 4, o = (yy * rw + xx) * 4; for (let k = 0; k < 4; k++) out[o + k] = f.data[s + k]; }
+      return { data: out, width: rw, height: rh };
+    },
+    putImageData(id, x0, y0) {
+      for (let yy = 0; yy < id.height; yy++) for (let xx = 0; xx < id.width; xx++) { const s = ((y0 + yy) * f.width + x0 + xx) * 4, o = (yy * id.width + xx) * 4; for (let k = 0; k < 4; k++) f.data[s + k] = id.data[o + k]; }
+    },
+  };
+}
+const alphaAt = (f, x, y) => f.data[(y * f.width + x) * 4 + 3];
+{
+  const W = 468, H = 699, navy = [39, 47, 66], green = [115, 212, 77], blue = [15, 184, 218], red = [255, 77, 77], red2 = [255, 43, 43], black = [0, 0, 0];
+  const f = frame(W, H, navy);
+  const digit = (cx, cy) => { fill(f, cx - 12, cy - 35, 24, 70, black); fill(f, cx - 25, cy + 21, 50, 14, black); };   // a chunky number
+  roundBox(f, 14, 18, 215, 187, 0, green, 0, 0); digit(121, 111);
+  roundBox(f, 14, 212, 215, 186, 0, blue, 0, 0); digit(121, 305);
+  roundBox(f, 14, 405, 215, 187, 0, red, 0, 0); digit(121, 498);
+  roundBox(f, 249, 22, 207, 220, 0, green, 0, 0); digit(352, 132);
+  blob(f, 353, 405, 87, blue); digit(353, 405);
+  blob(f, 353, 592, 87, red2); digit(353, 592);
+  fill(f, 234, 0, 1, H, [220, 220, 225]); fill(f, 235, 297, 233, 1, [220, 220, 225]);
+  const auto = api.detectSpotsAuto(f), spots = auto.spots;
+  check('colour per photo: all 6 windows found (3 strip boxes, a keychain box, 2 keychain circles)', spots.length === 6, fmt(spots));
+  const colourOf = (s) => s.k ? (s.k.c[1] > 150 && s.k.c[0] < 150 && s.k.c[2] < 120 ? 'green' : s.k.c[2] > 180 && s.k.c[0] < 60 ? 'blue' : 'red') : '?';
+  const want = { green: 1, blue: 2, red: 3 };
+  check('colour per photo: every window of one colour shares one photo number (green 1, blue 2, red 3)', spots.length === 6 && spots.every((s) => s.s === want[colourOf(s)]), spots.map((s) => colourOf(s) + '#' + s.s).join(' '));
+  check('colour per photo: the two shades of red are one photo (3)', spots.filter((s) => colourOf(s) === 'red').length === 2);
+  const rounds = spots.filter((s) => s.round);
+  check('colour per photo: the two circles are round and whole (about 174 px, number inside does not matter)', rounds.length === 2 && rounds.every((s) => near(s.w * W, 174, 5) && near(s.h * H, 174, 5)), rounds.map((s) => (s.w * W).toFixed(1) + 'x' + (s.h * H).toFixed(1)).join(' '));
+  check('colour per photo: the rectangles are not round and keep their full box', spots.filter((s) => !s.round).length === 4 && spots.filter((s) => !s.round).every((s) => near(s.w * W, 215, 10) || near(s.w * W, 207, 10)));
+  check('colour per photo: a main window colour is returned for older callers', !!auto.key);
+  // cut out: each window in its own colour, the numbers inside go with it, the design around and the circles' corners stay
+  spots.forEach((s) => punchApi.punchOneSpotOnCanvas(ctxFor(f), W, H, s, auto.key));
+  check('cut-out: green, blue and red windows are all see-through', [[60, 40], [60, 230], [60, 425], [300, 40], [320, 380], [320, 570]].every((p) => alphaAt(f, p[0], p[1]) === 0), 'alpha ' + [[60, 40], [60, 230], [60, 425], [300, 40], [320, 380], [320, 570]].map((p) => alphaAt(f, p[0], p[1])).join(','));
+  check('cut-out: the numbers inside the windows are cut out with them', [[121, 111], [121, 305], [121, 498], [352, 132], [353, 405], [353, 592]].every((p) => alphaAt(f, p[0], p[1]) === 0), 'alpha ' + [[121, 111], [121, 305], [121, 498], [352, 132], [353, 405], [353, 592]].map((p) => alphaAt(f, p[0], p[1])).join(','));
+  check('cut-out: the background, the divider lines and the circles’ box corners stay', alphaAt(f, 5, 5) === 255 && alphaAt(f, 234, 500) === 255 && alphaAt(f, 300, 297) === 255 && alphaAt(f, 270, 322) === 255 && alphaAt(f, 270, 509) === 255, 'alpha ' + [alphaAt(f, 5, 5), alphaAt(f, 234, 500), alphaAt(f, 300, 297), alphaAt(f, 270, 322), alphaAt(f, 270, 509)].join(','));
+}
+{
+  // a big dark area inside a window is a picture, not a label: it is not cut out
+  const f = frame(300, 300, [39, 47, 66]), green = [115, 212, 77];
+  roundBox(f, 50, 50, 200, 200, 0, green, 0, 0);
+  fill(f, 75, 75, 150, 150, [0, 0, 0]);
+  punchApi.punchOneSpotOnCanvas(ctxFor(f), 300, 300, { x: 50 / 300, y: 50 / 300, w: 200 / 300, h: 200 / 300 }, { c: green, t: 26 });
+  check('cut-out: a big dark area inside a window stays (not a label)', alphaAt(f, 150, 150) === 255 && alphaAt(f, 60, 60) === 0);
+}
+{
+  // one window colour plus a thin title bar of another colour: still one colour, no photo numbers
+  const f = frame(600, 900, [250, 220, 40]);
+  roundBox(f, 40, 40, 520, 380, 30, [220, 30, 30], 0, 0);
+  roundBox(f, 40, 460, 250, 340, 30, [220, 30, 30], 0, 0);
+  roundBox(f, 310, 460, 250, 340, 30, [220, 30, 30], 0, 0);
+  fill(f, 40, 830, 520, 40, [30, 30, 200]);
+  const r = api.detectSpotsAuto(f);
+  check('title bar of another colour is not a window; windows are not numbered', r.spots.length === 3 && r.spots.every((s) => !s.k && !s.s), fmt(r.spots) + ' k=' + r.spots.map((s) => !!s.k));
+}
+{
+  // a round wreath (a white ring around a picture) is not a round window
+  const f = frame(600, 900, [39, 47, 66]);
+  blob(f, 300, 450, 120, [255, 255, 255]); blob(f, 300, 450, 95, [39, 47, 66]);
+  check('round wreath ring is not found as a window', api.detectSpots(f).length === 0, fmt(api.detectSpots(f)));
+}
+
 // 4. A plain background colour is never mistaken for a window
 {
   const f = frame(600, 900, [230, 60, 60]);

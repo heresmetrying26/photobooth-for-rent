@@ -308,6 +308,17 @@ await test('Photoman has Circle controls: + Circle button, Box/Circle chips, rou
   assert.match(html, /if \(sp\.round\) \{ o\.round = true; o\.radius = 90; \}/);
 });
 
+await test('Colour-per-photo windows keep their colour (k) and photo number (s) when imported, saved, cached and found again', () => {
+  assert.match(html, /s: sp\.s >= 1 \? sp\.s : i \+ 1,/);                                  // Photoman import keeps the photo number from the colour
+  assert.match(html, /if \(sp\.k\) o\.k = sp\.k;/);                                         // ... and the window's own colour
+  assert.match(html, /!list\.some\(function \(sp\) \{ return sp\.s >= 1; \}\)/);           // the left/right auto-pairing leaves given numbers alone
+  assert.match(html, /o\.k = \{ c: p\.k\.c\.map\(/);                                        // saved frames keep k
+  assert.match(html, /\(s\.k && s\.k\.c \? 'k' \+ s\.k\.c\.join\('\.'\) : ''\)[\s\S]{0,40}\}\)\.join\(';'\)/);   // frame cache key includes k
+  assert.match(html, /\(s\.k && s\.k\.c \? 'k' \+ s\.k\.c\.join\('\.'\) : ''\);\s*\}\)\.join\(';'\);/);          // Photoman punched-overlay cache key includes k
+  assert.match(html, /if \(sp\.k && Array\.isArray\(sp\.k\.c\)\) key = sp\.k;/);            // each window is cut out in its own colour
+  assert.match(html, /f\.key && !f\.spots\.some\(function \(sp\) \{ return sp\.k; \}\)/);  // "Find again" does not collapse a colour-per-photo frame to one colour
+});
+
 await test('Photoman upload handlers preload images synchronously into addAsset', () => {
   assert.match(html, /bind\('pmBgFile',\s*'change'[\s\S]*?loadImageUrl\(dataUrl\)[\s\S]*?addAsset\(dataUrl,\s*null,\s*img\)/);
   assert.match(html, /async function pmImportOverlayFile[\s\S]*?loadImageUrl\(dataUrl\)[\s\S]*?addAsset\(dataUrl,\s*null,\s*img\)/);

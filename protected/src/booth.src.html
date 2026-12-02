@@ -47908,7 +47908,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (!t || !pbDrawableReady(ovImg) || !t.overlayAssetId) return ovImg;
         var winKey = (t.overlayKey && Array.isArray(t.overlayKey.c)) ? t.overlayKey : null;   // window colour found on a flat PNG (null = white)
         var sig = (fastPreview ? 'p|' : 'f|') + t.overlayAssetId + '|' + (winKey ? winKey.c.join('.') + ':' + winKey.t : '') + '|' + (t.spots || []).map(function (s) {
-          return [s.x, s.y, s.w, s.h, s.a || 0].map(function (v) { return Number(v || 0).toFixed(4); }).join(',');
+          return [s.x, s.y, s.w, s.h, s.a || 0].map(function (v) { return Number(v || 0).toFixed(4); }).join(',') + (s.k && s.k.c ? 'k' + s.k.c.join('.') : '');
         }).join(';');
         var slot = fastPreview ? 'pv' : 'full';
         var rec = PM_PUNCH_CACHE[t.id] || (PM_PUNCH_CACHE[t.id] = {});
@@ -67053,10 +67053,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var o = {
             x: Number(sp.x) || 0, y: Number(sp.y) || 0,
             w: Math.max(0.04, Number(sp.w) || 0.2), h: Math.max(0.035, Number(sp.h) || 0.2),
-            s: i + 1, a: Number(sp.a) || 0, r: 0, radius: rad, borderW: 0, borderColor: '#ffffff'
+            s: sp.s >= 1 ? sp.s : i + 1, a: Number(sp.a) || 0, r: 0, radius: rad, borderW: 0, borderColor: '#ffffff'
           };
           // a round window: drawn as a true circle (round). radius 90 is only what an older app, which does not know "round", shows.
           if (sp.round) { o.round = true; o.radius = 90; }
+          if (sp.k) o.k = sp.k;           // a window of its own colour (a colour per photo): s is its photo number, the same for every window of that colour
           return o;
         });
         out.key = winKey;                                          // window colour found by itself (null = white / see-through)
@@ -67067,7 +67068,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             if (secs && secs.length > 1) return out;
           } catch (e) { }
         }
-        if (out.length >= 6 && out.length % 2 === 0) {
+        if (out.length >= 6 && out.length % 2 === 0 && !list.some(function (sp) { return sp.s >= 1; })) {   // photo numbers already given by colour: leave them
           var L = [], R = [];
           out.forEach(function (sp, idx) { (sp.x + sp.w / 2 < 0.5 ? L : R).push({ sp: sp, idx: idx }); });
           if (L.length === R.length && L.length >= 3) {
@@ -95206,21 +95207,31 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (smallSpot && cnt / (bw * bh) < 0.80) continue;   // tiny shapes must be crisp rectangles, not text blobs
           // A round window (a keychain, a badge): keep the WHOLE circle as the photo box and mark it round. A circle fills
           // about 78% of its box, so the "trim thin tails" step below would shave its curve into a smaller, uneven box and
-          // leave slivers of background at its edges. It counts as a circle when it is close to square and almost the same
-          // shape as the ellipse in its box (a window with squarer, rounded corners fills more of the box and fails this).
+          // leave slivers of background at its edges. It counts as a circle when it is close to square and its outline,
+          // taken row by row, is almost the same shape as the ellipse in its box (a window with squarer, rounded corners
+          // fills more of the box and fails this). A number or label inside the window (a hole in the blob) is fine, but a
+          // ring (a round wreath around a picture) is not: the blob itself has to be at least 70% solid.
           if (cnt > 200 && Math.abs(bw - bh) <= 0.06 * Math.max(bw, bh)) {
-            var rFill = cnt / (bw * bh);
-            if (rFill > 0.72 && rFill < 0.84) {
-              var rEa = bw / 2, rEb = bh / 2, rCx = minX + rEa, rCy = minY + rEb, rIn = 0;
-              for (var rI = 0; rI < tail; rI++) {
-                var rP = q[rI], rPx = rP % w, rUx = (rPx + 0.5 - rCx) / rEa, rUy = ((rP - rPx) / w + 0.5 - rCy) / rEb;
-                if (rUx * rUx + rUy * rUy <= 1) rIn++;
-              }
-              if (rIn / (cnt + Math.PI * rEa * rEb - rIn) >= 0.94) {
-                var rD = (bw + bh) / 2;                         // a circle: the same width and height in pixels
-                spots.push({ x: (rCx - rD / 2) / w, y: (rCy - rD / 2) / h, w: rD / w, h: rD / h, _exact: true, round: true });
-                continue;
-              }
+            var rEa = bw / 2, rEb = bh / 2, rRowLo = new Int32Array(bh).fill(w), rRowHi = new Int32Array(bh).fill(-1), rI, rRy;
+            for (rI = 0; rI < tail; rI++) {
+              var rP = q[rI], rPx = rP % w;
+              rRy = (rP - rPx) / w - minY;
+              if (rPx < rRowLo[rRy]) rRowLo[rRy] = rPx;
+              if (rPx > rRowHi[rRy]) rRowHi[rRy] = rPx;
+            }
+            var rFilled = 0, rInter = 0;
+            for (rRy = 0; rRy < bh; rRy++) {
+              if (rRowHi[rRy] < 0) continue;
+              var rLo = rRowLo[rRy] - minX, rHi = rRowHi[rRy] + 1 - minX;
+              var rDy = (rRy + 0.5 - rEb) / rEb, rHw = rEa * Math.sqrt(Math.max(0, 1 - rDy * rDy));   // half the ellipse's width on this row
+              rFilled += rHi - rLo;
+              rInter += Math.max(0, Math.min(rHi, rEa + rHw) - Math.max(rLo, rEa - rHw));
+            }
+            var rFill = rFilled / (bw * bh);
+            if (rFill > 0.72 && rFill < 0.84 && cnt / rFilled >= 0.7 && rInter / (rFilled + Math.PI * rEa * rEb - rInter) >= 0.94) {
+              var rD = (bw + bh) / 2, rCx = minX + rEa, rCy = minY + rEb;   // a circle: the same width and height in pixels
+              spots.push({ x: (rCx - rD / 2) / w, y: (rCy - rD / 2) / h, w: rD / w, h: rD / h, _exact: true, round: true });
+              continue;
             }
           }
           // A tilted photo window: the smallest turned box around it.
@@ -95320,7 +95331,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         list.sort(function (p, q) { return q.n - p.n; });
         var out = [];
         list.forEach(function (cd) {
-          if (out.length >= 5) return;
+          if (out.length >= 6) return;
           if (out.some(function (o) { return keyDist(cd.c[0], cd.c[1], cd.c[2], { c: o.c }) < 30; })) return;
           out.push(cd);
         });
@@ -95338,14 +95349,17 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           return spots.filter(function (sp) {
             if (sp.a) return true;                               // a turned box: its straight outline is no test
             var x0 = Math.max(0, Math.floor(sp.x * w)), x1 = Math.min(w, Math.ceil((sp.x + sp.w) * w));
-            var y0 = Math.max(0, Math.floor(sp.y * h)), y1 = Math.min(h, Math.ceil((sp.y + sp.h) * h)), t = 0, k = 0;
+            var y0 = Math.max(0, Math.floor(sp.y * h)), y1 = Math.min(h, Math.ceil((sp.y + sp.h) * h)), t = 0, k = 0, dk = 0;
             // a round window: only the pixels inside its circle count (its box corners are meant to be the design)
             var rcx = (sp.x + sp.w / 2) * w, rcy = (sp.y + sp.h / 2) * h, rra = Math.max(1, sp.w * w / 2), rrb = Math.max(1, sp.h * h / 2);
             for (var yy = y0; yy < y1; yy++) for (var xx = x0; xx < x1; xx++) {
               if (sp.round) { var rux = (xx + 0.5 - rcx) / rra, ruy = (yy + 0.5 - rcy) / rrb; if (rux * rux + ruy * ruy > 1) continue; }
-              var i = (yy * w + xx) * 4; t++; if (slotPixel(d[i], d[i + 1], d[i + 2], d[i + 3], key)) k++;
+              var i = (yy * w + xx) * 4; t++;
+              if (slotPixel(d[i], d[i + 1], d[i + 2], d[i + 3], key)) k++;
+              else if (Math.max(d[i], d[i + 1], d[i + 2]) < 130) dk++;       // dark lettering (a number in the window)
             }
-            return t > 0 && k / t >= 0.85;
+            // a window is (nearly) all its colour; a bold number in it may take a good part, so it counts when the rest is dark lettering
+            return t > 0 && (k / t >= 0.85 || (k / t >= 0.62 && (k + dk) / t >= 0.96));
           });
         } catch (e) { return spots; }
       }
@@ -95361,21 +95375,22 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var c = document.createElement('canvas'); c.width = w; c.height = h;
           var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
           var d = x.getImageData(0, 0, w, h).data;
-          var open = function (px, py) {
+          var open = function (px, py, wk) {
             if (px < 0 || py < 0 || px >= w || py >= h) return false;
             var i = (py * w + px) * 4;
-            return slotPixel(d[i], d[i + 1], d[i + 2], d[i + 3], key);
+            return slotPixel(d[i], d[i + 1], d[i + 2], d[i + 3], wk);
           };
           spots.forEach(function (sp, si) {
             if (sp.a || sp.round) return;                        // a turned box: its corners are not on the straight box; a circle has no corners to measure
+            var wk = sp.k || key;                                // a window of its own colour (one colour per photo) is read in that colour
             var x0 = Math.round(sp.x * w), y0 = Math.round(sp.y * h), x1 = Math.round((sp.x + sp.w) * w) - 1, y1 = Math.round((sp.y + sp.h) * h) - 1;
             var lim = Math.floor(Math.min(x1 - x0, y1 - y0) / 2), best = Infinity;
             [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]].forEach(function (cn) {
               // Walk back out from inside the window: the corner starts where the window pixels stop (an outline or
               // white paper beyond a round corner is not the window).
               var k = lim;
-              if (k < 2 || !open(cn[0] + cn[2] * k, cn[1] + cn[3] * k)) return;   // covered by a sticker: no reading
-              while (k > 0 && open(cn[0] + cn[2] * (k - 1), cn[1] + cn[3] * (k - 1))) k--;
+              if (k < 2 || !open(cn[0] + cn[2] * k, cn[1] + cn[3] * k, wk)) return;   // covered by a sticker: no reading
+              while (k > 0 && open(cn[0] + cn[2] * (k - 1), cn[1] + cn[3] * (k - 1), wk)) k--;
               best = Math.min(best, k);
             });
             if (!isFinite(best)) return;
@@ -95391,7 +95406,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function detectSpotsAuto(img) {
         var white = detectSpots(img), wArea = spotsAreaSum(white);
         if (wArea >= 0.15) return { spots: white, key: null };
-        var best = null;
+        var best = null, found = [];
         try {
           autoWindowCandidates(img).forEach(function (cd) {
             var key = { c: cd.c, t: 26 }, s = keepSolidWindows(img, detectSpots(img, key), key), a = spotsAreaSum(s);
@@ -95399,11 +95414,48 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             var big = 0; s.forEach(function (sp) { big = Math.max(big, sp.w * sp.h); });
             s = s.filter(function (sp) { return sp.w * sp.h >= big * 0.12; }); a = spotsAreaSum(s);
             if (!s.length || (s.length === 1 && a > 0.75)) return;   // one huge area is the background, not a window
+            found.push({ spots: s, key: key, area: a });
             if (!best || a > best.area) best = { spots: s, key: key, area: a };
           });
         } catch (e) { best = null; }
+        // A frame that gives every photo its own window colour (1 = green, 2 = blue, 3 = red ...) keeps the windows of all its colours.
+        var multi = null;
+        try { multi = best ? coloursWindows(found) : null; } catch (e) { multi = null; }
+        if (multi && multi.area > best.area * 1.3 && multi.area >= 0.04 && multi.area > wArea * 1.5) return { spots: multi.spots, key: best.key };
         if (best && best.area >= 0.04 && best.area > wArea * 1.5) return { spots: best.spots, key: best.key };
         return { spots: white, key: null };
+      }
+      // Windows of several flat colours, one colour per photo. Each window keeps its own colour (k, used to cut it out) and is numbered
+      // by its colour in reading order, so every window of one colour shows the same photo (a strip and a keychain of photo 1, 2, 3).
+      // Shades of one colour (a box's red and a circle's slightly different red) count as one. A colour whose windows are all far
+      // smaller than the biggest window (a sticker, a title bar) is decoration. Returns { spots, area }, or null when it is not that kind of frame.
+      function coloursWindows(found) {
+        if (!found || found.length < 2) return null;
+        var big = 0, all = [];
+        found.forEach(function (f) { f.spots.forEach(function (sp) { big = Math.max(big, sp.w * sp.h); }); });
+        found.forEach(function (f) {
+          f.spots.forEach(function (sp) {
+            if (sp.w * sp.h < big * 0.35) return;
+            var o = { x: sp.x, y: sp.y, w: sp.w, h: sp.h, k: { c: f.key.c.slice(), t: f.key.t } };
+            if (sp.a) o.a = sp.a;
+            if (sp.round) o.round = true;
+            all.push(o);
+          });
+        });
+        all = sortSpots(all).slice(0, MAX_SPOTS);
+        var groups = [];
+        all.forEach(function (sp) {
+          var g = null;
+          groups.forEach(function (gg) { if (!g && keyDist(sp.k.c[0], sp.k.c[1], sp.k.c[2], { c: gg }) < 48) g = gg; });
+          if (!g) { groups.push(sp.k.c); sp.s = groups.length; } else sp.s = groups.indexOf(g) + 1;
+        });
+        if (groups.length < 2 || groups.length > 8) return null;
+        // two colours that show the same place (one window found twice) are not several windows
+        for (var i = 0; i < all.length; i++) for (var j = i + 1; j < all.length; j++) {
+          var a = all[i], b = all[j], ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          if (ox > 0 && oy > 0 && ox * oy > 0.5 * Math.min(a.w * a.h, b.w * b.h)) return null;
+        }
+        return { spots: all, area: spotsAreaSum(all) };
       }
       // The scan runs on a small copy, so snap each box's edges to the real
       // white/see-through edge at full size (no white hairlines around photos).
@@ -95501,6 +95553,40 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         });
         ord.forEach(function (idx) { drawOneSplicedSection(x, img, W, H, sections[idx]); });
       }
+      // A number or label sitting inside a coloured window ("1", "PHOTO 2") only says where the photo goes: knock out what the window
+      // colour completely surrounds, so it does not print over the photo. gone[] marks the window-coloured pixels of the cut area.
+      // Only dark lettering counts, and only while it stays a small part of the window. Everything that connects to the edge of the
+      // cut area (the design around the window) is left alone.
+      function punchEnclosedLabels(d, gone, rw, rh) {
+        var n = rw * rh, seen = new Uint8Array(n), q = new Int32Array(n), goneCnt = 0, p, i;
+        for (p = 0; p < n; p++) if (gone[p]) goneCnt++;
+        if (goneCnt < 64) return;
+        var grow = function (tail0) {                           // 4-connected flood over the pixels that are not window colour
+          var head = 0, tail = tail0;
+          while (head < tail) {
+            var c = q[head++], cx = c % rw;
+            if (cx > 0 && !gone[c - 1] && !seen[c - 1]) { seen[c - 1] = 1; q[tail++] = c - 1; }
+            if (cx < rw - 1 && !gone[c + 1] && !seen[c + 1]) { seen[c + 1] = 1; q[tail++] = c + 1; }
+            if (c >= rw && !gone[c - rw] && !seen[c - rw]) { seen[c - rw] = 1; q[tail++] = c - rw; }
+            if (c < n - rw && !gone[c + rw] && !seen[c + rw]) { seen[c + rw] = 1; q[tail++] = c + rw; }
+          }
+          return tail;
+        };
+        var t0 = 0, seed = function (pp) { if (!gone[pp] && !seen[pp]) { seen[pp] = 1; q[t0++] = pp; } };
+        for (i = 0; i < rw; i++) { seed(i); seed((rh - 1) * rw + i); }
+        for (i = 0; i < rh; i++) { seed(i * rw); seed(i * rw + rw - 1); }
+        grow(t0);
+        var labels = [], total = 0;
+        for (p = 0; p < n; p++) {
+          if (gone[p] || seen[p]) continue;
+          seen[p] = 1; q[0] = p;
+          var size = grow(1), dark = 0, k;
+          for (k = 0; k < size; k++) { var o = q[k] * 4; if (Math.max(d[o], d[o + 1], d[o + 2]) < 120) dark++; }
+          if (dark >= size * 0.5) { labels.push(q.slice(0, size)); total += size; }
+        }
+        if (!labels.length || total > 0.4 * (goneCnt + total)) return;
+        labels.forEach(function (pc) { for (var k = 0; k < pc.length; k++) d[pc[k] * 4 + 3] = 0; });
+      }
       function punchOneSpotOnCanvas(x, cW, cH, sp, key) {
         var g = spotPx(sp, cW, cH), ca = Math.abs(Math.cos(g.a)), sa = Math.abs(Math.sin(g.a));
         var hw = (g.w * ca + g.h * sa) / 2, hh = (g.w * sa + g.h * ca) / 2;
@@ -95509,16 +95595,19 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (x1 <= x0 || y1 <= y0) return;
         var rw = x1 - x0, rh = y1 - y0, n = rw * rh;
         var id = x.getImageData(x0, y0, rw, rh), d = id.data, turned = g.a !== 0;
+        if (sp.k && Array.isArray(sp.k.c)) key = sp.k;          // a window of its own colour (one colour per photo: green, blue, red ...)
         if (key) {
+          var gone = turned ? null : new Uint8Array(n);
           for (var i = 0, p = 0; i < d.length; i += 4, p++) {
             if (turned) {
               var L = spotLocal(g, x0 + (p % rw) + 0.5, y0 + Math.floor(p / rw) + 0.5);
               if (Math.abs(L.x) > g.w / 2 + 2 || Math.abs(L.y) > g.h / 2 + 2) continue;
             }
             var kd = keyDist(d[i], d[i + 1], d[i + 2], key);
-            if (kd <= key.t) { d[i + 3] = 0; continue; }
+            if (kd <= key.t) { d[i + 3] = 0; if (gone) gone[p] = 1; continue; }
             if (kd <= key.t * 1.35) { d[i + 3] = Math.round(d[i + 3] * (kd - key.t) / (key.t * 0.35)); }
           }
+          if (gone) punchEnclosedLabels(d, gone, rw, rh);
           x.putImageData(id, x0, y0);
           return;
         }
@@ -95613,7 +95702,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       function spotsKey(f) {
         var sk = (f && Array.isArray(f.spots) ? f.spots : []).map(function (s) {
-          return [s.x, s.y, s.w, s.h].map(function (v) { return v.toFixed(4); }).join(',') + (s.a ? '@' + s.a : '') + (s.r ? 'r' + normalizeSpotRot(s.r) : '') + (s.z ? '^' + s.z : '');
+          return [s.x, s.y, s.w, s.h].map(function (v) { return v.toFixed(4); }).join(',') + (s.a ? '@' + s.a : '') + (s.r ? 'r' + normalizeSpotRot(s.r) : '') + (s.z ? '^' + s.z : '') + (s.k && s.k.c ? 'k' + s.k.c.join('.') : '');
         }).join(';') + (f && f.key ? '#' + f.key.c.join('.') + ':' + f.key.t : '');
         if (f && Array.isArray(f.sections) && hasAnySplice(f.sections)) {
           var ak = f.sections.map(function (sec, idx) {
@@ -96835,7 +96924,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       document.getElementById('spotRedetect').addEventListener('click', function () {
         var f = spotEdit && frameById(spotEdit.f), img = f && assetImg(f.id); if (!img) return;
         var autoKey = null, s;
-        if (f.key) s = detectSpots(img, f.key);
+        if (f.key && !f.spots.some(function (sp) { return sp.k; })) s = detectSpots(img, f.key);   // one picked colour; a frame with a colour per photo is found again below
         else { var au = detectSpotsAuto(img); s = au.spots; autoKey = au.key; }
         if (!s.length) { showToast(f.key ? 'No areas of the picked colour found. Raise \u201cMatch\u201d, or pick the colour again.' : 'No white or see-through boxes found in this frame. Tap \u201cPick window colour\u201d, then tap a photo window.'); return; }
         f.spots = s; delete f.sections; spotEdit.sel = -1; spotEdit.sec = -1;
@@ -98834,6 +98923,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (sr) o.r = sr;
           if (z) o.z = z;
           var sn = Math.round(num(p.s, 0, MAX_SPOTS, 0)); if (sn >= 1) o.s = sn;
+          // a window of its own colour (one colour per photo): kept so it is cut out in that colour
+          if (p.k && Array.isArray(p.k.c) && p.k.c.length === 3) o.k = { c: p.k.c.map(function (v) { return Math.round(num(v, 0, 255, 0)); }), t: Math.round(num(p.k.t, 4, 100, 26)) };
           return o;
         });
         var sections = (Array.isArray(f.sections) && f.sections.length > 1) ? f.sections.slice(0, 20).map(function (sec, si) {

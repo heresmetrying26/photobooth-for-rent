@@ -298,7 +298,52 @@ await test('all Christmas themes (2x6, 4R, landscape 2-shot) render cleanly acro
   });
 });
 
-await test('public/admin.html THEME_LIST contains all new Receipt, Minimalist, and Christmas theme IDs', () => {
+await test('receipt designs (B&W and colour) belong exclusively to Receipt category', () => {
+  const sb = makeSandbox();
+  const rt = loadTemplateRuntime(sb);
+
+  const receiptThemes = sb.THEMES.filter((t) => !!(t.receiptStyle || (t.layout && rt.LAYOUT_DEFS[t.layout] && rt.LAYOUT_DEFS[t.layout].kind === 'receipt')));
+  assert.ok(receiptThemes.length >= 23, 'Expected at least 23 receipt themes, got ' + receiptThemes.length);
+  receiptThemes.forEach((t) => {
+    assert.deepEqual(Array.from(t.cats), ['Receipt'], `Receipt theme ${t.id} must only be in Receipt category, got ${JSON.stringify(t.cats)}`);
+  });
+  const nonReceiptInReceipt = sb.THEMES.filter((t) => !receiptThemes.includes(t) && t.cats.includes('Receipt'));
+  assert.equal(nonReceiptInReceipt.length, 0, 'Non-receipt themes found in Receipt category: ' + nonReceiptInReceipt.map((t) => t.id).join(', '));
+});
+
+await test('all 12 new boutique editorial, watercolor floral, coquette & landscape templates render cleanly', () => {
+  const sb = makeSandbox();
+  const rt = loadTemplateRuntime(sb);
+  const mockShot = { naturalWidth: 800, naturalHeight: 1000, width: 800, height: 1000 };
+  const shots = [mockShot, mockShot, mockShot, mockShot];
+
+  const newIds = [
+    'arch-studio-strip', 'calligraphy-stack-wed', 'olive-tropical-wed', 'terracotta-retro-wed',
+    'pink-filigree-wed', 'burgundy-cake-doodle', 'cobalt-toile-wed', 'dusty-blue-hydrangea',
+    'navy-polygon-floral', 'black-gold-milestone', 'navy-floral-land3', 'boho-pampas-land3b'
+  ];
+  assert.ok(rt.LAYOUT_DEFS.land3b, 'land3b layout must exist');
+  const byId = new Map(sb.THEMES.map((t) => [t.id, t]));
+  newIds.forEach((id) => {
+    const t = byId.get(id);
+    assert.ok(t, 'Missing new template: ' + id);
+    assert.ok(!t.cats.includes('Receipt'), `Non-receipt template ${id} must not be in Receipt`);
+    const cv = sb._createCanvas();
+    sb.labelInput.value = t.sample || 'Elena & Daniel';
+    sb.withThemeState(t, () => {
+      sb.composeCanvas(t.layout, cv, shots);
+    });
+    assert.ok(cv.width > 0 && cv.height > 0, `Template ${id} rendered 0x0`);
+    assert.equal(cv.getContext('2d')._stackDepth, 0, `Template ${id} leaked ctx stack`);
+    if (t.layout === 'land3' || t.layout === 'land3b') {
+      assert.ok(cv.width > cv.height, `Landscape template ${id} must be wider than tall`);
+    } else {
+      assert.ok(cv.height > cv.width, `Strip template ${id} must be taller than wide`);
+    }
+  });
+});
+
+await test('public/admin.html THEME_LIST contains all new Receipt, Minimalist, Christmas, and Boutique theme IDs', () => {
   const sb = makeSandbox();
   loadTemplateRuntime(sb);
   const themeIds = new Set(sb.THEMES.map((t) => t.id));
@@ -308,7 +353,13 @@ await test('public/admin.html THEME_LIST contains all new Receipt, Minimalist, a
   const adminIds = new Set();
   list.forEach((grp) => grp[1].forEach(([id]) => adminIds.add(id)));
   adminIds.forEach((id) => assert.ok(themeIds.has(id), 'admin.html lists unknown theme id: ' + id));
-  ['music-player-receipt', 'mixtape-receipt', 'studio-white-4cut', 'matte-noir-4cut', 'cobalt-studio-4cut', 'aura-blush-4cut', 'xmas-nordic-plaid', 'xmas-tartan-grid4', 'xmas-l2-pine-garland', 'xmas-l2-minimal-cream'].forEach((id) => {
+  [
+    'music-player-receipt', 'mixtape-receipt', 'studio-white-4cut', 'matte-noir-4cut', 'cobalt-studio-4cut',
+    'aura-blush-4cut', 'xmas-nordic-plaid', 'xmas-tartan-grid4', 'xmas-l2-pine-garland', 'xmas-l2-minimal-cream',
+    'arch-studio-strip', 'calligraphy-stack-wed', 'olive-tropical-wed', 'terracotta-retro-wed',
+    'pink-filigree-wed', 'burgundy-cake-doodle', 'cobalt-toile-wed', 'dusty-blue-hydrangea',
+    'navy-polygon-floral', 'black-gold-milestone', 'navy-floral-land3', 'boho-pampas-land3b'
+  ].forEach((id) => {
     assert.ok(adminIds.has(id), 'admin.html THEME_LIST missing ' + id);
   });
 });

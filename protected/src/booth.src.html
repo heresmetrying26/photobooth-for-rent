@@ -29144,6 +29144,9 @@
                         <button type="button" class="print-size-btn" data-pq="draft">Draft</button>
                       </div>
                       <p class="panel-hint" id="printerQualityHint" style="margin:2px 0 6px;"></p>
+                      <div class="print-size-row" id="printerMatteRow" style="display:none;margin:0 0 6px;">
+                        <button type="button" class="print-size-btn" id="printerMatteHighBtn">Matte paper · Best quality</button>
+                      </div>
                       <div id="printerMediaWrap" style="margin:8px 0 4px;">
                         <label class="sub-label" for="printerMediaSelect" style="display:block;margin:0 0 4px;">Paper /
                           media type</label>
@@ -29441,6 +29444,7 @@
                   <select id="wifiOptQuality" class="printer-input"></select>
                   <label class="sub-label" style="display:block;margin:6px 0 2px;" id="wifiOptMediaLbl">Paper type</label>
                   <select id="wifiOptMedia" class="printer-input"></select>
+                  <button type="button" class="print-size-btn" id="wifiOptMatteHigh" style="display:none;margin:6px 0 0;"></button>
                   <label class="sub-label" style="display:block;margin:6px 0 2px;" id="wifiOptCanonModeLbl">Canon print language</label>
                   <select id="wifiOptCanonMode" class="printer-input"></select>
                 </div>
@@ -33473,6 +33477,7 @@
         land2: { name: 'Landscape 2', shots: 2, kind: 'landscape', hint: 'Landscape 4R: 2 big shots side by side, the name underneath.' },
         land2t: { name: 'Landscape 2 (name on top)', shots: 2, kind: 'landscape', hint: 'Landscape 4R: the name on top, 2 big shots side by side below it.' },
         land3: { name: 'Landscape 3', shots: 3, kind: 'landscape', hint: 'Landscape 4R: the name in its own panel, 3 shots.' },
+        land3b: { name: 'Landscape 3 (bottom right)', shots: 3, kind: 'landscape', hint: 'Landscape 4R: 3 shots with the name in the bottom-right panel.' },
         land4: { name: 'Landscape 4', shots: 4, kind: 'landscape', hint: 'Landscape 4R: 1 big shot and the name on top, 3 below.' },
         // Receipt photo booth: looks like a shop receipt. Black & white is made for
         // 80 mm / 58 mm thermal receipt printers; the colour one suits photo printers.
@@ -33498,7 +33503,7 @@
           hint: 'Two or more of your frames together on one sheet. Tick them below, choose the sheet size and an arrangement, then drag them in the preview.'
         }
       };
-      const LAYOUT_ORDER = ['strip', 'strip4', 'stripxl', 'grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land4', 'receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'];
+      const LAYOUT_ORDER = ['strip', 'strip4', 'stripxl', 'grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land3b', 'land4', 'receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'];
       // The built-in layouts, plus your frames once at least one is uploaded.
       function layoutOrder() {
         var has = typeof myFrames !== 'undefined' && myFrames && myFrames.length;
@@ -35037,6 +35042,50 @@
         s.addColorStop(0, 'rgba(255,255,255,0.62)'); s.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = s; ctx.fillRect(0, 0, w, h);
       }
+      function fillArchCard(ctx, w, h) {
+        var outer = themeBase('#ece8e1');
+        ctx.fillStyle = vGrad(ctx, h, mixHex(outer, '#ffffff', 0.16), mixHex(outer, '#d8d2c7', 0.22));
+        ctx.fillRect(0, 0, w, h);
+        var u = Math.min(w, h), pad = u * 0.036;
+        var cardCol = (typeof artPal === 'object' && artPal && artPal.card) ? artPal.card : '#ffffff';
+        var lineCol = (typeof artPal === 'object' && artPal && artPal.line) ? artPal.line : '#ccc4b8';
+        var traceArch = function (inset) {
+          var x0 = pad + inset, x1 = w - pad - inset, y0 = pad + inset, y1 = h - pad - inset;
+          var cw = x1 - x0, midX = (x0 + x1) / 2;
+          var domeH = Math.min(cw * 0.145, (y1 - y0) * 0.12);
+          var shY = y0 + domeH, domeHalf = cw * 0.36;
+          var rBot = Math.max(4, u * 0.032 - inset * 0.4), rSh = Math.max(3, u * 0.022 - inset * 0.3);
+          ctx.beginPath();
+          ctx.moveTo(x0, y1 - rBot);
+          ctx.lineTo(x0, shY + rSh);
+          ctx.quadraticCurveTo(x0, shY, x0 + rSh, shY);
+          ctx.lineTo(midX - domeHalf, shY);
+          ctx.bezierCurveTo(midX - domeHalf * 0.86, y0, midX + domeHalf * 0.86, y0, midX + domeHalf, shY);
+          ctx.lineTo(x1 - rSh, shY);
+          ctx.quadraticCurveTo(x1, shY, x1, shY + rSh);
+          ctx.lineTo(x1, y1 - rBot);
+          ctx.quadraticCurveTo(x1, y1, x1 - rBot, y1);
+          ctx.lineTo(x0 + rBot, y1);
+          ctx.quadraticCurveTo(x0, y1, x0, y1 - rBot);
+          ctx.closePath();
+        };
+        ctx.save();
+        ctx.shadowColor = 'rgba(35,30,25,0.14)';
+        ctx.shadowBlur = Math.max(6, u * 0.028);
+        ctx.shadowOffsetY = Math.max(2, u * 0.008);
+        traceArch(0);
+        ctx.fillStyle = cardCol;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = lineCol;
+        ctx.lineWidth = Math.max(1.2, u * 0.0025);
+        ctx.stroke();
+        traceArch(u * 0.024);
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = Math.max(1, u * 0.0018);
+        ctx.stroke();
+        ctx.restore();
+      }
       Object.assign(BACKDROP_PRESETS, {
         sunset: { fill: fillSunset, elements: 'none', base: '#ff9a62' },
         neon: { fill: fillNeon, elements: 'none', base: '#0c0a1c' },
@@ -35052,7 +35101,8 @@
         pastelgrad: { fill: fillPastelGrad, elements: 'none', base: '#f9dbe4' },
         kraft: { fill: fillKraft, elements: 'none', base: '#e3cfb4' },
         scallop: { fill: fillScallop, elements: 'none', base: '#fde6ee' },
-        iridescent: { fill: fillIridescent, elements: 'none', base: '#e8e4fa' }
+        iridescent: { fill: fillIridescent, elements: 'none', base: '#e8e4fa' },
+        archcard: { fill: fillArchCard, elements: 'none', base: '#ece8e1' }
       });
       Object.assign(BACKDROP_PRESETS, {
         grad: { fill: fillGraduation, elements: 'none', base: '#14254a' },
@@ -46285,7 +46335,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       const LAYOUT_GROUPS = [
         { t: 'Strips', s: '2×6, XL 1:4, or 2 strips on 4R', keys: ['strip', 'strip4', 'stripxl'] },
         { t: '4R sheet', s: '4×6 photo paper', keys: ['grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6'] },
-        { t: 'Landscape', s: '4R turned sideways', keys: ['land2', 'land2t', 'land3', 'land4'] },
+        { t: 'Landscape', s: '4R turned sideways', keys: ['land2', 'land2t', 'land3', 'land3b', 'land4'] },
         { t: 'Receipt & Thermal', s: 'Thermal receipt printer (80/58 mm), or photo paper', keys: ['receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'] }
       ];
       let layoutPicked = false;            // the renter tapped a layout (ready designs then ask before changing it)
@@ -46921,10 +46971,46 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
 
       function isMinimalFrameStyle() {
-        return typeof titleStyle === 'string' && (titleStyle === 'minimal' || titleStyle === 'editorial' || titleStyle === 'filmframe');
+        if (typeof titleStyle === 'string' && (titleStyle === 'minimal' || titleStyle === 'editorial' || titleStyle === 'filmframe' || titleStyle === 'scriptstack' || titleStyle === 'retroscript' || titleStyle === 'arched' || titleStyle === 'goldnum')) return true;
+        if (typeof hasArt === 'function') {
+          var flatArts = ['archtop', 'tropical', 'scrollframe', 'coquettecake', 'bluetoile', 'floralbottom', 'geomfloral', 'goldframe', 'navyfloral', 'pampaswreath'];
+          for (var i = 0; i < flatArts.length; i++) if (hasArt(flatArts[i])) return true;
+        }
+        return false;
       }
       function drawStyledCell(ctx, img, x, y, w, h, k, padRatio, minPad, shadowAlpha) {
         const flat = isMinimalFrameStyle();
+        if (typeof hasArt === 'function' && hasArt('goldframe')) {
+          const pad = Math.max(5, Math.round(Math.min(w, h) * 0.018));
+          const cA = typeof apal === 'function' ? apal('foilA', '#b5842a') : '#b5842a';
+          const cB = typeof apal === 'function' ? apal('foilB', '#fff0a6') : '#fff0a6';
+          const cC = typeof apal === 'function' ? apal('foilC', '#d4a644') : '#d4a644';
+          ctx.save();
+          const g = ctx.createLinearGradient(x, y, x + w, y + h);
+          g.addColorStop(0, cA); g.addColorStop(0.24, cB); g.addColorStop(0.48, cC);
+          g.addColorStop(0.72, '#8a5d16'); g.addColorStop(0.88, cB); g.addColorStop(1, cA);
+          ctx.fillStyle = g;
+          ctx.fillRect(x, y, w, h);
+          // Fine metallic gold-glitter grain on the border rim
+          if (typeof seededRand === 'function') {
+            const rand = seededRand(Math.round(x * 7 + y * 13 + w));
+            const dots = Math.min(260, Math.round((w + h) * 0.22));
+            for (let di = 0; di < dots; di++) {
+              const side = di % 4;
+              let dx, dy;
+              if (side === 0) { dx = x + rand() * w; dy = y + rand() * pad; }
+              else if (side === 1) { dx = x + rand() * w; dy = y + h - rand() * pad; }
+              else if (side === 2) { dx = x + rand() * pad; dy = y + rand() * h; }
+              else { dx = x + w - rand() * pad; dy = y + rand() * h; }
+              ctx.fillStyle = di % 3 === 0 ? 'rgba(255,250,210,0.85)' : (di % 3 === 1 ? 'rgba(110,70,12,0.55)' : 'rgba(235,192,86,0.75)');
+              const r = Math.max(0.8, pad * (0.12 + rand() * 0.16));
+              ctx.fillRect(dx, dy, r, r);
+            }
+          }
+          ctx.restore();
+          if (img) drawImageCover(ctx, img, x + pad, y + pad, w - 2 * pad, h - 2 * pad);
+          return;
+        }
         if (flat && (typeof frameColorChoice === 'undefined' || frameColorChoice === 'auto')) {
           if (img) drawImageCover(ctx, img, x, y, w, h);
           const bgLum = (typeof backdropBaseColor === 'function' && typeof lumOf === 'function') ? lumOf(backdropBaseColor(backdropPreset)) : 1;
@@ -46945,7 +47031,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         ctx.fillRect(x, y, w, h);
         ctx.restore();
         if (img) {
-          const pad = flat ? Math.max(2, Math.round(Math.min(w, h) * 0.014)) : Math.max(minPad || 6, Math.min(w, h) * (padRatio || 0.03));
+          const pad = flat ? Math.max(3, Math.round(Math.min(w, h) * 0.014)) : Math.max(minPad || 6, Math.min(w, h) * (padRatio || 0.03));
           drawImageCover(ctx, img, x + pad, y + pad, w - 2 * pad, h - 2 * pad);
         }
       }
@@ -46954,9 +47040,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const k = W / STRIP_W;
         const flat = isMinimalFrameStyle();
         const sprock = typeof hasArt === 'function' && hasArt('sprockets');
-        const m = sprock ? W * 0.095 : (flat ? W * 0.068 : W * 0.06);
-        const gap = flat ? (count >= 4 ? W * 0.024 : W * 0.03) : W * 0.035;
-        const topM = flat ? (m * 0.85) : m;
+        const arch = typeof hasArt === 'function' && hasArt('archtop');
+        const coq = typeof hasArt === 'function' && hasArt('coquettecake');
+        const gfl = typeof hasArt === 'function' && hasArt('geomfloral');
+        const gfr = typeof hasArt === 'function' && hasArt('goldframe');
+        const m = arch ? W * 0.105 : (sprock ? W * 0.095 : (coq ? W * 0.088 : (gfr ? W * 0.078 : (flat ? W * 0.072 : W * 0.06))));
+        const gap = flat ? (count >= 4 ? W * 0.024 : W * 0.028) : W * 0.035;
+        const topM = (arch || gfl) ? W * 0.022 : (flat ? (m * 0.85) : m);
         const ch = (H - topM - m * 0.35 - gap * (count - 1)) / count, cw = W - 2 * m;
         for (let i = 0; i < count; i++) {
           const y = topM + i * (ch + gap);
@@ -48278,8 +48368,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const minBottomMargin = Math.round(layout.w * 0.05);
         const stripH = layoutKey === 'stripxl' ? layout.w * 4 : layout.w * 3;
         const sheetH = Math.round(SHEET_H * sc);
+        const stripBandFrac = {
+          wedding: (hasArt('floralbottom') || hasArt('geomfloral')) ? 0.255 : (hasArt('tropical') ? 0.235 : 0.2),
+          turns: 0.19, blocks: 0.21, monogram: 0.25, bignum: 0.21,
+          minimal: 0.165, editorial: hasArt('archtop') ? 0.21 : 0.175, filmframe: 0.17,
+          scriptstack: 0.25, retroscript: 0.235, arched: 0.28, goldnum: 0.28
+        }[titleStyle] || 0.2;
         const bandH = layout.templateStrip
-          ? Math.round(stripH * ({ wedding: 0.2, turns: 0.19, blocks: 0.21, monogram: 0.25, bignum: 0.21, minimal: 0.165, editorial: 0.175, filmframe: 0.17 }[titleStyle] || 0.2) * Math.min(1.25, growth))
+          ? Math.round(stripH * stripBandFrac * Math.min(1.25, growth))
           : hasBand ? Math.round(layout.w * (dateText ? LABEL_BAND_RATIO * 1.35 : LABEL_BAND_RATIO) * growth * styleBandFactor()) : minBottomMargin;
         // Theme artwork across the top (an awning) gets its own room above the shots.
         const artTop = bandPlacement ? 0 : themeArtTop(layout.w);
@@ -48361,7 +48457,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // teddy bear, bunny, line florals, roses, pampas) is drawn in vector so it
       // prints sharp at any size. All original drawings.
       // =====================================================================
-      var titleStyle = 'classic';      // classic | wedding | turns | blocks | monogram | bignum | minimal | editorial | filmframe
+      var titleStyle = 'classic';      // classic | wedding | turns | blocks | monogram | bignum | minimal | editorial | filmframe | scriptstack | retroscript | arched | goldnum
       var kickerText = '';             // the small line
       var titleUpper = false;          // event name in capitals (styled titles)
       var themeArt = [];               // artwork keys
@@ -48375,13 +48471,22 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         ['bignum', 'Big number behind the name (“18”)'],
         ['minimal', 'Minimalist studio — clean hairline & flat frames'],
         ['editorial', 'Editorial archive — magazine band & flat frames'],
-        ['filmframe', '35mm contact sheet — film frame stamps']
+        ['filmframe', '35mm contact sheet — film frame stamps'],
+        ['scriptstack', 'Stacked script — vertical “and”'],
+        ['retroscript', 'Retro headline + script signature'],
+        ['arched', 'Arched title — curved above centerpiece'],
+        ['goldnum', 'Gold milestone number — “30 Thirty”']
       ];
-      var ART_KEYS = ['awning', 'teddy', 'bunny', 'linefloral', 'roses', 'pampas', 'sprockets', 'crosshair', 'ribbon', 'sparklemin', 'holly', 'boughs', 'ornaments', 'gingerbread', 'xmastree', 'coquette', 'cherries', 'clouds', 'kitty', 'daisy', 'champagne', 'gradcap', 'discoball'];
+      var ART_KEYS = ['awning', 'teddy', 'bunny', 'linefloral', 'roses', 'pampas', 'sprockets', 'crosshair', 'ribbon', 'sparklemin', 'holly', 'boughs', 'ornaments', 'gingerbread', 'xmastree', 'coquette', 'cherries', 'clouds', 'kitty', 'daisy', 'champagne', 'gradcap', 'discoball', 'archtop', 'tropical', 'scrollframe', 'coquettecake', 'bluetoile', 'floralbottom', 'geomfloral', 'goldframe', 'navyfloral', 'pampaswreath'];
       var BLOCK_FONT = "'Fredoka', 'Poppins', sans-serif";
-      function styleBandFactor() { return { classic: 1, wedding: 1.6, turns: 1.4, blocks: 1.65, monogram: 2, bignum: 1.6, minimal: 1.35, editorial: 1.45, filmframe: 1.4 }[titleStyle] || 1; }
+      function styleBandFactor() { return { classic: 1, wedding: 1.6, turns: 1.4, blocks: 1.65, monogram: 2, bignum: 1.6, minimal: 1.35, editorial: 1.45, filmframe: 1.4, scriptstack: 1.75, retroscript: 1.65, arched: 1.95, goldnum: 1.95 }[titleStyle] || 1; }
       function hasArt(k) { return themeArt.indexOf(k) >= 0; }
-      function themeArtTop(W) { return hasArt('awning') ? Math.round(W * 0.085) : 0; }
+      function themeArtTop(W) {
+        if (hasArt('awning')) return Math.round(W * 0.085);
+        if (hasArt('archtop')) return Math.round(W * 0.195);
+        if (hasArt('geomfloral')) return Math.round(W * 0.165);
+        return 0;
+      }
       function apal(k, d) { return artPal && artPal[k] ? artPal[k] : d; }
 
       // ---- text helpers ----
@@ -48391,6 +48496,38 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var x = cx - spacedWidth(ctx, t, sp) / 2, al = ctx.textAlign; ctx.textAlign = 'left';
         for (var i = 0; i < t.length; i++) { if (stroke) ctx.strokeText(t[i], x, y); else ctx.fillText(t[i], x, y); x += ctx.measureText(t[i]).width + sp; }
         ctx.textAlign = al;
+      }
+      function drawArchedText(ctx, text, cx, topY, radius, letterSp) {
+        if (!text) return;
+        var sp = letterSp || 0;
+        var chars = text.split('');
+        var ws = chars.map(function (ch) { return Math.max(2, ctx.measureText(ch).width); });
+        var totalW = ws.reduce(function (a, b) { return a + b; }, 0) + sp * Math.max(0, chars.length - 1);
+        var rad = Math.max(radius, totalW * 0.72);
+        var totalAng = totalW / rad;
+        var cy = topY + rad;
+        var ang = -Math.PI / 2 - totalAng / 2;
+        ctx.save();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        for (var i = 0; i < chars.length; i++) {
+          var halfA = (ws[i] * 0.5) / rad;
+          ang += halfA;
+          ctx.save();
+          ctx.translate(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad);
+          ctx.rotate(ang + Math.PI / 2);
+          ctx.fillText(chars[i], 0, 0);
+          ctx.restore();
+          ang += halfA + sp / rad;
+        }
+        ctx.restore();
+      }
+      function numberWord(n) {
+        var v = parseInt(n, 10);
+        if (!isFinite(v) || v < 0 || v > 99) return '';
+        var ones = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+        var tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+        if (v < 20) return ones[v];
+        return tens[Math.floor(v / 10)] + (v % 10 ? '-' + ones[v % 10] : '');
       }
       function initialsOf(name) {
         var parts = name.split(/\s*(?:&|\+|\band\b|\/)\s*/i).filter(function (p) { return p.trim(); });
@@ -48412,13 +48549,20 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var ah = themeArtTop(w > 1000 ? w : 1800);
           if (y < ah) { var padTop = ah - y + 12; y += padTop; h = Math.max(h * 0.45, h - padTop); }
         }
-        // Leave room for artwork sitting in a bottom corner.
+        // Leave room for artwork sitting in corners, borders, or wreaths.
         var cx = x + w / 2, maxW = w * 0.86;
         if (hasArt('teddy')) { cx = x + w * 0.62; maxW = w * 0.58; }
         else if (hasArt('bunny')) { cx = x + w * 0.38; maxW = w * 0.58; }
         else if (hasArt('gingerbread')) { cx = x + w * 0.60; maxW = w * 0.58; }
         else if (hasArt('xmastree')) { cx = x + w * 0.59; maxW = w * 0.60; }
         else if (hasArt('kitty')) { cx = x + w * 0.60; maxW = w * 0.58; }
+        else if (hasArt('tropical')) { cx = x + w * 0.65; maxW = w * 0.56; }
+        else if (hasArt('scrollframe')) { maxW = w * 0.72; y += h * 0.09; h *= 0.82; }
+        else if (hasArt('floralbottom')) { y += h * 0.03; h *= 0.64; maxW = w * 0.84; }
+        else if (hasArt('geomfloral')) { maxW = Math.min(w * 0.56, h * 0.74); y += h * 0.11; h *= 0.78; }
+        else if (hasArt('navyfloral') && w > h * 1.05) { y += h * 0.25; h *= 0.68; cx = x + w * 0.55; maxW = w * 0.76; }
+        else if (hasArt('pampaswreath')) { cx = x + w * 0.58; maxW = Math.min(w * 0.50, h * 0.60); y += h * 0.14; h *= 0.70; }
+        else if (hasArt('archtop')) { maxW = w * 0.74; y += h * 0.04; h *= 0.86; }
         else if (hasArt('gradcap') || hasArt('discoball') || hasArt('champagne') || hasArt('clouds')) maxW = w * 0.64;
         else if (hasArt('coquette') || hasArt('cherries') || hasArt('daisy')) maxW = w * 0.66;
         else if (hasArt('linefloral') || hasArt('pampas') || hasArt('holly') || hasArt('boughs') || hasArt('ornaments')) maxW = w * 0.64;
@@ -48426,13 +48570,270 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         else if (hasArt('ribbon')) maxW = Math.min(maxW, w * 0.62);
         else if (hasArt('sparklemin')) maxW = Math.min(maxW, w * 0.68);
         else if (hasArt('sprockets')) maxW = Math.min(maxW, w * 0.76);
-        var rows = [];
+
         var fit = function (font, text, size, min, sp) {
           ctx.font = fontString(font, Math.round(size));
           while (size > min && spacedWidth(ctx, text, sp ? sp * size : 0) > maxW) { size -= Math.max(1, size * 0.04); ctx.font = fontString(font, Math.round(size)); }
           while (size > 10 && spacedWidth(ctx, text, sp ? sp * size : 0) > maxW) { size -= Math.max(0.5, size * 0.03); ctx.font = fontString(font, Math.round(size)); }
           return size;
         };
+
+        // ---- Bespoke editorial & boutique title styles ----
+        if (titleStyle === 'scriptstack') {
+          var sParts = name.split(/\s*(?:&|\+|\band\b)\s*/i).filter(function (p) { return p.trim(); });
+          ctx.save();
+          ctx.fillStyle = textColor;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          if (sParts.length >= 2 && hasArt('pampaswreath')) {
+            var p1 = sParts[0].trim(), p2 = sParts[1].trim();
+            var sMain = fit(currentFont, p1.length > p2.length ? p1 : p2, h * 0.30 * titleSizeMultiplier, h * 0.14, 0);
+            var sAnd = Math.max(12, sMain * 0.42);
+            var sDt = Math.max(11, h * 0.095);
+            var y1 = y + h * 0.25, yMid = y + h * 0.46, y2 = y + h * 0.65, yDt = y + h * 0.86;
+            ctx.font = fontString(currentFont, Math.round(sMain));
+            ctx.fillText(p1, cx, y1);
+            ctx.font = 'italic ' + Math.round(sAnd) + 'px ' + currentDateFont;
+            ctx.globalAlpha = 0.85;
+            ctx.fillText('and', cx, yMid);
+            var aw = ctx.measureText('and').width;
+            ctx.strokeStyle = textColor; ctx.globalAlpha = 0.35; ctx.lineWidth = Math.max(1, sAnd * 0.05);
+            ctx.beginPath();
+            ctx.moveTo(cx - aw * 0.5 - sAnd * 1.1, yMid); ctx.lineTo(cx - aw * 0.5 - sAnd * 0.25, yMid);
+            ctx.moveTo(cx + aw * 0.5 + sAnd * 0.25, yMid); ctx.lineTo(cx + aw * 0.5 + sAnd * 1.1, yMid);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+            ctx.font = fontString(currentFont, Math.round(sMain));
+            ctx.fillText(p2, cx, y2);
+            if (dateText) {
+              ctx.font = fontString(currentDateFont, Math.round(fit(currentDateFont, dateText, sDt, 10, 0.14)));
+              ctx.globalAlpha = 0.85;
+              drawSpaced(ctx, dateText, cx, yDt, sDt * 0.14, false);
+            }
+            ctx.restore();
+            return;
+          }
+          if (sParts.length >= 2) {
+            var topN = sParts[0].trim(), botN = sParts[1].trim();
+            var fs1 = fit(currentFont, topN, h * 0.30 * titleSizeMultiplier, h * 0.14, 0);
+            var fs2 = fit(currentFont, botN, Math.min(fs1, h * 0.30 * titleSizeMultiplier), h * 0.14, 0);
+            var fs = Math.min(fs1, fs2);
+            ctx.font = fontString(currentFont, Math.round(fs));
+            var w2 = ctx.measureText(botN).width;
+            var andFs = Math.max(12, Math.round(fs * 0.36));
+            var gapA = fs * 0.18;
+            var botBlockW = andFs * 1.05 + gapA + w2;
+            var topY = y + h * (dateText ? 0.26 : 0.34);
+            var botY = y + h * (dateText ? 0.56 : 0.68);
+            ctx.fillText(topN, cx, topY);
+            // Vertical rotated "and" to the left of the second name
+            var andX = cx - botBlockW * 0.5 + andFs * 0.52;
+            ctx.save();
+            ctx.translate(andX, botY + fs * 0.02);
+            ctx.rotate(-Math.PI / 2);
+            ctx.font = fontString(currentDateFont, andFs);
+            ctx.globalAlpha = 0.88;
+            drawSpaced(ctx, 'and', 0, 0, andFs * 0.12, false);
+            ctx.restore();
+            ctx.font = fontString(currentFont, Math.round(fs));
+            ctx.textAlign = 'left';
+            ctx.fillText(botN, andX + andFs * 0.52 + gapA, botY);
+            if (dateText) {
+              ctx.textAlign = 'center';
+              var dSz = fit(currentDateFont, dateText, h * 0.105, 11, 0.12);
+              ctx.font = fontString(currentDateFont, Math.round(dSz));
+              ctx.globalAlpha = 0.88;
+              drawSpaced(ctx, dateText, cx, y + h * 0.86, dSz * 0.12, false);
+            }
+            ctx.restore();
+            return;
+          }
+          if (name) {
+            var sSolo = fit(currentFont, name, h * 0.34 * titleSizeMultiplier, h * 0.14, 0);
+            ctx.font = fontString(currentFont, Math.round(sSolo));
+            ctx.fillText(name, cx, y + h * (dateText ? 0.42 : 0.52));
+          }
+          if (dateText) {
+            var dSolo = fit(currentDateFont, dateText, h * 0.11, 11, 0.12);
+            ctx.font = fontString(currentDateFont, Math.round(dSolo));
+            ctx.globalAlpha = 0.86;
+            drawSpaced(ctx, dateText, cx, y + h * 0.78, dSolo * 0.12, false);
+          }
+          ctx.restore();
+          return;
+        }
+
+        if (titleStyle === 'retroscript') {
+          var headTxt = k || name;
+          var sigTxt = k ? name : '';
+          ctx.save();
+          ctx.fillStyle = textColor;
+          ctx.textBaseline = 'middle';
+          // Split bold retro headline into 1-2 punchy lines (left-aligned)
+          var hLines = [];
+          if (headTxt) {
+            var hWords = headTxt.split(/\s+/);
+            if (hWords.length >= 3) {
+              var hMid = Math.ceil(hWords.length * 0.62);
+              hLines = [hWords.slice(0, hMid).join(' '), hWords.slice(hMid).join(' ')];
+            } else {
+              hLines = [headTxt];
+            }
+          }
+          var padL = x + w * 0.08;
+          var headMaxW = w * 0.84;
+          var hFs = h * (hLines.length > 1 ? 0.195 : 0.24) * titleSizeMultiplier;
+          hLines.forEach(function (ln) {
+            ctx.font = '700 ' + Math.round(hFs) + 'px ' + currentFont;
+            while (hFs > 14 && ctx.measureText(ln).width > headMaxW) { hFs -= Math.max(1, hFs * 0.04); ctx.font = '700 ' + Math.round(hFs) + 'px ' + currentFont; }
+          });
+          ctx.textAlign = 'left';
+          ctx.font = '700 ' + Math.round(hFs) + 'px ' + currentFont;
+          var hy0 = y + h * (sigTxt ? 0.165 : 0.34);
+          hLines.forEach(function (ln, li) { ctx.fillText(ln, padL, hy0 + li * hFs * 1.04); });
+          // Delicate tilted ink signature tucked cleanly below-right
+          if (sigTxt) {
+            var sigCol = apal('sigInk', '#26211e');
+            var sigFont = "'Alex Brush', cursive";
+            var sPartsR = sigTxt.split(/\s*(?:\+|&|\band\b)\s*/i).filter(function (p) { return p.trim(); });
+            ctx.save();
+            ctx.translate(x + w * 0.72, y + h * 0.625);
+            ctx.rotate(-0.22);
+            ctx.fillStyle = sigCol;
+            ctx.textAlign = 'center';
+            if (sPartsR.length >= 2) {
+              var sL = sPartsR[0].trim(), sR = sPartsR[1].trim();
+              var sigFs = h * 0.145;
+              ctx.font = fontString(sigFont, Math.round(sigFs));
+              while (sigFs > 12 && Math.max(ctx.measureText(sL).width, ctx.measureText(sR).width) > w * 0.42) { sigFs -= 1; ctx.font = fontString(sigFont, Math.round(sigFs)); }
+              ctx.fillText(sL, -sigFs * 0.16, -sigFs * 0.56);
+              ctx.font = fontString(currentDateFont, Math.round(sigFs * 0.44));
+              ctx.fillText('+', sigFs * 0.05, -sigFs * 0.02);
+              ctx.font = fontString(sigFont, Math.round(sigFs));
+              ctx.fillText(sR, sigFs * 0.24, sigFs * 0.52);
+            } else {
+              var sigFs1 = h * 0.16;
+              ctx.font = fontString(sigFont, Math.round(sigFs1));
+              while (sigFs1 > 12 && ctx.measureText(sigTxt).width > w * 0.46) { sigFs1 -= 1; ctx.font = fontString(sigFont, Math.round(sigFs1)); }
+              ctx.fillText(sigTxt, 0, 0);
+            }
+            ctx.restore();
+          }
+          if (dateText) {
+            ctx.textAlign = 'center';
+            ctx.fillStyle = textColor;
+            var rdFs = fit(currentDateFont, dateText, h * 0.072, 10, 0.08);
+            ctx.font = '700 ' + Math.round(rdFs) + 'px ' + currentDateFont;
+            drawSpaced(ctx, dateText, cx, y + h * 0.90, rdFs * 0.08, false);
+          }
+          ctx.restore();
+          return;
+        }
+
+        if (titleStyle === 'arched') {
+          var hasCenterArt = hasArt('coquettecake') || hasArt('bluetoile');
+          ctx.save();
+          ctx.fillStyle = textColor;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          if (name) {
+            var aFs = h * (hasCenterArt ? 0.145 : 0.22) * titleSizeMultiplier;
+            var aSp = hasArt('bluetoile') ? aFs * 0.14 : aFs * 0.08;
+            ctx.font = '700 ' + Math.round(aFs) + 'px ' + currentFont;
+            while (aFs > 14 && spacedWidth(ctx, name, aSp) > maxW * 0.88) {
+              aFs -= Math.max(1, aFs * 0.04);
+              aSp = hasArt('bluetoile') ? aFs * 0.14 : aFs * 0.08;
+              ctx.font = '700 ' + Math.round(aFs) + 'px ' + currentFont;
+            }
+            var arcTopY = y + h * (hasCenterArt ? 0.245 : 0.42);
+            var arcRad = Math.max(w * 0.44, h * 0.62);
+            drawArchedText(ctx, name, cx, arcTopY, arcRad, aSp);
+          }
+          if (dateText) {
+            var adFs = fit(currentDateFont, dateText, h * 0.075, 10, 0.14);
+            ctx.font = '600 ' + Math.round(adFs) + 'px ' + currentDateFont;
+            ctx.globalAlpha = 0.88;
+            drawSpaced(ctx, dateText, cx, y + h * (hasCenterArt ? 0.91 : 0.76), adFs * 0.14, false);
+          }
+          ctx.restore();
+          return;
+        }
+
+        if (titleStyle === 'goldnum') {
+          var rawK = k || '30 BIRTHDAY';
+          var pipeParts = rawK.split('|').map(function (s) { return s.trim(); }).filter(Boolean);
+          var gNum = '', gWord = '', gSub = '';
+          if (pipeParts.length >= 2) {
+            gNum = pipeParts[0];
+            gWord = pipeParts[1];
+            gSub = pipeParts[2] || 'BIRTHDAY';
+          } else {
+            var mNum = rawK.match(/\d+/);
+            gNum = mNum ? mNum[0] : '30';
+            gWord = numberWord(gNum) || '';
+            gSub = rawK.replace(/\d+/, '').trim() || 'BIRTHDAY';
+          }
+          ctx.save();
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          // 1. Top event name (e.g. JASON'S)
+          if (name) {
+            var gnFs = fit(currentFont, name, h * 0.125 * titleSizeMultiplier, 12, 0.12);
+            ctx.font = '700 ' + Math.round(gnFs) + 'px ' + currentFont;
+            ctx.fillStyle = textColor;
+            drawSpaced(ctx, name, cx, y + h * 0.145, gnFs * 0.12, false);
+          }
+          // 2. Giant metallic gold foil numeral (e.g. 30)
+          var numFs = h * 0.52 * Math.min(1.15, titleSizeMultiplier);
+          ctx.font = '700 ' + Math.round(numFs) + "px 'Playfair Display', serif";
+          while (numFs > 24 && ctx.measureText(gNum).width > maxW * 0.82) {
+            numFs -= Math.max(2, numFs * 0.04);
+            ctx.font = '700 ' + Math.round(numFs) + "px 'Playfair Display', serif";
+          }
+          var numY = y + h * 0.445;
+          var cA = apal('foilA', '#b8862d'), cB = apal('foilB', '#fff1a8'), cC = apal('foilC', '#d4a644');
+          var fg = ctx.createLinearGradient(cx - numFs * 0.65, numY - numFs * 0.48, cx + numFs * 0.65, numY + numFs * 0.48);
+          fg.addColorStop(0, cA); fg.addColorStop(0.26, cB); fg.addColorStop(0.5, cC);
+          fg.addColorStop(0.76, '#96681a'); fg.addColorStop(1, cB);
+          ctx.fillStyle = fg;
+          ctx.fillText(gNum, cx, numY);
+          ctx.strokeStyle = 'rgba(255,244,188,0.45)';
+          ctx.lineWidth = Math.max(1, numFs * 0.012);
+          ctx.strokeText(gNum, cx, numY);
+          // 3. Overlapping delicate white script word (e.g. Thirty)
+          if (gWord) {
+            var wFs = numFs * 0.48;
+            ctx.font = fontString("'Sacramento', cursive", Math.round(wFs));
+            while (wFs > 16 && ctx.measureText(gWord).width > maxW * 0.72) {
+              wFs -= Math.max(1, wFs * 0.04);
+              ctx.font = fontString("'Sacramento', cursive", Math.round(wFs));
+            }
+            ctx.save();
+            ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = Math.max(4, wFs * 0.14); ctx.shadowOffsetY = Math.max(1, wFs * 0.04);
+            ctx.fillStyle = textColor;
+            ctx.fillText(gWord, cx, numY + numFs * 0.05);
+            ctx.restore();
+          }
+          // 4. Subtitle (e.g. BIRTHDAY)
+          if (gSub) {
+            var gsFs = fit(currentFont, gSub.toUpperCase(), h * 0.105, 11, 0.14);
+            ctx.font = '700 ' + Math.round(gsFs) + 'px ' + currentFont;
+            ctx.fillStyle = textColor;
+            drawSpaced(ctx, gSub.toUpperCase(), cx, y + h * 0.745, gsFs * 0.14, false);
+          }
+          // 5. Date line (e.g. SEP | 13 | 2025)
+          if (dateText) {
+            var gdFs = fit(currentDateFont, dateText.toUpperCase(), h * 0.072, 10, 0.14);
+            ctx.font = '600 ' + Math.round(gdFs) + 'px ' + currentDateFont;
+            ctx.fillStyle = textColor; ctx.globalAlpha = 0.9;
+            drawSpaced(ctx, dateText.toUpperCase(), cx, y + h * 0.89, gdFs * 0.14, false);
+          }
+          ctx.restore();
+          return;
+        }
+
+        if (hasArt('navyfloral') && name && /\s+(&|and)\s+/i.test(name)) {
+          name = name.replace(/\s+(&|and)\s+/i, ' \u2661 ');
+        }
+
+        var rows = [];
         var kick = function (sz) { if (k) rows.push({ t: kU, f: currentDateFont, s: fit(currentDateFont, kU, sz, sz * 0.5, 0.3), sp: 0.3 }); };
         var dateRow = function (sz) { if (dateText) rows.push({ t: dateText.toUpperCase(), f: currentDateFont, s: fit(currentDateFont, dateText.toUpperCase(), sz, sz * 0.6, 0.22), sp: 0.22, a: 0.85 }); };
         var subCombinedRow = function (sz) {
@@ -48685,6 +49086,16 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           drawDiscoBallArt(ctx, band.x + dbs * 1.35, band.y + band.h * 0.48, dbs);
           drawDiscoBallArt(ctx, band.x + band.w - dbs * 1.35, band.y + band.h * 0.48, dbs * 0.86);
         }
+        if (hasArt('archtop')) drawArchTopArt(ctx, W, H, band);
+        if (hasArt('tropical')) drawTropicalArt(ctx, W, H, band);
+        if (hasArt('scrollframe')) drawScrollFrameArt(ctx, W, H, band);
+        if (hasArt('coquettecake')) drawCoquetteCakeArt(ctx, W, H, band);
+        if (hasArt('bluetoile')) drawBlueToileArt(ctx, W, H, band);
+        if (hasArt('floralbottom')) drawFloralBottomArt(ctx, W, H, band);
+        if (hasArt('geomfloral')) drawGeomFloralArt(ctx, W, H, band);
+        if (hasArt('goldframe')) drawGoldFrameArt(ctx, W, H, band);
+        if (hasArt('navyfloral')) drawNavyFloralArt(ctx, W, H, band);
+        if (hasArt('pampaswreath')) drawPampasWreathArt(ctx, W, H, band);
         ctx.restore();
       }
       function drawAwning(ctx, W, ah) {
@@ -49194,6 +49605,714 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         drawStar(ctx, r * 0.85, r * 0.48, r * 0.18, 4, 0, hi, 0.85);
         ctx.restore();
       }
+      function drawArchTopArt(ctx, W, H, band) {
+        var col = apal('line', '#c4bcb0'), u = Math.min(W, H);
+        var domeCy = Math.min(u * 0.115, H * 0.065);
+        ctx.save();
+        ctx.strokeStyle = col; ctx.fillStyle = col;
+        ctx.lineWidth = Math.max(1, u * 0.0022); ctx.lineCap = 'round';
+        // Minimalist arch dome crest ornament
+        var rw = u * 0.09;
+        ctx.globalAlpha = 0.6;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5 - rw, domeCy); ctx.lineTo(W * 0.5 - rw * 0.25, domeCy);
+        ctx.moveTo(W * 0.5 + rw * 0.25, domeCy); ctx.lineTo(W * 0.5 + rw, domeCy);
+        ctx.stroke();
+        drawStar(ctx, W * 0.5, domeCy, Math.max(3, u * 0.014), 4, 0, col, 0.72);
+        // Subtle tiny divider accent near bottom of footer inside the arch card
+        ctx.globalAlpha = 0.42;
+        ctx.beginPath();
+        ctx.moveTo(band.x + band.w * 0.36, band.y + band.h * 0.90);
+        ctx.lineTo(band.x + band.w * 0.64, band.y + band.h * 0.90);
+        ctx.stroke();
+        ctx.restore();
+      }
+      function drawTropicalArt(ctx, W, H, band) {
+        var col = apal('line', textColor);
+        var ph = Math.min(band.h * 0.54, band.w * 0.30);
+        var bx = band.x + band.w * 0.165, by = band.y + band.h * 0.91;
+        var lw = Math.max(1.2, ph * 0.015);
+        ctx.save();
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.globalAlpha = 0.92;
+        // Slender curved palm trunk + bark rings
+        var topX = bx + ph * 0.05, topY = by - ph * 0.68;
+        ctx.lineWidth = Math.max(2, ph * 0.036);
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx - ph * 0.07, by - ph * 0.36, topX, topY); ctx.stroke();
+        ctx.lineWidth = lw;
+        for (var ti = 1; ti <= 7; ti++) {
+          var t = ti / 8;
+          var tx = (1 - t) * (1 - t) * bx + 2 * (1 - t) * t * (bx - ph * 0.07) + t * t * topX;
+          var ty = (1 - t) * (1 - t) * by + 2 * (1 - t) * t * (by - ph * 0.36) + t * t * topY;
+          ctx.beginPath(); ctx.moveTo(tx - ph * 0.022, ty); ctx.lineTo(tx + ph * 0.022, ty); ctx.stroke();
+        }
+        // Subtle ground tuft
+        ctx.beginPath();
+        ctx.moveTo(bx - ph * 0.14, by); ctx.quadraticCurveTo(bx, by - ph * 0.04, bx + ph * 0.15, by);
+        ctx.stroke();
+        // 8 graceful radiating palm fronds with delicate paired leaflets
+        var fronds = [
+          [-2.65, 0.38, 0.28], [-2.15, 0.42, 0.22], [-1.55, 0.36, 0.18], [-0.95, 0.38, -0.2],
+          [-0.42, 0.40, -0.26], [0.12, 0.36, -0.30], [2.75, 0.35, 0.35], [-2.95, 0.33, 0.34]
+        ];
+        fronds.forEach(function (fr) {
+          var ang = fr[0], len = ph * fr[1], droop = fr[2];
+          var ex = topX + Math.cos(ang) * len, ey = topY + Math.sin(ang) * len + Math.abs(droop) * ph * 0.16;
+          var cx = topX + Math.cos(ang) * len * 0.55, cy = topY + Math.sin(ang) * len * 0.55 - ph * 0.07;
+          ctx.lineWidth = Math.max(1.2, ph * 0.016);
+          ctx.beginPath(); ctx.moveTo(topX, topY); ctx.quadraticCurveTo(cx, cy, ex, ey); ctx.stroke();
+          ctx.lineWidth = Math.max(0.9, ph * 0.01);
+          for (var li = 2; li <= 8; li++) {
+            var lt = li / 9;
+            var lx = (1 - lt) * (1 - lt) * topX + 2 * (1 - lt) * lt * cx + lt * lt * ex;
+            var ly = (1 - lt) * (1 - lt) * topY + 2 * (1 - lt) * lt * cy + lt * lt * ey;
+            var ll = ph * (0.092 - Math.abs(lt - 0.5) * 0.075);
+            var side = Math.cos(ang) >= 0 ? 1 : -1;
+            ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + side * ll * 0.45, ly + ll * 0.92); ctx.stroke();
+          }
+        });
+        // Small dainty scallop shell accent tucked cleanly above-left
+        var sx = band.x + band.w * 0.18, sy = band.y + band.h * 0.20, sr = Math.min(band.h * 0.085, band.w * 0.055);
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(-0.18);
+        ctx.lineWidth = Math.max(1.1, sr * 0.08);
+        ctx.beginPath();
+        ctx.moveTo(0, sr * 0.55);
+        ctx.bezierCurveTo(-sr * 1.15, sr * 0.25, -sr * 0.95, -sr * 0.72, 0, -sr * 0.62);
+        ctx.bezierCurveTo(sr * 0.95, -sr * 0.72, sr * 1.15, sr * 0.25, 0, sr * 0.55);
+        ctx.stroke();
+        [-0.55, -0.28, 0, 0.28, 0.55].forEach(function (ra) {
+          ctx.beginPath(); ctx.moveTo(0, sr * 0.46); ctx.lineTo(Math.sin(ra) * sr * 0.72, -Math.cos(ra) * sr * 0.54); ctx.stroke();
+        });
+        ctx.restore();
+        ctx.restore();
+      }
+      function drawScrollFrameArt(ctx, W, H, band) {
+        var col = apal('line', textColor);
+        var mx = band.w * 0.075, my = band.h * 0.085;
+        var x0 = band.x + mx, y0 = band.y + my, fw = band.w - 2 * mx, fh = band.h - 2 * my;
+        var u = Math.min(fw, fh), cs = Math.min(fw * 0.26, fh * 0.36);
+        var lw = Math.max(1.2, u * 0.011);
+        ctx.save();
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.globalAlpha = 0.88;
+        // Thin framing border with airy center gaps on top & bottom
+        ctx.lineWidth = lw;
+        var gapX = fw * 0.16;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0 + fh * 0.38); ctx.lineTo(x0, y0); ctx.lineTo(x0 + fw * 0.5 - gapX, y0);
+        ctx.moveTo(x0 + fw * 0.5 + gapX, y0); ctx.lineTo(x0 + fw, y0); ctx.lineTo(x0 + fw, y0 + fh * 0.38);
+        ctx.moveTo(x0, y0 + fh * 0.62); ctx.lineTo(x0, y0 + fh); ctx.lineTo(x0 + fw * 0.5 - gapX, y0 + fh);
+        ctx.moveTo(x0 + fw * 0.5 + gapX, y0 + fh); ctx.lineTo(x0 + fw, y0 + fh); ctx.lineTo(x0 + fw, y0 + fh * 0.62);
+        ctx.stroke();
+        // 4 mirrored vintage filigree corner flourishes
+        [[x0, y0, 1, 1], [x0 + fw, y0, -1, 1], [x0, y0 + fh, 1, -1], [x0 + fw, y0 + fh, -1, -1]].forEach(function (c) {
+          ctx.save();
+          ctx.translate(c[0], c[1]);
+          ctx.scale(c[2], c[3]);
+          ctx.lineWidth = lw * 1.1;
+          // Outer sweeping S-scroll along top edge
+          ctx.beginPath();
+          ctx.moveTo(cs * 0.06, cs * 0.06);
+          ctx.bezierCurveTo(cs * 0.38, cs * 0.02, cs * 0.56, cs * 0.34, cs * 0.82, cs * 0.16);
+          ctx.bezierCurveTo(cs * 0.96, cs * 0.06, cs * 0.88, cs * 0.36, cs * 0.72, cs * 0.32);
+          ctx.stroke();
+          // Vertical scroll curl along side edge
+          ctx.beginPath();
+          ctx.moveTo(cs * 0.08, cs * 0.12);
+          ctx.bezierCurveTo(cs * 0.05, cs * 0.42, cs * 0.32, cs * 0.44, cs * 0.26, cs * 0.72);
+          ctx.bezierCurveTo(cs * 0.22, cs * 0.88, cs * 0.44, cs * 0.78, cs * 0.38, cs * 0.64);
+          ctx.stroke();
+          // Small inner corner spiral + decorative petal dot
+          ctx.beginPath();
+          ctx.arc(cs * 0.28, cs * 0.22, cs * 0.085, 0.2, Math.PI * 1.85);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.ellipse(cs * 0.52, cs * 0.14, cs * 0.075, cs * 0.032, -0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+        ctx.restore();
+      }
+      function drawFineRibbonDivider(ctx, cx, cy, spanW, r, col) {
+        var lw = Math.max(1.3, r * 0.075);
+        ctx.save();
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.lineWidth = lw;
+        // Twin bow loops with delicate double-ribbon depth
+        [-1, 1].forEach(function (s) {
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.bezierCurveTo(cx + s * r * 0.82, cy - r * 0.78, cx + s * r * 1.48, cy - r * 0.12, cx + s * r * 1.02, cy + r * 0.24);
+          ctx.bezierCurveTo(cx + s * r * 0.65, cy + r * 0.42, cx + s * r * 0.22, cy + r * 0.15, cx, cy + r * 0.04);
+          ctx.stroke();
+          // Inner fold crease
+          ctx.lineWidth = lw * 0.65;
+          ctx.beginPath();
+          ctx.moveTo(cx + s * r * 0.18, cy - r * 0.02);
+          ctx.quadraticCurveTo(cx + s * r * 0.62, cy - r * 0.22, cx + s * r * 0.92, cy + r * 0.02);
+          ctx.stroke();
+          // Long graceful undulating trailing ribbons
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          ctx.moveTo(cx + s * r * 0.12, cy + r * 0.12);
+          ctx.bezierCurveTo(cx + s * spanW * 0.22, cy + r * 0.68, cx + s * spanW * 0.34, cy - r * 0.18, cx + s * spanW * 0.5, cy + r * 0.26);
+          ctx.stroke();
+        });
+        // Center bow knot
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + r * 0.04, r * 0.18, r * 0.14, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      function drawCoquetteCakeArt(ctx, W, H, band) {
+        var col = apal('line', '#9e2a35'), blush = apal('blush', '#f0bfc8');
+        var bw = band.w, bh = band.h, cx = band.x + bw * 0.5;
+        var bowR = Math.min(bh * 0.075, bw * 0.052);
+        ctx.save();
+        // 1. Horizontal fine-line ribbon bow divider right below photo 3
+        drawFineRibbonDivider(ctx, cx, band.y + bh * 0.065, bw * 0.72, bowR, col);
+        // 2. Vintage Lambeth piped heart-shaped two-tier cake centered between arched names & date
+        var cakeCy = band.y + bh * 0.615;
+        var cs = Math.min(bh * 0.46, bw * 0.42);
+        var lw = Math.max(1.3, cs * 0.013);
+        ctx.save();
+        ctx.translate(cx, cakeCy);
+        ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        var heartPath = function (hx, hy, rw, rh) {
+          ctx.beginPath();
+          ctx.moveTo(hx, hy + rh * 0.76);
+          ctx.bezierCurveTo(hx - rw * 1.08, hy + rh * 0.22, hx - rw * 1.05, hy - rh * 0.78, hx, hy - rh * 0.24);
+          ctx.bezierCurveTo(hx + rw * 1.05, hy - rh * 0.78, hx + rw * 1.08, hy + rh * 0.22, hx, hy + rh * 0.76);
+          ctx.closePath();
+        };
+        // Bottom tier shadow / soft blush wash
+        ctx.fillStyle = blush; ctx.globalAlpha = 0.26;
+        heartPath(0, cs * 0.16, cs * 0.46, cs * 0.30); ctx.fill();
+        ctx.globalAlpha = 1;
+        // Bottom tier vertical wall + scalloped Lambeth base trim
+        ctx.lineWidth = lw * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-cs * 0.43, cs * 0.02); ctx.lineTo(-cs * 0.43, cs * 0.24);
+        ctx.bezierCurveTo(-cs * 0.40, cs * 0.42, -cs * 0.16, cs * 0.48, 0, cs * 0.54);
+        ctx.bezierCurveTo(cs * 0.16, cs * 0.48, cs * 0.40, cs * 0.42, cs * 0.43, cs * 0.24);
+        ctx.lineTo(cs * 0.43, cs * 0.02);
+        ctx.stroke();
+        // Bottom scalloped piping shell beads
+        ctx.lineWidth = lw * 0.85;
+        for (var bi = -4; bi <= 4; bi++) {
+          var bx2 = bi * cs * 0.095;
+          var by2 = cs * (0.48 - Math.abs(bi) * 0.048);
+          ctx.beginPath(); ctx.arc(bx2, by2, cs * 0.042, 0, Math.PI, false); ctx.stroke();
+        }
+        // Bottom tier draped swags
+        for (var si = -3; si <= 2; si++) {
+          var sx1 = si * cs * 0.13, sx2 = (si + 1) * cs * 0.13;
+          var sy1 = cs * (0.28 - Math.abs(si + 0.5) * 0.045);
+          ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.quadraticCurveTo((sx1 + sx2) * 0.5, sy1 + cs * 0.12, sx2, sy1); ctx.stroke();
+        }
+        // Upper heart tier top + side wall
+        ctx.fillStyle = '#fffaf6'; ctx.globalAlpha = 0.92;
+        heartPath(0, -cs * 0.06, cs * 0.42, cs * 0.28); ctx.fill();
+        ctx.fillStyle = blush; ctx.globalAlpha = 0.22;
+        heartPath(0, -cs * 0.06, cs * 0.42, cs * 0.28); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = lw * 1.1;
+        heartPath(0, -cs * 0.06, cs * 0.42, cs * 0.28); ctx.stroke();
+        // Inner piped heart border on cake top (scalloped beads)
+        ctx.lineWidth = lw * 0.82;
+        for (var hi = 0; hi < 14; hi++) {
+          var ht = (hi / 14) * Math.PI * 2;
+          var px = Math.sin(ht) * Math.sin(ht) * Math.sin(ht) * cs * 0.34;
+          var py = -(0.82 * Math.cos(ht) - 0.32 * Math.cos(2 * ht) - 0.14 * Math.cos(3 * ht) - 0.06 * Math.cos(4 * ht)) * cs * 0.24 - cs * 0.08;
+          ctx.beginPath(); ctx.arc(px, py, cs * 0.032, 0, Math.PI * 2); ctx.stroke();
+        }
+        // Tiny bow + cherries perched at center of the heart cake
+        drawFineRibbonDivider(ctx, 0, -cs * 0.08, cs * 0.24, cs * 0.065, col);
+        ctx.fillStyle = col;
+        [[-cs * 0.13, -cs * 0.16], [cs * 0.13, -cs * 0.16], [0, cs * 0.06]].forEach(function (ch) {
+          ctx.beginPath(); ctx.arc(ch[0], ch[1], cs * 0.026, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+        // 3. Charming margin doodles around photos on tall strips/sheets
+        if (H > W * 1.3) {
+          var dr = Math.max(14, W * 0.056);
+          var dlw = Math.max(1.2, dr * 0.065);
+          ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = dlw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          // Helper: Cupid heart with arrow
+          var drawCupidHeart = function (hx, hy, r, rot) {
+            ctx.save(); ctx.translate(hx, hy); ctx.rotate(rot);
+            ctx.beginPath();
+            ctx.moveTo(0, r * 0.55);
+            ctx.bezierCurveTo(-r * 0.78, r * 0.08, -r * 0.72, -r * 0.62, 0, -r * 0.18);
+            ctx.bezierCurveTo(r * 0.72, -r * 0.62, r * 0.78, r * 0.08, 0, r * 0.55);
+            ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-r * 0.95, r * 0.35); ctx.lineTo(r * 0.95, -r * 0.35); ctx.stroke();
+            // Arrowhead + tail feathers
+            ctx.beginPath();
+            ctx.moveTo(r * 0.7, -r * 0.42); ctx.lineTo(r * 0.98, -r * 0.36); ctx.lineTo(r * 0.82, -r * 0.14);
+            ctx.moveTo(-r * 0.95, r * 0.35); ctx.lineTo(-r * 1.1, r * 0.22);
+            ctx.moveTo(-r * 0.95, r * 0.35); ctx.lineTo(-r * 0.86, r * 0.52);
+            ctx.stroke();
+            ctx.restore();
+          };
+          // Helper: tiny flying love dove
+          var drawDove = function (dx, dy, r, flip) {
+            ctx.save(); ctx.translate(dx, dy); ctx.scale(flip ? -1 : 1, 1);
+            ctx.beginPath();
+            ctx.moveTo(-r * 0.55, r * 0.18);
+            ctx.quadraticCurveTo(-r * 0.1, -r * 0.08, r * 0.42, -r * 0.15);
+            ctx.quadraticCurveTo(r * 0.58, -r * 0.22, r * 0.48, -r * 0.32);
+            ctx.quadraticCurveTo(r * 0.28, -r * 0.36, r * 0.16, -r * 0.18);
+            ctx.quadraticCurveTo(-r * 0.08, -r * 0.72, -r * 0.48, -r * 0.52);
+            ctx.quadraticCurveTo(-r * 0.22, -r * 0.22, -r * 0.55, r * 0.18);
+            ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(r * 0.48, -r * 0.24); ctx.lineTo(r * 0.65, -r * 0.2); ctx.stroke();
+            ctx.restore();
+          };
+          // Helper: twin wedding bells
+          var drawBells = function (bx, by, r) {
+            ctx.save(); ctx.translate(bx, by);
+            [-0.28, 0.28].forEach(function (ang) {
+              ctx.save(); ctx.rotate(ang);
+              ctx.beginPath();
+              ctx.moveTo(-r * 0.22, -r * 0.12);
+              ctx.quadraticCurveTo(-r * 0.26, r * 0.35, -r * 0.42, r * 0.55);
+              ctx.lineTo(r * 0.42, r * 0.55);
+              ctx.quadraticCurveTo(r * 0.26, r * 0.35, r * 0.22, -r * 0.12);
+              ctx.quadraticCurveTo(0, -r * 0.32, -r * 0.22, -r * 0.12);
+              ctx.stroke();
+              ctx.beginPath(); ctx.arc(0, r * 0.6, r * 0.09, 0, Math.PI * 2); ctx.stroke();
+              ctx.restore();
+            });
+            drawFineRibbonDivider(ctx, 0, -r * 0.24, r * 0.75, r * 0.28, col);
+            ctx.restore();
+          };
+          // Helper: delicate margin leaf twig
+          var drawTwig = function (tx, ty, r, flip) {
+            ctx.save(); ctx.translate(tx, ty); ctx.scale(flip ? -1 : 1, 1);
+            ctx.beginPath(); ctx.moveTo(0, r * 0.85); ctx.quadraticCurveTo(r * 0.25, 0, r * 0.08, -r * 0.85); ctx.stroke();
+            [[-0.45, 0.35], [-0.08, 0.42], [0.28, 0.36]].forEach(function (lf) {
+              ctx.beginPath(); ctx.ellipse(r * lf[1], r * lf[0], r * 0.22, r * 0.08, -0.5, 0, Math.PI * 2); ctx.stroke();
+            });
+            ctx.restore();
+          };
+          drawDove(W * 0.08, H * 0.028, dr * 0.75, false);
+          drawDove(W * 0.16, H * 0.024, dr * 0.62, true);
+          drawCupidHeart(W * 0.91, H * 0.025, dr * 0.78, -0.18);
+          drawTwig(W * 0.028, H * 0.19, dr * 0.85, false);
+          drawBells(W * 0.955, H * 0.27, dr * 0.82);
+          drawCupidHeart(W * 0.052, H * 0.47, dr * 0.86, 0.12);
+          drawTwig(W * 0.97, H * 0.56, dr * 0.85, true);
+        }
+        ctx.restore();
+      }
+      function drawBlueToileArt(ctx, W, H, band) {
+        var col = apal('line', '#1b468c'), acc = apal('accent', '#7aa0d8');
+        var bw = band.w, bh = band.h, cx = band.x + bw * 0.5;
+        var bowR = Math.min(bh * 0.075, bw * 0.052);
+        ctx.save();
+        // 1. Cobalt horizontal fine-line ribbon bow divider
+        drawFineRibbonDivider(ctx, cx, band.y + bh * 0.065, bw * 0.74, bowR, col);
+        var midY = band.y + bh * 0.625;
+        var S = Math.min(bh * 0.42, bw * 0.30);
+        var lw = Math.max(1.2, S * 0.015);
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        // 2. Center: Vintage wedding cake on fluted pedestal stand
+        ctx.save();
+        ctx.translate(cx, midY);
+        ctx.lineWidth = lw * 1.1;
+        // Pedestal base & baluster stem
+        ctx.beginPath();
+        ctx.moveTo(-S * 0.22, S * 0.54);
+        ctx.quadraticCurveTo(0, S * 0.45, S * 0.22, S * 0.54);
+        ctx.lineTo(S * 0.18, S * 0.58);
+        ctx.quadraticCurveTo(0, S * 0.53, -S * 0.18, S * 0.58);
+        ctx.closePath(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-S * 0.055, S * 0.48); ctx.quadraticCurveTo(-S * 0.03, S * 0.34, -S * 0.065, S * 0.22);
+        ctx.moveTo(S * 0.055, S * 0.48); ctx.quadraticCurveTo(S * 0.03, S * 0.34, S * 0.065, S * 0.22);
+        ctx.stroke();
+        // Scalloped platter dish
+        ctx.beginPath();
+        ctx.ellipse(0, S * 0.18, S * 0.52, S * 0.10, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        // Cake cylinder body
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-S * 0.38, -S * 0.24, S * 0.76, S * 0.39);
+        ctx.beginPath();
+        ctx.moveTo(-S * 0.38, -S * 0.24); ctx.lineTo(-S * 0.38, S * 0.15);
+        ctx.quadraticCurveTo(0, S * 0.23, S * 0.38, S * 0.15);
+        ctx.lineTo(S * 0.38, -S * 0.24);
+        ctx.stroke();
+        // Top frosted ellipse
+        ctx.beginPath(); ctx.ellipse(0, -S * 0.24, S * 0.38, S * 0.095, 0, 0, Math.PI * 2); ctx.stroke();
+        // Draped piped swags + pearl beads across cake side
+        ctx.lineWidth = lw * 0.85;
+        for (var sw = -2; sw <= 1; sw++) {
+          var x1 = sw * S * 0.19, x2 = (sw + 1) * S * 0.19;
+          ctx.beginPath(); ctx.moveTo(x1, -S * 0.12); ctx.quadraticCurveTo((x1 + x2) * 0.5, S * 0.06, x2, -S * 0.12); ctx.stroke();
+          ctx.beginPath(); ctx.arc((x1 + x2) * 0.5, S * 0.09, S * 0.018, 0, Math.PI * 2); ctx.fill();
+        }
+        // Bottom trim scalloped loops
+        for (var bp = -4; bp <= 4; bp++) {
+          ctx.beginPath(); ctx.arc(bp * S * 0.084, S * 0.15, S * 0.04, 0, Math.PI, false); ctx.stroke();
+        }
+        // 3 stemmed cherries on top of the cake
+        [[-0.18, -0.32, -0.08], [0, -0.35, 0.05], [0.18, -0.32, 0.12]].forEach(function (ch) {
+          ctx.fillStyle = acc; ctx.globalAlpha = 0.28;
+          ctx.beginPath(); ctx.arc(ch[0] * S, ch[1] * S, S * 0.058, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1; ctx.lineWidth = lw;
+          ctx.beginPath(); ctx.arc(ch[0] * S, ch[1] * S, S * 0.058, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(ch[0] * S, (ch[1] - 0.055) * S); ctx.quadraticCurveTo((ch[0] + ch[2]) * S, (ch[1] - 0.19) * S, (ch[0] + ch[2] * 1.4) * S, (ch[1] - 0.24) * S); ctx.stroke();
+        });
+        ctx.restore();
+        // 3. Left vignette: Two clinking champagne flutes with stem bows
+        var lx = cx - bw * 0.30, ly = midY + S * 0.08, fs = S * 0.56;
+        ctx.save(); ctx.translate(lx, ly); ctx.lineWidth = lw * 0.95;
+        [[-0.22, -0.15], [0.22, 0.16]].forEach(function (fl) {
+          ctx.save(); ctx.translate(fl[0] * fs, 0); ctx.rotate(fl[1]);
+          ctx.beginPath();
+          ctx.moveTo(-fs * 0.14, -fs * 0.65); ctx.lineTo(fs * 0.14, -fs * 0.65);
+          ctx.quadraticCurveTo(fs * 0.15, -fs * 0.10, 0, fs * 0.05);
+          ctx.quadraticCurveTo(-fs * 0.15, -fs * 0.10, -fs * 0.14, -fs * 0.65);
+          ctx.moveTo(0, fs * 0.05); ctx.lineTo(0, fs * 0.52);
+          ctx.moveTo(-fs * 0.18, fs * 0.52); ctx.lineTo(fs * 0.18, fs * 0.52);
+          ctx.stroke();
+          // Tiny liquid line + bow on stem
+          ctx.beginPath(); ctx.moveTo(-fs * 0.12, -fs * 0.38); ctx.lineTo(fs * 0.12, -fs * 0.38); ctx.stroke();
+          drawFineRibbonDivider(ctx, 0, fs * 0.24, fs * 0.36, fs * 0.12, col);
+          ctx.restore();
+        });
+        drawStar(ctx, 0, -fs * 0.78, fs * 0.11, 4, 0, col, 0.85);
+        ctx.restore();
+        // 4. Right vignette: Champagne bottle + interlocking wedding rings
+        var rx = cx + bw * 0.30, ry = midY + S * 0.06, rs = S * 0.56;
+        ctx.save(); ctx.translate(rx, ry); ctx.lineWidth = lw * 0.95;
+        // Slender champagne bottle
+        ctx.beginPath();
+        ctx.moveTo(-rs * 0.28, -rs * 0.72); ctx.lineTo(-rs * 0.12, -rs * 0.72);
+        ctx.lineTo(-rs * 0.10, -rs * 0.32);
+        ctx.quadraticCurveTo(-rs * 0.02, -rs * 0.16, -rs * 0.02, rs * 0.44);
+        ctx.lineTo(-rs * 0.38, rs * 0.44);
+        ctx.lineTo(-rs * 0.38, -rs * 0.16);
+        ctx.quadraticCurveTo(-rs * 0.38, -rs * 0.24, -rs * 0.30, -rs * 0.32);
+        ctx.closePath(); ctx.stroke();
+        // Bottle neck bow + label rect
+        drawFineRibbonDivider(ctx, -rs * 0.20, -rs * 0.46, rs * 0.32, rs * 0.11, col);
+        ctx.strokeRect(-rs * 0.33, -rs * 0.02, rs * 0.26, rs * 0.26);
+        // Interlocking wedding rings beside bottle
+        ctx.beginPath(); ctx.arc(rs * 0.14, rs * 0.24, rs * 0.18, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(rs * 0.14, rs * 0.24, rs * 0.135, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(rs * 0.34, rs * 0.36, rs * 0.17, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(rs * 0.34, rs * 0.36, rs * 0.125, 0, Math.PI * 2); ctx.stroke();
+        // Faceted diamond crown on first ring
+        ctx.beginPath();
+        ctx.moveTo(rs * 0.14, rs * 0.04); ctx.lineTo(rs * 0.06, -rs * 0.04);
+        ctx.lineTo(rs * 0.10, -rs * 0.10); ctx.lineTo(rs * 0.18, -rs * 0.10);
+        ctx.lineTo(rs * 0.22, -rs * 0.04); ctx.closePath(); ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+      }
+      // ---- Painterly watercolor botanical primitives (for Images 6, 7 & 9) ----
+      function drawWatercolorRose(ctx, x, y, r, rot, colMain, colDark, colLight) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
+        // Soft translucent watercolor wash halo
+        var halo = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r * 1.15);
+        halo.addColorStop(0, colLight); halo.addColorStop(0.65, colMain); halo.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.globalAlpha = 0.42; ctx.fillStyle = halo;
+        ctx.beginPath(); ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2); ctx.fill();
+        // Outer ruffled petals (lightest)
+        ctx.globalAlpha = 0.78;
+        for (var i = 0; i < 6; i++) {
+          var a = i * (Math.PI / 3) + 0.15;
+          ctx.fillStyle = i % 2 ? colLight : mixHex(colMain, colLight, 0.55);
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(a) * r * 0.46, Math.sin(a) * r * 0.46, r * 0.56, r * 0.40, a + 0.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Middle cupped petals (rich main tone)
+        ctx.globalAlpha = 0.85;
+        for (var j = 0; j < 5; j++) {
+          var a2 = j * (Math.PI * 2 / 5) + 0.45;
+          ctx.fillStyle = j % 2 ? colMain : mixHex(colMain, colDark, 0.35);
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(a2) * r * 0.26, Math.sin(a2) * r * 0.26, r * 0.38, r * 0.28, a2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Deep rosebud heart + layered spiral folds
+        ctx.globalAlpha = 0.9; ctx.fillStyle = colDark;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, Math.PI * 2); ctx.fill();
+        ctx.lineCap = 'round';
+        for (var s = 0; s < 4; s++) {
+          ctx.strokeStyle = s % 2 ? colLight : colDark;
+          ctx.globalAlpha = s % 2 ? 0.65 : 0.72;
+          ctx.lineWidth = Math.max(1, r * (0.075 - s * 0.012));
+          ctx.beginPath();
+          ctx.arc(r * 0.025 * s, -r * 0.02 * s, r * (0.48 - s * 0.10), 0.2 + s * 1.4, 0.2 + s * 1.4 + Math.PI * 1.15);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      function drawHydrangeaCluster(ctx, x, y, r, colMain, colLight, colDark) {
+        ctx.save(); ctx.translate(x, y);
+        var pts = [[0, 0, 0.36], [-0.46, -0.18, 0.32], [0.46, -0.14, 0.32], [-0.28, 0.38, 0.30], [0.32, 0.36, 0.30], [0, -0.46, 0.31], [-0.52, 0.22, 0.26], [0.54, 0.20, 0.26]];
+        pts.forEach(function (p, idx) {
+          var fx = p[0] * r, fy = p[1] * r, fr = p[2] * r;
+          ctx.save(); ctx.translate(fx, fy); ctx.rotate(idx * 0.45);
+          ctx.globalAlpha = 0.82;
+          ctx.fillStyle = idx % 3 === 0 ? colLight : (idx % 3 === 1 ? colMain : mixHex(colMain, colDark, 0.28));
+          for (var k = 0; k < 4; k++) {
+            var ka = k * Math.PI * 0.5;
+            ctx.beginPath();
+            ctx.ellipse(Math.cos(ka) * fr * 0.55, Math.sin(ka) * fr * 0.55, fr * 0.56, fr * 0.40, ka, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#fff9e6'; ctx.globalAlpha = 0.85;
+          ctx.beginPath(); ctx.arc(0, 0, fr * 0.18, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        });
+        ctx.restore();
+      }
+      function drawEucSprig(ctx, x, y, len, ang, leafCol) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        var darkLeaf = mixHex(leafCol, '#233b2a', 0.38), lightLeaf = mixHex(leafCol, '#e8f0e6', 0.35);
+        ctx.strokeStyle = darkLeaf; ctx.lineWidth = Math.max(1, len * 0.018); ctx.lineCap = 'round';
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.48, -len * 0.08, len, 0); ctx.stroke();
+        var pairs = 5;
+        for (var i = 1; i <= pairs; i++) {
+          var t = i / (pairs + 0.6);
+          var px = t * len, py = -Math.sin(t * Math.PI) * len * 0.04;
+          var lr = len * (0.145 - Math.abs(t - 0.5) * 0.055);
+          [-1, 1].forEach(function (side) {
+            ctx.save(); ctx.translate(px, py); ctx.rotate(side * 0.78);
+            ctx.fillStyle = i % 2 ? leafCol : (side > 0 ? lightLeaf : darkLeaf);
+            ctx.globalAlpha = 0.84;
+            ctx.beginPath(); ctx.ellipse(lr * 0.62, 0, lr * 0.75, lr * 0.48, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          });
+        }
+        // Tip leaf
+        ctx.fillStyle = lightLeaf; ctx.globalAlpha = 0.86;
+        ctx.beginPath(); ctx.ellipse(len * 1.04, 0, len * 0.10, len * 0.065, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      function drawFloralBottomArt(ctx, W, H, band) {
+        var rMain = apal('rose', '#89a7d4'), rDark = apal('roseDark', '#4d6fa6'), rLight = mixHex(rMain, '#ffffff', 0.48), leaf = apal('leaf', '#7b9984');
+        var bw = band.w, bh = band.h, by = band.y + bh;
+        var u = Math.min(bw * 0.115, bh * 0.24);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(band.x, band.y, bw, bh); ctx.clip();
+        // Back layer: lush fanning eucalyptus & sage greenery across the bottom edge
+        [
+          [0.04, 0.02, -1.15, 2.2], [0.14, 0.01, -0.75, 2.0], [0.28, 0.02, -1.35, 1.85],
+          [0.44, 0.02, -0.95, 1.75], [0.58, 0.02, -2.1, 1.8], [0.74, 0.01, -2.35, 2.0],
+          [0.88, 0.02, -1.85, 2.15], [0.96, 0.02, -2.05, 2.2]
+        ].forEach(function (sp) {
+          drawEucSprig(ctx, band.x + bw * sp[0], by - u * sp[1], u * sp[3], sp[2], leaf);
+        });
+        // Mid layer: dusty-blue & periwinkle hydrangea dome clusters
+        [
+          [0.08, 0.42, 0.95], [0.24, 0.34, 0.85], [0.46, 0.36, 0.92],
+          [0.68, 0.34, 0.88], [0.89, 0.42, 0.96]
+        ].forEach(function (hy) {
+          drawHydrangeaCluster(ctx, band.x + bw * hy[0], by - u * hy[1], u * hy[2], rMain, rLight, rDark);
+        });
+        // Front layer: layered watercolor blue & pale-sky roses
+        [
+          [0.06, 0.76, 0.72, 0.2], [0.18, 0.56, 0.86, -0.3], [0.35, 0.46, 0.78, 0.4],
+          [0.54, 0.52, 0.92, -0.2], [0.73, 0.48, 0.76, 0.5], [0.85, 0.58, 0.84, -0.4],
+          [0.95, 0.74, 0.70, 0.3]
+        ].forEach(function (rs) {
+          drawWatercolorRose(ctx, band.x + bw * rs[0], by - u * rs[1], u * rs[2], rs[3], rMain, rDark, rLight);
+        });
+        // Baby's breath delicate cream/white dots
+        ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.85;
+        [[0.12, 1.15], [0.29, 0.98], [0.44, 1.05], [0.63, 1.02], [0.80, 1.06], [0.91, 1.18]].forEach(function (bb) {
+          ctx.beginPath(); ctx.arc(band.x + bw * bb[0], by - u * bb[1], u * 0.11, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.restore();
+      }
+      function drawGeomFloralArt(ctx, W, H, band) {
+        var rMain = apal('rose', '#2c4d7a'), rLight = apal('roseLight', '#9cb5d6'), rDark = mixHex(rMain, '#0d1b33', 0.45), leaf = apal('leaf', '#6d8a75'), geom = apal('geom', '#aeb5bd');
+        var u = Math.min(W, H);
+        ctx.save();
+        // 1. Subtle background silver-grey geometric corner facets
+        ctx.strokeStyle = geom; ctx.lineWidth = Math.max(1.2, u * 0.003); ctx.globalAlpha = 0.38;
+        ctx.beginPath();
+        ctx.moveTo(0, H * 0.14); ctx.lineTo(W * 0.22, 0);
+        ctx.moveTo(W * 0.78, 0); ctx.lineTo(W, H * 0.13);
+        ctx.moveTo(0, band.y + band.h * 0.18); ctx.lineTo(W * 0.35, H);
+        ctx.moveTo(W, band.y + band.h * 0.25); ctx.lineTo(W * 0.65, H);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        // 2. Top floral rose & eucalyptus spray (on portrait / strip layouts)
+        if (H > W * 1.1) {
+          var tr = W * 0.078;
+          drawEucSprig(ctx, W * 0.14, tr * 0.55, tr * 2.5, 0.12, leaf);
+          drawEucSprig(ctx, W * 0.86, tr * 0.65, tr * 2.3, Math.PI - 0.15, leaf);
+          drawEucSprig(ctx, W * 0.05, tr * 1.15, tr * 2.1, 1.25, leaf);
+          drawWatercolorRose(ctx, W * 0.16, tr * 0.62, tr * 1.05, 0.2, rMain, rDark, rLight);
+          drawWatercolorRose(ctx, W * 0.34, tr * 0.54, tr * 0.86, -0.4, rLight, rMain, '#f4f7fb');
+          drawWatercolorRose(ctx, W * 0.50, tr * 0.48, tr * 0.72, 0.3, '#edf1f7', rLight, '#ffffff');
+          drawWatercolorRose(ctx, W * 0.78, tr * 0.62, tr * 0.92, -0.25, rMain, rDark, rLight);
+          drawWatercolorRose(ctx, W * 0.06, tr * 1.48, tr * 0.62, 0.5, rMain, rDark, rLight);
+        }
+        // 3. Footer double-layered octagonal geometric silver frame + corner navy roses
+        var pcx = band.x + band.w * 0.5, pcy = band.y + band.h * 0.50;
+        var pr = Math.min(band.w * 0.39, band.h * 0.43);
+        var drawPoly = function (rad, rot, lw, alpha) {
+          ctx.save(); ctx.strokeStyle = geom; ctx.lineWidth = lw; ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          for (var i = 0; i < 8; i++) {
+            var a = rot + i * (Math.PI / 4);
+            var px = pcx + Math.cos(a) * rad, py = pcy + Math.sin(a) * rad;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath(); ctx.stroke(); ctx.restore();
+        };
+        drawPoly(pr, Math.PI / 8, Math.max(1.5, pr * 0.015), 0.75);
+        drawPoly(pr * 0.96, Math.PI / 8 + 0.16, Math.max(1.1, pr * 0.011), 0.52);
+        // Navy watercolor roses hugging top-right & bottom-left vertices of the polygon
+        var fr = pr * 0.28;
+        drawEucSprig(ctx, pcx + pr * 0.42, pcy - pr * 0.85, fr * 2.6, 0.45, leaf);
+        drawEucSprig(ctx, pcx + pr * 0.62, pcy - pr * 0.72, fr * 2.2, 2.75, leaf);
+        drawWatercolorRose(ctx, pcx + pr * 0.62, pcy - pr * 0.72, fr * 1.05, 0.2, rMain, rDark, rLight);
+        drawWatercolorRose(ctx, pcx + pr * 0.34, pcy - pr * 0.86, fr * 0.72, -0.3, rLight, rMain, '#f5f8fc');
+        drawEucSprig(ctx, pcx - pr * 0.52, pcy + pr * 0.78, fr * 2.6, -2.55, leaf);
+        drawEucSprig(ctx, pcx - pr * 0.68, pcy + pr * 0.66, fr * 2.2, -0.28, leaf);
+        drawWatercolorRose(ctx, pcx - pr * 0.64, pcy + pr * 0.72, fr * 1.02, -0.35, rMain, rDark, rLight);
+        drawWatercolorRose(ctx, pcx - pr * 0.36, pcy + pr * 0.86, fr * 0.72, 0.4, rLight, rMain, '#f5f8fc');
+        ctx.restore();
+      }
+      function drawGoldFrameArt(ctx, W, H, band) {
+        // Subtle metallic gold micro-sparkles in the footer corners (main gold glitter borders draw in drawStyledCell)
+        var col = apal('foilB', '#fff1a8'), u = Math.min(W, H);
+        ctx.save();
+        drawStar(ctx, band.x + band.w * 0.12, band.y + band.h * 0.24, Math.max(3, u * 0.012), 4, 0, col, 0.55);
+        drawStar(ctx, band.x + band.w * 0.88, band.y + band.h * 0.28, Math.max(2.5, u * 0.01), 4, 0, col, 0.48);
+        drawStar(ctx, band.x + band.w * 0.14, band.y + band.h * 0.82, Math.max(2.5, u * 0.009), 4, 0, col, 0.42);
+        drawStar(ctx, band.x + band.w * 0.86, band.y + band.h * 0.78, Math.max(3, u * 0.011), 4, 0, col, 0.5);
+        ctx.restore();
+      }
+      function drawNavyFloralArt(ctx, W, H, band) {
+        var rMain = apal('rose', '#26416b'), rLight = apal('roseLight', '#8ea8cc'), rDark = mixHex(rMain, '#0e1b33', 0.48);
+        var cream = apal('cream', '#f7efe1'), leaf = apal('leaf', '#6d8a74');
+        var u = Math.min(W, H), fr = u * 0.068;
+        ctx.save();
+        // 1. Lush top-left corner sweeping garland (wrapping above title panel on land3)
+        drawEucSprig(ctx, W * 0.02, H * 0.03, fr * 3.4, 0.12, leaf);
+        drawEucSprig(ctx, W * 0.03, H * 0.05, fr * 3.6, 1.38, leaf);
+        drawEucSprig(ctx, W * 0.22, H * 0.02, fr * 3.2, 0.18, leaf);
+        drawEucSprig(ctx, W * 0.42, H * 0.02, fr * 2.8, 0.35, leaf);
+        drawEucSprig(ctx, W * 0.10, H * 0.06, fr * 2.7, 0.88, leaf);
+        drawHydrangeaCluster(ctx, W * 0.46, H * 0.06, fr * 0.92, rLight, '#dbe7f5', rMain);
+        drawWatercolorRose(ctx, W * 0.20, H * 0.05, fr * 1.18, 0.15, cream, '#d6c6ae', '#ffffff');
+        drawWatercolorRose(ctx, W * 0.35, H * 0.04, fr * 1.24, -0.25, rMain, rDark, rLight);
+        drawWatercolorRose(ctx, W * 0.09, H * 0.12, fr * 1.10, 0.4, rMain, rDark, rLight);
+        drawWatercolorRose(ctx, W * 0.03, H * 0.04, fr * 0.82, -0.1, '#eef2f7', rLight, '#ffffff');
+        drawWatercolorRose(ctx, W * 0.54, H * 0.03, fr * 0.74, 0.2, rMain, rDark, rLight);
+        // 2. Complementary bottom-right corner spray
+        drawEucSprig(ctx, W * 0.97, H * 0.96, fr * 3.0, -1.68, leaf);
+        drawEucSprig(ctx, W * 0.95, H * 0.97, fr * 3.1, Math.PI + 0.14, leaf);
+        drawEucSprig(ctx, W * 0.82, H * 0.98, fr * 2.4, Math.PI + 0.28, leaf);
+        drawWatercolorRose(ctx, W * 0.96, H * 0.95, fr * 0.92, -0.3, rMain, rDark, rLight);
+        drawWatercolorRose(ctx, W * 0.84, H * 0.97, fr * 0.80, 0.25, rLight, rMain, '#eaf1fa');
+        drawWatercolorRose(ctx, W * 0.74, H * 0.98, fr * 0.64, -0.2, cream, '#d4c3aa', '#ffffff');
+        ctx.restore();
+      }
+      function drawBohoPampasPlume(ctx, x, y, len, ang, colBase, colTip, seed) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = mixHex(colBase, '#7d5d3d', 0.42);
+        ctx.lineWidth = Math.max(1, len * 0.01);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.48, -len * 0.06, len, 0); ctx.stroke();
+        var rand = seededRand(seed || 91);
+        var count = 58;
+        for (var i = 0; i < count; i++) {
+          var t = 0.24 + (i / count) * 0.76;
+          var px = t * len, py = -Math.sin(t * Math.PI) * len * 0.03;
+          var env = Math.sin(Math.PI * Math.min(1, (t - 0.22) / 0.78));
+          var fl = len * (0.07 + 0.16 * env);
+          var side = (i % 2 === 0 ? 1 : -1);
+          var fa = side * (0.55 + rand() * 0.55);
+          ctx.strokeStyle = mixHex(colBase, colTip, rand() * 0.78);
+          ctx.globalAlpha = 0.42 + rand() * 0.44;
+          ctx.lineWidth = Math.max(0.8, len * (0.005 + rand() * 0.007));
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.quadraticCurveTo(px + Math.cos(fa) * fl * 0.55, py + Math.sin(fa) * fl * 0.45, px + Math.cos(fa) * fl, py + Math.sin(fa) * fl);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      function drawDriedPalmFan(ctx, x, y, r, ang, col) {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        ctx.strokeStyle = mixHex(col, '#7a5938', 0.35);
+        ctx.fillStyle = mixHex(col, '#fff6ea', 0.28);
+        ctx.lineCap = 'round';
+        var ribs = 9, span = 1.25;
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        for (var i = 0; i <= ribs; i++) {
+          var a = -span * 0.5 + (i / ribs) * span;
+          var rr = r * (0.78 + 0.22 * Math.cos(a * 1.4));
+          ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath(); ctx.fill();
+        ctx.lineWidth = Math.max(0.9, r * 0.016); ctx.globalAlpha = 0.78;
+        for (var j = 0; j <= ribs; j++) {
+          var a2 = -span * 0.5 + (j / ribs) * span;
+          var rr2 = r * (0.78 + 0.22 * Math.cos(a2 * 1.4));
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a2) * rr2, Math.sin(a2) * rr2); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      function drawPampasWreathArt(ctx, W, H, band) {
+        var pam = apal('pampas', '#d8be9e'), pamD = apal('pampasDark', '#a6835c'), blush = apal('blush', '#e0c1b4'), gold = apal('gold', '#c9a356');
+        var u = Math.min(W, H);
+        ctx.save();
+        // 1. Delicate metallic gold glitter confetti dots in outer margins (top-left & bottom-right)
+        var dotPts = [
+          [0.08, 0.022, 0.011], [0.15, 0.018, 0.008], [0.21, 0.032, 0.014], [0.29, 0.026, 0.009],
+          [0.024, 0.14, 0.009], [0.032, 0.22, 0.013], [0.022, 0.34, 0.008], [0.026, 0.54, 0.009],
+          [0.955, 0.56, 0.009], [0.972, 0.65, 0.012], [0.945, 0.74, 0.008], [0.968, 0.85, 0.013],
+          [0.905, 0.94, 0.012], [0.84, 0.955, 0.009], [0.945, 0.915, 0.014]
+        ];
+        dotPts.forEach(function (d, idx) {
+          var dx = W * d[0], dy = H * d[1], dr = u * d[2];
+          var g = ctx.createRadialGradient(dx - dr * 0.3, dy - dr * 0.3, dr * 0.1, dx, dy, dr);
+          g.addColorStop(0, '#fff2bc'); g.addColorStop(0.55, idx % 2 ? gold : '#e0bb6e'); g.addColorStop(1, '#9c742b');
+          ctx.fillStyle = g; ctx.globalAlpha = 0.9;
+          ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+        // 2. Soft corner boho pampas plumes (TL, TR, BL)
+        var cl = u * 0.19;
+        drawBohoPampasPlume(ctx, 0, 0, cl * 0.95, 0.72, pam, '#fff8ee', 11);
+        drawBohoPampasPlume(ctx, 0, cl * 0.12, cl * 0.75, 0.38, blush, '#fff5ec', 12);
+        drawBohoPampasPlume(ctx, W, 0, cl * 1.12, 2.38, pam, '#fff8ee', 13);
+        drawBohoPampasPlume(ctx, W, cl * 0.16, cl * 0.88, 2.74, pamD, '#f5e4cd', 14);
+        drawBohoPampasPlume(ctx, 0, H, cl * 1.05, -0.78, pam, '#fff8ee', 15);
+        drawBohoPampasPlume(ctx, cl * 0.08, H, cl * 0.82, -0.35, blush, '#fff5ec', 16);
+        // 3. Title panel thin metallic gold circular wreath + lush boho pampas left crescent
+        var wcx = band.x + band.w * 0.56, wcy = band.y + band.h * 0.50;
+        var wr = Math.min(band.w * 0.37, band.h * 0.43);
+        var rg = ctx.createLinearGradient(wcx - wr, wcy - wr, wcx + wr, wcy + wr);
+        rg.addColorStop(0, '#b58d42'); rg.addColorStop(0.45, '#f2da91'); rg.addColorStop(1, '#9e742b');
+        ctx.strokeStyle = rg; ctx.lineWidth = Math.max(1.5, wr * 0.015);
+        ctx.beginPath(); ctx.arc(wcx, wcy, wr, 0, Math.PI * 2); ctx.stroke();
+        // Dried palm spear fan + feathery pampas plumes hugging left crescent arc of wreath
+        var ax = wcx - wr * 0.92, ay = wcy + wr * 0.05;
+        drawDriedPalmFan(ctx, ax + wr * 0.08, ay - wr * 0.15, wr * 0.62, -2.15, pam);
+        drawDriedPalmFan(ctx, ax + wr * 0.06, ay + wr * 0.22, wr * 0.56, 2.25, blush);
+        drawBohoPampasPlume(ctx, ax, ay + wr * 0.05, wr * 1.24, -1.32, pam, '#fffaf2', 21);
+        drawBohoPampasPlume(ctx, ax + wr * 0.06, ay - wr * 0.12, wr * 1.12, -0.96, pamD, '#f7e7cf', 22);
+        drawBohoPampasPlume(ctx, ax - wr * 0.04, ay - wr * 0.04, wr * 0.96, -1.85, blush, '#fff6ee', 23);
+        drawBohoPampasPlume(ctx, ax, ay + wr * 0.08, wr * 1.20, 1.32, pam, '#fffaf2', 24);
+        drawBohoPampasPlume(ctx, ax + wr * 0.08, ay + wr * 0.22, wr * 1.06, 0.92, pamD, '#f7e7cf', 25);
+        drawBohoPampasPlume(ctx, ax - wr * 0.05, ay + wr * 0.12, wr * 0.90, 1.82, blush, '#fff6ee', 26);
+        ctx.restore();
+      }
 
       // ---- Landscape 4R layouts (event name in its own panel) ----
       function landscapeCells(key, W, H) {
@@ -49214,6 +50333,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           };
         }
         var cw = (iw - g) / 2, chh = (ih - g) / 2;
+        if (key === 'land3b') {
+          return {
+            title: { x: m + cw + g, y: m + chh + g, w: cw, h: chh },
+            shots: [{ x: m, y: m, w: cw, h: chh }, { x: m + cw + g, y: m, w: cw, h: chh }, { x: m, y: m + chh + g, w: cw, h: chh }]
+          };
+        }
         return {
           title: { x: m, y: m, w: cw, h: chh },
           shots: [{ x: m + cw + g, y: m, w: cw, h: chh }, { x: m, y: m + chh + g, w: cw, h: chh }, { x: m + cw + g, y: m + chh + g, w: cw, h: chh }]
@@ -50392,9 +51517,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var isRcLay = typeof layoutDef === 'function' && layoutDef() && layoutDef().kind === 'receipt';
         if (receiptStyleRow) receiptStyleRow.style.display = isRcLay ? '' : 'none';
         if (receiptStyleSelect) receiptStyleSelect.value = receiptStyle;
-        var needsKick = isRcLay || titleStyle === 'wedding' || titleStyle === 'turns' || titleStyle === 'blocks' || titleStyle === 'bignum' || titleStyle === 'minimal' || titleStyle === 'editorial' || titleStyle === 'filmframe';
+        var needsKick = isRcLay || titleStyle === 'wedding' || titleStyle === 'turns' || titleStyle === 'blocks' || titleStyle === 'bignum' || titleStyle === 'minimal' || titleStyle === 'editorial' || titleStyle === 'filmframe' || titleStyle === 'retroscript' || titleStyle === 'goldnum';
         document.getElementById('kickerRow').style.display = needsKick ? '' : 'none';
-        kickerInput.placeholder = isRcLay ? 'e.g. LIVE SESSION · STEREO' : ({ wedding: 'e.g. THE WEDDING OF', turns: 'e.g. TURNS ONE', blocks: 'e.g. TURNS ONE', bignum: 'e.g. 18', minimal: 'e.g. STUDIO 4-CUT', editorial: 'e.g. THE ARCHIVE', filmframe: 'e.g. ISO 400 · ROLL 01' }[titleStyle] || '');
+        kickerInput.placeholder = isRcLay ? 'e.g. LIVE SESSION · STEREO' : ({ wedding: 'e.g. THE WEDDING OF', turns: 'e.g. TURNS ONE', blocks: 'e.g. TURNS ONE', bignum: 'e.g. 18', minimal: 'e.g. STUDIO 4-CUT', editorial: 'e.g. THE ARCHIVE', filmframe: 'e.g. ISO 400 · ROLL 01', retroscript: 'e.g. We just got married!', goldnum: 'e.g. 30 BIRTHDAY' }[titleStyle] || '');
         markStyleTiles();
       }
       titleStyleSelect.addEventListener('change', function () { titleStyle = titleStyleSelect.value; refreshTitleUI(); redrawAll(); });
@@ -51165,6 +52290,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function mediaAutoLabel(caps) {
         const a = caps && caps.state === 'ok' && caps.autoMedia;
         return a ? 'Auto: ' + ((caps.mediaLabels && caps.mediaLabels[a]) || a) + ' (recommended)' : 'Auto (recommended)';
+      }
+      // One-tap "matte paper + best quality" (what an Epson driver calls Epson Matte + High): the printer's own matte paper type from its
+      // list, or '' when the printer has none. Used by the Print settings and the Photographer desk; it only picks values the driver lists.
+      function matteHighMedia(caps) {
+        const list = caps && caps.state === 'ok' && Array.isArray(caps.mediaTypes) ? caps.mediaTypes : [];
+        const lab = (m) => String((caps.mediaLabels && caps.mediaLabels[m]) || '') + ' ' + m;
+        const ok = list.filter((m) => /matte/i.test(lab(m)) && !/heavy|double|canvas|card|plain|contents|post.?card|hagaki/i.test(lab(m)));
+        return ok.find((m) => /epson.*matte|matte.*epson/i.test(lab(m))) || ok[0] || '';
       }
       async function fetchPrinterCaps(name) {
         if (!name || !helperOn || isInstaxPrinter(name) || capsChecks[name]) return capsChecks[name] || null;
@@ -52828,6 +53961,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           body.appendChild(mkChipRow([['best', 'Best'], ['normal', 'Normal'], ['draft', 'Draft']], opts.printerQuality || 'best', (v) => {
             saveOptsForPrinter(pName, { printerQuality: v }); refreshAll();
           }));
+          const matteV = matteHighMedia(caps);
+          if (matteV) {
+            const mrow = mkChipRow([['mh', ((caps.mediaLabels && caps.mediaLabels[matteV]) || 'Matte') + ' · Best quality']], (opts.mediaType === matteV && (opts.printerQuality || 'best') === 'best') ? 'mh' : '', () => {
+              saveOptsForPrinter(pName, { mediaType: matteV, printerQuality: 'best' }); refreshAll();
+            });
+            mrow.style.marginTop = '8px';
+            body.appendChild(mrow);
+          }
           body.appendChild(Object.assign(mkP('sub-label', 'Paper / media type'), { style: 'margin:10px 0 4px;' }));
           const mSel = document.createElement('select'); mSel.className = 'printer-input';
           const addM = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; mSel.appendChild(o); };
@@ -53962,6 +55103,16 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                 if (curMt && ![...mediaSel.options].some(o => o.value === curMt)) addM(curMt, curMt);
                 mediaSel.value = curMt;
               }
+              try {
+                const mRow = document.getElementById('printerMatteRow'), mBtn = document.getElementById('printerMatteHighBtn');
+                const mv = matteHighMedia(caps);
+                if (mRow && mBtn) {
+                  mRow.style.display = mv ? '' : 'none';
+                  mBtn.dataset.media = mv;
+                  mBtn.textContent = mv ? (((caps.mediaLabels && caps.mediaLabels[mv]) || 'Matte') + ' · Best quality') : '';
+                  mBtn.classList.toggle('active', !!mv && curMt === mv && (printPrefs.printerQuality || 'best') === 'best');
+                }
+              } catch (e) { }
               if (mediaHint) {
                 mediaHint.textContent = caps && caps.state === 'loading' ? 'Checking media types supported by ' + pname + '…'
                   : (caps && caps.state === 'ok' && caps.mediaTypes && caps.mediaTypes.length)
@@ -54205,6 +55356,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         printPrefs.printerQuality = b.dataset.pq;
         printPrefsChanged();
       });
+      const printerMatteBtn = document.getElementById('printerMatteHighBtn');
+      if (printerMatteBtn) printerMatteBtn.addEventListener('click', () => {
+        if (!printerMatteBtn.dataset.media) return;
+        printPrefs.mediaType = printerMatteBtn.dataset.media;
+        printPrefs.printerQuality = 'best';
+        printPrefsChanged();
+      });
       const printerMediaSel = document.getElementById('printerMediaSelect');
       if (printerMediaSel) printerMediaSel.addEventListener('change', () => {
         printPrefs.mediaType = printerMediaSel.value || '';
@@ -54425,6 +55583,24 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         });
       })();
 
+      // Faint dotted line down the middle of a sheet that holds two strips, so the guest (or you) can see where to cut.
+      // Kept light on purpose (about 0.17 mm wide, 28% grey) so it never competes with the photos. Not drawn for dye-sub
+      // printers: they cut the sheet themselves.
+      function drawStripCutGuide(ctx, w, h, dpi) {
+        try {
+          const d = Math.max(150, Number(dpi) || 300);
+          const x = Math.round(w / 2);
+          ctx.save();
+          ctx.globalAlpha = 0.28;
+          ctx.strokeStyle = '#555555';
+          ctx.lineWidth = Math.max(1, Math.round(d / 150));
+          ctx.lineCap = 'butt';
+          ctx.setLineDash([Math.round(d / 40), Math.round(d / 25)]);
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+          ctx.restore();
+        } catch (e) { }
+      }
+
       // Fill only when the shapes are practically the same (a trim of about 1 mm, so the print runs
       // edge to edge); otherwise fit the whole image with white space, so nothing is ever cut off
       // (a 4x6 layout on 4.3 x 6.2 in paper differs by about 4%, which used to zoom in and trim it).
@@ -54614,6 +55790,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           const half = Math.round(c.width / 2);
           drawFitted(ctx, src, 0, 0, half, c.height);
           drawFitted(ctx, src, half, 0, c.width - half, c.height);
+          if (!dyeSubPair2x6 && !isDyeSubPrinter(_hp2x6) && !(_wpDirect && isDyeSubPrinter(_wp2x6.name))) drawStripCutGuide(ctx, c.width, c.height, dpi);
         } else if (epsonSingle2x6On4x6) {
           // Single 2x6 strip on a physical 4x6 sheet (Epson L-series has no 50.8 mm paper size).
           const half = Math.round(c.width / 2);
@@ -54647,6 +55824,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             const half = Math.round(c.width / 2);
             drawFitted(ctx, src, 0, 0, half, c.height);
             drawFitted(ctx, src, half, 0, c.width - half, c.height);
+            drawStripCutGuide(ctx, c.width, c.height, sheetDpi);
           } else if (_epsonSheet) {
             const half = Math.round(c.width / 2);
             drawFitted(ctx, src, Math.round((c.width - half) / 2), 0, half, c.height);
@@ -55544,7 +56722,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           else if (p.epsonL && isEpsonL3210(p) && l3210HiResAvailable(p)) {
             qualCh = [
               ['high720', 'High 720 dpi (L3210 \u00b7 recommended)'],
-              ['rbest', 'Best 1440\u00d7720 dpi (slowest)'],
+              ['rbest', 'Best 1440\u00d7720 dpi (same as Epson "High" \u00b7 slowest)'],
               ['normal', 'Normal (360 dpi)'],
               ['draft', 'Draft (fast)']
             ];
@@ -55568,7 +56746,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (p.escp2) mediaCh = [['', 'Plain paper'], ['photo', 'Photo paper (glossy)'], ['matte', 'Matte / inkjet paper']];
           else if (p.canon) mediaCh = [['', 'Plain paper'], ['photo', 'Photo paper, glossy'], ['matte', 'Matte photo paper']];
           else if ((p.epsonL || p.escpr) && isEpsonL8050(p)) mediaCh = [['photo', 'Photo paper (glossy)'], ['photopg', 'Photo paper (premium glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
-          else if (p.epsonL && isEpsonL3210(p) && l3210HiResAvailable(p)) mediaCh = [['photo', 'Photo paper (glossy)'], ['photopg', 'Photo paper (ultra glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
+          else if (p.epsonL && isEpsonL3210(p) && l3210HiResAvailable(p)) mediaCh = [['photo', 'Photo paper (glossy)'], ['photopg', 'Photo paper (premium glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
           else if (p.epsonL) mediaCh = [['plain', 'Plain paper'], ['photo', 'Photo paper (glossy)']];
           else if (epsonLUsbIpp(p)) mediaCh = [['photo', 'Photo paper (glossy)'], ['photosg', 'Photo paper (semi-gloss)'], ['matte', 'Photo paper (matte)'], ['plain', 'Plain paper']];
           else if (p.dnp) mediaCh = [['', 'Glossy finish'], ['matte', 'Matte finish']];
@@ -55582,6 +56760,23 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         fill('wifiOptColor', 'wifiOptColorLbl', colorCh, 'color');
         fill('wifiOptQuality', 'wifiOptQualityLbl', qualCh, 'quality');
         fill('wifiOptMedia', 'wifiOptMediaLbl', mediaCh, 'media');
+        // One tap for "Epson Matte + the best quality" (what the Epson driver calls Matte + High): an Epson L-series with a matte paper type.
+        try {
+          const mh = document.getElementById('wifiOptMatteHigh');
+          if (mh) {
+            const hasMatte = mediaCh.some(c => c[0] === 'matte');
+            const bestQ = ['rbest', 'high720', 'high'].find(q => qualCh.some(c => c[0] === q)) || '';
+            const epsonMh = !!(p && (p.epsonL || (p.escpr && isEpsonL8050(p))));
+            const on = epsonMh && hasMatte && !!bestQ;
+            mh.style.display = on ? '' : 'none';
+            if (on) {
+              const qLabel = (qualCh.find(c => c[0] === bestQ) || [0, ''])[1].replace(/\s*\(.*$/, '');
+              mh.textContent = 'Matte paper + ' + qLabel + ' (like Epson Matte High)';
+              mh.dataset.q = bestQ;
+              mh.classList.toggle('active', wifiOptEff(p, 'media') === 'matte' && wifiOptEff(p, 'quality') === bestQ);
+            }
+          }
+        } catch (e) { }
         // Canon G-series over USB: which page language to send. Automatic tries the newer one (G3010 family) and, if the printer
         // ignores it, the older one (G1000 family); pick one to skip the other.
         const canonModeCh = (p && p.canon) ? [['', 'Automatic (recommended)'], ['ivec', 'Newer (G3010 style)'], ['legacy', 'Older (G1000 style)']] : [];
@@ -56162,6 +57357,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (calReset) calReset.addEventListener('click', () => { wifiCal = Object.assign({}, WIFI_CAL_DEFAULT); wifiCalSave(); wifiCalFill(); });
         wifiCalFill();
         document.querySelectorAll('#wifiDiag [data-diag]').forEach(b => b.addEventListener('click', () => wifiDiag(parseInt(b.getAttribute('data-diag'), 10))));
+        const wifiMatteHighBtn = document.getElementById('wifiOptMatteHigh');
+        if (wifiMatteHighBtn) wifiMatteHighBtn.addEventListener('click', () => {
+          if (!wifiPrinter || !wifiMatteHighBtn.dataset.q) return;
+          wifiOptsSet(wifiPrinter, 'media', 'matte');
+          wifiOptsSet(wifiPrinter, 'quality', wifiMatteHighBtn.dataset.q);
+          try { wifiOptsUI(); } catch (e) { }
+        });
         [['wifiOptColor', 'color'], ['wifiOptQuality', 'quality'], ['wifiOptMedia', 'media'], ['wifiOptCanonMode', 'canonMode']].forEach(([id, key]) => {
           const el = document.getElementById(id);
           if (el) el.addEventListener('change', () => {
@@ -88226,22 +89428,84 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       var THEME_CATS = ['All', 'Receipt', 'Minimalist', 'Wedding', 'Birthday', 'Debut', 'Kids Party', 'Baby Shower', 'Graduation', 'Christening', 'Christmas', 'New Year', 'Summer', 'Anniversary', 'Prom', 'Corporate'];
       var THEMES = [
         { id: 'charm-up', name: 'Charm Up (Cute Aesthetic)', cats: ['Birthday', 'Debut', 'Wedding', 'Corporate'], tags: 'charm up blush pink cute aesthetic pastel ribbon chic', preset: 'blush', color: '#FFF5F7', frame: '#ffffff', text: '#111827', font: "'Dancing Script', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, welcomeSampleOn: false, welcomeCardBg: '#ffffff', welcomeCardFontColor: '#111827', welcomeBtnColor: '#F28DA0', welcomeFont: "'Dancing Script', cursive", welcomeDecoStyle: 'ribbon-waves', welcomePalette: 'charm-pink' },
-        { id: 'music-player-receipt', name: 'Now Playing · Music Player', cats: ['Receipt', 'Minimalist', 'Birthday'], tags: 'receipt thermal music player now playing aesthetic song album vinyl audio 1 shot', sample: 'Golden Hour', layout: 'receipt1', receiptStyle: 'player', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'LIVE MEMORY · STEREO' },
-        { id: 'music-strip-receipt', name: 'Now Playing · 3-Shot Strip', cats: ['Receipt', 'Minimalist'], tags: 'receipt thermal music player now playing aesthetic 3 shots strip track', sample: 'Our Soundtrack', layout: 'receipt', receiptStyle: 'player', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'SOUNDTRACK SESSION' },
-        { id: 'music-color-receipt', name: 'Now Playing · Colour Card', cats: ['Receipt', 'Minimalist', 'Birthday'], tags: 'receipt colour color music player now playing aesthetic pastel album', sample: 'Afterglow', layout: 'receipt1c', receiptStyle: 'player', preset: 'none', color: '#faf8f5', elements: 'none', frame: '#ffffff', text: '#18181b', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'ON REPEAT · LIVE' },
-        { id: 'mixtape-receipt', name: 'Mixtape Tracklist Receipt', cats: ['Receipt', 'Minimalist', 'Birthday'], tags: 'receipt thermal music mixtape cassette playlist tracklist song retro', sample: 'Late Night Mix', layout: 'receipt', receiptStyle: 'mixtape', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Courier New', monospace", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'SIDE A · LIMITED' },
-        { id: 'stat-card-receipt', name: 'Collectible Stat Card', cats: ['Receipt', 'Birthday', 'Kids Party'], tags: 'receipt thermal trading card stats collectible rpg game aesthetic', sample: 'Main Character', layout: 'receipt1', receiptStyle: 'statcard', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Fredoka', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'SERIES 01 · RARE' },
-        { id: 'pop-zine-receipt', name: 'Pop Zine Comic Cover', cats: ['Receipt', 'Birthday', 'Kids Party'], tags: 'receipt thermal comic pop art zine magazine halftone burst retro', sample: 'Highlight!', layout: 'receipt1', receiptStyle: 'zine', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Bebas Neue', cursive", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'EVERY MOMENT IS ICONIC' },
-        { id: 'daily-gazette-receipt', name: 'The Daily Gazette', cats: ['Receipt', 'Wedding', 'Corporate'], tags: 'receipt thermal newspaper front page gazette press vintage news', sample: 'Stealing The Night', layout: 'receipt1', receiptStyle: 'gazette', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Playfair Display', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'THE PHOTO CHRONICLE' },
-        { id: 'editorial-cover-receipt', name: 'Atelier Fashion Cover', cats: ['Receipt', 'Minimalist', 'Debut'], tags: 'receipt thermal magazine fashion editorial cover chic aesthetic', sample: 'ATELIER', layout: 'receipt1', receiptStyle: 'editorial', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Playfair Display', serif", dateFont: "'Inter', sans-serif", titleStyle: 'classic', kicker: 'THE PORTRAIT ISSUE' },
-        { id: 'wanted-poster-receipt', name: 'Retro Wanted Poster', cats: ['Receipt', 'Birthday', 'Prom'], tags: 'receipt thermal wanted western retro poster bounty fun', sample: 'Too Good To Forget', layout: 'receipt1', receiptStyle: 'wanted', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Cinzel', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'KEEPSAKE BUREAU' },
-        { id: 'minimal-gallery-receipt', name: 'Minimalist Studio Receipt', cats: ['Receipt', 'Minimalist', 'Corporate'], tags: 'receipt thermal minimalist clean korean aesthetic gallery tag', sample: 'Good Times', layout: 'receipt', receiptStyle: 'minimal', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'STUDIO ARCHIVE' },
-        { id: 'minimal-4cut-receipt', name: 'Minimalist 4-Cut Receipt', cats: ['Receipt', 'Minimalist'], tags: 'receipt thermal minimalist 4 cut 4cut strip clean archive', sample: 'Memory Roll', layout: 'receipt4', receiptStyle: 'minimal', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: '4-SHOT ARCHIVE' },
-        { id: 'cafe-receipt', name: 'Classic Cafe Receipt', cats: ['Receipt', 'Corporate'], tags: 'receipt thermal coffee cafe minimalist b&w retro barcode pos', layout: 'receipt', receiptStyle: 'classic', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Courier New', monospace", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'COFFEE & GOOD VIBES' },
-        { id: 'wedding-receipt', name: 'Wedding Love Receipt', cats: ['Receipt', 'Wedding'], tags: 'receipt thermal wedding love eternal vows couple the wedding of', layout: 'receipt', receiptStyle: 'wedding', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Cinzel', serif", dateFont: "'Cinzel', serif", titleStyle: 'wedding', kicker: 'The wedding of' },
-        { id: 'cinema-ticket', name: 'Vintage Cinema Ticket', cats: ['Receipt', 'Birthday', 'Corporate'], tags: 'receipt thermal ticket admit one retro movie cinema barcode 1 shot', layout: 'receipt1', receiptStyle: 'ticket', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Courier New', monospace", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'ADMIT ONE · VIP ACCESS' },
-        { id: 'party-thermal-4', name: 'Party Vibes 4-Shot Receipt', cats: ['Receipt', 'Birthday', 'Kids Party'], tags: 'receipt thermal party fun memories 4 shots strip tall birthday', layout: 'receipt4', receiptStyle: 'classic', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Fredoka', sans-serif", dateFont: "'Fredoka', sans-serif", titleStyle: 'turns', kicker: 'PARTY VIBES' },
-        { id: 'color-cafe-receipt', name: 'Pastel Cafe Colour Receipt', cats: ['Receipt', 'Birthday'], tags: 'receipt colour color photo pastel cafe aesthetic', layout: 'receiptc', receiptStyle: 'classic', preset: 'none', color: '#fefbf6', elements: 'none', frame: '#ffffff', text: '#2c221e', font: "'Courier New', monospace", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'SWEET MEMORIES' },
+        // ---- Boutique Editorial, Watercolor Floral, Coquette & Landscape Collection ----
+        {
+          id: 'arch-studio-strip', name: 'Arched Studio Strip (2×6)', cats: ['Minimalist', 'Wedding', 'Corporate'], tags: 'arch dome diecut scalloped top minimal studio white clean boutique 2x6 strip', sample: 'La Maison', layout: 'strip',
+          preset: 'archcard', color: '#ece8e1', elements: 'none', frame: 'auto', text: '#1c1c1e', font: "'Playfair Display', serif", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'editorial', kicker: 'CREATE YOUR MEMORIES', art: ['archtop'], artPal: { card: '#ffffff', line: '#c4bcb0' }
+        },
+        {
+          id: 'calligraphy-stack-wed', name: 'Modern Calligraphy Strip (2×6)', cats: ['Wedding', 'Minimalist', 'Anniversary'], tags: 'wedding calligraphy brush script minimal white modern clean stacked and 2x6 strip', sample: 'Elena & Daniel', layout: 'strip',
+          preset: 'none', color: '#fdfcf8', elements: 'none', frame: 'auto', text: '#181818', font: "'Satisfy', cursive", dateFont: "'Playfair Display', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'scriptstack'
+        },
+        {
+          id: 'olive-tropical-wed', name: 'Olive Palm Editorial (2×6)', cats: ['Wedding', 'Summer', 'Anniversary'], tags: 'wedding olive green sage tropical palm tree shell coastal modern minimal 2x6 strip', sample: 'Emma & David', layout: 'strip',
+          preset: 'none', color: '#5e6e46', elements: 'none', frame: 'auto', text: '#faf8f2', font: "'Cinzel', serif", dateFont: "'Cormorant Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'THE WEDDING OF', upper: true, art: ['tropical'], artPal: { line: '#faf8f2' }
+        },
+        {
+          id: 'terracotta-retro-wed', name: 'Retro Terracotta Vows (2×6)', cats: ['Wedding', 'Anniversary', 'Birthday'], tags: 'wedding retro terracotta coral cream bold serif script signature just married 2x6 strip', sample: 'Alicia + Caleb', layout: 'strip',
+          preset: 'none', color: '#fcf6ec', elements: 'none', frame: 'auto', text: '#e06d4f', font: "'Abril Fatface', cursive", dateFont: "'Montserrat', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'retroscript', kicker: 'We just got married!', artPal: { sigInk: '#26211e' }
+        },
+        {
+          id: 'pink-filigree-wed', name: 'Blush Filigree Scroll (2×6)', cats: ['Wedding', 'Debut', 'Birthday'], tags: 'wedding pink blush pastel vintage scroll filigree border tie the knot cute 2x6 strip', sample: 'Chloe & Kim', layout: 'strip',
+          preset: 'none', color: '#fbc9df', elements: 'none', frame: 'auto', text: '#b56651', font: "'Dancing Script', cursive", dateFont: "'Josefin Sans', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'TIE THE KNOT', art: ['scrollframe'], artPal: { line: '#b56651' }
+        },
+        {
+          id: 'burgundy-cake-doodle', name: 'Coquette Heart Cake (2×6)', cats: ['Wedding', 'Birthday', 'Anniversary', 'Debut'], tags: 'wedding coquette ribbon bow heart cake vintage lambeth burgundy cream doodle doves 2x6 strip', sample: 'Amira & Spence', layout: 'strip',
+          preset: 'none', color: '#faf4e8', elements: 'none', frame: 'auto', text: '#3d2324', font: "'Amatic SC', cursive", dateFont: "'Quicksand', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'arched', upper: true, art: ['coquettecake'], artPal: { line: '#9e2a35', blush: '#f0bfc8' }
+        },
+        {
+          id: 'cobalt-toile-wed', name: 'Delft Blue Cake & Toast (2×6)', cats: ['Wedding', 'Anniversary', 'Debut'], tags: 'wedding cobalt royal blue toile fine line ink bow cake champagne rings white 2x6 strip', sample: 'J & M', layout: 'strip',
+          preset: 'none', color: '#ffffff', elements: 'none', frame: 'auto', text: '#1b468c', font: "'Playfair Display', serif", dateFont: "'EB Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'arched', upper: true, art: ['bluetoile'], artPal: { line: '#1b468c', accent: '#7aa0d8' }
+        },
+        {
+          id: 'dusty-blue-hydrangea', name: 'Dusty Blue Hydrangea (2×6)', cats: ['Wedding', 'Anniversary', 'Christening'], tags: 'wedding dusty blue watercolor floral hydrangea roses greenery white minimal mr mrs 2x6 strip', sample: 'Gonzalez', layout: 'strip',
+          preset: 'none', color: '#ffffff', elements: 'none', frame: 'auto', text: '#3c3a39', font: "'Josefin Sans', sans-serif", dateFont: "'Raleway', sans-serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Mr. & Mrs.', art: ['floralbottom'], artPal: { rose: '#89a7d4', roseDark: '#4d6fa6', leaf: '#7b9984' }
+        },
+        {
+          id: 'navy-polygon-floral', name: 'Navy Rose Polygon (2×6)', cats: ['Wedding', 'Anniversary', 'Debut'], tags: 'wedding navy blue watercolor roses eucalyptus geometric hexagon polygon frame white 2x6 strip', sample: 'Yatskoff', layout: 'strip',
+          preset: 'none', color: '#ffffff', elements: 'none', frame: '#1d3458', text: '#1d3458', font: "'Great Vibes', cursive", dateFont: "'Cormorant Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'Mr & Mrs', art: ['geomfloral'], artPal: { rose: '#2c4d7a', roseLight: '#9cb5d6', leaf: '#6d8a75', geom: '#aeb5bd' }
+        },
+        {
+          id: 'black-gold-milestone', name: 'Black & Gold Milestone (2×6)', cats: ['Birthday', 'Debut', 'Anniversary', 'New Year'], tags: 'birthday black gold glitter foil glam milestone 30 thirty 40 50 21 vip party 2x6 strip', sample: "Jason's", layout: 'strip',
+          preset: 'none', color: '#090909', elements: 'none', frame: '#d4a644', text: '#ffffff', font: "'Cinzel', serif", dateFont: "'Playfair Display', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'goldnum', kicker: '30 BIRTHDAY', upper: true, art: ['goldframe'], artPal: { foilA: '#b8862d', foilB: '#fff1a8', foilC: '#d4a644' }
+        },
+        {
+          id: 'navy-floral-land3', name: 'Navy Floral Postcard (Landscape 3)', cats: ['Wedding', 'Anniversary'], tags: 'wedding landscape 3 photos 4r navy blue watercolor roses eucalyptus champagne gold postcard', sample: 'Michelle & Matthew', layout: 'land3',
+          preset: 'none', color: '#ffffff', elements: 'none', frame: '#cbb08a', text: '#947852', font: "'Great Vibes', cursive", dateFont: "'Cinzel', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'wedding', kicker: 'THE WEDDING OF', art: ['navyfloral'], artPal: { rose: '#26416b', roseLight: '#8ea8cc', cream: '#f7efe1', leaf: '#6d8a74' }
+        },
+        {
+          id: 'boho-pampas-land3b', name: 'Boho Pampas Wreath (Landscape 3)', cats: ['Wedding', 'Anniversary', 'Debut'], tags: 'wedding landscape 3 photos 4r boho pampas grass gold circle wreath confetti neutral postcard', sample: 'Maria & Salehin', layout: 'land3b',
+          preset: 'none', color: '#ffffff', elements: 'none', frame: '#c4ae98', text: '#2e2621', font: "'Great Vibes', cursive", dateFont: "'Cormorant Garamond', serif", titleBg: false, outline: false, shadow: false,
+          titleStyle: 'scriptstack', art: ['pampaswreath'], artPal: { pampas: '#d8be9e', pampasDark: '#a6835c', blush: '#e0c1b4', gold: '#c9a356' }
+        },
+        // ---- Receipt Designs (B&W and Colour — Receipt category only) ----
+        { id: 'music-player-receipt', name: 'Now Playing · Music Player', cats: ['Receipt'], tags: 'receipt thermal music player now playing aesthetic song album vinyl audio 1 shot', sample: 'Golden Hour', layout: 'receipt1', receiptStyle: 'player', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'LIVE MEMORY · STEREO' },
+        { id: 'music-strip-receipt', name: 'Now Playing · 3-Shot Strip', cats: ['Receipt'], tags: 'receipt thermal music player now playing aesthetic 3 shots strip track', sample: 'Our Soundtrack', layout: 'receipt', receiptStyle: 'player', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'SOUNDTRACK SESSION' },
+        { id: 'music-color-receipt', name: 'Now Playing · Colour Card', cats: ['Receipt'], tags: 'receipt colour color music player now playing aesthetic pastel album', sample: 'Afterglow', layout: 'receipt1c', receiptStyle: 'player', preset: 'none', color: '#faf8f5', elements: 'none', frame: '#ffffff', text: '#18181b', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'ON REPEAT · LIVE' },
+        { id: 'mixtape-receipt', name: 'Mixtape Tracklist Receipt', cats: ['Receipt'], tags: 'receipt thermal music mixtape cassette playlist tracklist song retro', sample: 'Late Night Mix', layout: 'receipt', receiptStyle: 'mixtape', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Courier New', monospace", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'SIDE A · LIMITED' },
+        { id: 'stat-card-receipt', name: 'Collectible Stat Card', cats: ['Receipt'], tags: 'receipt thermal trading card stats collectible rpg game aesthetic', sample: 'Main Character', layout: 'receipt1', receiptStyle: 'statcard', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Fredoka', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'SERIES 01 · RARE' },
+        { id: 'pop-zine-receipt', name: 'Pop Zine Comic Cover', cats: ['Receipt'], tags: 'receipt thermal comic pop art zine magazine halftone burst retro', sample: 'Highlight!', layout: 'receipt1', receiptStyle: 'zine', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Bebas Neue', cursive", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'EVERY MOMENT IS ICONIC' },
+        { id: 'daily-gazette-receipt', name: 'The Daily Gazette', cats: ['Receipt'], tags: 'receipt thermal newspaper front page gazette press vintage news', sample: 'Stealing The Night', layout: 'receipt1', receiptStyle: 'gazette', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Playfair Display', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'THE PHOTO CHRONICLE' },
+        { id: 'editorial-cover-receipt', name: 'Atelier Fashion Cover', cats: ['Receipt'], tags: 'receipt thermal magazine fashion editorial cover chic aesthetic', sample: 'ATELIER', layout: 'receipt1', receiptStyle: 'editorial', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Playfair Display', serif", dateFont: "'Inter', sans-serif", titleStyle: 'classic', kicker: 'THE PORTRAIT ISSUE' },
+        { id: 'wanted-poster-receipt', name: 'Retro Wanted Poster', cats: ['Receipt'], tags: 'receipt thermal wanted western retro poster bounty fun', sample: 'Too Good To Forget', layout: 'receipt1', receiptStyle: 'wanted', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Cinzel', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'KEEPSAKE BUREAU' },
+        { id: 'minimal-gallery-receipt', name: 'Minimalist Studio Receipt', cats: ['Receipt'], tags: 'receipt thermal minimalist clean korean aesthetic gallery tag', sample: 'Good Times', layout: 'receipt', receiptStyle: 'minimal', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'STUDIO ARCHIVE' },
+        { id: 'minimal-4cut-receipt', name: 'Minimalist 4-Cut Receipt', cats: ['Receipt'], tags: 'receipt thermal minimalist 4 cut 4cut strip clean archive', sample: 'Memory Roll', layout: 'receipt4', receiptStyle: 'minimal', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Inter', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: '4-SHOT ARCHIVE' },
+        { id: 'cafe-receipt', name: 'Classic Cafe Receipt', cats: ['Receipt'], tags: 'receipt thermal coffee cafe minimalist b&w retro barcode pos', layout: 'receipt', receiptStyle: 'classic', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Courier New', monospace", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'COFFEE & GOOD VIBES' },
+        { id: 'wedding-receipt', name: 'Wedding Love Receipt', cats: ['Receipt'], tags: 'receipt thermal wedding love eternal vows couple the wedding of', layout: 'receipt', receiptStyle: 'wedding', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Cinzel', serif", dateFont: "'Cinzel', serif", titleStyle: 'wedding', kicker: 'The wedding of' },
+        { id: 'cinema-ticket', name: 'Vintage Cinema Ticket', cats: ['Receipt'], tags: 'receipt thermal ticket admit one retro movie cinema barcode 1 shot', layout: 'receipt1', receiptStyle: 'ticket', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Courier New', monospace", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'ADMIT ONE · VIP ACCESS' },
+        { id: 'party-thermal-4', name: 'Party Vibes 4-Shot Receipt', cats: ['Receipt'], tags: 'receipt thermal party fun memories 4 shots strip tall birthday', layout: 'receipt4', receiptStyle: 'classic', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Fredoka', sans-serif", dateFont: "'Fredoka', sans-serif", titleStyle: 'turns', kicker: 'PARTY VIBES' },
+        { id: 'color-cafe-receipt', name: 'Pastel Cafe Colour Receipt', cats: ['Receipt'], tags: 'receipt colour color photo pastel cafe aesthetic', layout: 'receiptc', receiptStyle: 'classic', preset: 'none', color: '#fefbf6', elements: 'none', frame: '#ffffff', text: '#2c221e', font: "'Courier New', monospace", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'SWEET MEMORIES' },
         // ---- Minimalist & Studio 4-Cut Ready Designs ----
         {
           id: 'studio-white-4cut', name: 'Studio Pure White (4-Cut)', cats: ['Minimalist', 'Wedding', 'Corporate'], tags: 'minimalist 4cut 4 cut korean studio white clean modern flat strip4', sample: 'Just Us', layout: 'strip4',
@@ -88616,14 +89880,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           titleStyle: 'minimal', kicker: 'PEACE & JOY', upper: true, art: ['xmastree'], artPal: { line: '#1f4b38', star: '#c89b3c' }
         },
         // ---- Trending & Cute Aesthetic Collection (Receipt, Coquette, Y2K, Cafe, Studio) ----
-        // Receipt (7 new)
-        { id: 'boarding-pass-receipt', name: 'Boarding Pass · Flight Slip', cats: ['Receipt', 'Summer', 'Wedding'], tags: 'receipt thermal boarding pass flight ticket travel airport cute aesthetic', sample: 'Destination Forever', layout: 'receipt1', receiptStyle: 'boarding', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Bebas Neue', cursive", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'FIRST CLASS MEMORIES' },
-        { id: 'kawaii-cafe-receipt', name: 'Kawaii Cafe Order Slip', cats: ['Receipt', 'Birthday', 'Kids Party'], tags: 'receipt thermal kawaii cute cat bear cafe sweet aesthetic b&w', sample: 'Bestie Time', layout: 'receipt', receiptStyle: 'kawaii', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Fredoka', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: '100% SWEETNESS' },
-        { id: 'kawaii-color-receipt', name: 'Strawberry Milk Cafe Receipt', cats: ['Receipt', 'Birthday', 'Debut'], tags: 'receipt colour color kawaii strawberry pink cute cafe pastel', sample: 'Sweet Moments', layout: 'receipt1c', receiptStyle: 'kawaii', preset: 'none', color: '#fff1f5', elements: 'none', frame: '#ffffff', text: '#4a2030', font: "'Fredoka', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'EXTRA CUTE ORDER' },
-        { id: 'y2k-digicam-receipt', name: 'Y2K Digicam Film Roll', cats: ['Receipt', 'Minimalist', 'Prom'], tags: 'receipt thermal digicam y2k camera viewfinder film roll retro aesthetic', sample: 'Night Out', layout: 'receipt', receiptStyle: 'digicam', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Courier New', monospace", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'FLASH MEMORY // 2026' },
-        { id: 'coquette-note-receipt', name: 'Coquette Ribbon Love Note', cats: ['Receipt', 'Debut', 'Wedding'], tags: 'receipt thermal coquette ribbon bow love note romantic aesthetic', sample: 'Forever Yours', layout: 'receipt1', receiptStyle: 'loveletter', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Playfair Display', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'SEALED WITH LOVE' },
-        { id: 'matcha-menu-receipt', name: 'Matcha Bar Order Receipt', cats: ['Receipt', 'Minimalist', 'Corporate'], tags: 'receipt thermal matcha cafe menu korean aesthetic minimalist', sample: 'Matcha Club', layout: 'receipt', receiptStyle: 'matchamenu', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Playfair Display', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'ARTISAN PHOTO BAR' },
-        { id: 'matcha-color-receipt', name: 'Matcha Oat Colour Slip', cats: ['Receipt', 'Minimalist'], tags: 'receipt colour color matcha green oat cafe menu aesthetic pastel', sample: 'Daily Ritual', layout: 'receipt1c', receiptStyle: 'matchamenu', preset: 'none', color: '#f1f5ec', elements: 'none', frame: '#ffffff', text: '#213624', font: "'Playfair Display', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'ICED & SWEET' },
+        // Receipt (7 new — Receipt category only)
+        { id: 'boarding-pass-receipt', name: 'Boarding Pass · Flight Slip', cats: ['Receipt'], tags: 'receipt thermal boarding pass flight ticket travel airport cute aesthetic', sample: 'Destination Forever', layout: 'receipt1', receiptStyle: 'boarding', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Bebas Neue', cursive", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'FIRST CLASS MEMORIES' },
+        { id: 'kawaii-cafe-receipt', name: 'Kawaii Cafe Order Slip', cats: ['Receipt'], tags: 'receipt thermal kawaii cute cat bear cafe sweet aesthetic b&w', sample: 'Bestie Time', layout: 'receipt', receiptStyle: 'kawaii', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Fredoka', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: '100% SWEETNESS' },
+        { id: 'kawaii-color-receipt', name: 'Strawberry Milk Cafe Receipt', cats: ['Receipt'], tags: 'receipt colour color kawaii strawberry pink cute cafe pastel', sample: 'Sweet Moments', layout: 'receipt1c', receiptStyle: 'kawaii', preset: 'none', color: '#fff1f5', elements: 'none', frame: '#ffffff', text: '#4a2030', font: "'Fredoka', sans-serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'EXTRA CUTE ORDER' },
+        { id: 'y2k-digicam-receipt', name: 'Y2K Digicam Film Roll', cats: ['Receipt'], tags: 'receipt thermal digicam y2k camera viewfinder film roll retro aesthetic', sample: 'Night Out', layout: 'receipt', receiptStyle: 'digicam', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Courier New', monospace", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'FLASH MEMORY // 2026' },
+        { id: 'coquette-note-receipt', name: 'Coquette Ribbon Love Note', cats: ['Receipt'], tags: 'receipt thermal coquette ribbon bow love note romantic aesthetic', sample: 'Forever Yours', layout: 'receipt1', receiptStyle: 'loveletter', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Playfair Display', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'SEALED WITH LOVE' },
+        { id: 'matcha-menu-receipt', name: 'Matcha Bar Order Receipt', cats: ['Receipt'], tags: 'receipt thermal matcha cafe menu korean aesthetic minimalist', sample: 'Matcha Club', layout: 'receipt', receiptStyle: 'matchamenu', preset: 'none', color: '#ffffff', elements: 'none', frame: '#ffffff', text: '#151515', font: "'Playfair Display', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'ARTISAN PHOTO BAR' },
+        { id: 'matcha-color-receipt', name: 'Matcha Oat Colour Slip', cats: ['Receipt'], tags: 'receipt colour color matcha green oat cafe menu aesthetic pastel', sample: 'Daily Ritual', layout: 'receipt1c', receiptStyle: 'matchamenu', preset: 'none', color: '#f1f5ec', elements: 'none', frame: '#ffffff', text: '#213624', font: "'Playfair Display', serif", dateFont: "'Courier New', monospace", titleStyle: 'classic', kicker: 'ICED & SWEET' },
         // Minimalist (6 new)
         {
           id: 'milk-tea-4cut', name: 'Iced Milk Tea (4-Cut)', cats: ['Minimalist', 'Birthday'], tags: 'minimalist 4cut brown sugar milk tea latte beige aesthetic korean', sample: 'Sweet Sip', layout: 'strip4',
@@ -98413,7 +99677,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       });
 
       // ---- Step 2: title style tiles ----
-      var STYLE_NAMES = { classic: 'Classic', wedding: 'Line above', turns: 'Line below', blocks: 'Letter blocks', monogram: 'Monogram', bignum: 'Big number', minimal: 'Minimalist', editorial: 'Editorial', filmframe: '35mm Film' };
+      var STYLE_NAMES = { classic: 'Classic', wedding: 'Line above', turns: 'Line below', blocks: 'Letter blocks', monogram: 'Monogram', bignum: 'Big number', minimal: 'Minimalist', editorial: 'Editorial', filmframe: '35mm Film', scriptstack: 'Stacked Script', retroscript: 'Retro + Script', arched: 'Arched Title', goldnum: 'Milestone 30' };
       var STYLE_MOCKS = {
         classic: '<b>Name</b><i>10/11/26</i>',
         wedding: '<i>THE WEDDING OF</i><b>Name</b>',
@@ -98423,7 +99687,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         bignum: '<span class="bn">18</span><b>Name</b>',
         minimal: '<span style="width:65%;border-top:1px solid currentColor;opacity:.35;margin-bottom:3px"></span><b style="font-style:normal;font-family:Inter,sans-serif;font-size:14px">STUDIO</b><i>ARCHIVE · 26</i>',
         editorial: '<i style="font-size:6px">THE ARCHIVE</i><b style="font-size:15px">Moment</b><span style="width:55%;border-top:1px solid currentColor;opacity:.3;margin-top:2px"></span>',
-        filmframe: '<i style="font-family:Courier New,monospace">01A · ISO400</i><b style="font-style:normal;font-family:Courier New,monospace;font-size:14px">ANALOG</b>'
+        filmframe: '<i style="font-family:Courier New,monospace">01A · ISO400</i><b style="font-style:normal;font-family:Courier New,monospace;font-size:14px">ANALOG</b>',
+        scriptstack: '<b style="font-family:Satisfy,cursive;font-size:13px;line-height:1">Elena</b><b style="font-family:Satisfy,cursive;font-size:12px;line-height:1"><span style="font-family:serif;font-size:7px;opacity:.7;margin-right:2px">and</span>Dan</b>',
+        retroscript: '<b style="font-style:normal;font-size:11px;line-height:1">Just Married!</b><i style="font-family:Alex Brush,cursive;font-size:10px;transform:rotate(-8deg)">Alicia + Caleb</i>',
+        arched: '<b style="font-style:normal;font-size:11px;letter-spacing:.08em">J &amp; M</b><i style="font-size:9px">🎂 08.31</i>',
+        goldnum: '<span class="bn" style="color:#c89a38">30</span><b style="font-family:Sacramento,cursive;font-size:14px">Thirty</b>'
       };
       var styleTilesEl = document.getElementById('titleStyleTiles');
       TITLE_STYLES.forEach(function (s) {
@@ -98433,7 +99701,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         b.addEventListener('click', function () {
           titleStyleSelect.value = s[0];
           titleStyleSelect.dispatchEvent(new Event('change', { bubbles: true }));
-          if (['wedding', 'turns', 'blocks', 'bignum', 'minimal', 'editorial', 'filmframe'].indexOf(s[0]) >= 0 && !kickerInput.value.trim()) setTimeout(function () { kickerInput.focus(); }, 30);
+          if (['wedding', 'turns', 'blocks', 'bignum', 'minimal', 'editorial', 'filmframe', 'retroscript', 'goldnum'].indexOf(s[0]) >= 0 && !kickerInput.value.trim()) setTimeout(function () { kickerInput.focus(); }, 30);
         });
         styleTilesEl.appendChild(b);
       });

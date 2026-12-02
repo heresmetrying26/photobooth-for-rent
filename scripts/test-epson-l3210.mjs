@@ -99,6 +99,28 @@ test('Android Kotlin: EpsonL3210RasterJob geometry, LUTs, nozzle alignment, NetP
   const buf1440 = Buffer.from(m1440[1], 'base64');
   assert.deepEqual([...buf1440.subarray(0, 4)], [65, 71, 71, 54], 'LUT1440 pure black matches captured EPSON L3210 Series driver');
 
+  // 1b. Epson Matte has its own tables (2026-12-02, from the installed driver printing a 729-colour chart to a file): black and dark
+  // tones are black ink alone, where the glossy tables build black from all four inks; the lookup picks them for the matte paper only.
+  for (const [label, mono] of [['LUT720_MATTE_B64', 150], ['LUT1440_MATTE_B64', 120]]) {
+    const m = jobKt.match(new RegExp(label + '\\s*=\\s*[\\r\\n\\s]*"([A-Za-z0-9+/=]+)"'));
+    assert.ok(m, label + ' present');
+    const buf = Buffer.from(m[1], 'base64');
+    assert.equal(buf.length, 729 * 4, label + ' decodes to exact 729*4 bytes');
+    assert.deepEqual([...buf.subarray(728 * 4, 729 * 4)], [0, 0, 0, 0], label + ' white corner is pure 0 ink');
+    const [c, mg, y, k] = [...buf.subarray(0, 4)];
+    assert.ok(k >= mono && c < 30 && mg < 40 && y < 30, label + ' black = black ink only (K ' + k + ', C/M/Y ' + [c, mg, y] + ')');
+  }
+  assert.ok(/fun lutFor\(use1440: Boolean, mediaCode: Int\)[\s\S]{0,200}mediaCode == MEDIA_MATTE/.test(jobKt), 'matte tables are chosen by the paper code');
+  assert.ok(/val lut = lutFor\(use1440, cfg\.mediaCode\)/.test(jobKt), 'the job uses lutFor, not the glossy table directly');
+
+  // 1c. The paper bytes the app sends and how the paper options are mapped are unchanged (Glossy 0x34, Semigloss 0x0c, "photopg" 0x0b,
+  // Matte 0x05, Plain 0x00), and NetPrintBridge's L3210 config still hands quality / paper straight through.
+  for (const [name, code] of [['PLAIN', '0x00'], ['MATTE', '0x05'], ['ULTRA_GLOSSY', '0x0b'], ['SEMI_GLOSS', '0x0c'], ['GLOSSY', '0x34']]) {
+    assert.ok(new RegExp('const val MEDIA_' + name + ' = ' + code + '\\b').test(jobKt), 'MEDIA_' + name + ' = ' + code);
+  }
+  assert.ok(/"photopg", "ultraglossy" -> MEDIA_ULTRA_GLOSSY/.test(jobKt), 'photopg still sends 0x0b');
+  assert.ok(/if \(qStr == "normal" \|\| qStr == "draft"\) return null/.test(bridgeKt), 'L3210 config: Normal / Draft still use the 360 dpi path, as before');
+
   // 2. Physical nozzle offsets & header parameters
   assert.ok(/chEsc = intArrayOf\(2, 1, 4, 0\)/.test(jobKt), 'C=2, M=1, Y=4, K=0');
   assert.ok(/chDy = intArrayOf\(0, -60, -120, 0\)/.test(jobKt), 'DY = 0, -60, -120, 0');

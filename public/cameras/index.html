@@ -918,6 +918,7 @@
               <div class="chips" data-series="fujifilm fuji x series">
                 <span class="chip">X-M5</span><span class="chip">X-T3</span><span class="chip">X-T4</span>
                 <span class="chip">X-T5</span><span class="chip">X-Pro3</span>
+                <span class="chip">X-T30 III</span>
                 <span class="chip">X-S10</span><span class="chip">X-S20</span>
                 <span class="chip">X-H2</span><span class="chip">X-H2S</span>
               </div>
@@ -1302,6 +1303,11 @@
           requirements: ['Set USB connection to PC Remote / Remote Shooting and use a data USB cable.', 'Close other Sony camera apps that may already be using the camera.', 'Use still-photo mode and JPEG or RAW+JPEG; avoid RAW-only.']
         };
       }
+      if (card.id === 'card-fuji' && /^x-t30\s?(iii|3)$/i.test(model)) return {
+        title: 'Fujifilm X-T30 III', route: 'HDMI capture card (recommended)', tone: 'hdmi',
+        description: 'Fujifilm does not list the X-T30 III for its USB webcam software (X Webcam), so the reliable route is the camera’s micro HDMI output into an HDMI capture card. The booth then sees it as a webcam.',
+        requirements: ['Use a micro HDMI (Type D) to HDMI cable, 1.5 m or shorter, into a USB HDMI capture card plugged into the booth computer.', 'In the camera menu, turn off the on-screen info for HDMI output (clean HDMI) and set the camera to still-photo mode.', 'Set auto power-off to Off so the screen stays awake between guests.', 'In the booth, choose the capture card in Camera Source. The photo is taken from the live video, so use a bright, even light.', 'Fujifilm lists its Tether App for this camera, but this booth has no USB remote shutter for Fujifilm yet: it will not press the camera’s shutter over USB.']
+      };
       if (card.id === 'card-fuji') return {
         title: 'Fujifilm ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
         description: 'The listed Fujifilm models use PC Shooting / Tethered Shooting for USB capture.',

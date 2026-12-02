@@ -195,7 +195,7 @@ function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').re
 // --------------- known layouts (mirrors extract-solos) -----------------------
 var KNOWN_LAYOUTS = new Set([
   'strip','strip4','stripxl','grid','grid4','hero','solo','duo',
-  'trio','feature','film6','land2','land2t','land3','land4',
+  'trio','feature','film6','land2','land2t','land3','land3b','land4',
   'receipt','receiptc','receipt1','receipt1c','receipt2','receipt2c',
   'receipt4','receipt4c','card','cert','myframe','framesheet'
 ]);
@@ -203,7 +203,7 @@ var KNOWN_LAYOUTS = new Set([
 // Slots-per-layout lookup (how many solos to expect per master)
 var LAYOUT_SLOTS = {
   strip:3, strip4:4, stripxl:6, grid:4, grid4:4, hero:4, solo:1, duo:2,
-  trio:3, feature:4, film6:6, land2:2, land2t:2, land3:3, land4:4,
+  trio:3, feature:4, film6:6, land2:2, land2t:2, land3:3, land3b:3, land4:4,
   receipt:3, receiptc:3, receipt1:1, receipt1c:1, receipt2:2, receipt2c:2,
   receipt4:4, receipt4c:4, card:1, cert:1, myframe:3, framesheet:6
 };

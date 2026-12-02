@@ -73,3 +73,9 @@ local port such as `C:\temp\cap.prn`). Example:
 ```
 capture.ps1 -Printer "PB4U L3210 capture" -Sets "psk:PageOutputQuality=ns0000:HighQuality;psk:PageMediaType=ns0000:EpsonPhotoPaperGlossy;psk:PageMediaSize=ns0000:Fullsize4x6"
 ```
+
+
+## Other paper types (`paper-lut/`)
+
+Done for **Epson Matte** (2026-12-02). Each paper has its own colour table. To do another paper (Semigloss `psk:PhotographicSemiGloss`, Premium Glossy `psk:PhotographicHighGloss`, Ultra Glossy `psk:HighResolution`):
+create the file-port queue as above, run `paper-lut/cube-capture.ps1 -Sets "psk:PageMediaSize=ns0000:Fullsize4x6;psk:PageMediaType=<paper>;psk:PageOutputQuality=ns0000:Standard"` (and `HighQuality`) for the glossy reference and the new paper, copy the jobs to `C:\temp\pb4u-cap\cube_<paper>_std.prn` / `_high.prn`, and adapt `build_lut.py`. Check the glossy reproduction numbers before trusting a new table. Remove the queue and port afterwards.

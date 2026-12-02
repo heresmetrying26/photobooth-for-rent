@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.141', date: '2026-12-02' },
   { version: '1.1.140', date: '2026-12-02' },
   { version: '1.1.139', date: '2026-12-02' },
   { version: '1.1.138', date: '2026-12-02' },
@@ -383,6 +384,15 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-02', title: 'Desktop 1.1.141, Android 1.2.54, iPad & iPhone 1.1.63 & Website: Epson L3210 rich glossy colour, faster Android camera reconnect & design setup fixes', for: ['website', 'app', 'android', 'ipad'], app: '1.1.141', android: '1.2.54', ipad: '1.1.63',
+    items: [
+      '🖨️ Epson L3210 on Android: new Photo paper (glossy · L382 rich colour) option under Paper type for richer, deeper glossy colours matching the Epson L382 look while keeping 4×6 borderless printing. Standard glossy and matte options stay unchanged.',
+      '📷 Android tablet cameras: when a plugged-in camera is disconnected and plugged back in, the booth reconnects right away, reminds you to tap OK if Android asks to allow access, and keeps retrying until the camera is ready.',
+      '🎨 Setup → Design (Pick multiple): renaming a saved design now sticks on its button instead of reverting, and the guest category label stays tucked neatly behind a Rename category link until you need it.',
+      '🌿 Boho & eucalyptus built-in frames: cleaner spacing for the floral sprigs, roses and pampas plumes so your event title text stays clear.'
+    ]
+  },
   {
     date: '2026-12-02', title: 'Desktop 1.1.140, Android 1.2.53, iPad & iPhone 1.1.62 & Website: Round photo windows & templates with a colour for each photo', for: ['website', 'app', 'android', 'ipad'], app: '1.1.140', android: '1.2.53', ipad: '1.1.62',
     items: [

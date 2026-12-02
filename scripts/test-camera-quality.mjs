@@ -1255,7 +1255,7 @@ test('whole-camera live view: stage, guest window and saved setup all follow the
   assert(/var liveFullOn = true;/.test(page), 'on by default (like dslrBooth)');
   assert(page.includes("var fullView = !!liveFullOn && state === 'capturing', camV = fullView ? camViewAspect() : cam;"), 'stage decides full view only while shooting');
   assert(page.includes("var sa = state === 'capturing' ? (fullView ? camV : box)"), 'stage takes the camera shape in full view, the box shape otherwise');
-  assert(page.includes("placeGuide(document.getElementById('boxGuide'), camV, box, guideOn)"), 'main stage highlight');
+  assert(page.includes("placeGuide(document.getElementById('boxGuide'), camV, box, guideOn, fvp ? fvp.guide : null)"), 'main stage highlight (follows fullViewPlan, which fills the window when the shapes are close)');
   assert(page.includes("var guideOn = fullView && !showingStrip && !decorating && !editing;"), 'main stage highlight hides while decorating or editing layout');
   assert(page.includes("placeGuide(G.d.getElementById('guide'), camV, box, guideOn)"), 'guest window highlight');
   assert(page.includes("body.in-review .guide,body.edit-preview .guide{display:none !important;}"), 'guest window highlight hides during shot review and resize preview');

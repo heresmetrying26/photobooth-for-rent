@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.140', date: '2026-12-02' },
   { version: '1.1.139', date: '2026-12-02' },
   { version: '1.1.138', date: '2026-12-02' },
   { version: '1.1.137', date: '2026-12-01' },
@@ -382,6 +383,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-02', title: 'Desktop 1.1.140, Android 1.2.53, iPad & iPhone 1.1.62 & Website: Round photo windows & templates with a colour for each photo', for: ['website', 'app', 'android', 'ipad'], app: '1.1.140', android: '1.2.53', ipad: '1.1.62',
+    items: [
+      '⭕ Templates with round windows (keychains, badges, circle photos): when you upload a design with circle windows, the app now finds each circle whole and cuts a true circle, instead of a rough box with slivers of the background showing at the edges.',
+      '🎨 Templates that use a different colour for each photo (for example green, blue and red windows marked 1, 2 and 3): the app now finds every window, gives windows of the same colour the same photo, numbered in the order they appear, and clears the numbers drawn inside the windows so they do not print over your photos. Want a different order? Change the photo number on that spot.',
+      '➕ Photoman template maker: a new + Circle button next to the box button, and Box or Circle choices for the selected photo spot, so you can add a round photo spot by hand. A circle stays round when you resize it.'
+    ]
+  },
   {
     date: '2026-12-02', title: 'Android 1.2.52 & Website: Epson L3210 Paper Type, Quality & Matte + Best Options', for: ['website', 'android'], android: '1.2.52',
     items: [

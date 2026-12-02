@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.139', date: '2026-12-02' },
   { version: '1.1.138', date: '2026-12-02' },
   { version: '1.1.137', date: '2026-12-01' },
   { version: '1.1.136', date: '2026-12-01' },
@@ -381,6 +382,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-02', title: 'Desktop 1.1.139, Android 1.2.51, iPad & iPhone 1.1.61 & Website: Send diagnostics log to support & a clearer laptop update screen', for: ['website', 'app', 'android', 'ipad'], app: '1.1.139', android: '1.2.51', ipad: '1.1.61',
+    items: [
+      '🛟 Something not printing, or the app jumped back? In Setup, open Diagnostics and tap Send diagnostics log. While you are online it emails a short log to support (steps, timings, errors and memory warnings, never photos), so we can see what happened. No internet? Tap Copy log and paste it into a message to us.',
+      '📱 The booth now keeps that short log on the device by itself, so it is still there after the app restarts. On iPad and iPhone it also records how far a print got: building the page, the printer answering, the print window opening or closing.',
+      '💻 Laptop app: after you tap Restart now to update, a small Updating photobooth4u window now stays on screen for the 3 to 4 minutes the update takes. It says the app was not uninstalled and your licence code, settings and photos are kept. It closes by itself when the app opens again.'
+    ]
+  },
   {
     date: '2026-12-02', title: 'Desktop 1.1.138, Android 1.2.50, iPad & iPhone 1.1.60 & Website: Epson matte photos, Matte + Best quality, 2×6 cut guide & steadier laptop booth', for: ['website', 'app', 'android', 'ipad'], app: '1.1.138', android: '1.2.50', ipad: '1.1.60',
     items: [

@@ -309,6 +309,11 @@ final class SpinArmViewController: UIViewController,
     private let savePhotosSwitch = UISwitch()
     private let deskCfgSummaryLabel = UILabel()
     private let settingsPendingBtn = UIButton(type: .system)
+    private let updateStatusLabel = UILabel()
+    private let checkUpdateBtn = UIButton(type: .system)
+    private let downloadUpdateBtn = UIButton(type: .system)
+    private var pendingUpdateInfo: (url: String, version: String)? = nil
+    private var isCheckingUpdate = false
 
     // Sharing Station QR Modal
     private let stationOverlay = UIView()
@@ -360,6 +365,7 @@ final class SpinArmViewController: UIViewController,
         }
 
         requestPermissionsAndStart()
+        checkForAppUpdate(manual: false)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -2475,6 +2481,58 @@ final class SpinArmViewController: UIViewController,
         updateUIState()
     }
 
+    @objc private func didTapCheckUpdate() {
+        checkForAppUpdate(manual: true)
+    }
+
+    @objc private func didTapDownloadUpdate() {
+        let target = pendingUpdateInfo?.url ?? SpinAppUpdateChecker.downloadsPageUrl
+        guard let url = URL(string: target) else { return }
+        UIApplication.shared.open(url, options: [:], completionHandler: nil)
+    }
+
+    private func checkForAppUpdate(manual: Bool) {
+        if isCheckingUpdate { return }
+        isCheckingUpdate = true
+        if manual {
+            updateStatusLabel.text = "Checking for updates…"
+            updateStatusLabel.textColor = UIColor(white: 0.78, alpha: 1)
+            checkUpdateBtn.isEnabled = false
+        }
+        SpinAppUpdateChecker.shared.checkLatest { [weak self] res in
+            guard let self = self else { return }
+            self.isCheckingUpdate = false
+            self.checkUpdateBtn.isEnabled = true
+            if !res.ok {
+                if manual {
+                    self.updateStatusLabel.text = "Offline — connect to Wi-Fi and tap Check for Update."
+                    self.updateStatusLabel.textColor = UIColor(red: 0.96, green: 0.65, blue: 0.14, alpha: 1)
+                }
+                return
+            }
+            if res.hasUpdate {
+                self.pendingUpdateInfo = (res.downloadUrl, res.latestVersion)
+                self.settingsBtn.setTitle("⚙️•", for: .normal)
+                self.updateStatusLabel.text = "🚀 Update v\(res.latestVersion) ready (you have v\(res.currentVersion)). Download .ipa & install over this app in Sideloadly (same Apple ID keeps all settings)."
+                self.updateStatusLabel.textColor = UIColor(red: 0.20, green: 0.78, blue: 0.35, alpha: 1)
+                self.downloadUpdateBtn.setTitle("⬇ Download v\(res.latestVersion) (.ipa)", for: .normal)
+                self.downloadUpdateBtn.isHidden = false
+                if !manual {
+                    self.showToast("Update v\(res.latestVersion) available — open ⚙️ Settings")
+                }
+            } else {
+                self.pendingUpdateInfo = nil
+                self.settingsBtn.setTitle("⚙️", for: .normal)
+                self.updateStatusLabel.text = "✓ Up to date (v\(res.currentVersion))."
+                self.updateStatusLabel.textColor = UIColor(white: 0.76, alpha: 1)
+                self.downloadUpdateBtn.isHidden = true
+                if manual {
+                    self.showToast("Already on latest version (v\(res.currentVersion))")
+                }
+            }
+        }
+    }
+
     private func refreshSettingsUI() {
         modeSeg.selectedSegmentIndex = isStandaloneMode ? 0 : 1
         standaloneSettingsStack.isHidden = !isStandaloneMode
@@ -3512,6 +3570,57 @@ final class SpinArmViewController: UIViewController,
 
         [deskCfgSummaryLabel, urlBtn, settingsPendingBtn].forEach { deskSettingsStack.addArrangedSubview($0) }
 
+        // App Update Card (checks latest release; opens direct .ipa / Downloads page for in-place Sideloadly update)
+        let updateCard = UIView()
+        updateCard.backgroundColor = UIColor(white: 1, alpha: 0.08)
+        updateCard.layer.cornerRadius = 12
+        updateCard.layer.borderWidth = 1
+        updateCard.layer.borderColor = UIColor(white: 1, alpha: 0.14).cgColor
+
+        let updTitle = UILabel()
+        updTitle.text = "App Update · \(SpinAppUpdateChecker.appDisplayName) v\(SpinAppUpdateChecker.installedVersion)"
+        updTitle.font = .systemFont(ofSize: 13, weight: .bold)
+        updTitle.textColor = .white
+
+        updateStatusLabel.text = "Install updates right over this app in Sideloadly with the same Apple ID (keeps activation & presets)."
+        updateStatusLabel.font = .systemFont(ofSize: 11.5, weight: .regular)
+        updateStatusLabel.textColor = UIColor(white: 0.76, alpha: 1)
+        updateStatusLabel.numberOfLines = 0
+
+        checkUpdateBtn.setTitle("🔄 Check for Update", for: .normal)
+        checkUpdateBtn.setTitleColor(.white, for: .normal)
+        checkUpdateBtn.titleLabel?.font = .systemFont(ofSize: 13, weight: .bold)
+        checkUpdateBtn.backgroundColor = UIColor(white: 1, alpha: 0.14)
+        checkUpdateBtn.layer.cornerRadius = 10
+        checkUpdateBtn.contentEdgeInsets = UIEdgeInsets(top: 9, left: 10, bottom: 9, right: 10)
+        checkUpdateBtn.addTarget(self, action: #selector(didTapCheckUpdate), for: .touchUpInside)
+
+        downloadUpdateBtn.setTitle("⬇ Download Update", for: .normal)
+        downloadUpdateBtn.setTitleColor(.white, for: .normal)
+        downloadUpdateBtn.titleLabel?.font = .systemFont(ofSize: 13, weight: .bold)
+        downloadUpdateBtn.backgroundColor = UIColor(red: 0.12, green: 0.56, blue: 0.30, alpha: 1)
+        downloadUpdateBtn.layer.cornerRadius = 10
+        downloadUpdateBtn.contentEdgeInsets = UIEdgeInsets(top: 9, left: 10, bottom: 9, right: 10)
+        downloadUpdateBtn.isHidden = true
+        downloadUpdateBtn.addTarget(self, action: #selector(didTapDownloadUpdate), for: .touchUpInside)
+
+        let updBtnRow = UIStackView(arrangedSubviews: [checkUpdateBtn, downloadUpdateBtn])
+        updBtnRow.axis = .horizontal
+        updBtnRow.spacing = 8
+        updBtnRow.distribution = .fillEqually
+
+        let updStack = UIStackView(arrangedSubviews: [updTitle, updateStatusLabel, updBtnRow])
+        updStack.axis = .vertical
+        updStack.spacing = 6
+        updStack.translatesAutoresizingMaskIntoConstraints = false
+        updateCard.addSubview(updStack)
+        NSLayoutConstraint.activate([
+            updStack.topAnchor.constraint(equalTo: updateCard.topAnchor, constant: 10),
+            updStack.bottomAnchor.constraint(equalTo: updateCard.bottomAnchor, constant: -10),
+            updStack.leadingAnchor.constraint(equalTo: updateCard.leadingAnchor, constant: 12),
+            updStack.trailingAnchor.constraint(equalTo: updateCard.trailingAnchor, constant: -12)
+        ])
+
         let doneBtn = UIButton(type: .system)
         doneBtn.setTitle("Done", for: .normal)
         doneBtn.setTitleColor(.white, for: .normal)
@@ -3524,7 +3633,7 @@ final class SpinArmViewController: UIViewController,
         let stack = UIStackView(arrangedSubviews: [
             headerRow, note, modeSeg, standaloneSettingsStack,
             threshReadoutLabel, threshSlider, liveGyroSettingsLabel,
-            calInSettingsBtn, saveRow, deskSettingsStack, doneBtn
+            calInSettingsBtn, saveRow, deskSettingsStack, updateCard, doneBtn
         ])
         stack.axis = .vertical
         stack.spacing = 10

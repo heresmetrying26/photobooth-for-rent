@@ -318,6 +318,54 @@ export async function liveIos() {
   return liveI.v;
 }
 
+// Standalone 360 Arm Cam apps (tags spinarm-android-v<version> and spinarm-ios-v<version> on GitHub).
+// Looked up from GitHub (cached 10 minutes) so new 360 Arm Cam releases appear in-app automatically.
+export const SPINARM_ANDROID_FALLBACK = {
+  version: '1.0.3',
+  url: 'https://github.com/' + REPO + '/releases/download/spinarm-android-v1.0.3/photobooth4u-360-arm-cam-android.apk'
+};
+export const SPINARM_IOS_FALLBACK = {
+  version: '1.0.4',
+  url: 'https://github.com/' + REPO + '/releases/download/spinarm-ios-v1.0.4/photobooth4u-360-arm-cam-ios.ipa'
+};
+let liveSA = { at: 0, ttl: 0, v: null };
+export async function liveSpinArmAndroid() {
+  if (liveSA.v && Date.now() - liveSA.at < liveSA.ttl) return liveSA.v;
+  try {
+    const r = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=60', { headers: { accept: 'application/vnd.github+json', 'user-agent': 'photobooth4u-site' }, signal: AbortSignal.timeout(5000) });
+    if (r.ok) {
+      let best = null;
+      for (const rel of await r.json()) {
+        const m = /^spinarm-android-v(\d+(?:\.\d+)*)$/.exec(rel.tag_name || ''); if (!m || rel.draft) continue;
+        const a = (rel.assets || []).find((x) => x.name === 'photobooth4u-360-arm-cam-android.apk'); if (!a || !/^https:\/\//.test(a.browser_download_url || '')) continue;
+        if (!best || verNewer(m[1], best.version)) best = { version: m[1], url: a.browser_download_url };
+      }
+      if (best) { liveSA = { at: Date.now(), ttl: 10 * 60000, v: best }; return best; }
+    }
+  } catch { /* offline / rate limited */ }
+  liveSA = { at: Date.now(), ttl: 2 * 60000, v: liveSA.v || SPINARM_ANDROID_FALLBACK };
+  return liveSA.v;
+}
+
+let liveSI = { at: 0, ttl: 0, v: null };
+export async function liveSpinArmIos() {
+  if (liveSI.v && Date.now() - liveSI.at < liveSI.ttl) return liveSI.v;
+  try {
+    const r = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=60', { headers: { accept: 'application/vnd.github+json', 'user-agent': 'photobooth4u-site' }, signal: AbortSignal.timeout(5000) });
+    if (r.ok) {
+      let best = null;
+      for (const rel of await r.json()) {
+        const m = /^spinarm-ios-v(\d+(?:\.\d+)*)$/.exec(rel.tag_name || ''); if (!m || rel.draft) continue;
+        const a = (rel.assets || []).find((x) => x.name === 'photobooth4u-360-arm-cam-ios.ipa'); if (!a || !/^https:\/\//.test(a.browser_download_url || '')) continue;
+        if (!best || verNewer(m[1], best.version)) best = { version: m[1], url: a.browser_download_url };
+      }
+      if (best) { liveSI = { at: Date.now(), ttl: 10 * 60000, v: best }; return best; }
+    }
+  } catch { /* offline / rate limited */ }
+  liveSI = { at: Date.now(), ttl: 2 * 60000, v: liveSI.v || SPINARM_IOS_FALLBACK };
+  return liveSI.v;
+}
+
 export function appDownloads(v = APP.version) {
   const base = 'https://github.com/' + REPO + '/releases/download/desktop-v' + v + '/';
   return {
@@ -388,6 +436,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-02', title: '360 Arm Cam (Android 1.0.3 & iOS 1.0.4) & Website: Full 360 Studio on Phone, Laptop-to-Phone Sync & In-App Updates', for: ['website', 'android', 'ipad'],
+    items: [
+      '🔄 In-app Check and Install Update: open Settings (or the start screen) in 360 Arm Cam to check for new versions anytime. On Android, updates download and install right over the existing app with one tap without losing your activation, presets, frames, or clips; on iPhone and iPad, a direct download button opens the latest installer to refresh in Sideloadly.',
+      '📱 Complete standalone 360 Studio on your phone: 30 designer presets, all 8 motion styles including Fast-Slow-Fast, Dynamic Zoom, and Beat Flash, 4 built-in frames plus custom PNG overlays, 40 animated effects, 6 colour looks, 8 stylish fonts, custom text colours, and background music preview.',
+      '☁️ Two-way Laptop-to-Phone Template Sync: prepare your 360 event template and music on Laptop 360 Desk and sync it straight to 360 Arm Cam so everything is ready offline when you arrive at the venue.'
+    ]
+  },
   {
     date: '2026-12-02', title: 'Desktop 1.1.145, Android 1.2.58, iPad & iPhone 1.1.67 & Website: Live view fills the whole screen, clearer printer setup, and full 360 Studio on your phone', for: ['website', 'app', 'android', 'ipad'], app: '1.1.145', android: '1.2.58', ipad: '1.1.67',
     items: [

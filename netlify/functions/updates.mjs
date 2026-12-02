@@ -1,16 +1,18 @@
 import { safe, json, licenses, normCode, throttle, recordFail, clearFail, devicesOf, maxDevicesOf } from '../lib/core.mjs';
-import { HELPER, ANDROID, NOTES, appDownloads, windowsAppDownloads, liveApp, liveWindowsApp, liveRush, liveIos } from '../lib/updates.mjs';
+import { HELPER, ANDROID, NOTES, appDownloads, windowsAppDownloads, liveApp, liveWindowsApp, liveRush, liveIos, liveSpinArmAndroid, liveSpinArmIos } from '../lib/updates.mjs';
 
 // GET  /api/updates            -> { ok, app, helper, notes }   (public: the What's new page)
 // POST /api/updates { code }   -> the laptop app downloads for that code (if it includes the app)
 export default safe(async (req, context) => {
   if (req.method === 'GET') {
-    const [app, windowsApp, rush, ios] = await Promise.all([liveApp(), liveWindowsApp(), liveRush(), liveIos()]);
+    const [app, windowsApp, rush, ios, spinarmAndroid, spinarmIos] = await Promise.all([
+      liveApp(), liveWindowsApp(), liveRush(), liveIos(), liveSpinArmAndroid(), liveSpinArmIos()
+    ]);
     // Existing Windows installers only know the legacy `app` field and desktop-v<version> URL.
     // Route Electron on Windows to its Windows build while Mac and web clients keep the shared release.
     const ua = String(req.headers.get('user-agent') || '');
     const windowsDesktop = /Electron\//i.test(ua) && /Windows NT/i.test(ua);
-    return json({ ok: true, app: windowsDesktop ? windowsApp : app, windowsApp, helper: HELPER, android: ANDROID, rush, ios, notes: NOTES });
+    return json({ ok: true, app: windowsDesktop ? windowsApp : app, windowsApp, helper: HELPER, android: ANDROID, rush, ios, spinarmAndroid, spinarmIos, notes: NOTES });
   }
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const b = await req.json().catch(() => null);

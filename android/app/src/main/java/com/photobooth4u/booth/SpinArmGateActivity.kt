@@ -48,8 +48,14 @@ class SpinArmGateActivity : AppCompatActivity() {
     }
 
     private lateinit var lic: AppLicence
+    private lateinit var appUpdater: AppUpdater
     private var isBusy = false
     private var didAutoOpenCamera = false
+    private var isCheckingUpdate = false
+    private var pendingUpdateInfo: Pair<String, String>? = null
+    private lateinit var updateStatusLabel: TextView
+    private lateinit var checkUpdateBtn: Button
+    private lateinit var installUpdateBtn: Button
 
     // Activation card views
     private lateinit var activateCard: LinearLayout
@@ -75,8 +81,12 @@ class SpinArmGateActivity : AppCompatActivity() {
         window.navigationBarColor = BG_CHARCOAL
 
         lic = AppLicence(applicationContext)
+        appUpdater = AppUpdater(this)
+        val curVer = AppUpdater.installedVersion(this)
+        appUpdater.cleanUp { AppUpdater.versionNewer(it, curVer) }
         setContentView(buildUi())
         refreshState()
+        checkGateUpdate(manual = false)
 
         val st = lic.status()
         if (st.ok && lic.hasSpin360Entitlement()) {
@@ -88,6 +98,7 @@ class SpinArmGateActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::appUpdater.isInitialized) appUpdater.onResume()
         refreshState()
         if (didAutoOpenCamera && lic.status().ok) {
             runBackgroundCheckin()
@@ -100,6 +111,43 @@ class SpinArmGateActivity : AppCompatActivity() {
                 refreshState()
                 if (res == "revoked") {
                     didAutoOpenCamera = false
+                }
+            }
+        }
+    }
+
+    private fun checkGateUpdate(manual: Boolean) {
+        if (isCheckingUpdate) return
+        isCheckingUpdate = true
+        if (manual && ::updateStatusLabel.isInitialized) {
+            updateStatusLabel.text = "Checking for updates…"
+            updateStatusLabel.setTextColor(MUTED_TEXT)
+            checkUpdateBtn.isEnabled = false
+        }
+        AppUpdater.checkLatest(this) { res ->
+            isCheckingUpdate = false
+            if (::checkUpdateBtn.isInitialized) checkUpdateBtn.isEnabled = true
+            if (!res.ok) {
+                if (manual && ::updateStatusLabel.isInitialized) {
+                    updateStatusLabel.text = "Offline — connect Wi-Fi and tap Check for Update."
+                    updateStatusLabel.setTextColor(WARN_AMBER)
+                }
+                return@checkLatest
+            }
+            if (res.hasUpdate) {
+                pendingUpdateInfo = res.downloadUrl to res.latestVersion
+                if (::updateStatusLabel.isInitialized) {
+                    updateStatusLabel.text = "🚀 Update v${res.latestVersion} ready (you have v${res.currentVersion}). Installs over this app without uninstalling."
+                    updateStatusLabel.setTextColor(OK_GREEN)
+                    installUpdateBtn.text = "⬇ Install v${res.latestVersion}"
+                    installUpdateBtn.visibility = View.VISIBLE
+                }
+            } else {
+                pendingUpdateInfo = null
+                if (::updateStatusLabel.isInitialized) {
+                    updateStatusLabel.text = "✓ Up to date (v${res.currentVersion})."
+                    updateStatusLabel.setTextColor(MUTED_TEXT)
+                    installUpdateBtn.visibility = View.GONE
                 }
             }
         }
@@ -195,6 +243,54 @@ class SpinArmGateActivity : AppCompatActivity() {
             }
         }
         column.addView(deskBtn, topMarginParams(14))
+
+        // In-App Update Card
+        val updCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(CARD_SURFACE, BORDER_COL, 1, 14)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        updateStatusLabel = TextView(this).apply {
+            text = "App Version: v${AppUpdater.installedVersion(this@SpinArmGateActivity)} · Tap to check for updates"
+            setTextColor(MUTED_TEXT)
+            textSize = 12f
+        }
+        val updRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        checkUpdateBtn = Button(this).apply {
+            text = "🔄 Check for Update"
+            isAllCaps = false
+            setTextColor(CREAM_TEXT)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            background = roundedBg(BG_CHARCOAL, BORDER_COL, 1, 10)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
+            setOnClickListener { checkGateUpdate(manual = true) }
+        }
+        installUpdateBtn = Button(this).apply {
+            text = "⬇ Install Update"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            background = roundedBg(0xFF1F8E4D.toInt(), Color.TRANSPARENT, 0, 10)
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1.15f).apply { leftMargin = dp(8) }
+            setOnClickListener {
+                val info = pendingUpdateInfo
+                if (info != null) appUpdater.start(info.first, info.second) else checkGateUpdate(manual = true)
+            }
+        }
+        updRow.addView(checkUpdateBtn)
+        updRow.addView(installUpdateBtn)
+        updCard.addView(updateStatusLabel)
+        updCard.addView(updRow)
+        column.addView(updCard, topMarginParams(14))
 
         // Device ID footer
         val footer = TextView(this).apply {

@@ -45,8 +45,14 @@ final class SpinArmGateViewController: UIViewController, UITextFieldDelegate {
     private let openCamBtn = UIButton(type: .system)
     private let deactivateBtn = UIButton(type: .system)
 
-    // Companion shortcut
+    // Companion shortcut & in-app update check
     private let deskCompanionBtn = UIButton(type: .system)
+    private let updateCard = UIView()
+    private let updateStatusLabel = UILabel()
+    private let checkUpdateBtn = UIButton(type: .system)
+    private let downloadUpdateBtn = UIButton(type: .system)
+    private var pendingUpdateInfo: (url: String, version: String)? = nil
+    private var isCheckingUpdate = false
     private let footerLabel = UILabel()
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -56,6 +62,7 @@ final class SpinArmGateViewController: UIViewController, UITextFieldDelegate {
         view.backgroundColor = bgCharcoal
         buildUI()
         refreshState()
+        checkGateUpdate(manual: false)
 
         let tap = UITapGestureRecognizer(target: self, action: #selector(dismissKeyboard))
         tap.cancelsTouchesInView = false
@@ -173,6 +180,54 @@ final class SpinArmGateViewController: UIViewController, UITextFieldDelegate {
         deskCompanionBtn.contentEdgeInsets = UIEdgeInsets(top: 14, left: 16, bottom: 14, right: 16)
         deskCompanionBtn.addTarget(self, action: #selector(didTapDeskCompanion), for: .touchUpInside)
         contentStack.addArrangedSubview(deskCompanionBtn)
+
+        // App Update Card
+        updateCard.backgroundColor = cardSurface
+        updateCard.layer.cornerRadius = 14
+        updateCard.layer.borderWidth = 1
+        updateCard.layer.borderColor = borderColor.cgColor
+
+        updateStatusLabel.text = "App Version: v\(SpinAppUpdateChecker.installedVersion) · Tap to check for updates"
+        updateStatusLabel.font = .systemFont(ofSize: 12, weight: .regular)
+        updateStatusLabel.textColor = mutedText
+        updateStatusLabel.numberOfLines = 0
+
+        checkUpdateBtn.setTitle("🔄 Check for Update", for: .normal)
+        checkUpdateBtn.setTitleColor(creamText, for: .normal)
+        checkUpdateBtn.titleLabel?.font = .systemFont(ofSize: 13, weight: .bold)
+        checkUpdateBtn.backgroundColor = bgCharcoal
+        checkUpdateBtn.layer.cornerRadius = 10
+        checkUpdateBtn.layer.borderWidth = 1
+        checkUpdateBtn.layer.borderColor = borderColor.cgColor
+        checkUpdateBtn.contentEdgeInsets = UIEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
+        checkUpdateBtn.addTarget(self, action: #selector(didTapCheckGateUpdate), for: .touchUpInside)
+
+        downloadUpdateBtn.setTitle("⬇ Download Update", for: .normal)
+        downloadUpdateBtn.setTitleColor(.white, for: .normal)
+        downloadUpdateBtn.titleLabel?.font = .systemFont(ofSize: 13, weight: .bold)
+        downloadUpdateBtn.backgroundColor = UIColor(red: 0.12, green: 0.56, blue: 0.30, alpha: 1)
+        downloadUpdateBtn.layer.cornerRadius = 10
+        downloadUpdateBtn.contentEdgeInsets = UIEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
+        downloadUpdateBtn.isHidden = true
+        downloadUpdateBtn.addTarget(self, action: #selector(didTapDownloadGateUpdate), for: .touchUpInside)
+
+        let updRow = UIStackView(arrangedSubviews: [checkUpdateBtn, downloadUpdateBtn])
+        updRow.axis = .horizontal
+        updRow.spacing = 8
+        updRow.distribution = .fillEqually
+
+        let updStack = UIStackView(arrangedSubviews: [updateStatusLabel, updRow])
+        updStack.axis = .vertical
+        updStack.spacing = 8
+        updStack.translatesAutoresizingMaskIntoConstraints = false
+        updateCard.addSubview(updStack)
+        NSLayoutConstraint.activate([
+            updStack.topAnchor.constraint(equalTo: updateCard.topAnchor, constant: 12),
+            updStack.bottomAnchor.constraint(equalTo: updateCard.bottomAnchor, constant: -12),
+            updStack.leadingAnchor.constraint(equalTo: updateCard.leadingAnchor, constant: 14),
+            updStack.trailingAnchor.constraint(equalTo: updateCard.trailingAnchor, constant: -14)
+        ])
+        contentStack.addArrangedSubview(updateCard)
 
         footerLabel.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
         footerLabel.textColor = mutedText.withAlphaComponent(0.75)
@@ -593,5 +648,49 @@ final class SpinArmGateViewController: UIViewController, UITextFieldDelegate {
             }
         })
         present(ac, animated: true)
+    }
+
+    @objc private func didTapCheckGateUpdate() {
+        checkGateUpdate(manual: true)
+    }
+
+    @objc private func didTapDownloadGateUpdate() {
+        let target = pendingUpdateInfo?.url ?? SpinAppUpdateChecker.downloadsPageUrl
+        guard let url = URL(string: target) else { return }
+        UIApplication.shared.open(url, options: [:], completionHandler: nil)
+    }
+
+    private func checkGateUpdate(manual: Bool) {
+        if isCheckingUpdate { return }
+        isCheckingUpdate = true
+        if manual {
+            updateStatusLabel.text = "Checking for updates…"
+            updateStatusLabel.textColor = mutedText
+            checkUpdateBtn.isEnabled = false
+        }
+        SpinAppUpdateChecker.shared.checkLatest { [weak self] res in
+            guard let self = self else { return }
+            self.isCheckingUpdate = false
+            self.checkUpdateBtn.isEnabled = true
+            if !res.ok {
+                if manual {
+                    self.updateStatusLabel.text = "Offline — connect Wi-Fi and tap Check for Update."
+                    self.updateStatusLabel.textColor = self.warnAmber
+                }
+                return
+            }
+            if res.hasUpdate {
+                self.pendingUpdateInfo = (res.downloadUrl, res.latestVersion)
+                self.updateStatusLabel.text = "🚀 Update v\(res.latestVersion) ready (you have v\(res.currentVersion)). Download .ipa & install over this app in Sideloadly (same Apple ID keeps all settings)."
+                self.updateStatusLabel.textColor = self.okGreen
+                self.downloadUpdateBtn.setTitle("⬇ Download v\(res.latestVersion) (.ipa)", for: .normal)
+                self.downloadUpdateBtn.isHidden = false
+            } else {
+                self.pendingUpdateInfo = nil
+                self.updateStatusLabel.text = "✓ Up to date (v\(res.currentVersion))."
+                self.updateStatusLabel.textColor = self.mutedText
+                self.downloadUpdateBtn.isHidden = true
+            }
+        }
     }
 }

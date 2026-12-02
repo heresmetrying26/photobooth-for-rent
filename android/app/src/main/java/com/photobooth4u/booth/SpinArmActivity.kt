@@ -302,6 +302,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var saveGallerySwitch: Switch
     private lateinit var deskSummaryLabel: TextView
     private lateinit var settingsPendingBtn: Button
+    private lateinit var gearBtn: Button
+    private lateinit var appUpdater: AppUpdater
+    private lateinit var updateStatusLabel: TextView
+    private lateinit var checkUpdateBtn: Button
+    private lateinit var installUpdateBtn: Button
+    private var pendingUpdateInfo: Pair<String, String>? = null   // (url, version)
+    private var isCheckingUpdate: Boolean = false
 
     // Station QR Modal & Shield
     private lateinit var stationOverlay: FrameLayout
@@ -344,6 +351,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
         store = PBLocal.ensureActive(applicationContext)
         PBLocal.ensureShareServer(applicationContext)
+        appUpdater = AppUpdater(this)
+        val curVer = AppUpdater.installedVersion(this)
+        appUpdater.cleanUp { AppUpdater.versionNewer(it, curVer) }
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         gyroSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
         hasGyro = gyroSensor != null
@@ -358,10 +368,12 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         updateUIState()
         requestPermissionsAndBoot()
         pullCloudTemplates(silent = true, forceApply = false)
+        checkAppUpdate(manual = false)
     }
 
     override fun onResume() {
         super.onResume()
+        if (::appUpdater.isInitialized) appUpdater.onResume()
         if (hasGyro && gyroSensor != null) {
             sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
         }
@@ -1851,7 +1863,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         topBar.addView(aeLockBtn)
 
-        val gearBtn = Button(this).apply {
+        gearBtn = Button(this).apply {
             text = "⚙"
             textSize = 14f
             setTextColor(Color.WHITE)
@@ -2313,6 +2325,54 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         body.addView(threshReadoutLabel); body.addView(threshSeek); body.addView(liveGyroLabel); body.addView(calInSettingsBtn); body.addView(saveGallerySwitch)
 
+        // In-App Update Card (Check & Install directly without uninstalling)
+        val curVer = AppUpdater.installedVersion(this)
+        val updateCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = pillBg("#1AFFFFFF", 14, "#2EFFFFFF")
+            setPadding(px(12), px(10), px(12), px(10))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = px(12)
+            }
+        }
+        val updTitle = TextView(this).apply {
+            val name = if (packageName == "com.photobooth4u.spinarm") "360 Arm Cam" else "photobooth4u"
+            text = "App Update · $name v$curVer"
+            textSize = 13f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+        }
+        updateStatusLabel = TextView(this).apply {
+            text = "Updates install right over this app (keeps activation, presets & clips)."
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#B8B4BE"))
+            setPadding(0, px(3), 0, px(8))
+        }
+        val updRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+        checkUpdateBtn = hudBtn("🔄 Check for Update", "#26FFFFFF") { checkAppUpdate(manual = true) }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, px(38), 1f)
+        }
+        installUpdateBtn = hudBtn("⬇ Install Update", "#1F8E4D") {
+            val info = pendingUpdateInfo
+            if (info != null) {
+                appUpdater.start(info.first, info.second)
+            } else {
+                checkAppUpdate(manual = true)
+            }
+        }.apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(0, px(38), 1.15f).apply { leftMargin = px(6) }
+        }
+        updRow.addView(checkUpdateBtn)
+        updRow.addView(installUpdateBtn)
+        updateCard.addView(updTitle)
+        updateCard.addView(updateStatusLabel)
+        updateCard.addView(updRow)
+        body.addView(updateCard)
+
         val cardW = min(px(390), max(px(280), resources.displayMetrics.widthPixels - px(24)))
         val cardH = min(px(560), max(px(260), resources.displayMetrics.heightPixels - px(24)))
         val cardLp = FrameLayout.LayoutParams(cardW, cardH, Gravity.CENTER)
@@ -2588,6 +2648,55 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         settingsOverlay.visibility = View.VISIBLE
     }
     private fun closeSettings() { isSettingsOpen = false; settingsOverlay.visibility = View.GONE }
+
+    private fun checkAppUpdate(manual: Boolean) {
+        if (isCheckingUpdate) return
+        isCheckingUpdate = true
+        if (manual && ::updateStatusLabel.isInitialized) {
+            updateStatusLabel.text = "Checking for updates…"
+            updateStatusLabel.setTextColor(Color.parseColor("#B8B4BE"))
+            checkUpdateBtn.isEnabled = false
+        }
+        AppUpdater.checkLatest(this) { res ->
+            isCheckingUpdate = false
+            if (::checkUpdateBtn.isInitialized) checkUpdateBtn.isEnabled = true
+            if (!res.ok) {
+                if (manual && ::updateStatusLabel.isInitialized) {
+                    updateStatusLabel.text = "Offline — connect to Wi-Fi and tap Check for Update."
+                    updateStatusLabel.setTextColor(Color.parseColor("#F4A261"))
+                }
+                return@checkLatest
+            }
+            if (res.hasUpdate) {
+                pendingUpdateInfo = res.downloadUrl to res.latestVersion
+                if (::gearBtn.isInitialized) {
+                    gearBtn.text = "⚙•"
+                    gearBtn.background = pillBg("#26FFFFFF", 14, "#34C759")
+                }
+                if (::updateStatusLabel.isInitialized) {
+                    updateStatusLabel.text = "🚀 Update ready: v${res.latestVersion} (you have v${res.currentVersion}). Tap Install to update without uninstalling."
+                    updateStatusLabel.setTextColor(Color.parseColor("#34C759"))
+                    installUpdateBtn.text = "⬇ Install v${res.latestVersion}"
+                    installUpdateBtn.visibility = View.VISIBLE
+                }
+                if (!manual) {
+                    showToast("Update v${res.latestVersion} available — open ⚙ Settings to install")
+                }
+            } else {
+                pendingUpdateInfo = null
+                if (::gearBtn.isInitialized) {
+                    gearBtn.text = "⚙"
+                    gearBtn.background = pillBg("#26FFFFFF", 14)
+                }
+                if (::updateStatusLabel.isInitialized) {
+                    updateStatusLabel.text = "✓ Up to date (v${res.currentVersion})."
+                    updateStatusLabel.setTextColor(Color.parseColor("#B8B4BE"))
+                    installUpdateBtn.visibility = View.GONE
+                }
+                if (manual) showToast("Already on latest version (v${res.currentVersion})")
+            }
+        }
+    }
 
     private fun promptPairMethod() {
         AlertDialog.Builder(this)

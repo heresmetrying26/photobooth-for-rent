@@ -17,17 +17,163 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
- * Updates the tablet app from inside the app: downloads the new APK with a progress bar, then hands it to
+ * Updates the app from inside the app: downloads the new APK with a progress bar, then hands it to
  * Android's installer ("Do you want to update this app?" → Update → Open). Nobody sees GitHub or the browser.
  *
- * The first time, Android must allow photobooth4u to "Install unknown apps"; we explain that, open the right
+ * The first time, Android must allow this app to "Install unknown apps"; we explain that, open the right
  * settings page, and carry on by ourselves when the person comes back (onResume).
  * The APK is saved in cache/updates/ and shared with the installer through the FileProvider in the manifest.
  */
 class AppUpdater(private val activity: AppCompatActivity) {
 
+    data class UpdateCheckResult(
+        val ok: Boolean,
+        val hasUpdate: Boolean,
+        val currentVersion: String,
+        val latestVersion: String,
+        val downloadUrl: String,
+        val error: String = ""
+    )
+
+    companion object {
+        private const val UPDATES_API_URL = "https://photobooth4u.netlify.app/api/updates"
+        private const val GITHUB_RELEASES_URL = "https://api.github.com/repos/heresmetrying26/photobooth-for-rent/releases?per_page=60"
+
+        fun versionNewer(a: String, b: String): Boolean {
+            val x = a.trim().removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
+            val y = b.trim().removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
+            for (i in 0 until maxOf(x.size, y.size)) {
+                val p = x.getOrElse(i) { 0 }
+                val q = y.getOrElse(i) { 0 }
+                if (p != q) return p > q
+            }
+            return false
+        }
+
+        fun installedVersion(activity: AppCompatActivity): String = try {
+            activity.packageManager.getPackageInfo(activity.packageName, 0).versionName ?: "1.0.0"
+        } catch (_: Exception) {
+            "1.0.0"
+        }
+
+        /** Checks /api/updates (with GitHub releases fallback) off the UI thread and invokes [onResult] on UI thread. */
+        fun checkLatest(activity: AppCompatActivity, onResult: (UpdateCheckResult) -> Unit) {
+            val pkg = activity.packageName
+            val cur = installedVersion(activity)
+            val isSpinArm = pkg == "com.photobooth4u.spinarm"
+            val apiField = if (isSpinArm) "spinarmAndroid" else "android"
+            val tagPrefix = if (isSpinArm) "spinarm-android-v" else "android-v"
+            val assetName = if (isSpinArm) "photobooth4u-360-arm-cam-android.apk" else "photobooth4u-kiosk-android.apk"
+
+            Thread {
+                var latestVer = ""
+                var dlUrl = ""
+                var lastErr = ""
+
+                // 1. Primary: photobooth4u /api/updates (server-cached, avoids GitHub API rate limits)
+                try {
+                    val c = URL(UPDATES_API_URL).openConnection() as HttpURLConnection
+                    c.connectTimeout = 8_000
+                    c.readTimeout = 8_000
+                    c.setRequestProperty("Accept", "application/json")
+                    try {
+                        if (c.responseCode in 200..299) {
+                            val body = c.inputStream.bufferedReader().use { it.readText() }
+                            val obj = JSONObject(body).optJSONObject(apiField)
+                            if (obj != null) {
+                                val v = obj.optString("version", "").trim()
+                                val u = obj.optString("url", "").trim()
+                                if (v.isNotEmpty() && u.startsWith("https://")) {
+                                    latestVer = v
+                                    dlUrl = u
+                                }
+                            }
+                        }
+                    } finally {
+                        try { c.disconnect() } catch (_: Exception) { }
+                    }
+                } catch (e: Exception) {
+                    lastErr = e.message ?: "offline"
+                }
+
+                // 2. Fallback: GitHub Releases API (e.g. if /api/updates hasn't rolled out yet)
+                if (latestVer.isEmpty() || dlUrl.isEmpty()) {
+                    try {
+                        val c = URL(GITHUB_RELEASES_URL).openConnection() as HttpURLConnection
+                        c.connectTimeout = 8_000
+                        c.readTimeout = 8_000
+                        c.setRequestProperty("User-Agent", "photobooth4u-spinarm-android")
+                        c.setRequestProperty("Accept", "application/vnd.github+json")
+                        try {
+                            if (c.responseCode in 200..299) {
+                                val arr = JSONArray(c.inputStream.bufferedReader().use { it.readText() })
+                                for (i in 0 until arr.length()) {
+                                    val rel = arr.optJSONObject(i) ?: continue
+                                    if (rel.optBoolean("draft", false)) continue
+                                    val tag = rel.optString("tag_name", "")
+                                    if (!tag.startsWith(tagPrefix)) continue
+                                    val ver = tag.removePrefix(tagPrefix).trim()
+                                    if (ver.isEmpty()) continue
+                                    val assets = rel.optJSONArray("assets") ?: continue
+                                    var foundUrl = ""
+                                    for (j in 0 until assets.length()) {
+                                        val a = assets.optJSONObject(j) ?: continue
+                                        if (a.optString("name") == assetName) {
+                                            val u = a.optString("browser_download_url", "")
+                                            if (u.startsWith("https://")) {
+                                                foundUrl = u
+                                                break
+                                            }
+                                        }
+                                    }
+                                    if (foundUrl.isNotEmpty() && (latestVer.isEmpty() || versionNewer(ver, latestVer))) {
+                                        latestVer = ver
+                                        dlUrl = foundUrl
+                                    }
+                                }
+                            }
+                        } finally {
+                            try { c.disconnect() } catch (_: Exception) { }
+                        }
+                    } catch (e: Exception) {
+                        if (lastErr.isEmpty()) lastErr = e.message ?: "offline"
+                    }
+                }
+
+                val res = if (latestVer.isNotEmpty() && dlUrl.isNotEmpty()) {
+                    UpdateCheckResult(
+                        ok = true,
+                        hasUpdate = versionNewer(latestVer, cur),
+                        currentVersion = cur,
+                        latestVersion = latestVer,
+                        downloadUrl = dlUrl
+                    )
+                } else {
+                    UpdateCheckResult(
+                        ok = false,
+                        hasUpdate = false,
+                        currentVersion = cur,
+                        latestVersion = "",
+                        downloadUrl = "",
+                        error = lastErr.ifEmpty { "Could not reach update server" }
+                    )
+                }
+                activity.runOnUiThread {
+                    if (!activity.isFinishing && !activity.isDestroyed) onResult(res)
+                }
+            }.apply { isDaemon = true }.start()
+        }
+    }
+
+    private val appLabel: String = try {
+        activity.applicationInfo.loadLabel(activity.packageManager)?.toString()?.takeIf { it.isNotBlank() } ?: "photobooth4u"
+    } catch (_: Exception) {
+        "photobooth4u"
+    }
     private val dir = File(activity.cacheDir, "updates")
     @Volatile private var downloading = false
     @Volatile private var cancelled = false
@@ -53,7 +199,7 @@ class AppUpdater(private val activity: AppCompatActivity) {
         val w = waitingForPermission ?: return
         waitingForPermission = null
         if (canInstall()) start(w.first, w.second)
-        else toast("Not updated: photobooth4u still isn't allowed to install apps.")
+        else toast("Not updated: $appLabel still isn't allowed to install apps.")
     }
 
     fun cancel() {
@@ -78,7 +224,7 @@ class AppUpdater(private val activity: AppCompatActivity) {
     private fun askPermission(url: String, version: String) {
         if (!alive()) return
         dialog = AlertDialog.Builder(activity)
-            .setTitle("Allow photobooth4u to update itself")
+            .setTitle("Allow $appLabel to update itself")
             .setMessage("This is needed once. On the next screen, turn on \"Allow from this source\", then press Back. The update starts by itself.")
             .setCancelable(false)
             .setPositiveButton("Open settings") { _, _ ->
@@ -102,9 +248,16 @@ class AppUpdater(private val activity: AppCompatActivity) {
             val part = File(dir, "photobooth4u-$version.apk.part")
             try {
                 dir.mkdirs()
-                // The same file is also on GitHub: used when the website's copy keeps dropping.
-                val mirror = if (url.endsWith("/downloads/photobooth4u-kiosk-android.apk"))
-                    "https://github.com/heresmetrying26/photobooth-for-rent/releases/download/android-v$version/photobooth4u-kiosk-android.apk" else null
+                // The same file is mirrored between GitHub Releases and Netlify CDN: used when one keeps dropping.
+                val mirror = when {
+                    url.endsWith("/downloads/photobooth4u-kiosk-android.apk") ->
+                        "https://github.com/heresmetrying26/photobooth-for-rent/releases/download/android-v$version/photobooth4u-kiosk-android.apk"
+                    url.endsWith("/photobooth4u-360-arm-cam-android.apk") && url.contains("github.com") ->
+                        "https://photobooth4u.netlify.app/downloads/photobooth4u-360-arm-cam-android.apk"
+                    url.endsWith("/downloads/photobooth4u-360-arm-cam-android.apk") ->
+                        "https://github.com/heresmetrying26/photobooth-for-rent/releases/download/spinarm-android-v$version/photobooth4u-360-arm-cam-android.apk"
+                    else -> null
+                }
                 val sources = listOfNotNull(url, mirror)
                 var total = -1L
                 var fails = 0; var idx = 0; var rounds = 0
@@ -228,7 +381,7 @@ class AppUpdater(private val activity: AppCompatActivity) {
             textSize = 13f; alpha = 0.7f; setPadding(0, dp(12), 0, 0)
         })
         dialog = AlertDialog.Builder(activity)
-            .setTitle("Downloading photobooth4u $version")
+            .setTitle("Downloading $appLabel $version")
             .setView(box)
             .setCancelable(false)
             .setNegativeButton("Cancel") { _, _ -> cancel() }
@@ -251,7 +404,7 @@ class AppUpdater(private val activity: AppCompatActivity) {
         if (!alive()) return
         dialog = AlertDialog.Builder(activity)
             .setTitle("Update didn't download")
-            .setMessage("photobooth4u $version couldn't be downloaded ($why). Check the Wi-Fi and try again.")
+            .setMessage("$appLabel $version couldn't be downloaded ($why). Check the Wi-Fi and try again.")
             .setPositiveButton("Try again") { _, _ -> start(url, version) }
             .setNeutralButton("Open in browser") { _, _ -> openInBrowser(url) }
             .setNegativeButton("Close", null)

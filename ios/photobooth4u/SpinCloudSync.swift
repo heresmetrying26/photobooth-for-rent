@@ -346,3 +346,148 @@ final class SpinCloudSync {
         }.resume()
     }
 }
+
+// MARK: - In-App Update Checker (360 Arm Cam & photobooth4u iOS)
+
+struct SpinAppUpdateResult {
+    let ok: Bool
+    let hasUpdate: Bool
+    let currentVersion: String
+    let latestVersion: String
+    let downloadUrl: String
+    let error: String
+}
+
+final class SpinAppUpdateChecker {
+    static let shared = SpinAppUpdateChecker()
+    private init() {}
+
+    static var isStandaloneSpinArm: Bool {
+        Bundle.main.bundleIdentifier == "com.photobooth4u.spinarm"
+    }
+
+    static var appDisplayName: String {
+        isStandaloneSpinArm ? "360 Arm Cam" : "photobooth4u"
+    }
+
+    static var installedVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? "1.0.0"
+    }
+
+    static var downloadsPageUrl: String {
+        isStandaloneSpinArm
+            ? "https://photobooth4u.netlify.app/downloads/#spinarm"
+            : "https://photobooth4u.netlify.app/downloads/#ipad"
+    }
+
+    static func versionNewer(_ a: String, than b: String) -> Bool {
+        let norm: (String) -> [Int] = { s in
+            let cleaned = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            let stripped = cleaned.hasPrefix("v") ? String(cleaned.dropFirst()) : cleaned
+            return stripped.split(separator: ".").map { Int($0) ?? 0 }
+        }
+        let x = norm(a)
+        let y = norm(b)
+        let n = max(x.count, y.count)
+        for i in 0..<n {
+            let p = i < x.count ? x[i] : 0
+            let q = i < y.count ? y[i] : 0
+            if p != q { return p > q }
+        }
+        return false
+    }
+
+    func checkLatest(completion: @escaping (SpinAppUpdateResult) -> Void) {
+        let cur = Self.installedVersion
+        let isSpin = Self.isStandaloneSpinArm
+        let apiField = isSpin ? "spinarmIos" : "ios"
+        let tagPrefix = isSpin ? "spinarm-ios-v" : "ios-v"
+        let assetName = isSpin ? "photobooth4u-360-arm-cam-ios.ipa" : "photobooth4u-kiosk-ipad.ipa"
+
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 8
+        cfg.timeoutIntervalForResource = 12
+        let sess = URLSession(configuration: cfg)
+
+        func finish(_ res: SpinAppUpdateResult) {
+            sess.finishTasksAndInvalidate()
+            DispatchQueue.main.async { completion(res) }
+        }
+
+        func fallbackGitHub(prevErr: String) {
+            guard let ghUrl = URL(string: "https://api.github.com/repos/heresmetrying26/photobooth-for-rent/releases?per_page=60") else {
+                finish(SpinAppUpdateResult(ok: false, hasUpdate: false, currentVersion: cur, latestVersion: "", downloadUrl: "", error: prevErr))
+                return
+            }
+            var req = URLRequest(url: ghUrl)
+            req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            req.setValue("photobooth4u-spinarm-ios", forHTTPHeaderField: "User-Agent")
+            sess.dataTask(with: req) { data, resp, err in
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                guard err == nil, (200...299).contains(code),
+                      let data = data,
+                      let arr = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else {
+                    let msg = err?.localizedDescription ?? (prevErr.isEmpty ? "Offline" : prevErr)
+                    finish(SpinAppUpdateResult(ok: false, hasUpdate: false, currentVersion: cur, latestVersion: "", downloadUrl: "", error: msg))
+                    return
+                }
+                var bestVer = ""
+                var bestUrl = ""
+                for rel in arr {
+                    if (rel["draft"] as? Bool) == true { continue }
+                    guard let tag = rel["tag_name"] as? String, tag.hasPrefix(tagPrefix) else { continue }
+                    let ver = String(tag.dropFirst(tagPrefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if ver.isEmpty { continue }
+                    let assets = (rel["assets"] as? [[String: Any]]) ?? []
+                    if let match = assets.first(where: { ($0["name"] as? String) == assetName }),
+                       let dl = match["browser_download_url"] as? String, dl.hasPrefix("https://") {
+                        if bestVer.isEmpty || Self.versionNewer(ver, than: bestVer) {
+                            bestVer = ver
+                            bestUrl = dl
+                        }
+                    }
+                }
+                if !bestVer.isEmpty && !bestUrl.isEmpty {
+                    finish(SpinAppUpdateResult(
+                        ok: true,
+                        hasUpdate: Self.versionNewer(bestVer, than: cur),
+                        currentVersion: cur,
+                        latestVersion: bestVer,
+                        downloadUrl: bestUrl,
+                        error: ""
+                    ))
+                } else {
+                    finish(SpinAppUpdateResult(ok: false, hasUpdate: false, currentVersion: cur, latestVersion: "", downloadUrl: "", error: prevErr.isEmpty ? "No release found" : prevErr))
+                }
+            }.resume()
+        }
+
+        guard let apiUrl = URL(string: AppLicence.serverUrl + "/api/updates") else {
+            fallbackGitHub(prevErr: "Bad server URL")
+            return
+        }
+        var req = URLRequest(url: apiUrl)
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        sess.dataTask(with: req) { data, resp, err in
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            if err == nil, (200...299).contains(code),
+               let data = data,
+               let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+               let obj = root[apiField] as? [String: Any],
+               let v = (obj["version"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !v.isEmpty,
+               let u = (obj["url"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), u.hasPrefix("https://") {
+                finish(SpinAppUpdateResult(
+                    ok: true,
+                    hasUpdate: Self.versionNewer(v, than: cur),
+                    currentVersion: cur,
+                    latestVersion: v,
+                    downloadUrl: u,
+                    error: ""
+                ))
+            } else {
+                fallbackGitHub(prevErr: err?.localizedDescription ?? "")
+            }
+        }.resume()
+    }
+}

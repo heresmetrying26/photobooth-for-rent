@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-02 — "Send diagnostics log" (all platforms) + always-on black box; iPad AirPrint step notes (unreleased)
+
+- **Why:** client on an iPad Air 2 (2 GB RAM) with a Brother Wi-Fi printer: "when I press Print the app goes back and nothing prints". Most likely the web view is killed for memory while the print pages are built, and `webViewWebContentProcessDidTerminate` reloads the booth. Nothing was recorded because the live hang trace is opt-in.
+- **Black box (`protected/src/booth.src.html`, last script block):** `pbDiag()` now always writes into a ring of the last 90 steps in `localStorage` key `pb_blackbox` (print / error / memory / restart steps are saved immediately, others after 600 ms). If a step with `state:'start'` never ended before the page loaded again, boot adds a `RESTART` line ("Page restarted while this was running: ..."). `error`, `unhandledrejection`, `pb-memory-pressure`, visibility and `pagehide` listeners moved out of `startTrace()` into `boxInit()` so they run without the trace. `wrapPrintBridgesLite()` logs `__PBPrint.print` and `__PBNet.print*` on the iPad/iPhone app only (Android's JS interface object may refuse property writes, so it is not wrapped there).
+- **Button (Setup > Diagnostics):** "Send diagnostics log" posts the report to `/api/diagmail`; "Copy log" copies the same text for pasting into Messenger when offline. Not sent while `__pbIosOnline === false` or `navigator.onLine === false`.
+- **`netlify/functions/diagmail.mjs`:** recipient is fixed (`DIAG_MAIL_TO`, default `photoboothforyou26@gmail.com`); strips base64 and IPs; 6 sends / 30 min per IP and 40 / day overall (the Apps Script mail quota is shared with licence emails). Sent through `sendMail()` (Apps Script `MailApp`), so the From address is the Google account that owns the relay script. Text cut to 5000 chars and html to 20000 (limits inside `sendMail`), newest steps kept.
+- **iPad (`ViewController.swift`):** `pbNote()` writes `iPad: AirPrint: ...` lines (building PDF, PDF ready with KB, saved printer reachable or not, print sheet shown / refused / closed with printed=true/false, 60 s give-up). Swift not compiled here.
+- **Tests:** `node scripts/test-diagmail.mjs` (new). `test-camera-quality.mjs` still has one old failure (expects iPad `AppLicence.swift` version 1.1.48), not from this change.
+- **Not verified:** nothing run on a real iPad; the email path was tested with a stand-in `sendMail`, not through the live Apps Script relay.
+
 ## 2026-12-02 — Desktop 1.1.138, Android 1.2.50, iPad & iPhone 1.1.60: combined release (L3210 matte, Matte + High on Windows, 2x6 cut guide, 1100D crash safeguards)
 
 - **What is in it:** the Android 1.2.50 L3210 matte work (entry below), the Windows "Matte + High" fix and one-tap (entry below), `d79b5120` (laptop restart detection + Safe Graphics, master copy off by default, print-first switch relabelled, `qr-timing` log line; entries below), and the 2x6 cut guide (entry below). The iPad / iPhone build carries the same booth page (cut guide only reaches an iPad print on a 2-up sheet).

@@ -27215,8 +27215,14 @@
           <!-- Live Hang Diagnostics: opt-in remote flight recorder for debugging iPad/tablet freezes -->
           <div class="sub-group" id="hangDiagBox">
             <details class="setup-tools-drawer" id="hangDiagDrawer" style="margin-top:0;">
-              <summary>Live hang diagnostics (support trace)</summary>
-              <p class="panel-hint" id="hangDiagText" style="margin:4px 0 8px;">Off by default. Turn this on only when troubleshooting a freeze with support — it sends step timings and memory numbers (never photos) to the live viewer so we can see the exact step where a tablet stalls.</p>
+              <summary>Diagnostics: send log to support / live hang trace</summary>
+              <p class="panel-hint" style="margin:4px 0 8px;"><b>Something not printing or the app jumped back?</b> This device keeps a short log of what it was doing (steps, timings, errors, memory warnings — never photos). Tap Send while online and it is emailed to support. No internet? Tap Copy log and paste it into a message.</p>
+              <div class="desk-row" style="align-items:center; gap:8px; flex-wrap:wrap;">
+                <button type="button" class="action-btn primary" id="diagMailSend" style="width:auto; margin:0;">Send diagnostics log</button>
+                <button type="button" class="action-btn" id="diagMailCopy" style="width:auto; margin:0;">Copy log</button>
+              </div>
+              <p class="panel-hint" id="diagMailStatus" style="margin:6px 0 10px;"></p>
+              <p class="panel-hint" id="hangDiagText" style="margin:4px 0 8px;"><b>Live hang trace:</b> off by default. Turn this on only when troubleshooting a freeze with support — it sends step timings and memory numbers (never photos) to the live viewer so we can see the exact step where a tablet stalls.</p>
               <div class="desk-row" style="align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="action-btn primary" id="hangDiagStart" style="width:auto; margin:0;">Start live hang trace</button>
                 <button type="button" class="action-btn" id="hangDiagStop" style="width:auto; margin:0; display:none;">Stop trace</button>
@@ -32545,9 +32551,9 @@
             var pc = mk('span', 'pbu-pc'); pc.textContent = pct(); note.appendChild(pc);
           } else if (u.state === 'ready' && u.os === 'win') {
             title.textContent = 'Version ' + u.latest + ' is ready';
-            note.textContent = 'Restart now to install it (Windows asks once for permission), or choose Later and it installs when you close the app.';
+            note.textContent = 'Restart now to install it (Windows asks once for permission). The app closes and opens again by itself after 3 to 4 minutes: it is not uninstalled, just wait. Or choose Later and it installs when you close the app.';
             row.appendChild(button('Later', '', function () { later = true; ov.hidden = true; sync(); }));
-            row.appendChild(button('Restart now', 'go', function (b) { b.disabled = true; b.textContent = 'Restarting…'; up.install(); }));
+            row.appendChild(button('Restart now', 'go', function (b) { b.disabled = true; b.textContent = 'Updating, wait 3 to 4 min…'; up.install(); }));
           } else if (u.state === 'ready') {
             title.textContent = 'Version ' + u.latest + ' is downloaded';
             note.textContent = 'In the window that opened, drag photobooth4u into Applications and choose Replace. Then quit this app and open it again.';
@@ -100719,7 +100725,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var news = '<button type="button" data-u="news">What\u2019s new</button>';
           var h;
           if (u.state === 'downloading') h = '<span class="du-txt">Downloading ' + v + ' of the app\u2026 <span class="du-pc">' + (u.progress || 0) + '%</span><small>You can keep using the booth.</small></span>' + news + '<span class="du-bar"><i style="width:' + (u.progress || 0) + '%"></i></span>';
-          else if (u.os === 'win' && u.state === 'ready') h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' is ready.</b><small>Restart now to install it (Windows asks once for permission), or later: it installs when you close the app.</small></span>' + news + '<button type="button" data-u="later">Later</button><button type="button" class="go" data-u="install">Restart now</button>';
+          else if (u.os === 'win' && u.state === 'ready') h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' is ready.</b><small>Restart now to install it (Windows asks once for permission). The app closes and opens again after 3 to 4 minutes: it is not uninstalled, just wait. Or later: it installs when you close the app.</small></span>' + news + '<button type="button" data-u="later">Later</button><button type="button" class="go" data-u="install">Restart now</button>';
           else if (u.os === 'mac' && u.state === 'ready') h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' is downloaded.</b><small>In the window that opened, drag photobooth4u into Applications and choose Replace. Then quit this app and open it again.</small></span><button type="button" data-u="open">Show it again</button>';
           else if (u.os === 'mac' && u.state === 'error') h = '<span class="du-txt"><b>Couldn\u2019t download ' + v + '.</b><small>' + escT(u.error || '') + '</small></span><button type="button" class="go" data-u="download">Try again</button>';
           else h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' of the app is out.</b><small>This laptop has ' + escT(u.current || info0.version || '') + '. Your activation, designs and photos stay.</small></span>' + news + (u.os === 'mac' ? '<button type="button" class="go" data-u="download">Download</button>' : '');
@@ -101670,9 +101676,164 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             if (activeSid && queue.length) scheduleFlush(250);
           });
       }
-      function pbDiag(tag, msg, data, urgent) {
-        if (!activeSid) return;
+      // ---- Always-on black box: the last ~90 steps, kept on this device (survives a crash/restart), never photos ----
+      // Feeds "Send diagnostics log". Tiny entries; written to storage right away for print/error/memory steps.
+      var BOX_KEY = 'pb_blackbox', BOX_MAX = 90;
+      var box = [], boxOpen = '', boxOpenAt = 0, boxTimer = 0, boxLastMsg = '';
+      var BOX_SKIP = { HB: 1, LAG: 1 };
+      function boxCompact(data) {
+        if (!data || typeof data !== 'object') return undefined;
+        var out = {}, n = 0;
+        for (var k in data) {
+          if (!Object.prototype.hasOwnProperty.call(data, k) || n >= 9) continue;
+          var v = data[k], t = typeof v;
+          if (t === 'number') out[k] = Math.round(v * 100) / 100;
+          else if (t === 'boolean') out[k] = v;
+          else if (t === 'string') out[k] = v.length > 48 ? v.slice(0, 48) + '…' : v;
+          else continue;
+          n++;
+        }
+        return n ? out : undefined;
+      }
+      function boxSave() {
+        boxTimer = 0;
+        try { localStorage.setItem(BOX_KEY, JSON.stringify({ e: box, open: boxOpen, openAt: boxOpenAt })); } catch (e) { }
+      }
+      function boxLoad() {
+        try {
+          var o = JSON.parse(localStorage.getItem(BOX_KEY) || 'null');
+          if (o && Array.isArray(o.e)) { box = o.e.slice(-BOX_MAX); boxOpen = String(o.open || ''); boxOpenAt = Number(o.openAt) || 0; }
+        } catch (e) { box = []; boxOpen = ''; }
+      }
+      function boxAdd(tag, msg, data, now) {
+        try {
+          tag = String(tag || 'STEP').toUpperCase();
+          if (BOX_SKIP[tag]) return;
+          msg = String(msg || '').slice(0, 150);
+          var d = boxCompact(data);
+          var st = data && data.state;
+          if (tag === 'PRINT' && st === 'start') { var cs = scanCanvases(); d = d || {}; d.canvases = cs.canvases; d.canvasMp = cs.canvasMp; }
+          // The same line twice in a row (a tab flicker, an error firing in a loop) is not worth a storage write.
+          if ((tag === 'ERR' || (tag === 'STEP' && msg.indexOf('Visibility') === 0)) && boxLastMsg === tag + msg) return;
+          boxLastMsg = tag + msg;
+          var ev = { t: now || Date.now(), g: tag, m: msg };
+          if (d) ev.d = d;
+          box.push(ev);
+          if (box.length > BOX_MAX) box = box.slice(-BOX_MAX);
+          // Only print steps count as "running": they always get an end/done/error. Other steps (photo capture, start of
+          // a session) can end without a closing line, so tracking them would blame normal reloads for a restart.
+          if (tag === 'PRINT' || tag === 'RESTART') {
+            if (st === 'start') { boxOpen = tag + ': ' + msg; boxOpenAt = ev.t; }
+            else if (st === 'end' || st === 'done' || st === 'error') { boxOpen = ''; boxOpenAt = 0; }
+          } else if (tag === 'ERR' && st === 'error') { boxOpen = ''; boxOpenAt = 0; }
+          if (tag === 'PRINT' || tag === 'ERR' || tag === 'MEM' || tag === 'RESTART' || tag === 'BOOT') {
+            if (boxTimer) { clearTimeout(boxTimer); boxTimer = 0; }
+            boxSave();
+          } else if (!boxTimer) boxTimer = setTimeout(boxSave, 600);
+        } catch (e) { }
+      }
+      function boxInit() {
+        boxLoad();
         var now = Date.now();
+        // The page ended while a step was still running (iPad low-memory restart, crash, app killed): say so first.
+        if (boxOpen && boxOpenAt && now - boxOpenAt < 12 * 3600000) {
+          boxAdd('RESTART', 'Page restarted while this was running: ' + boxOpen + ' (' + Math.round((now - boxOpenAt) / 1000) + 's before)', { state: 'end' }, now);
+        }
+        boxOpen = ''; boxOpenAt = 0;
+        var dv = deviceSnapshot();
+        boxAdd('BOOT', 'Booth page started (' + dv.uaShort + (dv.iosLowRam ? ', low-RAM iPad' : '') + ')', { screen: dv.screen, printer: dv.printer }, now);
+        window.addEventListener('error', function (e) { pbDiag('ERR', 'Error: ' + (e.message || 'unknown'), { line: e.lineno || 0 }, true); });
+        window.addEventListener('unhandledrejection', function (e) { pbDiag('ERR', 'Rejection: ' + ((e.reason && e.reason.message) || String(e.reason || '')), null, true); });
+        window.addEventListener('pb-memory-pressure', function () { pbDiag('MEM', 'iOS memory pressure warning', scanCanvases(), true); });
+        document.addEventListener('visibilitychange', function () {
+          if (activeSid) lastTick = performance.now();
+          pbDiag('STEP', 'Visibility: ' + document.visibilityState, null, false);
+          if (!activeSid) { if (document.visibilityState === 'hidden') boxSave(); return; }
+          if (document.visibilityState === 'hidden') flush(true);
+          else scheduleFlush(150);
+        });
+        window.addEventListener('pagehide', function () {
+          pbDiag('STEP', 'Page hide', { inFlight: inFlight }, false);
+          boxSave();
+          if (activeSid) flush(true);
+        });
+      }
+      function boxReport(note) {
+        var pb = window.__PB || {};
+        var cs = scanCanvases();
+        return {
+          v: 1,
+          sentAt: Date.now(),
+          label: String(pb.label || '').slice(0, 80),
+          type: String(pb.type || '').slice(0, 20),
+          online: !(window.__pbIosOnline === false || navigator.onLine === false),
+          note: String(note || '').slice(0, 300),
+          sid: activeSid || '',
+          device: deviceSnapshot(),
+          mem: { canvases: cs.canvases, canvasMp: cs.canvasMp },
+          open: boxOpen,
+          crumbs: box.slice(-BOX_MAX)
+        };
+      }
+      function boxText() {
+        var r = boxReport('');
+        var fmt = function (t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2); };
+        var lines = ['photobooth4u diagnostics · ' + new Date(r.sentAt).toString().slice(0, 33), r.device.uaShort + ' · app ' + (r.device.appVer || '?') + ' · ' + r.device.screen + ' · printer: ' + r.device.printer + ' · size: ' + (r.device.printSize || '-'), 'label: ' + (r.label || '-') + ' · canvases: ' + r.mem.canvases + ' (' + r.mem.canvasMp + ' MP)', ''];
+        for (var i = 0; i < r.crumbs.length; i++) {
+          var c = r.crumbs[i];
+          lines.push(fmt(c.t) + ' ' + c.g + ' ' + c.m + (c.d ? ' ' + JSON.stringify(c.d) : ''));
+        }
+        return lines.join('\n');
+      }
+      var MAIL_API = (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:')
+        ? 'https://photobooth4u.netlify.app/api/diagmail'
+        : '/api/diagmail';
+      function mailStatus(t) { var s = document.getElementById('diagMailStatus'); if (s) s.textContent = t; }
+      function sendDiagLog() {
+        var btn = document.getElementById('diagMailSend');
+        if (window.__pbIosOnline === false || navigator.onLine === false) {
+          mailStatus('No internet right now. Connect to Wi-Fi and tap Send again (the log stays on this device), or tap Copy log and paste it into a message.');
+          return;
+        }
+        if (btn) btn.disabled = true;
+        mailStatus('Sending…');
+        boxAdd('STEP', 'Diagnostics log sent by user', null, Date.now());
+        var ctl = (typeof AbortController === 'function') ? new AbortController() : null;
+        var to = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) { } }, 25000);
+        fetch(MAIL_API, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify(boxReport('')), signal: ctl ? ctl.signal : undefined })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && j && j.ok, j: j, status: r.status }; }); })
+          .then(function (x) {
+            if (x.ok) mailStatus('Sent to support. Thank you! Please message us that you sent it.');
+            else if (x.status === 429) mailStatus('Already sent a few times just now. Please wait a few minutes, or tap Copy log.');
+            else mailStatus('Could not send (' + ((x.j && x.j.error) || ('error ' + x.status)) + '). Try again, or tap Copy log.');
+          })
+          .catch(function () { mailStatus('Could not reach the server. Check the internet and try again, or tap Copy log.'); })
+          .then(function () { clearTimeout(to); if (btn) btn.disabled = false; });
+      }
+      function copyDiagLog() {
+        var txt = boxText();
+        var done = function () { mailStatus('Log copied. Paste it into a message to support.'); };
+        var fallback = function () {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+            document.body.appendChild(ta); ta.select();
+            var ok = document.execCommand && document.execCommand('copy');
+            document.body.removeChild(ta);
+            if (ok) done(); else mailStatus('Could not copy on this device. Tap Send diagnostics log when online.');
+          } catch (e) { mailStatus('Could not copy on this device. Tap Send diagnostics log when online.'); }
+        };
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
+          else fallback();
+        } catch (e) { fallback(); }
+      }
+      window.pbSendDiagLog = sendDiagLog;
+
+      function pbDiag(tag, msg, data, urgent) {
+        var now = Date.now();
+        boxAdd(tag, msg, data, now);
+        if (!activeSid) return;
         var dt = Math.max(0, now - lastEvAt);
         lastEvAt = now;
         var ev = { t: now, dt: dt, tag: String(tag || 'STEP').toUpperCase(), msg: String(msg || '') };
@@ -101692,14 +101853,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       window.pbDiag = pbDiag;
 
-      function wrapBridgesOnce() {
-        if (wrappedBridges) return;
-        wrappedBridges = true;
-        function wrapFn(obj, name, tag, isAsync, urgent) {
+      // `always`: also log into the on-device black box when no live trace is running (print calls only).
+      function wrapFn(obj, name, tag, isAsync, urgent, always) {
           if (!obj || typeof obj[name] !== 'function' || obj[name]._pbDiagWrapped) return;
           var orig = obj[name];
           var fn = function () {
-            if (!activeSid) return orig.apply(this, arguments);
+            if (!activeSid && !always) return orig.apply(this, arguments);
             var t0 = performance.now();
             var argBytes = 0;
             try { for (var i = 0; i < arguments.length; i++) argBytes += (typeof arguments[i] === 'string' ? arguments[i].length : 0); } catch (e) { }
@@ -101724,7 +101883,23 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           };
           fn._pbDiagWrapped = true;
           obj[name] = fn;
-        }
+      }
+      // Always on (cheap): the calls that hand a sheet to the printer, so the black box shows how far a print got.
+      // iPad/iPhone app only for now (that is where the "app jumps back when printing" report came from); other platforms still log the booth-side print steps.
+      function wrapPrintBridgesLite() {
+        try {
+          if (!(window.__PB && window.__PB.ios)) return;
+          if (window.__PBPrint) wrapFn(window.__PBPrint, 'print', 'PRINT', false, true, true);
+          if (window.__PBNet) {
+            wrapFn(window.__PBNet, 'printIpp', 'PRINT', false, true, true);
+            wrapFn(window.__PBNet, 'printEscpr', 'PRINT', false, true, true);
+            wrapFn(window.__PBNet, 'printRawTcp', 'PRINT', false, true, true);
+          }
+        } catch (e) { }
+      }
+      function wrapBridgesOnce() {
+        if (wrappedBridges) return;
+        wrappedBridges = true;
         if (window.__PBLocal) {
           wrapFn(window.__PBLocal, 'driveAsync', 'SAVE', true, true);
           wrapFn(window.__PBLocal, 'drive', 'SAVE', false, true);
@@ -101855,21 +102030,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             flush(false);
           }, 3000);
 
-          window.addEventListener('error', function (e) { if (activeSid) pbDiag('ERR', 'Error: ' + (e.message || 'unknown'), { line: e.lineno || 0 }, true); });
-          window.addEventListener('unhandledrejection', function (e) { if (activeSid) pbDiag('ERR', 'Rejection: ' + ((e.reason && e.reason.message) || String(e.reason || '')), null, true); });
-          window.addEventListener('pb-memory-pressure', function () { if (activeSid) pbDiag('MEM', 'iOS memory pressure warning', scanCanvases(), true); });
-          document.addEventListener('visibilitychange', function () {
-            if (!activeSid) return;
-            lastTick = performance.now();
-            pbDiag('STEP', 'Visibility: ' + document.visibilityState, null, false);
-            if (document.visibilityState === 'hidden') flush(true);
-            else scheduleFlush(150);
-          });
-          window.addEventListener('pagehide', function () {
-            if (!activeSid) return;
-            pbDiag('STEP', 'Page hide', { inFlight: inFlight }, false);
-            flush(true);
-          });
+          // error / unhandledrejection / pb-memory-pressure / visibilitychange / pagehide listeners live in boxInit()
+          // (always on, they feed both the black box and this trace).
         }
         updateUi('Live trace active · code ' + activeSid + ' · open photobooth4u.netlify.app/ipad-debug/?view=' + activeSid);
         pbDiag('BOOT', 'Booth live hang trace started', deviceSnapshot(), true);
@@ -101903,6 +102065,16 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       if (bStart) bStart.addEventListener('click', function () { startTrace(genSid()); });
       if (bStop) bStop.addEventListener('click', stopTrace);
       if (bMark) bMark.addEventListener('click', function () { pbDiag('MARK', 'User tapped Mark lag here', scanCanvases(), true); });
+
+      var bMail = document.getElementById('diagMailSend');
+      var bCopy = document.getElementById('diagMailCopy');
+      if (bMail) bMail.addEventListener('click', sendDiagLog);
+      if (bCopy) bCopy.addEventListener('click', copyDiagLog);
+
+      boxInit();
+      wrapPrintBridgesLite();
+      setTimeout(wrapPrintBridgesLite, 2000);      // bridges injected a moment after the page starts
+      setTimeout(wrapPrintBridgesLite, 8000);
 
       var initSid = readSavedSid();
       if (initSid) startTrace(initSid);

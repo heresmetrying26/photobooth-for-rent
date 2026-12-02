@@ -1692,6 +1692,16 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     // MARK: - AirPrint Bridge (UIPrintInteractionController)
 
+    /// Writes one line into the booth's on-device diagnostics log ("Send diagnostics log" in Setup).
+    /// `state` "start" marks a step as running (so a restart during it is reported); "done"/"error" close it.
+    private func pbNote(_ msg: String, state: String? = nil) {
+        let dataJs = state.map { "{state:'\($0)'}" } ?? "null"
+        let js = "try{window.pbDiag&&window.pbDiag('PRINT','iPad: '+\(jsStringLiteral(msg)),\(dataJs),true);}catch(e){}"
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript(js, completionHandler: nil)
+        }
+    }
+
     private func handleNativePrint(payloadJson: String) -> String {
         guard UIPrintInteractionController.isPrintingAvailable else {
             return "{\"ok\":false,\"error\":\"AirPrint is not available on this iPad.\"}"
@@ -1738,7 +1748,11 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                   let arr = (try? JSONSerialization.jsonObject(with: pagesData, options: [])) as? [String] else { return }
             pagesArr = arr
         }
-        guard !pagesArr.isEmpty else { return }
+        guard !pagesArr.isEmpty else {
+            pbNote("AirPrint: no pages received from the booth", state: "error")
+            return
+        }
+        pbNote("AirPrint: building PDF (\(pagesArr.count) page(s), low-RAM=\(lowRam))", state: "start")
 
         let tmpDir = FileManager.default.temporaryDirectory
         if let items = try? FileManager.default.contentsOfDirectory(at: tmpDir, includingPropertiesForKeys: [.contentModificationDateKey], options: []) {
@@ -1814,13 +1828,17 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             }
         } catch {
             try? FileManager.default.removeItem(at: pdfUrl)
+            pbNote("AirPrint: could not build the PDF (\(error.localizedDescription))", state: "error")
             return
         }
 
         guard drawnCount > 0 else {
             try? FileManager.default.removeItem(at: pdfUrl)
+            pbNote("AirPrint: no page could be drawn", state: "error")
             return
         }
+        let pdfKb = ((try? FileManager.default.attributesOfItem(atPath: pdfUrl.path)[.size] as? NSNumber)?.intValue ?? 0) / 1024
+        pbNote("AirPrint: PDF ready (\(drawnCount) page(s), \(pdfKb) KB), opening printer", state: "end")
 
         DispatchQueue.main.async { [weak self] in
             guard let self = self else {
@@ -1855,6 +1873,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         }
         airPrintPageSize = CGSize(width: next.ptW, height: next.ptH)
         controller.delegate = self
+        let hasSavedPrinter = !(UserDefaults.standard.string(forKey: airprintUrlKey) ?? "").isEmpty
+        pbNote("AirPrint: sending to printer (saved printer: \(hasSavedPrinter ? "yes" : "no, the iPad print sheet will open"))", state: "start")
 
         var finished = false
         var timeoutItem: DispatchWorkItem?
@@ -1868,11 +1888,15 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 controller.delegate = nil
                 try? FileManager.default.removeItem(at: next.pdfUrl)
                 guard let self = self else { return }
+                self.pbNote("AirPrint: job closed", state: "done")
                 self.airPrintBusy = false
                 self.drainAirPrintQueue()
             }
         }
-        let guardWork = DispatchWorkItem { finishJob() }
+        let guardWork = DispatchWorkItem { [weak self] in
+            self?.pbNote("AirPrint: no answer from the printer after 60 s, giving up on this sheet")
+            finishJob()
+        }
         timeoutItem = guardWork
         DispatchQueue.main.asyncAfter(deadline: .now() + 60.0, execute: guardWork)
 
@@ -1890,6 +1914,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     guard let self = self, !finished else { return }
                     if available {
                         controller.print(to: targetPrinter) { [weak self] _, completed, err in
+                            self?.pbNote("AirPrint: saved printer answered (printed=\(completed)" + (err.map { ", error: \($0.localizedDescription)" } ?? "") + ")")
                             if !completed && err != nil {
                                 DispatchQueue.main.async {
                                     guard let self = self, !finished else { return }
@@ -1900,6 +1925,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                             }
                         }
                     } else {
+                        self.pbNote("AirPrint: saved printer not reachable (off, asleep or on another Wi-Fi), opening the print sheet instead")
                         self.presentPrintController(controller, onPresented: cancelGuardOnInteractiveShow, completion: finishJob)
                     }
                 }
@@ -1940,6 +1966,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     private func presentPrintController(_ controller: UIPrintInteractionController, attempt: Int = 0, onPresented: (() -> Void)? = nil, completion: (() -> Void)? = nil) {
         guard view.window != nil else {
+            pbNote("AirPrint: print sheet not shown, the booth screen is not on top", state: "error")
             completion?()
             return
         }
@@ -1949,11 +1976,13 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     self?.presentPrintController(controller, attempt: attempt + 1, onPresented: onPresented, completion: completion)
                 }
             } else {
+                pbNote("AirPrint: print sheet not shown, another screen kept blocking it", state: "error")
                 completion?()
             }
             return
         }
-        let doneHandler: UIPrintInteractionController.CompletionHandler = { _, _, _ in
+        let doneHandler: UIPrintInteractionController.CompletionHandler = { [weak self] _, completed, err in
+            self?.pbNote("AirPrint: print sheet closed (printed=\(completed)" + (err.map { ", error: \($0.localizedDescription)" } ?? "") + ")")
             completion?()
         }
         let shown: Bool
@@ -1963,6 +1992,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             let anchor = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 80, width: 1, height: 1)
             shown = controller.present(from: anchor, in: view, animated: true, completionHandler: doneHandler)
         }
+        pbNote(shown ? "AirPrint: print sheet is on screen" : "AirPrint: iPad refused to show the print sheet", state: shown ? nil : "error")
         if shown {
             onPresented?()
         } else {

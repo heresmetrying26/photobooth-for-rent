@@ -1010,6 +1010,72 @@ await testAsync('handleNativeCamEvent auto-switches to hot-plugged DJI Osmo Pock
   await sb.get('handleNativeCamEvent')({ type: 'connected', id: 'dji-2', label: 'Osmo Pocket 3 #2', isExternal: true });
   assert.equal(opened.length, 2, 'did not switch cameras mid-capture');
 });
+await testAsync('Android: plugging the camera back in connects at once (no waiting for the retry timer), tells the operator to tap OK, and leaves other cases alone', async () => {
+  // The Sony A6400 showed "Check the connected device" after a replug: the tablet never opened a session again. Android forgets
+  // the USB OK when the cable is pulled, so the booth must reconnect when 'pb-usb-attached' arrives and say that OK is needed.
+  const make = (over) => {
+    const sb = makeSandbox();
+    const o = { opened: [], toasts: [], lost: 0, enums: 0, initResult: true };
+    Object.assign(sb, {
+      wait: async () => { }, DESK_STANDALONE: false, state: 'ready', streamActive: false, camInitInFlight: false,
+      USB_CAM_ID: 'usb-remote', currentDeviceId: 'usb-remote', reconnectTimer: 123, usbAttachBusy: false,
+      usbCam: { viaHelper: true, name: 'Sony A6400', camera: null, helperName: 'ILCE-6400', initing: false },
+      cameraSelect: { value: 'usb-remote', selectedIndex: 0, options: [{ value: 'usb-remote' }] },
+      savedCamera: () => ({ id: 'usb-remote' }),
+      camHelperProbe: async () => true,
+      enumerateCameras: async () => { o.enums++; },
+      initCamera: async (id) => { o.opened.push(id); if (o.initResult) { sb.streamActive = true; sb.reconnectTimer = null; } return o.initResult; },
+      cameraLost: () => { o.lost++; },
+      showToast: (m) => o.toasts.push(m),
+    }, over || {});
+    vm.runInContext(pageFunction('handleUsbCamAttached'), sb);
+    return { sb, o, run: () => sb.get('handleUsbCamAttached')() };
+  };
+
+  // 1. The camera was lost and the booth is in its retry loop: the replug connects right away and the loop timer is dropped.
+  let t = make();
+  await t.run();
+  assert.deepEqual(t.o.opened, ['usb-remote'], 'connected on replug');
+  assert.equal(t.sb.reconnectTimer, null, 'retry timer cleared');
+  assert(t.o.toasts.some(m => /tap OK/i.test(m)), 'told the operator to tap OK on the Android popup');
+  assert(t.o.toasts.some(m => /connected/i.test(m)), 'said it connected');
+  assert.equal(t.sb.usbAttachBusy, false, 'ready for the next plug-in');
+
+  // 2. The camera is not ready yet (still starting up): the retry loop must carry on, not die.
+  t = make(); t.o.initResult = false;
+  await t.run();
+  assert.equal(t.o.lost, 1, 'retry loop re-armed after a failed attempt');
+  assert(!t.o.toasts.some(m => /connected/i.test(m)), 'no false "connected"');
+
+  // 3. Already running: a second plug-in event (a printer, say) does nothing.
+  t = make({ streamActive: true, usbCam: { viaHelper: true, name: 'Sony A6400', camera: { info: {} }, helperName: '', initing: false } });
+  await t.run();
+  assert.equal(t.o.opened.length, 0); assert.equal(t.o.toasts.length, 0);
+
+  // 4. Not a camera (the helper lists none): nothing happens.
+  t = make({ camHelperProbe: async () => false });
+  await t.run();
+  assert.equal(t.o.opened.length, 0); assert.equal(t.o.toasts.length, 0);
+
+  // 5. The operator picked a normal webcam: a plugged-in DSLR must not take over.
+  t = make({ reconnectTimer: null, currentDeviceId: 'webcam-1', streamActive: true, cameraSelect: { value: 'webcam-1', selectedIndex: 0, options: [{ value: 'webcam-1' }, { value: 'usb-remote' }] }, savedCamera: () => ({ id: 'webcam-1' }) });
+  await t.run();
+  assert.equal(t.o.opened.length, 0, 'kept the operator\'s camera');
+
+  // 6. A connection attempt is already running (it may be waiting for the Android OK): remind, but do not start a second one.
+  t = make({ camInitInFlight: true });
+  await t.run();
+  assert.equal(t.o.opened.length, 0, 'no second attempt');
+  assert(t.o.toasts.some(m => /tap OK/i.test(m)), 'still reminded to tap OK');
+
+  // 7. Never in the middle of photos.
+  t = make({ state: 'capturing' });
+  await t.run();
+  assert.equal(t.o.opened.length, 0); assert.equal(t.o.toasts.length, 0);
+
+  // 8. The "Reconnecting" text on the tablet app also tells the operator about the Android popup.
+  assert(/If Android asks to allow access to the camera, tap OK/.test(page), 'reconnecting text mentions the Android OK');
+});
 test('iOS NativeCameraBridge & ViewController include retained external UVC discovery, hot-plug events, format picker, orientation & mirror guards', () => {
   const bridgeSwift = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'NativeCameraBridge.swift'), 'utf8');
   const vcSwift = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'ViewController.swift'), 'utf8');

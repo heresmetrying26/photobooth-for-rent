@@ -131,6 +131,10 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     @JavascriptInterface
     fun supportsL3210HiRes(): Boolean = true
 
+    /** Advertises that this APK includes the calibrated Epson L382 rich glossy (zero-K CMY) LUTs for L3210 printing. */
+    @JavascriptInterface
+    fun supportsL3210L382(): Boolean = true
+
     fun shutdown() {
         stopDiscovery()
         holdMulticast(false)
@@ -2124,7 +2128,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             mediaCode = mediaCode,
             borderless = effectiveBl,
             mono = mono,
-            adj = adj
+            adj = adj,
+            l382Color = mediaStr == "photol382"
         )
     }
 
@@ -2149,7 +2154,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
             "plain" -> EscprJob.MEDIA_PLAIN
             "matte" -> EscprJob.MEDIA_MATTE
             "photosg" -> EscprJob.MEDIA_SEMI_GLOSS
-            "photopg" -> EscprJob.MEDIA_PREMIUM_GLOSSY
+            "photopg", "photol382" -> EscprJob.MEDIA_PREMIUM_GLOSSY
             "photo" -> EscprJob.MEDIA_EPSON_GLOSSY
             else -> if (effectiveBl || photoMedia) EscprJob.MEDIA_EPSON_GLOSSY else EscprJob.MEDIA_PLAIN
         }
@@ -2350,7 +2355,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 if (l8050Cfg != null) {
                     Log.i(TAG, "printEpsonL L8050 cfg: dpi=${l8050Cfg.dpi} bl=${l8050Cfg.borderless} rhv2=${l8050Cfg.rhv2} media=0x%02x q=${l8050Cfg.qualityCode} copies=$copies".format(l8050Cfg.mediaCode))
                 } else if (l3210Cfg != null) {
-                    Log.i(TAG, "printEpsonL L3210 raster cfg: dpiH=${l3210Cfg.dpiH} bl=${l3210Cfg.borderless} media=0x%02x mono=${l3210Cfg.mono} copies=$copies".format(l3210Cfg.mediaCode))
+                    Log.i(TAG, "printEpsonL L3210 raster cfg: dpiH=${l3210Cfg.dpiH} bl=${l3210Cfg.borderless} media=0x%02x mono=${l3210Cfg.mono} l382=${l3210Cfg.l382Color} copies=$copies".format(l3210Cfg.mediaCode))
                 } else if (escprCfg != null) {
                     Log.i(TAG, "printEpsonL $model 360 cfg: bl=${escprCfg.borderless} media=0x%02x q=${escprCfg.qualityCode} copies=$copies".format(escprCfg.mediaCode))
                 }
@@ -2359,7 +2364,7 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 val arr = JSONArray(pagesJson)
                 val jobTag = "$model ${Math.round(widthMm)}x${Math.round(heightMm)}mm" + (
                     l8050Cfg?.let { " dpi=${it.dpi} bl=${it.borderless} rhv2=${it.rhv2} q=${it.qualityCode} media=0x" + Integer.toHexString(it.mediaCode) }
-                        ?: l3210Cfg?.let { " dpiH=${it.dpiH} bl=${it.borderless} mono=${it.mono} media=0x" + Integer.toHexString(it.mediaCode) }
+                        ?: l3210Cfg?.let { " dpiH=${it.dpiH} bl=${it.borderless} mono=${it.mono}" + (if (it.l382Color) " l382=true" else "") + " media=0x" + Integer.toHexString(it.mediaCode) }
                         ?: escprCfg?.let { " dpi=${it.dpi} bl=${it.borderless} q=${it.qualityCode} media=0x" + Integer.toHexString(it.mediaCode) }
                         ?: ""
                 )

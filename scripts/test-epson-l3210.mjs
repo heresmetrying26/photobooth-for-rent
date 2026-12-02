@@ -113,6 +113,23 @@ test('Android Kotlin: EpsonL3210RasterJob geometry, LUTs, nozzle alignment, NetP
   assert.ok(/fun lutFor\(use1440: Boolean, mediaCode: Int\)[\s\S]{0,200}mediaCode == MEDIA_MATTE/.test(jobKt), 'matte tables are chosen by the paper code');
   assert.ok(/val lut = lutFor\(use1440, cfg\.mediaCode\)/.test(jobKt), 'the job uses lutFor, not the glossy table directly');
 
+  // 1b2. Epson L382 Glossy (e_wf1rre.inf PhotographicHighGloss MI 0x0b) tables: strictly K=0 across all 729 entries, richer CMY, pure 0 white
+  for (const [label, expBlack] of [['LUT720_L382_B64', [117, 131, 103, 0]], ['LUT1440_L382_B64', [87, 106, 75, 0]]]) {
+    const m = jobKt.match(new RegExp(label + '\\s*=\\s*[\\r\\n\\s]*"([A-Za-z0-9+/=]+)"'));
+    assert.ok(m, label + ' present');
+    const buf = Buffer.from(m[1], 'base64');
+    assert.equal(buf.length, 729 * 4, label + ' decodes to exact 729*4 bytes');
+    assert.deepEqual([...buf.subarray(728 * 4, 729 * 4)], [0, 0, 0, 0], label + ' white corner is pure 0 ink');
+    assert.deepEqual([...buf.subarray(0, 4)], expBlack, label + ' black corner matches EPSON L382 Series driver');
+    let maxK = 0;
+    for (let i = 0; i < 729; i++) if (buf[i * 4 + 3] > maxK) maxK = buf[i * 4 + 3];
+    assert.equal(maxK, 0, label + ' uses strictly zero K ink on all 729 nodes');
+  }
+  assert.ok(/"photol382" -> MEDIA_ULTRA_GLOSSY/.test(jobKt), 'photol382 sends MI 0x0b');
+  assert.ok(/@JavascriptInterface\s+fun supportsL3210L382\(\): Boolean = true/.test(bridgeKt), 'supportsL3210L382 exposed');
+  assert.ok(/l382Color = mediaStr == "photol382"/.test(bridgeKt), 'l3210RasterConfig wires photol382 -> l382Color');
+  assert.ok(/"photopg", "photol382" -> EscprJob\.MEDIA_PREMIUM_GLOSSY/.test(bridgeKt), '360 dpi fallback maps photol382 to Premium Glossy');
+
   // 1c. The paper bytes the app sends and how the paper options are mapped are unchanged (Glossy 0x34, Semigloss 0x0c, "photopg" 0x0b,
   // Matte 0x05, Plain 0x00), and NetPrintBridge's L3210 config still hands quality / paper straight through.
   for (const [name, code] of [['PLAIN', '0x00'], ['MATTE', '0x05'], ['ULTRA_GLOSSY', '0x0b'], ['SEMI_GLOSS', '0x0c'], ['GLOSSY', '0x34']]) {
@@ -173,7 +190,9 @@ test('Web UI: real L3210 PID 4488 (0x1188), saved-printer auto-upgrade via wifiR
   const mkEl = (id) => ({
     id,
     style: { display: '' },
-    textContent: '',
+    _tc: '',
+    get textContent() { return this._tc; },
+    set textContent(v) { this._tc = String(v); if (v === '') this.children = []; },
     value: '',
     dataset: {},
     children: [],
@@ -229,9 +248,15 @@ test('Web UI: real L3210 PID 4488 (0x1188), saved-printer auto-upgrade via wifiR
   assert.equal(els.wifiOptQuality.style.display, '', 'Quality dropdown shown');
   assert.deepEqual(els.wifiOptQuality.children.map(o => o.value), ['high720', 'rbest', 'normal', 'draft'], 'all 4 L3210 quality choices listed');
   assert.equal(els.wifiOptMedia.style.display, '', 'Paper type dropdown shown');
-  assert.deepEqual(els.wifiOptMedia.children.map(o => o.value), ['photo', 'photopg', 'photosg', 'matte', 'plain'], 'all 5 L3210 paper types listed');
+  assert.deepEqual(els.wifiOptMedia.children.map(o => o.value), ['photo', 'photopg', 'photosg', 'matte', 'plain'], 'without supportsL3210L382, lists 5 base L3210 paper types');
   assert.equal(els.wifiOptMatteHigh.style.display, '', 'Matte + Best one-tap button shown');
   assert.equal(els.wifiOptMatteHigh.dataset.q, 'rbest', 'Matte + Best picks 1440x720 Best');
+
+  // 3b) When APK advertises supportsL3210L382() === true, exposes "Photo paper (glossy · L382 rich colour)"
+  fakeWin.__PBNet.supportsL3210L382 = () => true;
+  api.wifiOptsUI();
+  assert.deepEqual(els.wifiOptMedia.children.map(o => o.value), ['photo', 'photol382', 'photopg', 'photosg', 'matte', 'plain'], 'with supportsL3210L382, exposes L382 rich glossy option');
+  delete fakeWin.__PBNet.supportsL3210L382;
 
   // 4) Replugged at a new USB bus path after rename ("Epson L3210 Series (USB)" -> "Epson L3210 (USB)") without vid/pid
   const staleNoPid = { ip: 'usb:/dev/bus/usb/001/002', name: 'Epson L3210 Series (USB)', usb: true, escpr: true, epsonL: false, vid: 0, pid: 0 };

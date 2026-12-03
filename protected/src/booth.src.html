@@ -1148,6 +1148,12 @@
       color: #fff;
     }
 
+    #copiesSheet #copiesSheetGo {
+      background: var(--print-btn-bg, var(--blue-deep));
+      border: var(--print-btn-border, 1px solid transparent);
+      color: var(--print-btn-ink, #fff);
+    }
+
     .ask-card {
       width: min(440px, 100%) !important;
       text-align: left !important;
@@ -18008,11 +18014,13 @@
       line-height: 1.48;
     }
 
-    #brandSection .chip-row {
+    #brandSection .chip-row,
+    #afterSection .chip-row {
       gap: 8px;
     }
 
-    #brandSection .chip {
+    #brandSection .chip,
+    #afterSection .chip {
       min-height: 40px;
       padding: 8px 10px;
       font-size: 13px;
@@ -18030,7 +18038,9 @@
     }
 
     #brandSection .chip > i,
-    #brandSection .chip > span {
+    #brandSection .chip > span,
+    #afterSection .chip > i,
+    #afterSection .chip > span {
       flex: 0 0 auto;
       flex-shrink: 0;
     }
@@ -18066,7 +18076,9 @@
       grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
     }
 
-    #welcomeBtnColorChips {
+    #welcomeBtnColorChips,
+    #printBtnColorChips {
+      display: grid;
       grid-template-columns: repeat(auto-fit, minmax(106px, 1fr));
     }
 
@@ -18074,13 +18086,15 @@
     #welcomeCardFontColorChips .chip,
     #welcomeDecoStyleChips .chip,
     #welcomePaletteChips .chip,
-    #welcomeBtnColorChips .chip {
+    #welcomeBtnColorChips .chip,
+    #printBtnColorChips .chip {
       justify-content: flex-start;
       text-align: left;
       padding: 8px 11px;
     }
 
-    #brandSection .w-color-custom {
+    #brandSection .w-color-custom,
+    #afterSection .w-color-custom {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -18090,7 +18104,9 @@
       border-top: 1px solid var(--line);
     }
 
-    #brandSection .w-color-custom input[type="color"] {
+    #brandSection .w-color-custom input[type="color"],
+    #afterSection .w-color-custom input[type="color"],
+    .pp-color-row input[type="color"] {
       width: 40px;
       height: 30px;
       padding: 2px;
@@ -18099,6 +18115,42 @@
       cursor: pointer;
       background: #fff;
       flex: 0 0 auto;
+    }
+
+    .w-color-custom-ctl {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .w-color-hex {
+      font: 700 12px/1 'Manrope', sans-serif;
+      color: var(--ink-dim);
+      letter-spacing: .04em;
+    }
+
+    .pp-color-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 6px 0 4px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: var(--panel-2, #f7f4ee);
+      border: 1px solid var(--line);
+      font: 700 13px/1.3 'Manrope', sans-serif;
+    }
+
+    .pp-color-reset {
+      min-height: 28px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      font: 700 11.5px/1 'Manrope', sans-serif;
+      cursor: pointer;
     }
 
     #brandSection .w-media-upload-grid {
@@ -20359,10 +20411,10 @@
       align-items: center;
       gap: 8px;
       padding: 0 18px;
-      background: var(--brand);
-      color: #fff;
-      border: 0;
-      box-shadow: 0 10px 24px rgba(201, 61, 39, .3);
+      background: var(--print-btn-bg, var(--brand));
+      color: var(--print-btn-ink, #fff);
+      border: var(--print-btn-border, 0 solid transparent);
+      box-shadow: var(--print-btn-shadow, 0 10px 24px rgba(201, 61, 39, .3));
       transform: none;
     }
 
@@ -22736,7 +22788,10 @@
 
     #qrSection #printQuickBtn {
       border-radius: 999px !important;
-      box-shadow: 0 6px 20px rgba(201, 61, 39, .35) !important;
+      background: var(--print-btn-bg, var(--brand)) !important;
+      color: var(--print-btn-ink, #fff) !important;
+      border: var(--print-btn-border, 0 solid transparent) !important;
+      box-shadow: var(--print-btn-shadow, 0 6px 20px rgba(201, 61, 39, .35)) !important;
     }
 
     body.stage-full .cd-shot {
@@ -24081,9 +24136,10 @@
 
     body.in-session.result-themed #qrSection #printQuickBtn,
     #qrPopOv.res-themed #qrSection #printQuickBtn {
-      background: var(--res-btn-bg, var(--brand)) !important;
-      color: var(--res-btn-ink, #ffffff) !important;
-      box-shadow: var(--res-btn-shadow, 0 10px 24px rgba(201, 61, 39, .30)) !important;
+      background: var(--print-btn-bg, var(--res-btn-bg, var(--brand))) !important;
+      color: var(--print-btn-ink, var(--res-btn-ink, #ffffff)) !important;
+      border: var(--print-btn-border, 0 solid transparent) !important;
+      box-shadow: var(--print-btn-shadow, var(--res-btn-shadow, 0 10px 24px rgba(201, 61, 39, .30))) !important;
     }
 
     body.in-session.result-themed #qrSection .result-done,
@@ -26680,6 +26736,14 @@
               </div>
               <label class="switch-row"><span>Print button for guests</span><input type="checkbox"
                   id="ppGuestBtn"></label>
+              <div class="pp-color-row" id="ppPrintBtnColorRow">
+                <span>Print button colour</span>
+                <span class="w-color-custom-ctl">
+                  <span class="w-color-hex" id="ppPrintBtnColorVal">Auto</span>
+                  <input type="color" id="ppPrintBtnColorInput" value="#C93D27" aria-label="Custom print button colour">
+                  <button type="button" class="pp-color-reset" id="ppPrintBtnColorReset" hidden>Auto</button>
+                </span>
+              </div>
               <label class="switch-row"><span>Let guests choose how many copies</span><input type="checkbox"
                   id="ppGuestCopies"></label>
             </div>
@@ -27640,7 +27704,7 @@
           <div class="sub-group" id="hangDiagBox">
             <details class="setup-tools-drawer" id="hangDiagDrawer" style="margin-top:0;">
               <summary>Diagnostics: send log to support / live hang trace</summary>
-              <p class="panel-hint" style="margin:4px 0 8px;"><b>Something not printing or the app jumped back?</b> This device keeps a short log of what it was doing (steps, timings, errors, memory warnings — never photos). Tap Send while online and it is emailed to support. No internet? Tap Copy log and paste it into a message.</p>
+              <p class="panel-hint" style="margin:4px 0 8px;"><b>Something not printing or the app jumped back?</b> This device keeps a short log of what it was doing (steps, timings, errors, memory warnings — never photos). Tap Send while online and it is emailed to support. No internet? Tap Copy log and paste it into a message. On the Windows and Mac app the log also carries the end of the app's own log: why the app closed, and the camera and printer messages.</p>
               <div class="desk-row" style="align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="action-btn primary" id="diagMailSend" style="width:auto; margin:0;">Send diagnostics log</button>
                 <button type="button" class="action-btn" id="diagMailCopy" style="width:auto; margin:0;">Copy log</button>
@@ -27746,12 +27810,13 @@
             </div>
             <div class="opt-row" id="lastAdvanceRow">
               <span class="lbl">After the last photo</span>
-              <select class="mini-select pillify" id="lastAdvanceSelect" aria-label="What happens on the final preview after the last photo">
-                <option value="auto" selected>Show the QR right away</option>
-                <option value="tap">Wait for Save Photo</option>
+              <select class="mini-select pillify" id="lastAdvanceSelect" aria-label="What happens after the last photo">
+                <option value="preview" selected>Preview, then QR</option>
+                <option value="now">Show the QR right away</option>
+                <option value="save">Wait for Save Photo</option>
               </select>
             </div>
-            <p class="panel-hint" id="lastAdvanceHint" style="margin:2px 0 0;"><b>Show the QR right away:</b> the final preview continues to the result and QR after the pause above if nobody touches the screen (touches restart the timer). <b>Wait for Save Photo:</b> the final preview stays up until the guest taps <b>Save Photo</b> (it is called <b>Print Photo</b> when Auto-print is on, and <b>Next: Customize</b> when guest stickers are on), and only then does the QR show. Guests can still retake first.</p>
+            <p class="panel-hint" id="lastAdvanceHint" style="margin:2px 0 0;"><b>Preview, then QR:</b> the final preview (with Retake) stays for the pause above, then carries on to the QR if nobody touches the screen; touches restart the timer. <b>Show the QR right away:</b> no final preview and no button to tap: the QR shows as soon as the last photo is taken, so guests can&rsquo;t retake after the last photo (if &ldquo;Reposition &amp; resize&rdquo; is on, the preview still shows first). <b>Wait for Save Photo:</b> the final preview stays up until the guest taps <b>Save Photo</b> (it is called <b>Print Photo</b> when Auto-print is on, and <b>Next: Customize</b> when guest stickers are on), and only then does the QR show. Guests can still retake first.</p>
             <label class="toggle-row" style="margin-top:10px;"><input type="checkbox" id="reviewEachToggle" checked>
               Show each photo in the pause</label>
             <label class="toggle-row" id="allowRetakeRow" style="margin-top:6px; display:none;"><input type="checkbox"
@@ -27791,6 +27856,42 @@
           </div>
           <button type="button" class="after-welcome-jump" id="afterGoWelcomeBtn">Customize background &amp; card in 1.
             Welcome screen &rarr;</button>
+          <div class="fb-card" id="printBtnColorCard" style="margin:6px 0 12px;">
+            <p class="sub-label" style="margin:0 0 6px;">Print button colour</p>
+            <div class="chip-row" id="printBtnColorChips">
+              <button type="button" class="chip active" data-pcolor=""><i id="printBtnAutoDot"
+                  style="width:12px;height:12px;border-radius:50%;background:#C93D27;border:1px solid rgba(0,0,0,.18);display:inline-block;"></i>Auto</button>
+              <button type="button" class="chip" data-pcolor="#C93D27"><i
+                  style="width:12px;height:12px;border-radius:50%;background:#C93D27;display:inline-block;"></i>Red</button>
+              <button type="button" class="chip" data-pcolor="#C5A059"><i
+                  style="width:12px;height:12px;border-radius:50%;background:#C5A059;display:inline-block;"></i>Gold</button>
+              <button type="button" class="chip" data-pcolor="#1C1A1E"><i
+                  style="width:12px;height:12px;border-radius:50%;background:#1C1A1E;border:1px solid rgba(255,255,255,.2);display:inline-block;"></i>Black</button>
+              <button type="button" class="chip" data-pcolor="#FFFFFF"><i
+                  style="width:12px;height:12px;border-radius:50%;background:#FFFFFF;border:1px solid rgba(0,0,0,.22);display:inline-block;"></i>White</button>
+              <button type="button" class="chip" data-pcolor="#1B4D3E"><i
+                  style="width:12px;height:12px;border-radius:50%;background:#1B4D3E;display:inline-block;"></i>Emerald</button>
+              <button type="button" class="chip" data-pcolor="#D87080"><i
+                  style="width:12px;height:12px;border-radius:50%;background:#D87080;display:inline-block;"></i>Rose</button>
+              <button type="button" class="chip" data-pcolor="#F28DA0"><i
+                  style="width:12px;height:12px;border-radius:50%;background:#F28DA0;display:inline-block;"></i>Blush
+                Pink</button>
+              <button type="button" class="chip" data-pcolor="#A78BFA"><i
+                  style="width:12px;height:12px;border-radius:50%;background:#A78BFA;display:inline-block;"></i>Lavender</button>
+              <button type="button" class="chip" data-pcolor="#1E3A8A"><i
+                  style="width:12px;height:12px;border-radius:50%;background:#1E3A8A;display:inline-block;"></i>Navy</button>
+            </div>
+            <div class="w-color-custom">
+              <span class="sub-label" style="font-size:12.5px; margin:0;">Custom Print button colour</span>
+              <span class="w-color-custom-ctl">
+                <span class="w-color-hex" id="printBtnColorVal">Auto</span>
+                <input type="color" id="printBtnColorCustom" value="#C93D27" aria-label="Custom Print button colour">
+              </span>
+            </div>
+            <p class="panel-hint" id="printBtnColorHint" style="margin:6px 0 0;">Applies to the guest Print button on
+              Side-by-side and Pop-up result screens. Auto matches your Welcome screen button colour (or Booth Red in
+              Classic Dark).</p>
+          </div>
           <p class="sub-label" style="margin:6px 0 4px;">Guest result &amp; QR mode</p>
           <div class="after-mode-chips" id="afterModeChips" role="radiogroup" aria-label="Guest result and QR mode">
             <button type="button" class="after-mode-chip" data-after-mode="side-qr">Side-by-side + QR<small>Photo next
@@ -28882,6 +28983,10 @@
                       <button type="button" class="chip" data-color="#A78BFA"
                         style="display:inline-flex; align-items:center; gap:6px;"><i
                           style="width:12px;height:12px;border-radius:50%;background:#A78BFA;display:inline-block;"></i>Lavender</button>
+                    </div>
+                    <div class="w-color-custom">
+                      <span class="sub-label" style="font-size:12.5px; margin:0;">Custom button colour</span>
+                      <input type="color" id="welcomeBtnColorCustom" value="#C93D27" aria-label="Custom Welcome button colour">
                     </div>
                   </div>
                   <div id="welcomeBtnPosRow" style="margin-top:10px;">
@@ -41129,6 +41234,17 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return { error: String(err.message || err.name || err).slice(0, 200), errName: String(err.name || ''), errCode: err.code != null ? String(err.code) : '', critical: usbIsCritical(err) };
       }
       window.pbCameraLog = function () { return usbLogBuf.map(e => JSON.stringify(e)).join('\n'); };
+      // The Windows / Mac app's own log (camera.log in its data folder): why the app closed, the laptop's memory and graphics
+      // chip, camera and printer messages. The page has none of that. Resolves to '' on a tablet or the website, where there
+      // is no such file. Used by "Copy camera log" here and by Copy log / Send diagnostics log under Setup > Diagnostics.
+      window.pbAppLogTail = function (max) {
+        try {
+          if (window.pb4u && typeof window.pb4u.appLogTail === 'function') {
+            return Promise.resolve(window.pb4u.appLogTail(max)).then(function (t) { return typeof t === 'string' ? t : ''; }, function () { return ''; });
+          }
+        } catch (e) { }
+        return Promise.resolve('');
+      };
 
       // ---- Camera diagnostics (on by default, switch under Setup > Camera) ----
       // When a USB camera doesn't take a guest's photo, the booth sends photobooth4u the camera's name, the error message
@@ -41218,17 +41334,23 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (b.dataset.wired) return;
         b.dataset.wired = '1';
         b.addEventListener('click', () => {
-          const text = 'photobooth4u camera log\n' + navigator.userAgent + '\n' + window.pbCameraLog();
-          const done = () => { try { showToast('Camera log copied to clipboard.', 4000); } catch (_) { } };
-          const fallback = () => {
-            try {
-              const ta = document.createElement('textarea');
-              ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-              document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-              done();
-            } catch (_) { }
-          };
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+          // On the Windows / Mac app the end of the app's own log (camera.log) goes after the page's camera log.
+          window.pbAppLogTail(12000).then((appLog) => {
+            const text = 'photobooth4u camera log\n' + navigator.userAgent + '\n' + window.pbCameraLog() +
+              (appLog ? '\n\n--- app log (camera.log in the app data folder) ---\n' + appLog : '');
+            const done = () => { try { showToast(appLog ? 'Camera log and app log copied to clipboard.' : 'Camera log copied to clipboard.', 4000); } catch (_) { } };
+            const fallback = () => {
+              try {
+                const ta = document.createElement('textarea');
+                ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+                done();
+              } catch (_) { }
+            };
+            // The app copies for the page (the page's own clipboard needs a tap that has just happened; this one has had a short wait).
+            if (window.pb4u && window.pb4u.copy) { Promise.resolve(window.pb4u.copy(text)).then(done, fallback); return; }
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+          });
         });
       }
       const usbDevKey = d => d ? d.vendorId.toString(16) + ':' + d.productId.toString(16) : '';
@@ -44527,9 +44649,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       let timerSec = 5;        // succeeding photos countdown, in ½-second steps (2..60 s)
       let firstExtraSec = 0;   // legacy compat: extra seconds beyond timerSec on photo 1
       let betweenSec = 4;      // pause after each shot (not after the last)
-      // Setup > Photos > "After the last photo". false: the final preview carries on to the result and QR by itself after betweenSec
-      // (a touch restarts the wait). true: it stays until the guest taps the Save Photo button (doneBtn), then the QR shows.
-      var reviewWaitSave = false;
+      // Setup > Session > Countdown & retakes > "After the last photo".
+      //   'preview' (default, how it always worked): the final preview carries on to the result and QR by itself after betweenSec
+      //             (a touch or mouse move restarts the wait).
+      //   'now':    no final preview at all, the result and QR show as soon as the last photo is taken (see skipFinalReview).
+      //   'save':   the final preview stays until the guest taps the Save Photo button (doneBtn), then the QR shows.
+      var lastPhotoMode = 'preview';
+      // Reposition & resize happens on the final preview, so that preview is kept even when 'now' is chosen.
+      function skipFinalReview() { return lastPhotoMode === 'now' && !reviewFramingOn; }
       let advanceMode = 'auto'; // 'auto' = next photo after the pause; 'tap' = waits for a tap / clicker
       const firstTimerChips = document.getElementById('firstTimerChips');
       const firstTimerInput = document.getElementById('firstTimerInput');
@@ -45267,14 +45394,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         renderSetupPreview(); renderComposite();
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       });
-      // The pause is still used after the last photo while "Show the QR right away" is chosen, so it hides only when both are "wait".
-      function refreshAdvanceUI() { document.getElementById('betweenRow').style.display = (advanceMode === 'tap' && reviewWaitSave) ? 'none' : ''; }
+      // The pause still sets how long the final preview stays while "Preview, then QR" is chosen, so it hides only when nothing uses it.
+      function refreshAdvanceUI() { document.getElementById('betweenRow').style.display = (advanceMode === 'tap' && lastPhotoMode !== 'preview') ? 'none' : ''; }
       document.getElementById('advanceSelect').addEventListener('change', (e) => {
         advanceMode = e.target.value === 'tap' ? 'tap' : 'auto'; refreshAdvanceUI(); updateReadySub();
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       });
       document.getElementById('lastAdvanceSelect').addEventListener('change', (e) => {
-        reviewWaitSave = e.target.value === 'tap'; refreshAdvanceUI();
+        lastPhotoMode = (e.target.value === 'now' || e.target.value === 'save') ? e.target.value : 'preview'; refreshAdvanceUI();
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       });
 
@@ -45749,7 +45876,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           function bumpReviewIdle() {
             if (!sess || !sess.reviewing) return;
             clearTimeout(reviewIdleTimer);
-            if (reviewWaitSave) return;   // "Wait for Save Photo": only the Save Photo button (or Space / a clicker) moves on, never a timer
+            if (lastPhotoMode === 'save') return;   // "Wait for Save Photo": only the Save Photo button (or Space / a clicker) moves on, never a timer
             reviewIdleTimer = setTimeout(function () {
               if (sess && sess.reviewing && sess.reviewEnd) sess.reviewEnd('done');
             }, reviewIdleSec * 1000);
@@ -47290,7 +47417,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         usbCam.shotsDone = true;   // all photos taken: live view may switch off while the guest reviews and decorates
         completedGifCapture = await stopGifSessionCapture(!sess.cancelled);
         usbSleepNow();
-        if (!sess.cancelled) await reviewPhase();
+        // "After the last photo: Show the QR right away" goes straight on, with no final preview to wait on (and no retake of the last photo).
+        const finalReviewSkipped = !sess.cancelled && skipFinalReview();
+        if (!sess.cancelled && !finalReviewSkipped) await reviewPhase();
         if (sess.cancelled) { endCancelledSession(); return; }
         if (guestStickersOn && !sess.cancelled) await guestStickersPhase();
         if (sess.cancelled) { endCancelledSession(); return; }
@@ -47302,8 +47431,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         sessionNumber = nextSessionNumber();
         // Review already rendered the completed output. Reuse that large canvas for standard
         // layouts instead of rebuilding it at the result transition; cards and receipts include
-        // the session number/time, so they still need a fresh composition.
-        if (canReusePreviewCanvas(currentLayout, true)) {
+        // the session number/time, so they still need a fresh composition. With no final preview nothing was rendered yet
+        // (the Setup preview may have left a sample picture on this canvas), unless the sticker screen just drew the real one.
+        if ((!finalReviewSkipped || guestStickersOn) && canReusePreviewCanvas(currentLayout, true)) {
           previewCanvas._renderedSession = sessionNumber || 0;
           if (typeof window.pbDiag === 'function') window.pbDiag('STEP', 'result reused reviewed composite', { layout: currentLayout }, false);
         } else renderComposite();
@@ -60640,6 +60770,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         'body.ps.is-result.res-themed .qrl{color:var(--res-card-ink,#111827);}' +
         'body.ps.is-result.res-themed .res-acts .gbtn{background:rgba(128,128,128,.08);color:var(--res-card-ink,#111827);border-color:var(--res-card-border,rgba(28,26,30,.18));backdrop-filter:none;}' +
         'body.ps.is-result.res-themed .res-acts .gbtn.strong{background:var(--res-btn-bg,#C93D27);border-color:transparent;color:var(--res-btn-ink,#fff);}' +
+        '.res-acts #gPrint,body.ps .res-acts #gPrint,body.ps.is-result.res-themed .res-acts #gPrint{background:var(--print-btn-bg,var(--res-btn-bg,var(--red)));border:var(--print-btn-border,0 solid transparent);color:var(--print-btn-ink,var(--res-btn-ink,#fff));}' +
         'body.ps.is-result.res-themed:not(.has-qr):not(.has-res-acts) .side-r-res{display:none;}' +
         '.res-acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px;}' +
         '.res-acts .gbtn{min-width:130px;padding:12px 24px;}' +
@@ -60654,7 +60785,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         '.gcopies-left{margin:10px 0 0;color:var(--dim);font-size:13px;font-weight:700;}' +
         '.gcopies-btns{display:flex;gap:10px;margin-top:18px;}' +
         '.gcopies-btns button{flex:1;min-height:48px;border-radius:99px;font:800 15px Manrope,sans-serif;cursor:pointer;border:1.5px solid #D6CEC1;background:#fff;color:var(--ink);}' +
-        '.gcopies-btns button.go{background:var(--red);border-color:var(--red);color:#fff;}' +
+        '.gcopies-btns button.go{background:var(--print-btn-bg,var(--red));border:var(--print-btn-border,1.5px solid transparent);color:var(--print-btn-ink,#fff);}' +
         /* Classic "With logo & side text" mode: still hides chrome between guests when wel is set */
         'body.wel{background:#141216;}body.wel .g{display:block;padding:0;}body.wel .side,body.wel .clogo{display:none !important;}' +
         'body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,calc(100vh * var(--wa,1.3333))) !important;height:min(100vh,calc(100vw / var(--wa,1.3333))) !important;max-width:none !important;max-height:none !important;aspect-ratio:var(--wa,1.3333) !important;border-radius:0;box-shadow:none;}' +
@@ -61131,6 +61262,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             grs.setProperty('--res-btn-ink', rtok.btnInk);
             grs.setProperty('--res-deco-secondary', rtok.decoSecondary);
             G.d.body.dataset.resDeco = rtok.decoStyle || 'none';
+          }
+          if (typeof getPrintBtnStyleTokens === 'function') {
+            const ptok = getPrintBtnStyleTokens();
+            const gps = G.d.body.style;
+            gps.setProperty('--print-btn-bg', ptok.bg);
+            gps.setProperty('--print-btn-ink', ptok.ink);
+            gps.setProperty('--print-btn-border', ptok.border);
           }
           if (showQr) {
             const sig = slots.map(sl => sl.dataset.kind + '|' + ((sl.querySelector('.qr-img') || {}).src || 'wait')).join(',');
@@ -61680,6 +61818,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       var hideQrOn = false;        // Step 7: no QR code at all for the guest (prints only); the photo is still saved
       var qrPopDelay = 3;          // seconds the photo is shown before the pop-up
       var qrMatchWelcome = true;   // Step 7: style QR & result screens with the 1. Welcome screen background & card design
+      var printBtnColor = '';      // Step 7 / Printer: '' = Auto (follows Welcome button colour or Booth Red), or #RRGGBB
       var resultBgDataUrl = '';    // cached rendered Welcome background for the result / QR screens
       var guestPickOn = false;
       var guestLayoutSet = [];     // extra layouts guests may pick (besides setupLayout)
@@ -63148,6 +63287,68 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (qrPopOn) return hideQrOn ? 'popup-noqr' : 'popup-qr';
         return hideQrOn ? 'side-noqr' : 'side-qr';
       }
+      function getPrintBtnStyleTokens() {
+        var custom = (typeof isHex === 'function' ? isHex(printBtnColor) : /^#[0-9a-f]{6}$/i.test(String(printBtnColor || '')))
+          ? String(printBtnColor).toUpperCase()
+          : '';
+        var autoBg = (typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && typeof getWelcomeThemeTokens === 'function')
+          ? (getWelcomeThemeTokens().btnColor || '#C93D27')
+          : '#C93D27';
+        var bg = custom || autoBg;
+        var lum = typeof lumOf === 'function' ? lumOf(bg) : 0.3;
+        var ink = lum > 0.6 ? '#1C1A1E' : '#ffffff';
+        var isLight = lum > 0.85;
+        var shadow = isLight
+          ? '0 6px 18px rgba(28,26,30,.16)'
+          : ((typeof hexToRgb === 'function')
+            ? '0 10px 24px rgba(' + hexToRgb(bg).join(',') + ',.34)'
+            : '0 10px 24px rgba(201,61,39,.30)');
+        var border = isLight ? '1.5px solid rgba(28,26,30,.22)' : '0 solid transparent';
+        return { custom: !!custom, bg: bg, autoBg: autoBg, ink: ink, shadow: shadow, border: border, isLight: isLight };
+      }
+      function refreshPrintBtnColorUI() {
+        var ptok = getPrintBtnStyleTokens();
+        var cur = ptok.custom ? ptok.bg : '';
+        var chips = document.getElementById('printBtnColorChips');
+        if (chips) {
+          [].forEach.call(chips.querySelectorAll('[data-pcolor]'), function (c) {
+            c.classList.toggle('active', (c.dataset.pcolor || '').toLowerCase() === cur.toLowerCase());
+          });
+        }
+        var autoDot = document.getElementById('printBtnAutoDot');
+        if (autoDot) autoDot.style.background = ptok.autoBg;
+        var valEl = document.getElementById('printBtnColorVal');
+        if (valEl) valEl.textContent = ptok.custom ? ptok.bg : 'Auto';
+        var customInp = document.getElementById('printBtnColorCustom');
+        if (customInp && /^#[0-9a-f]{6}$/i.test(ptok.bg)) customInp.value = ptok.bg.toLowerCase();
+        var hintEl = document.getElementById('printBtnColorHint');
+        if (hintEl) {
+          hintEl.textContent = ptok.custom
+            ? 'Using custom Print button colour (' + ptok.bg + ') on Side-by-side and Pop-up result screens. Choose Auto to follow the screen theme.'
+            : (qrMatchWelcome
+              ? 'Auto matches your Welcome screen button colour. Pick any swatch or custom colour to style the Print button on Side-by-side and Pop-up result screens.'
+              : 'Auto uses Booth Red in Classic Dark. Pick any swatch or custom colour to customize the Print button on Side-by-side and Pop-up result screens.');
+        }
+        var ppVal = document.getElementById('ppPrintBtnColorVal');
+        if (ppVal) ppVal.textContent = ptok.custom ? ptok.bg : 'Auto';
+        var ppInp = document.getElementById('ppPrintBtnColorInput');
+        if (ppInp && /^#[0-9a-f]{6}$/i.test(ptok.bg)) ppInp.value = ptok.bg.toLowerCase();
+        var ppReset = document.getElementById('ppPrintBtnColorReset');
+        if (ppReset) ppReset.hidden = !ptok.custom;
+        var ppRow = document.getElementById('ppPrintBtnColorRow');
+        if (ppRow && typeof printPrefs !== 'undefined') ppRow.style.display = printPrefs.guestBtn ? '' : 'none';
+      }
+      function setPrintBtnColorUI(hex, save) {
+        var valid = (typeof isHex === 'function' ? isHex(hex) : /^#[0-9a-f]{6}$/i.test(String(hex || '')))
+          ? String(hex).toUpperCase()
+          : '';
+        printBtnColor = valid;
+        refreshPrintBtnColorUI();
+        try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
+        try { if (typeof scheduleAfterPreview === 'function') scheduleAfterPreview(); } catch (e) { }
+        try { if (typeof guestRender === 'function') guestRender(); } catch (e) { }
+        if (save && typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      }
       function refreshAfterThemeUI() {
         if (afterThemeChips) {
           var want = qrMatchWelcome ? 'welcome' : 'dark';
@@ -63156,6 +63357,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           });
         }
         if (afterGoWelcomeBtn) afterGoWelcomeBtn.style.display = qrMatchWelcome ? '' : 'none';
+        try { refreshPrintBtnColorUI(); } catch (e) { }
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
         try { if (typeof scheduleAfterPreview === 'function') scheduleAfterPreview(); } catch (e) { }
       }
@@ -63169,6 +63371,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             b.classList.toggle('on', b.dataset.afterMode === mode);
           });
         }
+        var pbcCard = document.getElementById('printBtnColorCard');
+        if (pbcCard) pbcCard.style.display = !st ? '' : 'none';
         var dRow = document.getElementById('qrPopDelayRow');
         if (dRow) dRow.style.display = (qrPopOn && !st) ? '' : 'none';
         var qHint = document.getElementById('qrPopHint');
@@ -63230,6 +63434,32 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (tab) tab.click();
         });
       }
+      var printBtnColorChips = document.getElementById('printBtnColorChips');
+      if (printBtnColorChips) {
+        printBtnColorChips.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-pcolor]'); if (!b) return;
+          setPrintBtnColorUI(b.dataset.pcolor || '', true);
+        });
+      }
+      var printBtnColorCustom = document.getElementById('printBtnColorCustom');
+      if (printBtnColorCustom) {
+        printBtnColorCustom.addEventListener('input', function () {
+          setPrintBtnColorUI(this.value, true);
+        });
+      }
+      var ppPrintBtnColorInput = document.getElementById('ppPrintBtnColorInput');
+      if (ppPrintBtnColorInput) {
+        ppPrintBtnColorInput.addEventListener('input', function () {
+          setPrintBtnColorUI(this.value, true);
+        });
+      }
+      var ppPrintBtnColorReset = document.getElementById('ppPrintBtnColorReset');
+      if (ppPrintBtnColorReset) {
+        ppPrintBtnColorReset.addEventListener('click', function () {
+          setPrintBtnColorUI('', true);
+        });
+      }
+      refreshPrintBtnColorUI();
       if (afterModeChips) {
         afterModeChips.addEventListener('click', function (e) {
           var b = e.target.closest('[data-after-mode]'); if (!b) return;
@@ -80299,6 +80529,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             c.classList.toggle('active', (c.dataset.color || '').toLowerCase() === welcomeBtnColor.toLowerCase());
           });
         }
+        var customInp = document.getElementById('welcomeBtnColorCustom');
+        if (customInp && /^#[0-9a-f]{6}$/i.test(welcomeBtnColor)) customInp.value = welcomeBtnColor.toLowerCase();
+        try { if (typeof refreshPrintBtnColorUI === 'function') refreshPrintBtnColorUI(); } catch (e) { }
+        try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
+        try { if (typeof scheduleAfterPreview === 'function') scheduleAfterPreview(); } catch (e) { }
       }
       function setWelcomeBtnPosUI(pos) {
         welcomeBtnPos = (pos === 'center' || pos === 'lower' || pos === 'right') ? pos : 'bottom';
@@ -80984,6 +81219,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           colorChips.addEventListener('click', function (e) {
             var b = e.target.closest('[data-color]'); if (!b) return;
             setWelcomeBtnColorUI(b.dataset.color);
+            try { syncWelcomeIconDock(); } catch (err) { }
+            scheduleWelcomeRender();
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          });
+        }
+        var welcomeBtnColorCustom = document.getElementById('welcomeBtnColorCustom');
+        if (welcomeBtnColorCustom) {
+          welcomeBtnColorCustom.addEventListener('input', function () {
+            setWelcomeBtnColorUI(this.value);
             try { syncWelcomeIconDock(); } catch (err) { }
             scheduleWelcomeRender();
             if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
@@ -82795,6 +83039,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           rs.setProperty('--res-btn-bg', tok.btnColor);
           rs.setProperty('--res-btn-ink', tok.btnInk);
           rs.setProperty('--res-btn-shadow', tok.btnShadow);
+          if (typeof getPrintBtnStyleTokens === 'function') {
+            var ptok = getPrintBtnStyleTokens();
+            rs.setProperty('--print-btn-bg', ptok.bg);
+            rs.setProperty('--print-btn-ink', ptok.ink);
+            rs.setProperty('--print-btn-shadow', ptok.shadow);
+            rs.setProperty('--print-btn-border', ptok.border);
+          }
           rs.setProperty('--res-deco-primary', tok.decoPrimary);
           rs.setProperty('--res-deco-secondary', tok.decoSecondary);
           rs.setProperty('--res-deco-accent', tok.decoAccent);
@@ -82955,6 +83206,27 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var cardSoft = themed ? tok.soft : '#6B666C';
           var btnBg = themed ? tok.btnColor : '#C93D27';
           var btnInk = themed ? tok.btnInk : '#ffffff';
+          var ptok = typeof getPrintBtnStyleTokens === 'function' ? getPrintBtnStyleTokens() : { bg: btnBg, ink: btnInk, isLight: false };
+          var printBtnBg = ptok.bg;
+          var printBtnInk = ptok.ink;
+          var printBtnLight = !!ptok.isLight;
+          var printBtnLbl = (typeof printTxt === 'function' ? printTxt('txtPrint') : '') || 'Print';
+          var drawPreviewPrintBtn = function (bx, by, bw, bh, fSize) {
+            roundRectPath(ctx, bx, by, bw, bh, bh / 2);
+            ctx.fillStyle = printBtnBg; ctx.fill();
+            if (printBtnLight) {
+              ctx.strokeStyle = 'rgba(28,26,30,0.22)'; ctx.lineWidth = 2; ctx.stroke();
+            }
+            ctx.fillStyle = printBtnInk;
+            ctx.textAlign = 'center';
+            var fs = fSize;
+            ctx.font = '800 ' + fs + 'px Manrope, sans-serif';
+            while (fs > 12 && ctx.measureText(printBtnLbl).width > bw - 20) {
+              fs -= 1;
+              ctx.font = '800 ' + fs + 'px Manrope, sans-serif';
+            }
+            ctx.fillText(printBtnLbl, bx + bw / 2, by + bh / 2 + Math.round(fs * 0.35));
+          };
           var titleFont = themed ? tok.titleFont : "'Fraunces', Georgia, serif";
           var showQr = (mode === 'side-qr' || mode === 'popup-qr');
 
@@ -83042,10 +83314,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             var pbY = pcy + pch - 102, pbH = 60, pbGap = 16;
             var pbW = Math.round((pcw - 72 - pbGap) / 2);
             var pbX1 = pcx + 36, pbX2 = pbX1 + pbW + pbGap;
-            roundRectPath(ctx, pbX1, pbY, pbW, pbH, pbH / 2);
-            ctx.fillStyle = btnBg; ctx.fill();
-            ctx.fillStyle = btnInk; ctx.font = '800 22px Manrope, sans-serif';
-            ctx.fillText('Print', pbX1 + pbW / 2, pbY + pbH / 2 + 8);
+            drawPreviewPrintBtn(pbX1, pbY, pbW, pbH, 22);
             roundRectPath(ctx, pbX2, pbY, pbW, pbH, pbH / 2);
             ctx.fillStyle = themed ? 'rgba(128,128,128,.10)' : '#ffffff'; ctx.fill();
             ctx.strokeStyle = themed ? tok.cardBorder : '#D6CEC1'; ctx.lineWidth = 2; ctx.stroke();
@@ -83096,10 +83365,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               }
               var bY = cy + ch - 96, bH = 56, bGap = 14, bW = Math.round((cw - 64 - bGap) / 2);
               var bX1 = cx + 32, bX2 = bX1 + bW + bGap;
-              roundRectPath(ctx, bX1, bY, bW, bH, bH / 2);
-              ctx.fillStyle = btnBg; ctx.fill();
-              ctx.fillStyle = btnInk; ctx.font = '800 20px Manrope, sans-serif';
-              ctx.fillText('Print', bX1 + bW / 2, bY + bH / 2 + 7);
+              drawPreviewPrintBtn(bX1, bY, bW, bH, 20);
               roundRectPath(ctx, bX2, bY, bW, bH, bH / 2);
               ctx.fillStyle = themed ? 'rgba(128,128,128,.10)' : '#ffffff'; ctx.fill();
               ctx.strokeStyle = themed ? tok.cardBorder : '#D6CEC1'; ctx.lineWidth = 2; ctx.stroke();
@@ -83137,10 +83403,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                 ctx.font = '600 18px Manrope, sans-serif'; ctx.fillStyle = cardSoft;
                 ctx.fillText('Scan with your phone', tx, pcy2 + 132);
                 var pbtW = Math.round((tw - 12) / 2), pbtY = pcy2 + 168, pbtH = 54;
-                roundRectPath(ctx, tx, pbtY, pbtW, pbtH, pbtH / 2);
-                ctx.fillStyle = btnBg; ctx.fill();
-                ctx.fillStyle = btnInk; ctx.textAlign = 'center'; ctx.font = '800 19px Manrope, sans-serif';
-                ctx.fillText('Print', tx + pbtW / 2, pbtY + pbtH / 2 + 7);
+                drawPreviewPrintBtn(tx, pbtY, pbtW, pbtH, 19);
                 roundRectPath(ctx, tx + pbtW + 12, pbtY, pbtW, pbtH, pbtH / 2);
                 ctx.fillStyle = themed ? 'rgba(128,128,128,.10)' : '#ffffff'; ctx.fill();
                 ctx.strokeStyle = themed ? tok.cardBorder : '#D6CEC1'; ctx.lineWidth = 2; ctx.stroke();
@@ -83152,10 +83415,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                 ctx.font = fontString(titleFont, pts3); ctx.fillStyle = cardInk;
                 ctx.fillText('Your photo is ready', pmid2, pcy2 + 78);
                 var pbtW2 = Math.round((pcw2 - 84) / 2), pbtY2 = pcy2 + 116, pbtH2 = 58;
-                roundRectPath(ctx, pcx2 + 34, pbtY2, pbtW2, pbtH2, pbtH2 / 2);
-                ctx.fillStyle = btnBg; ctx.fill();
-                ctx.fillStyle = btnInk; ctx.font = '800 20px Manrope, sans-serif';
-                ctx.fillText('Print', pcx2 + 34 + pbtW2 / 2, pbtY2 + pbtH2 / 2 + 7);
+                drawPreviewPrintBtn(pcx2 + 34, pbtY2, pbtW2, pbtH2, 20);
                 roundRectPath(ctx, pcx2 + 50 + pbtW2, pbtY2, pbtW2, pbtH2, pbtH2 / 2);
                 ctx.fillStyle = themed ? 'rgba(128,128,128,.10)' : '#ffffff'; ctx.fill();
                 ctx.strokeStyle = themed ? tok.cardBorder : '#D6CEC1'; ctx.lineWidth = 2; ctx.stroke();
@@ -91444,8 +91704,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(),
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
-          firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, reviewWaitSave: !!reviewWaitSave, photoFit: photoFit,
-          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome,
+          firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
+          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
           outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
@@ -91623,7 +91883,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           else if (typeof s.timerSec === 'number') setFirstTimer(s.timerSec);
           if (typeof s.betweenSec === 'number') { betweenSec = s.betweenSec; setSelectValue('betweenSelect', s.betweenSec); }
           if (s.advanceMode === 'tap' || s.advanceMode === 'auto') { advanceMode = s.advanceMode; setSelectValue('advanceSelect', s.advanceMode); refreshAdvanceUI(); }
-          if (typeof s.reviewWaitSave === 'boolean') { reviewWaitSave = s.reviewWaitSave; setSelectValue('lastAdvanceSelect', s.reviewWaitSave ? 'tap' : 'auto'); refreshAdvanceUI(); }
+          // lastPhotoMode is the real setting; reviewWaitSave is what Desktop 1.1.147 / Android 1.2.60 / iPad 1.1.69 saved (true = wait for Save Photo).
+          if (s.lastPhotoMode === 'preview' || s.lastPhotoMode === 'now' || s.lastPhotoMode === 'save') { lastPhotoMode = s.lastPhotoMode; setSelectValue('lastAdvanceSelect', lastPhotoMode); refreshAdvanceUI(); }
+          else if (typeof s.reviewWaitSave === 'boolean') { lastPhotoMode = s.reviewWaitSave ? 'save' : 'preview'; setSelectValue('lastAdvanceSelect', lastPhotoMode); refreshAdvanceUI(); }
           if (typeof s.reviewEach === 'boolean') { reviewEach = s.reviewEach; reviewEachToggle.checked = s.reviewEach; }
           if (typeof s.resultReviewSec === 'number') { resultReviewSec = Math.max(0, Math.min(300, Math.floor(s.resultReviewSec) || 0)); setSelectValue('resultReviewSelect', resultReviewSec); }
           if (typeof s.reviewFraming === 'boolean') { reviewFramingOn = s.reviewFraming; var rft = document.getElementById('reviewFramingToggle'); if (rft) rft.checked = reviewFramingOn; }
@@ -91632,6 +91894,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (typeof s.hideQr === 'boolean') { hideQrOn = s.hideQr; refreshQrPopUI(); }
           if (typeof s.qrPopDelay === 'number') { qrPopDelay = Math.max(0, Math.min(15, s.qrPopDelay)); setSelectValue('qrPopDelaySelect', qrPopDelay); }
           qrMatchWelcome = (typeof s.qrMatchWelcome === 'boolean') ? s.qrMatchWelcome : true;
+          printBtnColor = isHex(s.printBtnColor) ? s.printBtnColor.toUpperCase() : '';
           if (typeof refreshAfterThemeUI === 'function') refreshAfterThemeUI();
           if (typeof s.shareStation === 'boolean') { shareStationOn = s.shareStation; refreshShareStationUI(); }
           if (typeof s.shareStationHandoff === 'string') { shareStationHandoff = s.shareStationHandoff; setSelectValue('shareStationHandoffSelect', s.shareStationHandoff); }
@@ -103566,7 +103829,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       var ltCache = { sig: '', urls: {} }, ltQueue = [], ltDirty = true, ltTimer = null, ltBusy = false;
       function layoutDesignSig() {
         var s = snapshotSetup({ skipDesignSync: true });
-        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'reviewWaitSave', 'reviewFraming', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
+        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
         return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value;
       }
       function setLayoutThumb(btn, url) {
@@ -103842,6 +104105,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         ps.textContent = limTxt.length ? 'Limit: ' + limTxt.join(', ') + ' (copies count too).' : '';
         ps.style.display = limTxt.length ? '' : 'none';
         document.getElementById('ppGuestBtn').checked = printPrefs.guestBtn;
+        var ppColorRow = document.getElementById('ppPrintBtnColorRow');
+        if (ppColorRow) ppColorRow.style.display = printPrefs.guestBtn ? '' : 'none';
+        try { if (typeof refreshPrintBtnColorUI === 'function') refreshPrintBtnColorUI(); } catch (e) { }
         document.getElementById('ppAuto').checked = autoPrint;
         var ppPf = document.getElementById('ppPrintFirst');
         if (ppPf) ppPf.checked = !!printPrefs.printFirst;
@@ -103904,7 +104170,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       ['txtPrint', 'txtPrinting', 'txtCopies', 'txtLimit'].forEach(function (k) {
         var el = document.getElementById('pp' + k.charAt(0).toUpperCase() + k.slice(1));
         el.placeholder = PRINT_TXT[k];
-        el.addEventListener('input', function () { printPrefs[k] = el.value.replace(/[<>]/g, '').slice(0, Number(el.maxLength) || 60); printPrefsChanged(); });
+        el.addEventListener('input', function () { printPrefs[k] = el.value.replace(/[<>]/g, '').slice(0, Number(el.maxLength) || 60); printPrefsChanged(); if (k === 'txtPrint' && typeof scheduleAfterPreview === 'function') scheduleAfterPreview(); });
       });
       document.getElementById('ppRoute').addEventListener('change', function () { setPrintRoute(this.value); });
       window.addEventListener("pb-print-change", function () { refreshPrintSummary(); });
@@ -105265,6 +105531,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         ? 'https://photobooth4u.netlify.app/api/diagmail'
         : '/api/diagmail';
       function mailStatus(t) { var s = document.getElementById('diagMailStatus'); if (s) s.textContent = t; }
+      // The Windows / Mac app's own log (why the app closed, camera and printer messages); '' on a tablet or the website.
+      function boxAppLog(max) {
+        try { if (typeof window.pbAppLogTail === 'function') return Promise.resolve(window.pbAppLogTail(max)).then(function (t) { return typeof t === 'string' ? t : ''; }, function () { return ''; }); } catch (e) { }
+        return Promise.resolve('');
+      }
       function sendDiagLog() {
         var btn = document.getElementById('diagMailSend');
         if (window.__pbIosOnline === false || navigator.onLine === false) {
@@ -105276,7 +105547,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         boxAdd('STEP', 'Diagnostics log sent by user', null, Date.now());
         var ctl = (typeof AbortController === 'function') ? new AbortController() : null;
         var to = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) { } }, 25000);
-        fetch(MAIL_API, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify(boxReport('')), signal: ctl ? ctl.signal : undefined })
+        boxAppLog(6000).then(function (appLog) {
+          var rep = boxReport('');
+          if (appLog) rep.appLog = appLog;
+          return fetch(MAIL_API, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify(rep), signal: ctl ? ctl.signal : undefined });
+        })
           .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok && j && j.ok, j: j, status: r.status }; }); })
           .then(function (x) {
             if (x.ok) mailStatus('Sent to support. Thank you! Please message us that you sent it.');
@@ -105287,22 +105562,27 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           .then(function () { clearTimeout(to); if (btn) btn.disabled = false; });
       }
       function copyDiagLog() {
-        var txt = boxText();
-        var done = function () { mailStatus('Log copied. Paste it into a message to support.'); };
-        var fallback = function () {
+        // On the Windows / Mac app the end of the app's own log (camera.log) goes after the steps.
+        boxAppLog(12000).then(function (appLog) {
+          var txt = boxText() + (appLog ? '\n\n--- app log (camera.log in the app data folder) ---\n' + appLog : '');
+          var done = function () { mailStatus('Log copied. Paste it into a message to support.'); };
+          var fallback = function () {
+            try {
+              var ta = document.createElement('textarea');
+              ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+              document.body.appendChild(ta); ta.select();
+              var ok = document.execCommand && document.execCommand('copy');
+              document.body.removeChild(ta);
+              if (ok) done(); else mailStatus('Could not copy on this device. Tap Send diagnostics log when online.');
+            } catch (e) { mailStatus('Could not copy on this device. Tap Send diagnostics log when online.'); }
+          };
           try {
-            var ta = document.createElement('textarea');
-            ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
-            document.body.appendChild(ta); ta.select();
-            var ok = document.execCommand && document.execCommand('copy');
-            document.body.removeChild(ta);
-            if (ok) done(); else mailStatus('Could not copy on this device. Tap Send diagnostics log when online.');
-          } catch (e) { mailStatus('Could not copy on this device. Tap Send diagnostics log when online.'); }
-        };
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
-          else fallback();
-        } catch (e) { fallback(); }
+            // The app copies for the page when it can (the tap that asked for the copy has had a short wait by now).
+            if (window.pb4u && window.pb4u.copy) Promise.resolve(window.pb4u.copy(txt)).then(done, fallback);
+            else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
+            else fallback();
+          } catch (e) { fallback(); }
+        });
       }
       window.pbSendDiagLog = sendDiagLog;
 

@@ -625,6 +625,13 @@ async function buildAndPushTabletState() {
   const uiVars = T('sizes', () => tabletUiVars(), {});
   if (qrPopPhase === 'wait') { printState.printShow = false; printState.nextShow = false; }
   const qrTitleEl = document.getElementById('qrSectionTitle');
+  let printBtnTheme = null;
+  if (result && typeof getPrintBtnStyleTokens === 'function') {
+    try {
+      const ptok = getPrintBtnStyleTokens();
+      printBtnTheme = { bg: ptok.bg, ink: ptok.ink, border: ptok.border };
+    } catch (e) { }
+  }
   let resTheme = null;
   if (result && typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && typeof getWelcomeThemeTokens === 'function') {
     try {
@@ -638,8 +645,8 @@ async function buildAndPushTabletState() {
         soft: rtok.soft,
         border: rtok.cardBorder,
         radius: Math.min(rtok.radius, 36),
-        btnBg: rtok.btnColor,
-        btnInk: rtok.btnInk,
+        btnBg: (printBtnTheme && printBtnTheme.bg) || rtok.btnColor,
+        btnInk: (printBtnTheme && printBtnTheme.ink) || rtok.btnInk,
         decoStyle: rtok.decoStyle || 'none',
         decoSecondary: rtok.decoSecondary || '#F28DA0',
         titleFont: rtok.titleFont || ''
@@ -681,6 +688,7 @@ async function buildAndPushTabletState() {
     clogo,
     isResult: result,
     resTheme,
+    printBtnTheme,
     showQr,
     qrs,
     qrPop: qrPopPhase,

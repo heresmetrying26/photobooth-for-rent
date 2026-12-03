@@ -439,6 +439,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-03', title: 'Website: Show the QR right away now really is right away, after the last photo', for: ['website'],
+    items: [
+      '⚡ In Setup → Session → Countdown & retakes, After the last photo now has three choices. Show the QR right away goes straight to the QR as soon as the last photo is taken, with no final preview to wait on and no button for the guest to tap.',
+      '↩️ Because there is no final preview, guests can’t retake after the last photo. If Reposition & resize is on, the preview still shows first so guests can use it.',
+      '🖼️ The way it used to work is still there and is now called Preview, then QR: the final preview stays for your pause time, then carries on to the QR if nobody touches the screen. Your booth keeps working this way until you change it. If you had picked Show the QR right away before, it now shows Preview, then QR, because that is what it did. Pick Show the QR right away again to skip the preview.',
+      '✋ Wait for Save Photo is unchanged: the final preview stays until the guest taps Save Photo, and only then does the QR show.'
+    ]
+  },
+  {
     date: '2026-12-03', title: 'Desktop 1.1.147: Safe graphics is on from the start on Windows laptops, and the app now records why it closed', for: ['app'], app: '1.1.147',
     items: [
       '🛡️ Windows laptops now start with Safe graphics already switched on, from the very first time you open the app. This helps laptops with unstable graphics drivers (some ASUS, Intel and AMD laptops) that were freezing or closing. There is nothing for you to do. A laptop where you already chose normal graphics stays on normal graphics.',

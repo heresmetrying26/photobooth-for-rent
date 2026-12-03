@@ -83,7 +83,8 @@ function writeCamLogSync(m) {
 }
 
 // The laptop itself restarted while the app was running (power cut, blue screen): nothing could be recorded at the time, so the
-// next start reads Windows' own log (see lib/stability.mjs). Written to camera.log so "Copy camera log" shows Windows' reason.
+// next start reads Windows' own log (see lib/stability.mjs). Written to camera.log (%APPDATA%\photobooth4u) with Windows' reason. The page's
+// "Copy camera log" button does NOT include this file; the file itself, or a camera diagnostics report (last 6000 characters), does.
 if (gfxEval.restart) {
   const rs = gfxEval.restart;
   const why = rs.viaEventLog ? 'Windows log: ' + rs.events.join(' || ') : 'found by comparing start times, Windows log could not be read';
@@ -93,7 +94,7 @@ if (gfxEval.restart) {
 }
 
 // The app itself ended last time without a normal quit and the laptop did not restart: write what Windows' own crash log says
-// (which module crashed) so "Copy camera log" explains it. A crash inside a graphics driver already switched Safe Graphics on.
+// (which module crashed) so camera.log explains it. Safe Graphics is already the default on Windows (see lib/stability.mjs).
 if (gfxEval.appCrash) {
   const msg = describeAppCrash(gfxEval.appCrash);
   console.log('[stability] ' + msg);

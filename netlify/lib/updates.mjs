@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.147', date: '2026-12-03' },
   { version: '1.1.146', date: '2026-12-03' },
   { version: '1.1.145', date: '2026-12-02' },
   { version: '1.1.144', date: '2026-12-02' },
@@ -438,7 +439,26 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-03', title: 'Website: Choose whether the QR shows right away after the last photo, or waits until the guest taps Save Photo', for: ['website'],
+    date: '2026-12-03', title: 'Desktop 1.1.147: Safe graphics is on from the start on Windows laptops, and the app now records why it closed', for: ['app'], app: '1.1.147',
+    items: [
+      '🛡️ Windows laptops now start with Safe graphics already switched on, from the very first time you open the app. This helps laptops with unstable graphics drivers (some ASUS, Intel and AMD laptops) that were freezing or closing. There is nothing for you to do. A laptop where you already chose normal graphics stays on normal graphics.',
+      '🎛️ If live view or video looks choppy on a laptop that never freezes, open Setup → This laptop’s licence & diagnostics and tap Use normal graphics & restart. You can tap Use Safe graphics & restart there any time to go back.',
+      '🔎 On Windows, if the app ever closes by itself, the app’s own log now records why: a crash and which part crashed, the app being ended from Task Manager, or Windows running short of memory. Each start of the app also adds a line with the laptop’s memory and graphics chip. If you ask support for help, they can read it and find the cause faster.',
+      '🔄 If the booth screen keeps stopping, the app now restarts itself instead of leaving a blank window. It does this at most once every 5 minutes.',
+      '🧹 A rare background error no longer pops up an error box over the guest screen. It is written to the camera log instead.'
+    ]
+  },
+  {
+    date: '2026-12-03', title: 'Desktop 1.1.147, Android 1.2.60, iPad & iPhone 1.1.69 & Website: New Camera power setting keeps your camera ready between back-to-back guests', for: ['website', 'app', 'android', 'ipad'], app: '1.1.147', android: '1.2.60', ipad: '1.1.69',
+    items: [
+      '🔋 New Camera power choice in Setup → Camera: Balanced (the default), Always on, or Save battery. Balanced keeps a USB camera’s live view on while guests keep coming and lets the camera rest after 3 quiet minutes, so the next guest never waits for it to wake up.',
+      '🔌 Always on never lets the camera rest. Save battery rests the camera right after each guest, the way it worked before, which is easier on the camera battery but can mean a short wait for the next guest.',
+      '📷 On the camera itself, set Auto Power OFF to Disable. The booth wakes a sleeping camera by itself, but it cannot switch on a camera that has turned itself fully off.',
+      '🧭 The choice is saved on each device. It is not shared between your devices.'
+    ]
+  },
+  {
+    date: '2026-12-03', title: 'Desktop 1.1.147, Android 1.2.60, iPad & iPhone 1.1.69 & Website: Choose whether the QR shows right away after the last photo, or waits until the guest taps Save Photo', for: ['website', 'app', 'android', 'ipad'], app: '1.1.147', android: '1.2.60', ipad: '1.1.69',
     items: [
       '📸 New choice in Setup → Session → Countdown & retakes, called After the last photo. Show the QR right away works the way it always has: the final preview moves on to the QR by itself after the pause you set. Wait for Save Photo keeps the final preview on screen until the guest taps Save Photo, and only then shows the QR.',
       '👆 Guests can still retake a photo before they tap Save Photo. The button is called Print Photo when automatic printing is on, and Next: Customize when guest stickers are on. The Space key and a Bluetooth clicker work the same as a tap.',

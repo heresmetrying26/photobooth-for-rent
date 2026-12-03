@@ -92,11 +92,11 @@ assert.ok(event && event.parent === driveRoot, 'event folder made under the root
 
 const files = [
   ['1_strip.jpg', 'image/jpeg'], ['1_strip_solo_1.jpg', 'image/jpeg'], ['1_strip_solo_2.jpg', 'image/jpeg'], ['1_strip_master.png', 'image/png'],
-  ['2_gif.gif', 'image/gif'], ['2_strip.jpg', 'image/jpeg'], ['3_360.mp4', 'video/mp4'], ['4_guestbook.webm', 'video/webm'], ['5_strip_cam2.jpg', 'image/jpeg']
+  ['2_gif.gif', 'image/gif'], ['2_gif.mp4', 'video/mp4'], ['2_strip.jpg', 'image/jpeg'], ['3_360.mp4', 'video/mp4'], ['4_guestbook.webm', 'video/webm'], ['5_strip_cam2.jpg', 'image/jpeg']
 ];
 for (const [n, m] of files) { const r = upload(T, n, m); assert.ok(r.ok, n + ' uploaded: ' + JSON.stringify(r)); assert.ok(r.downloadUrl.includes(r.fileId)); assert.equal(r.folderName, 'Smith Wedding'); }
 assert.deepEqual(treeOf(event), [
-  '360 Videos/3_360.mp4', '360 Videos/4_guestbook.webm', 'GIFs/2_gif.gif', 'Masters/1_strip_master.png',
+  '360 Videos/3_360.mp4', '360 Videos/4_guestbook.webm', 'GIFs/2_gif.gif', 'GIFs/2_gif.mp4', 'Masters/1_strip_master.png',
   'Prints/1_strip.jpg', 'Prints/2_strip.jpg', 'Prints/5_strip_cam2.jpg', 'Solo Shots/1_strip_solo_1.jpg', 'Solo Shots/1_strip_solo_2.jpg'
 ]);
 assert.equal(event.children.filter((c) => c.kind === 'file').length, 0, 'nothing left flat in the event folder');

@@ -378,9 +378,9 @@ class LocalShareServer {
                     let name = fileUrl.lastPathComponent
                     let lower = name.lowercased()
                     let isVid = lower.hasSuffix(".mp4") || lower.hasSuffix(".mov") || lower.hasSuffix(".webm") || lower.hasSuffix(".m4v")
-                    let isGif = lower.hasSuffix(".gif")
+                    let isGif = lower.hasSuffix(".gif") || (isVid && lower.range(of: "_gif[._]", options: .regularExpression) != nil)
                     let isSolo = lower.range(of: "_solo_\\d+", options: .regularExpression) != nil
-                    let kind = (isVid && lower.contains("_guestbook")) ? "guestbook" : isVid ? "video" : isGif ? "gif" : isSolo ? "solo" : "photo"
+                    let kind = (isVid && lower.contains("_guestbook")) ? "guestbook" : isGif ? "gif" : isVid ? "video" : isSolo ? "solo" : "photo"
                     let prefix = name.components(separatedBy: "_").first ?? name
                     let encName = urlEsc(name)
                     let encPref = urlEsc(prefix)
@@ -389,6 +389,7 @@ class LocalShareServer {
                     var row: [String: Any] = [
                         "name": name,
                         "kind": kind,
+                        "isVideo": isVid,
                         "url": "/e/\(f.slug)/f/\(encName)",
                         "thumbUrl": "/e/\(f.slug)/t/\(encName)",
                         "pageUrl": "/e/\(f.slug)/p/\(encName)",
@@ -588,7 +589,7 @@ class LocalShareServer {
         if lower.hasSuffix(".png") { return "image/png" }
         if lower.hasSuffix(".webp") { return "image/webp" }
         if lower.hasSuffix(".gif") { return "image/gif" }
-        if lower.hasSuffix(".mp4") { return "video/mp4" }
+        if lower.hasSuffix(".mp4") || lower.hasSuffix(".m4v") { return "video/mp4" }
         if lower.hasSuffix(".mov") { return "video/quicktime" }
         if lower.hasSuffix(".webm") { return "video/webm" }
         return "application/octet-stream"
@@ -675,7 +676,7 @@ class LocalShareServer {
                 itemsHtml += """
                 <div class="card">
                     <a href="/e/\(folder.slug)/p/\(encName)">
-                        <video src="/e/\(folder.slug)/f/\(encName)" preload="metadata" muted playsinline></video>
+                        <video src="/e/\(folder.slug)/f/\(encName)#t=0.1" preload="metadata" muted playsinline></video>
                     </a>
                 </div>
                 """
@@ -736,9 +737,9 @@ class LocalShareServer {
         let safeFile = esc(filename)
         let lower = filename.lowercased()
         let isVideo = lower.hasSuffix(".mp4") || lower.hasSuffix(".webm") || lower.hasSuffix(".mov") || lower.hasSuffix(".m4v")
-        let isGif = lower.hasSuffix(".gif")
+        let isGif = lower.hasSuffix(".gif") || (isVideo && lower.range(of: "_gif[._]", options: .regularExpression) != nil)
         let mediaTag = isVideo ?
-            "<video src='/e/\(slug)/f/\(encName)' controls autoplay playsinline loop></video>" :
+            "<video src='/e/\(slug)/f/\(encName)' controls autoplay muted playsinline loop></video>" :
             "<img src='/e/\(slug)/f/\(encName)' alt='Photo' />"
         let printBtn = (!isVideo && !isGif) ? "<button class=\"btn alt\" type=\"button\" onclick=\"window.print()\">Print photo</button>" : ""
 
@@ -748,7 +749,7 @@ class LocalShareServer {
         <head>
             <meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>\(esc(eventName)) — Photo</title>
+            <title>\(esc(eventName)) — \(isGif ? "GIF" : isVideo ? "Video" : "Photo")</title>
             <style>
                 * { box-sizing: border-box; }
                 body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #F5F1EA; color: #1C1A1E; text-align: center; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 20px; }

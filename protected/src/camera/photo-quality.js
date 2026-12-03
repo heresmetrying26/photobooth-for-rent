@@ -321,6 +321,7 @@
           fields.style.display = 'none';
         }
         if (apply) apply.disabled = camGuideProbeState !== 'available' || !camSettingsChanged();
+        try { liveAssistRender(); } catch (e) { }
       }
       function camSettingsBind() {
         const read = document.getElementById('camSettingsReadBtn'), apply = document.getElementById('camSettingsApplyBtn');
@@ -448,6 +449,188 @@
         });
         camSettingsRender();
         camSettingsMsg(notDone.length ? 'Camera updated. ' + notDone.join('; ') + '.' : 'Camera settings updated.');
+      }
+
+      // ---- Brighter live view from the camera (a camera the Windows camera part can set the ISO of while live view runs) ----
+      // The camera's live picture follows the photo's exposure, so with a flash, a strobe or mirror glass it looks dark while the photo
+      // is fine. Raising the camera's ISO only while live view runs brightens it. The camera part puts the photo's own ISO back before
+      // every shot (usbLiveAssistRelease at "Pose", and again right before the shutter), so photos are never taken at the raised ISO.
+      // "Auto setup" looks at the live picture itself: it measures the camera's raw picture (liveAutoMeasure ignores the app's own
+      // on-screen brightening), raises the ISO a step at a time until the picture is bright enough, and saves that. The operator can
+      // instead pick any ISO by hand, or Off; whichever was used last is kept. Off until one of them is used.
+      // Top-level names here are var / function (never const / let): the camera connects from earlier code and must never meet a TDZ.
+      var PB_LIVE_ISO_KEY = 'pb_live_iso', PB_LIVE_ISO_MODE_KEY = 'pb_live_iso_mode';
+      var PB_LIVE_ISO_STEPS = [100, 200, 400, 800, 1600, 3200, 6400, 12800];
+      var PB_LIVE_AUTO_CAP = 6400;   // Auto setup never goes above this (more is mostly noise); 12800 can be picked by hand
+      var PB_LIVE_LOOK_LO = 0.42, PB_LIVE_LOOK_HI = 0.70, PB_LIVE_LOOK_AIM = 0.52;   // brightness of the raw picture (liveAutoMeasure gm, 0..1)
+      var liveAssistBusy = false;
+      function liveAssistIso() {
+        try { const v = Math.round(Number(localStorage.getItem(PB_LIVE_ISO_KEY))); return v > 0 && v <= 12800 ? v : 0; } catch (e) { return 0; }
+      }
+      function liveAssistSave(iso, mode) { camQSave(PB_LIVE_ISO_KEY, String(iso > 0 ? iso : 0)); camQSave(PB_LIVE_ISO_MODE_KEY, iso > 0 ? mode : ''); }
+      function liveAssistMsg(t, bad) { const e = document.getElementById('liveAssistMsg'); if (e) { e.textContent = t || ''; e.style.color = bad ? '#b3261e' : ''; } }
+      function liveAssistPct(gm) { return Math.round(Math.max(0, Math.min(1, gm)) * 100); }
+      // The camera would not take its photo ISO back (rare): the camera part has switched the assist off. Say so, and keep it off.
+      function liveAssistFault() {
+        liveAssistSave(0, '');
+        try { showToast('The camera would not take its photo ISO back, so “Brighter live view” was switched off. Check the ISO on the camera.', 12000); } catch (e) { }
+        liveAssistMsg('The camera would not take its photo ISO back, so this was switched off. Check the ISO on the camera, then try again.', true);
+        try { liveAssistRender(); } catch (e) { }
+      }
+      function liveAssistRender() {
+        const box = document.getElementById('liveAssistBox');
+        if (!box) return;
+        const cam = camGuideCamera();
+        const can = !!(cam && typeof cam.liveAssist === 'function' && camGuideProbeState === 'available' && camGuideProps && camGuideProps.liveAssist === true);
+        box.style.display = can ? 'block' : 'none';
+        if (!can) return;
+        const sel = document.getElementById('liveAssistSel'), btn = document.getElementById('liveAssistAutoBtn');
+        if (sel && !sel._pbBound) { sel._pbBound = true; sel.addEventListener('change', function () { liveAssistManual(Number(sel.value) || 0); }); }
+        if (btn && !btn._pbBound) { btn._pbBound = true; btn.addEventListener('click', function () { liveAssistAuto(); }); }
+        const cur = liveAssistIso();
+        if (sel) { sel.value = String(cur); sel.disabled = liveAssistBusy; }
+        if (btn) btn.disabled = liveAssistBusy;
+        const msg = document.getElementById('liveAssistMsg');
+        if (msg && !msg.textContent && !liveAssistBusy) {
+          const mode = camQStore(PB_LIVE_ISO_MODE_KEY) === 'auto' ? 'Auto setup' : 'you';
+          msg.textContent = cur
+            ? 'On, set by ' + mode + ': live view runs at ISO ' + cur + ' while guests watch. Photos use the camera’s own ISO' + (camGuideProps.iso > 0 ? ' (' + camGuideProps.iso + ')' : '') + '.'
+            : 'Off: live view shows the camera’s own brightness. Press Auto setup to brighten it.';
+        }
+      }
+      // Wait for n new live pictures (or ms). true = they came.
+      function liveAssistWaitFrames(n, ms) {
+        return new Promise(function (resolve) {
+          const start = (typeof usbCam !== 'undefined' && usbCam && usbCam.frameSeq) || 0, t0 = Date.now();
+          (function poll() {
+            const got = ((typeof usbCam !== 'undefined' && usbCam && usbCam.frameSeq) || 0) - start;
+            if (got >= n) return resolve(true);
+            if (Date.now() - t0 > ms) return resolve(false);
+            setTimeout(poll, 40);
+          })();
+        });
+      }
+      // How bright the camera's raw live picture is right now: the middle of three readings, each on a fresh picture. null = unreadable.
+      async function liveAssistLook() {
+        if (typeof liveAutoMeasure !== 'function') return null;
+        const v = [];
+        for (let i = 0; i < 3; i++) {
+          await liveAssistWaitFrames(2, 2500);
+          let m = null;
+          try { m = liveAutoMeasure(); } catch (e) { }
+          if (m && m.gm > 0) v.push(m);
+        }
+        if (!v.length) return null;
+        v.sort(function (a, b) { return a.gm - b.gm; });
+        return v[Math.floor(v.length / 2)];
+      }
+      function liveAssistResultText(j, iso, who) {
+        if (!(iso > 0)) return 'Off: live view shows the camera’s own brightness.';
+        if (!j.supported) return 'Saved, but the camera does not let the app change ISO in its current mode, so nothing is raised. Use the mode dial (M, Av or Tv).';
+        if (j.boosted) return 'Live view runs at ISO ' + j.boostIso + ' while guests watch (set by ' + who + '). Photos are taken at ISO ' + j.shotIso + '.';
+        return 'Saved ISO ' + iso + ', but nothing is raised right now: the photo ISO (' + j.shotIso + ') is already that high, or the camera is on Auto ISO.';
+      }
+      async function liveAssistManual(iso) {
+        const cam = camGuideCamera();
+        if (!cam || typeof cam.liveAssist !== 'function' || liveAssistBusy) return;
+        liveAssistBusy = true;
+        liveAssistRender();
+        try {
+          liveAssistMsg(iso > 0 ? 'Setting live view to ISO ' + iso + '…' : 'Switching it off…');
+          const j = await cam.liveAssist({ iso: iso });
+          if (!j) { liveAssistMsg('This camera connection cannot do that, so nothing was changed.', true); return; }
+          if (j.fault) { liveAssistFault(); return; }
+          liveAssistSave(iso, 'manual');
+          liveAssistMsg(liveAssistResultText(j, iso, 'you'));
+          try { usbLog('live-assist', { by: 'operator', wantedIso: iso, boosted: j.boosted, boostIso: j.boostIso, shotIso: j.shotIso }); } catch (e) { }
+        } catch (e) {
+          liveAssistMsg('The camera did not answer. Check the connection and try again.', true);
+        } finally {
+          liveAssistBusy = false;
+          liveAssistRender();
+        }
+      }
+      async function liveAssistAuto() {
+        const cam = camGuideCamera();
+        if (!cam || typeof cam.liveAssist !== 'function' || liveAssistBusy) return;
+        liveAssistBusy = true;
+        liveAssistRender();
+        const trail = [];
+        let sent = null;   // the last live view ISO given to the camera part: it must end up equal to what is saved
+        const send = function (iso) { sent = iso; return cam.liveAssist({ iso: iso }); };
+        try {
+          liveAssistMsg('Waking the live picture…');
+          try { if (typeof usbEnsureLive === 'function') await usbEnsureLive(); } catch (e) { }
+          if (!(await liveAssistWaitFrames(3, 8000))) { liveAssistMsg('There is no live picture yet. Wait until it shows on this step, then try again.', true); return; }
+          // 1. The camera's own look: assist off, read what the photo ISO is.
+          liveAssistMsg('Looking at the live picture…');
+          let j = await send(0);
+          if (!j) { liveAssistMsg('This camera connection cannot do that, so nothing was changed.', true); return; }
+          if (!j.supported) { liveAssistMsg('The camera does not let the app change ISO in its current mode (the mode dial locks it). Turn the dial to M, Av or Tv, or raise the ISO on the camera itself.', true); return; }
+          const base = Number(j.shotIso) || 0;
+          if (!(base > 0)) { liveAssistMsg('The camera is on Auto ISO. Choose a fixed ISO on the camera first, then run Auto setup again.', true); return; }
+          await liveAssistWaitFrames(6, 3000);
+          let look = await liveAssistLook();
+          if (!look) { liveAssistMsg('The live picture is black or cannot be read. Check the lens cap and that live view is on, then try again.', true); return; }
+          const first = look.gm;
+          trail.push({ iso: base, gm: Math.round(look.gm * 100) / 100 });
+          if (look.gm >= PB_LIVE_LOOK_LO) {
+            liveAssistSave(0, '');
+            liveAssistMsg('The live picture already looks bright (brightness ' + liveAssistPct(first) + ' of 100), so nothing was raised. Live view shows the camera’s own brightness.');
+            return;
+          }
+          // 2. Raise the ISO a step at a time. The jump is planned from how dark it is (a stop of ISO is about 1.4x brighter on screen),
+          // then checked on the real picture; never above the Auto setup limit.
+          let iso = base, prev = base;
+          for (let round = 0; round < 6; round++) {
+            const stops = Math.max(1, Math.round(2.2 * Math.log2(PB_LIVE_LOOK_AIM / Math.max(look.gm, 0.03))));
+            const want = iso * Math.pow(2, stops);
+            let next = PB_LIVE_ISO_STEPS.find(function (s) { return s >= want * 0.97; }) || PB_LIVE_AUTO_CAP;
+            next = Math.min(next, PB_LIVE_AUTO_CAP);
+            if (next <= iso * 1.05) break;   // already at the limit
+            liveAssistMsg('Trying ISO ' + next + '…');
+            j = await send(next);
+            if (!j) { liveAssistMsg('The camera did not answer. Nothing was saved.', true); return; }
+            if (j.fault) { liveAssistFault(); return; }
+            if (!j.boosted) break;           // the camera would not go to that ISO
+            iso = Number(j.boostIso) || next;
+            await liveAssistWaitFrames(6, 3000);
+            look = await liveAssistLook();
+            if (!look) { liveAssistMsg('The live picture could not be read. Nothing was saved.', true); return; }
+            trail.push({ iso: iso, gm: Math.round(look.gm * 100) / 100 });
+            if (look.gm >= PB_LIVE_LOOK_LO) break;
+          }
+          // 3. A big jump can overshoot: try the step just below, and keep it if that is still bright enough.
+          if (look.gm > PB_LIVE_LOOK_HI && iso > base * 1.05) {
+            const lower = PB_LIVE_ISO_STEPS.filter(function (s) { return s < iso * 0.99 && s > base * 1.05; }).pop();
+            if (lower) {
+              const back = await send(lower);
+              if (back && back.boosted && !back.fault) {
+                await liveAssistWaitFrames(6, 3000);
+                const lk = await liveAssistLook();
+                if (lk && lk.gm >= PB_LIVE_LOOK_LO) { look = lk; iso = Number(back.boostIso) || lower; trail.push({ iso: iso, gm: Math.round(lk.gm * 100) / 100 }); }
+                else await send(iso);   // not bright enough one step lower: back to where it was
+              } else { await send(iso); }
+            }
+          }
+          if (!(iso > base * 1.05)) {
+            liveAssistSave(0, '');
+            liveAssistMsg('Auto setup could not raise the ISO: the camera did not accept a higher one. Live view shows the camera’s own brightness.', true);
+            return;
+          }
+          liveAssistSave(iso, 'auto');
+          const ok = look.gm >= PB_LIVE_LOOK_LO;
+          liveAssistMsg('The live picture looked dark (brightness ' + liveAssistPct(first) + ' of 100). Live view now runs at ISO ' + iso + ' (brightness ' + liveAssistPct(look.gm) + ' of 100). Photos are still taken at ISO ' + base + '.' +
+            (ok ? '' : ' It is still a little dim: add light on the guests, or pick a higher ISO yourself. The app also brightens it on screen.'));
+        } catch (e) {
+          liveAssistMsg('Auto setup stopped: the camera did not answer. Check the connection and try again. Nothing was saved.', true);
+        } finally {
+          // However it ended, the camera part must run what is saved (a stop halfway must not leave a raised ISO that was never saved).
+          if (sent !== null && sent !== liveAssistIso()) { try { await cam.liveAssist({ iso: liveAssistIso() }); } catch (e) { } }
+          try { usbLog('live-assist', { by: 'auto-setup', saved: liveAssistIso(), trail: trail }); } catch (e) { }
+          liveAssistBusy = false;
+          liveAssistRender();
+        }
       }
 
       // What to tell the operator about a photo: grain, motion blur, no focus lock. A brand can add its own lines (p.extraWarnings).

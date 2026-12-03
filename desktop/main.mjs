@@ -688,6 +688,7 @@ function wireIpc() {
   ipcMain.handle('pb4u:hotspotSetup', async () => { const r = await hotspotSetup(); return { ...r, info: hotspotInfo() }; });
   ipcMain.handle('pb4u:hotspotFixFirewall', async () => { const r = await hotspotFixFirewall(); return { ...r, info: hotspotInfo() }; });
   ipcMain.handle('pb4u:vgFinalize', async (e, req) => SPIN.finalizeGuestbookVideo(req || {}));
+  ipcMain.handle('pb4u:encodeGifMp4', async (e, req) => SPIN.encodeGifMp4(req || {}));
   ipcMain.handle('pb4u:info', async () => ({
     licence: L.info(), version: VERSION, update: U.info(), photos: photosRoot(), share: shareBase(), lanIp: lanAddress(), port: sharePortNow(), server: L.SERVER,
     appMode: allowedAppMode(), onlineMode: isOnlineMode()
@@ -1227,6 +1228,13 @@ app.whenReady().then(async () => {
       const qs = new URLSearchParams({ printer: printer || '' });
       const r = await handleHelper(new Request('app://booth/helper/printer/caps?' + qs.toString()), '/printer/caps', qs);
       return await r.json().catch(() => ({ ok: false }));
+    },
+    getJobStatus: async ({ printer, trackId, doubleCheck }) => {
+      const qs = new URLSearchParams({ printer: printer || '' });
+      if (trackId) qs.set('trackId', trackId);
+      if (doubleCheck) qs.set('doubleCheck', '1');
+      const r = await handleHelper(new Request('app://booth/helper/printer/job-status?' + qs.toString()), '/printer/job-status', qs);
+      return await r.json().catch(() => ({ ok: true, supported: false, state: 'unknown', error: '' }));
     },
     printJob: async (body) => {
       const r = await handleHelper(new Request('app://booth/helper/print', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }), '/print', new URLSearchParams());

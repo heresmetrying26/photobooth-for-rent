@@ -4072,9 +4072,10 @@ final class SpinArmViewController: UIViewController,
         if isStandaloneMode {
             let motIcon = SpinPresetCatalog.shared.motionItem(for: studioLook.preset)?.icon ?? "🎬"
             let motShort = SpinPresetCatalog.shared.motionShortLabel(for: studioLook.preset)
+            let durTag = studioLook.targetDuration > 0 ? " · \(studioLook.targetDuration)s" : ""
             let fxTag = (studioLook.fx != "none" && studioLook.fxOpacity > 0) ? " · ✨ \(SpinPresetCatalog.shared.fxName(for: studioLook.fx))" : ""
             let nameTag = studioLook.templateName.isEmpty ? "" : " · \(studioLook.templateName)"
-            lookQuickBtn.setTitle("\(motIcon) \(motShort)\(nameTag)\(fxTag) ▾", for: .normal)
+            lookQuickBtn.setTitle("\(motIcon) \(motShort)\(durTag)\(nameTag)\(fxTag) ▾", for: .normal)
             pairBtn.setTitle("📱 Station", for: .normal)
         } else {
             pairBtn.setTitle("📷 Pair QR", for: .normal)

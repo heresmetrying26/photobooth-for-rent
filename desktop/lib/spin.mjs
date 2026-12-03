@@ -1206,3 +1206,119 @@ export async function prepareSyncAudio(inputPath, maxSec = 45) {
     try { if (existsSync(out)) unlinkSync(out); } catch { /* ignore */ }
   }
 }
+
+// Encodes a booth GIF / Boomerang / Slideshow / Flipbook clip into a social-media-ready H.264 MP4.
+// Encodes 1 unique cycle from the deduplicated JPEG frames + concat schedule, then clones
+// additional repeats via `-stream_loop <repeats - 1> -c copy` (no re-encoding) with `+faststart`.
+export async function encodeGifMp4({ frames, schedule, width, height, repeats = 1 } = {}) {
+  if (!Array.isArray(frames) || !frames.length || frames.length > 240) {
+    return { ok: false, error: 'Invalid frames array.' };
+  }
+  if (!Array.isArray(schedule) || !schedule.length || schedule.length > 600) {
+    return { ok: false, error: 'Invalid frame schedule.' };
+  }
+  const bin = await findFfmpeg();
+  if (!bin) return { ok: false, error: 'FFmpeg is not available on this laptop.' };
+
+  const rep = clamp(Math.round(Number(repeats) || 1), 1, 3);
+  const wEven = width ? Math.max(2, Math.floor(Number(width) / 2) * 2) : 0;
+  const hEven = height ? Math.max(2, Math.floor(Number(height) / 2) * 2) : 0;
+
+  const baseDir = tempDir || os.tmpdir();
+  mkdirSync(baseDir, { recursive: true });
+  const workDir = join(baseDir, 'pb4u-gifmp4-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
+  try {
+    mkdirSync(workDir, { recursive: true });
+    for (let i = 0; i < frames.length; i++) {
+      const f = frames[i];
+      if (!f) return { ok: false, error: 'Missing frame ' + i };
+      const buf = Buffer.isBuffer(f)
+        ? f
+        : (ArrayBuffer.isView(f) ? Buffer.from(f.buffer, f.byteOffset, f.byteLength) : Buffer.from(f));
+      if (!buf.length || buf.length > 20 * 1024 * 1024) {
+        return { ok: false, error: 'Invalid frame size at index ' + i };
+      }
+      writeFileSync(join(workDir, 'f' + String(i).padStart(4, '0') + '.jpg'), buf);
+    }
+
+    const lines = [];
+    let lastFile = null;
+    let totalCycleMs = 0;
+    for (let i = 0; i < schedule.length; i++) {
+      const st = schedule[i] || {};
+      const idx = Math.floor(Number(st.idx));
+      if (!Number.isFinite(idx) || idx < 0 || idx >= frames.length) {
+        return { ok: false, error: 'Schedule frame index out of range at step ' + i };
+      }
+      const dMs = clamp(Number(st.delayMs) || 120, 10, 10000);
+      totalCycleMs += dMs;
+      const durSec = dMs / 1000;
+      const fname = 'f' + String(idx).padStart(4, '0') + '.jpg';
+      lines.push("file '" + fname + "'");
+      lines.push('duration ' + durSec.toFixed(4));
+      lastFile = fname;
+    }
+    // FFmpeg concat demuxer requires repeating the final file entry so its duration is honored;
+    // `-t` then trims the trailing duplicate at the exact end of the cycle.
+    if (lastFile) lines.push("file '" + lastFile + "'");
+    const listPath = join(workDir, 'list.txt');
+    writeFileSync(listPath, lines.join('\n') + '\n', 'utf8');
+
+    const cyclePath = join(workDir, 'cycle.mp4');
+    const outPath = join(workDir, 'out.mp4');
+    const vf = (wEven && hEven)
+      ? 'scale=' + wEven + ':' + hEven + ':flags=lanczos'
+      : 'scale=trunc(iw/2)*2:trunc(ih/2)*2';
+
+    const macroblocks = (wEven && hEven) ? (Math.ceil(wEven / 16) * Math.ceil(hEven / 16)) : 3600;
+    const h264Level = macroblocks > 3600 ? '4.0' : '3.1';
+    const target1 = rep > 1 ? cyclePath : outPath;
+    const encArgs = [
+      '-hide_banner', '-y',
+      '-f', 'concat', '-safe', '0', '-i', listPath,
+      '-vf', vf,
+      '-vsync', 'cfr',
+      '-r', '30',
+      '-t', (totalCycleMs / 1000).toFixed(4),
+      '-c:v', 'libx264',
+      '-profile:v', 'baseline',
+      '-level', h264Level,
+      '-pix_fmt', 'yuv420p',
+      '-bf', '0',
+      '-preset', 'veryfast',
+      '-crf', '22',
+      '-an'
+    ];
+    if (rep <= 1) encArgs.push('-movflags', '+faststart');
+    encArgs.push(target1);
+
+    const r1 = await run(bin, encArgs, { timeout: 60000 });
+    if (r1.code !== 0 || !existsSync(target1)) {
+      const tail = (r1.err || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(-4).join(' | ');
+      return { ok: false, error: 'FFmpeg MP4 encode failed' + (tail ? ': ' + tail.slice(0, 260) : '.') };
+    }
+
+    if (rep > 1) {
+      const r2 = await run(bin, [
+        '-hide_banner', '-y',
+        '-stream_loop', String(rep - 1),
+        '-i', cyclePath,
+        '-c', 'copy',
+        '-movflags', '+faststart',
+        outPath
+      ], { timeout: 30000 });
+      if (r2.code !== 0 || !existsSync(outPath)) {
+        const tail = (r2.err || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(-4).join(' | ');
+        return { ok: false, error: 'FFmpeg MP4 loop clone failed' + (tail ? ': ' + tail.slice(0, 260) : '.') };
+      }
+    }
+
+    const outBuf = readFileSync(outPath);
+    if (!outBuf.length) return { ok: false, error: 'FFmpeg produced empty MP4.' };
+    return { ok: true, bytes: new Uint8Array(outBuf) };
+  } catch (e) {
+    return { ok: false, error: String((e && e.message) || e) };
+  } finally {
+    try { rmSync(workDir, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+}

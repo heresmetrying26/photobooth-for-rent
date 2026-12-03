@@ -24,6 +24,7 @@ data class SpinStudioLook(
     var flash: Boolean = true,
     var orient: String = "portrait",       // portrait | square | landscape
     var quality: Int = 1080,               // 1080 | 720 | 540
+    var targetDuration: Int = 20,          // 0 = Auto (natural motion), 15 | 20 | 25 | 30 | 45 seconds (Reels-ready)
     var lut: String = "none",              // none | glam_bw | teal_orange | golden_hour | vibrant | vintage
     var overlay: Boolean = true,
     var frameStyle: String = "floral_gold",// floral_gold | gilded_art_deco | neon_cyberpunk | classic_box | custom | none
@@ -111,6 +112,7 @@ data class SpinStudioLook(
         put("flash", flash)
         put("orient", orient)
         put("quality", quality)
+        put("targetDuration", targetDuration)
         put("lut", lut)
         put("overlay", overlay)
         put("frameStyle", frameStyle)
@@ -199,6 +201,10 @@ data class SpinStudioLook(
             if (or in listOf("portrait", "square", "landscape")) s.orient = or
             val q = o.optInt("quality", s.quality)
             if (q in listOf(1080, 720, 540)) s.quality = q
+            if (o.has("targetDuration")) {
+                val td = o.optInt("targetDuration", s.targetDuration)
+                s.targetDuration = if (td <= 0) 0 else td.coerceIn(12, 45)
+            }
             if (o.has("lut")) s.lut = normalizeLutId(o.optString("lut", s.lut))
             if (o.has("overlay")) s.overlay = o.optBoolean("overlay", s.overlay)
             val fs = o.optString("frameStyle", "")
@@ -572,12 +578,13 @@ object SpinPresetCatalog {
 
     fun motionShortLabel(id: String): String = motionItem(id)?.shortLabel ?: "Slow-Mo"
 
-    fun parseColor(hex: String, alpha: Int = 255): Int {
+    fun parseColor(hex: String, alpha: Int? = null): Int {
         return try {
             val base = Color.parseColor(if (hex.startsWith("#")) hex else "#$hex")
-            Color.argb(alpha.coerceIn(0, 255), Color.red(base), Color.green(base), Color.blue(base))
+            val a = (alpha ?: Color.alpha(base)).coerceIn(0, 255)
+            Color.argb(a, Color.red(base), Color.green(base), Color.blue(base))
         } catch (_: Exception) {
-            Color.argb(alpha.coerceIn(0, 255), 255, 255, 255)
+            Color.argb((alpha ?: 255).coerceIn(0, 255), 255, 255, 255)
         }
     }
 }

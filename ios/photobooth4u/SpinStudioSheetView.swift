@@ -603,6 +603,31 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
             row?.addArrangedSubview(btn)
         }
 
+        // Final Video Length (Reels 15–25s · Extended 30–45s)
+        contentStack.addArrangedSubview(makeSectionLabel("⏱️ Final Video Length (Reels: 15–25s · Extended: 30–45s)"))
+        let durScroll = makeHorizontalChipScroll()
+        let durRow = durScroll.subviews.first as! UIStackView
+        let durs: [(Int, String)] = [(0, "Auto"), (15, "15s"), (20, "20s ★"), (25, "25s"), (30, "30s"), (45, "45s")]
+        for (sec, lbl) in durs {
+            let chip = makeChip(lbl, selected: look.targetDuration == sec)
+            chip.addAction(UIAction { [weak self] _ in
+                guard let self = self else { return }
+                var next = self.look
+                next.targetDuration = sec
+                self.commitLook(next)
+            }, for: .touchUpInside)
+            durRow.addArrangedSubview(chip)
+        }
+        contentStack.addArrangedSubview(durScroll)
+        if look.targetDuration >= 30 {
+            let note = UILabel()
+            note.text = "⚡ Auto-optimised at 720p HD (background priority) so 30–45s exports stay cool, lag-free & quick over Wi-Fi."
+            note.font = .systemFont(ofSize: 11, weight: .medium)
+            note.textColor = UIColor(red: 0.55, green: 0.89, blue: 0.66, alpha: 1)
+            note.numberOfLines = 0
+            contentStack.addArrangedSubview(note)
+        }
+
         // Dynamic Zoom & Beat Flash toggles
         let zRow = makeSwitchRow("🔍 Dynamic Zoom (smooth slow-mo punch-in)", isOn: look.zoom) { [weak self] on in
             guard let self = self else { return }

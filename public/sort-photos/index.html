@@ -147,7 +147,7 @@
   var CATS = [
     { id: 'Prints',     why: 'Finished template photos and strips (everything that is not one of the types below).' },
     { id: 'Solo Shots', why: 'Single photos named …_solo_1, …_solo_2 and so on.' },
-    { id: 'GIFs',       why: 'Animated GIFs.' },
+    { id: 'GIFs',       why: 'Animated GIFs and looping GIF MP4s.' },
     { id: '360 Videos', why: '360 videos and guestbook video messages (mp4, mov, webm).' },
     { id: 'Masters',    why: 'Lossless PNG copies named …_master.png (for the operator only).' }
   ];
@@ -156,8 +156,8 @@
   function categoryOf(name) {
     var n = String(name || '');
     if (/_master\.png$/i.test(n)) return 'Masters';
+    if (/\.gif$/i.test(n) || /_gif[._]/i.test(n)) return 'GIFs';
     if (/\.(mp4|webm|mov|m4v)$/i.test(n) || /^360_|_360\./i.test(n)) return '360 Videos';
-    if (/\.gif$/i.test(n) || /_gif\./i.test(n)) return 'GIFs';
     if (/_solo_\d+/i.test(n)) return 'Solo Shots';
     return 'Prints';
   }

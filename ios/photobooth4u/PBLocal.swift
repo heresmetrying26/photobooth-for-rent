@@ -218,11 +218,11 @@ class PBLocal {
 
     private func categoryOf(_ name: String) -> String {
         let lower = name.lowercased()
-        if lower.hasSuffix(".mp4") || lower.hasSuffix(".webm") || lower.hasSuffix(".mov") || lower.hasPrefix("360_") {
-            return "360 Videos"
-        }
-        if lower.hasSuffix(".gif") || lower.contains("_gif.") {
+        if lower.hasSuffix(".gif") || lower.range(of: "_gif[._]", options: .regularExpression) != nil {
             return "GIFs"
+        }
+        if lower.hasSuffix(".mp4") || lower.hasSuffix(".webm") || lower.hasSuffix(".mov") || lower.hasSuffix(".m4v") || lower.hasPrefix("360_") {
+            return "360 Videos"
         }
         if lower.range(of: "_solo_\\d+", options: .regularExpression) != nil {
             return "Solo Shots"

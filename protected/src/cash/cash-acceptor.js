@@ -1,10 +1,13 @@
 /* ---- ESP32 Link: Two-way Cash Acceptor + Relay Module + NeoPixel controller (works offline) ----
    1. ESP32 -> Booth (credits): reads coin/bill pulses and sends short messages:
         c<pesos>\n     e.g.  c5\n  (P5 coin)   c100\n  (P100 bill)
+        busy\n       a bill is still being counted (a long pulse train); the credit follows.
+                     Sent over serial / Bluetooth only, never typed out as a keyboard.
    2. Booth -> ESP32 (two-way status commands, newline-terminated):
         session_idle, template_selection, price{50}, credit{5}, cash_open, cash_close,
         payment_success, session_start, countdown_3, countdown_2, countdown_1,
-        shutter_flash, start_print, print_done, session_end, session_cancel
+        shutter_flash, preview (guest is looking at the finished photo before Print), start_print, print_done,
+        session_end, session_cancel
    How the ESP32 connects (chosen per device in Setup -> Guest payment / Light & sound):
      ble      : Bluetooth Serial — BLE Nordic UART / Classic BT SPP on Android Tablet App (window.__Esp32Bridge),
                 or BLE Nordic UART (Web Bluetooth) on Chrome / Edge. Two-way!
@@ -18,7 +21,7 @@ var CASH_NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 var CASH_NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';   // App -> ESP32 (write)
 var CASH_NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';   // ESP32 -> App (notify)
 var cashLink = { mode: '', state: 'idle', name: '', note: '' };     // state: idle | connecting | ready | lost | unsupported
-var cashHooks = { credit: null, status: null };                    // set by the payment / setup code
+var cashHooks = { credit: null, status: null, busy: null };       // set by the payment / setup code
 var cashKeyParser = null, cashKeyBound = false, cashBle = null, cashSerial = null, cashLinkEnabled = false;
 var cashSerialParser = null, cashNativeRetryTimer = null, cashNativeRetryMs = 3000;
 var cashStatusTimer = null, cashNativeBridgeRef = null, cashNativeAvailCache = false;
@@ -82,16 +85,14 @@ function cashParserNew(onCredit, opts) {
   return { ch: ch, feed: feed, reset: reset, active: function () { return st === 1; } };
 }
 
+// A whole line from the ESP32 that is not a credit: an acknowledgement, or "busy" while it counts a big bill.
+function cashOnLine(ln) {
+  cashLastRx = ln;
+  if (ln === 'busy' && typeof cashHooks.busy === 'function') { try { cashHooks.busy(); } catch (e) { } }
+  cashNotifyStatusSoon();
+}
 function cashFeedText(text, source, customParser) {
-  if (!cashSerialParser) {
-    cashSerialParser = cashParserNew(cashCredit, {
-      strictLine: true,
-      onLine: function (ln) {
-        cashLastRx = ln;
-        cashNotifyStatusSoon();
-      }
-    });
-  }
+  if (!cashSerialParser) cashSerialParser = cashParserNew(cashCredit, { strictLine: true, onLine: cashOnLine });
   (customParser || cashSerialParser).feed(text);
 }
 
@@ -128,21 +129,34 @@ function cashStats() {
   var s = null;
   try { s = JSON.parse(localStorage.getItem(CASH_STATS_KEY) || 'null'); } catch (e) { }
   s = s && typeof s === 'object' ? s : {};
-  return { since: Number(s.since) || 0, inTotal: Math.max(0, Math.floor(Number(s.inTotal) || 0)), sold: Math.max(0, Math.floor(Number(s.sold) || 0)), sessions: Math.max(0, Math.floor(Number(s.sessions) || 0)) };
+  var n = function (v) { return Math.max(0, Math.floor(Number(v) || 0)); };
+  // inTotal = real cash + test credit. It always adds up: inTotal + carried = sold + expired + cleared + credit waiting.
+  return { since: Number(s.since) || 0, inTotal: n(s.inTotal), sold: n(s.sold), sessions: n(s.sessions), testIn: n(s.testIn), expired: n(s.expired), cleared: n(s.cleared), carried: n(s.carried) };
 }
 function cashSaveStats(s) { try { localStorage.setItem(CASH_STATS_KEY, JSON.stringify(s)); } catch (e) { } }
-function cashStatsReset() { cashSaveStats({ since: Date.now(), inTotal: 0, sold: 0, sessions: 0 }); }
+function cashStatsReset() { cashSaveStats({ since: Date.now(), inTotal: 0, sold: 0, sessions: 0, testIn: 0, expired: 0, cleared: 0, carried: cashBalance() }); }
+// kind: in (a real coin / bill) | test (the Setup test button) | expired / cleared (credit nobody used) | sold (a session took its price)
 function cashNote(kind, n) {
   var s = cashStats(); if (!s.since) s.since = Date.now();
-  if (kind === 'in') s.inTotal += n; else { s.sold += n; s.sessions += 1; }
+  if (kind === 'in') s.inTotal += n;
+  else if (kind === 'test') { s.inTotal += n; s.testIn += n; }
+  else if (kind === 'expired') s.expired += n;
+  else if (kind === 'cleared') s.cleared += n;
+  else { s.sold += n; s.sessions += 1; }
   cashSaveStats(s);
 }
-// One coin / bill arrived.
-function cashCredit(n) {
+// Takes all the waiting credit off the device and writes it in the count as expired or cleared. Returns how much it was.
+function cashWriteOff(kind) {
+  var b = cashBalance();
+  if (b > 0) { cashNote(kind, b); cashSetBalance(0); }
+  return b;
+}
+// One coin / bill arrived. opts.test = credit added by the Setup test button (kept apart in the operator's count).
+function cashCredit(n, opts) {
   n = Math.floor(Number(n) || 0);
   if (!(n >= 1 && n <= CASH_MAX_ONE)) return 0;
   if (typeof payCashOn === 'function' && !payCashOn()) return 0;   // Lighting-only mode (free event): ignore stray coin pulses
-  cashSetBalance(cashBalance() + n); cashNote('in', n);
+  cashSetBalance(cashBalance() + n); cashNote(opts && opts.test ? 'test' : 'in', n);
   if (typeof cashHooks.credit === 'function') { try { cashHooks.credit(n); } catch (e) { } }
   return n;
 }
@@ -283,7 +297,7 @@ function cashKeyHandler(e) {
 function cashKeyStart() {
   cashKeyParser = cashParserNew(cashCredit, { strictLine: false });
   if (!cashKeyBound) { window.addEventListener('keydown', cashKeyHandler, true); cashKeyBound = true; }
-  cashSetLink('ready', 'Listening for ESP32 keyboard (credits only; use BLE/USB serial for relays)', 'Keyboard');
+  cashSetLink('ready', 'Listening for ESP32 keyboard (credits only. It cannot tell if the ESP32 is paired: check it is, or use BLE/USB serial)', 'Keyboard');
 }
 
 function cashScheduleNativeRetry() {
@@ -351,7 +365,7 @@ function cashBleDrop() {
   cashBle = null;
 }
 async function cashBleOpen(dev) {
-  var parser = cashParserNew(cashCredit, { strictLine: true, onLine: function (ln) { cashLastRx = ln; } }), dec = new TextDecoder();
+  var parser = cashParserNew(cashCredit, { strictLine: true, onLine: cashOnLine }), dec = new TextDecoder();
   var srv = await dev.gatt.connect();
   var svc = await srv.getPrimaryService(CASH_NUS);
   var ch = await svc.getCharacteristic(CASH_NUS_TX);
@@ -433,7 +447,7 @@ async function cashSerialDrop() {
 async function cashSerialOpen(port) {
   await port.open({ baudRate: 115200 });
   var me = { port: port, reader: null, stop: false, writeChain: Promise.resolve() };
-  var parser = cashParserNew(cashCredit, { strictLine: true, onLine: function (ln) { cashLastRx = ln; } }), dec = new TextDecoder();
+  var parser = cashParserNew(cashCredit, { strictLine: true, onLine: cashOnLine }), dec = new TextDecoder();
   cashSerial = me;
   cashSetLink('ready', 'USB connected (two-way)', 'ESP32 (USB)');
   cashSendCurrentState();
@@ -476,7 +490,7 @@ async function cashStart(pick) {
   if (cashLink.mode && cashLink.mode !== m) await cashStopLink(true);
   cashLink.mode = m;
   if (!cashSupports(m)) { cashSetLink('unsupported', m === 'ble' ? 'Bluetooth serial isn’t available here. Use Keyboard, or Chrome / Edge / Android App.' : 'USB serial isn’t available here. Use Bluetooth or Keyboard, or Chrome / Edge.'); return false; }
-  if (m === 'keyboard') { if (!cashKeyParser) cashKeyStart(); else cashSetLink('ready', 'Listening for ESP32 keyboard (credits only; use BLE/USB serial for relays)', 'Keyboard'); return true; }
+  if (m === 'keyboard') { if (!cashKeyParser) cashKeyStart(); else cashSetLink('ready', 'Listening for ESP32 keyboard (credits only. It cannot tell if the ESP32 is paired: check it is, or use BLE/USB serial)', 'Keyboard'); return true; }
   if (cashLink.state === 'ready' && !pick) return true;
   if (cashLink.state === 'connecting' && !pick) return false;
   return m === 'ble' ? cashBleConnect(!!pick) : cashSerialConnect(!!pick);

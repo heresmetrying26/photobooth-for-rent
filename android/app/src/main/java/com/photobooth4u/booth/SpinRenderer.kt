@@ -112,12 +112,13 @@ object SpinRenderer {
         val customOverlayKey: String = "",
         val musicFile: File? = null,
         val trimStartSec: Double = 0.25,
-        val maxSourceSec: Double = 10.0
+        val maxSourceSec: Double = 18.0
     )
 
     private const val OUT_FPS = 30
     private const val FRAME_US = 1_000_000L / OUT_FPS
     private const val CODEC_TIMEOUT_US = 10_000L
+    private const val MAX_IDLE_SPINS = 400
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun render(
@@ -129,10 +130,20 @@ object SpinRenderer {
     ) {
         val appCtx = ctx.applicationContext
         Thread({
-            try {
-                val out = renderSync(appCtx, sourceFile, options) { p ->
-                    if (onProgress != null) mainHandler.post { onProgress(p) }
+            // Keep render at background priority so live Camera2 preview & UI touches never lag or freeze
+            try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) } catch (_: Throwable) { }
+            var lastUiProgressMs = 0L
+            val throttledProgress: (Float) -> Unit = { p ->
+                if (onProgress != null) {
+                    val now = System.currentTimeMillis()
+                    if (p >= 0.99f || now - lastUiProgressMs >= 120L) {
+                        lastUiProgressMs = now
+                        mainHandler.post { onProgress(p) }
+                    }
                 }
+            }
+            try {
+                val out = renderSync(appCtx, sourceFile, options, throttledProgress)
                 mainHandler.post {
                     onProgress?.invoke(1.0f)
                     onDone(Result.success(out))
@@ -181,13 +192,22 @@ object SpinRenderer {
         val colorLook = ColorLook.fromId(studioLook.lut)
         val wantsReverse = studioLook.reverse || motion == MotionPreset.BOOMERANG || motion == MotionPreset.SLOW_MO_ROLLER
 
-        val trimStart = if (totalDurSec > options.trimStartSec + 0.6) options.trimStartSec else 0.0
-        val usableLimit = if (wantsReverse) min(options.maxSourceSec, 3.2) else options.maxSourceSec
-        val usableDur = max(0.35, min(usableLimit, totalDurSec - trimStart))
+        val baseTrim = if (totalDurSec > options.trimStartSec + 0.6) options.trimStartSec else 0.0
+        val targetSec = if (studioLook.targetDuration > 0) studioLook.targetDuration.coerceIn(12, 45).toDouble() else 0.0
+        val revMaxSrc = if (targetSec >= 30.0) 5.5 else 4.8
+        val usableLimit = if (wantsReverse) min(options.maxSourceSec, revMaxSrc) else options.maxSourceSec
+        var trimStart = baseTrim
+        var usableDur = max(0.35, min(usableLimit, totalDurSec - baseTrim))
+        if (motion == MotionPreset.SUPER_SLOW && targetSec > 0.0 && usableDur * 4.0 > targetSec + 1.5) {
+            val bestWin = max(1.5, targetSec / 4.0)
+            trimStart = baseTrim + max(0.0, (usableDur - bestWin) * 0.5)
+            usableDur = bestWin
+        }
         val trimEnd = trimStart + usableDur
 
-        // Cap reverse modes to 720p max so chunked reverse stays fast and memory-safe on all phones
-        val effectiveQuality = if (wantsReverse && studioLook.quality > 720) 720 else studioLook.quality
+        // Auto-cap reverse modes AND long 30–45s exports to <=720p so encode stays ~2.2x faster, cooler, and under ~22 MB for quick QR sharing
+        val isLongExport = targetSec >= 30.0
+        val effectiveQuality = if ((wantsReverse || isLongExport) && studioLook.quality > 720) 720 else studioLook.quality
         var (outW, outH) = aspect.dimensions(effectiveQuality)
 
         val plan = buildMotionPlan(studioLook, motion, usableDur)
@@ -230,7 +250,7 @@ object SpinRenderer {
                     onProgress(1.0f)
                     return finalOut
                 }
-            } else if (audioMode == "original" && motion == MotionPreset.ORIGINAL && !plan.includeReverse && volGain > 0.01f) {
+            } else if (audioMode == "original" && motion == MotionPreset.ORIGINAL && !plan.includeReverse && plan.cycles == 1 && volGain > 0.01f) {
                 onProgress(0.88f)
                 val okOrig = attachAudio(videoTemp, sourceFile, finalOut, startOffsetUs = (trimStart * 1_000_000.0).toLong(), loop = false, volumeGain = volGain)
                 if (okOrig && finalOut.exists() && finalOut.length() > 1024L) {
@@ -262,28 +282,30 @@ object SpinRenderer {
     private data class MotionPlan(
         val segments: List<OutSegment>,
         val totalFwdOutSec: Double,
+        val revPassOutSec: Double,
+        val cycles: Int,
         val totalOutSec: Double,
         val includeReverse: Boolean,
         val flashTimes: List<Double>,
-        val zoomWindow: Pair<Double, Double>?
+        val zoomWindows: List<Pair<Double, Double>>
     )
 
     private fun buildMotionPlan(look: SpinStudioLook, motion: MotionPreset, usableDur: Double): MotionPlan {
-        val segs = mutableListOf<OutSegment>()
+        val rawSegs = mutableListOf<OutSegment>()
         val includeReverse = look.reverse || motion == MotionPreset.BOOMERANG || motion == MotionPreset.SLOW_MO_ROLLER
 
         fun addEqualRates(rates: List<Double>) {
             val clean = rates.filter { it in 0.25..4.0 }
             if (clean.isEmpty()) {
-                segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
+                rawSegs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
                 return
             }
             val slice = usableDur / clean.size.toDouble()
             clean.forEachIndexed { idx, r ->
                 val s0 = idx * slice
                 val s1 = if (idx == clean.lastIndex) usableDur else (idx + 1) * slice
-                val outD = max(0.08, (s1 - s0) / r)
-                segs.add(OutSegment(outD, s0, s1, r))
+                val outD = max(0.12, (s1 - s0) / r)
+                rawSegs.add(OutSegment(outD, s0, s1, r))
             }
         }
 
@@ -291,62 +313,94 @@ object SpinRenderer {
             addEqualRates(look.rates)
         } else {
             when (motion) {
-                MotionPreset.ORIGINAL -> segs.add(OutSegment(usableDur, 0.0, usableDur, 1.0))
-                MotionPreset.SLOW_MO -> segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
-                MotionPreset.SUPER_SLOW -> segs.add(OutSegment(usableDur * 4.0, 0.0, usableDur, 0.25))
+                MotionPreset.ORIGINAL -> rawSegs.add(OutSegment(usableDur, 0.0, usableDur, 1.0))
+                MotionPreset.SLOW_MO -> rawSegs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
+                MotionPreset.SUPER_SLOW -> rawSegs.add(OutSegment(usableDur * 4.0, 0.0, usableDur, 0.25))
                 MotionPreset.SPEED_RAMP -> {
-                    if (usableDur < 1.1) {
-                        segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
+                    if (usableDur < 1.4) {
+                        rawSegs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
                     } else {
                         val t1 = usableDur * 0.25
-                        val t2 = usableDur * 0.72
-                        segs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0))
-                        segs.add(OutSegment((t2 - t1) / 0.30, t1, t2, 0.30))
-                        segs.add(OutSegment((usableDur - t2) / 2.0, t2, usableDur, 2.0))
+                        val t2 = usableDur * 0.75
+                        rawSegs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0))
+                        rawSegs.add(OutSegment((t2 - t1) / 0.40, t1, t2, 0.40))
+                        rawSegs.add(OutSegment((usableDur - t2) / 2.0, t2, usableDur, 2.0))
                     }
                 }
                 MotionPreset.FAST_SLOW_FAST -> addEqualRates(listOf(2.0, 0.5, 2.0))
                 MotionPreset.FAST_THEN_SLOW -> addEqualRates(listOf(2.0, 0.5))
                 MotionPreset.SLOW_MO_ROLLER -> addEqualRates(listOf(1.0, 0.25, 2.0, 0.5))
-                MotionPreset.BOOMERANG -> segs.add(OutSegment(usableDur, 0.0, usableDur, 1.0))
+                MotionPreset.BOOMERANG -> rawSegs.add(OutSegment(usableDur * 1.15, 0.0, usableDur, 0.87))
             }
         }
 
-        val totalFwd = segs.sumOf { it.outDurSec }
-        val revDur = if (includeReverse) usableDur else 0.0
-        val totalOut = totalFwd + revDur
+        val rawFwd = rawSegs.sumOf { it.outDurSec }
+        val rawRev = if (includeReverse) usableDur * 1.15 else 0.0
+        val rawCycle = max(0.3, rawFwd + rawRev)
 
-        // Beat flash timestamps: at speed transitions (and turnaround for reverse modes)
-        val flashes = mutableListOf<Double>()
-        var acc = 0.0
-        for (i in segs.indices) {
-            if (i > 0) flashes.add(acc)
-            acc += segs[i].outDurSec
+        val targetSec = if (look.targetDuration > 0) look.targetDuration.coerceIn(12, 45).toDouble() else 0.0
+        var cycles = 1
+        var stretch = 1.0
+        // Cap Android reverse cycles to 2 (keeps chunked decoder count & thermals low) and forward cycles to 5 (supports up to 45s cleanly)
+        val maxCycles = if (includeReverse) 2 else 5
+        if (targetSec > 0.0) {
+            if (motion == MotionPreset.ORIGINAL) {
+                if (rawCycle < targetSec) {
+                    cycles = kotlin.math.max(1, kotlin.math.min(maxCycles, kotlin.math.round(targetSec / max(0.5, rawCycle)).toInt()))
+                }
+                stretch = 1.0
+            } else if (rawCycle < targetSec) {
+                val maxStretch = if (includeReverse && targetSec >= 30.0) 2.15 else 1.75
+                val needed = kotlin.math.ceil(targetSec / max(0.4, rawCycle * maxStretch)).toInt()
+                cycles = needed.coerceIn(1, maxCycles)
+                val perCycle = targetSec / cycles.toDouble()
+                stretch = (perCycle / rawCycle).coerceIn(0.85, maxStretch)
+            } else if (rawCycle > targetSec + 3.0) {
+                stretch = (targetSec / rawCycle).coerceAtLeast(0.55)
+            }
         }
-        if (includeReverse) flashes.add(totalFwd)
+
+        val segs = rawSegs.map { s ->
+            s.copy(outDurSec = max(0.12, s.outDurSec * stretch))
+        }
+        val totalFwd = segs.sumOf { it.outDurSec }
+        val revPassOut = if (includeReverse) max(0.25, rawRev * stretch) else 0.0
+        val singleCycle = totalFwd + revPassOut
+        val totalOut = singleCycle * cycles
+
+        // Beat flash timestamps & Dynamic Zoom windows across every cycle
+        val flashes = mutableListOf<Double>()
+        val zoomWindows = mutableListOf<Pair<Double, Double>>()
+        for (c in 0 until cycles) {
+            val baseT = c * singleCycle
+            if (c > 0) flashes.add(baseT)
+            var acc = baseT
+            var bestIdx = -1
+            var lowestRate = 10.0
+            for (i in segs.indices) {
+                if (i > 0 && segs[i].rate < 0.85 && segs[i - 1].rate >= 1.0) {
+                    flashes.add(acc)
+                }
+                if (segs[i].rate < lowestRate) {
+                    lowestRate = segs[i].rate
+                    bestIdx = i
+                }
+                acc += segs[i].outDurSec
+            }
+            if (includeReverse) flashes.add(baseT + totalFwd)
+            if (bestIdx >= 0 && lowestRate < 0.9) {
+                var zStart = baseT
+                for (i in 0 until bestIdx) zStart += segs[i].outDurSec
+                zoomWindows.add(Pair(zStart, zStart + segs[bestIdx].outDurSec))
+            } else if (singleCycle > 0.6) {
+                zoomWindows.add(Pair(baseT + singleCycle * 0.18, baseT + singleCycle * 0.78))
+            }
+        }
         if (flashes.isEmpty() && totalOut > 1.2) {
             flashes.add(totalOut * 0.28)
         }
 
-        // Dynamic zoom window: focus on the slowest hero segment (or center 60% of clip)
-        var zoomWin: Pair<Double, Double>? = null
-        var bestIdx = -1
-        var lowestRate = 10.0
-        segs.forEachIndexed { idx, s ->
-            if (s.rate < lowestRate) {
-                lowestRate = s.rate
-                bestIdx = idx
-            }
-        }
-        if (bestIdx >= 0 && lowestRate < 0.9) {
-            var zStart = 0.0
-            for (i in 0 until bestIdx) zStart += segs[i].outDurSec
-            zoomWin = Pair(zStart, zStart + segs[bestIdx].outDurSec)
-        } else if (totalOut > 0.6) {
-            zoomWin = Pair(totalOut * 0.18, totalOut * 0.78)
-        }
-
-        return MotionPlan(segs, totalFwd, totalOut, includeReverse, flashes, zoomWin)
+        return MotionPlan(segs, totalFwd, revPassOut, cycles, totalOut, includeReverse, flashes, zoomWindows)
     }
 
     private fun mapOutToRelSrcSec(outSec: Double, segs: List<OutSegment>): Double {
@@ -363,10 +417,13 @@ object SpinRenderer {
 
     private fun computeZoom(outSec: Double, plan: MotionPlan, enabled: Boolean): Float {
         if (!enabled) return 1.0f
-        val win = plan.zoomWindow ?: return 1.0f
-        if (outSec < win.first || outSec > win.second) return 1.0f
-        val u = ((outSec - win.first) / max(0.01, win.second - win.first)).coerceIn(0.0, 1.0)
-        return (1.0 + 0.14 * sin(u * PI)).toFloat()
+        for (win in plan.zoomWindows) {
+            if (outSec >= win.first && outSec <= win.second) {
+                val u = ((outSec - win.first) / max(0.01, win.second - win.first)).coerceIn(0.0, 1.0)
+                return (1.0 + 0.14 * sin(u * PI)).toFloat()
+            }
+        }
+        return 1.0f
     }
 
     private fun computeFlash(outSec: Double, plan: MotionPlan, enabled: Boolean): Float {
@@ -412,7 +469,8 @@ object SpinRenderer {
         trimEnd: Double,
         onProgress: (Float) -> Unit
     ) {
-        val totalOutFrames = max(2, (plan.totalFwdOutSec * OUT_FPS).roundToInt())
+        val perCycleFrames = max(2, (plan.totalFwdOutSec * OUT_FPS).roundToInt())
+        val totalAllFrames = perCycleFrames * max(1, plan.cycles)
 
         val extractor = MediaExtractor()
         extractor.setDataSource(sourceFile.absolutePath)
@@ -435,7 +493,7 @@ object SpinRenderer {
         val opticalAsset = if (!useParticles && studioLook.fxOpacity > 0) SpinFxEngine.opticalAssetPath(ctx, fxNorm) else null
 
         val particleBuf = if (useParticles) SpinFxEngine.ParticleBuffer(outW, outH) else null
-        val encInfo = createVideoEncoder(outW, outH, quality)
+        val encInfo = createVideoEncoder(outW, outH, quality, longExport = plan.totalOutSec >= 29.0)
         val encoder = encInfo.codec
         val encSurface = encInfo.inputSurface
         val gl = SpinGlPipeline(
@@ -458,13 +516,8 @@ object SpinRenderer {
         var muxTrack = -1
         var muxStarted = false
 
-        val decoder = MediaCodec.createDecoderByType(mime)
-        decoder.configure(inFmt, gl.decoderSurface, null, 0)
-        decoder.start()
-
         val startUs = (trimStart * 1_000_000.0).toLong()
         val endUs = (trimEnd * 1_000_000.0).toLong()
-        if (startUs > 0L) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
 
         val fxOpacityFrac = (studioLook.fxOpacity.coerceIn(0, 100) / 100f)
         val fxSpeedMult = (studioLook.fxSpeed.coerceIn(20, 300) / 100.0)
@@ -472,20 +525,9 @@ object SpinRenderer {
         try {
             val inInfo = MediaCodec.BufferInfo()
             val outInfo = MediaCodec.BufferInfo()
-            var extractorAtEnd = false
-            var extDone = false
-            var decDone = false
             var encDone = false
-
-            var currentOutFrame = 0
-            var hasRenderedFrame = false
-            var lastDecodedPtsUs = startUs
-            var prevDecodedPtsUs = Long.MIN_VALUE
-
-            fun nextTargetSrcUs(): Long {
-                val outSec = currentOutFrame.toDouble() / OUT_FPS.toDouble()
-                return startUs + (mapOutToRelSrcSec(outSec, plan.segments) * 1_000_000.0).roundToLong()
-            }
+            var globalOutFrame = 0
+            var anyFrameRendered = false
 
             fun drainEncoder(endOfStream: Boolean) {
                 if (endOfStream) encoder.signalEndOfInputStream()
@@ -531,70 +573,105 @@ object SpinRenderer {
                 gl.drawToEncoder(frameIdx * FRAME_US * 1000L, zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f)
             }
 
-            while (!encDone && (!decDone || currentOutFrame < totalOutFrames)) {
-                if (!extDone) {
-                    val inIdx = decoder.dequeueInputBuffer(CODEC_TIMEOUT_US)
-                    if (inIdx >= 0) {
-                        if (extractorAtEnd) {
-                            decoder.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            extDone = true
-                        } else {
-                            val ib = decoder.getInputBuffer(inIdx)!!
-                            val sz = extractor.readSampleData(ib, 0)
-                            if (sz < 0) {
-                                decoder.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                extDone = true
-                            } else {
-                                val pts = extractor.sampleTime
-                                decoder.queueInputBuffer(inIdx, 0, sz, pts, 0)
-                                extractor.advance()
-                                if (pts > endUs + 250_000L) extractorAtEnd = true
-                            }
-                        }
-                    }
+            // Fresh decoder per cycle avoids vendor MediaCodec.flush() quirks after EOS while feeding one unbroken H.264 stream.
+            for (cycle in 0 until max(1, plan.cycles)) {
+                if (encDone) break
+                extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                val decoder = MediaCodec.createDecoderByType(mime)
+                decoder.configure(inFmt, gl.decoderSurface, null, 0)
+                decoder.start()
+                var extractorAtEnd = false
+                var extDone = false
+                var decDone = false
+                var cycleOutFrame = 0
+                var hasRenderedFrame = false
+                var lastDecodedPtsUs = startUs
+                var prevDecodedPtsUs = Long.MIN_VALUE
+                var idleSpins = 0
+
+                fun nextTargetSrcUs(): Long {
+                    val cycleSec = cycleOutFrame.toDouble() / OUT_FPS.toDouble()
+                    return startUs + (mapOutToRelSrcSec(cycleSec, plan.segments) * 1_000_000.0).roundToLong()
                 }
 
-                if (!decDone) {
-                    val outIdx = decoder.dequeueOutputBuffer(inInfo, CODEC_TIMEOUT_US)
-                    if (outIdx >= 0) {
-                        val eos = (inInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-                        val pts = inInfo.presentationTimeUs
-                        val wantRender = inInfo.size > 0 && pts >= startUs - 50_000L
-                        decoder.releaseOutputBuffer(outIdx, wantRender)
-                        if (wantRender && pts >= prevDecodedPtsUs) {
-                            prevDecodedPtsUs = pts
-                            gl.awaitDecoderFrame()
-                            hasRenderedFrame = true
-                            lastDecodedPtsUs = pts
-                            while (currentOutFrame < totalOutFrames && nextTargetSrcUs() <= lastDecodedPtsUs + 16_000L) {
-                                emitFrame(currentOutFrame)
-                                currentOutFrame++
-                                drainEncoder(false)
-                                onProgress(0.08f + 0.78f * (currentOutFrame.toFloat() / totalOutFrames))
+                try {
+                    while (!encDone && (!decDone || cycleOutFrame < perCycleFrames) && cycleOutFrame < perCycleFrames) {
+                        var madeProgress = false
+                        if (!extDone) {
+                            val inIdx = decoder.dequeueInputBuffer(CODEC_TIMEOUT_US)
+                            if (inIdx >= 0) {
+                                madeProgress = true
+                                if (extractorAtEnd) {
+                                    decoder.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                    extDone = true
+                                } else {
+                                    val ib = decoder.getInputBuffer(inIdx)!!
+                                    val sz = extractor.readSampleData(ib, 0)
+                                    if (sz < 0) {
+                                        decoder.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                        extDone = true
+                                    } else {
+                                        val pts = extractor.sampleTime
+                                        decoder.queueInputBuffer(inIdx, 0, sz, pts, 0)
+                                        extractor.advance()
+                                        if (pts > endUs + 250_000L) extractorAtEnd = true
+                                    }
+                                }
                             }
                         }
-                        if (eos) decDone = true
+
+                        if (!decDone) {
+                            val outIdx = decoder.dequeueOutputBuffer(inInfo, CODEC_TIMEOUT_US)
+                            if (outIdx >= 0) {
+                                madeProgress = true
+                                val eos = (inInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                                val pts = inInfo.presentationTimeUs
+                                val wantRender = inInfo.size > 0 && pts >= startUs - 50_000L
+                                decoder.releaseOutputBuffer(outIdx, wantRender)
+                                if (wantRender && pts >= prevDecodedPtsUs) {
+                                    prevDecodedPtsUs = pts
+                                    gl.awaitDecoderFrame()
+                                    hasRenderedFrame = true
+                                    anyFrameRendered = true
+                                    lastDecodedPtsUs = pts
+                                    while (cycleOutFrame < perCycleFrames && nextTargetSrcUs() <= lastDecodedPtsUs + 16_000L) {
+                                        emitFrame(globalOutFrame)
+                                        globalOutFrame++
+                                        cycleOutFrame++
+                                        drainEncoder(false)
+                                        if (globalOutFrame % 30 == 0) Thread.yield()
+                                        onProgress(0.08f + 0.78f * (globalOutFrame.toFloat() / totalAllFrames))
+                                    }
+                                }
+                                if (eos) decDone = true
+                            }
+                        } else if (hasRenderedFrame && cycleOutFrame < perCycleFrames) {
+                            while (cycleOutFrame < perCycleFrames) {
+                                emitFrame(globalOutFrame)
+                                globalOutFrame++
+                                cycleOutFrame++
+                                drainEncoder(false)
+                                if (globalOutFrame % 30 == 0) Thread.yield()
+                                onProgress(0.08f + 0.78f * (globalOutFrame.toFloat() / totalAllFrames))
+                            }
+                            madeProgress = true
+                        } else {
+                            break
+                        }
+                        if (madeProgress) idleSpins = 0 else if (++idleSpins > MAX_IDLE_SPINS) break
                     }
-                } else if (hasRenderedFrame && currentOutFrame < totalOutFrames) {
-                    while (currentOutFrame < totalOutFrames) {
-                        emitFrame(currentOutFrame)
-                        currentOutFrame++
-                        drainEncoder(false)
-                        onProgress(0.08f + 0.78f * (currentOutFrame.toFloat() / totalOutFrames))
-                    }
-                } else {
-                    break
+                } finally {
+                    try { decoder.stop() } catch (_: Exception) { }
+                    try { decoder.release() } catch (_: Exception) { }
                 }
             }
-            if (!hasRenderedFrame) {
+            if (!anyFrameRendered) {
                 throw IllegalStateException("No video frames decoded in selected range.")
             }
             drainEncoder(true)
         } finally {
             try { opticalDec?.release() } catch (_: Exception) { }
             try { particleBuf?.release() } catch (_: Exception) { }
-            try { decoder.stop() } catch (_: Exception) { }
-            try { decoder.release() } catch (_: Exception) { }
             try { encoder.stop() } catch (_: Exception) { }
             try { encoder.release() } catch (_: Exception) { }
             try { if (muxStarted) muxer.stop() } catch (_: Exception) { }
@@ -644,7 +721,7 @@ object SpinRenderer {
         val opticalAsset = if (!useParticles && studioLook.fxOpacity > 0) SpinFxEngine.opticalAssetPath(ctx, fxNorm) else null
         val particleBuf = if (useParticles) SpinFxEngine.ParticleBuffer(outW, outH) else null
 
-        val encInfo = createVideoEncoder(outW, outH, quality)
+        val encInfo = createVideoEncoder(outW, outH, quality, longExport = plan.totalOutSec >= 29.0)
         val encoder = encInfo.codec
         val encSurface = encInfo.inputSurface
         val gl = SpinGlPipeline(
@@ -708,162 +785,37 @@ object SpinRenderer {
         val startUs = (trimStart * 1_000_000.0).toLong()
         val endUs = ((trimStart + usableDur) * 1_000_000.0).toLong()
         val totalFwdFrames = max(2, (plan.totalFwdOutSec * OUT_FPS).roundToInt())
+        val totalCycles = max(1, plan.cycles)
+        val totalAllEstFrames = max(4, (plan.totalOutSec * OUT_FPS).roundToInt())
+        val revStretch = (plan.revPassOutSec / max(0.25, usableDur)).coerceIn(0.65, 2.5)
 
-        // Pass 1: Forward retimed clip (supports Boomerang 1x AND Slow-Mo Roller multi-speed)
+        // Reuse the same 14-buffer pool across chunks & cycles so peak RAM stays <= ~29 MB even for 20-25s Reels!
+        val chunkDurUs = 450_000L
+        val maxBatch = 14
+        val frameBytes = revW * revH * 4
+        val pool = ArrayList<ByteBuffer>(maxBatch)
+
         try {
-            val dec = MediaCodec.createDecoderByType(mime)
-            dec.configure(inFmt, gl.decoderSurface, null, 0)
-            dec.start()
-            if (startUs > 0L) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-            val info = MediaCodec.BufferInfo()
-            var extAtEnd = false
-            var extDone = false
-            var decDone = false
-            var prevPts = Long.MIN_VALUE
-            var hasFwdFrame = false
-            var fwdOutCount = 0
+            for (cycle in 0 until totalCycles) {
+                // Pass 1: Forward retimed clip (supports Boomerang & Slow-Mo Roller multi-speed)
+                val dec = MediaCodec.createDecoderByType(mime)
+                dec.configure(inFmt, gl.decoderSurface, null, 0)
+                dec.start()
+                extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                val info = MediaCodec.BufferInfo()
+                var extAtEnd = false
+                var extDone = false
+                var decDone = false
+                var prevPts = Long.MIN_VALUE
+                var hasFwdFrame = false
+                var fwdOutCount = 0
 
-            fun nextTargetFwdSrcUs(): Long {
-                val outSec = fwdOutCount.toDouble() / OUT_FPS.toDouble()
-                return startUs + (mapOutToRelSrcSec(outSec, plan.segments) * 1_000_000.0).roundToLong()
-            }
-
-            fun emitFwdFrame() {
-                val outSec = outFrameIdx.toDouble() / OUT_FPS.toDouble()
-                if (particleBuf != null) {
-                    gl.uploadParticleBitmap(particleBuf.renderFrame(fxNorm, outSec, studioLook))
-                }
-                opticalDec?.advanceTo(outSec * fxSpeedMult)
-                val zoom = computeZoom(outSec, plan, studioLook.zoom)
-                val flash = computeFlash(outSec, plan, studioLook.flash)
-                val textAlpha = computeTextAlpha(outSec, plan.totalOutSec, studioLook.textTiming)
-                gl.drawToEncoder(outFrameIdx * FRAME_US * 1000L, zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f)
-                outFrameIdx++
-                fwdOutCount++
-                drainEncoder(false)
-                onProgress(0.08f + 0.36f * (fwdOutCount.toFloat() / totalFwdFrames))
-            }
-
-            try {
-                while ((!decDone || fwdOutCount < totalFwdFrames) && fwdOutCount < totalFwdFrames) {
-                    if (!extDone) {
-                        val ii = dec.dequeueInputBuffer(CODEC_TIMEOUT_US)
-                        if (ii >= 0) {
-                            if (extAtEnd) {
-                                dec.queueInputBuffer(ii, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                extDone = true
-                            } else {
-                                val ib = dec.getInputBuffer(ii)!!
-                                val sz = extractor.readSampleData(ib, 0)
-                                if (sz < 0) {
-                                    dec.queueInputBuffer(ii, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                    extDone = true
-                                } else {
-                                    val pts = extractor.sampleTime
-                                    dec.queueInputBuffer(ii, 0, sz, pts, 0)
-                                    extractor.advance()
-                                    if (pts > endUs + 200_000L) extAtEnd = true
-                                }
-                            }
-                        }
-                    }
-                    if (!decDone) {
-                        val oi = dec.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)
-                        if (oi >= 0) {
-                            val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-                            val pts = info.presentationTimeUs
-                            val want = info.size > 0 && pts >= startUs - 50_000L && pts <= endUs + 50_000L
-                            dec.releaseOutputBuffer(oi, want)
-                            if (want && pts >= prevPts) {
-                                prevPts = pts
-                                gl.awaitDecoderFrame()
-                                hasFwdFrame = true
-                                while (fwdOutCount < totalFwdFrames && nextTargetFwdSrcUs() <= pts + 16_000L) {
-                                    emitFwdFrame()
-                                }
-                            }
-                            if (eos) decDone = true
-                        }
-                    } else if (hasFwdFrame) {
-                        while (fwdOutCount < totalFwdFrames) {
-                            emitFwdFrame()
-                        }
-                    } else {
-                        break
-                    }
-                }
-            } finally {
-                try { dec.stop() } catch (_: Exception) { }
-                try { dec.release() } catch (_: Exception) { }
-            }
-
-            // Pass 2: Chunked reverse pass in small 0.45s batches (max ~14 buffers)
-            // Captures color-graded base video only, then composites live FX/Flash/Frame/Text in forward time!
-            val chunkDurUs = 450_000L
-            val maxBatch = 14
-            val frameBytes = revW * revH * 4
-            val pool = ArrayList<ByteBuffer>(maxBatch)
-            var cursorEnd = endUs
-            while (cursorEnd > startUs + 20_000L) {
-                val cursorStart = max(startUs, cursorEnd - chunkDurUs)
-                val decRev = MediaCodec.createDecoderByType(mime)
-                decRev.configure(inFmt, gl.decoderSurface, null, 0)
-                decRev.start()
-                extractor.seekTo(cursorStart, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-                val captured = mutableListOf<ByteBuffer>()
-                try {
-                    val info = MediaCodec.BufferInfo()
-                    var eAtEnd = false
-                    var eDone = false
-                    var dDone = false
-                    var lastPts = Long.MIN_VALUE
-                    while (!dDone && captured.size < maxBatch) {
-                        if (!eDone) {
-                            val ii = decRev.dequeueInputBuffer(CODEC_TIMEOUT_US)
-                            if (ii >= 0) {
-                                if (eAtEnd) {
-                                    decRev.queueInputBuffer(ii, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                    eDone = true
-                                } else {
-                                    val ib = decRev.getInputBuffer(ii)!!
-                                    val sz = extractor.readSampleData(ib, 0)
-                                    if (sz < 0) {
-                                        decRev.queueInputBuffer(ii, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                        eDone = true
-                                    } else {
-                                        val pts = extractor.sampleTime
-                                        decRev.queueInputBuffer(ii, 0, sz, pts, 0)
-                                        extractor.advance()
-                                        if (pts >= cursorEnd + 150_000L) eAtEnd = true
-                                    }
-                                }
-                            }
-                        }
-                        val oi = decRev.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)
-                        if (oi >= 0) {
-                            val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-                            val pts = info.presentationTimeUs
-                            val want = info.size > 0 && pts >= cursorStart - 20_000L && pts < cursorEnd + 5_000L
-                            decRev.releaseOutputBuffer(oi, want)
-                            if (want && pts > lastPts + 15_000L) {
-                                lastPts = pts
-                                gl.awaitDecoderFrame()
-                                val buf = if (pool.isNotEmpty()) pool.removeAt(pool.lastIndex)
-                                    else ByteBuffer.allocateDirect(frameBytes).order(ByteOrder.nativeOrder())
-                                buf.clear()
-                                gl.captureCleanVideoToBuffer(buf)
-                                captured.add(buf)
-                            }
-                            if (eos) dDone = true
-                        }
-                    }
-                } finally {
-                    try { decRev.stop() } catch (_: Exception) { }
-                    try { decRev.release() } catch (_: Exception) { }
+                fun nextTargetFwdSrcUs(): Long {
+                    val outSec = fwdOutCount.toDouble() / OUT_FPS.toDouble()
+                    return startUs + (mapOutToRelSrcSec(outSec, plan.segments) * 1_000_000.0).roundToLong()
                 }
 
-                for (k in captured.indices.reversed()) {
-                    val buf = captured[k]
+                fun emitFwdFrame() {
                     val outSec = outFrameIdx.toDouble() / OUT_FPS.toDouble()
                     if (particleBuf != null) {
                         gl.uploadParticleBitmap(particleBuf.renderFrame(fxNorm, outSec, studioLook))
@@ -872,18 +824,169 @@ object SpinRenderer {
                     val zoom = computeZoom(outSec, plan, studioLook.zoom)
                     val flash = computeFlash(outSec, plan, studioLook.flash)
                     val textAlpha = computeTextAlpha(outSec, plan.totalOutSec, studioLook.textTiming)
-                    gl.drawCapturedBufferToEncoder(
-                        buf, outFrameIdx * FRAME_US * 1000L,
-                        zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f
-                    )
+                    gl.drawToEncoder(outFrameIdx * FRAME_US * 1000L, zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f)
                     outFrameIdx++
+                    fwdOutCount++
                     drainEncoder(false)
-                    pool.add(buf)
+                    onProgress(0.08f + 0.78f * (outFrameIdx.toFloat() / totalAllEstFrames).coerceIn(0f, 1f))
                 }
-                captured.clear()
-                val fracDone = ((endUs - cursorStart).toFloat() / max(1L, endUs - startUs).toFloat()).coerceIn(0f, 1f)
-                onProgress(0.45f + 0.40f * fracDone)
-                cursorEnd = cursorStart
+
+                try {
+                    var fwdIdle = 0
+                    while ((!decDone || fwdOutCount < totalFwdFrames) && fwdOutCount < totalFwdFrames) {
+                        var prog = false
+                        if (!extDone) {
+                            val ii = dec.dequeueInputBuffer(CODEC_TIMEOUT_US)
+                            if (ii >= 0) {
+                                prog = true
+                                if (extAtEnd) {
+                                    dec.queueInputBuffer(ii, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                    extDone = true
+                                } else {
+                                    val ib = dec.getInputBuffer(ii)!!
+                                    val sz = extractor.readSampleData(ib, 0)
+                                    if (sz < 0) {
+                                        dec.queueInputBuffer(ii, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                        extDone = true
+                                    } else {
+                                        val pts = extractor.sampleTime
+                                        dec.queueInputBuffer(ii, 0, sz, pts, 0)
+                                        extractor.advance()
+                                        if (pts > endUs + 200_000L) extAtEnd = true
+                                    }
+                                }
+                            }
+                        }
+                        if (!decDone) {
+                            val oi = dec.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)
+                            if (oi >= 0) {
+                                prog = true
+                                val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                                val pts = info.presentationTimeUs
+                                val want = info.size > 0 && pts >= startUs - 50_000L && pts <= endUs + 50_000L
+                                dec.releaseOutputBuffer(oi, want)
+                                if (want && pts >= prevPts) {
+                                    prevPts = pts
+                                    gl.awaitDecoderFrame()
+                                    hasFwdFrame = true
+                                    while (fwdOutCount < totalFwdFrames && nextTargetFwdSrcUs() <= pts + 16_000L) {
+                                        emitFwdFrame()
+                                        if (outFrameIdx % 30 == 0) Thread.yield()
+                                    }
+                                }
+                                if (eos) decDone = true
+                            }
+                        } else if (hasFwdFrame) {
+                            while (fwdOutCount < totalFwdFrames) {
+                                emitFwdFrame()
+                                if (outFrameIdx % 30 == 0) Thread.yield()
+                            }
+                            prog = true
+                        } else {
+                            break
+                        }
+                        if (prog) fwdIdle = 0 else if (++fwdIdle > MAX_IDLE_SPINS) break
+                    }
+                } finally {
+                    try { dec.stop() } catch (_: Exception) { }
+                    try { dec.release() } catch (_: Exception) { }
+                }
+
+                // Pass 2: Chunked reverse pass in small 0.45s batches (max ~14 buffers)
+                // Captures color-graded base video only, then composites live FX/Flash/Frame/Text in forward time!
+                var cursorEnd = endUs
+                var revEmitAcc = 0.0
+                while (cursorEnd > startUs + 20_000L) {
+                    val cursorStart = max(startUs, cursorEnd - chunkDurUs)
+                    val decRev = MediaCodec.createDecoderByType(mime)
+                    decRev.configure(inFmt, gl.decoderSurface, null, 0)
+                    decRev.start()
+                    extractor.seekTo(cursorStart, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                    val captured = mutableListOf<ByteBuffer>()
+                    try {
+                        val rInfo = MediaCodec.BufferInfo()
+                        var eAtEnd = false
+                        var eDone = false
+                        var dDone = false
+                        var lastPts = Long.MIN_VALUE
+                        var revIdle = 0
+                        while (!dDone && captured.size < maxBatch) {
+                            var rProg = false
+                            if (!eDone) {
+                                val ii = decRev.dequeueInputBuffer(CODEC_TIMEOUT_US)
+                                if (ii >= 0) {
+                                    rProg = true
+                                    if (eAtEnd) {
+                                        decRev.queueInputBuffer(ii, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                        eDone = true
+                                    } else {
+                                        val ib = decRev.getInputBuffer(ii)!!
+                                        val sz = extractor.readSampleData(ib, 0)
+                                        if (sz < 0) {
+                                            decRev.queueInputBuffer(ii, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                            eDone = true
+                                        } else {
+                                            val pts = extractor.sampleTime
+                                            decRev.queueInputBuffer(ii, 0, sz, pts, 0)
+                                            extractor.advance()
+                                            if (pts >= cursorEnd + 150_000L) eAtEnd = true
+                                        }
+                                    }
+                                }
+                            }
+                            val oi = decRev.dequeueOutputBuffer(rInfo, CODEC_TIMEOUT_US)
+                            if (oi >= 0) {
+                                rProg = true
+                                val eos = (rInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                                val pts = rInfo.presentationTimeUs
+                                val want = rInfo.size > 0 && pts >= cursorStart - 20_000L && pts < cursorEnd + 5_000L
+                                decRev.releaseOutputBuffer(oi, want)
+                                if (want && pts > lastPts + 15_000L) {
+                                    lastPts = pts
+                                    gl.awaitDecoderFrame()
+                                    val buf = if (pool.isNotEmpty()) pool.removeAt(pool.lastIndex)
+                                        else ByteBuffer.allocateDirect(frameBytes).order(ByteOrder.nativeOrder())
+                                    buf.clear()
+                                    gl.captureCleanVideoToBuffer(buf)
+                                    captured.add(buf)
+                                }
+                                if (eos) dDone = true
+                            }
+                            if (rProg) revIdle = 0 else if (++revIdle > MAX_IDLE_SPINS) break
+                        }
+                    } finally {
+                        try { decRev.stop() } catch (_: Exception) { }
+                        try { decRev.release() } catch (_: Exception) { }
+                    }
+
+                    for (k in captured.indices.reversed()) {
+                        val buf = captured[k]
+                        revEmitAcc += revStretch
+                        val copies = revEmitAcc.toInt().coerceAtLeast(0)
+                        revEmitAcc -= copies
+                        for (rep in 0 until copies) {
+                            val outSec = outFrameIdx.toDouble() / OUT_FPS.toDouble()
+                            if (particleBuf != null) {
+                                gl.uploadParticleBitmap(particleBuf.renderFrame(fxNorm, outSec, studioLook))
+                            }
+                            opticalDec?.advanceTo(outSec * fxSpeedMult)
+                            val zoom = computeZoom(outSec, plan, studioLook.zoom)
+                            val flash = computeFlash(outSec, plan, studioLook.flash)
+                            val textAlpha = computeTextAlpha(outSec, plan.totalOutSec, studioLook.textTiming)
+                            gl.drawCapturedBufferToEncoder(
+                                buf, outFrameIdx * FRAME_US * 1000L,
+                                zoom, flash, textAlpha, if (opticalDec != null) fxOpacityFrac else 0f
+                            )
+                            outFrameIdx++
+                            drainEncoder(false)
+                            if (outFrameIdx % 30 == 0) Thread.yield()
+                        }
+                        pool.add(buf)
+                    }
+                    captured.clear()
+                    onProgress(0.08f + 0.78f * (outFrameIdx.toFloat() / totalAllEstFrames).coerceIn(0f, 1f))
+                    cursorEnd = cursorStart
+                }
             }
             drainEncoder(true)
         } finally {
@@ -1150,11 +1253,11 @@ object SpinRenderer {
 
     private data class EncoderHolder(val codec: MediaCodec, val inputSurface: Surface)
 
-    private fun createVideoEncoder(width: Int, height: Int, quality: Int): EncoderHolder {
+    private fun createVideoEncoder(width: Int, height: Int, quality: Int, longExport: Boolean = false): EncoderHolder {
         val shortSide = min(width, height)
         val bitrate = when {
-            shortSide <= 560 || quality <= 540 -> 2_200_000
-            shortSide <= 740 || quality <= 720 -> 4_000_000
+            shortSide <= 560 || quality <= 540 -> if (longExport) 1_900_000 else 2_200_000
+            shortSide <= 740 || quality <= 720 -> if (longExport) 3_300_000 else 4_000_000
             else -> 7_500_000
         }
         val fmt = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {

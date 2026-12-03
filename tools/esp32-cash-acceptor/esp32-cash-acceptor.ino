@@ -47,6 +47,12 @@
 
 #define DEVICE_NAME "Photobooth4u-Cash"
 
+// Money the acceptor took while nobody was listening (keyboard not paired, no Bluetooth client) is kept here, also in flash
+// so a reset or power cut does not lose it, and is sent as soon as the link is back. Nothing is ever thrown away.
+#include <Preferences.h>
+Preferences prefs;
+uint32_t heldPesos = 0;
+
 #if BT_MODE == 1
   #include <BleKeyboard.h>
   BleKeyboard bleKeyboard(DEVICE_NAME, "photobooth4u", 100);
@@ -61,9 +67,10 @@
   BLECharacteristic *pTxChar = nullptr;
   volatile bool bleClientConnected = false;
   volatile bool bleNeedReAdv = false;
+  volatile uint32_t bleConnectedAtMs = 0;
 
   class NusCallbacks : public BLEServerCallbacks {
-    void onConnect(BLEServer *s) override { bleClientConnected = true; }
+    void onConnect(BLEServer *s) override { bleClientConnected = true; bleConnectedAtMs = millis(); }
     void onDisconnect(BLEServer *s) override {
       bleClientConnected = false;
       bleNeedReAdv = true;
@@ -110,9 +117,18 @@ void blinkLed(int times) {
   }
 }
 
-void sendCredit(uint32_t pesos) {
-  if (pesos == 0 || pesos > 5000) return;
+// Is someone listening? Keyboard: paired. Bluetooth UART: connected for a moment (time to subscribe). USB only: we cannot tell, send as before.
+bool linkReady() {
+#if BT_MODE == 1
+  return bleKeyboard.isConnected();
+#elif BT_MODE == 2
+  return bleClientConnected && pTxChar != nullptr && (uint32_t)(millis() - bleConnectedAtMs) > 2500;
+#else
+  return true;
+#endif
+}
 
+void deliverCredit(uint32_t pesos) {
   char msg[16];
   snprintf(msg, sizeof(msg), "c%lu\n", (unsigned long)pesos);
 
@@ -138,10 +154,37 @@ void sendCredit(uint32_t pesos) {
   blinkLed(2);
 }
 
+void sendCredit(uint32_t pesos) {
+  if (pesos == 0 || pesos > 5000) return;
+  if (!linkReady()) {
+    if (heldPesos + pesos <= 100000UL) heldPesos += pesos;
+    prefs.putUInt("held", heldPesos);
+    Serial.printf("held:%lu\n", (unsigned long)heldPesos);   // not a credit, the app ignores it
+    blinkLed(1);
+    return;
+  }
+  deliverCredit(pesos);
+}
+
+// The link is back: hand over what was held (the app accepts up to 5000 at a time).
+void releaseHeld() {
+  while (heldPesos > 0) {
+    uint32_t part = heldPesos > 5000 ? 5000 : heldPesos;
+    deliverCredit(part);
+    heldPesos -= part;
+    prefs.putUInt("held", heldPesos);
+    delay(30);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
+
+  prefs.begin("pb4u", false);
+  heldPesos = prefs.getUInt("held", 0);
+  if (heldPesos > 0) Serial.printf("held:%lu (restored from flash)\n", (unsigned long)heldPesos);
 
   pinMode(COIN_PIN, INPUT_PULLUP);
   pinMode(BILL_PIN, INPUT_PULLUP);
@@ -200,6 +243,13 @@ void loop() {
 
   if (cCount > 0) sendCredit(cCount * COIN_PESOS_PER_PULSE);
   if (bCount > 0) sendCredit(bCount * BILL_PESOS_PER_PULSE);
+
+  // Money held while nobody was listening goes out as soon as the link is back.
+  static uint32_t nextHeldTryMs = 0;
+  if (heldPesos > 0 && linkReady() && (int32_t)(now - nextHeldTryMs) >= 0) {
+    nextHeldTryMs = now + 800;
+    releaseHeld();
+  }
 
   // Hardware test button (BOOT button on ESP32 -> credits PHP 10)
   if (digitalRead(TEST_BTN_PIN) == LOW && (now - testBtnLastMs) > 600) {

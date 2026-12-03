@@ -437,6 +437,33 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-03', title: 'Save GIFs and Flipbook QR clips as social-media-ready looping MP4 videos', for: ['website', 'app', 'android', 'ipad'],
+    items: [
+      '🎬 Optional MP4 video format for GIFs and Flipbooks: in Setup → Extras, you can keep classic animated GIF (the default) or switch to MP4 video so guests can upload their saved clip straight to Instagram Reels, Stories, TikTok, Facebook, Messenger, or WhatsApp and keep the motion.',
+      '🔁 Normal speed, repeated automatically: MP4 clips play at the exact same speed as your usual GIF and automatically repeat 2 or 3 times (or pick 1×, 2×, or 3× repeats) so social apps play them cleanly without rushing. Flipbook mode has its own independent format and repeat setting for the digital QR clip.',
+      '⚡ Fast saving and tidy folders: looping MP4 clips stay organized inside your event’s GIFs folder and GIFs gallery tab instead of mixing into 360 Videos, and play smoothly right away on guests’ phones.'
+    ]
+  },
+  {
+    date: '2026-12-03', title: 'Draw & Sign on photos, deleted vouchers stay deleted, a locked Android booth can’t be exited, and a new Preview signal for your ESP32', for: ['website', 'app', 'android', 'ipad'],
+    items: [
+      '✍️ Draw & Sign: the Decorate screen has a new Draw & Sign tab, so guests can draw or sign right on their photo with a finger or pen before they print. Pick from 9 pen colours and 3 pen sizes, tap Undo to remove the last line, or Clear drawing to start over. Two fingers still zoom the photo. Stickers, text and photo framing work as before, and on black and white receipts the lines print dark.',
+      '🎟️ Deleted vouchers stay deleted: fixed a bug where the last voucher batch you deleted came back after you switched between Free and Vouchers, or after you updated a saved profile. A batch deleted while the internet is off is also removed online as soon as the device is connected again.',
+      '🔒 Android locked booth: while the booth is locked with its PIN, a long press no longer opens the operator menu, and the Back button no longer offers Exit or Tablet Settings. Unlock with the PIN first when you need to change something.',
+      '💡 New Preview signal for your ESP32: while a guest is looking at their finished photo, moving it, drawing or adding stickers before pressing Print, the booth now tells your ESP32 so your lights can show a calm warm glow. Setup has a new Test Preview button. To use it, load the newest sketch from the Wiring and sketch page onto your ESP32. An older sketch simply ignores it.'
+    ]
+  },
+  {
+    date: '2026-12-03', title: 'Cash acceptor: no more lost money, clearer messages for guests, safer buttons for you and a cash count that adds up', for: ['website', 'app', 'android', 'ipad'],
+    items: [
+      '💰 Money is never lost: if Bluetooth drops, or the keyboard link isn’t connected, when a bill or coin goes in, the ESP32 now keeps the amount and hands it over as soon as the booth is listening again. It even survives a power cut. A bill that is already going in when the payment finishes is still counted. Load the newest sketch from the Wiring and sketch page onto your ESP32 to get this.',
+      '⌨️ Keyboard connection fixed: an ESP32 using the full sketch with the keyboard connection used to ignore every coin and bill. It now credits them. Keyboard mode still can’t tell whether the ESP32 is paired, so check that it is.',
+      '🧾 Guests see their money arrive: the payment screen now shows each bill or coin as it goes in, for example ₱50 received, insert ₱50 more. While a big bill is still being counted it says Counting your money, please wait (this needs the newest ESP32 sketch). When a guest pays too much, the finished screen says how much credit is saved for their next session.',
+      '✅ Safer buttons in Setup: Clear credit and Start the cash count again now ask for a second tap, so one stray touch can’t wipe your numbers. Clear credit tells you when there is nothing to clear, and the Test button no longer counts as real cash.',
+      '📊 A cash count that adds up: the cash summary now shows real cash in, test money, money not used because it expired or was cleared, and credit carried over, so the totals always match what is on the device.'
+    ]
+  },
+  {
     date: '2026-12-02', title: '360 Arm Cam (Android 1.0.3 & iOS 1.0.4) & Website: Full 360 Studio on Phone, Laptop-to-Phone Sync & In-App Updates', for: ['website', 'android', 'ipad'],
     items: [
       '🔄 In-app Check and Install Update: open Settings (or the start screen) in 360 Arm Cam to check for new versions anytime. On Android, updates download and install right over the existing app with one tap without losing your activation, presets, frames, or clips; on iPhone and iPad, a direct download button opens the latest installer to refresh in Sideloadly.',

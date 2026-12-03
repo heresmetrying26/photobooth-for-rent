@@ -132,7 +132,7 @@
   }
 
   function isVideo(f) { return /^video\//.test(f.mime || '') || /\.(mp4|mov|m4v|webm)$/i.test(f.name || ''); }
-  function isGif(f) { return !isVideo(f) && (f.mime === 'image/gif' || /\.gif$/i.test(f.name || '')); }
+  function isGif(f) { return f.mime === 'image/gif' || /\.gif$/i.test(f.name || '') || (isVideo(f) && /_gif[._]/i.test(f.name || '')); }
   function isPhoto(f) { return !isVideo(f) && !isGif(f); }
 
   // ---------- the guest's files ----------
@@ -146,7 +146,7 @@
     if (j.pending) return fail('Your photos are still saving', 'Give it a few seconds, then open this link again.');
     st.files = j.files || [];
     var photos = st.files.filter(isPhoto);
-    var videos = st.files.filter(function (f) { return isVideo(f) && f.vsrc; });
+    var videos = st.files.filter(function (f) { return isVideo(f) && !isGif(f) && f.vsrc; });
     if (!photos.length) return fail('No photo found yet', 'The printed photo hasn’t been saved online yet. Try again in a minute.');
     if (!videos.length) return fail('No video with this session', 'A moving picture needs a short video saved with your photos — ask the booth attendant to record one.', false);
     st.photo = photos[0];

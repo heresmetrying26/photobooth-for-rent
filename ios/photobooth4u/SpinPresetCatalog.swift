@@ -17,9 +17,10 @@ struct SpinStudioLook: Codable, Equatable {
     var zoom: Bool = true
     var flash: Bool = true
 
-    // Format, quality & color grade
+    // Format, quality, duration & color grade
     var orient: String = "portrait"     // portrait | square | landscape
     var quality: Int = 1080             // 1080 | 720 | 540
+    var targetDuration: Int = 20        // 0 = Auto (natural motion), 15 | 20 | 25 | 30 | 45 seconds (Reels-ready)
     var lut: String = "none"            // none | glam_bw | teal_orange | golden_hour | vibrant | vintage
 
     // Frame & overlay
@@ -81,6 +82,7 @@ struct SpinStudioLook: Codable, Equatable {
             "flash": flash,
             "orient": orient,
             "quality": quality,
+            "targetDuration": targetDuration,
             "lut": lut,
             "overlay": overlay,
             "frameStyle": frameStyle,
@@ -137,6 +139,9 @@ struct SpinStudioLook: Codable, Equatable {
         if let v = dict["flash"] as? Bool { s.flash = v }
         if let v = dict["orient"] as? String { s.orient = v }
         if let v = (dict["quality"] as? NSNumber)?.intValue, [1080, 720, 540].contains(v) { s.quality = v }
+        if let v = (dict["targetDuration"] as? NSNumber)?.intValue {
+            s.targetDuration = v <= 0 ? 0 : max(12, min(45, v))
+        }
         if let v = dict["lut"] as? String { s.lut = normalizeLutId(v) }
         if let v = dict["overlay"] as? Bool { s.overlay = v }
         if let v = dict["frameStyle"] as? String { s.frameStyle = v }

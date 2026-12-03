@@ -254,6 +254,10 @@ export function cleanSpinLook(raw) {
 
   const qual = Number(raw.quality);
   if (qual === 1080 || qual === 720 || qual === 540) out.quality = qual;
+  if (raw.targetDuration !== undefined) {
+    const td = Math.round(Number(raw.targetDuration));
+    if (Number.isFinite(td)) out.targetDuration = td <= 0 ? 0 : Math.max(12, Math.min(45, td));
+  }
 
   const rawLut = String(raw.lut || '').toLowerCase();
   const lutAlias = rawLut === 'natural' ? 'none' : (rawLut === 'warm_glow' ? 'golden_hour' : rawLut);

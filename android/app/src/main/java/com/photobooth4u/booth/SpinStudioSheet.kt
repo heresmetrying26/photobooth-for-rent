@@ -11,6 +11,7 @@ import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 import android.text.Editable
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.LruCache
 import android.view.Gravity
@@ -137,14 +138,14 @@ class SpinStudioSheet(
         syncBtn = smallBtn("☁ Sync", "#2B3A67") { callbacks.onRequestCloudSync() }.apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(32)).apply { rightMargin = px(6) }
         }
-        val saveBtn = smallBtn("+ Save", "#26FFFFFF") { promptSavePresetName() }.apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(32)).apply { rightMargin = px(6) }
+        val saveBtn = smallBtn("+ Save", "#2E2A3A") { promptSavePresetName() }.apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(34)).apply { rightMargin = px(6) }
         }
         val doneBtn = smallBtn("Done", "#C93D27") {
             stopMusicPreview()
             callbacks.onClose()
         }.apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(32))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(34))
         }
         hdr.addView(titleTv)
         hdr.addView(syncBtn)
@@ -164,10 +165,15 @@ class SpinStudioSheet(
                 text = t.label
                 textSize = 11f
                 isAllCaps = false
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                includeFontPadding = false
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.WHITE)
                 setPadding(px(4), 0, px(4), 0)
-                layoutParams = LinearLayout.LayoutParams(0, px(34), 1f).apply {
+                minWidth = 0
+                minimumWidth = 0
+                layoutParams = LinearLayout.LayoutParams(0, px(36), 1f).apply {
                     leftMargin = px(2)
                     rightMargin = px(2)
                 }
@@ -268,11 +274,17 @@ class SpinStudioSheet(
 
     private fun smallBtn(label: String, bgHex: String, onClick: () -> Unit): Button = Button(ctx).apply {
         text = label
-        textSize = 11.5f
+        textSize = 12f
         isAllCaps = false
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        includeFontPadding = false
         setTypeface(null, Typeface.BOLD)
         setTextColor(Color.WHITE)
-        background = pillBg(bgHex, 10)
+        val isAccent = bgHex.equals("#C93D27", ignoreCase = true) || bgHex.equals("#1F8E4D", ignoreCase = true) || bgHex.equals("#2EA66B", ignoreCase = true) || bgHex.equals("#2B3A67", ignoreCase = true)
+        val resolvedBg = if (bgHex.endsWith("FFFFFF", ignoreCase = true)) "#E62A2635" else bgHex
+        val strokeHex = if (isAccent) "#55FFFFFF" else "#44FFFFFF"
+        background = pillBg(resolvedBg, 10, strokeHex, 1)
         setPadding(px(10), 0, px(10), 0)
         minWidth = 0
         minimumWidth = 0
@@ -283,7 +295,7 @@ class SpinStudioSheet(
         text = title
         textSize = 12f
         setTypeface(null, Typeface.BOLD)
-        setTextColor(Color.parseColor("#B8B4C2"))
+        setTextColor(Color.parseColor("#C9C5D4"))
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
             topMargin = px(topMarginDp)
             bottomMargin = px(5)
@@ -292,7 +304,14 @@ class SpinStudioSheet(
 
     private fun updateTabStyles() {
         for ((t, b) in tabButtons) {
-            b.background = pillBg(if (t == activeTab) "#C93D27" else "#1EFFFFFF", 10)
+            val active = (t == activeTab)
+            b.background = pillBg(
+                if (active) "#C93D27" else "#E6282433",
+                10,
+                if (active) "#88FFD27D" else "#3DFFFFFF",
+                1
+            )
+            b.setTextColor(if (active) Color.WHITE else Color.parseColor("#E6E2EE"))
         }
     }
 
@@ -388,7 +407,7 @@ class SpinStudioSheet(
                     val row = LinearLayout(ctx).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        background = pillBg(if (isSel) "#3DC93D27" else "#1EFFFFFF", 12, if (isSel) "#C93D27" else "#18FFFFFF")
+                        background = pillBg(if (isSel) "#D9441D1B" else "#EB24212D", 12, if (isSel) "#FF7A59" else "#3DFFFFFF")
                         setPadding(px(10), px(8), px(8), px(8))
                         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
                             bottomMargin = px(6)
@@ -407,6 +426,7 @@ class SpinStudioSheet(
                                 cur.flash = src.flash
                                 cur.orient = src.orient
                                 cur.quality = src.quality
+                                cur.targetDuration = src.targetDuration
                                 cur.lut = src.lut
                                 cur.overlay = src.overlay
                                 cur.frameStyle = src.frameStyle
@@ -492,7 +512,7 @@ class SpinStudioSheet(
             val selected = look.activeDesignPreset == p.id
             val card = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                background = pillBg(if (selected) "#4DC93D27" else "#1CFFFFFF", 12, if (selected) "#FF5A42" else "#20FFFFFF", if (selected) 2 else 1)
+                background = pillBg(if (selected) "#D9441D1B" else "#EB24212D", 12, if (selected) "#FF7A59" else "#3DFFFFFF", if (selected) 2 else 1)
                 setPadding(px(5), px(5), px(5), px(6))
                 layoutParams = LinearLayout.LayoutParams(cardW, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = px(8) }
                 setOnClickListener {
@@ -560,16 +580,19 @@ class SpinStudioSheet(
             }
             val titleTv = TextView(ctx).apply {
                 text = p.name
-                textSize = 11f
+                textSize = 11.5f
                 maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
                 setTypeface(null, Typeface.BOLD)
                 setTextColor(Color.WHITE)
                 setPadding(px(2), px(5), px(2), 0)
             }
             val subTv = TextView(ctx).apply {
                 text = SpinPresetCatalog.motionShortLabel(p.style)
-                textSize = 10f
-                setTextColor(Color.parseColor("#B8B4C2"))
+                textSize = 10.5f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(Color.parseColor("#D4D0DE"))
                 setPadding(px(2), px(1), px(2), 0)
             }
             card.addView(thumb)
@@ -615,6 +638,35 @@ class SpinStudioSheet(
             }
             contentCol.addView(row)
             i += 2
+        }
+
+        // Final Video Length (Reels / TikTok target duration: Auto | 15s | 20s ★ | 25s | 30s | 45s)
+        contentCol.addView(sectionLabel("Final Video Length (Reels: 15–25s · Extended: 30–45s)", 4))
+        val durScroll = HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = px(4)
+            }
+        }
+        val durRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val durs = listOf(0 to "Auto", 15 to "15s", 20 to "20s ★", 25 to "25s", 30 to "30s", 45 to "45s")
+        for ((sec, lbl) in durs) {
+            val b = smallBtn(lbl, if (look.targetDuration == sec) "#C93D27" else "#22FFFFFF") {
+                mutateLook { it.targetDuration = sec }
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(34)).apply { rightMargin = px(6) }
+            }
+            durRow.addView(b)
+        }
+        durScroll.addView(durRow)
+        contentCol.addView(durScroll)
+        if (look.targetDuration >= 30) {
+            contentCol.addView(TextView(ctx).apply {
+                text = "⚡ Auto-optimised at 720p HD (background priority) so 30–45s clips stay cool, lag-free & quick to share."
+                textSize = 11f
+                setTextColor(Color.parseColor("#8CE2A8"))
+                setPadding(px(2), 0, px(2), px(6))
+            })
         }
 
         // Dynamic Zoom + Beat Flash
@@ -717,7 +769,7 @@ class SpinStudioSheet(
         if (look.overlay && look.frameStyle == "classic_box") {
             val cBox = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                background = pillBg("#18FFFFFF", 10)
+                background = pillBg("#EB24212D", 10, "#38FFFFFF")
                 setPadding(px(10), px(8), px(10), px(8))
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(6) }
             }
@@ -870,7 +922,7 @@ class SpinStudioSheet(
             setTextColor(Color.WHITE)
             textSize = 13.5f
             isSingleLine = true
-            background = pillBg("#1CFFFFFF", 10)
+            background = pillBg("#EB24212D", 10, "#44FFFFFF")
             setPadding(px(12), px(8), px(12), px(8))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(40)).apply { bottomMargin = px(6) }
             addTextChangedListener(object : TextWatcher {
@@ -891,7 +943,7 @@ class SpinStudioSheet(
             setTextColor(Color.WHITE)
             textSize = 13f
             isSingleLine = true
-            background = pillBg("#1CFFFFFF", 10)
+            background = pillBg("#EB24212D", 10, "#44FFFFFF")
             setPadding(px(12), px(8), px(12), px(8))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(40)).apply { bottomMargin = px(8) }
             addTextChangedListener(object : TextWatcher {
@@ -1028,7 +1080,7 @@ class SpinStudioSheet(
         val trackCard = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = pillBg("#1CFFFFFF", 12)
+            background = pillBg("#EB24212D", 12, "#3DFFFFFF")
             setPadding(px(12), px(10), px(10), px(10))
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(10) }
         }

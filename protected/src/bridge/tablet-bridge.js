@@ -442,12 +442,17 @@ async function buildAndPushTabletState() {
   const reviewing = !ed && !!(sess && (sess.reviewing || sess.decorating));
   if (tabletBridge.reviewSrc && (!sess || result || ed)) tabletBridge.reviewSrc = '';
   const shotReview = !!tabletBridge.reviewSrc && !reviewing && !result;
+  const preActive = typeof isPreWelcomeActive === 'function' && isPreWelcomeActive();
+  const liveCamShowing = typeof isLiveCamWelcomeShowing === 'function' ? isLiveCamWelcomeShowing() : (attractMode === 'camera');
+  const activeSlides = typeof getActiveWelcomeSlideList === 'function'
+    ? getActiveWelcomeSlideList()
+    : (attractPlaylist.length ? attractPlaylist : (attractPosterUrl ? [{ url: attractPosterUrl, type: attractPosterType }] : []));
   const welcome = !ed && welcomeOn && state === 'idle' && !pickOpen && !ready &&
-    (!!welcomeDataUrl || (attractMode === 'poster' && !!(attractPlaylist.length || attractPosterUrl)));
+    (!!welcomeDataUrl || ((attractMode === 'poster' || preActive) && activeSlides.length > 0));
   const bgActive = !!(typeof bgGuestStream === 'function' && bgGuestStream());
   const filterCss = T('live filter', () => liveFilterCss(), '');
   const customLutOn = T('custom lut', () => typeof isCustomLutKey === 'function' && isCustomLutKey(filterKey), false);
-  const useRemoteStream = (bgActive || ((!!filterCss || customLutOn) && currentDeviceId === TABLET_CAM_ID) || (currentDeviceId !== TABLET_CAM_ID)) && !pickOpen && !result && !reviewing && !shotReview && (!welcome || attractMode === 'camera');
+  const useRemoteStream = (bgActive || ((!!filterCss || customLutOn) && currentDeviceId === TABLET_CAM_ID) || (currentDeviceId !== TABLET_CAM_ID)) && !pickOpen && !result && !reviewing && !shotReview && (!welcome || liveCamShowing);
 
   syncRemoteFrameToBridge(useRemoteStream, bgActive);
 
@@ -468,15 +473,22 @@ async function buildAndPushTabletState() {
     resSrc = await tabletBridgeUploadMedia('review', tabletBridge.reviewSrc, 'image/jpeg', 1600);
     resFit = 'contain';
   } else if (welcome && attractMode !== 'video') {
-    const slideList = attractPlaylist.length ? attractPlaylist : (attractPosterUrl ? [{ url: attractPosterUrl, type: attractPosterType }] : []);
-    const curSlide = (attractMode === 'poster' && slideList.length) ? (slideList[attractPlayIndex] || slideList[0]) : null;
+    const curSlide = ((attractMode === 'poster' || preActive) && activeSlides.length) ? (activeSlides[attractPlayIndex] || activeSlides[0]) : null;
     const welSrc = (typeof welcomeGuestDataUrl === 'string' && welcomeGuestDataUrl) ? welcomeGuestDataUrl : welcomeDataUrl;
-    let rawWel = (curSlide && !welcomeBtnOn && !(typeof brandImgFor === 'function' && brandImgFor('w')) && !(typeof shouldUseWelcomeIconDock === 'function' && shouldUseWelcomeIconDock(false))) ? curSlide.url : welSrc;
-    if (attractMode === 'card' && tabletBridge.viewport && tabletBridge.viewport.vw > 0 && tabletBridge.viewport.vh > 0 && typeof renderWelcomeForViewport === 'function') {
+    let rawWel = welSrc;
+    if (preActive && curSlide) {
+      rawWel = curSlide.type === 'video' ? (curSlide.thumb || '') : curSlide.url;
+    } else if (curSlide && !welcomeBtnOn && !(typeof brandImgFor === 'function' && brandImgFor('w')) && !(typeof shouldUseWelcomeIconDock === 'function' && shouldUseWelcomeIconDock(false))) {
+      rawWel = curSlide.type === 'video' ? (curSlide.thumb || welSrc) : curSlide.url;
+    }
+    const directCamOv = !!(liveCamShowing && typeof _camOverlayDirect !== 'undefined' && _camOverlayDirect && typeof camOverlayUrl === 'string' && camOverlayUrl);
+    if (directCamOv) {
+      rawWel = camOverlayUrl;
+    } else if ((attractMode === 'card' || liveCamShowing) && tabletBridge.viewport && tabletBridge.viewport.vw > 0 && tabletBridge.viewport.vh > 0 && typeof renderWelcomeForViewport === 'function') {
       const vp = tabletBridge.viewport;
       const vpAr = vp.vw / vp.vh;
       if (Math.abs(vpAr - welWa) / Math.max(0.2, welWa) > 0.04) {
-        const wKey = tabletPicSig(welSrc) + ':' + vp.vw + 'x' + vp.vh;
+        const wKey = attractMode + ':' + tabletPicSig(welSrc) + ':' + vp.vw + 'x' + vp.vh;
         if (!tabletBridge.welCache || tabletBridge.welCache.key !== wKey) {
           const rendered = renderWelcomeForViewport(vp.vw, vp.vh);
           if (rendered && rendered.dataUrl) {
@@ -490,8 +502,11 @@ async function buildAndPushTabletState() {
       }
     }
     if (rawWel) {
-      resSrc = await tabletBridgeUploadMedia('welcome', rawWel, attractMode === 'camera' ? 'image/png' : 'image/jpeg', 1920);
-      resFit = (attractMode === 'poster') ? (attractPosterFit === 'contain' ? 'contain' : (attractPosterFit === 'stretch' ? 'fill' : 'cover')) : 'cover';
+      const fitRawT = typeof getActiveWelcomeMediaFit === 'function' ? getActiveWelcomeMediaFit() : attractPosterFit;
+      resSrc = await tabletBridgeUploadMedia('welcome', rawWel, liveCamShowing ? 'image/png' : 'image/jpeg', 1920);
+      resFit = directCamOv
+        ? (typeof camOverlayObjectFitCss === 'function' ? camOverlayObjectFitCss() : 'cover')
+        : ((attractMode === 'poster' || preActive) ? (fitRawT === 'contain' ? 'contain' : (fitRawT === 'stretch' ? 'fill' : 'cover')) : 'cover');
     }
   }
   } catch (e) {
@@ -644,7 +659,7 @@ async function buildAndPushTabletState() {
     } catch (e) { }
   }
 
-  const hideCam = !!(result || reviewing || shotReview || (welcome && attractMode !== 'camera'));
+  const hideCam = !!(result || reviewing || shotReview || (welcome && !liveCamShowing));
   let guide = null;
   if (asp.full && !ed && !hideCam && !pickOpen && !ready && asp.ga > 0 && asp.box > 0) {
     const r = typeof guideRect === 'function'

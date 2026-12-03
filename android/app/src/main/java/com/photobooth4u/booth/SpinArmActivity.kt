@@ -2885,14 +2885,10 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         lookQuickBtn.visibility = if (isStandaloneMode) View.VISIBLE else View.GONE
         if (isStandaloneMode) {
             val motionTag = SpinRenderer.MotionPreset.fromId(studioLook.preset).shortLabel
-            val aspTag = when (SpinRenderer.OutputAspect.fromId(studioLook.orient)) {
-                SpinRenderer.OutputAspect.PORTRAIT_9X16 -> "9:16"
-                SpinRenderer.OutputAspect.SQUARE_1X1 -> "1:1"
-                SpinRenderer.OutputAspect.LANDSCAPE_16X9 -> "16:9"
-            }
+            val durTag = if (studioLook.targetDuration > 0) " · ${studioLook.targetDuration}s" else ""
             val fxTag = if (SpinPresetCatalog.normalizeFxId(studioLook.fx) != "none" && studioLook.fxOpacity > 0) " · FX ✓" else ""
-            val nameTag = studioLook.templateName.takeIf { it.isNotEmpty() }?.take(18) ?: "Studio"
-            lookQuickBtn.text = "✨ $nameTag · $motionTag · $aspTag$fxTag ▾"
+            val nameTag = studioLook.templateName.takeIf { it.isNotEmpty() }?.take(16) ?: "Studio"
+            lookQuickBtn.text = "✨ $nameTag · $motionTag$durTag$fxTag ▾"
             pairBtn.text = "📱 Station"
         } else {
             pairBtn.text = "📷 Pair QR"

@@ -33,10 +33,10 @@ async function serveImage(id, sig) {
   });
 }
 
-// A session's short video for the moving-picture page (/ar/<code>): same signature rule as
-// images, so only listed files can be fetched. Buffered like images; booth videos stay small
-// (the guestbook caps them at 25 MB), bigger ones still play through Drive's own player.
-async function serveVideo(id, sig) {
+// A session's short video for the moving-picture page (/ar/<code>) and native MP4 GIF / guestbook
+// playback in the online gallery: same signature rule as images, so only listed files can be fetched.
+// Supports HTTP Range requests (206 Partial Content) so iOS Safari plays <video> inline immediately.
+async function serveVideo(id, sig, req) {
   if (!ID_RE.test(id) || sig !== sigOf(id)) return notFound();
   let r;
   try { r = await fetch('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id), { redirect: 'follow' }); }
@@ -44,11 +44,50 @@ async function serveVideo(id, sig) {
   const type = (r.headers.get('content-type') || '').split(';')[0].trim();
   if (!r.ok || !/^video\/(mp4|webm|quicktime|x-m4v)$/.test(type)) return notFound();
   const buf = await r.arrayBuffer();
-  if (buf.byteLength > MAX_BYTES) return notFound();
-  return new Response(buf, {
+  const total = buf.byteLength;
+  if (!total || total > MAX_BYTES) return notFound();
+  const isHead = req && req.method === 'HEAD';
+  const range = req && req.headers ? req.headers.get('range') : null;
+  if (range) {
+    const m = /^bytes=(\d*)-(\d*)$/i.exec(range.trim());
+    if (!m || (m[1] === '' && m[2] === '')) {
+      return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + total, 'accept-ranges': 'bytes' } });
+    }
+    let start, end;
+    if (m[1] === '') {
+      const suffix = Math.min(total, Number(m[2]));
+      if (!Number.isFinite(suffix) || suffix <= 0) {
+        return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + total, 'accept-ranges': 'bytes' } });
+      }
+      start = total - suffix;
+      end = total - 1;
+    } else {
+      start = Number(m[1]);
+      end = m[2] === '' ? total - 1 : Math.min(total - 1, Number(m[2]));
+    }
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || end < start) {
+      return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + total, 'accept-ranges': 'bytes' } });
+    }
+    const slice = isHead ? null : buf.slice(start, end + 1);
+    return new Response(slice, {
+      status: 206,
+      headers: {
+        'content-type': type,
+        'accept-ranges': 'bytes',
+        'content-range': 'bytes ' + start + '-' + end + '/' + total,
+        'content-length': String(end - start + 1),
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'private, max-age=3600',
+        'vary': 'Range'
+      }
+    });
+  }
+  return new Response(isHead ? null : buf, {
     status: 200,
     headers: {
       'content-type': type,
+      'accept-ranges': 'bytes',
+      'content-length': String(total),
       'x-content-type-options': 'nosniff',
       'cache-control': 'public, max-age=86400',
       'netlify-cdn-cache-control': 'public, durable, max-age=604800',
@@ -58,12 +97,13 @@ async function serveVideo(id, sig) {
 }
 
 export default safe(async (req) => {
-  if (req.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  if (req.method !== 'GET' && req.method !== 'HEAD') return json({ error: 'Method not allowed' }, 405);
   const u = new URL(req.url);
   const img = u.searchParams.get('img');
   if (img) return serveImage(img, u.searchParams.get('s') || '');
   const vid = u.searchParams.get('vid');
-  if (vid) return serveVideo(vid, u.searchParams.get('s') || '');
+  if (vid) return serveVideo(vid, u.searchParams.get('s') || '', req);
+  if (req.method === 'HEAD') return json({ error: 'Method not allowed' }, 405);
 
   const f = u.searchParams.get('f') || '';
   if (!ID_RE.test(f)) return json({ ok: false, error: 'not-found' }, 404);

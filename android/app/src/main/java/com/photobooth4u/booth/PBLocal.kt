@@ -109,9 +109,14 @@ class PBLocal(private val ctx: Context) {
             }
         }
 
+        private val GIF_TAG_RE = Regex("_gif[._]", RegexOption.IGNORE_CASE)
+
+        fun isGifFile(name: String): Boolean =
+            name.endsWith(".gif", ignoreCase = true) || (VIDEO_RE.containsMatchIn(name) && GIF_TAG_RE.containsMatchIn(name))
+
         fun categoryOf(name: String): String {
+            if (isGifFile(name) || GIF_TAG_RE.containsMatchIn(name)) return "GIFs"
             if (VIDEO_RE.containsMatchIn(name) || name.startsWith("360_", ignoreCase = true)) return "360 Videos"
-            if (name.endsWith(".gif", ignoreCase = true) || name.contains("_gif.", ignoreCase = true)) return "GIFs"
             if (SOLO_RE.containsMatchIn(name)) return "Solo Shots"
             return "Prints"
         }
@@ -929,23 +934,30 @@ class PBLocal(private val ctx: Context) {
             .toString()
     }
 
-    // Android 10+: also put a copy in the shared Pictures folder, so the operator finds every photo in the Gallery.
+    // Android 10+: also put a copy in the shared Pictures (or Movies for MP4 GIFs/videos) folder, so the operator finds every file in the Gallery.
     private fun copyToGallery(fileName: String, eventDir: String, bytes: ByteArray, category: String = "Prints") {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-        val mime = when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+        val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val isVideo = ext == "mp4" || ext == "webm" || ext == "mov" || ext == "m4v"
+        val mime = when (ext) {
             "jpg", "jpeg" -> "image/jpeg"
             "png" -> "image/png"
             "webp" -> "image/webp"
             "gif" -> "image/gif"
+            "mp4", "m4v" -> "video/mp4"
+            "webm" -> "video/webm"
+            "mov" -> "video/quicktime"
             else -> return
         }
         try {
             val values = ContentValues()
             values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
             values.put(MediaStore.MediaColumns.MIME_TYPE, mime)
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/photobooth4u/$eventDir/$category")
+            val relRoot = if (isVideo) Environment.DIRECTORY_MOVIES else "Pictures"
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, "$relRoot/photobooth4u/$eventDir/$category")
             val resolver = ctx.contentResolver
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return
+            val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            val uri = resolver.insert(collection, values) ?: return
             resolver.openOutputStream(uri)?.use { it.write(bytes) }
         } catch (e: Exception) {
             Log.w(TAG, "Could not copy $fileName to the Gallery", e)   // the photo itself is safe in the app folder

@@ -8,6 +8,12 @@
  * TWO-WAY SERIAL PROTOCOL (115200 baud / Bluetooth Serial, newline-terminated):
  *   1. ESP32 -> photobooth4u (Coin / Bill credits):
  *        c<pesos>\n          e.g. c5\n (P5 coin)   c100\n (P100 bill)
+ *        busy\n              a bill is still being counted (a 1000 peso bill is 100 pulses); the credit follows
+ *                            (serial / Bluetooth only, never typed out as a keyboard)
+ *      Money is never thrown away: if the app is not connected when a coin or bill goes in, the ESP32 holds it (also
+ *      in flash, so a reset or power cut keeps it) and sends it the moment the app is listening again. A bill that
+ *      is already going in when cash closes is still counted for 12 seconds. Keyboard mode (BT_MODE 1) is one-way,
+ *      so it always listens.
  *
  *   2. photobooth4u -> ESP32 (Live status commands):
  *        session_idle        Idle/welcome screen (idle NeoPixel effect; cash & studio light off)
@@ -22,6 +28,8 @@
  *        countdown_2         2 seconds before shot
  *        countdown_1         1 second before shot
  *        shutter_flash       Photo captured (white flash burst LEDs + Flash Relay Ch 3 pulse)
+ *        preview             Guest is looking at the finished photo (moving it, drawing, signing, stickers) before
+ *                            pressing Print (calm warm-white breathing light; Studio Light Relay Ch 2 stays ON)
  *        start_print         Printing started (printing NeoPixel wave + Aux/Print Relay Ch 4 ON)
  *        print_done          Printing finished (completion NeoPixel + Aux/Print Relay Ch 4 OFF)
  *        session_end         Session finished (Studio Light Relay Ch 2 OFF; return to idle effect)
@@ -95,7 +103,25 @@ const uint8_t RELAY_PINS[8] = {
 // 0 = report coin/bill pulses even while idle (for welcome-screen pre-pay without inhibit relay).
 #define REQUIRE_CASH_OPEN     1
 
+// A keyboard link (BT_MODE 1) is one-way: cash_open can never reach this ESP32, so waiting for it would drop every
+// coin and bill. In that mode the acceptor is always listening.
+#if BT_MODE == 1
+  #undef REQUIRE_CASH_OPEN
+  #define REQUIRE_CASH_OPEN   0
+#endif
+
+// A bill the guest had already pushed in when cash closed (payment done, cancelled, idle) is still counted for this long,
+// so the guest is never left with money taken and no credit.
+#define CASH_GRACE_MS         12000
+// "busy" is sent to the app when a bill is still being counted after this long (a 1000 peso bill is 100 pulses).
+#define BUSY_AFTER_MS         700
+// A page connected by USB is treated as listening if it sent a command within this long (it sends one whenever a pay screen opens).
+#define USB_LINK_TTL_MS       600000UL
+
 #define DEVICE_NAME "Photobooth4u-Cash"
+
+#include <Preferences.h>   // flash storage for money held while the app is not connected
+Preferences prefs;
 
 #if USE_NEOPIXEL == 1
   #include <Adafruit_NeoPixel.h>
@@ -113,6 +139,7 @@ enum BoothState {
   ST_CD_2,
   ST_CD_1,
   ST_FLASH,
+  ST_PREVIEW,
   ST_PRINTING,
   ST_PRINT_DONE,
   ST_CANCEL
@@ -123,6 +150,16 @@ uint32_t stateEnteredMs = 0;
 uint32_t targetPesos = 0;
 uint32_t creditPesos = 0;
 bool cashAccepting = false;
+bool cashGraceActive = false;          // true for CASH_GRACE_MS after cash closes
+uint32_t cashGraceUntilMs = 0;
+// Money the acceptor took that could not be sent yet (no Bluetooth client, or the app is not listening). It is kept in
+// flash, so a reset or a power cut does not lose it, and it is sent as soon as the app is back.
+uint32_t heldPesos = 0;
+volatile bool appSpoke = false;        // the app sent a command on this Bluetooth connection, so it is listening
+bool rxFromUsb = false;                // the command being handled came over the USB cable
+bool usbSpoke = false;
+uint32_t usbLastCmdMs = 0;
+bool busySent = false;                 // "busy" already sent for the bill being counted
 bool flashRelayActive = false;
 uint32_t flashRelayOffAt = 0;
 uint32_t lastLedUpdateMs = 0;
@@ -194,6 +231,7 @@ volatile uint32_t coinPulses = 0;
 volatile uint32_t coinLastMs = 0;
 volatile uint32_t billPulses = 0;
 volatile uint32_t billLastMs = 0;
+volatile uint32_t billFirstMs = 0;
 uint32_t testBtnLastMs = 0;
 
 void IRAM_ATTR onCoinPulse() {
@@ -210,6 +248,7 @@ void IRAM_ATTR onBillPulse() {
   uint32_t now = millis();
   portENTER_CRITICAL_ISR(&mux);
   if (now - billLastMs >= PULSE_DEBOUNCE_MS) {
+    if (billPulses == 0) billFirstMs = now;
     billPulses++;
     billLastMs = now;
   }
@@ -276,12 +315,26 @@ void blinkLed(int times) {
   }
 }
 
-void sendCredit(uint32_t pesos, bool bypassCashOpen) {
-  if (pesos == 0 || pesos > 5000) return;
-#if REQUIRE_CASH_OPEN == 1
-  if (!bypassCashOpen && !cashAccepting) return;
-#endif
+// Is someone listening for credits right now? Bluetooth: connected AND the app has sent us a command (it is subscribed).
+// USB: a page sent a command recently. USB-only (BT_MODE 0): nothing can tell us, so we send as before.
+bool usbRecent() {
+  return usbSpoke && (uint32_t)(millis() - usbLastCmdMs) < USB_LINK_TTL_MS;
+}
 
+bool linkReady() {
+#if BT_MODE == 0
+  return true;
+#elif BT_MODE == 1
+  return bleKeyboard.isConnected() || usbRecent();
+#elif BT_MODE == 2
+  return (bleClientConnected && pTxChar != nullptr && appSpoke) || usbRecent();
+#else
+  return (SerialBT.hasClient() && appSpoke) || usbRecent();
+#endif
+}
+
+// Sends one credit to the app: USB serial always (as before) and Bluetooth when it is connected.
+void deliverCredit(uint32_t pesos) {
   char msg[16];
   snprintf(msg, sizeof(msg), "c%lu\n", (unsigned long)pesos);
   Serial.print(msg);
@@ -306,6 +359,58 @@ void sendCredit(uint32_t pesos, bool bypassCashOpen) {
 #endif
 
   blinkLed(2);
+}
+
+void saveHeld() {
+  prefs.putUInt("held", heldPesos);
+}
+
+// The acceptor took the money but nobody can hear about it yet: keep it (in flash too) instead of losing it.
+void holdCredit(uint32_t pesos) {
+  if (heldPesos + pesos <= 100000UL) heldPesos += pesos;
+  saveHeld();
+  Serial.printf("held:%lu\n", (unsigned long)heldPesos);   // not a credit, the app ignores it
+  blinkLed(1);
+}
+
+// The app is back: hand over what was held (the app accepts up to 5000 at a time).
+void releaseHeld() {
+  while (heldPesos > 0) {
+    uint32_t part = heldPesos > 5000 ? 5000 : heldPesos;
+    deliverCredit(part);
+    heldPesos -= part;
+    saveHeld();
+    delay(30);
+  }
+}
+
+// Tells the app a bill is still being counted, so the guest sees it was taken. Never typed out as a keyboard.
+void sendBusyLine() {
+  if (!linkReady()) return;
+  Serial.print("busy\n");
+#if BT_MODE == 2
+  if (bleClientConnected && pTxChar != nullptr) {
+    pTxChar->setValue((uint8_t *)"busy\n", 5);
+    pTxChar->notify();
+  }
+#elif BT_MODE == 3
+  if (SerialBT.hasClient()) {
+    SerialBT.print("busy\n");
+  }
+#endif
+}
+
+void sendCredit(uint32_t pesos, bool bypassCashOpen) {
+  if (pesos == 0 || pesos > 5000) return;
+#if REQUIRE_CASH_OPEN == 1
+  bool inGrace = cashGraceActive && (int32_t)(cashGraceUntilMs - millis()) > 0;
+  if (!bypassCashOpen && !cashAccepting && !inGrace) return;
+#endif
+  if (!linkReady()) {
+    holdCredit(pesos);
+    return;
+  }
+  deliverCredit(pesos);
 }
 
 // ---- NeoPixel Animations (Non-blocking) ----
@@ -382,6 +487,12 @@ void updateNeoPixel(uint32_t now) {
       fillColor(strip.Color(255, 255, 255));
       break;
     }
+    case ST_PREVIEW: {
+      // The guest is checking their photo: a calm, warm-white breathing light (not a flash, not a countdown colour)
+      uint8_t br = 110 + (uint8_t)(110.0 * (0.5 + 0.5 * sin(animStep * 0.12)));
+      fillColor(strip.Color(br, (uint8_t)(br * 0.9), (uint8_t)(br * 0.78)));
+      break;
+    }
     case ST_PRINTING: {
       strip.clear();
       uint16_t head = animStep % strip.numPixels();
@@ -411,16 +522,29 @@ void setBoothState(BoothState st) {
   animStep = 0;
 }
 
+// Cash is closing (payment done, cancelled, idle): stop accepting, but still count a bill that is already going in.
+void closeCash() {
+  if (cashAccepting) {
+    cashGraceActive = true;
+    cashGraceUntilMs = millis() + CASH_GRACE_MS;
+  }
+  cashAccepting = false;
+}
+
 void handleAppCommand(String cmd) {
   cmd.trim();
   if (cmd.length() == 0) return;
+
+  // The app is talking to us, so it is listening for credits on this link.
+  if (rxFromUsb) { usbSpoke = true; usbLastCmdMs = millis(); }
+  else appSpoke = true;
 
   // Log incoming command cleanly to Arduino Serial Monitor ("RX: <command>")
   Serial.print("RX: ");
   Serial.println(cmd);
 
   if (cmd == "session_idle") {
-    cashAccepting = false;
+    closeCash();
     setRelay(0, false); // Ch 1 Cash Acceptor OFF
     setRelay(1, false); // Ch 2 Studio Light OFF
     setRelay(2, false);
@@ -438,10 +562,10 @@ void handleAppCommand(String cmd) {
     setRelay(0, true);  // Ch 1 Cash Acceptor ON
     setBoothState(ST_CASH_OPEN);
   } else if (cmd == "cash_close") {
-    cashAccepting = false;
+    closeCash();
     setRelay(0, false); // Ch 1 Cash Acceptor OFF
   } else if (cmd == "payment_success") {
-    cashAccepting = false;
+    closeCash();
     setRelay(0, false); // Ch 1 Cash Acceptor OFF
     setBoothState(ST_PAYMENT_OK);
   } else if (cmd == "session_start") {
@@ -456,6 +580,8 @@ void handleAppCommand(String cmd) {
   } else if (cmd == "shutter_flash") {
     triggerFlashRelay(); // Ch 3 Strobe/Flash Relay pulse
     setBoothState(ST_FLASH);
+  } else if (cmd == "preview") {
+    setBoothState(ST_PREVIEW);   // the Studio Light relay stays as it is (ON during a session)
   } else if (cmd == "start_print") {
     setRelay(3, true);  // Ch 4 Aux / Printing Light Relay ON
     setBoothState(ST_PRINTING);
@@ -463,16 +589,16 @@ void handleAppCommand(String cmd) {
     setRelay(3, false); // Ch 4 Aux / Printing Light Relay OFF
     setBoothState(ST_PRINT_DONE);
   } else if (cmd == "session_end") {
-    cashAccepting = false;
+    closeCash();
     setRelay(0, false); // Cash Acceptor OFF
     setRelay(1, false); // Studio Light OFF
     setBoothState(ST_IDLE);
   } else if (cmd == "session_cancel") {
-    cashAccepting = false;
+    closeCash();
     allRelaysOff();
     setBoothState(ST_CANCEL);
   } else if (cmd == "all_off") {
-    cashAccepting = false;
+    closeCash();
     allRelaysOff();
     setBoothState(ST_IDLE);
   } else if (cmd == "ping") {
@@ -510,9 +636,11 @@ void feedRxChar(String &buf, char ch) {
 }
 
 void pollIncomingCommands() {
+  rxFromUsb = true;
   while (Serial.available() > 0) {
     feedRxChar(usbRxLine, (char)Serial.read());
   }
+  rxFromUsb = false;
 #if BT_MODE == 2
   static String bleRxLine = "";
   for (;;) {
@@ -539,6 +667,11 @@ void setup() {
   Serial.begin(115200);
   pinMode(LED_PIN, OUTPUT);
   digitalWrite(LED_PIN, LOW);
+
+  // Money taken before the last reset or power cut that the app has not been told about yet.
+  prefs.begin("pb4u", false);
+  heldPesos = prefs.getUInt("held", 0);
+  if (heldPesos > 0) Serial.printf("held:%lu (restored from flash)\n", (unsigned long)heldPesos);
 
   for (uint8_t i = 0; i < NUM_RELAYS && i < 8; i++) {
     pinMode(RELAY_PINS[i], OUTPUT);
@@ -618,6 +751,13 @@ void loop() {
 
   uint32_t now = millis();
 
+  // The app is only "listening" for as long as this Bluetooth connection lasts.
+#if BT_MODE == 2
+  if (!bleClientConnected) appSpoke = false;
+#elif BT_MODE == 3
+  if (!SerialBT.hasClient()) appSpoke = false;
+#endif
+
   // Turn off momentary Flash/Strobe Relay pulse when done
   if (flashRelayActive && (int32_t)(now - flashRelayOffAt) >= 0) {
     setRelay(2, false);
@@ -627,6 +767,7 @@ void loop() {
   // Count completed coin/bill pulse trains
   uint32_t cCount = 0;
   uint32_t bCount = 0;
+  bool wantBusy = false;
   portENTER_CRITICAL(&mux);
   if (coinPulses > 0 && (now - coinLastMs) >= COIN_TRAIN_GAP_MS) {
     cCount = coinPulses;
@@ -636,10 +777,26 @@ void loop() {
     bCount = billPulses;
     billPulses = 0;
   }
+  // A long bill train (100 pulses for 1000 pesos) is still going: let the guest know it was taken.
+  if (!busySent && billPulses > 0 && (now - billFirstMs) >= BUSY_AFTER_MS) wantBusy = true;
   portEXIT_CRITICAL(&mux);
 
+  if (wantBusy) {
+    busySent = true;
+    sendBusyLine();
+  }
   if (cCount > 0) sendCredit(cCount * COIN_PESOS_PER_PULSE, false);
-  if (bCount > 0) sendCredit(bCount * BILL_PESOS_PER_PULSE, false);
+  if (bCount > 0) {
+    busySent = false;
+    sendCredit(bCount * BILL_PESOS_PER_PULSE, false);
+  }
+
+  // Money held while the app was away goes out as soon as it is listening again.
+  static uint32_t nextHeldTryMs = 0;
+  if (heldPesos > 0 && linkReady() && (int32_t)(now - nextHeldTryMs) >= 0) {
+    nextHeldTryMs = now + 800;
+    releaseHeld();
+  }
 
   // Hardware test button (BOOT button on ESP32 -> credits PHP 10)
   if (digitalRead(TEST_BTN_PIN) == LOW && (now - testBtnLastMs) > 600) {

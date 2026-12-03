@@ -189,8 +189,8 @@ var NUMBERED_FOLDERS = ['Prints', 'Solo Shots', 'GIFs', '360 Videos'];
 function fileCategory_(name) {
   var n = String(name || '');
   if (/_master\.png$/i.test(n)) return 'Masters';
+  if (/\.gif$/i.test(n) || /_gif[._]/i.test(n)) return 'GIFs';
   if (/\.(mp4|webm|mov|m4v)$/i.test(n) || /^360_|_360\./i.test(n)) return '360 Videos';
-  if (/\.gif$/i.test(n) || /_gif\./i.test(n)) return 'GIFs';
   if (/_solo_\d+/i.test(n)) return 'Solo Shots';
   return 'Prints';
 }

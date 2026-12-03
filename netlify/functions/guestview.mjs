@@ -61,7 +61,7 @@ export default safe(async (req) => {
     function fileRank(name) {
       const n = String(name || '');
       if (/_solo_\d+/i.test(n)) return 3;
-      if (/\.gif$/i.test(n) || /_gif\./i.test(n) || /\.(mp4|mov|webm)$/i.test(n) || /^360_/i.test(n)) return 2;
+      if (/\.gif$/i.test(n) || /_gif[._]/i.test(n) || /\.(mp4|mov|webm|m4v)$/i.test(n) || /^360_/i.test(n)) return 2;
       return 1;
     }
     const files = (doc.files || []).filter((x) => ID_RE.test(x.id)).map((x) => ({

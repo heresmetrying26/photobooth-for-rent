@@ -419,13 +419,14 @@ async function airPrintQualityOptions(printer, want) {
 }
 
 const WIN_PRINT_PS = String.raw`
-param([string]$Printer, [string]$ListFile, [switch]$FitWidth, [string]$PaperName, [string]$Quality = 'best', [switch]$Borderless, [switch]$DyeSub, [switch]$Selphy, [int]$TwoUp = -1, [switch]$DyeSubBorderless)
+param([string]$Printer, [string]$ListFile, [switch]$FitWidth, [string]$PaperName, [string]$Quality = 'best', [switch]$Borderless, [switch]$DyeSub, [switch]$Selphy, [int]$TwoUp = -1, [switch]$DyeSubBorderless, [string]$DocName = 'photobooth4u')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 # @( ) keeps a one-page list an array (otherwise $files[0] is just the first letter of the path)
 $files = @(Get-Content -LiteralPath $ListFile -Encoding UTF8 | Where-Object { $_ })
 if ($files.Count -eq 0) { throw "No pages to print" }
 $doc = New-Object System.Drawing.Printing.PrintDocument
+if ($DocName) { $doc.DocumentName = $DocName }
 $doc.PrinterSettings.PrinterName = $Printer
 if (-not $doc.PrinterSettings.IsValid) { throw "Printer not found: $Printer" }
 # Print quality: the driver's best quality, applied on top of the printer's own saved settings (its paper,
@@ -708,6 +709,7 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, o
     if (pick) log('Paper: ' + pick.name + (pick.explicit ? ' (selected by operator)' : pick.keep ? ' (the printer\'s default)' : ''));
     let r;
     if (IS_WIN) {
+      const docName = (typeof opts.docName === 'string' && opts.docName.trim()) ? opts.docName.trim().slice(0, 64) : 'photobooth4u';
       const isSelphy = IS_SELPHY.test(String(printer || ''));
       const paperArg = (pick && (!pick.keep || pick.explicit)) ? pick.key : '';
       const borderlessArg = !isDyeSub && !!pick;
@@ -727,7 +729,8 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, o
             dyeSub: isDyeSub,
             selphy: isSelphy,
             twoUp: twoUpArg,
-            dyeSubBorderless: dyeSubBorderlessArg
+            dyeSubBorderless: dyeSubBorderlessArg,
+            docName
           });
           r = { code: 0, out: (wr.logs || []).join('\n'), err: '' };
           usedWarm = true;
@@ -740,7 +743,7 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, o
         const ps1 = join(dir, 'print.ps1'), list = join(dir, 'pages.txt');
         await writeFile(ps1, '﻿' + WIN_PRINT_PS, 'utf8');
         await writeFile(list, files.join('\r\n'), 'utf8');
-        r = await run('powershell.exe', [...PS, '-File', ps1, '-Printer', printer, '-ListFile', list, ...(quality ? ['-Quality', quality] : []), ...(fit === 'width' ? ['-FitWidth'] : []), ...(isDyeSub ? ['-DyeSub'] : []), ...(isSelphy ? ['-Selphy'] : []), ...(twoUpArg >= 0 ? ['-TwoUp', String(twoUpArg)] : []), ...(dyeSubBorderlessArg ? ['-DyeSubBorderless'] : []), ...(paperArg ? ['-PaperName', paperArg] : []), ...(borderlessArg ? ['-Borderless'] : [])]);
+        r = await run('powershell.exe', [...PS, '-File', ps1, '-Printer', printer, '-ListFile', list, ...(quality ? ['-Quality', quality] : []), ...(fit === 'width' ? ['-FitWidth'] : []), ...(isDyeSub ? ['-DyeSub'] : []), ...(isSelphy ? ['-Selphy'] : []), ...(twoUpArg >= 0 ? ['-TwoUp', String(twoUpArg)] : []), ...(dyeSubBorderlessArg ? ['-DyeSubBorderless'] : []), ...(paperArg ? ['-PaperName', paperArg] : []), ...(borderlessArg ? ['-Borderless'] : []), '-DocName', docName]);
       }
     } else {
       // Pages are already exactly paper-sized at 300 dpi; fit-to-page fills the
@@ -753,10 +756,83 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, o
     }
     if (r.code !== 0) throw new Error((r.err || r.out || ('exit ' + r.code)).trim().slice(0, 300));
     for (const line of String(r.out || '').split(/\r?\n/)) if (line.startsWith('info|')) log('Page: ' + line.slice(5));
+    let cupsJobId = '';
+    if (!IS_WIN) {
+      const mJob = /request id is\s+(\S+)/i.exec(String(r.out || ''));
+      if (mJob) cupsJobId = mJob[1];
+    }
+    return { cupsJobId };
   } finally {
     // Give the spooler a moment to read the files before removing them.
     setTimeout(() => rm(dir, { recursive: true, force: true }).catch(() => { }), 60000);
   }
+}
+
+const trackedPrintJobs = new Map();
+let trackSeq = 0;
+function makeTrackId() {
+  trackSeq = (trackSeq + 1) % 1000000;
+  return Date.now().toString(36) + '-' + trackSeq.toString(36);
+}
+function registerTrackedJob(info) {
+  const now = Date.now();
+  for (const [k, v] of trackedPrintJobs.entries()) {
+    if (!v || now - (v.createdAt || 0) > 5 * 60 * 1000) trackedPrintJobs.delete(k);
+  }
+  const id = info.id || makeTrackId();
+  trackedPrintJobs.set(id, { ...info, id, createdAt: now });
+  return id;
+}
+function parseCupsJobStatus(notCompletedOut, printerDetailOut, { cupsJobId = '', doubleCheck = false } = {}) {
+  const lines = String(notCompletedOut || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const jobIds = lines.map((l) => l.split(/\s+/)[0]).filter(Boolean);
+  const activeJobs = jobIds.length;
+  const hasMatching = !!(cupsJobId && jobIds.some((id) => id === cupsJobId));
+  const detail = String(printerDetailOut || '');
+  const detailLow = detail.toLowerCase();
+  const isNowPrinting = /now printing\b/i.test(detail);
+  const isIdleLine = /\bis idle\b/i.test(detail);
+  let fault = '';
+  if (/media-jam|paper\s*jam/i.test(detailLow)) fault = 'Paper jam';
+  else if (/media-empty|media-needed|out of paper/i.test(detailLow)) fault = 'Out of paper';
+  else if (/cover-open|door-open|interlock-open|cover is open/i.test(detailLow)) fault = 'Printer cover open';
+  else if (/output-area-full|output-tray/i.test(detailLow)) fault = 'Output tray full';
+  else if (/marker-supply-empty|ink-empty|toner-empty/i.test(detailLow)) fault = 'Out of ink / ribbon';
+  else if (/\bdisabled\b|\bpaused\b|not accepting/i.test(detailLow)) fault = 'Printer paused';
+  else if (/\boffline\b|unplugged|not connected/i.test(detailLow)) fault = 'Printer offline';
+  else if (doubleCheck && /waiting for printer to become available|unable to locate printer|communication error/i.test(detailLow)) fault = 'Waiting for printer — check connection';
+  const jobStillInQueue = cupsJobId ? hasMatching : activeJobs > 0;
+  let state = 'idle', error = '';
+  if (fault && (jobStillInQueue || activeJobs > 0 || !isIdleLine)) { state = 'error'; error = fault; }
+  else if (jobStillInQueue || isNowPrinting) { state = 'printing'; }
+  return {
+    ok: true, supported: true, state, jobs: activeJobs, matchingJobs: hasMatching ? 1 : 0, hasMatching,
+    printerBusy: isNowPrinting, spoolingOnly: !!(jobStillInQueue && !isNowPrinting),
+    printerStatus: isNowPrinting ? 'Printing' : (isIdleLine ? 'Idle' : (fault ? 'Error' : '')),
+    jobStatus: jobStillInQueue ? (isNowPrinting ? 'Printing' : 'Queued') : '', error
+  };
+}
+async function getPrinterJobStatus(printer, { trackId = '', doubleCheck = false } = {}) {
+  const tracked = trackId ? trackedPrintJobs.get(String(trackId)) : null;
+  const targetPrinter = String(printer || (tracked && tracked.printer) || '').trim();
+  if (!targetPrinter) return { ok: true, supported: false, state: 'unknown', error: '' };
+  if (hotFolderStore.get(targetPrinter)) return { ok: true, supported: false, state: 'unknown', kind: 'hot-folder', error: '' };
+  if (IS_WIN) {
+    if (winPrintWorker) {
+      try {
+        const st = await winPrintWorker.jobStatus(targetPrinter, { docName: (tracked && tracked.docName) || '', doubleCheck: !!doubleCheck }, 7000);
+        return { ok: true, ...st, elapsedMs: tracked ? (Date.now() - (tracked.createdAt || Date.now())) : 0 };
+      } catch (e) { log('jobStatus query error on ' + targetPrinter + ': ' + (e && e.message || e)); }
+    }
+    return { ok: true, supported: false, state: 'unknown', error: '' };
+  }
+  const [jobsRes, prRes] = await Promise.all([
+    run('lpstat', ['-W', 'not-completed', '-o', targetPrinter]),
+    run('lpstat', ['-l', '-p', targetPrinter])
+  ]);
+  if (jobsRes.code !== 0 && prRes.code !== 0) return { ok: true, supported: false, state: 'unknown', error: '' };
+  const parsed = parseCupsJobStatus(jobsRes.out, prRes.out, { cupsJobId: (tracked && tracked.cupsJobId) || '', doubleCheck: !!doubleCheck });
+  return { ...parsed, elapsedMs: tracked ? (Date.now() - (tracked.createdAt || Date.now())) : 0 };
 }
 
 // ---------- Camera (Windows) ----------
@@ -988,25 +1064,37 @@ async function enqueuePrintBody(body) {
   };
   const wMm = Number(body.widthMm) || 0, hMm = Number(body.heightMm) || 0;
   const hf = hotFolderStore.get(name);
+  let trackId = '';
+  let trackable = false;
   const job = queue.then(async () => {
     if (hf) {
       const res = await dropToHotFolder(hf, buffers);
       log('Hot Folder drop on ' + name + ': ' + res.files.join(', '));
       return;
     }
+    const nextId = makeTrackId();
+    const docName = 'photobooth4u-' + nextId;
+    const pageOpts = { ...opts, docName };
+    let lastCupsJobId = '';
     // A Canon SELPHY (CP1500 / CP1300...) can stall, print only yellow, or freeze the print queue when several
     // photos reach it in one job, so each page goes as its own single-page job, one after the other.
     if (buffers.length > 1 && /selphy|canon.*\bCP\s?\d{3,4}\b/i.test(name)) {
-      for (const it of buffers) await printPages(name, [it], fit, wMm, hMm, quality, opts);
-      return;
+      for (const it of buffers) {
+        const res = await printPages(name, [it], fit, wMm, hMm, quality, pageOpts);
+        if (res && res.cupsJobId) lastCupsJobId = res.cupsJobId;
+      }
+    } else {
+      const res = await printPages(name, buffers, fit, wMm, hMm, quality, pageOpts);
+      if (res && res.cupsJobId) lastCupsJobId = res.cupsJobId;
     }
-    await printPages(name, buffers, fit, wMm, hMm, quality, opts);
+    trackId = registerTrackedJob({ id: nextId, kind: IS_WIN ? 'win' : 'cups', printer: name, docName, cupsJobId: lastCupsJobId });
+    trackable = true;
   });
   queue = job.catch(() => { });
   try {
     await job;
     log('Printed ' + buffers.length + ' page(s) on ' + name);
-    return { status: 200, body: { ok: true } };
+    return { status: 200, body: { ok: true, printCompleted: false, trackable, ...(trackId ? { trackId } : {}) } };
   } catch (e) {
     log('Print failed on ' + name + ': ' + (e && e.message || e));
     return { status: 500, body: { ok: false, error: String(e && e.message || e) } };
@@ -1106,6 +1194,16 @@ const serverCfg = {
             return Number.isFinite(v) && (k === 'wb' ? (v >= 0 && v < 100000) : (v > 0 && v < 100000)) ? k + '=' + v : '';
           }).filter(Boolean).join('&');
           const r = await camCall('setprops', q, 20000);
+          return send(r, () => json({ ok: true, ...JSON.parse(r.body.toString('utf8')) }, 200, origin));
+        }
+        // Live view brightness (Canon): ?iso=3200 = the ISO wanted while live view runs (0 = off), ?release=1 = put the photo's own ISO
+        // back now (just before a photo). Other cameras answer supported:false. Only whole numbers in range reach the camera program.
+        if (req.method === 'POST' && url.pathname === '/camera/liveassist') {
+          const parts = [];
+          const isoRaw = url.searchParams.get('iso');
+          if (isoRaw !== null && isoRaw !== '') { const v = Number(isoRaw); if (Number.isFinite(v) && v >= 0 && v <= 12800) parts.push('iso=' + Math.round(v)); }
+          if (url.searchParams.get('release') === '1') parts.push('release');
+          const r = await camCall('liveassist', parts.join('&'), 15000);
           return send(r, () => json({ ok: true, ...JSON.parse(r.body.toString('utf8')) }, 200, origin));
         }
         if (req.method === 'POST' && url.pathname === '/camera/close') {
@@ -1254,6 +1352,13 @@ const serverCfg = {
       const result = await openBluetoothSettings();
       return json(result, result.ok ? 200 : 500, origin);
     }
+    if (req.method === 'GET' && url.pathname === '/printer/job-status') {
+      const name = String(url.searchParams.get('printer') || '').trim();
+      const trackId = String(url.searchParams.get('trackId') || '').trim();
+      const doubleCheck = url.searchParams.get('doubleCheck') === '1' || url.searchParams.get('doubleCheck') === 'true';
+      const st = await getPrinterJobStatus(name, { trackId, doubleCheck });
+      return json(st, 200, origin);
+    }
     if (req.method === 'POST' && url.pathname === '/print') {
       if (!origin) return json({ ok: false, error: 'Missing origin' }, 403);
       let body;
@@ -1324,6 +1429,7 @@ startHelperBridge({
     pinFile: join(homedir(), '.photobooth4u-lan-station.json'),
     getPrinters: printers,
     getPaper: ({ printer, widthMm, heightMm, twoUp }) => lookupPaperInfo(printer, widthMm, heightMm, twoUp),
+    getJobStatus: ({ printer, trackId, doubleCheck }) => getPrinterJobStatus(printer, { trackId, doubleCheck }),
     printJob: async (body) => (await enqueuePrintBody(body)).body
   }
 }).then((bp) => {

@@ -127,6 +127,7 @@ export function getWallCue() {
 const safeName = (v) => String(v || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[. ]+|[. ]+$/g, '').slice(0, 80);
 const IMG_RE = /\.(jpe?g|png|webp|gif|mp4|webm|mov|m4v)$/i;
 const VIDEO_RE = /\.(mp4|webm|mov|m4v)$/i;
+const isGifFile = (n) => /\.gif$/i.test(n) || (VIDEO_RE.test(n) && /_gif[._]/i.test(n));
 const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
 
 const PHOTOMAN_ROOT_NAME = 'Photoman';
@@ -241,8 +242,8 @@ const MASTER_RE = /_master\.png$/i;
 function categoryOf(name) {
   const n = String(name || '');
   if (MASTER_RE.test(n)) return 'Masters';
+  if (isGifFile(n) || /_gif[._]/i.test(n)) return 'GIFs';
   if (VIDEO_RE.test(n) || /^360_|_360\./i.test(n)) return '360 Videos';
-  if (/\.gif$/i.test(n) || /_gif\./i.test(n)) return 'GIFs';
   if (/_solo_\d+/i.test(n)) return 'Solo Shots';
   return 'Prints';
 }
@@ -503,7 +504,7 @@ header{padding:22px 16px 6px;text-align:center}.brand{display:inline-flex;align-
 h1{font-size:24px;line-height:1.2;margin:10px 0 2px;font-weight:800;letter-spacing:-.02em}.sub{color:#6B666C;font-size:13px;margin:0 0 14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:8px 12px 40px;max-width:1100px;margin:0 auto}
 .grid a{display:block;background:#fff;border-radius:10px;overflow:hidden;aspect-ratio:3/4;box-shadow:0 2px 8px rgba(60,40,20,.08)}
-.grid img{width:100%;height:100%;object-fit:cover;display:block}
+.grid img,.grid video{width:100%;height:100%;object-fit:cover;display:block}
 .one{max-width:560px;margin:0 auto;padding:6px 16px 40px;text-align:center}.one img,.one video{max-width:100%;max-height:72vh;border-radius:12px;background:#fff;box-shadow:0 10px 30px rgba(60,40,20,.15)}
 @media print{@page{margin:0}html,body{width:100%;height:100%;margin:0!important;background:#fff!important}body *{visibility:hidden!important}.one{position:absolute!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;max-width:none!important;margin:0!important;padding:0!important}.one img{position:absolute!important;visibility:visible!important;display:block!important;max-width:100vw!important;max-height:100vh!important;width:auto!important;height:auto!important;object-fit:contain!important;border:0!important;border-radius:0!important;box-shadow:none!important}.one h1,.one .sub,.one video,.one div,.one .tip{display:none!important}}
 .btn{display:inline-block;margin:16px 6px 0;padding:14px 22px;border-radius:12px;background:#C93D27;color:#fff;font-weight:800;text-decoration:none;font-size:15px;border:0;cursor:pointer;font-family:inherit}
@@ -2247,9 +2248,9 @@ function handleOwn(req, res, url, om) {
   mine.forEach((f) => recordStat(c.slug, 'views', f));
   const items = mine.map((file, i) => {
     const type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream';
-    const isGif = /\.gif$/i.test(file), isVid = VIDEO_RE.test(file), isSoloPhoto = /_solo_\d+/i.test(file);
+    const isGif = isGifFile(file), isVid = VIDEO_RE.test(file), isSoloPhoto = /_solo_\d+/i.test(file);
     const soloMatch = /_solo_(\d+)/i.exec(file);
-    const badgeLabel = isVid ? (/_guestbook/i.test(file) ? 'Guestbook message' : '360 Video') : isGif ? 'GIF' : isSoloPhoto ? ('Solo Shot ' + (soloMatch ? soloMatch[1] : '')) : 'Template Print';
+    const badgeLabel = isGif ? 'GIF' : isVid ? (/_guestbook/i.test(file) ? 'Guestbook message' : '360 Video') : isSoloPhoto ? ('Solo Shot ' + (soloMatch ? soloMatch[1] : '')) : 'Template Print';
     const badgeStyle = 'display:inline-block;margin:0 auto 10px;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;background:' + (isSoloPhoto ? 'rgba(201,61,39,0.12);color:#C93D27' : isGif ? 'rgba(28,26,30,0.08);color:#1C1A1E' : 'rgba(46,125,50,0.12);color:#2E7D32') + ';';
     const src = '/o/' + code + '/f/' + encodeURIComponent(file);
     const media = /^video\//.test(type) ? '<video src="' + src + '" controls playsinline autoplay muted loop></video>' : '<img src="' + src + '" alt="' + (isGif ? 'Your GIF' : isSoloPhoto ? 'Your solo photo' : 'Your photo') + '">';
@@ -2554,10 +2555,14 @@ function makeQr(url) {
 
 function getSessionPrefix(filename) {
   if (!filename) return '';
-  var m = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|clip|[0-9]+up)/i.exec(filename);
+  var m = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|gif|clip|[0-9]+up)/i.exec(filename);
   if (m) return m[1];
   var m2 = /^(\d+)[._]/i.exec(filename);
   return m2 ? m2[1] : filename;
+}
+
+function isVideoItem(f) {
+  return !!(f && (f.isVideo || f.kind === 'video' || f.kind === 'guestbook' || /\\.(mp4|webm|mov|m4v)$/i.test(f.name || '')));
 }
 
 function render() {
@@ -2570,9 +2575,10 @@ function render() {
   }
   function lk(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   g.innerHTML = list.map(function(f){
-    var isVid = f.kind === 'video' || f.kind === 'guestbook';
+    var isVid = isVideoItem(f);
+    var pillLabel = f.kind === 'guestbook' ? 'Message' : f.kind === 'gif' ? 'GIF' : '360';
     var thumb = isVid
-      ? '<video src="' + f.url + '#t=0.1" preload="metadata" muted playsinline></video><div class="play-pill"><i>▶</i> ' + (f.kind === 'guestbook' ? 'Message' : '360') + '</div>' + (f.look ? '<div style="position:absolute;left:8px;bottom:10px;max-width:60%;background:rgba(212,175,55,.92);color:#000;border-radius:14px;padding:3px 9px;font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">✨ ' + lk(f.look) + '</div>' : '')
+      ? '<video src="' + f.url + '#t=0.1" preload="metadata" muted playsinline></video><div class="play-pill"><i>▶</i> ' + pillLabel + '</div>' + (f.look ? '<div style="position:absolute;left:8px;bottom:10px;max-width:60%;background:rgba(212,175,55,.92);color:#000;border-radius:14px;padding:3px 9px;font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">✨ ' + lk(f.look) + '</div>' : '')
       : '<img src="' + f.thumbUrl + '" loading="lazy" alt="">';
     return '<div class="card" data-name="' + f.name + '">' + thumb + '<div class="time">' + timeAgo(f.mtime) + '</div></div>';
   }).join('');
@@ -2631,9 +2637,16 @@ function openModal(it, sessionItems) {
     med.innerHTML = '<img src="' + it.url + '" alt="">';
     dl.textContent = 'Save Solo Photo';
   } else if (it.kind === 'gif') {
-    med.innerHTML = '<img src="' + it.url + '" alt="">';
-    dl.textContent = 'Save GIF';
+    var capG = document.getElementById('lookCap'); if (capG) capG.remove();
+    if (isVideoItem(it)) {
+      med.innerHTML = '<video src="' + it.url + '" controls autoplay loop muted playsinline></video>';
+      dl.textContent = 'Save Video';
+    } else {
+      med.innerHTML = '<img src="' + it.url + '" alt="">';
+      dl.textContent = 'Save GIF';
+    }
   } else {
+    var capP = document.getElementById('lookCap'); if (capP) capP.remove();
     med.innerHTML = '<img src="' + it.url + '" alt="">';
     dl.textContent = 'Save Photo';
   }
@@ -2765,7 +2778,7 @@ if (mWaBtn) {
     var phone = normalizeWhatsAppPhone(document.getElementById('mWaInput').value);
     if (!phone) { setShareMsg('Enter a valid WhatsApp number (e.g. 09171234567).', 'err'); return; }
     var evTitle = (document.querySelector('header h1') && document.querySelector('header h1').textContent) || '360 Video Booth';
-    var kind = activeItem && activeItem.kind === 'video' ? '360 video' : 'photo';
+    var kind = activeItem && activeItem.kind === 'video' ? '360 video' : activeItem && activeItem.kind === 'gif' ? 'GIF' : 'photo';
     var msg = 'Here is your ' + kind + ' from ' + evTitle + ': ' + activePageUrl;
     var isMob = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
     var target = (isMob ? 'whatsapp://send?phone=' : 'https://wa.me/') + encodeURIComponent(phone) + (isMob ? '&text=' : '?text=') + encodeURIComponent(msg);
@@ -2785,7 +2798,7 @@ if (mMailBtn) {
       return;
     }
     var evTitle = (document.querySelector('header h1') && document.querySelector('header h1').textContent) || '360 Video Booth';
-    var kind = activeItem && activeItem.kind === 'video' ? '360 video' : 'photo';
+    var kind = activeItem && activeItem.kind === 'video' ? '360 video' : activeItem && activeItem.kind === 'gif' ? 'GIF' : 'photo';
     location.href = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(evTitle + ' — Your ' + kind) + '&body=' + encodeURIComponent(activePageUrl);
     setShareMsg('Opening Mail app…', 'ok');
   });
@@ -3094,22 +3107,27 @@ function handleStation(req, res, url, stm) {
     const list = photosIn(dir);
     const isSolo = (n) => /_solo_\d+/i.test(n);
     const getPrefix = (filename) => {
-      const pm = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|pm|myframe|framesheet|cut|clip|[0-9]+up)/i.exec(filename);
+      const pm = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|gif|pm|myframe|framesheet|cut|clip|[0-9]+up)/i.exec(filename);
       if (pm) return pm[1];
       const pm2 = /^(\d+)[._]/i.exec(filename);
       return pm2 ? pm2[1] : filename;
     };
     const looks = readLooks(dir);
-    const files = list.map(({ n, t }) => ({
-      name: n,
-      look: VIDEO_RE.test(n) && looks[n] ? looks[n] : undefined,
-      kind: VIDEO_RE.test(n) && /_guestbook/i.test(n) ? 'guestbook' : VIDEO_RE.test(n) ? 'video' : /\.gif$/i.test(n) ? 'gif' : isSolo(n) ? 'solo' : 'photo',
-      url: '/e/' + slug + '/f/' + encodeURIComponent(n),
-      thumbUrl: '/e/' + slug + '/t/' + encodeURIComponent(n),
-      pageUrl: '/e/' + slug + '/p/' + encodeURIComponent(n),
-      sessionUrl: '/e/' + slug + '/s/' + encodeURIComponent(getPrefix(n)),
-      mtime: t
-    }));
+    const files = list.map(({ n, t }) => {
+      const isVid = VIDEO_RE.test(n);
+      const isGif = isGifFile(n);
+      return {
+        name: n,
+        isVideo: isVid,
+        look: isVid && !isGif && looks[n] ? looks[n] : undefined,
+        kind: isVid && /_guestbook/i.test(n) ? 'guestbook' : isGif ? 'gif' : isVid ? 'video' : isSolo(n) ? 'solo' : 'photo',
+        url: '/e/' + slug + '/f/' + encodeURIComponent(n),
+        thumbUrl: '/e/' + slug + '/t/' + encodeURIComponent(n),
+        pageUrl: '/e/' + slug + '/p/' + encodeURIComponent(n),
+        sessionUrl: '/e/' + slug + '/s/' + encodeURIComponent(getPrefix(n)),
+        mtime: t
+      };
+    });
     return send(res, 200, 'application/json', JSON.stringify({ ok: true, slug, name: evName, count: files.length, files }), cors);
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'text/plain', 'Method not allowed');
@@ -3136,7 +3154,7 @@ function handleWall(req, res, url, wlm) {
     if (!eventDirExists(dir)) return send(res, 200, 'application/json', JSON.stringify({ ok: true, slug, name: '', cue: getWallCue(), videos: [] }), cors);
     const ev = index.folders[slug];
     const evName = ev ? (ev.sub ? ev.name + ' · ' + ev.sub : ev.name) : '360 Booth';
-    const list = photosIn(dir).filter(({ n }) => VIDEO_RE.test(n) && !/_guestbook/i.test(n));
+    const list = photosIn(dir).filter(({ n }) => VIDEO_RE.test(n) && !/_guestbook/i.test(n) && !isGifFile(n));
     const videos = list.map(({ n, t }) => ({
       name: n,
       url: '/e/' + slug + '/f/' + encodeURIComponent(n),
@@ -3583,7 +3601,7 @@ async function handleShare(req, res) {
   if (!m[2]) {
     const list = photosIn(dir);
     const isSolo = (n) => /_solo_\d+/i.test(n);
-    const kindOf = (n) => (VIDEO_RE.test(n) && /_guestbook/i.test(n) ? 'guestbook' : VIDEO_RE.test(n) ? 'video' : /\.gif$/i.test(n) ? 'gif' : isSolo(n) ? 'solo' : 'photo');
+    const kindOf = (n) => (VIDEO_RE.test(n) && /_guestbook/i.test(n) ? 'guestbook' : isGifFile(n) ? 'gif' : VIDEO_RE.test(n) ? 'video' : isSolo(n) ? 'solo' : 'photo');
     const videoCount = list.filter(({ n }) => kindOf(n) === 'video').length;
     const guestbookCount = list.filter(({ n }) => kindOf(n) === 'guestbook').length;
     const gifCount = list.filter(({ n }) => kindOf(n) === 'gif').length;
@@ -3614,8 +3632,10 @@ async function handleShare(req, res) {
       tabsHtml +
       (list.length ? '<div class="grid">' + list.map(({ n }) => {
         const k = kindOf(n);
-        const thumb = (k === 'video' || k === 'guestbook')
-          ? '<video preload="metadata" muted playsinline src="/e/' + m[1] + '/f/' + encodeURIComponent(n) + '#t=0.1"></video><span style="position:absolute;right:8px;bottom:8px;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px">&#9654;</span>'
+        const isVid = VIDEO_RE.test(n);
+        const thumb = isVid
+          ? '<video preload="metadata" muted playsinline src="/e/' + m[1] + '/f/' + encodeURIComponent(n) + '#t=0.1"></video>' +
+            (k === 'gif' ? '' : '<span style="position:absolute;right:8px;bottom:8px;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px">&#9654;</span>')
           : '<img loading="lazy" alt="" src="/e/' + m[1] + '/t/' + encodeURIComponent(n) + '">';
         return '<a href="/e/' + m[1] + '/p/' + encodeURIComponent(n) + '" data-kind="' + k + '" style="position:relative">' + thumb + '</a>';
       }).join('') + '</div>'
@@ -3631,7 +3651,7 @@ async function handleShare(req, res) {
     let prefix; try { prefix = decodeURIComponent(m[3]); } catch { prefix = ''; }
     const list = photosIn(dir);
     function getPrefix(name) {
-      const pm = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|pm|myframe|framesheet|cut|clip|[0-9]+up)/i.exec(name);
+      const pm = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|gif|pm|myframe|framesheet|cut|clip|[0-9]+up)/i.exec(name);
       if (pm) return pm[1];
       const pm2 = /^(\d+)[._]/i.exec(name);
       return pm2 ? pm2[1] : name;
@@ -3651,9 +3671,9 @@ async function handleShare(req, res) {
     mine.forEach((f) => recordStat(m[1], 'views', f));
     const items = mine.map((f, i) => {
       const type = TYPES[extname(f).toLowerCase()] || 'application/octet-stream';
-      const isGif = /\.gif$/i.test(f), isVid = VIDEO_RE.test(f), isSoloPhoto = /_solo_\d+/i.test(f);
+      const isGif = isGifFile(f), isVid = VIDEO_RE.test(f), isSoloPhoto = /_solo_\d+/i.test(f);
       const soloMatch = /_solo_(\d+)/i.exec(f);
-      const badgeLabel = isVid ? (/_guestbook/i.test(f) ? 'Guestbook message' : '360 Video') : isGif ? 'GIF' : isSoloPhoto ? ('Solo Shot ' + (soloMatch ? soloMatch[1] : '')) : 'Template Print';
+      const badgeLabel = isGif ? 'GIF' : isVid ? (/_guestbook/i.test(f) ? 'Guestbook message' : '360 Video') : isSoloPhoto ? ('Solo Shot ' + (soloMatch ? soloMatch[1] : '')) : 'Template Print';
       const badgeStyle = 'display:inline-block;margin:0 auto 10px;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;background:' + (isSoloPhoto ? 'rgba(201,61,39,0.12);color:#C93D27' : isGif ? 'rgba(28,26,30,0.08);color:#1C1A1E' : 'rgba(46,125,50,0.12);color:#2E7D32') + ';';
       const src = '/e/' + m[1] + '/f/' + encodeURIComponent(f);
       const media = /^video\//.test(type) ? '<video src="' + src + '" controls playsinline autoplay muted loop></video>' : '<img src="' + src + '" alt="' + (isGif ? 'Your GIF' : isSoloPhoto ? 'Your solo photo' : 'Your photo') + '">';
@@ -3672,9 +3692,10 @@ async function handleShare(req, res) {
   const full = findFileInDir(dir, file);
   if (!full) {
     if (m[2] === 'p') {
-      const isVid = VIDEO_RE.test(file);
-      const title = isVid ? 'Your 360 video is on its way' : 'Your photo is on its way';
-      const msg = isVid ? 'We’re applying the effects, speed ramps and music. It appears here in a few seconds. You can keep this page open.' : 'This photo isn’t here yet. Wait a moment and refresh.';
+      const isGif = isGifFile(file);
+      const isVid = VIDEO_RE.test(file) && !isGif;
+      const title = isGif ? 'Your GIF is on its way' : isVid ? 'Your 360 video is on its way' : 'Your photo is on its way';
+      const msg = isGif ? 'Your looping clip is finishing up and will appear here in a moment. You can keep this page open.' : isVid ? 'We’re applying the effects, speed ramps and music. It appears here in a few seconds. You can keep this page open.' : 'This photo isn’t here yet. Wait a moment and refresh.';
       const body = '<div class="one"><h1>' + title + '</h1><p class="sub">' + esc(evName) + '</p>' +
         '<div style="margin:28px auto;width:44px;height:44px;border:4px solid #E4DCCF;border-top-color:#C93D27;border-radius:50%;animation:pbSpin 1s linear infinite"></div>' +
         '<style>@keyframes pbSpin{to{transform:rotate(360deg)}}</style>' +
@@ -3688,12 +3709,12 @@ async function handleShare(req, res) {
   const type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream';
   if (m[2] === 'p') {
     recordStat(m[1], 'views', file);
-    const isGif = /\.gif$/i.test(file);
+    const isGif = isGifFile(file);
     const isVid = VIDEO_RE.test(file);
     const isSoloPhoto = /_solo_\d+/i.test(file);
     const src = '/e/' + m[1] + '/f/' + encodeURIComponent(file);
     const media = /^video\//.test(type) ? '<video src="' + src + '" controls playsinline autoplay muted loop></video>' : '<img src="' + src + '" alt="' + (isGif ? 'Your GIF' : isSoloPhoto ? 'Solo photo' : 'Your photo') + '">';
-    const itemTitle = isVid ? 'Your video' : isGif ? 'Your GIF' : isSoloPhoto ? 'Solo photo' : 'Your photo';
+    const itemTitle = isGif ? 'Your GIF' : isVid ? 'Your video' : isSoloPhoto ? 'Solo photo' : 'Your photo';
     const body = '<div class="one"><h1>' + itemTitle + '</h1><p class="sub">' + esc(evName) + '</p>' + media +
       guestButtonsHtml(m[1], file, isVid, isGif, type, req) + '</div>';
     return send(res, 200, 'text/html; charset=utf-8', page(itemTitle, body + holoFor([file])));

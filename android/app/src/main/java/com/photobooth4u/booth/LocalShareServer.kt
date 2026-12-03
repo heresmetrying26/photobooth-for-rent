@@ -340,22 +340,22 @@ class LocalShareServer(private val store: PBLocal) {
             sb.append("<h1>Your photos</h1><p class=\"sub\">${esc(eventTitle)}</p>")
             sb.append("<div class=\"items\">")
             val sorted = files.sortedBy { f ->
-                val isGif = f.name.endsWith(".gif", ignoreCase = true)
+                val isGif = PBLocal.isGifFile(f.name)
                 val isSolo = Regex("_solo_\\d+", RegexOption.IGNORE_CASE).containsMatchIn(f.name)
                 val isVid = PBLocal.VIDEO_RE.containsMatchIn(f.name)
-                when { isVid -> 3; isGif -> 1; isSolo -> 2; else -> 0 }
+                when { isGif -> 1; isVid -> 3; isSolo -> 2; else -> 0 }
             }
             for (f in sorted) {
                 val isVid = PBLocal.VIDEO_RE.containsMatchIn(f.name)
-                val isGif = f.name.endsWith(".gif", ignoreCase = true)
+                val isGif = PBLocal.isGifFile(f.name)
                 val isSolo = Regex("_solo_\\d+", RegexOption.IGNORE_CASE).containsMatchIn(f.name)
-                val label = when { isVid && f.name.contains("_guestbook", ignoreCase = true) -> "Guestbook message"; isVid -> "360 Video"; isGif -> "GIF"; isSolo -> "Solo photo"; else -> "Print strip" }
+                val label = when { isGif -> "GIF"; isVid && f.name.contains("_guestbook", ignoreCase = true) -> "Guestbook message"; isVid -> "360 Video"; isSolo -> "Solo photo"; else -> "Print strip" }
                 val enc = Uri.encode(f.name)
                 sb.append("<div class=\"item\">")
-                if (isVid) sb.append("<video src=\"/e/$slug/f/$enc\" controls playsinline preload=\"metadata\" style=\"width:100%;max-height:360px;display:block;background:#000\"></video>")
+                if (isVid) sb.append("<video src=\"/e/$slug/f/$enc\" controls autoplay muted loop playsinline preload=\"metadata\" style=\"width:100%;max-height:360px;display:block;background:#000\"></video>")
                 else sb.append("<img src=\"/e/$slug/t/$enc\" alt=\"${esc(label)}\">")
                 sb.append("<div class=\"lbl\">${esc(label)}</div>")
-                sb.append("<a class=\"btn\" href=\"/e/$slug/f/$enc?dl=1\">Download</a>")
+                sb.append("<a class=\"btn\" href=\"/e/$slug/f/$enc?dl=1\">${if (isVid) "Save video" else "Download"}</a>")
                 sb.append("</div>")
             }
             if (sorted.isEmpty()) sb.append("<p style=\"color:#6B666C\">No photos yet — refresh in a moment.</p>")
@@ -373,10 +373,11 @@ class LocalShareServer(private val store: PBLocal) {
         val file = store.findFile(dir, name)
         if (file == null || !file.isFile) {
             if (kind == "p") {
-                val isVid = PBLocal.VIDEO_RE.containsMatchIn(name)
+                val isGif = PBLocal.isGifFile(name)
+                val isVid = PBLocal.VIDEO_RE.containsMatchIn(name) && !isGif
                 val isSolo = Regex("_solo_\\d+", RegexOption.IGNORE_CASE).containsMatchIn(name)
-                val title = if (isVid) "Your 360 video is on its way" else if (isSolo) "Your solo photo is on its way" else "Your photo is on its way"
-                val msg = if (isVid) "We’re preparing your video. It appears here in a few seconds. You can keep this page open." else "This photo isn’t here yet. Wait a moment and refresh."
+                val title = if (isGif) "Your GIF is on its way" else if (isVid) "Your 360 video is on its way" else if (isSolo) "Your solo photo is on its way" else "Your photo is on its way"
+                val msg = if (isGif) "Your looping clip is finishing up and will appear here in a moment. You can keep this page open." else if (isVid) "We’re preparing your video. It appears here in a few seconds. You can keep this page open." else "This photo isn’t here yet. Wait a moment and refresh."
                 val allPhotosLink = if (store.guestView != "only") "<a class=\"btn alt\" href=\"/e/$slug/\">All photos</a>" else ""
                 val body = "<div class=\"one\"><h1>$title</h1><p class=\"sub\">${esc(store.galleryTitle(folder))}</p>" +
                     "<div style=\"margin:28px auto;width:44px;height:44px;border:4px solid #E4DCCF;border-top-color:#C93D27;border-radius:50%;animation:pbSpin 1s linear infinite\"></div>" +
@@ -651,10 +652,10 @@ class LocalShareServer(private val store: PBLocal) {
             val src = "/o/" + code + "/f/" + Uri.encode(f)
             val type = contentType(f)
             val isVid = type.startsWith("video/")
-            val isGif = type == "image/gif"
+            val isGif = PBLocal.isGifFile(f)
             val isSolo = Regex("_solo_\\d+", RegexOption.IGNORE_CASE).containsMatchIn(f)
             val soloMatch = Regex("_solo_(\\d+)", RegexOption.IGNORE_CASE).find(f)
-            val badgeLabel = if (isVid && f.contains("_guestbook", ignoreCase = true)) "Guestbook message" else if (isVid) "360 Video" else if (isGif) "GIF" else if (isSolo) "Solo Shot " + (soloMatch?.groupValues?.get(1) ?: "") else "Template Print"
+            val badgeLabel = if (isGif) "GIF" else if (isVid && f.contains("_guestbook", ignoreCase = true)) "Guestbook message" else if (isVid) "360 Video" else if (isSolo) "Solo Shot " + (soloMatch?.groupValues?.get(1) ?: "") else "Template Print"
             val badgeColor = if (isSolo) "background:rgba(201,61,39,0.12);color:#C93D27;" else if (isGif) "background:rgba(28,26,30,0.08);color:#1C1A1E;" else "background:rgba(46,125,50,0.12);color:#2E7D32;"
             sb.append("<div class=\"one\" style=\"padding-bottom:12px\">")
             sb.append("<div style=\"text-align:center\"><span style=\"display:inline-block;margin:0 auto 10px;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;").append(badgeColor).append("\">").append(badgeLabel).append("</span></div>")
@@ -671,7 +672,7 @@ class LocalShareServer(private val store: PBLocal) {
             sb.append("</div></div>")
         }
         if (anyPrint) sb.append("<script>").append(askJs).append("</script>")
-        if (mine.isNotEmpty()) sb.append("<p class=\"tip\">iPhone: tap <b>Save photo</b>, then <b>Save to Photos</b> (or press and hold the picture). Android: tap <b>Save photo</b>.</p>")
+        if (mine.isNotEmpty()) sb.append("<p class=\"tip\">iPhone: tap <b>Save photo</b> (or <b>Save video</b>), then <b>Save to Photos / Save Video</b>. Android: tap <b>Save photo</b> (or <b>Save video</b>).</p>")
         if (store.guestView != "only") {
             sb.append("<div class=\"one\" style=\"padding-top:0\"><a class=\"btn alt\" href=\"/e/").append(c.slug).append("/\">Show photos with other guests</a></div>")
         }
@@ -683,8 +684,9 @@ class LocalShareServer(private val store: PBLocal) {
         "png" -> "image/png"
         "webp" -> "image/webp"
         "gif" -> "image/gif"
-        "mp4" -> "video/mp4"
+        "mp4", "m4v" -> "video/mp4"
         "webm" -> "video/webm"
+        "mov" -> "video/quicktime"
         else -> "application/octet-stream"
     }
 
@@ -752,15 +754,16 @@ class LocalShareServer(private val store: PBLocal) {
             val arr = JSONArray()
             for (f in store.photosIn(dir)) {
                 val isVid = PBLocal.VIDEO_RE.containsMatchIn(f.name)
-                val isGif = f.name.endsWith(".gif", ignoreCase = true)
+                val isGif = PBLocal.isGifFile(f.name)
                 val isSolo = Regex("_solo_\\d+", RegexOption.IGNORE_CASE).containsMatchIn(f.name)
-                val kind = if (isVid && f.name.contains("_guestbook", ignoreCase = true)) "guestbook" else if (isVid) "video" else if (isGif) "gif" else if (isSolo) "solo" else "photo"
+                val kind = if (isVid && f.name.contains("_guestbook", ignoreCase = true)) "guestbook" else if (isGif) "gif" else if (isVid) "video" else if (isSolo) "solo" else "photo"
                 // prefix = everything before the first underscore (the timestamp token)
                 val prefix = f.name.substringBefore('_')
                 val onlineUrl = PBLocal.onlineShareUrl(folder.slug, f.name)
                 arr.put(JSONObject()
                     .put("name", f.name)
                     .put("kind", kind)
+                    .put("isVideo", isVid)
                     .put("url", "/e/${folder.slug}/f/" + Uri.encode(f.name))
                     .put("thumbUrl", "/e/${folder.slug}/t/" + Uri.encode(f.name))
                     .put("pageUrl", "/e/${folder.slug}/p/" + Uri.encode(f.name))

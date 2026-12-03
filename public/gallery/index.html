@@ -49,6 +49,7 @@
     .tile{display:block;width:100%;aspect-ratio:2/3;margin:0;padding:0;border:0;border-radius:14px;overflow:hidden;background:var(--tile);cursor:zoom-in;position:relative}
     .tile img{display:block;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .35s}
     .tile img.ok{opacity:1}
+    .tile video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
     .tile:focus-visible{outline:3px solid var(--red);outline-offset:2px}
     .tile.new{animation:pop .6s ease}
     @keyframes pop{from{transform:scale(.96);opacity:.3}to{transform:none;opacity:1}}
@@ -104,6 +105,7 @@
     .tile .badge{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.62);color:#fff;font-size:10.5px;font-weight:700;padding:3px 7px;border-radius:999px;letter-spacing:.04em;text-transform:uppercase;backdrop-filter:blur(4px);pointer-events:none}
     .tile .play{position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;pointer-events:none}
     #vFrame{width:min(100%,900px);height:min(78vh,560px);border:0;border-radius:12px;background:#000}
+    #vVid{max-width:100%;max-height:100%;border-radius:10px;background:#000;object-fit:contain}
     .qrsheet p{margin:0 0 14px;color:var(--muted);font-size:14px;font-weight:600;line-height:1.45}
     .qrsheet .btn{width:100%}
     .pmodal{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,10,14,.74)}
@@ -194,6 +196,7 @@
     <div class="v-stage" id="vStage">
       <span class="v-spin" id="vSpin"></span>
       <img id="vImg" alt="">
+      <video id="vVid" class="hidden" controls autoplay loop muted playsinline></video>
       <iframe id="vFrame" class="hidden" allow="autoplay; fullscreen" title="Video"></iframe>
       <button class="v-nav v-prev" id="vPrev" type="button" aria-label="Previous">‹</button>
       <button class="v-nav v-next" id="vNext" type="button" aria-label="Next">›</button>
@@ -264,12 +267,14 @@
   function fmtDay(ms){ try{ return new Date(ms).toLocaleDateString([], { month: 'long', day: 'numeric' }); }catch(e){ return ''; } }
   var tt; function toast(t){ var el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(function(){ el.classList.remove('show'); }, 2200); }
 
-  // Drive serves resized photo previews quickly; GIFs use the signed relay so they animate.
-  function isVideo(f){ return /^video\//.test(f.mime || '') || /\.(mp4|mov|m4v|webm)$/i.test(f.name || ''); }
-  function isGif(f){ return !isVideo(f) && (f.mime === 'image/gif' || /\.gif$/i.test(f.name || '')); }
-  function isSolo(f){ return !isVideo(f) && !isGif(f) && /_solo_\d+/i.test(f.name || ''); }
-  function isGuestbook(f){ return isVideo(f) && /_guestbook/i.test(f.name || ''); }
-  function catOf(f){ return isGuestbook(f) ? 'guestbook' : isVideo(f) ? 'videos' : isGif(f) ? 'gifs' : isSolo(f) ? 'solo' : 'photos'; }
+  // Drive serves resized photo previews quickly; classic GIFs use the signed relay so they animate,
+  // and MP4 GIFs (_gif.mp4) stay in the GIFs tab while playing natively as looping videos.
+  function isVideoFile(f){ return /^video\//.test(f.mime || '') || /\.(mp4|mov|m4v|webm)$/i.test(f.name || ''); }
+  function isGif(f){ return f.mime === 'image/gif' || /\.gif$/i.test(f.name || '') || (isVideoFile(f) && /_gif[._]/i.test(f.name || '')); }
+  function isVideo(f){ return isVideoFile(f) && !isGif(f); }
+  function isSolo(f){ return !isVideoFile(f) && !isGif(f) && /_solo_\d+/i.test(f.name || ''); }
+  function isGuestbook(f){ return isVideoFile(f) && /_guestbook/i.test(f.name || ''); }
+  function catOf(f){ return isGuestbook(f) ? 'guestbook' : isGif(f) ? 'gifs' : isVideoFile(f) ? 'videos' : isSolo(f) ? 'solo' : 'photos'; }
   function categoryFiles(category){
     if(category === 'all') return files;
     return files.filter(function(f){ return catOf(f) === category; });
@@ -311,11 +316,24 @@
   $('guestbookTab').addEventListener('click', function(){ activeCategory = 'guestbook'; refreshCategoryUI(); render(false); });
   function thumbUrl(f, w){ return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.id) + '&sz=w' + w; }
   function downloadUrl(f){ return 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(f.id); }
-  function withFallbacks(img, f, w){
-    if(isGif(f)){ img.onload = function(){ img.classList.add('ok'); }; img.src = f.src; return; }
-    var tries = [thumbUrl(f, w), 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(f.id) + '=w' + w, f.src].filter(Boolean);
+  function withFallbacks(img, f, w, tileEl){
+    if(isGif(f) && !isVideoFile(f)){ img.onload = function(){ img.classList.add('ok'); }; img.src = f.src; return; }
+    var tries = isVideoFile(f)
+      ? [thumbUrl(f, w), 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(f.id) + '=w' + w]
+      : [thumbUrl(f, w), 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(f.id) + '=w' + w, f.src].filter(Boolean);
     var i = 0;
-    img.onerror = function(){ i++; if(i < tries.length) img.src = tries[i]; else img.onerror = null; };
+    img.onerror = function(){
+      i++;
+      if(i < tries.length){ img.src = tries[i]; return; }
+      img.onerror = null;
+      // Brand-new MP4 uploads may not have a Google Drive thumbnail yet: preview frame 0 directly from the signed video relay.
+      if(isVideoFile(f) && f.vsrc && tileEl && img.parentNode === tileEl){
+        var v = document.createElement('video');
+        v.muted = true; v.playsInline = true; v.preload = 'metadata';
+        v.src = f.vsrc + '#t=0.1';
+        tileEl.replaceChild(v, img);
+      }
+    };
     img.onload = function(){ img.classList.add('ok'); };
     img.src = tries[0];
   }
@@ -324,7 +342,7 @@
   // their print through the phone's camera (/ar/<code>, see public/ar/index.html).
   function arBanner(){
     if(!CODE) return;
-    var hasPhoto = files.some(function(f){ return !isVideo(f) && !isGif(f); });
+    var hasPhoto = files.some(function(f){ return !isVideoFile(f) && !isGif(f); });
     var hasVideo = files.some(function(f){ return isVideo(f) && f.vsrc; });
     var b = $('arBanner');
     if(!(hasPhoto && hasVideo)){ if(b) b.remove(); return; }
@@ -378,7 +396,7 @@
     if(SESSION && Array.isArray(j.files)){
       function getSessionPrefix(filename) {
         if (!filename) return '';
-        var pm = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|clip|[0-9]+up)/i.exec(filename);
+        var pm = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|gif|clip|[0-9]+up)/i.exec(filename);
         if (pm) return pm[1];
         var pm2 = /^(\d+)[._]/i.exec(filename);
         return pm2 ? pm2[1] : filename;
@@ -461,13 +479,13 @@
       var t = tiles[f.id];
       if(!t){
         t = document.createElement('button'); t.type = 'button'; t.className = 'tile' + (animateNew ? ' new' : '');
-        t.setAttribute('aria-label', (isVideo(f) ? 'Video ' : isGif(f) ? 'GIF ' : 'Photo ') + f.name);
+        t.setAttribute('aria-label', (isGif(f) ? 'GIF ' : isVideoFile(f) ? 'Video ' : 'Photo ') + f.name);
         var img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
         t.appendChild(img);
         if(isGif(f)){ var bg = document.createElement('span'); bg.className = 'badge'; bg.textContent = 'GIF'; t.appendChild(bg); }
         else if(isSolo(f)){ var sm = /_solo_(\d+)/i.exec(f.name || ''); var bg = document.createElement('span'); bg.className = 'badge'; bg.textContent = sm ? 'Solo ' + sm[1] : 'Solo'; t.appendChild(bg); }
-        else if(isVideo(f)){ var pl = document.createElement('span'); pl.className = 'play'; pl.textContent = '\u25B6'; t.appendChild(pl); }
-        withFallbacks(img, f, 640);
+        else if(isVideoFile(f)){ var pl = document.createElement('span'); pl.className = 'play'; pl.textContent = '\u25B6'; t.appendChild(pl); }
+        withFallbacks(img, f, 640, t);
         t.dataset.id = f.id;
         tiles[f.id] = t;
       }
@@ -492,7 +510,7 @@
     activeCategory = catOf(f);
     refreshCategoryUI();
     render(false);
-    for(var j = 0; j < view.length; j++) if(view[j].id === f.id){ openViewer(j, isVideo(f) ? 'Your video' : isGif(f) ? 'Your GIF' : isSolo(f) ? 'Your solo photo' : 'Your photo'); break; }
+    for(var j = 0; j < view.length; j++) if(view[j].id === f.id){ openViewer(j, isGif(f) ? 'Your GIF' : isVideoFile(f) ? 'Your video' : isSolo(f) ? 'Your solo photo' : 'Your photo'); break; }
     WANT = null;
   }
 
@@ -542,25 +560,54 @@
     // iPhones ask once before a page may read the tilt of the phone (must come from a tap).
     try{ if(isCard(view[i]) && window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(function(){}); }catch(e){}
     cur = i; viewerLabel = label || ''; $('viewer').classList.remove('hidden'); document.body.style.overflow = 'hidden'; show(); }
-  function closeViewer(){ holoSet(null); $('viewer').classList.add('hidden'); document.body.style.overflow = ''; $('vImg').removeAttribute('src'); $('vFrame').removeAttribute('src'); cur = -1; }
+  function stopViewerVideo(){
+    var v = $('vVid');
+    if(!v) return;
+    v.onerror = null;
+    try{ v.pause(); }catch(e){}
+    v.removeAttribute('src');
+    try{ v.load(); }catch(e){}
+    v.classList.add('hidden');
+  }
+  function closeViewer(){ holoSet(null); $('viewer').classList.add('hidden'); document.body.style.overflow = ''; $('vImg').removeAttribute('src'); stopViewerVideo(); $('vFrame').removeAttribute('src'); cur = -1; }
   function show(){
     var f = view[cur]; if(!f) return closeViewer();
     var img = $('vImg');
-    holoSet(isVideo(f) ? null : f);
-    if(isVideo(f)){
-      // Videos play in Drive's own player (it streams and skips properly on every phone); Download gets the file.
+    holoSet(isVideoFile(f) ? null : f);
+    if(isVideoFile(f)){
       img.classList.add('hidden'); img.removeAttribute('src'); $('vSpin').classList.add('hidden'); $('vPrint').classList.add('hidden'); $('vReq').classList.add('hidden');
-      $('vFrame').classList.remove('hidden'); $('vFrame').src = 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/preview';
+      var vidEl = $('vVid');
+      if(f.vsrc && (isGif(f) || isGuestbook(f)) && vidEl){
+        // Play looping MP4 GIFs and short guestbook clips natively via the Range-enabled signed relay
+        // so guests see instant motion without waiting for Google Drive's transcoding queue.
+        $('vFrame').classList.add('hidden'); $('vFrame').removeAttribute('src');
+        vidEl.loop = isGif(f);
+        vidEl.muted = isGif(f);
+        vidEl.autoplay = true;
+        vidEl.onerror = function(){
+          stopViewerVideo();
+          $('vFrame').classList.remove('hidden');
+          $('vFrame').src = 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/preview';
+        };
+        vidEl.classList.remove('hidden');
+        vidEl.src = f.vsrc;
+        try{ var p = vidEl.play(); if(p && p.catch) p.catch(function(){}); }catch(e){}
+      } else {
+        stopViewerVideo();
+        // Larger 360 videos play in Drive's own player (it streams and skips properly on every phone); Download gets the file.
+        $('vFrame').classList.remove('hidden'); $('vFrame').src = 'https://drive.google.com/file/d/' + encodeURIComponent(f.id) + '/preview';
+      }
       $('vCount').textContent = viewerLabel ? viewerLabel + ' \u00b7 ' + (cur + 1) + ' of ' + view.length : (cur + 1) + ' of ' + view.length;
       $('vDownload').href = downloadUrl(f);
       $('vPrev').style.visibility = cur > 0 ? '' : 'hidden';
       $('vNext').style.visibility = cur < view.length - 1 ? '' : 'hidden';
       return;
     }
-    img.classList.remove('hidden'); $('vFrame').classList.add('hidden'); $('vFrame').removeAttribute('src'); $('vPrint').classList.remove('hidden'); reqButton(f);
+    stopViewerVideo();
+    img.classList.remove('hidden'); $('vFrame').classList.add('hidden'); $('vFrame').removeAttribute('src'); $('vPrint').classList.toggle('hidden', isGif(f)); reqButton(f);
     $('vSpin').classList.remove('hidden'); img.style.opacity = '0';
     img.onload = function(){ $('vSpin').classList.add('hidden'); img.style.opacity = '1'; if(holoOn) holoPlace(); };
-    var tries = [thumbUrl(f, 2000), 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(f.id) + '=w2000', f.src], k = 0;
+    var tries = isGif(f) ? [f.src, thumbUrl(f, 2000)].filter(Boolean) : [thumbUrl(f, 2000), 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(f.id) + '=w2000', f.src], k = 0;
     img.onerror = function(){ k++; if(k < tries.length) img.src = tries[k]; else $('vSpin').classList.add('hidden'); };
     img.src = tries[0];
     img.alt = f.name;
@@ -569,13 +616,13 @@
     $('vPrev').style.visibility = cur > 0 ? '' : 'hidden';
     $('vNext').style.visibility = cur < view.length - 1 ? '' : 'hidden';
     // Warm up the next one.
-    var nx = view[cur + 1]; if(nx){ var pre = new Image(); pre.referrerPolicy = 'no-referrer'; pre.src = thumbUrl(nx, 2000); }
+    var nx = view[cur + 1]; if(nx && !isVideoFile(nx)){ var pre = new Image(); pre.referrerPolicy = 'no-referrer'; pre.src = isGif(nx) ? nx.src : thumbUrl(nx, 2000); }
   }
   // "Ask for a print at the booth": the booth's attendant sees the request and prints it. Only when the booth switched it on.
   var asked = {};
   try{ asked = JSON.parse(sessionStorage.getItem('pb_asked_' + (FOLDER || CODE)) || '{}') || {}; }catch(e){}
   function reqButton(f){
-    var b = $('vReq'), show = PRINT_REQ && !isGif(f) && !isVideo(f);
+    var b = $('vReq'), show = PRINT_REQ && !isGif(f) && !isVideoFile(f);
     b.classList.toggle('hidden', !show);
     if(!show) return;
     b.disabled = !!asked[f.id]; b.textContent = asked[f.id] ? 'Requested ✓' : 'Ask for a print at the booth';
@@ -653,7 +700,7 @@
   function fileName(f, i){
     var n = String(f.name || ((isGif(f) ? 'gif-' : 'photo-') + (i + 1))).replace(/[\\\/:*?"<>|]+/g, '_');
     if(/\.(jpe?g|png|webp|gif|mp4|webm|mov|m4v)$/i.test(n)) return n;
-    if(isVideo(f)) return n + (/webm/.test(f.mime || '') ? '.webm' : '.mp4');
+    if(isVideoFile(f)) return n + (/webm/.test(f.mime || '') ? '.webm' : '.mp4');
     return n + (isGif(f) ? '.gif' : f.mime === 'image/png' ? '.png' : f.mime === 'image/webp' ? '.webp' : '.jpg');
   }
   async function fetchPhoto(f){
@@ -695,7 +742,7 @@
     var btn = $(isAll ? 'dlAllBtn' : isGifs ? 'dlGifsBtn' : isSolo ? 'dlSoloBtn' : isGb ? 'dlGuestbookBtn' : 'dlPhotosBtn');
     var label = $(isAll ? 'dlAllLabel' : isGifs ? 'dlGifsLabel' : isSolo ? 'dlSoloLabel' : isGb ? 'dlGuestbookLabel' : 'dlPhotosLabel');
     var base = (document.title.split(' | ')[0] || 'gallery').replace(/[\\\/:*?"<>|]+/g, '_').trim() || 'gallery';
-    var chunkSize = isGb ? 3 : isGifs ? 10 : (isAll && list.some(isVideo)) ? 10 : 80;      // guestbook videos are big: a few per zip
+    var chunkSize = isGb ? 3 : isGifs ? 10 : (isAll && list.some(isVideoFile)) ? 10 : 80;      // guestbook videos are big: a few per zip
     var parts = Math.ceil(list.length / chunkSize), failed = 0, used = {};
     btn.disabled = true;
     try{
@@ -731,11 +778,27 @@
   $('dlSoloBtn').addEventListener('click', function(){ downloadCategory('solo'); });
   $('dlGifsBtn').addEventListener('click', function(){ downloadCategory('gifs'); });
   $('dlGuestbookBtn').addEventListener('click', function(){ downloadCategory('guestbook'); });
-  // Single photo: save it directly; fall back to Google's download link.
+  // Single item: save it directly; on mobile HTTPS offer the native Share / Save Video sheet for MP4s so iPhone saves straight to Photos.
   $('vDownload').addEventListener('click', async function(e){
     var f = view[cur]; if(!f) return;
     e.preventDefault();
-    try{ saveBlob(await fetchPhoto(f), fileName(f, cur)); }
+    try{
+      var blob = await fetchPhoto(f);
+      var name = fileName(f, cur);
+      var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
+      if(isMobile && isVideoFile(f) && typeof File === 'function' && navigator.share && navigator.canShare){
+        try{
+          var shareFile = new File([blob], name, { type: blob.type || 'video/mp4' });
+          if(navigator.canShare({ files: [shareFile] })){
+            await navigator.share({ files: [shareFile], title: name });
+            return;
+          }
+        }catch(se){
+          if(se && se.name === 'AbortError') return;
+        }
+      }
+      saveBlob(blob, name);
+    }
     catch(err){ location.href = downloadUrl(f); }
   });
   // The operator, opening All photos in the same browser as the booth: "Print photo" opens a pre-filled Reprint pop-up

@@ -495,10 +495,16 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 }
                 val copyCount = copies.coerceIn(1, 20)
                 val totalSheets = copyCount * pages.size
+                val waitForComplete = o.optBoolean("waitForComplete", false)
+                val waitMaxMs = o.optLong("waitMaxMs", 45_000L).coerceIn(10_000L, 90_000L)
                 var sentCount = 0
+                var lastJid: Int? = null
+                var lastJpath = ""
                 for (c in 0 until copyCount) {
                     for (p in pages) {
                         val (jid, jpath) = sendIppJob(e, job, p, widthMm, heightMm, opts)
+                        lastJid = jid
+                        lastJpath = jpath
                         sentCount++
                         // Canon SELPHY (CP1300 / CP1500) can stall mid-Yellow pass or reject with 0x0507 if the next sheet
                         // arrives while the current ~45s 4-pass dye-sub cycle is still running; wait for completion between sheets.
@@ -506,6 +512,10 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                             awaitSelphyIppIdle(e, jpath, jid)
                         }
                     }
+                }
+                if (waitForComplete) {
+                    val waitWarn = awaitIppJobComplete(e, lastJpath, lastJid, waitMaxMs)
+                    if (waitWarn.isNotEmpty()) r.put("waitWarning", waitWarn)
                 }
                 r.put("ok", true)
             } catch (ex: Exception) {
@@ -3556,6 +3566,59 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         val m = Regex("_(\\d+(?:\\.\\d+)?)x(\\d+(?:\\.\\d+)?)(mm|in)(?:[-_.]?(?:borderless|full-?bleed))?$", RegexOption.IGNORE_CASE).find(name) ?: return null
         val k = if (m.groupValues[3].lowercase() == "in") 25.4 else 1.0
         return Pair(Math.round(m.groupValues[1].toDouble() * k * 100) / 100.0, Math.round(m.groupValues[2].toDouble() * k * 100) / 100.0)
+    }
+
+    /** Waits for the final IPP job to complete when "Wait for the print before showing the QR" is on, double-checking printer faults if it takes long. */
+    private fun awaitIppJobComplete(e: Entry, path: String, jobId: Int?, maxWaitMs: Long): String {
+        if (jobId == null || path.isBlank()) {
+            try { Thread.sleep(2500) } catch (_: InterruptedException) {}
+            return ""
+        }
+        val started = System.currentTimeMillis()
+        val deadline = started + maxWaitMs.coerceIn(10_000L, 90_000L)
+        var misses = 0
+        var lastReasonCheck = 0L
+        val blockingCheck: (List<String>) -> String = { reasons ->
+            val blocking = reasons.filter { raw ->
+                val low = raw.lowercase()
+                low.isNotEmpty() && low != "none" && !low.endsWith("-report") && (
+                    "media-empty" in low || "media-needed" in low || "media-jam" in low ||
+                    "cover-open" in low || "door-open" in low || "interlock-open" in low ||
+                    "marker-supply-empty" in low || "toner-empty" in low ||
+                    "output-area-full" in low || "paused" in low || "offline" in low || "spool-area-full" in low
+                )
+            }
+            if (blocking.isNotEmpty()) formatPrinterReasons(blocking) else ""
+        }
+        while (System.currentTimeMillis() < deadline) {
+            try { Thread.sleep(1800) } catch (_: InterruptedException) { return "" }
+            val r = try { doPost(e, path, ippGetJobAttributes(ippUri(e, path), jobId)) } catch (_: Exception) {
+                if (++misses >= 5) return ""
+                continue
+            }
+            if (r.http != 200) return ""
+            if (r.ipp == 0x0406 || r.ipp == 0x0501) return ""   // job purged (done) or Get-Job-Attributes unsupported
+            if (r.ipp !in 0..2) {
+                if (++misses >= 4) return ""
+                continue
+            }
+            misses = 0
+            var st = 0
+            parseIppGrouped(r.body) { grp, name, tag, raw ->
+                if (grp != 0x05 && name == "job-state" && tag == 0x23 && raw.size == 4) st = raw[3].toInt() and 0xFF
+            }
+            if (st == 0 || st == 9) return ""
+            if (st == 7 || st == 8) return "Print job was canceled or aborted by the printer"
+            val now = System.currentTimeMillis()
+            val shouldDoubleCheck = (st == 6) || (now - started >= 18_000L && now - lastReasonCheck >= 5_000L)
+            if (shouldDoubleCheck) {
+                lastReasonCheck = now
+                val fault = blockingCheck(queryPrinterStateReasons(e, path))
+                if (fault.isNotEmpty()) return fault
+                if (st == 6) return "Printer paused or stopped"
+            }
+        }
+        return ""
     }
 
     /** Waits between multi-sheet Canon SELPHY IPP prints so the next job never arrives mid-pass and freezes the printer. */

@@ -426,9 +426,11 @@ function Handle-Print($req) {
   $ActualW = if ($req.actualW) { [int]$req.actualW } else { 0 }
   $ActualH = if ($req.actualH) { [int]$req.actualH } else { 0 }
   $EpsonScale = if ($req.epsonScale) { [double]$req.epsonScale } else { 0.0 }
+  $DocName = if ($req.docName) { [string]$req.docName } else { 'photobooth4u' }
 
   $doc = New-Object System.Drawing.Printing.PrintDocument
   try {
+    $doc.DocumentName = $DocName
     $doc.PrinterSettings.PrinterName = $Printer
     if (-not $doc.PrinterSettings.IsValid) { throw "Printer not found: $Printer" }
 
@@ -802,6 +804,103 @@ function Handle-Print($req) {
   return @{ id = $req.id; ok = $true; logs = @($logs) }
 }
 
+function Handle-JobStatus($req) {
+  $Printer = [string]$req.printer
+  if (-not $Printer) { throw "Missing printer name" }
+  $DocName = if ($req.docName) { [string]$req.docName } else { '' }
+  $DoubleCheck = [bool]$req.doubleCheck
+
+  $ps = New-Object System.Printing.LocalPrintServer
+  $pq = $ps.GetPrintQueue($Printer)
+  $pq.Refresh()
+
+  $qStatusStr = [string]$pq.QueueStatus
+  $printerBusy = [bool]($pq.IsPrinting -or $pq.IsBusy -or $pq.IsProcessing -or $pq.IsWarmingUp -or $pq.IsInitializing -or $pq.IsIOActive -or ($qStatusStr -match 'Printing|Busy|Processing|WarmingUp|Initializing|IOActive'))
+  $queueFault = ''
+  if ($pq.IsPaperJammed -or ($qStatusStr -match 'PaperJam')) { $queueFault = 'Paper jam' }
+  elseif ($pq.IsOutOfPaper -or ($qStatusStr -match 'PaperOut')) { $queueFault = 'Out of paper' }
+  elseif ($pq.HasPaperProblem -or ($qStatusStr -match 'PaperProblem')) { $queueFault = 'Paper problem' }
+  elseif ($pq.IsDoorOpened -or ($qStatusStr -match 'DoorOpen')) { $queueFault = 'Printer cover open' }
+  elseif ($pq.IsOutputBinFull -or ($qStatusStr -match 'OutputBinFull')) { $queueFault = 'Output tray full' }
+  elseif ($pq.IsOffline -or ($qStatusStr -match 'Offline')) { $queueFault = 'Printer offline' }
+  elseif ($pq.IsPaused -or ($qStatusStr -match 'Paused')) { $queueFault = 'Printer paused' }
+  elseif ($pq.NeedUserIntervention -or ($qStatusStr -match 'UserIntervention')) { $queueFault = 'Printer needs attention' }
+  elseif ($pq.IsServerUnknown -or ($qStatusStr -match 'NotAvailable|ServerUnknown')) { $queueFault = 'Printer unavailable' }
+  elseif ($DoubleCheck -and ($pq.IsInError -or ($qStatusStr -match '\bError\b'))) { $queueFault = 'Printer reported an error' }
+
+  $activeJobs = 0
+  $matchingJobs = 0
+  $printingJobs = 0
+  $spoolingOnlyCount = 0
+  $pagesPrinted = 0
+  $jobFault = ''
+  $jobStatusList = New-Object System.Collections.ArrayList
+
+  $jobs = @()
+  try { $jobs = @($pq.GetPrintJobInfoCollection()) } catch { $jobs = @() }
+  foreach ($j in $jobs) {
+    if ($null -eq $j) { continue }
+    $isDone = [bool]($j.IsDeleted -or $j.IsDeleting -or $j.IsCompleted -or $j.IsRetained -or ($j.IsPrinted -and -not $j.IsPrinting))
+    if ($isDone) { continue }
+    $activeJobs++
+    $jn = ''
+    try { $jn = [string]$j.Name } catch { }
+    if (-not $jn) { try { $jn = [string]$j.JobName } catch { } }
+    if ($DocName -and $jn -and ($jn -like ('*' + $DocName + '*'))) { $matchingJobs++ }
+    $js = ''
+    try { $js = [string]$j.JobStatus } catch { }
+    if ($js) { [void]$jobStatusList.Add($js) }
+    try { if ($j.NumberOfPagesPrinted -gt $pagesPrinted) { $pagesPrinted = [int]$j.NumberOfPagesPrinted } } catch { }
+
+    $jPrinting = [bool]($j.IsPrinting -or ($js -match 'Printing'))
+    if ($jPrinting) { $printingJobs++ }
+    elseif ([bool]($j.IsSpooling -or ($js -match 'Spooling|None|^$'))) { $spoolingOnlyCount++ }
+
+    if (-not $jobFault) {
+      if ($j.IsPaperOut -or ($js -match 'PaperOut')) { $jobFault = 'Out of paper' }
+      elseif ($j.IsOffline -or ($js -match 'Offline')) { $jobFault = 'Printer offline' }
+      elseif ($j.IsPaused -or ($js -match 'Paused')) { $jobFault = 'Print job paused' }
+      elseif ($j.IsBlocked -or ($js -match 'Blocked')) { $jobFault = 'Print queue blocked' }
+      elseif ($j.IsUserInterventionRequired -or ($js -match 'UserIntervention')) { $jobFault = 'Printer needs attention' }
+      elseif ($j.IsInError -or ($js -match '\bError\b')) { $jobFault = 'Print job error' }
+    }
+  }
+
+  $hasMatching = ($DocName -and $matchingJobs -gt 0)
+  $numJobsProp = 0
+  try { $numJobsProp = [int]$pq.NumberOfJobs } catch { }
+  if ($activeJobs -eq 0 -and $DoubleCheck -and $numJobsProp -gt 0 -and $printerBusy) { $activeJobs = $numJobsProp }
+
+  $state = 'idle'
+  $errMsg = ''
+  if ($jobFault) {
+    $state = 'error'
+    $errMsg = $jobFault
+  } elseif (($activeJobs -gt 0 -or $printerBusy) -and $queueFault) {
+    $state = 'error'
+    $errMsg = $queueFault
+  } elseif ($activeJobs -gt 0 -or $printerBusy) {
+    $state = 'printing'
+  }
+
+  $spoolingOnly = [bool]($activeJobs -gt 0 -and $printingJobs -eq 0 -and -not $printerBusy -and $spoolingOnlyCount -ge $activeJobs)
+  return @{
+    id = $req.id
+    ok = $true
+    supported = $true
+    state = $state
+    jobs = $activeJobs
+    matchingJobs = $matchingJobs
+    hasMatching = [bool]$hasMatching
+    printerBusy = $printerBusy
+    spoolingOnly = $spoolingOnly
+    printerStatus = $qStatusStr
+    jobStatus = ($jobStatusList -join ', ')
+    pagesPrinted = $pagesPrinted
+    error = $errMsg
+  }
+}
+
 function Handle-UsbPrintList($req) {
   if (-not ('PB4U.UsbPrint' -as [type])) { return @{ id = $req.id; ok = $true; devices = @() } }
   $devs = @([PB4U.UsbPrint]::ListDevices() | ForEach-Object { @{ path = $_.Path; vid = $_.Vid; pid = $_.Pid; serial = $_.Serial } })
@@ -851,6 +950,7 @@ while ($true) {
     elseif ($cmd -eq 'paper') { Send-Frame (Handle-Paper $req) }
     elseif ($cmd -eq 'caps') { Send-Frame (Handle-Caps $req) }
     elseif ($cmd -eq 'print') { Send-Frame (Handle-Print $req) }
+    elseif ($cmd -eq 'job-status') { Send-Frame (Handle-JobStatus $req) }
     elseif ($cmd -eq 'usbprint-list') { Send-Frame (Handle-UsbPrintList $req) }
     elseif ($cmd -eq 'usbprint-dnp-status') { Send-Frame (Handle-UsbPrintDnpStatus $req) }
     elseif ($cmd -eq 'usbprint-dnp-print') { Send-Frame (Handle-UsbPrintDnpPrint $req) }
@@ -1035,6 +1135,23 @@ export function createWinPrintWorker({ logger = () => { }, bootTimeoutMs = 25000
       const r = await callWorker({ cmd: 'print', ...opts }, timeoutMs);
       if (!r || !r.ok) throw new Error((r && r.error) || 'Print failed');
       return { logs: Array.isArray(r.logs) ? r.logs : [] };
+    },
+    async jobStatus(printer, { docName = '', doubleCheck = false } = {}, timeoutMs = 8000) {
+      const r = await callWorker({ cmd: 'job-status', printer, docName, doubleCheck: !!doubleCheck }, timeoutMs);
+      if (!r || !r.ok) throw new Error((r && r.error) || 'Job status query failed');
+      return {
+        supported: r.supported !== false,
+        state: r.state || 'unknown',
+        jobs: Number(r.jobs) || 0,
+        matchingJobs: Number(r.matchingJobs) || 0,
+        hasMatching: !!r.hasMatching,
+        printerBusy: !!r.printerBusy,
+        spoolingOnly: !!r.spoolingOnly,
+        printerStatus: String(r.printerStatus || ''),
+        jobStatus: String(r.jobStatus || ''),
+        pagesPrinted: Number(r.pagesPrinted) || 0,
+        error: String(r.error || '')
+      };
     },
     async usbPrintList(timeoutMs = 10000) {
       const r = await callWorker({ cmd: 'usbprint-list' }, timeoutMs);

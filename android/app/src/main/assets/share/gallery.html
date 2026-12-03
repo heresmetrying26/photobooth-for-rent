@@ -12,7 +12,7 @@ header{position:relative;padding:22px 16px 6px;text-align:center}.brand{display:
 h1{font-size:24px;line-height:1.2;margin:10px 0 2px;font-weight:800;letter-spacing:-.02em}.sub{color:#6B666C;font-size:13px;margin:0 0 14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:8px 12px 40px;max-width:1100px;margin:0 auto}
 .grid a{display:block;background:#fff;border-radius:10px;overflow:hidden;aspect-ratio:3/4;box-shadow:0 2px 8px rgba(60,40,20,.08)}
-.grid img{width:100%;height:100%;object-fit:cover;display:block}
+.grid img,.grid video{width:100%;height:100%;object-fit:cover;display:block}
 .one{max-width:560px;margin:0 auto;padding:6px 16px 40px;text-align:center}.one img,.one video{max-width:100%;max-height:72vh;border-radius:12px;background:#fff;box-shadow:0 10px 30px rgba(60,40,20,.15)}
 @media print{@page{margin:0}html,body{width:100%;height:100%;margin:0!important;background:#fff!important}body *{visibility:hidden!important}.one{position:absolute!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;max-width:none!important;margin:0!important;padding:0!important}.one img{position:absolute!important;visibility:visible!important;display:block!important;max-width:100vw!important;max-height:100vh!important;width:auto!important;height:auto!important;object-fit:contain!important;border:0!important;border-radius:0!important;box-shadow:none!important}.one h1,.one .sub,.one video,.one div,.one .tip{display:none!important}}
 .btn{display:inline-block;margin:16px 6px 0;padding:14px 22px;border-radius:12px;background:#C93D27;color:#fff;font-weight:800;text-decoration:none;font-size:15px}
@@ -121,11 +121,11 @@ async function gbDownloadAll(items, btn, base) {
     if(text != null) e.textContent = text;
     return e;
   }
-  function isGif(n){ return /\.gif$/i.test(n); }
-  function isVideo(n){ return /\.(mp4|webm)$/i.test(n); }
+  function isVideo(n){ return /\.(mp4|webm|mov|m4v)$/i.test(n); }
+  function isGif(n){ return /\.gif$/i.test(n) || (isVideo(n) && /_gif[._]/i.test(n)); }
   function isSolo(n){ return /_solo_\d+/i.test(n); }
   function isGuestbook(n){ return isVideo(n) && /_guestbook/i.test(n); }
-  function kindOf(n){ return isGuestbook(n) ? 'guestbook' : isVideo(n) ? 'video' : isGif(n) ? 'gif' : isSolo(n) ? 'solo' : 'photo'; }
+  function kindOf(n){ return isGuestbook(n) ? 'guestbook' : isGif(n) ? 'gif' : isVideo(n) ? 'video' : isSolo(n) ? 'solo' : 'photo'; }
   function showMessage(msg, title){
     document.title = title || 'Not found';
     app.innerHTML = '';
@@ -204,7 +204,7 @@ async function gbDownloadAll(items, btn, base) {
       a.href = '/e/' + slug + '/p/' + encodeURIComponent(f.n);
       var k = kindOf(f.n);
       a.setAttribute('data-kind', k);
-      if(k === 'video' || k === 'guestbook'){
+      if(isVideo(f.n)){
         var vid = el('video');
         vid.preload = 'metadata'; vid.muted = true;
         vid.setAttribute('playsinline', '');
@@ -243,7 +243,7 @@ async function gbDownloadAll(items, btn, base) {
       return;
     }
     var gif = isGif(name), vid = isVideo(name), solo = isSolo(name);
-    var title = vid ? (isGuestbook(name) ? 'Your message' : 'Your video') : gif ? 'Your GIF' : solo ? 'Solo photo' : 'Your photo';
+    var title = gif ? 'Your GIF' : vid ? (isGuestbook(name) ? 'Your message' : 'Your video') : solo ? 'Solo photo' : 'Your photo';
     document.title = title;
     wrap.appendChild(el('h1', null, title));
     wrap.appendChild(el('p', 'sub', d.name));

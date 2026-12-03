@@ -48,6 +48,7 @@ let cfg = {
   getPrinters: async () => [],
   getPaper: async () => ({ ok: false, error: 'Unsupported' }),
   getCaps: null,
+  getJobStatus: null,
   printJob: async () => ({ ok: false, error: 'Unsupported' }),
   makeThumb: null,
   onJob: () => { },
@@ -219,6 +220,7 @@ export function initLanStation(options = {}) {
     getPrinters: typeof options.getPrinters === 'function' ? options.getPrinters : async () => [],
     getPaper: typeof options.getPaper === 'function' ? options.getPaper : async () => ({ ok: false, error: 'Unsupported' }),
     getCaps: typeof options.getCaps === 'function' ? options.getCaps : null,
+    getJobStatus: typeof options.getJobStatus === 'function' ? options.getJobStatus : null,
     printJob: typeof options.printJob === 'function' ? options.printJob : async () => ({ ok: false, error: 'Unsupported' }),
     makeThumb: typeof options.makeThumb === 'function' ? options.makeThumb : null,
     onJob: typeof options.onJob === 'function' ? options.onJob : () => { },
@@ -517,15 +519,17 @@ async function dispatchPrintPayload(basePayload, targetPrinter, copies) {
   }
   const expanded = [];
   for (let i = 0; i < c; i++) expanded.push(...basePages);
+  let lastRaw = null;
   for (let i = 0; i < expanded.length; i += 20) {
     const chunk = expanded.slice(i, i + 20);
     const resPrint = await cfg.printJob({ ...basePayload, printer, pages: chunk });
     if (!resPrint || !resPrint.ok) {
       return { ok: false, error: (resPrint && resPrint.error) || 'Print failed.', totalPages: expanded.length };
     }
+    lastRaw = resPrint;
     if (Array.isArray(resPrint.warnings)) warnings.push(...resPrint.warnings);
   }
-  return { ok: true, totalPages: expanded.length, warnings: Array.from(new Set(warnings)) };
+  return { ok: true, totalPages: expanded.length, warnings: Array.from(new Set(warnings)), raw: lastRaw };
 }
 
 export function getPendingStationJobPages(id) {
@@ -877,6 +881,21 @@ export async function handleLanStationHttp(req, res, url) {
     }
   }
 
+  if (req.method === 'GET' && p === '/lan-station/printer/job-status') {
+    const name = String(url.searchParams.get('printer') || '').trim();
+    const trackId = String(url.searchParams.get('trackId') || '').trim();
+    const doubleCheck = url.searchParams.get('doubleCheck') === '1' || url.searchParams.get('doubleCheck') === 'true';
+    if (typeof cfg.getJobStatus !== 'function') {
+      return sendJson(res, 200, { ok: true, supported: false, state: 'unknown', error: '' });
+    }
+    try {
+      const out = await cfg.getJobStatus({ printer: name, trackId, doubleCheck });
+      return sendJson(res, 200, out || { ok: true, supported: false, state: 'unknown', error: '' });
+    } catch (e) {
+      return sendJson(res, 200, { ok: true, supported: false, state: 'unknown', error: String((e && e.message) || '') });
+    }
+  }
+
   if (req.method === 'POST' && p === '/lan-station/print') {
     let body;
     try {
@@ -963,6 +982,9 @@ export async function handleLanStationHttp(req, res, url) {
             ok: true,
             queued: false,
             stationMode: 'auto',
+            ...(resPrint.raw && resPrint.raw.trackId ? { trackId: resPrint.raw.trackId } : {}),
+            ...(resPrint.raw && typeof resPrint.raw.printCompleted === 'boolean' ? { printCompleted: resPrint.raw.printCompleted } : {}),
+            ...(resPrint.raw && typeof resPrint.raw.trackable === 'boolean' ? { trackable: resPrint.raw.trackable } : {}),
             ...(resPrint.warnings && resPrint.warnings.length ? { warnings: resPrint.warnings } : {})
           });
         }

@@ -626,6 +626,125 @@ export async function waitIppIdle({ ip, port = 631, path = '/ipp/print', jobId =
   }
 }
 
+/**
+ * Classifies IPP printer-state-reasons + printer-state into a human-readable blocking error, or '' if healthy.
+ * Ignores benign '-report' / '-warning' reasons unless the printer is stopped (printerState === 5).
+ */
+export function ippBlockingError(printerState, reasons = [], doubleCheck = false) {
+  const list = (Array.isArray(reasons) ? reasons : []).map((r) => String(r || '').toLowerCase());
+  const isSevere = (r) => {
+    if (!r || r === 'none') return false;
+    if (r.endsWith('-report')) return false;
+    if (r.endsWith('-warning') && printerState !== 5 && !doubleCheck) return false;
+    return true;
+  };
+  for (const r of list) {
+    if (!isSevere(r)) continue;
+    if (r.includes('media-jam')) return 'Paper jam';
+    if (r.includes('media-empty') || r.includes('media-needed')) return 'Out of paper';
+    if (r.includes('cover-open') || r.includes('door-open') || r.includes('interlock-open')) return 'Printer cover open';
+    if (r.includes('output-area-full') || r.includes('output-tray-missing')) return 'Output tray full';
+    if (r.includes('marker-supply-empty') || r.includes('toner-empty') || r.includes('ink-empty')) return 'Out of ink / ribbon';
+    if (r.includes('offline') || r.includes('shutdown')) return 'Printer offline';
+    if (r.includes('paused')) return 'Printer paused';
+    if (r.includes('spool-area-full')) return 'Printer memory full';
+  }
+  if (printerState === 5) return 'Printer stopped — check paper and ink';
+  return '';
+}
+
+/**
+ * Single non-blocking IPP job & printer status check used by "Wait for the print before showing the QR"
+ * and its slow-print double-check. Returns { ok, supported, state: 'printing'|'idle'|'error'|'unknown', ... }.
+ */
+export async function checkIppJobStatus({ ip, port = 631, path = '/ipp/print', jobId = 0, transport = null, doubleCheck = false, timeoutMs = 4500 } = {}) {
+  const baseUri = transport ? transport.baseUri : `ipp://${ip}:${port}`;
+  const reqPath = path || '/ipp/print';
+  const uri = `${baseUri}${reqPath}`;
+  const send = transport ? transport.post : (p, body, ms) => ippPost(ip, port, p, body, ms);
+
+  let jobState = 0;
+  let jobPurged = false;
+  let jobReasons = [];
+  if (jobId > 0) {
+    const req = Buffer.concat([
+      Buffer.from([0x02, 0x00, 0x00, 0x09, 0, 0, 0, 2, 0x01]),
+      ippTagged(0x47, 'attributes-charset', 'utf-8'),
+      ippTagged(0x48, 'attributes-natural-language', 'en'),
+      ippTagged(0x45, 'printer-uri', uri),
+      Buffer.from([0x21]), ippStr('job-id'), ippU16(4), ippU32(jobId),
+      ippTagged(0x44, 'requested-attributes', 'job-state'),
+      ippTagged(0x44, '', 'job-state-reasons'),
+      Buffer.from([0x03])
+    ]);
+    const r = await send(reqPath, req, timeoutMs);
+    if (r && r.http === 200 && r.body && r.body.length >= 8) {
+      const st = r.body.readUInt16BE(2);
+      if (st === 0x0406) jobPurged = true;
+      else if (st <= 0x0002) {
+        for (const { name, tag, value } of parseIppGrouped(r.body)) {
+          if (name === 'job-state' && tag === 0x23 && value.length === 4) jobState = value.readInt32BE(0);
+          else if (name === 'job-state-reasons' && tag >= 0x40) jobReasons.push(value.toString('utf8').toLowerCase());
+        }
+      }
+    }
+  }
+
+  let printerState = 0;
+  const printerReasons = [];
+  const preq = Buffer.concat([
+    Buffer.from([0x02, 0x00, 0x00, 0x0b, 0, 0, 0, 3, 0x01]),
+    ippTagged(0x47, 'attributes-charset', 'utf-8'),
+    ippTagged(0x48, 'attributes-natural-language', 'en'),
+    ippTagged(0x45, 'printer-uri', uri),
+    ippTagged(0x44, 'requested-attributes', 'printer-state'),
+    ippTagged(0x44, '', 'printer-state-reasons'),
+    Buffer.from([0x03])
+  ]);
+  const pr = await send(reqPath, preq, timeoutMs);
+  if (pr && pr.http === 200 && pr.body && pr.body.length >= 8) {
+    for (const { name, tag, value } of parseIppGrouped(pr.body)) {
+      if (name === 'printer-state' && tag === 0x23 && value.length === 4) printerState = value.readInt32BE(0);
+      else if (name === 'printer-state-reasons' && tag >= 0x40) printerReasons.push(value.toString('utf8').toLowerCase());
+    }
+  }
+
+  const blocking = ippBlockingError(printerState, printerReasons, doubleCheck);
+  const jobDone = jobState === 9;
+  const jobFailed = jobState === 7 || jobState === 8;
+  const jobStopped = jobState === 6 || jobReasons.some((s) => s.includes('printer-stopped') || s.includes('aborted'));
+  const jobActive = jobState >= 3 && jobState <= 5;
+  const printerProcessing = printerState === 4 || printerReasons.some((s) => s.includes('processing') || s.includes('moving-to-paused'));
+
+  let state = 'unknown';
+  let error = '';
+  if (jobFailed) {
+    state = 'error';
+    error = jobState === 7 ? 'Print job was canceled' : 'Print job aborted by printer';
+  } else if (jobStopped || (blocking && (jobActive || printerProcessing || !jobDone))) {
+    state = 'error';
+    error = blocking || 'Printer stopped';
+  } else if (jobDone || (jobPurged && !printerProcessing)) {
+    state = 'idle';
+  } else if (jobActive || printerProcessing) {
+    state = 'printing';
+  } else if (printerState === 3) {
+    state = 'idle';
+  }
+
+  return {
+    ok: true,
+    supported: true,
+    state,
+    jobs: jobActive || jobStopped ? 1 : 0,
+    printerBusy: printerProcessing,
+    spoolingOnly: (jobState === 3 || jobState === 4) && !printerProcessing,
+    printerStatus: printerState === 3 ? 'Idle' : printerState === 4 ? 'Printing' : printerState === 5 ? 'Stopped' : '',
+    jobStatus: IPP_JOB_STATES[jobState] || (jobPurged ? 'completed' : ''),
+    error
+  };
+}
+
 // ---- Wireless printer diagnostics (mirrors Android NetPrintBridge.kt diagProbeSync / diagPrintSync) ----
 
 const IPP_STATUS_NAMES = {

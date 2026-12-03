@@ -9,7 +9,7 @@ import { writeFile, rm, mkdtemp, mkdir, readFile } from 'node:fs/promises';
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
-import { discoverNetworkPrinters, ippCaps, ippPrintDirect, waitIppIdle, pickMediaName, mediaSizeMm, directFormats, labelMediaType, diagNetworkInfo, ippDiagProbe, ippDiagPrint } from './netprinters.mjs';
+import { discoverNetworkPrinters, ippCaps, ippPrintDirect, waitIppIdle, checkIppJobStatus, pickMediaName, mediaSizeMm, directFormats, labelMediaType, diagNetworkInfo, ippDiagProbe, ippDiagPrint } from './netprinters.mjs';
 import { probeUsbPrinters, makeUsbIppTransport, usbSelphyPrint, usbDnpPrint, usbDnpStatus, usbEscprPrint, setWinUsbPrintBridge } from './usbipp.mjs';
 import { canScanUsbOffProcess, scanUsbOffProcess, stopUsbEnum } from './usb-enum.mjs';
 import { SELPHY_SPECS, selphySpecFor } from './selphyusb.mjs';
@@ -1099,12 +1099,13 @@ export const WIN_EPSON_L8050_EXPANSION = {
   devmode: { size: 8192, driverVersion: 768, dmSize: 220, extra: 7972, level: 7940, method: 7942 }
 };
 const WIN_PRINT_PS = String.raw`
-param([string]$Printer, [string]$ListFile, [switch]$FitWidth, [string]$PaperName, [string]$Quality = 'best', [string]$MediaType = '', [switch]$Borderless, [switch]$DyeSub, [switch]$Selphy, [int]$TwoUp = -1, [switch]$DyeSubBorderless, [int]$CustomW = 0, [int]$CustomH = 0, [int]$ActualW = 0, [int]$ActualH = 0, [double]$EpsonScale = 0)
+param([string]$Printer, [string]$ListFile, [switch]$FitWidth, [string]$PaperName, [string]$Quality = 'best', [string]$MediaType = '', [switch]$Borderless, [switch]$DyeSub, [switch]$Selphy, [int]$TwoUp = -1, [switch]$DyeSubBorderless, [int]$CustomW = 0, [int]$CustomH = 0, [int]$ActualW = 0, [int]$ActualH = 0, [double]$EpsonScale = 0, [string]$DocName = 'photobooth4u')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 $files = @(Get-Content -LiteralPath $ListFile -Encoding UTF8 | Where-Object { $_ })
 if ($files.Count -eq 0) { throw "No pages to print" }
 $doc = New-Object System.Drawing.Printing.PrintDocument
+if ($DocName) { $doc.DocumentName = $DocName }
 $doc.PrinterSettings.PrinterName = $Printer
 if (-not $doc.PrinterSettings.IsValid) { throw "Printer not found: $Printer" }
 # Epson L3210 (also when the queue is a shared or renamed one: the driver's name counts too). Its Windows driver enlarges a
@@ -1610,6 +1611,7 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
     const isDyeSub = DYE_SUB.test(String(printer || ''));
     const isSelphy = IS_SELPHY.test(String(printer || ''));
     if (IS_WIN) {
+      const docName = (typeof opts.docName === 'string' && opts.docName.trim()) ? opts.docName.trim().slice(0, 64) : 'photobooth4u';
       // A renter's own size with no matching paper in the driver: ask for it as a custom size (hundredths of an inch).
       const customW = (custom && !pick && fit !== 'width' && widthMm > 0 && heightMm > 0) ? Math.round(Math.min(widthMm, heightMm) / 25.4 * 100) : 0;
       const customH = (custom && !pick && fit !== 'width' && widthMm > 0 && heightMm > 0) ? Math.round(Math.max(widthMm, heightMm) / 25.4 * 100) : 0;
@@ -1645,7 +1647,8 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
             customH,
             actualW,
             actualH,
-            epsonScale: WIN_EPSON_L3210_SCALE
+            epsonScale: WIN_EPSON_L3210_SCALE,
+            docName
           });
           r = { code: 0, out: (wr.logs || []).join('\n'), err: '' };
           usedWarm = true;
@@ -1660,7 +1663,7 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
         await writeFile(list, files.join('\r\n'), 'utf8');
         const cust = (customW && customH) ? ['-CustomW', String(customW), '-CustomH', String(customH)] : [];
         const actual = (actualW && actualH) ? ['-ActualW', String(actualW), '-ActualH', String(actualH)] : [];
-        r = await run('powershell.exe', [...PS, '-File', ps1, '-Printer', printer, '-ListFile', list, ...(quality ? ['-Quality', quality] : []), ...(reqMediaType ? ['-MediaType', reqMediaType] : []), ...(fit === 'width' ? ['-FitWidth'] : []), ...(isDyeSub ? ['-DyeSub'] : []), ...(isSelphy ? ['-Selphy'] : []), ...(twoUpArg >= 0 ? ['-TwoUp', String(twoUpArg)] : []), ...(dyeSubBorderlessArg ? ['-DyeSubBorderless'] : []), ...(paperArg ? ['-PaperName', paperArg] : []), ...(borderlessArg ? ['-Borderless'] : []), '-EpsonScale', String(WIN_EPSON_L3210_SCALE), ...cust, ...actual], undefined, RUN_PRINT_TIMEOUT_MS);
+        r = await run('powershell.exe', [...PS, '-File', ps1, '-Printer', printer, '-ListFile', list, ...(quality ? ['-Quality', quality] : []), ...(reqMediaType ? ['-MediaType', reqMediaType] : []), ...(fit === 'width' ? ['-FitWidth'] : []), ...(isDyeSub ? ['-DyeSub'] : []), ...(isSelphy ? ['-Selphy'] : []), ...(twoUpArg >= 0 ? ['-TwoUp', String(twoUpArg)] : []), ...(dyeSubBorderlessArg ? ['-DyeSubBorderless'] : []), ...(paperArg ? ['-PaperName', paperArg] : []), ...(borderlessArg ? ['-Borderless'] : []), '-EpsonScale', String(WIN_EPSON_L3210_SCALE), '-DocName', docName, ...cust, ...actual], undefined, RUN_PRINT_TIMEOUT_MS);
       }
     } else {
       const scale = fit === 'width' ? 1 : await macBorderlessScale(printer, pick);
@@ -1699,10 +1702,131 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
       if (line.startsWith('info|')) log('Page: ' + line.slice(5));
       else if (line.startsWith('warn|')) { const w = line.slice(5).trim(); if (w && !(defaultedMedia && /did not accept paper type/i.test(w))) { warnings.push(w); log('Warn: ' + w); } }
     }
-    return { warnings };
+    let cupsJobId = '';
+    if (!IS_WIN) {
+      const mJob = /request id is\s+(\S+)/i.exec(String(r.out || ''));
+      if (mJob) cupsJobId = mJob[1];
+    }
+    return { warnings, cupsJobId };
   } finally {
     setTimeout(() => rm(dir, { recursive: true, force: true }).catch(() => { }), 60000);
   }
+}
+
+// ---------- Real print completion tracking (Windows spooler / macOS CUPS / Direct IPP) ----------
+const trackedPrintJobs = new Map();
+let trackSeq = 0;
+function makeTrackId() {
+  trackSeq = (trackSeq + 1) % 1000000;
+  return Date.now().toString(36) + '-' + trackSeq.toString(36);
+}
+function registerTrackedJob(info) {
+  const now = Date.now();
+  for (const [k, v] of trackedPrintJobs.entries()) {
+    if (!v || now - (v.createdAt || 0) > 5 * 60 * 1000) trackedPrintJobs.delete(k);
+  }
+  const id = info.id || makeTrackId();
+  trackedPrintJobs.set(id, { ...info, id, createdAt: now });
+  return id;
+}
+
+/** Parses macOS / Linux CUPS lpstat output into a unified job-status object. */
+export function parseCupsJobStatus(notCompletedOut, printerDetailOut, { cupsJobId = '', doubleCheck = false } = {}) {
+  const lines = String(notCompletedOut || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const jobIds = lines.map((l) => l.split(/\s+/)[0]).filter(Boolean);
+  const activeJobs = jobIds.length;
+  const hasMatching = !!(cupsJobId && jobIds.some((id) => id === cupsJobId));
+  const detail = String(printerDetailOut || '');
+  const detailLow = detail.toLowerCase();
+  const isNowPrinting = /now printing\b/i.test(detail);
+  const isIdleLine = /\bis idle\b/i.test(detail);
+  let fault = '';
+  if (/media-jam|paper\s*jam/i.test(detailLow)) fault = 'Paper jam';
+  else if (/media-empty|media-needed|out of paper/i.test(detailLow)) fault = 'Out of paper';
+  else if (/cover-open|door-open|interlock-open|cover is open/i.test(detailLow)) fault = 'Printer cover open';
+  else if (/output-area-full|output-tray/i.test(detailLow)) fault = 'Output tray full';
+  else if (/marker-supply-empty|ink-empty|toner-empty/i.test(detailLow)) fault = 'Out of ink / ribbon';
+  else if (/\bdisabled\b|\bpaused\b|not accepting/i.test(detailLow)) fault = 'Printer paused';
+  else if (/\boffline\b|unplugged|not connected/i.test(detailLow)) fault = 'Printer offline';
+  else if (doubleCheck && /waiting for printer to become available|unable to locate printer|communication error/i.test(detailLow)) fault = 'Waiting for printer — check connection';
+
+  const jobStillInQueue = cupsJobId ? hasMatching : activeJobs > 0;
+  let state = 'idle';
+  let error = '';
+  if (fault && (jobStillInQueue || activeJobs > 0 || !isIdleLine)) {
+    state = 'error';
+    error = fault;
+  } else if (jobStillInQueue || isNowPrinting) {
+    state = 'printing';
+  }
+  return {
+    ok: true,
+    supported: true,
+    state,
+    jobs: activeJobs,
+    matchingJobs: hasMatching ? 1 : 0,
+    hasMatching,
+    printerBusy: isNowPrinting,
+    spoolingOnly: !!(jobStillInQueue && !isNowPrinting),
+    printerStatus: isNowPrinting ? 'Printing' : (isIdleLine ? 'Idle' : (fault ? 'Error' : '')),
+    jobStatus: jobStillInQueue ? (isNowPrinting ? 'Printing' : 'Queued') : '',
+    error
+  };
+}
+
+async function getPrinterJobStatus(printer, { trackId = '', doubleCheck = false } = {}) {
+  const tracked = trackId ? trackedPrintJobs.get(String(trackId)) : null;
+  const targetPrinter = String(printer || (tracked && tracked.printer) || '').trim();
+  if (tracked && tracked.kind === 'ipp') {
+    try {
+      const st = await checkIppJobStatus({
+        ip: tracked.ip,
+        port: tracked.port,
+        path: tracked.path,
+        jobId: tracked.jobId,
+        transport: tracked.transport,
+        doubleCheck: !!doubleCheck
+      });
+      return { ...st, elapsedMs: Date.now() - (tracked.createdAt || Date.now()) };
+    } catch (e) {
+      return { ok: true, supported: true, state: 'unknown', error: String(e && e.message || ''), elapsedMs: Date.now() - (tracked.createdAt || Date.now()) };
+    }
+  }
+  if (!targetPrinter) return { ok: true, supported: false, state: 'unknown', error: '' };
+  const dp = directTarget(targetPrinter);
+  if (dp && dp.kind === 'hot-folder') return { ok: true, supported: false, state: 'unknown', kind: 'hot-folder', error: '' };
+  if (dp && (dp.kind === 'usb-dnp' || dp.kind === 'usb-selphy' || dp.kind === 'usb-escpr')) {
+    return { ok: true, supported: true, state: 'idle', jobs: 0, error: '' };
+  }
+  if (dp && dp.ip) {
+    try {
+      const st = await checkIppJobStatus({ ip: dp.ip, port: dp.port, path: dp.path, jobId: 0, transport: dp.transport, doubleCheck: !!doubleCheck });
+      return { ...st, elapsedMs: tracked ? (Date.now() - (tracked.createdAt || Date.now())) : 0 };
+    } catch {
+      return { ok: true, supported: true, state: 'unknown', error: '' };
+    }
+  }
+  if (IS_WIN) {
+    const w = getWinPrintWorker();
+    if (w) {
+      try {
+        const st = await w.jobStatus(targetPrinter, { docName: (tracked && tracked.docName) || '', doubleCheck: !!doubleCheck }, 7000);
+        return { ok: true, ...st, elapsedMs: tracked ? (Date.now() - (tracked.createdAt || Date.now())) : 0 };
+      } catch (e) {
+        log('jobStatus query error on ' + targetPrinter + ': ' + (e && e.message || e));
+      }
+    }
+    return { ok: true, supported: false, state: 'unknown', error: '' };
+  }
+  const [jobsRes, prRes] = await Promise.all([
+    run('lpstat', ['-W', 'not-completed', '-o', targetPrinter], undefined, 4000),
+    run('lpstat', ['-l', '-p', targetPrinter], undefined, 4000)
+  ]);
+  if (jobsRes.code !== 0 && prRes.code !== 0) {
+    return { ok: true, supported: false, state: 'unknown', error: '' };
+  }
+  const parsed = parseCupsJobStatus(jobsRes.out, prRes.out, { cupsJobId: (tracked && tracked.cupsJobId) || '', doubleCheck: !!doubleCheck });
+  return { ...parsed, elapsedMs: tracked ? (Date.now() - (tracked.createdAt || Date.now())) : 0 };
 }
 
 // ---------- camera (Windows) ----------
@@ -2042,6 +2166,13 @@ export async function handleHelper(req, path, search) {
     try { return json(await usbDnpStatus(dt.entry, dnpPrintOpts)); }
     catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 500); }
   }
+  if (method === 'GET' && path === '/printer/job-status') {
+    const name = String(search.get('printer') || '').trim();
+    const trackId = String(search.get('trackId') || '').trim();
+    const doubleCheck = search.get('doubleCheck') === '1' || search.get('doubleCheck') === 'true';
+    try { return json(await getPrinterJobStatus(name, { trackId, doubleCheck })); }
+    catch (e) { return json({ ok: true, supported: false, state: 'unknown', error: String(e && e.message || '') }); }
+  }
   if (path === '/printer/hotfolder' && method === 'GET') {
     return json({ ok: true, folders: hotFolderStore.list(), detected: detectDnpHotFolders(), canPick: typeof pickHotFolderDir === 'function' });
   }
@@ -2212,6 +2343,16 @@ export async function handleHelper(req, path, search) {
         const r = await camCall('setprops', q, 20000);
         return send(r, () => json({ ok: true, ...JSON.parse(r.body.toString('utf8')) }));
       }
+      // Live view brightness (Canon): ?iso=3200 = the ISO wanted while live view runs (0 = off), ?release=1 = put the photo's own ISO back now
+      // (just before a photo). Other cameras answer supported:false. Only whole numbers in range ever reach the camera program.
+      if (method === 'POST' && path === '/camera/liveassist') {
+        const parts = [];
+        const isoRaw = search.get('iso');
+        if (isoRaw !== null && isoRaw !== '') { const v = Number(isoRaw); if (Number.isFinite(v) && v >= 0 && v <= 12800) parts.push('iso=' + Math.round(v)); }
+        if (search.get('release') === '1') parts.push('release');
+        const r = await camCall('liveassist', parts.join('&'), 15000);
+        return send(r, () => json({ ok: true, ...JSON.parse(r.body.toString('utf8')) }));
+      }
       if (method === 'POST' && path === '/camera/movie/start') {
         const isGuestbook = search.get('dest') === 'guestbook';
         const outDir = isGuestbook
@@ -2349,6 +2490,9 @@ export async function handleHelper(req, path, search) {
     const dp = directTarget(name);
     const warnings = [];
     let mediaRemaining = null;
+    let trackId = '';
+    let printCompleted = false;
+    let trackable = false;
     const job = dp && dp.kind === 'hot-folder'
       ? prev.then(async () => {
         const res = await dropToHotFolder(dp.entry, buffers, { toJpeg });
@@ -2369,6 +2513,7 @@ export async function handleHelper(req, path, search) {
           }));
           const res = await usbDnpPrint(dp.entry, built.map((b) => b.data), dnpPrintOpts);
           if (res && typeof res.mediaRemaining === 'number') mediaRemaining = res.mediaRemaining;
+          printCompleted = true;
           log('Direct USB DNP print on ' + name + ': ' + built[0].sheet.name + (built[0].cut ? ' (2×6 cut)' : '') + (matte ? ', matte' : ', glossy') + ' (' + built.length + ' page' + (built.length === 1 ? '' : 's') + (mediaRemaining !== null ? ', ~' + mediaRemaining + ' left' : '') + ')');
         })
         : dp && dp.kind === 'usb-selphy'
@@ -2377,6 +2522,7 @@ export async function handleHelper(req, path, search) {
             const wMm = Number(body.widthMm) || 100, hMm = Number(body.heightMm) || 148;
             const built = buffers.map((it) => buildSelphyJob(it.buf, wMm, hMm, opts.paperName));
             await usbSelphyPrint(dp.entry, built.map((b) => b.data), selphyPrintOpts);
+            printCompleted = true;
             log('Direct USB SELPHY print on ' + name + ': ' + built[0].spec.name + ' (' + built.length + ' page' + (built.length === 1 ? '' : 's') + ')');
           })
           : dp && dp.kind === 'usb-escpr'
@@ -2393,11 +2539,13 @@ export async function handleHelper(req, path, search) {
                 isL8050
               }));
               await usbEscprPrint(dp.entry, built.map((b) => b.data), escprPrintOpts);
+              printCompleted = true;
               log('Direct USB Epson ESC/P-R print on ' + name + ': ' + (built[0].geo.paper ? built[0].geo.paper.name : `${Math.round(wMm)}×${Math.round(hMm)} mm`) + (built[0].geo.useBleed ? ' (borderless)' : '') + ' (' + built.length + ' page' + (built.length === 1 ? '' : 's') + ')');
             })
             : dp
             ? prev.then(async () => {
               // No driver: each page goes straight over IPP (Wi-Fi or IPP-over-USB) as JPEG or PWG Raster.
+              let lastIppRes = null;
               for (let bi = 0; bi < buffers.length; bi++) {
                 const it = buffers[bi];
                 const jpeg = it.ext === 'jpg' ? it.buf : null;
@@ -2410,22 +2558,50 @@ export async function handleHelper(req, path, search) {
                   ...(ippWaitOpts.busyWaitMs !== undefined ? { busyWaitMs: ippWaitOpts.busyWaitMs } : {}),
                   ...(ippWaitOpts.maxBusyRetries !== undefined ? { maxBusyRetries: ippWaitOpts.maxBusyRetries } : {})
                 });
+                lastIppRes = r;
                 log((dp.kind === 'usb' ? 'Direct USB print on ' : 'Direct print on ') + name + ': paper ' + r.media + (r.format === 'image/pwg-raster' ? ', PWG raster ' + r.dpi + ' dpi' + (r.mediaType ? ', ' + r.mediaType : '') : ', scaling ' + (r.scaling || 'printer default')));
                 if (bi < buffers.length - 1 && /selphy|\bcp[\s_-]?(?:820|910|1000|1200|1300|1500)\b/i.test(name + ' ' + (r.model || ''))) {
                   await waitIppIdle({ ip: dp.ip, port: dp.port, path: r.path || dp.path, jobId: r.jobId, transport: dp.transport, ...ippWaitOpts });
                 }
               }
+              trackId = registerTrackedJob({
+                kind: 'ipp',
+                printer: name,
+                ip: dp.ip,
+                port: dp.port,
+                path: (lastIppRes && lastIppRes.path) || dp.path,
+                jobId: (lastIppRes && lastIppRes.jobId) || 0,
+                transport: dp.transport
+              });
+              trackable = true;
             })
             : prev.then(async () => {
               const wMm = Number(body.widthMm) || 0, hMm = Number(body.heightMm) || 0;
+              const nextId = makeTrackId();
+              const docName = 'photobooth4u-' + nextId;
+              const pageOpts = { ...opts, docName };
               // A Canon SELPHY CP1500 can stop halfway, print only yellow or freeze the Windows print service when several photos reach it
               // in one print job, so on a SELPHY each page goes as its own job, one after the other.
+              let lastCupsJobId = '';
               if (buffers.length > 1 && /selphy|\bcp[\s_-]?(?:820|910|1000|1200|1300|1500)\b|canon.*\bCP\s?\d{3,4}\b/i.test(name)) {
-                for (const it of buffers) { const res = await printPages(name, [it], fit, wMm, hMm, quality, body.custom === true, opts); if (res && res.warnings) warnings.push(...res.warnings); }
-                return;
+                for (const it of buffers) {
+                  const res = await printPages(name, [it], fit, wMm, hMm, quality, body.custom === true, pageOpts);
+                  if (res && res.warnings) warnings.push(...res.warnings);
+                  if (res && res.cupsJobId) lastCupsJobId = res.cupsJobId;
+                }
+              } else {
+                const res = await printPages(name, buffers, fit, wMm, hMm, quality, body.custom === true, pageOpts);
+                if (res && res.warnings) warnings.push(...res.warnings);
+                if (res && res.cupsJobId) lastCupsJobId = res.cupsJobId;
               }
-              const res = await printPages(name, buffers, fit, wMm, hMm, quality, body.custom === true, opts);
-              if (res && res.warnings) warnings.push(...res.warnings);
+              trackId = registerTrackedJob({
+                id: nextId,
+                kind: IS_WIN ? 'win' : 'cups',
+                printer: name,
+                docName,
+                cupsJobId: lastCupsJobId
+              });
+              trackable = true;
             });
     printQueues.set(name, job.catch(() => { }));
     try {
@@ -2433,6 +2609,9 @@ export async function handleHelper(req, path, search) {
       log('Printed ' + buffers.length + ' page(s) on ' + name);
       return json({
         ok: true,
+        printCompleted,
+        trackable,
+        ...(trackId ? { trackId } : {}),
         ...(warnings.length ? { warnings: Array.from(new Set(warnings)) } : {}),
         ...(mediaRemaining !== null ? { mediaRemaining } : {})
       });
@@ -2450,4 +2629,4 @@ export function stopHelper() {
   gopro.reset().catch(() => { });
   if (macCamP) macCamP.then((m) => m.reset()).catch(() => { });
 }
-export const _helperTest = { pickPaper, sizeFromName, formatCapsLabel, pickGlossyMediaType, decodePpdString, parsePpdChoiceLabels, parseCupsOptionsOutput, pickCupsDriverQualityOptions, pickDyeSubCupsCutOption, isAirPrintFromInfo, MAC_EPSON_L8050_CHOICE_LABELS, isSplitPaperName, isDoubleSheetPaperName, DYE_SUB, IS_SELPHY, refreshUsbDirect, installedAs, codeMatchesQueueName, directTarget, usbDirect, hotFolderStore, PAPER_CACHE, CAPS_CACHE };
+export const _helperTest = { pickPaper, sizeFromName, formatCapsLabel, pickGlossyMediaType, decodePpdString, parsePpdChoiceLabels, parseCupsOptionsOutput, pickCupsDriverQualityOptions, pickDyeSubCupsCutOption, isAirPrintFromInfo, MAC_EPSON_L8050_CHOICE_LABELS, isSplitPaperName, isDoubleSheetPaperName, DYE_SUB, IS_SELPHY, refreshUsbDirect, installedAs, codeMatchesQueueName, directTarget, usbDirect, hotFolderStore, PAPER_CACHE, CAPS_CACHE, parseCupsJobStatus, getPrinterJobStatus, trackedPrintJobs, registerTrackedJob };

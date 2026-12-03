@@ -812,10 +812,14 @@
 
     function getSessionPrefix(filename) {
       if (!filename) return '';
-      var m = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|clip|[0-9]+up)/i.exec(filename);
+      var m = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|gif|clip|[0-9]+up)/i.exec(filename);
       if (m) return m[1];
       var m2 = /^(\d+)[._]/i.exec(filename);
       return m2 ? m2[1] : filename;
+    }
+
+    function isVideoItem(f) {
+      return !!(f && (f.isVideo || f.kind === 'video' || f.kind === 'guestbook' || /\.(mp4|webm|mov|m4v)$/i.test(f.name || '')));
     }
 
     function render() {
@@ -827,9 +831,10 @@
         return;
       }
       g.innerHTML = list.map(function (f) {
-        var isVid = f.kind === 'video' || f.kind === 'guestbook';
+        var isVid = isVideoItem(f);
+        var pillLabel = f.kind === 'guestbook' ? 'Message' : f.kind === 'gif' ? 'GIF' : '360';
         var thumb = isVid
-          ? '<video src="' + f.url + '#t=0.1" preload="metadata" muted playsinline></video><div class="play-pill"><i>▶</i> ' + (f.kind === 'guestbook' ? 'Message' : '360') + '</div>'
+          ? '<video src="' + f.url + '#t=0.1" preload="metadata" muted playsinline></video><div class="play-pill"><i>▶</i> ' + pillLabel + '</div>'
           : '<img src="' + f.thumbUrl + '" loading="lazy" alt="">';
         return '<div class="card" data-name="' + f.name + '">' + thumb + '<div class="time">' + timeAgo(f.mtime) + '</div></div>';
       }).join('');
@@ -885,8 +890,13 @@
         med.innerHTML = '<img src="' + it.url + '" alt="">';
         dl.textContent = 'Save Solo Photo';
       } else if (it.kind === 'gif') {
-        med.innerHTML = '<img src="' + it.url + '" alt="">';
-        dl.textContent = 'Save GIF';
+        if (isVideoItem(it)) {
+          med.innerHTML = '<video src="' + it.url + '" controls autoplay loop muted playsinline></video>';
+          dl.textContent = 'Save Video';
+        } else {
+          med.innerHTML = '<img src="' + it.url + '" alt="">';
+          dl.textContent = 'Save GIF';
+        }
       } else {
         med.innerHTML = '<img src="' + it.url + '" alt="">';
         dl.textContent = 'Save Photo';
@@ -1070,7 +1080,7 @@
         var phone = normalizeWhatsAppPhone(document.getElementById('mWaInput').value);
         if (!phone) { setShareMsg('Enter a valid WhatsApp number (e.g. 09171234567).', 'err'); return; }
         var evTitle = currentStationTitle();
-        var kind = activeItem && activeItem.kind === 'video' ? '360 video' : 'photo';
+        var kind = activeItem && activeItem.kind === 'video' ? '360 video' : activeItem && activeItem.kind === 'gif' ? 'GIF' : 'photo';
         var msg = 'Here is your ' + kind + ' from ' + evTitle + ': ' + shareUrl;
         var isMob = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
         var target = (isMob ? 'whatsapp://send?phone=' : 'https://wa.me/') + encodeURIComponent(phone) + (isMob ? '&text=' : '?text=') + encodeURIComponent(msg);
@@ -1093,7 +1103,7 @@
           return;
         }
         var evTitle = currentStationTitle();
-        var kind = activeItem && activeItem.kind === 'video' ? '360 video' : 'photo';
+        var kind = activeItem && activeItem.kind === 'video' ? '360 video' : activeItem && activeItem.kind === 'gif' ? 'GIF' : 'photo';
         if (!onlineUrl || navigator.onLine === false) {
           location.href = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(evTitle + ' — Your ' + kind) + '&body=' + encodeURIComponent(shareUrl);
           setShareMsg('Opening Mail app with Wi-Fi link…', 'ok');

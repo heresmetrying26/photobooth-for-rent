@@ -66,6 +66,10 @@ function assert(cond, msg) {
   assert(clean.preset === 'fsf', 'cleanSpinLook preserves Fast-Slow-Fast preset');
   assert(clean.rates.length === 3 && clean.rates[0] === 2 && clean.rates[1] === 0.5, 'cleanSpinLook strips out-of-range rates');
   assert(clean.quality === 720, 'cleanSpinLook preserves valid quality tier');
+  assert(cleanSpinLook({ targetDuration: 20 }).targetDuration === 20, 'cleanSpinLook preserves 20s Reels targetDuration');
+  assert(cleanSpinLook({ targetDuration: 45 }).targetDuration === 45, 'cleanSpinLook preserves 45s extended targetDuration');
+  assert(cleanSpinLook({ targetDuration: 0 }).targetDuration === 0, 'cleanSpinLook preserves 0 (Auto) targetDuration');
+  assert(cleanSpinLook({ targetDuration: 99 }).targetDuration === 45, 'cleanSpinLook clamps targetDuration to 45');
   assert(clean.classicBandAlpha === 100, 'cleanSpinLook clamps classicBandAlpha to 100');
   assert(clean.text1Color === undefined, 'cleanSpinLook strips invalid hex color instead of letting garbage through');
   assert(clean.text1Size === 140, 'cleanSpinLook clamps text1Size to 140');

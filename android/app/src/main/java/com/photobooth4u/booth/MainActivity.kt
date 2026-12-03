@@ -217,6 +217,16 @@ class MainActivity : AppCompatActivity() {
 
     // Setup → Welcome screen → "Save power": the booth page asks for the tablet's own screen brightness (window.__PBScreen).
     // level 0..100 = percent of full brightness; -1 = back to the tablet's normal brightness.
+    // True while the booth page is in "Lock booth" mode (the PIN lock in Setup). The page tells us through
+    // window.__PBLock.setLocked(). Kept in memory only: after an app restart it is false until the page has
+    // started and says otherwise, so a booth page that never starts can never trap the operator out of the menu.
+    @Volatile private var boothLocked = false
+
+    inner class LockBridge {
+        @android.webkit.JavascriptInterface fun setLocked(locked: Boolean) { boothLocked = locked }
+        @android.webkit.JavascriptInterface fun isLocked(): Boolean = boothLocked
+    }
+
     inner class ScreenBridge {
         @android.webkit.JavascriptInterface fun setBrightness(level: Int) {
             runOnUiThread {
@@ -352,6 +362,7 @@ class MainActivity : AppCompatActivity() {
         // Setup → App updates: check for a new version by hand (window.__PBUpdate).
         webView.addJavascriptInterface(UpdateBridge(), "__PBUpdate")
         webView.addJavascriptInterface(ScreenBridge(), "__PBScreen")
+        webView.addJavascriptInterface(LockBridge(), "__PBLock")
 
         // 5b2. A Nikon camera on the USB port: WebView has no WebUSB, so the app talks to it and the booth
         // reaches it on 127.0.0.1:17321 (same calls as the Windows Helper; the booth page recognises "PB4uAndroid").
@@ -418,6 +429,11 @@ class MainActivity : AppCompatActivity() {
                         webView.goBack()
                         return
                     }
+                }
+                // Locked booth: the Back button must not offer "Exit" or "Tablet Settings" to a guest either.
+                if (boothLocked) {
+                    Toast.makeText(this@MainActivity, "Booth is locked. Unlock with the PIN first.", Toast.LENGTH_SHORT).show()
+                    return
                 }
                 showExitConfirmation()
             }
@@ -1137,9 +1153,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Secret operator gesture: Long press with 2 fingers or header hold to change booth URL / kiosk settings
+        // Secret operator gesture: long press to change booth URL / kiosk settings.
+        // Not while the booth is locked: a guest could otherwise leave the app or change its settings. Unlock with the PIN first.
         webView.setOnLongClickListener {
-            showOperatorMenu()
+            if (!boothLocked) showOperatorMenu()
             true
         }
     }

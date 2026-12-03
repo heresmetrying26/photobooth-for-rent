@@ -40,6 +40,8 @@ contextBridge.exposeInMainWorld('pb4u', {
   saveFile: (name, bytes) => ipcRenderer.invoke('pb4u:saveFile', String(name || ''), bytes),
   // Video Guestbook DSLR 1080p FFmpeg finalizer
   vgFinalize: (req) => ipcRenderer.invoke('pb4u:vgFinalize', req || {}),
+  // GIF / Flipbook -> looping MP4 FFmpeg encoder fallback
+  encodeGifMp4: (req) => ipcRenderer.invoke('pb4u:encodeGifMp4', req || {}),
   // 360 videos
   spinInfo: () => ipcRenderer.invoke('pb4u:spinInfo'),
   spinChoose: () => ipcRenderer.invoke('pb4u:spinChoose'),

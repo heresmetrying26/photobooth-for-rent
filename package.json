@@ -10,6 +10,11 @@
     "test:camera-start": "node scripts/test-camera-worker-start.mjs",
     "test:startup": "node scripts/test-booth-startup.mjs",
     "test:camera-worker": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/print-helper/test-camera-worker.ps1",
+    "test:camera-canon": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/print-helper/test-camera-worker-canon-capture.ps1",
+    "test:live-assist": "node scripts/test-live-assist.mjs",
+    "test:cash": "node scripts/test-cash-acceptor.mjs",
+    "test:client-fixes": "node scripts/test-client-fixes.mjs",
+    "test:cash-sim": "node scripts/simulate-cash-process.mjs",
     "test:chroma": "node scripts/test-chroma-key.mjs",
     "test:instax": "node scripts/test-instax.mjs",
     "test:updates": "node scripts/test-updates-notes.mjs"

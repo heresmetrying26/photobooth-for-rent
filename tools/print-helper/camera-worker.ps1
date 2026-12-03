@@ -784,6 +784,7 @@ namespace Pb4uCam
                     try { CanonToCard(false); } catch { }
                     try { CanonRestoreAspect(); } catch { }
                     try { CanonRestoreExpSim(); } catch { }
+                    try { CanonIsoRestore("camera closed"); } catch { }
                     try { if (live) SetEos(0xD1B0, 0); ptp.Op(0x9115, 0); ptp.Op(0x9114, 0); } catch { }
                 }
                 if (nikon)
@@ -799,6 +800,7 @@ namespace Pb4uCam
             canonHostGaveUp = false; canonHostWorked = false; canonNoAfBad = false; canonToHost = false; canonSaveBoth = false; canonLiveOffSw.Reset();
             canonAspectChanged = false; canonAspectCrop = false; canonAspectOrig = 0;
             canonExpSimChanged = false; canonExpSimOrig = 0;
+            CanonIsoReset();
             canonMovieRec = false; canonMovieRestoredHost = false; nikonMovieRec = false; nikonPrevMedia = null; nikonPrevLvSel = null;
         }
 
@@ -1301,10 +1303,14 @@ namespace Pb4uCam
                 return "{\"supported\":false}";
             double shutter = hasTv ? CanonCodeToVal(tvC, CANON_TV_CODES, CANON_TV_VALS) : 0;
             double f = hasAv ? CanonCodeToVal(avC, CANON_AV_CODES, CANON_AV_VALS) : 0;
-            int iso = hasIso ? (int)Math.Round(CanonCodeToVal(isoC, CANON_ISO_CODES, CANON_ISO_VALS)) : 0;
+            // While live view has the ISO raised, the camera's ISO is the photo's own one (the raised one is only for the picture on screen).
+            int iso = hasIso ? (int)Math.Round(CanonCodeToVal(canonIsoBoosted ? canonIsoShot : isoC, CANON_ISO_CODES, CANON_ISO_VALS)) : 0;
             string extra = hasWb ? ",\"wb\":" + (int)wbC + ",\"wbChoices\":" + CanonWbChoicesJson() : ",\"wbChoices\":" + CanonWbChoicesJson();
+            string assist = ",\"liveAssist\":" + (CanonIsoAssistOk() ? "true" : "false") + ",\"liveIso\":" + canonLiveIso +
+                ",\"liveBoost\":" + (canonIsoBoosted ? ((int)Math.Round(CanonIsoValue(canonIsoBoostCode))).ToString() : "0") +
+                ",\"liveFault\":" + (canonIsoFault ? "true" : "false");
             return "{\"supported\":true,\"program\":" + (int)aeC + ",\"shutter\":" + Dbl(shutter) + ",\"f\":" + Dbl(f) + ",\"iso\":" + iso +
-                extra + ",\"set\":{\"shutter\":" + (CanonCanSetProp(0xD102) ? "true" : "false") +
+                extra + assist + ",\"set\":{\"shutter\":" + (CanonCanSetProp(0xD102) ? "true" : "false") +
                 ",\"f\":" + (CanonCanSetProp(0xD101) ? "true" : "false") +
                 ",\"iso\":" + (CanonCanSetProp(0xD103) ? "true" : "false") +
                 ",\"wb\":" + (CanonCanSetProp(0xD109) ? "true" : "false") + "}}";
@@ -1318,6 +1324,9 @@ namespace Pb4uCam
                 int eq = kv.IndexOf('='); double v;
                 if (eq > 0 && double.TryParse(kv.Substring(eq + 1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) && (kv.Substring(0, eq) == "wb" ? v >= 0 : v > 0)) want[kv.Substring(0, eq)] = v;
             }
+            // The operator changes the photo's own ISO here: put the live view ISO aside first, and raise it again from the new one afterwards.
+            bool reBoost = canonIsoBoosted;
+            if (reBoost) { try { CanonIsoRestore("settings changed"); } catch (GoneException) { throw; } catch { } }
             var res = new List<string>();
             foreach (var spec in new object[][] {
                 new object[] { "shutter", (ushort)0xD102, CANON_TV_CODES, CANON_TV_VALS },
@@ -1375,6 +1384,7 @@ namespace Pb4uCam
                 res.Add("\"wb\":\"" + state + "\"");
             }
             if (ptp != null) { try { CanonPoll(); } catch (GoneException) { throw; } catch { } }
+            if (reBoost) { canonIsoTried = false; try { CanonIsoBoost("settings changed", true); } catch (GoneException) { throw; } catch { } }
             string now = CanonExposureJson();
             return now.Substring(0, now.Length - 1) + ",\"results\":{" + string.Join(",", res.ToArray()) + "}}";
         }
@@ -1725,6 +1735,18 @@ namespace Pb4uCam
         static uint canonAspectOrig = 0;
         static bool canonExpSimChanged;   // 0xD1B7 was enabled (1) and disabled (0) for bright live view; restore on CloseCamera
         static uint canonExpSimOrig = 0;
+        // Live view brightness assist (operator's choice, off by default; see CanonIsoBoost / CanonIsoRestore).
+        const ushort EOS_ISO = 0xD103;
+        const double LIVE_ISO_MAX = 12800;
+        static uint canonLiveIso = 0;           // the ISO the booth wants while live view runs (0 = off)
+        static bool canonIsoBoosted;            // the camera's ISO is raised for live view right now
+        static uint canonIsoShot = 0;           // the photo's own ISO code: what is put back before the shutter
+        static uint canonIsoBoostCode = 0;      // the ISO code written for live view
+        static bool canonIsoFault;              // the camera would not take the photo ISO back: the assist stays off until the camera is opened again
+        static bool canonIsoTried;              // a boost was tried since live view started (no retry on every frame)
+        static Stopwatch canonIsoHold = new Stopwatch();   // after "release" (just before a photo) no new boost for a few seconds
+        static string canonIsoFileOverride = null;         // tests only: where the crash-recovery note is kept
+        static Dictionary<ushort, uint> eosEventVals = new Dictionary<ushort, uint>();   // settings as the camera itself announced them (eosVals also holds our own writes)
         static bool canonMovieRec = false;
         static bool canonMovieRestoredHost = false;
         static Stopwatch canonMovieStartedAt = new Stopwatch();
@@ -1818,7 +1840,7 @@ namespace Pb4uCam
                 int end = off + (int)size;
                 lastPollEvents++;
                 if (type != 0xC189 && type != 0xC18A) { string th = type.ToString("X"); if (!evSeen.Contains(th) && evSeen.Count < 24) evSeen.Add(th); }
-                if (type == 0xC189 && size >= 16) eosVals[(ushort)U32(d, off + 8)] = U32(d, off + 12);   // a setting changed
+                if (type == 0xC189 && size >= 16) { eosVals[(ushort)U32(d, off + 8)] = U32(d, off + 12); eosEventVals[(ushort)U32(d, off + 8)] = U32(d, off + 12); }   // a setting changed
                 else if (type == 0xC18A && size >= 20) CanonAvail(d, off, (int)size);   // the values a setting can take
                 else if ((type == 0xC181 || type == 0xC1A7) && size >= 12)   // a photo was saved on the card
                     canonNew.Add(new uint[] { U32(d, off + 8), type, off + 0x12 <= end ? U16(d, off + 0x10) : 0, off + 0x20 <= end ? SaneSize(U32(d, off + 0x1C)) : 0 });
@@ -2051,6 +2073,7 @@ namespace Pb4uCam
             canonToHost = false; canonSaveBoth = false; canonLags.Clear(); canonLiveBackPending = false; canonFocusInShot = false;
             canonAspectChanged = false; canonAspectCrop = false; canonAspectOrig = 0;
             canonExpSimChanged = false; canonExpSimOrig = 0;
+            CanonIsoReset();
             canonMovieRec = false; canonMovieRestoredHost = false; canonMovieStartedAt.Reset();
             canonLiveOffSw.Reset();
             if (recoverNext)
@@ -2084,6 +2107,7 @@ namespace Pb4uCam
             CanonSingleShot();
             CanonAspect32();
             CanonExpSimOff();
+            CanonIsoRecover();   // the last session may have ended with the live view ISO still raised
             if (saveToCard)
             {
                 try
@@ -2197,6 +2221,170 @@ namespace Pb4uCam
             catch { }
         }
 
+        // ---- Live view brightness assist (Canon) ----
+        // Live view shows the picture at the camera's own exposure (the photo's shutter, aperture and ISO). With a flash or strobe that
+        // is dark (the flash only fires for the photo), and so is the picture on two-way mirror glass. When the operator asks for it
+        // (Setup > Camera > Live view brightness), the ISO is raised while live view runs and put back to the photo's own ISO before the
+        // shutter (CanonCapture, CanonLiveOff, CloseCamera), so photos are never taken at the raised ISO. A note on disk lets the next
+        // connection undo it if the program or the laptop stopped while it was raised.
+        static bool CanonIsoAssistOk()
+        {
+            return canon && ptp != null && eosVals.ContainsKey(EOS_ISO) && CanonCanSetProp(EOS_ISO);
+        }
+        static double CanonIsoValue(uint code) { return CanonCodeToVal(code, CANON_ISO_CODES, CANON_ISO_VALS); }
+        // Waits up to ms for the camera itself to announce this ISO (not just our own write being recorded). true = it did.
+        static bool CanonIsoSeen(uint code, int ms)
+        {
+            var sw = Stopwatch.StartNew();
+            while (true)
+            {
+                CanonPoll();
+                uint v;
+                if (eosEventVals.TryGetValue(EOS_ISO, out v) && v == code) return true;
+                if (sw.ElapsedMilliseconds >= ms) return false;
+                Thread.Sleep(25);
+            }
+        }
+        static string CanonIsoFilePath()
+        {
+            if (canonIsoFileOverride != null) return canonIsoFileOverride;
+            try { return Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "photobooth4u"), "canon-iso-restore.txt"); }
+            catch { return null; }
+        }
+        static void CanonIsoFile(bool on)
+        {
+            try
+            {
+                string p = CanonIsoFilePath();
+                if (p == null) return;
+                if (on) { Directory.CreateDirectory(Path.GetDirectoryName(p)); File.WriteAllText(p, (camName ?? "") + "|" + canonIsoShot + "|" + canonIsoBoostCode); }
+                else if (File.Exists(p)) File.Delete(p);
+            }
+            catch { }
+        }
+        // force = live view just started (or the operator just asked): ignore the short pause after a "release". Otherwise one try per live view.
+        static void CanonIsoBoost(string why, bool force)
+        {
+            if (canonLiveIso == 0 || canonIsoBoosted || canonIsoFault || !live) return;
+            if (!force && (canonIsoTried || (canonIsoHold.IsRunning && canonIsoHold.ElapsedMilliseconds < 8000))) return;
+            if (!CanonIsoAssistOk()) return;
+            canonIsoTried = true;
+            uint cur;
+            if (!eosVals.TryGetValue(EOS_ISO, out cur)) return;
+            double curV = CanonIsoValue(cur);
+            if (curV <= 0) return;   // Auto ISO: a fixed number could even make live view darker, so it is left alone
+            double wantV = Math.Min(LIVE_ISO_MAX, (double)canonLiveIso);
+            if (wantV <= curV * 1.05) return;   // the camera is already at or above it
+            uint pick = CanonPickApex(EOS_ISO, wantV, CANON_ISO_CODES, CANON_ISO_VALS, false);
+            if (pick == uint.MaxValue) return;
+            double pickV = CanonIsoValue(pick);
+            if (pickV <= curV * 1.05 || pickV > LIVE_ISO_MAX) return;   // the camera has no ISO between what it is at and the limit
+            canonIsoShot = cur; canonIsoBoostCode = pick;
+            eosEventVals.Remove(EOS_ISO);
+            uint r = SetEos(EOS_ISO, pick);
+            if (r != Ptp.OK) { Log("Live view assist: the camera did not take ISO " + Dbl(pickV) + " (" + H(r) + "): left as it was"); return; }
+            canonIsoBoosted = true;
+            CanonIsoFile(true);
+            bool seen = CanonIsoSeen(pick, 600);
+            Log("Live view assist (" + why + "): ISO " + Dbl(curV) + " -> " + Dbl(pickV) + " while live view runs" + (seen ? "" : " (the camera did not confirm it)"));
+        }
+        // Puts the photo's own ISO back. true = done, or nothing was raised. false = the camera would not take it (the assist is then off for this session).
+        static bool CanonIsoRestore(string why)
+        {
+            if (!canonIsoBoosted) return true;
+            var sw = Stopwatch.StartNew();
+            try { CanonPoll(); } catch (GoneException) { throw; } catch { }
+            uint ev;
+            // The operator turned the ISO dial (or changed it in the camera's menu) meanwhile: that is their ISO now. Never overwrite it.
+            if (eosEventVals.TryGetValue(EOS_ISO, out ev) && ev != canonIsoBoostCode && ev != canonIsoShot)
+            {
+                Log("Live view assist (" + why + "): the ISO was changed on the camera to " + Dbl(CanonIsoValue(ev)) + " meanwhile: left as the operator set it");
+                canonIsoBoosted = false; CanonIsoFile(false);
+                return true;
+            }
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                eosEventVals.Remove(EOS_ISO);
+                uint r = SetEos(EOS_ISO, canonIsoShot);
+                if (r == Ptp.OK)
+                {
+                    bool seen = CanonIsoSeen(canonIsoShot, 500);
+                    uint after;
+                    bool stillRaised = !seen && eosEventVals.TryGetValue(EOS_ISO, out after) && after == canonIsoBoostCode && canonIsoBoostCode != canonIsoShot;
+                    if (!stillRaised)
+                    {
+                        canonIsoBoosted = false; CanonIsoFile(false);
+                        Log("Live view assist (" + why + "): ISO back to " + Dbl(CanonIsoValue(canonIsoShot)) + " in " + sw.ElapsedMilliseconds + " ms" + (seen ? "" : " (the camera did not confirm it)"));
+                        return true;
+                    }
+                    Log("Live view assist: the camera still reports the raised ISO after the restore, attempt " + (attempt + 1));
+                }
+                else Log("Live view assist: ISO restore refused (" + H(r) + "), attempt " + (attempt + 1));
+                Thread.Sleep(80);
+            }
+            canonIsoFault = true;
+            Log("Live view assist: the camera would not take the photo ISO back, so the assist is off until the camera is connected again. Check the ISO on the camera.");
+            return false;
+        }
+        // The last session ended with the ISO still raised (the program or the laptop stopped): put the photo ISO back, once.
+        static void CanonIsoRecover()
+        {
+            try
+            {
+                string p = CanonIsoFilePath();
+                if (p == null || !File.Exists(p)) return;
+                string[] a = File.ReadAllText(p).Split('|');
+                uint shot, boost, cur;
+                if (a.Length < 3 || !uint.TryParse(a[1], out shot) || !uint.TryParse(a[2], out boost)) { File.Delete(p); return; }   // unreadable
+                if (a[0] != (camName ?? "")) return;   // another camera's note: kept for when that camera is connected
+                File.Delete(p);   // this camera's note: tried once only
+                if (!eosVals.TryGetValue(EOS_ISO, out cur) || cur != boost || cur == shot) return;   // not at the raised value: already put back, or the operator changed it
+                uint r = SetEos(EOS_ISO, shot);
+                Log("Live view assist: the last session ended with the ISO raised; put back to " + Dbl(CanonIsoValue(shot)) + ": " + H(r));
+            }
+            catch (GoneException) { throw; }
+            catch { }
+        }
+        static void CanonIsoReset()
+        {
+            canonIsoBoosted = false; canonIsoFault = false; canonIsoTried = false; canonIsoShot = 0; canonIsoBoostCode = 0;
+            canonIsoHold.Reset(); eosEventVals.Clear();
+        }
+        // Command "liveassist": arg "iso=3200" = the ISO wanted while live view runs (0 = off), "release" = put the photo ISO back now (just
+        // before a photo; live view raises it again after the photo), nothing = only report.
+        static string CanonLiveAssist(string arg)
+        {
+            if (!canon) return "{\"supported\":false}";
+            foreach (string kv in (arg ?? "").Split(new char[] { '&', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (kv == "release")
+                {
+                    CanonIsoRestore("before the photo");
+                    canonIsoTried = false; canonIsoHold.Restart();
+                    continue;
+                }
+                if (!kv.StartsWith("iso=", StringComparison.Ordinal)) continue;
+                uint v;
+                if (!uint.TryParse(kv.Substring(4), out v)) continue;
+                if (v > LIVE_ISO_MAX) v = (uint)LIVE_ISO_MAX;
+                if (v == canonLiveIso) continue;
+                canonLiveIso = v;
+                Log("Live view assist: wanted ISO while live view runs = " + (v == 0 ? "off" : v.ToString()));
+                CanonIsoRestore("setting changed");
+                canonIsoTried = false; canonIsoHold.Reset();
+                if (v != 0 && live) CanonIsoBoost("setting changed", true);
+            }
+            return CanonLiveAssistJson();
+        }
+        static string CanonLiveAssistJson()
+        {
+            return "{\"supported\":" + (CanonIsoAssistOk() ? "true" : "false") + ",\"liveIso\":" + canonLiveIso +
+                ",\"boosted\":" + (canonIsoBoosted ? "true" : "false") +
+                ",\"boostIso\":" + (canonIsoBoosted ? ((int)Math.Round(CanonIsoValue(canonIsoBoostCode))).ToString() : "0") +
+                ",\"shotIso\":" + (canonIsoBoosted ? ((int)Math.Round(CanonIsoValue(canonIsoShot))).ToString() : (eosVals.ContainsKey(EOS_ISO) ? ((int)Math.Round(CanonIsoValue(eosVals[EOS_ISO]))).ToString() : "0")) +
+                ",\"fault\":" + (canonIsoFault ? "true" : "false") + "}";
+        }
+
         // Every few seconds: read news (keeps the camera's list short) and keep it awake.
         static void CanonKeep()
         {
@@ -2223,9 +2411,14 @@ namespace Pb4uCam
             if (r != Ptp.OK && !started)
                 throw new CamException("LIVEVIEW The camera refused live view (" + H(r) + "). On the camera: Menu, Live View shoot: Enable; close the menu; mode dial on P, Tv, Av or M. Then try again.");
             live = true; gotFrame = false; liveSw.Restart(); canonLiveOffSw.Reset();
+            // Live view brightness assist (only when the operator switched it on): raise the ISO now that live view runs.
+            canonIsoTried = false; canonIsoHold.Reset();
+            try { CanonIsoBoost("live view started", true); } catch (GoneException) { throw; } catch { }
         }
         static void CanonLiveOff()
         {
+            // The photo's own ISO goes back before live view ends (the next photo may follow at once).
+            try { CanonIsoRestore("live view off"); } catch (GoneException) { throw; } catch { }
             uint lvOut = 0;
             bool outOn = eosVals.TryGetValue(0xD1B0, out lvOut) && lvOut != 0;
             if (!live && !outOn) return;
@@ -2270,15 +2463,33 @@ namespace Pb4uCam
             return o2;
         }
 
+        // How fast the camera itself hands over live view pictures (for camera.log: tells a slow camera / USB link from a slow page).
+        // Logged after 20 s of live view, again after 5 minutes, then every 5 minutes. The count includes pauses (photos, sleep).
+        static int lvStatN = 0, lvStatLogged = 0;
+        static long lvStatMs = 0, lvStatBytes = 0;
+        static Stopwatch lvStatWin = new Stopwatch();
+        static void CanonLiveStat(double ms, int bytes)
+        {
+            if (!lvStatWin.IsRunning) lvStatWin.Restart();
+            lvStatN++; lvStatMs += (long)ms; lvStatBytes += bytes;
+            long el = lvStatWin.ElapsedMilliseconds;
+            if (el < (lvStatLogged < 1 ? 20000 : 300000) || lvStatN < 5) return;
+            uint outp = 0; eosVals.TryGetValue(0xD1B0, out outp);
+            Log("Live view: " + lvStatN + " pictures in " + (el / 1000) + " s; the camera took " + (lvStatMs / lvStatN) + " ms to hand over each (about " + (lvStatMs > 0 ? (1000L * lvStatN / lvStatMs) : 0) + " per second when it is busy), " + (lvStatBytes / lvStatN / 1024) + " KB each; output " + outp + (outp == 3 ? " (camera screen + laptop)" : outp == 2 ? " (laptop only)" : ""));
+            lvStatN = 0; lvStatMs = 0; lvStatBytes = 0; lvStatLogged++; lvStatWin.Restart();
+        }
+
         static byte[] CanonFrame()
         {
             if (!live) { CanonLiveOn(); if (!live) { Thread.Sleep(400); return null; } }   // camera still busy: no picture yet, ask again
+            if (canonLiveIso != 0 && !canonIsoBoosted && !canonIsoFault && !canonIsoTried) { try { CanonIsoBoost("live view", false); } catch (GoneException) { throw; } catch { } }   // after the short pause that follows a "release"
             var sw = Stopwatch.StartNew();
             uint last = 0;
             bool kicked = false, rearmed = false;
             while (sw.ElapsedMilliseconds < 3000)
             {
                 CanonKeep();
+                long rd0 = Stopwatch.GetTimestamp();
                 byte[] d; uint r = ptp.OpRead(0x9153, out d, 0x00100000);
                 last = r;
                 if (r == Ptp.OK)
@@ -2286,6 +2497,7 @@ namespace Pb4uCam
                     var j = EosJpeg(d);
                     if (j != null)
                     {
+                        CanonLiveStat((Stopwatch.GetTimestamp() - rd0) * 1000.0 / Stopwatch.Frequency, j.Length);
                         gotFrame = true;
                         if (canonLiveBackPending) { canonLiveBackPending = false; Log("Live view back " + canonShotEnd.ElapsedMilliseconds + " ms after the photo"); }
                         return j;
@@ -2407,6 +2619,8 @@ namespace Pb4uCam
         {
             var sw = Stopwatch.StartNew();
             CanonPoll();
+            // Live view brightness assist: the photo is never taken at the raised ISO. Normally already done just before ("release").
+            if (canonIsoBoosted && !CanonIsoRestore("before the photo")) Log("Live view assist: this photo is taken at the raised ISO because the camera would not change it");
             CanonSingleShot();   // the operator may have turned the self-timer on since the session started
             if (!canonAspectCrop) CanonAspect32();
             // Refresh host disk capacity before shooting if AvailableShots (0xD11B) is low or unknown (libgphoto2 library.c:6248).
@@ -3557,6 +3771,7 @@ namespace Pb4uCam
                         case "battery": Need(); kind = "J"; body = Encoding.UTF8.GetBytes("{\"battery\":" + Battery() + "}"); break;
                         case "props": Need(); kind = "J"; body = Encoding.UTF8.GetBytes(ExposureJson()); break;
                         case "setprops": Need(); kind = "J"; body = Encoding.UTF8.GetBytes(SetExposure(arg)); break;
+                        case "liveassist": Need(); kind = "J"; body = Encoding.UTF8.GetBytes(CanonLiveAssist(arg)); break;
                         case "af":
                             Need();
                             if (nikon)

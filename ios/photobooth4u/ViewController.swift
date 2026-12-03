@@ -1878,7 +1878,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
         var finished = false
         var timeoutItem: DispatchWorkItem?
-        let finishJob: () -> Void = { [weak self] in
+        let finishJob: (Bool, String?) -> Void = { [weak self] didComplete, errText in
             DispatchQueue.main.async {
                 guard !finished else { return }
                 finished = true
@@ -1889,13 +1889,22 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 try? FileManager.default.removeItem(at: next.pdfUrl)
                 guard let self = self else { return }
                 self.pbNote("AirPrint: job closed", state: "done")
+                let errJson: String
+                if let e = errText, !e.isEmpty,
+                   let d = try? JSONSerialization.data(withJSONObject: e, options: []),
+                   let s = String(data: d, encoding: .utf8) {
+                    errJson = s
+                } else {
+                    errJson = "''"
+                }
+                self.webView?.evaluateJavaScript("window.__pbAirPrintDone&&window.__pbAirPrintDone(\(didComplete ? "true" : "false"),\(errJson));", completionHandler: nil)
                 self.airPrintBusy = false
                 self.drainAirPrintQueue()
             }
         }
         let guardWork = DispatchWorkItem { [weak self] in
             self?.pbNote("AirPrint: no answer from the printer after 60 s, giving up on this sheet")
-            finishJob()
+            finishJob(false, "AirPrint timed out")
         }
         timeoutItem = guardWork
         DispatchQueue.main.asyncAfter(deadline: .now() + 60.0, execute: guardWork)
@@ -1918,20 +1927,20 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                             if !completed && err != nil {
                                 DispatchQueue.main.async {
                                     guard let self = self, !finished else { return }
-                                    self.presentPrintController(controller, onPresented: cancelGuardOnInteractiveShow, completion: finishJob)
+                                    self.presentPrintController(controller, onPresented: cancelGuardOnInteractiveShow, completion: { finishJob(true, nil) })
                                 }
                             } else {
-                                finishJob()
+                                finishJob(completed, err?.localizedDescription)
                             }
                         }
                     } else {
                         self.pbNote("AirPrint: saved printer not reachable (off, asleep or on another Wi-Fi), opening the print sheet instead")
-                        self.presentPrintController(controller, onPresented: cancelGuardOnInteractiveShow, completion: finishJob)
+                        self.presentPrintController(controller, onPresented: cancelGuardOnInteractiveShow, completion: { finishJob(true, nil) })
                     }
                 }
             }
         } else {
-            presentPrintController(controller, onPresented: cancelGuardOnInteractiveShow, completion: finishJob)
+            presentPrintController(controller, onPresented: cancelGuardOnInteractiveShow, completion: { finishJob(true, nil) })
         }
     }
 
@@ -2399,6 +2408,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 let media = (opts["media"] as? String) ?? ""
                 let borderless = (opts["borderless"] as? Bool) ?? false
                 let dpi = (opts["dpi"] as? NSNumber)?.intValue ?? 300
+                let waitForComplete = (opts["waitForComplete"] as? Bool) ?? false
+                let waitMaxSec = min(90.0, max(10.0, ((opts["waitMaxMs"] as? NSNumber)?.doubleValue ?? 45000.0) / 1000.0))
                 let sets = max(1, min(copies, 20))
 
                 // First make sure the printer answers. One coming out of sleep needs several seconds, and one the router gave a
@@ -2447,9 +2458,15 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                         }
                     }
                 }
+                if waitForComplete, let lastId = ids.last {
+                    let waitPath = known?.path ?? "/ipp/print"
+                    if let waitWarn = IppNet.waitJobComplete(ip: host, port: 631, path: waitPath, jobId: lastId, maxSeconds: waitMaxSec), !waitWarn.isEmpty {
+                        self.emitIppWarn("Printer needs attention (" + waitWarn + ").")
+                    }
+                }
                 self.emitNetResult(job: job, ok: true)
                 // The printer took the photos. Keep an eye on them without holding the booth up.
-                if let c = known, !ids.isEmpty { self.watchIppJobs(host: host, path: c.path, ids: ids) }
+                if !waitForComplete, let c = known, !ids.isEmpty { self.watchIppJobs(host: host, path: c.path, ids: ids) }
             } catch let f as IppNet.Failure {
                 self.emitNetResult(job: job, ok: false, error: f.message)
             } catch {
@@ -3696,6 +3713,44 @@ enum IppNet {
             if name == "job-state" && tag == 0x23 && raw.count == 4 { st = Int(raw[3]) }
         }
         return st == 0 ? .gone : .state(st)
+    }
+
+    /// Waits for the final IPP job to complete when "Wait for the print before showing the QR" is on, double-checking printer faults if it takes long.
+    static func waitJobComplete(ip: String, port: Int, path: String, jobId: Int?, maxSeconds: TimeInterval = 45) -> String? {
+        Thread.sleep(forTimeInterval: 1.5)
+        guard let id = jobId, id > 0 else {
+            Thread.sleep(forTimeInterval: 2.5)
+            return nil
+        }
+        let started = Date()
+        var lastDoubleCheck: Date? = nil
+        while Date().timeIntervalSince(started) < maxSeconds {
+            switch jobCheck(ip: ip, port: port, path: path, jobId: id) {
+            case .gone:
+                return nil
+            case .state(let st) where st == 9:
+                return nil
+            case .state(let st) where st == 7 || st == 8:
+                return "Print job was canceled or aborted by the printer"
+            case .state(let st) where st == 6:
+                let hint = printerBusyHint(ip: ip, port: port, path: path)
+                return hint.isEmpty ? "Printer paused or stopped" : hint
+            case .unreachable, .state:
+                let elapsed = Date().timeIntervalSince(started)
+                if elapsed >= 18.0 && (lastDoubleCheck == nil || Date().timeIntervalSince(lastDoubleCheck!) >= 5.0) {
+                    lastDoubleCheck = Date()
+                    let hint = printerBusyHint(ip: ip, port: port, path: path)
+                    if !hint.isEmpty {
+                        let low = hint.lowercased()
+                        if low.contains("out of paper") || low.contains("paper jam") || low.contains("cover open") || low.contains("ink empty") || low.contains("paused") || low.contains("memory full") {
+                            return hint
+                        }
+                    }
+                }
+                Thread.sleep(forTimeInterval: 1.8)
+            }
+        }
+        return nil
     }
 
     /// Waits between multi-sheet IPP prints on a Canon SELPHY so the next sheet does not collide with the 4-pass dye-sub cycle.

@@ -2805,8 +2805,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         previewStageBox.visibility = if (hasOverlayVisual || showEmptyGuide) View.VISIBLE else View.GONE
 
         val aspectRatio = when (SpinRenderer.OutputAspect.fromId(studioLook.orient)) {
-            SpinRenderer.OutputAspect.SQUARE_1_1 -> 1.0f
-            SpinRenderer.OutputAspect.LANDSCAPE_16_9 -> 16f / 9f
+            SpinRenderer.OutputAspect.SQUARE_1X1 -> 1.0f
+            SpinRenderer.OutputAspect.LANDSCAPE_16X9 -> 16f / 9f
             else -> 9f / 16f
         }
 

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.148', date: '2026-12-03' },
   { version: '1.1.147', date: '2026-12-03' },
   { version: '1.1.146', date: '2026-12-03' },
   { version: '1.1.145', date: '2026-12-02' },
@@ -439,7 +440,32 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-03', title: 'Website: Show the QR right away now really is right away, after the last photo', for: ['website'],
+    date: '2026-12-03', title: 'Desktop 1.1.148: Copy log and Send diagnostics log now include the app’s own log, so support can see why it closed', for: ['app'], app: '1.1.148',
+    items: [
+      '🔎 In Setup → Diagnostics, Copy log and Send diagnostics log now add the end of the app’s own log after the usual log. It shows why the app closed (a crash, Task Manager, or Windows running short of memory), the laptop’s memory and graphics chip, and the latest camera and printer messages.',
+      '📷 The Camera menu’s Copy camera log adds the same part, so one paste or one email gives support everything in one place.',
+      '🧹 Before the log is emailed, network addresses and long strings of random-looking characters are taken out.',
+      '💻 Tablets and the website don’t have this file, so nothing changes there.'
+    ]
+  },
+  {
+    date: '2026-12-03', title: 'Desktop 1.1.148, Android 1.2.61, iPad & iPhone 1.1.70 & Website: Choose the colour of the Print button, and pick any colour for the Welcome button', for: ['website', 'app', 'android', 'ipad'], app: '1.1.148', android: '1.2.61', ipad: '1.1.70',
+    items: [
+      '🎨 New Print button colour in Setup → Printer and in Setup → Result & QR screen. Auto follows your Welcome button colour, or you can pick any colour you like.',
+      '🖨️ The colour is used for the Print button on the side-by-side, pop-up and no-QR screens, on the guest screen of a tablet or iPad, and on the guest copies sheet.',
+      '🌈 The Welcome button colour now has a colour picker too, so you are no longer limited to the ready-made colours.',
+      '✅ Nothing changes for your booth until you pick a colour: Auto keeps the Print button looking the way it does now.'
+    ]
+  },
+  {
+    date: '2026-12-03', title: 'Website: The Cameras page search finds your camera more easily', for: ['website'],
+    items: [
+      '🔍 Search on the Cameras page now matches camera names by word, by the first letters of a name, and by series, so you can find a camera even if you only type part of its name.',
+      '💬 When nothing matches, the page now tells you so instead of showing an empty list.'
+    ]
+  },
+  {
+    date: '2026-12-03', title: 'Desktop 1.1.148, Android 1.2.61, iPad & iPhone 1.1.70 & Website: Show the QR right away now really is right away, after the last photo', for: ['website', 'app', 'android', 'ipad'], app: '1.1.148', android: '1.2.61', ipad: '1.1.70',
     items: [
       '⚡ In Setup → Session → Countdown & retakes, After the last photo now has three choices. Show the QR right away goes straight to the QR as soon as the last photo is taken, with no final preview to wait on and no button for the guest to tap.',
       '↩️ Because there is no final preview, guests can’t retake after the last photo. If Reposition & resize is on, the preview still shows first so guests can use it.',

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.146', date: '2026-12-03' },
   { version: '1.1.145', date: '2026-12-02' },
   { version: '1.1.144', date: '2026-12-02' },
   { version: '1.1.143', date: '2026-12-02' },
@@ -257,13 +258,13 @@ export const APP = APP_RELEASES[0];
 export const WINDOWS_ONLY_APP_RELEASES = [
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
 ];
-export const HELPER = { version: '1.1.33', date: '2026-12-02' };
+export const HELPER = { version: '1.1.34', date: '2026-12-03' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
 // after about 60 s, so on a slower connection the 18 MB file never finished ("unexpected end of stream").
 // GitHub has no such limit. (The copy in public/downloads is still kept for the /downloads page.)
-export const ANDROID = { version: ANDROID_VERSION, date: '2026-12-02', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
+export const ANDROID = { version: ANDROID_VERSION, date: '2026-12-03', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
 
 // The newest Rush ID Station tablet app (tag rushid-v<version> on GitHub, asset rush-id-station-android.apk). The Rush app asks
 // /api/updates and offers to download it when its own version is older. Found on GitHub when asked (cached 10 minutes), so a new
@@ -437,7 +438,33 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-03', title: 'Save GIFs and Flipbook QR clips as social-media-ready looping MP4 videos', for: ['website', 'app', 'android', 'ipad'],
+    date: '2026-12-03', title: 'Desktop 1.1.146 & Website: Booth Wi-Fi sets up Windows Firewall for you and never stays switched off', for: ['website', 'app'], app: '1.1.146',
+    items: [
+      '🔥 Windows Firewall sets itself up: the first time this update opens on a laptop, and each time you turn the booth Wi-Fi on, the app checks that Windows isn’t blocking guests’ phones and fixes it for you. Click Yes when Windows asks. If you choose No, the app asks again the next time you turn the booth Wi-Fi on.',
+      '🔘 The Fix Firewall button in Setup → Share is gone because you no longer need to press it. Setup → Share now just tells you when the firewall is being set up, or if something else, like another antivirus, may still be blocking guests’ phones.',
+      '🔁 The booth Wi-Fi switch never stays greyed out any more. If the laptop shut down while it was starting the booth Wi-Fi, the app stops starting it by itself, but you can always tap the switch to try again. A laptop that an older version had locked out is unlocked as soon as you update.',
+      '📶 No Wi-Fi found on the laptop? Turn Wi-Fi on and tap the switch again: the app looks again each time instead of giving up until you restart it.'
+    ]
+  },
+  {
+    date: '2026-12-03', title: 'Desktop 1.1.146, Print Helper 1.1.34 & Website: Brighter live view on Canon cameras, even behind mirror glass or flash lights', for: ['website', 'app', 'helper'], app: '1.1.146', helper: '1.1.34',
+    items: [
+      '💡 Brighter live view on Canon cameras (on by default): when the live picture is dark, for example in a mirror booth or with a flash light, the app raises the camera’s ISO by itself while guests get ready and puts it back before the photo is taken. Saved and printed photos are never changed, and a picture that is already bright is left alone.',
+      '⚙️ Want to set it yourself? Setup → Camera → Adjust camera exposure has a Live view ISO list (Auto, Off, or a fixed ISO) and an Auto setup button that finds the right brightness from the live picture. It only shows for Canon cameras connected to a Windows laptop.',
+      '🪞 In the whole-camera live view, the dim area around the photo box is lighter, so the picture looks brighter.',
+      '⏱️ Canon live view stays ready while guests choose a layout, so the Get ready picture appears sooner.'
+    ]
+  },
+  {
+    date: '2026-12-03', title: 'Desktop 1.1.146, Android 1.2.59, iPad & iPhone 1.1.68 & Website: The QR waits until the print has really finished', for: ['website', 'app', 'android', 'ipad'], app: '1.1.146', android: '1.2.59', ipad: '1.1.68',
+    items: [
+      '🖨️ With “Wait for the print before showing the QR” on, the QR now waits until the printer has really finished, instead of appearing as soon as the print is sent. This works with Windows and Mac printers, network printers, the Print Station, and iPad and Android printing.',
+      '⏳ If a print takes long, a Show QR now button appears after 20 seconds and Done unlocks, so guests aren’t kept waiting. The booth stops waiting after 45 seconds (a little longer for extra copies) and tells you when the printer is out of paper, jammed, offline or paused.',
+      '⚠️ If waiting for the print is on but automatic printing is off, the booth now shows a warning with a quick switch to turn automatic printing on.'
+    ]
+  },
+  {
+    date: '2026-12-03', title: 'Desktop 1.1.146, Android 1.2.59, iPad & iPhone 1.1.68 & Website: Save GIFs and Flipbook QR clips as social-media-ready looping MP4 videos', for: ['website', 'app', 'android', 'ipad'], app: '1.1.146', android: '1.2.59', ipad: '1.1.68',
     items: [
       '🎬 Optional MP4 video format for GIFs and Flipbooks: in Setup → Extras, you can keep classic animated GIF (the default) or switch to MP4 video so guests can upload their saved clip straight to Instagram Reels, Stories, TikTok, Facebook, Messenger, or WhatsApp and keep the motion.',
       '🔁 Normal speed, repeated automatically: MP4 clips play at the exact same speed as your usual GIF and automatically repeat 2 or 3 times (or pick 1×, 2×, or 3× repeats) so social apps play them cleanly without rushing. Flipbook mode has its own independent format and repeat setting for the digital QR clip.',
@@ -445,7 +472,7 @@ export const NOTES = [
     ]
   },
   {
-    date: '2026-12-03', title: 'Draw & Sign on photos, deleted vouchers stay deleted, a locked Android booth can’t be exited, and a new Preview signal for your ESP32', for: ['website', 'app', 'android', 'ipad'],
+    date: '2026-12-03', title: 'Desktop 1.1.146, Android 1.2.59, iPad & iPhone 1.1.68 & Website: Draw & Sign on photos, deleted vouchers stay deleted, a locked Android booth can’t be exited, and a new Preview signal for your ESP32', for: ['website', 'app', 'android', 'ipad'], app: '1.1.146', android: '1.2.59', ipad: '1.1.68',
     items: [
       '✍️ Draw & Sign: the Decorate screen has a new Draw & Sign tab, so guests can draw or sign right on their photo with a finger or pen before they print. Pick from 9 pen colours and 3 pen sizes, tap Undo to remove the last line, or Clear drawing to start over. Two fingers still zoom the photo. Stickers, text and photo framing work as before, and on black and white receipts the lines print dark.',
       '🎟️ Deleted vouchers stay deleted: fixed a bug where the last voucher batch you deleted came back after you switched between Free and Vouchers, or after you updated a saved profile. A batch deleted while the internet is off is also removed online as soon as the device is connected again.',
@@ -454,7 +481,7 @@ export const NOTES = [
     ]
   },
   {
-    date: '2026-12-03', title: 'Cash acceptor: no more lost money, clearer messages for guests, safer buttons for you and a cash count that adds up', for: ['website', 'app', 'android', 'ipad'],
+    date: '2026-12-03', title: 'Desktop 1.1.146, Android 1.2.59, iPad & iPhone 1.1.68 & Website: Cash acceptor: no more lost money, clearer messages for guests, safer buttons for you and a cash count that adds up', for: ['website', 'app', 'android', 'ipad'], app: '1.1.146', android: '1.2.59', ipad: '1.1.68',
     items: [
       '💰 Money is never lost: if Bluetooth drops, or the keyboard link isn’t connected, when a bill or coin goes in, the ESP32 now keeps the amount and hands it over as soon as the booth is listening again. It even survives a power cut. A bill that is already going in when the payment finishes is still counted. Load the newest sketch from the Wiring and sketch page onto your ESP32 to get this.',
       '⌨️ Keyboard connection fixed: an ESP32 using the full sketch with the keyboard connection used to ignore every coin and bill. It now credits them. Keyboard mode still can’t tell whether the ESP32 is paired, so check that it is.',

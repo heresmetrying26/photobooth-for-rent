@@ -3,9 +3,8 @@
 //   2. Android: no operator menu (long press) and no Back-button Exit while the booth is locked.
 //   3. New ESP32 status command "preview" (the guest is looking at the finished photo before Print).
 //   4. Draw & Sign on the photo preview.
-// 1 and 4 run the real page code (slices of protected/booth.html); 1 also runs the OLD code from git HEAD to prove it failed.
+// 1 and 4 run the real page code (slices of protected/booth.html); 1 also runs a kept copy of the OLD code to prove it failed.
 import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -63,13 +62,37 @@ const NEW_CODE = slice(html, 'var VDEL_KEY =', 'function loadOfflineBatches() { 
   ok(keys.length === 0, 'the emptied storage key is removed, so a switch Free <-> Vouchers has nothing to reload');
 }
 {
-  // The same steps with the code from git HEAD (before the fix) must reproduce the bug
-  let old = '';
-  try {
-    const headHtml = execFileSync('git', ['show', 'HEAD:protected/booth.html'], { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    old = 'var vDeletedList = function () { return []; }; var vDeletedAdd = function () {}; ' + slice(headHtml, 'function offlineBatchStorageKey()', 'function loadOfflineBatches() { return loadAllOfflineBatches(); }');
-  } catch (e) { console.warn('STALE: cannot read git HEAD, old-code reproduction skipped (' + String(e.message).split('\n')[0] + ')'); }
-  if (old) {
+  // The same steps with the page code as it was BEFORE the fix must reproduce the bug.
+  // That code is kept right here (copied from the page before 2026-12-03), so the check keeps working after the fix is committed.
+  const old = `var vDeletedList = function () { return []; }; var vDeletedAdd = function () {};
+      function offlineBatchStorageKey() { return 'pb_offline_batches_' + vCacheKey(); }
+      function loadAllOfflineBatches() {
+        var map = {};
+        for (var i = 0; i < localStorage.length; i++) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf('pb_offline_batches_') >= 0) {
+            try {
+              var list = JSON.parse(localStorage.getItem(k) || '[]');
+              if (Array.isArray(list)) {
+                list.forEach(function (b) { if (b && b.id) { b._storageKey = k; map[b.id] = b; } });
+              }
+            } catch (e) { }
+          }
+        }
+        return Object.values(map);
+      }
+      function saveAllOfflineBatches(all) {
+        var curKey = offlineBatchStorageKey();
+        var byKey = {};
+        all.forEach(function (b) {
+          var k = b._storageKey || curKey;
+          (byKey[k] = byKey[k] || []).push(b);
+        });
+        for (var k in byKey) {
+          try { localStorage.setItem(k, JSON.stringify(byKey[k])); } catch (e) { }
+        }
+      }`;
+  {
     const { ctx } = voucherCtx(old);
     vm.runInContext(`saveAllOfflineBatches([${JSON.stringify(batch('off_A', 10))}, ${JSON.stringify(batch('off_B', 20))}])`, ctx);
     deleteBatch(ctx, 'off_A', false); deleteBatch(ctx, 'off_B', false);

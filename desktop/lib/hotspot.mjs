@@ -24,9 +24,12 @@ export const RECYCLE_JOIN_GRACE_MS = 40_000; // never auto-clear within 40 s of 
 let log = (m) => console.log('[hotspot] ' + m);
 let cfgStore = { get: () => ({}), save: () => {} };
 const st = { busy: false, recycling: false, error: '', needsSetup: false, started: false, fails: 0,
-  driverUnsupported: false, clients: 0, maxClients: 8, hwMaxClients: 0, regMaxClients: 0, venueWifi: '',
+  noAdapter: false, clients: 0, maxClients: 8, hwMaxClients: 0, regMaxClients: 0, venueWifi: '',
   lastClientJoinAt: 0, lastRecycleAt: 0, recycleCount: 0, recycleTimestamps: [], autoRecyclePaused: false,
-  recycleBlockedByStation: false, activeDownloads: 0 };   // Option 4: set true when this laptop can't (or must not) host
+  recycleBlockedByStation: false, activeDownloads: 0,
+  // noAdapter: Windows reported no Wi-Fi adapter at start-up. It is looked at again each time the switch is tapped.
+  // fw: what the app's own Windows Firewall check / repair is doing (state: unknown | fixing | ok | declined | failed).
+  fw: { state: 'unknown', message: '', warning: '' }, fwCheckedAt: 0 };
 let keepTimer = null;
 let keepTick = 0;
 let offlineCheck = () => true;
@@ -109,8 +112,28 @@ function markStart() {
   try { const fd = openSync(markFile, 'w'); writeSync(fd, String(Date.now())); fsyncSync(fd); closeSync(fd); } catch { /* ignore */ }
 }
 function clearMark() { if (markFile) { try { rmSync(markFile, { force: true }); } catch { /* ignore */ } } }
-const CRASH_WARN = 'The laptop shut down while it was starting the booth Wi-Fi last time, so it no longer starts by itself. If the laptop crashed (blue screen), use a pocket Wi-Fi router or a phone hotspot instead.';
-const CRASH_LOCK = 'The booth Wi-Fi is switched off on this laptop: it shut down twice while starting it. Use a pocket Wi-Fi router or a phone hotspot. Updating the laptop\u2019s Wi-Fi driver turns this back on.';
+// The booth Wi-Fi switch is never locked for good. After a crash the app only stops starting it by itself; the operator
+// can always tap the switch to try again (a start that finishes clears the crash count).
+const NO_ADAPTER = 'This laptop has no Wi-Fi adapter right now, so it can\u2019t make the booth Wi-Fi. Turn Wi-Fi on (or plug in a Wi-Fi adapter) and tap the switch again, or connect the laptop to a pocket Wi-Fi router.';
+export function crashMessage(count) {
+  return (Number(count) || 0) >= 2
+    ? 'The laptop shut down twice while it was starting the booth Wi-Fi, so it no longer starts by itself. You can try again with the switch. If it shuts down again, use a pocket Wi-Fi router or a phone hotspot, or update the laptop\u2019s Wi-Fi driver.'
+    : 'The laptop shut down while it was starting the booth Wi-Fi last time, so it no longer starts by itself. You can try again with the switch. If the laptop crashed (blue screen), use a pocket Wi-Fi router or a phone hotspot instead.';
+}
+// The app (or the laptop) went down during the last start: count it and stop starting by itself.
+export function noteStartCrash(c) {
+  c.crashes = (c.crashes || 0) + 1;
+  c.auto = false;          // never start by itself again after that
+  c.autoRecycle = false;   // never auto-cycle a Wi-Fi driver that crashed
+  return c.crashes;
+}
+// Older versions switched the booth Wi-Fi off for good after two crashes (`unsafe`, a greyed-out switch). Not any more:
+// a lock saved by an older version is removed the first time this version runs. Returns true when one was removed.
+export function dropLegacyLock(c) {
+  if (!c.unsafe && !c.unsafeSig) return false;
+  c.unsafe = false; c.unsafeSig = ''; c.crashes = 0;
+  return true;
+}
 
 // Option 1: session-activity tracking for smart idle/wake keepAlive.
 // hasSession  = true once the first guest photo session has started.
@@ -125,7 +148,7 @@ export function hotspotWake() {
   lastSession = Date.now();
   if (resumePending) { resumeNow(); return; }   // just woke from sleep: don't wait out the 12 s, a guest is here
   const c = cfgStore.get();
-  if (!IS_WIN || !c.on || st.busy || st.driverUnsupported || st.fails >= 2) return;
+  if (!IS_WIN || !c.on || st.busy || st.noAdapter || st.fails >= 2) return;
   if (!hotspotUp()) {
     log('photo session active - waking hotspot from idle');
     hotspotStart().catch(() => {});
@@ -353,10 +376,50 @@ public static class Pb4uLoop {
 ($res | ConvertTo-Json -Compress) | Set-Content -Path $out -Encoding UTF8
 `;
 
-// Firewall-only elevated fix (Windows): removes any auto-created Inbound Block rules (which override Allow on Public/Hotspot
-// profiles), adds profile=any Allow rules for ports 47777-47797 + 192.168.137.0/24, disables "Block all incoming connections"
-// (AllowInboundRules=False) if enabled on Public/Private, and reports any active 3rd-party firewall (McAfee, Avast, ESET, etc.).
-// Runs only when explicitly clicked.
+// Read-only Windows Firewall check (no admin needed): is anything blocking guests' phones? Prints one JSON line.
+// blocks = enabled Inbound Block rules for this app (they beat every Allow rule, Windows makes one when its first-run
+// prompt is answered No); missing = our Allow rules that are gone, off, or point at another copy of the app;
+// blockAll = profiles set to "Block all incoming connections".
+const FW_PROBE_PS = String.raw`$ErrorActionPreference = 'SilentlyContinue'
+$exe = '@EXE@'
+$res = @{ blocks = 0; missing = @(); blockAll = @(); thirdPartyFirewalls = @() }
+try {
+  foreach ($r in @(Get-NetFirewallRule -Direction Inbound -Action Block -Enabled True)) {
+    $f = $r | Get-NetFirewallApplicationFilter
+    if ($f -and ([string]$f.Program -eq $exe -or [string]$f.Program -like '*photobooth4u*.exe')) { $res.blocks++ }
+  }
+} catch { }
+$mine = @(Get-NetFirewallRule -DisplayName 'photobooth4u*')
+foreach ($n in @('photobooth4u hotspot guests', 'photobooth4u local booth', 'photobooth4u local booth port')) {
+  $good = $false
+  foreach ($r in @($mine | Where-Object { $_.DisplayName -eq $n })) {
+    if ([string]$r.Enabled -ne 'True' -or [string]$r.Action -ne 'Allow' -or [string]$r.Direction -ne 'Inbound') { continue }
+    if ($n -like '*port') { $good = $true; break }
+    $f = $r | Get-NetFirewallApplicationFilter
+    if ($f -and ([string]$f.Program).ToLower() -eq $exe.ToLower()) { $good = $true; break }
+  }
+  if (-not $good) { $res.missing += $n }
+}
+foreach ($pname in @('Public', 'Private')) {
+  $prof = Get-NetFirewallProfile -Name $pname
+  if ($prof -and ([string]$prof.AllowInboundRules -eq 'False')) { $res.blockAll += $pname }
+}
+try {
+  foreach ($fw in @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName 'FirewallProduct')) {
+    $nm = ([string]$fw.displayName).Trim()
+    if (-not $nm -or $nm -match 'Windows\s+(Defender|Firewall)') { continue }
+    $state = 0
+    try { $state = [uint32]$fw.productState } catch { }
+    if (($state -band 0xF000) -eq 0x1000 -and -not ($res.thirdPartyFirewalls -contains $nm)) { $res.thirdPartyFirewalls += $nm }
+  }
+} catch { }
+($res | ConvertTo-Json -Compress)
+`;
+
+// Firewall fix, with admin rights (Windows, one "Yes"): removes any auto-created Inbound Block rules (which override Allow on
+// Public/Hotspot profiles), adds profile=any Allow rules for ports 47777-47797 + 192.168.137.0/24, disables "Block all
+// incoming connections" (AllowInboundRules=False) if enabled on Public/Private, and reports any active 3rd-party firewall
+// (McAfee, Avast, ESET, etc.). The app runs it by itself (see ensureFirewall), only when the check above finds a problem.
 const FIX_FIREWALL_PS = String.raw`$ErrorActionPreference = 'Stop'
 $out = '@OUT@'
 $exe = '@EXE@'
@@ -570,7 +633,8 @@ export function hotspotUp() {
 }
 
 // ---------- what main.mjs uses ----------
-export function initHotspot({ get, save, logger, dir, onChange, skipAuto, isOffline, getTraffic }) {
+export function initHotspot({ get, save, logger, dir, onChange, skipAuto, isOffline, getTraffic, version }) {
+  if (version) fwVersion = String(version);
   if (logger) log = logger;
   if (typeof onChange === 'function') notify = onChange;
   if (typeof isOffline === 'function') offlineCheck = isOffline;
@@ -582,6 +646,7 @@ export function initHotspot({ get, save, logger, dir, onChange, skipAuto, isOffl
   if (typeof c.autoRecycle !== 'boolean') c.autoRecycle = true;   // smart crowd slot recycling ON by default
   c.on = false;   // it was switched off when the app last closed
 
+  if (dropLegacyLock(c)) log('an old booth Wi-Fi lock was removed - the switch can always be tried again');   // before counting a new crash
   // Crash guard: the marker is still there, so the laptop (or the app) went down during the last start.
   let crashed = false;
   if (IS_WIN && dir) {
@@ -589,36 +654,24 @@ export function initHotspot({ get, save, logger, dir, onChange, skipAuto, isOffl
     if (existsSync(markFile)) {
       crashed = true;
       clearMark();
-      c.crashes = (c.crashes || 0) + 1;
-      c.auto = false;   // never start by itself again after that
-      c.autoRecycle = false;   // never auto-cycle a Wi-Fi driver that crashed
+      noteStartCrash(c);
       log('the last hotspot start never finished (crash?) - count ' + c.crashes + ', auto-start & auto-clear switched off');
     }
   }
   save();
 
   if (IS_WIN) {
-    probeWifi().then(({ wifi, sig, hwMaxClients, regMaxClients }) => {
+    probeWifi().then(({ wifi, hwMaxClients, regMaxClients }) => {
       if (hwMaxClients > 0) st.hwMaxClients = hwMaxClients;
       if (regMaxClients > 0) {
         st.regMaxClients = regMaxClients;
         if (st.maxClients < regMaxClients) st.maxClients = regMaxClients;
       }
-      // A different driver (updated, or another card) gets a fresh chance.
-      if (c.unsafe && sig && c.unsafeSig && sig !== c.unsafeSig) {
-        c.unsafe = false; c.unsafeSig = ''; c.crashes = 0; save();
-        log('Wi-Fi driver changed - hotspot crash lock cleared');
-      }
-      if (!c.unsafe && (c.crashes || 0) >= 2) { c.unsafe = true; c.unsafeSig = sig; save(); }
       if (!wifi) {
-        st.driverUnsupported = true;
-        st.error = 'This laptop has no Wi-Fi adapter, so it can\u2019t make the booth Wi-Fi. Connect it to a pocket Wi-Fi router instead.';
-      } else if (c.unsafe) {
-        st.driverUnsupported = true;
-        st.error = CRASH_LOCK;
-        log('hotspot locked: this laptop went down twice while starting it');
+        st.noAdapter = true;   // looked at again each time the switch is tapped; never greys it out
+        st.error = NO_ADAPTER;
       } else if (crashed) {
-        st.error = CRASH_WARN;
+        st.error = crashMessage(c.crashes);
       } else if (c.auto && !skipAuto) {
         // Option 1: start once at launch, then stay idle until a photo session wakes it.
         hotspotStart().catch(() => {});
@@ -650,7 +703,7 @@ export function hotspotInfo() {
     on: up, wanted: !!c.on, busy: st.busy, recycling: !!st.recycling, error: st.error, needsSetup: st.needsSetup,
     clients: up ? (st.clients || 0) : 0, maxClients, hwMaxClients, regMaxClients, effectiveMaxClients,
     targetMaxClients: TARGET_MAX_CLIENTS,
-    canBoostLimit: IS_WIN && !st.driverUnsupported && maxClients < TARGET_MAX_CLIENTS && regMaxClients < TARGET_MAX_CLIENTS,
+    canBoostLimit: IS_WIN && !st.noAdapter && maxClients < TARGET_MAX_CLIENTS && regMaxClients < TARGET_MAX_CLIENTS,
     autoRecycle: c.autoRecycle !== false,
     lastRecycleAt: st.lastRecycleAt || 0,
     recycleCount: st.recycleCount || 0,
@@ -659,7 +712,9 @@ export function hotspotInfo() {
     venueWifi: up ? (st.venueWifi || '') : '',
     // Windows applies the name and password itself, so the operator can choose them. On a Mac, Internet Sharing keeps
     // its own name and password (System Settings → Sharing → Wi-Fi Options), so the app doesn't know the real ones.
-    canCustom: IS_WIN, external: IS_MAC, driverUnsupported: !!st.driverUnsupported
+    canCustom: IS_WIN, external: IS_MAC,
+    driverUnsupported: false,   // kept for older booth pages: the switch is never greyed out any more
+    firewall: { state: st.fw.state, message: st.fw.message || '', warning: st.fw.warning || '' }
   };
 }
 
@@ -698,7 +753,7 @@ function explain(error) {
     return { needsSetup: true, text: (IS_MAC ? 'Mac' : 'Windows') + ' only starts its hotspot when the laptop has a network to share, and this one has none. Press “Set up (one time)” while you are at the booth or at home: the laptop asks for permission once.' };
   }
   if (/WiFiDeviceOff/.test(e)) return { needsSetup: false, text: 'This laptop’s Wi-Fi is switched off. Turn Wi-Fi on (airplane mode off), then try again.' };
-  if (/NotSupported|0x80004002|No such interface/i.test(e)) return { needsSetup: false, text: 'This laptop’s Wi-Fi adapter can’t host a hotspot. Use a pocket Wi-Fi router, or a phone hotspot.' };
+  if (/NotSupported|0x80004002|No such interface/i.test(e)) return { needsSetup: false, text: 'This laptop’s Wi-Fi adapter says it can’t host a hotspot. Tap the switch to try again, or use a pocket Wi-Fi router or a phone hotspot.' };
   if (/OperationInProgress/.test(e)) return { needsSetup: false, text: 'The laptop is still busy with the hotspot. Wait a few seconds and try again.' };
   return { needsSetup: false, text: 'Couldn’t start the hotspot (' + e.slice(0, 120) + '). Use a pocket Wi-Fi router or a phone hotspot instead.' };
 }
@@ -706,11 +761,10 @@ function explain(error) {
 export async function hotspotStart() {
   if (!IS_WIN && !IS_MAC) return hotspotInfo();
   if (st.busy) return hotspotInfo();
-  // Option 4: bail immediately if this laptop can't host - no PowerShell spawn.
-  if (IS_WIN && st.driverUnsupported) return hotspotInfo();
   const c = cfgStore.get();
   st.busy = true; st.error = ''; st.needsSetup = false;
   c.on = true; cfgStore.save();
+  if (IS_WIN) ping();   // the page shows "Working on it" (and the firewall step) straight away
 
   if (IS_MAC) {
     try {
@@ -746,6 +800,17 @@ export async function hotspotStart() {
   }
 
   try {
+    if (st.noAdapter) {
+      // Wi-Fi may have been switched on, or an adapter plugged in, since the app opened: look again before giving up.
+      hwCache = null;
+      let p = null;
+      try { p = await probeWifi(); } catch { p = null; }
+      if (p && p.wifi) st.noAdapter = false;
+      else { st.error = NO_ADAPTER; c.on = false; cfgStore.save(); return hotspotInfo(); }
+    }
+    // The firewall first, so guests' phones can really open their photos: nothing happens when it is fine,
+    // one "Yes" the first time. A "No" never stops the booth Wi-Fi from starting; the page says what is missing.
+    await ensureFirewall({ reason: 'booth-wifi' }).catch(() => { });
     markStart();
     const preferOffline = !!(typeof offlineCheck === 'function' && offlineCheck());
     const r = await tether('start', c.ssid, c.pass, 70000, preferOffline);
@@ -763,13 +828,9 @@ export async function hotspotStart() {
       st.error = x.text; st.needsSetup = x.needsSetup; st.fails++;
       c.on = false; cfgStore.save();
       log('start failed: ' + r.error);
-      // Option 4: only "this card can't host" locks the toggle. Other failures (Wi-Fi switched off, set-up needed,
-      // a time-out) leave it usable, so the operator can fix the cause and try again; after two of them the app
-      // stops trying by itself (see hotspotWake and keepAlive).
-      if (/NotSupported|0x80004002|No such interface/i.test(String(r.error || ''))) {
-        st.driverUnsupported = true;
-        log('this Wi-Fi card can\u2019t host - hotspot switched off for this run');
-      }
+      // Nothing is locked: whatever went wrong, the operator can fix the cause and tap the switch to try again.
+      // After two failures the app stops trying by itself (see hotspotWake and keepAlive).
+      if (/NotSupported|0x80004002|No such interface/i.test(String(r.error || ''))) log('this Wi-Fi card says it can\u2019t host - the switch stays usable so it can be tried again');
     }
   } finally { clearMark(); st.busy = false; ping(); }
   return hotspotInfo();
@@ -822,7 +883,7 @@ function resumeNow() {
   if (st.busy) { resumeTimer = setTimeout(resumeNow, 2000); return; }   // still stopping from before the sleep
   resumePending = false;
   const c = cfgStore.get();
-  if (c.on || st.driverUnsupported) return;   // the operator already switched it on, or it is locked
+  if (c.on || st.noAdapter) return;   // the operator already switched it on, or there is no Wi-Fi adapter
   log('laptop woke up - starting the hotspot again');
   hotspotStart().catch(() => {});
 }
@@ -874,7 +935,7 @@ function keepAlive() {
       if (!up) { st.clients = 0; st.venueWifi = ''; st.recycleBlockedByStation = false; st.activeDownloads = 0; }
       ping();
     }
-    if (!c.on || st.busy || st.driverUnsupported || st.fails >= 2) return;
+    if (!c.on || st.busy || st.noAdapter || st.fails >= 2) return;
     if (up) {
       const effectiveCap = computeEffectiveCap(st.maxClients, st.hwMaxClients);
       const nearCap = st.clients >= Math.max(1, effectiveCap - 1);
@@ -902,7 +963,7 @@ function keepAlive() {
           const decision = evaluateAutoRecycle({
             enabled: c.autoRecycle !== false,
             paused: !!st.autoRecyclePaused,
-            hadCrash: (c.crashes || 0) > 0 || !!c.unsafe,
+            hadCrash: (c.crashes || 0) > 0,
             clients: nextClients,
             maxClients: nextMax,
             hwMaxClients: st.hwMaxClients,
@@ -959,7 +1020,7 @@ export function hotspotSetAutoRecycle(on) {
 // pocket phones while keeping the same SSID, password, IP (192.168.137.1), and Join QR code.
 export async function hotspotRecycle({ auto = false } = {}) {
   if (!IS_WIN) return { ok: false, error: 'Clearing idle phones is only supported on Windows.', info: hotspotInfo() };
-  if (st.driverUnsupported) return { ok: false, error: st.error || 'Wi-Fi adapter does not support hotspot.', info: hotspotInfo() };
+  if (st.noAdapter) return { ok: false, error: st.error || NO_ADAPTER, info: hotspotInfo() };
   if (st.busy) return { ok: false, error: 'The Wi-Fi is busy. Try again in a moment.', info: hotspotInfo() };
   const c = cfgStore.get();
   if (!hotspotUp()) return { ok: false, error: 'The booth Wi-Fi is not running.', info: hotspotInfo() };
@@ -1037,7 +1098,7 @@ export async function hotspotRecycle({ auto = false } = {}) {
 // One-time elevated Windows boost: raises icssvc\Settings\WifiMaxPeers from 8 to 20 and restarts icssvc (no reboot needed).
 export async function hotspotRaiseLimit(target = TARGET_MAX_CLIENTS) {
   if (!IS_WIN) return { ok: false, error: 'Raising the 8-phone limit is only needed on Windows.', info: hotspotInfo() };
-  if (st.driverUnsupported) return { ok: false, error: st.error || 'Wi-Fi adapter does not support hotspot.', info: hotspotInfo() };
+  if (st.noAdapter) return { ok: false, error: st.error || NO_ADAPTER, info: hotspotInfo() };
   if (st.busy) return { ok: false, error: 'The Wi-Fi is busy. Try again in a moment.', info: hotspotInfo() };
   const maxVal = Math.max(8, Math.min(32, Math.floor(Number(target) || TARGET_MAX_CLIENTS)));
   const c = cfgStore.get();
@@ -1107,7 +1168,7 @@ export async function hotspotRaiseLimit(target = TARGET_MAX_CLIENTS) {
 // One-time set-up with admin rights (a single permission prompt).
 export async function hotspotSetup() {
   if (!IS_WIN && !IS_MAC) return { ok: false, error: 'Not supported.' };
-  if (IS_WIN && st.driverUnsupported) return { ok: false, error: st.error || 'Wi-Fi adapter does not support hotspot.' };
+  if (IS_WIN && st.noAdapter) return { ok: false, error: st.error || NO_ADAPTER };
   if (st.busy) return { ok: false, error: 'Busy.' };
   st.busy = true; st.error = '';
 
@@ -1210,11 +1271,100 @@ export function formatFirewallFixResult(raw) {
   };
 }
 
-// On-demand elevated Windows Firewall repair for Booth Wi-Fi / Offline Print Station (Public & Private profiles).
-export async function hotspotFixFirewall() {
-  if (!IS_WIN) return { ok: false, error: 'Firewall repair is only needed on Windows.' };
-  if (st.busy) return { ok: false, error: 'Busy. Try again in a moment.' };
-  st.busy = true;
+// ---------- Windows Firewall: the app checks and repairs it itself ----------
+// The installer already adds the rules, but Windows can still block guests' phones afterwards (its first-run prompt
+// answered No, a profile set to "Block all incoming", rules that point at an older copy of the app). So the first time
+// a version runs on a laptop, and before the booth Wi-Fi is switched on, the app looks (no admin needed) and only asks
+// Windows for permission (one "Yes") when something is wrong. A "No" is asked again next time; it never blocks anything.
+const FW_RECHECK_MS = 30 * 60 * 1000;   // a good result is trusted for 30 minutes when the booth Wi-Fi restarts
+const FW_START_UP_TRIES = 3;            // at start-up the app asks at most this many times for one version on one laptop
+let fwVersion = '';
+let fwRun = null;
+export const firewallKey = (version, exe) => String(version || '') + '|' + String(exe || '').toLowerCase();
+export const firewallNeedsFix = (p) => !!p && ((p.blocks || 0) > 0 || (p.missing || []).length > 0 || (p.blockAll || []).length > 0);
+// Switching the booth Wi-Fi on may always ask. At start-up the app gives up asking after a few "No"s for the same version.
+export function firewallMayPrompt(c, key, reason) {
+  if (reason !== 'start-up') return true;
+  return !((c.fwTries || 0) >= FW_START_UP_TRIES && c.fwTriesKey === key);
+}
+// A laptop that passed the check (or was repaired) for this version is trusted for a week, so the booth Wi-Fi starts at once.
+const FW_TRUST_MS = 7 * 24 * 3600 * 1000;
+export const firewallTrusted = (c, key, now = Date.now()) => c.fwKey === key && (now - (c.fwAt || 0)) < FW_TRUST_MS;
+export function trustFirewall(c, key, now = Date.now()) { c.fwKey = key; c.fwAt = now; c.fwTries = 0; }
+// Counts one unanswered / failed repair; the count starts again for a new version or another copy of the app.
+export function noteFirewallTry(c, key) {
+  const same = c.fwTriesKey === key;
+  c.fwTriesKey = key;
+  c.fwTries = (same ? (c.fwTries || 0) : 0) + 1;
+  return c.fwTries;
+}
+function setFw(state, message, warning) {
+  st.fw = { state, message: message || '', warning: warning || '' };
+  ping();
+}
+export async function firewallProbe() {
+  if (!IS_WIN) return null;
+  const q = (s) => String(s).replace(/'/g, "''");
+  const enc = Buffer.from(FW_PROBE_PS.replace('@EXE@', () => q(process.execPath)), 'utf16le').toString('base64');
+  // Asks Windows only for Block rules and our own rules (a few seconds). Looking at every rule's program takes ~30 s.
+  const r = await runPs([...PS, '-EncodedCommand', enc], 45000);
+  const j = lastJson(r.out);
+  if (!j || typeof j !== 'object') return null;   // the check itself could not run: do not guess, do not ask
+  return { blocks: Number(j.blocks) || 0, missing: toStringList(j.missing), blockAll: toStringList(j.blockAll), thirdPartyFirewalls: toStringList(j.thirdPartyFirewalls) };
+}
+function probeWarning(p) {
+  return p && p.thirdPartyFirewalls && p.thirdPartyFirewalls.length
+    ? 'Another firewall is active (' + p.thirdPartyFirewalls.join(', ') + '). If guests’ phones still can’t open their photos, pause it or allow photobooth4u / port 47777.'
+    : '';
+}
+async function runEnsureFirewall(reason) {
+  const c = cfgStore.get();
+  const key = firewallKey(fwVersion, process.execPath);
+  if (st.fw.state === 'ok' && Date.now() - (st.fwCheckedAt || 0) < FW_RECHECK_MS) return st.fw;
+  if (firewallTrusted(c, key)) { st.fwCheckedAt = Date.now(); st.fw = { state: 'ok', message: '', warning: '' }; return st.fw; }   // passed on this laptop already
+  const probe = await firewallProbe();
+  if (!probe) { log('firewall check could not run - leaving the firewall as it is'); return st.fw; }
+  if (!firewallNeedsFix(probe)) {
+    trustFirewall(c, key); cfgStore.save();
+    st.fwCheckedAt = Date.now();
+    setFw('ok', '', probeWarning(probe));
+    return st.fw;
+  }
+  log('firewall needs a fix (blocks=' + probe.blocks + ', missing=' + probe.missing.length + ', blockAll=' + probe.blockAll.join(',') + ') - reason: ' + reason);
+  if (!firewallMayPrompt(c, key, reason)) {
+    setFw('declined', 'Windows Firewall isn’t set up for guests’ phones yet. It asks again when you turn the booth Wi-Fi on.', '');
+    return st.fw;
+  }
+  setFw('fixing', 'Setting up Windows Firewall so guests’ phones can open their photos… click Yes if Windows asks.', '');
+  const r = await fixFirewallElevated();
+  if (r.ok) {
+    trustFirewall(c, key); cfgStore.save();
+    st.fwCheckedAt = Date.now();
+    setFw('ok', String(r.message || '').replace(/\s*⚠.*$/, ''), r.warning || probeWarning(probe));
+  } else {
+    noteFirewallTry(c, key); cfgStore.save();
+    setFw(r.declined ? 'declined' : 'failed',
+      r.declined
+        ? 'Windows Firewall wasn’t set up because Yes wasn’t chosen, so guests’ phones may not open their photos. The app asks again each time you turn the booth Wi-Fi on.'
+        : 'Couldn’t set up Windows Firewall (' + String(r.error || 'unknown').replace(/^Firewall update (failed|didn.t finish)\.?:?\s*/i, '').slice(0, 100) + '). The app tries again each time you turn the booth Wi-Fi on.',
+      '');
+  }
+  return st.fw;
+}
+// Checks the firewall and fixes it when needed. reason: 'start-up' (the app opened) or 'booth-wifi' (switching it on).
+// Several callers at the same time share one run.
+export function ensureFirewall({ reason = 'booth-wifi' } = {}) {
+  if (!IS_WIN) return Promise.resolve(st.fw);
+  if (!fwRun) {
+    fwRun = runEnsureFirewall(reason)
+      .catch((e) => { log('firewall check failed: ' + String(e && e.message || e)); return st.fw; })
+      .finally(() => { fwRun = null; });
+  }
+  return fwRun;
+}
+
+// The elevated repair (one Windows "Yes"). Never touches st.busy: callers decide that.
+async function fixFirewallElevated() {
   let dir = '';
   try {
     dir = mkdtempSync(join(tmpdir(), 'pb4u-fw-'));
@@ -1228,7 +1378,7 @@ export async function hotspotFixFirewall() {
     try { res = JSON.parse(readFileSync(outFile, 'utf8').replace(/^\uFEFF/, '')); } catch { /* not written */ }
     if (!res) {
       const declined = /canceled by the user|cancelled/i.test(r.err || '');
-      return { ok: false, error: declined ? 'Cancelled. Click Fix Firewall again and choose Yes when Windows asks.' : 'Firewall update didn’t finish.' };
+      return { ok: false, declined, error: declined ? 'Cancelled.' : 'Firewall update didn’t finish.' };
     }
     if (!res.ok) return { ok: false, error: 'Firewall update failed: ' + String(res.error || '').slice(0, 140) };
     const formatted = formatFirewallFixResult(res);
@@ -1241,7 +1391,24 @@ export async function hotspotFixFirewall() {
   } catch (e) {
     return { ok: false, error: 'Firewall update failed: ' + String(e && e.message || e).slice(0, 140) };
   } finally {
-    st.busy = false;
     if (dir) { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } }
   }
+}
+
+// The Print Station screen still has its own "Fix Firewall" button; it runs the same repair.
+export async function hotspotFixFirewall() {
+  if (!IS_WIN) return { ok: false, error: 'Firewall repair is only needed on Windows.' };
+  if (st.busy) return { ok: false, error: 'Busy. Try again in a moment.' };
+  st.busy = true;
+  try {
+    const r = await fixFirewallElevated();
+    if (r.ok) {
+      const c = cfgStore.get();
+      trustFirewall(c, firewallKey(fwVersion, process.execPath)); cfgStore.save();
+      st.fwCheckedAt = Date.now();
+      setFw('ok', String(r.message || '').replace(/\s*⚠.*$/, ''), r.warning || '');
+      return r;
+    }
+    return r.declined ? { ok: false, error: 'Cancelled. Click Fix Firewall again and choose Yes when Windows asks.' } : r;
+  } finally { st.busy = false; }
 }

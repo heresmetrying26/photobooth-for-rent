@@ -29,7 +29,7 @@ import { makeDnpJobBuilder } from './lib/dnpusb.mjs';
 import { makeEscprJobBuilder } from './lib/escprusb.mjs';
 import * as SPIN from './lib/spin.mjs';
 import { detectWifi } from './lib/wifi.mjs';
-import { initHotspot, hotspotInfo, hotspotStart, hotspotStop, hotspotStopOnQuit, hotspotSetAuto, hotspotSetAutoRecycle, hotspotRecycle, hotspotRaiseLimit, hotspotSetup, hotspotFixFirewall, hotspotSetCreds, hotspotWake, hotspotTouch, hotspotSuspend, hotspotResume } from './lib/hotspot.mjs';
+import { initHotspot, hotspotInfo, hotspotStart, hotspotStop, hotspotStopOnQuit, hotspotSetAuto, hotspotSetAutoRecycle, hotspotRecycle, hotspotRaiseLimit, hotspotSetup, hotspotFixFirewall, hotspotSetCreds, hotspotWake, hotspotTouch, hotspotSuspend, hotspotResume, ensureFirewall } from './lib/hotspot.mjs';
 import { freeCamera, guardCamera, stopGuardCamera } from './lib/camfree.mjs';
 import { scanUsb } from './lib/usbscan.mjs';
 import { stopUsbEnum } from './lib/usb-enum.mjs';
@@ -1247,6 +1247,7 @@ app.whenReady().then(async () => {
   initHotspot({
     get: () => (settings.hotspot = settings.hotspot || {}), save: saveSettings, logger: (m) => console.log('[hotspot] ' + m),
     dir: app.getPath('userData'),   // where the "hotspot is starting" crash marker lives
+    version: VERSION,               // the firewall check is done once per app version on each laptop
     skipAuto: isOnlineMode(),
     isOffline: () => !isOnlineMode(),
     getTraffic: getHotspotTrafficState,
@@ -1263,6 +1264,10 @@ app.whenReady().then(async () => {
   wireIpc();
   await refreshRecord();
   createWindow();
+  // First start of a new install or update on this laptop: make sure Windows isn't blocking guests' phones (it only asks
+  // for a "Yes" when something is wrong). The booth Wi-Fi switch checks again before it starts. Online-only booths have no
+  // guest phones on the laptop, so they are left alone until the booth Wi-Fi is used.
+  if (!isOnlineMode()) ensureFirewall({ reason: 'start-up' }).catch(() => { });
   blocker = powerSaveBlocker.start('prevent-display-sleep');
   // Renew / pick up Admin changes in the background, and keep the clock check fresh.
   checkinNow(true).catch(() => { });                      // every start-up, when online

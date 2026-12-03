@@ -345,7 +345,7 @@ await check('Firewall repair result formatter handles block rules, Public/Privat
   assert.match(locked.warning, /ESET Firewall, Avast/);
 });
 
-await check('Desktop main.mjs, preload.cjs, and built protected/booth.html wire boost, recycle, auto-recycle & Step 6 Fix Firewall cleanly', async () => {
+await check('Desktop main.mjs, preload.cjs, and built protected/booth.html wire boost, recycle, auto-recycle & the automatic firewall status line cleanly', async () => {
   assert.match(mainSrc, /getHotspotTrafficState/);
   assert.match(mainSrc, /ipcMain\.handle\('pb4u:hotspotRaiseLimit'/);
   assert.match(mainSrc, /ipcMain\.handle\('pb4u:hotspotRecycle'/);
@@ -360,12 +360,13 @@ await check('Desktop main.mjs, preload.cjs, and built protected/booth.html wire 
   assert.match(boothHtml, /id="deskHotspotBoost"/);
   assert.match(boothHtml, /id="deskHotspotRecycle"/);
   assert.match(boothHtml, /id="deskHotspotAutoRecycle"/);
-  assert.match(boothHtml, /id="deskHotspotFw"/);
-  assert.match(boothHtml, /id="deskHotspotFwHint"/);
+  assert.doesNotMatch(boothHtml, /id="deskHotspotFw"/, 'the Setup > Share "Fix Firewall" button is gone: the app fixes the firewall by itself');
+  assert.match(boothHtml, /id="deskHotspotFwHint"/, 'the status line for the automatic firewall setup stays');
   assert.match(boothHtml, /api\.hotspotRaiseLimit\(20\)/);
   assert.match(boothHtml, /api\.hotspotRecycle\(\)/);
   assert.match(boothHtml, /api\.hotspotAutoRecycle\(/);
-  assert.match(boothHtml, /api\.hotspotFixFirewall\(\)/);
+  assert.doesNotMatch(boothHtml, /api\.hotspotFixFirewall\(\)/, 'Setup > Share no longer asks for the repair by button');
+  assert.match(boothHtml, /function renderFirewall\(i\)/);
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

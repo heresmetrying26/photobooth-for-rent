@@ -27530,7 +27530,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <ul>
                 <li><b>&ldquo;No internet connection&rdquo; prompt:</b> Tap <b>Stay connected</b> / <b>Keep trying Wi-Fi</b> &mdash; the phone is talking directly to the booth, so no internet is needed.</li>
                 <li><b>Mobile data taking over:</b> Turn <b>Mobile Data OFF</b> briefly (or <b>Airplane Mode ON &rarr; Wi-Fi ON</b>) so the phone opens the booth&rsquo;s local QR instead of cellular data.</li>
-                <li><b>Windows Firewall / Antivirus blocking phones:</b> Click <b>Fix Firewall</b> below (choose <b>Yes</b> when Windows asks). If you run a 3rd-party antivirus (McAfee, Avast, ESET, Norton, Kaspersky), temporarily pause its firewall or allow <b>photobooth4u</b> / port <b>47777</b>.</li>
+                <li><b>Windows Firewall / Antivirus blocking phones:</b> The laptop app sets up Windows Firewall by itself the first time it opens after an install or update, and again each time you turn the booth Wi-Fi on. Choose <b>Yes</b> if Windows asks. If you run a 3rd-party antivirus (McAfee, Avast, ESET, Norton, Kaspersky), temporarily pause its firewall or allow <b>photobooth4u</b> / port <b>47777</b>.</li>
                 <li><b>Big crowds (8&ndash;20 phones) / weak venue Wi-Fi:</b> Click <b>Allow up to 20 phones</b> once to raise Windows&rsquo; 8-phone limit, keep <b>Auto-clear idle phones when full</b> ON so guests who finished downloading free up slots, and disconnect from weak venue Wi-Fi (or use a pocket router for 20+ phones all at once).</li>
               </ul>
               <p class="tb-g-foot"><a href="https://photobooth4u.netlify.app/how-to-offline-qr/" target="_blank" rel="noopener">Open full visual Offline QR &amp; Booth Wi-Fi guide ↗</a></p>
@@ -27550,7 +27550,6 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <div class="desk-row" id="deskHotspotCrowdRow" style="display:none; gap:8px; flex-wrap:wrap; margin-top:8px;">
                 <button type="button" class="action-btn" id="deskHotspotBoost" style="display:none; width:auto; margin:0;">Allow up to 20 phones (1-time)</button>
                 <button type="button" class="action-btn" id="deskHotspotRecycle" style="display:none; width:auto; margin:0;">Clear idle phones</button>
-                <button type="button" class="action-btn" id="deskHotspotFw" style="display:none; width:auto; margin:0;" title="Allow guest phones through Windows Firewall on Booth Wi-Fi / Public networks">Fix Firewall</button>
               </div>
               <p class="panel-hint" id="deskHotspotFwHint" style="display:none; margin:6px 0 0;"></p>
               <div id="deskHotspotCreds" style="display:none; margin-top:10px;">
@@ -110618,7 +110617,17 @@ function fxWavUrl(kind) {
           var autoRecRow = document.getElementById('deskHotspotAutoRecycleRow'), autoRec = document.getElementById('deskHotspotAutoRecycle');
           var hint = document.getElementById('deskHotspotHint'), setupRow = document.getElementById('deskHotspotSetupRow'), setupBtn = document.getElementById('deskHotspotSetup');
           var crowdRow = document.getElementById('deskHotspotCrowdRow'), boostBtn = document.getElementById('deskHotspotBoost'), recycleBtn = document.getElementById('deskHotspotRecycle');
-          var fwBtn = document.getElementById('deskHotspotFw'), fwHint = document.getElementById('deskHotspotFwHint');
+          var fwHint = document.getElementById('deskHotspotFwHint');
+          // Windows Firewall is set up by the app itself (first start of a version, and before the booth Wi-Fi starts).
+          // This line only says what it is doing, or what it could not do: there is no button to press.
+          function renderFirewall(i) {
+            if (!fwHint) return;
+            var f = i && i.firewall;
+            if (!f || (!f.message && !f.warning)) { fwHint.style.display = 'none'; fwHint.textContent = ''; return; }
+            fwHint.style.display = '';
+            fwHint.className = (f.state === 'declined' || f.state === 'failed' || f.warning) ? 'panel-hint bad' : 'panel-hint';
+            fwHint.textContent = (f.message || '') + (f.message && f.warning ? ' ⚠ ' : '') + (f.warning || '');
+          }
           // Name and password the operator chooses (Windows). A Mac keeps its own in System Settings → Sharing.
           var creds = api.hotspotCreds ? hotspotCredsUI({
             save: function (n, p) { return api.hotspotCreds(n, p); },
@@ -110630,9 +110639,9 @@ function fxWavUrl(kind) {
             hs = i;
             i.locked = !!(i.on && !i.external);   // the app knows the real name and password
             box.style.display = '';
+            renderFirewall(i);
             var isWinHs = !i.external && !!i.canCustom;
-            var showFw = !!(isWinHs && api.hotspotFixFirewall);
-            if (i.driverUnsupported) {
+            if (i.driverUnsupported) {   // only an older laptop app says this: the current one never greys the switch out
               on.checked = false;
               on.disabled = true;
               auto.disabled = true;
@@ -110640,12 +110649,7 @@ function fxWavUrl(kind) {
               if (autoRecRow) autoRecRow.style.display = 'none';
               if (boostBtn) boostBtn.style.display = 'none';
               if (recycleBtn) recycleBtn.style.display = 'none';
-              if (fwBtn) {
-                fwBtn.style.display = showFw ? '' : 'none';
-                fwBtn.disabled = !!i.busy;
-                if (!fwBtn.dataset.working) fwBtn.textContent = 'Fix Firewall';
-              }
-              if (crowdRow) crowdRow.style.display = showFw ? 'flex' : 'none';
+              if (crowdRow) crowdRow.style.display = 'none';
               hint.className = 'panel-hint bad';
               hint.textContent = i.error || 'This laptop\u2019s Wi-Fi adapter can\u2019t host a hotspot. Connect the laptop to a pocket Wi-Fi router or a phone hotspot instead.';
               return;
@@ -110667,7 +110671,7 @@ function fxWavUrl(kind) {
             var showBoost = !!(isWinHs && api.hotspotRaiseLimit && i.canBoostLimit);
             var showRecycle = !!(isWinHs && api.hotspotRecycle && i.on && curC > 0);
             if (crowdRow) {
-              crowdRow.style.display = (showBoost || showRecycle || showFw) ? 'flex' : 'none';
+              crowdRow.style.display = (showBoost || showRecycle) ? 'flex' : 'none';
               if (boostBtn) {
                 boostBtn.style.display = showBoost ? '' : 'none';
                 boostBtn.disabled = !!i.busy;
@@ -110677,11 +110681,6 @@ function fxWavUrl(kind) {
                 recycleBtn.style.display = showRecycle ? '' : 'none';
                 recycleBtn.disabled = !!i.busy;
                 if (!recycleBtn.dataset.working) recycleBtn.textContent = 'Clear idle phones (' + curC + ')';
-              }
-              if (fwBtn) {
-                fwBtn.style.display = showFw ? '' : 'none';
-                fwBtn.disabled = !!i.busy;
-                if (!fwBtn.dataset.working) fwBtn.textContent = 'Fix Firewall';
               }
             }
             if (creds) creds.render(i);
@@ -110778,52 +110777,6 @@ function fxWavUrl(kind) {
               }).catch(function () {
                 delete recycleBtn.dataset.working;
                 recycleBtn.disabled = false;
-                refresh();
-              });
-            });
-          }
-          if (fwBtn && api.hotspotFixFirewall) {
-            fwBtn.addEventListener('click', function () {
-              fwBtn.disabled = true;
-              fwBtn.dataset.working = '1';
-              fwBtn.textContent = 'Fixing Firewall\u2026';
-              if (fwHint) {
-                fwHint.style.display = '';
-                fwHint.className = 'panel-hint';
-                fwHint.textContent = 'Updating Windows Firewall for Booth Wi-Fi (choose Yes when Windows asks)\u2026';
-              }
-              api.hotspotFixFirewall().then(function (r) {
-                delete fwBtn.dataset.working;
-                fwBtn.disabled = false;
-                fwBtn.textContent = 'Fix Firewall';
-                if (r && r.info) render(r.info);
-                else refresh();
-                if (r && r.ok) {
-                  var msg = r.message || ('Windows Firewall updated \u2713' + (r.removedBlocks ? (' (cleared ' + r.removedBlocks + ' block rule' + (r.removedBlocks === 1 ? '' : 's') + ')') : '') + '.');
-                  if (fwHint) {
-                    fwHint.style.display = '';
-                    fwHint.className = r.warning ? 'panel-hint bad' : 'panel-hint';
-                    fwHint.textContent = r.warning ? msg : (msg + ' Have guests reload their photo QR.');
-                  }
-                  showToast(msg, r.warning ? 9000 : 5000);
-                } else {
-                  var err = (r && r.error) || 'Could not update Windows Firewall.';
-                  if (fwHint) {
-                    fwHint.style.display = '';
-                    fwHint.className = 'panel-hint bad';
-                    fwHint.textContent = err;
-                  }
-                  showToast(err, 6000);
-                }
-              }).catch(function () {
-                delete fwBtn.dataset.working;
-                fwBtn.disabled = false;
-                fwBtn.textContent = 'Fix Firewall';
-                if (fwHint) {
-                  fwHint.style.display = '';
-                  fwHint.className = 'panel-hint bad';
-                  fwHint.textContent = 'Could not update Windows Firewall.';
-                }
                 refresh();
               });
             });

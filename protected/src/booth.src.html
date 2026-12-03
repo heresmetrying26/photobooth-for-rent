@@ -26461,6 +26461,7 @@
                   <label for="liveAssistSel" style="font-size:12px; font-weight:700; color:var(--ink);">Live view ISO</label>
                   <select id="liveAssistSel"
                     style="padding:5px 8px; font-size:12.5px; border-radius:6px; border:1px solid var(--line);">
+                    <option value="auto">Auto (default — brightens when dark)</option>
                     <option value="0">Off (the camera’s own brightness)</option>
                     <option value="200">200</option>
                     <option value="400">400</option>
@@ -26473,9 +26474,10 @@
                 </div>
                 <p class="panel-hint" id="liveAssistMsg" aria-live="polite"
                   style="margin:6px 0 0; font-size:11.5px; line-height:1.45;"></p>
-                <p class="panel-hint" style="margin:4px 0 0; font-size:10.5px;">Auto setup looks at the live picture, finds the lowest
-                  ISO that makes it bright, and saves it. You can pick any ISO yourself instead, or Off. If your live picture is
-                  still dark, the app also brightens it on screen (Live view brightness, above).</p>
+                <p class="panel-hint" style="margin:4px 0 0; font-size:10.5px;">On by default (Auto): when a Canon connects and
+                  its live picture looks dark, the booth automatically finds the lowest ISO that makes it bright (already bright
+                  cameras are left untouched). Press Auto setup to re-measure anytime, or pick a fixed ISO or Off. The app also
+                  brightens on screen (Live view brightness, above).</p>
               </div>
             </details>
             <div id="camGuide"
@@ -41878,6 +41880,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             usbCam.lastFrameAt = Date.now();
             usbCam.frameAt = usbCam.lastFrameAt;   // the real time of the last picture (lastFrameAt is held back during the after-photo grace)
             if (wasFirstUsbFrame || usbCam.shotAt) { try { if (typeof liveAutoTick === 'function') liveAutoTick(true); } catch (e) { } }
+            try { if (typeof liveAssistOnFrame === 'function') liveAssistOnFrame(); } catch (e) { }
             if (IS_IOS_APP) { try { usbSyncStageCanvases(); } catch (e) { } }
             if (usbCam.shotAt) { usbLog('live-back', { afterShotMs: usbCam.frameAt - usbCam.shotAt, camera: usbCam.name }); usbCam.shotAt = 0; }
             usbCam.kicked = false;

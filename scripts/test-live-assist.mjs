@@ -84,10 +84,10 @@ await testAsync('Auto setup: a moderately dark picture (400 -> 1600): lowest ISO
   assert.equal(cam.boostIso, 1600); assert.equal(cam.shotIso, 400);
   assert.match(sb.els.liveAssistMsg.textContent, /ISO 1600/); assert.match(sb.els.liveAssistMsg.textContent, /taken at ISO 400/);
 });
-await testAsync('Auto setup: a picture that is already bright raises nothing and saves Off', async () => {
+await testAsync('Auto setup: a picture that is already bright raises nothing and stays in Auto mode (iso 0)', async () => {
   const cam = makeCamera({ shotIso: 400, gm0: 0.5 });
   const sb = await auto(cam);
-  assert.equal(saved(sb).iso, '0'); assert.equal(cam.boosted, false);
+  assert.equal(saved(sb).iso, '0'); assert.equal(saved(sb).mode, 'auto'); assert.equal(cam.boosted, false);
   assert.match(sb.els.liveAssistMsg.textContent, /already looks bright/);
 });
 await testAsync('Auto setup: a very dark picture stops at the Auto setup limit (6400), says it is still dim', async () => {
@@ -137,12 +137,12 @@ await testAsync('Auto setup: stopping halfway with an ISO saved earlier puts tha
   assert.equal(saved(sb).iso, '800');
   assert.equal(JSON.stringify(cam.calls[cam.calls.length - 1]), '{"iso":800}');
 });
-await testAsync('a camera that would not give the photo ISO back: Auto setup switches itself off and warns', async () => {
+await testAsync('a camera that would not give the photo ISO back: Auto setup switches itself off permanently and warns', async () => {
   const cam = makeCamera({ shotIso: 400, gm0: 0.1, faultOnCall: 2 });
   const sb = await auto(cam);
-  assert.equal(saved(sb).iso, '0'); assert.ok(sb.toasts.length >= 1); assert.match(sb.els.liveAssistMsg.textContent, /would not take its photo ISO back/);
+  assert.equal(saved(sb).iso, '0'); assert.equal(saved(sb).mode, 'off'); assert.ok(sb.toasts.length >= 1); assert.match(sb.els.liveAssistMsg.textContent, /would not take its photo ISO back/);
 });
-await testAsync('manual: picking an ISO saves it as "manual" and sets the camera part; Off turns it off', async () => {
+await testAsync('manual: picking an ISO saves it as "manual" and sets the camera part; Off saves "off" and disables Auto', async () => {
   const cam = makeCamera({ shotIso: 400, gm0: 0.2 });
   const sb = makeSandbox(cam);
   try {
@@ -150,7 +150,7 @@ await testAsync('manual: picking an ISO saves it as "manual" and sets the camera
     assert.equal(saved(sb).iso, '3200'); assert.equal(saved(sb).mode, 'manual'); assert.equal(cam.boostIso, 3200);
     assert.match(sb.els.liveAssistMsg.textContent, /ISO 3200/);
     await sb.run('liveAssistManual(0)');
-    assert.equal(saved(sb).iso, '0'); assert.equal(saved(sb).mode, ''); assert.equal(cam.boosted, false);
+    assert.equal(saved(sb).iso, '0'); assert.equal(saved(sb).mode, 'off'); assert.equal(cam.boosted, false);
   } finally { sb.stop(); }
 });
 await testAsync('manual: an ISO at or below the photo ISO is saved but nothing is raised, and the panel says so', async () => {
@@ -159,17 +159,70 @@ await testAsync('manual: an ISO at or below the photo ISO is saved but nothing i
   try { await sb.run('liveAssistManual(400)'); } finally { sb.stop(); }
   assert.equal(cam.boosted, false); assert.match(sb.els.liveAssistMsg.textContent, /nothing is raised/);
 });
-await testAsync('the panel is shown only for a camera that offers it, and is Off by default', async () => {
+await testAsync('the panel is shown only for a camera that offers it, and Auto is ON by default', async () => {
   const cam = makeCamera({ shotIso: 400, gm0: 0.2 });
   const sb = makeSandbox(cam);
   try {
     sb.run('liveAssistRender()');
     assert.equal(sb.els.liveAssistBox.style.display, 'block');
+    assert.equal(sb.run('liveAssistMode()'), 'auto');
+    assert.equal(sb.els.liveAssistSel.value, 'auto');
     assert.equal(sb.run('liveAssistIso()'), 0);
-    assert.match(sb.els.liveAssistMsg.textContent, /^Off/);
+    assert.match(sb.els.liveAssistMsg.textContent, /^Auto \(on\)/);
     sb.run("camGuideProps = { iso: 400 }; liveAssistRender()");   // a camera connection that does not report it (e.g. the Android camera part)
     assert.equal(sb.els.liveAssistBox.style.display, 'none');
   } finally { sb.stop(); }
+});
+await testAsync('Auto default on connect: dark Canon 2000D auto-tunes ISO without clicking anything once live frames arrive', async () => {
+  const cam = makeCamera({ shotIso: 400, gm0: 0.25 });
+  const sb = makeSandbox(cam);
+  try {
+    sb.usbCam.hasFrame = true; sb.usbCam.frameSeq = 5;
+    await sb.run('liveAssistOnFrame()');
+    assert.equal(saved(sb).iso, '1600'); assert.equal(saved(sb).mode, 'auto');
+    assert.equal(cam.boostIso, 1600); assert.equal(cam.shotIso, 400);
+    const nCalls = cam.calls.length;
+    await sb.run('liveAssistOnFrame()');   // already checked for this connection: no-op
+    assert.equal(cam.calls.length, nCalls);
+  } finally { sb.stop(); }
+});
+await testAsync('Auto default on connect: already-bright Canon makes ZERO liveAssist calls and stays at iso 0', async () => {
+  const cam = makeCamera({ shotIso: 400, gm0: 0.55 });
+  const sb = makeSandbox(cam);
+  try {
+    sb.usbCam.hasFrame = true; sb.usbCam.frameSeq = 5;
+    await sb.run('liveAssistOnFrame()');
+    assert.equal(cam.calls.length, 0);
+    assert.equal(saved(sb).iso, '0'); assert.equal(saved(sb).mode, 'auto');
+  } finally { sb.stop(); }
+});
+await testAsync('Auto default on connect: respects explicit Off, manual ISO, Auto ISO, and skips during countdown/shooting', async () => {
+  // Explicit Off
+  const camOff = makeCamera({ shotIso: 400, gm0: 0.15 });
+  const sbOff = makeSandbox(camOff);
+  try {
+    sbOff.store.set('pb_live_iso', '0'); sbOff.store.set('pb_live_iso_mode', 'off');
+    sbOff.usbCam.hasFrame = true; sbOff.usbCam.frameSeq = 5;
+    await sbOff.run('liveAssistOnFrame()');
+    assert.equal(camOff.calls.length, 0);
+  } finally { sbOff.stop(); }
+  // Countdown active
+  const camCd = makeCamera({ shotIso: 400, gm0: 0.15 });
+  const sbCd = makeSandbox(camCd);
+  try {
+    sbCd.countingDown = true;
+    sbCd.usbCam.hasFrame = true; sbCd.usbCam.frameSeq = 5;
+    await sbCd.run('liveAssistOnFrame()');
+    assert.equal(camCd.calls.length, 0);
+  } finally { sbCd.stop(); }
+  // Camera on Auto ISO
+  const camAutoIso = makeCamera({ shotIso: 0, gm0: 0.15 });
+  const sbAutoIso = makeSandbox(camAutoIso);
+  try {
+    sbAutoIso.usbCam.hasFrame = true; sbAutoIso.usbCam.frameSeq = 5;
+    await sbAutoIso.run('liveAssistOnFrame()');
+    assert.equal(camAutoIso.calls.length, 0);
+  } finally { sbAutoIso.stop(); }
 });
 
 // ---- the places the page, the helpers and the camera part meet ----
@@ -179,9 +232,10 @@ await testAsync('the booth page asks for the photo ISO back at "Pose", right aft
   assert.ok(src.indexOf('usbLiveAssistRelease();', i) > i && src.indexOf('usbLiveAssistRelease();', i) - i < 300);
   assert.match(src, /async liveAssist\(o\)[\s\S]{0,700}\/camera\/liveassist/);
 });
-await testAsync('the page only does anything when the operator switched it on (default Off: no extra call at connect or at Pose)', async () => {
+await testAsync('the page hooks liveAssistOnFrame into usbLiveLoop and skips connect/Pose calls when liveAssistIso() is 0', async () => {
   assert.match(src, /const li = typeof liveAssistIso === 'function' \? liveAssistIso\(\) : 0;\s*\n\s*if \(li > 0\)/);
   assert.match(src, /typeof usbCam\.camera\.liveAssist === 'function' && liveAssistIso\(\) > 0\)\) return;/);
+  assert.ok(src.includes('liveAssistOnFrame()'), 'usbLiveLoop triggers quiet auto-check on incoming live frames');
 });
 await testAsync('both helpers (laptop app, Print Helper) pass /camera/liveassist to the camera part, whole numbers 0-12800 only', async () => {
   for (const f of [['desktop', 'lib', 'helper.mjs'], ['tools', 'print-helper', 'print-helper.js']]) {

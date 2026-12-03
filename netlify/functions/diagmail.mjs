@@ -9,6 +9,8 @@ import { safe, sendMail, throttle, recordFail, clientIp } from '../lib/core.mjs'
 const DIAG_TO = process.env.DIAG_MAIL_TO || 'photoboothforyou26@gmail.com';
 const MAX_BODY = 80000;
 const MAX_CRUMBS = 120;
+const MAX_APP_LOG_IN = 12000, MAX_APP_LINES = 60;       // the app's own log (camera.log), newest end only
+const APP_LOG_TEXT_CHARS = 1800, APP_LOG_HTML_CHARS = 5500;
 const PER_IP = 6, PER_IP_WINDOW = 30 * 60000;       // 6 sends / 30 min / address
 const PER_DAY = 40, DAY_MS = 24 * 3600000;          // the Apps Script daily mail quota is shared with licence emails
 
@@ -47,6 +49,23 @@ function cleanData(d) {
   return parts.join(' ');
 }
 
+// The app's own log, one cleaned string per line (the newest MAX_APP_LINES). Anything but text gives no lines.
+function cleanAppLog(v) {
+  if (typeof v !== 'string') return [];
+  return v.slice(-MAX_APP_LOG_IN).split(/\r?\n/).map((l) => clean(l, 240)).filter(Boolean).slice(-MAX_APP_LINES);
+}
+// The newest lines that fit in `budget` characters, oldest first.
+function pickNewest(list, budget) {
+  const out = [];
+  let used = 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (used + list[i].length + 1 > budget) break;
+    out.push(list[i]);
+    used += list[i].length + 1;
+  }
+  return out.reverse();
+}
+
 function stamp(ms) {
   try {
     return new Intl.DateTimeFormat('en-GB', {
@@ -83,21 +102,34 @@ export function buildDiagMail(raw) {
   const label = clean(b.label || '', 40);
   const subject = ('[diag] ' + (label ? label + ' · ' : '') + clean(dev.uaShort || 'device', 60) + (restarted ? ' · RESTARTED' : '')).slice(0, 150);
 
+  // The Windows / Mac app adds the end of its own log (camera.log: why the app closed, camera and printer messages).
+  // Cleaned line by line like the steps (IP addresses and long encoded blobs removed); a tablet or the website has none.
+  const appLines = cleanAppLog(b.appLog);
+
   const headTxt = head.join('\n');
   // sendMail() keeps the first 5000 characters of the plain text and 20000 of the html.
+  const appText = appLines.length ? pickNewest(appLines, APP_LOG_TEXT_CHARS) : [];
+  const appTxtSection = appText.length ? '\n\n--- app log, newest ' + appText.length + ' lines (oldest first) ---\n' + appText.join('\n') : '';
   const tail = lines.slice().reverse();
   const picked = [];
-  let used = headTxt.length + 40;
+  let used = headTxt.length + appTxtSection.length + 40;
   for (const l of tail) { if (used + l.length + 1 > 4900) break; picked.push(l); used += l.length + 1; }
-  const text = headTxt + '\n\n--- newest ' + picked.length + ' steps (oldest first) ---\n' + picked.reverse().join('\n');
+  const text = headTxt + appTxtSection + '\n\n--- newest ' + picked.length + ' steps (oldest first) ---\n' + picked.reverse().join('\n');
 
   const htmlPicked = [];
   let hu = 0;
-  for (const l of tail) { const e = esc(l); if (hu + e.length + 1 > 15500) break; htmlPicked.push(e); hu += e.length + 1; }
+  const stepsHtmlMax = appLines.length ? 9500 : 15500;
+  for (const l of tail) { const e = esc(l); if (hu + e.length + 1 > stepsHtmlMax) break; htmlPicked.push(e); hu += e.length + 1; }
+  const appHtmlPicked = appLines.length ? pickNewest(appLines.map(esc), APP_LOG_HTML_CHARS) : [];
+  const appHtml = appHtmlPicked.length
+    ? '<div style="margin:12px 0 4px;font:700 12px/1.4 -apple-system,Segoe UI,Roboto,sans-serif">App log, newest ' + appHtmlPicked.length + ' lines (oldest first)</div>' +
+      '<pre style="white-space:pre-wrap;margin:0 0 12px;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace">' + appHtmlPicked.join('\n') + '</pre>'
+    : '';
   const html = '<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:13px;color:#1C1A1E">' +
     '<pre style="white-space:pre-wrap;margin:0 0 12px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace">' + esc(headTxt) + '</pre>' +
+    appHtml +
     '<pre style="white-space:pre-wrap;margin:0;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace">' + htmlPicked.reverse().join('\n') + '</pre></div>';
-  return { subject, text, html, restarted, steps: crumbs.length };
+  return { subject, text, html, restarted, steps: crumbs.length, appLogLines: appLines.length };
 }
 
 export async function handleDiagMail(req, deps = {}) {
@@ -128,7 +160,7 @@ export async function handleDiagMail(req, deps = {}) {
   }
   await rec(lim);
   await rec(all);
-  return reply({ ok: true, steps: mail.steps, restarted: mail.restarted });
+  return reply({ ok: true, steps: mail.steps, restarted: mail.restarted, appLogLines: mail.appLogLines });
 }
 
 export default safe(async (req) => handleDiagMail(req));

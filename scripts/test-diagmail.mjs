@@ -46,6 +46,37 @@ await test('buildDiagMail: summary, stripped images/IPs, escaped html, size limi
   assert(mb.text.includes('step 399'), 'newest step kept');
 });
 
+await test('buildDiagMail: the app\'s own log (camera.log) is added, cleaned, newest lines first to survive the size limits', () => {
+  const plain = buildDiagMail(report());
+  assert(!plain.text.includes('app log') && !plain.html.includes('App log'), 'no app log section when the app sent none (tablet, website)');
+  assert.equal(plain.appLogLines, 0);
+  const appLog = [
+    '2026-12-03T09:00:00.000Z [system] photobooth4u 1.1.147 on win32 10.0.26320, 16109 MB memory, graphics safe (default)',
+    '2026-12-03T09:10:00.000Z [stability] photobooth4u ended without the laptop restarting: Application Error, faulting module igd10iumd64.dll, code 0xc0000005. Safe graphics was on.',
+    '2026-12-03T09:10:05.000Z Camera: hotspot at 192.168.137.1 ready <b>x</b>',
+    '2026-12-03T09:10:06.000Z Camera: blob ' + 'Q'.repeat(300),
+    'last line is Task Manager ending the app'
+  ].join('\n');
+  const m = buildDiagMail(report({ appLog }));
+  assert.equal(m.appLogLines, 5);
+  assert(m.text.includes('--- app log, newest 5 lines') && m.html.includes('App log, newest 5 lines'));
+  assert(m.text.includes('igd10iumd64.dll') && m.html.includes('igd10iumd64.dll'), 'the crash line reaches the email');
+  assert(!m.text.includes('192.168.137.1') && !m.html.includes('192.168.137.1'), 'IP addresses removed');
+  assert(!m.text.includes('QQQQQQQQ') && !m.html.includes('QQQQQQQQ'), 'long encoded blobs removed');
+  assert(!m.html.includes('<b>x</b>'), 'app log html is escaped');
+  assert(m.text.length <= 5000 && m.html.length <= 20000, 'still fits sendMail limits, got ' + m.text.length + ' / ' + m.html.length);
+  // a long log with long steps: the newest lines are the ones kept, and the steps still fit
+  const long = Array.from({ length: 400 }, (_, i) => '2026-12-03T10:' + String(i % 60).padStart(2, '0') + ':00.000Z Camera: line ' + i + ' ' + 'y'.repeat(120)).join('\n');
+  const big = report({ appLog: long, crumbs: Array.from({ length: 400 }, (_, i) => ({ t: Date.now() + i, g: 'PRINT', m: 'step ' + i + ' ' + 'x'.repeat(140) })) });
+  const mb = buildDiagMail(big);
+  assert(mb.text.length <= 5000 && mb.html.length <= 20000, 'long app log is cut: ' + mb.text.length + ' / ' + mb.html.length);
+  assert(mb.text.includes('line 399') && mb.html.includes('line 399'), 'newest app log line kept');
+  assert(!mb.html.includes('line 100 '), 'old app log lines dropped');
+  assert(mb.text.includes('step 399'), 'newest step still kept');
+  // not text: ignored
+  assert.equal(buildDiagMail(report({ appLog: { a: 1 } })).appLogLines, 0);
+});
+
 await test('/api/diagmail sends to the fixed support address only, with CORS', async () => {
   const sent = [];
   const deps = {
@@ -80,7 +111,7 @@ await test('/api/diagmail is rate limited and reports a failed email', async () 
 
 await test('booth.html has the Send diagnostics log button and the always-on black box', () => {
   const html = fs.readFileSync(path.join(ROOT, 'protected/booth.html'), 'utf8');
-  for (const s of ['id="diagMailSend"', 'id="diagMailCopy"', 'id="diagMailStatus"', "var BOX_KEY = 'pb_blackbox'", 'function boxInit()', 'function sendDiagLog()', '/api/diagmail', 'wrapPrintBridgesLite()', 'Page restarted while this was running']) {
+  for (const s of ['id="diagMailSend"', 'id="diagMailCopy"', 'id="diagMailStatus"', "var BOX_KEY = 'pb_blackbox'", 'function boxInit()', 'function sendDiagLog()', '/api/diagmail', 'wrapPrintBridgesLite()', 'Page restarted while this was running', 'window.pbAppLogTail = function', 'function boxAppLog(', '--- app log (camera.log in the app data folder) ---']) {
     assert(html.includes(s), 'missing ' + s);
   }
   assert(!html.includes("window.addEventListener('pb-memory-pressure', function () { if (activeSid)"), 'old trace-only listener removed (boxInit has the shared one)');
@@ -162,11 +193,25 @@ await test('black box: records steps, survives a restart, flags the unfinished s
   assert(posts[0].u.endsWith('/api/diagmail'));
   assert(posts[0].body.crumbs.length >= 3 && posts[0].body.label === 'Andrea Events');
   assert(!JSON.stringify(posts[0].body).includes('base64,'), 'no photo data in the report');
+  assert(!('appLog' in posts[0].body), 'a tablet / the website has no app log to add');
+  // The Windows / Mac app hands the page the end of its own log (camera.log): it goes into the report.
+  s3b.window.pbAppLogTail = async (max) => { assert.equal(max, 6000); return '2026-12-03T10:00:00.000Z [system] photobooth4u 1.1.147 on win32\n2026-12-03T10:00:05.000Z [stability] The app was ended from Task Manager'; };
+  s3b.window.pbSendDiagLog();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(posts.length, 2);
+  assert(/ended from Task Manager/.test(posts[1].body.appLog), 'app log posted with the report');
+  assert(posts[1].body.crumbs.length >= 3, 'steps still posted');
+  // A failing bridge does not stop the report.
+  s3b.window.pbAppLogTail = async () => { throw new Error('ipc gone'); };
+  s3b.window.pbSendDiagLog();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(posts.length, 3, 'report still sent when the app log cannot be read');
+  assert(!('appLog' in posts[2].body));
   const s4 = mkSandbox(false);
   vm.runInNewContext(block, s4);
   s4.window.pbSendDiagLog();
   await new Promise((r) => setTimeout(r, 20));
-  assert.equal(posts.length, 1, 'nothing is sent while offline');
+  assert.equal(posts.length, 3, 'nothing is sent while offline');
   assert(/No internet/.test(els.diagMailStatus.textContent), 'offline message shown');
 });
 

@@ -33,6 +33,7 @@ import { initHotspot, hotspotInfo, hotspotStart, hotspotStop, hotspotStopOnQuit,
 import { freeCamera, guardCamera, stopGuardCamera } from './lib/camfree.mjs';
 import { scanUsb } from './lib/usbscan.mjs';
 import { stopUsbEnum } from './lib/usb-enum.mjs';
+import { readAppLogTail } from './lib/applog.mjs';
 import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStartupReady, markRunBegin, markRunClean, recordGpuCrash, recordUnresponsive, markAutoRelaunch, canAutoRelaunchNow, describeAppCrash, setManualSafeGraphics, graphicsStatusSummary } from './lib/stability.mjs';
 import { totalmem, cpus, release as osRelease } from 'node:os';
 import * as U from './lib/updater.mjs';
@@ -84,7 +85,8 @@ function writeCamLogSync(m) {
 
 // The laptop itself restarted while the app was running (power cut, blue screen): nothing could be recorded at the time, so the
 // next start reads Windows' own log (see lib/stability.mjs). Written to camera.log (%APPDATA%\photobooth4u) with Windows' reason. The page's
-// "Copy camera log" button does NOT include this file; the file itself, or a camera diagnostics report (last 6000 characters), does.
+// Setup > Diagnostics "Copy log" / "Send diagnostics log" and the Camera menu's "Copy camera log" add the end of this file
+// (pb4u:appLogTail, lib/applog.mjs); so does a camera diagnostics report (last 6000 characters).
 if (gfxEval.restart) {
   const rs = gfxEval.restart;
   const why = rs.viaEventLog ? 'Windows log: ' + rs.events.join(' || ') : 'found by comparing start times, Windows log could not be read';
@@ -699,6 +701,7 @@ function invalidateLanCache() { lanBaseCache.at = 0; }
 function wireIpc() {
   ipcMain.on('pb4u:lan', (e) => { e.returnValue = shareBaseCached(); });
   ipcMain.on('pb4u:localBase', (e) => { const p = sharePortNow(); e.returnValue = p ? ('http://127.0.0.1:' + p) : null; });
+  ipcMain.handle('pb4u:appLogTail', (e, maxChars) => readAppLogTail(dataDir(), maxChars));
   ipcMain.handle('pb4u:graphicsInfo', () => graphicsStatusSummary({ dataDir: dataDir(), activeSafe: SAFE_GFX, activeReason: GFX_REASON }));
   ipcMain.handle('pb4u:setSafeGraphics', (e, mode, restart) => {
     const cleanMode = mode === 'on' ? 'on' : mode === 'off' ? 'off' : 'auto';

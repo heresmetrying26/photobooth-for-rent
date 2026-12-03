@@ -833,6 +833,10 @@ class MainActivity : AppCompatActivity() {
             try { webView.onResume() } catch (_: Throwable) { }
         }
         updater.onResume()      // back from "Install unknown apps": carry on with the update
+        // Back from the Gallery: photos the operator deleted there go from the app too (so the QR gallery matches and the app stays small).
+        if (::pbLocal.isInitialized) {
+            Thread { try { pbLocal.syncGalleryDeletes(true) } catch (_: Throwable) { } }.apply { isDaemon = true }.start()
+        }
         if (isAutoUpdatePopupEnabled()) {
             checkForAppUpdate()
         }

@@ -175,6 +175,11 @@ class PBLocal(private val ctx: Context) {
     private val codes = LinkedHashMap<String, GuestCode>()
     private val codesFile = File(ctx.filesDir, "guestcodes.json")
 
+    // The Gallery copy of each photo, so a photo deleted in the Gallery is deleted in the app too (see GalleryLinks).
+    // noBackupFilesDir is left out of Android's cloud backup on purpose: restored onto another tablet these links would point at
+    // Gallery items that were never there, and the restored photos would be taken for deleted ones.
+    private val galleryLinks: GalleryLinks by lazy { GalleryLinks(ctx, root, File(ctx.noBackupFilesDir, "gallery-links.tsv")) }
+
     /** Where the event folders are. */
     val root: File = File(
         ctx.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: File(ctx.filesDir, "Pictures"),
@@ -789,6 +794,8 @@ class PBLocal(private val ctx: Context) {
 
     /** The photos, GIFs and videos in an event folder (including companion Photoman folder), newest first. */
     fun photosIn(dir: File): List<File> {
+        // Photos the operator deleted in the Gallery go from the app too, before anyone is shown the list (at most every few seconds).
+        try { syncGalleryDeletes() } catch (e: Throwable) { Log.w(TAG, "Gallery check failed", e) }
         val out = mutableListOf<File>()
         val seen = mutableSetOf<String>()
         fun scanRoot(rootDir: File) {
@@ -922,7 +929,7 @@ class PBLocal(private val ctx: Context) {
         }
         noteGuestFile(str(o, "guestCode"), f.slug, out)
         val galleryEventDir = if (isPhotoman) "Photoman/${f.name}" else f.name
-        copyToGallery(out, galleryEventDir, bytes, cat)
+        copyToGallery(out, galleryEventDir, bytes, cat, File(targetDir, out))
 
         return JSONObject()
             .put("ok", true)
@@ -935,7 +942,7 @@ class PBLocal(private val ctx: Context) {
     }
 
     // Android 10+: also put a copy in the shared Pictures (or Movies for MP4 GIFs/videos) folder, so the operator finds every file in the Gallery.
-    private fun copyToGallery(fileName: String, eventDir: String, bytes: ByteArray, category: String = "Prints") {
+    private fun copyToGallery(fileName: String, eventDir: String, bytes: ByteArray, category: String = "Prints", appFile: File? = null) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
         val isVideo = ext == "mp4" || ext == "webm" || ext == "mov" || ext == "m4v"
@@ -958,7 +965,10 @@ class PBLocal(private val ctx: Context) {
             val resolver = ctx.contentResolver
             val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             val uri = resolver.insert(collection, values) ?: return
-            resolver.openOutputStream(uri)?.use { it.write(bytes) }
+            val os = resolver.openOutputStream(uri)
+            if (os == null) { try { resolver.delete(uri, null, null) } catch (_: Exception) { }; return }
+            os.use { it.write(bytes) }
+            if (appFile != null) galleryLinks.remember(appFile, uri)      // written in full: now the two copies belong together
         } catch (e: Exception) {
             Log.w(TAG, "Could not copy $fileName to the Gallery", e)   // the photo itself is safe in the app folder
         }
@@ -1144,6 +1154,7 @@ class PBLocal(private val ctx: Context) {
         if (saveToGallery) {
             copyVideoToGallery(outName, f.name, destFile)
         }
+        // (the app copy and its Gallery copy are linked inside copyVideoToGallery)
 
         val prefix = outName.substringBefore('_')
         val encName = android.net.Uri.encode(outName)
@@ -1175,11 +1186,17 @@ class PBLocal(private val ctx: Context) {
             values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/photobooth4u/$eventDir/360 Videos")
             val resolver = ctx.contentResolver
             val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return
-            resolver.openOutputStream(uri)?.use { os ->
-                src.inputStream().use { ins -> ins.copyTo(os, 65536) }
-            }
+            val os = resolver.openOutputStream(uri)
+            if (os == null) { try { resolver.delete(uri, null, null) } catch (_: Exception) { }; return }
+            os.use { out -> src.inputStream().use { ins -> ins.copyTo(out, 65536) } }
+            galleryLinks.remember(src, uri)      // `src` is the app's own copy (destFile): from now on they go together
         } catch (e: Exception) {
             Log.w(TAG, "Could not copy $fileName to Video Gallery", e)
         }
     }
+
+    // ---------- the Gallery copy and the app copy go together (see GalleryLinks) ----------
+
+    /** Removes the app copy of every photo, GIF or video that was deleted from the Gallery. [force] looks now, otherwise at most every few seconds. */
+    fun syncGalleryDeletes(force: Boolean = false): Int = galleryLinks.sync(force)
 }

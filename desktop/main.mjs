@@ -7,7 +7,7 @@
 // The internet is only needed to activate (or paste an offline key) and, for a
 // lifetime code, once every few weeks to renew the licence.
 import { app, BrowserWindow, protocol, session, ipcMain, shell, dialog, Menu, net, nativeImage, powerSaveBlocker, powerMonitor, screen, clipboard } from 'electron';
-import { readFileSync, existsSync, statSync, createReadStream, writeFileSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, createReadStream, writeFileSync, mkdirSync, readdirSync, unlinkSync, appendFileSync } from 'node:fs';
 import { appendFile, stat, writeFile } from 'node:fs/promises';
 import { join, dirname, normalize, extname, sep, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,7 +33,8 @@ import { initHotspot, hotspotInfo, hotspotStart, hotspotStop, hotspotStopOnQuit,
 import { freeCamera, guardCamera, stopGuardCamera } from './lib/camfree.mjs';
 import { scanUsb } from './lib/usbscan.mjs';
 import { stopUsbEnum } from './lib/usb-enum.mjs';
-import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStartupReady, markRunBegin, markRunClean, recordGpuCrash, recordUnresponsive, markAutoRelaunch, setManualSafeGraphics, graphicsStatusSummary } from './lib/stability.mjs';
+import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStartupReady, markRunBegin, markRunClean, recordGpuCrash, recordUnresponsive, markAutoRelaunch, canAutoRelaunchNow, describeAppCrash, setManualSafeGraphics, graphicsStatusSummary } from './lib/stability.mjs';
+import { totalmem, cpus, release as osRelease } from 'node:os';
 import * as U from './lib/updater.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -76,6 +77,11 @@ function writeCamLogAsync(m) {
   });
 }
 
+// For the line written just before app.exit(): the async queue above would not get to run, so the line would be lost.
+function writeCamLogSync(m) {
+  try { appendFileSync(join(app.getPath('userData'), 'camera.log'), new Date().toISOString() + ' ' + m + '\n', 'utf8'); } catch { /* the log is a convenience */ }
+}
+
 // The laptop itself restarted while the app was running (power cut, blue screen): nothing could be recorded at the time, so the
 // next start reads Windows' own log (see lib/stability.mjs). Written to camera.log so "Copy camera log" shows Windows' reason.
 if (gfxEval.restart) {
@@ -86,7 +92,56 @@ if (gfxEval.restart) {
     + (rs.switchedToSafe ? ' Safe graphics is on for the next 30 days.' : ' Unexpected restarts counted this week: ' + rs.count + '; Safe graphics turns on at the 2nd.'));
 }
 
+// The app itself ended last time without a normal quit and the laptop did not restart: write what Windows' own crash log says
+// (which module crashed) so "Copy camera log" explains it. A crash inside a graphics driver already switched Safe Graphics on.
+if (gfxEval.appCrash) {
+  const msg = describeAppCrash(gfxEval.appCrash);
+  console.log('[stability] ' + msg);
+  writeCamLogAsync('[stability] ' + msg);
+}
+
+// Anything the main process throws or rejects after the booth is up is written to camera.log instead of popping Windows' error box over
+// the guest screen. Switched on once the window has been shown, so a start-up failure still shows Electron's own error (see showNow).
+let runtimeGuardsOn = false, mainErrors = 0;
+function noteMainError(kind, err) {
+  mainErrors++;
+  if (mainErrors > 10 && mainErrors % 100 !== 0) return;   // the first ones tell the story; a loop must not fill the log
+  const text = String((err && err.stack) || err || '').split('\n').slice(0, 4).map((s) => s.trim()).join(' | ').slice(0, 500);
+  console.log('[stability] ' + kind + ': ' + text);
+  writeCamLogAsync('[stability] ' + kind + ': ' + text);
+}
+function installRuntimeGuards() {
+  if (runtimeGuardsOn) return;
+  runtimeGuardsOn = true;
+  process.on('uncaughtException', (err) => noteMainError('main process error', err));
+  process.on('unhandledRejection', (reason) => noteMainError('unhandled promise rejection', reason));
+}
+// Free memory and each Electron process's size, for the lines about a page that stopped.
+function memSnapshot() {
+  try {
+    const m = process.getSystemMemoryInfo();
+    const mb = (kb) => Math.round((Number(kb) || 0) / 1024);
+    const procs = app.getAppMetrics().map((p) => p.type + ' ' + mb(p.memory && p.memory.workingSetSize) + ' MB').join(', ');
+    return ' (laptop memory: ' + mb(m.free) + ' MB free of ' + mb(m.total) + ' MB; app: ' + procs + ')';
+  } catch { return ''; }
+}
+// One line at every start so a camera log always says which laptop, how much memory and which graphics chip it came from.
+function logSystemBanner() {
+  try {
+    const cpu = String((cpus()[0] && cpus()[0].model) || '').replace(/\s+/g, ' ').trim();
+    writeCamLogAsync('[system] photobooth4u ' + VERSION + ' on ' + process.platform + ' ' + osRelease() + ', ' + cpu + ', ' + Math.round(totalmem() / 1048576) + ' MB memory, graphics ' + (SAFE_GFX ? 'safe (' + GFX_REASON + ')' : 'normal'));
+    app.getGPUInfo('basic').then((g) => {
+      const list = ((g && g.gpuDevice) || []).map((x) => (x.active ? 'active ' : '') + 'vendor 0x' + Number(x.vendorId || 0).toString(16) + ' device 0x' + Number(x.deviceId || 0).toString(16) + (x.driverVersion ? ' driver ' + x.driverVersion : '')).join('; ');
+      if (list) writeCamLogAsync('[system] graphics chip: ' + list);
+    }).catch(() => { });
+  } catch { /* the banner is a convenience */ }
+}
+
 app.on('child-process-gone', (e, d) => {
+  if (d && d.type !== 'GPU' && d.reason !== 'clean-exit' && d.reason !== 'killed') {
+    // Not the graphics process (the network or audio service, say): Chromium restarts it, but camera.log should say it happened.
+    writeCamLogAsync('[stability] ' + d.type + ' process stopped: ' + d.reason + (d.name ? ' (' + d.name + ')' : '') + ', exit code ' + d.exitCode);
+  }
   if (!d || d.type !== 'GPU' || d.reason === 'clean-exit' || d.reason === 'killed') return;
   console.log('[graphics] the graphics process stopped: ' + d.reason);
   writeCamLogAsync('[graphics] GPU process stopped: ' + d.reason);
@@ -397,7 +452,7 @@ function attachStabilityWatchdogs(targetWin, { primary = false, reloadUrl = ORIG
       const res = recordUnresponsive({ dataDir: dataDir(), safe: SAFE_GFX });
       if (primary && res.canAutoRelaunch) {
         console.log('[stability] switching to safe graphics and restarting automatically');
-        writeCamLogAsync('[stability] auto-relaunching in safe graphics mode');
+        writeCamLogSync('[stability] auto-relaunching in safe graphics mode');
         markAutoRelaunch({ dataDir: dataDir() });
         isQuitting = true;
         cleanupForExit();
@@ -424,7 +479,7 @@ function attachStabilityWatchdogs(targetWin, { primary = false, reloadUrl = ORIG
     const reason = (d && d.reason) || 'unknown';
     if (reason === 'clean-exit') return;
     console.log('[stability] renderer stopped: ' + reason);
-    writeCamLogAsync('[stability] renderer stopped: ' + reason);
+    writeCamLogAsync('[stability] renderer stopped: ' + reason + memSnapshot());
     if (reason === 'crashed' || reason === 'oom') {
       recordGpuCrash({ dataDir: dataDir(), reason: 'renderer-' + reason, safe: SAFE_GFX });
     }
@@ -434,6 +489,17 @@ function attachStabilityWatchdogs(targetWin, { primary = false, reloadUrl = ORIG
           try { targetWin.loadURL(reloadUrl); } catch { /* ignore */ }
         }
       }, 600);
+    } else if (primary && ['crashed', 'oom', 'launch-failed', 'integrity-failure'].includes(reason) && canAutoRelaunchNow({ dataDir: dataDir() })) {
+      // The page stopped again right after being reloaded 3 times: reloading is not going to help and the guest would be left on a
+      // blank window. Start the app afresh (a fresh process also gives the memory back), once per 5 minutes at most. Not for a
+      // memory stop: Safe Graphics would not help that, so only the other reasons start in Safe Graphics.
+      console.log('[stability] the page keeps stopping (' + reason + '): restarting the app');
+      writeCamLogSync('[stability] the page kept stopping (' + reason + '), restarting the app' + (reason === 'oom' ? '' : ' in safe graphics'));
+      markAutoRelaunch({ dataDir: dataDir() });
+      isQuitting = true;
+      cleanupForExit();
+      app.relaunch({ args: relaunchArgs(reason === 'oom' ? [] : ['--safe-graphics']) });
+      app.exit(0);
     }
   });
 
@@ -455,6 +521,7 @@ function createWindow() {
     clearTimeout(showFallback);
     win.maximize();
     win.show();
+    installRuntimeGuards();   // the booth is on screen: from here a stray error goes to camera.log, not into a pop-up over the guest
   };
   const showFallback = setTimeout(showNow, 6000);
   if (showFallback.unref) showFallback.unref();
@@ -1128,6 +1195,7 @@ app.on('before-quit', () => {
 });
 
 app.whenReady().then(async () => {
+  logSystemBanner();
   loadSettings();
   let pub = '';
   try { pub = readFileSync(join(BUILD, 'license-pubkey.txt'), 'utf8').trim(); } catch { pub = ''; }

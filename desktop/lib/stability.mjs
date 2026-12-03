@@ -20,6 +20,10 @@
 //      The app leaves a run marker while it runs and removes it on a normal quit. If the marker is still there at the next start
 //      and Windows logged an unexpected shutdown since (event 41 / 6008 / 1001), that is counted; the 2nd unexpected restart in 7 days
 //      switches Safe Graphics on for 30 days (it also clears the GPU caches) and the Windows reason goes into camera.log.
+//   6. Windows only: when the run marker is left behind but the laptop did NOT restart, the app itself ended (a crash, Task Manager,
+//      an installer, or Windows short of memory). Windows' Application log is read for a crash of photobooth4u.exe and the module that
+//      crashed goes into camera.log. A crash inside a graphics driver (Intel / AMD / NVIDIA / Direct3D / ANGLE) switches Safe Graphics on
+//      at once; any other crash does so at the 2nd in 7 days.
 import { readFileSync, writeFileSync, rmSync, existsSync, openSync, writeSync, fsyncSync, closeSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -34,6 +38,7 @@ export const GPU_CACHE_DIRS = ['GPUCache', 'DawnGraphiteCache', 'DawnWebGPUCache
 
 export const RESTART_WINDOW_MS = 7 * DAY_MS;
 export const RESTARTS_FOR_SAFE = 2;
+export const APP_CRASHES_FOR_SAFE = 2;
 
 const gfxPath = (dataDir) => join(dataDir, 'graphics.json');
 const probePath = (dataDir) => join(dataDir, 'startup-probe');
@@ -69,6 +74,57 @@ export function windowsUnexpectedShutdowns(sinceMs, run = spawnSync, platform = 
   } catch { return null; }
 }
 
+/**
+ * Windows Application log: crashes ("Application Error", 1000) and hangs ("Application Hang", 1002) of photobooth4u.exe since
+ * `sinceMs`. Lines are "time|id|app|module|exceptionCode" (module and code only for a crash). Read from the event's fields, not its
+ * message text, because the text is empty when Windows cannot find the message file. Returns [] when there are none and null when
+ * the log could not be read. `run` and `exe` are replaceable for tests.
+ */
+export function windowsAppCrashEvents(sinceMs, run = spawnSync, platform = process.platform, exe = 'photobooth4u') {
+  if (platform !== 'win32') return null;
+  const name = String(exe).replace(/[^A-Za-z0-9_.-]/g, '');
+  const script = "$ErrorActionPreference='SilentlyContinue'; $s=[DateTimeOffset]::FromUnixTimeMilliseconds(" + Math.max(0, Math.floor(Number(sinceMs) || 0)) + ").LocalDateTime; "
+    + "Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='Application Error','Application Hang';StartTime=$s} -MaxEvents 80 | "
+    + "ForEach-Object { $p=$_.Properties; if($p.Count -ge 1 -and ([string]$p[0].Value) -match '" + name + "'){ $m=''; $c=''; if($_.Id -eq 1000 -and $p.Count -ge 7){ $m=[string]$p[3].Value; $c=[string]$p[6].Value }; '{0}|{1}|{2}|{3}|{4}' -f $_.TimeCreated.ToString('o'),$_.Id,$p[0].Value,$m,$c } } | Select-Object -First 6; exit 0";
+  try {
+    const r = run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { timeout: 6000, windowsHide: true, encoding: 'utf8' });
+    if (!r || r.error || r.status !== 0) return null;
+    return String(r.stdout || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+  } catch { return null; }
+}
+
+/** One line from windowsAppCrashEvents -> { at, id, app, module, code }, or null for anything else. */
+export function parseAppCrashLine(line) {
+  const parts = String(line || '').split('|');
+  if (parts.length < 3) return null;
+  const id = Number(parts[1]);
+  if (id !== 1000 && id !== 1002) return null;
+  return { at: parts[0], id, app: parts[2], module: (parts[3] || '').trim(), code: (parts[4] || '').trim() };
+}
+
+/** A module that belongs to a graphics driver or the graphics layers on top of it (Intel, AMD, NVIDIA, Direct3D, ANGLE). */
+export function isGraphicsModule(name) {
+  return /^(igd|igc|ig9|igvk|igfx|iigd|ati|amd|nvwgf|nvd3d|nvoglv|nvldumd|d3d\d|dxgi|dxcore|libglesv2|libegl|vulkan-1|vk_swiftshader)/i.test(String(name || '').trim());
+}
+
+/** The camera.log sentence for what evaluateGraphicsMode().appCrash found. */
+export function describeAppCrash(ac) {
+  if (!ac) return '';
+  const parsed = (ac.events || []).map(parseAppCrashLine).filter(Boolean);
+  const crashes = parsed.filter((p) => p.id === 1000);
+  if (crashes.length) {
+    const what = crashes.map((p) => (p.module || 'unknown module') + (p.code ? ' (0x' + p.code.replace(/^0x/i, '') + ')' : '')).join(', ');
+    const tail = ac.switchedToSafe
+      ? (ac.graphicsDriver ? ' That is a graphics driver, so Safe graphics is on for the next 30 days.' : ' Safe graphics is on for the next 30 days.')
+      : ac.alreadySafe ? ' Safe graphics was already on.'
+      : ' A second crash this week turns Safe graphics on.';
+    return 'photobooth4u crashed last time: ' + what + '.' + tail;
+  }
+  if (parsed.length) return 'photobooth4u stopped responding and Windows closed it last time (Windows logged an Application Hang).';
+  if (ac.viaEventLog) return 'photobooth4u was closed without a normal quit last time, and Windows recorded no crash for it. It was probably ended from Task Manager or by an installer, or Windows ran short of memory.';
+  return 'photobooth4u ended without a normal quit last time (Windows’ crash log could not be read).';
+}
+
 function cleanTsList(arr, now, windowMs) {
   return (Array.isArray(arr) ? arr : [])
     .map(Number)
@@ -88,7 +144,9 @@ export function readGraphicsState(dataDir) {
     lastAutoRelaunchAt: Number(raw.lastAutoRelaunchAt) || 0,
     lastReason: typeof raw.lastReason === 'string' ? raw.lastReason : '',
     restarts: Array.isArray(raw.restarts) ? raw.restarts : [],
-    lastRestartRunAt: Number(raw.lastRestartRunAt) || 0
+    lastRestartRunAt: Number(raw.lastRestartRunAt) || 0,
+    appCrashes: Array.isArray(raw.appCrashes) ? raw.appCrashes : [],
+    lastCrashRunAt: Number(raw.lastCrashRunAt) || 0
   };
 }
 
@@ -120,7 +178,7 @@ export function clearGpuCaches(dataDir) {
  * Evaluates whether this launch should run in Safe Graphics mode (hardware acceleration off).
  * Must be called BEFORE app.whenReady() and before Chromium creates any GPU/shader cache files.
  */
-export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), platform = process.platform, uptimeMs = uptime() * 1000, shutdownCheck = windowsUnexpectedShutdowns }) {
+export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), platform = process.platform, uptimeMs = uptime() * 1000, shutdownCheck = windowsUnexpectedShutdowns, crashCheck = windowsAppCrashEvents }) {
   const args = Array.isArray(argv) ? argv : [];
   const cliSafe = args.some((a) => a === '--safe-graphics' || a === '--disable-gpu');
   const st = readGraphicsState(dataDir);
@@ -148,6 +206,7 @@ export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), pla
   // The previous run never removed its run marker. If Windows logged an unexpected shutdown since then, the laptop itself went down.
   // The marker is not removed here (a second launch that quits at once must not hide it); the run that owns the lock overwrites it.
   let restart = null;
+  let appCrash = null;
   const runFile = runPath(dataDir);
   if (platform === 'win32' && existsSync(runFile)) {
     let at = 0;
@@ -169,6 +228,31 @@ export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), pla
           switchedToSafe = true;
         }
         restart = { at, count: st.restarts.length, switchedToSafe, events: Array.isArray(events) ? events : [], viaEventLog: Array.isArray(events) };
+        dirty = true;
+      } else if (at !== st.lastCrashRunAt) {
+        // The laptop did not restart, so the app itself ended without a normal quit: a crash, Task Manager, an installer, or Windows
+        // short of memory. Windows' Application log says which, and names the module that crashed. Counted once per run marker.
+        st.lastCrashRunAt = at;
+        let found = null;
+        try { found = crashCheck(at - 60 * 1000); } catch { found = null; }
+        const lines = Array.isArray(found) ? found : [];
+        const parsed = lines.map(parseAppCrashLine).filter(Boolean);
+        const crashed = parsed.filter((p) => p.id === 1000);
+        const modules = [...new Set(crashed.map((p) => p.module).filter(Boolean))];
+        const graphicsDriver = modules.some(isGraphicsModule);
+        appCrash = { at, events: lines, viaEventLog: Array.isArray(found), crashes: crashed.length, hangs: parsed.length - crashed.length, modules, graphicsDriver, switchedToSafe: false, alreadySafe: false };
+        if (crashed.length) {
+          st.clearCache = true;   // a crash can leave half-written GPU shader caches
+          st.appCrashes = cleanTsList(st.appCrashes, now, CRASH_WINDOW_MS).concat(now);
+          const safeNow = st.manualSafe === true || (st.safeAt > 0 && now - st.safeAt < SAFE_GFX_DAYS * DAY_MS);
+          if (safeNow) appCrash.alreadySafe = true;
+          else if (st.manualSafe !== false && (graphicsDriver || st.appCrashes.length >= APP_CRASHES_FOR_SAFE)) {
+            st.safeAt = now;
+            st.lastReason = 'app-crash' + (modules[0] ? ':' + modules[0].slice(0, 32) : '');
+            st.appCrashes = [];
+            appCrash.switchedToSafe = true;
+          }
+        }
         dirty = true;
       }
     }
@@ -207,6 +291,7 @@ export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), pla
     manualSafe: st.manualSafe,
     safeAt: st.safeAt,
     restart,
+    appCrash,
     state: st
   };
 }
@@ -295,6 +380,12 @@ export function recordUnresponsive({ dataDir, safe = false, now = Date.now() }) 
   const canAutoRelaunch = switchedToSafe && (!st.lastAutoRelaunchAt || now - st.lastAutoRelaunchAt >= AUTO_RELAUNCH_COOLDOWN_MS);
   writeGraphicsState(dataDir, st);
   return { switchedToSafe, canAutoRelaunch, state: st };
+}
+
+/** False inside the 5-minute cooldown after an automatic relaunch, so a page that keeps dying can never restart the app in a loop. */
+export function canAutoRelaunchNow({ dataDir, now = Date.now() }) {
+  const st = readGraphicsState(dataDir);
+  return !st.lastAutoRelaunchAt || now - st.lastAutoRelaunchAt >= AUTO_RELAUNCH_COOLDOWN_MS;
 }
 
 export function markAutoRelaunch({ dataDir, now = Date.now() }) {

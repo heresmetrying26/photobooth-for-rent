@@ -593,8 +593,10 @@ async function buildAndPushTabletState() {
     sub = !retakesAllowed() ? 'Tap Done to save' : shotCanvases.length > 1 ? 'Tap a photo to retake it' : 'Retake it, or tap Done';
     chip = 'Review';
   } else if (result) {
-    msg = printFirstHolding ? 'Printing your photos…' : 'Looking good!';
-    sub = printFirstHolding ? 'Your QR code will appear once printing is done' : (showQr ? 'Scan to get your photo' : (autoPrint ? 'Printing…' : 'Your photo is ready'));
+    const pfDc = !!(typeof printFirstState !== 'undefined' && printFirstState && printFirstState.doubleChecked);
+    const pfSub = (typeof printFirstState !== 'undefined' && printFirstState && printFirstState.guestSub) ? printFirstState.guestSub : '';
+    msg = printFirstHolding ? (pfDc ? 'Still printing…' : 'Printing your photos…') : 'Looking good!';
+    sub = printFirstHolding ? (pfSub || 'Your QR code will appear once printing is done') : (showQr ? 'Scan to get your photo' : (autoPrint ? 'Printing…' : 'Your photo is ready'));
     chip = printFirstHolding ? 'Printing' : 'Done';
   } else if (state === 'capturing' && countingDown) {
     msg = 'Look at the camera';

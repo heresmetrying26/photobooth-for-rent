@@ -26688,9 +26688,13 @@ If you want to offset all timestamps of a track such that the first one is zero,
                     id="ppPreview"></label>
                 <label class="switch-row" id="ppPrintFirstRow"><span>Print first before showing QR</span><input
                     type="checkbox" id="ppPrintFirst"></label>
-                <p class="panel-hint" id="ppPrintFirstHint" style="margin:2px 0 6px;">Wait until printing completes before
-                  showing the QR code on screen (up to 25 seconds, and the next guest waits too). Leave it off to show the QR right
-                  away while the photo prints.</p>
+                <p class="panel-hint" id="ppPrintFirstHint" style="margin:2px 0 6px;">Wait until the printer actually finishes
+                  before showing the QR code (double-checks the printer if it takes over 20s, with a &ldquo;Show QR now&rdquo;
+                  option and 45s max wait). Leave it off to show the QR right away while the photo prints.</p>
+                <div class="panel-hint" id="ppPrintFirstWarn" style="display:none; margin:2px 0 8px; padding:8px 10px; border-radius:10px; background:rgba(201,61,39,.09); border:1px solid rgba(201,61,39,.28); color:var(--ink);">
+                  <span id="ppPrintFirstWarnText">Auto-print is off — turn it on so the booth prints automatically and waits before showing the QR.</span>
+                  <button type="button" class="action-btn" id="ppPrintFirstAutoBtn" style="width:auto; min-height:30px; padding:4px 10px; font-size:12px; margin:6px 0 0; display:block;">Turn on Auto-print</button>
+                </div>
                 <label class="switch-row" id="ppGuestReqRow" style="display:none;"><span>Let guests ask for a print from
                     their phone</span><input type="checkbox" id="ppGuestReq"></label>
                 <p class="panel-hint" id="ppGuestReqHint" style="margin:2px 0 6px; display:none;">Their photo page gets an
@@ -27815,10 +27819,14 @@ If you want to offset all timestamps of a track such that the first one is zero,
           </label>
           <p class="panel-hint" id="afterPrintFirstHint" style="margin:2px 0 8px;"><b>Off (the QR shows right away):</b> the
             QR appears next to the photo as soon as the session ends, while it prints. <b>On:</b> the QR stays hidden under
-            &ldquo;Printing in progress&hellip;&rdquo; until the print is done (up to 25 seconds), and the next guest waits too. This
-            applies to the side-by-side layout and to the pop-up. It is the same switch as &ldquo;Print first before showing QR&rdquo;
-            in the Printer tab, and does nothing with No QR.
+            &ldquo;Printing in progress&hellip;&rdquo; until the printer actually finishes (automatically double-checks the printer if
+            it takes over 20s, lets you tap &ldquo;Show QR now&rdquo;, and caps at 45s), and the next guest waits too. Requires
+            <b>Auto-print</b> in Printer settings. Applies to side-by-side and pop-up, and does nothing with No QR.
           </p>
+          <div class="panel-hint" id="afterPrintFirstWarn" style="display:none; margin:0 0 10px; padding:9px 11px; border-radius:10px; background:rgba(201,61,39,.09); border:1px solid rgba(201,61,39,.28); color:var(--ink);">
+            <span id="afterPrintFirstWarnText">Auto-print is off — turn it on so the booth prints automatically and waits before showing the QR.</span>
+            <button type="button" class="action-btn" id="afterPrintFirstAutoBtn" style="width:auto; min-height:30px; padding:4px 10px; font-size:12px; margin:6px 0 0; display:block;">Turn on Auto-print</button>
+          </div>
           <div class="opt-row" id="resultReviewRow" style="margin-top:8px;">
             <span class="lbl">Auto-return for next guest</span>
             <select class="mini-select pillify" id="resultReviewSelect" aria-label="Auto-return to welcome screen after photo is ready">
@@ -29488,8 +29496,9 @@ If you want to offset all timestamps of a track such that the first one is zero,
           <div class="print-first-hold" id="printFirstHold" style="display:none;">
             <div class="pf-spinner"></div>
             <p style="font-weight:700; font-size:16px; margin:0 0 4px;" id="printFirstStatus">Printing your photo…</p>
-            <p class="panel-hint" style="margin:0;">Your download QR code will appear right here once printing finishes.
+            <p class="panel-hint" style="margin:0;" id="printFirstSub">Your download QR code will appear right here once printing finishes.
             </p>
+            <button type="button" class="action-btn" id="printFirstSkipBtn" style="display:none; width:auto; min-height:38px; padding:8px 18px; margin:12px auto 0; font-size:13.5px;">Show QR now</button>
           </div>
           <div class="qr-results" id="qrResults"></div>
           <p class="panel-hint" id="qrHint">Scan with your phone camera to save it.</p>
@@ -48704,6 +48713,7 @@ async function encodeMp4(framesObj, opts) {
       let selGuestDecor = -1;
       let gsoPack = '';           // package tab open on the guest sticker screen
       let printFirstHolding = false;
+      var printFirstState = { gen: 0, startedAt: 0, softMs: 20000, maxWaitMs: 45000, pollTimer: 0, softTimer: 0, hardTimer: 0, tracks: [], doubleChecked: false, waitingAirPrint: false, isReceipt: false, canSkip: false, guestMsg: '', guestSub: '' };
       let gsoMode = 'stickers';   // 'stickers' | 'text' | 'crop'
       let selCropShot = 0;        // photo slot selected for framing (0..n)
       let customTextState = { font: 'manrope', color: '#ffffff', style: 'pill' };
@@ -49030,11 +49040,224 @@ async function encodeMp4(framesObj, opts) {
         return !!(autoPrint && printSize && printSettings() && printSettings().includes(printSize) && sizeFitsLayout(printSize));
       }
 
+      function clearPrintFirstTimers() {
+        if (printFirstState.pollTimer) { clearTimeout(printFirstState.pollTimer); printFirstState.pollTimer = 0; }
+        if (printFirstState.softTimer) { clearTimeout(printFirstState.softTimer); printFirstState.softTimer = 0; }
+        if (printFirstState.hardTimer) { clearTimeout(printFirstState.hardTimer); printFirstState.hardTimer = 0; }
+      }
+
+      function setPrintFirstStatusUI(statusText, subText, showSkip) {
+        var pfStatus = document.getElementById('printFirstStatus');
+        var pfSub = document.getElementById('printFirstSub');
+        var pfSkip = document.getElementById('printFirstSkipBtn');
+        var doneBtn = document.getElementById('resultDoneBtn');
+        if (pfStatus && statusText) pfStatus.textContent = statusText;
+        if (pfSub && subText) pfSub.textContent = subText;
+        if (pfSkip) pfSkip.style.display = showSkip ? 'inline-flex' : 'none';
+        if (doneBtn) doneBtn.disabled = !!(printFirstHolding && !showSkip);
+        printFirstState.guestMsg = statusText || '';
+        printFirstState.guestSub = subText || '';
+        try { guestRender(); } catch (e) { }
+        try { if (typeof tabletBridgeSync === 'function') tabletBridgeSync(); } catch (e) { }
+      }
+
+      function beginPrintFirstHold(isRcRes) {
+        clearPrintFirstTimers();
+        var gen = ++printFirstState.gen;
+        var copies = (typeof defaultSessionPrintCopies === 'function') ? defaultSessionPrintCopies() : 1;
+        var maxWaitMs = Math.min(75000, 45000 + Math.max(0, copies - 1) * 15000);
+        var softMs = 20000;
+        printFirstHolding = true;
+        printFirstState.startedAt = Date.now();
+        printFirstState.softMs = softMs;
+        printFirstState.maxWaitMs = maxWaitMs;
+        printFirstState.tracks = [];
+        printFirstState.doubleChecked = false;
+        printFirstState.waitingAirPrint = false;
+        printFirstState.isReceipt = !!isRcRes;
+        printFirstState.canSkip = false;
+        var hold = document.getElementById('printFirstHold');
+        if (hold) hold.style.display = 'block';
+        qrResults.style.display = 'none';
+        var qrHint = document.getElementById('qrHint');
+        if (qrHint) qrHint.style.display = 'none';
+        var title = document.getElementById('qrSectionTitle');
+        if (title) title.textContent = isRcRes ? 'Printing your receipt…' : 'Printing in progress…';
+        setPrintFirstStatusUI(
+          isRcRes ? '🧾 Printing your receipt…' : '🖨 Printing your photo…',
+          'Your download QR code will appear right here once printing finishes.',
+          false
+        );
+        updateUI();
+        printFirstState.softTimer = setTimeout(function () {
+          if (!printFirstHolding || printFirstState.gen !== gen) return;
+          printFirstState.doubleChecked = true;
+          printFirstState.canSkip = true;
+          setPrintFirstStatusUI(
+            isRcRes ? 'Still printing receipt — double-checking printer…' : 'Still printing — double-checking printer…',
+            'Taking a little longer than usual. Checking the printer now, or tap Show QR now.',
+            true
+          );
+          if (printFirstState.tracks.some(function (t) { return !t.done && t.trackable; })) {
+            if (printFirstState.pollTimer) { clearTimeout(printFirstState.pollTimer); printFirstState.pollTimer = 0; }
+            pollPrintFirstTracks(gen, true);
+          }
+        }, softMs);
+        printFirstState.hardTimer = setTimeout(function () {
+          if (!printFirstHolding || printFirstState.gen !== gen) return;
+          var pending = printFirstState.tracks.filter(function (t) { return !t.done && t.trackable; });
+          if (pending.length) {
+            // Final double-check before releasing at the hard cap so a completed or errored printer reports cleanly.
+            Promise.race([
+              Promise.all(pending.map(function (t) { return fetchPrintTrackStatus(t, true); })),
+              new Promise(function (r) { setTimeout(function () { r(null); }, 2500); })
+            ]).then(function (results) {
+              if (!printFirstHolding || printFirstState.gen !== gen) return;
+              if (Array.isArray(results)) {
+                var errItem = results.find(function (s) { return s && s.state === 'error'; });
+                if (errItem) {
+                  showToast('Printer needs attention' + (errItem.error ? ' (' + errItem.error + ')' : '') + ' — showing QR now.', 7500);
+                  finishPrintFirst();
+                  return;
+                }
+                if (results.every(function (s) { return s && s.state === 'idle'; })) {
+                  finishPrintFirst();
+                  return;
+                }
+              }
+              showToast('Print is still finishing in the background — showing QR now.', 5500);
+              finishPrintFirst();
+            });
+            return;
+          }
+          showToast('Print is still finishing in the background — showing QR now.', 5500);
+          finishPrintFirst();
+        }, maxWaitMs);
+      }
+
+      async function fetchPrintTrackStatus(track, doubleCheck) {
+        try {
+          var qs = '?printer=' + encodeURIComponent(track.printer || '')
+            + (track.trackId ? '&trackId=' + encodeURIComponent(track.trackId) : '')
+            + (doubleCheck ? '&doubleCheck=1' : '');
+          var r = await helperFetch('/printer/job-status' + qs, { method: 'GET', _timeoutMs: 5000 });
+          if (r.status === 404) return { ok: true, supported: false, state: 'unknown' };
+          if (!r.ok) return { ok: false, supported: true, state: 'unknown' };
+          var j = await r.json().catch(function () { return null; });
+          return j || { ok: false, supported: true, state: 'unknown' };
+        } catch (e) {
+          return { ok: false, supported: true, state: 'unknown' };
+        }
+      }
+
+      async function pollPrintFirstTracks(gen, forceDoubleCheck) {
+        if (!printFirstHolding || printFirstState.gen !== gen) return;
+        var pending = printFirstState.tracks.filter(function (t) { return !t.done && t.trackable; });
+        if (!pending.length) { finishPrintFirst(); return; }
+        var elapsed = Date.now() - (printFirstState.startedAt || 0);
+        var dc = !!(forceDoubleCheck || printFirstState.doubleChecked || elapsed >= printFirstState.softMs);
+        var activePrinter = '';
+        for (var i = 0; i < pending.length; i++) {
+          var t = pending[i];
+          var st = await fetchPrintTrackStatus(t, dc);
+          if (!printFirstHolding || printFirstState.gen !== gen) return;
+          if (!st || st.supported === false) {
+            t.done = true;
+            continue;
+          }
+          if (st.state === 'error') {
+            showToast('Printer needs attention' + (st.error ? ' (' + st.error + ')' : '') + ' — showing QR now.', 7500);
+            finishPrintFirst();
+            return;
+          }
+          if (st.state === 'idle') {
+            t.unknownStreak = 0;
+            t.spoolStreak = 0;
+            t.idleStreak = (t.idleStreak || 0) + 1;
+            if (t.sawBusy || t.idleStreak >= 2 || dc) t.done = true;
+          } else if (st.state === 'printing') {
+            t.sawBusy = true;
+            t.idleStreak = 0;
+            t.unknownStreak = 0;
+            if (!activePrinter && t.printer) activePrinter = t.printer;
+            if (st.spoolingOnly) {
+              t.spoolStreak = (t.spoolStreak || 0) + 1;
+              if (dc && t.spoolStreak >= 4) {
+                showToast('Print is taking a while to start' + (t.printer ? ' on ' + t.printer : '') + ' — showing QR while it finishes.', 7000);
+                finishPrintFirst();
+                return;
+              }
+            } else {
+              t.spoolStreak = 0;
+            }
+          } else {
+            t.unknownStreak = (t.unknownStreak || 0) + 1;
+            if (t.unknownStreak >= 3) t.done = true;
+          }
+        }
+        if (!printFirstHolding || printFirstState.gen !== gen) return;
+        var stillPending = printFirstState.tracks.filter(function (t) { return !t.done && t.trackable; });
+        if (!stillPending.length) {
+          finishPrintFirst();
+          return;
+        }
+        if (dc && activePrinter) {
+          setPrintFirstStatusUI(
+            'Still printing on ' + activePrinter + '…',
+            'Printer is still working. Your QR will appear once done, or tap Show QR now.',
+            true
+          );
+        }
+        printFirstState.pollTimer = setTimeout(function () { pollPrintFirstTracks(gen, false); }, dc ? 2200 : 1500);
+      }
+
+      function onPrintFirstDispatchDone(printOk, meta) {
+        if (!printFirstHolding) return;
+        var gen = printFirstState.gen;
+        meta = meta || {};
+        if (!printOk || meta.queued) {
+          finishPrintFirst();
+          return;
+        }
+        var pending = printFirstState.tracks.filter(function (t) { return !t.done && t.trackable; });
+        if (pending.length) {
+          printFirstState.pollTimer = setTimeout(function () { pollPrintFirstTracks(gen, false); }, 900);
+          return;
+        }
+        if (meta.airPrint) {
+          printFirstState.waitingAirPrint = true;
+          return;
+        }
+        finishPrintFirst();
+      }
+
+      window.__pbAirPrintDone = function (completed, errText) {
+        try {
+          if (printFirstHolding && printFirstState.waitingAirPrint) {
+            printFirstState.waitingAirPrint = false;
+            if (!completed && errText) showToast('AirPrint notice: ' + errText + ' — showing QR now.', 6000);
+            finishPrintFirst();
+          }
+        } catch (e) { }
+      };
+
       function finishPrintFirst() {
         if (!printFirstHolding) return;
+        clearPrintFirstTimers();
+        printFirstState.gen++;
         printFirstHolding = false;
+        printFirstState.waitingAirPrint = false;
+        printFirstState.canSkip = false;
+        printFirstState.doubleChecked = false;
+        printFirstState.tracks = [];
+        printFirstState.guestMsg = '';
+        printFirstState.guestSub = '';
         var hold = document.getElementById('printFirstHold');
         if (hold) hold.style.display = 'none';
+        var pfSkip = document.getElementById('printFirstSkipBtn');
+        if (pfSkip) pfSkip.style.display = 'none';
+        var doneBtn = document.getElementById('resultDoneBtn');
+        if (doneBtn) doneBtn.disabled = false;
         qrResults.style.display = '';
         var qrHint = document.getElementById('qrHint');
         if (qrHint) qrHint.style.display = '';
@@ -49042,6 +49265,7 @@ async function encodeMp4(framesObj, opts) {
         if (title) title.textContent = (typeof isReceiptLayoutNow === 'function' && isReceiptLayoutNow()) ? 'Your receipt is ready' : 'Your photo is ready';
         updateUI();
         guestRender();
+        try { if (typeof tabletBridgeSync === 'function') tabletBridgeSync(); } catch (e) { }
         if (shareStationOn) triggerShareStationHandoff();
         else scheduleResultReset();
       }
@@ -49997,24 +50221,17 @@ async function encodeMp4(framesObj, opts) {
         }
         var willPrint = willAutoPrint();
         var isRcRes = typeof isReceiptLayoutNow === 'function' && isReceiptLayoutNow();
-        var pfStatus = document.getElementById('printFirstStatus');
-        if (pfStatus) pfStatus.textContent = isRcRes ? '🧾 Printing your receipt…' : '🖨 Printing your photo…';
         var title = document.getElementById('qrSectionTitle');
         if (typeof updateGuestFlowSteps === 'function') updateGuestFlowSteps('result');
         if (printPrefs.printFirst && willPrint && !hideQrOn) {
-          printFirstHolding = true;
-          var hold = document.getElementById('printFirstHold');
-          if (hold) hold.style.display = 'block';
-          qrResults.style.display = 'none';
-          var qrHint = document.getElementById('qrHint');
-          if (qrHint) qrHint.style.display = 'none';
-          if (title) title.textContent = isRcRes ? 'Printing your receipt…' : 'Printing in progress…';
-          updateUI();
-          setTimeout(function () { if (printFirstHolding) finishPrintFirst(); }, 25000);
+          beginPrintFirstHold(isRcRes);
         } else {
+          clearPrintFirstTimers();
           printFirstHolding = false;
           var hold = document.getElementById('printFirstHold');
           if (hold) hold.style.display = 'none';
+          var doneBtn0 = document.getElementById('resultDoneBtn');
+          if (doneBtn0) doneBtn0.disabled = false;
           qrResults.style.display = '';
           var qrHint = document.getElementById('qrHint');
           if (qrHint) qrHint.style.display = '';
@@ -50128,7 +50345,13 @@ async function encodeMp4(framesObj, opts) {
         if (acts && pq) acts.insertBefore(pq, acts.firstChild);
         document.getElementById('resultDoneBtn').addEventListener('click', function (e) {
           e.stopPropagation();
+          if (printFirstHolding && !printFirstState.canSkip) return;
           if (state === 'result' && typeof resetForNextGuest === 'function') resetForNextGuest();
+        });
+        var pfSkipBtn = document.getElementById('printFirstSkipBtn');
+        if (pfSkipBtn) pfSkipBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (printFirstHolding) finishPrintFirst();
         });
         var resCust = document.getElementById('resultCustomizeBtn');
         if (resCust) resCust.addEventListener('click', async function (e) {
@@ -60042,6 +60265,20 @@ async function encodeMp4(framesObj, opts) {
             if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printViaHelper ok (' + Math.round(performance.now() - _dgHpT0) + 'ms, queued=' + !!(j && j.queued) + ')', { state: 'end', ms: Math.round(performance.now() - _dgHpT0), queued: !!(j && j.queued) }, true);
             if (lanStationActive()) _pbLastPrintSentAt = Date.now();
             lastHelperPrintQueued = !!(j && j.queued);
+            if (printFirstHolding) {
+              printFirstState.tracks.push({
+                printer: name,
+                trackId: (j && j.trackId) ? String(j.trackId) : '',
+                printCompleted: !!(j && j.printCompleted === true),
+                trackable: !!(j && j.trackable === true),
+                queued: !!(j && j.queued),
+                sawBusy: false,
+                idleStreak: 0,
+                spoolStreak: 0,
+                unknownStreak: 0,
+                done: !!(j && (j.printCompleted === true || j.queued))
+              });
+            }
             if (lanStationActive() && (j.stationMode === 'auto' || j.stationMode === 'queue') && lanStationCfg.stationMode !== j.stationMode) {
               lanStationCfg.stationMode = j.stationMode;
               saveLanStationCfg();
@@ -61769,6 +62006,7 @@ async function encodeMp4(framesObj, opts) {
         const j = r && wifiJobs[r.job];
         if (!j) return;
         delete wifiJobs[r.job];
+        if (r.ok && r.waitWarning) { try { showToast('Printer needs attention (' + r.waitWarning + ') — showing QR now.', 8000); } catch (e) { } }
         if (r.ok) j.res(r); else j.rej(new Error(r.error || 'The printer did not answer.'));
       };
       function wifiNetAvailable() { return !!(window.__PBNet && typeof window.__PBNet.scan === 'function'); }
@@ -61804,7 +62042,8 @@ async function encodeMp4(framesObj, opts) {
           });
           const ippOpts = Object.assign({}, wo,
             wo && wo.quality === 'high720' ? { quality: 'high' } : {},
-            pageDpi && pageDpi !== 300 ? { dpi: pageDpi } : {}
+            pageDpi && pageDpi !== 300 ? { dpi: pageDpi } : {},
+            printFirstHolding ? { waitForComplete: true, waitMaxMs: Math.min(75000, printFirstState.maxWaitMs || 45000) } : {}
           );
           return wifiJob(id => window.__PBNet.printIpp(id, p.ip, paper.w, paper.h, pack.copies, JSON.stringify(pack.pics), JSON.stringify(ippOpts)), pack.ms);
         };
@@ -63838,27 +64077,29 @@ async function encodeMp4(framesObj, opts) {
       })();
 
       async function printCurrentPhoto(auto, copies) {
+        const bailPrintFirst = () => { if (auto === true && printFirstHolding) finishPrintFirst(); return false; };
         try { wifiRelink(); wifiSyncForSize(); } catch (e) { }
         try { if (window._syncColorAdjToPrinter) window._syncColorAdjToPrinter(); } catch (e) { }
-        if (printing || !printSize || !(state === 'result' && shotCanvases.every(Boolean))) return false;
+        if (printing || !printSize || !(state === 'result' && shotCanvases.every(Boolean))) return bailPrintFirst();
         const curPaper = paperFor(printSize);
-        if (curPaper && curPaper.w <= 55 && printQueued > 0) return false;
+        if (curPaper && curPaper.w <= 55 && printQueued > 0) return bailPrintFirst();
         if (!useStation() && lanStationActive() && !lanStationQueueNoPrinter() && !(forcedPrinterName() || printerFor(printSize))) {
           showToast(lanStationMissingPrinterMsg(curPaper && curPaper.name), 6500);
-          return false;
+          return bailPrintFirst();
         }
         const per = sheetsPerCopy(printSize);
         let n = Math.max(1, Math.min(MAX_COPIES, Math.floor(Number(copies) || printPrefs.copies || 1)));
         const room = maxCopies(printSize);
-        if (room < 1) { limitReached(); return false; }
+        if (room < 1) { limitReached(); return bailPrintFirst(); }
         n = Math.min(n, room);
-        if (needsPrintPreview(auto === true)) { _pbAutoPrintPendingUntil = 0; showPrintPreview(auto, n); return false; }        // nothing is counted or sent until the operator has seen the page
+        if (needsPrintPreview(auto === true)) { _pbAutoPrintPendingUntil = 0; showPrintPreview(auto, n); return bailPrintFirst(); }        // nothing is counted or sent until the operator has seen the page
         _pbAutoPrintPendingUntil = 0;
         printing = true;
         refreshPrintUI();
         const _dgPrT0 = performance.now();
         if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printCurrentPhoto start (size=' + printSize + ', copies=' + n + ', auto=' + (auto === true) + ')', { state: 'start', size: printSize, copies: n, auto: auto === true, hasActiveSave: !!_pbActiveSavePromise }, true);
         let espStartedPrint = false, espQueuedPrint = false;
+        let printSucceeded = false, printViaAirPrint = false;
         let pages = null, keepPagesForQueue = false;
         const releasePages = () => { if (pages) { pbReleaseCanvasList(pages); pages = null; } };
         try {
@@ -64009,6 +64250,7 @@ async function encodeMp4(framesObj, opts) {
               ]);
               if (res1 && res2) {
                 if (extraJob) await extraJob;
+                printSucceeded = true;
                 showToast((auto === true ? 'Auto-printing (pooled): ' : 'Printing (pooled): ') + p1 + ' & ' + p2 + ' (' + label + ').');
                 armAutoPrintAfterFirst(auto === true);
                 return true;
@@ -64020,6 +64262,7 @@ async function encodeMp4(framesObj, opts) {
             // The app never falls back to the OS print dialog once a laptop/station printer is chosen: a guest session must not stall behind it.
             if (!sent && (LAPTOP_PRINT || lanStationActive())) return false;
             if (sent) {
+              printSucceeded = true;
               showToast(lastHelperPrintQueued
                 ? ('Queued on Laptop Print Station for review (' + (pname || 'choose printer on laptop') + ' \u00b7 ' + label + ').')
                 : ((auto === true ? 'Auto-printing on ' : 'Printing on ') + allPrintersLabel + ' (' + label + ').'));
@@ -64078,6 +64321,8 @@ async function encodeMp4(framesObj, opts) {
               const imgs = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92);
               const r = JSON.parse(window.__PBPrint.print('Photobooth ' + paper.name, paper.w, paper.h, JSON.stringify(imgs)) || '{}');
               if (r.ok) {
+                printSucceeded = true;
+                printViaAirPrint = !!IOS_APP;
                 _pbLastPrintSentAt = Date.now();
                 const apName = (() => { try { return (IOS_APP && typeof window.__PBPrint.savedAirPrint === 'function') ? (JSON.parse(window.__PBPrint.savedAirPrint() || '{}').name || '') : ''; } catch (e) { return ''; } })();
                 showToast(IOS_APP
@@ -64130,7 +64375,7 @@ async function encodeMp4(framesObj, opts) {
           if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printCurrentPhoto finished (' + Math.round(performance.now() - _dgPrT0) + 'ms)', { state: 'done', ms: Math.round(performance.now() - _dgPrT0), kept: keepPagesForQueue }, true);
           if (espStartedPrint && !espQueuedPrint && typeof cashSend === 'function') { try { cashSend('print_done'); } catch (e) { } }
           refreshPrintUI();
-          if (printFirstHolding) finishPrintFirst();
+          if (printFirstHolding) onPrintFirstDispatchDone(printSucceeded, { airPrint: printViaAirPrint, queued: lastHelperPrintQueued });
           if (printLimits().ev) setTimeout(refreshPrintCount, 1500);
         }
       }
@@ -64359,6 +64604,7 @@ async function encodeMp4(framesObj, opts) {
         autoPrintHint.textContent = autoPrintHintText();
         const pa = document.getElementById('ppAuto'); if (pa) pa.checked = autoPrint;
         const ph = document.getElementById('ppAutoHint'); if (ph) ph.textContent = autoPrint ? autoPrintHintText() : '';
+        try { if (typeof refreshPrintFirstWarnings === 'function') refreshPrintFirstWarnings(); } catch (e) { }
       }
       function setAutoPrint(on, byUser) {
         autoPrint = !!on;
@@ -65225,8 +65471,8 @@ async function encodeMp4(framesObj, opts) {
             G.chip.textContent = 'Decorate';
           } else if (result) {
             G.res.src = previewCanvas.toDataURL('image/jpeg', 0.9);
-            G.msg.textContent = printFirstHolding ? 'Printing your photos…' : 'Looking good!';
-            G.sub.textContent = printFirstHolding ? 'Your QR code will appear once printing is done' : (showQr ? 'Scan to get your photo' : (autoPrint ? 'Printing…' : 'Your photo is ready'));
+            G.msg.textContent = printFirstHolding ? ((printFirstState && printFirstState.doubleChecked) ? 'Still printing…' : 'Printing your photos…') : 'Looking good!';
+            G.sub.textContent = printFirstHolding ? ((printFirstState && printFirstState.guestSub) || 'Your QR code will appear once printing is done') : (showQr ? 'Scan to get your photo' : (autoPrint ? 'Printing…' : 'Your photo is ready'));
             G.chip.textContent = printFirstHolding ? 'Printing' : 'Done';
           } else if (state === 'capturing' && countingDown) {
             G.msg.textContent = 'Look at the camera';
@@ -65840,8 +66086,10 @@ async function buildAndPushTabletState() {
     sub = !retakesAllowed() ? 'Tap Done to save' : shotCanvases.length > 1 ? 'Tap a photo to retake it' : 'Retake it, or tap Done';
     chip = 'Review';
   } else if (result) {
-    msg = printFirstHolding ? 'Printing your photos…' : 'Looking good!';
-    sub = printFirstHolding ? 'Your QR code will appear once printing is done' : (showQr ? 'Scan to get your photo' : (autoPrint ? 'Printing…' : 'Your photo is ready'));
+    const pfDc = !!(typeof printFirstState !== 'undefined' && printFirstState && printFirstState.doubleChecked);
+    const pfSub = (typeof printFirstState !== 'undefined' && printFirstState && printFirstState.guestSub) ? printFirstState.guestSub : '';
+    msg = printFirstHolding ? (pfDc ? 'Still printing…' : 'Printing your photos…') : 'Looking good!';
+    sub = printFirstHolding ? (pfSub || 'Your QR code will appear once printing is done') : (showQr ? 'Scan to get your photo' : (autoPrint ? 'Printing…' : 'Your photo is ready'));
     chip = printFirstHolding ? 'Printing' : 'Done';
   } else if (state === 'capturing' && countingDown) {
     msg = 'Look at the camera';
@@ -68291,9 +68539,41 @@ function renderTabletBridgeSetup(info) {
         if (rrRow) rrRow.style.display = !st ? '' : 'none';
         if (rrHint) rrHint.style.display = !st ? '' : 'none';
         if (afterPrintFirstToggle && typeof printPrefs !== 'undefined') afterPrintFirstToggle.checked = !!printPrefs.printFirst;
+        try { if (typeof refreshPrintFirstWarnings === 'function') refreshPrintFirstWarnings(); } catch (e) { }
         try { qrSection.classList.toggle('qr-off', hideQrOn); } catch (e) { }
         try { if (typeof scheduleAfterPreview === 'function') scheduleAfterPreview(); } catch (e) { }
       }
+      function refreshPrintFirstWarnings() {
+        var pfOn = !!(typeof printPrefs !== 'undefined' && printPrefs && printPrefs.printFirst);
+        var st = typeof shareStationOn !== 'undefined' && shareStationOn;
+        var hasPrintSizes = !!(typeof printSettings === 'function' && printSettings());
+        var needSize = !printSize;
+        var needAuto = !autoPrint;
+        var showWarn = pfOn && hasPrintSizes && (needSize || needAuto);
+        var msg = needSize
+          ? 'Pick a paper size in Printer settings and turn on Auto-print so the booth prints automatically before showing the QR.'
+          : 'Auto-print is currently OFF — turn it on so the booth prints automatically and waits before showing the QR.';
+        var pairs = [
+          ['afterPrintFirstWarn', 'afterPrintFirstWarnText', 'afterPrintFirstAutoBtn', !hideQrOn && !st],
+          ['ppPrintFirstWarn', 'ppPrintFirstWarnText', 'ppPrintFirstAutoBtn', true]
+        ];
+        pairs.forEach(function (item) {
+          var box = document.getElementById(item[0]);
+          var txt = document.getElementById(item[1]);
+          var btn = document.getElementById(item[2]);
+          if (box) box.style.display = (showWarn && item[3]) ? '' : 'none';
+          if (txt) txt.textContent = msg;
+          if (btn) btn.style.display = (!needSize && needAuto) ? 'block' : 'none';
+        });
+      }
+      ['afterPrintFirstAutoBtn', 'ppPrintFirstAutoBtn'].forEach(function (id) {
+        var b = document.getElementById(id);
+        if (b) b.addEventListener('click', function () {
+          if (typeof setAutoPrint === 'function') setAutoPrint(true, true);
+          if (typeof printPrefsChanged === 'function') printPrefsChanged();
+          showToast('Auto-print turned on — QR will now wait for printing to finish.', 4500);
+        });
+      });
       if (afterThemeChips) {
         afterThemeChips.addEventListener('click', function (e) {
           var b = e.target.closest('[data-after-theme]'); if (!b) return;
@@ -69776,8 +70056,14 @@ function renderTabletBridgeSetup(info) {
         sessionNumber = nextSessionNumber();
         renderComposite(); updateUI();
         showQRForCurrentGIF();
-        if (shareStationOn) triggerShareStationHandoff();
-        else {
+        var flipWillPrint = willAutoPrint();
+        if (printPrefs.printFirst && flipWillPrint && !hideQrOn) {
+          beginPrintFirstHold(false);
+          maybeAutoPrint();
+          if (!shareStationOn && qrPopOn) qrPopBegin();
+        } else if (shareStationOn) {
+          triggerShareStationHandoff();
+        } else {
           scheduleResultReset();
           maybeAutoPrint();
           if (qrPopOn) qrPopBegin();

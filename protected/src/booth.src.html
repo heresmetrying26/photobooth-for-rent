@@ -27739,7 +27739,14 @@
                 <option value="6">6s</option>
               </select>
             </div>
-            <p class="panel-hint" style="margin:2px 0 0;">After the last photo, the final preview continues to the result and QR after this pause if nobody interacts. Touches restart the timer.</p>
+            <div class="opt-row" id="lastAdvanceRow">
+              <span class="lbl">After the last photo</span>
+              <select class="mini-select pillify" id="lastAdvanceSelect" aria-label="What happens on the final preview after the last photo">
+                <option value="auto" selected>Show the QR right away</option>
+                <option value="tap">Wait for Save Photo</option>
+              </select>
+            </div>
+            <p class="panel-hint" id="lastAdvanceHint" style="margin:2px 0 0;"><b>Show the QR right away:</b> the final preview continues to the result and QR after the pause above if nobody touches the screen (touches restart the timer). <b>Wait for Save Photo:</b> the final preview stays up until the guest taps <b>Save Photo</b> (it is called <b>Print Photo</b> when Auto-print is on, and <b>Next: Customize</b> when guest stickers are on), and only then does the QR show. Guests can still retake first.</p>
             <label class="toggle-row" style="margin-top:10px;"><input type="checkbox" id="reviewEachToggle" checked>
               Show each photo in the pause</label>
             <label class="toggle-row" id="allowRetakeRow" style="margin-top:6px; display:none;"><input type="checkbox"
@@ -44469,6 +44476,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       let timerSec = 5;        // succeeding photos countdown, in ½-second steps (2..60 s)
       let firstExtraSec = 0;   // legacy compat: extra seconds beyond timerSec on photo 1
       let betweenSec = 4;      // pause after each shot (not after the last)
+      // Setup > Photos > "After the last photo". false: the final preview carries on to the result and QR by itself after betweenSec
+      // (a touch restarts the wait). true: it stays until the guest taps the Save Photo button (doneBtn), then the QR shows.
+      var reviewWaitSave = false;
       let advanceMode = 'auto'; // 'auto' = next photo after the pause; 'tap' = waits for a tap / clicker
       const firstTimerChips = document.getElementById('firstTimerChips');
       const firstTimerInput = document.getElementById('firstTimerInput');
@@ -45206,9 +45216,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         renderSetupPreview(); renderComposite();
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       });
-      function refreshAdvanceUI() { document.getElementById('betweenRow').style.display = advanceMode === 'tap' ? 'none' : ''; }
+      // The pause is still used after the last photo while "Show the QR right away" is chosen, so it hides only when both are "wait".
+      function refreshAdvanceUI() { document.getElementById('betweenRow').style.display = (advanceMode === 'tap' && reviewWaitSave) ? 'none' : ''; }
       document.getElementById('advanceSelect').addEventListener('change', (e) => {
         advanceMode = e.target.value === 'tap' ? 'tap' : 'auto'; refreshAdvanceUI(); updateReadySub();
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      });
+      document.getElementById('lastAdvanceSelect').addEventListener('change', (e) => {
+        reviewWaitSave = e.target.value === 'tap'; refreshAdvanceUI();
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       });
 
@@ -45683,6 +45698,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           function bumpReviewIdle() {
             if (!sess || !sess.reviewing) return;
             clearTimeout(reviewIdleTimer);
+            if (reviewWaitSave) return;   // "Wait for Save Photo": only the Save Photo button (or Space / a clicker) moves on, never a timer
             reviewIdleTimer = setTimeout(function () {
               if (sess && sess.reviewing && sess.reviewEnd) sess.reviewEnd('done');
             }, reviewIdleSec * 1000);
@@ -91377,7 +91393,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(),
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
-          firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, photoFit: photoFit,
+          firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, reviewWaitSave: !!reviewWaitSave, photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome,
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
           outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
@@ -91556,6 +91572,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           else if (typeof s.timerSec === 'number') setFirstTimer(s.timerSec);
           if (typeof s.betweenSec === 'number') { betweenSec = s.betweenSec; setSelectValue('betweenSelect', s.betweenSec); }
           if (s.advanceMode === 'tap' || s.advanceMode === 'auto') { advanceMode = s.advanceMode; setSelectValue('advanceSelect', s.advanceMode); refreshAdvanceUI(); }
+          if (typeof s.reviewWaitSave === 'boolean') { reviewWaitSave = s.reviewWaitSave; setSelectValue('lastAdvanceSelect', s.reviewWaitSave ? 'tap' : 'auto'); refreshAdvanceUI(); }
           if (typeof s.reviewEach === 'boolean') { reviewEach = s.reviewEach; reviewEachToggle.checked = s.reviewEach; }
           if (typeof s.resultReviewSec === 'number') { resultReviewSec = Math.max(0, Math.min(300, Math.floor(s.resultReviewSec) || 0)); setSelectValue('resultReviewSelect', resultReviewSec); }
           if (typeof s.reviewFraming === 'boolean') { reviewFramingOn = s.reviewFraming; var rft = document.getElementById('reviewFramingToggle'); if (rft) rft.checked = reviewFramingOn; }
@@ -103498,7 +103515,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       var ltCache = { sig: '', urls: {} }, ltQueue = [], ltDirty = true, ltTimer = null, ltBusy = false;
       function layoutDesignSig() {
         var s = snapshotSetup({ skipDesignSync: true });
-        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'reviewFraming', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
+        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'reviewWaitSave', 'reviewFraming', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
         return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value;
       }
       function setLayoutThumb(btn, url) {

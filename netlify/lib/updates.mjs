@@ -438,6 +438,14 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-03', title: 'Website: Choose whether the QR shows right away after the last photo, or waits until the guest taps Save Photo', for: ['website'],
+    items: [
+      '📸 New choice in Setup → Session → Countdown & retakes, called After the last photo. Show the QR right away works the way it always has: the final preview moves on to the QR by itself after the pause you set. Wait for Save Photo keeps the final preview on screen until the guest taps Save Photo, and only then shows the QR.',
+      '👆 Guests can still retake a photo before they tap Save Photo. The button is called Print Photo when automatic printing is on, and Next: Customize when guest stickers are on. The Space key and a Bluetooth clicker work the same as a tap.',
+      '✅ Nothing changes for your booth until you switch it: Show the QR right away stays selected.'
+    ]
+  },
+  {
     date: '2026-12-03', title: 'Desktop 1.1.146 & Website: Booth Wi-Fi sets up Windows Firewall for you and never stays switched off', for: ['website', 'app'], app: '1.1.146',
     items: [
       '🔥 Windows Firewall sets itself up: the first time this update opens on a laptop, and each time you turn the booth Wi-Fi on, the app checks that Windows isn’t blocking guests’ phones and fixes it for you. Click Yes when Windows asks. If you choose No, the app asks again the next time you turn the booth Wi-Fi on.',

@@ -26373,12 +26373,17 @@
               is the lowest brightness the live picture gets.</p>
           </div>
           <div id="camSaveRow" style="display:none; margin-top:10px;">
-            <p class="panel-hint" id="camSaveHint">The camera sensor, light and mirror rest when not in use, to save
-              battery and prevent heating.
-              The camera runs only during a guest's session and on this Camera step, and stays idle on the welcome
-              screen (wakes in about a second
-              when a guest taps Start). The preview here pauses after 2 minutes without a touch; touch the screen to
-              resume.</p>
+            <p class="panel-label" style="margin-top:6px;">Camera power</p>
+            <select class="cam-select" id="camPowerSel" aria-label="Camera power">
+              <option value="balanced">Balanced (recommended): stays on while guests keep coming</option>
+              <option value="continuous">Always on: ready instantly, uses more battery</option>
+              <option value="saver">Save battery: rests sooner</option>
+            </select>
+            <p class="panel-hint" id="camPowerHint" style="margin-top:4px;"></p>
+            <p class="panel-hint" id="camSaveHint">The booth wakes the camera by itself when a guest touches the screen
+              or taps Start, so you never switch it on between sessions. It cannot switch on a camera that has turned
+              itself off: on the camera, set Auto Power OFF to Disable. The preview here pauses after 2 minutes without a
+              touch; touch the screen to resume.</p>
             <label class="switch-row" id="sonyDeepRow" style="display:none;">
               <span>Sony: disconnect after 10 idle minutes</span>
               <input type="checkbox" id="sonyDeepToggle" checked>
@@ -42063,8 +42068,24 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // shows the live camera (attractMode === 'camera' or hands-free wave/smile). Everywhere else the camera is really idle
       // and asleep (webcam stream tracks stopped, DSLR mirror down). Wakes up instantly when needed. Turn off in Setup > Camera.
       const USB_IDLE_SLEEP_MS = 2000;      // not needed for this long: switch live view off
-      // Always on (there is no switch any more): a booth that had it turned off before is rested like every other.
-      function usbSaveOn() { return true; }
+      // Camera power (Setup > Camera > Camera power), per device, kept in localStorage 'pb_cam_power' (written as a literal so no
+      // const is read before it is defined).
+      //   balanced (default, nothing stored): the rest described above.
+      //   continuous: live view never switches off, so the picture is ready at once and there are no sleep / wake cycles
+      //               (camWantLive says yes everywhere, usbSaveOn is false). More battery and heat: AC adapter / dummy battery.
+      //   saver: like balanced, but the preview rests sooner and a Canon does not wake early while a layout is chosen.
+      function camPowerMode() { try { var m = localStorage.getItem('pb_cam_power'); return (m === 'continuous' || m === 'saver') ? m : 'balanced'; } catch (e) { return 'balanced'; } }
+      function usbSaveOn() { return camPowerMode() !== 'continuous'; }
+      function usbSetupLiveMs() { return camPowerMode() === 'saver' ? 60 * 1000 : USB_SETUP_LIVE_MS; }
+      function usbScreenLiveMs() { return camPowerMode() === 'saver' ? 2 * 60 * 1000 : USB_SCREEN_LIVE_MS; }
+      function usbPickerLiveMs() { return camPowerMode() === 'saver' ? 0 : USB_PICKER_LIVE_MS; }
+      function sonyDeepMs() { return camPowerMode() === 'saver' ? 3 * 60 * 1000 : SONY_DEEP_SLEEP_MS; }
+      // Back-to-back guests (a USB camera only): after a guest has counted down / shot, Balanced keeps live view on for 3 more minutes,
+      // so a busy run of guests never switches it off and on between them; it rests once nobody has shot for that long.
+      // Save battery has no such wait (it rests right after each guest, as before); Always on never rests.
+      var camGuestAt = 0;
+      function camBusyHoldMs() { return camPowerMode() === 'balanced' ? 3 * 60 * 1000 : 0; }
+      function camBusyHold() { return currentDeviceId === USB_CAM_ID && !!camGuestAt && Date.now() - camGuestAt < camBusyHoldMs(); }
       let usbWantAt = Date.now(), usbPowerBusy = false, usbKeepAt = 0, usbTouchAt = Date.now();
       const USB_SETUP_LIVE_MS = 2 * 60 * 1000;    // Setup > Camera step: the preview pauses after this long without a touch (touch anything to resume)
       const USB_SCREEN_LIVE_MS = 5 * 60 * 1000;   // a welcome screen that shows the camera: same, after this long without a touch
@@ -42114,11 +42135,22 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (vgo && !vgo.hidden) return true;
         } catch (e) { }
         if (typeof fx !== 'undefined' && fx && fx.hands !== 'off') return true;
-        var idleMs = (typeof ANDROID_BUILTIN_IDLE_MS === 'number') ? ANDROID_BUILTIN_IDLE_MS : (5 * 60 * 1000);
+        var idleMs = (typeof camPowerMode === 'function' && camPowerMode() === 'saver') ? (2 * 60 * 1000) : (typeof ANDROID_BUILTIN_IDLE_MS === 'number') ? ANDROID_BUILTIN_IDLE_MS : (5 * 60 * 1000);
         if (typeof usbTouchAt === 'number' && (Date.now() - usbTouchAt) >= idleMs) return false;
         return true;
       }
+      // Does the booth need the camera picture right now? camWantLiveCore says so for what is on screen; on top of that a USB camera
+      // stays on for a few minutes after a guest shot (camBusyHold), but never in Setup, in the background, or while the
+      // camera is given up for the spin arm / LAN QR.
       function camWantLive() {
+        if (DESK_STANDALONE) return false;
+        if ((typeof spinArmOpen !== 'undefined' && spinArmOpen) || (typeof lanQrOpen !== 'undefined' && lanQrOpen)) return false;
+        var want = camWantLiveCore();
+        try { if (want && (usbCam.shooting || flowBusy)) camGuestAt = Date.now(); } catch (e) { }   // a guest is counting down / shooting
+        if (want) return true;
+        return camBusyHold() && !document.hidden && tabSetup.classList.contains('hidden');
+      }
+      function camWantLiveCore() {
         if (DESK_STANDALONE) return false;
         if ((typeof spinArmOpen !== 'undefined' && spinArmOpen) || (typeof lanQrOpen !== 'undefined' && lanQrOpen)) return false;
         if (!usbSaveOn()) return true;
@@ -42149,26 +42181,26 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (!tabSetup.classList.contains('hidden')) {
           const st = usbSetupStep();
           const tabBridgeLive = typeof TABLET_CAM_ID !== 'undefined' && currentDeviceId === TABLET_CAM_ID && typeof tabletCamAvailable === 'function' && tabletCamAvailable();
-          return (st === '4' || (st === '7' && (fx.hands !== 'off' || tabBridgeLive))) && Date.now() - usbTouchAt < USB_SETUP_LIVE_MS;
+          return (st === '4' || (st === '7' && (fx.hands !== 'off' || tabBridgeLive))) && Date.now() - usbTouchAt < usbSetupLiveMs();
         }
         if (state === 'result') return false;                                  // QR, print, share: the guest is done
         if (pickOpen || (typeof btPickOpen !== 'undefined' && btPickOpen)) {
           // A Canon takes 1-3 s to bring live view up, so the "Get ready" picture used to arrive late. While the guest chooses a layout
           // it is woken (it stays on from Get ready to the last photo anyway), and it rests after 90 s without a touch.
           // Everything else (a Nikon keeps its mirror down, webcams rest) stays asleep while choosing.
-          return currentDeviceId === USB_CAM_ID && camIsCanon() && Date.now() - usbTouchAt < USB_PICKER_LIVE_MS;
+          return currentDeviceId === USB_CAM_ID && camIsCanon() && Date.now() - usbTouchAt < usbPickerLiveMs();
         }
         if (flowBusy) return true;                                             // countdown and shooting session
         const wel = document.getElementById('welcomeOverlay');
         const welShowing = wel && wel.classList.contains('on') && !wel.classList.contains('dismissing');
         const liveCamWel = typeof isLiveCamWelcomeShowing === 'function' ? isLiveCamWelcomeShowing() : (attractMode === 'camera');
         if (welShowing) {
-          if (liveCamWel) return Date.now() - usbTouchAt < USB_SCREEN_LIVE_MS;
+          if (liveCamWel) return Date.now() - usbTouchAt < usbScreenLiveMs();
           if (fx.hands !== 'off') return true;
           return false;
         }
-        if (!welcomeOn) return Date.now() - usbTouchAt < USB_SCREEN_LIVE_MS;     // no welcome screen: the camera is the screen (while someone is around)
-        if (liveCamWel) return Date.now() - usbTouchAt < USB_SCREEN_LIVE_MS;   // the welcome screen shows the live camera (while someone is around)
+        if (!welcomeOn) return Date.now() - usbTouchAt < usbScreenLiveMs();     // no welcome screen: the camera is the screen (while someone is around)
+        if (liveCamWel) return Date.now() - usbTouchAt < usbScreenLiveMs();   // the welcome screen shows the live camera (while someone is around)
         if (fx.hands !== 'off') return true;                                   // wave / smile to start needs the picture
         return false;
       }
@@ -42331,7 +42363,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
 
       // The guest's photos are all taken and recorded, or session reset/cancelled: switch live view off immediately.
       function camSleepNow() {
-        try { if (usbSaveOn()) camLiveSleep(); } catch (e) { }
+        try { if (usbSaveOn() && !camBusyHold()) camLiveSleep(); } catch (e) { }
       }
       var usbSleepNow = camSleepNow;
 
@@ -42357,7 +42389,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                 ? 'Camera: disconnected to rest (reconnects when needed).'
                 : camSleeping
                   ? 'Camera: asleep (idle).'
-                  : 'Camera: on.';
+                  : (camPowerMode() === 'continuous' ? 'Camera: on (always on).' : 'Camera: on.');
             }
             const sdRow = document.getElementById('sonyDeepRow'), sdHint = document.getElementById('sonyDeepHint');
             if (sdRow && sdHint) {
@@ -42388,7 +42420,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           }
           if (!camSleeping && streamActive) {
             if (Date.now() - usbWantAt > USB_IDLE_SLEEP_MS) await camLiveSleep();
-          } else if (camSleeping && !camDeep && currentDeviceId === USB_CAM_ID && helperNow && usbCam.camera && sonyDeepOn() && camSleptAt && Date.now() - camSleptAt > SONY_DEEP_SLEEP_MS && camIsSony()) {
+          } else if (camSleeping && !camDeep && currentDeviceId === USB_CAM_ID && helperNow && usbCam.camera && sonyDeepOn() && camSleptAt && Date.now() - camSleptAt > sonyDeepMs() && camIsSony()) {
             await camDeepSleep();
           } else if (!camDeep && currentDeviceId === USB_CAM_ID && helperNow && Date.now() - usbKeepAt > 25000) {
             // Asleep, but still connected: a quiet question now and then keeps the camera from powering itself off.
@@ -42397,6 +42429,25 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           }
         } catch (e) { }
       }, 500);
+      (function () {
+        const sel = document.getElementById('camPowerSel'), hint = document.getElementById('camPowerHint');
+        if (!sel) return;
+        const HINTS = {
+          balanced: 'Recommended. The camera stays on while guests keep coming, one after another, and rests after 3 minutes with no guest. Then it comes back by itself when someone touches the screen or taps Start (a second or two).',
+          continuous: 'The camera picture never switches off, so it is ready the moment a guest taps Start and never has to wake up. It uses more battery and warms the camera: use an AC adapter or dummy battery.',
+          saver: 'Rests the camera right after each guest, and sooner everywhere else: the preview here pauses after 1 minute, a welcome screen that shows the camera after 2 minutes, and a Canon waits for Start instead of waking while a guest picks a layout (its picture then takes 1 to 3 seconds). A Sony disconnects after 3 idle minutes.'
+        };
+        const show = function () { if (hint) hint.textContent = HINTS[sel.value] || HINTS.balanced; };
+        sel.value = camPowerMode();
+        show();
+        sel.addEventListener('change', function () {
+          try { if (sel.value === 'balanced') localStorage.removeItem('pb_cam_power'); else localStorage.setItem('pb_cam_power', sel.value); } catch (e) { }
+          show();
+          usbWantAt = Date.now();
+          usbLog('power-mode', { mode: sel.value, camera: usbCam.name });
+          if (sel.value === 'continuous' && (camDeep || camSleeping)) { try { camLiveWake(); } catch (e) { } }
+        });
+      })();
       (function () {
         const t = document.getElementById('sonyDeepToggle');
         if (!t) return;
@@ -104806,6 +104857,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
     (function () {
       var CURATED_TIPS = {
         cameraSelect: 'Switch between connected webcams, HDMI capture cards, and USB Canon/Nikon/Sony cameras before starting.',
+        camPowerSel: 'Balanced keeps the camera on while guests keep coming and rests it after 3 quiet minutes. Always on never rests (use AC power). Save battery rests it right after each guest.',
         shotTimingSel: 'Auto aligns shutter timing with camera preview delay. Choose an earlier offset if guests move slightly before capture.',
         mirrorToggle: 'When On, guests see themselves mirrored like a bathroom mirror while saved/printed photos keep natural framing.',
         liveBrightSel: 'Brightens only the on-screen live picture (for flash or studio-light setups where the preview looks dark). Photos and prints are not changed.',

@@ -253,8 +253,57 @@ await testAsync('whole-camera live view is lightly shaded, not dark (the live pi
   assert.ok(s && Number(s[1]) <= 45, 'surround shade is at most 45%');
 });
 await testAsync('a Canon is woken while the guest chooses a layout; other cameras stay asleep there', async () => {
-  assert.match(src, /return currentDeviceId === USB_CAM_ID && camIsCanon\(\) && Date\.now\(\) - usbTouchAt < USB_PICKER_LIVE_MS;/);
+  assert.match(src, /return currentDeviceId === USB_CAM_ID && camIsCanon\(\) && Date\.now\(\) - usbTouchAt < usbPickerLiveMs\(\);/);
   assert.match(src, /const USB_PICKER_LIVE_MS = 90 \* 1000;/);
+  // Camera power: balanced keeps the 90 s, Save battery does not wake a Canon early at all.
+  assert.match(src, /function usbPickerLiveMs\(\) \{ return camPowerMode\(\) === 'saver' \? 0 : USB_PICKER_LIVE_MS; \}/);
+});
+await testAsync('camera power: Always on never rests, Balanced is the default, Save battery rests sooner', async () => {
+  assert.match(src, /function camPowerMode\(\) \{ try \{ var m = localStorage\.getItem\('pb_cam_power'\); return \(m === 'continuous' \|\| m === 'saver'\) \? m : 'balanced'; \} catch \(e\) \{ return 'balanced'; \} \}/);
+  assert.match(src, /function usbSaveOn\(\) \{ return camPowerMode\(\) !== 'continuous'; \}/);
+  // Always on = camWantLive says yes (live view stays on), and nothing puts the camera to sleep.
+  assert.match(src, /function camWantLiveCore\(\) \{[\s\S]{0,400}if \(!usbSaveOn\(\)\) return true;/);
+  assert.match(src, /function camSleepNow\(\) \{\s*try \{ if \(usbSaveOn\(\) && !camBusyHold\(\)\) camLiveSleep\(\); \}/);
+  // Save battery: shorter holds on every screen that keeps the camera awake.
+  for (const f of ['usbSetupLiveMs', 'usbScreenLiveMs', 'sonyDeepMs']) assert.match(src, new RegExp('function ' + f + "\\(\\) \\{ return camPowerMode\\(\\) === 'saver'"), f + ' has a Save battery value');
+  assert.ok(!/Date\.now\(\) - usbTouchAt < USB_(SETUP|SCREEN)_LIVE_MS/.test(src), 'no screen still reads the fixed Balanced timers');
+  // The Setup menu has the three choices.
+  assert.match(src, /<select class="cam-select" id="camPowerSel"[\s\S]{0,400}value="balanced"[\s\S]{0,200}value="continuous"[\s\S]{0,200}value="saver"/);
+});
+// The real camWantLive wrapper + camBusyHold from the page, run against stand-in globals (camWantLiveCore is the screen-by-screen logic).
+await testAsync('back-to-back guests: a USB camera stays on between guests for 3 minutes, then rests; Save battery, webcams, Setup and the spin arm do not wait', async () => {
+  const line = n => { const m = new RegExp('^ *(function ' + n + '\\(\\) \\{.*\\})$', 'm').exec(src); assert.ok(m, n + ' found'); return m[1]; };
+  const wrapA = src.indexOf('      function camWantLive() {'), wrapB = src.indexOf('      function camWantLiveCore() {');
+  assert.ok(wrapA > 0 && wrapB > wrapA, 'camWantLive wrapper found');
+  const code = ['var camGuestAt = 0;', line('camPowerMode'), line('camBusyHoldMs'), line('camBusyHold'), src.slice(wrapA, wrapB)].join('\n');
+  const mk = (mode, extra) => {
+    const t = { now: 1e9 };
+    const ctx = Object.assign({
+      DESK_STANDALONE: false, spinArmOpen: false, lanQrOpen: false, USB_CAM_ID: 'usb', currentDeviceId: 'usb', flowBusy: false, coreWants: false,
+      usbCam: { shooting: false }, document: { hidden: false }, tabSetup: { classList: { contains: () => true } },
+      localStorage: { getItem: () => (mode === 'balanced' ? null : mode) }, camWantLiveCore() { return ctx.coreWants; }, Date: { now: () => t.now }
+    }, extra || {});
+    vm.createContext(ctx); vm.runInContext(code, ctx);
+    return { ctx, t };
+  };
+  const guestShoots = ctx => { ctx.coreWants = true; ctx.flowBusy = true; const w = ctx.camWantLive(); ctx.coreWants = false; ctx.flowBusy = false; return w; };
+  // Five guests straight after each other: never off in between.
+  { const { ctx, t } = mk('balanced');
+    for (let g = 1; g <= 5; g++) {
+      assert.equal(guestShoots(ctx), true, 'guest ' + g + ' shooting');
+      t.now += 40000; assert.equal(ctx.camWantLive(), true, 'guest ' + g + ' looks at the result: camera still on');
+      t.now += 60000; assert.equal(ctx.camWantLive(), true, 'a minute later, before guest ' + (g + 1) + ': camera still on');
+    }
+    t.now += 79000; assert.equal(ctx.camWantLive(), true, 'just under 3 minutes after the last shot');
+    t.now += 2000; assert.equal(ctx.camWantLive(), false, 'after 3 quiet minutes the camera rests');
+    assert.equal(guestShoots(ctx), true, 'the next guest after a rest still gets the picture');
+  }
+  { const { ctx } = mk('balanced'); assert.equal(ctx.camWantLive(), false, 'nobody has shot yet: no stay-on'); }
+  { const { ctx, t } = mk('saver'); guestShoots(ctx); t.now += 1000; assert.equal(ctx.camWantLive(), false, 'Save battery rests right after the guest'); }
+  { const { ctx, t } = mk('balanced', { currentDeviceId: 'webcam-1' }); guestShoots(ctx); t.now += 1000; assert.equal(ctx.camWantLive(), false, 'a webcam does not stay on'); }
+  { const { ctx, t } = mk('balanced'); guestShoots(ctx); t.now += 1000; ctx.spinArmOpen = true; assert.equal(ctx.camWantLive(), false, 'the spin arm gets the camera'); ctx.spinArmOpen = false; ctx.lanQrOpen = true; assert.equal(ctx.camWantLive(), false, 'the LAN QR screen gets the camera'); }
+  { const { ctx, t } = mk('balanced'); guestShoots(ctx); t.now += 1000; ctx.document.hidden = true; assert.equal(ctx.camWantLive(), false, 'page in the background: rests'); }
+  { const { ctx, t } = mk('balanced', { tabSetup: { classList: { contains: () => false } } }); guestShoots(ctx); t.now += 1000; assert.equal(ctx.camWantLive(), false, 'Setup open: no stay-on'); }
 });
 
 console.log('\n' + passed + ' checks passed' + (process.exitCode ? ', with failures' : ''));

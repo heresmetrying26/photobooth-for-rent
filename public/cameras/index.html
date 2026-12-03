@@ -462,7 +462,21 @@
        SEARCH HIDE
     ═══════════════════════════════════════ */
     .chip.sch-hidden { display: none }
+    .series.sch-hidden { display: none }
+    .wcf.sch-hidden { display: none }
     .brand-card.sch-hidden { display: none }
+    .search-empty {
+      text-align: center;
+      padding: 36px 24px;
+      background: #fff;
+      border: 1.5px solid var(--line);
+      border-radius: var(--radius-card);
+      color: var(--muted);
+      font-size: 15px;
+      margin-bottom: 48px;
+      box-shadow: var(--shadow-sm);
+    }
+    .search-empty strong { color: var(--ink) }
 
     /* ═══════════════════════════════════════
        RESPONSIVE
@@ -647,8 +661,8 @@
               <div class="series-label">EOS M Series</div>
               <div class="chips" data-series="canon eos m">
                 <span class="chip">M200</span>
-                <span class="chip warn" title="Remote shutter has restrictions from Canon">M50</span>
-                <span class="chip warn" title="Remote shutter has restrictions from Canon">M50 Mark II</span>
+                <span class="chip">M50</span>
+                <span class="chip">M50 Mark II</span>
                 <span class="chip warn" title="Remote shutter has restrictions from Canon">M6 Mark II</span>
                 <span class="chip warn" title="HDMI capture card required; USB is photo transfer only">M10</span>
               </div>
@@ -1039,6 +1053,7 @@
       </div>
 
     </div><!-- /brands -->
+    <div id="searchEmpty" class="search-empty" hidden></div>
 
     <!-- ══ NOTES ══ -->
     <div class="notes-section">
@@ -1056,8 +1071,8 @@
         <div class="note-card">
           <span class="note-icon">⚠️</span>
           <div class="note-body">
-            <strong>Canon EOS M50 / M50 Mark II / M6 Mark II</strong> have remote shutter restrictions from Canon.
-            The physical shutter button still works in Roving mode.
+            <strong>Canon EOS M10</strong> requires an HDMI capture card (USB is photo transfer only).
+            <strong>EOS M6 Mark II</strong> may have remote shutter restrictions from Canon — the physical shutter still works in Roving mode.
           </div>
         </div>
         <div class="note-card">
@@ -1070,8 +1085,8 @@
         <div class="note-card">
           <span class="note-icon">✅</span>
           <div class="note-body">
-            <strong>Canon EOS R and DSLR bodies</strong> support USB live view and remote shutter.
-            Wi-Fi or a USB app menu may need setup first; tap a model for steps.
+            <strong>Canon EOS R, DSLR, and EOS M50 / M50 Mark II bodies</strong> support USB live view and remote shutter.
+            Turn Wi-Fi/Bluetooth off (or pick the USB app menu on EOS R); tap a model for steps.
           </div>
         </div>
         <div class="note-card">
@@ -1147,50 +1162,227 @@
   <script>
     // ── Live search ────────────────────────────────────────
     const searchEl = document.getElementById('search');
+    const searchEmptyEl = document.getElementById('searchEmpty');
     const allCards = [...document.querySelectorAll('.brand-card')];
+    const ROMAN_TO_NUM = { ii: '2', iii: '3', iv: '4', v: '5' };
+    const EXACT_TOKENS = new Set(['ii', 'iii', 'iv', 'v', '2', '3', '4', '5']);
+    const BRAND_ALIASES = {
+      'card-canon': ['canon', 'eos', 'canon eos'],
+      'card-nikon': ['nikon'],
+      'card-sony': ['sony', 'alpha', 'sony alpha'],
+      'card-fuji': ['fuji', 'fujifilm'],
+      'card-webcam': ['webcam', 'webcams', 'usb', 'hdmi', 'capture', 'capture card', 'capture cards']
+    };
 
-    searchEl.addEventListener('input', () => {
-      const q = searchEl.value.trim().toLowerCase();
+    function normSearch(text) {
+      return String(text || '')
+        .toLowerCase()
+        .replace(/α/g, 'a')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    }
+
+    function compactSearch(text) {
+      return String(text || '')
+        .toLowerCase()
+        .replace(/α/g, 'a')
+        .replace(/[^a-z0-9]+/g, '');
+    }
+
+    function buildChipIndex(card, chip) {
+      const modelRaw = chip.textContent.trim();
+      const seriesHost = chip.closest('.series');
+      const dataSeries = chip.closest('[data-series]')?.dataset.series || '';
+      const labelText = seriesHost?.querySelector('.series-label')?.textContent || '';
+      const seriesWords = normSearch(dataSeries + ' ' + labelText).split(/\s+/).filter(Boolean);
+      const modelNorm = normSearch(modelRaw);
+      const modelCompact = compactSearch(modelRaw);
+      const modelWords = new Set(modelNorm.split(/\s+/).filter(Boolean));
+      if (modelCompact) modelWords.add(modelCompact);
+
+      const compactVariants = new Set(modelCompact ? [modelCompact] : []);
+      const romanMatch = modelNorm.match(/^(.+?)\s+(?:mark\s+)?(ii|iii|iv|v)$/);
+      if (romanMatch) {
+        const base = compactSearch(romanMatch[1]);
+        const rom = romanMatch[2];
+        const num = (card.id === 'card-canon' && rom === 'v') ? '' : ROMAN_TO_NUM[rom];
+        modelWords.add('mark');
+        modelWords.add(rom);
+        modelWords.add('mk' + rom);
+        if (base) {
+          modelWords.add(base + rom);
+          compactVariants.add(base + rom);
+          compactVariants.add(base + 'mark' + rom);
+        }
+        if (num) {
+          modelWords.add(num);
+          modelWords.add('mk' + num);
+          modelWords.add('mark' + num);
+          if (base) {
+            modelWords.add(base + num);
+            compactVariants.add(base + num);
+            compactVariants.add(base + 'mark' + num);
+          }
+        }
+      }
+
+      const brandPrefixes = (BRAND_ALIASES[card.id] || []).map(compactSearch);
+      const seriesCompact = compactSearch(dataSeries);
+      if (seriesCompact) brandPrefixes.push(seriesCompact);
+      const compactAll = new Set(compactVariants);
+      compactVariants.forEach(v => {
+        brandPrefixes.forEach(p => { if (p) compactAll.add(p + v); });
+      });
+
+      return {
+        seriesWords,
+        modelWords: [...modelWords],
+        allWords: [...new Set([...seriesWords, ...modelWords])],
+        compactAll: [...compactAll]
+      };
+    }
+
+    function wordMatchesToken(words, tok, allowSinglePrefix) {
+      if (tok.length === 1) {
+        return words.some(w => w === tok || (allowSinglePrefix && w.startsWith(tok)));
+      }
+      if (EXACT_TOKENS.has(tok) || /ii$/.test(tok)) {
+        return words.some(w => w === tok);
+      }
+      return words.some(w => w.includes(tok));
+    }
+
+    function seriesMatchesTokens(seriesWords, tokens) {
+      return tokens.length > 0 && tokens.every(tok => wordMatchesToken(seriesWords, tok, false));
+    }
+
+    function chipMatchesQuery(idx, tokens, qCompact) {
+      if (qCompact.length >= 2) {
+        const compactHit = qCompact.endsWith('i')
+          ? idx.compactAll.some(c => c === qCompact || (c.endsWith(qCompact) && !c.endsWith('i' + qCompact)))
+          : idx.compactAll.some(c => c.includes(qCompact));
+        if (compactHit) return true;
+      }
+      let matchedModel = false;
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        const isTrailingSingle = tok.length === 1 && i === tokens.length - 1;
+        if (wordMatchesToken(idx.modelWords, tok, isTrailingSingle && matchedModel)) {
+          matchedModel = true;
+          continue;
+        }
+        if (wordMatchesToken(idx.seriesWords, tok, false)) continue;
+        return false;
+      }
+      return true;
+    }
+
+    const cardIndex = allCards.map(card => ({
+      card,
+      brandAliases: BRAND_ALIASES[card.id] || [],
+      series: [...card.querySelectorAll('.series')].map(el => {
+        const dataSeries = el.querySelector('[data-series]')?.dataset.series || '';
+        const labelText = el.querySelector('.series-label')?.textContent || '';
+        return {
+          el,
+          words: normSearch(dataSeries + ' ' + labelText).split(/\s+/).filter(Boolean),
+          chips: [...el.querySelectorAll('.chip')].map(chip => ({
+            el: chip,
+            idx: buildChipIndex(card, chip)
+          }))
+        };
+      }),
+      wcfs: [...card.querySelectorAll('.wcf')].map(el => {
+        const text = el.textContent || '';
+        return {
+          el,
+          words: normSearch(text).split(/\s+/).filter(Boolean),
+          compact: compactSearch(text)
+        };
+      })
+    }));
+
+    function filterCameras() {
+      const rawQ = searchEl.value.trim();
+      const qNorm = normSearch(rawQ);
+      const qCompact = compactSearch(rawQ);
+      const tokens = qNorm ? qNorm.split(/\s+/) : [];
+
       document.querySelectorAll('.model-guide-panel').forEach(panel => { panel.hidden = true; });
       document.querySelectorAll('.chip.selected, .wcf.selected').forEach(item => {
         item.classList.remove('selected');
         item.setAttribute('aria-expanded', 'false');
       });
 
-      allCards.forEach(card => {
-        if (!q) {
+      let visibleCards = 0;
+      cardIndex.forEach(entry => {
+        const { card, brandAliases, series, wcfs } = entry;
+        if (!tokens.length) {
           card.classList.remove('sch-hidden');
-          card.querySelectorAll('.chip').forEach(c => c.classList.remove('sch-hidden'));
+          series.forEach(s => {
+            s.el.classList.remove('sch-hidden');
+            s.chips.forEach(c => c.el.classList.remove('sch-hidden'));
+          });
+          wcfs.forEach(w => w.el.classList.remove('sch-hidden'));
+          visibleCards++;
           return;
         }
 
-        const chips = [...card.querySelectorAll('.chip')];
-        const seriesTexts = [...card.querySelectorAll('[data-series]')]
-          .map(el => el.dataset.series.toLowerCase()).join(' ');
-        const brandId = (card.id || '').toLowerCase();
-
-        // Brand-level match — show entire card if brand name matches
-        if (brandId.includes(q) || seriesTexts.includes(q)) {
+        const brandMatch = brandAliases.some(a => a === qNorm || (qNorm.length >= 3 && a.startsWith(qNorm)));
+        if (brandMatch) {
           card.classList.remove('sch-hidden');
-          chips.forEach(c => c.classList.remove('sch-hidden'));
+          series.forEach(s => {
+            s.el.classList.remove('sch-hidden');
+            s.chips.forEach(c => c.el.classList.remove('sch-hidden'));
+          });
+          wcfs.forEach(w => w.el.classList.remove('sch-hidden'));
+          visibleCards++;
           return;
         }
 
         let anyMatch = false;
-        chips.forEach(chip => {
-          const matches = chip.textContent.trim().toLowerCase().includes(q);
-          chip.classList.toggle('sch-hidden', !matches);
-          if (matches) anyMatch = true;
+        series.forEach(s => {
+          if (seriesMatchesTokens(s.words, tokens)) {
+            s.el.classList.remove('sch-hidden');
+            s.chips.forEach(c => c.el.classList.remove('sch-hidden'));
+            anyMatch = true;
+            return;
+          }
+          let seriesHasMatch = false;
+          s.chips.forEach(c => {
+            const matched = chipMatchesQuery(c.idx, tokens, qCompact);
+            c.el.classList.toggle('sch-hidden', !matched);
+            if (matched) seriesHasMatch = true;
+          });
+          s.el.classList.toggle('sch-hidden', !seriesHasMatch);
+          if (seriesHasMatch) anyMatch = true;
         });
 
-        // Check webcam list items too
-        [...card.querySelectorAll('.wcf-text')].forEach(el => {
-          if (el.textContent.toLowerCase().includes(q)) anyMatch = true;
+        wcfs.forEach(w => {
+          const matched = (qCompact.length >= 2 && w.compact.includes(qCompact))
+            || tokens.every(tok => wordMatchesToken(w.words, tok, false));
+          w.el.classList.toggle('sch-hidden', !matched);
+          if (matched) anyMatch = true;
         });
 
         card.classList.toggle('sch-hidden', !anyMatch);
+        if (anyMatch) visibleCards++;
       });
-    });
+
+      if (searchEmptyEl) {
+        if (tokens.length && visibleCards === 0) {
+          searchEmptyEl.textContent = '';
+          const msg = document.createElement('strong');
+          msg.textContent = 'No listed camera matched "' + rawQ + '".';
+          searchEmptyEl.append(msg, ' Try searching just the model number (e.g. M50, R5, A7 IV) — or connect any camera with clean HDMI output using an HDMI capture card.');
+          searchEmptyEl.hidden = false;
+        } else {
+          searchEmptyEl.hidden = true;
+        }
+      }
+    }
+
+    searchEl.addEventListener('input', filterCameras);
 
     // ── Model-specific connection and HDMI guidance ──────────
     const cameraActionSelector = '.chip, .wcf[data-camera-guide]';
@@ -1201,8 +1393,7 @@
     });
 
     function cameraGuideFor(item) {
-      const card = item.closest('.brand-card');
-      if (!card) {
+      if (item.hasAttribute('data-camera-guide')) {
         const type = item.getAttribute('data-camera-guide');
         const guides = {
           uvc: {
@@ -1229,6 +1420,9 @@
         return guides[type] || null;
       }
 
+      const card = item.closest('.brand-card');
+      if (!card) return null;
+
       const model = item.textContent.trim();
       const series = (item.closest('[data-series]')?.getAttribute('data-series') || '').toLowerCase();
       if (card.id === 'card-canon') {
@@ -1237,10 +1431,15 @@
           description: 'This model’s USB connection is for photo transfer only; use HDMI for a live camera picture.',
           requirements: ['Connect the camera’s HDMI output to a capture card, then connect the card to the booth computer by USB.', 'If the camera offers MENU → Shooting settings → HDMI info disp, choose a clean output; otherwise use INFO/DISP to hide overlays.', 'USB alone will not provide the live camera feed. Trigger the shutter with a supported camera-control method; the capture card does not control it.']
         };
-        if (/M50|M6 Mark II/i.test(model)) return {
+        if (/^m50(\s+mark\s+ii)?$/i.test(model)) return {
+          title: 'Canon EOS ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',
+          description: 'Supported over direct USB with live view and remote shutter on Windows, Mac, Android, and iPad — no HDMI capture card needed.',
+          requirements: ['Turn Wi-Fi and Bluetooth OFF on the camera before plugging in (active Wi-Fi blocks wired USB communication on the M50).', 'Use a Micro-USB data cable (not charge-only) straight to the laptop, or via an OTG adapter / powered USB-C hub on Android and iPad.', 'Set the mode dial to P, Tv, Av, or M (not Movie), image quality to JPEG (not RAW-only), Live View shooting to Enable, and Auto Power Off to Disable.', 'Keep a formatted, unlocked SD card inserted and close EOS Utility or EOS Webcam Utility before opening the booth. For full events, use an ACK-E12 dummy battery.']
+        };
+        if (/M6 Mark II/i.test(model)) return {
           title: 'Canon EOS ' + model, route: 'USB supported · shutter has limits', tone: 'limited',
-          description: 'A capture card is not required for the listed USB connection. Canon restricts remote shutter control on these bodies.',
-          requirements: ['If a Wi-Fi connection is active, disconnect it before wired USB; Canon notes that Wi-Fi can block USB communication on these models.', 'Connect a data-capable USB cable directly to the computer and use still-photo mode.', 'In Roving mode, the physical shutter works. A capture card can provide HDMI video but does not remove the remote-shutter restriction.']
+          description: 'A capture card is not required for the listed USB connection. Canon restricts remote shutter control on this body.',
+          requirements: ['If a Wi-Fi connection is active, disconnect it before wired USB; Canon notes that Wi-Fi can block USB communication on this model.', 'Connect a data-capable USB cable directly to the computer and use still-photo mode.', 'In Roving mode, the physical shutter works. A capture card can provide HDMI video but does not remove the remote-shutter restriction.']
         };
         if (series.includes('eos r')) return {
           title: 'Canon EOS ' + model, route: 'USB tethering — no HDMI card', tone: 'usb',

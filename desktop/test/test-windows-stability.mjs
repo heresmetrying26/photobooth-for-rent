@@ -4,9 +4,10 @@
 //  - lib/helper.mjs: deferWarm staggering & clean stopHelper teardown
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   DAY_MS,
   GPU_CACHE_DIRS,
@@ -23,7 +24,7 @@ import {
   markAutoRelaunch,
   setManualSafeGraphics,
   graphicsStatusSummary,
-  APP_CRASHES_FOR_SAFE,
+  safeByDefaultFor,
   windowsAppCrashEvents,
   parseAppCrashLine,
   isGraphicsModule,
@@ -37,6 +38,10 @@ import {
 } from '../lib/usb-enum.mjs';
 import { probeUsbPrinters, setUsbBackend } from '../lib/usbipp.mjs';
 import { initHelper, stopHelper } from '../lib/helper.mjs';
+
+// Most tests are about the automatic escalation, which is what a laptop that is not Safe by default (a Mac, or an operator who chose
+// normal graphics) goes through. The default itself is tested at the end with the real function.
+const evalNormal = (o) => evaluateGraphicsMode({ safeByDefault: false, ...o });
 
 function makeTmpDir(prefix = 'pb4u-stab-') {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -78,21 +83,21 @@ test('startup-probe detects repeated startup freezes, clears stale GPU caches, a
   try {
     const t0 = 1_700_000_000_000;
     // Clean start 1
-    let ev = evaluateGraphicsMode({ dataDir: dir, now: t0 });
+    let ev = evalNormal({ dataDir: dir, now: t0 });
     assert.equal(ev.safe, false);
     assert.equal(ev.sawStartupHang, false);
     markStartupBegin(dir);
     markStartupReady(dir);
 
     // Next start sees no probe -> still normal
-    ev = evaluateGraphicsMode({ dataDir: dir, now: t0 + 10_000 });
+    ev = evalNormal({ dataDir: dir, now: t0 + 10_000 });
     assert.equal(ev.safe, false);
     assert.equal(ev.sawStartupHang, false);
 
     // Simulated startup freeze #1 (killed before markStartupReady)
     seedGpuCaches(dir);
     markStartupBegin(dir);
-    ev = evaluateGraphicsMode({ dataDir: dir, now: t0 + 20_000 });
+    ev = evalNormal({ dataDir: dir, now: t0 + 20_000 });
     assert.equal(ev.sawStartupHang, true);
     assert.equal(ev.safe, false, 'single startup hang clears caches before disabling acceleration');
     assert.equal(ev.clearedCaches.length, GPU_CACHE_DIRS.length);
@@ -101,16 +106,16 @@ test('startup-probe detects repeated startup freezes, clears stale GPU caches, a
     // Simulated startup freeze #2 within 24h -> Safe Graphics activates automatically
     seedGpuCaches(dir);
     markStartupBegin(dir);
-    ev = evaluateGraphicsMode({ dataDir: dir, now: t0 + 60_000 });
+    ev = evalNormal({ dataDir: dir, now: t0 + 60_000 });
     assert.equal(ev.sawStartupHang, true);
     assert.equal(ev.safe, true);
     assert.equal(ev.reason, 'startup-hang');
     assert.equal(existsSync(join(dir, 'GPUCache')), false);
 
     // Safe Graphics stays active for 30 days, then retries automatically
-    const stillSafe = evaluateGraphicsMode({ dataDir: dir, now: t0 + 15 * DAY_MS });
+    const stillSafe = evalNormal({ dataDir: dir, now: t0 + 15 * DAY_MS });
     assert.equal(stillSafe.safe, true);
-    const expired = evaluateGraphicsMode({ dataDir: dir, now: t0 + 31 * DAY_MS });
+    const expired = evalNormal({ dataDir: dir, now: t0 + 31 * DAY_MS });
     assert.equal(expired.safe, false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -134,7 +139,7 @@ test('recordUnresponsive switches to Safe Graphics immediately and enforces auto
     assert.equal(r2.canAutoRelaunch, false);
 
     // Next start picks up Safe Graphics + clears corrupted GPU caches
-    const ev = evaluateGraphicsMode({ dataDir: dir, now: t0 + 65_000 });
+    const ev = evalNormal({ dataDir: dir, now: t0 + 65_000 });
     assert.equal(ev.safe, true);
     assert.equal(ev.reason, 'unresponsive');
     assert.equal(ev.clearedCaches.length, GPU_CACHE_DIRS.length);
@@ -155,17 +160,17 @@ test('recordGpuCrash and setManualSafeGraphics / CLI overrides work cleanly', ()
     // Manual override ON
     const mOn = setManualSafeGraphics({ dataDir: dir, mode: 'on' });
     assert.equal(mOn.mode, 'on');
-    assert.equal(evaluateGraphicsMode({ dataDir: dir, now: t0 + 10_000 }).safe, true);
-    assert.equal(evaluateGraphicsMode({ dataDir: dir, now: t0 + 10_000 }).reason, 'manual');
+    assert.equal(evalNormal({ dataDir: dir, now: t0 + 10_000 }).safe, true);
+    assert.equal(evalNormal({ dataDir: dir, now: t0 + 10_000 }).reason, 'manual');
 
     // Manual reset to AUTO clears crash/hang state
     setManualSafeGraphics({ dataDir: dir, mode: 'auto' });
-    const evAuto = evaluateGraphicsMode({ dataDir: dir, now: t0 + 20_000 });
+    const evAuto = evalNormal({ dataDir: dir, now: t0 + 20_000 });
     assert.equal(evAuto.safe, false);
     assert.equal(evAuto.reason, 'normal');
 
     // CLI flag overrides normal mode
-    const evCli = evaluateGraphicsMode({ dataDir: dir, argv: ['photobooth4u.exe', '--safe-graphics'], now: t0 + 25_000 });
+    const evCli = evalNormal({ dataDir: dir, argv: ['photobooth4u.exe', '--safe-graphics'], now: t0 + 25_000 });
     assert.equal(evCli.safe, true);
     assert.equal(evCli.reason, 'cli');
 
@@ -278,7 +283,7 @@ test('a laptop restart (run marker left behind + Windows unexpected-shutdown eve
   try {
     const t0 = Date.parse('2026-12-02T00:00:00Z');
     markRunBegin(dir, t0);
-    const a = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 3600e3, shutdownCheck: () => EVT, uptimeMs: 600e3 });
+    const a = evalNormal({ dataDir: dir, platform: 'win32', now: t0 + 3600e3, shutdownCheck: () => EVT, uptimeMs: 600e3 });
     assert.ok(a.restart, 'first unexpected restart is reported');
     assert.equal(a.restart.count, 1);
     assert.equal(a.restart.switchedToSafe, false, 'one restart alone does not slow every guest down');
@@ -286,12 +291,12 @@ test('a laptop restart (run marker left behind + Windows unexpected-shutdown eve
     assert.deepEqual(a.restart.events, EVT);
     assert.equal(a.restart.viaEventLog, true);
     // The same marker read again (a second launch that quit at once, or the same start probed twice) is not counted twice.
-    const again = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 3601e3, shutdownCheck: () => EVT, uptimeMs: 600e3 });
+    const again = evalNormal({ dataDir: dir, platform: 'win32', now: t0 + 3601e3, shutdownCheck: () => EVT, uptimeMs: 600e3 });
     assert.equal(again.restart, null, 'same run marker is only counted once');
     assert.equal(again.safe, false);
     // Next run starts, then the laptop dies again.
     markRunBegin(dir, t0 + 2 * 3600e3);
-    const b = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 3 * 3600e3, shutdownCheck: () => EVT, uptimeMs: 600e3 });
+    const b = evalNormal({ dataDir: dir, platform: 'win32', now: t0 + 3 * 3600e3, shutdownCheck: () => EVT, uptimeMs: 600e3 });
     assert.equal(RESTARTS_FOR_SAFE, 2);
     assert.ok(b.restart && b.restart.switchedToSafe, 'second restart switches Safe Graphics on');
     assert.equal(b.safe, true);
@@ -308,16 +313,16 @@ test('an app crash or a normal Windows restart is not counted, and neither is an
     const t0 = Date.parse('2026-12-02T00:00:00Z');
     markRunBegin(dir, t0);
     // The app died alone (Task Manager, crash): Windows reports no unexpected shutdown.
-    const none = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 1000, shutdownCheck: () => [], crashCheck: () => [], uptimeMs: 99e9 });
+    const none = evalNormal({ dataDir: dir, platform: 'win32', now: t0 + 1000, shutdownCheck: () => [], crashCheck: () => [], uptimeMs: 99e9 });
     assert.equal(none.restart, null);
     assert.equal(none.safe, false);
     // A Mac laptop never looks at the marker.
-    const mac = evaluateGraphicsMode({ dataDir: dir, platform: 'darwin', now: t0 + 1000, shutdownCheck: () => { throw new Error('must not be asked'); }, uptimeMs: 1000 });
+    const mac = evalNormal({ dataDir: dir, platform: 'darwin', now: t0 + 1000, shutdownCheck: () => { throw new Error('must not be asked'); }, uptimeMs: 1000 });
     assert.equal(mac.restart, null);
     // A normal quit removes the marker: nothing to count even if the log has old events.
     markRunClean(dir);
     assert.equal(existsSync(join(dir, 'run-marker')), false);
-    const clean = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 2000, shutdownCheck: () => EVT, uptimeMs: 1000 });
+    const clean = evalNormal({ dataDir: dir, platform: 'win32', now: t0 + 2000, shutdownCheck: () => EVT, uptimeMs: 1000 });
     assert.equal(clean.restart, null);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -328,18 +333,18 @@ test('when the Windows log cannot be read the laptop start time decides; an oper
     const t0 = Date.parse('2026-12-02T00:00:00Z');
     // Log unreadable, laptop booted AFTER the app started: counted.
     markRunBegin(dir, t0);
-    const booted = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 3600e3, shutdownCheck: () => null, uptimeMs: 600e3 });
+    const booted = evalNormal({ dataDir: dir, platform: 'win32', now: t0 + 3600e3, shutdownCheck: () => null, uptimeMs: 600e3 });
     assert.ok(booted.restart && booted.restart.viaEventLog === false);
     // Log unreadable, laptop was already running when the app started (the app alone died): not counted.
     markRunBegin(dir, t0 + 7200e3);
-    const same = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 7300e3, shutdownCheck: () => null, crashCheck: () => null, uptimeMs: 30 * 24 * 3600e3 });
+    const same = evalNormal({ dataDir: dir, platform: 'win32', now: t0 + 7300e3, shutdownCheck: () => null, crashCheck: () => null, uptimeMs: 30 * 24 * 3600e3 });
     assert.equal(same.restart, null);
     // The operator pressed "Use normal graphics": restarts are counted but never switch it on.
     setManualSafeGraphics({ dataDir: dir, mode: 'off' });
     markRunBegin(dir, t0 + 8000e3);
-    const e1 = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 8100e3, shutdownCheck: () => EVT, uptimeMs: 100e3 });
+    const e1 = evalNormal({ dataDir: dir, platform: 'win32', now: t0 + 8100e3, shutdownCheck: () => EVT, uptimeMs: 100e3 });
     markRunBegin(dir, t0 + 8200e3);
-    const e2 = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 8300e3, shutdownCheck: () => EVT, uptimeMs: 100e3 });
+    const e2 = evalNormal({ dataDir: dir, platform: 'win32', now: t0 + 8300e3, shutdownCheck: () => EVT, uptimeMs: 100e3 });
     assert.ok(e1.restart && e2.restart);
     assert.equal(e2.restart.switchedToSafe, false);
     assert.equal(e2.safe, false);
@@ -373,7 +378,7 @@ const OTHER_CRASH = ['2026-12-02T01:02:03.0000000+08:00|1000|photobooth4u.exe|KE
 const HANG = ['2026-12-02T01:02:03.0000000+08:00|1002|photobooth4u.exe||'];
 const NO_RESTART = { platform: 'win32', shutdownCheck: () => [], uptimeMs: 99e9 };
 
-test('a crash inside a graphics driver turns Safe Graphics on at once and names the module', () => {
+test('an app crash is reported with the crashed module and whether Safe Graphics was on; shader caches are cleared; counted once per run', () => {
   const dir = makeTmpDir();
   try {
     const t0 = Date.parse('2026-12-02T00:00:00Z');
@@ -385,48 +390,46 @@ test('a crash inside a graphics driver turns Safe Graphics on at once and names 
     assert.equal(a.appCrash.crashes, 1);
     assert.deepEqual(a.appCrash.modules, ['igd10iumd64.dll']);
     assert.equal(a.appCrash.graphicsDriver, true);
-    assert.equal(a.appCrash.switchedToSafe, true);
+    assert.equal(a.appCrash.safeOn, true, 'Windows runs in Safe Graphics by default');
     assert.equal(a.safe, true);
-    assert.equal(a.reason, 'app-crash:igd10iumd64.dll');
+    assert.equal(a.reason, 'default');
     assert.equal(a.clearedCaches.length, GPU_CACHE_DIRS.length, 'half-written shader caches are cleared');
     const text = describeAppCrash(a.appCrash);
-    assert.ok(/igd10iumd64\.dll \(0xc0000005\)/.test(text) && /graphics driver/.test(text) && /Safe graphics is on/.test(text), text);
+    assert.ok(/igd10iumd64\.dll \(0xc0000005\)/.test(text) && /Safe graphics was on/.test(text), text);
     // The same marker read again (a second launch that quit at once) is not counted twice.
     const again = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 3601e3, crashCheck: () => { throw new Error('must not be asked twice'); } });
     assert.equal(again.appCrash, null);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('any other crash waits for the 2nd in a week; an operator who chose normal graphics is never switched', () => {
+test('with Safe Graphics off a crash is reported with advice and never switches anything by itself', () => {
   const dir = makeTmpDir();
   try {
     const t0 = Date.parse('2026-12-02T00:00:00Z');
+    setManualSafeGraphics({ dataDir: dir, mode: 'off' });   // the operator chose normal graphics
     markRunBegin(dir, t0);
-    const a = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 3600e3, crashCheck: () => OTHER_CRASH });
-    assert.equal(a.appCrash.crashes, 1);
-    assert.equal(a.appCrash.graphicsDriver, false);
-    assert.equal(a.appCrash.switchedToSafe, false);
+    const a = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 3600e3, crashCheck: () => GFX_CRASH });
+    assert.equal(a.appCrash.safeOn, false);
     assert.equal(a.safe, false);
-    assert.ok(/second crash this week/.test(describeAppCrash(a.appCrash)));
-    markRunBegin(dir, t0 + 2 * 3600e3);
-    const b = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 3 * 3600e3, crashCheck: () => OTHER_CRASH });
-    assert.equal(APP_CRASHES_FOR_SAFE, 2);
-    assert.equal(b.appCrash.switchedToSafe, true);
-    assert.equal(b.safe, true);
-    assert.equal(b.reason, 'app-crash:KERNELBASE.dll');
-    // Already in Safe Graphics: the crash is still reported but nothing changes.
-    markRunBegin(dir, t0 + 4 * 3600e3);
-    const c = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 5 * 3600e3, crashCheck: () => GFX_CRASH });
-    assert.equal(c.appCrash.alreadySafe, true);
-    assert.equal(c.appCrash.switchedToSafe, false);
-    // Operator pressed "Use normal graphics": counted and reported, never switched.
-    setManualSafeGraphics({ dataDir: dir, mode: 'off' });
-    markRunBegin(dir, t0 + 6 * 3600e3);
-    const d = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 7 * 3600e3, crashCheck: () => GFX_CRASH });
-    assert.equal(d.appCrash.crashes, 1);
-    assert.equal(d.appCrash.switchedToSafe, false);
-    assert.equal(d.safe, false);
-    assert.equal(d.reason, 'manual-off');
+    assert.equal(a.reason, 'manual-off');
+    assert.ok(/graphics driver and Safe graphics was off: turning it on in Setup/.test(describeAppCrash(a.appCrash)));
+    // Any other crash: reported, still nothing switched, even the 2nd and 3rd time.
+    for (let i = 1; i <= 3; i++) {
+      markRunBegin(dir, t0 + i * 7200e3);
+      const o = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + i * 7200e3 + 3600e3, crashCheck: () => OTHER_CRASH });
+      assert.equal(o.appCrash.graphicsDriver, false);
+      assert.equal(o.safe, false);
+      assert.ok(/Safe graphics was off\./.test(describeAppCrash(o.appCrash)));
+    }
+    // A system that is not safe by default (a Mac) is also only told.
+    const dir2 = makeTmpDir();
+    try {
+      markRunBegin(dir2, t0);
+      const n = evaluateGraphicsMode({ dataDir: dir2, platform: 'win32', safeByDefault: false, shutdownCheck: () => [], uptimeMs: 99e9, now: t0 + 3600e3, crashCheck: () => GFX_CRASH });
+      assert.equal(n.appCrash.safeOn, false);
+      assert.equal(n.safe, false);
+      assert.equal(n.reason, 'normal');
+    } finally { rmSync(dir2, { recursive: true, force: true }); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -435,36 +438,36 @@ test('no crash event, a hang event, an unreadable log and a laptop restart are e
   try {
     const t0 = Date.parse('2026-12-02T00:00:00Z');
     markRunBegin(dir, t0);
-    const none = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 1000, crashCheck: () => [] });
+    const none = evalNormal({ dataDir: dir, ...NO_RESTART, now: t0 + 1000, crashCheck: () => [] });
     assert.equal(none.appCrash.crashes, 0);
     assert.equal(none.appCrash.viaEventLog, true);
     assert.equal(none.safe, false);
     assert.ok(/no crash/.test(describeAppCrash(none.appCrash)) && /Task Manager/.test(describeAppCrash(none.appCrash)));
     markRunBegin(dir, t0 + 7200e3);
-    const hang = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 7300e3, crashCheck: () => HANG });
+    const hang = evalNormal({ dataDir: dir, ...NO_RESTART, now: t0 + 7300e3, crashCheck: () => HANG });
     assert.equal(hang.appCrash.crashes, 0);
     assert.equal(hang.appCrash.hangs, 1);
     assert.equal(hang.safe, false);
     assert.ok(/Application Hang/.test(describeAppCrash(hang.appCrash)));
     markRunBegin(dir, t0 + 8000e3);
-    const blind = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 8100e3, crashCheck: () => null });
+    const blind = evalNormal({ dataDir: dir, ...NO_RESTART, now: t0 + 8100e3, crashCheck: () => null });
     assert.equal(blind.appCrash.viaEventLog, false);
     assert.equal(blind.safe, false);
     assert.ok(/could not be read/.test(describeAppCrash(blind.appCrash)));
     markRunBegin(dir, t0 + 9000e3);
-    const thrown = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 9100e3, crashCheck: () => { throw new Error('boom'); } });
+    const thrown = evalNormal({ dataDir: dir, ...NO_RESTART, now: t0 + 9100e3, crashCheck: () => { throw new Error('boom'); } });
     assert.equal(thrown.appCrash.viaEventLog, false, 'a failing lookup never stops the start-up');
     // The laptop did restart: that is the restart path, the crash log is not even asked.
     markRunBegin(dir, t0 + 10000e3);
-    const restarted = evaluateGraphicsMode({ dataDir: dir, platform: 'win32', now: t0 + 10100e3, shutdownCheck: () => EVT, uptimeMs: 100e3, crashCheck: () => { throw new Error('must not be asked'); } });
+    const restarted = evalNormal({ dataDir: dir, platform: 'win32', now: t0 + 10100e3, shutdownCheck: () => EVT, uptimeMs: 100e3, crashCheck: () => { throw new Error('must not be asked'); } });
     assert.ok(restarted.restart);
     assert.equal(restarted.appCrash, null);
     // A normal quit leaves no marker: nothing to look at. A Mac never looks at all.
     markRunClean(dir);
-    const clean = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 11000e3, crashCheck: () => { throw new Error('must not be asked'); } });
+    const clean = evalNormal({ dataDir: dir, ...NO_RESTART, now: t0 + 11000e3, crashCheck: () => { throw new Error('must not be asked'); } });
     assert.equal(clean.appCrash, null);
     markRunBegin(dir, t0 + 12000e3);
-    const mac = evaluateGraphicsMode({ dataDir: dir, platform: 'darwin', now: t0 + 12100e3, crashCheck: () => { throw new Error('must not be asked'); } });
+    const mac = evalNormal({ dataDir: dir, platform: 'darwin', now: t0 + 12100e3, crashCheck: () => { throw new Error('must not be asked'); } });
     assert.equal(mac.appCrash, null);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -511,4 +514,68 @@ test('canAutoRelaunchNow honours the 5-minute cooldown', () => {
     assert.equal(canAutoRelaunchNow({ dataDir: dir, now: t0 + 60_000 }), false);
     assert.equal(canAutoRelaunchNow({ dataDir: dir, now: t0 + 5 * 60_000 }), true);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---- Safe Graphics is the default on Windows, from the very first start ----
+test('a fresh Windows install starts in Safe Graphics with hardware acceleration off; a Mac does not', () => {
+  const dir = makeTmpDir();
+  try {
+    assert.equal(safeByDefaultFor('win32'), true);
+    assert.equal(safeByDefaultFor('darwin'), false);
+    assert.equal(safeByDefaultFor('linux'), false);
+    const win = evaluateGraphicsMode({ dataDir: dir, argv: ['photobooth4u.exe'], platform: 'win32', shutdownCheck: () => [], crashCheck: () => [] });
+    assert.equal(win.safe, true, 'no crash, freeze or restart is needed first');
+    assert.equal(win.reason, 'default');
+    assert.equal(win.manualSafe, null);
+    const sw = buildChromiumSwitches({ platform: 'win32', safe: win.safe });
+    assert.equal(sw.disableHardwareAcceleration, true);
+    const mac = evaluateGraphicsMode({ dataDir: makeTmpDir(), argv: ['photobooth4u'], platform: 'darwin' });
+    assert.equal(mac.safe, false);
+    assert.equal(mac.reason, 'normal');
+    assert.equal(buildChromiumSwitches({ platform: 'darwin', safe: mac.safe }).disableHardwareAcceleration, false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the operator\u2019s choice beats the default, and "automatic" goes back to the default on Windows', () => {
+  const dir = makeTmpDir();
+  try {
+    const t0 = 1_700_500_000_000;
+    const win = (extra = {}) => evaluateGraphicsMode({ dataDir: dir, platform: 'win32', shutdownCheck: () => [], crashCheck: () => [], now: t0, ...extra });
+    assert.equal(win().safe, true);
+    // "Use normal graphics" sends 'off' on Windows (the page sends 'off' there, because 'auto' would be Safe again).
+    assert.equal(setManualSafeGraphics({ dataDir: dir, mode: 'off' }).mode, 'off');
+    const off = win();
+    assert.equal(off.safe, false);
+    assert.equal(off.reason, 'manual-off');
+    assert.equal(buildChromiumSwitches({ platform: 'win32', safe: off.safe }).disableHardwareAcceleration, false);
+    assert.equal(graphicsStatusSummary({ dataDir: dir, activeSafe: off.safe, activeReason: off.reason, platform: 'win32' }).safeByDefault, true);
+    // A freeze or crash while the operator wants normal graphics never turns Safe on behind their back.
+    recordUnresponsive({ dataDir: dir, safe: false, now: t0 });
+    recordGpuCrash({ dataDir: dir, reason: 'crashed', safe: false, now: t0 });
+    recordGpuCrash({ dataDir: dir, reason: 'crashed', safe: false, now: t0 + 1000 });
+    assert.equal(win({ now: t0 + 2000 }).safe, false);
+    // "Use Safe graphics" is 'on'; 'auto' is the default again, and Safe on Windows.
+    assert.equal(setManualSafeGraphics({ dataDir: dir, mode: 'on' }).mode, 'on');
+    assert.equal(win().reason, 'manual');
+    assert.equal(setManualSafeGraphics({ dataDir: dir, mode: 'auto' }).mode, 'auto');
+    const auto = win();
+    assert.equal(auto.safe, true);
+    assert.equal(auto.reason, 'default');
+    // The command line still works.
+    assert.equal(win({ argv: ['photobooth4u.exe', '--disable-gpu'] }).reason, 'cli');
+    // The Mac still goes back to automatic escalation: its summary says 'auto' sends it there.
+    assert.equal(graphicsStatusSummary({ dataDir: dir, activeSafe: false, activeReason: 'normal', platform: 'darwin' }).safeByDefault, false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('Setup\u2019s graphics button and the app agree: on Windows "Use normal graphics" sends off, never auto', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const page = readFileSync(join(root, 'protected', 'src', 'booth.src.html'), 'utf8');
+  assert.ok(page.includes("var nextMode = curSafe ? (safeIsDefault ? 'off' : 'auto') : 'on';"), 'a button that sent auto would leave Windows in Safe Graphics for good');
+  assert.ok(page.includes('safeIsDefault = !!g.safeByDefault;'));
+  const main = readFileSync(join(root, 'desktop', 'main.mjs'), 'utf8');
+  assert.ok(main.includes("const cleanMode = mode === 'on' ? 'on' : mode === 'off' ? 'off' : 'auto';"));
+  assert.ok(main.includes("relaunchArgs(cleanMode === 'on' ? ['--safe-graphics'] : [])"), 'only "on" restarts with the Safe flag; "off" restarts without it');
+  const built = readFileSync(join(root, 'protected', 'booth.html'), 'utf8');
+  assert.ok(built.includes("var nextMode = curSafe ? (safeIsDefault ? 'off' : 'auto') : 'on';"), 'the generated booth page is rebuilt (npm run build)');
 });

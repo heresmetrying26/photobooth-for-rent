@@ -7,6 +7,10 @@
 //   If the operator closes the frozen window via Task Manager, crash-only counters stay at 0 and every next
 //   launch hangs the same way.
 //
+// Default: on Windows, Safe Graphics (hardware acceleration off) is ON from the very first start, on a fresh install and on every
+// laptop that never chose otherwise (owner's decision, 2026-12-03: a frozen or closing app costs more than slower drawing). The
+// operator's "Use normal graphics" (manualSafe === false) opts out. The Mac keeps the automatic behaviour described below.
+//
 // How this protects the laptop:
 //   1. Windows startup flags disable SkiaGraphite (staying on proven Ganesh + ANGLE D3D11) and never force
 //      enable-gpu-rasterization over Chromium's driver allowlist.
@@ -22,8 +26,8 @@
 //      switches Safe Graphics on for 30 days (it also clears the GPU caches) and the Windows reason goes into camera.log.
 //   6. Windows only: when the run marker is left behind but the laptop did NOT restart, the app itself ended (a crash, Task Manager,
 //      an installer, or Windows short of memory). Windows' Application log is read for a crash of photobooth4u.exe and the module that
-//      crashed goes into camera.log. A crash inside a graphics driver (Intel / AMD / NVIDIA / Direct3D / ANGLE) switches Safe Graphics on
-//      at once; any other crash does so at the 2nd in 7 days.
+//      crashed goes into camera.log, with whether it was a graphics driver (Intel / AMD / NVIDIA / Direct3D / ANGLE) and whether
+//      Safe Graphics was on at the time.
 import { readFileSync, writeFileSync, rmSync, existsSync, openSync, writeSync, fsyncSync, closeSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -38,7 +42,8 @@ export const GPU_CACHE_DIRS = ['GPUCache', 'DawnGraphiteCache', 'DawnWebGPUCache
 
 export const RESTART_WINDOW_MS = 7 * DAY_MS;
 export const RESTARTS_FOR_SAFE = 2;
-export const APP_CRASHES_FOR_SAFE = 2;
+/** Windows runs in Safe Graphics unless the operator chose normal graphics; other systems switch only after trouble. */
+export const safeByDefaultFor = (platform = process.platform) => platform === 'win32';
 
 const gfxPath = (dataDir) => join(dataDir, 'graphics.json');
 const probePath = (dataDir) => join(dataDir, 'startup-probe');
@@ -114,10 +119,9 @@ export function describeAppCrash(ac) {
   const crashes = parsed.filter((p) => p.id === 1000);
   if (crashes.length) {
     const what = crashes.map((p) => (p.module || 'unknown module') + (p.code ? ' (0x' + p.code.replace(/^0x/i, '') + ')' : '')).join(', ');
-    const tail = ac.switchedToSafe
-      ? (ac.graphicsDriver ? ' That is a graphics driver, so Safe graphics is on for the next 30 days.' : ' Safe graphics is on for the next 30 days.')
-      : ac.alreadySafe ? ' Safe graphics was already on.'
-      : ' A second crash this week turns Safe graphics on.';
+    const tail = ac.safeOn
+      ? ' Safe graphics was on.'
+      : ac.graphicsDriver ? ' That is a graphics driver and Safe graphics was off: turning it on in Setup may stop it.' : ' Safe graphics was off.';
     return 'photobooth4u crashed last time: ' + what + '.' + tail;
   }
   if (parsed.length) return 'photobooth4u stopped responding and Windows closed it last time (Windows logged an Application Hang).';
@@ -145,7 +149,6 @@ export function readGraphicsState(dataDir) {
     lastReason: typeof raw.lastReason === 'string' ? raw.lastReason : '',
     restarts: Array.isArray(raw.restarts) ? raw.restarts : [],
     lastRestartRunAt: Number(raw.lastRestartRunAt) || 0,
-    appCrashes: Array.isArray(raw.appCrashes) ? raw.appCrashes : [],
     lastCrashRunAt: Number(raw.lastCrashRunAt) || 0
   };
 }
@@ -178,7 +181,7 @@ export function clearGpuCaches(dataDir) {
  * Evaluates whether this launch should run in Safe Graphics mode (hardware acceleration off).
  * Must be called BEFORE app.whenReady() and before Chromium creates any GPU/shader cache files.
  */
-export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), platform = process.platform, uptimeMs = uptime() * 1000, shutdownCheck = windowsUnexpectedShutdowns, crashCheck = windowsAppCrashEvents }) {
+export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), platform = process.platform, uptimeMs = uptime() * 1000, shutdownCheck = windowsUnexpectedShutdowns, crashCheck = windowsAppCrashEvents, safeByDefault = safeByDefaultFor(platform) }) {
   const args = Array.isArray(argv) ? argv : [];
   const cliSafe = args.some((a) => a === '--safe-graphics' || a === '--disable-gpu');
   const st = readGraphicsState(dataDir);
@@ -240,19 +243,10 @@ export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), pla
         const crashed = parsed.filter((p) => p.id === 1000);
         const modules = [...new Set(crashed.map((p) => p.module).filter(Boolean))];
         const graphicsDriver = modules.some(isGraphicsModule);
-        appCrash = { at, events: lines, viaEventLog: Array.isArray(found), crashes: crashed.length, hangs: parsed.length - crashed.length, modules, graphicsDriver, switchedToSafe: false, alreadySafe: false };
-        if (crashed.length) {
-          st.clearCache = true;   // a crash can leave half-written GPU shader caches
-          st.appCrashes = cleanTsList(st.appCrashes, now, CRASH_WINDOW_MS).concat(now);
-          const safeNow = st.manualSafe === true || (st.safeAt > 0 && now - st.safeAt < SAFE_GFX_DAYS * DAY_MS);
-          if (safeNow) appCrash.alreadySafe = true;
-          else if (st.manualSafe !== false && (graphicsDriver || st.appCrashes.length >= APP_CRASHES_FOR_SAFE)) {
-            st.safeAt = now;
-            st.lastReason = 'app-crash' + (modules[0] ? ':' + modules[0].slice(0, 32) : '');
-            st.appCrashes = [];
-            appCrash.switchedToSafe = true;
-          }
-        }
+        // Was Safe Graphics on during that run? (Decided the same way as below; the operator's choice wins.)
+        const safeOn = st.manualSafe === true || (st.manualSafe !== false && (safeByDefault || (st.safeAt > 0 && now - st.safeAt < SAFE_GFX_DAYS * DAY_MS)));
+        appCrash = { at, events: lines, viaEventLog: Array.isArray(found), crashes: crashed.length, hangs: parsed.length - crashed.length, modules, graphicsDriver, safeOn };
+        if (crashed.length) st.clearCache = true;   // a crash can leave half-written GPU shader caches
         dirty = true;
       }
     }
@@ -272,6 +266,9 @@ export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), pla
   } else if (st.safeAt && now - st.safeAt < SAFE_GFX_DAYS * DAY_MS) {
     safe = true;
     reason = st.lastReason || 'auto';
+  } else if (safeByDefault) {
+    safe = true;
+    reason = 'default';
   }
 
   let clearedCaches = [];
@@ -425,11 +422,12 @@ export function setManualSafeGraphics({ dataDir, mode = 'auto' }) {
 }
 
 /** Plain summary for the booth's Diagnostics drawer. */
-export function graphicsStatusSummary({ dataDir, activeSafe, activeReason }) {
+export function graphicsStatusSummary({ dataDir, activeSafe, activeReason, platform = process.platform }) {
   const st = readGraphicsState(dataDir);
   const mode = st.manualSafe === true ? 'on' : st.manualSafe === false ? 'off' : 'auto';
   return {
     safe: !!activeSafe,
+    safeByDefault: safeByDefaultFor(platform),   // true: "Use normal graphics" must send 'off', because 'auto' means Safe here
     reason: String(activeReason || 'normal'),
     mode,
     manualSafe: st.manualSafe,

@@ -104551,13 +104551,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         (function () {
           var gBox = document.getElementById('deskGfxBox'), gHint = document.getElementById('deskGfxHint'), gBtn = document.getElementById('deskGfxToggleBtn');
           if (!(gBox && gHint && gBtn && api.graphicsInfo && api.setSafeGraphics)) return;
-          var curSafe = false;
+          var curSafe = false, safeIsDefault = false;
           function renderGfx(g) {
             if (!g) return;
             curSafe = !!g.safe;
+            safeIsDefault = !!g.safeByDefault;   // Windows: Safe is the default, so going back to normal has to be chosen ('off')
             gBox.style.display = '';
             gHint.textContent = curSafe
-              ? 'Safe graphics mode is ON (prevents \u201cNot Responding\u201d freezes on laptops with unstable graphics drivers).'
+              ? 'Safe graphics mode is ON' + (safeIsDefault ? ' (the default on Windows laptops)' : '') + ': it prevents \u201cNot Responding\u201d freezes on laptops with unstable graphics drivers. If live view or video looks choppy on a laptop that never freezes, you can switch to normal graphics.'
               : 'Normal graphics mode is ON. If this laptop ever freezes or shows \u201cNot Responding\u201d, switch to Safe graphics mode.';
             gBtn.textContent = curSafe ? 'Use normal graphics & restart' : 'Use Safe graphics & restart';
             gBtn.disabled = false;
@@ -104567,7 +104568,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             if (document.querySelector('.app-shell.capturing')) { showToast('Finish the current session before restarting.'); return; }
             gBtn.disabled = true;
             gBtn.textContent = 'Restarting\u2026';
-            var nextMode = curSafe ? 'auto' : 'on';
+            var nextMode = curSafe ? (safeIsDefault ? 'off' : 'auto') : 'on';
             api.setSafeGraphics(nextMode, true).catch(function () { gBtn.disabled = false; api.graphicsInfo().then(renderGfx).catch(function () { }); });
           });
         })();

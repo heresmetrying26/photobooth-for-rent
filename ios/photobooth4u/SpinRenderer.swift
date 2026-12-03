@@ -130,7 +130,7 @@ final class SpinRenderer {
         var customOverlayKey: String = ""
         var musicURL: URL? = nil
         var trimStartSec: Double = 0.25
-        var maxSourceSec: Double = 18.0
+        var maxSourceSec: Double = 30.0
 
         // Convenience shims matching legacy callers
         var motion: MotionPreset {
@@ -203,25 +203,22 @@ final class SpinRenderer {
             return
         }
 
-        let safeTrim = (totalSec > 2.2) ? min(max(0.0, options.trimStartSec), totalSec * 0.15) : 0.0
+        let safeTrim = (totalSec > 2.2) ? min(max(0.0, options.trimStartSec), totalSec * 0.12) : 0.0
         let availSec = max(0.3, totalSec - safeTrim)
         let motion = MotionPreset(compatibleRaw: look.preset)
-        let usesReverse = (motion == .boomerang || motion == .slowMoRoller || (look.speed == "custom" && look.reverse))
+        let isCustomPreset = look.preset.lowercased() == "custom"
+        let usesReverse = (motion == .boomerang || motion == .slowMoRoller || (isCustomPreset && look.reverse))
+        // Always edit 100% of the full raw recording (up to 30s forward; up to 10s full-spin chunked reverse for Boomerang)
         let targetSec = look.targetDuration > 0 ? Double(max(12, min(45, look.targetDuration))) : 0.0
-        let revMaxSrc = targetSec >= 30.0 ? 5.5 : 4.8
-        let maxSrc = usesReverse ? min(options.maxSourceSec, revMaxSrc) : options.maxSourceSec
-        var usedSec = min(availSec, max(0.8, maxSrc))
-        var effectiveTrim = safeTrim
-
-        // If Super Slow (0.25x) with an explicit Reels target would run overly long, center-window the best middle moment.
-        if motion == .superSlow && targetSec > 0.0 && usedSec * 4.0 > targetSec + 1.5 {
-            let bestWin = max(1.5, targetSec / 4.0)
-            effectiveTrim = safeTrim + max(0.0, (usedSec - bestWin) * 0.5)
-            usedSec = bestWin
-        }
+        let maxSrc: Double = {
+            if motion == .boomerang { return min(options.maxSourceSec, 10.0) }
+            return options.maxSourceSec
+        }()
+        let usedSec = min(availSec, max(0.8, maxSrc))
+        let effectiveTrim = safeTrim
 
         // Auto-cap reverse modes AND long 30–45s exports to <=720p so VideoToolbox stays cool, ~2.2x faster, and quick over Wi-Fi QR
-        let isLongExport = targetSec >= 30.0
+        let isLongExport = targetSec >= 30.0 || usedSec >= 14.0
         let effectiveQuality: Int = {
             if look.quality == 540 { return 540 }
             if look.quality == 720 || usesReverse || isLongExport { return 720 }
@@ -245,90 +242,158 @@ final class SpinRenderer {
         var zoomWindows: [(Double, Double)] = []
 
         do {
-            // Unified segment definition for all 8 motion modes (with Reels 15–25s target pacing)
+            // Single continuous pass across 100% of the raw clip (ZERO looping/repeating, ZERO cut-off!)
             struct SegSpec {
                 let srcOffset: Double
                 let srcDur: Double
-                let rawOutDur: Double
+                var outDur: Double
                 let rate: Double
+                let isHeroSlow: Bool
             }
 
-            let customRates: [Double] = {
-                if !look.rates.isEmpty && (look.speed == "custom" || motion == .fastSlowFast || motion == .fastThenSlow || motion == .slowMoRoller || motion == .superSlow) {
-                    return look.rates.map { max(0.25, min(4.0, $0)) }
-                }
-                switch motion {
-                case .superSlow: return [0.25]
-                case .fastSlowFast: return [2.0, 0.5, 2.0]
-                case .fastThenSlow: return [2.0, 0.5]
-                case .slowMoRoller: return [1.0, 0.25, 2.0, 0.5]
-                default: return []
-                }
-            }()
-
             var segs: [SegSpec] = []
-            if look.speed == "custom" && !customRates.isEmpty {
-                let part = usedSec / Double(customRates.count)
-                for (idx, r) in customRates.enumerated() {
-                    segs.append(SegSpec(srcOffset: Double(idx) * part, srcDur: part, rawOutDur: max(0.15, part / r), rate: r))
+            if isCustomPreset && !look.rates.isEmpty {
+                let clean = look.rates.map { max(0.20, min(4.0, $0)) }
+                let part = usedSec / Double(clean.count)
+                for (idx, r) in clean.enumerated() {
+                    segs.append(SegSpec(srcOffset: Double(idx) * part, srcDur: part, outDur: max(0.15, part / r), rate: r, isHeroSlow: r < 0.9))
                 }
             } else {
                 switch motion {
                 case .original:
-                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, rawOutDur: usedSec, rate: 1.0))
+                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec, rate: 1.0, isHeroSlow: false))
                 case .slowMo:
-                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, rawOutDur: usedSec * 2.0, rate: 0.5))
+                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
                 case .superSlow:
-                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, rawOutDur: usedSec * 4.0, rate: 0.25))
+                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 4.0, rate: 0.25, isHeroSlow: true))
                 case .speedRamp:
                     if usedSec < 1.4 {
-                        segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, rawOutDur: usedSec * 2.0, rate: 0.5))
+                        segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
                     } else {
-                        let p1 = usedSec * 0.25
-                        let p2 = usedSec * 0.50
+                        let p1 = usedSec * 0.22
+                        let p2 = usedSec * 0.56
                         let p3 = max(0.2, usedSec - p1 - p2)
-                        segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, rawOutDur: p1 / 2.0, rate: 2.0))
-                        segs.append(SegSpec(srcOffset: p1, srcDur: p2, rawOutDur: p2 / 0.40, rate: 0.40))
-                        segs.append(SegSpec(srcOffset: p1 + p2, srcDur: p3, rawOutDur: p3 / 2.0, rate: 2.0))
+                        segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, outDur: p1 / 2.0, rate: 2.0, isHeroSlow: false))
+                        segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / 0.35, rate: 0.35, isHeroSlow: true))
+                        segs.append(SegSpec(srcOffset: p1 + p2, srcDur: p3, outDur: p3 / 2.0, rate: 2.0, isHeroSlow: false))
+                    }
+                case .fastSlowFast:
+                    if usedSec < 1.4 {
+                        segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
+                    } else {
+                        let p1 = usedSec * 0.22
+                        let p2 = usedSec * 0.56
+                        let p3 = max(0.2, usedSec - p1 - p2)
+                        segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, outDur: p1 / 2.0, rate: 2.0, isHeroSlow: false))
+                        segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / 0.40, rate: 0.40, isHeroSlow: true))
+                        segs.append(SegSpec(srcOffset: p1 + p2, srcDur: p3, outDur: p3 / 2.0, rate: 2.0, isHeroSlow: false))
+                    }
+                case .fastThenSlow:
+                    if usedSec < 1.4 {
+                        segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 2.0, rate: 0.5, isHeroSlow: true))
+                    } else {
+                        let p1 = usedSec * 0.28
+                        let p2 = max(0.2, usedSec - p1)
+                        segs.append(SegSpec(srcOffset: 0.0, srcDur: p1, outDur: p1 / 2.0, rate: 2.0, isHeroSlow: false))
+                        segs.append(SegSpec(srcOffset: p1, srcDur: p2, outDur: p2 / 0.40, rate: 0.40, isHeroSlow: true))
+                    }
+                case .slowMoRoller:
+                    // Uses 100% of the full raw clip in forward multi-speed roller + crisp reverse finale of the last <=4.5s
+                    let w: [(Double, Double, Bool)] = [(0.20, 1.25, false), (0.35, 0.32, true), (0.15, 2.0, false), (0.30, 0.45, true)]
+                    var off = 0.0
+                    for (idx, item) in w.enumerated() {
+                        let d = (idx == w.count - 1) ? max(0.15, usedSec - off) : usedSec * item.0
+                        segs.append(SegSpec(srcOffset: off, srcDur: d, outDur: max(0.15, d / item.1), rate: item.1, isHeroSlow: item.2))
+                        off += d
                     }
                 case .boomerang:
-                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, rawOutDur: usedSec * 1.15, rate: 0.87))
-                case .fastSlowFast, .fastThenSlow, .slowMoRoller:
-                    let rates = customRates.isEmpty ? [2.0, 0.5, 2.0] : customRates
-                    let part = usedSec / Double(rates.count)
-                    for (idx, r) in rates.enumerated() {
-                        segs.append(SegSpec(srcOffset: Double(idx) * part, srcDur: part, rawOutDur: max(0.15, part / r), rate: r))
-                    }
+                    segs.append(SegSpec(srcOffset: 0.0, srcDur: usedSec, outDur: usedSec * 1.15, rate: 0.87, isHeroSlow: true))
                 }
             }
 
-            let rawFwdSec = segs.reduce(0.0) { $0 + $1.rawOutDur }
-            let rawRevSec = usesReverse ? (usedSec * 1.15) : 0.0
-            let rawCycleSec = max(0.3, rawFwdSec + rawRevSec)
+            // Reverse source window: Boomerang reverses the FULL usedSec; Roller reverses a smooth finale (last <=4.5s)
+            let revSrcDur: Double = {
+                if !usesReverse { return 0.0 }
+                if motion == .boomerang { return usedSec }
+                return min(usedSec, 4.5)
+            }()
+            let revSrcStart = effectiveTrim + max(0.0, usedSec - revSrcDur)
+            var revOutSec = usesReverse ? (revSrcDur * 1.15) : 0.0
 
-            var cycles = 1
-            var stretch = 1.0
-            if targetSec > 0.0 {
-                if motion == .original {
-                    if rawCycleSec < targetSec {
-                        cycles = max(1, min(5, Int(round(targetSec / max(0.5, rawCycleSec)))))
+            // Fit ONE seamless continuous pass cleanly toward targetSec by adjusting slow-motion pacing (NEVER looping!)
+            if targetSec > 0.0 && motion != .original {
+                let slowMinRate = 0.20
+                let fastMinRate = 1.15
+                if motion == .boomerang {
+                    // Single smooth Forward -> Reverse pass hitting targetSec cleanly
+                    let halfTarget = targetSec * 0.5
+                    let minHalf = usedSec * 0.85
+                    let maxHalf = usedSec / 0.28
+                    let clampedHalf = max(minHalf, min(maxHalf, halfTarget))
+                    segs[0].outDur = clampedHalf
+                    revOutSec = clampedHalf
+                } else {
+                    let curFwd = segs.reduce(0.0) { $0 + $1.outDur }
+                    let curTotal = curFwd + revOutSec
+                    if curTotal < targetSec {
+                        // First expand hero slow-mo segments (down to 0.20x floor) while keeping fast parts snappy!
+                        let slowIdx = segs.indices.filter { segs[$0].isHeroSlow }
+                        let maxSlowExtra = slowIdx.reduce(0.0) { acc, i in
+                            let maxD = segs[i].srcDur / slowMinRate
+                            return acc + max(0.0, maxD - segs[i].outDur)
+                        }
+                        let maxRevExtra = usesReverse ? max(0.0, (revSrcDur / 0.35) - revOutSec) : 0.0
+                        var deficit = targetSec - curTotal
+                        let slowPool = maxSlowExtra + maxRevExtra
+                        if slowPool > 0.01 {
+                            let frac = min(1.0, deficit / slowPool)
+                            for i in slowIdx {
+                                let maxD = segs[i].srcDur / slowMinRate
+                                let add = max(0.0, maxD - segs[i].outDur) * frac
+                                segs[i].outDur += add
+                                deficit -= add
+                            }
+                            if usesReverse && maxRevExtra > 0.01 {
+                                let add = maxRevExtra * frac
+                                revOutSec += add
+                                deficit -= add
+                            }
+                        }
+                        // If still slightly below target, gently ease fast segments down toward 1.15x (still faster than slow-mo!)
+                        if deficit > 0.25 {
+                            let fastIdx = segs.indices.filter { !segs[$0].isHeroSlow }
+                            let maxFastExtra = fastIdx.reduce(0.0) { acc, i in
+                                let maxD = segs[i].srcDur / fastMinRate
+                                return acc + max(0.0, maxD - segs[i].outDur)
+                            }
+                            if maxFastExtra > 0.01 {
+                                let frac = min(1.0, deficit / maxFastExtra)
+                                for i in fastIdx {
+                                    let maxD = segs[i].srcDur / fastMinRate
+                                    segs[i].outDur += max(0.0, maxD - segs[i].outDur) * frac
+                                }
+                            }
+                        }
+                    } else if curTotal > targetSec + 1.5 {
+                        // Compress proportionally so 100% of the full raw clip fits smoothly inside targetSec (never crops!)
+                        let scale = max(0.45, targetSec / curTotal)
+                        for i in segs.indices {
+                            segs[i].outDur = max(0.15, segs[i].outDur * scale)
+                        }
+                        if usesReverse {
+                            revOutSec = max(0.4, revOutSec * scale)
+                        }
                     }
-                    stretch = 1.0
-                } else if rawCycleSec < targetSec {
-                    let maxStretch = 1.75
-                    let needed = Int(ceil(targetSec / max(0.4, rawCycleSec * maxStretch)))
-                    cycles = max(1, min(5, needed))
-                    let perCycle = targetSec / Double(cycles)
-                    stretch = max(0.85, min(maxStretch, perCycle / rawCycleSec))
-                } else if rawCycleSec > targetSec + 3.0 {
-                    stretch = max(0.55, targetSec / rawCycleSec)
                 }
             }
 
             var revAsset: AVURLAsset? = nil
             var revTrack: AVAssetTrack? = nil
-            if usesReverse {
-                let revRange = CMTimeRange(start: startTime, duration: durTime)
+            if usesReverse && revSrcDur > 0.2 {
+                let revRange = CMTimeRange(
+                    start: CMTime(seconds: revSrcStart, preferredTimescale: timescale),
+                    duration: CMTime(seconds: revSrcDur, preferredTimescale: timescale)
+                )
                 if let revURL = buildReversedClip(asset: baseAsset, videoTrack: baseVideoTrack, timeRange: revRange) {
                     tempReverseURL = revURL
                     let ra = AVURLAsset(url: revURL, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
@@ -339,60 +404,54 @@ final class SpinRenderer {
                 }
             }
 
-            for cycle in 0..<cycles {
-                if cycle > 0 {
-                    flashTimes.append(CMTimeGetSeconds(composition.duration))
-                }
-                let cycleStartSec = CMTimeGetSeconds(composition.duration)
-                var bestZoom: (Double, Double)? = nil
-                var lowestRate = 10.0
+            // Build the single continuous timeline (100% of raw clip, zero repetition)
+            var bestZoom: (Double, Double)? = nil
+            var lowestRate = 10.0
 
-                for (idx, seg) in segs.enumerated() {
-                    let segRange = CMTimeRange(
-                        start: CMTime(seconds: effectiveTrim + seg.srcOffset, preferredTimescale: timescale),
-                        duration: CMTime(seconds: seg.srcDur, preferredTimescale: timescale)
-                    )
-                    let cursor = composition.duration
-                    let cursorSec = CMTimeGetSeconds(cursor)
-                    try compVideo.insertTimeRange(segRange, of: baseVideoTrack, at: cursor)
-                    let segOutSec = max(0.12, seg.rawOutDur * stretch)
-                    compVideo.scaleTimeRange(
-                        CMTimeRange(start: cursor, duration: segRange.duration),
-                        toDuration: CMTime(seconds: segOutSec, preferredTimescale: timescale)
-                    )
-                    if idx > 0 && seg.rate < 0.85 && segs[idx - 1].rate >= 1.0 {
-                        flashTimes.append(cursorSec)
-                    }
-                    if seg.rate < lowestRate {
-                        lowestRate = seg.rate
-                        bestZoom = (cursorSec, cursorSec + segOutSec)
-                    }
+            for (idx, seg) in segs.enumerated() {
+                let segRange = CMTimeRange(
+                    start: CMTime(seconds: effectiveTrim + seg.srcOffset, preferredTimescale: timescale),
+                    duration: CMTime(seconds: seg.srcDur, preferredTimescale: timescale)
+                )
+                let cursor = composition.duration
+                let cursorSec = CMTimeGetSeconds(cursor)
+                try compVideo.insertTimeRange(segRange, of: baseVideoTrack, at: cursor)
+                let segOutSec = max(0.12, seg.outDur)
+                compVideo.scaleTimeRange(
+                    CMTimeRange(start: cursor, duration: segRange.duration),
+                    toDuration: CMTime(seconds: segOutSec, preferredTimescale: timescale)
+                )
+                if idx > 0 && seg.isHeroSlow && !segs[idx - 1].isHeroSlow {
+                    flashTimes.append(cursorSec)
                 }
-
-                if let rt = revTrack, let ra = revAsset {
-                    let revDur = ra.duration
-                    let cursor = composition.duration
-                    let turnSec = CMTimeGetSeconds(cursor)
-                    try compVideo.insertTimeRange(CMTimeRange(start: .zero, duration: revDur), of: rt, at: cursor)
-                    let revOut = max(0.25, rawRevSec * stretch)
-                    compVideo.scaleTimeRange(
-                        CMTimeRange(start: cursor, duration: revDur),
-                        toDuration: CMTime(seconds: revOut, preferredTimescale: timescale)
-                    )
-                    flashTimes.append(turnSec)
-                }
-
-                let cycleEndSec = CMTimeGetSeconds(composition.duration)
-                if let bz = bestZoom, lowestRate < 0.9 {
-                    zoomWindows.append(bz)
-                } else if cycleEndSec > cycleStartSec + 0.6 {
-                    let span = cycleEndSec - cycleStartSec
-                    zoomWindows.append((cycleStartSec + span * 0.18, cycleStartSec + span * 0.78))
+                if seg.rate < lowestRate {
+                    lowestRate = seg.rate
+                    bestZoom = (cursorSec, cursorSec + segOutSec)
                 }
             }
 
-            // Preserve original mic audio when Original 1x mode runs a single unstretched pass
-            if motion == .original && look.audio == "original" && cycles == 1 && abs(stretch - 1.0) < 0.08,
+            if let rt = revTrack, let ra = revAsset {
+                let revDur = ra.duration
+                let cursor = composition.duration
+                let turnSec = CMTimeGetSeconds(cursor)
+                try compVideo.insertTimeRange(CMTimeRange(start: .zero, duration: revDur), of: rt, at: cursor)
+                let revOut = max(0.25, revOutSec)
+                compVideo.scaleTimeRange(
+                    CMTimeRange(start: cursor, duration: revDur),
+                    toDuration: CMTime(seconds: revOut, preferredTimescale: timescale)
+                )
+                flashTimes.append(turnSec)
+            }
+
+            let totalBuiltSec = CMTimeGetSeconds(composition.duration)
+            if let bz = bestZoom, lowestRate < 0.9 {
+                zoomWindows.append(bz)
+            } else if totalBuiltSec > 0.6 {
+                zoomWindows.append((totalBuiltSec * 0.18, totalBuiltSec * 0.78))
+            }
+
+            // Preserve original mic audio when Original 1x mode runs
+            if motion == .original && look.audio == "original",
                let srcAudio = baseAsset.tracks(withMediaType: .audio).first,
                let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
                 try? compAudio.insertTimeRange(CMTimeRange(start: startTime, duration: durTime), of: srcAudio, at: .zero)

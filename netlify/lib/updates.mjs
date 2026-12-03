@@ -324,12 +324,12 @@ export async function liveIos() {
 // Standalone 360 Arm Cam apps (tags spinarm-android-v<version> and spinarm-ios-v<version> on GitHub).
 // Looked up from GitHub (cached 10 minutes) so new 360 Arm Cam releases appear in-app automatically.
 export const SPINARM_ANDROID_FALLBACK = {
-  version: '1.0.3',
-  url: 'https://github.com/' + REPO + '/releases/download/spinarm-android-v1.0.3/photobooth4u-360-arm-cam-android.apk'
+  version: '1.0.5',
+  url: 'https://github.com/' + REPO + '/releases/download/spinarm-android-v1.0.5/photobooth4u-360-arm-cam-android.apk'
 };
 export const SPINARM_IOS_FALLBACK = {
-  version: '1.0.4',
-  url: 'https://github.com/' + REPO + '/releases/download/spinarm-ios-v1.0.4/photobooth4u-360-arm-cam-ios.ipa'
+  version: '1.0.6',
+  url: 'https://github.com/' + REPO + '/releases/download/spinarm-ios-v1.0.6/photobooth4u-360-arm-cam-ios.ipa'
 };
 let liveSA = { at: 0, ttl: 0, v: null };
 export async function liveSpinArmAndroid() {
@@ -439,6 +439,23 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-03', title: 'Android 1.2.62, iPad & iPhone 1.1.71 & 360 Arm Cam (Android 1.0.5 / iOS 1.0.6): Clear 360 live preview without buttons covering text, plus full-length 360 videos across all 8 motion styles', for: ['android', 'ipad'], android: '1.2.62', ipad: '1.1.71',
+    items: [
+      '👁 Clear 360 preview while editing: opening 360 Studio now hides camera buttons and frames your live frame, effects, and Top, Middle, and Bottom text clearly in the open space above or beside the controls—nothing covers your text anymore.',
+      '🖼️ New one-tap Clean Full-Screen Preview (eye button) in the 360 Studio header and beside the Studio button on the camera screen hides every button so you can check the full overlay unobstructed; tap anywhere to go right back.',
+      '🎬 All 8 motion styles now edit your entire raw spin in one smooth continuous pass with no repeating or cut-off endings, and switching between motion styles applies each style properly instead of getting stuck on Fast-Slow-Fast.',
+      '⏱️ New 15-second capture length option in 360 Settings alongside Follow, 8s, and 12s, and typing a title or subtitle automatically switches event text on so it shows up right away.'
+    ]
+  },
+  {
+    date: '2026-12-03', title: 'Android 1.2.62: Deleting a photo in your tablet Gallery also removes it from the app and QR gallery', for: ['android'], android: '1.2.62',
+    items: [
+      '🗑️ When you delete a photo or video in your Android tablet’s Gallery app, the booth now removes its own copy too when you return to the app or when guests open the QR gallery.',
+      '📱 Keeps deleted shots out of the guest QR gallery and helps free up storage space on Android 10 and newer tablets.',
+      '✅ Only photos saved after updating to this version are linked, so older shots already on your tablet are left untouched.'
+    ]
+  },
   {
     date: '2026-12-03', title: 'Desktop 1.1.148: Copy log and Send diagnostics log now include the app’s own log, so support can see why it closed', for: ['app'], app: '1.1.148',
     items: [

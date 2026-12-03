@@ -127,13 +127,15 @@ struct SpinStudioLook: Codable, Equatable {
         if let v = dict["activeDesignPreset"] as? String { s.activeDesignPreset = v }
         if let v = dict["templateName"] as? String, !v.isEmpty { s.templateName = v }
         if let v = (dict["preset"] as? String) ?? (dict["style"] as? String) {
-            s.preset = normalizeMotionId(v)
+            let normP = normalizeMotionId(v)
+            if normP != "custom" { s.applyMotionPreset(normP) } else { s.preset = normP }
         }
-        if let v = dict["speed"] as? String { s.speed = v }
+        if let v = dict["speed"] as? String, s.preset == "custom" { s.speed = v }
         if let arr = dict["rates"] as? [NSNumber] {
-            s.rates = arr.map { $0.doubleValue }.filter { $0 >= 0.25 && $0 <= 4.0 }
+            let parsed = arr.map { $0.doubleValue }.filter { $0 >= 0.25 && $0 <= 4.0 }
+            if s.preset == "custom" || !parsed.isEmpty { s.rates = parsed }
         }
-        if let v = dict["reverse"] as? Bool { s.reverse = v }
+        if let v = dict["reverse"] as? Bool, s.preset == "custom" { s.reverse = v }
         if let v = dict["smooth"] as? Bool { s.smooth = v }
         if let v = dict["zoom"] as? Bool { s.zoom = v }
         if let v = dict["flash"] as? Bool { s.flash = v }

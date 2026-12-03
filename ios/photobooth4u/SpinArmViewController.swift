@@ -110,6 +110,9 @@ final class SpinArmViewController: UIViewController,
     private var studioLook: SpinStudioLook = SpinStudioLook()
     private var savedPresets: [SpinSavedPreset] = []
     private var isStudioSheetOpen: Bool = false
+    private var isCleanPreview: Bool = false
+    private var cleanPreviewReturnToStudio: Bool = false
+    private var lastPreviewStageSig: String = ""
     private var isCloudSyncing: Bool = false
     private var colorPickerCallback: ((UIColor) -> Void)?
     private var saMotion: SpinRenderer.MotionPreset {
@@ -239,9 +242,11 @@ final class SpinArmViewController: UIViewController,
     // MARK: - UI Elements
 
     private let previewContainer = UIView()
+    private let previewStageBox = UIView()
     private let liveFxPreviewView = SpinLiveFxPreviewView()
     private let overlayPreviewView = UIImageView()
     private let studioSheet = SpinStudioSheetView()
+    private let cleanPreviewOverlay = UIView()
     private let bgRenderPill = UILabel()
     private let topBar = UIView()
     private let connPill = UILabel()
@@ -281,7 +286,9 @@ final class SpinArmViewController: UIViewController,
     private let recBtn = UIButton(type: .system)
     private let lockBtn = UIButton(type: .system)
     private let pairBtn = UIButton(type: .system)
+    private let lookQuickRow = UIStackView()
     private let lookQuickBtn = UIButton(type: .system)
+    private let previewHudBtn = UIButton(type: .system)
     private let pendingBtn = UIButton(type: .system)
 
     // Settings Sheet
@@ -300,7 +307,7 @@ final class SpinArmViewController: UIViewController,
     private let saSubField = UITextField()
     private let musicStatusLabel = UILabel()
     private let saTriggerSeg = UISegmentedControl(items: ["Auto Spin", "Manual"])
-    private let saStopSeg = UISegmentedControl(items: ["Follow Arm", "Fixed 8s", "Fixed 12s"])
+    private let saStopSeg = UISegmentedControl(items: ["Follow", "8s", "12s", "15s"])
     private let saFpsSeg = UISegmentedControl(items: ["60 FPS", "120 FPS"])
     private let skipShareSwitch = UISwitch()
     private let threshSlider = UISlider()
@@ -394,6 +401,7 @@ final class SpinArmViewController: UIViewController,
         previewLayer?.frame = previewContainer.bounds
         CATransaction.commit()
         updateMeterLayout()
+        layoutLivePreviewStage()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -1143,7 +1151,7 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func handleIdleMotionTick(now: CFTimeInterval) {
-        guard isThresholdCalibrated, !isPairingScan, !isSettingsOpen, !isStudioSheetOpen, !isQuickSharePresented, stationOverlay.isHidden, calIntroOverlay.isHidden, armConfig.trigger == "arm", !movieOutput.isRecording else {
+        guard isThresholdCalibrated, !isPairingScan, !isSettingsOpen, !isStudioSheetOpen, !isCleanPreview, !isQuickSharePresented, stationOverlay.isHidden, calIntroOverlay.isHidden, armConfig.trigger == "arm", !movieOutput.isRecording else {
             aboveThresholdSince = nil
             return
         }
@@ -1221,6 +1229,8 @@ final class SpinArmViewController: UIViewController,
         }
         view.endEditing(true)
         commitTextFields()
+        if isCleanPreview { exitCleanPreview() }
+        if isStudioSheetOpen { closeStudioSheet() }
         isSettingsOpen = false
         settingsOverlay.isHidden = true
         calIntroOverlay.isHidden = true
@@ -1497,7 +1507,7 @@ final class SpinArmViewController: UIViewController,
         opts.customOverlayKey = !snap.customFrameAssetId.isEmpty ? snap.customFrameAssetId : saOverlayFilename
         opts.musicURL = resolvedMusicURL()
         opts.trimStartSec = 0.25
-        opts.maxSourceSec = 10.0
+        opts.maxSourceSec = 30.0
         return opts
     }
 
@@ -2212,6 +2222,14 @@ final class SpinArmViewController: UIViewController,
         openStudioSheet(initialTab: nil)
     }
 
+    @objc private func didTapHudCleanPreview() {
+        enterCleanPreview(returnToStudio: false)
+    }
+
+    @objc private func didTapExitCleanPreview() {
+        exitCleanPreview()
+    }
+
     private func openStudioSheet(initialTab: SpinStudioSheetView.StudioTab?) {
         guard isStandaloneMode else {
             didTapSettings()
@@ -2220,6 +2238,11 @@ final class SpinArmViewController: UIViewController,
         if isSettingsOpen {
             isSettingsOpen = false
             settingsOverlay.isHidden = true
+        }
+        if isCleanPreview {
+            isCleanPreview = false
+            cleanPreviewReturnToStudio = false
+            cleanPreviewOverlay.isHidden = true
         }
         isStudioSheetOpen = true
         studioSheet.configure(
@@ -2233,6 +2256,11 @@ final class SpinArmViewController: UIViewController,
         studioSheet.isHidden = false
         view.bringSubviewToFront(studioSheet)
         view.bringSubviewToFront(toastLabel)
+        lastPreviewStageSig = ""
+        layoutLivePreviewStage()
+        DispatchQueue.main.async { [weak self] in
+            self?.layoutLivePreviewStage()
+        }
         refreshLiveOverlayPreview()
     }
 
@@ -2240,10 +2268,163 @@ final class SpinArmViewController: UIViewController,
         view.endEditing(true)
         studioSheet.stopPreviewAudio()
         isStudioSheetOpen = false
+        isCleanPreview = false
+        cleanPreviewReturnToStudio = false
+        cleanPreviewOverlay.isHidden = true
         studioSheet.isHidden = true
         SpinCloudSync.shared.saveLocalLook(studioLook)
+        lastPreviewStageSig = ""
+        layoutLivePreviewStage()
         refreshLiveOverlayPreview()
         updateUIState()
+    }
+
+    private func enterCleanPreview(returnToStudio: Bool) {
+        guard isStandaloneMode, !isPairingScan else { return }
+        view.endEditing(true)
+        if isSettingsOpen {
+            isSettingsOpen = false
+            settingsOverlay.isHidden = true
+        }
+        cleanPreviewReturnToStudio = returnToStudio
+        isCleanPreview = true
+        if isStudioSheetOpen {
+            studioSheet.stopPreviewAudio()
+            studioSheet.isHidden = true
+        }
+        cleanPreviewOverlay.isHidden = false
+        view.bringSubviewToFront(cleanPreviewOverlay)
+        view.bringSubviewToFront(toastLabel)
+        if isScreenLocked { view.bringSubviewToFront(lockOverlay) }
+        lastPreviewStageSig = ""
+        layoutLivePreviewStage()
+        refreshLiveOverlayPreview()
+    }
+
+    private func exitCleanPreview() {
+        guard isCleanPreview else { return }
+        isCleanPreview = false
+        cleanPreviewOverlay.isHidden = true
+        if cleanPreviewReturnToStudio && isStudioSheetOpen {
+            studioSheet.isHidden = false
+            view.bringSubviewToFront(studioSheet)
+            view.bringSubviewToFront(toastLabel)
+        }
+        cleanPreviewReturnToStudio = false
+        lastPreviewStageSig = ""
+        layoutLivePreviewStage()
+        DispatchQueue.main.async { [weak self] in
+            self?.layoutLivePreviewStage()
+        }
+        refreshLiveOverlayPreview()
+    }
+
+    /// Positions `previewStageBox` (live FX + frame + Top/Middle/Bottom text) inside the 100%
+    /// unobstructed viewport area so NO HUD button or Studio sheet ever covers overlay text.
+    private func layoutLivePreviewStage() {
+        let w = view.bounds.width
+        let h = view.bounds.height
+        guard w > 0, h > 0 else { return }
+
+        let hideHud = isCleanPreview || isStudioSheetOpen
+        topBar.isHidden = hideHud
+        bottomBar.isHidden = hideHud
+
+        guard isStandaloneMode && !isPairingScan else {
+            previewStageBox.isHidden = true
+            return
+        }
+
+        let hasOverlayVisual = !overlayPreviewView.isHidden || !liveFxPreviewView.isHidden
+        let showEmptyGuide = isStudioSheetOpen || isCleanPreview
+        previewStageBox.isHidden = !(hasOverlayVisual || showEmptyGuide)
+
+        let aspectRatio: CGFloat
+        switch saAspect {
+        case .square1x1: aspectRatio = 1.0
+        case .landscape16x9: aspectRatio = 16.0 / 9.0
+        default: aspectRatio = 9.0 / 16.0
+        }
+
+        let safe = view.safeAreaInsets
+        var availL = safe.left + 10
+        var availR = w - safe.right - 10
+        var availT = safe.top + 10
+        var availB = h - safe.bottom - 10
+        var modeKey = "hud"
+
+        if isCleanPreview {
+            modeKey = "clean"
+            availT = safe.top + 48 // clear of the floating top edge pill
+            availB = h - safe.bottom - 12
+        } else if isStudioSheetOpen {
+            modeKey = "studio"
+            let cardFrame = studioSheet.sheetCardFrameInSelf
+            if studioSheet.isWideDrawerLayout {
+                availR = max(availL + 72, cardFrame.minX - 10)
+            } else {
+                availT = safe.top + 8
+                availB = max(availT + 72, cardFrame.minY - 8)
+            }
+        } else if phase == .recording {
+            modeKey = "rec"
+            availL = 0; availT = 0; availR = w; availB = h
+        } else {
+            // Camera HUD Idle: keep strictly BELOW topBar and ABOVE bottomBar so Bottom & Top text are never covered
+            let topEnd = (!topBar.isHidden && topBar.frame.height > 0) ? (topBar.frame.maxY + 6) : (safe.top + 62)
+            let botStart = (!bottomBar.isHidden && bottomBar.frame.height > 0) ? (bottomBar.frame.minY - 6) : (h - safe.bottom - 205)
+            if botStart - topEnd >= 96 {
+                availT = topEnd
+                availB = botStart
+            }
+        }
+
+        let availW = max(1, availR - availL)
+        let availH = max(1, availB - availT)
+        let stageW: CGFloat
+        let stageH: CGFloat
+        if availW / availH > aspectRatio {
+            stageH = availH
+            stageW = max(1, availH * aspectRatio)
+        } else {
+            stageW = availW
+            stageH = max(1, availW / aspectRatio)
+        }
+        let stageX = round(availL + (availW - stageW) / 2.0)
+        let stageY = round(availT + (availH - stageH) / 2.0)
+        let rw = round(stageW)
+        let rh = round(stageH)
+
+        let sig = "\(modeKey)|\(Int(stageX)),\(Int(stageY)),\(Int(rw))x\(Int(rh))|\(studioLook.orient)"
+        guard sig != lastPreviewStageSig else { return }
+        lastPreviewStageSig = sig
+
+        previewStageBox.frame = CGRect(x: stageX, y: stageY, width: rw, height: rh)
+        liveFxPreviewView.frame = previewStageBox.bounds
+        overlayPreviewView.frame = previewStageBox.bounds
+
+        switch modeKey {
+        case "studio":
+            previewStageBox.backgroundColor = UIColor(red: 0x0A/255.0, green: 0x09/255.0, blue: 0x0E/255.0, alpha: 0.34)
+            previewStageBox.layer.cornerRadius = 12
+            previewStageBox.layer.borderWidth = 1.5
+            previewStageBox.layer.borderColor = UIColor(white: 1, alpha: 0.50).cgColor
+        case "clean":
+            previewStageBox.backgroundColor = UIColor(red: 0x0A/255.0, green: 0x09/255.0, blue: 0x0E/255.0, alpha: 0.24)
+            previewStageBox.layer.cornerRadius = 12
+            previewStageBox.layer.borderWidth = 1.5
+            previewStageBox.layer.borderColor = UIColor(white: 1, alpha: 0.44).cgColor
+        case "hud":
+            previewStageBox.backgroundColor = UIColor(red: 0x0A/255.0, green: 0x09/255.0, blue: 0x0E/255.0, alpha: 0.12)
+            previewStageBox.layer.cornerRadius = 10
+            previewStageBox.layer.borderWidth = 1
+            previewStageBox.layer.borderColor = UIColor(white: 1, alpha: 0.26).cgColor
+        default:
+            previewStageBox.backgroundColor = .clear
+            previewStageBox.layer.cornerRadius = 0
+            previewStageBox.layer.borderWidth = 0
+            previewStageBox.layer.borderColor = nil
+        }
     }
 
     private func handleStudioLookChanged(_ next: SpinStudioLook) {
@@ -2463,6 +2644,8 @@ final class SpinArmViewController: UIViewController,
     }
 
     @objc private func didTapSettings() {
+        if isCleanPreview { exitCleanPreview() }
+        if isStudioSheetOpen { closeStudioSheet() }
         isSettingsOpen = true
         refreshSettingsUI()
         settingsOverlay.isHidden = false
@@ -2573,7 +2756,7 @@ final class SpinArmViewController: UIViewController,
         musicStatusLabel.text = saMusicFilename.isEmpty ? "No background music" : "🎵 \(saMusicFilename)"
         saTriggerSeg.selectedSegmentIndex = (saTrigger == "manual") ? 1 : 0
         if saStopMode == "fixed" {
-            saStopSeg.selectedSegmentIndex = (saFixedSec >= 11.0) ? 2 : 1
+            saStopSeg.selectedSegmentIndex = (saFixedSec >= 14.0) ? 3 : ((saFixedSec >= 10.0) ? 2 : 1)
         } else {
             saStopSeg.selectedSegmentIndex = 0
         }
@@ -2639,6 +2822,8 @@ final class SpinArmViewController: UIViewController,
         default: saAspect = .portrait9x16
         }
         UserDefaults.standard.set(saAspect.rawValue, forKey: Keys.outputAspect)
+        SpinCloudSync.shared.saveLocalLook(studioLook)
+        refreshLiveOverlayPreview()
         updateUIState()
     }
 
@@ -2682,6 +2867,9 @@ final class SpinArmViewController: UIViewController,
         case 2:
             saStopMode = "fixed"
             saFixedSec = 12.0
+        case 3:
+            saStopMode = "fixed"
+            saFixedSec = 15.0
         default:
             saStopMode = "follow"
         }
@@ -2791,12 +2979,14 @@ final class SpinArmViewController: UIViewController,
             overlayPreviewView.isHidden = true
             liveFxPreviewView.isHidden = true
             liveFxPreviewView.update(look: studioLook, pausedForPerf: true)
+            layoutLivePreviewStage()
             return
         }
         // Live 24fps particle FX viewfinder preview (auto-paused during recording, export, or thermal throttling!)
         let perfPaused = (phase == .recording || phase == .rendering || isBgRendering || thermalThrottled)
         liveFxPreviewView.isHidden = !(SpinFxEngine.isParticleFx(studioLook.fx) && studioLook.fxOpacity > 0)
         liveFxPreviewView.update(look: studioLook, pausedForPerf: perfPaused)
+        layoutLivePreviewStage()
 
         // Pre-baked 540p static preview (Designer Frame / Custom PNG + Styled Text) rendered OFF main thread
         let previewSize = saAspect.renderSize(quality: 540)
@@ -2814,6 +3004,7 @@ final class SpinArmViewController: UIViewController,
                 guard let self = self, self.overlayPreviewGen == gen else { return }
                 self.overlayPreviewView.image = baked
                 self.overlayPreviewView.isHidden = (baked == nil)
+                self.layoutLivePreviewStage()
             }
         }
     }
@@ -2967,18 +3158,25 @@ final class SpinArmViewController: UIViewController,
         previewLayer.frame = previewContainer.bounds
         previewContainer.layer.addSublayer(previewLayer)
 
-        liveFxPreviewView.frame = previewContainer.bounds
+        previewStageBox.frame = previewContainer.bounds
+        previewStageBox.autoresizingMask = []
+        previewStageBox.clipsToBounds = true
+        previewStageBox.isUserInteractionEnabled = false
+        previewStageBox.isHidden = true
+        previewContainer.addSubview(previewStageBox)
+
+        liveFxPreviewView.frame = previewStageBox.bounds
         liveFxPreviewView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         liveFxPreviewView.isHidden = true
-        previewContainer.addSubview(liveFxPreviewView)
+        previewStageBox.addSubview(liveFxPreviewView)
 
-        overlayPreviewView.frame = previewContainer.bounds
+        overlayPreviewView.frame = previewStageBox.bounds
         overlayPreviewView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         overlayPreviewView.contentMode = .scaleAspectFit
-        overlayPreviewView.alpha = 0.92
+        overlayPreviewView.alpha = 0.96
         overlayPreviewView.isUserInteractionEnabled = false
         overlayPreviewView.isHidden = true
-        previewContainer.addSubview(overlayPreviewView)
+        previewStageBox.addSubview(overlayPreviewView)
 
         focusReticle.frame = CGRect(x: 0, y: 0, width: 72, height: 72)
         focusReticle.layer.borderColor = UIColor(red: 1.0, green: 0.84, blue: 0.04, alpha: 1.0).cgColor
@@ -2994,6 +3192,7 @@ final class SpinArmViewController: UIViewController,
         buildQROverlay()
         buildSettingsOverlay()
         buildStudioSheet()
+        buildCleanPreviewOverlay()
         buildStationOverlay()
         buildCalibrationIntroOverlay()
         buildLockOverlay()
@@ -3038,6 +3237,8 @@ final class SpinArmViewController: UIViewController,
         studioSheet.translatesAutoresizingMaskIntoConstraints = false
         studioSheet.onLookChanged = { [weak self] next in self?.handleStudioLookChanged(next) }
         studioSheet.onDismiss = { [weak self] in self?.closeStudioSheet() }
+        studioSheet.onToggleCleanPreview = { [weak self] in self?.enterCleanPreview(returnToStudio: true) }
+        studioSheet.onSheetLayoutChanged = { [weak self] in self?.layoutLivePreviewStage() }
         studioSheet.onSyncNow = { [weak self] in self?.syncTemplatesFromCloud(forceApply: true, silent: false) }
         studioSheet.onSavePresetRequested = { [weak self] in self?.promptSaveCustomPreset() }
         studioSheet.onDeleteSavedPreset = { [weak self] p in self?.deleteSavedPreset(p) }
@@ -3053,6 +3254,38 @@ final class SpinArmViewController: UIViewController,
             studioSheet.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             studioSheet.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             studioSheet.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+    }
+
+    private func buildCleanPreviewOverlay() {
+        cleanPreviewOverlay.backgroundColor = .clear
+        cleanPreviewOverlay.isHidden = true
+        cleanPreviewOverlay.translatesAutoresizingMaskIntoConstraints = false
+        cleanPreviewOverlay.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(didTapExitCleanPreview)))
+        view.addSubview(cleanPreviewOverlay)
+
+        let pill = UILabel()
+        pill.text = "  👁 Clean Preview  ·  Tap anywhere to return  "
+        pill.font = .systemFont(ofSize: 12, weight: .bold)
+        pill.textColor = .white
+        pill.textAlignment = .center
+        pill.backgroundColor = UIColor(red: 0x14/255.0, green: 0x12/255.0, blue: 0x19/255.0, alpha: 0.80)
+        pill.layer.cornerRadius = 15
+        pill.layer.borderWidth = 1
+        pill.layer.borderColor = UIColor(white: 1, alpha: 0.34).cgColor
+        pill.clipsToBounds = true
+        pill.translatesAutoresizingMaskIntoConstraints = false
+        cleanPreviewOverlay.addSubview(pill)
+
+        NSLayoutConstraint.activate([
+            cleanPreviewOverlay.topAnchor.constraint(equalTo: view.topAnchor),
+            cleanPreviewOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            cleanPreviewOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            cleanPreviewOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+
+            pill.topAnchor.constraint(equalTo: cleanPreviewOverlay.safeAreaLayoutGuide.topAnchor, constant: 8),
+            pill.centerXAnchor.constraint(equalTo: cleanPreviewOverlay.centerXAnchor),
+            pill.heightAnchor.constraint(equalToConstant: 30)
         ])
     }
 
@@ -3262,12 +3495,30 @@ final class SpinArmViewController: UIViewController,
         lookQuickBtn.contentEdgeInsets = UIEdgeInsets(top: 7, left: 10, bottom: 7, right: 10)
         lookQuickBtn.addTarget(self, action: #selector(didTapQuickLook), for: .touchUpInside)
 
+        previewHudBtn.setTitle("👁", for: .normal)
+        previewHudBtn.setTitleColor(.white, for: .normal)
+        previewHudBtn.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
+        previewHudBtn.backgroundColor = UIColor(red: 0x2B/255.0, green: 0x3A/255.0, blue: 0x67/255.0, alpha: 0.88)
+        previewHudBtn.layer.cornerRadius = 10
+        previewHudBtn.layer.borderWidth = 1
+        previewHudBtn.layer.borderColor = UIColor(white: 1, alpha: 0.28).cgColor
+        previewHudBtn.accessibilityLabel = "Full-Screen Clean Preview"
+        previewHudBtn.translatesAutoresizingMaskIntoConstraints = false
+        previewHudBtn.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        previewHudBtn.addTarget(self, action: #selector(didTapHudCleanPreview), for: .touchUpInside)
+
+        lookQuickRow.axis = .horizontal
+        lookQuickRow.spacing = 6
+        lookQuickRow.alignment = .fill
+        lookQuickRow.addArrangedSubview(lookQuickBtn)
+        lookQuickRow.addArrangedSubview(previewHudBtn)
+
         pendingBtn.setTitleColor(UIColor(red: 1.0, green: 0.84, blue: 0.04, alpha: 1), for: .normal)
         pendingBtn.titleLabel?.font = .systemFont(ofSize: 12, weight: .bold)
         pendingBtn.isHidden = true
         pendingBtn.addTarget(self, action: #selector(didTapRetryPending), for: .touchUpInside)
 
-        let stack = UIStackView(arrangedSubviews: [stateBanner, meterTrack, meterValueLabel, lookQuickBtn, btnRow, pendingBtn])
+        let stack = UIStackView(arrangedSubviews: [stateBanner, meterTrack, meterValueLabel, lookQuickRow, btnRow, pendingBtn])
         stack.axis = .vertical
         stack.spacing = 7
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -4068,7 +4319,13 @@ final class SpinArmViewController: UIViewController,
         updateMeterLayout()
         updateMeterUI()
 
-        lookQuickBtn.isHidden = !isStandaloneMode
+        if phase == .recording {
+            if isCleanPreview { exitCleanPreview() }
+            if isStudioSheetOpen { closeStudioSheet() }
+        }
+
+        lookQuickRow.isHidden = !isStandaloneMode
+        layoutLivePreviewStage()
         if isStandaloneMode {
             let motIcon = SpinPresetCatalog.shared.motionItem(for: studioLook.preset)?.icon ?? "🎬"
             let motShort = SpinPresetCatalog.shared.motionShortLabel(for: studioLook.preset)

@@ -27,6 +27,8 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
     // Callbacks into SpinArmViewController
     var onLookChanged: ((SpinStudioLook) -> Void)?
     var onDismiss: (() -> Void)?
+    var onToggleCleanPreview: (() -> Void)?
+    var onSheetLayoutChanged: (() -> Void)?
     var onSyncNow: (() -> Void)?
     var onSavePresetRequested: (() -> Void)?
     var onDeleteSavedPreset: ((SpinSavedPreset) -> Void)?
@@ -50,6 +52,7 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
     private var tileCache: [String: UIImage] = [:]
     private var audioPlayer: AVAudioPlayer?
     private var lastLayoutIsWide: Bool? = nil
+    private var lastReportedSheetFrame: CGRect = .zero
     private var textDebounceItem: DispatchWorkItem? = nil
 
     // Theme palette matching photobooth4u dark charcoal + vermilion accent
@@ -63,6 +66,7 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
     private let sheetCard = UIView()
     private let grabberBtn = UIButton(type: .system)
     private let titleLabel = UILabel()
+    private let previewHeaderBtn = UIButton(type: .system)
     private let syncHeaderBtn = UIButton(type: .system)
     private let saveHeaderBtn = UIButton(type: .system)
     private let closeHeaderBtn = UIButton(type: .system)
@@ -119,21 +123,41 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
         contentScroll.verticalScrollIndicatorInsets.bottom = inset
     }
 
+    var isWideDrawerLayout: Bool {
+        bounds.width > bounds.height && bounds.width >= 560
+    }
+
+    var sheetCardFrameInSelf: CGRect {
+        if sheetCard.frame.width > 0 && sheetCard.frame.height > 0 {
+            return sheetCard.frame
+        }
+        if isWideDrawerLayout {
+            return CGRect(x: max(0, bounds.width - 370), y: 0, width: 370, height: bounds.height)
+        }
+        let h = bounds.height * (isExpanded ? 0.80 : 0.55)
+        return CGRect(x: 0, y: max(0, bounds.height - h), width: bounds.width, height: h)
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        let isWide = bounds.width > bounds.height && bounds.width >= 560
-        guard lastLayoutIsWide != isWide else { return }
-        lastLayoutIsWide = isWide
-        if isWide {
-            NSLayoutConstraint.deactivate(portraitConstraints)
-            NSLayoutConstraint.activate(landscapeConstraints)
-            sheetCard.layer.maskedCorners = [.layerMinXMinYCorner, .layerMinXMaxYCorner]
-            grabberBtn.isHidden = true
-        } else {
-            NSLayoutConstraint.deactivate(landscapeConstraints)
-            NSLayoutConstraint.activate(portraitConstraints)
-            sheetCard.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-            grabberBtn.isHidden = false
+        let isWide = isWideDrawerLayout
+        if lastLayoutIsWide != isWide {
+            lastLayoutIsWide = isWide
+            if isWide {
+                NSLayoutConstraint.deactivate(portraitConstraints)
+                NSLayoutConstraint.activate(landscapeConstraints)
+                sheetCard.layer.maskedCorners = [.layerMinXMinYCorner, .layerMinXMaxYCorner]
+                grabberBtn.isHidden = true
+            } else {
+                NSLayoutConstraint.deactivate(landscapeConstraints)
+                NSLayoutConstraint.activate(portraitConstraints)
+                sheetCard.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+                grabberBtn.isHidden = false
+            }
+        }
+        if sheetCard.frame != lastReportedSheetFrame && sheetCard.frame.width > 0 && sheetCard.frame.height > 0 {
+            lastReportedSheetFrame = sheetCard.frame
+            onSheetLayoutChanged?()
         }
     }
 
@@ -142,9 +166,10 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
     private func buildShell() {
         backgroundColor = .clear
 
-        backdropBtn.backgroundColor = UIColor(white: 0, alpha: 0.28)
+        // Keep open preview area completely clear & un-dimmed; tapping the live preview expands to Clean Full-Screen Preview
+        backdropBtn.backgroundColor = .clear
         backdropBtn.translatesAutoresizingMaskIntoConstraints = false
-        backdropBtn.addTarget(self, action: #selector(didTapClose), for: .touchUpInside)
+        backdropBtn.addTarget(self, action: #selector(didTapCleanPreview), for: .touchUpInside)
         addSubview(backdropBtn)
 
         sheetCard.backgroundColor = sheetBg
@@ -161,25 +186,36 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
         grabberBtn.addTarget(self, action: #selector(didTapToggleExpand), for: .touchUpInside)
         grabberBtn.translatesAutoresizingMaskIntoConstraints = false
 
-        titleLabel.font = .systemFont(ofSize: 15, weight: .bold)
+        titleLabel.font = .systemFont(ofSize: 14.5, weight: .bold)
         titleLabel.textColor = .white
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
+        previewHeaderBtn.setTitle("👁", for: .normal)
+        previewHeaderBtn.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
+        previewHeaderBtn.setTitleColor(.white, for: .normal)
+        previewHeaderBtn.backgroundColor = UIColor(white: 1, alpha: 0.15)
+        previewHeaderBtn.layer.cornerRadius = 9
+        previewHeaderBtn.accessibilityLabel = "Full-Screen Clean Preview"
+        previewHeaderBtn.translatesAutoresizingMaskIntoConstraints = false
+        previewHeaderBtn.widthAnchor.constraint(equalToConstant: 32).isActive = true
+        previewHeaderBtn.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        previewHeaderBtn.addTarget(self, action: #selector(didTapCleanPreview), for: .touchUpInside)
+
         syncHeaderBtn.setTitle("☁️ Sync", for: .normal)
-        syncHeaderBtn.titleLabel?.font = .systemFont(ofSize: 12, weight: .bold)
+        syncHeaderBtn.titleLabel?.font = .systemFont(ofSize: 11.5, weight: .bold)
         syncHeaderBtn.setTitleColor(.white, for: .normal)
         syncHeaderBtn.backgroundColor = UIColor(red: 0.15, green: 0.45, blue: 0.68, alpha: 0.9)
         syncHeaderBtn.layer.cornerRadius = 9
-        syncHeaderBtn.contentEdgeInsets = UIEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
+        syncHeaderBtn.contentEdgeInsets = UIEdgeInsets(top: 6, left: 8, bottom: 6, right: 8)
         syncHeaderBtn.addTarget(self, action: #selector(didTapSync), for: .touchUpInside)
 
         saveHeaderBtn.setTitle("💾 Save", for: .normal)
-        saveHeaderBtn.titleLabel?.font = .systemFont(ofSize: 12, weight: .bold)
+        saveHeaderBtn.titleLabel?.font = .systemFont(ofSize: 11.5, weight: .bold)
         saveHeaderBtn.setTitleColor(.white, for: .normal)
         saveHeaderBtn.backgroundColor = UIColor(white: 1, alpha: 0.14)
         saveHeaderBtn.layer.cornerRadius = 9
-        saveHeaderBtn.contentEdgeInsets = UIEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
+        saveHeaderBtn.contentEdgeInsets = UIEdgeInsets(top: 6, left: 8, bottom: 6, right: 8)
         saveHeaderBtn.addTarget(self, action: #selector(didTapSavePreset), for: .touchUpInside)
 
         closeHeaderBtn.setTitle("✕", for: .normal)
@@ -192,10 +228,10 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
         closeHeaderBtn.heightAnchor.constraint(equalToConstant: 30).isActive = true
         closeHeaderBtn.addTarget(self, action: #selector(didTapClose), for: .touchUpInside)
 
-        let headerRow = UIStackView(arrangedSubviews: [titleLabel, syncHeaderBtn, saveHeaderBtn, closeHeaderBtn])
+        let headerRow = UIStackView(arrangedSubviews: [titleLabel, previewHeaderBtn, syncHeaderBtn, saveHeaderBtn, closeHeaderBtn])
         headerRow.axis = .horizontal
         headerRow.alignment = .center
-        headerRow.spacing = 6
+        headerRow.spacing = 5
         headerRow.translatesAutoresizingMaskIntoConstraints = false
 
         tabSeg.selectedSegmentIndex = 0
@@ -255,7 +291,7 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
             contentStack.widthAnchor.constraint(equalTo: contentScroll.frameLayoutGuide.widthAnchor, constant: -28)
         ])
 
-        portraitHeightConstraint = sheetCard.heightAnchor.constraint(equalTo: heightAnchor, multiplier: 0.58)
+        portraitHeightConstraint = sheetCard.heightAnchor.constraint(equalTo: heightAnchor, multiplier: 0.55)
         portraitConstraints = [
             sheetCard.leadingAnchor.constraint(equalTo: leadingAnchor),
             sheetCard.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -1013,6 +1049,10 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
     @objc private func didEditTextFields() {
         look.text1 = titleField.text ?? ""
         look.text2 = subField.text ?? ""
+        if (!look.text1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+            !look.text2.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) && !look.textOn {
+            look.textOn = true
+        }
         textDebounceItem?.cancel()
         let snap = look
         let item = DispatchWorkItem { [weak self] in
@@ -1036,13 +1076,21 @@ final class SpinStudioSheetView: UIView, UITextFieldDelegate {
     }
 
     @objc private func didTapToggleExpand() {
-        guard !(bounds.width > bounds.height && bounds.width >= 560) else { return }
+        guard !isWideDrawerLayout else { return }
         isExpanded.toggle()
         portraitHeightConstraint.isActive = false
-        portraitHeightConstraint = sheetCard.heightAnchor.constraint(equalTo: heightAnchor, multiplier: isExpanded ? 0.84 : 0.58)
+        portraitHeightConstraint = sheetCard.heightAnchor.constraint(equalTo: heightAnchor, multiplier: isExpanded ? 0.80 : 0.55)
         portraitConstraints[3] = portraitHeightConstraint
         portraitHeightConstraint.isActive = true
-        UIView.animate(withDuration: 0.22) { self.layoutIfNeeded() }
+        UIView.animate(withDuration: 0.22) {
+            self.layoutIfNeeded()
+            self.onSheetLayoutChanged?()
+        }
+    }
+
+    @objc private func didTapCleanPreview() {
+        endEditing(true)
+        onToggleCleanPreview?()
     }
 
     @objc private func didTapSync() { onSyncNow?() }

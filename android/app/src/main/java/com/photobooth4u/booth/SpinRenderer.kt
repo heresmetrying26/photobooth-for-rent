@@ -112,7 +112,7 @@ object SpinRenderer {
         val customOverlayKey: String = "",
         val musicFile: File? = null,
         val trimStartSec: Double = 0.25,
-        val maxSourceSec: Double = 18.0
+        val maxSourceSec: Double = 30.0
     )
 
     private const val OUT_FPS = 30
@@ -188,25 +188,20 @@ object SpinRenderer {
 
         val studioLook = options.look
         val motion = MotionPreset.fromId(studioLook.preset)
+        val isCustomPreset = studioLook.preset.equals("custom", ignoreCase = true)
         val aspect = OutputAspect.fromId(studioLook.orient)
         val colorLook = ColorLook.fromId(studioLook.lut)
-        val wantsReverse = studioLook.reverse || motion == MotionPreset.BOOMERANG || motion == MotionPreset.SLOW_MO_ROLLER
+        val wantsReverse = motion == MotionPreset.BOOMERANG || motion == MotionPreset.SLOW_MO_ROLLER || (isCustomPreset && studioLook.reverse)
 
-        val baseTrim = if (totalDurSec > options.trimStartSec + 0.6) options.trimStartSec else 0.0
+        val trimStart = if (totalDurSec > options.trimStartSec + 0.6) options.trimStartSec else 0.0
         val targetSec = if (studioLook.targetDuration > 0) studioLook.targetDuration.coerceIn(12, 45).toDouble() else 0.0
-        val revMaxSrc = if (targetSec >= 30.0) 5.5 else 4.8
-        val usableLimit = if (wantsReverse) min(options.maxSourceSec, revMaxSrc) else options.maxSourceSec
-        var trimStart = baseTrim
-        var usableDur = max(0.35, min(usableLimit, totalDurSec - baseTrim))
-        if (motion == MotionPreset.SUPER_SLOW && targetSec > 0.0 && usableDur * 4.0 > targetSec + 1.5) {
-            val bestWin = max(1.5, targetSec / 4.0)
-            trimStart = baseTrim + max(0.0, (usableDur - bestWin) * 0.5)
-            usableDur = bestWin
-        }
+        // Always edit 100% of the full raw recording (up to 30s forward; up to 10s full-spin chunked reverse for Boomerang)
+        val usableLimit = if (motion == MotionPreset.BOOMERANG) min(options.maxSourceSec, 10.0) else options.maxSourceSec
+        val usableDur = max(0.35, min(usableLimit, totalDurSec - trimStart))
         val trimEnd = trimStart + usableDur
 
         // Auto-cap reverse modes AND long 30–45s exports to <=720p so encode stays ~2.2x faster, cooler, and under ~22 MB for quick QR sharing
-        val isLongExport = targetSec >= 30.0
+        val isLongExport = targetSec >= 30.0 || usableDur >= 14.0
         val effectiveQuality = if ((wantsReverse || isLongExport) && studioLook.quality > 720) 720 else studioLook.quality
         var (outW, outH) = aspect.dimensions(effectiveQuality)
 
@@ -273,15 +268,18 @@ object SpinRenderer {
     // MARK: - Speed Mapping, Dynamic Zoom & Beat Flash
 
     private data class OutSegment(
-        val outDurSec: Double,
+        var outDurSec: Double,
         val srcStartSec: Double,
         val srcEndSec: Double,
-        val rate: Double
+        val rate: Double,
+        val isHeroSlow: Boolean
     )
 
     private data class MotionPlan(
         val segments: List<OutSegment>,
         val totalFwdOutSec: Double,
+        val revSrcStartOffsetSec: Double,
+        val revSrcDurSec: Double,
         val revPassOutSec: Double,
         val cycles: Int,
         val totalOutSec: Double,
@@ -291,116 +289,184 @@ object SpinRenderer {
     )
 
     private fun buildMotionPlan(look: SpinStudioLook, motion: MotionPreset, usableDur: Double): MotionPlan {
-        val rawSegs = mutableListOf<OutSegment>()
-        val includeReverse = look.reverse || motion == MotionPreset.BOOMERANG || motion == MotionPreset.SLOW_MO_ROLLER
+        // Single continuous pass across 100% of the raw clip (ZERO looping/repeating, ZERO cut-off!)
+        val segs = mutableListOf<OutSegment>()
+        val isCustomPreset = look.preset.equals("custom", ignoreCase = true)
+        val includeReverse = motion == MotionPreset.BOOMERANG || motion == MotionPreset.SLOW_MO_ROLLER || (isCustomPreset && look.reverse)
 
-        fun addEqualRates(rates: List<Double>) {
-            val clean = rates.filter { it in 0.25..4.0 }
+        if (isCustomPreset && look.rates.isNotEmpty()) {
+            val clean = look.rates.filter { it in 0.20..4.0 }
             if (clean.isEmpty()) {
-                rawSegs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
-                return
+                segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5, true))
+            } else {
+                val slice = usableDur / clean.size.toDouble()
+                clean.forEachIndexed { idx, r ->
+                    val s0 = idx * slice
+                    val s1 = if (idx == clean.lastIndex) usableDur else (idx + 1) * slice
+                    segs.add(OutSegment(max(0.15, (s1 - s0) / r), s0, s1, r, r < 0.9))
+                }
             }
-            val slice = usableDur / clean.size.toDouble()
-            clean.forEachIndexed { idx, r ->
-                val s0 = idx * slice
-                val s1 = if (idx == clean.lastIndex) usableDur else (idx + 1) * slice
-                val outD = max(0.12, (s1 - s0) / r)
-                rawSegs.add(OutSegment(outD, s0, s1, r))
-            }
-        }
-
-        if (look.speed == "custom" && look.rates.isNotEmpty()) {
-            addEqualRates(look.rates)
         } else {
             when (motion) {
-                MotionPreset.ORIGINAL -> rawSegs.add(OutSegment(usableDur, 0.0, usableDur, 1.0))
-                MotionPreset.SLOW_MO -> rawSegs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
-                MotionPreset.SUPER_SLOW -> rawSegs.add(OutSegment(usableDur * 4.0, 0.0, usableDur, 0.25))
+                MotionPreset.ORIGINAL -> segs.add(OutSegment(usableDur, 0.0, usableDur, 1.0, false))
+                MotionPreset.SLOW_MO -> segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5, true))
+                MotionPreset.SUPER_SLOW -> segs.add(OutSegment(usableDur * 4.0, 0.0, usableDur, 0.25, true))
                 MotionPreset.SPEED_RAMP -> {
                     if (usableDur < 1.4) {
-                        rawSegs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5))
+                        segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5, true))
                     } else {
-                        val t1 = usableDur * 0.25
-                        val t2 = usableDur * 0.75
-                        rawSegs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0))
-                        rawSegs.add(OutSegment((t2 - t1) / 0.40, t1, t2, 0.40))
-                        rawSegs.add(OutSegment((usableDur - t2) / 2.0, t2, usableDur, 2.0))
+                        val t1 = usableDur * 0.22
+                        val t2 = usableDur * 0.78
+                        segs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0, false))
+                        segs.add(OutSegment((t2 - t1) / 0.35, t1, t2, 0.35, true))
+                        segs.add(OutSegment((usableDur - t2) / 2.0, t2, usableDur, 2.0, false))
                     }
                 }
-                MotionPreset.FAST_SLOW_FAST -> addEqualRates(listOf(2.0, 0.5, 2.0))
-                MotionPreset.FAST_THEN_SLOW -> addEqualRates(listOf(2.0, 0.5))
-                MotionPreset.SLOW_MO_ROLLER -> addEqualRates(listOf(1.0, 0.25, 2.0, 0.5))
-                MotionPreset.BOOMERANG -> rawSegs.add(OutSegment(usableDur * 1.15, 0.0, usableDur, 0.87))
+                MotionPreset.FAST_SLOW_FAST -> {
+                    if (usableDur < 1.4) {
+                        segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5, true))
+                    } else {
+                        val t1 = usableDur * 0.22
+                        val t2 = usableDur * 0.78
+                        segs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0, false))
+                        segs.add(OutSegment((t2 - t1) / 0.40, t1, t2, 0.40, true))
+                        segs.add(OutSegment((usableDur - t2) / 2.0, t2, usableDur, 2.0, false))
+                    }
+                }
+                MotionPreset.FAST_THEN_SLOW -> {
+                    if (usableDur < 1.4) {
+                        segs.add(OutSegment(usableDur * 2.0, 0.0, usableDur, 0.5, true))
+                    } else {
+                        val t1 = usableDur * 0.28
+                        segs.add(OutSegment(t1 / 2.0, 0.0, t1, 2.0, false))
+                        segs.add(OutSegment((usableDur - t1) / 0.40, t1, usableDur, 0.40, true))
+                    }
+                }
+                MotionPreset.SLOW_MO_ROLLER -> {
+                    // Uses 100% of the full raw clip forward + crisp reverse finale of the last <=4.5s
+                    val specs = listOf(
+                        Triple(0.20, 1.25, false),
+                        Triple(0.35, 0.32, true),
+                        Triple(0.15, 2.0, false),
+                        Triple(0.30, 0.45, true)
+                    )
+                    var off = 0.0
+                    specs.forEachIndexed { idx, (frac, r, hero) ->
+                        val s1 = if (idx == specs.lastIndex) usableDur else off + usableDur * frac
+                        val d = max(0.12, s1 - off)
+                        segs.add(OutSegment(max(0.15, d / r), off, s1, r, hero))
+                        off = s1
+                    }
+                }
+                MotionPreset.BOOMERANG -> segs.add(OutSegment(usableDur * 1.15, 0.0, usableDur, 0.87, true))
             }
         }
 
-        val rawFwd = rawSegs.sumOf { it.outDurSec }
-        val rawRev = if (includeReverse) usableDur * 1.15 else 0.0
-        val rawCycle = max(0.3, rawFwd + rawRev)
+        // Reverse window: Boomerang reverses the FULL raw clip; Roller reverses a smooth finale (last <=4.5s)
+        val revSrcDur = when {
+            !includeReverse -> 0.0
+            motion == MotionPreset.BOOMERANG -> usableDur
+            else -> min(usableDur, 4.5)
+        }
+        val revSrcOffset = if (includeReverse) max(0.0, usableDur - revSrcDur) else 0.0
+        var revPassOut = if (includeReverse) revSrcDur * 1.15 else 0.0
 
         val targetSec = if (look.targetDuration > 0) look.targetDuration.coerceIn(12, 45).toDouble() else 0.0
-        var cycles = 1
-        var stretch = 1.0
-        // Cap Android reverse cycles to 2 (keeps chunked decoder count & thermals low) and forward cycles to 5 (supports up to 45s cleanly)
-        val maxCycles = if (includeReverse) 2 else 5
-        if (targetSec > 0.0) {
-            if (motion == MotionPreset.ORIGINAL) {
-                if (rawCycle < targetSec) {
-                    cycles = kotlin.math.max(1, kotlin.math.min(maxCycles, kotlin.math.round(targetSec / max(0.5, rawCycle)).toInt()))
+        if (targetSec > 0.0 && motion != MotionPreset.ORIGINAL) {
+            val slowMinRate = 0.20
+            val fastMinRate = 1.15
+            if (motion == MotionPreset.BOOMERANG) {
+                val halfTarget = targetSec * 0.5
+                val clampedHalf = halfTarget.coerceIn(usableDur * 0.85, usableDur / 0.28)
+                segs[0].outDurSec = clampedHalf
+                revPassOut = clampedHalf
+            } else {
+                val curFwd = segs.sumOf { it.outDurSec }
+                val curTotal = curFwd + revPassOut
+                if (curTotal < targetSec) {
+                    // First expand hero slow-mo segments (down to 0.20x floor) while keeping fast parts snappy!
+                    val slowIdx = segs.indices.filter { segs[it].isHeroSlow }
+                    val maxSlowExtra = slowIdx.sumOf { i ->
+                        val maxD = (segs[i].srcEndSec - segs[i].srcStartSec) / slowMinRate
+                        max(0.0, maxD - segs[i].outDurSec)
+                    }
+                    val maxRevExtra = if (includeReverse) max(0.0, (revSrcDur / 0.35) - revPassOut) else 0.0
+                    var deficit = targetSec - curTotal
+                    val slowPool = maxSlowExtra + maxRevExtra
+                    if (slowPool > 0.01) {
+                        val frac = min(1.0, deficit / slowPool)
+                        for (i in slowIdx) {
+                            val maxD = (segs[i].srcEndSec - segs[i].srcStartSec) / slowMinRate
+                            val add = max(0.0, maxD - segs[i].outDurSec) * frac
+                            segs[i].outDurSec += add
+                            deficit -= add
+                        }
+                        if (includeReverse && maxRevExtra > 0.01) {
+                            val add = maxRevExtra * frac
+                            revPassOut += add
+                            deficit -= add
+                        }
+                    }
+                    // If still slightly below target, gently ease fast segments down toward 1.15x (still faster than slow-mo!)
+                    if (deficit > 0.25) {
+                        val fastIdx = segs.indices.filter { !segs[it].isHeroSlow }
+                        val maxFastExtra = fastIdx.sumOf { i ->
+                            val maxD = (segs[i].srcEndSec - segs[i].srcStartSec) / fastMinRate
+                            max(0.0, maxD - segs[i].outDurSec)
+                        }
+                        if (maxFastExtra > 0.01) {
+                            val frac = min(1.0, deficit / maxFastExtra)
+                            for (i in fastIdx) {
+                                val maxD = (segs[i].srcEndSec - segs[i].srcStartSec) / fastMinRate
+                                segs[i].outDurSec += max(0.0, maxD - segs[i].outDurSec) * frac
+                            }
+                        }
+                    }
+                } else if (curTotal > targetSec + 1.5) {
+                    // Compress proportionally so 100% of the full raw clip fits smoothly inside targetSec (never crops!)
+                    val scale = max(0.45, targetSec / curTotal)
+                    for (i in segs.indices) {
+                        segs[i].outDurSec = max(0.15, segs[i].outDurSec * scale)
+                    }
+                    if (includeReverse) {
+                        revPassOut = max(0.4, revPassOut * scale)
+                    }
                 }
-                stretch = 1.0
-            } else if (rawCycle < targetSec) {
-                val maxStretch = if (includeReverse && targetSec >= 30.0) 2.15 else 1.75
-                val needed = kotlin.math.ceil(targetSec / max(0.4, rawCycle * maxStretch)).toInt()
-                cycles = needed.coerceIn(1, maxCycles)
-                val perCycle = targetSec / cycles.toDouble()
-                stretch = (perCycle / rawCycle).coerceIn(0.85, maxStretch)
-            } else if (rawCycle > targetSec + 3.0) {
-                stretch = (targetSec / rawCycle).coerceAtLeast(0.55)
             }
         }
 
-        val segs = rawSegs.map { s ->
-            s.copy(outDurSec = max(0.12, s.outDurSec * stretch))
-        }
         val totalFwd = segs.sumOf { it.outDurSec }
-        val revPassOut = if (includeReverse) max(0.25, rawRev * stretch) else 0.0
-        val singleCycle = totalFwd + revPassOut
-        val totalOut = singleCycle * cycles
+        val totalOut = totalFwd + revPassOut
 
-        // Beat flash timestamps & Dynamic Zoom windows across every cycle
+        // Beat flash timestamps & Dynamic Zoom window on the single continuous pass
         val flashes = mutableListOf<Double>()
         val zoomWindows = mutableListOf<Pair<Double, Double>>()
-        for (c in 0 until cycles) {
-            val baseT = c * singleCycle
-            if (c > 0) flashes.add(baseT)
-            var acc = baseT
-            var bestIdx = -1
-            var lowestRate = 10.0
-            for (i in segs.indices) {
-                if (i > 0 && segs[i].rate < 0.85 && segs[i - 1].rate >= 1.0) {
-                    flashes.add(acc)
-                }
-                if (segs[i].rate < lowestRate) {
-                    lowestRate = segs[i].rate
-                    bestIdx = i
-                }
-                acc += segs[i].outDurSec
+        var acc = 0.0
+        var bestIdx = -1
+        var lowestRate = 10.0
+        for (i in segs.indices) {
+            if (i > 0 && segs[i].isHeroSlow && !segs[i - 1].isHeroSlow) {
+                flashes.add(acc)
             }
-            if (includeReverse) flashes.add(baseT + totalFwd)
-            if (bestIdx >= 0 && lowestRate < 0.9) {
-                var zStart = baseT
-                for (i in 0 until bestIdx) zStart += segs[i].outDurSec
-                zoomWindows.add(Pair(zStart, zStart + segs[bestIdx].outDurSec))
-            } else if (singleCycle > 0.6) {
-                zoomWindows.add(Pair(baseT + singleCycle * 0.18, baseT + singleCycle * 0.78))
+            if (segs[i].rate < lowestRate) {
+                lowestRate = segs[i].rate
+                bestIdx = i
             }
+            acc += segs[i].outDurSec
+        }
+        if (includeReverse) flashes.add(totalFwd)
+        if (bestIdx >= 0 && lowestRate < 0.9) {
+            var zStart = 0.0
+            for (i in 0 until bestIdx) zStart += segs[i].outDurSec
+            zoomWindows.add(Pair(zStart, zStart + segs[bestIdx].outDurSec))
+        } else if (totalOut > 0.6) {
+            zoomWindows.add(Pair(totalOut * 0.18, totalOut * 0.78))
         }
         if (flashes.isEmpty() && totalOut > 1.2) {
             flashes.add(totalOut * 0.28)
         }
 
-        return MotionPlan(segs, totalFwd, revPassOut, cycles, totalOut, includeReverse, flashes, zoomWindows)
+        return MotionPlan(segs, totalFwd, revSrcOffset, revSrcDur, revPassOut, 1, totalOut, includeReverse, flashes, zoomWindows)
     }
 
     private fun mapOutToRelSrcSec(outSec: Double, segs: List<OutSegment>): Double {
@@ -784,10 +850,12 @@ object SpinRenderer {
 
         val startUs = (trimStart * 1_000_000.0).toLong()
         val endUs = ((trimStart + usableDur) * 1_000_000.0).toLong()
+        val revStartUs = ((trimStart + plan.revSrcStartOffsetSec) * 1_000_000.0).toLong()
+        val revEndUs = ((trimStart + plan.revSrcStartOffsetSec + plan.revSrcDurSec) * 1_000_000.0).toLong()
         val totalFwdFrames = max(2, (plan.totalFwdOutSec * OUT_FPS).roundToInt())
         val totalCycles = max(1, plan.cycles)
         val totalAllEstFrames = max(4, (plan.totalOutSec * OUT_FPS).roundToInt())
-        val revStretch = (plan.revPassOutSec / max(0.25, usableDur)).coerceIn(0.65, 2.5)
+        val revStretch = (plan.revPassOutSec / max(0.25, plan.revSrcDurSec)).coerceIn(0.65, 3.6)
 
         // Reuse the same 14-buffer pool across chunks & cycles so peak RAM stays <= ~29 MB even for 20-25s Reels!
         val chunkDurUs = 450_000L
@@ -894,10 +962,10 @@ object SpinRenderer {
 
                 // Pass 2: Chunked reverse pass in small 0.45s batches (max ~14 buffers)
                 // Captures color-graded base video only, then composites live FX/Flash/Frame/Text in forward time!
-                var cursorEnd = endUs
+                var cursorEnd = revEndUs
                 var revEmitAcc = 0.0
-                while (cursorEnd > startUs + 20_000L) {
-                    val cursorStart = max(startUs, cursorEnd - chunkDurUs)
+                while (cursorEnd > revStartUs + 20_000L) {
+                    val cursorStart = max(revStartUs, cursorEnd - chunkDurUs)
                     val decRev = MediaCodec.createDecoderByType(mime)
                     decRev.configure(inFmt, gl.decoderSurface, null, 0)
                     decRev.start()

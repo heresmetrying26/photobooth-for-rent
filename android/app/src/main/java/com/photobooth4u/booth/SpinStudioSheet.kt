@@ -51,6 +51,7 @@ class SpinStudioSheet(
         fun onRequestCloudSync()
         fun onRequestSavePreset(name: String)
         fun onRequestDeletePreset(preset: SpinSavedPreset)
+        fun onRequestCleanPreview()
         fun onClose()
         fun resolveActiveMusicFile(): File?
         fun activeCustomOverlayLabel(): String
@@ -94,13 +95,16 @@ class SpinStudioSheet(
     private var subInput: EditText? = null
     private var musicPlayBtn: Button? = null
 
+    var onSheetLayoutChanged: (() -> Unit)? = null
+
     init {
         SpinPresetCatalog.ensureLoaded(ctx)
-        setBackgroundColor(Color.parseColor("#38000000"))
+        // Keep the open area above/beside sheetCard completely clear & un-dimmed so the live preview stage stays crisp!
+        setBackgroundColor(Color.TRANSPARENT)
         visibility = View.GONE
         setOnClickListener {
-            stopMusicPreview()
-            callbacks.onClose()
+            // Tapping the unobstructed live preview area opens Clean Full-Screen Preview (use Done / Back to close Studio)
+            callbacks.onRequestCleanPreview()
         }
 
         sheetCard = LinearLayout(ctx).apply {
@@ -108,6 +112,11 @@ class SpinStudioSheet(
             background = pillBg("#EB141219", 22, "#2EFFFFFF")
             setPadding(px(14), px(10), px(14), px(12))
             setOnClickListener { /* absorb taps */ }
+            addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+                if (l != ol || t != ot || r != or || b != ob) {
+                    onSheetLayoutChanged?.invoke()
+                }
+            }
         }
 
         // Drag handle indicator
@@ -129,25 +138,36 @@ class SpinStudioSheet(
             }
         }
         val titleTv = TextView(ctx).apply {
-            text = "✨ 360 Studio"
-            textSize = 16.5f
+            text = "✨ Studio"
+            textSize = 15.5f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
+        val previewBtn = smallBtn("👁", "#2E2A3A") { callbacks.onRequestCleanPreview() }.apply {
+            setPadding(px(6), 0, px(6), 0)
+            contentDescription = "Full-Screen Clean Preview"
+            layoutParams = LinearLayout.LayoutParams(px(36), px(34)).apply { rightMargin = px(5) }
+        }
         syncBtn = smallBtn("☁ Sync", "#2B3A67") { callbacks.onRequestCloudSync() }.apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(32)).apply { rightMargin = px(6) }
+            setPadding(px(8), 0, px(8), 0)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(34)).apply { rightMargin = px(5) }
         }
         val saveBtn = smallBtn("+ Save", "#2E2A3A") { promptSavePresetName() }.apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(34)).apply { rightMargin = px(6) }
+            setPadding(px(8), 0, px(8), 0)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(34)).apply { rightMargin = px(5) }
         }
         val doneBtn = smallBtn("Done", "#C93D27") {
             stopMusicPreview()
             callbacks.onClose()
         }.apply {
+            setPadding(px(10), 0, px(10), 0)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(34))
         }
         hdr.addView(titleTv)
+        hdr.addView(previewBtn)
         hdr.addView(syncBtn)
         hdr.addView(saveBtn)
         hdr.addView(doneBtn)
@@ -205,16 +225,35 @@ class SpinStudioSheet(
         updateTabStyles()
     }
 
+    fun isLandscapeLayout(): Boolean {
+        val dm = resources.displayMetrics
+        return resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE || dm.widthPixels > dm.heightPixels
+    }
+
+    fun sheetTopInParentPx(): Int {
+        if (sheetCard.height > 0 && sheetCard.top > 0) return sheetCard.top
+        val lp = sheetCard.layoutParams as? FrameLayout.LayoutParams ?: computeSheetLayoutParams()
+        val parentH = if (height > 0) height else resources.displayMetrics.heightPixels
+        return max(0, parentH - lp.height - lp.bottomMargin)
+    }
+
+    fun sheetLeftInParentPx(): Int {
+        if (sheetCard.width > 0 && sheetCard.left > 0) return sheetCard.left
+        val lp = sheetCard.layoutParams as? FrameLayout.LayoutParams ?: computeSheetLayoutParams()
+        val parentW = if (width > 0) width else resources.displayMetrics.widthPixels
+        return max(0, parentW - lp.width - lp.rightMargin)
+    }
+
     private fun computeSheetLayoutParams(): FrameLayout.LayoutParams {
         val dm = resources.displayMetrics
-        val isLand = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE || dm.widthPixels > dm.heightPixels
+        val isLand = isLandscapeLayout()
         return if (isLand) {
-            val w = min(px(430), max(px(330), (dm.widthPixels * 0.50f).toInt()))
+            val w = min(px(420), max(px(320), (dm.widthPixels * 0.48f).toInt()))
             FrameLayout.LayoutParams(w, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END).apply {
                 topMargin = px(10); bottomMargin = px(10); rightMargin = px(10)
             }
         } else {
-            val h = min(px(500), max(px(330), (dm.heightPixels * 0.56f).toInt()))
+            val h = min(px(480), max(px(320), (dm.heightPixels * 0.54f).toInt()))
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, h, Gravity.BOTTOM).apply {
                 leftMargin = px(8); rightMargin = px(8); bottomMargin = px(8)
             }
@@ -223,6 +262,7 @@ class SpinStudioSheet(
 
     fun updateLayoutForOrientation() {
         sheetCard.layoutParams = computeSheetLayoutParams()
+        onSheetLayoutChanged?.invoke()
     }
 
     fun show(currentLook: SpinStudioLook, presets: List<SpinSavedPreset>, syncLabel: String) {
@@ -932,6 +972,10 @@ class SpinStudioSheet(
                     if (suppressTextEvents) return
                     val v = s?.toString() ?: ""
                     look.text1 = v
+                    if (v.isNotBlank() && !look.textOn) {
+                        look.textOn = true
+                        showSw.isChecked = true
+                    }
                     scheduleDebouncedTextCommit()
                 }
             })
@@ -953,6 +997,10 @@ class SpinStudioSheet(
                     if (suppressTextEvents) return
                     val v = s?.toString() ?: ""
                     look.text2 = v
+                    if (v.isNotBlank() && !look.textOn) {
+                        look.textOn = true
+                        showSw.isChecked = true
+                    }
                     scheduleDebouncedTextCommit()
                 }
             })
@@ -1002,7 +1050,7 @@ class SpinStudioSheet(
                 isAllCaps = false
                 typeface = SpinPresetCatalog.typeface(ctx, fi.key)
                 setTextColor(Color.WHITE)
-                background = pillBg(if (active) "#C93D27" else "#22FFFFFF", 10)
+                background = pillBg(if (active) "#C93D27" else "#E62A2635", 10, if (active) "#88FFD27D" else "#44FFFFFF", 1)
                 setPadding(px(12), 0, px(12), 0)
                 minWidth = 0; minimumWidth = 0
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, px(36)).apply { rightMargin = px(6) }

@@ -182,18 +182,21 @@ data class SpinStudioLook(
             val tn = o.optString("templateName", "")
             if (tn.isNotEmpty()) s.templateName = tn
             val p = o.optString("preset", o.optString("style", ""))
-            if (p.isNotEmpty()) s.preset = normalizeMotionId(p)
+            if (p.isNotEmpty()) {
+                val normP = normalizeMotionId(p)
+                if (normP != "custom") s.applyMotionPreset(normP) else s.preset = normP
+            }
             val sp = o.optString("speed", "")
-            if (sp.isNotEmpty()) s.speed = sp
+            if (sp.isNotEmpty() && s.preset == "custom") s.speed = sp
             o.optJSONArray("rates")?.let { arr ->
                 val list = mutableListOf<Double>()
                 for (i in 0 until arr.length()) {
                     val v = arr.optDouble(i, Double.NaN)
                     if (!v.isNaN() && v in 0.25..4.0) list.add(v)
                 }
-                s.rates = list
+                if (s.preset == "custom" || list.isNotEmpty()) s.rates = list
             }
-            if (o.has("reverse")) s.reverse = o.optBoolean("reverse", s.reverse)
+            if (o.has("reverse") && s.preset == "custom") s.reverse = o.optBoolean("reverse", s.reverse)
             if (o.has("smooth")) s.smooth = o.optBoolean("smooth", s.smooth)
             if (o.has("zoom")) s.zoom = o.optBoolean("zoom", s.zoom)
             if (o.has("flash")) s.flash = o.optBoolean("flash", s.flash)

@@ -181,6 +181,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private var phase: ArmPhase = ArmPhase.IDLE
     private var isSettingsOpen: Boolean = false
     private var isStudioSheetOpen: Boolean = false
+    private var isCleanPreview: Boolean = false
+    private var cleanPreviewReturnToStudio: Boolean = false
+    private var lastStageLayoutSig: String = ""
     private var isScreenLocked: Boolean = false
     private var aeAfLocked: Boolean = false
     private var isThermallyThrottled: Boolean = false
@@ -251,9 +254,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private var toneGen: ToneGenerator? = null
 
     // UI Elements
+    private lateinit var rootContainer: FrameLayout
     private lateinit var previewTex: TextureView
+    private lateinit var previewStageBox: FrameLayout
     private lateinit var liveFxView: SpinLiveFxPreviewView
     private lateinit var overlayPreviewImg: ImageView
+    private lateinit var topBar: LinearLayout
+    private lateinit var bottomBar: LinearLayout
     private lateinit var connPill: TextView
     private lateinit var lensBtns: MutableMap<LensChoice, Button>
     private lateinit var fpsBadge: TextView
@@ -267,7 +274,10 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var recBtn: Button
     private lateinit var lockBtn: Button
     private lateinit var pairBtn: Button
+    private lateinit var lookQuickRow: LinearLayout
     private lateinit var lookQuickBtn: Button
+    private lateinit var previewHudBtn: Button
+    private lateinit var cleanPreviewOverlay: FrameLayout
     private lateinit var bgRenderPill: TextView
     private lateinit var pendingBtn: Button
     private lateinit var toastLabel: TextView
@@ -293,6 +303,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var stopFollowBtn: Button
     private lateinit var stop8Btn: Button
     private lateinit var stop12Btn: Button
+    private lateinit var stop15Btn: Button
     private lateinit var fps60Btn: Button
     private lateinit var fps120Btn: Button
     private lateinit var skipShareSwitch: Switch
@@ -401,7 +412,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         super.onConfigurationChanged(newConfig)
         studioSheet.updateLayoutForOrientation()
         lastPreviewRenderSig = ""
-        mainHandler.post { refreshOverlayPreview() }
+        lastStageLayoutSig = ""
+        mainHandler.post {
+            updatePreviewStageLayout()
+            refreshOverlayPreview()
+        }
     }
 
     override fun onDestroy() {
@@ -1311,7 +1326,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 }
             }
             ArmPhase.IDLE -> {
-                if (!isThresholdCalibrated || isSettingsOpen || isStudioSheetOpen || stationOverlay.visibility == View.VISIBLE || calIntroOverlay.visibility == View.VISIBLE || armConfig.trigger != "arm") {
+                if (!isThresholdCalibrated || isSettingsOpen || isStudioSheetOpen || isCleanPreview || stationOverlay.visibility == View.VISIBLE || calIntroOverlay.visibility == View.VISIBLE || armConfig.trigger != "arm") {
                     aboveThresholdSince = 0L
                     return
                 }
@@ -1366,6 +1381,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private fun startCalibration() {
         if (!hasGyro) { showToast("This phone has no hardware gyroscope sensor."); return }
         if (phase == ArmPhase.RECORDING || phase == ArmPhase.RENDERING) return
+        if (isCleanPreview) exitCleanPreview()
         if (isStudioSheetOpen) closeStudioSheet()
         if (isSettingsOpen) closeSettings()
         calIntroOverlay.visibility = View.GONE
@@ -1756,7 +1772,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private fun buildUI() {
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
+            addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+                if (r - l != or - ol || b - t != ob - ot) {
+                    updatePreviewStageLayout()
+                }
+            }
         }
+        rootContainer = root
         setContentView(root)
 
         previewTex = TextureView(this).apply {
@@ -1783,24 +1805,35 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         })
         previewTex.setOnTouchListener { _, ev -> detector.onTouchEvent(ev) }
 
+        // Aspect-accurate unobstructed preview stage holding Live FX + Frame + Text overlay
+        previewStageBox = FrameLayout(this).apply {
+            isClickable = false
+            isFocusable = false
+            clipToOutline = true
+            visibility = View.GONE
+        }
         liveFxView = SpinLiveFxPreviewView(this).apply {
             visibility = View.GONE
         }
-        root.addView(liveFxView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+        previewStageBox.addView(liveFxView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
 
         overlayPreviewImg = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_XY
-            alpha = 0.94f
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            alpha = 0.96f
             visibility = View.GONE
         }
-        root.addView(overlayPreviewImg, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+        previewStageBox.addView(overlayPreviewImg, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+        root.addView(previewStageBox, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.TOP or Gravity.START))
 
         // Top Bar
-        val topBar = LinearLayout(this).apply {
+        topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = pillBg("#AA0D0C10", 16)
             setPadding(px(10), px(8), px(10), px(8))
+            addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob ->
+                if (t != ot || b != ob) updatePreviewStageLayout()
+            }
         }
         val topLp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP).apply {
             topMargin = px(12); leftMargin = px(12); rightMargin = px(12)
@@ -1934,10 +1967,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         })
 
         // Bottom HUD
-        val bottomBar = LinearLayout(this).apply {
+        bottomBar = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = pillBg("#CC0D0C10", 18)
             setPadding(px(12), px(10), px(12), px(12))
+            addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob ->
+                if (t != ot || b != ob) updatePreviewStageLayout()
+            }
         }
         val botLp = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
             bottomMargin = px(12); leftMargin = px(12); rightMargin = px(12)
@@ -1967,15 +2003,34 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         bottomBar.addView(bgRenderPill)
 
+        lookQuickRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(6) }
+        }
         lookQuickBtn = Button(this).apply {
             textSize = 12f
             isAllCaps = false
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(Color.WHITE)
             background = pillBg("#29FFFFFF", 10)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(36)).apply { bottomMargin = px(6) }
+            layoutParams = LinearLayout.LayoutParams(0, px(36), 1f).apply { rightMargin = px(6) }
             setOnClickListener { openStudioSheet() }
         }
-        bottomBar.addView(lookQuickBtn)
+        previewHudBtn = Button(this).apply {
+            text = "👁"
+            textSize = 14f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = pillBg("#B32B3A67", 10, "#4DFFFFFF")
+            contentDescription = "Full-Screen Clean Preview"
+            layoutParams = LinearLayout.LayoutParams(px(44), px(36))
+            setOnClickListener { enterCleanPreview(returnToStudio = false) }
+        }
+        lookQuickRow.addView(lookQuickBtn)
+        lookQuickRow.addView(previewHudBtn)
+        bottomBar.addView(lookQuickRow)
 
         stateBanner = TextView(this).apply {
             textSize = 13f
@@ -2043,10 +2098,38 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         bottomBar.addView(btnRow)
 
         buildStudioSheet(root)
+        buildCleanPreviewOverlay(root)
         buildSettingsOverlay(root)
         buildStationOverlay(root)
         buildCalibrationIntroOverlay(root)
         buildLockOverlay(root)
+    }
+
+    private fun buildCleanPreviewOverlay(root: FrameLayout) {
+        cleanPreviewOverlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            visibility = View.GONE
+            setOnClickListener { exitCleanPreview() }
+        }
+        val cleanPill = TextView(this).apply {
+            text = "👁 Clean Preview  ·  Tap anywhere to return"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = pillBg("#C8141219", 16, "#55FFFFFF")
+            setPadding(px(14), px(7), px(14), px(7))
+        }
+        cleanPreviewOverlay.addView(
+            cleanPill,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                topMargin = px(10)
+            }
+        )
+        root.addView(cleanPreviewOverlay, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     }
 
     private fun buildStudioSheet(root: FrameLayout) {
@@ -2102,6 +2185,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             override fun onRequestDeletePreset(preset: SpinSavedPreset) {
                 deleteSavedPresetAndSync(preset)
             }
+            override fun onRequestCleanPreview() {
+                enterCleanPreview(returnToStudio = true)
+            }
             override fun onClose() {
                 closeStudioSheet()
             }
@@ -2111,6 +2197,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             }
             override fun activeMusicLabel(): String = activeMusicDisplayLabel()
         })
+        studioSheet.onSheetLayoutChanged = { mainHandler.post { updatePreviewStageLayout() } }
         root.addView(studioSheet, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     }
 
@@ -2228,10 +2315,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(6) }
         }
-        stopFollowBtn = hudBtn("Follow Arm", "#C93D27") { setStandaloneStop("follow", 8.0) }
-        stop8Btn = hudBtn("Fixed 8s", "#26FFFFFF") { setStandaloneStop("fixed", 8.0) }
-        stop12Btn = hudBtn("Fixed 12s", "#26FFFFFF") { setStandaloneStop("fixed", 12.0) }
-        for (b in listOf(stopFollowBtn, stop8Btn, stop12Btn)) {
+        stopFollowBtn = hudBtn("Follow", "#C93D27") { setStandaloneStop("follow", 8.0) }
+        stop8Btn = hudBtn("8s", "#26FFFFFF") { setStandaloneStop("fixed", 8.0) }
+        stop12Btn = hudBtn("12s", "#26FFFFFF") { setStandaloneStop("fixed", 12.0) }
+        stop15Btn = hudBtn("15s", "#26FFFFFF") { setStandaloneStop("fixed", 15.0) }
+        for (b in listOf(stopFollowBtn, stop8Btn, stop12Btn, stop15Btn)) {
             b.layoutParams = LinearLayout.LayoutParams(0, px(36), 1f).apply { rightMargin = px(4) }
             stopRow.addView(b)
         }
@@ -2519,6 +2607,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 calIntroOverlay.visibility = View.GONE
                 updateUIState()
             }
+            isCleanPreview -> exitCleanPreview()
             isStudioSheetOpen -> closeStudioSheet()
             isSettingsOpen -> closeSettings()
             stationOverlay.visibility == View.VISIBLE -> stationOverlay.visibility = View.GONE
@@ -2630,24 +2719,168 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private fun openStudioSheet() {
         if (!isStandaloneMode) { openSettings(); return }
         if (isSettingsOpen) closeSettings()
+        if (isCleanPreview) {
+            isCleanPreview = false
+            cleanPreviewReturnToStudio = false
+            cleanPreviewOverlay.visibility = View.GONE
+        }
         isStudioSheetOpen = true
         studioSheet.show(studioLook, savedPresets, syncStatusLabel)
+        lastStageLayoutSig = ""
+        updatePreviewStageLayout()
+        mainHandler.post { updatePreviewStageLayout() }
         refreshOverlayPreview()
     }
 
     private fun closeStudioSheet() {
         isStudioSheetOpen = false
+        isCleanPreview = false
+        cleanPreviewReturnToStudio = false
+        if (::cleanPreviewOverlay.isInitialized) cleanPreviewOverlay.visibility = View.GONE
         studioSheet.hide()
+        lastStageLayoutSig = ""
+        updatePreviewStageLayout()
+        refreshOverlayPreview()
+    }
+
+    private fun enterCleanPreview(returnToStudio: Boolean) {
+        if (!isStandaloneMode) return
+        if (isSettingsOpen) closeSettings()
+        cleanPreviewReturnToStudio = returnToStudio
+        isCleanPreview = true
+        if (isStudioSheetOpen) {
+            studioSheet.stopMusicPreview()
+            studioSheet.visibility = View.GONE
+        }
+        cleanPreviewOverlay.visibility = View.VISIBLE
+        lastStageLayoutSig = ""
+        updatePreviewStageLayout()
+        refreshOverlayPreview()
+    }
+
+    private fun exitCleanPreview() {
+        if (!isCleanPreview) return
+        isCleanPreview = false
+        cleanPreviewOverlay.visibility = View.GONE
+        if (cleanPreviewReturnToStudio && isStudioSheetOpen) {
+            studioSheet.visibility = View.VISIBLE
+        }
+        cleanPreviewReturnToStudio = false
+        lastStageLayoutSig = ""
+        updatePreviewStageLayout()
+        mainHandler.post { updatePreviewStageLayout() }
         refreshOverlayPreview()
     }
 
     private fun openSettings() {
+        if (isCleanPreview) exitCleanPreview()
         if (isStudioSheetOpen) closeStudioSheet()
         isSettingsOpen = true
         syncSettingsUI()
         settingsOverlay.visibility = View.VISIBLE
     }
     private fun closeSettings() { isSettingsOpen = false; settingsOverlay.visibility = View.GONE }
+
+    /**
+     * Positions `previewStageBox` (live FX + frame + Top/Middle/Bottom text) inside the 100%
+     * unobstructed viewport area so NO HUD button or Studio sheet ever covers the overlay text.
+     */
+    private fun updatePreviewStageLayout() {
+        if (!::rootContainer.isInitialized || !::previewStageBox.isInitialized) return
+        val rootW = rootContainer.width
+        val rootH = rootContainer.height
+        if (rootW <= 0 || rootH <= 0) return
+
+        val hideHud = isCleanPreview || isStudioSheetOpen
+        if (::topBar.isInitialized) topBar.visibility = if (hideHud) View.GONE else View.VISIBLE
+        if (::bottomBar.isInitialized) bottomBar.visibility = if (hideHud) View.GONE else View.VISIBLE
+
+        if (!isStandaloneMode) {
+            previewStageBox.visibility = View.GONE
+            return
+        }
+
+        val hasOverlayVisual = overlayPreviewImg.visibility == View.VISIBLE || liveFxView.visibility == View.VISIBLE
+        val showEmptyGuide = isStudioSheetOpen || isCleanPreview
+        previewStageBox.visibility = if (hasOverlayVisual || showEmptyGuide) View.VISIBLE else View.GONE
+
+        val aspectRatio = when (SpinRenderer.OutputAspect.fromId(studioLook.orient)) {
+            SpinRenderer.OutputAspect.SQUARE_1_1 -> 1.0f
+            SpinRenderer.OutputAspect.LANDSCAPE_16_9 -> 16f / 9f
+            else -> 9f / 16f
+        }
+
+        var availL = px(10)
+        var availR = rootW - px(10)
+        var availT = px(10)
+        var availB = rootH - px(10)
+        var modeKey = "hud"
+
+        when {
+            isCleanPreview -> {
+                modeKey = "clean"
+                availT = px(50) // clear of top edge pill
+                availB = rootH - px(12)
+            }
+            isStudioSheetOpen -> {
+                modeKey = "studio"
+                if (studioSheet.isLandscapeLayout()) {
+                    val sheetLeft = studioSheet.sheetLeftInParentPx()
+                    availR = max(availL + px(72), sheetLeft - px(10))
+                } else {
+                    val sheetTop = studioSheet.sheetTopInParentPx()
+                    availB = max(availT + px(72), sheetTop - px(8))
+                }
+            }
+            phase == ArmPhase.RECORDING -> {
+                modeKey = "rec"
+                availL = 0; availT = 0; availR = rootW; availB = rootH
+            }
+            else -> {
+                // Camera HUD Idle: place cleanly BELOW topBar and ABOVE bottomBar so text is never covered
+                val topEnd = if (::topBar.isInitialized && topBar.visibility == View.VISIBLE && topBar.bottom > 0) topBar.bottom + px(6) else px(68)
+                val botStart = if (::bottomBar.isInitialized && bottomBar.visibility == View.VISIBLE && bottomBar.top > 0) bottomBar.top - px(6) else rootH - px(210)
+                if (botStart - topEnd >= px(96)) {
+                    availT = topEnd
+                    availB = botStart
+                }
+            }
+        }
+
+        val availW = max(1, availR - availL)
+        val availH = max(1, availB - availT)
+        val stageW: Int
+        val stageH: Int
+        if (availW.toFloat() / availH.toFloat() > aspectRatio) {
+            stageH = availH
+            stageW = max(1, (availH * aspectRatio).roundToInt())
+        } else {
+            stageW = availW
+            stageH = max(1, (availW / aspectRatio).roundToInt())
+        }
+        val stageX = availL + (availW - stageW) / 2
+        val stageY = availT + (availH - stageH) / 2
+
+        val sig = "$modeKey|$stageX,$stageY,${stageW}x$stageH|${studioLook.orient}"
+        if (sig == lastStageLayoutSig) return
+        lastStageLayoutSig = sig
+
+        previewStageBox.background = when (modeKey) {
+            "studio" -> pillBg("#520A090E", 12, "#80FFFFFF")
+            "clean" -> pillBg("#400A090E", 12, "#73FFFFFF")
+            "hud" -> pillBg("#1F0A090E", 10, "#40FFFFFF")
+            else -> null
+        }
+
+        val lp = (previewStageBox.layoutParams as? FrameLayout.LayoutParams)
+            ?: FrameLayout.LayoutParams(stageW, stageH, Gravity.TOP or Gravity.START)
+        lp.gravity = Gravity.TOP or Gravity.START
+        lp.width = stageW
+        lp.height = stageH
+        lp.leftMargin = stageX
+        lp.topMargin = stageY
+        previewStageBox.layoutParams = lp
+    }
 
     private fun checkAppUpdate(manual: Boolean) {
         if (isCheckingUpdate) return
@@ -2759,6 +2992,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             overlayPreviewImg.visibility = View.GONE
             liveFxView.visibility = View.GONE
             liveFxView.stop()
+            updatePreviewStageLayout()
             return
         }
 
@@ -2767,6 +3001,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         val hasParticleFx = SpinFxEngine.isParticleFx(studioLook.fx) && studioLook.fxOpacity > 0
         liveFxView.visibility = if (hasParticleFx) View.VISIBLE else View.GONE
         liveFxView.update(studioLook, pauseFx)
+        updatePreviewStageLayout()
 
         // Render pre-baked designer frame + styled text overlay OFF the main thread so typing & tapping stay 60/120Hz smooth
         val aspect = SpinRenderer.OutputAspect.fromId(studioLook.orient)
@@ -2791,6 +3026,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                             overlayPreviewImg.setImageBitmap(null)
                             overlayPreviewImg.visibility = View.GONE
                         }
+                        updatePreviewStageLayout()
                     }
                 }
             } catch (_: Exception) { }
@@ -2812,8 +3048,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             "Trigger threshold: Not set (calibrate or drag slider)"
         }
         stopFollowBtn.background = pillBg(if (saStopMode == "follow") "#C93D27" else "#26FFFFFF", 10)
-        stop8Btn.background = pillBg(if (saStopMode == "fixed" && abs(saFixedSec - 8.0) < 1.0) "#C93D27" else "#26FFFFFF", 10)
-        stop12Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 10.0) "#C93D27" else "#26FFFFFF", 10)
+        stop8Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec < 10.0) "#C93D27" else "#26FFFFFF", 10)
+        stop12Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 10.0 && saFixedSec < 14.0) "#C93D27" else "#26FFFFFF", 10)
+        stop15Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 14.0) "#C93D27" else "#26FFFFFF", 10)
         fps60Btn.background = pillBg(if (targetFps == 60) "#C93D27" else "#26FFFFFF", 10)
         fps120Btn.background = pillBg(if (targetFps == 120) "#C93D27" else "#26FFFFFF", 10)
         deskSummaryLabel.text = if (sendUrl.isEmpty()) "Not paired with Laptop 360 Desk yet."
@@ -2882,7 +3119,12 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             b.setTextColor(Color.WHITE)
         }
 
-        lookQuickBtn.visibility = if (isStandaloneMode) View.VISIBLE else View.GONE
+        if (phase == ArmPhase.RECORDING) {
+            if (isCleanPreview) exitCleanPreview()
+            if (isStudioSheetOpen) closeStudioSheet()
+        }
+
+        lookQuickRow.visibility = if (isStandaloneMode) View.VISIBLE else View.GONE
         if (isStandaloneMode) {
             val motionTag = SpinRenderer.MotionPreset.fromId(studioLook.preset).shortLabel
             val durTag = if (studioLook.targetDuration > 0) " · ${studioLook.targetDuration}s" else ""

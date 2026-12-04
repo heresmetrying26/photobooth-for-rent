@@ -18,7 +18,8 @@
     "test:cash-sim": "node scripts/simulate-cash-process.mjs",
     "test:chroma": "node scripts/test-chroma-key.mjs",
     "test:instax": "node scripts/test-instax.mjs",
-    "test:updates": "node scripts/test-updates-notes.mjs"
+    "test:updates": "node scripts/test-updates-notes.mjs",
+    "test:text-plain": "node scripts/test-text-style-plain.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^8.1.0"

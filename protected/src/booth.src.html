@@ -12692,6 +12692,22 @@
       margin-bottom: 10px;
     }
 
+    /* "Photos shown in the designs": sample couple / blank / a face you pick */
+    .theme-sample {
+      margin: 0 0 4px;
+    }
+
+    .theme-sample .sub-label {
+      display: block;
+      margin: 0 0 6px;
+    }
+
+    .theme-sample .theme-cats {
+      flex-wrap: wrap;
+      overflow-x: visible;
+      margin-bottom: 8px;
+    }
+
     .theme-cats {
       display: flex;
       gap: 6px;
@@ -25813,6 +25829,15 @@
             <input type="search" class="label-input" id="themeSearch" placeholder="Search designs…"
               aria-label="Search designs">
           </div>
+          <div class="theme-sample" id="sampleModeRow">
+            <span class="sub-label">Photos shown in the designs (preview only)</span>
+            <div class="theme-cats" id="sampleModeChips" role="group" aria-label="Photos shown in the designs">
+              <button type="button" class="theme-cat active" data-sample="couple" aria-pressed="true">Sample couple</button>
+              <button type="button" class="theme-cat" data-sample="blank" aria-pressed="false">Blank</button>
+              <button type="button" class="theme-cat" data-sample="upload" aria-pressed="false">A face (pick a photo)</button>
+            </div>
+            <input type="file" id="sampleFaceInput" accept="image/*" hidden>
+          </div>
           <div class="theme-cats" id="themeCats" role="tablist" aria-label="Design categories"></div>
           <p class="panel-hint theme-lay-note" id="themeLayoutNote" hidden></p>
           <div class="theme-grid" id="themeGrid"></div>
@@ -29736,6 +29761,7 @@
                 <div>
                   <p class="gso-ctrl-title" style="margin-bottom:6px;">Style</p>
                   <div class="gso-style-chips" id="gsoStyleChips">
+                    <button type="button" class="gso-style-chip" data-style="plain" title="Just the text: no box, outline or glow">Plain</button>
                     <button type="button" class="gso-style-chip on" data-style="pill">Pill Badge</button>
                     <button type="button" class="gso-style-chip" data-style="outline">Outline</button>
                     <button type="button" class="gso-style-chip" data-style="neon">Neon Glow</button>
@@ -95941,6 +95967,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           ctx.shadowBlur = Math.max(10, Math.round(fs * 0.45));
           ctx.fillStyle = color;
         } else {
+          // 'plain': just the text, no box, outline, shadow or glow
           ctx.fillStyle = color;
         }
         ctx.textAlign = 'center';
@@ -103600,15 +103627,60 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             await new Promise(function (r) { setTimeout(r, avSample.videoWidth ? 150 : 900); });
             var c = grabCameraSample();
             if (!c) { showToast('Camera not ready. Allow camera access and try again.'); return; }
-            previewSampleRaw = c;
-            previewSample = bgProcessedSample(c);
-            resetBtn.style.display = '';
-            camBtn.innerHTML = ICON('camera') + ' Take another';
-            renderSetupPreview();
+            applySample('photo', c, 'camera');
           } finally { camBtn.disabled = false; }
         });
-        resetBtn.addEventListener('click', function () {
-          previewSample = null; previewSampleRaw = null; resetBtn.style.display = 'none'; camBtn.innerHTML = ICON('camera') + ' Preview with my camera'; renderSetupPreview();
+        resetBtn.addEventListener('click', function () { applySample('couple'); });
+        // Photos shown in the designs (Design tab, Preview): the drawn couple, a flat blank, or a face the renter picks.
+        // Preview only. Guests and printed photos never use these.
+        var sampleChips = document.getElementById('sampleModeChips'), sampleFile = document.getElementById('sampleFaceInput');
+        var sampleKind = 'couple';   // couple | blank | upload | camera
+        function sampleBlankCanvas() {
+          var bc = document.createElement('canvas'); bc.width = 64; bc.height = 64;
+          var bx = bc.getContext('2d'); bx.fillStyle = '#e6e3de'; bx.fillRect(0, 0, 64, 64);
+          return bc;
+        }
+        function syncSampleUI() {
+          resetBtn.style.display = sampleKind === 'couple' ? 'none' : '';
+          camBtn.innerHTML = ICON('camera') + (sampleKind === 'camera' ? ' Take another' : ' Preview with my camera');
+          if (sampleChips) sampleChips.querySelectorAll('[data-sample]').forEach(function (b) {
+            var on = b.dataset.sample === sampleKind;
+            b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+        }
+        function applySample(mode, canvas, kind) {
+          if (mode === 'blank') { previewSample = sampleBlankCanvas(); previewSampleRaw = null; sampleKind = 'blank'; }
+          else if (mode === 'photo' && canvas) { previewSampleRaw = canvas; previewSample = bgProcessedSample(canvas); sampleKind = kind || 'camera'; }
+          else { previewSample = null; previewSampleRaw = null; sampleKind = 'couple'; }
+          syncSampleUI();
+          renderSetupPreview();
+          // The Ready designs grid draws its thumbnails from the same sample.
+          if (typeof buildThemeGrid === 'function') { try { buildThemeGrid(); } catch (e) { } }
+        }
+        if (sampleChips) sampleChips.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-sample]'); if (!b) return;
+          var m = b.dataset.sample;
+          if (m === 'blank') applySample('blank');
+          else if (m === 'couple') applySample('couple');
+          else if (m === 'upload' && sampleFile) sampleFile.click();
+        });
+        if (sampleFile) sampleFile.addEventListener('change', function () {
+          var f = sampleFile.files && sampleFile.files[0];
+          sampleFile.value = '';
+          if (!f) return;
+          if (!/^image\//.test(f.type || '')) { showToast('Please pick a photo (JPG or PNG).'); return; }
+          var url = URL.createObjectURL(f), img = new Image();
+          img.onload = function () {
+            try {
+              var sc = Math.min(1, 900 / Math.max(1, img.naturalWidth, img.naturalHeight));
+              var pc = document.createElement('canvas');
+              pc.width = Math.max(1, Math.round(img.naturalWidth * sc)); pc.height = Math.max(1, Math.round(img.naturalHeight * sc));
+              pc.getContext('2d').drawImage(img, 0, 0, pc.width, pc.height);
+              applySample('photo', pc, 'upload');
+            } finally { URL.revokeObjectURL(url); }
+          };
+          img.onerror = function () { URL.revokeObjectURL(url); showToast('That photo could not be opened. Try a JPG or PNG.'); };
+          img.src = url;
         });
         var spBtn = document.getElementById('startPrevBtn'), spLabel = document.getElementById('startPrevLabel');
         function syncDockHeight() { if (sec.classList.contains('docked')) document.body.style.setProperty('--dock-h', sec.offsetHeight + 'px'); }

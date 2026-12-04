@@ -28012,6 +28012,7 @@
               </div>
               <p class="panel-hint" id="gifLayoutHint" style="margin:6px 0 0;">The GIF uses your event layout (e.g.
                 4-cut strip or 2×2 grid) with your branding and design.</p>
+              <div id="gifDesignHome">
               <div class="gif-design" id="gifDesignRow" style="display:none;">
                 <div class="gif-design-cur">
                   <canvas id="gifDesignThumb" width="0" height="0" aria-hidden="true"></canvas>
@@ -28022,8 +28023,8 @@
                   <button type="button" class="action-btn" id="gifDesignChange">Choose design</button>
                 </div>
                 <div class="gif-design-panel" id="gifDesignPanel" style="display:none;">
-                  <p class="panel-hint" style="margin:0 0 8px;">One-photo designs only, so the GIF's moving photo always
-                    fits. This choice is for the GIF only: guests do not get it as a print choice.</p>
+                  <p class="panel-hint" style="margin:0 0 8px;">One-photo designs only, so each photo always fits.
+                    This choice is for the GIF or slideshow only: guests do not get it as a print choice.</p>
                   <div class="theme-tools">
                     <input type="search" class="label-input" id="gifDesignSearch" placeholder="Search designs…"
                       aria-label="Search one-photo designs">
@@ -28031,6 +28032,7 @@
                   <div class="theme-cats" id="gifDesignCats" role="tablist" aria-label="Design categories"></div>
                   <div class="theme-grid" id="gifDesignGrid"></div>
                 </div>
+              </div>
               </div>
 
               <div class="fb-row" style="margin-top:10px;"><span class="lbl">Animation style</span>
@@ -28048,7 +28050,7 @@
                     data-tip-desc="Continuous recording across your entire session (all poses and laughter in between), automatically fast-forwarded into a smooth 4–5 second recap.">
                     🎞️ Full Session</option>
                   <option value="slideshow" data-tip-title="🖼️ Final Shots Slideshow" data-tip-tag="Simple &amp; Clean"
-                    data-tip-desc="Not a timelapse. A clean slideshow of your guests' final photos: one by one on a Polaroid-style card, in your event design, or dropping into your event layout as plain stills.">
+                    data-tip-desc="Not a timelapse. A clean slideshow of your guests' final photos: one by one on a Polaroid-style card, in your event design, in a one-photo Ready design you pick, or dropping into your event layout as plain stills.">
                     🖼️ Final Shots Slideshow</option>
                 </select>
               </div>
@@ -28076,11 +28078,15 @@
                     <option value="design" data-tip-title="🎨 Event Design" data-tip-tag="Your Template"
                       data-tip-preview="design"
                       data-tip-desc="Each photo is placed in your own event design: your template, backdrop, title and branding. The GIF takes the size of that design. Uses your chosen layout if it holds one photo, otherwise the Solo layout.">Event design / my template</option>
+                    <option value="ready" data-tip-title="🎨 Ready design (1 photo)" data-tip-tag="You Pick It"
+                      data-tip-preview="slidedesign"
+                      data-tip-desc="Each final photo sits in a one-photo Ready design that you pick yourself (for example Now Playing · Colour Card), whatever layout or custom frame the guest used. Only the slideshow uses it: guests do not see it as a print choice.">Ready design (1 photo)</option>
                     <option value="layout" data-tip-title="🧩 Event Layout (Stills)" data-tip-tag="Strip, Grid, Template"
                       data-tip-preview="follow"
                       data-tip-desc="Plain still photos, no motion. The final photos drop into your event's own layout (strip, grid, polaroid sheet or custom template) one by one, then the finished layout holds.">Chosen layout, still photos (strip, grid…)</option>
                   </select>
                 </div>
+                <div id="gifSlideDesignHost"></div>
                 <div id="gifSlideCardOpts">
                 <div class="fb-row" style="margin-top:10px;"><span class="lbl">Photo card</span>
                   <select id="gifSlideCardSelect" class="pillify" aria-label="Slideshow photo card colour">
@@ -38675,7 +38681,8 @@
       var gifMp4Repeats = 'auto';   // 'auto' (2x-3x) | '1' | '2' | '3'
 var gifSlideCard = 'white';   // slideshow card: 'white' | 'cream' | 'black' | 'none'
 var gifSlideBg = 'white';     // slideshow background: 'white' | 'blush' | 'sunset' | 'ocean' | 'lavender' | 'mint' | 'midnight'
-var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped like the photos) | 'design' (one photo in the event's design / template) | 'layout' (event layout, still photos drop in one by one)
+var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped like the photos) | 'design' (one photo in the event's design / template) | 'ready' (one photo in a one-photo Ready design the operator picks) | 'layout' (event layout, still photos drop in one by one)
+var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of the one-photo Ready design every slide sits in (its own pick, never the chosen layout)
 
       // ---- GIF frame: a one-photo Ready design ----
       // The GIF can sit in a one-photo Ready design (for example Now Playing · Colour Card) whatever layout the guest used.
@@ -38696,6 +38703,35 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var t = gifThemeById(gifThemeId);
         return gifThemeUsable(t) ? t : null;
       }
+      // Final Shots Slideshow with slide frame = Ready design: the one-photo design each final photo sits in. It is its OWN pick
+      // (gifSlideThemeId): never the chosen layout, a custom frame, or the design picked for the live GIF. null = nothing usable picked.
+      function gifSlideDesignTheme() {
+        if (gifSlideFrame !== 'ready') return null;
+        var t = gifThemeById(gifSlideThemeId);
+        return gifThemeUsable(t) ? t : null;
+      }
+      // Which setting the one-photo design list in Extras is editing right now: 'slide' (slideshow + Ready design frame),
+      // 'gif' (GIF frame layout = Ready design), or '' (the list is hidden).
+      function gifPickerMode() {
+        if (gifMotionStyle === 'slideshow') return gifSlideFrame === 'ready' ? 'slide' : '';
+        return gifLayoutMode === 'design' ? 'gif' : '';
+      }
+      function gifPickerId() { return gifPickerMode() === 'slide' ? gifSlideThemeId : gifThemeId; }
+      function gifPickerTheme() {
+        var m = gifPickerMode();
+        return m === 'slide' ? gifSlideDesignTheme() : (m === 'gif' ? gifDesignTheme() : null);
+      }
+      // The layout the Setup preview is showing right now ("frame:<id>" for one of the renter's custom frames), or '' when unknown.
+      function gifPreviewLayoutKey() {
+        try {
+          if (typeof currentLayout !== 'string' || !currentLayout) return '';
+          if (currentLayout === 'myframe') return (typeof activeFrameId === 'string' && activeFrameId) ? 'frame:' + activeFrameId : '';
+          return currentLayout;
+        } catch (e) { return ''; }
+      }
+      function gifLayoutFamily(k) {
+        return (/^sheet:/.test(k) || k === 'framesheet') ? 'sheet' : k;
+      }
       // True when guests can end up in different layouts (several designs, custom frames next to designs, or guest choice):
       // "Chosen layout" then follows each guest, so it must not be named after one layout.
       function gifGuestLayoutVaries() {
@@ -38704,7 +38740,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (typeof framesStandAlongsideDesigns === 'function' && framesStandAlongsideDesigns()) return true;
           if (typeof guestPickOn !== 'undefined' && guestPickOn && typeof guestChoiceKeys === 'function') {
             var ks = guestChoiceKeys();
-            return Array.isArray(ks) && ks.length >= 2;
+            if (Array.isArray(ks) && ks.length >= 2) return true;
+          }
+          // The preview shows one layout (for example the Christmas custom frame) while the saved main layout is another (a Receipt Solo design):
+          // either may be what the guest ends up in, so the GIF follows the guest and must not be named after the main layout.
+          if (typeof mainLayoutKey === 'function') {
+            var pv = gifPreviewLayoutKey(), mk = mainLayoutKey();
+            if (pv && mk && gifLayoutFamily(pv) !== gifLayoutFamily(mk)) return true;
           }
         } catch (e) { }
         return false;
@@ -38768,6 +38810,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               });
             }
           } catch (e) { }
+        }
+        // The layout the Setup preview shows counts too: with a 3-spot custom frame in the preview, guests can end up in 3 boxes
+        // even when the saved main layout is a one-photo design (Receipt Solo).
+        var pvKey = gifPreviewLayoutKey();
+        if (pvKey) {
+          var pc = gifShotCountForKey(pvKey);
+          if (pc > maxShots) maxShots = pc;
+          if (pc < minShots) minShots = pc;
         }
         // Custom frames that stand next to the Ready designs are choices too: a 3-spot frame means a guest can end up in 3 boxes.
         if (typeof framesStandAlongsideDesigns === 'function' && typeof selectedCustomFrameKeys === 'function') {
@@ -38906,8 +38956,17 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             }
           }
           if (slideOpt) {
-            slideOpt.disabled = noMultiPossible;
-            if (noMultiPossible) {
+            // The slideshow only needs 2+ final photos in a session. It stays available while ANY layout the renter has can hold 2+ photos
+            // (for example a 3-spot custom frame), even if the saved main layout is a one-photo design: the photos are placed in the Ready design
+            // picked below, not in that layout. A session that really ends with one photo just makes the normal GIF (see gifJobBody).
+            var anyMultiFrame = false;
+            try {
+              anyMultiFrame = typeof myFrames !== 'undefined' && Array.isArray(myFrames)
+                && myFrames.some(function (f) { return !!f && gifShotCountForKey('frame:' + f.id) >= 2; });
+            } catch (e) { }
+            var slideBlocked = noMultiPossible && !anyMultiFrame;
+            slideOpt.disabled = slideBlocked;
+            if (slideBlocked) {
               slideOpt.dataset.disabledTip = 'Final Shots Slideshow needs 2+ photos to move between shots. With 1 photo (Solo), it would stay still — use Auto Live Loop or Full Session.';
             } else {
               delete slideOpt.dataset.disabledTip;
@@ -38960,13 +39019,22 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           sfs.value = gifSlideFrame;
           if (typeof sfs._pillRefresh === 'function') sfs._pillRefresh();
         }
-        var sco = document.getElementById('gifSlideCardOpts'); if (sco) sco.style.display = gifSlideFrame === 'card' ? '' : 'none';
+        var sTheme = gifSlideDesignTheme();                 // the Ready design the slideshow photos sit in (slide frame = Ready design)
+        var sco = document.getElementById('gifSlideCardOpts');
+        // With "Ready design" and nothing usable picked yet the slideshow uses the Polaroid card, so its card options stay available.
+        if (sco) sco.style.display = (gifSlideFrame === 'card' || (gifSlideFrame === 'ready' && !sTheme)) ? '' : 'none';
         var sh = document.getElementById('gifSlideHint');
         if (sh) sh.textContent = gifSlideFrame === 'layout'
           ? 'Plain still photos, no motion. Linked to your chosen layout (' + curLayoutName + ') — final photos drop in one by one, then the finished layout holds.'
-          : gifSlideFrame === 'design'
-            ? 'Each final photo is placed in your event design (template, backdrop, title) and the GIF takes that design\'s size. Uses your chosen layout (' + curLayoutName + ') if it holds one photo, otherwise the Solo layout.'
-            : 'The slide is shaped like the guests\' photos, so nothing is cropped. Each final photo shows about a second on a Polaroid card, then fades. Loop mode does not apply.';
+          : gifSlideFrame === 'ready'
+            ? (sTheme
+              ? 'Each final photo is placed in the “' + sTheme.name + '” design, one by one, whatever layout or custom frame the guest used. This is your own pick: it does not follow your chosen layout. Only the slideshow uses it: guests do not get it as a print choice.'
+              : (gifSlideThemeId
+                ? 'That design is not available any more. Pick another above. Until then the slideshow uses the Polaroid card.'
+                : 'Pick a one-photo design above. Until you do, the slideshow uses the Polaroid card.'))
+            : gifSlideFrame === 'design'
+              ? 'Each final photo is placed in your event design (template, backdrop, title) and the GIF takes that design\'s size. Uses your chosen layout (' + curLayoutName + ') if it holds one photo, otherwise the Solo layout.'
+              : 'The slide is shaped like the guests\' photos, so nothing is cropped. Each final photo shows about a second on a Polaroid card, then fades. Loop mode does not apply.';
         var scs = document.getElementById('gifSlideCardSelect'); if (scs) scs.value = gifSlideCard;
         var sbs = document.getElementById('gifSlideBgSelect'); if (sbs) sbs.value = gifSlideBg;
 
@@ -39091,7 +39159,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (!list.length) { grid.innerHTML = '<p class="theme-empty">No one-photo designs match. Try another word or category.</p>'; return; }
         list.forEach(function (t) {
           var b = document.createElement('button'); b.type = 'button';
-          b.className = 'theme-card' + (t.id === gifThemeId ? ' active' : ''); b.dataset.theme = t.id;
+          b.className = 'theme-card' + (t.id === gifPickerId() ? ' active' : ''); b.dataset.theme = t.id;
           var cv = document.createElement('canvas'); cv.width = 0; cv.height = 0;
           var n = document.createElement('span'); n.className = 'tn'; n.textContent = t.name;
           var c = document.createElement('span'); c.className = 'tc'; c.textContent = (t.cats && t.cats[0]) || '';
@@ -39118,30 +39186,43 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         }
         _gifDesignQueue = [];
         if (_gifDesignIO) _gifDesignIO.disconnect();
-        var btn = document.getElementById('gifDesignChange'); if (btn) btn.textContent = gifDesignTheme() ? 'Change' : 'Choose design';
+        var btn = document.getElementById('gifDesignChange'); if (btn) btn.textContent = gifPickerTheme() ? 'Change' : 'Choose design';
       }
       function chooseGifDesign(id) {
         var t = gifThemeById(id);
         if (!gifThemeUsable(t)) return;
-        gifThemeId = id;
-        gifLayoutMode = 'design';
+        if (gifPickerMode() === 'slide') {
+          gifSlideThemeId = id;          // the slideshow's own pick: the GIF's design and the chosen layout stay as they are
+        } else {
+          gifThemeId = id;
+          gifLayoutMode = 'design';
+        }
         closeGifDesignPanel();
         refreshGifLayoutUI();
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       }
       function refreshGifDesignRow() {
         var row = document.getElementById('gifDesignRow'); if (!row) return;
-        var show = gifLayoutMode === 'design' && gifMotionStyle !== 'slideshow';
+        var mode = gifPickerMode();                 // '' hidden | 'gif' under GIF frame layout | 'slide' under Slide frame
+        var show = !!mode;
         row.style.display = show ? '' : 'none';
         if (!show) { if (gifDesignPanelOpen()) closeGifDesignPanel(); return; }
-        var t = gifDesignTheme();
+        // The one list serves both picks: park it under "Slide frame" for the slideshow, under "GIF frame layout" otherwise.
+        var host = document.getElementById(mode === 'slide' ? 'gifSlideDesignHost' : 'gifDesignHome');
+        if (row.dataset.mode && row.dataset.mode !== mode && gifDesignPanelOpen()) closeGifDesignPanel();   // a list opened for the other pick is stale
+        row.dataset.mode = mode;
+        if (host && row.parentNode !== host) host.appendChild(row);
+        var t = gifPickerTheme(), pickedId = gifPickerId();
         var nameEl = document.getElementById('gifDesignName'), subEl = document.getElementById('gifDesignSub'), cv = document.getElementById('gifDesignThumb');
         var btn = document.getElementById('gifDesignChange');
-        if (nameEl) nameEl.textContent = t ? t.name : (gifThemeId ? 'Design not available' : 'No design picked yet');
+        if (nameEl) nameEl.textContent = t ? t.name : (pickedId ? 'Design not available' : 'No design picked yet');
         if (subEl) subEl.textContent = t
-          ? ((t.cats && t.cats[0]) ? t.cats[0] + ' · ' : '') + 'the GIF sits in this design'
-          : (gifThemeId ? 'Pick another one. Until then the GIF follows the guest’s layout.' : 'Tap Choose design to pick one.');
+          ? ((t.cats && t.cats[0]) ? t.cats[0] + ' · ' : '') + (mode === 'slide' ? 'every slide sits in this design' : 'the GIF sits in this design')
+          : (pickedId
+            ? (mode === 'slide' ? 'Pick another one. Until then the slideshow uses the Polaroid card.' : 'Pick another one. Until then the GIF follows the guest’s layout.')
+            : 'Tap Choose design to pick one.');
         if (btn && !gifDesignPanelOpen()) btn.textContent = t ? 'Change' : 'Choose design';
+        if (btn && gifDesignPanelOpen()) btn.textContent = 'Close';
         if (cv) {
           if (t) {
             if (cv.dataset.tid !== t.id || !cv.width) { cv.dataset.tid = t.id; try { gifDesignDrawThumb(cv, t); } catch (e) { cv.width = 0; cv.height = 0; } }
@@ -39247,8 +39328,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         });
         var gsf = document.getElementById('gifSlideFrameSelect');
         if (gsf) gsf.addEventListener('change', function () {
-          gifSlideFrame = (gsf.value === 'design' || gsf.value === 'layout') ? gsf.value : 'card';
+          gifSlideFrame = (gsf.value === 'design' || gsf.value === 'layout' || gsf.value === 'ready') ? gsf.value : 'card';
           refreshGifLayoutUI();
+          // Nothing picked yet: open the design list straight away so the next step is obvious.
+          if (gifSlideFrame === 'ready' && !gifSlideDesignTheme() && !gifDesignPanelOpen()) openGifDesignPanel();
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
         var gsc = document.getElementById('gifSlideCardSelect');
@@ -40435,7 +40518,39 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var nc = nxt.getContext('2d', { willReadFrequently: true });
           [oc, cc, nc].forEach(function (c) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; });
           render = function (ctx, i) { compose(i); ctx.fillStyle = (isSolo ? '#ffffff' : (currentFrameColor || '#ffffff')); ctx.fillRect(0, 0, ow, oh); ctx.drawImage(box, 0, 0, ow, oh); };
+        } else if (gifSlideFrame === 'ready' && gifSlideDesignTheme()) {
+          // The operator's OWN one-photo Ready design (Setup > Extras > Slide frame): every final photo sits in it one by one, whatever layout
+          // or custom frame the guest used (a 3-spot Christmas frame still gives 3 slides). The design is applied only while a slide is drawn,
+          // then every booth setting is put back (withThemeState), so the next guest never sees a half-swapped booth.
+          var rTheme = gifSlideDesignTheme();
+          var rKey = gifThemeKey(rTheme);
+          var rSlots = shots.map(function (src) { return steppedShotCopy(src, 1280); });
+          var rBox = document.createElement('canvas');
+          rBox._stepShrink = true;
+          var rFill = '#ffffff';
+          var rCompose = function (i) {
+            var po = overlay, pc = currentFrameColor, savedCrop;
+            var hasCrops = (typeof shotCrops !== 'undefined') && shotCrops;
+            if (hasCrops) { savedCrop = shotCrops[0]; shotCrops[0] = shotCrops[i]; }   // the photo goes in slot 0: bring its own crop along
+            try {
+              withThemeState(rTheme, function () {
+                withGifSoloShape(rKey, function () { composeCanvas(rKey, rBox, [rSlots[i]]); });
+                rFill = currentFrameColor || '#ffffff';                                  // the design's own frame colour, read while it is applied
+              });
+            } finally { overlay = po; currentFrameColor = pc; if (hasCrops) shotCrops[0] = savedCrop; }
+            stampTrialMark(rBox);
+          };
+          rCompose(0);
+          var kr = Math.min(1, 960 / Math.max(rBox.width, rBox.height));
+          ow = Math.max(2, Math.round(rBox.width * kr)); oh = Math.max(2, Math.round(rBox.height * kr));
+          out.width = cur.width = nxt.width = ow; out.height = cur.height = nxt.height = oh;
+          var oc = out.getContext('2d', { willReadFrequently: true });
+          var cc = cur.getContext('2d', { willReadFrequently: true });
+          var nc = nxt.getContext('2d', { willReadFrequently: true });
+          [oc, cc, nc].forEach(function (c) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; });
+          render = function (ctx, i) { rCompose(i); ctx.fillStyle = rFill; ctx.fillRect(0, 0, ow, oh); ctx.drawImage(rBox, 0, 0, ow, oh); };
         } else {
+          // Polaroid card (also the fallback for "Ready design" while no usable design is picked yet).
           var G = slideCardGeometry(shots[0].width / shots[0].height);
           ow = G.outW; oh = G.outH;
           out.width = cur.width = nxt.width = ow; out.height = cur.height = nxt.height = oh;
@@ -93646,7 +93761,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
-          outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
+          outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
           frameColorChoice: frameColorChoice, photoPlacement: photoPlacement, cropFocus: cropFocus,
           label: labelInput.value, font: currentFont, dateFont: currentDateFont, dateOn: dateOn, date: dateInput.value,
@@ -93874,7 +93989,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (s.gifMotionStyle === 'auto' || s.gifMotionStyle === 'multibox' || s.gifMotionStyle === 'sequential' || s.gifMotionStyle === 'session' || s.gifMotionStyle === 'slideshow') { gifMotionStyle = s.gifMotionStyle; }
           if (['white', 'cream', 'black', 'none'].indexOf(s.gifSlideCard) >= 0) { gifSlideCard = s.gifSlideCard; }
           if (GIF_SLIDE_BGS[s.gifSlideBg]) { gifSlideBg = s.gifSlideBg; }
-          if (s.gifSlideFrame === 'card' || s.gifSlideFrame === 'design' || s.gifSlideFrame === 'layout') { gifSlideFrame = s.gifSlideFrame; }
+          if (s.gifSlideFrame === 'card' || s.gifSlideFrame === 'design' || s.gifSlideFrame === 'layout' || s.gifSlideFrame === 'ready') { gifSlideFrame = s.gifSlideFrame; }
+          if (typeof s.gifSlideThemeId === 'string') { gifSlideThemeId = s.gifSlideThemeId.slice(0, 80); }
           if (s.gifLoopMode === 'boomerang' || s.gifLoopMode === 'forward') { gifLoopMode = s.gifLoopMode; }
           gifFormat = (s.gifFormat === 'mp4') ? 'mp4' : 'gif';
           gifMp4Repeats = (['auto', '1', '2', '3'].indexOf(String(s.gifMp4Repeats)) >= 0) ? String(s.gifMp4Repeats) : 'auto';
@@ -105685,10 +105801,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               label: 'Linked to: ' + curName
             };
           }
-          if (kind === 'gifdesign') {
-            var gdT = typeof gifThemeById === 'function' ? gifThemeById(gifThemeId) : null;
+          if (kind === 'gifdesign' || kind === 'slidedesign') {
+            // 'slidedesign' is the slideshow's own Ready design pick; both share one thumbnail canvas, so only use it when it shows THIS pick.
+            var gdT = typeof gifThemeById === 'function' ? gifThemeById(kind === 'slidedesign' ? gifSlideThemeId : gifThemeId) : null;
             var gdCv = document.getElementById('gifDesignThumb');
-            if (gdT && typeof gifThemeUsable === 'function' && gifThemeUsable(gdT) && gdCv && gdCv.width > 1) {
+            if (gdT && typeof gifThemeUsable === 'function' && gifThemeUsable(gdT) && gdCv && gdCv.width > 1 && gdCv.dataset.tid === gdT.id) {
               return { url: gdCv.toDataURL('image/jpeg', 0.85), label: 'Linked to: ' + gdT.name };
             }
             return null;

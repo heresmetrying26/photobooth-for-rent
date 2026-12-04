@@ -49,6 +49,7 @@ const srcFns = extractRange('var _gifSrc = null;', 'function gifHolds(list)');
 const themeState = extractRange('function withThemeState(t, fn)', 'function drawThemeThumb(');
 const sheetFns = extractRange('const SHEET_W = 1200, SHEET_H = 1800;', '// Every layout the booth offers.');   // sheet sizes, Solo shape helpers
 const cellFns = extractRange('function isMinimalFrameStyle()', 'function drawStyledCell(');                       // the photo border (styledCellPad)
+const slideFns = extractRange('// ---- Final Shots Slideshow ----', '// Puts every GIF frame inside the booth');                  // Polaroid card geometry + gifSlideshowFrames
 
 class MockCanvas {
   constructor(w = 300, h = 150) { this.width = w; this.height = h; this._fills = []; }
@@ -75,6 +76,7 @@ function makeEnv(over) {
     shotMotionClips: shots.map((c) => [{ isCanvas: true, canvas: c }, { isCanvas: true, canvas: c }, { isCanvas: true, canvas: c }]),   // live motion recorded before each photo
     shotCrops: {}, guestDecor: [{ src: 'sticker' }],
     gifLayoutMode: 'follow', gifThemeId: '', gifMotionStyle: 'auto', gifLoopMode: 'boomerang',
+    gifSlideFrame: 'card', gifSlideThemeId: '', gifSlideCard: 'white', gifSlideBg: 'white', activeFrameId: '',
     setupLayout: 'strip4', currentLayout: 'strip4',
     overlay: { id: 'christmas-frame' }, currentFrameColor: '#222222',
     backdropPreset: 'christmas', backdropColor: '#aa0000', elementsChoice: 'auto', frameColorChoice: '#222222', textColor: '#ffffff',
@@ -117,7 +119,7 @@ function makeEnv(over) {
   Object.assign(sandbox, over || {});
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
-  vm.runInContext([srcFns, sheetFns, cellFns, themeState, helpers, engine, layoutFn].join('\n'), ctx);
+  vm.runInContext([srcFns, sheetFns, cellFns, themeState, helpers, engine, layoutFn, slideFns].join('\n'), ctx);
   return { ctx, sandbox, composeLog };
 }
 
@@ -446,4 +448,138 @@ async function soloRun(env, src) {
   console.log('PASS: GIF slot / frame / sample canvases are CPU-backed, the layout canvas is not');
 }
 
-console.log('OK: GIF Ready design frame + Solo / receipt follow the final shot + GIF timing line + CPU-backed frame canvases');
+// ---- 6. Final Shots Slideshow: its own Ready design pick, and the option stays clickable ----
+// A renter with a 3-spot Christmas custom frame in the preview and a one-photo Receipt Solo as the saved main layout could not click
+// "Final Shots Slideshow" (it looked only at the main layout: 1 photo) and "Chosen layout" was named after Receipt Solo. They also could not
+// choose which Ready design the slideshow photos sit in: it was tied to the chosen layout / the GIF's design.
+{
+  // 6a. the built page carries the new option, its list host and the save / load
+  for (const needle of ['<option value="ready"', 'id="gifSlideDesignHost"', 'id="gifDesignHome"', 'data-tip-preview="slidedesign"', 'function gifSlideDesignTheme()', 'function gifPickerMode()']) {
+    assert(html.includes(needle), 'built page is missing: ' + needle);
+  }
+  assert(/gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId/.test(html), 'gifSlideThemeId must be saved with the setup');
+  assert(/s\.gifSlideFrame === 'ready'/.test(html) && /s\.gifSlideThemeId/.test(html), 'the Ready design slide frame and its design must be loaded from a saved setup');
+  assert(/gifSlideFrame = \(gsf\.value === 'design' \|\| gsf\.value === 'layout' \|\| gsf\.value === 'ready'\)/.test(html), 'the slide frame select must accept Ready design');
+  assert(/var slideBlocked = noMultiPossible && !anyMultiFrame;\s*slideOpt\.disabled = slideBlocked;/.test(html), 'the slideshow option is only blocked when no layout can hold 2+ photos');
+  console.log('PASS: built page has the slideshow Ready design option, its list host and its save / load');
+}
+
+const XMAS = { id: 'xmas', spots: [1, 2, 3] };
+const frameEnv = (over) => {
+  const e = makeEnv(Object.assign({
+    frameById: (id) => (id === 'xmas' ? XMAS : null), frameShotCount: (f) => f.spots.length,
+    setupLayout: 'receipt1c', currentLayout: 'myframe', activeFrameId: 'xmas'
+  }, over || {}));
+  e.sandbox.mainLayoutKey = () => e.sandbox.setupLayout;
+  return e;
+};
+
+// 6b. the slideshow's own design pick
+{
+  const { ctx } = makeEnv({ gifSlideFrame: 'ready', gifSlideThemeId: 'music-color-receipt', gifMotionStyle: 'slideshow' });
+  assert.equal(ctx.gifSlideDesignTheme().id, 'music-color-receipt', 'the slideshow uses the design picked for it');
+  assert.equal(ctx.gifPickerMode(), 'slide'); assert.equal(ctx.gifPickerId(), 'music-color-receipt'); assert.equal(ctx.gifPickerTheme().id, 'music-color-receipt');
+  ctx.gifSlideThemeId = 'two-up'; assert.equal(ctx.gifSlideDesignTheme(), null, 'a 2-photo design cannot be a slideshow frame');
+  ctx.gifSlideThemeId = 'gone'; assert.equal(ctx.gifSlideDesignTheme(), null, 'a design that no longer exists is ignored');
+  ctx.gifSlideThemeId = 'classic-no-layout'; assert.equal(ctx.gifSlideDesignTheme().id, 'classic-no-layout', 'a theme with no layout of its own sits in Solo');
+  ctx.gifSlideFrame = 'card'; assert.equal(ctx.gifSlideDesignTheme(), null, 'only slide frame = Ready design uses it');
+  assert.equal(ctx.gifPickerMode(), '', 'slideshow with another frame: the design list is hidden');
+
+  // the two picks never touch each other
+  const e = makeEnv({ gifMotionStyle: 'auto', gifLayoutMode: 'design', gifThemeId: 'music-color-receipt', gifSlideFrame: 'ready', gifSlideThemeId: 'classic-no-layout' });
+  assert.equal(e.ctx.gifPickerMode(), 'gif'); assert.equal(e.ctx.gifPickerId(), 'music-color-receipt'); assert.equal(e.ctx.gifDesignTheme().id, 'music-color-receipt');
+  e.ctx.gifMotionStyle = 'slideshow';
+  assert.equal(e.ctx.gifPickerMode(), 'slide'); assert.equal(e.ctx.gifPickerId(), 'classic-no-layout', 'with the slideshow on, the list edits the slideshow pick');
+  assert.equal(e.ctx.gifDesignTheme().id, 'music-color-receipt', 'the live GIF design pick is left alone');
+  e.ctx.gifMotionStyle = 'auto'; e.ctx.gifLayoutMode = 'follow';
+  assert.equal(e.ctx.gifPickerMode(), '', 'no Ready design anywhere: the list is hidden');
+  console.log('PASS: the slideshow has its own Ready design pick, separate from the GIF design and the chosen layout');
+}
+
+// 6c. the layout shown in the preview counts: a 3-spot frame means 3 photos, and "Chosen layout" is not named after Receipt Solo
+{
+  let { ctx } = frameEnv();
+  assert.equal(ctx.gifPreviewLayoutKey(), 'frame:xmas', 'a custom frame in the preview is frame:<id>');
+  let st = ctx.gifEffectiveShotCount('receipt1c');
+  assert.equal(st.curShots, 1); assert.equal(st.maxShots, 3, 'the 3-spot frame in the preview can give guests 3 photos');
+  assert.equal(ctx.gifGuestLayoutVaries(), true, 'preview frame and saved main layout differ: do not name "Chosen layout" after Receipt Solo');
+
+  ({ ctx } = frameEnv({ currentLayout: 'receipt1c' }));
+  st = ctx.gifEffectiveShotCount('receipt1c');
+  assert.equal(st.maxShots, 1, 'preview and main layout agree on one photo: no multi-photo');
+  assert.equal(ctx.gifGuestLayoutVaries(), false, 'one layout everywhere: it can be named');
+
+  ({ ctx } = frameEnv({ activeFrameId: '' }));
+  assert.equal(ctx.gifPreviewLayoutKey(), '', 'a custom frame with no id yields no key');
+  assert.equal(ctx.gifEffectiveShotCount('receipt1c').maxShots, 1);
+
+  ({ ctx } = frameEnv({ setupLayout: 'sheet:abc', currentLayout: 'framesheet' }));
+  assert.equal(ctx.gifGuestLayoutVaries(), false, 'a collage sheet is the same layout whether called sheet:<id> or framesheet');
+  ({ ctx } = frameEnv({ setupLayout: 'myframe', currentLayout: 'myframe' }));
+  ctx.mainLayoutKey = () => 'frame:xmas';
+  assert.equal(ctx.gifGuestLayoutVaries(), false, 'the preview frame IS the main layout: it can be named');
+  console.log('PASS: the preview layout counts for the shot count and the "Chosen layout" label');
+}
+
+// 6d. every slide sits in the picked design, whatever the guest's layout; the booth is put back exactly
+{
+  const SRC3 = (over) => Object.assign({ layout: 'frame:xmas', boxAspect: 1.5, crops: {}, decor: [] }, over || {});
+  const run = async (env, srcOver) => {
+    const made = [];
+    const e = makeEnv(Object.assign({
+      gifSlideFrame: 'ready', gifSlideThemeId: 'music-color-receipt', gifMotionStyle: 'slideshow', currentLayout: 'myframe',
+      document: { createElement(tag) { const c = new MockCanvas(); made.push(c); return c; } }
+    }, env || {}));
+    e.ctx._gifSrc = Object.assign(SRC3(srcOver), { shots: e.sandbox.shotCanvases.slice(0, 3), clips: e.sandbox.shotMotionClips });
+    const before = boothSnapshot(e.sandbox);
+    const framesObj = await e.ctx.gifSlideshowFrames();
+    assert(framesObj && framesObj.frames.length >= 3, 'slideshow frames are produced');
+    for (const f of framesObj.frames) await f.make();
+    assert.equal(boothSnapshot(e.sandbox), before, 'every booth setting is put back after the slides are drawn');
+    assert.equal(e.sandbox.gifShapeAspect, 0, 'the fixed shape is back after drawing');
+    return { framesObj, log: e.composeLog, sandbox: e.sandbox, fills: made.flatMap((c) => c._fills) };
+  };
+
+  // a 3-photo guest (3-spot Christmas frame), chosen layout = a multi-photo layout, GIF design = something else entirely
+  let r = await run({ gifLayoutMode: 'follow', gifThemeId: 'two-up', setupLayout: 'myframe' });
+  assert.equal(r.framesObj.frames.length, 3 * 3, '3 photos: 3 holds + 2 fade steps each');
+  assert(r.log.length >= 3, 'the design is composed for sizing and for the slides');
+  for (const c of r.log) {
+    assert.equal(c.key, 'receipt1c', 'composed in the design\'s own layout, not the guest\'s frame and not the GIF design\'s layout, got ' + c.key);
+    assert.equal(c.receiptStyle, 'player', 'the design\'s receipt style is applied while a slide is drawn');
+    assert.equal(c.kicker, 'ON REPEAT · LIVE'); assert.equal(c.text, '#18181b');
+    assert.equal(c.overlay, null, 'the guest\'s custom frame overlay must not be drawn on the design');
+    assert.equal(c.logo, null); assert.equal(JSON.stringify(c.decor), '[]');
+    assert.equal(c.label, 'CZ Click Event', 'the event name typed in Setup is kept');
+    assert.equal(c.shape, 1.5, 'a custom frame guest: the slide takes the shape of the final shot');
+  }
+  assert.equal(r.framesObj.width, 320); assert.equal(r.framesObj.height, 960, 'the slideshow takes the size of the design (600x1800 scaled to 960 high)');
+
+  // the design's own frame colour fills the slide (read while the design is applied), not the booth's
+  assert(r.fills.includes('#ffffff'), 'slide fill follows the design\'s frame colour');
+  assert(!r.fills.includes('#222222'), 'the booth\'s own frame colour must not leak into the design\'s slide');
+
+  // a guest in a strip: still the design, no shape change
+  r = await run({}, { layout: 'strip4', boxAspect: 1.2 });
+  assert(r.log.every((c) => c.key === 'receipt1c' && c.shape === 0), 'a strip guest keeps the receipt design\'s own window');
+
+  // a design with no layout of its own sits in Solo, in its own look
+  r = await run({ gifSlideThemeId: 'classic-no-layout' });
+  assert(r.log.every((c) => c.key === 'solo' && c.backdrop === 'none'), 'a classic theme with no layout uses the Solo layout in its own look');
+
+  // nothing usable picked: the Polaroid card, never a broken slideshow
+  for (const bad of ['', 'gone', 'two-up']) {
+    r = await run({ gifSlideThemeId: bad });
+    assert.equal(r.log.length, 0, 'no usable design (' + (bad || 'none') + '): the Polaroid card is used, the booth layout engine is not');
+    assert.equal(r.framesObj.frames.length, 9);
+  }
+
+  // the other slide frames never read the slideshow's design pick
+  r = await run({ gifSlideFrame: 'design', gifSlideThemeId: 'music-color-receipt' });
+  assert(r.log.every((c) => c.key !== 'receipt1c' || c.receiptStyle === 'classic'), 'slide frame = event design ignores the Ready design pick');
+  r = await run({ gifSlideFrame: 'card', gifSlideThemeId: 'music-color-receipt' });
+  assert.equal(r.log.length, 0, 'slide frame = Polaroid card ignores the Ready design pick');
+  console.log('PASS: Ready design slideshow draws every final photo in the picked design, restores the booth, falls back to the Polaroid card');
+}
+
+console.log('OK: GIF Ready design frame + Solo / receipt follow the final shot + GIF timing line + CPU-backed frame canvases + slideshow Ready design');

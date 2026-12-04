@@ -18224,15 +18224,47 @@
 
     .pp-color-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px 10px;
       margin: 6px 0 4px;
       padding: 6px 10px;
       border-radius: 10px;
       background: var(--panel-2, #f7f4ee);
       border: 1px solid var(--line);
       font: 700 13px/1.3 'Manrope', sans-serif;
+    }
+
+    #cdPosChips .chip {
+      font-size: 13.5px;
+      padding: 8px 6px;
+      overflow-wrap: break-word;
+    }
+
+    .cd-op-ctl {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 32px;
+      flex: 0 1 176px;
+      justify-content: flex-end;
+    }
+
+    .cd-op-range {
+      width: 130px;
+      max-width: 100%;
+      min-width: 88px;
+      height: 22px;
+      accent-color: var(--brand, #C93D27);
+      cursor: pointer;
+    }
+
+    .cd-op-val {
+      font: 800 12.5px/1 'Manrope', monospace;
+      min-width: 38px;
+      text-align: right;
+      color: var(--ink);
     }
 
     .pp-color-reset {
@@ -22918,7 +22950,7 @@
       font-size: clamp(16px, calc(var(--cd-d, 120px) * .13), 38px) !important;
     }
 
-    /* Countdown vertical position: Top (default), Center, or Bottom (clear of faces & Cancel button) */
+    /* Countdown vertical position: Center (default), Top, or Bottom (clear of faces, Cancel button & pause shot bar) */
     body.cd-pos-center:not(.layout-editing) .countdown-overlay {
       top: 50% !important;
       bottom: auto !important;
@@ -22944,7 +22976,7 @@
     }
 
     body.stage-full.cd-pos-bottom.stage-pause.has-film-shots:not(.film-pos-side):not(.layout-editing) .countdown-overlay {
-      bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + calc(52px * min(var(--ui-btn-scale, 1), 2)) + var(--film-fh, 120px) + 34px) !important;
+      bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + calc(52px * min(var(--ui-btn-scale, 1), 2)) + var(--film-bar-h, 136px) + 28px) !important;
     }
 
     .sc-btn {
@@ -23187,10 +23219,56 @@
       gap: 8px;
     }
 
+    .leb-row-head {
+      padding-bottom: 2px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 1px;
+    }
+
+    .leb-col-hdr {
+      font: 700 9.5px/1 'Manrope', sans-serif;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.52);
+    }
+
+    .leb-col-size {
+      min-width: 38px;
+      text-align: right;
+    }
+
+    .leb-col-op {
+      flex: 1 1 auto;
+      text-align: center;
+    }
+
     .leb-lbl {
       font: 700 11.5px 'Manrope', sans-serif;
       color: rgba(255, 255, 255, 0.85);
       min-width: 96px;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 440px) {
+      .layout-edit-bar {
+        left: 12px;
+        width: calc(100vw - 24px);
+        max-width: calc(100vw - 24px);
+        padding: 9px 11px;
+      }
+
+      .leb-row {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .leb-lbl {
+        min-width: 86px;
+      }
+
+      .leb-op {
+        width: 64px;
+      }
     }
 
     .leb-val {
@@ -23333,7 +23411,7 @@
       display: none !important;
     }
 
-    /* Show the real Get Ready action row centered inside the camera frame clear of bottom Retake/Done */
+    /* Show the real Get Ready action row clear of countdown (when Center or Bottom, place near top so nothing collides) */
     body.stage-full:not(.film-pos-side).layout-editing .ready-overlay.edit-preview,
     body.layout-editing .ready-overlay.edit-preview {
       display: flex !important;
@@ -23344,6 +23422,12 @@
       background: rgba(0, 0, 0, 0.18) !important;
       justify-content: center !important;
       padding-bottom: 0 !important;
+    }
+
+    body.layout-editing.cd-pos-center .ready-overlay.edit-preview,
+    body.layout-editing.cd-pos-bottom .ready-overlay.edit-preview {
+      justify-content: flex-start !important;
+      padding-top: max(22px, 5vh) !important;
     }
 
     body.layout-editing .ready-overlay .ready-actions.edit-preview {
@@ -27933,19 +28017,20 @@
             <button type="button" class="chip" data-sec="60">60s</button>
           </div>
           <p class="sub-label" style="margin-top:16px;">Countdown position</p>
-          <div class="chip-row" id="cdPosChips" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
-            <button type="button" class="chip" data-cd-pos="top">Top</button>
-            <button type="button" class="chip active" data-cd-pos="center">Center (Default)</button>
-            <button type="button" class="chip" data-cd-pos="bottom">Bottom</button>
+          <div class="chip-row" id="cdPosChips" role="group" aria-label="Countdown position" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+            <button type="button" class="chip" data-cd-pos="top" aria-pressed="false">Top</button>
+            <button type="button" class="chip active" data-cd-pos="center" aria-pressed="true">Center (Default)</button>
+            <button type="button" class="chip" data-cd-pos="bottom" aria-pressed="false">Bottom</button>
           </div>
           <div class="opt-row" style="margin-top:10px;">
             <span class="lbl">Countdown opacity</span>
-            <span style="display:inline-flex;align-items:center;gap:8px;">
-              <input type="range" id="cdOpacityRange" min="15" max="100" step="5" value="100" style="width:120px;accent-color:var(--brand,#C93D27);cursor:pointer;" aria-label="Countdown opacity">
-              <span id="cdOpacityVal" style="font:800 12.5px/1 'Manrope',monospace;min-width:38px;text-align:right;color:var(--ink);">100%</span>
+            <span class="cd-op-ctl">
+              <input type="range" class="cd-op-range" id="cdOpacityRange" min="15" max="100" step="5" value="100" aria-label="Countdown opacity" aria-valuetext="100%">
+              <span class="cd-op-val" id="cdOpacityVal">100%</span>
             </span>
           </div>
-          <p class="panel-hint" style="margin:4px 0 10px;">Move the countdown to Top, Center, or Bottom, and lower opacity so guests stay clearly visible behind it.</p>
+          <p class="panel-hint" style="margin:4px 0 6px;">Move the countdown to Top, Center, or Bottom, and lower opacity so guests stay clearly visible behind it.</p>
+          <button type="button" class="after-welcome-jump" id="cdLivePreviewBtn" style="margin:0 0 10px;">Preview &amp; adjust live on camera &rarr;</button>
           <details class="more" open>
             <summary>Timer &amp; retake options</summary>
             <div class="stepper">
@@ -28030,7 +28115,7 @@
             Welcome screen &rarr;</button>
           <div class="fb-card" id="printBtnColorCard" style="margin:6px 0 12px;">
             <p class="sub-label" style="margin:0 0 6px;">Print button colour</p>
-            <div class="chip-row" id="printBtnColorChips">
+            <div class="chip-row" id="printBtnColorChips" role="group" aria-label="Print button colour">
               <button type="button" class="chip active" data-pcolor=""><i id="printBtnAutoDot"
                   style="width:12px;height:12px;border-radius:50%;background:#C93D27;border:1px solid rgba(0,0,0,.18);display:inline-block;"></i>Auto</button>
               <button type="button" class="chip" data-pcolor="#C93D27"><i
@@ -28460,9 +28545,9 @@
             </div>
             <div class="opt-row" style="margin-top:8px;">
               <span class="lbl">Countdown opacity</span>
-              <span style="display:inline-flex;align-items:center;gap:8px;">
-                <input type="range" id="uiCdOpacityRange" min="15" max="100" step="5" value="100" style="width:110px;accent-color:var(--brand,#C93D27);cursor:pointer;" aria-label="Countdown opacity">
-                <span id="uiCdOpacityVal" style="font:800 12.5px/1 'Manrope',monospace;min-width:38px;text-align:right;color:var(--ink);">100%</span>
+              <span class="cd-op-ctl">
+                <input type="range" class="cd-op-range" id="uiCdOpacityRange" min="15" max="100" step="5" value="100" aria-label="Countdown opacity" aria-valuetext="100%">
+                <span class="cd-op-val" id="uiCdOpacityVal">100%</span>
               </span>
             </div>
             <div class="opt-row" style="margin-top:8px;">
@@ -30891,38 +30976,43 @@
         <button type="button" class="leb-chip" data-scale="large">Large / TV</button>
       </div>
       <div class="leb-controls">
+        <div class="leb-row leb-row-head" aria-hidden="true">
+          <span class="leb-lbl"></span>
+          <span class="leb-col-hdr leb-col-size">Size</span>
+          <span class="leb-col-hdr leb-col-op">Opacity</span>
+        </div>
         <div class="leb-row">
           <span class="leb-lbl">⏱️ Countdown:</span>
           <span class="leb-val" id="lebCdVal">150%</span>
           <input type="range" class="leb-op" id="lebCdOp" min="15" max="100" step="5" value="100"
-            aria-label="Countdown opacity">
+            aria-label="Countdown opacity" aria-valuetext="100%">
           <span class="leb-opval" id="lebCdOpVal">100%</span>
         </div>
         <div class="leb-row">
           <span class="leb-lbl">🔘 Buttons:</span>
           <span class="leb-val" id="lebBtnVal">88%</span>
           <input type="range" class="leb-op" id="lebBtnOp" min="25" max="100" step="5" value="100"
-            aria-label="Buttons opacity">
+            aria-label="Buttons opacity" aria-valuetext="100%">
           <span class="leb-opval" id="lebBtnOpVal">100%</span>
         </div>
         <div class="leb-row">
           <span class="leb-lbl">📸 Shot Bar:</span>
           <span class="leb-val" id="lebFilmVal">100%</span>
           <input type="range" class="leb-op" id="lebFilmOp" min="25" max="100" step="5" value="100"
-            aria-label="Shot bar opacity">
+            aria-label="Shot bar opacity" aria-valuetext="100%">
           <span class="leb-opval" id="lebFilmOpVal">100%</span>
         </div>
         <div class="leb-row" style="justify-content:space-between; padding-top:2px;">
-          <span class="leb-lbl">⏱️ Countdown Pos:</span>
-          <div class="leb-presets" id="lebCdPosChips">
-            <button type="button" class="leb-chip" data-cd-pos="top">Top</button>
-            <button type="button" class="leb-chip active" data-cd-pos="center">Center</button>
-            <button type="button" class="leb-chip" data-cd-pos="bottom">Bottom</button>
+          <span class="leb-lbl">↕️ Position:</span>
+          <div class="leb-presets" id="lebCdPosChips" role="group" aria-label="Countdown position">
+            <button type="button" class="leb-chip" data-cd-pos="top" aria-pressed="false">Top</button>
+            <button type="button" class="leb-chip active" data-cd-pos="center" aria-pressed="true">Center</button>
+            <button type="button" class="leb-chip" data-cd-pos="bottom" aria-pressed="false">Bottom</button>
           </div>
         </div>
         <div class="leb-row" style="justify-content:space-between; padding-top:2px;">
-          <span class="leb-lbl">📍 Shot Position:</span>
-          <div class="leb-presets" id="lebFilmPosChips">
+          <span class="leb-lbl">📍 Shot Bar:</span>
+          <div class="leb-presets" id="lebFilmPosChips" role="group" aria-label="Shot bar position">
             <button type="button" class="leb-chip active" data-film-pos="bottom">Bottom</button>
             <button type="button" class="leb-chip" data-film-pos="side">Side</button>
           </div>
@@ -33725,6 +33815,9 @@
       // ---- Tab switching ----
       function switchTab(tab, opts) {
         if (tab !== 'session' && document.body.classList.contains('booth-locked')) return;
+        if (tab !== 'session' && typeof layoutEditorActive !== 'undefined' && layoutEditorActive && typeof closeLayoutEditor === 'function') {
+          closeLayoutEditor({ skipReturn: true, silent: true });
+        }
         const toSession = tab === 'session';
         tabBtnSetup.classList.toggle('active', !toSession);
         tabBtnSession.classList.toggle('active', toSession);
@@ -44155,10 +44248,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             var isResultNow = (typeof state !== 'undefined' && state === 'result') || shell.classList.contains('result');
             var reserveForReview = !isWelcomeFull && !isResultNow && isReviewNow && !isEditing;
             document.body.style.setProperty('--film-bottom-offset', ctrlOffset + 'px');
+            document.body.style.setProperty('--film-bar-h', m.barH + 'px');
             document.body.style.setProperty('--stage-bottom-reserve', reserveForReview ? (hasShotsNow ? (ctrlOffset + m.barH + 12) + 'px' : (scVis ? ctrlOffset + 'px' : '0px')) : '0px');
             document.body.style.setProperty('--stage-top-reserve', reserveForReview ? '14px' : '0px');
           } else {
             ft.classList.remove('is-scroll');
+            document.body.style.setProperty('--film-bar-h', '0px');
             document.body.style.setProperty('--stage-bottom-reserve', '0px');
             document.body.style.setProperty('--stage-top-reserve', '0px');
           }
@@ -45179,6 +45274,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       var UI_FILM_OP_KEY = 'pb_ui_film_opacity';
       var UI_FILM_POS_KEY = 'pb_ui_film_pos';
       var UI_CD_POS_KEY = 'pb_ui_cd_pos';
+      var _uiBooting = false;
 
       function getUiCdPos() {
         try {
@@ -45188,7 +45284,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       function applyUiCdPos(pos, save) {
         var p = (pos === 'top' || pos === 'bottom') ? pos : 'center';
-        try { localStorage.setItem(UI_CD_POS_KEY, p); } catch (e) { }
+        try { if (localStorage.getItem(UI_CD_POS_KEY) !== p) localStorage.setItem(UI_CD_POS_KEY, p); } catch (e) { }
         document.body.classList.toggle('cd-pos-top', p === 'top');
         document.body.classList.toggle('cd-pos-center', p === 'center');
         document.body.classList.toggle('cd-pos-bottom', p === 'bottom');
@@ -45196,7 +45292,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var wrap = document.getElementById(id);
           if (!wrap) return;
           wrap.querySelectorAll('[data-cd-pos]').forEach(function (b) {
-            b.classList.toggle('active', b.dataset.cdPos === p);
+            var on = b.dataset.cdPos === p;
+            b.classList.toggle('active', on);
+            if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', on ? 'true' : 'false');
           });
         });
         var sel = document.getElementById('uiCdPosSelect');
@@ -45204,10 +45302,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           sel.value = p;
           if (typeof sel._pillRefresh === 'function') sel._pillRefresh();
         }
-        syncGuestUiScale();
-        if (typeof applyStageAspect === 'function') applyStageAspect();
-        if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) {
-          requestAnimationFrame(positionLayoutEditOverlays);
+        if (!(typeof _uiBooting !== 'undefined' && _uiBooting)) {
+          syncGuestUiScale();
+          if (typeof applyStageAspect === 'function') applyStageAspect();
+          if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) {
+            requestAnimationFrame(positionLayoutEditOverlays);
+          }
         }
         if (save && typeof scheduleSetupSave === 'function') scheduleSetupSave();
       }
@@ -45217,20 +45317,24 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       function applyUiFilmPos(pos) {
         var p = pos === 'side' ? 'side' : 'bottom';
-        try { localStorage.setItem(UI_FILM_POS_KEY, p); } catch (e) { }
+        try { if (localStorage.getItem(UI_FILM_POS_KEY) !== p) localStorage.setItem(UI_FILM_POS_KEY, p); } catch (e) { }
         document.body.classList.toggle('film-pos-side', p === 'side');
         document.body.classList.toggle('film-pos-bottom', p !== 'side');
         ['uiFilmPosChips', 'lebFilmPosChips'].forEach(function (id) {
           var wrap = document.getElementById(id);
           if (!wrap) return;
           wrap.querySelectorAll('[data-film-pos]').forEach(function (b) {
-            b.classList.toggle('active', b.dataset.filmPos === p);
+            var on = b.dataset.filmPos === p;
+            b.classList.toggle('active', on);
+            if (typeof b.setAttribute === 'function') b.setAttribute('aria-pressed', on ? 'true' : 'false');
           });
         });
-        syncGuestUiScale();
-        if (typeof applyStageAspect === 'function') applyStageAspect();
-        if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) {
-          requestAnimationFrame(positionLayoutEditOverlays);
+        if (!(typeof _uiBooting !== 'undefined' && _uiBooting)) {
+          syncGuestUiScale();
+          if (typeof applyStageAspect === 'function') applyStageAspect();
+          if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) {
+            requestAnimationFrame(positionLayoutEditOverlays);
+          }
         }
       }
 
@@ -45267,10 +45371,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         root.style.setProperty('--ui-btn-scale', String(btn));
         root.style.setProperty('--ui-film-scale', String(film));
         try {
-          localStorage.setItem(UI_CD_SCALE_KEY, String(cd));
-          localStorage.setItem(UI_BTN_SCALE_KEY, String(btn));
-          localStorage.setItem(UI_FILM_SCALE_KEY, String(film));
-          if (preset) localStorage.setItem(UI_SCALE_KEY, preset);
+          if (localStorage.getItem(UI_CD_SCALE_KEY) !== String(cd)) localStorage.setItem(UI_CD_SCALE_KEY, String(cd));
+          if (localStorage.getItem(UI_BTN_SCALE_KEY) !== String(btn)) localStorage.setItem(UI_BTN_SCALE_KEY, String(btn));
+          if (localStorage.getItem(UI_FILM_SCALE_KEY) !== String(film)) localStorage.setItem(UI_FILM_SCALE_KEY, String(film));
+          if (preset && localStorage.getItem(UI_SCALE_KEY) !== preset) localStorage.setItem(UI_SCALE_KEY, preset);
         } catch (e) { }
 
         var cdSel = document.getElementById('uiCdScaleSelect');
@@ -45320,32 +45424,48 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return Math.min(1, Math.max(minV, v));
       }
 
-      function applyUiOpacity(which, value, save) {
-        var minV = which === 'cd' ? 0.15 : 0.25;
-        value = Math.min(1, Math.max(minV, Number(value) || 1));
-        var key = which === 'cd' ? UI_CD_OP_KEY : (which === 'btn' ? UI_BTN_OP_KEY : UI_FILM_OP_KEY);
-        document.documentElement.style.setProperty('--ui-' + which + '-opacity', String(value));
-        try { localStorage.setItem(key, String(value)); } catch (e) { }
+      function syncUiOpacityControls(which, value) {
         var pct = Math.round(value * 100);
+        var pctText = pct + '%';
         var slider = document.getElementById(which === 'cd' ? 'lebCdOp' : (which === 'btn' ? 'lebBtnOp' : 'lebFilmOp'));
         var lbl = document.getElementById(which === 'cd' ? 'lebCdOpVal' : (which === 'btn' ? 'lebBtnOpVal' : 'lebFilmOpVal'));
-        if (slider) slider.value = String(pct);
-        if (lbl) lbl.textContent = pct + '%';
+        if (slider) {
+          slider.value = String(pct);
+          if (typeof slider.setAttribute === 'function') slider.setAttribute('aria-valuetext', pctText);
+        }
+        if (lbl) lbl.textContent = pctText;
         if (which === 'cd') {
           [['cdOpacityRange', 'cdOpacityVal'], ['uiCdOpacityRange', 'uiCdOpacityVal']].forEach(function (pair) {
             var sEl = document.getElementById(pair[0]);
             var lEl = document.getElementById(pair[1]);
-            if (sEl) sEl.value = String(pct);
-            if (lEl) lEl.textContent = pct + '%';
+            if (sEl) {
+              sEl.value = String(pct);
+              if (typeof sEl.setAttribute === 'function') sEl.setAttribute('aria-valuetext', pctText);
+            }
+            if (lEl) lEl.textContent = pctText;
           });
         }
-        syncGuestUiScale();
+      }
+
+      function applyUiOpacity(which, value, save) {
+        var minV = which === 'cd' ? 0.15 : 0.25;
+        value = Math.min(1, Math.max(minV, Number(value) || 1));
+        var key = which === 'cd' ? UI_CD_OP_KEY : (which === 'btn' ? UI_BTN_OP_KEY : UI_FILM_OP_KEY);
+        var valStr = String(value);
+        document.documentElement.style.setProperty('--ui-' + which + '-opacity', valStr);
+        try { if (localStorage.getItem(key) !== valStr) localStorage.setItem(key, valStr); } catch (e) { }
+        if (typeof syncUiOpacityControls === 'function') syncUiOpacityControls(which, value);
+        if (!(typeof _uiBooting !== 'undefined' && _uiBooting)) {
+          syncGuestUiScale();
+        }
         if (save && which === 'cd' && typeof scheduleSetupSave === 'function') scheduleSetupSave();
       }
 
 
       // ---- On-Screen Live Layout & Resize Editor ----
       var layoutEditorActive = false;
+      var _lebReturnTab = '';
+      var _lebReturnScrollY = 0;
 
       function positionLayoutEditOverlays() {
         if (!layoutEditorActive) return;
@@ -45376,6 +45496,16 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             }
             cd.style.left = Math.round(r.left + r.width / 2) + 'px';
           }
+        }
+        // Keep dragged toolbar inside viewport on window resize / orientation change
+        var bar = document.getElementById('layoutEditBar');
+        if (bar && !bar.hidden && bar.style.left && bar.offsetWidth > 0) {
+          var maxBx = Math.max(8, window.innerWidth - bar.offsetWidth - 8);
+          var maxBy = Math.max(8, window.innerHeight - (bar.offsetHeight || 160) - 8);
+          var curBx = parseFloat(bar.style.left);
+          var curBy = parseFloat(bar.style.top);
+          if (isFinite(curBx)) bar.style.left = Math.max(8, Math.min(maxBx, curBx)) + 'px';
+          if (isFinite(curBy)) bar.style.top = Math.max(8, Math.min(maxBy, curBy)) + 'px';
         }
       }
 
@@ -45443,9 +45573,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (btnEl) btnEl.textContent = Math.round(btn * 100) + '%';
         if (filmEl) filmEl.textContent = Math.round(film * 100) + '%';
 
-        applyUiOpacity('cd', getUiOpacity('cd'));
-        applyUiOpacity('btn', getUiOpacity('btn'));
-        applyUiOpacity('film', getUiOpacity('film'));
+        syncUiOpacityControls('cd', getUiOpacity('cd'));
+        syncUiOpacityControls('btn', getUiOpacity('btn'));
+        syncUiOpacityControls('film', getUiOpacity('film'));
 
         var preset = localStorage.getItem(UI_SCALE_KEY) || 'custom';
         document.querySelectorAll('.leb-chip[data-scale]').forEach(function (c) {
@@ -45453,11 +45583,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         });
         var curPos = getUiFilmPos();
         document.querySelectorAll('#lebFilmPosChips [data-film-pos]').forEach(function (c) {
-          c.classList.toggle('active', c.dataset.filmPos === curPos);
+          var on = c.dataset.filmPos === curPos;
+          c.classList.toggle('active', on);
+          if (typeof c.setAttribute === 'function') c.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
         var curCdPos = getUiCdPos();
         document.querySelectorAll('#lebCdPosChips [data-cd-pos]').forEach(function (c) {
-          c.classList.toggle('active', c.dataset.cdPos === curCdPos);
+          var on = c.dataset.cdPos === curCdPos;
+          c.classList.toggle('active', on);
+          if (typeof c.setAttribute === 'function') c.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
       }
 
@@ -45469,6 +45603,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       ];
 
       function openLayoutEditor() {
+        if (!layoutEditorActive) {
+          var setupEl = document.getElementById('tabSetup');
+          var fromSetup = !!(setupEl && !setupEl.classList.contains('hidden'));
+          _lebReturnTab = fromSetup ? 'setup' : 'session';
+          _lebReturnScrollY = fromSetup ? (window.scrollY || 0) : 0;
+        }
         layoutEditorActive = true;
         try { if (typeof tabletBridgeSync === 'function') tabletBridgeSync(); } catch (e) { }
         document.body.classList.add('layout-editing');
@@ -45578,7 +45718,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         requestAnimationFrame(positionLayoutEditOverlays);
       }
 
-      function closeLayoutEditor() {
+      function closeLayoutEditor(opts) {
+        var o = (opts && typeof opts === 'object' && !('target' in opts)) ? opts : null;
+        var returnTab = _lebReturnTab;
+        var returnScrollY = _lebReturnScrollY;
+        _lebReturnTab = '';
+        _lebReturnScrollY = 0;
         layoutEditorActive = false;
         try { if (typeof tabletBridgeSync === 'function') tabletBridgeSync(); } catch (e) { }
         document.body.classList.remove('layout-editing');
@@ -45659,7 +45804,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
 
         syncGuestEditorPreview(false);
         if (typeof applyStageAspect === 'function') applyStageAspect();
-        if (typeof showToast === 'function') showToast('✓ Layout saved for this monitor', 2500);
+        if (!(o && o.skipReturn) && returnTab === 'setup' && typeof switchTab === 'function') {
+          switchTab('setup');
+          if (returnScrollY > 0) {
+            try { requestAnimationFrame(function () { window.scrollTo(0, returnScrollY); }); } catch (e) { }
+          }
+        }
+        if (!(o && o.silent) && typeof showToast === 'function') showToast('✓ Layout saved for this monitor', 2500);
       }
 
       function setLebScale(which, value) {
@@ -45796,11 +45947,16 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var cd = savedCd ? parseFloat(savedCd) : p.cd;
         var btn = savedBtn ? parseFloat(savedBtn) : p.btn;
         var film = savedFilm ? parseFloat(savedFilm) : p.film;
-        applyUiFilmPos(getUiFilmPos());
-        applyUiCdPos(getUiCdPos(), false);
-        applyUiOpacity('cd', getUiOpacity('cd'), false);
-        applyUiOpacity('btn', getUiOpacity('btn'), false);
-        applyUiOpacity('film', getUiOpacity('film'), false);
+        _uiBooting = true;
+        try {
+          applyUiFilmPos(getUiFilmPos());
+          applyUiCdPos(getUiCdPos(), false);
+          applyUiOpacity('cd', getUiOpacity('cd'), false);
+          applyUiOpacity('btn', getUiOpacity('btn'), false);
+          applyUiOpacity('film', getUiOpacity('film'), false);
+        } finally {
+          _uiBooting = false;
+        }
         applyUiScale(cd, btn, film, savedPreset || 'normal');
 
         ['cdPosChips', 'lebCdPosChips'].forEach(function (id) {
@@ -45856,13 +46012,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (layoutEditorActive) closeLayoutEditor(); else openLayoutEditor();
         });
 
-        var openLiveBtn = document.getElementById('openLiveScaleBtn');
-        if (openLiveBtn) openLiveBtn.addEventListener('click', function () {
-          openLayoutEditor();
+        ['openLiveScaleBtn', 'cdLivePreviewBtn'].forEach(function (id) {
+          var liveBtn = document.getElementById(id);
+          if (liveBtn) liveBtn.addEventListener('click', function () {
+            openLayoutEditor();
+          });
         });
 
         var lebDoneBtn = document.getElementById('lebDoneBtn');
-        if (lebDoneBtn) lebDoneBtn.addEventListener('click', closeLayoutEditor);
+        if (lebDoneBtn) lebDoneBtn.addEventListener('click', function () { closeLayoutEditor(); });
 
         initLebDockDrag();
         var lebMinBtn = document.getElementById('lebMinBtn');
@@ -45894,7 +46052,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           });
         });
 
-        document.querySelectorAll('.leb-chip').forEach(function (chip) {
+        document.querySelectorAll('.leb-chip[data-scale]').forEach(function (chip) {
           chip.addEventListener('click', function () {
             var pr = chip.dataset.scale;
             if (UI_SCALE_PRESETS[pr]) {
@@ -61273,7 +61431,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         '.cdw .trk{fill:rgba(20,18,22,.5);stroke:rgba(255,255,255,.25);stroke-width:4;}.cdw .bar{fill:none;stroke:var(--red);stroke-width:4;stroke-linecap:round;}' +
         '.num{position:relative;color:#fff;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:calc(min(8vh,5vw) * var(--ui-cd-scale,1));line-height:1;text-shadow:0 0 20px rgba(0,0,0,.4);}' +
         '.num.word{font-size:calc(min(3vh,1.8vw) * var(--ui-cd-scale,1));letter-spacing:.04em;text-transform:uppercase;}' +
-        '.cd.pausing .cdw{display:none;}' +
+        '.cd.pausing,.cd.pausing .cdw{display:none !important;}' +
         '.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 120ms ease-out;}.flash.on{opacity:.92;transition:opacity 20ms;}' +
         '.film{display:flex;flex-direction:column;gap:1.2vh;align-items:center;opacity:var(--ui-film-opacity,1);}' +
         '.film div{position:relative;height:min(calc(min(15vh, calc(62vh / var(--n,3) - 1.2vh)) * var(--ui-film-scale,1)), calc(66vh / var(--n,3) - 1.2vh));aspect-ratio:var(--box-aspect,0.8);border-radius:8px;border:2px dashed #D6CEC1;background-size:cover;background-position:center;}' +
@@ -63899,7 +64057,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var chips = document.getElementById('printBtnColorChips');
         if (chips) {
           [].forEach.call(chips.querySelectorAll('[data-pcolor]'), function (c) {
-            c.classList.toggle('active', (c.dataset.pcolor || '').toLowerCase() === cur.toLowerCase());
+            var on = (c.dataset.pcolor || '').toLowerCase() === cur.toLowerCase();
+            c.classList.toggle('active', on);
+            if (typeof c.setAttribute === 'function') c.setAttribute('aria-pressed', on ? 'true' : 'false');
           });
         }
         var autoDot = document.getElementById('printBtnAutoDot');
@@ -63929,6 +64089,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var valid = (typeof isHex === 'function' ? isHex(hex) : /^#[0-9a-f]{6}$/i.test(String(hex || '')))
           ? String(hex).toUpperCase()
           : '';
+        if (valid === printBtnColor) {
+          refreshPrintBtnColorUI();
+          return;
+        }
         printBtnColor = valid;
         refreshPrintBtnColorUI();
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
@@ -104613,7 +104777,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       try { d7Pane = sessionStorage.getItem('pb_d7') || 'welcome'; } catch (e) { }
       var D7_HINT = {
         welcome: 'What guests see between sessions.',
-        flow: 'Countdown timers, pause between shots and retakes.',
+        flow: 'Countdown timers, position, opacity, pause and retakes.',
         pay: 'Free, QR payment, cash acceptor and event vouchers.',
         fx: 'Screen flash, ESP32 lighting, voice and hands-free start.',
         share: 'How guests get their photos after the last shot.',

@@ -773,6 +773,10 @@ body.ps .cd{position:fixed;top:max(20px,2.4vh);left:50%;right:auto;transform:tra
 body.ps .cdw{width:calc(clamp(56px,8vmin,84px) * var(--ui-cd-scale,1));}
 body.ps .num{font-size:calc(clamp(30px,4.6vmin,48px) * var(--ui-cd-scale,1));text-shadow:none;}
 body.ps .num.word{font-size:calc(clamp(13px,1.8vmin,18px) * var(--ui-cd-scale,1));}
+body.cd-pos-center .cd{top:50%;bottom:auto;left:50%;right:auto;transform:translate(-50%,-50%);}
+body.cd-pos-bottom .cd{top:auto;bottom:max(22px,2.8vh);left:50%;right:auto;transform:translateX(-50%);}
+body.ps.cd-pos-bottom.has-gb .cd{bottom:calc(max(18px,2.4vh) + calc(56px * min(var(--ui-btn-scale,1),2)) + 16px);}
+body.ps.cd-pos-bottom.in-pause.has-film-shots:not(.film-side) .cd,body.ps.cd-pos-bottom.edit-preview.has-film-shots:not(.film-side) .cd{bottom:calc(max(18px,2.4vh) + calc(56px * min(var(--ui-btn-scale,1),2)) + clamp(110px,18vh,200px) + 28px);}
 body.ps .film{position:fixed;left:50%;right:auto;top:auto;bottom:max(16px,2vh);transform:translateX(-50%);z-index:50;display:flex !important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:safe center;gap:10px;padding:8px 10px;border-radius:18px;border:1px solid rgba(255,255,255,.16);background:rgba(12,11,16,.66);box-shadow:0 12px 32px rgba(0,0,0,.42);max-width:calc(100vw - 24px);overflow-x:auto;overflow-y:visible;box-sizing:border-box;transition:opacity .2s ease,transform .22s cubic-bezier(.16,1,.3,1),visibility .2s ease;}
 body.ps.is-result .film{display:none !important;}
 body.ps.has-gb .film{bottom:calc(max(18px,2.4vh) + calc(56px * min(var(--ui-btn-scale,1),2)) + 14px);}
@@ -1023,6 +1027,9 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
     var map = { cd: '--ui-cd-scale', btn: '--ui-btn-scale', film: '--ui-film-scale', cdOp: '--ui-cd-opacity', btnOp: '--ui-btn-opacity', filmOp: '--ui-film-opacity' };
     Object.keys(map).forEach(function(k){ var v = parseFloat(ui[k]); if (v > 0) rs.setProperty(map[k], String(v)); });
     document.body.classList.toggle('film-side', ui.filmPos === 'side');
+    var cdPos = (ui.cdPos === 'top' || ui.cdPos === 'bottom') ? ui.cdPos : 'center';
+    document.body.classList.toggle('cd-pos-center', cdPos === 'center');
+    document.body.classList.toggle('cd-pos-bottom', cdPos === 'bottom');
   }
   function applyState(st){
     st = st || {};

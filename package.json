@@ -12,6 +12,7 @@
     "test:camera-worker": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/print-helper/test-camera-worker.ps1",
     "test:camera-canon": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/print-helper/test-camera-worker-canon-capture.ps1",
     "test:live-assist": "node scripts/test-live-assist.mjs",
+    "test:gif-design": "node scripts/test-gif-design-frame.mjs",
     "test:cash": "node scripts/test-cash-acceptor.mjs",
     "test:client-fixes": "node scripts/test-client-fixes.mjs",
     "test:cash-sim": "node scripts/simulate-cash-process.mjs",

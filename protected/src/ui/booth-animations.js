@@ -666,11 +666,16 @@ function pbStopAttractHost(id, dropHost) {
   if (dropHost) delete _pbAttractHosts[id];
 }
 
-function pbAnyAttractRunning() {
+function pbAttractActiveCount() {
+  var n = 0;
   for (var k in _pbAttractHosts) {
-    if (_pbAttractHosts[k] && _pbAttractHosts[k].raf) return true;
+    if (_pbAttractHosts[k] && _pbAttractHosts[k].raf) n++;
   }
-  return false;
+  return n;
+}
+
+function pbAnyAttractRunning() {
+  return pbAttractActiveCount() > 0;
 }
 
 function pbEnsureAttractHost(id, container, win, small) {
@@ -704,7 +709,7 @@ function pbRunAttractHost(id, container, win, small, shouldRun) {
 
   if (!active) {
     if (_pbAttractHosts[id]) pbStopAttractHost(id, id === 'guest');
-    if (container) {
+    if (container && container.dataset && container.dataset.pbHasRcBadge) {
       try {
         var bOff = container.querySelector('.pb-rc-live-badge');
         if (bOff) bOff.style.display = 'none';
@@ -722,24 +727,27 @@ function pbRunAttractHost(id, container, win, small, shouldRun) {
   }
   // Optional thermal status pill on receipt-live mode
   try {
-    var badge = container.querySelector('.pb-rc-live-badge');
     var showBadge = style === 'receipt-live';
-    if (showBadge && !badge) {
-      badge = (container.ownerDocument || document).createElement('div');
-      badge.className = 'pb-rc-live-badge';
-      badge.setAttribute('aria-hidden', 'true');
-      badge.innerHTML = '<i></i><span>THERMAL READY</span>';
-      container.appendChild(badge);
+    if (showBadge || (container.dataset && container.dataset.pbHasRcBadge)) {
+      var badge = container.querySelector('.pb-rc-live-badge');
+      if (showBadge && !badge) {
+        badge = (container.ownerDocument || document).createElement('div');
+        badge.className = 'pb-rc-live-badge';
+        badge.setAttribute('aria-hidden', 'true');
+        badge.innerHTML = '<i></i><span>THERMAL READY</span>';
+        container.appendChild(badge);
+        if (container.dataset) container.dataset.pbHasRcBadge = '1';
+      }
+      if (badge) badge.style.display = showBadge ? 'inline-flex' : 'none';
     }
-    if (badge) badge.style.display = showBadge ? 'inline-flex' : 'none';
   } catch (e) { }
 
   var rectW = Math.max(120, container.clientWidth || 320);
   var rectH = Math.max(120, container.clientHeight || 240);
   var ultra = tier === 'ultra-lite';
   var lite = tier !== 'full' || small;
-  // Soft ambient particles look identical stretched from a small canvas and keep GPU RAM under ~0.7 MB on 2-3 GB iPads.
-  var maxSide = ultra ? 380 : (lite ? 520 : 880);
+  // Soft ambient particles look identical stretched from a modest canvas and keep GPU RAM + fill-rate low across iPads & laptops.
+  var maxSide = ultra ? 360 : (lite ? 480 : 640);
   var scl = Math.min(1, maxSide / Math.max(rectW, rectH));
   var cw = Math.max(80, Math.round(rectW * scl));
   var ch = Math.max(80, Math.round(rectH * scl));
@@ -760,6 +768,7 @@ function pbRunAttractHost(id, container, win, small, shouldRun) {
   if (!h.raf) {
     h.lastT = performance.now();
     h.lastDraw = 0;
+    h.pvVisTick = 0;
     var targetWin = h.win || window;
     var step = function (now) {
       h.raf = 0;
@@ -768,8 +777,19 @@ function pbRunAttractHost(id, container, win, small, shouldRun) {
         return;
       }
       now = now || performance.now();
-      // Frame cap: 20 fps on 2-3 GB iPads, 24 fps on tablets, 36 fps on laptops.
-      var targetFps = h.ultra ? 20 : (h.lite ? 24 : 36);
+      // Yield CPU/GPU completely while a background GIF or GIF video is encoding so encoding never stutters.
+      if (typeof window !== 'undefined' && window._pbGifBuildBusy > 0) {
+        if (!h.lastDraw || now - h.lastDraw >= 220) {
+          h.lastDraw = now;
+          h.lastT = now;
+        }
+        try { h.raf = targetWin.requestAnimationFrame(step); } catch (e) { h.raf = 0; }
+        return;
+      }
+      // Frame cap: 20 fps on 2-3 GB iPads, 24 fps on tablets or dual-monitor simultaneous hosts, 30 fps on single laptop host.
+      // (h.raf is 0 inside step, so pbAttractActiveCount() > 0 means at least one other host is active concurrently.)
+      var dualActive = !h.ultra && !h.lite && pbAttractActiveCount() > 0;
+      var targetFps = h.ultra ? 20 : ((h.lite || dualActive) ? 24 : 30);
       var minGap = (1000 / targetFps) - 2;
       if (h.lastDraw && now - h.lastDraw < minGap) {
         try { h.raf = targetWin.requestAnimationFrame(step); } catch (e) { h.raf = 0; }
@@ -781,8 +801,16 @@ function pbRunAttractHost(id, container, win, small, shouldRun) {
         return;
       }
       if (id === 'pv') {
-        var pvOk = !!(h.container && h.container.offsetParent !== null && (typeof tabSetup === 'undefined' || !tabSetup || !tabSetup.classList.contains('hidden')));
-        if (!pvOk) { pbStopAttractHost(id, false); return; }
+        var pvTabHidden = typeof tabSetup !== 'undefined' && tabSetup && tabSetup.classList.contains('hidden');
+        var pvCardEl = h.pvCard || (h.pvCard = document.getElementById('welcomePvCard'));
+        var pvCollapsed = !!(pvCardEl && pvCardEl.classList.contains('pv-collapsed'));
+        if (pvTabHidden || pvCollapsed || !h.container) { pbStopAttractHost(id, false); return; }
+        // Avoid forcing synchronous layout reflow on every rAF tick; check offsetParent periodically.
+        h.pvVisTick = (h.pvVisTick || 0) + 1;
+        if (h.pvVisTick >= 30) {
+          h.pvVisTick = 0;
+          if (h.container.offsetParent === null) { pbStopAttractHost(id, false); return; }
+        }
       }
       if (id === 'guest' && (typeof localGuestOpen !== 'function' || !localGuestOpen())) {
         pbStopAttractHost(id, true);
@@ -878,7 +906,9 @@ function syncBoothAttractAnimations() {
 
     var pvFrame = document.getElementById('welcomePvFrame');
     var pvCard = document.getElementById('welcomePvCard');
-    var pvVisible = !!(pvFrame && (!pvCard || !pvCard.classList.contains('pv-collapsed')) && pvFrame.offsetParent !== null && (typeof tabSetup === 'undefined' || !tabSetup || !tabSetup.classList.contains('hidden')) && (typeof welcomeOn === 'undefined' || welcomeOn));
+    // Check cheap non-layout flags BEFORE offsetParent so booth sessions never force synchronous layout reflow.
+    var pvSetupOpen = (typeof tabSetup === 'undefined' || !tabSetup || !tabSetup.classList.contains('hidden'));
+    var pvVisible = !!(pvSetupOpen && (typeof welcomeOn === 'undefined' || welcomeOn) && pvFrame && (!pvCard || !pvCard.classList.contains('pv-collapsed')) && pvFrame.offsetParent !== null);
     pbRunAttractHost('pv', pvFrame, window, true, pvVisible);
 
     // Floating sample strip sync
@@ -952,6 +982,8 @@ function pbStopConfettiCanvas(cv) {
   cv._pbConfWin = null;
   try { cv.style.display = 'none'; } catch (e) { }
   pbReleaseAnimCanvas(cv);
+  var idx = _pbConfettiCanvases.indexOf(cv);
+  if (idx !== -1) _pbConfettiCanvases.splice(idx, 1);
 }
 
 function pbStopAllConfetti() {

@@ -48,7 +48,8 @@ if (cssStart < 0 || cssEnd < 0) {
   const animCss = built.slice(cssStart, cssEnd).replace(/\/\*[\s\S]*?\*\//g, '');
   if (/filter\s*:/.test(animCss)) fail('TRENDY BOOTH ANIMATIONS CSS must not animate filter (GPU blur/shadow stalls 2-3 GB iPads & Mali GPUs)');
   if (/backdrop-filter\s*:/.test(animCss)) fail('TRENDY BOOTH ANIMATIONS CSS must not use backdrop-filter');
-  ok('Animation CSS uses pure GPU transform/opacity only (zero filter / backdrop-filter)');
+  if (/(?:^|[\n}])\s*\.pb-rs-lip i\s*\{[^}]*animation\s*:/.test(animCss)) fail('.pb-rs-lip i must only animate when .pb-receipt-slot.on is active (avoid hidden infinite compositor animations)');
+  ok('Animation CSS uses pure GPU transform/opacity only (zero filter / backdrop-filter / hidden infinite animations)');
 }
 
 // 5. Functional VM tests: sound synthesis, Auto matching, perf tiers, VRAM release, sprite cap, confetti cleanup
@@ -174,7 +175,42 @@ if (!mockHost._cv || !mockHost._cv._pbConfRaf) fail('pbBurstConfetti did not tra
 if (mockHost._cv.width > 360 || mockHost._cv.height > 360) fail('ultra-lite confetti canvas exceeded 360px cap');
 vm.runInContext('pbStopAllConfetti()', ctx);
 if (mockHost._cv.width !== 0 || mockHost._cv.height !== 0) fail('pbStopAllConfetti did not zero confetti canvas VRAM');
-ok('Confetti burst deduplicates rAF, respects low-RAM canvas cap, and zeroes VRAM on cleanup');
+// Verify direct pbStopConfettiCanvas (natural 1.45s finish) also removes canvas from _pbConfettiCanvases (no detached guest window leak)
+vm.runInContext('pbBurstConfetti(_mockConfHost, window); pbStopConfettiCanvas(_mockConfHost._cv);', ctx);
+if (vm.runInContext('_pbConfettiCanvases.length', ctx) !== 0) fail('pbStopConfettiCanvas left stale canvas reference in _pbConfettiCanvases');
+ok('Confetti burst deduplicates rAF, respects low-RAM canvas cap, and zeroes VRAM / drops references on cleanup');
+
+// Verify attract host yields CPU/GPU completely while a background GIF build is running (_pbGifBuildBusy > 0)
+{
+  let drawn = 0;
+  let queuedStep = null;
+  const yieldWin = { closed: false, requestAnimationFrame: (fn) => { queuedStep = fn; return ++rafSeq; }, cancelAnimationFrame() {} };
+  const yieldContainer = {
+    ownerDocument: ctxObj.document, clientWidth: 1280, clientHeight: 720, dataset: {},
+    _cv: null,
+    querySelector(sel) { return sel === '.pb-anim-canvas' ? this._cv : null; },
+    appendChild(el) { this._cv = el; el.parentNode = this; return el; }
+  };
+  ctxObj._yieldWin = yieldWin;
+  ctxObj._yieldContainer = yieldContainer;
+  ctxObj._onYieldDraw = () => { drawn++; };
+  vm.runInContext(`
+    _pbPerfTier = 'full';
+    _pbAnimKilled = false;
+    welcomeAnimStyle = 'bokeh';
+    var _origRender = pbRenderAttractFrame;
+    pbRenderAttractFrame = function(h, now) { _onYieldDraw(); return _origRender(h, now); };
+    window._pbGifBuildBusy = 1;
+    pbRunAttractHost('yieldTest', _yieldContainer, _yieldWin, false, true);
+  `, ctx);
+  if (typeof queuedStep === 'function') queuedStep(2000);
+  if (drawn !== 0) fail('attract animation drew frame while _pbGifBuildBusy > 0');
+  vm.runInContext('window._pbGifBuildBusy = 0;', ctx);
+  if (typeof queuedStep === 'function') queuedStep(2100);
+  if (drawn !== 1) fail('attract animation did not resume after _pbGifBuildBusy returned to 0 (drawn=' + drawn + ')');
+  vm.runInContext('pbStopAttractHost("yieldTest", true); pbRenderAttractFrame = _origRender;', ctx);
+  ok('Attract animation pauses drawing while a background GIF is building and resumes cleanly after');
+}
 
 // Verify particle seeding works for every single preset without throwing
 for (const preset of ['bokeh', 'confetti', 'aurora', 'coquette', 'y2k', 'film', 'spotlight', 'receipt-live']) {

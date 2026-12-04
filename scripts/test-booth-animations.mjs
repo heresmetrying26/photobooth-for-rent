@@ -17,7 +17,9 @@ const ok = (m) => console.log('PASS:', m);
 // 1. Check built HTML contains all required DOM elements & presets
 for (const id of [
   'welcomeAnimChips', 'welcomeFloatSampleToggle', 'welcomeCornerSampleToggle',
-  'lookUpCueToggle', 'pbLookUpCue', 'resultAnimChips', 'resultAnimPreviewBtn',
+  'lookUpCueToggle', 'pbLookUpCue', 'readyIntroToggle', 'readyIntroStyleChips',
+  'readyIntroPreviewBtn', 'pbReadySplash', 'readyTitle',
+  'resultAnimChips', 'resultAnimPreviewBtn',
   'printThankYouToggle', 'pbReceiptSlot', 'pbQrReceiptSlot', 'pbPrintSheen', 'pbPrintBeat'
 ]) {
   if (!built.includes('id="' + id + '"')) fail('missing DOM id #' + id + ' in protected/booth.html');
@@ -25,10 +27,10 @@ for (const id of [
 ok('All animation Setup controls & stage overlay DOM elements present in protected/booth.html');
 
 // 2. Check Guest Screen (2nd monitor) template carries mirrored animation elements
-for (const gid of ['id="gLookUp"', 'id="gReceiptSlot"', 'id="gPrintSheen"', 'id="gPrintBeat"']) {
+for (const gid of ['id="gLookUp"', 'id="gReadySplash"', 'id="gReceiptSlot"', 'id="gPrintSheen"', 'id="gPrintBeat"']) {
   if (!built.includes(gid)) fail('missing 2nd-monitor Guest Screen element ' + gid);
 }
-ok('2nd-monitor Guest Screen template includes Look-Up cue, Receipt slot, Print sheen & Thank-You beat');
+ok('2nd-monitor Guest Screen template includes Look-Up cue, Are You Ready splash, Receipt slot, Print sheen & Thank-You beat');
 
 // 3. Check top-level var hygiene & zero shadowBlur in protected/src/ui/booth-animations.js
 const animSrc = readFileSync(join(ROOT, 'protected', 'src', 'ui', 'booth-animations.js'), 'utf8');
@@ -218,6 +220,18 @@ for (const preset of ['bokeh', 'confetti', 'aurora', 'coquette', 'y2k', 'film', 
   if (!Array.isArray(arr) || arr.length === 0) fail('pbSeedParticles failed for ' + preset);
 }
 ok('All 8 trendy attract animation presets seed particles cleanly');
+
+// Verify "ARE YOU READY?" intro style validation, ink contrast, and splash/go lifecycle
+if (vm.runInContext('readyIntroOn', ctx) !== true) fail('readyIntroOn should default to true');
+if (vm.runInContext("pbValidReadyStyle('curtain')", ctx) !== 'curtain') fail('pbValidReadyStyle should accept curtain');
+if (vm.runInContext("pbValidReadyStyle('minimal')", ctx) !== 'minimal') fail('pbValidReadyStyle should accept minimal');
+if (vm.runInContext("pbValidReadyStyle('bogus')", ctx) !== 'pop') fail('pbValidReadyStyle should fall back to pop');
+if (vm.runInContext("pbReadyInkFor('#FFFFFF')", ctx) !== '#1C1A1E') fail('pbReadyInkFor should pick dark ink on bright accent');
+vm.runInContext("lumOf = () => 0.2", ctx);
+if (vm.runInContext("pbReadyInkFor('#C93D27')", ctx) !== '#FFFFFF') fail('pbReadyInkFor should pick white ink on dark accent');
+vm.runInContext("pbPlayReadySplash(); pbPlayReadyGo(); pbClearReadySplash();", ctx);
+if (vm.runInContext('_pbReadyTimers.length', ctx) !== 0) fail('pbClearReadySplash did not clear active splash timers');
+ok('"ARE YOU READY?" intro splash, style validation, contrast ink, and timer cleanup verified');
 
 if (bad) { console.error(bad + ' failure(s).'); process.exit(1); }
 console.log('ALL ANIMATION CHECKS PASSED.');

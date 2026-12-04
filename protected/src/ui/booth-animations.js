@@ -12,11 +12,14 @@ var welcomeAnimStyle = 'auto';        // auto | bokeh | confetti | aurora | coqu
 var welcomeFloatSample = true;        // animate the sample photo strip on Branded Card
 var welcomeCornerSample = false;      // optional floating sample strip in bottom-right corner for Live Camera / Poster
 var lookUpCueOn = true;               // animated upward arrows pointing to the camera right before shutter
+var readyIntroOn = true;              // show animated "ARE YOU READY?" splash + pulsing "Tap to start" before 1st shot
+var readyIntroStyle = 'pop';          // pop | curtain | minimal
 var resultAnimStyle = 'auto';         // auto | receipt-feed | studio-slide | polaroid | flash-confetti | none
 var printThankYouOn = true;           // stylized "Printing · Thank you!" visual beat when printing starts
 var welcomeSampleFloatUrl = '';       // standalone lightweight JPEG data URL of the sample strip for floating overlay
 var _pbAttractHosts = {};             // active canvas particle engines keyed by host id ('main' | 'pv' | 'guest')
 var _pbRevealTimers = [];
+var _pbReadyTimers = [];
 var _pbPrintBeatTimer = null;
 var _pbGuestPrintBeatTimer = null;
 var _pbConfettiCanvases = [];         // tracks active confetti canvases so every rAF + VRAM buffer is cleaned up
@@ -60,6 +63,11 @@ function pbValidWelcomeAnim(v) {
 function pbValidResultAnim(v) {
   var list = ['auto', 'receipt-feed', 'studio-slide', 'polaroid', 'flash-confetti', 'none'];
   return list.indexOf(v) !== -1 ? v : 'auto';
+}
+
+function pbValidReadyStyle(v) {
+  var list = ['pop', 'curtain', 'minimal'];
+  return list.indexOf(v) !== -1 ? v : 'pop';
 }
 
 function pbResolveWelcomeAnim() {
@@ -950,6 +958,173 @@ function syncBoothAttractAnimations() {
   } catch (e) { }
 }
 
+// ---- Animated "ARE YOU READY?" Intro Splash & Tap-to-Start Beat ----
+function pbClearReadySplash() {
+  while (_pbReadyTimers.length) {
+    try { clearTimeout(_pbReadyTimers.pop()); } catch (e) { }
+  }
+  try {
+    var sp = document.getElementById('pbReadySplash');
+    if (sp) {
+      sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+      sp.hidden = true;
+    }
+    var ro = document.getElementById('readyOverlay');
+    if (ro) ro.classList.remove('pb-ready-pop', 'pb-ready-curtain', 'pb-ready-minimal');
+    if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
+  } catch (e) { }
+}
+
+function pbReadyInkFor(col) {
+  try {
+    if (typeof lumOf === 'function' && lumOf(col) > 0.62) return '#1C1A1E';
+  } catch (e) { }
+  return '#FFFFFF';
+}
+
+function pbPlayReadySplash(opts) {
+  pbClearReadySplash();
+  var style = pbValidReadyStyle((opts && opts.style) || readyIntroStyle);
+  var acc = (typeof welcomeBtnColor === 'string' && welcomeBtnColor) ? welcomeBtnColor : '#C93D27';
+  var ink = pbReadyInkFor(acc);
+  var ro = document.getElementById('readyOverlay');
+  if (ro) {
+    ro.classList.add('pb-ready-' + style);
+    ro.style.setProperty('--pb-ready-accent', acc);
+    ro.style.setProperty('--pb-ready-ink', ink);
+  }
+  if (style === 'minimal' || pbReducedMotion()) return;
+  try {
+    var sp = document.getElementById('pbReadySplash');
+    if (!sp) return;
+    var shots = (typeof shotsNeeded === 'function') ? shotsNeeded() : 4;
+    var isRc = (typeof isReceiptLayoutNow === 'function') && isReceiptLayoutNow();
+    var kick = sp.querySelector('.pb-rs-kicker');
+    var title = sp.querySelector('.pb-rs-title');
+    var sub = sp.querySelector('.pb-rs-sub');
+    if (kick) kick.textContent = isRc ? 'RECEIPT PHOTOBOOTH' : (shots + (shots === 1 ? ' SHOT READY' : ' SHOTS READY'));
+    if (title) title.textContent = 'ARE YOU READY?';
+    if (sub) sub.textContent = 'Check your pose · Tap to start';
+    sp.style.setProperty('--pb-ready-accent', acc);
+    sp.style.setProperty('--pb-ready-ink', ink);
+    sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+    if (style === 'curtain') sp.classList.add('is-curtain');
+    sp.hidden = false;
+    void sp.offsetWidth;
+    sp.classList.add('on');
+    if (typeof guestCall === 'function') guestCall('readysplash', style, kick ? kick.textContent : '', acc);
+    var holdMs = style === 'curtain' ? 620 : 580;
+    _pbReadyTimers.push(setTimeout(function () {
+      if (sp) sp.classList.add('leaving');
+      if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
+    }, holdMs));
+    _pbReadyTimers.push(setTimeout(function () {
+      if (sp) { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }
+      if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
+    }, holdMs + 360));
+  } catch (e) { }
+}
+
+function pbPlayReadyGo() {
+  try {
+    pbClearReadySplash();
+    if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e) { } }
+    if (pbReducedMotion() || readyIntroStyle === 'minimal') return;
+    var sp = document.getElementById('pbReadySplash');
+    if (!sp) return;
+    var kick = sp.querySelector('.pb-rs-kicker');
+    var title = sp.querySelector('.pb-rs-title');
+    var sub = sp.querySelector('.pb-rs-sub');
+    if (kick) kick.textContent = '1ST PHOTO';
+    if (title) title.textContent = "LET'S GO!";
+    if (sub) sub.textContent = 'Strike a pose!';
+    var acc = (typeof welcomeBtnColor === 'string' && welcomeBtnColor) ? welcomeBtnColor : '#C93D27';
+    sp.style.setProperty('--pb-ready-accent', acc);
+    sp.style.setProperty('--pb-ready-ink', pbReadyInkFor(acc));
+    sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+    sp.hidden = false;
+    void sp.offsetWidth;
+    sp.classList.add('on', 'is-go');
+    if (typeof guestCall === 'function') guestCall('readysplash', 'go', '1ST PHOTO', acc);
+    _pbReadyTimers.push(setTimeout(function () {
+      if (sp) sp.classList.add('leaving');
+      if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
+    }, 260));
+    _pbReadyTimers.push(setTimeout(function () {
+      if (sp) { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }
+      if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
+    }, 560));
+  } catch (e) { }
+}
+
+// Live preview modal inside Setup so operators can preview the "ARE YOU READY?" animation in 1 tap
+function pbPreviewReadyIntro() {
+  try {
+    var existing = document.getElementById('pbReadyDemoOv');
+    if (existing) existing.remove();
+    var style = pbValidReadyStyle(readyIntroStyle);
+    var acc = (typeof welcomeBtnColor === 'string' && welcomeBtnColor) ? welcomeBtnColor : '#C93D27';
+    var ink = pbReadyInkFor(acc);
+    var ov = document.createElement('div');
+    ov.id = 'pbReadyDemoOv';
+    ov.className = 'pb-ready-demo-ov';
+    ov.style.setProperty('--pb-ready-accent', acc);
+    ov.style.setProperty('--pb-ready-ink', ink);
+    ov.innerHTML =
+      '<div class="pb-ready-demo-stage">' +
+        '<div class="pb-ready-demo-cam"><span>Live camera mirror</span></div>' +
+        '<div class="pb-ready-demo-ui pb-ready-' + style + '">' +
+          '<p class="ready-title">ARE YOU READY?</p>' +
+          '<p class="ready-sub">4 shots · 5,4,3,2,1,Pose</p>' +
+          '<button type="button" class="pb-demo-tap-btn"><span class="pb-start-halo"></span><span class="pb-start-halo h2"></span><span class="pb-btn-sheen"></span>Tap to start</button>' +
+        '</div>' +
+        '<div class="pb-ready-splash' + (style !== 'minimal' ? ' on' : '') + (style === 'curtain' ? ' is-curtain' : '') + '"' + (style === 'minimal' ? ' hidden' : '') + '>' +
+          '<div class="pb-rs-curtain-l"></div><div class="pb-rs-curtain-r"></div>' +
+          '<div class="pb-rs-inner"><span class="pb-rs-kicker">4 SHOTS READY</span><strong class="pb-rs-title">ARE YOU READY?</strong><span class="pb-rs-sub">Check your pose · Tap to start</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<p class="pb-ready-demo-cap">Tap &ldquo;Tap to start&rdquo; to preview launch · tap outside to close</p>';
+    document.body.appendChild(ov);
+    var sp = ov.querySelector('.pb-ready-splash');
+    var tapBtn = ov.querySelector('.pb-demo-tap-btn');
+    var timers = [];
+    if (style !== 'minimal' && sp) {
+      var hold = style === 'curtain' ? 620 : 580;
+      timers.push(setTimeout(function () { sp.classList.add('leaving'); }, hold));
+      timers.push(setTimeout(function () { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }, hold + 360));
+    }
+    timers.push(setTimeout(function () { if (ov.parentNode) ov.remove(); }, 5500));
+    var closeAll = function () {
+      while (timers.length) clearTimeout(timers.pop());
+      if (ov.parentNode) ov.remove();
+    };
+    if (tapBtn) {
+      tapBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        while (timers.length) clearTimeout(timers.pop());
+        if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e2) { } }
+        if (sp && style !== 'minimal') {
+          var k = sp.querySelector('.pb-rs-kicker');
+          var t = sp.querySelector('.pb-rs-title');
+          var s = sp.querySelector('.pb-rs-sub');
+          if (k) k.textContent = '1ST PHOTO';
+          if (t) t.textContent = "LET'S GO!";
+          if (s) s.textContent = '3 · 2 · 1 · Pose!';
+          sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+          sp.hidden = false;
+          void sp.offsetWidth;
+          sp.classList.add('on', 'is-go');
+          timers.push(setTimeout(function () { sp.classList.add('leaving'); }, 320));
+          timers.push(setTimeout(closeAll, 720));
+        } else {
+          closeAll();
+        }
+      });
+    }
+    ov.addEventListener('click', closeAll);
+  } catch (e) { }
+}
+
 // ---- Animated "Look Up ▲▲" Camera Cue ----
 function pbShowLookUpCue() {
   if (!lookUpCueOn) return;
@@ -1278,6 +1453,24 @@ function setLookUpCueUI(on) {
   if (cb) cb.checked = lookUpCueOn;
 }
 
+function setReadyIntroUI(on) {
+  readyIntroOn = !!on;
+  var cb = document.getElementById('readyIntroToggle');
+  if (cb) cb.checked = readyIntroOn;
+  var opts = document.getElementById('readyIntroStyleRow');
+  if (opts) opts.style.display = readyIntroOn ? '' : 'none';
+}
+
+function setReadyIntroStyleUI(val) {
+  readyIntroStyle = pbValidReadyStyle(val);
+  var chips = document.getElementById('readyIntroStyleChips');
+  if (chips) {
+    [].forEach.call(chips.querySelectorAll('.chip'), function (c) {
+      c.classList.toggle('active', c.dataset.readyStyle === readyIntroStyle);
+    });
+  }
+}
+
 function setResultAnimStyleUI(val) {
   resultAnimStyle = pbValidResultAnim(val);
   var chips = document.getElementById('resultAnimChips');
@@ -1343,6 +1536,25 @@ function initBoothAnimationsUI() {
       if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
     });
   }
+  var riCb = document.getElementById('readyIntroToggle');
+  if (riCb) {
+    riCb.addEventListener('change', function () {
+      setReadyIntroUI(riCb.checked);
+      if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+    });
+  }
+  var riChips = document.getElementById('readyIntroStyleChips');
+  if (riChips) {
+    riChips.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ready-style]'); if (!b) return;
+      setReadyIntroStyleUI(b.dataset.readyStyle);
+      if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+    });
+  }
+  var riPvBtn = document.getElementById('readyIntroPreviewBtn');
+  if (riPvBtn) {
+    riPvBtn.addEventListener('click', function () { pbPreviewReadyIntro(); });
+  }
   var rChips = document.getElementById('resultAnimChips');
   if (rChips) {
     rChips.addEventListener('click', function (e) {
@@ -1376,6 +1588,8 @@ function initBoothAnimationsUI() {
   setWelcomeFloatSampleUI(welcomeFloatSample);
   setWelcomeCornerSampleUI(welcomeCornerSample);
   setLookUpCueUI(lookUpCueOn);
+  setReadyIntroUI(readyIntroOn);
+  setReadyIntroStyleUI(readyIntroStyle);
   setResultAnimStyleUI(resultAnimStyle);
   setPrintThankYouUI(printThankYouOn);
 }

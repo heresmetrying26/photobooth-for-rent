@@ -21,6 +21,7 @@
     "test:updates": "node scripts/test-updates-notes.mjs",
     "test:keychain": "node scripts/test-keychain-size.mjs",
     "test:text-plain": "node scripts/test-text-style-plain.mjs",
+    "test:desk-crop": "node scripts/test-desk-crop.mjs",
     "test:voice-host": "node scripts/test-voice-host.mjs"
   },
   "dependencies": {

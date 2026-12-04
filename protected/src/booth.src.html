@@ -3383,6 +3383,32 @@
       margin-bottom: 8px;
     }
 
+    .de-crop-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 0 0 12px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid #e5ddd1;
+      background: #faf7f2;
+    }
+
+    .de-crop-info {
+      font: 600 12px/1.3 'Manrope', sans-serif;
+      color: #6B666C;
+    }
+
+    .de-crop-row.is-on {
+      background: #edf9f1;
+      border-color: #9dd5b4;
+    }
+
+    .de-crop-row.is-on .de-crop-info {
+      color: #16683f;
+    }
+
     .de-auto-chk {
       display: flex;
       align-items: center;
@@ -5377,7 +5403,7 @@
     .pm-snap-h {
       position: absolute;
       pointer-events: none;
-      z-index: 6;
+      z-index: 60;
       display: none;
     }
 
@@ -5415,6 +5441,18 @@
       border-radius: 50%;
     }
 
+    /* Stack the boxes the way the canvas draws them (photo spots < stickers < text < logo). A selected box only
+       moves up inside its own layer, so a hat sticker lying over a photo spot is still the one you grab and drag,
+       even while that spot is the selected one. */
+    .pm-box.kind-spot { z-index: 10; }
+    .pm-box.kind-sticker { z-index: 20; }
+    .pm-box.kind-text { z-index: 30; }
+    .pm-box.kind-logo { z-index: 40; }
+    .pm-box.kind-spot.sel { z-index: 11; }
+    .pm-box.kind-sticker.sel { z-index: 21; }
+    .pm-box.kind-text.sel { z-index: 31; }
+    .pm-box.kind-logo.sel { z-index: 41; }
+
     .pm-box.kind-text {
       border-color: rgba(46, 166, 107, 0.7);
       min-width: 44px;
@@ -5428,7 +5466,6 @@
     .pm-box.sel {
       border: 2px solid #C93D27;
       box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
-      z-index: 5;
     }
 
     .pm-box-tag {
@@ -25237,10 +25274,374 @@
       font-size: 12.5px;
     }
 
+    #readyIntroStyleChips {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    #readyIntroStyleChips .chip {
+      justify-content: center;
+      text-align: center;
+      padding: 8px 6px;
+      font-size: 12px;
+    }
+
+    /* Animated "ARE YOU READY?" full-frame splash & pulsing "Tap to start" (pure GPU transform/opacity) */
+    .pb-ready-splash {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 42%, rgba(28, 22, 34, 0.86) 0%, rgba(12, 11, 16, 0.96) 100%);
+      transition: opacity 0.32s ease;
+    }
+
+    .pb-ready-splash[hidden] {
+      display: none !important;
+    }
+
+    .pb-ready-splash.on {
+      opacity: 1;
+    }
+
+    .pb-ready-splash.is-curtain {
+      background: transparent;
+    }
+
+    .pb-ready-splash.is-go {
+      background: radial-gradient(circle at 50% 50%, rgba(18, 16, 22, 0.56) 0%, rgba(10, 10, 14, 0.34) 100%);
+    }
+
+    .pb-rs-curtain-l,
+    .pb-rs-curtain-r {
+      display: none;
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 51%;
+      background: linear-gradient(180deg, #1b1822 0%, #100e14 100%);
+      transition: transform 0.38s cubic-bezier(0.76, 0, 0.24, 1);
+      will-change: transform;
+    }
+
+    .pb-rs-curtain-l {
+      left: 0;
+      border-right: 2px solid var(--pb-ready-accent, #C93D27);
+      transform: translate3d(0, 0, 0);
+    }
+
+    .pb-rs-curtain-r {
+      right: 0;
+      border-left: 2px solid var(--pb-ready-accent, #C93D27);
+      transform: translate3d(0, 0, 0);
+    }
+
+    .pb-ready-splash.is-curtain .pb-rs-curtain-l,
+    .pb-ready-splash.is-curtain .pb-rs-curtain-r {
+      display: block;
+    }
+
+    .pb-ready-splash.is-curtain.leaving {
+      opacity: 1;
+    }
+
+    .pb-ready-splash.is-curtain.leaving .pb-rs-curtain-l {
+      transform: translate3d(-105%, 0, 0);
+    }
+
+    .pb-ready-splash.is-curtain.leaving .pb-rs-curtain-r {
+      transform: translate3d(105%, 0, 0);
+    }
+
+    .pb-rs-inner {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px 24px;
+      text-align: center;
+      color: #ffffff;
+      transform: scale(0.74) translate3d(0, 16px, 0);
+      opacity: 0;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+
+    .pb-ready-splash.on .pb-rs-inner {
+      opacity: 1;
+      transform: scale(1) translate3d(0, 0, 0);
+      animation: pbReadySplashIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .pb-ready-splash.leaving {
+      opacity: 0;
+    }
+
+    .pb-ready-splash.leaving .pb-rs-inner {
+      animation: none;
+      opacity: 0;
+      transform: scale(1.16) translate3d(0, -10px, 0);
+    }
+
+    .pb-rs-kicker {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--pb-ready-accent, #C93D27);
+      color: var(--pb-ready-ink, #ffffff);
+      font: 800 clamp(11px, 1.5vmin, 14px)/1 'Manrope', sans-serif;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+    }
+
+    .pb-rs-title {
+      display: block;
+      font: 800 clamp(34px, 7.2vmin, 72px)/0.98 'Fraunces', Georgia, serif;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      text-shadow: 0 6px 26px rgba(0, 0, 0, 0.55);
+    }
+
+    .pb-ready-splash.is-go .pb-rs-title {
+      font-size: clamp(42px, 8.8vmin, 86px);
+    }
+
+    .pb-rs-sub {
+      display: block;
+      font: 700 clamp(13px, 1.9vmin, 18px)/1.3 'Manrope', sans-serif;
+      color: rgba(255, 255, 255, 0.86);
+      letter-spacing: 0.04em;
+    }
+
+    @keyframes pbReadySplashIn {
+      0% { opacity: 0; transform: scale(0.68) translate3d(0, 18px, 0); }
+      68% { opacity: 1; transform: scale(1.04) translate3d(0, -2px, 0); }
+      100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+    }
+
+    /* Live mirror Ready screen: tap-anywhere, breathing "ARE YOU READY?", pulsing "Tap to start" */
+    .ready-overlay.ready-active:not(.edit-preview) {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .ready-overlay.ready-active:not(.edit-preview).pb-ready-pop .ready-title,
+    .ready-overlay.ready-active:not(.edit-preview).pb-ready-curtain .ready-title,
+    .pb-ready-demo-ui.pb-ready-pop .ready-title,
+    .pb-ready-demo-ui.pb-ready-curtain .ready-title {
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      animation: pbReadyTitlePulse 2.4s ease-in-out infinite;
+    }
+
+    @keyframes pbReadyTitlePulse {
+      0%, 100% { transform: scale(1); opacity: 0.94; }
+      50% { transform: scale(1.045); opacity: 1; }
+    }
+
+    .pb-ready-tap-hint {
+      display: none;
+      margin: 6px auto 0;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(16, 14, 20, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: rgba(255, 255, 255, 0.92);
+      font: 700 clamp(11px, 1.45vmin, 13.5px)/1.2 'Manrope', sans-serif;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      width: fit-content;
+      animation: pbTapHintPulse 2.1s ease-in-out infinite;
+    }
+
+    .ready-overlay.ready-active:not(.edit-preview):not(.hands):not(.pb-ready-minimal) .pb-ready-tap-hint {
+      display: inline-block;
+    }
+
+    @keyframes pbTapHintPulse {
+      0%, 100% { opacity: 0.72; transform: translate3d(0, 0, 0); }
+      50% { opacity: 1; transform: translate3d(0, -2px, 0); }
+    }
+
+    .ready-overlay.ready-active:not(.edit-preview) #readyStartBtn {
+      position: relative;
+      overflow: visible;
+      background: var(--pb-ready-accent, var(--blue-deep));
+      color: var(--pb-ready-ink, #ffffff);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+    }
+
+    .ready-overlay.ready-active:not(.edit-preview) #readyStartBtn .ring {
+      border-color: currentColor;
+    }
+
+    .ready-overlay.ready-active:not(.edit-preview):not(.pb-ready-minimal) #readyStartBtn,
+    .pb-ready-demo-ui:not(.pb-ready-minimal) .pb-demo-tap-btn {
+      animation: pbReadyBtnPulse 1.85s ease-in-out infinite;
+    }
+
+    @keyframes pbReadyBtnPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.055); }
+    }
+
+    .pb-start-halo {
+      position: absolute;
+      inset: -3px;
+      border-radius: 999px;
+      border: 2.5px solid var(--pb-ready-accent, #ffffff);
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .ready-overlay.ready-active:not(.edit-preview):not(.pb-ready-minimal) .pb-start-halo,
+    .pb-ready-demo-ui:not(.pb-ready-minimal) .pb-start-halo {
+      animation: pbStartHalo 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    }
+
+    .ready-overlay.ready-active:not(.edit-preview):not(.pb-ready-minimal) .pb-start-halo.h2,
+    .pb-ready-demo-ui:not(.pb-ready-minimal) .pb-start-halo.h2 {
+      animation-delay: 1.05s;
+    }
+
+    @keyframes pbStartHalo {
+      0% { opacity: 0.82; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.36, 1.62); }
+    }
+
+    .pb-btn-sheen {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .pb-btn-sheen::after {
+      content: '';
+      position: absolute;
+      inset: -20%;
+      background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.42) 50%, transparent 62%);
+      transform: translate3d(-140%, 0, 0) skewX(-16deg);
+      opacity: 0;
+    }
+
+    .ready-overlay.ready-active:not(.edit-preview):not(.pb-ready-minimal) .pb-btn-sheen::after,
+    .pb-ready-demo-ui:not(.pb-ready-minimal) .pb-btn-sheen::after {
+      animation: pbBtnSheen 2.9s ease-in-out infinite;
+    }
+
+    @keyframes pbBtnSheen {
+      0%, 58% { transform: translate3d(-140%, 0, 0) skewX(-16deg); opacity: 0; }
+      68% { opacity: 1; }
+      92% { transform: translate3d(150%, 0, 0) skewX(-16deg); opacity: 0.9; }
+      100% { transform: translate3d(150%, 0, 0) skewX(-16deg); opacity: 0; }
+    }
+
+    .pb-start-lbl {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Setup live preview modal for "ARE YOU READY?" animation */
+    .pb-ready-demo-ov {
+      position: fixed;
+      inset: 0;
+      z-index: 9500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px;
+      background: rgba(12, 11, 16, 0.86);
+      cursor: pointer;
+    }
+
+    .pb-ready-demo-stage {
+      position: relative;
+      width: min(440px, 90vw);
+      aspect-ratio: 4 / 3;
+      border-radius: 22px;
+      overflow: hidden;
+      background: linear-gradient(145deg, #2d2638 0%, #17151f 55%, #231e2c 100%);
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 28px 68px rgba(0, 0, 0, 0.62);
+    }
+
+    .pb-ready-demo-cam {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.22);
+      font: 700 13px/1 'Manrope', sans-serif;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .pb-ready-demo-ui {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 16px 24px;
+      text-align: center;
+      color: #ffffff;
+    }
+
+    .pb-ready-demo-ui .ready-title {
+      margin: 0;
+      font: 700 28px/1.05 'Fraunces', Georgia, serif;
+      color: #ffffff;
+      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.65);
+    }
+
+    .pb-ready-demo-ui .ready-sub {
+      margin: -6px 0 auto;
+      font: 700 13px/1.3 'Manrope', sans-serif;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .pb-demo-tap-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 13px 30px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--pb-ready-accent, #C93D27);
+      color: var(--pb-ready-ink, #ffffff);
+      font: 800 16px/1 'Manrope', sans-serif;
+      cursor: pointer;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.44);
+    }
+
+    .pb-ready-demo-cap {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.78);
+      font: 700 13px/1.3 'Manrope', sans-serif;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .pb-anim-canvas,
       .pb-sample-sheen,
-      .pb-confetti-cv {
+      .pb-confetti-cv,
+      .pb-start-halo,
+      .pb-btn-sheen {
         display: none !important;
       }
 
@@ -25250,6 +25651,10 @@
       .pb-pb-paper,
       .pb-rc-live-badge i,
       .pb-rs-lip i,
+      .pb-rs-inner,
+      .pb-ready-tap-hint,
+      .ready-overlay .ready-title,
+      #readyStartBtn,
       .welcome-overlay.on,
       .pick-overlay.on,
       .ready-overlay.ready-active,
@@ -28465,8 +28870,21 @@
               </div>
             </div>
 
+            <div class="fb-card" id="gbAfterCard">
+              <p class="sub-label">3 · After recording</p>
+              <label class="switch-row" style="margin-top:6px;"><span>Guest watches the video before saving</span><input
+                  type="checkbox" id="gbPreview" checked></label>
+              <label class="switch-row"><span>Guest can retake</span><input type="checkbox" id="gbRetake"
+                  checked></label>
+              <label class="switch-row"><span>Show the QR code at the end</span><input type="checkbox" id="gbQr"
+                  checked></label>
+              <p class="panel-hint" style="margin:4px 0 0;">Turn off both the preview and Retake and the message saves by
+                itself the moment the guest taps Stop. Turn off the QR code and the guest only sees your thank-you
+                message (the video still goes to your gallery).</p>
+            </div>
+
             <div class="fb-card">
-              <p class="sub-label">3 · Screen wording</p>
+              <p class="sub-label">4 · Screen wording</p>
               <div class="fb-row"><span class="lbl">Event name (optional)</span>
                 <input type="text" class="label-input" id="gbEvent" maxlength="50"
                   placeholder="e.g. Anna &amp; Ben&rsquo;s Wedding"
@@ -28793,6 +29211,21 @@
               <input type="checkbox" id="lookUpCueToggle" checked>
             </label>
             <p class="panel-hint" style="margin:4px 0 0;">Flashes bold upward arrows toward the camera lens right after 3-2-1 so guests look straight into the camera before the shutter fires.</p>
+          </div>
+          <div class="fb-card" style="margin:0 0 12px;">
+            <label class="switch-row" style="margin-top:0;">
+              <span>Show animated &ldquo;Are you ready?&rdquo; screen</span>
+              <input type="checkbox" id="readyIntroToggle" checked>
+            </label>
+            <div id="readyIntroStyleRow" style="margin-top:8px;">
+              <div class="chip-row" id="readyIntroStyleChips" role="group" aria-label="Are you ready animation style">
+                <button type="button" class="chip active" data-ready-style="pop">✨ Kinetic Pop</button>
+                <button type="button" class="chip" data-ready-style="curtain">🎭 Curtain</button>
+                <button type="button" class="chip" data-ready-style="minimal">◽ Minimal</button>
+              </div>
+              <button type="button" class="after-welcome-jump" id="readyIntroPreviewBtn" style="margin:8px 0 0;">▶ Preview &ldquo;Are you ready?&rdquo; animation</button>
+            </div>
+            <p class="panel-hint" style="margin:6px 0 0;">After guests tap Welcome (or pick a layout), plays a bold &ldquo;ARE YOU READY?&rdquo; reveal into the live mirror with a pulsing &ldquo;Tap to start&rdquo; button (guests can tap anywhere to begin).</p>
           </div>
           <details class="more" open>
             <summary>Timer &amp; retake options</summary>
@@ -30476,19 +30909,32 @@
           <div class="ready-overlay" id="readyOverlay">
             <div class="ready-head">
               <div class="guest-flow-steps" data-gfs-slot="ready" aria-hidden="true"></div>
-              <p class="ready-title">Get ready!</p>
+              <p class="ready-title" id="readyTitle">Are you ready?</p>
               <p class="ready-layout-pill" id="readyLayoutPill" hidden></p>
               <p class="ready-sub" id="readySub">4 shots · 5,4,3,2,1,Pose</p>
+              <p class="pb-ready-tap-hint" aria-hidden="true">Tap anywhere or press button</p>
             </div>
             <div class="sc-filters ready-filters" id="readyFilters" aria-label="Pick a filter" hidden></div>
             <div class="ready-actions"><button type="button" class="ready-back" id="readyBackBtn" hidden>&larr; Change
                 layout</button><button type="button" class="ready-cancel" id="readyCancelBtn">&#10005;
-                Cancel</button><button class="shutter-btn" id="readyStartBtn"><span class="ring"></span>Start</button>
+                Cancel</button><button class="shutter-btn" id="readyStartBtn"><span class="pb-start-halo"
+                  aria-hidden="true"></span><span class="pb-start-halo h2" aria-hidden="true"></span><span
+                  class="pb-btn-sheen" aria-hidden="true"></span><span class="ring"></span><span
+                  class="pb-start-lbl">Tap to start</span></button>
             </div>
             <p class="ready-cue" id="readyCue" aria-live="polite"><i aria-hidden="true"></i><span><b
                   id="readyCueTxt">Smile to start</b><small>or tap the screen</small></span></p>
             <button type="button" class="ready-cancel ready-hands-cancel" id="readyHandsCancelBtn">&#10005;
               Cancel</button>
+          </div>
+          <div class="pb-ready-splash" id="pbReadySplash" aria-hidden="true" hidden>
+            <div class="pb-rs-curtain-l"></div>
+            <div class="pb-rs-curtain-r"></div>
+            <div class="pb-rs-inner">
+              <span class="pb-rs-kicker">4 SHOTS READY</span>
+              <strong class="pb-rs-title">ARE YOU READY?</strong>
+              <span class="pb-rs-sub">Check your pose · Tap to start</span>
+            </div>
           </div>
           <div class="flash-overlay" id="flashOverlay"></div>
 
@@ -34006,6 +34452,7 @@
                   <button type="button" class="desk-btn" id="pmStDel" style="padding:3px 8px;font-size:11px;color:#b42318;">Remove</button>
                 </div>
               </div>
+              <div style="font-size:11.5px;line-height:1.4;color:#6B666C;margin:4px 0 2px;">Stickers always sit on top of the photos. To put a hat on a head, drag it over a photo spot. It can hang over the edge of the frame.</div>
               <div class="pm-insp-grid">
                 <label class="pm-field"><span>Size: <b id="pmStWVal">16</b>%</span>
                   <input type="range" id="pmStW" min="5" max="85" step="1" value="16">
@@ -34072,15 +34519,15 @@
 
           <div class="desk-pv-actions" id="deskActionRow">
             <button type="button" class="desk-btn" id="deskViewBtn" disabled
-              title="View full framed preview and adjust zoom or position (left/right/up/down) before making the print &amp; QR.">👁️ View &amp; Adjust</button>
+              title="Crop and reframe: zoom in and drag the photo (or use the arrows) so the people are centred, before you make the print &amp; QR.">✂ Crop &amp; Reframe</button>
             <button type="button" class="desk-btn" id="deskEdit" disabled
               title="Optional: adjust brightness, contrast, warmth or colour of the selected photo. The print and the guest's QR photo both use the edited version.">✎
               Edit photo</button>
             <button type="button" class="desk-btn" id="deskOrig" disabled>Print original</button>
             <button type="button" class="desk-btn primary" id="deskMake" disabled>Make print + QR</button>
           </div>
-          <label class="desk-vf-row" for="deskViewFirstChk" title="When on, tapping Make print + QR or Print original opens the View &amp; Adjust preview first so you can zoom or reposition before printing.">
-            <span>👁️ View &amp; adjust framing before Make print + QR</span>
+          <label class="desk-vf-row" for="deskViewFirstChk" title="When on, tapping Make print + QR or Print original opens Crop &amp; Reframe first so you can zoom or reposition before printing. (Auto-frame prints straight away; use Crop &amp; remake on the result to fix a photo afterwards.)">
+            <span>✂ Crop &amp; reframe before Make print + QR</span>
             <input type="checkbox" id="deskViewFirstChk" checked>
           </label>
 
@@ -34115,6 +34562,7 @@
               <button type="button" class="desk-btn primary" id="deskResPrintBtn" style="flex:1;min-width:120px;">🖨️ Print (1)</button>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="desk-btn" id="deskResReframeBtn" style="flex:1 0 100%;" title="Photo off-centre? Crop and reframe it, then make a new print + QR. The print you already made is not recalled.">✂ Crop &amp; remake</button>
               <button type="button" class="desk-btn" id="deskResShowBoothBtn" style="flex:1;" title="Send this result to the main booth screen">📺 Show on Booth</button>
               <button type="button" class="desk-btn" id="deskResDoneBtn">Done</button>
             </div>
@@ -34218,6 +34666,10 @@
       <div class="de-body">
         <div class="de-pv"><canvas id="deskEdCanvas"></canvas></div>
         <div class="de-ctl">
+          <div class="de-crop-row" id="deskEdCropRow">
+            <button type="button" class="desk-btn" id="deskEdCropBtn" title="Zoom in and drag to centre the people. The print and the guest's QR photo both use this crop.">✂ Crop &amp; reframe</button>
+            <span class="de-crop-info" id="deskEdCropInfo">Not cropped</span>
+          </div>
           <div class="de-presets" id="deskEdPresets"></div>
           <div id="deskEdSliders"></div>
           <label class="de-auto-chk" id="deskEdAutoWrap">
@@ -34247,7 +34699,7 @@
   <div class="desk-ov" id="deskViewOverlay" style="z-index:9600" hidden role="dialog" aria-label="View and adjust framing before print">
     <div class="desk-card" style="width:min(960px,100%)">
       <div class="desk-head">
-        <b id="deskViewTitle">👁️ View &amp; Adjust Before Print</b>
+        <b id="deskViewTitle">✂ Crop &amp; Reframe Before Print</b>
         <span class="spin-pill" id="deskViewMeta">Framed</span>
         <span class="sp"></span>
         <button type="button" class="desk-btn" id="deskViewCancel">← Back</button>
@@ -41930,6 +42382,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       let camLabelProbed = false;
       let camInitGen = 0;
       let camInitInFlight = false;
+      var camInitStartedAt = 0;
 
       // Native Android Camera2 facing info (front / back / external), used when Huawei / HarmonyOS
       // WebView strips navigator.mediaDevices.enumerateDevices() labels to empty strings ("Camera 1", "Camera 2").
@@ -42308,9 +42761,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // Android app: release built-in camera immediately when backgrounded or exiting (before HarmonyOS / Android
       // forcefully evicts or locks Camera2 HAL), and recover cleanly on foreground resume.
-      function releaseBuiltInCameraNow() {
+      var androidAppPaused = false;
+      var androidPauseHoldUntil = 0;
+      var androidLifecycleEpoch = 0;
+      var androidLastResumeAt = 0;
+      var androidResumeCamTimer = null;
+      var androidResumeFrameTimer = null;
+      var androidResumeFreezeRecoveries = 0;
+      function releaseBuiltInCameraNow(epoch) {
+        if (typeof epoch === 'number' && epoch > 0 && epoch < androidLifecycleEpoch) return;
         if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
         if (muteTimer) { clearTimeout(muteTimer); muteTimer = null; }
+        if (androidResumeCamTimer) { clearTimeout(androidResumeCamTimer); androidResumeCamTimer = null; }
+        if (androidResumeFrameTimer) { clearTimeout(androidResumeFrameTimer); androidResumeFrameTimer = null; }
+        // Cancel any in-flight built-in/webcam open so it cannot stay wedged in camInitInFlight across pause/resume.
+        if (camInitInFlight && currentDeviceId !== USB_CAM_ID && (!cameraSelect || cameraSelect.value !== USB_CAM_ID)) {
+          camInitGen++;
+          camInitInFlight = false;
+          camSleeping = true;
+        }
         if (currentStream && currentStream !== usbCam.stream) {
           const oldStream = currentStream;
           currentStream = null;
@@ -42321,57 +42790,187 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { if (typeof scpVideo !== 'undefined' && scpVideo) { stopVideoFrames(scpVideo); scpVideo.pause(); scpVideo.srcObject = null; } } catch (e) { }
           try { if (typeof webcamReleaseRingPool === 'function') webcamReleaseRingPool(); } catch (e) { }
           try { if (recDot) recDot.style.display = 'none'; } catch (e) { }
+        } else {
+          // Clear any lingering detached video srcObject on non-USB cameras so scpRefresh never holds onto an ended stream.
+          try { if (video && video.srcObject && video.srcObject !== usbCam.stream) { stopVideoFrames(video); video.pause(); video.srcObject = null; } } catch (e) { }
+          try { if (typeof scpVideo !== 'undefined' && scpVideo && scpVideo.srcObject && scpVideo.srcObject !== usbCam.stream) { stopVideoFrames(scpVideo); scpVideo.pause(); scpVideo.srcObject = null; } } catch (e) { }
+        }
+      }
+      function pbAppLifecycle(stateName, epoch) {
+        if (typeof epoch === 'number' && epoch > 0) {
+          if (epoch < androidLifecycleEpoch) return;
+          androidLifecycleEpoch = epoch;
+        }
+        if (stateName === 'pause') {
+          androidAppPaused = true;
+          releaseBuiltInCameraNow(epoch);
+        } else if (stateName === 'resume') {
+          const wasPaused = androidAppPaused;
+          androidAppPaused = false;
+          androidPauseHoldUntil = 0;
+          androidLastResumeAt = Date.now();
+          if (wasPaused || (typeof epoch === 'number' && epoch > 0)) androidResumeFreezeRecoveries = 0;
+          try { if (typeof spinArmOpen !== 'undefined' && spinArmOpen && IS_ANDROID_APP) spinArmOpen = false; } catch (e) { }
+          try { if (typeof usbTouchAt === 'number') usbTouchAt = Date.now(); } catch (e) { }
+          try { if (typeof usbWantAt === 'number') usbWantAt = Date.now(); } catch (e) { }
+          scheduleAndroidCameraResume(0, true);
+        } else if (stateName === 'focus') {
+          androidAppPaused = false;
+          androidPauseHoldUntil = 0;
+          const trkF = (currentStream && currentStream !== usbCam.stream && currentStream.getVideoTracks) ? currentStream.getVideoTracks()[0] : null;
+          const avF = (typeof activeCamVideo === 'function' ? activeCamVideo() : video) || video;
+          const needsWake = !streamActive
+            || (currentStream && currentStream !== usbCam.stream && (!trkF || trkF.readyState !== 'live' || trkF.muted))
+            || (avF && avF.offsetParent !== null && !avF.videoWidth);
+          if (needsWake) {
+            try { if (typeof usbTouchAt === 'number') usbTouchAt = Date.now(); } catch (e) { }
+            try { if (typeof usbWantAt === 'number') usbWantAt = Date.now(); } catch (e) { }
+            scheduleAndroidCameraResume(0, true);
+          }
         }
       }
       if (!DESK_STANDALONE && typeof window !== 'undefined') {
         window.__pbReleaseCameraNow = releaseBuiltInCameraNow;
-        window.addEventListener('pagehide', releaseBuiltInCameraNow);
-        window.addEventListener('beforeunload', releaseBuiltInCameraNow);
+        window.__pbAppLifecycle = pbAppLifecycle;
+        window.addEventListener('pagehide', () => releaseBuiltInCameraNow());
+        window.addEventListener('beforeunload', () => releaseBuiltInCameraNow());
       }
-      let androidResumeCamTimer = null;
-      function scheduleAndroidCameraResume(retry) {
-        if (!IS_ANDROID_APP || DESK_STANDALONE || document.hidden) return;
-        if (androidResumeCamTimer) clearTimeout(androidResumeCamTimer);
+      function verifyAndroidResumeFrames() {
+        if (androidResumeFrameTimer) { clearTimeout(androidResumeFrameTimer); androidResumeFrameTimer = null; }
+        if (!IS_ANDROID_APP || DESK_STANDALONE || document.hidden || androidAppPaused) return;
+        if (!streamActive || !currentStream || currentStream === usbCam.stream || currentDeviceId === USB_CAM_ID) return;
+        const av = (typeof activeCamVideo === 'function' ? activeCamVideo() : video) || video;
+        if (!av || av.offsetParent === null) return;
+        const startStream = currentStream;
+        const startCount = rvfcCount;
+        const hasRvfc = typeof av.requestVideoFrameCallback === 'function';
+        if (hasRvfc && !av._pbRvfcId && !av.paused) {
+          try { listenVideoFrames(av); } catch (e) { }
+        }
+        androidResumeFrameTimer = setTimeout(() => {
+          androidResumeFrameTimer = null;
+          if (document.hidden || androidAppPaused || camInitInFlight || camWaking || reconnectTimer) return;
+          if (!streamActive || currentStream !== startStream || currentDeviceId === USB_CAM_ID) return;
+          const curAv = (typeof activeCamVideo === 'function' ? activeCamVideo() : video) || video;
+          if (!curAv || curAv.offsetParent === null) return;
+          if (curAv.paused) {
+            try { var pr = curAv.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
+          }
+          const t = startStream.getVideoTracks ? startStream.getVideoTracks()[0] : null;
+          const noFrames = hasRvfc && !curAv.paused && rvfcCount === startCount;
+          const dead = !t || t.readyState !== 'live' || t.muted || !curAv.videoWidth || (typeof curAv.readyState === 'number' && curAv.readyState < 2) || noFrames;
+          if (dead && androidResumeFreezeRecoveries < 2) {
+            androidResumeFreezeRecoveries++;
+            try { usbLog('android-resume-frozen-recover', { deviceId: currentDeviceId || '', videoWidth: curAv.videoWidth || 0, rvfc: rvfcCount - startCount, tries: androidResumeFreezeRecoveries }); } catch (e) { }
+            releaseBuiltInCameraNow();
+            scheduleAndroidCameraResume(1, true);
+          }
+        }, 2000);
+      }
+      function scheduleAndroidCameraResume(retry, fromNative) {
+        if (!IS_ANDROID_APP || DESK_STANDALONE) return;
+        const attempt = retry === true ? 1 : (typeof retry === 'number' && retry > 0 ? retry : 0);
+        if (androidAppPaused) return;
+        if (document.hidden && !fromNative) return;
+        if (attempt === 0) {
+          androidLastResumeAt = Date.now();
+          try { if (typeof usbTouchAt === 'number') usbTouchAt = Date.now(); } catch (e) { }
+          try { if (typeof usbWantAt === 'number') usbWantAt = Date.now(); } catch (e) { }
+          // Keep the earlier wakeup if an initial resume timer is already armed (e.g. __pbAppLifecycle('resume') followed by pb-app-resume).
+          if (androidResumeCamTimer) return;
+        } else if (androidResumeCamTimer) {
+          clearTimeout(androidResumeCamTimer);
+          androidResumeCamTimer = null;
+        }
+        const delayMs = attempt === 0 ? 450 : attempt === 1 ? 1100 : attempt === 2 ? 1800 : 2500;
         androidResumeCamTimer = setTimeout(async () => {
           androidResumeCamTimer = null;
-          if (document.hidden || camWaking || camInitInFlight || reconnectTimer) return;
+          if (androidAppPaused) return;
+          if (document.hidden) {
+            // Huawei WebView can lag flipping document.hidden to false after MainActivity.onResume(); retry cleanly.
+            if (fromNative && attempt < 4) scheduleAndroidCameraResume(attempt + 1, true);
+            return;
+          }
+          if (reconnectTimer) return;
+          // Unwedge a hung initCamera if it was interrupted across pause/resume (>18 s).
+          if (camInitInFlight && typeof camInitStartedAt === 'number' && camInitStartedAt > 0 && (Date.now() - camInitStartedAt) > 18000) {
+            camInitGen++;
+            camInitInFlight = false;
+            usbPowerBusy = false;
+            camWaking = null;
+          }
+          if (camWaking || camInitInFlight) {
+            if (attempt < 4) scheduleAndroidCameraResume(attempt + 1, fromNative);
+            return;
+          }
+          if (cameraSelect && cameraSelect.value === USB_CAM_ID) return;
+          if (typeof state !== 'undefined' && state === 'result') return;
           if (currentStream && currentStream !== usbCam.stream && currentStream.getVideoTracks) {
             const t = currentStream.getVideoTracks()[0];
-            if (t && t.readyState === 'ended') {
+            if (!t || t.readyState !== 'live' || t.muted) {
+              const dead = currentStream;
               currentStream = null;
               streamActive = false;
               camSleeping = true;
+              try { dead.getTracks().forEach(tr => { try { tr.stop(); } catch (e) { } }); } catch (e) { }
+              try { if (video && video.srcObject === dead) { stopVideoFrames(video); video.pause(); video.srcObject = null; } } catch (e) { }
+              try { if (typeof scpVideo !== 'undefined' && scpVideo && scpVideo.srcObject === dead) { stopVideoFrames(scpVideo); scpVideo.pause(); scpVideo.srcObject = null; } } catch (e) { }
             }
           }
-          if (streamActive) return;
-          if (cameraSelect && cameraSelect.value === USB_CAM_ID) return;
-          if (typeof state !== 'undefined' && state === 'result') return;
-          if (!cameraSelect || !cameraSelect.value) {
-            camLabelProbed = false;
-            try { await enumerateCameras(); } catch (e) { }
-            if (document.hidden || streamActive || camInitInFlight) return;
+          if (streamActive) {
+            try { if (typeof scpRefresh === 'function') scpRefresh(); } catch (e) { }
+            const avLive = (typeof activeCamVideo === 'function' ? activeCamVideo() : video) || video;
+            if (avLive && avLive.paused) {
+              try { var pLive = avLive.play(); if (pLive && pLive.catch) pLive.catch(function () { }); } catch (e) { }
+            }
+            verifyAndroidResumeFrames();
+            return;
           }
+          if (!cameraSelect || !cameraSelect.value || attempt >= 1) {
+            if (!cameraSelect || !cameraSelect.value) camLabelProbed = false;
+            try { await enumerateCameras({ noProbe: !!(cameraSelect && cameraSelect.value) }); } catch (e) { }
+            if (document.hidden || androidAppPaused || streamActive || camInitInFlight) return;
+          }
+          // Refresh idle timers so returning after being minimized for a while does not immediately re-sleep.
+          try { if (typeof usbTouchAt === 'number') usbTouchAt = Date.now(); } catch (e) { }
+          try { if (typeof usbWantAt === 'number') usbWantAt = Date.now(); } catch (e) { }
           let ok = false;
           if (camSleeping) {
             try { ok = !!(await camLiveWake()); } catch (e) { }
           } else {
             try { ok = !!(await initCamera((cameraSelect && cameraSelect.value) || null)); } catch (e) { }
           }
-          if (!ok && !retry && !document.hidden && !streamActive && !camInitInFlight && !reconnectTimer) {
-            scheduleAndroidCameraResume(true);
+          if (ok && streamActive) {
+            try { if (typeof scpRefresh === 'function') scpRefresh(); } catch (e) { }
+            verifyAndroidResumeFrames();
+            return;
           }
-        }, retry ? 1500 : 450);
+          if (!ok && attempt < 4 && !document.hidden && !androidAppPaused && !streamActive && !camInitInFlight && !reconnectTimer) {
+            if (attempt === 0) scheduleAndroidCameraResume(true, fromNative);
+            else scheduleAndroidCameraResume(attempt + 1, fromNative);
+          }
+        }, delayMs);
       }
       if (!DESK_STANDALONE && IS_ANDROID_APP && typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('visibilitychange', () => {
           if (document.hidden) {
             if (androidResumeCamTimer) { clearTimeout(androidResumeCamTimer); androidResumeCamTimer = null; }
+            if (androidResumeFrameTimer) { clearTimeout(androidResumeFrameTimer); androidResumeFrameTimer = null; }
             if (currentStream && currentStream !== usbCam.stream && currentDeviceId !== USB_CAM_ID && currentDeviceId !== UVC_ID) {
               try { releaseBuiltInCameraNow(); } catch (e) { }
             }
           } else {
-            scheduleAndroidCameraResume();
+            androidAppPaused = false;
+            androidPauseHoldUntil = 0;
+            androidResumeFreezeRecoveries = 0;
+            scheduleAndroidCameraResume(0, false);
           }
+        });
+        window.addEventListener('focus', () => {
+          if (!document.hidden && !androidAppPaused) scheduleAndroidCameraResume(0, false);
+        });
+        window.addEventListener('pageshow', () => {
+          if (!document.hidden && !androidAppPaused) scheduleAndroidCameraResume(0, false);
         });
       }
       // Android app: when runtime CAMERA permission is granted (in the startup dialog or after returning from Settings),
@@ -42433,17 +43032,40 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         };
         try { v._pbRvfcId = v.requestVideoFrameCallback(cb); } catch (e) { }
       }
-      let wcFrames = -1, wcAt = Date.now();
+      let wcFrames = -1, wcAt = Date.now(), wcZeroSince = 0;
       setInterval(function () {
         try { if (typeof webcamFpsTick === 'function') webcamFpsTick(); } catch (e) { }
         try {
           const av = (typeof activeCamVideo === 'function' ? activeCamVideo() : video) || video;
-          if (nativeCam.active || !streamActive || !currentStream || currentDeviceId === USB_CAM_ID || document.hidden || reconnectTimer || !av || state === 'result' || av.style.display === 'none' || av.offsetParent === null) { wcAt = Date.now(); wcFrames = -1; return; }
+          if (nativeCam.active || !streamActive || !currentStream || currentDeviceId === USB_CAM_ID || document.hidden || androidAppPaused || reconnectTimer || !av || state === 'result' || av.style.display === 'none' || av.offsetParent === null) { wcAt = Date.now(); wcFrames = -1; wcZeroSince = 0; return; }
+          const trkNowW = currentStream.getVideoTracks ? currentStream.getVideoTracks()[0] : null;
+          if ((!trkNowW || trkNowW.readyState !== 'live') && !camSleeping && !camInitInFlight && !camWaking) {
+            wcAt = Date.now(); wcFrames = -1; wcZeroSince = 0;
+            if (IS_ANDROID_APP) { releaseBuiltInCameraNow(); scheduleAndroidCameraResume(0, false); }
+            else { cameraLost(); }
+            return;
+          }
           if (av.paused && !camSleeping) {
             try { var pr = av.play(); if (pr && pr.catch) pr.catch(function () { }); } catch (e) { }
             wcAt = Date.now(); wcFrames = -1; return;
           }
-          if (av.paused || !av.videoWidth) { wcAt = Date.now(); wcFrames = -1; return; }
+          if (!av.videoWidth || (typeof av.readyState === 'number' && av.readyState < 2)) {
+            if (av.srcObject !== currentStream) {
+              try { av.srcObject = currentStream; var prRe = av.play(); if (prRe && prRe.catch) prRe.catch(function () { }); } catch (e) { }
+            }
+            if (!camSleeping && !camInitInFlight && !camWaking) {
+              if (!wcZeroSince) wcZeroSince = Date.now();
+              else if (Date.now() - wcZeroSince >= 3500) {
+                wcZeroSince = 0; wcAt = Date.now(); wcFrames = -1;
+                try { usbLog('cam-zero-dim-recover', { deviceId: currentDeviceId || '', android: !!IS_ANDROID_APP }); } catch (e) { }
+                if (IS_ANDROID_APP) { releaseBuiltInCameraNow(); scheduleAndroidCameraResume(0, false); }
+                else { cameraLost(); }
+              }
+            }
+            return;
+          }
+          wcZeroSince = 0;
+          if (av.paused) { wcAt = Date.now(); wcFrames = -1; return; }
           const curOpt = cameraSelect.options[cameraSelect.selectedIndex];
           const curLabel = (curOpt ? curOpt.textContent : '').toLowerCase();
           const trk = currentStream.getVideoTracks()[0];
@@ -42736,7 +43358,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (stop(e)) throw e;
           }
         }
-        const fallbackTries = (loose || gumTimedOut) ? [true] : [baseSize, true];
+        const selFacingRaw = selOpt && selOpt.dataset ? selOpt.dataset.facing : '';
+        const selFacing = selFacingRaw === 'front' ? 'user' : selFacingRaw === 'back' ? 'environment' : '';
+        const facingFallbacks = (deviceId && selFacing)
+          ? (loose
+            ? [{ facingMode: { exact: selFacing } }, { facingMode: { ideal: selFacing } }]
+            : [Object.assign({ facingMode: { exact: selFacing } }, baseSize), { facingMode: { exact: selFacing } }, { facingMode: { ideal: selFacing } }])
+          : [];
+        const fallbackTries = facingFallbacks.concat((loose || gumTimedOut) ? [true] : [baseSize, true]);
         for (const v of fallbackTries) {
           try { return await gum(v, gumTimedOut ? (isAndroidNow ? 5000 : 6000) : 0); }
           catch (e) {
@@ -43820,7 +44449,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function camReadyWaiting() { return readyOverlay.classList.contains('ready-active') && !readyOverlay.classList.contains('hands') && !readyOverlay.classList.contains('edit-preview'); }
       const ANDROID_BUILTIN_IDLE_MS = 5 * 60 * 1000;   // built-in Android camera: stay steady during active event use, rest cleanly after 5 min true idle to prevent multi-hour overheating
       function isAndroidBuiltInSteady() {
-        if (!IS_ANDROID_APP || (typeof document !== 'undefined' && document.hidden)) return false;
+        if (!IS_ANDROID_APP || (typeof androidAppPaused !== 'undefined' && androidAppPaused) || (typeof androidPauseHoldUntil === 'number' && Date.now() < androidPauseHoldUntil) || (typeof document !== 'undefined' && document.hidden)) return false;
         if (!currentDeviceId || currentDeviceId === USB_CAM_ID || currentDeviceId === UVC_ID) return false;
         if (typeof TABLET_CAM_ID !== 'undefined' && currentDeviceId === TABLET_CAM_ID) return false;
         if (!isBuiltInCamera()) return false;
@@ -43847,6 +44476,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function camWantLiveCore() {
         if (DESK_STANDALONE) return false;
+        if (IS_ANDROID_APP && ((typeof androidAppPaused !== 'undefined' && androidAppPaused) || (typeof androidPauseHoldUntil === 'number' && Date.now() < androidPauseHoldUntil))) return false;
         if ((typeof spinArmOpen !== 'undefined' && spinArmOpen) || (typeof lanQrOpen !== 'undefined' && lanQrOpen)) return false;
         if (!usbSaveOn()) return true;
         // iPad app, built-in camera: never let go of it between guests. Letting go and opening it again is what made the
@@ -44134,10 +44764,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (cdRow) cdRow.style.display = (currentDeviceId === USB_CAM_ID && !LANREMOTE) ? 'flex' : 'none';
           }
           if (usbPowerBusy || camInitInFlight) return;
+          if (IS_ANDROID_APP && (androidAppPaused || Date.now() < androidPauseHoldUntil)) return;
           const want = camWantLive();
           if (want) {
             usbWantAt = Date.now();
             usbCam.shotsDone = false;
+            if (IS_ANDROID_APP && androidResumeCamTimer && currentDeviceId !== USB_CAM_ID) return;
             if (camSleeping || camSleepPromise || (!streamActive && !reconnectTimer)) await camLiveWake();
             return;
           }
@@ -44531,6 +45163,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       async function initCamera(deviceId, initOpts) {
         const myGen = ++camInitGen;
         camInitInFlight = true;
+        if (typeof camInitStartedAt !== 'undefined') camInitStartedAt = Date.now();
         try {
           if (deviceId === USB_CAM_ID) {
             if (nativeCam.active) {
@@ -44633,21 +45266,45 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               try { video.pause(); } catch (e) { }
               video.srcObject = null;
             }
+            if (pv.srcObject && pv.srcObject !== st) {
+              try { pv.pause(); pv.srcObject = null; } catch (e) { }
+            }
             pv.srcObject = st;
-            try { await pv.play(); } catch (e) { }
+            try {
+              const playRes = pv.play();
+              if (playRes && typeof playRes.then === 'function') {
+                await camSysTimeout(playRes.catch(() => { }), IS_ANDROID_APP ? 2500 : 3000, null);
+              }
+            } catch (e) { }
+            if (camInitGen !== myGen || currentStream !== st) return pv;
             listenVideoFrames(pv);
             await waitForVideoFrame(pv, IS_ANDROID_APP ? 5000 : 3000);
             return pv;
           };
           try {
+            const androidBgNow = () => IS_ANDROID_APP && ((typeof androidAppPaused !== 'undefined' && androidAppPaused) || (typeof document !== 'undefined' && document.hidden));
+            if (androidBgNow()) {
+              streamActive = false;
+              camSleeping = true;
+              return false;
+            }
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no mediaDevices');
             let stream = await openCameraStream(deviceId);
-            if (camInitGen !== myGen) {
+            if (camInitGen !== myGen || androidBgNow()) {
               try { stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+              if (camInitGen === myGen && androidBgNow()) { streamActive = false; camSleeping = true; }
               return false;
             }
             let playVid = await attachStreamToVideo(stream);
             if (camInitGen !== myGen || currentStream !== stream) return false;   // another camera was picked meanwhile
+            if (androidBgNow()) {
+              currentStream = null;
+              streamActive = false;
+              camSleeping = true;
+              try { stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+              try { playVid.pause(); playVid.srcObject = null; } catch (e) { }
+              return false;
+            }
 
             // Self-healing retry for Huawei / HarmonyOS / Android Camera2 HALs: if the camera opened
             // (getUserMedia resolved) yet didn't deliver a frame under 1280x720@30fps constraints, cleanly release
@@ -44670,10 +45327,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 try { stream.getTracks().forEach(t => t.stop()); } catch (e) { }
                 try { playVid.pause(); playVid.srcObject = null; } catch (e) { }
                 await wait(IS_ANDROID_APP ? 650 : 350);
-                if (camInitGen !== myGen) return false;
+                if (camInitGen !== myGen || androidBgNow()) {
+                  if (camInitGen === myGen && androidBgNow()) camSleeping = true;
+                  return false;
+                }
                 stream = await openCameraStream(deviceId, plan);
-                if (camInitGen !== myGen) {
+                if (camInitGen !== myGen || androidBgNow()) {
                   try { stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+                  if (camInitGen === myGen && androidBgNow()) { streamActive = false; camSleeping = true; }
                   return false;
                 }
                 playVid = await attachStreamToVideo(stream);
@@ -44745,7 +45406,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             recDot.style.display = 'flex';
             camSleeping = false;
             try { if (typeof scpRefresh === 'function') scpRefresh(); } catch (e) { }
-            try { if (typeof webcamOnStreamReady === 'function') await webcamOnStreamReady(stream); } catch (e) { }
+            try { if (typeof webcamOnStreamReady === 'function') await camSysTimeout(Promise.resolve(webcamOnStreamReady(stream)).catch(() => { }), 3000, null); } catch (e) { }
             if (!camWantLive() && !camWaking) { try { camLiveSleep(); } catch (e) { } }
             return true;
           } catch (err) {
@@ -47574,6 +48235,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         sess.cancelled = true;
         try { if (typeof voiceStop === 'function') voiceStop(); } catch (e) { }
         try { if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue(); } catch (e) { }
+        try { if (typeof pbClearReadySplash === 'function') pbClearReadySplash(); } catch (e) { }
         document.body.classList.remove('stage-pause');
         if (sess.pauseEnd) sess.pauseEnd();
         if (sess.readyEnd) sess.readyEnd();
@@ -49109,7 +49771,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Smile / wave to start: the Get ready screen waits for the same gesture (or a tap) instead of a Start button.
       function readyHandsMode() { return fx.hands === 'smile' && !hf.failed ? 'smile' : fx.hands === 'wave' ? 'wave' : ''; }
       readyOverlay.addEventListener('click', function (e) {
-        if (!readyOverlay.classList.contains('ready-active') || !readyOverlay.classList.contains('hands')) return;
+        if (!readyOverlay.classList.contains('ready-active')) return;
+        if (document.body.classList.contains('layout-editing') || readyOverlay.classList.contains('edit-preview')) return;
+        if (e.target && e.target.closest('#readyStartBtn, #readyBackBtn, #readyCancelBtn, #readyHandsCancelBtn, #readyFilters, .leb-handle')) return;
         e.stopPropagation();
         readyStartBtn.click();
       });
@@ -49129,23 +49793,32 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           setGettingReady(true);
           if (typeof updateGuestFlowSteps === 'function') updateGuestFlowSteps('ready');
           guestRender();
-          const cleanup = (res) => {
+          try { if (typeof pbPlayReadySplash === 'function') pbPlayReadySplash(); } catch (e) { }
+          const cleanup = (res, skipClear) => {
             readyOverlay.classList.remove('ready-active');
+            if (!skipClear) { try { if (typeof pbClearReadySplash === 'function') pbClearReadySplash(); } catch (e) { } }
             if (backBtn) { backBtn.hidden = true; backBtn.removeEventListener('click', onBack); }
             setGettingReady(false);
             readyStartBtn.removeEventListener('click', onClick);
             if (sess) sess.readyEnd = null;
             resolve(res);
           };
-          const onClick = () => cleanup(null);
+          const onClick = () => {
+            const cancelled = !!(sess && sess.cancelled);
+            cleanup(null, !cancelled);
+            if (!cancelled && typeof pbPlayReadyGo === 'function') {
+              try { pbPlayReadyGo(); } catch (e) { }
+            }
+          };
+          const onCancel = () => cleanup(null, false);
           const onBack = (e) => {
             if (e) { e.preventDefault(); e.stopPropagation(); }
             if (sess) sess.readyBack = true;
-            cleanup('__back__');
+            cleanup('__back__', false);
           };
           readyStartBtn.addEventListener('click', onClick);
           if (backBtn && canBack) backBtn.addEventListener('click', onBack);
-          if (sess) sess.readyEnd = onClick;     // Cancel closes it too
+          if (sess) sess.readyEnd = onCancel;     // Cancel closes it too
         });
       }
 
@@ -59340,7 +60013,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // look: the starting look for video messages ('none' = natural, 'booth' = same as the photos, or one of GB_LOOK_KEYS);
       // pick: guests may choose a look themselves before recording.
       var GB_LOOK_KEYS = ['none', 'booth', 'beauty', 'glow', 'golden', 'pastel', 'rose', 'mint', 'cinema', 'neon', 'camcorder', 'noir', 'film', 'bw', 'warm', 'cool'];
-      var gbPrefs = { questions: [], length: 30, event: '', title: '', thanks: '', look: 'none', pick: true, mirror: true };
+      // preview: the guest watches the recording before saving; retake: the guest may record again; qr: the QR code on the thank-you screen
+      // (all three on by default; with preview AND retake off the message saves by itself when the guest taps Stop).
+      var gbPrefs = { questions: [], length: 30, event: '', title: '', thanks: '', look: 'none', pick: true, mirror: true, preview: true, retake: true, qr: true };
       function cleanGbPrefs(p) {
         p = p && typeof p === 'object' ? p : {};
         var txt = function (v, n) { return typeof v === 'string' ? v.replace(/[<>]/g, '').trim().slice(0, n) : ''; };
@@ -59348,7 +60023,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var len = Math.floor(Number(p.length) || 30);
         return {
           questions: qs, length: GB_LENGTHS.indexOf(len) >= 0 ? len : 30, event: txt(p.event, 50), title: txt(p.title, 50), thanks: txt(p.thanks, 60),
-          look: GB_LOOK_KEYS.indexOf(p.look) >= 0 ? p.look : 'none', pick: p.pick !== false, mirror: p.mirror !== false
+          look: GB_LOOK_KEYS.indexOf(p.look) >= 0 ? p.look : 'none', pick: p.pick !== false, mirror: p.mirror !== false,
+          preview: p.preview !== false, retake: p.retake !== false, qr: p.qr !== false
         };
       }
       function gbCardRefresh() {
@@ -59377,6 +60053,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         var pk = document.getElementById('gbLookPick'); if (pk && pk.checked !== gbPrefs.pick) pk.checked = gbPrefs.pick;
         var mk = document.getElementById('gbMirror'); if (mk && mk.checked !== gbPrefs.mirror) mk.checked = gbPrefs.mirror;
+        [['gbPreview', 'preview'], ['gbRetake', 'retake'], ['gbQr', 'qr']].forEach(function (k) {
+          var el = document.getElementById(k[0]); if (el && el.checked !== gbPrefs[k[1]]) el.checked = gbPrefs[k[1]];
+        });
         var gws = document.getElementById('gbWelcomeShortcutToggle'); if (gws && gws.checked !== !!welcomeVgBtn) gws.checked = !!welcomeVgBtn;
         try { if (typeof syncWelcomeShortcutsUI === 'function') syncWelcomeShortcutsUI(); } catch (e) { }
         // Looks need canvas filters (Chrome / Android / Edge); without them the options are not shown.
@@ -62763,6 +63442,28 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '.pb-print-beat.is-receipt .pb-pb-paper::before{display:none;}' +
         '@keyframes pbMiniEject{0%{transform:translateY(-14px);opacity:0;}20%{opacity:1;}80%{transform:translateY(3px);opacity:1;}100%{transform:translateY(6px);opacity:0;}}' +
         '.pb-pb-txt{display:flex;flex-direction:column;gap:2px;text-align:left;}.pb-pb-title{font:700 20px/1.1 Fraunces,Georgia,serif;color:#fff;}.pb-pb-sub{font:700 13px/1.3 Manrope,sans-serif;color:rgba(255,255,255,.78);}' +
+        '.gready{cursor:pointer;}.gready:not(.pb-ready-minimal) .gready-title{text-transform:uppercase;letter-spacing:.03em;animation:pbReadyTitlePulse 2.4s ease-in-out infinite;}' +
+        '.gready .gready-btn{position:relative;overflow:visible;background:var(--pb-ready-accent,var(--red));color:var(--pb-ready-ink,#fff);}' +
+        '.gready:not(.pb-ready-minimal) .gready-btn{animation:pbReadyBtnPulse 1.85s ease-in-out infinite;}' +
+        '.gready:not(.pb-ready-minimal) .gready-btn::before,.gready:not(.pb-ready-minimal) .gready-btn::after{content:"";position:absolute;inset:-4px;border-radius:999px;border:2.5px solid var(--pb-ready-accent,#fff);pointer-events:none;opacity:0;animation:pbStartHalo 2.1s cubic-bezier(.16,1,.3,1) infinite;}' +
+        '.gready:not(.pb-ready-minimal) .gready-btn::after{animation-delay:1.05s;}' +
+        '.pb-ready-splash{position:absolute;inset:0;z-index:22;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden;opacity:0;background:radial-gradient(circle at 50% 42%,rgba(28,22,34,.86),rgba(12,11,16,.96));transition:opacity .32s ease;}' +
+        '.pb-ready-splash.hide{display:none !important;}.pb-ready-splash.on{opacity:1;}.pb-ready-splash.is-curtain{background:transparent;}.pb-ready-splash.is-go{background:radial-gradient(circle at 50% 50%,rgba(18,16,22,.56),rgba(10,10,14,.34));}' +
+        '.pb-rs-curtain-l,.pb-rs-curtain-r{display:none;position:absolute;top:0;bottom:0;width:51%;background:linear-gradient(180deg,#1b1822 0%,#100e14 100%);transition:transform .38s cubic-bezier(.76,0,.24,1);}' +
+        '.pb-rs-curtain-l{left:0;border-right:2px solid var(--pb-ready-accent,#C93D27);transform:translate3d(0,0,0);}' +
+        '.pb-rs-curtain-r{right:0;border-left:2px solid var(--pb-ready-accent,#C93D27);transform:translate3d(0,0,0);}' +
+        '.pb-ready-splash.is-curtain .pb-rs-curtain-l,.pb-ready-splash.is-curtain .pb-rs-curtain-r{display:block;}' +
+        '.pb-ready-splash.is-curtain.leaving{opacity:1;}.pb-ready-splash.is-curtain.leaving .pb-rs-curtain-l{transform:translate3d(-105%,0,0);}.pb-ready-splash.is-curtain.leaving .pb-rs-curtain-r{transform:translate3d(105%,0,0);}' +
+        '.pb-rs-inner{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:1.2vh;padding:2vh 3vw;text-align:center;color:#fff;transform:scale(.74) translate3d(0,16px,0);opacity:0;transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .28s ease;}' +
+        '.pb-ready-splash.on .pb-rs-inner{opacity:1;transform:scale(1) translate3d(0,0,0);animation:pbReadySplashIn .42s cubic-bezier(.16,1,.3,1) forwards;}' +
+        '.pb-ready-splash.leaving{opacity:0;}.pb-ready-splash.leaving .pb-rs-inner{animation:none;opacity:0;transform:scale(1.16) translate3d(0,-10px,0);}' +
+        '.pb-rs-kicker{display:inline-block;padding:6px 16px;border-radius:999px;background:var(--pb-ready-accent,#C93D27);color:var(--pb-ready-ink,#fff);font:800 clamp(12px,1.4vmin,16px)/1 Manrope,sans-serif;letter-spacing:.16em;text-transform:uppercase;}' +
+        '.pb-rs-title{display:block;font:800 clamp(38px,7.6vmin,88px)/.98 Fraunces,Georgia,serif;letter-spacing:-.02em;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.55);}' +
+        '.pb-rs-sub{display:block;font:700 clamp(14px,1.9vmin,22px)/1.3 Manrope,sans-serif;color:rgba(255,255,255,.86);}' +
+        '@keyframes pbReadySplashIn{0%{opacity:0;transform:scale(.68) translate3d(0,18px,0);}68%{opacity:1;transform:scale(1.04) translate3d(0,-2px,0);}100%{opacity:1;transform:scale(1) translate3d(0,0,0);}}' +
+        '@keyframes pbReadyTitlePulse{0%,100%{transform:scale(1);opacity:.94;}50%{transform:scale(1.045);opacity:1;}}' +
+        '@keyframes pbReadyBtnPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.055);}}' +
+        '@keyframes pbStartHalo{0%{opacity:.82;transform:scale(1);}100%{opacity:0;transform:scale(1.36,1.62);}}' +
         '</style></head><body class="ps">' +
         '<button class="fs" id="fs" type="button">⛶ Click for full screen</button>' +
         '<div class="pk hide" id="pk"><p class="pkt">Choose your layout</p><p class="pksb">Tap a design to start your session</p><div class="pkg" id="pkg"></div><button type="button" class="pk-back hide" id="pkBack">&larr; Back</button></div>' +
@@ -62773,7 +63474,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '<div><p class="ev" id="ev"></p><p class="dt" id="dt"></p><div class="pwr hide" id="pwr"></div></div>' +
         '</div>' +
         '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo"><div class="pb-print-sheen" id="gPrintSheen" aria-hidden="true"></div><div class="pb-receipt-slot" id="gReceiptSlot" aria-hidden="true"><div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div></div>' +
-        '<div class="gready hide" id="gReady"><p class="gready-title">Get ready!</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Start</button></div>' +
+        '<div class="gready hide" id="gReady"><p class="gready-title">Are you ready?</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Tap to start</button></div>' +
+        '<div class="pb-ready-splash hide" id="gReadySplash" aria-hidden="true"><div class="pb-rs-curtain-l"></div><div class="pb-rs-curtain-r"></div><div class="pb-rs-inner"><span class="pb-rs-kicker">4 SHOTS READY</span><strong class="pb-rs-title">ARE YOU READY?</strong><span class="pb-rs-sub">Check your pose · Tap to start</span></div></div>' +
         '<div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>' +
         '<div class="g-lookup" id="gLookUp" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="ch1"><path d="M12 34L32 14L52 34" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 34L32 14L52 34" stroke="#FFFFFF" stroke-width="7"/></g><g class="ch2"><path d="M12 52L32 32L52 52" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 52L32 32L52 52" stroke="#FFFFFF" stroke-width="7"/></g></svg><span>Look Up!</span></div>' +
         '<div class="flash" id="flash"></div>' +
@@ -62800,7 +63502,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           glogo: $g('glogo'), lgImg: $g('lgImg'), clogo: $g('clogo'), pwr: $g('pwr'), brandSig: '',
           galleryPill: $g('galleryPill'), galleryCard: $g('guestGallery'), galleryQr: $g('guestGalleryQr'), galleryLink: $g('guestGalleryLink'),
           lk: $g('lk'), lkPill: $g('lkPill'), lkRow: $g('lkRow'), lkSig: '',
-          lookUp: $g('gLookUp'), receiptSlot: $g('gReceiptSlot'), printSheen: $g('gPrintSheen'), printBeat: $g('gPrintBeat')
+          lookUp: $g('gLookUp'), receiptSlot: $g('gReceiptSlot'), printSheen: $g('gPrintSheen'), printBeat: $g('gPrintBeat'),
+          readySplash: $g('gReadySplash')
         };
         if (G.gPrint) G.gPrint.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -62942,6 +63645,38 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (G.lookUp) {
               G.lookUp.classList.remove('on');
               if (a) { void G.lookUp.offsetWidth; G.lookUp.classList.add('on'); }
+            }
+          } else if (what === 'readysplash') {
+            if (G.readySplash) {
+              var gsp = G.readySplash;
+              if (a === 'hide') {
+                gsp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+                gsp.classList.add('hide');
+              } else if (a === 'leave') {
+                gsp.classList.add('leaving');
+              } else {
+                var gk = gsp.querySelector('.pb-rs-kicker');
+                var gt = gsp.querySelector('.pb-rs-title');
+                var gs = gsp.querySelector('.pb-rs-sub');
+                var gAccR = c || (typeof welcomeBtnColor === 'string' && welcomeBtnColor) || '#C93D27';
+                var gInkR = (typeof lumOf === 'function' && lumOf(gAccR) > 0.62) ? '#1C1A1E' : '#FFFFFF';
+                gsp.style.setProperty('--pb-ready-accent', gAccR);
+                gsp.style.setProperty('--pb-ready-ink', gInkR);
+                if (a === 'go') {
+                  if (gk) gk.textContent = b || '1ST PHOTO';
+                  if (gt) gt.textContent = "LET'S GO!";
+                  if (gs) gs.textContent = 'Strike a pose!';
+                } else {
+                  if (gk) gk.textContent = b || 'READY';
+                  if (gt) gt.textContent = 'ARE YOU READY?';
+                  if (gs) gs.textContent = 'Check your pose · Tap to start';
+                }
+                gsp.classList.remove('hide', 'on', 'leaving', 'is-curtain', 'is-go');
+                if (a === 'curtain') gsp.classList.add('is-curtain');
+                if (a === 'go') gsp.classList.add('is-go');
+                void gsp.offsetWidth;
+                gsp.classList.add('on');
+              }
             }
           } else if (what === 'reveal') {
             if (typeof pbApplyRevealToTarget === 'function') {
@@ -63270,8 +64005,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const showGReady = psMode && ready && !pickOpen;
             G.gReady.classList.toggle('hide', !showGReady);
             if (showGReady) {
+              const gAccBtn = welcomeBtnColor || '#C93D27';
+              G.gReady.style.setProperty('--pb-ready-accent', gAccBtn);
+              G.gReady.style.setProperty('--pb-ready-ink', (typeof lumOf === 'function' && lumOf(gAccBtn) > 0.62) ? '#1C1A1E' : '#FFFFFF');
+              G.gReady.classList.toggle('pb-ready-minimal', typeof readyIntroStyle === 'string' && readyIntroStyle === 'minimal');
               if (G.gReadySub) G.gReadySub.textContent = readySub ? readySub.textContent : '';
-              if (G.gReadyBtn) G.gReadyBtn.textContent = readyOverlay.classList.contains('hands') ? (fx.hands === 'smile' ? 'Smile to start' : 'Wave to start') : 'Start';
+              if (G.gReadyBtn) G.gReadyBtn.textContent = readyOverlay.classList.contains('hands') ? (fx.hands === 'smile' ? 'Smile to start' : 'Wave to start') : 'Tap to start';
             }
           }
           if (welcome && welcomeGeo && !psMode) {
@@ -65779,6 +66518,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof pbClearResultAnimations === 'function') pbClearResultAnimations();
           if (typeof pbHidePrintBeat === 'function') pbHidePrintBeat();
           if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue();
+          if (typeof pbClearReadySplash === 'function') pbClearReadySplash();
         } catch (e) { }
         if (typeof window.pbDiag === 'function' && prevState !== 'idle') {
           window.pbDiag('STEP', 'resetForNextGuest (from=' + prevState + ', keepCam=' + !!keepCamAwake + ')', { from: prevState, keepCam: !!keepCamAwake }, false);
@@ -66948,9 +67688,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var EXTRA_IDS = ['camFab', 'printFab', 'pstatFab', 'backupFab', 'galleryFab', 'wifiFab', 'scaleFab', 'deskFab', 'spinFab', 'reqFab', 'studioFab', 'vgFab', 'roveBridgeFab', 'spinArmFab', 'printStationFab'];
       var extrasFab = document.getElementById('extrasFab'), extrasPop = document.getElementById('extrasPop');
       function closeExtras() { extrasPop.hidden = true; extrasFab.setAttribute('aria-expanded', 'false'); }
+      function openAndroidBridgeActivity(launchFn) {
+        try {
+          if (IS_ANDROID_APP) {
+            androidPauseHoldUntil = Date.now() + 1500;
+            if (typeof releaseBuiltInCameraNow === 'function') releaseBuiltInCameraNow();
+          }
+        } catch (e) { }
+        try { launchFn(); } catch (e) { androidPauseHoldUntil = 0; }
+      }
       function guestBridgeOpener() {
         try {
-          if (window.__PBLocal && typeof window.__PBLocal.openGuestBridge === 'function') return function () { window.__PBLocal.openGuestBridge(); };
+          if (window.__PBLocal && typeof window.__PBLocal.openGuestBridge === 'function') return function () { openAndroidBridgeActivity(function () { window.__PBLocal.openGuestBridge(); }); };
           var mh = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.pbGuestBridge;
           if (mh) return function () { window.webkit.messageHandlers.pbGuestBridge.postMessage({}); };
         } catch (e) { }
@@ -69406,6 +70155,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             : (printedN > 0 ? ('\uD83D\uDDA8\uFE0F Print again (' + deskCopies + ')') : ('\uD83D\uDDA8\uFE0F Print (' + deskCopies + ')'));
         }
         if (sBtn) sBtn.hidden = !deskLastCtx;
+        var rfBtn = document.getElementById('deskResReframeBtn');
+        if (rfBtn) { rfBtn.hidden = !deskLastCtx; rfBtn.disabled = isBusy; }
       }
       async function deskPrintCtx(ctx, isAuto, copiesOverride) {
         if (!ctx) return false;
@@ -70013,6 +70764,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
         if (deskEdAutoDefault) deskEdAutoDefault.addEventListener('change', function () { deskEdSync(); });
       })();
+      // Shows whether the photo being edited already has a crop (the crop itself is set in Crop & Reframe).
+      function deskEdCropInfoSync() {
+        var row = document.getElementById('deskEdCropRow'), info = document.getElementById('deskEdCropInfo');
+        if (!row || !info) return;
+        var c = (deskEd.it && deskEd.it.crop) ? deskCleanCrop(deskEd.it.crop) : null;
+        row.classList.toggle('is-on', !!c);
+        info.textContent = c ? ('Cropped · ' + c.zoom.toFixed(2) + '× zoom') : 'Not cropped';
+      }
       async function deskEdOpen() {
         var id = deskSel[deskSel.length - 1], it = deskQueue.find(function (x) { return x.id === id; });
         if (!it) return;
@@ -70035,7 +70794,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           aa.hidden = cnt <= 1;
           aa.textContent = 'Apply to all (' + cnt + ')';
         }
-        deskEdOv.hidden = false; deskEdSync(); deskEdPaint();
+        deskEdOv.hidden = false; deskEdSync(); deskEdPaint(); deskEdCropInfoSync();
       }
       function deskEdClose() {
         deskEdOv.hidden = true;
@@ -70074,6 +70833,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
       }
       document.getElementById('deskEdit').addEventListener('click', deskEdOpen);
+      var deskEdCropBtn = document.getElementById('deskEdCropBtn');
+      if (deskEdCropBtn) deskEdCropBtn.addEventListener('click', function () {
+        var it = deskEd.it; if (!it) return;
+        var tplForIt = (deskOrientMode && it.orient) ? deskTplForOrient(it.orient) : deskTplKey();
+        deskViewOpen(deskPreviewMode === 'original', { picks: [it], tpl: tplForIt, noMake: true });
+      });
       document.getElementById('deskEdCancel').addEventListener('click', deskEdClose);
       document.getElementById('deskEdApply').addEventListener('click', function () { deskEdApply(false); });
       var deskEdApplyAutoBtn = document.getElementById('deskEdApplyAuto');
@@ -70184,11 +70949,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // ---- Studio Header, Preview Mode Tabs, Hover Peek & Result Actions ----
       deskFab.addEventListener('click', openDesk);
       var roveBridgeFab = document.getElementById('roveBridgeFab');
-      if (roveBridgeFab) roveBridgeFab.addEventListener('click', function () { if (window.__PBLocal && typeof window.__PBLocal.openRoveBridge === 'function') window.__PBLocal.openRoveBridge(); });
+      if (roveBridgeFab) roveBridgeFab.addEventListener('click', function () { if (window.__PBLocal && typeof window.__PBLocal.openRoveBridge === 'function') openAndroidBridgeActivity(function () { window.__PBLocal.openRoveBridge(); }); });
       var deskOpenBridgeBtn = document.getElementById('deskOpenBridgeBtn');
-      if (deskOpenBridgeBtn) deskOpenBridgeBtn.addEventListener('click', function () { if (window.__PBLocal && typeof window.__PBLocal.openRoveBridge === 'function') window.__PBLocal.openRoveBridge(); });
+      if (deskOpenBridgeBtn) deskOpenBridgeBtn.addEventListener('click', function () { if (window.__PBLocal && typeof window.__PBLocal.openRoveBridge === 'function') openAndroidBridgeActivity(function () { window.__PBLocal.openRoveBridge(); }); });
       var androidOpenBridgeBtn = document.getElementById('androidOpenBridgeBtn');
-      if (androidOpenBridgeBtn) androidOpenBridgeBtn.addEventListener('click', function () { if (window.__PBLocal && typeof window.__PBLocal.openRoveBridge === 'function') window.__PBLocal.openRoveBridge(); });
+      if (androidOpenBridgeBtn) androidOpenBridgeBtn.addEventListener('click', function () { if (window.__PBLocal && typeof window.__PBLocal.openRoveBridge === 'function') openAndroidBridgeActivity(function () { window.__PBLocal.openRoveBridge(); }); });
       var spinArmOpen = false;
       function openIosSpinArm() {
         if (!(window.__PBLocal && typeof window.__PBLocal.openSpinArm === 'function')) return;
@@ -70431,11 +71196,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(outCv);
         }
       }
-      function deskViewOpen(original) {
-        var picks = deskSel.map(function (id) { return deskQueue.find(function (x) { return x.id === id; }); }).filter(Boolean);
+      // opts.picks: crop these photos instead of the selected ones; opts.tpl: frame to show them in;
+      // opts.noMake: opened from Edit photo, so the button just keeps the crop (it does not make a print).
+      function deskViewOpen(original, opts) {
+        opts = opts || {};
+        var picks = (Array.isArray(opts.picks) && opts.picks.length)
+          ? opts.picks.filter(Boolean)
+          : deskSel.map(function (id) { return deskQueue.find(function (x) { return x.id === id; }); }).filter(Boolean);
         if (!picks.length || deskExecBusy) return;
         deskViewSt.original = original === true;
-        deskViewSt.tpl = deskViewSt.original ? 'solo' : deskTplKey();
+        deskViewSt.noMake = opts.noMake === true;
+        deskViewSt.tpl = deskViewSt.original ? 'solo' : ((opts.tpl && deskTplValid(opts.tpl)) ? opts.tpl : deskTplKey());
         deskViewSt.picks = picks;
         deskViewSt.activePickIdx = 0;
         deskViewSt.slotBoxes = {};
@@ -70443,9 +71214,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var ttl = document.getElementById('deskViewTitle');
         var meta = document.getElementById('deskViewMeta');
         var cfm = document.getElementById('deskViewConfirm');
-        if (ttl) ttl.textContent = deskViewSt.original ? '👁️ View & Adjust Original Print' : '👁️ View & Adjust Before Print';
+        if (ttl) ttl.textContent = deskViewSt.noMake ? '✂ Crop & Reframe this photo' : (deskViewSt.original ? '✂ Crop & Reframe Original Print' : '✂ Crop & Reframe Before Print');
         if (meta) meta.textContent = deskViewSt.original ? 'Original (Full-bleed)' : deskTplShortName(deskViewSt.tpl);
-        if (cfm) cfm.textContent = deskViewSt.original ? '✓ Confirm — Print original' : '✓ Confirm — Make print + QR';
+        if (cfm) cfm.textContent = deskViewSt.noMake ? '✓ Done — keep this crop' : (deskViewSt.original ? '✓ Confirm — Print original' : '✓ Confirm — Make print + QR');
         deskViewFirstSyncUi();
         deskViewSyncControls();
         if (deskViewOv) deskViewOv.hidden = false;
@@ -70455,6 +71226,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (deskViewSt.raf) { cancelAnimationFrame(deskViewSt.raf); deskViewSt.raf = 0; }
         deskViewSt.drag = null; deskViewSt.pinch = null; deskViewSt.ptrs = {};
         if (deskViewOv) deskViewOv.hidden = true;
+        try { deskEdCropInfoSync(); } catch (e) { }
       }
       (function bindDeskViewControls() {
         var c1 = document.getElementById('deskViewFirstChk');
@@ -70469,6 +71241,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (cancel1) cancel1.addEventListener('click', deskViewClose);
         if (cancel2) cancel2.addEventListener('click', deskViewClose);
         if (confirmBtn) confirmBtn.addEventListener('click', function () {
+          if (deskViewSt.noMake) {
+            deskViewClose();
+            deskRender();
+            showToast('Crop saved for this photo.', 2200);
+            return;
+          }
           var isOrig = deskViewSt.original;
           var tplUse = deskViewSt.tpl;
           deskViewClose();
@@ -72390,6 +73168,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       });
       var resShowBtn = document.getElementById('deskResShowBoothBtn');
       if (resShowBtn) resShowBtn.addEventListener('click', function () { if (deskLastCtx) deskPushResultToBooth(deskLastCtx); });
+      // Auto-frame (and anyone in a hurry) prints straight away: this reopens the finished print's photos in Crop & Reframe,
+      // and Confirm there makes a new print + QR from the corrected framing.
+      var resReframeBtn = document.getElementById('deskResReframeBtn');
+      if (resReframeBtn) resReframeBtn.addEventListener('click', function () {
+        var ctx = deskLastCtx;
+        if (!ctx || deskExecBusy) return;
+        var items = (ctx.itemIds || []).map(function (id) { return deskQueue.find(function (x) { return x.id === id; }); }).filter(Boolean);
+        if (!items.length) { showToast('That photo is no longer in the list, so it can’t be recropped. Add it to the list again, then tap Crop & Reframe.', 5000); return; }
+        deskSel = items.map(function (x) { return x.id; }); deskSelAt = Date.now();
+        deskPreviewMode = ctx.isOriginal ? 'original' : 'framed'; deskHoverMode = '';
+        deskRender();
+        deskViewOpen(!!ctx.isOriginal, { tpl: ctx.isOriginal ? 'solo' : ctx.tpl });
+      });
       var resDoneBtn = document.getElementById('deskResDoneBtn');
       if (resDoneBtn) resDoneBtn.addEventListener('click', function () { if (deskLast) deskLast.live = false; deskRenderResultCard(); deskRemoteMark(); deskSchedulePreview(); });
 
@@ -76054,8 +76845,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function vgUi() {
         var st = vg.state, main = vgEl('vgMain'), second = vgEl('vgSecond');
-        vgEl('vgQr').hidden = st !== 'done';
-        second.hidden = !(st === 'review' || st === 'failed' || st === 'dslr-fallback');
+        vgEl('vgQr').hidden = st !== 'done' || !vgEl('vgQr').firstChild;      // no white box when there is no QR code to show
+        // Retake (and "Record again" after a failed save) goes when Setup turns Retake off; "Use Live View instead" is not a retake.
+        second.hidden = !(((st === 'review' || st === 'failed') && gbPrefs.retake !== false) || st === 'dslr-fallback');
         main.disabled = st === 'counting' || st === 'saving' || st === 'processing';
         vgQUi();
         try { vgLooksUi(); vgLookApply(); vgBadgeUpdate(); } catch (e) { }
@@ -76506,9 +77298,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (blob.size > vgMaxBytes()) { vg.state = 'idle'; vgText('That message is too big', 'Please record a shorter one.'); vgUi(); await vgLive(); return; }
         vg.blob = blob; vg.url = URL.createObjectURL(blob); vg.state = 'review';
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
-        vgVideo.srcObject = null; vgVideo.style.transform = ''; vgVideo.src = vg.url; vgVideo.muted = false; vgVideo.controls = true; vgVideo.loop = true;
-        try { await vgVideo.play(); } catch (e) { }
-        vgText(vg.cut ? 'Stopped early (' + vg.cutSecs + ' s)' : 'Happy with it?', vg.cut ? 'The recording stopped by itself. Save it as it is, or tap Retake.' : 'Watch your message, then save it or record it again.'); vgUi();
+        var gbSee = gbPrefs.preview !== false, gbAgain = gbPrefs.retake !== false;      // Setup > Extras > Video guestbook > After recording
+        if (gbSee) {
+          vgVideo.srcObject = null; vgVideo.style.transform = ''; vgVideo.src = vg.url; vgVideo.muted = false; vgVideo.controls = true; vgVideo.loop = true;
+          try { await vgVideo.play(); } catch (e) { }
+        } else {
+          // No playback: the screen stays plain behind the words (nothing to watch, so no sound either).
+          try { vgVideo.pause(); } catch (e) { }
+          vgVideo.srcObject = null; vgVideo.removeAttribute('src'); vgVideo.controls = false; vgVideo.muted = true; vgVideo.loop = false; vgVideo.style.transform = '';
+        }
+        // Nothing to watch and nothing to redo: there is nothing left for the guest to decide, so the message is saved straight away.
+        if (!gbSee && !gbAgain) return vgSave();
+        vgText(vg.cut ? 'Stopped early (' + vg.cutSecs + ' s)' : (gbSee ? 'Happy with it?' : 'Message recorded'),
+          vg.cut ? 'The recording stopped by itself. Save it as it is' + (gbAgain ? ', or tap Retake.' : '.')
+            : gbSee ? (gbAgain ? 'Watch your message, then save it or record it again.' : 'Watch your message, then save it.')
+              : 'Save it, or record it again.');
+        vgUi();
       }
       async function vgSave() {
         if (!vg.blob) return;
@@ -76518,8 +77323,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var res = await quickUpload(vg.blob, filePrefix() + nextSessionNumber() + '_guestbook' + deviceTag() + ext);
           vg.state = 'done';
           var box = vgEl('vgQr'); box.innerHTML = '';
-          if (res.url) { var im = document.createElement('img'); im.src = qrImageUrl(res.url); im.alt = 'QR code for your message'; box.appendChild(im); }
-          vgText(gbPrefs.thanks || 'Thank you!', res.url ? (res.queued ? 'Saved. Scan to see it once the internet is back.' : 'Scan to watch and keep your message.') : 'Your message is saved.');
+          var showQr = !!res.url && gbPrefs.qr !== false;          // Setup can switch the QR code off (the video is still saved and in the gallery)
+          if (showQr) { var im = document.createElement('img'); im.src = qrImageUrl(res.url); im.alt = 'QR code for your message'; box.appendChild(im); }
+          vgText(gbPrefs.thanks || 'Thank you!', showQr ? (res.queued ? 'Saved. Scan to see it once the internet is back.' : 'Scan to watch and keep your message.') : 'Your message is saved.');
           vgVideo.pause(); vgUi();
         } catch (e) {
           console.error('Video guestbook save failed:', e);
@@ -76545,6 +77351,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return vgRecord({ forceLive: true });
         }
         if (vg.state !== 'review' && vg.state !== 'failed') return;
+        if (gbPrefs.retake === false) return;          // Setup > After recording: retake is off
         vgClearBlob(); vg.dslrLiveFallback = false; vg.state = 'idle'; vgText(vgIdleTitle(), vgIdleSub()); await vgLive(); vgUi();
       }
       // ---- Camera care for the guestbook screen ----
@@ -76878,6 +77685,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       if (vgEl('gbDslrMic')) vgEl('gbDslrMic').addEventListener('change', function () { try { localStorage.setItem(VG_DSLR_MIC_KEY, this.checked ? '1' : '0'); } catch (e) { } });
       vgEl('gbLookPick').addEventListener('change', function () { gbPrefs.pick = this.checked; gbChanged(); });
       vgEl('gbMirror').addEventListener('change', function () { gbPrefs.mirror = this.checked; gbChanged(); });
+      [['gbPreview', 'preview'], ['gbRetake', 'retake'], ['gbQr', 'qr']].forEach(function (k) {
+        vgEl(k[0]).addEventListener('change', function () { gbPrefs[k[1]] = this.checked; gbChanged(); });
+      });
       if (vgEl('gbWelcomeShortcutToggle')) vgEl('gbWelcomeShortcutToggle').addEventListener('change', function () {
         welcomeVgBtn = this.checked;
         if (typeof setWelcomeShortcutsUI === 'function') setWelcomeShortcutsUI({ vg: welcomeVgBtn });
@@ -89068,10 +89878,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               if (typeof cashSend === 'function') { try { cashSend('session_cancel'); } catch (e) { } }
               return;
             }
-            // After picking a design or layout there's always a "Get ready" screen (summary,
-            // filters, Start) — the countdown never starts straight from the picker.
+            // After picking a design or layout — or whenever the animated "Are you ready?" intro is enabled —
+            // show the Ready mirror & animated "Tap to start" beat before the countdown begins.
             var canBackToPick = didPickTop || keys.length > 1;
-            var sessRes = await startSession(canBackToPick ? false : skipReady, { canBack: canBackToPick });
+            var wantReady = canBackToPick || (typeof readyIntroOn !== 'undefined' && readyIntroOn && boothType === 'photo');
+            var sessRes = await startSession(wantReady ? false : skipReady, { canBack: canBackToPick });
             if (sessRes === '__back__' && canBackToPick) continue;
             break;
           }
@@ -93827,6 +94638,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           welcomeFloatSample: typeof welcomeFloatSample === 'boolean' ? welcomeFloatSample : true,
           welcomeCornerSample: typeof welcomeCornerSample === 'boolean' ? welcomeCornerSample : false,
           lookUpCueOn: typeof lookUpCueOn === 'boolean' ? lookUpCueOn : true,
+          readyIntroOn: typeof readyIntroOn === 'boolean' ? readyIntroOn : true,
+          readyIntroStyle: typeof readyIntroStyle === 'string' ? readyIntroStyle : 'pop',
           resultAnimStyle: typeof resultAnimStyle === 'string' ? resultAnimStyle : 'auto',
           printThankYouOn: typeof printThankYouOn === 'boolean' ? printThankYouOn : true,
           welcomeCustomOn: welcomeCustomOn,
@@ -94185,6 +94998,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof s.lookUpCueOn === 'boolean') {
             if (typeof setLookUpCueUI === 'function') setLookUpCueUI(s.lookUpCueOn);
             else lookUpCueOn = s.lookUpCueOn;
+          }
+          if (typeof s.readyIntroOn === 'boolean') {
+            if (typeof setReadyIntroUI === 'function') setReadyIntroUI(s.readyIntroOn);
+            else readyIntroOn = s.readyIntroOn;
+          }
+          if (typeof s.readyIntroStyle === 'string') {
+            if (typeof setReadyIntroStyleUI === 'function') setReadyIntroStyleUI(s.readyIntroStyle);
+            else readyIntroStyle = s.readyIntroStyle;
           }
           if (typeof s.resultAnimStyle === 'string') {
             if (typeof setResultAnimStyleUI === 'function') setResultAnimStyleUI(s.resultAnimStyle);
@@ -98499,8 +99320,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         syncCloudNow(false);
       });
       window.addEventListener('pb-app-resume', function () {
-        if (typeof scheduleAndroidCameraResume === 'function') {
-          try { scheduleAndroidCameraResume(); } catch (e) { }
+        if (typeof pbAppLifecycle === 'function') {
+          try { pbAppLifecycle('resume'); } catch (e) { }
+        } else if (typeof scheduleAndroidCameraResume === 'function') {
+          try { scheduleAndroidCameraResume(0, true); } catch (e) { }
         }
         if (typeof cashLinkEnabled !== 'undefined' && cashLinkEnabled && typeof cashLink !== 'undefined' && cashLink && cashLink.mode === 'ble' && typeof cashConnected === 'function' && !cashConnected() && typeof cashStart === 'function') {
           try { cashStart(false); } catch (e) { }
@@ -107092,6 +107915,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var show = curStep === 4 && !tabSetup.classList.contains('hidden') && !window.__pbStationPaused;
         var useNative = nativeCam.active && !nativeCamBypassed();
         var stream = (!useNative && show) ? (currentStream || video.srcObject || scpVideo.srcObject) : null;
+        if (stream && stream !== usbCam.stream && stream.getVideoTracks) {
+          var stTrk = stream.getVideoTracks()[0];
+          if (!stTrk || stTrk.readyState === 'ended') stream = null;
+        }
         if ((IS_IOS_APP || IS_ANDROID_APP) && show && stream && currentDeviceId !== USB_CAM_ID) {
           if (video.srcObject === stream) { try { video.pause(); } catch (e) { } video.srcObject = null; }
         }

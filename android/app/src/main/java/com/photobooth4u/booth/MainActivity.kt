@@ -761,6 +761,8 @@ class MainActivity : AppCompatActivity() {
 
     @Volatile private var activityVisible = false
     private var pendingPauseTask: Runnable? = null
+    private var pendingResumeEvent: Runnable? = null
+    private var lifecycleEpoch: Long = 0L
 
     private fun pauseWebViewIfHidden() {
         pendingPauseTask?.let { checkinHandler.removeCallbacks(it) }
@@ -770,10 +772,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun dispatchAppResumeEvent(epoch: Long, delayMs: Long = 450L) {
+        pendingResumeEvent?.let { checkinHandler.removeCallbacks(it) }
+        val task = Runnable {
+            pendingResumeEvent = null
+            if (activityVisible && epoch == lifecycleEpoch && ::webView.isInitialized && !webViewDestroyed) {
+                try {
+                    webView.evaluateJavascript(
+                        "try{window.__pbAppLifecycle&&window.__pbAppLifecycle('resume',$epoch);window.dispatchEvent(new Event('pb-app-resume'));}catch(e){}",
+                        null
+                    )
+                } catch (_: Throwable) { }
+            }
+        }
+        pendingResumeEvent = task
+        checkinHandler.postDelayed(task, delayMs)
+    }
+
     private fun releaseWebCameraNow(onDone: (() -> Unit)? = null) {
+        val epoch = lifecycleEpoch
         if (::webView.isInitialized && !webViewDestroyed) {
             try {
-                webView.evaluateJavascript("try{window.__pbReleaseCameraNow&&window.__pbReleaseCameraNow();}catch(e){}") {
+                webView.evaluateJavascript("try{window.__pbAppLifecycle&&window.__pbAppLifecycle('pause',$epoch);window.__pbReleaseCameraNow&&window.__pbReleaseCameraNow($epoch);}catch(e){}") {
                     onDone?.invoke()
                 }
                 return
@@ -788,6 +808,8 @@ class MainActivity : AppCompatActivity() {
         offlineLoaded = false
         pendingPauseTask?.let { checkinHandler.removeCallbacks(it) }
         pendingPauseTask = null
+        pendingResumeEvent?.let { checkinHandler.removeCallbacks(it) }
+        pendingResumeEvent = null
         try {
             webView.evaluateJavascript("try{window.__pbReleaseCameraNow&&window.__pbReleaseCameraNow();}catch(e){}", null)
         } catch (_: Throwable) { }
@@ -825,12 +847,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        val epoch = ++lifecycleEpoch
         activityVisible = true
         pendingPauseTask?.let { checkinHandler.removeCallbacks(it) }
         pendingPauseTask = null
+        pendingResumeEvent?.let { checkinHandler.removeCallbacks(it) }
+        pendingResumeEvent = null
         hideSystemBars()
         if (::webView.isInitialized && !webViewDestroyed) {
             try { webView.onResume() } catch (_: Throwable) { }
+            try {
+                webView.evaluateJavascript("try{window.__pbAppLifecycle&&window.__pbAppLifecycle('resume',$epoch);}catch(e){}", null)
+            } catch (_: Throwable) { }
         }
         updater.onResume()      // back from "Install unknown apps": carry on with the update
         // Back from the Gallery: photos the operator deleted there go from the app too (so the QR gallery matches and the app stays small).
@@ -850,10 +878,10 @@ class MainActivity : AppCompatActivity() {
                 notifyCameraPermissionReady()
             }
         }
-        // Always notify the booth page on resume (even when offline) so built-in camera
-        // and ESP32 Cash Acceptor recover cleanly after backgrounding.
-        if (::webView.isInitialized && !webViewDestroyed && offlineLoaded) {
-            dispatchNetSyncEvent("pb-app-resume", 450L)
+        // Always notify the booth page on resume (both offline and online live-URL mode, isolated from network callbacks)
+        // so built-in camera and ESP32 Cash Acceptor recover cleanly after exiting Bridge or returning from background.
+        if (::webView.isInitialized && !webViewDestroyed) {
+            dispatchAppResumeEvent(epoch, 450L)
         }
     }
 
@@ -861,6 +889,9 @@ class MainActivity : AppCompatActivity() {
         super.onStop()
         if (!isChangingConfigurations) {
             activityVisible = false
+            lifecycleEpoch++
+            pendingResumeEvent?.let { checkinHandler.removeCallbacks(it) }
+            pendingResumeEvent = null
             pendingPauseTask?.let { checkinHandler.removeCallbacks(it) }
             val fallback = Runnable { pauseWebViewIfHidden() }
             pendingPauseTask = fallback
@@ -874,6 +905,12 @@ class MainActivity : AppCompatActivity() {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
             hideSystemBars()
+            if (activityVisible && ::webView.isInitialized && !webViewDestroyed) {
+                val epoch = lifecycleEpoch
+                try {
+                    webView.evaluateJavascript("try{window.__pbAppLifecycle&&window.__pbAppLifecycle('focus',$epoch);}catch(e){}", null)
+                } catch (_: Throwable) { }
+            }
         }
     }
 

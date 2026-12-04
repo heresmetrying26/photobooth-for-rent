@@ -746,13 +746,17 @@ test('Android exit/reopen camera teardown, QR kiosk safety, auto-return timer, a
   assert(mainKt.includes('webView.destroy()'), 'destroyWebViewSafely destroys WebView in onDestroy');
   assert(mainKt.includes('override fun onStop()') && mainKt.includes('releaseWebCameraNow { pauseWebViewIfHidden() }'), 'MainActivity waits for JS camera release before pausing WebView onStop');
   assert(mainKt.includes('PrintHelperService.stop(this)') && mainKt.includes('finishAndRemoveTask()'), 'Exit button stops PrintHelperService and removes task cleanly');
-  assert(mainKt.includes('dispatchNetSyncEvent("pb-app-resume", 450L)'), 'onResume dispatches pb-app-resume unconditionally (including offline kiosks)');
+  assert(mainKt.includes('dispatchAppResumeEvent(epoch, 450L)'), 'onResume dispatches dedicated pb-app-resume event unconditionally (both offline and online)');
+  assert(mainKt.includes('private var pendingResumeEvent: Runnable? = null') && mainKt.includes('private var lifecycleEpoch: Long = 0L'), 'MainActivity isolates resume dispatch from network callbacks with monotonic lifecycleEpoch');
+  assert(mainKt.includes("window.__pbAppLifecycle&&window.__pbAppLifecycle('pause',") && mainKt.includes("window.__pbAppLifecycle&&window.__pbAppLifecycle('resume',"), 'MainActivity forwards pause/resume lifecycle epochs to JS');
   assert(mainKt.includes('val isLocalShare = curUrl.startsWith("http://127.0.0.1:")'), 'Back button on local share page returns cleanly to booth');
   assert(shareKt.includes('← Back to booth'), 'LocalShareServer renders Back to booth button on own-tablet /o/ page');
 
   // Booth JS camera timeout + teardown + cold-start recovery + Android backdrop-filter disable
   assert(page.includes('window.__pbReleaseCameraNow = releaseBuiltInCameraNow'), 'booth exposes __pbReleaseCameraNow');
-  assert(page.includes('function scheduleAndroidCameraResume(') && page.includes('scheduleAndroidCameraResume(true)'), 'booth defines scheduleAndroidCameraResume with automatic retry');
+  assert(page.includes('window.__pbAppLifecycle = pbAppLifecycle'), 'booth exposes __pbAppLifecycle');
+  assert(page.includes('function openAndroidBridgeActivity('), 'booth releases built-in camera cleanly before launching Android Bridge activities');
+  assert(page.includes('function scheduleAndroidCameraResume(') && page.includes('scheduleAndroidCameraResume(true, fromNative)'), 'booth defines scheduleAndroidCameraResume with automatic retry');
   assert(page.includes('Camera did not respond in time') && page.includes('err._pbTimeout = true;') && page.includes('if (e && e._pbTimeout) { gumTimedOut = true; break; }'), 'openCameraStream caps hung getUserMedia timeouts instead of retrying 13 times');
   assert(page.includes('html.pb-android *') && page.includes('backdrop-filter: none !important;'), 'Android disables expensive backdrop-filter blur over live camera');
 
@@ -764,6 +768,238 @@ test('Android exit/reopen camera teardown, QR kiosk safety, auto-return timer, a
   assert(page.includes('if (targetCanvas === previewCanvas && !BOX_PROBE) shotSlotBoxes = {};'), 'composeCanvas clears stale shotSlotBoxes');
   assert(page.includes('recordShotSlotBox(shot._shotIndex, ctx, -drawW / 2, -drawH / 2, drawW, drawH)'), 'drawFrameInto records shotSlotBoxes for masked frames');
   assert(page.includes('cv === previewCanvas && !cv._fastPreview'), 'previewCanvas uses fast 1x redraw during interactive framing');
+});
+
+await testAsync('Huawei Bridge exit & long background minimize: Back camera (Camera 1) auto-recovers without switching to Camera 2/DSLR', async () => {
+  let wakeCalls = 0;
+  let reopenTarget = null;
+  let reopenCount = 0;
+  let scpRefreshes = 0;
+  const h = makeHarness({
+    curStep: 4,
+    inSetup: true,
+    scpVisible: true,
+    devices: [
+      { kind: 'videoinput', deviceId: 'huawei_back_1', label: '' },
+      { kind: 'videoinput', deviceId: 'huawei_front_2', label: '' },
+    ],
+    onGum: (c) => {
+      reopenCount++;
+      reopenTarget = (c && c.video && c.video.deviceId && (c.video.deviceId.exact || c.video.deviceId.ideal))
+        || (c && c.video && c.video.facingMode && (c.video.facingMode.exact || c.video.facingMode.ideal)) || 'auto';
+      const trk = {
+        readyState: 'live',
+        muted: false,
+        stop() { this.readyState = 'ended'; },
+        addEventListener() { },
+        getSettings: () => ({ deviceId: 'huawei_back_1', facingMode: 'environment', width: 1280, height: 720 }),
+      };
+      setTimeout(() => { h.scpVideo.videoWidth = 1280; h.scpVideo.videoHeight = 720; h.scpVideo.readyState = 4; h.scpVideo.emit('loadeddata'); }, 5);
+      return { getVideoTracks: () => [trk], getTracks: () => [trk] };
+    },
+  });
+  h.DESK_STANDALONE = false;
+  h.state = 'idle';
+  h.rvfcCount = 0;
+  h.usbPowerBusy = false;
+  h.usbTouchAt = Date.now() - 8 * 60 * 1000; // simulate minimized for 8 minutes
+  h.usbWantAt = h.usbTouchAt;
+  h.androidAppPaused = false;
+  h.androidPauseHoldUntil = 0;
+  h.androidLifecycleEpoch = 0;
+  h.androidLastResumeAt = 0;
+  h.androidResumeCamTimer = null;
+  h.androidResumeFrameTimer = null;
+  h.androidResumeFreezeRecoveries = 0;
+  h.camInitStartedAt = 0;
+  h.stopVideoFrames = () => { };
+  h.activeCamVideo = () => h.scpVideo;
+  h.scpRefresh = () => { scpRefreshes++; };
+  h.camLiveWake = async () => {
+    wakeCalls++;
+    h.camSleeping = false;
+    return await h.initCamera(h.cameraSelect.value || h.currentDeviceId || null);
+  };
+  vm.runInContext([
+    'releaseBuiltInCameraNow',
+    'pbAppLifecycle',
+    'verifyAndroidResumeFrames',
+    'scheduleAndroidCameraResume',
+    'openAndroidBridgeActivity',
+    'isAndroidBuiltInSteady',
+  ].map(pageFunction).join('\n'), h);
+
+  h.camLabelProbed = true;
+  await h.enumerateCameras({ noProbe: true });
+  h.cameraSelect.value = 'huawei_back_1';
+  assert.equal(await h.initCamera('huawei_back_1'), true, 'initial Back camera (Camera 1) opens on Tab 3 Camera');
+  assert.equal(h.streamActive, true);
+  assert.equal(h.scpVideo.srcObject, h.currentStream);
+
+  // 1) Operator taps "Launch Bridge" -> releases built-in camera cleanly before Activity swap
+  let bridgeLaunched = false;
+  h.openAndroidBridgeActivity(() => { bridgeLaunched = true; });
+  assert.equal(bridgeLaunched, true);
+  assert.equal(h.streamActive, false, 'camera released cleanly before launching Bridge');
+  assert.equal(h.camSleeping, true);
+  assert.equal(h.isAndroidBuiltInSteady(), false, 'pause hold blocks premature reopen during Bridge launch');
+
+  // MainActivity.onStop() sends epoch 1 pause
+  h.pbAppLifecycle('pause', 1);
+  assert.equal(h.androidAppPaused, true);
+  h.document.hidden = true;
+
+  // Simulate being minimized / in Bridge for 8 minutes (stale usbTouchAt)
+  h.usbTouchAt = Date.now() - 8 * 60 * 1000;
+  h.usbWantAt = h.usbTouchAt;
+
+  // 2) Operator exits Bridge -> MainActivity.onResume() sends epoch 2 resume BEFORE document.hidden flips
+  h.pbAppLifecycle('resume', 2);
+  assert.equal(h.androidAppPaused, false);
+  assert.equal(h.androidPauseHoldUntil, 0);
+  assert(Date.now() - h.usbTouchAt < 2000, 'resume refreshes usbTouchAt so long background stay does not re-sleep camera');
+
+  // Stale late-arriving onStop IPC (epoch 1 < 2) MUST be ignored
+  h.pbAppLifecycle('pause', 1);
+  assert.equal(h.androidAppPaused, false, 'stale pause epoch must never clobber newer resume');
+
+  // Now WebView finishes becoming visible
+  h.document.hidden = false;
+  await new Promise(r => setTimeout(r, 600));
+  assert.equal(h.streamActive, true, 'Back camera (Camera 1) automatically resumed after exiting Bridge');
+  assert.equal(h.currentDeviceId, 'huawei_back_1', 'kept Back camera (Camera 1) selected');
+  assert.equal(reopenTarget, 'huawei_back_1');
+  assert(wakeCalls >= 1, 'woke camera automatically');
+  assert(scpRefreshes >= 1, 'refreshed Tab 3 Camera preview');
+  assert.equal(h.isAndroidBuiltInSteady(), true, 'camera stays steady after resume instead of sleeping 2s later');
+  if (h.androidResumeFrameTimer) clearTimeout(h.androidResumeFrameTimer);
+});
+
+await testAsync('Huawei resume resilience: hung video.play() cannot wedge camInitInFlight and stale deviceId falls back to Back facingMode', async () => {
+  const h = makeHarness({
+    curStep: 4,
+    inSetup: true,
+    scpVisible: true,
+    devices: [
+      { kind: 'videoinput', deviceId: 'stale_back_hash', label: '' },
+      { kind: 'videoinput', deviceId: 'front_hash', label: '' },
+    ],
+    onGum: (c) => {
+      // Simulate Huawei WebView invalidating hashed deviceId after background pause
+      if (c && c.video && c.video.deviceId) {
+        const err = new Error('stale deviceId');
+        err.name = 'OverconstrainedError';
+        throw err;
+      }
+      const trk = {
+        readyState: 'live',
+        muted: false,
+        stop() { this.readyState = 'ended'; },
+        addEventListener() { },
+        getSettings: () => ({ deviceId: 'fresh_back_hash', facingMode: 'environment', width: 1280, height: 720 }),
+      };
+      setTimeout(() => { h.scpVideo.videoWidth = 1280; h.scpVideo.videoHeight = 720; h.scpVideo.emit('loadeddata'); }, 10);
+      return { getVideoTracks: () => [trk], getTracks: () => [trk] };
+    },
+  });
+  // Simulate WebView play() promise hanging indefinitely (never settles)
+  h.scpVideo.play = () => new Promise(() => { });
+  // Speed up camSysTimeout for this test only (50ms instead of 2500ms)
+  h.camSysTimeout = (p, _ms, fb) => Promise.race([p, new Promise(res => setTimeout(() => res(fb), 50))]);
+  h.camLabelProbed = true;
+  await h.enumerateCameras({ noProbe: true });
+  h.cameraSelect.value = 'stale_back_hash';
+  const ok = await h.initCamera('stale_back_hash');
+  assert.equal(ok, true, 'initCamera recovers despite hung video.play() and stale deviceId');
+  assert.equal(h.camInitInFlight, false, 'camInitInFlight is never wedged true');
+  assert.equal(h.streamActive, true);
+  // Confirm fallback used facingMode: environment (Back camera), NOT unconstrained true
+  const envCall = h._state.gumCalls.find(c => c.video && c.video.facingMode && c.video.facingMode.exact === 'environment');
+  assert(envCall, 'stale Back camera deviceId falls back to facingMode exact environment before unconstrained video');
+});
+
+await testAsync('Huawei resume resilience: zombie streamActive with ended/muted track is torn down and reopened on resume', async () => {
+  let opens = 0;
+  let firstTrack = null;
+  const h = makeHarness({
+    curStep: 4,
+    inSetup: true,
+    scpVisible: true,
+    devices: [
+      { kind: 'videoinput', deviceId: 'cam_back_0', label: '' },
+      { kind: 'videoinput', deviceId: 'cam_front_1', label: '' },
+    ],
+    onGum: () => {
+      opens++;
+      const trk = {
+        readyState: 'live',
+        muted: false,
+        stop() { this.readyState = 'ended'; },
+        addEventListener() { },
+        getSettings: () => ({ deviceId: 'cam_back_0', facingMode: 'environment', width: 1280, height: 720 }),
+      };
+      if (opens === 1) firstTrack = trk;
+      setTimeout(() => { h.scpVideo.videoWidth = 1280; h.scpVideo.videoHeight = 720; h.scpVideo.readyState = 4; h.scpVideo.emit('loadeddata'); }, 5);
+      return { getVideoTracks: () => [trk], getTracks: () => [trk] };
+    },
+  });
+  h.DESK_STANDALONE = false;
+  h.state = 'idle';
+  h.rvfcCount = 0;
+  h.usbPowerBusy = false;
+  h.usbTouchAt = Date.now();
+  h.usbWantAt = Date.now();
+  h.androidAppPaused = false;
+  h.androidPauseHoldUntil = 0;
+  h.androidLifecycleEpoch = 0;
+  h.androidLastResumeAt = 0;
+  h.androidResumeCamTimer = null;
+  h.androidResumeFrameTimer = null;
+  h.androidResumeFreezeRecoveries = 0;
+  h.camInitStartedAt = 0;
+  h.stopVideoFrames = () => { };
+  h.activeCamVideo = () => h.scpVideo;
+  h.scpRefresh = () => { };
+  h.camLiveWake = async () => {
+    h.camSleeping = false;
+    return await h.initCamera(h.cameraSelect.value || h.currentDeviceId || null);
+  };
+  vm.runInContext([
+    'releaseBuiltInCameraNow',
+    'pbAppLifecycle',
+    'verifyAndroidResumeFrames',
+    'scheduleAndroidCameraResume',
+  ].map(pageFunction).join('\n'), h);
+
+  h.camLabelProbed = true;
+  await h.enumerateCameras({ noProbe: true });
+  h.cameraSelect.value = 'cam_back_0';
+  assert.equal(await h.initCamera('cam_back_0'), true);
+  assert.equal(opens, 1);
+
+  // Another Huawei app stole Camera2 HAL (track muted while streamActive stayed true)
+  firstTrack.muted = true;
+  h.scpVideo.videoWidth = 0;
+  h.pbAppLifecycle('resume', 1);
+  await new Promise(r => setTimeout(r, 600));
+  assert.equal(opens, 2, 'zombie muted/0x0 stream on resume is torn down and reopened automatically');
+  assert.equal(h.streamActive, true);
+  assert.equal(h.scpVideo.videoWidth, 1280);
+  if (h.androidResumeFrameTimer) clearTimeout(h.androidResumeFrameTimer);
+
+  // Window focus while stream is live & healthy must be a no-op (no camera flicker on dialog dismiss)
+  h.pbAppLifecycle('focus', 1);
+  await new Promise(r => setTimeout(r, 550));
+  assert.equal(opens, 2, 'focus with healthy live stream does not reopen camera');
+
+  // Window focus after a floating app evicted Camera2 (streamActive false) must wake Back camera
+  h.releaseBuiltInCameraNow();
+  assert.equal(h.streamActive, false);
+  h.pbAppLifecycle('focus', 1);
+  await new Promise(r => setTimeout(r, 600));
+  assert.equal(opens, 3, 'focus recovers camera when returning from floating window / overlay');
+  assert.equal(h.streamActive, true);
+  if (h.androidResumeFrameTimer) clearTimeout(h.androidResumeFrameTimer);
 });
 
 console.log('\n' + passed + ' checks passed' + (process.exitCode ? ', with failures' : ''));

@@ -1407,8 +1407,16 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
     var text = String(m.text || '');
     if (!text) return;
     var vol = Number(m.vol); if (!(vol > 0 && vol <= 1)) vol = 1;
+    var rate = Number(m.rate); if (!(rate >= 0.7 && rate <= 1.4)) rate = 1;
+    var pitch = Number(m.pitch); if (!(pitch >= 0.7 && pitch <= 1.5)) pitch = 1;
     var nat = voiceNative();
-    if (nat) { try { nat.speak(text, String(m.name || ''), vol); } catch(e){} return; }
+    if (nat) {
+      try {
+        if (typeof nat.speakStyled === 'function') nat.speakStyled(text, String(m.name || ''), vol, rate, pitch);
+        else nat.speak(text, String(m.name || ''), vol);
+      } catch(e){}
+      return;
+    }
     var ss = voiceWeb();
     if (!ss) return;
     try {
@@ -1418,7 +1426,7 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
       var vs = ss.getVoices() || [], pick = null, i;
       for (i = 0; i < vs.length; i++) { if (vs[i].name === m.name) { pick = vs[i]; break; } }
       if (pick) { u.voice = pick; u.lang = pick.lang; } else { u.lang = m.lang === 'fil' ? 'fil-PH' : 'en-US'; }
-      u.volume = vol; u.rate = 1; u.pitch = 1;
+      u.volume = vol; u.rate = rate; u.pitch = pitch;
       ss.speak(u);
     } catch(e){}
   }

@@ -72,11 +72,13 @@ function tabletVoiceCaps(act) {
   tabletBridge.voiceOk = tabletBridge.voices.en.length > 0;
   try { if (typeof refreshFxUI === 'function') refreshFxUI(); } catch (e) { }
 }
-function tabletVoiceSend(text, lang, name, vol) {
+function tabletVoiceSend(text, lang, name, vol, opts) {
   const api = activeBridgeApi();
   if (!tabletVoiceOn() || !api) return false;
+  var rate = opts && Number(opts.rate) > 0 ? Math.max(0.8, Math.min(1.25, Number(opts.rate))) : 1;
+  var pitch = opts && Number(opts.pitch) > 0 ? Math.max(0.8, Math.min(1.35, Number(opts.pitch))) : 1;
   try {
-    api.sendEvent({ type: 'voice', text: String(text), lang: lang === 'fil' ? 'fil' : 'en', name: name || '', vol: vol });
+    api.sendEvent({ type: 'voice', text: String(text), lang: lang === 'fil' ? 'fil' : 'en', name: name || '', vol: vol, rate: rate, pitch: pitch });
     return true;
   } catch (e) { return false; }
 }

@@ -390,4 +390,37 @@ const PACK = (sig) => ({ type: 'sounds', sig, sounds: { shut: WAV, b1: WAV, b2: 
   console.log('PASS: photo-area guide highlight on tablet guest page verified');
 }
 
+// 11. Lively virtual host prosody (rate & pitch forwarded to speakStyled and Web SpeechSynthesis)
+{
+  const styledCalls = [];
+  const nativeStyled = {
+    voices: (lang) => JSON.stringify(lang === 'fil' ? [] : [{ name: 'en-us-x-tpf-local', lang: 'en-US', local: true }]),
+    speak: () => true,
+    speakStyled: (t, n, v, r, p) => { styledCalls.push([t, n, v, r, p]); return true; },
+    stop: () => { }
+  };
+  const pgNat = makePage({ native: nativeStyled });
+  pgNat.open();
+  pgNat.msg({ type: 'voice', text: 'Another one! Get ready to smile in', lang: 'en', name: 'en-us-x-tpf-local', vol: 0.85, rate: 1.08, pitch: 1.12 });
+  assert.deepEqual(styledCalls, [['Another one! Get ready to smile in', 'en-us-x-tpf-local', 0.85, 1.08, 1.12]]);
+
+  const utts = [];
+  const web = {
+    synth: {
+      speaking: false, pending: false, paused: false,
+      getVoices: () => [{ name: 'Google US English', lang: 'en-US', localService: true }],
+      speak: (u) => utts.push(u),
+      cancel() { }, resume() { }
+    },
+    Utt: function (text) { this.text = text; }
+  };
+  const pgWeb = makePage({ web });
+  pgWeb.open();
+  pgWeb.msg({ type: 'voice', text: 'Big smile!', lang: 'en', name: 'Google US English', vol: 0.9, rate: 1.04, pitch: 1.19 });
+  assert.equal(utts.length, 1);
+  assert.equal(utts[0].rate, 1.04);
+  assert.equal(utts[0].pitch, 1.19);
+  console.log('PASS: lively rate and pitch forwarded to tablet native speakStyled and web speechSynthesis');
+}
+
 console.log('All guest page voice and label tests passed!');

@@ -28480,9 +28480,17 @@
             </select>
           </div>
           <div id="fxVoiceBox">
-            <label class="switch-row"><span>Voice countdown (&ldquo;Get ready&hellip; Three, Two, One&hellip;
-                Smile!&rdquo;)</span><input type="checkbox" id="fxVoice" checked></label>
+            <label class="switch-row"><span>Voice countdown (virtual host)</span><input type="checkbox" id="fxVoice"
+                checked></label>
             <div id="fxVoiceRow">
+              <div class="opt-row">
+                <span class="lbl">Style</span>
+                <select class="mini-select pillify" id="fxVStyle">
+                  <option value="lively" selected>Lively host</option>
+                  <option value="hype">Party hype</option>
+                  <option value="classic">Classic</option>
+                </select>
+              </div>
               <div class="opt-row">
                 <span class="lbl">Language</span>
                 <select class="mini-select pillify" id="fxVLang">
@@ -46220,15 +46228,19 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // shows more than the whole seconds chosen (5.5 s starts at "5").
       // Timestamps, not frame counts, so it stays accurate even if the window
       // is in the background (guest screen in front).
-      function runCountdown(totalSec, index, earlyMs, onEarly, onHold) {
+      function runCountdown(totalSec, index, earlyMs, onEarly, onHold, voicePlan) {
         const total = totalSec * 1000;
         const cap = Math.max(1, Math.floor(totalSec));
         const start = performance.now();
         let shown = null, voiced = null, early = !(earlyMs > 0 && onEarly), held = !(earlyMs > 0 && onHold);
+        let introFired = !(voicePlan && voicePlan.intro);
+        let midFired = !(voicePlan && voicePlan.mid);
+        let preThreeFired = !(voicePlan && voicePlan.preThree);
         cdShot.textContent = shotsNeeded() > 1 ? ('Shot ' + (index + 1) + ' of ' + shotsNeeded()) : '';
         return new Promise(resolve => {
           const step = () => {
-            const left = Math.max(0, total - (performance.now() - start));
+            const elapsed = performance.now() - start;
+            const left = Math.max(0, total - elapsed);
             const frac = total ? left / total : 0;
             cdBar.style.strokeDashoffset = String(100 * (1 - frac));
             const n = Math.min(cap, Math.max(1, Math.ceil(left / 1000)));
@@ -46237,6 +46249,19 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             const vn = Math.min(cap, Math.max(1, Math.ceil((left - VOICE_LEAD) / 1000)));
             if (!held && left <= earlyMs + 300) { held = true; try { onHold(); } catch (e) { } }
             if (!early && left <= earlyMs) { early = true; try { onEarly(); } catch (e) { } }   // camera with a shutter lag: fire before the countdown ends
+            // Virtual host dialogue beats (only fire while there is room before "Three!" so they never cut into 3, 2, 1)
+            if (!introFired && elapsed >= (voicePlan.intro.delayMs || 0)) {
+              introFired = true;
+              if (left > 3200) { try { voiceSay(voicePlan.intro.text, voicePlan.intro.prosody); } catch (e) { } }
+            }
+            if (!midFired && left <= voicePlan.mid.atLeftMs) {
+              midFired = true;
+              if (left > 3400) { try { voiceSay(voicePlan.mid.text, voicePlan.mid.prosody); } catch (e) { } }
+            }
+            if (!preThreeFired && left <= voicePlan.preThree.atLeftMs) {
+              preThreeFired = true;
+              if (left > 3200) { try { voiceSay(voicePlan.preThree.text, voicePlan.preThree.prosody); } catch (e) { } }
+            }
             if (left > 0 && vn !== voiced) { voiced = vn; try { voiceNumber(vn); } catch (e) { } }
             if (n !== shown) {
               shown = n; popNum(n, false);
@@ -46259,7 +46284,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         applyStageAspect();   // frame this shot's box
         try { if (typeof liveAutoTick === 'function') liveAutoTick(true); } catch (e) { }
         const shotSec = index === 0 ? firstTimerSec : timerSec;
-        try { voiceReady(index, !!noPause, shotSec); } catch (e) { }
+        var isRetake = !!noPause || !!(sess && sess._retakeNext);
+        if (sess && sess._retakeNext) sess._retakeNext = false;
         // The photo is wanted 0.6 s after "Pose". A camera that needs `lead` ms between the shutter command and the exposure
         // gets the command that much earlier: after "Pose" if lead < 0.6 s, else during the last seconds of the countdown.
         // Plus the operator's own "Shot timing" (Setup → Camera), for tablets/cameras that capture late.
@@ -46269,6 +46295,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const fireNow = () => { if (!shot) shot = captureShot(index); };   // webcam: instant; USB camera: fires the real shutter
         var isGif = isGifAllowed() && (outputMode === 'gif' || outputMode === 'both');
         var plannedShots = Math.max(1, (shotCanvases && shotCanvases.length) || shotsNeeded());
+        var voicePlan = null;
+        try { voiceTestClear(); voicePlan = voiceReady(index, isRetake, shotSec, plannedShots); } catch (e) { }
         // Slideshow skips motion capture on multi-shot sessions (stills only), but keeps capturing on 1-shot layouts so Solo never fails or stays still.
         if (isGif && gifMotionStyle !== 'session' && !(gifMotionStyle === 'slideshow' && plannedShots > 1)) {
           startShotMotionCapture(index);
@@ -46279,7 +46307,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           : null;
         let flashAt = Date.now();
         try {
-          await runCountdown(shotSec, index, lead > 600 ? lead - 600 : 0, fireNow, holdCam);
+          await runCountdown(shotSec, index, lead > 600 ? lead - 600 : 0, fireNow, holdCam, voicePlan);
           clearTimeout(preFocusTimer);
           if (sess && sess.cancelled) { stopShotMotionCapture(index); return; }
           // Pause new live-view frame prefetch during the 600 ms "Pose" window so any in-flight /camera/frame finishes before /camera/capture.
@@ -46297,7 +46325,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           try { if (window.pb4u && window.pb4u.setWallCue) window.pb4u.setWallCue('countdown', 'JUMP! 🎬', 1800); } catch (e) { }
           cdBar.style.strokeDashoffset = '100';
           guestCall('tick', 'Pose', true, 0, cdShot.textContent);
-          try { if (!voiceSmile()) fxPose(); } catch (e) { }
+          try { if (!voiceSmile(voicePlan)) fxPose(); } catch (e) { }
           // Screen flash: the screen goes white ~0.35 s before the photo, so the
           // camera has time to adjust to the extra light on the faces.
           const lit = fx.flash;
@@ -46349,9 +46377,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           // pause, so guests don't wait for it twice; the photo still stays up for USB_REVIEW_MIN_MS (or the whole pause, if shorter).
           if (pauseMs > 0 && usbIsHelper() && usbCam.active && currentDeviceId === USB_CAM_ID)
             pauseMs = Math.max(Math.min(pauseMs, USB_REVIEW_MIN_MS), pauseMs - (Date.now() - flashAt));
+          var betweenVoiceTimer = setTimeout(function () {
+            if (sess && !sess.cancelled && !sess.retake) {
+              try { voiceBetween(index, plannedShots, timerSec, pauseMs, tapMode); } catch (e) { }
+            }
+          }, 180);
           try {
             await sessPause(pauseMs);   // Space skips    // ends early on Retake, Next or Cancel
           } finally {
+            clearTimeout(betweenVoiceTimer);
             retakeBtn.hidden = true; doneBtn.hidden = true;
             countdownOverlay.classList.remove('pausing');
             document.body.classList.remove('stage-pause');
@@ -46555,6 +46589,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function cancelSession() {
         if (!sess || sess.cancelled) return;
         sess.cancelled = true;
+        try { if (typeof voiceStop === 'function') voiceStop(); } catch (e) { }
         document.body.classList.remove('stage-pause');
         if (sess.pauseEnd) sess.pauseEnd();
         if (sess.readyEnd) sess.readyEnd();
@@ -48205,6 +48240,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (sess.cancelled) break;
           if (sess.retake) {                         // redo this photo
             sess.retake = false;
+            sess._retakeNext = true;
+            try { if (typeof voiceStop === 'function') voiceStop(); } catch (e) { }
             pbReleaseShotCanvas(shotCanvases[i]);
             shotCanvases[i] = null;
             pbClearShotMotionClip(i);
@@ -48219,6 +48256,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         usbSleepNow();
         // "After the last photo: Show the QR right away" goes straight on, with no final preview to wait on (and no retake of the last photo).
         const finalReviewSkipped = !sess.cancelled && skipFinalReview();
+        if (!sess.cancelled) {
+          try { voiceDone(Math.max(1, (shotCanvases && shotCanvases.length) || shotsNeeded()), finalReviewSkipped); } catch (e) { }
+        }
         if (!sess.cancelled && !finalReviewSkipped) await reviewPhase();
         if (sess.cancelled) { endCancelledSession(); return; }
         if (guestStickersOn && !sess.cancelled) await guestStickersPhase();
@@ -91323,7 +91363,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       //   hands : start without touching — 'wave' (movement in front of the
       //           camera) or 'smile' (MediaPipe Face Mesh, runs on the device)
       // =====================================================================
-      let fx = { flash: false, sound: true, vol: 0.7, hands: 'off', sens: 'normal', sShut: null, sTick: null, vOn: true, vLang: 'en', vName: '', vCount: '3' };
+      let fx = { flash: false, sound: true, vol: 0.7, hands: 'off', sens: 'normal', sShut: null, sTick: null, vOn: true, vLang: 'en', vName: '', vCount: '3', vStyle: 'lively' };
       // Own sound: { id: uploaded asset, name: the file's name }
       function cleanSnd(o) {
         return o && typeof o === 'object' && typeof o.id === 'string' && /^a[A-Za-z0-9]{8,32}$/.test(o.id) ? { id: o.id, name: String(o.name || 'My sound').slice(0, 60) } : null;
@@ -91338,7 +91378,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           hands: p.hands === 'wave' || p.hands === 'smile' ? p.hands : 'off',
           sens: p.sens === 'less' || p.sens === 'more' ? p.sens : 'normal',
           vOn: p.vOn !== false, vLang: p.vLang === 'fil' ? 'fil' : 'en',
-          vName: typeof p.vName === 'string' ? p.vName.slice(0, 120) : '', vCount: p.vCount === 'all' ? 'all' : '3'
+          vName: typeof p.vName === 'string' ? p.vName.slice(0, 120) : '', vCount: p.vCount === 'all' ? 'all' : '3',
+          vStyle: p.vStyle === 'classic' || p.vStyle === 'hype' ? p.vStyle : 'lively'
         };
       }
 
@@ -91447,26 +91488,23 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return 'data:audio/wav;base64,' + btoa(bin);
       }
       /*@include sound/fx-sounds.js*/
+      /*@include sound/voice-host.js*/
       function fxBeep(n) { const k = n === 1 ? 'b1' : 'b2'; if (fxOnTablet(k)) return; if (playOwn(fx.sTick)) return; fxPlay(k); }
       function fxTick(n) { if (voiceActive()) return; fxBeep(n); }       // the voice says the numbers instead of the beeps
       function fxPose() { if (fxOnTablet('pose')) return; fxPlay('pose'); }
       function fxShutter() { if (fxOnTablet('shut')) return; if (playOwn(fx.sShut)) return; fxPlay('shut'); }
       function fxStartChime() { if (fxOnTablet('chime')) return; fxPlay('chime'); }
 
-      // ---- Voice countdown: "Get ready ... Three, Two, One ... Smile!" ----
-      // The device's own voice (speechSynthesis): no sound files, works offline with the
-      // voices installed on the device. No voice on the device = the beeps are used.
+      // ---- Voice countdown: virtual host (dslrBooth-style lively dialogue + classic countdown) ----
+      // The device's own voice (speechSynthesis / native TTS / tablet guest screen): works offline
+      // with the voices installed on the device. No voice on the device = the beeps are used.
       const VOICE_WORDS = {
-        en: {
-          ready: 'Get ready!', next: 'Next one!', smile: 'Smile!',
-          n: ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen']
-        },
-        fil: {
-          ready: 'Humanda!', next: 'Susunod!', smile: 'Ngiti!',
-          n: ['', 'Isa', 'Dalawa', 'Tatlo', 'Apat', 'Lima', 'Anim', 'Pito', 'Walo', 'Siyam', 'Sampu', 'Labing-isa', 'Labindalawa', 'Labintatlo', 'Labing-apat', 'Labinlima']
-        }
+        en: { ready: 'Get ready!', next: 'Next one!', smile: 'Smile!', n: VOICE_HOST_NUMS.en },
+        fil: { ready: 'Humanda!', next: 'Susunod!', smile: 'Ngiti!', n: VOICE_HOST_NUMS.fil }
       };
-      const VOICE_LEAD = 150;   // ms: speech starts a little early so the word lands on the number
+      const VOICE_LEAD = VOICE_HOST_LEAD_MS;   // ms: speech starts a little early so the word lands on the number
+      let _voiceTestTimers = [];
+      function voiceTestClear() { while (_voiceTestTimers.length) clearTimeout(_voiceTestTimers.pop()); }
       function voiceSynth() {
         try { return window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null; } catch (e) { return null; }
       }
@@ -91513,29 +91551,38 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       // Tagalog needs a Filipino voice on the device; without one the English words are used.
       function voiceLang() { return fx.vLang === 'fil' && voicesFor('fil').length ? 'fil' : 'en'; }
+      function voiceStyle() { return voiceHostCleanStyle(fx.vStyle); }
       function voicePick() {
-        const list = voicesFor(voiceLang());
+        const lang = voiceLang(), list = voicesFor(lang);
         if (!list.length) return null;
-        return list.find(function (v) { return v.name === fx.vName; }) || list.find(function (v) { return v.localService; }) || list[0];
+        return voiceHostPickBest(list, fx.vName, lang, voiceStyle());
       }
       function voiceActive() { return !!(fx.sound && fx.vOn && voiceEngine() && voicePick()); }
       function voiceStop() {
+        voiceTestClear();
         try { if (typeof tabletVoiceStop === 'function') tabletVoiceStop(); } catch (e) { }
         const V = voiceNative();
         if (V) { try { V.stop(); } catch (e) { } return; }
         const ss = voiceSynth(); try { if (ss && (ss.speaking || ss.pending)) ss.cancel(); } catch (e) { }
       }
-      function voiceSay(text) {
-        if (!voiceActive()) return false;
+      function voiceSay(text, prosody) {
+        if (!voiceActive() || !text) return false;
         const V = voiceNative(), v = voicePick(), vol = fx.vol === 1 ? 1 : fx.vol === 0.35 ? 0.5 : 0.85;
-        if (voiceViaTablet()) return tabletVoiceSend(text, voiceLang(), v && v.name, vol);      // the tablet speaks; nothing comes out of the laptop
-        if (V) { try { return !!V.speak(text, v.name, vol); } catch (e) { return false; } }      // the app cuts off anything still being said
+        const rate = prosody && Number(prosody.rate) > 0 ? Math.max(0.8, Math.min(1.25, Number(prosody.rate))) : 1;
+        const pitch = prosody && Number(prosody.pitch) > 0 ? Math.max(0.8, Math.min(1.35, Number(prosody.pitch))) : 1;
+        if (voiceViaTablet()) return tabletVoiceSend(text, voiceLang(), v && v.name, vol, { rate: rate, pitch: pitch });      // the tablet speaks; nothing comes out of the laptop
+        if (V) {
+          try {
+            if (typeof V.speakStyled === 'function') return !!V.speakStyled(text, v.name, vol, rate, pitch);
+            return !!V.speak(text, v.name, vol);
+          } catch (e) { return false; }
+        }      // the app cuts off anything still being said
         const ss = voiceSynth();
         try {
           if (ss.speaking || ss.pending) ss.cancel();     // never let a late word pile up behind the next one
           if (ss.paused) ss.resume();
           const u = new SpeechSynthesisUtterance(text);
-          u.voice = v; u.lang = v.lang; u.rate = 1; u.pitch = 1;
+          u.voice = v; u.lang = v.lang; u.rate = rate; u.pitch = pitch;
           u.volume = vol;
           ss.speak(u);
           return true;
@@ -91546,16 +91593,58 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function voiceNumber(n) {
         if (!voiceActive()) return false;
         if (fx.vCount !== 'all' && n > 3) return true;
-        voiceSay(voiceWords().n[n] || String(n));
+        voiceSay(voiceWords().n[n] || String(n), voiceHostProsody(voiceStyle(), 'num', n));
         return true;
       }
-      // "Get ready!" as a countdown starts; only when the time before "Three" leaves room for it.
-      function voiceReady(index, retake, totalSec) {
-        if (fx.vCount === 'all' || totalSec < 5) return;
-        const w = voiceWords();
-        voiceSay(index > 0 && !retake ? w.next : w.ready);
+      // Builds the timed dialogue plan for this shot (intro, optional mid/pre-3 bridge, and smile cue).
+      // runCountdown() fires the timed cues so they never collide with 3, 2, 1 and stop instantly on cancel.
+      function voiceReady(index, retake, totalSec, totalShots) {
+        if (!voiceActive()) return null;
+        return voiceHostPlanShot({
+          index: index,
+          totalShots: totalShots || shotsNeeded(),
+          totalSec: totalSec,
+          retake: !!retake,
+          lang: voiceLang(),
+          style: voiceStyle(),
+          countMode: fx.vCount
+        });
       }
-      function voiceSmile() { return voiceSay(voiceWords().smile); }
+      function voiceSmile(plan) {
+        if (!voiceActive()) return false;
+        if (plan && plan.smile && plan.smile.text) return voiceSay(plan.smile.text, plan.smile.prosody);
+        return voiceSay(voiceWords().smile, voiceHostProsody(voiceStyle(), 'smile'));
+      }
+      function voiceBetween(index, totalShots, nextTimerSec, pauseMs, tapMode) {
+        if (!voiceActive()) return false;
+        const cue = voiceHostPlanBetween({
+          index: index,
+          totalShots: totalShots,
+          nextTimerSec: nextTimerSec,
+          pauseMs: pauseMs,
+          tapMode: !!tapMode,
+          lang: voiceLang(),
+          style: voiceStyle(),
+          countMode: fx.vCount
+        });
+        return cue ? voiceSay(cue.text, cue.prosody) : false;
+      }
+      function voiceDone(totalShots, skippedReview) {
+        if (!voiceActive()) return false;
+        const cue = voiceHostPlanDone({
+          totalShots: totalShots,
+          skippedReview: !!skippedReview,
+          lang: voiceLang(),
+          style: voiceStyle()
+        });
+        return cue ? voiceSay(cue.text, cue.prosody) : false;
+      }
+      function voiceSampleGreet() {
+        voiceTestClear();
+        const cue = voiceHostSampleGreet(voiceLang(), voiceStyle());
+        if (cue && cue.text) voiceSay(cue.text, cue.prosody);
+        else voiceSay(voiceWords().ready, voiceHostProsody(voiceStyle(), 'intro'));
+      }
       // Some browsers only speak after a tap: a silent word on the first tap opens it.
       function voicePrime() {
         if (voiceNative()) return;
@@ -91724,10 +91813,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         document.getElementById('fxVoiceBox').style.display = fx.sound ? '' : 'none';
         document.getElementById('fxVoice').checked = fx.vOn;
         document.getElementById('fxVoiceRow').style.display = fx.vOn ? '' : 'none';
-        setSelectValue('fxVLang', fx.vLang); setSelectValue('fxVCount', fx.vCount);
+        setSelectValue('fxVStyle', voiceStyle()); setSelectValue('fxVLang', fx.vLang); setSelectValue('fxVCount', fx.vCount);
         try { pillSyncAll(); } catch (e) { }
         (function () {
-          const sel = document.getElementById('fxVName'), lang = voiceLang(), list = voicesFor(lang), hint = document.getElementById('fxVHint');
+          const sel = document.getElementById('fxVName'), lang = voiceLang(), list = voicesFor(lang), hint = document.getElementById('fxVHint'), st = voiceStyle();
           sel.innerHTML = '';
           const auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Automatic'; sel.appendChild(auto);
           list.forEach(function (v) { const o = document.createElement('option'); o.value = v.name; o.textContent = voiceLabel(v); sel.appendChild(o); });
@@ -91735,13 +91824,22 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           sel.disabled = !list.length;
           // The tablet's speech engine takes a moment to start: look again for a few seconds before saying there is no voice.
           if (voiceNative() && !list.length && (refreshFxUI.tries = (refreshFxUI.tries || 0) + 1) < 12) setTimeout(refreshFxUI, 1500);
+          const styleHint = st === 'classic'
+            ? (fx.vCount === 'all' ? 'Says every number. The “Get ready” is skipped.'
+              : 'Says “Get ready”, the last three numbers, then “Smile!” just before the photo. Uses the Volume above.')
+            : fx.vCount === 'all'
+              ? (st === 'hype'
+                ? 'Says every number with upbeat Party hype reactions between shots. Pick “Last 3 numbers” for full host dialogue before 3, 2, 1.'
+                : 'Says every number with lively reactions between shots. Pick “Last 3 numbers” for full host dialogue before 3, 2, 1.')
+              : (st === 'hype'
+                ? 'Party hype talks guests through every shot with fun pose ideas (“Silly face!”, “Grand finale!”), adapted to your shot count and timer.'
+                : 'Lively host talks guests through every shot (“Another one! Get ready to smile in 3, 2, 1…”) and adapts automatically to your shot count and timer.');
           hint.textContent = !voiceEngine() ? 'This device can’t speak, so the booth uses the beeps.'
             : !list.length && voiceNative() ? 'No voice found on this tablet yet, so the booth uses the beeps. Open the tablet’s Settings → System → Languages → Text-to-speech output, then download the English voice data (Tagalog too, if you want it).'
               : !list.length ? 'No voice found on this device yet, so the booth uses the beeps. Install an English voice in the device’s speech settings.'
                 : voiceViaTablet() && fx.vLang === 'fil' && lang !== 'fil' ? 'The tablet has no Tagalog voice, so English is used. Add one in the tablet’s Settings → System → Languages → Text-to-speech output.'
                   : fx.vLang === 'fil' && lang !== 'fil' ? 'This device has no Tagalog voice, so English is used. Add one in the device’s speech settings.'
-                    : (voiceViaTablet() ? 'The tablet says the countdown (the laptop stays quiet). ' : '') + (fx.vCount === 'all' ? 'Says every number. The “Get ready” is skipped.'
-                      : 'Says “Get ready”, the last three numbers, then “Smile!” just before the photo. Uses the Volume above.');
+                    : (voiceViaTablet() ? 'The tablet says the countdown (the laptop stays quiet). ' : '') + styleHint;
         })();
         document.getElementById('sndShutName').textContent = fx.sShut ? fx.sShut.name : 'Built-in camera shutter';
         document.getElementById('sndTickName').textContent = fx.sTick ? fx.sTick.name : 'Built-in beeps';
@@ -91769,14 +91867,25 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       document.getElementById('fxVol').addEventListener('change', function () { fx.vol = Number(this.value) || 0.7; fxChanged(); unlockAudio(); setTimeout(fxShutter, 60); });
       function voiceTest() {
         unlockAudio();
+        voiceTestClear();
         if (!voiceActive()) { showToast('No voice on this device yet, so the booth uses the beeps.', 4000); return; }
-        const w = voiceWords(), seq = [[0, w.ready], [1400, w.n[3]], [2400, w.n[2]], [3400, w.n[1]], [4400, w.smile]];
-        seq.forEach(function (s) { setTimeout(function () { voiceSay(s[1]); }, 60 + s[0]); });
+        const seq = voiceHostPreviewSeq({
+          totalShots: shotsNeeded(),
+          firstTimerSec: firstTimerSec,
+          timerSec: timerSec,
+          lang: voiceLang(),
+          style: voiceStyle(),
+          countMode: fx.vCount
+        });
+        seq.forEach(function (s) {
+          _voiceTestTimers.push(setTimeout(function () { voiceSay(s.text, s.prosody); }, 60 + s.atMs));
+        });
       }
-      document.getElementById('fxVoice').addEventListener('change', function () { fx.vOn = this.checked; fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(function () { voiceSay(voiceWords().ready); }, 80); } });
-      document.getElementById('fxVLang').addEventListener('change', function () { fx.vLang = this.value === 'fil' ? 'fil' : 'en'; fx.vName = ''; fxChanged(); });
+      document.getElementById('fxVoice').addEventListener('change', function () { fx.vOn = this.checked; fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(voiceSampleGreet, 80); } else { voiceStop(); } });
+      document.getElementById('fxVStyle').addEventListener('change', function () { fx.vStyle = voiceHostCleanStyle(this.value); fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(voiceSampleGreet, 80); } });
+      document.getElementById('fxVLang').addEventListener('change', function () { fx.vLang = this.value === 'fil' ? 'fil' : 'en'; fx.vName = ''; fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(voiceSampleGreet, 80); } });
       document.getElementById('fxVCount').addEventListener('change', function () { fx.vCount = this.value === 'all' ? 'all' : '3'; fxChanged(); });
-      document.getElementById('fxVName').addEventListener('change', function () { fx.vName = this.value; fxChanged(); unlockAudio(); setTimeout(function () { voiceSay(voiceWords().ready); }, 80); });
+      document.getElementById('fxVName').addEventListener('change', function () { fx.vName = this.value; fxChanged(); unlockAudio(); setTimeout(voiceSampleGreet, 80); });
       document.getElementById('fxVTest').addEventListener('click', voiceTest);
       document.getElementById('fxHands').addEventListener('change', function () { fx.hands = this.value; fxChanged(); });
       document.getElementById('fxSens').addEventListener('change', function () { fx.sens = this.value; fxChanged(); });

@@ -258,7 +258,7 @@
   var DL_ALL = (CODE || SESSION) ? 'Download all my files' : 'Download all files';
   var DL_P = (CODE || SESSION) ? 'Download my prints' : 'Download all prints', DL_S = (CODE || SESSION) ? 'Download my solo photos' : 'Download all solo photos', DL_G = (CODE || SESSION) ? 'Download my GIFs' : 'Download all GIFs', DL_GB = (CODE || SESSION) ? 'Download my guestbook video' : 'Download all guestbook videos';
   var DRIVE = FOLDER ? 'https://drive.google.com/drive/folders/' + FOLDER : null;
-  var files = [], view = [], cur = -1, tiles = {}, firstLoad = true, timer = null, activeCategory = 'photos', PRINT_REQ = false;
+  var files = [], view = [], cur = -1, curFile = null, tiles = {}, firstLoad = true, timer = null, activeCategory = 'photos', PRINT_REQ = false;
   // A guest's own QR opens straight to their saved photo: /g/<folder>#<file id>.
   var hm = /^#([A-Za-z0-9_-]{10,80})$/.exec(location.hash || '');
   var WANT = hm ? { id: hm[1] } : null, wantTries = 0;
@@ -288,13 +288,13 @@
     $('videosTab').classList.toggle('hidden', !videos.length);
     $('guestbookTab').classList.toggle('hidden', !gbooks.length);
     if(solos.length){
-      $('photosTab').firstChild.nodeValue = CODE ? 'Prints ' : 'Prints ';
-      $('soloTab').firstChild.nodeValue = CODE ? 'Solo photos ' : 'Solo Photos ';
+      $('photosTab').firstChild.nodeValue = 'Prints ';
+      $('soloTab').firstChild.nodeValue = (CODE || SESSION) ? 'Solo photos ' : 'Solo Photos ';
       $('dlPhotosLabel').textContent = DL_P;
       $('dlSoloLabel').textContent = DL_S;
     }else{
-      $('photosTab').firstChild.nodeValue = CODE ? 'Photos ' : 'All photos ';
-      $('dlPhotosLabel').textContent = CODE ? 'Download my photos' : 'Download all photos';
+      $('photosTab').firstChild.nodeValue = (CODE || SESSION) ? 'Photos ' : 'All photos ';
+      $('dlPhotosLabel').textContent = (CODE || SESSION) ? 'Download my photos' : 'Download all photos';
     }
     $('allTab').setAttribute('aria-selected', activeCategory === 'all' ? 'true' : 'false');
     $('photosTab').setAttribute('aria-selected', activeCategory === 'photos' ? 'true' : 'false');
@@ -396,14 +396,16 @@
     if(SESSION && Array.isArray(j.files)){
       function getSessionPrefix(filename) {
         if (!filename) return '';
-        var pm = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|gif|clip|[0-9]+up)/i.exec(filename);
+        var pm = /^((?:BONUS_)?\d+)(?:[._]|$)/i.exec(filename);
         if (pm) return pm[1];
-        var pm2 = /^(\d+)[._]/i.exec(filename);
-        return pm2 ? pm2[1] : filename;
+        var pm2 = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|gif|clip|cut|card|receipt|myframe|portrait|landscape|square|polaroid|mirror|4r|360|guestbook|[0-9]+up)(?:[._]|$)/i.exec(filename);
+        if (pm2) return pm2[1];
+        return filename;
       }
       var targetPrefix = getSessionPrefix(SESSION);
       j.files = j.files.filter(function(f){
-        return getSessionPrefix(f.name) === targetPrefix || f.name.indexOf(SESSION) === 0;
+        var n = String(f.name || '');
+        return getSessionPrefix(n) === targetPrefix || n === SESSION || n.indexOf(SESSION + '_') === 0 || n.indexOf(SESSION + '.') === 0;
       });
       $('title').textContent = 'Your photos';
       setupQr(false);
@@ -451,10 +453,10 @@
     files = j.files;
     arBanner();
     var kindsCount = (photoCount ? 1 : 0) + (soloCount ? 1 : 0) + (gifCount ? 1 : 0) + (videoCount ? 1 : 0);
-    if(CODE && firstLoad && kindsCount > 1){
+    if((CODE || SESSION) && firstLoad && kindsCount > 1){
       activeCategory = 'all';
     }
-    if(CODE && firstLoad && j.files.length === 1) WANT = { id: j.files[0].id };     // one photo: open it straight away, like a guest's own QR always did
+    if((CODE || SESSION) && firstLoad && j.files.length === 1) WANT = { id: j.files[0].id };     // one photo: open it straight away, like a guest's own QR always did
     refreshCategoryUI();
     render(!firstLoad);
     if(freshFiles.length){ var freshPhotos = freshFiles.filter(function(f){ return !isGif(f); }).length, freshGifs = freshFiles.length - freshPhotos; toast(freshPhotos + ' new photos, ' + freshGifs + ' new GIFs'); }
@@ -462,9 +464,24 @@
     if(WANT) openWanted();
   }
 
+  function syncOpenViewerAfterRender(){
+    if(cur < 0 || !curFile) return;
+    var ni = -1;
+    for(var i = 0; i < view.length; i++){ if(view[i].id === curFile.id){ ni = i; break; } }
+    if(ni >= 0){
+      cur = ni;
+      curFile = view[ni];
+      $('vCount').textContent = viewerLabel ? viewerLabel + ' \u00b7 ' + (cur + 1) + ' of ' + view.length : (cur + 1) + ' of ' + view.length;
+      $('vDownload').href = downloadUrl(curFile);
+      $('vPrev').style.visibility = cur > 0 ? '' : 'hidden';
+      $('vNext').style.visibility = cur < view.length - 1 ? '' : 'hidden';
+    }
+  }
+
   function render(animateNew){
     $('skel').classList.add('hidden');
     view = categoryFiles(activeCategory);
+    syncOpenViewerAfterRender();
     var grid = $('grid');
     if(!view.length){
       grid.classList.add('hidden');
@@ -569,9 +586,10 @@
     try{ v.load(); }catch(e){}
     v.classList.add('hidden');
   }
-  function closeViewer(){ holoSet(null); $('viewer').classList.add('hidden'); document.body.style.overflow = ''; $('vImg').removeAttribute('src'); stopViewerVideo(); $('vFrame').removeAttribute('src'); cur = -1; }
+  function closeViewer(){ holoSet(null); $('viewer').classList.add('hidden'); document.body.style.overflow = ''; $('vImg').removeAttribute('src'); stopViewerVideo(); $('vFrame').removeAttribute('src'); cur = -1; curFile = null; }
   function show(){
     var f = view[cur]; if(!f) return closeViewer();
+    curFile = f;
     var img = $('vImg');
     holoSet(isVideoFile(f) ? null : f);
     if(isVideoFile(f)){
@@ -628,7 +646,7 @@
     b.disabled = !!asked[f.id]; b.textContent = asked[f.id] ? 'Requested ✓' : 'Ask for a print at the booth';
   }
   $('vReq').addEventListener('click', async function(){
-    var f = view[cur]; if(!f || asked[f.id]) return;
+    var f = curFile || view[cur]; if(!f || asked[f.id]) return;
     var b = this; b.disabled = true; b.textContent = 'Sending…';
     try{
       // On a guest's own page the request goes by their code, so the event's folder never reaches their phone.
@@ -704,8 +722,12 @@
     return n + (isGif(f) ? '.gif' : f.mime === 'image/png' ? '.png' : f.mime === 'image/webp' ? '.webp' : '.jpg');
   }
   async function fetchPhoto(f){
-    var r = await fetch(f.src || f.vsrc, { cache: 'force-cache' });      // videos come through the signed relay (vsrc)
+    var url = f.src || f.vsrc;
+    if(!url) throw new Error('No media URL');
+    var r = await fetch(url, { cache: 'default' });      // videos come through the signed relay (vsrc)
     if(!r.ok) throw new Error('HTTP ' + r.status);
+    var ct = (r.headers.get('content-type') || '').toLowerCase();
+    if(isVideoFile(f) ? !/^video\//.test(ct) : !/^image\//.test(ct)) throw new Error('Unexpected type: ' + ct);
     return r.blob();
   }
   var CRC = (function(){ var t = new Uint32Array(256); for(var n = 0; n < 256; n++){ var c = n; for(var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -770,6 +792,7 @@
       toast(failed ? 'Downloaded ' + (list.length - failed) + ' ' + categoryLabel + 's (' + failed + ' could not load)' : 'Downloaded ' + list.length + ' ' + categoryLabel + (list.length === 1 ? '' : 's'));
     }finally{
       label.textContent = isAll ? DL_ALL : isGifs ? DL_G : isSolo ? DL_S : isGb ? DL_GB : DL_P;
+      refreshCategoryUI();
       btn.disabled = false; zipping = false;
     }
   }
@@ -780,11 +803,12 @@
   $('dlGuestbookBtn').addEventListener('click', function(){ downloadCategory('guestbook'); });
   // Single item: save it directly; on mobile HTTPS offer the native Share / Save Video sheet for MP4s so iPhone saves straight to Photos.
   $('vDownload').addEventListener('click', async function(e){
-    var f = view[cur]; if(!f) return;
+    var f = curFile || view[cur]; if(!f) return;
+    var idx = cur >= 0 ? cur : 0;
     e.preventDefault();
     try{
       var blob = await fetchPhoto(f);
-      var name = fileName(f, cur);
+      var name = fileName(f, idx);
       var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
       if(isMobile && isVideoFile(f) && typeof File === 'function' && navigator.share && navigator.canShare){
         try{
@@ -918,7 +942,7 @@
   });
   $('pGo').addEventListener('click', async function(){
     if(pBusy) return;
-    var f = view[cur]; if(!f) return;
+    var f = curFile || view[cur]; if(!f) return;
     var pv = $('pPrinter').value || '';
     if(!pv) return;
     if(pv === 'dialog' || !boothHere || !pch){
@@ -941,7 +965,7 @@
   });
   $('vPrint').addEventListener('click', async function(){
     if(cur < 0 || !$('vImg').complete || !$('vImg').naturalWidth){ toast('Wait for the photo to finish loading, then print.'); return; }
-    var f = view[cur];
+    var f = curFile || view[cur];
     if(boothHere && pch && f){ openPrintModal(); return; }
     printHereInBrowser(f, null);
   });

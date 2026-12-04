@@ -1,18 +1,30 @@
 import { safe, json, hmac, DRIVE_SCRIPT_URL, getSettings, printReqOn, guestViewMode, opKeyOf } from '../lib/core.mjs';
 
 // Backs the online gallery (/g/<Drive folder id>).
-//   GET /api/gallery?f=<folder id>        -> the folder's photos (via the Apps Script relay)
-//   GET /api/gallery?img=<file id>&s=<sig> -> one listed photo's bytes as a fallback
+//   GET /api/gallery?f=<folder id>              -> the folder's photos (via the Apps Script relay)
+//   GET /api/gallery/img/<file id>?s=<sig>      -> one listed photo's bytes (isolated path per file)
+//   GET /api/gallery/vid/<file id>?s=<sig>      -> one listed video's bytes (with HTTP 206 Range)
+//   GET /api/gallery?img=<id>&s=<sig> (legacy)  -> kept for already-open tabs / backwards compatibility
+//   GET /api/gallery?vid=<id>&s=<sig> (legacy)  -> kept for already-open tabs / backwards compatibility
 // Only files listed by the relay get a signature, so this can't be used to fetch any other
 // Drive file. Listings are cached on Netlify's CDN for a few seconds, so a crowd scanning the
 // same QR at once costs one Drive lookup.
+// IMPORTANT (Netlify CDN Netlify-Vary consistency rule):
+// Every cached response from the SAME URL path MUST return the exact same Netlify-Vary header;
+// otherwise the first cached response's Netlify-Vary wins and later differing ones are ignored,
+// causing different ?img= / ?vid= requests to collide on one cached file.
 const ID_RE = /^[A-Za-z0-9_-]{10,80}$/;
+const MEDIA_PATH_RE = /^\/api\/gallery\/(img|vid)\/([A-Za-z0-9_-]{10,80})\/?$/;
 const MAX_BYTES = 30 * 1024 * 1024;
+const LEGACY_VARY = 'query=f|v|rove|spin|k|img|vid|s';
+const MEDIA_VARY = 'query=s';
 const sigOf = (id) => hmac('gallery|' + id).slice(0, 22);
+const imgUrl = (id) => '/api/gallery/img/' + encodeURIComponent(id) + '?s=' + sigOf(id);
+const vidUrl = (id) => '/api/gallery/vid/' + encodeURIComponent(id) + '?s=' + sigOf(id);
 
 const notFound = () => new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
 
-async function serveImage(id, sig) {
+async function serveImage(id, sig, req, vary) {
   if (!ID_RE.test(id) || sig !== sigOf(id)) return notFound();
   let r;
   try { r = await fetch('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id), { redirect: 'follow' }); }
@@ -21,22 +33,24 @@ async function serveImage(id, sig) {
   if (!r.ok || !/^image\/(png|jpeg|webp|gif)$/.test(type)) return notFound();
   const buf = await r.arrayBuffer();
   if (buf.byteLength > MAX_BYTES) return notFound();
-  return new Response(buf, {
-    status: 200,
-    headers: {
-      'content-type': type,
-      'x-content-type-options': 'nosniff',
-      'cache-control': 'public, max-age=86400',
-      'netlify-cdn-cache-control': 'public, durable, max-age=604800',
-      'netlify-vary': 'query=img'
-    }
-  });
+  const isHead = req && req.method === 'HEAD';
+  const headers = {
+    'content-type': type,
+    'content-length': String(buf.byteLength),
+    'x-content-type-options': 'nosniff',
+    'cache-control': isHead ? 'no-store' : 'public, max-age=86400'
+  };
+  if (!isHead) {
+    headers['netlify-cdn-cache-control'] = 'public, durable, max-age=604800';
+    headers['netlify-vary'] = vary;
+  }
+  return new Response(isHead ? null : buf, { status: 200, headers });
 }
 
 // A session's short video for the moving-picture page (/ar/<code>) and native MP4 GIF / guestbook
 // playback in the online gallery: same signature rule as images, so only listed files can be fetched.
 // Supports HTTP Range requests (206 Partial Content) so iOS Safari plays <video> inline immediately.
-async function serveVideo(id, sig, req) {
+async function serveVideo(id, sig, req, vary) {
   if (!ID_RE.test(id) || sig !== sigOf(id)) return notFound();
   let r;
   try { r = await fetch('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id), { redirect: 'follow' }); }
@@ -82,27 +96,35 @@ async function serveVideo(id, sig, req) {
       }
     });
   }
-  return new Response(isHead ? null : buf, {
-    status: 200,
-    headers: {
-      'content-type': type,
-      'accept-ranges': 'bytes',
-      'content-length': String(total),
-      'x-content-type-options': 'nosniff',
-      'cache-control': 'public, max-age=86400',
-      'netlify-cdn-cache-control': 'public, durable, max-age=604800',
-      'netlify-vary': 'query=vid'
-    }
-  });
+  const headers = {
+    'content-type': type,
+    'accept-ranges': 'bytes',
+    'content-length': String(total),
+    'x-content-type-options': 'nosniff',
+    'cache-control': isHead ? 'no-store' : 'public, max-age=86400'
+  };
+  if (!isHead) {
+    headers['netlify-cdn-cache-control'] = 'public, durable, max-age=604800';
+    headers['netlify-vary'] = vary;
+  }
+  return new Response(isHead ? null : buf, { status: 200, headers });
 }
 
 export default safe(async (req) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return json({ error: 'Method not allowed' }, 405);
   const u = new URL(req.url);
+  const mediaMatch = MEDIA_PATH_RE.exec(u.pathname);
+  if (mediaMatch) {
+    const kind = mediaMatch[1], id = mediaMatch[2], sig = u.searchParams.get('s') || '';
+    return kind === 'img'
+      ? serveImage(id, sig, req, MEDIA_VARY)
+      : serveVideo(id, sig, req, MEDIA_VARY);
+  }
+  if (u.pathname !== '/api/gallery' && u.pathname !== '/api/gallery/') return notFound();
   const img = u.searchParams.get('img');
-  if (img) return serveImage(img, u.searchParams.get('s') || '');
+  if (img) return serveImage(img, u.searchParams.get('s') || '', req, LEGACY_VARY);
   const vid = u.searchParams.get('vid');
-  if (vid) return serveVideo(vid, u.searchParams.get('s') || '', req);
+  if (vid) return serveVideo(vid, u.searchParams.get('s') || '', req, LEGACY_VARY);
   if (req.method === 'HEAD') return json({ error: 'Method not allowed' }, 405);
 
   const f = u.searchParams.get('f') || '';
@@ -136,8 +158,8 @@ export default safe(async (req) => {
     name: String(x.name || '').slice(0, 120),
     mime: x.mime,
     t: Number(x.t) || 0,
-    src: /^video\//.test(x.mime) ? '' : '/api/gallery?img=' + x.id + '&s=' + sigOf(x.id),
-    vsrc: /^video\//.test(x.mime) ? '/api/gallery?vid=' + x.id + '&s=' + sigOf(x.id) : undefined
+    src: /^video\//.test(x.mime) ? '' : imgUrl(x.id),
+    vsrc: /^video\//.test(x.mime) ? vidUrl(x.id) : undefined
   }));
   return new Response(JSON.stringify({
     ok: true,
@@ -153,9 +175,9 @@ export default safe(async (req) => {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
       'netlify-cdn-cache-control': 'public, max-age=15, stale-while-revalidate=45',
-      'netlify-vary': 'query=f|v|rove|spin|k'
+      'netlify-vary': LEGACY_VARY
     }
   });
 });
 
-export const config = { path: '/api/gallery' };
+export const config = { path: ['/api/gallery', '/api/gallery/img/:id', '/api/gallery/vid/:id'] };

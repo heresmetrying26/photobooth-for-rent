@@ -231,10 +231,11 @@ function makeQr(url) {
 
 function getSessionPrefix(filename) {
   if (!filename) return '';
-  var m = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|gif|clip|[0-9]+up)/i.exec(filename);
+  var m = /^((?:BONUS_)?\d+)(?:[._]|$)/i.exec(filename);
   if (m) return m[1];
-  var m2 = /^(\d+)[._]/i.exec(filename);
-  return m2 ? m2[1] : filename;
+  var m2 = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|gif|clip|cut|card|receipt|myframe|portrait|landscape|square|polaroid|mirror|4r|360|guestbook|[0-9]+up)(?:[._]|$)/i.exec(filename);
+  if (m2) return m2[1];
+  return filename;
 }
 
 function isVideoItem(f) {

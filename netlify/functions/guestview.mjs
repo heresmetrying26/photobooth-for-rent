@@ -64,11 +64,14 @@ export default safe(async (req) => {
       if (/\.gif$/i.test(n) || /_gif[._]/i.test(n) || /\.(mp4|mov|webm|m4v)$/i.test(n) || /^360_/i.test(n)) return 2;
       return 1;
     }
-    const files = (doc.files || []).filter((x) => ID_RE.test(x.id)).map((x) => ({
-      id: x.id, name: x.name, mime: x.mime, t: x.t,
-      src: /^video\//.test(x.mime || '') ? '' : '/api/gallery?img=' + x.id + '&s=' + sigOf(x.id),
-      vsrc: /^video\//.test(x.mime || '') ? '/api/gallery?vid=' + x.id + '&s=' + sigOf(x.id) : undefined
-    })).sort((a, b) => {
+    const files = (doc.files || []).filter((x) => ID_RE.test(x.id)).map((x) => {
+      const isVid = /^video\//.test(x.mime || '') || /\.(mp4|mov|m4v|webm)$/i.test(x.name || '');
+      return {
+        id: x.id, name: x.name, mime: x.mime, t: x.t,
+        src: isVid ? '' : '/api/gallery/img/' + encodeURIComponent(x.id) + '?s=' + sigOf(x.id),
+        vsrc: isVid ? '/api/gallery/vid/' + encodeURIComponent(x.id) + '?s=' + sigOf(x.id) : undefined
+      };
+    }).sort((a, b) => {
       const ra = fileRank(a.name), rb = fileRank(b.name);
       if (ra !== rb) return ra - rb;
       return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true });

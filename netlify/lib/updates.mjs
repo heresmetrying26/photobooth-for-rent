@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.149', date: '2026-12-04' },
   { version: '1.1.148', date: '2026-12-03' },
   { version: '1.1.147', date: '2026-12-03' },
   { version: '1.1.146', date: '2026-12-03' },
@@ -266,7 +267,7 @@ export const HELPER = { version: '1.1.34', date: '2026-12-03' };
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
 // after about 60 s, so on a slower connection the 18 MB file never finished ("unexpected end of stream").
 // GitHub has no such limit. (The copy in public/downloads is still kept for the /downloads page.)
-export const ANDROID = { version: ANDROID_VERSION, date: '2026-12-03', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
+export const ANDROID = { version: ANDROID_VERSION, date: '2026-12-04', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
 
 // The newest Rush ID Station tablet app (tag rushid-v<version> on GitHub, asset rush-id-station-android.apk). The Rush app asks
 // /api/updates and offers to download it when its own version is older. Found on GitHub when asked (cached 10 minutes), so a new
@@ -439,6 +440,49 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-04', title: 'Desktop 1.1.149, Android 1.2.63, iPad & iPhone 1.1.72 & Website: Welcome animations, Look Up camera cue, Thermal Printer Feed, and photo reveal effects', for: ['website', 'app', 'android', 'ipad'], app: '1.1.149', android: '1.2.63', ipad: '1.1.72',
+    items: [
+      '✨ New Attract screen animations in Setup → Welcome screen: choose Auto (matches your theme or Receipt Photobooth automatically), Golden Bokeh, Balloons & Confetti, Liquid Aurora, Coquette Bows, Chrome Holo, 35mm Film Leaks, Red Carpet Glam, Receipt Ticker, or Off, plus an optional gently floating sample photo strip.',
+      '⬆️ New animated Look Up camera cue flashes bold upward arrows right after 3, 2, 1 so guests look straight into the camera lens right before the shutter fires (switch it on or off in Setup → Session → Countdown & retakes).',
+      '🧾 New Photo reveal & print animations in Setup → Result & QR screen: Auto plays a realistic Thermal Printer Feed with printer sound for Receipt Photobooth layouts and a glossy Studio Slide for photo layouts, or pick Polaroid Develop, Flash Pop & Confetti, or Off, alongside a stylized Thank you! Printing card.',
+      '⚡ Built to stay smooth and lag-free on laptops, Android tablets, and older iPads: animations automatically scale down on lower-memory devices, mirror to a second-monitor Guest Screen, and pause while a GIF is being built.'
+    ]
+  },
+  {
+    date: '2026-12-04', title: 'Desktop 1.1.149, Android 1.2.63, iPad & iPhone 1.1.72 & Website: Lively virtual host voice countdown in English and Tagalog', for: ['website', 'app', 'android', 'ipad'], app: '1.1.149', android: '1.2.63', ipad: '1.1.72',
+    items: [
+      '🎙️ Setup → Session → Sounds & voice now lets you choose between Lively host (new default), Party hype, and Classic voice styles in both English and Tagalog.',
+      '🗣️ The virtual host guides guests through every shot with natural phrases ("Here we go! Get ready to smile in 3, 2, 1…", "Another one!", "Last shot!"), adapts automatically to your timer length and shot count so speech never clips into 3, 2, 1, and adds upbeat reactions between shots and at the end.',
+      '📱 Works offline with your device’s installed voices on Laptop, Android, iPad, and Tablet Guest Screen, automatically picking the clearest local voice on the device.'
+    ]
+  },
+  {
+    date: '2026-12-04', title: 'Desktop 1.1.149, Android 1.2.63, iPad & iPhone 1.1.72 & Website: GIFs in a Ready design, matching photo shape, faster GIF builds, and Extras tabs', for: ['website', 'app', 'android', 'ipad'], app: '1.1.149', android: '1.2.63', ipad: '1.1.72',
+    items: [
+      '🎞️ GIF frame layout in Setup → Extras now has a Ready design (1 photo) option, so your GIF can use a one-photo design like Now Playing even when guests shoot with a custom frame or another design.',
+      '🖼️ Solo and one-photo receipt GIFs now match the shape of a guest’s custom frame or landscape layout so wide photos are no longer cropped at the sides, while photo strips keep the classic portrait Solo card.',
+      '⚡ Colour filters and GIF frames now process much faster with far less screen pause while a GIF is being built.',
+      '🗂️ Setup → Extras is now organized into Output mode, Decorations, and Video guestbook tabs.'
+    ]
+  },
+  {
+    date: '2026-12-04', title: 'Desktop 1.1.149, Android 1.2.63, iPad & iPhone 1.1.72 & Website: Countdown position & opacity, Plain text style, Ready designs preview photos, and centered Canon SELPHY strips', for: ['website', 'app', 'android', 'ipad'], app: '1.1.149', android: '1.2.63', ipad: '1.1.72',
+    items: [
+      '⏱️ Move the countdown to Top, Center, or Bottom and adjust its opacity from 15% to 100% in Setup → Session or live on the camera screen (also carried to a second monitor and tablet guest screen).',
+      '🔤 Guest Decorate your photo → Add Text now includes Plain as the first style choice (clean text with no box, outline, or glow), and Setup → Design → Ready designs lets you preview designs with the sample couple, blank boxes, or your own face photo.',
+      '🖨️ Canon SELPHY CP-series borderless prints now compensate for printer edge trim so two 2×6 photo strips on 4R print centered with even borders across Laptop, Android, and iPad.'
+    ]
+  },
+  {
+    date: '2026-12-04', title: 'Desktop 1.1.149, Android 1.2.63, iPad & iPhone 1.1.72 & Website: Keychain printing now matches the standard 2.5 × 7.5 cm acrylic keychain, plus fresher USB camera starts', for: ['website', 'app', 'android', 'ipad'], app: '1.1.149', android: '1.2.63', ipad: '1.1.72',
+    items: [
+      '🔑 Keychain strips now print at the real size of a standard acrylic photo-strip keychain: 2.5 × 7.5 cm. That is the 7.5 × 2.5 cm window, also written as 3 × 1 inch. Before, strips printed about 2½ times too big and did not fit the keychain.',
+      '🖨️ With Keychain strips at real size turned on in the Print box, an A4, Letter or 8R page now holds 21 keychains (7 across, 3 down), and a 4R photo page holds 3 upright or 5 sideways. 4R works for keychains now too. One frames sheet holds up to 10 strips.',
+      '📏 The Keychain size button in the crop window, and the Keychain paper size in Admin and the Print Station, now say 2.5 × 7.5 cm. Your saved choices carry over, and a booth that had the Keychain paper size picked now prints the smaller, correct size.',
+      '📷 USB cameras set to Balanced power now always refresh live view before the next guest’s first shot, so the previous guest’s last photo can never carry over.'
+    ]
+  },
   {
     date: '2026-12-04', title: 'Website: The Keychain Printing Guide now uses the real 2.5 × 7.5 cm keychain size', for: ['website'],
     items: [

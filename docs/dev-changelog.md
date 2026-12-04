@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-04 — Release Desktop 1.1.149, Android 1.2.63, iPad & iPhone 1.1.72 & Website
+
+- **Bundled features & fixes:** Merges all 11 committed changes onto `origin/main` (booth attract animations, floating sample strip, Look-Up camera cue, thermal receipt printer feed, result reveals, Thank You print beat; dslrBooth-style lively/hype/classic EN/FIL virtual host voice countdown across Web/Desktop/Android/iOS/Tablet Bridge; faster colour filters via `filterColourFn` & CPU-backed GIF frame canvases; GIF build timing diagnostics; Plain text style & Blank/face Ready designs preview; countdown position/opacity navigation & polish; Canon SELPHY CP-series borderless overscan compensation on JS/Android/Desktop; GIF in one-photo Ready designs & Solo/receipt shape following custom frame/landscape shots; plus `origin/main`'s 2.5 x 7.5 cm keychain sizing and USB camera stale-first-photo fix bundled into offline Desktop/Android/iPad apps).
+- **Pre-release lag & regression audit fixes (`booth-animations.js`, `booth.src.html`, `test-booth-animations.mjs`):**
+  - Eliminated per-frame `offsetParent` forced synchronous layout reflows in Setup preview rAF (`pbRunAttractHost` `id === 'pv'`) and reordered `syncBoothAttractAnimations()` checks so `tabSetup.classList.contains('hidden')` short-circuits before reading `offsetParent` during live sessions / `guestRender()`.
+  - Moved `.pb-rs-lip i` infinite `pbLedPulse` CSS animation strictly under `.pb-receipt-slot.on .pb-rs-lip i` and set `visibility: hidden` when inactive (main + guest screen) so hidden DOM elements never run idle 60fps compositor animations.
+  - Wired `window._pbGifBuildBusy` counter inside `gifFreezeWatch()` so attract canvas rAF loops yield CPU/GPU completely while any GIF/MP4 is encoding; lowered laptop attract `maxSide` (`880 -> 640`) and dual-host FPS (`36 -> 24`, single laptop `30`).
+  - Fixed detached `guestWin` reference retention by splicing completed canvases out of `_pbConfettiCanvases` inside `pbStopConfettiCanvas()`.
+  - Fixed silent `fxReceiptFeed()` when a tablet guest screen is connected (`tabletSoundPack` / `SND_KINDS` do not carry `'receipt'`), so the booth plays `fxPlay('receipt')` locally.
+- **Verified:** `assemble-booth --check`, `test-booth-startup`, `test-booth-animations`, `test-voice-host`, `test-filter-colour`, `test-gif-design-frame`, `test-countdown-position`, `test-canon-selphy-bleed`, `test-text-style-plain`, `test-print-btn-color`, `test-keychain-size`, `test-stale-first-photo`, `test-gallery-download`, `test-updates-notes`, `test-camera-worker-start`, `test-live-assist`, `test-client-fixes`, `desktop/test/test-guest-page-voice`, `desktop/test/test-windows-stability`, `desktop/test/test-applog`, Windows `npm run dist:win` + `desktop/scripts/smoke-test.ps1`. Pre-existing stale check unchanged: `test-camera-quality.mjs` hardcoded `AppLicence.swift` `"1.1.48"`. Mac `.dmg` cannot be verified on this Windows laptop.
+
 ## 2026-12-04 — Keychain guide: paper tabs, A4 then 4R (website only)
 
 - **Ask (owner):** show the keychain layout for A4 and, separately, for 4R, as tabs: "the look in A4, then the look in 4R".

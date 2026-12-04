@@ -9,8 +9,9 @@
 //  - "Chosen layout" / "Solo layout" behave exactly as before
 //  - a missing / multi-photo design falls back to the guest's layout instead of breaking the GIF
 //  - the Extras tab bar (Output mode | Decorations | Video guestbook) is in the built page
-//  - a GIF in the Solo layout takes the shape of the guest's final shot (a landscape custom frame is no longer cut at the sides)
-//    and the fixed portrait 4R Solo sheet is untouched for everything else (prints, previews, a guest already in Solo)
+//  - a GIF in the Solo layout (or a one-photo receipt design) takes the shape of the guest's final shot when the guest used a custom
+//    frame or a landscape layout (a landscape custom frame is no longer cut at the sides); strips and every other built-in layout keep
+//    the fixed portrait Solo card, and prints, previews and a guest already in Solo are untouched
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -83,6 +84,8 @@ function makeEnv(over) {
     guestDesigns: [], guestPickOn: false,
     LAYOUT_DEFS: {
       solo: { name: 'Solo', shots: 1, kind: 'sheet' },
+      myframe: { name: 'My frame', shots: 1, kind: 'frame' },
+      grid4: { name: 'Grid 4', shots: 4, kind: 'sheet' },
       strip4: { name: 'Strip 4', shots: 4, kind: 'strip' },
       land2: { name: 'Landscape 2', shots: 2, kind: 'landscape' },
       receipt1c: { name: 'Receipt Solo colour', shots: 1, kind: 'receipt', color: true }
@@ -104,7 +107,7 @@ function makeEnv(over) {
       composeLog.push({
         key, receiptStyle: sandbox.receiptStyle, titleStyle: sandbox.titleStyle, kicker: sandbox.kickerText, overlay: sandbox.overlay,
         text: sandbox.textColor, label: sandbox.labelInput.value, logo: sandbox.logo, decor: sandbox.decor, backdrop: sandbox.backdropPreset,
-        shape: sandbox.sheetShapeAspect
+        shape: sandbox.gifShapeAspect
       });
       sandbox.currentFrameColor = sandbox.frameColorChoice;       // like frameColorFor() inside the real composeCanvas
       box.width = key === 'receipt1c' ? 600 : 1200; box.height = 1800;
@@ -238,7 +241,7 @@ const boothSnapshot = (s) => JSON.stringify({
   const { ctx } = makeEnv({});
   assert.equal(ctx.sheetContentHeight('solo', 1200, 1800, 260, 0), 1540, 'default Solo = 4R height minus the band');
   assert.equal(ctx.sheetContentHeight('duo', 1200, 1800, 260, 30), 1510, 'other sheets: 4R height minus band and art');
-  ctx.sheetShapeAspect = 1.5;
+  ctx.gifShapeAspect = 1.5;
   assert.equal(ctx.sheetContentHeight('duo', 1200, 1800, 260, 30), 1510, 'a shape set for Solo never changes another sheet');
   assert(ctx.sheetContentHeight('solo', 1200, 1800, 260, 0) < 1000, 'a landscape shape makes the Solo photo area short and wide');
   // the borders drawStyledCell paints use the same helper (so the window above is the window really drawn)
@@ -257,7 +260,7 @@ async function soloRun(env, src) {
   assert(out && out.frames && out.frames.length >= 1, 'GIF frames are produced');
   await out.frames[0].make();
   assert.equal(boothSnapshot(e.sandbox), before, 'booth restored');
-  assert.equal(e.sandbox.sheetShapeAspect, 0, 'the fixed 4R shape is back after the GIF frame is drawn');
+  assert.equal(e.sandbox.gifShapeAspect, 0, 'the fixed 4R shape is back after the GIF frame is drawn');
   return e.composeLog;
 }
 {
@@ -265,7 +268,13 @@ async function soloRun(env, src) {
   assert(log.length >= 2 && log.every((c) => c.key === 'solo' && c.shape === 1.5), 'Solo GIF from a landscape custom frame: window follows the final shot (1.5), got ' + JSON.stringify(log.map((c) => c.shape)));
 
   log = await soloRun({ gifLayoutMode: 'solo', currentLayout: 'strip4' }, SRC({ layout: 'strip4', boxAspect: 1 }));
-  assert(log.every((c) => c.key === 'solo' && c.shape === 1), 'Solo GIF from a strip: square final shots give a square window');
+  assert(log.every((c) => c.key === 'solo' && c.shape === 0), 'Solo GIF from a strip keeps the portrait Solo card (no square-ish GIF)');
+  log = await soloRun({ gifLayoutMode: 'solo', currentLayout: 'grid4' }, SRC({ layout: 'grid4', boxAspect: 1.5 }));
+  assert(log.every((c) => c.key === 'solo' && c.shape === 0), 'Solo GIF from a built-in sheet layout keeps the portrait Solo card');
+  log = await soloRun({ gifLayoutMode: 'solo', currentLayout: 'land2' }, SRC({ layout: 'land2', boxAspect: 1.3 }));
+  assert(log.every((c) => c.key === 'solo' && c.shape === 1.3), 'Solo GIF from a landscape layout follows the final shot');
+  log = await soloRun({ gifLayoutMode: 'solo', currentLayout: 'myframe' }, SRC({ layout: 'frame:abc123', boxAspect: 0.7 }));
+  assert(log.every((c) => c.key === 'solo' && c.shape === 0.7), 'a frame:<id> guest layout is a custom frame too (a portrait spot gives a portrait window)');
 
   log = await soloRun({ gifLayoutMode: 'solo', currentLayout: 'solo' }, SRC({ layout: 'solo', boxAspect: 0.73 }));
   assert(log.every((c) => c.key === 'solo' && c.shape === 0), 'a guest already in Solo keeps the Solo sheet exactly as before');
@@ -284,8 +293,11 @@ async function soloRun(env, src) {
   assert(log.every((c) => c.key === 'solo' && c.shape === 1.5 && c.backdrop === 'none'), 'a Ready design that sits in Solo also follows the final shot');
 
   log = await soloRun({ gifLayoutMode: 'design', gifThemeId: 'music-color-receipt', currentLayout: 'myframe' }, SRC({ boxAspect: 1.5 }));
-  assert(log.every((c) => c.key === 'receipt1c' && c.shape === 0), 'the receipt layout keeps its own fixed photo window');
-  console.log('PASS: the Solo GIF follows the guest\'s final shot only while drawing, only in Solo, and never for a guest already in Solo');
+  assert(log.every((c) => c.key === 'receipt1c' && c.shape === 1.5), 'the one-photo receipt design follows the final shot of a custom frame guest');
+
+  log = await soloRun({ gifLayoutMode: 'design', gifThemeId: 'music-color-receipt', currentLayout: 'strip4' }, SRC({ layout: 'strip4', boxAspect: 1.5 }));
+  assert(log.every((c) => c.key === 'receipt1c' && c.shape === 0), 'the receipt design keeps its own window for a strip guest');
+  console.log('PASS: the Solo / receipt GIF follows the guest\'s final shot only while drawing, only for custom frame and landscape guests, never for strips or a guest already in Solo');
 }
 
 // 3d. the result screen records the shape, and both slideshow frame styles that fall back to Solo use it too
@@ -296,4 +308,55 @@ async function soloRun(env, src) {
   console.log('PASS: boxAspect is recorded and the slideshow frame styles use the Solo shape');
 }
 
-console.log('OK: GIF Ready design frame + Solo follows the final shot');
+// 3e. the real composeReceipt: every receipt style's one-photo window follows the shape, never taller than its own, other counts untouched
+{
+  const receiptFn = extractRange('function composeReceipt(layoutKey, targetCanvas, shots) {', '// ---- Setup controls (Event name section) ----');
+  const styleList = html.slice(html.indexOf('var RECEIPT_STYLES = ['), html.indexOf('];', html.indexOf('var RECEIPT_STYLES = [')) + 2);
+  const styleIds = [...styleList.matchAll(/\['([a-z]+)',/g)].map((m) => m[1]);
+  assert(styleIds.length >= 16, 'found the receipt styles: ' + styleIds.join(','));
+  const photoBoxes = [];
+  const cvCtx = () => {
+    const t = { measureText: (txt) => ({ width: String(txt).length * 7 }), createLinearGradient: () => ({ addColorStop() {} }), getTransform: () => ({ a: 1, b: 0 }) };
+    return new Proxy(t, { get: (o, k) => (k in o ? o[k] : (typeof k === 'string' ? () => {} : undefined)), set: (o, k, v) => { o[k] = v; return true; } });
+  };
+  function receiptEnv() {
+    const sb = {
+      console, Math, Array, Object, Promise, Error, Set, Map, JSON, String, Number, Boolean, RegExp, Date,
+      document: { createElement() { return { width: 1, height: 1, getContext: cvCtx }; } },
+      layoutDef(k) { return { shots: k === 'receipt1c' ? 1 : (k === 'receipt' ? 3 : 1), color: true, kind: 'receipt' }; },
+      labelInput: { value: 'Alitha Rose turns SEVEN' }, kickerText: 'KUROMI PARTY', currentDateLabel: () => 'DEC 4', receiptTime: () => new Date(2026, 11, 4, 12, 0),
+      sessionNumber: 7, receiptStyle: 'classic', receiptCustomNote: '', receiptPrintGrey: false, isOutputTarget: () => false,
+      backdropColor: '#ffffff', textColor: '#000000', lumOf: () => 0.9, overlay: null, gifShapeAspect: 0,
+      roundRect() {}, ditherRegion() {}, pbCaptureDecorBase() {}, drawDecorLayer() {},
+      drawImageCover(ctx, img, x, y, w, h) { photoBoxes.push({ w, h }); },
+      shots: []
+    };
+    sb.window = sb;
+    const c = vm.createContext(sb);
+    vm.runInContext('const RECEIPT_W = 576, RECEIPT_DPI = 203;\n' + styleList + '\n' + receiptFn, c);
+    return { c, sb };
+  }
+  function photoSize(style, key, shape) {
+    const { c, sb } = receiptEnv();
+    sb.receiptStyle = style; sb.gifShapeAspect = shape; photoBoxes.length = 0;
+    const cv = { width: 0, height: 0, getContext: cvCtx };
+    c.composeReceipt(key, cv, [{ _isShot: true, width: 1600, height: 1200 }, { _isShot: true }, { _isShot: true }]);
+    assert(photoBoxes.length >= 1, style + ': a photo was drawn');
+    return { w: photoBoxes[0].w, h: photoBoxes[0].h, canvasH: cv.height };
+  }
+  for (const style of styleIds) {
+    const base = photoSize(style, 'receipt1c', 0);
+    const wide = photoSize(style, 'receipt1c', 1.5);
+    assert(Math.abs(wide.w / wide.h - 1.5) < 0.02, style + ': a 1.5 shape gives a 1.5 photo window, got ' + (wide.w / wide.h).toFixed(3));
+    assert(wide.h < base.h && wide.canvasH < base.canvasH, style + ': the receipt gets shorter with a wide photo');
+    const tall = photoSize(style, 'receipt1c', 0.5);
+    assert(tall.h === base.h && tall.w === base.w, style + ': a final shot taller than the receipt window keeps the style\'s own window');
+    const multi = photoSize(style, 'receipt', 1.5);
+    const multiBase = photoSize(style, 'receipt', 0);
+    assert(multi.h === multiBase.h, style + ': a 3-photo receipt ignores the shape');
+  }
+  assert(!/const ph = n === 1 \? Math\.round\(/.test(receiptFn), 'every receipt style must size its one-photo window through soloPh');
+  console.log('PASS: all ' + styleIds.length + ' receipt styles follow a wider final shot, keep their own window otherwise, and ignore the shape for 2+ photos');
+}
+
+console.log('OK: GIF Ready design frame + Solo / receipt follow the final shot');

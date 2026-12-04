@@ -27194,7 +27194,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                     Chosen layout (Strip, Grid, etc.)</option>
                   <option value="solo" data-tip-title="📷 Solo Frame" data-tip-tag="1-Photo Card"
                     data-tip-preview="solo"
-                    data-tip-desc="Places the motion into a single large 1-photo frame with your event title and branding, even when photos use a strip. The photo takes the shape of the guest's final shot, so a wide photo is not cut at the sides.">
+                    data-tip-desc="Places the motion into a single large 1-photo frame with your event title and branding, even when photos use a strip. With your own custom frame or a landscape layout, the photo takes the shape of the guest's final shot, so a wide photo is not cut at the sides.">
                     Solo layout (1 large frame)</option>
                   <option value="design" data-tip-title="🎨 Ready design" data-tip-tag="1-Photo Design"
                     data-tip-preview="gifdesign"
@@ -34440,10 +34440,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
         return cells;
       }
 
-      // The Solo sheet is a fixed portrait 4R. A GIF drawn in Solo sets sheetShapeAspect (see withGifSoloShape) so the one photo
-      // window takes the SHAPE OF THE GUEST'S FINAL SHOT instead (a landscape frame spot stays landscape and its sides are not cut off).
-      // 0 = every sheet keeps its fixed 4R shape: prints, previews and the guest's own result never set it.
-      var sheetShapeAspect = 0;
+      // The Solo sheet is a fixed portrait 4R. A GIF drawn in Solo (or in a one-photo receipt design) sets gifShapeAspect (see
+      // withGifSoloShape) so the one photo window takes the SHAPE OF THE GUEST'S FINAL SHOT instead (a landscape frame spot stays
+      // landscape and its sides are not cut off). 0 = every sheet and receipt keeps its fixed shape: prints, previews and the
+      // guest's own result never set it.
+      var gifShapeAspect = 0;
       // Content height (above the label band) that makes the Solo photo window exactly `aspect` (w / h).
       // Mirrors sheetCells (one row: margin on the sides and top, half a margin at the bottom) and renderSheet's drawStyledCell border.
       function soloContentHForAspect(W, aspect) {
@@ -34456,7 +34457,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
       }
       // Height of the photo area of a sheet layout. Fixed 4R minus the label band, except a Solo GIF frame that follows the final shot.
       function sheetContentHeight(layoutKey, W, sheetH, bandH, artTop) {
-        if (layoutKey === 'solo' && sheetShapeAspect > 0) return soloContentHForAspect(W, sheetShapeAspect);
+        if (layoutKey === 'solo' && gifShapeAspect > 0) return soloContentHForAspect(W, gifShapeAspect);
         return sheetH - bandH - artTop;
       }
 
@@ -37803,13 +37804,24 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return false;
       }
 
-      // ---- GIF in the Solo layout: the photo window follows the guest's final shot ----
-      // The Solo sheet is a portrait 4R, so a landscape final shot (a custom frame with a wide photo spot) lost its sides in the GIF.
-      // The GIF now takes the shape of the box the guest's FIRST final shot sits in (src.boxAspect, taken when the result is shown),
-      // so the GIF shows the same picture as the final shot. A guest who is already in the Solo layout keeps the Solo sheet as it is.
+      // ---- GIF in a one-photo frame (Solo, or a one-photo receipt design): the photo follows the guest's final shot ----
+      // The Solo sheet is a portrait 4R and the receipt designs have their own near-square window, so a landscape final shot
+      // (a custom frame with a wide photo spot) lost its sides in the GIF. The GIF now takes the shape of the box the guest's
+      // FIRST final shot sits in (src.boxAspect, taken when the result is shown), so it shows the same picture as the final shot.
+      // Only for guests whose photos were shaped by the operator's own design: a custom frame / template, or a landscape layout.
+      // Strips, grids, sheets, polaroids and receipts keep the fixed Solo card (portrait), and a guest already in Solo keeps it as it is.
+      function gifFollowsFinalShape() {
+        try {
+          var lk = gifSrcLayout();
+          if (typeof lk !== 'string' || lk === 'solo') return false;
+          if (/^frame:/.test(lk)) return true;
+          var d = (typeof layoutDef === 'function') ? layoutDef(lk) : LAYOUT_DEFS[lk];
+          return !!d && (d.kind === 'frame' || d.kind === 'landscape');
+        } catch (e) { return false; }
+      }
       function gifSoloAspect() {
         try {
-          if (gifSrcLayout() === 'solo') return 0;
+          if (!gifFollowsFinalShape()) return 0;
           var a = _gifSrc && _gifSrc.boxAspect;
           return a > 0 ? Math.max(0.5, Math.min(2.2, a)) : 0;
         } catch (e) { return 0; }
@@ -37818,11 +37830,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function gifFinalBoxAspect() {
         try { var a = shotBoxAspect(0); return a > 0 ? a : 0; } catch (e) { return 0; }
       }
-      // Runs fn (a synchronous composeCanvas) with the Solo shape applied, then puts the fixed 4R shape back.
+      // Runs fn (a synchronous composeCanvas) with the final shot's shape applied (Solo and one-photo receipt frames only),
+      // then puts the fixed shape back.
       function withGifSoloShape(key, fn) {
-        var prevShape = sheetShapeAspect;
-        sheetShapeAspect = (key === 'solo') ? gifSoloAspect() : 0;
-        try { return fn(); } finally { sheetShapeAspect = prevShape; }
+        var prevShape = gifShapeAspect, shaped = (key === 'solo');
+        if (!shaped) { try { var kd = (typeof layoutDef === 'function') ? layoutDef(key) : LAYOUT_DEFS[key]; shaped = !!kd && kd.kind === 'receipt'; } catch (e) { } }
+        gifShapeAspect = shaped ? gifSoloAspect() : 0;
+        try { return fn(); } finally { gifShapeAspect = prevShape; }
       }
 
       function gifShotCountForKey(k) {
@@ -37920,7 +37934,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (gh) gh.textContent = gifLayoutMode === 'raw' ? 'The GIF is the plain camera view, without your frame or title.'
           : gifLayoutMode === 'design'
             ? (gTheme
-              ? 'The GIF sits in the “' + gTheme.name + '” design, whatever layout the guest used. Only the GIF uses it: guests do not get it as a print choice.'
+              ? 'The GIF sits in the “' + gTheme.name + '” design, whatever layout the guest used. Only the GIF uses it: guests do not get it as a print choice. With your own custom frame or a landscape layout, a wide final shot is not cut at the sides.'
               : (gifThemeId
                 ? 'That design is not available any more. Pick another below. Until then the GIF follows the guest’s layout.'
                 : 'Pick a one-photo design below. Until you do, the GIF follows the guest’s layout.'))
@@ -37928,7 +37942,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               ? (guestVaries
                 ? 'Recommended · Linked to the layout each guest picks, with your branding and design.'
                 : 'Recommended · Linked to your chosen layout (' + curLayoutName + ') with your branding and design.')
-              : 'The GIF sits in the one-photo Solo layout with your frame, title and design, even when photos use a strip. The photo takes the shape of the guest’s final shot, so a wide photo is not cut at the sides.';
+              : 'The GIF sits in the one-photo Solo layout with your frame, title and design, even when photos use a strip. With your own custom frame or a landscape layout, the photo takes the shape of the guest’s final shot, so a wide photo is not cut at the sides.';
 
         var isSingleBoxGif = noMultiPossible || gifLayoutMode === 'solo' || gifLayoutMode === 'raw' || !!gTheme;
         var mSel = document.getElementById('gifMotionStyleSelect'), mh = document.getElementById('gifMotionStyleHint');
@@ -55728,6 +55742,9 @@ async function encodeMp4(framesObj, opts) {
         const serif = "'Playfair Display', 'Times New Roman', Georgia, serif";
         const roundF = "'Fredoka', 'Poppins', system-ui, sans-serif";
         const n = Math.max(1, layoutDef(layoutKey).shots);
+        // A one-photo receipt GIF frame (gifShapeAspect set by withGifSoloShape) never makes the photo window taller than the style's own,
+        // so a wider final shot is not cut at the sides; a taller final shot keeps the receipt's own window.
+        const soloPh = (w, dflt) => (n === 1 && gifShapeAspect > 0) ? Math.min(dflt, Math.round(w / gifShapeAspect)) : dflt;
         const nameRaw = (labelInput.value || '').trim() || 'PHOTO BOOTH';
         const name = nameRaw.toUpperCase();
         const kick = (kickerText || '').trim().toUpperCase();
@@ -55878,7 +55895,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 1. NOW PLAYING (MUSIC PLAYER) ----
         if (style === 'player') {
           const M = 32, inner = W - 2 * M;
-          const ph = n === 1 ? Math.round(inner * 1.02) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
+          const ph = n === 1 ? soloPh(inner, Math.round(inner * 1.02)) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
           const gap = n === 1 ? 0 : 12;
           const fitTitle = fitText(nameRaw, '700 {S}px ' + sans, inner - 64, 34, 20, true);
           const titleBlockH = fitTitle.lines.length * fitTitle.fs * 1.15 + 34;
@@ -55980,7 +55997,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 2. MIXTAPE TRACKLIST ----
         if (style === 'mixtape') {
           const M = 32, inner = W - 2 * M;
-          const ph = n === 1 ? Math.round(inner * 0.96) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.68) : Math.round(inner * 0.56);
+          const ph = n === 1 ? soloPh(inner, Math.round(inner * 0.96)) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.68) : Math.round(inner * 0.56);
           const gap = n === 1 ? 0 : 12;
           const fitTitle = fitText(name, '700 {S}px ' + mono, inner, 38, 22, true);
           const headH = 128 + fitTitle.lines.length * fitTitle.fs * 1.12 + (kick ? 30 : 0) + 46;
@@ -56043,7 +56060,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 3. COLLECTIBLE STAT CARD ----
         if (style === 'statcard') {
           const M = 18, cM = 34, cW = W - 2 * cM;
-          const ph = n === 1 ? Math.round(cW * 1.02) : n === 2 ? Math.round(cW * 0.74) : n === 3 ? Math.round(cW * 0.62) : Math.round(cW * 0.5);
+          const ph = n === 1 ? soloPh(cW, Math.round(cW * 1.02)) : n === 2 ? Math.round(cW * 0.74) : n === 3 ? Math.round(cW * 0.62) : Math.round(cW * 0.5);
           const gap = n === 1 ? 0 : 10;
           const titleFit = fitText(name, '800 {S}px ' + display, cW - 140, 44, 24, false);
           const rNoteH = rNoteU ? 26 : 0;
@@ -56117,7 +56134,7 @@ async function encodeMp4(framesObj, opts) {
         if (style === 'zine') {
           const M = 22, inner = W - 2 * M;
           const pM = 46, pW = W - 2 * pM;
-          const ph = n === 1 ? Math.round(pW * 1.1) : n === 2 ? Math.round(pW * 0.78) : n === 3 ? Math.round(pW * 0.66) : Math.round(pW * 0.54);
+          const ph = n === 1 ? soloPh(pW, Math.round(pW * 1.1)) : n === 2 ? Math.round(pW * 0.78) : n === 3 ? Math.round(pW * 0.66) : Math.round(pW * 0.54);
           const gap = n === 1 ? 0 : 10;
           const mastFit = fitText(name, '700 {S}px ' + display, inner - 36, 64, 34, false);
           const rNoteH = rNoteU ? 30 : 0;
@@ -56185,7 +56202,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 5. DAILY GAZETTE FRONT PAGE ----
         if (style === 'gazette') {
           const M = 24, inner = W - 2 * M;
-          const ph = n === 1 ? Math.round(inner * 1.02) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
+          const ph = n === 1 ? soloPh(inner, Math.round(inner * 1.02)) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
           const gap = n === 1 ? 0 : 12;
           const mast = kick || 'THE DAILY CHRONICLE';
           const mastFit = fitText(mast, '700 {S}px ' + serif, inner, 32, 18, false);
@@ -56232,7 +56249,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 6. ATELIER EDITORIAL MAGAZINE COVER ----
         if (style === 'editorial') {
           const M = 26, inner = W - 2 * M;
-          const ph = n === 1 ? Math.round(inner * 1.18) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
+          const ph = n === 1 ? soloPh(inner, Math.round(inner * 1.18)) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
           const gap = n === 1 ? 0 : 12;
           const mastFit = fitText(name, '700 {S}px ' + serif, inner, 60, 28, false);
           const rNoteH = rNoteU ? 26 : 0;
@@ -56263,7 +56280,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 7. RETRO BOUNTY POSTER ----
         if (style === 'wanted') {
           const M = 22, inner = W - 2 * M, pM = 40, pW = W - 2 * pM;
-          const ph = n === 1 ? Math.round(pW * 1.05) : n === 2 ? Math.round(pW * 0.76) : n === 3 ? Math.round(pW * 0.64) : Math.round(pW * 0.52);
+          const ph = n === 1 ? soloPh(pW, Math.round(pW * 1.05)) : n === 2 ? Math.round(pW * 0.76) : n === 3 ? Math.round(pW * 0.64) : Math.round(pW * 0.52);
           const gap = n === 1 ? 0 : 10;
           const nameFit = fitText(name, '700 {S}px ' + serif, pW, 30, 18, false);
           const rNoteH = rNoteU ? 26 : 0;
@@ -56297,7 +56314,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 8. VINTAGE ADMIT-ONE TICKET ----
         if (style === 'ticket') {
           const M = 22, inner = W - 2 * M, pM = 40, pW = W - 2 * pM;
-          const ph = n === 1 ? Math.round(pW * 1.05) : n === 2 ? Math.round(pW * 0.78) : n === 3 ? Math.round(pW * 0.66) : Math.round(pW * 0.54);
+          const ph = n === 1 ? soloPh(pW, Math.round(pW * 1.05)) : n === 2 ? Math.round(pW * 0.78) : n === 3 ? Math.round(pW * 0.66) : Math.round(pW * 0.54);
           const gap = n === 1 ? 0 : 12;
           const nameFit = fitText(name, '700 {S}px ' + display, pW, 44, 24, true);
           const stubY = 104;
@@ -56341,7 +56358,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 9. KEEPSAKE VOW RECEIPT (WEDDING) ----
         if (style === 'wedding') {
           const M = 28, inner = W - 2 * M, pM = 40, pW = W - 2 * pM;
-          const ph = n === 1 ? Math.round(pW * 1.08) : n === 2 ? Math.round(pW * 0.8) : n === 3 ? Math.round(pW * 0.68) : Math.round(pW * 0.56);
+          const ph = n === 1 ? soloPh(pW, Math.round(pW * 1.08)) : n === 2 ? Math.round(pW * 0.8) : n === 3 ? Math.round(pW * 0.68) : Math.round(pW * 0.56);
           const gap = n === 1 ? 0 : 12;
           const nameFit = fitText(nameRaw, '700 {S}px ' + serif, pW, 42, 22, true);
           const headH = 56 + 34 + nameFit.lines.length * nameFit.fs * 1.12 + 46;
@@ -56380,7 +56397,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 10. MINIMALIST STUDIO TAG ----
         if (style === 'minimal') {
           const M = 32, inner = W - 2 * M;
-          const ph = n === 1 ? Math.round(inner * 1.15) : n === 2 ? Math.round(inner * 0.8) : n === 3 ? Math.round(inner * 0.68) : Math.round(inner * 0.56);
+          const ph = n === 1 ? soloPh(inner, Math.round(inner * 1.15)) : n === 2 ? Math.round(inner * 0.8) : n === 3 ? Math.round(inner * 0.68) : Math.round(inner * 0.56);
           const gap = n === 1 ? 0 : 18;
           const nameFit = fitText(name, '700 {S}px ' + sans, inner, 34, 20, true);
           const rNoteH = rNoteU ? 26 : 0;
@@ -56419,7 +56436,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 11. BOARDING PASS FLIGHT SLIP ----
         if (style === 'boarding') {
           const M = 22, inner = W - 2 * M, pM = 36, pW = W - 2 * pM;
-          const ph = n === 1 ? Math.round(pW * 1.02) : n === 2 ? Math.round(pW * 0.76) : n === 3 ? Math.round(pW * 0.64) : Math.round(pW * 0.52);
+          const ph = n === 1 ? soloPh(pW, Math.round(pW * 1.02)) : n === 2 ? Math.round(pW * 0.76) : n === 3 ? Math.round(pW * 0.64) : Math.round(pW * 0.52);
           const gap = n === 1 ? 0 : 12;
           const nameFit = fitText(name, '700 {S}px ' + display, pW, 40, 22, true);
           const rNoteH = rNoteU ? 28 : 0;
@@ -56467,7 +56484,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 12. KAWAII CAFE ORDER SLIP ----
         if (style === 'kawaii') {
           const M = 28, inner = W - 2 * M, pM = 38, pW = W - 2 * pM;
-          const ph = n === 1 ? Math.round(pW * 1.04) : n === 2 ? Math.round(pW * 0.78) : n === 3 ? Math.round(pW * 0.66) : Math.round(pW * 0.54);
+          const ph = n === 1 ? soloPh(pW, Math.round(pW * 1.04)) : n === 2 ? Math.round(pW * 0.78) : n === 3 ? Math.round(pW * 0.66) : Math.round(pW * 0.54);
           const gap = n === 1 ? 0 : 12;
           const nameFit = fitText(nameRaw, '700 {S}px ' + roundF, pW, 38, 22, true);
           const rNoteH = rNoteU ? 28 : 0;
@@ -56509,7 +56526,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 13. Y2K DIGICAM FILM ROLL ----
         if (style === 'digicam') {
           const M = 26, inner = W - 2 * M;
-          const ph = n === 1 ? Math.round(inner * 1.04) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
+          const ph = n === 1 ? soloPh(inner, Math.round(inner * 1.04)) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
           const gap = n === 1 ? 0 : 14;
           const nameFit = fitText(name, '700 {S}px ' + mono, inner, 34, 20, true);
           const rNoteH = rNoteU ? 26 : 0;
@@ -56550,7 +56567,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 14. COQUETTE RIBBON LOVE NOTE ----
         if (style === 'loveletter') {
           const M = 26, inner = W - 2 * M, pM = 40, pW = W - 2 * pM;
-          const ph = n === 1 ? Math.round(pW * 1.06) : n === 2 ? Math.round(pW * 0.78) : n === 3 ? Math.round(pW * 0.66) : Math.round(pW * 0.54);
+          const ph = n === 1 ? soloPh(pW, Math.round(pW * 1.06)) : n === 2 ? Math.round(pW * 0.78) : n === 3 ? Math.round(pW * 0.66) : Math.round(pW * 0.54);
           const gap = n === 1 ? 0 : 12;
           const nameFit = fitText(nameRaw, '700 {S}px ' + serif, pW, 42, 22, true);
           const rNoteH = rNoteU ? 26 : 0;
@@ -56591,7 +56608,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 15. ARTISAN CAFE MENU RECEIPT ----
         if (style === 'matchamenu') {
           const M = 30, inner = W - 2 * M;
-          const ph = n === 1 ? Math.round(inner * 1.04) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
+          const ph = n === 1 ? soloPh(inner, Math.round(inner * 1.04)) : n === 2 ? Math.round(inner * 0.78) : n === 3 ? Math.round(inner * 0.66) : Math.round(inner * 0.54);
           const gap = n === 1 ? 0 : 12;
           const nameFit = fitText(nameRaw, '700 {S}px ' + serif, inner, 42, 22, true);
           const rNoteH = rNoteU ? 26 : 0;
@@ -56625,7 +56642,7 @@ async function encodeMp4(framesObj, opts) {
         // ---- 16. CLASSIC POS RECEIPT (DEFAULT) ----
         const M = 34, inner = W - 2 * M;
         let ph = Math.round(inner * 0.92), gap = 14;
-        if (n === 1) { ph = Math.round(inner * 1.15); gap = 0; }
+        if (n === 1) { ph = soloPh(inner, Math.round(inner * 1.15)); gap = 0; }
         else if (n === 2) { ph = Math.round(inner * 0.82); gap = 14; }
         else if (n === 4) { ph = Math.round(inner * 0.72); gap = 12; }
         const rNoteH = rNoteU ? 34 : 0;

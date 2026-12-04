@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-04 — Next guest's first photo was the previous guest's last frame (USB cameras, website, 2026-12-04)
+
+- **Report (client, online website booth):** the last photo of the previous session showed up as the first photo of the next session, also when a different photo was retaken; only a page refresh cleared it. Camera type not given.
+- **Cause found in code (not reproduced on a real camera):** Camera power "Balanced" (website 2026-12-03, Desktop 1.1.147) keeps a USB camera awake for 3 minutes after a guest, so it is no longer put to sleep and woken between guests. The wake path was what turned live view on and waited for a new picture. After a session's last photo the camera helper's live pictures stay paused (`usbCam.shotsDone`) and a Canon has left live view, so `usbCam.canvas` still held the previous guest's last live frame. `captureShot` grabbed that canvas as the stand-in for the next first photo, and `finalizeShotCanvas` kept it as the photo whenever the camera's own photo was late or failed. A browser-only (WebUSB) Canon that left live view stops sending pictures the same way.
+- **Fix (`protected/src/booth.src.html`):** `camEnsureLive` now calls `usbFreshLive()` (viewfinder on, wait up to 6 s for a new picture) when `usbFramesPaused()` (helper: `shotsDone`; no helper: last picture over 5 s old); `startSession` starts it while "Get ready" shows. `captureShot` only grabs a stand-in when `usbLiveFrameFresh()` (picture under 2.5 s old). A shot that still comes out missing is taken again, twice at most, in the `startSession` loop and in `reviewPhase`.
+- **Webcams:** checked in the Browser pane with a fake `getUserMedia` stream, three guests in a row plus a retake of photo 2: every photo was its own guest's, nothing carried over. The cause above does not touch a webcam.
+- **Tests:** `node scripts/test-stale-first-photo.mjs` (new; runs the real `camEnsureLive` / `usbFramesPaused` / `usbFreshLive` / `usbLiveFrameFresh` against a stand-in camera). `assemble-booth --check`, `test-booth-startup`, `test-live-assist`, `test-last-photo-wait-save` pass. `test-camera-quality` has one failing check that was already stale: the iOS `AppLicence.swift` fallback version string.
+- **Not checked:** a real Canon / Nikon through the Print Helper or WebUSB; whether this client uses one at all (if they use a webcam this is not their cause).
+
+---
+
 ## 2026-12-03 — 360 Studio & 360 Arm Cam: Unobstructed Preview Stage, Clean Full-Screen Preview, Zero-Loop Full-Raw 8-Motion Solver & 15s Capture (Android 1.2.62, iOS 1.1.71, SpinArm Android 1.0.5, SpinArm iOS 1.0.6)
 
 - **Unobstructed preview overlay (`SpinArmActivity.kt`, `SpinStudioSheet.kt`, `SpinArmViewController.swift`, `SpinStudioSheetView.swift`):** Wrapped `liveFxView` + `overlayPreview` inside an aspect-accurate `previewStageBox` (`FIT_CENTER` / `.scaleAspectFit`). Opening 360 Studio hides `topBar` & `bottomBar`, removes backdrop dimming, and fits `previewStageBox` strictly in the open area above (portrait) or left of (landscape/iPad) the Studio sheet; camera HUD idle frames strictly between `topBar` and `bottomBar`; added one-tap `👁` Clean Full-Screen Preview (Studio header, Camera HUD row, or tapping the Studio preview area) that hides all buttons & sheets and pauses Auto-Spin until tapped.

@@ -42492,11 +42492,46 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // Called before anything that needs the picture (a guest starts, a countdown, a photo): waits until live view is back.
       async function camEnsureLive() {
         try {
-          usbWantAt = Date.now(); usbCam.shotsDone = false;
+          usbWantAt = Date.now();
+          var paused = usbFramesPaused();
+          usbCam.shotsDone = false;
           if (camSleeping || camSleepPromise || !streamActive) await camLiveWake();
+          else if (paused || usbFreshLivePromise) await usbFreshLive();
         } catch (e) { }
       }
       var usbEnsureLive = camEnsureLive;
+
+      // A USB camera through the camera helper that was NOT put to sleep after the last photo (Camera power: Balanced keeps it on for 3
+      // minutes between guests): its live pictures have been paused since that photo (shotsDone) and a Canon has left live view. The
+      // picture on screen is then the previous guest's last frame, and nothing wakes the camera, so the next guest's first photo (or a
+      // retake) used that frame as its stand-in and, when the camera's own photo was late or failed, as the photo itself. Turn live view
+      // on again and wait for a new picture, the same as waking a camera that slept does.
+      // In the browser alone (no camera helper) live pictures are never paused, but a Canon that has left live view just stops sending them:
+      // no picture for 5 s then means live view is off.
+      function usbFramesPaused() {
+        if (!(currentDeviceId === USB_CAM_ID && !!usbCam.active && !!usbCam.camera && !camSleeping && !camSleepPromise)) return false;
+        if (usbIsHelper()) return !!usbCam.shotsDone;
+        return !!usbCam.frameAt && Date.now() - usbCam.frameAt > 5000;
+      }
+      var usbFreshLivePromise = null;
+      function usbFreshLive() {
+        if (usbFreshLivePromise) return usbFreshLivePromise;
+        usbCam.shotsDone = false; usbCam.frameAt = 0; usbCam.kicked = false; usbCam.lastFrameAt = Date.now();
+        usbCam.graceUntil = Math.max(usbCam.graceUntil || 0, Date.now() + 8000);   // no "Reconnecting" while live view comes back
+        usbFreshLivePromise = (async function () {
+          try {
+            try { await usbViewfinderOn(); } catch (e) { if (usbIsCritical(e)) throw e; }
+            const t0 = Date.now();
+            while (!usbCam.frameAt && usbCam.active && Date.now() - t0 < 6000) await new Promise(r => setTimeout(r, 80));
+            usbLog('live-fresh', { camera: usbCam.name, waitMs: Date.now() - t0, gotFrame: !!usbCam.frameAt });
+          } finally { usbFreshLivePromise = null; }
+        })();
+        return usbFreshLivePromise;
+      }
+      // The last live picture is recent enough to stand in for a photo (live view runs at several pictures a second; frameAt is 0 right
+      // after a photo until live view is back).
+      var USB_STANDIN_MAX_AGE_MS = 2500;
+      function usbLiveFrameFresh() { return !!usbCam.frameAt && Date.now() - usbCam.frameAt < USB_STANDIN_MAX_AGE_MS; }
 
       setInterval(async function () {
         try {
@@ -44543,7 +44578,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         let standIn = null, committed = false;
         if (viaCam) {
           usbCam.shooting = true; usbCam.holdLive = false;   // live view pauses while the camera takes and sends the photo
-          try { standIn = grabFrameCanvas(); } catch (e) { }
+          // The live picture stands in for the photo until the camera's own arrives (and replaces it if that fails). Only a recent one:
+          // an old one is the previous guest's (or the previous photo's) last frame and must never end up in the strip.
+          try {
+            if (usbLiveFrameFresh()) standIn = grabFrameCanvas();
+            else usbLog('standin-skipped', { index: index + 1, ageMs: usbCam.frameAt ? Date.now() - usbCam.frameAt : -1 });
+          } catch (e) { }
         } else {
           captureFrame(index);
           if (webcamRes.photo === 'max' && isMaxWebcamShotEligible()) return webcamMaxShot(index);
@@ -45930,6 +45970,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           countdownOverlay.style.display = 'flex';
           await camEnsureLive();
           await countdownThenCapture(pick, true);
+          // No photo and no recent live picture to use instead: take it again (twice at most), never keep a gap or an old picture.
+          for (let again = 0; again < 2 && !sess.cancelled && !shotCanvases[pick]; again++) {
+            try { showToast('That photo did not come through. Taking it again.', 3000); } catch (e) { }
+            countdownOverlay.style.display = 'flex';
+            await camEnsureLive();
+            await countdownThenCapture(pick, true);
+          }
           if (!sess.cancelled) await tabletStillSettle();
           usbCam.shotsDone = true; usbSleepNow();
           if (sess.cancelled) return;
@@ -47347,6 +47394,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         } else if (skipReady === true) {
           await camEnsureLive();   // live view is only on while a guest is using the booth (battery saver)
         }
+        // Camera power "Balanced": the camera was kept awake after the last guest, but its live pictures were paused. Bring them back
+        // now, while "Get ready" shows, so the screen is not stuck on the previous guest's last frame (camEnsureLive waits for it before the countdown).
+        if (usbFramesPaused()) { try { usbFreshLive().catch(function () { }); } catch (e) { } }
         // Show live feed again if we're coming from result state
         video.style.display = 'block';
         previewCanvas.style.display = 'none';
@@ -47408,6 +47458,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             pbReleaseShotCanvas(shotCanvases[i]);
             shotCanvases[i] = null;
             pbClearShotMotionClip(i);
+            updateFilmTrack(); guestCall('shots');
+            continue;
+          }
+          // The camera gave no photo and there was no recent live picture to use instead: take this one again (twice at most) rather than
+          // leave a gap in the strip or keep an old picture.
+          if (!shotCanvases[i] && (sess.missed = (sess.missed || 0) + 1) <= 2) {
+            pbClearShotMotionClip(i);
+            try { showToast('That photo did not come through. Taking it again.', 3000); } catch (e) { }
             updateFilmTrack(); guestCall('shots');
             continue;
           }

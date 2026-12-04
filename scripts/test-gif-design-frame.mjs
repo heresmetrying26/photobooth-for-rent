@@ -9,6 +9,8 @@
 //  - "Chosen layout" / "Solo layout" behave exactly as before
 //  - a missing / multi-photo design falls back to the guest's layout instead of breaking the GIF
 //  - the Extras tab bar (Output mode | Decorations | Video guestbook) is in the built page
+//  - a GIF in the Solo layout takes the shape of the guest's final shot (a landscape custom frame is no longer cut at the sides)
+//    and the fixed portrait 4R Solo sheet is untouched for everything else (prints, previews, a guest already in Solo)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -44,6 +46,8 @@ const engine = extractRange('function sampleClipFrames(', 'var GIF_SLIDE_BGS =')
 const layoutFn = extractRange('async function gifIntoLayout(framesObj)', 'function gifFrameSource(fr)');
 const srcFns = extractRange('var _gifSrc = null;', 'function gifHolds(list)');
 const themeState = extractRange('function withThemeState(t, fn)', 'function drawThemeThumb(');
+const sheetFns = extractRange('const SHEET_W = 1200, SHEET_H = 1800;', '// Every layout the booth offers.');   // sheet sizes, Solo shape helpers
+const cellFns = extractRange('function isMinimalFrameStyle()', 'function drawStyledCell(');                       // the photo border (styledCellPad)
 
 class MockCanvas {
   constructor(w = 300, h = 150) { this.width = w; this.height = h; this._fills = []; }
@@ -94,11 +98,13 @@ function makeEnv(over) {
     frameById() { return null }, frameShotCount() { return 1 },
     camVideoSize() { return { w: 1280, h: 720 }; }, isLowRamIos() { return false; }, applyFilterToCanvas() {}, stampTrialMark() {},
     drawImageCover() {},
+    arts: [], hasArt(n) { return sandbox.arts.indexOf(n) >= 0; },
     // what the real composeCanvas would see: the state at the moment it is called
     composeCanvas(key, box, slots) {
       composeLog.push({
         key, receiptStyle: sandbox.receiptStyle, titleStyle: sandbox.titleStyle, kicker: sandbox.kickerText, overlay: sandbox.overlay,
-        text: sandbox.textColor, label: sandbox.labelInput.value, logo: sandbox.logo, decor: sandbox.decor, backdrop: sandbox.backdropPreset
+        text: sandbox.textColor, label: sandbox.labelInput.value, logo: sandbox.logo, decor: sandbox.decor, backdrop: sandbox.backdropPreset,
+        shape: sandbox.sheetShapeAspect
       });
       sandbox.currentFrameColor = sandbox.frameColorChoice;       // like frameColorFor() inside the real composeCanvas
       box.width = key === 'receipt1c' ? 600 : 1200; box.height = 1800;
@@ -108,7 +114,7 @@ function makeEnv(over) {
   Object.assign(sandbox, over || {});
   sandbox.window = sandbox;
   const ctx = vm.createContext(sandbox);
-  vm.runInContext([srcFns, themeState, helpers, engine, layoutFn].join('\n'), ctx);
+  vm.runInContext([srcFns, sheetFns, cellFns, themeState, helpers, engine, layoutFn].join('\n'), ctx);
   return { ctx, sandbox, composeLog };
 }
 
@@ -204,4 +210,90 @@ const boothSnapshot = (s) => JSON.stringify({
   console.log('PASS: Chosen layout and Solo layout are unchanged');
 }
 
-console.log('OK: GIF Ready design frame');
+// ---- 3. GIF in the Solo layout follows the shape of the guest's final shot ----
+// 3a. the Solo photo window really comes out at the wanted shape, whatever the border style
+{
+  const styles = [
+    ['classic border', { titleStyle: 'classic', frameColorChoice: '#222222', arts: [] }],
+    ['flat, frame colour auto (no border)', { titleStyle: 'filmframe', frameColorChoice: 'auto', arts: [] }],
+    ['flat, fixed frame colour', { titleStyle: 'minimal', frameColorChoice: '#ffffff', arts: [] }],
+    ['gold frame art', { titleStyle: 'classic', frameColorChoice: '#222222', arts: ['goldframe'] }]
+  ];
+  for (const [label, over] of styles) {
+    const { ctx } = makeEnv(over);
+    for (const aspect of [0.5, 0.8, 1, 4 / 3, 1.5, 16 / 9, 2.2]) {
+      const W = 1200, H = ctx.soloContentHForAspect(W, aspect);
+      const cell = ctx.sheetCells('solo', W, H)[0];
+      const pad = ctx.styledCellPad(cell.w, cell.h, 0.035, 6);
+      const got = (cell.w - 2 * pad) / (cell.h - 2 * pad);
+      assert(Math.abs(got / aspect - 1) < 0.004, label + ': photo window aspect ' + got.toFixed(4) + ' for wanted ' + aspect.toFixed(4));
+      assert(cell.w <= W && cell.h > 0 && H > 0, label + ': the window fits the sheet');
+    }
+  }
+  console.log('PASS: the Solo photo window gets exactly the wanted shape in every border style');
+}
+
+// 3b. nothing else changes: with no shape set a sheet keeps the fixed 4R height; only Solo reads the shape
+{
+  const { ctx } = makeEnv({});
+  assert.equal(ctx.sheetContentHeight('solo', 1200, 1800, 260, 0), 1540, 'default Solo = 4R height minus the band');
+  assert.equal(ctx.sheetContentHeight('duo', 1200, 1800, 260, 30), 1510, 'other sheets: 4R height minus band and art');
+  ctx.sheetShapeAspect = 1.5;
+  assert.equal(ctx.sheetContentHeight('duo', 1200, 1800, 260, 30), 1510, 'a shape set for Solo never changes another sheet');
+  assert(ctx.sheetContentHeight('solo', 1200, 1800, 260, 0) < 1000, 'a landscape shape makes the Solo photo area short and wide');
+  // the borders drawStyledCell paints use the same helper (so the window above is the window really drawn)
+  assert(/const pad = styledCellPad\(w, h, padRatio, minPad\);\s*drawImageCover\(ctx, img, x \+ pad/.test(html), 'drawStyledCell must use styledCellPad');
+  assert(/layout\.contentH = sheetContentHeight\(layoutKey, layout\.w, sheetH, bandH, artTop\)/.test(html), 'composeCanvas must size sheets with sheetContentHeight');
+  console.log('PASS: other sheets and the default Solo keep their fixed 4R height');
+}
+
+// 3c. the GIF applies the shape only while it draws, only in Solo, only when the guest was not already in Solo
+const SRC = (over) => Object.assign({ shots: null, clips: null, layout: 'myframe', boxAspect: 1.5, crops: {}, decor: [] }, over || {});
+async function soloRun(env, src) {
+  const e = makeEnv(env);
+  e.ctx._gifSrc = Object.assign(src, { shots: e.sandbox.shotCanvases, clips: e.sandbox.shotMotionClips });
+  const before = boothSnapshot(e.sandbox);
+  const out = await e.ctx.gifIntoLayout({ frames: [], width: 640, height: 480 });
+  assert(out && out.frames && out.frames.length >= 1, 'GIF frames are produced');
+  await out.frames[0].make();
+  assert.equal(boothSnapshot(e.sandbox), before, 'booth restored');
+  assert.equal(e.sandbox.sheetShapeAspect, 0, 'the fixed 4R shape is back after the GIF frame is drawn');
+  return e.composeLog;
+}
+{
+  let log = await soloRun({ gifLayoutMode: 'solo', currentLayout: 'myframe' }, SRC({ layout: 'myframe', boxAspect: 1.5 }));
+  assert(log.length >= 2 && log.every((c) => c.key === 'solo' && c.shape === 1.5), 'Solo GIF from a landscape custom frame: window follows the final shot (1.5), got ' + JSON.stringify(log.map((c) => c.shape)));
+
+  log = await soloRun({ gifLayoutMode: 'solo', currentLayout: 'strip4' }, SRC({ layout: 'strip4', boxAspect: 1 }));
+  assert(log.every((c) => c.key === 'solo' && c.shape === 1), 'Solo GIF from a strip: square final shots give a square window');
+
+  log = await soloRun({ gifLayoutMode: 'solo', currentLayout: 'solo' }, SRC({ layout: 'solo', boxAspect: 0.73 }));
+  assert(log.every((c) => c.key === 'solo' && c.shape === 0), 'a guest already in Solo keeps the Solo sheet exactly as before');
+
+  log = await soloRun({ gifLayoutMode: 'solo' }, SRC({ boxAspect: undefined }));
+  assert(log.every((c) => c.shape === 0), 'no known final shot shape: the fixed Solo sheet');
+  log = await soloRun({ gifLayoutMode: 'solo' }, SRC({ boxAspect: 6 }));
+  assert(log.every((c) => c.shape === 2.2), 'a very wide shape is held to 2.2');
+  log = await soloRun({ gifLayoutMode: 'solo' }, SRC({ boxAspect: 0.2 }));
+  assert(log.every((c) => c.shape === 0.5), 'a very tall shape is held to 0.5');
+
+  log = await soloRun({ gifLayoutMode: 'follow', currentLayout: 'strip4' }, SRC({ layout: 'strip4', boxAspect: 1.5 }));
+  assert(log.every((c) => c.key === 'strip4' && c.shape === 0), 'Chosen layout (not Solo): untouched');
+
+  log = await soloRun({ gifLayoutMode: 'design', gifThemeId: 'classic-no-layout', currentLayout: 'myframe' }, SRC({ boxAspect: 1.5 }));
+  assert(log.every((c) => c.key === 'solo' && c.shape === 1.5 && c.backdrop === 'none'), 'a Ready design that sits in Solo also follows the final shot');
+
+  log = await soloRun({ gifLayoutMode: 'design', gifThemeId: 'music-color-receipt', currentLayout: 'myframe' }, SRC({ boxAspect: 1.5 }));
+  assert(log.every((c) => c.key === 'receipt1c' && c.shape === 0), 'the receipt layout keeps its own fixed photo window');
+  console.log('PASS: the Solo GIF follows the guest\'s final shot only while drawing, only in Solo, and never for a guest already in Solo');
+}
+
+// 3d. the result screen records the shape, and both slideshow frame styles that fall back to Solo use it too
+{
+  assert(/boxAspect: gifFinalBoxAspect\(\), crops: shotCrops/.test(html), 'the GIF source snapshot must carry boxAspect');
+  assert(/withGifSoloShape\(key, function \(\) \{ composeCanvas\(key, box, slots\); \}\)/.test(html), 'slideshow "layout" frames must use the Solo shape');
+  assert(/withGifSoloShape\(key, function \(\) \{ composeCanvas\(key, box, \[slot\]\); \}\)/.test(html), 'slideshow "design" frames must use the Solo shape');
+  console.log('PASS: boxAspect is recorded and the slideshow frame styles use the Solo shape');
+}
+
+console.log('OK: GIF Ready design frame + Solo follows the final shot');

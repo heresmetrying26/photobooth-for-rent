@@ -27190,7 +27190,7 @@
                     Chosen layout (Strip, Grid, etc.)</option>
                   <option value="solo" data-tip-title="📷 Solo Frame" data-tip-tag="1-Photo Card"
                     data-tip-preview="solo"
-                    data-tip-desc="Places the motion into a single large 1-photo frame with your event title and branding, even when photos use a strip.">
+                    data-tip-desc="Places the motion into a single large 1-photo frame with your event title and branding, even when photos use a strip. The photo takes the shape of the guest's final shot, so a wide photo is not cut at the sides.">
                     Solo layout (1 large frame)</option>
                   <option value="design" data-tip-title="🎨 Ready design" data-tip-tag="1-Photo Design"
                     data-tip-preview="gifdesign"
@@ -34436,6 +34436,26 @@
         return cells;
       }
 
+      // The Solo sheet is a fixed portrait 4R. A GIF drawn in Solo sets sheetShapeAspect (see withGifSoloShape) so the one photo
+      // window takes the SHAPE OF THE GUEST'S FINAL SHOT instead (a landscape frame spot stays landscape and its sides are not cut off).
+      // 0 = every sheet keeps its fixed 4R shape: prints, previews and the guest's own result never set it.
+      var sheetShapeAspect = 0;
+      // Content height (above the label band) that makes the Solo photo window exactly `aspect` (w / h).
+      // Mirrors sheetCells (one row: margin on the sides and top, half a margin at the bottom) and renderSheet's drawStyledCell border.
+      function soloContentHForAspect(W, aspect) {
+        var m = W * 0.05, iw = W - 2 * m, ch = iw / aspect;
+        for (var i = 0; i < 4; i++) {
+          var p = styledCellPad(iw, ch, 0.035, 6);
+          ch = (iw - 2 * p) / aspect + 2 * p;
+        }
+        return Math.round(ch + m * 1.5);
+      }
+      // Height of the photo area of a sheet layout. Fixed 4R minus the label band, except a Solo GIF frame that follows the final shot.
+      function sheetContentHeight(layoutKey, W, sheetH, bandH, artTop) {
+        if (layoutKey === 'solo' && sheetShapeAspect > 0) return soloContentHForAspect(W, sheetShapeAspect);
+        return sheetH - bandH - artTop;
+      }
+
       // Every layout the booth offers. kind: 'strip' (tall strip; prints two side
       // by side on wider paper), 'polaroid' (the original 2x2 polaroid grid), or
       // 'sheet' (cells on a 4R sheet). bandOk = supports a custom photo placed in
@@ -37779,6 +37799,28 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return false;
       }
 
+      // ---- GIF in the Solo layout: the photo window follows the guest's final shot ----
+      // The Solo sheet is a portrait 4R, so a landscape final shot (a custom frame with a wide photo spot) lost its sides in the GIF.
+      // The GIF now takes the shape of the box the guest's FIRST final shot sits in (src.boxAspect, taken when the result is shown),
+      // so the GIF shows the same picture as the final shot. A guest who is already in the Solo layout keeps the Solo sheet as it is.
+      function gifSoloAspect() {
+        try {
+          if (gifSrcLayout() === 'solo') return 0;
+          var a = _gifSrc && _gifSrc.boxAspect;
+          return a > 0 ? Math.max(0.5, Math.min(2.2, a)) : 0;
+        } catch (e) { return 0; }
+      }
+      // The shape (w / h) of the box the guest's first final shot sits in right now: the live view's dashed guide uses the same number.
+      function gifFinalBoxAspect() {
+        try { var a = shotBoxAspect(0); return a > 0 ? a : 0; } catch (e) { return 0; }
+      }
+      // Runs fn (a synchronous composeCanvas) with the Solo shape applied, then puts the fixed 4R shape back.
+      function withGifSoloShape(key, fn) {
+        var prevShape = sheetShapeAspect;
+        sheetShapeAspect = (key === 'solo') ? gifSoloAspect() : 0;
+        try { return fn(); } finally { sheetShapeAspect = prevShape; }
+      }
+
       function gifShotCountForKey(k) {
         if (!k) return 1;
         if (/^frame:/.test(k)) {
@@ -37882,7 +37924,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               ? (guestVaries
                 ? 'Recommended · Linked to the layout each guest picks, with your branding and design.'
                 : 'Recommended · Linked to your chosen layout (' + curLayoutName + ') with your branding and design.')
-              : 'The GIF sits in the one-photo Solo layout with your frame, title and design, even when photos use a strip.';
+              : 'The GIF sits in the one-photo Solo layout with your frame, title and design, even when photos use a strip. The photo takes the shape of the guest’s final shot, so a wide photo is not cut at the sides.';
 
         var isSingleBoxGif = noMultiPossible || gifLayoutMode === 'solo' || gifLayoutMode === 'raw' || !!gTheme;
         var mSel = document.getElementById('gifMotionStyleSelect'), mh = document.getElementById('gifMotionStyleHint');
@@ -39045,7 +39087,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         // GIF frame layout = Ready design: draw this frame as that design (its look, receipt style, colours), then put every setting back.
         // withThemeState is synchronous, so a GIF that finishes after the next guest has started never sees a half-swapped booth.
         var gTheme = gifDesignTheme();
-        try { return gTheme ? withThemeState(gTheme, fn) : fn(); }
+        var drawIt = function () { return withGifSoloShape(key, fn); };
+        try { return gTheme ? withThemeState(gTheme, drawIt) : drawIt(); }
         finally {
           overlay = prevOverlay;
           currentFrameColor = prevFrameColor;
@@ -39414,7 +39457,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             for (var z = 0; z < nSlots; z++) slots.push((z < count && imgs[z]) ? imgs[z] : blanks[z]);
             var po = overlay, pc = currentFrameColor;
             if (isSolo) { overlay = null; currentFrameColor = '#ffffff'; }
-            try { composeCanvas(key, box, slots); }
+            try { withGifSoloShape(key, function () { composeCanvas(key, box, slots); }); }
             finally { overlay = po; currentFrameColor = pc; }
             stampTrialMark(box);
           }
@@ -39453,7 +39496,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             var hasCrops = (typeof shotCrops !== 'undefined') && shotCrops;
             if (hasCrops) { savedCrop = shotCrops[0]; shotCrops[0] = shotCrops[i]; }   // the photo goes in slot 0: bring its own crop along
             if (isSolo) { overlay = null; currentFrameColor = '#ffffff'; }
-            try { composeCanvas(key, box, [slot]); }
+            try { withGifSoloShape(key, function () { composeCanvas(key, box, [slot]); }); }
             finally { overlay = po; currentFrameColor = pc; if (hasCrops) shotCrops[0] = savedCrop; }
             stampTrialMark(box);
           }
@@ -39680,7 +39723,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         // after they tap Done or the next session starts; the booth hands these over instead of freeing them.
         var src = {
           shots: shotCanvases, clips: shotMotionClips, layout: currentLayout, session: sessionNumber || 1,
-          crops: shotCrops, decor: guestDecor, flip: flipbookResult, capture: completedGifCapture,
+          boxAspect: gifFinalBoxAspect(), crops: shotCrops, decor: guestDecor, flip: flipbookResult, capture: completedGifCapture,
           format: wantFormat, repeats: wantRepeats
         };
         completedGifCapture = null;
@@ -49040,10 +49083,18 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         }
         return false;
       }
+      // The border drawStyledCell leaves around a photo (0 = the photo fills the cell). One place, so a caller that wants a photo
+      // window of a given shape (the Solo GIF frame) sizes its cell with exactly the border that will be drawn.
+      function styledCellPad(w, h, padRatio, minPad) {
+        const flat = isMinimalFrameStyle();
+        if (typeof hasArt === 'function' && hasArt('goldframe')) return Math.max(5, Math.round(Math.min(w, h) * 0.018));
+        if (flat && (typeof frameColorChoice === 'undefined' || frameColorChoice === 'auto')) return 0;
+        return flat ? Math.max(3, Math.round(Math.min(w, h) * 0.014)) : Math.max(minPad || 6, Math.min(w, h) * (padRatio || 0.03));
+      }
       function drawStyledCell(ctx, img, x, y, w, h, k, padRatio, minPad, shadowAlpha) {
         const flat = isMinimalFrameStyle();
         if (typeof hasArt === 'function' && hasArt('goldframe')) {
-          const pad = Math.max(5, Math.round(Math.min(w, h) * 0.018));
+          const pad = styledCellPad(w, h, padRatio, minPad);
           const cA = typeof apal === 'function' ? apal('foilA', '#b5842a') : '#b5842a';
           const cB = typeof apal === 'function' ? apal('foilB', '#fff0a6') : '#fff0a6';
           const cC = typeof apal === 'function' ? apal('foilC', '#d4a644') : '#d4a644';
@@ -49093,7 +49144,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         ctx.fillRect(x, y, w, h);
         ctx.restore();
         if (img) {
-          const pad = flat ? Math.max(3, Math.round(Math.min(w, h) * 0.014)) : Math.max(minPad || 6, Math.min(w, h) * (padRatio || 0.03));
+          const pad = styledCellPad(w, h, padRatio, minPad);
           drawImageCover(ctx, img, x + pad, y + pad, w - 2 * pad, h - 2 * pad);
         }
       }
@@ -50443,7 +50494,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         // Theme artwork across the top (an awning) gets its own room above the shots.
         const artTop = bandPlacement ? 0 : themeArtTop(layout.w);
         // Sheets are always proportional to 4R: the shots get whatever the label band leaves.
-        if (isSheet) layout.contentH = sheetH - bandH - artTop;
+        if (isSheet) layout.contentH = sheetContentHeight(layoutKey, layout.w, sheetH, bandH, artTop);
         if (layout.templateStrip) layout.contentH = stripH - bandH - artTop;
 
         // Strip + a custom uploaded photo (band placement): the photo becomes a

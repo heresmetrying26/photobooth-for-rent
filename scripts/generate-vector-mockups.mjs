@@ -211,6 +211,53 @@ const svg3 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 360" widt
   <text x="300" y="334" fill="#C93D27" font-size="10.5" font-weight="800">Print at 100% (Actual Size)</text>
 </svg>`;
 
+// 3b. Mockup: the same keychains on 4R photo paper (101.6 x 152.4 mm), same 1.1 px per mm as the A4 drawing.
+// The booth fits 3 upright (3 across x 1 down) or 5 sideways (1 across x 5 down) and picks whichever needs fewer sheets.
+// Sideways strips are turned a quarter turn clockwise (the top of the design faces right), as in buildKeychainSheets().
+const r4W = 101.6 * kcPx, r4H = 152.4 * kcPx;
+const r4Upright = Array.from({ length: 3 }, (_, i) => {
+  const ox = (r4W - (3 * kcW + 2 * kcGap)) / 2, oy = (r4H - kcH) / 2;
+  return `<g transform="translate(${(ox + i * (kcW + kcGap)).toFixed(1)}, ${oy.toFixed(1)})">
+        ${kcStripBody}
+      </g>`;
+}).join('\n      ');
+const r4Sideways = Array.from({ length: 5 }, (_, i) => {
+  const ox = (r4W - kcH) / 2, oy = (r4H - (5 * kcW + 4 * kcGap)) / 2;
+  const x = ox, y = oy + i * (kcW + kcGap);
+  return `<g transform="translate(${(x + kcH).toFixed(1)}, ${y.toFixed(1)}) rotate(90)">
+        ${kcStripBody}
+      </g>`;
+}).join('\n      ');
+const svg6 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 304" width="100%" height="100%" style="background:#FAF7F2;border-radius:12px;font-family:'Manrope',system-ui,sans-serif;">
+  <rect x="0" y="0" width="540" height="304" rx="12" fill="#FAF7F2" stroke="#E4DCCF" stroke-width="1"/>
+
+  <!-- Upright: 3 per page -->
+  <text x="126" y="24" fill="#1C1A1E" font-size="12" font-weight="800" text-anchor="middle">Upright</text>
+  <g transform="translate(70, 34)">
+    <rect width="${r4W}" height="${r4H}" rx="3" fill="#FFFFFF" stroke="#D5CBBF" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.06))"/>
+    <g>
+      ${r4Upright}
+    </g>
+  </g>
+  <text x="126" y="226" fill="#1C1A1E" font-size="11" font-weight="800" text-anchor="middle">3 per page</text>
+  <text x="126" y="242" fill="#6B666C" font-size="10.5" font-weight="600" text-anchor="middle">3 across × 1 down</text>
+
+  <!-- Sideways: 5 per page -->
+  <text x="396" y="24" fill="#1C1A1E" font-size="12" font-weight="800" text-anchor="middle">Sideways</text>
+  <g transform="translate(340, 34)">
+    <rect width="${r4W}" height="${r4H}" rx="3" fill="#FFFFFF" stroke="#D5CBBF" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.06))"/>
+    <g>
+      ${r4Sideways}
+    </g>
+  </g>
+  <text x="396" y="226" fill="#1C1A1E" font-size="11" font-weight="800" text-anchor="middle">5 per page</text>
+  <text x="396" y="242" fill="#6B666C" font-size="10.5" font-weight="600" text-anchor="middle">turned a quarter turn, 5 stacked</text>
+
+  <!-- Notes -->
+  <text x="270" y="270" fill="#6B666C" font-size="10.5" font-weight="600" text-anchor="middle">4R sheet · 102 × 152 mm (4 × 6 in) · the booth turns them sideways when that needs fewer sheets</text>
+  <text x="270" y="288" fill="#C93D27" font-size="10.5" font-weight="800" text-anchor="middle">Print at 100% (Actual Size)</text>
+</svg>`;
+
 // 4. Mockup: Print Settings Modal with Keychain Toggle
 const svg4 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 340" width="100%" height="100%" style="background:#FAF7F2;border-radius:12px;font-family:'Manrope',system-ui,sans-serif;">
   <rect x="0" y="0" width="540" height="340" rx="12" fill="#FAF7F2" stroke="#E4DCCF" stroke-width="1"/>
@@ -351,6 +398,7 @@ const files = [
   ['1-step3-layout-grid.svg', svg1],
   ['2-step3-framesheet-panel.svg', svg2],
   ['3-step3-preview-sheet.svg', svg3],
+  ['6-step3-preview-sheet-4r.svg', svg6],
   ['4-print-settings-modal.svg', svg4],
   ['5-acrylic-assembly.svg', svg5]
 ];
@@ -361,5 +409,5 @@ files.forEach(([name, content]) => {
   console.log('Created vector mockup:', name);
 });
 
-console.log('All 5 vector mockups successfully created!');
+console.log('All ' + files.length + ' vector mockups successfully created!');
 

@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 304" width="100%" height="100%" style="background:#FAF7F2;border-radius:12px;font-family:'Manrope',system-ui,sans-serif;">
+  <rect x="0" y="0" width="540" height="304" rx="12" fill="#FAF7F2" stroke="#E4DCCF" stroke-width="1"/>
+
+  <!-- Upright: 3 per page -->
+  <text x="126" y="24" fill="#1C1A1E" font-size="12" font-weight="800" text-anchor="middle">Upright</text>
+  <g transform="translate(70, 34)">
+    <rect width="111.76" height="167.64000000000001" rx="3" fill="#FFFFFF" stroke="#D5CBBF" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.06))"/>
+    <g>
+      <g transform="translate(12.4, 42.6)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(42.1, 42.6)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(71.8, 42.6)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+    </g>
+  </g>
+  <text x="126" y="226" fill="#1C1A1E" font-size="11" font-weight="800" text-anchor="middle">3 per page</text>
+  <text x="126" y="242" fill="#6B666C" font-size="10.5" font-weight="600" text-anchor="middle">3 across × 1 down</text>
+
+  <!-- Sideways: 5 per page -->
+  <text x="396" y="24" fill="#1C1A1E" font-size="12" font-weight="800" text-anchor="middle">Sideways</text>
+  <g transform="translate(340, 34)">
+    <rect width="111.76" height="167.64000000000001" rx="3" fill="#FFFFFF" stroke="#D5CBBF" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.06))"/>
+    <g>
+      <g transform="translate(97.1, 10.7) rotate(90)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(97.1, 40.4) rotate(90)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(97.1, 70.1) rotate(90)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(97.1, 99.8) rotate(90)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(97.1, 129.5) rotate(90)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+    </g>
+  </g>
+  <text x="396" y="226" fill="#1C1A1E" font-size="11" font-weight="800" text-anchor="middle">5 per page</text>
+  <text x="396" y="242" fill="#6B666C" font-size="10.5" font-weight="600" text-anchor="middle">turned a quarter turn, 5 stacked</text>
+
+  <!-- Notes -->
+  <text x="270" y="270" fill="#6B666C" font-size="10.5" font-weight="600" text-anchor="middle">4R sheet · 102 × 152 mm (4 × 6 in) · the booth turns them sideways when that needs fewer sheets</text>
+  <text x="270" y="288" fill="#C93D27" font-size="10.5" font-weight="800" text-anchor="middle">Print at 100% (Actual Size)</text>
+</svg>

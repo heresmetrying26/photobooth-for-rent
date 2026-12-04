@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-04 — Keychain guide: paper tabs, A4 then 4R (website only)
+
+- **Ask (owner):** show the keychain layout for A4 and, separately, for 4R, as tabs: "the look in A4, then the look in 4R".
+- **Done:** `/keychain-guide/` section 4 has two tabs, "A4, Letter or 8R" (existing drawing `3-step3-preview-sheet.svg`) and "4R photo paper" (new `6-step3-preview-sheet-4r.svg`: 3 upright and 5 sideways, drawn from `keychainFit` / `buildKeychainSheets`, same 1.1 px per mm as the A4 drawing, sideways strips turned a quarter turn clockwise so the top of the design faces right). Plain buttons + `role="tab"`, arrow keys / Home / End work, `/keychain-guide/#4r` opens the 4R tab, and with JavaScript off both panels show. The printable PDF source (page 3) shows both drawings one under the other (it cannot have tabs); all 4 pages still fit (measured in headless Chrome). The generator is `scripts/generate-vector-mockups.mjs` (now 6 mockups); `npm run test:keychain` checks the tabs, both drawings and the 3 / 5 counts.
+- **Not changed:** the booth itself (no app change, nothing to release for Desktop, Android or iPad). One extra line in the website note in `NOTES`.
+- **Not checked:** a real 4R print with sideways strips (does the top really face right on paper; the drawing follows the code, not a print).
+
 ## 2026-12-04 — Keychain size: 2.5 x 7.5 cm, not 2.5 x 7.5 inches (website deployed 2026-12-04; Laptop app and iPad not yet)
 
 - **Report (owner):** compared `/keychain-guide/` with a standard 12-pack acrylic photo-strip blank: 8.3 x 3.3 cm outside, window **7.5 x 2.5 cm (3 x 1 in)**. The guide and the booth both used 2.5 x 7.5 **inches** (63.5 x 190.5 mm), a cm/inch mix-up: every keychain print was 2.54x too big for the blank. The guide's "4R can't print it at 100%" box and "3 per A4" capacity came from the same mistake.

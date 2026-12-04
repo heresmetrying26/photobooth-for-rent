@@ -84,7 +84,7 @@ const files = [
   'docs/360-guide/360-guide.html', 'docs/offline-guide/offline-guide.html', 'scripts/generate-vector-mockups.mjs',
   'public/keychain-guide/img/1-step3-layout-grid.svg', 'public/keychain-guide/img/2-step3-framesheet-panel.svg',
   'public/keychain-guide/img/3-step3-preview-sheet.svg', 'public/keychain-guide/img/4-print-settings-modal.svg',
-  'public/keychain-guide/img/5-acrylic-assembly.svg'
+  'public/keychain-guide/img/5-acrylic-assembly.svg', 'public/keychain-guide/img/6-step3-preview-sheet-4r.svg'
 ];
 {
   const bad = [
@@ -114,6 +114,20 @@ const files = [
     assert(!mmLabel.test(txt), rel + ' still shows the keychain size in mm (25\u00d775 mm); use 2.5\u00d77.5 cm');
   }
   console.log('PASS: keychain labels say cm (' + labelFiles.length + ' files checked)');
+}
+
+// ---- 5. The guide shows the layout for A4 (tab 1) and for 4R (tab 2), on the page and in the printable PDF ----
+{
+  const guide = read('public/keychain-guide/index.html');
+  for (const id of ['tab-a4', 'tab-4r', 'panel-a4', 'panel-4r']) assert(guide.includes('id="' + id + '"'), 'guide page is missing #' + id);
+  assert(guide.includes('img/3-step3-preview-sheet.svg') && guide.includes('img/6-step3-preview-sheet-4r.svg'), 'guide page must show both the A4 and the 4R drawing');
+  assert(read('docs/keychain-guide/keychain-photobooth-guide.html').includes('img/6-step3-preview-sheet-4r.svg'), 'printable guide must show the 4R drawing too');
+  for (const dir of ['docs/keychain-guide/img/', 'public/keychain-guide/img/']) {
+    const svg = read(dir + '6-step3-preview-sheet-4r.svg');
+    assert(svg.includes('3 per page') && svg.includes('5 per page'), dir + ' 4R drawing must say 3 per page and 5 per page');
+    assert(((svg.match(/rotate\(90\)/g) || []).length) === 5, dir + ' 4R drawing must show 5 sideways strips');
+  }
+  console.log('PASS: guide has an A4 tab and a 4R tab (3 upright, 5 sideways), also in the printable PDF source');
 }
 
 console.log('\nAll keychain size checks passed.');

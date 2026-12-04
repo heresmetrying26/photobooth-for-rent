@@ -218,6 +218,22 @@
   }
   .callout-box b { color: var(--red); }
 
+  /* Paper tabs (Section 4). Without JavaScript both panels simply show one after the other. */
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 4px; }
+  .tab-btn {
+    font: inherit; font-weight: 800; font-size: 14px; color: var(--ink);
+    background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+    padding: 9px 18px; cursor: pointer; display: inline-flex; align-items: baseline; gap: 8px;
+  }
+  .tab-btn small { font-size: 12px; font-weight: 700; color: var(--muted); }
+  .tab-btn:hover { border-color: var(--red); }
+  .tab-btn:focus-visible { outline: 3px solid rgba(201,61,39,0.35); outline-offset: 2px; }
+  .tab-btn.is-on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tab-btn.is-on small { color: rgba(255,255,255,0.85); }
+  .tab-panel[hidden] { display: none; }
+  .tab-panel .sub-bullets { margin: 6px 0 0; padding-left: 22px; }
+  .tab-panel .sub-bullets li { margin-bottom: 6px; }
+
   .steps-ol {
     padding-left: 24px;
     margin: 12px 0;
@@ -387,10 +403,31 @@
   <!-- SECTION 4 -->
   <article class="content-card">
     <h2>4. Checking the Preview</h2>
-    <p>Click <b>Open preview</b> (or the eye icon) to check your frames on the sheet. When you print with the Keychain switch on (next step), the print preview shows the real-size layout:</p>
-    <div class="figure">
-      <img src="img/3-step3-preview-sheet.svg" alt="Real-size keychain print layout on A4">
-      <div class="caption"><b>Print layout:</b> keychains packed on an A4 page at real size (2.5 &times; 7.5 cm each, 7 across &times; 3 down fit), with guest photos and dashed cut guides. The drawing is to scale.</div>
+    <p>Click <b>Open preview</b> (or the eye icon) to check your frames on the sheet. When you print with the Keychain switch on (next step), the print preview shows the real-size layout. The keychain is the same size on every paper, only the number per page changes. Pick your paper to see how it looks:</p>
+
+    <div class="tabs" role="tablist" aria-label="Paper size">
+      <button type="button" class="tab-btn is-on" role="tab" id="tab-a4" aria-selected="true" aria-controls="panel-a4">A4, Letter or 8R <small>21 per page</small></button>
+      <button type="button" class="tab-btn" role="tab" id="tab-4r" aria-selected="false" aria-controls="panel-4r" tabindex="-1">4R photo paper <small>3 or 5 per page</small></button>
+    </div>
+
+    <div class="tab-panel" id="panel-a4" role="tabpanel" aria-labelledby="tab-a4">
+      <div class="figure">
+        <img src="img/3-step3-preview-sheet.svg" alt="Real-size keychain print layout on A4">
+        <div class="caption"><b>On A4 (Letter and 8R look the same):</b> keychains packed on the page at real size (2.5 &times; 7.5 cm each, 7 across &times; 3 down fit), with guest photos and dashed cut guides. The drawing is to scale.</div>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="panel-4r" role="tabpanel" aria-labelledby="tab-4r">
+      <div class="figure">
+        <img src="img/6-step3-preview-sheet-4r.svg" alt="Real-size keychain print layouts on 4R: 3 upright or 5 sideways">
+        <div class="caption"><b>On 4R (4 &times; 6 in):</b> the same 2.5 &times; 7.5 cm keychains, <b>3 upright</b> (3 across) or <b>5 sideways</b> (turned a quarter turn and stacked). The drawing is to scale.</div>
+      </div>
+      <ul class="sub-bullets">
+        <li><b>Which way?</b> The booth keeps them upright and only turns them sideways when that needs fewer sheets. Up to 3 keychains print upright on one page, 4 or 5 print sideways on one page.</li>
+        <li><b>More than one page:</b> a 10-strip sheet takes 2 sideways 4R pages (5 + 5). Pick A4, Letter or 8R for a bigger batch on one page.</li>
+        <li><b>Sideways strips:</b> the top of the design faces right on the paper. Turn each cut strip so the top is up before it goes into the keychain.</li>
+        <li><b>Same rules:</b> print at 100% / Actual Size, load 4R paper, keep Borderless off.</li>
+      </ul>
     </div>
   </article>
 
@@ -401,7 +438,7 @@
     
     <div class="figure">
       <img src="img/4-print-settings-modal.svg" alt="Print Settings Modal">
-      <div class="caption"><b>Print Settings:</b> Select A4 paper, toggle ON <b>Keychain strips at real size (2.5&times;7.5 cm)</b>, and confirm the red hint text.</div>
+      <div class="caption"><b>Print Settings:</b> Select A4 (or 4R) paper, toggle ON <b>Keychain strips at real size (2.5&times;7.5 cm)</b>, and confirm the red hint text.</div>
     </div>
 
     <div class="callout-box">
@@ -423,5 +460,35 @@
     <span><a href="/photobooth4u-keychain-printing-guide.pdf" download>Download PDF Version &rarr;</a></span>
   </footer>
 </main>
+<script>
+  // Paper tabs in Section 4: A4 / Letter / 8R, then 4R. Arrow keys move between them.
+  (function () {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs .tab-btn'));
+    if (!tabs.length) return;
+    function show(btn, focus) {
+      tabs.forEach(function (t) {
+        var on = t === btn, panel = document.getElementById(t.getAttribute('aria-controls'));
+        t.classList.toggle('is-on', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        if (panel) panel.hidden = !on;
+      });
+      if (focus) btn.focus();
+    }
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { show(t, false); });
+      t.addEventListener('keydown', function (e) {
+        var k = e.key, n = tabs.length;
+        if (k === 'ArrowRight' || k === 'ArrowDown') { e.preventDefault(); show(tabs[(i + 1) % n], true); }
+        else if (k === 'ArrowLeft' || k === 'ArrowUp') { e.preventDefault(); show(tabs[(i + n - 1) % n], true); }
+        else if (k === 'Home') { e.preventDefault(); show(tabs[0], true); }
+        else if (k === 'End') { e.preventDefault(); show(tabs[n - 1], true); }
+      });
+    });
+    show(tabs[0], false);
+    // A link such as /keychain-guide/#4r opens the 4R tab.
+    if (/^#(4r|panel-4r)$/i.test(location.hash)) show(document.getElementById('tab-4r'), false);
+  })();
+</script>
 </body>
 </html>

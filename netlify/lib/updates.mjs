@@ -444,6 +444,7 @@ export const NOTES = [
     items: [
       '📘 The Keychain Printing Guide and its PDF had the keychain size in inches by mistake. A standard acrylic photo-strip keychain has a window of 7.5 × 2.5 cm (3 × 1 inch), so each strip should be 2.5 × 7.5 cm. The guide now says so, with a size table for the keychain and for each paper.',
       '🖨️ The guide now shows how many keychains fit on each paper: 21 on A4, Letter or 8R, and 3 upright or 5 sideways on 4R. 4R photo paper works for keychains too.',
+      '📑 The guide now shows how the keychains sit on the page with a tab for A4, Letter and 8R, and a tab for 4R photo paper. Tap the tab for the paper you use.',
       '📏 When you order blanks, look for a 7.5 × 2.5 cm (3 × 1 inch) window. Do not size by the outside of the blank, which is about 8.3 × 3.3 cm.',
       '✅ Booths that run from the website, such as a browser or the Android app while online, now print keychain strips at this real size. A booth that already had the Keychain paper size picked now prints the smaller, correct size.',
       '⏳ The Laptop app and the iPad app print the real size once you update them to the latest version, so wait for that update before printing keychains from them.'

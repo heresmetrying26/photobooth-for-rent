@@ -24537,6 +24537,699 @@
       opacity: 0 !important;
       background: transparent !important;
     }
+
+    /* =========================================================================
+       TRENDY BOOTH ANIMATIONS: Attract Ambient Effects, Floating Sample Strip,
+       "Look Up" Camera Cue, Receipt Thermal Feed, Normal Stage & Result Reveals
+       (GPU-composited transform/opacity only — zero backdrop-filter for 60fps
+       on iPad, Android tablets, and laptops.)
+       ========================================================================= */
+    .welcome-overlay {
+      overflow: hidden;
+    }
+
+    .welcome-overlay.on {
+      animation: pbStageFadeIn 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .pb-anim-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      pointer-events: none;
+      display: none;
+    }
+
+    .pb-rc-live-badge {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 5;
+      display: none;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(18, 18, 22, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #F4F4F5;
+      font: 800 11px/1 'Manrope', ui-monospace, monospace;
+      letter-spacing: 0.12em;
+      pointer-events: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    .welcome-pv-frame .pb-rc-live-badge {
+      top: 6px;
+      right: 6px;
+      padding: 3px 7px;
+      font-size: 8px;
+      gap: 4px;
+    }
+
+    .pb-rc-live-badge i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 8px #22C55E;
+      display: inline-block;
+      animation: pbLedPulse 1.4s ease-in-out infinite;
+    }
+
+    /* ---- Floating 3D Sample Photo Strip ---- */
+    .pb-sample-float {
+      position: absolute;
+      z-index: 4;
+      pointer-events: none;
+      display: none;
+      perspective: 900px;
+    }
+
+    .pb-sample-float.is-corner {
+      left: auto !important;
+      top: auto !important;
+      right: 4.5%;
+      bottom: 13%;
+      width: clamp(86px, 20%, 190px);
+      height: auto !important;
+    }
+
+    .welcome-pv-frame .pb-sample-float.is-corner {
+      width: 22%;
+      right: 4%;
+      bottom: 12%;
+    }
+
+    .pb-sample-float-in {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 4px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34), 0 4px 12px rgba(0, 0, 0, 0.18);
+      transform-origin: center center;
+      animation: pbSampleFloat 4.8s ease-in-out infinite;
+    }
+
+    .pb-sample-float.is-land .pb-sample-float-in {
+      animation-name: pbSampleFloatLand;
+    }
+
+    .pb-sample-float.is-corner .pb-sample-float-in {
+      animation-name: pbSampleFloatCorner;
+      border-radius: 6px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.52), 0 0 0 2px rgba(255, 255, 255, 0.85);
+    }
+
+    .pb-sample-float-in img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .pb-sample-sheen {
+      position: absolute;
+      inset: -20%;
+      background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, 0.46) 50%, transparent 64%);
+      transform: translateX(-140%) skewX(-14deg);
+      pointer-events: none;
+      animation: pbSheenSweep 5.2s ease-in-out infinite;
+    }
+
+    @keyframes pbSampleFloat {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(-1.2deg); }
+      50% { transform: translate3d(0, -10px, 0) rotate(1.4deg) scale(1.018); }
+    }
+
+    @keyframes pbSampleFloatLand {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(-3.4deg); }
+      50% { transform: translate3d(0, -11px, 0) rotate(-1.4deg) scale(1.02); }
+    }
+
+    @keyframes pbSampleFloatCorner {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(3deg); }
+      50% { transform: translate3d(0, -9px, 0) rotate(-2deg) scale(1.03); }
+    }
+
+    @keyframes pbSheenSweep {
+      0%, 58% { transform: translateX(-140%) skewX(-14deg); opacity: 0; }
+      68% { opacity: 1; }
+      88% { transform: translateX(150%) skewX(-14deg); opacity: 0.9; }
+      100% { transform: translateX(150%) skewX(-14deg); opacity: 0; }
+    }
+
+    @keyframes pbLedPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.84); }
+    }
+
+    /* ---- Animated "Look Up ▲▲" Camera Cue ---- */
+    .pb-lookup-cue {
+      position: absolute;
+      top: clamp(14px, 4vh, 42px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      opacity: var(--cd-opacity, 1);
+    }
+
+    .pb-lookup-cue.on {
+      display: flex;
+      animation: pbLookUpPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .pb-lookup-chevrons {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .pb-lookup-chevrons svg {
+      width: clamp(54px, 11vmin, 96px);
+      height: clamp(54px, 11vmin, 96px);
+      display: block;
+    }
+
+    .pb-lookup-chevrons .ch1 {
+      animation: pbChevronUp 0.55s ease-out infinite;
+    }
+
+    .pb-lookup-chevrons .ch2 {
+      animation: pbChevronUp 0.55s ease-out 0.14s infinite;
+    }
+
+    .pb-lookup-pill {
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(18, 16, 22, 0.84);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      font: 800 clamp(12px, 2vmin, 17px)/1 'Manrope', sans-serif;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    @keyframes pbLookUpPop {
+      from { opacity: 0; transform: translate(-50%, 16px) scale(0.86); }
+      to { opacity: var(--cd-opacity, 1); transform: translate(-50%, 0) scale(1); }
+    }
+
+    @keyframes pbChevronUp {
+      0% { transform: translateY(10px); opacity: 0.25; }
+      55% { transform: translateY(-4px); opacity: 1; }
+      100% { transform: translateY(-14px); opacity: 0.15; }
+    }
+
+    /* ---- Smooth Choreographed Stage Transitions (Normal & Receipt Booth) ---- */
+    @keyframes pbStageFadeIn {
+      from { opacity: 0; transform: scale(1.02); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .pick-overlay.on {
+      animation: pbPickEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes pbPickEnter {
+      from { opacity: 0; transform: translateY(14px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .ready-overlay.ready-active {
+      animation: pbReadyEnter 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes pbReadyEnter {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .shot-review.on {
+      animation: pbShotSnap 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes pbShotSnap {
+      0% { opacity: 0.15; transform: scale(1.045); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    #qrSection:not(.hidden) {
+      animation: pbResultCardIn 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes pbResultCardIn {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ---- Receipt Photobooth: Realistic Thermal Printer Feed-Out Animation ---- */
+    .pb-receipt-slot {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translate(-50%, -115%);
+      width: min(92%, 440px);
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
+    }
+
+    .pb-receipt-slot.is-preview {
+      width: 82%;
+    }
+
+    .pb-receipt-slot.on {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+
+    .pb-receipt-slot.on.retract {
+      transform: translate(-50%, -120%);
+      opacity: 0;
+    }
+
+    .pb-rs-lip {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 30px;
+      padding: 0 14px;
+      border-radius: 0 0 14px 14px;
+      background: linear-gradient(180deg, #27272A 0%, #141418 72%, #09090B 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-top: 0;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), inset 0 -5px 8px rgba(0, 0, 0, 0.8);
+      color: rgba(255, 255, 255, 0.78);
+      font: 800 10px/1 'Manrope', ui-monospace, monospace;
+      letter-spacing: 0.16em;
+    }
+
+    .pb-receipt-slot.is-preview .pb-rs-lip {
+      height: 20px;
+      font-size: 8px;
+      border-radius: 0 0 9px 9px;
+    }
+
+    .pb-rs-lip::after {
+      content: '';
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: -4px;
+      height: 5px;
+      border-radius: 99px;
+      background: #050507;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    .pb-rs-lip i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 9px #22C55E;
+      display: inline-block;
+      animation: pbLedPulse 0.45s ease-in-out infinite;
+    }
+
+    /* 14-step realistic thermal stepper-motor extrusion — pure GPU translate3d + opacity (zero filter cost on mobile GPUs) */
+    @keyframes pbReceiptFeed {
+      0%   { transform: translate3d(0, -96%, 0); opacity: 0.92; }
+      7%   { transform: translate3d(0, -88%, 0); }
+      13%  { transform: translate3d(0, -86.5%, 0); }
+      21%  { transform: translate3d(0, -76%, 0); }
+      27%  { transform: translate3d(0, -74.5%, 0); }
+      36%  { transform: translate3d(0, -61%, 0); }
+      42%  { transform: translate3d(0, -59.5%, 0); }
+      51%  { transform: translate3d(0, -45%, 0); }
+      57%  { transform: translate3d(0, -43.5%, 0); }
+      66%  { transform: translate3d(0, -29%, 0); }
+      72%  { transform: translate3d(0, -27.5%, 0); }
+      81%  { transform: translate3d(0, -13%, 0); }
+      87%  { transform: translate3d(0, -11.5%, 0); }
+      94%  { transform: translate3d(0, 2.2%, 0); opacity: 1; }
+      100% { transform: translate3d(0, 0%, 0); opacity: 1; }
+    }
+
+    @keyframes pbReceiptFeedCentered {
+      0%   { transform: translate3d(-50%, -146%, 0); opacity: 0.92; }
+      7%   { transform: translate3d(-50%, -138%, 0); }
+      14%  { transform: translate3d(-50%, -136%, 0); }
+      22%  { transform: translate3d(-50%, -125%, 0); }
+      30%  { transform: translate3d(-50%, -123%, 0); }
+      40%  { transform: translate3d(-50%, -109%, 0); }
+      48%  { transform: translate3d(-50%, -107%, 0); }
+      58%  { transform: translate3d(-50%, -92%, 0); }
+      66%  { transform: translate3d(-50%, -90%, 0); }
+      76%  { transform: translate3d(-50%, -74%, 0); }
+      84%  { transform: translate3d(-50%, -72%, 0); }
+      93%  { transform: translate3d(-50%, -48%, 0); opacity: 1; }
+      100% { transform: translate3d(-50%, -50%, 0); opacity: 1; }
+    }
+
+    #stageFrame.pb-anim-receipt-feed,
+    #afterPvFrame.pb-anim-receipt-feed {
+      overflow: hidden !important;
+    }
+
+    #stageFrame.pb-anim-receipt-feed #previewCanvas,
+    #afterPvFrame.pb-anim-receipt-feed #afterPreviewImg {
+      animation: pbReceiptFeed 1.48s linear forwards;
+    }
+
+    #qrPopOv.pb-anim-receipt-feed #qrPopPhoto {
+      animation: pbReceiptFeedCentered 1.48s linear forwards;
+    }
+
+    /* ---- Normal Photobooth Result Reveals (100% compositor transform + opacity — zero filter: blur) ---- */
+    .pb-print-sheen {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+      overflow: hidden;
+    }
+
+    .pb-print-sheen.on::after {
+      content: '';
+      position: absolute;
+      inset: -25%;
+      background: linear-gradient(112deg, transparent 36%, rgba(255, 255, 255, 0.56) 50%, transparent 64%);
+      animation: pbResultSheen 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .pb-print-sheen.on {
+      opacity: 1;
+    }
+
+    .pb-print-sheen.is-develop {
+      background: #fffdf8;
+      animation: pbDevelopVeil 1.08s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .pb-print-sheen.is-flash {
+      background: #ffffff;
+      animation: pbFlashVeil 0.48s ease-out forwards;
+    }
+
+    @keyframes pbDevelopVeil {
+      0%   { opacity: 0.92; }
+      32%  { opacity: 0.62; }
+      100% { opacity: 0; }
+    }
+
+    @keyframes pbFlashVeil {
+      0%   { opacity: 0.85; }
+      100% { opacity: 0; }
+    }
+
+    @keyframes pbResultSheen {
+      0%   { transform: translateX(-130%) skewX(-16deg); opacity: 0; }
+      25%  { opacity: 1; }
+      100% { transform: translateX(145%) skewX(-16deg); opacity: 0; }
+    }
+
+    @keyframes pbStudioSlide {
+      0%   { opacity: 0; transform: translate3d(0, 34px, 0) scale(0.94); }
+      65%  { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.008); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+
+    @keyframes pbStudioSlideCentered {
+      0%   { opacity: 0; transform: translate3d(-50%, calc(-50% + 34px), 0) scale(0.94); }
+      65%  { opacity: 1; transform: translate3d(-50%, calc(-50% - 3px), 0) scale(1.008); }
+      100% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
+    }
+
+    @keyframes pbPolaroidDev {
+      0%   { opacity: 0.2; transform: translate3d(0, -22px, 0) rotate(-3.5deg) scale(1.04); }
+      36%  { opacity: 0.85; transform: translate3d(0, 0, 0) rotate(-1.1deg) scale(1); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+    }
+
+    @keyframes pbPolaroidDevCentered {
+      0%   { opacity: 0.2; transform: translate3d(-50%, calc(-50% - 22px), 0) rotate(-3.5deg) scale(1.04); }
+      36%  { opacity: 0.85; transform: translate3d(-50%, -50%, 0) rotate(-1.1deg) scale(1); }
+      100% { opacity: 1; transform: translate3d(-50%, -50%, 0) rotate(0deg) scale(1); }
+    }
+
+    @keyframes pbFlashPop {
+      0%   { opacity: 0; transform: scale(0.86); }
+      55%  { opacity: 1; transform: scale(1.028); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes pbFlashPopCentered {
+      0%   { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.86); }
+      55%  { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1.028); }
+      100% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
+    }
+
+    #stageFrame.pb-anim-studio-slide #previewCanvas,
+    #afterPvFrame.pb-anim-studio-slide #afterPreviewImg {
+      animation: pbStudioSlide 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #qrPopOv.pb-anim-studio-slide #qrPopPhoto {
+      animation: pbStudioSlideCentered 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #stageFrame.pb-anim-polaroid #previewCanvas,
+    #afterPvFrame.pb-anim-polaroid #afterPreviewImg {
+      animation: pbPolaroidDev 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #qrPopOv.pb-anim-polaroid #qrPopPhoto {
+      animation: pbPolaroidDevCentered 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #stageFrame.pb-anim-flash-confetti #previewCanvas,
+    #afterPvFrame.pb-anim-flash-confetti #afterPreviewImg {
+      animation: pbFlashPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    #qrPopOv.pb-anim-flash-confetti #qrPopPhoto {
+      animation: pbFlashPopCentered 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .pb-confetti-cv {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 9;
+      pointer-events: none;
+      display: none;
+    }
+
+    /* ---- Stylized "Printing · Thank You!" Floating Beat ---- */
+    .pb-print-beat {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      transform: translate(-50%, 24px) scale(0.94);
+      z-index: 265;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 13px 22px 13px 16px;
+      border-radius: 20px;
+      background: rgba(18, 17, 22, 0.94);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.52);
+      opacity: 0;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 0.25s ease, transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+      max-width: min(92vw, 420px);
+    }
+
+    .pb-print-beat[hidden] {
+      display: none !important;
+    }
+
+    .pb-print-beat.on {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    .pb-pb-icon {
+      position: relative;
+      width: 44px;
+      height: 46px;
+      flex: none;
+    }
+
+    .pb-pb-body {
+      position: absolute;
+      top: 4px;
+      left: 2px;
+      right: 2px;
+      height: 22px;
+      border-radius: 7px;
+      background: linear-gradient(180deg, #3F3F46 0%, #1F1F24 100%);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      z-index: 2;
+    }
+
+    .pb-pb-body::after {
+      content: '';
+      position: absolute;
+      right: 6px;
+      top: 6px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 6px #22C55E;
+      animation: pbLedPulse 0.6s infinite;
+    }
+
+    .pb-pb-paper {
+      position: absolute;
+      left: 9px;
+      right: 9px;
+      top: 18px;
+      height: 24px;
+      background: #fff;
+      border-radius: 0 0 3px 3px;
+      z-index: 1;
+      overflow: hidden;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+      transform-origin: top center;
+      animation: pbMiniEject 1.35s ease-in-out infinite;
+    }
+
+    .pb-pb-paper::before {
+      content: '';
+      position: absolute;
+      inset: 4px 4px 8px;
+      border-radius: 2px;
+      background: var(--pb-beat-accent, #C93D27);
+      opacity: 0.78;
+    }
+
+    .pb-print-beat.is-receipt .pb-pb-paper {
+      background: repeating-linear-gradient(180deg, #fff 0 4px, #18181B 4px 6px, #fff 6px 9px);
+      clip-path: polygon(0 0, 100% 0, 100% 88%, 88% 100%, 75% 88%, 62% 100%, 50% 88%, 38% 100%, 25% 88%, 12% 100%, 0 88%);
+    }
+
+    .pb-print-beat.is-receipt .pb-pb-paper::before {
+      display: none;
+    }
+
+    @keyframes pbMiniEject {
+      0%   { transform: translateY(-14px); opacity: 0; }
+      20%  { opacity: 1; }
+      80%  { transform: translateY(3px); opacity: 1; }
+      100% { transform: translateY(6px); opacity: 0; }
+    }
+
+    .pb-pb-txt {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: left;
+    }
+
+    .pb-pb-title {
+      font: 700 20px/1.1 'Fraunces', Georgia, serif;
+      color: #fff;
+      letter-spacing: -0.01em;
+    }
+
+    .pb-pb-sub {
+      font: 700 12.5px/1.3 'Manrope', sans-serif;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    /* Upgraded animated printer icon inside Print-First Hold card */
+    .print-first-hold .pb-pf-printer {
+      position: relative;
+      width: 56px;
+      height: 58px;
+      margin: 0 auto 10px;
+    }
+
+    .print-first-hold .pb-pf-printer .pb-pb-body {
+      top: 4px;
+      height: 28px;
+      border-radius: 9px;
+    }
+
+    .print-first-hold .pb-pf-printer .pb-pb-paper {
+      left: 11px;
+      right: 11px;
+      top: 24px;
+      height: 30px;
+    }
+
+    .print-first-hold.is-receipt .pb-pf-printer .pb-pb-paper {
+      background: repeating-linear-gradient(180deg, #fff 0 4px, #18181B 4px 6px, #fff 6px 10px);
+      clip-path: polygon(0 0, 100% 0, 100% 88%, 88% 100%, 75% 88%, 62% 100%, 50% 88%, 38% 100%, 25% 88%, 12% 100%, 0 88%);
+    }
+
+    .print-first-hold.is-receipt .pb-pf-printer .pb-pb-paper::before {
+      display: none;
+    }
+
+    /* Setup animation chip grid */
+    #welcomeAnimChips,
+    #resultAnimChips {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    #welcomeAnimChips .chip,
+    #resultAnimChips .chip {
+      justify-content: flex-start;
+      text-align: left;
+      padding: 8px 10px;
+      font-size: 12.5px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pb-anim-canvas,
+      .pb-sample-sheen,
+      .pb-confetti-cv {
+        display: none !important;
+      }
+
+      .pb-sample-float-in,
+      .pb-lookup-chevrons .ch1,
+      .pb-lookup-chevrons .ch2,
+      .pb-pb-paper,
+      .pb-rc-live-badge i,
+      .pb-rs-lip i,
+      .welcome-overlay.on,
+      .pick-overlay.on,
+      .ready-overlay.ready-active,
+      .shot-review.on,
+      #qrSection:not(.hidden),
+      #stageFrame.pb-anim-receipt-feed #previewCanvas,
+      #stageFrame.pb-anim-studio-slide #previewCanvas,
+      #stageFrame.pb-anim-polaroid #previewCanvas,
+      #stageFrame.pb-anim-flash-confetti #previewCanvas {
+        animation: none !important;
+      }
+    }
   </style>
   <script>/* qrcode-generator 1.4.4 (MIT) — QR codes are made on this device, no outside service. */
     // Copyright (c) 2009 Kazuhiko Arase
@@ -28056,6 +28749,13 @@
           </div>
           <p class="panel-hint" style="margin:4px 0 6px;">Move the countdown to Top, Center, or Bottom, and lower opacity so guests stay clearly visible behind it.</p>
           <button type="button" class="after-welcome-jump" id="cdLivePreviewBtn" style="margin:0 0 10px;">Preview &amp; adjust live on camera &rarr;</button>
+          <div class="fb-card" style="margin:0 0 12px;">
+            <label class="switch-row" style="margin-top:0;">
+              <span>Show animated &ldquo;Look Up ▲▲&rdquo; camera cue</span>
+              <input type="checkbox" id="lookUpCueToggle" checked>
+            </label>
+            <p class="panel-hint" style="margin:4px 0 0;">Flashes bold upward arrows toward the camera lens right after 3-2-1 so guests look straight into the camera before the shutter fires.</p>
+          </div>
           <details class="more" open>
             <summary>Timer &amp; retake options</summary>
             <div class="stepper">
@@ -28138,6 +28838,25 @@
           </div>
           <button type="button" class="after-welcome-jump" id="afterGoWelcomeBtn">Customize background &amp; card in 1.
             Welcome screen &rarr;</button>
+          <div class="fb-card" id="resultAnimCard" style="margin:6px 0 12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+              <p class="sub-label" style="margin:0;">Photo reveal &amp; print animation</p>
+              <button type="button" class="welcome-pv-ctl" id="resultAnimPreviewBtn" title="Preview animation above">&#9654; Test reveal</button>
+            </div>
+            <div class="chip-row" id="resultAnimChips" role="group" aria-label="Result reveal animation">
+              <button type="button" class="chip active" data-res-anim="auto">✨ Auto (Smart match)</button>
+              <button type="button" class="chip" data-res-anim="receipt-feed">🧾 Thermal Printer Feed</button>
+              <button type="button" class="chip" data-res-anim="studio-slide">✨ Studio Glossy Slide</button>
+              <button type="button" class="chip" data-res-anim="polaroid">📷 Polaroid Develop</button>
+              <button type="button" class="chip" data-res-anim="flash-confetti">🎉 Flash Pop &amp; Confetti</button>
+              <button type="button" class="chip" data-res-anim="none">◽ Off (Instant)</button>
+            </div>
+            <p class="panel-hint" id="resultAnimHint" style="margin:6px 0 8px;">Auto plays a realistic Thermal Printer Feed for Receipt Photobooth layouts and a glossy Studio Slide for normal photo layouts.</p>
+            <label class="switch-row" style="margin-top:6px; padding-top:8px; border-top:1px solid var(--line);">
+              <span>Show stylized &ldquo;Thank you! Printing&hellip;&rdquo; beat</span>
+              <input type="checkbox" id="printThankYouToggle" checked>
+            </label>
+          </div>
           <div class="fb-card" id="printBtnColorCard" style="margin:6px 0 12px;">
             <p class="sub-label" style="margin:0 0 6px;">Print button colour</p>
             <div class="chip-row" id="printBtnColorChips" role="group" aria-label="Print button colour">
@@ -28480,17 +29199,9 @@
             </select>
           </div>
           <div id="fxVoiceBox">
-            <label class="switch-row"><span>Voice countdown (virtual host)</span><input type="checkbox" id="fxVoice"
-                checked></label>
+            <label class="switch-row"><span>Voice countdown (&ldquo;Get ready&hellip; Three, Two, One&hellip;
+                Smile!&rdquo;)</span><input type="checkbox" id="fxVoice" checked></label>
             <div id="fxVoiceRow">
-              <div class="opt-row">
-                <span class="lbl">Style</span>
-                <select class="mini-select pillify" id="fxVStyle">
-                  <option value="lively" selected>Lively host</option>
-                  <option value="hype">Party hype</option>
-                  <option value="classic">Classic</option>
-                </select>
-              </div>
               <div class="opt-row">
                 <span class="lbl">Language</span>
                 <select class="mini-select pillify" id="fxVLang">
@@ -29163,6 +29874,34 @@
                   Android, and Desktop.</p>
               </div>
 
+              <div id="welcomeAnimCard" class="fb-card" style="margin-top:12px;">
+                <p class="sub-label" style="margin:0 0 6px;">Attract screen animation</p>
+                <div class="chip-row" id="welcomeAnimChips" role="group" aria-label="Welcome screen animation">
+                  <button type="button" class="chip active" data-anim="auto">✨ Auto (Match theme)</button>
+                  <button type="button" class="chip" data-anim="bokeh">🌟 Golden Bokeh</button>
+                  <button type="button" class="chip" data-anim="confetti">🎈 Balloons &amp; Confetti</button>
+                  <button type="button" class="chip" data-anim="aurora">🌈 Liquid Aurora</button>
+                  <button type="button" class="chip" data-anim="coquette">🎀 Coquette Bows</button>
+                  <button type="button" class="chip" data-anim="y2k">🪩 Y2K Chrome Holo</button>
+                  <button type="button" class="chip" data-anim="film">🎞️ 35mm Film Leaks</button>
+                  <button type="button" class="chip" data-anim="spotlight">📸 Red Carpet Glam</button>
+                  <button type="button" class="chip" data-anim="receipt-live">🧾 Receipt Ticker</button>
+                  <button type="button" class="chip" data-anim="none">◽ Off (Static)</button>
+                </div>
+                <p class="panel-hint" id="welcomeAnimHint" style="margin:6px 0 8px;">Auto matches your active decoration, palette, or Receipt Photobooth mode automatically.</p>
+                <div style="padding-top:8px; border-top:1px solid var(--line);">
+                  <label class="switch-row" style="margin-top:0;">
+                    <span>Float &amp; shimmer sample photo strip</span>
+                    <input type="checkbox" id="welcomeFloatSampleToggle" checked>
+                  </label>
+                  <label class="switch-row" style="margin-top:6px;">
+                    <span>Float corner sample strip on Live Camera / Poster</span>
+                    <input type="checkbox" id="welcomeCornerSampleToggle">
+                  </label>
+                  <p class="panel-hint" style="margin:4px 0 0;">Adds gentle 3D sway and a glossy light sheen to your sample photo strip to entice guests walking by.</p>
+                </div>
+              </div>
+
               <div id="guestStyleRow" class="fb-card" style="margin-top:12px; display:none;">
                 <p class="sub-label" style="margin:0 0 6px;">Guest screen look</p>
                 <div class="chip-row" id="guestStyleChips" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
@@ -29604,6 +30343,10 @@
 
           <video id="video" autoplay playsinline muted></video>
           <canvas id="previewCanvas"></canvas>
+          <div class="pb-print-sheen" id="pbPrintSheen" aria-hidden="true"></div>
+          <div class="pb-receipt-slot" id="pbReceiptSlot" aria-hidden="true">
+            <div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div>
+          </div>
           <div class="box-guide" id="boxGuide" aria-hidden="true"><span>Photo area</span></div>
           <img class="shot-review" id="shotReview" alt="Photo review">
           <div class="welcome-overlay" id="welcomeOverlay" role="button" tabindex="0" aria-label="Tap to start">
@@ -29673,6 +30416,15 @@
               <div class="countdown-num" id="countdownNum">3</div>
             </div>
             <div class="cd-shot" id="cdShot"></div>
+          </div>
+          <div class="pb-lookup-cue" id="pbLookUpCue" aria-hidden="true">
+            <div class="pb-lookup-chevrons">
+              <svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <g class="ch1"><path d="M12 34L32 14L52 34" stroke="rgba(0,0,0,0.55)" stroke-width="11" /><path d="M12 34L32 14L52 34" stroke="#FFFFFF" stroke-width="7" /></g>
+                <g class="ch2"><path d="M12 52L32 32L52 52" stroke="rgba(0,0,0,0.55)" stroke-width="11" /><path d="M12 52L32 32L52 52" stroke="#FFFFFF" stroke-width="7" /></g>
+              </svg>
+            </div>
+            <span class="pb-lookup-pill">Look Up!</span>
           </div>
 
           <div class="ready-overlay" id="readyOverlay">
@@ -29914,7 +30666,10 @@
           <div class="guest-flow-steps" data-gfs-slot="result" aria-hidden="true"></div>
           <p class="panel-label" id="qrSectionTitle">Your photo is ready</p>
           <div class="print-first-hold" id="printFirstHold" style="display:none;">
-            <div class="pf-spinner"></div>
+            <div class="pb-pf-printer" aria-hidden="true">
+              <div class="pb-pb-body"></div>
+              <div class="pb-pb-paper"></div>
+            </div>
             <p style="font-weight:700; font-size:16px; margin:0 0 4px;" id="printFirstStatus">Printing your photo…</p>
             <p class="panel-hint" style="margin:0;" id="printFirstSub">Your download QR code will appear right here once printing finishes.
             </p>
@@ -30660,6 +31415,9 @@
   </div>
   <!-- QR pop-up after a session: the finished photo first, then the result card (#qrSection is moved in here) -->
   <div class="qrpop-ov" id="qrPopOv" hidden>
+    <div class="pb-receipt-slot" id="pbQrReceiptSlot" aria-hidden="true">
+      <div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div>
+    </div>
     <canvas class="qrpop-photo" id="qrPopPhoto" aria-hidden="true"></canvas>
     <div class="qrpop-slot" id="qrPopSlot"></div>
   </div>
@@ -30797,6 +31555,16 @@
     </div>
   </div>
   <div class="printing-note" id="printingNote" role="status" aria-live="polite" hidden></div>
+  <div class="pb-print-beat" id="pbPrintBeat" role="status" aria-live="polite" hidden>
+    <div class="pb-pb-icon" aria-hidden="true">
+      <div class="pb-pb-body"></div>
+      <div class="pb-pb-paper"></div>
+    </div>
+    <div class="pb-pb-txt">
+      <span class="pb-pb-title">Thank you!</span>
+      <span class="pb-pb-sub">Printing your photo…</span>
+    </div>
+  </div>
   <div class="pay-badge" id="payBadge" aria-hidden="true"></div>
   <div class="pay-sheet" id="paySheet" role="dialog" aria-modal="true" aria-labelledby="payTitle" hidden>
     <div class="pay-card">
@@ -33893,6 +34661,7 @@
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
         try { if (typeof usbSyncStageCanvases === 'function') usbSyncStageCanvases(); } catch (e) { }
+        try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
         if (toSession) {
           // Option 1: tell the app a session is starting so it can wake the hotspot if idle.
           try { if (window.pb4u && window.pb4u.hotspotWake) window.pb4u.hotspotWake(); } catch (e) { }
@@ -46228,19 +46997,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       // shows more than the whole seconds chosen (5.5 s starts at "5").
       // Timestamps, not frame counts, so it stays accurate even if the window
       // is in the background (guest screen in front).
-      function runCountdown(totalSec, index, earlyMs, onEarly, onHold, voicePlan) {
+      function runCountdown(totalSec, index, earlyMs, onEarly, onHold) {
         const total = totalSec * 1000;
         const cap = Math.max(1, Math.floor(totalSec));
         const start = performance.now();
         let shown = null, voiced = null, early = !(earlyMs > 0 && onEarly), held = !(earlyMs > 0 && onHold);
-        let introFired = !(voicePlan && voicePlan.intro);
-        let midFired = !(voicePlan && voicePlan.mid);
-        let preThreeFired = !(voicePlan && voicePlan.preThree);
         cdShot.textContent = shotsNeeded() > 1 ? ('Shot ' + (index + 1) + ' of ' + shotsNeeded()) : '';
         return new Promise(resolve => {
           const step = () => {
-            const elapsed = performance.now() - start;
-            const left = Math.max(0, total - elapsed);
+            const left = Math.max(0, total - (performance.now() - start));
             const frac = total ? left / total : 0;
             cdBar.style.strokeDashoffset = String(100 * (1 - frac));
             const n = Math.min(cap, Math.max(1, Math.ceil(left / 1000)));
@@ -46249,19 +47014,6 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             const vn = Math.min(cap, Math.max(1, Math.ceil((left - VOICE_LEAD) / 1000)));
             if (!held && left <= earlyMs + 300) { held = true; try { onHold(); } catch (e) { } }
             if (!early && left <= earlyMs) { early = true; try { onEarly(); } catch (e) { } }   // camera with a shutter lag: fire before the countdown ends
-            // Virtual host dialogue beats (only fire while there is room before "Three!" so they never cut into 3, 2, 1)
-            if (!introFired && elapsed >= (voicePlan.intro.delayMs || 0)) {
-              introFired = true;
-              if (left > 3200) { try { voiceSay(voicePlan.intro.text, voicePlan.intro.prosody); } catch (e) { } }
-            }
-            if (!midFired && left <= voicePlan.mid.atLeftMs) {
-              midFired = true;
-              if (left > 3400) { try { voiceSay(voicePlan.mid.text, voicePlan.mid.prosody); } catch (e) { } }
-            }
-            if (!preThreeFired && left <= voicePlan.preThree.atLeftMs) {
-              preThreeFired = true;
-              if (left > 3200) { try { voiceSay(voicePlan.preThree.text, voicePlan.preThree.prosody); } catch (e) { } }
-            }
             if (left > 0 && vn !== voiced) { voiced = vn; try { voiceNumber(vn); } catch (e) { } }
             if (n !== shown) {
               shown = n; popNum(n, false);
@@ -46284,8 +47036,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         applyStageAspect();   // frame this shot's box
         try { if (typeof liveAutoTick === 'function') liveAutoTick(true); } catch (e) { }
         const shotSec = index === 0 ? firstTimerSec : timerSec;
-        var isRetake = !!noPause || !!(sess && sess._retakeNext);
-        if (sess && sess._retakeNext) sess._retakeNext = false;
+        try { voiceReady(index, !!noPause, shotSec); } catch (e) { }
         // The photo is wanted 0.6 s after "Pose". A camera that needs `lead` ms between the shutter command and the exposure
         // gets the command that much earlier: after "Pose" if lead < 0.6 s, else during the last seconds of the countdown.
         // Plus the operator's own "Shot timing" (Setup → Camera), for tablets/cameras that capture late.
@@ -46295,8 +47046,6 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const fireNow = () => { if (!shot) shot = captureShot(index); };   // webcam: instant; USB camera: fires the real shutter
         var isGif = isGifAllowed() && (outputMode === 'gif' || outputMode === 'both');
         var plannedShots = Math.max(1, (shotCanvases && shotCanvases.length) || shotsNeeded());
-        var voicePlan = null;
-        try { voiceTestClear(); voicePlan = voiceReady(index, isRetake, shotSec, plannedShots); } catch (e) { }
         // Slideshow skips motion capture on multi-shot sessions (stills only), but keeps capturing on 1-shot layouts so Solo never fails or stays still.
         if (isGif && gifMotionStyle !== 'session' && !(gifMotionStyle === 'slideshow' && plannedShots > 1)) {
           startShotMotionCapture(index);
@@ -46307,7 +47056,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           : null;
         let flashAt = Date.now();
         try {
-          await runCountdown(shotSec, index, lead > 600 ? lead - 600 : 0, fireNow, holdCam, voicePlan);
+          await runCountdown(shotSec, index, lead > 600 ? lead - 600 : 0, fireNow, holdCam);
           clearTimeout(preFocusTimer);
           if (sess && sess.cancelled) { stopShotMotionCapture(index); return; }
           // Pause new live-view frame prefetch during the 600 ms "Pose" window so any in-flight /camera/frame finishes before /camera/capture.
@@ -46322,10 +47071,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             try { Promise.resolve(usbCam.camera.setConfigValue('viewfinder', 0)).catch(function () { }); } catch (e) { }
           }
           popNum('Pose', true);
+          try { if (typeof pbShowLookUpCue === 'function') pbShowLookUpCue(); } catch (e) { }
           try { if (window.pb4u && window.pb4u.setWallCue) window.pb4u.setWallCue('countdown', 'JUMP! 🎬', 1800); } catch (e) { }
           cdBar.style.strokeDashoffset = '100';
           guestCall('tick', 'Pose', true, 0, cdShot.textContent);
-          try { if (!voiceSmile(voicePlan)) fxPose(); } catch (e) { }
+          try { if (!voiceSmile()) fxPose(); } catch (e) { }
           // Screen flash: the screen goes white ~0.35 s before the photo, so the
           // camera has time to adjust to the extra light on the faces.
           const lit = fx.flash;
@@ -46334,6 +47084,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           else await wait(600);
           clearTimeout(leadTimer);
           if (sess && sess.cancelled) { if (lit) screenFlashOff(); stopShotMotionCapture(index); return; }
+          try { if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue(); } catch (e) { }
           try { fxShutter(); } catch (e) { }
           flashOverlay.classList.add('flash-active');
           if (typeof cashSend === 'function') { try { cashSend('shutter_flash'); } catch (e) { } }
@@ -46351,6 +47102,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           await shot;
         } finally {
           clearTimeout(preFocusTimer);
+          try { if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue(); } catch (e) { }
           usbCam.holdLive = false;
         }
         guestCall('shots');
@@ -46377,15 +47129,9 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           // pause, so guests don't wait for it twice; the photo still stays up for USB_REVIEW_MIN_MS (or the whole pause, if shorter).
           if (pauseMs > 0 && usbIsHelper() && usbCam.active && currentDeviceId === USB_CAM_ID)
             pauseMs = Math.max(Math.min(pauseMs, USB_REVIEW_MIN_MS), pauseMs - (Date.now() - flashAt));
-          var betweenVoiceTimer = setTimeout(function () {
-            if (sess && !sess.cancelled && !sess.retake) {
-              try { voiceBetween(index, plannedShots, timerSec, pauseMs, tapMode); } catch (e) { }
-            }
-          }, 180);
           try {
             await sessPause(pauseMs);   // Space skips    // ends early on Retake, Next or Cancel
           } finally {
-            clearTimeout(betweenVoiceTimer);
             retakeBtn.hidden = true; doneBtn.hidden = true;
             countdownOverlay.classList.remove('pausing');
             document.body.classList.remove('stage-pause');
@@ -46589,7 +47335,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function cancelSession() {
         if (!sess || sess.cancelled) return;
         sess.cancelled = true;
-        try { if (typeof voiceStop === 'function') voiceStop(); } catch (e) { }
+        try { if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue(); } catch (e) { }
         document.body.classList.remove('stage-pause');
         if (sess.pauseEnd) sess.pauseEnd();
         if (sess.readyEnd) sess.readyEnd();
@@ -47141,7 +47887,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         printFirstState.isReceipt = !!isRcRes;
         printFirstState.canSkip = false;
         var hold = document.getElementById('printFirstHold');
-        if (hold) hold.style.display = 'block';
+        if (hold) {
+          hold.classList.toggle('is-receipt', !!isRcRes);
+          hold.style.display = 'block';
+        }
         qrResults.style.display = 'none';
         var qrHint = document.getElementById('qrHint');
         if (qrHint) qrHint.style.display = 'none';
@@ -48240,8 +48989,6 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (sess.cancelled) break;
           if (sess.retake) {                         // redo this photo
             sess.retake = false;
-            sess._retakeNext = true;
-            try { if (typeof voiceStop === 'function') voiceStop(); } catch (e) { }
             pbReleaseShotCanvas(shotCanvases[i]);
             shotCanvases[i] = null;
             pbClearShotMotionClip(i);
@@ -48256,9 +49003,6 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         usbSleepNow();
         // "After the last photo: Show the QR right away" goes straight on, with no final preview to wait on (and no retake of the last photo).
         const finalReviewSkipped = !sess.cancelled && skipFinalReview();
-        if (!sess.cancelled) {
-          try { voiceDone(Math.max(1, (shotCanvases && shotCanvases.length) || shotsNeeded()), finalReviewSkipped); } catch (e) { }
-        }
         if (!sess.cancelled && !finalReviewSkipped) await reviewPhase();
         if (sess.cancelled) { endCancelledSession(); return; }
         if (guestStickersOn && !sess.cancelled) await guestStickersPhase();
@@ -48314,6 +49058,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (!LOCALSHARE && !DESKTOP) { showMultipleDownloadsHint(); if (curMode !== 'gif') saveToDevice(); }
         maybeAutoPrint();
         if (!shareStationOn && qrPopOn) qrPopBegin();
+        try { if (typeof pbPlayResultReveal === 'function') pbPlayResultReveal(); } catch (e) { }
       }
 
       startBtn.addEventListener('click', () => beginGuestFlow(false));
@@ -60951,6 +61696,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           espStartedPrint = true;
           if (typeof cashSend === 'function') { try { cashSend('start_print'); } catch (e) { } }
           showPrintingNote(printTxt('txtPrinting'), 4000);
+          try {
+            var _pbCurP = paperFor(printSize);
+            var _pbIsRc = !!((_pbCurP && _pbCurP.receipt) || (typeof isReceiptLayoutNow === 'function' && isReceiptLayoutNow()));
+            if (!printFirstHolding && typeof pbShowPrintBeat === 'function') pbShowPrintBeat(_pbIsRc, printTxt('txtPrinting'));
+          } catch (e) { }
           let paper = paperFor(printSize);
           const _dgPg0 = performance.now();
           pages = printAdjustAll(flipbookResult ? buildFlipbookPages(paper) : keychainMode(printSize) ? buildKeychainSheets(printSize) : stripPagesMode(printSize) ? buildStripPages(printSize) : [buildPrintCanvas(printSize)]);
@@ -61697,6 +62447,59 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         '.pkb .pktag.color{background:#e0f2fe;color:#0369a1;}' +
         '.pkb.sel{border-color:var(--red);background:rgba(255,255,255,.16);}' +
         '.pk-back{flex:none;min-height:46px;padding:0 28px;border:1.5px solid rgba(255,255,255,.45);border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font:700 clamp(14px,1.1vw,18px) Manrope,sans-serif;cursor:pointer;}' +
+        /* Guest screen animations: attract particles, floating sample, Look Up cue, receipt thermal feed & normal reveals */
+        '.frame{overflow:hidden;}' +
+        '.pb-anim-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:none;}' +
+        '.pb-rc-live-badge{position:absolute;top:18px;right:18px;z-index:5;display:none;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:rgba(18,18,22,.84);border:1px solid rgba(255,255,255,.16);color:#F4F4F5;font:800 12px/1 Manrope,monospace;letter-spacing:.12em;pointer-events:none;}' +
+        '.pb-rc-live-badge i{width:7px;height:7px;border-radius:50%;background:#22C55E;box-shadow:0 0 8px #22C55E;display:inline-block;animation:pbLedPulse 1.4s ease-in-out infinite;}' +
+        '.pb-sample-float{position:absolute;z-index:4;pointer-events:none;display:none;perspective:900px;}' +
+        '.pb-sample-float.is-corner{left:auto !important;top:auto !important;right:4.5%;bottom:13%;width:clamp(90px,18%,200px);height:auto !important;}' +
+        '.pb-sample-float-in{position:relative;width:100%;height:100%;border-radius:4px;overflow:hidden;background:#fff;box-shadow:0 18px 42px rgba(0,0,0,.38);transform-origin:center center;animation:pbSampleFloat 4.8s ease-in-out infinite;}' +
+        '.pb-sample-float.is-land .pb-sample-float-in{animation-name:pbSampleFloatLand;}' +
+        '.pb-sample-float.is-corner .pb-sample-float-in{animation-name:pbSampleFloatCorner;border-radius:6px;box-shadow:0 16px 36px rgba(0,0,0,.52),0 0 0 2px rgba(255,255,255,.85);}' +
+        '.pb-sample-float-in img{display:block;width:100%;height:100%;object-fit:contain;}' +
+        '.pb-sample-sheen{position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 36%,rgba(255,255,255,.46) 50%,transparent 64%);transform:translateX(-140%) skewX(-14deg);pointer-events:none;animation:pbSheenSweep 5.2s ease-in-out infinite;}' +
+        '@keyframes pbSampleFloat{0%,100%{transform:translate3d(0,0,0) rotate(-1.2deg);}50%{transform:translate3d(0,-10px,0) rotate(1.4deg) scale(1.018);}}' +
+        '@keyframes pbSampleFloatLand{0%,100%{transform:translate3d(0,0,0) rotate(-3.4deg);}50%{transform:translate3d(0,-11px,0) rotate(-1.4deg) scale(1.02);}}' +
+        '@keyframes pbSampleFloatCorner{0%,100%{transform:translate3d(0,0,0) rotate(3deg);}50%{transform:translate3d(0,-9px,0) rotate(-2deg) scale(1.03);}}' +
+        '@keyframes pbSheenSweep{0%,58%{transform:translateX(-140%) skewX(-14deg);opacity:0;}68%{opacity:1;}88%{transform:translateX(150%) skewX(-14deg);opacity:.9;}100%{transform:translateX(150%) skewX(-14deg);opacity:0;}}' +
+        '@keyframes pbLedPulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(.84);}}' +
+        '.g-lookup{position:absolute;top:clamp(18px,4vh,46px);left:50%;transform:translateX(-50%);z-index:48;display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;}' +
+        '.g-lookup.on{display:flex;animation:pbLookUpPop .22s cubic-bezier(.16,1,.3,1);}' +
+        '.g-lookup svg{width:clamp(60px,11vmin,104px);height:clamp(60px,11vmin,104px);}' +
+        '.g-lookup .ch1{animation:pbChevronUp .55s ease-out infinite;}.g-lookup .ch2{animation:pbChevronUp .55s ease-out .14s infinite;}' +
+        '.g-lookup span{padding:6px 18px;border-radius:999px;background:rgba(18,16,22,.84);border:1.5px solid rgba(255,255,255,.35);color:#fff;font:800 clamp(13px,2vmin,19px)/1 Manrope,sans-serif;letter-spacing:.14em;text-transform:uppercase;}' +
+        '@keyframes pbLookUpPop{from{opacity:0;transform:translate(-50%,16px) scale(.86);}to{opacity:1;transform:translate(-50%,0) scale(1);}}' +
+        '@keyframes pbChevronUp{0%{transform:translateY(10px);opacity:.25;}55%{transform:translateY(-4px);opacity:1;}100%{transform:translateY(-14px);opacity:.15;}}' +
+        '.pb-receipt-slot{position:absolute;top:0;left:50%;transform:translate(-50%,-115%);width:min(92%,460px);z-index:12;pointer-events:none;opacity:0;transition:transform .28s cubic-bezier(.16,1,.3,1),opacity .28s ease;}' +
+        '.pb-receipt-slot.on{transform:translate(-50%,0);opacity:1;}.pb-receipt-slot.on.retract{transform:translate(-50%,-120%);opacity:0;}' +
+        '.pb-rs-lip{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:30px;padding:0 14px;border-radius:0 0 14px 14px;background:linear-gradient(180deg,#27272A 0%,#141418 72%,#09090B 100%);border:1px solid rgba(255,255,255,.14);border-top:0;box-shadow:0 10px 26px rgba(0,0,0,.55);color:rgba(255,255,255,.78);font:800 10px/1 Manrope,monospace;letter-spacing:.16em;}' +
+        '.pb-rs-lip i{width:7px;height:7px;border-radius:50%;background:#22C55E;box-shadow:0 0 9px #22C55E;display:inline-block;animation:pbLedPulse .45s ease-in-out infinite;}' +
+        '.pb-print-sheen{position:absolute;inset:0;z-index:11;pointer-events:none;opacity:0;overflow:hidden;}.pb-print-sheen.on{opacity:1;}' +
+        '.pb-print-sheen.on::after{content:"";position:absolute;inset:-25%;background:linear-gradient(112deg,transparent 36%,rgba(255,255,255,.56) 50%,transparent 64%);animation:pbResultSheen 1.15s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '.pb-print-sheen.is-develop{background:#fffdf8;animation:pbDevelopVeil 1.08s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '.pb-print-sheen.is-flash{background:#fff;animation:pbFlashVeil .48s ease-out forwards;}' +
+        '@keyframes pbDevelopVeil{0%{opacity:.92;}32%{opacity:.62;}100%{opacity:0;}}@keyframes pbFlashVeil{0%{opacity:.85;}100%{opacity:0;}}' +
+        '.pb-confetti-cv{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;display:none;}' +
+        '@keyframes pbResultSheen{0%{transform:translateX(-130%) skewX(-16deg);opacity:0;}25%{opacity:1;}100%{transform:translateX(145%) skewX(-16deg);opacity:0;}}' +
+        '@keyframes pbReceiptFeed{0%{transform:translate3d(0,-96%,0);opacity:.92;}7%{transform:translate3d(0,-88%,0);}13%{transform:translate3d(0,-86.5%,0);}21%{transform:translate3d(0,-76%,0);}27%{transform:translate3d(0,-74.5%,0);}36%{transform:translate3d(0,-61%,0);}42%{transform:translate3d(0,-59.5%,0);}51%{transform:translate3d(0,-45%,0);}57%{transform:translate3d(0,-43.5%,0);}66%{transform:translate3d(0,-29%,0);}72%{transform:translate3d(0,-27.5%,0);}81%{transform:translate3d(0,-13%,0);}87%{transform:translate3d(0,-11.5%,0);}94%{transform:translate3d(0,2.2%,0);opacity:1;}100%{transform:translate3d(0,0%,0);opacity:1;}}' +
+        '@keyframes pbStudioSlide{0%{opacity:0;transform:translate3d(0,34px,0) scale(.94);}65%{opacity:1;transform:translate3d(0,-3px,0) scale(1.008);}100%{opacity:1;transform:translate3d(0,0,0) scale(1);}}' +
+        '@keyframes pbPolaroidDev{0%{opacity:.2;transform:translate3d(0,-22px,0) rotate(-3.5deg) scale(1.04);}36%{opacity:.85;transform:translate3d(0,0,0) rotate(-1.1deg) scale(1);}100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1);}}' +
+        '@keyframes pbFlashPop{0%{opacity:0;transform:scale(.86);}55%{opacity:1;transform:scale(1.028);}100%{opacity:1;transform:scale(1);}}' +
+        '#frame.pb-anim-receipt-feed{overflow:hidden !important;}#frame.pb-anim-receipt-feed img.res{animation:pbReceiptFeed 1.48s linear forwards;}' +
+        '#frame.pb-anim-studio-slide img.res{animation:pbStudioSlide .72s cubic-bezier(.16,1,.3,1) forwards;}' +
+        '#frame.pb-anim-polaroid img.res{animation:pbPolaroidDev 1.05s cubic-bezier(.16,1,.3,1) forwards;}' +
+        '#frame.pb-anim-flash-confetti img.res{animation:pbFlashPop .65s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '.pb-print-beat{position:fixed;left:50%;bottom:24px;transform:translate(-50%,24px) scale(.94);z-index:65;display:flex;align-items:center;gap:14px;padding:13px 22px 13px 16px;border-radius:20px;background:rgba(18,17,22,.94);border:1.5px solid rgba(255,255,255,.18);color:#fff;box-shadow:0 22px 54px rgba(0,0,0,.52);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .32s cubic-bezier(.16,1,.3,1);}' +
+        '.pb-print-beat.hide{display:none !important;}.pb-print-beat.on{opacity:1;transform:translate(-50%,0) scale(1);}' +
+        '.pb-pb-icon{position:relative;width:44px;height:46px;flex:none;}.pb-pb-body{position:absolute;top:4px;left:2px;right:2px;height:22px;border-radius:7px;background:linear-gradient(180deg,#3F3F46 0%,#1F1F24 100%);border:1px solid rgba(255,255,255,.2);z-index:2;}' +
+        '.pb-pb-body::after{content:"";position:absolute;right:6px;top:6px;width:5px;height:5px;border-radius:50%;background:#22C55E;box-shadow:0 0 6px #22C55E;animation:pbLedPulse .6s infinite;}' +
+        '.pb-pb-paper{position:absolute;left:9px;right:9px;top:18px;height:24px;background:#fff;border-radius:0 0 3px 3px;z-index:1;overflow:hidden;animation:pbMiniEject 1.35s ease-in-out infinite;}' +
+        '.pb-pb-paper::before{content:"";position:absolute;inset:4px 4px 8px;border-radius:2px;background:var(--pb-beat-accent,#C93D27);opacity:.78;}' +
+        '.pb-print-beat.is-receipt .pb-pb-paper{background:repeating-linear-gradient(180deg,#fff 0 4px,#18181B 4px 6px,#fff 6px 9px);clip-path:polygon(0 0,100% 0,100% 88%,88% 100%,75% 88%,62% 100%,50% 88%,38% 100%,25% 88%,12% 100%,0 88%);}' +
+        '.pb-print-beat.is-receipt .pb-pb-paper::before{display:none;}' +
+        '@keyframes pbMiniEject{0%{transform:translateY(-14px);opacity:0;}20%{opacity:1;}80%{transform:translateY(3px);opacity:1;}100%{transform:translateY(6px);opacity:0;}}' +
+        '.pb-pb-txt{display:flex;flex-direction:column;gap:2px;text-align:left;}.pb-pb-title{font:700 20px/1.1 Fraunces,Georgia,serif;color:#fff;}.pb-pb-sub{font:700 13px/1.3 Manrope,sans-serif;color:rgba(255,255,255,.78);}' +
         '</style></head><body class="ps">' +
         '<button class="fs" id="fs" type="button">⛶ Click for full screen</button>' +
         '<div class="pk hide" id="pk"><p class="pkt">Choose your layout</p><p class="pksb">Tap a design to start your session</p><div class="pkg" id="pkg"></div><button type="button" class="pk-back hide" id="pkBack">&larr; Back</button></div>' +
@@ -61706,9 +62509,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         '<div><p class="msg" id="msg">Tap or press the button to start</p><p class="sub" id="sub"></p></div>' +
         '<div><p class="ev" id="ev"></p><p class="dt" id="dt"></p><div class="pwr hide" id="pwr"></div></div>' +
         '</div>' +
-        '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo">' +
+        '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo"><div class="pb-print-sheen" id="gPrintSheen" aria-hidden="true"></div><div class="pb-receipt-slot" id="gReceiptSlot" aria-hidden="true"><div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div></div>' +
         '<div class="gready hide" id="gReady"><p class="gready-title">Get ready!</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Start</button></div>' +
         '<div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>' +
+        '<div class="g-lookup" id="gLookUp" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="ch1"><path d="M12 34L32 14L52 34" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 34L32 14L52 34" stroke="#FFFFFF" stroke-width="7"/></g><g class="ch2"><path d="M12 52L32 32L52 52" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 52L32 32L52 52" stroke="#FFFFFF" stroke-width="7"/></g></svg><span>Look Up!</span></div>' +
         '<div class="flash" id="flash"></div>' +
         '<div class="lk hide" id="lk"><button class="lkpill" id="lkPill" type="button"></button><div class="lkrow hide" id="lkRow"></div></div></div>' +
         '<div class="side side-r">' +
@@ -61717,7 +62521,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         '<div class="gb hide" id="gb"><button class="gbtn strong hide" id="gRetake" type="button"></button><button class="gbtn hide" id="gDone" type="button"></button></div>' +
         '<div class="side-r-res"><div class="qrs hide" id="qrw"></div><div class="res-acts hide" id="gResActs"><button class="gbtn strong hide" id="gPrint" type="button"></button><button class="gbtn hide" id="gNext" type="button">Done</button></div></div>' +
         '</div>' +
-        '</div><div class="gcopies-modal hide" id="gCopiesModal"><div class="gcopies-card"><h3 id="gCopiesTitle">How many copies?</h3><div class="gstep"><button type="button" id="gCopiesMinus">&minus;</button><b id="gCopiesVal">1</b><button type="button" id="gCopiesPlus">+</button></div><p class="gcopies-left" id="gCopiesLeft"></p><div class="gcopies-btns"><button type="button" id="gCopiesCancel">Cancel</button><button type="button" class="go" id="gCopiesGo">Print</button></div></div></div><button class="gallery-pill hide" id="galleryPill" type="button">▦ Event gallery</button><section class="gallery-card hide" id="guestGallery" aria-label="Event gallery QR"><h2>All event photos</h2><img id="guestGalleryQr" alt="Scan to open all event photos"><a id="guestGalleryLink" href="#" target="_blank" rel="noopener">Open gallery</a><button id="guestGalleryClose" type="button">Close</button></section><img class="clogo hide" id="clogo" alt=""></body></html>';
+        '</div><div class="gcopies-modal hide" id="gCopiesModal"><div class="gcopies-card"><h3 id="gCopiesTitle">How many copies?</h3><div class="gstep"><button type="button" id="gCopiesMinus">&minus;</button><b id="gCopiesVal">1</b><button type="button" id="gCopiesPlus">+</button></div><p class="gcopies-left" id="gCopiesLeft"></p><div class="gcopies-btns"><button type="button" id="gCopiesCancel">Cancel</button><button type="button" class="go" id="gCopiesGo">Print</button></div></div></div><div class="pb-print-beat hide" id="gPrintBeat" aria-hidden="true"><div class="pb-pb-icon"><div class="pb-pb-body"></div><div class="pb-pb-paper"></div></div><div class="pb-pb-txt"><span class="pb-pb-title">Thank you!</span><span class="pb-pb-sub">Printing…</span></div></div><button class="gallery-pill hide" id="galleryPill" type="button">▦ Event gallery</button><section class="gallery-card hide" id="guestGallery" aria-label="Event gallery QR"><h2>All event photos</h2><img id="guestGalleryQr" alt="Scan to open all event photos"><a id="guestGalleryLink" href="#" target="_blank" rel="noopener">Open gallery</a><button id="guestGalleryClose" type="button">Close</button></section><img class="clogo hide" id="clogo" alt=""></body></html>';
 
       function buildGuestDoc() {
         const d = guestWin.document;
@@ -61732,7 +62536,8 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           gReady: $g('gReady'), gReadySub: $g('gReadySub'), gReadyBtn: $g('gReadyBtn'),
           glogo: $g('glogo'), lgImg: $g('lgImg'), clogo: $g('clogo'), pwr: $g('pwr'), brandSig: '',
           galleryPill: $g('galleryPill'), galleryCard: $g('guestGallery'), galleryQr: $g('guestGalleryQr'), galleryLink: $g('guestGalleryLink'),
-          lk: $g('lk'), lkPill: $g('lkPill'), lkRow: $g('lkRow'), lkSig: ''
+          lk: $g('lk'), lkPill: $g('lkPill'), lkRow: $g('lkRow'), lkSig: '',
+          lookUp: $g('gLookUp'), receiptSlot: $g('gReceiptSlot'), printSheen: $g('gPrintSheen'), printBeat: $g('gPrintBeat')
         };
         if (G.gPrint) G.gPrint.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -61870,6 +62675,36 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             G.flash.style.cssText = a ? 'position:fixed;inset:0;background:#fff;opacity:1;z-index:99999;transition:none;' : '';
           } else if (what === 'shots') {
             guestFilm();
+          } else if (what === 'lookup') {
+            if (G.lookUp) {
+              G.lookUp.classList.remove('on');
+              if (a) { void G.lookUp.offsetWidth; G.lookUp.classList.add('on'); }
+            }
+          } else if (what === 'reveal') {
+            if (typeof pbApplyRevealToTarget === 'function') {
+              pbApplyRevealToTarget(G.d.getElementById('frame'), G.receiptSlot, G.printSheen, a, guestWin, false);
+            }
+          } else if (what === 'printbeat') {
+            if (G.printBeat) {
+              G.printBeat.classList.toggle('is-receipt', !!a);
+              var gSub = G.printBeat.querySelector('.pb-pb-sub');
+              if (gSub) gSub.textContent = b || (a ? 'Printing your receipt…' : 'Printing your photo…');
+              var gAcc = (typeof welcomeBtnColor === 'string' && welcomeBtnColor) ? welcomeBtnColor : '#C93D27';
+              G.printBeat.style.setProperty('--pb-beat-accent', gAcc);
+              G.printBeat.classList.remove('hide', 'on');
+              void G.printBeat.offsetWidth;
+              G.printBeat.classList.add('on');
+              clearTimeout(_pbGuestPrintBeatTimer);
+              _pbGuestPrintBeatTimer = setTimeout(function () {
+                if (G && G.printBeat) {
+                  G.printBeat.classList.remove('on');
+                  setTimeout(function () { if (G && G.printBeat && !G.printBeat.classList.contains('on')) G.printBeat.classList.add('hide'); }, 260);
+                }
+              }, 2900);
+            }
+          } else if (what === 'printbeatEnd') {
+            clearTimeout(_pbGuestPrintBeatTimer);
+            if (G.printBeat) { G.printBeat.classList.remove('on'); G.printBeat.classList.add('hide'); }
           }
         } catch (e) { /* guest window closed mid-call */ }
       }
@@ -62048,7 +62883,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (!G._welCache || G._welCache.key !== wKey) {
           const rendered = renderWelcomeForViewport(gVw, gVh);
           if (rendered && rendered.dataUrl) {
-            G._welCache = { key: wKey, url: rendered.dataUrl, wa: rendered.wa || gVpAr };
+            G._welCache = { key: wKey, url: rendered.dataUrl, wa: rendered.wa || gVpAr, sampleRect: rendered.sampleRect || null, land: !!rendered.land };
           }
         }
         if (G._welCache && G._welCache.key === wKey && G._welCache.url) {
@@ -62331,6 +63166,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           G.wasRev = G.wasRev && reviewing;
           guestButtons();
           if (typeof guestLooksRender === 'function') guestLooksRender();
+          try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
         } catch (e) { /* closed */ }
       }
       /*@include bridge/tablet-bridge.js*/
@@ -64676,6 +65512,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function resetForNextGuest(keepCamAwake, opts) {
         var prevState = state;
         _pbAutoPrintPendingUntil = 0;
+        try {
+          if (typeof pbClearResultAnimations === 'function') pbClearResultAnimations();
+          if (typeof pbHidePrintBeat === 'function') pbHidePrintBeat();
+          if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue();
+        } catch (e) { }
         if (typeof window.pbDiag === 'function' && prevState !== 'idle') {
           window.pbDiag('STEP', 'resetForNextGuest (from=' + prevState + ', keepCam=' + !!keepCamAwake + ')', { from: prevState, keepCam: !!keepCamAwake }, false);
         }
@@ -84425,6 +85266,20 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           var domDockOn = domDockLive || domDockPv;
 
           // ---- Camera mode: transparent canvas with optional PNG overlay, welcome logo & floating CTA ----
+          if (attractMode !== 'card' && typeof welcomeCornerSample !== 'undefined' && welcomeCornerSample && !fastDrag && !previewOnly) {
+            try {
+              var csKey = (welcomeSampleLayout || 'strip') === 'active' ? currentLayout : (LAYOUT_DEFS[welcomeSampleLayout || 'strip'] ? (welcomeSampleLayout || 'strip') : 'strip');
+              var csSig = csKey + '|' + (typeof themeId !== 'undefined' ? themeId : '') + '|' + (labelInput ? labelInput.value : '') + '|' + (typeof backdropColor !== 'undefined' ? backdropColor : '');
+              if (!welcomeSampleFloatUrl || window._pbCornerSampleSig !== csSig) {
+                var csCv = document.createElement('canvas');
+                var csShots = (typeof shotsNeeded === 'function' && shotsNeeded(csKey)) || (LAYOUT_DEFS[csKey] ? LAYOUT_DEFS[csKey].shots : 3);
+                composeCanvas(csKey, csCv, buildPlaceholderShots(260, csShots));
+                welcomeSampleFloatUrl = (typeof pbEncodeSampleFloatUrl === 'function') ? pbEncodeSampleFloatUrl(csCv) : csCv.toDataURL('image/jpeg', 0.82);
+                window._pbCornerSampleSig = csSig;
+                pbReleaseCanvas(csCv);
+              }
+            } catch (e) { }
+          }
           if (attractMode === 'camera') {
             var wlCam = typeof brandImgFor === 'function' ? brandImgFor('w') : null;
             var wbCam = typeof brand !== 'undefined' && brand ? brand.w : null;
@@ -84677,6 +85532,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
                 if (_wpvSampleCache && _wpvSampleCache !== sample) pbReleaseCanvas(_wpvSampleCache);
                 _wpvSampleCache = sample;
               }
+            }
+            if (sample && sample.width > 0) {
+              try {
+                if (!sample._pbFloatUrl) sample._pbFloatUrl = (typeof pbEncodeSampleFloatUrl === 'function') ? pbEncodeSampleFloatUrl(sample) : sample.toDataURL('image/jpeg', 0.82);
+                welcomeSampleFloatUrl = sample._pbFloatUrl;
+              } catch (e) { }
             }
           }
 
@@ -85005,15 +85866,20 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             : null;
 
           // Draw sample print of layout chosen (if enabled, movable & resizable)
-          if (sampleTf) {
-            ctx.save();
-            ctx.translate(sampleTf.centerX, sampleTf.centerY);
-            ctx.rotate((land ? -3 : 0) * Math.PI / 180);
-            ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 46; ctx.shadowOffsetY = 16;
-            ctx.fillStyle = '#fff'; ctx.fillRect(-sampleTf.w / 2, -sampleTf.h / 2, sampleTf.w, sampleTf.h);
-            ctx.shadowColor = 'transparent';
-            ctx.drawImage(sample, -sampleTf.w / 2, -sampleTf.h / 2, sampleTf.w, sampleTf.h);
-            ctx.restore();
+          var _pbFloatActive = !!(typeof pbCanFloatCardSample === 'function' && pbCanFloatCardSample() && sampleTf && welcomeSampleFloatUrl && !fastDrag);
+          var drawSampleToCtx = function (targetCtx) {
+            if (!sampleTf) return;
+            targetCtx.save();
+            targetCtx.translate(sampleTf.centerX, sampleTf.centerY);
+            targetCtx.rotate((land ? -3 : 0) * Math.PI / 180);
+            targetCtx.shadowColor = 'rgba(0,0,0,.35)'; targetCtx.shadowBlur = 46; targetCtx.shadowOffsetY = 16;
+            targetCtx.fillStyle = '#fff'; targetCtx.fillRect(-sampleTf.w / 2, -sampleTf.h / 2, sampleTf.w, sampleTf.h);
+            targetCtx.shadowColor = 'transparent';
+            targetCtx.drawImage(sample, -sampleTf.w / 2, -sampleTf.h / 2, sampleTf.w, sampleTf.h);
+            targetCtx.restore();
+          };
+          if (sampleTf && !_pbFloatActive) {
+            drawSampleToCtx(ctx);
           }
 
           // Draw branded details card inside dynamic position & scale transform
@@ -85214,15 +86080,19 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           }
           var cardDataUrl = c.toDataURL('image/jpeg', fastDrag ? 0.72 : 0.88);
           var cardGuestUrl = cardDataUrl;
-          if (domDockOn && !fastDrag) {
-            drawWelcomeCanvasShortcuts(ctx, W, H, {
-              pos: dockRightInCard ? 'right' : 'bottom',
-              isLightSurface: !isDarkCard,
-              cardRect: nextCardRect,
-              cardScale: cardTf.scale,
-              cardCta: (!dockRightInCard && localCta) ? { cx: (localCta.l + localCta.w / 2) / 100 * W, cy: (localCta.t + localCta.h / 2) / 100 * H } : null,
-              cardCtaRect: (!dockRightInCard && localCta) ? { x: localCta.l / 100 * W, y: localCta.t / 100 * H, w: localCta.w / 100 * W, h: localCta.h / 100 * H } : null
-            });
+          var _needFlatSampleGuest = !!(_pbFloatActive && !previewOnly && !fastDrag && typeof tabletGuestOpen === 'function' && tabletGuestOpen());
+          if ((domDockOn || _needFlatSampleGuest) && !fastDrag) {
+            if (_needFlatSampleGuest) drawSampleToCtx(ctx);
+            if (domDockOn) {
+              drawWelcomeCanvasShortcuts(ctx, W, H, {
+                pos: dockRightInCard ? 'right' : 'bottom',
+                isLightSurface: !isDarkCard,
+                cardRect: nextCardRect,
+                cardScale: cardTf.scale,
+                cardCta: (!dockRightInCard && localCta) ? { cx: (localCta.l + localCta.w / 2) / 100 * W, cy: (localCta.t + localCta.h / 2) / 100 * H } : null,
+                cardCtaRect: (!dockRightInCard && localCta) ? { x: localCta.l / 100 * W, y: localCta.t / 100 * H, w: localCta.w / 100 * W, h: localCta.h / 100 * H } : null
+              });
+            }
             cardGuestUrl = c.toDataURL('image/jpeg', 0.88);
           }
           if (!previewOnly) {
@@ -85259,13 +86129,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               try { syncWelcomeIconDock(); } catch (e) { }
               try { if (typeof syncSetupVideoPreview === 'function') syncSetupVideoPreview(); } catch (e) { }
               try { if (typeof syncWelcomePvOverlay === 'function') syncWelcomePvOverlay(); } catch (e) { }
+              try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
               renderResultBg();
               guestRender();
             }
           } else {
             try { c.width = 0; c.height = 0; } catch (e) { }
           }
-          return { dataUrl: previewOnly ? cardGuestUrl : cardDataUrl, wa: outWa };
+          return { dataUrl: previewOnly ? cardGuestUrl : cardDataUrl, wa: outWa, sampleRect: nextSampleRect, land: land };
         } catch (e) { console.error('welcome', e); return null; }
         finally { if (ownsCanvas) pbReleaseCanvas(c); }
       }
@@ -85647,6 +86518,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
             };
             boxEl.classList.add('dragging');
             syncWelcomePvOverlay();
+            try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
           });
 
           window.addEventListener('pointermove', function (e) {
@@ -85699,6 +86571,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
               var dragCv = document.getElementById('welcomePvDragCanvas');
               if (dragCv) dragCv.hidden = true;
               syncWelcomePvOverlay();
+              try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
             }
           }
           window.addEventListener('pointerup', endWpvDrag);
@@ -85943,6 +86816,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
         try { if (typeof usbSyncStageCanvases === 'function') usbSyncStageCanvases(); } catch (e) { }
+        try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
         if (typeof schedulePickThumbPrewarm === 'function') schedulePickThumbPrewarm(show);
       }
 
@@ -86011,6 +86885,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         if (stage === 2 || prevStage === 2) {
           try { if (typeof refreshWelcome === 'function') refreshWelcome(); } catch (e) { }
         }
+        try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
       }
       function saverWake() {
         saverIdleSince = Date.now();
@@ -91363,7 +92238,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       //   hands : start without touching — 'wave' (movement in front of the
       //           camera) or 'smile' (MediaPipe Face Mesh, runs on the device)
       // =====================================================================
-      let fx = { flash: false, sound: true, vol: 0.7, hands: 'off', sens: 'normal', sShut: null, sTick: null, vOn: true, vLang: 'en', vName: '', vCount: '3', vStyle: 'lively' };
+      let fx = { flash: false, sound: true, vol: 0.7, hands: 'off', sens: 'normal', sShut: null, sTick: null, vOn: true, vLang: 'en', vName: '', vCount: '3' };
       // Own sound: { id: uploaded asset, name: the file's name }
       function cleanSnd(o) {
         return o && typeof o === 'object' && typeof o.id === 'string' && /^a[A-Za-z0-9]{8,32}$/.test(o.id) ? { id: o.id, name: String(o.name || 'My sound').slice(0, 60) } : null;
@@ -91378,8 +92253,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           hands: p.hands === 'wave' || p.hands === 'smile' ? p.hands : 'off',
           sens: p.sens === 'less' || p.sens === 'more' ? p.sens : 'normal',
           vOn: p.vOn !== false, vLang: p.vLang === 'fil' ? 'fil' : 'en',
-          vName: typeof p.vName === 'string' ? p.vName.slice(0, 120) : '', vCount: p.vCount === 'all' ? 'all' : '3',
-          vStyle: p.vStyle === 'classic' || p.vStyle === 'hype' ? p.vStyle : 'lively'
+          vName: typeof p.vName === 'string' ? p.vName.slice(0, 120) : '', vCount: p.vCount === 'all' ? 'all' : '3'
         };
       }
 
@@ -91488,23 +92362,29 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         return 'data:audio/wav;base64,' + btoa(bin);
       }
       /*@include sound/fx-sounds.js*/
-      /*@include sound/voice-host.js*/
+      /*@include ui/booth-animations.js*/
       function fxBeep(n) { const k = n === 1 ? 'b1' : 'b2'; if (fxOnTablet(k)) return; if (playOwn(fx.sTick)) return; fxPlay(k); }
       function fxTick(n) { if (voiceActive()) return; fxBeep(n); }       // the voice says the numbers instead of the beeps
       function fxPose() { if (fxOnTablet('pose')) return; fxPlay('pose'); }
       function fxShutter() { if (fxOnTablet('shut')) return; if (playOwn(fx.sShut)) return; fxPlay('shut'); }
       function fxStartChime() { if (fxOnTablet('chime')) return; fxPlay('chime'); }
+      function fxReceiptFeed() { if (fxOnTablet('receipt')) return; fxPlay('receipt'); }
+      try { initBoothAnimationsUI(); } catch (e) { }
 
-      // ---- Voice countdown: virtual host (dslrBooth-style lively dialogue + classic countdown) ----
-      // The device's own voice (speechSynthesis / native TTS / tablet guest screen): works offline
-      // with the voices installed on the device. No voice on the device = the beeps are used.
+      // ---- Voice countdown: "Get ready ... Three, Two, One ... Smile!" ----
+      // The device's own voice (speechSynthesis): no sound files, works offline with the
+      // voices installed on the device. No voice on the device = the beeps are used.
       const VOICE_WORDS = {
-        en: { ready: 'Get ready!', next: 'Next one!', smile: 'Smile!', n: VOICE_HOST_NUMS.en },
-        fil: { ready: 'Humanda!', next: 'Susunod!', smile: 'Ngiti!', n: VOICE_HOST_NUMS.fil }
+        en: {
+          ready: 'Get ready!', next: 'Next one!', smile: 'Smile!',
+          n: ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen']
+        },
+        fil: {
+          ready: 'Humanda!', next: 'Susunod!', smile: 'Ngiti!',
+          n: ['', 'Isa', 'Dalawa', 'Tatlo', 'Apat', 'Lima', 'Anim', 'Pito', 'Walo', 'Siyam', 'Sampu', 'Labing-isa', 'Labindalawa', 'Labintatlo', 'Labing-apat', 'Labinlima']
+        }
       };
-      const VOICE_LEAD = VOICE_HOST_LEAD_MS;   // ms: speech starts a little early so the word lands on the number
-      let _voiceTestTimers = [];
-      function voiceTestClear() { while (_voiceTestTimers.length) clearTimeout(_voiceTestTimers.pop()); }
+      const VOICE_LEAD = 150;   // ms: speech starts a little early so the word lands on the number
       function voiceSynth() {
         try { return window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null; } catch (e) { return null; }
       }
@@ -91551,38 +92431,29 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       }
       // Tagalog needs a Filipino voice on the device; without one the English words are used.
       function voiceLang() { return fx.vLang === 'fil' && voicesFor('fil').length ? 'fil' : 'en'; }
-      function voiceStyle() { return voiceHostCleanStyle(fx.vStyle); }
       function voicePick() {
-        const lang = voiceLang(), list = voicesFor(lang);
+        const list = voicesFor(voiceLang());
         if (!list.length) return null;
-        return voiceHostPickBest(list, fx.vName, lang, voiceStyle());
+        return list.find(function (v) { return v.name === fx.vName; }) || list.find(function (v) { return v.localService; }) || list[0];
       }
       function voiceActive() { return !!(fx.sound && fx.vOn && voiceEngine() && voicePick()); }
       function voiceStop() {
-        voiceTestClear();
         try { if (typeof tabletVoiceStop === 'function') tabletVoiceStop(); } catch (e) { }
         const V = voiceNative();
         if (V) { try { V.stop(); } catch (e) { } return; }
         const ss = voiceSynth(); try { if (ss && (ss.speaking || ss.pending)) ss.cancel(); } catch (e) { }
       }
-      function voiceSay(text, prosody) {
-        if (!voiceActive() || !text) return false;
+      function voiceSay(text) {
+        if (!voiceActive()) return false;
         const V = voiceNative(), v = voicePick(), vol = fx.vol === 1 ? 1 : fx.vol === 0.35 ? 0.5 : 0.85;
-        const rate = prosody && Number(prosody.rate) > 0 ? Math.max(0.8, Math.min(1.25, Number(prosody.rate))) : 1;
-        const pitch = prosody && Number(prosody.pitch) > 0 ? Math.max(0.8, Math.min(1.35, Number(prosody.pitch))) : 1;
-        if (voiceViaTablet()) return tabletVoiceSend(text, voiceLang(), v && v.name, vol, { rate: rate, pitch: pitch });      // the tablet speaks; nothing comes out of the laptop
-        if (V) {
-          try {
-            if (typeof V.speakStyled === 'function') return !!V.speakStyled(text, v.name, vol, rate, pitch);
-            return !!V.speak(text, v.name, vol);
-          } catch (e) { return false; }
-        }      // the app cuts off anything still being said
+        if (voiceViaTablet()) return tabletVoiceSend(text, voiceLang(), v && v.name, vol);      // the tablet speaks; nothing comes out of the laptop
+        if (V) { try { return !!V.speak(text, v.name, vol); } catch (e) { return false; } }      // the app cuts off anything still being said
         const ss = voiceSynth();
         try {
           if (ss.speaking || ss.pending) ss.cancel();     // never let a late word pile up behind the next one
           if (ss.paused) ss.resume();
           const u = new SpeechSynthesisUtterance(text);
-          u.voice = v; u.lang = v.lang; u.rate = rate; u.pitch = pitch;
+          u.voice = v; u.lang = v.lang; u.rate = 1; u.pitch = 1;
           u.volume = vol;
           ss.speak(u);
           return true;
@@ -91593,58 +92464,16 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       function voiceNumber(n) {
         if (!voiceActive()) return false;
         if (fx.vCount !== 'all' && n > 3) return true;
-        voiceSay(voiceWords().n[n] || String(n), voiceHostProsody(voiceStyle(), 'num', n));
+        voiceSay(voiceWords().n[n] || String(n));
         return true;
       }
-      // Builds the timed dialogue plan for this shot (intro, optional mid/pre-3 bridge, and smile cue).
-      // runCountdown() fires the timed cues so they never collide with 3, 2, 1 and stop instantly on cancel.
-      function voiceReady(index, retake, totalSec, totalShots) {
-        if (!voiceActive()) return null;
-        return voiceHostPlanShot({
-          index: index,
-          totalShots: totalShots || shotsNeeded(),
-          totalSec: totalSec,
-          retake: !!retake,
-          lang: voiceLang(),
-          style: voiceStyle(),
-          countMode: fx.vCount
-        });
+      // "Get ready!" as a countdown starts; only when the time before "Three" leaves room for it.
+      function voiceReady(index, retake, totalSec) {
+        if (fx.vCount === 'all' || totalSec < 5) return;
+        const w = voiceWords();
+        voiceSay(index > 0 && !retake ? w.next : w.ready);
       }
-      function voiceSmile(plan) {
-        if (!voiceActive()) return false;
-        if (plan && plan.smile && plan.smile.text) return voiceSay(plan.smile.text, plan.smile.prosody);
-        return voiceSay(voiceWords().smile, voiceHostProsody(voiceStyle(), 'smile'));
-      }
-      function voiceBetween(index, totalShots, nextTimerSec, pauseMs, tapMode) {
-        if (!voiceActive()) return false;
-        const cue = voiceHostPlanBetween({
-          index: index,
-          totalShots: totalShots,
-          nextTimerSec: nextTimerSec,
-          pauseMs: pauseMs,
-          tapMode: !!tapMode,
-          lang: voiceLang(),
-          style: voiceStyle(),
-          countMode: fx.vCount
-        });
-        return cue ? voiceSay(cue.text, cue.prosody) : false;
-      }
-      function voiceDone(totalShots, skippedReview) {
-        if (!voiceActive()) return false;
-        const cue = voiceHostPlanDone({
-          totalShots: totalShots,
-          skippedReview: !!skippedReview,
-          lang: voiceLang(),
-          style: voiceStyle()
-        });
-        return cue ? voiceSay(cue.text, cue.prosody) : false;
-      }
-      function voiceSampleGreet() {
-        voiceTestClear();
-        const cue = voiceHostSampleGreet(voiceLang(), voiceStyle());
-        if (cue && cue.text) voiceSay(cue.text, cue.prosody);
-        else voiceSay(voiceWords().ready, voiceHostProsody(voiceStyle(), 'intro'));
-      }
+      function voiceSmile() { return voiceSay(voiceWords().smile); }
       // Some browsers only speak after a tap: a silent word on the first tap opens it.
       function voicePrime() {
         if (voiceNative()) return;
@@ -91813,10 +92642,10 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         document.getElementById('fxVoiceBox').style.display = fx.sound ? '' : 'none';
         document.getElementById('fxVoice').checked = fx.vOn;
         document.getElementById('fxVoiceRow').style.display = fx.vOn ? '' : 'none';
-        setSelectValue('fxVStyle', voiceStyle()); setSelectValue('fxVLang', fx.vLang); setSelectValue('fxVCount', fx.vCount);
+        setSelectValue('fxVLang', fx.vLang); setSelectValue('fxVCount', fx.vCount);
         try { pillSyncAll(); } catch (e) { }
         (function () {
-          const sel = document.getElementById('fxVName'), lang = voiceLang(), list = voicesFor(lang), hint = document.getElementById('fxVHint'), st = voiceStyle();
+          const sel = document.getElementById('fxVName'), lang = voiceLang(), list = voicesFor(lang), hint = document.getElementById('fxVHint');
           sel.innerHTML = '';
           const auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Automatic'; sel.appendChild(auto);
           list.forEach(function (v) { const o = document.createElement('option'); o.value = v.name; o.textContent = voiceLabel(v); sel.appendChild(o); });
@@ -91824,22 +92653,13 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           sel.disabled = !list.length;
           // The tablet's speech engine takes a moment to start: look again for a few seconds before saying there is no voice.
           if (voiceNative() && !list.length && (refreshFxUI.tries = (refreshFxUI.tries || 0) + 1) < 12) setTimeout(refreshFxUI, 1500);
-          const styleHint = st === 'classic'
-            ? (fx.vCount === 'all' ? 'Says every number. The “Get ready” is skipped.'
-              : 'Says “Get ready”, the last three numbers, then “Smile!” just before the photo. Uses the Volume above.')
-            : fx.vCount === 'all'
-              ? (st === 'hype'
-                ? 'Says every number with upbeat Party hype reactions between shots. Pick “Last 3 numbers” for full host dialogue before 3, 2, 1.'
-                : 'Says every number with lively reactions between shots. Pick “Last 3 numbers” for full host dialogue before 3, 2, 1.')
-              : (st === 'hype'
-                ? 'Party hype talks guests through every shot with fun pose ideas (“Silly face!”, “Grand finale!”), adapted to your shot count and timer.'
-                : 'Lively host talks guests through every shot (“Another one! Get ready to smile in 3, 2, 1…”) and adapts automatically to your shot count and timer.');
           hint.textContent = !voiceEngine() ? 'This device can’t speak, so the booth uses the beeps.'
             : !list.length && voiceNative() ? 'No voice found on this tablet yet, so the booth uses the beeps. Open the tablet’s Settings → System → Languages → Text-to-speech output, then download the English voice data (Tagalog too, if you want it).'
               : !list.length ? 'No voice found on this device yet, so the booth uses the beeps. Install an English voice in the device’s speech settings.'
                 : voiceViaTablet() && fx.vLang === 'fil' && lang !== 'fil' ? 'The tablet has no Tagalog voice, so English is used. Add one in the tablet’s Settings → System → Languages → Text-to-speech output.'
                   : fx.vLang === 'fil' && lang !== 'fil' ? 'This device has no Tagalog voice, so English is used. Add one in the device’s speech settings.'
-                    : (voiceViaTablet() ? 'The tablet says the countdown (the laptop stays quiet). ' : '') + styleHint;
+                    : (voiceViaTablet() ? 'The tablet says the countdown (the laptop stays quiet). ' : '') + (fx.vCount === 'all' ? 'Says every number. The “Get ready” is skipped.'
+                      : 'Says “Get ready”, the last three numbers, then “Smile!” just before the photo. Uses the Volume above.');
         })();
         document.getElementById('sndShutName').textContent = fx.sShut ? fx.sShut.name : 'Built-in camera shutter';
         document.getElementById('sndTickName').textContent = fx.sTick ? fx.sTick.name : 'Built-in beeps';
@@ -91867,25 +92687,14 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
       document.getElementById('fxVol').addEventListener('change', function () { fx.vol = Number(this.value) || 0.7; fxChanged(); unlockAudio(); setTimeout(fxShutter, 60); });
       function voiceTest() {
         unlockAudio();
-        voiceTestClear();
         if (!voiceActive()) { showToast('No voice on this device yet, so the booth uses the beeps.', 4000); return; }
-        const seq = voiceHostPreviewSeq({
-          totalShots: shotsNeeded(),
-          firstTimerSec: firstTimerSec,
-          timerSec: timerSec,
-          lang: voiceLang(),
-          style: voiceStyle(),
-          countMode: fx.vCount
-        });
-        seq.forEach(function (s) {
-          _voiceTestTimers.push(setTimeout(function () { voiceSay(s.text, s.prosody); }, 60 + s.atMs));
-        });
+        const w = voiceWords(), seq = [[0, w.ready], [1400, w.n[3]], [2400, w.n[2]], [3400, w.n[1]], [4400, w.smile]];
+        seq.forEach(function (s) { setTimeout(function () { voiceSay(s[1]); }, 60 + s[0]); });
       }
-      document.getElementById('fxVoice').addEventListener('change', function () { fx.vOn = this.checked; fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(voiceSampleGreet, 80); } else { voiceStop(); } });
-      document.getElementById('fxVStyle').addEventListener('change', function () { fx.vStyle = voiceHostCleanStyle(this.value); fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(voiceSampleGreet, 80); } });
-      document.getElementById('fxVLang').addEventListener('change', function () { fx.vLang = this.value === 'fil' ? 'fil' : 'en'; fx.vName = ''; fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(voiceSampleGreet, 80); } });
+      document.getElementById('fxVoice').addEventListener('change', function () { fx.vOn = this.checked; fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(function () { voiceSay(voiceWords().ready); }, 80); } });
+      document.getElementById('fxVLang').addEventListener('change', function () { fx.vLang = this.value === 'fil' ? 'fil' : 'en'; fx.vName = ''; fxChanged(); });
       document.getElementById('fxVCount').addEventListener('change', function () { fx.vCount = this.value === 'all' ? 'all' : '3'; fxChanged(); });
-      document.getElementById('fxVName').addEventListener('change', function () { fx.vName = this.value; fxChanged(); unlockAudio(); setTimeout(voiceSampleGreet, 80); });
+      document.getElementById('fxVName').addEventListener('change', function () { fx.vName = this.value; fxChanged(); unlockAudio(); setTimeout(function () { voiceSay(voiceWords().ready); }, 80); });
       document.getElementById('fxVTest').addEventListener('click', voiceTest);
       document.getElementById('fxHands').addEventListener('change', function () { fx.hands = this.value; fxChanged(); });
       document.getElementById('fxSens').addEventListener('change', function () { fx.sens = this.value; fxChanged(); });
@@ -92682,6 +93491,12 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           welcomeStepStyle: welcomeStepStyle || 'numbers',
           welcomeDecoStyle: welcomeDecoStyle || 'none',
           welcomePalette: welcomePalette || 'charm-pink',
+          welcomeAnimStyle: typeof welcomeAnimStyle === 'string' ? welcomeAnimStyle : 'auto',
+          welcomeFloatSample: typeof welcomeFloatSample === 'boolean' ? welcomeFloatSample : true,
+          welcomeCornerSample: typeof welcomeCornerSample === 'boolean' ? welcomeCornerSample : false,
+          lookUpCueOn: typeof lookUpCueOn === 'boolean' ? lookUpCueOn : true,
+          resultAnimStyle: typeof resultAnimStyle === 'string' ? resultAnimStyle : 'auto',
+          printThankYouOn: typeof printThankYouOn === 'boolean' ? printThankYouOn : true,
           welcomeCustomOn: welcomeCustomOn,
           welcomeGreeting: welcomeGreeting,
           welcomeTitle: welcomeTitle,
@@ -93019,6 +93834,30 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
           if (typeof s.welcomePalette === 'string') {
             if (typeof setWelcomePaletteUI === 'function') setWelcomePaletteUI(s.welcomePalette);
             else welcomePalette = s.welcomePalette;
+          }
+          if (typeof s.welcomeAnimStyle === 'string') {
+            if (typeof setWelcomeAnimStyleUI === 'function') setWelcomeAnimStyleUI(s.welcomeAnimStyle);
+            else welcomeAnimStyle = s.welcomeAnimStyle;
+          }
+          if (typeof s.welcomeFloatSample === 'boolean') {
+            if (typeof setWelcomeFloatSampleUI === 'function') setWelcomeFloatSampleUI(s.welcomeFloatSample);
+            else welcomeFloatSample = s.welcomeFloatSample;
+          }
+          if (typeof s.welcomeCornerSample === 'boolean') {
+            if (typeof setWelcomeCornerSampleUI === 'function') setWelcomeCornerSampleUI(s.welcomeCornerSample);
+            else welcomeCornerSample = s.welcomeCornerSample;
+          }
+          if (typeof s.lookUpCueOn === 'boolean') {
+            if (typeof setLookUpCueUI === 'function') setLookUpCueUI(s.lookUpCueOn);
+            else lookUpCueOn = s.lookUpCueOn;
+          }
+          if (typeof s.resultAnimStyle === 'string') {
+            if (typeof setResultAnimStyleUI === 'function') setResultAnimStyleUI(s.resultAnimStyle);
+            else resultAnimStyle = s.resultAnimStyle;
+          }
+          if (typeof s.printThankYouOn === 'boolean') {
+            if (typeof setPrintThankYouUI === 'function') setPrintThankYouUI(s.printThankYouOn);
+            else printThankYouOn = s.printThankYouOn;
           }
           if (typeof s.welcomeCustomOn === 'boolean') {
             welcomeCustomOn = s.welcomeCustomOn;
@@ -105057,6 +105896,11 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         var inStep7 = typeof curStep !== 'undefined' && curStep === 7;
         document.body.classList.toggle('setup-welcome-pv', inStep7 && p === 'welcome' && (typeof welcomeOn === 'undefined' || welcomeOn !== false));
         document.body.classList.toggle('setup-after-pv', inStep7 && p === 'share');
+        try {
+          if (inStep7 && p === 'welcome' && typeof setWelcomeAnimStyleUI === 'function') setWelcomeAnimStyleUI(welcomeAnimStyle);
+          else if (inStep7 && p === 'share' && typeof setResultAnimStyleUI === 'function') setResultAnimStyleUI(resultAnimStyle);
+          if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations();
+        } catch (e) { }
       }
       document.getElementById('d7NextBtn').addEventListener('click', function () {
         d7Pane = this.dataset.pane;

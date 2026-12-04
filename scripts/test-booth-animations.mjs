@@ -1,0 +1,187 @@
+// Verifies the booth animation upgrade in protected/booth.html:
+// - All attract presets, Auto resolution (receipt vs theme), floating sample strip, Look-Up cue,
+//   Receipt Thermal Printer Feed, Normal result reveals, Print Thank-You beat, and 2nd Monitor Guest Screen hooks.
+// - Synthesized 'receipt' thermal printer feed sound in fx-sounds.js.
+// - Low-RAM iPad (2-3 GB), Android tablet, and laptop crash/lag/memory-leak guards.
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const built = readFileSync(join(ROOT, 'protected', 'booth.html'), 'utf8');
+let bad = 0;
+const fail = (m) => { bad++; console.error('FAIL:', m); };
+const ok = (m) => console.log('PASS:', m);
+
+// 1. Check built HTML contains all required DOM elements & presets
+for (const id of [
+  'welcomeAnimChips', 'welcomeFloatSampleToggle', 'welcomeCornerSampleToggle',
+  'lookUpCueToggle', 'pbLookUpCue', 'resultAnimChips', 'resultAnimPreviewBtn',
+  'printThankYouToggle', 'pbReceiptSlot', 'pbQrReceiptSlot', 'pbPrintSheen', 'pbPrintBeat'
+]) {
+  if (!built.includes('id="' + id + '"')) fail('missing DOM id #' + id + ' in protected/booth.html');
+}
+ok('All animation Setup controls & stage overlay DOM elements present in protected/booth.html');
+
+// 2. Check Guest Screen (2nd monitor) template carries mirrored animation elements
+for (const gid of ['id="gLookUp"', 'id="gReceiptSlot"', 'id="gPrintSheen"', 'id="gPrintBeat"']) {
+  if (!built.includes(gid)) fail('missing 2nd-monitor Guest Screen element ' + gid);
+}
+ok('2nd-monitor Guest Screen template includes Look-Up cue, Receipt slot, Print sheen & Thank-You beat');
+
+// 3. Check top-level var hygiene & zero shadowBlur in protected/src/ui/booth-animations.js
+const animSrc = readFileSync(join(ROOT, 'protected', 'src', 'ui', 'booth-animations.js'), 'utf8');
+animSrc.split(/\r?\n/).forEach((line, i) => {
+  if (/^(const|let|class)\s/.test(line)) fail('booth-animations.js:' + (i + 1) + ' uses top-level ' + line.split(/\s/)[0] + ' (must use var)');
+});
+const animSrcNoComments = animSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+if (/\bshadowBlur\b/.test(animSrcNoComments)) fail('booth-animations.js must not use ctx.shadowBlur inside animation loops');
+ok('booth-animations.js uses top-level var/function only and zero ctx.shadowBlur');
+
+// 4. Verify zero animated CSS filter (blur/drop-shadow/brightness) in our new animation CSS block
+const cssStart = built.indexOf('TRENDY BOOTH ANIMATIONS:');
+const cssEnd = built.indexOf('</style>', cssStart);
+if (cssStart < 0 || cssEnd < 0) {
+  fail('could not locate TRENDY BOOTH ANIMATIONS CSS block');
+} else {
+  const animCss = built.slice(cssStart, cssEnd).replace(/\/\*[\s\S]*?\*\//g, '');
+  if (/filter\s*:/.test(animCss)) fail('TRENDY BOOTH ANIMATIONS CSS must not animate filter (GPU blur/shadow stalls 2-3 GB iPads & Mali GPUs)');
+  if (/backdrop-filter\s*:/.test(animCss)) fail('TRENDY BOOTH ANIMATIONS CSS must not use backdrop-filter');
+  ok('Animation CSS uses pure GPU transform/opacity only (zero filter / backdrop-filter)');
+}
+
+// 5. Functional VM tests: sound synthesis, Auto matching, perf tiers, VRAM release, sprite cap, confetti cleanup
+const fxSrc = readFileSync(join(ROOT, 'protected', 'src', 'sound', 'fx-sounds.js'), 'utf8');
+const makeMockCanvas = () => ({
+  width: 0, height: 0, clientWidth: 1024, clientHeight: 768,
+  style: {}, dataset: {}, parentNode: {},
+  classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+  setAttribute() {},
+  getContext: () => ({
+    createRadialGradient: () => ({ addColorStop() {} }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    beginPath() {}, arc() {}, fill() {}, stroke() {}, clearRect() {},
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    fillRect() {}, drawImage() {}, moveTo() {}, lineTo() {}, closePath() {}
+  }),
+  toDataURL: () => 'data:image/jpeg;base64,AA=='
+});
+let rafSeq = 1;
+const cancelledRafs = [];
+const ctxObj = {
+  Math, Date, Float32Array, Int16Array, Uint8Array, ArrayBuffer, DataView,
+  btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
+  performance: { now: () => 1000 },
+  navigator: { deviceMemory: 8, hardwareConcurrency: 8 },
+  window: {
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {},
+    devicePixelRatio: 2,
+    requestAnimationFrame: () => ++rafSeq,
+    cancelAnimationFrame: (id) => cancelledRafs.push(id)
+  },
+  document: {
+    hidden: false,
+    getElementById: () => null,
+    addEventListener() {},
+    createElement: () => makeMockCanvas()
+  },
+  welcomeDecoStyle: 'none',
+  welcomePalette: 'charm-pink',
+  welcomeBtnColor: '#F28DA0',
+  welcomeCardBg: '#ffffff',
+  isReceiptLayoutNow: () => false,
+  isLowRamIos: () => false,
+  lumOf: () => 0.9
+};
+ctxObj.window.window = ctxObj.window;
+const ctx = vm.createContext(ctxObj);
+vm.runInContext(fxSrc + '\n' + animSrc, ctx, { filename: 'anim_test.js' });
+
+// Verify receipt sound renders non-silent finite samples & valid WAV data URL
+const rcSamples = vm.runInContext("fxSoundRender('receipt')", ctx);
+if (!(rcSamples instanceof Float32Array) || rcSamples.length < 44100) fail('fxSoundRender("receipt") returned unexpected length');
+let maxAmp = 0;
+for (let i = 0; i < rcSamples.length; i++) {
+  if (!Number.isFinite(rcSamples[i])) { fail('NaN/Inf in receipt sound'); break; }
+  maxAmp = Math.max(maxAmp, Math.abs(rcSamples[i]));
+}
+if (maxAmp < 0.2 || maxAmp > 0.6) fail('receipt sound peak amplitude out of tasteful range: ' + maxAmp.toFixed(3));
+const wavUrl = vm.runInContext("fxWavUrl('receipt')", ctx);
+if (!/^data:audio\/wav;base64,/.test(wavUrl)) fail('fxWavUrl("receipt") did not return WAV data URL');
+ok('fxSoundRender("receipt") synthesizes clean thermal stepper + tear sound (peak=' + maxAmp.toFixed(2) + ')');
+
+// Verify Auto resolution for normal vs receipt & theme mappings
+if (vm.runInContext('pbResolveWelcomeAnim()', ctx) !== 'bokeh') fail('default auto welcome anim should be bokeh');
+if (vm.runInContext('pbResolveResultAnim()', ctx) !== 'studio-slide') fail('normal auto result anim should be studio-slide');
+vm.runInContext("welcomeDecoStyle = 'coquette-stitch'", ctx);
+if (vm.runInContext('pbResolveWelcomeAnim()', ctx) !== 'coquette') fail('coquette-stitch should resolve auto welcome anim to coquette');
+vm.runInContext("welcomeDecoStyle = 'aurora-sparkles'", ctx);
+if (vm.runInContext('pbResolveWelcomeAnim()', ctx) !== 'aurora') fail('aurora-sparkles should resolve auto welcome anim to aurora');
+vm.runInContext("welcomeDecoStyle = 'pop-retro'", ctx);
+if (vm.runInContext('pbResolveWelcomeAnim()', ctx) !== 'confetti') fail('pop-retro should resolve auto welcome anim to confetti');
+vm.runInContext("isReceiptLayoutNow = () => true", ctx);
+if (vm.runInContext('pbResolveWelcomeAnim()', ctx) !== 'receipt-live') fail('receipt layout should resolve auto welcome anim to receipt-live');
+if (vm.runInContext('pbResolveResultAnim()', ctx) !== 'receipt-feed') fail('receipt layout should resolve auto result anim to receipt-feed');
+vm.runInContext("welcomeAnimStyle = 'y2k'; resultAnimStyle = 'polaroid';", ctx);
+if (vm.runInContext('pbResolveWelcomeAnim()', ctx) !== 'y2k') fail('explicit welcomeAnimStyle must override auto');
+if (vm.runInContext('pbResolveResultAnim()', ctx) !== 'polaroid') fail('explicit resultAnimStyle must override auto');
+ok('Auto & explicit preset resolution verified across Normal themes and Receipt Photobooth mode');
+
+// Verify performance tiering (2-3 GB iPad -> ultra-lite, 4 GB tablet -> lite, 8 GB laptop -> full)
+if (vm.runInContext('_pbPerfTier = ""; pbPerfTier()', ctx) !== 'full') fail('8GB laptop should resolve to full tier');
+vm.runInContext('_pbPerfTier = ""; navigator.deviceMemory = 4;', ctx);
+if (vm.runInContext('pbPerfTier()', ctx) !== 'lite') fail('4GB tablet should resolve to lite tier');
+vm.runInContext('_pbPerfTier = ""; isLowRamIos = () => true;', ctx);
+if (vm.runInContext('pbPerfTier()', ctx) !== 'ultra-lite') fail('2-3GB low-RAM iPad should resolve to ultra-lite tier');
+const ultraBokeh = vm.runInContext("pbSeedParticles('bokeh', 380, 380, false)", ctx);
+if (ultraBokeh.length > 14) fail('ultra-lite bokeh particle count too high: ' + ultraBokeh.length);
+ok('Performance tiering verified (ultra-lite on 2-3 GB iPad, lite on 4 GB tablets, full on laptops)');
+
+// Verify bokeh sprite cache caps at 12 & clears canvas VRAM to 0x0
+vm.runInContext(`
+  for (var i = 0; i < 20; i++) pbGetBokehSprite('#' + String(100000 + i), true);
+`, ctx);
+if (vm.runInContext('_pbBokehKeys.length', ctx) > 12) fail('bokeh sprite cache exceeded cap of 12');
+const sampleSprite = vm.runInContext('_pbBokehSprites[_pbBokehKeys[0]]', ctx);
+vm.runInContext('pbClearBokehSprites()', ctx);
+if (sampleSprite.width !== 0 || sampleSprite.height !== 0) fail('pbClearBokehSprites did not release sprite VRAM to 0x0');
+ok('Bokeh sprite cache enforces max-12 cap and releases canvas VRAM to 0x0');
+
+// Verify pbStopAttractHost zeroes canvas VRAM and drops detached guest host
+vm.runInContext(`
+  var gc = { width: 500, height: 400, style: { display: 'block' }, parentNode: {} };
+  _pbAttractHosts.guest = { id: 'guest', canvas: gc, win: window, raf: 77 };
+  pbStopAttractHost('guest', true);
+`, ctx);
+if (vm.runInContext('!!_pbAttractHosts.guest', ctx)) fail('pbStopAttractHost("guest", true) did not delete host reference');
+if (vm.runInContext('gc.width !== 0 || gc.height !== 0', ctx)) fail('pbStopAttractHost did not release canvas backing store to 0x0');
+if (!cancelledRafs.includes(77)) fail('pbStopAttractHost did not cancel active rAF');
+ok('Stopping/closing attract host cancels rAF, zeroes canvas VRAM, and prevents detached-window leaks');
+
+// Verify confetti burst deduplicates rAF and releases VRAM on stop
+const mockHost = {
+  ownerDocument: ctxObj.document,
+  clientWidth: 800, clientHeight: 600,
+  _cv: null,
+  querySelector() { return this._cv; },
+  appendChild(el) { this._cv = el; el.parentNode = this; return el; }
+};
+ctxObj._mockConfHost = mockHost;
+vm.runInContext('pbBurstConfetti(_mockConfHost, window); pbBurstConfetti(_mockConfHost, window);', ctx);
+if (!mockHost._cv || !mockHost._cv._pbConfRaf) fail('pbBurstConfetti did not track rAF id');
+if (mockHost._cv.width > 360 || mockHost._cv.height > 360) fail('ultra-lite confetti canvas exceeded 360px cap');
+vm.runInContext('pbStopAllConfetti()', ctx);
+if (mockHost._cv.width !== 0 || mockHost._cv.height !== 0) fail('pbStopAllConfetti did not zero confetti canvas VRAM');
+ok('Confetti burst deduplicates rAF, respects low-RAM canvas cap, and zeroes VRAM on cleanup');
+
+// Verify particle seeding works for every single preset without throwing
+for (const preset of ['bokeh', 'confetti', 'aurora', 'coquette', 'y2k', 'film', 'spotlight', 'receipt-live']) {
+  const arr = vm.runInContext(`pbSeedParticles('${preset}', 380, 380, false)`, ctx);
+  if (!Array.isArray(arr) || arr.length === 0) fail('pbSeedParticles failed for ' + preset);
+}
+ok('All 8 trendy attract animation presets seed particles cleanly');
+
+if (bad) { console.error(bad + ' failure(s).'); process.exit(1); }
+console.log('ALL ANIMATION CHECKS PASSED.');

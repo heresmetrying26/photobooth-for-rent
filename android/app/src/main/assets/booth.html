@@ -24537,6 +24537,699 @@
       opacity: 0 !important;
       background: transparent !important;
     }
+
+    /* =========================================================================
+       TRENDY BOOTH ANIMATIONS: Attract Ambient Effects, Floating Sample Strip,
+       "Look Up" Camera Cue, Receipt Thermal Feed, Normal Stage & Result Reveals
+       (GPU-composited transform/opacity only — zero backdrop-filter for 60fps
+       on iPad, Android tablets, and laptops.)
+       ========================================================================= */
+    .welcome-overlay {
+      overflow: hidden;
+    }
+
+    .welcome-overlay.on {
+      animation: pbStageFadeIn 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .pb-anim-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      pointer-events: none;
+      display: none;
+    }
+
+    .pb-rc-live-badge {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 5;
+      display: none;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(18, 18, 22, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #F4F4F5;
+      font: 800 11px/1 'Manrope', ui-monospace, monospace;
+      letter-spacing: 0.12em;
+      pointer-events: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+
+    .welcome-pv-frame .pb-rc-live-badge {
+      top: 6px;
+      right: 6px;
+      padding: 3px 7px;
+      font-size: 8px;
+      gap: 4px;
+    }
+
+    .pb-rc-live-badge i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 8px #22C55E;
+      display: inline-block;
+      animation: pbLedPulse 1.4s ease-in-out infinite;
+    }
+
+    /* ---- Floating 3D Sample Photo Strip ---- */
+    .pb-sample-float {
+      position: absolute;
+      z-index: 4;
+      pointer-events: none;
+      display: none;
+      perspective: 900px;
+    }
+
+    .pb-sample-float.is-corner {
+      left: auto !important;
+      top: auto !important;
+      right: 4.5%;
+      bottom: 13%;
+      width: clamp(86px, 20%, 190px);
+      height: auto !important;
+    }
+
+    .welcome-pv-frame .pb-sample-float.is-corner {
+      width: 22%;
+      right: 4%;
+      bottom: 12%;
+    }
+
+    .pb-sample-float-in {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 4px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.34), 0 4px 12px rgba(0, 0, 0, 0.18);
+      transform-origin: center center;
+      animation: pbSampleFloat 4.8s ease-in-out infinite;
+    }
+
+    .pb-sample-float.is-land .pb-sample-float-in {
+      animation-name: pbSampleFloatLand;
+    }
+
+    .pb-sample-float.is-corner .pb-sample-float-in {
+      animation-name: pbSampleFloatCorner;
+      border-radius: 6px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.52), 0 0 0 2px rgba(255, 255, 255, 0.85);
+    }
+
+    .pb-sample-float-in img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .pb-sample-sheen {
+      position: absolute;
+      inset: -20%;
+      background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, 0.46) 50%, transparent 64%);
+      transform: translateX(-140%) skewX(-14deg);
+      pointer-events: none;
+      animation: pbSheenSweep 5.2s ease-in-out infinite;
+    }
+
+    @keyframes pbSampleFloat {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(-1.2deg); }
+      50% { transform: translate3d(0, -10px, 0) rotate(1.4deg) scale(1.018); }
+    }
+
+    @keyframes pbSampleFloatLand {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(-3.4deg); }
+      50% { transform: translate3d(0, -11px, 0) rotate(-1.4deg) scale(1.02); }
+    }
+
+    @keyframes pbSampleFloatCorner {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(3deg); }
+      50% { transform: translate3d(0, -9px, 0) rotate(-2deg) scale(1.03); }
+    }
+
+    @keyframes pbSheenSweep {
+      0%, 58% { transform: translateX(-140%) skewX(-14deg); opacity: 0; }
+      68% { opacity: 1; }
+      88% { transform: translateX(150%) skewX(-14deg); opacity: 0.9; }
+      100% { transform: translateX(150%) skewX(-14deg); opacity: 0; }
+    }
+
+    @keyframes pbLedPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.84); }
+    }
+
+    /* ---- Animated "Look Up ▲▲" Camera Cue ---- */
+    .pb-lookup-cue {
+      position: absolute;
+      top: clamp(14px, 4vh, 42px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      opacity: var(--cd-opacity, 1);
+    }
+
+    .pb-lookup-cue.on {
+      display: flex;
+      animation: pbLookUpPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .pb-lookup-chevrons {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .pb-lookup-chevrons svg {
+      width: clamp(54px, 11vmin, 96px);
+      height: clamp(54px, 11vmin, 96px);
+      display: block;
+    }
+
+    .pb-lookup-chevrons .ch1 {
+      animation: pbChevronUp 0.55s ease-out infinite;
+    }
+
+    .pb-lookup-chevrons .ch2 {
+      animation: pbChevronUp 0.55s ease-out 0.14s infinite;
+    }
+
+    .pb-lookup-pill {
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(18, 16, 22, 0.84);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      font: 800 clamp(12px, 2vmin, 17px)/1 'Manrope', sans-serif;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    @keyframes pbLookUpPop {
+      from { opacity: 0; transform: translate(-50%, 16px) scale(0.86); }
+      to { opacity: var(--cd-opacity, 1); transform: translate(-50%, 0) scale(1); }
+    }
+
+    @keyframes pbChevronUp {
+      0% { transform: translateY(10px); opacity: 0.25; }
+      55% { transform: translateY(-4px); opacity: 1; }
+      100% { transform: translateY(-14px); opacity: 0.15; }
+    }
+
+    /* ---- Smooth Choreographed Stage Transitions (Normal & Receipt Booth) ---- */
+    @keyframes pbStageFadeIn {
+      from { opacity: 0; transform: scale(1.02); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .pick-overlay.on {
+      animation: pbPickEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes pbPickEnter {
+      from { opacity: 0; transform: translateY(14px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .ready-overlay.ready-active {
+      animation: pbReadyEnter 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes pbReadyEnter {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .shot-review.on {
+      animation: pbShotSnap 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes pbShotSnap {
+      0% { opacity: 0.15; transform: scale(1.045); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    #qrSection:not(.hidden) {
+      animation: pbResultCardIn 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes pbResultCardIn {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ---- Receipt Photobooth: Realistic Thermal Printer Feed-Out Animation ---- */
+    .pb-receipt-slot {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translate(-50%, -115%);
+      width: min(92%, 440px);
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0;
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
+    }
+
+    .pb-receipt-slot.is-preview {
+      width: 82%;
+    }
+
+    .pb-receipt-slot.on {
+      transform: translate(-50%, 0);
+      opacity: 1;
+    }
+
+    .pb-receipt-slot.on.retract {
+      transform: translate(-50%, -120%);
+      opacity: 0;
+    }
+
+    .pb-rs-lip {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 30px;
+      padding: 0 14px;
+      border-radius: 0 0 14px 14px;
+      background: linear-gradient(180deg, #27272A 0%, #141418 72%, #09090B 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-top: 0;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), inset 0 -5px 8px rgba(0, 0, 0, 0.8);
+      color: rgba(255, 255, 255, 0.78);
+      font: 800 10px/1 'Manrope', ui-monospace, monospace;
+      letter-spacing: 0.16em;
+    }
+
+    .pb-receipt-slot.is-preview .pb-rs-lip {
+      height: 20px;
+      font-size: 8px;
+      border-radius: 0 0 9px 9px;
+    }
+
+    .pb-rs-lip::after {
+      content: '';
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      bottom: -4px;
+      height: 5px;
+      border-radius: 99px;
+      background: #050507;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    .pb-rs-lip i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 9px #22C55E;
+      display: inline-block;
+      animation: pbLedPulse 0.45s ease-in-out infinite;
+    }
+
+    /* 14-step realistic thermal stepper-motor extrusion — pure GPU translate3d + opacity (zero filter cost on mobile GPUs) */
+    @keyframes pbReceiptFeed {
+      0%   { transform: translate3d(0, -96%, 0); opacity: 0.92; }
+      7%   { transform: translate3d(0, -88%, 0); }
+      13%  { transform: translate3d(0, -86.5%, 0); }
+      21%  { transform: translate3d(0, -76%, 0); }
+      27%  { transform: translate3d(0, -74.5%, 0); }
+      36%  { transform: translate3d(0, -61%, 0); }
+      42%  { transform: translate3d(0, -59.5%, 0); }
+      51%  { transform: translate3d(0, -45%, 0); }
+      57%  { transform: translate3d(0, -43.5%, 0); }
+      66%  { transform: translate3d(0, -29%, 0); }
+      72%  { transform: translate3d(0, -27.5%, 0); }
+      81%  { transform: translate3d(0, -13%, 0); }
+      87%  { transform: translate3d(0, -11.5%, 0); }
+      94%  { transform: translate3d(0, 2.2%, 0); opacity: 1; }
+      100% { transform: translate3d(0, 0%, 0); opacity: 1; }
+    }
+
+    @keyframes pbReceiptFeedCentered {
+      0%   { transform: translate3d(-50%, -146%, 0); opacity: 0.92; }
+      7%   { transform: translate3d(-50%, -138%, 0); }
+      14%  { transform: translate3d(-50%, -136%, 0); }
+      22%  { transform: translate3d(-50%, -125%, 0); }
+      30%  { transform: translate3d(-50%, -123%, 0); }
+      40%  { transform: translate3d(-50%, -109%, 0); }
+      48%  { transform: translate3d(-50%, -107%, 0); }
+      58%  { transform: translate3d(-50%, -92%, 0); }
+      66%  { transform: translate3d(-50%, -90%, 0); }
+      76%  { transform: translate3d(-50%, -74%, 0); }
+      84%  { transform: translate3d(-50%, -72%, 0); }
+      93%  { transform: translate3d(-50%, -48%, 0); opacity: 1; }
+      100% { transform: translate3d(-50%, -50%, 0); opacity: 1; }
+    }
+
+    #stageFrame.pb-anim-receipt-feed,
+    #afterPvFrame.pb-anim-receipt-feed {
+      overflow: hidden !important;
+    }
+
+    #stageFrame.pb-anim-receipt-feed #previewCanvas,
+    #afterPvFrame.pb-anim-receipt-feed #afterPreviewImg {
+      animation: pbReceiptFeed 1.48s linear forwards;
+    }
+
+    #qrPopOv.pb-anim-receipt-feed #qrPopPhoto {
+      animation: pbReceiptFeedCentered 1.48s linear forwards;
+    }
+
+    /* ---- Normal Photobooth Result Reveals (100% compositor transform + opacity — zero filter: blur) ---- */
+    .pb-print-sheen {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+      overflow: hidden;
+    }
+
+    .pb-print-sheen.on::after {
+      content: '';
+      position: absolute;
+      inset: -25%;
+      background: linear-gradient(112deg, transparent 36%, rgba(255, 255, 255, 0.56) 50%, transparent 64%);
+      animation: pbResultSheen 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .pb-print-sheen.on {
+      opacity: 1;
+    }
+
+    .pb-print-sheen.is-develop {
+      background: #fffdf8;
+      animation: pbDevelopVeil 1.08s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .pb-print-sheen.is-flash {
+      background: #ffffff;
+      animation: pbFlashVeil 0.48s ease-out forwards;
+    }
+
+    @keyframes pbDevelopVeil {
+      0%   { opacity: 0.92; }
+      32%  { opacity: 0.62; }
+      100% { opacity: 0; }
+    }
+
+    @keyframes pbFlashVeil {
+      0%   { opacity: 0.85; }
+      100% { opacity: 0; }
+    }
+
+    @keyframes pbResultSheen {
+      0%   { transform: translateX(-130%) skewX(-16deg); opacity: 0; }
+      25%  { opacity: 1; }
+      100% { transform: translateX(145%) skewX(-16deg); opacity: 0; }
+    }
+
+    @keyframes pbStudioSlide {
+      0%   { opacity: 0; transform: translate3d(0, 34px, 0) scale(0.94); }
+      65%  { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.008); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+
+    @keyframes pbStudioSlideCentered {
+      0%   { opacity: 0; transform: translate3d(-50%, calc(-50% + 34px), 0) scale(0.94); }
+      65%  { opacity: 1; transform: translate3d(-50%, calc(-50% - 3px), 0) scale(1.008); }
+      100% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
+    }
+
+    @keyframes pbPolaroidDev {
+      0%   { opacity: 0.2; transform: translate3d(0, -22px, 0) rotate(-3.5deg) scale(1.04); }
+      36%  { opacity: 0.85; transform: translate3d(0, 0, 0) rotate(-1.1deg) scale(1); }
+      100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+    }
+
+    @keyframes pbPolaroidDevCentered {
+      0%   { opacity: 0.2; transform: translate3d(-50%, calc(-50% - 22px), 0) rotate(-3.5deg) scale(1.04); }
+      36%  { opacity: 0.85; transform: translate3d(-50%, -50%, 0) rotate(-1.1deg) scale(1); }
+      100% { opacity: 1; transform: translate3d(-50%, -50%, 0) rotate(0deg) scale(1); }
+    }
+
+    @keyframes pbFlashPop {
+      0%   { opacity: 0; transform: scale(0.86); }
+      55%  { opacity: 1; transform: scale(1.028); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes pbFlashPopCentered {
+      0%   { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.86); }
+      55%  { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1.028); }
+      100% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
+    }
+
+    #stageFrame.pb-anim-studio-slide #previewCanvas,
+    #afterPvFrame.pb-anim-studio-slide #afterPreviewImg {
+      animation: pbStudioSlide 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #qrPopOv.pb-anim-studio-slide #qrPopPhoto {
+      animation: pbStudioSlideCentered 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #stageFrame.pb-anim-polaroid #previewCanvas,
+    #afterPvFrame.pb-anim-polaroid #afterPreviewImg {
+      animation: pbPolaroidDev 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #qrPopOv.pb-anim-polaroid #qrPopPhoto {
+      animation: pbPolaroidDevCentered 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #stageFrame.pb-anim-flash-confetti #previewCanvas,
+    #afterPvFrame.pb-anim-flash-confetti #afterPreviewImg {
+      animation: pbFlashPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    #qrPopOv.pb-anim-flash-confetti #qrPopPhoto {
+      animation: pbFlashPopCentered 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .pb-confetti-cv {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 9;
+      pointer-events: none;
+      display: none;
+    }
+
+    /* ---- Stylized "Printing · Thank You!" Floating Beat ---- */
+    .pb-print-beat {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, env(safe-area-inset-bottom));
+      transform: translate(-50%, 24px) scale(0.94);
+      z-index: 265;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 13px 22px 13px 16px;
+      border-radius: 20px;
+      background: rgba(18, 17, 22, 0.94);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.52);
+      opacity: 0;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 0.25s ease, transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+      max-width: min(92vw, 420px);
+    }
+
+    .pb-print-beat[hidden] {
+      display: none !important;
+    }
+
+    .pb-print-beat.on {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    .pb-pb-icon {
+      position: relative;
+      width: 44px;
+      height: 46px;
+      flex: none;
+    }
+
+    .pb-pb-body {
+      position: absolute;
+      top: 4px;
+      left: 2px;
+      right: 2px;
+      height: 22px;
+      border-radius: 7px;
+      background: linear-gradient(180deg, #3F3F46 0%, #1F1F24 100%);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      z-index: 2;
+    }
+
+    .pb-pb-body::after {
+      content: '';
+      position: absolute;
+      right: 6px;
+      top: 6px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 6px #22C55E;
+      animation: pbLedPulse 0.6s infinite;
+    }
+
+    .pb-pb-paper {
+      position: absolute;
+      left: 9px;
+      right: 9px;
+      top: 18px;
+      height: 24px;
+      background: #fff;
+      border-radius: 0 0 3px 3px;
+      z-index: 1;
+      overflow: hidden;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+      transform-origin: top center;
+      animation: pbMiniEject 1.35s ease-in-out infinite;
+    }
+
+    .pb-pb-paper::before {
+      content: '';
+      position: absolute;
+      inset: 4px 4px 8px;
+      border-radius: 2px;
+      background: var(--pb-beat-accent, #C93D27);
+      opacity: 0.78;
+    }
+
+    .pb-print-beat.is-receipt .pb-pb-paper {
+      background: repeating-linear-gradient(180deg, #fff 0 4px, #18181B 4px 6px, #fff 6px 9px);
+      clip-path: polygon(0 0, 100% 0, 100% 88%, 88% 100%, 75% 88%, 62% 100%, 50% 88%, 38% 100%, 25% 88%, 12% 100%, 0 88%);
+    }
+
+    .pb-print-beat.is-receipt .pb-pb-paper::before {
+      display: none;
+    }
+
+    @keyframes pbMiniEject {
+      0%   { transform: translateY(-14px); opacity: 0; }
+      20%  { opacity: 1; }
+      80%  { transform: translateY(3px); opacity: 1; }
+      100% { transform: translateY(6px); opacity: 0; }
+    }
+
+    .pb-pb-txt {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: left;
+    }
+
+    .pb-pb-title {
+      font: 700 20px/1.1 'Fraunces', Georgia, serif;
+      color: #fff;
+      letter-spacing: -0.01em;
+    }
+
+    .pb-pb-sub {
+      font: 700 12.5px/1.3 'Manrope', sans-serif;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    /* Upgraded animated printer icon inside Print-First Hold card */
+    .print-first-hold .pb-pf-printer {
+      position: relative;
+      width: 56px;
+      height: 58px;
+      margin: 0 auto 10px;
+    }
+
+    .print-first-hold .pb-pf-printer .pb-pb-body {
+      top: 4px;
+      height: 28px;
+      border-radius: 9px;
+    }
+
+    .print-first-hold .pb-pf-printer .pb-pb-paper {
+      left: 11px;
+      right: 11px;
+      top: 24px;
+      height: 30px;
+    }
+
+    .print-first-hold.is-receipt .pb-pf-printer .pb-pb-paper {
+      background: repeating-linear-gradient(180deg, #fff 0 4px, #18181B 4px 6px, #fff 6px 10px);
+      clip-path: polygon(0 0, 100% 0, 100% 88%, 88% 100%, 75% 88%, 62% 100%, 50% 88%, 38% 100%, 25% 88%, 12% 100%, 0 88%);
+    }
+
+    .print-first-hold.is-receipt .pb-pf-printer .pb-pb-paper::before {
+      display: none;
+    }
+
+    /* Setup animation chip grid */
+    #welcomeAnimChips,
+    #resultAnimChips {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    #welcomeAnimChips .chip,
+    #resultAnimChips .chip {
+      justify-content: flex-start;
+      text-align: left;
+      padding: 8px 10px;
+      font-size: 12.5px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pb-anim-canvas,
+      .pb-sample-sheen,
+      .pb-confetti-cv {
+        display: none !important;
+      }
+
+      .pb-sample-float-in,
+      .pb-lookup-chevrons .ch1,
+      .pb-lookup-chevrons .ch2,
+      .pb-pb-paper,
+      .pb-rc-live-badge i,
+      .pb-rs-lip i,
+      .welcome-overlay.on,
+      .pick-overlay.on,
+      .ready-overlay.ready-active,
+      .shot-review.on,
+      #qrSection:not(.hidden),
+      #stageFrame.pb-anim-receipt-feed #previewCanvas,
+      #stageFrame.pb-anim-studio-slide #previewCanvas,
+      #stageFrame.pb-anim-polaroid #previewCanvas,
+      #stageFrame.pb-anim-flash-confetti #previewCanvas {
+        animation: none !important;
+      }
+    }
   </style>
   <script>/* qrcode-generator 1.4.4 (MIT) — QR codes are made on this device, no outside service. */
     // Copyright (c) 2009 Kazuhiko Arase
@@ -28060,6 +28753,13 @@ If you want to offset all timestamps of a track such that the first one is zero,
           </div>
           <p class="panel-hint" style="margin:4px 0 6px;">Move the countdown to Top, Center, or Bottom, and lower opacity so guests stay clearly visible behind it.</p>
           <button type="button" class="after-welcome-jump" id="cdLivePreviewBtn" style="margin:0 0 10px;">Preview &amp; adjust live on camera &rarr;</button>
+          <div class="fb-card" style="margin:0 0 12px;">
+            <label class="switch-row" style="margin-top:0;">
+              <span>Show animated &ldquo;Look Up ▲▲&rdquo; camera cue</span>
+              <input type="checkbox" id="lookUpCueToggle" checked>
+            </label>
+            <p class="panel-hint" style="margin:4px 0 0;">Flashes bold upward arrows toward the camera lens right after 3-2-1 so guests look straight into the camera before the shutter fires.</p>
+          </div>
           <details class="more" open>
             <summary>Timer &amp; retake options</summary>
             <div class="stepper">
@@ -28142,6 +28842,25 @@ If you want to offset all timestamps of a track such that the first one is zero,
           </div>
           <button type="button" class="after-welcome-jump" id="afterGoWelcomeBtn">Customize background &amp; card in 1.
             Welcome screen &rarr;</button>
+          <div class="fb-card" id="resultAnimCard" style="margin:6px 0 12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
+              <p class="sub-label" style="margin:0;">Photo reveal &amp; print animation</p>
+              <button type="button" class="welcome-pv-ctl" id="resultAnimPreviewBtn" title="Preview animation above">&#9654; Test reveal</button>
+            </div>
+            <div class="chip-row" id="resultAnimChips" role="group" aria-label="Result reveal animation">
+              <button type="button" class="chip active" data-res-anim="auto">✨ Auto (Smart match)</button>
+              <button type="button" class="chip" data-res-anim="receipt-feed">🧾 Thermal Printer Feed</button>
+              <button type="button" class="chip" data-res-anim="studio-slide">✨ Studio Glossy Slide</button>
+              <button type="button" class="chip" data-res-anim="polaroid">📷 Polaroid Develop</button>
+              <button type="button" class="chip" data-res-anim="flash-confetti">🎉 Flash Pop &amp; Confetti</button>
+              <button type="button" class="chip" data-res-anim="none">◽ Off (Instant)</button>
+            </div>
+            <p class="panel-hint" id="resultAnimHint" style="margin:6px 0 8px;">Auto plays a realistic Thermal Printer Feed for Receipt Photobooth layouts and a glossy Studio Slide for normal photo layouts.</p>
+            <label class="switch-row" style="margin-top:6px; padding-top:8px; border-top:1px solid var(--line);">
+              <span>Show stylized &ldquo;Thank you! Printing&hellip;&rdquo; beat</span>
+              <input type="checkbox" id="printThankYouToggle" checked>
+            </label>
+          </div>
           <div class="fb-card" id="printBtnColorCard" style="margin:6px 0 12px;">
             <p class="sub-label" style="margin:0 0 6px;">Print button colour</p>
             <div class="chip-row" id="printBtnColorChips" role="group" aria-label="Print button colour">
@@ -28484,17 +29203,9 @@ If you want to offset all timestamps of a track such that the first one is zero,
             </select>
           </div>
           <div id="fxVoiceBox">
-            <label class="switch-row"><span>Voice countdown (virtual host)</span><input type="checkbox" id="fxVoice"
-                checked></label>
+            <label class="switch-row"><span>Voice countdown (&ldquo;Get ready&hellip; Three, Two, One&hellip;
+                Smile!&rdquo;)</span><input type="checkbox" id="fxVoice" checked></label>
             <div id="fxVoiceRow">
-              <div class="opt-row">
-                <span class="lbl">Style</span>
-                <select class="mini-select pillify" id="fxVStyle">
-                  <option value="lively" selected>Lively host</option>
-                  <option value="hype">Party hype</option>
-                  <option value="classic">Classic</option>
-                </select>
-              </div>
               <div class="opt-row">
                 <span class="lbl">Language</span>
                 <select class="mini-select pillify" id="fxVLang">
@@ -29167,6 +29878,34 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   Android, and Desktop.</p>
               </div>
 
+              <div id="welcomeAnimCard" class="fb-card" style="margin-top:12px;">
+                <p class="sub-label" style="margin:0 0 6px;">Attract screen animation</p>
+                <div class="chip-row" id="welcomeAnimChips" role="group" aria-label="Welcome screen animation">
+                  <button type="button" class="chip active" data-anim="auto">✨ Auto (Match theme)</button>
+                  <button type="button" class="chip" data-anim="bokeh">🌟 Golden Bokeh</button>
+                  <button type="button" class="chip" data-anim="confetti">🎈 Balloons &amp; Confetti</button>
+                  <button type="button" class="chip" data-anim="aurora">🌈 Liquid Aurora</button>
+                  <button type="button" class="chip" data-anim="coquette">🎀 Coquette Bows</button>
+                  <button type="button" class="chip" data-anim="y2k">🪩 Y2K Chrome Holo</button>
+                  <button type="button" class="chip" data-anim="film">🎞️ 35mm Film Leaks</button>
+                  <button type="button" class="chip" data-anim="spotlight">📸 Red Carpet Glam</button>
+                  <button type="button" class="chip" data-anim="receipt-live">🧾 Receipt Ticker</button>
+                  <button type="button" class="chip" data-anim="none">◽ Off (Static)</button>
+                </div>
+                <p class="panel-hint" id="welcomeAnimHint" style="margin:6px 0 8px;">Auto matches your active decoration, palette, or Receipt Photobooth mode automatically.</p>
+                <div style="padding-top:8px; border-top:1px solid var(--line);">
+                  <label class="switch-row" style="margin-top:0;">
+                    <span>Float &amp; shimmer sample photo strip</span>
+                    <input type="checkbox" id="welcomeFloatSampleToggle" checked>
+                  </label>
+                  <label class="switch-row" style="margin-top:6px;">
+                    <span>Float corner sample strip on Live Camera / Poster</span>
+                    <input type="checkbox" id="welcomeCornerSampleToggle">
+                  </label>
+                  <p class="panel-hint" style="margin:4px 0 0;">Adds gentle 3D sway and a glossy light sheen to your sample photo strip to entice guests walking by.</p>
+                </div>
+              </div>
+
               <div id="guestStyleRow" class="fb-card" style="margin-top:12px; display:none;">
                 <p class="sub-label" style="margin:0 0 6px;">Guest screen look</p>
                 <div class="chip-row" id="guestStyleChips" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
@@ -29608,6 +30347,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
 
           <video id="video" autoplay playsinline muted></video>
           <canvas id="previewCanvas"></canvas>
+          <div class="pb-print-sheen" id="pbPrintSheen" aria-hidden="true"></div>
+          <div class="pb-receipt-slot" id="pbReceiptSlot" aria-hidden="true">
+            <div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div>
+          </div>
           <div class="box-guide" id="boxGuide" aria-hidden="true"><span>Photo area</span></div>
           <img class="shot-review" id="shotReview" alt="Photo review">
           <div class="welcome-overlay" id="welcomeOverlay" role="button" tabindex="0" aria-label="Tap to start">
@@ -29677,6 +30420,15 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <div class="countdown-num" id="countdownNum">3</div>
             </div>
             <div class="cd-shot" id="cdShot"></div>
+          </div>
+          <div class="pb-lookup-cue" id="pbLookUpCue" aria-hidden="true">
+            <div class="pb-lookup-chevrons">
+              <svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <g class="ch1"><path d="M12 34L32 14L52 34" stroke="rgba(0,0,0,0.55)" stroke-width="11" /><path d="M12 34L32 14L52 34" stroke="#FFFFFF" stroke-width="7" /></g>
+                <g class="ch2"><path d="M12 52L32 32L52 52" stroke="rgba(0,0,0,0.55)" stroke-width="11" /><path d="M12 52L32 32L52 52" stroke="#FFFFFF" stroke-width="7" /></g>
+              </svg>
+            </div>
+            <span class="pb-lookup-pill">Look Up!</span>
           </div>
 
           <div class="ready-overlay" id="readyOverlay">
@@ -29918,7 +30670,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
           <div class="guest-flow-steps" data-gfs-slot="result" aria-hidden="true"></div>
           <p class="panel-label" id="qrSectionTitle">Your photo is ready</p>
           <div class="print-first-hold" id="printFirstHold" style="display:none;">
-            <div class="pf-spinner"></div>
+            <div class="pb-pf-printer" aria-hidden="true">
+              <div class="pb-pb-body"></div>
+              <div class="pb-pb-paper"></div>
+            </div>
             <p style="font-weight:700; font-size:16px; margin:0 0 4px;" id="printFirstStatus">Printing your photo…</p>
             <p class="panel-hint" style="margin:0;" id="printFirstSub">Your download QR code will appear right here once printing finishes.
             </p>
@@ -30664,6 +31419,9 @@ If you want to offset all timestamps of a track such that the first one is zero,
   </div>
   <!-- QR pop-up after a session: the finished photo first, then the result card (#qrSection is moved in here) -->
   <div class="qrpop-ov" id="qrPopOv" hidden>
+    <div class="pb-receipt-slot" id="pbQrReceiptSlot" aria-hidden="true">
+      <div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div>
+    </div>
     <canvas class="qrpop-photo" id="qrPopPhoto" aria-hidden="true"></canvas>
     <div class="qrpop-slot" id="qrPopSlot"></div>
   </div>
@@ -30801,6 +31559,16 @@ If you want to offset all timestamps of a track such that the first one is zero,
     </div>
   </div>
   <div class="printing-note" id="printingNote" role="status" aria-live="polite" hidden></div>
+  <div class="pb-print-beat" id="pbPrintBeat" role="status" aria-live="polite" hidden>
+    <div class="pb-pb-icon" aria-hidden="true">
+      <div class="pb-pb-body"></div>
+      <div class="pb-pb-paper"></div>
+    </div>
+    <div class="pb-pb-txt">
+      <span class="pb-pb-title">Thank you!</span>
+      <span class="pb-pb-sub">Printing your photo…</span>
+    </div>
+  </div>
   <div class="pay-badge" id="payBadge" aria-hidden="true"></div>
   <div class="pay-sheet" id="paySheet" role="dialog" aria-modal="true" aria-labelledby="payTitle" hidden>
     <div class="pay-card">
@@ -33897,6 +34665,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
         try { if (typeof usbSyncStageCanvases === 'function') usbSyncStageCanvases(); } catch (e) { }
+        try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
         if (toSession) {
           // Option 1: tell the app a session is starting so it can wake the hotspot if idle.
           try { if (window.pb4u && window.pb4u.hotspotWake) window.pb4u.hotspotWake(); } catch (e) { }
@@ -49286,19 +50055,15 @@ async function encodeMp4(framesObj, opts) {
       // shows more than the whole seconds chosen (5.5 s starts at "5").
       // Timestamps, not frame counts, so it stays accurate even if the window
       // is in the background (guest screen in front).
-      function runCountdown(totalSec, index, earlyMs, onEarly, onHold, voicePlan) {
+      function runCountdown(totalSec, index, earlyMs, onEarly, onHold) {
         const total = totalSec * 1000;
         const cap = Math.max(1, Math.floor(totalSec));
         const start = performance.now();
         let shown = null, voiced = null, early = !(earlyMs > 0 && onEarly), held = !(earlyMs > 0 && onHold);
-        let introFired = !(voicePlan && voicePlan.intro);
-        let midFired = !(voicePlan && voicePlan.mid);
-        let preThreeFired = !(voicePlan && voicePlan.preThree);
         cdShot.textContent = shotsNeeded() > 1 ? ('Shot ' + (index + 1) + ' of ' + shotsNeeded()) : '';
         return new Promise(resolve => {
           const step = () => {
-            const elapsed = performance.now() - start;
-            const left = Math.max(0, total - elapsed);
+            const left = Math.max(0, total - (performance.now() - start));
             const frac = total ? left / total : 0;
             cdBar.style.strokeDashoffset = String(100 * (1 - frac));
             const n = Math.min(cap, Math.max(1, Math.ceil(left / 1000)));
@@ -49307,19 +50072,6 @@ async function encodeMp4(framesObj, opts) {
             const vn = Math.min(cap, Math.max(1, Math.ceil((left - VOICE_LEAD) / 1000)));
             if (!held && left <= earlyMs + 300) { held = true; try { onHold(); } catch (e) { } }
             if (!early && left <= earlyMs) { early = true; try { onEarly(); } catch (e) { } }   // camera with a shutter lag: fire before the countdown ends
-            // Virtual host dialogue beats (only fire while there is room before "Three!" so they never cut into 3, 2, 1)
-            if (!introFired && elapsed >= (voicePlan.intro.delayMs || 0)) {
-              introFired = true;
-              if (left > 3200) { try { voiceSay(voicePlan.intro.text, voicePlan.intro.prosody); } catch (e) { } }
-            }
-            if (!midFired && left <= voicePlan.mid.atLeftMs) {
-              midFired = true;
-              if (left > 3400) { try { voiceSay(voicePlan.mid.text, voicePlan.mid.prosody); } catch (e) { } }
-            }
-            if (!preThreeFired && left <= voicePlan.preThree.atLeftMs) {
-              preThreeFired = true;
-              if (left > 3200) { try { voiceSay(voicePlan.preThree.text, voicePlan.preThree.prosody); } catch (e) { } }
-            }
             if (left > 0 && vn !== voiced) { voiced = vn; try { voiceNumber(vn); } catch (e) { } }
             if (n !== shown) {
               shown = n; popNum(n, false);
@@ -49342,8 +50094,7 @@ async function encodeMp4(framesObj, opts) {
         applyStageAspect();   // frame this shot's box
         try { if (typeof liveAutoTick === 'function') liveAutoTick(true); } catch (e) { }
         const shotSec = index === 0 ? firstTimerSec : timerSec;
-        var isRetake = !!noPause || !!(sess && sess._retakeNext);
-        if (sess && sess._retakeNext) sess._retakeNext = false;
+        try { voiceReady(index, !!noPause, shotSec); } catch (e) { }
         // The photo is wanted 0.6 s after "Pose". A camera that needs `lead` ms between the shutter command and the exposure
         // gets the command that much earlier: after "Pose" if lead < 0.6 s, else during the last seconds of the countdown.
         // Plus the operator's own "Shot timing" (Setup → Camera), for tablets/cameras that capture late.
@@ -49353,8 +50104,6 @@ async function encodeMp4(framesObj, opts) {
         const fireNow = () => { if (!shot) shot = captureShot(index); };   // webcam: instant; USB camera: fires the real shutter
         var isGif = isGifAllowed() && (outputMode === 'gif' || outputMode === 'both');
         var plannedShots = Math.max(1, (shotCanvases && shotCanvases.length) || shotsNeeded());
-        var voicePlan = null;
-        try { voiceTestClear(); voicePlan = voiceReady(index, isRetake, shotSec, plannedShots); } catch (e) { }
         // Slideshow skips motion capture on multi-shot sessions (stills only), but keeps capturing on 1-shot layouts so Solo never fails or stays still.
         if (isGif && gifMotionStyle !== 'session' && !(gifMotionStyle === 'slideshow' && plannedShots > 1)) {
           startShotMotionCapture(index);
@@ -49365,7 +50114,7 @@ async function encodeMp4(framesObj, opts) {
           : null;
         let flashAt = Date.now();
         try {
-          await runCountdown(shotSec, index, lead > 600 ? lead - 600 : 0, fireNow, holdCam, voicePlan);
+          await runCountdown(shotSec, index, lead > 600 ? lead - 600 : 0, fireNow, holdCam);
           clearTimeout(preFocusTimer);
           if (sess && sess.cancelled) { stopShotMotionCapture(index); return; }
           // Pause new live-view frame prefetch during the 600 ms "Pose" window so any in-flight /camera/frame finishes before /camera/capture.
@@ -49380,10 +50129,11 @@ async function encodeMp4(framesObj, opts) {
             try { Promise.resolve(usbCam.camera.setConfigValue('viewfinder', 0)).catch(function () { }); } catch (e) { }
           }
           popNum('Pose', true);
+          try { if (typeof pbShowLookUpCue === 'function') pbShowLookUpCue(); } catch (e) { }
           try { if (window.pb4u && window.pb4u.setWallCue) window.pb4u.setWallCue('countdown', 'JUMP! 🎬', 1800); } catch (e) { }
           cdBar.style.strokeDashoffset = '100';
           guestCall('tick', 'Pose', true, 0, cdShot.textContent);
-          try { if (!voiceSmile(voicePlan)) fxPose(); } catch (e) { }
+          try { if (!voiceSmile()) fxPose(); } catch (e) { }
           // Screen flash: the screen goes white ~0.35 s before the photo, so the
           // camera has time to adjust to the extra light on the faces.
           const lit = fx.flash;
@@ -49392,6 +50142,7 @@ async function encodeMp4(framesObj, opts) {
           else await wait(600);
           clearTimeout(leadTimer);
           if (sess && sess.cancelled) { if (lit) screenFlashOff(); stopShotMotionCapture(index); return; }
+          try { if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue(); } catch (e) { }
           try { fxShutter(); } catch (e) { }
           flashOverlay.classList.add('flash-active');
           if (typeof cashSend === 'function') { try { cashSend('shutter_flash'); } catch (e) { } }
@@ -49409,6 +50160,7 @@ async function encodeMp4(framesObj, opts) {
           await shot;
         } finally {
           clearTimeout(preFocusTimer);
+          try { if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue(); } catch (e) { }
           usbCam.holdLive = false;
         }
         guestCall('shots');
@@ -49435,15 +50187,9 @@ async function encodeMp4(framesObj, opts) {
           // pause, so guests don't wait for it twice; the photo still stays up for USB_REVIEW_MIN_MS (or the whole pause, if shorter).
           if (pauseMs > 0 && usbIsHelper() && usbCam.active && currentDeviceId === USB_CAM_ID)
             pauseMs = Math.max(Math.min(pauseMs, USB_REVIEW_MIN_MS), pauseMs - (Date.now() - flashAt));
-          var betweenVoiceTimer = setTimeout(function () {
-            if (sess && !sess.cancelled && !sess.retake) {
-              try { voiceBetween(index, plannedShots, timerSec, pauseMs, tapMode); } catch (e) { }
-            }
-          }, 180);
           try {
             await sessPause(pauseMs);   // Space skips    // ends early on Retake, Next or Cancel
           } finally {
-            clearTimeout(betweenVoiceTimer);
             retakeBtn.hidden = true; doneBtn.hidden = true;
             countdownOverlay.classList.remove('pausing');
             document.body.classList.remove('stage-pause');
@@ -49647,7 +50393,7 @@ async function encodeMp4(framesObj, opts) {
       function cancelSession() {
         if (!sess || sess.cancelled) return;
         sess.cancelled = true;
-        try { if (typeof voiceStop === 'function') voiceStop(); } catch (e) { }
+        try { if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue(); } catch (e) { }
         document.body.classList.remove('stage-pause');
         if (sess.pauseEnd) sess.pauseEnd();
         if (sess.readyEnd) sess.readyEnd();
@@ -50199,7 +50945,10 @@ async function encodeMp4(framesObj, opts) {
         printFirstState.isReceipt = !!isRcRes;
         printFirstState.canSkip = false;
         var hold = document.getElementById('printFirstHold');
-        if (hold) hold.style.display = 'block';
+        if (hold) {
+          hold.classList.toggle('is-receipt', !!isRcRes);
+          hold.style.display = 'block';
+        }
         qrResults.style.display = 'none';
         var qrHint = document.getElementById('qrHint');
         if (qrHint) qrHint.style.display = 'none';
@@ -51298,8 +52047,6 @@ async function encodeMp4(framesObj, opts) {
           if (sess.cancelled) break;
           if (sess.retake) {                         // redo this photo
             sess.retake = false;
-            sess._retakeNext = true;
-            try { if (typeof voiceStop === 'function') voiceStop(); } catch (e) { }
             pbReleaseShotCanvas(shotCanvases[i]);
             shotCanvases[i] = null;
             pbClearShotMotionClip(i);
@@ -51314,9 +52061,6 @@ async function encodeMp4(framesObj, opts) {
         usbSleepNow();
         // "After the last photo: Show the QR right away" goes straight on, with no final preview to wait on (and no retake of the last photo).
         const finalReviewSkipped = !sess.cancelled && skipFinalReview();
-        if (!sess.cancelled) {
-          try { voiceDone(Math.max(1, (shotCanvases && shotCanvases.length) || shotsNeeded()), finalReviewSkipped); } catch (e) { }
-        }
         if (!sess.cancelled && !finalReviewSkipped) await reviewPhase();
         if (sess.cancelled) { endCancelledSession(); return; }
         if (guestStickersOn && !sess.cancelled) await guestStickersPhase();
@@ -51372,6 +52116,7 @@ async function encodeMp4(framesObj, opts) {
         if (!LOCALSHARE && !DESKTOP) { showMultipleDownloadsHint(); if (curMode !== 'gif') saveToDevice(); }
         maybeAutoPrint();
         if (!shareStationOn && qrPopOn) qrPopBegin();
+        try { if (typeof pbPlayResultReveal === 'function') pbPlayResultReveal(); } catch (e) { }
       }
 
       startBtn.addEventListener('click', () => beginGuestFlow(false));
@@ -65383,6 +66128,11 @@ async function encodeMp4(framesObj, opts) {
           espStartedPrint = true;
           if (typeof cashSend === 'function') { try { cashSend('start_print'); } catch (e) { } }
           showPrintingNote(printTxt('txtPrinting'), 4000);
+          try {
+            var _pbCurP = paperFor(printSize);
+            var _pbIsRc = !!((_pbCurP && _pbCurP.receipt) || (typeof isReceiptLayoutNow === 'function' && isReceiptLayoutNow()));
+            if (!printFirstHolding && typeof pbShowPrintBeat === 'function') pbShowPrintBeat(_pbIsRc, printTxt('txtPrinting'));
+          } catch (e) { }
           let paper = paperFor(printSize);
           const _dgPg0 = performance.now();
           pages = printAdjustAll(flipbookResult ? buildFlipbookPages(paper) : keychainMode(printSize) ? buildKeychainSheets(printSize) : stripPagesMode(printSize) ? buildStripPages(printSize) : [buildPrintCanvas(printSize)]);
@@ -66129,6 +66879,59 @@ async function encodeMp4(framesObj, opts) {
         '.pkb .pktag.color{background:#e0f2fe;color:#0369a1;}' +
         '.pkb.sel{border-color:var(--red);background:rgba(255,255,255,.16);}' +
         '.pk-back{flex:none;min-height:46px;padding:0 28px;border:1.5px solid rgba(255,255,255,.45);border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font:700 clamp(14px,1.1vw,18px) Manrope,sans-serif;cursor:pointer;}' +
+        /* Guest screen animations: attract particles, floating sample, Look Up cue, receipt thermal feed & normal reveals */
+        '.frame{overflow:hidden;}' +
+        '.pb-anim-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:none;}' +
+        '.pb-rc-live-badge{position:absolute;top:18px;right:18px;z-index:5;display:none;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:rgba(18,18,22,.84);border:1px solid rgba(255,255,255,.16);color:#F4F4F5;font:800 12px/1 Manrope,monospace;letter-spacing:.12em;pointer-events:none;}' +
+        '.pb-rc-live-badge i{width:7px;height:7px;border-radius:50%;background:#22C55E;box-shadow:0 0 8px #22C55E;display:inline-block;animation:pbLedPulse 1.4s ease-in-out infinite;}' +
+        '.pb-sample-float{position:absolute;z-index:4;pointer-events:none;display:none;perspective:900px;}' +
+        '.pb-sample-float.is-corner{left:auto !important;top:auto !important;right:4.5%;bottom:13%;width:clamp(90px,18%,200px);height:auto !important;}' +
+        '.pb-sample-float-in{position:relative;width:100%;height:100%;border-radius:4px;overflow:hidden;background:#fff;box-shadow:0 18px 42px rgba(0,0,0,.38);transform-origin:center center;animation:pbSampleFloat 4.8s ease-in-out infinite;}' +
+        '.pb-sample-float.is-land .pb-sample-float-in{animation-name:pbSampleFloatLand;}' +
+        '.pb-sample-float.is-corner .pb-sample-float-in{animation-name:pbSampleFloatCorner;border-radius:6px;box-shadow:0 16px 36px rgba(0,0,0,.52),0 0 0 2px rgba(255,255,255,.85);}' +
+        '.pb-sample-float-in img{display:block;width:100%;height:100%;object-fit:contain;}' +
+        '.pb-sample-sheen{position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 36%,rgba(255,255,255,.46) 50%,transparent 64%);transform:translateX(-140%) skewX(-14deg);pointer-events:none;animation:pbSheenSweep 5.2s ease-in-out infinite;}' +
+        '@keyframes pbSampleFloat{0%,100%{transform:translate3d(0,0,0) rotate(-1.2deg);}50%{transform:translate3d(0,-10px,0) rotate(1.4deg) scale(1.018);}}' +
+        '@keyframes pbSampleFloatLand{0%,100%{transform:translate3d(0,0,0) rotate(-3.4deg);}50%{transform:translate3d(0,-11px,0) rotate(-1.4deg) scale(1.02);}}' +
+        '@keyframes pbSampleFloatCorner{0%,100%{transform:translate3d(0,0,0) rotate(3deg);}50%{transform:translate3d(0,-9px,0) rotate(-2deg) scale(1.03);}}' +
+        '@keyframes pbSheenSweep{0%,58%{transform:translateX(-140%) skewX(-14deg);opacity:0;}68%{opacity:1;}88%{transform:translateX(150%) skewX(-14deg);opacity:.9;}100%{transform:translateX(150%) skewX(-14deg);opacity:0;}}' +
+        '@keyframes pbLedPulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(.84);}}' +
+        '.g-lookup{position:absolute;top:clamp(18px,4vh,46px);left:50%;transform:translateX(-50%);z-index:48;display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;}' +
+        '.g-lookup.on{display:flex;animation:pbLookUpPop .22s cubic-bezier(.16,1,.3,1);}' +
+        '.g-lookup svg{width:clamp(60px,11vmin,104px);height:clamp(60px,11vmin,104px);}' +
+        '.g-lookup .ch1{animation:pbChevronUp .55s ease-out infinite;}.g-lookup .ch2{animation:pbChevronUp .55s ease-out .14s infinite;}' +
+        '.g-lookup span{padding:6px 18px;border-radius:999px;background:rgba(18,16,22,.84);border:1.5px solid rgba(255,255,255,.35);color:#fff;font:800 clamp(13px,2vmin,19px)/1 Manrope,sans-serif;letter-spacing:.14em;text-transform:uppercase;}' +
+        '@keyframes pbLookUpPop{from{opacity:0;transform:translate(-50%,16px) scale(.86);}to{opacity:1;transform:translate(-50%,0) scale(1);}}' +
+        '@keyframes pbChevronUp{0%{transform:translateY(10px);opacity:.25;}55%{transform:translateY(-4px);opacity:1;}100%{transform:translateY(-14px);opacity:.15;}}' +
+        '.pb-receipt-slot{position:absolute;top:0;left:50%;transform:translate(-50%,-115%);width:min(92%,460px);z-index:12;pointer-events:none;opacity:0;transition:transform .28s cubic-bezier(.16,1,.3,1),opacity .28s ease;}' +
+        '.pb-receipt-slot.on{transform:translate(-50%,0);opacity:1;}.pb-receipt-slot.on.retract{transform:translate(-50%,-120%);opacity:0;}' +
+        '.pb-rs-lip{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:30px;padding:0 14px;border-radius:0 0 14px 14px;background:linear-gradient(180deg,#27272A 0%,#141418 72%,#09090B 100%);border:1px solid rgba(255,255,255,.14);border-top:0;box-shadow:0 10px 26px rgba(0,0,0,.55);color:rgba(255,255,255,.78);font:800 10px/1 Manrope,monospace;letter-spacing:.16em;}' +
+        '.pb-rs-lip i{width:7px;height:7px;border-radius:50%;background:#22C55E;box-shadow:0 0 9px #22C55E;display:inline-block;animation:pbLedPulse .45s ease-in-out infinite;}' +
+        '.pb-print-sheen{position:absolute;inset:0;z-index:11;pointer-events:none;opacity:0;overflow:hidden;}.pb-print-sheen.on{opacity:1;}' +
+        '.pb-print-sheen.on::after{content:"";position:absolute;inset:-25%;background:linear-gradient(112deg,transparent 36%,rgba(255,255,255,.56) 50%,transparent 64%);animation:pbResultSheen 1.15s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '.pb-print-sheen.is-develop{background:#fffdf8;animation:pbDevelopVeil 1.08s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '.pb-print-sheen.is-flash{background:#fff;animation:pbFlashVeil .48s ease-out forwards;}' +
+        '@keyframes pbDevelopVeil{0%{opacity:.92;}32%{opacity:.62;}100%{opacity:0;}}@keyframes pbFlashVeil{0%{opacity:.85;}100%{opacity:0;}}' +
+        '.pb-confetti-cv{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;display:none;}' +
+        '@keyframes pbResultSheen{0%{transform:translateX(-130%) skewX(-16deg);opacity:0;}25%{opacity:1;}100%{transform:translateX(145%) skewX(-16deg);opacity:0;}}' +
+        '@keyframes pbReceiptFeed{0%{transform:translate3d(0,-96%,0);opacity:.92;}7%{transform:translate3d(0,-88%,0);}13%{transform:translate3d(0,-86.5%,0);}21%{transform:translate3d(0,-76%,0);}27%{transform:translate3d(0,-74.5%,0);}36%{transform:translate3d(0,-61%,0);}42%{transform:translate3d(0,-59.5%,0);}51%{transform:translate3d(0,-45%,0);}57%{transform:translate3d(0,-43.5%,0);}66%{transform:translate3d(0,-29%,0);}72%{transform:translate3d(0,-27.5%,0);}81%{transform:translate3d(0,-13%,0);}87%{transform:translate3d(0,-11.5%,0);}94%{transform:translate3d(0,2.2%,0);opacity:1;}100%{transform:translate3d(0,0%,0);opacity:1;}}' +
+        '@keyframes pbStudioSlide{0%{opacity:0;transform:translate3d(0,34px,0) scale(.94);}65%{opacity:1;transform:translate3d(0,-3px,0) scale(1.008);}100%{opacity:1;transform:translate3d(0,0,0) scale(1);}}' +
+        '@keyframes pbPolaroidDev{0%{opacity:.2;transform:translate3d(0,-22px,0) rotate(-3.5deg) scale(1.04);}36%{opacity:.85;transform:translate3d(0,0,0) rotate(-1.1deg) scale(1);}100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1);}}' +
+        '@keyframes pbFlashPop{0%{opacity:0;transform:scale(.86);}55%{opacity:1;transform:scale(1.028);}100%{opacity:1;transform:scale(1);}}' +
+        '#frame.pb-anim-receipt-feed{overflow:hidden !important;}#frame.pb-anim-receipt-feed img.res{animation:pbReceiptFeed 1.48s linear forwards;}' +
+        '#frame.pb-anim-studio-slide img.res{animation:pbStudioSlide .72s cubic-bezier(.16,1,.3,1) forwards;}' +
+        '#frame.pb-anim-polaroid img.res{animation:pbPolaroidDev 1.05s cubic-bezier(.16,1,.3,1) forwards;}' +
+        '#frame.pb-anim-flash-confetti img.res{animation:pbFlashPop .65s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '.pb-print-beat{position:fixed;left:50%;bottom:24px;transform:translate(-50%,24px) scale(.94);z-index:65;display:flex;align-items:center;gap:14px;padding:13px 22px 13px 16px;border-radius:20px;background:rgba(18,17,22,.94);border:1.5px solid rgba(255,255,255,.18);color:#fff;box-shadow:0 22px 54px rgba(0,0,0,.52);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .32s cubic-bezier(.16,1,.3,1);}' +
+        '.pb-print-beat.hide{display:none !important;}.pb-print-beat.on{opacity:1;transform:translate(-50%,0) scale(1);}' +
+        '.pb-pb-icon{position:relative;width:44px;height:46px;flex:none;}.pb-pb-body{position:absolute;top:4px;left:2px;right:2px;height:22px;border-radius:7px;background:linear-gradient(180deg,#3F3F46 0%,#1F1F24 100%);border:1px solid rgba(255,255,255,.2);z-index:2;}' +
+        '.pb-pb-body::after{content:"";position:absolute;right:6px;top:6px;width:5px;height:5px;border-radius:50%;background:#22C55E;box-shadow:0 0 6px #22C55E;animation:pbLedPulse .6s infinite;}' +
+        '.pb-pb-paper{position:absolute;left:9px;right:9px;top:18px;height:24px;background:#fff;border-radius:0 0 3px 3px;z-index:1;overflow:hidden;animation:pbMiniEject 1.35s ease-in-out infinite;}' +
+        '.pb-pb-paper::before{content:"";position:absolute;inset:4px 4px 8px;border-radius:2px;background:var(--pb-beat-accent,#C93D27);opacity:.78;}' +
+        '.pb-print-beat.is-receipt .pb-pb-paper{background:repeating-linear-gradient(180deg,#fff 0 4px,#18181B 4px 6px,#fff 6px 9px);clip-path:polygon(0 0,100% 0,100% 88%,88% 100%,75% 88%,62% 100%,50% 88%,38% 100%,25% 88%,12% 100%,0 88%);}' +
+        '.pb-print-beat.is-receipt .pb-pb-paper::before{display:none;}' +
+        '@keyframes pbMiniEject{0%{transform:translateY(-14px);opacity:0;}20%{opacity:1;}80%{transform:translateY(3px);opacity:1;}100%{transform:translateY(6px);opacity:0;}}' +
+        '.pb-pb-txt{display:flex;flex-direction:column;gap:2px;text-align:left;}.pb-pb-title{font:700 20px/1.1 Fraunces,Georgia,serif;color:#fff;}.pb-pb-sub{font:700 13px/1.3 Manrope,sans-serif;color:rgba(255,255,255,.78);}' +
         '</style></head><body class="ps">' +
         '<button class="fs" id="fs" type="button">⛶ Click for full screen</button>' +
         '<div class="pk hide" id="pk"><p class="pkt">Choose your layout</p><p class="pksb">Tap a design to start your session</p><div class="pkg" id="pkg"></div><button type="button" class="pk-back hide" id="pkBack">&larr; Back</button></div>' +
@@ -66138,9 +66941,10 @@ async function encodeMp4(framesObj, opts) {
         '<div><p class="msg" id="msg">Tap or press the button to start</p><p class="sub" id="sub"></p></div>' +
         '<div><p class="ev" id="ev"></p><p class="dt" id="dt"></p><div class="pwr hide" id="pwr"></div></div>' +
         '</div>' +
-        '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo">' +
+        '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo"><div class="pb-print-sheen" id="gPrintSheen" aria-hidden="true"></div><div class="pb-receipt-slot" id="gReceiptSlot" aria-hidden="true"><div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div></div>' +
         '<div class="gready hide" id="gReady"><p class="gready-title">Get ready!</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Start</button></div>' +
         '<div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>' +
+        '<div class="g-lookup" id="gLookUp" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="ch1"><path d="M12 34L32 14L52 34" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 34L32 14L52 34" stroke="#FFFFFF" stroke-width="7"/></g><g class="ch2"><path d="M12 52L32 32L52 52" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 52L32 32L52 52" stroke="#FFFFFF" stroke-width="7"/></g></svg><span>Look Up!</span></div>' +
         '<div class="flash" id="flash"></div>' +
         '<div class="lk hide" id="lk"><button class="lkpill" id="lkPill" type="button"></button><div class="lkrow hide" id="lkRow"></div></div></div>' +
         '<div class="side side-r">' +
@@ -66149,7 +66953,7 @@ async function encodeMp4(framesObj, opts) {
         '<div class="gb hide" id="gb"><button class="gbtn strong hide" id="gRetake" type="button"></button><button class="gbtn hide" id="gDone" type="button"></button></div>' +
         '<div class="side-r-res"><div class="qrs hide" id="qrw"></div><div class="res-acts hide" id="gResActs"><button class="gbtn strong hide" id="gPrint" type="button"></button><button class="gbtn hide" id="gNext" type="button">Done</button></div></div>' +
         '</div>' +
-        '</div><div class="gcopies-modal hide" id="gCopiesModal"><div class="gcopies-card"><h3 id="gCopiesTitle">How many copies?</h3><div class="gstep"><button type="button" id="gCopiesMinus">&minus;</button><b id="gCopiesVal">1</b><button type="button" id="gCopiesPlus">+</button></div><p class="gcopies-left" id="gCopiesLeft"></p><div class="gcopies-btns"><button type="button" id="gCopiesCancel">Cancel</button><button type="button" class="go" id="gCopiesGo">Print</button></div></div></div><button class="gallery-pill hide" id="galleryPill" type="button">▦ Event gallery</button><section class="gallery-card hide" id="guestGallery" aria-label="Event gallery QR"><h2>All event photos</h2><img id="guestGalleryQr" alt="Scan to open all event photos"><a id="guestGalleryLink" href="#" target="_blank" rel="noopener">Open gallery</a><button id="guestGalleryClose" type="button">Close</button></section><img class="clogo hide" id="clogo" alt=""></body></html>';
+        '</div><div class="gcopies-modal hide" id="gCopiesModal"><div class="gcopies-card"><h3 id="gCopiesTitle">How many copies?</h3><div class="gstep"><button type="button" id="gCopiesMinus">&minus;</button><b id="gCopiesVal">1</b><button type="button" id="gCopiesPlus">+</button></div><p class="gcopies-left" id="gCopiesLeft"></p><div class="gcopies-btns"><button type="button" id="gCopiesCancel">Cancel</button><button type="button" class="go" id="gCopiesGo">Print</button></div></div></div><div class="pb-print-beat hide" id="gPrintBeat" aria-hidden="true"><div class="pb-pb-icon"><div class="pb-pb-body"></div><div class="pb-pb-paper"></div></div><div class="pb-pb-txt"><span class="pb-pb-title">Thank you!</span><span class="pb-pb-sub">Printing…</span></div></div><button class="gallery-pill hide" id="galleryPill" type="button">▦ Event gallery</button><section class="gallery-card hide" id="guestGallery" aria-label="Event gallery QR"><h2>All event photos</h2><img id="guestGalleryQr" alt="Scan to open all event photos"><a id="guestGalleryLink" href="#" target="_blank" rel="noopener">Open gallery</a><button id="guestGalleryClose" type="button">Close</button></section><img class="clogo hide" id="clogo" alt=""></body></html>';
 
       function buildGuestDoc() {
         const d = guestWin.document;
@@ -66164,7 +66968,8 @@ async function encodeMp4(framesObj, opts) {
           gReady: $g('gReady'), gReadySub: $g('gReadySub'), gReadyBtn: $g('gReadyBtn'),
           glogo: $g('glogo'), lgImg: $g('lgImg'), clogo: $g('clogo'), pwr: $g('pwr'), brandSig: '',
           galleryPill: $g('galleryPill'), galleryCard: $g('guestGallery'), galleryQr: $g('guestGalleryQr'), galleryLink: $g('guestGalleryLink'),
-          lk: $g('lk'), lkPill: $g('lkPill'), lkRow: $g('lkRow'), lkSig: ''
+          lk: $g('lk'), lkPill: $g('lkPill'), lkRow: $g('lkRow'), lkSig: '',
+          lookUp: $g('gLookUp'), receiptSlot: $g('gReceiptSlot'), printSheen: $g('gPrintSheen'), printBeat: $g('gPrintBeat')
         };
         if (G.gPrint) G.gPrint.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -66302,6 +67107,36 @@ async function encodeMp4(framesObj, opts) {
             G.flash.style.cssText = a ? 'position:fixed;inset:0;background:#fff;opacity:1;z-index:99999;transition:none;' : '';
           } else if (what === 'shots') {
             guestFilm();
+          } else if (what === 'lookup') {
+            if (G.lookUp) {
+              G.lookUp.classList.remove('on');
+              if (a) { void G.lookUp.offsetWidth; G.lookUp.classList.add('on'); }
+            }
+          } else if (what === 'reveal') {
+            if (typeof pbApplyRevealToTarget === 'function') {
+              pbApplyRevealToTarget(G.d.getElementById('frame'), G.receiptSlot, G.printSheen, a, guestWin, false);
+            }
+          } else if (what === 'printbeat') {
+            if (G.printBeat) {
+              G.printBeat.classList.toggle('is-receipt', !!a);
+              var gSub = G.printBeat.querySelector('.pb-pb-sub');
+              if (gSub) gSub.textContent = b || (a ? 'Printing your receipt…' : 'Printing your photo…');
+              var gAcc = (typeof welcomeBtnColor === 'string' && welcomeBtnColor) ? welcomeBtnColor : '#C93D27';
+              G.printBeat.style.setProperty('--pb-beat-accent', gAcc);
+              G.printBeat.classList.remove('hide', 'on');
+              void G.printBeat.offsetWidth;
+              G.printBeat.classList.add('on');
+              clearTimeout(_pbGuestPrintBeatTimer);
+              _pbGuestPrintBeatTimer = setTimeout(function () {
+                if (G && G.printBeat) {
+                  G.printBeat.classList.remove('on');
+                  setTimeout(function () { if (G && G.printBeat && !G.printBeat.classList.contains('on')) G.printBeat.classList.add('hide'); }, 260);
+                }
+              }, 2900);
+            }
+          } else if (what === 'printbeatEnd') {
+            clearTimeout(_pbGuestPrintBeatTimer);
+            if (G.printBeat) { G.printBeat.classList.remove('on'); G.printBeat.classList.add('hide'); }
           }
         } catch (e) { /* guest window closed mid-call */ }
       }
@@ -66480,7 +67315,7 @@ async function encodeMp4(framesObj, opts) {
         if (!G._welCache || G._welCache.key !== wKey) {
           const rendered = renderWelcomeForViewport(gVw, gVh);
           if (rendered && rendered.dataUrl) {
-            G._welCache = { key: wKey, url: rendered.dataUrl, wa: rendered.wa || gVpAr };
+            G._welCache = { key: wKey, url: rendered.dataUrl, wa: rendered.wa || gVpAr, sampleRect: rendered.sampleRect || null, land: !!rendered.land };
           }
         }
         if (G._welCache && G._welCache.key === wKey && G._welCache.url) {
@@ -66763,6 +67598,7 @@ async function encodeMp4(framesObj, opts) {
           G.wasRev = G.wasRev && reviewing;
           guestButtons();
           if (typeof guestLooksRender === 'function') guestLooksRender();
+          try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
         } catch (e) { /* closed */ }
       }
 // ---- Tablet Guest Screen + Camera Bridge (Android / Huawei MatePad Pro) ----
@@ -66839,13 +67675,11 @@ function tabletVoiceCaps(act) {
   tabletBridge.voiceOk = tabletBridge.voices.en.length > 0;
   try { if (typeof refreshFxUI === 'function') refreshFxUI(); } catch (e) { }
 }
-function tabletVoiceSend(text, lang, name, vol, opts) {
+function tabletVoiceSend(text, lang, name, vol) {
   const api = activeBridgeApi();
   if (!tabletVoiceOn() || !api) return false;
-  var rate = opts && Number(opts.rate) > 0 ? Math.max(0.8, Math.min(1.25, Number(opts.rate))) : 1;
-  var pitch = opts && Number(opts.pitch) > 0 ? Math.max(0.8, Math.min(1.35, Number(opts.pitch))) : 1;
   try {
-    api.sendEvent({ type: 'voice', text: String(text), lang: lang === 'fil' ? 'fil' : 'en', name: name || '', vol: vol, rate: rate, pitch: pitch });
+    api.sendEvent({ type: 'voice', text: String(text), lang: lang === 'fil' ? 'fil' : 'en', name: name || '', vol: vol });
     return true;
   } catch (e) { return false; }
 }
@@ -70319,6 +71153,11 @@ function renderTabletBridgeSetup(info) {
       function resetForNextGuest(keepCamAwake, opts) {
         var prevState = state;
         _pbAutoPrintPendingUntil = 0;
+        try {
+          if (typeof pbClearResultAnimations === 'function') pbClearResultAnimations();
+          if (typeof pbHidePrintBeat === 'function') pbHidePrintBeat();
+          if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue();
+        } catch (e) { }
         if (typeof window.pbDiag === 'function' && prevState !== 'idle') {
           window.pbDiag('STEP', 'resetForNextGuest (from=' + prevState + ', keepCam=' + !!keepCamAwake + ')', { from: prevState, keepCam: !!keepCamAwake }, false);
         }
@@ -90068,6 +90907,20 @@ function renderTabletBridgeSetup(info) {
           var domDockOn = domDockLive || domDockPv;
 
           // ---- Camera mode: transparent canvas with optional PNG overlay, welcome logo & floating CTA ----
+          if (attractMode !== 'card' && typeof welcomeCornerSample !== 'undefined' && welcomeCornerSample && !fastDrag && !previewOnly) {
+            try {
+              var csKey = (welcomeSampleLayout || 'strip') === 'active' ? currentLayout : (LAYOUT_DEFS[welcomeSampleLayout || 'strip'] ? (welcomeSampleLayout || 'strip') : 'strip');
+              var csSig = csKey + '|' + (typeof themeId !== 'undefined' ? themeId : '') + '|' + (labelInput ? labelInput.value : '') + '|' + (typeof backdropColor !== 'undefined' ? backdropColor : '');
+              if (!welcomeSampleFloatUrl || window._pbCornerSampleSig !== csSig) {
+                var csCv = document.createElement('canvas');
+                var csShots = (typeof shotsNeeded === 'function' && shotsNeeded(csKey)) || (LAYOUT_DEFS[csKey] ? LAYOUT_DEFS[csKey].shots : 3);
+                composeCanvas(csKey, csCv, buildPlaceholderShots(260, csShots));
+                welcomeSampleFloatUrl = (typeof pbEncodeSampleFloatUrl === 'function') ? pbEncodeSampleFloatUrl(csCv) : csCv.toDataURL('image/jpeg', 0.82);
+                window._pbCornerSampleSig = csSig;
+                pbReleaseCanvas(csCv);
+              }
+            } catch (e) { }
+          }
           if (attractMode === 'camera') {
             var wlCam = typeof brandImgFor === 'function' ? brandImgFor('w') : null;
             var wbCam = typeof brand !== 'undefined' && brand ? brand.w : null;
@@ -90320,6 +91173,12 @@ function renderTabletBridgeSetup(info) {
                 if (_wpvSampleCache && _wpvSampleCache !== sample) pbReleaseCanvas(_wpvSampleCache);
                 _wpvSampleCache = sample;
               }
+            }
+            if (sample && sample.width > 0) {
+              try {
+                if (!sample._pbFloatUrl) sample._pbFloatUrl = (typeof pbEncodeSampleFloatUrl === 'function') ? pbEncodeSampleFloatUrl(sample) : sample.toDataURL('image/jpeg', 0.82);
+                welcomeSampleFloatUrl = sample._pbFloatUrl;
+              } catch (e) { }
             }
           }
 
@@ -90648,15 +91507,20 @@ function renderTabletBridgeSetup(info) {
             : null;
 
           // Draw sample print of layout chosen (if enabled, movable & resizable)
-          if (sampleTf) {
-            ctx.save();
-            ctx.translate(sampleTf.centerX, sampleTf.centerY);
-            ctx.rotate((land ? -3 : 0) * Math.PI / 180);
-            ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 46; ctx.shadowOffsetY = 16;
-            ctx.fillStyle = '#fff'; ctx.fillRect(-sampleTf.w / 2, -sampleTf.h / 2, sampleTf.w, sampleTf.h);
-            ctx.shadowColor = 'transparent';
-            ctx.drawImage(sample, -sampleTf.w / 2, -sampleTf.h / 2, sampleTf.w, sampleTf.h);
-            ctx.restore();
+          var _pbFloatActive = !!(typeof pbCanFloatCardSample === 'function' && pbCanFloatCardSample() && sampleTf && welcomeSampleFloatUrl && !fastDrag);
+          var drawSampleToCtx = function (targetCtx) {
+            if (!sampleTf) return;
+            targetCtx.save();
+            targetCtx.translate(sampleTf.centerX, sampleTf.centerY);
+            targetCtx.rotate((land ? -3 : 0) * Math.PI / 180);
+            targetCtx.shadowColor = 'rgba(0,0,0,.35)'; targetCtx.shadowBlur = 46; targetCtx.shadowOffsetY = 16;
+            targetCtx.fillStyle = '#fff'; targetCtx.fillRect(-sampleTf.w / 2, -sampleTf.h / 2, sampleTf.w, sampleTf.h);
+            targetCtx.shadowColor = 'transparent';
+            targetCtx.drawImage(sample, -sampleTf.w / 2, -sampleTf.h / 2, sampleTf.w, sampleTf.h);
+            targetCtx.restore();
+          };
+          if (sampleTf && !_pbFloatActive) {
+            drawSampleToCtx(ctx);
           }
 
           // Draw branded details card inside dynamic position & scale transform
@@ -90857,15 +91721,19 @@ function renderTabletBridgeSetup(info) {
           }
           var cardDataUrl = c.toDataURL('image/jpeg', fastDrag ? 0.72 : 0.88);
           var cardGuestUrl = cardDataUrl;
-          if (domDockOn && !fastDrag) {
-            drawWelcomeCanvasShortcuts(ctx, W, H, {
-              pos: dockRightInCard ? 'right' : 'bottom',
-              isLightSurface: !isDarkCard,
-              cardRect: nextCardRect,
-              cardScale: cardTf.scale,
-              cardCta: (!dockRightInCard && localCta) ? { cx: (localCta.l + localCta.w / 2) / 100 * W, cy: (localCta.t + localCta.h / 2) / 100 * H } : null,
-              cardCtaRect: (!dockRightInCard && localCta) ? { x: localCta.l / 100 * W, y: localCta.t / 100 * H, w: localCta.w / 100 * W, h: localCta.h / 100 * H } : null
-            });
+          var _needFlatSampleGuest = !!(_pbFloatActive && !previewOnly && !fastDrag && typeof tabletGuestOpen === 'function' && tabletGuestOpen());
+          if ((domDockOn || _needFlatSampleGuest) && !fastDrag) {
+            if (_needFlatSampleGuest) drawSampleToCtx(ctx);
+            if (domDockOn) {
+              drawWelcomeCanvasShortcuts(ctx, W, H, {
+                pos: dockRightInCard ? 'right' : 'bottom',
+                isLightSurface: !isDarkCard,
+                cardRect: nextCardRect,
+                cardScale: cardTf.scale,
+                cardCta: (!dockRightInCard && localCta) ? { cx: (localCta.l + localCta.w / 2) / 100 * W, cy: (localCta.t + localCta.h / 2) / 100 * H } : null,
+                cardCtaRect: (!dockRightInCard && localCta) ? { x: localCta.l / 100 * W, y: localCta.t / 100 * H, w: localCta.w / 100 * W, h: localCta.h / 100 * H } : null
+              });
+            }
             cardGuestUrl = c.toDataURL('image/jpeg', 0.88);
           }
           if (!previewOnly) {
@@ -90902,13 +91770,14 @@ function renderTabletBridgeSetup(info) {
               try { syncWelcomeIconDock(); } catch (e) { }
               try { if (typeof syncSetupVideoPreview === 'function') syncSetupVideoPreview(); } catch (e) { }
               try { if (typeof syncWelcomePvOverlay === 'function') syncWelcomePvOverlay(); } catch (e) { }
+              try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
               renderResultBg();
               guestRender();
             }
           } else {
             try { c.width = 0; c.height = 0; } catch (e) { }
           }
-          return { dataUrl: previewOnly ? cardGuestUrl : cardDataUrl, wa: outWa };
+          return { dataUrl: previewOnly ? cardGuestUrl : cardDataUrl, wa: outWa, sampleRect: nextSampleRect, land: land };
         } catch (e) { console.error('welcome', e); return null; }
         finally { if (ownsCanvas) pbReleaseCanvas(c); }
       }
@@ -91290,6 +92159,7 @@ function renderTabletBridgeSetup(info) {
             };
             boxEl.classList.add('dragging');
             syncWelcomePvOverlay();
+            try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
           });
 
           window.addEventListener('pointermove', function (e) {
@@ -91342,6 +92212,7 @@ function renderTabletBridgeSetup(info) {
               var dragCv = document.getElementById('welcomePvDragCanvas');
               if (dragCv) dragCv.hidden = true;
               syncWelcomePvOverlay();
+              try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
             }
           }
           window.addEventListener('pointerup', endWpvDrag);
@@ -91586,6 +92457,7 @@ function renderTabletBridgeSetup(info) {
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
         try { if (typeof usbSyncStageCanvases === 'function') usbSyncStageCanvases(); } catch (e) { }
+        try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
         if (typeof schedulePickThumbPrewarm === 'function') schedulePickThumbPrewarm(show);
       }
 
@@ -91654,6 +92526,7 @@ function renderTabletBridgeSetup(info) {
         if (stage === 2 || prevStage === 2) {
           try { if (typeof refreshWelcome === 'function') refreshWelcome(); } catch (e) { }
         }
+        try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
       }
       function saverWake() {
         saverIdleSince = Date.now();
@@ -97727,7 +98600,7 @@ async function cashStopLink(keepEnabled) {
       //   hands : start without touching — 'wave' (movement in front of the
       //           camera) or 'smile' (MediaPipe Face Mesh, runs on the device)
       // =====================================================================
-      let fx = { flash: false, sound: true, vol: 0.7, hands: 'off', sens: 'normal', sShut: null, sTick: null, vOn: true, vLang: 'en', vName: '', vCount: '3', vStyle: 'lively' };
+      let fx = { flash: false, sound: true, vol: 0.7, hands: 'off', sens: 'normal', sShut: null, sTick: null, vOn: true, vLang: 'en', vName: '', vCount: '3' };
       // Own sound: { id: uploaded asset, name: the file's name }
       function cleanSnd(o) {
         return o && typeof o === 'object' && typeof o.id === 'string' && /^a[A-Za-z0-9]{8,32}$/.test(o.id) ? { id: o.id, name: String(o.name || 'My sound').slice(0, 60) } : null;
@@ -97742,8 +98615,7 @@ async function cashStopLink(keepEnabled) {
           hands: p.hands === 'wave' || p.hands === 'smile' ? p.hands : 'off',
           sens: p.sens === 'less' || p.sens === 'more' ? p.sens : 'normal',
           vOn: p.vOn !== false, vLang: p.vLang === 'fil' ? 'fil' : 'en',
-          vName: typeof p.vName === 'string' ? p.vName.slice(0, 120) : '', vCount: p.vCount === 'all' ? 'all' : '3',
-          vStyle: p.vStyle === 'classic' || p.vStyle === 'hype' ? p.vStyle : 'lively'
+          vName: typeof p.vName === 'string' ? p.vName.slice(0, 120) : '', vCount: p.vCount === 'all' ? 'all' : '3'
         };
       }
 
@@ -97936,7 +98808,45 @@ function fxShutterRender() {
   return out;
 }
 
-// kind: 'b1' (the last countdown beep), 'b2' (the other beeps), 'pose', 'chime' (start without touching), 'shut' (the shutter).
+// Thermal receipt printer feed: soft rhythmic stepper-motor micro-pulses followed by a crisp paper tear-off zip.
+function fxReceiptRender() {
+  var sr = FX_SR, dur = 1.28, out = new Float32Array(Math.round(dur * sr)), rnd = fxNoise(20261204);
+  var bpMech = fxBiquad('bp', 1750, 2.2, sr), bpPaper = fxBiquad('bp', 3400, 1.4, sr), hpTear = fxBiquad('hp', 2600, 0.9, sr);
+  var i, t, n, ph1 = 0, ph2 = 0, peak = 0;
+  var feedEnd = 1.06;
+  for (i = 0; i < out.length; i++) {
+    t = i / sr;
+    var s = 0;
+    if (t < feedEnd) {
+      // 14 subtle stepper bursts with tiny pauses between thermal head lines
+      var stepPhase = (t / feedEnd) * 14;
+      var frac = stepPhase - Math.floor(stepPhase);
+      var gate = frac < 0.72 ? Math.sin((frac / 0.72) * Math.PI) : 0.08;
+      var env = Math.min(1, t / 0.05) * Math.min(1, (feedEnd - t) / 0.06);
+      ph1 += 2 * Math.PI * (310 + 18 * Math.sin(t * 28)) / sr;
+      ph2 += 2 * Math.PI * 620 / sr;
+      n = rnd();
+      var mech = bpMech(n) * 0.55 + bpPaper(n) * 0.25 + (Math.sin(ph1) * 0.14 + Math.sin(ph2) * 0.06);
+      s += mech * (0.28 + 0.72 * gate) * env;
+    }
+    if (t >= 1.10 && t < 1.24) {
+      // Crisp paper tear-off zip across the serrated cutter
+      var tt = (t - 1.10) / 0.14;
+      var tearEnv = Math.sin(tt * Math.PI) * (0.5 + 0.5 * (1 - tt));
+      s += hpTear(rnd()) * tearEnv * 0.65;
+    }
+    out[i] = s;
+    if (Math.abs(s) > peak) peak = Math.abs(s);
+  }
+  var gain = peak > 0 ? 0.42 / peak : 1, fade = Math.round(0.02 * sr);
+  for (i = 0; i < out.length; i++) {
+    out[i] *= gain;
+    if (i > out.length - fade) out[i] *= (out.length - i) / fade;
+  }
+  return out;
+}
+
+// kind: 'b1' (the last countdown beep), 'b2' (the other beeps), 'pose', 'chime' (start without touching), 'receipt' (thermal feed), 'shut' (the shutter).
 // The samples already hold their own level: play them at the booth's volume setting (fx.vol).
 function fxSoundRender(kind) {
   var sr = FX_SR, out;
@@ -97944,6 +98854,7 @@ function fxSoundRender(kind) {
   else if (kind === 'b2') { out = new Float32Array(Math.round(0.14 * sr)); fxTone(out, 740, 0.10, 'sine', 0.9, 0); }
   else if (kind === 'pose') { out = new Float32Array(Math.round(0.27 * sr)); fxTone(out, 1175, 0.09, 'triangle', 0.7, 0); fxTone(out, 1568, 0.14, 'triangle', 0.6, 0.08); }
   else if (kind === 'chime') { out = new Float32Array(Math.round(0.30 * sr)); fxTone(out, 880, 0.10, 'sine', 0.7, 0); fxTone(out, 1320, 0.16, 'sine', 0.6, 0.09); }
+  else if (kind === 'receipt') out = fxReceiptRender();
   else out = fxShutterRender();
   return out;
 }
@@ -97962,1058 +98873,1377 @@ function fxWavUrl(kind) {
   for (i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
   return (fxWavCache[kind] = 'data:audio/wav;base64,' + btoa(bin));
 }
-// ---- Virtual Host Voice Countdown Engine (dslrBooth-style lively dialogue) ----
-// Provides shot-aware and timer-aware dialogue ("Another one! Get ready to smile in... 3, 2, 1!"),
-// lively prosody (rate & rising pitch), smart local-first voice ranking, and anti-repeat variety
-// across English ('en') and Tagalog ('fil') in three styles: 'lively', 'hype', and 'classic'.
-// Pasted into the booth script via /*@include sound/voice-host.js*/ — top-level `var` and `function` only.
+// ---- Booth Animations Engine: Attract ambient effects, Floating sample strip,
+//      "Look Up" camera arrow cue, Receipt thermal printer feed-out, Normal result reveals,
+//      and stylized "Printing · Thank You!" beat (main stage, Setup preview, and 2nd monitor Guest Screen). ----
+// Pasted into the booth script via /*@include ui/booth-animations.js*/ — top-level `var` and `function` only.
+// Engineered for zero lag & zero Jetsam crashes on 2-3 GB iPads, Android tablets, and long-running laptops:
+// - Strict GPU canvas backing-store release (width = 0, height = 0) whenever hidden or stopped.
+// - Small offscreen backing canvas on tablets / low-RAM devices (<= 420px, < 0.7 MB VRAM), capped at 22 fps.
+// - Pure transform/opacity CSS transitions (zero animated filter: blur / drop-shadow / backdrop-filter).
+// - Zero ctx.shadowBlur in rAF loops, zero detached 2nd-monitor window references, live draw-time watchdog.
 
-var VOICE_HOST_LEAD_MS = 150;   // speech starts slightly ahead of the visual tick so the word lands on the number
-var _vhRecent = {};             // anti-repeat ring per dialogue bucket
-var _vhPreviewSeqIdx = 0;       // cycles through realistic Shot 1 / Shot 2 / Final previews on repeated test taps
+var welcomeAnimStyle = 'auto';        // auto | bokeh | confetti | aurora | coquette | y2k | film | spotlight | receipt-live | none
+var welcomeFloatSample = true;        // animate the sample photo strip on Branded Card
+var welcomeCornerSample = false;      // optional floating sample strip in bottom-right corner for Live Camera / Poster
+var lookUpCueOn = true;               // animated upward arrows pointing to the camera right before shutter
+var resultAnimStyle = 'auto';         // auto | receipt-feed | studio-slide | polaroid | flash-confetti | none
+var printThankYouOn = true;           // stylized "Printing · Thank you!" visual beat when printing starts
+var welcomeSampleFloatUrl = '';       // standalone lightweight JPEG data URL of the sample strip for floating overlay
+var _pbAttractHosts = {};             // active canvas particle engines keyed by host id ('main' | 'pv' | 'guest')
+var _pbRevealTimers = [];
+var _pbPrintBeatTimer = null;
+var _pbGuestPrintBeatTimer = null;
+var _pbConfettiCanvases = [];         // tracks active confetti canvases so every rAF + VRAM buffer is cleaned up
 
-var VOICE_HOST_NUMS = {
-  en: ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen'],
-  fil: ['', 'Isa', 'Dalawa', 'Tatlo', 'Apat', 'Lima', 'Anim', 'Pito', 'Walo', 'Siyam', 'Sampu', 'Labing-isa', 'Labindalawa', 'Labintatlo', 'Labing-apat', 'Labinlima']
-};
-
-var VOICE_HOST_LINES = {
-  en: {
-    classic: {
-      ready: ['Get ready!'],
-      next: ['Next one!'],
-      smile: ['Smile!'],
-      sample: ['Get ready!']
-    },
-    lively: {
-      // Standalone Setup preview greeting (complete sentence, never ends abruptly on "in")
-      sample: [
-        'Here we go! Get ready to smile!',
-        'Another one! Get ready to smile!',
-        'Looking great! Strike your best pose!'
-      ],
-      // Ultra-short (<= 780ms): fits 4.0s countdown (850ms before "Three!")
-      snap: {
-        solo: ['Get ready!', 'Big smile!', 'Pose time!'],
-        first: ['Get ready!', 'Let\u2019s go!', 'Big smile!'],
-        middle: ['Next one!', 'Next pose!', 'Smile!'],
-        penultimate: ['Two left!', 'Two more!', 'Next pose!'],
-        last: ['Last one!', 'Final shot!', 'Best pose!'],
-        retake: ['Try again!', 'Take two!', 'Once more!']
-      },
-      // Quick lead-in (<= 1220ms): fits 4.5s countdown (1350ms before "Three!")
-      quick: {
-        solo: ['Get ready! Smile in', 'Best pose! Ready in', 'Big smile in'],
-        first: ['Here we go! Smile in', 'Photo one! Ready in', 'Let\u2019s go! Smile in'],
-        middle: ['Another one! Smile in', 'Next pose! Ready in', 'Switch it up in'],
-        halfway: ['Halfway! Next pose in', 'Another one! Smile in'],
-        penultimate: ['Two more! Smile in', 'Almost done! Ready in'],
-        last: ['Last one! Smile in', 'Final shot! Ready in', 'Best pose! Ready in'],
-        retake: ['Take two! Smile in', 'Try again! Ready in']
-      },
-      // Medium lead-in (<= 1740ms): fits default 5.0s–5.5s countdown (1850–2350ms before "Three!")
-      med: {
-        solo: [
-          'Here we go! Get ready to smile in',
-          'Strike your best pose! Ready in',
-          'One great shot! Smile in',
-          'Look right here! Big smile in'
-        ],
-        first: [
-          'Here we go! Get ready to smile in',
-          'Photo one! Get ready to smile in',
-          'Let\u2019s start! Strike a pose in',
-          'Look right here! Big smile in'
-        ],
-        middle: [
-          'Another one! Get ready to smile in',
-          'Looking great! Next pose in',
-          'Awesome! Switch your pose in',
-          'Love it! Another one in',
-          'Nice! Get ready to smile in'
-        ],
-        halfway: [
-          'Halfway! Switch your pose in',
-          'Halfway! Another one, smile in',
-          'You\u2019re glowing! Next pose in'
-        ],
-        penultimate: [
-          'Two more! Get ready to smile in',
-          'Almost done! Another one in',
-          'Two left! Strike a pose in'
-        ],
-        last: [
-          'Last one! Give your best smile in',
-          'Final shot! Best pose in',
-          'One more! Big smile in',
-          'Last shot! Give it your all in'
-        ],
-        retake: [
-          'Take two! Get ready to smile in',
-          'No worries! Try again in',
-          'Let\u2019s nail it! Smile in'
-        ]
-      },
-      // Full single-beat (<= 2650ms): fits 6.0s–6.5s countdown (2850–3350ms before "Three!")
-      full: {
-        solo: [
-          'Welcome! Give me your biggest smile in',
-          'One awesome shot! Look right here in',
-          'Step right up and strike your best pose in'
-        ],
-        first: [
-          'Welcome! Get ready for photo one in',
-          'Here we go! Look at the camera and smile in',
-          'Let\u2019s make memories! Strike pose one in'
-        ],
-        middle: [
-          'Looking fabulous! Another one, smile in',
-          'Love that energy! Switch up your pose in',
-          'You look great! Another one, ready in',
-          'Awesome pose! Get ready for the next in'
-        ],
-        halfway: [
-          'Halfway done! Switch up your pose in',
-          'Love these shots! Another one, smile in'
-        ],
-        penultimate: [
-          'Just two left! Give us a fun pose in',
-          'Almost done! Another one, smile in'
-        ],
-        last: [
-          'Final photo! Give your biggest smile in',
-          'Last shot! Make it your best pose in',
-          'One last photo! Go all out and smile in'
-        ],
-        retake: [
-          'No problem! Let\u2019s take that again in',
-          'Take two! Look right here and smile in'
-        ]
-      },
-      // Two-beat Beat 1 (standalone sentence, NEVER ends in "in"): pairs with preThree for 7s–9.5s countdowns
-      longIntro: {
-        solo: [
-          'Welcome! Strike your best pose!',
-          'Step right in for one great shot!'
-        ],
-        first: [
-          'Welcome! {total} fun photos coming up!',
-          'Here we go! Strike photo one of {total}!'
-        ],
-        middle: [
-          'Looking great! New pose for shot {shot}!',
-          'Ooh, love that! Switch up your pose!',
-          'Awesome! Ready for another fun pose!'
-        ],
-        halfway: [
-          'Halfway there! Change up your pose!',
-          'Looking so good! Mix it up next!'
-        ],
-        penultimate: [
-          'Just two shots left! Try a fun pose!',
-          'Almost done! Give us a playful pose!'
-        ],
-        last: [
-          'Final photo! Give it all you got!',
-          'Last shot of {total}! Make it epic!'
-        ],
-        retake: [
-          'No worries! Let\u2019s redo that shot!',
-          'Take two! Ready to nail this photo!'
-        ]
-      },
-      // Extended Beat 1 (for 10s+ countdowns): mentions the generous seconds on the clock
-      extIntro: {
-        solo: [
-          'You\u2019ve got {sec} seconds! Grab a prop and get comfy!',
-          'Take your time, {sec} seconds on the clock! Gather round!'
-        ],
-        first: [
-          'Welcome! You\u2019ve got {sec} seconds for photo one of {total}. Grab your props!',
-          'Let\u2019s do this! {sec} seconds on the clock for your first shot!'
-        ],
-        middle: [
-          'Awesome! {sec} seconds to switch props for photo {shot} of {total}!',
-          'Looking great! Take {sec} seconds to try a brand new pose!'
-        ],
-        halfway: [
-          'Halfway there! {sec} seconds to grab a new prop for shot {shot} of {total}!'
-        ],
-        penultimate: [
-          'Two shots left! You\u2019ve got {sec} seconds to plan a fun pose!'
-        ],
-        last: [
-          'Final photo! Take {sec} seconds to set up your grand finale pose!',
-          'Last one of {total}! {sec} seconds on the clock, make it epic!'
-        ],
-        retake: [
-          'Take two! You\u2019ve got {sec} seconds to get set for this retake!'
-        ]
-      },
-      // Optional halfway nudge for very long countdowns (>= 15s)
-      midNudge: [
-        'Almost time! Finish up your pose!',
-        'Just a few seconds left, get in position!',
-        'Looking good! Eyes toward the camera soon!'
-      ],
-      // Two-beat Beat 2 (~1.3–1.6s before "Three!"): flows cleanly into 3, 2, 1
-      preThree: [
-        'Get ready to smile in',
-        'Eyes on the lens! Ready in',
-        'Hold that pose! Smile in',
-        'Look right here! Ready in'
-      ],
-      // Crisp 1–2 word cues at the 600ms Pose beat right before shutter
-      smile: ['Smile!', 'Say cheese!', 'Big smile!', 'Cheese!', 'Pose!', 'Gorgeous!'],
-      // Between-shot compliments when next countdown has its own lead-in (>= 4s)
-      react: ['Looking great!', 'Love that one!', 'Ooh, nice!', 'Nailed it!', 'Awesome!', 'So cute!', 'Fabulous!', 'You\u2019re glowing!'],
-      // Between-shot combined handoff when next countdown is short (< 4s)
-      handoffNext: [
-        'Nice one! Another one coming up, get ready!',
-        'Love it! Switch up your pose for the next shot!',
-        'Awesome! Get ready for another photo!',
-        'Looking good! Next pose coming right up!'
-      ],
-      handoffLast: [
-        'Love it! Last shot coming up, make it your best!',
-        'Awesome! One final photo coming up, go all out!',
-        'Looking great! Ready for the last shot!'
-      ],
-      handoffShortNext: ['Nice one! Next pose!', 'Love it! Another one!', 'Awesome! Get ready!'],
-      handoffShortLast: ['Awesome! Last one next!', 'Love it! Final shot next!'],
-      // Tap-to-advance between-shot prompts
-      tapNext: [
-        'Ooh, nice one! Tap Next when you\u2019re ready!',
-        'Love that shot! Tap for the next pose!',
-        'Looking great! Tap Next for another one!'
-      ],
-      tapLast: [
-        'Awesome! Tap Next for your final photo!',
-        'Love it! One more to go, tap Next when ready!'
-      ],
-      // Wrap-up after the final photo finishes capturing
-      doneReview: [
-        'All done! Take a look at your photos!',
-        'Awesome job! Check out your shots!',
-        'You guys looked amazing! Take a peek!'
-      ],
-      doneSoloReview: [
-        'Nailed it! Take a look at your photo!',
-        'Looking awesome! Check out your shot!'
-      ],
-      doneFast: [
-        'All done! Looking amazing!',
-        'Awesome job! Your photos are ready!'
-      ]
-    },
-    hype: {
-      sample: [
-        'It\u2019s party time! Strike your best pose!',
-        'Work it! Give us your biggest smile!',
-        'Lights, camera, action! Let\u2019s go!'
-      ],
-      snap: {
-        solo: ['Work it!', 'Showtime!', 'Big pose!'],
-        first: ['Showtime!', 'Let\u2019s go!', 'Party time!'],
-        middle: ['Silly face!', 'Work it!', 'Vogue pose!'],
-        penultimate: ['Two left!', 'Bring it!', 'Turn it up!'],
-        last: ['Finale!', 'Go wild!', 'Last one!'],
-        retake: ['Take two!', 'Nail it!', 'Round two!']
-      },
-      quick: {
-        solo: ['Showtime! Big pose in', 'Work it! Smile in'],
-        first: ['Party time! Pose in', 'Let\u2019s go! Big smile in'],
-        middle: ['Silly face! Ready in', 'Vogue pose! Ready in', 'Work it! Smile in'],
-        halfway: ['Halfway! Silly face in', 'Switch it up! Ready in'],
-        penultimate: ['Two left! Fierce pose in', 'Big energy! Ready in'],
-        last: ['Finale! Go wild in', 'Last shot! Cheer in'],
-        retake: ['Take two! Nail it in', 'Round two! Work it in']
-      },
-      med: {
-        solo: [
-          'Showtime! Give us a star pose in',
-          'Work that camera! Big smile in',
-          'Your moment! Strike a pose in'
-        ],
-        first: [
-          'Party time! Strike pose one in',
-          'Let\u2019s go! Give us huge smiles in',
-          'Camera\u2019s ready! Bring it in'
-        ],
-        middle: [
-          'Another one! Silly face in',
-          'Work it! Strike a Vogue pose in',
-          'Squeeze in close and smile in',
-          'Switch it up! Peace signs in',
-          'Love the vibes! Another pose in'
-        ],
-        halfway: [
-          'Halfway! Show a funny face in',
-          'Party energy! New pose in'
-        ],
-        penultimate: [
-          'Two more! Dramatic pose in',
-          'Almost done! Big energy in'
-        ],
-        last: [
-          'Grand finale! Jump or cheer in',
-          'Last shot! Go totally wild in',
-          'Final pose! Give it all in'
-        ],
-        retake: [
-          'Redemption shot! Nail it in',
-          'Take two! Bring the energy in'
-        ]
-      },
-      full: {
-        solo: [
-          'It\u2019s your moment! Red carpet pose in',
-          'Lights, camera, action! Big smile in'
-        ],
-        first: [
-          'Welcome to the party! Pose one in',
-          'Lights, camera, action! Hot pose in'
-        ],
-        middle: [
-          'Yasss! Another one, silly face in',
-          'You guys are models! New pose in',
-          'So good! Squeeze tight and smile in'
-        ],
-        halfway: [
-          'Halfway done! Throw a peace sign in'
-        ],
-        penultimate: [
-          'Only two left! Your boldest pose in'
-        ],
-        last: [
-          'Grand finale! Go all out in',
-          'Last photo! Cheer or go wild in'
-        ],
-        retake: [
-          'Take two! Serve your best look in'
-        ]
-      },
-      longIntro: {
-        solo: ['Lights, camera! Celebrity pose!'],
-        first: ['Party time! {total} shots, start strong!'],
-        middle: ['On fire! Try a silly pose for shot {shot}!', 'Serve those looks! New pose next!'],
-        halfway: ['Halfway there! Squeeze in super tight!'],
-        penultimate: ['Just two more! Give your fiercest pose!'],
-        last: ['Grand finale! Make this one wild!'],
-        retake: ['Take two! Turn the energy all the way up!']
-      },
-      extIntro: {
-        solo: ['You\u2019ve got {sec} seconds! Grab the coolest prop and strike a star pose!'],
-        first: ['Party time! {sec} seconds on the clock for shot one of {total}. Grab props!'],
-        middle: ['On fire! {sec} seconds to swap props and bring a wild pose for shot {shot}!'],
-        halfway: ['Halfway through! {sec} seconds to mix it up for shot {shot} of {total}!'],
-        penultimate: ['Two shots to go! {sec} seconds to set up something iconic!'],
-        last: ['Grand finale! {sec} seconds to plan the ultimate last pose!'],
-        retake: ['Round two! You\u2019ve got {sec} seconds to nail this look!']
-      },
-      midNudge: [
-        'Almost showtime! Lock in those poses!',
-        'Few seconds left! Bring the hype!'
-      ],
-      preThree: [
-        'Work it! Smile in',
-        'Eyes right here! Ready in',
-        'Bring the energy in',
-        'Hold that pose in'
-      ],
-      smile: ['Cheese!', 'Work it!', 'Big smile!', 'Fierce!', 'Slay!', 'Shine!', 'Say cheese!'],
-      react: ['Iconic!', 'On fire!', 'Obsessed!', 'Model vibes!', 'Nailed it!', 'So good!', 'Yes!'],
-      handoffNext: [
-        'Iconic! Another one coming up, switch your pose!',
-        'On fire! Get ready for a silly pose next!',
-        'Love the energy! Next shot coming right up!'
-      ],
-      handoffLast: [
-        'Obsessed! Grand finale coming up, go all out!',
-        'You\u2019re on fire! Last shot next, make it wild!'
-      ],
-      handoffShortNext: ['Iconic! Switch it up!', 'On fire! Next pose!'],
-      handoffShortLast: ['Iconic! Last shot next!', 'On fire! Grand finale!'],
-      tapNext: [
-        'Iconic! Tap Next to keep the party going!',
-        'Model vibes! Tap Next for another shot!'
-      ],
-      tapLast: [
-        'On fire! Tap Next for the grand finale!'
-      ],
-      doneReview: [
-        'Boom! All done! Check out those iconic shots!',
-        'Mic drop! Take a look at your awesome photos!'
-      ],
-      doneSoloReview: [
-        'Nailed it! Check out that star shot!'
-      ],
-      doneFast: [
-        'Boom! You guys crushed it!',
-        'Iconic session! Your photos are ready!'
-      ]
-    }
-  },
-  fil: {
-    classic: {
-      ready: ['Humanda!'],
-      next: ['Susunod!'],
-      smile: ['Ngiti!'],
-      sample: ['Humanda!']
-    },
-    lively: {
-      sample: [
-        'Tara na! Mag-ready at ngumiti!',
-        'Isa pa! Ipakita ang best pose ninyo!',
-        'Ang ganda! Tingin na sa camera!'
-      ],
-      snap: {
-        solo: ['Handa na!', 'Pose na!', 'Ngiti na!'],
-        first: ['Tara na!', 'Handa na!', 'Game na!'],
-        middle: ['Isa pa!', 'Next pose!', 'Iba naman!'],
-        penultimate: ['Dalawa pa!', 'Next pose!', 'Ngiti pa!'],
-        last: ['Last one!', 'Huli na!', 'Best pose!'],
-        retake: ['Take two!', 'Ulit pa!', 'Isa pa!']
-      },
-      quick: {
-        solo: ['Handa na! Ngiti sa', 'Best pose! Handa sa'],
-        first: ['Tara na! Ngiti sa', 'Game na! Ngiti sa'],
-        middle: ['Isa pa! Ngiti sa', 'Next pose! Handa sa', 'Iba naman! Ngiti sa'],
-        halfway: ['Kalahati na! Ngiti sa', 'Isa pa! Ngiti sa'],
-        penultimate: ['Dalawa pa! Ngiti sa', 'Malapit na! Ngiti sa'],
-        last: ['Last one! Ngiti sa', 'Huling shot! Ngiti sa'],
-        retake: ['Take two! Ngiti sa', 'Ulitin natin sa']
-      },
-      med: {
-        solo: [
-          'Handa na! Mag-pose at ngumiti sa',
-          'Bonggang shot! Ngumiti sa',
-          'Tingin sa camera! Big smile sa'
-        ],
-        first: [
-          'Tara na! Unang pose, ngumiti sa',
-          'Game na! Tingin sa camera sa',
-          'Simulan na! Ngumiti sa'
-        ],
-        middle: [
-          'Isa pa! Mag-ready at ngumiti sa',
-          'Ang ganda! Ibang pose naman sa',
-          'Galing! Next pose, ngumiti sa',
-          'Bongga! Isa pang pose sa'
-        ],
-        halfway: [
-          'Kalahati na! Ibang pose sa',
-          'Ang gaganda! Isa pa, ngumiti sa'
-        ],
-        penultimate: [
-          'Dalawa na lang! Mag-pose sa',
-          'Malapit na! Isa pang shot sa'
-        ],
-        last: [
-          'Last one na! Bigay todo sa',
-          'Huling shot! Big smile sa',
-          'Last photo! Best pose ninyo sa'
-        ],
-        retake: [
-          'Take two! Mag-ready at ngumiti sa',
-          'Ulitin natin! Best pose sa'
-        ]
-      },
-      full: {
-        solo: [
-          'Welcome sa booth! Tingin at ngumiti sa',
-          'Super gandang shot! Ihanda ang ngiti sa'
-        ],
-        first: [
-          'Welcome! Unang pose, ngumiti sa',
-          'Game na tayo! Tingin sa camera sa'
-        ],
-        middle: [
-          'Ang ganda! Isa pa, mag-ready at ngumiti sa',
-          'Pak na pak! Magpalit ng pose sa',
-          'Galing! Susunod na pose, ngumiti sa'
-        ],
-        halfway: [
-          'Kalahati na! Ibang pose, ngumiti sa'
-        ],
-        penultimate: [
-          'Dalawang shot na lang! Ngumiti sa'
-        ],
-        last: [
-          'Huling shot na ito! Bigay todo sa',
-          'Last photo na! Pinaka-best na pose sa'
-        ],
-        retake: [
-          'Walang problema! Ulitin natin sa'
-        ]
-      },
-      longIntro: {
-        solo: ['Welcome! Pumwesto para sa shot!'],
-        first: ['Welcome! May {total} shots tayo, game na!'],
-        middle: ['Ang ganda! Bagong pose para sa shot {shot}!', 'Galing! Magpalit ng pose ngayon!'],
-        halfway: ['Kalahati na! Ibang style naman!'],
-        penultimate: ['Dalawa na lang! Masayang pose naman!'],
-        last: ['Huling shot na! Bigay todo ang best pose!'],
-        retake: ['Take two! Pumwesto ulit, galingan!']
-      },
-      extIntro: {
-        solo: ['May {sec} seconds kayo! Kumuha ng props at pumwesto!'],
-        first: ['Welcome! May {sec} seconds para sa unang shot ng {total}. Kumuha ng props!'],
-        middle: ['Ang ganda! May {sec} seconds para magpalit ng props sa shot {shot} ng {total}!'],
-        halfway: ['Kalahati na! {sec} seconds para sa bagong pose sa shot {shot} ng {total}!'],
-        penultimate: ['Dalawa na lang! May {sec} seconds pa para mag-pose!'],
-        last: ['Huling shot na! {sec} seconds para sa grand finale pose!'],
-        retake: ['Take two! May {sec} seconds kayo para pumwesto ulit!']
-      },
-      midNudge: [
-        'Malapit na! Ihanda na ang pose ninyo!',
-        'Ilang segundo na lang, tingin na sa camera!'
-      ],
-      preThree: [
-        'Mag-ready at ngumiti sa',
-        'Tingin sa camera! Handa sa',
-        'Hold that pose! Ngumiti sa'
-      ],
-      smile: ['Ngiti!', 'Cheese!', 'Big smile!', 'Pose!', 'Ganda!'],
-      react: ['Ang ganda!', 'Pak na pak!', 'Galing!', 'Bagay!', 'Ang cute!', 'Ayos!'],
-      handoffNext: [
-        'Ang ganda! Isa pa, magpalit ng pose!',
-        'Pak na pak! Next pose na, handa na!',
-        'Galing! Susunod na shot, ready na!'
-      ],
-      handoffLast: [
-        'Ang ganda! Last shot na next, bigay todo!',
-        'Pak na pak! Huling photo na susunod, best pose!'
-      ],
-      handoffShortNext: ['Ang ganda! Isa pa!', 'Galing! Next pose!'],
-      handoffShortLast: ['Ang ganda! Last one na!', 'Galing! Huling shot na!'],
-      tapNext: [
-        'Ang ganda! I-tap ang Next kapag ready na!',
-        'Pak na pak! I-tap para sa susunod na pose!'
-      ],
-      tapLast: [
-        'Galing! I-tap ang Next para sa huling shot!'
-      ],
-      doneReview: [
-        'Tapos na! Tingnan ang mga shots ninyo!',
-        'Ang gaganda ninyo! Silipin ang mga photos!'
-      ],
-      doneSoloReview: [
-        'Galing! Tingnan ang photo ninyo!'
-      ],
-      doneFast: [
-        'Tapos na! Ang gaganda ninyo!',
-        'Ayos! Ready na ang mga photos ninyo!'
-      ]
-    },
-    hype: {
-      sample: [
-        'Party time na! Ipakita ang best awra!',
-        'Pak na pak! Bigay todo na ngiti!'
-      ],
-      snap: {
-        solo: ['Labanan!', 'Awra na!', 'Bongga!'],
-        first: ['Game na!', 'Awra na!', 'Tara na!'],
-        middle: ['Wacky na!', 'Awra pa!', 'Isa pa!'],
-        penultimate: ['Dalawa pa!', 'Todo na!', 'Hataw!'],
-        last: ['Finale na!', 'Todo na!', 'Last one!'],
-        retake: ['Take two!', 'Bawi na!', 'Awra ulit!']
-      },
-      quick: {
-        solo: ['Showtime! Best awra sa', 'Model vibes! Ngiti sa'],
-        first: ['Party time! Awra sa', 'Game na! Big smile sa'],
-        middle: ['Wacky face! Handa sa', 'Fierce pose! Handa sa', 'Dikit-dikit! Ngiti sa'],
-        halfway: ['Kalahati! Wacky na sa', 'Ibang awra! Handa sa'],
-        penultimate: ['Dalawa pa! Fierce sa', 'Todo energy! Handa sa'],
-        last: ['Finale! Todo bigay sa', 'Last shot! Hataw sa'],
-        retake: ['Take two! Bawi tayo sa', 'Mas bongga! Awra sa']
-      },
-      med: {
-        solo: [
-          'Showtime! Ipakita ang best awra sa',
-          'Model vibes! Bonggang ngiti sa'
-        ],
-        first: [
-          'Party time! Unang awra sa',
-          'Game na game! Big energy sa'
-        ],
-        middle: [
-          'Isa pa! Wacky face naman sa',
-          'Pak! Fierce pose naman sa',
-          'Dikit-dikit na, ngumiti sa',
-          'Hataw! Peace sign o wacky sa'
-        ],
-        halfway: [
-          'Kalahati na! Wacky pose sa'
-        ],
-        penultimate: [
-          'Dalawa na lang! Fierce pose sa'
-        ],
-        last: [
-          'Grand finale! Todo bigay sa',
-          'Last shot! Sigaw o talon sa'
-        ],
-        retake: [
-          'Take two! Mas bonggang awra sa'
-        ]
-      },
-      full: {
-        solo: ['Spotlight sa inyo! Pinaka-bonggang awra sa'],
-        first: ['Welcome sa party! Todo ngiti sa'],
-        middle: ['Pak na pak! Wacky o fun pose sa'],
-        halfway: ['Kalahati na! Dikit-dikit at wacky sa'],
-        penultimate: ['Dalawa na lang! Fierce model pose sa'],
-        last: ['Grand finale na! Bigay todo sa'],
-        retake: ['Take two! Mas fierce na pose sa']
-      },
-      longIntro: {
-        solo: ['Showtime! Pang-artista na pose!'],
-        first: ['Party time! {total} shots, simulan natin!'],
-        middle: ['Pak na pak! Wacky pose para sa shot {shot}!'],
-        halfway: ['Kalahati na! Dikit-dikit na kayo!'],
-        penultimate: ['Dalawa na lang! Fiercest pose ninyo!'],
-        last: ['Grand finale! Todo bigay na ito!'],
-        retake: ['Take two! Mas mataas na energy ngayon!']
-      },
-      extIntro: {
-        solo: ['May {sec} seconds kayo! Kumuha ng props at mag-model pose!'],
-        first: ['Party time! {sec} seconds para sa unang shot ng {total}, kumuha ng props!'],
-        middle: ['Ang saya! {sec} seconds para magpalit ng props sa shot {shot} ng {total}!'],
-        halfway: ['Kalahati na! {sec} seconds para sa wacky pose sa shot {shot} ng {total}!'],
-        penultimate: ['Dalawa na lang! {sec} seconds para mag-plano ng bonggang pose!'],
-        last: ['Grand finale! {sec} seconds para sa ultimate last pose!'],
-        retake: ['Take two! {sec} seconds para mas bongga ang kuha!']
-      },
-      midNudge: ['Malapit na! Lock in na ang awra ninyo!'],
-      preThree: ['Awra na! Ngumiti sa', 'Tingin sa camera! Handa sa', 'Todo energy sa'],
-      smile: ['Pak!', 'Cheese!', 'Awra!', 'Big smile!', 'Bongga!'],
-      react: ['Pak na pak!', 'Bongga!', 'Grabe ang ganda!', 'Model vibes!', 'Solid!'],
-      handoffNext: [
-        'Pak na pak! Isa pa, wacky naman next!',
-        'Bongga! Magpalit ng pose, susunod na!'
-      ],
-      handoffLast: [
-        'Grabe ang ganda! Grand finale na next, todo bigay!'
-      ],
-      handoffShortNext: ['Pak! Wacky naman!', 'Bongga! Next pose!'],
-      handoffShortLast: ['Pak! Last shot na!', 'Bongga! Finale na!'],
-      tapNext: ['Pak na pak! I-tap ang Next para sa susunod na shot!'],
-      tapLast: ['Bongga! I-tap ang Next para sa grand finale!'],
-      doneReview: ['Boom! Tapos na! Tingnan ang bonggang shots ninyo!'],
-      doneSoloReview: ['Pak na pak! Tingnan ang star shot ninyo!'],
-      doneFast: ['Boom! Ang gaganda ninyo! Ready na ang photos!']
-    }
-  }
-};
-
-function voiceHostCleanStyle(v) {
-  return v === 'classic' || v === 'hype' ? v : 'lively';
+// ---- Performance tiers: 'ultra-lite' (2-3 GB iPads / <=2 GB tablets), 'lite' (tablets / <=4 GB), 'full' (laptops) ----
+var _pbPerfTier = '';
+var _pbAnimKilled = false;
+function pbPerfTier() {
+  if (_pbPerfTier) return _pbPerfTier;
+  var lowIos = false, isMob = false, mem = 8, cores = 8;
+  try { if (typeof isLowRamIos === 'function' && isLowRamIos()) lowIos = true; } catch (e) { }
+  try { if (typeof IS_IOS_APP !== 'undefined' && IS_IOS_APP) isMob = true; } catch (e) { }
+  try { if (typeof IS_ANDROID_APP !== 'undefined' && IS_ANDROID_APP) isMob = true; } catch (e) { }
+  try { var m = Number(navigator.deviceMemory); if (m > 0) mem = m; } catch (e) { }
+  try { var c = Number(navigator.hardwareConcurrency); if (c > 0) cores = c; } catch (e) { }
+  if (lowIos || mem <= 2) _pbPerfTier = 'ultra-lite';
+  else if (isMob || mem <= 4 || cores <= 4) _pbPerfTier = 'lite';
+  else _pbPerfTier = 'full';
+  return _pbPerfTier;
 }
 
-function voiceHostPick(bucketKey, list) {
-  if (!Array.isArray(list) || !list.length) return '';
-  if (list.length === 1) return list[0];
-  var recent = _vhRecent[bucketKey] || [];
-  var pool = [];
-  var i;
-  for (i = 0; i < list.length; i++) {
-    if (recent.indexOf(i) === -1) pool.push(i);
+function pbReleaseAnimCanvas(cv) {
+  if (!cv) return;
+  try {
+    if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cv);
+    else { cv.width = 0; cv.height = 0; }
+  } catch (e) {
+    try { cv.width = 0; cv.height = 0; } catch (e2) { }
   }
-  if (!pool.length) {
-    // Allow everything except the immediately previous pick
-    var lastIdx = recent.length ? recent[recent.length - 1] : -1;
-    for (i = 0; i < list.length; i++) {
-      if (i !== lastIdx) pool.push(i);
-    }
-  }
-  if (!pool.length) pool.push(0);
-  var chosen = pool[Math.floor(Math.random() * pool.length)];
-  recent.push(chosen);
-  var maxKeep = Math.max(1, Math.min(3, list.length - 1));
-  while (recent.length > maxKeep) recent.shift();
-  _vhRecent[bucketKey] = recent;
-  return list[chosen];
 }
 
-function voiceHostFormat(tpl, vars) {
-  return String(tpl || '').replace(/\{(\w+)\}/g, function (_, k) {
-    return vars && vars[k] !== undefined ? String(vars[k]) : '';
-  });
+function pbReducedMotion() {
+  try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
 }
 
-// Character + punctuation weighted TTS duration estimate in ms (~16-17 chars/sec at 1.0x rate + 140ms onset + 110ms/pause)
-function voiceHostEstimateMs(text, rate) {
-  var s = String(text || '').trim();
-  if (!s) return 0;
-  var chars = s.replace(/\s+/g, '').length;
-  var pauses = (s.match(/[!?,.;:]/g) || []).length;
-  var r = Number(rate) > 0.5 ? Number(rate) : 1;
-  return Math.round((140 + chars * 58 + pauses * 110) / r);
+function pbValidWelcomeAnim(v) {
+  var list = ['auto', 'bokeh', 'confetti', 'aurora', 'coquette', 'y2k', 'film', 'spotlight', 'receipt-live', 'none'];
+  return list.indexOf(v) !== -1 ? v : 'auto';
 }
 
-// Picks a line (anti-repeat) whose estimated spoken time fits inside windowMs; '' if none fits.
-function voiceHostPickFit(bucketKey, list, vars, windowMs, rate) {
-  if (!Array.isArray(list) || !list.length) return '';
-  var fit = [], i, txt;
-  for (i = 0; i < list.length; i++) {
-    txt = voiceHostFormat(list[i], vars);
-    if (voiceHostEstimateMs(txt, rate) <= windowMs) fit.push(txt);
-  }
-  return fit.length ? voiceHostPick(bucketKey + ':fit', fit) : '';
+function pbValidResultAnim(v) {
+  var list = ['auto', 'receipt-feed', 'studio-slide', 'polaroid', 'flash-confetti', 'none'];
+  return list.indexOf(v) !== -1 ? v : 'auto';
 }
 
-// Expressive rate + pitch per cue role so the virtual host sounds lively and upbeat rather than flat.
-function voiceHostProsody(style, kind, num) {
-  var st = voiceHostCleanStyle(style);
-  if (st === 'classic') return { rate: 1, pitch: 1 };
-  var hype = st === 'hype';
-  if (kind === 'num') {
-    if (num === 3) return { rate: hype ? 1.09 : 1.06, pitch: hype ? 1.12 : 1.08 };
-    if (num === 2) return { rate: hype ? 1.11 : 1.08, pitch: hype ? 1.18 : 1.13 };
-    if (num === 1) return { rate: hype ? 1.13 : 1.10, pitch: hype ? 1.24 : 1.18 };
-    return { rate: hype ? 1.08 : 1.06, pitch: hype ? 1.08 : 1.05 };
-  }
-  if (kind === 'smile') return { rate: hype ? 1.06 : 1.04, pitch: hype ? 1.24 : 1.19 };
-  if (kind === 'react' || kind === 'done') return { rate: hype ? 1.11 : 1.07, pitch: hype ? 1.17 : 1.13 };
-  return { rate: hype ? 1.11 : 1.08, pitch: hype ? 1.15 : 1.10 };
+function pbResolveWelcomeAnim() {
+  var s = pbValidWelcomeAnim(welcomeAnimStyle);
+  if (s !== 'auto') return s;
+  try {
+    if (typeof isReceiptLayoutNow === 'function' && isReceiptLayoutNow()) return 'receipt-live';
+  } catch (e) { }
+  var deco = typeof welcomeDecoStyle === 'string' ? welcomeDecoStyle : 'none';
+  var pal = typeof welcomePalette === 'string' ? welcomePalette : 'charm-pink';
+  if (deco === 'coquette-stitch') return 'coquette';
+  if (deco === 'aurora-sparkles') return 'aurora';
+  if (deco === 'pop-retro') return 'confetti';
+  if (deco === 'scrapbook-doodle') return 'film';
+  if (deco === 'theatre-curtains') return 'spotlight';
+  if (pal === 'midnight-gold') return 'bokeh';
+  if (pal === 'lilac' || pal === 'peach') return 'aurora';
+  if (pal === 'sweet-berry') return 'coquette';
+  if (pal === 'matcha') return 'film';
+  return 'bokeh';
 }
 
-// Score installed voices when Automatic is selected:
-// Strongly prefer local voices (zero venue Wi-Fi latency / works offline), while picking warm natural voices
-// over flat or macOS novelty voices. Online/Neural voices still win when only network voices exist.
-function voiceHostScoreVoice(v, lang, style) {
-  if (!v || !v.name) return -999;
-  var name = String(v.name || '');
-  var vLang = String(v.lang || '');
-  var score = 0;
-  var lively = voiceHostCleanStyle(style) !== 'classic';
-
-  // Local on-device voice = instant response with no venue Wi-Fi lag
-  if (v.localService) score += 60;
-
-  // Avoid macOS/iOS novelty & robotic voices
-  if (/\b(albert|bad news|bahh|bells|boing|bubbles|cellos|fred|good news|jester|junior|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)\b/i.test(name)) {
-    score -= 140;
-  }
-  // High-quality neural / natural / enhanced voices
-  if (/\b(natural|neural|premium|enhanced|siri)\b/i.test(name)) score += 36;
-  if (/google/i.test(name)) score += 24;
-  // Friendly, clear voices across Windows, macOS, iOS, Android
-  if (lang === 'fil') {
-    if (/\b(blessica|angelo|fil|tl-ph)\b/i.test(name + ' ' + vLang)) score += 28;
-  } else {
-    if (/\b(aria|jenny|ava|emma|samantha|zoe|nicky|allison|karen|tessa|eva|zira|hazel|susan|serena|victoria|maya|cora)\b/i.test(name)) score += 32;
-    if (/^en[-_]US$/i.test(vLang)) score += 8;
-    // Windows Microsoft David is notoriously flat in lively mode when Zira/Hazel/Eva are installed locally
-    if (lively && /\bdavid\b/i.test(name)) score -= 22;
-  }
-  // Slightly prefer brighter Google TTS Android local voices (sfg/tpf/iol/iob/fis) over generic order
-  if (/-x-(sfg|tpf|iol|iob|fis)-local/i.test(name)) score += 10;
-  return score;
+function pbResolveResultAnim() {
+  var s = pbValidResultAnim(resultAnimStyle);
+  if (s !== 'auto') return s;
+  try {
+    if (typeof isReceiptLayoutNow === 'function' && isReceiptLayoutNow()) return 'receipt-feed';
+  } catch (e) { }
+  return 'studio-slide';
 }
 
-function voiceHostPickBest(list, savedName, lang, style) {
-  if (!Array.isArray(list) || !list.length) return null;
-  var i;
-  if (savedName) {
-    for (i = 0; i < list.length; i++) {
-      if (list[i] && list[i].name === savedName) return list[i];
-    }
-  }
-  var best = list[0];
-  var bestScore = voiceHostScoreVoice(best, lang, style);
-  for (i = 1; i < list.length; i++) {
-    var sc = voiceHostScoreVoice(list[i], lang, style);
-    if (sc > bestScore) { bestScore = sc; best = list[i]; }
-  }
-  return best;
-}
-
-// Shot role mapping:
-// 1-shot -> solo
-// 2-shot -> first, last
-// 3-shot -> first, middle, last
-// 4-shot -> first, middle ("Another one!"), penultimate (2 left), last
-// 6-shot -> first, middle, middle, halfway (shot 4 of 6 = 3 done / 3 left), penultimate, last
-function voiceHostShotRole(index, totalShots, retake) {
-  var total = Math.max(1, Number(totalShots) || 1);
-  var idx = Math.max(0, Number(index) || 0);
-  if (retake) return 'retake';
-  if (total === 1) return 'solo';
-  if (idx === 0) return 'first';
-  if (idx >= total - 1) return 'last';
-  if (total >= 4 && idx === total - 2) return 'penultimate';
-  if (total >= 5 && idx === Math.floor(total / 2)) return 'halfway';
-  return 'middle';
-}
-
-function voiceHostBucket(bank, group, role) {
-  var g = bank && bank[group];
-  if (!g) return [];
-  if (g[role] && g[role].length) return g[role];
-  if (role === 'halfway' || role === 'penultimate') {
-    if (g.middle && g.middle.length) return g.middle;
-  }
-  return g.first || g.solo || [];
-}
-
-// Returns a complete standalone sample line for Setup toggles (Style / Language / Voice).
-function voiceHostSampleGreet(lang, style) {
-  var lg = lang === 'fil' ? 'fil' : 'en';
-  var st = voiceHostCleanStyle(style);
-  var bank = (VOICE_HOST_LINES[lg] || VOICE_HOST_LINES.en)[st] || VOICE_HOST_LINES.en.lively;
-  var list = (bank && bank.sample) || ['Get ready!'];
-  return {
-    text: voiceHostPick(lg + ':' + st + ':sample', list),
-    prosody: voiceHostProsody(st, 'intro')
+function pbAnimPalette() {
+  var pal = typeof welcomePalette === 'string' ? welcomePalette : 'charm-pink';
+  var btn = (typeof welcomeBtnColor === 'string' && /^#[0-9a-f]{6}$/i.test(welcomeBtnColor)) ? welcomeBtnColor : '#F28DA0';
+  var dark = false;
+  try {
+    var bg = typeof welcomeCardBg === 'string' ? welcomeCardBg : '#ffffff';
+    if (bg && bg !== 'glass' && typeof lumOf === 'function') dark = lumOf(bg) < 0.38;
+  } catch (e) { }
+  var sets = {
+    'charm-pink':    ['#F6C978', '#F28DA0', '#FFD8E2', '#FFF4D6', '#E5989B'],
+    'sweet-berry':   ['#F43F5E', '#FDA4AF', '#FDE68A', '#FFF1F2', '#FB7185'],
+    'matcha':        ['#A3B18A', '#E9C46A', '#DAD7CD', '#F4F1DE', '#588157'],
+    'midnight-gold': ['#F6D365', '#D4AF37', '#FFF3C4', '#EAB308', '#FDE68A'],
+    'lilac':         ['#C084FC', '#F0ABFC', '#DDD6FE', '#FDE68A', '#A855F7'],
+    'peach':         ['#FB923C', '#FDBA74', '#FDA4AF', '#FEF08A', '#F97316'],
+    'monochrome':    ['#F6D365', '#E5E7EB', '#FFFFFF', '#D1D5DB', btn]
   };
+  var colors = sets[pal] || sets['charm-pink'];
+  return { colors: colors, accent: btn, isDark: dark || pal === 'midnight-gold' };
 }
 
-// Plans all timed cues for a single shot countdown so dialogue fits naturally into totalSec without colliding with 3, 2, 1.
-function voiceHostPlanShot(opts) {
-  opts = opts || {};
-  var lang = opts.lang === 'fil' ? 'fil' : 'en';
-  var style = voiceHostCleanStyle(opts.style);
-  var countMode = opts.countMode === 'all' ? 'all' : '3';
-  var totalSec = Math.max(1, Number(opts.totalSec) || 5);
-  var totalShots = Math.max(1, Number(opts.totalShots) || 1);
-  var index = Math.max(0, Number(opts.index) || 0);
-  var retake = !!opts.retake;
-  var langPack = VOICE_HOST_LINES[lang] || VOICE_HOST_LINES.en;
+function pbHexRgba(hex, a) {
+  var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || ''));
+  if (!m) return 'rgba(246,201,120,' + a + ')';
+  return 'rgba(' + parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',' + a + ')';
+}
 
-  if (style === 'classic') {
-    var cl = langPack.classic;
-    var hasRoom = countMode !== 'all' && totalSec >= 5;
-    return {
-      style: 'classic',
-      lang: lang,
-      role: voiceHostShotRole(index, totalShots, retake),
-      intro: hasRoom ? { text: index > 0 && !retake ? cl.next[0] : cl.ready[0], prosody: { rate: 1, pitch: 1 }, delayMs: 0 } : null,
-      mid: null,
-      preThree: null,
-      smile: { text: cl.smile[0], prosody: { rate: 1, pitch: 1 } }
+// ---- Offscreen bokeh orb cache (always created on main `document` — never pins detached guestWin DOMs; capped to 12) ----
+var _pbBokehSprites = {};
+var _pbBokehKeys = [];
+function pbClearBokehSprites() {
+  for (var i = 0; i < _pbBokehKeys.length; i++) {
+    pbReleaseAnimCanvas(_pbBokehSprites[_pbBokehKeys[i]]);
+  }
+  _pbBokehSprites = {};
+  _pbBokehKeys = [];
+}
+
+function pbGetBokehSprite(color, soft) {
+  var key = color + '|' + (soft ? 's' : 'c');
+  if (_pbBokehSprites[key]) return _pbBokehSprites[key];
+  try {
+    if (_pbBokehKeys.length >= 12) {
+      var oldKey = _pbBokehKeys.shift();
+      pbReleaseAnimCanvas(_pbBokehSprites[oldKey]);
+      delete _pbBokehSprites[oldKey];
+    }
+    var sz = pbPerfTier() === 'full' ? 72 : 48;
+    var off = document.createElement('canvas');
+    off.width = sz; off.height = sz;
+    var g = off.getContext('2d');
+    if (!g) return null;
+    var cx = sz / 2, r = sz / 2;
+    var gr = g.createRadialGradient(cx, cx, 0, cx, cx, r);
+    if (soft) {
+      gr.addColorStop(0, pbHexRgba(color, 0.72));
+      gr.addColorStop(0.45, pbHexRgba(color, 0.36));
+      gr.addColorStop(0.78, pbHexRgba(color, 0.10));
+      gr.addColorStop(1, pbHexRgba(color, 0));
+    } else {
+      gr.addColorStop(0, pbHexRgba('#ffffff', 0.85));
+      gr.addColorStop(0.32, pbHexRgba(color, 0.58));
+      gr.addColorStop(0.74, pbHexRgba(color, 0.24));
+      gr.addColorStop(0.88, pbHexRgba(color, 0.38));
+      gr.addColorStop(1, pbHexRgba(color, 0));
+    }
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(cx, cx, r, 0, Math.PI * 2); g.fill();
+    _pbBokehSprites[key] = off;
+    _pbBokehKeys.push(key);
+    return off;
+  } catch (e) { return null; }
+}
+
+function pbSeedParticles(style, W, H, small) {
+  var tier = pbPerfTier();
+  var ultra = tier === 'ultra-lite';
+  var lite = !!small || tier !== 'full';
+  var pal = pbAnimPalette();
+  var cols = pal.colors;
+  var items = [];
+  var i, n;
+  if (style === 'bokeh') {
+    n = ultra ? 12 : (lite ? 16 : 26);
+    for (i = 0; i < n; i++) {
+      var depth = i < n * 0.35 ? 0 : (i < n * 0.75 ? 1 : 2);
+      var baseR = depth === 0 ? (0.065 + Math.random() * 0.06) : (depth === 1 ? (0.028 + Math.random() * 0.034) : (0.010 + Math.random() * 0.015));
+      items.push({
+        x: Math.random(), y: Math.random(),
+        r: baseR,
+        vy: -(0.008 + depth * 0.009 + Math.random() * 0.008),
+        vx: (Math.random() - 0.5) * 0.012,
+        ph: Math.random() * Math.PI * 2,
+        sp: 0.6 + Math.random() * 1.1,
+        alpha: depth === 0 ? 0.34 : (depth === 1 ? 0.52 : 0.78),
+        soft: depth !== 2,
+        color: cols[i % cols.length]
+      });
+    }
+  } else if (style === 'confetti') {
+    var bn = ultra ? 4 : (lite ? 5 : 8);
+    var balloonCols = ['#FF6B8B', '#FBBF24', '#60A5FA', '#A78BFA', '#34D399', '#FB923C', cols[0], cols[1]];
+    for (i = 0; i < bn; i++) {
+      items.push({
+        kind: 'balloon',
+        x: 0.06 + (i / bn) * 0.88 + (Math.random() - 0.5) * 0.06,
+        y: Math.random() * 1.25,
+        r: 0.032 + Math.random() * 0.022,
+        vy: -(0.032 + Math.random() * 0.022),
+        ph: Math.random() * Math.PI * 2,
+        sway: 0.012 + Math.random() * 0.014,
+        color: balloonCols[i % balloonCols.length]
+      });
+    }
+    var cn = ultra ? 12 : (lite ? 16 : 26);
+    for (i = 0; i < cn; i++) {
+      items.push({
+        kind: 'piece',
+        x: Math.random(), y: Math.random(),
+        w: 0.009 + Math.random() * 0.009,
+        h: 0.005 + Math.random() * 0.007,
+        vy: 0.045 + Math.random() * 0.055,
+        vx: (Math.random() - 0.5) * 0.025,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 4.5,
+        flip: Math.random() * Math.PI * 2,
+        vflip: 2.2 + Math.random() * 3.8,
+        shape: i % 3,
+        color: balloonCols[i % balloonCols.length]
+      });
+    }
+  } else if (style === 'aurora') {
+    n = ultra ? 10 : (lite ? 14 : 24);
+    for (i = 0; i < n; i++) {
+      items.push({
+        x: Math.random(), y: Math.random(),
+        r: 0.006 + Math.random() * 0.012,
+        ph: Math.random() * Math.PI * 2,
+        sp: 1.4 + Math.random() * 2.2,
+        vy: -(0.005 + Math.random() * 0.008),
+        color: i % 3 === 0 ? '#FFFFFF' : cols[i % cols.length]
+      });
+    }
+  } else if (style === 'coquette') {
+    var bows = ultra ? 4 : (lite ? 5 : 8);
+    var cqCols = ['#F472B6', '#FBCFE8', '#FDA4AF', '#FFF1F2', cols[1] || '#F28DA0'];
+    for (i = 0; i < bows; i++) {
+      items.push({
+        kind: 'bow',
+        x: 0.06 + Math.random() * 0.88,
+        y: Math.random(),
+        s: 0.024 + Math.random() * 0.016,
+        vy: 0.014 + Math.random() * 0.014,
+        ph: Math.random() * Math.PI * 2,
+        rot: (Math.random() - 0.5) * 0.45,
+        color: cqCols[i % cqCols.length]
+      });
+    }
+    var pearls = ultra ? 10 : (lite ? 14 : 22);
+    for (i = 0; i < pearls; i++) {
+      items.push({
+        kind: i % 3 === 0 ? 'heart' : 'pearl',
+        x: Math.random(), y: Math.random(),
+        r: 0.006 + Math.random() * 0.009,
+        vy: -(0.012 + Math.random() * 0.016),
+        ph: Math.random() * Math.PI * 2,
+        color: cqCols[i % cqCols.length]
+      });
+    }
+  } else if (style === 'y2k') {
+    n = ultra ? 10 : (lite ? 14 : 22);
+    var yCols = ['#FFFFFF', '#E0F2FE', '#F0ABFC', '#A5F3FC', '#FDE68A'];
+    for (i = 0; i < n; i++) {
+      items.push({
+        kind: i % 4 === 0 ? 'ring' : 'star',
+        x: Math.random(), y: Math.random(),
+        r: 0.010 + Math.random() * 0.022,
+        ph: Math.random() * Math.PI * 2,
+        sp: 1.5 + Math.random() * 2.4,
+        vy: -(0.006 + Math.random() * 0.010),
+        color: yCols[i % yCols.length]
+      });
+    }
+  } else if (style === 'film') {
+    n = ultra ? 12 : (lite ? 18 : 30);
+    for (i = 0; i < n; i++) {
+      items.push({
+        kind: i % 7 === 0 ? 'scratch' : 'dust',
+        x: Math.random(), y: Math.random(),
+        r: 0.002 + Math.random() * 0.005,
+        vy: -(0.006 + Math.random() * 0.012),
+        vx: (Math.random() - 0.5) * 0.008,
+        ph: Math.random() * Math.PI * 2,
+        alpha: 0.22 + Math.random() * 0.36
+      });
+    }
+  } else if (style === 'spotlight') {
+    n = ultra ? 12 : (lite ? 18 : 30);
+    for (i = 0; i < n; i++) {
+      items.push({
+        kind: i < 4 ? 'flash' : 'dust',
+        x: Math.random(), y: Math.random(),
+        r: i < 4 ? (0.045 + Math.random() * 0.05) : (0.003 + Math.random() * 0.006),
+        vy: -(0.007 + Math.random() * 0.012),
+        ph: Math.random() * Math.PI * 2,
+        sp: i < 4 ? (0.35 + Math.random() * 0.45) : (1.1 + Math.random() * 1.8),
+        color: i % 2 === 0 ? '#FFF7D6' : '#F6C978'
+      });
+    }
+  } else if (style === 'receipt-live') {
+    var rn = ultra ? 3 : (lite ? 4 : 6);
+    for (i = 0; i < rn; i++) {
+      var side = i % 2 === 0 ? (0.04 + Math.random() * 0.14) : (0.82 + Math.random() * 0.14);
+      items.push({
+        kind: 'mini-rc',
+        x: side,
+        y: (i / rn) + Math.random() * 0.15,
+        w: 0.055 + Math.random() * 0.025,
+        vy: 0.022 + Math.random() * 0.016,
+        rot: (Math.random() - 0.5) * 0.24,
+        ph: Math.random() * Math.PI * 2
+      });
+    }
+  }
+  return items;
+}
+
+function pbDraw4Star(ctx, x, y, r, color, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  var inner = r * 0.24;
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x + inner * 0.4, y - inner * 0.4, x + r, y);
+  ctx.quadraticCurveTo(x + inner * 0.4, y + inner * 0.4, x, y + r);
+  ctx.quadraticCurveTo(x - inner * 0.4, y + inner * 0.4, x - r, y);
+  ctx.quadraticCurveTo(x - inner * 0.4, y - inner * 0.4, x, y - r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function pbDrawBow(ctx, x, y, s, rot, color, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = Math.max(1, s * 0.07);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(-s * 0.9, -s * 0.72, -s * 1.15, s * 0.42, 0, s * 0.12);
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(s * 0.9, -s * 0.72, s * 1.15, s * 0.42, 0, s * 0.12);
+  ctx.fill(); ctx.stroke();
+  ctx.lineWidth = Math.max(1.5, s * 0.16);
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.08, s * 0.1); ctx.quadraticCurveTo(-s * 0.42, s * 0.65, -s * 0.56, s * 1.05);
+  ctx.moveTo(s * 0.08, s * 0.1); ctx.quadraticCurveTo(s * 0.42, s * 0.65, s * 0.56, s * 1.05);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, s * 0.04, s * 0.20, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(0, s * 0.04, s * 0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function pbDrawHeart(ctx, x, y, r, color, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, r * 0.4);
+  ctx.bezierCurveTo(-r * 1.1, -r * 0.5, -r * 0.6, -r * 1.35, 0, -r * 0.45);
+  ctx.bezierCurveTo(r * 0.6, -r * 1.35, r * 1.1, -r * 0.5, 0, r * 0.4);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Flat offset drop shadow (zero ctx.shadowBlur — avoids expensive Gaussian blur every frame on mobile GPUs)
+function pbDrawMiniReceipt(ctx, x, y, w, rot, alpha) {
+  var h = w * 2.15;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.globalAlpha = alpha * 0.42;
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(-w / 2 + 2, -h / 2 + 3, w, h - 2);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, -h / 2);
+  ctx.lineTo(w / 2, -h / 2);
+  ctx.lineTo(w / 2, h / 2 - 4);
+  var teeth = 7, tw = w / teeth;
+  for (var t = teeth; t >= 0; t--) {
+    ctx.lineTo(-w / 2 + t * tw, h / 2 - (t % 2 === 0 ? 4 : 0));
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(28,26,30,0.72)';
+  ctx.fillRect(-w * 0.36, -h * 0.36, w * 0.72, h * 0.24);
+  ctx.fillRect(-w * 0.36, -h * 0.06, w * 0.72, h * 0.24);
+  for (var b = 0; b < 9; b++) {
+    ctx.fillRect(-w * 0.34 + b * (w * 0.075), h * 0.26, (b % 2 === 0 ? 2 : 1), h * 0.12);
+  }
+  ctx.restore();
+}
+
+function pbRenderAttractFrame(host, now) {
+  var cv = host.canvas;
+  if (!cv) return;
+  var ctx = host.ctx;
+  if (!ctx) return;
+  var W = cv.width, H = cv.height;
+  if (!W || !H) return;
+  var minD = Math.min(W, H);
+  var dt = Math.min(0.06, Math.max(0.008, (now - (host.lastT || now)) / 1000));
+  host.lastT = now;
+  var t = now * 0.001;
+  var style = host.style;
+  var items = host.items || [];
+  var pal = host.pal || pbAnimPalette();
+
+  ctx.clearRect(0, 0, W, H);
+
+  if (style === 'bokeh') {
+    for (var i = 0; i < items.length; i++) {
+      var p = items[i];
+      p.y += p.vy * dt;
+      p.x += (p.vx + Math.sin(t * p.sp + p.ph) * 0.008) * dt;
+      if (p.y < -0.15) { p.y = 1.15; p.x = Math.random(); }
+      if (p.x < -0.15) p.x = 1.15;
+      if (p.x > 1.15) p.x = -0.15;
+      var pulse = 0.55 + 0.45 * Math.sin(t * p.sp + p.ph);
+      var rad = p.r * minD;
+      var sp = pbGetBokehSprite(p.color, p.soft);
+      if (sp) {
+        ctx.globalAlpha = p.alpha * pulse;
+        ctx.drawImage(sp, p.x * W - rad, p.y * H - rad, rad * 2, rad * 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (style === 'confetti') {
+    for (var c = 0; c < items.length; c++) {
+      var it = items[c];
+      if (it.kind === 'balloon') {
+        it.y += it.vy * dt;
+        if (it.y < -0.22) { it.y = 1.22; it.x = 0.06 + Math.random() * 0.88; }
+        var bx = (it.x + Math.sin(t * 1.1 + it.ph) * it.sway) * W;
+        var by = it.y * H;
+        var br = it.r * minD;
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = Math.max(1, br * 0.05);
+        ctx.beginPath();
+        ctx.moveTo(bx, by + br * 1.18);
+        ctx.quadraticCurveTo(bx + Math.sin(t * 2 + it.ph) * br * 0.35, by + br * 1.85, bx, by + br * 2.45);
+        ctx.stroke();
+        ctx.fillStyle = it.color;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, br * 0.88, br * 1.12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(bx - br * 0.28, by - br * 0.36, br * 0.16, br * 0.34, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        it.y += it.vy * dt;
+        it.x += (it.vx + Math.sin(t * 2.1 + it.flip) * 0.015) * dt;
+        it.rot += it.vrot * dt;
+        it.flip += it.vflip * dt;
+        if (it.y > 1.08) { it.y = -0.06; it.x = Math.random(); }
+        ctx.save();
+        ctx.translate(it.x * W, it.y * H);
+        ctx.rotate(it.rot);
+        ctx.scale(Math.max(0.15, Math.abs(Math.cos(it.flip))), 1);
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = it.color;
+        var cw = it.w * minD, ch = it.h * minD;
+        if (it.shape === 0) {
+          ctx.fillRect(-cw / 2, -ch / 2, cw, ch);
+        } else if (it.shape === 1) {
+          ctx.beginPath(); ctx.arc(0, 0, cw * 0.38, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.beginPath(); ctx.moveTo(0, -cw * 0.5); ctx.lineTo(cw * 0.45, cw * 0.4); ctx.lineTo(-cw * 0.45, cw * 0.4); ctx.closePath(); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  } else if (style === 'aurora') {
+    for (var w = 0; w < 2; w++) {
+      var yBase = w === 0 ? H * 0.16 : H * 0.84;
+      var grad = ctx.createLinearGradient(0, yBase - H * 0.18, W, yBase + H * 0.18);
+      grad.addColorStop(0, pbHexRgba(pal.colors[w % pal.colors.length], 0));
+      grad.addColorStop(0.28, pbHexRgba(pal.colors[w % pal.colors.length], 0.24));
+      grad.addColorStop(0.68, pbHexRgba(pal.colors[(w + 1) % pal.colors.length], 0.22));
+      grad.addColorStop(1, pbHexRgba(pal.colors[(w + 2) % pal.colors.length], 0));
+      ctx.save();
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, w === 0 ? 0 : H);
+      for (var sx = 0; sx <= 8; sx++) {
+        var fx = sx / 8;
+        var wy = yBase + Math.sin(fx * 4.2 + t * (0.65 + w * 0.2) + w * 2.1) * H * 0.08;
+        ctx.lineTo(fx * W, wy);
+      }
+      ctx.lineTo(W, w === 0 ? 0 : H);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    for (var a = 0; a < items.length; a++) {
+      var st = items[a];
+      st.y += st.vy * dt;
+      if (st.y < -0.05) { st.y = 1.05; st.x = Math.random(); }
+      var tw = Math.pow(0.5 + 0.5 * Math.sin(t * st.sp + st.ph), 2);
+      pbDraw4Star(ctx, st.x * W, st.y * H, st.r * minD * (0.65 + 0.55 * tw), st.color, 0.25 + 0.7 * tw);
+    }
+  } else if (style === 'coquette') {
+    for (var q = 0; q < items.length; q++) {
+      var cq = items[q];
+      if (cq.kind === 'bow') {
+        cq.y += cq.vy * dt;
+        if (cq.y > 1.12) { cq.y = -0.10; cq.x = 0.06 + Math.random() * 0.88; }
+        var qx = (cq.x + Math.sin(t * 1.1 + cq.ph) * 0.018) * W;
+        pbDrawBow(ctx, qx, cq.y * H, cq.s * minD, cq.rot + Math.sin(t + cq.ph) * 0.14, cq.color, 0.68);
+      } else if (cq.kind === 'heart') {
+        cq.y += cq.vy * dt;
+        if (cq.y < -0.08) { cq.y = 1.08; cq.x = Math.random(); }
+        pbDrawHeart(ctx, (cq.x + Math.sin(t * 1.5 + cq.ph) * 0.012) * W, cq.y * H, cq.r * minD * 1.25, cq.color, 0.48 + 0.25 * Math.sin(t * 2 + cq.ph));
+      } else {
+        cq.y += cq.vy * dt;
+        if (cq.y < -0.06) { cq.y = 1.06; cq.x = Math.random(); }
+        var pr = cq.r * minD;
+        var px = (cq.x + Math.sin(t * 1.2 + cq.ph) * 0.01) * W, py = cq.y * H;
+        ctx.globalAlpha = 0.62;
+        ctx.fillStyle = '#FFF8F9';
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.arc(px - pr * 0.3, py - pr * 0.3, pr * 0.32, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (style === 'y2k') {
+    var sweep = ((t * 0.24) % 1.6) - 0.3;
+    var swX = sweep * (W + H);
+    var hGrad = ctx.createLinearGradient(swX - minD * 0.35, 0, swX + minD * 0.35, H);
+    hGrad.addColorStop(0, 'rgba(255,255,255,0)');
+    hGrad.addColorStop(0.28, 'rgba(125,211,252,0.16)');
+    hGrad.addColorStop(0.50, 'rgba(240,171,252,0.22)');
+    hGrad.addColorStop(0.72, 'rgba(254,240,138,0.16)');
+    hGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hGrad;
+    ctx.fillRect(0, 0, W, H);
+    for (var y = 0; y < items.length; y++) {
+      var yk = items[y];
+      yk.y += yk.vy * dt;
+      if (yk.y < -0.06) { yk.y = 1.06; yk.x = Math.random(); }
+      var yTw = Math.pow(0.5 + 0.5 * Math.sin(t * yk.sp + yk.ph), 2);
+      if (yk.kind === 'ring') {
+        ctx.save();
+        ctx.globalAlpha = 0.28 + 0.32 * yTw;
+        ctx.strokeStyle = yk.color;
+        ctx.lineWidth = Math.max(1.2, minD * 0.0025);
+        ctx.beginPath(); ctx.arc(yk.x * W, yk.y * H, yk.r * minD * 0.85, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else {
+        pbDraw4Star(ctx, yk.x * W, yk.y * H, yk.r * minD * (0.6 + 0.65 * yTw), yk.color, 0.25 + 0.72 * yTw);
+      }
+    }
+  } else if (style === 'film') {
+    var lk1 = 0.14 + 0.10 * Math.sin(t * 0.55);
+    var lk2 = 0.12 + 0.09 * Math.sin(t * 0.42 + 2.2);
+    var g1 = ctx.createRadialGradient(0, H * 0.15, 0, 0, H * 0.15, minD * 0.75);
+    g1.addColorStop(0, 'rgba(251,146,60,' + lk1.toFixed(3) + ')');
+    g1.addColorStop(0.55, 'rgba(245,158,11,' + (lk1 * 0.35).toFixed(3) + ')');
+    g1.addColorStop(1, 'rgba(245,158,11,0)');
+    ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
+    var g2 = ctx.createRadialGradient(W, H * 0.86, 0, W, H * 0.86, minD * 0.68);
+    g2.addColorStop(0, 'rgba(244,63,94,' + lk2.toFixed(3) + ')');
+    g2.addColorStop(0.55, 'rgba(251,191,36,' + (lk2 * 0.35).toFixed(3) + ')');
+    g2.addColorStop(1, 'rgba(251,191,36,0)');
+    ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+    for (var f = 0; f < items.length; f++) {
+      var fp = items[f];
+      fp.y += fp.vy * dt; fp.x += fp.vx * dt;
+      if (fp.y < -0.05) { fp.y = 1.05; fp.x = Math.random(); }
+      if (fp.kind === 'scratch') {
+        if (Math.sin(t * 4.5 + fp.ph) > 0.75) {
+          ctx.strokeStyle = 'rgba(255,244,214,0.22)';
+          ctx.lineWidth = 1;
+          var sx = fp.x * W;
+          ctx.beginPath(); ctx.moveTo(sx, fp.y * H); ctx.lineTo(sx + 1, fp.y * H + H * 0.14); ctx.stroke();
+        }
+      } else {
+        ctx.globalAlpha = fp.alpha * (0.55 + 0.45 * Math.sin(t * 1.8 + fp.ph));
+        ctx.fillStyle = '#FFF4D6';
+        ctx.beginPath(); ctx.arc(fp.x * W, fp.y * H, fp.r * minD, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (style === 'spotlight') {
+    for (var sl = 0; sl < 2; sl++) {
+      var ox = sl === 0 ? W * 0.12 : W * 0.88;
+      var sweepA = (sl === 0 ? 0.42 : Math.PI - 0.42) + Math.sin(t * (0.45 + sl * 0.12) + sl * 1.8) * 0.22;
+      var len = Math.max(W, H) * 1.15;
+      var spread = 0.24;
+      var sGrad = ctx.createRadialGradient(ox, -H * 0.05, 10, ox, -H * 0.05, len);
+      sGrad.addColorStop(0, 'rgba(255,243,196,0.22)');
+      sGrad.addColorStop(0.55, 'rgba(246,201,120,0.08)');
+      sGrad.addColorStop(1, 'rgba(246,201,120,0)');
+      ctx.fillStyle = sGrad;
+      ctx.beginPath();
+      ctx.moveTo(ox, -H * 0.05);
+      ctx.lineTo(ox + Math.cos(sweepA - spread) * len, Math.sin(sweepA - spread) * len);
+      ctx.lineTo(ox + Math.cos(sweepA + spread) * len, Math.sin(sweepA + spread) * len);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (var sp2 = 0; sp2 < items.length; sp2++) {
+      var gi = items[sp2];
+      if (gi.kind === 'flash') {
+        var fl = Math.sin(t * gi.sp + gi.ph);
+        if (fl > 0.92) {
+          var fi = (fl - 0.92) / 0.08;
+          pbDraw4Star(ctx, gi.x * W, gi.y * H, gi.r * minD * (0.4 + 0.8 * fi), '#FFFFFF', fi * 0.72);
+        }
+      } else {
+        gi.y += gi.vy * dt;
+        if (gi.y < -0.05) { gi.y = 1.05; gi.x = Math.random(); }
+        ctx.globalAlpha = 0.35 + 0.4 * Math.sin(t * gi.sp + gi.ph);
+        ctx.fillStyle = gi.color;
+        ctx.beginPath(); ctx.arc(gi.x * W, gi.y * H, gi.r * minD, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (style === 'receipt-live') {
+    for (var ri = 0; ri < items.length; ri++) {
+      var rp = items[ri];
+      rp.y += rp.vy * dt;
+      if (rp.y > 1.18) rp.y = -0.18;
+      var rx = (rp.x + Math.sin(t * 0.9 + rp.ph) * 0.015) * W;
+      pbDrawMiniReceipt(ctx, rx, rp.y * H, rp.w * minD, rp.rot + Math.sin(t * 0.7 + rp.ph) * 0.06, 0.34);
+    }
+  }
+}
+
+function pbStopAttractHost(id, dropHost) {
+  var h = _pbAttractHosts[id];
+  if (!h) return;
+  if (h.raf) {
+    try { (h.win || window).cancelAnimationFrame(h.raf); } catch (e) { }
+    h.raf = 0;
+  }
+  if (h.canvas) {
+    try { h.canvas.style.display = 'none'; } catch (e) { }
+    // Immediately release GPU canvas backing store (critical for 2-3 GB iPad WebKit VRAM budget)
+    pbReleaseAnimCanvas(h.canvas);
+  }
+  h.lastDraw = 0;
+  if (dropHost) delete _pbAttractHosts[id];
+}
+
+function pbAnyAttractRunning() {
+  for (var k in _pbAttractHosts) {
+    if (_pbAttractHosts[k] && _pbAttractHosts[k].raf) return true;
+  }
+  return false;
+}
+
+function pbEnsureAttractHost(id, container, win, small) {
+  if (!container) return null;
+  var doc = container.ownerDocument || document;
+  var h = _pbAttractHosts[id];
+  if (h && h.container === container && h.canvas && h.canvas.parentNode === container) {
+    return h;
+  }
+  pbStopAttractHost(id, true);
+  var cv = container.querySelector('.pb-anim-canvas');
+  if (!cv) {
+    cv = doc.createElement('canvas');
+    cv.className = 'pb-anim-canvas';
+    cv.setAttribute('aria-hidden', 'true');
+    container.appendChild(cv);
+  }
+  var ctx = null;
+  try { ctx = cv.getContext('2d'); } catch (e) { }
+  h = { id: id, container: container, doc: doc, win: win || window, canvas: cv, ctx: ctx, small: !!small, raf: 0, style: '', items: [], lastT: 0, lastDraw: 0, sig: '', pal: null };
+  _pbAttractHosts[id] = h;
+  return h;
+}
+
+function pbRunAttractHost(id, container, win, small, shouldRun) {
+  var style = pbResolveWelcomeAnim();
+  var tier = pbPerfTier();
+  // On 2-3 GB iPads & Android tablets, skip Auto canvas particles while Live Camera mirror is active so the camera stays 30fps cool
+  var liveCamSave = (tier !== 'full' && welcomeAnimStyle === 'auto' && typeof isLiveCamWelcomeShowing === 'function' && isLiveCamWelcomeShowing());
+  var active = !!(shouldRun && container && style !== 'none' && !liveCamSave && !_pbAnimKilled && !pbReducedMotion() && !document.hidden);
+
+  if (!active) {
+    if (_pbAttractHosts[id]) pbStopAttractHost(id, id === 'guest');
+    if (container) {
+      try {
+        var bOff = container.querySelector('.pb-rc-live-badge');
+        if (bOff) bOff.style.display = 'none';
+      } catch (e) { }
+    }
+    if (!pbAnyAttractRunning() && _pbBokehKeys.length) pbClearBokehSprites();
+    return;
+  }
+
+  var h = pbEnsureAttractHost(id, container, win, small);
+  if (!h) return;
+  if (h.canvas) {
+    h.canvas.style.display = 'block';
+    h.canvas.dataset.anim = style;
+  }
+  // Optional thermal status pill on receipt-live mode
+  try {
+    var badge = container.querySelector('.pb-rc-live-badge');
+    var showBadge = style === 'receipt-live';
+    if (showBadge && !badge) {
+      badge = (container.ownerDocument || document).createElement('div');
+      badge.className = 'pb-rc-live-badge';
+      badge.setAttribute('aria-hidden', 'true');
+      badge.innerHTML = '<i></i><span>THERMAL READY</span>';
+      container.appendChild(badge);
+    }
+    if (badge) badge.style.display = showBadge ? 'inline-flex' : 'none';
+  } catch (e) { }
+
+  var rectW = Math.max(120, container.clientWidth || 320);
+  var rectH = Math.max(120, container.clientHeight || 240);
+  var ultra = tier === 'ultra-lite';
+  var lite = tier !== 'full' || small;
+  // Soft ambient particles look identical stretched from a small canvas and keep GPU RAM under ~0.7 MB on 2-3 GB iPads.
+  var maxSide = ultra ? 380 : (lite ? 520 : 880);
+  var scl = Math.min(1, maxSide / Math.max(rectW, rectH));
+  var cw = Math.max(80, Math.round(rectW * scl));
+  var ch = Math.max(80, Math.round(rectH * scl));
+  h.lite = lite;
+  h.ultra = ultra;
+  var palSig = (typeof welcomePalette === 'string' ? welcomePalette : '') + '|' + (typeof welcomeBtnColor === 'string' ? welcomeBtnColor : '');
+  if (h.canvas.width !== cw || h.canvas.height !== ch) {
+    h.canvas.width = cw;
+    h.canvas.height = ch;
+  }
+  if (h.style !== style || h.sig !== palSig || !h.items.length) {
+    h.style = style;
+    h.sig = palSig;
+    h.pal = pbAnimPalette();
+    h.thinned = false;
+    h.items = pbSeedParticles(style, cw, ch, small);
+  }
+  if (!h.raf) {
+    h.lastT = performance.now();
+    h.lastDraw = 0;
+    var targetWin = h.win || window;
+    var step = function (now) {
+      h.raf = 0;
+      if (targetWin.closed || !h.canvas || !h.canvas.parentNode || h.canvas.style.display === 'none' || document.hidden || _pbAnimKilled) {
+        pbStopAttractHost(id, id === 'guest');
+        return;
+      }
+      now = now || performance.now();
+      // Frame cap: 20 fps on 2-3 GB iPads, 24 fps on tablets, 36 fps on laptops.
+      var targetFps = h.ultra ? 20 : (h.lite ? 24 : 36);
+      var minGap = (1000 / targetFps) - 2;
+      if (h.lastDraw && now - h.lastDraw < minGap) {
+        try { h.raf = targetWin.requestAnimationFrame(step); } catch (e) { h.raf = 0; }
+        return;
+      }
+      h.lastDraw = now;
+      if (id === 'main' && typeof isMainWelcomeActive === 'function' && !isMainWelcomeActive()) {
+        pbStopAttractHost(id, false);
+        return;
+      }
+      if (id === 'pv') {
+        var pvOk = !!(h.container && h.container.offsetParent !== null && (typeof tabSetup === 'undefined' || !tabSetup || !tabSetup.classList.contains('hidden')));
+        if (!pvOk) { pbStopAttractHost(id, false); return; }
+      }
+      if (id === 'guest' && (typeof localGuestOpen !== 'function' || !localGuestOpen())) {
+        pbStopAttractHost(id, true);
+        return;
+      }
+      // Draw-time watchdog (measures real CPU/canvas work, immune to tab switches / 20fps cap)
+      var tDraw0 = performance.now();
+      try { pbRenderAttractFrame(h, now); } catch (e) { }
+      var drawMs = performance.now() - tDraw0;
+      h.slowN = (h.slowN || 0) + (drawMs > 18 ? 1 : 0);
+      h.frameN = (h.frameN || 0) + 1;
+      if (h.frameN >= 36) {
+        if (h.slowN >= 12) {
+          if (!h.thinned) { h.thinned = true; h.items = h.items.slice(0, Math.max(4, Math.floor(h.items.length / 2))); }
+          else { _pbAnimKilled = true; pbStopAttractHost(id, id === 'guest'); return; }
+        }
+        h.slowN = 0; h.frameN = 0;
+      }
+      try { h.raf = targetWin.requestAnimationFrame(step); } catch (e) { h.raf = 0; }
     };
+    try { h.raf = targetWin.requestAnimationFrame(step); } catch (e) { h.raf = 0; }
   }
-
-  var bank = langPack[style] || langPack.lively;
-  var role = voiceHostShotRole(index, totalShots, retake);
-  var vars = { shot: index + 1, total: totalShots, left: Math.max(1, totalShots - index), sec: Math.round(totalSec) };
-  var introProsody = voiceHostProsody(style, 'intro');
-  var smileText = voiceHostPick(lang + ':' + style + ':smile', bank.smile);
-  var plan = {
-    style: style,
-    lang: lang,
-    role: role,
-    intro: null,
-    mid: null,
-    preThree: null,
-    smile: { text: smileText, prosody: voiceHostProsody(style, 'smile') }
-  };
-
-  // When counting every number ("5, 4, 3, 2, 1"), skip pre-3 chatter so numbers stay crisp.
-  if (countMode === 'all') return plan;
-
-  // Time available in ms before "Three!" fires at left = 3000 + VOICE_HOST_LEAD_MS
-  var totalMs = totalSec * 1000;
-  var preThreeWindowMs = totalMs - (3000 + VOICE_HOST_LEAD_MS);
-
-  if (preThreeWindowMs < 700) {
-    // 2s–3.5s: no room before "Three!" (between-shot handoff covers it cleanly!)
-    return plan;
-  }
-
-  // Single-beat tiers (4.0s – 6.5s): pick a line whose estimated speaking duration fits cleanly before "Three!".
-  if (preThreeWindowMs < 3600) {
-    var tiers = preThreeWindowMs >= 2600 ? ['full', 'med', 'quick', 'snap']
-      : (preThreeWindowMs >= 1650 ? ['med', 'quick', 'snap']
-        : (preThreeWindowMs >= 1150 ? ['quick', 'snap'] : ['snap']));
-    var fitWindow = preThreeWindowMs - 70;   // brief breath before "Three!"
-    for (var ti = 0; ti < tiers.length; ti++) {
-      var tierText = voiceHostPickFit(lang + ':' + style + ':' + tiers[ti] + ':' + role, voiceHostBucket(bank, tiers[ti], role), vars, fitWindow, introProsody.rate);
-      if (!tierText) continue;
-      var tierEst = voiceHostEstimateMs(tierText, introProsody.rate);
-      var spare = fitWindow - tierEst;
-      var tierDelay = spare > 360 ? Math.min(tiers[ti] === 'full' ? 550 : 420, Math.round((spare - 150) * 0.55)) : 0;
-      plan.intro = { text: tierText, prosody: introProsody, delayMs: Math.max(0, tierDelay) };
-      return plan;
-    }
-    return plan;
-  }
-
-  // >= 7.0s (3850ms+ before "Three!"): Two-beat host dialogue!
-  // Beat 1 at t=0: complete standalone sentence (NEVER ends in "in"/"sa", so it never doubles up with Beat 2).
-  // Beat 2 right before "Three!": crisp "Get ready to smile in" flowing directly into 3, 2, 1!
-  var isExt = totalSec >= 10;
-  var introGroup = isExt ? 'extIntro' : 'longIntro';
-  var bridgeText = voiceHostPick(lang + ':' + style + ':preThree', bank.preThree);
-  var bridgeEst = voiceHostEstimateMs(bridgeText, introProsody.rate);
-  // Leave Beat 1 as much time as possible while letting Beat 2 finish ~100ms before "Three!"
-  var bridgeLead = Math.max(1250, Math.min(1850, bridgeEst + 120));
-  var preThreeAtMs = 3000 + VOICE_HOST_LEAD_MS + bridgeLead;
-  var beat1AvailMs = totalMs - preThreeAtMs - 140;
-
-  // Beat 1 must ONLY come from standalone sentence groups (extIntro / longIntro / snap) so it never ends with "in" before preThree.
-  var beat1Groups = isExt ? ['extIntro', 'longIntro', 'snap'] : ['longIntro', 'snap'];
-  var b1Text = '';
-  for (var bi = 0; bi < beat1Groups.length && !b1Text; bi++) {
-    b1Text = voiceHostPickFit(lang + ':' + style + ':' + beat1Groups[bi] + ':' + role, voiceHostBucket(bank, beat1Groups[bi], role), vars, beat1AvailMs, introProsody.rate);
-  }
-  if (b1Text && totalMs - preThreeAtMs >= 1650) {
-    plan.intro = { text: b1Text, prosody: introProsody, delayMs: 0 };
-    plan.preThree = { text: bridgeText, prosody: introProsody, atLeftMs: preThreeAtMs };
-  } else {
-    // Fallback to a single-beat full/med line if standalone Beat 1 + Beat 2 couldn't both fit cleanly
-    var singleGroups = ['full', 'med', 'quick', 'snap'];
-    for (var si = 0; si < singleGroups.length && !plan.intro; si++) {
-      var stxt = voiceHostPickFit(lang + ':' + style + ':' + singleGroups[si] + ':' + role, voiceHostBucket(bank, singleGroups[si], role), vars, preThreeWindowMs - 70, introProsody.rate);
-      if (stxt) plan.intro = { text: stxt, prosody: introProsody, delayMs: 0 };
-    }
-  }
-
-  // Very long timers (>= 15s): add a friendly mid-countdown nudge well between Beat 1 and Beat 2
-  if (totalSec >= 15 && plan.preThree && bank.midNudge && bank.midNudge.length) {
-    var midAtLeft = Math.min(9500, Math.max(preThreeAtMs + 3200, Math.round(totalMs * 0.45)));
-    if (totalMs - midAtLeft >= 4500 && midAtLeft - preThreeAtMs >= 3000) {
-      plan.mid = {
-        text: voiceHostPick(lang + ':' + style + ':midNudge', bank.midNudge),
-        prosody: introProsody,
-        atLeftMs: midAtLeft
-      };
-    }
-  }
-  return plan;
 }
 
-// Plans the optional spoken reaction / next-shot handoff during the pause between shots.
-function voiceHostPlanBetween(opts) {
-  opts = opts || {};
-  var style = voiceHostCleanStyle(opts.style);
-  if (style === 'classic') return null;
-  var lang = opts.lang === 'fil' ? 'fil' : 'en';
-  var bank = (VOICE_HOST_LINES[lang] || VOICE_HOST_LINES.en)[style] || VOICE_HOST_LINES.en.lively;
-  var index = Math.max(0, Number(opts.index) || 0);
-  var totalShots = Math.max(1, Number(opts.totalShots) || 1);
-  if (index >= totalShots - 1) return null;
-  var nextIsLast = (index + 1) === (totalShots - 1);
-  var tapMode = !!opts.tapMode;
-  var pauseMs = Math.max(0, Number(opts.pauseMs) || 0);
-  var nextTimerSec = Math.max(1, Number(opts.nextTimerSec) || 5);
-  var countMode = opts.countMode === 'all' ? 'all' : '3';
-  var prosody = voiceHostProsody(style, 'react');
-
-  if (tapMode) {
-    var tapKey = nextIsLast ? 'tapLast' : 'tapNext';
-    return { text: voiceHostPick(lang + ':' + style + ':' + tapKey, bank[tapKey]), prosody: prosody };
+// ---- Floating Sample Photo Strip (Main Welcome, Setup Preview, 2nd Monitor Guest Screen) ----
+function pbPlaceSampleFloat(container, opts) {
+  if (!container) return;
+  var doc = container.ownerDocument || document;
+  var wrap = container.querySelector('.pb-sample-float');
+  var show = !!(opts && opts.show && welcomeSampleFloatUrl && !pbReducedMotion());
+  if (!show) {
+    if (wrap) wrap.style.display = 'none';
+    return;
   }
-
-  // If the next shot's timer is too short for a pre-3 intro (< 4s) or counts every number,
-  // deliver the upbeat handoff right here during the pause!
-  var nextHasNoIntro = countMode === 'all' || nextTimerSec < 4;
-  if (nextHasNoIntro) {
-    if (pauseMs >= 2500) {
-      var hKey = nextIsLast ? 'handoffLast' : 'handoffNext';
-      return { text: voiceHostPick(lang + ':' + style + ':' + hKey, bank[hKey]), prosody: prosody };
-    }
-    if (pauseMs >= 1500) {
-      var sKey = nextIsLast ? 'handoffShortLast' : 'handoffShortNext';
-      return { text: voiceHostPick(lang + ':' + style + ':' + sKey, bank[sKey]), prosody: prosody };
-    }
-    return null;
+  if (!wrap) {
+    wrap = doc.createElement('div');
+    wrap.className = 'pb-sample-float';
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.innerHTML = '<div class="pb-sample-float-in"><img alt=""><i class="pb-sample-sheen"></i></div>';
+    container.appendChild(wrap);
   }
-
-  // Next shot has its own pre-3 dialogue: keep between-shot reaction short and punchy
-  if (pauseMs >= 1600) {
-    return { text: voiceHostPick(lang + ':' + style + ':react', bank.react), prosody: prosody };
+  var img = wrap.querySelector('img');
+  if (img && img.getAttribute('src') !== welcomeSampleFloatUrl) img.src = welcomeSampleFloatUrl;
+  wrap.classList.toggle('is-corner', !!opts.corner);
+  wrap.classList.toggle('is-land', !!opts.land);
+  if (opts.corner) {
+    wrap.style.left = '';
+    wrap.style.top = '';
+    wrap.style.width = '';
+    wrap.style.height = '';
+  } else if (opts.rect) {
+    wrap.style.left = (opts.rect.x * 100).toFixed(3) + '%';
+    wrap.style.top = (opts.rect.y * 100).toFixed(3) + '%';
+    wrap.style.width = (opts.rect.w * 100).toFixed(3) + '%';
+    wrap.style.height = (opts.rect.h * 100).toFixed(3) + '%';
   }
-  return null;
+  wrap.style.display = 'block';
 }
 
-// Plans the enthusiastic wrap-up line once all shots in the session are captured.
-function voiceHostPlanDone(opts) {
-  opts = opts || {};
-  var style = voiceHostCleanStyle(opts.style);
-  if (style === 'classic') return null;
-  var lang = opts.lang === 'fil' ? 'fil' : 'en';
-  var bank = (VOICE_HOST_LINES[lang] || VOICE_HOST_LINES.en)[style] || VOICE_HOST_LINES.en.lively;
-  var totalShots = Math.max(1, Number(opts.totalShots) || 1);
-  var key = opts.skippedReview ? 'doneFast' : (totalShots === 1 ? 'doneSoloReview' : 'doneReview');
-  return {
-    text: voiceHostPick(lang + ':' + style + ':' + key, bank[key]),
-    prosody: voiceHostProsody(style, 'done')
-  };
+function pbCanFloatCardSample() {
+  return !!(welcomeFloatSample && typeof attractMode !== 'undefined' && attractMode === 'card' && typeof welcomeSampleOn !== 'undefined' && welcomeSampleOn && !pbReducedMotion());
 }
 
-// Builds a live Setup preview sequence for "Hear the voice", cycling Shot 1 -> Another one -> Last shot.
-function voiceHostPreviewSeq(opts) {
-  opts = opts || {};
-  var lang = opts.lang === 'fil' ? 'fil' : 'en';
-  var style = voiceHostCleanStyle(opts.style);
-  var countMode = opts.countMode === 'all' ? 'all' : '3';
-  var totalShots = Math.max(1, Number(opts.totalShots) || 4);
-  var nums = VOICE_HOST_NUMS[lang] || VOICE_HOST_NUMS.en;
-
-  if (style === 'classic') {
-    var cl = (VOICE_HOST_LINES[lang] || VOICE_HOST_LINES.en).classic;
-    return [
-      { atMs: 0, text: cl.ready[0], prosody: { rate: 1, pitch: 1 } },
-      { atMs: 1400, text: nums[3], prosody: { rate: 1, pitch: 1 } },
-      { atMs: 2400, text: nums[2], prosody: { rate: 1, pitch: 1 } },
-      { atMs: 3400, text: nums[1], prosody: { rate: 1, pitch: 1 } },
-      { atMs: 4400, text: cl.smile[0], prosody: { rate: 1, pitch: 1 } }
-    ];
+// Compact JPEG thumbnail for floating sample strip (~25-40 KB instead of ~1 MB full PNG)
+function pbEncodeSampleFloatUrl(srcCanvas) {
+  if (!srcCanvas || !srcCanvas.width || !srcCanvas.height) return '';
+  try {
+    var maxDim = pbPerfTier() === 'full' ? 420 : 320;
+    var scl = Math.min(1, maxDim / Math.max(srcCanvas.width, srcCanvas.height));
+    var w = Math.max(40, Math.round(srcCanvas.width * scl));
+    var h = Math.max(40, Math.round(srcCanvas.height * scl));
+    var tmp = document.createElement('canvas');
+    tmp.width = w; tmp.height = h;
+    var g = tmp.getContext('2d');
+    if (g) {
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, w, h);
+      g.drawImage(srcCanvas, 0, 0, w, h);
+    }
+    var url = tmp.toDataURL('image/jpeg', 0.84);
+    pbReleaseAnimCanvas(tmp);
+    return url;
+  } catch (e) {
+    try { return srcCanvas.toDataURL('image/jpeg', 0.8); } catch (e2) { return ''; }
   }
+}
 
-  // Cycle preview between first shot, middle shot ("Another one!"), and final shot when multi-shot
-  var sampleIdx = 0;
-  if (totalShots > 1) {
-    var cycle = totalShots >= 3 ? [0, 1, totalShots - 1] : [0, totalShots - 1];
-    var pickAt = typeof opts.previewIndex === 'number' ? opts.previewIndex : (_vhPreviewSeqIdx++);
-    sampleIdx = cycle[Math.abs(pickAt) % cycle.length];
+function syncBoothAttractAnimations() {
+  try {
+    var mainWel = document.getElementById('welcomeOverlay');
+    var mainActive = !!(mainWel && mainWel.classList.contains('on') && typeof isMainWelcomeActive === 'function' && isMainWelcomeActive());
+    pbRunAttractHost('main', mainWel, window, false, mainActive);
+
+    var pvFrame = document.getElementById('welcomePvFrame');
+    var pvCard = document.getElementById('welcomePvCard');
+    var pvVisible = !!(pvFrame && (!pvCard || !pvCard.classList.contains('pv-collapsed')) && pvFrame.offsetParent !== null && (typeof tabSetup === 'undefined' || !tabSetup || !tabSetup.classList.contains('hidden')) && (typeof welcomeOn === 'undefined' || welcomeOn));
+    pbRunAttractHost('pv', pvFrame, window, true, pvVisible);
+
+    // Floating sample strip sync
+    var isDragging = typeof wpvDrag !== 'undefined' && !!wpvDrag;
+    var cardFloat = pbCanFloatCardSample() && !!welcomeSampleRect && !!welcomeSampleFloatUrl;
+    var cornerFloat = !!(welcomeCornerSample && typeof attractMode !== 'undefined' && attractMode !== 'card' && !!welcomeSampleFloatUrl);
+    var isLand = !!(typeof welcomeGeo !== 'undefined' && welcomeGeo && welcomeGeo.land);
+    pbPlaceSampleFloat(mainWel, {
+      show: mainActive && (cardFloat || cornerFloat),
+      corner: cornerFloat,
+      rect: cardFloat ? welcomeSampleRect : null,
+      land: isLand
+    });
+    pbPlaceSampleFloat(pvFrame, {
+      show: pvVisible && !isDragging && (cardFloat || cornerFloat),
+      corner: cornerFloat,
+      rect: cardFloat ? welcomeSampleRect : null,
+      land: isLand
+    });
+
+    // 2nd Monitor Guest Screen sync (drop host cleanly on close so closed windows are never retained in memory)
+    if (typeof localGuestOpen === 'function' && localGuestOpen() && typeof G !== 'undefined' && G && G.d) {
+      var gFrame = G.d.getElementById('frame');
+      var gWel = !!(G.d.body && (G.d.body.classList.contains('wel-full') || G.d.body.classList.contains('wel')));
+      pbRunAttractHost('guest', gFrame, guestWin, false, gWel);
+      var gRect = (G._welCache && G._welCache.sampleRect) ? G._welCache.sampleRect : welcomeSampleRect;
+      var gLand = (G._welCache && typeof G._welCache.land === 'boolean') ? G._welCache.land : isLand;
+      pbPlaceSampleFloat(gFrame, {
+        show: gWel && (cardFloat || cornerFloat),
+        corner: cornerFloat,
+        rect: cardFloat ? gRect : null,
+        land: gLand
+      });
+    } else {
+      pbStopAttractHost('guest', true);
+      clearTimeout(_pbGuestPrintBeatTimer);
+      _pbGuestPrintBeatTimer = null;
+    }
+  } catch (e) { }
+}
+
+// ---- Animated "Look Up ▲▲" Camera Cue ----
+function pbShowLookUpCue() {
+  if (!lookUpCueOn) return;
+  try {
+    var el = document.getElementById('pbLookUpCue');
+    if (el) {
+      el.classList.remove('on');
+      void el.offsetWidth;
+      el.classList.add('on');
+    }
+    if (typeof guestCall === 'function') guestCall('lookup', true);
+  } catch (e) { }
+}
+
+function pbHideLookUpCue() {
+  try {
+    var el = document.getElementById('pbLookUpCue');
+    if (el) el.classList.remove('on');
+    if (typeof guestCall === 'function') guestCall('lookup', false);
+  } catch (e) { }
+}
+
+// ---- Celebratory Confetti Burst (deduplicated rAF + immediate VRAM release on finish) ----
+function pbStopConfettiCanvas(cv) {
+  if (!cv) return;
+  if (cv._pbConfRaf) {
+    try { (cv._pbConfWin || window).cancelAnimationFrame(cv._pbConfRaf); } catch (e) { }
+    cv._pbConfRaf = 0;
   }
-  var baseSec = sampleIdx === 0 ? (Number(opts.firstTimerSec) || 5) : (Number(opts.timerSec) || 5);
-  var previewSec = countMode === 'all' ? 5 : Math.max(4, Math.min(7, baseSec));
-  var plan = voiceHostPlanShot({
-    index: sampleIdx,
-    totalShots: totalShots,
-    totalSec: previewSec,
-    retake: false,
-    lang: lang,
-    style: style,
-    countMode: '3'
+  cv._pbConfWin = null;
+  try { cv.style.display = 'none'; } catch (e) { }
+  pbReleaseAnimCanvas(cv);
+}
+
+function pbStopAllConfetti() {
+  while (_pbConfettiCanvases.length) {
+    pbStopConfettiCanvas(_pbConfettiCanvases.pop());
+  }
+}
+
+function pbBurstConfetti(container, win) {
+  if (!container || pbReducedMotion()) return;
+  try {
+    var doc = container.ownerDocument || document;
+    var cv = container.querySelector('.pb-confetti-cv');
+    if (!cv) {
+      cv = doc.createElement('canvas');
+      cv.className = 'pb-confetti-cv';
+      cv.setAttribute('aria-hidden', 'true');
+      container.appendChild(cv);
+    }
+    pbStopConfettiCanvas(cv);
+    var tier = pbPerfTier();
+    var maxC = tier === 'ultra-lite' ? 360 : (tier === 'lite' ? 480 : 640);
+    var cs = Math.min(1, maxC / Math.max(container.clientWidth || 640, container.clientHeight || 480));
+    var W = Math.max(200, Math.round((container.clientWidth || 640) * cs));
+    var H = Math.max(200, Math.round((container.clientHeight || 480) * cs));
+    cv.width = W; cv.height = H;
+    cv.style.display = 'block';
+    var ctx = cv.getContext('2d');
+    if (!ctx) { pbReleaseAnimCanvas(cv); return; }
+    var pal = pbAnimPalette().colors.concat(['#FF6B8B', '#FBBF24', '#60A5FA', '#34D399', '#FFFFFF']);
+    var parts = [];
+    var burstN = tier === 'ultra-lite' ? 16 : (tier === 'lite' ? 22 : 38);
+    for (var i = 0; i < burstN; i++) {
+      var left = i % 2 === 0;
+      var ang = left ? (-0.25 - Math.random() * 0.9) : (Math.PI + 0.25 + Math.random() * 0.9);
+      var spd = (0.45 + Math.random() * 0.65) * Math.min(W, H);
+      parts.push({
+        x: left ? W * 0.08 : W * 0.92,
+        y: H * 0.22 + Math.random() * H * 0.16,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - Math.min(W, H) * 0.18,
+        w: 6 + Math.random() * 6,
+        h: 4 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 9,
+        flip: Math.random() * Math.PI * 2,
+        color: pal[i % pal.length]
+      });
+    }
+    var t0 = performance.now(), lastT = t0;
+    var targetWin = win || window;
+    cv._pbConfWin = targetWin;
+    if (_pbConfettiCanvases.indexOf(cv) === -1) _pbConfettiCanvases.push(cv);
+    var loop = function (now) {
+      cv._pbConfRaf = 0;
+      if (targetWin.closed || !cv.parentNode) { pbStopConfettiCanvas(cv); return; }
+      now = now || performance.now();
+      var el = (now - t0) / 1000;
+      if (el > 1.45) {
+        pbStopConfettiCanvas(cv);
+        return;
+      }
+      var dt = Math.min(0.05, Math.max(0.008, (now - lastT) / 1000));
+      lastT = now;
+      ctx.clearRect(0, 0, W, H);
+      var fade = el > 0.95 ? Math.max(0, 1 - (el - 0.95) / 0.5) : 1;
+      for (var k = 0; k < parts.length; k++) {
+        var p = parts[k];
+        p.vy += Math.min(W, H) * 1.15 * dt;
+        p.vx *= 0.985;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vrot * dt;
+        p.flip += 7 * dt;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.scale(Math.max(0.2, Math.abs(Math.cos(p.flip))), 1);
+        ctx.globalAlpha = fade * 0.92;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      try { cv._pbConfRaf = targetWin.requestAnimationFrame(loop); } catch (e) { pbStopConfettiCanvas(cv); }
+    };
+    try { cv._pbConfRaf = targetWin.requestAnimationFrame(loop); } catch (e) { pbStopConfettiCanvas(cv); }
+  } catch (e) { }
+}
+
+// ---- Result Photo Reveal (Receipt Thermal Printer Feed-Out + Normal Photobooth Transitions) ----
+function pbClearResultAnimations() {
+  while (_pbRevealTimers.length) {
+    try { clearTimeout(_pbRevealTimers.pop()); } catch (e) { }
+  }
+  pbStopAllConfetti();
+  try {
+    var sf = document.getElementById('stageFrame');
+    if (sf) sf.classList.remove('pb-anim-receipt-feed', 'pb-anim-studio-slide', 'pb-anim-polaroid', 'pb-anim-flash-confetti', 'pb-receipt-done');
+    var slot = document.getElementById('pbReceiptSlot');
+    if (slot) slot.classList.remove('on', 'retract');
+    var sheen = document.getElementById('pbPrintSheen');
+    if (sheen) sheen.classList.remove('on', 'is-develop', 'is-flash');
+    var qov = document.getElementById('qrPopOv');
+    if (qov) qov.classList.remove('pb-anim-receipt-feed', 'pb-anim-studio-slide', 'pb-anim-polaroid', 'pb-anim-flash-confetti', 'pb-receipt-done');
+    var qSlot = document.getElementById('pbQrReceiptSlot');
+    if (qSlot) qSlot.classList.remove('on', 'retract');
+    if (typeof localGuestOpen === 'function' && localGuestOpen() && typeof G !== 'undefined' && G && G.d) {
+      var gf = G.d.getElementById('frame');
+      if (gf) gf.classList.remove('pb-anim-receipt-feed', 'pb-anim-studio-slide', 'pb-anim-polaroid', 'pb-anim-flash-confetti', 'pb-receipt-done');
+      var gSlot = G.d.getElementById('gReceiptSlot');
+      if (gSlot) gSlot.classList.remove('on', 'retract');
+      var gSheen = G.d.getElementById('gPrintSheen');
+      if (gSheen) gSheen.classList.remove('on', 'is-develop', 'is-flash');
+    }
+  } catch (e) { }
+}
+
+function pbApplyRevealToTarget(frameEl, slotEl, sheenEl, style, win, withSound) {
+  if (!frameEl || style === 'none' || pbReducedMotion()) return;
+  var cls = 'pb-anim-' + style;
+  frameEl.classList.remove('pb-anim-receipt-feed', 'pb-anim-studio-slide', 'pb-anim-polaroid', 'pb-anim-flash-confetti', 'pb-receipt-done');
+  if (slotEl) slotEl.classList.remove('on', 'retract');
+  if (sheenEl) sheenEl.classList.remove('on', 'is-develop', 'is-flash');
+  void frameEl.offsetWidth;
+  frameEl.classList.add(cls);
+  if (style === 'receipt-feed') {
+    if (slotEl) slotEl.classList.add('on');
+    if (withSound && typeof fxReceiptFeed === 'function') {
+      try { fxReceiptFeed(); } catch (e) { }
+    }
+    _pbRevealTimers.push(setTimeout(function () {
+      if (slotEl) slotEl.classList.add('retract');
+      frameEl.classList.add('pb-receipt-done');
+    }, 1680));
+    _pbRevealTimers.push(setTimeout(function () {
+      if (slotEl) slotEl.classList.remove('on', 'retract');
+      frameEl.classList.remove(cls, 'pb-receipt-done');
+    }, 2250));
+  } else if (style === 'studio-slide') {
+    if (sheenEl) {
+      sheenEl.classList.add('on');
+      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('on'); }, 1350));
+    }
+    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1350));
+  } else if (style === 'polaroid') {
+    if (sheenEl) {
+      sheenEl.classList.add('is-develop');
+      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-develop'); }, 1150));
+    }
+    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1150));
+  } else if (style === 'flash-confetti') {
+    if (sheenEl) {
+      sheenEl.classList.add('is-flash');
+      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-flash'); }, 550));
+    }
+    pbBurstConfetti(frameEl, win || window);
+    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1450));
+  }
+}
+
+function pbPlayResultReveal(opts) {
+  var style = (opts && opts.style) ? pbValidResultAnim(opts.style) : pbResolveResultAnim();
+  if (style === 'none' || pbReducedMotion()) return;
+  pbClearResultAnimations();
+  var sf = document.getElementById('stageFrame');
+  var slot = document.getElementById('pbReceiptSlot');
+  var sheen = document.getElementById('pbPrintSheen');
+  pbApplyRevealToTarget(sf, slot, sheen, style, window, !(opts && opts.silent));
+
+  var qov = document.getElementById('qrPopOv');
+  var qSlot = document.getElementById('pbQrReceiptSlot');
+  if (qov && !qov.hidden) {
+    pbApplyRevealToTarget(qov, qSlot, null, style, window, false);
+  }
+  if (typeof guestCall === 'function') guestCall('reveal', style);
+}
+
+// Live preview test button inside Setup -> Result & QR screen
+function pbPreviewResultReveal() {
+  var frame = document.getElementById('afterPvFrame');
+  if (!frame) return;
+  var style = pbResolveResultAnim();
+  if (style === 'none') {
+    if (typeof showToast === 'function') showToast('Result animation is set to Off — pick a style above to preview.', 2600);
+    return;
+  }
+  var slot = frame.querySelector('.pb-receipt-slot');
+  if (!slot) {
+    slot = document.createElement('div');
+    slot.className = 'pb-receipt-slot is-preview';
+    slot.setAttribute('aria-hidden', 'true');
+    slot.innerHTML = '<div class="pb-rs-lip"><i></i><span>THERMAL FEED</span></div>';
+    frame.appendChild(slot);
+  }
+  var sheen = frame.querySelector('.pb-print-sheen');
+  if (!sheen) {
+    sheen = document.createElement('div');
+    sheen.className = 'pb-print-sheen';
+    sheen.setAttribute('aria-hidden', 'true');
+    frame.appendChild(sheen);
+  }
+  pbApplyRevealToTarget(frame, slot, sheen, style, window, true);
+}
+
+// ---- Stylized "Printing · Thank You!" Beat ----
+function pbShowPrintBeat(isRc, customSub) {
+  if (!printThankYouOn || pbReducedMotion()) return;
+  try {
+    var beat = document.getElementById('pbPrintBeat');
+    if (beat) {
+      beat.classList.toggle('is-receipt', !!isRc);
+      var tEl = beat.querySelector('.pb-pb-title');
+      var sEl = beat.querySelector('.pb-pb-sub');
+      if (tEl) tEl.textContent = 'Thank you!';
+      if (sEl) sEl.textContent = customSub || (isRc ? 'Printing your receipt…' : 'Printing your photo…');
+      var accent = (typeof welcomeBtnColor === 'string' && welcomeBtnColor) ? welcomeBtnColor : '#C93D27';
+      beat.style.setProperty('--pb-beat-accent', accent);
+      beat.hidden = false;
+      beat.classList.remove('on');
+      void beat.offsetWidth;
+      beat.classList.add('on');
+      clearTimeout(_pbPrintBeatTimer);
+      _pbPrintBeatTimer = setTimeout(pbHidePrintBeat, 2900);
+    }
+    if (typeof guestCall === 'function') guestCall('printbeat', !!isRc, customSub || '');
+  } catch (e) { }
+}
+
+function pbHidePrintBeat() {
+  clearTimeout(_pbPrintBeatTimer);
+  _pbPrintBeatTimer = null;
+  try {
+    var beat = document.getElementById('pbPrintBeat');
+    if (beat) {
+      beat.classList.remove('on');
+      setTimeout(function () { if (beat && !beat.classList.contains('on')) beat.hidden = true; }, 260);
+    }
+    if (typeof guestCall === 'function') guestCall('printbeatEnd');
+  } catch (e) { }
+}
+
+// ---- Setup UI Wiring for Animation Presets ----
+function setWelcomeAnimStyleUI(val) {
+  _pbAnimKilled = false;   // explicit operator selection resets any earlier watchdog stop
+  welcomeAnimStyle = pbValidWelcomeAnim(val);
+  var chips = document.getElementById('welcomeAnimChips');
+  if (chips) {
+    [].forEach.call(chips.querySelectorAll('.chip'), function (c) {
+      c.classList.toggle('active', c.dataset.anim === welcomeAnimStyle);
+    });
+  }
+  var hint = document.getElementById('welcomeAnimHint');
+  if (hint) {
+    var names = {
+      'bokeh': 'Golden Bokeh', 'confetti': 'Balloons & Confetti', 'aurora': 'Liquid Aurora',
+      'coquette': 'Coquette Bows', 'y2k': 'Y2K Chrome Holo', 'film': '35mm Film Leaks',
+      'spotlight': 'Red Carpet Glam', 'receipt-live': 'Receipt Ticker', 'none': 'Off'
+    };
+    var resolved = pbResolveWelcomeAnim();
+    var labels = {
+      'auto': 'Auto (currently: ' + (names[resolved] || resolved) + ') — matches your active theme or Receipt Photobooth mode automatically.',
+      'bokeh': 'Warm drifting gold & theme bokeh light orbs — ideal for weddings, galas, and year-end parties.',
+      'confetti': 'Floating glossy party balloons and tumbling metallic confetti ribbons.',
+      'aurora': 'Slow-breathing iridescent aurora waves with twinkling 4-point diamond stars.',
+      'coquette': 'Delicate drifting satin bows, soft hearts, and shimmering pearls.',
+      'y2k': 'Diagonal holographic rainbow foil sweep with popping chrome starbursts.',
+      'film': 'Warm 35mm analog light-leak washes with drifting vintage film dust motes.',
+      'spotlight': 'Sweeping luxury red-carpet spotlights with champagne stardust and soft flash glints.',
+      'receipt-live': 'Floating mini receipt strips and a pulsing green THERMAL READY status badge.',
+      'none': 'Static welcome screen with no ambient motion.'
+    };
+    hint.textContent = labels[welcomeAnimStyle] || labels.auto;
+  }
+  syncBoothAttractAnimations();
+}
+
+function setWelcomeFloatSampleUI(on) {
+  welcomeFloatSample = !!on;
+  var cb = document.getElementById('welcomeFloatSampleToggle');
+  if (cb) cb.checked = welcomeFloatSample;
+}
+
+function setWelcomeCornerSampleUI(on) {
+  welcomeCornerSample = !!on;
+  var cb = document.getElementById('welcomeCornerSampleToggle');
+  if (cb) cb.checked = welcomeCornerSample;
+}
+
+function setLookUpCueUI(on) {
+  lookUpCueOn = !!on;
+  var cb = document.getElementById('lookUpCueToggle');
+  if (cb) cb.checked = lookUpCueOn;
+}
+
+function setResultAnimStyleUI(val) {
+  resultAnimStyle = pbValidResultAnim(val);
+  var chips = document.getElementById('resultAnimChips');
+  if (chips) {
+    [].forEach.call(chips.querySelectorAll('.chip'), function (c) {
+      c.classList.toggle('active', c.dataset.resAnim === resultAnimStyle);
+    });
+  }
+  var hint = document.getElementById('resultAnimHint');
+  if (hint) {
+    var rNames = {
+      'receipt-feed': 'Thermal Printer Feed', 'studio-slide': 'Studio Glossy Slide',
+      'polaroid': 'Polaroid Develop', 'flash-confetti': 'Flash Pop & Confetti', 'none': 'Off'
+    };
+    var rResolved = pbResolveResultAnim();
+    var labels = {
+      'auto': 'Auto (currently: ' + (rNames[rResolved] || rResolved) + ') — plays a realistic Thermal Printer Feed for Receipt Photobooth layouts and a glossy Studio Slide for normal photo layouts.',
+      'receipt-feed': 'Feeds the finished print smoothly out of a realistic dark thermal printer slot with stepper motion and serrated tear-off edge.',
+      'studio-slide': 'Finished photo glides smoothly into view with a diagonal glossy sheen sweep.',
+      'polaroid': 'Drops in with a gentle tilt and develops from bright white into vivid full color.',
+      'flash-confetti': 'Crisp spring pop-in accompanied by a brief celebratory confetti shower.',
+      'none': 'Displays the final result immediately without reveal motion.'
+    };
+    hint.textContent = labels[resultAnimStyle] || labels.auto;
+  }
+}
+
+function setPrintThankYouUI(on) {
+  printThankYouOn = !!on;
+  var cb = document.getElementById('printThankYouToggle');
+  if (cb) cb.checked = printThankYouOn;
+}
+
+function initBoothAnimationsUI() {
+  var wChips = document.getElementById('welcomeAnimChips');
+  if (wChips) {
+    wChips.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-anim]'); if (!b) return;
+      setWelcomeAnimStyleUI(b.dataset.anim);
+      if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+    });
+  }
+  var floatCb = document.getElementById('welcomeFloatSampleToggle');
+  if (floatCb) {
+    floatCb.addEventListener('change', function () {
+      setWelcomeFloatSampleUI(floatCb.checked);
+      if (typeof scheduleWelcomeRender === 'function') scheduleWelcomeRender();
+      if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+    });
+  }
+  var cornerCb = document.getElementById('welcomeCornerSampleToggle');
+  if (cornerCb) {
+    cornerCb.addEventListener('change', function () {
+      setWelcomeCornerSampleUI(cornerCb.checked);
+      if (typeof scheduleWelcomeRender === 'function') scheduleWelcomeRender();
+      if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+    });
+  }
+  var lookCb = document.getElementById('lookUpCueToggle');
+  if (lookCb) {
+    lookCb.addEventListener('change', function () {
+      setLookUpCueUI(lookCb.checked);
+      if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+    });
+  }
+  var rChips = document.getElementById('resultAnimChips');
+  if (rChips) {
+    rChips.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-res-anim]'); if (!b) return;
+      setResultAnimStyleUI(b.dataset.resAnim);
+      if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+    });
+  }
+  var pvBtn = document.getElementById('resultAnimPreviewBtn');
+  if (pvBtn) {
+    pvBtn.addEventListener('click', function () { pbPreviewResultReveal(); });
+  }
+  var tyCb = document.getElementById('printThankYouToggle');
+  if (tyCb) {
+    tyCb.addEventListener('change', function () {
+      setPrintThankYouUI(tyCb.checked);
+      if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+    });
+  }
+  var beatEl = document.getElementById('pbPrintBeat');
+  if (beatEl) {
+    beatEl.addEventListener('click', function (e) { e.stopPropagation(); pbHidePrintBeat(); });
+  }
+  document.addEventListener('visibilitychange', function () { syncBoothAttractAnimations(); });
+  var _pbResizeT = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(_pbResizeT);
+    _pbResizeT = setTimeout(syncBoothAttractAnimations, 250);
   });
-
-  var seq = [];
-  var t = 0;
-  if (plan.intro) {
-    seq.push({ atMs: 0, text: plan.intro.text, prosody: plan.intro.prosody });
-    t = Math.max(950, Math.min(2500, voiceHostEstimateMs(plan.intro.text, plan.intro.prosody.rate) + 140));
-  }
-  if (plan.preThree) {
-    seq.push({ atMs: t, text: plan.preThree.text, prosody: plan.preThree.prosody });
-    t += Math.max(1300, Math.min(1900, voiceHostEstimateMs(plan.preThree.text, plan.preThree.prosody.rate) + 120));
-  }
-  seq.push({ atMs: t, text: nums[3], prosody: voiceHostProsody(style, 'num', 3) });
-  seq.push({ atMs: t + 1000, text: nums[2], prosody: voiceHostProsody(style, 'num', 2) });
-  seq.push({ atMs: t + 2000, text: nums[1], prosody: voiceHostProsody(style, 'num', 1) });
-  seq.push({ atMs: t + 3000, text: plan.smile.text, prosody: plan.smile.prosody });
-  return seq;
+  setWelcomeAnimStyleUI(welcomeAnimStyle);
+  setWelcomeFloatSampleUI(welcomeFloatSample);
+  setWelcomeCornerSampleUI(welcomeCornerSample);
+  setLookUpCueUI(lookUpCueOn);
+  setResultAnimStyleUI(resultAnimStyle);
+  setPrintThankYouUI(printThankYouOn);
 }
       function fxBeep(n) { const k = n === 1 ? 'b1' : 'b2'; if (fxOnTablet(k)) return; if (playOwn(fx.sTick)) return; fxPlay(k); }
       function fxTick(n) { if (voiceActive()) return; fxBeep(n); }       // the voice says the numbers instead of the beeps
       function fxPose() { if (fxOnTablet('pose')) return; fxPlay('pose'); }
       function fxShutter() { if (fxOnTablet('shut')) return; if (playOwn(fx.sShut)) return; fxPlay('shut'); }
       function fxStartChime() { if (fxOnTablet('chime')) return; fxPlay('chime'); }
+      function fxReceiptFeed() { if (fxOnTablet('receipt')) return; fxPlay('receipt'); }
+      try { initBoothAnimationsUI(); } catch (e) { }
 
-      // ---- Voice countdown: virtual host (dslrBooth-style lively dialogue + classic countdown) ----
-      // The device's own voice (speechSynthesis / native TTS / tablet guest screen): works offline
-      // with the voices installed on the device. No voice on the device = the beeps are used.
+      // ---- Voice countdown: "Get ready ... Three, Two, One ... Smile!" ----
+      // The device's own voice (speechSynthesis): no sound files, works offline with the
+      // voices installed on the device. No voice on the device = the beeps are used.
       const VOICE_WORDS = {
-        en: { ready: 'Get ready!', next: 'Next one!', smile: 'Smile!', n: VOICE_HOST_NUMS.en },
-        fil: { ready: 'Humanda!', next: 'Susunod!', smile: 'Ngiti!', n: VOICE_HOST_NUMS.fil }
+        en: {
+          ready: 'Get ready!', next: 'Next one!', smile: 'Smile!',
+          n: ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen']
+        },
+        fil: {
+          ready: 'Humanda!', next: 'Susunod!', smile: 'Ngiti!',
+          n: ['', 'Isa', 'Dalawa', 'Tatlo', 'Apat', 'Lima', 'Anim', 'Pito', 'Walo', 'Siyam', 'Sampu', 'Labing-isa', 'Labindalawa', 'Labintatlo', 'Labing-apat', 'Labinlima']
+        }
       };
-      const VOICE_LEAD = VOICE_HOST_LEAD_MS;   // ms: speech starts a little early so the word lands on the number
-      let _voiceTestTimers = [];
-      function voiceTestClear() { while (_voiceTestTimers.length) clearTimeout(_voiceTestTimers.pop()); }
+      const VOICE_LEAD = 150;   // ms: speech starts a little early so the word lands on the number
       function voiceSynth() {
         try { return window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null; } catch (e) { return null; }
       }
@@ -99060,38 +100290,29 @@ function voiceHostPreviewSeq(opts) {
       }
       // Tagalog needs a Filipino voice on the device; without one the English words are used.
       function voiceLang() { return fx.vLang === 'fil' && voicesFor('fil').length ? 'fil' : 'en'; }
-      function voiceStyle() { return voiceHostCleanStyle(fx.vStyle); }
       function voicePick() {
-        const lang = voiceLang(), list = voicesFor(lang);
+        const list = voicesFor(voiceLang());
         if (!list.length) return null;
-        return voiceHostPickBest(list, fx.vName, lang, voiceStyle());
+        return list.find(function (v) { return v.name === fx.vName; }) || list.find(function (v) { return v.localService; }) || list[0];
       }
       function voiceActive() { return !!(fx.sound && fx.vOn && voiceEngine() && voicePick()); }
       function voiceStop() {
-        voiceTestClear();
         try { if (typeof tabletVoiceStop === 'function') tabletVoiceStop(); } catch (e) { }
         const V = voiceNative();
         if (V) { try { V.stop(); } catch (e) { } return; }
         const ss = voiceSynth(); try { if (ss && (ss.speaking || ss.pending)) ss.cancel(); } catch (e) { }
       }
-      function voiceSay(text, prosody) {
-        if (!voiceActive() || !text) return false;
+      function voiceSay(text) {
+        if (!voiceActive()) return false;
         const V = voiceNative(), v = voicePick(), vol = fx.vol === 1 ? 1 : fx.vol === 0.35 ? 0.5 : 0.85;
-        const rate = prosody && Number(prosody.rate) > 0 ? Math.max(0.8, Math.min(1.25, Number(prosody.rate))) : 1;
-        const pitch = prosody && Number(prosody.pitch) > 0 ? Math.max(0.8, Math.min(1.35, Number(prosody.pitch))) : 1;
-        if (voiceViaTablet()) return tabletVoiceSend(text, voiceLang(), v && v.name, vol, { rate: rate, pitch: pitch });      // the tablet speaks; nothing comes out of the laptop
-        if (V) {
-          try {
-            if (typeof V.speakStyled === 'function') return !!V.speakStyled(text, v.name, vol, rate, pitch);
-            return !!V.speak(text, v.name, vol);
-          } catch (e) { return false; }
-        }      // the app cuts off anything still being said
+        if (voiceViaTablet()) return tabletVoiceSend(text, voiceLang(), v && v.name, vol);      // the tablet speaks; nothing comes out of the laptop
+        if (V) { try { return !!V.speak(text, v.name, vol); } catch (e) { return false; } }      // the app cuts off anything still being said
         const ss = voiceSynth();
         try {
           if (ss.speaking || ss.pending) ss.cancel();     // never let a late word pile up behind the next one
           if (ss.paused) ss.resume();
           const u = new SpeechSynthesisUtterance(text);
-          u.voice = v; u.lang = v.lang; u.rate = rate; u.pitch = pitch;
+          u.voice = v; u.lang = v.lang; u.rate = 1; u.pitch = 1;
           u.volume = vol;
           ss.speak(u);
           return true;
@@ -99102,58 +100323,16 @@ function voiceHostPreviewSeq(opts) {
       function voiceNumber(n) {
         if (!voiceActive()) return false;
         if (fx.vCount !== 'all' && n > 3) return true;
-        voiceSay(voiceWords().n[n] || String(n), voiceHostProsody(voiceStyle(), 'num', n));
+        voiceSay(voiceWords().n[n] || String(n));
         return true;
       }
-      // Builds the timed dialogue plan for this shot (intro, optional mid/pre-3 bridge, and smile cue).
-      // runCountdown() fires the timed cues so they never collide with 3, 2, 1 and stop instantly on cancel.
-      function voiceReady(index, retake, totalSec, totalShots) {
-        if (!voiceActive()) return null;
-        return voiceHostPlanShot({
-          index: index,
-          totalShots: totalShots || shotsNeeded(),
-          totalSec: totalSec,
-          retake: !!retake,
-          lang: voiceLang(),
-          style: voiceStyle(),
-          countMode: fx.vCount
-        });
+      // "Get ready!" as a countdown starts; only when the time before "Three" leaves room for it.
+      function voiceReady(index, retake, totalSec) {
+        if (fx.vCount === 'all' || totalSec < 5) return;
+        const w = voiceWords();
+        voiceSay(index > 0 && !retake ? w.next : w.ready);
       }
-      function voiceSmile(plan) {
-        if (!voiceActive()) return false;
-        if (plan && plan.smile && plan.smile.text) return voiceSay(plan.smile.text, plan.smile.prosody);
-        return voiceSay(voiceWords().smile, voiceHostProsody(voiceStyle(), 'smile'));
-      }
-      function voiceBetween(index, totalShots, nextTimerSec, pauseMs, tapMode) {
-        if (!voiceActive()) return false;
-        const cue = voiceHostPlanBetween({
-          index: index,
-          totalShots: totalShots,
-          nextTimerSec: nextTimerSec,
-          pauseMs: pauseMs,
-          tapMode: !!tapMode,
-          lang: voiceLang(),
-          style: voiceStyle(),
-          countMode: fx.vCount
-        });
-        return cue ? voiceSay(cue.text, cue.prosody) : false;
-      }
-      function voiceDone(totalShots, skippedReview) {
-        if (!voiceActive()) return false;
-        const cue = voiceHostPlanDone({
-          totalShots: totalShots,
-          skippedReview: !!skippedReview,
-          lang: voiceLang(),
-          style: voiceStyle()
-        });
-        return cue ? voiceSay(cue.text, cue.prosody) : false;
-      }
-      function voiceSampleGreet() {
-        voiceTestClear();
-        const cue = voiceHostSampleGreet(voiceLang(), voiceStyle());
-        if (cue && cue.text) voiceSay(cue.text, cue.prosody);
-        else voiceSay(voiceWords().ready, voiceHostProsody(voiceStyle(), 'intro'));
-      }
+      function voiceSmile() { return voiceSay(voiceWords().smile); }
       // Some browsers only speak after a tap: a silent word on the first tap opens it.
       function voicePrime() {
         if (voiceNative()) return;
@@ -99322,10 +100501,10 @@ function voiceHostPreviewSeq(opts) {
         document.getElementById('fxVoiceBox').style.display = fx.sound ? '' : 'none';
         document.getElementById('fxVoice').checked = fx.vOn;
         document.getElementById('fxVoiceRow').style.display = fx.vOn ? '' : 'none';
-        setSelectValue('fxVStyle', voiceStyle()); setSelectValue('fxVLang', fx.vLang); setSelectValue('fxVCount', fx.vCount);
+        setSelectValue('fxVLang', fx.vLang); setSelectValue('fxVCount', fx.vCount);
         try { pillSyncAll(); } catch (e) { }
         (function () {
-          const sel = document.getElementById('fxVName'), lang = voiceLang(), list = voicesFor(lang), hint = document.getElementById('fxVHint'), st = voiceStyle();
+          const sel = document.getElementById('fxVName'), lang = voiceLang(), list = voicesFor(lang), hint = document.getElementById('fxVHint');
           sel.innerHTML = '';
           const auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Automatic'; sel.appendChild(auto);
           list.forEach(function (v) { const o = document.createElement('option'); o.value = v.name; o.textContent = voiceLabel(v); sel.appendChild(o); });
@@ -99333,22 +100512,13 @@ function voiceHostPreviewSeq(opts) {
           sel.disabled = !list.length;
           // The tablet's speech engine takes a moment to start: look again for a few seconds before saying there is no voice.
           if (voiceNative() && !list.length && (refreshFxUI.tries = (refreshFxUI.tries || 0) + 1) < 12) setTimeout(refreshFxUI, 1500);
-          const styleHint = st === 'classic'
-            ? (fx.vCount === 'all' ? 'Says every number. The “Get ready” is skipped.'
-              : 'Says “Get ready”, the last three numbers, then “Smile!” just before the photo. Uses the Volume above.')
-            : fx.vCount === 'all'
-              ? (st === 'hype'
-                ? 'Says every number with upbeat Party hype reactions between shots. Pick “Last 3 numbers” for full host dialogue before 3, 2, 1.'
-                : 'Says every number with lively reactions between shots. Pick “Last 3 numbers” for full host dialogue before 3, 2, 1.')
-              : (st === 'hype'
-                ? 'Party hype talks guests through every shot with fun pose ideas (“Silly face!”, “Grand finale!”), adapted to your shot count and timer.'
-                : 'Lively host talks guests through every shot (“Another one! Get ready to smile in 3, 2, 1…”) and adapts automatically to your shot count and timer.');
           hint.textContent = !voiceEngine() ? 'This device can’t speak, so the booth uses the beeps.'
             : !list.length && voiceNative() ? 'No voice found on this tablet yet, so the booth uses the beeps. Open the tablet’s Settings → System → Languages → Text-to-speech output, then download the English voice data (Tagalog too, if you want it).'
               : !list.length ? 'No voice found on this device yet, so the booth uses the beeps. Install an English voice in the device’s speech settings.'
                 : voiceViaTablet() && fx.vLang === 'fil' && lang !== 'fil' ? 'The tablet has no Tagalog voice, so English is used. Add one in the tablet’s Settings → System → Languages → Text-to-speech output.'
                   : fx.vLang === 'fil' && lang !== 'fil' ? 'This device has no Tagalog voice, so English is used. Add one in the device’s speech settings.'
-                    : (voiceViaTablet() ? 'The tablet says the countdown (the laptop stays quiet). ' : '') + styleHint;
+                    : (voiceViaTablet() ? 'The tablet says the countdown (the laptop stays quiet). ' : '') + (fx.vCount === 'all' ? 'Says every number. The “Get ready” is skipped.'
+                      : 'Says “Get ready”, the last three numbers, then “Smile!” just before the photo. Uses the Volume above.');
         })();
         document.getElementById('sndShutName').textContent = fx.sShut ? fx.sShut.name : 'Built-in camera shutter';
         document.getElementById('sndTickName').textContent = fx.sTick ? fx.sTick.name : 'Built-in beeps';
@@ -99376,25 +100546,14 @@ function voiceHostPreviewSeq(opts) {
       document.getElementById('fxVol').addEventListener('change', function () { fx.vol = Number(this.value) || 0.7; fxChanged(); unlockAudio(); setTimeout(fxShutter, 60); });
       function voiceTest() {
         unlockAudio();
-        voiceTestClear();
         if (!voiceActive()) { showToast('No voice on this device yet, so the booth uses the beeps.', 4000); return; }
-        const seq = voiceHostPreviewSeq({
-          totalShots: shotsNeeded(),
-          firstTimerSec: firstTimerSec,
-          timerSec: timerSec,
-          lang: voiceLang(),
-          style: voiceStyle(),
-          countMode: fx.vCount
-        });
-        seq.forEach(function (s) {
-          _voiceTestTimers.push(setTimeout(function () { voiceSay(s.text, s.prosody); }, 60 + s.atMs));
-        });
+        const w = voiceWords(), seq = [[0, w.ready], [1400, w.n[3]], [2400, w.n[2]], [3400, w.n[1]], [4400, w.smile]];
+        seq.forEach(function (s) { setTimeout(function () { voiceSay(s[1]); }, 60 + s[0]); });
       }
-      document.getElementById('fxVoice').addEventListener('change', function () { fx.vOn = this.checked; fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(voiceSampleGreet, 80); } else { voiceStop(); } });
-      document.getElementById('fxVStyle').addEventListener('change', function () { fx.vStyle = voiceHostCleanStyle(this.value); fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(voiceSampleGreet, 80); } });
-      document.getElementById('fxVLang').addEventListener('change', function () { fx.vLang = this.value === 'fil' ? 'fil' : 'en'; fx.vName = ''; fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(voiceSampleGreet, 80); } });
+      document.getElementById('fxVoice').addEventListener('change', function () { fx.vOn = this.checked; fxChanged(); if (fx.vOn) { unlockAudio(); setTimeout(function () { voiceSay(voiceWords().ready); }, 80); } });
+      document.getElementById('fxVLang').addEventListener('change', function () { fx.vLang = this.value === 'fil' ? 'fil' : 'en'; fx.vName = ''; fxChanged(); });
       document.getElementById('fxVCount').addEventListener('change', function () { fx.vCount = this.value === 'all' ? 'all' : '3'; fxChanged(); });
-      document.getElementById('fxVName').addEventListener('change', function () { fx.vName = this.value; fxChanged(); unlockAudio(); setTimeout(voiceSampleGreet, 80); });
+      document.getElementById('fxVName').addEventListener('change', function () { fx.vName = this.value; fxChanged(); unlockAudio(); setTimeout(function () { voiceSay(voiceWords().ready); }, 80); });
       document.getElementById('fxVTest').addEventListener('click', voiceTest);
       document.getElementById('fxHands').addEventListener('change', function () { fx.hands = this.value; fxChanged(); });
       document.getElementById('fxSens').addEventListener('change', function () { fx.sens = this.value; fxChanged(); });
@@ -100191,6 +101350,12 @@ function voiceHostPreviewSeq(opts) {
           welcomeStepStyle: welcomeStepStyle || 'numbers',
           welcomeDecoStyle: welcomeDecoStyle || 'none',
           welcomePalette: welcomePalette || 'charm-pink',
+          welcomeAnimStyle: typeof welcomeAnimStyle === 'string' ? welcomeAnimStyle : 'auto',
+          welcomeFloatSample: typeof welcomeFloatSample === 'boolean' ? welcomeFloatSample : true,
+          welcomeCornerSample: typeof welcomeCornerSample === 'boolean' ? welcomeCornerSample : false,
+          lookUpCueOn: typeof lookUpCueOn === 'boolean' ? lookUpCueOn : true,
+          resultAnimStyle: typeof resultAnimStyle === 'string' ? resultAnimStyle : 'auto',
+          printThankYouOn: typeof printThankYouOn === 'boolean' ? printThankYouOn : true,
           welcomeCustomOn: welcomeCustomOn,
           welcomeGreeting: welcomeGreeting,
           welcomeTitle: welcomeTitle,
@@ -100528,6 +101693,30 @@ function voiceHostPreviewSeq(opts) {
           if (typeof s.welcomePalette === 'string') {
             if (typeof setWelcomePaletteUI === 'function') setWelcomePaletteUI(s.welcomePalette);
             else welcomePalette = s.welcomePalette;
+          }
+          if (typeof s.welcomeAnimStyle === 'string') {
+            if (typeof setWelcomeAnimStyleUI === 'function') setWelcomeAnimStyleUI(s.welcomeAnimStyle);
+            else welcomeAnimStyle = s.welcomeAnimStyle;
+          }
+          if (typeof s.welcomeFloatSample === 'boolean') {
+            if (typeof setWelcomeFloatSampleUI === 'function') setWelcomeFloatSampleUI(s.welcomeFloatSample);
+            else welcomeFloatSample = s.welcomeFloatSample;
+          }
+          if (typeof s.welcomeCornerSample === 'boolean') {
+            if (typeof setWelcomeCornerSampleUI === 'function') setWelcomeCornerSampleUI(s.welcomeCornerSample);
+            else welcomeCornerSample = s.welcomeCornerSample;
+          }
+          if (typeof s.lookUpCueOn === 'boolean') {
+            if (typeof setLookUpCueUI === 'function') setLookUpCueUI(s.lookUpCueOn);
+            else lookUpCueOn = s.lookUpCueOn;
+          }
+          if (typeof s.resultAnimStyle === 'string') {
+            if (typeof setResultAnimStyleUI === 'function') setResultAnimStyleUI(s.resultAnimStyle);
+            else resultAnimStyle = s.resultAnimStyle;
+          }
+          if (typeof s.printThankYouOn === 'boolean') {
+            if (typeof setPrintThankYouUI === 'function') setPrintThankYouUI(s.printThankYouOn);
+            else printThankYouOn = s.printThankYouOn;
           }
           if (typeof s.welcomeCustomOn === 'boolean') {
             welcomeCustomOn = s.welcomeCustomOn;
@@ -112566,6 +113755,11 @@ function voiceHostPreviewSeq(opts) {
         var inStep7 = typeof curStep !== 'undefined' && curStep === 7;
         document.body.classList.toggle('setup-welcome-pv', inStep7 && p === 'welcome' && (typeof welcomeOn === 'undefined' || welcomeOn !== false));
         document.body.classList.toggle('setup-after-pv', inStep7 && p === 'share');
+        try {
+          if (inStep7 && p === 'welcome' && typeof setWelcomeAnimStyleUI === 'function') setWelcomeAnimStyleUI(welcomeAnimStyle);
+          else if (inStep7 && p === 'share' && typeof setResultAnimStyleUI === 'function') setResultAnimStyleUI(resultAnimStyle);
+          if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations();
+        } catch (e) { }
       }
       document.getElementById('d7NextBtn').addEventListener('click', function () {
         d7Pane = this.dataset.pane;

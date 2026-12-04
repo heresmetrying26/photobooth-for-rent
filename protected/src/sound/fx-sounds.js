@@ -83,7 +83,45 @@ function fxShutterRender() {
   return out;
 }
 
-// kind: 'b1' (the last countdown beep), 'b2' (the other beeps), 'pose', 'chime' (start without touching), 'shut' (the shutter).
+// Thermal receipt printer feed: soft rhythmic stepper-motor micro-pulses followed by a crisp paper tear-off zip.
+function fxReceiptRender() {
+  var sr = FX_SR, dur = 1.28, out = new Float32Array(Math.round(dur * sr)), rnd = fxNoise(20261204);
+  var bpMech = fxBiquad('bp', 1750, 2.2, sr), bpPaper = fxBiquad('bp', 3400, 1.4, sr), hpTear = fxBiquad('hp', 2600, 0.9, sr);
+  var i, t, n, ph1 = 0, ph2 = 0, peak = 0;
+  var feedEnd = 1.06;
+  for (i = 0; i < out.length; i++) {
+    t = i / sr;
+    var s = 0;
+    if (t < feedEnd) {
+      // 14 subtle stepper bursts with tiny pauses between thermal head lines
+      var stepPhase = (t / feedEnd) * 14;
+      var frac = stepPhase - Math.floor(stepPhase);
+      var gate = frac < 0.72 ? Math.sin((frac / 0.72) * Math.PI) : 0.08;
+      var env = Math.min(1, t / 0.05) * Math.min(1, (feedEnd - t) / 0.06);
+      ph1 += 2 * Math.PI * (310 + 18 * Math.sin(t * 28)) / sr;
+      ph2 += 2 * Math.PI * 620 / sr;
+      n = rnd();
+      var mech = bpMech(n) * 0.55 + bpPaper(n) * 0.25 + (Math.sin(ph1) * 0.14 + Math.sin(ph2) * 0.06);
+      s += mech * (0.28 + 0.72 * gate) * env;
+    }
+    if (t >= 1.10 && t < 1.24) {
+      // Crisp paper tear-off zip across the serrated cutter
+      var tt = (t - 1.10) / 0.14;
+      var tearEnv = Math.sin(tt * Math.PI) * (0.5 + 0.5 * (1 - tt));
+      s += hpTear(rnd()) * tearEnv * 0.65;
+    }
+    out[i] = s;
+    if (Math.abs(s) > peak) peak = Math.abs(s);
+  }
+  var gain = peak > 0 ? 0.42 / peak : 1, fade = Math.round(0.02 * sr);
+  for (i = 0; i < out.length; i++) {
+    out[i] *= gain;
+    if (i > out.length - fade) out[i] *= (out.length - i) / fade;
+  }
+  return out;
+}
+
+// kind: 'b1' (the last countdown beep), 'b2' (the other beeps), 'pose', 'chime' (start without touching), 'receipt' (thermal feed), 'shut' (the shutter).
 // The samples already hold their own level: play them at the booth's volume setting (fx.vol).
 function fxSoundRender(kind) {
   var sr = FX_SR, out;
@@ -91,6 +129,7 @@ function fxSoundRender(kind) {
   else if (kind === 'b2') { out = new Float32Array(Math.round(0.14 * sr)); fxTone(out, 740, 0.10, 'sine', 0.9, 0); }
   else if (kind === 'pose') { out = new Float32Array(Math.round(0.27 * sr)); fxTone(out, 1175, 0.09, 'triangle', 0.7, 0); fxTone(out, 1568, 0.14, 'triangle', 0.6, 0.08); }
   else if (kind === 'chime') { out = new Float32Array(Math.round(0.30 * sr)); fxTone(out, 880, 0.10, 'sine', 0.7, 0); fxTone(out, 1320, 0.16, 'sine', 0.6, 0.09); }
+  else if (kind === 'receipt') out = fxReceiptRender();
   else out = fxShutterRender();
   return out;
 }

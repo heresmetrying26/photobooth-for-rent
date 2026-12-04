@@ -7,7 +7,15 @@ const publicImgDir = path.resolve('public/keychain-guide/img');
 fs.mkdirSync(docsImgDir, { recursive: true });
 fs.mkdirSync(publicImgDir, { recursive: true });
 
+// The standard acrylic photo-strip keychain has a 7.5 x 2.5 cm window (3 x 1 in), so each strip prints at
+// 2.5 x 7.5 cm. These numbers match the booth (KEY_W_MM / KEY_H_MM / gap 2 mm / margin 4 mm in booth.src.html).
+
 // 1. Mockup: Step 3 Layout Selection
+// 21 mini strips = how many 2.5 x 7.5 cm keychains fit on an A4 page (7 across x 3 down)
+const miniStrips = Array.from({ length: 21 }, (_, i) => {
+  const c = i % 7, r = Math.floor(i / 7);
+  return `<rect x="${(33.3 + c * 12.4).toFixed(1)}" y="${30.5 + r * 31}" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>`;
+}).join('\n    ');
 const svg1 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 280" width="100%" height="100%" style="background:#FAF7F2;border-radius:12px;font-family:'Manrope',system-ui,sans-serif;">
   <!-- Card Background -->
   <rect x="0" y="0" width="540" height="280" rx="12" fill="#FAF7F2" stroke="#E4DCCF" stroke-width="1"/>
@@ -44,8 +52,8 @@ const svg1 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 280" widt
     <rect x="55" y="88" width="40" height="28" rx="2" fill="#E6F4EF" stroke="#1B7358" stroke-width="1"/>
     <text x="75" y="106" fill="#1B7358" font-size="8" font-weight="800" text-anchor="middle">CUTOUT</text>
     <text x="75" y="152" fill="#1C1A1E" font-size="12" font-weight="700" text-anchor="middle">My Frame</text>
-    <rect x="18" y="160" width="114" height="16" rx="4" fill="#E6F4EF"/>
-    <text x="75" y="172" fill="#1B7358" font-size="8.5" font-weight="800" text-anchor="middle">fits 2.5×7.5 keychain ✓</text>
+    <rect x="8" y="160" width="134" height="16" rx="4" fill="#E6F4EF"/>
+    <text x="75" y="172" fill="#1B7358" font-size="8.5" font-weight="800" text-anchor="middle">fits 2.5×7.5 cm keychain ✓</text>
   </g>
 
   <!-- Card 3: Frame Collage (SELECTED / ACTIVE) -->
@@ -57,10 +65,8 @@ const svg1 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 280" widt
     
     <!-- Mini Imposition Sheet -->
     <rect x="25" y="18" width="100" height="114" rx="4" fill="#FAF7F2" stroke="#D5CBBF" stroke-width="1"/>
-    <!-- 3 Mini strips side by side -->
-    <rect x="31" y="24" width="26" height="98" rx="2" fill="#FFFFFF" stroke="#C93D27" stroke-width="1"/>
-    <rect x="62" y="24" width="26" height="98" rx="2" fill="#FFFFFF" stroke="#C93D27" stroke-width="1"/>
-    <rect x="93" y="24" width="26" height="98" rx="2" fill="#FFFFFF" stroke="#C93D27" stroke-width="1"/>
+    <!-- Many small 1:3 keychain strips (7 across x 3 down) -->
+    ${miniStrips}
     
     <text x="75" y="150" fill="#C93D27" font-size="12" font-weight="800" text-anchor="middle">Frame Collage</text>
     <text x="75" y="168" fill="#6B666C" font-size="9.5" font-weight="600" text-anchor="middle">Multi-Keychain Sheet</text>
@@ -79,7 +85,7 @@ const svg2 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 320" widt
     <g transform="translate(0, 44)">
       <rect width="180" height="54" rx="8" fill="#FFFFFF" stroke="#C93D27" stroke-width="2"/>
       <rect x="10" y="8" width="16" height="38" rx="2" fill="#FDFBF7" stroke="#D4AF37" stroke-width="1"/>
-      <text x="34" y="26" fill="#1C1A1E" font-size="11" font-weight="800">Keychain 2.5×7.5</text>
+      <text x="34" y="26" fill="#1C1A1E" font-size="11" font-weight="800">Keychain 2.5×7.5 cm</text>
       <text x="34" y="40" fill="#1B7358" font-size="9.5" font-weight="700">✓ On Sheet (×3)</text>
       <circle cx="162" cy="27" r="9" fill="#1B7358"/>
       <text x="162" y="31" fill="#FFFFFF" font-size="10" font-weight="800" text-anchor="middle">✓</text>
@@ -100,7 +106,7 @@ const svg2 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 320" widt
         <text x="14" y="23" fill="#1C1A1E" font-size="12" font-weight="700">A4 Paper (210 × 297 mm)</text>
         <path d="M 215 15 L 222 23 L 229 15" fill="none" stroke="#6B666C" stroke-width="2"/>
       </g>
-      <text x="254" y="44" fill="#6B666C" font-size="11">← Pick A4, Letter, or 8R for 2.5×7.5"</text>
+      <text x="254" y="44" fill="#6B666C" font-size="11">← Pick the paper you will print on</text>
     </g>
 
     <!-- Patterns Row -->
@@ -146,70 +152,63 @@ const svg2 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 320" widt
   </g>
 </svg>`;
 
-// 3. Mockup: Live Sheet Imposition Preview
+// 3. Mockup: real-size print layout on A4 (2.5 x 7.5 cm keychains)
+// Drawn at 1.1 px per mm, so the A4 sheet is 231 x 327 px and each keychain is 27.5 x 82.5 px, in the same
+// proportions as the real print. 7 across x 3 down = 21 fit; one frames sheet holds up to 10 strips.
+const kcPx = 1.1, kcW = 25 * kcPx, kcH = 75 * kcPx, kcGap = 2 * kcPx;
+const kcCols = 7, kcRows = 3, kcShown = 10;
+const kcOx = (210 * kcPx - (kcCols * kcW + (kcCols - 1) * kcGap)) / 2;
+const kcOy = (297 * kcPx - (kcRows * kcH + (kcRows - 1) * kcGap)) / 2;
+const kcPos = i => [(kcOx + (i % kcCols) * (kcW + kcGap)).toFixed(1), (kcOy + Math.floor(i / kcCols) * (kcH + kcGap)).toFixed(1)];
+const kcStripBody = `<rect width="${kcW}" height="${kcH}" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>`;
+const kcStrips = Array.from({ length: kcShown }, (_, i) => {
+  const [x, y] = kcPos(i);
+  return `<g transform="translate(${x}, ${y})">
+        ${kcStripBody}
+      </g>`;
+}).join('\n      ');
+const kcEmpty = Array.from({ length: kcCols * kcRows - kcShown }, (_, j) => {
+  const [x, y] = kcPos(kcShown + j);
+  return `<rect x="${x}" y="${y}" width="${kcW}" height="${kcH}" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>`;
+}).join('\n      ');
 const svg3 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 360" width="100%" height="100%" style="background:#FAF7F2;border-radius:12px;font-family:'Manrope',system-ui,sans-serif;">
   <rect x="0" y="0" width="540" height="360" rx="12" fill="#FAF7F2" stroke="#E4DCCF" stroke-width="1"/>
-  
-  <!-- Sheet Container (Represents A4 Paper) -->
-  <g transform="translate(45, 16)">
-    <!-- A4 Paper Sheet -->
-    <rect width="450" height="328" rx="8" fill="#FFFFFF" stroke="#D5CBBF" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.06))"/>
-    
-    <!-- Paper Banner -->
-    <text x="225" y="22" fill="#6B666C" font-size="10" font-weight="800" text-anchor="middle" letter-spacing="1">A4 SHEET (210 × 297 MM) · 100% ACTUAL PRINT SCALE</text>
-    <line x1="20" y1="30" x2="430" y2="30" stroke="#F0E8DD" stroke-width="1"/>
 
-    <!-- 3 Upright Strips (Each 2.5 x 7.5 in equivalent) -->
-    <!-- Strip 1 -->
-    <g transform="translate(36, 42)">
-      <!-- Cut Line -->
-      <rect width="116" height="266" rx="4" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="4,3" stroke-width="1.5"/>
-      <text x="58" y="22" fill="#C93D27" font-size="8.5" font-weight="800" text-anchor="middle">LUCAS &amp; EMMA</text>
-      <text x="58" y="32" fill="#6B666C" font-size="6.5" font-weight="700" text-anchor="middle">2.5×7.5 IN KEYCHAIN</text>
-      <!-- Photos -->
-      <rect x="12" y="38" width="92" height="64" rx="2" fill="#8CB89F"/>
-      <text x="58" y="74" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #1</text>
-      <rect x="12" y="108" width="92" height="64" rx="2" fill="#B88C9F"/>
-      <text x="58" y="144" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #2</text>
-      <rect x="12" y="178" width="92" height="64" rx="2" fill="#8C9FB8"/>
-      <text x="58" y="214" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #3</text>
-      <text x="58" y="254" fill="#1C1A1E" font-size="7" font-weight="600" text-anchor="middle">2026 · THANK YOU</text>
-    </g>
-
-    <!-- Strip 2 -->
-    <g transform="translate(167, 42)">
-      <rect width="116" height="266" rx="4" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="4,3" stroke-width="1.5"/>
-      <text x="58" y="22" fill="#C93D27" font-size="8.5" font-weight="800" text-anchor="middle">LUCAS &amp; EMMA</text>
-      <text x="58" y="32" fill="#6B666C" font-size="6.5" font-weight="700" text-anchor="middle">2.5×7.5 IN KEYCHAIN</text>
-      <rect x="12" y="38" width="92" height="64" rx="2" fill="#8CB89F"/>
-      <text x="58" y="74" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #1</text>
-      <rect x="12" y="108" width="92" height="64" rx="2" fill="#B88C9F"/>
-      <text x="58" y="144" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #2</text>
-      <rect x="12" y="178" width="92" height="64" rx="2" fill="#8C9FB8"/>
-      <text x="58" y="214" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #3</text>
-      <text x="58" y="254" fill="#1C1A1E" font-size="7" font-weight="600" text-anchor="middle">2026 · THANK YOU</text>
-    </g>
-
-    <!-- Strip 3 -->
-    <g transform="translate(298, 42)">
-      <rect width="116" height="266" rx="4" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="4,3" stroke-width="1.5"/>
-      <text x="58" y="22" fill="#C93D27" font-size="8.5" font-weight="800" text-anchor="middle">LUCAS &amp; EMMA</text>
-      <text x="58" y="32" fill="#6B666C" font-size="6.5" font-weight="700" text-anchor="middle">2.5×7.5 IN KEYCHAIN</text>
-      <rect x="12" y="38" width="92" height="64" rx="2" fill="#8CB89F"/>
-      <text x="58" y="74" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #1</text>
-      <rect x="12" y="108" width="92" height="64" rx="2" fill="#B88C9F"/>
-      <text x="58" y="144" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #2</text>
-      <rect x="12" y="178" width="92" height="64" rx="2" fill="#8C9FB8"/>
-      <text x="58" y="214" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #3</text>
-      <text x="58" y="254" fill="#1C1A1E" font-size="7" font-weight="600" text-anchor="middle">2026 · THANK YOU</text>
-    </g>
-
-    <!-- Dimension Label -->
-    <g transform="translate(36, 314)">
-      <text x="0" y="0" fill="#C93D27" font-size="8" font-weight="800">↔ Width: 2.5 in (63.5 mm)</text>
-      <text x="280" y="0" fill="#C93D27" font-size="8" font-weight="800">↕ Height: 7.5 in (190.5 mm)</text>
+  <!-- A4 sheet, to scale -->
+  <g transform="translate(24, 16)">
+    <rect width="231" height="326.7" rx="3" fill="#FFFFFF" stroke="#D5CBBF" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.06))"/>
+    <g>
+      ${kcStrips}
+      ${kcEmpty}
     </g>
   </g>
+
+  <!-- One keychain, enlarged, with its real size -->
+  <g transform="translate(310, 54) scale(2.1818)">
+    ${kcStripBody}
+  </g>
+  <!-- Width arrow -->
+  <line x1="310" y1="44" x2="370" y2="44" stroke="#C93D27" stroke-width="1.5"/>
+  <line x1="310" y1="39" x2="310" y2="49" stroke="#C93D27" stroke-width="1.5"/>
+  <line x1="370" y1="39" x2="370" y2="49" stroke="#C93D27" stroke-width="1.5"/>
+  <text x="340" y="34" fill="#C93D27" font-size="10" font-weight="800" text-anchor="middle">2.5 cm (1 in)</text>
+  <!-- Height arrow -->
+  <line x1="384" y1="54" x2="384" y2="234" stroke="#C93D27" stroke-width="1.5"/>
+  <line x1="379" y1="54" x2="389" y2="54" stroke="#C93D27" stroke-width="1.5"/>
+  <line x1="379" y1="234" x2="389" y2="234" stroke="#C93D27" stroke-width="1.5"/>
+  <text x="394" y="148" fill="#C93D27" font-size="10" font-weight="800">7.5 cm (3 in)</text>
+
+  <!-- Notes -->
+  <text x="300" y="268" fill="#1C1A1E" font-size="11" font-weight="800">A4 sheet · 210 × 297 mm</text>
+  <text x="300" y="286" fill="#6B666C" font-size="10.5" font-weight="600">Fits 7 across × 3 down = 21 per page</text>
+  <text x="300" y="302" fill="#6B666C" font-size="10.5" font-weight="600">10 strips on this sheet (the most it holds)</text>
+  <text x="300" y="318" fill="#6B666C" font-size="10.5" font-weight="600">Dashed lines = cut guides</text>
+  <text x="300" y="334" fill="#C93D27" font-size="10.5" font-weight="800">Print at 100% (Actual Size)</text>
 </svg>`;
 
 // 4. Mockup: Print Settings Modal with Keychain Toggle
@@ -244,7 +243,7 @@ const svg4 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 340" widt
     <!-- Keychain Toggle Row (CRITICAL) -->
     <g transform="translate(24, 126)">
       <rect width="412" height="42" rx="8" fill="#FDF5F3" stroke="#F2D9D2" stroke-width="1.5"/>
-      <text x="14" y="26" fill="#1C1A1E" font-size="12" font-weight="800">Keychain strips at real size (2.5×7.5 in)</text>
+      <text x="14" y="26" fill="#1C1A1E" font-size="12" font-weight="800">Keychain strips at real size (2.5×7.5 cm)</text>
       
       <!-- Toggle Switch ON -->
       <g transform="translate(360, 11)">
@@ -256,7 +255,7 @@ const svg4 = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 340" widt
     <!-- Dynamic Hint Callout -->
     <g transform="translate(24, 178)">
       <rect width="412" height="40" rx="6" fill="#FAF7F2" stroke="#E4DCCF" stroke-width="1"/>
-      <text x="14" y="24" fill="#C93D27" font-size="11" font-weight="700">3 keychains at 2.5×7.5 in, 3 per A4 page. Print at 100%.</text>
+      <text x="14" y="24" fill="#C93D27" font-size="11" font-weight="700">10 keychains at 2.5×7.5 cm, 21 per A4 page (1 page). Print at 100%.</text>
     </g>
 
     <!-- Borderless Switch OFF -->

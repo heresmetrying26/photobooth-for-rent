@@ -440,6 +440,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-04', title: 'Website: The Keychain Printing Guide now uses the real 2.5 × 7.5 cm keychain size', for: ['website'],
+    items: [
+      '📘 The Keychain Printing Guide and its PDF had the keychain size in inches by mistake. A standard acrylic photo-strip keychain has a window of 7.5 × 2.5 cm (3 × 1 inch), so each strip should be 2.5 × 7.5 cm. The guide now says so, with a size table for the keychain and for each paper.',
+      '🖨️ The guide now shows how many keychains fit on each paper: 21 on A4, Letter or 8R, and 3 upright or 5 sideways on 4R. 4R photo paper works for keychains too.',
+      '📏 When you order blanks, look for a 7.5 × 2.5 cm (3 × 1 inch) window. Do not size by the outside of the blank, which is about 8.3 × 3.3 cm.',
+      '✅ Booths that run from the website, such as a browser or the Android app while online, now print keychain strips at this real size. A booth that already had the Keychain paper size picked now prints the smaller, correct size.',
+      '⏳ The Laptop app and the iPad app print the real size once you update them to the latest version, so wait for that update before printing keychains from them.'
+    ]
+  },
+  {
     date: '2026-12-03', title: 'Android 1.2.62, iPad & iPhone 1.1.71 & 360 Arm Cam (Android 1.0.5 / iOS 1.0.6): Clear 360 live preview without buttons covering text, plus full-length 360 videos across all 8 motion styles', for: ['android', 'ipad'], android: '1.2.62', ipad: '1.1.71',
     items: [
       '👁 Clear 360 preview while editing: opening 360 Studio now hides camera buttons and frames your live frame, effects, and Top, Middle, and Bottom text clearly in the open space above or beside the controls—nothing covers your text anymore.',

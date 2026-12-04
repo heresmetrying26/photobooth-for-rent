@@ -29,7 +29,7 @@
     <!-- Keychain Toggle Row (CRITICAL) -->
     <g transform="translate(24, 126)">
       <rect width="412" height="42" rx="8" fill="#FDF5F3" stroke="#F2D9D2" stroke-width="1.5"/>
-      <text x="14" y="26" fill="#1C1A1E" font-size="12" font-weight="800">Keychain strips at real size (2.5×7.5 in)</text>
+      <text x="14" y="26" fill="#1C1A1E" font-size="12" font-weight="800">Keychain strips at real size (2.5×7.5 cm)</text>
       
       <!-- Toggle Switch ON -->
       <g transform="translate(360, 11)">
@@ -41,7 +41,7 @@
     <!-- Dynamic Hint Callout -->
     <g transform="translate(24, 178)">
       <rect width="412" height="40" rx="6" fill="#FAF7F2" stroke="#E4DCCF" stroke-width="1"/>
-      <text x="14" y="24" fill="#C93D27" font-size="11" font-weight="700">3 keychains at 2.5×7.5 in, 3 per A4 page. Print at 100%.</text>
+      <text x="14" y="24" fill="#C93D27" font-size="11" font-weight="700">10 keychains at 2.5×7.5 cm, 21 per A4 page (1 page). Print at 100%.</text>
     </g>
 
     <!-- Borderless Switch OFF -->

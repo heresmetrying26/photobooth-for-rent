@@ -35,7 +35,8 @@ export const PRESET_STATION_TEST_SIZES = Object.freeze([
   Object.freeze({ id: '6x8', label: '6\u00d78 (6R)', widthMm: 152.4, heightMm: 203.2, twoUp: false }),
   Object.freeze({ id: '8x10', label: '8\u00d710 (8R)', widthMm: 203.2, heightMm: 254, twoUp: false }),
   Object.freeze({ id: 'selphy', label: 'Postcard 100\u00d7148', widthMm: 100, heightMm: 148, twoUp: false }),
-  Object.freeze({ id: '2.5x7.5', label: 'Keychain 2.5\u00d77.5', widthMm: 63.5, heightMm: 190.5, twoUp: false }),
+  // The id '2.5x7.5' is saved in existing setups; the size is 2.5 x 7.5 cm (25 x 75 mm), not inches.
+  Object.freeze({ id: '2.5x7.5', label: 'Keychain 2.5\u00d77.5 cm', widthMm: 25, heightMm: 75, twoUp: false }),
   Object.freeze({ id: 'a6', label: 'A6', widthMm: 105, heightMm: 148, twoUp: false }),
   Object.freeze({ id: 'a5', label: 'A5', widthMm: 148, heightMm: 210, twoUp: false }),
   Object.freeze({ id: 'a4', label: 'A4', widthMm: 210, heightMm: 297, twoUp: false }),

@@ -1,64 +1,128 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 360" width="100%" height="100%" style="background:#FAF7F2;border-radius:12px;font-family:'Manrope',system-ui,sans-serif;">
   <rect x="0" y="0" width="540" height="360" rx="12" fill="#FAF7F2" stroke="#E4DCCF" stroke-width="1"/>
-  
-  <!-- Sheet Container (Represents A4 Paper) -->
-  <g transform="translate(45, 16)">
-    <!-- A4 Paper Sheet -->
-    <rect width="450" height="328" rx="8" fill="#FFFFFF" stroke="#D5CBBF" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.06))"/>
-    
-    <!-- Paper Banner -->
-    <text x="225" y="22" fill="#6B666C" font-size="10" font-weight="800" text-anchor="middle" letter-spacing="1">A4 SHEET (210 × 297 MM) · 100% ACTUAL PRINT SCALE</text>
-    <line x1="20" y1="30" x2="430" y2="30" stroke="#F0E8DD" stroke-width="1"/>
 
-    <!-- 3 Upright Strips (Each 2.5 x 7.5 in equivalent) -->
-    <!-- Strip 1 -->
-    <g transform="translate(36, 42)">
-      <!-- Cut Line -->
-      <rect width="116" height="266" rx="4" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="4,3" stroke-width="1.5"/>
-      <text x="58" y="22" fill="#C93D27" font-size="8.5" font-weight="800" text-anchor="middle">LUCAS &amp; EMMA</text>
-      <text x="58" y="32" fill="#6B666C" font-size="6.5" font-weight="700" text-anchor="middle">2.5×7.5 IN KEYCHAIN</text>
-      <!-- Photos -->
-      <rect x="12" y="38" width="92" height="64" rx="2" fill="#8CB89F"/>
-      <text x="58" y="74" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #1</text>
-      <rect x="12" y="108" width="92" height="64" rx="2" fill="#B88C9F"/>
-      <text x="58" y="144" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #2</text>
-      <rect x="12" y="178" width="92" height="64" rx="2" fill="#8C9FB8"/>
-      <text x="58" y="214" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #3</text>
-      <text x="58" y="254" fill="#1C1A1E" font-size="7" font-weight="600" text-anchor="middle">2026 · THANK YOU</text>
-    </g>
-
-    <!-- Strip 2 -->
-    <g transform="translate(167, 42)">
-      <rect width="116" height="266" rx="4" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="4,3" stroke-width="1.5"/>
-      <text x="58" y="22" fill="#C93D27" font-size="8.5" font-weight="800" text-anchor="middle">LUCAS &amp; EMMA</text>
-      <text x="58" y="32" fill="#6B666C" font-size="6.5" font-weight="700" text-anchor="middle">2.5×7.5 IN KEYCHAIN</text>
-      <rect x="12" y="38" width="92" height="64" rx="2" fill="#8CB89F"/>
-      <text x="58" y="74" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #1</text>
-      <rect x="12" y="108" width="92" height="64" rx="2" fill="#B88C9F"/>
-      <text x="58" y="144" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #2</text>
-      <rect x="12" y="178" width="92" height="64" rx="2" fill="#8C9FB8"/>
-      <text x="58" y="214" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #3</text>
-      <text x="58" y="254" fill="#1C1A1E" font-size="7" font-weight="600" text-anchor="middle">2026 · THANK YOU</text>
-    </g>
-
-    <!-- Strip 3 -->
-    <g transform="translate(298, 42)">
-      <rect width="116" height="266" rx="4" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="4,3" stroke-width="1.5"/>
-      <text x="58" y="22" fill="#C93D27" font-size="8.5" font-weight="800" text-anchor="middle">LUCAS &amp; EMMA</text>
-      <text x="58" y="32" fill="#6B666C" font-size="6.5" font-weight="700" text-anchor="middle">2.5×7.5 IN KEYCHAIN</text>
-      <rect x="12" y="38" width="92" height="64" rx="2" fill="#8CB89F"/>
-      <text x="58" y="74" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #1</text>
-      <rect x="12" y="108" width="92" height="64" rx="2" fill="#B88C9F"/>
-      <text x="58" y="144" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #2</text>
-      <rect x="12" y="178" width="92" height="64" rx="2" fill="#8C9FB8"/>
-      <text x="58" y="214" fill="#FFFFFF" font-size="9" font-weight="800" text-anchor="middle">SHOT #3</text>
-      <text x="58" y="254" fill="#1C1A1E" font-size="7" font-weight="600" text-anchor="middle">2026 · THANK YOU</text>
-    </g>
-
-    <!-- Dimension Label -->
-    <g transform="translate(36, 314)">
-      <text x="0" y="0" fill="#C93D27" font-size="8" font-weight="800">↔ Width: 2.5 in (63.5 mm)</text>
-      <text x="280" y="0" fill="#C93D27" font-size="8" font-weight="800">↕ Height: 7.5 in (190.5 mm)</text>
+  <!-- A4 sheet, to scale -->
+  <g transform="translate(24, 16)">
+    <rect width="231" height="326.7" rx="3" fill="#FFFFFF" stroke="#D5CBBF" stroke-width="1.5" filter="drop-shadow(0 4px 12px rgba(0,0,0,0.06))"/>
+    <g>
+      <g transform="translate(12.7, 37.4)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(42.4, 37.4)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(72.1, 37.4)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(101.8, 37.4)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(131.5, 37.4)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(161.2, 37.4)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(190.9, 37.4)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(12.7, 122.1)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(42.4, 122.1)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <g transform="translate(72.1, 122.1)">
+        <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+      </g>
+      <rect x="101.8" y="122.1" width="27.500000000000004" height="82.5" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>
+      <rect x="131.5" y="122.1" width="27.500000000000004" height="82.5" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>
+      <rect x="161.2" y="122.1" width="27.500000000000004" height="82.5" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>
+      <rect x="190.9" y="122.1" width="27.500000000000004" height="82.5" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>
+      <rect x="12.7" y="206.8" width="27.500000000000004" height="82.5" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>
+      <rect x="42.4" y="206.8" width="27.500000000000004" height="82.5" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>
+      <rect x="72.1" y="206.8" width="27.500000000000004" height="82.5" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>
+      <rect x="101.8" y="206.8" width="27.500000000000004" height="82.5" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>
+      <rect x="131.5" y="206.8" width="27.500000000000004" height="82.5" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>
+      <rect x="161.2" y="206.8" width="27.500000000000004" height="82.5" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>
+      <rect x="190.9" y="206.8" width="27.500000000000004" height="82.5" fill="none" stroke="#E4DCCF" stroke-dasharray="1,2.5" stroke-width="0.8"/>
     </g>
   </g>
+
+  <!-- One keychain, enlarged, with its real size -->
+  <g transform="translate(310, 54) scale(2.1818)">
+    <rect width="27.500000000000004" height="82.5" fill="#FDFBF7" stroke="#B5B5B5" stroke-dasharray="2,1.5" stroke-width="0.8"/>
+        <rect x="6" y="3" width="15.5" height="2.5" rx="1" fill="#C93D27"/>
+        <rect x="3" y="9" width="21.5" height="17" rx="1" fill="#8CB89F"/>
+        <rect x="3" y="30" width="21.5" height="17" rx="1" fill="#B88C9F"/>
+        <rect x="3" y="51" width="21.5" height="17" rx="1" fill="#8C9FB8"/>
+        <rect x="8" y="72" width="11.5" height="2" rx="1" fill="#1C1A1E" opacity="0.5"/>
+  </g>
+  <!-- Width arrow -->
+  <line x1="310" y1="44" x2="370" y2="44" stroke="#C93D27" stroke-width="1.5"/>
+  <line x1="310" y1="39" x2="310" y2="49" stroke="#C93D27" stroke-width="1.5"/>
+  <line x1="370" y1="39" x2="370" y2="49" stroke="#C93D27" stroke-width="1.5"/>
+  <text x="340" y="34" fill="#C93D27" font-size="10" font-weight="800" text-anchor="middle">2.5 cm (1 in)</text>
+  <!-- Height arrow -->
+  <line x1="384" y1="54" x2="384" y2="234" stroke="#C93D27" stroke-width="1.5"/>
+  <line x1="379" y1="54" x2="389" y2="54" stroke="#C93D27" stroke-width="1.5"/>
+  <line x1="379" y1="234" x2="389" y2="234" stroke="#C93D27" stroke-width="1.5"/>
+  <text x="394" y="148" fill="#C93D27" font-size="10" font-weight="800">7.5 cm (3 in)</text>
+
+  <!-- Notes -->
+  <text x="300" y="268" fill="#1C1A1E" font-size="11" font-weight="800">A4 sheet · 210 × 297 mm</text>
+  <text x="300" y="286" fill="#6B666C" font-size="10.5" font-weight="600">Fits 7 across × 3 down = 21 per page</text>
+  <text x="300" y="302" fill="#6B666C" font-size="10.5" font-weight="600">10 strips on this sheet (the most it holds)</text>
+  <text x="300" y="318" fill="#6B666C" font-size="10.5" font-weight="600">Dashed lines = cut guides</text>
+  <text x="300" y="334" fill="#C93D27" font-size="10.5" font-weight="800">Print at 100% (Actual Size)</text>
 </svg>

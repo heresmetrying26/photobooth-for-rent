@@ -34,8 +34,8 @@
     <rect x="55" y="88" width="40" height="28" rx="2" fill="#E6F4EF" stroke="#1B7358" stroke-width="1"/>
     <text x="75" y="106" fill="#1B7358" font-size="8" font-weight="800" text-anchor="middle">CUTOUT</text>
     <text x="75" y="152" fill="#1C1A1E" font-size="12" font-weight="700" text-anchor="middle">My Frame</text>
-    <rect x="18" y="160" width="114" height="16" rx="4" fill="#E6F4EF"/>
-    <text x="75" y="172" fill="#1B7358" font-size="8.5" font-weight="800" text-anchor="middle">fits 2.5×7.5 keychain ✓</text>
+    <rect x="8" y="160" width="134" height="16" rx="4" fill="#E6F4EF"/>
+    <text x="75" y="172" fill="#1B7358" font-size="8.5" font-weight="800" text-anchor="middle">fits 2.5×7.5 cm keychain ✓</text>
   </g>
 
   <!-- Card 3: Frame Collage (SELECTED / ACTIVE) -->
@@ -47,10 +47,28 @@
     
     <!-- Mini Imposition Sheet -->
     <rect x="25" y="18" width="100" height="114" rx="4" fill="#FAF7F2" stroke="#D5CBBF" stroke-width="1"/>
-    <!-- 3 Mini strips side by side -->
-    <rect x="31" y="24" width="26" height="98" rx="2" fill="#FFFFFF" stroke="#C93D27" stroke-width="1"/>
-    <rect x="62" y="24" width="26" height="98" rx="2" fill="#FFFFFF" stroke="#C93D27" stroke-width="1"/>
-    <rect x="93" y="24" width="26" height="98" rx="2" fill="#FFFFFF" stroke="#C93D27" stroke-width="1"/>
+    <!-- Many small 1:3 keychain strips (7 across x 3 down) -->
+    <rect x="33.3" y="30.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="45.7" y="30.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="58.1" y="30.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="70.5" y="30.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="82.9" y="30.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="95.3" y="30.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="107.7" y="30.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="33.3" y="61.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="45.7" y="61.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="58.1" y="61.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="70.5" y="61.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="82.9" y="61.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="95.3" y="61.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="107.7" y="61.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="33.3" y="92.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="45.7" y="92.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="58.1" y="92.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="70.5" y="92.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="82.9" y="92.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="95.3" y="92.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
+    <rect x="107.7" y="92.5" width="9" height="27" rx="1" fill="#FFFFFF" stroke="#C93D27" stroke-width="0.8"/>
     
     <text x="75" y="150" fill="#C93D27" font-size="12" font-weight="800" text-anchor="middle">Frame Collage</text>
     <text x="75" y="168" fill="#6B666C" font-size="9.5" font-weight="600" text-anchor="middle">Multi-Keychain Sheet</text>

@@ -9,7 +9,7 @@
     <g transform="translate(0, 44)">
       <rect width="180" height="54" rx="8" fill="#FFFFFF" stroke="#C93D27" stroke-width="2"/>
       <rect x="10" y="8" width="16" height="38" rx="2" fill="#FDFBF7" stroke="#D4AF37" stroke-width="1"/>
-      <text x="34" y="26" fill="#1C1A1E" font-size="11" font-weight="800">Keychain 2.5×7.5</text>
+      <text x="34" y="26" fill="#1C1A1E" font-size="11" font-weight="800">Keychain 2.5×7.5 cm</text>
       <text x="34" y="40" fill="#1B7358" font-size="9.5" font-weight="700">✓ On Sheet (×3)</text>
       <circle cx="162" cy="27" r="9" fill="#1B7358"/>
       <text x="162" y="31" fill="#FFFFFF" font-size="10" font-weight="800" text-anchor="middle">✓</text>
@@ -30,7 +30,7 @@
         <text x="14" y="23" fill="#1C1A1E" font-size="12" font-weight="700">A4 Paper (210 × 297 mm)</text>
         <path d="M 215 15 L 222 23 L 229 15" fill="none" stroke="#6B666C" stroke-width="2"/>
       </g>
-      <text x="254" y="44" fill="#6B666C" font-size="11">← Pick A4, Letter, or 8R for 2.5×7.5"</text>
+      <text x="254" y="44" fill="#6B666C" font-size="11">← Pick the paper you will print on</text>
     </g>
 
     <!-- Patterns Row -->

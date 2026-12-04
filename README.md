@@ -555,13 +555,18 @@ small line; a template's own colours come first under Text colour.
   swap it for another frame, turn it 90° or duplicate it. With no frames uploaded, the Layout list
   shows a single **My frame · Upload a frame** card that opens the upload. The guest
   takes as many shots as the biggest frame needs; smaller frames use the first shots.
-- **Keychain prints (2.5×7.5 in)**: allow the **2.5×7.5 in keychain** paper in Admin → Print
-  settings. Design strip frames at **1:3** (e.g. 750 × 2250 px); the frame list shows "fits 2.5×7.5
-  keychain ✓". Printing a frames sheet on keychain (or 2×6) paper prints **each strip frame on its
-  own page**, copies included (two copies = two keychains); the 4R size still prints the whole sheet.
-  On bigger paper (A4, Letter, 8R…) tick **Keychain strips at real size** in the Print box: every
-  strip prints exactly 2.5×7.5 in, as many per page as fit (3 upright on A4/Letter, or 4 sideways
-  when that saves a page), with thin cut lines. Print at 100% / "actual size", not "fit to page".
+- **Keychain prints (2.5×7.5 cm)**: a standard acrylic photo-strip keychain has a 7.5 × 2.5 cm
+  (3 × 1 in) window (the blank itself is about 8.3 × 3.3 cm), so strips print at **2.5 × 7.5 cm**.
+  (Earlier versions used 2.5 × 7.5 *inches*, a cm/inch mix-up, 2.54× too big.) Allow the
+  **2.5×7.5 cm keychain** paper in Admin → Print settings (the id saved in setups is `2.5x7.5`; the code works in mm, 25 × 75). Design
+  strip frames at **1:3** (e.g. 600 × 1800 px, the same shape as a 2×6 strip); the frame list shows
+  "fits 2.5×7.5 cm keychain ✓". Printing a frames sheet on keychain (or 2×6) paper prints **each strip
+  frame on its own page**, copies included (two copies = two keychains); with the keychain switch
+  off, the 4R size still prints the whole sheet. On bigger paper (A4, Letter, 8R, 4R…) tick
+  **Keychain strips at real size** in the Print box: every strip prints exactly 2.5×7.5 cm, as many
+  per page as fit (21 upright on A4/Letter/8R, 3 upright or 5 sideways on 4R, whichever saves a
+  page), with thin cut lines. One frames sheet holds up to 10 strips. Print at 100% / "actual
+  size", not "fit to page".
 - **Templates** (shown first in the theme gallery): Teddy Bear Party, Carnival Fun, Burgundy Line
   Florals, Sage Line Florals, Ivory Monogram, Blush Roses 18, Black & Gold 18, Pink Plush
   Christening, Little Bear Christening, Boho Pampas. A template also sets the layout, a **title

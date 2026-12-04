@@ -179,7 +179,7 @@
 (function(){
   var KEY = 'pb_station', MAP_KEY = 'pb_station_printers', HELPER_KEY = 'pb_station_helper';
   var HELPER_URL = 'http://127.0.0.1:17321';
-  var PAPER = { '2x6': ['2×6 strip', 50.8, 152.4], '2.5x7.5': ['Keychain 2.5×7.5', 63.5, 190.5], '3.5x5': ['3R', 88.9, 127], '4x6': ['4R (4×6)', 101.6, 152.4], 'selphy': ['Selphy postcard', 100, 148], 'selphycard': ['Selphy card', 54, 86], '5x7': ['5R (5×7)', 127, 177.8], '6x8': ['6R (6×8)', 152.4, 203.2], '8x10': ['8R (8×10)', 203.2, 254], 'A6': ['A6', 105, 148], 'A5': ['A5', 148, 210], 'A4': ['A4', 210, 297], 'Letter': ['Letter', 215.9, 279.4], 'receipt80': ['Receipt 80 mm', 72, 290], 'receipt58': ['Receipt 58 mm', 48, 195] };
+  var PAPER = { '2x6': ['2×6 strip', 50.8, 152.4], '2.5x7.5': ['Keychain 2.5×7.5 cm', 25, 75], '3.5x5': ['3R', 88.9, 127], '4x6': ['4R (4×6)', 101.6, 152.4], 'selphy': ['Selphy postcard', 100, 148], 'selphycard': ['Selphy card', 54, 86], '5x7': ['5R (5×7)', 127, 177.8], '6x8': ['6R (6×8)', 152.4, 203.2], '8x10': ['8R (8×10)', 203.2, 254], 'A6': ['A6', 105, 148], 'A5': ['A5', 148, 210], 'A4': ['A4', 210, 297], 'Letter': ['Letter', 215.9, 279.4], 'receipt80': ['Receipt 80 mm', 72, 290], 'receipt58': ['Receipt 58 mm', 48, 195] };
   function $(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function load(k, d){ try{ var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; }catch(e){ return d; } }

@@ -40,6 +40,7 @@ let shrinkPage = null;   // (png Buffer, scale) -> png Buffer of the same size, 
 let toJpeg = null;       // (png Buffer) -> jpeg Buffer. Given by the app (Electron). Needed for printing straight to a printer over IPP.
 let rasterize = null;    // (png / jpeg Buffer, page spec) -> PWG Raster Buffer. Given by the app (Electron). For printers that take only PWG Raster (Brother DCP-T420W).
 let buildSelphyJob = null;   // (png / jpeg Buffer, wMm, hMm, paperName) -> { data: Buffer, spec }. Given by Electron for native Canon SELPHY USB printing (Neo YUV444).
+let selphyBleedJpeg = null;  // (png / jpeg Buffer, wMm, hMm, paperName) -> jpeg Buffer | null. Edge-clamped full-bleed pad for direct IPP SELPHY.
 let selphyPrintOpts = {};
 let buildDnpJob = null;      // (png / jpeg Buffer, opts) -> { data: Buffer, sheet, cut, matte }. Given by Electron for direct DNP USB printing (ESC 'P' YMC BMP).
 let dnpPrintOpts = {};
@@ -164,7 +165,7 @@ function scheduleWarm(fn, delayMs) {
   warmTimers.push(t);
 }
 
-export function initHelper({ workerPath, logger, shrinkPage: shrink, toJpeg: jpeg, rasterize: raster, selphyJob, selphyPrintOpts: sOpts, dnpJob, dnpPrintOpts: dOpts, escprJob, escprPrintOpts: eOpts, hotFoldersFile, pickHotFolder, ippWaitOpts: iOpts, directPrintersFile, spinInboxDir, deferWarm = false }) {
+export function initHelper({ workerPath, logger, shrinkPage: shrink, toJpeg: jpeg, rasterize: raster, selphyJob, selphyBleedJpeg: selphyBleed, selphyPrintOpts: sOpts, dnpJob, dnpPrintOpts: dOpts, escprJob, escprPrintOpts: eOpts, hotFoldersFile, pickHotFolder, ippWaitOpts: iOpts, directPrintersFile, spinInboxDir, deferWarm = false }) {
   clearWarmTimers();
   if (logger) { log = logger; gopro.setLogger((m) => log('GoPro: ' + m)); }
   if (typeof shrink === 'function') shrinkPage = shrink;
@@ -172,6 +173,8 @@ export function initHelper({ workerPath, logger, shrinkPage: shrink, toJpeg: jpe
   if (typeof raster === 'function') rasterize = raster;
   if (typeof selphyJob === 'function') buildSelphyJob = selphyJob;
   else if (selphyJob === null) buildSelphyJob = null;
+  if (typeof selphyBleed === 'function') selphyBleedJpeg = selphyBleed;
+  else if (selphyBleed === null) selphyBleedJpeg = null;
   selphyPrintOpts = sOpts && typeof sOpts === 'object' ? sOpts : {};
   if (typeof dnpJob === 'function') buildDnpJob = dnpJob;
   else if (dnpJob === null) buildDnpJob = null;
@@ -2546,13 +2549,14 @@ export async function handleHelper(req, path, search) {
             ? prev.then(async () => {
               // No driver: each page goes straight over IPP (Wi-Fi or IPP-over-USB) as JPEG or PWG Raster.
               let lastIppRes = null;
+              const reqWMm = Number(body.widthMm) || 0, reqHMm = Number(body.heightMm) || 0;
               for (let bi = 0; bi < buffers.length; bi++) {
                 const it = buffers[bi];
                 const jpeg = it.ext === 'jpg' ? it.buf : null;
                 if (!jpeg && !toJpeg && !rasterize) throw new Error('Could not prepare the photo for the printer.');
                 const r = await ippPrintDirect({
                   ip: dp.ip, port: dp.port, path: dp.path, transport: dp.transport,
-                  jpeg, toJpeg, image: it.buf, widthMm: Number(body.widthMm) || 0, heightMm: Number(body.heightMm) || 0,
+                  jpeg, toJpeg, selphyBleedJpeg, image: it.buf, widthMm: reqWMm, heightMm: reqHMm,
                   rasterize, quality, mediaType: opts.mediaType, paperName: opts.paperName,
                   borderless: typeof body.borderless === 'boolean' ? body.borderless : undefined,
                   ...(ippWaitOpts.busyWaitMs !== undefined ? { busyWaitMs: ippWaitOpts.busyWaitMs } : {}),

@@ -431,7 +431,7 @@ export function labelMediaType(kw) {
  * Tries the paper the printer names itself first, then a custom size with no margins, then nothing at all,
  * and stops at the first one the printer accepts. Throws an Error with a reason a person can act on.
  */
-export async function ippPrintDirect({ ip, port = 631, path = '', jpeg = null, image = null, toJpeg = null, widthMm = 0, heightMm = 0, jobName = 'photobooth4u', timeoutMs = 90000, rasterize = null, quality = '', mediaType = '', paperName = '', borderless = true, transport = null, busyWaitMs = 2500, maxBusyRetries = 24 }) {
+export async function ippPrintDirect({ ip, port = 631, path = '', jpeg = null, image = null, toJpeg = null, selphyBleedJpeg = null, widthMm = 0, heightMm = 0, jobName = 'photobooth4u', timeoutMs = 90000, rasterize = null, quality = '', mediaType = '', paperName = '', borderless = true, transport = null, busyWaitMs = 2500, maxBusyRetries = 24 }) {
   const caps = await ippCaps(ip, port, path, 4000, transport);
   if (!caps) {
     throw new Error(transport
@@ -444,8 +444,6 @@ export async function ippPrintDirect({ ip, port = 631, path = '', jpeg = null, i
   }
   const accepted = can.jpeg;
   if (!accepted) throw new Error((caps.model || 'This printer') + ' can’t take photos straight from the app (it accepts: ' + caps.formats.filter((f) => /^(image|application)\//.test(f)).slice(0, 5).join(', ') + ').');
-  if ((!jpeg || !jpeg.length) && image && typeof toJpeg === 'function') jpeg = toJpeg(image);
-  if (!jpeg || !jpeg.length) throw new Error('Could not prepare the photo for the printer.');
   const isSelphy = SELPHY_NAME.test(caps.model || '');
   const wantBorderless = borderless !== false;
   const named = (paperName && (caps.mediaSupported || []).includes(paperName) ? paperName : '') || pickMediaName(caps, widthMm, heightMm, wantBorderless);
@@ -454,6 +452,19 @@ export async function ippPrintDirect({ ip, port = 631, path = '', jpeg = null, i
     const a = Math.min(widthMm, heightMm), b = Math.max(widthMm, heightMm);
     dims = (a >= 95 && a <= 106 && b >= 142 && b <= 158) ? [100, 148] : [a, b];
   }
+  if (isSelphy && wantBorderless && typeof selphyBleedJpeg === 'function') {
+    const srcBuf = image || jpeg;
+    if (srcBuf && srcBuf.length) {
+      const readyName = (!named && Array.isArray(caps.mediaReady) && caps.mediaReady[0]) ? caps.mediaReady[0] : '';
+      const padDims = dims || (readyName ? mediaSizeMm(readyName) : null);
+      try {
+        const padded = selphyBleedJpeg(srcBuf, padDims ? padDims[0] : widthMm, padDims ? padDims[1] : heightMm, named || readyName || paperName);
+        if (padded && padded.length) jpeg = padded;
+      } catch { /* fall back to unpadded page */ }
+    }
+  }
+  if ((!jpeg || !jpeg.length) && image && typeof toJpeg === 'function') jpeg = toJpeg(image);
+  if (!jpeg || !jpeg.length) throw new Error('Could not prepare the photo for the printer.');
   jpeg = jpegAt300Dpi(jpeg);
   const baseUri = transport ? transport.baseUri : `ipp://${ip}:${port}`;
   const send = transport ? transport.post : (p, body, ms) => ippPost(ip, port, p, body, ms);

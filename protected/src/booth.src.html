@@ -54079,6 +54079,7 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
 
       /*@include printer/instax.js*/
       /*@include printer/epson-l8050.js*/
+      /*@include printer/canon-selphy.js*/
       /*@include printer/wifi-diag.js*/
       // ---- Printing ----
       // Only shown when this rental (or the trial) allows printing — the lock
@@ -58581,11 +58582,15 @@ var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped 
         const ippRun = () => {
           // Epson L8050, 4x6 borderless (Android & iPad IPP): the printer starts a 1:1 page at the corner of its borderless print area, which
           // is 2.7 mm left of and 0.8 mm above the sheet, so the picture is sent on a page that size (printer/epson-l8050.js).
+          // Canon SELPHY (CP820-CP1500, Android & iPad IPP): borderless maps the image onto its full-bleed raster (1248 x 1872 on 100 x 148 mm
+          // postcard), trimming ~2.83 mm left/right & ~5.25 mm top/bottom and leaving 2-up strips off-center; pre-pad the bleed rim (printer/canon-selphy.js).
           const l8050Page = (cv) => { try { return window._epsonL8050 && window._epsonL8050.applies(p, paper, wo, cv) ? window._epsonL8050.bleedPage(cv) : cv; } catch (e) { return cv; } };
+          const selphyPage = (cv) => { try { return window._canonSelphy && window._canonSelphy.applies(p, paper, wo, cv) ? window._canonSelphy.bleedPage(cv, paper) : cv; } catch (e) { return cv; } };
           const pageDpi = (all[0] && all[0]._pbDpi) || 0;
           const ippJpegQ = (pageDpi >= 600 || (typeof isSelphyName === 'function' && isSelphyName(p && p.name)) || (typeof isEpsonL8050 === 'function' && isEpsonL8050(p))) ? 0.95 : 0.92;
           const pack = wifiPackPages(all, cv => {
-            const pg = l8050Page(cv);
+            const lpg = l8050Page(cv);
+            const pg = lpg !== cv ? lpg : selphyPage(cv);
             try { return pg.toDataURL('image/jpeg', ippJpegQ); }
             finally { if (pg && pg !== cv) pbReleaseCanvas(pg); }
           });

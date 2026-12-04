@@ -419,4 +419,31 @@ async function soloRun(env, src) {
   console.log('PASS: the timing line is wired into the GIF job and the watch stops on every way out');
 }
 
-console.log('OK: GIF Ready design frame + Solo / receipt follow the final shot + GIF timing line');
+// ---- 5. The small canvases a GIF frame is filtered on and read back from are CPU-backed; the big layout canvas is not ----
+// (on the graphics chip every read waited for it: a 4-photo GIF with a colour filter took 2.7 s and froze the screen 130 ms at a time, now 1.2 s / ~40 ms;
+//  drawing the whole layout sheet in software was the opposite: 2.9 s and 100-160 ms freezes, so that one must stay on the chip)
+{
+  const drawFn = extractRange('async function gifDrawMotionItem(', 'function gifComposeScaledFrame(');
+  const asked = [];
+  const sbx = {
+    Promise, Math, Object,
+    drawImageCover() {}, applyFilterToCanvas() {}, createImageBitmap: async () => ({ close() {} }),
+  };
+  vm.createContext(sbx);
+  vm.runInContext(drawFn, sbx);
+  const sc = { width: 8, height: 6, getContext(type, opts) { asked.push(opts); return { imageSmoothingEnabled: true, imageSmoothingQuality: 'low', clearRect() {} }; } };
+  await sbx.gifDrawMotionItem(sc, { isCanvas: true, canvas: { width: 4, height: 3 } }, null);
+  assert.equal(asked.length, 1, 'the slot canvas context is asked for once');
+  assert(asked[0] && asked[0].willReadFrequently === true && Object.keys(asked[0]).length === 1, 'a GIF slot canvas is CPU-backed (read often)');
+
+  const layoutSrc = extractRange('async function gifIntoLayout(framesObj)', 'async function gifRawFrames(');
+  assert(/var sc = src\.getContext\('2d', \{ willReadFrequently: true \}\)/.test(layoutSrc), 'the session-recording frame canvas is CPU-backed');
+  const encSrc = extractRange('async function encodeGif(', '// 2. Prefer Web Worker encoding');
+  assert(/var sCtx = sampleCanvas\.getContext\('2d', \{ willReadFrequently: true \}\)/.test(encSrc), 'the palette sample canvas is CPU-backed');
+  const mbSrc = extractRange('async function gifIntoLayoutMultiBox(', '// ---- Final Shots Slideshow ----');
+  assert(/small\.getContext\('2d', \{ willReadFrequently: true \}\)/.test(mbSrc), 'the small output canvas stays CPU-backed');
+  assert(!/box\.getContext\(/.test(mbSrc) && !/box\.getContext\(/.test(layoutSrc), 'the big layout canvas must stay on the graphics chip (software drawing of the whole sheet was twice as slow)');
+  console.log('PASS: GIF slot / frame / sample canvases are CPU-backed, the layout canvas is not');
+}
+
+console.log('OK: GIF Ready design frame + Solo / receipt follow the final shot + GIF timing line + CPU-backed frame canvases');

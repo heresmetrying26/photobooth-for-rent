@@ -46,12 +46,15 @@ ok(fnTokens && fnRefresh && fnSet, 'found getPrintBtnStyleTokens, refreshPrintBt
 function makeEnv({ qrMatchWelcome = true, welcomeBtnColor = '#F28DA0', printBtnColor = '', guestBtn = true } = {}) {
   const chips = ['', '#C93D27', '#C5A059', '#1C1A1E', '#FFFFFF', '#1B4D3E', '#1E3A8A'].map((col) => {
     const cls = new Set();
+    const attrs = {};
     return {
       dataset: { pcolor: col },
       classList: {
         toggle(k, f) { if (f) cls.add(k); else cls.delete(k); },
         contains(k) { return cls.has(k); }
-      }
+      },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k]; }
     };
   });
   const els = {
@@ -118,8 +121,12 @@ function makeEnv({ qrMatchWelcome = true, welcomeBtnColor = '#F28DA0', printBtnC
   ok(els.printBtnColorVal.textContent === '#1B4D3E' && els.ppPrintBtnColorVal.textContent === '#1B4D3E', 'both Result & QR and Printer labels show #1B4D3E');
   ok(els.printBtnColorCustom.value === '#1b4d3e' && els.ppPrintBtnColorInput.value === '#1b4d3e', 'both color pickers sync to #1b4d3e');
   ok(els.ppPrintBtnColorReset.hidden === false, 'Printer Auto reset button shows when custom colour is active');
-  ok(chips.find((c) => c.dataset.pcolor === '#1B4D3E').classList.contains('active') && !chips[0].classList.contains('active'), 'Emerald chip active, Auto chip inactive');
+  ok(chips.find((c) => c.dataset.pcolor === '#1B4D3E').classList.contains('active') && chips.find((c) => c.dataset.pcolor === '#1B4D3E').getAttribute('aria-pressed') === 'true' && !chips[0].classList.contains('active') && chips[0].getAttribute('aria-pressed') === 'false', 'Emerald chip active with aria-pressed, Auto chip inactive');
   ok(calls.sync === 1 && calls.preview === 1 && calls.guest === 1 && calls.save === 1, 'triggers syncResultTheme, scheduleAfterPreview, guestRender, and scheduleSetupSave');
+
+  // Efficiency: repeating the exact same hex skips redundant redraws/guest syncs/saves
+  vm.runInContext('setPrintBtnColorUI("#1B4D3E", true)', ctx);
+  ok(calls.sync === 1 && calls.preview === 1 && calls.guest === 1 && calls.save === 1, 'repeating the same colour skips redundant theme/preview/guest/save work');
 
   // Resetting back to Auto (empty or invalid hex)
   vm.runInContext('setPrintBtnColorUI("", true)', ctx);

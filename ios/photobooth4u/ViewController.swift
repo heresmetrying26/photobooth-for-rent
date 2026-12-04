@@ -430,7 +430,21 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 window.webkit.messageHandlers.pbVoiceSpeak.postMessage({
                   text: String(text || ''),
                   voice: String(voiceName || ''),
-                  volume: (typeof volume === 'number') ? volume : 1.0
+                  volume: (typeof volume === 'number') ? volume : 1.0,
+                  rate: 1.0,
+                  pitch: 1.0
+                });
+                return true;
+              } catch (e) { return false; }
+            },
+            speakStyled: function(text, voiceName, volume, rate, pitch) {
+              try {
+                window.webkit.messageHandlers.pbVoiceSpeak.postMessage({
+                  text: String(text || ''),
+                  voice: String(voiceName || ''),
+                  volume: (typeof volume === 'number') ? volume : 1.0,
+                  rate: (typeof rate === 'number' && isFinite(rate)) ? rate : 1.0,
+                  pitch: (typeof pitch === 'number' && isFinite(pitch)) ? pitch : 1.0
                 });
                 return true;
               } catch (e) { return false; }
@@ -2604,7 +2618,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 let text = (dict["text"] as? String) ?? ""
                 let voice = dict["voice"] as? String
                 let vol = (dict["volume"] as? NSNumber)?.floatValue ?? 1.0
-                VoiceBridge.shared.speak(text: text, voiceName: voice, volume: vol)
+                let rate = (dict["rate"] as? NSNumber)?.floatValue ?? 1.0
+                let pitch = (dict["pitch"] as? NSNumber)?.floatValue ?? 1.0
+                VoiceBridge.shared.speak(text: text, voiceName: voice, volume: vol, rate: rate, pitch: pitch)
             } else if let text = message.body as? String {
                 VoiceBridge.shared.speak(text: text)
             }

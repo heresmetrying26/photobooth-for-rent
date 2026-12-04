@@ -3651,7 +3651,6 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     }
 
     private fun sendIppJob(e: Entry, job: String, jpegIn: ByteArray, wMm: Double, hMm: Double, opts: Opts): Pair<Int?, String> {
-        val jpeg = jpegAtDpi(jpegIn, opts.dpi)
         fetchAttrs(e)
         // Only ask for settings this printer says it supports (quality, colour mode, paper type).
         // Exception, hardcoded: an Epson L8050 on USB does not list its print qualities or paper types, so nothing was ever
@@ -3660,6 +3659,8 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
         // The same goes for an Epson L8050 on Wi-Fi (known by the name it gives): a client's Xiaomi Pad 5 sent none of the settings over
         // Wi-Fi, so the printer used plain paper at standard quality (banding lines, no borderless) where the Epson app printed it sharp.
         val selphy = isSelphy(e)
+        val jpegSrc = if (selphy) CanonSelphyJob.bleedJpeg(jpegIn, wMm, hMm) else jpegIn
+        val jpeg = jpegAtDpi(jpegSrc, opts.dpi)
         val hardEpsonL = !selphy && (e.usbDev?.let { EpsonLModels.isKnown(it) } == true ||
             (e.usbDev == null && Regex("(?i)(?:^|[^A-Za-z0-9])L8050(?![0-9])").containsMatchIn(e.model + " " + e.name)))
         val q = if (selphy) 0 else when (opts.quality) { "draft" -> 3; "normal" -> 4; "high", "high720" -> 5; else -> 0 }

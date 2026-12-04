@@ -24,7 +24,7 @@ import { initLanStation, getLanStationInfo, rotateLanStationPin, setStationPrint
 import { initHelper, handleHelper, stopHelper } from './lib/helper.mjs';
 import { probeSensor, startSensor, stopSensor, latestSensor } from './lib/winsensor.mjs';
 import { makeShrinkPage, makePngToJpeg } from './lib/pageshrink.mjs';
-import { makeSelphyJobBuilder } from './lib/selphyusb.mjs';
+import { makeSelphyJobBuilder, makeSelphyBleedJpeg } from './lib/selphyusb.mjs';
 import { makeDnpJobBuilder } from './lib/dnpusb.mjs';
 import { makeEscprJobBuilder } from './lib/escprusb.mjs';
 import * as SPIN from './lib/spin.mjs';
@@ -1230,6 +1230,7 @@ app.whenReady().then(async () => {
     shrinkPage: makeShrinkPage(nativeImage),
     toJpeg: makePngToJpeg(nativeImage),
     selphyJob: makeSelphyJobBuilder(nativeImage),
+    selphyBleedJpeg: makeSelphyBleedJpeg(nativeImage),
     dnpJob: makeDnpJobBuilder(nativeImage),
     escprJob: makeEscprJobBuilder(nativeImage),
     hotFoldersFile: join(dataDir(), 'hot-folders.json'),

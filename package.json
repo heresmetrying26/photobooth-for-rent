@@ -12,13 +12,16 @@
     "test:camera-worker": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/print-helper/test-camera-worker.ps1",
     "test:camera-canon": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/print-helper/test-camera-worker-canon-capture.ps1",
     "test:live-assist": "node scripts/test-live-assist.mjs",
+    "test:gif-design": "node scripts/test-gif-design-frame.mjs",
     "test:cash": "node scripts/test-cash-acceptor.mjs",
     "test:client-fixes": "node scripts/test-client-fixes.mjs",
     "test:cash-sim": "node scripts/simulate-cash-process.mjs",
     "test:chroma": "node scripts/test-chroma-key.mjs",
     "test:instax": "node scripts/test-instax.mjs",
     "test:updates": "node scripts/test-updates-notes.mjs",
-    "test:keychain": "node scripts/test-keychain-size.mjs"
+    "test:keychain": "node scripts/test-keychain-size.mjs",
+    "test:text-plain": "node scripts/test-text-style-plain.mjs",
+    "test:voice-host": "node scripts/test-voice-host.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^8.1.0"

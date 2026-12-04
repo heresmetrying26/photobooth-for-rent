@@ -72,6 +72,12 @@ class VoiceBridge(ctx: Context) {
     /** Says [text] now (anything still being said is cut off). [volume] is 0 to 1. */
     @JavascriptInterface
     fun speak(text: String?, voice: String?, volume: Double): Boolean {
+        return speakStyled(text, voice, volume, 1.0, 1.0)
+    }
+
+    /** Says [text] with lively [rate] (0.7..1.4) and [pitch] (0.7..1.5) prosody. */
+    @JavascriptInterface
+    fun speakStyled(text: String?, voice: String?, volume: Double, rate: Double, pitch: Double): Boolean {
         val engine = tts
         if (!ready || engine == null || text.isNullOrBlank()) return false
         return try {
@@ -82,6 +88,10 @@ class VoiceBridge(ctx: Context) {
                     currentVoice = voice
                 }
             }
+            val safeRate = if (rate.isFinite()) rate.coerceIn(0.75, 1.35).toFloat() else 1.0f
+            val safePitch = if (pitch.isFinite()) pitch.coerceIn(0.75, 1.40).toFloat() else 1.0f
+            engine.setSpeechRate(safeRate)
+            engine.setPitch(safePitch)
             val params = Bundle()
             params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, volume.coerceIn(0.0, 1.0).toFloat())
             engine.speak(text, TextToSpeech.QUEUE_FLUSH, params, "pb" + System.nanoTime()) == TextToSpeech.SUCCESS

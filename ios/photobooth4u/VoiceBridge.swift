@@ -110,7 +110,7 @@ class VoiceBridge: NSObject {
         synthesizer.speak(u)
     }
 
-    func speak(text: String, voiceName: String? = nil, volume: Float = 1.0) {
+    func speak(text: String, voiceName: String? = nil, volume: Float = 1.0, rate: Float = 1.0, pitch: Float = 1.0) {
         stop()
         prepareSession()
 
@@ -121,9 +121,15 @@ class VoiceBridge: NSObject {
         } else {
             utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
         }
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.98
-        utterance.pitchMultiplier = 1.02
-        utterance.volume = max(0.05, min(1.0, volume))
+        // Map web-style rate multiplier (~0.8..1.25) gently around iOS default speech rate (0.5)
+        let safeRate: Float = rate.isFinite ? rate : 1.0
+        let safePitch: Float = pitch.isFinite ? pitch : 1.0
+        let rScale = max(0.82, min(1.22, safeRate))
+        let baseRate = AVSpeechUtteranceDefaultSpeechRate * 0.98
+        utterance.rate = max(AVSpeechUtteranceMinimumSpeechRate, min(0.60, baseRate * (1.0 + (rScale - 1.0) * 0.55)))
+        let pScale = max(0.80, min(1.30, safePitch))
+        utterance.pitchMultiplier = max(0.85, min(1.32, 1.02 * pScale))
+        utterance.volume = max(0.05, min(1.0, volume.isFinite ? volume : 1.0))
 
         synthesizer.speak(utterance)
     }

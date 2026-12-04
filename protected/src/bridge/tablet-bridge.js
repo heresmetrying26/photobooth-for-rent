@@ -179,7 +179,7 @@ function tabletUiVars() {
   ['cd', 'btn', 'film'].forEach((k) => {
     const sc = parseFloat(rs.getPropertyValue('--ui-' + k + '-scale')), op = parseFloat(rs.getPropertyValue('--ui-' + k + '-opacity'));
     o[k] = sc > 0 ? sc : 1;
-    o[k + 'Op'] = op > 0 ? op : 1;
+    o[k + 'Op'] = op > 0 ? op : (k === 'cd' ? 0.6 : 1);   // the countdown starts at 60%
   });
   o.filmPos = typeof getUiFilmPos === 'function' ? getUiFilmPos() : 'bottom';
   o.cdPos = typeof getUiCdPos === 'function' ? getUiCdPos() : 'center';

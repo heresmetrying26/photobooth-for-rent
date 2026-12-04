@@ -6,7 +6,9 @@
 //   - Top: keeps existing big top-band cdTopPlan() behavior unchanged.
 //   - Bottom: lowers countdown clear of the bottom Cancel button & pause shot bar.
 //   - Opacity: 15%–100% synced across all 3 sliders, applied on boot, saved in localStorage + setup,
-//     and pushed to Extended Guest Screen & Tablet Bridge.
+//     and pushed to Extended Guest Screen & Tablet Bridge. Starts at 60% so the countdown never hides a face;
+//     a stored 100% that the operator never chose (the old default) reads as 60% too.
+//   - The countdown is just the number in its ring: no "Shot 2 of 3" label, no pill around it.
 //
 // Run: node scripts/test-countdown-position.mjs   (exit 1 on a problem)
 import { readFileSync } from 'node:fs';
@@ -112,12 +114,12 @@ function makeEnv({ initialPos = '', initialOp = '', bodyClasses = ['stage-full',
     cdPosChips: { querySelectorAll: () => cdChips },
     lebCdPosChips: { querySelectorAll: () => lebChips },
     uiCdPosSelect,
-    cdOpacityRange: makeSlider('100'),
-    cdOpacityVal: { textContent: '100%' },
-    uiCdOpacityRange: makeSlider('100'),
-    uiCdOpacityVal: { textContent: '100%' },
-    lebCdOp: makeSlider('100'),
-    lebCdOpVal: { textContent: '100%' },
+    cdOpacityRange: makeSlider('60'),
+    cdOpacityVal: { textContent: '60%' },
+    uiCdOpacityRange: makeSlider('60'),
+    uiCdOpacityVal: { textContent: '60%' },
+    lebCdOp: makeSlider('60'),
+    lebCdOpVal: { textContent: '60%' },
     lebBtnOp: makeSlider('100'),
     lebBtnOpVal: { textContent: '100%' },
     lebFilmOp: makeSlider('100'),
@@ -139,6 +141,8 @@ function makeEnv({ initialPos = '', initialOp = '', bodyClasses = ['stage-full',
     UI_FILM_SCALE_KEY: 'pb_ui_film_scale',
     UI_CD_POS_KEY: 'pb_ui_cd_pos',
     UI_CD_OP_KEY: 'pb_ui_cd_opacity',
+    UI_CD_OP_DEFAULT: 0.6,
+    UI_CD_OP_USER_KEY: 'pb_ui_cd_opacity_user',
     UI_BTN_OP_KEY: 'pb_ui_btn_opacity',
     UI_FILM_OP_KEY: 'pb_ui_film_opacity',
     _uiBooting: false,
@@ -211,7 +215,8 @@ function makeEnv({ initialPos = '', initialOp = '', bodyClasses = ['stage-full',
 // 4. Countdown opacity: adjustable 15%–100%, clamps safely, syncs all 3 sliders, labels & aria-valuetext, persists & saves
 {
   const { ctx, rootProps, els, calls, ls } = makeEnv();
-  ok(vm.runInContext('getUiOpacity("cd")', ctx) === 1, 'countdown opacity defaults to 1 (100%) when unset');
+  ok(vm.runInContext('getUiOpacity("cd")', ctx) === 0.6, 'countdown opacity defaults to 0.6 (60%) when unset');
+  ok(vm.runInContext('getUiOpacity("btn")', ctx) === 1 && vm.runInContext('getUiOpacity("film")', ctx) === 1, 'buttons and photo strip opacity still default to 100%');
   vm.runInContext('applyUiOpacity("cd", 0.55, true);', ctx);
   ok(rootProps['--ui-cd-opacity'] === '0.55' && ls.get('pb_ui_cd_opacity') === '0.55', 'applyUiOpacity updates --ui-cd-opacity and localStorage to 0.55');
   ok(els.cdOpacityRange.value === '55' && els.cdOpacityVal.textContent === '55%' && els.cdOpacityRange.getAttribute('aria-valuetext') === '55%', 'Countdown & retakes opacity slider/label/aria-valuetext sync to 55%');
@@ -230,6 +235,25 @@ function makeEnv({ initialPos = '', initialOp = '', bodyClasses = ['stage-full',
 
   vm.runInContext('applyUiOpacity("cd", 0.05, false);', ctx);
   ok(rootProps['--ui-cd-opacity'] === '0.15' && els.cdOpacityVal.textContent === '15%', 'countdown opacity clamps at minimum 15% (0.15)');
+}
+
+// 4b. The 60% default and booths that already stored 100%: only a slider move makes 100% "chosen"
+{
+  const old = makeEnv({ initialOp: '1' });
+  ok(vm.runInContext('getUiOpacity("cd")', old.ctx) === 0.6, 'a stored 100% that was never chosen (the old default) reads as the 60% default');
+  vm.runInContext('applyUiOpacity("cd", getUiOpacity("cd"), false);', old.ctx);
+  ok(old.rootProps['--ui-cd-opacity'] === '0.6' && !old.ls.has('pb_ui_cd_opacity_user'), 'boot restore applies 60% and does not mark it as chosen');
+
+  const moved = makeEnv({ initialOp: '1' });
+  vm.runInContext('applyUiOpacity("cd", 1, true);', moved.ctx);
+  ok(moved.ls.get('pb_ui_cd_opacity_user') === '1' && vm.runInContext('getUiOpacity("cd")', moved.ctx) === 1, 'moving the slider to 100% is remembered as the operator\'s choice');
+
+  const chosen = makeEnv({ initialOp: '1' });
+  chosen.ls.set('pb_ui_cd_opacity_user', '1');
+  ok(vm.runInContext('getUiOpacity("cd")', chosen.ctx) === 1, 'a chosen 100% (flag set, e.g. restored from the saved setup) stays 100%');
+
+  const less = makeEnv({ initialOp: '0.45' });
+  ok(vm.runInContext('getUiOpacity("cd")', less.ctx) === 0.45, 'a stored value under 100% is always the operator\'s own choice and is kept');
 }
 
 // 5. Live Layout Editor positions countdown cleanly for Top, Center, and Bottom & clamps dragged toolbar on window resize
@@ -358,6 +382,23 @@ ok(built.includes('.cd.pausing,.cd.pausing .cdw{display:none !important;}') && g
 ok(built.includes("cdOpacity: typeof getUiOpacity === 'function'") && built.includes("'cdPos', 'cdOpacity', 'qrPop'"), 'snapshotSetup, applySetup, and layoutDesignSig handle cdPos and cdOpacity');
 ok(bridgeSrc.includes("o.cdPos = typeof getUiCdPos === 'function' ? getUiCdPos() : 'center'"), 'tablet-bridge.js sends cdPos (default center) in uiVars');
 ok(guestBridge.includes("var cdPos = (ui.cdPos === 'top' || ui.cdPos === 'bottom') ? ui.cdPos : 'center'"), 'desktop/lib/guest-bridge.mjs defaults tablet guest countdown to center');
+
+// 8. Number only, 60% by default, centred (source + built page + guest screens)
+for (const [name, text] of [['booth.src.html', src], ['protected/booth.html', built]]) {
+  ok(!/'Shot '\s*\+\s*\(index \+ 1\)/.test(text), name + ' no longer writes "Shot N of M" next to the countdown number');
+  ok(text.includes('--ui-cd-opacity: 0.6;') && text.includes('opacity: var(--ui-cd-opacity, 0.6);'), name + ' countdown opacity CSS defaults to 60%');
+  ok(['cdOpacityRange', 'uiCdOpacityRange', 'lebCdOp'].every((id) => text.includes('id="' + id + '" min="15" max="100" step="5" value="60"')), name + ' all 3 countdown opacity sliders start at 60');
+  ok(text.includes('body.stage-full .countdown-overlay:not(.pausing):not(.has-cue)') && /\.countdown-overlay:not\(\.pausing\):not\(\.has-cue\)\s*\{[^}]*padding: 0 !important;[^}]*background: transparent !important;[^}]*backdrop-filter: none !important;/.test(text), name + ' full-screen countdown has no pill (padding, background, blur) unless it carries text');
+  ok(text.includes("classList.toggle('has-cue', cdShot.textContent !== '')"), name + ' flags .has-cue when text sits beside the number');
+  ok(/body\.cd-pos-center:not\(\.layout-editing\) \.countdown-overlay\.pausing\s*\{[^}]*top: 18px !important;[^}]*transform: translateX\(-50%\) !important;/.test(text)
+    && /body\.stage-full\.cd-pos-center:not\(\.layout-editing\) \.countdown-overlay\.pausing\s*\{[^}]*top: max\(20px, env\(safe-area-inset-top\)\) !important;/.test(text), name + ' the between-shots message goes to the top even when the countdown is centred');
+  ok(!/body\.cd-pos-bottom[^{]*\.countdown-overlay\.pausing\s*\{[^}]*top:\s*(18px|max\()/.test(text), name + ' a countdown set to Bottom keeps the message at the bottom');
+  ok(text.includes('cdOpacityUser') && text.includes("(s.cdOpacityUser === true || s.cdOpacity < 1)"), name + ' saves and restores whether the operator chose the countdown opacity');
+}
+ok(src.includes('--ui-cd-opacity:.6;') && src.includes('opacity:var(--ui-cd-opacity,.6);'), 'Extended Guest Screen countdown defaults to 60% opacity');
+ok(guestBridge.includes('--ui-cd-opacity:.6;') && guestBridge.includes('opacity:var(--ui-cd-opacity,.6);'), 'Tablet Bridge guest screen countdown defaults to 60% opacity');
+ok(!/body\.ps \.cd\{[^}]*(backdrop-filter|rgba\(0,0,0,\.5\))/.test(src) && !/body\.ps \.cd\{[^}]*(backdrop-filter|rgba\(0,0,0,\.5\))/.test(guestBridge), 'guest screens draw the countdown without a pill or blur behind it');
+ok(bridgeSrc.includes("op > 0 ? op : (k === 'cd' ? 0.6 : 1)"), 'tablet-bridge.js sends 60% for the countdown when no opacity is set');
 
 if (bad) {
   console.error(bad + ' check(s) failed.');

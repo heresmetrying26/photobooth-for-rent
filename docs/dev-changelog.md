@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-05 — Countdown is just the number: no "Shot 2 of 3", no pill, 60% opacity by default (unreleased)
+
+- **Report (owner, screenshot of a 3-shot session):** the full-screen countdown was a wide pill (ring + "Shot 2 of 3") that covered the guest's face; wanted only the number, at 60% opacity by default, centred.
+- **Label:** `runCountdown` no longer writes `'Shot N of M'` into `#cdShot` (it is `''` while the number runs). The tablet's `chip` therefore falls back to "Smile!" for every shot count (it was already that for 1-shot layouts). Kept on purpose: the between-shots message ("Next: photo 3 of 3" / "Tap for photo 3 of 3" while `.pausing`) and the flip book cues — they carry an instruction.
+- **Pill:** `body.stage-full .countdown-overlay:not(.pausing):not(.has-cue)` drops padding, gap, background, border and the 8px backdrop blur (the blur smeared the face; the 10px/22px padding was uneven, which pushed the ring left of centre). `.has-cue` is toggled by a `MutationObserver` on `#cdShot` (next to `const cdShot`), so every writer (between-shots text, flip book cue, "Saving") gets the pill back only when there is text. Extended Guest Screen (`booth.src.html`, `body.ps .cd`) and the tablet guest page (`desktop/lib/guest-bridge.mjs`) lose the pill the same way (they never had a label).
+- **60% default:** `--ui-cd-opacity` 0.6 in `:root` and the two guest pages, the 3 sliders (`#cdOpacityRange`, `#uiCdOpacityRange`, `#lebCdOp`) start at 60, `getUiOpacity('cd')` returns 0.6 when unset. Booths that already saved 100% (the old default is stored on every setup save): a stored/saved 1 counts as "not chosen" unless the new flag `pb_ui_cd_opacity_user` (saved in the setup as `cdOpacityUser`) is set, which only a slider move sets (`applyUiOpacity(..., save=true)`). So existing booths pick up 60% too; anyone who then moves the slider (even to 100%) keeps their choice. Anything under 100% stored before is always kept.
+- **Between-shots message at the top (same day, owner screenshot: "Next: photo 3 of 3" pill over the face with the countdown set to Center):** `body.cd-pos-center:not(.layout-editing) .countdown-overlay.pausing` puts it at `top: 18px` (full screen: `max(20px, env(safe-area-inset-top))`, `translateX(-50%)` only). The Top setting already did that; Bottom is left alone on purpose (the operator chose it). It is not tied to a setting of its own: the position of the countdown number and of the message used to be one rule.
+- **Test:** `node scripts/test-countdown-position.mjs` (new 4b + section 8). Checked in headless Edge on the built page with the overlay forced on: number only = 84x84 ring, opacity 0.6, no background/blur/padding, centre equals viewport centre; with text the pill returns. Not checked: a real session with a camera, the tablet guest page, Android/iPad (they get it from `npm run build`).
+
+---
+
 ## 2026-12-05 — Final Shots Slideshow: pick your own Ready design, and the option stays clickable (unreleased)
 
 - **Report (owner, with screenshots of Setup > Extras > Output mode):** (1) with a 3-spot Christmas custom frame in the preview, "GIF frame layout" read "Chosen layout (Receipt Solo (1 shot))" and "Final Shots Slideshow" was greyed out; (2) wanted the slideshow photos in a one-photo Ready design that **they** choose, not the design tied to the chosen layout / custom frame.

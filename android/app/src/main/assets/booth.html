@@ -40524,7 +40524,42 @@ async function encodeMp4(framesObj, opts) {
           src.capture = null;
         }
       }
+      // GIF timing for the diagnostics log (Setup > Diagnostics, Send / Copy log): one line per GIF with how long it took to build and the longest
+      // moment this device's screen froze meanwhile. A 40 ms timer arrives late by as long as the main thread was busy; time spent hidden is ignored.
+      function gifFreezeWatch() {
+        var STEP = 40, last = performance.now(), worst = 0, hid = false, id = 0, ended = false;
+        function stop() {
+          if (!ended) { ended = true; if (id) clearInterval(id); id = 0; }
+          return Math.round(worst);
+        }
+        try {
+          id = setInterval(function () {
+            var now = performance.now();
+            if (document.hidden) { hid = true; last = now; return; }
+            if (hid) { hid = false; last = now; return; }
+            var late = now - last - STEP;
+            last = now;
+            if (late > worst) worst = late;
+          }, STEP);
+          setTimeout(stop, 180000);   // never left running if a job ends without stopping it
+        } catch (e) { }
+        return { stop: stop };
+      }
+      // The log line + its small data object (the black box keeps at most 9 values, and 150 characters of text).
+      function gifTimingEntry(i) {
+        var sec = function (ms) { return (Math.round(ms / 100) / 10) + 's'; };
+        var kb = Math.round(i.kb);
+        return {
+          msg: (i.mp4 ? 'GIF video' : 'GIF') + ' built in ' + sec(i.totalMs) + ' (frames ' + sec(i.frameMs) + ' + encode ' + sec(i.encMs) + '), longest freeze '
+            + Math.round(i.freezeMs) + 'ms, ' + i.w + 'x' + i.h + ', ' + i.frames + ' frames, ' + kb + 'KB' + (i.fb ? ', MP4 not supported' : ''),
+          data: {
+            fmt: i.mp4 ? 'mp4' : 'gif', ms: Math.round(i.totalMs), frameMs: Math.round(i.frameMs), encMs: Math.round(i.encMs),
+            freezeMs: Math.round(i.freezeMs), frames: i.frames, kb: kb, waitMs: Math.round(i.waitMs), fb: !!i.fb
+          }
+        };
+      }
       async function gifJobBody(src, isBoth, gvInstant, onScreen, setGifCap) {
+        var _dgJob0 = performance.now();
         // Let the finished result & status paint before encoding or uploading.
         await new Promise(function (r) {
           var done = false;
@@ -40551,6 +40586,7 @@ async function encodeMp4(framesObj, opts) {
           }
         }
 
+        var _dgGifFz = gifFreezeWatch(), _dgGif0 = performance.now(), _dgWaitMs = Math.round(_dgGif0 - _dgJob0);
         var framesObj;
         var shotCountDone = (src.shots || []).filter(Boolean).length;
         var slideshowBlocked = (gifMotionStyle === 'slideshow' && !src.flip && shotCountDone <= 1);
@@ -40577,6 +40613,7 @@ async function encodeMp4(framesObj, opts) {
           console.error('GIF capture failed:', e);
           var w = onScreen() ? qrResults.querySelector('.qr-result[data-kind="gif"] .qr-wait') : null;
           if (w) w.textContent = 'GIF capture failed.';
+          _dgGifFz.stop();
           return;
         }
 
@@ -40599,6 +40636,8 @@ async function encodeMp4(framesObj, opts) {
         if (statusEl) statusEl.textContent = wantMp4 ? 'Creating your GIF video, please wait…' : 'Creating your GIF, please wait…';
 
         var blob = null, fellBackToGif = false;
+        var _dgEnc0 = performance.now(), _dgW = framesObj && framesObj.width, _dgH = framesObj && framesObj.height;
+        var _dgN = (framesObj && framesObj.frames) ? framesObj.frames.length : 0;
         try {
           if (wantMp4 && typeof encodeMp4 === 'function') {
             blob = await encodeMp4(framesObj, { repeats: wantRepeats });
@@ -40612,6 +40651,7 @@ async function encodeMp4(framesObj, opts) {
           }
         } catch (e) {
           console.error((wantMp4 ? 'MP4' : 'GIF') + ' encode failed:', e);
+          _dgGifFz.stop();
           if (wantMp4) {
             try {
               fellBackToGif = true;
@@ -40628,8 +40668,18 @@ async function encodeMp4(framesObj, opts) {
             return;
           }
         }
+        var _dgFreeze = _dgGifFz.stop();
         framesObj = null;
         if (!blob) return;
+        // One line in the on-device diagnostics log (never photos): build time, longest screen freeze, size. Tag GIF.
+        try {
+          var _dgNow = performance.now();
+          var _dgLine = gifTimingEntry({
+            mp4: /^video\/mp4/i.test(blob.type || ''), totalMs: _dgNow - _dgGif0, frameMs: _dgEnc0 - _dgGif0, encMs: _dgNow - _dgEnc0,
+            freezeMs: _dgFreeze, w: _dgW, h: _dgH, frames: _dgN, kb: blob.size / 1024, waitMs: _dgWaitMs, fb: fellBackToGif
+          });
+          if (typeof window.pbDiag === 'function') window.pbDiag('GIF', _dgLine.msg, _dgLine.data, false);
+        } catch (e) { }
         if (fellBackToGif && onScreen() && !window._pbMp4FallbackWarned) {
           window._pbMp4FallbackWarned = true;
           showToast('This device doesn’t support MP4 encoding — saved as GIF instead.', 5000);

@@ -359,4 +359,64 @@ async function soloRun(env, src) {
   console.log('PASS: all ' + styleIds.length + ' receipt styles follow a wider final shot, keep their own window otherwise, and ignore the shape for 2+ photos');
 }
 
-console.log('OK: GIF Ready design frame + Solo / receipt follow the final shot');
+// ---- 4. Every GIF / GIF video leaves one timing line in the on-device diagnostics log (build time + longest screen freeze) ----
+{
+  const watchSrc = extractRange('function gifFreezeWatch()', 'function gifTimingEntry(');
+  const entrySrc = extractRange('function gifTimingEntry(', 'async function gifJobBody(');
+  const compactSrc = extractRange('function boxCompact(data)', 'function boxSave()');
+
+  // 4a. the freeze watch: a 40 ms timer that arrives late by as long as the page was busy; hidden time is ignored; stop() is safe to repeat
+  let now = 0, cb = null, cleared = 0, hidden = false, safety = 0;
+  const sb = {
+    Math, performance: { now: () => now },
+    document: { get hidden() { return hidden; } },
+    setInterval(f, ms) { assert.equal(ms, 40, 'the watch ticks every 40 ms'); cb = f; return 7; },
+    clearInterval(id) { assert.equal(id, 7); cb = null; cleared++; },
+    setTimeout(f, ms) { safety = ms; return 9; }
+  };
+  vm.createContext(sb);
+  vm.runInContext(watchSrc + '\n' + entrySrc + '\n' + compactSrc, sb);
+  const watch = sb.gifFreezeWatch();
+  assert(safety > 0 && safety <= 300000, 'a watch that is never stopped ends itself');
+  const tick = (t) => { now = t; if (cb) cb(); };
+  tick(40); tick(80); tick(120);                 // on time
+  tick(420);                                     // 300 ms since the last tick: the page was busy for 260 ms
+  tick(460);
+  hidden = true; tick(1460); hidden = false;     // tab / app in the background: timers are slowed down on purpose, not a freeze
+  tick(2460); tick(2500);
+  assert.equal(watch.stop(), 260, 'longest freeze is the late tick, not the hidden spell');
+  assert.equal(watch.stop(), 260, 'stop() can be called again');
+  assert.equal(cleared, 1, 'the timer is cleared once');
+  tick(9999);                                    // no timer left
+  assert.equal(watch.stop(), 260);
+  console.log('PASS: freeze watch reports the longest busy moment, ignores hidden time, stops cleanly');
+
+  // 4b. the log line is short, readable, and the black box keeps all of its values
+  const typical = sb.gifTimingEntry({ mp4: false, totalMs: 3240, frameMs: 1130, encMs: 2110, freezeMs: 139.6, w: 900, h: 731, frames: 32, kb: 2539.7, waitMs: 41, fb: false });
+  assert.equal(typical.msg, 'GIF built in 3.2s (frames 1.1s + encode 2.1s), longest freeze 140ms, 900x731, 32 frames, 2540KB');
+  const worst = sb.gifTimingEntry({ mp4: true, totalMs: 123456, frameMs: 45678, encMs: 77778, freezeMs: 12345.6, w: 1920, h: 1920, frames: 120, kb: 12345.6, waitMs: 99999, fb: true });
+  assert(worst.msg.length <= 150, 'the black box cuts a line at 150 characters, this one is ' + worst.msg.length);
+  assert(/^GIF video built in 123\.5s/.test(worst.msg) && /MP4 not supported$/.test(worst.msg), 'a video that fell back to GIF says so');
+  assert.deepEqual(Object.keys(typical.data), ['fmt', 'ms', 'frameMs', 'encMs', 'freezeMs', 'frames', 'kb', 'waitMs', 'fb']);
+  assert.equal(typical.data.fmt, 'gif'); assert.equal(sb.gifTimingEntry({ mp4: true, totalMs: 1, frameMs: 1, encMs: 1, freezeMs: 1, w: 2, h: 2, frames: 1, kb: 1, waitMs: 0 }).data.fmt, 'mp4');
+  const kept = sb.boxCompact(typical.data);
+  assert.equal(Object.keys(kept).length, Object.keys(typical.data).length, 'the black box keeps every value of the timing line');
+  assert.equal(kept.freezeMs, 140);
+  console.log('PASS: timing line "' + typical.msg + '"');
+
+  // 4c. it is wired into the real GIF job, on the black box (not the skipped tags), and the watch is stopped on every way out
+  assert(/window\.pbDiag\('GIF', _dgLine\.msg, _dgLine\.data, false\)/.test(html), 'gifJobBody writes the GIF timing line');
+  assert(!/var BOX_SKIP = \{[^}]*GIF/.test(html), 'GIF lines must not be skipped by the black box');
+  const jobStart = html.indexOf('async function gifJobBody(');
+  assert(jobStart > 0, 'gifJobBody is in the built page');
+  const nextFn = /\n {6}(async )?function \w+\(/g; nextFn.lastIndex = jobStart + 30;
+  const nextAt = nextFn.exec(html);
+  assert(nextAt, 'something follows gifJobBody');
+  const jobBody = html.slice(jobStart, nextAt.index);
+  assert.equal((jobBody.match(/_dgGifFz\.stop\(\)/g) || []).length, 3, 'stopped when capture fails, when encoding fails and after encoding');
+  assert(jobBody.indexOf('var _dgGifFz = gifFreezeWatch()') < jobBody.indexOf('var framesObj;'), 'the watch starts before the frames are made');
+  assert(jobBody.indexOf('_dgEnc0 = performance.now()') < jobBody.indexOf('await encodeMp4('), 'the encode clock starts before encoding');
+  console.log('PASS: the timing line is wired into the GIF job and the watch stops on every way out');
+}
+
+console.log('OK: GIF Ready design frame + Solo / receipt follow the final shot + GIF timing line');

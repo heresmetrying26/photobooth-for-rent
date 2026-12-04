@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-04 — Diagnostics log: one timing line per GIF (build time + longest screen freeze) (unreleased)
+
+- **Why:** the owner asked whether GIF / MP4 quality is high without lag on a laptop, a tablet and an iPad. Measured on a 16-core laptop only (GIF worst freeze 40-190 ms, MP4 11-25 ms, build 0.8-1.8 s for a 26-frame clip); there are no tablet or iPad numbers yet. This line gets them from the real devices.
+- **What:** `gifJobBody` writes one `GIF` line to the always-on black box (`pbDiag('GIF', ...)`), so Setup > Diagnostics > Copy log / Send diagnostics log carry it and the diagmail email lists it: `GIF built in 3.2s (frames 1.1s + encode 2.1s), longest freeze 140ms, 900x731, 32 frames, 2540KB` (`GIF video built ...` for an MP4, `, MP4 not supported` when a video fell back to GIF). Data: `fmt, ms, frameMs, encMs, freezeMs, frames, kb, waitMs, fb` (`waitMs` = the paint / iOS wait for the photo save and auto-print before the GIF started; not part of `ms`). Written once per GIF, when encoding ends (before the upload).
+- **How the freeze is measured:** `gifFreezeWatch()` is a 40 ms timer that records how late it fires (= how long the page was busy), from the start of capture / framing to the end of encoding. Time spent hidden is ignored, `stop()` is safe to repeat, it is stopped on every way out of the job and ends itself after 3 minutes. Not the existing `LAG` detector: that only runs during a live trace, ignores stalls under 350 ms and is skipped by the black box.
+- **Reading the two times:** most GIFs draw each frame lazily while encoding (`make()` is called by the encoder), so "frames" is usually small and "encode" holds the drawing, pixel read-back and palette / LZW (GIF) or H.264 (MP4) work. A freeze over about 300 ms is a visible stutter of the live view for the next guest.
+- **Tests:** `npm run test:gif-design` section 4: fake timers (a busy moment, a hidden spell, repeated stop, no timer left), line text and length (<= 150 characters), all 9 values kept by the real `boxCompact`, and the wiring (3 stop points, `GIF` not in `BOX_SKIP`).
+- **Not checked:** a real laptop / tablet / iPad run. To use: make one GIF on the weakest tablet and iPad, tap Copy log, find the `GIF` line. No client note (internal diagnostics only).
+
 ## 2026-12-04 — Solo GIF follows the shape of the guest's final shot (unreleased)
 
 - **Report (client Anapotz, via the owner):** the final shots in her custom Kuromi frame are landscape, but the GIF used the built-in Solo card ("Alitha Rose turns SEVEN"), a fixed portrait 4R sheet (`SHEET_W` 1200 x `SHEET_H` 1800), so `drawImageCover` cut the sides off every landscape camera frame. Her demo video (phone filming a laptop) shows the wanted look: the full landscape picture, nothing cropped. She also wanted the GIF to show "whatever the final shot is".

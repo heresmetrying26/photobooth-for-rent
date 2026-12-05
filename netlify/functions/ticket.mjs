@@ -1,4 +1,4 @@
-import { safe, json, checkLicense, signTicket, cleanEventName, TICKET_MS } from '../lib/core.mjs';
+import { safe, json, checkLicense, signTicket, cleanEventName, TICKET_MS, EMAIL_RE } from '../lib/core.mjs';
 import { verifyDesktopAppAuth } from '../lib/license.mjs';
 
 // Gives an unlocked booth a short-lived, signed ticket for the ONE Drive folder
@@ -34,9 +34,16 @@ export default safe(async (req) => {
     if (!folder || asked !== folder) return json({ error: 'This booth can only use its own event folder.' }, 403);
   }
 
+  // Optional: the client's own Google account (Setup > Share). The relay shares the event folder with it when the event is
+  // set up. Never for trial or admin-preview codes (a free trial must not be able to make Google email strangers) and not for
+  // Bonus sub-folders. The booth is told the address that really went into the ticket ('' = dropped).
+  const askedEmail = String(b.shareEmail || '').trim().toLowerCase();
+  const canShare = lic.type !== 'trial' && !lic.isAdminPreview && !lic.subfolder;
+  const shareEmail = (canShare && askedEmail.length <= 254 && EMAIL_RE.test(askedEmail)) ? askedEmail : '';
+
   const exp = Math.min(lic.exp, Date.now() + TICKET_MS);
-  const ticket = signTicket({ f: folder, s: lic.subfolder || null, exp });
-  return json({ ok: true, ticket, exp, folderKey: folder, subfolder: lic.subfolder || null });
+  const ticket = signTicket({ f: folder, s: lic.subfolder || null, e: shareEmail || undefined, exp });
+  return json({ ok: true, ticket, exp, folderKey: folder, subfolder: lic.subfolder || null, shareEmail });
 });
 
 export const config = { path: '/api/ticket' };

@@ -176,6 +176,59 @@ function resolveTicketFolder_(t) {
   }
 }
 
+// ---------- share the event folder with the client's own Google account (optional) ----------
+// A ticket may carry "e": the client's email (booth Setup > Share > "Also share with my Google account"; the server only puts
+// it in tickets of paid codes, never trials). At event set-up only ("resolveOnly"), never during a guest's upload, so the
+// first print's QR is not slowed, the event folder is shared with that address as a VIEWER. It then shows under "Shared with me"
+// in the client's Drive. The photos stay in THIS account's Drive and are cleaned up like any other event (7 days).
+// Limits, so a ticket cannot be used to make Google email strangers: per 6 hours, SHARE_MAX_PER_EMAIL new shares to one
+// address and SHARE_MAX_TOTAL in all. Sharing the same folder again with the same address does nothing.
+var SHARE_MAX_PER_EMAIL = 6;
+var SHARE_MAX_TOTAL = 40;
+var SHARE_EMAIL_RE = /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,24}$/;
+
+function shareHash_(text) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text), Utilities.Charset.UTF_8))
+    .replace(/=+$/, '').slice(0, 24);
+}
+// True when this address already has its own access (viewer, editor or owner). Link sharing does not count.
+function hasDirectAccess_(folder, email) {
+  var lists = [folder.getViewers(), folder.getEditors()];
+  for (var i = 0; i < lists.length; i++) {
+    for (var j = 0; j < lists[i].length; j++) {
+      var addr = '';
+      try { addr = String(lists[i][j].getEmail() || '').toLowerCase(); } catch (e1) { }
+      if (addr === email) return true;
+    }
+  }
+  var ownerMail = '';
+  try { var o = folder.getOwner(); ownerMail = o ? String(o.getEmail() || '').toLowerCase() : ''; } catch (e2) { }
+  return ownerMail === email;
+}
+// -> { ok: true, shared: true } | { ok: true, already: true } | { ok: false, error: '<plain words for the operator>' }. Never throws.
+function shareWithClient_(folder, rawEmail) {
+  var email = String(rawEmail || '').trim().toLowerCase();
+  if (!SHARE_EMAIL_RE.test(email)) return { ok: false, error: 'That email address does not look right.' };
+  try {
+    var cache = CacheService.getScriptCache(), h = shareHash_(email);
+    var key = 'shr_' + folder.getId() + '_' + h;
+    if (cache.get(key)) return { ok: true, already: true };
+    if (hasDirectAccess_(folder, email)) { cache.put(key, '1', 21600); return { ok: true, already: true }; }
+    var perKey = 'shn_' + h, totKey = 'shn_all';
+    var perN = parseInt(cache.get(perKey) || '0', 10) || 0, totN = parseInt(cache.get(totKey) || '0', 10) || 0;
+    if (perN >= SHARE_MAX_PER_EMAIL || totN >= SHARE_MAX_TOTAL) {
+      return { ok: false, error: 'Too many folders were shared with this address just now. Try again in a few hours.' };
+    }
+    cache.put(perKey, String(perN + 1), 21600);
+    cache.put(totKey, String(totN + 1), 21600);
+    folder.addViewer(email);
+    cache.put(key, '1', 21600);
+    return { ok: true, shared: true };
+  } catch (err) {
+    return { ok: false, error: 'Google would not share the folder: ' + String(err) };
+  }
+}
+
 // ---------- sub-folders (Prints / Solo Shots / GIFs / 360 Videos / Masters) ----------
 // With SORT_INTO_SUBFOLDERS on, every upload is filed by its file name into the same sub-folders the laptop app
 // uses, so an online event is not one flat pile. Set it to false to go back to one flat folder.
@@ -280,7 +333,10 @@ function doPost(e) {
       if (SORT_INTO_SUBFOLDERS) {
         try { categoryFolder_(folder, 'Prints'); } catch (warmErr) { /* made on the first print instead */ }
       }
-      return jsonOut({ ok: true, folderName: folder.getName(), folderUrl: folder.getUrl(), nextSessionNumber: nextNumber });
+      // The client's own Google account (only when the signed ticket carries one). Done here, at set-up, so no guest waits for it.
+      // "share" is left out when no email was asked for; a booth that sent one and gets no "share" back knows this script is an older one.
+      var share = t.e ? shareWithClient_(folder, t.e) : null;
+      return jsonOut({ ok: true, folderName: folder.getName(), folderUrl: folder.getUrl(), nextSessionNumber: nextNumber, share: share || undefined });
     }
     if (data.getNextNumber) {
       return jsonOut({ ok: true, nextSessionNumber: getNextSessionNumber(folder) });

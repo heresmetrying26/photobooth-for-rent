@@ -29759,6 +29759,16 @@
               On the laptop app, a DSLR solo shot is the camera's own photo at its full size whenever no mirror, background
               swap or look is used.</p>
           </div>
+          <div class="sub-group web-only" id="shareEmailBox" style="margin-top:12px;">
+            <p class="sub-label">Also share with my Google account (optional)</p>
+            <input type="email" class="label-input" id="shareEmailInput" maxlength="120" placeholder="you@gmail.com"
+              autocomplete="off" autocapitalize="off" spellcheck="false"
+              style="font-family:'Manrope',sans-serif; font-size:14px; margin:6px 0 0;">
+            <p class="panel-hint" id="shareEmailStatus" style="display:none; margin-top:6px; font-weight:700;"></p>
+            <p class="panel-hint" style="margin-top:6px;">Each event&rsquo;s photo folder is shared with this Google
+              account, so it appears under <b>Shared with me</b> in Google Drive. The photos stay in the booth&rsquo;s
+              online folder and are removed 7 days after the last photo, so download them from Drive before then.</p>
+          </div>
           <div class="sub-group" id="masterBox" style="margin-top:12px; display:none;">
             <p class="sub-label">Master copy (laptop app)</p>
             <label class="switch-row"><span>Also keep a lossless PNG master</span><input type="checkbox"
@@ -35946,17 +35956,23 @@
       async function getUploadTicket(folderKey) {
         if (LOCALSHARE) return 'local';
         const key = folderKey !== undefined ? folderKey : rawFolderKey();
-        if (ticketCache && ticketCache.key === key && ticketCache.exp - Date.now() > 5 * 60000) return ticketCache.ticket;
+        // The client's own Google account (Setup > Share) rides in the ticket: a new address needs a new ticket.
+        const em = (typeof shareEmail === 'string') ? shareEmail : '';
+        if (ticketCache && ticketCache.key === key && ticketCache.em === em && ticketCache.exp - Date.now() > 5 * 60000) {
+          lastTicketShareEmail = ticketCache.shared;
+          return ticketCache.ticket;
+        }
         let token = null, deviceId = null;
         try { token = localStorage.getItem('pb_token'); deviceId = localStorage.getItem('pb_device'); } catch (e) { }
         const res = await fetch('/api/ticket', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ token, deviceId, folderKey: key })
+          body: JSON.stringify({ token, deviceId, folderKey: key, shareEmail: em || undefined })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ticket) throw new Error(data.error || 'Could not get permission to upload');
-        ticketCache = { key, ticket: data.ticket, exp: data.exp };
+        lastTicketShareEmail = String(data.shareEmail || '');   // '' = the server did not put the address in (trial code)
+        ticketCache = { key, em, shared: lastTicketShareEmail, ticket: data.ticket, exp: data.exp };
         return data.ticket;
       }
 
@@ -38326,6 +38342,7 @@
           registerEvent(data.folderUrl, false);
           syncSessionNumberFromServer(data.nextSessionNumber);
           showDriveFolderPreview(data.folderUrl, data.folderName);
+          if (shareEmail) showShareResult(data);   // the script shared the new folder with the client's Google account
         } catch (err) {
           console.error('Drive folder setup failed:', err);
           driveFolderStatus.innerHTML = '';
@@ -38936,6 +38953,67 @@
         t.addEventListener('change', function () {
           saveSoloPhotos = !!t.checked;
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        });
+      })();
+
+      // ---- Also share with the client's own Google account (Setup -> Share) ----
+      // The address rides in the signed upload ticket (the server leaves it out for trial codes). When the event's folder is set
+      // up, the Drive script shares that folder with it as a viewer, so it shows under "Shared with me" in the client's Drive.
+      // Never done during a guest's upload, so no QR waits for it. Online only (the field is web-only).
+      var shareEmail = '';
+      var lastTicketShareEmail = '';
+      function cleanShareEmail(v) {
+        v = String(v || '').trim().toLowerCase();
+        return (v.length <= 254 && /^[^\s@<>"']{1,64}@[^\s@<>"']{1,190}\.[A-Za-z]{2,24}$/.test(v)) ? v : '';
+      }
+      function shareEmailSay(text, kind) {
+        var st = document.getElementById('shareEmailStatus');
+        if (!st) return;
+        st.textContent = text || '';
+        st.style.display = text ? '' : 'none';
+        st.style.color = kind === 'bad' ? '#c0392b' : (kind === 'ok' ? '#1e8449' : '');
+      }
+      function refreshShareEmailUI() {
+        var inp = document.getElementById('shareEmailInput');
+        if (inp && document.activeElement !== inp) inp.value = shareEmail;
+      }
+      // The Drive script's answer to a set-up request, as one plain line under the field. A script that does not know about
+      // sharing (not updated yet) sends no "share" back.
+      function showShareResult(data) {
+        if (!shareEmail) { shareEmailSay(''); return; }
+        if (!lastTicketShareEmail) { shareEmailSay('Sharing is not available with this code.', 'bad'); return; }
+        var s = data && data.share;
+        if (!s) { shareEmailSay('The booth’s Google Drive script is out of date, so the folder could not be shared. Tell the photobooth4u owner to update it.', 'bad'); return; }
+        if (s.ok) shareEmailSay((s.already ? 'Already shared with ' : 'Shared with ') + shareEmail + ' ✓ In Google Drive, open Shared with me.', 'ok');
+        else shareEmailSay(s.error || 'Could not share the folder.', 'bad');
+      }
+      async function shareFolderWithEmail() {
+        if (LOCALSHARE) return;
+        if (!shareEmail) { shareEmailSay(''); return; }
+        if (!rawFolderKey()) { shareEmailSay('Type the folder / event name above first. It is shared as soon as the folder is set up.'); return; }
+        shareEmailSay('Sharing…');
+        try {
+          const ticket = await getUploadTicket();
+          const res = await driveFetch({
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ folderKey: rawFolderKey(), subfolder: driveSubfolder() || undefined, resolveOnly: true, ticket })
+          });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.error || 'Could not set up that folder');
+          rememberFolderUrl(data.folderUrl);
+          showShareResult(data);
+        } catch (err) { shareEmailSay('Could not share. ' + driveErrorText(err), 'bad'); }
+      }
+      (function () {
+        var inp = document.getElementById('shareEmailInput');
+        if (!inp) return;
+        inp.addEventListener('change', function () {
+          var raw = inp.value.trim(), v = cleanShareEmail(raw);
+          if (raw && !v) { shareEmailSay('That email address does not look right.', 'bad'); return; }
+          shareEmail = v; inp.value = v;
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          shareFolderWithEmail();
         });
       })();
 
@@ -95174,6 +95252,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           fx: Object.assign({}, fx),
           guestView: gvMode,
           saveSolo: saveSoloPhotos,
+          shareEmail: shareEmail,
           brand: JSON.parse(JSON.stringify(brand)),
           pay: JSON.parse(JSON.stringify(payCfg)),
           androidOrientation: (typeof _androidOrientationChoice === 'string') ? _androidOrientationChoice : 'landscape'
@@ -95822,6 +95901,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (s.fx) applyFxSetup(s.fx);
             applyGvSetup(s.guestView);
             if (s.saveSolo !== undefined) { saveSoloPhotos = s.saveSolo !== false; refreshSoloUI(); }
+            if (s.shareEmail !== undefined) { shareEmail = cleanShareEmail(s.shareEmail); refreshShareEmailUI(); }
             brand = cleanBrand(s.brand);
             applyPaySetup(s.pay);
             applyFramesSetup(s);

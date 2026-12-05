@@ -29043,12 +29043,12 @@
               and printed photos are never changed.</p>
             <label class="switch-row" id="liveBrightAutoRow">
               <span>Auto-adjust live view brightness</span>
-              <input type="checkbox" id="liveBrightAutoToggle" checked>
+              <input type="checkbox" id="liveBrightAutoToggle">
             </label>
-            <p class="panel-hint" id="liveBrightAutoHint" style="margin-top:4px;">On (default): the booth checks the
-              live picture continuously and brightens dark rooms, flash setups, and mirror glass automatically (up to
-              300%) while protecting bright whites. It never goes below the manual setting below, and never darkens an
-              already bright picture.</p>
+            <p class="panel-hint" id="liveBrightAutoHint" style="margin-top:4px;">Off (default): turn on when dark rooms,
+              flash setups, or mirror glass make the live picture dark. The booth then checks the live picture continuously
+              and brightens it automatically (up to 300%) while protecting bright whites. It never goes below the manual
+              setting below, and never darkens an already bright picture.</p>
             <select class="cam-select" id="liveBrightSel" aria-label="Live view brightness (manual)">
               <option value="1">Manual: Normal</option>
               <option value="1.25">Manual: Brighter (125%)</option>
@@ -66454,8 +66454,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function liveBrightAutoOn() {
         try {
           var v = localStorage.getItem(liveBrightAutoKey());
-          return v === null ? true : v === '1';   // on by default (like dslrBooth) so dark flash/mirror previews auto-brighten
-        } catch (e) { return true; }
+          return v === '1';   // off by default; operator can opt in for dark flash/mirror previews
+        } catch (e) { return false; }
       }
       function liveManualBrightness() {
         var v = 1;

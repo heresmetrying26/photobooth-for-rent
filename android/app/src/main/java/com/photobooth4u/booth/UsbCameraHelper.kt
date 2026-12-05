@@ -62,6 +62,11 @@ class UsbCameraHelper(private val ctx: Context) {
         private const val SESSION_OPEN = 0x201E
         private const val BUSY = 0x2019
         private const val NOTREADY = 0xA102   // Canon: "not ready yet, ask again"
+        private const val EOS_AF_MODE = 0xD108   // Canon lens AF/MF switch (3 = MF)
+        private const val EOS_AVAIL_SHOTS = 0xD11B   // Canon remaining shots (0 when SaveTo=Host until 0x911A is sent)
+        private const val EOS_SAVETO = 0xD11C   // Canon capture destination (1/2 = Card, 4 = Host/PC, 6 = Both)
+        private const val SAVETO_CARD = 2
+        private const val SAVETO_HOST = 4
         private const val EOS_MULTI_ASPECT = 0xD194   // Canon Aspect ratio (0=3:2, 1=1:1, 2=4:3, 3/7=16:9)
 
         // Nikons in MTP mode (D3400, D5600...) may not list their own commands, but they still answer them.
@@ -127,17 +132,24 @@ class UsbCameraHelper(private val ctx: Context) {
     private var setupNote = ""
     private var diag = ""
     @Volatile private var rovingMode = false
-    @Volatile private var rovingSaveToCard = true
+    @Volatile private var rovingSaveToCard = false
     private var keepOnCard = false
 
     // Canon
     private val eosVals = HashMap<Int, Long>()
+    private val eosAvail = HashMap<Int, List<Long>>()
     private val canonNew = ArrayList<LongArray>()      // new files: { handle, event, format, size }
     private var liveAt = 0L
+    private var canonLiveOffAt = 0L
     private var keepAt = 0L
     private var recoverNext = false      // the booth asked for a clean start: the Canon leaves remote mode before it is switched on again
     private var pollAt = -1L
+    private var lastPollEvents = 0
     private var gotFrame = false
+    private var canonToHost = false
+    private var canonHostGaveUp = false
+    private var canonHostWorked = false
+    private var canonDestOrig = SAVETO_CARD
     private var canonAspectChanged = false
     private var canonAspectCrop = false
     private var canonAspectOrig = 0
@@ -280,6 +292,7 @@ class UsbCameraHelper(private val ctx: Context) {
             method == "POST" && path == "/printer/diag/print" -> printerDiagPrint(out, body)
             method == "POST" && path == "/print" -> printJson(out, body)
             method == "GET" && path == "/camera" -> json(out, listAny())
+            method == "GET" && path == "/camera/info" -> json(out, cameraInfoJson())
             method == "POST" && path == "/camera/open" -> json(out, openAny(query.contains("fresh=1"), query.contains("saveToCard=1")))
             method == "POST" && path == "/camera/live" -> {
                 val on = !query.contains("on=0")
@@ -291,7 +304,7 @@ class UsbCameraHelper(private val ctx: Context) {
                 if (f == null) reply(out, 204, "image/jpeg", ByteArray(0)) else reply(out, 200, "image/jpeg", f)
             }
             method == "POST" && path == "/camera/capture" -> reply(out, 200, "image/jpeg", if (gopro.isOpen()) goTry { gopro.capture() } else capture())
-            method == "POST" && path == "/camera/af" -> json(out, if (gopro.isOpen()) JSONObject() else autoFocus())   // a GoPro focuses by itself
+            method == "POST" && path == "/camera/af" -> json(out, if (gopro.isOpen()) JSONObject() else autoFocus(query.contains("pre=1")))   // a GoPro focuses by itself
             method == "GET" && path == "/camera/battery" -> json(out, JSONObject().put("battery", if (gopro.isOpen()) gopro.batteryNow() else battery()))
             // The booth's Camera check: read the camera's shutter / aperture / ISO and set them (Nikon; any other camera, and a GoPro, answer supported:false)
             method == "GET" && path == "/camera/props" -> json(out, if (gopro.isOpen()) JSONObject().put("supported", false) else synchronized(lock) { needCamera(); exposureJson() })
@@ -700,7 +713,7 @@ class UsbCameraHelper(private val ctx: Context) {
         nikon = vendor == 0x0A || camMaker.contains("nikon", ignoreCase = true)
         canon = !nikon && (vendor == 0x0B || camMaker.contains("canon", ignoreCase = true))
         sony = !nikon && !canon && (vendor == 0x11 || camMaker.contains("sony", ignoreCase = true))
-        val mine = if (canon) intArrayOf(0x9114, 0x9115, 0x9116, 0x9153, 0x9110, 0x910F, 0x9128)
+        val mine = if (canon) intArrayOf(0x9114, 0x9115, 0x9116, 0x9153, 0x9110, 0x910F, 0x9128, 0x911A)
             else if (sony) intArrayOf(0x9201, 0x9202, 0x9205, 0x9207, 0x9209)
             else intArrayOf(0x9201, 0x9203, 0x90C0, 0x90C7, 0x90C8)
         val listed = mine.filter { ops.contains(it) }.joinToString(" ") { Integer.toHexString(it).uppercase() }
@@ -722,6 +735,8 @@ class UsbCameraHelper(private val ctx: Context) {
     private fun closeUsb() {
         releaseUsb()
         live = false; nikon = false; canon = false; sony = false; sonyAt = -1L; sonyVer = 2; sonyDestBlocked = false; lastShutterMs = 0L
+        canonToHost = false; canonHostGaveUp = false; canonHostWorked = false; canonDestOrig = SAVETO_CARD
+        canonLiveOffAt = 0L; lastPollEvents = 0; eosAvail.clear()
         canonAspectChanged = false; canonAspectCrop = false; canonAspectOrig = 0
     }
 
@@ -731,7 +746,8 @@ class UsbCameraHelper(private val ctx: Context) {
             try {
                 if (nikon && live) { try { op(0x9202) } catch (e: CamErr) { throw e } catch (_: Exception) { } }
                 if (canon) {
-                    // Hand the camera back: restore aspect ratio, live view off, out of remote mode.
+                    // Hand the camera back: photos on card again, restore aspect ratio, live view off, out of remote mode.
+                    try { canonToCard(false) } catch (e: CamErr) { throw e } catch (_: Exception) { }
                     try { canonRestoreAspect() } catch (e: CamErr) { throw e } catch (_: Exception) { }
                     try { if (live) setEos(0xD1B0, 0); op(0x9115, 0); op(0x9114, 0) } catch (e: CamErr) { throw e } catch (_: Exception) { }
                 }
@@ -827,11 +843,44 @@ class UsbCameraHelper(private val ctx: Context) {
         return infoJson()
     }
 
-    private fun infoJson(): JSONObject = JSONObject()
-        .put("name", camName).put("model", camModel).put("maker", camMaker)
-        .put("brand", if (nikon) "nikon" else if (canon) "canon" else if (sony) "sony" else "")
-        .put("vendor", vendor).put("liveview", live).put("battery", batteryNow()).put("note", setupNote).put("diag", diag)
-        .put("aspectCrop", canon && canonAspectCrop)
+    private fun infoJson(): JSONObject {
+        val cn = canon
+        val mf = cn && canonLensMf()
+        val older = cn && !has(0x9128)
+        val dslr = cn && canonIsDslr()
+        val keepLive = cn && canonKeepCardAndLcd()
+        return JSONObject()
+            .put("name", camName).put("model", camModel).put("maker", camMaker)
+            .put("brand", if (nikon) "nikon" else if (canon) "canon" else if (sony) "sony" else "")
+            .put("vendor", vendor).put("liveview", live).put("battery", batteryNow()).put("note", setupNote).put("diag", diag)
+            .put("shutterMs", lastShutterMs).put("preFocus", !cn || has(0x9128))
+            .put("olderCanon", older).put("lensMf", mf).put("canonDslr", dslr).put("canonKeepLive", keepLive)
+            .put("saveTo", if (cn) (if (canonToHost) "host" else "card") else "")
+            .put("toCard", cn && !canonToHost && !keepLive && !keepOnCard)
+            .put("aspectCrop", cn && canonAspectCrop)
+    }
+
+    private fun cameraInfoJson(): JSONObject = synchronized(lock) {
+        if (gopro.isOpen()) {
+            return@synchronized JSONObject().put("open", true).put("name", gopro.name()).put("shutterMs", 0)
+        }
+        val d = dev
+        if (conn == null || d == null || !usb.deviceList.containsKey(d.deviceName)) {
+            return@synchronized JSONObject().put("open", false).put("name", "")
+        }
+        val cn = canon
+        val mf = cn && canonLensMf()
+        val older = cn && !has(0x9128)
+        val dslr = cn && canonIsDslr()
+        val keepLive = cn && canonKeepCardAndLcd()
+        JSONObject()
+            .put("open", true).put("name", camName).put("shutterMs", lastShutterMs)
+            .put("preFocus", !cn || has(0x9128)).put("olderCanon", older).put("lensMf", mf)
+            .put("canonDslr", dslr).put("canonKeepLive", keepLive)
+            .put("saveTo", if (cn) (if (canonToHost) "host" else "card") else "")
+            .put("toCard", cn && !canonToHost && !keepLive && !keepOnCard)
+            .put("aspectCrop", cn && canonAspectCrop)
+    }
 
     private fun batteryNow(): Int {
         if (canon) {
@@ -866,8 +915,10 @@ class UsbCameraHelper(private val ctx: Context) {
         needCamera()
         if (!on) {
             if (canon) canonLiveOff() else if (sony) live = false else stopLive()
+        } else if (canon) {
+            canonRestartLive()
         } else if (!live) {
-            if (canon) canonLiveOn() else if (sony) live = true else startLive()
+            if (sony) live = true else startLive()
         }
         Unit
     }
@@ -888,12 +939,14 @@ class UsbCameraHelper(private val ctx: Context) {
 
     private fun capture(): ByteArray = synchronized(lock) {
         needCamera()
-        if (canon) canonCapture() else if (sony) sonyCapture() else nikonCapture()
+        if (canon) {
+            try { canonCapture() } finally { live = false }
+        } else if (sony) sonyCapture() else nikonCapture()
     }
 
     private fun battery(): Int = synchronized(lock) { needCamera(); batteryNow() }
 
-    private fun autoFocus(): JSONObject = synchronized(lock) {
+    private fun autoFocus(isPre: Boolean = false): JSONObject = synchronized(lock) {
         needCamera()
         var afOk = true
         if (nikon) {
@@ -906,10 +959,20 @@ class UsbCameraHelper(private val ctx: Context) {
             }
             afOk = (afR == OK)
         } else if (canon) {
-            val afR = opRetry(0x9128, 1, 0)
-            Thread.sleep(800)
-            try { opRetry(0x9129, 1) } catch (_: Exception) { }
-            afOk = (afR == OK)
+            if (canonLensMf()) {
+                afOk = true   // lens switch is on MF: skip the 800 ms AF pause so live view stays smooth
+            } else if (isPre && canonIsDslr()) {
+                // Canon DSLRs focus inside two-stage canonHalfFull() at capture (or skip AF on MF):
+                // never freeze Live View for 800 ms of slow contrast-detect AF during the countdown.
+                afOk = true
+            } else if (has(0x9128)) {
+                val afR = opRetry(0x9128, 1, 0)
+                Thread.sleep(800)
+                try { opRetry(0x9129, 1) } catch (_: Exception) { }
+                afOk = (afR == OK)
+            } else {
+                afOk = false
+            }
         }
         JSONObject().put("ok", afOk)
     }
@@ -1351,8 +1414,29 @@ class UsbCameraHelper(private val ctx: Context) {
 
     // ================================================================ Canon EOS
     // Canon's own PTP commands (the same ones EOS Utility and gphoto2 use):
-    // 0x9114 remote mode, 0x9115 event mode, 0x9116 events, 0x9110 set a setting,
-    // 0x9153 live view picture, 0x910F / 0x9128-0x9129 shutter, 0x9107 photo in pieces, 0x9117 transfer done.
+    // 0x9114 remote mode, 0x9115 event mode, 0x9116 events, 0x9110 set a setting, 0x911A host disk capacity,
+    // 0x9153 live view picture, 0x910F / 0x9128-0x9129 shutter, 0x9107 / 0x101B photo in pieces, 0x9117/0x9118 transfer done/cancel.
+
+    private fun saneSize(s: Long): Long = if (s > 0x10000000L) 0L else s
+    private fun canonLensMf(): Boolean = canon && eosVals[EOS_AF_MODE] == 3L
+    private fun isCanonRamEvent(ev: Long): Boolean = ev == 0xC186L || ev == 0xC1A9L || ev == 0xC1B8L
+
+    // A mirrorless EOS (R, RP, R5/R6/R7/R8/R10/R50..., M-series) or a DSLR (1100D, 60D, 6D, 70D, 5D, 7D, Rebel...).
+    // libgphoto2 shoots a DSLR with half press, wait for focus, full press, release; one-command param1 = 3 is for mirrorless / EOS M.
+    private fun canonIsDslr(): Boolean {
+        if (!canon) return false
+        val m = "$camName $camModel".uppercase()
+        if (!m.contains("EOS")) return false
+        return !Regex("\\bEOS (R\\d*|RP|RA|M\\d*)\\b").containsMatchIn(m)
+    }
+
+    // Canon EOS 1500D / 2000D / Rebel T7 / Kiss X90: keep SD card backup (SaveTo=Card), keep Live View on both
+    // camera rear LCD and tablet (0xD1B0=3 TFT+PC), and do not drop Live View before each shot.
+    private fun canonKeepCardAndLcd(): Boolean {
+        if (!canon) return false
+        val m = "$camName $camModel".uppercase()
+        return Regex("\\b(1500D|2000D|REBEL\\s*T7|KISS\\s*X90)\\b").containsMatchIn(m)
+    }
 
     private fun opRetry(code: Int, vararg ps: Int): Int {
         val t0 = now()
@@ -1378,9 +1462,32 @@ class UsbCameraHelper(private val ctx: Context) {
         return r
     }
 
+    // 0xC18A: { size, 0xC18A, setting, data type, count, values... }. Keep SaveTo + exposure choices.
+    private fun canonAvail(d: ByteArray, off: Int, size: Int) {
+        val prop = (u32(d, off + 8) and 0xFFFFL).toInt()
+        if (prop != EOS_SAVETO && prop != 0xD101 && prop != 0xD102 && prop != 0xD103 && prop != 0xD109 && prop != 0xD1B8) return
+        val cnt = u32(d, off + 16).toInt()
+        val room = size - 20
+        if (cnt <= 0 || cnt > 128 || room <= 0 || room % cnt != 0) return
+        val es = room / cnt
+        if (es != 1 && es != 2 && es != 4) return
+        val vals = ArrayList<Long>(cnt)
+        for (k in 0 until cnt) {
+            val p = off + 20 + k * es
+            val v = when (es) {
+                4 -> u32(d, p)
+                2 -> le16(d, p).toLong()
+                else -> (d[p].toInt() and 0xFF).toLong()
+            }
+            vals.add(v)
+        }
+        eosAvail[prop] = vals
+    }
+
     /** Reads the camera's news: changed settings, and new photos. */
     private fun canonPoll() {
         pollAt = now()
+        lastPollEvents = 0
         val r = opRead(0x9116)
         val d = r.data
         if (r.code != OK || d == null) return
@@ -1390,13 +1497,150 @@ class UsbCameraHelper(private val ctx: Context) {
             val type = u32(d, off + 4)
             if (size < 8 || off + size > d.size || type == 0L) break
             val end = off + size.toInt()
+            lastPollEvents++
             if (type == 0xC189L && size >= 16) eosVals[(u32(d, off + 8) and 0xFFFF).toInt()] = u32(d, off + 12)       // a setting changed
-            else if ((type == 0xC181L || type == 0xC1A7L) && size >= 12)                                              // a photo was saved on the card
-                canonNew.add(longArrayOf(u32(d, off + 8), type, if (off + 0x12 <= end) le16(d, off + 0x10).toLong() else 0L, if (off + 0x20 <= end) u32(d, off + 0x1C) else 0L))
-            else if (type == 0xC186L && size >= 12)                                                                   // a photo waits in the camera's memory for us
-                canonNew.add(longArrayOf(u32(d, off + 8), type, if (off + 0x0E <= end) le16(d, off + 0x0C).toLong() else 0L, if (off + 0x18 <= end) u32(d, off + 0x14) else 0L))
+            else if (type == 0xC18AL && size >= 20) canonAvail(d, off, size.toInt())                                   // the values a setting can take
+            else if ((type == 0xC181L || type == 0xC1A7L) && size >= 12)                                               // a photo was saved on the card
+                canonNew.add(longArrayOf(u32(d, off + 8), type, if (off + 0x12 <= end) le16(d, off + 0x10).toLong() else 0L, if (off + 0x20 <= end) saneSize(u32(d, off + 0x1C)) else 0L))
+            else if (isCanonRamEvent(type) && size >= 12)                                                              // a photo waits in the camera's memory for us (32-bit or 64-bit event)
+                canonNew.add(longArrayOf(u32(d, off + 8), type, if (off + 0x0E <= end) le16(d, off + 0x0C).toLong() else 0L, if (off + 0x18 <= end) saneSize(u32(d, off + 0x14)) else 0L))
             off = end
         }
+    }
+
+    // A camera left on its self-timer takes the picture 2 or 10 seconds after the shutter command.
+    private fun canonSingleShot() {
+        val dm = eosVals[0xD106] ?: return
+        val isTimer = dm == 0x07L || (dm in 0x10L..0x1FL)
+        if (!isTimer) return
+        try {
+            val r = setEos(0xD106, 0)
+            log("Drive mode was a self-timer ($dm): set to single shot: ${hex(r)}")
+            setupNote += if (r == OK) "Camera was on self-timer; set to single shot. " else "Camera is on self-timer: switch its drive mode to single shot. "
+        } catch (e: CamErr) { throw e } catch (e: Exception) {
+            log("Drive mode not changed: ${e.message}")
+        }
+    }
+
+    // Tell the Canon camera the tablet has plenty of free space (libgphoto2: 0x0FFFFFFF clusters x 4096 B, reset=1).
+    // Without this, Canon EOS firmware sets AvailableShots (0xD11B) to 0 when SaveTo (0xD11C) = 4 (Host)
+    // and silently refuses every capture!
+    private fun canonSendCapacity(): Boolean {
+        if (ops.isNotEmpty() && !has(0x911A)) return false
+        val r = opRetry(0x911A, 0x0FFFFFFF, 0x00001000, 1)
+        log("PCHDDCapacity (0x911A): ${hex(r)}")
+        return r == OK || r == BUSY
+    }
+
+    private fun canonCardValue(): Int {
+        val av = eosAvail[EOS_SAVETO]
+        return if (av != null && !av.contains(SAVETO_CARD.toLong()) && av.contains(1L)) 1 else SAVETO_CARD
+    }
+
+    // Photos straight to tablet memory (SaveTo=Host=4 + PCHDDCapacity), so no SD card is needed and shots never wait on the card.
+    private fun canonSwitchToHost() {
+        canonToHost = false
+        if (keepOnCard || canonKeepCardAndLcd()) {
+            val curCard = eosVals[EOS_SAVETO]
+            if (curCard == SAVETO_HOST.toLong()) {
+                val cardVal = canonCardValue()
+                try { setEos(EOS_SAVETO, cardVal); canonPoll() } catch (e: CamErr) { throw e } catch (_: Exception) { }
+                log("Save to: restored SD card ($cardVal) for $camName")
+                if (eosVals[EOS_SAVETO] == SAVETO_HOST.toLong() && has(0x911A)) {
+                    try { canonSendCapacity() } catch (e: CamErr) { throw e } catch (_: Exception) { }
+                }
+            } else {
+                log("Save to: keeping SD card backup for $camName")
+            }
+            if (keepOnCard) setupNote += "Backup + RAW saved to camera SD card. "
+            return
+        }
+        if (canonHostGaveUp) return
+        val cur = eosVals[EOS_SAVETO] ?: run {
+            log("Save to: this camera doesn't list it, photos stay on the card")
+            return
+        }
+        if (ops.isNotEmpty() && !has(0x911A)) {
+            log("Save to: camera doesn't list PCHDDCapacity (0x911A), photos stay on the card")
+            return
+        }
+        val av = eosAvail[EOS_SAVETO]
+        val hadAvail = eosVals.containsKey(EOS_AVAIL_SHOTS)
+        if (cur == SAVETO_HOST.toLong()) {
+            canonDestOrig = canonCardValue()
+            if (!canonSendCapacity()) {
+                log("Save to: already Host, but PCHDDCapacity (0x911A) was refused; returning to card")
+                canonHostGaveUp = true
+                try { setEos(EOS_SAVETO, canonDestOrig) } catch (e: CamErr) { throw e } catch (_: Exception) { }
+                return
+            }
+            if (hadAvail) {
+                val w0 = now()
+                while (now() - w0 < 1500) {
+                    canonPoll()
+                    if ((eosVals[EOS_AVAIL_SHOTS] ?: 0L) > 0L) break
+                    Thread.sleep(60)
+                }
+                if ((eosVals[EOS_AVAIL_SHOTS] ?: 0L) == 0L) {
+                    log("Save to: already Host, but AvailableShots stayed 0 after PCHDDCapacity; returning to card")
+                    canonHostGaveUp = true
+                    try { setEos(EOS_SAVETO, canonDestOrig) } catch (e: CamErr) { throw e } catch (_: Exception) { }
+                    return
+                }
+            }
+            canonToHost = true
+            log("Save to: already Host (sent PCHDDCapacity); will return it to the card when done")
+            return
+        }
+        if (av != null && !av.contains(SAVETO_HOST.toLong())) {
+            log("Save to: camera doesn't offer Host (offers ${av.joinToString("/")}), photos stay on the card")
+            return
+        }
+        val r = setEos(EOS_SAVETO, SAVETO_HOST)
+        if (r != OK) {
+            eosVals[EOS_SAVETO] = cur
+            log("Save to Host: camera refused (${hex(r)}), photos stay on the card")
+            return
+        }
+        if (!canonSendCapacity()) {
+            log("Save to Host: PCHDDCapacity (0x911A) failed; putting it back on the card")
+            canonHostGaveUp = true
+            try { setEos(EOS_SAVETO, cur.toInt()) } catch (e: CamErr) { throw e } catch (_: Exception) { }
+            return
+        }
+        canonPoll()
+        val nowDest = eosVals[EOS_SAVETO]
+        if (nowDest != null && nowDest != SAVETO_HOST.toLong()) {
+            log("Save to Host: camera kept $nowDest, photos stay on the card")
+            return
+        }
+        if (hadAvail) {
+            val w = now()
+            while (now() - w < 1500) {
+                if ((eosVals[EOS_AVAIL_SHOTS] ?: 0L) > 0L) break
+                Thread.sleep(60)
+                canonPoll()
+            }
+            if ((eosVals[EOS_AVAIL_SHOTS] ?: 0L) == 0L) {
+                log("Save to Host: camera still reports 0 available shots after PCHDDCapacity; putting it back on the card")
+                canonHostGaveUp = true
+                try { setEos(EOS_SAVETO, cur.toInt()) } catch (e: CamErr) { throw e } catch (_: Exception) { }
+                return
+            }
+        }
+        canonDestOrig = cur.toInt()
+        canonToHost = true
+        log("Save to: tablet memory (was $cur${if (hadAvail) "; available shots ${eosVals[EOS_AVAIL_SHOTS]}" else ""}). Photos no longer need or wait for the SD card")
+    }
+
+    private fun canonToCard(giveUp: Boolean) {
+        if (giveUp) canonHostGaveUp = true
+        if (!canonToHost) return
+        canonToHost = false
+        try {
+            val r = setEos(EOS_SAVETO, canonDestOrig)
+            log("Save to: back to the card: ${hex(r)}")
+        } catch (e: CamErr) { throw e } catch (_: Exception) { }
     }
 
     // Canon EOS USB Live View (0x9153) always sends the full uncropped 3:2 frame, while Aspect ratio (0xD194) crops still JPEGs.
@@ -1435,7 +1679,8 @@ class UsbCameraHelper(private val ctx: Context) {
 
     private fun prepareCanon() {
         setupNote = ""
-        eosVals.clear(); canonNew.clear(); gotFrame = false; pollAt = -1L
+        eosVals.clear(); eosAvail.clear(); canonNew.clear(); gotFrame = false; pollAt = -1L; lastPollEvents = 0
+        canonToHost = false; canonDestOrig = SAVETO_CARD; canonLiveOffAt = 0L
         canonAspectChanged = false; canonAspectCrop = false; canonAspectOrig = 0
         if (recoverNext) {
             // The last session ended without a goodbye: leave remote mode before going in again.
@@ -1455,22 +1700,18 @@ class UsbCameraHelper(private val ctx: Context) {
         readInfo()                         // in remote mode the camera lists more commands
         canonPoll()
         for (t in 0 until 5) {
-            if (eosVals.containsKey(0xD11C) || eosVals.containsKey(0xD1B0)) break
+            if (eosVals.containsKey(EOS_SAVETO) && eosVals.containsKey(0xD1B0)) break
             Thread.sleep(50); canonPoll()
         }
-        if (!has(0x9153)) throw CamErr("UNSUPPORTED", "The $camName doesn't send live view over USB.")
-        if (!has(0x910F) && !has(0x9128)) throw CamErr("UNSUPPORTED", "The $camName doesn't take photos over USB.")
-        canonAspect32()
-        if (keepOnCard) {
-            // Keep Canon EOS saving RAW + JPEG to the camera's SD card instead of Host RAM-only (0xD11C = 4).
-            val curDest = eosVals[0xD11C]
-            if (curDest == 4L) {
-                var rDest = setEos(0xD11C, 2)
-                if (rDest != OK) rDest = setEos(0xD11C, 1)
-                log("Canon SaveTo restored from Host (4) -> Card (${hex(rDest)})")
-            }
-            setupNote += "Backup + RAW saved to camera SD card. "
+        if (!rovingMode) {
+            if (!has(0x9153)) throw CamErr("UNSUPPORTED", "The $camName doesn't send live view over USB.")
+            if (!has(0x910F) && !has(0x9128)) throw CamErr("UNSUPPORTED", "The $camName doesn't take photos over USB.")
+            canonSingleShot()
+            canonAspect32()
+        } else {
+            canonNew.clear()
         }
+        try { canonSwitchToHost() } catch (e: CamErr) { throw e } catch (e: Exception) { log("Save to Host not set: ${e.message}") }
         keepAt = now()
     }
 
@@ -1488,18 +1729,30 @@ class UsbCameraHelper(private val ctx: Context) {
         if (has(0x9151)) { val ri = opRetry(0x9151); log("InitiateViewfinder: ${hex(ri)}"); started = ri == OK }
         val mode = eosVals[0xD1B1]
         if (mode != null && mode != 1L) setEos(0xD1B1, 1)            // live view mode
-        val r = setEos(0xD1B0, 2)                                    // live view to the computer (mirror up)
+        val targetOut = if (canonKeepCardAndLcd()) 3 else 2          // 3 = TFT + PC (rear LCD + tablet), 2 = PC only
+        var r = setEos(0xD1B0, targetOut)                            // live view to the tablet (mirror up)
+        if (r != OK && r != BUSY && r != NOTREADY && targetOut == 3) {
+            log("Live view TFT+PC (0xD1B0=3) refused (${hex(r)}): falling back to PC-only (2)")
+            r = setEos(0xD1B0, 2)
+        }
         // Still saving the last photo: not an error, the next frame asks again.
         if (r != OK && !started && (r == BUSY || r == NOTREADY)) { live = false; log("Live view: camera still busy (${hex(r)}), will ask again"); return }
         if (r != OK && !started)
             throw CamErr("LIVEVIEW", "The camera refused live view (${hex(r)}). On the camera: Menu, Live View shoot: Enable; close the menu; mode dial on P, Tv, Av or M. Then try again.")
-        live = true; gotFrame = false; liveAt = now()
+        live = true; gotFrame = false; liveAt = now(); canonLiveOffAt = 0L
     }
 
     private fun canonLiveOff() {
-        if (!live) return
+        val outOn = (eosVals[0xD1B0] ?: 0L) != 0L
+        if (!live && !outOn) return
         try { setEos(0xD1B0, 0); if (has(0x9152)) op(0x9152) } catch (e: CamErr) { throw e } catch (_: Exception) { }
         live = false
+        canonLiveOffAt = now()
+    }
+
+    private fun canonRestartLive() {
+        live = false
+        canonLiveOn()
     }
 
     /** The live view data is a list of blocks { length, type, data }; one of them is the JPEG. */
@@ -1556,7 +1809,7 @@ class UsbCameraHelper(private val ctx: Context) {
                 break
             }
             // Some models leave live view after a photo: switch it back on once.
-            if (!kicked && now() - t0 > 1200 && now() - liveAt > 4000) { kicked = true; setEos(0xD1B0, 2) }
+            if (!kicked && now() - t0 > 1200 && now() - liveAt > 4000) { kicked = true; canonRestartLive() }
             Thread.sleep(15)       // camera not ready with the next picture: look again soon, don't idle (was 50 ms)
         }
         if (last != OK && last != BUSY && last != NOTREADY && last != 0)
@@ -1568,9 +1821,53 @@ class UsbCameraHelper(private val ctx: Context) {
 
     private fun canonShotError(r: Int, res: Long): CamErr {
         if (res == 1L) return CamErr("FOCUS", "The camera couldn't focus, so it didn't take the photo. Point it at something with detail, or set the lens to MF (manual focus).")
-        if (res == 7L || res == 3L) return CamErr("CAPTURE", "The camera can't save the photo (result $res). Check there's an SD card in the camera and it isn't full or locked.")
+        if (res == 3L) return CamErr("CAPTURE", "The camera wasn't ready to shoot (its mirror was still up for live view). Try again in a moment; if it keeps happening, switch the camera off and on.")
+        if (res == 8L) return CamErr("CAPTURE", "The camera can't save the photo: its SD card is locked (write-protect switch). Slide the switch on the side of the card up, or use another card.")
+        if (res == 7L) return CamErr("CAPTURE", "The camera can't save the photo (result $res). Check there's an SD card in the camera and it isn't full or locked.")
         if (r == BUSY || r == NOTREADY) return CamErr("CAPTURE", "The camera is busy (still saving the last photo?). Try again in a moment.")
         return CamErr("CAPTURE", "The camera refused the photo (${hex(r)}${if (res != 0L) ", result $res" else ""}). Close the camera's menu, set the mode dial to P, Tv, Av or M (not video), and check the SD card.")
+    }
+
+    private fun canonDownloadPieces(piece: Int, h: Int, size: Int, cd: StringBuilder): ByteArray {
+        val ms = java.io.ByteArrayOutputStream(size)
+        var off = 0
+        var pr = 0
+        while (off < size) {
+            val part: ByteArray
+            try {
+                val p = opRead(piece, h, off, minOf(1048576, size - off))
+                pr = p.code
+                part = p.bytes
+            } catch (e: CamErr) {
+                if (e.code == "GONE") throw e
+                cd.append("; pieces ${hex(piece)} failed ${e.message}")
+                pr = 0
+                break
+            } catch (e: Exception) {
+                cd.append("; pieces ${hex(piece)} failed ${e.message}")
+                pr = 0
+                break
+            }
+            if (pr != OK || part.isEmpty()) break
+            ms.write(part)
+            off += part.size
+        }
+        cd.append("; pieces ${hex(piece)} ${hex(pr)} $off B")
+        return if (pr == OK && off >= size) ms.toByteArray() else ByteArray(0)
+    }
+
+    private fun canonDownloadObject(h: Int, sizeIn: Int, isRam: Boolean, cd: StringBuilder): ByteArray {
+        // For RAM / direct-transfer objects (0xC186 / 0xC1A9 / 0xC1B8), libgphoto2 downloads directly in 1 MB chunks via
+        // GetPartialObject (0x101B) — calling GetObject (0x1009) on a RAM handle fails or stalls on many EOS models.
+        if (isRam && sizeIn > 0) {
+            val b1 = canonDownloadPieces(0x101B, h, sizeIn, cd)
+            if (b1.size >= 4) return b1
+            if (has(0x9107)) {
+                val b2 = canonDownloadPieces(0x9107, h, sizeIn, cd)
+                if (b2.size >= 4) return b2
+            }
+        }
+        return downloadObject(h, sizeIn, cd)
     }
 
     private fun canonCollectJpegs(files: List<LongArray>, maxPhotos: Int = Int.MAX_VALUE): List<ByteArray> {
@@ -1578,28 +1875,40 @@ class UsbCameraHelper(private val ctx: Context) {
         val resolved = ArrayList<Pair<LongArray, Int>>(files.size)
         for (o in files) {
             var fmt = o[2].toInt()
-            if (fmt == 0) fmt = peekObjectFormat(o[0].toInt())
+            if (fmt == 0 && !isCanonRamEvent(o[1])) fmt = peekObjectFormat(o[0].toInt())
             resolved.add(Pair(o, fmt))
         }
         val cd = StringBuilder("files " + resolved.joinToString(",") { java.lang.Long.toHexString(it.first[0]).uppercase() + "/" + Integer.toHexString(it.second).uppercase() })
-        // JPEG first, then anything else that isn't RAW (CRW / CR2 / CR3).
+        // Prefer RAM JPEG first when saving to host, then card JPEG, then anything else that isn't RAW (CRW / CR2 / CR3).
         val order = ArrayList<LongArray>()
-        for ((o, fmt) in resolved) if (fmt == 0x3801 || fmt == 0x3808) order.add(o)
+        for ((o, fmt) in resolved) if ((fmt == 0x3801 || fmt == 0x3808) && (!canonToHost || isCanonRamEvent(o[1]))) order.add(o)
+        for ((o, fmt) in resolved) if ((fmt == 0x3801 || fmt == 0x3808) && canonToHost && !isCanonRamEvent(o[1])) order.add(o)
         for ((o, fmt) in resolved) if (fmt != 0x3801 && fmt != 0x3808 && !isRawObjectFormat(fmt)) {
-            val magicOk = if (fmt == 0) peekIsJpegHeader(o[0].toInt()) else null
+            val magicOk = if (fmt == 0 && !isCanonRamEvent(o[1])) peekIsJpegHeader(o[0].toInt()) else null
             if (magicOk != false) order.add(o)
         }
+        val downloadedHandles = HashSet<Long>()
         try {
             for (o in order) {
-                val b = downloadObject(o[0].toInt(), o[3].toInt(), cd)
+                val b = canonDownloadObject(o[0].toInt(), o[3].toInt(), isCanonRamEvent(o[1]), cd)
                 if (b.size > 4 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()) {
+                    downloadedHandles.add(o[0])
                     out.add(b)
                     if (out.size >= maxPhotos) break
                 }
             }
         } finally {
-            // Photos waiting in the camera's memory: tell it we're done so it frees them.
-            for (o in files) if (o[1] == 0xC186L) { try { op(0x9117, o[0].toInt()) } catch (_: Exception) { } }
+            // Photos waiting in the camera's memory: TransferComplete (0x9117) on downloaded, CancelTransfer (0x9118) on skipped RAW so RAM frees immediately.
+            for (o in files) {
+                if (isCanonRamEvent(o[1])) {
+                    try {
+                        if (!downloadedHandles.contains(o[0]) && has(0x9118)) opRetry(0x9118, o[0].toInt())
+                        else opRetry(0x9117, o[0].toInt())
+                    } catch (e: CamErr) {
+                        if (e.code == "GONE") throw e
+                    } catch (_: Exception) { }
+                }
+            }
         }
         log("Photo download: $cd")
         return out
@@ -1610,6 +1919,10 @@ class UsbCameraHelper(private val ctx: Context) {
 
     private fun canonPollNewList(): List<ByteArray> {
         canonKeep()
+        if (canonToHost) {
+            val av = eosVals[EOS_AVAIL_SHOTS]
+            if (av == null || av < 100L) { try { canonSendCapacity() } catch (e: CamErr) { throw e } catch (_: Exception) { } }
+        }
         canonPoll()
         if (canonNew.isEmpty()) return emptyList()
         val files = ArrayList<LongArray>()
@@ -1621,60 +1934,212 @@ class UsbCameraHelper(private val ctx: Context) {
 
     private fun canonPollNew(): ByteArray? = canonPollNewList().firstOrNull()
 
+    // Two-stage DSLR shutter release: half press (1), short wait/poll for focus, full press (2), release (2), poll, release (1).
+    private fun canonHalfFull(lensMf: Boolean, skipAf: Boolean, lvStillOn: Boolean = false): Int {
+        var afFlag = if (skipAf && !lensMf) 1 else 0
+        var h = opRetry(0x9128, 1, afFlag)
+        if (h != OK && afFlag == 1) { afFlag = 0; h = opRetry(0x9128, 1, 0) }
+        if (h == OK) {
+            val fast = lensMf || afFlag == 1
+            val maxWait = if (fast) 80L else if (lvStillOn) 550L else 350L
+            val fw = now()
+            while (now() - fw < maxWait) {
+                canonPoll()
+                if (fast && lastPollEvents > 0) break
+                Thread.sleep(40)
+            }
+        }
+        var f = if (h == OK) opRetry(0x9128, 2, afFlag) else h
+        if (f != OK && afFlag == 1) f = opRetry(0x9128, 2, 0)
+        try {
+            opRetry(0x9129, 2)
+            canonPoll()
+            opRetry(0x9129, 1)
+        } catch (e: CamErr) {
+            if (e.code == "GONE") throw e
+        } catch (_: Exception) { }
+        log("Half / full press (mf=${if (lensMf) "1" else "0"} af=$afFlag): ${hex(h)} / ${hex(f)}")
+        return f
+    }
+
     private fun canonCapture(): ByteArray {
         val t0 = now()
         canonPoll()
+        canonSingleShot()
         if (!canonAspectCrop) canonAspect32()
+        // Refresh host disk capacity before shooting if AvailableShots (0xD11B) is low or unknown (libgphoto2).
+        if (canonToHost) {
+            val avShots = eosVals[EOS_AVAIL_SHOTS]
+            if (avShots == null || avShots < 100L) {
+                canonSendCapacity()
+                canonPoll()
+            }
+        }
+        val isDslr = canonIsDslr()
+        val dropLvForShot = isDslr && !canonKeepCardAndLcd()
+        // Canon DSLRs (1100D, 60D, 6D, 70D, 5D, 1300D, Rebel...): turning Live View off drops the mirror into optical
+        // mode for fast phase-detect AF and mechanical X-sync for external flashes/strobes. During a booth session "Pose"
+        // already turned Live View off 600 ms earlier, so canonLiveOffAt is already >= 350 ms (0 ms wait).
+        if (dropLvForShot) {
+            var turnedOffHere = false
+            if (live || (eosVals[0xD1B0] ?: 0L) != 0L) {
+                log("DSLR capture: ending live view before shutter")
+                canonLiveOff()
+                turnedOffHere = true
+            }
+            val maxSettle = if (turnedOffHere) 500L else 350L
+            val minSettle = if (turnedOffHere) 320L else 220L
+            while (canonLiveOffAt > 0L && now() - canonLiveOffAt < maxSettle) {
+                canonPoll()
+                if ((eosVals[0xD1B0] ?: 0L) == 0L && now() - canonLiveOffAt >= minSettle) break
+                Thread.sleep(40)
+            }
+        }
         canonNew.clear()
         val lagSw = now()
+        val oldEos = !has(0x9128)
+        val lensMf = canonLensMf()
+        var tried910F = false
         var r: Int
-        if (ops.contains(0x9128)) {
-            // Newer EOS: press the shutter all the way (it focuses, then shoots), then let go.
-            r = opRetry(0x9128, 3, 0)
-            log("RemoteReleaseOn: ${hex(r)}")
-            if (r == OK) { try { opRetry(0x9129, 3) } catch (e: CamErr) { throw e } catch (_: Exception) { } }
-            else {
-                val h = opRetry(0x9128, 1, 0)                          // half press (focus)
-                val f = if (h == OK) opRetry(0x9128, 2, 0) else h      // full press
-                try { opRetry(0x9129, 2); opRetry(0x9129, 1) } catch (e: CamErr) { throw e } catch (_: Exception) { }
-                log("Half / full press: ${hex(h)} / ${hex(f)}")
-                r = f
+        if (!oldEos) {
+            if (isDslr) {
+                r = canonHalfFull(lensMf, false, !dropLvForShot)
+            } else {
+                r = opRetry(0x9128, 3, if (lensMf) 1 else 0)
+                log("RemoteReleaseOn: ${hex(r)}")
+                if (r == OK) {
+                    Thread.sleep(80)
+                    canonPoll()
+                    try { opRetry(0x9129, 3) } catch (e: CamErr) { if (e.code == "GONE") throw e } catch (_: Exception) { }
+                } else {
+                    r = canonHalfFull(lensMf, false, !dropLvForShot)
+                }
             }
-            if (r != OK) throw canonShotError(r, 0)
+            if (r != OK) throw canonShotError(r, 0L)
         } else {
-            // Older EOS (60D, 7D, 550D...): one command; its answer says if it fired.
+            // Older EOS without 0x9128 (550D, 50D...): one command; its answer says if it fired.
+            tried910F = true
             var a = opP(0x910F)
             r = a.code
             if (r == BUSY || r == NOTREADY) { Thread.sleep(400); a = opP(0x910F); r = a.code }
-            val res = if (a.params.isNotEmpty()) a.params[0].toLong() and 0xFFFFFFFFL else 0L
+            var res = if (a.params.isNotEmpty()) a.params[0].toLong() and 0xFFFFFFFFL else 0L
             log("RemoteRelease: ${hex(r)}, result $res")
+            if (r == OK && res == 3L) {
+                log("Mirror still up (result 3): ending live view and pressing again")
+                canonLiveOff()
+                Thread.sleep(500)
+                a = opP(0x910F); r = a.code
+                if (r == BUSY || r == NOTREADY) { Thread.sleep(400); a = opP(0x910F); r = a.code }
+                res = if (a.params.isNotEmpty()) a.params[0].toLong() and 0xFFFFFFFFL else 0L
+                log("RemoteRelease (after mirror down): ${hex(r)}, result $res")
+            }
             if (r != OK || res != 0L) throw canonShotError(r, res)
         }
         // Wait for the camera to say where the photo is (RAW + JPEG: two files).
         val files = ArrayList<LongArray>()
-        val e0 = now()
+        var e0 = now()
         var firstAt = -1L
-        while (now() - e0 < 15000) {
-            canonPoll()
-            for (o in canonNew) if (o[2] != 0x3001L) files.add(o)     // not folders
-            canonNew.clear()
-            if (files.isNotEmpty() && firstAt < 0) {
-                firstAt = now() - e0
-                lastShutterMs = minOf(now() - lagSw, 10000L)
+        var attempt = 0
+        val maxAttempt = if (oldEos) 1 else 2
+        var skipWait = false
+        while (true) {
+            var limit = if (canonToHost) 4500L else if (attempt == 0) 6000L else 7000L
+            if (attempt == 0 && lensMf) limit = minOf(limit, 4000L)
+            while (!skipWait && now() - e0 < limit) {
+                canonPoll()
+                for (o in canonNew) if (o[2] != 0x3001L) files.add(o)     // not folders
+                canonNew.clear()
+                if (files.isNotEmpty() && firstAt < 0) {
+                    firstAt = now() - e0
+                    if (attempt == 0) {
+                        lastShutterMs = minOf(now() - lagSw, 10000L)
+                        log("Shutter lag $lastShutterMs ms")
+                    }
+                }
+                val hasJpeg = files.any { it[2] == 0x3801L }
+                val settleMs = if (hasJpeg) 120L else if (keepOnCard || !canonToHost) 1200L else 220L
+                if (firstAt >= 0 && now() - e0 - firstAt > settleMs) break
+                Thread.sleep(50)
             }
-            if (firstAt >= 0 && now() - e0 - firstAt > 350) break
-            Thread.sleep(80)
+            skipWait = false
+            if (files.isNotEmpty() || attempt >= maxAttempt) break
+            attempt++
+            if (attempt == 1) {
+                log("EOS: no photo ${now() - e0} ms after shutter (saveTo=${if (canonToHost) "host" else "card"}). Retrying")
+                if (live || (eosVals[0xD1B0] ?: 0L) != 0L) {
+                    canonLiveOff()
+                    Thread.sleep(350)
+                }
+                canonPoll(); canonNew.clear()
+            } else {
+                log("EOS: still no photo ${now() - e0} ms after shutter. Trying fallback shutter")
+            }
+            if (oldEos) {
+                var a2 = opP(0x910F); var r2 = a2.code
+                if (r2 == BUSY || r2 == NOTREADY) { Thread.sleep(400); a2 = opP(0x910F); r2 = a2.code }
+                val res2 = if (a2.params.isNotEmpty()) a2.params[0].toLong() and 0xFFFFFFFFL else 0L
+                log("RemoteRelease (second try): ${hex(r2)}, result $res2")
+                if (r2 != BUSY && r2 != NOTREADY && (r2 != OK || res2 != 0L)) throw canonShotError(r2, res2)
+            } else if (isDslr && ((attempt == 1 && lensMf) || attempt >= 2) && !tried910F && has(0x910F)) {
+                // Fallback on DSLRs that also list 0x910F (1100D, 60D, 6D...): fires cleanly and reports exact result code (1/3/7/8) on failure.
+                tried910F = true
+                var a2 = opP(0x910F); var r2 = a2.code
+                if (r2 == BUSY || r2 == NOTREADY) { Thread.sleep(400); a2 = opP(0x910F); r2 = a2.code }
+                val res2 = if (a2.params.isNotEmpty()) a2.params[0].toLong() and 0xFFFFFFFFL else 0L
+                log("RemoteRelease (0x910F fallback): ${hex(r2)}, result $res2")
+                if (r2 != BUSY && r2 != NOTREADY && (r2 != OK || res2 != 0L)) {
+                    if (res2 == 7L || res2 == 8L) throw canonShotError(r2, res2)
+                    if (attempt >= maxAttempt) throw canonShotError(r2, res2)
+                    skipWait = true
+                }
+            } else {
+                val r2 = if (isDslr) {
+                    canonHalfFull(lensMf, true, false)
+                } else {
+                    val rr = opRetry(0x9128, 3, 1)
+                    if (rr == OK) {
+                        Thread.sleep(80)
+                        canonPoll()
+                        try { opRetry(0x9129, 3) } catch (e: CamErr) { if (e.code == "GONE") throw e } catch (_: Exception) { }
+                    }
+                    rr
+                }
+                val busy2 = r2 == BUSY || r2 == NOTREADY
+                if (!busy2 && r2 != OK && attempt >= maxAttempt) throw canonShotError(r2, 0L)
+                skipWait = r2 != OK && !busy2
+            }
+            e0 = now()
         }
-        if (files.isEmpty())
+        if (files.isEmpty()) {
+            // Never leave the shutter button held down: the next live view / photo would be refused.
+            if (!oldEos) {
+                try { if (isDslr) { op(0x9129, 2); op(0x9129, 1) } else op(0x9129, 3) } catch (e: CamErr) { if (e.code == "GONE") throw e } catch (_: Exception) { }
+            }
+            if (canonToHost && !canonHostWorked) {
+                log("No photo yet since the camera was set to tablet memory: putting it back on the card")
+                canonToCard(true)
+            }
             throw CamErr("FOCUS", "The camera didn't take a photo. It may not have focused: point it at something with detail, or set the lens to MF (manual focus). Also check there's an SD card in the camera and it isn't full or locked.")
-        val cd = StringBuilder("files " + files.joinToString(",") { java.lang.Long.toHexString(it[0]).uppercase() + "/" + java.lang.Long.toHexString(it[2]).uppercase() })
+        }
+        val ramPhoto = files.any { isCanonRamEvent(it[1]) }
+        val cardPhoto = files.any { !isCanonRamEvent(it[1]) }
+        if (canonToHost && !ramPhoto && cardPhoto) {
+            log("The camera reported the photo on its card although it was set to tablet memory: putting it back on the card")
+            canonToCard(true)
+        }
+        val cd = StringBuilder((if (ramPhoto) "sent to tablet " else "on card ") + "files " + files.joinToString(",") { java.lang.Long.toHexString(it[0]).uppercase() + "/" + java.lang.Long.toHexString(it[2]).uppercase() })
         val img = canonDownloadFiles(files)
         if (img == null) {
+            if (ramPhoto && canonToHost && !canonHostWorked) {
+                log("The photo didn't come through from the camera's memory: putting it back on the card")
+                canonToCard(true)
+            }
             val nonRaw = files.filter { it[2] != 0xB101L && it[2] != 0xB103L && it[2] != 0xB108L }
             if (nonRaw.isEmpty()) throw CamErr("CAPTURE", "The camera saved a RAW photo. Set Image quality to JPEG on the camera (L, M or S; RAW + JPEG also works).")
             throw CamErr("CAPTURE", "The photo didn't come through from the camera ($cd).")
         }
-        log("Photo ${img.size / 1024} KB in ${now() - t0} ms")
+        if (ramPhoto && canonToHost) canonHostWorked = true
+        log("Photo ${img.size / 1024} KB in ${now() - t0} ms (${if (ramPhoto) "sent to tablet" else "via card"})")
         return img
     }
 

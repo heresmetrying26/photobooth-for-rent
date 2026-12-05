@@ -129,7 +129,7 @@ class WirelessCameraHelper(private val ctx: Context) {
     @Volatile private var ccapiSession: CcapiSession? = null
     @Volatile private var sonyHttpSession: SonyHttpSession? = null
     @Volatile private var goproSession: GoProWifiSession? = null
-    @Volatile private var saveToCard: Boolean = true
+    @Volatile private var saveToCard: Boolean = false
     @Volatile private var liveViewWanted: Boolean = false
     @Volatile private var lastError: String = ""
 

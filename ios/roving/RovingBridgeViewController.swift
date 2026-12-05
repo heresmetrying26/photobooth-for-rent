@@ -56,7 +56,7 @@ final class RovingBridgeViewController: UIViewController,
     private let stateLock = NSLock()
     private var targetUrl: String = ""
     private var vibrateOnSend: Bool = true
-    private var saveToCardEnabled: Bool = true
+    private var saveToCardEnabled: Bool = false
     private var sentPhotosCount: Int = 0
     private var sessionPhotos: [SessionPhoto] = []
     private var previewingPhoto: SessionPhoto?
@@ -296,7 +296,7 @@ final class RovingBridgeViewController: UIViewController,
         let ud = UserDefaults.standard
         let savedUrl = ud.string(forKey: Keys.targetUrl) ?? ""
         let vib = ud.object(forKey: Keys.vibrate) as? Bool ?? true
-        let saveCard = ud.object(forKey: Keys.saveToCard) as? Bool ?? true
+        let saveCard = ud.object(forKey: Keys.saveToCard) as? Bool ?? false
         stateLock.lock()
         targetUrl = savedUrl
         vibrateOnSend = vib

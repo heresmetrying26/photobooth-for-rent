@@ -159,7 +159,7 @@ class RovingBridgeActivity : AppCompatActivity() {
     private var vibrateOnSend: Boolean = true
     @Volatile private var pickToSendMode: Boolean = false
     @Volatile private var defaultBrightness: Int = 0
-    @Volatile private var saveToCardEnabled: Boolean = true
+    @Volatile private var saveToCardEnabled: Boolean = false
     private var sentPhotosCount: Int = 0
 
     // UI elements
@@ -509,7 +509,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         vibrateOnSend = p.getBoolean(KEY_VIBRATE, true)
         pickToSendMode = p.getBoolean(KEY_PICK_TO_SEND, false)
         defaultBrightness = p.getInt(KEY_BRIGHTNESS, 0).coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
-        saveToCardEnabled = p.getBoolean(KEY_SAVE_TO_CARD, true)
+        saveToCardEnabled = p.getBoolean(KEY_SAVE_TO_CARD, false)
     }
 
     private fun savePrefs() {

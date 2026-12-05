@@ -39789,7 +39789,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // With "Ready design" and nothing usable picked yet the slideshow uses the Polaroid card, so its card options stay available.
         if (sco) sco.style.display = (gifSlideFrame === 'card' || (gifSlideFrame === 'ready' && !sTheme)) ? '' : 'none';
         var sh = document.getElementById('gifSlideHint');
-        if (sh) sh.textContent = gifSlideFrame === 'layout'
+        // File format "MP4 video" (GIF video): the slideshow is built bigger (up to 1080p) and a Polaroid card / background is left out.
+        var slideVid = (typeof gifFormat !== 'undefined' && gifFormat === 'mp4');
+        var slideCardPlain = gifSlideFrame === 'card' || (gifSlideFrame === 'ready' && !sTheme);
+        if (sh) sh.textContent = (gifSlideFrame === 'layout'
           ? 'Plain still photos, no motion. Linked to your chosen layout (' + curLayoutName + ') — final photos drop in one by one, then the finished layout holds.'
           : gifSlideFrame === 'ready'
             ? (sTheme
@@ -39799,7 +39802,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 : 'Pick a one-photo design above. Until you do, the slideshow uses the Polaroid card.'))
             : gifSlideFrame === 'design'
               ? 'Each final photo is placed in your event design (template, backdrop, title) and the GIF takes that design\'s size. Uses your chosen layout (' + curLayoutName + ') if it holds one photo, otherwise the Solo layout.'
-              : 'The slide is shaped like the guests\' photos, so nothing is cropped. Each final photo shows about a second on a Polaroid card, then fades. Loop mode does not apply.';
+              : 'The slide is shaped like the guests\' photos, so nothing is cropped. Each final photo shows for half a second on a Polaroid card, then the next one cuts in. Loop mode does not apply.')
+          + (slideVid
+            ? (slideCardPlain
+              ? ' As a GIF video the photos fill the whole picture, sharp, up to 1080p, with no card or background. The card and background above are used for the GIF file only.'
+              : ' As a GIF video the pictures are built sharper, up to 1080p.')
+            : '');
         var scs = document.getElementById('gifSlideCardSelect'); if (scs) scs.value = gifSlideCard;
         var sbs = document.getElementById('gifSlideBgSelect'); if (sbs) sbs.value = gifSlideBg;
 
@@ -40551,10 +40559,53 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return encoderLib.quantize(samp, 256, { format: uniq <= 1800 ? 'rgb565' : 'rgb444' });
       }
 
+      // Floyd-Steinberg colour reduction for a still photo: the same job as gifenc.applyPalette (every pixel gets a colour from the
+      // 256-colour palette) but whatever colour a pixel could not show is handed to its neighbours. Skin, blush and soft backgrounds
+      // keep their real colours instead of flattening into flat bands (a plain nearest-colour pass turned the pink of a cheek beige).
+      // A pixel that is already almost a palette colour passes nothing on, so a white card or a plain backdrop stays clean (no speckle,
+      // and it compresses far smaller). Self-contained on purpose: it is also pasted into the GIF worker (toString).
+      function gifDitherFS(rgba, w, h, pal) {
+        var n = pal.length, pr = new Int16Array(n), pg = new Int16Array(n), pb = new Int16Array(n), i;
+        for (i = 0; i < n; i++) { pr[i] = pal[i][0]; pg[i] = pal[i][1]; pb[i] = pal[i][2]; }
+        var lut = new Int16Array(32768); lut.fill(-1);           // nearest palette colour per 5-5-5 bit colour, filled as pixels need it (small = fast)
+        var out = new Uint8Array(w * h), rowLen = (w + 2) * 3;
+        var cur = new Float32Array(rowLen), nxt = new Float32Array(rowLen);
+        for (var y = 0; y < h; y++) {
+          var fwd = (y & 1) === 0, dx = fwd ? 3 : -3;            // snake through the rows so the error never drifts one way
+          for (var s = 0; s < w; s++) {
+            var x = fwd ? s : w - 1 - s, p = (y * w + x) << 2, e = (x + 1) * 3;
+            var r = rgba[p] + cur[e], g = rgba[p + 1] + cur[e + 1], b = rgba[p + 2] + cur[e + 2];
+            r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+            var key = (((r | 0) >> 3) << 10) | (((g | 0) >> 3) << 5) | ((b | 0) >> 3);
+            var idx = lut[key];
+            if (idx < 0) {
+              var cr = ((r | 0) & 248) | 4, cg = ((g | 0) & 248) | 4, cb = ((b | 0) & 248) | 4, best = 0, bd = 1e9;
+              for (i = 0; i < n; i++) {
+                var qr = cr - pr[i], qg = cg - pg[i], qb = cb - pb[i], d = qr * qr * 2 + qg * qg * 4 + qb * qb * 3;
+                if (d < bd) { bd = d; best = i; }
+              }
+              idx = lut[key] = best;
+            }
+            out[y * w + x] = idx;
+            var er = r - pr[idx], eg = g - pg[idx], eb = b - pb[idx];
+            if (er * er + eg * eg + eb * eb <= 90) continue;     // already (almost) a palette colour: nothing to pass on
+            er *= 0.7; eg *= 0.7; eb *= 0.7;                     // less than all of it: no bright speckles in skin, no worm patterns
+            var a = e + dx, bk = e - dx;
+            cur[a] += er * 0.4375; cur[a + 1] += eg * 0.4375; cur[a + 2] += eb * 0.4375;
+            nxt[bk] += er * 0.1875; nxt[bk + 1] += eg * 0.1875; nxt[bk + 2] += eb * 0.1875;
+            nxt[e] += er * 0.3125; nxt[e + 1] += eg * 0.3125; nxt[e + 2] += eb * 0.3125;
+            nxt[a] += er * 0.0625; nxt[a + 1] += eg * 0.0625; nxt[a + 2] += eb * 0.0625;
+          }
+          var tmp = cur; cur = nxt; nxt = tmp; nxt.fill(0);
+        }
+        return out;
+      }
+
       var _gifWorker = null, _gifWorkerUrl = null, _gifWorkerBroken = false, _gifJobSeq = 0;
       var _gifWorkerCode = [
         sampleRgbaUniform.toString(),
         pickLocalPalette.toString(),
+        gifDitherFS.toString(),
         'var jobs = {};',
         'self.onmessage = function(ev) {',
         '  var d = ev.data || {}, jid = d.jobId;',
@@ -40581,7 +40632,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '      } else {',
         '        var rgba = new Uint8ClampedArray(d.buffer);',
         '        pal = d.localPalettes ? pickLocalPalette(gifenc, rgba, d.width, d.height) : job.globalPal;',
-        '        idx = gifenc.applyPalette(rgba, pal, "rgb565");',
+        '        idx = d.dither ? gifDitherFS(rgba, d.width, d.height, pal) : gifenc.applyPalette(rgba, pal, "rgb565");',
         '        if (d.reuseCount > 0) {',
         '          job.reuseIdx[d.frameIndex] = { idx: idx, pal: pal };',
         '          job.reuseLeft[d.frameIndex] = d.reuseCount;',
@@ -40652,7 +40703,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Fast HD GIF encoder: offloads quantization, palette lookup, and LZW compression to a
       // Web Worker (keeping the UI smooth on Android tablets & laptops) with main-thread fallback.
       // Global palette mode shares one 256-color palette for single-scene motion clips;
-      // localPalettes mode (slideshow) computes a fast per-frame palette without cross-photo banding.
+      // localPalettes mode (slideshow) computes a fast per-frame palette without cross-photo banding; a frame marked `dither` (the
+      // still photos of a slideshow) is also colour-reduced with Floyd-Steinberg (gifDitherFS) so skin and soft colours stay true.
       // Frames marked with reuseOf reuse the earlier frame's quantized palette indices directly.
       async function encodeGif(framesObj, opts) {
         var encoderLib = (typeof gifenc !== 'undefined') ? gifenc : window.gifenc;
@@ -40776,6 +40828,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                   height: height,
                   delay: delay,
                   localPalettes: useLocal,
+                  dither: !!(frame && frame.dither),
                   reuseCount: workerReuseLeft[i] || 0,
                   buffer: rgba.buffer
                 }, [rgba.buffer], 'frameDone');
@@ -40817,7 +40870,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           } else {
             var rgba = await frameRgba(frame);
             pal = useLocal ? pickLocalPalette(encoderLib, rgba, width, height) : globalPalette;
-            index = encoderLib.applyPalette(rgba, pal, 'rgb565');
+            index = (frame && frame.dither) ? gifDitherFS(rgba, width, height, pal) : encoderLib.applyPalette(rgba, pal, 'rgb565');
             if (fbReuseLeft[i] > 0) fbReuseIdx[i] = { idx: index, pal: pal };
           }
 
@@ -41132,7 +41185,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       // ---- Final Shots Slideshow ----
       // Not a timelapse: the final photos one by one on a Polaroid-style card over a plain or gradient background,
-      // with a short cross-fade between them. Needs no recorded motion, only the finished shots.
+      // with a quick sharp slide from one photo to the next (a cross-fade turned into two muddy double-exposure frames in a
+      // 256-colour GIF). Needs no recorded motion, only the finished shots.
       var GIF_SLIDE_BGS = {
         white:    ['#ffffff', '#ffffff'],
         blush:    ['#ffd6e0', '#ffb3c6'],
@@ -41154,11 +41208,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       // Geometry for the Polaroid-card slideshow. Everything follows the SHAPE OF THE GUEST'S PHOTOS (landscape webcam,
       // portrait phone, DSLR 3:2 ...): the photo window uses the shot's own aspect ratio, so nothing is cropped, and the
-      // slide is as tall or as wide as it needs to be. Logical width is 760 (photo ~548 px, matching Solo sharpness while
-      // keeping total pixel count compact for fast tablet encoding and small GIF files).
+      // slide is as tall or as wide as it needs to be. Logical width is 900 (photo ~650 px, about the pixel count of the design
+      // slides) and 760 on low-RAM iPads, which keeps tablet encoding and the GIF file small.
       function slideCardGeometry(aspect) {
         aspect = Math.max(0.5, Math.min(2.2, aspect || 1));
-        var ow = 760, m = Math.round(ow * 0.095), hasCard = !!GIF_SLIDE_CARDS[gifSlideCard];
+        var ow = (typeof isLowRamIos === 'function' && isLowRamIos()) ? 760 : 900, m = Math.round(ow * 0.095), hasCard = !!GIF_SLIDE_CARDS[gifSlideCard];
         var cw = ow - 2 * m, side = hasCard ? cw * 0.055 : 0;
         var pw = cw - 2 * side, ph = pw / aspect;
         var top = side, bottom = hasCard ? side * 3.1 : 0;
@@ -41166,6 +41220,23 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var k = Math.min(1, 960 / Math.max(ow, oh));
         return { ow: ow, oh: oh, cw: cw, ch: ch, pw: pw, ph: ph, side: side, top: top, k: k,
           outW: Math.max(2, Math.round(ow * k)), outH: Math.max(2, Math.round(oh * k)) };
+      }
+
+      // Picture size of a slideshow GIF VIDEO (MP4): the photo's own size, never enlarged, at most 1920 px on the long side and about as many
+      // pixels as 1080p (1920x1080 = 8160 H.264 macroblocks; level 4.0 allows 8192, so a 3:2 photo comes out near 1750x1165, not 1920x1280).
+      // Low-RAM iPads keep a small picture (640 px) so encoding stays light there. Returns even width/height and the scale used.
+      function slideVideoDims(w, h) {
+        w = Math.max(2, Number(w) || 2); h = Math.max(2, Number(h) || 2);
+        var low = (typeof isLowRamIos === 'function' && isLowRamIos());
+        var side = low ? 640 : 1920, area = low ? 640 * 640 : 1920 * 1080;
+        var k = Math.min(1, side / Math.max(w, h), Math.sqrt(area / (w * h)));
+        var ow, oh;
+        for (var g = 0; g < 60; g++) {
+          ow = Math.max(2, Math.round(w * k / 2) * 2); oh = Math.max(2, Math.round(h * k / 2) * 2);
+          if (low || Math.ceil(ow / 16) * Math.ceil(oh / 16) <= 8192) break;
+          k *= 0.99;
+        }
+        return { w: ow, h: oh, k: k };
       }
 
       function paintSlideCard(ctx, shot, G, rotDeg) {
@@ -41184,14 +41255,26 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // The frames of a slideshow. 'card' = Polaroid card sized to the photos; 'design' = each photo placed in the event's own
       // design (template, backdrop, title, overlay, paper size) through the normal layout engine, so a customer's own template
       // sets the size.
-      async function gifSlideshowFrames() {
+      // opts.video = the guest gets a GIF VIDEO (MP4): the photos are built big (up to 1080p) and the Polaroid card / background are left out,
+      // so each photo fills the whole picture. A GIF keeps the card and stays small (<= 960 px, 256 colours).
+      async function gifSlideshowFrames(opts) {
         var shots = (gifSrcShots() || []).filter(function (c) { return !!c; });
         if (!shots.length) return null;
         var n = shots.length;
-        var HOLD = 1300, FADE = 70, STEPS = [0.33, 0.66];
-        var out = document.createElement('canvas'), cur = document.createElement('canvas'), nxt = document.createElement('canvas');
-        out._stepShrink = true; cur._stepShrink = true; nxt._stepShrink = true;
-        var render, ow, oh;
+        var video = !!(opts && opts.video);
+        // Each photo shows for HOLD ms and the next one simply takes its place: a straight cut, nothing in between. One picture per photo
+        // is also the fewest 256-colour frames to build, store and download.
+        var HOLD = 500;
+        var out = document.createElement('canvas');
+        out._stepShrink = true;
+        var render, ow, oh, oc;
+        // The output size of a finished picture: GIF <= 960 px, video up to 1080p (see slideVideoDims).
+        function fitOut(w, h) {
+          if (video) return slideVideoDims(w, h);
+          var k = Math.min(1, 960 / Math.max(w, h));
+          return { w: Math.max(2, Math.round(w * k)), h: Math.max(2, Math.round(h * k)) };
+        }
+        var shotSide = video ? 1920 : 1280;   // size of the photo copies the layouts are built from
 
         function steppedShotCopy(src, maxSide) {
           var r = Math.min(1, maxSide / Math.max(src.width, src.height));
@@ -41202,13 +41285,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var tmp = document.createElement('canvas'); tmp.width = nw; tmp.height = nh;
             var tx = tmp.getContext('2d'); tx.imageSmoothingEnabled = true; tx.imageSmoothingQuality = 'high';
             tx.drawImage(curImg, 0, 0, cw, ch, 0, 0, nw, nh);
+            if (curImg !== src) { curImg.width = 0; curImg.height = 0; }   // an in-between size is not needed again: hand its memory back at once
             curImg = tmp; cw = nw; ch = nh;
           }
           var dst = document.createElement('canvas'); dst.width = tw; dst.height = th;
           var dx = dst.getContext('2d'); dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = 'high';
           dx.drawImage(curImg, 0, 0, cw, ch, 0, 0, tw, th);
+          if (curImg !== src) { curImg.width = 0; curImg.height = 0; }
           dst._isShot = true;
           return dst;
+        }
+
+        // The shrunken copy of photo i, made when ITS picture is drawn (not all photos up front) and handed back right after. The heavy
+        // down-scale of a big camera photo is then one short task per picture, with the screen free to repaint in between, instead of
+        // every photo at once in a single long freeze (measured: 4 camera photos at 24 MP, one 1.5 s freeze).
+        var copies = [];
+        function copyOf(i, maxSide) { return copies[i] || (copies[i] = steppedShotCopy(shots[i], maxSide)); }
+        function dropCopy(i) {
+          var c = copies[i]; copies[i] = null;
+          if (c) { try { c.width = 0; c.height = 0; } catch (e) { } }
         }
 
         if (gifSlideFrame === 'layout') {
@@ -41221,7 +41316,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var imgs = [], blanks = [];
           for (var q = 0; q < nSlots; q++) {
             var src = gifSrcShots()[q] || null;
-            imgs.push(src ? steppedShotCopy(src, 1280) : null);
+            imgs.push(src ? steppedShotCopy(src, shotSide) : null);
             var bl = document.createElement('canvas'); bl.width = 64; bl.height = 64; bl._isShot = true; blanks.push(bl);   // empty box
           }
           var box = document.createElement('canvas');
@@ -41236,15 +41331,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             stampTrialMark(box);
           }
           composeStep(nSlots);
-          var kk = Math.min(1, 960 / Math.max(box.width, box.height));
-          var lw = Math.max(2, Math.round(box.width * kk)), lh = Math.max(2, Math.round(box.height * kk));
+          var lfit = fitOut(box.width, box.height), lw = lfit.w, lh = lfit.h;
           var small = document.createElement('canvas'); small.width = lw; small.height = lh;
           small._stepShrink = true;
-          var sx = small.getContext('2d', { willReadFrequently: true }); sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
+          var sx = small.getContext('2d', { willReadFrequently: !video }); sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
           var lframes = [], lt = 0;
           for (var cnt = 1; cnt <= nSlots; cnt++) {
             (function (count) {
-              lframes.push({ time: lt, make: async function () {
+              lframes.push({ time: lt, dither: true, make: async function () {
                 composeStep(count);
                 sx.fillStyle = isSolo ? '#ffffff' : (currentFrameColor || '#ffffff'); sx.fillRect(0, 0, lw, lh);
                 sx.drawImage(box, 0, 0, lw, lh);
@@ -41253,19 +41347,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             })(cnt);
             lt += (cnt < nSlots) ? 900 : 2400;      // each photo about a second, the finished layout a little longer
           }
-          return { frames: lframes, width: lw, height: lh, durationMs: lt, speed: 1, localPalettes: true };
+          return { frames: lframes, width: lw, height: lh, durationMs: lt, speed: 1, localPalettes: true, video: video, stills: true };
         } else if (gifSlideFrame === 'design') {
           // Chosen layout when it holds ONE photo (this includes 1-photo custom templates); otherwise the Solo layout,
           // which still carries the event's backdrop, colours and title.
           var hasLayD = typeof layoutDef === 'function' ? !!layoutDef(gifSrcLayout()) : !!LAYOUT_DEFS[gifSrcLayout()];
           var key = (hasLayD && shotsNeeded(gifSrcLayout()) === 1) ? gifSrcLayout() : 'solo';
           var isSolo = key === 'solo' && (typeof gifSrcLayout() === 'undefined' || gifSrcLayout() !== 'solo');
-          var sw = 1280;
-          var preSlots = shots.map(function (src) { return steppedShotCopy(src, sw); });
           var box = document.createElement('canvas');
           box._stepShrink = true;
           function compose(i) {
-            var slot = preSlots[i];
+            var slot = copyOf(i, shotSide);
             var po = overlay, pc = currentFrameColor, savedCrop;
             var hasCrops = (typeof shotCrops !== 'undefined') && shotCrops;
             if (hasCrops) { savedCrop = shotCrops[0]; shotCrops[0] = shotCrops[i]; }   // the photo goes in slot 0: bring its own crop along
@@ -41275,13 +41367,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             stampTrialMark(box);
           }
           compose(0);
-          var kd = Math.min(1, 960 / Math.max(box.width, box.height));
-          ow = Math.max(2, Math.round(box.width * kd)); oh = Math.max(2, Math.round(box.height * kd));
-          out.width = cur.width = nxt.width = ow; out.height = cur.height = nxt.height = oh;
-          var oc = out.getContext('2d', { willReadFrequently: true });
-          var cc = cur.getContext('2d', { willReadFrequently: true });
-          var nc = nxt.getContext('2d', { willReadFrequently: true });
-          [oc, cc, nc].forEach(function (c) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; });
+          var dfit = fitOut(box.width, box.height);
+          ow = dfit.w; oh = dfit.h;
           render = function (ctx, i) { compose(i); ctx.fillStyle = (isSolo ? '#ffffff' : (currentFrameColor || '#ffffff')); ctx.fillRect(0, 0, ow, oh); ctx.drawImage(box, 0, 0, ow, oh); };
         } else if (gifSlideFrame === 'ready' && gifSlideDesignTheme()) {
           // The operator's OWN one-photo Ready design (Setup > Extras > Slide frame): every final photo sits in it one by one, whatever layout
@@ -41289,7 +41376,6 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           // then every booth setting is put back (withThemeState), so the next guest never sees a half-swapped booth.
           var rTheme = gifSlideDesignTheme();
           var rKey = gifThemeKey(rTheme);
-          var rSlots = shots.map(function (src) { return steppedShotCopy(src, 1280); });
           var rBox = document.createElement('canvas');
           rBox._stepShrink = true;
           var rFill = '#ffffff';
@@ -41299,96 +41385,64 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (hasCrops) { savedCrop = shotCrops[0]; shotCrops[0] = shotCrops[i]; }   // the photo goes in slot 0: bring its own crop along
             try {
               withThemeState(rTheme, function () {
-                withGifSoloShape(rKey, function () { composeCanvas(rKey, rBox, [rSlots[i]]); });
+                withGifSoloShape(rKey, function () { composeCanvas(rKey, rBox, [copyOf(i, shotSide)]); });
                 rFill = currentFrameColor || '#ffffff';                                  // the design's own frame colour, read while it is applied
               });
             } finally { overlay = po; currentFrameColor = pc; if (hasCrops) shotCrops[0] = savedCrop; }
             stampTrialMark(rBox);
           };
           rCompose(0);
-          var kr = Math.min(1, 960 / Math.max(rBox.width, rBox.height));
-          ow = Math.max(2, Math.round(rBox.width * kr)); oh = Math.max(2, Math.round(rBox.height * kr));
-          out.width = cur.width = nxt.width = ow; out.height = cur.height = nxt.height = oh;
-          var oc = out.getContext('2d', { willReadFrequently: true });
-          var cc = cur.getContext('2d', { willReadFrequently: true });
-          var nc = nxt.getContext('2d', { willReadFrequently: true });
-          [oc, cc, nc].forEach(function (c) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; });
+          var rfit = fitOut(rBox.width, rBox.height);
+          ow = rfit.w; oh = rfit.h;
           render = function (ctx, i) { rCompose(i); ctx.fillStyle = rFill; ctx.fillRect(0, 0, ow, oh); ctx.drawImage(rBox, 0, 0, ow, oh); };
+        } else if (video) {
+          // GIF VIDEO with the Polaroid card (or "Ready design" with nothing usable picked yet): no card and no background, the photo fills
+          // the whole picture. It keeps the photo's own shape (same 0.5-2.2 limits as the card: an extreme photo is cropped, never stretched).
+          var vw0 = shots[0].width, vh0 = shots[0].height;
+          if (vw0 / vh0 > 2.2) vw0 = vh0 * 2.2; else if (vw0 / vh0 < 0.5) vh0 = vw0 / 0.5;
+          var vfit = slideVideoDims(vw0, vh0);
+          ow = vfit.w; oh = vfit.h;
+          render = function (ctx, i) {
+            drawImageCover(ctx, copyOf(i, Math.max(ow, oh)), 0, 0, ow, oh);
+            stampTrialMark(ctx.canvas);
+          };
         } else {
           // Polaroid card (also the fallback for "Ready design" while no usable design is picked yet).
           var G = slideCardGeometry(shots[0].width / shots[0].height);
           ow = G.outW; oh = G.outH;
-          out.width = cur.width = nxt.width = ow; out.height = cur.height = nxt.height = oh;
-          var oc = out.getContext('2d', { willReadFrequently: true });
-          var cc = cur.getContext('2d', { willReadFrequently: true });
-          var nc = nxt.getContext('2d', { willReadFrequently: true });
-          [oc, cc, nc].forEach(function (c) { c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; });
+          // The photo window is about 650 px: draw a copy made for it (a little larger, so the tilt stays sharp), not the full camera photo
+          // (a 12-24 MP photo drawn straight into this CPU-backed picture took 60-150 ms of frozen screen per picture).
+          var cardSide = Math.ceil(Math.max(G.pw, G.ph) * G.k * 1.25);
           render = function (ctx, i) {
             ctx.save(); ctx.scale(G.k, G.k);
             paintSlideBackground(ctx, G.ow, G.oh);
-            paintSlideCard(ctx, shots[i], G, (i % 2 === 0) ? -2 : 2);   // tiny alternate tilt, like hand-placed prints
+            paintSlideCard(ctx, copyOf(i, cardSide), G, (i % 2 === 0) ? -2 : 2);   // tiny alternate tilt, like hand-placed prints
             ctx.restore();
             stampTrialMark(ctx.canvas);
           };
         }
 
-        // Cache each rendered shot once so cross-fades reuse cur/nxt/firstSlide instead of re-compositing 5x per photo.
-        var firstSlide = null, curIdx = -1, nxtIdx = -1;
-        function renderInto(ctx, cnv, idx) {
-          if (idx === 0 && firstSlide) {
-            ctx.clearRect(0, 0, ow, oh);
-            ctx.drawImage(firstSlide, 0, 0);
-            return;
-          }
-          render(ctx, idx);
-          if (idx === 0 && n > 1 && !firstSlide) {
-            firstSlide = document.createElement('canvas');
-            firstSlide.width = ow; firstSlide.height = oh;
-            firstSlide.getContext('2d').drawImage(cnv, 0, 0);
-          }
-        }
-        function ensurePair(a, b) {
-          if (curIdx !== a) {
-            if (nxtIdx === a) {
-              cc.globalAlpha = 1; cc.clearRect(0, 0, ow, oh); cc.drawImage(nxt, 0, 0);
-              curIdx = a;
-            } else {
-              renderInto(cc, cur, a);
-              curIdx = a;
-            }
-          }
-          if (b >= 0 && nxtIdx !== b) {
-            renderInto(nc, nxt, b);
-            nxtIdx = b;
-          }
-        }
+        out.width = ow; out.height = oh;
+        // A video picture is only ever drawn onto other canvases / a video frame, so it stays on the graphics chip; a GIF picture is read pixel by pixel.
+        oc = out.getContext('2d', { willReadFrequently: !video });
+        oc.imageSmoothingEnabled = true; oc.imageSmoothingQuality = 'high';
 
-        var frames = [], t = 0;
+        // One picture per photo, drawn when its turn comes (never all kept in memory). Each photo is drawn straight from the photo copy
+        // to the output size with nothing blended on top, so a frame is as sharp as the photo itself.
+        var frames = [];
         for (var i = 0; i < n; i++) {
-          (function (a, b) {
-            frames.push({ time: t, make: async function () {
-              ensurePair(a, -1);
-              oc.globalAlpha = 1; oc.drawImage(cur, 0, 0);
+          (function (idx) {
+            // dither: the GIF colour-reduces this still with dithering so it keeps its real colours (ignored by the video encoder).
+            frames.push({ time: idx * HOLD, dither: true, make: async function () {
+              oc.globalAlpha = 1; oc.clearRect(0, 0, ow, oh);
+              render(oc, idx);
+              dropCopy(idx);
               return out;
             } });
-            t += HOLD;
-            if (n > 1) {
-              STEPS.forEach(function (alpha) {
-                frames.push({
-                  time: t, make: async function () {
-                    ensurePair(a, b);
-                    oc.globalAlpha = 1; oc.drawImage(cur, 0, 0);
-                    oc.globalAlpha = alpha; oc.drawImage(nxt, 0, 0);
-                    oc.globalAlpha = 1;
-                    return out;
-                  }
-                });
-                t += FADE;
-              });
-            }
-          })(i, (i + 1) % n);
+          })(i);
         }
-        return { frames: frames, width: ow, height: oh, durationMs: t, speed: 1, localPalettes: true };
+        // video / stills: tells encodeMp4 this is a slideshow of stills (a sharp keyframe at every photo, a higher bitrate, up to 1080p).
+        return { frames: frames, width: ow, height: oh, durationMs: n * HOLD, speed: 1, localPalettes: true, video: video, stills: true };
       }
 
       // Puts every GIF frame inside the booth's frame, so the GIF carries the event's title and design.
@@ -41548,10 +41602,13 @@ function gifMp4EvenDims(w, h, maxSide) {
   return { width: w, height: h };
 }
 
-function gifMp4ResolveRepeats(cycleMs, repeatPref) {
+function gifMp4ResolveRepeats(cycleMs, repeatPref, stills) {
   var pref = String(repeatPref || 'auto').toLowerCase();
   if (pref === '1' || pref === '2' || pref === '3') return Number(pref);
   var ms = Math.max(100, Number(cycleMs) || 1000);
+  // A slideshow of stills only needs to pass the 3 s social minimum (about 3.5 s), not play 6-8 s: fewer repeats = a smaller file to
+  // store and upload (4 photos: 2 loops of 2 s = 4 s, was 3 loops = 6 s and a third more bytes).
+  if (stills) return Math.max(1, Math.min(3, Math.ceil(3500 / ms)));
   // Default Auto: repeat short boomerangs 3x (~5-8s), medium clips 2x (~6-12s), very long clips 1x.
   if (ms <= 2800) return 3;
   if (ms <= 8000) return 2;
@@ -41559,7 +41616,7 @@ function gifMp4ResolveRepeats(cycleMs, repeatPref) {
 }
 
 // Builds a normalized 1-cycle timeline at exact 1:1 GIF playback speed.
-// Long holds (> 250 ms, e.g. Slideshow 1300 ms hold) are subdivided into <= 250 ms
+// Long holds (> 250 ms, e.g. Slideshow 500 ms hold) are subdivided into <= 250 ms
 // steps referencing the SAME unique frame index so social players never glitch on sparse VFR
 // while total duration remains 100% identical to the GIF and zero extra frames are drawn.
 function gifMp4BuildTimeline(framesObj) {
@@ -41643,11 +41700,12 @@ function gifMp4CloneCanvas(srcCanvas, outW, outH) {
   return c;
 }
 
-async function gifMp4ProbeWebCodecs(width, height, bitrate, nominalFps) {
+// preferQuality (a slideshow of stills): ask for the encoder's quality mode first instead of real-time, which trades sharpness for speed.
+async function gifMp4ProbeWebCodecs(width, height, bitrate, nominalFps, preferQuality) {
   if (typeof VideoEncoder !== 'function' || typeof VideoFrame !== 'function') return null;
   if (typeof Mp4Muxer === 'undefined' || !Mp4Muxer || !Mp4Muxer.Muxer || !Mp4Muxer.ArrayBufferTarget) return null;
 
-  var cacheKey = width + 'x' + height + '@' + Math.round(bitrate / 100000);
+  var cacheKey = width + 'x' + height + '@' + Math.round(bitrate / 100000) + (preferQuality ? 'q' : '');
   if (_gifMp4WebCodecsCache && Object.prototype.hasOwnProperty.call(_gifMp4WebCodecsCache, cacheKey)) {
     return _gifMp4WebCodecsCache[cacheKey] || null;
   }
@@ -41663,7 +41721,7 @@ async function gifMp4ProbeWebCodecs(width, height, bitrate, nominalFps) {
       ? ['avc1.42E01F', 'avc1.42001f', 'avc1.42E028', 'avc1.420028', 'avc1.4D001F', 'avc1.640028']
       : ['avc1.42E028', 'avc1.420028', 'avc1.4D0028', 'avc1.640028']);
   var accels = ['no-preference', 'prefer-software'];
-  var modes = ['realtime', null];
+  var modes = preferQuality ? [null, 'realtime'] : ['realtime', null];
 
   for (var mi = 0; mi < modes.length; mi++) {
     for (var ai = 0; ai < accels.length; ai++) {
@@ -41711,8 +41769,12 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
   var isCancelled = opts && typeof opts.isCancelled === 'function' ? opts.isCancelled : null;
   var nominalFps = Math.max(8, Math.min(30, Math.round(timeline.steps.length / Math.max(0.1, timeline.cycleMs / 1000))));
   var bitrate = Math.max(1500000, Math.min(4500000, Math.round(outW * outH * 4.5)));
+  // A slideshow of stills (framesObj.stills): every photo gets its own sharp keyframe and then nothing moves, so it needs far fewer bits than
+  // motion (measured on a 1080p slideshow: 3.5 Mbit/s = 45-48 dB, 2.7 MB for 4.5 s; 6 Mbit/s was 4.2 MB for no visible gain). Quality mode too.
+  var stills = !!(framesObj && framesObj.stills);
+  if (stills) bitrate = Math.max(1500000, Math.min(3500000, Math.round(outW * outH * 1.7)));
 
-  var encCfg = await gifMp4ProbeWebCodecs(outW, outH, bitrate, nominalFps);
+  var encCfg = await gifMp4ProbeWebCodecs(outW, outH, bitrate, nominalFps, stills);
   if (!encCfg) return null;
 
   var workCanvas = document.createElement('canvas');
@@ -41790,7 +41852,8 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
       var durUs = Math.max(1000, Math.round(st.delayMs * 1000));
       var vf = new VideoFrame(drawSrc, { timestamp: tUs, duration: durUs });
       try {
-        enc.encode(vf, { keyFrame: i === 0 });
+        // Slideshow of stills: a keyframe at every new photo, so each photo is sharp from its first frame (not softly refined a step later).
+        enc.encode(vf, { keyFrame: i === 0 || (stills && srcIdx !== steps[i - 1].srcIdx) });
       } finally {
         try { vf.close(); } catch (e) { }
       }
@@ -41951,7 +42014,7 @@ async function gifMp4EncodeWebCodecsMultiPass(framesObj, timeline, outW, outH, r
         }
         var durUs = Math.max(1000, Math.round(st.delayMs * 1000));
         var vf = new VideoFrame(c, { timestamp: tUs, duration: durUs });
-        try { encoder.encode(vf, { keyFrame: i === 0 }); }
+        try { encoder.encode(vf, { keyFrame: i === 0 || (framesObj.stills && st.srcIdx !== timeline.steps[i - 1].srcIdx) }); }
         finally { try { vf.close(); } catch (e) { } }
         tUs += durUs;
       }
@@ -42110,9 +42173,10 @@ async function encodeMp4(framesObj, opts) {
   if (!timeline || !timeline.steps.length) throw new Error('No frames to encode');
 
   var lowIos = (typeof isLowRamIos === 'function' && isLowRamIos());
-  var maxSide = opts.maxSide || (lowIos ? 640 : 960);
+  // framesObj.video: a slideshow of stills built big on purpose (up to 1080p, see slideVideoDims in the booth page).
+  var maxSide = opts.maxSide || (lowIos ? 640 : (framesObj.video ? 1920 : 960));
   var dims = gifMp4EvenDims(framesObj.width, framesObj.height, maxSide);
-  var repeatCount = gifMp4ResolveRepeats(timeline.cycleMs, opts.repeats);
+  var repeatCount = gifMp4ResolveRepeats(timeline.cycleMs, opts.repeats, !!framesObj.stills);
 
   // Tier 1: WebCodecs VideoEncoder + Mp4Muxer + Closed-GOP Cloning
   if (!opts._noWebCodecs) {
@@ -42295,12 +42359,12 @@ async function encodeMp4(framesObj, opts) {
           src.capture = null;
           var hasMulti = Array.isArray(src.clips) && src.clips.some(function (c) { return c && c.length > 0; });
           if (gifMotionStyle === 'slideshow' && !src.flip && !slideshowBlocked) {
-            framesObj = await gifSlideshowFrames();
+            framesObj = await gifSlideshowFrames({ video: src.format === 'mp4' });
             if (!framesObj) throw new Error('No photos for the slideshow');
           } else if (!framesObj && !hasMulti) {
             // If live motion clips are empty on a multi-shot session (e.g., slow camera wake-up), fall back to still-photo animation so it still moves.
             if (!src.flip && shotCountDone >= 2 && typeof gifSlideshowFrames === 'function') {
-              framesObj = await gifSlideshowFrames();
+              framesObj = await gifSlideshowFrames({ video: src.format === 'mp4' });
               usedSlideshowFallback = !!framesObj;
             }
             if (!framesObj) throw new Error('No session GIF was recorded');
@@ -42337,12 +42401,22 @@ async function encodeMp4(framesObj, opts) {
         var blob = null, fellBackToGif = false;
         var _dgEnc0 = performance.now(), _dgW = framesObj && framesObj.width, _dgH = framesObj && framesObj.height;
         var _dgN = (framesObj && framesObj.frames) ? framesObj.frames.length : 0;
+        // A slideshow built big for a video (up to 1080p, no card) must not go into the GIF encoder as it is: if the video cannot be made,
+        // the slideshow is built again at GIF size (card, <= 960 px).
+        var gifRebuildSmall = async function () {
+          if (!framesObj || !framesObj.video) return;
+          try {
+            var g = await gifSlideshowFrames();
+            if (g && g.frames && g.frames.length) { framesObj = g; _dgW = g.width; _dgH = g.height; _dgN = g.frames.length; }
+          } catch (e) { console.error('Slideshow rebuild at GIF size failed:', e); }
+        };
         try {
           if (wantMp4 && typeof encodeMp4 === 'function') {
             blob = await encodeMp4(framesObj, { repeats: wantRepeats });
             if (!blob) {
               fellBackToGif = true;
               if (statusEl) statusEl.textContent = 'Creating your GIF, please wait…';
+              await gifRebuildSmall();
               blob = await encodeGif(framesObj, {});
             }
           } else {
@@ -42355,6 +42429,7 @@ async function encodeMp4(framesObj, opts) {
             try {
               fellBackToGif = true;
               if (statusEl) statusEl.textContent = 'Creating your GIF, please wait…';
+              await gifRebuildSmall();
               blob = await encodeGif(framesObj, {});
             } catch (e2) {
               console.error('GIF fallback encode failed:', e2);

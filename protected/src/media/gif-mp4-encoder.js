@@ -35,10 +35,13 @@ function gifMp4EvenDims(w, h, maxSide) {
   return { width: w, height: h };
 }
 
-function gifMp4ResolveRepeats(cycleMs, repeatPref) {
+function gifMp4ResolveRepeats(cycleMs, repeatPref, stills) {
   var pref = String(repeatPref || 'auto').toLowerCase();
   if (pref === '1' || pref === '2' || pref === '3') return Number(pref);
   var ms = Math.max(100, Number(cycleMs) || 1000);
+  // A slideshow of stills only needs to pass the 3 s social minimum (about 3.5 s), not play 6-8 s: fewer repeats = a smaller file to
+  // store and upload (4 photos: 2 loops of 2 s = 4 s, was 3 loops = 6 s and a third more bytes).
+  if (stills) return Math.max(1, Math.min(3, Math.ceil(3500 / ms)));
   // Default Auto: repeat short boomerangs 3x (~5-8s), medium clips 2x (~6-12s), very long clips 1x.
   if (ms <= 2800) return 3;
   if (ms <= 8000) return 2;
@@ -46,7 +49,7 @@ function gifMp4ResolveRepeats(cycleMs, repeatPref) {
 }
 
 // Builds a normalized 1-cycle timeline at exact 1:1 GIF playback speed.
-// Long holds (> 250 ms, e.g. Slideshow 1300 ms hold) are subdivided into <= 250 ms
+// Long holds (> 250 ms, e.g. Slideshow 500 ms hold) are subdivided into <= 250 ms
 // steps referencing the SAME unique frame index so social players never glitch on sparse VFR
 // while total duration remains 100% identical to the GIF and zero extra frames are drawn.
 function gifMp4BuildTimeline(framesObj) {
@@ -130,11 +133,12 @@ function gifMp4CloneCanvas(srcCanvas, outW, outH) {
   return c;
 }
 
-async function gifMp4ProbeWebCodecs(width, height, bitrate, nominalFps) {
+// preferQuality (a slideshow of stills): ask for the encoder's quality mode first instead of real-time, which trades sharpness for speed.
+async function gifMp4ProbeWebCodecs(width, height, bitrate, nominalFps, preferQuality) {
   if (typeof VideoEncoder !== 'function' || typeof VideoFrame !== 'function') return null;
   if (typeof Mp4Muxer === 'undefined' || !Mp4Muxer || !Mp4Muxer.Muxer || !Mp4Muxer.ArrayBufferTarget) return null;
 
-  var cacheKey = width + 'x' + height + '@' + Math.round(bitrate / 100000);
+  var cacheKey = width + 'x' + height + '@' + Math.round(bitrate / 100000) + (preferQuality ? 'q' : '');
   if (_gifMp4WebCodecsCache && Object.prototype.hasOwnProperty.call(_gifMp4WebCodecsCache, cacheKey)) {
     return _gifMp4WebCodecsCache[cacheKey] || null;
   }
@@ -150,7 +154,7 @@ async function gifMp4ProbeWebCodecs(width, height, bitrate, nominalFps) {
       ? ['avc1.42E01F', 'avc1.42001f', 'avc1.42E028', 'avc1.420028', 'avc1.4D001F', 'avc1.640028']
       : ['avc1.42E028', 'avc1.420028', 'avc1.4D0028', 'avc1.640028']);
   var accels = ['no-preference', 'prefer-software'];
-  var modes = ['realtime', null];
+  var modes = preferQuality ? [null, 'realtime'] : ['realtime', null];
 
   for (var mi = 0; mi < modes.length; mi++) {
     for (var ai = 0; ai < accels.length; ai++) {
@@ -198,8 +202,12 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
   var isCancelled = opts && typeof opts.isCancelled === 'function' ? opts.isCancelled : null;
   var nominalFps = Math.max(8, Math.min(30, Math.round(timeline.steps.length / Math.max(0.1, timeline.cycleMs / 1000))));
   var bitrate = Math.max(1500000, Math.min(4500000, Math.round(outW * outH * 4.5)));
+  // A slideshow of stills (framesObj.stills): every photo gets its own sharp keyframe and then nothing moves, so it needs far fewer bits than
+  // motion (measured on a 1080p slideshow: 3.5 Mbit/s = 45-48 dB, 2.7 MB for 4.5 s; 6 Mbit/s was 4.2 MB for no visible gain). Quality mode too.
+  var stills = !!(framesObj && framesObj.stills);
+  if (stills) bitrate = Math.max(1500000, Math.min(3500000, Math.round(outW * outH * 1.7)));
 
-  var encCfg = await gifMp4ProbeWebCodecs(outW, outH, bitrate, nominalFps);
+  var encCfg = await gifMp4ProbeWebCodecs(outW, outH, bitrate, nominalFps, stills);
   if (!encCfg) return null;
 
   var workCanvas = document.createElement('canvas');
@@ -277,7 +285,8 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
       var durUs = Math.max(1000, Math.round(st.delayMs * 1000));
       var vf = new VideoFrame(drawSrc, { timestamp: tUs, duration: durUs });
       try {
-        enc.encode(vf, { keyFrame: i === 0 });
+        // Slideshow of stills: a keyframe at every new photo, so each photo is sharp from its first frame (not softly refined a step later).
+        enc.encode(vf, { keyFrame: i === 0 || (stills && srcIdx !== steps[i - 1].srcIdx) });
       } finally {
         try { vf.close(); } catch (e) { }
       }
@@ -438,7 +447,7 @@ async function gifMp4EncodeWebCodecsMultiPass(framesObj, timeline, outW, outH, r
         }
         var durUs = Math.max(1000, Math.round(st.delayMs * 1000));
         var vf = new VideoFrame(c, { timestamp: tUs, duration: durUs });
-        try { encoder.encode(vf, { keyFrame: i === 0 }); }
+        try { encoder.encode(vf, { keyFrame: i === 0 || (framesObj.stills && st.srcIdx !== timeline.steps[i - 1].srcIdx) }); }
         finally { try { vf.close(); } catch (e) { } }
         tUs += durUs;
       }
@@ -597,9 +606,10 @@ async function encodeMp4(framesObj, opts) {
   if (!timeline || !timeline.steps.length) throw new Error('No frames to encode');
 
   var lowIos = (typeof isLowRamIos === 'function' && isLowRamIos());
-  var maxSide = opts.maxSide || (lowIos ? 640 : 960);
+  // framesObj.video: a slideshow of stills built big on purpose (up to 1080p, see slideVideoDims in the booth page).
+  var maxSide = opts.maxSide || (lowIos ? 640 : (framesObj.video ? 1920 : 960));
   var dims = gifMp4EvenDims(framesObj.width, framesObj.height, maxSide);
-  var repeatCount = gifMp4ResolveRepeats(timeline.cycleMs, opts.repeats);
+  var repeatCount = gifMp4ResolveRepeats(timeline.cycleMs, opts.repeats, !!framesObj.stills);
 
   // Tier 1: WebCodecs VideoEncoder + Mp4Muxer + Closed-GOP Cloning
   if (!opts._noWebCodecs) {

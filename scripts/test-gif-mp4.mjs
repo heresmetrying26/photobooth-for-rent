@@ -66,6 +66,9 @@ function makeMp4Env(overrides = {}) {
   const stats = {
     encodeCalls: 0,
     keyFrameCalls: 0,
+    keyRequests: 0,
+    probes: [],
+    lastCfg: null,
     openVideoFrames: 0,
     canvasesCreated: 0,
     canvasesReleased: 0,
@@ -148,12 +151,14 @@ function makeMp4Env(overrides = {}) {
       this._closed = false;
     }
     static async isConfigSupported(cfg) {
+      stats.probes.push(cfg);
       if (overrides.webCodecsSupported === false) return { supported: false };
       return { supported: /^avc1\./.test(cfg.codec), config: cfg };
     }
-    configure(cfg) { this._cfg = cfg; }
+    configure(cfg) { this._cfg = cfg; stats.lastCfg = cfg; }
     encode(frame, opts) {
       stats.encodeCalls++;
+      if (opts && opts.keyFrame) stats.keyRequests++;
       const isKey = overrides.forceNoKeyframe ? false : !!(opts && opts.keyFrame);
       if (isKey) stats.keyFrameCalls++;
       // Fake length-prefixed AVCC NALU payload
@@ -307,6 +312,89 @@ function makeMp4Env(overrides = {}) {
     'MP4 must have faststart (moov before mdat), got boxes: ' + info.types.join(','));
   assert.equal(info.sampleCount, 18, '3x repeated 6-frame boomerang must contain 18 muxed samples, got ' + info.sampleCount);
   console.log('PASS: Tier 1 WebCodecs + real Mp4Muxer + Closed-GOP cloning verified (' + mp4Buf.length + ' B, ' + info.types.join('->') + ', 18 samples from 6 encodes & 4 draws)');
+}
+
+// 5b. A slideshow of stills (framesObj.stills / video): a sharp keyframe at every photo, quality mode, up to 1920 px and 3.5 Mbit/s;
+//     everything else (boomerangs, flipbooks, GIFs as video) keeps the old size cap, one keyframe and real-time mode.
+{
+  const mk = (extra, n = 3) => {
+    const sc = null;
+    const frames = Array.from({ length: n }, (_, i) => ({ time: i * 500, make: async () => new (makeMp4Env.__Canvas)(1920, 1080) }));
+    return Object.assign({ frames, width: 1920, height: 1080, durationMs: n * 500, speed: 1 }, extra || {});
+  };
+  // stills + video: 3 photos x 2 steps of 250 ms; keyframes at photos 1, 2 and 3
+  let env = makeMp4Env(); makeMp4Env.__Canvas = env.MockCanvas;
+  let blob = await env.ctx.encodeMp4(mk({ video: true, stills: true }), { repeats: '2' });
+  assert(blob && blob.type === 'video/mp4');
+  assert.equal(env.stats.encodeCalls, 6, 'loop #1 only: 3 photos x 2 steps');
+  assert.equal(env.stats.keyRequests, 3, 'a keyframe at the first step of every photo');
+  assert.equal(env.stats.keyFrameCalls, 3);
+  assert.equal(env.stats.lastCfg.width, 1920); assert.equal(env.stats.lastCfg.height, 1080, 'a slideshow video keeps its 1080p picture');
+  assert.equal(env.stats.lastCfg.bitrate, 3500000, '1080p stills get 3.5 Mbit/s (measured 45-48 dB; a motion clip would get 4.5)');
+  assert.equal(env.stats.lastCfg.latencyMode, undefined, 'stills ask for the encoder\'s quality mode, not real-time');
+  assert.equal(env.stats.lastCfg.codec, 'avc1.42E028', '1080p needs level 4.0');
+  assert.equal(env.stats.probes[0].latencyMode, undefined, 'the quality mode is probed first');
+  const info = inspectMp4(Buffer.from(await blob.arrayBuffer()));
+  assert.equal(info.sampleCount, 12, '2 loops x 6 steps');
+  // the keyframes are cloned into the repeated loops (the cloned loop starts on a keyframe)
+  assert(env.stats.openVideoFrames === 0);
+
+  // stills without the video flag: keyframes per photo, but the old 960 px cap and bitrate rules
+  env = makeMp4Env(); makeMp4Env.__Canvas = env.MockCanvas;
+  await env.ctx.encodeMp4(mk({ stills: true }), { repeats: '1' });
+  assert.equal(env.stats.lastCfg.width, 960); assert.equal(env.stats.lastCfg.height, 540, 'no video flag: the 960 px cap stays');
+  assert.equal(env.stats.keyRequests, 3, 'stills still get a keyframe per photo');
+  assert.equal(env.stats.lastCfg.bitrate, 1500000, 'a small 960x540 slideshow of stills needs only the 1.5 Mbit/s floor, got ' + env.stats.lastCfg.bitrate);
+
+  // a motion clip (no stills flag) is unchanged: ONE keyframe, real-time mode, 960 px cap
+  env = makeMp4Env(); makeMp4Env.__Canvas = env.MockCanvas;
+  await env.ctx.encodeMp4(mk({}), { repeats: '1' });
+  assert.equal(env.stats.keyRequests, 1, 'a motion clip must not get a keyframe at every change');
+  assert.equal(env.stats.lastCfg.width, 960); assert.equal(env.stats.lastCfg.latencyMode, 'realtime', 'motion clips stay real-time');
+  assert.equal(env.stats.lastCfg.bitrate, Math.round(960 * 540 * 4.5));
+
+  // low-RAM iPads: the 640 px cap wins even for a video slideshow
+  env = makeMp4Env({ lowRamIos: true }); makeMp4Env.__Canvas = env.MockCanvas;
+  await env.ctx.encodeMp4(mk({ video: true, stills: true }), { repeats: '1' });
+  assert.equal(env.stats.lastCfg.width, 640); assert.equal(env.stats.lastCfg.height, 360, 'low-RAM iPads: 640 px');
+
+  // portrait 1080x1920: even dims, level 4.0, no resize
+  env = makeMp4Env(); makeMp4Env.__Canvas = env.MockCanvas;
+  await env.ctx.encodeMp4(Object.assign(mk({ video: true, stills: true }), { width: 1080, height: 1920 }), { repeats: '1' });
+  assert.equal(env.stats.lastCfg.width, 1080); assert.equal(env.stats.lastCfg.height, 1920);
+
+  // the multi-pass fallback (encoder with no usable keyframe metadata) also cuts a keyframe per photo, in every repeat
+  env = makeMp4Env({ forceNoKeyframe: true }); makeMp4Env.__Canvas = env.MockCanvas;
+  blob = await env.ctx.encodeMp4(mk({ video: true, stills: true }), { repeats: '2' });
+  assert(blob && blob.type === 'video/mp4');
+  assert.equal(env.stats.keyRequests, 3 + 6, 'loop #1 asked for 3 keyframes, then the multi-pass redo asked for 3 photos x 2 loops = 6 more');
+
+  // the Desktop FFmpeg tier gets the full-size picture too (x264 puts its own keyframe at each hard cut)
+  env = makeMp4Env({ withDesktopFfmpeg: true, webCodecsSupported: false }); makeMp4Env.__Canvas = env.MockCanvas;
+  await env.ctx.encodeMp4(mk({ video: true, stills: true }), { repeats: '2' });
+  assert.equal(env.stats.lastFfmpegReq.width, 1920); assert.equal(env.stats.lastFfmpegReq.height, 1080);
+  assert.equal(env.stats.lastFfmpegReq.frames.length, 3, 'three unique photos sent once');
+
+  // LAG / SIZE: a slideshow of stills only has to pass the ~3 s minimum, so Auto repeats it fewer times (smaller file to upload)
+  const rr = env.ctx.gifMp4ResolveRepeats;
+  assert.equal(rr(1000, 'auto', true), 3, '1.0 s slideshow: 3 loops');
+  assert.equal(rr(1500, 'auto', true), 3, '3 photos (1.5 s): 3 loops = 4.5 s');
+  assert.equal(rr(2000, 'auto', true), 2, '4 photos (2.0 s): 2 loops = 4 s (was 3 loops = 6 s)');
+  assert.equal(rr(2500, 'auto', true), 2, '5 photos (2.5 s): 2 loops = 5 s');
+  assert.equal(rr(3000, 'auto', true), 2, '6 photos (3.0 s): 2 loops = 6 s');
+  assert.equal(rr(4000, 'auto', true), 1, '8 photos (4.0 s): already over 3.5 s, one loop');
+  assert.equal(rr(2000, 'auto', false), 3, 'a boomerang of the same length is unchanged: 3 loops');
+  assert.equal(rr(2000, 'auto'), 3, 'no third argument = unchanged');
+  assert.equal(rr(2000, '3', true), 3, 'an explicit pick still wins for stills');
+  assert.equal(rr(2000, '1', true), 1, 'an explicit pick still wins for stills');
+  // and encodeMp4 passes the stills flag: 4 photos x 2 steps = 8 steps per loop
+  env = makeMp4Env(); makeMp4Env.__Canvas = env.MockCanvas;
+  blob = await env.ctx.encodeMp4(mk({ video: true, stills: true }, 4), { repeats: 'auto' });
+  assert.equal(inspectMp4(Buffer.from(await blob.arrayBuffer())).sampleCount, 16, 'Auto slideshow of 4 photos: 2 loops x 8 steps');
+  env = makeMp4Env(); makeMp4Env.__Canvas = env.MockCanvas;
+  blob = await env.ctx.encodeMp4(mk({}, 4), { repeats: 'auto' });
+  assert.equal(inspectMp4(Buffer.from(await blob.arrayBuffer())).sampleCount, 24, 'Auto clip of 4 changes without the stills flag: still 3 loops x 8 steps');
+  console.log('PASS: slideshow video = 1080p, a keyframe per photo, quality mode, 3.5 Mbit/s; motion clips and 960 px GIF-as-video unchanged');
 }
 
 // 6. Test Tier 1 fallback when encoder emits non-cloneable GOP -> multi-pass still renders unique frames ONCE

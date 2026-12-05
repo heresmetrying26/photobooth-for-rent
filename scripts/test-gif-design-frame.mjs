@@ -542,7 +542,8 @@ const frameEnv = (over) => {
 
   // a 3-photo guest (3-spot Christmas frame), chosen layout = a multi-photo layout, GIF design = something else entirely
   let r = await run({ gifLayoutMode: 'follow', gifThemeId: 'two-up', setupLayout: 'myframe' });
-  assert.equal(r.framesObj.frames.length, 3 * 3, '3 photos: 3 holds + 2 fade steps each');
+  assert.equal(r.framesObj.frames.length, 3, '3 photos: one frame each, straight cuts');
+  assert(r.framesObj.frames.every((f) => f.dither === true), 'every still photo of the slideshow is dithered');
   assert(r.log.length >= 3, 'the design is composed for sizing and for the slides');
   for (const c of r.log) {
     assert.equal(c.key, 'receipt1c', 'composed in the design\'s own layout, not the guest\'s frame and not the GIF design\'s layout, got ' + c.key);
@@ -571,7 +572,7 @@ const frameEnv = (over) => {
   for (const bad of ['', 'gone', 'two-up']) {
     r = await run({ gifSlideThemeId: bad });
     assert.equal(r.log.length, 0, 'no usable design (' + (bad || 'none') + '): the Polaroid card is used, the booth layout engine is not');
-    assert.equal(r.framesObj.frames.length, 9);
+    assert.equal(r.framesObj.frames.length, 3);
   }
 
   // the other slide frames never read the slideshow's design pick
@@ -582,4 +583,290 @@ const frameEnv = (over) => {
   console.log('PASS: Ready design slideshow draws every final photo in the picked design, restores the booth, falls back to the Polaroid card');
 }
 
-console.log('OK: GIF Ready design frame + Solo / receipt follow the final shot + GIF timing line + CPU-backed frame canvases + slideshow Ready design');
+// ---- 7. Final Shots Slideshow: straight cuts at half a second, photos that keep their colours, and a sharp 1080p video ----
+// The slideshow held each photo 1.3 s and blended to the next through two 70 ms frames (33% / 66% double exposures). In a 256-colour GIF
+// those blends were muddy, the whole loop felt slow, and a plain nearest-colour pass flattened skin tones and blush. Now: half a second per
+// photo and a straight cut to the next (like a phone slideshow), each still photo colour-reduced with Floyd-Steinberg error diffusion, and
+// for a GIF VIDEO (MP4) the photo fills a picture of up to 1080p with no card, a keyframe at every photo and a higher bitrate.
+{
+  // 7a. the timeline, in a recording canvas
+  let nextId = 0;
+  class RecCanvas {
+    constructor(w = 300, h = 150) { this.width = w; this.height = h; this._id = nextId++; this.calls = []; this.ctxOpts = null; }
+    getContext(type, opts) {
+      const self = this; self.ctxOpts = opts || null;
+      return {
+        canvas: self, imageSmoothingEnabled: true, imageSmoothingQuality: 'low', globalAlpha: 1, fillStyle: '#000',
+        save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, createLinearGradient() { return { addColorStop() {} }; },
+        fillRect() { self.calls.push(['fill']); },
+        clearRect() { self.calls.push(['clear']); },
+        drawImage(src, x, y) { self.calls.push(['draw', src && src._id, x, y, this.globalAlpha]); },
+        getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; }
+      };
+    }
+  }
+  const slideEnv = (shotCount, over, dims) => {
+    const e = makeEnv(Object.assign({ gifSlideFrame: 'card', gifMotionStyle: 'slideshow', document: { createElement: () => new RecCanvas() } }, over || {}));
+    const [sw, sh] = dims || [1600, 1200];
+    const shots = Array.from({ length: shotCount }, () => Object.assign(new RecCanvas(sw, sh), { _isShot: true }));
+    e.ctx._gifSrc = { layout: 'strip4', boxAspect: 1.33, crops: {}, decor: [], shots, clips: [] };
+    e.sandbox.drawImageCover = (ctx, img, x, y, w, h) => { ctx.canvas.calls.push(['cover', img && img._id, x, y, w, h, img && img.width, img && img.height, img && img.calls && img.calls[0] && img.calls[0][1]]); };
+    return e;
+  };
+
+  const e3 = slideEnv(3);
+  const fo = await e3.ctx.gifSlideshowFrames();
+  assert.equal(fo.frames.length, 3, '3 photos = 3 frames: straight cuts, no slide frame and no fade frames');
+  assert.deepEqual(Array.from(fo.frames, (f) => f.time), [0, 500, 1000], 'each photo shows half a second (it was 1.3 s)');
+  assert.equal(fo.durationMs, 1500, 'the loop is 3 x 500 ms (it was 4.3 s)');
+  assert.equal(fo.localPalettes, true, 'every frame still gets its own palette');
+  assert(fo.frames.every((f) => f.dither === true), 'every still photo is dithered so it keeps its real colours');
+  assert.equal(fo.video, false, 'a GIF is not built as a video'); assert.equal(fo.stills, true, 'the encoder is told these are stills');
+
+  // each frame = the photo's card, drawn once from scratch: cleared first, nothing blended, nothing slid in from the side
+  const seenCards = [];
+  for (let i = 0; i < 3; i++) {
+    const cv = await fo.frames[i].make();
+    const calls = cv.calls.slice(); cv.calls.length = 0;
+    assert.equal(calls[0][0], 'clear', 'frame ' + i + ' is cleared first');
+    const covers = calls.filter((c) => c[0] === 'cover');
+    assert.equal(covers.length, 1, 'frame ' + i + ' draws exactly one photo');
+    assert.equal(covers[0][8], e3.ctx._gifSrc.shots[i]._id, 'frame ' + i + ' shows photo ' + i + ' (through a copy made for the card)');
+    const gcard = e3.ctx.slideCardGeometry(1600 / 1200);
+    assert(covers[0][6] <= Math.ceil(Math.max(gcard.pw, gcard.ph) * gcard.k * 1.25) && covers[0][6] < 1600, 'frame ' + i + ' draws a copy sized for the card window, not the full camera photo, got ' + covers[0][6]);
+    assert.notEqual(covers[0][1], e3.ctx._gifSrc.shots[i]._id);
+    assert.equal(calls.filter((c) => c[0] === 'draw').length, 0, 'no picture is drawn over another one (no slide, no blend)');
+    assert(calls.some((c) => c[0] === 'fill'), 'a GIF keeps the card and the coloured background');
+    seenCards.push(covers[0][1]);
+  }
+  assert.equal(new Set(seenCards).size, 3, 'three different photos');
+  assert.equal((await fo.frames[0].make()).ctxOpts.willReadFrequently, true, 'a GIF picture is read pixel by pixel: CPU-backed canvas');
+
+  // one photo: nothing to cut to
+  const one = await slideEnv(1).ctx.gifSlideshowFrames();
+  assert.equal(one.frames.length, 1, 'a single photo is one still frame');
+  assert.equal(one.frames[0].dither, true);
+
+  // the Polaroid card is sharper (900 px wide, 760 on low-RAM iPads) and still within the 960 px cap
+  const g = e3.ctx.slideCardGeometry(1.5);
+  assert.equal(g.ow, 900); assert(g.outW <= 960 && g.outH <= 960);
+  const eLow = slideEnv(3); eLow.sandbox.isLowRamIos = () => true;
+  assert.equal(eLow.ctx.slideCardGeometry(1.5).ow, 760, 'low-RAM iPads keep the smaller card');
+  assert(fo.width <= 960 && fo.height <= 960, 'a GIF stays small (<= 960 px)');
+  // the other slide frame that draws still photos (the event layout, photos dropping in) dithers too
+  const eLay = slideEnv(4, { gifSlideFrame: 'layout' });
+  eLay.sandbox.shotCanvases = eLay.ctx._gifSrc.shots; eLay.sandbox.layoutDef = () => ({ shots: 4, kind: 'strip' }); eLay.sandbox.shotsNeeded = () => 4;
+  const lay = await eLay.ctx.gifSlideshowFrames();
+  assert(lay.frames.length >= 2 && lay.frames.every((f) => f.dither === true), 'layout slideshow frames are dithered');
+  console.log('PASS: slideshow = half a second per photo, straight cuts (one picture per photo, no blend), dithered stills, 900 px card');
+}
+
+// 7a3. LAG: a photo's shrunken copy is made when ITS picture is drawn and handed back right after (not all photos at once)
+{
+  const made = [];
+  class LCanvas {
+    constructor(w = 300, h = 150) { this.width = w; this.height = h; this.calls = []; this._id = LCanvas.n = (LCanvas.n || 0) + 1; made.push(this); }
+    getContext() {
+      const self = this;
+      return { canvas: self, imageSmoothingEnabled: true, imageSmoothingQuality: 'low', globalAlpha: 1, fillStyle: '#000', save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+        createLinearGradient() { return { addColorStop() {} }; }, fillRect() {}, clearRect() {}, drawImage(src) { self.calls.push(['draw', src && src._id, src && src.width]); }, getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; } };
+    }
+  }
+  const lazyEnv = (style, video, W, H, n = 4, over) => {
+    made.length = 0;
+    const e = makeEnv(Object.assign({ gifSlideFrame: style, gifMotionStyle: 'slideshow', document: { createElement: () => new LCanvas() } }, over || {}));
+    const shots = Array.from({ length: n }, () => Object.assign(new LCanvas(W, H), { _isShot: true }));
+    const first = made.length;                                   // the camera photos themselves
+    e.ctx._gifSrc = { layout: 'solo', boxAspect: W / H, crops: {}, decor: [], shots, clips: [] };
+    e.sandbox.drawImageCover = () => {};
+    return { e, shots, first, video };
+  };
+  const copiesMade = (env) => made.slice(env.first).filter((c) => c._isShot);
+  for (const [style, video] of [['design', false], ['design', true], ['card', true], ['card', false]]) {
+    // 4 big camera photos (6000x4000): the stepped shrink needs in-between sizes
+    const env = lazyEnv(style, video, 6000, 4000);
+    const fo = await env.e.ctx.gifSlideshowFrames(video ? { video: true } : undefined);
+    const atStart = copiesMade(env).length;
+    assert(atStart <= 1, style + (video ? ' video' : ' GIF') + ': at the start at most the first photo is shrunk (sizing the picture), not all 4 (' + atStart + ')');
+    for (let i = 0; i < 4; i++) {
+      await fo.frames[i].make();
+      const live = copiesMade(env).filter((c) => c.width > 0);
+      assert.equal(live.length, 0, style + (video ? ' video' : ' GIF') + ' frame ' + i + ': its copy is handed back (width 0) as soon as the picture is drawn, ' + live.length + ' still held');
+    }
+    assert.equal(copiesMade(env).length, 4, style + (video ? ' video' : ' GIF') + ': one copy per photo, each made once');
+    // the in-between sizes of the stepped shrink are handed back too: nothing but the output picture / layout box keeps memory
+    const holding = made.slice(env.first).filter((c) => c.width > 0);
+    assert(holding.length <= 3, style + ': only the output picture (and its layout box) still hold memory, got ' + holding.map((c) => c.width + 'x' + c.height).join(', '));
+    // a second make() of the same picture (a fallback encoder re-draws) simply makes its copy again
+    await fo.frames[1].make();
+    assert.equal(copiesMade(env).length, 5, 'a repeated make() rebuilds its copy');
+  }
+  // the built page wires it: copies are lazy and dropped, intermediate sizes released
+  assert(html.includes('function copyOf(i, maxSide) { return copies[i] || (copies[i] = steppedShotCopy(shots[i], maxSide)); }'), 'copyOf makes a photo copy on demand');
+  assert(html.split('dropCopy(idx);').length === 2, 'every picture hands its copy back');
+  assert(!html.includes('shots.map(function (src) { return steppedShotCopy('), 'no style makes all photo copies up front any more (except the layout build-up, which reuses them)');
+  assert(html.includes('if (curImg !== src) { curImg.width = 0; curImg.height = 0; }'), 'in-between shrink canvases are released');
+  console.log('PASS: slideshow photo copies are lazy (one per picture, dropped after) so a big camera photo never freezes the screen all at once');
+}
+
+// 7a2. GIF VIDEO (MP4): the photo fills the picture, up to 1080p, no card; levels, shapes and low-RAM iPads
+{
+  class RecCanvas {
+    constructor(w = 300, h = 150) { this.width = w; this.height = h; this.calls = []; this.ctxOpts = null; this._id = RecCanvas.n = (RecCanvas.n || 0) + 1; }
+    getContext(type, opts) {
+      const self = this; self.ctxOpts = opts || null;
+      return {
+        canvas: self, imageSmoothingEnabled: true, imageSmoothingQuality: 'low', globalAlpha: 1, fillStyle: '#000',
+        save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, createLinearGradient() { return { addColorStop() {} }; },
+        fillRect() { self.calls.push(['fill']); }, clearRect() { self.calls.push(['clear']); },
+        drawImage(src, x, y) { self.calls.push(['draw', src && src._id, x, y]); },
+        getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; }
+      };
+    }
+  }
+  const videoEnv = (w, h, over, n = 3) => {
+    const e = makeEnv(Object.assign({ gifSlideFrame: 'card', gifMotionStyle: 'slideshow', document: { createElement: () => new RecCanvas() } }, over || {}));
+    const shots = Array.from({ length: n }, () => Object.assign(new RecCanvas(w, h), { _isShot: true }));
+    e.ctx._gifSrc = { layout: 'strip4', boxAspect: w / h, crops: {}, decor: [], shots, clips: [] };
+    e.sandbox.drawImageCover = (ctx, img, x, y, ww, hh) => { ctx.canvas.calls.push(['cover', img && img._id, x, y, ww, hh]); };
+    return e;
+  };
+  const macroblocks = (w, h) => Math.ceil(w / 16) * Math.ceil(h / 16);
+  const checkDims = (d, label) => {
+    assert(d.w % 2 === 0 && d.h % 2 === 0, label + ': even width and height');
+    assert(Math.max(d.w, d.h) <= 1920, label + ': long side at most 1920');
+    assert(macroblocks(d.w, d.h) <= 8192, label + ': within H.264 level 4.0 (' + macroblocks(d.w, d.h) + ' macroblocks)');
+  };
+
+  // the size helper itself
+  const { ctx: sc } = makeEnv({});
+  let d = sc.slideVideoDims(4000, 2250); assert.deepEqual([d.w, d.h], [1920, 1080], '16:9 camera photo -> 1920x1080'); checkDims(d, '16:9');
+  d = sc.slideVideoDims(2250, 4000); assert.deepEqual([d.w, d.h], [1080, 1920], 'portrait phone photo -> 1080x1920'); checkDims(d, 'portrait');
+  d = sc.slideVideoDims(4800, 3200); checkDims(d, '3:2'); assert(d.w * d.h <= 1920 * 1080 * 1.001 && d.w * d.h > 1920 * 1080 * 0.9, '3:2 DSLR photo: about the pixels of 1080p, got ' + d.w + 'x' + d.h);
+  assert(Math.abs(d.w / d.h - 1.5) < 0.01, '3:2 keeps its shape');
+  d = sc.slideVideoDims(4000, 3000); checkDims(d, '4:3'); assert(Math.abs(d.w / d.h - 4 / 3) < 0.01, '4:3 keeps its shape');
+  d = sc.slideVideoDims(1280, 720); assert.deepEqual([d.w, d.h], [1280, 720], 'a 720p webcam photo is never enlarged');
+  d = sc.slideVideoDims(1279, 719); assert(d.w <= 1280 && d.h <= 720, 'an odd size rounds to even without growing more than a pixel');
+  for (const [w, h] of [[3000, 3000], [5472, 3648], [6000, 4000], [1920, 1920], [2000, 800], [800, 2000], [4032, 3024], [3024, 4032], [1777, 1333]]) checkDims(sc.slideVideoDims(w, h), w + 'x' + h);
+  const eLowD = makeEnv({}); eLowD.sandbox.isLowRamIos = () => true;
+  d = eLowD.ctx.slideVideoDims(4000, 3000); assert(Math.max(d.w, d.h) <= 640, 'low-RAM iPads: a 640 px video picture'); assert(d.w % 2 === 0 && d.h % 2 === 0);
+
+  // the Polaroid-card slideshow as a video: the photo fills the picture, no card, no background
+  const ev = videoEnv(4000, 3000);
+  const fv = await ev.ctx.gifSlideshowFrames({ video: true });
+  assert.equal(fv.video, true); assert.equal(fv.stills, true);
+  checkDims({ w: fv.width, h: fv.height }, 'card as video');
+  assert(fv.width * fv.height > 1500000, 'the video is built big (1080p class), got ' + fv.width + 'x' + fv.height);
+  assert(Math.abs(fv.width / fv.height - 4 / 3) < 0.01, 'the picture has the photo\'s own shape');
+  assert.deepEqual(Array.from(fv.frames, (f) => f.time), [0, 500, 1000], 'same half-second straight cuts as the GIF');
+  assert.equal(fv.durationMs, 1500);
+  const covers = new Set();
+  for (let i = 0; i < 3; i++) {
+    const cv = await fv.frames[i].make();
+    const calls = cv.calls.slice(); cv.calls.length = 0;
+    const cover = calls.filter((c) => c[0] === 'cover');
+    assert.equal(cover.length, 1, 'video frame ' + i + ': one photo');
+    assert.deepEqual(cover[0].slice(2, 6), [0, 0, fv.width, fv.height], 'the photo fills the whole picture');
+    assert(!calls.some((c) => c[0] === 'fill'), 'no card, no coloured background in a video');
+    assert.equal(calls.filter((c) => c[0] === 'draw').length, 0);
+    covers.add(cover[0][1]);
+    assert.equal(cv.ctxOpts.willReadFrequently, false, 'a video picture stays on the graphics chip');
+  }
+  assert.equal(covers.size, 3);
+
+  // the photo copies are made at the video size, not the 960 px GIF size
+  const evBig = videoEnv(5000, 2813, { gifSlideFrame: 'ready', gifSlideThemeId: '' });          // "Ready design" with nothing usable picked = the card
+  const fvBig = await evBig.ctx.gifSlideshowFrames({ video: true });
+  assert.deepEqual([fvBig.width, fvBig.height], [1920, 1080], 'Ready design with no design picked: full-frame 1080p photo too');
+  const evPort = videoEnv(3000, 4000);
+  const fvPort = await evPort.ctx.gifSlideshowFrames({ video: true });
+  checkDims({ w: fvPort.width, h: fvPort.height }, 'portrait card as video'); assert(fvPort.height > fvPort.width, 'a portrait photo stays portrait');
+  const evExt = videoEnv(6000, 1000);
+  const fvExt = await evExt.ctx.gifSlideshowFrames({ video: true });
+  assert(Math.abs(fvExt.width / fvExt.height - 2.2) < 0.02, 'an extreme panorama is cropped to the card\'s 2.2 limit, not stretched into a sliver');
+  const evLow = videoEnv(4000, 3000); evLow.sandbox.isLowRamIos = () => true;
+  const fvLow = await evLow.ctx.gifSlideshowFrames({ video: true });
+  assert(Math.max(fvLow.width, fvLow.height) <= 640, 'low-RAM iPads: the video slideshow stays at 640 px');
+
+  // the same photos as a GIF are still small and carry the card
+  const evGif = videoEnv(4000, 3000);
+  const fg = await evGif.ctx.gifSlideshowFrames();
+  assert(fg.width <= 960 && fg.height <= 960 && fg.video === false, 'no options = a GIF: small, with the card');
+
+  // event design / Ready design as a video: the design is built bigger, still one photo per frame
+  const evD = videoEnv(4000, 3000, { gifSlideFrame: 'ready', gifSlideThemeId: 'music-color-receipt' });
+  evD.sandbox.composeCanvas = (key, target) => { target.width = 1800; target.height = 2400; };
+  const fvD = await evD.ctx.gifSlideshowFrames({ video: true });
+  checkDims({ w: fvD.width, h: fvD.height }, 'Ready design as video');
+  assert(fvD.width * fvD.height > 1000000 && fvD.width * fvD.height <= 1920 * 1080 * 1.001, 'a 1800x2400 design is kept near 1080p, got ' + fvD.width + 'x' + fvD.height);
+  const fgD = await videoEnv(4000, 3000, { gifSlideFrame: 'ready', gifSlideThemeId: 'music-color-receipt' }).ctx.gifSlideshowFrames();
+  assert(fgD.width <= 960 && fgD.height <= 960, 'the same design as a GIF is still capped at 960 px');
+
+  // wiring in the built page
+  assert.equal((html.match(/gifSlideshowFrames\(\{ video: src\.format === 'mp4' \}\)/g) || []).length, 2, 'gifJobBody asks for the video build in both places it builds a slideshow');
+  assert(/async function gifSlideshowFrames\(opts\)/.test(html) && /var video = !!\(opts && opts\.video\);/.test(html));
+  assert((html.match(/await gifRebuildSmall\(\);/g) || []).length === 2 && /var gifRebuildSmall = async function \(\)/.test(html), 'a failed video encode rebuilds the slideshow at GIF size before the GIF fallback');
+  assert(/if \(!framesObj \|\| !framesObj\.video\) return;/.test(html), 'only a slideshow built as a video is rebuilt');
+  console.log('PASS: slideshow GIF video = full-frame 1080p (level 4.0 safe, shape kept, never enlarged, 640 px on low-RAM iPads), GIF unchanged in size');
+}
+
+// 7b. gifDitherFS keeps colours without speckling flat areas, and runs inside the GIF worker with the real gifenc
+{
+  const ditherSrc = extractRange('function gifDitherFS(', 'var _gifWorker = null');
+  const dctx = vm.createContext({ Int16Array, Float32Array, Uint8Array });
+  vm.runInContext(ditherSrc, dctx);
+  const dither = dctx.gifDitherFS;
+  const px = (w, h, f) => { const a = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [r, g, b] = f(x, y); const i = (y * w + x) * 4; a[i] = r; a[i + 1] = g; a[i + 2] = b; a[i + 3] = 255; } return a; };
+
+  // a flat area that is already (almost) a palette colour must stay flat: no speckle, and it compresses small
+  const PAL = [[0, 0, 0], [200, 200, 200], [255, 255, 255]];
+  let out = dither(px(24, 24, () => [203, 199, 198]), 24, 24, PAL);
+  assert.equal(out.length, 24 * 24); assert(out.every((v) => v === 1), 'a flat near-palette area gets one index everywhere (no dither speckle)');
+  out = dither(px(8, 8, () => [255, 255, 255]), 8, 8, PAL);
+  assert(out.every((v) => v === 2), 'pure white stays pure white');
+  // an off-white card next to a slightly darker palette colour: it must not turn into a salt-and-pepper mix of the two
+  out = dither(px(32, 32, () => [250, 250, 250]), 32, 32, [[240, 240, 240], [255, 255, 255]]);
+  assert(out.every((v) => v === 1), 'a flat off-white card stays one colour (an already-close pixel passes no error on)');
+
+  // a smooth ramp with only 4 greys available: the average of every small block is closer to the real grey than plain nearest-colour
+  const GREY = [[0, 0, 0], [85, 85, 85], [170, 170, 170], [255, 255, 255]];
+  const W = 64, H = 16, src = px(W, H, (x) => [x * 4, x * 4, x * 4]);
+  const dith = dither(src, W, H, GREY);
+  const nearest = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) { let b = 0, bd = 1e9; for (let k = 0; k < 4; k++) { const d = Math.abs(src[i * 4] - GREY[k][0]); if (d < bd) { bd = d; b = k; } } nearest[i] = b; }
+  const blockErr = (idx) => { let e = 0, n = 0; for (let y = 0; y + 4 <= H; y += 4) for (let x = 0; x + 8 <= W; x += 8) { let s = 0, t = 0; for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 8; xx++) { const p = (y + yy) * W + x + xx; s += GREY[idx[p]][0]; t += src[p * 4]; } e += Math.abs(s - t) / 32; n++; } return e / n; };
+  const eD = blockErr(dith), eN = blockErr(nearest);
+  assert(eD < eN / 2, 'dithered blocks average much closer to the real colour than flat bands: ' + eD.toFixed(2) + ' vs ' + eN.toFixed(2));
+  assert(dith.every((v) => v < 4), 'only real palette indices come out');
+  assert.deepEqual(Array.from(dither(src, W, H, GREY)), Array.from(dith), 'same picture in, same picture out');
+
+  // the worker: a frame marked dither goes through gifDitherFS; one that is not goes through the plain palette lookup (real gifenc)
+  const gifencSrc = extractRange('function __gifencFactory()', '</script>');
+  const helperSrc = extractRange('// Uniform 2D pixel sampler', 'var _gifWorker = null');
+  const codeSrc = extractRange('var _gifWorkerCode = [', 'function getGifWorker()');
+  const host = vm.createContext({ Uint8Array, Uint8ClampedArray, Int16Array, Float32Array, Int32Array, Uint32Array, Uint16Array, Map, Math, Array, Object, Error, console });
+  vm.runInContext(helperSrc + '\n' + codeSrc + '\nvar __code = _gifWorkerCode;', host);
+  assert(/function gifDitherFS\(/.test(host.__code), 'the worker is given gifDitherFS');
+  const runWorker = (dith) => {
+    const posts = [];
+    const w = { postMessage: (m) => posts.push(m), console, Uint8Array, Uint8ClampedArray, Int16Array, Float32Array, Int32Array, Uint32Array, Uint16Array, Map, Math, Array, Object, Error };
+    w.self = w; const wc = vm.createContext(w);
+    vm.runInContext(gifencSrc + '\n' + host.__code, wc);
+    const rgba = px(48, 48, (x, y) => [x * 5, y * 5, (x + y) * 2]);
+    wc.self.onmessage({ data: { cmd: 'init', jobId: 7, sampleBuffer: null } });
+    wc.self.onmessage({ data: { cmd: 'frame', jobId: 7, frameIndex: 0, width: 48, height: 48, delay: 900, localPalettes: true, dither: dith, reuseCount: 0, buffer: rgba.buffer } });
+    wc.self.onmessage({ data: { cmd: 'finish', jobId: 7 } });
+    assert(!posts.some((m) => m.cmd === 'error'), 'worker error: ' + JSON.stringify(posts.find((m) => m.cmd === 'error')));
+    const done = posts.find((m) => m.cmd === 'done');
+    assert(done && done.buffer, 'the worker returns the GIF');
+    return Buffer.from(done.buffer);
+  };
+  const plainGif = runWorker(false), ditherGif = runWorker(true);
+  assert.equal(plainGif.slice(0, 6).toString(), 'GIF89a'); assert.equal(ditherGif.slice(0, 6).toString(), 'GIF89a');
+  assert(!plainGif.equals(ditherGif), 'a frame marked dither is colour-reduced differently from a plain one');
+  // wired in the built page: the frame message carries the flag in the worker path, and the main-thread fallback honours it
+  assert(/dither: !!\(frame && frame\.dither\)/.test(html), 'encodeGif passes the dither flag to the worker');
+  assert(/\(frame && frame\.dither\) \? gifDitherFS\(rgba, width, height, pal\)/.test(html), 'the main-thread fallback dithers marked frames too');
+  console.log('PASS: gifDitherFS keeps flat areas clean, restores colour on ramps, and runs in the worker with the real gifenc');
+}
+
+console.log('OK: GIF Ready design frame + Solo / receipt follow the final shot + GIF timing line + CPU-backed frame canvases + slideshow Ready design + crisp slideshow + 1080p slideshow video + lazy photo copies');

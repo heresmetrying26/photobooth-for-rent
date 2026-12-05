@@ -50,7 +50,7 @@ import kotlin.math.abs
  *        DNP DS-RX1 / DS620 / DS40, Epson L8050 / L3210 / L3250 / L3276, Canon SELPHY, Canon G-series, Thermal 58/80mm
  *   3. Bluetooth Thermal SPP & BLE (via [BTBridge] + [ReceiptRaster]):
  *        Vozy G80 / MP210 / P50, Xprinter, Epson TM, Star TSP143, Rongta, Munbyn, Goojprt, HOIN, PeriPage, Phomemo
- *   4. Offline Laptop Print Station (UDP :47776 auto-discovery + /lan-station/*):
+ *   4. Offline Laptop Print Station (UDP :47776 auto-discovery + /lan-station endpoints):
  *        ALL Windows & Mac driver printers — DNP, HiTi, Citizen, Mitsubishi, Sinfonia, Fujifilm ASK, Kodak, Canon, Epson, Thermal
  *   5. Laptop Photographer Desk (/send/<token>/rove-cmd):
  *        Frames + QR + prints on the laptop Desk with synced templates & Favorites

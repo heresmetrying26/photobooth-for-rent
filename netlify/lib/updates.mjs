@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.152', date: '2026-12-05' },
   { version: '1.1.151', date: '2026-12-05' },
   { version: '1.1.150', date: '2026-12-05' },
   { version: '1.1.149', date: '2026-12-04' },
@@ -442,6 +443,23 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.152, Android 1.2.66, iPad & iPhone 1.1.75 & Website: Two Layout tabs and a built-in frame editor, so you can make and change frames without leaving the booth', for: ['website', 'app', 'android', 'ipad'], app: '1.1.152', android: '1.2.66', ipad: '1.1.75',
+    items: [
+      '🗂️ Setup → Layout is no longer one long page. It now has two tabs: Ready design layouts and Customised frames. The booth opens on the tab of the layout you are using, and card and certificate booths look the same as before.',
+      '🎨 New Create in app button on the Customised frames tab, and an Edit design button on each frame. Add your own text, turn things around, copy and paste with Ctrl+C and Ctrl+V, undo with Ctrl+Z, and tap Find photo spots to find the white or see-through photo windows in your artwork automatically. No Canva needed for small changes.',
+      '🖼️ You can also add overlay photos (a logo, a sticker, a picture) on top of a frame. They are saved with the frame and shared with your other devices.',
+      '💡 Good to know: the text you add and the background colour of a frame are kept on the device where you made them. On another device, Edit design opens with the frame picture as the starting artwork. Frames with cuttable sections cannot be opened in the editor yet.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.152, Android 1.2.66, iPad & iPhone 1.1.75 & Website: The paper size no longer jumps back to Receipt 80 mm when your booth prints on a photo printer', for: ['website', 'app', 'android', 'ipad'], app: '1.1.152', android: '1.2.66', ipad: '1.1.75',
+    items: [
+      '🖨️ Fixed: on a booth with a photo printer such as the Epson L8050, a black and white layout, a frame marked for the thermal printer, or a guest choosing black and white could move the paper to Receipt 80 mm. The photo then printed as a narrow grey receipt on the sheet, and the paper went back to Receipt for every guest, even with a saved profile.',
+      '✅ Now the booth keeps your photo paper (4×6 or the size you chose) unless a thermal receipt printer is really connected. A booth that was already stuck on Receipt 80 mm with a photo printer goes back to 4×6 by itself, on the same printer.',
+      '🧾 Booths with a thermal receipt printer work as before. If your thermal printer has an unusual name and black and white layouts no longer move to the receipt paper by themselves, choose Receipt 80 mm once in Setup → Printer and it will stay.'
+    ]
+  },
   {
     date: '2026-12-05', title: 'Desktop 1.1.151, Android 1.2.65, iPad & iPhone 1.1.74 & Website: Photoman Desk beginner 2-step setup, Canva-style Template Maker, and Bulk Print Queue', for: ['website', 'app', 'android', 'ipad'], app: '1.1.151', android: '1.2.65', ipad: '1.1.74',
     items: [

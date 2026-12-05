@@ -55742,7 +55742,8 @@ async function encodeMp4(framesObj, opts) {
         var isRc = effectiveLayoutTier(key) === 'receipt';      // B&W / thermal tag (colour receipts stay on photo paper even when Separate B&W and colour prints is off)
         if (!hasMappedPaper) {
           if (isRc) {
-            if (typeof isReceiptPaper === 'function' && !isReceiptPaper(printSize)) {
+            // Only move onto a thermal roll when this device can print on one (see photoPrinterOnly): a photo-printer-only booth keeps its photo paper.
+            if (typeof isReceiptPaper === 'function' && !isReceiptPaper(printSize) && !(typeof photoPrinterOnly === 'function' && photoPrinterOnly())) {
               const usable = (printSettings() || []).filter(isReceiptPaper);
               // Fix: prefer receipt58 when the printer is 58mm (check saved paper pref or printer name containing "58")
               if (usable.length) {
@@ -65291,12 +65292,27 @@ async function encodeMp4(framesObj, opts) {
           const photoUsable = usable.filter(k => !isReceiptPaper(k));
           const photoPick = photoUsable.includes('4x6') ? '4x6' : (photoUsable.includes('selphy') ? 'selphy' : (photoUsable[0] || null));
           // Black & white receipt: thermal roll first; colour receipt: photo paper first (never silently pick a thermal roll when photo paper is available).
+          // A booth with only photo printers never lands on a roll by itself: usable[0] is Receipt 80 mm on many codes, and a B&W receipt
+          // layout used to push the paper there even with 4x6 saved (every new guest, and every saved profile, then came back on Receipt).
+          const photoOnly = photoPrinterOnly();
           const rollPick = ld.kind === 'receipt'
             ? (ld.color
               ? ((saved && usable.includes(saved) && !isReceiptPaper(saved)) ? saved : photoPick)
-              : (saved && usable.includes(saved) && isReceiptPaper(saved) ? saved : usable.find(isReceiptPaper)))
+              : (saved && usable.includes(saved) && isReceiptPaper(saved) ? saved : (photoOnly ? null : usable.find(isReceiptPaper))))
             : null;
-          printSize = rollPick || (saved && usable.includes(saved) ? saved : null) || tabletPick || usable[0] || null;
+          printSize = rollPick || (saved && usable.includes(saved) ? saved : null) || tabletPick || (photoOnly && photoPick) || usable[0] || null;
+        }
+        // Already stuck on a roll (it was moved there by an older version, or a profile saved it) while the printer for that roll is a photo
+        // printer and nothing thermal is connected: that can only print a narrow grey page, so put the photo paper back, on the same printer.
+        if (printSize && isReceiptPaper(printSize) && photoPrinterOnly() && isPhotoPrinterName(printerFor(printSize))) {
+          const photoBack = usable.filter(k => !isReceiptPaper(k));
+          const backKey = photoBack.includes('4x6') ? '4x6' : (photoBack.includes('selphy') ? 'selphy' : (photoBack[0] || null));
+          if (backKey) {
+            const rollPrinter = printerFor(printSize);
+            printSize = backKey;
+            try { localStorage.setItem('pb_print_paper', backKey); } catch (e) { }
+            if (rollPrinter && !printerFor(backKey)) { printerMap[printerKey(backKey)] = rollPrinter; try { savePrinterMap(); } catch (e) { } }
+          }
         }
         // Fix: if the resolved printSize is receipt80 but the active printer name contains "58"
         // (e.g. MP58C7), automatically upgrade to receipt58 so the client never prints a
@@ -66088,6 +66104,31 @@ async function encodeMp4(framesObj, opts) {
           }
           return false;
         } catch (e) { return false; }
+      }
+      // A booth with only photo printers (an Epson L8050 on the laptop, say) has nothing that prints on a thermal roll. A B&W tag (a
+      // layout's, a frame's, or the guest's "B&W" pick) must never move its paper onto "Receipt 80 mm": the strip would go to the photo
+      // printer as a narrow grey receipt page squeezed onto the sheet, and every guest would see the paper jump back to Receipt.
+      // True only when a photo printer is there and nothing looks thermal. Any doubt (a Bluetooth or Print Station route, a thermal-looking
+      // printer name, a printer this page cannot see yet) answers false, so booths that do print on a roll keep moving onto it as before.
+      function photoPrinterOnly() {
+        try {
+          if (typeof isBtThermalAvailable === 'function' && btThermalOn && isBtThermalAvailable()) return false;
+          if (useStation() || lanStationActive()) return false;
+          if (tierSplitOn() && tierPrinters && tierPrinters.receipt) return false;
+          const sizes = printSettings() || [];
+          if (sizes.some(k => paperFor(k) && isReceiptPaper(k) && isThermalPrintTarget(k))) return false;
+          const names = (helperOn && helper && Array.isArray(helper.printers)) ? helper.printers : [];
+          if (names.some(n => isThermalPrinterName(n))) return false;
+          const wp = (typeof wifiPrinter !== 'undefined') ? wifiPrinter : null;
+          if (wp && !wp.dialog && (wp.raw || (wp.name && isThermalPrinterName(wp.name)))) return false;
+          return sizes.some(k => paperFor(k) && !isReceiptPaper(k) && !!printerFor(k)) || names.length > 0 || !!(wp && !wp.dialog);
+        } catch (e) { return false; }
+      }
+      // Printers that only ever make photo prints. Used to tell "a roll picked for a photo printer" (never right) from a thermal printer
+      // with an odd name (which must be left alone).
+      function isPhotoPrinterName(name) {
+        if (!name || (typeof isThermalPrinterName === 'function' && isThermalPrinterName(name))) return false;
+        return /(epson\s*(l|et|xp|wf|sc)[-\s]?\d|canon\s*(selphy|pixma|g\d{3,4}|ts\d{3,4})|selphy|hi-?ti|\bdnp\b|\bds-?(rx1|\d{3})|mitsubishi|sinfonia|kodak|citizen\s*cy)/i.test(String(name));
       }
       function buildPrintCanvas(key) {
         if (plainResult) return buildPlainPrint(key);          // "Print original" from the roving screen

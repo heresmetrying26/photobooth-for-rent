@@ -47936,8 +47936,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const fireNow = () => { if (!shot) shot = captureShot(index); };   // webcam: instant; USB camera: fires the real shutter
         var isGif = isGifAllowed() && (outputMode === 'gif' || outputMode === 'both');
         var plannedShots = Math.max(1, (shotCanvases && shotCanvases.length) || shotsNeeded());
+        var prevVoiceLeftMs = typeof voiceRemainingMs === 'function' ? voiceRemainingMs() : 0;
+        var isTightAfter = !noPause && index < plannedShots - 1 && betweenSec <= 0 && advanceMode !== 'tap';
         var voicePlan = null;
-        try { voiceTestClear(); voicePlan = voiceReady(index, isRetake, shotSec, plannedShots); } catch (e) { }
+        try { voiceTestClear(); voicePlan = voiceReady(index, isRetake, shotSec, plannedShots, prevVoiceLeftMs, isTightAfter); } catch (e) { }
         // Slideshow skips motion capture on multi-shot sessions (stills only), but keeps capturing on 1-shot layouts so Solo never fails or stays still.
         if (isGif && gifMotionStyle !== 'session' && !(gifMotionStyle === 'slideshow' && plannedShots > 1)) {
           startShotMotionCapture(index);
@@ -48021,11 +48023,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           // pause, so guests don't wait for it twice; the photo still stays up for USB_REVIEW_MIN_MS (or the whole pause, if shorter).
           if (pauseMs > 0 && usbIsHelper() && usbCam.active && currentDeviceId === USB_CAM_ID)
             pauseMs = Math.max(Math.min(pauseMs, USB_REVIEW_MIN_MS), pauseMs - (Date.now() - flashAt));
-          var betweenVoiceTimer = setTimeout(function () {
+          // Wait until the Pose/Smile cue ("Big smile!", "Say cheese!") completely finishes before speaking between shots,
+          // and pass only the remaining pause time so the between-shot line never gets cut off when the next shot starts.
+          var afterSmileDelay = Math.max(240, typeof voiceRemainingMs === 'function' ? voiceRemainingMs() : 0);
+          var remainPauseMs = tapMode ? 0 : Math.max(0, pauseMs - afterSmileDelay);
+          var betweenVoiceTimer = (tapMode || remainPauseMs >= 920) ? setTimeout(function () {
             if (sess && !sess.cancelled && !sess.retake) {
-              try { voiceBetween(index, plannedShots, timerSec, pauseMs, tapMode); } catch (e) { }
+              try { voiceBetween(index, plannedShots, timerSec, remainPauseMs, tapMode); } catch (e) { }
             }
-          }, 180);
+          }, afterSmileDelay) : null;
           try {
             await sessPause(pauseMs);   // Space skips    // ends early on Retake, Next or Cancel
           } finally {
@@ -93456,7 +93462,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       };
       const VOICE_LEAD = VOICE_HOST_LEAD_MS;   // ms: speech starts a little early so the word lands on the number
       let _voiceTestTimers = [];
+      let _voiceEndsAt = 0;
+      let _voiceDoneTimer = null;
       function voiceTestClear() { while (_voiceTestTimers.length) clearTimeout(_voiceTestTimers.pop()); }
+      function voiceRemainingMs() { return Math.max(0, Math.ceil(_voiceEndsAt - performance.now())); }
       function voiceSynth() {
         try { return window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null; } catch (e) { return null; }
       }
@@ -93512,6 +93521,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function voiceActive() { return !!(fx.sound && fx.vOn && voiceEngine() && voicePick()); }
       function voiceStop() {
         voiceTestClear();
+        if (_voiceDoneTimer) { clearTimeout(_voiceDoneTimer); _voiceDoneTimer = null; }
+        _voiceEndsAt = 0;
         try { if (typeof tabletVoiceStop === 'function') tabletVoiceStop(); } catch (e) { }
         const V = voiceNative();
         if (V) { try { V.stop(); } catch (e) { } return; }
@@ -93522,11 +93533,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const V = voiceNative(), v = voicePick(), vol = fx.vol === 1 ? 1 : fx.vol === 0.35 ? 0.5 : 0.85;
         const rate = prosody && Number(prosody.rate) > 0 ? Math.max(0.8, Math.min(1.25, Number(prosody.rate))) : 1;
         const pitch = prosody && Number(prosody.pitch) > 0 ? Math.max(0.8, Math.min(1.35, Number(prosody.pitch))) : 1;
-        if (voiceViaTablet()) return tabletVoiceSend(text, voiceLang(), v && v.name, vol, { rate: rate, pitch: pitch });      // the tablet speaks; nothing comes out of the laptop
+        const estEnd = performance.now() + voiceHostEstimateMs(text, rate) + 120;
+        if (voiceViaTablet()) {
+          const sent = tabletVoiceSend(text, voiceLang(), v && v.name, vol, { rate: rate, pitch: pitch });      // the tablet speaks; nothing comes out of the laptop
+          if (sent) _voiceEndsAt = estEnd;
+          return sent;
+        }
         if (V) {
           try {
-            if (typeof V.speakStyled === 'function') return !!V.speakStyled(text, v.name, vol, rate, pitch);
-            return !!V.speak(text, v.name, vol);
+            const okNat = typeof V.speakStyled === 'function' ? !!V.speakStyled(text, v.name, vol, rate, pitch) : !!V.speak(text, v.name, vol);
+            if (okNat) _voiceEndsAt = estEnd;
+            return okNat;
           } catch (e) { return false; }
         }      // the app cuts off anything still being said
         const ss = voiceSynth();
@@ -93536,6 +93553,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const u = new SpeechSynthesisUtterance(text);
           u.voice = v; u.lang = v.lang; u.rate = rate; u.pitch = pitch;
           u.volume = vol;
+          _voiceEndsAt = estEnd;
+          u.onend = function () { _voiceEndsAt = Math.min(_voiceEndsAt, performance.now()); };
           ss.speak(u);
           return true;
         } catch (e) { return false; }
@@ -93550,7 +93569,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // Builds the timed dialogue plan for this shot (intro, optional mid/pre-3 bridge, and smile cue).
       // runCountdown() fires the timed cues so they never collide with 3, 2, 1 and stop instantly on cancel.
-      function voiceReady(index, retake, totalSec, totalShots) {
+      function voiceReady(index, retake, totalSec, totalShots, minStartDelayMs, tightAfter) {
+        if (_voiceDoneTimer) { clearTimeout(_voiceDoneTimer); _voiceDoneTimer = null; }
         if (!voiceActive()) return null;
         return voiceHostPlanShot({
           index: index,
@@ -93559,7 +93579,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           retake: !!retake,
           lang: voiceLang(),
           style: voiceStyle(),
-          countMode: fx.vCount
+          countMode: fx.vCount,
+          minStartDelayMs: minStartDelayMs || 0,
+          tightAfter: !!tightAfter
         });
       }
       function voiceSmile(plan) {
@@ -93589,7 +93611,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           lang: voiceLang(),
           style: voiceStyle()
         });
-        return cue ? voiceSay(cue.text, cue.prosody) : false;
+        if (!cue) return false;
+        if (_voiceDoneTimer) { clearTimeout(_voiceDoneTimer); _voiceDoneTimer = null; }
+        const waitMs = voiceRemainingMs();
+        if (waitMs > 40) {
+          _voiceDoneTimer = setTimeout(function () {
+            _voiceDoneTimer = null;
+            if (!(sess && sess.cancelled)) voiceSay(cue.text, cue.prosody);
+          }, waitMs);
+          return true;
+        }
+        return voiceSay(cue.text, cue.prosody);
       }
       function voiceSampleGreet() {
         voiceTestClear();

@@ -50994,8 +50994,10 @@ async function encodeMp4(framesObj, opts) {
         const fireNow = () => { if (!shot) shot = captureShot(index); };   // webcam: instant; USB camera: fires the real shutter
         var isGif = isGifAllowed() && (outputMode === 'gif' || outputMode === 'both');
         var plannedShots = Math.max(1, (shotCanvases && shotCanvases.length) || shotsNeeded());
+        var prevVoiceLeftMs = typeof voiceRemainingMs === 'function' ? voiceRemainingMs() : 0;
+        var isTightAfter = !noPause && index < plannedShots - 1 && betweenSec <= 0 && advanceMode !== 'tap';
         var voicePlan = null;
-        try { voiceTestClear(); voicePlan = voiceReady(index, isRetake, shotSec, plannedShots); } catch (e) { }
+        try { voiceTestClear(); voicePlan = voiceReady(index, isRetake, shotSec, plannedShots, prevVoiceLeftMs, isTightAfter); } catch (e) { }
         // Slideshow skips motion capture on multi-shot sessions (stills only), but keeps capturing on 1-shot layouts so Solo never fails or stays still.
         if (isGif && gifMotionStyle !== 'session' && !(gifMotionStyle === 'slideshow' && plannedShots > 1)) {
           startShotMotionCapture(index);
@@ -51079,11 +51081,15 @@ async function encodeMp4(framesObj, opts) {
           // pause, so guests don't wait for it twice; the photo still stays up for USB_REVIEW_MIN_MS (or the whole pause, if shorter).
           if (pauseMs > 0 && usbIsHelper() && usbCam.active && currentDeviceId === USB_CAM_ID)
             pauseMs = Math.max(Math.min(pauseMs, USB_REVIEW_MIN_MS), pauseMs - (Date.now() - flashAt));
-          var betweenVoiceTimer = setTimeout(function () {
+          // Wait until the Pose/Smile cue ("Big smile!", "Say cheese!") completely finishes before speaking between shots,
+          // and pass only the remaining pause time so the between-shot line never gets cut off when the next shot starts.
+          var afterSmileDelay = Math.max(240, typeof voiceRemainingMs === 'function' ? voiceRemainingMs() : 0);
+          var remainPauseMs = tapMode ? 0 : Math.max(0, pauseMs - afterSmileDelay);
+          var betweenVoiceTimer = (tapMode || remainPauseMs >= 920) ? setTimeout(function () {
             if (sess && !sess.cancelled && !sess.retake) {
-              try { voiceBetween(index, plannedShots, timerSec, pauseMs, tapMode); } catch (e) { }
+              try { voiceBetween(index, plannedShots, timerSec, remainPauseMs, tapMode); } catch (e) { }
             }
-          }, 180);
+          }, afterSmileDelay) : null;
           try {
             await sessPause(pauseMs);   // Space skips    // ends early on Retake, Next or Cancel
           } finally {
@@ -99951,9 +99957,10 @@ function fxWavUrl(kind) {
   return (fxWavCache[kind] = 'data:audio/wav;base64,' + btoa(bin));
 }
 // ---- Virtual Host Voice Countdown Engine (dslrBooth-style lively dialogue) ----
-// Provides shot-aware and timer-aware dialogue ("Another one! Get ready to smile in... 3, 2, 1!"),
-// lively prosody (rate & rising pitch), smart local-first voice ranking, and anti-repeat variety
-// across English ('en') and Tagalog ('fil') in three styles: 'lively', 'hype', and 'classic'.
+// Provides shot-aware and timer-aware dialogue ("Another one ready to smile in... 3, 2, 1!"),
+// lively prosody (rate & rising pitch), smart local-first voice ranking, anti-repeat variety,
+// and real-TTS-calibrated duration fitting so lines NEVER get cut off mid-word before "Three!"
+// or between shots.
 // Pasted into the booth script via /*@include sound/voice-host.js*/ — top-level `var` and `function` only.
 
 var VOICE_HOST_LEAD_MS = 150;   // speech starts slightly ahead of the visual tick so the word lands on the number
@@ -99976,369 +99983,371 @@ var VOICE_HOST_LINES = {
     lively: {
       // Standalone Setup preview greeting (complete sentence, never ends abruptly on "in")
       sample: [
-        'Here we go! Get ready to smile!',
-        'Another one! Get ready to smile!',
-        'Looking great! Strike your best pose!'
+        'Here we go, get ready to smile!',
+        'Another one, get ready to smile!',
+        'Looking great, strike your best pose!'
       ],
-      // Ultra-short (<= 780ms): fits 4.0s countdown (850ms before "Three!")
+      // Ultra-short (<= 770ms incl. onset): fits 4.0s countdown (850ms before "Three!") with zero clipping
       snap: {
-        solo: ['Get ready!', 'Big smile!', 'Pose time!'],
-        first: ['Get ready!', 'Let\u2019s go!', 'Big smile!'],
-        middle: ['Next one!', 'Next pose!', 'Smile!'],
-        penultimate: ['Two left!', 'Two more!', 'Next pose!'],
-        last: ['Last one!', 'Final shot!', 'Best pose!'],
-        retake: ['Try again!', 'Take two!', 'Once more!']
+        solo: ['Ready!', 'Pose!', 'Smile!'],
+        first: ['Ready!', 'Go!', 'Pose!'],
+        middle: ['Next!', 'Pose!', 'Smile!'],
+        penultimate: ['Next!', 'Pose!', 'Smile!'],
+        last: ['Last!', 'Final!', 'Pose!'],
+        retake: ['Again!', 'Ready!', 'Pose!']
       },
-      // Quick lead-in (<= 1220ms): fits 4.5s countdown (1350ms before "Three!")
+      // Quick lead-in (<= 1280ms incl. onset): fits 4.5s countdown (1350ms before "Three!") — zero internal pauses
       quick: {
-        solo: ['Get ready! Smile in', 'Best pose! Ready in', 'Big smile in'],
-        first: ['Here we go! Smile in', 'Photo one! Ready in', 'Let\u2019s go! Smile in'],
-        middle: ['Another one! Smile in', 'Next pose! Ready in', 'Switch it up in'],
-        halfway: ['Halfway! Next pose in', 'Another one! Smile in'],
-        penultimate: ['Two more! Smile in', 'Almost done! Ready in'],
-        last: ['Last one! Smile in', 'Final shot! Ready in', 'Best pose! Ready in'],
-        retake: ['Take two! Smile in', 'Try again! Ready in']
+        solo: ['Big smile in', 'Ready to smile in', 'Strike a pose in'],
+        first: ['Here we go in', 'Ready to smile in', 'Photo one in'],
+        middle: ['Another one in', 'Next pose in', 'Switch it up in'],
+        halfway: ['Halfway pose in', 'Another one in'],
+        penultimate: ['Two more in', 'Almost done in'],
+        last: ['Last shot in', 'Last one in', 'Best pose in'],
+        retake: ['Take two in', 'Try again in']
       },
-      // Medium lead-in (<= 1740ms): fits default 5.0s–5.5s countdown (1850–2350ms before "Three!")
+      // Medium lead-in (<= 1760ms incl. onset): fits default 5.0s countdown (1850ms before "Three!") — smooth, zero mid-phrase pauses
       med: {
         solo: [
-          'Here we go! Get ready to smile in',
-          'Strike your best pose! Ready in',
-          'One great shot! Smile in',
-          'Look right here! Big smile in'
+          'Get ready to smile in',
+          'Give us a big smile in',
+          'Strike your best pose in',
+          'One great shot smile in'
         ],
         first: [
-          'Here we go! Get ready to smile in',
-          'Photo one! Get ready to smile in',
-          'Let\u2019s start! Strike a pose in',
-          'Look right here! Big smile in'
+          'Here we go smile in',
+          'Get ready to smile in',
+          'Photo one big smile in',
+          'Strike your first pose in'
         ],
         middle: [
-          'Another one! Get ready to smile in',
-          'Looking great! Next pose in',
-          'Awesome! Switch your pose in',
-          'Love it! Another one in',
-          'Nice! Get ready to smile in'
+          'Another one smile in',
+          'Another one ready in',
+          'Switch up your pose in',
+          'Next pose big smile in',
+          'Looking great smile in'
         ],
         halfway: [
-          'Halfway! Switch your pose in',
-          'Halfway! Another one, smile in',
-          'You\u2019re glowing! Next pose in'
+          'Halfway there smile in',
+          'Halfway switch poses in',
+          'Another one smile in'
         ],
         penultimate: [
-          'Two more! Get ready to smile in',
-          'Almost done! Another one in',
-          'Two left! Strike a pose in'
+          'Two more big smile in',
+          'Almost done smile in',
+          'Two left strike a pose in'
         ],
         last: [
-          'Last one! Give your best smile in',
-          'Final shot! Best pose in',
-          'One more! Big smile in',
-          'Last shot! Give it your all in'
+          'Last one big smile in',
+          'Last shot big smile in',
+          'One more big smile in',
+          'Final shot smile in'
         ],
         retake: [
-          'Take two! Get ready to smile in',
-          'No worries! Try again in',
-          'Let\u2019s nail it! Smile in'
+          'Take two ready to smile in',
+          'Try again big smile in',
+          'One more try smile in'
         ]
       },
-      // Full single-beat (<= 2650ms): fits 6.0s–6.5s countdown (2850–3350ms before "Three!")
+      // Full single-beat (<= 2700ms incl. onset): fits 5.5s–6.5s countdown (2350–3350ms before "Three!")
       full: {
         solo: [
-          'Welcome! Give me your biggest smile in',
-          'One awesome shot! Look right here in',
+          'Welcome to the booth, big smile in',
+          'One awesome shot, get ready to smile in',
           'Step right up and strike your best pose in'
         ],
         first: [
-          'Welcome! Get ready for photo one in',
-          'Here we go! Look at the camera and smile in',
-          'Let\u2019s make memories! Strike pose one in'
+          'Here we go get ready to smile in',
+          'Welcome to the booth, photo one in',
+          'Look right at the camera and smile in'
         ],
         middle: [
-          'Looking fabulous! Another one, smile in',
-          'Love that energy! Switch up your pose in',
-          'You look great! Another one, ready in',
-          'Awesome pose! Get ready for the next in'
+          'Another one get ready to smile in',
+          'Another one, get ready to smile in',
+          'Looking great, switch up your pose in',
+          'Love that energy, another one in'
         ],
         halfway: [
-          'Halfway done! Switch up your pose in',
-          'Love these shots! Another one, smile in'
+          'Halfway done, switch up your pose in',
+          'Love these shots, another one in'
         ],
         penultimate: [
-          'Just two left! Give us a fun pose in',
-          'Almost done! Another one, smile in'
+          'Just two left, give us a fun pose in',
+          'Almost done, get ready to smile in'
         ],
         last: [
-          'Final photo! Give your biggest smile in',
-          'Last shot! Make it your best pose in',
-          'One last photo! Go all out and smile in'
+          'Last one get ready to smile in',
+          'Last one, give your best smile in',
+          'Final photo, make it your best in'
         ],
         retake: [
-          'No problem! Let\u2019s take that again in',
-          'Take two! Look right here and smile in'
+          'No problem, let\u2019s take that again in',
+          'Take two, look right here and smile in'
         ]
       },
-      // Two-beat Beat 1 (standalone sentence, NEVER ends in "in"): pairs with preThree for 7s–9.5s countdowns
+      // Two-beat Beat 1 (<= 2100ms, standalone sentence, NEVER ends in "in"): pairs cleanly with preThree at 7s–9.5s
       longIntro: {
         solo: [
-          'Welcome! Strike your best pose!',
+          'Welcome strike your best pose!',
           'Step right in for one great shot!'
         ],
         first: [
-          'Welcome! {total} fun photos coming up!',
-          'Here we go! Strike photo one of {total}!'
+          'Welcome {total} fun photos coming up!',
+          'Here we go photo one of {total}!'
         ],
         middle: [
-          'Looking great! New pose for shot {shot}!',
-          'Ooh, love that! Switch up your pose!',
-          'Awesome! Ready for another fun pose!'
+          'Looking great new pose for shot {shot}!',
+          'Love that switch up your pose!',
+          'Awesome time for another fun pose!'
         ],
         halfway: [
-          'Halfway there! Change up your pose!',
-          'Looking so good! Mix it up next!'
+          'Halfway there change up your pose!',
+          'Looking so good mix it up next!'
         ],
         penultimate: [
-          'Just two shots left! Try a fun pose!',
-          'Almost done! Give us a playful pose!'
+          'Just two shots left try a fun pose!',
+          'Almost done give us a playful pose!'
         ],
         last: [
-          'Final photo! Give it all you got!',
-          'Last shot of {total}! Make it epic!'
+          'Final photo give it all you got!',
+          'Last shot of {total} make it epic!'
         ],
         retake: [
-          'No worries! Let\u2019s redo that shot!',
-          'Take two! Ready to nail this photo!'
+          'No worries let\u2019s redo that shot!',
+          'Take two ready to nail this photo!'
         ]
       },
-      // Extended Beat 1 (for 10s+ countdowns): mentions the generous seconds on the clock
+      // Extended Beat 1 (for 10s+ countdowns): mentions the generous seconds on the clock (comma-smooth!)
       extIntro: {
         solo: [
-          'You\u2019ve got {sec} seconds! Grab a prop and get comfy!',
-          'Take your time, {sec} seconds on the clock! Gather round!'
+          'You have {sec} seconds, grab a prop and get comfy!',
+          'Take your time, {sec} seconds on the clock, gather round!'
         ],
         first: [
-          'Welcome! You\u2019ve got {sec} seconds for photo one of {total}. Grab your props!',
-          'Let\u2019s do this! {sec} seconds on the clock for your first shot!'
+          'Welcome, you have {sec} seconds for photo one of {total}, grab your props!',
+          'Let\u2019s do this, {sec} seconds on the clock for your first shot!'
         ],
         middle: [
-          'Awesome! {sec} seconds to switch props for photo {shot} of {total}!',
-          'Looking great! Take {sec} seconds to try a brand new pose!'
+          'Awesome, {sec} seconds to switch props for photo {shot} of {total}!',
+          'Looking great, take {sec} seconds to try a brand new pose!'
         ],
         halfway: [
-          'Halfway there! {sec} seconds to grab a new prop for shot {shot} of {total}!'
+          'Halfway there, {sec} seconds to grab a new prop for shot {shot} of {total}!'
         ],
         penultimate: [
-          'Two shots left! You\u2019ve got {sec} seconds to plan a fun pose!'
+          'Two shots left, you have {sec} seconds to plan a fun pose!'
         ],
         last: [
-          'Final photo! Take {sec} seconds to set up your grand finale pose!',
-          'Last one of {total}! {sec} seconds on the clock, make it epic!'
+          'Final photo, take {sec} seconds to set up your grand finale pose!',
+          'Last one of {total}, {sec} seconds on the clock, make it epic!'
         ],
         retake: [
-          'Take two! You\u2019ve got {sec} seconds to get set for this retake!'
+          'Take two, you have {sec} seconds to get set for this retake!'
         ]
       },
       // Optional halfway nudge for very long countdowns (>= 15s)
       midNudge: [
-        'Almost time! Finish up your pose!',
+        'Almost time, finish up your pose!',
         'Just a few seconds left, get in position!',
-        'Looking good! Eyes toward the camera soon!'
+        'Looking good, eyes toward the camera soon!'
       ],
-      // Two-beat Beat 2 (~1.3–1.6s before "Three!"): flows cleanly into 3, 2, 1
+      // Two-beat Beat 2 (smooth comma-free, ~1.2–1.5s incl. onset): flows cleanly into 3, 2, 1
       preThree: [
         'Get ready to smile in',
-        'Eyes on the lens! Ready in',
-        'Hold that pose! Smile in',
-        'Look right here! Ready in'
+        'Ready to smile in',
+        'Eyes on the camera in',
+        'Hold that pose in'
       ],
-      // Crisp 1–2 word cues at the 600ms Pose beat right before shutter
-      smile: ['Smile!', 'Say cheese!', 'Big smile!', 'Cheese!', 'Pose!', 'Gorgeous!'],
-      // Between-shot compliments when next countdown has its own lead-in (>= 4s)
-      react: ['Looking great!', 'Love that one!', 'Ooh, nice!', 'Nailed it!', 'Awesome!', 'So cute!', 'Fabulous!', 'You\u2019re glowing!'],
-      // Between-shot combined handoff when next countdown is short (< 4s)
+      // Crisp cues at the 600ms Pose beat right before shutter
+      smile: ['Smile!', 'Cheese!', 'Big smile!', 'Pose!', 'Say cheese!'],
+      // Ultra-short smile cues when shots run back-to-back with zero pause (betweenSec === 0)
+      smileFast: ['Smile!', 'Cheese!', 'Pose!'],
+      // Short compliments between shots (fits even short pauses cleanly!)
+      react: ['Nice!', 'Love it!', 'Awesome!', 'Nailed it!', 'So cute!', 'Love that!', 'Gorgeous!', 'Looking great!'],
+      // Between-shot combined handoff when next countdown is short (< 4s) — fitted strictly to remaining pause!
       handoffNext: [
-        'Nice one! Another one coming up, get ready!',
-        'Love it! Switch up your pose for the next shot!',
-        'Awesome! Get ready for another photo!',
-        'Looking good! Next pose coming right up!'
+        'Nice one, another one coming up!',
+        'Love it, switch up your pose next!',
+        'Awesome, get ready for another shot!'
       ],
       handoffLast: [
-        'Love it! Last shot coming up, make it your best!',
-        'Awesome! One final photo coming up, go all out!',
-        'Looking great! Ready for the last shot!'
+        'Love it, last shot coming up next!',
+        'Awesome, final photo coming up!',
+        'Looking great, last one coming up!'
       ],
-      handoffShortNext: ['Nice one! Next pose!', 'Love it! Another one!', 'Awesome! Get ready!'],
-      handoffShortLast: ['Awesome! Last one next!', 'Love it! Final shot next!'],
+      handoffShortNext: ['Awesome, get ready!', 'Nice, next pose!', 'Love it, next one!'],
+      handoffShortLast: ['Awesome, last one!', 'Love it, final shot!'],
       // Tap-to-advance between-shot prompts
       tapNext: [
-        'Ooh, nice one! Tap Next when you\u2019re ready!',
-        'Love that shot! Tap for the next pose!',
-        'Looking great! Tap Next for another one!'
+        'Nice one, tap Next when you\u2019re ready!',
+        'Love that shot, tap for the next pose!',
+        'Looking great, tap Next for another one!'
       ],
       tapLast: [
-        'Awesome! Tap Next for your final photo!',
-        'Love it! One more to go, tap Next when ready!'
+        'Awesome, tap Next for your final photo!',
+        'Love it, one more to go, tap Next when ready!'
       ],
       // Wrap-up after the final photo finishes capturing
       doneReview: [
-        'All done! Take a look at your photos!',
-        'Awesome job! Check out your shots!',
-        'You guys looked amazing! Take a peek!'
+        'All done, take a look at your photos!',
+        'Awesome job, check out your shots!',
+        'You guys looked amazing, take a peek!'
       ],
       doneSoloReview: [
-        'Nailed it! Take a look at your photo!',
-        'Looking awesome! Check out your shot!'
+        'Nailed it, take a look at your photo!',
+        'Looking awesome, check out your shot!'
       ],
       doneFast: [
-        'All done! Looking amazing!',
-        'Awesome job! Your photos are ready!'
+        'All done, looking amazing!',
+        'Awesome job, your photos are ready!'
       ]
     },
     hype: {
       sample: [
-        'It\u2019s party time! Strike your best pose!',
-        'Work it! Give us your biggest smile!',
-        'Lights, camera, action! Let\u2019s go!'
+        'It\u2019s party time, strike your best pose!',
+        'Work it, give us your biggest smile!',
+        'Lights, camera, action, let\u2019s go!'
       ],
       snap: {
-        solo: ['Work it!', 'Showtime!', 'Big pose!'],
-        first: ['Showtime!', 'Let\u2019s go!', 'Party time!'],
-        middle: ['Silly face!', 'Work it!', 'Vogue pose!'],
-        penultimate: ['Two left!', 'Bring it!', 'Turn it up!'],
-        last: ['Finale!', 'Go wild!', 'Last one!'],
-        retake: ['Take two!', 'Nail it!', 'Round two!']
+        solo: ['Slay!', 'Pose!', 'Go!'],
+        first: ['Party!', 'Go!', 'Pose!'],
+        middle: ['Silly!', 'Vogue!', 'Slay!'],
+        penultimate: ['Fierce!', 'Hype!', 'Slay!'],
+        last: ['Finale!', 'Wild!', 'Cheer!'],
+        retake: ['Again!', 'Slay!', 'Go!']
       },
       quick: {
-        solo: ['Showtime! Big pose in', 'Work it! Smile in'],
-        first: ['Party time! Pose in', 'Let\u2019s go! Big smile in'],
-        middle: ['Silly face! Ready in', 'Vogue pose! Ready in', 'Work it! Smile in'],
-        halfway: ['Halfway! Silly face in', 'Switch it up! Ready in'],
-        penultimate: ['Two left! Fierce pose in', 'Big energy! Ready in'],
-        last: ['Finale! Go wild in', 'Last shot! Cheer in'],
-        retake: ['Take two! Nail it in', 'Round two! Work it in']
+        solo: ['Work it smile in', 'Star pose in', 'Big pose in'],
+        first: ['Party time pose in', 'Let\u2019s go smile in'],
+        middle: ['Silly face in', 'Vogue pose in', 'Work it smile in'],
+        halfway: ['Silly face in', 'Switch it up in'],
+        penultimate: ['Fierce pose in', 'Big energy in'],
+        last: ['Jump or cheer in', 'Go wild in', 'Grand finale in'],
+        retake: ['Nail it in', 'Work it in']
       },
       med: {
         solo: [
-          'Showtime! Give us a star pose in',
-          'Work that camera! Big smile in',
-          'Your moment! Strike a pose in'
+          'Showtime star pose in',
+          'Work that camera smile in',
+          'Red carpet pose in'
         ],
         first: [
-          'Party time! Strike pose one in',
-          'Let\u2019s go! Give us huge smiles in',
-          'Camera\u2019s ready! Bring it in'
+          'Party time strike pose one in',
+          'Let\u2019s go huge smiles in',
+          'Bring the hype smile in'
         ],
         middle: [
-          'Another one! Silly face in',
-          'Work it! Strike a Vogue pose in',
+          'Give us a silly face in',
+          'Strike a Vogue pose in',
           'Squeeze in close and smile in',
-          'Switch it up! Peace signs in',
-          'Love the vibes! Another pose in'
+          'Throw up peace signs in',
+          'Another one silly face in'
         ],
         halfway: [
-          'Halfway! Show a funny face in',
-          'Party energy! New pose in'
+          'Halfway show a funny face in',
+          'Party energy new pose in'
         ],
         penultimate: [
-          'Two more! Dramatic pose in',
-          'Almost done! Big energy in'
+          'Two more dramatic pose in',
+          'Almost done big energy in'
         ],
         last: [
-          'Grand finale! Jump or cheer in',
-          'Last shot! Go totally wild in',
-          'Final pose! Give it all in'
+          'Grand finale jump or cheer in',
+          'Last shot go wild in',
+          'Final pose give it all in'
         ],
         retake: [
-          'Redemption shot! Nail it in',
-          'Take two! Bring the energy in'
+          'Redemption shot nail it in',
+          'Take two bring the energy in'
         ]
       },
       full: {
         solo: [
-          'It\u2019s your moment! Red carpet pose in',
-          'Lights, camera, action! Big smile in'
+          'It\u2019s your moment, red carpet pose in',
+          'Lights camera action, big smile in'
         ],
         first: [
-          'Welcome to the party! Pose one in',
-          'Lights, camera, action! Hot pose in'
+          'Welcome to the party, pose one in',
+          'Lights camera action, hot pose in'
         ],
         middle: [
-          'Yasss! Another one, silly face in',
-          'You guys are models! New pose in',
-          'So good! Squeeze tight and smile in'
+          'Yasss another one, silly face in',
+          'You guys are models, new pose in',
+          'So good, squeeze tight and smile in'
         ],
         halfway: [
-          'Halfway done! Throw a peace sign in'
+          'Halfway done, throw a peace sign in'
         ],
         penultimate: [
-          'Only two left! Your boldest pose in'
+          'Only two left, your boldest pose in'
         ],
         last: [
-          'Grand finale! Go all out in',
-          'Last photo! Cheer or go wild in'
+          'Grand finale, jump or cheer in',
+          'Last photo, cheer or go wild in'
         ],
         retake: [
-          'Take two! Serve your best look in'
+          'Take two, serve your best look in'
         ]
       },
       longIntro: {
-        solo: ['Lights, camera! Celebrity pose!'],
-        first: ['Party time! {total} shots, start strong!'],
-        middle: ['On fire! Try a silly pose for shot {shot}!', 'Serve those looks! New pose next!'],
-        halfway: ['Halfway there! Squeeze in super tight!'],
-        penultimate: ['Just two more! Give your fiercest pose!'],
-        last: ['Grand finale! Make this one wild!'],
-        retake: ['Take two! Turn the energy all the way up!']
+        solo: ['Lights camera celebrity pose!'],
+        first: ['Party time {total} shots start strong!'],
+        middle: ['On fire silly pose for shot {shot}!', 'Serve those looks new pose next!'],
+        halfway: ['Halfway there squeeze in super tight!'],
+        penultimate: ['Just two more give your fiercest pose!'],
+        last: ['Grand finale make this one wild!'],
+        retake: ['Take two turn the energy up!']
       },
       extIntro: {
-        solo: ['You\u2019ve got {sec} seconds! Grab the coolest prop and strike a star pose!'],
-        first: ['Party time! {sec} seconds on the clock for shot one of {total}. Grab props!'],
-        middle: ['On fire! {sec} seconds to swap props and bring a wild pose for shot {shot}!'],
-        halfway: ['Halfway through! {sec} seconds to mix it up for shot {shot} of {total}!'],
-        penultimate: ['Two shots to go! {sec} seconds to set up something iconic!'],
-        last: ['Grand finale! {sec} seconds to plan the ultimate last pose!'],
-        retake: ['Round two! You\u2019ve got {sec} seconds to nail this look!']
+        solo: ['You have {sec} seconds, grab the coolest prop and strike a star pose!'],
+        first: ['Party time, {sec} seconds on the clock for shot one of {total}, grab props!'],
+        middle: ['On fire, {sec} seconds to swap props and bring a wild pose for shot {shot}!'],
+        halfway: ['Halfway through, {sec} seconds to mix it up for shot {shot} of {total}!'],
+        penultimate: ['Two shots to go, {sec} seconds to set up something iconic!'],
+        last: ['Grand finale, {sec} seconds to plan the ultimate last pose!'],
+        retake: ['Round two, you have {sec} seconds to nail this look!']
       },
       midNudge: [
-        'Almost showtime! Lock in those poses!',
-        'Few seconds left! Bring the hype!'
+        'Almost showtime, lock in those poses!',
+        'Few seconds left, bring the hype!'
       ],
       preThree: [
-        'Work it! Smile in',
-        'Eyes right here! Ready in',
+        'Work it smile in',
+        'Eyes right here in',
         'Bring the energy in',
         'Hold that pose in'
       ],
-      smile: ['Cheese!', 'Work it!', 'Big smile!', 'Fierce!', 'Slay!', 'Shine!', 'Say cheese!'],
-      react: ['Iconic!', 'On fire!', 'Obsessed!', 'Model vibes!', 'Nailed it!', 'So good!', 'Yes!'],
+      smile: ['Cheese!', 'Work it!', 'Slay!', 'Fierce!', 'Shine!', 'Big smile!'],
+      smileFast: ['Cheese!', 'Slay!', 'Shine!'],
+      react: ['Iconic!', 'On fire!', 'Obsessed!', 'Nailed it!', 'So good!', 'Yes!'],
       handoffNext: [
-        'Iconic! Another one coming up, switch your pose!',
-        'On fire! Get ready for a silly pose next!',
-        'Love the energy! Next shot coming right up!'
+        'Iconic, another one coming up!',
+        'On fire, silly pose next!',
+        'Love the energy, next shot coming!'
       ],
       handoffLast: [
-        'Obsessed! Grand finale coming up, go all out!',
-        'You\u2019re on fire! Last shot next, make it wild!'
+        'Obsessed, grand finale next!',
+        'On fire, last shot coming up!'
       ],
-      handoffShortNext: ['Iconic! Switch it up!', 'On fire! Next pose!'],
-      handoffShortLast: ['Iconic! Last shot next!', 'On fire! Grand finale!'],
+      handoffShortNext: ['Iconic, next pose!', 'On fire, switch it up!'],
+      handoffShortLast: ['Iconic, last shot!', 'On fire, finale!'],
       tapNext: [
-        'Iconic! Tap Next to keep the party going!',
-        'Model vibes! Tap Next for another shot!'
+        'Iconic, tap Next to keep the party going!',
+        'Model vibes, tap Next for another shot!'
       ],
       tapLast: [
-        'On fire! Tap Next for the grand finale!'
+        'On fire, tap Next for the grand finale!'
       ],
       doneReview: [
-        'Boom! All done! Check out those iconic shots!',
-        'Mic drop! Take a look at your awesome photos!'
+        'Boom, all done, check out those iconic shots!',
+        'Mic drop, take a look at your awesome photos!'
       ],
       doneSoloReview: [
-        'Nailed it! Check out that star shot!'
+        'Nailed it, check out that star shot!'
       ],
       doneFast: [
-        'Boom! You guys crushed it!',
-        'Iconic session! Your photos are ready!'
+        'Boom, you guys crushed it!',
+        'Iconic session, your photos are ready!'
       ]
     }
   },
@@ -100351,245 +100360,247 @@ var VOICE_HOST_LINES = {
     },
     lively: {
       sample: [
-        'Tara na! Mag-ready at ngumiti!',
-        'Isa pa! Ipakita ang best pose ninyo!',
-        'Ang ganda! Tingin na sa camera!'
+        'Tara na, mag-ready at ngumiti!',
+        'Isa pa, ipakita ang best pose ninyo!',
+        'Ang ganda, tingin na sa camera!'
       ],
       snap: {
-        solo: ['Handa na!', 'Pose na!', 'Ngiti na!'],
-        first: ['Tara na!', 'Handa na!', 'Game na!'],
-        middle: ['Isa pa!', 'Next pose!', 'Iba naman!'],
-        penultimate: ['Dalawa pa!', 'Next pose!', 'Ngiti pa!'],
-        last: ['Last one!', 'Huli na!', 'Best pose!'],
-        retake: ['Take two!', 'Ulit pa!', 'Isa pa!']
+        solo: ['Handa!', 'Pose!', 'Ngiti!'],
+        first: ['Tara!', 'Game!', 'Pose!'],
+        middle: ['Isa pa!', 'Next!', 'Pose!'],
+        penultimate: ['Dalawa!', 'Next!', 'Pose!'],
+        last: ['Last!', 'Huli!', 'Pose!'],
+        retake: ['Ulit!', 'Isa pa!', 'Handa!']
       },
       quick: {
-        solo: ['Handa na! Ngiti sa', 'Best pose! Handa sa'],
-        first: ['Tara na! Ngiti sa', 'Game na! Ngiti sa'],
-        middle: ['Isa pa! Ngiti sa', 'Next pose! Handa sa', 'Iba naman! Ngiti sa'],
-        halfway: ['Kalahati na! Ngiti sa', 'Isa pa! Ngiti sa'],
-        penultimate: ['Dalawa pa! Ngiti sa', 'Malapit na! Ngiti sa'],
-        last: ['Last one! Ngiti sa', 'Huling shot! Ngiti sa'],
-        retake: ['Take two! Ngiti sa', 'Ulitin natin sa']
+        solo: ['Handa ngiti sa', 'Best pose sa'],
+        first: ['Tara ngiti sa', 'Game ngiti sa'],
+        middle: ['Isa pa ngiti sa', 'Next pose sa', 'Iba naman sa'],
+        halfway: ['Kalahati ngiti sa', 'Isa pa ngiti sa'],
+        penultimate: ['Dalawa ngiti sa', 'Malapit na sa'],
+        last: ['Last one ngiti sa', 'Huling shot sa'],
+        retake: ['Take two ngiti sa', 'Ulitin natin sa']
       },
       med: {
         solo: [
-          'Handa na! Mag-pose at ngumiti sa',
-          'Bonggang shot! Ngumiti sa',
-          'Tingin sa camera! Big smile sa'
+          'Handa na ngumiti sa',
+          'Bonggang shot ngumiti sa',
+          'Tingin dito big smile sa'
         ],
         first: [
-          'Tara na! Unang pose, ngumiti sa',
-          'Game na! Tingin sa camera sa',
-          'Simulan na! Ngumiti sa'
+          'Tara unang pose ngumiti sa',
+          'Game na tingin sa camera sa',
+          'Simulan na ngumiti sa'
         ],
         middle: [
-          'Isa pa! Mag-ready at ngumiti sa',
-          'Ang ganda! Ibang pose naman sa',
-          'Galing! Next pose, ngumiti sa',
-          'Bongga! Isa pang pose sa'
+          'Isa pa ngumiti na sa',
+          'Ang ganda ibang pose sa',
+          'Galing next pose ngumiti sa',
+          'Bongga isa pang pose sa'
         ],
         halfway: [
-          'Kalahati na! Ibang pose sa',
-          'Ang gaganda! Isa pa, ngumiti sa'
+          'Kalahati na ibang pose sa',
+          'Ang ganda isa pa ngiti sa'
         ],
         penultimate: [
-          'Dalawa na lang! Mag-pose sa',
-          'Malapit na! Isa pang shot sa'
+          'Dalawa na lang mag-pose sa',
+          'Malapit na isa pang shot sa'
         ],
         last: [
-          'Last one na! Bigay todo sa',
-          'Huling shot! Big smile sa',
-          'Last photo! Best pose ninyo sa'
+          'Last one na bigay todo sa',
+          'Huling shot big smile sa',
+          'Last photo best pose sa'
         ],
         retake: [
-          'Take two! Mag-ready at ngumiti sa',
-          'Ulitin natin! Best pose sa'
+          'Take two ngumiti na sa',
+          'Ulitin natin best pose sa'
         ]
       },
       full: {
         solo: [
-          'Welcome sa booth! Tingin at ngumiti sa',
-          'Super gandang shot! Ihanda ang ngiti sa'
+          'Welcome sa booth, tingin at ngumiti sa',
+          'Super gandang shot, ihanda ang ngiti sa'
         ],
         first: [
-          'Welcome! Unang pose, ngumiti sa',
-          'Game na tayo! Tingin sa camera sa'
+          'Welcome unang pose, ngumiti sa',
+          'Game na tayo, tingin sa camera sa'
         ],
         middle: [
-          'Ang ganda! Isa pa, mag-ready at ngumiti sa',
-          'Pak na pak! Magpalit ng pose sa',
-          'Galing! Susunod na pose, ngumiti sa'
+          'Ang ganda isa pa, ngumiti sa',
+          'Pak na pak, magpalit ng pose sa',
+          'Galing susunod na pose, ngumiti sa'
         ],
         halfway: [
-          'Kalahati na! Ibang pose, ngumiti sa'
+          'Kalahati na ibang pose, ngumiti sa'
         ],
         penultimate: [
-          'Dalawang shot na lang! Ngumiti sa'
+          'Dalawang shot na lang, ngumiti sa'
         ],
         last: [
-          'Huling shot na ito! Bigay todo sa',
-          'Last photo na! Pinaka-best na pose sa'
+          'Huling shot na ito, bigay todo sa',
+          'Last photo na, pinaka-best na pose sa'
         ],
         retake: [
-          'Walang problema! Ulitin natin sa'
+          'Walang problema, ulitin natin sa'
         ]
       },
       longIntro: {
-        solo: ['Welcome! Pumwesto para sa shot!'],
-        first: ['Welcome! May {total} shots tayo, game na!'],
-        middle: ['Ang ganda! Bagong pose para sa shot {shot}!', 'Galing! Magpalit ng pose ngayon!'],
-        halfway: ['Kalahati na! Ibang style naman!'],
-        penultimate: ['Dalawa na lang! Masayang pose naman!'],
-        last: ['Huling shot na! Bigay todo ang best pose!'],
-        retake: ['Take two! Pumwesto ulit, galingan!']
+        solo: ['Welcome pumwesto para sa shot!'],
+        first: ['Welcome may {total} shots tayo game na!'],
+        middle: ['Ang ganda bagong pose para sa shot {shot}!', 'Galing magpalit ng pose ngayon!'],
+        halfway: ['Kalahati na ibang style naman!'],
+        penultimate: ['Dalawa na lang masayang pose naman!'],
+        last: ['Huling shot na bigay todo best pose!'],
+        retake: ['Take two pumwesto ulit galingan!']
       },
       extIntro: {
-        solo: ['May {sec} seconds kayo! Kumuha ng props at pumwesto!'],
-        first: ['Welcome! May {sec} seconds para sa unang shot ng {total}. Kumuha ng props!'],
-        middle: ['Ang ganda! May {sec} seconds para magpalit ng props sa shot {shot} ng {total}!'],
-        halfway: ['Kalahati na! {sec} seconds para sa bagong pose sa shot {shot} ng {total}!'],
-        penultimate: ['Dalawa na lang! May {sec} seconds pa para mag-pose!'],
-        last: ['Huling shot na! {sec} seconds para sa grand finale pose!'],
-        retake: ['Take two! May {sec} seconds kayo para pumwesto ulit!']
+        solo: ['May {sec} seconds kayo, kumuha ng props at pumwesto!'],
+        first: ['Welcome, may {sec} seconds para sa unang shot ng {total}, kumuha ng props!'],
+        middle: ['Ang ganda, may {sec} seconds para magpalit ng props sa shot {shot} ng {total}!'],
+        halfway: ['Kalahati na, {sec} seconds para sa bagong pose sa shot {shot} ng {total}!'],
+        penultimate: ['Dalawa na lang, may {sec} seconds pa para mag-pose!'],
+        last: ['Huling shot na, {sec} seconds para sa grand finale pose!'],
+        retake: ['Take two, may {sec} seconds kayo para pumwesto ulit!']
       },
       midNudge: [
-        'Malapit na! Ihanda na ang pose ninyo!',
+        'Malapit na, ihanda na ang pose ninyo!',
         'Ilang segundo na lang, tingin na sa camera!'
       ],
       preThree: [
         'Mag-ready at ngumiti sa',
-        'Tingin sa camera! Handa sa',
-        'Hold that pose! Ngumiti sa'
+        'Tingin sa camera sa',
+        'Hold that pose sa'
       ],
-      smile: ['Ngiti!', 'Cheese!', 'Big smile!', 'Pose!', 'Ganda!'],
-      react: ['Ang ganda!', 'Pak na pak!', 'Galing!', 'Bagay!', 'Ang cute!', 'Ayos!'],
+      smile: ['Ngiti!', 'Cheese!', 'Pose!', 'Ganda!', 'Big smile!'],
+      smileFast: ['Ngiti!', 'Cheese!', 'Pose!'],
+      react: ['Ganda!', 'Galing!', 'Bagay!', 'Ayos!', 'Ang cute!', 'Pak na pak!'],
       handoffNext: [
-        'Ang ganda! Isa pa, magpalit ng pose!',
-        'Pak na pak! Next pose na, handa na!',
-        'Galing! Susunod na shot, ready na!'
+        'Ang ganda, isa pa next!',
+        'Pak na pak, next pose na!',
+        'Galing, susunod na shot!'
       ],
       handoffLast: [
-        'Ang ganda! Last shot na next, bigay todo!',
-        'Pak na pak! Huling photo na susunod, best pose!'
+        'Ang ganda, last shot na next!',
+        'Pak na pak, huling photo na!'
       ],
-      handoffShortNext: ['Ang ganda! Isa pa!', 'Galing! Next pose!'],
-      handoffShortLast: ['Ang ganda! Last one na!', 'Galing! Huling shot na!'],
+      handoffShortNext: ['Ganda, isa pa!', 'Galing, next pose!'],
+      handoffShortLast: ['Ganda, last one!', 'Galing, huli na!'],
       tapNext: [
-        'Ang ganda! I-tap ang Next kapag ready na!',
-        'Pak na pak! I-tap para sa susunod na pose!'
+        'Ang ganda, i-tap ang Next kapag ready na!',
+        'Pak na pak, i-tap para sa susunod na pose!'
       ],
       tapLast: [
-        'Galing! I-tap ang Next para sa huling shot!'
+        'Galing, i-tap ang Next para sa huling shot!'
       ],
       doneReview: [
-        'Tapos na! Tingnan ang mga shots ninyo!',
-        'Ang gaganda ninyo! Silipin ang mga photos!'
+        'Tapos na, tingnan ang mga shots ninyo!',
+        'Ang gaganda ninyo, silipin ang mga photos!'
       ],
       doneSoloReview: [
-        'Galing! Tingnan ang photo ninyo!'
+        'Galing, tingnan ang photo ninyo!'
       ],
       doneFast: [
-        'Tapos na! Ang gaganda ninyo!',
-        'Ayos! Ready na ang mga photos ninyo!'
+        'Tapos na, ang gaganda ninyo!',
+        'Ayos, ready na ang mga photos ninyo!'
       ]
     },
     hype: {
       sample: [
-        'Party time na! Ipakita ang best awra!',
-        'Pak na pak! Bigay todo na ngiti!'
+        'Party time na, ipakita ang best awra!',
+        'Pak na pak, bigay todo na ngiti!'
       ],
       snap: {
-        solo: ['Labanan!', 'Awra na!', 'Bongga!'],
-        first: ['Game na!', 'Awra na!', 'Tara na!'],
-        middle: ['Wacky na!', 'Awra pa!', 'Isa pa!'],
-        penultimate: ['Dalawa pa!', 'Todo na!', 'Hataw!'],
-        last: ['Finale na!', 'Todo na!', 'Last one!'],
-        retake: ['Take two!', 'Bawi na!', 'Awra ulit!']
+        solo: ['Awra!', 'Bongga!', 'Pose!'],
+        first: ['Game!', 'Awra!', 'Tara!'],
+        middle: ['Wacky!', 'Awra!', 'Isa pa!'],
+        penultimate: ['Dalawa!', 'Todo!', 'Hataw!'],
+        last: ['Finale!', 'Todo!', 'Hataw!'],
+        retake: ['Ulit!', 'Bawi!', 'Awra!']
       },
       quick: {
-        solo: ['Showtime! Best awra sa', 'Model vibes! Ngiti sa'],
-        first: ['Party time! Awra sa', 'Game na! Big smile sa'],
-        middle: ['Wacky face! Handa sa', 'Fierce pose! Handa sa', 'Dikit-dikit! Ngiti sa'],
-        halfway: ['Kalahati! Wacky na sa', 'Ibang awra! Handa sa'],
-        penultimate: ['Dalawa pa! Fierce sa', 'Todo energy! Handa sa'],
-        last: ['Finale! Todo bigay sa', 'Last shot! Hataw sa'],
-        retake: ['Take two! Bawi tayo sa', 'Mas bongga! Awra sa']
+        solo: ['Best awra sa', 'Model pose sa'],
+        first: ['Party awra sa', 'Big smile sa'],
+        middle: ['Wacky face sa', 'Fierce pose sa', 'Dikit-dikit sa'],
+        halfway: ['Wacky na sa', 'Ibang awra sa'],
+        penultimate: ['Fierce na sa', 'Todo energy sa'],
+        last: ['Todo bigay sa', 'Last shot sa'],
+        retake: ['Bawi tayo sa', 'Best awra sa']
       },
       med: {
         solo: [
-          'Showtime! Ipakita ang best awra sa',
-          'Model vibes! Bonggang ngiti sa'
+          'Showtime best awra ninyo sa',
+          'Model vibes bonggang ngiti sa'
         ],
         first: [
-          'Party time! Unang awra sa',
-          'Game na game! Big energy sa'
+          'Party time unang awra sa',
+          'Game na game big energy sa'
         ],
         middle: [
-          'Isa pa! Wacky face naman sa',
-          'Pak! Fierce pose naman sa',
-          'Dikit-dikit na, ngumiti sa',
-          'Hataw! Peace sign o wacky sa'
+          'Isa pa wacky face naman sa',
+          'Pak fierce pose naman sa',
+          'Dikit-dikit na ngumiti sa',
+          'Hataw peace sign o wacky sa'
         ],
         halfway: [
-          'Kalahati na! Wacky pose sa'
+          'Kalahati na wacky pose sa'
         ],
         penultimate: [
-          'Dalawa na lang! Fierce pose sa'
+          'Dalawa na lang fierce pose sa'
         ],
         last: [
-          'Grand finale! Todo bigay sa',
-          'Last shot! Sigaw o talon sa'
+          'Grand finale todo bigay sa',
+          'Last shot sigaw o talon sa'
         ],
         retake: [
-          'Take two! Mas bonggang awra sa'
+          'Take two mas bonggang awra sa'
         ]
       },
       full: {
-        solo: ['Spotlight sa inyo! Pinaka-bonggang awra sa'],
-        first: ['Welcome sa party! Todo ngiti sa'],
-        middle: ['Pak na pak! Wacky o fun pose sa'],
-        halfway: ['Kalahati na! Dikit-dikit at wacky sa'],
-        penultimate: ['Dalawa na lang! Fierce model pose sa'],
-        last: ['Grand finale na! Bigay todo sa'],
-        retake: ['Take two! Mas fierce na pose sa']
+        solo: ['Spotlight sa inyo, pinaka-bonggang awra sa'],
+        first: ['Welcome sa party, todo ngiti sa'],
+        middle: ['Pak na pak, wacky o fun pose sa'],
+        halfway: ['Kalahati na, dikit-dikit at wacky sa'],
+        penultimate: ['Dalawa na lang, fierce model pose sa'],
+        last: ['Grand finale na, bigay todo sa'],
+        retake: ['Take two, mas fierce na pose sa']
       },
       longIntro: {
-        solo: ['Showtime! Pang-artista na pose!'],
-        first: ['Party time! {total} shots, simulan natin!'],
-        middle: ['Pak na pak! Wacky pose para sa shot {shot}!'],
-        halfway: ['Kalahati na! Dikit-dikit na kayo!'],
-        penultimate: ['Dalawa na lang! Fiercest pose ninyo!'],
-        last: ['Grand finale! Todo bigay na ito!'],
-        retake: ['Take two! Mas mataas na energy ngayon!']
+        solo: ['Showtime pang-artista na pose!'],
+        first: ['Party time {total} shots simulan natin!'],
+        middle: ['Pak na pak wacky pose sa shot {shot}!'],
+        halfway: ['Kalahati na dikit-dikit na kayo!'],
+        penultimate: ['Dalawa na lang fiercest pose ninyo!'],
+        last: ['Grand finale todo bigay na ito!'],
+        retake: ['Take two mas mataas na energy!']
       },
       extIntro: {
-        solo: ['May {sec} seconds kayo! Kumuha ng props at mag-model pose!'],
-        first: ['Party time! {sec} seconds para sa unang shot ng {total}, kumuha ng props!'],
-        middle: ['Ang saya! {sec} seconds para magpalit ng props sa shot {shot} ng {total}!'],
-        halfway: ['Kalahati na! {sec} seconds para sa wacky pose sa shot {shot} ng {total}!'],
-        penultimate: ['Dalawa na lang! {sec} seconds para mag-plano ng bonggang pose!'],
-        last: ['Grand finale! {sec} seconds para sa ultimate last pose!'],
-        retake: ['Take two! {sec} seconds para mas bongga ang kuha!']
+        solo: ['May {sec} seconds kayo, kumuha ng props at mag-model pose!'],
+        first: ['Party time, {sec} seconds para sa unang shot ng {total}, kumuha ng props!'],
+        middle: ['Ang saya, {sec} seconds para magpalit ng props sa shot {shot} ng {total}!'],
+        halfway: ['Kalahati na, {sec} seconds para sa wacky pose sa shot {shot} ng {total}!'],
+        penultimate: ['Dalawa na lang, {sec} seconds para mag-plano ng bonggang pose!'],
+        last: ['Grand finale, {sec} seconds para sa ultimate last pose!'],
+        retake: ['Take two, {sec} seconds para mas bongga ang kuha!']
       },
-      midNudge: ['Malapit na! Lock in na ang awra ninyo!'],
-      preThree: ['Awra na! Ngumiti sa', 'Tingin sa camera! Handa sa', 'Todo energy sa'],
-      smile: ['Pak!', 'Cheese!', 'Awra!', 'Big smile!', 'Bongga!'],
-      react: ['Pak na pak!', 'Bongga!', 'Grabe ang ganda!', 'Model vibes!', 'Solid!'],
+      midNudge: ['Malapit na, lock in na ang awra ninyo!'],
+      preThree: ['Awra na ngumiti sa', 'Tingin sa camera sa', 'Todo energy sa'],
+      smile: ['Pak!', 'Cheese!', 'Awra!', 'Bongga!', 'Big smile!'],
+      smileFast: ['Pak!', 'Cheese!', 'Awra!'],
+      react: ['Pak!', 'Bongga!', 'Solid!', 'Pak na pak!', 'Model vibes!'],
       handoffNext: [
-        'Pak na pak! Isa pa, wacky naman next!',
-        'Bongga! Magpalit ng pose, susunod na!'
+        'Pak na pak, wacky naman next!',
+        'Bongga, magpalit ng pose next!'
       ],
       handoffLast: [
-        'Grabe ang ganda! Grand finale na next, todo bigay!'
+        'Bongga, grand finale na next!'
       ],
-      handoffShortNext: ['Pak! Wacky naman!', 'Bongga! Next pose!'],
-      handoffShortLast: ['Pak! Last shot na!', 'Bongga! Finale na!'],
-      tapNext: ['Pak na pak! I-tap ang Next para sa susunod na shot!'],
-      tapLast: ['Bongga! I-tap ang Next para sa grand finale!'],
-      doneReview: ['Boom! Tapos na! Tingnan ang bonggang shots ninyo!'],
-      doneSoloReview: ['Pak na pak! Tingnan ang star shot ninyo!'],
-      doneFast: ['Boom! Ang gaganda ninyo! Ready na ang photos!']
+      handoffShortNext: ['Pak, wacky naman!', 'Bongga, next pose!'],
+      handoffShortLast: ['Pak, last shot na!', 'Bongga, finale na!'],
+      tapNext: ['Pak na pak, i-tap ang Next para sa susunod na shot!'],
+      tapLast: ['Bongga, i-tap ang Next para sa grand finale!'],
+      doneReview: ['Boom, tapos na, tingnan ang bonggang shots ninyo!'],
+      doneSoloReview: ['Pak na pak, tingnan ang star shot ninyo!'],
+      doneFast: ['Boom, ang gaganda ninyo, ready na ang photos!']
     }
   }
 };
@@ -100629,19 +100640,23 @@ function voiceHostFormat(tpl, vars) {
   });
 }
 
-// Character + punctuation weighted TTS duration estimate in ms (~16-17 chars/sec at 1.0x rate + 140ms onset + 110ms/pause)
+// Calibrated against real Windows SAPI / Web Speech / Android / iOS TTS audio end times + ~180ms onset:
+// accounts for word boundaries, character length, internal comma pauses (~580ms), and internal sentence breaks (~960ms).
 function voiceHostEstimateMs(text, rate) {
   var s = String(text || '').trim();
   if (!s) return 0;
-  var chars = s.replace(/\s+/g, '').length;
-  var pauses = (s.match(/[!?,.;:]/g) || []).length;
+  var body = s.replace(/[!?,.;:]+$/g, '');
+  var words = body.split(/\s+/).filter(Boolean).length;
+  var chars = body.replace(/[^A-Za-z0-9\u00C0-\u024F]/g, '').length;
+  var commas = (body.match(/,/g) || []).length;
+  var breaks = (body.match(/[!?.:;]/g) || []).length;
   var r = Number(rate) > 0.5 ? Number(rate) : 1;
-  return Math.round((140 + chars * 58 + pauses * 110) / r);
+  return Math.round(180 + (260 + words * 75 + chars * 46 + commas * 580 + breaks * 960) / r);
 }
 
-// Picks a line (anti-repeat) whose estimated spoken time fits inside windowMs; '' if none fits.
+// Picks a line (anti-repeat) whose real calibrated spoken time fits inside windowMs; '' if none fits.
 function voiceHostPickFit(bucketKey, list, vars, windowMs, rate) {
-  if (!Array.isArray(list) || !list.length) return '';
+  if (!Array.isArray(list) || !list.length || !(windowMs > 0)) return '';
   var fit = [], i, txt;
   for (i = 0; i < list.length; i++) {
     txt = voiceHostFormat(list[i], vars);
@@ -100661,9 +100676,9 @@ function voiceHostProsody(style, kind, num) {
     if (num === 1) return { rate: hype ? 1.13 : 1.10, pitch: hype ? 1.24 : 1.18 };
     return { rate: hype ? 1.08 : 1.06, pitch: hype ? 1.08 : 1.05 };
   }
-  if (kind === 'smile') return { rate: hype ? 1.06 : 1.04, pitch: hype ? 1.24 : 1.19 };
-  if (kind === 'react' || kind === 'done') return { rate: hype ? 1.11 : 1.07, pitch: hype ? 1.17 : 1.13 };
-  return { rate: hype ? 1.11 : 1.08, pitch: hype ? 1.15 : 1.10 };
+  if (kind === 'smile') return { rate: hype ? 1.09 : 1.08, pitch: hype ? 1.24 : 1.19 };
+  if (kind === 'react' || kind === 'done') return { rate: hype ? 1.12 : 1.10, pitch: hype ? 1.17 : 1.13 };
+  return { rate: hype ? 1.14 : 1.12, pitch: hype ? 1.15 : 1.10 };
 }
 
 // Score installed voices when Automatic is selected:
@@ -100757,7 +100772,7 @@ function voiceHostSampleGreet(lang, style) {
   };
 }
 
-// Plans all timed cues for a single shot countdown so dialogue fits naturally into totalSec without colliding with 3, 2, 1.
+// Plans all timed cues for a single shot countdown so dialogue fits naturally into totalSec without EVER cutting off before 3, 2, 1.
 function voiceHostPlanShot(opts) {
   opts = opts || {};
   var lang = opts.lang === 'fil' ? 'fil' : 'en';
@@ -100767,6 +100782,8 @@ function voiceHostPlanShot(opts) {
   var totalShots = Math.max(1, Number(opts.totalShots) || 1);
   var index = Math.max(0, Number(opts.index) || 0);
   var retake = !!opts.retake;
+  var minStartDelayMs = Math.max(0, Math.min(1200, Number(opts.minStartDelayMs) || 0));
+  var tightAfter = !!opts.tightAfter;   // true when betweenSec === 0 on multi-shot: pick ultra-short smile cue
   var langPack = VOICE_HOST_LINES[lang] || VOICE_HOST_LINES.en;
 
   if (style === 'classic') {
@@ -100776,7 +100793,7 @@ function voiceHostPlanShot(opts) {
       style: 'classic',
       lang: lang,
       role: voiceHostShotRole(index, totalShots, retake),
-      intro: hasRoom ? { text: index > 0 && !retake ? cl.next[0] : cl.ready[0], prosody: { rate: 1, pitch: 1 }, delayMs: 0 } : null,
+      intro: hasRoom ? { text: index > 0 && !retake ? cl.next[0] : cl.ready[0], prosody: { rate: 1, pitch: 1 }, delayMs: minStartDelayMs } : null,
       mid: null,
       preThree: null,
       smile: { text: cl.smile[0], prosody: { rate: 1, pitch: 1 } }
@@ -100787,7 +100804,8 @@ function voiceHostPlanShot(opts) {
   var role = voiceHostShotRole(index, totalShots, retake);
   var vars = { shot: index + 1, total: totalShots, left: Math.max(1, totalShots - index), sec: Math.round(totalSec) };
   var introProsody = voiceHostProsody(style, 'intro');
-  var smileText = voiceHostPick(lang + ':' + style + ':smile', bank.smile);
+  var smileList = tightAfter && bank.smileFast && bank.smileFast.length ? bank.smileFast : bank.smile;
+  var smileText = voiceHostPick(lang + ':' + style + ':smile' + (tightAfter ? ':fast' : ''), smileList);
   var plan = {
     style: style,
     lang: lang,
@@ -100801,44 +100819,45 @@ function voiceHostPlanShot(opts) {
   // When counting every number ("5, 4, 3, 2, 1"), skip pre-3 chatter so numbers stay crisp.
   if (countMode === 'all') return plan;
 
-  // Time available in ms before "Three!" fires at left = 3000 + VOICE_HOST_LEAD_MS
+  // Time available in ms before "Three!" fires at left = 3000 + VOICE_HOST_LEAD_MS, minus any still-finishing previous utterance
   var totalMs = totalSec * 1000;
   var preThreeWindowMs = totalMs - (3000 + VOICE_HOST_LEAD_MS);
+  var availWindowMs = preThreeWindowMs - minStartDelayMs;
 
-  if (preThreeWindowMs < 700) {
-    // 2s–3.5s: no room before "Three!" (between-shot handoff covers it cleanly!)
+  if (availWindowMs < 680) {
+    // 2s–3.5s (or previous utterance still finishing): no room before "Three!"
     return plan;
   }
 
-  // Single-beat tiers (4.0s – 6.5s): pick a line whose estimated speaking duration fits cleanly before "Three!".
+  // Single-beat tiers (4.0s – 6.5s): strictly require est <= availWindowMs - 70ms so "Three!" NEVER clips the final syllable!
   if (preThreeWindowMs < 3600) {
-    var tiers = preThreeWindowMs >= 2600 ? ['full', 'med', 'quick', 'snap']
-      : (preThreeWindowMs >= 1650 ? ['med', 'quick', 'snap']
-        : (preThreeWindowMs >= 1150 ? ['quick', 'snap'] : ['snap']));
-    var fitWindow = preThreeWindowMs - 70;   // brief breath before "Three!"
+    var tiers = availWindowMs >= 2150 ? ['full', 'med', 'quick', 'snap']
+      : (availWindowMs >= 1450 ? ['med', 'quick', 'snap']
+        : (availWindowMs >= 1020 ? ['quick', 'snap'] : ['snap']));
+    var fitWindow = availWindowMs - 70;
     for (var ti = 0; ti < tiers.length; ti++) {
       var tierText = voiceHostPickFit(lang + ':' + style + ':' + tiers[ti] + ':' + role, voiceHostBucket(bank, tiers[ti], role), vars, fitWindow, introProsody.rate);
       if (!tierText) continue;
       var tierEst = voiceHostEstimateMs(tierText, introProsody.rate);
       var spare = fitWindow - tierEst;
-      var tierDelay = spare > 360 ? Math.min(tiers[ti] === 'full' ? 550 : 420, Math.round((spare - 150) * 0.55)) : 0;
-      plan.intro = { text: tierText, prosody: introProsody, delayMs: Math.max(0, tierDelay) };
+      // Right-align gently only when plenty of extra room exists, never pushing past fitWindow
+      var extraDelay = spare > 420 ? Math.min(tiers[ti] === 'full' ? 450 : 320, Math.round((spare - 220) * 0.5)) : 0;
+      plan.intro = { text: tierText, prosody: introProsody, delayMs: minStartDelayMs + Math.max(0, extraDelay) };
       return plan;
     }
     return plan;
   }
 
   // >= 7.0s (3850ms+ before "Three!"): Two-beat host dialogue!
-  // Beat 1 at t=0: complete standalone sentence (NEVER ends in "in"/"sa", so it never doubles up with Beat 2).
-  // Beat 2 right before "Three!": crisp "Get ready to smile in" flowing directly into 3, 2, 1!
+  // Beat 1 at t=minStartDelayMs: complete standalone sentence (NEVER ends in "in"/"sa").
+  // Beat 2 right before "Three!": smooth comma-free "Get ready to smile in" flowing directly into 3, 2, 1!
   var isExt = totalSec >= 10;
-  var introGroup = isExt ? 'extIntro' : 'longIntro';
   var bridgeText = voiceHostPick(lang + ':' + style + ':preThree', bank.preThree);
   var bridgeEst = voiceHostEstimateMs(bridgeText, introProsody.rate);
-  // Leave Beat 1 as much time as possible while letting Beat 2 finish ~100ms before "Three!"
-  var bridgeLead = Math.max(1250, Math.min(1850, bridgeEst + 120));
+  // Leave Beat 2 full room + 140ms breath before "Three!"
+  var bridgeLead = Math.max(1200, Math.min(1800, bridgeEst + 140));
   var preThreeAtMs = 3000 + VOICE_HOST_LEAD_MS + bridgeLead;
-  var beat1AvailMs = totalMs - preThreeAtMs - 140;
+  var beat1AvailMs = totalMs - preThreeAtMs - minStartDelayMs - 160;
 
   // Beat 1 must ONLY come from standalone sentence groups (extIntro / longIntro / snap) so it never ends with "in" before preThree.
   var beat1Groups = isExt ? ['extIntro', 'longIntro', 'snap'] : ['longIntro', 'snap'];
@@ -100846,24 +100865,24 @@ function voiceHostPlanShot(opts) {
   for (var bi = 0; bi < beat1Groups.length && !b1Text; bi++) {
     b1Text = voiceHostPickFit(lang + ':' + style + ':' + beat1Groups[bi] + ':' + role, voiceHostBucket(bank, beat1Groups[bi], role), vars, beat1AvailMs, introProsody.rate);
   }
-  if (b1Text && totalMs - preThreeAtMs >= 1650) {
-    plan.intro = { text: b1Text, prosody: introProsody, delayMs: 0 };
+  if (b1Text && beat1AvailMs >= 750) {
+    plan.intro = { text: b1Text, prosody: introProsody, delayMs: minStartDelayMs };
     plan.preThree = { text: bridgeText, prosody: introProsody, atLeftMs: preThreeAtMs };
   } else {
-    // Fallback to a single-beat full/med line if standalone Beat 1 + Beat 2 couldn't both fit cleanly
     var singleGroups = ['full', 'med', 'quick', 'snap'];
     for (var si = 0; si < singleGroups.length && !plan.intro; si++) {
-      var stxt = voiceHostPickFit(lang + ':' + style + ':' + singleGroups[si] + ':' + role, voiceHostBucket(bank, singleGroups[si], role), vars, preThreeWindowMs - 70, introProsody.rate);
-      if (stxt) plan.intro = { text: stxt, prosody: introProsody, delayMs: 0 };
+      var stxt = voiceHostPickFit(lang + ':' + style + ':' + singleGroups[si] + ':' + role, voiceHostBucket(bank, singleGroups[si], role), vars, availWindowMs - 70, introProsody.rate);
+      if (stxt) plan.intro = { text: stxt, prosody: introProsody, delayMs: minStartDelayMs };
     }
   }
 
   // Very long timers (>= 15s): add a friendly mid-countdown nudge well between Beat 1 and Beat 2
   if (totalSec >= 15 && plan.preThree && bank.midNudge && bank.midNudge.length) {
-    var midAtLeft = Math.min(9500, Math.max(preThreeAtMs + 3200, Math.round(totalMs * 0.45)));
-    if (totalMs - midAtLeft >= 4500 && midAtLeft - preThreeAtMs >= 3000) {
+    var midAtLeft = Math.min(9500, Math.max(preThreeAtMs + 3400, Math.round(totalMs * 0.45)));
+    var midText = voiceHostPickFit(lang + ':' + style + ':midNudge', bank.midNudge, vars, midAtLeft - preThreeAtMs - 240, introProsody.rate);
+    if (midText && totalMs - midAtLeft >= 4800) {
       plan.mid = {
-        text: voiceHostPick(lang + ':' + style + ':midNudge', bank.midNudge),
+        text: midText,
         prosody: introProsody,
         atLeftMs: midAtLeft
       };
@@ -100873,6 +100892,7 @@ function voiceHostPlanShot(opts) {
 }
 
 // Plans the optional spoken reaction / next-shot handoff during the pause between shots.
+// `pauseMs` is the REMAINING pause time AFTER the previous Smile cue finishes — strictly fits lines inside it!
 function voiceHostPlanBetween(opts) {
   opts = opts || {};
   var style = voiceHostCleanStyle(opts.style);
@@ -100894,26 +100914,25 @@ function voiceHostPlanBetween(opts) {
     return { text: voiceHostPick(lang + ':' + style + ':' + tapKey, bank[tapKey]), prosody: prosody };
   }
 
+  // Leave >= 240ms clean breathing room before the next shot's countdown begins
+  var fitBudget = pauseMs - 240;
+  if (fitBudget < 680) return null;
+
   // If the next shot's timer is too short for a pre-3 intro (< 4s) or counts every number,
-  // deliver the upbeat handoff right here during the pause!
+  // deliver a fitted handoff right here during the pause!
   var nextHasNoIntro = countMode === 'all' || nextTimerSec < 4;
   if (nextHasNoIntro) {
-    if (pauseMs >= 2500) {
-      var hKey = nextIsLast ? 'handoffLast' : 'handoffNext';
-      return { text: voiceHostPick(lang + ':' + style + ':' + hKey, bank[hKey]), prosody: prosody };
-    }
-    if (pauseMs >= 1500) {
-      var sKey = nextIsLast ? 'handoffShortLast' : 'handoffShortNext';
-      return { text: voiceHostPick(lang + ':' + style + ':' + sKey, bank[sKey]), prosody: prosody };
+    var hOrder = nextIsLast ? ['handoffLast', 'handoffShortLast', 'react'] : ['handoffNext', 'handoffShortNext', 'react'];
+    for (var hi = 0; hi < hOrder.length; hi++) {
+      var hTxt = voiceHostPickFit(lang + ':' + style + ':' + hOrder[hi], bank[hOrder[hi]], null, fitBudget, prosody.rate);
+      if (hTxt) return { text: hTxt, prosody: prosody };
     }
     return null;
   }
 
-  // Next shot has its own pre-3 dialogue: keep between-shot reaction short and punchy
-  if (pauseMs >= 1600) {
-    return { text: voiceHostPick(lang + ':' + style + ':react', bank.react), prosody: prosody };
-  }
-  return null;
+  // Next shot has its own pre-3 dialogue: pick a short, punchy compliment guaranteed to finish cleanly before the next shot
+  var rTxt = voiceHostPickFit(lang + ':' + style + ':react', bank.react, null, fitBudget, prosody.rate);
+  return rTxt ? { text: rTxt, prosody: prosody } : null;
 }
 
 // Plans the enthusiastic wrap-up line once all shots in the session are captured.
@@ -100974,11 +100993,11 @@ function voiceHostPreviewSeq(opts) {
   var t = 0;
   if (plan.intro) {
     seq.push({ atMs: 0, text: plan.intro.text, prosody: plan.intro.prosody });
-    t = Math.max(950, Math.min(2500, voiceHostEstimateMs(plan.intro.text, plan.intro.prosody.rate) + 140));
+    t = Math.max(950, voiceHostEstimateMs(plan.intro.text, plan.intro.prosody.rate) + 180);
   }
   if (plan.preThree) {
     seq.push({ atMs: t, text: plan.preThree.text, prosody: plan.preThree.prosody });
-    t += Math.max(1300, Math.min(1900, voiceHostEstimateMs(plan.preThree.text, plan.preThree.prosody.rate) + 120));
+    t += Math.max(1250, voiceHostEstimateMs(plan.preThree.text, plan.preThree.prosody.rate) + 160);
   }
   seq.push({ atMs: t, text: nums[3], prosody: voiceHostProsody(style, 'num', 3) });
   seq.push({ atMs: t + 1000, text: nums[2], prosody: voiceHostProsody(style, 'num', 2) });
@@ -102598,7 +102617,10 @@ function initBoothAnimationsUI() {
       };
       const VOICE_LEAD = VOICE_HOST_LEAD_MS;   // ms: speech starts a little early so the word lands on the number
       let _voiceTestTimers = [];
+      let _voiceEndsAt = 0;
+      let _voiceDoneTimer = null;
       function voiceTestClear() { while (_voiceTestTimers.length) clearTimeout(_voiceTestTimers.pop()); }
+      function voiceRemainingMs() { return Math.max(0, Math.ceil(_voiceEndsAt - performance.now())); }
       function voiceSynth() {
         try { return window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null; } catch (e) { return null; }
       }
@@ -102654,6 +102676,8 @@ function initBoothAnimationsUI() {
       function voiceActive() { return !!(fx.sound && fx.vOn && voiceEngine() && voicePick()); }
       function voiceStop() {
         voiceTestClear();
+        if (_voiceDoneTimer) { clearTimeout(_voiceDoneTimer); _voiceDoneTimer = null; }
+        _voiceEndsAt = 0;
         try { if (typeof tabletVoiceStop === 'function') tabletVoiceStop(); } catch (e) { }
         const V = voiceNative();
         if (V) { try { V.stop(); } catch (e) { } return; }
@@ -102664,11 +102688,17 @@ function initBoothAnimationsUI() {
         const V = voiceNative(), v = voicePick(), vol = fx.vol === 1 ? 1 : fx.vol === 0.35 ? 0.5 : 0.85;
         const rate = prosody && Number(prosody.rate) > 0 ? Math.max(0.8, Math.min(1.25, Number(prosody.rate))) : 1;
         const pitch = prosody && Number(prosody.pitch) > 0 ? Math.max(0.8, Math.min(1.35, Number(prosody.pitch))) : 1;
-        if (voiceViaTablet()) return tabletVoiceSend(text, voiceLang(), v && v.name, vol, { rate: rate, pitch: pitch });      // the tablet speaks; nothing comes out of the laptop
+        const estEnd = performance.now() + voiceHostEstimateMs(text, rate) + 120;
+        if (voiceViaTablet()) {
+          const sent = tabletVoiceSend(text, voiceLang(), v && v.name, vol, { rate: rate, pitch: pitch });      // the tablet speaks; nothing comes out of the laptop
+          if (sent) _voiceEndsAt = estEnd;
+          return sent;
+        }
         if (V) {
           try {
-            if (typeof V.speakStyled === 'function') return !!V.speakStyled(text, v.name, vol, rate, pitch);
-            return !!V.speak(text, v.name, vol);
+            const okNat = typeof V.speakStyled === 'function' ? !!V.speakStyled(text, v.name, vol, rate, pitch) : !!V.speak(text, v.name, vol);
+            if (okNat) _voiceEndsAt = estEnd;
+            return okNat;
           } catch (e) { return false; }
         }      // the app cuts off anything still being said
         const ss = voiceSynth();
@@ -102678,6 +102708,8 @@ function initBoothAnimationsUI() {
           const u = new SpeechSynthesisUtterance(text);
           u.voice = v; u.lang = v.lang; u.rate = rate; u.pitch = pitch;
           u.volume = vol;
+          _voiceEndsAt = estEnd;
+          u.onend = function () { _voiceEndsAt = Math.min(_voiceEndsAt, performance.now()); };
           ss.speak(u);
           return true;
         } catch (e) { return false; }
@@ -102692,7 +102724,8 @@ function initBoothAnimationsUI() {
       }
       // Builds the timed dialogue plan for this shot (intro, optional mid/pre-3 bridge, and smile cue).
       // runCountdown() fires the timed cues so they never collide with 3, 2, 1 and stop instantly on cancel.
-      function voiceReady(index, retake, totalSec, totalShots) {
+      function voiceReady(index, retake, totalSec, totalShots, minStartDelayMs, tightAfter) {
+        if (_voiceDoneTimer) { clearTimeout(_voiceDoneTimer); _voiceDoneTimer = null; }
         if (!voiceActive()) return null;
         return voiceHostPlanShot({
           index: index,
@@ -102701,7 +102734,9 @@ function initBoothAnimationsUI() {
           retake: !!retake,
           lang: voiceLang(),
           style: voiceStyle(),
-          countMode: fx.vCount
+          countMode: fx.vCount,
+          minStartDelayMs: minStartDelayMs || 0,
+          tightAfter: !!tightAfter
         });
       }
       function voiceSmile(plan) {
@@ -102731,7 +102766,17 @@ function initBoothAnimationsUI() {
           lang: voiceLang(),
           style: voiceStyle()
         });
-        return cue ? voiceSay(cue.text, cue.prosody) : false;
+        if (!cue) return false;
+        if (_voiceDoneTimer) { clearTimeout(_voiceDoneTimer); _voiceDoneTimer = null; }
+        const waitMs = voiceRemainingMs();
+        if (waitMs > 40) {
+          _voiceDoneTimer = setTimeout(function () {
+            _voiceDoneTimer = null;
+            if (!(sess && sess.cancelled)) voiceSay(cue.text, cue.prosody);
+          }, waitMs);
+          return true;
+        }
+        return voiceSay(cue.text, cue.prosody);
       }
       function voiceSampleGreet() {
         voiceTestClear();

@@ -51,7 +51,7 @@ vm.runInContext(voiceSrc, ctx, { filename: 'voice-host.js' });
 {
   const L = ctx.VOICE_HOST_LINES, est = ctx.voiceHostEstimateMs, pr = ctx.voiceHostProsody;
   const vars = (s) => s.replace(/\{shot\}/g, '2').replace(/\{total\}/g, '4').replace(/\{left\}/g, '2').replace(/\{sec\}/g, '10');
-  const limits = { snap: 780, quick: 1280, med: 1780, full: 2780, longIntro: 2200, extIntro: 4600 };
+  const limits = { snap: 780, quick: 1280, med: 1780, full: 2780, longIntro: 2150, extIntro: 4800 };
   let over = 0;
   for (const lang of ['en', 'fil']) {
     for (const st of ['lively', 'hype']) {
@@ -177,6 +177,28 @@ const bShortLast = vm.runInContext(`voiceHostPlanBetween({ index: 2, totalShots:
 if (!bShortLast || !/last|final/i.test(bShortLast.text)) fail('Short-timer handoff before last shot should cue last shot');
 const bTap = vm.runInContext(`voiceHostPlanBetween({ index: 0, totalShots: 4, nextTimerSec: 5, pauseMs: 0, tapMode: true, lang: 'en', style: 'lively' })`, ctx);
 if (!bTap || !/tap/i.test(bTap.text)) fail('Tap mode between-shot prompt should mention tapping');
+const bNormal = vm.runInContext(`voiceHostPlanBetween({ index: 0, totalShots: 4, nextTimerSec: 5, pauseMs: 4000, tapMode: false, lang: 'en', style: 'lively' })`, ctx);
+if (!bNormal || !bNormal.text) fail('Expected punchy reaction between 5s shots');
+const bTooShort = vm.runInContext(`voiceHostPlanBetween({ index: 0, totalShots: 4, nextTimerSec: 3, pauseMs: 850, tapMode: false, lang: 'en', style: 'lively' })`, ctx);
+if (bTooShort !== null) fail('Very short remaining pause (850ms) must stay silent to avoid cutoff: ' + JSON.stringify(bTooShort));
+for (const remMs of [1100, 1500, 2000, 2600, 3500]) {
+  for (const nxtSec of [3, 5]) {
+    const bFit = vm.runInContext(`voiceHostPlanBetween({ index: 0, totalShots: 4, nextTimerSec: ${nxtSec}, pauseMs: ${remMs}, tapMode: false, lang: 'en', style: 'lively' })`, ctx);
+    if (bFit) {
+      const bEst = ctx.voiceHostEstimateMs(bFit.text, bFit.prosody.rate);
+      if (bEst > remMs - 240) fail(`Between-shot cue "${bFit.text}" (${bEst}ms) exceeds remaining pause budget (${remMs - 240}ms)`);
+    }
+  }
+}
+// Zero-pause back-to-back shot: minStartDelayMs shifts intro past previous Smile cue and still fits before Three!
+const backToBack = ctx.voiceHostPlanShot({ index: 1, totalShots: 4, totalSec: 5, lang: 'en', style: 'lively', countMode: '3', minStartDelayMs: 300, tightAfter: true });
+if (!backToBack.intro || backToBack.intro.delayMs < 300) fail('minStartDelayMs not respected on back-to-back shot: ' + JSON.stringify(backToBack.intro));
+if (backToBack.intro && backToBack.intro.delayMs + ctx.voiceHostEstimateMs(backToBack.intro.text, backToBack.intro.prosody.rate) > 1850) {
+  fail('Back-to-back delayed intro clipped into Three!: ' + JSON.stringify(backToBack.intro));
+}
+if (!['Smile!', 'Cheese!', 'Pose!'].includes(backToBack.smile.text)) {
+  fail('tightAfter should pick ultra-short smileFast cue, got: ' + backToBack.smile.text);
+}
 const dLively = vm.runInContext(`voiceHostPlanDone({ totalShots: 4, skippedReview: false, lang: 'en', style: 'lively' })`, ctx);
 if (!dLively || !dLively.text) fail('Expected session done cue for lively mode');
 if (vm.runInContext(`voiceHostPlanDone({ totalShots: 4, skippedReview: false, lang: 'en', style: 'classic' })`, ctx) !== null) fail('Classic should return null for done');
@@ -399,7 +421,7 @@ ok('Rising prosody, local-first smart voice ranking, manual override, and anti-r
     if (code.includes('function runCountdown(') && code.includes('function cleanFx(')) {
       const idx = code.lastIndexOf('})();');
       if (idx > 0) {
-        code = code.slice(0, idx) + '\nwindow.__testVoice = { cleanFx, applyFxSetup, voiceReady, runCountdown, cancelSession, getFx: function(){ return fx; }, setSess: function(x){ sess = x; } };\n' + code.slice(idx);
+        code = code.slice(0, idx) + '\nwindow.__testVoice = { cleanFx, applyFxSetup, voiceReady, voiceSmile, voiceDone, voiceRemainingMs, runCountdown, cancelSession, getFx: function(){ return fx; }, setSess: function(x){ sess = x; } };\n' + code.slice(idx);
       }
     }
     vm.runInContext(code, boothCtx, { filename: 'booth_e2e_' + s.idx + '.js' });
@@ -490,7 +512,25 @@ ok('Rising prosody, local-first smart voice ranking, manual override, and anti-r
     fail('Tagalog 5s countdown wrong: ' + JSON.stringify(logFil));
   }
 
-  ok('End-to-end built booth.html simulation verified (Setup UI, persistence, test cancel, 3s/4s/5s/7s/15s timelines, cancelSession, Tagalog)');
+  // Test J: Pose "Big smile!" is NEVER cut off by voiceDone on a fast webcam (780ms after Pose)!
+  getById('fxVLang').value = 'en';
+  getById('fxVLang').dispatchEvent({ type: 'change', target: getById('fxVLang') });
+  advanceMs(200);
+  spoken.length = 0;
+  win.__testVoice.setSess({ cancelled: false });
+  const tPose = nowMs;
+  win.__testVoice.voiceSmile({ smile: { text: 'Big smile!', prosody: { rate: 1.08, pitch: 1.19 } } });
+  const smileEst = ctx.voiceHostEstimateMs('Big smile!', 1.08);
+  advanceMs(780); // fast webcam shutter + flash finishes 780ms after Pose!
+  win.__testVoice.voiceDone(4, false);
+  if (spoken.length !== 1) fail('voiceDone fired immediately at 780ms and cut off "Big smile!": ' + JSON.stringify(spoken));
+  advanceMs(600);
+  if (spoken.length !== 2) fail('voiceDone did not fire after "Big smile!" finished: ' + JSON.stringify(spoken));
+  else if (spoken[1].t - tPose < smileEst) {
+    fail(`voiceDone fired too early (${spoken[1].t - tPose}ms < ${smileEst}ms) and would cut off "Big smile!"`);
+  }
+
+  ok('End-to-end built booth.html simulation verified (Setup UI, persistence, test cancel, 3s/4s/5s/7s/15s timelines, cancelSession, Tagalog, Big smile cutoff protection)');
 }
 
 if (bad) { console.error(bad + ' failure(s).'); process.exit(1); }

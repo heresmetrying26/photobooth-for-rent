@@ -948,73 +948,101 @@
     <div class="grid-2" style="grid-template-columns:0.96fr 1.04fr;align-items:start;">
       <!-- LEFT: VISUAL UI WIREFRAME -->
       <div>
-        <div class="phone-mock">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding:0 2px;">
-            <div>
-              <b style="font-size:10px;color:var(--ink);">Roving DSLR Bridge</b><br>
-              <span style="font-size:7.6px;color:var(--dim);">Wired DSLR &rarr; Wireless Streamer</span>
+        <div class="phone-mock" style="font-size:9.9px;border-radius:18.7px;padding:10.5px;border-width:1.5px;box-shadow:0 3.5px 11.7px rgba(60,40,20,.14);">
+          <!-- Top bar: title, version, Queue / Guide / what's new / close -->
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8.2px;padding:0 2.3px;gap:4.7px;">
+            <div style="min-width:0;">
+              <b style="font-size:11.2px;color:#1c1a1e;white-space:nowrap;">&#128247; Roving DSLR Bridge</b><br>
+              <span style="font-size:7.1px;color:#8e8884;">v1.1.8 &bull; Wireless &amp; USB Photoman + Auto-Print</span>
             </div>
-            <div style="display:flex;gap:3px;">
-              <span class="ui" style="background:#eaf3fa;color:#1d6fa5;">Queue</span>
-              <span class="ui" style="background:#fbeee9;color:#c83924;">Guide</span>
-              <span class="ui" style="background:#eaf7ef;color:#1b7358;">Diag</span>
-              <span class="ui" style="background:#fef5e7;color:#b86c12;">Upd</span>
+            <div style="display:flex;gap:3.5px;align-items:center;flex-shrink:0;">
+              <span style="background:#eaf3fa;color:#1d6fa5;font-weight:800;font-size:7.5px;padding:3.7px 5.9px;border-radius:11.7px;">&#128421;&#65039; Queue</span>
+              <span style="background:#fce8e6;color:#c93d27;font-weight:800;font-size:7.5px;padding:3.7px 5.9px;border-radius:11.7px;">&#128214; Guide</span>
+              <span style="background:#fef5e7;font-size:8.7px;padding:3.5px 5.9px;border-radius:11.7px;">&#10024;</span>
+              <span style="background:#e4dccf;color:#6b666c;font-weight:800;font-size:8.9px;width:16.4px;height:16.4px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;">&#10005;</span>
             </div>
           </div>
 
-          <div class="pm-card">
+          <!-- Photoman Wireless Studio (dark card) -->
+          <div style="background:#161720;border-radius:11.7px;padding:9.4px 10.5px;margin-bottom:7px;">
+            <div style="color:#fff;font-weight:800;font-size:11px;">&#127916; Photoman Wireless Studio</div>
+            <div style="color:#c7c2d1;font-size:8px;margin-top:2.3px;line-height:1.35;">&#128424;&#65039; Auto-Connected: Photo Printer (USB) &middot; Tap-to-Print</div>
+            <div style="background:#c93d27;color:#fff;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;margin-top:7px;padding:8.2px 4.7px;font-size:9.8px;">&#127916; Open Photoman Studio (Live View &middot; Frame &middot; Print)</div>
+            <div style="display:flex;gap:4.7px;margin-top:5.3px;">
+              <div style="background:#252736;color:#fff;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;flex:1;font-size:8.7px">&#128225; Wireless Camera</div>
+              <div style="background:#1d4e3b;color:#fff;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;flex:1;font-size:8.7px">&#128424;&#65039; Auto-Connect Printer</div>
+            </div>
+          </div>
+
+          <!-- Camera status -->
+          <div style="background:#fff;border-radius:10.5px;padding:8.2px 10.5px;margin-bottom:7px;box-shadow:0 1px 0 rgba(60,40,20,.06),0 2.3px 7px rgba(60,40,20,.06);">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span class="pm-pill-ok">&#9679; READY</span>
-              <span style="font-size:7.6px;color:var(--dim);font-weight:700;">USB &middot; Battery 88%</span>
+              <span class="pm-pill-ok" style="background:#e6f4ef;color:#1b7358;border-radius:8.2px;">&#9679; READY</span>
+              <span style="font-size:8px;color:#9a958f;">USB OTG &middot; Wi-Fi</span>
             </div>
-            <div style="font-weight:800;font-size:9.5px;color:var(--ink);margin-top:3px;">Camera Connected &amp; Live</div>
-            <div style="border-top:1px solid #eee7dd;margin-top:4px;padding-top:4px;display:flex;justify-content:space-between;align-items:center;">
-              <span><b>Save Backup + RAW on SD Card</b><br><span style="font-size:7.5px;color:var(--dim);">Off by default. ON keeps RAW+JPEG on card</span></span>
-              <span class="badge amber">OFF</span>
+            <div style="font-weight:800;font-size:11.2px;color:#1c1a1e;margin-top:4.7px;">Camera Connected &amp; Live</div>
+            <div style="font-size:8.2px;color:#6b666c;margin-top:1.8px;">Battery 88% &middot; ready to shoot</div>
+          </div>
+
+          <!-- Base station pairing -->
+          <div style="background:#fff;border-radius:10.5px;padding:8.2px 10.5px;margin-bottom:7px;box-shadow:0 1px 0 rgba(60,40,20,.06),0 2.3px 7px rgba(60,40,20,.06);">
+            <b style="font-size:9.8px;color:#1c1a1e;">&#127919; Base Station Connection</b>
+            <div style="font-size:7.7px;color:#8e8884;margin-top:1.8px;">Point camera at the Photographer Desk QR on your laptop to connect in 1 second:</div>
+            <div style="background:#c93d27;color:#fff;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;margin-top:5.9px;padding:7.6px 4.7px;font-size:10.1px;">&#128247; Scan QR Code on Laptop</div>
+            <div style="text-align:center;font-size:7.3px;color:#a39da6;margin:5.9px 0 3.5px;">&mdash; or enter laptop address manually &mdash;</div>
+            <div style="background:#f5f1ea;border-radius:5.9px;padding:4.7px 8.2px;font-family:var(--mono, monospace);font-size:8px;color:#8e8884;overflow-wrap:anywhere;">http://192.168.137.1:47777/send/...</div>
+            <div style="display:flex;gap:4.7px;margin-top:4.7px;">
+              <div style="background:#1c1a1e;color:#fff;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;flex:1;font-size:8.7px">Save &amp; Test Connection</div>
+              <div style="background:#e4dccf;color:#1c1a1e;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;width:53.8px;font-size:8.7px">&#128203; Paste</div>
+            </div>
+            <div style="font-size:8.2px;color:#1b7358;font-weight:700;margin-top:4.7px;">&#10004; Connected! Laptop ready.</div>
+          </div>
+
+          <!-- Send mode, brightness, SD backup -->
+          <div style="background:#fff;border-radius:10.5px;padding:8.2px 10.5px;margin-bottom:7px;box-shadow:0 1px 0 rgba(60,40,20,.06),0 2.3px 7px rgba(60,40,20,.06);">
+            <b style="font-size:9.8px;color:#1c1a1e;">&#127899;&#65039; Send Mode &amp; Brightness</b>
+            <div style="display:flex;gap:5.9px;margin-top:5.9px;">
+              <div style="background:#2ea66b;color:#fff;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;flex:1;padding:7.6px 3.5px">&#9889; Auto-Send All</div>
+              <div style="background:#f5f1ea;color:#6b666c;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;flex:1;padding:7.6px 3.5px">&#9745;&#65039; Pick to Send</div>
+            </div>
+            <div style="font-size:7.7px;color:#6b666c;margin-top:4.7px;line-height:1.35;">&#9889; Every DSLR shutter click streams straight to the laptop (or queues safely if Wi-Fi drops).</div>
+            <div style="border-top:1px solid #efe9df;margin:7px 0 5.9px;"></div>
+            <div style="font-size:8.9px;font-weight:800;color:#c93d27;">&#9728;&#65039; Brightness before sending: +10%</div>
+            <div style="position:relative;height:4.7px;background:#e6dfd5;border-radius:3.5px;margin:5.9px 0 5.9px;"><div style="width:57%;height:100%;background:#c93d27;border-radius:3.5px;"></div><div style="position:absolute;left:57%;top:50%;width:11.7px;height:11.7px;margin:-5.8px 0 0 -5.8px;border-radius:50%;background:#c93d27;box-shadow:0 1px 3px rgba(0,0,0,.3);"></div></div>
+            <div style="display:flex;gap:3.5px;text-align:center;">
+              <span style="flex:1;background:#f5f1ea;color:#4a444d;font-weight:800;font-size:7.7px;padding:5.3px 0;border-radius:5.9px;">-10%</span><span style="flex:1;background:#f5f1ea;color:#4a444d;font-weight:800;font-size:7.7px;padding:5.3px 0;border-radius:5.9px;">Reset 0%</span><span style="flex:1;background:#f5f1ea;color:#4a444d;font-weight:800;font-size:7.7px;padding:5.3px 0;border-radius:5.9px;">+10%</span><span style="flex:1;background:#f5f1ea;color:#4a444d;font-weight:800;font-size:7.7px;padding:5.3px 0;border-radius:5.9px;">+20%</span><span style="flex:1;background:#f5f1ea;color:#4a444d;font-weight:800;font-size:7.7px;padding:5.3px 0;border-radius:5.9px;">+30%</span>
+            </div>
+            <div style="border-top:1px solid #ece6dd;margin:8.2px 0 5.9px;"></div>
+            <div style="display:flex;align-items:center;gap:9.4px;">
+              <div style="flex:1;">
+                <b style="font-size:9.1px;color:#1c1a1e;">&#128190; Save Backup + RAW on Camera SD Card</b><br>
+                <span style="font-size:7.7px;color:#6b666c;line-height:1.35;">Keeps full RAW + JPEG on your camera SD card while sending JPEGs to the laptop. Off by default.</span>
+              </div>
+              <div style="width:28.1px;height:15.2px;border-radius:8.2px;background:#cfc8bd;position:relative;flex-shrink:0;"><div style="position:absolute;left:1.8px;top:1.8px;width:11.7px;height:11.7px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);"></div></div>
             </div>
           </div>
 
-          <div class="pm-card">
-            <b>Base Station Connection</b>
-            <div style="background:#c83924;color:#fff;text-align:center;border-radius:6px;padding:5px;font-weight:800;margin:4px 0 3px;">Scan QR Code on Laptop</div>
-            <div style="background:#f5f1ea;border-radius:4px;padding:3px 6px;font-family:var(--mono);font-size:7.6px;color:var(--dim);">http://192.168.137.1:47777/send/...</div>
-            <div style="font-size:7.8px;color:#1b7358;font-weight:700;margin-top:3px;">&#10004; Connected! Laptop ready.</div>
-          </div>
-
-          <div class="pm-card">
-            <b>Send Mode &amp; Brightness (Android)</b>
-            <div class="pm-btn-row">
-              <div class="pm-btn" style="background:#2ea66b;">Auto-Send All</div>
-              <div class="pm-btn" style="background:#4f46e5;">Pick to Send</div>
-            </div>
-            <div style="margin-top:5px;font-size:7.8px;"><b>Brightness before sending: +10%</b></div>
-            <div style="height:4px;background:#e6dfd5;border-radius:3px;margin:3px 0;"><div style="width:57%;height:4px;background:#c83924;border-radius:3px;"></div></div>
-            <div style="display:flex;gap:3px;font-size:7.2px;text-align:center;">
-              <span class="ui" style="flex:1;">-10%</span><span class="ui" style="flex:1;">0%</span><span class="ui" style="flex:1;background:#fbeee9;color:#c83924;">+10%</span><span class="ui" style="flex:1;">+20%</span><span class="ui" style="flex:1;">+30%</span>
-            </div>
-          </div>
-
-          <div class="pm-card" style="display:flex;gap:8px;align-items:center;">
-            <div style="width:36px;height:36px;background:#1e1c21;border-radius:5px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:9px;">IMG</div>
+          <!-- Photos sent -->
+          <div style="background:#fff;border-radius:10.5px;padding:8.2px 10.5px;margin-bottom:7px;box-shadow:0 1px 0 rgba(60,40,20,.06),0 2.3px 7px rgba(60,40,20,.06);display:flex;gap:10.5px;align-items:center;">
+            <div style="width:44.5px;height:44.5px;background:#1e1c21;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:10.5px;flex-shrink:0;">IMG</div>
             <div>
-              <b style="color:#2ea66b;font-size:10px;">42 Photos Sent</b><br>
-              <span style="font-size:7.8px;color:var(--dim);">Last photo sent in 420ms</span><br>
-              <span style="font-size:7.6px;color:#1d6fa5;font-weight:700;">Tap to review, pick &amp; adjust &rarr;</span>
+              <b style="color:#2ea66b;font-size:11.7px;">42 Photos Sent</b><br>
+              <span style="font-size:8.7px;color:#6b666c;">Last photo sent in 420ms</span><br>
+              <span style="font-size:8.2px;color:#1d6fa5;font-weight:700;">&#128444;&#65039; Tap to review, pick &amp; adjust photos &#10140;</span>
             </div>
           </div>
 
-          <div class="pm-card" style="background:#fef5e7;border-color:#f2d8ae;">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:7.8px;color:#9a5b04;font-weight:700;">2 queued &mdash; sends when Wi-Fi returns</span>
-              <span class="ui" style="background:#d97706;color:#fff;border:0;">Retry Now</span>
-            </div>
+          <!-- Offline queue banner -->
+          <div style="background:#fef5e7;border-radius:10.5px;padding:7px 10.5px;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;gap:5.9px;">
+            <span style="font-size:8.4px;color:#9a5b04;font-weight:800;">&#9203; 2 queued &mdash; auto-uploads when Wi-Fi returns</span>
+            <span style="background:#d97706;color:#fff;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;font-size:8.2px;padding:4.7px 8.2px;white-space:nowrap;">&#128260; Retry Now</span>
           </div>
 
-          <div class="pm-btn-row">
-            <div class="pm-btn" style="background:#2ea66b;padding:6px;">Test Shutter</div>
-            <div class="pm-btn" style="background:#5a535c;padding:6px;">Pocket Mode</div>
+          <div style="display:flex;gap:5.9px;">
+            <div style="background:#2ea66b;color:#fff;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;flex:1;padding:8.8px 4.7px;font-size:10.3px">&#128248; Test Shutter</div>
+            <div style="background:#5a535c;color:#fff;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;flex:1;padding:8.8px 4.7px;font-size:10.3px">&#128274; Pocket Mode</div>
           </div>
-          <div class="pm-btn" style="background:#e4dccf;color:#1c1a1e;padding:5px;margin-top:4px;">View Sent Photos Gallery</div>
+          <div style="background:#e4dccf;color:#1c1a1e;text-align:center;border-radius:8.2px;font-weight:800;font-size:9.6px;padding:6.4px 4.7px;margin-top:5.9px;padding:8.2px 4.7px;font-size:10.1px">&#128444;&#65039; View Photos Gallery</div>
         </div>
       </div>
 
@@ -1022,7 +1050,7 @@
       <div>
         <div class="card" style="margin-bottom:8px;">
           <h4 class="card-title"><span class="step-num">1</span> Pair &amp; Test in 10 Seconds</h4>
-          <ul class="clean-list" style="font-size:9.3px;">
+          <ul class="clean-list" style="font-size:10.4px;">
             <li>Put phone and laptop on the <b>same Wi-Fi</b>.</li>
             <li>On laptop, open <b>Tools &rarr; Photographer desk &rarr; Connect &amp; QR</b>.</li>
             <li>On phone, tap <span class="ui">Scan QR Code on Laptop</span> &rarr; wait for green <b>Connected!</b></li>
@@ -1032,17 +1060,16 @@
 
         <div class="card purple" style="margin-bottom:8px;">
           <h4 class="card-title" style="color:var(--purple);"><span class="step-num purple">2</span> Auto-Send vs. Pick to Send (Android)</h4>
-          <ul class="clean-list" style="font-size:9.3px;">
+          <ul class="clean-list" style="font-size:10.4px;">
             <li><b>Auto-Send All:</b> Every camera click beams straight to the laptop right away.</li>
             <li><b>Pick to Send:</b> Shots stay on your phone first. Tap <span class="ui">Review</span> to swipe, check <code>Port / Land</code> badges, skip blinks, or batch-send with <span class="ui">Multi-Pick</span>.</li>
             <li><b>Brightness (-30% to +40%):</b> Lighten dark shots live before uploading. Leave at <b>0%</b> to keep original DSLR JPEG untouched.</li>
-            <li><b>Print from the phone too:</b> tap <span class="ui">Open Photoman Studio</span> for auto-frame, auto-print and a print queue (page 4).</li>
           </ul>
         </div>
 
         <div class="card cream" style="margin-bottom:8px;">
           <h4 class="card-title"><span class="step-num">3</span> Pocket Mode &amp; Haptic Buzz</h4>
-          <ul class="clean-list" style="font-size:9.3px;">
+          <ul class="clean-list" style="font-size:10.4px;">
             <li>Tap <span class="ui">Pocket Mode</span> before slipping the phone in your pocket.</li>
             <li>Screen goes OLED black (1–5% brightness) and blocks pocket touches.</li>
             <li>Phone <b>vibrates</b> every time a shot reaches the laptop. Tap unlock <b>3 times</b> to exit.</li>
@@ -1051,6 +1078,15 @@
 
         <div class="callout amber" style="margin:0;">
           <b>iPhone Pocket Warning + Offline Queue:</b> On iPhone, keep Pocket Mode open on screen — <b>never press the side lock button</b> (use Guided Access). If Wi-Fi drops, photos save safely on your phone and auto-send in order when signal returns.
+        </div>
+        <div class="card blue" style="margin-top:8px;">
+          <h4 class="card-title" style="color:var(--blue);">&#127916; The Dark Card at the Top: Photoman Studio</h4>
+          <ul class="clean-list" style="font-size:10.4px;">
+            <li><span class="ui">Open Photoman Studio</span> for live view, auto-frame and printing from the phone (page 4).</li>
+            <li><span class="ui">Wireless Camera</span> connects a Wi-Fi camera with no USB cable.</li>
+            <li><span class="ui">Auto-Connect Printer</span> finds a printer by USB, Wi-Fi, Bluetooth or the laptop and connects the first one that is ready.</li>
+            <li>The small line under the title shows which printer is connected.</li>
+          </ul>
         </div>
       </div>
     </div>

@@ -527,7 +527,21 @@ function Handle-Print($req) {
 
     if ($PaperName) {
       $p = $doc.PrinterSettings.PaperSizes | Where-Object { $_.PaperName -eq $PaperName } | Select-Object -First 1
-      if ($p) { $doc.DefaultPageSettings.PaperSize = $p }
+      if (-not $p) { $p = $doc.PrinterSettings.PaperSizes | Where-Object { $_.PaperName.Trim() -eq $PaperName.Trim() } | Select-Object -First 1 }
+      if ($p) {
+        $doc.DefaultPageSettings.PaperSize = $p
+        $doc.PrinterSettings.DefaultPageSettings.PaperSize = $p
+        try {
+          $ph = $doc.PrinterSettings.GetHdevmode($doc.DefaultPageSettings)
+          try {
+            $doc.PrinterSettings.SetHdevmode($ph)
+            $doc.DefaultPageSettings.SetHdevmode($ph)
+          } finally { [void][PB4U.K32]::GlobalFree($ph) }
+        } catch { }
+        & $addLog ('info|paper set to ' + $p.PaperName + ' (RawKind=' + $p.RawKind + ')')
+      } else {
+        & $addLog ('warn|Requested paper "' + $PaperName + '" not found in driver; using "' + $doc.DefaultPageSettings.PaperSize.PaperName + '".')
+      }
     }
 
     $customApplied = $false

@@ -415,6 +415,8 @@ function launchDetached(cmd, args) {
 }
 
 async function openPrinterSettings(printer) {
+  PAPER_CACHE.delete(printer);
+  CAPS_CACHE.delete(printer);
   if (IS_WIN) {
     const r = await launchDetached('rundll32.exe', ['printui.dll,PrintUIEntry', '/e', '/n', printer]);
     return r.ok ? { ok: true, message: 'Printer preferences opened. Set the loaded paper and print quality, then save or apply the changes.' } : r;
@@ -788,17 +790,30 @@ async function paperSizes(printer) {
 // On dye-sub printers (HiTi, DNP, Citizen, Sinfonia, Mitsubishi...), also match split/2-UP paper slots
 // when twoUp is explicitly requested, and avoid split slots when a whole 4x6 print is requested.
 const near = (s, a, b, tol = 3) => { const sa = Math.min(s.w, s.h), sb = Math.max(s.w, s.h); return Math.abs(sa - a) <= tol && Math.abs(sb - b) <= tol; };
-// Real 2x6 strip split paper slots (HiTi "6x4 Split", "6x4/2-UP", CUPS "w288h432-div2", explicit "2x6" / "2-inch cut").
-// Note: DNP Windows driver slots "(6x4) x 2" (6x4x2) and "PR (4x6) x 2" (PR_4x6x2) are NOT 2x6 strips — DSRX1.gpd & DSRX1rn.dll
-// define them as 2 pages packed onto a 6x8 roll (2498 rows, MULTICUT 0x0b). On DNP Windows, 2x6 strip cutting uses CUTTERCONTROL=CUT_2INCH.
-const SPLIT_PAPER_NAME = /(?:(?:^|[^a-z0-9])(?:split|2[\s_-]?up|div2|2[\s_-]?in(?:ch)?[\s_-]?cut|2[\s_-]?cut|2[\s_-]?strips?)(?=$|[^a-z0-9])|(?:^|[^0-9])(?:2\s*[x×]\s*6|6\s*[x×]\s*2)(?=$|[^0-9])|cut[\s_-]?2\s*[x×]\s*6)/i;
-export const isSplitPaperName = (s) => SPLIT_PAPER_NAME.test(String(s || ''));
+// Real 2x6 composite split paper slots (HiTi "6x4 Split", "6x4/2-UP", CUPS "w288h432-div2", Mitsubishi "5x15x2 Type1 (2x6\"x2)", explicit "2x6" / "2-inch cut").
+// Note: DNP Windows driver slots "(6x4) x 2" (6x4x2) and "PR (4x6) x 2" (PR_4x6x2) and Mitsubishi "10x15x2 Type1 (4x6\"x2)" are NOT 2x6 strips —
+// they print two 4x6 pages onto a 6x8 roll. On DNP Windows, 2x6 strip cutting uses CUTTERCONTROL=CUT_2INCH.
+// Note: Mitsubishi "5x15x2 Type2 (2x6\"x2)" (614x1864 dots) expects two separate 2x6 pages and outputs a blank second strip for a single composite 4x6 job —
+// always exclude Type2 so photobooth4u selects "5x15x2 Type1 (2x6\"x2)" (1228x1864 dots).
+const SPLIT_TYPE2_PAPER_NAME = /\btype\s*2\b/i;
+const isSplitType2Paper = (s) => !!(s && SPLIT_TYPE2_PAPER_NAME.test((s.key || '') + ' ' + (s.name || '')));
+const SPLIT_PAPER_NAME = /(?:(?:^|[^a-z0-9])(?:split|2[\s_-]?up|div2|2[\s_-]?in(?:ch)?[\s_-]?cut|2[\s_-]?cut|2[\s_-]?strips?)(?=$|[^a-z0-9])|(?:^|[^0-9])(?:2\s*[x×]\s*6|6\s*[x×]\s*2|5\s*[x×]\s*15|15\s*[x×]\s*5)(?=$|[^0-9])|cut[\s_-]?2\s*[x×]\s*6)/i;
+export const isSplitPaperName = (s) => {
+  const str = String(s || '');
+  return SPLIT_PAPER_NAME.test(str) && !SPLIT_TYPE2_PAPER_NAME.test(str);
+};
 const isSplitPaper = (s) => !!(s && isSplitPaperName((s.key || '') + ' ' + (s.name || '')));
-// DNP double-length-media multi-print slots ("(6x4) x 2", "PR (4x6) x 2", "(5x3.5) x 2", "PR (3.5x5) x 2") that print two
-// separate photos on a 6x8 or 5x7 roll. Never auto-select these for single 4x6 or 2x6 strip jobs on 4x6 media.
-const DOUBLE_SHEET_PAPER_NAME = /(?:^|[^0-9])(?:4\s*[x×]\s*6|6\s*[x×]\s*4|3\.5\s*[x×]\s*5|5\s*[x×]\s*3\.5)\)?\s*[*×x]\s*2(?=$|[^0-9])/i;
+// Double-length-media multi-print slots (DNP "(6x4) x 2", "PR (4x6) x 2", "(5x3.5) x 2", "PR (3.5x5) x 2"; Mitsubishi "10x15x2 Type1 (4x6\"x2)")
+// that print two separate photos on a 6x8 or 5x7 roll. Never auto-select these for single 4x6 or 2x6 strip jobs.
+const DOUBLE_SHEET_PAPER_NAME = /(?:^|[^0-9])(?:4\s*[x×]\s*6|6\s*[x×]\s*4|10\s*[x×]\s*15|15\s*[x×]\s*10|3\.5\s*[x×]\s*5|5\s*[x×]\s*3\.5)["”']?\)?\s*[*×x]\s*2(?=$|[^0-9])/i;
 export const isDoubleSheetPaperName = (s) => DOUBLE_SHEET_PAPER_NAME.test(String(s || '')) && !isSplitPaperName(s);
 const isDoubleSheetPaper = (s) => !!(s && isDoubleSheetPaperName((s.key || '') + ' ' + (s.name || '')));
+const BORDERED_PAPER_NAME = /\b(?:white[\s_-]?border|with[\s_-]?border|bordered)\b/i;
+const isBorderedPaper = (s) => !!(s && BORDERED_PAPER_NAME.test((s.key || '') + ' ' + (s.name || '')));
+// Dedicated cut-queue names (e.g. "MITSUBISHI CPD80D - 2x6 Cut", "HiTi 2x6 cut", "DNP Split"):
+// when an operator sets up a separate Windows/Mac queue explicitly for 2x6 cuts, preserve its split default even on custom 4x6 templates.
+const DEDICATED_CUT_QUEUE = /(?:^|[^a-z0-9])(?:2\s*[x×]\s*6|6\s*[x×]\s*2|5\s*[x×]\s*15|15\s*[x×]\s*5|split|2[\s_-]?up|2[\s_-]?in(?:ch)?[\s_-]?cut|2[\s_-]?cut|cut|strips?)(?=$|[^a-z0-9])/i;
+export const isDedicatedCutQueueName = (s) => DEDICATED_CUT_QUEUE.test(String(s || ''));
 const IS_SELPHY = /selphy|\bcp[\s_-]?(?:820|910|1000|1200|1300|1500)\b|canon.*\bcp\s?\d{3,4}\b/i;
 async function pickPaper(printer, widthMm, heightMm, twoUp) {
   if (!(widthMm > 0 && heightMm > 0)) return null;
@@ -814,7 +829,10 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
     const direct = Math.abs(sa - a) <= tol && Math.abs(sb - b) <= tol;
     const da = direct ? Math.abs(sa - a) : Math.abs(sa - a * 2);
     const db = Math.abs(sb - b);
-    return da + db - (s.borderless ? 2.5 : 0) + (isDyeSub && !isSelphy && isDoubleSheetPaper(s) ? 20 : 0);
+    return da + db - (s.borderless ? 2.5 : 0)
+      + (isDyeSub && !isSelphy && isDoubleSheetPaper(s) ? 20 : 0)
+      + (isDyeSub && !isSelphy && isBorderedPaper(s) ? 15 : 0)
+      + (isDyeSub && !isSelphy && allowTwoUp && isSplitType2Paper(s) ? 20 : 0);
   };
   const betterBorderlessFor = (tol) => {
     if (!isSelphy || !d || d.borderless) return null;
@@ -828,12 +846,15 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
   };
   const pickDyeSubAtTol = (tol) => {
     const wantSplit = twoUp === true;
-    const allCands = sizes.filter((s) => matchesDim(s, tol));
+    const isDedicatedCutQueue = isDedicatedCutQueueName(printer);
+    const allCands = sizes.filter((s) => matchesDim(s, tol) && !(wantSplit && isSplitType2Paper(s)));
     if (!allCands.length) return null;
-    const singleCands = allCands.filter((s) => !isDoubleSheetPaper(s));
+    const cleanCands = allCands.filter((s) => !isDoubleSheetPaper(s) && !isBorderedPaper(s));
+    const singleCands = cleanCands.length ? cleanCands : allCands.filter((s) => !isDoubleSheetPaper(s));
     const cands = singleCands.length ? singleCands : allCands;
-    const dUsable = !!(d && matchesDim(d, tol) && (!isDoubleSheetPaper(d) || !singleCands.length));
-    if (dUsable && isSplitPaper(d) === wantSplit) return { ...d, keep: true };
+    const dOk = !!(d && matchesDim(d, tol) && !(wantSplit && isSplitType2Paper(d)));
+    const dUsable = !!(dOk && (!isDoubleSheetPaper(d) || !allCands.some((s) => !isDoubleSheetPaper(s))) && (!isBorderedPaper(d) || !cleanCands.length));
+    if (dUsable && (isSplitPaper(d) === wantSplit || (isDedicatedCutQueue && isSplitPaper(d)))) return { ...d, keep: true };
     const preferred = cands.filter((s) => isSplitPaper(s) === wantSplit);
     if (preferred.length) {
       let bestPref = null;
@@ -841,7 +862,10 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
         const score = scoreOf(s, tol);
         if (!bestPref || score < bestPref.score) bestPref = { ...s, score };
       }
-      if (bestPref) return { ...bestPref, keep: bestPref.key === def };
+      if (bestPref) {
+        const overrodeSplitDefault = !wantSplit && !!(d && isSplitPaper(d) && !isSplitPaper(bestPref));
+        return { ...bestPref, keep: bestPref.key === def, ...(overrodeSplitDefault ? { overrodeSplitDefault: true, splitDefaultName: d.name || d.key } : {}) };
+      }
     }
     // No distinct split/whole paper slot listed (e.g. DNP DS-RX1 where 2-inch cut is CUTTERCONTROL in DSRX1.gpd,
     // or a dedicated queue where 2-inch cut is a driver checkbox): preserve single-sheet default when dimensions match.
@@ -856,10 +880,13 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
   if (isDyeSub && !isSelphy && typeof twoUp === 'boolean') {
     const picked3 = pickDyeSubAtTol(3);
     if (picked3) return picked3;
-    // Dye-sub Windows drivers (DNP DS-RX1 / DS620 "(6x4)" & "PR (4x6)") report the sheet with bleed: 105.0 x 156.1 mm (3.4 / 3.7 mm over 4x6 in).
+    // Dye-sub drivers report the sheet with bleed: DNP DS-RX1 "(6x4)" / "PR (4x6)" is 105.0 x 156.1 mm (+3.4/+3.7 mm),
+    // and Mitsubishi CP-D80DW "10x15 (4x6")" / "5x15x2 Type1 (2x6"x2)" (1228 x 1864 dots @ 300 dpi) is 104.1 x 158.0 mm (+2.5/+5.6 mm).
     const picked5 = pickDyeSubAtTol(5);
     if (picked5) return picked5;
-  } else if (d && matchesDim(d, 3) && !(isDyeSub && !isSelphy && isDoubleSheetPaper(d))) {
+    const picked7 = pickDyeSubAtTol(7);
+    if (picked7) return picked7;
+  } else if (d && matchesDim(d, 3) && !(isDyeSub && !isSelphy && (isDoubleSheetPaper(d) || isBorderedPaper(d)))) {
     const bl = betterBorderlessFor(3);
     if (bl) return { ...bl, keep: false };
     return { ...d, keep: true };
@@ -872,19 +899,22 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
     if (!best || score < best.score) best = { ...s, score };
   }
   if (!best && (isSelphy || isDyeSub)) {
-    // Dye-sub Windows drivers (DNP DS-RX1 / DS620 "(6x4)" / "PR (4x6)") report the sheet with bleed, 105.0 x 156.1 mm: 3.4 / 3.7 mm over 4x6 in, just past the 3 mm match.
+    // Dye-sub drivers report the sheet with bleed: DNP DS-RX1 is 105.0 x 156.1 mm (+3.7 mm);
+    // Mitsubishi CP-D80DW is 104.1 x 158.0 mm for 4x6 (+5.6 mm), 132.8 x 180.2 mm for 5x7 (+5.8 mm), 157.8 x 205.1 mm for 6x8 (+5.4 mm).
     // A Canon SELPHY Postcard sheet is 100 x 148 mm (4.4 mm shorter than 4x6 in = 101.6 x 152.4 mm).
-    // When the booth is set to 4x6 and the queue only lists Postcard, match it cleanly (preferring borderless over bordered default).
-    if (d && matchesDim(d, 5) && !(isDyeSub && !isSelphy && isDoubleSheetPaper(d))) {
-      const bl5 = betterBorderlessFor(5);
-      if (bl5) return { ...bl5, keep: false };
-      return { ...d, keep: true };
-    }
-    for (const s of sizes) {
-      if (!matchesDim(s, 5)) continue;
-      const splitPenalty = isDyeSub && !isSelphy && isSplitPaper(s) ? (twoUp === true || a <= 60 ? -4 : 4) : 0;
-      const score = scoreOf(s, 5) + splitPenalty;
-      if (!best || score < best.score) best = { ...s, score };
+    for (const tol of (isDyeSub && !isSelphy ? [5, 7] : [5])) {
+      if (d && matchesDim(d, tol) && !(isDyeSub && !isSelphy && (isDoubleSheetPaper(d) || isBorderedPaper(d)))) {
+        const bl = betterBorderlessFor(tol);
+        if (bl) return { ...bl, keep: false };
+        return { ...d, keep: true };
+      }
+      for (const s of sizes) {
+        if (!matchesDim(s, tol)) continue;
+        const splitPenalty = isDyeSub && !isSelphy && isSplitPaper(s) ? (twoUp === true || a <= 60 ? -4 : 4) : 0;
+        const score = scoreOf(s, tol) + splitPenalty;
+        if (!best || score < best.score) best = { ...s, score };
+      }
+      if (best) break;
     }
   }
   return best;
@@ -909,8 +939,8 @@ function pickDyeSubCupsCutOption(opts, twoUp) {
 async function dyeSubCupsCutOptions(printer, twoUp, pick) {
   try {
     if (IS_WIN || typeof twoUp !== 'boolean' || !DYE_SUB.test(String(printer || ''))) return [];
-    if (pick && isSplitPaper(pick)) return [];
-    if (twoUp === true && /(?:2\s*[x×]\s*6|split|strip|cut)/i.test(String(printer || ''))) return [];
+    if (pick && (isSplitPaper(pick) || pick.keepDriver)) return [];
+    if (isDedicatedCutQueueName(printer)) return [];
     const opts = await cupsPrinterOptions(printer);
     const out = pickDyeSubCupsCutOption(opts, twoUp);
     if (out.length) log('Dye-sub CUPS cut option: ' + out[1]);
@@ -1060,7 +1090,7 @@ const MAC_EPSON_L8050_4X6 = { x: 0.9608, y: 0.9496, dx: 0.001, dy: -0.0045 };
 const EPSON_L8050 = /(?<![a-z0-9-])l[\s_-]?8050(?![0-9])/i;
 const L8050_WIN_GLOSSY = 'ns0000:EpsonPhotoPaperGlossy';       // the paper type name in the L8050's Windows driver (read from the driver on a real laptop)
 const EPSON = /epson|(?<![a-z0-9-])l[1-9]\d{2,4}(?![0-9])/i;
-const DYE_SUB = /selphy|(?<![a-z])cp[\s_-]?d?\d{2,4}(?![0-9])|(?<![a-z])dnp(?![a-z])|(?<![a-z])(?:dp[\s_-]?)?ds[\s_-]?(?:rx|\d)|(?<![a-z])(?:rx1(?:hs)?|(?:dp[\s_-]?)?qw[\s_-]?410|sl[\s_-]?620)(?![a-z0-9])|hiti|mitsubishi|kodak|citizen|sinfonia|shinko|dye/i;
+const DYE_SUB = /selphy|(?<![a-z])(?:cp[\s_-]?[dk]?\d{2,4}|cp[\s_-]?m1[ae]?|(?:d70|d707|d80|d90|k60)dw)(?![0-9])|(?<![a-z])dnp(?![a-z])|(?<![a-z])(?:dp[\s_-]?)?ds[\s_-]?(?:rx|\d)|(?<![a-z])(?:rx1(?:hs)?|(?:dp[\s_-]?)?qw[\s_-]?410|sl[\s_-]?620)(?![a-z0-9])|hiti|mitsubishi|kodak|citizen|sinfonia|shinko|dye/i;
 async function macBorderlessScale(printer, pick) {
   if (!shrinkPage || !pick || !pick.borderless || DYE_SUB.test(printer)) return 1;
   if (EPSON_L8050.test(printer) && near(pick, 101.6, 152.4)) return MAC_EPSON_L8050_4X6;
@@ -1221,7 +1251,29 @@ for ($ptTry = 0; $ptTry -lt 2; $ptTry++) {
 }
 if ($PaperName) {
   $p = $doc.PrinterSettings.PaperSizes | Where-Object { $_.PaperName -eq $PaperName } | Select-Object -First 1
-  if ($p) { $doc.DefaultPageSettings.PaperSize = $p }
+  if (-not $p) { $p = $doc.PrinterSettings.PaperSizes | Where-Object { $_.PaperName.Trim() -eq $PaperName.Trim() } | Select-Object -First 1 }
+  if ($p) {
+    $doc.DefaultPageSettings.PaperSize = $p
+    $doc.PrinterSettings.DefaultPageSettings.PaperSize = $p
+    try {
+      if (-not ('PB4U.K32' -as [type])) {
+        Add-Type -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern IntPtr GlobalLock(IntPtr h);
+[DllImport("kernel32.dll")] public static extern bool GlobalUnlock(IntPtr h);
+[DllImport("kernel32.dll")] public static extern UIntPtr GlobalSize(IntPtr h);
+[DllImport("kernel32.dll")] public static extern IntPtr GlobalFree(IntPtr h);
+'@ -Name K32 -Namespace PB4U
+      }
+      $ph = $doc.PrinterSettings.GetHdevmode($doc.DefaultPageSettings)
+      try {
+        $doc.PrinterSettings.SetHdevmode($ph)
+        $doc.DefaultPageSettings.SetHdevmode($ph)
+      } finally { [void][PB4U.K32]::GlobalFree($ph) }
+    } catch { }
+    [Console]::Out.WriteLine('info|paper set to ' + $p.PaperName + ' (RawKind=' + $p.RawKind + ')')
+  } else {
+    [Console]::Out.WriteLine('warn|Requested paper "' + $PaperName + '" not found in driver; using "' + $doc.DefaultPageSettings.PaperSize.PaperName + '".')
+  }
 }
 # A size the renter typed in (4 x 12 in ...) that the driver has no paper for: ask the driver for its own "User-Defined"
 # paper at exactly that size (Windows print ticket, Epson L-series list it with the width and length it can do). It is
@@ -1590,6 +1642,11 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
       if (fit === 'width') return null;
       if (reqPaperName) {
         const info = await paperSizes(printer);
+        if (reqPaperName.toLowerCase() === 'driver') {
+          const foundDef = info.def && info.sizes.find((s) => s.key === info.def);
+          if (foundDef) return { ...foundDef, keep: true, explicit: false, keepDriver: true };
+          return { key: info.def || '', name: info.def || 'Driver default', borderless: false, keep: true, explicit: false, keepDriver: true };
+        }
         const found = info.sizes.find((s) => s.key === reqPaperName || s.name === reqPaperName);
         if (found) return { ...found, keep: found.key === info.def && !reqPaperName, explicit: true };
         return { key: reqPaperName, name: reqPaperName, borderless: isBorderlessName(reqPaperName), explicit: true };
@@ -1597,7 +1654,10 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
       return pickPaper(printer, widthMm, heightMm, twoUp);
     };
     const pick = await resolvePick();
-    if (pick) log('Paper: ' + pick.name + (pick.explicit ? ' (selected by operator)' : pick.keep ? ' (the printer\'s default)' : ''));
+    if (pick) {
+      log('Paper: ' + pick.name + (pick.keepDriver ? ' (keeping driver default)' : pick.explicit ? ' (selected by operator)' : pick.keep ? ' (the printer\'s default)' : ''));
+      if (pick.overrodeSplitDefault) log('Paper: switched from split default "' + pick.splitDefaultName + '" to "' + pick.name + '" for a whole 4x6 template (if your 4x6 design has two strips to cut, use a 2x6 Strip template or pick "' + pick.splitDefaultName + '" / "Driver default" in Driver paper size / slot).');
+    }
     // Any printer that can print borderless prints on its glossy photo paper type unless a paper type was picked (the Epson L8050 on Windows
     // is done above): the driver lists a Borderless mode (Windows), or the paper matched is a borderless one (Mac). A dye-sub printer, a
     // receipt roll and an AirPrint queue on a Mac (which chooses its own photo paper in airPrintQualityOptions) are left as they are. If the
@@ -1628,7 +1688,7 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, c
       const borderlessArg = (!isDyeSub || isSelphy) && (opts.borderless !== false) && !!((pick && (pick.borderless || !pick.explicit)) || (customW && customH) || isSelphy);
       // DNP DS-RX1 Unidrv GPD (DSRX1.gpd): pass twoUp so CUTTERCONTROL (CUT_2INCH vs CUT_STANDARD) and PrintMargin (MarginOff)
       // switch cleanly per job on a single Windows queue without touching HiTi/Citizen drivers that don't expose them.
-      const twoUpArg = (isDyeSub && !isSelphy && typeof twoUp === 'boolean' && !(pick && isSplitPaper(pick))) ? (twoUp ? 1 : 0) : -1;
+      const twoUpArg = (isDyeSub && !isSelphy && typeof twoUp === 'boolean' && !(pick && (isSplitPaper(pick) || pick.keepDriver)) && !(isDedicatedCutQueueName(printer) && twoUp === false)) ? (twoUp ? 1 : 0) : -1;
       const dyeSubBorderlessArg = !!(isDyeSub && !isSelphy && fit !== 'width' && opts.borderless !== false);
       const w = getWinPrintWorker();
       let usedWarm = false;
@@ -2465,7 +2525,7 @@ export async function handleHelper(req, path, search) {
     }
     const info = await paperSizes(name), pick = await pickPaper(name, Number(search.get('w')) || 0, Number(search.get('h')) || 0, twoUp);
     const def = info.def && info.sizes.find((x) => x.key === info.def);
-    return json({ ok: true, known: info.sizes.length > 0, match: pick ? { name: pick.name, borderless: !!pick.borderless, isDefault: !!pick.keep } : null, def: def ? def.name : (info.def || ''), sizes: info.sizes.slice(0, 40).map((x) => x.name), paperList: info.sizes.slice(0, 80).map((x) => ({ key: x.key, name: x.name, w: Math.round(x.w * 10) / 10, h: Math.round(x.h * 10) / 10, borderless: !!x.borderless })) });
+    return json({ ok: true, known: info.sizes.length > 0, match: pick ? { name: pick.name, borderless: !!pick.borderless, isDefault: !!pick.keep, ...(pick.overrodeSplitDefault ? { overrodeSplitDefault: true, splitDefaultName: pick.splitDefaultName || '' } : {}) } : null, def: def ? def.name : (info.def || ''), sizes: info.sizes.slice(0, 40).map((x) => x.name), paperList: info.sizes.slice(0, 80).map((x) => ({ key: x.key, name: x.name, w: Math.round(x.w * 10) / 10, h: Math.round(x.h * 10) / 10, borderless: !!x.borderless })) });
   }
   if (method === 'POST' && path === '/print') {
     let body;
@@ -2635,4 +2695,4 @@ export function stopHelper() {
   gopro.reset().catch(() => { });
   if (macCamP) macCamP.then((m) => m.reset()).catch(() => { });
 }
-export const _helperTest = { pickPaper, sizeFromName, formatCapsLabel, pickGlossyMediaType, decodePpdString, parsePpdChoiceLabels, parseCupsOptionsOutput, pickCupsDriverQualityOptions, pickDyeSubCupsCutOption, isAirPrintFromInfo, MAC_EPSON_L8050_CHOICE_LABELS, isSplitPaperName, isDoubleSheetPaperName, DYE_SUB, IS_SELPHY, refreshUsbDirect, installedAs, codeMatchesQueueName, directTarget, usbDirect, hotFolderStore, PAPER_CACHE, CAPS_CACHE, parseCupsJobStatus, getPrinterJobStatus, trackedPrintJobs, registerTrackedJob };
+export const _helperTest = { pickPaper, sizeFromName, formatCapsLabel, pickGlossyMediaType, decodePpdString, parsePpdChoiceLabels, parseCupsOptionsOutput, pickCupsDriverQualityOptions, pickDyeSubCupsCutOption, isAirPrintFromInfo, MAC_EPSON_L8050_CHOICE_LABELS, isSplitPaperName, isDoubleSheetPaperName, isDedicatedCutQueueName, DYE_SUB, IS_SELPHY, refreshUsbDirect, installedAs, codeMatchesQueueName, directTarget, usbDirect, hotFolderStore, PAPER_CACHE, CAPS_CACHE, parseCupsJobStatus, getPrinterJobStatus, trackedPrintJobs, registerTrackedJob };

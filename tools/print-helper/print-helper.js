@@ -290,12 +290,22 @@ async function paperSizes(printer) {
 // On dye-sub printers (HiTi, DNP, Citizen, Sinfonia, Mitsubishi...), also match split/2-UP paper slots
 // when twoUp is explicitly requested, and avoid split slots when a whole 4x6 print is requested.
 const near = (s, a, b, tol = 3) => { const sa = Math.min(s.w, s.h), sb = Math.max(s.w, s.h); return Math.abs(sa - a) <= tol && Math.abs(sb - b) <= tol; };
-const DYE_SUB = /selphy|(?<![a-z])cp[\s_-]?d?\d{2,4}(?![0-9])|(?<![a-z])dnp(?![a-z])|(?<![a-z])(?:dp[\s_-]?)?ds[\s_-]?(?:rx|\d)|(?<![a-z])(?:rx1(?:hs)?|(?:dp[\s_-]?)?qw[\s_-]?410|sl[\s_-]?620)(?![a-z0-9])|hiti|mitsubishi|kodak|citizen|sinfonia|shinko|dye/i;
+const DYE_SUB = /selphy|(?<![a-z])(?:cp[\s_-]?[dk]?\d{2,4}|cp[\s_-]?m1[ae]?|(?:d70|d707|d80|d90|k60)dw)(?![0-9])|(?<![a-z])dnp(?![a-z])|(?<![a-z])(?:dp[\s_-]?)?ds[\s_-]?(?:rx|\d)|(?<![a-z])(?:rx1(?:hs)?|(?:dp[\s_-]?)?qw[\s_-]?410|sl[\s_-]?620)(?![a-z0-9])|hiti|mitsubishi|kodak|citizen|sinfonia|shinko|dye/i;
 const IS_SELPHY = /selphy|\bcp[\s_-]?(?:820|910|1000|1200|1300|1500)\b|canon.*\bcp\s?\d{3,4}\b/i;
-const SPLIT_PAPER_NAME = /(?:(?:^|[^a-z0-9])(?:split|2[\s_-]?up|div2|2[\s_-]?in(?:ch)?[\s_-]?cut|2[\s_-]?cut|2[\s_-]?strips?)(?=$|[^a-z0-9])|(?:^|[^0-9])(?:2\s*[x×]\s*6|6\s*[x×]\s*2)(?=$|[^0-9])|cut[\s_-]?2\s*[x×]\s*6)/i;
-const isSplitPaper = (s) => !!(s && SPLIT_PAPER_NAME.test((s.key || '') + ' ' + (s.name || '')));
-const DOUBLE_SHEET_PAPER_NAME = /(?:^|[^0-9])(?:4\s*[x×]\s*6|6\s*[x×]\s*4|3\.5\s*[x×]\s*5|5\s*[x×]\s*3\.5)\)?\s*[*×x]\s*2(?=$|[^0-9])/i;
+const SPLIT_TYPE2_PAPER_NAME = /\btype\s*2\b/i;
+const isSplitType2Paper = (s) => !!(s && SPLIT_TYPE2_PAPER_NAME.test((s.key || '') + ' ' + (s.name || '')));
+const SPLIT_PAPER_NAME = /(?:(?:^|[^a-z0-9])(?:split|2[\s_-]?up|div2|2[\s_-]?in(?:ch)?[\s_-]?cut|2[\s_-]?cut|2[\s_-]?strips?)(?=$|[^a-z0-9])|(?:^|[^0-9])(?:2\s*[x×]\s*6|6\s*[x×]\s*2|5\s*[x×]\s*15|15\s*[x×]\s*5)(?=$|[^0-9])|cut[\s_-]?2\s*[x×]\s*6)/i;
+const isSplitPaperName = (s) => {
+  const str = String(s || '');
+  return SPLIT_PAPER_NAME.test(str) && !SPLIT_TYPE2_PAPER_NAME.test(str);
+};
+const isSplitPaper = (s) => !!(s && isSplitPaperName((s.key || '') + ' ' + (s.name || '')));
+const DOUBLE_SHEET_PAPER_NAME = /(?:^|[^0-9])(?:4\s*[x×]\s*6|6\s*[x×]\s*4|10\s*[x×]\s*15|15\s*[x×]\s*10|3\.5\s*[x×]\s*5|5\s*[x×]\s*3\.5)["”']?\)?\s*[*×x]\s*2(?=$|[^0-9])/i;
 const isDoubleSheetPaper = (s) => !!(s && DOUBLE_SHEET_PAPER_NAME.test((s.key || '') + ' ' + (s.name || '')) && !isSplitPaper(s));
+const BORDERED_PAPER_NAME = /\b(?:white[\s_-]?border|with[\s_-]?border|bordered)\b/i;
+const isBorderedPaper = (s) => !!(s && BORDERED_PAPER_NAME.test((s.key || '') + ' ' + (s.name || '')));
+const DEDICATED_CUT_QUEUE = /(?:^|[^a-z0-9])(?:2\s*[x×]\s*6|6\s*[x×]\s*2|5\s*[x×]\s*15|15\s*[x×]\s*5|split|2[\s_-]?up|2[\s_-]?in(?:ch)?[\s_-]?cut|2[\s_-]?cut|cut|strips?)(?=$|[^a-z0-9])/i;
+const isDedicatedCutQueueName = (s) => DEDICATED_CUT_QUEUE.test(String(s || ''));
 async function pickPaper(printer, widthMm, heightMm, twoUp) {
   if (!(widthMm > 0 && heightMm > 0)) return null;
   const a = Math.min(widthMm, heightMm), b = Math.max(widthMm, heightMm);
@@ -310,16 +320,22 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
     const direct = Math.abs(sa - a) <= tol && Math.abs(sb - b) <= tol;
     const da = direct ? Math.abs(sa - a) : Math.abs(sa - a * 2);
     const db = Math.abs(sb - b);
-    return da + db - (s.borderless ? 2.5 : 0) + (isDyeSub && !isSelphy && isDoubleSheetPaper(s) ? 20 : 0);
+    return da + db - (s.borderless ? 2.5 : 0)
+      + (isDyeSub && !isSelphy && isDoubleSheetPaper(s) ? 20 : 0)
+      + (isDyeSub && !isSelphy && isBorderedPaper(s) ? 15 : 0)
+      + (isDyeSub && !isSelphy && allowTwoUp && isSplitType2Paper(s) ? 20 : 0);
   };
   const pickDyeSubAtTol = (tol) => {
     const wantSplit = twoUp === true;
-    const allCands = sizes.filter((s) => matchesDim(s, tol));
+    const isDedicatedCutQueue = isDedicatedCutQueueName(printer);
+    const allCands = sizes.filter((s) => matchesDim(s, tol) && !(wantSplit && isSplitType2Paper(s)));
     if (!allCands.length) return null;
-    const singleCands = allCands.filter((s) => !isDoubleSheetPaper(s));
+    const cleanCands = allCands.filter((s) => !isDoubleSheetPaper(s) && !isBorderedPaper(s));
+    const singleCands = cleanCands.length ? cleanCands : allCands.filter((s) => !isDoubleSheetPaper(s));
     const cands = singleCands.length ? singleCands : allCands;
-    const dUsable = !!(d && matchesDim(d, tol) && (!isDoubleSheetPaper(d) || !singleCands.length));
-    if (dUsable && isSplitPaper(d) === wantSplit) return { ...d, keep: true };
+    const dOk = !!(d && matchesDim(d, tol) && !(wantSplit && isSplitType2Paper(d)));
+    const dUsable = !!(dOk && (!isDoubleSheetPaper(d) || !allCands.some((s) => !isDoubleSheetPaper(s))) && (!isBorderedPaper(d) || !cleanCands.length));
+    if (dUsable && (isSplitPaper(d) === wantSplit || (isDedicatedCutQueue && isSplitPaper(d)))) return { ...d, keep: true };
     const preferred = cands.filter((s) => isSplitPaper(s) === wantSplit);
     if (preferred.length) {
       let bestPref = null;
@@ -327,7 +343,10 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
         const score = scoreOf(s, tol);
         if (!bestPref || score < bestPref.score) bestPref = { ...s, score };
       }
-      if (bestPref) return { ...bestPref, keep: bestPref.key === def };
+      if (bestPref) {
+        const overrodeSplitDefault = !wantSplit && !!(d && isSplitPaper(d) && !isSplitPaper(bestPref));
+        return { ...bestPref, keep: bestPref.key === def, ...(overrodeSplitDefault ? { overrodeSplitDefault: true, splitDefaultName: d.name || d.key } : {}) };
+      }
     }
     if (dUsable) return { ...d, keep: true };
     let bestSingle = null;
@@ -340,9 +359,13 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
   if (isDyeSub && !isSelphy && typeof twoUp === 'boolean') {
     const picked3 = pickDyeSubAtTol(3);
     if (picked3) return picked3;
+    // Dye-sub drivers report the sheet with bleed: DNP DS-RX1 is 105.0 x 156.1 mm (+3.4/+3.7 mm);
+    // Mitsubishi CP-D80DW "10x15 (4x6")" / "5x15x2 Type1 (2x6"x2)" (1228 x 1864 dots @ 300 dpi) is 104.1 x 158.0 mm (+2.5/+5.6 mm).
     const picked5 = pickDyeSubAtTol(5);
     if (picked5) return picked5;
-  } else if (d && matchesDim(d, 3) && !(isDyeSub && !isSelphy && isDoubleSheetPaper(d))) {
+    const picked7 = pickDyeSubAtTol(7);
+    if (picked7) return picked7;
+  } else if (d && matchesDim(d, 3) && !(isDyeSub && !isSelphy && (isDoubleSheetPaper(d) || isBorderedPaper(d)))) {
     return { ...d, keep: true };
   }
   let best = null;
@@ -353,13 +376,18 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
     if (!best || score < best.score) best = { ...s, score };
   }
   if (!best && (isDyeSub || isSelphy)) {
-    // Dye-sub Windows drivers (DNP DS-RX1 "(6x4)" / "PR (4x6)") report 105.0 x 156.1 mm; Canon SELPHY Postcard is 100 x 148 mm.
-    if (d && matchesDim(d, 5) && !(isDyeSub && !isSelphy && isDoubleSheetPaper(d))) return { ...d, keep: true };
-    for (const s of sizes) {
-      if (!matchesDim(s, 5)) continue;
-      const splitPenalty = isDyeSub && !isSelphy && isSplitPaper(s) ? (twoUp === true || a <= 60 ? -4 : 4) : 0;
-      const score = scoreOf(s, 5) + splitPenalty;
-      if (!best || score < best.score) best = { ...s, score };
+    // Dye-sub drivers report the sheet with bleed: DNP DS-RX1 is 105.0 x 156.1 mm (+3.7 mm);
+    // Mitsubishi CP-D80DW is 104.1 x 158.0 mm for 4x6 (+5.6 mm), 132.8 x 180.2 mm for 5x7 (+5.8 mm), 157.8 x 205.1 mm for 6x8 (+5.4 mm).
+    // Canon SELPHY Postcard is 100 x 148 mm.
+    for (const tol of (isDyeSub && !isSelphy ? [5, 7] : [5])) {
+      if (d && matchesDim(d, tol) && !(isDyeSub && !isSelphy && (isDoubleSheetPaper(d) || isBorderedPaper(d)))) return { ...d, keep: true };
+      for (const s of sizes) {
+        if (!matchesDim(s, tol)) continue;
+        const splitPenalty = isDyeSub && !isSelphy && isSplitPaper(s) ? (twoUp === true || a <= 60 ? -4 : 4) : 0;
+        const score = scoreOf(s, tol) + splitPenalty;
+        if (!best || score < best.score) best = { ...s, score };
+      }
+      if (best) break;
     }
   }
   return best;
@@ -368,8 +396,8 @@ async function pickPaper(printer, widthMm, heightMm, twoUp) {
 async function dyeSubCupsCutOptions(printer, twoUp, pick) {
   try {
     if (IS_WIN || typeof twoUp !== 'boolean' || !DYE_SUB.test(String(printer || ''))) return [];
-    if (pick && isSplitPaper(pick)) return [];
-    if (twoUp === true && /(?:2\s*[x×]\s*6|split|strip|cut)/i.test(String(printer || ''))) return [];
+    if (pick && (isSplitPaper(pick) || pick.keepDriver)) return [];
+    if (isDedicatedCutQueueName(printer)) return [];
     const lo = await run('lpoptions', ['-p', printer, '-l']);
     if (lo.code !== 0) return [];
     const opts = [];
@@ -473,7 +501,29 @@ for ($ptTry = 0; $ptTry -lt 2; $ptTry++) {
 }
 if ($PaperName) {
   $p = $doc.PrinterSettings.PaperSizes | Where-Object { $_.PaperName -eq $PaperName } | Select-Object -First 1
-  if ($p) { $doc.DefaultPageSettings.PaperSize = $p }
+  if (-not $p) { $p = $doc.PrinterSettings.PaperSizes | Where-Object { $_.PaperName.Trim() -eq $PaperName.Trim() } | Select-Object -First 1 }
+  if ($p) {
+    $doc.DefaultPageSettings.PaperSize = $p
+    $doc.PrinterSettings.DefaultPageSettings.PaperSize = $p
+    try {
+      if (-not ('PB4U.K32' -as [type])) {
+        Add-Type -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern IntPtr GlobalLock(IntPtr h);
+[DllImport("kernel32.dll")] public static extern bool GlobalUnlock(IntPtr h);
+[DllImport("kernel32.dll")] public static extern UIntPtr GlobalSize(IntPtr h);
+[DllImport("kernel32.dll")] public static extern IntPtr GlobalFree(IntPtr h);
+'@ -Name K32 -Namespace PB4U
+      }
+      $ph = $doc.PrinterSettings.GetHdevmode($doc.DefaultPageSettings)
+      try {
+        $doc.PrinterSettings.SetHdevmode($ph)
+        $doc.DefaultPageSettings.SetHdevmode($ph)
+      } finally { [void][PB4U.K32]::GlobalFree($ph) }
+    } catch { }
+    [Console]::Out.WriteLine('info|paper set to ' + $p.PaperName + ' (RawKind=' + $p.RawKind + ')')
+  } else {
+    [Console]::Out.WriteLine('warn|Requested paper "' + $PaperName + '" not found in driver; using "' + $doc.DefaultPageSettings.PaperSize.PaperName + '".')
+  }
 }
 # Borderless: when the booth's paper matched one of the printer's papers, ask the driver for its Borderless mode on
 # that paper (Epson L-series keep it as a separate switch, off unless someone ticked it in the printer's preferences,
@@ -483,12 +533,14 @@ if ($Borderless -and -not $DyeSub) {
   try {
     Add-Type -AssemblyName System.Printing
     Add-Type -AssemblyName ReachFramework
-    Add-Type -MemberDefinition @'
+    if (-not ('PB4U.K32' -as [type])) {
+      Add-Type -MemberDefinition @'
 [DllImport("kernel32.dll")] public static extern IntPtr GlobalLock(IntPtr h);
 [DllImport("kernel32.dll")] public static extern bool GlobalUnlock(IntPtr h);
 [DllImport("kernel32.dll")] public static extern UIntPtr GlobalSize(IntPtr h);
 [DllImport("kernel32.dll")] public static extern IntPtr GlobalFree(IntPtr h);
 '@ -Name K32 -Namespace PB4U
+    }
     $bq = (New-Object System.Printing.LocalPrintServer).GetPrintQueue($Printer)
     $bc = New-Object System.Printing.Interop.PrintTicketConverter($Printer, $bq.ClientPrintSchemaVersion)
     $bh = $doc.PrinterSettings.GetHdevmode($doc.DefaultPageSettings)
@@ -701,6 +753,11 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, o
       if (fit === 'width') return null;
       if (reqPaperName) {
         const info = await paperSizes(printer);
+        if (reqPaperName.toLowerCase() === 'driver') {
+          const foundDef = info.def && info.sizes.find((s) => s.key === info.def);
+          if (foundDef) return { ...foundDef, keep: true, explicit: false, keepDriver: true };
+          return { key: info.def || '', name: info.def || 'Driver default', borderless: false, keep: true, explicit: false, keepDriver: true };
+        }
         const found = info.sizes.find((s) => s.key === reqPaperName || s.name === reqPaperName);
         if (found) return { ...found, keep: false, explicit: true };
         return { key: reqPaperName, name: reqPaperName, borderless: isBorderlessName(reqPaperName), explicit: true };
@@ -708,14 +765,17 @@ async function printPages(printer, pageItems, fit, widthMm, heightMm, quality, o
       return pickPaper(printer, widthMm, heightMm, twoUp);
     };
     const pick = await resolvePick();
-    if (pick) log('Paper: ' + pick.name + (pick.explicit ? ' (selected by operator)' : pick.keep ? ' (the printer\'s default)' : ''));
+    if (pick) {
+      log('Paper: ' + pick.name + (pick.keepDriver ? ' (keeping driver default)' : pick.explicit ? ' (selected by operator)' : pick.keep ? ' (the printer\'s default)' : ''));
+      if (pick.overrodeSplitDefault) log('Paper: switched from split default "' + pick.splitDefaultName + '" to "' + pick.name + '" for a whole 4x6 template (if your 4x6 design has two strips to cut, use a 2x6 Strip template or pick "' + pick.splitDefaultName + '" / "Driver default" in Driver paper size / slot).');
+    }
     let r;
     if (IS_WIN) {
       const docName = (typeof opts.docName === 'string' && opts.docName.trim()) ? opts.docName.trim().slice(0, 64) : 'photobooth4u';
       const isSelphy = IS_SELPHY.test(String(printer || ''));
       const paperArg = (pick && (!pick.keep || pick.explicit)) ? pick.key : '';
       const borderlessArg = !isDyeSub && !!pick;
-      const twoUpArg = (isDyeSub && !isSelphy && typeof twoUp === 'boolean' && !(pick && isSplitPaper(pick))) ? (twoUp ? 1 : 0) : -1;
+      const twoUpArg = (isDyeSub && !isSelphy && typeof twoUp === 'boolean' && !(pick && (isSplitPaper(pick) || pick.keepDriver)) && !(isDedicatedCutQueueName(printer) && twoUp === false)) ? (twoUp ? 1 : 0) : -1;
       const dyeSubBorderlessArg = !!(isDyeSub && !isSelphy && fit !== 'width');
       let usedWarm = false;
       if (winPrintWorker) {
@@ -994,6 +1054,7 @@ function launchDetached(cmd, args) {
 }
 
 async function openPrinterSettings(printer) {
+  PAPER_CACHE.delete(printer);
   const hf = hotFolderStore.get(printer);
   if (hf) {
     const r = IS_WIN ? await launchDetached('explorer.exe', [hf.dir]) : await launchDetached('open', [hf.dir]);
@@ -1035,7 +1096,7 @@ async function lookupPaperInfo(name, w, h, twoUp) {
   return {
     ok: true,
     known: info.sizes.length > 0,
-    match: pick ? { name: pick.name, borderless: !!pick.borderless, isDefault: !!pick.keep } : null,
+    match: pick ? { name: pick.name, borderless: !!pick.borderless, isDefault: !!pick.keep, ...(pick.overrodeSplitDefault ? { overrodeSplitDefault: true, splitDefaultName: pick.splitDefaultName || '' } : {}) } : null,
     def: def ? def.name : (info.def || ''),
     sizes: info.sizes.slice(0, 40).map((x) => x.name),
     paperList: info.sizes.slice(0, 80).map((x) => ({

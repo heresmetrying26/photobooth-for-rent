@@ -4,178 +4,831 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>How to print on a Mitsubishi photo printer · photobooth4u</title>
+<title>Mitsubishi Photo Printer Guide (CP-D80DW, CP-D70DW, CP-D90DW) · 4×6 &amp; 2×6 Auto-Cut · photobooth4u</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500..700;1,500..700&family=Manrope:wght@400..800&display=swap">
 <style>
-  :root{ --bg:#f6f1ea; --card:#fffdf9; --ink:#1f1a1d; --dim:#5d555b; --line:#e4ddd3; --red:#c8402a; --red-soft:#fbeee9; --dark:#1f1a1d; }
-  *{box-sizing:border-box;}
-  html{scroll-behavior:smooth;}
-  body{margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;}
-  a{color:var(--red);}
-  .wrap{max-width:860px; margin:0 auto; padding:0 16px;}
-  header.hero{background:var(--dark); color:#f6f1ea; padding:44px 0 40px;}
-  .brand{display:flex; align-items:center; gap:10px; font:600 22px 'Fraunces',Georgia,serif; color:#f6f1ea; text-decoration:none;}
-  .brand .mark{display:grid; grid-template-columns:repeat(2,9px); gap:3px;}
-  .brand .mark i{width:9px; height:9px; border-radius:2px; background:#f6f1ea;} .brand .mark i:nth-child(2){background:var(--red);}
-  .brand .badge{background:var(--red); color:#fff; font:800 12px 'Manrope',sans-serif; padding:2px 6px; border-radius:6px; transform:translateY(-6px);}
-  .eyebrow{font-size:13px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#e8715a; margin:28px 0 8px;}
-  h1{font:600 clamp(36px,7vw,60px)/1.05 'Fraunces',Georgia,serif; margin:0 0 14px;}
-  h1 em{color:#e8715a;}
-  .lead{color:#d9cfc6; font-size:18px; max-width:620px; margin:0 0 22px;}
-  .hero-btns{display:flex; flex-wrap:wrap; gap:10px;}
-  .btn{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:10px 18px; border-radius:999px; font-weight:800; font-size:15px; text-decoration:none;}
-  .btn.primary{background:var(--red); color:#fff;} .btn.ghost{border:1.5px solid #5a5056; color:#f6f1ea;}
-  nav.toc{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:-22px 0 8px; position:relative;}
-  nav.toc a{display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; text-decoration:none; color:var(--ink); box-shadow:0 8px 20px rgba(70,45,25,.08);}
-  nav.toc b{display:block; color:var(--red); font-size:12px; letter-spacing:.14em; text-transform:uppercase;} nav.toc span{font-weight:700; font-size:15px;}
-  section.part{padding:34px 0 6px; scroll-margin-top:12px;}
-  section.part h2{font:600 clamp(26px,4.5vw,34px)/1.15 'Fraunces',Georgia,serif; margin:0 0 6px;}
-  .part .kicker{font-size:12px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--red); margin:0 0 4px;}
-  .part .why{color:var(--dim); margin:0 0 14px;}
-  ol.steps{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;}
-  ol.steps li{display:grid; grid-template-columns:40px 1fr; gap:14px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 18px;}
-  ol.steps .n{width:40px; height:40px; border-radius:50%; background:var(--red); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;}
-  ol.steps h3{margin:6px 0 2px; font-size:17px;}
-  ol.steps p{margin:0; color:var(--dim);}
-  code, .kbd{font:600 14px ui-monospace,'SF Mono',Menlo,Consolas,monospace; background:#efe7dd; border-radius:6px; padding:1px 6px; color:var(--ink); white-space:nowrap;}
-  .codeblock{display:flex; align-items:center; gap:10px; background:var(--dark); color:#f6f1ea; border-radius:12px; padding:12px 14px; margin:8px 0 0; font:600 14px ui-monospace,Menlo,Consolas,monospace; overflow-x:auto;}
-  .codeblock span{flex:1; white-space:nowrap;}
-  .copy{flex:none; border:1px solid #5a5056; background:transparent; color:#f6f1ea; border-radius:999px; padding:4px 12px; font:700 12px 'Manrope',sans-serif; cursor:pointer;}
-  .term{background:var(--dark); color:#d9cfc6; border-radius:14px; padding:16px 18px; font:14px/1.7 ui-monospace,Menlo,Consolas,monospace; margin-top:12px;}
-  .term .hl{color:#e8715a;} .term .w{color:#f6f1ea;}
-  .sheet{display:flex; align-items:center; gap:16px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-top:12px;}
-  .sheet .paper{display:flex; gap:6px; width:150px; height:100px; flex:none;}
-  .sheet .paper i{flex:1; background:#e9ded3; border-radius:6px;}
-  .sheet .paper b{width:3px; background:repeating-linear-gradient(180deg,var(--red) 0 7px,transparent 7px 12px);}
-  .sheet p{margin:0; color:var(--dim);}
-  table{width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size:15px;}
-  th, td{text-align:left; padding:11px 14px; border-bottom:1px solid var(--line); vertical-align:top;}
-  th{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); background:#f3ece3;}
-  tr:last-child td{border-bottom:0;}
-  td:first-child{font-weight:700; width:38%;}
-  .win{background:#eef3fb; border:1px solid #cfdcf2; border-radius:16px; padding:14px 18px; margin-top:12px;}
-  .win h3{margin:0 0 4px; font-size:16px;} .win ol{margin:4px 0 0; padding-left:20px; color:var(--dim);} .win li{margin:3px 0;}
-  .callout{background:var(--red-soft); border:1px solid #f1cfc5; border-radius:16px; padding:16px 18px; margin-top:14px;}
-  .callout h3{margin:0 0 4px; font-size:17px;} .callout p{margin:0; color:var(--dim);}
-  .check{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;}
-  .check div{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 18px;}
-  .check b{display:block; font:600 30px 'Fraunces',Georgia,serif; color:var(--red); line-height:1;}
-  .check h3{margin:8px 0 2px; font-size:17px;} .check p{margin:0; color:var(--dim);}
-  footer{margin:40px 0 0; padding:26px 0 40px; border-top:1px solid var(--line); color:var(--dim); font-size:14px;}
-  footer .help{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; background:var(--dark); color:#f6f1ea; border-radius:16px; padding:18px 20px; margin-bottom:16px;}
-  footer .help h3{margin:0; font:600 20px 'Fraunces',Georgia,serif;} footer .help p{margin:2px 0 0; color:#d9cfc6;}
-  td code{white-space:normal; word-break:break-all;}
-  @media (max-width:760px){ nav.toc{grid-template-columns:1fr 1fr;} }
-  @media (max-width:560px){ ol.steps li{grid-template-columns:32px 1fr; padding:14px;} ol.steps .n{width:32px; height:32px; font-size:14px;} td:first-child{width:auto;} }
-  @media print{ header.hero{background:none; color:var(--ink);} .lead{color:var(--dim);} .hero-btns, nav.toc, .copy{display:none;} section.part{break-inside:avoid;} }
+  :root {
+    --bg: #f6f1ea;
+    --card: #fffdf9;
+    --ink: #1f1a1d;
+    --dim: #5d555b;
+    --line: #e4ddd3;
+    --red: #c8402a;
+    --red-soft: #fbeee9;
+    --purple: #7c3aed;
+    --purple-soft: #f3eeff;
+    --ok: #1f6f62;
+    --ok-soft: #e6f4f1;
+    --warn: #fff7e0;
+    --warn-line: #edd38c;
+    --blue-soft: #eef3fb;
+    --blue-line: #cfdcf2;
+    --dark: #1f1a1d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 15.5px/1.6 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--red); font-weight: 600; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 18px; }
+
+  /* Hero */
+  header.hero {
+    background: linear-gradient(135deg, #1f1a1d 0%, #2d2429 100%);
+    color: #f6f1ea;
+    padding: 40px 0 48px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font: 600 22px 'Fraunces', Georgia, serif;
+    color: #f6f1ea;
+    text-decoration: none;
+  }
+  .brand .mark { display: grid; grid-template-columns: repeat(2, 9px); gap: 3px; }
+  .brand .mark i { width: 9px; height: 9px; border-radius: 2px; background: #f6f1ea; display: block; }
+  .brand .mark i:nth-child(2) { background: var(--red); }
+  .brand .badge {
+    background: var(--red);
+    color: #fff;
+    font: 800 11px 'Manrope', sans-serif;
+    padding: 2px 6px;
+    border-radius: 6px;
+    transform: translateY(-4px);
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #f2846e;
+    margin: 24px 0 8px;
+  }
+  h1 {
+    font: 600 clamp(30px, 5.5vw, 50px)/1.06 'Fraunces', Georgia, serif;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+  }
+  h1 em { color: #f2846e; font-style: italic; }
+  .lead {
+    color: #ded5cc;
+    font-size: 17px;
+    max-width: 700px;
+    margin-bottom: 18px;
+  }
+  .hero-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font: 800 14.5px 'Manrope', sans-serif;
+    text-decoration: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .btn.primary { background: var(--red); color: #fff; }
+  .btn.ghost { background: transparent; border: 1.5px solid #6b6167; color: #f6f1ea; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #f6f1ea;
+    border-radius: 999px;
+    padding: 5px 13px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .pill.ok { background: rgba(31, 111, 98, 0.35); border-color: rgba(74, 222, 128, 0.35); }
+
+  /* Quick TOC */
+  nav.toc {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+    gap: 10px;
+    margin: -24px 0 16px;
+    position: relative;
+  }
+  nav.toc a {
+    display: block;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 11px 13px;
+    text-decoration: none;
+    color: var(--ink);
+    box-shadow: 0 8px 20px rgba(31, 26, 29, 0.07);
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  nav.toc a:hover { border-color: var(--red); transform: translateY(-1px); }
+  nav.toc b { display: block; color: var(--red); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+  nav.toc span { font-weight: 700; font-size: 13.5px; }
+
+  /* Sections */
+  section.part { padding: 30px 0 6px; scroll-margin-top: 14px; }
+  .kicker {
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 4px;
+  }
+  h2 {
+    font: 600 clamp(23px, 3.8vw, 32px)/1.16 'Fraunces', Georgia, serif;
+    margin-bottom: 8px;
+  }
+  .why { color: var(--dim); margin-bottom: 14px; }
+
+  /* Cards & Grids */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 20px;
+  }
+  .card h3 { font-size: 16.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card p, .card li { color: var(--dim); font-size: 14.5px; }
+  .card ul, .card ol { padding-left: 20px; margin-top: 8px; }
+  .card li { margin: 5px 0; }
+  .card b { color: var(--ink); }
+
+  .tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    padding: 2px 9px;
+    white-space: nowrap;
+  }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .tag.purple { background: var(--purple-soft); color: var(--purple); }
+  .tag.red { background: var(--red-soft); color: var(--red); }
+  .tag.warn { background: var(--warn); color: #855a07; }
+
+  /* Visual diagram */
+  .diagram-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 20px;
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    align-items: center;
+  }
+  .diagram-box {
+    background: #faf6f0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    text-align: center;
+  }
+  .diagram-box h4 { font-size: 15px; margin: 10px 0 4px; }
+  .diagram-box p { font-size: 13.5px; color: var(--dim); }
+
+  /* Numbered Steps */
+  ol.steps { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+  ol.steps li {
+    display: grid;
+    grid-template-columns: 38px 1fr;
+    gap: 14px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 15px 18px;
+  }
+  ol.steps .n {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--red);
+    color: #fff;
+    font-weight: 800;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+  ol.steps .n.purple { background: var(--purple); }
+  ol.steps .n.ok { background: var(--ok); }
+  ol.steps h3 { font-size: 16px; margin: 3px 0 4px; }
+  ol.steps p { color: var(--dim); font-size: 14.5px; }
+  ol.steps b { color: var(--ink); }
+
+  /* OS Panels */
+  .os-win { background: var(--blue-soft); border: 1px solid var(--blue-line); border-radius: 16px; padding: 16px 20px; }
+  .os-mac { background: #faf6f0; border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; }
+  .os-win h3, .os-mac h3 { font-size: 16px; margin-bottom: 6px; }
+  .os-win ol, .os-mac ol { padding-left: 20px; color: var(--dim); font-size: 14.5px; }
+  .os-win li, .os-mac li { margin: 6px 0; }
+  .os-win b, .os-mac b { color: var(--ink); }
+
+  /* Code */
+  code {
+    font: 600 13.5px ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    background: #efe7dd;
+    border-radius: 6px;
+    padding: 1px 6px;
+    color: var(--ink);
+  }
+
+  /* App UI Preview Mockup */
+  .ui-mock {
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    padding: 18px;
+    margin-top: 12px;
+    box-shadow: 0 10px 26px rgba(31, 26, 29, 0.06);
+  }
+  .ui-slot {
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 13px 15px;
+    background: #fff;
+    margin-bottom: 10px;
+  }
+  .ui-slot:last-child { margin-bottom: 0; }
+  .ui-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .ui-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+  .ui-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .ui-num.purple { background: var(--purple); }
+  .ui-badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--ok-soft);
+    color: var(--ok);
+  }
+  .ui-select {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 9px;
+    border: 1px solid #d5cdc2;
+    background: #faf8f4;
+    font: 600 13.5px 'Manrope', sans-serif;
+    color: var(--ink);
+  }
+  .ui-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+  .ui-btn {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid #d5cdc2;
+    background: #fff;
+    font: 700 12.5px 'Manrope', sans-serif;
+    color: var(--ink);
+  }
+  .ui-btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+
+  /* Callouts */
+  .callout {
+    background: var(--red-soft);
+    border: 1px solid #f1cfc5;
+    border-left: 4px solid var(--red);
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-top: 14px;
+  }
+  .callout.ok { background: var(--ok-soft); border-color: #bfe3da; border-left-color: var(--ok); }
+  .callout.purple { background: var(--purple-soft); border-color: #d9c8ff; border-left-color: var(--purple); }
+  .callout.warn { background: var(--warn); border-color: var(--warn-line); border-left-color: #c2810a; }
+  .callout h3 { font-size: 15.5px; margin-bottom: 4px; }
+  .callout p, .callout li { font-size: 14.5px; color: var(--dim); }
+  .callout ul, .callout ol { padding-left: 20px; margin-top: 6px; }
+  .callout li { margin: 4px 0; }
+  .callout b { color: var(--ink); }
+
+  /* Tables */
+  .tbl-wrap { overflow-x: auto; margin-top: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); background: #f3ece3; }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { font-weight: 700; }
+  td code { white-space: normal; word-break: break-word; }
+
+  /* Footer */
+  footer {
+    margin-top: 38px;
+    padding: 24px 0 44px;
+    border-top: 1px solid var(--line);
+    color: var(--dim);
+    font-size: 13.5px;
+  }
+  .help-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--dark);
+    color: #f6f1ea;
+    border-radius: 16px;
+    padding: 18px 22px;
+    margin-bottom: 14px;
+  }
+  .help-box h3 { font: 600 20px 'Fraunces', Georgia, serif; margin-bottom: 2px; }
+  .help-box p { color: #d9cfc6; font-size: 14px; }
+  .help-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-weight: 800;
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  @media (max-width: 760px) {
+    .grid-2, .grid-3, .diagram-card { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    ol.steps li { grid-template-columns: 32px 1fr; padding: 14px; }
+    ol.steps .n { width: 32px; height: 32px; font-size: 14px; }
+  }
+  @media print {
+    body { background: #fff; font-size: 12.5px; }
+    header.hero { background: #1f1a1d !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 24px 0; }
+    .hero-btns, nav.toc { display: none !important; }
+    section.part, .card, .callout, .ui-mock, tr { break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
+
 <header class="hero">
   <div class="wrap">
-    <a class="brand" href="/"><span class="mark"><i></i><i></i><i></i><i></i></span>photobooth<span class="badge">4u</span></a>
-    <p class="eyebrow">Printing guide &middot; Windows &amp; Mac</p>
-    <h1>How to print<br>on a <em>Mitsubishi</em> printer</h1>
-    <p class="lead">For the Mitsubishi <b>CP-D70DW, CP-D707DW, CP-D80DW, CP-D90DW, CP-K60DW-S, CP-M1E / M1A, CP-3800DW</b> and older CP-9000 series dye-sublimation printers. They connect by USB to a Windows or Mac laptop and print 4&times;6 and larger sizes. Set up once, then test before the event.</p>
+    <a class="brand" href="/">
+      <span class="mark"><i></i><i></i><i></i><i></i></span>
+      photobooth<span class="badge">4u</span>
+    </a>
+    <p class="eyebrow">Mitsubishi Dye-Sub Printing Guide · Windows · macOS · iPad · Android</p>
+    <h1>How to print on<br><em>Mitsubishi</em> Photo Printers</h1>
+    <p class="lead">
+      Complete setup &amp; 2×6 auto-cut guide for the <b>Mitsubishi CP-D80DW, CP-D70DW, CP-D707DW, CP-D90DW, CP-K60DW-S, CP-M1E / M1A, and CP-3800DW</b>.
+      Set up once for full-bleed 300 DPI printing, automatic <b>4×6 whole</b> &amp; <b>2×6 split auto-cut</b> (<code>5x15x2 Type1</code>), and offline iPad / Android printing through Laptop Print Station.
+    </p>
     <div class="hero-btns">
-      <a class="btn ghost" href="/downloads/">Get the app or Print Helper</a>
-      <a class="btn ghost" href="/printers/">All printers</a>
+      <a class="btn primary" href="/downloads/">Get Laptop App / Print Helper</a>
+      <a class="btn ghost" href="#strips">2×6 Auto-Cut Setup (Type1)</a>
+      <a class="btn ghost" href="/how-to-print-station/">iPad Offline Print Station</a>
+      <button type="button" class="btn ghost" onclick="window.print()">Print / Save PDF</button>
+    </div>
+    <div class="pills">
+      <span class="pill ok">&#10003; 300 DPI Full-Bleed</span>
+      <span class="pill ok">&#10003; Silent Auto-Print</span>
+      <span class="pill ok">&#10003; CP-D80DW 5x15x2 Type1 Auto-Cut</span>
+      <span class="pill ok">&#10003; Offline iPad / Android Print Station</span>
     </div>
   </div>
 </header>
 
 <main class="wrap">
-  <nav class="toc" aria-label="Parts">
+  <nav class="toc" aria-label="Guide sections">
     <a href="#works"><b>Part 1</b><span>Where it works</span></a>
-    <a href="#models"><b>Part 2</b><span>Drivers by model</span></a>
-    <a href="#install"><b>Part 3</b><span>Install the printer</span></a>
-    <a href="#booth"><b>Part 4</b><span>Booth settings</span></a>
-    <a href="#strips"><b>Part 5</b><span>Photo strips</span></a>
-    <a href="#test"><b>Part 6</b><span>Test &amp; fixes</span></a>
+    <a href="#models"><b>Part 2</b><span>Drivers &amp; Rewind</span></a>
+    <a href="#install"><b>Part 3</b><span>Driver Setup</span></a>
+    <a href="#strips"><b>Part 4</b><span>2×6 Auto-Cut</span></a>
+    <a href="#booth"><b>Part 5</b><span>Booth Settings</span></a>
+    <a href="#test"><b>Part 6</b><span>Test &amp; Fixes</span></a>
   </nav>
 
+  <!-- PART 1: WHERE IT WORKS -->
   <section class="part" id="works">
-    <p class="kicker">Part 1 &middot; Check first</p>
-    <h2>Where the booth works</h2>
-    <p class="why">Mitsubishi dye-sublimation printers connect by <b>USB</b> to a Windows or Mac laptop. The booth prints to them like any printer that has a driver.</p>
-    <table>
-      <tr><th>How you run the booth</th><th>Works?</th></tr>
-      <tr><td>Windows / Mac laptop app (offline)</td><td><b>Yes.</b> Prints straight to the printer, no pop-up, no internet needed.</td></tr>
-      <tr><td>Windows / Mac laptop, online booth in Chrome</td><td><b>Yes.</b> Open the Print Helper so the booth prints without a pop-up.</td></tr>
-      <tr><td>iPad or Android app (<b>Offline</b> over booth Wi-Fi)</td><td><b>Yes, through Print Helper.</b> Plug the Mitsubishi into a Windows laptop running <b>Print Helper 1.1.25+</b> (uses 0 license slots — open <b>Open Laptop Print Station.bat</b> for the clickable dashboard). On your iPad app go to <b>Setup &rarr; Printer &rarr; Laptop Print Station (Wi-Fi)</b>, tap <b>Find Laptop on Wi-Fi</b>, enter the 6-digit PIN, and pick the Mitsubishi — prints silently with zero internet.</td></tr>
-      <tr><td>iPad or Android tablet booth (online in Safari/Chrome)</td><td><b>Through a laptop.</b> Plug the printer into a laptop running <b>photobooth4u.netlify.app/print-station/</b> + Print Helper; on the tablet choose <b>Printer &rarr; Send prints to &rarr; Laptop print station</b>.</td></tr>
-      <tr><td>Android tablet direct USB</td><td><b>No direct USB driver.</b> Connect the Mitsubishi to a Windows laptop instead and use <b>Laptop Print Station (Wi-Fi)</b> above so your tablet prints wirelessly over the booth router.</td></tr>
-    </table>
+    <p class="kicker">Part 1 · Check first</p>
+    <h2>Where the booth works with Mitsubishi printers</h2>
+    <p class="why">
+      Mitsubishi dye-sublimation printers connect by <b>USB</b> to a Windows or Mac laptop (use a direct USB 2.0 cable <b>2 m or shorter</b>, no unpowered hub).
+      iPads and Android tablets print silently to it over local booth Wi-Fi through your laptop.
+    </p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:32%">How you run the booth</th>
+            <th>Works?</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Windows / Mac Laptop App (offline)</td>
+            <td><span class="tag ok">Best</span> Prints straight to the Mitsubishi with zero pop-ups and zero internet needed.</td>
+          </tr>
+          <tr>
+            <td>Windows / Mac Laptop, online booth in Chrome</td>
+            <td><span class="tag ok">Yes</span> Open the <b>Print Helper</b> and keep its window open so the booth prints silently.</td>
+          </tr>
+          <tr>
+            <td>iPad or Android App (<b>Offline</b> over booth Wi-Fi)</td>
+            <td><span class="tag ok">Yes</span> Plug the Mitsubishi into a Windows laptop running <b>Print Helper</b> (0 license slots — open <b>Open Laptop Print Station.bat</b>) or the <b>Laptop App</b>. On the tablet go to <b>Setup &rarr; Printer &rarr; Laptop Print Station (Wi-Fi)</b>, tap <b>Find Laptop on Wi-Fi</b>, enter the 6-digit PIN, and pick your Mitsubishi. See the <a href="/how-to-print-station/">Offline Print Station guide</a>.</td>
+          </tr>
+          <tr>
+            <td>iPad or Android tablet (online in Safari / Chrome)</td>
+            <td><span class="tag purple">Through laptop</span> Open <b>photobooth4u.netlify.app/print-station/</b> + Print Helper on the laptop; on the tablet pick <b>Send prints to &rarr; Laptop print station</b>.</td>
+          </tr>
+          <tr>
+            <td>Android tablet direct USB OTG</td>
+            <td><span class="tag red">No direct USB driver</span> Plug the Mitsubishi into a Windows laptop and use <b>Laptop Print Station (Wi-Fi)</b> instead.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="diagram-card">
+      <div class="diagram-box">
+        <svg viewBox="0 0 220 140" width="180" height="114" aria-label="4x6 Whole Photo Diagram">
+          <rect x="20" y="10" width="180" height="120" rx="8" fill="#fff" stroke="#c8402a" stroke-width="3"/>
+          <rect x="32" y="22" width="72" height="46" rx="4" fill="#efe7dd"/>
+          <rect x="116" y="22" width="72" height="46" rx="4" fill="#efe7dd"/>
+          <rect x="32" y="76" width="72" height="42" rx="4" fill="#efe7dd"/>
+          <rect x="116" y="76" width="72" height="42" rx="4" fill="#efe7dd"/>
+          <text x="110" y="101" text-anchor="middle" font-size="11" font-weight="700" fill="#1f1a1d">4×6 WHOLE</text>
+        </svg>
+        <h4>4R (4×6) Whole Sheet</h4>
+        <p>Driver slot: <code>10x15 (4x6")</code> (1228×1864 dots). Prints full-bleed at <b>300 DPI</b>, uncut.</p>
+      </div>
+      <div class="diagram-box">
+        <svg viewBox="0 0 220 140" width="180" height="114" aria-label="2x6 Split Strips Diagram">
+          <rect x="20" y="10" width="84" height="120" rx="7" fill="#fff" stroke="#7c3aed" stroke-width="3"/>
+          <rect x="116" y="10" width="84" height="120" rx="7" fill="#fff" stroke="#7c3aed" stroke-width="3"/>
+          <rect x="30" y="20" width="64" height="26" rx="3" fill="#efe7dd"/>
+          <rect x="30" y="52" width="64" height="26" rx="3" fill="#efe7dd"/>
+          <rect x="30" y="84" width="64" height="26" rx="3" fill="#efe7dd"/>
+          <rect x="126" y="20" width="64" height="26" rx="3" fill="#efe7dd"/>
+          <rect x="126" y="52" width="64" height="26" rx="3" fill="#efe7dd"/>
+          <rect x="126" y="84" width="64" height="26" rx="3" fill="#efe7dd"/>
+          <line x1="110" y1="2" x2="110" y2="138" stroke="#c8402a" stroke-width="3" stroke-dasharray="6 5"/>
+          <text x="110" y="136" text-anchor="middle" font-size="10" font-weight="800" fill="#c8402a">AUTO-CUT</text>
+        </svg>
+        <h4>2×6 Split Strips (2 copies per sheet)</h4>
+        <p>Driver slot: <code>5x15x2 Type1 (2x6"x2)</code> (1228×1864 dots). Sliced cleanly down the center into two 614×1864 strips.</p>
+      </div>
+    </div>
   </section>
 
+  <!-- PART 2: MODELS & DRIVERS -->
   <section class="part" id="models">
-    <p class="kicker">Part 2 &middot; Pick your model</p>
-    <h2>Drivers by model</h2>
-    <p class="why">This is what Mitsubishi lists on its <a href="https://www.mitsubishielectric.com/printer/dowmload-01/index.html" target="_blank" rel="noopener">driver download page</a>. Windows 11 is not named on that page, and Mitsubishi notes that a driver may not work on newer operating systems than the ones listed. Get the driver from that page, not from a third-party site.</p>
-    <table>
-      <tr><th>Model</th><th>Windows driver</th><th>Mac driver</th></tr>
-      <tr><td>CP-D90DW</td><td>Driver 1.10 (32 / 64-bit)</td><td>Listed for OS X 10.6 to 10.11; a newer 3.00 tool is also offered</td></tr>
-      <tr><td>CP-K60DW-S</td><td>Driver 3.00 (32 / 64-bit)</td><td>Listed for OS X 10.6 to 10.12; a 4.01 tool is also offered</td></tr>
-      <tr><td>CP-M1E / CP-M1A</td><td>Driver 1.10 (32 / 64-bit)</td><td>Driver 1.10 (the page names no macOS version)</td></tr>
-      <tr><td>CP-D80DW</td><td>Driver 1.12, Windows 7 / 8 / 10</td><td>Listed for OS X 10.5 to 10.9; a 2.00 tool is also offered</td></tr>
-      <tr><td>CP-D70DW / CP-D707DW</td><td>Driver 2.50, Windows up to 10 (32 / 64-bit)</td><td>Listed for OS X 10.5.8 to 10.7.4 only; a 2.40 tool for the D70DW may work with restrictions (only one deck)</td></tr>
-      <tr><td>CP-3800DW</td><td>Driver 3.0.1, up to Windows 7</td><td>Listed for OS X 10.3.9 to 10.5.2</td></tr>
-      <tr><td>CP-9550DW and older</td><td>Windows XP to 7 drivers</td><td>Old OS X drivers; Mitsubishi says some do not work and not to update the OS</td></tr>
-    </table>
-    <div class="callout"><h3>Choose a Windows laptop for older models</h3><p>For the D70DW, D707DW, D80DW, 3800DW and older, Mitsubishi's Mac drivers are for very old macOS versions. A Windows laptop is the safer choice for them. The D90DW, K60DW-S and M1E have more recent Mac drivers.</p></div>
+    <p class="kicker">Part 2 · Official drivers &amp; media rules</p>
+    <h2>Drivers by model &amp; CP-D80DW media tips</h2>
+    <p class="why">
+      Download the official driver from Mitsubishi's <a href="https://www.mitsubishielectric.com/printer/dowmload-01/index.html" target="_blank" rel="noopener">official driver download page</a> (never use third-party driver sites or Windows Generic drivers).
+    </p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Windows driver</th>
+            <th>Mac driver</th>
+            <th>2×6 Strip Auto-Cut</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>CP-D80DW</td>
+            <td>Driver <b>1.12</b> (<code>CPD80V_x64_Ver112WT</code>, installs as <code>MITSUBISHI CPD80D</code>)</td>
+            <td>Tool 2.00 (up to macOS 10.14; Windows recommended on newer laptops)</td>
+            <td><span class="tag ok">Built-in</span> <code>5x15x2 Type1 (2x6"x2)</code> on 6" media (CK-D868 / CK-D746)</td>
+          </tr>
+          <tr>
+            <td>CP-D90DW</td>
+            <td>Driver 1.10 (32 / 64-bit)</td>
+            <td>OS X 10.6–10.11 + 3.00 tool</td>
+            <td><span class="tag ok">Built-in</span> Multi-cut 2×6 (<code>5x15x2 Type1</code>)</td>
+          </tr>
+          <tr>
+            <td>CP-D70DW / CP-D707DW</td>
+            <td>Driver 2.50 (32 / 64-bit)</td>
+            <td>Legacy OS X only (Windows recommended; D707DW single-deck on Mac)</td>
+            <td><span class="tag warn">Firmware + Driver update</span> Update both from Mitsubishi to unlock 2×6 multi-cut</td>
+          </tr>
+          <tr>
+            <td>CP-K60DW-S</td>
+            <td>Driver 3.00 (32 / 64-bit)</td>
+            <td>OS X 10.6–10.12 + 4.01 tool</td>
+            <td><span class="tag ok">Built-in</span> <code>5x15x2 Type1</code> on 6" media</td>
+          </tr>
+          <tr>
+            <td>CP-M1E / CP-M1A</td>
+            <td>Driver 1.10 (32 / 64-bit)</td>
+            <td>Driver 1.10</td>
+            <td><span class="tag ok">Built-in</span> 2×6 strip cut option in driver</td>
+          </tr>
+          <tr>
+            <td>CP-3800DW / CP-9550DW</td>
+            <td>Legacy Windows XP–7 drivers</td>
+            <td>Legacy OS X drivers</td>
+            <td>Check driver preferences for 2×6 / 5×15 cut support</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-2" style="margin-top:14px;">
+      <div class="callout warn" style="margin-top:0;">
+        <h3>CP-D80DW Ribbon-Saving Rewind Tip (CK-D868)</h3>
+        <p>
+          Per Mitsubishi's official CP-D80DW Driver Guide (p. 11), <b>Fine</b> speed and <b>Matte</b> finish are only recommended for an <b>even number</b> of 10×15 (4×6) prints per job — odd counts disable the rewind feature and give fewer prints per ribbon roll.<br>
+          For typical photo booths (1 sheet per session), set <b>Print Speed: SuperFine</b> and <b>Glossy</b> (leave <i>Print finish / Matte</i> unticked) so rewind stays active.
+        </p>
+      </div>
+      <div class="callout" style="margin-top:0;">
+        <h3>CP-D80DW Hardware Checklist</h3>
+        <ul>
+          <li><b>Attach the front Paper Strip Bin firmly</b> — the CP-D80DW blocks printing without it (Error #18). Remove the bin before opening the front door, and empty paper scraps frequently during events.</li>
+          <li><b>Adjustable internal paper guides:</b> slide to <b>6"-width</b> for 10×15 (4×6), 2×6 strips, 6×6, and 6×8 (<code>CK-D868</code>), or <b>5"-width</b> for 5×5 / 5×7 (<code>CK-D757</code>).</li>
+          <li><b>Remove the Paper Tray</b> when printing 5×7 or 6×8 (the tray is for 4×6 and 2×6 strips only).</li>
+        </ul>
+      </div>
+    </div>
   </section>
 
+  <!-- PART 3: INSTALL DRIVER -->
   <section class="part" id="install">
-    <p class="kicker">Part 3 &middot; Once</p>
-    <h2>Install the printer</h2>
-    <ol class="steps">
-      <li><span class="n">1</span><div><h3>Install the driver</h3><p>Download your model's driver from Mitsubishi's page above, install it, then restart the laptop.</p></div></li>
-      <li><span class="n">2</span><div><h3>Load media</h3><p>Use Mitsubishi's media for your model: the paper and ink ribbon must be the same size (for example 4&times;6 and 6&times;8 kits are different).</p></div></li>
-      <li><span class="n">3</span><div><h3>Connect it</h3><p>Turn it on and plug the USB cable straight into the laptop (no hub). Wait for Windows or macOS to add the printer.</p></div></li>
-      <li><span class="n">4</span><div><h3>Set the paper and finish</h3><p><b>Windows:</b> Settings &rarr; Bluetooth &amp; devices &rarr; Printers &amp; scanners &rarr; your printer &rarr; <b>Printing preferences</b>. <b>Mac:</b> System Settings &rarr; Printers &amp; Scanners, then the print dialog's options. Choose the paper size for the loaded roll (for example 4&times;6) and glossy or matte.</p></div></li>
-      <li><span class="n">5</span><div><h3>Test it</h3><p>Print one photo at the same paper size from the <b>Photos</b> app (Windows) or <b>Preview</b> (Mac).</p></div></li>
-    </ol>
+    <p class="kicker">Part 3 · One-time setup on your laptop</p>
+    <h2>Install the Mitsubishi Driver &amp; Set 4×6 Defaults</h2>
+    <p class="why">
+      <b>Important:</b> on Windows 10 / 11, install the Mitsubishi driver package <b>before</b> plugging in the USB cable (as noted in Mitsubishi's <code>Windows10ReadMeENG.txt</code>).
+    </p>
+
+    <div class="grid-2">
+      <div class="os-win">
+        <h3>Windows 10 / 11 (Recommended)</h3>
+        <ol>
+          <li><b>Unplug the USB cable first.</b> Download &amp; unzip your model's 64-bit driver (e.g. <code>CPD80V_x64_Ver112WT.zip</code> for CP-D80DW).</li>
+          <li>Open <b>Control Panel &rarr; Devices and Printers</b> (press <code>Win + R</code>, type <code>control printers</code>, Enter). Click any printer icon &rarr; click <b>Print server properties</b> in the top bar &rarr; <b>Drivers</b> tab &rarr; <b>Add…</b> &rarr; tick <b>x64</b> &rarr; <b>Have Disk…</b> &rarr; pick <code>CPD80N0.INF</code> &rarr; Finish &amp; allow install.</li>
+          <li>Load matching paper &amp; ink ribbon, attach the <b>Paper Strip Bin</b>, turn the printer ON (wait until POWER is solid green), then plug the USB cable straight into the laptop and <b>restart Windows</b>.</li>
+          <li>In <b>Devices and Printers</b>, right-click <code>MITSUBISHI CPD80D</code> &rarr; <b>Printer properties</b>:
+            <br>&bull; <b>General &rarr; Preferences… &rarr; Paper tab:</b> Paper Size <code>10x15 (4x6")</code> (NOT <i>white border</i>), Scaling <code>100%</code>.
+            <br>&bull; <b>Options tab:</b> Print Speed <b>SuperFine</b>, Glossy (untick <i>Print finish / Matte</i>) &rarr; Apply &amp; OK.</li>
+          <li><b>Windows 10/11 Fail-Safe:</b> On the <b>Advanced</b> tab &rarr; click <b>Printing Defaults…</b> and set the exact same <code>10x15 (4x6")</code> + SuperFine + Glossy &rarr; Apply &amp; OK.</li>
+        </ol>
+      </div>
+
+      <div class="os-mac">
+        <h3>macOS (Supported Models / Older macOS)</h3>
+        <ol>
+          <li>Install the official Mitsubishi macOS driver package for your model and <b>restart the Mac</b>.</li>
+          <li>Load matching media, attach the Paper Strip Bin, power the printer ON, and plug it directly into the Mac via USB.</li>
+          <li>Verify <code>MITSUBISHI CPD80D</code> appears in <b>System Settings &rarr; Printers &amp; Scanners</b> using the official Mitsubishi driver (never <i>Generic PostScript</i>).</li>
+          <li>Print one <code>10x15 (4x6")</code> test photo from <b>Preview</b> first to confirm USB communication and ribbon match.</li>
+          <li><i>Note:</i> For CP-D80DW, CP-D70DW, and CP-D707DW on modern Apple Silicon Macs, Mitsubishi does not offer updated macOS drivers — use a Windows laptop (or pair your Mac/iPad booth to a Windows laptop via <a href="/how-to-print-station/">Offline Print Station</a>).</li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="callout ok">
+      <h3>Keep &ldquo;Mitsubishi&rdquo; or &ldquo;CPD80D&rdquo; in the Printer Name</h3>
+      <p>
+        Names like <code>MITSUBISHI CPD80D</code>, <code>Mitsubishi 4x6</code>, <code>Mitsubishi CP-D80DW 2x6 cut</code>, or <code>CPD80D 2x6</code>
+        automatically activate photobooth4u's dedicated <b>dye-sub engine</b> — protecting your private Mitsubishi driver settings, matching Mitsubishi's 1228×1864 bleed dimensions (<code>4.10 × 6.22 in</code>), and printing full-bleed edge-to-edge.
+      </p>
+    </div>
   </section>
 
-  <section class="part" id="booth">
-    <p class="kicker">Part 4 &middot; In the booth</p>
-    <h2>Choose the printer and paper</h2>
-    <ol class="steps">
-      <li><span class="n">1</span><div><h3>Laptop app or Print Helper</h3><p><b>Laptop app:</b> nothing to open. <b>Online booth in Chrome:</b> open the <b>Print Helper</b> and keep its window open. Always open the booth from <b>photobooth4u.netlify.app</b>.</p></div></li>
-      <li><span class="n">2</span><div><h3>Pick a printer per paper size</h3><p>In <b>Photo Session &rarr; Print settings (or Setup &rarr; 4 Printer)</b>, tap the paper size (for example <b>4&times;6 in</b> or <b>6&times;8 in</b>) and choose your Mitsubishi in the list.</p></div></li>
-      <li><span class="n">3</span><div><h3>Auto-print (optional)</h3><p>After one good test, tick <b>Auto-print every session</b>.</p></div></li>
-    </ol>
-  </section>
-
+  <!-- PART 4: 2x6 AUTO-CUT -->
   <section class="part" id="strips">
-    <p class="kicker">Part 5 &middot; If you print 2&times;6 strips</p>
-    <h2>Photo strips</h2>
-    <p class="why">The booth puts two 2&times;6 strips side by side on one 4&times;6 sheet. The printer then needs to cut the sheet in half.</p>
-    <ol class="steps">
-      <li><span class="n">1</span><div><h3>Check your model</h3><p>Mitsubishi's CP-D90DW brochure lists multi-format printing from 2&times;6. Mitsubishi added 2&times;6 multi-cut to the CP-D70DW and CP-D707DW through a firmware and driver update (reported by its US dealer), so update both from Mitsubishi's download page. For other models, look for a <b>2 inch cut</b> or <b>2&times;6</b> option in the driver.</p></div></li>
-      <li><span class="n">2</span><div><h3>Add the printer a second time</h3><p>Add the same printer again in Windows or macOS and name it <code>Mitsubishi 2x6 cut</code>. In that copy's printing preferences, choose the 2&times;6 / 2-inch cut option. Keep the first copy on plain 4&times;6.</p></div></li>
-      <li><span class="n">3</span><div><h3>Assign them in the booth</h3><p>In <b>Print settings</b>, give the <b>4&times;6</b> size the first printer and the <b>2&times;6</b> strips the <code>2x6 cut</code> printer.</p></div></li>
+    <p class="kicker">Part 4 · 2×6 Photo Strip Auto-Cut</p>
+    <h2>Configure CP-D80DW Auto-Cut: <code>5x15x2 Type1</code> vs <code>Type2</code></h2>
+    <p class="why">
+      Unlike DNP printers (which use a separate cutter checkbox), the Mitsubishi CP-D80DW turns 2×6 auto-cut on or off through the <b>Paper Size</b> selected in the driver.
+    </p>
+
+    <div class="callout purple">
+      <h3>Critical Rule: Always Choose <code>5x15x2 Type1 (2x6"x2)</code> — NEVER <code>Type2</code>!</h3>
+      <ul>
+        <li><b><code>5x15x2 Type1 (2x6"x2)</code> (1228×1864 dots) — <span class="tag ok">USE THIS</span>:</b> Takes <b>one</b> 4×6 image containing two 2×6 strips side-by-side (exactly what photobooth4u sends) and slices it cleanly down the center into two 2×6 strips (614×1864 each).</li>
+        <li><b><code>5x15x2 Type2 (2x6"x2)</code> (614×1864 dots) — <span class="tag red">DO NOT USE</span>:</b> Expects two separate single-strip pages. Sending one composite 4×6 photo booth sheet outputs a wrong/blank second strip.</li>
+        <li><b><code>10x15x2 Type1 (4x6"x2)</code> (1864×2730 dots) — <span class="tag red">DO NOT USE</span>:</b> Packs two 4×6 postcards onto a 6×8 sheet — not for 2×6 photo strips.</li>
+      </ul>
+    </div>
+
+    <div class="grid-2" style="margin-top:14px;">
+      <div class="card" style="border-color: var(--ok);">
+        <h3>Option A · Single Queue Auto-Switch <span class="tag ok">Fastest</span></h3>
+        <p>Keep just your single <code>MITSUBISHI CPD80D</code> queue defaulted to <code>10x15 (4x6")</code>.</p>
+        <ul>
+          <li><b>Automatic:</b> Updated photobooth4u Laptop App &amp; Print Helper automatically detect <code>5x15x2 Type1 (2x6"x2)</code> for 2×6 strip layouts and switch back to <code>10x15 (4x6")</code> for whole 4×6 layouts — ignoring <code>Type2</code> and <code>white border</code>.</li>
+          <li><b>Manual override (any version):</b> In the booth under <b>2×6 Strip templates &rarr; Advanced &rarr; Driver paper slot for 2×6 strips</b>, pick <code>5x15x2 Type1 (2x6"x2)</code> explicitly.</li>
+        </ul>
+      </div>
+
+      <div class="card" style="border-color: var(--red);">
+        <h3>Option B · Dual-Queue <span class="tag purple">Most Reliable / All Models</span></h3>
+        <p>Install the same Mitsubishi twice on the same USB port: one locked to <code>10x15 (4x6")</code> and one locked to <code>5x15x2 Type1 (2x6"x2)</code>. Best if you want separate Lightness/Edges tuning for strips vs 4×6, or use an older CP-D70DW / Print Helper version.</p>
+        <ol>
+          <li>In <b>Control Panel &rarr; Devices and Printers</b> (<code>control printers</code>), check which USB port <code>MITSUBISHI CPD80D</code> uses under <b>Printer properties &rarr; Ports</b> (e.g. <code>USB001</code>).</li>
+          <li>Click <b>Add a printer</b> &rarr; <b>The printer that I want isn't listed</b> &rarr; <b>Add a local printer… with manual settings</b> &rarr; <b>Use an existing port</b> &rarr; choose that exact same <code>USB001</code> port.</li>
+          <li>Select <b>MITSUBISHI &rarr; MITSUBISHI CPD80D</b> &rarr; <b>Use the driver that is currently installed</b> &rarr; name it <code>Mitsubishi CPD80D 2x6 cut</code>.</li>
+          <li>Open <code>Mitsubishi CPD80D 2x6 cut</code> &rarr; <b>Printer properties</b> &rarr; set <b>Paper Size</b> to <b><code>5x15x2 Type1 (2x6"x2)</code></b> in <b>both</b> <i>General &rarr; Preferences…</i> <b>and</b> <i>Advanced &rarr; Printing Defaults…</i> &rarr; Apply &amp; OK.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- PART 5: INSIDE PHOTOBOOTH4U -->
+  <section class="part" id="booth">
+    <p class="kicker">Part 5 · Inside photobooth4u</p>
+    <h2>Assign Printer 1 (4×6) &amp; 2×6 Strip Templates</h2>
+    <p class="why">
+      Open the <b>photobooth4u Laptop App</b> (or <b>photobooth4u.netlify.app</b> in Chrome with Print Helper running, or your paired iPad/Android app).
+      Go to <b>Setup &rarr; 4 Printer</b> (or <b>&#128424; Print settings</b> inside Photo Session).
+    </p>
+
+    <div class="ui-mock" aria-label="photobooth4u Print Settings preview">
+      <div class="ui-slot">
+        <div class="ui-head">
+          <span class="ui-title"><span class="ui-num">1</span> Printer 1 <small style="color:var(--dim);font-weight:600;">for 4R (4×6)</small></span>
+          <span class="ui-badge">MITSUBISHI CPD80D</span>
+        </div>
+        <div class="ui-select">MITSUBISHI CPD80D &#9662;</div>
+        <div class="ui-btns">
+          <span class="ui-btn">Configure printer</span>
+          <span class="ui-btn">Lightness &amp; Colour</span>
+          <span class="ui-btn">Edges (margins)</span>
+        </div>
+      </div>
+
+      <div class="ui-slot" style="border-color:#d9c8ff; background:#fcfaff;">
+        <div class="ui-head">
+          <span class="ui-title"><span class="ui-num purple">2×6</span> Strip templates <small style="color:var(--dim);font-weight:600;">2 strips on one sheet, auto-cut</small></span>
+          <span class="ui-badge">Same as Printer 1 (or Mitsubishi CPD80D 2x6 cut)</span>
+        </div>
+        <div class="ui-select">Same as Printer 1 (MITSUBISHI CPD80D) &nbsp;/&nbsp; Mitsubishi CPD80D 2x6 cut &#9662;</div>
+        <div class="ui-btns">
+          <span class="ui-btn">Configure strip printer</span>
+          <span class="ui-btn primary">Test whole 4×6 page</span>
+          <span class="ui-btn primary" style="background:var(--purple);border-color:var(--purple);">Test 2×6 strips (cut)</span>
+        </div>
+      </div>
+    </div>
+
+    <ol class="steps" style="margin-top:14px;">
+      <li>
+        <span class="n">1</span>
+        <div>
+          <h3>Keep Paper Size on 4R (4×6)</h3>
+          <p>Under <b>Paper size</b>, tap <b>4R (4×6)</b> — even when guests pick 2×6 strip templates! photobooth4u places two identical 2×6 strips side-by-side on one 4×6 sheet so the Mitsubishi cuts cleanly down the middle. <i>(Safety net: even if narrow 2×6 paper is selected on a Mitsubishi queue, photobooth4u automatically pairs two strips onto a 4×6 sheet.)</i></p>
+        </div>
+      </li>
+      <li>
+        <span class="n">2</span>
+        <div>
+          <h3>Pick Printer 1 for Whole 4×6 Prints</h3>
+          <p>In <b>Printer 1</b>, pick <code>MITSUBISHI CPD80D</code> (your uncut <code>10x15 (4x6")</code> queue).</p>
+        </div>
+      </li>
+      <li>
+        <span class="n purple">3</span>
+        <div>
+          <h3>Set 2×6 Strip Templates</h3>
+          <p>In the purple <b>2×6 Strip templates</b> card right below Printer 1:<br>
+            &bull; <b>Option A (Single Queue):</b> leave on <b>Same as Printer 1</b>. Under <b>Advanced &rarr; Driver paper slot for 2×6 strips</b>, confirm it shows <code>Auto match (5x15x2 Type1 (2x6"x2))</code> — or select <code>5x15x2 Type1 (2x6"x2)</code> directly.<br>
+            &bull; <b>Option B (Dual Queue):</b> pick <code>Mitsubishi CPD80D 2x6 cut</code> from the dropdown.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n ok">4</span>
+        <div>
+          <h3>Test Both Cuts Before Switching On Auto-Print</h3>
+          <p>Tap <b>Test whole 4×6 page</b> (check uncut full-bleed photo), then tap <b>Test 2×6 strips (cut)</b> (check two clean 2×6 strips sliced along the center dashed line). If the cut seam is off by ~1 mm on your unit, adjust <b>Edges (margins)</b> in 0.5 mm steps. Once both look crisp, switch on <b>Send a print automatically after each session</b>.</p>
+        </div>
+      </li>
     </ol>
+
+    <div class="tbl-wrap" style="margin-top:14px;">
+      <table>
+        <thead>
+          <tr><th>Guest Layout</th><th>Driver Paper Slot Used</th><th>Printer Output</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><b>4R (4×6)</b> postcard / collage</td><td><code>10x15 (4x6")</code></td><td>1 full-bleed 4×6 photo, uncut</td></tr>
+          <tr><td><b>2×6 Strip</b> template (2, 3, or 4 shots)</td><td><code>5x15x2 Type1 (2x6"x2)</code></td><td>2 identical 2×6 strips, auto-cut down the middle</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout info" style="margin-top:14px;">
+      <h3>Printing custom 2-strip artwork on a regular 4×6 template?</h3>
+      <p>
+        On a single queue, photobooth4u automatically switches regular <b>4×6</b> templates to uncut <code>10x15 (4x6")</code> so portrait photos aren't sliced in half. If you uploaded a custom 4×6 frame that already has two 2×6 strips drawn on it and want it auto-cut, either switch to a <b>2×6 Strip</b> template, choose <b><code>5x15x2 Type1 (2x6"x2)</code></b> or <b>Driver default</b> under <b>Driver paper size / slot</b>, or print to a dedicated queue whose name includes <code>2x6</code> or <code>cut</code> (e.g. <code>Mitsubishi CPD80D 2x6 cut</code>).
+      </p>
+    </div>
   </section>
 
+  <!-- PART 6: TEST & FIXES -->
   <section class="part" id="test">
-    <p class="kicker">Part 6 &middot; Before the event</p>
-    <h2>Test and fixes</h2>
-    <table>
-      <tr><th>Problem</th><th>Try this</th></tr>
-      <tr><td>Printer not in the booth's list</td><td>Check it shows in Windows / Mac Printers &amp; scanners. Reopen the Print Helper, or restart the laptop app.</td></tr>
-      <tr><td>Wrong size or a white border</td><td>Set the paper size in the driver's preferences to match the loaded roll; choose borderless if offered.</td></tr>
-      <tr><td>Only one deck prints on a two-deck model</td><td>The D707DW has two decks. Mitsubishi notes some drivers use only one deck; load both decks and update the driver.</td></tr>
-      <tr><td>Driver won't install on a new laptop</td><td>Mitsubishi lists drivers up to Windows 10 for many models. Use a laptop on a Windows version the driver lists, or message us.</td></tr>
-      <tr><td>Pop-up print dialog every time</td><td>Online booth: open the Print Helper. Or use the laptop app.</td></tr>
-    </table>
+    <p class="kicker">Part 6 · Troubleshooting</p>
+    <h2>Quick Fixes (CP-D80DW &amp; Mitsubishi Series)</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th style="width:32%">Problem</th><th>Fix</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Strips print side-by-side on 4×6 but do <b>not</b> auto-cut</td>
+            <td>
+              1) Confirm the driver paper slot is <b><code>5x15x2 Type1 (2x6"x2)</code></b> (not <code>10x15 (4x6")</code>).<br>
+              2) In the booth, open <b>2×6 Strip templates &rarr; Advanced &rarr; Driver paper slot for 2×6 strips</b> and pick <code>5x15x2 Type1 (2x6"x2)</code> directly (or assign your <code>Mitsubishi CPD80D 2x6 cut</code> queue).<br>
+              3) On Windows 10/11 dual-queue setups, make sure <code>5x15x2 Type1 (2x6"x2)</code> is saved in <b>both</b> <i>Printing Preferences</i> <b>and</b> <i>Printer properties &rarr; Advanced &rarr; Printing Defaults</i>.<br>
+              4) Update to the latest <b>Laptop App / Print Helper</b> (earlier builds rejected Mitsubishi's <code>4.10 × 6.22 in</code> bleed size).<br>
+              5) Print a test 4×6 photo from Windows <b>Photos</b> to the cut queue first — if it won't cut there either, reinstall/update the official Mitsubishi driver (and firmware on CP-D70DW / CP-D707DW).
+            </td>
+          </tr>
+          <tr>
+            <td>Second strip prints blank or only half the image prints</td>
+            <td>You selected <b><code>5x15x2 Type2 (2x6"x2)</code></b> by mistake. Switch to <b><code>5x15x2 Type1 (2x6"x2)</code></b> — Type 1 takes one 4×6 dual-strip image and splits it in half.</td>
+          </tr>
+          <tr>
+            <td>Center cut line is slightly off-center on 2×6 strips</td>
+            <td>Mitsubishi notes in the CP-D80DW Driver Guide (note #19) that the <code>5x15x2</code> cut position can shift slightly per unit. Run <b>Print edge test</b> inside the printer card and tweak <b>Edges (margins)</b> in 0.5 mm steps.</td>
+          </tr>
+          <tr>
+            <td>Error: &ldquo;It is not equipped with the paper strip bin&rdquo;</td>
+            <td>Hook and pull up the front <b>Paper Strip Bin</b> firmly until it seats. Empty the bin regularly so margin scraps don't jam the exit slot.</td>
+          </tr>
+          <tr>
+            <td>Error: &ldquo;Paper size of printer driver and ink ribbon type do not match&rdquo; (PAPER RIBBON LED blinks)</td>
+            <td>Check that your loaded roll matches the driver size (<code>CK-D868</code> 6"-width roll for 4×6, 2×6 strips, 6×6, 6×8; <code>CK-D757</code> 5"-width roll for 5×5, 5×7) and that the internal <b>adjustable paper guides</b> are snapped to the matching width.</td>
+          </tr>
+          <tr>
+            <td>White border around the print</td>
+            <td>Make sure the paper size is <code>10x15 (4x6")</code> or <code>5x15x2 Type1 (2x6"x2)</code> — <b>not</b> <code>10x15 (4x6") white border</code>. Also keep <code>Mitsubishi</code> or <code>CPD80D</code> in the queue name and update Print Helper / Laptop App.</td>
+          </tr>
+          <tr>
+            <td>Whole 4×6 photo gets cut in half</td>
+            <td>Check <code>MITSUBISHI CPD80D</code> driver defaults: set both <i>Printing Preferences</i> and <i>Printing Defaults</i> back to uncut <code>10x15 (4x6")</code>, and confirm Printer 1 is assigned to the uncut queue.</td>
+          </tr>
+          <tr>
+            <td>Ribbon runs out early on 6×8 (<code>CK-D868</code>) media</td>
+            <td>In driver <b>Options</b>, change Print Speed from <b>Fine</b> to <b>SuperFine</b> and use <b>Glossy</b> (untick Matte) so Mitsubishi's ribbon-saving rewind works on 1-sheet booth sessions.</td>
+          </tr>
+          <tr>
+            <td>Only one deck prints on CP-D707DW</td>
+            <td>Load both decks, use the Windows driver (v2.50), and update firmware from Mitsubishi's download page.</td>
+          </tr>
+          <tr>
+            <td>Printer not in booth list / pop-up dialog appears</td>
+            <td>Confirm it appears in Windows <b>Devices and Printers</b>, keep the USB cable &le; 2 m plugged straight into the laptop (wait 10 s before replugging USB), and reopen Print Helper or restart the Laptop App.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
-</main>
 
-<footer class="wrap">
-  <div class="help"><div><h3>Need help?</h3><p>Message us your printer model and what the booth says.</p></div><a class="btn primary" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a></div>
-  photobooth4u &middot; <a href="/printers/">All printers</a> &middot; <a href="/how-to-print-station/">Offline Print Station guide</a> &middot; <a href="/how-to-print-hiti/">HiTi guide</a> &middot; <a href="/how-to-print-dnp/">DNP guide</a> &middot; <a href="/how-to-print-citizen/">Citizen guide</a> &middot; <a href="/how-to-print-mitsubishi/">Mitsubishi guide</a> &middot; <a href="/how-to-print-sinfonia/">Sinfonia guide</a> &middot; <a href="/how-to-print-thermal/">Thermal guide</a>
-</footer>
+  <footer>
+    <div class="help-box">
+      <div>
+        <h3>Still not cutting on your Mitsubishi model?</h3>
+        <p>Message us your model (e.g. CP-D80DW / CP-D70DW), Windows version, and a photo of your driver Paper Size dropdown.</p>
+      </div>
+      <a class="help-btn" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message photobooth4u</a>
+    </div>
+    photobooth4u &middot; <a href="/printers/">All printers</a> &middot; <a href="/how-to-print-station/">Offline Print Station guide</a> &middot; <a href="/how-to-print-hiti/">HiTi guide</a> &middot; <a href="/how-to-print-dnp/">DNP guide</a> &middot; <a href="/how-to-print-citizen/">Citizen guide</a> &middot; <a href="/how-to-print-mitsubishi/">Mitsubishi guide</a> &middot; <a href="/how-to-print-sinfonia/">Sinfonia guide</a> &middot; <a href="/how-to-print-thermal/">Thermal guide</a>
+  </footer>
+</main>
 </body>
 </html>

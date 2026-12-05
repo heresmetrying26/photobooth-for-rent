@@ -18,7 +18,7 @@ function check(name, fn) {
 }
 
 async function run() {
-  const { pickPaper, isSplitPaperName, isDoubleSheetPaperName, pickDyeSubCupsCutOption, DYE_SUB, PAPER_CACHE } = _helperTest;
+  const { pickPaper, isSplitPaperName, isDoubleSheetPaperName, isDedicatedCutQueueName, pickDyeSubCupsCutOption, DYE_SUB, PAPER_CACHE } = _helperTest;
 
   await check('isSplitPaperName recognizes HiTi/DNP/Citizen split slots and rejects DNP 6x8-roll double-sheet slots', () => {
     for (const yes of [
@@ -36,7 +36,10 @@ async function run() {
       '4x6_2cut',
       '(2) 2x6" cut',
       '6x4 Cut2x6',
-      '2x6x2'
+      '2x6x2',
+      '5x15x2 Type1 (2x6"x2)',
+      '5x15x2 Type 1',
+      '5x15 x2 Type 1'
     ]) {
       assert.equal(isSplitPaperName(yes), true, 'expected split: ' + yes);
       assert.equal(isDoubleSheetPaperName(yes), false, 'split slot must not be double-sheet: ' + yes);
@@ -48,9 +51,10 @@ async function run() {
       '4x6*2',
       '6x4*2',
       '(5x3.5) x 2',
-      'PR (3.5x5) x 2'
+      'PR (3.5x5) x 2',
+      '10x15x2 Type1 (4x6"x2)'
     ]) {
-      assert.equal(isSplitPaperName(dbl), false, 'DNP double-sheet slot is NOT 2x6 split: ' + dbl);
+      assert.equal(isSplitPaperName(dbl), false, 'double-sheet slot is NOT 2x6 split: ' + dbl);
       assert.equal(isDoubleSheetPaperName(dbl), true, 'expected double-sheet: ' + dbl);
     }
     for (const no of [
@@ -60,6 +64,13 @@ async function run() {
       'PR (4x6)',
       '4 x 6 in',
       '4x6 (Borderless)',
+      '10x15 (4x6")',
+      '13x18 (5x7")',
+      '15x20 (6x8")',
+      '15x15 (6x6")',
+      '13x13 (5x5")',
+      '5x15x2 Type2 (2x6"x2)',
+      '5x15x2 Type 2',
       '4.5x8',
       '5x7',
       '6x8',
@@ -190,6 +201,90 @@ async function run() {
     assert.equal(dedicated.keep, true, 'must keep default DEVMODE so 2-inch cut checkbox stays intact');
   });
 
+  await check('Mitsubishi CP-D80DW full driver paper table (4.10x6.22 in bleed) auto-switches 10x15 <-> 5x15x2 Type1, rejects Type2 & white border', async () => {
+    // Exact paper table from official Mitsubishi CP-D80DW Windows & Mac Printer Driver Guides (CPD80V v1.12 / Mac v2.00):
+    // 10x15 & 5x15x2 Type1 are 1228x1864 dots @ 300 dpi = 4.10 x 6.22 in (104.1 x 158.0 mm, +5.6 mm vs 152.4 mm).
+    const cpd80Sizes = [
+      { key: '10x15 (4x6")', name: '10x15 (4x6")', w: 104.1, h: 158.0, borderless: false },
+      { key: '13x18 (5x7")', name: '13x18 (5x7")', w: 132.8, h: 180.2, borderless: false },
+      { key: '15x20 (6x8")', name: '15x20 (6x8")', w: 157.8, h: 205.1, borderless: false },
+      { key: '10x15x2 Type1 (4x6"x2)', name: '10x15x2 Type1 (4x6"x2)', w: 157.8, h: 231.1, borderless: false },
+      { key: '5x15x2 Type1 (2x6"x2)', name: '5x15x2 Type1 (2x6"x2)', w: 104.1, h: 158.0, borderless: false },
+      { key: '5x15x2 Type2 (2x6"x2)', name: '5x15x2 Type2 (2x6"x2)', w: 52.0, h: 157.0, borderless: false },
+      { key: '15x15 (6x6")', name: '15x15 (6x6")', w: 154.1, h: 157.8, borderless: false },
+      { key: '10x15 (4x6") white border', name: '10x15 (4x6") white border', w: 92.0, h: 141.9, borderless: false },
+      { key: '13x18 (5x7") white border', name: '13x18 (5x7") white border', w: 116.8, h: 168.1, borderless: false },
+      { key: '15x20 (6x8") white border', name: '15x20 (6x8") white border', w: 141.9, h: 193.0, borderless: false },
+      { key: '13x13 (5x5")', name: '13x13 (5x5")', w: 129.0, h: 132.8, borderless: false }
+    ];
+
+    PAPER_CACHE.set('MITSUBISHI CPD80D', { at: Date.now(), def: '10x15 (4x6")', sizes: cpd80Sizes });
+
+    const whole4x6 = await pickPaper('MITSUBISHI CPD80D', 101.6, 152.4, false);
+    assert.ok(whole4x6, 'must match 10x15 (4x6") despite +5.6 mm bleed');
+    assert.equal(whole4x6.key, '10x15 (4x6")');
+    assert.equal(whole4x6.keep, true);
+
+    const strip4x6 = await pickPaper('MITSUBISHI CPD80D', 101.6, 152.4, true);
+    assert.ok(strip4x6, 'must match 5x15x2 Type1 (2x6"x2) for auto-cut');
+    assert.equal(strip4x6.key, '5x15x2 Type1 (2x6"x2)');
+    assert.equal(strip4x6.keep, false, 'must switch paper away from uncut 10x15 default');
+
+    const stripNarrow = await pickPaper('MITSUBISHI CPD80D', 50.8, 152.4, true);
+    assert.ok(stripNarrow, 'narrow 2x6 twoUp must match Type1, never Type2');
+    assert.equal(stripNarrow.key, '5x15x2 Type1 (2x6"x2)');
+
+    const p5x7 = await pickPaper('MITSUBISHI CPD80D', 127.0, 177.8, false);
+    assert.equal(p5x7 && p5x7.key, '13x18 (5x7")');
+
+    const p6x8 = await pickPaper('MITSUBISHI CPD80D', 152.4, 203.2, false);
+    assert.equal(p6x8 && p6x8.key, '15x20 (6x8")');
+
+    const p5x5 = await pickPaper('MITSUBISHI CPD80D', 127.0, 127.0);
+    assert.equal(p5x5 && p5x5.key, '13x13 (5x5")');
+
+    const p6x6 = await pickPaper('MITSUBISHI CPD80D', 152.4, 152.4);
+    assert.equal(p6x6 && p6x6.key, '15x15 (6x6")');
+
+    // Queue accidentally left on 5x15x2 Type1 default: keeps Type1 for strips and switches back to 10x15 for whole 4x6 (with overrodeSplitDefault notice)
+    PAPER_CACHE.set('MITSUBISHI CPD80D CutDef', { at: Date.now(), def: '5x15x2 Type1 (2x6"x2)', sizes: cpd80Sizes });
+    const cutKeep = await pickPaper('MITSUBISHI CPD80D CutDef', 101.6, 152.4, true);
+    assert.equal(cutKeep.key, '5x15x2 Type1 (2x6"x2)');
+    assert.equal(cutKeep.keep, true);
+    assert.ok(!cutKeep.overrodeSplitDefault);
+    const wholeSwitch = await pickPaper('MITSUBISHI CPD80D CutDef', 101.6, 152.4, false);
+    assert.equal(wholeSwitch.key, '10x15 (4x6")');
+    assert.equal(wholeSwitch.keep, false);
+    assert.equal(wholeSwitch.overrodeSplitDefault, true, 'must flag overrodeSplitDefault so UI/logs warn custom 4x6 double-strip users');
+    assert.equal(wholeSwitch.splitDefaultName, '5x15x2 Type1 (2x6"x2)');
+
+    // Dedicated cut queue (e.g. "Mitsubishi CPD80D 2x6 cut"): preserves 5x15x2 Type1 default even for custom 4x6 (twoUp=false) templates
+    assert.equal(isDedicatedCutQueueName('Mitsubishi CPD80D 2x6 cut'), true);
+    assert.equal(isDedicatedCutQueueName('MITSUBISHI CPD80D Split'), true);
+    assert.equal(isDedicatedCutQueueName('MITSUBISHI CPD80D'), false);
+    assert.equal(isDedicatedCutQueueName('HiTi P750L'), false);
+    PAPER_CACHE.set('Mitsubishi CPD80D 2x6 cut', { at: Date.now(), def: '5x15x2 Type1 (2x6"x2)', sizes: cpd80Sizes });
+    const dedicatedCustom4x6 = await pickPaper('Mitsubishi CPD80D 2x6 cut', 101.6, 152.4, false);
+    assert.equal(dedicatedCustom4x6.key, '5x15x2 Type1 (2x6"x2)');
+    assert.equal(dedicatedCustom4x6.keep, true, 'dedicated 2x6 cut queue must preserve its split default even on custom 4x6 templates');
+    assert.ok(!dedicatedCustom4x6.overrodeSplitDefault);
+
+    // Metric-only Mitsubishi driver names (without "2x6" in label) and white-border default avoidance
+    PAPER_CACHE.set('D80DW', {
+      at: Date.now(),
+      def: '10x15 white border',
+      sizes: [
+        { key: '10x15 white border', name: '10x15 white border', w: 104.0, h: 157.8, borderless: false },
+        { key: '10x15', name: '10x15', w: 104.0, h: 157.8, borderless: false },
+        { key: '5x15x2 Type1', name: '5x15x2 Type1', w: 104.0, h: 157.8, borderless: false }
+      ]
+    });
+    const wholeNoBorder = await pickPaper('D80DW', 101.6, 152.4, false);
+    assert.equal(wholeNoBorder && wholeNoBorder.key, '10x15');
+    const metricStrip = await pickPaper('D80DW', 101.6, 152.4, true);
+    assert.equal(metricStrip && metricStrip.key, '5x15x2 Type1');
+  });
+
   await check('pickDyeSubCupsCutOption toggles DNP macOS PPD cutter options and ignores StpNoCutWaste', () => {
     const dnpPpdOpts = [
       { key: 'StpNoCutWaste', choices: [{ value: 'False', label: 'Off', selected: true }, { value: 'True', label: 'On', selected: false }] },
@@ -216,7 +311,9 @@ async function run() {
       'DNP DS620', 'DNP 4x6', 'DNP_4x6', 'DNP_2x6_Strips', 'DNP_DS620',
       'DP-DS620', 'DS620A', 'DS820A', 'DS-RX1HS', 'RX1HS', 'RX1 2x6',
       'DP-QW410', 'QW410', 'SL620',
-      'Citizen CX-02', 'Sinfonia CS2', 'Mitsubishi CP-D70DW', 'Canon SELPHY CP1500'
+      'Citizen CX-02', 'Sinfonia CS2',
+      'Mitsubishi CP-D70DW', 'MITSUBISHI CPD80D', 'CPD80D', 'D80DW', 'D80DW 2x6 cut', 'CP-K60DW-S', 'CP-M1E',
+      'Canon SELPHY CP1500'
     ]) {
       assert.equal(DYE_SUB.test(yes), true, yes);
     }
@@ -236,10 +333,15 @@ async function run() {
       assert.ok(src.includes('PixelOffsetMode]::HighQuality'), rel + ' missing PixelOffsetMode HighQuality');
       assert.ok(src.includes("isDyeSub ? ['-DyeSub'] : []"), rel + ' must pass -DyeSub for dye-sub printers');
       assert.ok(src.includes('dyeSubCupsCutOptions'), rel + ' missing macOS CUPS cut option helper');
+      assert.ok(src.includes('SPLIT_TYPE2_PAPER_NAME') && src.includes('pickDyeSubAtTol(7)'), rel + ' missing Mitsubishi CP-D80DW Type2 exclusion and 7 mm bleed tier');
+      assert.ok(src.includes("reqPaperName.toLowerCase() === 'driver'") && src.includes('keepDriver: true'), rel + ' missing Driver default paperName escape hatch');
+      assert.ok(src.includes('isDedicatedCutQueueName') && src.includes('overrodeSplitDefault'), rel + ' missing dedicated cut queue preservation & split-default override notice');
+      assert.ok(src.includes('$doc.PrinterSettings.DefaultPageSettings.PaperSize = $p') && src.includes('$ph = $doc.PrinterSettings.GetHdevmode($doc.DefaultPageSettings)'), rel + ' missing Windows DEVMODE paper sync');
     }
     const wpSrc = readFileSync(join(root, 'desktop/lib/winprint-worker.mjs'), 'utf8');
     assert.ok(wpSrc.includes('CUTTERCONTROL') && wpSrc.includes('CUT_2INCH') && wpSrc.includes('CUT_STANDARD'), 'winprint-worker.mjs missing DSRX1.gpd CUTTERCONTROL');
     assert.ok(wpSrc.includes('PrintMargin') && wpSrc.includes('MarginOff'), 'winprint-worker.mjs missing DSRX1.gpd PrintMargin');
+    assert.ok(wpSrc.includes('$doc.PrinterSettings.DefaultPageSettings.PaperSize = $p') && wpSrc.includes('$ph = $doc.PrinterSettings.GetHdevmode($doc.DefaultPageSettings)'), 'winprint-worker.mjs missing Windows DEVMODE paper sync');
   });
 
   await check('Built protected/booth.html includes LumaBooth-style 2x6 Split Strips Printer card, per-slot driverPaperKey, dye-sub 2x6 guard, and Print Station strip routing', () => {
@@ -256,7 +358,9 @@ async function run() {
       'c._pbAutoTwoUp4x6 = true',
       'const half = Math.round(c.width / 2);',
       'twoUp: isTwoUp',
-      "const routeKey = autoTwoUp4x6 ? 'strip:4x6'"
+      "const routeKey = autoTwoUp4x6 ? 'strip:4x6'",
+      "Driver default (keep Windows / Mac printer settings)",
+      'overrodeSplitDefault'
     ]) {
       assert.ok(html.includes(needle), 'Missing expected booth.html feature: ' + needle);
     }

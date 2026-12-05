@@ -209,7 +209,7 @@ try {
   assert(builtBooth.includes("if (isPhotoman) q.set('photoman', '1');"), 'booth.html sends photoman=1 to /local/drive');
   assert(builtBooth.includes('if (LOCALSHARE && isPhotoman) payload.photoman = true;'), 'booth.html only adds photoman flag on local tablet saves, keeping Google Drive payload unchanged');
   assert(builtBooth.includes("if (isPhotoman) base = await base.getDirectoryHandle('Photoman', { create: true });"), 'Chrome backup folder nests Photoman under Photoman/<Event>');
-  assert(builtBooth.includes('if (DESKTOP_ONLINE && (plainResult || isPhotoman))'), 'Desktop Online mode saves framed Photoman prints locally too');
+  assert(builtBooth.includes('saveDesktopLocalCopy(blob, filename, dest)).catch(function () { }); } catch (e) { }') && !builtBooth.includes('if (DESKTOP_ONLINE && (plainResult || isPhotoman))'), 'Desktop Online mode saves every finished print locally (framed Photoman prints too), not awaited');
   assert(!builtBooth.includes('/_solo\\./i'), 'fileCategory in booth.html must not misfile _solo.jpg prints into Solo Shots');
 
   const mainMjs = readFileSync(join(ROOT, 'desktop', 'main.mjs'), 'utf8');

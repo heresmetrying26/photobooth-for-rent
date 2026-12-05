@@ -89,6 +89,8 @@ const r1 = post({ ticket: T, resolveOnly: true });
 assert.ok(r1.ok && r1.nextSessionNumber === 1, 'empty event starts at 1: ' + JSON.stringify(r1));
 const event = [...nodes.values()].find((n) => n.name === 'Smith Wedding');
 assert.ok(event && event.parent === driveRoot, 'event folder made under the root');
+assert.deepEqual(event.children.filter((c) => c.kind === 'folder').map((c) => c.name), ['Prints'], 'setting the event up makes only the Prints folder (the one the guest QR waits for)');
+const warmPrints = event.children.find((c) => c.name === 'Prints');
 
 const files = [
   ['1_strip.jpg', 'image/jpeg'], ['1_strip_solo_1.jpg', 'image/jpeg'], ['1_strip_solo_2.jpg', 'image/jpeg'], ['1_strip_master.png', 'image/png'],
@@ -101,6 +103,7 @@ assert.deepEqual(treeOf(event), [
 ]);
 assert.equal(event.children.filter((c) => c.kind === 'file').length, 0, 'nothing left flat in the event folder');
 assert.equal(event.children.filter((c) => c.kind === 'folder').length, 5, 'one folder per type, none duplicated');
+assert.equal(event.children.find((c) => c.name === 'Prints'), warmPrints, 'the first print reuses the Prints folder made at set-up');
 const everyShared = [...nodes.values()].filter((n) => n.kind === 'file').every((n) => n.access === 'ANYONE_WITH_LINK');
 assert.ok(everyShared, 'files stay shared with the link');
 console.log('  OK uploads filed into Prints / Solo Shots / GIFs / 360 Videos / Masters');
@@ -144,6 +147,48 @@ console.log('  OK folders reused, Bonus sorted separately, trashed folder replac
   assert.equal(solo.children.filter((c) => c.name === '20_strip_solo_1.jpg').length, 2, 'a different file with the same name is still kept');
 }
 console.log('  OK a retried upload is not saved twice');
+
+// ---------------- 3c. set-up warm-up: Prints only, per ticket, switch-aware, never breaks the set-up ----------------
+{
+  const foldersOf = (n) => n.children.filter((c) => c.kind === 'folder').map((c) => c.name).sort();
+  const eventOf = (name) => [...nodes.values()].find((n) => n.name === name && n.parent === driveRoot);
+
+  // a Bonus ticket warms the Prints folder inside Bonus, not at event level
+  const TW = ticket({ f: 'Warm Event' }), TWB = ticket({ f: 'Warm Event', s: 'Bonus' });
+  assert.ok(post({ ticket: TW, resolveOnly: true }).ok);
+  const warm = eventOf('Warm Event');
+  assert.deepEqual(foldersOf(warm), ['Prints'], 'event set-up: Prints only');
+  assert.ok(post({ ticket: TWB, resolveOnly: true }).ok);
+  const warmBonus = warm.children.find((c) => c.name === 'Bonus');
+  assert.deepEqual(foldersOf(warmBonus), ['Prints'], 'Bonus set-up: Prints inside Bonus');
+  assert.deepEqual(foldersOf(warm), ['Bonus', 'Prints'], 'no extra type folders at event level from the Bonus set-up');
+
+  // setting up again (second device, reload) does not make a second Prints folder
+  post({ ticket: TW, resolveOnly: true }); post({ ticket: TW, resolveOnly: true });
+  assert.equal(warm.children.filter((c) => c.name === 'Prints').length, 1, 'set-up twice = one Prints folder');
+
+  // the warm-up must not change what set-up answers (number, name, link)
+  const rw = post({ ticket: TW, resolveOnly: true });
+  assert.ok(rw.ok && rw.nextSessionNumber === 1 && rw.folderName === 'Warm Event' && rw.folderUrl.includes(warm.id), 'set-up answer unchanged');
+
+  // switch off = flat events stay flat: set-up makes no folder at all
+  sandbox.SORT_INTO_SUBFOLDERS = false;
+  assert.ok(post({ ticket: ticket({ f: 'Flat Event' }), resolveOnly: true }).ok);
+  assert.deepEqual(foldersOf(eventOf('Flat Event')), [], 'switch off: set-up makes no sub-folder');
+  sandbox.SORT_INTO_SUBFOLDERS = true;
+
+  // a failing warm-up never stops the set-up; the first print then makes the folder as before
+  const realCategoryFolder = sandbox.categoryFolder_;
+  sandbox.categoryFolder_ = () => { throw new Error('Drive is having a moment'); };
+  const rf = post({ ticket: ticket({ f: 'Fragile Event' }), resolveOnly: true });
+  assert.ok(rf.ok && rf.nextSessionNumber === 1, 'set-up still answers when the warm-up fails: ' + JSON.stringify(rf));
+  sandbox.categoryFolder_ = realCategoryFolder;
+  const fragile = eventOf('Fragile Event');
+  assert.deepEqual(foldersOf(fragile), [], 'nothing made when the warm-up failed');
+  assert.ok(upload(ticket({ f: 'Fragile Event' }), '1_strip.jpg').ok);
+  assert.deepEqual(treeOf(fragile), ['Prints/1_strip.jpg'], 'the first print makes the folder itself');
+}
+console.log('  OK set-up makes the Prints folder ahead of the first guest (and never breaks set-up)');
 
 // ---------------- 4. cleanup still sees photos inside sub-folders ----------------
 const DAY = 86400000;

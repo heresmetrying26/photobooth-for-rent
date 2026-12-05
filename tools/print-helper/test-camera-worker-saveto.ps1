@@ -17,6 +17,8 @@ namespace PbTest
     {
         public List<string> Sets = new List<string>();
         public uint Refuse;          // answer to a "Save to" write (0 = accept it)
+        public uint RefuseVal;       // refuse only a "Save to" write of this value (0 = none), e.g. 6 = computer + card
+        public int CapacityFails;    // how many PCHDDCapacity (0x911A) calls to refuse before accepting them
         public bool Silent;          // accept it but never announce the change
         public List<byte> Events = new List<byte>();
         static void U(List<byte> l, uint v) { l.Add((byte)v); l.Add((byte)(v >> 8)); l.Add((byte)(v >> 16)); l.Add((byte)(v >> 24)); }
@@ -26,7 +28,11 @@ namespace PbTest
             U(Events, (uint)(20 + vals.Length * es)); U(Events, 0xC18A); U(Events, prop); U(Events, es == 4 ? 6U : es == 2 ? 4U : 2U); U(Events, (uint)vals.Length);
             foreach (uint v in vals) { for (int k = 0; k < es; k++) Events.Add((byte)(v >> (8 * k))); }
         }
-        public override uint Op(ushort code, params uint[] ps) { return OK; }
+        public override uint Op(ushort code, params uint[] ps)
+        {
+            if (code == 0x911A && CapacityFails > 0) { CapacityFails--; return 0x2002; }
+            return OK;
+        }
         public override uint OpRead(ushort code, out byte[] data, params uint[] ps)
         {
             data = new byte[0];
@@ -39,6 +45,7 @@ namespace PbTest
             uint prop = BitConverter.ToUInt32(data, 4), val = BitConverter.ToUInt32(data, 8);
             Sets.Add(prop.ToString("X4") + "=" + val);
             if (prop == 0xD11C && Refuse != 0) return Refuse;
+            if (prop == 0xD11C && RefuseVal != 0 && val == RefuseVal) return 0x2002;
             if (!Silent) Changed(prop, val);
             return OK;
         }
@@ -116,6 +123,68 @@ $e = New-Eos 2 ([uint32[]]@(2, 4)) 4
 Check 'save-to: giving up puts it back and remembers' ((Get-Flag 'canonHostGaveUp') -and -not (Get-Flag 'canonToHost') -and ($e.Sets -join ' ') -eq 'D11C=4 D11C=2') ($e.Sets -join ' ')
 [void]$toHost.Invoke($null, $null)
 Check 'save-to: after giving up it is not tried again' (-not (Get-Flag 'canonToHost') -and $e.Sets.Count -eq 2) ($e.Sets -join ' ')
+
+# --- SD card backup on Auto: the computer AND the card at once where the camera offers it, otherwise the computer alone, never card first ---
+$saveAuto = $W.GetMethod('CanonSaveAuto', $flags)
+$dropBoth = $W.GetMethod('CanonAutoDropBoth', $flags)
+function New-AutoEos([object]$cur, [uint32[]]$offers) {
+    $e = New-Eos $cur $offers 4
+    foreach ($n in 'canonSaveBoth', 'canonAutoDropped', 'saveToCard') { $W.GetField($n, $flags).SetValue($null, $false) }
+    $W.GetField('setupNote', $flags).SetValue($null, '')
+    $W.GetField('cardAuto', $flags).SetValue($null, $true)
+    return $e
+}
+$e = New-AutoEos 2 ([uint32[]]@(2, 4, 6))
+[void]$saveAuto.Invoke($null, $null)
+Check 'auto: a camera that offers computer + card is set to both' ((Get-Flag 'canonSaveBoth') -and (Get-Flag 'canonToHost') -and ($e.Sets -join ' ') -eq 'D11C=6') ($e.Sets -join ' ')
+Check 'auto: ... and the set-up note says the card copy is kept' ([string](Get-Flag 'setupNote') -match 'SD card') ([string](Get-Flag 'setupNote'))
+[void]$toCard.Invoke($null, @($false))
+Check 'auto: letting go puts it back on the card (2), not 6' (($e.Sets -join ' ') -eq 'D11C=6 D11C=2' -and -not (Get-Flag 'canonSaveBoth')) ($e.Sets -join ' ')
+
+$e = New-AutoEos 2 ([uint32[]]@(2, 4))
+[void]$saveAuto.Invoke($null, $null)
+Check 'auto: no combined mode offered: the computer alone, never the card first' ((Get-Flag 'canonToHost') -and -not (Get-Flag 'canonSaveBoth') -and ($e.Sets -join ' ') -eq 'D11C=4') ($e.Sets -join ' ')
+
+$e = New-AutoEos 2 ([uint32[]]@(1, 2))
+[void]$saveAuto.Invoke($null, $null)
+Check 'auto: a card-only camera is left alone' (-not (Get-Flag 'canonToHost') -and $e.Sets.Count -eq 0) ($e.Sets -join ' ')
+
+$e = New-AutoEos 2 ([uint32[]]@(2, 4, 6)); $e.RefuseVal = 6
+[void]$saveAuto.Invoke($null, $null)
+Check 'auto: the camera refuses computer + card: falls back to the computer alone' ((Get-Flag 'canonToHost') -and -not (Get-Flag 'canonSaveBoth') -and -not (Get-Flag 'canonHostGaveUp') -and ($e.Sets -join ' ') -eq 'D11C=6 D11C=4') ($e.Sets -join ' ')
+
+$e = New-AutoEos 2 ([uint32[]]@(2, 4, 6)); $e.CapacityFails = 1
+[void]$saveAuto.Invoke($null, $null)
+Check 'auto: the combined attempt gave up (no capacity): the computer alone is still tried once' ((Get-Flag 'canonToHost') -and -not (Get-Flag 'canonSaveBoth') -and -not (Get-Flag 'canonHostGaveUp') -and ($e.Sets -join ' ') -eq 'D11C=6 D11C=2 D11C=4') ($e.Sets -join ' ')
+
+$e = New-AutoEos 2 ([uint32[]]@(2, 4, 6)); $e.CapacityFails = 5
+[void]$saveAuto.Invoke($null, $null)
+Check 'auto: nothing works: back on the card and remembered, no crash' (-not (Get-Flag 'canonToHost') -and (Get-Flag 'canonHostGaveUp') -and $vals[[uint16]0xD11C] -eq 2) (($e.Sets -join ' ') + ' now ' + $vals[[uint16]0xD11C])
+
+$e = New-AutoEos 6 ([uint32[]]@(2, 4, 6))
+[void]$saveAuto.Invoke($null, $null)
+Check 'auto: left on computer + card by a crashed session: kept, nothing written' ((Get-Flag 'canonSaveBoth') -and $e.Sets.Count -eq 0) ($e.Sets -join ' ')
+
+$e = New-AutoEos 2 ([uint32[]]@(2, 4, 6))
+$W.GetField('canonHostGaveUp', $flags).SetValue($null, $true)
+[void]$saveAuto.Invoke($null, $null)
+Check 'auto: after an earlier give-up the camera is not fought over: no writes' (-not (Get-Flag 'canonToHost') -and $e.Sets.Count -eq 0 -and (Get-Flag 'canonHostGaveUp')) ($e.Sets -join ' ')
+
+$e = New-AutoEos 2 ([uint32[]]@(2, 4, 6))
+[void]$saveAuto.Invoke($null, $null)
+$r1 = $dropBoth.Invoke($null, $null)
+Check 'auto: no photo reached the computer in the combined mode: the computer alone is tried' ($r1 -and (Get-Flag 'canonToHost') -and -not (Get-Flag 'canonSaveBoth') -and (Get-Flag 'canonAutoDropped') -and ($e.Sets -join ' ') -eq 'D11C=6 D11C=2 D11C=4') ($e.Sets -join ' ')
+$r2 = $dropBoth.Invoke($null, $null)
+Check 'auto: ... only once per session' (-not $r2 -and $e.Sets.Count -eq 3) ($e.Sets -join ' ')
+[void]$toCard.Invoke($null, @($false))
+Check 'auto: ... and letting go still returns it to the card (2)' (($e.Sets -join ' ') -eq 'D11C=6 D11C=2 D11C=4 D11C=2') ($e.Sets -join ' ')
+
+$e = New-AutoEos 2 ([uint32[]]@(2, 4, 6))
+[void]$saveAuto.Invoke($null, $null)
+$W.GetField('cardAuto', $flags).SetValue($null, $false)                                              # the switch is On, not Auto
+Check 'on (not auto): the combined mode is never swapped for the computer alone' (-not $dropBoth.Invoke($null, $null) -and (Get-Flag 'canonSaveBoth') -and $e.Sets.Count -eq 1) ($e.Sets -join ' ')
+foreach ($n in 'cardAuto', 'canonSaveBoth', 'canonAutoDropped', 'canonToHost', 'canonHostGaveUp') { $W.GetField($n, $flags).SetValue($null, $false) }
+$W.GetField('setupNote', $flags).SetValue($null, '')
 
 # --- the three Canon statuses the booth's Canon guide reads from the camera list (ListJson) ---
 $listJson = $W.GetMethod('ListJson', $flags)

@@ -38,8 +38,8 @@ class FakePipe {
   async close() { this.closed = true; }
 }
 
-// 1a. Nikon D7500 with SD card + RAW+JPEG (0x5004 = 4) + saveToCard
-{
+// 1a. Nikon D7500 with SD card + RAW+JPEG (0x5004 = 4) + saveToCard (and on Auto: the Nikon has no combined mode, so it stays on the computer alone)
+for (const arg of ['saveToCard', 'cardAuto']) {
   class FakeCardNikon extends FakePipe {
     constructor() {
       super();
@@ -89,14 +89,18 @@ class FakePipe {
   }
   const nk = new FakeCardNikon();
   setBackend({ list: () => [{ vendor: 0x04B0, product: 0x0442, name: 'Nikon D7500' }], open: async () => new PtpSession(nk), free: async () => {} });
-  const o = await camCall('open', 'saveToCard');
+  const o = await camCall('open', arg);
   assert.equal(o.status, 'OK');
-  assert.equal(nk.cur.get(0xD10B), '0', 'Nikon saveToCard sets RecordingMedia 0xD10B -> 0 (SD card)');
-  assert.equal(nk.cur.get(0x5004), '4', 'Nikon saveToCard preserves RAW+JPEG quality (4)');
-  const c = await camCall('capture', '');
-  assert.equal(c.status, 'OK');
-  assert(c.body[0] === 0xFF && c.body[1] === 0xD8, 'Nikon capture downloads companion JPEG (0x2002) while leaving NEF (0x2001) on card');
-  assert(nk.opsSeen.includes('0x9207:0'), 'Nikon saveToCard shoots via InitiateCaptureRecInMedia (0x9207, ..., 0)');
+  if (arg === 'saveToCard') {
+    assert.equal(nk.cur.get(0xD10B), '0', 'Nikon saveToCard sets RecordingMedia 0xD10B -> 0 (SD card)');
+    assert.equal(nk.cur.get(0x5004), '4', 'Nikon saveToCard preserves RAW+JPEG quality (4)');
+    const c = await camCall('capture', '');
+    assert.equal(c.status, 'OK');
+    assert(c.body[0] === 0xFF && c.body[1] === 0xD8, 'Nikon capture downloads companion JPEG (0x2002) while leaving NEF (0x2001) on card');
+    assert(nk.opsSeen.includes('0x9207:0'), 'Nikon saveToCard shoots via InitiateCaptureRecInMedia (0x9207, ..., 0)');
+  } else {
+    assert.equal(nk.cur.get(0xD10B), '1', 'Nikon on Auto stays on the computer alone (RecordingMedia 0xD10B stays 1 = SDRAM): no card-first wait');
+  }
   await camReset();
 }
 
@@ -214,8 +218,8 @@ class FakePipe {
   await camReset();
 }
 
-// 2. Sony with PC Only (0x01) + saveToCard -> switches 0xD222 to PC + Camera (0x11) and skips queued RAW on capture
-{
+// 2. Sony with PC Only (0x01) + saveToCard -> switches 0xD222 to PC + Camera (0x11) and skips queued RAW on capture (Auto does the same)
+for (const arg of ['saveToCard', 'cardAuto']) {
   class FakeCardSony extends FakePipe {
     constructor() { super(); this.writes = [0x9205, 0x9207]; this.dest = 0x01; this.stillMode = 1; this.items = []; }
     v3Enum(code, val, all, avail) {
@@ -263,9 +267,9 @@ class FakePipe {
   }
   const sy = new FakeCardSony();
   setBackend({ list: () => [{ vendor: 0x054C, product: 0x0C9F, name: 'Sony A7 III' }], open: async () => new PtpSession(sy), free: async () => {} });
-  const o = await camCall('open', 'saveToCard');
+  const o = await camCall('open', arg);
   assert.equal(o.status, 'OK');
-  assert.equal(sy.dest, 0x11, 'Sony saveToCard switches 0xD222 -> 0x11 (PC + Camera)');
+  assert.equal(sy.dest, 0x11, 'Sony ' + arg + ' switches 0xD222 -> 0x11 (PC + Camera)');
   const c = await camCall('capture', '');
   assert.equal(c.status, 'OK');
   assert(c.body[0] === 0xFF && c.body[1] === 0xD8, 'Sony PC + Camera skips queued RAW and downloads JPEG cleanly');
@@ -273,7 +277,8 @@ class FakePipe {
 }
 
 // 3a. Canon with Host (4) + saveToCard -> restores SD card (2) and captures RAW+JPEG cleanly from card
-{
+//     (on Auto the Mac has no combined mode: a Canon already on the computer stays there, no card-first)
+for (const [arg, wantSaveTo] of [['saveToCard', 2], ['cardAuto', 4]]) {
   class FakeCardCanon extends FakePipe {
     constructor() { super(); this.writes = [0x9110]; this.saveTo = 4; this.events = []; }
     evProp(prop, val) { const b = Buffer.alloc(16); b.writeUInt32LE(16, 0); b.writeUInt32LE(0xC189, 4); b.writeUInt32LE(prop, 8); b.writeUInt32LE(val >>> 0, 12); return b; }
@@ -288,6 +293,7 @@ class FakePipe {
       switch (code) {
         case 0x1001: this.dataOut(tid, code, deviceInfo(0x0B, [0x1001, 0x1002, 0x1003, 0x1008, 0x1009, 0x101B, 0x9110, 0x9114, 0x9115, 0x9116, 0x9117, 0x9118, 0x911A, 0x9128, 0x9129, 0x9151, 0x9152, 0x9153], [], 'Canon Inc.', 'Canon EOS R50')); return this.respond(tid, 0x2001);
         case 0x9114: case 0x9151: case 0x9152: return this.respond(tid, 0x2001);
+        case 0x911A: return this.respond(tid, 0x2001);   // "send to the computer" capacity message: only asked on the computer-alone path (Auto), never when saveToCard keeps the card
         case 0x9115:
           if (ps[0] === 1) this.events.push(this.evProp(0xD11C, this.saveTo));
           return this.respond(tid, 0x2001);
@@ -309,15 +315,17 @@ class FakePipe {
   }
   const cn = new FakeCardCanon();
   setBackend({ list: () => [{ vendor: 0x04A9, product: 0x3300, name: 'Canon EOS R50' }], open: async () => new PtpSession(cn), free: async () => {} });
-  const o = await camCall('open', 'saveToCard');
+  const o = await camCall('open', arg);
   assert.equal(o.status, 'OK');
-  assert.equal(JSON.parse(o.body.toString('utf8')).toCard, false, 'Canon open with saveToCard sets toCard=false (no false warning toast)');
+  assert.equal(JSON.parse(o.body.toString('utf8')).toCard, false, 'Canon open with ' + arg + ' sets toCard=false (no false warning toast)');
   const l = await camCall('list', '');
-  assert.equal(JSON.parse(l.body.toString('utf8')).toCard, false, 'Canon list with saveToCard sets toCard=false');
-  assert.equal(cn.saveTo, 2, 'Canon saveToCard restores 0xD11C=4 -> 2 (SD card)');
-  const c = await camCall('capture', '');
-  assert.equal(c.status, 'OK');
-  assert(c.body[0] === 0xFF && c.body[1] === 0xD8, 'Canon capture downloads JPEG while preserving CR3 on SD card');
+  assert.equal(JSON.parse(l.body.toString('utf8')).toCard, false, 'Canon list with ' + arg + ' sets toCard=false');
+  assert.equal(cn.saveTo, wantSaveTo, arg === 'saveToCard' ? 'Canon saveToCard restores 0xD11C=4 -> 2 (SD card)' : 'Canon on Auto (Mac) stays on the computer (0xD11C stays 4): never card first');
+  if (arg === 'saveToCard') {
+    const c = await camCall('capture', '');
+    assert.equal(c.status, 'OK');
+    assert(c.body[0] === 0xFF && c.body[1] === 0xD8, 'Canon capture downloads JPEG while preserving CR3 on SD card');
+  }
   await camReset();
 }
 
@@ -374,6 +382,13 @@ assert(swiftVc.includes('Save Backup + RAW on Camera SD Card') && swiftVc.includ
 
 const ps1 = readFileSync('tools/print-helper/camera-worker.ps1', 'utf8');
 assert(ps1.includes('saveToCard = arg.IndexOf("saveToCard") >= 0;') && ps1.includes('HasStorageCard()') && ps1.includes('checkedFmt'), 'Windows camera-worker.ps1 supports saveToCard, HasStorageCard, and cached 0x1008');
+assert(ps1.includes('cardAuto = !saveToCard && arg.IndexOf("cardAuto") >= 0;') && ps1.includes('CanonSaveAuto()') && ps1.includes('CanonAutoDropBoth()'), 'Windows camera-worker.ps1 supports the Auto SD card backup (cardAuto, CanonSaveAuto, CanonAutoDropBoth)');
+// The Auto switch reaches the camera program from both helpers as "cardAuto" (and "saveToCard=1" still means On); tablets ignore "auto".
+const helperMjs = readFileSync('desktop/lib/helper.mjs', 'utf8'), helperJs = readFileSync('tools/print-helper/print-helper.js', 'utf8');
+for (const [name, src] of [['desktop helper', helperMjs], ['Print Helper', helperJs]]) {
+  assert(src.includes("saveCardQ === '1' ? 'saveToCard' : saveCardQ === 'auto' ? 'cardAuto' : ''"), name + ' maps saveToCard=1 -> saveToCard and saveToCard=auto -> cardAuto');
+}
+assert(ktHelper.includes('query.contains("saveToCard=1")') && swiftHelper.includes('query.contains("saveToCard=1")'), 'Android / iPad read only saveToCard=1, so saveToCard=auto leaves them on tablet-only saving as before');
 assert(ps1.includes('if (handles.Count == 0) throw new CamException') && ps1.includes('!saveToCard ? "true" : "false"'), 'Windows camera-worker.ps1 guards empty handles and suppresses false toCard warning');
 
 console.log('ALL SD CARD + RAW SAVING & D5300 TESTS PASSED!');

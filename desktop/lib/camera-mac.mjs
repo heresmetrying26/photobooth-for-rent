@@ -42,7 +42,7 @@ const log = (m) => {
 const s = {
   ptp: null, entry: null, name: '', model: '', maker: '', vendorExt: 0, brand: 'canon', drv: null, battery: -1,   // drv: the Nikon / Sony driver (Canon is handled in this file)
   ops: [], props: [], live: false, gotFrame: false, setupNote: '', diag: '',
-  eosVals: new Map(), eosAvail: new Map(), newFiles: [], pollAt: 0, keepAt: 0, liveAt: 0, liveOffAt: 0, lastShutterMs: 0, recoverNext: false, saveToCard: false,
+  eosVals: new Map(), eosAvail: new Map(), newFiles: [], pollAt: 0, keepAt: 0, liveAt: 0, liveOffAt: 0, lastShutterMs: 0, recoverNext: false, saveToCard: false, cardAuto: false,
   toHost: false, hostGaveUp: false, hostWorked: false, destOrig: SAVETO_CARD, lastPollEvents: 0,
   aspectChanged: false, aspectCrop: false, aspectOrig: 0, expSimChanged: false, expSimOrig: 0, movieRec: false, movieRestoredHost: false
 };
@@ -674,14 +674,18 @@ async function alive() {
   await s.ptp.opRead(0x1001);
 }
 
-async function open(recover, saveToCard = false) {
-  if (s.ptp && (s.saveToCard !== !!saveToCard || recover)) { try { await closeCamera(); } catch { /* ignore */ } }
+// cardAuto = the booth's SD card backup on Auto. On the Mac only Sony has a way to keep the card copy without making each photo wait
+// (PC + Camera), so only Sony gets it; Canon and Nikon stay on the computer alone, exactly as with the switch off.
+async function open(recover, saveToCard = false, cardAuto = false) {
+  const wantAuto = !!cardAuto && !saveToCard;
+  if (s.ptp && (s.saveToCard !== !!saveToCard || !!s.cardAuto !== wantAuto || recover)) { try { await closeCamera(); } catch { /* ignore */ } }
   if (s.ptp) { try { await alive(); return infoJson(); } catch { /* reconnect below */ } await closeCamera(); }
   const cams = backend.list().filter((e) => BRANDS.has(e.vendor));
   if (!cams.length) throw new CamError('NOCAMERA No Canon, Nikon or Sony camera found on USB. Plug the camera into this ' + (process.platform === 'win32' ? 'PC' : 'Mac') + ' with a data USB cable (not charge-only) and switch it on. Canon: Photo Import / Remote Control. Nikon: PTP or MTP. Sony: PC Remote.');
   await backend.free();
   s.recoverNext = !!recover;
   s.saveToCard = !!saveToCard;
+  s.cardAuto = wantAuto;
   let lastErr = null;
   for (const entry of cams) {
     let p = null;
@@ -699,7 +703,7 @@ async function open(recover, saveToCard = false) {
         s.name = entry.vendor === SONY ? sonyName(s.model) : 'Nikon ' + s.model.replace(/nikon/gi, '').trim();
         log('Opened ' + s.name);
         s.setupNote = '';
-        const ctx = { ptp: p, ops: s.ops, props: s.props, name: s.name, model: s.model, product: entry.product, saveToCard: s.saveToCard, log, note: (t) => { s.setupNote += t; }, diag: () => s.diag, addDiag: (t) => { s.diag += '; ' + t; } };
+        const ctx = { ptp: p, ops: s.ops, props: s.props, name: s.name, model: s.model, product: entry.product, saveToCard: s.saveToCard || (s.cardAuto && entry.vendor === SONY), log, note: (t) => { s.setupNote += t; }, diag: () => s.diag, addDiag: (t) => { s.diag += '; ' + t; } };
         s.drv = entry.vendor === SONY ? createSony(ctx) : createNikon(ctx);
         await s.drv.prepare();
         s.battery = await s.drv.battery();
@@ -754,7 +758,7 @@ export async function call(cmd, arg) {
     if (cmd === 'diag') return reply('OK', 'J', diagJson());
     if (cmd === 'open') {
       const args = String(arg || '').split(' ');
-      return reply('OK', 'J', await open(args.includes('recover'), args.includes('saveToCard')));
+      return reply('OK', 'J', await open(args.includes('recover'), args.includes('saveToCard'), args.includes('cardAuto')));
     }
     if (!s.ptp) throw new GoneError('NOCAMERA The camera isn’t connected.');
     if (cmd === 'info') return reply('OK', 'J', infoJson());

@@ -1456,6 +1456,9 @@ namespace Pb4uCam
         // The booth's "Classic Nikon behaviour" switch (sent with open / af / capture): the Nikon keeps its old JPEG and autofocus behaviour.
         static bool classicNikon;
         static bool saveToCard;
+        // The booth's SD card backup switch on Auto (sent with open as "cardAuto"): keep a card copy too, but only where the camera can do
+        // that without making the photo wait for the card (Canon "computer + card" mode, Sony "PC + Camera"). Otherwise laptop only.
+        static bool cardAuto;
         // Nikon live view autofocus: start it and wait until the camera says it is ready again (not a fixed 1.2 s: a D5300 in
         // dim light needs longer), but never more than ~2 s in all (the booth fires the shutter earlier by the camera's whole
         // delay, and that has a limit). One more try if it reported no focus and there is time. true = focused (or not reported).
@@ -1727,6 +1730,7 @@ namespace Pb4uCam
         static Dictionary<ushort, List<uint>> eosAvail = new Dictionary<ushort, List<uint>>();   // the values the camera says a setting can take
         static bool canonToHost;          // the camera is set to send photos to the computer (put back on the card when we let go of it)
         static bool canonSaveBoth;        // the camera is saving a backup to its card as well as sending the JPEG to the computer
+        static bool canonAutoDropped;     // Auto only: the combined mode gave the computer no photo, so it was swapped for computer-only (once per session)
         static bool canonHostGaveUp;      // it didn't work with this camera: photos stay on the card until reconnect
         static bool canonHostWorked;      // a photo has come through that way
         static uint canonDestOrig = SAVETO_CARD;
@@ -2056,6 +2060,54 @@ namespace Pb4uCam
             catch { }
         }
 
+        // The booth's SD card backup on Auto: the computer AND the card at once where this camera offers it; otherwise the computer
+        // alone. Never the card first: that is the slow path (the photo waits while the camera writes the whole file to the card).
+        // Cameras that always stay on the card (CanonKeepCardAndLcd) are left exactly as they were.
+        static void CanonSaveAuto()
+        {
+            bool hadGivenUp = canonHostGaveUp;
+            bool both = false;
+            try { both = CanonToBoth(); }
+            catch (GoneException) { throw; }
+            catch (Exception e) { Log("Save to both: " + e.Message); }
+            if (both) { setupNote += "Photos go to the laptop and a copy is kept on the camera's SD card. "; return; }
+            // A give-up that the combined attempt itself set (no capacity / 0 shots) says nothing about the computer alone: try that once.
+            if (!hadGivenUp && canonHostGaveUp) canonHostGaveUp = false;
+            // A camera left on "computer + card" (a crashed session, or a refused step) goes back to the card first, so the value that is
+            // put back when we let go of it is the card's, not 6.
+            uint now;
+            if (eosVals.TryGetValue(EOS_SAVETO, out now) && now == SAVETO_BOTH)
+            {
+                try { SetEos(EOS_SAVETO, CanonCardValue()); CanonPoll(); }
+                catch (GoneException) { throw; }
+                catch { }
+            }
+            try { CanonToHost(); }
+            catch (GoneException) { throw; }
+            catch (Exception e) { Log("Save to the computer not set: " + e.Message); }
+            if (canonToHost) setupNote += "Photos go to the laptop only: this camera can't keep the card copy as well without making each photo wait. ";
+        }
+
+        // Auto only. The combined mode was set but the camera gave the computer no photo (none at all, or only the card copy).
+        // Before going back to the card (slow), try the computer alone. Once per session. True = the camera now sends photos to the computer.
+        static bool CanonAutoDropBoth()
+        {
+            if (!cardAuto || saveToCard || !canonSaveBoth || canonAutoDropped) return false;
+            canonAutoDropped = true;
+            Log("Save to both: the camera gave the computer no photo; trying the computer alone");
+            try
+            {
+                canonToHost = false; canonSaveBoth = false;
+                uint r = SetEos(EOS_SAVETO, CanonCardValue()); CanonPoll();
+                Log("Save to: back to the card, before trying the computer alone: " + H(r));
+                canonHostGaveUp = false;
+                CanonToHost();
+            }
+            catch (GoneException) { throw; }
+            catch (Exception e) { Log("Save to the computer alone failed: " + e.Message); }
+            return canonToHost;
+        }
+
         static void CanonToCard(bool giveUp)
         {
             if (giveUp) canonHostGaveUp = true;
@@ -2070,7 +2122,7 @@ namespace Pb4uCam
         {
             setupNote = "";
             eosVals.Clear(); eosAvail.Clear(); canonNew.Clear(); gotFrame = false;
-            canonToHost = false; canonSaveBoth = false; canonLags.Clear(); canonLiveBackPending = false; canonFocusInShot = false;
+            canonToHost = false; canonSaveBoth = false; canonAutoDropped = false; canonLags.Clear(); canonLiveBackPending = false; canonFocusInShot = false;
             canonAspectChanged = false; canonAspectCrop = false; canonAspectOrig = 0;
             canonExpSimChanged = false; canonExpSimOrig = 0;
             CanonIsoReset();
@@ -2117,6 +2169,10 @@ namespace Pb4uCam
                 }
                 catch (GoneException) { throw; }
                 catch (Exception e) { Log("Canon keep card not set: " + e.Message); }
+            }
+            else if (cardAuto)
+            {
+                CanonSaveAuto();
             }
             else
             {
@@ -2803,7 +2859,11 @@ namespace Pb4uCam
                 // Never leave the shutter button held down: the next live view / photo would be refused.
                 try { if (isDslr) { ptp.Op(0x9129, 2); ptp.Op(0x9129, 1); } else ptp.Op(0x9129, 3); } catch (GoneException) { throw; } catch { }
                 // Sending photos to the computer has never delivered one on this camera: it may be the cause, so go back to the card.
-                if (canonToHost && !canonHostWorked) { Log("No photo yet since the camera was set to send photos to the computer: putting it back on the card"); CanonToCard(true); }
+                if (canonToHost && !canonHostWorked)
+                {
+                    if (CanonAutoDropBoth()) Log("No photo yet in the computer + card mode: the next photo is tried with the computer alone");
+                    else { Log("No photo yet since the camera was set to send photos to the computer: putting it back on the card"); CanonToCard(true); }
+                }
                 throw new CamException("FOCUS The camera didn't take a photo. It may not have focused: point it at something with detail, or set the lens to MF (manual focus). Also check there's an SD card in the camera and it isn't full or locked.");
             }
             long eventMs = firstAt;   // from the shutter command (or the last retry) to the camera announcing the photo
@@ -2813,8 +2873,13 @@ namespace Pb4uCam
             if (canonToHost && !ramPhoto && cardPhoto)
             {
                 // Set to "computer" but the camera still wrote to the card: it ignores the setting. Put it back, don't try again.
-                Log("The camera reported the photo on its card although it was set to send it to the computer: putting it back on the card");
-                CanonToCard(true);
+                // (Auto + the combined mode: the computer alone is tried first; this photo is still fetched from the card below.)
+                if (CanonAutoDropBoth()) Log("The camera gave no copy to the computer in the computer + card mode: the next photos are tried with the computer alone");
+                else
+                {
+                    Log("The camera reported the photo on its card although it was set to send it to the computer: putting it back on the card");
+                    CanonToCard(true);
+                }
             }
             string cd = (ramPhoto ? "sent to computer" : "on card") + " files " + string.Join(",", files.ConvertAll(o => o[0].ToString("X") + "/" + o[2].ToString("X")).ToArray());
             var dlSw = Stopwatch.StartNew();
@@ -3310,11 +3375,13 @@ namespace Pb4uCam
             // 1 = PC Only (no card needed), 0x11 = PC + Camera (keeps RAW + JPEG backup on camera SD card), 0x10 = Camera Only.
             long dest; ushort dtype;
             if (!SonyPropInfo(props, 0xD222, out dest, out dtype)) return;
-            long wantTarget = saveToCard ? 0x11L : 0x01L;
+            // Auto asks for PC + Camera first too; a camera that won't take it (no card in it, say) is left on PC Only below.
+            bool wantCard = saveToCard || cardAuto;
+            long wantTarget = wantCard ? 0x11L : 0x01L;
             if (dest >= 0 && dest != wantTarget && !sonyDestBlocked)
             {
                 bool ok = false;
-                ushort[] prefs = saveToCard ? new ushort[] { 0x11, 0x01 } : new ushort[] { 0x01, 0x11 };
+                ushort[] prefs = wantCard ? new ushort[] { 0x11, 0x01 } : new ushort[] { 0x01, 0x11 };
                 foreach (ushort want in prefs)
                 {
                     try
@@ -3323,6 +3390,7 @@ namespace Pb4uCam
                         if (SonyVal(SonyProps(), 0xD222) != want) continue;     // the camera must really have taken it
                         ok = true;
                         setupNote += want == 0x01 ? "Photos go to the computer only (no memory card needed). " : "Backup + RAW saved to camera SD card (PC + Camera). ";
+                        if (want == 0x01 && wantCard) setupNote += "The camera would not also keep the card copy. ";
                         Log("Save destination 0x" + dest.ToString("X") + " -> 0x" + want.ToString("X"));
                         break;
                     }
@@ -3766,7 +3834,7 @@ namespace Pb4uCam
                     {
                         case "ping": kind = "J"; body = Encoding.UTF8.GetBytes("{\"ok\":true}"); break;
                         case "list": kind = "J"; body = Encoding.UTF8.GetBytes(ListJson()); break;
-                        case "open": recoverNext = arg.IndexOf("recover") >= 0; saveToCard = arg.IndexOf("saveToCard") >= 0; kind = "J"; body = Encoding.UTF8.GetBytes(Open()); break;
+                        case "open": recoverNext = arg.IndexOf("recover") >= 0; saveToCard = arg.IndexOf("saveToCard") >= 0; cardAuto = !saveToCard && arg.IndexOf("cardAuto") >= 0; kind = "J"; body = Encoding.UTF8.GetBytes(Open()); break;
                         case "info": Need(); kind = "J"; body = Encoding.UTF8.GetBytes(InfoJson()); break;
                         case "battery": Need(); kind = "J"; body = Encoding.UTF8.GetBytes("{\"battery\":" + Battery() + "}"); break;
                         case "props": Need(); kind = "J"; body = Encoding.UTF8.GetBytes(ExposureJson()); break;

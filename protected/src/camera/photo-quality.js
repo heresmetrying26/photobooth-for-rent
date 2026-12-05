@@ -994,12 +994,13 @@
         set('camQTipsName', 'Show ' + p.label + ' photo tips');
         set('camQClassicName', 'Classic ' + p.label + ' behaviour');
         set('camQClassicHint', p.classicHint || ('Turns all the ' + p.label + ' photo improvements off (clean-up and sharper shrink) and goes back to how the photos looked before. Use it if shots look different or feel slower.'));
-        const tips = document.getElementById('camQTipsChk'), classic = document.getElementById('camQClassicChk'), saveCard = document.getElementById('camQSaveCardChk');
+        const tips = document.getElementById('camQTipsChk'), classic = document.getElementById('camQClassicChk');
         const stored = camQStore(p.keys.clean);
         sel.value = (stored === 'off' || stored === 'strong' || stored === 'auto') ? stored : p.defaultClean;
         if (tips) tips.checked = camQStore(p.keys.tips) === '1';
         if (classic) classic.checked = p.classic();
-        if (saveCard) saveCard.checked = camQStore('pb_cam_save_card') === '1';
+        // The SD card backup select (Auto / On / Off) and its "Now: ..." line are kept up to date by pbSyncSaveCardUi in the booth script.
+        try { if (typeof window.pbSyncSaveCardUi === 'function') window.pbSyncSaveCardUi(); } catch (e) { }
         const redraw = function () {
           if (Array.isArray(shotCanvases)) shotCanvases.forEach(function (s) { if (s) s._cqCache = null; });
           try { if (state === 'result') renderComposite(); } catch (e) { }
@@ -1018,10 +1019,6 @@
             q.tooSlow = false; redraw();
             try { usbLog(q.id + '-classic', { on: classic.checked }); } catch (e) { }
             showToast(classic.checked ? (q.classicOnToast || ('Classic ' + q.label + ' behaviour on: photos look as before.')) : q.label + ' photo improvements on.', 4000);
-          });
-          if (saveCard) saveCard.addEventListener('change', function () {
-            if (typeof window.pbSetCamSaveToCard === 'function') window.pbSetCamSaveToCard(saveCard.checked);
-            else camQSave('pb_cam_save_card', saveCard.checked ? '1' : '0');
           });
         }
       }

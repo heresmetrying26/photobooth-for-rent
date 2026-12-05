@@ -28240,12 +28240,20 @@ If you want to offset all timestamps of a track such that the first one is zero,
                     shrink, new autofocus wait) and goes back to how the Nikon worked before. Use it if shots feel
                     slower or different.</span></span>
               </label>
-              <label
-                style="display:flex; gap:8px; align-items:flex-start; margin-top:8px; font-size:12px; color:var(--ink); cursor:pointer;">
-                <input type="checkbox" id="camQSaveCardChk" style="margin-top:2px;">
-                <span><b>💾 Also save photos (+ RAW) to camera SD card</b><br><span class="panel-hint"
-                    style="margin:0; font-size:11px;">Keeps a backup copy (including RAW .CR3 / .NEF / .ARW if set on your camera) on the camera&rsquo;s SD card while shooting tethered to this laptop.</span></span>
-              </label>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                <label for="camQSaveCardSel" style="font-size:12px; font-weight:700; color:var(--ink);">💾 SD card backup</label>
+                <select id="camQSaveCardSel" class="pb-save-card-sel"
+                  style="padding:5px 8px; font-size:12.5px; border-radius:6px; border:1px solid var(--line);">
+                  <option value="auto" selected>Auto (recommended)</option>
+                  <option value="1">On: always keep a card copy</option>
+                  <option value="0">Off: laptop only</option>
+                </select>
+                <span class="panel-hint" style="margin:0; font-size:11px; flex-basis:100%;">Auto also keeps a copy (and the RAW file, if
+                  your camera is set to it) on the camera&rsquo;s SD card whenever the camera can do that without making each photo
+                  wait: some Canon and Sony bodies can. Other cameras send photos to this laptop only. On always keeps the card copy,
+                  but many cameras then make guests wait longer at &ldquo;Saving&rdquo;.</span>
+                <span class="panel-hint pb-save-card-status" style="margin:0; font-size:11px; flex-basis:100%; font-weight:700;"></span>
+              </div>
             </details>
             <div id="usbTestShotBox"
               style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--line);">
@@ -34365,14 +34373,20 @@ If you want to offset all timestamps of a track such that the first one is zero,
               accept="image/jpeg,image/png,image/webp" multiple hidden></div>
           <div class="desk-watch" id="deskWatch" hidden><span id="deskWatchTxt"></span><button type="button"
               class="desk-btn" id="deskWatchBtn">Choose folder</button></div>
-          <label class="desk-opt-row" id="deskSaveCardRow" for="deskSaveCardChk"
+          <div class="desk-opt-row" id="deskSaveCardRow"
             style="margin-top:8px; padding:8px 10px; border:1px solid #dfd7cc; border-radius:10px; background:#fbf8f3;">
-            <input type="checkbox" id="deskSaveCardChk">
             <span class="desk-opt-txt">
-              <b>💾 Save Backup + RAW on Camera SD Card (DSLR USB)</b>
-              <small>When a DSLR is plugged into this laptop via USB, also keeps full RAW (.CR3 / .NEF / .ARW) + JPEG on its SD card (Roving Bridge keeps SD card backup ON by default).</small>
+              <b>💾 SD card backup (DSLR USB)</b>
+              <select id="deskSaveCardSel" class="pb-save-card-sel" aria-label="SD card backup"
+                style="margin:4px 0; padding:4px 8px; font-size:12.5px; border-radius:6px; border:1px solid #dfd7cc;">
+                <option value="auto">Auto (recommended)</option>
+                <option value="1">On: always keep a card copy</option>
+                <option value="0">Off: laptop only</option>
+              </select>
+              <small>When a DSLR is plugged into this laptop via USB, Auto also keeps the full RAW (.CR3 / .NEF / .ARW) + JPEG on its SD card whenever the camera can do that without making each photo wait. On always keeps it (Roving Bridge keeps SD card backup ON by default).</small>
+              <small class="pb-save-card-status" style="font-weight:700;"></small>
             </span>
-          </label>
+          </div>
           <div class="desk-watch" id="deskQueueInfoRow"
             style="margin-top:8px; font-size:12.5px; color:#6B666C; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
             <span>📥 Incoming roving DSLR photos land in this queue for review before printing.</span>
@@ -38796,9 +38810,15 @@ If you want to offset all timestamps of a track such that the first one is zero,
         const dest = { folderKey: rawFolderKey(), subfolder: driveSubfolder(), photoman: isPhotoman };
         if (backupDir && backupOk && (plainResult || (isPhotoman && !deskResultActive))) {
           try { await saveToBackupFolder(blob, filename, { photoman: isPhotoman }); } catch (e) { }
+        } else if (backupDir && backupOk && !isPhotoman) {
+          // An ordinary booth print (the strip / collage the guest's QR is about) also goes to the chosen backup folder, like the solo
+          // shots and the GIF already do. Not awaited: the guest's own QR waits for the upload below, so this runs beside it.
+          try { Promise.resolve(saveToBackupFolder(blob, filename, { photoman: false })).catch(function () { }); } catch (e) { }
         }
-        if (DESKTOP_ONLINE && (plainResult || isPhotoman)) {
-          saveDesktopLocalCopy(blob, filename, dest);
+        if (DESKTOP_ONLINE) {
+          // Online mode on the laptop app: every finished print is also kept in Pictures/photobooth4u/<event>/Prints (solo shots and
+          // GIFs already were). Not awaited and it reuses the JPEG already made, so it adds nothing to the wait for the guest's QR.
+          try { Promise.resolve(saveDesktopLocalCopy(blob, filename, dest)).catch(function () { }); } catch (e) { }
         }
 
         if (driveReady() || LOCALSHARE) {
@@ -44593,6 +44613,12 @@ async function encodeMp4(framesObj, opts) {
       // Same calls as the web-gphoto2 camera below, so live view, battery and the
       // real shutter all run through the same booth code.
       class HelperGone extends Error { }            // helper closed / camera unplugged: reconnect
+      // SD card backup (Setup > Camera): 'auto' (the default; nothing stored) keeps the card copy only where the camera can do it
+      // without making each photo wait; '1' always keeps it; '0' never does. Stored under pb_cam_save_card (an old '1' / '0' keeps its meaning).
+      function pbSaveCardMode() {
+        try { const v = localStorage.getItem('pb_cam_save_card'); return v === '1' ? '1' : v === '0' ? '0' : 'auto'; } catch (e) { return 'auto'; }
+      }
+      window.pbSaveCardMode = pbSaveCardMode;
       class HelperCamera {
         constructor() { this.name = ''; this.info = null; }
         async req(path, opts, ms) {
@@ -44619,7 +44645,7 @@ async function encodeMp4(framesObj, opts) {
             usbLog('save-mode', {
               camera: this.name, saveTo: sv || 'n/a',
               meaning: sv === 'host' ? 'laptop only (fast)' : sv === 'both' ? 'laptop + SD card (fast)' : sv === 'card' ? 'SD card first, then copied (SLOW)' : '',
-              sdBackupOn: (function () { try { return localStorage.getItem('pb_cam_save_card') === '1'; } catch (e) { return false; } })(),
+              sdBackupOn: pbSaveCardMode() === '1', sdBackupMode: pbSaveCardMode() === '1' ? 'on' : pbSaveCardMode() === '0' ? 'off' : 'auto',
               battery: i.battery != null && i.battery >= 0 ? i.battery + '%' : 'unknown',
               olderCanon: !!i.olderCanon, note: String(i.note || '').slice(0, 160)
             });
@@ -44631,6 +44657,7 @@ async function encodeMp4(framesObj, opts) {
             if (li > 0) { const la = await this.liveAssist({ iso: li }); usbLog('live-assist', { camera: this.name, wantedIso: li, answer: la ? { supported: la.supported, boosted: la.boosted, boostIso: la.boostIso, shotIso: la.shotIso, fault: la.fault } : 'no answer (older camera part)' }); }
           } catch (e) { if (e instanceof HelperGone) throw e; }
           try { localStorage.setItem(CAM_HELPER_SEEN_KEY, '1'); } catch (e) { }
+          try { if (typeof window.pbSyncSaveCardUi === 'function') window.pbSyncSaveCardUi(); } catch (e) { }   // "Now: ..." under the SD card switch
         }
         async setConfigValue(name, value) {
           if (name === 'viewfinder') await this.req('/camera/live?on=' + (value ? 1 : 0), { method: 'POST' }, 25000);
@@ -44647,7 +44674,9 @@ async function encodeMp4(framesObj, opts) {
         }
         // "Classic Nikon behaviour" (Camera menu): tells the camera program to use its old JPEG / autofocus behaviour.
         classicQ(sep) { try { return localStorage.getItem('pb_nikon_classic') === '1' ? sep + 'classic=1' : ''; } catch (e) { return ''; } }
-        saveCardQ(sep) { try { return localStorage.getItem('pb_cam_save_card') === '1' ? sep + 'saveToCard=1' : ''; } catch (e) { return ''; } }
+        // saveToCard=1 forces the card copy, saveToCard=auto lets the camera program keep it only where it costs no speed, nothing = off.
+        // (A camera program or tablet app that doesn't know "auto" ignores it: laptop / tablet only, as before.)
+        saveCardQ(sep) { const m = pbSaveCardMode(); return m === '1' ? sep + 'saveToCard=1' : m === 'auto' ? sep + 'saveToCard=auto' : ''; }
         async autoFocus() {
           const cq = this.classicQ('&');
           await this.req('/camera/af?pre=1' + cq, { method: 'POST' }, 20000);
@@ -49225,12 +49254,13 @@ async function encodeMp4(framesObj, opts) {
         set('camQTipsName', 'Show ' + p.label + ' photo tips');
         set('camQClassicName', 'Classic ' + p.label + ' behaviour');
         set('camQClassicHint', p.classicHint || ('Turns all the ' + p.label + ' photo improvements off (clean-up and sharper shrink) and goes back to how the photos looked before. Use it if shots look different or feel slower.'));
-        const tips = document.getElementById('camQTipsChk'), classic = document.getElementById('camQClassicChk'), saveCard = document.getElementById('camQSaveCardChk');
+        const tips = document.getElementById('camQTipsChk'), classic = document.getElementById('camQClassicChk');
         const stored = camQStore(p.keys.clean);
         sel.value = (stored === 'off' || stored === 'strong' || stored === 'auto') ? stored : p.defaultClean;
         if (tips) tips.checked = camQStore(p.keys.tips) === '1';
         if (classic) classic.checked = p.classic();
-        if (saveCard) saveCard.checked = camQStore('pb_cam_save_card') === '1';
+        // The SD card backup select (Auto / On / Off) and its "Now: ..." line are kept up to date by pbSyncSaveCardUi in the booth script.
+        try { if (typeof window.pbSyncSaveCardUi === 'function') window.pbSyncSaveCardUi(); } catch (e) { }
         const redraw = function () {
           if (Array.isArray(shotCanvases)) shotCanvases.forEach(function (s) { if (s) s._cqCache = null; });
           try { if (state === 'result') renderComposite(); } catch (e) { }
@@ -49249,10 +49279,6 @@ async function encodeMp4(framesObj, opts) {
             q.tooSlow = false; redraw();
             try { usbLog(q.id + '-classic', { on: classic.checked }); } catch (e) { }
             showToast(classic.checked ? (q.classicOnToast || ('Classic ' + q.label + ' behaviour on: photos look as before.')) : q.label + ' photo improvements on.', 4000);
-          });
-          if (saveCard) saveCard.addEventListener('change', function () {
-            if (typeof window.pbSetCamSaveToCard === 'function') window.pbSetCamSaveToCard(saveCard.checked);
-            else camQSave('pb_cam_save_card', saveCard.checked ? '1' : '0');
           });
         }
       }
@@ -76951,39 +76977,55 @@ function renderTabletBridgeSetup(info) {
           if (d) { deskSeen = {}; deskPrev = {}; deskFirstScan = true; deskWatchUI(); }
         } catch (e) { }
       });
-      function pbSyncSaveCardUi() {
-        var on = false;
-        try { on = localStorage.getItem('pb_cam_save_card') === '1'; } catch (e) { }
-        var a = document.getElementById('camQSaveCardChk');
-        var b = document.getElementById('deskSaveCardChk');
-        if (a) a.checked = on;
-        if (b) b.checked = on;
+      // What the connected camera is doing with the card right now, in plain words (the camera program reports saveTo for Canon, and a
+      // set-up note for Nikon / Sony). '' when no camera program camera is connected.
+      function pbSaveCardStatusText() {
+        var hc = (typeof usbCam !== 'undefined' && usbCam && usbCam.camera && typeof HelperCamera !== 'undefined' && usbCam.camera instanceof HelperCamera) ? usbCam.camera : null;
+        if (!hc || !hc.info || !usbCam.name) return '';
+        var i = hc.info, sv = String(i.saveTo || ''), note = String(i.note || ''), mode = pbSaveCardMode();
+        if (mode === '0') return 'Now: photos go to this laptop only.';
+        if (sv === 'both' || /PC \+ Camera/i.test(note)) return 'Now: laptop + SD card at the same time (fast).';
+        if (sv === 'card' || /Backup \+ RAW saved to camera SD card/i.test(note)) return mode === 'auto'
+          ? 'Now: this camera saves on its SD card first, then sends the photo to the laptop (slower).'
+          : 'Now: SD card first, then sent to the laptop (slower).';
+        return mode === 'auto' ? 'Now: laptop only. This camera can’t also keep the card copy without making each photo wait.' : 'Now: photos go to this laptop only.';
       }
-      window.pbSetCamSaveToCard = async function (on) {
-        on = !!on;
-        try { localStorage.setItem('pb_cam_save_card', on ? '1' : '0'); } catch (e) { }
+      function pbSyncSaveCardUi() {
+        var mode = pbSaveCardMode(), txt = '';
+        try { txt = pbSaveCardStatusText(); } catch (e) { }
+        Array.prototype.forEach.call(document.querySelectorAll('.pb-save-card-sel'), function (s) { s.value = mode; });
+        Array.prototype.forEach.call(document.querySelectorAll('.pb-save-card-status'), function (e) { e.textContent = txt; });
+      }
+      window.pbSyncSaveCardUi = pbSyncSaveCardUi;
+      // mode: 'auto' | '1' | '0' (a true / false from an older caller means '1' / '0').
+      window.pbSetCamSaveToCard = async function (modeIn) {
+        var mode = (modeIn === true || modeIn === '1' || modeIn === 1) ? '1' : (modeIn === false || modeIn === '0' || modeIn === 0) ? '0' : 'auto';
+        try { localStorage.setItem('pb_cam_save_card', mode); } catch (e) { }
         pbSyncSaveCardUi();
         var hc = (typeof usbCam !== 'undefined' && usbCam && usbCam.camera && typeof HelperCamera !== 'undefined' && usbCam.camera instanceof HelperCamera) ? usbCam.camera : null;
+        var said = { auto: 'SD card backup on Auto: the card copy is kept where the camera can do it without slowing photos.', '1': 'Backup + RAW to camera SD card enabled.', '0': 'Returned to fast laptop-only capture.' };
         if (hc && usbCam.name) {
           if (typeof state !== 'undefined' && (state === 'countdown' || state === 'capturing')) {
-            showToast(on ? 'SD card + RAW backup enabled — applies after this shot.' : 'RAM-only capture enabled — applies after this shot.', 3000);
+            showToast('SD card backup saved. It applies when the camera next connects (after this session).', 3600);
             return;
           }
           try {
             usbCam.freshNext = true;
             await hc.connect();
             if (typeof camQUiSync === 'function') camQUiSync();
-            showToast(on ? 'Backup + RAW to camera SD card enabled.' : 'Returned to fast laptop-only capture.', 3200);
+            pbSyncSaveCardUi();
+            showToast(said[mode], 3600);
           } catch (e) {
-            showToast(on ? 'SD card + RAW backup saved — reconnect camera to apply.' : 'Laptop-only capture saved — reconnect camera to apply.', 3200);
+            showToast('SD card backup saved. Reconnect the camera to apply it.', 3200);
           }
         } else {
-          showToast(on ? 'DSLR USB SD card + RAW backup enabled for next camera connect.' : 'DSLR USB SD card backup disabled (fast laptop-only mode).', 2800);
+          showToast('SD card backup saved. It applies the next time the camera connects.', 2800);
         }
       };
       pbSyncSaveCardUi();
-      var deskSaveCardChk = document.getElementById('deskSaveCardChk');
-      if (deskSaveCardChk) deskSaveCardChk.addEventListener('change', function () { window.pbSetCamSaveToCard(this.checked); });
+      Array.prototype.forEach.call(document.querySelectorAll('.pb-save-card-sel'), function (sel) {
+        sel.addEventListener('change', function () { window.pbSetCamSaveToCard(this.value); });
+      });
 
       // ---- Studio Header, Preview Mode Tabs, Hover Peek & Result Actions ----
       deskFab.addEventListener('click', openDesk);

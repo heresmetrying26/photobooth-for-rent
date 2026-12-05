@@ -272,7 +272,15 @@ function doPost(e) {
     var folder = resolveTicketFolder_(t);
 
     if (data.resolveOnly) {
-      return jsonOut({ ok: true, folderName: folder.getName(), folderUrl: folder.getUrl(), nextSessionNumber: getNextSessionNumber(folder) });
+      var nextNumber = getNextSessionNumber(folder);
+      // The booth calls this while the operator sets the event up, long before the first guest. Make the Prints folder now,
+      // so the first guest's print upload (the one their own QR waits for) only finds it and does not have to create it.
+      // Solo Shots, GIFs and the rest are made when their first file arrives: those uploads start after the QR is on screen.
+      // Never let this stop the set-up: if it fails, the first print makes the folder as before.
+      if (SORT_INTO_SUBFOLDERS) {
+        try { categoryFolder_(folder, 'Prints'); } catch (warmErr) { /* made on the first print instead */ }
+      }
+      return jsonOut({ ok: true, folderName: folder.getName(), folderUrl: folder.getUrl(), nextSessionNumber: nextNumber });
     }
     if (data.getNextNumber) {
       return jsonOut({ ok: true, nextSessionNumber: getNextSessionNumber(folder) });

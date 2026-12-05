@@ -15,7 +15,8 @@ import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import { hotspotInfo } from './hotspot.mjs';
 import { attachBridgeUpgrade, handleBridgeHttp, hasHotspotBridgeClient } from './guest-bridge.mjs';
-import { handleLanStationHttp } from './lan-print-station.mjs';
+import { handleLanStationHttp, getLanStationInfo } from './lan-print-station.mjs';
+import { startLanDiscovery, stopLanDiscovery } from './lan-discovery.mjs';
 
 const QR_JS_PATH = fileURLToPath(new URL('qr.js', import.meta.url));
 let QR_JS_CODE = '';
@@ -1066,6 +1067,11 @@ let roveDeskState = {
   layouts: [],
   queue: [],
   lastResult: null,
+  printerName: '',
+  printers: [],
+  autoPrint: false,
+  paperSize: '',
+  copies: 1,
   updatedAt: 0
 };
 let roveCmdQueue = [];
@@ -1157,6 +1163,8 @@ export function roveStateSet(st) {
       at: numIn(lr.at, 0, Number.MAX_SAFE_INTEGER, Date.now())
     };
   }
+  const printers = (Array.isArray(st.printers) ? st.printers : []).slice(0, 40)
+    .map((p) => cleanText(p, 100)).filter(Boolean);
   const next = {
     layoutMode: cleanText(st.layoutMode, 80) || 'match',
     fillMode: st.fillMode === 'repeat1' ? 'repeat1' : 'multi',
@@ -1170,7 +1178,12 @@ export function roveStateSet(st) {
     activeLabel: cleanText(st.activeLabel, 80) || 'Solo (1 shot)',
     layouts,
     queue,
-    lastResult
+    lastResult,
+    printerName: cleanText(st.printerName, 100),
+    printers,
+    autoPrint: !!st.autoPrint,
+    paperSize: cleanText(st.paperSize, 40),
+    copies: numIn(st.copies, 1, 20, 1)
   };
   // The phone asks "anything new since <updatedAt>?" and gets a tiny answer when nothing changed, so it does not pull every
   // thumbnail again every second and a half over the booth Wi-Fi. A push that changes nothing keeps the same updatedAt.
@@ -1199,19 +1212,29 @@ function handleRoveControl(req, res, url, kind) {
   const cmd = { do: act, at: Date.now() };
   if (act === 'make') {
     const ids = String(q.get('ids') || '').split(',').map((x) => Number(x)).filter((n) => Number.isFinite(n) && n > 0).slice(0, 12);
-    if (!ids.length) return json(400, { ok: false, error: 'Pick at least 1 photo' });
+    const name = cleanText(q.get('name'), 180);
+    if (!ids.length && !name) return json(400, { ok: false, error: 'Pick at least 1 photo' });
     cmd.ids = ids;
+    if (name) cmd.name = name;
     cmd.original = q.get('original') === '1';
+    if (q.has('copies')) cmd.copies = numIn(q.get('copies'), 1, 20, 1);
+    if (q.has('printNow')) cmd.printNow = q.get('printNow') === '1';
+    if (q.has('noPrint')) cmd.noPrint = q.get('noPrint') === '1';
     if (q.has('crops')) {
       try {
         const parsedCrops = cleanRoveCrops(JSON.parse(q.get('crops') || '{}'));
         if (parsedCrops) cmd.crops = parsedCrops;
       } catch { /* ignore invalid crops */ }
     }
+  } else if (act === 'print') {
+    if (q.has('copies')) cmd.copies = numIn(q.get('copies'), 1, 20, 1);
   } else if (act === 'config') {
     if (q.has('layoutMode')) cmd.layoutMode = cleanText(q.get('layoutMode'), 80);
     if (q.has('fillMode')) cmd.fillMode = q.get('fillMode') === 'repeat1' ? 'repeat1' : 'multi';
     if (q.has('autoOn')) cmd.autoOn = q.get('autoOn') === '1';
+    if (q.has('autoPrint')) cmd.autoPrint = q.get('autoPrint') === '1';
+    if (q.has('printer')) cmd.printer = cleanText(q.get('printer'), 100);
+    if (q.has('copies')) cmd.copies = numIn(q.get('copies'), 1, 20, 1);
     if (q.has('favToggle')) cmd.favToggle = cleanText(q.get('favToggle'), 80);
     if (q.has('orientMode')) cmd.orientMode = q.get('orientMode') === '1';
     if (q.has('tplPort')) cmd.tplPort = cleanText(q.get('tplPort'), 80);
@@ -3745,9 +3768,38 @@ export function startShareServer() {
       s.maxConnections = 160;   // headroom for 20+ phones + booth stations while preventing FD/RAM exhaustion on budget laptops
       s.on('connection', (sock) => { try { sock.setNoDelay(true); sock.setKeepAlive(true, 15_000); } catch { /* ignore */ } });
       s.once('error', () => { try { s.close(); } catch { /* ignore */ } tryNext(); });
-      s.listen(port, '0.0.0.0', () => { server = s; sharePort = port; attachBridgeUpgrade(s); resolve(port); });
+      s.listen(port, '0.0.0.0', () => {
+        server = s;
+        sharePort = port;
+        attachBridgeUpgrade(s);
+        startLanDiscovery({
+          getInfo: () => {
+            const st = getLanStationInfo();
+            return {
+              kind: 'desktop',
+              version: (st && st.version) || '',
+              port: sharePort,
+              station: {
+                enabled: !!(st && st.enabled),
+                mode: (st && st.stationMode) || 'auto',
+                printers: Array.isArray(roveDeskState.printers) && roveDeskState.printers.length
+                  ? roveDeskState.printers
+                  : (Array.isArray(st && st.selectedPrinters) ? st.selectedPrinters : []),
+                pendingCount: (st && st.pendingCount) || 0
+              },
+              desk: {
+                enabled: !!roveDeskState.updatedAt,
+                printer: roveDeskState.printerName || '',
+                autoPrint: !!roveDeskState.autoPrint,
+                paperSize: roveDeskState.paperSize || ''
+              }
+            };
+          }
+        });
+        resolve(port);
+      });
     };
     tryNext();
   });
 }
-export function stopShareServer() { try { server && server.close(); } catch { /* ignore */ } }
+export function stopShareServer() { stopLanDiscovery(); try { server && server.close(); } catch { /* ignore */ } }

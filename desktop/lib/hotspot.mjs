@@ -310,6 +310,8 @@ try {
   netsh advfirewall firewall add rule name="photobooth4u local booth" dir=in action=allow program="$exe" protocol=TCP localport=47777-47797 enable=yes profile=any remoteip=192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 | Out-Null
   netsh advfirewall firewall delete rule name="photobooth4u local booth port" | Out-Null
   netsh advfirewall firewall add rule name="photobooth4u local booth port" dir=in action=allow protocol=TCP localport=47777-47797 enable=yes profile=any remoteip=192.168.137.0/24,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 | Out-Null
+  netsh advfirewall firewall delete rule name="photobooth4u lan discovery udp" | Out-Null
+  netsh advfirewall firewall add rule name="photobooth4u lan discovery udp" dir=in action=allow protocol=UDP localport=47776 enable=yes profile=any remoteip=192.168.137.0/24,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 | Out-Null
   $res.firewall = $true
   $have = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -like '*Loopback*' }
   if (-not $have) {
@@ -445,6 +447,8 @@ try {
   netsh advfirewall firewall add rule name="photobooth4u local booth" dir=in action=allow program="$exe" protocol=TCP localport=47777-47797 enable=yes profile=any remoteip=192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 | Out-Null
   netsh advfirewall firewall delete rule name="photobooth4u local booth port" | Out-Null
   netsh advfirewall firewall add rule name="photobooth4u local booth port" dir=in action=allow protocol=TCP localport=47777-47797 enable=yes profile=any remoteip=192.168.137.0/24,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 | Out-Null
+  netsh advfirewall firewall delete rule name="photobooth4u lan discovery udp" | Out-Null
+  netsh advfirewall firewall add rule name="photobooth4u lan discovery udp" dir=in action=allow protocol=UDP localport=47776 enable=yes profile=any remoteip=192.168.137.0/24,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12 | Out-Null
   try {
     $unblocked = New-Object System.Collections.ArrayList
     $stillBlocked = New-Object System.Collections.ArrayList

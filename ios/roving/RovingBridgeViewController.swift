@@ -13,7 +13,10 @@ import SafariServices
 final class RovingBridgeViewController: UIViewController,
     UITextFieldDelegate,
     UICollectionViewDataSource,
-    UICollectionViewDelegateFlowLayout {
+    UICollectionViewDelegateFlowLayout,
+    RovingStudioDelegate,
+    UIImagePickerControllerDelegate,
+    UINavigationControllerDelegate {
 
     // MARK: - Constants & Types
 
@@ -80,6 +83,11 @@ final class RovingBridgeViewController: UIViewController,
     private var wifiMonitor: NWPathMonitor?
     private var ethMonitor: NWPathMonitor?
 
+    private let wirelessCamera = WirelessCameraHelper()
+    private let printerManager = RovingPrinterManager()
+    private var studioOverlay: RovingStudioOverlay!
+    private var lastAutoDiscoverAt: TimeInterval = 0
+
     private lazy var lanSession: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.allowsCellularAccess = false
@@ -119,6 +127,8 @@ final class RovingBridgeViewController: UIViewController,
     private let statusPill = PaddingLabel(inset: UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10))
     private let cameraTitleLabel = UILabel()
     private let cameraSubLabel = UILabel()
+    private let cameraModeHintLabel = UILabel()
+    private let studioPrinterStatusLabel = UILabel()
     private let saveToCardSwitch = UISwitch()
 
     private let laptopInput = UITextField()
@@ -183,10 +193,25 @@ final class RovingBridgeViewController: UIViewController,
 
         loadPrefs()
         cleanOldThumbnails()
+        wirelessCamera.setSaveToCard(currentSaveToCard())
+        printerManager.onStateChanged = { [weak self] in
+            self?.refreshStudioDashboardUi()
+            self?.studioOverlay?.refreshAllUi()
+        }
+        printerManager.onPrintToast = { [weak self] msg in
+            self?.showToast(msg)
+        }
         buildUi()
+        studioOverlay.restoreExistingShots(from: studioShotsDir())
         restorePendingQueue()
         startNetworkMonitors()
         registerAppLifecycleObservers()
+        lastAutoDiscoverAt = Date().timeIntervalSince1970
+        printerManager.startAutoDiscovery()
+        let savedDesk = currentTargetUrl()
+        if !savedDesk.isEmpty {
+            syncDeskPrinterState(savedDesk)
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -213,6 +238,7 @@ final class RovingBridgeViewController: UIViewController,
     deinit {
         stopWorker()
         stopNetworkMonitors()
+        wirelessCamera.shutdown()
         restoreBrightnessIfNeeded()
         NotificationCenter.default.removeObserver(self)
         lanSession.invalidateAndCancel()
@@ -244,6 +270,8 @@ final class RovingBridgeViewController: UIViewController,
         UIApplication.shared.isIdleTimerDisabled = true
         IccCameraHelper.shared.startCameraBrowserOnly()
         startWorker()
+        refreshStudioDashboardUi()
+        studioOverlay?.refreshAllUi()
         if pocketLockActive {
             UIScreen.main.brightness = 0.01
         }
@@ -257,6 +285,7 @@ final class RovingBridgeViewController: UIViewController,
     }
 
     @objc private func handleAppDidEnterBackground() {
+        studioOverlay?.stopLiveView()
         restoreBrightnessIfNeeded()
         stopWorker()
     }
@@ -302,6 +331,7 @@ final class RovingBridgeViewController: UIViewController,
         savePrefs()
         DispatchQueue.global(qos: .userInitiated).async {
             IccCameraHelper.shared.setRovingSaveToCard(on)
+            self.wirelessCamera.setSaveToCard(on)
         }
     }
 
@@ -371,6 +401,7 @@ final class RovingBridgeViewController: UIViewController,
         ])
 
         contentStack.addArrangedSubview(buildTopBar())
+        contentStack.addArrangedSubview(buildStudioCard())
         contentStack.addArrangedSubview(buildCameraCard())
         contentStack.addArrangedSubview(buildLaptopCard())
         contentStack.addArrangedSubview(buildStatsCard())
@@ -384,7 +415,116 @@ final class RovingBridgeViewController: UIViewController,
         buildPhotoPreviewOverlay()
         buildDiagOverlay()
         buildUpdatesOverlay()
+
+        studioOverlay = RovingStudioOverlay(wirelessCam: wirelessCamera, printerMgr: printerManager)
+        studioOverlay.delegate = self
+        studioOverlay.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(studioOverlay)
+        NSLayoutConstraint.activate([
+            studioOverlay.topAnchor.constraint(equalTo: view.topAnchor),
+            studioOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            studioOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            studioOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+
         buildToast()
+        refreshStudioDashboardUi()
+    }
+
+    private func buildStudioCard() -> UIView {
+        let card = makeCardView(bg: UIColor(hex: "#161720"), radius: 16)
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(stack)
+
+        let hdr = UILabel()
+        hdr.text = "🎬 Photoman Wireless Studio"
+        hdr.font = .boldSystemFont(ofSize: 16)
+        hdr.textColor = .white
+
+        studioPrinterStatusLabel.text = "🔍 Searching for Wi-Fi, Wi-Fi Direct (Epson / SELPHY), AirPrint, Bluetooth & Laptop printers…"
+        studioPrinterStatusLabel.font = .systemFont(ofSize: 12)
+        studioPrinterStatusLabel.textColor = UIColor(hex: "#C7C2D1")
+        studioPrinterStatusLabel.numberOfLines = 0
+
+        let openBtn = makeButton(
+            title: "🎬 Open Photoman Studio (Live View · Frame · Print)",
+            bg: UIColor(hex: "#C93D27"),
+            fg: .white,
+            fontSize: 13.5,
+            radius: 12,
+            height: 46,
+            action: #selector(openStudioTapped)
+        )
+
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.spacing = 8
+        row.distribution = .fillEqually
+        let camBtn = makeButton(
+            title: "📡 Wireless Camera",
+            bg: UIColor(hex: "#252736"),
+            fg: .white,
+            fontSize: 12.5,
+            radius: 10,
+            height: 40,
+            action: #selector(openWirelessCamSheetTapped)
+        )
+        let prBtn = makeButton(
+            title: "🖨️ Auto-Connect Printer",
+            bg: UIColor(hex: "#1D4E3B"),
+            fg: .white,
+            fontSize: 12.5,
+            radius: 10,
+            height: 40,
+            action: #selector(openAutoPrinterSheetTapped)
+        )
+        row.addArrangedSubview(camBtn)
+        row.addArrangedSubview(prBtn)
+
+        stack.addArrangedSubview(hdr)
+        stack.addArrangedSubview(studioPrinterStatusLabel)
+        stack.addArrangedSubview(openBtn)
+        stack.addArrangedSubview(row)
+
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 18),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -18),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16)
+        ])
+        return card
+    }
+
+    private func refreshStudioDashboardUi() {
+        let t = printerManager.activeTarget
+        let q = printerManager.pendingQueueCount()
+        let autoTxt = printerManager.autoPrintEnabled ? " · Auto-Print ON" : " · Tap-to-Print"
+        let qTxt = q > 0 ? " · Queue: \(q)" : ""
+        if let pr = t, !pr.needsPin {
+            studioPrinterStatusLabel.text = "🖨️ Auto-Connected: \(pr.name) (\(pr.badge()))\(autoTxt)\(qTxt)"
+        } else if printerManager.isScanning() {
+            studioPrinterStatusLabel.text = "🔍 Finding Wi-Fi, Wi-Fi Direct (Epson / SELPHY), AirPrint, Bluetooth & Laptop printers…"
+        } else {
+            studioPrinterStatusLabel.text = "🖨️ No printer connected yet — join Epson/SELPHY Wi-Fi Direct, booth Wi-Fi, AirPrint, Bluetooth, or Laptop"
+        }
+    }
+
+    @objc private func openStudioTapped() {
+        dismissKeyboard()
+        studioOverlay.showStudio()
+    }
+
+    @objc private func openWirelessCamSheetTapped() {
+        dismissKeyboard()
+        studioOverlay.showCameraSheet()
+    }
+
+    @objc private func openAutoPrinterSheetTapped() {
+        dismissKeyboard()
+        studioOverlay.showPrinterSheet()
     }
 
     private func makeCardView(bg: UIColor = .white, radius: CGFloat = 16) -> UIView {
@@ -436,7 +576,7 @@ final class RovingBridgeViewController: UIViewController,
         title.minimumScaleFactor = 0.8
 
         let sub = UILabel()
-        sub.text = "v\(currentVersionName()) • iOS Wired DSLR ➔ Laptop"
+        sub.text = "v\(currentVersionName()) • Wireless & USB Photoman + Auto-Print"
         sub.font = .systemFont(ofSize: 12)
         sub.textColor = UIColor(hex: "#8E8884")
         sub.isUserInteractionEnabled = true
@@ -498,20 +638,19 @@ final class RovingBridgeViewController: UIViewController,
         statusPill.setContentHuggingPriority(.required, for: .horizontal)
 
         let spacer = UIView()
-        let usbHint = UILabel()
-        usbHint.text = "USB-C / PTP"
-        usbHint.font = .systemFont(ofSize: 11, weight: .semibold)
-        usbHint.textColor = UIColor(hex: "#9A958F")
+        cameraModeHintLabel.text = "USB-C / Wi-Fi"
+        cameraModeHintLabel.font = .systemFont(ofSize: 11, weight: .semibold)
+        cameraModeHintLabel.textColor = UIColor(hex: "#9A958F")
 
         topRow.addArrangedSubview(statusPill)
         topRow.addArrangedSubview(spacer)
-        topRow.addArrangedSubview(usbHint)
+        topRow.addArrangedSubview(cameraModeHintLabel)
 
-        cameraTitleLabel.text = "No DSLR Connected"
+        cameraTitleLabel.text = "No Camera Connected"
         cameraTitleLabel.font = .boldSystemFont(ofSize: 17)
         cameraTitleLabel.textColor = UIColor(hex: "#1C1A1E")
 
-        cameraSubLabel.text = "Plug your Canon, Nikon, or Sony DSLR into this iPhone/iPad with a USB data cable.\nCanon R50/R-series: Menu → Wrench → Choose USB connection app → Photo Import/Remote Control (Wi-Fi OFF)."
+        cameraSubLabel.text = "Connect wirelessly via Wi-Fi (tap 📡 Wireless Camera above) or plug your Canon, Nikon, Sony, or Fujifilm camera in with a USB cable."
         cameraSubLabel.font = .systemFont(ofSize: 12.5)
         cameraSubLabel.textColor = UIColor(hex: "#6B666C")
         cameraSubLabel.numberOfLines = 0
@@ -1656,6 +1795,14 @@ final class RovingBridgeViewController: UIViewController,
         scanner.modalPresentationStyle = .fullScreen
         scanner.onScanned = { [weak self] raw in
             guard let self = self else { return }
+            let handledStation = self.printerManager.tryHandleStationQr(raw) { ok, msg in
+                DispatchQueue.main.async {
+                    self.showToast(msg)
+                    self.refreshStudioDashboardUi()
+                    self.studioOverlay?.refreshAllUi()
+                }
+            }
+            if handledStation { return }
             let cleaned = self.cleanUrl(raw)
             guard !cleaned.isEmpty else { return }
             self.setTargetUrl(cleaned)
@@ -1704,52 +1851,120 @@ final class RovingBridgeViewController: UIViewController,
 
     private func workerLoop(token: UUID) {
         let cam = IccCameraHelper.shared
+        var lastAppliedSaveCard: Bool?
+        var lastBatteryAt: TimeInterval = 0
+        var cachedBattery = -1
+        var lastUiKey = ""
         while isWorkerActive(token: token) && !Thread.current.isCancelled {
             autoreleasepool {
                 let saveCard = currentSaveToCard()
-                IccCameraHelper.shared.setRovingSaveToCard(saveCard)
+                if lastAppliedSaveCard != saveCard {
+                    lastAppliedSaveCard = saveCard
+                    IccCameraHelper.shared.setRovingSaveToCard(saveCard)
+                    wirelessCamera.setSaveToCard(saveCard)
+                }
                 if !cam.isCameraOpen() {
                     _ = cam.ensureOpenRoving(saveToCard: saveCard)
+                    lastBatteryAt = 0
                 }
-                let connected = cam.isCameraOpen()
-                let name = connected ? cam.cameraName() : "No DSLR Connected"
-                let battery = connected ? cam.cameraBattery() : -1
-                let errText = connected ? "" : cam.lastErrorText()
+                let usbConnected = cam.isCameraOpen()
+                let wifiConnected = wirelessCamera.isConnected()
+                let ftpOn = wirelessCamera.ftpEnabled
+                let connected = usbConnected || wifiConnected || ftpOn
+                let lvBusy = studioOverlay?.isLiveViewActive() == true
+
+                let now = Date().timeIntervalSince1970
+                if !lvBusy && (usbConnected || wifiConnected) && (lastBatteryAt == 0 || now - lastBatteryAt >= 5.0) {
+                    cachedBattery = usbConnected ? cam.cameraBattery() : wirelessCamera.cameraBattery()
+                    lastBatteryAt = now
+                } else if !usbConnected && !wifiConnected {
+                    cachedBattery = -1
+                    lastBatteryAt = 0
+                }
+
+                let name: String
+                let modeBadge: String
+                let battery: Int
+                let note: String
+                if usbConnected {
+                    name = cam.cameraName()
+                    modeBadge = "USB-C / PTP"
+                    battery = cachedBattery
+                    note = ""
+                } else if wifiConnected {
+                    name = wirelessCamera.cameraName()
+                    modeBadge = wirelessCamera.protocolLabel()
+                    battery = cachedBattery
+                    note = "Connected wirelessly via \(modeBadge) • Cable-free"
+                } else if ftpOn {
+                    name = "FTP Auto-Receive (:\(wirelessCamera.ftpPort))"
+                    modeBadge = "Wi-Fi FTP"
+                    battery = -1
+                    let ip = wirelessCamera.localWifiIp()
+                    note = "Camera FTP target: \(ip.isEmpty ? "phone Wi-Fi IP" : ip):\(wirelessCamera.ftpPort) (\(wirelessCamera.ftpUser)/\(wirelessCamera.ftpPass))"
+                } else {
+                    name = "No Camera Connected"
+                    modeBadge = "USB-C / Wi-Fi"
+                    battery = -1
+                    note = cam.lastErrorText()
+                }
                 let seenNames = connected ? [] : cam.discoveredCameraNames()
+                let canShutter = usbConnected || wifiConnected
 
-                DispatchQueue.main.async { [weak self] in
-                    self?.updateCameraStatus(connected: connected, name: name, battery: battery, errText: errText, seenNames: seenNames)
+                let uiKey = "\(connected)|\(name)|\(battery)|\(modeBadge)|\(note)|\(seenNames.joined(separator: ","))|\(canShutter)"
+                if uiKey != lastUiKey {
+                    lastUiKey = uiKey
+                    DispatchQueue.main.async { [weak self] in
+                        self?.updateCameraStatus(connected: connected, name: name, battery: battery, errText: note, seenNames: seenNames, modeBadge: modeBadge, canTriggerShutter: canShutter)
+                        self?.studioOverlay?.refreshTopPills()
+                    }
                 }
 
-                if connected {
+                if usbConnected && !lvBusy {
                     let photos = cam.pollNewPhotos()
                     for jpeg in photos where !jpeg.isEmpty {
                         enqueueCapturedPhoto(jpeg)
                     }
                 }
+                if !lvBusy && (wifiConnected || ftpOn) {
+                    let wPhotos = wirelessCamera.pollNewPhotos()
+                    for jpeg in wPhotos where !jpeg.isEmpty {
+                        enqueueCapturedPhoto(jpeg)
+                    }
+                }
             }
-            Thread.sleep(forTimeInterval: 0.25)
+            Thread.sleep(forTimeInterval: 0.2)
         }
     }
 
-    private func updateCameraStatus(connected: Bool, name: String, battery: Int, errText: String, seenNames: [String]) {
+    private func updateCameraStatus(
+        connected: Bool,
+        name: String,
+        battery: Int,
+        errText: String,
+        seenNames: [String],
+        modeBadge: String = "USB-C / Wi-Fi",
+        canTriggerShutter: Bool = true
+    ) {
+        cameraModeHintLabel.text = modeBadge
         if connected {
             statusPill.text = "● READY"
             statusPill.textColor = UIColor(hex: "#2EA66B")
             statusPill.backgroundColor = UIColor(hex: "#EAF7EF")
             cameraTitleLabel.text = name
-            let base = battery >= 0 ? "Connected via USB • Battery \(battery)%" : "Connected via USB • Physical shutter is live"
-            cameraSubLabel.text = currentSaveToCard() ? "\(base)\n💾 Backup + RAW saved to camera SD card" : base
-            triggerButton.isEnabled = true
+            let base = battery >= 0 ? "Connected via \(modeBadge) • Battery \(battery)%" : "Connected via \(modeBadge) • Shutter is live"
+            let extra = !errText.isEmpty ? errText : (currentSaveToCard() && modeBadge.hasPrefix("USB") ? "Backup + RAW saved to camera SD card" : "")
+            cameraSubLabel.text = extra.isEmpty ? base : "\(base)\n💾 \(extra)"
+            triggerButton.isEnabled = canTriggerShutter
         } else {
             statusPill.text = seenNames.isEmpty ? "● WAITING" : "● CONNECTING"
             statusPill.textColor = UIColor(hex: "#C93D27")
             statusPill.backgroundColor = UIColor(hex: "#FBEBE8")
-            cameraTitleLabel.text = seenNames.first ?? "No DSLR Connected"
+            cameraTitleLabel.text = seenNames.first ?? "No Camera Connected"
             if !errText.isEmpty && !seenNames.isEmpty {
                 cameraSubLabel.text = errText
             } else {
-                cameraSubLabel.text = "Plug your Canon, Nikon, or Sony DSLR into this iPhone/iPad with a USB data cable.\nCanon R50/R-series: Menu → Wrench → Choose USB connection app → Photo Import/Remote Control (Wi-Fi OFF)."
+                cameraSubLabel.text = "Connect wirelessly via Wi-Fi (tap 📡 Wireless Camera above) or plug in via USB cable."
             }
             triggerButton.isEnabled = false
         }
@@ -1763,6 +1978,11 @@ final class RovingBridgeViewController: UIViewController,
             if path.status == .satisfied {
                 if self.pendingCount() > 0 {
                     self.kickRetryQueue(delay: 0.35)
+                }
+                let now = Date().timeIntervalSince1970
+                if now - self.lastAutoDiscoverAt >= 5.0 {
+                    self.lastAutoDiscoverAt = now
+                    self.printerManager.startAutoDiscovery()
                 }
             } else {
                 self.cancelActiveUpload()
@@ -1830,6 +2050,37 @@ final class RovingBridgeViewController: UIViewController,
 
     private func pendingDir() -> URL { return appSupportDir(named: "rove_pending") }
     private func failedDir() -> URL { return appSupportDir(named: "rove_failed") }
+    private func studioShotsDir() -> URL { return appSupportDir(named: "studio_shots") }
+
+    private func saveStudioShotFile(_ data: Data) -> URL? {
+        let dir = studioShotsDir()
+        stateLock.lock()
+        pendingSeq = (pendingSeq + 1) % 10000
+        let seq = pendingSeq
+        stateLock.unlock()
+
+        let ms = Int64(Date().timeIntervalSince1970 * 1000.0)
+        let name = String(format: "shot_%013lld_%04d.jpg", ms, Int32(seq))
+        let dest = dir.appendingPathComponent(name)
+        do {
+            try data.write(to: dest, options: .atomic)
+            // Cap at 150 most recent shots
+            if let all = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) {
+                let jpgs = all.filter { $0.pathExtension.lowercased() == "jpg" }
+                    .sorted { a, b in
+                        let da = (try? a.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                        let db = (try? b.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                        return da > db
+                    }
+                if jpgs.count > 150 {
+                    for old in jpgs.dropFirst(150) { try? FileManager.default.removeItem(at: old) }
+                }
+            }
+            return dest
+        } catch {
+            return nil
+        }
+    }
 
     private func thumbsDir() -> URL {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -2006,6 +2257,40 @@ final class RovingBridgeViewController: UIViewController,
     private func handlePhotoCaptured(_ bytes: Data) {
         let timeStr = formatTime()
         let currentTarget = currentTargetUrl()
+
+        // Always persist full-res copy for Photoman Studio (swipe viewer, Make-a-Print sheet & Auto-Print!)
+        if let shotUrl = saveStudioShotFile(bytes) {
+            studioOverlay?.onNewPhotoCaptured(url: shotUrl, defaultBrightness: 0)
+        }
+
+        // If operating purely in Direct Printer / Studio mode (no Laptop Desk URL configured),
+        // keep photo cleanly in Studio + Gallery without nagging to scan Laptop Desk QR!
+        let hasDirectPrinter = (printerManager.activeTarget != nil && printerManager.activeTarget?.kind != .laptopDesk)
+        let studioVisible = (studioOverlay?.isStudioVisible() == true)
+        if currentTarget.isEmpty && (hasDirectPrinter || studioVisible) {
+            let thumbUrl = makeThumbnail(from: bytes)
+            if let tu = thumbUrl {
+                let item = SessionPhoto(thumbUrl: tu, timeStr: timeStr, success: true, sizeBytes: Int64(bytes.count), pendingUrl: nil)
+                stateLock.lock()
+                sessionPhotos.insert(item, at: 0)
+                stateLock.unlock()
+            }
+            DispatchQueue.main.async {
+                if let tu = thumbUrl, FileManager.default.fileExists(atPath: tu.path) {
+                    self.thumbnailView.image = UIImage(contentsOfFile: tu.path)
+                }
+                if self.printerManager.autoPrintEnabled, let pr = self.printerManager.activeTarget, hasDirectPrinter {
+                    self.lastSentLabel.text = "🖨️ Captured at \(timeStr) • Auto-printing to \(pr.name)"
+                } else {
+                    self.lastSentLabel.text = "🎬 Captured at \(timeStr) • Ready in Photoman Studio"
+                }
+                self.vibrateSuccess()
+                self.refreshStudioDashboardUi()
+                self.refreshQueueUi()
+                self.notifyGalleryChanged()
+            }
+            return
+        }
 
         let thumbUrl = makeThumbnail(from: bytes)
         guard let pendingUrl = savePendingPhotoFile(bytes) else {
@@ -2444,9 +2729,29 @@ final class RovingBridgeViewController: UIViewController,
                 self.connectionStatusLabel.textColor = ok ? UIColor(hex: "#2EA66B") : UIColor(hex: "#C93D27")
                 self.showToast(msg)
                 self.refreshQueueUi()
+                if ok { self.syncDeskPrinterState(cleaned) }
                 if self.pendingCount() > 0 {
                     self.kickRetryQueue(delay: ok ? 0.1 : Self.retryDelaySec)
                 }
+            }
+        }.resume()
+    }
+
+    private func syncDeskPrinterState(_ baseUrl: String) {
+        let clean = cleanUrl(baseUrl)
+        guard !clean.isEmpty, let url = URL(string: "\(clean)/rove-state") else { return }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3.5)
+        req.httpMethod = "GET"
+        sessionFor(url: url).dataTask(with: req) { [weak self] data, resp, _ in
+            guard let self = self else { return }
+            if let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
+               let d = data,
+               let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+                let pName = (j["printerName"] as? String) ?? ""
+                let list = (j["printers"] as? [String]) ?? []
+                self.printerManager.updateDeskInfo(url: clean, printerName: pName, printers: list)
+            } else {
+                self.printerManager.updateDeskInfo(url: clean, printerName: "", printers: [])
             }
         }.resume()
     }
@@ -2499,36 +2804,138 @@ final class RovingBridgeViewController: UIViewController,
         present(safari, animated: true)
     }
 
+    private func triggerAnyCapture(completion: @escaping (Data?, String?) -> Void) {
+        let useWifi = wirelessCamera.isConnected()
+        let useUsb = IccCameraHelper.shared.isCameraOpen()
+        guard useWifi || useUsb else {
+            completion(nil, "No USB or wireless camera connected")
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            if useWifi {
+                if let bytes = self.wirelessCamera.triggerCapture(), !bytes.isEmpty {
+                    self.enqueueCapturedPhoto(bytes)
+                    completion(bytes, nil)
+                } else {
+                    let err = self.wirelessCamera.lastStatusError()
+                    completion(nil, err.isEmpty ? "Wireless camera did not return a photo" : err)
+                }
+            } else {
+                do {
+                    let bytes = try IccCameraHelper.shared.triggerRovingCapture()
+                    if !bytes.isEmpty {
+                        self.enqueueCapturedPhoto(bytes)
+                        completion(bytes, nil)
+                    } else {
+                        completion(nil, "Shutter refused or no photo returned")
+                    }
+                } catch {
+                    completion(nil, error.localizedDescription)
+                }
+            }
+        }
+    }
+
     @objc private func testShutterTrigger() {
-        guard IccCameraHelper.shared.isCameraOpen() else {
-            showToast("DSLR is not connected")
+        guard wirelessCamera.isConnected() || IccCameraHelper.shared.isCameraOpen() else {
+            showToast("No USB or wireless camera connected")
             return
         }
         triggerButton.isEnabled = false
         triggerButton.setTitle("Capturing…", for: .normal)
-
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self = self else { return }
-            do {
-                let bytes = try IccCameraHelper.shared.triggerRovingCapture()
-                DispatchQueue.main.async {
-                    self.triggerButton.isEnabled = IccCameraHelper.shared.isCameraOpen()
-                    self.triggerButton.setTitle("📸 Test Shutter", for: .normal)
-                    if !bytes.isEmpty {
-                        self.enqueueCapturedPhoto(bytes)
-                        self.showToast("Photo snapped & queued for laptop!")
-                    } else {
-                        self.showToast("Shutter refused or no photo returned")
-                    }
-                }
-            } catch {
-                DispatchQueue.main.async {
-                    self.triggerButton.isEnabled = IccCameraHelper.shared.isCameraOpen()
-                    self.triggerButton.setTitle("📸 Test Shutter", for: .normal)
-                    self.showToast("Shutter failed: \(error.localizedDescription)")
+        triggerAnyCapture { [weak self] bytes, err in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.triggerButton.isEnabled = self.wirelessCamera.isConnected() || IccCameraHelper.shared.isCameraOpen()
+                self.triggerButton.setTitle("📸 Test Shutter", for: .normal)
+                if bytes != nil && bytes?.isEmpty == false {
+                    self.showToast("Photo snapped!")
+                } else {
+                    self.showToast(err ?? "Shutter failed")
                 }
             }
         }
+    }
+
+    // MARK: - RovingStudioDelegate & iPhone Camera Fallback
+
+    func studioIsUsbCameraConnected() -> Bool {
+        return IccCameraHelper.shared.isCameraOpen()
+    }
+
+    func studioUsbCameraName() -> String {
+        return IccCameraHelper.shared.cameraName()
+    }
+
+    func studioFetchUsbLiveFrame() -> Data? {
+        return IccCameraHelper.shared.fetchRovingLiveFrame()
+    }
+
+    func studioSetUsbLiveView(_ on: Bool) {
+        IccCameraHelper.shared.setRovingLiveView(on)
+    }
+
+    func studioTriggerAnyCapture(completion: @escaping (Data?, String?) -> Void) {
+        triggerAnyCapture(completion: completion)
+    }
+
+    func studioLaunchQrScanner() {
+        startQrScanner()
+    }
+
+    func studioLaunchPhoneCamera() {
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+            showToast("Phone camera is not available on this device")
+            return
+        }
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+
+    func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+        picker.dismiss(animated: true)
+        if let img = info[.originalImage] as? UIImage, let data = img.jpegData(compressionQuality: 0.92) {
+            enqueueCapturedPhoto(data)
+        }
+    }
+
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        picker.dismiss(animated: true)
+    }
+
+    func studioSendPhotoToLaptopDesk(url: URL, edit: PhotoEdit) {
+        let clean = cleanUrl(currentTargetUrl())
+        guard !clean.isEmpty else {
+            showToast("Scan the Laptop Photographer Desk QR code first")
+            startQrScanner()
+            return
+        }
+        ingestQueue.async { [weak self] in
+            guard let self = self else { return }
+            let raw: Data?
+            if edit.hasAnyEdits {
+                raw = self.printerManager.renderBakedEditJpeg(sourceUrl: url, edit: edit) ?? (try? Data(contentsOf: url))
+            } else {
+                raw = try? Data(contentsOf: url)
+            }
+            guard let bytes = raw, !bytes.isEmpty, self.savePendingPhotoFile(bytes) != nil else { return }
+            DispatchQueue.main.async {
+                self.showToast("📤 Queued for Laptop Photographer Desk!")
+                self.refreshQueueUi()
+                self.kickRetryQueue(delay: 0)
+            }
+        }
+    }
+
+    func studioPresenterViewController() -> UIViewController {
+        return self
+    }
+
+    func studioShowToast(_ message: String) {
+        showToast(message)
     }
 
     @objc private func clearSessionGallery() {
@@ -2705,7 +3112,7 @@ private final class RovingQrScannerViewController: UIViewController, AVCaptureMe
         view.addSubview(reticle)
 
         let prompt = PaddingLabel(inset: UIEdgeInsets(top: 10, left: 16, bottom: 10, right: 16))
-        prompt.text = "Point camera at Photographer Desk QR on your laptop"
+        prompt.text = "Point camera at Laptop Photographer Desk QR or Print Station QR"
         prompt.font = .boldSystemFont(ofSize: 14)
         prompt.textColor = .white
         prompt.backgroundColor = UIColor.black.withAlphaComponent(0.7)

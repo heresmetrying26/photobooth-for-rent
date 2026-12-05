@@ -36,6 +36,7 @@ import {
   recordStationJob,
   createStationTestPngDataUrl
 } from '../../desktop/lib/lan-print-station.mjs';
+import { startLanDiscovery, stopLanDiscovery } from '../../desktop/lib/lan-discovery.mjs';
 
 const BRIDGE_PORTS = [47777, 47778, 47779, 47787, 47797];
 const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
@@ -121,6 +122,31 @@ export function startHelperBridge({ logger = () => { }, ports = BRIDGE_PORTS, la
         bridgeServer = s;
         bridgePort = s.address().port || p;
         attachBridgeUpgrade(s);
+        startLanDiscovery({
+          logger,
+          getInfo: async () => {
+            const st = getLanStationInfo();
+            let printers = [];
+            try {
+              if (lanStation && typeof lanStation.getPrinters === 'function') {
+                const raw = await lanStation.getPrinters(false);
+                if (Array.isArray(raw)) printers = raw.filter(Boolean);
+              }
+            } catch { /* ignore */ }
+            return {
+              kind: 'print-helper',
+              version: (st && st.version) || '',
+              port: bridgePort,
+              station: {
+                enabled: !!(st && st.enabled),
+                mode: (st && st.stationMode) || 'auto',
+                printers,
+                pendingCount: (st && st.pendingCount) || 0
+              },
+              desk: { enabled: false, printer: '', autoPrint: false, paperSize: '' }
+            };
+          }
+        });
         resolve(bridgePort);
       });
     };
@@ -146,6 +172,7 @@ export {
 };
 
 export function stopHelperBridge() {
+  stopLanDiscovery();
   const s = bridgeServer;
   bridgeServer = null;
   bridgePort = 0;

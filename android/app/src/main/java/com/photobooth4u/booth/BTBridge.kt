@@ -71,7 +71,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 @SuppressLint("MissingPermission")
 class BTBridge(
     private val activity: Activity,
-    private val webView: WebView
+    private val webView: WebView? = null
 ) {
     private val bluetoothManager: BluetoothManager? =
         activity.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
@@ -186,8 +186,9 @@ class BTBridge(
 
     /** Sends an event to the page: window.__BTEvent({ type: ..., ... }). */
     private fun emit(o: JSONObject) {
+        val wv = webView ?: return
         val js = "window.__BTEvent && window.__BTEvent(" + o.toString() + ");"
-        try { activity.runOnUiThread { try { webView.evaluateJavascript(js, null) } catch (_: Exception) {} } } catch (_: Exception) {}
+        try { activity.runOnUiThread { try { wv.evaluateJavascript(js, null) } catch (_: Exception) {} } } catch (_: Exception) {}
     }
 
     /**

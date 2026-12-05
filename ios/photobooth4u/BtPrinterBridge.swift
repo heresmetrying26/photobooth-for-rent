@@ -679,4 +679,55 @@ final class BtPrinterBridge: NSObject, CBCentralManagerDelegate, CBPeripheralDel
         let bad = ["keyboard", "mouse", "headset", "headphone", "earbud", "airpod", "speaker", "audio", "watch", "band", "remote", "controller", "tv", "iphone", "ipad", "macbook"]
         return bad.contains { n.contains($0) }
     }
+
+    // MARK: - Native Swift API (used by RovingDSLRBridge without a WebView)
+
+    func nativeIsConnected() -> Bool {
+        return ready && peripheral?.state == .connected
+    }
+
+    func nativeConnectedInfo() -> (connected: Bool, name: String, address: String, proto: String, savedName: String, savedAddress: String) {
+        let sName = UserDefaults.standard.string(forKey: nameKey) ?? ""
+        let sId = UserDefaults.standard.string(forKey: idKey) ?? ""
+        return (
+            ready && peripheral?.state == .connected,
+            connectedName,
+            peripheral?.identifier.uuidString ?? "",
+            proto,
+            sName,
+            sId
+        )
+    }
+
+    func nativeConnect(saved: Bool, completion: @escaping (Bool, String, String, String) -> Void) {
+        DispatchQueue.main.async {
+            self.connect(saved: saved) { [weak self] jsonStr in
+                guard let self = self else { return }
+                let d = self.parse(jsonStr)
+                let ok = (d["ok"] as? Bool) == true
+                let name = (d["name"] as? String) ?? self.connectedName
+                let err = (d["error"] as? String) ?? ""
+                let pr = (d["proto"] as? String) ?? self.proto
+                completion(ok, ok ? name : err, pr, (d["address"] as? String) ?? "")
+            }
+        }
+    }
+
+    func nativeWrite(data: Data, chunk: Int = 100, delayMs: Int = 12, completion: @escaping (Bool, String) -> Void) {
+        DispatchQueue.main.async {
+            self.enqueue(data, chunk: max(16, min(4096, chunk)), delayMs: max(0, min(500, delayMs))) { [weak self] jsonStr in
+                guard let self = self else { return }
+                let d = self.parse(jsonStr)
+                let ok = (d["ok"] as? Bool) == true
+                let err = (d["error"] as? String) ?? ""
+                completion(ok, err)
+            }
+        }
+    }
+
+    func nativeDisconnect(forget: Bool = false) {
+        DispatchQueue.main.async {
+            self.closeLink(forget: forget)
+        }
+    }
 }

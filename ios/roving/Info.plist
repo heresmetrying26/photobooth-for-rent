@@ -44,9 +44,26 @@
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
     <key>NSCameraUsageDescription</key>
-    <string>Roving DSLR Bridge uses the camera to scan the Photographer Desk QR code on your laptop and to connect to wired USB DSLR/mirrorless cameras.</string>
+    <string>Roving DSLR Bridge uses the camera to scan Laptop Photographer Desk or Print Station QR codes, take backup photos, and connect to wired USB DSLR/mirrorless cameras.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Roving DSLR Bridge sends captured DSLR photos directly over local booth Wi-Fi to your laptop Photographer Desk base station.</string>
+    <string>Roving DSLR Bridge discovers and connects automatically over local Wi-Fi and Wi-Fi Direct to supported cameras (Canon, Nikon, Sony, Fujifilm, GoPro), photo printers (Epson, Canon SELPHY, HP, Brother, thermal), and your laptop Print Station / Photographer Desk.</string>
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_ipp._tcp</string>
+        <string>_ipps._tcp</string>
+        <string>_printer._tcp</string>
+        <string>_pdl-datastream._tcp</string>
+        <string>_ptp._tcp</string>
+        <string>_canon-chmp._tcp</string>
+    </array>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Roving DSLR Bridge uses Bluetooth to automatically discover and print photos to Bluetooth thermal receipt printers.</string>
+    <key>NSBluetoothPeripheralUsageDescription</key>
+    <string>Roving DSLR Bridge uses Bluetooth to connect and print to Bluetooth thermal receipt printers.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Roving DSLR Bridge lets you choose transparent PNG overlay frames from your Photos library for Photoman prints.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>Roving DSLR Bridge can save framed Photoman shots to your Photos library.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsArbitraryLoads</key>

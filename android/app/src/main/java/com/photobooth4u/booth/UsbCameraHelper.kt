@@ -2152,4 +2152,29 @@ class UsbCameraHelper(private val ctx: Context) {
             null
         }
     }
+
+    /**
+     * Fetches one live-view JPEG frame from the tethered USB DSLR (Canon, Nikon, Sony).
+     */
+    fun fetchLiveFrame(): ByteArray? = synchronized(lock) {
+        if (conn == null) return null
+        try {
+            frame()
+        } catch (e: Exception) {
+            log("fetchLiveFrame: ${e.message}")
+            null
+        }
+    }
+
+    /**
+     * Enables or disables live view cleanly on the tethered USB DSLR.
+     */
+    fun setLiveView(on: Boolean) = synchronized(lock) {
+        if (conn == null) return
+        try {
+            setLive(on)
+        } catch (e: Exception) {
+            log("setLiveView($on): ${e.message}")
+        }
+    }
 }

@@ -54,6 +54,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import org.json.JSONArray
@@ -147,6 +148,12 @@ class RovingBridgeActivity : AppCompatActivity() {
     private var wakeLock: PowerManager.WakeLock? = null
     private val retryRunnable = Runnable { kickRetryQueue(0L) }
     private var localCameraHelper: UsbCameraHelper? = null
+    private lateinit var wirelessCamera: WirelessCameraHelper
+    private lateinit var printerManager: RovingPrinterManager
+    private lateinit var studioController: RovingStudioController
+    @Volatile private var lastAutoDiscoverAt: Long = 0L
+    private var phoneCameraTempFile: File? = null
+    private var pendingCameraPermissionAction: (() -> Unit)? = null
 
     private var targetUrl: String = ""
     private var vibrateOnSend: Boolean = true
@@ -160,6 +167,8 @@ class RovingBridgeActivity : AppCompatActivity() {
     private lateinit var statusPill: TextView
     private lateinit var cameraTitle: TextView
     private lateinit var cameraSub: TextView
+    private lateinit var studioCamModeHint: TextView
+    private lateinit var studioPrinterStatusText: TextView
     private lateinit var laptopInput: EditText
     private lateinit var connectionStatusText: TextView
     private lateinit var modeAutoBtn: Button
@@ -236,18 +245,58 @@ class RovingBridgeActivity : AppCompatActivity() {
     private val qrScanLauncher = registerForActivityResult(ScanContract()) { result ->
         val raw = result.contents?.trim()
         if (!raw.isNullOrEmpty()) {
-            targetUrl = cleanUrl(raw)
-            laptopInput.setText(targetUrl)
-            savePrefs()
-            testConnection()
+            val handledStation = if (::printerManager.isInitialized) {
+                printerManager.tryHandleStationQr(raw) { ok, msg ->
+                    mainHandler.post {
+                        if (isFinishing || isDestroyed) return@post
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                        refreshStudioDashboardUi()
+                        if (::studioController.isInitialized) studioController.refreshAllUi()
+                    }
+                }
+            } else false
+            if (!handledStation) {
+                targetUrl = cleanUrl(raw)
+                laptopInput.setText(targetUrl)
+                savePrefs()
+                testConnection()
+            }
+        }
+    }
+
+    private val pickOverlayLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && ::studioController.isInitialized) {
+            studioController.onOverlayPngPicked(uri)
+        }
+    }
+
+    private val phoneCamLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val f = phoneCameraTempFile
+        phoneCameraTempFile = null
+        if (ok && f != null && f.exists() && f.length() > 1024L) {
+            ingestExecutor.execute {
+                try {
+                    val bytes = f.readBytes()
+                    try { f.delete() } catch (_: Exception) { }
+                    if (bytes.isNotEmpty()) {
+                        handlePhotoCaptured(bytes)
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Phone camera ingest error: ${e.message}")
+                }
+            }
+        } else {
+            try { f?.delete() } catch (_: Exception) { }
         }
     }
 
     private val cameraPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val action = pendingCameraPermissionAction
+        pendingCameraPermissionAction = null
         if (granted) {
-            launchQrScanner()
+            if (action != null) action.invoke() else launchQrScanner()
         } else {
-            Toast.makeText(this, "Camera permission needed to scan the QR code", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Camera permission needed to scan QR codes or take photos", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -255,13 +304,32 @@ class RovingBridgeActivity : AppCompatActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             launchQrScanner()
         } else {
+            pendingCameraPermissionAction = { launchQrScanner() }
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun launchPhoneCameraCapture() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            pendingCameraPermissionAction = { launchPhoneCameraCapture() }
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            return
+        }
+        try {
+            val dir = File(cacheDir, "studio_cam").apply { if (!exists()) mkdirs() }
+            val photoFile = File(dir, "phone_${System.currentTimeMillis()}.jpg")
+            phoneCameraTempFile = photoFile
+            val uri = FileProvider.getUriForFile(this, "${packageName}.updates", photoFile)
+            phoneCamLauncher.launch(uri)
+        } catch (e: Exception) {
+            phoneCameraTempFile = null
+            Toast.makeText(this, "Could not open phone camera: ${e.message}", Toast.LENGTH_LONG).show()
         }
     }
 
     private fun launchQrScanner() {
         val options = ScanOptions().apply {
-            setPrompt("Point camera at Photographer Desk QR on your laptop")
+            setPrompt("Scan Laptop Photographer Desk QR or Print Station QR")
             setBeepEnabled(true)
             setOrientationLocked(false)
             setBarcodeImageEnabled(false)
@@ -277,14 +345,86 @@ class RovingBridgeActivity : AppCompatActivity() {
 
         cleanOldThumbnails()
         loadPrefs()
+
+        wirelessCamera = WirelessCameraHelper(applicationContext)
+        wirelessCamera.setSaveToCard(saveToCardEnabled)
+        printerManager = RovingPrinterManager(this)
+        printerManager.onStateChanged = {
+            if (!isFinishing && !isDestroyed) {
+                refreshStudioDashboardUi()
+                if (::studioController.isInitialized) studioController.refreshAllUi()
+            }
+        }
+        printerManager.onPrintToast = { msg ->
+            mainHandler.post {
+                if (!isFinishing && !isDestroyed) Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            }
+        }
+        studioController = RovingStudioController(
+            activity = this,
+            wirelessCam = wirelessCamera,
+            printerMgr = printerManager,
+            callbacks = object : RovingStudioController.Callbacks {
+                override fun isUsbCameraConnected(): Boolean =
+                    (UsbCameraHelper.activeInstance ?: localCameraHelper)?.isCameraOpen() == true
+
+                override fun usbCameraName(): String =
+                    (UsbCameraHelper.activeInstance ?: localCameraHelper)?.cameraName() ?: "USB DSLR"
+
+                override fun usbCameraBattery(): Int =
+                    (UsbCameraHelper.activeInstance ?: localCameraHelper)?.cameraBattery() ?: -1
+
+                override fun fetchUsbLiveFrame(): ByteArray? =
+                    (UsbCameraHelper.activeInstance ?: localCameraHelper)?.fetchLiveFrame()
+
+                override fun setUsbLiveView(on: Boolean) {
+                    (UsbCameraHelper.activeInstance ?: localCameraHelper)?.setLiveView(on)
+                }
+
+                override fun triggerAnyCapture(onDone: (ByteArray?, String?) -> Unit) {
+                    this@RovingBridgeActivity.triggerAnyCapture(onDone)
+                }
+
+                override fun onPickOverlayPng() {
+                    try {
+                        pickOverlayLauncher.launch("image/*")
+                    } catch (e: Exception) {
+                        Toast.makeText(this@RovingBridgeActivity, "Could not open gallery: ${e.message}", Toast.LENGTH_SHORT).show()
+                    }
+                }
+
+                override fun onLaunchQrScanner() {
+                    startQrScanner()
+                }
+
+                override fun onLaunchPhoneCamera() {
+                    launchPhoneCameraCapture()
+                }
+
+                override fun onSendPhotoToLaptopDesk(file: File, edit: PhotoEdit) {
+                    sendStudioFileToLaptopDesk(file, edit)
+                }
+
+                override fun getDefaultBrightness(): Int = defaultBrightness
+            }
+        )
+
         buildUi()
+        studioController.restoreExistingShots(getStudioShotsDir())
         restorePendingQueue()
         registerNetworkMonitor()
+        lastAutoDiscoverAt = System.currentTimeMillis()
+        printerManager.startAutoDiscovery()
+        if (targetUrl.trim().isNotEmpty()) {
+            syncDeskPrinterState(targetUrl.trim())
+        }
     }
 
     override fun onResume() {
         super.onResume()
         startWorker()
+        refreshStudioDashboardUi()
+        if (::studioController.isInitialized) studioController.refreshAllUi()
         if (pendingCount() > 0) {
             kickRetryQueue(250L)
         }
@@ -292,9 +432,10 @@ class RovingBridgeActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        // Keep USB shutter polling alive in Pocket Lock; keep queue auto-retry alive whenever photos are queued
+        // Keep USB/wireless shutter polling alive in Pocket Lock; stop live-view stream when backgrounded
         val pocketOn = ::pocketLockOverlay.isInitialized && pocketLockOverlay.visibility == View.VISIBLE
         if (!pocketOn) {
+            if (::studioController.isInitialized) studioController.stopLiveView()
             stopWorker()
             if (pendingCount() == 0) {
                 mainHandler.removeCallbacks(retryRunnable)
@@ -307,6 +448,9 @@ class RovingBridgeActivity : AppCompatActivity() {
     override fun onBackPressed() {
         if (::updatesOverlay.isInitialized && updatesOverlay.visibility == View.VISIBLE) {
             hideUpdatesOverlay()
+            return
+        }
+        if (::studioController.isInitialized && studioController.handleBackPressed()) {
             return
         }
         if (::photoPreviewOverlay.isInitialized && photoPreviewOverlay.visibility == View.VISIBLE) {
@@ -329,6 +473,9 @@ class RovingBridgeActivity : AppCompatActivity() {
         mainHandler.removeCallbacks(retryRunnable)
         unregisterNetworkMonitor()
         releaseWakeLock()
+        try { if (::studioController.isInitialized) studioController.shutdown() } catch (_: Exception) { }
+        try { if (::wirelessCamera.isInitialized) wirelessCamera.shutdown() } catch (_: Exception) { }
+        try { if (::printerManager.isInitialized) printerManager.shutdown() } catch (_: Exception) { }
         try { activeUploadConn?.disconnect() } catch (_: Exception) { }
         activeUploadConn = null
         activeUploadNetwork = null
@@ -671,7 +818,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         val sub = TextView(this).apply {
-            text = "$versionStr • Wired DSLR ➔ Wireless Streamer"
+            text = "$versionStr • Wireless & USB Photoman + Auto-Print"
             textSize = 12f
             setTextColor(Color.parseColor("#8E8884"))
             isClickable = true
@@ -738,13 +885,82 @@ class RovingBridgeActivity : AppCompatActivity() {
         topBar.addView(closeBtn)
         content.addView(topBar)
 
+        // --- Photoman Wireless Studio & Auto-Connect Printer Card ---
+        val studioCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = makeCard(Color.parseColor("#161720"), 16f)
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = dp(16)
+            layoutParams = lp
+        }
+        studioCard.addView(TextView(this).apply {
+            text = "🎬 Photoman Wireless Studio"
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+        })
+        studioPrinterStatusText = TextView(this).apply {
+            text = "🔍 Searching for Wi-Fi, Wi-Fi Direct, USB, Bluetooth & Laptop printers…"
+            textSize = 12f
+            setTextColor(Color.parseColor("#C7C2D1"))
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.topMargin = dp(4)
+            layoutParams = lp
+        }
+        studioCard.addView(studioPrinterStatusText)
+
+        val openStudioBtn = Button(this).apply {
+            text = "🎬 Open Photoman Studio (Live View · Frame · Print)"
+            textSize = 13.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = makeCard(Color.parseColor("#C93D27"), 12f)
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
+                topMargin = dp(12)
+            }
+            layoutParams = lp
+            setOnClickListener { studioController.showStudio() }
+        }
+        studioCard.addView(openStudioBtn)
+
+        val studioBtnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(8)
+            }
+            layoutParams = lp
+        }
+        val wireCamBtn = Button(this).apply {
+            text = "📡 Wireless Camera"
+            textSize = 12.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = makeCard(Color.parseColor("#252736"), 10f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { rightMargin = dp(5) }
+            setOnClickListener { studioController.showCameraSheet() }
+        }
+        val autoPrintBtn = Button(this).apply {
+            text = "🖨️ Auto-Connect Printer"
+            textSize = 12.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = makeCard(Color.parseColor("#1D4E3B"), 10f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(5) }
+            setOnClickListener { studioController.showPrinterSheet() }
+        }
+        studioBtnRow.addView(wireCamBtn)
+        studioBtnRow.addView(autoPrintBtn)
+        studioCard.addView(studioBtnRow)
+        content.addView(studioCard)
+
         // --- Camera Status Card ---
         val camCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = makeCard(Color.WHITE, 16f)
             setPadding(dp(18), dp(16), dp(18), dp(16))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = dp(16)
+            lp.topMargin = dp(14)
             layoutParams = lp
         }
 
@@ -768,16 +984,16 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
         camRow.addView(spacer)
 
-        val otgHint = TextView(this).apply {
-            text = "USB OTG"
+        studioCamModeHint = TextView(this).apply {
+            text = "USB OTG · Wi-Fi"
             textSize = 11f
             setTextColor(Color.parseColor("#9A958F"))
         }
-        camRow.addView(otgHint)
+        camRow.addView(studioCamModeHint)
         camCard.addView(camRow)
 
         cameraTitle = TextView(this).apply {
-            text = "No DSLR Connected"
+            text = "No Camera Connected"
             textSize = 17f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.parseColor("#1C1A1E"))
@@ -788,7 +1004,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         camCard.addView(cameraTitle)
 
         cameraSub = TextView(this).apply {
-            text = "Plug your Canon, Nikon, or Sony DSLR into this phone with a USB cable."
+            text = "Connect wirelessly via Wi-Fi (tap 📡 Wireless Camera above) or plug your Canon, Nikon, Sony, or Fujifilm camera in via USB OTG."
             textSize = 13f
             setTextColor(Color.parseColor("#6B666C"))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -1091,6 +1307,7 @@ class RovingBridgeActivity : AppCompatActivity() {
                 savePrefs()
                 UsbCameraHelper.activeInstance?.setRovingSaveToCard(isChecked)
                 localCameraHelper?.setRovingSaveToCard(isChecked)
+                if (::wirelessCamera.isInitialized) wirelessCamera.setSaveToCard(isChecked)
             }
         }
         sdRow.addView(sdTextCol)
@@ -1366,10 +1583,26 @@ class RovingBridgeActivity : AppCompatActivity() {
         buildPhotoPreviewOverlay()
         rootLayout.addView(photoPreviewOverlay)
 
+        rootLayout.addView(studioController.buildOverlay())
+
         buildUpdatesOverlay()
         rootLayout.addView(updatesOverlay)
 
         setContentView(rootLayout)
+        refreshStudioDashboardUi()
+    }
+
+    private fun refreshStudioDashboardUi() {
+        if (!::studioPrinterStatusText.isInitialized || !::printerManager.isInitialized) return
+        val t = printerManager.activeTarget
+        val q = printerManager.pendingQueueCount()
+        val autoTxt = if (printerManager.autoPrintEnabled) " · Auto-Print ON" else " · Tap-to-Print"
+        val qTxt = if (q > 0) " · Queue: $q" else ""
+        studioPrinterStatusText.text = when {
+            t != null && !t.needsPin -> "🖨️ Auto-Connected: ${t.name} (${t.badge()})$autoTxt$qTxt"
+            printerManager.isScanning() -> "🔍 Finding Wi-Fi, Wi-Fi Direct (Epson/SELPHY), USB, Bluetooth & Laptop printers…"
+            else -> "🖨️ No printer connected yet — connect to Epson/SELPHY Wi-Fi Direct, booth Wi-Fi, Bluetooth, or Laptop"
+        }
     }
 
     private fun refreshSendModeUi() {
@@ -3253,24 +3486,49 @@ class RovingBridgeActivity : AppCompatActivity() {
                         lastWorkerBatteryAt = 0L
                     }
 
-                    val connected = cam.isCameraOpen()
+                    val usbConnected = cam.isCameraOpen()
+                    val wirelessConnected = ::wirelessCamera.isInitialized && wirelessCamera.isConnected()
+                    val ftpActive = ::wirelessCamera.isInitialized && wirelessCamera.ftpEnabled
+                    val folderActive = ::wirelessCamera.isInitialized && wirelessCamera.folderWatchEnabled
+                    val connected = usbConnected || wirelessConnected || ftpActive || folderActive
                     connectedNow = connected
-                    val camName = if (connected) cam.cameraName() else "No DSLR Connected"
+
+                    val camName = when {
+                        usbConnected -> cam.cameraName()
+                        wirelessConnected -> wirelessCamera.cameraName()
+                        ftpActive -> "FTP Auto-Receive (:${wirelessCamera.ftpPort})"
+                        folderActive -> "Camera App Folder Watch"
+                        else -> "No Camera Connected"
+                    }
+                    val modeBadge = when {
+                        usbConnected -> "USB OTG"
+                        wirelessConnected -> wirelessCamera.protocolLabel()
+                        ftpActive -> "Wi-Fi FTP"
+                        folderActive -> "Folder Watch"
+                        else -> "USB OTG · Wi-Fi"
+                    }
+                    val lvBusy = ::studioController.isInitialized && studioController.isLiveViewActive()
                     val nowMs = System.currentTimeMillis()
-                    if (connected && (lastWorkerBatteryAt == 0L || nowMs - lastWorkerBatteryAt >= 5000L)) {
-                        cachedWorkerBattery = cam.cameraBattery()
+                    if (!lvBusy && (usbConnected || wirelessConnected) && (lastWorkerBatteryAt == 0L || nowMs - lastWorkerBatteryAt >= 5000L)) {
+                        cachedWorkerBattery = if (usbConnected) cam.cameraBattery() else wirelessCamera.cameraBattery()
                         lastWorkerBatteryAt = nowMs
-                    } else if (!connected) {
+                    } else if (!usbConnected && !wirelessConnected) {
                         cachedWorkerBattery = -1
                         lastWorkerBatteryAt = 0L
                     }
-                    val battery = if (connected) cachedWorkerBattery else -1
+                    val battery = if (usbConnected || wirelessConnected) cachedWorkerBattery else -1
                     val usbHint = if (!connected) detectDisconnectedCameraHint() else ""
-                    val note = if (connected) cam.cameraSetupNote().trim() else usbHint
-                    val sdHint = if (connected) {
+                    val note = when {
+                        usbConnected -> cam.cameraSetupNote().trim()
+                        wirelessConnected -> "Connected wirelessly via ${wirelessCamera.protocolLabel()} • Cable-free"
+                        ftpActive -> "Camera FTP target: ${wirelessCamera.localWifiIp().ifEmpty { "phone Wi-Fi IP" }}:${wirelessCamera.ftpPort} (${wirelessCamera.ftpUser}/${wirelessCamera.ftpPass})"
+                        folderActive -> "Watching Camera Connect / SnapBridge / Creators' App folders"
+                        else -> usbHint
+                    }
+                    val sdHint = if (usbConnected) {
                         if (note.isNotEmpty()) note else if (saveToCardEnabled) "Backup + RAW saved to camera SD card" else ""
                     } else {
-                        usbHint
+                        "$modeBadge|$note"
                     }
 
                     if (lastUiConnected != connected || lastUiName != camName || lastUiBattery != battery || lastUiSdHint != sdHint) {
@@ -3279,16 +3537,28 @@ class RovingBridgeActivity : AppCompatActivity() {
                         lastUiBattery = battery
                         lastUiSdHint = sdHint
                         mainHandler.post {
-                            if (!isFinishing && !isDestroyed) updateCameraStatus(connected, camName, battery, note)
+                            if (!isFinishing && !isDestroyed) {
+                                updateCameraStatus(connected, camName, battery, note, modeBadge, usbConnected || wirelessConnected)
+                                if (::studioController.isInitialized) studioController.refreshAllUi()
+                            }
                         }
                     }
 
-                    if (connected) {
-                        // Drain all newly captured JPEGs (including burst clicks) from the camera
+                    if (usbConnected && !lvBusy) {
+                        // Drain all newly captured JPEGs (including burst clicks) from USB camera
                         val photos = cam.pollNewPhotos()
                         if (photos.isNotEmpty()) {
                             drainedAny = true
                             for (jpegBytes in photos) {
+                                if (jpegBytes.isNotEmpty()) enqueueCapturedPhoto(jpegBytes)
+                            }
+                        }
+                    }
+                    if (::wirelessCamera.isInitialized && !lvBusy && (wirelessConnected || ftpActive || folderActive)) {
+                        val wPhotos = wirelessCamera.pollNewPhotos()
+                        if (wPhotos.isNotEmpty()) {
+                            drainedAny = true
+                            for (jpegBytes in wPhotos) {
                                 if (jpegBytes.isNotEmpty()) enqueueCapturedPhoto(jpegBytes)
                             }
                         }
@@ -3320,7 +3590,17 @@ class RovingBridgeActivity : AppCompatActivity() {
         workerThread = null
     }
 
-    private fun updateCameraStatus(connected: Boolean, name: String, battery: Int, note: String = "") {
+    private fun updateCameraStatus(
+        connected: Boolean,
+        name: String,
+        battery: Int,
+        note: String = "",
+        modeBadge: String = "USB OTG · Wi-Fi",
+        canTriggerShutter: Boolean = connected
+    ) {
+        if (::studioCamModeHint.isInitialized) {
+            studioCamModeHint.text = modeBadge
+        }
         if (connected) {
             if (lastUiPillConnected != true) {
                 statusPill.text = "● READY"
@@ -3329,10 +3609,10 @@ class RovingBridgeActivity : AppCompatActivity() {
                 lastUiPillConnected = true
             }
             cameraTitle.text = name
-            val base = if (battery >= 0) "Connected via USB • Battery $battery%" else "Connected via USB • Ready to shoot"
-            val sdHint = if (note.isNotEmpty()) note else if (saveToCardEnabled) "Backup + RAW saved to camera SD card" else ""
+            val base = if (battery >= 0) "Connected via $modeBadge • Battery $battery%" else "Connected via $modeBadge • Ready to shoot"
+            val sdHint = if (note.isNotEmpty()) note else if (saveToCardEnabled && modeBadge == "USB OTG") "Backup + RAW saved to camera SD card" else ""
             cameraSub.text = if (sdHint.isNotEmpty()) "$base\n💾 $sdHint" else base
-            triggerButton.isEnabled = true
+            triggerButton.isEnabled = canTriggerShutter
         } else {
             if (lastUiPillConnected != false) {
                 statusPill.text = "● DISCONNECTED"
@@ -3340,11 +3620,11 @@ class RovingBridgeActivity : AppCompatActivity() {
                 statusPill.background = makeCard(Color.parseColor("#FBEBE8"), 10f)
                 lastUiPillConnected = false
             }
-            cameraTitle.text = "No DSLR Connected"
+            cameraTitle.text = "No Camera Connected"
             cameraSub.text = if (note.isNotEmpty()) {
                 note
             } else {
-                "Plug your Canon, Nikon, or Sony DSLR into this phone or tablet with a USB cable."
+                "Connect wirelessly via Wi-Fi (tap 📡 Wireless Camera above) or plug in via USB OTG cable."
             }
             triggerButton.isEnabled = false
         }
@@ -3385,6 +3665,43 @@ class RovingBridgeActivity : AppCompatActivity() {
         val d = File(filesDir, "rove_failed")
         if (!d.exists()) d.mkdirs()
         return d
+    }
+
+    private fun getStudioShotsDir(): File {
+        val d = File(filesDir, "studio_shots")
+        if (!d.exists()) d.mkdirs()
+        return d
+    }
+
+    private fun saveStudioShotFile(bytes: ByteArray): File? {
+        return try {
+            val dir = getStudioShotsDir()
+            val seq = pendingSeq.incrementAndGet() % 10000
+            val name = String.format(Locale.US, "shot_%013d_%04d.jpg", System.currentTimeMillis(), seq)
+            val tmp = File(dir, "$name.tmp")
+            val dest = File(dir, name)
+            tmp.outputStream().use { out ->
+                out.write(bytes)
+                out.flush()
+            }
+            val finalFile = if (tmp.renameTo(dest)) dest else {
+                tmp.copyTo(dest, overwrite = true)
+                tmp.delete()
+                dest
+            }
+            // Keep most recent 150 studio shots so phone storage stays clean
+            val all = dir.listFiles { f -> f.isFile && f.name.endsWith(".jpg", ignoreCase = true) }
+                ?.sortedByDescending { it.lastModified() }
+            if (all != null && all.size > 150) {
+                for (old in all.drop(150)) {
+                    try { old.delete() } catch (_: Exception) { }
+                }
+            }
+            finalFile
+        } catch (e: Exception) {
+            Log.w(TAG, "Error saving studio shot: ${e.message}")
+            null
+        }
     }
 
     private fun quarantineFile(file: File): File? {
@@ -3633,6 +3950,7 @@ class RovingBridgeActivity : AppCompatActivity() {
                     override fun onAvailable(network: Network) {
                         trackedLanNetworks.add(network)
                         if (pendingCount() > 0) kickRetryQueue(400L)
+                        triggerDebouncedPrinterDiscovery()
                     }
 
                     override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
@@ -3643,6 +3961,7 @@ class RovingBridgeActivity : AppCompatActivity() {
                     override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
                         trackedLanNetworks.add(network)
                         if (pendingCount() > 0) kickRetryQueue(250L)
+                        triggerDebouncedPrinterDiscovery()
                     }
 
                     override fun onLost(network: Network) {
@@ -3879,11 +4198,68 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
     }
 
+    private fun triggerDebouncedPrinterDiscovery() {
+        val now = System.currentTimeMillis()
+        if (now - lastAutoDiscoverAt < 5000L) return
+        lastAutoDiscoverAt = now
+        if (::printerManager.isInitialized) {
+            printerManager.startAutoDiscovery()
+        }
+    }
+
     private fun handlePhotoCaptured(bytes: ByteArray) {
         val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         val currentTarget = targetUrl.trim()
         val isPickMode = pickToSendMode
         val adjBrightness = defaultBrightness.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+
+        // Always persist a full-res copy for Photoman Studio (swipe viewer, Make-a-Print sheet & Auto-Print!)
+        val studioShotFile = saveStudioShotFile(bytes)
+        val studioOrientHint = try {
+            val exif = readExifOrientation(bytes)
+            val bo = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bo)
+            val swap = exif == ExifInterface.ORIENTATION_ROTATE_90 || exif == ExifInterface.ORIENTATION_ROTATE_270 ||
+                exif == ExifInterface.ORIENTATION_TRANSPOSE || exif == ExifInterface.ORIENTATION_TRANSVERSE
+            val w = if (swap) bo.outHeight else bo.outWidth
+            val h = if (swap) bo.outWidth else bo.outHeight
+            classifyOrient(w, h)
+        } catch (_: Exception) { "" }
+
+        if (studioShotFile != null && ::studioController.isInitialized) {
+            studioController.onNewPhotoCaptured(studioShotFile, studioOrientHint, adjBrightness)
+        }
+
+        // If operating purely in Direct Printer / Studio mode (no Laptop Desk URL configured) and a direct/station printer is active
+        // (or Studio is currently open), keep the shot cleanly in Studio without nagging to scan a Laptop Desk QR!
+        val hasDirectPrinter = ::printerManager.isInitialized &&
+            printerManager.activeTarget != null &&
+            printerManager.activeTarget?.kind != RovingPrinterManager.TargetKind.LAPTOP_DESK
+        val studioOpen = ::studioController.isInitialized && studioController.isVisible()
+        if (currentTarget.isEmpty() && !isPickMode && (hasDirectPrinter || studioOpen)) {
+            val thPair = saveCompressedThumbnail(bytes)
+            val thumbFile = thPair?.first
+            val orient = thPair?.second ?: studioOrientHint
+            if (thumbFile != null) {
+                val item = SessionPhoto(thumbFile, timeStr, true, bytes.size.toLong(), pendingFile = null, stagedFile = null, brightness = adjBrightness, orient = orient)
+                synchronized(sessionPhotos) { sessionPhotos.add(0, item) }
+            }
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                if (thumbFile != null && thumbFile.exists()) updateThumbnailFromFile(thumbFile, adjBrightness)
+                val pStatus = if (::printerManager.isInitialized && printerManager.autoPrintEnabled && hasDirectPrinter) {
+                    "🖨️ Captured at $timeStr • Auto-printing to ${printerManager.activeTarget?.name ?: "printer"}"
+                } else {
+                    "🎬 Captured at $timeStr • Ready in Photoman Studio"
+                }
+                lastSentText.text = pStatus
+                vibrateSuccess()
+                refreshStudioDashboardUi()
+                refreshQueueUi()
+                notifyGalleryChanged()
+            }
+            return
+        }
 
         // 1. Pick-to-Send mode: save full-res original to staged folder so photographer reviews,
         //    optionally adjusts brightness, and chooses which shots to send to the laptop.
@@ -4265,7 +4641,6 @@ class RovingBridgeActivity : AppCompatActivity() {
                 inSampleSize = 8 // scale down for quick thumbnail
             }
             val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-            lastPhotoBitmap?.recycle()
             lastPhotoBitmap = bmp
             thumbnailView.setImageBitmap(bmp)
         } catch (e: Exception) {
@@ -4337,11 +4712,97 @@ class RovingBridgeActivity : AppCompatActivity() {
                 connectionStatusText.setTextColor(if (ok) Color.parseColor("#2EA66B") else Color.parseColor("#C93D27"))
                 Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
                 refreshQueueUi()
+                if (ok) syncDeskPrinterState(testUrl)
                 if (pendingCount() > 0) {
                     kickRetryQueue(if (ok) 100L else RETRY_DELAY_MS)
                 }
             }
         }, "test-connection").start()
+    }
+
+    private fun syncDeskPrinterState(deskBaseUrl: String) {
+        val clean = cleanUrl(deskBaseUrl)
+        if (clean.isEmpty() || !::printerManager.isInitialized) return
+        Thread({
+            var c: HttpURLConnection? = null
+            try {
+                val pair = openLanConnection(URL("$clean/rove-state"), 3500, 3500)
+                c = pair.first
+                if (c.responseCode in 200..299) {
+                    val body = c.inputStream.bufferedReader().use { it.readText() }
+                    val j = JSONObject(body)
+                    val pName = j.optString("printerName", "")
+                    val arr = j.optJSONArray("printers")
+                    val list = ArrayList<String>()
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val s = arr.optString(i, "").trim()
+                            if (s.isNotEmpty()) list.add(s)
+                        }
+                    }
+                    printerManager.updateDeskInfo(clean, pName, list)
+                } else {
+                    printerManager.updateDeskInfo(clean, "", emptyList())
+                }
+            } catch (_: Exception) {
+                printerManager.updateDeskInfo(clean, "", emptyList())
+            } finally {
+                try { c?.disconnect() } catch (_: Exception) { }
+            }
+        }, "sync-desk-printer").apply { isDaemon = true; start() }
+    }
+
+    private fun sendStudioFileToLaptopDesk(file: File, edit: PhotoEdit) {
+        val clean = cleanUrl(targetUrl.trim())
+        if (clean.isEmpty()) {
+            Toast.makeText(this, "Scan the Laptop Photographer Desk QR code first to send to Desk", Toast.LENGTH_LONG).show()
+            startQrScanner()
+            return
+        }
+        ingestExecutor.execute {
+            try {
+                val out = if (edit.hasAnyEdits()) {
+                    printerManager.renderBakedEditJpeg(file, edit) ?: file.readBytes()
+                } else {
+                    file.readBytes()
+                }
+                if (out.isEmpty()) return@execute
+                val pending = savePendingPhotoFile(out)
+                if (pending != null) {
+                    mainHandler.post {
+                        Toast.makeText(this, "📤 Queued for Laptop Photographer Desk!", Toast.LENGTH_SHORT).show()
+                        refreshQueueUi()
+                        kickRetryQueue(0L)
+                    }
+                }
+            } catch (e: Exception) {
+                mainHandler.post {
+                    Toast.makeText(this, "Could not send to Laptop Desk: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun triggerAnyCapture(onDone: (ByteArray?, String?) -> Unit) {
+        val useWireless = ::wirelessCamera.isInitialized && wirelessCamera.isConnected()
+        val cam = getCameraHelper()
+        if (!useWireless && !cam.isCameraOpen()) {
+            onDone(null, "No DSLR or wireless camera connected")
+            return
+        }
+        Thread({
+            try {
+                val bytes = if (useWireless) wirelessCamera.triggerCapture() else cam.triggerCapture()
+                if (bytes != null && bytes.isNotEmpty()) {
+                    enqueueCapturedPhoto(bytes)
+                    onDone(bytes, null)
+                } else {
+                    onDone(null, if (useWireless) wirelessCamera.lastStatusError().ifEmpty { "Wireless camera did not return a photo" } else "Shutter refused or no photo returned")
+                }
+            } catch (e: Exception) {
+                onDone(null, e.message ?: "Shutter failed")
+            }
+        }, "manual-trigger").apply { isDaemon = true; start() }
     }
 
     private fun pasteFromClipboard() {
@@ -4359,34 +4820,25 @@ class RovingBridgeActivity : AppCompatActivity() {
     }
 
     private fun testShutterTrigger() {
+        val useWireless = ::wirelessCamera.isInitialized && wirelessCamera.isConnected()
         val cam = getCameraHelper()
-        if (!cam.isCameraOpen()) {
-            Toast.makeText(this, "DSLR is not connected", Toast.LENGTH_SHORT).show()
+        if (!useWireless && !cam.isCameraOpen()) {
+            Toast.makeText(this, "No USB or wireless camera connected", Toast.LENGTH_SHORT).show()
             return
         }
 
         triggerButton.isEnabled = false
         triggerButton.text = "Capturing…"
-        Thread({
-            try {
-                val bytes = cam.triggerCapture()
-                mainHandler.post {
-                    triggerButton.isEnabled = true
-                    triggerButton.text = "📸 Test Shutter"
-                    if (bytes != null && bytes.isNotEmpty()) {
-                        enqueueCapturedPhoto(bytes)
-                        Toast.makeText(this, "Photo snapped & queued for laptop!", Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(this, "Shutter refused or no photo returned", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            } catch (e: Exception) {
-                mainHandler.post {
-                    triggerButton.isEnabled = true
-                    triggerButton.text = "📸 Test Shutter"
-                    Toast.makeText(this, "Shutter failed: ${e.message}", Toast.LENGTH_SHORT).show()
+        triggerAnyCapture { bytes, err ->
+            mainHandler.post {
+                triggerButton.isEnabled = true
+                triggerButton.text = "📸 Test Shutter"
+                if (bytes != null && bytes.isNotEmpty()) {
+                    Toast.makeText(this, "Photo snapped!", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, err ?: "Shutter refused or no photo returned", Toast.LENGTH_SHORT).show()
                 }
             }
-        }, "manual-trigger").start()
+        }
     }
 }

@@ -52,7 +52,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *     as a JPEG print job.
  *   - Raw (port 9100): receipt printers on the network (Epson TM etc.) get ESC/POS bytes the booth page builds.
  */
-class NetPrintBridge(private val activity: Activity, private val webView: WebView) {
+class NetPrintBridge(private val activity: Activity, private val webView: WebView? = null) {
 
     companion object {
         private const val TAG = "PBNet"
@@ -809,19 +809,22 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
     }
 
     private fun deliver(r: JSONObject) {
+        val wv = webView ?: return
         val js = "window.__PBNetResult&&window.__PBNetResult(" + r.toString() + ")"
-        activity.runOnUiThread { try { webView.evaluateJavascript(js, null) } catch (_: Exception) {} }
+        activity.runOnUiThread { try { wv.evaluateJavascript(js, null) } catch (_: Exception) {} }
     }
 
     private fun deliverDiag(r: JSONObject) {
+        val wv = webView ?: return
         val js = "window.__PBNetDiagResult&&window.__PBNetDiagResult(" + r.toString() + ")"
-        activity.runOnUiThread { try { webView.evaluateJavascript(js, null) } catch (_: Exception) {} }
+        activity.runOnUiThread { try { wv.evaluateJavascript(js, null) } catch (_: Exception) {} }
     }
 
     private fun emitIppWarn(message: String) {
+        val wv = webView ?: return
         val obj = JSONObject().put("message", message)
         val js = "window.__PBIppWarn&&window.__PBIppWarn(" + obj.toString() + ")"
-        activity.runOnUiThread { try { webView.evaluateJavascript(js, null) } catch (_: Exception) {} }
+        activity.runOnUiThread { try { wv.evaluateJavascript(js, null) } catch (_: Exception) {} }
     }
 
     private fun decode(s0: String): ByteArray {
@@ -4784,12 +4787,13 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
 
             // 1. Check if matching USB printer exists
             val usbPrinters = m.deviceList.values.filter { usbIsPrinter(it) }
-            val matchedUsb = usbPrinters.firstOrNull { d ->
+            val isIpv4Target = cleanName.matches(Regex("^\\d{1,3}(\\.\\d{1,3}){3}$"))
+            val matchedUsb = if (isIpv4Target) null else (usbPrinters.firstOrNull { d ->
                 val fullName = usbName(d) + " (USB)"
                 fullName.equals(cleanName, ignoreCase = true) ||
                 usbName(d).equals(cleanName, ignoreCase = true) ||
                 ("usb:" + d.deviceName).equals(cleanName, ignoreCase = true)
-            } ?: (if (usbPrinters.size == 1) usbPrinters[0] else null)
+            } ?: (if (usbPrinters.size == 1) usbPrinters[0] else null))
 
             if (matchedUsb != null) {
                 val d = matchedUsb
@@ -4947,9 +4951,13 @@ class NetPrintBridge(private val activity: Activity, private val webView: WebVie
                 return null
             }
 
-            // 2. If not USB, check Wi-Fi printers
-            val netMatch = found.values.firstOrNull {
+            // 2. If not USB, check Wi-Fi printers (probe on-demand for saved IPv4 targets)
+            var netMatch = found.values.firstOrNull {
                 it.ip == cleanName || it.name.equals(cleanName, ignoreCase = true)
+            }
+            if (netMatch == null && isIpv4Target) {
+                try { probe(cleanName) } catch (_: Exception) {}
+                netMatch = found[cleanName]
             }
             if (netMatch != null) {
                 if (netMatch.rawPort > 0 && fit == "width") {

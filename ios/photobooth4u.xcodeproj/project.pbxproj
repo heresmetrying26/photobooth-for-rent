@@ -19,6 +19,7 @@
 		100100012CE8000100000029 /* GuestBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000029 /* GuestBridgeViewController.swift */; };
 		100100012CE8000100000022 /* SpinArmViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000022 /* SpinArmViewController.swift */; };
 		100100012CE8000100000023 /* EscprLpdPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000023 /* EscprLpdPrint.swift */; };
+		100100012CE8000100000038 /* IppNetPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000038 /* IppNetPrint.swift */; };
 		100100012CE8000100000024 /* SpinRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000024 /* SpinRenderer.swift */; };
 		100100012CE8000100000025 /* SpinQuickShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000025 /* SpinQuickShareViewController.swift */; };
 		100100012CE8000100000030 /* SpinPresetCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000030 /* SpinPresetCatalog.swift */; };
@@ -38,6 +39,13 @@
 		100200012CE8000100000002 /* RovingSceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200200012CE8000100000002 /* RovingSceneDelegate.swift */; };
 		100200012CE8000100000003 /* RovingBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200200012CE8000100000003 /* RovingBridgeViewController.swift */; };
 		100200012CE8000100000004 /* IccCameraHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000004 /* IccCameraHelper.swift */; };
+		100200012CE8000100000005 /* IppNetPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000038 /* IppNetPrint.swift */; };
+		100200012CE8000100000006 /* EscprLpdPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000023 /* EscprLpdPrint.swift */; };
+		100200012CE8000100000007 /* BtPrinterBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200100012CE8000100000020 /* BtPrinterBridge.swift */; };
+		100200012CE8000100000008 /* WirelessCameraHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200200012CE8000100000005 /* WirelessCameraHelper.swift */; };
+		100200012CE8000100000009 /* RovingPrinterManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200200012CE8000100000006 /* RovingPrinterManager.swift */; };
+		100200012CE8000100000010 /* RovingStudioOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200200012CE8000100000007 /* RovingStudioOverlay.swift */; };
+		100200012CE8000100000011 /* SnapseedCropCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200200012CE8000100000008 /* SnapseedCropCanvasView.swift */; };
 		100300012CE8000100000001 /* SpinArmAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200300012CE8000100000001 /* SpinArmAppDelegate.swift */; };
 		100300012CE8000100000002 /* SpinArmSceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200300012CE8000100000002 /* SpinArmSceneDelegate.swift */; };
 		100300012CE8000100000003 /* SpinArmGateViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200300012CE8000100000003 /* SpinArmGateViewController.swift */; };
@@ -76,6 +84,7 @@
 		200100012CE8000100000029 /* GuestBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestBridgeViewController.swift; sourceTree = "<group>"; };
 		200100012CE8000100000022 /* SpinArmViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinArmViewController.swift; sourceTree = "<group>"; };
 		200100012CE8000100000023 /* EscprLpdPrint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EscprLpdPrint.swift; sourceTree = "<group>"; };
+		200100012CE8000100000038 /* IppNetPrint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IppNetPrint.swift; sourceTree = "<group>"; };
 		200100012CE8000100000024 /* SpinRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinRenderer.swift; sourceTree = "<group>"; };
 		200100012CE8000100000025 /* SpinQuickShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinQuickShareViewController.swift; sourceTree = "<group>"; };
 		200100012CE8000100000030 /* SpinPresetCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinPresetCatalog.swift; sourceTree = "<group>"; };
@@ -95,6 +104,10 @@
 		200200012CE8000100000001 /* RovingAppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RovingAppDelegate.swift; sourceTree = "<group>"; };
 		200200012CE8000100000002 /* RovingSceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RovingSceneDelegate.swift; sourceTree = "<group>"; };
 		200200012CE8000100000003 /* RovingBridgeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RovingBridgeViewController.swift; sourceTree = "<group>"; };
+		200200012CE8000100000005 /* WirelessCameraHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WirelessCameraHelper.swift; sourceTree = "<group>"; };
+		200200012CE8000100000006 /* RovingPrinterManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RovingPrinterManager.swift; sourceTree = "<group>"; };
+		200200012CE8000100000007 /* RovingStudioOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RovingStudioOverlay.swift; sourceTree = "<group>"; };
+		200200012CE8000100000008 /* SnapseedCropCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapseedCropCanvasView.swift; sourceTree = "<group>"; };
 		200200012CE8000100000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		200300012CE8000100000001 /* SpinArmAppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinArmAppDelegate.swift; sourceTree = "<group>"; };
 		200300012CE8000100000002 /* SpinArmSceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpinArmSceneDelegate.swift; sourceTree = "<group>"; };
@@ -153,6 +166,7 @@
 				200100012CE8000100000029 /* GuestBridgeViewController.swift */,
 				200100012CE8000100000022 /* SpinArmViewController.swift */,
 				200100012CE8000100000023 /* EscprLpdPrint.swift */,
+				200100012CE8000100000038 /* IppNetPrint.swift */,
 				200100012CE8000100000024 /* SpinRenderer.swift */,
 				200100012CE8000100000025 /* SpinQuickShareViewController.swift */,
 				200100012CE8000100000030 /* SpinPresetCatalog.swift */,
@@ -189,6 +203,10 @@
 				200200012CE8000100000001 /* RovingAppDelegate.swift */,
 				200200012CE8000100000002 /* RovingSceneDelegate.swift */,
 				200200012CE8000100000003 /* RovingBridgeViewController.swift */,
+				200200012CE8000100000005 /* WirelessCameraHelper.swift */,
+				200200012CE8000100000006 /* RovingPrinterManager.swift */,
+				200200012CE8000100000007 /* RovingStudioOverlay.swift */,
+				200200012CE8000100000008 /* SnapseedCropCanvasView.swift */,
 				200200012CE8000100000004 /* Info.plist */,
 			);
 			path = roving;
@@ -355,6 +373,7 @@
 				100100012CE8000100000029 /* GuestBridgeViewController.swift in Sources */,
 				100100012CE8000100000022 /* SpinArmViewController.swift in Sources */,
 				100100012CE8000100000023 /* EscprLpdPrint.swift in Sources */,
+				100100012CE8000100000038 /* IppNetPrint.swift in Sources */,
 				100100012CE8000100000024 /* SpinRenderer.swift in Sources */,
 				100100012CE8000100000025 /* SpinQuickShareViewController.swift in Sources */,
 				100100012CE8000100000030 /* SpinPresetCatalog.swift in Sources */,
@@ -374,6 +393,13 @@
 				100200012CE8000100000002 /* RovingSceneDelegate.swift in Sources */,
 				100200012CE8000100000003 /* RovingBridgeViewController.swift in Sources */,
 				100200012CE8000100000004 /* IccCameraHelper.swift in Sources */,
+				100200012CE8000100000005 /* IppNetPrint.swift in Sources */,
+				100200012CE8000100000006 /* EscprLpdPrint.swift in Sources */,
+				100200012CE8000100000007 /* BtPrinterBridge.swift in Sources */,
+				100200012CE8000100000008 /* WirelessCameraHelper.swift in Sources */,
+				100200012CE8000100000009 /* RovingPrinterManager.swift in Sources */,
+				100200012CE8000100000010 /* RovingStudioOverlay.swift in Sources */,
+				100200012CE8000100000011 /* SnapseedCropCanvasView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

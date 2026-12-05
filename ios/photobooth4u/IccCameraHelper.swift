@@ -3132,6 +3132,19 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         }
     }
 
+    func setRovingLiveView(_ on: Bool) {
+        camQueue.sync {
+            _ = try? self.setLive(on: on)
+        }
+    }
+
+    func fetchRovingLiveFrame() -> Data? {
+        if isCapturing() { return nil }
+        return camQueue.sync {
+            return (try? self.fetchFrame()) ?? nil
+        }
+    }
+
     func closeRovingCamera() {
         camQueue.async { [weak self] in
             self?.closeCamera()

@@ -61625,6 +61625,84 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (cur !== img && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cur);
         }
       }
+      // ---- Two strips on a sheet that the PRINTER cuts (DNP DS-RX1 / DS620, HiTi, Mitsubishi ...): keep the side border on both edges ----
+      // A client's custom frame (a white ticket on a navy card) came out of a DNP DS-RX1 in 2-inch cut mode with the navy border on the
+      // OUTER edge of each strip only (about 2 mm) and almost none on the edge that meets the other strip: the cutter takes a sliver
+      // from the middle of the sheet, and that sliver was the border of both strips. Measured from two photos of the print (a strip and
+      // the sheet), about 1.4 to 2 mm per strip. DNP's user guide (ds-rx1_userguide_ver.3.02) is the hardware guide and gives no 2-inch cut
+      // figures, so this value is NOT from the manual: it is a hardcoded estimate. Change it here if a real print shows more or less.
+      // The fix: each strip is drawn that much narrower, away from the middle, and the strip's own edge pixels fill the band the cutter
+      // removes, so what is left after the cut is the whole design with its border on both sides. Only when a strip's side edges are
+      // coloured (a border or a dark card): a strip with a white edge loses nothing visible to the cut and prints as before.
+      var DYE_SUB_CUT_LOSS_MM = 1.5;
+      // Does the printer for this print cut the two-strip sheet in the middle itself? The laptop printer's name (Windows / Mac) or a
+      // direct Wi-Fi / USB printer (`wp`, may be null). A Canon SELPHY has no cutter (it has its own borderless handling): false.
+      function printerCutsStripSheet(hpName, wp) {
+        try {
+          const names = [hpName, wp && !wp.dialog ? wp.name : ''].filter(Boolean);
+          if (names.some(n => typeof isSelphyName === 'function' && isSelphyName(n))) return false;
+          return names.some(n => isDyeSubPrinter(n));
+        } catch (e) { return false; }
+      }
+      // Does the left or right edge of this strip picture carry colour (not white)? Looks at the outer 2% on each side.
+      function stripSidesHaveColour(src) {
+        try {
+          const sw = Math.max(1, Math.round(src.width * 0.02)), cw = 6, ch = 48;
+          const t = document.createElement('canvas'); t.width = cw * 2; t.height = ch;
+          const x = t.getContext('2d', { willReadFrequently: true });
+          x.fillStyle = '#ffffff'; x.fillRect(0, 0, t.width, t.height);
+          x.imageSmoothingEnabled = true;
+          x.drawImage(src, 0, 0, sw, src.height, 0, 0, cw, ch);
+          x.drawImage(src, src.width - sw, 0, sw, src.height, cw, 0, cw, ch);
+          const d = x.getImageData(0, 0, t.width, t.height).data;
+          let left = 0, right = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (Math.min(d[i], d[i + 1], d[i + 2]) >= 225) continue;       // white or nearly white
+            if (((i / 4) % t.width) < cw) left++; else right++;
+          }
+          try { pbReleaseCanvas(t); } catch (e) { }
+          return left / (cw * ch) > 0.5 || right / (cw * ch) > 0.5;
+        } catch (e) { return false; }
+      }
+      // Like drawFitted but stretches to exactly w x h (the strip is only squeezed by the cut allowance, about 3%), in halving steps for quality.
+      function drawStretched(ctx, img, x, y, w, h) {
+        let cur = img, cw = img.width, ch = img.height;
+        try {
+          while (cw > w * 2 && ch > h * 2) {
+            const nw = Math.max(Math.round(w), Math.ceil(cw / 2)), nh = Math.max(Math.round(h), Math.ceil(ch / 2));
+            const step = document.createElement('canvas'); step.width = nw; step.height = nh;
+            const sx = step.getContext('2d');
+            sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
+            sx.drawImage(cur, 0, 0, cw, ch, 0, 0, nw, nh);
+            if (cur !== img && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cur);
+            cur = step; cw = nw; ch = nh;
+          }
+          ctx.save();
+          ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+          ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(cur, x, y, w, h);
+          ctx.restore();
+        } finally {
+          if (cur !== img && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cur);
+        }
+      }
+      // Draws the two strips either side of the cutter's band (`loss` pixels each side of the middle at `half`). Returns false, drawing
+      // nothing, when the normal side-by-side drawing should be used instead (a strip of another shape, or no coloured side edge).
+      function drawTwoUpStripsAroundCut(ctx, src, w, h, half, loss) {
+        if (!(loss > 0) || loss * 4 > half || !src || !src.width || !src.height) return false;
+        const ir = src.width / src.height, br = half / h;
+        if (Math.abs(ir - br) / br > 0.02) return false;
+        if (!stripSidesHaveColour(src)) return false;
+        const lw = half - loss, rx = half + loss;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(src, src.width - 1, 0, 1, src.height, lw, 0, half - lw, h);        // the left strip's right edge carries on to the middle
+        ctx.drawImage(src, 0, 0, 1, src.height, half, 0, rx - half, h);                  // the right strip's left edge carries on to the middle
+        ctx.restore();
+        drawStretched(ctx, src, 0, 0, lw, h);
+        drawStretched(ctx, src, rx, 0, w - rx, h);
+        return true;
+      }
       // A Canon G-series printer on the Android app prints a 4x6 sheet at 600 dpi (High / Best quality, photo or matte paper, or
       // borderless): it gets a 600 dpi page (2400 x 3600) instead of the usual 300 dpi one, so the extra dots carry real picture
       // detail (the finished picture is drawn at 2x or more already; scaling it down to 300 dpi threw that away). 0 = no change.
@@ -61808,8 +61886,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (pair2x6 || (stripTwoUp(key) && !sizedPhoto())) {
           // Classic photo-booth sheet: two identical strips, cut down the middle on an exact integer pixel seam.
           const half = Math.round(c.width / 2);
-          drawFitted(ctx, src, 0, 0, half, c.height);
-          drawFitted(ctx, src, half, 0, c.width - half, c.height);
+          // A printer that cuts the sheet itself (DNP, HiTi, Mitsubishi...) takes a sliver from the middle: see DYE_SUB_CUT_LOSS_MM.
+          const cutLoss = printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null) ? Math.round(DYE_SUB_CUT_LOSS_MM / 25.4 * dpi) : 0;
+          if (!drawTwoUpStripsAroundCut(ctx, src, c.width, c.height, half, cutLoss)) {
+            drawFitted(ctx, src, 0, 0, half, c.height);
+            drawFitted(ctx, src, half, 0, c.width - half, c.height);
+          }
           if (!dyeSubPair2x6 && !isDyeSubPrinter(_hp2x6) && !(_wpDirect && isDyeSubPrinter(_wp2x6.name))) drawStripCutGuide(ctx, c.width, c.height, dpi);
         } else if (epsonSingle2x6On4x6) {
           // Single 2x6 strip on a physical 4x6 sheet (Epson L-series has no 50.8 mm paper size).

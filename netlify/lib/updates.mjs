@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.154', date: '2026-12-05' },
   { version: '1.1.153', date: '2026-12-05' },
   { version: '1.1.152', date: '2026-12-05' },
   { version: '1.1.151', date: '2026-12-05' },
@@ -444,6 +445,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.154 & Website: Two-strip prints on DNP and other photo printers that cut the sheet themselves now keep your frame’s side border on both sides', for: ['website', 'app'], app: '1.1.154',
+    items: [
+      '✂️ On printers that cut the 4x6 sheet into two strips by themselves (like the DNP DS-RX1), a strip with a coloured side border, such as a navy card around a white ticket, now keeps that border on both sides after the cut. Before, the cut took the border on the inside edge, so each strip showed colour on one side only.',
+      '🖨️ Nothing changes for strips with a white edge, or for printers that do not cut the sheet. If the inside border still looks thinner than the outside after cutting, tell us which printer you use and we will fine-tune it.'
+    ]
+  },
   {
     date: '2026-12-05', title: 'Desktop 1.1.153, Android 1.2.67, iPad & iPhone 1.1.76 & Website: Place your movable branded welcome card right over an idle video or poster', for: ['website', 'app', 'android', 'ipad'], app: '1.1.153', android: '1.2.67', ipad: '1.1.76',
     items: [

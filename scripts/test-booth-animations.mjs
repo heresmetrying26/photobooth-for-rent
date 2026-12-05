@@ -18,7 +18,8 @@ const ok = (m) => console.log('PASS:', m);
 for (const id of [
   'welcomeAnimChips', 'welcomeFloatSampleToggle', 'welcomeCornerSampleToggle',
   'lookUpCueToggle', 'pbLookUpCue', 'readyIntroToggle', 'readyIntroStyleChips',
-  'readyIntroPreviewBtn', 'pbReadySplash', 'readyTitle',
+  'readyIntroThemeChips', 'readyIntroThemeHint', 'readyIntroPreviewBtn',
+  'pbReadySplash', 'readyTitle',
   'resultAnimChips', 'resultAnimPreviewBtn',
   'printThankYouToggle', 'pbReceiptSlot', 'pbQrReceiptSlot', 'pbPrintSheen', 'pbPrintBeat'
 ]) {
@@ -27,10 +28,10 @@ for (const id of [
 ok('All animation Setup controls & stage overlay DOM elements present in protected/booth.html');
 
 // 2. Check Guest Screen (2nd monitor) template carries mirrored animation elements
-for (const gid of ['id="gLookUp"', 'id="gReadySplash"', 'id="gReceiptSlot"', 'id="gPrintSheen"', 'id="gPrintBeat"']) {
+for (const gid of ['id="gLookUp"', 'id="gReadyTitle"', 'id="gReadySplash"', 'id="gReceiptSlot"', 'id="gPrintSheen"', 'id="gPrintBeat"']) {
   if (!built.includes(gid)) fail('missing 2nd-monitor Guest Screen element ' + gid);
 }
-ok('2nd-monitor Guest Screen template includes Look-Up cue, Are You Ready splash, Receipt slot, Print sheen & Thank-You beat');
+ok('2nd-monitor Guest Screen template includes Look-Up cue, themed Are You Ready splash, Receipt slot, Print sheen & Thank-You beat');
 
 // 3. Check top-level var hygiene & zero shadowBlur in protected/src/ui/booth-animations.js
 const animSrc = readFileSync(join(ROOT, 'protected', 'src', 'ui', 'booth-animations.js'), 'utf8');
@@ -53,6 +54,15 @@ if (cssStart < 0 || cssEnd < 0) {
   if (/(?:^|[\n}])\s*\.pb-rs-lip i\s*\{[^}]*animation\s*:/.test(animCss)) fail('.pb-rs-lip i must only animate when .pb-receipt-slot.on is active (avoid hidden infinite compositor animations)');
   ok('Animation CSS uses pure GPU transform/opacity only (zero filter / backdrop-filter / hidden infinite animations)');
 }
+const gCssStart = built.indexOf('.pb-ready-splash[data-rtheme="christmas"]{');
+const gCssEnd = built.indexOf('</style></head>', gCssStart);
+if (gCssStart < 0 || gCssEnd < 0) {
+  fail('could not locate 2nd-monitor Guest Screen themed Ready splash CSS');
+} else {
+  const gAnimCss = built.slice(gCssStart, gCssEnd);
+  if (/filter\s*:|backdrop-filter\s*:/.test(gAnimCss)) fail('Guest Screen themed Ready CSS must not use filter or backdrop-filter');
+  ok('2nd-monitor Guest Screen themed Ready CSS uses pure GPU transform/opacity only (zero filter / backdrop-filter)');
+}
 
 // 5. Functional VM tests: sound synthesis, Auto matching, perf tiers, VRAM release, sprite cap, confetti cleanup
 const fxSrc = readFileSync(join(ROOT, 'protected', 'src', 'sound', 'fx-sounds.js'), 'utf8');
@@ -64,9 +74,10 @@ const makeMockCanvas = () => ({
   getContext: () => ({
     createRadialGradient: () => ({ addColorStop() {} }),
     createLinearGradient: () => ({ addColorStop() {} }),
-    beginPath() {}, arc() {}, fill() {}, stroke() {}, clearRect() {},
+    beginPath() {}, arc() {}, ellipse() {}, fill() {}, stroke() {}, clearRect() {},
     save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
-    fillRect() {}, drawImage() {}, moveTo() {}, lineTo() {}, closePath() {}
+    fillRect() {}, drawImage() {}, moveTo() {}, lineTo() {},
+    quadraticCurveTo() {}, bezierCurveTo() {}, closePath() {}
   }),
   toDataURL: () => 'data:image/jpeg;base64,AA=='
 });
@@ -210,28 +221,55 @@ ok('Confetti burst deduplicates rAF, respects low-RAM canvas cap, and zeroes VRA
   vm.runInContext('window._pbGifBuildBusy = 0;', ctx);
   if (typeof queuedStep === 'function') queuedStep(2100);
   if (drawn !== 1) fail('attract animation did not resume after _pbGifBuildBusy returned to 0 (drawn=' + drawn + ')');
-  vm.runInContext('pbStopAttractHost("yieldTest", true); pbRenderAttractFrame = _origRender;', ctx);
+  vm.runInContext('pbStopAttractHost("yieldTest", true); pbRenderAttractFrame = _origRender; _pbPerfTier = "ultra-lite";', ctx);
   ok('Attract animation pauses drawing while a background GIF is building and resumes cleanly after');
 }
 
-// Verify particle seeding works for every single preset without throwing
-for (const preset of ['bokeh', 'confetti', 'aurora', 'coquette', 'y2k', 'film', 'spotlight', 'receipt-live']) {
+// Verify particle seeding & multi-frame rendering work cleanly with low-RAM particle caps across ALL 14 presets
+const allPresets = [
+  'bokeh', 'confetti', 'aurora', 'coquette', 'y2k', 'film', 'spotlight', 'receipt-live',
+  'christmas', 'newyear', 'wedding', 'valentine', 'halloween', 'graduation'
+];
+for (const preset of allPresets) {
   const arr = vm.runInContext(`pbSeedParticles('${preset}', 380, 380, false)`, ctx);
   if (!Array.isArray(arr) || arr.length === 0) fail('pbSeedParticles failed for ' + preset);
+  if (arr.length > 24) fail('ultra-lite particle count too high for ' + preset + ': ' + arr.length);
+  vm.runInContext(`
+    (function () {
+      var cv = document.createElement('canvas'); cv.width = 380; cv.height = 280;
+      var host = { canvas: cv, ctx: cv.getContext('2d'), style: '${preset}', items: pbSeedParticles('${preset}', 380, 280, false), lastT: 1000, pal: pbAnimPalette() };
+      pbRenderAttractFrame(host, 1050);
+      pbRenderAttractFrame(host, 1100);
+      pbRenderAttractFrame(host, 3200);
+    })();
+  `, ctx);
 }
-ok('All 8 trendy attract animation presets seed particles cleanly');
+ok('All 14 attract animation presets (incl. Christmas, New Year, Wedding, Valentine, Halloween, Graduation) seed & render under low-RAM particle caps');
 
-// Verify "ARE YOU READY?" intro style validation, ink contrast, and splash/go lifecycle
+// Verify "ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto theme sync, ink contrast, and timer cleanup
 if (vm.runInContext('readyIntroOn', ctx) !== true) fail('readyIntroOn should default to true');
 if (vm.runInContext("pbValidReadyStyle('curtain')", ctx) !== 'curtain') fail('pbValidReadyStyle should accept curtain');
 if (vm.runInContext("pbValidReadyStyle('minimal')", ctx) !== 'minimal') fail('pbValidReadyStyle should accept minimal');
 if (vm.runInContext("pbValidReadyStyle('bogus')", ctx) !== 'pop') fail('pbValidReadyStyle should fall back to pop');
+for (const rt of ['auto', 'classic', 'christmas', 'newyear', 'wedding', 'birthday', 'valentine', 'halloween', 'graduation', 'fiesta']) {
+  if (vm.runInContext(`pbValidReadyTheme('${rt}')`, ctx) !== rt) fail('pbValidReadyTheme rejected ' + rt);
+  const meta = vm.runInContext(`pbReadyThemeMeta('${rt}', 4, false)`, ctx);
+  if (!meta || !meta.kicker || !meta.title || !meta.goTitle || !meta.accent) fail('pbReadyThemeMeta missing fields for ' + rt);
+}
+vm.runInContext("readyIntroTheme = 'auto'; welcomeAnimStyle = 'christmas';", ctx);
+if (vm.runInContext('pbResolveReadyTheme()', ctx) !== 'christmas') fail('Auto ready theme should follow Christmas welcome animation');
+vm.runInContext("welcomeAnimStyle = 'newyear';", ctx);
+if (vm.runInContext('pbResolveReadyTheme()', ctx) !== 'newyear') fail('Auto ready theme should follow New Year welcome animation');
+vm.runInContext("welcomeAnimStyle = 'confetti';", ctx);
+if (vm.runInContext('pbResolveReadyTheme()', ctx) !== 'birthday') fail('Auto ready theme should map Balloons & Confetti to birthday');
+vm.runInContext("readyIntroTheme = 'halloween';", ctx);
+if (vm.runInContext('pbResolveReadyTheme()', ctx) !== 'halloween') fail('Explicit readyIntroTheme must override auto');
 if (vm.runInContext("pbReadyInkFor('#FFFFFF')", ctx) !== '#1C1A1E') fail('pbReadyInkFor should pick dark ink on bright accent');
 vm.runInContext("lumOf = () => 0.2", ctx);
 if (vm.runInContext("pbReadyInkFor('#C93D27')", ctx) !== '#FFFFFF') fail('pbReadyInkFor should pick white ink on dark accent');
 vm.runInContext("pbPlayReadySplash(); pbPlayReadyGo(); pbClearReadySplash();", ctx);
 if (vm.runInContext('_pbReadyTimers.length', ctx) !== 0) fail('pbClearReadySplash did not clear active splash timers');
-ok('"ARE YOU READY?" intro splash, style validation, contrast ink, and timer cleanup verified');
+ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, contrast ink, and timer cleanup verified');
 
 if (bad) { console.error(bad + ' failure(s).'); process.exit(1); }
 console.log('ALL ANIMATION CHECKS PASSED.');

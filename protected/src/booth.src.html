@@ -25287,6 +25287,19 @@
       font-size: 12px;
     }
 
+    #readyIntroThemeChips {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    #readyIntroThemeChips .chip {
+      justify-content: flex-start;
+      text-align: left;
+      padding: 7px 9px;
+      font-size: 12px;
+    }
+
     /* Animated "ARE YOU READY?" full-frame splash & pulsing "Tap to start" (pure GPU transform/opacity) */
     .pb-ready-splash {
       position: absolute;
@@ -25426,6 +25439,238 @@
       0% { opacity: 0; transform: scale(0.68) translate3d(0, 18px, 0); }
       68% { opacity: 1; transform: scale(1.04) translate3d(0, -2px, 0); }
       100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+    }
+
+    /* Seasonal & Event Themes for "ARE YOU READY?" (100% pure GPU transform/opacity — zero filter / zero canvas) */
+    .pb-ready-splash[data-rtheme="christmas"] {
+      background: radial-gradient(circle at 50% 34%, rgba(160, 22, 36, 0.90) 0%, rgba(12, 50, 32, 0.96) 100%);
+    }
+    .pb-ready-splash[data-rtheme="christmas"].is-curtain { background: transparent; }
+    .pb-ready-splash[data-rtheme="christmas"] .pb-rs-curtain-l,
+    .pb-ready-splash[data-rtheme="christmas"] .pb-rs-curtain-r {
+      background: linear-gradient(180deg, #134029 0%, #0a2417 100%);
+      border-color: #F6C978;
+    }
+    .pb-ready-splash[data-rtheme="christmas"] .pb-rs-kicker { border: 1.5px solid rgba(253, 224, 71, 0.72); }
+    .pb-ready-splash[data-rtheme="christmas"] .pb-rs-sub { color: #FEF3C7; }
+    .ready-overlay.ready-active:not(.edit-preview)[data-rtheme="christmas"] #readyStartBtn,
+    .pb-ready-demo-ui[data-rtheme="christmas"] .pb-demo-tap-btn {
+      border: 2px solid rgba(253, 224, 71, 0.75);
+    }
+    .ready-overlay.ready-active:not(.edit-preview)[data-rtheme="christmas"] .pb-start-halo,
+    .pb-ready-demo-ui[data-rtheme="christmas"] .pb-start-halo {
+      border-color: #F6C978;
+    }
+
+    .pb-ready-splash[data-rtheme="newyear"] {
+      background: radial-gradient(circle at 50% 38%, rgba(56, 44, 14, 0.90) 0%, rgba(9, 12, 26, 0.97) 100%);
+    }
+    .pb-ready-splash[data-rtheme="newyear"].is-curtain { background: transparent; }
+    .pb-ready-splash[data-rtheme="newyear"] .pb-rs-curtain-l,
+    .pb-ready-splash[data-rtheme="newyear"] .pb-rs-curtain-r {
+      background: linear-gradient(180deg, #111834 0%, #070a18 100%);
+      border-color: #FDE047;
+    }
+    .pb-ready-splash[data-rtheme="newyear"] .pb-rs-title { color: #FEF9C3; }
+
+    .pb-ready-splash[data-rtheme="wedding"] {
+      background: radial-gradient(circle at 50% 42%, rgba(58, 48, 38, 0.88) 0%, rgba(18, 15, 14, 0.96) 100%);
+    }
+    .pb-ready-splash[data-rtheme="wedding"].is-curtain { background: transparent; }
+    .pb-ready-splash[data-rtheme="wedding"]::before {
+      content: '';
+      position: absolute;
+      inset: 14px;
+      border: 1.5px solid rgba(212, 175, 55, 0.45);
+      border-radius: 10px;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .pb-ready-splash[data-rtheme="wedding"].is-curtain::before,
+    .pb-ready-splash[data-rtheme="wedding"].is-go::before { display: none; }
+    .pb-ready-splash[data-rtheme="wedding"] .pb-rs-curtain-l,
+    .pb-ready-splash[data-rtheme="wedding"] .pb-rs-curtain-r {
+      background: linear-gradient(180deg, #27221d 0%, #14110f 100%);
+      border-color: #D4AF37;
+    }
+
+    .pb-ready-splash[data-rtheme="birthday"] {
+      background: radial-gradient(circle at 50% 38%, rgba(118, 24, 118, 0.90) 0%, rgba(22, 14, 46, 0.96) 100%);
+    }
+    .pb-ready-splash[data-rtheme="birthday"].is-curtain { background: transparent; }
+    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-curtain-l,
+    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-curtain-r {
+      background: linear-gradient(180deg, #33134a 0%, #170d2e 100%);
+      border-color: #FBBF24;
+    }
+
+    .pb-ready-splash[data-rtheme="valentine"] {
+      background: radial-gradient(circle at 50% 40%, rgba(136, 19, 55, 0.90) 0%, rgba(36, 8, 22, 0.96) 100%);
+    }
+    .pb-ready-splash[data-rtheme="valentine"].is-curtain { background: transparent; }
+    .pb-ready-splash[data-rtheme="valentine"] .pb-rs-curtain-l,
+    .pb-ready-splash[data-rtheme="valentine"] .pb-rs-curtain-r {
+      background: linear-gradient(180deg, #4c0d24 0%, #240714 100%);
+      border-color: #FDA4AF;
+    }
+
+    .pb-ready-splash[data-rtheme="halloween"] {
+      background: radial-gradient(circle at 50% 42%, rgba(88, 28, 135, 0.88) 0%, rgba(14, 9, 22, 0.97) 100%);
+    }
+    .pb-ready-splash[data-rtheme="halloween"].is-curtain { background: transparent; }
+    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-curtain-l,
+    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-curtain-r {
+      background: linear-gradient(180deg, #251138 0%, #10081a 100%);
+      border-color: #F97316;
+    }
+    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-title { color: #FED7AA; }
+
+    .pb-ready-splash[data-rtheme="graduation"] {
+      background: radial-gradient(circle at 50% 40%, rgba(30, 58, 138, 0.90) 0%, rgba(10, 18, 42, 0.97) 100%);
+    }
+    .pb-ready-splash[data-rtheme="graduation"].is-curtain { background: transparent; }
+    .pb-ready-splash[data-rtheme="graduation"] .pb-rs-curtain-l,
+    .pb-ready-splash[data-rtheme="graduation"] .pb-rs-curtain-r {
+      background: linear-gradient(180deg, #162b61 0%, #0a1430 100%);
+      border-color: #FBBF24;
+    }
+
+    .pb-ready-splash[data-rtheme="fiesta"] {
+      background: radial-gradient(circle at 50% 40%, rgba(154, 52, 18, 0.90) 0%, rgba(15, 48, 58, 0.96) 100%);
+    }
+    .pb-ready-splash[data-rtheme="fiesta"].is-curtain { background: transparent; }
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-curtain-l,
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-curtain-r {
+      background: linear-gradient(180deg, #164854 0%, #0d2b34 100%);
+      border-color: #FACC15;
+    }
+
+    .pb-ready-splash.is-go[data-rtheme] {
+      background: radial-gradient(circle at 50% 50%, rgba(18, 16, 22, 0.56) 0%, rgba(10, 10, 14, 0.34) 100%);
+    }
+
+    /* Ultra-light 8-element GPU accent sparkles inside themed splashes (only rendered while splash is visible) */
+    .pb-rs-fx {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+      display: none;
+    }
+
+    .pb-ready-splash.on[data-rtheme]:not([data-rtheme="classic"]) .pb-rs-fx {
+      display: block;
+    }
+
+    .pb-rs-fx i {
+      position: absolute;
+      display: block;
+      width: 10px;
+      height: 10px;
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+
+    .pb-rs-fx i:nth-child(1) { left: 10%; top: 18%; }
+    .pb-rs-fx i:nth-child(2) { left: 24%; top: 74%; }
+    .pb-rs-fx i:nth-child(3) { left: 36%; top: 14%; }
+    .pb-rs-fx i:nth-child(4) { left: 64%; top: 16%; }
+    .pb-rs-fx i:nth-child(5) { left: 78%; top: 76%; }
+    .pb-rs-fx i:nth-child(6) { left: 88%; top: 22%; }
+    .pb-rs-fx i:nth-child(7) { left: 16%; top: 52%; }
+    .pb-rs-fx i:nth-child(8) { left: 84%; top: 50%; }
+
+    /* Christmas snow dots + gold stars */
+    .pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i {
+      border-radius: 50%;
+      background: #FFFFFF;
+      animation: pbRsFall 0.95s ease-out forwards;
+    }
+    .pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i:nth-child(odd) {
+      width: 14px; height: 14px; border-radius: 0; background: #FDE047;
+      clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+    }
+
+    /* New Year gold starbursts */
+    .pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i {
+      width: 16px; height: 16px; background: #FDE047;
+      clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+      animation: pbRsBurst 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i:nth-child(even) { background: #FFFFFF; width: 11px; height: 11px; }
+
+    /* Wedding champagne pearls */
+    .pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i {
+      width: 10px; height: 10px; border-radius: 50%; background: #F6C978;
+      animation: pbRsRise 0.95s ease-out forwards;
+    }
+    .pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i:nth-child(even) { background: #FFF8E7; width: 7px; height: 7px; }
+
+    /* Birthday & Fiesta tumbling confetti chips */
+    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i,
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i {
+      width: 12px; height: 7px; border-radius: 2px;
+      animation: pbRsConfetti 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+1) { background: #FBBF24; }
+    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+2) { background: #EC4899; }
+    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+3) { background: #60A5FA; }
+    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+4) { background: #34D399; }
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+1) { background: #F97316; }
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+2) { background: #14B8A6; }
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+3) { background: #FACC15; }
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+4) { background: #EC4899; }
+
+    /* Valentine floating hearts */
+    .pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i {
+      width: 15px; height: 14px; background: #FB7185;
+      clip-path: polygon(50% 22%, 70% 0%, 100% 24%, 100% 50%, 50% 100%, 0% 50%, 0% 24%, 30% 0%);
+      animation: pbRsRise 0.92s ease-out forwards;
+    }
+    .pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i:nth-child(even) { background: #FBCFE8; width: 11px; height: 10px; }
+
+    /* Halloween glowing embers */
+    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i {
+      width: 10px; height: 10px; border-radius: 50%; background: #F97316;
+      animation: pbRsRise 0.92s ease-out forwards;
+    }
+    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(3n) { background: #A855F7; }
+    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(4n) { background: #84CC16; width: 8px; height: 8px; }
+
+    /* Graduation rising academic gold diamonds */
+    .pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i {
+      width: 13px; height: 13px; background: #FBBF24;
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+      animation: pbRsRise 0.92s ease-out forwards;
+    }
+    .pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i:nth-child(even) { background: #93C5FD; width: 9px; height: 9px; }
+
+    .pb-rs-fx i:nth-child(2n) { animation-delay: 0.08s; }
+    .pb-rs-fx i:nth-child(3n) { animation-delay: 0.14s; }
+
+    @keyframes pbRsFall {
+      0% { opacity: 0; transform: translate3d(0, -24px, 0) scale(0.5); }
+      35% { opacity: 0.95; }
+      100% { opacity: 0.15; transform: translate3d(8px, 34px, 0) scale(1.05); }
+    }
+
+    @keyframes pbRsBurst {
+      0% { opacity: 0; transform: scale(0.25) rotate(0deg); }
+      45% { opacity: 1; transform: scale(1.22) rotate(32deg); }
+      100% { opacity: 0.2; transform: scale(0.85) rotate(68deg); }
+    }
+
+    @keyframes pbRsRise {
+      0% { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.55); }
+      40% { opacity: 0.95; }
+      100% { opacity: 0.15; transform: translate3d(0, -32px, 0) scale(1.1); }
+    }
+
+    @keyframes pbRsConfetti {
+      0% { opacity: 0; transform: translate3d(0, 22px, 0) rotate(0deg) scale(0.6); }
+      38% { opacity: 1; }
+      100% { opacity: 0.2; transform: translate3d(10px, -28px, 0) rotate(145deg) scale(1.05); }
     }
 
     /* Live mirror Ready screen: tap-anywhere, breathing "ARE YOU READY?", pulsing "Tap to start" */
@@ -25641,7 +25886,8 @@
       .pb-sample-sheen,
       .pb-confetti-cv,
       .pb-start-halo,
-      .pb-btn-sheen {
+      .pb-btn-sheen,
+      .pb-rs-fx {
         display: none !important;
       }
 
@@ -29218,11 +29464,26 @@
               <input type="checkbox" id="readyIntroToggle" checked>
             </label>
             <div id="readyIntroStyleRow" style="margin-top:8px;">
+              <p class="sub-label" style="margin:0 0 5px;">Reveal style</p>
               <div class="chip-row" id="readyIntroStyleChips" role="group" aria-label="Are you ready animation style">
                 <button type="button" class="chip active" data-ready-style="pop">✨ Kinetic Pop</button>
                 <button type="button" class="chip" data-ready-style="curtain">🎭 Curtain</button>
                 <button type="button" class="chip" data-ready-style="minimal">◽ Minimal</button>
               </div>
+              <p class="sub-label" style="margin:10px 0 5px;">Event / Holiday theme</p>
+              <div class="chip-row" id="readyIntroThemeChips" role="group" aria-label="Are you ready event theme">
+                <button type="button" class="chip active" data-ready-theme="auto">✨ Auto (Match booth)</button>
+                <button type="button" class="chip" data-ready-theme="classic">🎬 Studio Pop</button>
+                <button type="button" class="chip" data-ready-theme="christmas">🎄 Christmas</button>
+                <button type="button" class="chip" data-ready-theme="newyear">🎆 New Year</button>
+                <button type="button" class="chip" data-ready-theme="wedding">💍 Wedding &amp; Gala</button>
+                <button type="button" class="chip" data-ready-theme="birthday">🎂 Birthday Party</button>
+                <button type="button" class="chip" data-ready-theme="valentine">💘 Valentine / Love</button>
+                <button type="button" class="chip" data-ready-theme="halloween">🎃 Halloween</button>
+                <button type="button" class="chip" data-ready-theme="graduation">🎓 Graduation</button>
+                <button type="button" class="chip" data-ready-theme="fiesta">🌺 Tropical / Fiesta</button>
+              </div>
+              <p class="panel-hint" id="readyIntroThemeHint" style="margin:5px 0 0;">Auto automatically matches your Welcome screen animation &amp; colors.</p>
               <button type="button" class="after-welcome-jump" id="readyIntroPreviewBtn" style="margin:8px 0 0;">▶ Preview &ldquo;Are you ready?&rdquo; animation</button>
             </div>
             <p class="panel-hint" style="margin:6px 0 0;">After guests tap Welcome (or pick a layout), plays a bold &ldquo;ARE YOU READY?&rdquo; reveal into the live mirror with a pulsing &ldquo;Tap to start&rdquo; button (guests can tap anywhere to begin).</p>
@@ -30357,6 +30618,12 @@
                 <p class="sub-label" style="margin:0 0 6px;">Attract screen animation</p>
                 <div class="chip-row" id="welcomeAnimChips" role="group" aria-label="Welcome screen animation">
                   <button type="button" class="chip active" data-anim="auto">✨ Auto (Match theme)</button>
+                  <button type="button" class="chip" data-anim="christmas">🎄 Christmas Snow &amp; Lights</button>
+                  <button type="button" class="chip" data-anim="newyear">🎆 New Year Fireworks</button>
+                  <button type="button" class="chip" data-anim="wedding">💍 Wedding Petals &amp; Gold</button>
+                  <button type="button" class="chip" data-anim="valentine">💘 Valentine Hearts</button>
+                  <button type="button" class="chip" data-anim="halloween">🎃 Halloween Spooky Glow</button>
+                  <button type="button" class="chip" data-anim="graduation">🎓 Graduation Caps &amp; Gold</button>
                   <button type="button" class="chip" data-anim="bokeh">🌟 Golden Bokeh</button>
                   <button type="button" class="chip" data-anim="confetti">🎈 Balloons &amp; Confetti</button>
                   <button type="button" class="chip" data-anim="aurora">🌈 Liquid Aurora</button>
@@ -30930,6 +31197,7 @@
           <div class="pb-ready-splash" id="pbReadySplash" aria-hidden="true" hidden>
             <div class="pb-rs-curtain-l"></div>
             <div class="pb-rs-curtain-r"></div>
+            <div class="pb-rs-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <div class="pb-rs-inner">
               <span class="pb-rs-kicker">4 SHOTS READY</span>
               <strong class="pb-rs-title">ARE YOU READY?</strong>
@@ -63470,6 +63738,30 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '@keyframes pbReadyTitlePulse{0%,100%{transform:scale(1);opacity:.94;}50%{transform:scale(1.045);opacity:1;}}' +
         '@keyframes pbReadyBtnPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.055);}}' +
         '@keyframes pbStartHalo{0%{opacity:.82;transform:scale(1);}100%{opacity:0;transform:scale(1.36,1.62);}}' +
+        '.pb-ready-splash[data-rtheme="christmas"]{background:radial-gradient(circle at 50% 34%,rgba(160,22,36,.9),rgba(12,50,32,.96));}.pb-ready-splash[data-rtheme="christmas"].is-curtain{background:transparent;}.pb-ready-splash[data-rtheme="christmas"] .pb-rs-curtain-l,.pb-ready-splash[data-rtheme="christmas"] .pb-rs-curtain-r{background:linear-gradient(180deg,#134029,#0a2417);border-color:#F6C978;}' +
+        '.pb-ready-splash[data-rtheme="newyear"]{background:radial-gradient(circle at 50% 38%,rgba(56,44,14,.9),rgba(9,12,26,.97));}.pb-ready-splash[data-rtheme="newyear"].is-curtain{background:transparent;}.pb-ready-splash[data-rtheme="newyear"] .pb-rs-curtain-l,.pb-ready-splash[data-rtheme="newyear"] .pb-rs-curtain-r{background:linear-gradient(180deg,#111834,#070a18);border-color:#FDE047;}.pb-ready-splash[data-rtheme="newyear"] .pb-rs-title{color:#FEF9C3;}' +
+        '.pb-ready-splash[data-rtheme="wedding"]{background:radial-gradient(circle at 50% 42%,rgba(58,48,38,.88),rgba(18,15,14,.96));}.pb-ready-splash[data-rtheme="wedding"].is-curtain{background:transparent;}.pb-ready-splash[data-rtheme="wedding"] .pb-rs-curtain-l,.pb-ready-splash[data-rtheme="wedding"] .pb-rs-curtain-r{background:linear-gradient(180deg,#27221d,#14110f);border-color:#D4AF37;}' +
+        '.pb-ready-splash[data-rtheme="birthday"]{background:radial-gradient(circle at 50% 38%,rgba(118,24,118,.9),rgba(22,14,46,.96));}.pb-ready-splash[data-rtheme="birthday"].is-curtain{background:transparent;}.pb-ready-splash[data-rtheme="birthday"] .pb-rs-curtain-l,.pb-ready-splash[data-rtheme="birthday"] .pb-rs-curtain-r{background:linear-gradient(180deg,#33134a,#170d2e);border-color:#FBBF24;}' +
+        '.pb-ready-splash[data-rtheme="valentine"]{background:radial-gradient(circle at 50% 40%,rgba(136,19,55,.9),rgba(36,8,22,.96));}.pb-ready-splash[data-rtheme="valentine"].is-curtain{background:transparent;}.pb-ready-splash[data-rtheme="valentine"] .pb-rs-curtain-l,.pb-ready-splash[data-rtheme="valentine"] .pb-rs-curtain-r{background:linear-gradient(180deg,#4c0d24,#240714);border-color:#FDA4AF;}' +
+        '.pb-ready-splash[data-rtheme="halloween"]{background:radial-gradient(circle at 50% 42%,rgba(88,28,135,.88),rgba(14,9,22,.97));}.pb-ready-splash[data-rtheme="halloween"].is-curtain{background:transparent;}.pb-ready-splash[data-rtheme="halloween"] .pb-rs-curtain-l,.pb-ready-splash[data-rtheme="halloween"] .pb-rs-curtain-r{background:linear-gradient(180deg,#251138,#10081a);border-color:#F97316;}.pb-ready-splash[data-rtheme="halloween"] .pb-rs-title{color:#FED7AA;}' +
+        '.pb-ready-splash[data-rtheme="graduation"]{background:radial-gradient(circle at 50% 40%,rgba(30,58,138,.9),rgba(10,18,42,.97));}.pb-ready-splash[data-rtheme="graduation"].is-curtain{background:transparent;}.pb-ready-splash[data-rtheme="graduation"] .pb-rs-curtain-l,.pb-ready-splash[data-rtheme="graduation"] .pb-rs-curtain-r{background:linear-gradient(180deg,#162b61,#0a1430);border-color:#FBBF24;}' +
+        '.pb-ready-splash[data-rtheme="fiesta"]{background:radial-gradient(circle at 50% 40%,rgba(154,52,18,.9),rgba(15,48,58,.96));}.pb-ready-splash[data-rtheme="fiesta"].is-curtain{background:transparent;}.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-curtain-l,.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-curtain-r{background:linear-gradient(180deg,#164854,#0d2b34);border-color:#FACC15;}' +
+        '.pb-ready-splash.is-go[data-rtheme]{background:radial-gradient(circle at 50% 50%,rgba(18,16,22,.56),rgba(10,10,14,.34));}' +
+        '.pb-rs-fx{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;display:none;}.pb-ready-splash.on[data-rtheme]:not([data-rtheme="classic"]) .pb-rs-fx{display:block;}' +
+        '.pb-rs-fx i{position:absolute;display:block;width:12px;height:12px;opacity:0;}.pb-rs-fx i:nth-child(1){left:10%;top:18%;}.pb-rs-fx i:nth-child(2){left:24%;top:74%;}.pb-rs-fx i:nth-child(3){left:36%;top:14%;}.pb-rs-fx i:nth-child(4){left:64%;top:16%;}.pb-rs-fx i:nth-child(5){left:78%;top:76%;}.pb-rs-fx i:nth-child(6){left:88%;top:22%;}.pb-rs-fx i:nth-child(7){left:16%;top:52%;}.pb-rs-fx i:nth-child(8){left:84%;top:50%;}' +
+        '.pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i{border-radius:50%;background:#fff;animation:pbRsFall .95s ease-out forwards;}.pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i:nth-child(odd){width:16px;height:16px;border-radius:0;background:#FDE047;clip-path:polygon(50% 0%,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%);}' +
+        '.pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i{width:18px;height:18px;background:#FDE047;clip-path:polygon(50% 0%,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%);animation:pbRsBurst .85s cubic-bezier(.16,1,.3,1) forwards;}.pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i:nth-child(even){background:#fff;width:12px;height:12px;}' +
+        '.pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i{border-radius:50%;background:#F6C978;animation:pbRsRise .95s ease-out forwards;}.pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i:nth-child(even){background:#FFF8E7;width:8px;height:8px;}' +
+        '.pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i,.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i{width:14px;height:8px;border-radius:2px;animation:pbRsConfetti .85s cubic-bezier(.16,1,.3,1) forwards;}' +
+        '.pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+1){background:#FBBF24;}.pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+2){background:#EC4899;}.pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+3){background:#60A5FA;}.pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+4){background:#34D399;}' +
+        '.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+1){background:#F97316;}.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+2){background:#14B8A6;}.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+3){background:#FACC15;}.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+4){background:#EC4899;}' +
+        '.pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i{width:16px;height:15px;background:#FB7185;clip-path:polygon(50% 22%,70% 0%,100% 24%,100% 50%,50% 100%,0% 50%,0% 24%,30% 0%);animation:pbRsRise .92s ease-out forwards;}.pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i:nth-child(even){background:#FBCFE8;width:12px;height:11px;}' +
+        '.pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i{border-radius:50%;background:#F97316;animation:pbRsRise .92s ease-out forwards;}.pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(3n){background:#A855F7;}.pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(4n){background:#84CC16;}' +
+        '.pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i{width:14px;height:14px;background:#FBBF24;clip-path:polygon(50% 0%,100% 50%,50% 100%,0% 50%);animation:pbRsRise .92s ease-out forwards;}.pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i:nth-child(even){background:#93C5FD;width:10px;height:10px;}' +
+        '@keyframes pbRsFall{0%{opacity:0;transform:translate3d(0,-24px,0) scale(.5);}35%{opacity:.95;}100%{opacity:.15;transform:translate3d(8px,34px,0) scale(1.05);}}' +
+        '@keyframes pbRsBurst{0%{opacity:0;transform:scale(.25) rotate(0deg);}45%{opacity:1;transform:scale(1.22) rotate(32deg);}100%{opacity:.2;transform:scale(.85) rotate(68deg);}}' +
+        '@keyframes pbRsRise{0%{opacity:0;transform:translate3d(0,26px,0) scale(.55);}40%{opacity:.95;}100%{opacity:.15;transform:translate3d(0,-32px,0) scale(1.1);}}' +
+        '@keyframes pbRsConfetti{0%{opacity:0;transform:translate3d(0,22px,0) rotate(0deg) scale(.6);}38%{opacity:1;}100%{opacity:.2;transform:translate3d(10px,-28px,0) rotate(145deg) scale(1.05);}}' +
         '</style></head><body class="ps">' +
         '<button class="fs" id="fs" type="button">⛶ Click for full screen</button>' +
         '<div class="pk hide" id="pk"><p class="pkt">Choose your layout</p><p class="pksb">Tap a design to start your session</p><div class="pkg" id="pkg"></div><button type="button" class="pk-back hide" id="pkBack">&larr; Back</button></div>' +
@@ -63480,8 +63772,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '<div><p class="ev" id="ev"></p><p class="dt" id="dt"></p><div class="pwr hide" id="pwr"></div></div>' +
         '</div>' +
         '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo"><div class="pb-print-sheen" id="gPrintSheen" aria-hidden="true"></div><div class="pb-receipt-slot" id="gReceiptSlot" aria-hidden="true"><div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div></div>' +
-        '<div class="gready hide" id="gReady"><p class="gready-title">Are you ready?</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Tap to start</button></div>' +
-        '<div class="pb-ready-splash hide" id="gReadySplash" aria-hidden="true"><div class="pb-rs-curtain-l"></div><div class="pb-rs-curtain-r"></div><div class="pb-rs-inner"><span class="pb-rs-kicker">4 SHOTS READY</span><strong class="pb-rs-title">ARE YOU READY?</strong><span class="pb-rs-sub">Check your pose · Tap to start</span></div></div>' +
+        '<div class="gready hide" id="gReady"><p class="gready-title" id="gReadyTitle">Are you ready?</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Tap to start</button></div>' +
+        '<div class="pb-ready-splash hide" id="gReadySplash" aria-hidden="true"><div class="pb-rs-curtain-l"></div><div class="pb-rs-curtain-r"></div><div class="pb-rs-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="pb-rs-inner"><span class="pb-rs-kicker">4 SHOTS READY</span><strong class="pb-rs-title">ARE YOU READY?</strong><span class="pb-rs-sub">Check your pose · Tap to start</span></div></div>' +
         '<div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>' +
         '<div class="g-lookup" id="gLookUp" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="ch1"><path d="M12 34L32 14L52 34" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 34L32 14L52 34" stroke="#FFFFFF" stroke-width="7"/></g><g class="ch2"><path d="M12 52L32 32L52 52" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 52L32 32L52 52" stroke="#FFFFFF" stroke-width="7"/></g></svg><span>Look Up!</span></div>' +
         '<div class="flash" id="flash"></div>' +
@@ -63504,7 +63796,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           pk: $g('pk'), pkg: $g('pkg'), pkBack: $g('pkBack'), pkSig: '', gb: $g('gb'), gRetake: $g('gRetake'), gDone: $g('gDone'), wasRev: false,
           gResActs: $g('gResActs'), gPrint: $g('gPrint'), gNext: $g('gNext'),
           gCopiesModal: $g('gCopiesModal'), gCopiesTitle: $g('gCopiesTitle'), gCopiesMinus: $g('gCopiesMinus'), gCopiesVal: $g('gCopiesVal'), gCopiesPlus: $g('gCopiesPlus'), gCopiesLeft: $g('gCopiesLeft'), gCopiesCancel: $g('gCopiesCancel'), gCopiesGo: $g('gCopiesGo'), gCopyN: 1, gCopyMax: 1,
-          gReady: $g('gReady'), gReadySub: $g('gReadySub'), gReadyBtn: $g('gReadyBtn'),
+          gReady: $g('gReady'), gReadyTitle: $g('gReadyTitle'), gReadySub: $g('gReadySub'), gReadyBtn: $g('gReadyBtn'),
           glogo: $g('glogo'), lgImg: $g('lgImg'), clogo: $g('clogo'), pwr: $g('pwr'), brandSig: '',
           galleryPill: $g('galleryPill'), galleryCard: $g('guestGallery'), galleryQr: $g('guestGalleryQr'), galleryLink: $g('guestGalleryLink'),
           lk: $g('lk'), lkPill: $g('lkPill'), lkRow: $g('lkRow'), lkSig: '',
@@ -63657,25 +63949,29 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var gsp = G.readySplash;
               if (a === 'hide') {
                 gsp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+                gsp.removeAttribute('data-rtheme');
                 gsp.classList.add('hide');
               } else if (a === 'leave') {
                 gsp.classList.add('leaving');
               } else {
+                var gp = (b && typeof b === 'object') ? b : null;
                 var gk = gsp.querySelector('.pb-rs-kicker');
                 var gt = gsp.querySelector('.pb-rs-title');
                 var gs = gsp.querySelector('.pb-rs-sub');
-                var gAccR = c || (typeof welcomeBtnColor === 'string' && welcomeBtnColor) || '#C93D27';
-                var gInkR = (typeof lumOf === 'function' && lumOf(gAccR) > 0.62) ? '#1C1A1E' : '#FFFFFF';
+                var gAccR = (gp && gp.accent) || c || (typeof welcomeBtnColor === 'string' && welcomeBtnColor) || '#C93D27';
+                var gInkR = (gp && gp.ink) || ((typeof lumOf === 'function' && lumOf(gAccR) > 0.62) ? '#1C1A1E' : '#FFFFFF');
                 gsp.style.setProperty('--pb-ready-accent', gAccR);
                 gsp.style.setProperty('--pb-ready-ink', gInkR);
+                if (gp && gp.theme) gsp.setAttribute('data-rtheme', gp.theme);
+                else gsp.removeAttribute('data-rtheme');
                 if (a === 'go') {
-                  if (gk) gk.textContent = b || '1ST PHOTO';
-                  if (gt) gt.textContent = "LET'S GO!";
-                  if (gs) gs.textContent = 'Strike a pose!';
+                  if (gk) gk.textContent = (gp && gp.kicker) || (typeof b === 'string' && b) || '1ST PHOTO';
+                  if (gt) gt.textContent = (gp && gp.title) || "LET'S GO!";
+                  if (gs) gs.textContent = (gp && gp.sub) || 'Strike a pose!';
                 } else {
-                  if (gk) gk.textContent = b || 'READY';
-                  if (gt) gt.textContent = 'ARE YOU READY?';
-                  if (gs) gs.textContent = 'Check your pose · Tap to start';
+                  if (gk) gk.textContent = (gp && gp.kicker) || (typeof b === 'string' && b) || 'READY';
+                  if (gt) gt.textContent = (gp && gp.title) || 'ARE YOU READY?';
+                  if (gs) gs.textContent = (gp && gp.sub) || 'Check your pose · Tap to start';
                 }
                 gsp.classList.remove('hide', 'on', 'leaving', 'is-curtain', 'is-go');
                 if (a === 'curtain') gsp.classList.add('is-curtain');
@@ -64011,10 +64307,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const showGReady = psMode && ready && !pickOpen;
             G.gReady.classList.toggle('hide', !showGReady);
             if (showGReady) {
-              const gAccBtn = welcomeBtnColor || '#C93D27';
+              const gMeta = (typeof pbReadyThemeMeta === 'function') ? pbReadyThemeMeta(typeof readyIntroTheme === 'string' ? readyIntroTheme : 'auto', 4, false) : null;
+              const gAccBtn = (gMeta && gMeta.accent) || welcomeBtnColor || '#C93D27';
+              const gInkBtn = (gMeta && gMeta.ink) || ((typeof lumOf === 'function' && lumOf(gAccBtn) > 0.62) ? '#1C1A1E' : '#FFFFFF');
               G.gReady.style.setProperty('--pb-ready-accent', gAccBtn);
-              G.gReady.style.setProperty('--pb-ready-ink', (typeof lumOf === 'function' && lumOf(gAccBtn) > 0.62) ? '#1C1A1E' : '#FFFFFF');
+              G.gReady.style.setProperty('--pb-ready-ink', gInkBtn);
+              if (gMeta && gMeta.theme) G.gReady.setAttribute('data-rtheme', gMeta.theme);
               G.gReady.classList.toggle('pb-ready-minimal', typeof readyIntroStyle === 'string' && readyIntroStyle === 'minimal');
+              if (G.gReadyTitle) G.gReadyTitle.textContent = (gMeta && gMeta.readyTitle) || 'Are you ready?';
               if (G.gReadySub) G.gReadySub.textContent = readySub ? readySub.textContent : '';
               if (G.gReadyBtn) G.gReadyBtn.textContent = readyOverlay.classList.contains('hands') ? (fx.hands === 'smile' ? 'Smile to start' : 'Wave to start') : 'Tap to start';
             }
@@ -94672,6 +94972,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           lookUpCueOn: typeof lookUpCueOn === 'boolean' ? lookUpCueOn : true,
           readyIntroOn: typeof readyIntroOn === 'boolean' ? readyIntroOn : true,
           readyIntroStyle: typeof readyIntroStyle === 'string' ? readyIntroStyle : 'pop',
+          readyIntroTheme: typeof readyIntroTheme === 'string' ? readyIntroTheme : 'auto',
           resultAnimStyle: typeof resultAnimStyle === 'string' ? resultAnimStyle : 'auto',
           printThankYouOn: typeof printThankYouOn === 'boolean' ? printThankYouOn : true,
           welcomeCustomOn: welcomeCustomOn,
@@ -95038,6 +95339,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof s.readyIntroStyle === 'string') {
             if (typeof setReadyIntroStyleUI === 'function') setReadyIntroStyleUI(s.readyIntroStyle);
             else readyIntroStyle = s.readyIntroStyle;
+          }
+          if (typeof s.readyIntroTheme === 'string') {
+            if (typeof setReadyIntroThemeUI === 'function') setReadyIntroThemeUI(s.readyIntroTheme);
+            else readyIntroTheme = s.readyIntroTheme;
           }
           if (typeof s.resultAnimStyle === 'string') {
             if (typeof setResultAnimStyleUI === 'function') setResultAnimStyleUI(s.resultAnimStyle);

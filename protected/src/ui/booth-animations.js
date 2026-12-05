@@ -8,12 +8,13 @@
 // - Pure transform/opacity CSS transitions (zero animated filter: blur / drop-shadow / backdrop-filter).
 // - Zero ctx.shadowBlur in rAF loops, zero detached 2nd-monitor window references, live draw-time watchdog.
 
-var welcomeAnimStyle = 'auto';        // auto | bokeh | confetti | aurora | coquette | y2k | film | spotlight | receipt-live | none
+var welcomeAnimStyle = 'auto';        // auto | bokeh | confetti | aurora | coquette | y2k | film | spotlight | receipt-live | christmas | newyear | wedding | valentine | halloween | graduation | none
 var welcomeFloatSample = true;        // animate the sample photo strip on Branded Card
 var welcomeCornerSample = false;      // optional floating sample strip in bottom-right corner for Live Camera / Poster
 var lookUpCueOn = true;               // animated upward arrows pointing to the camera right before shutter
 var readyIntroOn = true;              // show animated "ARE YOU READY?" splash + pulsing "Tap to start" before 1st shot
 var readyIntroStyle = 'pop';          // pop | curtain | minimal
+var readyIntroTheme = 'auto';         // auto | classic | christmas | newyear | wedding | birthday | valentine | halloween | graduation | fiesta
 var resultAnimStyle = 'auto';         // auto | receipt-feed | studio-slide | polaroid | flash-confetti | none
 var printThankYouOn = true;           // stylized "Printing · Thank you!" visual beat when printing starts
 var welcomeSampleFloatUrl = '';       // standalone lightweight JPEG data URL of the sample strip for floating overlay
@@ -56,7 +57,7 @@ function pbReducedMotion() {
 }
 
 function pbValidWelcomeAnim(v) {
-  var list = ['auto', 'bokeh', 'confetti', 'aurora', 'coquette', 'y2k', 'film', 'spotlight', 'receipt-live', 'none'];
+  var list = ['auto', 'bokeh', 'confetti', 'aurora', 'coquette', 'y2k', 'film', 'spotlight', 'receipt-live', 'christmas', 'newyear', 'wedding', 'valentine', 'halloween', 'graduation', 'none'];
   return list.indexOf(v) !== -1 ? v : 'auto';
 }
 
@@ -68,6 +69,97 @@ function pbValidResultAnim(v) {
 function pbValidReadyStyle(v) {
   var list = ['pop', 'curtain', 'minimal'];
   return list.indexOf(v) !== -1 ? v : 'pop';
+}
+
+function pbValidReadyTheme(v) {
+  var list = ['auto', 'classic', 'christmas', 'newyear', 'wedding', 'birthday', 'valentine', 'halloween', 'graduation', 'fiesta'];
+  return list.indexOf(v) !== -1 ? v : 'auto';
+}
+
+function pbResolveReadyTheme() {
+  var t = pbValidReadyTheme(readyIntroTheme);
+  if (t !== 'auto') return t;
+  var wa = pbResolveWelcomeAnim();
+  if (wa === 'christmas' || wa === 'newyear' || wa === 'wedding' || wa === 'valentine' || wa === 'halloween' || wa === 'graduation') return wa;
+  if (wa === 'confetti') return 'birthday';
+  if (wa === 'coquette') return 'valentine';
+  if (wa === 'spotlight') return 'wedding';
+  return 'classic';
+}
+
+function pbReadyThemeMeta(theme, shots, isRc) {
+  var t = pbValidReadyTheme(theme);
+  if (t === 'auto') t = pbResolveReadyTheme();
+  var defAcc = (typeof welcomeBtnColor === 'string' && welcomeBtnColor) ? welcomeBtnColor : '#C93D27';
+  var shotLbl = isRc ? 'RECEIPT PHOTOBOOTH' : ((shots || 4) + ((shots || 4) === 1 ? ' SHOT READY' : ' SHOTS READY'));
+  var map = {
+    'christmas': {
+      kicker: '🎄 MERRY & BRIGHT', title: 'ARE YOU READY?', sub: 'Festive pose · Tap to start',
+      goKicker: '❄️ 1ST PHOTO', goTitle: 'HO HO POSE!', goSub: 'Big holiday smiles!',
+      readyTitle: 'Merry & Ready?', accent: '#C81E2B',
+      confetti: ['#DC2626', '#15803D', '#FBBF24', '#FFFFFF', '#FCA5A5']
+    },
+    'newyear': {
+      kicker: '✨ HAPPY NEW YEAR', title: 'ARE YOU READY?', sub: 'Countdown to shine · Tap to start',
+      goKicker: '🥂 1ST PHOTO', goTitle: 'CHEERS & POSE!', goSub: 'Bring on the new year!',
+      readyTitle: 'Ready to Celebrate?', accent: '#EAB308',
+      confetti: ['#FDE047', '#D4AF37', '#FFFFFF', '#F59E0B', '#E5E7EB']
+    },
+    'wedding': {
+      kicker: '💍 FOREVER BEGINS', title: 'ARE YOU READY?', sub: 'Capture the magic · Tap to start',
+      goKicker: '✨ 1ST PHOTO', goTitle: 'SMILE & SHINE!', goSub: 'Picture perfect!',
+      readyTitle: 'Are you ready?', accent: '#C5A059',
+      confetti: ['#D4AF37', '#FFF8E7', '#F6C978', '#FBCFE8', '#FFFFFF']
+    },
+    'birthday': {
+      kicker: "🎂 IT'S PARTY TIME", title: 'ARE YOU READY?', sub: 'Make a wish · Tap to start',
+      goKicker: '🎉 1ST PHOTO', goTitle: 'PARTY POSE!', goSub: 'Show your biggest smile!',
+      readyTitle: 'Ready to Party?', accent: '#EC4899',
+      confetti: ['#EC4899', '#FBBF24', '#60A5FA', '#A78BFA', '#34D399']
+    },
+    'valentine': {
+      kicker: '💘 FEEL THE LOVE', title: 'ARE YOU READY?', sub: 'Sweet moments · Tap to start',
+      goKicker: '💖 1ST PHOTO', goTitle: 'LOVE & POSE!', goSub: 'Give a sweet smile!',
+      readyTitle: 'Ready for Love?', accent: '#E11D48',
+      confetti: ['#F43F5E', '#FDA4AF', '#FFF1F2', '#FB7185', '#FDE68A']
+    },
+    'halloween': {
+      kicker: '🎃 SPOOKY SNAPSHOT', title: 'ARE YOU READY?', sub: 'Show your costume · Tap to start',
+      goKicker: '👻 1ST PHOTO', goTitle: 'BOO! POSE!', goSub: 'Spooky smiles!',
+      readyTitle: 'Dare to Pose?', accent: '#F97316',
+      confetti: ['#F97316', '#A855F7', '#84CC16', '#FBBF24', '#FFFFFF']
+    },
+    'graduation': {
+      kicker: '🎓 CONGRATS GRAD', title: 'ARE YOU READY?', sub: 'Celebrate the milestone · Tap to start',
+      goKicker: '🌟 1ST PHOTO', goTitle: 'HATS OFF! POSE!', goSub: 'You made it!',
+      readyTitle: 'Ready, Grad?', accent: '#D97706',
+      confetti: ['#FBBF24', '#1D4ED8', '#FFFFFF', '#F59E0B', '#93C5FD']
+    },
+    'fiesta': {
+      kicker: '🌺 FIESTA TIME', title: 'ARE YOU READY?', sub: 'Bring the energy · Tap to start',
+      goKicker: '🌴 1ST PHOTO', goTitle: 'VAMOS! POSE!', goSub: 'Fun poses only!',
+      readyTitle: 'Fiesta Ready?', accent: '#EA580C',
+      confetti: ['#F97316', '#14B8A6', '#FACC15', '#EC4899', '#84CC16']
+    }
+  };
+  var m = map[t] || {
+    kicker: shotLbl, title: 'ARE YOU READY?', sub: 'Check your pose · Tap to start',
+    goKicker: '1ST PHOTO', goTitle: "LET'S GO!", goSub: 'Strike a pose!',
+    readyTitle: 'Are you ready?', accent: defAcc, confetti: null
+  };
+  return {
+    theme: map[t] ? t : 'classic',
+    kicker: m.kicker,
+    title: m.title,
+    sub: m.sub,
+    goKicker: m.goKicker,
+    goTitle: m.goTitle,
+    goSub: m.goSub,
+    readyTitle: m.readyTitle,
+    accent: m.accent,
+    ink: pbReadyInkFor(m.accent),
+    confetti: m.confetti
+  };
 }
 
 function pbResolveWelcomeAnim() {
@@ -322,6 +414,181 @@ function pbSeedParticles(style, W, H, small) {
         ph: Math.random() * Math.PI * 2
       });
     }
+  } else if (style === 'christmas') {
+    var bulbN = ultra ? 7 : (lite ? 9 : 12);
+    var bulbCols = ['#EF4444', '#FBBF24', '#22C55E', '#60A5FA'];
+    for (i = 0; i < bulbN; i++) {
+      var bx = (i + 0.5) / bulbN;
+      items.push({
+        kind: 'bulb',
+        x: bx,
+        y: 0.036 + Math.sin(bx * Math.PI) * 0.042,
+        r: 0.026 + (i % 2) * 0.006,
+        ph: i * 0.9,
+        sp: 2.1 + (i % 3) * 0.45,
+        color: bulbCols[i % bulbCols.length]
+      });
+    }
+    var snowN = ultra ? 12 : (lite ? 18 : 28);
+    for (i = 0; i < snowN; i++) {
+      items.push({
+        kind: 'flake',
+        crystal: i % 4 === 0,
+        x: Math.random(),
+        y: Math.random(),
+        r: i % 4 === 0 ? (0.011 + Math.random() * 0.011) : (0.004 + Math.random() * 0.006),
+        vy: 0.032 + Math.random() * 0.042,
+        ph: Math.random() * Math.PI * 2,
+        sway: 0.012 + Math.random() * 0.018,
+        rot: Math.random() * Math.PI,
+        vrot: (Math.random() - 0.5) * 1.1,
+        alpha: 0.5 + Math.random() * 0.45
+      });
+    }
+  } else if (style === 'newyear') {
+    var fwN = ultra ? 2 : (lite ? 2 : 3);
+    var fwCols = ['#FDE047', '#F59E0B', '#FFFFFF', '#F472B6', '#38BDF8'];
+    var rayN = ultra ? 10 : (lite ? 12 : 16);
+    for (i = 0; i < fwN; i++) {
+      var rays = [];
+      for (var ry = 0; ry < rayN; ry++) {
+        var ang = (ry / rayN) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+        rays.push({ c: Math.cos(ang), s: Math.sin(ang), spd: 0.72 + Math.random() * 0.42 });
+      }
+      items.push({
+        kind: 'fw',
+        x: 0.16 + Math.random() * 0.68,
+        y: 0.14 + Math.random() * 0.36,
+        r: 0.11 + Math.random() * 0.07,
+        age: (i / fwN) * 1.9,
+        dur: 1.75 + Math.random() * 0.55,
+        color: fwCols[i % fwCols.length],
+        color2: fwCols[(i + 2) % fwCols.length],
+        rays: rays
+      });
+    }
+    var bubN = ultra ? 10 : (lite ? 14 : 22);
+    for (i = 0; i < bubN; i++) {
+      items.push({
+        kind: 'bubble',
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.005 + Math.random() * 0.010,
+        vy: -(0.032 + Math.random() * 0.044),
+        ph: Math.random() * Math.PI * 2,
+        color: i % 3 === 0 ? '#FFFFFF' : '#FDE68A'
+      });
+    }
+  } else if (style === 'wedding') {
+    var petN = ultra ? 10 : (lite ? 14 : 22);
+    var petCols = ['#FFF5F5', '#FBCFE8', '#FDA4AF', '#FDE68A', '#FFFFFF'];
+    for (i = 0; i < petN; i++) {
+      items.push({
+        kind: 'petal',
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.012 + Math.random() * 0.013,
+        vy: 0.022 + Math.random() * 0.028,
+        ph: Math.random() * Math.PI * 2,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 1.8,
+        color: petCols[i % petCols.length]
+      });
+    }
+    var mN = ultra ? 8 : (lite ? 12 : 18);
+    for (i = 0; i < mN; i++) {
+      items.push({
+        kind: 'mote',
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.004 + Math.random() * 0.007,
+        vy: -(0.008 + Math.random() * 0.014),
+        ph: Math.random() * Math.PI * 2,
+        sp: 1.3 + Math.random() * 1.8,
+        color: i % 2 === 0 ? '#F6C978' : '#FFF8E7'
+      });
+    }
+  } else if (style === 'valentine') {
+    var hN = ultra ? 12 : (lite ? 16 : 24);
+    var vCols = ['#E11D48', '#FB7185', '#FDA4AF', '#F43F5E', '#FBCFE8'];
+    for (i = 0; i < hN; i++) {
+      items.push({
+        kind: 'heart',
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.011 + Math.random() * 0.016,
+        vy: -(0.020 + Math.random() * 0.030),
+        ph: Math.random() * Math.PI * 2,
+        alpha: 0.45 + Math.random() * 0.4,
+        color: vCols[i % vCols.length]
+      });
+    }
+    var spN = ultra ? 6 : (lite ? 8 : 14);
+    for (i = 0; i < spN; i++) {
+      items.push({
+        kind: 'glint',
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.007 + Math.random() * 0.010,
+        ph: Math.random() * Math.PI * 2,
+        sp: 1.8 + Math.random() * 2.2,
+        color: i % 2 === 0 ? '#FFFFFF' : '#FDE68A'
+      });
+    }
+  } else if (style === 'halloween') {
+    var batN = ultra ? 4 : (lite ? 5 : 7);
+    for (i = 0; i < batN; i++) {
+      items.push({
+        kind: 'bat',
+        x: Math.random(),
+        y: 0.08 + Math.random() * 0.56,
+        s: 0.022 + Math.random() * 0.014,
+        vx: (i % 2 === 0 ? 1 : -1) * (0.032 + Math.random() * 0.026),
+        ph: Math.random() * Math.PI * 2
+      });
+    }
+    var embN = ultra ? 10 : (lite ? 14 : 22);
+    for (i = 0; i < embN; i++) {
+      items.push({
+        kind: 'ember',
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.014 + Math.random() * 0.026,
+        vy: -(0.016 + Math.random() * 0.024),
+        ph: Math.random() * Math.PI * 2,
+        sp: 1.2 + Math.random() * 1.8,
+        color: i % 3 === 0 ? '#A855F7' : '#F97316'
+      });
+    }
+  } else if (style === 'graduation') {
+    var capN = ultra ? 4 : (lite ? 5 : 7);
+    for (i = 0; i < capN; i++) {
+      items.push({
+        kind: 'cap',
+        x: 0.08 + Math.random() * 0.84,
+        y: Math.random(),
+        s: 0.024 + Math.random() * 0.014,
+        vy: -(0.024 + Math.random() * 0.022),
+        ph: Math.random() * Math.PI * 2,
+        rot: (Math.random() - 0.5) * 0.4
+      });
+    }
+    var gN = ultra ? 12 : (lite ? 16 : 24);
+    var gCols = ['#FBBF24', '#F59E0B', '#FFFFFF', '#60A5FA', '#FDE68A'];
+    for (i = 0; i < gN; i++) {
+      items.push({
+        kind: i % 3 === 0 ? 'star' : 'piece',
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.008 + Math.random() * 0.010,
+        vy: i % 3 === 0 ? -(0.010 + Math.random() * 0.012) : (0.036 + Math.random() * 0.044),
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 4,
+        ph: Math.random() * Math.PI * 2,
+        sp: 1.5 + Math.random() * 2.0,
+        color: gCols[i % gCols.length]
+      });
+    }
   }
   return items;
 }
@@ -383,6 +650,94 @@ function pbDrawHeart(ctx, x, y, r, color, alpha) {
   ctx.moveTo(0, r * 0.4);
   ctx.bezierCurveTo(-r * 1.1, -r * 0.5, -r * 0.6, -r * 1.35, 0, -r * 0.45);
   ctx.bezierCurveTo(r * 0.6, -r * 1.35, r * 1.1, -r * 0.5, 0, r * 0.4);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Lightweight 6-spoke crystal snowflake (3 strokes, zero shadowBlur)
+function pbDrawSnowflake(ctx, x, y, r, rot, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = Math.max(1, r * 0.16);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (var a = 0; a < 3; a++) {
+    var ang = a * (Math.PI / 3);
+    var dx = Math.cos(ang) * r, dy = Math.sin(ang) * r;
+    ctx.moveTo(-dx, -dy);
+    ctx.lineTo(dx, dy);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Lightweight drifting rose/ivory petal (2 beziers)
+function pbDrawPetal(ctx, x, y, r, rot, flip, color, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(1, Math.max(0.35, Math.abs(Math.cos(flip))));
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.bezierCurveTo(r * 0.9, -r * 0.45, r * 0.75, r * 0.65, 0, r);
+  ctx.bezierCurveTo(-r * 0.75, r * 0.65, -r * 0.9, -r * 0.45, 0, -r);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Lightweight flapping Halloween bat silhouette (1 path)
+function pbDrawBat(ctx, x, y, s, flap, alpha) {
+  var wy = Math.sin(flap) * s * 0.45;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#181024';
+  ctx.strokeStyle = 'rgba(249,115,22,0.55)';
+  ctx.lineWidth = Math.max(1, s * 0.06);
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 0.25);
+  ctx.quadraticCurveTo(s * 0.65, -s * 0.65 + wy, s * 1.2, wy);
+  ctx.quadraticCurveTo(s * 0.65, s * 0.25 + wy * 0.4, 0, s * 0.35);
+  ctx.quadraticCurveTo(-s * 0.65, s * 0.25 + wy * 0.4, -s * 1.2, wy);
+  ctx.quadraticCurveTo(-s * 0.65, -s * 0.65 + wy, 0, -s * 0.25);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Lightweight Graduation mortarboard cap + gold tassel
+function pbDrawGradCap(ctx, x, y, s, rot, sway, alpha) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#1E293B';
+  ctx.strokeStyle = 'rgba(251,191,36,0.75)';
+  ctx.lineWidth = Math.max(1, s * 0.06);
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 0.48);
+  ctx.lineTo(s * 0.95, 0);
+  ctx.lineTo(0, s * 0.48);
+  ctx.lineTo(-s * 0.95, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillRect(-s * 0.44, s * 0.14, s * 0.88, s * 0.34);
+  ctx.strokeStyle = '#FBBF24';
+  ctx.lineWidth = Math.max(1.2, s * 0.09);
+  ctx.beginPath();
+  ctx.moveTo(s * 0.45, s * 0.04);
+  ctx.lineTo(s * 0.62 + sway * s * 0.18, s * 0.65);
+  ctx.stroke();
+  ctx.fillStyle = '#FBBF24';
+  ctx.beginPath();
+  ctx.arc(s * 0.62 + sway * s * 0.18, s * 0.68, s * 0.13, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -654,6 +1009,176 @@ function pbRenderAttractFrame(host, now) {
       if (rp.y > 1.18) rp.y = -0.18;
       var rx = (rp.x + Math.sin(t * 0.9 + rp.ph) * 0.015) * W;
       pbDrawMiniReceipt(ctx, rx, rp.y * H, rp.w * minD, rp.rot + Math.sin(t * 0.7 + rp.ph) * 0.06, 0.34);
+    }
+  } else if (style === 'christmas') {
+    // Festive string wire along top edge (1 stroke)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(20,62,40,0.65)';
+    ctx.lineWidth = Math.max(1.5, minD * 0.004);
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.032);
+    ctx.quadraticCurveTo(W * 0.5, H * 0.105, W, H * 0.032);
+    ctx.stroke();
+    ctx.restore();
+    for (var ci = 0; ci < items.length; ci++) {
+      var xm = items[ci];
+      if (xm.kind === 'bulb') {
+        var twB = 0.52 + 0.48 * Math.sin(t * xm.sp + xm.ph);
+        var brX = xm.x * W, brY = xm.y * H, bRad = xm.r * minD;
+        var bSp = pbGetBokehSprite(xm.color, false);
+        if (bSp) {
+          ctx.globalAlpha = 0.52 * twB;
+          ctx.drawImage(bSp, brX - bRad, brY - bRad, bRad * 2, bRad * 2);
+        }
+        ctx.globalAlpha = 0.75 + 0.25 * twB;
+        ctx.fillStyle = xm.color;
+        ctx.beginPath(); ctx.arc(brX, brY, Math.max(2.5, bRad * 0.26), 0, Math.PI * 2); ctx.fill();
+      } else {
+        xm.y += xm.vy * dt;
+        xm.rot += xm.vrot * dt;
+        if (xm.y > 1.06) { xm.y = -0.05; xm.x = Math.random(); }
+        var fxX = (xm.x + Math.sin(t * 1.2 + xm.ph) * xm.sway) * W;
+        var fxY = xm.y * H;
+        var fR = xm.r * minD;
+        if (xm.crystal) {
+          pbDrawSnowflake(ctx, fxX, fxY, fR, xm.rot, xm.alpha);
+        } else {
+          ctx.globalAlpha = xm.alpha;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath(); ctx.arc(fxX, fxY, fR, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (style === 'newyear') {
+    var nyCols = ['#FDE047', '#F59E0B', '#FFFFFF', '#F472B6', '#38BDF8'];
+    for (var ni = 0; ni < items.length; ni++) {
+      var ny = items[ni];
+      if (ny.kind === 'fw') {
+        ny.age += dt;
+        if (ny.age >= ny.dur) {
+          ny.age = 0;
+          ny.x = 0.14 + Math.random() * 0.72;
+          ny.y = 0.14 + Math.random() * 0.38;
+          ny.color = nyCols[Math.floor(Math.random() * nyCols.length)];
+          ny.color2 = nyCols[Math.floor(Math.random() * nyCols.length)];
+        }
+        var pr = ny.age / ny.dur;
+        var ease = 1 - Math.pow(1 - pr, 3);
+        var al = pr < 0.15 ? (pr / 0.15) : Math.max(0, 1 - (pr - 0.15) / 0.85);
+        var cxN = ny.x * W, cyN = ny.y * H, maxR = ny.r * minD;
+        var tail = Math.max(0.08, ease - 0.24);
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(1.2, minD * 0.003);
+        for (var rk = 0; rk < ny.rays.length; rk++) {
+          var ray = ny.rays[rk];
+          var d0 = maxR * tail * ray.spd;
+          var d1 = maxR * ease * ray.spd;
+          var grav = pr * pr * maxR * 0.22;
+          ctx.globalAlpha = al * 0.85;
+          ctx.strokeStyle = rk % 2 === 0 ? ny.color : ny.color2;
+          ctx.beginPath();
+          ctx.moveTo(cxN + ray.c * d0, cyN + ray.s * d0 + grav * 0.4);
+          ctx.lineTo(cxN + ray.c * d1, cyN + ray.s * d1 + grav);
+          ctx.stroke();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(cxN + ray.c * d1, cyN + ray.s * d1 + grav, Math.max(1.2, minD * 0.0035), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else {
+        ny.y += ny.vy * dt;
+        if (ny.y < -0.06) { ny.y = 1.06; ny.x = Math.random(); }
+        var bxN = (ny.x + Math.sin(t * 1.6 + ny.ph) * 0.012) * W;
+        var byN = ny.y * H;
+        var bR = ny.r * minD;
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = ny.color;
+        ctx.lineWidth = Math.max(1, bR * 0.18);
+        ctx.beginPath(); ctx.arc(bxN, byN, bR, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.arc(bxN - bR * 0.3, byN - bR * 0.3, Math.max(1, bR * 0.25), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (style === 'wedding') {
+    for (var wi = 0; wi < items.length; wi++) {
+      var wd = items[wi];
+      if (wd.kind === 'petal') {
+        wd.y += wd.vy * dt;
+        wd.rot += wd.vrot * dt;
+        if (wd.y > 1.08) { wd.y = -0.08; wd.x = Math.random(); }
+        var wx = (wd.x + Math.sin(t * 1.1 + wd.ph) * 0.022) * W;
+        pbDrawPetal(ctx, wx, wd.y * H, wd.r * minD, wd.rot, t * 1.5 + wd.ph, wd.color, 0.72);
+      } else {
+        wd.y += wd.vy * dt;
+        if (wd.y < -0.05) { wd.y = 1.05; wd.x = Math.random(); }
+        var mTw = 0.4 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(t * wd.sp + wd.ph), 2);
+        pbDraw4Star(ctx, wd.x * W, wd.y * H, wd.r * minD * (0.7 + 0.5 * mTw), wd.color, 0.35 + 0.6 * mTw);
+      }
+    }
+  } else if (style === 'valentine') {
+    for (var vi = 0; vi < items.length; vi++) {
+      var vl = items[vi];
+      if (vl.kind === 'heart') {
+        vl.y += vl.vy * dt;
+        if (vl.y < -0.08) { vl.y = 1.08; vl.x = Math.random(); }
+        var vx = (vl.x + Math.sin(t * 1.4 + vl.ph) * 0.018) * W;
+        pbDrawHeart(ctx, vx, vl.y * H, vl.r * minD, vl.color, vl.alpha * (0.75 + 0.25 * Math.sin(t * 2 + vl.ph)));
+      } else {
+        var vTw = Math.pow(0.5 + 0.5 * Math.sin(t * vl.sp + vl.ph), 2);
+        pbDraw4Star(ctx, vl.x * W, vl.y * H, vl.r * minD * (0.6 + 0.6 * vTw), vl.color, 0.25 + 0.7 * vTw);
+      }
+    }
+  } else if (style === 'halloween') {
+    for (var hi = 0; hi < items.length; hi++) {
+      var hw = items[hi];
+      if (hw.kind === 'bat') {
+        hw.x += hw.vx * dt;
+        if (hw.vx > 0 && hw.x > 1.12) hw.x = -0.12;
+        if (hw.vx < 0 && hw.x < -0.12) hw.x = 1.12;
+        var hy = (hw.y + Math.sin(t * 2.2 + hw.ph) * 0.026) * H;
+        pbDrawBat(ctx, hw.x * W, hy, hw.s * minD, t * 7.5 + hw.ph, 0.78);
+      } else {
+        hw.y += hw.vy * dt;
+        if (hw.y < -0.08) { hw.y = 1.08; hw.x = Math.random(); }
+        var eRad = hw.r * minD;
+        var eSp = pbGetBokehSprite(hw.color, true);
+        if (eSp) {
+          ctx.globalAlpha = 0.42 + 0.35 * Math.sin(t * hw.sp + hw.ph);
+          ctx.drawImage(eSp, (hw.x + Math.sin(t + hw.ph) * 0.012) * W - eRad, hw.y * H - eRad, eRad * 2, eRad * 2);
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (style === 'graduation') {
+    for (var gi2 = 0; gi2 < items.length; gi2++) {
+      var gr = items[gi2];
+      if (gr.kind === 'cap') {
+        gr.y += gr.vy * dt;
+        if (gr.y < -0.10) { gr.y = 1.10; gr.x = 0.08 + Math.random() * 0.84; }
+        var gx = (gr.x + Math.sin(t * 1.1 + gr.ph) * 0.018) * W;
+        pbDrawGradCap(ctx, gx, gr.y * H, gr.s * minD, gr.rot + Math.sin(t * 1.3 + gr.ph) * 0.14, Math.sin(t * 2.4 + gr.ph), 0.72);
+      } else if (gr.kind === 'star') {
+        gr.y += gr.vy * dt;
+        if (gr.y < -0.06) { gr.y = 1.06; gr.x = Math.random(); }
+        var gTw = Math.pow(0.5 + 0.5 * Math.sin(t * gr.sp + gr.ph), 2);
+        pbDraw4Star(ctx, gr.x * W, gr.y * H, gr.r * minD * (0.65 + 0.55 * gTw), gr.color, 0.3 + 0.68 * gTw);
+      } else {
+        gr.y += gr.vy * dt;
+        gr.rot += gr.vrot * dt;
+        if (gr.y > 1.06) { gr.y = -0.05; gr.x = Math.random(); }
+        ctx.save();
+        ctx.translate((gr.x + Math.sin(t * 1.8 + gr.ph) * 0.012) * W, gr.y * H);
+        ctx.rotate(gr.rot);
+        ctx.globalAlpha = 0.78;
+        ctx.fillStyle = gr.color;
+        var gsz = gr.r * minD;
+        ctx.fillRect(-gsz * 0.55, -gsz * 0.32, gsz * 1.1, gsz * 0.64);
+        ctx.restore();
+      }
     }
   }
 }
@@ -967,10 +1492,14 @@ function pbClearReadySplash() {
     var sp = document.getElementById('pbReadySplash');
     if (sp) {
       sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+      sp.removeAttribute('data-rtheme');
       sp.hidden = true;
     }
     var ro = document.getElementById('readyOverlay');
-    if (ro) ro.classList.remove('pb-ready-pop', 'pb-ready-curtain', 'pb-ready-minimal');
+    if (ro) {
+      ro.classList.remove('pb-ready-pop', 'pb-ready-curtain', 'pb-ready-minimal');
+      ro.removeAttribute('data-rtheme');
+    }
     if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
   } catch (e) { }
 }
@@ -985,35 +1514,43 @@ function pbReadyInkFor(col) {
 function pbPlayReadySplash(opts) {
   pbClearReadySplash();
   var style = pbValidReadyStyle((opts && opts.style) || readyIntroStyle);
-  var acc = (typeof welcomeBtnColor === 'string' && welcomeBtnColor) ? welcomeBtnColor : '#C93D27';
-  var ink = pbReadyInkFor(acc);
+  var shots = (typeof shotsNeeded === 'function') ? shotsNeeded() : 4;
+  var isRc = (typeof isReceiptLayoutNow === 'function') && isReceiptLayoutNow();
+  var meta = pbReadyThemeMeta((opts && opts.theme) || readyIntroTheme, shots, isRc);
   var ro = document.getElementById('readyOverlay');
   if (ro) {
     ro.classList.add('pb-ready-' + style);
-    ro.style.setProperty('--pb-ready-accent', acc);
-    ro.style.setProperty('--pb-ready-ink', ink);
+    ro.setAttribute('data-rtheme', meta.theme);
+    ro.style.setProperty('--pb-ready-accent', meta.accent);
+    ro.style.setProperty('--pb-ready-ink', meta.ink);
+    var rTitle = document.getElementById('readyTitle');
+    if (rTitle) rTitle.textContent = meta.readyTitle;
   }
   if (style === 'minimal' || pbReducedMotion()) return;
   try {
     var sp = document.getElementById('pbReadySplash');
     if (!sp) return;
-    var shots = (typeof shotsNeeded === 'function') ? shotsNeeded() : 4;
-    var isRc = (typeof isReceiptLayoutNow === 'function') && isReceiptLayoutNow();
     var kick = sp.querySelector('.pb-rs-kicker');
     var title = sp.querySelector('.pb-rs-title');
     var sub = sp.querySelector('.pb-rs-sub');
-    if (kick) kick.textContent = isRc ? 'RECEIPT PHOTOBOOTH' : (shots + (shots === 1 ? ' SHOT READY' : ' SHOTS READY'));
-    if (title) title.textContent = 'ARE YOU READY?';
-    if (sub) sub.textContent = 'Check your pose · Tap to start';
-    sp.style.setProperty('--pb-ready-accent', acc);
-    sp.style.setProperty('--pb-ready-ink', ink);
+    if (kick) kick.textContent = meta.kicker;
+    if (title) title.textContent = meta.title;
+    if (sub) sub.textContent = meta.sub;
+    sp.setAttribute('data-rtheme', meta.theme);
+    sp.style.setProperty('--pb-ready-accent', meta.accent);
+    sp.style.setProperty('--pb-ready-ink', meta.ink);
     sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
     if (style === 'curtain') sp.classList.add('is-curtain');
     sp.hidden = false;
     void sp.offsetWidth;
     sp.classList.add('on');
-    if (typeof guestCall === 'function') guestCall('readysplash', style, kick ? kick.textContent : '', acc);
-    var holdMs = style === 'curtain' ? 620 : 580;
+    if (typeof guestCall === 'function') {
+      guestCall('readysplash', style, {
+        kicker: meta.kicker, title: meta.title, sub: meta.sub,
+        accent: meta.accent, ink: meta.ink, theme: meta.theme
+      });
+    }
+    var holdMs = style === 'curtain' ? 660 : 620;
     _pbReadyTimers.push(setTimeout(function () {
       if (sp) sp.classList.add('leaving');
       if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
@@ -1021,7 +1558,7 @@ function pbPlayReadySplash(opts) {
     _pbReadyTimers.push(setTimeout(function () {
       if (sp) { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }
       if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
-    }, holdMs + 360));
+    }, holdMs + 380));
   } catch (e) { }
 }
 
@@ -1032,68 +1569,79 @@ function pbPlayReadyGo() {
     if (pbReducedMotion() || readyIntroStyle === 'minimal') return;
     var sp = document.getElementById('pbReadySplash');
     if (!sp) return;
+    var meta = pbReadyThemeMeta(readyIntroTheme, 4, false);
     var kick = sp.querySelector('.pb-rs-kicker');
     var title = sp.querySelector('.pb-rs-title');
     var sub = sp.querySelector('.pb-rs-sub');
-    if (kick) kick.textContent = '1ST PHOTO';
-    if (title) title.textContent = "LET'S GO!";
-    if (sub) sub.textContent = 'Strike a pose!';
-    var acc = (typeof welcomeBtnColor === 'string' && welcomeBtnColor) ? welcomeBtnColor : '#C93D27';
-    sp.style.setProperty('--pb-ready-accent', acc);
-    sp.style.setProperty('--pb-ready-ink', pbReadyInkFor(acc));
+    if (kick) kick.textContent = meta.goKicker;
+    if (title) title.textContent = meta.goTitle;
+    if (sub) sub.textContent = meta.goSub;
+    sp.setAttribute('data-rtheme', meta.theme);
+    sp.style.setProperty('--pb-ready-accent', meta.accent);
+    sp.style.setProperty('--pb-ready-ink', meta.ink);
     sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
     sp.hidden = false;
     void sp.offsetWidth;
     sp.classList.add('on', 'is-go');
-    if (typeof guestCall === 'function') guestCall('readysplash', 'go', '1ST PHOTO', acc);
+    if (typeof guestCall === 'function') {
+      guestCall('readysplash', 'go', {
+        kicker: meta.goKicker, title: meta.goTitle, sub: meta.goSub,
+        accent: meta.accent, ink: meta.ink, theme: meta.theme
+      });
+    }
     _pbReadyTimers.push(setTimeout(function () {
       if (sp) sp.classList.add('leaving');
       if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
-    }, 260));
+    }, 280));
     _pbReadyTimers.push(setTimeout(function () {
       if (sp) { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }
       if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
-    }, 560));
+    }, 580));
   } catch (e) { }
 }
 
-// Live preview modal inside Setup so operators can preview the "ARE YOU READY?" animation in 1 tap
+// Live preview modal inside Setup so operators can preview the themed "ARE YOU READY?" animation in 1 tap
 function pbPreviewReadyIntro() {
   try {
     var existing = document.getElementById('pbReadyDemoOv');
     if (existing) existing.remove();
     var style = pbValidReadyStyle(readyIntroStyle);
-    var acc = (typeof welcomeBtnColor === 'string' && welcomeBtnColor) ? welcomeBtnColor : '#C93D27';
-    var ink = pbReadyInkFor(acc);
+    var meta = pbReadyThemeMeta(readyIntroTheme, 4, false);
     var ov = document.createElement('div');
     ov.id = 'pbReadyDemoOv';
     ov.className = 'pb-ready-demo-ov';
-    ov.style.setProperty('--pb-ready-accent', acc);
-    ov.style.setProperty('--pb-ready-ink', ink);
+    ov.style.setProperty('--pb-ready-accent', meta.accent);
+    ov.style.setProperty('--pb-ready-ink', meta.ink);
     ov.innerHTML =
-      '<div class="pb-ready-demo-stage">' +
+      '<div class="pb-ready-demo-stage" data-rtheme="' + meta.theme + '">' +
         '<div class="pb-ready-demo-cam"><span>Live camera mirror</span></div>' +
-        '<div class="pb-ready-demo-ui pb-ready-' + style + '">' +
-          '<p class="ready-title">ARE YOU READY?</p>' +
+        '<div class="pb-ready-demo-ui pb-ready-' + style + '" data-rtheme="' + meta.theme + '">' +
+          '<p class="ready-title">' + meta.readyTitle + '</p>' +
           '<p class="ready-sub">4 shots · 5,4,3,2,1,Pose</p>' +
           '<button type="button" class="pb-demo-tap-btn"><span class="pb-start-halo"></span><span class="pb-start-halo h2"></span><span class="pb-btn-sheen"></span>Tap to start</button>' +
         '</div>' +
-        '<div class="pb-ready-splash' + (style !== 'minimal' ? ' on' : '') + (style === 'curtain' ? ' is-curtain' : '') + '"' + (style === 'minimal' ? ' hidden' : '') + '>' +
+        '<div class="pb-ready-splash' + (style !== 'minimal' ? ' on' : '') + (style === 'curtain' ? ' is-curtain' : '') + '" data-rtheme="' + meta.theme + '"' + (style === 'minimal' ? ' hidden' : '') + '>' +
           '<div class="pb-rs-curtain-l"></div><div class="pb-rs-curtain-r"></div>' +
-          '<div class="pb-rs-inner"><span class="pb-rs-kicker">4 SHOTS READY</span><strong class="pb-rs-title">ARE YOU READY?</strong><span class="pb-rs-sub">Check your pose · Tap to start</span></div>' +
+          '<div class="pb-rs-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+          '<div class="pb-rs-inner"><span class="pb-rs-kicker"></span><strong class="pb-rs-title"></strong><span class="pb-rs-sub"></span></div>' +
         '</div>' +
       '</div>' +
       '<p class="pb-ready-demo-cap">Tap &ldquo;Tap to start&rdquo; to preview launch · tap outside to close</p>';
     document.body.appendChild(ov);
     var sp = ov.querySelector('.pb-ready-splash');
+    if (sp) {
+      var sk = sp.querySelector('.pb-rs-kicker'); if (sk) sk.textContent = meta.kicker;
+      var st = sp.querySelector('.pb-rs-title'); if (st) st.textContent = meta.title;
+      var ss = sp.querySelector('.pb-rs-sub'); if (ss) ss.textContent = meta.sub;
+    }
     var tapBtn = ov.querySelector('.pb-demo-tap-btn');
     var timers = [];
     if (style !== 'minimal' && sp) {
-      var hold = style === 'curtain' ? 620 : 580;
+      var hold = style === 'curtain' ? 660 : 620;
       timers.push(setTimeout(function () { sp.classList.add('leaving'); }, hold));
-      timers.push(setTimeout(function () { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }, hold + 360));
+      timers.push(setTimeout(function () { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }, hold + 380));
     }
-    timers.push(setTimeout(function () { if (ov.parentNode) ov.remove(); }, 5500));
+    timers.push(setTimeout(function () { if (ov.parentNode) ov.remove(); }, 5800));
     var closeAll = function () {
       while (timers.length) clearTimeout(timers.pop());
       if (ov.parentNode) ov.remove();
@@ -1107,15 +1655,15 @@ function pbPreviewReadyIntro() {
           var k = sp.querySelector('.pb-rs-kicker');
           var t = sp.querySelector('.pb-rs-title');
           var s = sp.querySelector('.pb-rs-sub');
-          if (k) k.textContent = '1ST PHOTO';
-          if (t) t.textContent = "LET'S GO!";
-          if (s) s.textContent = '3 · 2 · 1 · Pose!';
+          if (k) k.textContent = meta.goKicker;
+          if (t) t.textContent = meta.goTitle;
+          if (s) s.textContent = meta.goSub;
           sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
           sp.hidden = false;
           void sp.offsetWidth;
           sp.classList.add('on', 'is-go');
-          timers.push(setTimeout(function () { sp.classList.add('leaving'); }, 320));
-          timers.push(setTimeout(closeAll, 720));
+          timers.push(setTimeout(function () { sp.classList.add('leaving'); }, 340));
+          timers.push(setTimeout(closeAll, 740));
         } else {
           closeAll();
         }
@@ -1188,7 +1736,8 @@ function pbBurstConfetti(container, win) {
     cv.style.display = 'block';
     var ctx = cv.getContext('2d');
     if (!ctx) { pbReleaseAnimCanvas(cv); return; }
-    var pal = pbAnimPalette().colors.concat(['#FF6B8B', '#FBBF24', '#60A5FA', '#34D399', '#FFFFFF']);
+    var themeMeta = pbReadyThemeMeta(readyIntroTheme, 4, false);
+    var pal = themeMeta.confetti ? themeMeta.confetti : pbAnimPalette().colors.concat(['#FF6B8B', '#FBBF24', '#60A5FA', '#34D399', '#FFFFFF']);
     var parts = [];
     var burstN = tier === 'ultra-lite' ? 16 : (tier === 'lite' ? 22 : 38);
     for (var i = 0; i < burstN; i++) {
@@ -1415,7 +1964,10 @@ function setWelcomeAnimStyleUI(val) {
     var names = {
       'bokeh': 'Golden Bokeh', 'confetti': 'Balloons & Confetti', 'aurora': 'Liquid Aurora',
       'coquette': 'Coquette Bows', 'y2k': 'Y2K Chrome Holo', 'film': '35mm Film Leaks',
-      'spotlight': 'Red Carpet Glam', 'receipt-live': 'Receipt Ticker', 'none': 'Off'
+      'spotlight': 'Red Carpet Glam', 'receipt-live': 'Receipt Ticker',
+      'christmas': 'Christmas Snow & Lights', 'newyear': 'New Year Fireworks',
+      'wedding': 'Wedding Petals & Gold', 'valentine': 'Valentine Hearts',
+      'halloween': 'Halloween Spooky Glow', 'graduation': 'Graduation Caps & Gold', 'none': 'Off'
     };
     var resolved = pbResolveWelcomeAnim();
     var labels = {
@@ -1428,10 +1980,17 @@ function setWelcomeAnimStyleUI(val) {
       'film': 'Warm 35mm analog light-leak washes with drifting vintage film dust motes.',
       'spotlight': 'Sweeping luxury red-carpet spotlights with champagne stardust and soft flash glints.',
       'receipt-live': 'Floating mini receipt strips and a pulsing green THERMAL READY status badge.',
+      'christmas': 'Twinkling Christmas fairy lights across the top with softly drifting snowflakes.',
+      'newyear': 'Festive champagne bubbles and golden midnight fireworks bursts.',
+      'wedding': 'Romantic drifting rose-ivory petals and warm champagne gold shimmer.',
+      'valentine': 'Floating ruby and blush hearts with twinkling romantic sparkles.',
+      'halloween': 'Gliding spooky bat silhouettes with rising pumpkin-amber and violet embers.',
+      'graduation': 'Floating graduation mortarboard caps with celebratory gold confetti and stars.',
       'none': 'Static welcome screen with no ambient motion.'
     };
     hint.textContent = labels[welcomeAnimStyle] || labels.auto;
   }
+  setReadyIntroThemeUI(readyIntroTheme);
   syncBoothAttractAnimations();
 }
 
@@ -1468,6 +2027,28 @@ function setReadyIntroStyleUI(val) {
     [].forEach.call(chips.querySelectorAll('.chip'), function (c) {
       c.classList.toggle('active', c.dataset.readyStyle === readyIntroStyle);
     });
+  }
+}
+
+function setReadyIntroThemeUI(val) {
+  readyIntroTheme = pbValidReadyTheme(val);
+  var chips = document.getElementById('readyIntroThemeChips');
+  if (chips) {
+    [].forEach.call(chips.querySelectorAll('.chip'), function (c) {
+      c.classList.toggle('active', c.dataset.readyTheme === readyIntroTheme);
+    });
+  }
+  var hint = document.getElementById('readyIntroThemeHint');
+  if (hint) {
+    var tNames = {
+      'classic': 'Studio Pop', 'christmas': 'Christmas', 'newyear': 'New Year',
+      'wedding': 'Wedding & Gala', 'birthday': 'Birthday Party', 'valentine': 'Valentine / Love',
+      'halloween': 'Halloween', 'graduation': 'Graduation', 'fiesta': 'Tropical / Fiesta'
+    };
+    var res = pbResolveReadyTheme();
+    hint.textContent = readyIntroTheme === 'auto'
+      ? ('Auto (currently: ' + (tNames[res] || 'Studio Pop') + ') — automatically matches your Welcome screen animation & colors.')
+      : ('Active theme: ' + (tNames[readyIntroTheme] || readyIntroTheme) + ' — styles the "ARE YOU READY?" intro, live mirror button, and launch burst.');
   }
 }
 
@@ -1551,6 +2132,14 @@ function initBoothAnimationsUI() {
       if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
     });
   }
+  var riThemeChips = document.getElementById('readyIntroThemeChips');
+  if (riThemeChips) {
+    riThemeChips.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ready-theme]'); if (!b) return;
+      setReadyIntroThemeUI(b.dataset.readyTheme);
+      if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+    });
+  }
   var riPvBtn = document.getElementById('readyIntroPreviewBtn');
   if (riPvBtn) {
     riPvBtn.addEventListener('click', function () { pbPreviewReadyIntro(); });
@@ -1590,6 +2179,7 @@ function initBoothAnimationsUI() {
   setLookUpCueUI(lookUpCueOn);
   setReadyIntroUI(readyIntroOn);
   setReadyIntroStyleUI(readyIntroStyle);
+  setReadyIntroThemeUI(readyIntroTheme);
   setResultAnimStyleUI(resultAnimStyle);
   setPrintThankYouUI(printThankYouOn);
 }

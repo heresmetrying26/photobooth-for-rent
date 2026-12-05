@@ -442,6 +442,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-05', title: 'Desktop 1.1.151, Print Helper 1.1.35 & Website: Photos saved on the laptop and the camera card at the same time, and a laptop copy of every finished strip in Online mode', for: ['website', 'app', 'helper'], app: '1.1.151', helper: '1.1.35',
+    items: [
+      '💾 The SD card backup in Setup → Camera now has three choices: Auto, On and Off, and Auto is the new default. On Auto, each photo is saved on the laptop and on the camera’s memory card at the same time, so the guest is not kept waiting for the card. A line under the setting tells you what is happening right now.',
+      '📷 Auto works this way: Canon cameras on a Windows laptop and Sony cameras save to both at once. Nikon cameras and Canon cameras on a Mac keep saving to the laptop only, because they cannot do both at once. Canon EOS 1500D, 2000D and similar models still keep their card first, as before. On Android and iPad tablets nothing changes.',
+      '🛟 If a Canon accepts the card copy but the photos stop reaching the laptop, the app switches to laptop-only by itself for the rest of the session, so guests are not left waiting. Choose On if you always want the card first (slower for each shot), or Off to turn the card copy off.',
+      '🗂️ In Online mode on the laptop app, the finished strip or collage is now also saved on the laptop in the event folder, as well as uploaded online. It is saved quietly in the background, so the QR code does not appear any later.'
+    ]
+  },
+  {
     date: '2026-12-05', title: 'Desktop 1.1.150, Android 1.2.64, iPad & iPhone 1.1.73 & Website: Seasonal & event themes for Are You Ready and Welcome animations, tuned for older iPads & tablets', for: ['website', 'app', 'android', 'ipad'], app: '1.1.150', android: '1.2.64', ipad: '1.1.73',
     items: [
       '🎉 New Event / Holiday themes for the animated Are You Ready intro, live mirror button, launch burst, and second-monitor Guest Screen: choose Auto, Studio Pop, Christmas, New Year, Wedding & Gala, Birthday Party, Valentine / Love, Halloween, Graduation, or Tropical / Fiesta, with Kinetic Pop, Curtain, or Minimal styles and a one-tap Preview button in Setup.',

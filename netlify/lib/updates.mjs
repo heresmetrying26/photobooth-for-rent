@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.150', date: '2026-12-05' },
   { version: '1.1.149', date: '2026-12-04' },
   { version: '1.1.148', date: '2026-12-03' },
   { version: '1.1.147', date: '2026-12-03' },
@@ -267,7 +268,7 @@ export const HELPER = { version: '1.1.34', date: '2026-12-03' };
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
 // after about 60 s, so on a slower connection the 18 MB file never finished ("unexpected end of stream").
 // GitHub has no such limit. (The copy in public/downloads is still kept for the /downloads page.)
-export const ANDROID = { version: ANDROID_VERSION, date: '2026-12-04', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
+export const ANDROID = { version: ANDROID_VERSION, date: '2026-12-05', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
 
 // The newest Rush ID Station tablet app (tag rushid-v<version> on GitHub, asset rush-id-station-android.apk). The Rush app asks
 // /api/updates and offers to download it when its own version is older. Found on GitHub when asked (cached 10 minutes), so a new
@@ -440,6 +441,35 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.150, Android 1.2.64, iPad & iPhone 1.1.73 & Website: Seasonal & event themes for Are You Ready and Welcome animations, tuned for older iPads & tablets', for: ['website', 'app', 'android', 'ipad'], app: '1.1.150', android: '1.2.64', ipad: '1.1.73',
+    items: [
+      '🎉 New Event / Holiday themes for the animated Are You Ready intro, live mirror button, launch burst, and second-monitor Guest Screen: choose Auto, Studio Pop, Christmas, New Year, Wedding & Gala, Birthday Party, Valentine / Love, Halloween, Graduation, or Tropical / Fiesta, with Kinetic Pop, Curtain, or Minimal styles and a one-tap Preview button in Setup.',
+      '🎄 Six new seasonal Welcome screen animations in Setup → Welcome screen: Christmas Snow & Lights, New Year Fireworks, Wedding Petals & Gold, Valentine Hearts, Halloween Spooky Glow, and Graduation Caps & Gold.',
+      '⚡ Tuned specifically for lower-memory iPads and Android tablets: smaller animation buffers, lighter firework drawing, fewer overlay layers over the live camera, automatic slowdown protection, and instant cleanup if iPad signals low memory.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.150, Android 1.2.64, iPad & iPhone 1.1.73 & Website: Cleaner countdown (number only, 60% opacity) and smoother virtual host voice timing', for: ['website', 'app', 'android', 'ipad'], app: '1.1.150', android: '1.2.64', ipad: '1.1.73',
+    items: [
+      '⏱️ The on-screen countdown now shows only the clean ring and number (no extra shot counter label or blurred pill over guests’ faces) at 60% opacity by default, while keeping the between-shots cue neatly at the top when centered.',
+      '🎙️ Virtual host voice timing is now calibrated to real speaking speed so introductions finish cleanly before 3, 2, 1 and never cut off the final "Smile!" cue before the shutter.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.150, Android 1.2.64, iPad & iPhone 1.1.73 & Website: Final Shots Slideshow in your own Ready design, Video Guestbook controls, and Photoman Crop & Reframe', for: ['website', 'app', 'android', 'ipad'], app: '1.1.150', android: '1.2.64', ipad: '1.1.73',
+    items: [
+      '🖼️ Final Shots Slideshow in Setup → Extras now lets you pick your own one-photo Ready design for each slide, and stays selectable whenever any layout or custom frame holds 2 or more photos.',
+      '🎥 Video Guestbook in Setup → Extras now has an After recording section with separate switches for playback preview, Retake, and the QR code (turning preview and Retake off saves automatically as soon as the guest taps Stop).',
+      '✂️ Photographer Desk Template Maker now keeps stickers cleanly above photo spots so tapping a sticker over a photo moves the sticker instead of the photo spot, and adds Crop & Reframe inside Edit photo plus Crop & remake on the finished print card.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Android 1.2.64: Reliable built-in camera recovery on Android & Huawei tablets after switching apps or long pauses', for: ['android'], android: '1.2.64',
+    items: [
+      '📷 On Android tablets (including Huawei tablets), returning to the booth after backgrounding the app or leaving a Bridge screen now wakes and restores the built-in camera cleanly without getting stuck on a blank or frozen preview.'
+    ]
+  },
   {
     date: '2026-12-04', title: 'Desktop 1.1.149, Android 1.2.63, iPad & iPhone 1.1.72 & Website: Welcome animations, Look Up camera cue, Thermal Printer Feed, and photo reveal effects', for: ['website', 'app', 'android', 'ipad'], app: '1.1.149', android: '1.2.63', ipad: '1.1.72',
     items: [

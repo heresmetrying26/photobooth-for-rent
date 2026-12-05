@@ -4,6 +4,23 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-05 — Release Desktop 1.1.150, Android 1.2.64, iPad & iPhone 1.1.73 & Website
+
+- **Consolidated commits (`e6a5984f..54d6bc9d`):**
+  - Seasonal & event themes for the "Are You Ready?" intro splash, live mirror button, launch burst, and 2nd-monitor Guest Screen (10 themes + 3 styles + live Setup preview) plus 6 matching seasonal Welcome screen attract presets (Christmas Snow & Lights, New Year Fireworks, Wedding Petals & Gold, Valentine Hearts, Halloween Spooky Glow, Graduation Caps & Gold).
+  - Virtual host voice timing calibration (`voice-host.js`, `booth.src.html`) to match real TTS speed and prevent cutting off Pose/"Smile!" speech before the shutter.
+  - Cleaner countdown: number-only ring with no "Shot N of M" label or blurred pill (`MutationObserver` on `#cdShot` for `.has-cue`), 60% default opacity with `cdOpacityUser` migration, and centered between-shots cue moved to top.
+  - Final Shots Slideshow Ready design (`gifSlideFrame = 'ready'`, `gifSlideThemeId`) + clickable Slideshow whenever any layout or saved custom frame holds 2+ photos.
+  - Video Guestbook "After recording" switches (preview / Retake / QR), Photoman Template Maker z-order layering (`photo spot < sticker < text < logo`) & Crop & Reframe / Crop & remake, and Android `MainActivity.kt` lifecycle epoch + Huawei camera recovery after Bridge exit / long background.
+- **Low-RAM iPad (2–3 GB) & Android tablet hardening (`54d6bc9d`):**
+  - `pbPerfTier()` now detects iOS/iPadOS Safari (`iPad|iPhone|iPod` or `MacIntel` with `maxTouchPoints > 1`, where `navigator.deviceMemory` is absent and A12/A13 3 GB iPads report 6 cores → `'ultra-lite'`) and Android browser tablets (`'lite'`) instead of falling through to `'full'` laptop tier.
+  - Wired `window.addEventListener('pb-memory-pressure', pbFreeAnimationsForMemoryPressure)` so iOS low-memory warnings immediately latch `_pbAnimKilled = true`, stop all attract hosts, zero canvases (`0×0`), clear `_pbBokehSprites`, stop confetti rAF/canvases, and remove demo overlays before Jetsam.
+  - Batched `newyear` fireworks and champagne bubbles into ~8 canvas `beginPath()` flushes/frame (down from 60–140 per frame).
+  - Tightened low-RAM attract canvas budgets (`ultra-lite`: `300px` main / `220px` Setup preview, `18 fps` / `14 fps` preview or live-camera; `lite`: `420px` / `280px`, `22 fps` / `16 fps`) and tightened the `ultra-lite` draw-time watchdog (`12 ms` over 24 frames).
+  - Removed `will-change: transform, opacity` on `.pb-rs-fx i`, toggled `document.documentElement.classList.toggle('pb-low-ram', pbPerfTier() === 'ultra-lite')`, and suppressed secondary animated GPU layers (`.pb-start-halo.h2`, `.pb-btn-sheen`, `.pb-rs-fx`, `.pb-sample-sheen`) on `.pb-low-ram` devices.
+  - Respected `readyIntroOn === false` in `pbPlayReadySplash` / `pbPlayReadyGo` when multi-layout `canBackToPick` still shows the Ready tap screen.
+- **Verified:** All 22 automated test suites pass (`assemble-booth --check`, `test-booth-startup`, `test-booth-animations`, `test-voice-host`, `test-countdown-position`, `test-gif-design-frame`, `test-desk-crop`, `test-guestbook-after-recording`, `test-filter-colour`, `test-canon-selphy-bleed`, `test-text-style-plain`, `test-print-btn-color`, `test-keychain-size`, `test-stale-first-photo`, `test-gallery-download`, `test-updates-notes`, `test-camera-worker-start`, `test-live-assist`, `test-client-fixes`, `desktop/test/test-guest-page-voice`, `desktop/test/test-windows-stability`, `desktop/test/test-applog`), plus Windows `npm run dist:win` and `desktop/scripts/smoke-test.ps1`. Pre-existing stale check unchanged: `test-camera-quality.mjs` hardcoded `AppLicence.swift` `"1.1.48"`. Mac `.dmg` cannot be verified on this Windows laptop.
+
 ## 2026-12-05 — Photoman: hat over the photo can be grabbed again; Crop & Reframe is easy to find and works after Auto-frame (unreleased)
 
 - **Report 1 (client, Messenger screenshot of the Template Maker with a graduation-cap PNG sticker and the Von Javier jungle design):** "how do I overlap the hat" on the photo, and the owner told her it can't be done. **Not a draw-order bug:** `composePmCanvas` already draws background > photo spots > frame decor > PNG overlay > stickers > text > logo, with no clip on stickers, so a hat over a photo, hanging past the frame edge, prints correctly (checked in the built page: editor preview, Live Output Preview, Make print).

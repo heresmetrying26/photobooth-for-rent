@@ -30,16 +30,38 @@ var _pbPerfTier = '';
 var _pbAnimKilled = false;
 function pbPerfTier() {
   if (_pbPerfTier) return _pbPerfTier;
-  var lowIos = false, isMob = false, mem = 8, cores = 8;
+  var lowIos = false, isMob = false, isIosWeb = false, isAndWeb = false, mem = 8, cores = 8;
   try { if (typeof isLowRamIos === 'function' && isLowRamIos()) lowIos = true; } catch (e) { }
   try { if (typeof IS_IOS_APP !== 'undefined' && IS_IOS_APP) isMob = true; } catch (e) { }
   try { if (typeof IS_ANDROID_APP !== 'undefined' && IS_ANDROID_APP) isMob = true; } catch (e) { }
+  try {
+    var ua = (navigator && navigator.userAgent) ? String(navigator.userAgent) : '';
+    var plat = (navigator && navigator.platform) ? String(navigator.platform) : '';
+    var touchPts = (navigator && Number(navigator.maxTouchPoints)) || 0;
+    if (/iPad|iPhone|iPod/i.test(ua) || (plat === 'MacIntel' && touchPts > 1)) isIosWeb = true;
+    else if (/Android/i.test(ua)) isAndWeb = true;
+  } catch (e) { }
   try { var m = Number(navigator.deviceMemory); if (m > 0) mem = m; } catch (e) { }
   try { var c = Number(navigator.hardwareConcurrency); if (c > 0) cores = c; } catch (e) { }
-  if (lowIos || mem <= 2) _pbPerfTier = 'ultra-lite';
-  else if (isMob || mem <= 4 || cores <= 4) _pbPerfTier = 'lite';
+  // Safari on iOS/iPadOS never exposes navigator.deviceMemory and A12/A13 3 GB iPads report 6 cores.
+  if (lowIos || mem <= 2 || (isIosWeb && cores <= 6)) _pbPerfTier = 'ultra-lite';
+  else if (isMob || isIosWeb || isAndWeb || mem <= 4 || cores <= 4) _pbPerfTier = 'lite';
   else _pbPerfTier = 'full';
   return _pbPerfTier;
+}
+
+function pbFreeAnimationsForMemoryPressure() {
+  _pbAnimKilled = true;
+  try { pbStopAttractHost('main', false); } catch (e) { }
+  try { pbStopAttractHost('pv', false); } catch (e) { }
+  try { pbStopAttractHost('guest', true); } catch (e) { }
+  try { pbClearBokehSprites(); } catch (e) { }
+  try { pbStopAllConfetti(); } catch (e) { }
+  try { pbClearReadySplash(); } catch (e) { }
+  try {
+    var demo = document.getElementById('pbReadyDemoOv');
+    if (demo && demo.parentNode) demo.parentNode.removeChild(demo);
+  } catch (e) { }
 }
 
 function pbReleaseAnimCanvas(cv) {
@@ -1052,6 +1074,8 @@ function pbRenderAttractFrame(host, now) {
     ctx.globalAlpha = 1;
   } else if (style === 'newyear') {
     var nyCols = ['#FDE047', '#F59E0B', '#FFFFFF', '#F472B6', '#38BDF8'];
+    var tipR = Math.max(1.2, minD * 0.0035);
+    var hasBub = false;
     for (var ni = 0; ni < items.length; ni++) {
       var ny = items[ni];
       if (ny.kind === 'fw') {
@@ -1068,39 +1092,74 @@ function pbRenderAttractFrame(host, now) {
         var al = pr < 0.15 ? (pr / 0.15) : Math.max(0, 1 - (pr - 0.15) / 0.85);
         var cxN = ny.x * W, cyN = ny.y * H, maxR = ny.r * minD;
         var tail = Math.max(0.08, ease - 0.24);
+        var grav = pr * pr * maxR * 0.22;
+        var grav0 = grav * 0.4;
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineWidth = Math.max(1.2, minD * 0.003);
-        for (var rk = 0; rk < ny.rays.length; rk++) {
-          var ray = ny.rays[rk];
-          var d0 = maxR * tail * ray.spd;
-          var d1 = maxR * ease * ray.spd;
-          var grav = pr * pr * maxR * 0.22;
-          ctx.globalAlpha = al * 0.85;
-          ctx.strokeStyle = rk % 2 === 0 ? ny.color : ny.color2;
-          ctx.beginPath();
-          ctx.moveTo(cxN + ray.c * d0, cyN + ray.s * d0 + grav * 0.4);
-          ctx.lineTo(cxN + ray.c * d1, cyN + ray.s * d1 + grav);
-          ctx.stroke();
-          ctx.fillStyle = '#FFFFFF';
-          ctx.beginPath();
-          ctx.arc(cxN + ray.c * d1, cyN + ray.s * d1 + grav, Math.max(1.2, minD * 0.0035), 0, Math.PI * 2);
-          ctx.fill();
+        ctx.globalAlpha = al * 0.85;
+        // Batched strokes (2 paths per firework instead of 24-32 individual path flushes)
+        ctx.strokeStyle = ny.color;
+        ctx.beginPath();
+        for (var rk = 0; rk < ny.rays.length; rk += 2) {
+          var ray0 = ny.rays[rk];
+          ctx.moveTo(cxN + ray0.c * maxR * tail * ray0.spd, cyN + ray0.s * maxR * tail * ray0.spd + grav0);
+          ctx.lineTo(cxN + ray0.c * maxR * ease * ray0.spd, cyN + ray0.s * maxR * ease * ray0.spd + grav);
         }
+        ctx.stroke();
+        ctx.strokeStyle = ny.color2;
+        ctx.beginPath();
+        for (var rk2 = 1; rk2 < ny.rays.length; rk2 += 2) {
+          var ray1 = ny.rays[rk2];
+          ctx.moveTo(cxN + ray1.c * maxR * tail * ray1.spd, cyN + ray1.s * maxR * tail * ray1.spd + grav0);
+          ctx.lineTo(cxN + ray1.c * maxR * ease * ray1.spd, cyN + ray1.s * maxR * ease * ray1.spd + grav);
+        }
+        ctx.stroke();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        for (var rk3 = 0; rk3 < ny.rays.length; rk3++) {
+          var ray2 = ny.rays[rk3];
+          var tx = cxN + ray2.c * maxR * ease * ray2.spd;
+          var ty = cyN + ray2.s * maxR * ease * ray2.spd + grav;
+          ctx.moveTo(tx + tipR, ty);
+          ctx.arc(tx, ty, tipR, 0, Math.PI * 2);
+        }
+        ctx.fill();
         ctx.restore();
       } else {
+        hasBub = true;
         ny.y += ny.vy * dt;
         if (ny.y < -0.06) { ny.y = 1.06; ny.x = Math.random(); }
-        var bxN = (ny.x + Math.sin(t * 1.6 + ny.ph) * 0.012) * W;
-        var byN = ny.y * H;
-        var bR = ny.r * minD;
-        ctx.globalAlpha = 0.55;
-        ctx.strokeStyle = ny.color;
-        ctx.lineWidth = Math.max(1, bR * 0.18);
-        ctx.beginPath(); ctx.arc(bxN, byN, bR, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath(); ctx.arc(bxN - bR * 0.3, byN - bR * 0.3, Math.max(1, bR * 0.25), 0, Math.PI * 2); ctx.fill();
       }
+    }
+    if (hasBub) {
+      // Batched champagne bubbles (2 paths total instead of 20-44 per frame)
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = '#FDE68A';
+      ctx.lineWidth = Math.max(1, minD * 0.0018);
+      ctx.beginPath();
+      for (var bi = 0; bi < items.length; bi++) {
+        var nb = items[bi];
+        if (nb.kind === 'fw') continue;
+        var bxN = (nb.x + Math.sin(t * 1.6 + nb.ph) * 0.012) * W;
+        var byN = nb.y * H;
+        var bR = nb.r * minD;
+        ctx.moveTo(bxN + bR, byN);
+        ctx.arc(bxN, byN, bR, 0, Math.PI * 2);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      for (var bi2 = 0; bi2 < items.length; bi2++) {
+        var nb2 = items[bi2];
+        if (nb2.kind === 'fw') continue;
+        var bxH = (nb2.x + Math.sin(t * 1.6 + nb2.ph) * 0.012) * W - nb2.r * minD * 0.3;
+        var byH = nb2.y * H - nb2.r * minD * 0.3;
+        var hR = Math.max(1, nb2.r * minD * 0.25);
+        ctx.moveTo(bxH + hR, byH);
+        ctx.arc(bxH, byH, hR, 0, Math.PI * 2);
+      }
+      ctx.fill();
     }
     ctx.globalAlpha = 1;
   } else if (style === 'wedding') {
@@ -1279,13 +1338,14 @@ function pbRunAttractHost(id, container, win, small, shouldRun) {
   var rectH = Math.max(120, container.clientHeight || 240);
   var ultra = tier === 'ultra-lite';
   var lite = tier !== 'full' || small;
-  // Soft ambient particles look identical stretched from a modest canvas and keep GPU RAM + fill-rate low across iPads & laptops.
-  var maxSide = ultra ? 360 : (lite ? 480 : 640);
+  // Soft ambient particles look identical stretched from a small canvas and keep VRAM under ~0.3 MB on 2-3 GB iPads.
+  var maxSide = ultra ? (small ? 220 : 300) : (lite ? (small ? 280 : 420) : (small ? 360 : 640));
   var scl = Math.min(1, maxSide / Math.max(rectW, rectH));
   var cw = Math.max(80, Math.round(rectW * scl));
   var ch = Math.max(80, Math.round(rectH * scl));
   h.lite = lite;
   h.ultra = ultra;
+  h.small = !!small;
   var palSig = (typeof welcomePalette === 'string' ? welcomePalette : '') + '|' + (typeof welcomeBtnColor === 'string' ? welcomeBtnColor : '');
   if (h.canvas.width !== cw || h.canvas.height !== ch) {
     h.canvas.width = cw;
@@ -1319,10 +1379,11 @@ function pbRunAttractHost(id, container, win, small, shouldRun) {
         try { h.raf = targetWin.requestAnimationFrame(step); } catch (e) { h.raf = 0; }
         return;
       }
-      // Frame cap: 20 fps on 2-3 GB iPads, 24 fps on tablets or dual-monitor simultaneous hosts, 30 fps on single laptop host.
+      // Frame cap: 14-18 fps on 2-3 GB iPads / <=2 GB tablets, 16-22 fps on 4 GB tablets, 24-30 fps on laptops.
       // (h.raf is 0 inside step, so pbAttractActiveCount() > 0 means at least one other host is active concurrently.)
       var dualActive = !h.ultra && !h.lite && pbAttractActiveCount() > 0;
-      var targetFps = h.ultra ? 20 : ((h.lite || dualActive) ? 24 : 30);
+      var liveCamNow = h.ultra && !h.small && typeof isLiveCamWelcomeShowing === 'function' && isLiveCamWelcomeShowing();
+      var targetFps = h.ultra ? ((h.small || liveCamNow) ? 14 : 18) : (h.lite ? (h.small ? 16 : 22) : (dualActive ? 24 : 30));
       var minGap = (1000 / targetFps) - 2;
       if (h.lastDraw && now - h.lastDraw < minGap) {
         try { h.raf = targetWin.requestAnimationFrame(step); } catch (e) { h.raf = 0; }
@@ -1349,14 +1410,17 @@ function pbRunAttractHost(id, container, win, small, shouldRun) {
         pbStopAttractHost(id, true);
         return;
       }
-      // Draw-time watchdog (measures real CPU/canvas work, immune to tab switches / 20fps cap)
+      // Draw-time watchdog (measures real CPU/canvas work, immune to tab switches / fps cap; stricter on low-RAM iPads)
       var tDraw0 = performance.now();
       try { pbRenderAttractFrame(h, now); } catch (e) { }
       var drawMs = performance.now() - tDraw0;
-      h.slowN = (h.slowN || 0) + (drawMs > 18 ? 1 : 0);
+      var slowLimit = h.ultra ? 12 : 18;
+      var checkWindow = h.ultra ? 24 : 36;
+      var slowQuota = h.ultra ? 8 : 12;
+      h.slowN = (h.slowN || 0) + (drawMs > slowLimit ? 1 : 0);
       h.frameN = (h.frameN || 0) + 1;
-      if (h.frameN >= 36) {
-        if (h.slowN >= 12) {
+      if (h.frameN >= checkWindow) {
+        if (h.slowN >= slowQuota) {
           if (!h.thinned) { h.thinned = true; h.items = h.items.slice(0, Math.max(4, Math.floor(h.items.length / 2))); }
           else { _pbAnimKilled = true; pbStopAttractHost(id, id === 'guest'); return; }
         }
@@ -1513,7 +1577,7 @@ function pbReadyInkFor(col) {
 
 function pbPlayReadySplash(opts) {
   pbClearReadySplash();
-  var style = pbValidReadyStyle((opts && opts.style) || readyIntroStyle);
+  var style = (!readyIntroOn && !(opts && opts.style)) ? 'minimal' : pbValidReadyStyle((opts && opts.style) || readyIntroStyle);
   var shots = (typeof shotsNeeded === 'function') ? shotsNeeded() : 4;
   var isRc = (typeof isReceiptLayoutNow === 'function') && isReceiptLayoutNow();
   var meta = pbReadyThemeMeta((opts && opts.theme) || readyIntroTheme, shots, isRc);
@@ -1566,7 +1630,7 @@ function pbPlayReadyGo() {
   try {
     pbClearReadySplash();
     if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e) { } }
-    if (pbReducedMotion() || readyIntroStyle === 'minimal') return;
+    if (pbReducedMotion() || !readyIntroOn || readyIntroStyle === 'minimal') return;
     var sp = document.getElementById('pbReadySplash');
     if (!sp) return;
     var meta = pbReadyThemeMeta(readyIntroTheme, 4, false);
@@ -2167,6 +2231,12 @@ function initBoothAnimationsUI() {
   if (beatEl) {
     beatEl.addEventListener('click', function (e) { e.stopPropagation(); pbHidePrintBeat(); });
   }
+  try {
+    if (document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.toggle('pb-low-ram', pbPerfTier() === 'ultra-lite');
+    }
+  } catch (e) { }
+  window.addEventListener('pb-memory-pressure', pbFreeAnimationsForMemoryPressure);
   document.addEventListener('visibilitychange', function () { syncBoothAttractAnimations(); });
   var _pbResizeT = 0;
   window.addEventListener('resize', function () {

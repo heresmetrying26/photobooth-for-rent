@@ -143,15 +143,33 @@ if (vm.runInContext('pbResolveWelcomeAnim()', ctx) !== 'y2k') fail('explicit wel
 if (vm.runInContext('pbResolveResultAnim()', ctx) !== 'polaroid') fail('explicit resultAnimStyle must override auto');
 ok('Auto & explicit preset resolution verified across Normal themes and Receipt Photobooth mode');
 
-// Verify performance tiering (2-3 GB iPad -> ultra-lite, 4 GB tablet -> lite, 8 GB laptop -> full)
+// Verify performance tiering (2-3 GB iPad app & Safari -> ultra-lite, 4 GB / Android tablet -> lite, 8 GB laptop -> full)
 if (vm.runInContext('_pbPerfTier = ""; pbPerfTier()', ctx) !== 'full') fail('8GB laptop should resolve to full tier');
 vm.runInContext('_pbPerfTier = ""; navigator.deviceMemory = 4;', ctx);
 if (vm.runInContext('pbPerfTier()', ctx) !== 'lite') fail('4GB tablet should resolve to lite tier');
-vm.runInContext('_pbPerfTier = ""; isLowRamIos = () => true;', ctx);
+vm.runInContext('_pbPerfTier = ""; navigator.deviceMemory = undefined; navigator.hardwareConcurrency = 6; navigator.userAgent = "Mozilla/5.0 (iPad; CPU OS 16_0 like Mac OS X)";', ctx);
+if (vm.runInContext('pbPerfTier()', ctx) !== 'ultra-lite') fail('3GB Safari iPad (no deviceMemory, 6 cores) should resolve to ultra-lite tier');
+vm.runInContext('_pbPerfTier = ""; navigator.hardwareConcurrency = 8; navigator.userAgent = "Mozilla/5.0 (Linux; Android 13; Tablet)";', ctx);
+if (vm.runInContext('pbPerfTier()', ctx) !== 'lite') fail('Android browser tablet without deviceMemory should resolve to lite tier');
+vm.runInContext('_pbPerfTier = ""; navigator.userAgent = ""; navigator.deviceMemory = 8; isLowRamIos = () => true;', ctx);
 if (vm.runInContext('pbPerfTier()', ctx) !== 'ultra-lite') fail('2-3GB low-RAM iPad should resolve to ultra-lite tier');
-const ultraBokeh = vm.runInContext("pbSeedParticles('bokeh', 380, 380, false)", ctx);
+const ultraBokeh = vm.runInContext("pbSeedParticles('bokeh', 300, 300, false)", ctx);
 if (ultraBokeh.length > 14) fail('ultra-lite bokeh particle count too high: ' + ultraBokeh.length);
-ok('Performance tiering verified (ultra-lite on 2-3 GB iPad, lite on 4 GB tablets, full on laptops)');
+ok('Performance tiering verified (ultra-lite on 2-3 GB iPad app & Safari, lite on Android/4 GB tablets, full on laptops)');
+
+// Verify pb-memory-pressure immediately frees attract canvases, bokeh sprites, and confetti to prevent iOS Jetsam
+vm.runInContext(`
+  _pbAnimKilled = false;
+  pbGetBokehSprite('#F6C978', true);
+  var mc = { width: 300, height: 225, style: { display: 'block' }, parentNode: {} };
+  _pbAttractHosts.main = { id: 'main', canvas: mc, win: window, raf: 88 };
+  pbFreeAnimationsForMemoryPressure();
+`, ctx);
+if (!vm.runInContext('_pbAnimKilled', ctx)) fail('pbFreeAnimationsForMemoryPressure did not latch _pbAnimKilled');
+if (vm.runInContext('_pbBokehKeys.length', ctx) !== 0) fail('pbFreeAnimationsForMemoryPressure did not clear bokeh sprites');
+if (vm.runInContext('_pbAttractHosts.main.canvas.width', ctx) !== 0) fail('pbFreeAnimationsForMemoryPressure did not zero attract canvas VRAM');
+vm.runInContext('_pbAnimKilled = false; delete _pbAttractHosts.main;', ctx);
+ok('pb-memory-pressure handler immediately zeroes attract canvases, sprites, and confetti');
 
 // Verify bokeh sprite cache caps at 12 & clears canvas VRAM to 0x0
 vm.runInContext(`
@@ -245,6 +263,27 @@ for (const preset of allPresets) {
   `, ctx);
 }
 ok('All 14 attract animation presets (incl. Christmas, New Year, Wedding, Valentine, Halloween, Graduation) seed & render under low-RAM particle caps');
+
+// Verify batched New Year fireworks keep canvas beginPath flushes low on mobile GPUs
+{
+  let beginCount = 0;
+  const countCtx = {
+    beginPath() { beginCount++; }, arc() {}, ellipse() {}, fill() {}, stroke() {}, clearRect() {},
+    save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+    fillRect() {}, drawImage() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, bezierCurveTo() {}, closePath() {}
+  };
+  ctxObj._nyHost = {
+    canvas: { width: 300, height: 225 },
+    ctx: countCtx,
+    style: 'newyear',
+    items: vm.runInContext("pbSeedParticles('newyear', 300, 225, false)", ctx),
+    lastT: 1000,
+    pal: vm.runInContext('pbAnimPalette()', ctx)
+  };
+  vm.runInContext('pbRenderAttractFrame(_nyHost, 1060);', ctx);
+  if (beginCount > 12) fail('newyear fireworks issued too many canvas beginPath flushes per frame: ' + beginCount);
+  ok('Batched New Year fireworks render in ' + beginCount + ' path flushes/frame (low mobile GPU load)');
+}
 
 // Verify "ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto theme sync, ink contrast, and timer cleanup
 if (vm.runInContext('readyIntroOn', ctx) !== true) fail('readyIntroOn should default to true');

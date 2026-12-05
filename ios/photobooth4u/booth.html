@@ -64012,7 +64012,7 @@ async function encodeMp4(framesObj, opts) {
           const r = await helperFetch('/paper?printer=' + encodeURIComponent(name) + '&w=' + paper.w.toFixed(1) + '&h=' + paper.h.toFixed(1) + '&twoUp=' + (allowTwoUp ? '1' : '0'), { cache: 'no-store' });
           const j = r.ok ? await r.json() : null;
           if (!j || !j.ok || !j.known) paperChecks[k] = { state: 'unknown' };
-          else if (j.match) paperChecks[k] = { state: 'ok', name: j.match.name, borderless: j.match.borderless, isDefault: j.match.isDefault, paperList: Array.isArray(j.paperList) ? j.paperList : [] };
+          else if (j.match) paperChecks[k] = { state: 'ok', name: j.match.name, borderless: j.match.borderless, isDefault: j.match.isDefault, overrodeSplitDefault: !!j.match.overrodeSplitDefault, splitDefaultName: j.match.splitDefaultName || '', def: j.def || '', paperList: Array.isArray(j.paperList) ? j.paperList : [] };
           else paperChecks[k] = { state: 'none', def: j.def || '', paperList: Array.isArray(j.paperList) ? j.paperList : [] };
         } catch (e) { paperChecks[k] = { state: 'unknown' }; }
         renderPrintSteps();
@@ -64023,11 +64023,18 @@ async function encodeMp4(framesObj, opts) {
       function paperLine(name, paper, sizeName) {
         if (!name || !paper || paper.receipt || isInstaxPrinter(name)) return '';
         const explicit = driverPaperFor(name, printSize);
+        if (explicit === 'driver') return '<span class="paper-ok">Driver slot: Driver default (Windows / Mac settings) \u2713</span>';
         if (explicit) return '<span class="paper-ok">Driver slot: ' + escHtml(explicit) + ' \u2713</span>';
         const allowTwoUp = typeof stripTwoUp !== 'function' || typeof sizedPhoto !== 'function' ? true : (stripTwoUp(printSize) && !sizedPhoto());
         const c = paperChecks[paperCheckKey(name, paper, allowTwoUp)];
         if (!c) { checkPaper(name, paper, allowTwoUp); return ''; }
-        if (c.state === 'ok') return '<span class="paper-ok">Paper: ' + escHtml(c.name) + ' \u2713</span>';
+        if (c.state === 'ok') {
+          if (c.overrodeSplitDefault) {
+            const sd = c.splitDefaultName || c.def || '2\u00d76 cut';
+            return '<span class="paper-ok">Paper: ' + escHtml(c.name) + ' \u2713</span> <span style="display:block;margin-top:2px;color:var(--muted,#666);">Whole 4\u00d76 print won\u2019t cut (driver default \u201c' + escHtml(sd) + '\u201d). Printing custom 2-strip art on a 4\u00d76 template? Pick \u201c' + escHtml(sd) + '\u201d or \u201cDriver default\u201d in Driver paper size / slot below.</span>';
+          }
+          return '<span class="paper-ok">Paper: ' + escHtml(c.name) + ' \u2713</span>';
+        }
         if (c.state === 'none' && paper.w / paper.h >= 0.45) return '<span class="paper-bad">This printer has no ' + escHtml(sizeName) + ' paper size, so it would print on ' + (c.def ? '\u201c' + escHtml(c.def) + '\u201d' : 'its default paper') + '. Add the size in the printer\u2019s settings (or pick a Driver paper slot below), or choose another printer.</span>';
         return '';
       }
@@ -64451,6 +64458,7 @@ async function encodeMp4(framesObj, opts) {
           const dpSel = document.createElement('select'); dpSel.className = 'printer-input';
           const addDp = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; dpSel.appendChild(o); };
           addDp('', pChk && pChk.state === 'ok' ? ('Auto match (' + pChk.name + ')') : 'Auto match (by dimensions)');
+          addDp('driver', 'Driver default (keep Windows / Mac printer settings)');
           if (pChk && Array.isArray(pChk.paperList)) {
             pChk.paperList.forEach(ps => addDp(ps.name, ps.name + ' (' + Math.round(ps.w) + '\u00d7' + Math.round(ps.h) + ' mm)'));
           }
@@ -64466,7 +64474,14 @@ async function encodeMp4(framesObj, opts) {
             refreshAll();
           });
           body.appendChild(dpSel);
-          body.appendChild(Object.assign(mkP('panel-hint', curDp ? ('Sending driver slot “' + curDp + '” for ' + paper.name + '.') : 'Leave on Auto match, or pick a saved driver preset.'), { style: 'margin:3px 0 6px;' }));
+          const dpHelp = curDp === 'driver'
+            ? 'Keeping this printer\u2019s Windows / Mac driver default paper & cut settings untouched.'
+            : curDp
+              ? ('Sending driver slot \u201c' + curDp + '\u201d for ' + paper.name + '.')
+              : (pChk && pChk.overrodeSplitDefault)
+                ? ('Auto match switched from your driver\u2019s cut default (\u201c' + (pChk.splitDefaultName || pChk.def) + '\u201d) to whole 4\u00d76 so regular photos aren\u2019t cut in half. Printing custom 2-strip art on a 4\u00d76 canvas? Pick \u201c' + (pChk.splitDefaultName || pChk.def) + '\u201d or \u201cDriver default\u201d above.')
+                : 'Leave on Auto match, pick Driver default to keep Windows / Mac printer settings untouched, or pick a saved driver preset.';
+          body.appendChild(Object.assign(mkP('panel-hint', dpHelp), { style: 'margin:3px 0 6px;' }));
         }
 
         if (!isReceipt) {
@@ -64863,6 +64878,7 @@ async function encodeMp4(framesObj, opts) {
                 singleSel.innerHTML = '';
                 const addP = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; singleSel.appendChild(o); };
                 addP('', pChk2 && pChk2.state === 'ok' ? ('Auto match (' + pChk2.name + ')') : 'Auto match (6x4 Split / 2-UP)');
+                addP('driver', 'Driver default (keep Windows / Mac printer settings)');
                 if (pChk2 && Array.isArray(pChk2.paperList)) {
                   pChk2.paperList.forEach(ps => addP(ps.name, ps.name + ' (' + Math.round(ps.w) + '\u00d7' + Math.round(ps.h) + ' mm)'));
                 }
@@ -64870,9 +64886,11 @@ async function encodeMp4(framesObj, opts) {
                 singleSel.value = curDp;
               }
               if (singleHint) {
-                singleHint.textContent = curDp
-                  ? 'Sending exact driver paper slot \u201c' + curDp + '\u201d for 2\u00d76 strips on ' + effectiveStripP + '.'
-                  : 'Leave on Auto match, or explicitly pick your driver\u2019s 6x4 Split / 2-UP slot here.';
+                singleHint.textContent = curDp === 'driver'
+                  ? 'Keeping ' + effectiveStripP + '\u2019s Windows / Mac driver default paper & cut settings untouched for 2\u00d76 strips.'
+                  : curDp
+                    ? 'Sending exact driver paper slot \u201c' + curDp + '\u201d for 2\u00d76 strips on ' + effectiveStripP + '.'
+                    : 'Leave on Auto match, pick Driver default to keep Windows / Mac printer settings untouched, or pick your driver\u2019s 6x4 Split / 2-UP slot here.';
               }
             }
           }
@@ -65610,6 +65628,7 @@ async function encodeMp4(framesObj, opts) {
                 dpSel.innerHTML = '';
                 const addP = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; dpSel.appendChild(o); };
                 addP('', pChk && pChk.state === 'ok' ? 'Auto match (' + pChk.name + ')' : 'Auto match (by dimensions)');
+                addP('driver', 'Driver default (keep Windows / Mac printer settings)');
                 if (pChk && Array.isArray(pChk.paperList)) {
                   pChk.paperList.forEach(ps => addP(ps.name, ps.name + ' (' + Math.round(ps.w) + '×' + Math.round(ps.h) + ' mm)'));
                 }
@@ -65617,9 +65636,13 @@ async function encodeMp4(framesObj, opts) {
                 dpSel.value = curDp;
               }
               if (dpHint) {
-                dpHint.textContent = curDp
-                  ? 'Sending exact driver paper slot “' + curDp + '” for ' + paper.name + '.'
-                  : 'Leave on Auto match, or pick your saved User-Defined driver preset (e.g. for 4×12 or 8×32 XL strips).';
+                dpHint.textContent = curDp === 'driver'
+                  ? 'Keeping this printer\u2019s Windows / Mac driver default paper & cut settings untouched for ' + paper.name + '.'
+                  : curDp
+                    ? 'Sending exact driver paper slot “' + curDp + '” for ' + paper.name + '.'
+                    : (pChk && pChk.overrodeSplitDefault)
+                      ? 'Auto match switched from your driver\u2019s cut default (“' + (pChk.splitDefaultName || pChk.def) + '”) to whole 4×6 so regular photos aren\u2019t cut in half. Printing custom 2-strip art on a 4×6 template? Pick “' + (pChk.splitDefaultName || pChk.def) + '” or “Driver default” above.'
+                      : 'Leave on Auto match, pick Driver default to keep Windows / Mac printer settings untouched, or pick your saved User-Defined driver preset (e.g. for 4×12 or 8×32 XL strips).';
               }
             }
           }

@@ -152,7 +152,8 @@ try {
   await check('pure-JS test print generator builds proportional PNGs for 4x6, 2x6, 5x7, 8x10, A4 & buildStationTestJob works', () => {
     const cases = [
       [{ twoUp: false }, 600, 900],
-      [{ twoUp: true }, 300, 900],
+      [{ twoUp: true }, 600, 900],
+      [{ widthMm: 50.8, heightMm: 152.4, twoUp: false }, 300, 900],
       [{ widthMm: 127, heightMm: 177.8, twoUp: false }, 643, 900],
       [{ widthMm: 203.2, heightMm: 254, twoUp: false }, 720, 900],
       [{ widthMm: 210, heightMm: 297, twoUp: false }, 636, 900]

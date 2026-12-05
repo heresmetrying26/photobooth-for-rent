@@ -690,16 +690,16 @@ function pngChunk(type, data) {
   return Buffer.concat([len, tb, data, crc]);
 }
 
-/** Generate a pure-JS RGBA PNG test print image proportionally sized to any widthMm x heightMm. */
+/** Generate a pure-JS RGBA PNG test print image proportionally sized to any widthMm x heightMm (dual side-by-side strips when twoUp). */
 export function createStationTestPngDataUrl({ widthMm = 101.6, heightMm = 152.4, twoUp = false } = {}) {
   const rawW = clampMm(widthMm, 101.6);
   const rawH = clampMm(heightMm, 152.4);
   const landscape = rawW > rawH + 0.5;
   const shortMm = Math.min(rawW, rawH);
   const longMm = Math.max(rawW, rawH);
-  const stripHalf = twoUp && shortMm / longMm >= 0.45;
-  const effW = stripHalf ? shortMm / 2 : (landscape ? rawW : shortMm);
-  const effH = landscape && !stripHalf ? rawH : longMm;
+  const dualStrip = !!(twoUp && shortMm / longMm >= 0.45);
+  const effW = dualStrip ? shortMm : (landscape ? rawW : shortMm);
+  const effH = dualStrip ? longMm : (landscape ? rawH : longMm);
   const maxPx = 900;
   let w, h;
   if (effW >= effH) {
@@ -709,8 +709,9 @@ export function createStationTestPngDataUrl({ widthMm = 101.6, heightMm = 152.4,
     h = maxPx;
     w = Math.max(120, Math.round(maxPx * (effW / effH)));
   }
-  const border = Math.max(8, Math.round(Math.min(w, h) * 0.03));
-  const padX = Math.max(border + 6, Math.round(w * 0.06));
+  const panelW = dualStrip ? Math.floor(w / 2) : w;
+  const border = Math.max(8, Math.round(Math.min(panelW, h) * 0.03));
+  const padX = Math.max(border + 6, Math.round(panelW * 0.06));
   const topA = Math.round(h * 0.10), botA = Math.round(h * 0.42);
   const topB = Math.round(h * 0.47), botB = Math.round(h * 0.82);
   const stride = 1 + w * 4;
@@ -718,15 +719,24 @@ export function createStationTestPngDataUrl({ widthMm = 101.6, heightMm = 152.4,
   for (let y = 0; y < h; y++) {
     const rowStart = y * stride;
     raw[rowStart] = 0;
-    const isBorder = y < border || y >= h - border;
+    const isBorderY = y < border || y >= h - border;
     const inA = y >= topA && y < botA;
     const inB = y >= topB && y < botB;
+    const dashCut = dualStrip && ((y % 24) < 14);
     for (let x = 0; x < w; x++) {
       const p = rowStart + 1 + x * 4;
+      const lx = dualStrip ? (x < panelW ? x : x - panelW) : x;
+      const pw = dualStrip ? (x < panelW ? panelW : (w - panelW)) : w;
       let r = 248, g = 244, b = 237;
-      if (isBorder || x < border || x >= w - border) { r = 201; g = 61; b = 39; }
-      else if (x >= padX && x < w - padX && inA) { r = 28; g = 26; b = 30; }
-      else if (x >= padX && x < w - padX && inB) { r = 31; g = 111; b = 98; }
+      if (dualStrip && Math.abs(x - panelW) <= 1) {
+        if (dashCut) { r = 130; g = 130; b = 138; }
+      } else if (isBorderY || lx < border || lx >= pw - border) {
+        r = 201; g = 61; b = 39;
+      } else if (lx >= padX && lx < pw - padX && inA) {
+        r = 28; g = 26; b = 30;
+      } else if (lx >= padX && lx < pw - padX && inB) {
+        r = 31; g = 111; b = 98;
+      }
       raw[p] = r; raw[p + 1] = g; raw[p + 2] = b; raw[p + 3] = 255;
     }
   }
@@ -1236,7 +1246,7 @@ let jobEdits = {};
 let pvState = { job: null, page: 0 };
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function say(msg,isErr){const el=document.getElementById('dashMsg');el.textContent=msg;el.className='msg'+(isErr?' err':'');el.style.display=msg?'block':'none';}
-function isSplitLabel(s){const lc=String(s||'').toLowerCase();return lc.indexOf('split')>=0||lc.indexOf('2-up')>=0||lc.indexOf('2up')>=0||lc.indexOf('2x6')>=0||lc.indexOf('div2')>=0;}
+function isSplitLabel(s){const lc=String(s||'').toLowerCase();if(/\btype\s*2\b/.test(lc))return false;return lc.indexOf('split')>=0||lc.indexOf('2-up')>=0||lc.indexOf('2up')>=0||lc.indexOf('2x6')>=0||lc.indexOf('5x15')>=0||lc.indexOf('div2')>=0;}
 function isTicked(p){return state.selectedPrinters===null||state.selectedPrinters.indexOf(p)>=0;}
 function effectiveSelected(){return state.selectedPrinters===null?state.printers.slice():state.selectedPrinters.slice();}
 function availableTargetPrinters(){

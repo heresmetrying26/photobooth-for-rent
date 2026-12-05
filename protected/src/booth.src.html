@@ -16623,6 +16623,8 @@
       display: none;
     }
 
+/*@include ui/frame-studio.css*/
+
     .d1-pane {
       display: none;
     }
@@ -28587,6 +28589,12 @@
             </div>
           </div>
           <p class="panel-hint step-lead" id="guestPickHint">Tap a layout to use it.</p>
+          <!-- Two tabs: the built-in layouts (for Ready designs) and the renter's own frames. Shown/hidden by layout-tabs.js. -->
+          <div class="seg-tabs lay-tabs" id="layTabs" role="tablist" aria-label="Which layouts">
+            <button type="button" class="on" data-laytab="ready" role="tab" aria-selected="true">Ready design layouts<small id="layTabReadySum"></small></button>
+            <button type="button" data-laytab="frames" role="tab" aria-selected="false">Customised frames<small id="layTabFramesSum"></small></button>
+          </div>
+          <p class="panel-hint lay-tab-note" id="layTabNote"></p>
           <div class="lay-groups" id="layoutGrid"></div>
           <div class="frame-details-wrap" id="frameDetailsWrap" style="display:none;">
             <div class="frame-ctx" id="frameCtx" style="display:none;"></div>
@@ -52446,6 +52454,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
         if (fdw && !fdw.parentNode) layoutGrid.appendChild(fdw);
         if (hasFrames && myFrames.length >= 6) applyFrameGridFilter(false);
+        try { if (typeof layTabsRefresh === 'function') layTabsRefresh(); } catch (e) { }   // two tabs: Ready design layouts | Customised frames (+ the "Create in app" card)
         const ak = layoutCardKey();
         [...layoutGrid.querySelectorAll('.layout-btn')].forEach(b => { const on = b.dataset.layout === ak; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
         layoutHint.textContent = layoutDef().hint;
@@ -52567,6 +52576,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           else if (key === 'framesheet' && !liveSheetItems().length) applyPattern(sheet.pattern);
         }
         currentLayout = key;
+        try { if (typeof layTabFollow === 'function') layTabFollow(key); } catch (e) { }   // the Layout step shows the tab this layout lives in
         if (opts && opts.thumbOnly) return;
         var skipPreview = !!(opts && opts.skipPreview);
         if (!skipPreview) {
@@ -96489,6 +96499,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       /*@include sound/fx-sounds.js*/
       /*@include sound/voice-host.js*/
       /*@include ui/booth-animations.js*/
+      /*@include ui/layout-tabs.js*/
+      /*@include ui/frame-studio.js*/
       function fxBeep(n) { const k = n === 1 ? 'b1' : 'b2'; if (fxOnTablet(k)) return; if (playOwn(fx.sTick)) return; fxPlay(k); }
       function fxTick(n) { if (voiceActive()) return; fxBeep(n); }       // the voice says the numbers instead of the beeps
       function fxPose() { if (fxOnTablet('pose')) return; fxPlay('pose'); }
@@ -105808,6 +105820,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             framesChanged({ skipTouch: true });
           });
           btns.append(ed, ovBtn, prevBtn, rm);
+          try { if (typeof fsAddEditButton === 'function') fsAddEditButton(btns, f, ed); } catch (e) { }   // "Edit design": the Frame Studio
           ctx.append(top, btns);
           var anyOvs = myFrames.length > 1 && anyFrameHasOverlays();
           if (fOvs.length || anyOvs) {

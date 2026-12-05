@@ -446,7 +446,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-05', title: 'Desktop 1.1.154 & Website: Two-strip prints on DNP and other photo printers that cut the sheet themselves now keep your frame’s side border on both sides', for: ['website', 'app'], app: '1.1.154',
+    date: '2026-12-05', title: 'Desktop 1.1.154 & Website: Mitsubishi CP-D80DW and other cutting photo printers pick the right paper for 2x6 strips', for: ['website', 'app'], app: '1.1.154',
+    items: [
+      '🖨️ On the laptop app, the Mitsubishi CP-D80DW now gets the right paper automatically for a 4x6 photo and for two 2x6 strips cut from one sheet. The booth skips the paper choices that print a blank second strip, a white border, or two sheets at once.',
+      '✂️ If you set up a separate printer in Windows just for 2x6 cut prints (its name has 2x6, split or cut in it), the booth keeps that printer’s cut setting even with a custom 4x6 frame. When the booth has to switch away from a printer’s own cut setting, it tells you on screen and shows how to choose the cut yourself.',
+      '⚙️ The paper slot lists in Setup now include Driver default, which leaves the paper and cut settings to the printer’s own Windows or Mac settings. Opening Configure printer also makes the booth reload that printer’s paper list, so a change you make there is picked up right away.',
+      '🧪 The Test 2x6 Cut print on the Offline Print Station is now a correct two-strip test page, with the two strips lined up on the centre cut. The how-to guide at /how-to-print-mitsubishi has the full CP-D80DW steps, auto-cut setup and fixes.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.154, Android 1.2.68, iPad & iPhone 1.1.77 & Website: Two-strip prints on DNP and other photo printers that cut the sheet themselves now keep your frame’s side border on both sides', for: ['website', 'app', 'android', 'ipad'], app: '1.1.154', android: '1.2.68', ipad: '1.1.77',
     items: [
       '✂️ On printers that cut the 4x6 sheet into two strips by themselves (like the DNP DS-RX1), a strip with a coloured side border, such as a navy card around a white ticket, now keeps that border on both sides after the cut. Before, the cut took the border on the inside edge, so each strip showed colour on one side only.',
       '🖨️ Nothing changes for strips with a white edge, or for printers that do not cut the sheet. If the inside border still looks thinner than the outside after cutting, tell us which printer you use and we will fine-tune it.'

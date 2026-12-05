@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.153', date: '2026-12-05' },
   { version: '1.1.152', date: '2026-12-05' },
   { version: '1.1.151', date: '2026-12-05' },
   { version: '1.1.150', date: '2026-12-05' },
@@ -443,6 +444,22 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.153, Android 1.2.67, iPad & iPhone 1.1.76 & Website: Place your movable branded welcome card right over an idle video or poster', for: ['website', 'app', 'android', 'ipad'], app: '1.1.153', android: '1.2.67', ipad: '1.1.76',
+    items: [
+      '🎬 In Setup → Session → Welcome screen → Idle video / Poster, turn on Show branded card over video / poster to float your branded Welcome to card on a clear layer over your looping idle video, poster, or animated GIF.',
+      '🎯 Move and size the card anywhere over the video using Top, Center, and Bottom presets, direct drag and corner resize in the live preview, or the new fine X and Y position sliders (available in both Branded card and Idle video / Poster modes).',
+      '✨ Keeps your Welcome to spacing, card colours, Frosted Glass background, optional sample photo strip, logo slot, and Tap to start button across the main booth screen, 2nd-monitor Guest Screen, and Tablet Guest Screen with no duplicate buttons.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.153, Android 1.2.67, iPad & iPhone 1.1.76, Roving DSLR Bridge (Android 1.1.8 & iOS 1.0.5) & Website: Reliable Canon DSLR shooting without an SD card on Android & iPad, plus cleaner camera defaults', for: ['website', 'app', 'android', 'ipad'], app: '1.1.153', android: '1.2.67', ipad: '1.1.76',
+    items: [
+      '📸 Android tablets, iPads, and Roving DSLR Bridge now transfer photos straight from Canon EOS DSLRs (including older bodies like the EOS 1100D) even when no SD card is inserted, with smoother shutter triggering and more reliable photo downloads.',
+      '💾 Roving DSLR Bridge on Android and iPhone/iPad now starts with SD card backup turned off by default so shots transfer faster straight to your laptop.',
+      '💡 Setup → Camera now starts with Auto-adjust live view brightness turned off by default so your natural studio lighting stays true out of the box (you can still turn it on anytime for dark venues or mirror glass).'
+    ]
+  },
   {
     date: '2026-12-05', title: 'Desktop 1.1.152, Android 1.2.66, iPad & iPhone 1.1.75 & Website: Two Layout tabs and a built-in frame editor, so you can make and change frames without leaving the booth', for: ['website', 'app', 'android', 'ipad'], app: '1.1.152', android: '1.2.66', ipad: '1.1.75',
     items: [

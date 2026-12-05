@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-05 — Release Desktop 1.1.153, Android 1.2.67, iPad & iPhone 1.1.76, Roving DSLR Bridge 1.1.8 / 1.0.5 & Website
+
+- **Movable branded card overlay over Idle video / Poster (`1dd1f7d6` / `9d4d8b8f`):**
+  - Added `attractPosterCardOn` toggle (`#attractPosterCardToggle`) in Setup → Session → 1. Welcome screen → Idle video / Poster, persisting via `snapshotSetup()` / `applySetup()`.
+  - Shared `renderWelcomeSurface` card branch (`measureCardLayout` with existing adjusted "Welcome to" spacing, card themes/glass, sample print, logo slot, CTA/shortcuts) exports a transparent PNG overlay (`welcomeCardOverlayUrl` / `welcomeCardOverlayGuestUrl`) mounted on `#welcomeCardOverlay` (live stage), `#welcomePvCardOverlay` (Setup preview), and `#gCard` (2nd-monitor Guest Screen) above the looping video/poster/GIF, while hiding `#welcomeCtaOverlay` / `G.gCta` to avoid duplicate buttons.
+  - Added fine X/Y position sliders (`#wpvPosX`, `#wpvPosY`) mapped to usable axis travel (`wpvAxisBounds`) alongside Top/Center/Bottom presets, direct drag, and corner resize in `#welcomeCardArrangeBar` (both Branded card and Idle video / Poster + Card modes), with zero-ghosting `fastDrag` canvas handoff.
+  - Synced `protected/src/ui/booth-animations.js` (floating sample strip in poster+card mode) and `protected/src/bridge/tablet-bridge.js` (`compositeBackdrop: true` flat JPEG composite for companion tablet guest screens). Verified by `scripts/test-welcome-video-card.mjs`.
+- **Canon DSLR Host-RAM capture fixes, Roving SD backup & live-view auto-brightness defaults (`ae294938` / `420173e2`):**
+  - Ported Canon EOS DSLR Host-RAM capture (`SaveTo=Host 0xD11C=4`, `PCHDDCapacity 0x911A` with `AvailableShots` verification for cardless shooting e.g. EOS 1100D, two-stage `0x9128` half/full press + pre-shot Live View drop + `0x910F` fallback, `0x101B` 1 MB chunked RAM download + `0x9117`/`0x9118` cleanup, `GET /camera/info`, DSLR/MF pre-focus skip) to Android `UsbCameraHelper.kt` and iPad `IccCameraHelper.swift`.
+  - Defaulted SD card backup off in Android `RovingBridgeActivity.kt` and iOS `RovingBridgeViewController.swift`, and defaulted `liveBrightAutoToggle` off in Booth Setup → Camera.
+
 ## 2026-12-05 — Paper keeps going back to "Receipt 80 mm" on a photo-printer booth (Windows 1.1.148, Epson L8050) (released in Desktop 1.1.152 / Android 1.2.66 / iPad & iPhone 1.1.75 together with Frame Studio; checked only by `scripts/test-photo-printer-only-paper.mjs`, not on the client's laptop)
 
 - **Report:** client on Desktop 1.1.148 (code with Lifetime, 2 devices): "even with a saved profile, every picture goes back to Receipt". Her Setup > Printer showed PAPER Receipt 80 mm, PRINTER EPSON L8050 Series; the 4x6 print was a narrow grey strip with white to the right (a 72 x 290 mm page scaled to the 4x6 height is about 37% of the width, which is what the photo shows; `buildPrintCanvas` also turns a roll size grey on purpose).

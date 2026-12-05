@@ -13948,9 +13948,21 @@
       transition: opacity 0.22s ease;
     }
 
-    .welcome-overlay.slide-fade img,
+    .welcome-overlay.slide-fade img:not(.welcome-card-overlay),
     .welcome-overlay.slide-fade video {
       opacity: 0.15;
+    }
+
+    body .welcome-overlay img.welcome-card-overlay {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+      z-index: 3;
+      pointer-events: none;
+      background: transparent !important;
+      opacity: 1 !important;
     }
 
     .welcome-overlay {
@@ -18180,17 +18192,17 @@
     }
 
     /* ---- Welcome media fit: applies in BOTH landscape and portrait immediately ---- */
-    body.welcome-fit-contain .welcome-overlay img,
+    body.welcome-fit-contain .welcome-overlay img:not(.welcome-card-overlay),
     body.welcome-fit-contain .welcome-overlay video {
       object-fit: contain !important;
     }
 
-    body.welcome-fit-stretch .welcome-overlay img,
+    body.welcome-fit-stretch .welcome-overlay img:not(.welcome-card-overlay),
     body.welcome-fit-stretch .welcome-overlay video {
       object-fit: fill !important;
     }
 
-    body.welcome-fit-cover .welcome-overlay img,
+    body.welcome-fit-cover .welcome-overlay img:not(.welcome-card-overlay),
     body.welcome-fit-cover .welcome-overlay video {
       object-fit: cover !important;
     }
@@ -18687,7 +18699,8 @@
 
     .welcome-pv-frame img,
     .welcome-pv-frame video {
-      position: relative;
+      position: absolute;
+      inset: 0;
       z-index: 1;
       width: 100%;
       height: 100%;
@@ -18695,10 +18708,16 @@
       pointer-events: none;
     }
 
+    .welcome-pv-frame img.welcome-card-overlay {
+      z-index: 2;
+      object-fit: cover !important;
+      background: transparent !important;
+    }
+
     .wpv-drag-canvas {
       position: absolute;
       inset: 0;
-      z-index: 2;
+      z-index: 3;
       width: 100%;
       height: 100%;
       display: block;
@@ -18972,6 +18991,48 @@
       min-width: 38px;
       text-align: center;
       font-variant-numeric: tabular-nums;
+    }
+
+    .wpv-xy-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      align-items: center;
+    }
+
+    .wpv-xy-ctl {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+    }
+
+    .wpv-xy-lbl {
+      font: 800 11px 'Manrope', sans-serif;
+      color: var(--ink-dim);
+      flex: 0 0 auto;
+    }
+
+    .wpv-xy-slider {
+      flex: 1 1 auto;
+      min-width: 0;
+      width: 100%;
+      margin: 0;
+      accent-color: var(--brand);
+      cursor: pointer;
+    }
+
+    .wpv-xy-val {
+      font: 800 10.5px 'Manrope', monospace;
+      color: var(--ink);
+      min-width: 30px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      flex: 0 0 auto;
     }
 
     .wpv-tip {
@@ -19759,6 +19820,7 @@
 
     .welcome-pulse {
       position: absolute;
+      z-index: 5;
       border-radius: 999px;
       pointer-events: none;
       box-shadow: 0 0 0 0 rgba(201, 61, 39, .55);
@@ -22223,17 +22285,17 @@
         display: block;
       }
 
-      body.welcome-fit-contain .welcome-overlay img,
+      body.welcome-fit-contain .welcome-overlay img:not(.welcome-card-overlay),
       body.welcome-fit-contain .welcome-overlay video {
         object-fit: contain !important;
       }
 
-      body.welcome-fit-stretch .welcome-overlay img,
+      body.welcome-fit-stretch .welcome-overlay img:not(.welcome-card-overlay),
       body.welcome-fit-stretch .welcome-overlay video {
         object-fit: fill !important;
       }
 
-      body.welcome-fit-cover .welcome-overlay img,
+      body.welcome-fit-cover .welcome-overlay img:not(.welcome-card-overlay),
       body.welcome-fit-cover .welcome-overlay video {
         object-fit: cover !important;
       }
@@ -31156,8 +31218,9 @@
                   <span>Live camera mirror</span>
                 </div>
                 <img id="welcomePreview" alt="Welcome screen preview">
-                <canvas id="welcomePvDragCanvas" class="wpv-drag-canvas" hidden></canvas>
                 <video id="welcomeVideoPreview" autoplay loop muted playsinline preload="metadata" style="display:none;"></video>
+                <img id="welcomePvCardOverlay" class="welcome-card-overlay" alt="" aria-hidden="true" style="display:none;">
+                <canvas id="welcomePvDragCanvas" class="wpv-drag-canvas" hidden></canvas>
                 <div class="welcome-pv-prompt" id="welcomePvPrompt" hidden><span id="welcomePvPromptText">Tap anywhere to start</span></div>
                 <div class="welcome-editorial is-preview" id="welcomePvEditorial" hidden>
                   <p class="welcome-editorial-kicker" id="welcomePvEdKicker" hidden></p>
@@ -31208,6 +31271,18 @@
                     <button type="button" class="wpv-pill wpv-reset" id="wpvResetBtn" title="Reset position and size">Reset</button>
                   </div>
                 </div>
+                <div class="wpv-tb-row wpv-xy-row" id="wpvXYRow">
+                  <label class="wpv-xy-ctl" title="Fine horizontal position">
+                    <span class="wpv-xy-lbl">X</span>
+                    <input type="range" id="wpvPosX" class="wpv-xy-slider" min="0" max="100" step="1" value="50" aria-label="Horizontal position">
+                    <span class="wpv-xy-val" id="wpvPosXVal">50%</span>
+                  </label>
+                  <label class="wpv-xy-ctl" title="Fine vertical position">
+                    <span class="wpv-xy-lbl">Y</span>
+                    <input type="range" id="wpvPosY" class="wpv-xy-slider" min="0" max="100" step="1" value="50" aria-label="Vertical position">
+                    <span class="wpv-xy-val" id="wpvPosYVal">50%</span>
+                  </label>
+                </div>
                 <p class="wpv-tip" id="wpvArrangeTip">Drag card on preview to move &middot; drag corners to resize</p>
               </div>
             </div>
@@ -31229,6 +31304,85 @@
                 </div>
                 <p class="panel-hint" id="attractHint">Auto-generates a branded welcome card with
                   your event title, date, 3-step guest instructions, and a sample photo print.</p>
+              </div>
+
+              <div id="attractPosterRow" class="fb-card" style="display:none;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+                  <p class="sub-label" style="margin:0; color:var(--ink); font-size:13px;">Idle video / Poster slides</p>
+                  <span id="playlistCountBadge" class="chip"
+                    style="font-size:11px; min-height:0; padding:3px 9px; display:none; background:var(--panel-2);"></span>
+                </div>
+
+                <!-- Playlist slides grid / reel -->
+                <div id="attractPlaylistGrid" style="display:none; flex-direction:column; gap:6px; margin-bottom:10px;">
+                </div>
+
+                <div class="w-media-upload-grid">
+                  <label class="upload-btn" for="attractVideoInput">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                      stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0;">
+                      <path d="m22 8-6 4 6 4V8Z" />
+                      <rect width="14" height="12" x="2" y="6" rx="2" />
+                    </svg>
+                    <span>Upload idle video</span>
+                  </label>
+                  <input type="file" id="attractVideoInput"
+                    accept="video/mp4,video/quicktime,video/webm,video/*,.mp4,.mov,.m4v,.webm" multiple>
+
+                  <label class="upload-btn" for="attractPosterInput">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                      style="width:16px;height:16px;flex-shrink:0;">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    <span>Add poster / GIF</span>
+                  </label>
+                  <input type="file" id="attractPosterInput"
+                    accept="image/*,video/mp4,video/quicktime,video/webm,video/*" multiple>
+                </div>
+                <button class="remove-link" id="attractPlaylistClearAll" style="display:none; margin-top:8px;">Clear all
+                  slides</button>
+
+                <div id="attractVideoSoundRow" class="fb-card" style="margin-top:10px;">
+                  <label class="switch-row" style="margin-top:0;">
+                    <span>Play idle video sound</span>
+                    <input type="checkbox" id="attractVideoSoundToggle">
+                  </label>
+                  <p class="panel-hint" id="attractVideoSoundHint" style="margin:4px 0 0;">Off (muted) by default for busy
+                    venues. Plays video audio on the Photo Session welcome screen while idle and pauses automatically when
+                    a guest starts a session.</p>
+                </div>
+
+                <div class="fb-row" style="margin-top:12px;"><span class="lbl">Media fit</span>
+                  <select id="attractPosterFit" class="cam-select">
+                    <option value="cover">Fill screen (crop edges to fit)</option>
+                    <option value="contain">Show whole media (keeps shape)</option>
+                    <option value="stretch">Stretch to fill the screen</option>
+                  </select>
+                </div>
+
+                <div class="fb-row" id="attractSlideDurationRow" style="margin-top:10px; display:none;">
+                  <span class="lbl">Image slide duration</span>
+                  <select id="attractSlideDuration" class="mini-select">
+                    <option value="4">4 seconds</option>
+                    <option value="6" selected>6 seconds</option>
+                    <option value="8">8 seconds</option>
+                    <option value="10">10 seconds</option>
+                    <option value="15">15 seconds</option>
+                  </select>
+                </div>
+
+                <div id="attractPosterCardRow" class="fb-card" style="margin-top:10px;">
+                  <label class="switch-row" style="margin-top:0;">
+                    <span><b>Show branded card over video / poster</b></span>
+                    <input type="checkbox" id="attractPosterCardToggle">
+                  </label>
+                  <p class="panel-hint" style="margin:4px 0 0;">Places your &ldquo;Welcome to&rdquo; branded card on a transparent layer over the looping idle video or poster. Use Top / Center / Bottom, X &amp; Y sliders, or drag in the preview to place it anywhere.</p>
+                </div>
+
+                <p class="panel-hint" id="attractPosterHint">Upload an MP4, MOV, or WebM video
+                  (up to 50 MB) to loop continuously while nobody is using the booth, or mix multiple videos and posters
+                  for a rotating sponsor loop. Videos are stored locally on this device so they play offline on iPad,
+                  Android, and Desktop.</p>
               </div>
 
               <div id="welcomeCardOptions">
@@ -31581,77 +31735,6 @@
                     </div>
                   </div>
                 </div>
-              </div>
-
-              <div id="attractPosterRow" class="fb-card" style="display:none;">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
-                  <p class="sub-label" style="margin:0; color:var(--ink); font-size:13px;">Idle video / Poster slides</p>
-                  <span id="playlistCountBadge" class="chip"
-                    style="font-size:11px; min-height:0; padding:3px 9px; display:none; background:var(--panel-2);"></span>
-                </div>
-
-                <!-- Playlist slides grid / reel -->
-                <div id="attractPlaylistGrid" style="display:none; flex-direction:column; gap:6px; margin-bottom:10px;">
-                </div>
-
-                <div class="w-media-upload-grid">
-                  <label class="upload-btn" for="attractVideoInput">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                      stroke-linejoin="round" style="width:16px;height:16px;flex-shrink:0;">
-                      <path d="m22 8-6 4 6 4V8Z" />
-                      <rect width="14" height="12" x="2" y="6" rx="2" />
-                    </svg>
-                    <span>Upload idle video</span>
-                  </label>
-                  <input type="file" id="attractVideoInput"
-                    accept="video/mp4,video/quicktime,video/webm,video/*,.mp4,.mov,.m4v,.webm" multiple>
-
-                  <label class="upload-btn" for="attractPosterInput">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                      style="width:16px;height:16px;flex-shrink:0;">
-                      <path d="M12 5v14M5 12h14" />
-                    </svg>
-                    <span>Add poster / GIF</span>
-                  </label>
-                  <input type="file" id="attractPosterInput"
-                    accept="image/*,video/mp4,video/quicktime,video/webm,video/*" multiple>
-                </div>
-                <button class="remove-link" id="attractPlaylistClearAll" style="display:none; margin-top:8px;">Clear all
-                  slides</button>
-
-                <div id="attractVideoSoundRow" class="fb-card" style="margin-top:10px;">
-                  <label class="switch-row" style="margin-top:0;">
-                    <span>Play idle video sound</span>
-                    <input type="checkbox" id="attractVideoSoundToggle">
-                  </label>
-                  <p class="panel-hint" id="attractVideoSoundHint" style="margin:4px 0 0;">Off (muted) by default for busy
-                    venues. Plays video audio on the Photo Session welcome screen while idle and pauses automatically when
-                    a guest starts a session.</p>
-                </div>
-
-                <div class="fb-row" style="margin-top:12px;"><span class="lbl">Media fit</span>
-                  <select id="attractPosterFit" class="cam-select">
-                    <option value="cover">Fill screen (crop edges to fit)</option>
-                    <option value="contain">Show whole media (keeps shape)</option>
-                    <option value="stretch">Stretch to fill the screen</option>
-                  </select>
-                </div>
-
-                <div class="fb-row" id="attractSlideDurationRow" style="margin-top:10px; display:none;">
-                  <span class="lbl">Image slide duration</span>
-                  <select id="attractSlideDuration" class="mini-select">
-                    <option value="4">4 seconds</option>
-                    <option value="6" selected>6 seconds</option>
-                    <option value="8">8 seconds</option>
-                    <option value="10">10 seconds</option>
-                    <option value="15">15 seconds</option>
-                  </select>
-                </div>
-
-                <p class="panel-hint" id="attractPosterHint">Upload an MP4, MOV, or WebM video
-                  (up to 50 MB) to loop continuously while nobody is using the booth, or mix multiple videos and posters
-                  for a rotating sponsor loop. Videos are stored locally on this device so they play offline on iPad,
-                  Android, and Desktop.</p>
               </div>
 
               <div id="welcomeAnimCard" class="fb-card" style="margin-top:12px;">
@@ -32138,6 +32221,7 @@
           <div class="welcome-overlay" id="welcomeOverlay" role="button" tabindex="0" aria-label="Tap to start">
             <img id="welcomeImg" alt="Welcome — tap to start">
             <video id="welcomeVideo" autoplay loop muted playsinline preload="metadata" style="display:none;"></video>
+            <img id="welcomeCardOverlay" class="welcome-card-overlay" alt="" aria-hidden="true" style="display:none;">
             <div class="welcome-editorial" id="welcomeEditorial" hidden>
               <p class="welcome-editorial-kicker" id="welcomeEdKicker" hidden></p>
               <h2 class="welcome-editorial-title" id="welcomeEdTitle"></h2>
@@ -47210,7 +47294,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         if (streamActive && video.videoWidth) {
           try { if (typeof applyStageAspect === 'function') applyStageAspect(); } catch (e) { }
-          try { if (typeof scheduleWelcomeRender === 'function' && state === 'idle' && attractMode !== 'poster') scheduleWelcomeRender(); } catch (e) { }
+          try { if (typeof scheduleWelcomeRender === 'function' && state === 'idle' && (attractMode !== 'poster' || (typeof isPosterCardOverlayOn === 'function' && isPosterCardOverlayOn()))) scheduleWelcomeRender(); } catch (e) { }
         }
       });
 
@@ -64991,7 +65075,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '.msg{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(22px,2.6vw,52px);line-height:1.1;margin:0;letter-spacing:-.02em;}' +
         '.sub{font-weight:700;letter-spacing:.24em;text-transform:uppercase;font-size:clamp(10px,.85vw,15px);color:var(--red);margin:1.4vh 0 0;}' +
         '.frame{position:relative;height:94vh;aspect-ratio:4/5;border-radius:18px;overflow:hidden;background:#141216;box-shadow:0 20px 50px rgba(60,40,20,.22);}' +
-        '.frame video,.frame img.res{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}.frame img.res{object-fit:contain;background:var(--bg);display:none;}.frame video.gv{object-fit:cover;}' +
+        '.frame video,.frame img.res{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}.frame img.res{object-fit:contain;background:var(--bg);display:none;}.frame video.gv{object-fit:cover;}.frame img.gcard{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:3;background:transparent;}' +
         '.gcta{position:absolute;left:0;right:0;bottom:72px;display:flex;justify-content:center;z-index:6;pointer-events:none;}' +
         '.gcta-btn{pointer-events:auto;min-height:60px;padding:14px 44px;border-radius:999px;border:none;background:var(--red);color:#fff;font:800 clamp(18px,2.2vw,30px) Manrope,sans-serif;cursor:pointer;box-shadow:0 12px 32px rgba(0,0,0,.38);}' +
         '.cd{position:absolute;top:2.5%;right:2%;display:none;align-items:center;justify-content:center;z-index:4;opacity:var(--ui-cd-opacity,.6);}' +
@@ -65256,7 +65340,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '<div><p class="msg" id="msg">Tap or press the button to start</p><p class="sub" id="sub"></p></div>' +
         '<div><p class="ev" id="ev"></p><p class="dt" id="dt"></p><div class="pwr hide" id="pwr"></div></div>' +
         '</div>' +
-        '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo"><div class="pb-print-sheen" id="gPrintSheen" aria-hidden="true"></div><div class="pb-receipt-slot" id="gReceiptSlot" aria-hidden="true"><div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div></div>' +
+        '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo"><img class="gcard hide" id="gCard" alt=""><div class="pb-print-sheen" id="gPrintSheen" aria-hidden="true"></div><div class="pb-receipt-slot" id="gReceiptSlot" aria-hidden="true"><div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div></div>' +
         '<div class="gready hide" id="gReady"><p class="gready-title" id="gReadyTitle">Are you ready?</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Tap to start</button></div>' +
         '<div class="pb-ready-splash hide" id="gReadySplash" aria-hidden="true"><div class="pb-rs-curtain-l"></div><div class="pb-rs-curtain-r"></div><div class="pb-rs-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="pb-rs-inner"><span class="pb-rs-kicker">4 SHOTS READY</span><strong class="pb-rs-title">ARE YOU READY?</strong><span class="pb-rs-sub">Check your pose · Tap to start</span></div></div>' +
         '<div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>' +
@@ -65276,7 +65360,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         d.open(); d.write(GUEST_HTML); d.close();
         const $g = id => d.getElementById(id);
         G = {
-          d, v: $g('v'), gv: $g('gv'), gCta: $g('gCta'), gCtaBtn: $g('gCtaBtn'), res: $g('res'), cd: $g('cd'), bar: $g('bar'), num: $g('num'), flash: $g('flash'), film: $g('film'),
+          d, v: $g('v'), gv: $g('gv'), gCta: $g('gCta'), gCtaBtn: $g('gCtaBtn'), res: $g('res'), gCard: $g('gCard'), cd: $g('cd'), bar: $g('bar'), num: $g('num'), flash: $g('flash'), film: $g('film'),
           msg: $g('msg'), sub: $g('sub'), ev: $g('ev'), dt: $g('dt'), chip: $g('chip'), qrw: $g('qrw'), qrSig: '', fs: $g('fs'),
           pk: $g('pk'), pkg: $g('pkg'), pkBack: $g('pkBack'), pkSig: '', gb: $g('gb'), gRetake: $g('gRetake'), gDone: $g('gDone'), wasRev: false,
           gResActs: $g('gResActs'), gPrint: $g('gPrint'), gNext: $g('gNext'),
@@ -65653,7 +65737,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function guestViewportWelcome(baseUrl, psMode) {
         let url = baseUrl, waNum = (welcomeGeo && welcomeGeo.W && welcomeGeo.H) ? (welcomeGeo.W / welcomeGeo.H) : 0, fitted = false;
-        if (!psMode || !guestWin || !baseUrl || (attractMode !== 'card' && attractMode !== 'camera') || typeof renderWelcomeForViewport !== 'function') {
+        const posterCardG = typeof isPosterCardOverlayOn === 'function' && isPosterCardOverlayOn();
+        if (!psMode || !guestWin || !baseUrl || (attractMode !== 'card' && attractMode !== 'camera' && !posterCardG) || typeof renderWelcomeForViewport !== 'function') {
           return { url, waNum, fitted };
         }
         const gVw = guestWin.innerWidth || 0, gVh = guestWin.innerHeight || 0;
@@ -65664,7 +65749,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         let h = 0;
         const step = Math.max(1, Math.floor(baseUrl.length / 48));
         for (let i = 0; i < baseUrl.length; i += step) h = (h * 31 + baseUrl.charCodeAt(i)) | 0;
-        const wKey = attractMode + ':' + baseUrl.length + ':' + h + ':' + gVw + 'x' + gVh;
+        const wKey = attractMode + (posterCardG ? ':pcard:' : ':') + baseUrl.length + ':' + h + ':' + gVw + 'x' + gVh;
         if (!G._welCache || G._welCache.key !== wKey) {
           const rendered = renderWelcomeForViewport(gVw, gVh);
           if (rendered && rendered.dataUrl) {
@@ -65818,6 +65903,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
           let showGuestVid = false;
           let showGuestCta = false;
+          let showGuestCard = false;
+          const posterCardG = !preActive && typeof isPosterCardOverlayOn === 'function' && isPosterCardOverlayOn();
           const applyGuestCta = (showBtn, text, pos) => {
             if (!G.gCta || !G.gCtaBtn) return;
             if (showBtn) {
@@ -65855,7 +65942,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               if (G.gv.paused) G.gv.play().catch(() => { });
               if (preActive) {
                 applyGuestCta(!!camPrePromptOn, (camPrePromptText || '').trim() || 'Tap anywhere to start', 'bottom');
-              } else {
+              } else if (!posterCardG) {
                 const hfModeG = typeof fx !== 'undefined' ? fx.hands : 'off';
                 applyGuestCta(!!welcomeBtnOn, welcomeMsg || (hfModeG === 'wave' ? 'Wave to start' : hfModeG === 'smile' ? 'Smile to start' : 'Tap to start'), welcomeBtnPos);
               }
@@ -65887,7 +65974,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               G.v.style.display = 'block';
             } else {
               const welSrcUrl = (typeof welcomeGuestDataUrl === 'string' && welcomeGuestDataUrl) ? welcomeGuestDataUrl : welcomeDataUrl;
-              const rawTargetUrl = (curSlide && !welcomeBtnOn && !(typeof brandImgFor === 'function' && brandImgFor('w')) && !(typeof shouldUseWelcomeIconDock === 'function' && shouldUseWelcomeIconDock(false))) ? curSlide.url : welSrcUrl;
+              const rawTargetUrl = (posterCardG && curSlide && curSlide.url)
+                ? curSlide.url
+                : ((curSlide && !welcomeBtnOn && !(typeof brandImgFor === 'function' && brandImgFor('w')) && !(typeof shouldUseWelcomeIconDock === 'function' && shouldUseWelcomeIconDock(false))) ? curSlide.url : welSrcUrl);
               const welFitted = (attractMode === 'card' && rawTargetUrl === welSrcUrl) ? guestViewportWelcome(rawTargetUrl, psMode) : { url: rawTargetUrl, waNum: (welcomeGeo && welcomeGeo.W && welcomeGeo.H) ? (welcomeGeo.W / welcomeGeo.H) : 0, fitted: false };
               const targetUrl = welFitted.url;
               if (G.res.src !== targetUrl) G.res.src = targetUrl;
@@ -65910,6 +65999,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               G.res.style.display = 'block';
               G.v.style.display = 'none';
             }
+            if (posterCardG && G.gCard) {
+              const cardOvBase = (typeof welcomeCardOverlayGuestUrl === 'string' && welcomeCardOverlayGuestUrl)
+                ? welcomeCardOverlayGuestUrl
+                : (typeof welcomeCardOverlayUrl === 'string' ? welcomeCardOverlayUrl : '');
+              if (cardOvBase) {
+                const cardOvFitted = guestViewportWelcome(cardOvBase, psMode);
+                if (G.gCard.getAttribute('src') !== cardOvFitted.url) G.gCard.src = cardOvFitted.url;
+                G.gCard.classList.remove('hide');
+                showGuestCard = true;
+              }
+            }
           } else {
             G.res.style.position = '';
             G.res.style.top = '';
@@ -65930,6 +66030,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
           }
           if (!showGuestCta && G.gCta) G.gCta.classList.add('hide');
+          if (!showGuestCard && G.gCard) G.gCard.classList.add('hide');
           if (pickOpen) {
             G.msg.textContent = pickTitleText();
             G.sub.textContent = 'Tap one to start';
@@ -66100,6 +66201,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var attractSlideDuration = 6;         // seconds for image/gif slides
       var attractPlaylistTimer = null;
       var attractVideoSound = false;        // optional: play idle video audio (muted by default)
+      var attractPosterCardOn = false;      // optional: overlay the branded "Welcome to" card on top of idle video / poster
+      var welcomeCardOverlayUrl = '';       // transparent PNG card layer rendered over idle video / poster (main + preview)
+      var welcomeCardOverlayGuestUrl = '';  // transparent PNG card layer with canvas shortcuts baked for 2nd monitor guest screen
+      var _posterEmptyBackdropUrl = '';     // cached dark placeholder backdrop when poster+card has no uploaded media yet
       var attractActiveKey = '';            // dedupes redundant refreshWelcome() calls while idle
       var attractSoundBlocked = false;      // set if browser autoplay policy blocks unmuted play until next gesture
       // Live camera welcome overlay (transparent PNG/WebP drawn over live camera)
@@ -66156,6 +66261,55 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function isPreWelcomeActive() {
         return isCamPreWelcomeEnabled() && camWelcomeStage === 'pre';
+      }
+      function isPosterCardOverlayOn() {
+        return attractMode === 'poster' && !!attractPosterCardOn;
+      }
+      function isWelcomeCardActive() {
+        return attractMode === 'card' || isPosterCardOverlayOn();
+      }
+      function getPosterEmptyBackdropUrl() {
+        if (_posterEmptyBackdropUrl) return _posterEmptyBackdropUrl;
+        try {
+          var c = document.createElement('canvas');
+          c.width = 640; c.height = 360;
+          var x = c.getContext('2d');
+          if (x) {
+            x.fillStyle = '#1C1A1E';
+            x.fillRect(0, 0, 640, 360);
+            x.fillStyle = 'rgba(255,255,255,.32)';
+            x.font = '600 18px Manrope, sans-serif';
+            x.textAlign = 'center';
+            x.textBaseline = 'top';
+            x.fillText('Upload an idle video, poster, or GIF in Setup', 320, 18);
+          }
+          _posterEmptyBackdropUrl = c.toDataURL('image/jpeg', 0.72);
+          if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(c); else { c.width = 0; c.height = 0; }
+        } catch (e) { _posterEmptyBackdropUrl = ''; }
+        return _posterEmptyBackdropUrl;
+      }
+      function syncWelcomeCardOverlayDom() {
+        var showLive = isPosterCardOverlayOn() && !isPreWelcomeActive() && !!welcomeCardOverlayUrl;
+        var liveOv = document.getElementById('welcomeCardOverlay');
+        if (liveOv) {
+          if (showLive) {
+            if (liveOv.getAttribute('src') !== welcomeCardOverlayUrl) liveOv.src = welcomeCardOverlayUrl;
+            liveOv.style.display = 'block';
+          } else {
+            liveOv.style.display = 'none';
+          }
+        }
+        var pvOv = document.getElementById('welcomePvCardOverlay');
+        if (pvOv) {
+          if (isPosterCardOverlayOn() && !!welcomeCardOverlayUrl) {
+            if (pvOv.getAttribute('src') !== welcomeCardOverlayUrl) pvOv.src = welcomeCardOverlayUrl;
+            pvOv.style.display = '';
+            if (!wpvDrag && !wpvSliderActive) pvOv.style.visibility = '';
+          } else {
+            pvOv.style.display = 'none';
+            pvOv.style.visibility = '';
+          }
+        }
       }
       function isLiveCamWelcomeShowing() {
         return attractMode === 'camera' && !isPreWelcomeActive();
@@ -86542,7 +86696,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           posRow.style.display = anyAct ? '' : 'none';
           var posChips = document.getElementById('welcomeBtnPosChips');
           if (posChips) {
-            var isCardM = (typeof attractMode !== 'undefined' && attractMode === 'card');
+            var isCardM = (typeof isWelcomeCardActive === 'function') ? isWelcomeCardActive() : (typeof attractMode !== 'undefined' && attractMode === 'card');
             var effPos = (isCardM && welcomeBtnPos !== 'right') ? 'bottom' : welcomeBtnPos;
             [].forEach.call(posChips.querySelectorAll('.chip'), function (c) {
               var p = c.dataset.pos;
@@ -86639,7 +86793,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof triggerWelcomeTap === 'function') triggerWelcomeTap(e);
       }
       function welcomeLightCardCheck() {
-        if (attractMode !== 'card') return false;
+        if (!(typeof isWelcomeCardActive === 'function' ? isWelcomeCardActive() : attractMode === 'card')) return false;
         var cardBg = welcomeCardBg || (titleBgEnabled && titleBgColor ? titleBgColor : '#ffffff');
         if (cardBg === 'glass') return true;
         return !(typeof lumOf === 'function' && lumOf(cardBg) <= 0.45);
@@ -86737,7 +86891,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (edWrap) edWrap.hidden = true;
           return false;
         }
-        var bCol = welcomeBtnColor || (attractMode === 'card' ? '#F28DA0' : '#C93D27');
+        var isCardAct = (typeof isWelcomeCardActive === 'function') ? isWelcomeCardActive() : (attractMode === 'card');
+        var bCol = welcomeBtnColor || (isCardAct ? '#F28DA0' : '#C93D27');
         var bInk = (typeof lumOf === 'function' && lumOf(bCol) > 0.6) ? '#1C1A1E' : '#ffffff';
         var bRgb = (typeof hexToRgb === 'function') ? hexToRgb(bCol) : [201, 61, 39];
         var lightSurface = welcomeLightCardCheck();
@@ -86750,7 +86905,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         dockEl.style.setProperty('--wib-accent-ink', bInk);
         dockEl.style.setProperty('--wib-primary-ring', lightSurface ? ('rgba(' + bRgb.join(',') + ',0.68)') : 'rgba(255,255,255,0.72)');
 
-        var useCardSlot = (attractMode === 'card' && welcomeBtnPos !== 'right' && welcomeCta && welcomeCardRect);
+        var useCardSlot = (isCardAct && welcomeBtnPos !== 'right' && welcomeCta && welcomeCardRect);
         if (useCardSlot) {
           dockEl.dataset.pos = 'card';
           dockEl.style.left = welcomeCta.l.toFixed(3) + '%';
@@ -86776,7 +86931,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (edWrap) {
           var customTitle = (welcomeTitle || '').trim();
           var fallbackLabel = (typeof labelInput !== 'undefined' && labelInput && labelInput.value) ? labelInput.value.trim() : '';
-          var wantEd = (welcomeBtnPos === 'right') && (attractMode === 'camera' || (attractMode === 'poster' && (!!welcomeCustomOn || !!customTitle)));
+          var wantEd = (welcomeBtnPos === 'right') && (attractMode === 'camera' || (attractMode === 'poster' && !attractPosterCardOn && (!!welcomeCustomOn || !!customTitle)));
           edWrap.hidden = !wantEd;
           if (wantEd) {
             var kEl = edWrap.querySelector('.welcome-editorial-kicker');
@@ -86795,7 +86950,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
 
         var useCardPillRows = useCardSlot && isPill && items.length >= 2;
-        var sig = [welcomeBtnStyle, welcomeBtnPos, attractMode, useCardPillRows ? 1 : 0, bCol, lightSurface ? 1 : 0, isPreview ? 1 : 0, items.map(function (it) { return it.id + ':' + it.kind + ':' + it.shortLabel + ':' + it.pillLabel; }).join('|')].join('~');
+        var sig = [welcomeBtnStyle, welcomeBtnPos, attractMode, attractPosterCardOn ? 1 : 0, useCardPillRows ? 1 : 0, bCol, lightSurface ? 1 : 0, isPreview ? 1 : 0, items.map(function (it) { return it.id + ':' + it.kind + ':' + it.shortLabel + ':' + it.pillLabel; }).join('|')].join('~');
         if (dockEl.dataset.sig !== sig) {
           dockEl.dataset.sig = sig;
           dockEl.innerHTML = '';
@@ -86934,9 +87089,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!items.length) return;
         var pos = opt.pos || welcomeBtnPos || 'bottom';
         var lightSurface = !!opt.isLightSurface;
-        var bCol = welcomeBtnColor || (attractMode === 'card' ? '#F28DA0' : '#C93D27');
+        var isCardActC = (typeof isWelcomeCardActive === 'function') ? isWelcomeCardActive() : (attractMode === 'card');
+        var bCol = welcomeBtnColor || (isCardActC ? '#F28DA0' : '#C93D27');
         var bInk = (typeof lumOf === 'function' && lumOf(bCol) > 0.6) ? '#1C1A1E' : '#ffffff';
-        if (pos === 'right' && (attractMode === 'camera' || (attractMode === 'poster' && (!!welcomeCustomOn || !!(welcomeTitle || '').trim())))) {
+        if (pos === 'right' && (attractMode === 'camera' || (attractMode === 'poster' && !attractPosterCardOn && (!!welcomeCustomOn || !!(welcomeTitle || '').trim())))) {
           ctx.save();
           var gL = ctx.createLinearGradient(0, 0, W * 0.75, 0);
           gL.addColorStop(0, 'rgba(14,12,18,0.72)');
@@ -87494,7 +87650,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var attractHints = {
         card: 'Auto-generates a branded welcome card with your event title, date, 3-step guest instructions, and a sample photo print.',
         camera: 'Guests see themselves live on camera behind your welcome screen. Optionally upload a transparent PNG overlay and play an intro video while idle.',
-        poster: 'Loops an idle video (MP4, MOV, or WebM) continuously between guests, or shows a custom poster / rotating sponsor slides.'
+        poster: 'Loops an idle video (MP4, MOV, or WebM) continuously between guests, or shows a custom poster / rotating sponsor slides — optionally with a movable branded card on top.'
       };
       var _camPrePlaceholderCache = {};
       function makeCamPrePlaceholder(msg) {
@@ -87574,11 +87730,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 var phMsg = camPreWelcomeType === 'playlist' ? 'Add videos or posters below' : 'Upload a welcome video below';
                 prev2.src = makeCamPrePlaceholder(phMsg);
               }
+            } else if (isPosterCardOverlayOn() && firstSlide && firstSlide.url && firstSlide.type !== 'video') {
+              if (prev2.getAttribute('src') !== firstSlide.url) prev2.src = firstSlide.url;
             } else if (typeof welcomeDataUrl === 'string' && welcomeDataUrl && prev2.src !== welcomeDataUrl) {
               prev2.src = welcomeDataUrl;
             }
           }
         }
+        try { syncWelcomeCardOverlayDom(); } catch (e) { }
       }
       function syncLiveCamSetupUI() {
         var liveBlock = document.getElementById('liveCamSetupBlock');
@@ -87717,12 +87876,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (hint) hint.textContent = attractHints[attractMode] || '';
         var posterRow = document.getElementById('attractPosterRow');
         if (posterRow) posterRow.style.display = attractMode === 'poster' ? '' : 'none';
+        var posterCardTog = document.getElementById('attractPosterCardToggle');
+        if (posterCardTog) posterCardTog.checked = !!attractPosterCardOn;
+        var cardActive = isWelcomeCardActive();
         var cardBlock = document.getElementById('welcomeCardCustomBlock');
-        if (cardBlock) cardBlock.style.display = attractMode === 'card' ? '' : 'none';
+        if (cardBlock) cardBlock.style.display = cardActive ? '' : 'none';
         var cardOpts = document.getElementById('welcomeCardOptions');
-        if (cardOpts) cardOpts.style.display = attractMode === 'card' ? '' : 'none';
+        if (cardOpts) cardOpts.style.display = cardActive ? '' : 'none';
         var sampleCardRow = document.getElementById('welcomeSampleCardRow');
-        if (sampleCardRow) sampleCardRow.style.display = attractMode === 'card' ? '' : 'none';
+        if (sampleCardRow) sampleCardRow.style.display = cardActive ? '' : 'none';
         try { syncLiveCamSetupUI(); } catch (e) { }
         try { if (typeof syncWelcomeShortcutsUI === 'function') syncWelcomeShortcutsUI(); } catch (e) { }
         try { if (typeof syncWelcomeFitUI === 'function') syncWelcomeFitUI(); } catch (e) { }
@@ -87917,6 +88079,21 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             attractVideoSound = !!videoSoundToggle.checked;
             attractSoundBlocked = false;
             attractActiveKey = '';
+            refreshWelcome();
+            guestRender();
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          });
+        }
+
+        var posterCardToggle = document.getElementById('attractPosterCardToggle');
+        if (posterCardToggle) {
+          posterCardToggle.checked = !!attractPosterCardOn;
+          posterCardToggle.addEventListener('change', function () {
+            attractPosterCardOn = !!posterCardToggle.checked;
+            attractActiveKey = '';
+            if (attractPosterCardOn) welcomeAutoSpacePending = true;
+            setAttractModeUI(attractMode);
+            renderWelcome();
             refreshWelcome();
             guestRender();
             if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
@@ -88637,13 +88814,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var pvFrame = document.getElementById('welcomePvFrame');
         if (pvFrame) {
           var vpAr = (window.innerWidth && window.innerHeight) ? Math.max(0.45, Math.min(2.4, window.innerWidth / window.innerHeight)) : (16 / 9);
-          var ar = (isPoster || isPrePv) ? vpAr : (welcomeGeo ? (welcomeGeo.W / welcomeGeo.H) : vpAr);
+          var ar = ((isPoster && !isPosterCardOverlayOn()) || isPrePv) ? vpAr : (welcomeGeo ? (welcomeGeo.W / welcomeGeo.H) : vpAr);
           pvFrame.style.setProperty('--pv-ar', ar.toFixed(3));
         }
         var meta = document.getElementById('welcomePvMeta');
         if (meta) {
           if (isPoster) {
-            meta.textContent = attractPosterFit === 'contain' ? 'Show whole media' : (attractPosterFit === 'stretch' ? 'Stretch to fill' : 'Fill screen');
+            var fitLbl = attractPosterFit === 'contain' ? 'Show whole media' : (attractPosterFit === 'stretch' ? 'Stretch to fill' : 'Fill screen');
+            meta.textContent = isPosterCardOverlayOn() ? (fitLbl + ' · Branded card') : fitLbl;
           } else if (isPrePv) {
             meta.textContent = camPreFit === 'contain' ? 'Show whole media' : (camPreFit === 'stretch' ? 'Stretch to fill' : 'Fill screen');
           } else if (attractMode === 'camera') {
@@ -89340,8 +89518,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           typeof guestWelcomeStyle !== 'undefined' && guestWelcomeStyle === 'panel';
       }
       function ensureWelcomeMatchesViewport() {
-        if (_welVpSyncBusy || wpvDrag) return;
-        if (!welcomeOn || state !== 'idle' || typeof attractMode === 'undefined' || attractMode === 'poster') return;
+        if (_welVpSyncBusy || wpvDrag || wpvSliderActive) return;
+        if (!welcomeOn || state !== 'idle' || typeof attractMode === 'undefined' || (attractMode === 'poster' && !isPosterCardOverlayOn())) return;
         var vw = window.innerWidth || 0, vh = window.innerHeight || 0;
         if (!vw || !vh) return;
         var isPort = vh > vw;
@@ -89374,7 +89552,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var land = !isPort && (wa >= 1.15);
           var H = isPort ? 1600 : 1200;
           var W = Math.round(H * wa);
-          var dragCanvas = (fastDrag && !previewOnly && attractMode === 'card') ? document.getElementById('welcomePvDragCanvas') : null;
+          var dragCanvas = (fastDrag && !previewOnly && isWelcomeCardActive()) ? document.getElementById('welcomePvDragCanvas') : null;
           var ctx = null;
           if (dragCanvas) {
             var dScale = 0.55;
@@ -89399,7 +89577,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var domDockOn = domDockLive || domDockPv;
 
           // ---- Camera mode: transparent canvas with optional PNG overlay, welcome logo & floating CTA ----
-          if (attractMode !== 'card' && typeof welcomeCornerSample !== 'undefined' && welcomeCornerSample && !fastDrag && !previewOnly) {
+          if (!isWelcomeCardActive() && typeof welcomeCornerSample !== 'undefined' && welcomeCornerSample && !fastDrag && !previewOnly) {
             try {
               var csKey = (welcomeSampleLayout || 'strip') === 'active' ? currentLayout : (LAYOUT_DEFS[welcomeSampleLayout || 'strip'] ? (welcomeSampleLayout || 'strip') : 'strip');
               var csSig = csKey + '|' + (typeof themeId !== 'undefined' ? themeId : '') + '|' + (labelInput ? labelInput.value : '') + '|' + (typeof backdropColor !== 'undefined' ? backdropColor : '');
@@ -89428,6 +89606,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               welcomeCta = null;
               welcomeGeo = localGeo;
               welcomeBaseUrl = ''; welcomeLogoRect = null;
+              welcomeCardOverlayUrl = ''; welcomeCardOverlayGuestUrl = '';
               welcomeCardRect = null; welcomeSampleRect = null;
               placeWelcomePulse();
               welcomeDataUrl = camOverlayUrl;
@@ -89436,6 +89615,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               if (!isPreWelcomeActive() && welcomeImg.getAttribute('src') !== welcomeDataUrl) welcomeImg.src = welcomeDataUrl;
               var prevDir = document.getElementById('welcomePreview');
               if (prevDir && !(typeof isPreviewingCamPreStage === 'function' && isPreviewingCamPreStage()) && prevDir.getAttribute('src') !== welcomeDataUrl) prevDir.src = welcomeDataUrl;
+              try { syncWelcomeCardOverlayDom(); } catch (e) { }
               try { if (typeof brandPvLayout === 'function') brandPvLayout(); } catch (e) { }
               try { syncWelcomeIconDock(); } catch (e) { }
               try { if (typeof syncSetupVideoPreview === 'function') syncSetupVideoPreview(); } catch (e) { }
@@ -89536,6 +89716,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               welcomeCta = localCta;
               welcomeGeo = localGeo;
               welcomeBaseUrl = localBaseUrl; welcomeLogoRect = localLogoRect;
+              welcomeCardOverlayUrl = ''; welcomeCardOverlayGuestUrl = '';
               welcomeCardRect = null; welcomeSampleRect = null;
               placeWelcomePulse();
               welcomeDataUrl = camUrl;
@@ -89544,6 +89725,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               if (!isPreWelcomeActive() && welcomeImg.getAttribute('src') !== welcomeDataUrl) welcomeImg.src = welcomeDataUrl;
               var prev = document.getElementById('welcomePreview');
               if (prev && !(typeof isPreviewingCamPreStage === 'function' && isPreviewingCamPreStage()) && prev.getAttribute('src') !== welcomeDataUrl) prev.src = welcomeDataUrl;
+              try { syncWelcomeCardOverlayDom(); } catch (e) { }
               try { if (typeof brandPvLayout === 'function') brandPvLayout(); } catch (e) { }
               try { syncWelcomeIconDock(); } catch (e) { }
               try { if (typeof syncSetupVideoPreview === 'function') syncSetupVideoPreview(); } catch (e) { }
@@ -89554,8 +89736,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             return { dataUrl: previewOnly ? camGuestUrl : camUrl, wa: outWa };
           }
 
-          // ---- Poster mode: full-bleed uploaded image/video + CTA ----
-          if (attractMode === 'poster') {
+          // ---- Poster mode (without branded card overlay): full-bleed uploaded image/video + CTA ----
+          if (attractMode === 'poster' && !attractPosterCardOn) {
             if (!previewOnly) { _camWelcomeRenderSig = ''; _camOverlayDirect = false; }
             var firstSlide = attractPlaylist.length ? attractPlaylist[0] : (attractPosterUrl ? { url: attractPosterUrl, type: attractPosterType } : null);
             var firstIsVideo = !!(firstSlide && firstSlide.type === 'video' && firstSlide.url);
@@ -89612,6 +89794,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               welcomeGeo = localGeo;
               welcomeBaseUrl = localBaseUrl;
               welcomeLogoRect = localLogoRect;
+              welcomeCardOverlayUrl = ''; welcomeCardOverlayGuestUrl = '';
               welcomeCardRect = null; welcomeSampleRect = null;
               placeWelcomePulse();
               welcomeDataUrl = posterUrl;
@@ -89621,6 +89804,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               welcomeImg.src = welcomeDataUrl;
               var prev2 = document.getElementById('welcomePreview');
               if (prev2) prev2.src = welcomeDataUrl;
+              try { syncWelcomeCardOverlayDom(); } catch (e) { }
               try { syncWelcomeIconDock(); } catch (e) { }
               try { if (typeof syncSetupVideoPreview === 'function') syncSetupVideoPreview(); } catch (e) { }
               try { if (typeof syncWelcomePvOverlay === 'function') syncWelcomePvOverlay(); } catch (e) { }
@@ -89632,9 +89816,27 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             return { dataUrl: previewOnly ? posterGuestUrl : posterUrl, wa: outWa };
           }
 
-          // ---- Card mode (default): branded event card with sample print ----
+          // ---- Card mode (default) & Poster + Branded Card overlay: shared card layout with "Welcome to" spacing ----
+          var isPosterCard = isPosterCardOverlayOn();
+          var wantCompositeBg = !!(isPosterCard && opts && opts.compositeBackdrop);
           if (!previewOnly) { _camWelcomeRenderSig = ''; _camOverlayDirect = false; }
-          var bgTok = drawWelcomeBackdropLayer(ctx, W, H, { usePoster: false });
+          var bgTok;
+          if (isPosterCard) {
+            ctx.clearRect(0, 0, W, H);
+            if (wantCompositeBg) {
+              if (opts && opts.backdropImg) {
+                drawPosterFit(ctx, opts.backdropImg, W, H);
+              } else if (attractPosterImg) {
+                drawPosterFit(ctx, attractPosterImg, W, H);
+              } else {
+                ctx.fillStyle = '#1C1A1E';
+                ctx.fillRect(0, 0, W, H);
+              }
+            }
+            bgTok = getWelcomeThemeTokens();
+          } else {
+            bgTok = drawWelcomeBackdropLayer(ctx, W, H, { usePoster: false });
+          }
           var decoPrimary = bgTok.decoPrimary;
           var decoSecondary = bgTok.decoSecondary;
           var decoAccent = bgTok.decoAccent;
@@ -90190,7 +90392,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
           }
           if (wl) {
-            if (!previewOnly && !fastDrag) localBaseUrl = c.toDataURL('image/jpeg', 0.8);   // the preview in Setup drags the logo over this
+            if (!previewOnly && !fastDrag) localBaseUrl = isPosterCard ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.8);   // the preview in Setup drags the logo over this
             var lAuto = wb.x == null, lbh = (wb.s || BRAND_DEF_S.w) * H, lasp = wl.naturalWidth / wl.naturalHeight;
             var lf = brandFit(lasp, lbh, lAuto ? Math.min(lbh * BRAND_MAXR, cw - 80) : lbh * BRAND_MAXR);
             if (lAuto && box.slot > 0 && lf.h > box.slot - 16) lf = brandFit(lasp, Math.max(24, box.slot - 16), Math.min(lbh * BRAND_MAXR, cw - 80));
@@ -90204,6 +90406,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
           if (!previewOnly && fastDrag && !ownsCanvas) {
             c.hidden = false;
+            if (isPosterCard) {
+              var pvCardOvDrag = document.getElementById('welcomePvCardOverlay');
+              if (pvCardOvDrag) pvCardOvDrag.style.visibility = 'hidden';
+            }
             welcomeCardRect = nextCardRect;
             welcomeSampleRect = nextSampleRect;
             welcomeCta = localCta;
@@ -90211,7 +90417,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             try { if (typeof syncWelcomePvOverlay === 'function') syncWelcomePvOverlay(); } catch (e) { }
             return { dataUrl: '', wa: outWa };
           }
-          var cardDataUrl = c.toDataURL('image/jpeg', fastDrag ? 0.72 : 0.88);
+          var useTransparentPng = isPosterCard && !wantCompositeBg;
+          var cardDataUrl = useTransparentPng ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', fastDrag ? 0.72 : 0.88);
           var cardGuestUrl = cardDataUrl;
           var _needFlatSampleGuest = !!(_pbFloatActive && !previewOnly && !fastDrag && typeof tabletGuestOpen === 'function' && tabletGuestOpen());
           if ((domDockOn || _needFlatSampleGuest) && !fastDrag) {
@@ -90226,35 +90433,96 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 cardCtaRect: (!dockRightInCard && localCta) ? { x: localCta.l / 100 * W, y: localCta.t / 100 * H, w: localCta.w / 100 * W, h: localCta.h / 100 * H } : null
               });
             }
-            cardGuestUrl = c.toDataURL('image/jpeg', 0.88);
+            cardGuestUrl = useTransparentPng ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.88);
           }
           if (!previewOnly) {
             welcomeCardRect = nextCardRect;
             welcomeSampleRect = nextSampleRect;
             if (fastDrag) {
               welcomeCta = localCta;
-              var prevFast = document.getElementById('welcomePreview');
-              if (prevFast) prevFast.src = cardDataUrl;
+              if (isPosterCard) {
+                welcomeCardOverlayUrl = cardDataUrl;
+                var pvFastOv = document.getElementById('welcomePvCardOverlay');
+                if (pvFastOv) {
+                  pvFastOv.src = cardDataUrl;
+                  pvFastOv.style.display = '';
+                  pvFastOv.style.visibility = '';
+                }
+              } else {
+                var prevFast = document.getElementById('welcomePreview');
+                if (prevFast) prevFast.src = cardDataUrl;
+              }
               try { syncWelcomeIconDock(); } catch (e) { }
               try { if (typeof syncWelcomePvOverlay === 'function') syncWelcomePvOverlay(); } catch (e) { }
+            } else if (isPosterCard) {
+              welcomeCta = localCta;
+              welcomeGeo = localGeo;
+              welcomeBaseUrl = localBaseUrl;
+              welcomeLogoRect = localLogoRect;
+              welcomeCardOverlayUrl = cardDataUrl;
+              welcomeCardOverlayGuestUrl = (domDockOn || _needFlatSampleGuest) ? cardGuestUrl : cardDataUrl;
+              var firstSlideP = attractPlaylist.length ? attractPlaylist[0] : (attractPosterUrl ? { url: attractPosterUrl, type: attractPosterType } : null);
+              var hasStillPoster = !!(firstSlideP && firstSlideP.url && firstSlideP.type !== 'video');
+              welcomeDataUrl = hasStillPoster ? firstSlideP.url : getPosterEmptyBackdropUrl();
+              welcomeGuestDataUrl = '';
+              placeWelcomePulse();
+              syncWelcomeFitUI();
+              if (typeof brandPvLayout === 'function') brandPvLayout();
+              if (!isActiveVideoPlaylistMode() || !(getActiveWelcomeSlideList().length > 0)) {
+                if (welcomeImg && welcomeImg.getAttribute('src') !== welcomeDataUrl) welcomeImg.src = welcomeDataUrl;
+              }
+              var prevP = document.getElementById('welcomePreview');
+              if (prevP && !(firstSlideP && firstSlideP.type === 'video' && firstSlideP.url)) {
+                if (prevP.getAttribute('src') !== welcomeDataUrl) prevP.src = welcomeDataUrl;
+              }
+              var dragCvDoneP = document.getElementById('welcomePvDragCanvas');
+              var pvCardOvDone = document.getElementById('welcomePvCardOverlay');
+              var liveCardOvDone = document.getElementById('welcomeCardOverlay');
+              if (liveCardOvDone) {
+                if (liveCardOvDone.getAttribute('src') !== welcomeCardOverlayUrl) liveCardOvDone.src = welcomeCardOverlayUrl;
+                liveCardOvDone.style.display = isPreWelcomeActive() ? 'none' : 'block';
+              }
+              if (pvCardOvDone) {
+                var _finishPvCardDrag = function () {
+                  if (!wpvDrag && !wpvSliderActive) {
+                    pvCardOvDone.style.visibility = '';
+                    if (dragCvDoneP) dragCvDoneP.hidden = true;
+                  }
+                };
+                if (pvCardOvDone.getAttribute('src') !== welcomeCardOverlayUrl) pvCardOvDone.src = welcomeCardOverlayUrl;
+                pvCardOvDone.style.display = '';
+                if (pvCardOvDone.complete) _finishPvCardDrag();
+                else pvCardOvDone.addEventListener('load', function _onPvCardLoad() { pvCardOvDone.removeEventListener('load', _onPvCardLoad); _finishPvCardDrag(); });
+              } else if (dragCvDoneP) {
+                dragCvDoneP.hidden = true;
+              }
+              try { syncWelcomeIconDock(); } catch (e) { }
+              try { if (typeof syncSetupVideoPreview === 'function') syncSetupVideoPreview(); } catch (e) { }
+              try { if (typeof syncWelcomePvOverlay === 'function') syncWelcomePvOverlay(); } catch (e) { }
+              try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
+              renderResultBg();
+              guestRender();
             } else {
               welcomeCta = localCta;
               welcomeGeo = localGeo;
               welcomeBaseUrl = localBaseUrl;
               welcomeLogoRect = localLogoRect;
+              welcomeCardOverlayUrl = '';
+              welcomeCardOverlayGuestUrl = '';
               placeWelcomePulse();
               welcomeDataUrl = cardDataUrl;
               welcomeGuestDataUrl = domDockOn ? cardGuestUrl : '';
               syncWelcomeFitUI();
               if (typeof brandPvLayout === 'function') brandPvLayout();
               welcomeImg.src = welcomeDataUrl;
+              try { syncWelcomeCardOverlayDom(); } catch (e) { }
               var prev = document.getElementById('welcomePreview');
               var dragCvDone = document.getElementById('welcomePvDragCanvas');
               if (prev) {
                 prev.src = welcomeDataUrl;
                 if (dragCvDone && !dragCvDone.hidden) {
                   if (prev.complete) dragCvDone.hidden = true;
-                  else prev.addEventListener('load', function _hideDragCv() { prev.removeEventListener('load', _hideDragCv); if (!wpvDrag) dragCvDone.hidden = true; });
+                  else prev.addEventListener('load', function _hideDragCv() { prev.removeEventListener('load', _hideDragCv); if (!wpvDrag && !wpvSliderActive) dragCvDone.hidden = true; });
                 }
               } else if (dragCvDone) {
                 dragCvDone.hidden = true;
@@ -90274,7 +90542,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         finally { if (ownsCanvas) pbReleaseCanvas(c); }
       }
       function renderWelcome() { return renderWelcomeSurface(null); }
-      function renderWelcomeForViewport(vw, vh) { return renderWelcomeSurface({ vw: vw, vh: vh, previewOnly: true }); }
+      function renderWelcomeForViewport(vw, vh, extraOpts) {
+        return renderWelcomeSurface(Object.assign({ vw: vw, vh: vh, previewOnly: true }, extraOpts || {}));
+      }
       // A soft pulse around "Tap to start" (the only motion on the guest screen while idle).
       function placeWelcomePulse() {
         var p = document.getElementById('welcomePulse');
@@ -90295,7 +90565,23 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // ---- Interactive Welcome Preview: drag to move & corner-resize Card / Layout Sample ----
       var wpvSelected = 'card';
       var wpvDrag = null;
+      var wpvSliderActive = false;
       var _wpvFastRaf = 0;
+
+      function wpvAxisBounds(rect, axis) {
+        var margin = 0.02;
+        var half = axis === 'x' ? ((rect && rect.w > 0 ? rect.w : 0.5) / 2) : ((rect && rect.h > 0 ? rect.h : 0.35) / 2);
+        var usableMax = (axis === 'x' && welcomeGeo && welcomeGeo.usableRatio > 0 && welcomeGeo.usableRatio < 1)
+          ? welcomeGeo.usableRatio
+          : 1;
+        var minC = half + margin;
+        var maxC = usableMax - half - margin;
+        if (minC >= maxC) {
+          var mid = usableMax * 0.5;
+          return { min: mid, max: mid, span: 0 };
+        }
+        return { min: minC, max: maxC, span: maxC - minC };
+      }
 
       function wpvBoxesOverlap(a, b) {
         if (!a || !b) return false;
@@ -90455,7 +90741,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var tidyBtn = document.getElementById('wpvTidyBtn');
         var resetBtn = document.getElementById('wpvResetBtn');
         var tipEl = document.getElementById('wpvArrangeTip');
-        var isCardMode = attractMode === 'card' && !!welcomeCardRect;
+        var snapGroupEl = document.getElementById('wpvSnapGroup');
+        var posXEl = document.getElementById('wpvPosX');
+        var posXValEl = document.getElementById('wpvPosXVal');
+        var posYEl = document.getElementById('wpvPosY');
+        var posYValEl = document.getElementById('wpvPosYVal');
+        var isCardMode = isWelcomeCardActive() && !!welcomeCardRect;
         if (interact) interact.hidden = !isCardMode;
         if (toolbar) toolbar.hidden = !isCardMode;
         if (!isCardMode) return;
@@ -90498,6 +90789,31 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var activeRect = wpvSelected === 'sample' ? welcomeSampleRect : welcomeCardRect;
         var activeScale = (activeRect && activeRect.s > 0) ? activeRect.s : (wpvSelected === 'sample' ? (Number(welcomeSampleScale) || 1) : (Number(welcomeCardScale) || 1));
         if (sizeVal) sizeVal.textContent = Math.round(activeScale * 100) + '%';
+        if (activeRect) {
+          var bx = wpvAxisBounds(activeRect, 'x');
+          var by = wpvAxisBounds(activeRect, 'y');
+          var pctX = bx.span > 0.002 ? Math.round(Math.max(0, Math.min(1, (activeRect.cx - bx.min) / bx.span)) * 100) : 50;
+          var pctY = by.span > 0.002 ? Math.round(Math.max(0, Math.min(1, (activeRect.cy - by.min) / by.span)) * 100) : 50;
+          if (posXEl) {
+            posXEl.disabled = bx.span <= 0.002;
+            if (!wpvSliderActive || document.activeElement !== posXEl) posXEl.value = String(pctX);
+          }
+          if (posXValEl) posXValEl.textContent = pctX + '%';
+          if (posYEl) {
+            posYEl.disabled = by.span <= 0.002;
+            if (!wpvSliderActive || document.activeElement !== posYEl) posYEl.value = String(pctY);
+          }
+          if (posYValEl) posYValEl.textContent = pctY + '%';
+          if (snapGroupEl) {
+            [].forEach.call(snapGroupEl.querySelectorAll('[data-wpv-pos]'), function (b) {
+              var p = b.dataset.wpvPos;
+              var isOn = (p === 'top' && by.span > 0.002 && pctY <= 18) ||
+                (p === 'center' && pctY >= 44 && pctY <= 56) ||
+                (p === 'bottom' && by.span > 0.002 && pctY >= 82);
+              b.classList.toggle('on', isOn);
+            });
+          }
+        }
         if (tidyBtn) tidyBtn.hidden = !isDistorted;
         var anyCustom = (welcomeCardX != null || welcomeCardY != null || Math.abs((Number(welcomeCardScale) || 1) - 1) > 0.005 ||
           welcomeSampleX != null || welcomeSampleY != null || Math.abs((Number(welcomeSampleScale) || 1) - 1) > 0.005);
@@ -90508,6 +90824,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             tipEl.textContent = 'Card & Sample overlap · drag apart or click Auto-space';
           } else if (isDistorted) {
             tipEl.textContent = 'Spacing looks cramped or off-balance · click Auto-space to fix';
+          } else if (isPosterCardOverlayOn()) {
+            tipEl.textContent = hasSample
+              ? 'Over video / poster · drag Card or Sample, or use Top / Center / Bottom & X/Y sliders'
+              : 'Over video / poster · drag card, or use Top / Center / Bottom & X/Y sliders';
           } else {
             tipEl.textContent = hasSample
               ? 'Auto-spaced · drag Card or Sample to move, corners to resize'
@@ -90535,6 +90855,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var sizeUp = document.getElementById('wpvSizeUp');
         var tidyBtn = document.getElementById('wpvTidyBtn');
         var resetBtn = document.getElementById('wpvResetBtn');
+        var posXSlider = document.getElementById('wpvPosX');
+        var posYSlider = document.getElementById('wpvPosY');
+        var posXVal = document.getElementById('wpvPosXVal');
+        var posYVal = document.getElementById('wpvPosYVal');
         var sizeToggleBtn = document.getElementById('welcomePvSizeBtn');
         var hideToggleBtn = document.getElementById('welcomePvHideBtn');
         var pvCard = document.getElementById('welcomePvCard');
@@ -90703,6 +91027,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             } else {
               var dragCv = document.getElementById('welcomePvDragCanvas');
               if (dragCv) dragCv.hidden = true;
+              var pvCardOvEnd = document.getElementById('welcomePvCardOverlay');
+              if (pvCardOvEnd) pvCardOvEnd.style.visibility = '';
               syncWelcomePvOverlay();
               try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
             }
@@ -90746,6 +91072,40 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
           });
         }
+        function bindWpvAxisSlider(slider, valEl, axis) {
+          if (!slider) return;
+          var applySlider = function (commit) {
+            var rect = getTargetRect(wpvSelected);
+            if (!rect) return;
+            var bounds = wpvAxisBounds(rect, axis);
+            var raw = Math.max(0, Math.min(100, Number(slider.value) || 0));
+            if (valEl) valEl.textContent = Math.round(raw) + '%';
+            var frac = raw / 100;
+            var curX = (wpvSelected === 'sample' ? welcomeSampleX : welcomeCardX);
+            var curY = (wpvSelected === 'sample' ? welcomeSampleY : welcomeCardY);
+            var baseX = curX != null ? curX : rect.cx;
+            var baseY = curY != null ? curY : rect.cy;
+            var nextX = axis === 'x' ? (bounds.min + bounds.span * frac) : baseX;
+            var nextY = axis === 'y' ? (bounds.min + bounds.span * frac) : baseY;
+            setTargetPos(wpvSelected, nextX, nextY);
+            if (commit) {
+              wpvSliderActive = false;
+              if (_wpvFastRaf) { cancelAnimationFrame(_wpvFastRaf); _wpvFastRaf = 0; }
+              renderWelcome();
+              if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+            } else {
+              var wasSlide = wpvSliderActive;
+              wpvSliderActive = true;
+              if (!wasSlide) { try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { } }
+              scheduleWpvFastRender();
+            }
+          };
+          slider.addEventListener('input', function () { applySlider(false); });
+          slider.addEventListener('change', function () { applySlider(true); });
+        }
+        bindWpvAxisSlider(posXSlider, posXVal, 'x');
+        bindWpvAxisSlider(posYSlider, posYVal, 'y');
+
         if (sizeDown) {
           sizeDown.addEventListener('click', function () {
             var nextSc = Math.max(0.45, Math.round((getTargetScale(wpvSelected) - 0.05) * 100) / 100);
@@ -90861,6 +91221,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { syncWelcomeIconDock(); } catch (e) { }
           return;
         }
+        if (typeof isPosterCardOverlayOn === 'function' && isPosterCardOverlayOn()) {
+          welcomeCtaOverlay.style.display = 'none';
+          try { syncWelcomeIconDock(); } catch (e) { }
+          return;
+        }
         if (typeof shouldUseWelcomeIconDock === 'function' && shouldUseWelcomeIconDock(false)) {
           welcomeCtaOverlay.style.display = 'none';
           try { syncWelcomeIconDock(); } catch (e) { }
@@ -90945,6 +91310,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             clearCamPreIdleTimer();
           }
         }
+        try { syncWelcomeCardOverlayDom(); } catch (e) { }
         try { syncWelcomeIconDock(); } catch (e) { }
         try { if (typeof syncNativeCamLayout === 'function') syncNativeCamLayout(); } catch (e) { }
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
@@ -91203,6 +91569,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
         }
 
+        try { syncWelcomeCardOverlayDom(); } catch (e) { }
         syncWelcomeCtaOverlay();
         try { if (typeof guestRender === 'function') guestRender(); } catch (e) { }
       }
@@ -97761,6 +98128,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }),
           attractSlideDuration: attractSlideDuration || 6,
           attractVideoSound: !!attractVideoSound,
+          attractPosterCardOn: !!attractPosterCardOn,
           camOverlayId: camOverlayId || '',
           camOverlayName: camOverlayName || '',
           camOverlayFit: camOverlayFit || 'cover',
@@ -98160,6 +98528,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             welcomeSampleScale = (isFinite(_wss) && _wss > 0) ? Math.max(0.45, Math.min(1.5, _wss)) : 1;
           }
           welcomeAutoSpacePending = true;
+          attractPosterCardOn = !!s.attractPosterCardOn;
           if (typeof syncWelcomePvOverlay === 'function') syncWelcomePvOverlay();
           if (typeof setAttractModeUI === 'function') {
             setAttractModeUI(s.attractMode || 'card');
@@ -109937,7 +110306,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var ltCache = { sig: '', urls: {} }, ltQueue = [], ltDirty = true, ltTimer = null, ltBusy = false;
       function layoutDesignSig() {
         var s = snapshotSetup({ skipDesignSync: true });
-        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
+        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
         return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value;
       }
       function setLayoutThumb(btn, url) {

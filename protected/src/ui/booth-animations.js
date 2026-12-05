@@ -1468,7 +1468,8 @@ function pbPlaceSampleFloat(container, opts) {
 }
 
 function pbCanFloatCardSample() {
-  return !!(welcomeFloatSample && typeof attractMode !== 'undefined' && attractMode === 'card' && typeof welcomeSampleOn !== 'undefined' && welcomeSampleOn && !pbReducedMotion());
+  var isCardAct = (typeof isWelcomeCardActive === 'function') ? isWelcomeCardActive() : (typeof attractMode !== 'undefined' && attractMode === 'card');
+  return !!(welcomeFloatSample && isCardAct && typeof welcomeSampleOn !== 'undefined' && welcomeSampleOn && !pbReducedMotion());
 }
 
 // Compact JPEG thumbnail for floating sample strip (~25-40 KB instead of ~1 MB full PNG)
@@ -1509,9 +1510,10 @@ function syncBoothAttractAnimations() {
     pbRunAttractHost('pv', pvFrame, window, true, pvVisible);
 
     // Floating sample strip sync
-    var isDragging = typeof wpvDrag !== 'undefined' && !!wpvDrag;
+    var isDragging = (typeof wpvDrag !== 'undefined' && !!wpvDrag) || (typeof wpvSliderActive !== 'undefined' && !!wpvSliderActive);
+    var isCardActAnim = (typeof isWelcomeCardActive === 'function') ? isWelcomeCardActive() : (typeof attractMode !== 'undefined' && attractMode === 'card');
     var cardFloat = pbCanFloatCardSample() && !!welcomeSampleRect && !!welcomeSampleFloatUrl;
-    var cornerFloat = !!(welcomeCornerSample && typeof attractMode !== 'undefined' && attractMode !== 'card' && !!welcomeSampleFloatUrl);
+    var cornerFloat = !!(welcomeCornerSample && !isCardActAnim && !!welcomeSampleFloatUrl);
     var isLand = !!(typeof welcomeGeo !== 'undefined' && welcomeGeo && welcomeGeo.land);
     pbPlaceSampleFloat(mainWel, {
       show: mainActive && (cardFloat || cornerFloat),

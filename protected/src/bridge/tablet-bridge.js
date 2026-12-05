@@ -477,17 +477,46 @@ async function buildAndPushTabletState() {
     resFit = 'contain';
   } else if (welcome && attractMode !== 'video') {
     const curSlide = ((attractMode === 'poster' || preActive) && activeSlides.length) ? (activeSlides[attractPlayIndex] || activeSlides[0]) : null;
-    const welSrc = (typeof welcomeGuestDataUrl === 'string' && welcomeGuestDataUrl) ? welcomeGuestDataUrl : welcomeDataUrl;
+    const posterCardT = !preActive && typeof isPosterCardOverlayOn === 'function' && isPosterCardOverlayOn();
+    const welSrc = posterCardT
+      ? ((typeof welcomeCardOverlayGuestUrl === 'string' && welcomeCardOverlayGuestUrl) ? welcomeCardOverlayGuestUrl : ((typeof welcomeCardOverlayUrl === 'string' && welcomeCardOverlayUrl) ? welcomeCardOverlayUrl : welcomeDataUrl))
+      : ((typeof welcomeGuestDataUrl === 'string' && welcomeGuestDataUrl) ? welcomeGuestDataUrl : welcomeDataUrl);
     let rawWel = welSrc;
     if (preActive && curSlide) {
       rawWel = curSlide.type === 'video' ? (curSlide.thumb || '') : curSlide.url;
+    } else if (posterCardT && typeof renderWelcomeForViewport === 'function') {
+      const vpT = (tabletBridge.viewport && tabletBridge.viewport.vw > 0 && tabletBridge.viewport.vh > 0)
+        ? tabletBridge.viewport
+        : { vw: (welcomeGeo && welcomeGeo.W) || 1280, vh: (welcomeGeo && welcomeGeo.H) || 720 };
+      const bgSig = curSlide ? ((curSlide.id || '') + '|' + (curSlide.thumb ? curSlide.thumb.length : 0) + '|' + (curSlide.url ? curSlide.url.length : 0)) : 'none';
+      const wKeyP = 'pcard:' + tabletPicSig(welSrc) + ':' + bgSig + ':' + vpT.vw + 'x' + vpT.vh;
+      if (!tabletBridge.welCache || tabletBridge.welCache.key !== wKeyP) {
+        let bgImg = null;
+        const bgSrc = curSlide ? (curSlide.type === 'video' ? (curSlide.thumb || '') : (curSlide.url || '')) : '';
+        if (bgSrc) {
+          bgImg = await new Promise((resolve) => {
+            const im = new Image();
+            im.onload = () => resolve(im);
+            im.onerror = () => resolve(null);
+            im.src = bgSrc;
+          });
+        }
+        const renderedP = renderWelcomeForViewport(vpT.vw, vpT.vh, { compositeBackdrop: true, backdropImg: bgImg });
+        if (renderedP && renderedP.dataUrl) {
+          tabletBridge.welCache = { key: wKeyP, url: renderedP.dataUrl, wa: renderedP.wa || Number((vpT.vw / vpT.vh).toFixed(4)) };
+        }
+      }
+      if (tabletBridge.welCache && tabletBridge.welCache.key === wKeyP && tabletBridge.welCache.url) {
+        rawWel = tabletBridge.welCache.url;
+        welWa = tabletBridge.welCache.wa;
+      }
     } else if (curSlide && !welcomeBtnOn && !(typeof brandImgFor === 'function' && brandImgFor('w')) && !(typeof shouldUseWelcomeIconDock === 'function' && shouldUseWelcomeIconDock(false))) {
       rawWel = curSlide.type === 'video' ? (curSlide.thumb || welSrc) : curSlide.url;
     }
     const directCamOv = !!(liveCamShowing && typeof _camOverlayDirect !== 'undefined' && _camOverlayDirect && typeof camOverlayUrl === 'string' && camOverlayUrl);
     if (directCamOv) {
       rawWel = camOverlayUrl;
-    } else if ((attractMode === 'card' || liveCamShowing) && tabletBridge.viewport && tabletBridge.viewport.vw > 0 && tabletBridge.viewport.vh > 0 && typeof renderWelcomeForViewport === 'function') {
+    } else if (!posterCardT && (attractMode === 'card' || liveCamShowing) && tabletBridge.viewport && tabletBridge.viewport.vw > 0 && tabletBridge.viewport.vh > 0 && typeof renderWelcomeForViewport === 'function') {
       const vp = tabletBridge.viewport;
       const vpAr = vp.vw / vp.vh;
       if (Math.abs(vpAr - welWa) / Math.max(0.2, welWa) > 0.04) {
@@ -509,7 +538,7 @@ async function buildAndPushTabletState() {
       resSrc = await tabletBridgeUploadMedia('welcome', rawWel, liveCamShowing ? 'image/png' : 'image/jpeg', 1920);
       resFit = directCamOv
         ? (typeof camOverlayObjectFitCss === 'function' ? camOverlayObjectFitCss() : 'cover')
-        : ((attractMode === 'poster' || preActive) ? (fitRawT === 'contain' ? 'contain' : (fitRawT === 'stretch' ? 'fill' : 'cover')) : 'cover');
+        : (((attractMode === 'poster' && !posterCardT) || preActive) ? (fitRawT === 'contain' ? 'contain' : (fitRawT === 'stretch' ? 'fill' : 'cover')) : 'cover');
     }
   }
   } catch (e) {
@@ -687,7 +716,7 @@ async function buildAndPushTabletState() {
   const payload = Object.assign({
     psMode,
     isWelcome: !!welcome,
-    welCard: !!(welcome && attractMode === 'card'),
+    welCard: !!(welcome && (attractMode === 'card' || (typeof isPosterCardOverlayOn === 'function' && isPosterCardOverlayOn()))),
     clogo,
     isResult: result,
     resTheme,

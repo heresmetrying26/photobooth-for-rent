@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <title>Roving DSLR &amp; Photoman Quick Field Guide · photobooth4u</title>
   <!--
-    photobooth4u Roving DSLR & Photoman Quick Field Guide (6 Pages)
+    photobooth4u Roving DSLR & Photoman Quick Field Guide (7 Pages)
     - Page 1: Visual 3-Step App Simulation + Hardware Kit + 3 Capture Paths + Cable Quick-Match
     - Page 2: Universal Brand Camera Setup (No Specific Model Numbers) + Android & iOS Install
     - Page 3: Roving Bridge App Walkthrough (QR Pairing, Auto-Send / Pick-to-Send, Brightness, Pocket Lock)
-    - Page 4: Base Station Photographer Desk (Queue, Pop-Out, View & Adjust, Edit Photo, Prints Tab)
-    - Page 5: Orientation Auto-Switch, Template Maker, Phone Remote & 4 Quick Setups
-    - Page 6: Printers, 2-Step Guest QR, 5GHz Wi-Fi, Quick Fixes & Pre-Flight Checklist
+    - Page 4: Photoman Studio on the phone (Auto-Frame, Auto-Print to a printer, Print Queue, Auto-Send to the laptop queue)
+    - Page 5: Base Station Photographer Desk (Queue, Pop-Out, View & Adjust, Edit Photo, Prints Tab)
+    - Page 6: Orientation Auto-Switch, Template Maker, Phone Remote & 4 Quick Setups
+    - Page 7: Printers, 2-Step Guest QR, 5GHz Wi-Fi, Quick Fixes & Pre-Flight Checklist
   -->
   <style>
     @font-face {
@@ -678,8 +679,8 @@
               <div class="sim-screen-inner">
                 <div class="sim-status ok"><span class="sim-status-dot"></span> READY</div>
                 <div class="sim-cam-row"><span>DSLR Camera</span><span>⇄ USB</span><span>Phone</span></div>
-                <div style="font-weight:800;color:#1b7358;font-size:7.8px;">● Battery 88% · SD: ON</div>
-                <div style="color:#6e6670;font-size:7.3px;">RAW+JPEG both saved to card.</div>
+                <div style="font-weight:800;color:#1b7358;font-size:7.8px;">● Battery 88% · SD Backup: OFF</div>
+                <div style="color:#6e6670;font-size:7.3px;">Turn it ON to keep RAW+JPEG on the card.</div>
               </div>
               <div class="sim-label"><b>Camera detected!</b> Green READY = you're set to shoot.</div>
             </div>
@@ -764,7 +765,7 @@
       <div class="card green">
         <h4 class="card-title" style="color:var(--green);">3 Ways Photos Reach the Laptop</h4>
         <ul class="clean-list" style="font-size:9.6px;">
-          <li><b>A. Wired DSLR + Phone Bridge (Main):</b> Fast USB capture (&lt;0.5s), real camera shutter, pocket vibration buzz, keeps RAW+JPEG on SD card.</li>
+          <li><b>A. Wired DSLR + Phone Bridge (Main):</b> Fast USB capture (&lt;0.5s), real camera shutter, pocket vibration buzz, optional RAW+JPEG backup on the SD card. Wireless cameras (Wi-Fi / FTP) connect from the Studio too.</li>
           <li><b>B. Phone QR Browser Page (No App):</b> Scan the Desk QR with any phone camera to shoot/upload from phone or remote-control the Desk.</li>
           <li><b>C. Watched Folder / Drag &amp; Drop (Any Brand):</b> Point <b>Connect &amp; QR &rarr; Choose folder</b> to any Wi-Fi FTP or tether folder. Works with <b>every</b> camera brand.</li>
         </ul>
@@ -806,7 +807,7 @@
 
     <div class="foot">
       <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
-      <span class="pg">Page 1 of 6 · Simulation &amp; Setup Kit</span>
+      <span class="pg">Page 1 of 7 · Simulation &amp; Setup Kit</span>
     </div>
   </section>
 
@@ -923,7 +924,7 @@
 
     <div class="foot">
       <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
-      <span class="pg">Page 2 of 6 · Camera Setup &amp; App Install</span>
+      <span class="pg">Page 2 of 7 · Camera Setup &amp; App Install</span>
     </div>
   </section>
 
@@ -941,7 +942,7 @@
     <div class="title-group">
       <div class="kicker">On Your Pocket Phone</div>
       <h1 class="hero-title">Using Roving DSLR Bridge at the Event</h1>
-      <p class="hero-sub">Pair in 1 second, verify green <b>READY</b>, pick Auto-Send or Pick-to-Send, brighten dark shots if needed, and drop the phone in your pocket.</p>
+      <p class="hero-sub">Pair in 1 second, verify green <b>READY</b>, pick Auto-Send or Pick-to-Send, brighten dark shots if needed, and drop the phone in your pocket. For auto-frame and auto-print, see page 4.</p>
     </div>
 
     <div class="grid-2" style="grid-template-columns:0.96fr 1.04fr;align-items:start;">
@@ -968,8 +969,8 @@
             </div>
             <div style="font-weight:800;font-size:9.5px;color:var(--ink);margin-top:3px;">Camera Connected &amp; Live</div>
             <div style="border-top:1px solid #eee7dd;margin-top:4px;padding-top:4px;display:flex;justify-content:space-between;align-items:center;">
-              <span><b>Save Backup + RAW on SD Card</b><br><span style="font-size:7.5px;color:var(--dim);">Keeps RAW+JPEG on card, sends JPEG</span></span>
-              <span class="badge green">ON</span>
+              <span><b>Save Backup + RAW on SD Card</b><br><span style="font-size:7.5px;color:var(--dim);">Off by default. ON keeps RAW+JPEG on card</span></span>
+              <span class="badge amber">OFF</span>
             </div>
           </div>
 
@@ -1035,6 +1036,7 @@
             <li><b>Auto-Send All:</b> Every camera click beams straight to the laptop right away.</li>
             <li><b>Pick to Send:</b> Shots stay on your phone first. Tap <span class="ui">Review</span> to swipe, check <code>Port / Land</code> badges, skip blinks, or batch-send with <span class="ui">Multi-Pick</span>.</li>
             <li><b>Brightness (-30% to +40%):</b> Lighten dark shots live before uploading. Leave at <b>0%</b> to keep original DSLR JPEG untouched.</li>
+            <li><b>Print from the phone too:</b> tap <span class="ui">Open Photoman Studio</span> for auto-frame, auto-print and a print queue (page 4).</li>
           </ul>
         </div>
 
@@ -1055,12 +1057,166 @@
 
     <div class="foot">
       <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
-      <span class="pg">Page 3 of 6 · Pocket App Controls</span>
+      <span class="pg">Page 3 of 7 · Pocket App Controls</span>
     </div>
   </section>
 
 
   <!-- ================================================================= PAGE 4 -->
+  <section class="page">
+    <div class="top-bar">
+      <div class="brand">
+        <div class="brand-mark"><i></i><i></i><i></i><i></i></div>
+        <div class="brand-word">photobooth4u<em>ROVE</em></div>
+      </div>
+      <div class="top-tag">Photoman Studio &middot; Auto Modes</div>
+    </div>
+
+    <div class="title-group">
+      <div class="kicker">New in Roving DSLR Bridge 1.1.7 &middot; Android &amp; iPhone / iPad</div>
+      <h1 class="hero-title">Auto-Frame, Auto-Print or Auto-Send to the Laptop Queue</h1>
+      <p class="hero-sub">Tap <span class="ui">Open Photoman Studio</span> on the home screen. Each new shot is framed on arrival, then goes to a printer, a queue, or the laptop.</p>
+    </div>
+
+    <!-- 3-STEP FLOW -->
+    <div style="display:flex;align-items:center;justify-content:space-between;background:var(--cream);border:1px solid #dfd7cc;border-radius:10px;padding:9px 12px;margin:2px 0 10px;text-align:center;">
+      <div style="flex:1;"><b style="font-size:9.5px;">1. Shutter</b><br><span style="font-size:8.2px;color:var(--dim);">Cable, wireless or phone camera</span></div>
+      <div style="color:var(--red);font-weight:800;">&#10132;</div>
+      <div style="flex:1;"><b style="font-size:9.5px;">2. Auto-Frame</b><br><span style="font-size:8.2px;color:var(--dim);">Fits your paper + PNG Event Frame</span></div>
+      <div style="color:var(--red);font-weight:800;">&#10132;</div>
+      <div style="flex:1;"><b style="font-size:9.5px;">3. Auto-Route</b><br><span style="font-size:8.2px;color:var(--dim);">Print &middot; Queue &middot; Laptop</span></div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="card green" style="padding:10px 12px;">
+        <h4 class="card-title" style="color:var(--green);">&#9889; A. Auto-Print to a Printer</h4>
+        <ul class="clean-list" style="font-size:9.2px;">
+          <li>In the Studio tap <span class="ui">Modes</span> (bottom right) &rarr; the <span class="ui">&#9889; Auto</span> tab.</li>
+          <li>Switch on <b>Auto-Print Every New Shot</b>. The status line turns <b>ON</b>: every shutter click prints your copies on the chosen printer.</li>
+          <li>Set <b>Copies per Shot</b> (1&times; to 4&times;), <b>Default Paper Size</b> and your <b>Event PNG Frame</b> (<span class="ui">Pick Frame</span>).</li>
+          <li>No printer connected yet? The switch jumps you to the <b>Printers</b> tab to connect one.</li>
+          <li>The dock button shows <b>&#9889; Auto Print ON</b> while it runs.</li>
+        </ul>
+      </div>
+
+      <div class="card blue" style="padding:10px 12px;">
+        <h4 class="card-title" style="color:var(--blue);">&#128187; C. Auto-Send to the Laptop Queue</h4>
+        <ul class="clean-list" style="font-size:9.2px;">
+          <li>Scan the Desk QR once (page 3) and keep <span class="ui">Auto-Send All</span> on. Every shot streams to the laptop <b>Queue</b>; on a Wi-Fi drop it waits on the phone and sends when signal returns.</li>
+          <li>On the laptop, <b>Auto-frame</b> and <b>Auto-switch</b> drop each arrival into your Photoman template, and <b>Print after each session</b> prints it with its Guest QR (page 6).</li>
+          <li>Just one shot? In the Studio open <span class="ui">Print Photo</span> &rarr; <span class="ui">&#128187; Send to Laptop Photographer Desk</span>. Your crop and tune go with it.</li>
+          <li><b>Android:</b> <span class="ui">Pick to Send</span> keeps shots on the phone until you choose.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="card amber" style="padding:10px 12px;">
+        <h4 class="card-title" style="color:var(--amber);">&#128203; B. Print Queue: Review First, Print in a Batch</h4>
+        <ul class="clean-list" style="font-size:9.2px;">
+          <li>Open a shot with <span class="ui">Print Photo</span>. Tap <span class="ui">Print Now</span> to print it right away, or <span class="ui">Add to Queue</span> to hold it.</li>
+          <li>The <b>Queue</b> tab has <span class="ui">Print All</span>, <span class="ui">Retry Failed</span> and <span class="ui">Clear</span>, plus a cancel (&times;) on each job. The dock shows <b>Queue &middot; 3 waiting</b>.</li>
+          <li>A job that fails stays in the list with a <b>Retry</b> button.</li>
+          <li>Leave <b>&#9889; Auto</b> off (dock says <b>Modes &middot; Manual</b>) and nothing prints until you tap.</li>
+        </ul>
+      </div>
+
+      <div class="card purple" style="padding:10px 12px;">
+        <h4 class="card-title" style="color:var(--purple);">&#9986;&#65039; How Auto-Frame Works (and Fixing One Shot)</h4>
+        <ul class="clean-list" style="font-size:9.2px;">
+          <li><b>Default crop is <code>Frame</code>:</b> each shot fits your paper, or the shape of your PNG Event Frame, with the frame laid on top. Portrait or landscape is chosen per photo. <b>2&times;6 Strips (2-up)</b> prints two copies side by side.</li>
+          <li>Need another crop? Tap <span class="ui">Crop &amp; Edit</span>: pinch, drag, <span class="ui">90&deg;</span>, <span class="ui">Flip</span>, <b>Straighten</b> (no black corners) and ratios (4&times;6, 2&times;6, 5&times;7, 1:1, 3:4, 16:9).</li>
+          <li><b>Tune &amp; Presets:</b> Exposure, Contrast, Shadows, Saturation, Warmth, one-tap looks and <span class="ui">Hold</span> to compare. <b>Apply this tone to all new shots</b> fixes a dark venue once.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 class="sec-h" style="margin-top:4px;">Which Route Should I Use?</h3>
+    <table class="data-table" style="font-size:9px;">
+      <thead>
+        <tr>
+          <th style="width:22%;">Route</th>
+          <th style="width:27%;">Framing happens on</th>
+          <th style="width:29%;">Prints on</th>
+          <th style="width:22%;">Best for</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>&#9889; A. Auto-Print</b></td>
+          <td>The phone (PNG Event Frame + paper fit)</td>
+          <td>The printer chosen in the Printers tab</td>
+          <td>Hands-free prints, no laptop</td>
+        </tr>
+        <tr>
+          <td><b>&#128203; B. Print Queue</b></td>
+          <td>The phone</td>
+          <td>The same printer, when you tap <b>Print All</b></td>
+          <td>Review, then batch</td>
+        </tr>
+        <tr>
+          <td><b>&#128187; C. Auto-Send</b></td>
+          <td>The laptop Desk (templates, Auto-frame, Auto-switch)</td>
+          <td>The laptop's printer, plus the Guest QR</td>
+          <td>Full Photoman workflow</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="grid-2" style="margin-top:8px;margin-bottom:8px;">
+      <div class="card cream" style="padding:9px 12px;">
+        <h4 class="card-title">Printers Tab: <span class="ui">Scan All</span> Finds These</h4>
+        <ul class="clean-list" style="font-size:9px;">
+          <li><b>Wi-Fi Direct:</b> Epson, Canon SELPHY, Brother (join the printer's own Wi-Fi first), or any printer on the same Wi-Fi (<span class="ui">+ IP</span> adds one by address).</li>
+          <li><b>USB cable</b> (Android), <b>AirPrint</b> (iPhone / iPad, <span class="ui">Pick AirPrint</span>) and <b>Bluetooth</b> receipt printers.</li>
+          <li><b>Laptop Print Station:</b> any printer installed on the laptop. Tap <span class="ui">Station QR</span> or type the 6-digit PIN shown there.</li>
+        </ul>
+      </div>
+
+      <div class="card" style="padding:9px 12px;">
+        <h4 class="card-title">Auto-Connect Order</h4>
+        <p style="margin:0 0 5px;font-size:9px;">The phone connects the first ready printer in this order and remembers it, even if the Wi-Fi address changes:</p>
+        <p style="margin:0 0 5px;font-size:9px;"><b>USB cable &rarr; Wi-Fi Direct &rarr; Laptop Print Station &rarr; Wi-Fi network &rarr; Laptop Desk &rarr; Bluetooth.</b></p>
+        <p style="margin:0;font-size:9px;">Tap another printer in the list any time to switch. The laptop Desk joins the list by itself once you scan the Desk QR. The <b>Printer</b> pill at the top is <b>red</b> (not connected), <b>amber</b> (finding) or <b>green</b> (ready).</p>
+      </div>
+    </div>
+
+    <div class="callout amber" style="margin:0 0 6px;">
+      <b>One printing path per event:</b> if the laptop Desk prints (route C), leave <b>&#9889; Auto-Print</b> off, or a shot may print twice (phone printer and Desk).
+    </div>
+
+    <h3 class="sec-h" style="margin-top:8px;">Studio Quick Fixes</h3>
+    <table class="data-table" style="font-size:9px;">
+      <thead>
+        <tr>
+          <th style="width:32%;">Problem</th>
+          <th style="width:68%;">Quick Fix</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><b>&#9889; Auto is ON but nothing prints</b></td>
+          <td>The <b>Printer</b> pill must be green. Open <b>Printers</b> &rarr; <span class="ui">Scan All</span>. A Laptop Print Station asks for its 6-digit PIN first.</td>
+        </tr>
+        <tr>
+          <td><b>Shots show in the Studio but not on the laptop</b></td>
+          <td>Scan the Desk QR (page 3) so a laptop is linked, and check <b>Pick to Send</b> is off (Android).</td>
+        </tr>
+        <tr>
+          <td><b>Print is the wrong size or shape</b></td>
+          <td>Match <b>Default Paper Size</b> in the <span class="ui">&#9889; Auto</span> tab to the loaded paper, and check the <b>Event PNG Frame</b>.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="foot">
+      <span>photobooth4u &middot; Roving DSLR &amp; Photoman Quick Field Guide</span>
+      <span class="pg">Page 4 of 7 &middot; Studio: Auto-Frame, Print &amp; Send</span>
+    </div>
+  </section>
+
+
+  <!-- ================================================================= PAGE 5 -->
   <section class="page">
     <div class="top-bar">
       <div class="brand">
@@ -1172,12 +1328,12 @@
 
     <div class="foot">
       <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
-      <span class="pg">Page 4 of 6 · Base Station Desk</span>
+      <span class="pg">Page 5 of 7 · Base Station Desk</span>
     </div>
   </section>
 
 
-  <!-- ================================================================= PAGE 5 -->
+  <!-- ================================================================= PAGE 6 -->
   <section class="page">
     <div class="top-bar">
       <div class="brand">
@@ -1253,7 +1409,7 @@
       </div>
       <div class="card cream" style="padding:9px 12px;">
         <b style="font-size:10px;color:var(--green);">2. Hands-Free Auto-Print</b>
-        <p style="margin:3px 0 0;font-size:9.4px;">Turn on <b>Auto-frame</b> + <b>Print after each session</b>. Every shot auto-frames, prints, and pops up its Guest QR.</p>
+        <p style="margin:3px 0 0;font-size:9.4px;">Turn on <b>Auto-frame</b> + <b>Print after each session</b>. Every shot auto-frames, prints, and pops up its Guest QR. No laptop printer? Use <b>&#9889; Auto</b> in the phone&rsquo;s Studio (page 4).</p>
       </div>
       <div class="card cream" style="padding:9px 12px;">
         <b style="font-size:10px;color:var(--blue);">3. Curated Pick + Dark Venue Fix</b>
@@ -1267,12 +1423,12 @@
 
     <div class="foot">
       <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
-      <span class="pg">Page 5 of 6 · Templates &amp; Phone Remote</span>
+      <span class="pg">Page 6 of 7 · Templates &amp; Phone Remote</span>
     </div>
   </section>
 
 
-  <!-- ================================================================= PAGE 6 -->
+  <!-- ================================================================= PAGE 7 -->
   <section class="page">
     <div class="top-bar">
       <div class="brand">
@@ -1388,7 +1544,7 @@
 
     <div class="foot">
       <span>photobooth4u · Roving DSLR &amp; Photoman Quick Field Guide</span>
-      <span class="pg">Page 6 of 6 · Sharing, Fixes &amp; Checklist</span>
+      <span class="pg">Page 7 of 7 · Sharing, Fixes &amp; Checklist</span>
     </div>
   </section>
 

@@ -194,7 +194,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     private var lastShutterMs = 0
     private var classicNikon = false
     private var rovingMode = false
-    private var rovingSaveToCard = true
+    private var rovingSaveToCard = false
     private var keepOnCard = false
     private var lastBatteryPollAt: UInt64 = 0
     private var shotFocus = ""
@@ -204,10 +204,16 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     private var eosAvail: [UInt16: [UInt32]] = [:]
     private var canonNew: [(handle: UInt32, event: UInt32, format: UInt16, size: UInt32)] = []
     private var liveAt: UInt64 = 0
+    private var canonLiveOffAt: UInt64 = 0
     private var keepAt: UInt64 = 0
     private var recoverNext = false
     private var pollAt: UInt64 = 0
+    private var lastPollEvents = 0
     private var gotFrame = false
+    private var canonToHost = false
+    private var canonHostGaveUp = false
+    private var canonHostWorked = false
+    private var canonDestOrig: UInt32 = 2
     private var canonAspectChanged = false
     private var canonAspectCrop = false
     private var canonAspectOrig: UInt32 = 0
@@ -238,6 +244,11 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     private let PTP_ACCESS_DENIED: UInt16 = 0x200F
     private let PTP_SESSION_OPEN: UInt16 = 0x201E
     private let PTP_NOTREADY: UInt16 = 0xA102
+    private let EOS_AF_MODE: UInt16 = 0xD108   // Canon lens AF/MF switch (3 = MF)
+    private let EOS_AVAIL_SHOTS: UInt16 = 0xD11B   // Canon remaining shots (0 when SaveTo=Host until 0x911A is sent)
+    private let EOS_SAVETO: UInt16 = 0xD11C   // Canon capture destination (1/2 = Card, 4 = Host/PC, 6 = Both)
+    private let SAVETO_CARD: UInt32 = 2
+    private let SAVETO_HOST: UInt32 = 4
     private let EOS_MULTI_ASPECT: UInt16 = 0xD194   // Canon Aspect ratio (0=3:2, 1=1:1, 2=4:3, 3/7=16:9)
     private let NIKON_AF_FAILED: UInt16 = 0xA002
     private let NIKON_NOT_IN_LV: UInt16 = 0xA00B
@@ -1015,7 +1026,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             brand = .generic
         }
 
-        let sampleOps: [UInt16] = brand == .canon ? [0x9114, 0x9115, 0x9116, 0x9153, 0x9110, 0x910F, 0x9128] :
+        let sampleOps: [UInt16] = brand == .canon ? [0x9114, 0x9115, 0x9116, 0x9153, 0x9110, 0x910F, 0x9128, 0x911A] :
                                   brand == .sony ? [0x9201, 0x9202, 0x9205, 0x9207, 0x9209] :
                                   brand == .olympus ? [0x9481, 0x9484, 0x9485] :
                                   [0x9201, 0x9203, 0x90C0, 0x90C7, 0x90C8, 0x100E]
@@ -1046,6 +1057,12 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         eosAvail.removeAll()
         canonNew.removeAll()
         gotFrame = false
+        canonLiveOffAt = 0
+        lastPollEvents = 0
+        canonToHost = false
+        canonHostGaveUp = false
+        canonHostWorked = false
+        canonDestOrig = SAVETO_CARD
         canonAspectChanged = false
         canonAspectCrop = false
         canonAspectOrig = 0
@@ -1068,6 +1085,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
                 if brand == .nikon && live {
                     _ = try? op(0x9202)
                 } else if brand == .canon {
+                    canonToCard(giveUp: false)
                     canonRestoreAspect()
                     if live { _ = try? setEos(0xD1B0, 0) }
                     _ = try? op(0x9115, 0)
@@ -1285,6 +1303,11 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     }
 
     private func infoJson() -> [String: Any] {
+        let cn = (brand == .canon)
+        let mf = cn && canonLensMf()
+        let older = cn && !has(0x9128)
+        let dslr = cn && canonIsDslr()
+        let keepLive = cn && canonKeepCardAndLcd()
         return [
             "ok": true,
             "name": camName,
@@ -1296,8 +1319,53 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             "battery": batteryNow(),
             "note": setupNote,
             "diag": diag,
-            "aspectCrop": (brand == .canon && canonAspectCrop)
+            "shutterMs": lastShutterMs,
+            "preFocus": !cn || has(0x9128),
+            "olderCanon": older,
+            "lensMf": mf,
+            "canonDslr": dslr,
+            "canonKeepLive": keepLive,
+            "saveTo": cn ? (canonToHost ? "host" : "card") : "",
+            "toCard": cn && !canonToHost && !keepLive && !keepOnCard,
+            "aspectCrop": (cn && canonAspectCrop)
         ]
+    }
+
+    private func cameraInfoJson() -> [String: Any] {
+        if isCapturing() {
+            let cached = getCachedCamera()
+            return [
+                "ok": true,
+                "open": cached.open,
+                "name": cached.name,
+                "shutterMs": 0
+            ]
+        }
+        return camQueue.sync {
+            guard let ac = activeCamera, isCameraStillPresent(ac) else {
+                if activeCamera != nil { resetCameraState() }
+                return ["ok": true, "open": false, "name": ""]
+            }
+            let cn = (brand == .canon)
+            let mf = cn && canonLensMf()
+            let older = cn && !has(0x9128)
+            let dslr = cn && canonIsDslr()
+            let keepLive = cn && canonKeepCardAndLcd()
+            return [
+                "ok": true,
+                "open": true,
+                "name": camName,
+                "shutterMs": lastShutterMs,
+                "preFocus": !cn || has(0x9128),
+                "olderCanon": older,
+                "lensMf": mf,
+                "canonDslr": dslr,
+                "canonKeepLive": keepLive,
+                "saveTo": cn ? (canonToHost ? "host" : "card") : "",
+                "toCard": cn && !canonToHost && !keepLive && !keepOnCard,
+                "aspectCrop": (cn && canonAspectCrop)
+            ]
+        }
     }
 
     private func alive() throws {
@@ -1355,6 +1423,8 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             case .nikon: try nikonLiveOff()
             case .olympus, .generic, .none: live = false
             }
+        } else if brand == .canon {
+            try canonRestartLive()
         } else if !live {
             switch brand {
             case .canon: try canonLiveOn()
@@ -1411,7 +1481,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         }
     }
 
-    private func autoFocus(classic: Bool) throws -> Bool {
+    private func autoFocus(classic: Bool, isPre: Bool = false) throws -> Bool {
         classicNikon = classic
         try needCamera()
         switch brand {
@@ -1429,6 +1499,15 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             if has(0x90C1) { return try nikonAf() }
             return true
         case .canon:
+            if canonLensMf() {
+                return true
+            }
+            if isPre && canonIsDslr() {
+                // Canon DSLRs focus inside two-stage canonHalfFull() at capture (or skip AF on MF):
+                // never freeze Live View for 800 ms of slow contrast-detect AF during the countdown.
+                return true
+            }
+            guard has(0x9128) else { return false }
             let afR = try opRetry(0x9128, 1, 0)
             Thread.sleep(forTimeInterval: 0.8)
             _ = try? opRetry(0x9129, 1)
@@ -1906,6 +1985,31 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
 
     // MARK: - Canon EOS (DSLRs, M-series, R-series)
 
+    private func canonLensMf() -> Bool {
+        return brand == .canon && eosVals[EOS_AF_MODE] == 3
+    }
+
+    private func isCanonRamEvent(_ ev: UInt32) -> Bool {
+        return ev == 0xC186 || ev == 0xC1A9 || ev == 0xC1B8
+    }
+
+    // A mirrorless EOS (R, RP, R5/R6/R7/R8/R10/R50..., M-series) or a DSLR (1100D, 60D, 6D, 70D, 5D, 7D, Rebel...).
+    // libgphoto2 shoots a DSLR with half press, wait for focus, full press, release; one-command param1 = 3 is for mirrorless / EOS M.
+    private func canonIsDslr() -> Bool {
+        guard brand == .canon else { return false }
+        let m = "\(camName) \(camModel)".uppercased()
+        guard m.contains("EOS") else { return false }
+        return m.range(of: "\\bEOS (R\\d*|RP|RA|M\\d*)\\b", options: .regularExpression) == nil
+    }
+
+    // Canon EOS 1500D / 2000D / Rebel T7 / Kiss X90: keep SD card backup (SaveTo=Card), keep Live View on both
+    // camera rear LCD and iPad (0xD1B0=3 TFT+PC), and do not drop Live View before each shot.
+    private func canonKeepCardAndLcd() -> Bool {
+        guard brand == .canon else { return false }
+        let m = "\(camName) \(camModel)".uppercased()
+        return m.range(of: "\\b(1500D|2000D|REBEL\\s*T7|KISS\\s*X90)\\b", options: .regularExpression) != nil
+    }
+
     private func opRetry(_ code: UInt16, _ params: UInt32...) throws -> UInt16 {
         let t0 = nowMs()
         while true {
@@ -1936,6 +2040,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
 
     private func canonPoll() throws {
         pollAt = nowMs()
+        lastPollEvents = 0
         let r = try opRead(0x9116)
         guard r.code == PTP_OK && !r.data.isEmpty else { return }
         let d = r.data
@@ -1945,6 +2050,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             let type = le32(d, off + 4)
             if size < 8 || off + size > d.count || type == 0 { break }
             let end = off + size
+            lastPollEvents += 1
             if type == 0xC189 && size >= 16 {
                 eosVals[UInt16(le32(d, off + 8) & 0xFFFF)] = le32(d, off + 12)
             } else if type == 0xC18A && size >= 20 {
@@ -2025,12 +2131,142 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         }
     }
 
+    // Tell the Canon camera the iPad has plenty of free space (libgphoto2: 0x0FFFFFFF clusters x 4096 B, reset=1).
+    // Without this, Canon EOS firmware sets AvailableShots (0xD11B) to 0 when SaveTo (0xD11C) = 4 (Host)
+    // and silently refuses every capture!
+    @discardableResult
+    private func canonSendCapacity() throws -> Bool {
+        if !ops.isEmpty && !has(0x911A) { return false }
+        let r = try opRetry(0x911A, 0x0FFFFFFF, 0x00001000, 1)
+        log("PCHDDCapacity (0x911A): \(hex(r))")
+        return r == PTP_OK || r == PTP_BUSY
+    }
+
+    private func canonCardValue() -> UInt32 {
+        let av = eosAvail[EOS_SAVETO] ?? []
+        return (!av.isEmpty && !av.contains(SAVETO_CARD) && av.contains(1)) ? 1 : SAVETO_CARD
+    }
+
+    // Photos straight to iPad memory (SaveTo=Host=4 + PCHDDCapacity), so no SD card is needed and shots never wait on the card.
+    private func canonSwitchToHost() throws {
+        canonToHost = false
+        if keepOnCard || canonKeepCardAndLcd() {
+            if let curCard = eosVals[EOS_SAVETO], curCard == SAVETO_HOST {
+                let cardVal = canonCardValue()
+                do {
+                    _ = try setEos(UInt32(EOS_SAVETO), cardVal)
+                    try canonPoll()
+                    log("Save to: restored SD card (\(cardVal)) for \(camName)")
+                } catch let e as CamErr {
+                    if e.code == "GONE" { throw e }
+                }
+                if eosVals[EOS_SAVETO] == SAVETO_HOST && has(0x911A) {
+                    _ = try? canonSendCapacity()
+                }
+            } else {
+                log("Save to: keeping SD card backup for \(camName)")
+            }
+            if keepOnCard {
+                setupNote += "Backup + RAW saved to camera SD card. "
+            }
+            return
+        }
+        if canonHostGaveUp { return }
+        guard let cur = eosVals[EOS_SAVETO] else {
+            log("Save to: this camera doesn't list it, photos stay on the card")
+            return
+        }
+        if !ops.isEmpty && !has(0x911A) {
+            log("Save to: camera doesn't list PCHDDCapacity (0x911A), photos stay on the card")
+            return
+        }
+        let av = eosAvail[EOS_SAVETO]
+        let hadAvail = eosVals[EOS_AVAIL_SHOTS] != nil
+        if cur == SAVETO_HOST {
+            canonDestOrig = canonCardValue()
+            if !(try canonSendCapacity()) {
+                log("Save to: already Host, but PCHDDCapacity (0x911A) was refused; returning to card")
+                canonHostGaveUp = true
+                _ = try? setEos(UInt32(EOS_SAVETO), canonDestOrig)
+                return
+            }
+            if hadAvail {
+                let w0 = nowMs()
+                while nowMs() - w0 < 1500 {
+                    try canonPoll()
+                    if (eosVals[EOS_AVAIL_SHOTS] ?? 0) > 0 { break }
+                    Thread.sleep(forTimeInterval: 0.06)
+                }
+                if (eosVals[EOS_AVAIL_SHOTS] ?? 0) == 0 {
+                    log("Save to: already Host, but AvailableShots stayed 0 after PCHDDCapacity; returning to card")
+                    canonHostGaveUp = true
+                    _ = try? setEos(UInt32(EOS_SAVETO), canonDestOrig)
+                    return
+                }
+            }
+            canonToHost = true
+            log("Save to: already Host (sent PCHDDCapacity); will return it to the card when done")
+            return
+        }
+        if let av = av, !av.contains(SAVETO_HOST) {
+            log("Save to: camera doesn't offer Host, photos stay on the card")
+            return
+        }
+        let r = try setEos(UInt32(EOS_SAVETO), SAVETO_HOST)
+        if r != PTP_OK {
+            eosVals[EOS_SAVETO] = cur
+            log("Save to Host: camera refused (\(hex(r))), photos stay on the card")
+            return
+        }
+        if !(try canonSendCapacity()) {
+            log("Save to Host: PCHDDCapacity (0x911A) failed; putting it back on the card")
+            canonHostGaveUp = true
+            _ = try? setEos(UInt32(EOS_SAVETO), cur)
+            return
+        }
+        try canonPoll()
+        if let nowDest = eosVals[EOS_SAVETO], nowDest != SAVETO_HOST {
+            log("Save to Host: camera kept \(nowDest), photos stay on the card")
+            return
+        }
+        if hadAvail {
+            let w0 = nowMs()
+            while nowMs() - w0 < 1500 {
+                if (eosVals[EOS_AVAIL_SHOTS] ?? 0) > 0 { break }
+                Thread.sleep(forTimeInterval: 0.06)
+                try canonPoll()
+            }
+            if (eosVals[EOS_AVAIL_SHOTS] ?? 0) == 0 {
+                log("Save to Host: camera still reports 0 available shots after PCHDDCapacity; putting it back on the card")
+                canonHostGaveUp = true
+                _ = try? setEos(UInt32(EOS_SAVETO), cur)
+                return
+            }
+        }
+        canonDestOrig = cur
+        canonToHost = true
+        log("Save to: iPad memory (was \(cur)). Photos no longer need or wait for the SD card")
+    }
+
+    private func canonToCard(giveUp: Bool) {
+        if giveUp { canonHostGaveUp = true }
+        guard canonToHost else { return }
+        canonToHost = false
+        if let r = try? setEos(UInt32(EOS_SAVETO), canonDestOrig) {
+            log("Save to: back to the card: \(hex(r))")
+        }
+    }
+
     private func prepareCanon() throws {
         eosVals.removeAll()
         eosAvail.removeAll()
         canonNew.removeAll()
         gotFrame = false
         pollAt = 0
+        lastPollEvents = 0
+        canonToHost = false
+        canonDestOrig = SAVETO_CARD
+        canonLiveOffAt = 0
         canonAspectChanged = false
         canonAspectCrop = false
         canonAspectOrig = 0
@@ -2063,6 +2299,11 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         try canonPoll()
         _ = try readInfo()
         try canonPoll()
+        for _ in 0..<5 {
+            if eosVals[EOS_SAVETO] != nil && eosVals[0xD1B0] != nil { break }
+            Thread.sleep(forTimeInterval: 0.05)
+            try canonPoll()
+        }
 
         if !rovingMode {
             if !has(0x9153) {
@@ -2076,21 +2317,11 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         } else {
             canonNew.removeAll()
         }
-        if keepOnCard {
-            // Keep Canon EOS saving RAW + JPEG to the camera's SD card instead of Host (4).
-            if let saveTo = eosVals[0xD11C], saveTo == 4 {
-                let av = eosAvail[0xD11C] ?? []
-                let cardVal: UInt32 = (!av.isEmpty && !av.contains(2) && av.contains(1)) ? 1 : 2
-                let sr = try? setEos(0xD11C, cardVal)
-                if sr == PTP_OK {
-                    _ = try? canonPoll()
-                    log("Canon SaveTo restored to Card (\(cardVal))")
-                }
-            }
-            if eosVals[0xD11C] == 4 && has(0x911A) {
-                _ = try? opRetry(0x911A, 0x0FFFFFFF, 0x00001000, 1)
-            }
-            setupNote += "Backup + RAW saved to camera SD card. "
+        do {
+            try canonSwitchToHost()
+        } catch let e as CamErr {
+            if e.code == "GONE" { throw e }
+            log("Save to Host not set: \(e.message)")
         }
 
         lastShutterMs = 0
@@ -2117,9 +2348,14 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         if let mode = eosVals[0xD1B1], mode != 1 {
             _ = try setEos(0xD1B1, 1)
         }
-        var r = try setEos(0xD1B0, 2)
+        let targetOut: UInt32 = canonKeepCardAndLcd() ? 3 : 2
+        var r = try setEos(0xD1B0, targetOut)
         if r == PTP_BUSY || r == PTP_NOTREADY {
             Thread.sleep(forTimeInterval: 0.25)
+            r = try setEos(0xD1B0, targetOut)
+        }
+        if r != PTP_OK && r != PTP_BUSY && r != PTP_NOTREADY && targetOut == 3 {
+            log("Live view TFT+PC (0xD1B0=3) refused (\(hex(r))): falling back to PC-only (2)")
             r = try setEos(0xD1B0, 2)
         }
         if r != PTP_OK && !started && (r == PTP_BUSY || r == PTP_NOTREADY) {
@@ -2132,10 +2368,12 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         live = true
         gotFrame = false
         liveAt = nowMs()
+        canonLiveOffAt = 0
     }
 
     private func canonLiveOff() throws {
-        if !live { return }
+        let outOn = (eosVals[0xD1B0] ?? 0) != 0
+        if !live && !outOn { return }
         do {
             _ = try setEos(0xD1B0, 0)
             if has(0x9152) { _ = try op(0x9152) }
@@ -2143,6 +2381,12 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             if e.code == "GONE" { throw e }
         }
         live = false
+        canonLiveOffAt = nowMs()
+    }
+
+    private func canonRestartLive() throws {
+        live = false
+        try canonLiveOn()
     }
 
     private func eosJpeg(_ d: Data) -> Data? {
@@ -2209,7 +2453,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
             }
             if !kicked && nowMs() - t0 > 1200 && nowMs() - liveAt > 4000 {
                 kicked = true
-                _ = try? setEos(0xD1B0, 2)
+                try? canonRestartLive()
             }
             Thread.sleep(forTimeInterval: 0.015)   // camera not ready with the next picture: look again soon (was 50 ms)
         }
@@ -2226,7 +2470,13 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         if res == 1 {
             return CamErr("FOCUS", "The camera couldn't focus, so it didn't take the photo. Point it at something with detail, or set the lens to MF (manual focus).")
         }
-        if res == 7 || res == 3 {
+        if res == 3 {
+            return CamErr("CAPTURE", "The camera wasn't ready to shoot (its mirror was still up for live view). Try again in a moment; if it keeps happening, switch the camera off and on.")
+        }
+        if res == 8 {
+            return CamErr("CAPTURE", "The camera can't save the photo: its SD card is locked (write-protect switch). Slide the switch on the side of the card up, or use another card.")
+        }
+        if res == 7 {
             return CamErr("CAPTURE", "The camera can't save the photo (result \(res)). Check there's an SD card in the camera and it isn't full or locked.")
         }
         if r == PTP_BUSY || r == PTP_NOTREADY {
@@ -2236,87 +2486,305 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         return CamErr("CAPTURE", "The camera refused the photo (\(hex(r))\(resNote)). Close the camera's menu, set the mode dial to P, Tv, Av or M (not video), and check the SD card.")
     }
 
+    private func canonDownloadPieces(pieceOp: UInt16, handle: UInt32, size: UInt32, notes: inout [String]) throws -> Data {
+        var collected = Data()
+        collected.reserveCapacity(min(Int(size), 64 * 1024 * 1024))
+        var off: UInt32 = 0
+        var pr: UInt16 = 0
+        while off < size {
+            let chunkLen = min(UInt32(1_048_576), size - off)
+            do {
+                let g = try opRead(pieceOp, handle, off, chunkLen, timeout: 25.0)
+                pr = g.code
+                if pr != PTP_OK || g.data.isEmpty { break }
+                collected.append(g.data)
+                off += UInt32(g.data.count)
+            } catch let e as CamErr {
+                if e.code == "GONE" { throw e }
+                notes.append("pieces \(hex(pieceOp)) failed \(e.message)")
+                pr = 0
+                break
+            }
+        }
+        notes.append("pieces \(hex(pieceOp)) \(hex(pr)) \(off) B")
+        return (pr == PTP_OK && off >= size) ? collected : Data()
+    }
+
+    private func canonDownloadObject(handle: UInt32, sizeIn: UInt32, isRam: Bool, notes: inout [String]) throws -> Data {
+        // For RAM / direct-transfer objects (0xC186 / 0xC1A9 / 0xC1B8), libgphoto2 downloads directly in 1 MB chunks via
+        // GetPartialObject (0x101B) — calling GetObject (0x1009) on a RAM handle fails or stalls on many EOS models.
+        let size = sizeIn > 0x10000000 ? 0 : sizeIn
+        if isRam && size > 0 {
+            let b1 = try canonDownloadPieces(pieceOp: 0x101B, handle: handle, size: size, notes: &notes)
+            if b1.count >= 4 { return b1 }
+            if has(0x9107) {
+                let b2 = try canonDownloadPieces(pieceOp: 0x9107, handle: handle, size: size, notes: &notes)
+                if b2.count >= 4 { return b2 }
+            }
+        }
+        let pieceOp: UInt16 = has(0x9107) ? 0x9107 : 0x101B
+        return try downloadObject(handle: handle, sizeIn: size, notes: &notes, pieceOp: pieceOp)
+    }
+
+    // Two-stage DSLR shutter release: half press (1), short wait/poll for focus, full press (2), release (2), poll, release (1).
+    private func canonHalfFull(lensMf: Bool, skipAf: Bool, lvStillOn: Bool = false) throws -> UInt16 {
+        var afFlag: UInt32 = (skipAf && !lensMf) ? 1 : 0
+        var h = try opRetry(0x9128, 1, afFlag)
+        if h != PTP_OK && afFlag == 1 {
+            afFlag = 0
+            h = try opRetry(0x9128, 1, 0)
+        }
+        if h == PTP_OK {
+            let fast = lensMf || afFlag == 1
+            let maxWait: UInt64 = fast ? 80 : (lvStillOn ? 550 : 350)
+            let fw = nowMs()
+            while nowMs() - fw < maxWait {
+                try canonPoll()
+                if fast && lastPollEvents > 0 { break }
+                Thread.sleep(forTimeInterval: 0.04)
+            }
+        }
+        var f = (h == PTP_OK) ? try opRetry(0x9128, 2, afFlag) : h
+        if f != PTP_OK && afFlag == 1 {
+            f = try opRetry(0x9128, 2, 0)
+        }
+        do {
+            _ = try opRetry(0x9129, 2)
+            try canonPoll()
+            _ = try opRetry(0x9129, 1)
+        } catch let e as CamErr {
+            if e.code == "GONE" { throw e }
+        }
+        log("Half / full press (mf=\(lensMf ? "1" : "0") af=\(afFlag)): \(hex(h)) / \(hex(f))")
+        return f
+    }
+
     private func canonCapture() throws -> Data {
         let t0 = nowMs()
         try canonPoll()
         try canonSingleShot()
         if !canonAspectCrop { try canonAspect32() }
+        // Refresh host disk capacity before shooting if AvailableShots (0xD11B) is low or unknown (libgphoto2).
+        if canonToHost {
+            if (eosVals[EOS_AVAIL_SHOTS] ?? 0) < 100 {
+                _ = try canonSendCapacity()
+                try canonPoll()
+            }
+        }
+        let isDslr = canonIsDslr()
+        let dropLvForShot = isDslr && !canonKeepCardAndLcd()
+        // Canon DSLRs (1100D, 60D, 6D, 70D, 5D, 1300D, Rebel...): turning Live View off drops the mirror into optical
+        // mode for fast phase-detect AF and mechanical X-sync for external flashes/strobes. During a booth session "Pose"
+        // already turned Live View off 600 ms earlier, so canonLiveOffAt is already >= 350 ms (0 ms wait).
+        if dropLvForShot {
+            var turnedOffHere = false
+            if live || (eosVals[0xD1B0] ?? 0) != 0 {
+                log("DSLR capture: ending live view before shutter")
+                try canonLiveOff()
+                turnedOffHere = true
+            }
+            let maxSettle: UInt64 = turnedOffHere ? 500 : 350
+            let minSettle: UInt64 = turnedOffHere ? 320 : 220
+            while canonLiveOffAt > 0 {
+                let nowT = nowMs()
+                let elapsed = nowT >= canonLiveOffAt ? (nowT - canonLiveOffAt) : 0
+                if elapsed >= maxSettle { break }
+                try canonPoll()
+                let nowT2 = nowMs()
+                let elapsed2 = nowT2 >= canonLiveOffAt ? (nowT2 - canonLiveOffAt) : 0
+                if (eosVals[0xD1B0] ?? 0) == 0 && elapsed2 >= minSettle { break }
+                Thread.sleep(forTimeInterval: 0.04)
+            }
+        }
         canonNew.removeAll()
 
         let shutter = nowMs()
-        if has(0x9128) {
-            var r = try opRetry(0x9128, 3, 0)
-            log("RemoteReleaseOn: \(hex(r))")
-            if r == PTP_OK {
-                _ = try? opRetry(0x9129, 3)
+        let oldEos = !has(0x9128)
+        let lensMf = canonLensMf()
+        var tried910F = false
+        if !oldEos {
+            var r: UInt16
+            if isDslr {
+                r = try canonHalfFull(lensMf: lensMf, skipAf: false, lvStillOn: !dropLvForShot)
             } else {
-                let h = try opRetry(0x9128, 1, 0)
-                let f = (h == PTP_OK) ? try opRetry(0x9128, 2, 0) : h
-                _ = try? opRetry(0x9129, 2)
-                _ = try? opRetry(0x9129, 1)
-                log("Half / full press: \(hex(h)) / \(hex(f))")
-                r = f
+                r = try opRetry(0x9128, 3, UInt32(lensMf ? 1 : 0))
+                log("RemoteReleaseOn: \(hex(r))")
+                if r == PTP_OK {
+                    Thread.sleep(forTimeInterval: 0.08)
+                    try canonPoll()
+                    _ = try? opRetry(0x9129, 3)
+                } else {
+                    r = try canonHalfFull(lensMf: lensMf, skipAf: false, lvStillOn: !dropLvForShot)
+                }
             }
             if r != PTP_OK { throw canonShotError(r, 0) }
         } else {
+            tried910F = true
             var a = try opP(0x910F)
             if a.code == PTP_BUSY || a.code == PTP_NOTREADY {
                 Thread.sleep(forTimeInterval: 0.4)
                 a = try opP(0x910F)
             }
-            let res = a.params.first ?? 0
+            var res = a.params.first ?? 0
             log("RemoteRelease: \(hex(a.code)), result \(res)")
+            if a.code == PTP_OK && res == 3 {
+                log("Mirror still up (result 3): ending live view and pressing again")
+                try canonLiveOff()
+                Thread.sleep(forTimeInterval: 0.5)
+                a = try opP(0x910F)
+                if a.code == PTP_BUSY || a.code == PTP_NOTREADY {
+                    Thread.sleep(forTimeInterval: 0.4)
+                    a = try opP(0x910F)
+                }
+                res = a.params.first ?? 0
+                log("RemoteRelease (after mirror down): \(hex(a.code)), result \(res)")
+            }
             if a.code != PTP_OK || res != 0 { throw canonShotError(a.code, res) }
         }
 
         var files: [(handle: UInt32, event: UInt32, format: UInt16, size: UInt32)] = []
-        let ew = nowMs()
+        var ew = nowMs()
         var firstAt: Int64 = -1
-        while nowMs() - ew < 15000 {
-            try canonPoll()
-            for o in canonNew where o.format != 0x3001 { files.append(o) }
-            canonNew.removeAll()
-            if !files.isEmpty && firstAt < 0 {
-                firstAt = Int64(nowMs() - ew)
-                lastShutterMs = Int(min(nowMs() - shutter, 10000))
-                log("Shutter lag \(lastShutterMs) ms")
+        var attempt = 0
+        let maxAttempt = oldEos ? 1 : 2
+        var skipWait = false
+        while true {
+            var limit: UInt64 = canonToHost ? 4500 : (attempt == 0 ? 6000 : 7000)
+            if attempt == 0 && lensMf { limit = min(limit, 4000) }
+            while !skipWait && nowMs() - ew < limit {
+                try canonPoll()
+                for o in canonNew where o.format != 0x3001 { files.append(o) }
+                canonNew.removeAll()
+                if !files.isEmpty && firstAt < 0 {
+                    firstAt = Int64(nowMs() - ew)
+                    if attempt == 0 {
+                        lastShutterMs = Int(min(nowMs() - shutter, 10000))
+                        log("Shutter lag \(lastShutterMs) ms")
+                    }
+                }
+                let hasJpeg = files.contains { $0.format == 0x3801 }
+                let settleMs: Int64 = hasJpeg ? 120 : ((keepOnCard || !canonToHost) ? 1200 : 220)
+                if firstAt >= 0 && Int64(nowMs() - ew) - firstAt > settleMs { break }
+                Thread.sleep(forTimeInterval: 0.05)
             }
-            if firstAt >= 0 && Int64(nowMs() - ew) - firstAt > 350 { break }
-            Thread.sleep(forTimeInterval: 0.08)
+            skipWait = false
+            if !files.isEmpty || attempt >= maxAttempt { break }
+            attempt += 1
+            if attempt == 1 {
+                log("EOS: no photo \(nowMs() - ew) ms after shutter (saveTo=\(canonToHost ? "host" : "card")). Retrying")
+                if live || (eosVals[0xD1B0] ?? 0) != 0 {
+                    try canonLiveOff()
+                    Thread.sleep(forTimeInterval: 0.35)
+                }
+                try canonPoll()
+                canonNew.removeAll()
+            } else {
+                log("EOS: still no photo \(nowMs() - ew) ms after shutter. Trying fallback shutter")
+            }
+            if oldEos {
+                var a2 = try opP(0x910F)
+                if a2.code == PTP_BUSY || a2.code == PTP_NOTREADY {
+                    Thread.sleep(forTimeInterval: 0.4)
+                    a2 = try opP(0x910F)
+                }
+                let res2 = a2.params.first ?? 0
+                log("RemoteRelease (second try): \(hex(a2.code)), result \(res2)")
+                if a2.code != PTP_BUSY && a2.code != PTP_NOTREADY && (a2.code != PTP_OK || res2 != 0) {
+                    throw canonShotError(a2.code, res2)
+                }
+            } else if isDslr && ((attempt == 1 && lensMf) || attempt >= 2) && !tried910F && has(0x910F) {
+                tried910F = true
+                var a2 = try opP(0x910F)
+                if a2.code == PTP_BUSY || a2.code == PTP_NOTREADY {
+                    Thread.sleep(forTimeInterval: 0.4)
+                    a2 = try opP(0x910F)
+                }
+                let res2 = a2.params.first ?? 0
+                log("RemoteRelease (0x910F fallback): \(hex(a2.code)), result \(res2)")
+                if a2.code != PTP_BUSY && a2.code != PTP_NOTREADY && (a2.code != PTP_OK || res2 != 0) {
+                    if res2 == 7 || res2 == 8 { throw canonShotError(a2.code, res2) }
+                    if attempt >= maxAttempt { throw canonShotError(a2.code, res2) }
+                    skipWait = true
+                }
+            } else {
+                let r2: UInt16
+                if isDslr {
+                    r2 = try canonHalfFull(lensMf: lensMf, skipAf: true, lvStillOn: false)
+                } else {
+                    let rr = try opRetry(0x9128, 3, 1)
+                    if rr == PTP_OK {
+                        Thread.sleep(forTimeInterval: 0.08)
+                        try canonPoll()
+                        _ = try? opRetry(0x9129, 3)
+                    }
+                    r2 = rr
+                }
+                let busy2 = r2 == PTP_BUSY || r2 == PTP_NOTREADY
+                if !busy2 && r2 != PTP_OK && attempt >= maxAttempt { throw canonShotError(r2, 0) }
+                skipWait = (r2 != PTP_OK && !busy2)
+            }
+            ew = nowMs()
         }
 
         if files.isEmpty {
+            if !oldEos {
+                if isDslr {
+                    _ = try? op(0x9129, 2)
+                    _ = try? op(0x9129, 1)
+                } else {
+                    _ = try? op(0x9129, 3)
+                }
+            }
+            if canonToHost && !canonHostWorked {
+                log("No photo yet since the camera was set to iPad memory: putting it back on the card")
+                canonToCard(giveUp: true)
+            }
             throw CamErr("FOCUS", "The camera didn't take a photo. It may not have focused: point it at something with detail, or set the lens to MF (manual focus). Also check there's an SD card in the camera and it isn't full or locked.")
         }
 
-        var notes = ["files " + files.map { "\(hex32($0.handle))/\(hex($0.format))" }.joined(separator: ",")]
-        let jpegs = files.filter { $0.format == 0x3801 }
+        let ramPhoto = files.contains { isCanonRamEvent($0.event) }
+        let cardPhoto = files.contains { !isCanonRamEvent($0.event) }
+        if canonToHost && !ramPhoto && cardPhoto {
+            log("The camera reported the photo on its card although it was set to iPad memory: putting it back on the card")
+            canonToCard(giveUp: true)
+        }
+
+        var notes = ["\(ramPhoto ? "sent to iPad " : "on card ")files " + files.map { "\(hex32($0.handle))/\(hex($0.format))" }.joined(separator: ",")]
+        let ramJpegs = files.filter { $0.format == 0x3801 && (!canonToHost || isCanonRamEvent($0.event)) }
+        let cardJpegs = files.filter { $0.format == 0x3801 && canonToHost && !isCanonRamEvent($0.event) }
         let others = files.filter { $0.format != 0x3801 && $0.format != 0xB101 && $0.format != 0xB103 && $0.format != 0xB108 }
-        let order = jpegs + others
+        let order = ramJpegs + cardJpegs + others
 
         var img: Data?
-        let pieceOp: UInt16 = has(0x9107) ? 0x9107 : 0x101B
+        var downloadedHandle: UInt32 = 0
         defer {
-            for o in files where o.event == 0xC186 {
-                _ = try? op(0x9117, o.handle)
+            for o in files where isCanonRamEvent(o.event) {
+                let doneOp: UInt16 = (o.handle != downloadedHandle && has(0x9118)) ? 0x9118 : 0x9117
+                _ = try? opRetry(doneOp, o.handle)
             }
         }
         for o in order {
-            let b = try downloadObject(handle: o.handle, sizeIn: o.size, notes: &notes, pieceOp: pieceOp)
+            let b = try canonDownloadObject(handle: o.handle, sizeIn: o.size, isRam: isCanonRamEvent(o.event), notes: &notes)
             if b.count > 4 && b[0] == 0xFF && b[1] == 0xD8 {
                 img = b
+                downloadedHandle = o.handle
                 break
             }
         }
 
         log("Photo download: \(notes.joined(separator: "; "))")
         guard let photo = img else {
+            if ramPhoto && canonToHost && !canonHostWorked {
+                log("The photo didn't come through from the camera's memory: putting it back on the card")
+                canonToCard(giveUp: true)
+            }
             if order.isEmpty {
                 throw CamErr("CAPTURE", "The camera saved a RAW photo. Set Image quality to JPEG on the camera (L, M or S; RAW + JPEG also works).")
             }
             throw CamErr("CAPTURE", "The photo didn't come through from the camera (\(notes.joined(separator: "; "))).")
         }
-        log("Photo \(photo.count / 1024) KB in \(nowMs() - t0) ms")
+        if ramPhoto && canonToHost { canonHostWorked = true }
+        log("Photo \(photo.count / 1024) KB in \(nowMs() - t0) ms (\(ramPhoto ? "sent to iPad" : "via card"))")
         return photo
     }
 
@@ -2879,21 +3347,20 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         let jpegs = resolved.filter { $0.format == 0x3801 || $0.format == 0x3808 }
         let others = resolved.filter { $0.format != 0x3801 && $0.format != 0x3808 && $0.format != 0xB101 && $0.format != 0xB103 && $0.format != 0xB108 && $0.format != 0x3000 && $0.format != 0x3800 }
         let targets = !jpegs.isEmpty ? jpegs : others
-        let pieceOp: UInt16 = has(0x9107) ? 0x9107 : 0x101B
 
-        var downloadedHandle: UInt32 = 0
+        var downloadedHandles = Set<UInt32>()
         defer {
-            for o in resolved where o.event == 0xC186 || o.event == 0xC1A9 || o.event == 0xC1B8 {
-                let doneOp: UInt16 = (o.handle != downloadedHandle && has(0x9118)) ? 0x9118 : 0x9117
-                _ = try? op(doneOp, o.handle)
+            for o in resolved where isCanonRamEvent(o.event) {
+                let doneOp: UInt16 = (!downloadedHandles.contains(o.handle) && has(0x9118)) ? 0x9118 : 0x9117
+                _ = try? opRetry(doneOp, o.handle)
             }
         }
 
         var photos: [Data] = []
         for o in targets {
-            let b = try downloadObject(handle: o.handle, sizeIn: o.size, notes: &notes, pieceOp: pieceOp)
+            let b = try canonDownloadObject(handle: o.handle, sizeIn: o.size, isRam: isCanonRamEvent(o.event), notes: &notes)
             if b.count > 4 && b[0] == 0xFF && b[1] == 0xD8 {
-                downloadedHandle = o.handle
+                downloadedHandles.insert(o.handle)
                 photos.append(b)
             }
         }
@@ -2904,6 +3371,9 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
     }
 
     private func canonPollNew() throws -> [Data] {
+        if canonToHost && (eosVals[EOS_AVAIL_SHOTS] ?? 0) < 100 {
+            _ = try? canonSendCapacity()
+        }
         try canonPoll()
         if nowMs() - keepAt > 10_000 {
             _ = try? op(0x911D)
@@ -3040,7 +3510,7 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         }
     }
 
-    func ensureOpenRoving(saveToCard: Bool = true) -> Bool {
+    func ensureOpenRoving(saveToCard: Bool = false) -> Bool {
         if isCapturing() { return isCameraOpen() }
         return camQueue.sync {
             rovingSaveToCard = saveToCard
@@ -3457,6 +3927,9 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
         case ("GET", "/camera"):
             return keepAlive && sendJson(clientSock, json: listCamerasJson(), keepAlive: keepAlive)
 
+        case ("GET", "/camera/info"):
+            return keepAlive && sendJson(clientSock, json: cameraInfoJson(), keepAlive: keepAlive)
+
         case ("GET", "/camera/diag"):
             devicesLock.lock()
             let cams = availableCameras
@@ -3541,8 +4014,9 @@ class IccCameraHelper: NSObject, ICDeviceBrowserDelegate, ICCameraDeviceDelegate
 
         case ("POST", "/camera/af"):
             let classic = query.contains("classic=1")
+            let isPre = query.contains("pre=1")
             do {
-                let ok = try camQueue.sync { try self.autoFocus(classic: classic) }
+                let ok = try camQueue.sync { try self.autoFocus(classic: classic, isPre: isPre) }
                 sendJson(clientSock, json: ["ok": ok])
             } catch let e as CamErr {
                 sendJson(clientSock, status: e.httpStatus, json: ["ok": false, "code": e.code, "error": e.message])

@@ -389,6 +389,20 @@ for (const [name, src] of [['desktop helper', helperMjs], ['Print Helper', helpe
   assert(src.includes("saveCardQ === '1' ? 'saveToCard' : saveCardQ === 'auto' ? 'cardAuto' : ''"), name + ' maps saveToCard=1 -> saveToCard and saveToCard=auto -> cardAuto');
 }
 assert(ktHelper.includes('query.contains("saveToCard=1")') && swiftHelper.includes('query.contains("saveToCard=1")'), 'Android / iPad read only saveToCard=1, so saveToCard=auto leaves them on tablet-only saving as before');
+assert(ktHelper.includes('rovingSaveToCard = false') && ktAct.includes('getBoolean(KEY_SAVE_TO_CARD, false)'), 'Android Roving Bridge defaults SD card backup to OFF');
+assert(swiftHelper.includes('rovingSaveToCard = false') && swiftVc.includes('as? Bool ?? false'), 'iPad Roving Bridge defaults SD card backup to OFF');
+assert(
+  ktHelper.includes('canonSwitchToHost()') && ktHelper.includes('canonSendCapacity()') && ktHelper.includes('0x911A') &&
+  ktHelper.includes('canonIsDslr()') && ktHelper.includes('canonHalfFull(') && ktHelper.includes('canonDownloadObject(') &&
+  ktHelper.includes('path == "/camera/info"') && ktHelper.includes('isPre && canonIsDslr()'),
+  'Android UsbCameraHelper includes Canon DSLR two-stage capture, SaveTo=Host+0x911A, 0x101B RAM download, /camera/info, and pre-focus guard'
+);
+assert(
+  swiftHelper.includes('canonSwitchToHost()') && swiftHelper.includes('canonSendCapacity()') && swiftHelper.includes('0x911A') &&
+  swiftHelper.includes('canonIsDslr()') && swiftHelper.includes('canonHalfFull(') && swiftHelper.includes('canonDownloadObject(') &&
+  swiftHelper.includes('"/camera/info"') && swiftHelper.includes('isPre && canonIsDslr()'),
+  'iPad IccCameraHelper includes Canon DSLR two-stage capture, SaveTo=Host+0x911A, 0x101B RAM download, /camera/info, and pre-focus guard'
+);
 assert(ps1.includes('if (handles.Count == 0) throw new CamException') && ps1.includes('!saveToCard ? "true" : "false"'), 'Windows camera-worker.ps1 guards empty handles and suppresses false toCard warning');
 
 console.log('ALL SD CARD + RAW SAVING & D5300 TESTS PASSED!');

@@ -1323,7 +1323,7 @@ test('rotated camera live view: applyStageAspect refits 90/270 video to current 
   assert.equal(lastRot, 270, 'mirrored 90° shot rotates 270° so pre-mirrored frame stays upright');
 });
 
-test('live view auto-brightness: on by default, respects explicit off, lifts dark mirror/flash scenes without blowing out whites', () => {
+test('live view auto-brightness: off by default, respects explicit on/off, lifts dark mirror/flash scenes without blowing out whites', () => {
   const store = new Map();
   const sb = {
     LIVE_AUTO_TARGET: 0.56,
@@ -1336,11 +1336,11 @@ test('live view auto-brightness: on by default, respects explicit off, lifts dar
   };
   vm.createContext(sb);
   vm.runInContext(['liveBrightKey', 'liveBrightAutoKey', 'liveBrightAutoOn', 'liveManualBrightness', 'liveAutoPlan'].map(pageFunction).join('\n'), sb);
-  assert.equal(sb.liveBrightAutoOn(), true, 'auto-brighten is ON by default');
+  assert.equal(sb.liveBrightAutoOn(), false, 'auto-brighten is OFF by default');
+  store.set(sb.liveBrightAutoKey(), '1');
+  assert.equal(sb.liveBrightAutoOn(), true, 'explicitly turning auto-brighten on persists as "1"');
   store.set(sb.liveBrightAutoKey(), '0');
   assert.equal(sb.liveBrightAutoOn(), false, 'explicitly turning auto-brighten off persists as "0"');
-  store.set(sb.liveBrightAutoKey(), '1');
-  assert.equal(sb.liveBrightAutoOn(), true, 'explicitly turning auto-brighten on works');
   // 1. Dark mirror booth (bright walls p90=0.65, dark subject gm=0.30): lifts face via gamma + gain without blowing highlights
   const mirror = sb.liveAutoPlan(0.30, 0.65, 1);
   assert(mirror.b >= 1.8 && mirror.amp <= 1.5 && mirror.exp < 0.9, 'mirror scene uses highlight-safe gamma lift: ' + JSON.stringify(mirror));

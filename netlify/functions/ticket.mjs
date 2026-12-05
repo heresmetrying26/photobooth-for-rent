@@ -41,8 +41,12 @@ export default safe(async (req) => {
   const canShare = lic.type !== 'trial' && !lic.isAdminPreview && !lic.subfolder;
   const shareEmail = (canShare && askedEmail.length <= 254 && EMAIL_RE.test(askedEmail)) ? askedEmail : '';
 
+  // The site address for the gallery link in the email the relay sends with the share. It is signed into the ticket, so the booth
+  // cannot choose it (the relay also accepts only photobooth4u addresses).
+  const site = String(process.env.URL || new URL(req.url).origin).replace(/\/+$/, '');
+
   const exp = Math.min(lic.exp, Date.now() + TICKET_MS);
-  const ticket = signTicket({ f: folder, s: lic.subfolder || null, e: shareEmail || undefined, exp });
+  const ticket = signTicket({ f: folder, s: lic.subfolder || null, e: shareEmail || undefined, u: shareEmail ? site : undefined, exp });
   return json({ ok: true, ticket, exp, folderKey: folder, subfolder: lic.subfolder || null, shareEmail });
 });
 

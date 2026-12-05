@@ -4,11 +4,12 @@
 //   POST { action: 'deactivate', licence, mid }                          -> { ok }   (frees this laptop's device slot)
 //   GET  /api/license?pub=1                                              -> the public key the app checks licences with
 import { safe, json, licenses, normCode, throttle, recordFail, clearFail, DAY, MIN, fmtWhen, LIFETIME_EXP, devicesOf, setDevices, putLicense, windowEnd, getShutdown, swapBlocked, logSwap, SWAP_MSG, alertDeviceFreed, getSettings, cleanDeviceLabel, extrasOf } from '../lib/core.mjs';
-import { readLicence, licenceFor, activateOn, saveMap, readMap, dropMap, appDevice, publicKeyInfo, MID_RE, isTrialCode, trialLicence, effectiveCodeMode, effectiveDeviceMode, deviceAllowsOffline, parseSpin360Code, spin360CompanionLicence } from '../lib/license.mjs';
+import { readLicence, licenceFor, activateOn, saveMap, readMap, dropMap, appDevice, publicKeyInfo, MID_RE, isTrialCode, trialLicence, effectiveCodeMode, effectiveDeviceMode, deviceAllowsOffline, parseSpin360Code, spin360CompanionLicence, rovingCompanionLicence } from '../lib/license.mjs';
 import { liveApp } from '../lib/updates.mjs';
 
 const NO_ADDON = 'The offline app isn’t included in your plan yet. Message us to add it to your code.';
 const NO_SPIN360 = '360 Video Booth isn’t enabled on this code yet. Message us to add 360 Arm Cam to your code.';
+const NO_ROVING = 'Roving DSLR Bridge isn’t enabled on this code yet. Message us to add Roving to your code.';
 const SPIN360_CODE_WRONG_APP = 'Codes ending in -360 are for the standalone 360 Arm Cam app only. Enter your code without -360 here.';
 
 // First use of a code from the app starts it, the same way /api/redeem does.
@@ -39,12 +40,19 @@ export default safe(async (req, context) => {
     if (!MID_RE.test(mid)) return json({ error: 'This computer’s ID is missing. Please reinstall the app.' }, 400);
     const { isSpin360Suffix, baseCode } = parseSpin360Code(b.code);
     const isSpin360App = b.spin360Companion === true;
+    const isRovingApp = b.rovingCompanion === true;
+    if (isRovingApp && isSpin360Suffix) {
+      return json({ error: 'Codes ending in -360 are for the 360 Arm Cam app. Enter your normal code here.', code: 'spin360-only-code' }, 403);
+    }
     if (isSpin360Suffix && !isSpin360App) {
       return json({ error: SPIN360_CODE_WRONG_APP, code: 'spin360-only-code' }, 403);
     }
     // The shared free-trial password: a short, device-bound licence that works offline (no code record, no device slot).
     const tset = await getSettings();
     if (!isSpin360Suffix && isTrialCode(tset, baseCode)) {
+      if (isRovingApp) {
+        return json({ error: 'Roving DSLR Bridge needs a rental or lifetime code with Roving enabled. The free trial password isn’t accepted here.', code: 'no-roving' }, 403);
+      }
       if (isSpin360App) {
         return json({ error: 'Standalone 360 requires a code with 360 Video Booth enabled. You can still tap “Pair to Laptop 360 Desk” below without a code.', code: 'no-spin360' }, 403);
       }
@@ -73,6 +81,21 @@ export default safe(async (req, context) => {
       const issued = spin360CompanionLicence(key, rec, { mid, name: b.name, os: b.os, ver: b.ver }, now, sd.on);
       await saveMap(issued.lid, key, mid);
       return json({ ok: true, licence: issued.licence, spin360Only: true, slotFree: true, appMode: 'offline', app: await liveApp() });
+    }
+    // Slot-free Roving DSLR Bridge activation from the standalone phone app: validates the parent code and
+    // extras.roving, then issues a roving-only licence WITHOUT occupying any device slot.
+    if (isRovingApp) {
+      if (!extrasOf(rec).roving) return json({ error: NO_ROVING, code: 'no-roving' }, 403);
+      if (rec.status !== 'active') {
+        const why = startCode(rec, now);
+        if (why) return json({ error: why }, 403);
+        await putLicense(store, key, rec);
+      } else if (rec.expiresAt <= now) {
+        return json({ error: 'This code has expired.' }, 403);
+      }
+      const issued = rovingCompanionLicence(key, rec, { mid, name: b.name, os: b.os, ver: b.ver }, now, sd.on);
+      await saveMap(issued.lid, key, mid);
+      return json({ ok: true, licence: issued.licence, rovingOnly: true, slotFree: true, appMode: 'offline', app: await liveApp() });
     }
     // In shutdown mode every Lifetime code gets the Offline App (agreement s.6).
     // Online-capable Windows / Mac Desktop apps (onlineCapable: true) can also activate Online-only codes
@@ -130,6 +153,26 @@ export default safe(async (req, context) => {
       const sd = await getShutdown();
       const issued = spin360CompanionLicence(map.key, rec, { lid: p.lid, mid, name: p.name, os: p.os, ver: b.ver || p.ver }, now, sd.on);
       return json({ ok: true, licence: issued.licence, spin360Only: true, slotFree: true, appMode: 'offline', app: await liveApp() });
+    }
+    // Slot-free Roving DSLR Bridge licence: never occupies rec.devices, but still enforces live
+    // parent code validity, revocation, expiry, and the roving entitlement.
+    if (p.feat && p.feat.rovingOnly) {
+      if (b.action === 'deactivate') {
+        await dropMap(p.lid);
+        return json({ ok: true, slotFree: true });
+      }
+      if (b.action === 'rename') {
+        return json({ ok: false, error: 'Roving DSLR Bridge activations don’t occupy a device slot.' }, 400);
+      }
+      const rmap = await readMap(p.lid);
+      const rrec = (rmap && rmap.mid === mid) ? await store.get(rmap.key, { type: 'json' }) : null;
+      if (!rrec) return json({ ok: false, revoked: true, reason: 'removed', error: 'This Roving DSLR Bridge activation is no longer valid. Activate it again with your code.' });
+      if (rrec.status === 'revoked') return json({ ok: false, revoked: true, reason: 'disabled', error: 'This code has been disabled. Please contact us.' });
+      if (rrec.status !== 'active' || rrec.expiresAt <= now) return json({ ok: false, revoked: true, reason: 'expired', error: 'This code has expired.' });
+      if (!extrasOf(rrec).roving) return json({ ok: false, revoked: true, reason: 'no-roving', error: NO_ROVING });
+      const rsd = await getShutdown();
+      const rissued = rovingCompanionLicence(rmap.key, rrec, { lid: p.lid, mid, name: p.name, os: p.os, ver: b.ver || p.ver }, now, rsd.on);
+      return json({ ok: true, licence: rissued.licence, rovingOnly: true, slotFree: true, appMode: 'offline', app: await liveApp() });
     }
     const map = await readMap(p.lid);
     const rec = map ? await store.get(map.key, { type: 'json' }) : null;

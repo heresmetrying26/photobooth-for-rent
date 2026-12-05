@@ -832,8 +832,9 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
   body:not(.ps):not(.wel) .gbtn{min-height:calc(46px * min(var(--ui-btn-scale,1),2));padding:calc(10px * min(var(--ui-btn-scale,1),2)) calc(22px * min(var(--ui-btn-scale,1),2));font-size:calc(clamp(13px,3vw,18px) * min(var(--ui-btn-scale,1),2));}
   body:not(.ps):not(.wel) .qrs{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3vw;}
   body:not(.ps):not(.wel) .qr{width:min(18vh,30vw);min-width:96px;}
-  body.ps.is-result .g{flex-direction:column;gap:2vh;padding:2.5vh 4vw;}
-  body.ps.is-result .frame{max-width:92vw;max-height:90vh;}
+  body.ps.is-result .g{flex-direction:column;justify-content:center;align-items:center;gap:2vh;padding:2.5vh 4vw;}
+  body.ps.is-result .frame{max-width:92vw;max-height:54vh;width:min(92vw,calc(54vh * var(--ga,0.8))) !important;height:min(54vh,calc(92vw / var(--ga,0.8))) !important;aspect-ratio:var(--ga,0.8) !important;}
+  body.ps.is-result:not(.has-qr):not(.has-res-actions) .frame,body.ps.is-result.qrpop-wait .frame,body.ps.is-result.qrpop-show .frame{max-width:92vw;max-height:88vh;width:min(92vw,calc(88vh * var(--ga,0.8))) !important;height:min(88vh,calc(92vw / var(--ga,0.8))) !important;aspect-ratio:var(--ga,0.8) !important;}
   body.ps.is-result .side-r-res{max-width:92vw;width:auto;}
   body.ps.is-result .qrs{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:3vw;padding:14px 18px;}
   body.ps.is-result .qr{width:min(18vh,32vw);min-width:96px;}

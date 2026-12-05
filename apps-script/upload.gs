@@ -205,10 +205,11 @@ function hasDirectAccess_(folder, email) {
   try { var o = folder.getOwner(); ownerMail = o ? String(o.getEmail() || '').toLowerCase() : ''; } catch (e2) { }
   return ownerMail === email;
 }
-// -> { ok: true, shared: true } | { ok: true, already: true } | { ok: false, error: '<plain words for the operator>' }. Never throws.
+// -> { ok: true, shared: true } | { ok: true, already: true }
+//  | { ok: false, reason: 'bad-address' | 'limit' | 'google', error: '<plain words for the operator>' }. Never throws.
 function shareWithClient_(folder, rawEmail) {
   var email = String(rawEmail || '').trim().toLowerCase();
-  if (!SHARE_EMAIL_RE.test(email)) return { ok: false, error: 'That email address does not look right.' };
+  if (!SHARE_EMAIL_RE.test(email)) return { ok: false, reason: 'bad-address', error: 'That email address does not look right.' };
   try {
     var cache = CacheService.getScriptCache(), h = shareHash_(email);
     var key = 'shr_' + folder.getId() + '_' + h;
@@ -217,7 +218,7 @@ function shareWithClient_(folder, rawEmail) {
     var perKey = 'shn_' + h, totKey = 'shn_all';
     var perN = parseInt(cache.get(perKey) || '0', 10) || 0, totN = parseInt(cache.get(totKey) || '0', 10) || 0;
     if (perN >= SHARE_MAX_PER_EMAIL || totN >= SHARE_MAX_TOTAL) {
-      return { ok: false, error: 'Too many folders were shared with this address just now. Try again in a few hours.' };
+      return { ok: false, reason: 'limit', error: 'Too many folders were shared with this address just now. Try again in a few hours.' };
     }
     cache.put(perKey, String(perN + 1), 21600);
     cache.put(totKey, String(totN + 1), 21600);
@@ -225,7 +226,78 @@ function shareWithClient_(folder, rawEmail) {
     cache.put(key, '1', 21600);
     return { ok: true, shared: true };
   } catch (err) {
-    return { ok: false, error: 'Google would not share the folder: ' + String(err) };
+    return { ok: false, reason: 'google', error: 'Google would not share the folder: ' + String(err) };
+  }
+}
+
+// ---------- email the gallery link to the client (together with the share) ----------
+// Same moment and same ticket address: at event set-up the client also gets ONE email from photobooth4u with the online gallery
+// link (<site>/g/<event folder id>), so they can look at, download and share the photos on any phone or computer, with or without a
+// Google account (an address Google cannot share a folder with still gets this email). Once per event folder and address: a
+// marker line in the folder's description remembers it (an HMAC of the address, so the description does not show the address).
+// Never during a guest's upload, never for a ticket without an address, and not when the share hit the limits above.
+// The site address comes from the signed ticket ("u") and must be one of ours, else SITE_URL is used. MAIL_RESERVE emails of the
+// daily quota stay free for the "Forgot your code?" emails (the Google account's free quota is about 100 a day).
+var SITE_URL = 'https://photobooth4u.netlify.app';
+var SITE_URL_RE = /^https:\/\/(photobooth4u\.netlify\.app|photobooth4u\.com|[a-z0-9-]+\.photobooth4u\.com)$/;
+var MAIL_RESERVE = 20;
+
+function siteBase_(raw) {
+  var s = String(raw || '').replace(/\/+$/, '');
+  return SITE_URL_RE.test(s) ? s : SITE_URL;
+}
+function htmlEsc_(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function mailMarker_(email) {
+  var secret = PropertiesService.getScriptProperties().getProperty('UPLOAD_SECRET') || '';
+  var sig = Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('gallery|' + email, secret, Utilities.Charset.UTF_8));
+  return 'Gallery link emailed to ' + sig.replace(/=+$/, '').slice(0, 12);
+}
+// driveShared = the folder was also shared with this address in Google Drive (the email then says so).
+// -> { ok: true, sent: true } | { ok: true, already: true } | { ok: false, error: '<plain words for the operator>' }. Never throws.
+function mailGalleryLink_(folder, rawEmail, rawSite, driveShared) {
+  var email = String(rawEmail || '').trim().toLowerCase();
+  if (!SHARE_EMAIL_RE.test(email)) return { ok: false, error: 'That email address does not look right.' };
+  var lock = LockService.getScriptLock(), locked = false;   // two devices setting up at once must not send two emails
+  try {
+    lock.waitLock(15000); locked = true;
+    var marker = mailMarker_(email);
+    var desc = String(folder.getDescription() || '');
+    if (desc.indexOf(marker) >= 0) return { ok: true, already: true };
+    if (MailApp.getRemainingDailyQuota() <= MAIL_RESERVE) {
+      return { ok: false, error: 'The email limit for today is almost used up, so the gallery link was not emailed.' };
+    }
+    var name = String(folder.getName()).replace(/[\r\n]+/g, ' ').slice(0, 120);
+    var link = siteBase_(rawSite) + '/g/' + folder.getId();
+    var text = ['Hello,', '',
+      'The photos from your event "' + name + '" will appear in this online gallery as your guests take them:', '',
+      link, '',
+      'Open it on any phone or computer to look at, download or share the photos.'];
+    if (driveShared) text.push('We also shared the Google Drive folder with this address, so it shows under "Shared with me" in Google Drive.');
+    text.push('', 'Please download the photos you want to keep: they are removed 7 days after the last photo is taken.', '', 'photobooth4u');
+    var html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222;max-width:520px;">' +
+      '<p>Hello,</p>' +
+      '<p>The photos from your event <b>' + htmlEsc_(name) + '</b> will appear in this online gallery as your guests take them:</p>' +
+      '<p><a href="' + htmlEsc_(link) + '" style="display:inline-block;background:#222;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold;">Open the gallery</a></p>' +
+      '<p style="font-size:13px;color:#666;">If the button does not open, copy this link: ' + htmlEsc_(link) + '</p>' +
+      '<p>Open it on any phone or computer to look at, download or share the photos.' +
+      (driveShared ? ' We also shared the Google Drive folder with this address, so it shows under <b>Shared with me</b> in Google Drive.' : '') + '</p>' +
+      '<p>Please download the photos you want to keep: they are removed 7 days after the last photo is taken.</p>' +
+      '<p style="color:#666;">photobooth4u</p></div>';
+    // Mark it first, so a second device cannot send it again while this one is sending; take the mark back if the email fails.
+    folder.setDescription(desc ? desc + '\n' + marker : marker);
+    try {
+      MailApp.sendEmail({ to: email, subject: 'Your photo gallery: ' + name, body: text.join('\n'), htmlBody: html, name: 'photobooth4u' });
+    } catch (mailErr) {
+      try { folder.setDescription(desc); } catch (e3) { }
+      return { ok: false, error: 'The gallery link email could not be sent: ' + String(mailErr) };
+    }
+    return { ok: true, sent: true };
+  } catch (err) {
+    return { ok: false, error: 'The gallery link email could not be sent: ' + String(err) };
+  } finally {
+    if (locked) lock.releaseLock();
   }
 }
 
@@ -335,8 +407,14 @@ function doPost(e) {
       }
       // The client's own Google account (only when the signed ticket carries one). Done here, at set-up, so no guest waits for it.
       // "share" is left out when no email was asked for; a booth that sent one and gets no "share" back knows this script is an older one.
-      var share = t.e ? shareWithClient_(folder, t.e) : null;
-      return jsonOut({ ok: true, folderName: folder.getName(), folderUrl: folder.getUrl(), nextSessionNumber: nextNumber, share: share || undefined });
+      var share = null, mail = null;
+      if (t.e) {
+        share = shareWithClient_(folder, t.e);
+        // The gallery link email goes out whenever the share was tried: also to an address Google cannot share with (not a Google
+        // account). Not when the address is bad or our limits stopped the share.
+        if (share.ok || share.reason === 'google') mail = mailGalleryLink_(folder, t.e, t.u, share.ok);
+      }
+      return jsonOut({ ok: true, folderName: folder.getName(), folderUrl: folder.getUrl(), nextSessionNumber: nextNumber, share: share || undefined, mail: mail || undefined });
     }
     if (data.getNextNumber) {
       return jsonOut({ ok: true, nextSessionNumber: getNextSessionNumber(folder) });

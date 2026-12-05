@@ -1,8 +1,12 @@
-// "Also share with my Google account" (Setup > Share, online mode).
-//  A. the REAL apps-script/upload.gs against a fake Google Drive: the event folder is shared with the client's address as a viewer
-//     once, at set-up only (never during a guest's upload), with limits, and a Google error never stops the set-up;
-//  B. the REAL netlify/functions/ticket.mjs: the address goes into the signed ticket for paid codes only (never trial / admin preview);
-//  C. the booth page has the field and saves it with the setup.
+// "Also send to my email" (Setup > Share, online mode): the event folder is shared with the client's Google account AND the client
+// is emailed the online gallery link.
+//  A. the REAL apps-script/upload.gs against a fake Google Drive and a fake mailbox: the event folder is shared with the client's
+//     address as a viewer once, at set-up only (never during a guest's upload), with limits, and a Google error never stops the
+//     set-up; the gallery link email goes out once per event folder and address, also to an address Google cannot share with;
+//  B. the REAL netlify/functions/ticket.mjs: the address (and the site address for the link) goes into the signed ticket for paid
+//     codes only (never trial / admin preview);
+//  C. the booth page has the field and saves it with the setup;
+//  D. the booth script, run in a fake page: what it sends and what it tells the operator.
 // Run: node scripts/test-share-email.mjs
 import { strict as assert } from 'node:assert';
 import { readFileSync, mkdtempSync } from 'node:fs';
@@ -25,7 +29,7 @@ class Node {
   constructor(name, parent, kind, extra = {}) {
     this.id = 'ID' + String(++idSeq).padStart(12, '0') + 'xxxxxxxx';
     this.name = name; this.parent = parent; this.kind = kind; this.trashed = false; this.children = []; this.created = Date.now(); this.access = null;
-    this.viewers = []; this.editors = []; this.owner = 'owner@photobooth.test';
+    this.viewers = []; this.editors = []; this.owner = 'owner@photobooth.test'; this.description = '';
     Object.assign(this, extra);
     nodes.set(this.id, this);
     if (parent) parent.children.push(this);
@@ -49,6 +53,7 @@ const wrapFolder = (n) => ({
   createFile: (blob) => wrapFile(new Node(blob.name, n, 'file', { mime: blob.mime, size: blob.bytes.length, bytes: blob.bytes })),
   // sharing with people (a link share is NOT in these lists, like in Drive)
   getViewers: () => n.viewers.map(user), getEditors: () => n.editors.map(user), getOwner: () => user(n.owner),
+  getDescription: () => n.description, setDescription: (d) => { n.description = d; },
   addViewer: (email) => {
     calls.addViewer.push({ folder: n.name, email });
     if (/^fail@/.test(email)) throw new Error('Exception: Invalid argument: ' + email);
@@ -58,6 +63,7 @@ const wrapFolder = (n) => ({
 const driveRoot = new Node('photobooth4u', null, 'folder'); driveRoot.id = ROOT_ID; nodes.set(ROOT_ID, driveRoot);
 
 let cacheMap = new Map();
+const mailState = { sent: [], quota: 100, fail: false };   // the fake mailbox of the script's Google account
 const b64url = (s) => Buffer.from(s).toString('base64url');
 const sandbox = {
   console, JSON, Date, Math, parseInt, String, Error, RegExp, Array, Object, Number,
@@ -68,6 +74,10 @@ const sandbox = {
   PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k === 'UPLOAD_SECRET' ? SECRET : null) }) },
   CacheService: { getScriptCache: () => ({ get: (k) => cacheMap.get(k) || null, put: (k, v) => { cacheMap.set(k, v); } }) },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+  MailApp: {
+    getRemainingDailyQuota: () => mailState.quota,
+    sendEmail: (o) => { if (mailState.fail) throw new Error('Exception: Service invoked too many times for one day: email.'); mailState.sent.push(o); }
+  },
   ContentService: { createTextOutput: (t) => ({ text: t, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
   Utilities: {
     Charset: { UTF_8: 'utf8' }, DigestAlgorithm: { SHA_256: 'sha256' },
@@ -164,6 +174,100 @@ console.log('  OK bad address / owner address / Google error never stop the set-
 }
 console.log('  OK limits per address and in total');
 
+// A7. the gallery link email: once per event folder and address, at set-up only, link from the signed site address
+{
+  cacheMap = new Map(); sandbox.SHARE_MAX_TOTAL = 40;   // A6 left both limits used up
+  const SITE = 'https://photobooth4u.netlify.app';
+  const mails = () => mailState.sent;
+  const setUp = (f, e, u) => post({ ticket: ticket({ f, e, u }), resolveOnly: true });
+
+  // a. the email: to the lower-cased address, the gallery link of the event folder, the event name escaped in the HTML
+  const before = mails().length;
+  const r = setUp('Mail & Co <Party>', 'Client@Gmail.com', SITE);
+  const ev = eventNode('Mail & Co <Party>');
+  assert.ok(r.ok && r.share.ok && r.mail && r.mail.ok && r.mail.sent === true, 'gallery link emailed: ' + JSON.stringify(r));
+  assert.equal(mails().length, before + 1, 'one email');
+  const m = mails()[mails().length - 1];
+  assert.equal(m.to, 'client@gmail.com');
+  assert.equal(m.name, 'photobooth4u');
+  assert.equal(m.subject, 'Your photo gallery: Mail & Co <Party>');
+  const link = SITE + '/g/' + ev.id;
+  assert.ok(m.body.includes(link) && m.htmlBody.includes(link), 'both versions carry the gallery link of the event folder');
+  assert.ok(m.htmlBody.includes('Mail &amp; Co &lt;Party&gt;') && !m.htmlBody.includes('<Party>'), 'the event name is escaped in the HTML');
+  assert.ok(/Shared with me/.test(m.body) && /Shared with me/.test(m.htmlBody), 'tells them the Drive folder was shared');
+  assert.ok(/7 days/.test(m.body) && /7 days/.test(m.htmlBody), 'tells them the photos are removed after 7 days');
+  assert.ok(ev.description.includes('Gallery link emailed to ') && !/gmail|client/i.test(ev.description), 'a marker is kept in the folder description, without the address');
+
+  // b. once per folder and address: again = nothing, even after the answer cache is gone (the marker is in the folder)
+  const again = setUp('Mail & Co <Party>', 'client@gmail.com', SITE);
+  assert.ok(again.mail.ok && again.mail.already === true && mails().length === before + 1, 'second set-up: no second email');
+  cacheMap = new Map();
+  assert.ok(setUp('Mail & Co <Party>', 'client@gmail.com', SITE).mail.already && mails().length === before + 1, 'still none after the cache is gone');
+  // c. another address on the same folder gets its own email
+  const other = setUp('Mail & Co <Party>', 'friend@example.com', SITE);
+  assert.ok(other.mail.sent && mails().length === before + 2 && mails()[mails().length - 1].to === 'friend@example.com', 'a new address gets its own email');
+  assert.equal(ev.description.split('\n').length, 2, 'one marker per address');
+
+  // d. the site address comes from the ticket, but only a photobooth4u address is used
+  const cases = [
+    [SITE, SITE], ['https://photobooth4u.com', 'https://photobooth4u.com'], ['https://x.photobooth4u.com/', 'https://x.photobooth4u.com'],
+    ['https://evil.example/phish', SITE], ['http://photobooth4u.netlify.app', SITE], ['https://photobooth4u.netlify.app.evil.example', SITE],
+    ['javascript:alert(1)', SITE], [undefined, SITE]
+  ];
+  cases.forEach(([u, base], i) => {
+    const f = 'Site Event ' + i, x = setUp(f, 'site' + i + '@example.com', u);
+    assert.ok(x.mail && x.mail.sent, 'emailed for ' + u);
+    const got = mails()[mails().length - 1];
+    assert.ok(got.body.includes('\n' + base + '/g/' + eventNode(f).id + '\n'), 'link for ' + u + ' is ' + base + ': ' + got.body.split('\n')[4]);
+    assert.ok(!/evil|javascript/.test(got.body + got.htmlBody), 'nothing from a foreign address ends up in the email');
+  });
+
+  // e. an address Google cannot share with still gets the email (without the Drive sentence), and only once
+  const ng = setUp('Not Google Event', 'fail@example.com', SITE);
+  assert.ok(ng.ok && ng.share.ok === false && ng.share.reason === 'google' && ng.mail && ng.mail.sent === true, 'emailed although Google refused: ' + JSON.stringify(ng));
+  const nm = mails()[mails().length - 1];
+  assert.ok(nm.to === 'fail@example.com' && !/Shared with me/.test(nm.body) && !/Shared with me/.test(nm.htmlBody), 'no Drive sentence when the folder was not shared');
+  const n1 = mails().length;
+  setUp('Not Google Event', 'fail@example.com', SITE);
+  assert.equal(mails().length, n1, 'still one email, although the share keeps failing');
+
+  // f. a bad address gets no email, and neither does an address the limits stopped
+  const nb = mails().length;
+  const bad = setUp('Bad Address Event', 'not an email', SITE);
+  assert.ok(bad.ok && bad.share.ok === false && bad.mail === undefined && mails().length === nb, 'bad address: no email');
+  cacheMap = new Map();
+  const cap = [];
+  for (let i = 1; i <= 8; i++) cap.push(setUp('Cap Event ' + i, 'cap@example.com', SITE));
+  assert.equal(mails().filter((x) => x.to === 'cap@example.com').length, sandbox.SHARE_MAX_PER_EMAIL, 'the limit stops the emails too');
+  assert.ok(cap.slice(sandbox.SHARE_MAX_PER_EMAIL).every((x) => x.share.reason === 'limit' && x.mail === undefined), 'limited = no email, answered in plain words');
+
+  // g. the daily email quota: the last MAIL_RESERVE emails are kept for "Forgot your code?"; nothing is marked, so it is sent later
+  mailState.quota = sandbox.MAIL_RESERVE;
+  const nq = mails().length;
+  const q1 = setUp('Quota Event', 'quota@example.com', SITE);
+  assert.ok(q1.ok && q1.share.shared === true && q1.mail.ok === false && /almost used up/.test(q1.mail.error) && mails().length === nq, 'quota: not sent, says why: ' + JSON.stringify(q1));
+  assert.equal(eventNode('Quota Event').description, '', 'nothing is marked when nothing was sent');
+  mailState.quota = 100;
+  const q2 = setUp('Quota Event', 'quota@example.com', SITE);
+  assert.ok(q2.share.already === true && q2.mail.sent === true && mails().length === nq + 1, 'sent at the next set-up once the quota is back');
+
+  // h. a failing send never stops the set-up, and the marker is taken back so the next set-up sends it
+  mailState.fail = true;
+  const f1 = setUp('Mail Fails Event', 'fails@example.com', SITE);
+  assert.ok(f1.ok && f1.share.ok && f1.mail.ok === false && /could not be sent/.test(f1.mail.error) && f1.nextSessionNumber === 1, 'send failure reported, set-up fine: ' + JSON.stringify(f1));
+  assert.equal(eventNode('Mail Fails Event').description, '', 'the marker is taken back when the email fails');
+  mailState.fail = false;
+  assert.ok(setUp('Mail Fails Event', 'fails@example.com', SITE).mail.sent === true, 'sent at the next set-up');
+
+  // i. never during a guest's upload, never without an address
+  const nu = mails().length;
+  const up = post({ ticket: ticket({ f: 'Upload Mail Event', e: 'up@example.com', u: SITE }), filename: '1_strip.jpg', mimeType: 'image/jpeg', imageBase64: Buffer.from('D').toString('base64') });
+  assert.ok(up.ok && mails().length === nu, 'a guest upload sends no email');
+  const plain = post({ ticket: ticket({ f: 'Plain Mail Event' }), resolveOnly: true });
+  assert.ok(plain.ok && plain.mail === undefined && plain.share === undefined && mails().length === nu, 'no address = no email');
+}
+console.log('  OK gallery link email: once per event and address, from our own site address, quota reserve, never on uploads');
+
 // ---------------- B. the ticket server ----------------
 const url = (p) => pathToFileURL(join(ROOT, p)).href;
 const { BlobsServer } = await import(url('node_modules/@netlify/blobs/dist/server.js'));
@@ -176,6 +280,7 @@ process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({ edgeURL: 'http:
 process.env.ADMIN_PASSWORD = 'test-admin-pw';
 process.env.TOKEN_SECRET = 'x'.repeat(40);
 process.env.UPLOAD_SECRET = SECRET;
+process.env.URL = 'https://photobooth4u.netlify.app';
 const core = await import(url('netlify/lib/core.mjs'));
 const admin = (await import(url('netlify/functions/admin.mjs'))).default;
 const redeem = (await import(url('netlify/functions/redeem.mjs'))).default;
@@ -201,8 +306,14 @@ const rental = { token: red.token, deviceId: 'web-share-1', folderKey: 'Sofia We
   assert.equal(t.shareEmail, 'client@gmail.com', 'the booth is told the address that went in');
   assert.equal(payloadOf(t.ticket).e, 'client@gmail.com', 'the address is inside the signed ticket');
   assert.equal(payloadOf(t.ticket).f, 'Sofia Wedding');
+  assert.equal(payloadOf(t.ticket).u, 'https://photobooth4u.netlify.app', 'the site address for the gallery link is signed into the ticket');
   const none = await call(ticketFn, rental);
   assert.ok(none.ok && none.shareEmail === '' && !('e' in payloadOf(none.ticket)), 'no address asked = none in the ticket');
+  assert.ok(!('u' in payloadOf(none.ticket)), 'no address = no site address either');
+  delete process.env.URL;
+  const viaHost = await call(ticketFn, { ...rental, shareEmail: 'client@gmail.com' });
+  assert.equal(payloadOf(viaHost.ticket).u, 'http://x', 'without the site setting, the address the booth called is used');
+  process.env.URL = 'https://photobooth4u.netlify.app';
   for (const bad of ['nope', 'a@b', 'x y@gmail.com', '<a@b.com>', 'a'.repeat(300) + '@gmail.com', 42, {}]) {
     const r = await call(ticketFn, { ...rental, shareEmail: bad });
     assert.ok(r.ok && r.shareEmail === '' && !('e' in payloadOf(r.ticket)), 'bad address ignored: ' + JSON.stringify(bad));
@@ -215,7 +326,7 @@ console.log('  OK paid code: address goes into the signed ticket, bad ones are d
   const t = await call(ticketFn, { token: trial, deviceId: 'd', folderKey: 'Trial test shots ABC123', shareEmail: 'victim@gmail.com' });
   assert.ok(t.status === 200 && t.ticket, 'trial ticket still works: ' + JSON.stringify(t));
   assert.equal(t.shareEmail, '', 'trial code: address dropped');
-  assert.ok(!('e' in payloadOf(t.ticket)), 'trial ticket carries no address');
+  assert.ok(!('e' in payloadOf(t.ticket)) && !('u' in payloadOf(t.ticket)), 'trial ticket carries no address');
   const pv = await call(admin, { action: 'preview-token', code: made.code }, AT);   // the owner opening a client's booth from Admin
   assert.ok(pv.token, 'preview token: ' + JSON.stringify(pv));
   const p = await call(ticketFn, { token: pv.token, deviceId: 'd', folderKey: 'Sofia Wedding · Preview', shareEmail: 'victim@gmail.com' });   // Admin preview uses "<folder> · <event>"
@@ -231,6 +342,7 @@ for (const rel of ['protected/src/booth.src.html', 'protected/booth.html']) {
   assert.ok(/id="shareEmailBox"[^>]*class="[^"]*"|class="sub-group web-only" id="shareEmailBox"/.test(html), rel + ': share box is there');
   assert.ok(/class="sub-group web-only" id="shareEmailBox"/.test(html), rel + ': box is online-only (hidden on the offline laptop / tablet)');
   assert.ok(html.includes('id="shareEmailInput"'), rel + ': email field');
+  assert.ok(html.includes('Also send to my email (optional)'), rel + ': the box says the gallery link is emailed');
   assert.ok(/body: JSON\.stringify\(\{ token, deviceId, folderKey: key, shareEmail: em \|\| undefined \}\)/.test(html), rel + ': ticket request carries the address');
   assert.ok(/shareEmail: shareEmail,/.test(html), rel + ': address is saved with the setup');
   assert.ok(/s\.shareEmail !== undefined/.test(html), rel + ': address is restored from the saved setup');
@@ -360,6 +472,10 @@ console.log('  OK booth page has the field and saves it with the setup');
       refused: { drive: () => ({ ok: true, folderUrl: FOLDER, share: { ok: false, error: 'Too many folders were shared with this address just now. Try again in a few hours.' } }), ticket: okTicket, rx: /^Too many folders/, color: '#c0392b' },
       oldRelay: { drive: () => ({ ok: true, folderUrl: FOLDER, nextSessionNumber: 1 }), ticket: okTicket, rx: /out of date/, color: '#c0392b' },
       trial: { drive: () => ({ ok: true, folderUrl: FOLDER, nextSessionNumber: 1 }), ticket: (b) => ({ ...okTicket(b), shareEmail: '' }), rx: /not available with this code/, color: '#c0392b' },
+      mailed: { drive: () => ({ ok: true, folderUrl: FOLDER, share: { ok: true, shared: true }, mail: { ok: true, sent: true } }), ticket: okTicket, rx: /^Shared with a@b\.co \S In Google Drive, open Shared with me\. We also emailed the gallery link\.$/, color: '#1e8449' },
+      mailAlready: { drive: () => ({ ok: true, folderUrl: FOLDER, share: { ok: true, already: true }, mail: { ok: true, already: true } }), ticket: okTicket, rx: /^Already shared with a@b\.co \S In Google Drive, open Shared with me\.$/, color: '#1e8449' },
+      mailedNoGoogle: { drive: () => ({ ok: true, folderUrl: FOLDER, share: { ok: false, reason: 'google', error: 'Google would not share the folder: Exception: Invalid argument' }, mail: { ok: true, sent: true } }), ticket: okTicket, rx: /^We emailed the gallery link to a@b\.co \S Google Drive could not share the folder with this address/, color: '#1e8449' },
+      mailFailed: { drive: () => ({ ok: true, folderUrl: FOLDER, share: { ok: true, shared: true }, mail: { ok: false, error: 'The email limit for today is almost used up, so the gallery link was not emailed.' } }), ticket: okTicket, rx: /^Shared with a@b\.co \S In Google Drive, open Shared with me\. The email limit for today is almost used up/, color: '#c0392b' },
       relayError: { drive: () => ({ ok: false, error: 'Upload not allowed (missing or expired ticket). Reload the booth and try again.' }), ticket: okTicket, rx: /^Could not share\./, color: '#c0392b' }
     };
     for (const [name, m] of Object.entries(modes)) {

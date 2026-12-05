@@ -1573,7 +1573,7 @@
 
     @media (max-width:860px) {
       body.in-session .app-shell:not(.capturing) {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
     }
 
@@ -1588,11 +1588,11 @@
 
     @media (max-width:860px) {
       .app-shell {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
 
       .app-shell.has-qr {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
       }
     }
 
@@ -21761,21 +21761,21 @@ html.fs-open .toast { z-index: 2147483000; }
     }
 
     @media (max-width:860px) {
-      .app-shell .panel #qrSection {
-        text-align: left;
-      }
-
-      #qrSection {
+      .app-shell .panel #qrSection:not(.hidden) {
         display: grid;
-        grid-template-columns: auto 1fr;
-        grid-template-areas: 'qr title' 'qr hint' 'qr acts' 'qr timer';
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas: 'steps steps' 'qr title' 'qr hint' 'qr acts' 'qr timer';
         column-gap: 16px;
         text-align: left;
         align-items: center;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
       }
 
       #qrSection.hidden {
-        display: none;
+        display: none !important;
       }
 
       /* Setup, "Hide the QR code": the guest sees the photo and Done / Print only, no QR code. */
@@ -21786,54 +21786,109 @@ html.fs-open .toast { z-index: 2147483000; }
         display: none !important;
       }
 
-      #qrSection .panel-label {
+      .app-shell .panel #qrSection .guest-flow-steps {
+        grid-area: steps;
+        justify-self: center;
+        margin: 0 auto 10px;
+      }
+
+      .app-shell .panel #qrSection .print-first-hold {
+        grid-area: hold;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+      }
+
+      .app-shell .panel #qrSection .panel-label {
         grid-area: title;
         font-size: 20px;
         align-self: end;
+        min-width: 0;
       }
 
-      #qrSection .qr-results {
+      .app-shell .panel #qrSection .qr-results {
         grid-area: qr;
         margin: 0;
+        min-width: 0;
+        max-width: 100%;
       }
 
-      #qrSection .qr-box {
+      .app-shell .panel #qrSection .qr-box {
         width: 150px;
         height: 150px;
       }
 
-      #qrSection #qrHint {
+      .app-shell .panel #qrSection #qrHint {
         grid-area: hint;
         margin: 2px 0 0;
         align-self: start;
+        min-width: 0;
       }
 
-      #qrSection #shareSlot {
+      .app-shell .panel #qrSection #shareSlot {
         display: none;
       }
 
-      #qrSection .result-actions {
+      .app-shell .panel #qrSection .result-actions {
         grid-area: acts;
         margin-top: 10px;
+        flex-wrap: wrap;
+        min-width: 0;
       }
 
-      #qrSection .result-timer {
+      .app-shell .panel #qrSection .result-timer {
         grid-area: timer;
         margin: 10px 0 0;
+        width: 100%;
+        min-width: 0;
+      }
+
+      .app-shell .panel #qrSection.print-first-on:not(.hidden) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: 'steps' 'title' 'hold' 'acts' 'timer';
+        text-align: center;
+        justify-items: center;
+      }
+
+      .app-shell .panel #qrSection.qr-off:not(.hidden) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: 'steps' 'title' 'acts' 'timer';
+        text-align: center;
+        justify-items: center;
+      }
+
+      .app-shell .panel #qrSection.print-first-on .panel-label,
+      .app-shell .panel #qrSection.qr-off .panel-label {
+        align-self: center;
+        text-align: center;
+      }
+
+      .app-shell .panel #qrSection.print-first-on .result-actions,
+      .app-shell .panel #qrSection.qr-off .result-actions {
+        width: 100%;
+        justify-content: center;
       }
 
       .result-actions>button {
+        flex: 1 1 150px;
         min-height: 50px;
         font-size: 15.5px;
+        min-width: 0;
+        white-space: normal;
+        line-height: 1.2;
       }
     }
 
     @media (max-width:430px) {
-      #qrSection {
-        grid-template-areas: 'title title' 'qr hint' 'acts acts' 'timer timer';
+      .app-shell .panel #qrSection:not(.hidden):not(.print-first-on):not(.qr-off) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: 'steps' 'title' 'qr' 'hint' 'acts' 'timer';
+        text-align: center;
+        justify-items: center;
       }
 
-      #qrSection .qr-box {
+      .app-shell .panel #qrSection .qr-box {
         width: 118px;
         height: 118px;
       }
@@ -22309,9 +22364,17 @@ html.fs-open .toast { z-index: 2147483000; }
       .app-shell,
       .app-shell.has-qr,
       body.in-session .app-shell:not(.capturing) {
-        grid-template-columns: 1fr !important;
+        grid-template-columns: minmax(0, 1fr) !important;
         max-width: min(720px, 96vw) !important;
+        width: 100%;
+        min-width: 0;
         margin: 0 auto !important;
+      }
+
+      .app-shell>.stage-wrap,
+      .app-shell>.panel {
+        min-width: 0;
+        max-width: 100%;
       }
 
       .setup-shell {
@@ -22463,64 +22526,142 @@ html.fs-open .toast { z-index: 2147483000; }
         justify-content: center !important;
       }
 
-      /* In portrait result view: QR and actions sit neatly below the photo */
-      .app-shell .panel #qrSection {
-        text-align: left;
+      /* In portrait result view: QR and actions sit neatly centered below the photo */
+      #qrSection.hidden {
+        display: none !important;
       }
 
-      #qrSection {
+      .app-shell .panel #qrSection:not(.hidden) {
         display: grid !important;
-        grid-template-columns: auto 1fr !important;
-        grid-template-areas: 'qr title' 'qr hint' 'qr acts' 'qr timer' !important;
+        grid-template-columns: auto minmax(0, 1fr) !important;
+        grid-template-areas: 'steps steps' 'qr title' 'qr hint' 'qr acts' 'qr timer' !important;
         column-gap: 16px !important;
         text-align: left !important;
         align-items: center !important;
         margin-top: 14px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
       }
 
-      #qrSection .panel-label {
+      .app-shell .panel #qrSection .guest-flow-steps {
+        grid-area: steps !important;
+        justify-self: center !important;
+        margin: 0 auto 10px !important;
+      }
+
+      .app-shell .panel #qrSection .print-first-hold {
+        grid-area: hold !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+        margin: 8px 0 4px !important;
+      }
+
+      .app-shell .panel #qrSection .panel-label {
         grid-area: title !important;
         font-size: 20px !important;
         align-self: end !important;
+        min-width: 0 !important;
       }
 
-      #qrSection .qr-results {
+      .app-shell .panel #qrSection .qr-results {
         grid-area: qr !important;
         margin: 0 !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
       }
 
-      #qrSection .qr-box {
+      .app-shell .panel #qrSection .qr-box {
         width: clamp(120px, 20vw, 150px) !important;
         height: clamp(120px, 20vw, 150px) !important;
       }
 
-      #qrSection #qrHint {
+      .app-shell .panel #qrSection #qrHint {
         grid-area: hint !important;
         margin: 2px 0 0 !important;
         align-self: start !important;
+        min-width: 0 !important;
       }
 
-      #qrSection #shareSlot {
+      .app-shell .panel #qrSection #shareSlot {
         display: none !important;
       }
 
-      #qrSection .result-actions {
+      .app-shell .panel #qrSection .result-actions {
         grid-area: acts !important;
         margin-top: 10px !important;
+        flex-wrap: wrap !important;
+        min-width: 0 !important;
       }
 
-      #qrSection .result-timer {
+      .app-shell .panel #qrSection .result-timer {
         grid-area: timer !important;
         margin: 10px 0 0 !important;
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+
+      /* Single-column centered card when printing first, QR hidden, or multiple QRs in portrait */
+      .app-shell .panel #qrSection.print-first-on:not(.hidden) {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-areas: 'steps' 'title' 'hold' 'acts' 'timer' !important;
+        text-align: center !important;
+        justify-items: center !important;
+      }
+
+      .app-shell .panel #qrSection.qr-off:not(.hidden) {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-areas: 'steps' 'title' 'acts' 'timer' !important;
+        text-align: center !important;
+        justify-items: center !important;
+      }
+
+      .app-shell .panel #qrSection:not(.hidden):not(.print-first-on):not(.qr-off):has(.qr-result + .qr-result) {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-areas: 'steps' 'title' 'qr' 'hint' 'acts' 'timer' !important;
+        text-align: center !important;
+        justify-items: center !important;
+      }
+
+      .app-shell .panel #qrSection.print-first-on .panel-label,
+      .app-shell .panel #qrSection.qr-off .panel-label,
+      .app-shell .panel #qrSection:not(.print-first-on):not(.qr-off):has(.qr-result + .qr-result) .panel-label {
+        align-self: center !important;
+        text-align: center !important;
+        justify-self: center !important;
+      }
+
+      .app-shell .panel #qrSection:not(.print-first-on):not(.qr-off):has(.qr-result + .qr-result) .qr-results {
+        margin: 10px auto 4px !important;
+        justify-content: center !important;
+      }
+
+      .app-shell .panel #qrSection:not(.print-first-on):not(.qr-off):has(.qr-result + .qr-result) #qrHint {
+        text-align: center !important;
+        justify-self: center !important;
+      }
+
+      .app-shell .panel #qrSection.print-first-on .result-actions,
+      .app-shell .panel #qrSection.qr-off .result-actions,
+      .app-shell .panel #qrSection:not(.print-first-on):not(.qr-off):has(.qr-result + .qr-result) .result-actions {
+        width: 100% !important;
+        justify-content: center !important;
       }
 
       .result-actions>button {
+        flex: 1 1 150px !important;
         min-height: 50px !important;
         font-size: 15.5px !important;
+        min-width: 0 !important;
+        white-space: normal !important;
+        line-height: 1.2 !important;
       }
 
       /* Sizing constraints so stage fits well with dock and controls in portrait */
-      body.in-session:not(.shooting):not(.welcome-on) .stage-frame {
+      body.in-session:not(.shooting):not(.welcome-on):not(.in-result) .stage-frame {
         max-height: calc(var(--vh, 100vh) - 160px) !important;
       }
 
@@ -22542,6 +22683,116 @@ html.fs-open .toast { z-index: 2147483000; }
       body.stage-full.welcome-on .welcome-overlay img,
       body.stage-full.welcome-on .welcome-overlay video {
         object-fit: cover !important;
+      }
+    }
+
+    /* ---- Vertical / Portrait Booth: center finished post-shoot design horizontally & vertically ---- */
+    @media screen and (orientation: portrait) {
+      body.in-session.in-result:not(.stage-full):not(.layout-editing) {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        min-height: var(--vh, 100vh) !important;
+        min-height: 100dvh !important;
+        box-sizing: border-box !important;
+        padding-top: max(16px, env(safe-area-inset-top, 0px)) !important;
+        padding-bottom: calc(max(16px, env(safe-area-inset-bottom, 0px)) + var(--dock-reserve, 0px)) !important;
+        padding-left: max(16px, env(safe-area-inset-left, 0px)) !important;
+        padding-right: max(16px, env(safe-area-inset-right, 0px)) !important;
+        overflow-x: hidden;
+      }
+
+      body.in-session.in-result:not(.stage-full):not(.layout-editing)>.brandbar.topbar {
+        flex: 0 0 auto;
+        width: 100%;
+        max-width: min(880px, 92vw, 100%) !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
+      }
+
+      body.in-session.in-result:not(.stage-full):not(.layout-editing)>#tabSession:not(.hidden) {
+        flex: 1 0 auto;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 100% !important;
+        min-width: 0 !important;
+      }
+
+      body.in-session.in-result:not(.stage-full):not(.layout-editing) .app-shell.result {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 18px !important;
+        width: 100% !important;
+        max-width: min(880px, 92vw, 100%) !important;
+        min-width: 0 !important;
+        margin: 0 auto !important;
+      }
+
+      body.in-session.in-result:not(.stage-full):not(.layout-editing) .app-shell.result>.stage-wrap,
+      body.in-session.in-result:not(.stage-full):not(.layout-editing) .app-shell.result>.panel {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+      }
+
+      body.in-session.in-result:not(.stage-full):not(.layout-editing) .app-shell.result>.stage-wrap {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
+
+      body.in-session.in-result:not(.stage-full):not(.layout-editing) .app-shell.result .stage-frame {
+        margin: 0 auto !important;
+        max-width: 100% !important;
+        flex: 0 0 auto;
+      }
+
+      body.in-session.in-result:not(.stage-full):not(.layout-editing) .app-shell.result .session-controls {
+        display: none !important;
+      }
+
+      body.in-session.in-result:not(.stage-full):not(.layout-editing) .app-shell.result .panel #qrSection:not(.hidden) {
+        margin-top: 0 !important;
+      }
+    }
+
+    @media screen and (orientation: portrait) and (max-width: 520px) {
+      .app-shell .panel #qrSection:not(.hidden):not(.print-first-on):not(.qr-off) {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-areas: 'steps' 'title' 'qr' 'hint' 'acts' 'timer' !important;
+        text-align: center !important;
+        justify-items: center !important;
+      }
+
+      .app-shell .panel #qrSection:not(.hidden):not(.print-first-on):not(.qr-off) .panel-label,
+      .app-shell .panel #qrSection:not(.hidden):not(.print-first-on):not(.qr-off) #qrHint {
+        align-self: center !important;
+        justify-self: center !important;
+        text-align: center !important;
+      }
+
+      .app-shell .panel #qrSection:not(.hidden):not(.print-first-on):not(.qr-off) .qr-results {
+        margin: 10px auto 4px !important;
+        justify-content: center !important;
+      }
+
+      .app-shell .panel #qrSection:not(.hidden):not(.print-first-on):not(.qr-off) .result-actions {
+        width: 100% !important;
+        justify-content: center !important;
+      }
+
+      body.in-session.in-result:not(.stage-full):not(.layout-editing) {
+        padding-left: max(12px, env(safe-area-inset-left, 0px)) !important;
+        padding-right: max(12px, env(safe-area-inset-right, 0px)) !important;
+      }
+
+      body.in-session.in-result:not(.stage-full):not(.layout-editing) .app-shell.result {
+        max-width: 100% !important;
       }
     }
 
@@ -25405,7 +25656,7 @@ html.fs-open .toast { z-index: 2147483000; }
 
     @media (orientation: portrait) {
       body.in-session.result-themed .app-shell.result .panel {
-        padding-bottom: 18px;
+        padding-bottom: 0;
       }
     }
 
@@ -25635,15 +25886,23 @@ html.fs-open .toast { z-index: 2147483000; }
         filter: blur(2px);
       }
 
-      body.in-session.result-themed #qrSection.qr-off {
-        grid-template-columns: 1fr !important;
-        grid-template-areas: 'title' 'acts' 'timer' !important;
+      body.in-session.result-themed .app-shell .panel #qrSection.qr-off:not(.hidden) {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-areas: 'steps' 'title' 'acts' 'timer' !important;
         text-align: center !important;
+        justify-items: center !important;
       }
 
-      body[data-res-deco="ribbon-waves"].in-session.result-themed #qrSection:not(.qr-off) #qrSectionTitle::after,
-      body[data-res-deco="scrapbook-doodle"].in-session.result-themed #qrSection:not(.qr-off) #qrSectionTitle::after {
+      body[data-res-deco="ribbon-waves"].in-session.result-themed .app-shell .panel #qrSection:not(.qr-off):not(.print-first-on):not(:has(.qr-result + .qr-result)) #qrSectionTitle::after,
+      body[data-res-deco="scrapbook-doodle"].in-session.result-themed .app-shell .panel #qrSection:not(.qr-off):not(.print-first-on):not(:has(.qr-result + .qr-result)) #qrSectionTitle::after {
         margin-left: 0;
+      }
+    }
+
+    @media (orientation: portrait) and (max-width: 520px) {
+      body[data-res-deco="ribbon-waves"].in-session.result-themed .app-shell .panel #qrSection #qrSectionTitle::after,
+      body[data-res-deco="scrapbook-doodle"].in-session.result-themed .app-shell .panel #qrSection #qrSectionTitle::after {
+        margin-left: auto;
       }
     }
 
@@ -30894,14 +31153,15 @@ If you want to offset all timestamps of a track such that the first one is zero,
               swap or look is used.</p>
           </div>
           <div class="sub-group web-only" id="shareEmailBox" style="margin-top:12px;">
-            <p class="sub-label">Also share with my Google account (optional)</p>
-            <input type="email" class="label-input" id="shareEmailInput" maxlength="120" placeholder="you@gmail.com"
+            <p class="sub-label">Also send to my email (optional)</p>
+            <input type="email" class="label-input" id="shareEmailInput" maxlength="120" placeholder="name@example.com"
               autocomplete="off" autocapitalize="off" spellcheck="false"
               style="font-family:'Manrope',sans-serif; font-size:14px; margin:6px 0 0;">
             <p class="panel-hint" id="shareEmailStatus" style="display:none; margin-top:6px; font-weight:700;"></p>
-            <p class="panel-hint" style="margin-top:6px;">Each event&rsquo;s photo folder is shared with this Google
-              account, so it appears under <b>Shared with me</b> in Google Drive. The photos stay in the booth&rsquo;s
-              online folder and are removed 7 days after the last photo, so download them from Drive before then.</p>
+            <p class="panel-hint" style="margin-top:6px;">For each event, we email the online gallery link to this address
+              and also share the event&rsquo;s Google Drive folder with it: if it is a Google account, the folder appears
+              under <b>Shared with me</b> in Google Drive. The photos stay in the booth&rsquo;s online folder and are
+              removed 7 days after the last photo, so download them before then.</p>
           </div>
           <div class="sub-group" id="masterBox" style="margin-top:12px; display:none;">
             <p class="sub-label">Master copy (laptop app)</p>
@@ -32933,6 +33193,15 @@ If you want to offset all timestamps of a track such that the first one is zero,
                       <label class="switch-row hidden" id="singleStripRow" style="margin:8px 0 2px;"><span>1 strip per sheet
                           (full size, don’t pair 2 side-by-side)</span><input type="checkbox"
                           id="singleStripToggle"></label>
+                      <div id="cutLineBox" class="hidden" style="margin:8px 0 4px;">
+                        <p class="sub-label" style="margin:6px 0 4px;">Cut line between the 2 strips</p>
+                        <div class="print-size-row" id="cutLineRow">
+                          <button type="button" class="print-size-btn" data-cut="off">Off</button>
+                          <button type="button" class="print-size-btn" data-cut="faint">Faint</button>
+                          <button type="button" class="print-size-btn" data-cut="clear">Clear</button>
+                        </div>
+                        <p class="panel-hint" id="cutLineHint" style="margin:2px 0 4px;"></p>
+                      </div>
                       <div id="posterDpiBox" class="hidden" style="margin:8px 0 4px;">
                         <p class="sub-label" style="margin:6px 0 4px;">Large / XL sheet resolution</p>
                         <div class="print-size-row" id="posterDpiRow">
@@ -40422,14 +40691,18 @@ If you want to offset all timestamps of a track such that the first one is zero,
         var inp = document.getElementById('shareEmailInput');
         if (inp && document.activeElement !== inp) inp.value = shareEmail;
       }
-      // The Drive script's answer to a set-up request, as one plain line under the field. A script that does not know about
-      // sharing (not updated yet) sends no "share" back.
+      // The Drive script's answer to a set-up request, as one plain line under the field: the Google Drive share ("share") and the
+      // gallery link email ("mail", sent once per event and address, also to an address Google cannot share with). A script that
+      // does not know about sharing (not updated yet) sends no "share" back.
       function showShareResult(data) {
         if (!shareEmail) { shareEmailSay(''); return; }
         if (!lastTicketShareEmail) { shareEmailSay('Sharing is not available with this code.', 'bad'); return; }
-        var s = data && data.share;
-        if (!s) { shareEmailSay('The booth’s Google Drive script is out of date, so the folder could not be shared. Tell the photobooth4u owner to update it.', 'bad'); return; }
-        if (s.ok) shareEmailSay((s.already ? 'Already shared with ' : 'Shared with ') + shareEmail + ' ✓ In Google Drive, open Shared with me.', 'ok');
+        var s = data && data.share, m = data && data.mail;
+        if (!s) { shareEmailSay('The booth’s Google Drive script is out of date, so nothing could be shared or emailed. Tell the photobooth4u owner to update it.', 'bad'); return; }
+        var mailSent = !!(m && m.sent), mailBad = !!(m && m.ok === false);
+        var mailNote = mailSent ? ' We also emailed the gallery link.' : (mailBad ? ' ' + (m.error || 'The gallery link email could not be sent.') : '');
+        if (s.ok) shareEmailSay((s.already ? 'Already shared with ' : 'Shared with ') + shareEmail + ' ✓ In Google Drive, open Shared with me.' + mailNote, mailBad ? 'bad' : 'ok');
+        else if (mailSent) shareEmailSay('We emailed the gallery link to ' + shareEmail + ' ✓ Google Drive could not share the folder with this address, so there is no Shared with me entry.', 'ok');
         else shareEmailSay(s.error || 'Could not share the folder.', 'bad');
       }
       async function shareFolderWithEmail() {
@@ -48521,7 +48794,16 @@ async function encodeMp4(framesObj, opts) {
         document.body.style.setProperty('--stage-bottom-reserve', '0px');
         document.body.style.setProperty('--stage-top-reserve', '0px');
         var vh = window.innerHeight - (dockReserve || 0);
-        var top = Math.max(0, sw.getBoundingClientRect().top + window.scrollY);
+        var isResultPort = state === 'result' && !isStageFull && !isEditing && window.innerHeight > window.innerWidth;
+        var tabTop = tabSessEl ? Math.max(0, tabSessEl.getBoundingClientRect().top + window.scrollY) : 0;
+        var top = isResultPort ? tabTop : Math.max(0, sw.getBoundingClientRect().top + window.scrollY);
+        var padBottom = 14;
+        if (isResultPort) {
+          try {
+            var bodyPadB = parseFloat(getComputedStyle(document.body).paddingBottom) || 16;
+            padBottom = Math.max(16, Math.ceil(bodyPadB - (dockReserve || 0))) + 2;
+          } catch (e) { padBottom = 18; }
+        }
         var ctrlH = sc && sc.offsetParent !== null && getComputedStyle(sc).position !== 'fixed' ? sc.offsetHeight + 12 : 0;
         var sb = document.querySelector('.start-btn-wrap');
         var btnH = sb && sb.offsetParent !== null && getComputedStyle(sb).position !== 'absolute' ? sb.offsetHeight + 28 : 0;
@@ -48543,32 +48825,44 @@ async function encodeMp4(framesObj, opts) {
           var filmFixed = getComputedStyle(ft).position === 'fixed';
           var filmH = !filmFixed && ft.offsetParent !== null && getComputedStyle(ft).display !== 'none' ? ft.offsetHeight + 12 : 0;
           var Wn = sw.clientWidth || shell.clientWidth;
+          if (isResultPort) {
+            Wn = Math.max(200, Math.min(Wn || (window.innerWidth - 32), window.innerWidth - 24));
+          }
           // A finished tall strip on a wide screen: put Next guest / Print beside it
           // (bottom right) when there's room, so the strip gets the full height.
           var beside = false;
           if (!capturing && sa < 0.6 && sb) {
             var bw = 0;
             [].forEach.call(sb.children, function (b) { if (b.offsetParent !== null) bw = Math.max(bw, b.offsetWidth); });
-            var wTall = Math.min(Wn, Math.max(220, vh - top - ctrlH - filmH - 14) * sa);
+            var wTall = Math.min(Wn, Math.max(220, vh - top - ctrlH - filmH - padBottom) * sa);
             beside = bw > 0 && (Wn - wTall) / 2 >= bw + 32;
           }
           if (shell.classList.contains('btn-beside') !== beside) {
             shell.classList.toggle('btn-beside', beside);
             btnH = sb && sb.offsetParent !== null && getComputedStyle(sb).position !== 'absolute' ? sb.offsetHeight + 28 : 0;
           }
-          // Result on a narrow screen: the card (QR, Print, Done) sits under the photo; keep both on screen.
+          // Result on a narrow/portrait screen: the card (QR, Print, Done) sits under the photo; keep both on screen.
           var cardH = 0;
           try {
             var qs = document.getElementById('qrSection');
-            if (state === 'result' && qs && qs.offsetParent !== null && !qs.closest('#qrPopOv') && qs.parentElement.getBoundingClientRect().top > sw.getBoundingClientRect().top + 20) cardH = qs.offsetHeight + 18;
+            var pEl = shell.querySelector('.panel');
+            if (isResultPort) {
+              if (pEl && !shell.classList.contains('solo') && pEl.offsetParent !== null && pEl.offsetHeight > 0) {
+                cardH = pEl.offsetHeight + 18;
+              }
+            } else if (state === 'result' && qs && qs.offsetParent !== null && !qs.closest('#qrPopOv') && qs.parentElement.getBoundingClientRect().top > sw.getBoundingClientRect().top + 20) {
+              cardH = qs.offsetHeight + 18;
+            }
           } catch (e) { }
           var isShoot = document.body.classList.contains('shooting');
-          var Hn = isShoot ? Math.max(220, vh - top - (ctrlH ? ctrlH + 14 : 46) - filmH) : Math.max(220, vh - top - ctrlH - filmH - btnH - cardH - 14);
-          var wn = Math.max(200, Math.min(Wn, Hn * sa));
-          sf.style.width = Math.round(wn) + 'px';
+          var Hn = isShoot ? Math.max(220, vh - top - (ctrlH ? ctrlH + 14 : 46) - filmH) : Math.max(220, vh - top - ctrlH - filmH - btnH - cardH - padBottom);
+          var minWn = isResultPort ? 120 : 200;
+          var wn = Math.min(Wn, Math.max(minWn, Hn * sa));
+          var wnPx = isResultPort ? Math.floor(wn) : Math.round(wn);
+          sf.style.width = wnPx + 'px';
           sf.style.maxHeight = 'none';
-          sf.style.setProperty('--stage-h', Math.round(wn / sa) + 'px');
-          sw.style.setProperty('--stage-w', Math.round(wn) + 'px');
+          sf.style.setProperty('--stage-h', Math.round(wnPx / sa) + 'px');
+          sw.style.setProperty('--stage-w', wnPx + 'px');
           return;
         }
         shell.classList.remove('btn-beside');
@@ -48636,7 +48930,7 @@ async function encodeMp4(framesObj, opts) {
       // Re-fit when the buttons under the live view change (Retake / Done / hints).
       try {
         var stageRO = new ResizeObserver(function () { requestAnimationFrame(function () { applyStageAspect(); }); });
-        ['sessionControls', 'tabSession', 'stageFrame'].forEach(function (id) { var el = document.getElementById(id); if (el) stageRO.observe(el); });
+        ['sessionControls', 'tabSession', 'stageFrame', 'qrSection'].forEach(function (id) { var el = document.getElementById(id); if (el) stageRO.observe(el); });
       } catch (e) { }
       var _resizeAspectRaf = 0;
       window.addEventListener('resize', function () {
@@ -48700,6 +48994,7 @@ async function encodeMp4(framesObj, opts) {
         // Center camera during capture
         appShell.classList.toggle('capturing', isCapturing);
         appShell.classList.toggle('result', state === 'result');
+        document.body.classList.toggle('in-result', state === 'result');
         try { refreshPanelSolo(); } catch (e) { }
         document.body.classList.toggle('shooting', isCapturing || btdOpen || (typeof pickOpen !== 'undefined' && pickOpen));
         applyStageAspect();      // re-size now that the shooting layout is on/off
@@ -48731,6 +49026,7 @@ async function encodeMp4(framesObj, opts) {
         const showQr = hasAllShots && !isCapturing;
         qrSection.classList.toggle('hidden', !showQr);
         qrSection.classList.toggle('qr-off', hideQrOn);
+        qrSection.classList.toggle('print-first-on', !!printFirstHolding);
         if (!showQr && typeof qrPopEnd === 'function') qrPopEnd();
         appShell.classList.toggle('has-qr', showQr);
         try {
@@ -48741,6 +49037,7 @@ async function encodeMp4(framesObj, opts) {
         guestRender();
         if (typeof refreshWelcome === 'function') refreshWelcome();
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
+        if (state === 'result') { try { applyStageAspect(); } catch (e) { } }
         try { if (typeof usbSyncStageCanvases === 'function') usbSyncStageCanvases(); } catch (e) { }
       }
 
@@ -53396,7 +53693,7 @@ async function encodeMp4(framesObj, opts) {
       let guestDecor = [];
       let selGuestDecor = -1;
       let gsoPack = '';           // package tab open on the guest sticker screen
-      let printFirstHolding = false;
+      var printFirstHolding = false;
       var printFirstState = { gen: 0, startedAt: 0, softMs: 20000, maxWaitMs: 45000, pollTimer: 0, softTimer: 0, hardTimer: 0, tracks: [], doubleChecked: false, waitingAirPrint: false, isReceipt: false, canSkip: false, guestMsg: '', guestSub: '' };
       let gsoMode = 'stickers';   // 'stickers' | 'text' | 'crop'
       let selCropShot = 0;        // photo slot selected for framing (0..n)
@@ -53765,6 +54062,7 @@ async function encodeMp4(framesObj, opts) {
           hold.classList.toggle('is-receipt', !!isRcRes);
           hold.style.display = 'block';
         }
+        if (qrSection) qrSection.classList.add('print-first-on');
         qrResults.style.display = 'none';
         var qrHint = document.getElementById('qrHint');
         if (qrHint) qrHint.style.display = 'none';
@@ -53941,6 +54239,7 @@ async function encodeMp4(framesObj, opts) {
         printFirstState.guestSub = '';
         var hold = document.getElementById('printFirstHold');
         if (hold) hold.style.display = 'none';
+        if (qrSection) qrSection.classList.remove('print-first-on');
         var pfSkip = document.getElementById('printFirstSkipBtn');
         if (pfSkip) pfSkip.style.display = 'none';
         var doneBtn = document.getElementById('resultDoneBtn');
@@ -54947,6 +55246,7 @@ async function encodeMp4(framesObj, opts) {
           printFirstHolding = false;
           var hold = document.getElementById('printFirstHold');
           if (hold) hold.style.display = 'none';
+          if (qrSection) qrSection.classList.remove('print-first-on');
           var doneBtn0 = document.getElementById('resultDoneBtn');
           if (doneBtn0) doneBtn0.disabled = false;
           qrResults.style.display = '';
@@ -55826,7 +56126,8 @@ async function encodeMp4(framesObj, opts) {
         var isRc = effectiveLayoutTier(key) === 'receipt';      // B&W / thermal tag (colour receipts stay on photo paper even when Separate B&W and colour prints is off)
         if (!hasMappedPaper) {
           if (isRc) {
-            if (typeof isReceiptPaper === 'function' && !isReceiptPaper(printSize)) {
+            // Only move onto a thermal roll when this device can print on one (see photoPrinterOnly): a photo-printer-only booth keeps its photo paper.
+            if (typeof isReceiptPaper === 'function' && !isReceiptPaper(printSize) && !(typeof photoPrinterOnly === 'function' && photoPrinterOnly())) {
               const usable = (printSettings() || []).filter(isReceiptPaper);
               // Fix: prefer receipt58 when the printer is 58mm (check saved paper pref or printer name containing "58")
               if (usable.length) {
@@ -64187,6 +64488,7 @@ async function encodeMp4(framesObj, opts) {
           printerQuality: ['best', 'normal', 'draft'].includes(o.printerQuality) ? o.printerQuality : 'best',
           mediaType: typeof o.mediaType === 'string' ? o.mediaType : '',
           singleStrip: !!o.singleStrip,
+          cutLine: cleanCutLine(o.cutLine),
           posterDpi: Number(o.posterDpi) === 200 ? 200 : 0,
           edges: cleanEdges(o.edges)
         };
@@ -64280,7 +64582,7 @@ async function encodeMp4(framesObj, opts) {
       function printerDiffersFromP1(p1Name, p2Name) {
         const o1 = optsOfPrinter(p1Name), o2 = optsOfPrinter(p2Name);
         const c1 = colorOfPrinter(p1Name), c2 = colorOfPrinter(p2Name);
-        return o1.fit !== o2.fit || o1.photoSize !== o2.photoSize || o1.singleStrip !== o2.singleStrip
+        return o1.fit !== o2.fit || o1.photoSize !== o2.photoSize || o1.singleStrip !== o2.singleStrip || o1.cutLine !== o2.cutLine
           || o1.posterDpi !== o2.posterDpi || JSON.stringify(o1.edges) !== JSON.stringify(o2.edges)
           || c1.brightness !== c2.brightness || c1.red !== c2.red || c1.green !== c2.green || c1.blue !== c2.blue || c1.hue !== c2.hue || c1.sat !== c2.sat;
       }
@@ -64498,6 +64800,12 @@ async function encodeMp4(framesObj, opts) {
             ssChk.addEventListener('change', () => { saveOptsForPrinter(pName, { singleStrip: ssChk.checked }); refreshAll(); });
             ssLbl.append(ssSpan, ssChk);
             body.appendChild(ssLbl);
+            if (!opts.singleStrip) {
+              body.appendChild(Object.assign(mkP('sub-label', 'Cut line between the 2 strips'), { style: 'margin:8px 0 4px;' }));
+              body.appendChild(mkChipRow([['off', 'Off'], ['faint', 'Faint'], ['clear', 'Clear']], cleanCutLine(opts.cutLine), (v) => {
+                saveOptsForPrinter(pName, { cutLine: v }); refreshAll();
+              }));
+            }
           }
           if (isLarge) {
             body.appendChild(Object.assign(mkP('sub-label', 'Large / XL sheet resolution'), { style: 'margin:8px 0 4px;' }));
@@ -65393,12 +65701,27 @@ async function encodeMp4(framesObj, opts) {
           const photoUsable = usable.filter(k => !isReceiptPaper(k));
           const photoPick = photoUsable.includes('4x6') ? '4x6' : (photoUsable.includes('selphy') ? 'selphy' : (photoUsable[0] || null));
           // Black & white receipt: thermal roll first; colour receipt: photo paper first (never silently pick a thermal roll when photo paper is available).
+          // A booth with only photo printers never lands on a roll by itself: usable[0] is Receipt 80 mm on many codes, and a B&W receipt
+          // layout used to push the paper there even with 4x6 saved (every new guest, and every saved profile, then came back on Receipt).
+          const photoOnly = photoPrinterOnly();
           const rollPick = ld.kind === 'receipt'
             ? (ld.color
               ? ((saved && usable.includes(saved) && !isReceiptPaper(saved)) ? saved : photoPick)
-              : (saved && usable.includes(saved) && isReceiptPaper(saved) ? saved : usable.find(isReceiptPaper)))
+              : (saved && usable.includes(saved) && isReceiptPaper(saved) ? saved : (photoOnly ? null : usable.find(isReceiptPaper))))
             : null;
-          printSize = rollPick || (saved && usable.includes(saved) ? saved : null) || tabletPick || usable[0] || null;
+          printSize = rollPick || (saved && usable.includes(saved) ? saved : null) || tabletPick || (photoOnly && photoPick) || usable[0] || null;
+        }
+        // Already stuck on a roll (it was moved there by an older version, or a profile saved it) while the printer for that roll is a photo
+        // printer and nothing thermal is connected: that can only print a narrow grey page, so put the photo paper back, on the same printer.
+        if (printSize && isReceiptPaper(printSize) && photoPrinterOnly() && isPhotoPrinterName(printerFor(printSize))) {
+          const photoBack = usable.filter(k => !isReceiptPaper(k));
+          const backKey = photoBack.includes('4x6') ? '4x6' : (photoBack.includes('selphy') ? 'selphy' : (photoBack[0] || null));
+          if (backKey) {
+            const rollPrinter = printerFor(printSize);
+            printSize = backKey;
+            try { localStorage.setItem('pb_print_paper', backKey); } catch (e) { }
+            if (rollPrinter && !printerFor(backKey)) { printerMap[printerKey(backKey)] = rollPrinter; try { savePrinterMap(); } catch (e) { } }
+          }
         }
         // Fix: if the resolved printSize is receipt80 but the active printer name contains "58"
         // (e.g. MP58C7), automatically upgrade to receipt58 so the client never prints a
@@ -65675,6 +65998,26 @@ async function encodeMp4(framesObj, opts) {
           const stripOnWide = !!(paper && (isStripLayout() || layoutDef().kind === 'receipt') && paper.w / paper.h >= 0.5);
           ssRow.classList.toggle('hidden', !stripOnWide);
           ssTog.checked = !!(printPrefs && printPrefs.singleStrip);
+          // Cut line: only when two strips share the sheet (1 strip per sheet is off).
+          const clBox = document.getElementById('cutLineBox');
+          if (clBox) {
+            const paired = stripOnWide && !(printPrefs && printPrefs.singleStrip);
+            clBox.classList.toggle('hidden', !paired);
+            const cl = cleanCutLine(printPrefs && printPrefs.cutLine);
+            [...document.querySelectorAll('#cutLineRow [data-cut]')].forEach(b => b.classList.toggle('active', b.dataset.cut === cl));
+            const clHint = document.getElementById('cutLineHint');
+            if (clHint && paired) {
+              let selfCuts = false;
+              try {
+                const wpc = (typeof wifiForSize === 'function' && printSize ? wifiForSize(printSize) : null) || (typeof wifiPrinter !== 'undefined' ? wifiPrinter : null);
+                selfCuts = printerCutsStripSheet(printSize ? printerFor(printSize) : '', wpc && !wpc.dialog ? wpc : null);
+              } catch (e) { }
+              clHint.textContent = selfCuts ? 'This printer cuts the sheet itself, so no line is added.'
+                : cl === 'off' ? 'No line is printed between the strips.'
+                  : cl === 'clear' ? 'A dark dotted line down the middle, easy to see. Cut along it.'
+                    : 'A light dotted line down the middle to cut along. Pick Clear if you can’t see it on the print.';
+            }
+          }
         }
         const pdBox = document.getElementById('posterDpiBox');
         if (pdBox) {
@@ -65892,6 +66235,13 @@ async function encodeMp4(framesObj, opts) {
         }
         printPrefsChanged();
       });
+      const cutLineRow = document.getElementById('cutLineRow');
+      if (cutLineRow) cutLineRow.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-cut]');
+        if (!b) return;
+        printPrefs.cutLine = cleanCutLine(b.dataset.cut);
+        printPrefsChanged();
+      });
       const posterDpiRow = document.getElementById('posterDpiRow');
       if (posterDpiRow) posterDpiRow.addEventListener('click', (e) => {
         const b = e.target.closest('[data-pdpi]');
@@ -66085,19 +66435,27 @@ async function encodeMp4(framesObj, opts) {
         });
       })();
 
-      // Faint dotted line down the middle of a sheet that holds two strips, so the guest (or you) can see where to cut.
-      // Kept light on purpose (about 0.17 mm wide, 28% grey) so it never competes with the photos. Not drawn for dye-sub
-      // printers: they cut the sheet themselves.
-      function drawStripCutGuide(ctx, w, h, dpi) {
+      // Dotted line down the middle of a sheet that holds two strips, so the guest (or you) can see where to cut.
+      // Setup > Print > "Cut line between 2 strips" (per printer): Off, Faint (the default) or Clear.
+      //   Faint: about 0.17 mm wide, 28% grey, so it never competes with the photos.
+      //   Clear: about 0.25 mm wide, dark grey, easy to see on a glossy print.
+      // Never drawn for a printer that cuts the sheet itself (DNP, HiTi, Mitsubishi...): see printerCutsStripSheet. A Canon SELPHY
+      // is a dye-sub printer but has no cutter, so it does get the line.
+      var CUT_LINE_MODES = ['off', 'faint', 'clear'];
+      function cleanCutLine(v) { return CUT_LINE_MODES.indexOf(v) >= 0 ? v : 'faint'; }
+      function drawStripCutGuide(ctx, w, h, dpi, mode) {
         try {
+          mode = cleanCutLine(mode || (typeof printPrefs !== 'undefined' && printPrefs ? printPrefs.cutLine : ''));
+          if (mode === 'off') return;
           const d = Math.max(150, Number(dpi) || 300);
           const x = Math.round(w / 2);
+          const clear = mode === 'clear';
           ctx.save();
-          ctx.globalAlpha = 0.28;
-          ctx.strokeStyle = '#555555';
-          ctx.lineWidth = Math.max(1, Math.round(d / 150));
+          ctx.globalAlpha = clear ? 0.85 : 0.28;
+          ctx.strokeStyle = clear ? '#222222' : '#555555';
+          ctx.lineWidth = Math.max(clear ? 2 : 1, Math.round(d / (clear ? 100 : 150)));
           ctx.lineCap = 'butt';
-          ctx.setLineDash([Math.round(d / 40), Math.round(d / 25)]);
+          ctx.setLineDash(clear ? [Math.round(d / 30), Math.round(d / 45)] : [Math.round(d / 40), Math.round(d / 25)]);
           ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
           ctx.restore();
         } catch (e) { }
@@ -66131,6 +66489,84 @@ async function encodeMp4(framesObj, opts) {
         } finally {
           if (cur !== img && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cur);
         }
+      }
+      // ---- Two strips on a sheet that the PRINTER cuts (DNP DS-RX1 / DS620, HiTi, Mitsubishi ...): keep the side border on both edges ----
+      // A client's custom frame (a white ticket on a navy card) came out of a DNP DS-RX1 in 2-inch cut mode with the navy border on the
+      // OUTER edge of each strip only (about 2 mm) and almost none on the edge that meets the other strip: the cutter takes a sliver
+      // from the middle of the sheet, and that sliver was the border of both strips. Measured from two photos of the print (a strip and
+      // the sheet), about 1.4 to 2 mm per strip. DNP's user guide (ds-rx1_userguide_ver.3.02) is the hardware guide and gives no 2-inch cut
+      // figures, so this value is NOT from the manual: it is a hardcoded estimate. Change it here if a real print shows more or less.
+      // The fix: each strip is drawn that much narrower, away from the middle, and the strip's own edge pixels fill the band the cutter
+      // removes, so what is left after the cut is the whole design with its border on both sides. Only when a strip's side edges are
+      // coloured (a border or a dark card): a strip with a white edge loses nothing visible to the cut and prints as before.
+      var DYE_SUB_CUT_LOSS_MM = 1.5;
+      // Does the printer for this print cut the two-strip sheet in the middle itself? The laptop printer's name (Windows / Mac) or a
+      // direct Wi-Fi / USB printer (`wp`, may be null). A Canon SELPHY has no cutter (it has its own borderless handling): false.
+      function printerCutsStripSheet(hpName, wp) {
+        try {
+          const names = [hpName, wp && !wp.dialog ? wp.name : ''].filter(Boolean);
+          if (names.some(n => typeof isSelphyName === 'function' && isSelphyName(n))) return false;
+          return names.some(n => isDyeSubPrinter(n));
+        } catch (e) { return false; }
+      }
+      // Does the left or right edge of this strip picture carry colour (not white)? Looks at the outer 2% on each side.
+      function stripSidesHaveColour(src) {
+        try {
+          const sw = Math.max(1, Math.round(src.width * 0.02)), cw = 6, ch = 48;
+          const t = document.createElement('canvas'); t.width = cw * 2; t.height = ch;
+          const x = t.getContext('2d', { willReadFrequently: true });
+          x.fillStyle = '#ffffff'; x.fillRect(0, 0, t.width, t.height);
+          x.imageSmoothingEnabled = true;
+          x.drawImage(src, 0, 0, sw, src.height, 0, 0, cw, ch);
+          x.drawImage(src, src.width - sw, 0, sw, src.height, cw, 0, cw, ch);
+          const d = x.getImageData(0, 0, t.width, t.height).data;
+          let left = 0, right = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (Math.min(d[i], d[i + 1], d[i + 2]) >= 225) continue;       // white or nearly white
+            if (((i / 4) % t.width) < cw) left++; else right++;
+          }
+          try { pbReleaseCanvas(t); } catch (e) { }
+          return left / (cw * ch) > 0.5 || right / (cw * ch) > 0.5;
+        } catch (e) { return false; }
+      }
+      // Like drawFitted but stretches to exactly w x h (the strip is only squeezed by the cut allowance, about 3%), in halving steps for quality.
+      function drawStretched(ctx, img, x, y, w, h) {
+        let cur = img, cw = img.width, ch = img.height;
+        try {
+          while (cw > w * 2 && ch > h * 2) {
+            const nw = Math.max(Math.round(w), Math.ceil(cw / 2)), nh = Math.max(Math.round(h), Math.ceil(ch / 2));
+            const step = document.createElement('canvas'); step.width = nw; step.height = nh;
+            const sx = step.getContext('2d');
+            sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
+            sx.drawImage(cur, 0, 0, cw, ch, 0, 0, nw, nh);
+            if (cur !== img && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cur);
+            cur = step; cw = nw; ch = nh;
+          }
+          ctx.save();
+          ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+          ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(cur, x, y, w, h);
+          ctx.restore();
+        } finally {
+          if (cur !== img && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cur);
+        }
+      }
+      // Draws the two strips either side of the cutter's band (`loss` pixels each side of the middle at `half`). Returns false, drawing
+      // nothing, when the normal side-by-side drawing should be used instead (a strip of another shape, or no coloured side edge).
+      function drawTwoUpStripsAroundCut(ctx, src, w, h, half, loss) {
+        if (!(loss > 0) || loss * 4 > half || !src || !src.width || !src.height) return false;
+        const ir = src.width / src.height, br = half / h;
+        if (Math.abs(ir - br) / br > 0.02) return false;
+        if (!stripSidesHaveColour(src)) return false;
+        const lw = half - loss, rx = half + loss;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(src, src.width - 1, 0, 1, src.height, lw, 0, half - lw, h);        // the left strip's right edge carries on to the middle
+        ctx.drawImage(src, 0, 0, 1, src.height, half, 0, rx - half, h);                  // the right strip's left edge carries on to the middle
+        ctx.restore();
+        drawStretched(ctx, src, 0, 0, lw, h);
+        drawStretched(ctx, src, rx, 0, w - rx, h);
+        return true;
       }
       // A Canon G-series printer on the Android app prints a 4x6 sheet at 600 dpi (High / Best quality, photo or matte paper, or
       // borderless): it gets a 600 dpi page (2400 x 3600) instead of the usual 300 dpi one, so the extra dots carry real picture
@@ -66195,6 +66631,31 @@ async function encodeMp4(framesObj, opts) {
           }
           return false;
         } catch (e) { return false; }
+      }
+      // A booth with only photo printers (an Epson L8050 on the laptop, say) has nothing that prints on a thermal roll. A B&W tag (a
+      // layout's, a frame's, or the guest's "B&W" pick) must never move its paper onto "Receipt 80 mm": the strip would go to the photo
+      // printer as a narrow grey receipt page squeezed onto the sheet, and every guest would see the paper jump back to Receipt.
+      // True only when a photo printer is there and nothing looks thermal. Any doubt (a Bluetooth or Print Station route, a thermal-looking
+      // printer name, a printer this page cannot see yet) answers false, so booths that do print on a roll keep moving onto it as before.
+      function photoPrinterOnly() {
+        try {
+          if (typeof isBtThermalAvailable === 'function' && btThermalOn && isBtThermalAvailable()) return false;
+          if (useStation() || lanStationActive()) return false;
+          if (tierSplitOn() && tierPrinters && tierPrinters.receipt) return false;
+          const sizes = printSettings() || [];
+          if (sizes.some(k => paperFor(k) && isReceiptPaper(k) && isThermalPrintTarget(k))) return false;
+          const names = (helperOn && helper && Array.isArray(helper.printers)) ? helper.printers : [];
+          if (names.some(n => isThermalPrinterName(n))) return false;
+          const wp = (typeof wifiPrinter !== 'undefined') ? wifiPrinter : null;
+          if (wp && !wp.dialog && (wp.raw || (wp.name && isThermalPrinterName(wp.name)))) return false;
+          return sizes.some(k => paperFor(k) && !isReceiptPaper(k) && !!printerFor(k)) || names.length > 0 || !!(wp && !wp.dialog);
+        } catch (e) { return false; }
+      }
+      // Printers that only ever make photo prints. Used to tell "a roll picked for a photo printer" (never right) from a thermal printer
+      // with an odd name (which must be left alone).
+      function isPhotoPrinterName(name) {
+        if (!name || (typeof isThermalPrinterName === 'function' && isThermalPrinterName(name))) return false;
+        return /(epson\s*(l|et|xp|wf|sc)[-\s]?\d|canon\s*(selphy|pixma|g\d{3,4}|ts\d{3,4})|selphy|hi-?ti|\bdnp\b|\bds-?(rx1|\d{3})|mitsubishi|sinfonia|kodak|citizen\s*cy)/i.test(String(name));
       }
       function buildPrintCanvas(key) {
         if (plainResult) return buildPlainPrint(key);          // "Print original" from the roving screen
@@ -66290,9 +66751,14 @@ async function encodeMp4(framesObj, opts) {
         if (pair2x6 || (stripTwoUp(key) && !sizedPhoto())) {
           // Classic photo-booth sheet: two identical strips, cut down the middle on an exact integer pixel seam.
           const half = Math.round(c.width / 2);
-          drawFitted(ctx, src, 0, 0, half, c.height);
-          drawFitted(ctx, src, half, 0, c.width - half, c.height);
-          if (!dyeSubPair2x6 && !isDyeSubPrinter(_hp2x6) && !(_wpDirect && isDyeSubPrinter(_wp2x6.name))) drawStripCutGuide(ctx, c.width, c.height, dpi);
+          // A printer that cuts the sheet itself (DNP, HiTi, Mitsubishi...) takes a sliver from the middle: see DYE_SUB_CUT_LOSS_MM.
+          const cutLoss = printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null) ? Math.round(DYE_SUB_CUT_LOSS_MM / 25.4 * dpi) : 0;
+          if (!drawTwoUpStripsAroundCut(ctx, src, c.width, c.height, half, cutLoss)) {
+            drawFitted(ctx, src, 0, 0, half, c.height);
+            drawFitted(ctx, src, half, 0, c.width - half, c.height);
+          }
+          // The cut line is for a sheet you cut by hand: not when the printer cuts it (a Canon SELPHY does not, so it gets the line).
+          if (!printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null)) drawStripCutGuide(ctx, c.width, c.height, dpi);
         } else if (epsonSingle2x6On4x6) {
           // Single 2x6 strip on a physical 4x6 sheet (Epson L-series has no 50.8 mm paper size).
           const half = Math.round(c.width / 2);
@@ -66345,7 +66811,7 @@ async function encodeMp4(framesObj, opts) {
       const MAX_COPIES = 10;
       const PRINT_TXT = { txtPrint: 'Print', txtPrinting: 'Printing, please hold…', txtCopies: 'How many copies?', txtLimit: 'That’s all the prints for this session' };
       // Saved with the setup (every device on the code gets them).
-      let printPrefs = { guestBtn: true, auto: false, printFirst: false, copies: 1, guestCopies: false, guestReq: false, preview: true, fit: 'auto', photoSize: '', borderless: false, thermalQuality: 'best', printerQuality: 'best', mediaType: '', singleStrip: false, posterDpi: 0, edges: { t: 0, b: 0, l: 0, r: 0 }, voucherPrinter: false, splitTier: false, txtPrint: '', txtPrinting: '', txtCopies: '', txtLimit: '' };
+      let printPrefs = { guestBtn: true, auto: false, printFirst: false, copies: 1, guestCopies: false, guestReq: false, preview: true, fit: 'auto', photoSize: '', borderless: false, thermalQuality: 'best', printerQuality: 'best', mediaType: '', singleStrip: false, cutLine: 'faint', posterDpi: 0, edges: { t: 0, b: 0, l: 0, r: 0 }, voucherPrinter: false, splitTier: false, txtPrint: '', txtPrinting: '', txtCopies: '', txtLimit: '' };
       // Edges (per printer), in mm: + moves the picture in from that edge (for a printer that cuts it off), − moves it out (for a white line).
       const EDGE_MAX = 10, EDGE_MIN = -5;
       function cleanEdges(e) {
@@ -66366,6 +66832,7 @@ async function encodeMp4(framesObj, opts) {
           printerQuality: ['best', 'normal', 'draft'].includes(p.printerQuality) ? p.printerQuality : 'best',
           mediaType: typeof p.mediaType === 'string' ? p.mediaType.replace(/[<>]/g, '').slice(0, 80) : '',
           singleStrip: !!p.singleStrip,
+          cutLine: cleanCutLine(p.cutLine),
           posterDpi: Number(p.posterDpi) === 200 ? 200 : 0,
           edges: cleanEdges(p.edges),
           voucherPrinter: !!p.voucherPrinter,
@@ -73024,6 +73491,7 @@ function renderTabletBridgeSetup(info) {
             printerQuality: printPrefs.printerQuality || 'best',
             mediaType: typeof printPrefs.mediaType === 'string' ? printPrefs.mediaType : '',
             singleStrip: !!printPrefs.singleStrip,
+            cutLine: cleanCutLine(printPrefs.cutLine),
             posterDpi: Number(printPrefs.posterDpi) === 200 ? 200 : 0,
             edges: cleanEdges(printPrefs.edges)
           };
@@ -73045,6 +73513,7 @@ function renderTabletBridgeSetup(info) {
           printPrefs.printerQuality = ['best', 'normal', 'draft'].indexOf(o.printerQuality) >= 0 ? o.printerQuality : 'best';
           printPrefs.mediaType = typeof o.mediaType === 'string' ? o.mediaType : '';
           printPrefs.singleStrip = !!o.singleStrip;
+          printPrefs.cutLine = cleanCutLine(o.cutLine);
           printPrefs.posterDpi = Number(o.posterDpi) === 200 ? 200 : 0;
           printPrefs.edges = cleanEdges(o.edges);
           refreshPhotoFitUI();
@@ -78248,8 +78717,9 @@ function renderTabletBridgeSetup(info) {
 
       // original = true: print the photo as it is (no frame); its QR still opens the framed version.
       // auto = true: made by Auto-frame (a photo that can't be opened is then set aside so it is not tried again).
-      async function deskMake(original, auto, tplOverride, cropsOverride) {
+      async function deskMake(original, auto, tplOverride, cropsOverride, opts) {
         original = original === true;
+        opts = opts || {};
         var picks = deskSel.map(function (id) { return deskQueue.find(function (x) { return x.id === id; }); }).filter(Boolean);
         if (!picks.length || deskExecBusy) return;
         if (!DESK_STANDALONE && state === 'capturing') return;
@@ -78335,8 +78805,9 @@ function renderTabletBridgeSetup(info) {
           if (deskShowBooth && DESK_STANDALONE) {
             uploadTask.then(function () { deskPushResultToBooth(ctx); });
           }
-          if (typeof autoPrint !== 'undefined' && autoPrint) {
-            await deskPrintCtx(ctx, true);
+          var wantPrint = opts.noPrint ? false : (opts.printNow === true || (typeof autoPrint !== 'undefined' && autoPrint));
+          if (wantPrint) {
+            await deskPrintCtx(ctx, !(opts.printNow === true), opts.copies || deskCopies);
           }
           // Unblock Queue / Auto-frame within 3.5s even on slow/dead-internet venue routers; uploadTask finishes queueing/QR in background.
           await Promise.race([uploadTask, new Promise(function (r) { setTimeout(r, 3500); })]);
@@ -82088,6 +82559,15 @@ function renderTabletBridgeSetup(info) {
         var key = deskTplKey(), q = deskQueue.slice(-30).reverse().map(function (it) {
           return { id: it.id, name: it.name, thumb: it.pthumb || '', used: !!it.used, phone: !!it.phone, edited: !!it.adj, orient: it.orient || '', selOrder: deskSel.indexOf(it.id) + 1 };
         });
+        var activePaper = (typeof printSize !== 'undefined' && printSize) ? String(printSize) : '4x6';
+        var activePr = '';
+        try { activePr = (typeof printerFor === 'function' ? printerFor(activePaper) : '') || ''; } catch (e) { }
+        var availPrinters = [];
+        try {
+          if (typeof helper !== 'undefined' && helper && Array.isArray(helper.printers)) {
+            availPrinters = helper.printers.slice(0, 40).map(function (x) { return String(x || ''); }).filter(Boolean);
+          }
+        } catch (e) { }
         var st = {
           layoutMode: key, fillMode: deskFill, autoOn: deskAutoOn,
           favorites: deskValidFavs(),
@@ -82095,7 +82575,12 @@ function renderTabletBridgeSetup(info) {
           tplPort: deskTplForOrient('portrait'),
           tplLand: deskTplForOrient('landscape'),
           need: deskNeed(), rawShots: deskSpots(key), activeLabel: deskTplLabel(key),
-          layouts: deskRemoteLayouts(), queue: q, lastResult: null
+          layouts: deskRemoteLayouts(), queue: q, lastResult: null,
+          printerName: activePr,
+          printers: availPrinters,
+          autoPrint: !!(typeof autoPrint !== 'undefined' && autoPrint),
+          paperSize: activePaper,
+          copies: Math.max(1, Math.min(20, Number(deskCopies) || 1))
         };
         if (deskLast) st.lastResult = { sessionNumber: deskLast.sessionNumber || 1, qrUrl: deskLast.qrUrl || '', thumb: deskLast.thumb || '', label: deskLast.label || '', printing: !!deskLast.printing, at: deskLast.at || Date.now() };
         return st;
@@ -82106,6 +82591,17 @@ function renderTabletBridgeSetup(info) {
           if (typeof c.layoutMode === 'string' && deskTplValid(c.layoutMode)) deskTpl = c.layoutMode;
           if (c.fillMode === 'repeat1' || c.fillMode === 'multi') deskFill = c.fillMode;
           if (typeof c.autoOn === 'boolean') deskSetAuto(c.autoOn);
+          if (typeof c.autoPrint === 'boolean' && typeof autoPrint !== 'undefined') {
+            autoPrint = c.autoPrint;
+            try { localStorage.setItem('pb_auto_print', autoPrint ? '1' : '0'); } catch (e) { }
+            try { var apEl = document.getElementById('autoPrintToggle'); if (apEl) apEl.checked = autoPrint; } catch (e) { }
+          }
+          if (typeof c.copies === 'number' && c.copies >= 1 && typeof deskSetCopies === 'function') {
+            deskSetCopies(c.copies);
+          }
+          if (typeof c.printer === 'string' && c.printer && typeof deskPrApplyPrinter === 'function') {
+            try { deskPrApplyPrinter(c.printer); } catch (e) { }
+          }
           if (typeof c.favToggle === 'string' && deskTplValid(c.favToggle)) deskToggleFav(c.favToggle);
           if (typeof c.orientMode === 'boolean') { deskOrientMode = c.orientMode; if (deskOrientMode) deskAutoPickOrientDefaults(); }
           if (typeof c.tplPort === 'string' && deskTplValid(c.tplPort)) { deskTplPort = c.tplPort; deskOrientConfigured = true; }
@@ -82113,6 +82609,18 @@ function renderTabletBridgeSetup(info) {
           deskTplChanged();
         } else if (act === 'make') {
           var ids = (Array.isArray(c.ids) ? c.ids : []).map(Number).filter(function (id) { return deskQueue.some(function (x) { return x.id === id; }); });
+          if (!ids.length && typeof c.name === 'string' && c.name) {
+            var findByName = function () {
+              if (c.name === 'latest') return deskQueue[0] || null;
+              return deskQueue.find(function (x) { return x.name === c.name || (x.name && x.name.endsWith(c.name)); }) || null;
+            };
+            var hit = findByName();
+            if (!hit && typeof deskPoll === 'function') {
+              try { await deskPoll(); } catch (e) { }
+              hit = findByName();
+            }
+            if (hit) ids = [hit.id];
+          }
           if (!ids.length) { showToast('The photographer\u2019s phone picked a photo that is no longer in the list.', 3500); return; }
           if (!DESK_STANDALONE && state === 'capturing') { deskRemoteHold.push(c); return; }
           var remoteTpl = null;
@@ -82134,7 +82642,11 @@ function renderTabletBridgeSetup(info) {
             });
           }
           deskSel = ids.slice(0, c.original ? 1 : Math.max(1, deskNeed()));
-          await deskMake(c.original === true, false, remoteTpl, remoteCrops);
+          var makeOpts = {};
+          if (typeof c.copies === 'number' && c.copies >= 1) makeOpts.copies = Math.max(1, Math.min(20, Math.floor(c.copies)));
+          if (c.printNow === true) makeOpts.printNow = true;
+          if (c.noPrint === true) makeOpts.noPrint = true;
+          await deskMake(c.original === true, false, remoteTpl, remoteCrops, makeOpts);
         } else if (act === 'print') {
           if (deskLast && deskLast.live && !deskOverlay.hidden && deskLastCtx) {
             if (!deskPrintBusy && !printing) await deskPrintCtx(deskLastCtx, false, Number(c.copies) || deskCopies);
@@ -95173,21 +95685,27 @@ function renderTabletBridgeSetup(info) {
               roundRectPath(ctx, cx + 36, cy + ch - 22, Math.round((cw - 72) * 0.7), 5, 3);
               ctx.fillStyle = btnBg; ctx.fill();
             } else {
-              // Portrait: finished photo on top, QR / action card below
+              // Portrait: finished photo on top, QR / action card below — centered horizontally & vertically
               var pH = showQr ? Math.round(H * 0.56) : Math.round(H * 0.64);
               var pW = Math.round(W * 0.84);
-              if (sample && sample.width) {
-                var pk2 = Math.min(pW / sample.width, pH / sample.height);
-                var spw = sample.width * pk2, sph = sample.height * pk2;
-                ctx.save();
-                ctx.shadowColor = 'rgba(0,0,0,.38)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 12;
-                ctx.drawImage(sample, (W - spw) / 2, 74 + (pH - sph) / 2, spw, sph);
-                ctx.restore();
-              }
               var pcw2 = Math.round(W * 0.88);
               var pch2 = showQr ? 320 : 230;
+              var spw = 0, sph = pH;
+              if (sample && sample.width) {
+                var pk2 = Math.min(pW / sample.width, pH / sample.height);
+                spw = sample.width * pk2;
+                sph = sample.height * pk2;
+              }
+              var gapY = 34;
+              var startY = Math.max(40, Math.round((H - (sph + gapY + pch2)) / 2));
+              if (sample && sample.width) {
+                ctx.save();
+                ctx.shadowColor = 'rgba(0,0,0,.38)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 12;
+                ctx.drawImage(sample, (W - spw) / 2, startY, spw, sph);
+                ctx.restore();
+              }
               var pcx2 = Math.round((W - pcw2) / 2);
-              var pcy2 = 74 + pH + 34;
+              var pcy2 = startY + Math.round(sph) + gapY;
               drawAfterPreviewCard(ctx, pcx2, pcy2, pcw2, pch2, tok, themed);
               if (showQr) {
                 var qsz3 = 220;

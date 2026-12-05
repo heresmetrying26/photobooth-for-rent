@@ -216,6 +216,10 @@ class AppLicence(private val ctx: Context) {
         if (!isSpinArmApp && p.optJSONObject("feat")?.optBoolean("spin360Only", false) == true) {
             return LicStatus(false, "invalid", "This licence is for the standalone 360 Arm Cam app only. Activate this booth with your regular code (without -360).", null, "")
         }
+        val isRovingApp = ctx.packageName == "com.photobooth4u.rovingbridge"
+        if (!isRovingApp && p.optJSONObject("feat")?.optBoolean("rovingOnly", false) == true) {
+            return LicStatus(false, "invalid", "This licence is for the Roving DSLR Bridge phone app only. Activate this booth with your regular code.", null, "")
+        }
         revokedReason?.let {
             return LicStatus(false, "revoked", revokedError?.takeIf { e -> e.isNotBlank() } ?: "This tablet’s code was cancelled. Activate it again with your code.", p, "")
         }
@@ -303,7 +307,7 @@ class AppLicence(private val ctx: Context) {
     }
 
     /** Activates this device with a rental code. Needs Wi-Fi; calls back on the main thread. */
-    fun activate(code: String, spin360Companion: Boolean = false, cb: (ok: Boolean, error: String?) -> Unit) {
+    fun activate(code: String, spin360Companion: Boolean = false, rovingCompanion: Boolean = false, cb: (ok: Boolean, error: String?) -> Unit) {
         val c = code.trim()
         if (c.isEmpty()) { cb(false, "Type your code first."); return }
         thread(name = "pb-licence-activate") {
@@ -311,6 +315,7 @@ class AppLicence(private val ctx: Context) {
                 .put("action", "activate").put("code", c).put("mid", machineId())
                 .put("name", deviceName()).put("os", "android").put("ver", appVersion())
             if (spin360Companion) body.put("spin360Companion", true)
+            if (rovingCompanion) body.put("rovingCompanion", true)
             val res = post(body, 20000)
             if (res == null) { mainHandler.post { cb(false, "Can’t reach photobooth4u. Check the Wi-Fi and try again.") }; return@thread }
             val licText = res.json.optString("licence", "")
@@ -332,7 +337,7 @@ class AppLicence(private val ctx: Context) {
             mainHandler.post { cb(true, null) }
             return
         }
-        val isSpin360Only = readLicence(l)?.optJSONObject("feat")?.optBoolean("spin360Only", false) == true
+        val isSpin360Only = readLicence(l)?.optJSONObject("feat")?.let { it.optBoolean("spin360Only", false) || it.optBoolean("rovingOnly", false) } == true
         thread(name = "pb-licence-deactivate") {
             val body = JSONObject().put("action", "deactivate").put("licence", l).put("mid", machineId())
             val res = post(body, 15000)

@@ -175,6 +175,44 @@ export function spin360CompanionLicence(key, rec, { lid, mid, name, os, ver }, n
   };
 }
 
+// ---------- standalone Roving DSLR Bridge companion (slot-free) ----------
+// The Roving DSLR Bridge phone app (Android / iOS) asks for the customer's normal code, but
+// never occupies a booth device slot. Only issued when the Roving app sends rovingCompanion: true
+// and the code has extras.roving enabled. Booth / desktop apps reject rovingOnly licences.
+export function rovingCompanionLicence(key, rec, { lid, mid, name, os, ver }, now, final) {
+  const clean = (v, n) => String(v || '').replace(/[<>"\u0000-\u001f]/g, '').trim().slice(0, n);
+  const osKey = os === 'mac' ? 'mac' : os === 'android' ? 'android' : os === 'ios' ? 'ios' : 'win';
+  const isFinal = !!final && !!rec.lifetime;
+  const exp = rec.lifetime || rec.expiresAt >= LIFETIME_EXP ? null : rec.expiresAt;
+  const chk = isFinal ? FINAL_EXP : now + CHECK_DAYS * DAY;
+  const hard = isFinal ? FINAL_EXP : (exp || chk + GRACE_DAYS * DAY);
+  const licId = lid || randomBytes(10).toString('hex');
+  const label = clean(name, 40);
+  const feat = {
+    rovingOnly: true,
+    extras: { vintage: false, roving: true, flipbook: false, video: false, spin360: false },
+    folderKey: rec.lifetime ? null : ((rec.folderName || rec.label || '').trim() || null),
+    folderPrefix: rec.lifetime ? ((rec.folderName || rec.label || rec.code || '').trim() || null) : null,
+    deviceNo: 0,
+    multiDevice: false,
+    pinResetAt: rec.pinResetAt || 0,
+    appMode: 'offline',
+    deviceLabel: label,
+    final: isFinal
+  };
+  return {
+    lid: licId,
+    licence: signLicence({
+      v: 1, typ: 'pb4u-desktop', lid: licId, mid, os: osKey, name: clean(name, 60), ver: clean(ver, 20),
+      label,
+      renter: rec.label || rec.folderName || '',
+      code: maskCode(key) + '-ROVING',
+      lifetime: !!rec.lifetime,
+      exp, iat: now, chk, hard, feat
+    })
+  };
+}
+
 // ---------- free trial for the offline apps (Android / Windows / Mac) ----------
 // The shared trial password also activates an app, for the trial length set in Admin
 // (Trial password → minutes). No code record and no device slot is used: the licence is
@@ -220,7 +258,7 @@ export async function verifyDesktopAppAuth(b, { requireOnline = false } = {}) {
   if (!(b && b.licence && b.mid && process.env.PB_LICENSE_KEY)) return null;
   const lp = readLicence(b.licence);
   const mid = String(b.mid || '').trim().toUpperCase();
-  if (!lp || lp.typ !== 'pb4u-desktop' || lp.mid !== mid || (lp.feat && lp.feat.spin360Only)) {
+  if (!lp || lp.typ !== 'pb4u-desktop' || lp.mid !== mid || (lp.feat && (lp.feat.spin360Only || lp.feat.rovingOnly))) {
     return { ok: false, status: 401, error: 'locked', reason: 'invalid' };
   }
   const map = await readMap(lp.lid);

@@ -3,7 +3,7 @@
 //
 // The Roving DSLR Bridge app is a dedicated mobile companion for roaming photographers:
 //   - its own app id (com.photobooth4u.rovingbridge) and name ("Roving DSLR Bridge"), so it installs beside the booth app
-//   - opens directly into RovingBridgeActivity (no WebView, no kiosk mode, no license code gate needed on the photographer's phone)
+//   - opens into RovingGateActivity (asks for the customer's normal code, slot-free via /api/license rovingCompanion), then RovingBridgeActivity (no WebView, no kiosk mode)
 //   - listens for USB OTG connected DSLRs (Nikon, Canon EOS, Sony Alpha)
 //   - pairs in 1 second by scanning the Photographer Desk QR code displayed on the laptop screen
 //   - streams full-res photos directly into the laptop's queue over local Wi-Fi
@@ -107,10 +107,6 @@ const rovingActivityNew = `        <!-- Roving DSLR Bridge Activity: Dedicated l
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- USB auto-attach filter: cameras (Nikon, Canon, Sony) -->
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
@@ -118,6 +114,19 @@ const rovingActivityNew = `        <!-- Roving DSLR Bridge Activity: Dedicated l
             <meta-data
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/usb_device_filter" />
+        </activity>
+
+        <!-- Licence gate: the sole launcher. Asks for the customer code (slot-free), then opens RovingBridgeActivity -->
+        <activity
+            android:name=".RovingGateActivity"
+            android:exported="true"
+            android:label="Roving DSLR Bridge"
+            android:icon="@mipmap/ic_launcher"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
         </activity>`;
 
 const bootReceiverOld = `        <!-- Auto-launch receiver: opens photobooth4u when device powers on or restarts -->

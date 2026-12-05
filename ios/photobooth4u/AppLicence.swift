@@ -258,6 +258,11 @@ class AppLicence {
             return Status(ok: false, reason: "invalid", message: "This licence is for the standalone 360 Arm Cam app only. Activate this booth with your regular code (without -360).", payload: nil, warn: "")
         }
         #endif
+        #if !ROVING_STANDALONE
+        if let feat = p["feat"] as? [String: Any], (feat["rovingOnly"] as? NSNumber)?.boolValue == true {
+            return Status(ok: false, reason: "invalid", message: "This licence is for the Roving DSLR Bridge phone app only. Activate this booth with your regular code.", payload: nil, warn: "")
+        }
+        #endif
         if currentRevReason != nil {
             let msg = (currentRevError?.isEmpty == false) ? currentRevError! : "This iPad's code was cancelled. Activate it again with your code."
             return Status(ok: false, reason: "revoked", message: msg, payload: p, warn: "")
@@ -357,7 +362,7 @@ class AppLicence {
         saveState()
     }
 
-    func activate(code: String, spin360Companion: Bool = false, completion: @escaping (_ ok: Bool, _ error: String?) -> Void) {
+    func activate(code: String, spin360Companion: Bool = false, rovingCompanion: Bool = false, completion: @escaping (_ ok: Bool, _ error: String?) -> Void) {
         let c = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !c.isEmpty else {
             completion(false, "Type your rental code first.")
@@ -373,6 +378,9 @@ class AppLicence {
         ]
         if spin360Companion {
             body["spin360Companion"] = true
+        }
+        if rovingCompanion {
+            body["rovingCompanion"] = true
         }
         postLicense(body: body, timeout: 20.0) { [weak self] res in
             guard let self = self else { return }
@@ -413,7 +421,8 @@ class AppLicence {
             "licence": l,
             "mid": machineId()
         ]
-        let isSpin360Only = ((readLicence(l)?["feat"] as? [String: Any])?["spin360Only"] as? NSNumber)?.boolValue ?? false
+        let featDict = readLicence(l)?["feat"] as? [String: Any]
+        let isSpin360Only = ((featDict?["spin360Only"] as? NSNumber)?.boolValue ?? false) || ((featDict?["rovingOnly"] as? NSNumber)?.boolValue ?? false)
         postLicense(body: body, timeout: 15.0) { [weak self] res in
             guard let self = self else { return }
             guard let res = res else {

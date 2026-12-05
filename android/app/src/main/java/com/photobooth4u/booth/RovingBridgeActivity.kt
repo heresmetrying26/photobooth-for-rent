@@ -338,9 +338,24 @@ class RovingBridgeActivity : AppCompatActivity() {
         qrScanLauncher.launch(options)
     }
 
+    // Standalone Roving DSLR Bridge phone app only: it must hold a (slot-free) rovingOnly licence.
+    private var licenceBlocked = false
+    private val isStandaloneRovingApp: Boolean get() = packageName == "com.photobooth4u.rovingbridge"
+    private var rovingLic: AppLicence? = null
+
+    private fun openLicenceGate() {
+        licenceBlocked = true
+        startActivity(Intent(this, RovingGateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        finish()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (isStandaloneRovingApp) {
+            rovingLic = AppLicence(applicationContext)
+            if (!rovingLic!!.status().ok) { openLicenceGate(); return }
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         cleanOldThumbnails()
@@ -422,6 +437,13 @@ class RovingBridgeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (licenceBlocked) return
+        rovingLic?.let { l ->
+            if (!l.status().ok) { openLicenceGate(); return }
+            l.checkin(force = false) { res ->
+                if (!isFinishing && !isDestroyed && (res == "revoked" || !l.status().ok)) openLicenceGate()
+            }
+        }
         startWorker()
         refreshStudioDashboardUi()
         if (::studioController.isInitialized) studioController.refreshAllUi()
@@ -432,6 +454,7 @@ class RovingBridgeActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        if (licenceBlocked) return
         // Keep USB/wireless shutter polling alive in Pocket Lock; stop live-view stream when backgrounded
         val pocketOn = ::pocketLockOverlay.isInitialized && pocketLockOverlay.visibility == View.VISIBLE
         if (!pocketOn) {
@@ -469,6 +492,7 @@ class RovingBridgeActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        if (licenceBlocked) { super.onDestroy(); return }
         stopWorker()
         mainHandler.removeCallbacks(retryRunnable)
         unregisterNetworkMonitor()
@@ -2639,7 +2663,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         card100.addView(header100)
 
         val notes100 = TextView(this).apply {
-            text = "• 🚀 Standalone Android Companion: Dedicated app with no booth license code or kiosk mode required.\n" +
+            text = "• 🚀 Standalone Android Companion: Dedicated app: activates with your normal code (no booth device slot used), no kiosk mode.\n" +
                    "• 🔌 Wired DSLR USB OTG: Native PTP support for Canon EOS, Nikon, and Sony Alpha cameras.\n" +
                    "• 🎯 1-Second QR Pairing: Point camera at the laptop Photographer Desk to connect instantly.\n" +
                    "• 🔒 Pocket Lock Mode: Dims screen to 5% and blocks touches while keeping physical shutter live.\n" +

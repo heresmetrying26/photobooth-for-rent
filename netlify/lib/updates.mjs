@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.151', date: '2026-12-05' },
   { version: '1.1.150', date: '2026-12-05' },
   { version: '1.1.149', date: '2026-12-04' },
   { version: '1.1.148', date: '2026-12-03' },
@@ -262,7 +263,7 @@ export const APP = APP_RELEASES[0];
 export const WINDOWS_ONLY_APP_RELEASES = [
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
 ];
-export const HELPER = { version: '1.1.34', date: '2026-12-03' };
+export const HELPER = { version: '1.1.35', date: '2026-12-05' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
@@ -441,6 +442,38 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.151, Android 1.2.65, iPad & iPhone 1.1.74 & Website: Photoman Desk beginner 2-step setup, Canva-style Template Maker, and Bulk Print Queue', for: ['website', 'app', 'android', 'ipad'], app: '1.1.151', android: '1.2.65', ipad: '1.1.74',
+    items: [
+      '🧭 Photographer Desk now guides you through a simpler 2-step Template & Flow setup: pick either a Single Template or automatic Portrait/Landscape matching, with plain-English fill options and quick Live Preview shortcuts.',
+      '🎨 Template Maker now features a smooth Canva-style editor with a left tool rail, quick top toolbar, double-click text editing right on the frame, floating quick actions, 26-step Undo and Redo, keyboard shortcuts, and automatic twin-text sync on 2-up strips.',
+      '🖨️ New Bulk Print Queue & multi-select tools: select multiple guest photos in the Queue to batch-edit looks or switch between Framed and Original, add photos straight to the Print Queue from Edit photo or Live Preview, and run sequential Print All Queued or Print Selected with a live progress bar, Stop button, and safe pause on printer error.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Roving DSLR Bridge (Android 1.1.7 & iOS 1.0.4), Desktop 1.1.151, Android 1.2.65, iPad & iPhone 1.1.74 & Print Helper 1.1.35: Wireless cameras, auto-connect printers, touch Reframe & Tune editor, and 4-tab Printing Center', for: ['app', 'android', 'ipad', 'helper'], app: '1.1.151', android: '1.2.65', ipad: '1.1.74', helper: '1.1.35',
+    items: [
+      '📡 Go cable-free while roaming: Roving DSLR Bridge on Android and iPhone/iPad now connects wirelessly to Canon, Nikon, Sony, Fujifilm, and GoPro cameras over camera Wi-Fi or local folder watch, alongside wired USB OTG and phone camera backup.',
+      '🖨️ Automatic printer discovery and printing: find and auto-connect to Wi-Fi Direct printers (Epson L8050, Canon SELPHY, Brother), local network printers, Android USB OTG printers, iPhone/iPad AirPrint, Bluetooth thermal receipt printers, the Offline Laptop Print Station, or your Laptop Photographer Desk.',
+      '✨ New smooth touch Reframe, Crop & Tune editor right on your phone: pan, pinch-zoom, rotate 90°, flip, straighten without black corners, choose aspect ratios with rule-of-thirds guides, preview transparent frame overlays live, and tune Exposure, Contrast, Shadows, Saturation, and Warmth with presets and hold-to-compare.',
+      '🗂️ Redesigned uncluttered studio with a 4-tab Printing Center (Print, Auto, Queue, and Printers) plus faster, smoother photo previews built to stay responsive during busy events.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.151, Android 1.2.65, iPad & iPhone 1.1.74 & Website: Optionally share your Online event folder with your Google account', for: ['website', 'app', 'android', 'ipad'], app: '1.1.151', android: '1.2.65', ipad: '1.1.74',
+    items: [
+      '📂 Online mode in Setup → Share now includes an optional "Also share with my Google account" field for paid event codes, so your event photo folder can appear right in your own Google Drive under Shared with me.',
+      '⚡ Sharing happens once during event setup (never during a guest upload), so guest QR codes stay just as fast. Photos remain hosted in the online gallery and follow the standard 7-day cleanup window.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.151, Android 1.2.65, iPad & iPhone 1.1.74 & Website: Crisp half-second slideshow cuts, full-frame 1080p video, truer GIF colours, and smoother saving', for: ['website', 'app', 'android', 'ipad'], app: '1.1.151', android: '1.2.65', ipad: '1.1.74',
+    items: [
+      '🎬 Final Shots Slideshow now switches cleanly from photo to photo every half-second with crisp straight cuts (no slow fades or slides).',
+      '📺 Slideshow MP4 videos now fill the entire frame in sharp 1080p quality (automatically scaled safely on older lower-memory iPads), while animated GIFs keep the classic photo card with improved colour smoothing for natural skin tones and soft backgrounds.',
+      '⚡ Much less screen pause while building a slideshow: photos are resized one at a time as needed, and automatic video loops now repeat only as many times as needed to reach social media’s 3-second minimum.'
+    ]
+  },
   {
     date: '2026-12-05', title: 'Desktop 1.1.151, Print Helper 1.1.35 & Website: Photos saved on the laptop and the camera card at the same time, and a laptop copy of every finished strip in Online mode', for: ['website', 'app', 'helper'], app: '1.1.151', helper: '1.1.35',
     items: [

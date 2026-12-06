@@ -80,6 +80,15 @@
     return !!layout(cv.width, cv.height, paper);
   }
 
+  // iPad AirPrint to a saved SELPHY (UIPrintInteractionController): the printer enlarges the page the same way, but the page goes out as
+  // a PDF sheet the size of the paper (the iPad app stretches the picture onto it), so it is padded with the same full-bleed picture.
+  // Takes the printer's name because an AirPrint printer is a name in the iPad app, not a Wi-Fi printer record.
+  function appliesAirPrint(name, paper, cv) {
+    if (!name || !isSelphy(String(name))) return false;
+    if (!paper || paper.receipt || !cv || cv._pbSelphyBleedDone) return false;
+    return !!layout(cv.width, cv.height, paper);
+  }
+
   // Builds the full-bleed canvas: artwork scaled into the centered physical paper box, outer rim edge-clamped.
   function bleedPage(cv, paper, mk) {
     if (!cv || cv._pbSelphyBleedDone) return cv;
@@ -110,5 +119,5 @@
     return page;
   }
 
-  G._canonSelphy = { SPECS: SPECS, isSelphy: isSelphy, specFor: specFor, layout: layout, applies: applies, bleedPage: bleedPage };
+  G._canonSelphy = { SPECS: SPECS, isSelphy: isSelphy, specFor: specFor, layout: layout, applies: applies, appliesAirPrint: appliesAirPrint, bleedPage: bleedPage };
 })(typeof window !== 'undefined' ? window : globalThis);

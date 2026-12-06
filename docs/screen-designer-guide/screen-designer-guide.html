@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Screen Designer Guide — Branded Live-Cam Cards &amp; Custom Share Screens</title>
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --card: #ffffff;
+      --ink: #1c1a1e;
+      --dim: #5e5862;
+      --brand: #c93d27;
+      --line: #e5dfd5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 500 15px/1.6 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 28px 16px 60px;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    header {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 24px 26px;
+      margin-bottom: 20px;
+    }
+    .kicker {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--brand);
+      margin-bottom: 6px;
+    }
+    h1 { margin: 0 0 8px; font-size: 26px; line-height: 1.2; }
+    h2 { margin: 0 0 10px; font-size: 19px; }
+    p.lead { margin: 0; color: var(--dim); }
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 22px 24px;
+      margin-bottom: 16px;
+    }
+    ol { margin: 8px 0 0; padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    .tip {
+      margin-top: 12px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      color: #9a3412;
+      font-size: 13.5px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .pill-card {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: #fdfbf8;
+    }
+    .pill-card strong { display: block; margin-bottom: 4px; }
+    .pill-card span { font-size: 13.5px; color: var(--dim); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="kicker">Photobooth4U Quick Guide</span>
+      <h1>Screen Designer: Branded Live-Cam Cards &amp; Icon Share Screens</h1>
+      <p class="lead">Customize the Welcome and Result screens for any client in minutes — no graphic cutout work or coding required.</p>
+    </header>
+
+    <section>
+      <h2>How the Screen Designer Works (Zero-Scroll Editing)</h2>
+      <p>Open <b>Setup &rarr; Step 7 (Session) &rarr; 1. Screens</b>. Switch effortlessly between <b>Welcome screen</b>, <b>Result &amp; QR</b>, and <b>Display &amp; lock</b> from one clean bar:</p>
+      <ol>
+        <li>In <b>Result &amp; QR</b>, pick a 1-click starting template: <b>Classic</b>, <b>Icon Share</b>, or <b>Live-Cam Card</b>.</li>
+        <li><b>Tap directly on any part of the Live preview</b> — or tap one of the 5 layer icons (<b>Background</b>, <b>Logo</b>, <b>Photo</b>, <b>Buttons</b>, <b>Footer</b>) — to open only that item's controls without scrolling.</li>
+        <li>Drag and resize both the <b>Logo</b> (orange box) and <b>Photo area</b> (blue box) directly on the Live preview.</li>
+        <li>Want the same icon-tile look on your <b>Welcome screen</b> too? Open <b>Welcome screen &rarr; Button &amp; text</b>, select <b>Branded icon tiles</b>, and tap <b>Apply Result screen background, logo &amp; footer to Welcome too</b>.</li>
+      </ol>
+      <div class="grid">
+        <div class="pill-card">
+          <strong>Classic Booth</strong>
+          <span>Standard photo preview beside or behind a clean QR card and pill buttons.</span>
+        </div>
+        <div class="pill-card">
+          <strong>Icon Share Screen</strong>
+          <span>Full branded background, top logo, side-by-side SCAN and PRINT icon tiles, branded DONE button, and bottom pattern strip.</span>
+        </div>
+        <div class="pill-card">
+          <strong>Live-Cam Card</strong>
+          <span>Resizable live camera window inside your full event card before start, and the same card with top Print &amp; Close icon buttons after start.</span>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Recipe 1: Branded Card with Resizable Live Camera (dslrBooth Style)</h2>
+      <ol>
+        <li>Go to <b>Setup &rarr; Session &rarr; Result &amp; QR screen</b> and tap the <b>Live-Cam Card</b> preset.</li>
+        <li>Tap <b>Upload card in Welcome screen &rarr;</b> (or open <b>Welcome screen &rarr; Live camera</b>).</li>
+        <li>Keep <b>Live cam window</b> switched <b>ON</b> and upload your full event card (any PNG or JPG — no transparent hole needed).</li>
+        <li>Drag the blue <b>Live camera</b> box on the Live preview to line it up with your card's photo area, and pull the white dot in the corner to resize — or tap <b>Upper half</b>, <b>Center</b>, or <b>Left half</b>.</li>
+        <li>Optional: if your card already includes a &ldquo;Touch to Start&rdquo; design, open the <b>Button &amp; text</b> tab and switch off <b>Show Tap to start button</b>.</li>
+        <li>Tap <b>Customize Result buttons &amp; after-shot window &rarr;</b> to adjust the top Print, Scan, and Close button colours or upload custom icon PNGs.</li>
+      </ol>
+      <div class="tip"><b>Tip:</b> Want a different card after shooting than before start? Keep <b>Match Welcome live-cam window</b> on, then upload a second card under <b>Look &amp; branding &rarr; Result screen background</b>.</div>
+    </section>
+
+    <section>
+      <h2>Recipe 2: Luxury Branded Icon Share Screen (Scan / Print / Done)</h2>
+      <ol>
+        <li>Go to <b>Setup &rarr; Session &rarr; Result &amp; QR screen</b> and tap <b>Icon Share</b> in the top template bar.</li>
+        <li>Tap <b>Background</b> (or tap the preview background) to upload your full artwork or repeating texture.</li>
+        <li>Tap <b>Logo</b> (or tap the top of the preview) to reuse your Welcome logo or upload a dedicated PNG logo and adjust its size and position.</li>
+        <li>Tap <b>Footer</b> (or tap the bottom of the preview) to upload a decorative border strip (pick <b>Repeat pattern</b> for a seamless woven border) and choose whether it shows on Result, Welcome, or both.</li>
+        <li>Tap <b>Buttons</b> (or tap SCAN, PRINT, or DONE right on the preview):
+          <ul>
+            <li>In <b>Style</b>, pick your <b>Icon colour</b> (inside the tiles) and <b>Label text colour</b> (outside the tiles) plus font and roundness.</li>
+            <li>Tap <b>Print</b>, <b>Scan</b>, or <b>Done</b> to set each button's colour, heading, caption, or upload custom PNG icons.</li>
+          </ul>
+        </li>
+      </ol>
+      <div class="tip"><b>How guests scan:</b> In Icon tiles or Top icon buttons mode, tapping <b>SCAN</b> opens a large, clean QR pop-up with a Close button so the main Result screen stays uncluttered.</div>
+    </section>
+
+    <section>
+      <h2>Recipe 3: Save &amp; Reuse a Client's Design Across Events</h2>
+      <ol>
+        <li>Once a client's screens look right in the Live preview, tap <b>Save design file</b> inside the <b>Quick layout presets</b> card.</li>
+        <li>Your browser downloads a single <code>.pbdesign.json</code> file containing the card, background, logo, footer, custom icons, colours, and window positions.</li>
+        <li>On any future event or another booth device, open <b>Result &amp; QR screen</b>, tap <b>Load design file</b>, and pick that file — everything loads and syncs automatically.</li>
+      </ol>
+    </section>
+  </div>
+</body>
+</html>

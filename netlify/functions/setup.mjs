@@ -14,12 +14,21 @@ import { readLicence, readMap, appDevice } from '../lib/license.mjs';
 //   themes  -> "My themes" saved from the booth
 //   spin360 -> 360 Studio active template & custom presets synced between Laptop 360 Desk and Phone 360 Arm Cam
 // Trials keep everything on the device only.
-const MAX_SETTINGS = 350000;         // bytes of setup JSON (supports up to 100 frames + 6 guest designs)
+const MAX_SETTINGS = 350000;         // bytes of ONE saved theme (a theme is only a handful of look settings, never the frames list)
+// The booth's own setup also carries every uploaded frame (up to 100, each up to 40 photo spots) and every guest design's own
+// copy of the frame choices (up to 24 designs). 100 frames x 12 designs already weigh ~190 KB and 24 designs ~280 KB, so 350 KB
+// stopped heavy accounts from syncing ("Your setup is too big to sync"). The theoretical worst case is ~1.1 MB.
+// The cap is counted in BYTES (a frame name with accents or an emoji is 2-4 bytes a character).
+// Why 2 MB and not more: loading a setup sends the setup AND its backdrop photo (up to MAX_IMAGE) back in ONE reply, and
+// Netlify Functions refuse a reply over 6 MB (6,291,556 bytes). 2.0 + 3.5 = 5.5 MB leaves ~0.8 MB spare. Going past ~2.2 MB
+// would first need the photo to be fetched on its own request (every installed app would have to learn that).
+const MAX_SETUP_JSON = 2000000;      // bytes of the whole setup JSON on a save
+const byteLen = (s) => Buffer.byteLength(s, 'utf8');
 const MAX_IMAGE = 3500000;           // characters of one image (data URL)
 const MAX_THEMES_JSON = 400000;      // all of a customer's saved themes (incl. small thumbnails)
 const MAX_THEMES = 40;
 const MAX_FRAMES_JSON = 1500000;     // all of a customer's uploaded frames metadata (up to 100 frames)
-const MAX_PROFILES_JSON = 3000000;   // all of a customer's saved profiles (each is one setup, up to 40 KB, plus a small thumbnail)
+const MAX_PROFILES_JSON = 3000000;   // all of a customer's saved profiles (each is a copy of one whole setup plus a small thumbnail)
 const MAX_SPIN_JSON = 500000;        // 360 active look + up to 30 custom presets
 const MAX_ASSET_BATCH_BYTES = 4400000; // safely below Netlify Functions' 6 MB HTTP response limit
 const IMAGE_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -196,7 +205,9 @@ export default safe(async (req) => {
     case 'save': {
       if (!b.settings || typeof b.settings !== 'object' || Array.isArray(b.settings)) return json({ error: 'Bad settings' }, 400);
       const raw = JSON.stringify(b.settings);
-      if (raw.length > MAX_SETTINGS) return json({ error: 'Settings too large' }, 413);
+      // size / limit let the booth say how far over the setup is (older booths just read the error text).
+      const rawBytes = byteLen(raw);
+      if (rawBytes > MAX_SETUP_JSON) return json({ error: 'Settings too large', size: rawBytes, limit: MAX_SETUP_JSON }, 413);
       const old = await store.get(id, { type: 'json' });
       const now = Date.now();
       const clientTs = Number(b.updatedAt) > 0 && Number(b.updatedAt) <= now + 60000 ? Math.min(now, Math.trunc(Number(b.updatedAt))) : now;
@@ -338,7 +349,8 @@ export default safe(async (req) => {
     case 'profiles-save': {
       if (!Array.isArray(b.profiles)) return json({ error: 'Bad profiles' }, 400);
       for (const p of b.profiles) {
-        if (p && p.settings && JSON.stringify(p.settings).length > MAX_SETTINGS) return json({ error: 'A profile is too large to save.' }, 413);
+        // A profile is a copy of the booth's whole setup (frames and guest designs included), so it gets the same per-item cap as the setup.
+        if (p && p.settings && byteLen(JSON.stringify(p.settings)) > MAX_SETUP_JSON) return json({ error: 'A profile is too large to save.' }, 413);
       }
       const old = await store.get(ownerId + '_profiles', { type: 'json' });
       const merged = mergeProfiles(old && old.profiles, old && old.deleted, b.profiles, b.deleted);

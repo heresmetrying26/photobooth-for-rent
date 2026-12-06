@@ -4315,26 +4315,6 @@
       color: #7c757d;
     }
 
-    .desk-print-card-btn {
-      width: 100%;
-      padding: 5px 8px;
-      border-radius: 8px;
-      border: 1.5px solid #c93d27;
-      background: #c93d27;
-      color: #fff;
-      font: 800 11.5px/1.2 'Manrope', sans-serif;
-      cursor: pointer;
-    }
-
-    .desk-print-card-btn:hover {
-      filter: brightness(0.95);
-    }
-
-    .desk-print-card-btn:disabled {
-      opacity: .55;
-      cursor: default;
-    }
-
     .desk-vf-row {
       display: flex;
       align-items: center;
@@ -78020,16 +78000,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var tm = document.createElement('div');
           tm.className = 'desk-print-card-time';
           tm.textContent = deskPrintsFormatTime(p.createdAt) + ((p.copies || 1) > 1 && !(p.printedCopies > 0) ? (' \u00B7 ' + p.copies + ' copies') : '');
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'desk-print-card-btn';
-          btn.dataset.reprintId = p.id;
-          btn.disabled = deskPrBusy || deskPrBulkRunning;
-          var cardCopies = !(p.printedCopies > 0) && (p.copies || 1) > 1 ? p.copies : deskPrCopies;
-          btn.textContent = (p.printedCopies > 0 ? '\uD83D\uDDA8\uFE0F Reprint' : '\uD83D\uDDA8\uFE0F Print') + (cardCopies > 1 ? (' (' + cardCopies + ')') : '');
+          // No Print button on each tile: tap a tile to select it, then print it from the panel at the top.
           body.appendChild(tl);
           body.appendChild(tm);
-          body.appendChild(btn);
           card.appendChild(body);
           grid.appendChild(card);
         });
@@ -78424,14 +78397,6 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (deskPrSelId === dpid) deskPrSelId = deskPrints[0] ? deskPrints[0].id : '';
             deskPrintsRender();
             deskPrintsIdbSaveNow(false);
-            return;
-          }
-          var rpBtn = e.target.closest('[data-reprint-id]');
-          if (rpBtn) {
-            e.stopPropagation();
-            var it = deskPrints.find(function (x) { return x.id === rpBtn.dataset.reprintId; });
-            var c = (it && !(it.printedCopies > 0) && (it.copies || 1) > 1) ? it.copies : deskPrCopies;
-            deskPrReprintItem(rpBtn.dataset.reprintId, c);
             return;
           }
           var card = e.target.closest('.desk-print-card');

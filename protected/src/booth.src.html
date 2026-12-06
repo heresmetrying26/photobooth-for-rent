@@ -36235,6 +36235,20 @@
       aria-hidden="true">
       <use href="#i-lock" />
     </svg></button>
+  <div class="pin-modal" id="hitiPaperModal" hidden>
+    <div class="pin-card" role="dialog" aria-label="HiTi printers now print like DSLRBooth" style="max-width:460px;text-align:left;">
+      <p class="pin-title" style="text-align:left;">HiTi printers now print like DSLRBooth</p>
+      <p class="panel-hint" style="margin:0 0 10px;">photobooth4u now uses the Paper Size set in your HiTi&rsquo;s own Printing preferences, the same way DSLRBooth does:</p>
+      <ul class="panel-hint" style="margin:0 0 10px;padding-left:18px;">
+        <li><b>6x4</b>: whole 4R prints, not cut</li>
+        <li><b>6x4-Split (6x2 2 prints)</b>: each 4R sheet is cut into two 2&times;6 strips</li>
+      </ul>
+      <p class="panel-hint" id="hitiPaperModalCur" style="margin:0 0 10px;font-weight:600;" hidden></p>
+      <p class="panel-hint" style="margin:0 0 10px;">To change it on Windows: Settings &gt; Printers &amp; scanners &gt; your HiTi &gt; Printing preferences &gt; Papers &gt; Paper Size, then OK.</p>
+      <p class="panel-hint" style="margin:0 0 14px;">Prefer the app to choose the paper for you, like before? In this printer&rsquo;s settings, set <b>Driver paper size / slot</b> to <b>Auto match</b>.</p>
+      <button type="button" class="action-btn" id="hitiPaperModalOk" style="margin:0;width:100%;">OK, got it</button>
+    </div>
+  </div>
   <div class="pin-modal" id="lockConfirmModal" hidden>
     <div class="pin-card" role="dialog" aria-label="Lock the booth?">
       <p class="pin-title">Lock the booth?</p>
@@ -60840,7 +60854,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const sk = forceStrip === true ? ('strip:' + sizeKey) : forceStrip === false ? sizeKey : printerKey(sizeKey);
         return name + '|' + sk;
       }
-      function driverPaperFor(name, sizeKey, forceStrip) {
+      // What the operator saved for this printer + paper ('' = nothing saved; 'auto' = Auto match picked on a HiTi).
+      function driverPaperSaved(name, sizeKey, forceStrip) {
         if (!name || !sizeKey) return '';
         const k = driverPaperKey(name, sizeKey, forceStrip);
         if (k && driverPaperMap[k]) return driverPaperMap[k];
@@ -60848,6 +60863,74 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const plain = name + '|' + sizeKey;
         if (k !== plain && forceStrip !== true && driverPaperMap[plain]) return driverPaperMap[plain];
         return '';
+      }
+      // HiTi printers print the way DSLRBooth does: with the Paper Size set in the HiTi's own Printing preferences
+      // ("6x4" = whole 4R, "6x4-Split (6x2 2 prints)" = cut into two 2x6 strips). Nothing saved = 'driver'.
+      // Picking "Auto match" stores 'auto' and brings back the app's own paper choice.
+      function isHitiPrinter(name) { return /hi[\s_-]?ti/i.test(String(name || '')); }
+      function driverPaperFor(name, sizeKey, forceStrip) {
+        const v = driverPaperSaved(name, sizeKey, forceStrip);
+        if (v === 'auto') return '';
+        if (v) return v;
+        return (name && sizeKey && isHitiPrinter(name)) ? 'driver' : '';
+      }
+      // The value a "Driver paper size / slot" list shows for this printer + paper.
+      function driverPaperShown(name, sizeKey, forceStrip) {
+        return driverPaperSaved(name, sizeKey, forceStrip) === 'auto' && isHitiPrinter(name) ? 'auto' : driverPaperFor(name, sizeKey, forceStrip);
+      }
+      function driverPaperAutoValue(name) { return isHitiPrinter(name) ? 'auto' : ''; }
+      function driverPaperDriverLabel(name) {
+        return isHitiPrinter(name) ? 'Use the HiTi’s own Paper Size (like DSLRBooth)' : 'Driver default (keep Windows / Mac printer settings)';
+      }
+      // A HiTi following its own Paper Size: a plain-words check of that setting against what this booth prints.
+      // Returns '' while the setting is still being read, or when there is nothing to say.
+      function hitiPaperAdvice(name, paper, stripJob) {
+        if (!isHitiPrinter(name) || !paper || paper.receipt) return '';
+        let c = null;
+        for (const tu of [true, false]) { const x = paperChecks[paperCheckKey(name, paper, tu)]; if (x && x.def) { c = x; break; } }
+        if (!c) { try { checkPaper(name, paper, true); } catch (e) { } return ''; }
+        const def = String(c.def || '');
+        const ent = (c.paperList || []).find(p => p.name === def || p.key === def);
+        const is4x6 = Math.abs(Math.min(paper.w, paper.h) - 101.6) <= 3 && Math.abs(Math.max(paper.w, paper.h) - 152.4) <= 3;
+        const is2x6 = Math.min(paper.w, paper.h) <= 60 && Math.abs(Math.max(paper.w, paper.h) - 152.4) <= 6;
+        const multi = /(?:6\s*[x×]\s*8|5\s*[x×]\s*7).*(?:split|2\s*-?\s*up|splits)|combo|3\s*-?\s*up|3\s+splits/i.test(def);
+        const cut2x6 = !multi && /split|2\s*-?\s*up/i.test(def) && /6\s*[x×]\s*(?:4|2)/i.test(def) && !/1\.6/.test(def);
+        const plain4x6 = !multi && !cut2x6 && !!ent && Math.abs(Math.min(ent.w, ent.h) - 101.6) <= 6 && Math.abs(Math.max(ent.w, ent.h) - 152.4) <= 7;
+        const q = '“' + def + '”';
+        if (multi) return 'Your HiTi is set to ' + q + ', which puts several photos on one sheet. Set its Paper Size to “6x4” (whole 4R) or “6x4-Split (6x2 2 prints)” (two 2×6 strips).';
+        if (is2x6 || (is4x6 && stripJob)) {
+          if (cut2x6) return 'Your HiTi is set to ' + q + ': each 4R sheet is cut into two 2×6 strips. ✓';
+          if (plain4x6) return 'Your HiTi is set to ' + q + ', so strips come out as one uncut 4R sheet. To cut them into two 2×6 strips, set the HiTi’s Paper Size to “6x4-Split (6x2 2 prints)”.';
+        } else if (is4x6) {
+          if (cut2x6) return 'Your HiTi is set to ' + q + ', so every 4R print is cut in half. Good for two-strip layouts. For single 4R photos, set it to “6x4”.';
+          if (plain4x6) return 'Your HiTi is set to ' + q + ': whole 4R prints. ✓';
+        }
+        if (ent && !cut2x6 && !plain4x6) {
+          const same = Math.abs(Math.min(ent.w, ent.h) - Math.min(paper.w, paper.h)) <= 7 && Math.abs(Math.max(ent.w, ent.h) - Math.max(paper.w, paper.h)) <= 7;
+          if (!same) return 'Your HiTi is set to ' + q + ' but this booth prints ' + (paper.name || 'another size') + '. Set the HiTi’s Paper Size to match the paper loaded.';
+        }
+        return '';
+      }
+      // The HiTi notice: shown once on this device, the first time the Printer settings show a HiTi.
+      const HITI_NOTICE_KEY = 'pb_hiti_driver_paper_notice';
+      function maybeShowHitiNotice(name) {
+        try {
+          if (!isHitiPrinter(name) || localStorage.getItem(HITI_NOTICE_KEY)) return;
+          const m = document.getElementById('hitiPaperModal');
+          if (!m || !m.hidden) return;
+          const ps = document.getElementById('printerSelect');
+          if (!ps || !ps.offsetParent) return;                  // only while the Printer settings are on screen, never to a guest
+          const paper = printSize ? paperFor(printSize) : null;
+          const cur = document.getElementById('hitiPaperModalCur');
+          if (cur) {
+            let c = null;
+            if (paper) for (const tu of [true, false]) { const x = paperChecks[paperCheckKey(name, paper, tu)]; if (x && x.def) { c = x; break; } }
+            cur.textContent = c ? ('Your ' + name + ' is set to: “' + c.def + '”') : '';
+            cur.hidden = !c;
+          }
+          localStorage.setItem(HITI_NOTICE_KEY, String(Date.now()));
+          m.hidden = false;
+        } catch (e) { }
       }
       function saveDriverPaperMap() {
         try { localStorage.setItem(DRIVER_PAPER_KEY, JSON.stringify(driverPaperMap)); } catch (e) { }
@@ -62049,6 +62132,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           p1Badge.textContent = name || 'Not chosen';
           p1Badge.className = 'pr-card-badge' + (p1Ready ? ' ready' : '');
         }
+        try { maybeShowHitiNotice(isHitiPrinter(name) ? name : (printSize && printerMap['strip:' + printSize]) || ''); } catch (e) { }
         // Strip-capable paper (4R and wider): say Printer 1 is for whole-page templates, and show where each kind of template prints.
         let stripCapable = false;
         try { const pp = printSize ? paperFor(printSize) : null; stripCapable = !!(pp && !isReceiptPaper(printSize) && pp.w / pp.h >= 0.5); } catch (e) { }
@@ -62144,6 +62228,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function paperLine(name, paper, sizeName) {
         if (!name || !paper || paper.receipt || isInstaxPrinter(name)) return '';
         const explicit = driverPaperFor(name, printSize);
+        if (explicit === 'driver' && isHitiPrinter(name)) {
+          const adv = hitiPaperAdvice(name, paper, typeof stripTwoUp === 'function' && stripTwoUp(printSize));
+          return '<span class="paper-ok">Paper: the HiTi\u2019s own Paper Size (like DSLRBooth)</span>' + (adv ? ' <span class="panel-hint">' + escHtml(adv) + '</span>' : '');
+        }
         if (explicit === 'driver') return '<span class="paper-ok">Driver slot: Driver default (Windows / Mac settings) \u2713</span>';
         if (explicit) return '<span class="paper-ok">Driver slot: ' + escHtml(explicit) + ' \u2713</span>';
         const allowTwoUp = typeof stripTwoUp !== 'function' || typeof sizedPhoto !== 'function' ? true : (stripTwoUp(printSize) && !sizedPhoto());
@@ -62342,7 +62430,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!p1 || !targetPrinter || p1 === targetPrinter) return;
         saveOptsForPrinter(targetPrinter, optsOfPrinter(p1));
         saveColorForPrinter(targetPrinter, colorOfPrinter(p1));
-        const dp1 = driverPaperFor(p1, printSize);
+        const dp1 = driverPaperSaved(p1, printSize);
         if (dp1 && targetSize) {
           const k2 = driverPaperKey(targetPrinter, targetSize);
           if (k2) { driverPaperMap[k2] = dp1; saveDriverPaperMap(); }
@@ -62595,13 +62683,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           body.appendChild(Object.assign(mkP('sub-label', 'Driver paper size / slot'), { style: 'margin:10px 0 4px;' }));
           const dpSel = document.createElement('select'); dpSel.className = 'printer-input';
           const addDp = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; dpSel.appendChild(o); };
-          addDp('', pChk && pChk.state === 'ok' ? ('Auto match (' + pChk.name + ')') : 'Auto match (by dimensions)');
-          addDp('driver', 'Driver default (keep Windows / Mac printer settings)');
+          const dpShown = driverPaperShown(pName, pSize, forceStrip);
+          addDp(driverPaperAutoValue(pName), pChk && pChk.state === 'ok' ? ('Auto match (' + pChk.name + ')') : 'Auto match (by dimensions)');
+          addDp('driver', driverPaperDriverLabel(pName));
           if (pChk && Array.isArray(pChk.paperList)) {
             pChk.paperList.forEach(ps => addDp(ps.name, ps.name + ' (' + Math.round(ps.w) + '\u00d7' + Math.round(ps.h) + ' mm)'));
           }
-          if (curDp && ![...dpSel.options].some(o => o.value === curDp)) addDp(curDp, curDp + ' (saved)');
-          dpSel.value = curDp;
+          if (dpShown && ![...dpSel.options].some(o => o.value === dpShown)) addDp(dpShown, dpShown + ' (saved)');
+          dpSel.value = dpShown;
           dpSel.addEventListener('change', () => {
             const k = driverPaperKey(pName, pSize, forceStrip);
             if (k) {
@@ -62612,7 +62701,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             refreshAll();
           });
           body.appendChild(dpSel);
-          const dpHelp = curDp === 'driver'
+          const dpHelp = (curDp === 'driver' && isHitiPrinter(pName))
+            ? ('Prints with the Paper Size set in the HiTi\u2019s Printing preferences, like DSLRBooth: \u201c6x4\u201d = whole 4R, \u201c6x4-Split (6x2 2 prints)\u201d = two 2\u00d76 strips. ' + hitiPaperAdvice(pName, paper, forceStrip === true || allowTwoUp || isDoubleStripDesign())).trim()
+            : curDp === 'driver'
             ? 'Keeping this printer\u2019s Windows / Mac driver default paper & cut settings untouched.'
             : curDp
               ? ('Sending driver slot \u201c' + curDp + '\u201d for ' + paper.name + '.')
@@ -63018,19 +63109,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             singleWrap.hidden = distinct;
             if (!distinct) {
               const curDp = driverPaperFor(effectiveStripP, baseKey, true);
+              const curShown = driverPaperShown(effectiveStripP, baseKey, true);
               if (document.activeElement !== singleSel) {
                 singleSel.innerHTML = '';
                 const addP = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; singleSel.appendChild(o); };
-                addP('', pChk2 && pChk2.state === 'ok' ? ('Auto match (' + pChk2.name + ')') : 'Auto match (6x4 Split / 2-UP)');
-                addP('driver', 'Driver default (keep Windows / Mac printer settings)');
+                addP(driverPaperAutoValue(effectiveStripP), pChk2 && pChk2.state === 'ok' ? ('Auto match (' + pChk2.name + ')') : 'Auto match (6x4 Split / 2-UP)');
+                addP('driver', driverPaperDriverLabel(effectiveStripP));
                 if (pChk2 && Array.isArray(pChk2.paperList)) {
                   pChk2.paperList.forEach(ps => addP(ps.name, ps.name + ' (' + Math.round(ps.w) + '\u00d7' + Math.round(ps.h) + ' mm)'));
                 }
-                if (curDp && ![...singleSel.options].some(o => o.value === curDp)) addP(curDp, curDp + ' (saved)');
-                singleSel.value = curDp;
+                if (curShown && ![...singleSel.options].some(o => o.value === curShown)) addP(curShown, curShown + ' (saved)');
+                singleSel.value = curShown;
               }
               if (singleHint) {
-                singleHint.textContent = curDp === 'driver'
+                singleHint.textContent = (curDp === 'driver' && isHitiPrinter(effectiveStripP))
+                  ? ('Strips print with the Paper Size set in the HiTi’s Printing preferences, like DSLRBooth. ' + hitiPaperAdvice(effectiveStripP, paperFor(baseKey), true)).trim()
+                  : curDp === 'driver'
                   ? 'Keeping ' + effectiveStripP + '\u2019s Windows / Mac driver default paper & cut settings untouched for 2\u00d76 strips.'
                   : curDp
                     ? 'Sending exact driver paper slot \u201c' + curDp + '\u201d for 2\u00d76 strips on ' + effectiveStripP + '.'
@@ -63833,19 +63927,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               const pChk = paperChecks[pk];
               if (!pChk) checkPaper(pname, paper, allowTwoUp);
               const curDp = driverPaperFor(pname, printSize);
+              const curShown = driverPaperShown(pname, printSize);
               if (document.activeElement !== dpSel) {
                 dpSel.innerHTML = '';
                 const addP = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; dpSel.appendChild(o); };
-                addP('', pChk && pChk.state === 'ok' ? 'Auto match (' + pChk.name + ')' : 'Auto match (by dimensions)');
-                addP('driver', 'Driver default (keep Windows / Mac printer settings)');
+                addP(driverPaperAutoValue(pname), pChk && pChk.state === 'ok' ? 'Auto match (' + pChk.name + ')' : 'Auto match (by dimensions)');
+                addP('driver', driverPaperDriverLabel(pname));
                 if (pChk && Array.isArray(pChk.paperList)) {
                   pChk.paperList.forEach(ps => addP(ps.name, ps.name + ' (' + Math.round(ps.w) + '×' + Math.round(ps.h) + ' mm)'));
                 }
-                if (curDp && ![...dpSel.options].some(o => o.value === curDp)) addP(curDp, curDp + ' (saved)');
-                dpSel.value = curDp;
+                if (curShown && ![...dpSel.options].some(o => o.value === curShown)) addP(curShown, curShown + ' (saved)');
+                dpSel.value = curShown;
               }
               if (dpHint) {
-                dpHint.textContent = curDp === 'driver'
+                dpHint.textContent = (curDp === 'driver' && isHitiPrinter(pname))
+                  ? ('Prints with the Paper Size set in the HiTi’s Printing preferences, like DSLRBooth: “6x4” = whole 4R, “6x4-Split (6x2 2 prints)” = two 2×6 strips. ' + hitiPaperAdvice(pname, paper, allowTwoUp || isDoubleStripDesign())).trim()
+                  : curDp === 'driver'
                   ? 'Keeping this printer\u2019s Windows / Mac driver default paper & cut settings untouched for ' + paper.name + '.'
                   : curDp
                     ? 'Sending exact driver paper slot “' + curDp + '” for ' + paper.name + '.'
@@ -101977,6 +102074,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         showToast('Booth locked. Tap the small lock in the top-right corner and enter the PIN to unlock.', 5000);
       }
       // The dock button only asks first, so a stray tap during a session doesn't lock the booth.
+      (function () {
+        var hm = document.getElementById('hitiPaperModal'), ok = document.getElementById('hitiPaperModalOk');
+        if (!hm || !ok) return;
+        ok.addEventListener('click', function (e) { e.stopPropagation(); hm.hidden = true; });
+        hm.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === hm) hm.hidden = true; });
+      })();
       var lockConfirmModal = document.getElementById('lockConfirmModal');
       function lockConfirmHide() { lockConfirmModal.hidden = true; }
       document.getElementById('lockFab').addEventListener('click', function () { if (savedPin()) lockConfirmModal.hidden = false; });

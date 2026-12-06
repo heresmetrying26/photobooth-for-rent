@@ -34454,6 +34454,7 @@
           <div class="ps-group">
             <p class="sub-label" style="margin:0 0 6px;">Paper size</p>
             <div class="print-size-row" id="printSizeRow"></div>
+            <p class="panel-hint hidden" id="printSizeWhy" role="status" style="margin:6px 0 0;color:var(--red-deep,#b3261e);"></p>
 
             <details class="pb-more" id="morePaperSizesDetails" style="margin:8px 0;">
               <summary>More paper sizes &amp; routing <small>Custom size, XL strips, keychains, print station</small></summary>
@@ -62978,6 +62979,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (why) { b.classList.add('is-off'); b.setAttribute('aria-disabled', 'true'); b.title = why; b.dataset.why = why; }
           printSizeRow.appendChild(b);
         });
+        showPrintSizeWhy();
         const ready = state === 'result' && shotCanvases.every(Boolean);
         try { refreshPhotoFitUI(); } catch (e) { }
         try { refreshStep4Printer(); } catch (e) { }
@@ -63022,6 +63024,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const p = paperFor(printSize);
         return ' In the print screen, choose ' + p.name + ' paper' + (printSize === '4x6' ? ' (may be called 4×6, Index card 4×6 or 10×15 cm)' : printSize === 'selphy' ? ' (Postcard / 100×148 mm)' : '') + ', 1 copy, portrait.';
       }
+      // The reason for the greyed size tapped last, shown under the paper buttons (a toast would sit on top of them). It survives the
+      // row being drawn again (refreshPrintUI) and goes away once that size fits or a paper is picked.
+      var printSizeWhyKey = '';   // var: refreshPrintUI may draw the row before this line runs
+      function showPrintSizeWhy() {
+        const sw = document.getElementById('printSizeWhy');
+        if (!sw) return;
+        let why = '';
+        try { why = printSizeWhyKey ? sizeBlockedReason(printSizeWhyKey) : ''; } catch (e) { why = ''; }
+        if (!why) printSizeWhyKey = '';
+        sw.textContent = why;
+        sw.classList.toggle('hidden', !why);
+      }
       printSizeRow.addEventListener('click', (e) => {
         const rm = e.target.closest('.cs-x');
         if (rm) {
@@ -63032,7 +63046,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         const b = e.target.closest('.print-size-btn');
         if (!b || b.disabled) return;
-        if (b.classList.contains('is-off')) { showToast(b.dataset.why || 'This paper size does not fit the chosen layout.', 5500); return; }
+        if (b.classList.contains('is-off')) {
+          printSizeWhyKey = b.dataset.size;
+          if (document.getElementById('printSizeWhy')) showPrintSizeWhy();
+          else showToast(b.dataset.why || 'This paper size does not fit the chosen layout.', 5500);
+          return;
+        }
+        printSizeWhyKey = '';
         printSize = b.dataset.size;
         try { localStorage.setItem('pb_print_paper', printSize); } catch (e) { }
         refreshPrintUI();

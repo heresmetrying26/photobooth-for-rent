@@ -1259,6 +1259,51 @@ for ($ptTry = 0; $ptTry -lt 2; $ptTry++) {
   }
 }
 }
+# Canon's "Preview before printing" (ns0000:JobPreview) opens a window on the laptop and holds every print until
+# someone clicks Print in it: at an event the queue just stops. Switch it off for the booth's own prints only (the
+# printer's saved setting is left alone). Only drivers that list the option are touched.
+if (-not $DyeSub) {
+  try {
+    Add-Type -AssemblyName System.Printing
+    Add-Type -AssemblyName ReachFramework
+    $jq = (New-Object System.Printing.LocalPrintServer).GetPrintQueue($Printer)
+    $jcx = [xml]([IO.StreamReader]::new($jq.GetPrintCapabilitiesAsXml()).ReadToEnd())
+    $joff = $jcx.SelectNodes("//*[local-name()='Feature' and @name='ns0000:JobPreview']/*[local-name()='Option']") | Where-Object { $_.GetAttribute('name') -eq 'ns0000:OFF' } | Select-Object -First 1
+    if ($joff) {
+      if (-not ('PB4U.K32' -as [type])) {
+        Add-Type -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern IntPtr GlobalLock(IntPtr h);
+[DllImport("kernel32.dll")] public static extern bool GlobalUnlock(IntPtr h);
+[DllImport("kernel32.dll")] public static extern UIntPtr GlobalSize(IntPtr h);
+[DllImport("kernel32.dll")] public static extern IntPtr GlobalFree(IntPtr h);
+'@ -Name K32 -Namespace PB4U
+      }
+      $jconv = New-Object System.Printing.Interop.PrintTicketConverter($Printer, $jq.ClientPrintSchemaVersion)
+      $jh0 = $doc.PrinterSettings.GetHdevmode($doc.DefaultPageSettings)
+      $jp = [PB4U.K32]::GlobalLock($jh0); $jn = ([PB4U.K32]::GlobalSize($jh0)).ToUInt32()
+      $jb = New-Object byte[] $jn
+      [Runtime.InteropServices.Marshal]::Copy($jp, $jb, 0, $jn)
+      [void][PB4U.K32]::GlobalUnlock($jh0); [void][PB4U.K32]::GlobalFree($jh0)
+      $jt0 = $jconv.ConvertDevModeToPrintTicket($jb)
+      $jx = [xml]([IO.StreamReader]::new($jt0.GetXmlStream()).ReadToEnd())
+      $jf = $jx.SelectSingleNode("//*[local-name()='Feature' and @name='ns0000:JobPreview']/*[local-name()='Option']")
+      if ($jf -and $jf.GetAttribute('name') -ne 'ns0000:OFF') {
+        $jf.SetAttribute('name', 'ns0000:OFF')
+        $jvt = $jq.MergeAndValidatePrintTicket($jt0, (New-Object System.Printing.PrintTicket((New-Object IO.MemoryStream (,[Text.Encoding]::UTF8.GetBytes($jx.OuterXml)))))).ValidatedPrintTicket
+        $jvx = [xml]([IO.StreamReader]::new($jvt.GetXmlStream()).ReadToEnd())
+        $jvo = $jvx.SelectSingleNode("//*[local-name()='Feature' and @name='ns0000:JobPreview']/*[local-name()='Option']")
+        if ($jvo -and $jvo.GetAttribute('name') -eq 'ns0000:OFF') {
+          $jdm = $jconv.ConvertPrintTicketToDevMode($jvt, [System.Printing.Interop.BaseDevModeType]::UserDefault)
+          $jhd = [Runtime.InteropServices.Marshal]::AllocHGlobal($jdm.Length)
+          [Runtime.InteropServices.Marshal]::Copy($jdm, 0, $jhd, $jdm.Length)
+          $doc.PrinterSettings.SetHdevmode($jhd); $doc.DefaultPageSettings.SetHdevmode($jhd)
+          [Runtime.InteropServices.Marshal]::FreeHGlobal($jhd)
+          [Console]::Out.WriteLine('info|print preview window off')
+        }
+      }
+    }
+  } catch { [Console]::Out.WriteLine('info|print preview setting not changed: ' + $_.Exception.Message) }
+}
 if ($PaperName) {
   $p = $doc.PrinterSettings.PaperSizes | Where-Object { $_.PaperName -eq $PaperName } | Select-Object -First 1
   if (-not $p) { $p = $doc.PrinterSettings.PaperSizes | Where-Object { $_.PaperName.Trim() -eq $PaperName.Trim() } | Select-Object -First 1 }

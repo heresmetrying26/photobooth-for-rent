@@ -1130,3 +1130,7 @@ Follow-up to the entry below: the owner sent a reference slideshow mp4 and asked
 - **Desktop 1.0.51:** Switched Screen/Addition overlay blends to planar RGB compositing and decoded VP9 alpha transparency via `libvpx-vp9`.
 - **Desktop 1.0.50:** Created offline `BoothDummy` loopback interface on macOS routing guest traffic over `bridge100` for Internet Sharing without WAN internet.
 - **Desktop 1.0.49 & 1.0.48:** Bundled 40 procedural VP9 WebM / H.264 MP4 overlay loops and FFmpeg compositing.
+
+## 2026-12-07 Canon print preview window always off (Windows)
+- `WIN_PRINT_PS` in `desktop/lib/helper.mjs`: when a driver lists `ns0000:JobPreview` (Canon IJ, e.g. "Canon G500 series" for the G570), the booth's own job is sent with it OFF, so a "Preview before printing" tick in the driver can no longer hold every print waiting for a click. The printer's saved setting is not changed. Dye-sub drivers are skipped.
+- Checked against the installed Canon G500 driver: devmode forced ON then converted, came out OFF. No real print. Print Helper (`tools/print-helper/print-helper.js`) not updated.

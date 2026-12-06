@@ -147,6 +147,36 @@ async function run() {
     assert.equal(wholeAgain.key, '6x4');
   });
 
+  await check('HiTi P525L full Windows list: 6x8/5x7 Split & 2-UP and Combo 3up are multi-print slots, never strips, never auto-picked', async () => {
+    for (const n of ['6x8-Split', '5x7-2UP', '6x8-2UP/6x4', '6x8 for 6x4 2 Splits', '6x8 for 6x4 3 Splits', '6x4 Combo print (3up)', 'w432h576-div2', 'w360h504-div2']) {
+      assert.equal(isSplitPaperName(n), false, 'not a 2x6 strip slot: ' + n);
+      assert.equal(isDoubleSheetPaperName(n), true, 'multi-print slot: ' + n);
+    }
+    for (const n of ['6x4-Split (6x2 2 prints)', 'w288h432-div2']) {
+      assert.equal(isSplitPaperName(n), true, 'strip slot: ' + n);
+      assert.equal(isDoubleSheetPaperName(n), false, n);
+    }
+    for (const n of ['6x4 / 152x100mm', '5x7 / 127x178mm', '6x8 / 152x203mm', '6x6 / 152x152mm', '15x20 (6x8")', '13x18 (5x7")']) {
+      assert.equal(isSplitPaperName(n), false, n);
+      assert.equal(isDoubleSheetPaperName(n), false, n);
+    }
+    // Worst case: the multi-print slots report a 4x6 page and come first in the list.
+    const sizes = [
+      { key: '6x8-2UP/6x4', name: '6x8-2UP/6x4', w: 101.6, h: 152.4, borderless: true },
+      { key: '6x4 Combo print (3up)', name: '6x4 Combo print (3up)', w: 101.6, h: 152.4, borderless: true },
+      { key: '6x8-Split', name: '6x8-Split', w: 101.6, h: 152.4, borderless: true },
+      { key: '6x4', name: '6x4 / 152x100mm', w: 101.6, h: 152.4, borderless: true },
+      { key: '6x4-Split (6x2 2 prints)', name: '6x4-Split (6x2 2 prints)', w: 101.6, h: 152.4, borderless: true },
+      { key: '6x8', name: '6x8 / 152x203mm', w: 152.4, h: 203.2, borderless: true }
+    ];
+    for (const def of ['6x4', '6x8-2UP/6x4', '6x4 Combo print (3up)']) {
+      PAPER_CACHE.set('HiTi P525L full', { at: Date.now(), def, sizes });
+      assert.equal((await pickPaper('HiTi P525L full', 101.6, 152.4, false)).key, '6x4', 'whole 4x6, default ' + def);
+      assert.equal((await pickPaper('HiTi P525L full', 101.6, 152.4, true)).key, '6x4-Split (6x2 2 prints)', 'cut 4x6, default ' + def);
+      assert.equal((await pickPaper('HiTi P525L full', 50.8, 152.4, true)).key, '6x4-Split (6x2 2 prints)', '2x6 strip, default ' + def);
+    }
+  });
+
   await check('Windows print scripts send a 4x6 sheet as two 2x6 pages on a one-strip-a-page split paper', () => {
     for (const rel of ['desktop/lib/helper.mjs', 'desktop/lib/winprint-worker.mjs', 'tools/print-helper/print-helper.js']) {
       const src = readFileSync(join(root, rel), 'utf8');

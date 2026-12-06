@@ -1246,7 +1246,7 @@ let jobEdits = {};
 let pvState = { job: null, page: 0 };
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function say(msg,isErr){const el=document.getElementById('dashMsg');el.textContent=msg;el.className='msg'+(isErr?' err':'');el.style.display=msg?'block':'none';}
-function isSplitLabel(s){const lc=String(s||'').toLowerCase();if(/\btype\s*2\b/.test(lc))return false;return lc.indexOf('split')>=0||lc.indexOf('2-up')>=0||lc.indexOf('2up')>=0||lc.indexOf('2x6')>=0||lc.indexOf('5x15')>=0||lc.indexOf('div2')>=0;}
+function isSplitLabel(s){const lc=String(s||'').toLowerCase();if(/\\btype\\s*2\\b/.test(lc))return false;if(/(?:^|[^0-9.])(?:6\\s*[x×]\\s*8|8\\s*[x×]\\s*6|5\\s*[x×]\\s*7|7\\s*[x×]\\s*5)(?=$|[^0-9])|w432h576|w360h504/.test(lc))return false;return lc.indexOf('split')>=0||lc.indexOf('2-up')>=0||lc.indexOf('2up')>=0||lc.indexOf('2x6')>=0||lc.indexOf('5x15')>=0||lc.indexOf('div2')>=0;}
 function isTicked(p){return state.selectedPrinters===null||state.selectedPrinters.indexOf(p)>=0;}
 function effectiveSelected(){return state.selectedPrinters===null?state.printers.slice():state.selectedPrinters.slice();}
 function availableTargetPrinters(){

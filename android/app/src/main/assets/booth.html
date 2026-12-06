@@ -78109,6 +78109,8 @@ function renderTabletBridgeSetup(info) {
         }
         function isSplitLabel(s) {
           var lc = String(s || '').toLowerCase();
+          // A split / 2-UP on a 6x8 or 5x7 sheet is two photos, not two 2x6 strips (HiTi "6x8-2UP/6x4", "5x7-2UP").
+          if (/(?:^|[^0-9.])(?:6\s*[x×]\s*8|8\s*[x×]\s*6|5\s*[x×]\s*7|7\s*[x×]\s*5)(?=$|[^0-9])|w432h576|w360h504/.test(lc)) return false;
           return /split|2[\s_-]?up|div2|2\s*[x\u00d7]\s*6/.test(lc);
         }
         function sizeSig(s) {

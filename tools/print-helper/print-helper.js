@@ -294,14 +294,21 @@ const DYE_SUB = /selphy|(?<![a-z])(?:cp[\s_-]?[dk]?\d{2,4}|cp[\s_-]?m1[ae]?|(?:d
 const IS_SELPHY = /selphy|\bcp[\s_-]?(?:820|910|1000|1200|1300|1500)\b|canon.*\bcp\s?\d{3,4}\b/i;
 const SPLIT_TYPE2_PAPER_NAME = /\btype\s*2\b/i;
 const isSplitType2Paper = (s) => !!(s && SPLIT_TYPE2_PAPER_NAME.test((s.key || '') + ' ' + (s.name || '')));
+// A split / 2-UP slot on a BIGGER sheet is two photos on one sheet, never two 2x6 strips: HiTi "6x8-Split", "6x8-2UP/6x4",
+// "5x7-2UP", "6x8 for 6x4 2 Splits" (Gutenprint P52x: w432h576-div2 "4x6*2" = one 6x8 cut into two 4x6, w360h504-div2 "3.5x5*2").
+const BIG_SHEET_SIZE = /(?:^|[^0-9.])(?:6\s*[x×]\s*8|8\s*[x×]\s*6|5\s*[x×]\s*7|7\s*[x×]\s*5|15\s*[x×]\s*20|20\s*[x×]\s*15|13\s*[x×]\s*18|18\s*[x×]\s*13)(?=$|[^0-9])|w432h576|w576h432|w360h504|w504h360/i;
+const BIG_SHEET_CUT = /split|2[\s_-]?up|div[23]/i;
+// HiTi "6x4 Combo print (3up)" (three prints cut from one 4x6) is never picked on its own either.
+const MULTI_PRINT_NAME = /combo|(?:^|[^a-z0-9])3[\s_-]?(?:up|splits?)(?=$|[^a-z0-9])/i;
+const isBigSheetSplitName = (s) => (BIG_SHEET_SIZE.test(String(s || '')) && BIG_SHEET_CUT.test(String(s || ''))) || MULTI_PRINT_NAME.test(String(s || ''));
 const SPLIT_PAPER_NAME = /(?:(?:^|[^a-z0-9])(?:split|2[\s_-]?up|div2|2[\s_-]?in(?:ch)?[\s_-]?cut|2[\s_-]?cut|2[\s_-]?strips?)(?=$|[^a-z0-9])|(?:^|[^0-9])(?:2\s*[x×]\s*6|6\s*[x×]\s*2|5\s*[x×]\s*15|15\s*[x×]\s*5)(?=$|[^0-9])|cut[\s_-]?2\s*[x×]\s*6)/i;
 const isSplitPaperName = (s) => {
   const str = String(s || '');
-  return SPLIT_PAPER_NAME.test(str) && !SPLIT_TYPE2_PAPER_NAME.test(str);
+  return SPLIT_PAPER_NAME.test(str) && !SPLIT_TYPE2_PAPER_NAME.test(str) && !isBigSheetSplitName(str);
 };
 const isSplitPaper = (s) => !!(s && isSplitPaperName((s.key || '') + ' ' + (s.name || '')));
 const DOUBLE_SHEET_PAPER_NAME = /(?:^|[^0-9])(?:4\s*[x×]\s*6|6\s*[x×]\s*4|10\s*[x×]\s*15|15\s*[x×]\s*10|3\.5\s*[x×]\s*5|5\s*[x×]\s*3\.5)["”']?\)?\s*[*×x]\s*2(?=$|[^0-9])/i;
-const isDoubleSheetPaper = (s) => !!(s && DOUBLE_SHEET_PAPER_NAME.test((s.key || '') + ' ' + (s.name || '')) && !isSplitPaper(s));
+const isDoubleSheetPaper = (s) => !!(s && (DOUBLE_SHEET_PAPER_NAME.test((s.key || '') + ' ' + (s.name || '')) || isBigSheetSplitName((s.key || '') + ' ' + (s.name || ''))) && !isSplitPaper(s));
 const BORDERED_PAPER_NAME = /\b(?:white[\s_-]?border|with[\s_-]?border|bordered)\b/i;
 const isBorderedPaper = (s) => !!(s && BORDERED_PAPER_NAME.test((s.key || '') + ' ' + (s.name || '')));
 const DEDICATED_CUT_QUEUE = /(?:^|[^a-z0-9])(?:2\s*[x×]\s*6|6\s*[x×]\s*2|5\s*[x×]\s*15|15\s*[x×]\s*5|split|2[\s_-]?up|2[\s_-]?in(?:ch)?[\s_-]?cut|2[\s_-]?cut|cut|strips?)(?=$|[^a-z0-9])/i;

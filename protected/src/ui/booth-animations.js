@@ -2235,7 +2235,8 @@ function setWelcomeAnimStyleUI(val) {
     });
   }
   var hint = document.getElementById('welcomeAnimHint');
-  if (hint) {
+  var sumEl = document.getElementById('welcomeAnimSummary');
+  if (hint || sumEl) {
     var names = {
       'bokeh': 'Golden Bokeh', 'confetti': 'Balloons & Confetti', 'aurora': 'Liquid Aurora',
       'coquette': 'Coquette Bows', 'y2k': 'Y2K Chrome Holo', 'film': '35mm Film Leaks',
@@ -2245,25 +2246,32 @@ function setWelcomeAnimStyleUI(val) {
       'halloween': 'Halloween Spooky Glow', 'graduation': 'Graduation Caps & Gold', 'none': 'Off'
     };
     var resolved = pbResolveWelcomeAnim();
-    var labels = {
-      'auto': 'Auto (currently: ' + (names[resolved] || resolved) + ') — matches your active theme or Receipt Photobooth mode automatically.',
-      'bokeh': 'Warm drifting gold & theme bokeh light orbs — ideal for weddings, galas, and year-end parties.',
-      'confetti': 'Floating glossy party balloons and tumbling metallic confetti ribbons.',
-      'aurora': 'Slow-breathing iridescent aurora waves with twinkling 4-point diamond stars.',
-      'coquette': 'Delicate drifting satin bows, soft hearts, and shimmering pearls.',
-      'y2k': 'Diagonal holographic rainbow foil sweep with popping chrome starbursts.',
-      'film': 'Warm 35mm analog light-leak washes with drifting vintage film dust motes.',
-      'spotlight': 'Sweeping luxury red-carpet spotlights with champagne stardust and soft flash glints.',
-      'receipt-live': 'Floating mini receipt strips and a pulsing green THERMAL READY status badge.',
-      'christmas': 'Twinkling Christmas fairy lights across the top with softly drifting snowflakes.',
-      'newyear': 'Festive champagne bubbles and golden midnight fireworks bursts.',
-      'wedding': 'Romantic drifting rose-ivory petals and warm champagne gold shimmer.',
-      'valentine': 'Floating ruby and blush hearts with twinkling romantic sparkles.',
-      'halloween': 'Gliding spooky bat silhouettes with rising pumpkin-amber and violet embers.',
-      'graduation': 'Floating graduation mortarboard caps with celebratory gold confetti and stars.',
-      'none': 'Static welcome screen with no ambient motion.'
-    };
-    hint.textContent = labels[welcomeAnimStyle] || labels.auto;
+    if (sumEl) {
+      sumEl.textContent = welcomeAnimStyle === 'auto'
+        ? ('✨ Auto (' + (names[resolved] || resolved) + ')')
+        : (welcomeAnimStyle === 'none' ? 'Off (Static)' : (names[welcomeAnimStyle] || welcomeAnimStyle));
+    }
+    if (hint) {
+      var labels = {
+        'auto': 'Auto (currently: ' + (names[resolved] || resolved) + ') — matches your active theme or Receipt Photobooth mode automatically.',
+        'bokeh': 'Warm drifting gold & theme bokeh light orbs — ideal for weddings, galas, and year-end parties.',
+        'confetti': 'Floating glossy party balloons and tumbling metallic confetti ribbons.',
+        'aurora': 'Slow-breathing iridescent aurora waves with twinkling 4-point diamond stars.',
+        'coquette': 'Delicate drifting satin bows, soft hearts, and shimmering pearls.',
+        'y2k': 'Diagonal holographic rainbow foil sweep with popping chrome starbursts.',
+        'film': 'Warm 35mm analog light-leak washes with drifting vintage film dust motes.',
+        'spotlight': 'Sweeping luxury red-carpet spotlights with champagne stardust and soft flash glints.',
+        'receipt-live': 'Floating mini receipt strips and a pulsing green THERMAL READY status badge.',
+        'christmas': 'Twinkling Christmas fairy lights across the top with softly drifting snowflakes.',
+        'newyear': 'Festive champagne bubbles and golden midnight fireworks bursts.',
+        'wedding': 'Romantic drifting rose-ivory petals and warm champagne gold shimmer.',
+        'valentine': 'Floating ruby and blush hearts with twinkling romantic sparkles.',
+        'halloween': 'Gliding spooky bat silhouettes with rising pumpkin-amber and violet embers.',
+        'graduation': 'Floating graduation mortarboard caps with celebratory gold confetti and stars.',
+        'none': 'Static welcome screen with no ambient motion.'
+      };
+      hint.textContent = labels[welcomeAnimStyle] || labels.auto;
+    }
   }
   setReadyIntroThemeUI(readyIntroTheme);
   syncBoothAttractAnimations();

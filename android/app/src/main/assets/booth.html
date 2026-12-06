@@ -31893,6 +31893,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   <button type="button" class="action-btn" id="deskGfxToggleBtn" style="width:auto; margin:0;"></button>
                 </div>
               </div>
+              <div id="deskHealthBox" style="display:none; margin:10px 0 6px;">
+                <p class="sub-label" style="margin:0 0 4px;">Laptop check</p>
+                <p class="panel-hint" id="deskHealthSum" style="margin:0 0 4px;"></p>
+                <div id="deskHealthList"></div>
+              </div>
             </details>
           </div>
           <!-- Laptop and tablet apps: check for a new version by hand (also after "Later" or "Close") -->
@@ -66212,6 +66217,7 @@ async function encodeMp4(framesObj, opts) {
           borderless: !!o.borderless,
           thermalQuality: ['best', 'normal', 'draft'].includes(o.thermalQuality) ? o.thermalQuality : 'best',
           printerQuality: ['best', 'normal', 'draft'].includes(o.printerQuality) ? o.printerQuality : 'best',
+          pqSet: !!o.pqSet,          // the operator picked the quality (see defaultHelperQuality)
           mediaType: typeof o.mediaType === 'string' ? o.mediaType : '',
           singleStrip: !!o.singleStrip,
           cutLine: cleanCutLine(o.cutLine),
@@ -66326,8 +66332,23 @@ async function encodeMp4(framesObj, opts) {
         if (shareList.length < 2) return printChunks(all, paper, pname, opt);
         const buckets = shareList.map(() => []);
         const idxs = shareList.map(() => []);
+        // Each sheet goes to the printer with the fewest prints waiting (laptop app's count, see lapQueueRefresh): a slow or stuck
+        // printer stops getting every other print. Even queues, or no count from this helper: the usual turn order (1 -> 2 -> 3...).
+        let loads = null;
+        try {
+          await lapQueueRefresh(shareList, 1500);
+          const l = shareList.map(n => lapQueueWaiting(n, 20000));
+          if (l.every(v => v >= 0)) loads = l;
+        } catch (e) { loads = null; }
         all.forEach((c, i) => {
-          const slot = (i + poolTurn) % shareList.length;
+          let slot = (i + poolTurn) % shareList.length;
+          if (loads) {
+            for (let k = 1; k < shareList.length; k++) {
+              const cand = (i + poolTurn + k) % shareList.length;
+              if (loads[cand] < loads[slot]) slot = cand;
+            }
+            loads[slot]++;
+          }
           buckets[slot].push(c);
           idxs[slot].push(i);
         });
@@ -66457,13 +66478,13 @@ async function encodeMp4(framesObj, opts) {
           }));
         } else if (!isIx) {
           body.appendChild(Object.assign(mkP('sub-label', 'Print quality'), { style: 'margin:0 0 6px;' }));
-          body.appendChild(mkChipRow([['best', 'Best'], ['normal', 'Normal'], ['draft', 'Draft']], opts.printerQuality || 'best', (v) => {
-            saveOptsForPrinter(pName, { printerQuality: v }); refreshAll();
+          body.appendChild(mkChipRow([['best', 'Best'], ['normal', 'Normal'], ['draft', 'Draft']], shownHelperQuality(opts.printerQuality, opts.pqSet, pName), (v) => {
+            saveOptsForPrinter(pName, { printerQuality: v, pqSet: true }); refreshAll();
           }));
           const matteV = matteHighMedia(caps);
           if (matteV) {
             const mrow = mkChipRow([['mh', ((caps.mediaLabels && caps.mediaLabels[matteV]) || 'Matte') + ' · Best quality']], (opts.mediaType === matteV && (opts.printerQuality || 'best') === 'best') ? 'mh' : '', () => {
-              saveOptsForPrinter(pName, { mediaType: matteV, printerQuality: 'best' }); refreshAll();
+              saveOptsForPrinter(pName, { mediaType: matteV, printerQuality: 'best', pqSet: true }); refreshAll();
             });
             mrow.style.marginTop = '8px';
             body.appendChild(mrow);
@@ -67032,11 +67053,25 @@ async function encodeMp4(framesObj, opts) {
         refreshExtraPrintersUI();
       });
       // The quality chosen for this printer (the one in use now, or the one saved in its profile).
+      // A Canon inkjet (PIXMA, G-series ink tank, MAXIFY; not a SELPHY dye-sub) at the driver's High quality prints the same dots in more
+      // passes: each 4x6 takes much longer on the printer (Canon G570 client, 2026-12-06: ~20 prints behind at an event, while Windows
+      // Photos at Standard kept up). Canon's own default for photo paper is Standard, so that is the default here until the operator picks.
+      function canonInkjetName(name) {
+        const s = String(name || '');
+        return /canon|pixma|maxify/i.test(s) && !/selphy|\bcp[\s_-]?\d{3,4}\b/i.test(s);
+      }
+      function defaultHelperQuality(name) { return canonInkjetName(name) ? 'normal' : 'best'; }
+      // The quality the printer gets: the operator's pick, or (never picked: saved setups still say 'best') this printer's default.
+      function shownHelperQuality(v, picked, name) {
+        const q = ['best', 'normal', 'draft'].includes(v) ? v : 'best';
+        return (!picked && q === 'best') ? defaultHelperQuality(name) : q;
+      }
       function helperQualityFor(name) {
         try {
-          const ok = (v) => ['best', 'normal', 'draft'].includes(v) ? v : 'best';
-          if (name === liveKey()) return ok(printPrefs.printerQuality);
-          return ok((printOptsMap[name] || {}).printerQuality);
+          const ok = (v) => ['best', 'normal', 'draft'].includes(v) ? v : defaultHelperQuality(name);
+          if (name === liveKey()) return ok(shownHelperQuality(printPrefs.printerQuality, printPrefs.pqSet, name));
+          const o = printOptsMap[name] || {};
+          return ok(shownHelperQuality(o.printerQuality, o.pqSet, name));
         } catch (e) { return 'best'; }
       }
       // The media type chosen for this printer (empty = driver default).
@@ -67160,6 +67195,7 @@ async function encodeMp4(framesObj, opts) {
           const r = await reqPromise;
           const j = await r.json().catch(() => ({}));
           if (r.ok && j.ok) {
+            try { if (name && !(j && j.printCompleted === true)) lapQueueNote(name); } catch (e) { }   // printer chip: one more waiting
             if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'printViaHelper ok (' + Math.round(performance.now() - _dgHpT0) + 'ms, queued=' + !!(j && j.queued) + ')', { state: 'end', ms: Math.round(performance.now() - _dgHpT0), queued: !!(j && j.queued) }, true);
             if (lanStationActive()) _pbLastPrintSentAt = Date.now();
             lastHelperPrintQueued = !!(j && j.queued);
@@ -67658,13 +67694,16 @@ async function encodeMp4(framesObj, opts) {
           const pqBox = document.getElementById('printerQualityBox');
           if (pqBox) {
             pqBox.classList.toggle('hidden', !usesHelper);
-            const pq = printPrefs.printerQuality || 'best';
+            const pq = shownHelperQuality(printPrefs.printerQuality, printPrefs.pqSet, pname);
             [...document.querySelectorAll('#printerQualityRow [data-pq]')].forEach(b => b.classList.toggle('active', b.dataset.pq === pq));
-            document.getElementById('printerQualityHint').textContent = {
-              best: 'The driver’s best quality (slowest, most ink). This is how the app has always printed.',
-              normal: 'The driver’s normal quality: faster and uses less ink.',
-              draft: 'The driver’s draft quality: quickest and lightest. Good for tests.'
-            }[pq] + ' Used only if the printer’s driver offers it.';
+            const canonStd = !printPrefs.pqSet && pq === 'normal' && canonInkjetName(pname);
+            document.getElementById('printerQualityHint').textContent = (canonStd
+              ? 'Canon printers print at Standard unless you pick Best: on photo paper it looks almost the same and each print comes out much sooner, so the printer keeps up at a busy event.'
+              : {
+                best: 'The driver’s best quality (slowest, most ink). This is how the app has always printed.',
+                normal: 'The driver’s normal quality: faster and uses less ink.',
+                draft: 'The driver’s draft quality: quickest and lightest. Good for tests.'
+              }[pq]) + ' Used only if the printer’s driver offers it.';
             const mediaSel = document.getElementById('printerMediaSelect'), mediaHint = document.getElementById('printerMediaHint');
             if (usesHelper && mediaSel) {
               const caps = capsChecks[pname];
@@ -67965,6 +68004,7 @@ async function encodeMp4(framesObj, opts) {
         const b = e.target.closest('[data-pq]');
         if (!b) return;
         printPrefs.printerQuality = b.dataset.pq;
+        printPrefs.pqSet = true;
         printPrefsChanged();
       });
       const printerMatteBtn = document.getElementById('printerMatteHighBtn');
@@ -67972,6 +68012,7 @@ async function encodeMp4(framesObj, opts) {
         if (!printerMatteBtn.dataset.media) return;
         printPrefs.mediaType = printerMatteBtn.dataset.media;
         printPrefs.printerQuality = 'best';
+        printPrefs.pqSet = true;
         printPrefsChanged();
       });
       const printerMediaSel = document.getElementById('printerMediaSelect');
@@ -68583,7 +68624,7 @@ async function encodeMp4(framesObj, opts) {
       const MAX_COPIES = 10;
       const PRINT_TXT = { txtPrint: 'Print', txtPrinting: 'Printing, please hold…', txtCopies: 'How many copies?', txtLimit: 'That’s all the prints for this session' };
       // Saved with the setup (every device on the code gets them).
-      let printPrefs = { guestBtn: true, auto: false, printFirst: false, copies: 1, guestCopies: false, guestReq: false, preview: true, fit: 'auto', photoSize: '', borderless: false, thermalQuality: 'best', printerQuality: 'best', mediaType: '', singleStrip: false, cutLine: 'faint', posterDpi: 0, edges: { t: 0, b: 0, l: 0, r: 0 }, voucherPrinter: false, splitTier: false, txtPrint: '', txtPrinting: '', txtCopies: '', txtLimit: '' };
+      let printPrefs = { guestBtn: true, auto: false, printFirst: false, copies: 1, guestCopies: false, guestReq: false, preview: true, fit: 'auto', photoSize: '', borderless: false, thermalQuality: 'best', printerQuality: 'best', pqSet: false, mediaType: '', singleStrip: false, cutLine: 'faint', posterDpi: 0, edges: { t: 0, b: 0, l: 0, r: 0 }, voucherPrinter: false, splitTier: false, txtPrint: '', txtPrinting: '', txtCopies: '', txtLimit: '' };
       // Edges (per printer), in mm: + moves the picture in from that edge (for a printer that cuts it off), − moves it out (for a white line).
       const EDGE_MAX = 10, EDGE_MIN = -5;
       function cleanEdges(e) {
@@ -68602,6 +68643,7 @@ async function encodeMp4(framesObj, opts) {
           photoSize: typeof p.photoSize === 'string' && /^[0-9A-Za-z.]{1,12}$/.test(p.photoSize) ? p.photoSize : '', borderless: !!p.borderless,
           thermalQuality: ['best', 'normal', 'draft'].includes(p.thermalQuality) ? p.thermalQuality : 'best',
           printerQuality: ['best', 'normal', 'draft'].includes(p.printerQuality) ? p.printerQuality : 'best',
+          pqSet: !!p.pqSet,
           mediaType: typeof p.mediaType === 'string' ? p.mediaType.replace(/[<>]/g, '').slice(0, 80) : '',
           singleStrip: !!p.singleStrip,
           cutLine: cleanCutLine(p.cutLine),
@@ -71098,6 +71140,53 @@ async function encodeMp4(framesObj, opts) {
         try { pwUsbCheck(); } catch (e) { }
       });
 
+      // -- laptop app / Print Helper printers: how many prints are still waiting (GET /printer/queue) --
+      // A printer that is slower than the guests (Canon G570 client, 2026-12-06: 20 prints behind before anyone noticed) now shows on
+      // the printer chip as "Printing 3…", with the printer's own error (out of paper, offline…) when it reports one. Asked only for
+      // printers this booth sent a print to in the last 15 minutes, every 4 s while the page is visible.
+      var lapQ = {}, lapSent = {}, lapQBusy = false, lapQMissing = false;
+      function lapQueueNote(name) {
+        if (!name) return;
+        lapSent[name] = Date.now();
+        const q = lapQ[name] || (lapQ[name] = { waiting: 0, state: 'printing', error: '', at: 0 });
+        q.waiting += 1;   // until the helper answers: this print is waiting too
+        try { pwRender(); } catch (e) { }
+      }
+      function lapQueueNames() {
+        const now = Date.now();
+        return Object.keys(lapSent).filter(n => now - lapSent[n] < 15 * 60000 || (lapQ[n] && lapQ[n].waiting > 0)).slice(0, 6);
+      }
+      async function lapQueueRefresh(names, timeoutMs) {
+        names = (names || lapQueueNames()).filter(Boolean);
+        if (!names.length || lapQMissing || lapQBusy) return false;
+        if (!(helper && helper.ok)) return false;
+        lapQBusy = true;
+        try {
+          const qs = names.map(n => 'p=' + encodeURIComponent(n)).join('&');
+          const init = { _timeoutMs: timeoutMs || 5000 };
+          try { if (!lanStationActive() && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) init.signal = AbortSignal.timeout(timeoutMs || 5000); } catch (e) { }
+          const r = await helperFetch('/printer/queue?' + qs, init);
+          if (r.status === 404) { lapQMissing = true; return false; }   // an older laptop app / Print Helper without the count
+          const j = await r.json().catch(() => null);
+          if (!j || !j.ok || !Array.isArray(j.printers)) return false;
+          const now = Date.now();
+          j.printers.forEach(p => {
+            if (!p || !p.name || !p.known) return;
+            lapQ[p.name] = { waiting: Math.max(0, Number(p.waiting) || 0), state: String(p.state || ''), error: String(p.error || ''), at: now };
+          });
+          return true;
+        } catch (e) { return false; } finally { lapQBusy = false; }
+      }
+      // The waiting count for a printer if it was read in the last `maxAgeMs`, else -1.
+      function lapQueueWaiting(name, maxAgeMs) {
+        const q = lapQ[name];
+        return q && (Date.now() - q.at) < (maxAgeMs || 15000) ? q.waiting : -1;
+      }
+      setInterval(() => {
+        if (document.hidden || !lapQueueNames().length) return;
+        lapQueueRefresh().then(ok => { if (ok) { try { pwRender(); } catch (e) { } } });
+      }, 4000);
+
       // -- the status chip and its pop-up --
       function pwItems() {
         const out = [], P = pwBt();
@@ -71106,6 +71195,14 @@ async function encodeMp4(framesObj, opts) {
           out.push({ kind: 'bt', name: pwBtName(), state: st, held: pw.bt.held.length, err: pw.bt.err, last: pw.bt.last });
         }
         if (pw.usb.state !== 'none') out.push({ kind: 'usb', name: pw.usb.name || 'USB printer', state: pw.usb.state, held: pw.usb.held.length, err: pw.usb.err, last: pw.usb.last });
+        try {
+          const now = Date.now();
+          lapQueueNames().forEach(n => {
+            const q = lapQ[n];
+            if (!q || (!q.waiting && now - (lapSent[n] || 0) > 120000)) return;   // idle for 2 minutes: off the chip
+            out.push({ kind: 'lap', name: n, state: q.error ? 'off' : 'ready', held: q.waiting, err: q.error, last: lapSent[n] || 0 });
+          });
+        } catch (e) { }
         return out;
       }
       function pwRender() {
@@ -71117,7 +71214,8 @@ async function encodeMp4(framesObj, opts) {
         const held = items.reduce((n, i) => n + i.held, 0);
         const worst = items.some(i => i.state === 'off') ? 'off' : items.some(i => i.state === 'reconnecting') ? 'reconnecting' : 'ready';
         fab.dataset.state = worst;
-        const txt = worst === 'ready' ? (held ? 'Printing ' + held + '…' : 'Printer ready') : worst === 'reconnecting' ? 'Reconnecting…' : 'Printer off' + (held ? ' · ' + held + ' waiting' : '');
+        const lapErr = items.find(i => i.kind === 'lap' && i.state === 'off' && i.err);
+        const txt = worst === 'ready' ? (held ? 'Printing ' + held + '…' : 'Printer ready') : worst === 'reconnecting' ? 'Reconnecting…' : (lapErr ? lapErr.err : 'Printer off') + (held ? ' · ' + held + ' waiting' : '');
         const lab = fab.querySelector('.pstat-txt');
         if (lab && lab.textContent !== txt) lab.textContent = txt;
         fab.title = items.map(i => i.name + ': ' + (i.state === 'ready' ? 'ready' : i.state === 'reconnecting' ? 'reconnecting' : 'off')).join(' · ');
@@ -71142,9 +71240,10 @@ async function encodeMp4(framesObj, opts) {
           const row = document.createElement('div'); row.className = 'pstat-row'; row.dataset.state = i.state;
           const dot = document.createElement('i'); dot.setAttribute('aria-hidden', 'true');
           const box = document.createElement('div');
-          const nm = document.createElement('b'); nm.textContent = (i.kind === 'bt' ? 'Bluetooth · ' : 'USB · ') + i.name;
+          const nm = document.createElement('b'); nm.textContent = (i.kind === 'bt' ? 'Bluetooth · ' : i.kind === 'lap' ? '' : 'USB · ') + i.name;
           const sub = document.createElement('span');
-          sub.textContent = i.state === 'ready' ? 'Ready' + (i.last ? ' · connected ' + pwAgo(i.last) : '') :
+          sub.textContent = i.kind === 'lap' ? (i.state === 'off' ? (i.err || 'Printer needs attention') : i.held ? 'Printing' : 'Ready') + (i.last ? ' · last print sent ' + pwAgo(i.last) : '') :
+            i.state === 'ready' ? 'Ready' + (i.last ? ' · connected ' + pwAgo(i.last) : '') :
             i.state === 'reconnecting' ? 'Reconnecting…' :
               (i.err || (i.kind === 'bt' ? 'Off or out of range' : 'Off or unplugged')) + (pwAuto ? ' · will reconnect by itself' : '');
           box.appendChild(nm); box.appendChild(sub);
@@ -71152,7 +71251,7 @@ async function encodeMp4(framesObj, opts) {
           row.appendChild(dot); row.appendChild(box);
           list.appendChild(row);
         });
-        const held = items.reduce((n, i) => n + i.held, 0);
+        const held = items.reduce((n, i) => n + (i.kind === 'lap' ? 0 : i.held), 0);   // "Clear waiting" only clears prints the booth holds itself
         const clr = document.getElementById('pstatClear');
         if (clr) { clr.hidden = !held; clr.textContent = 'Clear waiting (' + held + ')'; }
         const test = document.getElementById('pstatTest');
@@ -75366,6 +75465,7 @@ function renderTabletBridgeSetup(info) {
             borderless: !!printPrefs.borderless,
             thermalQuality: printPrefs.thermalQuality || 'best',
             printerQuality: printPrefs.printerQuality || 'best',
+            pqSet: !!printPrefs.pqSet,
             mediaType: typeof printPrefs.mediaType === 'string' ? printPrefs.mediaType : '',
             singleStrip: !!printPrefs.singleStrip,
             cutLine: cleanCutLine(printPrefs.cutLine),
@@ -75388,6 +75488,7 @@ function renderTabletBridgeSetup(info) {
           printPrefs.fit = o.fit || 'auto'; printPrefs.photoSize = o.photoSize || ''; printPrefs.borderless = !!o.borderless;
           printPrefs.thermalQuality = ['best', 'normal', 'draft'].indexOf(o.thermalQuality) >= 0 ? o.thermalQuality : 'best';
           printPrefs.printerQuality = ['best', 'normal', 'draft'].indexOf(o.printerQuality) >= 0 ? o.printerQuality : 'best';
+          printPrefs.pqSet = !!o.pqSet;
           printPrefs.mediaType = typeof o.mediaType === 'string' ? o.mediaType : '';
           printPrefs.singleStrip = !!o.singleStrip;
           printPrefs.cutLine = cleanCutLine(o.cutLine);
@@ -127638,6 +127739,31 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
             var nextMode = curSafe ? (safeIsDefault ? 'off' : 'auto') : 'on';
             api.setSafeGraphics(nextMode, true).catch(function () { gBtn.disabled = false; api.graphicsInfo().then(renderGfx).catch(function () { }); });
           });
+        })();
+        // Laptop check (Setup -> licence & diagnostics): processor, memory, free space, Snapdragon. Read fresh each time the panel opens.
+        (function () {
+          var hBox = document.getElementById('deskHealthBox'), hSum = document.getElementById('deskHealthSum'), hList = document.getElementById('deskHealthList');
+          if (!(hBox && hSum && hList && api.laptopHealth)) return;
+          function renderHealth(h) {
+            if (!h) return;
+            hBox.style.display = '';
+            hSum.textContent = (h.cpuModel || 'Processor') + ' · ' + (h.memGb ? h.memGb + ' GB memory' : 'memory unknown') + ' · '
+              + (h.freeDiskGb >= 0 ? h.freeDiskGb + ' GB free for photos' : 'free space unknown')
+              + (h.warnings && h.warnings.length ? '' : ' · Good for events ✓')
+              + ' (recommended: 8 GB memory, an SSD, 10 GB free, Intel or AMD processor).';
+            hList.textContent = '';
+            (h.warnings || []).forEach(function (w) {
+              var p = document.createElement('p');
+              p.className = 'panel-hint' + (w.level === 'bad' ? ' bad' : '');
+              p.style.margin = '0 0 4px';
+              p.textContent = (w.level === 'bad' ? '⚠️ ' : 'ℹ️ ') + w.text;
+              hList.appendChild(p);
+            });
+          }
+          function readHealth() { api.laptopHealth().then(renderHealth).catch(function () { }); }
+          readHealth();
+          var det = hBox.closest('details');
+          if (det) det.addEventListener('toggle', function () { if (det.open) readHealth(); });
         })();
         // A check-in found this laptop removed / code disabled / mode or Print Station / Arrange & Print switched by Admin: reload (after any session in progress).
         api.onLicence(function (info) {

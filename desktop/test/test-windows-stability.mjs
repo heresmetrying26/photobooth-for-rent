@@ -390,19 +390,20 @@ test('an app crash is reported with the crashed module and whether Safe Graphics
     assert.equal(a.appCrash.crashes, 1);
     assert.deepEqual(a.appCrash.modules, ['igd10iumd64.dll']);
     assert.equal(a.appCrash.graphicsDriver, true);
-    assert.equal(a.appCrash.safeOn, true, 'Windows runs in Safe Graphics by default');
+    assert.equal(a.appCrash.safeOn, false, 'Windows runs with normal graphics by default (2026-12-06)');
+    assert.equal(a.appCrash.switchedToSafe, true, 'a graphics-driver crash turns Safe Graphics on by itself');
     assert.equal(a.safe, true);
-    assert.equal(a.reason, 'default');
+    assert.equal(a.reason, 'graphics-crash');
     assert.equal(a.clearedCaches.length, GPU_CACHE_DIRS.length, 'half-written shader caches are cleared');
     const text = describeAppCrash(a.appCrash);
-    assert.ok(/igd10iumd64\.dll \(0xc0000005\)/.test(text) && /Safe graphics was on/.test(text), text);
+    assert.ok(/igd10iumd64\.dll \(0xc0000005\)/.test(text) && /Safe graphics is on for the next 30 days/.test(text), text);
     // The same marker read again (a second launch that quit at once) is not counted twice.
     const again = evaluateGraphicsMode({ dataDir: dir, ...NO_RESTART, now: t0 + 3601e3, crashCheck: () => { throw new Error('must not be asked twice'); } });
     assert.equal(again.appCrash, null);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('with Safe Graphics off a crash is reported with advice and never switches anything by itself', () => {
+test('when the operator chose normal graphics a crash is reported with advice and never switches anything by itself', () => {
   const dir = makeTmpDir();
   try {
     const t0 = Date.parse('2026-12-02T00:00:00Z');
@@ -421,14 +422,22 @@ test('with Safe Graphics off a crash is reported with advice and never switches 
       assert.equal(o.safe, false);
       assert.ok(/Safe graphics was off\./.test(describeAppCrash(o.appCrash)));
     }
-    // A system that is not safe by default (a Mac) is also only told.
+    // A laptop that never chose (normal graphics by default since 2026-12-06): a graphics-driver crash turns Safe on for 30 days,
+    // any other crash is only told.
     const dir2 = makeTmpDir();
     try {
       markRunBegin(dir2, t0);
-      const n = evaluateGraphicsMode({ dataDir: dir2, platform: 'win32', safeByDefault: false, shutdownCheck: () => [], uptimeMs: 99e9, now: t0 + 3600e3, crashCheck: () => GFX_CRASH });
+      const n = evaluateGraphicsMode({ dataDir: dir2, platform: 'win32', shutdownCheck: () => [], uptimeMs: 99e9, now: t0 + 3600e3, crashCheck: () => GFX_CRASH });
       assert.equal(n.appCrash.safeOn, false);
-      assert.equal(n.safe, false);
-      assert.equal(n.reason, 'normal');
+      assert.equal(n.safe, true);
+      assert.equal(n.reason, 'graphics-crash');
+      const dir3 = makeTmpDir();
+      try {
+        markRunBegin(dir3, t0);
+        const o = evaluateGraphicsMode({ dataDir: dir3, platform: 'win32', shutdownCheck: () => [], uptimeMs: 99e9, now: t0 + 3600e3, crashCheck: () => OTHER_CRASH });
+        assert.equal(o.safe, false);
+        assert.equal(o.appCrash.switchedToSafe, false);
+      } finally { rmSync(dir3, { recursive: true, force: true }); }
     } finally { rmSync(dir2, { recursive: true, force: true }); }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -516,55 +525,41 @@ test('canAutoRelaunchNow honours the 5-minute cooldown', () => {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-// ---- Safe Graphics is the default on Windows, from the very first start ----
-test('a fresh Windows install starts in Safe Graphics with hardware acceleration off; a Mac does not', () => {
+// ---- Normal graphics by default again (owner, 2026-12-06): Safe Graphics only after trouble, or when the operator picks it ----
+test('a fresh Windows install starts with hardware acceleration on, like a Mac', () => {
   const dir = makeTmpDir();
   try {
-    assert.equal(safeByDefaultFor('win32'), true);
+    assert.equal(safeByDefaultFor('win32'), false);
     assert.equal(safeByDefaultFor('darwin'), false);
     assert.equal(safeByDefaultFor('linux'), false);
     const win = evaluateGraphicsMode({ dataDir: dir, argv: ['photobooth4u.exe'], platform: 'win32', shutdownCheck: () => [], crashCheck: () => [] });
-    assert.equal(win.safe, true, 'no crash, freeze or restart is needed first');
-    assert.equal(win.reason, 'default');
-    assert.equal(win.manualSafe, null);
-    const sw = buildChromiumSwitches({ platform: 'win32', safe: win.safe });
-    assert.equal(sw.disableHardwareAcceleration, true);
-    const mac = evaluateGraphicsMode({ dataDir: makeTmpDir(), argv: ['photobooth4u'], platform: 'darwin' });
-    assert.equal(mac.safe, false);
-    assert.equal(mac.reason, 'normal');
-    assert.equal(buildChromiumSwitches({ platform: 'darwin', safe: mac.safe }).disableHardwareAcceleration, false);
+    assert.equal(win.safe, false);
+    assert.equal(win.reason, 'normal');
+    assert.equal(buildChromiumSwitches({ platform: 'win32', safe: win.safe }).disableHardwareAcceleration, false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the operator\u2019s choice beats the default, and "automatic" goes back to the default on Windows', () => {
+test('Windows still switches to Safe Graphics by itself after trouble, and the operator can pick either', () => {
   const dir = makeTmpDir();
   try {
     const t0 = 1_700_500_000_000;
     const win = (extra = {}) => evaluateGraphicsMode({ dataDir: dir, platform: 'win32', shutdownCheck: () => [], crashCheck: () => [], now: t0, ...extra });
-    assert.equal(win().safe, true);
-    // "Use normal graphics" sends 'off' on Windows (the page sends 'off' there, because 'auto' would be Safe again).
-    assert.equal(setManualSafeGraphics({ dataDir: dir, mode: 'off' }).mode, 'off');
-    const off = win();
-    assert.equal(off.safe, false);
-    assert.equal(off.reason, 'manual-off');
-    assert.equal(buildChromiumSwitches({ platform: 'win32', safe: off.safe }).disableHardwareAcceleration, false);
-    assert.equal(graphicsStatusSummary({ dataDir: dir, activeSafe: off.safe, activeReason: off.reason, platform: 'win32' }).safeByDefault, true);
-    // A freeze or crash while the operator wants normal graphics never turns Safe on behind their back.
+    assert.equal(win().safe, false);
+    // A freeze while normal graphics is on: the next start is Safe for 30 days.
     recordUnresponsive({ dataDir: dir, safe: false, now: t0 });
-    recordGpuCrash({ dataDir: dir, reason: 'crashed', safe: false, now: t0 });
-    recordGpuCrash({ dataDir: dir, reason: 'crashed', safe: false, now: t0 + 1000 });
-    assert.equal(win({ now: t0 + 2000 }).safe, false);
-    // "Use Safe graphics" is 'on'; 'auto' is the default again, and Safe on Windows.
+    const after = win({ now: t0 + 1000 });
+    assert.equal(after.safe, true, 'a freeze turns Safe Graphics on by itself');
+    assert.equal(win({ now: t0 + 31 * DAY_MS }).safe, false, 'and it ends after 30 days');
+    // The operator's picks still win.
     assert.equal(setManualSafeGraphics({ dataDir: dir, mode: 'on' }).mode, 'on');
     assert.equal(win().reason, 'manual');
+    assert.equal(setManualSafeGraphics({ dataDir: dir, mode: 'off' }).mode, 'off');
+    assert.equal(win().reason, 'manual-off');
     assert.equal(setManualSafeGraphics({ dataDir: dir, mode: 'auto' }).mode, 'auto');
-    const auto = win();
-    assert.equal(auto.safe, true);
-    assert.equal(auto.reason, 'default');
-    // The command line still works.
+    assert.equal(win({ now: t0 + 40 * DAY_MS }).safe, false);
     assert.equal(win({ argv: ['photobooth4u.exe', '--disable-gpu'] }).reason, 'cli');
-    // The Mac still goes back to automatic escalation: its summary says 'auto' sends it there.
-    assert.equal(graphicsStatusSummary({ dataDir: dir, activeSafe: false, activeReason: 'normal', platform: 'darwin' }).safeByDefault, false);
+    // "Use normal graphics" now sends 'auto' on Windows too, so the automatic protection stays.
+    assert.equal(graphicsStatusSummary({ dataDir: dir, activeSafe: false, activeReason: 'normal', platform: 'win32' }).safeByDefault, false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

@@ -34,9 +34,10 @@ import { freeCamera, guardCamera, stopGuardCamera } from './lib/camfree.mjs';
 import { scanUsb } from './lib/usbscan.mjs';
 import { stopUsbEnum } from './lib/usb-enum.mjs';
 import { readAppLogTail } from './lib/applog.mjs';
-import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStartupReady, markRunBegin, markRunClean, recordGpuCrash, recordUnresponsive, markAutoRelaunch, canAutoRelaunchNow, describeAppCrash, setManualSafeGraphics, graphicsStatusSummary } from './lib/stability.mjs';
+import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStartupReady, markRunBegin, markRunClean, recordGpuCrash, recordUnresponsive, markAutoRelaunch, canAutoRelaunchNow, describeAppCrash, setManualSafeGraphics, graphicsStatusSummary, SAFE_GFX_CSS } from './lib/stability.mjs';
 import { totalmem, cpus, release as osRelease } from 'node:os';
 import * as U from './lib/updater.mjs';
+import { readLaptopHealth, describeLaptopHealth } from './lib/laptop-health.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BUILD = join(HERE, 'build');
@@ -63,6 +64,12 @@ if (gfxCfg.disableHardwareAcceleration) {
   console.log('[graphics] safe graphics (' + GFX_REASON + '): acceleration is off on this laptop');
 }
 for (const [sw, val] of gfxCfg.switches) app.commandLine.appendSwitch(sw, val);
+if (gfxCfg.disableHardwareAcceleration) {
+  // No blur behind panels while the processor draws everything (see SAFE_GFX_CSS): every window, every page it loads.
+  app.on('web-contents-created', (_e, wc) => {
+    wc.on('dom-ready', () => { try { wc.insertCSS(SAFE_GFX_CSS, { cssOrigin: 'user' }).catch(() => { }); } catch { /* window already gone */ } });
+  });
+}
 
 let logQueue = Promise.resolve();
 function writeCamLogAsync(m) {
@@ -96,7 +103,7 @@ if (gfxEval.restart) {
 }
 
 // The app itself ended last time without a normal quit and the laptop did not restart: write what Windows' own crash log says
-// (which module crashed) so camera.log explains it. Safe Graphics is already the default on Windows (see lib/stability.mjs).
+// (which module crashed) so camera.log explains it. Safe Graphics turns on by itself after trouble (see lib/stability.mjs).
 if (gfxEval.appCrash) {
   const msg = describeAppCrash(gfxEval.appCrash);
   console.log('[stability] ' + msg);
@@ -703,6 +710,8 @@ function wireIpc() {
   ipcMain.on('pb4u:localBase', (e) => { const p = sharePortNow(); e.returnValue = p ? ('http://127.0.0.1:' + p) : null; });
   ipcMain.handle('pb4u:appLogTail', (e, maxChars) => readAppLogTail(dataDir(), maxChars));
   ipcMain.handle('pb4u:graphicsInfo', () => graphicsStatusSummary({ dataDir: dataDir(), activeSafe: SAFE_GFX, activeReason: GFX_REASON }));
+  // Laptop check (lib/laptop-health.mjs): processor, memory, free space where the photos go, Snapdragon. Shown in Setup; never blocks.
+  ipcMain.handle('pb4u:laptopHealth', () => { let root = ''; try { root = photosRoot(); } catch { root = ''; } return { ...readLaptopHealth(root || dataDir()), safeGraphics: !!SAFE_GFX }; });
   ipcMain.handle('pb4u:setSafeGraphics', (e, mode, restart) => {
     const cleanMode = mode === 'on' ? 'on' : mode === 'off' ? 'off' : 'auto';
     const r = setManualSafeGraphics({ dataDir: dataDir(), mode: cleanMode });
@@ -1222,6 +1231,8 @@ app.whenReady().then(async () => {
   try { SPIN.refreshUserFx(userFxDir, [SPIN.bundledFxDir(BUILD), join(HERE, 'resources', 'spin-fx')].find((d) => d && existsSync(join(d, 'catalog.json')))); } catch (e) { console.error('spin-fx refresh', e); }
   const fxResDir = (existsSync(userFxDir) && existsSync(join(userFxDir, 'catalog.json'))) ? userFxDir : (existsSync(join(HERE, 'resources', 'spin-fx')) ? join(HERE, 'resources', 'spin-fx') : null);
   SPIN.configure({ buildDir: BUILD, temp: join(app.getPath('temp'), 'photobooth4u'), fxDir: fxResDir, resume: true });
+  // One line about this laptop in camera.log (processor, memory, free space, Snapdragon), after the window is up.
+  setTimeout(() => { try { writeCamLogAsync(describeLaptopHealth(readLaptopHealth(photosRoot()))); } catch { /* never blocks start-up */ } }, 4000);
   // Camera and printer messages also go to camera.log in the app's data folder (%APPDATA%\photobooth4u), so a camera that
   // hangs can be diagnosed afterwards. Written asynchronously so disk/AV scanning never blocks the main UI thread.
   initHelper({

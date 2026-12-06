@@ -2190,6 +2190,45 @@ function camError(r) {
 // ---------- requests from the booth ----------
 const json = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const printQueues = new Map();
+// How many prints each printer still has to do: prints this helper accepted but has not handed over yet, plus the jobs in the
+// computer's print queue (Windows spooler / CUPS). Shown on the booth's printer chip ("Printing 3…") so the attendant sees a
+// backlog building (Canon G570 client, 2026-12-06: 20 prints behind before anyone noticed), and used by "Share the work" to send
+// the next print to the printer with the shortest queue. Cached 2.5 s; a slow spooler answer never holds a print up.
+const helperPending = new Map();
+const queueCache = new Map();
+const queueInflight = new Map();   // one status question per printer at a time, so polls never pile up behind a busy print worker
+function pendingAdd(name, d) {
+  const n = Math.max(0, (helperPending.get(name) || 0) + d);
+  if (n) helperPending.set(name, n); else helperPending.delete(name);
+  queueCache.delete(name);
+}
+async function printerWaiting(name, { timeoutMs = 3000, now = Date.now } = {}) {
+  const c = queueCache.get(name);
+  if (c && now() - c.at < 2500) return c.val;
+  let st = null;
+  let ask = queueInflight.get(name);
+  if (!ask) {
+    ask = Promise.resolve().then(() => getPrinterJobStatus(name)).catch(() => null).finally(() => queueInflight.delete(name));
+    queueInflight.set(name, ask);
+  }
+  let timer = null;
+  try { st = await Promise.race([ask, new Promise((r) => { timer = setTimeout(() => r(null), timeoutMs); })]); } catch { st = null; } finally { clearTimeout(timer); }
+  const pending = helperPending.get(name) || 0;
+  if (!st && c) return { ...c.val, pending, waiting: pending + c.val.jobs, stale: true };   // no answer in time: last count
+  const known = !!(st && st.supported !== false);
+  const jobs = known ? Math.max(0, Number(st.jobs) || 0) : 0;
+  const val = {
+    name,
+    pending,
+    jobs,
+    waiting: pending + jobs,
+    known: known || pending > 0,
+    state: st ? String(st.state || 'unknown') : 'unknown',
+    error: st ? String(st.error || '') : ''
+  };
+  if (st) queueCache.set(name, { at: now(), val });
+  return val;
+}
 function getPrintQueue(name) {
   if (!printQueues.has(name)) printQueues.set(name, Promise.resolve());
   return printQueues.get(name);
@@ -2275,6 +2314,11 @@ export async function handleHelper(req, path, search) {
     if (!dt || dt.kind !== 'usb-dnp') return json({ ok: false, error: 'Live DNP USB status is only available on direct-USB DNP printers.' }, 400);
     try { return json(await usbDnpStatus(dt.entry, dnpPrintOpts)); }
     catch (e) { return json({ ok: false, error: String(e && e.message || e) }, 500); }
+  }
+  if (method === 'GET' && path === '/printer/queue') {
+    const names = [...new Set(search.getAll('p').map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 6);
+    const printers = await Promise.all(names.map((n) => printerWaiting(n).catch(() => ({ name: n, pending: 0, jobs: 0, waiting: 0, known: false, state: 'unknown', error: '' }))));
+    return json({ ok: true, printers });
   }
   if (method === 'GET' && path === '/printer/job-status') {
     const name = String(search.get('printer') || '').trim();
@@ -2717,6 +2761,8 @@ export async function handleHelper(req, path, search) {
               trackable = true;
             });
     printQueues.set(name, job.catch(() => { }));
+    pendingAdd(name, 1);
+    job.then(() => pendingAdd(name, -1), () => pendingAdd(name, -1));
     try {
       await job;
       log('Printed ' + buffers.length + ' page(s) on ' + name);
@@ -2742,4 +2788,4 @@ export function stopHelper() {
   gopro.reset().catch(() => { });
   if (macCamP) macCamP.then((m) => m.reset()).catch(() => { });
 }
-export const _helperTest = { pickPaper, sizeFromName, formatCapsLabel, pickGlossyMediaType, decodePpdString, parsePpdChoiceLabels, parseCupsOptionsOutput, pickCupsDriverQualityOptions, pickDyeSubCupsCutOption, isAirPrintFromInfo, MAC_EPSON_L8050_CHOICE_LABELS, isSplitPaperName, isDoubleSheetPaperName, isDedicatedCutQueueName, DYE_SUB, IS_SELPHY, refreshUsbDirect, installedAs, codeMatchesQueueName, directTarget, usbDirect, hotFolderStore, PAPER_CACHE, CAPS_CACHE, parseCupsJobStatus, getPrinterJobStatus, trackedPrintJobs, registerTrackedJob };
+export const _helperTest = { pickPaper, sizeFromName, formatCapsLabel, pickGlossyMediaType, decodePpdString, parsePpdChoiceLabels, parseCupsOptionsOutput, pickCupsDriverQualityOptions, pickDyeSubCupsCutOption, isAirPrintFromInfo, MAC_EPSON_L8050_CHOICE_LABELS, isSplitPaperName, isDoubleSheetPaperName, isDedicatedCutQueueName, DYE_SUB, IS_SELPHY, refreshUsbDirect, installedAs, codeMatchesQueueName, directTarget, usbDirect, hotFolderStore, PAPER_CACHE, CAPS_CACHE, parseCupsJobStatus, getPrinterJobStatus, trackedPrintJobs, registerTrackedJob, printerWaiting, pendingAdd, helperPending, queueCache };

@@ -7,9 +7,10 @@
 //   If the operator closes the frozen window via Task Manager, crash-only counters stay at 0 and every next
 //   launch hangs the same way.
 //
-// Default: on Windows, Safe Graphics (hardware acceleration off) is ON from the very first start, on a fresh install and on every
-// laptop that never chose otherwise (owner's decision, 2026-12-03: a frozen or closing app costs more than slower drawing). The
-// operator's "Use normal graphics" (manualSafe === false) opts out. The Mac keeps the automatic behaviour described below.
+// Default: normal graphics (hardware acceleration on) everywhere, with the automatic protection below. From 1.1.147 to 2026-12-06
+// Windows started in Safe Graphics on every laptop (owner's decision, 2026-12-03); that made the laptop's processor draw the whole
+// booth, live view included, and slowed thin laptops during events (Asus Vivobook S14 + Canon G570 client, 2026-12-06). Owner's
+// decision 2026-12-06: normal graphics by default again, Safe Graphics only after trouble on that laptop or when the operator picks it.
 //
 // How this protects the laptop:
 //   1. Windows startup flags disable SkiaGraphite (staying on proven Ganesh + ANGLE D3D11) and never force
@@ -42,8 +43,17 @@ export const GPU_CACHE_DIRS = ['GPUCache', 'DawnGraphiteCache', 'DawnWebGPUCache
 
 export const RESTART_WINDOW_MS = 7 * DAY_MS;
 export const RESTARTS_FOR_SAFE = 2;
-/** Windows runs in Safe Graphics unless the operator chose normal graphics; other systems switch only after trouble. */
-export const safeByDefaultFor = (platform = process.platform) => platform === 'win32';
+/**
+ * Added to every app window while Safe Graphics is on. With hardware acceleration off, the laptop's processor draws every frame, and a
+ * frosted-glass panel (backdrop-filter blur) over the live camera picture has to be blurred again for every camera frame. On a thin
+ * laptop (Asus Vivobook S14, 2026-12-06) that slowed the whole laptop during an event, printing included. Plain see-through panels look
+ * nearly the same and cost almost nothing; the tablet apps already drop the blur for the same reason. Sent as user CSS so it wins over
+ * the page's own !important rules.
+ */
+export const SAFE_GFX_CSS = '*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}';
+
+/** No system starts in Safe Graphics any more: it turns on after trouble on that laptop (see above) or when the operator picks it. */
+export const safeByDefaultFor = (platform = process.platform) => (void platform, false);
 
 const gfxPath = (dataDir) => join(dataDir, 'graphics.json');
 const probePath = (dataDir) => join(dataDir, 'startup-probe');
@@ -121,7 +131,7 @@ export function describeAppCrash(ac) {
     const what = crashes.map((p) => (p.module || 'unknown module') + (p.code ? ' (0x' + p.code.replace(/^0x/i, '') + ')' : '')).join(', ');
     const tail = ac.safeOn
       ? ' Safe graphics was on.'
-      : ac.graphicsDriver ? ' That is a graphics driver and Safe graphics was off: turning it on in Setup may stop it.' : ' Safe graphics was off.';
+      : ac.graphicsDriver ? (ac.switchedToSafe ? ' That is a graphics driver and Safe graphics was off: Safe graphics is on for the next 30 days.' : ' That is a graphics driver and Safe graphics was off: turning it on in Setup may stop it.') : ' Safe graphics was off.';
     return 'photobooth4u crashed last time: ' + what + '.' + tail;
   }
   if (parsed.length) return 'photobooth4u stopped responding and Windows closed it last time (Windows logged an Application Hang).';
@@ -245,7 +255,11 @@ export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), pla
         const graphicsDriver = modules.some(isGraphicsModule);
         // Was Safe Graphics on during that run? (Decided the same way as below; the operator's choice wins.)
         const safeOn = st.manualSafe === true || (st.manualSafe !== false && (safeByDefault || (st.safeAt > 0 && now - st.safeAt < SAFE_GFX_DAYS * DAY_MS)));
-        appCrash = { at, events: lines, viaEventLog: Array.isArray(found), crashes: crashed.length, hangs: parsed.length - crashed.length, modules, graphicsDriver, safeOn };
+        // The app crashed inside a graphics driver with normal graphics on (the default since 2026-12-06): Safe Graphics for 30 days,
+        // unless the operator chose normal graphics. This is the protection Windows laptops had from Safe-by-default before.
+        const switchedToSafe = !!(crashed.length && graphicsDriver && !safeOn && st.manualSafe !== false);
+        if (switchedToSafe) { st.safeAt = now; st.lastReason = 'graphics-crash'; }
+        appCrash = { at, events: lines, viaEventLog: Array.isArray(found), crashes: crashed.length, hangs: parsed.length - crashed.length, modules, graphicsDriver, safeOn, switchedToSafe };
         if (crashed.length) st.clearCache = true;   // a crash can leave half-written GPU shader caches
         dirty = true;
       }

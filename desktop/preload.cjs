@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('pb4u', {
   lanBase: () => ipcRenderer.sendSync('pb4u:lan'),
   localBase: () => ipcRenderer.sendSync('pb4u:localBase'),
   graphicsInfo: () => ipcRenderer.invoke('pb4u:graphicsInfo'),
+  laptopHealth: () => ipcRenderer.invoke('pb4u:laptopHealth'),
   // The end of the app's own log (camera.log): why the app closed, camera and printer messages. A string, '' when there is none.
   appLogTail: (maxChars) => ipcRenderer.invoke('pb4u:appLogTail', Number(maxChars) || 0),
   setSafeGraphics: (mode, restart) => ipcRenderer.invoke('pb4u:setSafeGraphics', String(mode || 'auto'), !!restart),

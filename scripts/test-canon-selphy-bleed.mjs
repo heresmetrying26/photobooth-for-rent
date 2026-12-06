@@ -124,6 +124,37 @@ await check('protected/booth.html: pastes canon-selphy.js and wires selphyPage i
   assert.ok(/window\._canonSelphy && window\._canonSelphy\.applies\(p, paper, wo, cv\) \? window\._canonSelphy\.bleedPage\(cv, paper\) : cv/.test(html), 'ippRun calls _canonSelphy.bleedPage');
 });
 
+await check('canon-selphy.js: appliesAirPrint() pads a saved SELPHY AirPrint page only, never twice', () => {
+  const S = loadCanonSelphy();
+  const cv = mkCanvas(1200, 1800);
+  const paper4r = { w: 101.6, h: 152.4 };
+  assert.equal(typeof S.appliesAirPrint, 'function');
+  // The iPad AirPrint printer is a name, not a Wi-Fi record: a SELPHY name on a photo paper is padded.
+  assert.equal(S.appliesAirPrint('Canon SELPHY CP1500 (AirPrint)', paper4r, cv), true);
+  assert.equal(S.appliesAirPrint('Canon SELPHY CP1500 (AirPrint)', { w: 100, h: 148 }, cv), true);
+  assert.equal(S.appliesAirPrint('CP1500', paper4r, cv), true);
+  // Not a SELPHY, no name (print sheet opens each time), a receipt roll, A4, or a page already padded.
+  assert.equal(S.appliesAirPrint('EPSON L8050 Series', paper4r, cv), false);
+  assert.equal(S.appliesAirPrint('', paper4r, cv), false);
+  assert.equal(S.appliesAirPrint('Canon SELPHY CP1500', { w: 72, h: 200, receipt: true }, cv), false);
+  assert.equal(S.appliesAirPrint('Canon SELPHY CP1500', { w: 210, h: 297 }, cv), false);
+  const page = S.bleedPage(cv, paper4r, () => mkCanvas());
+  assert.equal(S.appliesAirPrint('Canon SELPHY CP1500', paper4r, page), false, 'an already padded page is left alone');
+  // The Wi-Fi rule is unchanged: a dialog printer is still excluded from applies().
+  assert.equal(S.applies({ name: 'Canon SELPHY CP1500', dialog: true }, paper4r, {}, cv), false);
+});
+
+await check('protected/booth.html: iPad AirPrint pages and the Edge test go through the SELPHY pad', () => {
+  const html = rd('protected/booth.html');
+  assert.ok(html.includes('function pbAirPrintSelphyName()'), 'saved AirPrint printer name lookup present');
+  assert.ok(/function pbEncodePrintDataUrls\(all, mime, quality, paper\)/.test(html), 'encoder takes the paper');
+  assert.ok(/_canonSelphy\.appliesAirPrint\(selphy, paper, cv\)\) \{ pg = window\._canonSelphy\.bleedPage\(cv, paper\)/.test(html), 'encoder pads a SELPHY AirPrint page');
+  // Every photo print that can open AirPrint hands its paper to the encoder.
+  assert.ok(html.includes("pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, paper)"), 'dialog / queued / desk photo paths pass the paper');
+  assert.ok(html.includes("pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, P)"), 'Studio path passes its paper');
+  assert.ok(html.includes("pbEncodePrintDataUrls([edgeTestSheet(paper, 'AirPrint')], 'image/jpeg', 0.92, paper)"), 'Edge test can be printed through AirPrint');
+});
+
 await check('desktop/lib/selphyusb.mjs: USB Neo builder & IPP makeSelphyBleedJpeg center artwork inside physical card box with edge-clamped bleed', () => {
   // Fake nativeImage that preserves distinct edge vs interior colors
   let lastBitmapOut = null;

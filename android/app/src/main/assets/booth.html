@@ -62441,6 +62441,15 @@ async function encodeMp4(framesObj, opts) {
     return !!layout(cv.width, cv.height, paper);
   }
 
+  // iPad AirPrint to a saved SELPHY (UIPrintInteractionController): the printer enlarges the page the same way, but the page goes out as
+  // a PDF sheet the size of the paper (the iPad app stretches the picture onto it), so it is padded with the same full-bleed picture.
+  // Takes the printer's name because an AirPrint printer is a name in the iPad app, not a Wi-Fi printer record.
+  function appliesAirPrint(name, paper, cv) {
+    if (!name || !isSelphy(String(name))) return false;
+    if (!paper || paper.receipt || !cv || cv._pbSelphyBleedDone) return false;
+    return !!layout(cv.width, cv.height, paper);
+  }
+
   // Builds the full-bleed canvas: artwork scaled into the centered physical paper box, outer rim edge-clamped.
   function bleedPage(cv, paper, mk) {
     if (!cv || cv._pbSelphyBleedDone) return cv;
@@ -62471,7 +62480,7 @@ async function encodeMp4(framesObj, opts) {
     return page;
   }
 
-  G._canonSelphy = { SPECS: SPECS, isSelphy: isSelphy, specFor: specFor, layout: layout, applies: applies, bleedPage: bleedPage };
+  G._canonSelphy = { SPECS: SPECS, isSelphy: isSelphy, specFor: specFor, layout: layout, applies: applies, appliesAirPrint: appliesAirPrint, bleedPage: bleedPage };
 })(typeof window !== 'undefined' ? window : globalThis);
 /*
  * printer/wifi-diag.js: In-app Wi-Fi & Wi-Fi Direct Printer Tester (works 100% offline on Android,
@@ -66576,6 +66585,14 @@ async function encodeMp4(framesObj, opts) {
             showToast('Edge test sent to ' + wf.name + '. Read the first bar you can see on each side, then set Edges.', 7000);
             return;
           }
+          // iPad AirPrint (no Wi-Fi record of its own): the test goes out the way a guest's print does, SELPHY pad included, so the bars show what is still trimmed.
+          if (IOS_APP && window.__PBPrint && typeof window.__PBPrint.print === 'function') {
+            const imgs = pbEncodePrintDataUrls([edgeTestSheet(paper, 'AirPrint')], 'image/jpeg', 0.92, paper);
+            const r = JSON.parse(window.__PBPrint.print('Photobooth edge test ' + (paper.name || ''), paper.w, paper.h, JSON.stringify(imgs)) || '{}');
+            if (r.ok) showToast('Edge test sent to AirPrint. Read the first bar you can see on each side, then set Edges.', 7000);
+            else showToast('Edge test did not open AirPrint: ' + (r.error || 'unknown error'), 6000);
+            return;
+          }
           showToast('Choose the printer for ' + paper.name + ' first, then print the edge test.', 5000);
         } catch (e) {
           showToast('Edge test failed: ' + (e.message || e), 6000);
@@ -69175,11 +69192,26 @@ async function encodeMp4(framesObj, opts) {
           return !!ok;
         });
       }
-      function pbEncodePrintDataUrls(all, mime, quality) {
+      // Canon SELPHY on iPad AirPrint (the printer saved with "Pick Silent AirPrint printer"): borderless mode enlarges the page onto the
+      // printer's full-bleed raster and trims the edges, as it does over Wi-Fi, but AirPrint pages never went through wifiPhotoJob's pad.
+      // Pass the paper as the 4th argument and each page is padded the same way (printer/canon-selphy.js) before it is encoded.
+      function pbAirPrintSelphyName() {
+        try {
+          if (!IOS_APP || !window.__PBPrint || typeof window.__PBPrint.savedAirPrint !== 'function') return '';
+          const n = String(JSON.parse(window.__PBPrint.savedAirPrint() || '{}').name || '');
+          return (n && typeof isSelphyName === 'function' && isSelphyName(n)) ? n : '';
+        } catch (e) { return ''; }
+      }
+      function pbEncodePrintDataUrls(all, mime, quality, paper) {
         const seen = new Map();
+        const selphy = paper ? pbAirPrintSelphyName() : '';
         return (all || []).map(cv => {
           if (seen.has(cv)) return seen.get(cv);
-          const u = mime === 'image/png' ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', quality || 0.92);
+          let pg = cv, q = quality || 0.92;
+          try { if (selphy && window._canonSelphy && window._canonSelphy.appliesAirPrint(selphy, paper, cv)) { pg = window._canonSelphy.bleedPage(cv, paper); q = 0.95; } } catch (e) { pg = cv; }
+          let u;
+          try { u = mime === 'image/png' ? pg.toDataURL('image/png') : pg.toDataURL('image/jpeg', q); }
+          finally { if (pg !== cv) pbReleaseCanvas(pg); }
           seen.set(cv, u);
           return u;
         });
@@ -69200,7 +69232,7 @@ async function encodeMp4(framesObj, opts) {
         const wo = (nowPhoto ? null : wopts) || wifiOpts(p);               // the printer's own colour / quality / paper type
         if (p.dialog) {
           // Android / iOS native print system: AirPrint on iPad, Android print dialog on Android.
-          const dlg = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92);
+          const dlg = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, paper);
           const dr = JSON.parse(window.__PBPrint.print('Photobooth ' + (paper.name || ''), paper.w, paper.h, JSON.stringify(dlg)) || '{}');
           if (!dr.ok) throw new Error(dr.error || (IOS_APP ? 'AirPrint did not open.' : 'The Android print dialog did not open.'));
           _pbLastPrintSentAt = Date.now();
@@ -69519,7 +69551,7 @@ async function encodeMp4(framesObj, opts) {
         showToast(why + (IOS_APP ? ' Opening AirPrint instead.' : ' Opening the Android print screen instead.'), 6500);
         try {
           if (window.__PBPrint && typeof window.__PBPrint.print === 'function') {
-            window.__PBPrint.print('Photobooth ' + (paper.name || ''), paper.w, paper.h, JSON.stringify(pbEncodePrintDataUrls(all, 'image/jpeg', 0.92)));
+            window.__PBPrint.print('Photobooth ' + (paper.name || ''), paper.w, paper.h, JSON.stringify(pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, paper)));
           }
         } catch (e) { }
       }
@@ -70086,7 +70118,7 @@ async function encodeMp4(framesObj, opts) {
           // which lists every Wi-Fi / installed-service printer (Epson, Canon, HP, Brother, Mopria, ...).
           if (window.__PBPrint && typeof window.__PBPrint.print === 'function') {
             try {
-              const imgs = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92);
+              const imgs = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, paper);
               const r = JSON.parse(window.__PBPrint.print('Photobooth ' + paper.name, paper.w, paper.h, JSON.stringify(imgs)) || '{}');
               if (r.ok) {
                 printSucceeded = true;
@@ -88072,7 +88104,7 @@ function renderTabletBridgeSetup(info) {
 
           // 6. Native Android Print Service / iOS AirPrint (only when explicitly chosen in Print settings or no direct printer exists)
           if (route === 'dialog' && window.__PBPrint && typeof window.__PBPrint.print === 'function') {
-            var imgs = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92);
+            var imgs = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, paper);
             var nr = JSON.parse(window.__PBPrint.print('Photobooth ' + paper.name, paper.w, paper.h, JSON.stringify(imgs)) || '{}');
             if (nr.ok) {
               var apName = '';
@@ -89019,7 +89051,7 @@ function renderTabletBridgeSetup(info) {
             catch (wErr) { stSay('Wi-Fi print failed: ' + (wErr.message || wErr) + ' Opening the print dialog instead.', true); }
           }
           if (window.__PBPrint && typeof window.__PBPrint.print === 'function') {
-            var imgs = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92);
+            var imgs = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, P);
             var r = JSON.parse(window.__PBPrint.print('Photobooth ' + P.name, P.w, P.h, JSON.stringify(imgs)) || '{}');
             stSay(r.ok ? 'Choose your printer to print (' + label + ').' : 'Couldn’t open printing: ' + (r.error || 'unknown error'), !r.ok); return;
           }

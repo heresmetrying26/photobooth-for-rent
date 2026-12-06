@@ -378,3 +378,48 @@ export function mergeSpinActiveLook(existing, incoming, forceIncoming = false) {
   const tb = Number(b.updatedAt) || 0;
   return tb >= ta ? b : a;
 }
+
+// ---- Events picker: the events a code has a saved setup for ----
+// { events: { '<lower-case name>': { name, at } }, del: { '<lower-case name>': at } }
+// The newest save of a name wins; removing it from the list beats an older save but not a newer one
+// (typing the name again and changing the setup brings it back).
+export const MAX_EVENT_LIST = 200;
+function cleanEvName(v) {
+  return String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+}
+export function cleanEventIndex(raw) {
+  const out = { events: {}, del: {} };
+  const ev = raw && typeof raw === 'object' && raw.events && typeof raw.events === 'object' ? raw.events : {};
+  const del = raw && typeof raw === 'object' && raw.del && typeof raw.del === 'object' ? raw.del : {};
+  for (const k of Object.keys(ev).slice(0, MAX_EVENT_LIST * 2)) {
+    const e = ev[k];
+    const name = cleanEvName(e && e.name);
+    const at = Number(e && e.at) || 0;
+    if (!name || at <= 0) continue;
+    out.events[name.toLowerCase()] = { name, at };
+  }
+  for (const k of Object.keys(del).slice(0, MAX_EVENT_LIST * 2)) {
+    const key = cleanEvName(k).toLowerCase();
+    const at = Number(del[k]) || 0;
+    if (key && at > 0) out.del[key] = at;
+  }
+  return out;
+}
+export function mergeEventIndex(a, b) {
+  const A = cleanEventIndex(a), B = cleanEventIndex(b);
+  const del = {};
+  for (const src of [A.del, B.del]) for (const k of Object.keys(src)) del[k] = Math.max(del[k] || 0, src[k]);
+  const events = {};
+  for (const src of [A.events, B.events]) {
+    for (const k of Object.keys(src)) {
+      if (!events[k] || src[k].at > events[k].at) events[k] = src[k];
+    }
+  }
+  const keep = Object.keys(events).filter((k) => !(del[k] >= events[k].at))
+    .sort((x, y) => events[y].at - events[x].at).slice(0, MAX_EVENT_LIST);
+  const outEv = {};
+  for (const k of keep) outEv[k] = events[k];
+  const outDel = {};
+  for (const k of Object.keys(del).filter((k) => !outEv[k]).sort((x, y) => del[y] - del[x]).slice(0, MAX_EVENT_LIST)) outDel[k] = del[k];
+  return { events: outEv, del: outDel };
+}

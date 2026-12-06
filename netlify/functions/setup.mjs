@@ -1,5 +1,5 @@
 import { safe, json, checkLicense, verifyToken, licenses, setupsStore, cleanEventName, setupKeyFor as keyFor, extrasOf } from '../lib/core.mjs';
-import { mergeProfiles, mergeThemes, mergeFrames, cleanSpinLook, mergeSpinPresets, mergeSpinActiveLook } from '../lib/profiles-merge.mjs';
+import { mergeProfiles, mergeThemes, mergeFrames, cleanSpinLook, mergeSpinPresets, mergeSpinActiveLook, mergeEventIndex, cleanEventIndex } from '../lib/profiles-merge.mjs';
 import { readLicence, readMap, appDevice } from '../lib/license.mjs';
 
 // Saves and loads the booth's Setup (layout, theme, backdrop, event name,
@@ -101,11 +101,22 @@ export default safe(async (req) => {
 
   const owner = rec && rec.kind === 'bonus' && rec.parent ? rec.parent : codeKey;
   const cleanEv = cleanEventName(b.event || '');
+  // Laptop / tablet apps on a non-Lifetime licence also keep one setup per event name when the booth asks for it
+  // (perEvent), so next week's events can be set up ahead and two booths on different events keep their own design.
+  // Their old single setup stays at the code's own key: it is what a blank event name uses, and what a new event starts from.
+  const appPerEvent = !folderPrefix && !!(b.licence && b.mid) && b.perEvent === true;
   let scope = owner;
   if (folderPrefix) scope += '|' + (cleanEv.toLowerCase() || '_');
+  else if (appPerEvent && cleanEv) scope += '|ev|' + cleanEv.toLowerCase();
   const id = keyFor(scope);
   const ownerId = keyFor('own|' + owner);
   const store = setupsStore();
+  const eventScoped = !!(cleanEv && (folderPrefix || appPerEvent));
+  // The list of events this code has a saved setup for (setups are stored under hashed keys, so they can't be listed).
+  async function readEventIndex() {
+    const d = await store.get(ownerId + '_events', { type: 'json' }).catch(() => null);
+    return { events: (d && d.events) || {}, del: (d && d.del) || {} };
+  }
 
   // Ensures the account-level frames store (`ownerId + '_frames'`) exists and rescues any legacy
   // frames stored inside event setups or saved profiles so previously uploaded frames reappear automatically.
@@ -177,6 +188,14 @@ export default safe(async (req) => {
           if (legacy) { doc = legacy; docId = legacyId; }
         }
       }
+      // An app event with nothing saved yet starts from the code's single (pre-events) setup; carried tells the booth
+      // it may keep the design it already shows instead.
+      let carried = false;
+      if (!doc && appPerEvent && cleanEv) {
+        const legacyId = keyFor(owner);
+        const legacy = await store.get(legacyId, { type: 'json' });
+        if (legacy) { doc = legacy; docId = legacyId; carried = true; }
+      }
       const image = doc && doc.hasImage ? await store.get(docId + '_img') : null;
       const ownerRec = owner === codeKey ? rec : await licenses().get(owner, { type: 'json' });   // a frame Admin made for this renter
       const sf = ownerRec && ownerRec.startFrame;
@@ -189,6 +208,7 @@ export default safe(async (req) => {
         updatedAt: doc ? doc.updatedAt : 0,
         image: image || null,
         ...(latestEvent ? { latestEvent } : {}),
+        ...(carried ? { carried: true } : {}),
         startFrame: sf ? { id: sf.id, name: sf.name } : null,
         startLogo: sl ? { id: sl.id, name: sl.name } : null,
         startName: sn,
@@ -233,6 +253,13 @@ export default safe(async (req) => {
       if (folderPrefix) {
         await store.setJSON(ownerId + '_latest', { docId: id, event: cleanEv, updatedAt });
       }
+      if (eventScoped) {
+        try {
+          const idx = await readEventIndex();
+          const merged = mergeEventIndex(idx, { events: { [cleanEv.toLowerCase()]: { name: cleanEv, at: updatedAt } }, del: {} });
+          await store.setJSON(ownerId + '_events', merged);
+        } catch { /* the list is only a convenience */ }
+      }
       // Passively preserve any uploaded frames inside the account-level library (merge-only, never deletes).
       if (Array.isArray(parsedSettings.frames) && parsedSettings.frames.length) {
         try {
@@ -247,6 +274,16 @@ export default safe(async (req) => {
         } catch { /* non-fatal */ }
       }
       return json({ ok: true, updatedAt });
+    }
+
+    // ---- Events picker: the events this code has a saved setup for ----
+    // The device sends the events it knows (and the ones it removed); the merged list comes back.
+    case 'events-list': {
+      const idx = await readEventIndex();
+      const incoming = cleanEventIndex(b.index);
+      const merged = mergeEventIndex(idx, incoming);
+      if (JSON.stringify(merged) !== JSON.stringify(idx)) await store.setJSON(ownerId + '_events', merged).catch(() => {});
+      return json({ ok: true, ...merged });
     }
 
     // ---- Uploaded images (frame overlay, logo, props), shutter WAVs, and trimmed 360 music loops ----

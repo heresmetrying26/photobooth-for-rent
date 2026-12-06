@@ -91,6 +91,7 @@ function makeScope(over = {}) {
     printerMap: { '4x6': 'HiTi P525L' }, printPrefs: {}, helperOn: true, plainResult: false,
     previewCanvas: null, receiptPrintGrey: false, receiptPrint58: false, RECEIPT_W: 576, PRINT_DPI: 300,
     PAIR_CACHE: {}, wifiPrinter: null, sheet: null,
+    driverPaperMap: {}, paperChecks: {}, checkPaper: () => null,
     layoutDef: (k) => ({ kind: (k || S.currentLayout) === 'myframe' ? 'frame' : 'strip', shots: 3 }),
     paperFor: (k) => PAPER[k] || null, isReceiptPaper: () => false, isThermalPrintTarget: () => false,
     canReusePreviewCanvas: () => false, btPrintCanvas: (c) => c, pbReleaseCanvas: () => {},
@@ -108,7 +109,8 @@ function makeScope(over = {}) {
   return S;
 }
 const GLOBALS = new Set(['Math', 'JSON', 'Object', 'Array', 'String', 'Number', 'Boolean', 'Date', 'Map', 'Set', 'Promise', 'RegExp', 'Error', 'console', 'undefined', 'NaN', 'Infinity', 'isFinite', 'parseInt', 'parseFloat', 'setTimeout', 'Symbol']);
-const NAMES = ['isStripLayout', 'isDoubleStripDesign', 'framePairsGeom', 'spotsKey', 'frameById', 'activeFrame', 'printerKey', 'isCutQueueName', 'wholePrinterFor', 'printerFor', 'isDyeSubPrinter', 'printerCutsStripSheet', 'stripTwoUp', 'cutAllowanceNote', 'buildPrintCanvas'];
+const NAMES = ['isStripLayout', 'isDoubleStripDesign', 'framePairsGeom', 'spotsKey', 'frameById', 'activeFrame', 'printerKey', 'isCutQueueName', 'wholePrinterFor', 'printerFor', 'isDyeSubPrinter', 'printerCutsStripSheet', 'stripTwoUp', 'cutAllowanceNote', 'buildPrintCanvas',
+  'driverPaperKey', 'driverPaperSaved', 'isHitiPrinter', 'driverPaperFor', 'driverPaperShown', 'driverPaperAutoValue', 'paperCheckKey', 'hitiPaperAdvice'];
 const SRC = NAMES.map(fnSource).join('\n') + '\nconst DYE_SUB_PRINTER_RE = ' + valueOf('DYE_SUB_PRINTER_RE') + ';\nvar DYE_SUB_CUT_LOSS_MM = ' + valueOf('DYE_SUB_CUT_LOSS_MM') + ';';
 function booth(over) {
   const S = makeScope(over);
@@ -193,6 +195,67 @@ test('a real 2x6 strip template on a HiTi still makes the classic two-strips she
   assert.equal(c.width, 1200); assert.equal(c.height, 1800);
   assert.equal(c._pbAutoTwoUp4x6, true);
   assert.ok(c.ctx.calls.some((x) => x[0] === 'drawTwoUpStripsAroundCut'), 'two copies side by side');
+});
+
+// ---------------- HiTi follows its own Paper Size (like DSLRBooth) ----------------
+test('a HiTi with nothing saved uses the HiTi window’s Paper Size ("driver"); other printers keep Auto match', () => {
+  const B = booth();
+  for (const n of ['HiTi P525L', 'HiTi 2x6 cut', 'HiTi_P525L', 'HITI P750L']) {
+    assert.equal(B.driverPaperFor(n, '4x6'), 'driver', n + ' 4R');
+    assert.equal(B.driverPaperFor(n, '4x6', true), 'driver', n + ' strips');
+    assert.equal(B.driverPaperShown(n, '4x6'), 'driver', n + ' list shows it');
+  }
+  for (const n of ['DNP DS-RX1', 'Mitsubishi CP-D80DW', 'EPSON L8050 Series', 'Canon SELPHY CP1500']) {
+    assert.equal(B.driverPaperFor(n, '4x6'), '', n + ' unchanged (Auto match)');
+    assert.equal(B.driverPaperAutoValue(n), '', n);
+  }
+  assert.equal(B.driverPaperFor('HiTi P525L', ''), '', 'no paper: nothing');
+});
+
+test('on a HiTi, picking Auto match brings back the app’s own paper choice; a picked slot is sent as picked', () => {
+  const map = {};
+  const B = booth({ driverPaperMap: map });
+  assert.equal(B.driverPaperAutoValue('HiTi P525L'), 'auto');
+  map['HiTi P525L|4x6'] = 'auto';
+  assert.equal(B.driverPaperFor('HiTi P525L', '4x6'), '', 'auto match: the app picks (helper gets no paper name)');
+  assert.equal(B.driverPaperShown('HiTi P525L', '4x6'), 'auto', 'the list shows Auto match');
+  map['HiTi P525L|4x6'] = '6x4-Split (6x2 2 prints)';
+  assert.equal(B.driverPaperFor('HiTi P525L', '4x6'), '6x4-Split (6x2 2 prints)');
+  map['DNP DS-RX1|4x6'] = 'auto';                                     // copied from a HiTi: still plain Auto match
+  assert.equal(B.driverPaperFor('DNP DS-RX1', '4x6'), '');
+  assert.equal(B.driverPaperShown('DNP DS-RX1', '4x6'), '');
+});
+
+test('the HiTi advice reads the HiTi window’s Paper Size and says what will happen', () => {
+  const list = [
+    { key: '6x4', name: '6x4 / 152x100mm', w: 104.9, h: 156.2 },
+    { key: 's', name: '6x4-Split (6x2 2 prints)', w: 105.9, h: 157.0 },
+    { key: 'u', name: '6x8-2UP/6x4', w: 105.4, h: 156.7 },
+    { key: '6x8', name: '6x8 / 152x203mm', w: 156.2, h: 206.0 },
+    { key: 's16', name: '6x4-Split (6x1.6 2 prints)', w: 88.9, h: 157.0 }
+  ];
+  const adv = (def, paperKey, strip) => {
+    const checks = {};
+    const B0 = booth();
+    checks[B0.paperCheckKey('HiTi P525L', PAPER[paperKey], true)] = { state: 'ok', def, paperList: list };
+    return booth({ paperChecks: checks }).hitiPaperAdvice('HiTi P525L', PAPER[paperKey], strip);
+  };
+  assert.match(adv('6x4-Split (6x2 2 prints)', '4x6', true), /cut into two 2×6 strips\. ✓/, 'two-strip layout on Split: good');
+  assert.match(adv('6x4 / 152x100mm', '4x6', true), /uncut.*6x4-Split \(6x2 2 prints\)/, 'two-strip layout on 6x4: tells how to cut');
+  assert.match(adv('6x4 / 152x100mm', '4x6', false), /whole 4R prints\. ✓/, 'single 4R on 6x4: good');
+  assert.match(adv('6x4-Split (6x2 2 prints)', '4x6', false), /cut in half.*set it to “6x4”/, 'single 4R on Split: warns');
+  assert.match(adv('6x4 / 152x100mm', '2x6', true), /uncut/, '2x6 paper on 6x4: warns');
+  assert.match(adv('6x8-2UP/6x4', '4x6', false), /several photos on one sheet/, 'multi-print slot: warns');
+  assert.match(adv('6x8 / 152x203mm', '4x6', false), /set to “6x8 \/ 152x203mm” but this booth prints 4R/, 'wrong size: warns');
+  assert.match(adv('6x8 / 152x203mm', '6x8', false) || 'nothing', /nothing/, '6x8 on 6x8: nothing to say');
+  assert.equal(booth().hitiPaperAdvice('HiTi P525L', PAPER['4x6'], true), '', 'setting not read yet: says nothing (and asks for it)');
+  assert.equal(booth().hitiPaperAdvice('DNP DS-RX1', PAPER['4x6'], true), '', 'not a HiTi');
+});
+
+test('the built page has the one-time HiTi notice, shown only from the Printer settings', () => {
+  for (const needle of ['id="hitiPaperModal"', 'HiTi printers now print like DSLRBooth', "const HITI_NOTICE_KEY = 'pb_hiti_driver_paper_notice'", 'if (!ps || !ps.offsetParent) return;', 'maybeShowHitiNotice(isHitiPrinter(name)']) {
+    assert.ok(html.includes(needle), 'missing: ' + needle);
+  }
 });
 
 // ---------------- the laptop side, with what the booth sends ----------------

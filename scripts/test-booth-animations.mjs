@@ -19,7 +19,7 @@ for (const id of [
   'welcomeAnimChips', 'welcomeFloatSampleToggle', 'welcomeCornerSampleToggle',
   'lookUpCueToggle', 'pbLookUpCue', 'readyIntroToggle', 'readyIntroStyleChips',
   'readyIntroThemeChips', 'readyIntroThemeHint', 'readyIntroPreviewBtn',
-  'pbReadySplash', 'readyTitle',
+  'pbReadySplash', 'readyKicker', 'readyTitle',
   'resultAnimChips', 'resultAnimPreviewBtn',
   'printThankYouToggle', 'pbReceiptSlot', 'pbQrReceiptSlot', 'pbPrintSheen', 'pbPrintBeat'
 ]) {
@@ -28,10 +28,10 @@ for (const id of [
 ok('All animation Setup controls & stage overlay DOM elements present in protected/booth.html');
 
 // 2. Check Guest Screen (2nd monitor) template carries mirrored animation elements
-for (const gid of ['id="gLookUp"', 'id="gReadyTitle"', 'id="gReadySplash"', 'id="gReceiptSlot"', 'id="gPrintSheen"', 'id="gPrintBeat"']) {
+for (const gid of ['id="gLookUp"', 'id="gReadyKicker"', 'id="gReadyTitle"', 'id="gReadySplash"', 'id="gReceiptSlot"', 'id="gPrintSheen"', 'id="gPrintBeat"']) {
   if (!built.includes(gid)) fail('missing 2nd-monitor Guest Screen element ' + gid);
 }
-ok('2nd-monitor Guest Screen template includes Look-Up cue, themed Are You Ready splash, Receipt slot, Print sheen & Thank-You beat');
+ok('2nd-monitor Guest Screen template includes Look-Up cue, themed Are You Ready splash & kicker, Receipt slot, Print sheen & Thank-You beat');
 
 // 3. Check top-level var hygiene & zero shadowBlur in protected/src/ui/booth-animations.js
 const animSrc = readFileSync(join(ROOT, 'protected', 'src', 'ui', 'booth-animations.js'), 'utf8');
@@ -306,9 +306,288 @@ if (vm.runInContext('pbResolveReadyTheme()', ctx) !== 'halloween') fail('Explici
 if (vm.runInContext("pbReadyInkFor('#FFFFFF')", ctx) !== '#1C1A1E') fail('pbReadyInkFor should pick dark ink on bright accent');
 vm.runInContext("lumOf = () => 0.2", ctx);
 if (vm.runInContext("pbReadyInkFor('#C93D27')", ctx) !== '#FFFFFF') fail('pbReadyInkFor should pick white ink on dark accent');
-vm.runInContext("pbPlayReadySplash(); pbPlayReadyGo(); pbClearReadySplash();", ctx);
+const goRet = vm.runInContext("pbPlayReadySplash(); pbPlayReadyGo();", ctx);
+if (!goRet || typeof goRet.then !== 'function') fail('pbPlayReadyGo should return a Promise so startSession can await it cleanly');
+vm.runInContext("pbClearReadySplash();", ctx);
 if (vm.runInContext('_pbReadyTimers.length', ctx) !== 0) fail('pbClearReadySplash did not clear active splash timers');
-ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, contrast ink, and timer cleanup verified');
+if (vm.runInContext('_pbReadyGoResolve', ctx) !== null) fail('pbClearReadySplash did not clear pending _pbReadyGoResolve');
+ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, Promise launch beat, contrast ink, and timer cleanup verified');
+
+// 6. End-to-End Virtual-Clock + DOM Behavioral Test:
+//    Proves live session splash/go timings, Cancel abort, and Setup 4-step tap-to-advance simulator across ALL 30 (theme x style) combos
+{
+  let vNow = 0;
+  let tidSeq = 1;
+  const timers = new Map();
+  const fakeSetTimeout = (fn, ms) => {
+    const id = tidSeq++;
+    timers.set(id, { at: vNow + Math.max(0, Number(ms) || 0), fn });
+    return id;
+  };
+  const fakeClearTimeout = (id) => { timers.delete(id); };
+  const advanceClock = (ms) => {
+    const target = vNow + ms;
+    while (true) {
+      let nextId = null, nextAt = Infinity;
+      for (const [id, t] of timers.entries()) {
+        if (t.at <= target && t.at < nextAt) { nextAt = t.at; nextId = id; }
+      }
+      if (nextId === null) break;
+      const entry = timers.get(nextId);
+      timers.delete(nextId);
+      vNow = entry.at;
+      entry.fn();
+    }
+    vNow = target;
+  };
+
+  // Minimal DOM node with real classList, attributes, querySelector, innerHTML parser for our simulator & stage elements, and events
+  class MockEl {
+    constructor(tag, id = '', classes = [], attrs = {}) {
+      this.tagName = tag.toUpperCase();
+      this.id = id;
+      this._classes = new Set(classes.filter(Boolean));
+      this._attrs = { ...attrs };
+      this.hidden = !!attrs.hidden;
+      this.textContent = '';
+      this.children = [];
+      this.parentNode = null;
+      this.listeners = {};
+      this.style = { _props: {}, setProperty(k, v) { this._props[k] = v; } };
+      this.classList = {
+        add: (...cs) => cs.forEach((c) => c && this._classes.add(c)),
+        remove: (...cs) => cs.forEach((c) => this._classes.delete(c)),
+        toggle: (c, f) => { const on = f === undefined ? !this._classes.has(c) : !!f; if (on) this._classes.add(c); else this._classes.delete(c); },
+        contains: (c) => this._classes.has(c)
+      };
+    }
+    get offsetWidth() { return 460; }
+    setAttribute(k, v) { this._attrs[k] = String(v); if (k === 'id') this.id = String(v); if (k === 'hidden') this.hidden = true; }
+    getAttribute(k) { return this._attrs[k] ?? null; }
+    removeAttribute(k) { delete this._attrs[k]; if (k === 'hidden') this.hidden = false; }
+    appendChild(ch) { ch.parentNode = this; this.children.push(ch); return ch; }
+    remove() { if (this.parentNode) { const i = this.parentNode.children.indexOf(this); if (i >= 0) this.parentNode.children.splice(i, 1); this.parentNode = null; } }
+    addEventListener(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); }
+    removeEventListener(ev, fn) { if (this.listeners[ev]) this.listeners[ev] = this.listeners[ev].filter((f) => f !== fn); }
+    click() {
+      let stopped = false;
+      const ev = { target: this, stopPropagation() { stopped = true; }, preventDefault() {} };
+      let cur = this;
+      while (cur && !stopped) {
+        for (const fn of (cur.listeners.click || []).slice()) fn(ev);
+        cur = cur.parentNode;
+      }
+    }
+    set innerHTML(html) {
+      this.children = [];
+      const stack = [this];
+      const tagRe = /<\/?([a-zA-Z0-9]+)([^>]*)>/g;
+      let m;
+      while ((m = tagRe.exec(html))) {
+        const full = m[0], tag = m[1], attrStr = m[2] || '';
+        if (full.startsWith('</')) {
+          if (stack.length > 1) stack.pop();
+          continue;
+        }
+        const attrs = {};
+        const aRe = /([a-zA-Z0-9_-]+)(?:="([^"]*)")?/g;
+        let am;
+        while ((am = aRe.exec(attrStr))) {
+          attrs[am[1]] = am[2] !== undefined ? am[2] : true;
+        }
+        const classes = typeof attrs.class === 'string' ? attrs.class.split(/\s+/) : [];
+        const node = new MockEl(tag, typeof attrs.id === 'string' ? attrs.id : '', classes, attrs);
+        stack[stack.length - 1].appendChild(node);
+        if (!full.endsWith('/>') && !['img', 'input', 'br'].includes(tag.toLowerCase())) stack.push(node);
+      }
+    }
+    matches(sel) {
+      if (sel.startsWith('#')) return this.id === sel.slice(1);
+      if (sel.startsWith('.')) return this._classes.has(sel.slice(1));
+      return this.tagName === sel.toUpperCase();
+    }
+    querySelector(sel) {
+      for (const ch of this.children) {
+        if (ch.matches(sel)) return ch;
+        const found = ch.querySelector(sel);
+        if (found) return found;
+      }
+      return null;
+    }
+  }
+
+  const body = new MockEl('body');
+  const pbReadySplash = new MockEl('div', 'pbReadySplash', ['pb-ready-splash'], { hidden: true });
+  pbReadySplash.appendChild(new MockEl('span', '', ['pb-rs-kicker']));
+  pbReadySplash.appendChild(new MockEl('strong', '', ['pb-rs-title']));
+  pbReadySplash.appendChild(new MockEl('span', '', ['pb-rs-sub']));
+  const readyOverlay = new MockEl('div', 'readyOverlay', ['ready-overlay']);
+  const readyKicker = new MockEl('span', 'readyKicker', ['pb-ro-kicker'], { hidden: true });
+  const readyTitle = new MockEl('p', 'readyTitle', ['ready-title']);
+  readyOverlay.appendChild(readyKicker);
+  readyOverlay.appendChild(readyTitle);
+  body.appendChild(readyOverlay);
+  body.appendChild(pbReadySplash);
+
+  let chimeCount = 0, shutterCount = 0;
+  const guestEvents = [];
+  const docListeners = {};
+  const simDoc = {
+    hidden: false,
+    body,
+    getElementById(id) { return body.querySelector('#' + id); },
+    createElement(tag) { return new MockEl(tag); },
+    addEventListener(ev, fn) { (docListeners[ev] = docListeners[ev] || []).push(fn); },
+    removeEventListener(ev, fn) { if (docListeners[ev]) docListeners[ev] = docListeners[ev].filter((f) => f !== fn); }
+  };
+  const simWin = {
+    matchMedia: () => ({ matches: false }),
+    addEventListener() {},
+    requestAnimationFrame: () => 1,
+    cancelAnimationFrame() {}
+  };
+  simWin.window = simWin;
+  const simCtx = vm.createContext({
+    Math, Date, Promise, Float32Array, Int16Array, Uint8Array, ArrayBuffer, DataView,
+    setTimeout: fakeSetTimeout, clearTimeout: fakeClearTimeout,
+    performance: { now: () => vNow },
+    navigator: { deviceMemory: 8, hardwareConcurrency: 8 },
+    window: simWin, document: simDoc,
+    welcomeDecoStyle: 'none', welcomePalette: 'charm-pink', welcomeBtnColor: '#C93D27', welcomeCardBg: '#ffffff',
+    isReceiptLayoutNow: () => false, isLowRamIos: () => false, lumOf: () => 0.3,
+    shotsNeeded: () => 4,
+    fxStartChime: () => { chimeCount++; },
+    fxShutter: () => { shutterCount++; },
+    guestCall: (what, a, b) => { guestEvents.push({ what, a, b, at: vNow }); }
+  });
+  vm.runInContext(animSrc, simCtx, { filename: 'sim_anim.js' });
+
+  // A. Live Booth Timing Verification (Valentine + Kinetic Pop, Christmas + Curtain)
+  vm.runInContext("readyIntroOn = true; readyIntroStyle = 'pop'; readyIntroTheme = 'valentine'; pbPlayReadySplash();", simCtx);
+  if (pbReadySplash.hidden || !pbReadySplash.classList.contains('on')) fail('live pbPlayReadySplash did not show #pbReadySplash');
+  if (pbReadySplash.getAttribute('data-rtheme') !== 'valentine') fail('live #pbReadySplash missing data-rtheme="valentine"');
+  if (readyOverlay.getAttribute('data-rtheme') !== 'valentine') fail('live #readyOverlay missing persistent data-rtheme="valentine"');
+  if (readyKicker.hidden || !readyKicker.textContent.includes('FEEL THE LOVE')) fail('live #readyKicker not populated for valentine');
+  if (readyTitle.textContent !== 'Ready for Love?') fail('live #readyTitle wrong for valentine: ' + readyTitle.textContent);
+  advanceClock(1200);
+  if (pbReadySplash.hidden || pbReadySplash.classList.contains('leaving')) fail('live "ARE YOU READY?" disappeared too early at 1200ms (must hold >= 1550ms)');
+  advanceClock(400); // t=1600
+  if (!pbReadySplash.classList.contains('leaving')) fail('live #pbReadySplash should enter .leaving at 1550ms');
+  advanceClock(450); // t=2050
+  if (!pbReadySplash.hidden) fail('live #pbReadySplash should hide cleanly after exit animation');
+  if (readyOverlay.getAttribute('data-rtheme') !== 'valentine' || readyKicker.hidden) fail('live #readyOverlay lost its theme after splash hid');
+
+  // Verify Curtain hold >= 1650ms
+  vm.runInContext("readyIntroStyle = 'curtain'; readyIntroTheme = 'christmas'; pbPlayReadySplash();", simCtx);
+  if (!pbReadySplash.classList.contains('is-curtain')) fail('Curtain style did not set .is-curtain');
+  advanceClock(1400);
+  if (pbReadySplash.classList.contains('leaving') || pbReadySplash.hidden) fail('Curtain splash left too early at 1400ms (must hold >= 1650ms)');
+  advanceClock(900); // t=2300
+  if (!pbReadySplash.hidden) fail('Curtain splash did not finish cleanly after parting');
+
+  // Verify pbPlayReadyGo() holds "LOVE & POSE!" visibly (>= 1150ms) and resolves its Promise at 1550ms
+  vm.runInContext("readyIntroStyle = 'pop'; readyIntroTheme = 'valentine';", simCtx);
+  let goResolved = false;
+  const goPromise = vm.runInContext("pbPlayReadyGo();", simCtx);
+  goPromise.then(() => { goResolved = true; });
+  if (pbReadySplash.hidden || !pbReadySplash.classList.contains('is-go')) fail('pbPlayReadyGo did not show is-go splash');
+  if (pbReadySplash.querySelector('.pb-rs-title').textContent !== 'LOVE & POSE!') fail('pbPlayReadyGo title should be LOVE & POSE!');
+  advanceClock(1000);
+  await Promise.resolve();
+  if (goResolved || pbReadySplash.hidden || pbReadySplash.classList.contains('leaving')) fail('"LOVE & POSE!" disappeared too early at 1000ms');
+  advanceClock(200); // 1200ms -> leaving
+  if (!pbReadySplash.classList.contains('leaving')) fail('"LOVE & POSE!" should start leaving at 1150ms');
+  advanceClock(400); // 1600ms -> resolved
+  await Promise.resolve();
+  if (!goResolved || !pbReadySplash.hidden) fail('pbPlayReadyGo Promise did not resolve cleanly at 1550ms');
+
+  // Verify Cancel mid-beat immediately resolves pbPlayReadyGo Promise & clears timers
+  let cancelResolved = false;
+  vm.runInContext("pbPlayReadyGo();", simCtx).then(() => { cancelResolved = true; });
+  advanceClock(300);
+  vm.runInContext("pbClearReadySplash();", simCtx);
+  await Promise.resolve();
+  if (!cancelResolved || !pbReadySplash.hidden || timers.size !== 0) fail('Cancel mid-launch beat did not immediately resolve Promise & clear timers');
+  ok('Live booth timings verified (1.55s Pop / 1.65s Curtain hold, persistent Mirror theme, 1.55s awaited LOVE & POSE!, instant Cancel)');
+
+  // B. Interactive Setup Preview Simulator across ALL 30 (10 themes x 3 styles) combinations
+  const allThemes = ['auto', 'classic', 'christmas', 'newyear', 'wedding', 'birthday', 'valentine', 'halloween', 'graduation', 'fiesta'];
+  const allStyles = ['pop', 'curtain', 'minimal'];
+  for (const rt of allThemes) {
+    for (const st of allStyles) {
+      vm.runInContext(`readyIntroTheme = '${rt}'; readyIntroStyle = '${st}'; pbPreviewReadyIntro();`, simCtx);
+      const ov = simDoc.getElementById('pbReadyDemoOv');
+      if (!ov) { fail(`pbPreviewReadyIntro failed to mount for ${rt}/${st}`); continue; }
+      const stage = ov.querySelector('.pb-ready-demo-stage');
+      const sp = ov.querySelector('.pb-ready-splash');
+      const ui = ov.querySelector('.pb-ready-demo-ui');
+      const badge = ov.querySelector('#pbDemoStepBadge');
+      const closeBtn = ov.querySelector('#pbDemoCloseBtn');
+      if (st !== 'minimal') {
+        // Step 1: Must hold indefinitely (test 10 full seconds without clicking!)
+        advanceClock(10000);
+        if (sp.hidden || !sp.classList.contains('on') || sp.classList.contains('leaving')) {
+          fail(`Simulator Step 1 vanished prematurely after 10s for ${rt}/${st}`);
+        }
+        if (st === 'curtain' && !sp.classList.contains('is-curtain')) fail(`Simulator missing .is-curtain for ${rt}/${st}`);
+        // Tap stage -> reveal mirror
+        stage.click();
+        advanceClock(600);
+        if (!sp.hidden || ui.hidden || !badge.textContent.includes('Step 2 / 4')) {
+          fail(`Simulator failed to transition to Step 2 for ${rt}/${st} (badge=${badge.textContent})`);
+        }
+        // Step 2: Must hold indefinitely until Tap to start
+        advanceClock(10000);
+        if (ui.hidden || !simDoc.getElementById('pbReadyDemoOv')) {
+          fail(`Simulator Step 2 auto-closed after 10s for ${rt}/${st}`);
+        }
+        // Tap "Tap to start" -> Step 3 Launch Beat (LOVE & POSE! / HO HO POSE! / etc.)
+        const tapBtn = ov.querySelector('.pb-demo-tap-btn');
+        tapBtn.click();
+        advanceClock(10000); // Must STAY VISIBLE for 10 full seconds waiting for tap!
+        if (sp.hidden || !sp.classList.contains('is-go') || !badge.textContent.includes('Step 3 / 4')) {
+          fail(`Simulator Step 3 launch beat vanished prematurely for ${rt}/${st}`);
+        }
+        // Tap stage -> Step 4 Countdown -> Look Up -> Flash -> Preview complete (stays open!)
+        stage.click();
+        advanceClock(4500);
+        if (!badge.textContent.includes('Preview complete') || !simDoc.getElementById('pbReadyDemoOv')) {
+          fail(`Simulator Step 4 did not complete cleanly for ${rt}/${st} (badge=${badge.textContent})`);
+        }
+      } else {
+        // Minimal starts directly at Live Mirror (Step 1 / 2) and waits indefinitely
+        advanceClock(10000);
+        if (!sp.hidden || ui.hidden || !badge.textContent.includes('Step 1 / 2')) {
+          fail(`Minimal simulator Step 1 invalid for ${rt}`);
+        }
+        stage.click();
+        advanceClock(4500);
+        if (!badge.textContent.includes('Preview complete')) {
+          fail(`Minimal simulator did not complete countdown for ${rt}`);
+        }
+      }
+      closeBtn.click();
+      if (simDoc.getElementById('pbReadyDemoOv')) fail(`Simulator Close button failed for ${rt}/${st}`);
+    }
+  }
+  if (timers.size !== 0) fail('Simulator left ' + timers.size + ' active timer(s) after close');
+  ok('Interactive Setup Preview Simulator verified across all 30 (theme x style) combos (10s tap-wait holds, tap-to-advance, 0 leaked timers)');
+
+  // C. Verify built booth.html wiring for ghost-click guard, awaited launch beat, and upgraded reveal durations
+  for (const snippet of [
+    'Date.now() - _readyOpenedAt < 420',
+    'await readyGoPromise',
+    'pbReceiptFeed 1.95s',
+    'pbStudioSlide 1.05s',
+    'pbPolaroidDev 1.60s',
+    'pbFlashPop 0.95s',
+    'pbResultSheen 1.45s',
+    'pbDevelopVeil 1.55s'
+  ]) {
+    if (!built.includes(snippet)) fail('missing upgraded animation timing/guard in protected/booth.html: ' + snippet);
+  }
+  ok('Built protected/booth.html verified for ghost-click guard, awaited launch beat, and upgraded reveal durations');
+}
 
 if (bad) { console.error(bad + ' failure(s).'); process.exit(1); }
 console.log('ALL ANIMATION CHECKS PASSED.');

@@ -19,8 +19,9 @@ import { verifyDesktopAppAuth } from '../lib/license.mjs';
 //   qr       { amount, prints, label } -> { id, image, expiresAt, test }   (QR Ph from the renter's PayMongo)
 //   status   { id }             -> { status: awaiting|paid|expired }
 //   simulate { id }             test keys only: pretend the guest paid
-// My Events (code, or the booth's token on that device):
+// My Events (code, the booth's token on that device, or the laptop app's licence + machine ID):
 //   my.status / my.connect { key, pin, newPin } / my.disconnect { pin } / my.payments / my.batches
+//   The booth's Setup > Guest payment also calls my.connect / my.disconnect, so a renter can paste the PayMongo key there.
 export default safe(async (req, context) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const b = await req.json().catch(() => null);
@@ -45,6 +46,13 @@ export default safe(async (req, context) => {
       if (!p || p.t !== 'rental') return json({ error: 'signin' }, 401);
       rec = await L.get(p.k, { type: 'json' });
       if (!rec || !devicesOf(rec).some((d) => d.id === p.d) || p.d !== String(b.deviceId || '')) return json({ error: 'signin' }, 401);
+    } else if (b.licence && b.mid) {
+      // The laptop app (Online Mode): signed in by its licence + machine ID, the same way as the booth actions below.
+      // This is what lets the booth's Setup take the PayMongo key directly (my.connect) instead of only My Events.
+      const desk = await verifyDesktopAppAuth(b, { requireOnline: false });
+      if (!desk) return json({ error: 'signin' }, 401);
+      if (!desk.ok) return json({ error: desk.error, reason: desk.reason }, desk.status);
+      rec = desk.parentRec;
     } else return json({ error: 'signin' }, 401);
     if (rec.kind === 'bonus' && rec.parent) rec = (await L.get(rec.parent, { type: 'json' })) || rec;
     if (rec.status === 'revoked') return json({ error: 'This code has been disabled. Please contact the owner.' }, 403);

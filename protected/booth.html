@@ -21050,6 +21050,23 @@ html.fs-open .toast { z-index: 2147483000; }
       image-rendering: pixelated;
     }
 
+    /* The renter's own GCash QR is a picture, not a drawn code: smooth scaling keeps it scannable. */
+    #payGcashImg {
+      image-rendering: auto;
+    }
+
+    .pay-gcash-name {
+      margin: 10px 0 0;
+      font: 800 16px 'Manrope', sans-serif;
+      color: #1C1A1E;
+    }
+
+    .pay-gcash-then {
+      margin-top: 4px;
+      color: #6b666c;
+      font-weight: 600;
+    }
+
     .pay-qr-wait {
       position: absolute;
       inset: 0;
@@ -26368,11 +26385,11 @@ html.fs-open .toast { z-index: 2147483000; }
 
     #stageFrame.pb-anim-receipt-feed #previewCanvas,
     #afterPvFrame.pb-anim-receipt-feed #afterPreviewImg {
-      animation: pbReceiptFeed 1.48s linear forwards;
+      animation: pbReceiptFeed 1.95s linear forwards;
     }
 
     #qrPopOv.pb-anim-receipt-feed #qrPopPhoto {
-      animation: pbReceiptFeedCentered 1.48s linear forwards;
+      animation: pbReceiptFeedCentered 1.95s linear forwards;
     }
 
     /* ---- Normal Photobooth Result Reveals (100% compositor transform + opacity — zero filter: blur) ---- */
@@ -26390,7 +26407,7 @@ html.fs-open .toast { z-index: 2147483000; }
       position: absolute;
       inset: -25%;
       background: linear-gradient(112deg, transparent 36%, rgba(255, 255, 255, 0.56) 50%, transparent 64%);
-      animation: pbResultSheen 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: pbResultSheen 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     .pb-print-sheen.on {
@@ -26399,12 +26416,12 @@ html.fs-open .toast { z-index: 2147483000; }
 
     .pb-print-sheen.is-develop {
       background: #fffdf8;
-      animation: pbDevelopVeil 1.08s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: pbDevelopVeil 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     .pb-print-sheen.is-flash {
       background: #ffffff;
-      animation: pbFlashVeil 0.48s ease-out forwards;
+      animation: pbFlashVeil 0.65s ease-out forwards;
     }
 
     @keyframes pbDevelopVeil {
@@ -26462,29 +26479,29 @@ html.fs-open .toast { z-index: 2147483000; }
 
     #stageFrame.pb-anim-studio-slide #previewCanvas,
     #afterPvFrame.pb-anim-studio-slide #afterPreviewImg {
-      animation: pbStudioSlide 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: pbStudioSlide 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     #qrPopOv.pb-anim-studio-slide #qrPopPhoto {
-      animation: pbStudioSlideCentered 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: pbStudioSlideCentered 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     #stageFrame.pb-anim-polaroid #previewCanvas,
     #afterPvFrame.pb-anim-polaroid #afterPreviewImg {
-      animation: pbPolaroidDev 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: pbPolaroidDev 1.60s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     #qrPopOv.pb-anim-polaroid #qrPopPhoto {
-      animation: pbPolaroidDevCentered 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: pbPolaroidDevCentered 1.60s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     #stageFrame.pb-anim-flash-confetti #previewCanvas,
     #afterPvFrame.pb-anim-flash-confetti #afterPreviewImg {
-      animation: pbFlashPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: pbFlashPop 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     #qrPopOv.pb-anim-flash-confetti #qrPopPhoto {
-      animation: pbFlashPopCentered 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: pbFlashPopCentered 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     .pb-confetti-cv {
@@ -26701,9 +26718,10 @@ html.fs-open .toast { z-index: 2147483000; }
       justify-content: center;
       pointer-events: none;
       overflow: hidden;
+      contain: layout style paint;
       opacity: 0;
-      background: radial-gradient(circle at 50% 42%, rgba(28, 22, 34, 0.86) 0%, rgba(12, 11, 16, 0.96) 100%);
-      transition: opacity 0.32s ease;
+      background: radial-gradient(circle at 50% 42%, rgba(28, 22, 34, 0.88) 0%, rgba(12, 11, 16, 0.96) 100%);
+      transition: opacity 0.42s ease;
     }
 
     .pb-ready-splash[hidden] {
@@ -26719,7 +26737,7 @@ html.fs-open .toast { z-index: 2147483000; }
     }
 
     .pb-ready-splash.is-go {
-      background: radial-gradient(circle at 50% 50%, rgba(18, 16, 22, 0.56) 0%, rgba(10, 10, 14, 0.34) 100%);
+      background: radial-gradient(circle at 50% 50%, rgba(22, 18, 28, 0.84) 0%, rgba(10, 10, 16, 0.72) 100%);
     }
 
     .pb-rs-curtain-l,
@@ -26730,8 +26748,7 @@ html.fs-open .toast { z-index: 2147483000; }
       bottom: 0;
       width: 51%;
       background: linear-gradient(180deg, #1b1822 0%, #100e14 100%);
-      transition: transform 0.38s cubic-bezier(0.76, 0, 0.24, 1);
-      will-change: transform;
+      transition: transform 0.52s cubic-bezier(0.76, 0, 0.24, 1);
     }
 
     .pb-rs-curtain-l {
@@ -26793,6 +26810,11 @@ html.fs-open .toast { z-index: 2147483000; }
       animation: none;
       opacity: 0;
       transform: scale(1.16) translate3d(0, -10px, 0);
+    }
+
+    .pb-ready-splash.leaving .pb-rs-fx {
+      opacity: 0;
+      transition: opacity 0.25s ease;
     }
 
     .pb-rs-kicker {
@@ -26936,25 +26958,35 @@ html.fs-open .toast { z-index: 2147483000; }
       border-color: #FACC15;
     }
 
-    .pb-ready-splash.is-go[data-rtheme] {
-      background: radial-gradient(circle at 50% 50%, rgba(18, 16, 22, 0.56) 0%, rgba(10, 10, 14, 0.34) 100%);
-    }
+    .pb-ready-splash.is-go[data-rtheme="christmas"] { background: radial-gradient(circle at 50% 44%, rgba(160, 22, 36, 0.84) 0%, rgba(12, 50, 32, 0.86) 100%); }
+    .pb-ready-splash.is-go[data-rtheme="newyear"] { background: radial-gradient(circle at 50% 44%, rgba(68, 52, 14, 0.84) 0%, rgba(9, 12, 26, 0.88) 100%); }
+    .pb-ready-splash.is-go[data-rtheme="wedding"] { background: radial-gradient(circle at 50% 44%, rgba(64, 52, 40, 0.84) 0%, rgba(18, 15, 14, 0.86) 100%); }
+    .pb-ready-splash.is-go[data-rtheme="birthday"] { background: radial-gradient(circle at 50% 44%, rgba(126, 28, 126, 0.84) 0%, rgba(22, 14, 46, 0.86) 100%); }
+    .pb-ready-splash.is-go[data-rtheme="valentine"] { background: radial-gradient(circle at 50% 44%, rgba(154, 22, 62, 0.84) 0%, rgba(38, 8, 22, 0.86) 100%); }
+    .pb-ready-splash.is-go[data-rtheme="halloween"] { background: radial-gradient(circle at 50% 44%, rgba(98, 30, 148, 0.84) 0%, rgba(14, 9, 22, 0.88) 100%); }
+    .pb-ready-splash.is-go[data-rtheme="graduation"] { background: radial-gradient(circle at 50% 44%, rgba(30, 58, 138, 0.84) 0%, rgba(10, 18, 42, 0.88) 100%); }
+    .pb-ready-splash.is-go[data-rtheme="fiesta"] { background: radial-gradient(circle at 50% 44%, rgba(164, 56, 18, 0.84) 0%, rgba(15, 48, 58, 0.86) 100%); }
 
-    /* Ultra-light 8-element GPU accent sparkles inside themed splashes (only rendered while splash is visible) */
-    .pb-rs-fx {
+    /* Ultra-light 8-element GPU accent sparkles inside themed splashes & live mirror Ready screen */
+    .pb-rs-fx,
+    .pb-ro-fx {
       position: absolute;
       inset: 0;
       z-index: 1;
       pointer-events: none;
       overflow: hidden;
+      contain: layout style paint;
       display: none;
     }
 
-    .pb-ready-splash.on[data-rtheme]:not([data-rtheme="classic"]) .pb-rs-fx {
+    .pb-ready-splash.on[data-rtheme]:not([data-rtheme="classic"]) .pb-rs-fx,
+    .ready-overlay.ready-active:not(.edit-preview):not(.pb-ready-minimal)[data-rtheme]:not([data-rtheme="classic"]) .pb-ro-fx,
+    .pb-ready-demo-ui:not(.pb-ready-minimal)[data-rtheme]:not([data-rtheme="classic"]) .pb-ro-fx {
       display: block;
     }
 
-    .pb-rs-fx i {
+    .pb-rs-fx i,
+    .pb-ro-fx i {
       position: absolute;
       display: block;
       width: 10px;
@@ -26971,96 +27003,214 @@ html.fs-open .toast { z-index: 2147483000; }
     .pb-rs-fx i:nth-child(7) { left: 16%; top: 52%; }
     .pb-rs-fx i:nth-child(8) { left: 84%; top: 50%; }
 
-    /* Christmas snow dots + gold stars */
-    .pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i {
+    /* Edge-pinned positions on the live mirror Ready screen so faces stay 100% clear */
+    .pb-ro-fx i:nth-child(1) { left: 6%; top: 12%; }
+    .pb-ro-fx i:nth-child(2) { left: 12%; top: 82%; }
+    .pb-ro-fx i:nth-child(3) { left: 22%; top: 8%; }
+    .pb-ro-fx i:nth-child(4) { left: 78%; top: 10%; }
+    .pb-ro-fx i:nth-child(5) { left: 88%; top: 84%; }
+    .pb-ro-fx i:nth-child(6) { left: 93%; top: 18%; }
+    .pb-ro-fx i:nth-child(7) { left: 7%; top: 54%; }
+    .pb-ro-fx i:nth-child(8) { left: 92%; top: 52%; }
+
+    /* Christmas snow dots + gold stars (continuous smooth loop) */
+    .pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i,
+    .ready-overlay[data-rtheme="christmas"] .pb-ro-fx i,
+    .pb-ready-demo-ui[data-rtheme="christmas"] .pb-ro-fx i {
       border-radius: 50%;
       background: #FFFFFF;
-      animation: pbRsFall 0.95s ease-out forwards;
+      animation: pbRsFall 2.2s ease-in-out infinite;
     }
-    .pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i:nth-child(odd) {
+    .pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i:nth-child(odd),
+    .ready-overlay[data-rtheme="christmas"] .pb-ro-fx i:nth-child(odd),
+    .pb-ready-demo-ui[data-rtheme="christmas"] .pb-ro-fx i:nth-child(odd) {
       width: 14px; height: 14px; border-radius: 0; background: #FDE047;
       clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
     }
 
     /* New Year gold starbursts */
-    .pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i {
+    .pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i,
+    .ready-overlay[data-rtheme="newyear"] .pb-ro-fx i,
+    .pb-ready-demo-ui[data-rtheme="newyear"] .pb-ro-fx i {
       width: 16px; height: 16px; background: #FDE047;
       clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
-      animation: pbRsBurst 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: pbRsBurst 1.9s ease-in-out infinite;
     }
-    .pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i:nth-child(even) { background: #FFFFFF; width: 11px; height: 11px; }
+    .pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i:nth-child(even),
+    .ready-overlay[data-rtheme="newyear"] .pb-ro-fx i:nth-child(even),
+    .pb-ready-demo-ui[data-rtheme="newyear"] .pb-ro-fx i:nth-child(even) { background: #FFFFFF; width: 11px; height: 11px; }
 
     /* Wedding champagne pearls */
-    .pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i {
+    .pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i,
+    .ready-overlay[data-rtheme="wedding"] .pb-ro-fx i,
+    .pb-ready-demo-ui[data-rtheme="wedding"] .pb-ro-fx i {
       width: 10px; height: 10px; border-radius: 50%; background: #F6C978;
-      animation: pbRsRise 0.95s ease-out forwards;
+      animation: pbRsRise 2.4s ease-in-out infinite;
     }
-    .pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i:nth-child(even) { background: #FFF8E7; width: 7px; height: 7px; }
+    .pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i:nth-child(even),
+    .ready-overlay[data-rtheme="wedding"] .pb-ro-fx i:nth-child(even),
+    .pb-ready-demo-ui[data-rtheme="wedding"] .pb-ro-fx i:nth-child(even) { background: #FFF8E7; width: 7px; height: 7px; }
 
     /* Birthday & Fiesta tumbling confetti chips */
     .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i,
-    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i {
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i,
+    .ready-overlay[data-rtheme="birthday"] .pb-ro-fx i,
+    .ready-overlay[data-rtheme="fiesta"] .pb-ro-fx i,
+    .pb-ready-demo-ui[data-rtheme="birthday"] .pb-ro-fx i,
+    .pb-ready-demo-ui[data-rtheme="fiesta"] .pb-ro-fx i {
       width: 12px; height: 7px; border-radius: 2px;
-      animation: pbRsConfetti 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: pbRsConfetti 2.1s ease-in-out infinite;
     }
-    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+1) { background: #FBBF24; }
-    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+2) { background: #EC4899; }
-    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+3) { background: #60A5FA; }
-    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+4) { background: #34D399; }
-    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+1) { background: #F97316; }
-    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+2) { background: #14B8A6; }
-    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+3) { background: #FACC15; }
-    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+4) { background: #EC4899; }
+    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+1),
+    .ready-overlay[data-rtheme="birthday"] .pb-ro-fx i:nth-child(4n+1),
+    .pb-ready-demo-ui[data-rtheme="birthday"] .pb-ro-fx i:nth-child(4n+1) { background: #FBBF24; }
+    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+2),
+    .ready-overlay[data-rtheme="birthday"] .pb-ro-fx i:nth-child(4n+2),
+    .pb-ready-demo-ui[data-rtheme="birthday"] .pb-ro-fx i:nth-child(4n+2) { background: #EC4899; }
+    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+3),
+    .ready-overlay[data-rtheme="birthday"] .pb-ro-fx i:nth-child(4n+3),
+    .pb-ready-demo-ui[data-rtheme="birthday"] .pb-ro-fx i:nth-child(4n+3) { background: #60A5FA; }
+    .pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+4),
+    .ready-overlay[data-rtheme="birthday"] .pb-ro-fx i:nth-child(4n+4),
+    .pb-ready-demo-ui[data-rtheme="birthday"] .pb-ro-fx i:nth-child(4n+4) { background: #34D399; }
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+1),
+    .ready-overlay[data-rtheme="fiesta"] .pb-ro-fx i:nth-child(4n+1),
+    .pb-ready-demo-ui[data-rtheme="fiesta"] .pb-ro-fx i:nth-child(4n+1) { background: #F97316; }
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+2),
+    .ready-overlay[data-rtheme="fiesta"] .pb-ro-fx i:nth-child(4n+2),
+    .pb-ready-demo-ui[data-rtheme="fiesta"] .pb-ro-fx i:nth-child(4n+2) { background: #14B8A6; }
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+3),
+    .ready-overlay[data-rtheme="fiesta"] .pb-ro-fx i:nth-child(4n+3),
+    .pb-ready-demo-ui[data-rtheme="fiesta"] .pb-ro-fx i:nth-child(4n+3) { background: #FACC15; }
+    .pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+4),
+    .ready-overlay[data-rtheme="fiesta"] .pb-ro-fx i:nth-child(4n+4),
+    .pb-ready-demo-ui[data-rtheme="fiesta"] .pb-ro-fx i:nth-child(4n+4) { background: #EC4899; }
 
     /* Valentine floating hearts */
-    .pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i {
-      width: 15px; height: 14px; background: #FB7185;
+    .pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i,
+    .ready-overlay[data-rtheme="valentine"] .pb-ro-fx i,
+    .pb-ready-demo-ui[data-rtheme="valentine"] .pb-ro-fx i {
+      width: 16px; height: 15px; background: #FB7185;
       clip-path: polygon(50% 22%, 70% 0%, 100% 24%, 100% 50%, 50% 100%, 0% 50%, 0% 24%, 30% 0%);
-      animation: pbRsRise 0.92s ease-out forwards;
+      animation: pbRsRise 2.2s ease-in-out infinite;
     }
-    .pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i:nth-child(even) { background: #FBCFE8; width: 11px; height: 10px; }
+    .pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i:nth-child(even),
+    .ready-overlay[data-rtheme="valentine"] .pb-ro-fx i:nth-child(even),
+    .pb-ready-demo-ui[data-rtheme="valentine"] .pb-ro-fx i:nth-child(even) { background: #FBCFE8; width: 12px; height: 11px; }
 
     /* Halloween glowing embers */
-    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i {
+    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i,
+    .ready-overlay[data-rtheme="halloween"] .pb-ro-fx i,
+    .pb-ready-demo-ui[data-rtheme="halloween"] .pb-ro-fx i {
       width: 10px; height: 10px; border-radius: 50%; background: #F97316;
-      animation: pbRsRise 0.92s ease-out forwards;
+      animation: pbRsRise 2.1s ease-in-out infinite;
     }
-    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(3n) { background: #A855F7; }
-    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(4n) { background: #84CC16; width: 8px; height: 8px; }
+    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(3n),
+    .ready-overlay[data-rtheme="halloween"] .pb-ro-fx i:nth-child(3n),
+    .pb-ready-demo-ui[data-rtheme="halloween"] .pb-ro-fx i:nth-child(3n) { background: #A855F7; }
+    .pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(4n),
+    .ready-overlay[data-rtheme="halloween"] .pb-ro-fx i:nth-child(4n),
+    .pb-ready-demo-ui[data-rtheme="halloween"] .pb-ro-fx i:nth-child(4n) { background: #84CC16; width: 8px; height: 8px; }
 
     /* Graduation rising academic gold diamonds */
-    .pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i {
+    .pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i,
+    .ready-overlay[data-rtheme="graduation"] .pb-ro-fx i,
+    .pb-ready-demo-ui[data-rtheme="graduation"] .pb-ro-fx i {
       width: 13px; height: 13px; background: #FBBF24;
       clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
-      animation: pbRsRise 0.92s ease-out forwards;
+      animation: pbRsRise 2.1s ease-in-out infinite;
     }
-    .pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i:nth-child(even) { background: #93C5FD; width: 9px; height: 9px; }
+    .pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i:nth-child(even),
+    .ready-overlay[data-rtheme="graduation"] .pb-ro-fx i:nth-child(even),
+    .pb-ready-demo-ui[data-rtheme="graduation"] .pb-ro-fx i:nth-child(even) { background: #93C5FD; width: 9px; height: 9px; }
 
-    .pb-rs-fx i:nth-child(2n) { animation-delay: 0.08s; }
-    .pb-rs-fx i:nth-child(3n) { animation-delay: 0.14s; }
+    .pb-rs-fx i:nth-child(2n), .pb-ro-fx i:nth-child(2n) { animation-delay: -0.55s; }
+    .pb-rs-fx i:nth-child(3n), .pb-ro-fx i:nth-child(3n) { animation-delay: -1.1s; }
+    .pb-rs-fx i:nth-child(5n), .pb-ro-fx i:nth-child(5n) { animation-delay: -1.6s; }
 
     @keyframes pbRsFall {
-      0% { opacity: 0; transform: translate3d(0, -24px, 0) scale(0.5); }
-      35% { opacity: 0.95; }
-      100% { opacity: 0.15; transform: translate3d(8px, 34px, 0) scale(1.05); }
+      0% { opacity: 0; transform: translate3d(0, -24px, 0) scale(0.55); }
+      25%, 75% { opacity: 0.92; }
+      100% { opacity: 0; transform: translate3d(10px, 34px, 0) scale(1.05); }
     }
 
     @keyframes pbRsBurst {
-      0% { opacity: 0; transform: scale(0.25) rotate(0deg); }
-      45% { opacity: 1; transform: scale(1.22) rotate(32deg); }
-      100% { opacity: 0.2; transform: scale(0.85) rotate(68deg); }
+      0%, 100% { opacity: 0.15; transform: scale(0.42) rotate(0deg); }
+      50% { opacity: 1; transform: scale(1.22) rotate(45deg); }
     }
 
     @keyframes pbRsRise {
       0% { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.55); }
-      40% { opacity: 0.95; }
-      100% { opacity: 0.15; transform: translate3d(0, -32px, 0) scale(1.1); }
+      25%, 75% { opacity: 0.92; }
+      100% { opacity: 0; transform: translate3d(0, -32px, 0) scale(1.08); }
     }
 
     @keyframes pbRsConfetti {
       0% { opacity: 0; transform: translate3d(0, 22px, 0) rotate(0deg) scale(0.6); }
-      38% { opacity: 1; }
-      100% { opacity: 0.2; transform: translate3d(10px, -28px, 0) rotate(145deg) scale(1.05); }
+      25%, 75% { opacity: 0.95; }
+      100% { opacity: 0; transform: translate3d(12px, -28px, 0) rotate(160deg) scale(1.05); }
+    }
+
+    /* Live mirror Ready screen: persistent themed top/bottom studio framing (center face stays 100% unobstructed) */
+    .ready-overlay.ready-active:not(.edit-preview)[data-rtheme="classic"],
+    .pb-ready-demo-ui[data-rtheme="classic"] {
+      background: linear-gradient(180deg, rgba(16, 14, 22, 0.64) 0%, rgba(16, 14, 22, 0.08) 28%, rgba(16, 14, 22, 0.06) 68%, rgba(16, 14, 22, 0.72) 100%);
+    }
+    .ready-overlay.ready-active:not(.edit-preview)[data-rtheme="christmas"],
+    .pb-ready-demo-ui[data-rtheme="christmas"] {
+      background: linear-gradient(180deg, rgba(140, 18, 32, 0.72) 0%, rgba(12, 48, 30, 0.14) 28%, rgba(12, 48, 30, 0.10) 68%, rgba(12, 50, 32, 0.80) 100%);
+    }
+    .ready-overlay.ready-active:not(.edit-preview)[data-rtheme="newyear"],
+    .pb-ready-demo-ui[data-rtheme="newyear"] {
+      background: linear-gradient(180deg, rgba(12, 16, 36, 0.78) 0%, rgba(12, 16, 36, 0.12) 28%, rgba(12, 16, 36, 0.10) 68%, rgba(46, 36, 12, 0.80) 100%);
+    }
+    .ready-overlay.ready-active:not(.edit-preview)[data-rtheme="wedding"],
+    .pb-ready-demo-ui[data-rtheme="wedding"] {
+      background: linear-gradient(180deg, rgba(42, 34, 28, 0.72) 0%, rgba(20, 16, 14, 0.10) 28%, rgba(20, 16, 14, 0.08) 68%, rgba(42, 34, 28, 0.76) 100%);
+      box-shadow: inset 0 0 0 2px rgba(212, 175, 55, 0.55);
+    }
+    .ready-overlay.ready-active:not(.edit-preview)[data-rtheme="birthday"],
+    .pb-ready-demo-ui[data-rtheme="birthday"] {
+      background: linear-gradient(180deg, rgba(108, 22, 112, 0.72) 0%, rgba(24, 14, 48, 0.12) 28%, rgba(24, 14, 48, 0.10) 68%, rgba(30, 16, 62, 0.78) 100%);
+    }
+    .ready-overlay.ready-active:not(.edit-preview)[data-rtheme="valentine"],
+    .pb-ready-demo-ui[data-rtheme="valentine"] {
+      background: linear-gradient(180deg, rgba(136, 19, 55, 0.74) 0%, rgba(36, 8, 22, 0.12) 28%, rgba(36, 8, 22, 0.10) 68%, rgba(68, 12, 34, 0.78) 100%);
+    }
+    .ready-overlay.ready-active:not(.edit-preview)[data-rtheme="halloween"],
+    .pb-ready-demo-ui[data-rtheme="halloween"] {
+      background: linear-gradient(180deg, rgba(78, 22, 120, 0.76) 0%, rgba(16, 10, 26, 0.12) 28%, rgba(16, 10, 26, 0.10) 68%, rgba(36, 14, 24, 0.80) 100%);
+    }
+    .ready-overlay.ready-active:not(.edit-preview)[data-rtheme="graduation"],
+    .pb-ready-demo-ui[data-rtheme="graduation"] {
+      background: linear-gradient(180deg, rgba(24, 48, 118, 0.76) 0%, rgba(10, 18, 42, 0.12) 28%, rgba(10, 18, 42, 0.10) 68%, rgba(14, 24, 58, 0.80) 100%);
+    }
+    .ready-overlay.ready-active:not(.edit-preview)[data-rtheme="fiesta"],
+    .pb-ready-demo-ui[data-rtheme="fiesta"] {
+      background: linear-gradient(180deg, rgba(148, 48, 16, 0.72) 0%, rgba(15, 48, 58, 0.12) 28%, rgba(15, 48, 58, 0.10) 68%, rgba(15, 48, 58, 0.80) 100%);
+    }
+
+    .pb-ro-kicker {
+      display: inline-block;
+      margin: 0 auto 4px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      background: var(--pb-ready-accent, #C93D27);
+      color: var(--pb-ready-ink, #ffffff);
+      font: 800 clamp(10.5px, 1.35vmin, 13px)/1 'Manrope', sans-serif;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+    }
+
+    .pb-ro-kicker[hidden] {
+      display: none !important;
+    }
+
+    .ready-overlay.ready-active:not(.edit-preview) .ready-head,
+    .ready-overlay.ready-active:not(.edit-preview) .ready-actions {
+      position: relative;
+      z-index: 2;
     }
 
     /* Live mirror Ready screen: tap-anywhere, breathing "ARE YOU READY?", pulsing "Tap to start" */
@@ -27187,7 +27337,7 @@ html.fs-open .toast { z-index: 2147483000; }
       z-index: 1;
     }
 
-    /* Setup live preview modal for "ARE YOU READY?" animation */
+    /* Setup interactive step-by-step simulator modal for "ARE YOU READY?" animation */
     .pb-ready-demo-ov {
       position: fixed;
       inset: 0;
@@ -27196,21 +27346,78 @@ html.fs-open .toast { z-index: 2147483000; }
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 14px;
+      gap: 12px;
       padding: 20px;
-      background: rgba(12, 11, 16, 0.86);
+      background: rgba(10, 9, 14, 0.88);
+    }
+
+    .pb-ready-demo-bar {
+      width: min(460px, 92vw);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pb-ready-demo-step {
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      font: 800 12px/1 'Manrope', sans-serif;
+      letter-spacing: 0.04em;
+    }
+
+    .pb-ready-demo-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pb-ready-demo-act {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.10);
+      color: #ffffff;
+      font: 800 12.5px/1 'Manrope', sans-serif;
       cursor: pointer;
+    }
+
+    .pb-ready-demo-act.close {
+      background: rgba(220, 38, 38, 0.28);
+      border-color: rgba(252, 165, 165, 0.45);
     }
 
     .pb-ready-demo-stage {
       position: relative;
-      width: min(440px, 90vw);
+      width: min(460px, 92vw);
       aspect-ratio: 4 / 3;
       border-radius: 22px;
       overflow: hidden;
       background: linear-gradient(145deg, #2d2638 0%, #17151f 55%, #231e2c 100%);
-      border: 2px solid rgba(255, 255, 255, 0.16);
+      border: 2px solid rgba(255, 255, 255, 0.2);
       box-shadow: 0 28px 68px rgba(0, 0, 0, 0.62);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .pb-ready-demo-stage .pb-rs-kicker {
+      font-size: 11px;
+      padding: 5px 12px;
+    }
+
+    .pb-ready-demo-stage .pb-rs-title {
+      font-size: clamp(26px, 6vw, 42px);
+    }
+
+    .pb-ready-demo-stage .pb-ready-splash.is-go .pb-rs-title {
+      font-size: clamp(30px, 6.8vw, 46px);
+    }
+
+    .pb-ready-demo-stage .pb-rs-sub {
+      font-size: 13px;
     }
 
     .pb-ready-demo-cam {
@@ -27219,7 +27426,7 @@ html.fs-open .toast { z-index: 2147483000; }
       display: flex;
       align-items: center;
       justify-content: center;
-      color: rgba(255, 255, 255, 0.22);
+      color: rgba(255, 255, 255, 0.24);
       font: 700 13px/1 'Manrope', sans-serif;
       letter-spacing: 0.14em;
       text-transform: uppercase;
@@ -27232,9 +27439,22 @@ html.fs-open .toast { z-index: 2147483000; }
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: 20px 16px 24px;
+      padding: 18px 16px 24px;
       text-align: center;
       color: #ffffff;
+    }
+
+    .pb-ready-demo-ui[hidden] {
+      display: none !important;
+    }
+
+    .pb-demo-head {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
     }
 
     .pb-ready-demo-ui .ready-title {
@@ -27245,13 +27465,18 @@ html.fs-open .toast { z-index: 2147483000; }
     }
 
     .pb-ready-demo-ui .ready-sub {
-      margin: -6px 0 auto;
+      margin: 0;
       font: 700 13px/1.3 'Manrope', sans-serif;
-      color: rgba(255, 255, 255, 0.85);
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .pb-ready-demo-ui:not(.pb-ready-minimal) .pb-ready-tap-hint {
+      display: inline-block;
     }
 
     .pb-demo-tap-btn {
       position: relative;
+      z-index: 2;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -27265,16 +27490,94 @@ html.fs-open .toast { z-index: 2147483000; }
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.44);
     }
 
-    .pb-ready-demo-cap {
-      margin: 0;
-      color: rgba(255, 255, 255, 0.78);
-      font: 700 13px/1.3 'Manrope', sans-serif;
+    .pb-demo-cd {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      pointer-events: none;
+      background: rgba(10, 10, 14, 0.35);
     }
 
-    /* Low-RAM iPads (2-3 GB) & <=2 GB Android tablets: keep themed splash & pulse, drop secondary animated GPU layers over live camera */
+    .pb-demo-cd[hidden] {
+      display: none !important;
+    }
+
+    .pb-demo-cd-lbl {
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: var(--pb-ready-accent, #C93D27);
+      color: var(--pb-ready-ink, #ffffff);
+      font: 800 12px/1 'Manrope', sans-serif;
+      letter-spacing: 0.14em;
+    }
+
+    .pb-demo-cd-num {
+      font: 800 84px/1 'Fraunces', Georgia, serif;
+      color: #ffffff;
+      text-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+    }
+
+    .pb-demo-cd-num.pop {
+      animation: pbReadySplashIn 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .pb-demo-lookup {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .pb-demo-lookup[hidden] {
+      display: none !important;
+    }
+
+    .pb-demo-lookup svg {
+      width: 68px;
+      height: 68px;
+    }
+
+    .pb-demo-lookup .ch1 { animation: pbChevronUp 0.55s ease-out infinite; }
+    .pb-demo-lookup .ch2 { animation: pbChevronUp 0.55s ease-out 0.14s infinite; }
+
+    .pb-demo-flash {
+      position: absolute;
+      inset: 0;
+      z-index: 12;
+      background: #ffffff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease-out;
+    }
+
+    .pb-demo-flash.on {
+      opacity: 0.94;
+      transition: opacity 0.04s ease-in;
+    }
+
+    .pb-ready-demo-cap {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.88);
+      font: 700 13.5px/1.3 'Manrope', sans-serif;
+      text-align: center;
+    }
+
+    /* Low-RAM iPads (2-3 GB) & <=2 GB Android tablets: keep themed splash, framing & pulse, drop secondary animated GPU layers over live camera */
     .pb-low-ram .pb-start-halo.h2,
     .pb-low-ram .pb-btn-sheen,
     .pb-low-ram .pb-rs-fx,
+    .pb-low-ram .pb-ro-fx,
     .pb-low-ram .pb-sample-sheen {
       display: none !important;
     }
@@ -27285,7 +27588,8 @@ html.fs-open .toast { z-index: 2147483000; }
       .pb-confetti-cv,
       .pb-start-halo,
       .pb-btn-sheen,
-      .pb-rs-fx {
+      .pb-rs-fx,
+      .pb-ro-fx {
         display: none !important;
       }
 
@@ -31236,6 +31540,81 @@ If you want to offset all timestamps of a track such that the first one is zero,
             </div>
             <p class="panel-hint" style="margin:2px 0 0;">Resets leftover coin/bill credit to ₱0 (and sends <code>credit{0}</code> to the ESP32) if no one uses the booth for this long.</p>
           </div>
+          <label class="switch-row" style="margin-top:14px;">
+            <span>Your own GCash QR (the attendant confirms · no PayMongo)</span>
+            <input type="checkbox" id="payGcashToggle">
+          </label>
+          <div id="payGcashBox" style="display:none; margin-top:8px;">
+            <p class="panel-hint" style="margin:0 0 8px;">Guests scan <b>your</b> GCash (or Maya / bank) QR and pay you directly. The booth can’t see a payment made this way,
+              so after the guest pays, <b>the attendant checks the money arrived</b>, taps <b>Payment received</b> and types the <b>cashier PIN</b>.
+              Works with no internet. The QR, name and PIN are saved on this device only.</p>
+            <div class="pay-status" id="payGcashStatus"></div>
+            <div style="display:flex; gap:12px; align-items:center; margin-top:10px; flex-wrap:wrap;">
+              <img id="payGcashThumb" alt="Your GCash QR" hidden
+                style="width:96px; height:96px; object-fit:contain; border-radius:10px; border:1px solid var(--line); background:#fff;">
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <button type="button" class="action-btn" id="payGcashPickBtn" style="width:auto; margin:0;">Choose your GCash QR picture</button>
+                <button type="button" class="action-btn" id="payGcashRemoveBtn" style="width:auto; margin:0;" hidden>Remove QR and PIN</button>
+              </div>
+              <input type="file" accept="image/*" id="payGcashFile" hidden>
+            </div>
+            <p class="panel-hint" style="margin:6px 0 0;">In GCash open <b>QR</b> → <b>Receive Money</b> (or <b>My QR</b>), take a screenshot and pick it here. After saving, scan it once with another phone to check it.</p>
+            <div style="margin-top:10px;">
+              <label for="payGcashNameIn" style="display:block; font-size:11px; color:var(--muted); margin-bottom:2px;">Name shown under the QR (optional, so guests see who they are paying)</label>
+              <input type="text" class="mini-input" id="payGcashNameIn" maxlength="40" placeholder="e.g. Maria S. · Photo Booth" autocomplete="off" style="width:100%; box-sizing:border-box;">
+            </div>
+            <p class="sub-label" id="payGcashPinLabel" style="margin:12px 0 4px;">Set a 4-digit cashier PIN</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" id="payGcashPinOld" class="label-input" placeholder="Current" hidden
+                autocomplete="off" style="width:110px; letter-spacing:6px; font-family:'Manrope',sans-serif; font-size:16px;">
+              <input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" id="payGcashPin1" class="label-input" placeholder="PIN"
+                autocomplete="off" style="width:110px; letter-spacing:6px; font-family:'Manrope',sans-serif; font-size:16px;">
+              <input type="password" inputmode="numeric" maxlength="4" pattern="[0-9]*" id="payGcashPin2" class="label-input" placeholder="Again"
+                autocomplete="off" style="width:110px; letter-spacing:6px; font-family:'Manrope',sans-serif; font-size:16px;">
+              <button type="button" class="action-btn" id="payGcashPinSave" style="width:auto; margin:0;">Save PIN</button>
+            </div>
+            <p class="panel-hint" id="payGcashPinNote" style="margin:6px 0 0;">This is not the Lock booth PIN: a cashier can confirm payments without being able to open Setup.
+              Tip: turn on <b>Lock booth</b> too, so guests can’t change the QR.</p>
+            <p class="panel-hint" id="payGcashStats" style="margin:10px 0 0;"></p>
+            <div id="payGcashList" style="margin-top:4px; font-size:12.5px; line-height:1.5;"></div>
+            <button type="button" class="pay-link" id="payGcashStatsReset" style="margin:2px 0 0; padding:2px 0;">Start the GCash count again</button>
+          </div>
+          <details id="payKeyDetails" style="margin-top:12px; border:1px solid var(--line); border-radius:10px; padding:8px 12px; background:var(--panel-2,#f4efe7);">
+            <summary style="cursor:pointer; font-weight:700; font-size:13px;">PayMongo QR · paste your secret key (Online Mode)</summary>
+            <p class="panel-hint" style="margin:8px 0;">Guests pay with a QR that works with GCash, Maya or any bank app, and the booth knows right away that it was paid.
+              In PayMongo open <b>Developers → API keys</b>, copy the <b>Secret key</b> (it starts with <code>sk_live_</code> or <code>sk_test_</code>) and paste it here.
+              It goes straight to photobooth4u’s server over HTTPS, is stored encrypted and is never shown again.</p>
+            <div class="pay-status" id="payKeyStatus"></div>
+            <div id="payKeyForm" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
+              <div>
+                <label for="payKeyIn" style="display:block; font-size:11px; color:var(--muted); margin-bottom:2px;">PayMongo secret key</label>
+                <div style="display:flex; gap:6px;">
+                  <input type="password" class="mini-input" id="payKeyIn" placeholder="sk_live_…" autocomplete="off" spellcheck="false" style="flex:1; min-width:0; box-sizing:border-box;">
+                  <button type="button" class="action-btn" id="payKeyShow" style="width:auto; margin:0;">Show</button>
+                </div>
+              </div>
+              <div id="payKeyPinOneRow">
+                <label for="payKeyPin" style="display:block; font-size:11px; color:var(--muted); margin-bottom:2px;">Your payments PIN (4 to 8 digits)</label>
+                <input type="password" inputmode="numeric" maxlength="8" class="mini-input" id="payKeyPin" autocomplete="off" style="width:140px; box-sizing:border-box;">
+              </div>
+              <div id="payKeyPinNewRow" style="display:flex; gap:8px; flex-wrap:wrap;">
+                <div>
+                  <label for="payKeyNewPin" style="display:block; font-size:11px; color:var(--muted); margin-bottom:2px;">Choose a payments PIN (4 to 8 digits)</label>
+                  <input type="password" inputmode="numeric" maxlength="8" class="mini-input" id="payKeyNewPin" autocomplete="off" style="width:140px; box-sizing:border-box;">
+                </div>
+                <div>
+                  <label for="payKeyNewPin2" style="display:block; font-size:11px; color:var(--muted); margin-bottom:2px;">Again</label>
+                  <input type="password" inputmode="numeric" maxlength="8" class="mini-input" id="payKeyNewPin2" autocomplete="off" style="width:140px; box-sizing:border-box;">
+                </div>
+              </div>
+              <p class="panel-hint" id="payKeyPinHint" style="margin:0;">The payments PIN protects your key: it is needed to replace or disconnect it (here or on My Events). It is not the Lock booth PIN or the cashier PIN.</p>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <button type="button" class="action-btn primary" id="payKeyConnectBtn" style="width:auto; margin:0;">Connect PayMongo</button>
+                <button type="button" class="action-btn" id="payKeyDisconnectBtn" style="width:auto; margin:0;" hidden>Disconnect</button>
+              </div>
+              <p class="panel-hint" id="payKeyMsg" style="margin:0;" aria-live="polite"></p>
+            </div>
+          </details>
           <details id="payWorkerDetails" style="margin-top:12px; border:1px solid var(--line); border-radius:10px; padding:8px 12px; background:var(--panel-2,#f4efe7);">
             <summary style="cursor:pointer; font-weight:700; font-size:13px;">Self-hosted PayMongo (your own Cloudflare Worker · optional)</summary>
             <p class="panel-hint" style="margin:8px 0;">By default, PayMongo QR runs through photobooth4u’s server (encrypted, straight to your PayMongo account). If you prefer to keep your PayMongo secret key and webhook 100% on your own Cloudflare account, paste your Cloudflare Worker URL here. Saved on this device only. <a href="/cash-acceptor/#cloudflare-paymongo" target="_blank" rel="noopener">Worker setup guide</a></p>
@@ -32623,8 +33002,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
           </div>
 
           <div class="ready-overlay" id="readyOverlay">
+            <div class="pb-ro-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <div class="ready-head">
               <div class="guest-flow-steps" data-gfs-slot="ready" aria-hidden="true"></div>
+              <span class="pb-ro-kicker" id="readyKicker" hidden></span>
               <p class="ready-title" id="readyTitle">Are you ready?</p>
               <p class="ready-layout-pill" id="readyLayoutPill" hidden></p>
               <p class="ready-sub" id="readySub">4 shots · 5,4,3,2,1,Pose</p>
@@ -33800,6 +34181,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         <button type="button" class="pay-opt" id="payOptQr"><span class="ico">QR</span><span><b>Pay with
               QR</b><small>GCash · Maya · any bank app</small></span></button>
         <button type="button" class="pay-opt" id="payOptCash" hidden><span class="ico">₱</span><span><b>Pay with cash</b><small>Coins or bills at the machine</small></span></button>
+        <button type="button" class="pay-opt" id="payOptGcash" hidden><span class="ico">G</span><span><b>Pay with GCash</b><small>Scan the QR · the attendant confirms</small></span></button>
         <button type="button" class="pay-opt" id="payOptVoucher"><span class="ico">#</span><span><b>I have a
               voucher</b><small>Bought at the booth table</small></span></button>
       </div>
@@ -33834,6 +34216,14 @@ If you want to offset all timestamps of a track such that the first one is zero,
         <p class="pay-state" id="payCashState"><span class="dot"></span>Cash machine</p>
         <button type="button" class="pay-btn" id="payCashConnect" hidden>Connect the cash machine</button>
         <button type="button" class="pay-link" id="payCashVoucher" hidden>I have a voucher instead</button>
+      </div>
+      <div class="pay-view" id="payGcash" hidden>
+        <div class="pay-qr-box"><img id="payGcashImg" alt="GCash payment QR code"></div>
+        <p class="pay-gcash-name" id="payGcashName" hidden></p>
+        <p class="pay-steps">Open <b>GCash</b> (or your bank app) → <b>Scan QR</b> → send <b id="payGcashAmt">₱0</b></p>
+        <p class="pay-steps pay-gcash-then">Then show your payment receipt to the attendant.</p>
+        <p class="pay-state"><span class="dot"></span>Waiting for the attendant to confirm</p>
+        <button type="button" class="pay-btn" id="payGcashConfirm">Attendant: payment received</button>
       </div>
       <div class="pay-view" id="payDone" hidden>
         <div class="pay-check">✓</div>
@@ -34102,6 +34492,39 @@ If you want to offset all timestamps of a track such that the first one is zero,
           data-k="9">9</button>
         <button type="button" data-k="x" class="pin-fn">Cancel</button><button type="button"
           data-k="0">0</button><button type="button" data-k="b" class="pin-fn">&#9003;</button>
+      </div>
+    </div>
+  </div>
+  <!-- Cashier PIN: confirms a GCash payment. A different PIN from the Lock booth PIN above. -->
+  <div class="pin-modal" id="cashierPinModal" hidden>
+    <div class="pin-card" role="dialog" aria-label="Cashier PIN">
+      <p class="pin-title" id="cashierPinTitle">Cashier PIN</p>
+      <p class="panel-hint" id="cashierPinSub" style="margin:-6px 0 10px;"></p>
+      <div class="pin-dots" id="cashierPinDots"><i></i><i></i><i></i><i></i></div>
+      <p class="pin-msg" id="cashierPinMsg"></p>
+      <div class="pin-pad" id="cashierPinPad">
+        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button"
+          data-k="3">3</button>
+        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button"
+          data-k="6">6</button>
+        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button"
+          data-k="9">9</button>
+        <button type="button" data-k="x" class="pin-fn">Cancel</button><button type="button"
+          data-k="0">0</button><button type="button" data-k="b" class="pin-fn">&#9003;</button>
+      </div>
+    </div>
+  </div>
+  <!-- Crop the GCash QR out of a screenshot (Setup > Guest payment > Your own GCash QR) -->
+  <div class="pin-modal" id="gcashCropModal" hidden>
+    <div class="pin-card" role="dialog" aria-label="Crop your GCash QR" style="width:min(360px,100%);">
+      <p class="pin-title">Fit your QR in the square</p>
+      <p class="panel-hint" style="margin:-6px 0 10px;">Drag the picture so the whole QR is inside the square, then use the slider to zoom.</p>
+      <canvas id="gcashCropCanvas" width="300" height="300"
+        style="width:300px; max-width:100%; aspect-ratio:1/1; border-radius:12px; border:1px solid var(--line); touch-action:none; cursor:grab; background:#fff;"></canvas>
+      <input type="range" id="gcashCropZoom" min="100" max="500" value="100" step="1" aria-label="Zoom" style="width:100%; margin:12px 0 4px;">
+      <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+        <button type="button" class="action-btn" id="gcashCropCancel" style="width:auto; margin:0;">Cancel</button>
+        <button type="button" class="action-btn primary" id="gcashCropOk" style="width:auto; margin:0;">Use this QR</button>
       </div>
     </div>
   </div>
@@ -55036,8 +55459,10 @@ async function encodeMp4(framesObj, opts) {
       }
       // Smile / wave to start: the Get ready screen waits for the same gesture (or a tap) instead of a Start button.
       function readyHandsMode() { return fx.hands === 'smile' && !hf.failed ? 'smile' : fx.hands === 'wave' ? 'wave' : ''; }
+      var _readyOpenedAt = 0;
       readyOverlay.addEventListener('click', function (e) {
         if (!readyOverlay.classList.contains('ready-active')) return;
+        if (Date.now() - _readyOpenedAt < 420) return;   // guard against ghost clicks / double taps right after Welcome or Layout Pick
         if (document.body.classList.contains('layout-editing') || readyOverlay.classList.contains('edit-preview')) return;
         if (e.target && e.target.closest('#readyStartBtn, #readyBackBtn, #readyCancelBtn, #readyHandsCancelBtn, #readyFilters, .leb-handle')) return;
         e.stopPropagation();
@@ -55045,6 +55470,7 @@ async function encodeMp4(framesObj, opts) {
       });
       function waitForReadyTap(opts) {
         return new Promise((resolve) => {
+          _readyOpenedAt = Date.now();
           const hm = readyHandsMode();
           readyOverlay.classList.toggle('hands', !!hm);
           if (hm) {
@@ -55069,12 +55495,10 @@ async function encodeMp4(framesObj, opts) {
             if (sess) sess.readyEnd = null;
             resolve(res);
           };
-          const onClick = () => {
+          const onClick = (e) => {
+            if (e && e.isTrusted && (Date.now() - _readyOpenedAt < 260)) return;   // prevent accidental bleed-through tap on touch screens
             const cancelled = !!(sess && sess.cancelled);
             cleanup(null, !cancelled);
-            if (!cancelled && typeof pbPlayReadyGo === 'function') {
-              try { pbPlayReadyGo(); } catch (e) { }
-            }
           };
           const onCancel = () => cleanup(null, false);
           const onBack = (e) => {
@@ -55155,11 +55579,17 @@ async function encodeMp4(framesObj, opts) {
           return '__back__';
         }
         if (sess.cancelled) { endCancelledSession(); return; }
+        // Play the themed launch beat ("LOVE & POSE!", "HO HO POSE!", "LET'S GO!") in parallel with camera wake
+        // and await it cleanly so guests clearly see & read it before 3-2-1 starts.
+        var readyGoPromise = (skipReady !== true && typeof pbPlayReadyGo === 'function')
+          ? Promise.resolve(pbPlayReadyGo()).catch(function () { })
+          : null;
         if (readyWakePromise) {
           const okWake = await readyWakePromise;
           if (!okWake && !streamActive) { endCancelledSession(); return; }
         }
         await camEnsureLive();       // the camera may have rested while "Get ready" waited for Start: bring the picture back before the countdown
+        if (readyGoPromise && !sess.cancelled) { await readyGoPromise; }
         if (sess.cancelled) { endCancelledSession(); return; }
         consumePayCredit();          // the paid session is used once the countdown starts (Cancel at Get ready keeps it)
         countingDown = true;
@@ -70251,9 +70681,9 @@ async function encodeMp4(framesObj, opts) {
         '.pb-rs-lip{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:30px;padding:0 14px;border-radius:0 0 14px 14px;background:linear-gradient(180deg,#27272A 0%,#141418 72%,#09090B 100%);border:1px solid rgba(255,255,255,.14);border-top:0;box-shadow:0 10px 26px rgba(0,0,0,.55);color:rgba(255,255,255,.78);font:800 10px/1 Manrope,monospace;letter-spacing:.16em;}' +
         '.pb-rs-lip i{width:7px;height:7px;border-radius:50%;background:#22C55E;box-shadow:0 0 9px #22C55E;display:inline-block;}.pb-receipt-slot.on .pb-rs-lip i{animation:pbLedPulse .45s ease-in-out infinite;}' +
         '.pb-print-sheen{position:absolute;inset:0;z-index:11;pointer-events:none;opacity:0;overflow:hidden;}.pb-print-sheen.on{opacity:1;}' +
-        '.pb-print-sheen.on::after{content:"";position:absolute;inset:-25%;background:linear-gradient(112deg,transparent 36%,rgba(255,255,255,.56) 50%,transparent 64%);animation:pbResultSheen 1.15s cubic-bezier(.22,1,.36,1) forwards;}' +
-        '.pb-print-sheen.is-develop{background:#fffdf8;animation:pbDevelopVeil 1.08s cubic-bezier(.22,1,.36,1) forwards;}' +
-        '.pb-print-sheen.is-flash{background:#fff;animation:pbFlashVeil .48s ease-out forwards;}' +
+        '.pb-print-sheen.on::after{content:"";position:absolute;inset:-25%;background:linear-gradient(112deg,transparent 36%,rgba(255,255,255,.56) 50%,transparent 64%);animation:pbResultSheen 1.45s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '.pb-print-sheen.is-develop{background:#fffdf8;animation:pbDevelopVeil 1.55s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '.pb-print-sheen.is-flash{background:#fff;animation:pbFlashVeil .65s ease-out forwards;}' +
         '@keyframes pbDevelopVeil{0%{opacity:.92;}32%{opacity:.62;}100%{opacity:0;}}@keyframes pbFlashVeil{0%{opacity:.85;}100%{opacity:0;}}' +
         '.pb-confetti-cv{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;display:none;}' +
         '@keyframes pbResultSheen{0%{transform:translateX(-130%) skewX(-16deg);opacity:0;}25%{opacity:1;}100%{transform:translateX(145%) skewX(-16deg);opacity:0;}}' +
@@ -70261,10 +70691,10 @@ async function encodeMp4(framesObj, opts) {
         '@keyframes pbStudioSlide{0%{opacity:0;transform:translate3d(0,34px,0) scale(.94);}65%{opacity:1;transform:translate3d(0,-3px,0) scale(1.008);}100%{opacity:1;transform:translate3d(0,0,0) scale(1);}}' +
         '@keyframes pbPolaroidDev{0%{opacity:.2;transform:translate3d(0,-22px,0) rotate(-3.5deg) scale(1.04);}36%{opacity:.85;transform:translate3d(0,0,0) rotate(-1.1deg) scale(1);}100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1);}}' +
         '@keyframes pbFlashPop{0%{opacity:0;transform:scale(.86);}55%{opacity:1;transform:scale(1.028);}100%{opacity:1;transform:scale(1);}}' +
-        '#frame.pb-anim-receipt-feed{overflow:hidden !important;}#frame.pb-anim-receipt-feed img.res{animation:pbReceiptFeed 1.48s linear forwards;}' +
-        '#frame.pb-anim-studio-slide img.res{animation:pbStudioSlide .72s cubic-bezier(.16,1,.3,1) forwards;}' +
-        '#frame.pb-anim-polaroid img.res{animation:pbPolaroidDev 1.05s cubic-bezier(.16,1,.3,1) forwards;}' +
-        '#frame.pb-anim-flash-confetti img.res{animation:pbFlashPop .65s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '#frame.pb-anim-receipt-feed{overflow:hidden !important;}#frame.pb-anim-receipt-feed img.res{animation:pbReceiptFeed 1.95s linear forwards;}' +
+        '#frame.pb-anim-studio-slide img.res{animation:pbStudioSlide 1.05s cubic-bezier(.16,1,.3,1) forwards;}' +
+        '#frame.pb-anim-polaroid img.res{animation:pbPolaroidDev 1.60s cubic-bezier(.16,1,.3,1) forwards;}' +
+        '#frame.pb-anim-flash-confetti img.res{animation:pbFlashPop .95s cubic-bezier(.22,1,.36,1) forwards;}' +
         '.pb-print-beat{position:fixed;left:50%;bottom:24px;transform:translate(-50%,24px) scale(.94);z-index:65;display:flex;align-items:center;gap:14px;padding:13px 22px 13px 16px;border-radius:20px;background:rgba(18,17,22,.94);border:1.5px solid rgba(255,255,255,.18);color:#fff;box-shadow:0 22px 54px rgba(0,0,0,.52);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .32s cubic-bezier(.16,1,.3,1);}' +
         '.pb-print-beat.hide{display:none !important;}.pb-print-beat.on{opacity:1;transform:translate(-50%,0) scale(1);}' +
         '.pb-pb-icon{position:relative;width:44px;height:46px;flex:none;}.pb-pb-body{position:absolute;top:4px;left:2px;right:2px;height:22px;border-radius:7px;background:linear-gradient(180deg,#3F3F46 0%,#1F1F24 100%);border:1px solid rgba(255,255,255,.2);z-index:2;}' +
@@ -70280,9 +70710,9 @@ async function encodeMp4(framesObj, opts) {
         '.gready:not(.pb-ready-minimal) .gready-btn{animation:pbReadyBtnPulse 1.85s ease-in-out infinite;}' +
         '.gready:not(.pb-ready-minimal) .gready-btn::before,.gready:not(.pb-ready-minimal) .gready-btn::after{content:"";position:absolute;inset:-4px;border-radius:999px;border:2.5px solid var(--pb-ready-accent,#fff);pointer-events:none;opacity:0;animation:pbStartHalo 2.1s cubic-bezier(.16,1,.3,1) infinite;}' +
         '.gready:not(.pb-ready-minimal) .gready-btn::after{animation-delay:1.05s;}' +
-        '.pb-ready-splash{position:absolute;inset:0;z-index:22;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden;opacity:0;background:radial-gradient(circle at 50% 42%,rgba(28,22,34,.86),rgba(12,11,16,.96));transition:opacity .32s ease;}' +
-        '.pb-ready-splash.hide{display:none !important;}.pb-ready-splash.on{opacity:1;}.pb-ready-splash.is-curtain{background:transparent;}.pb-ready-splash.is-go{background:radial-gradient(circle at 50% 50%,rgba(18,16,22,.56),rgba(10,10,14,.34));}' +
-        '.pb-rs-curtain-l,.pb-rs-curtain-r{display:none;position:absolute;top:0;bottom:0;width:51%;background:linear-gradient(180deg,#1b1822 0%,#100e14 100%);transition:transform .38s cubic-bezier(.76,0,.24,1);}' +
+        '.pb-ready-splash{position:absolute;inset:0;z-index:22;display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden;opacity:0;background:radial-gradient(circle at 50% 42%,rgba(28,22,34,.88),rgba(12,11,16,.96));transition:opacity .42s ease;}' +
+        '.pb-ready-splash.hide{display:none !important;}.pb-ready-splash.on{opacity:1;}.pb-ready-splash.is-curtain{background:transparent;}.pb-ready-splash.is-go{background:radial-gradient(circle at 50% 50%,rgba(22,18,28,.84),rgba(10,10,16,.72));}' +
+        '.pb-rs-curtain-l,.pb-rs-curtain-r{display:none;position:absolute;top:0;bottom:0;width:51%;background:linear-gradient(180deg,#1b1822 0%,#100e14 100%);transition:transform .52s cubic-bezier(.76,0,.24,1);}' +
         '.pb-rs-curtain-l{left:0;border-right:2px solid var(--pb-ready-accent,#C93D27);transform:translate3d(0,0,0);}' +
         '.pb-rs-curtain-r{right:0;border-left:2px solid var(--pb-ready-accent,#C93D27);transform:translate3d(0,0,0);}' +
         '.pb-ready-splash.is-curtain .pb-rs-curtain-l,.pb-ready-splash.is-curtain .pb-rs-curtain-r{display:block;}' +
@@ -70305,22 +70735,39 @@ async function encodeMp4(framesObj, opts) {
         '.pb-ready-splash[data-rtheme="halloween"]{background:radial-gradient(circle at 50% 42%,rgba(88,28,135,.88),rgba(14,9,22,.97));}.pb-ready-splash[data-rtheme="halloween"].is-curtain{background:transparent;}.pb-ready-splash[data-rtheme="halloween"] .pb-rs-curtain-l,.pb-ready-splash[data-rtheme="halloween"] .pb-rs-curtain-r{background:linear-gradient(180deg,#251138,#10081a);border-color:#F97316;}.pb-ready-splash[data-rtheme="halloween"] .pb-rs-title{color:#FED7AA;}' +
         '.pb-ready-splash[data-rtheme="graduation"]{background:radial-gradient(circle at 50% 40%,rgba(30,58,138,.9),rgba(10,18,42,.97));}.pb-ready-splash[data-rtheme="graduation"].is-curtain{background:transparent;}.pb-ready-splash[data-rtheme="graduation"] .pb-rs-curtain-l,.pb-ready-splash[data-rtheme="graduation"] .pb-rs-curtain-r{background:linear-gradient(180deg,#162b61,#0a1430);border-color:#FBBF24;}' +
         '.pb-ready-splash[data-rtheme="fiesta"]{background:radial-gradient(circle at 50% 40%,rgba(154,52,18,.9),rgba(15,48,58,.96));}.pb-ready-splash[data-rtheme="fiesta"].is-curtain{background:transparent;}.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-curtain-l,.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-curtain-r{background:linear-gradient(180deg,#164854,#0d2b34);border-color:#FACC15;}' +
-        '.pb-ready-splash.is-go[data-rtheme]{background:radial-gradient(circle at 50% 50%,rgba(18,16,22,.56),rgba(10,10,14,.34));}' +
+        '.pb-ready-splash.is-go[data-rtheme="christmas"]{background:radial-gradient(circle at 50% 44%,rgba(160,22,36,.84),rgba(12,50,32,.86));}' +
+        '.pb-ready-splash.is-go[data-rtheme="newyear"]{background:radial-gradient(circle at 50% 44%,rgba(68,52,14,.84),rgba(9,12,26,.88));}' +
+        '.pb-ready-splash.is-go[data-rtheme="wedding"]{background:radial-gradient(circle at 50% 44%,rgba(64,52,40,.84),rgba(18,15,14,.86));}' +
+        '.pb-ready-splash.is-go[data-rtheme="birthday"]{background:radial-gradient(circle at 50% 44%,rgba(126,28,126,.84),rgba(22,14,46,.86));}' +
+        '.pb-ready-splash.is-go[data-rtheme="valentine"]{background:radial-gradient(circle at 50% 44%,rgba(154,22,62,.84),rgba(38,8,22,.86));}' +
+        '.pb-ready-splash.is-go[data-rtheme="halloween"]{background:radial-gradient(circle at 50% 44%,rgba(98,30,148,.84),rgba(14,9,22,.88));}' +
+        '.pb-ready-splash.is-go[data-rtheme="graduation"]{background:radial-gradient(circle at 50% 44%,rgba(30,58,138,.84),rgba(10,18,42,.88));}' +
+        '.pb-ready-splash.is-go[data-rtheme="fiesta"]{background:radial-gradient(circle at 50% 44%,rgba(164,56,18,.84),rgba(15,48,58,.86));}' +
+        '.gready[data-rtheme="christmas"]{background:linear-gradient(180deg,rgba(140,18,32,.72) 0%,rgba(12,48,30,.14) 28%,rgba(12,48,30,.10) 68%,rgba(12,50,32,.80) 100%);}' +
+        '.gready[data-rtheme="newyear"]{background:linear-gradient(180deg,rgba(12,16,36,.78) 0%,rgba(12,16,36,.12) 28%,rgba(12,16,36,.10) 68%,rgba(46,36,12,.80) 100%);}' +
+        '.gready[data-rtheme="wedding"]{background:linear-gradient(180deg,rgba(42,34,28,.72) 0%,rgba(20,16,14,.10) 28%,rgba(20,16,14,.08) 68%,rgba(42,34,28,.76) 100%);box-shadow:inset 0 0 0 2px rgba(212,175,55,.55);}' +
+        '.gready[data-rtheme="birthday"]{background:linear-gradient(180deg,rgba(108,22,112,.72) 0%,rgba(24,14,48,.12) 28%,rgba(24,14,48,.10) 68%,rgba(30,16,62,.78) 100%);}' +
+        '.gready[data-rtheme="valentine"]{background:linear-gradient(180deg,rgba(136,19,55,.74) 0%,rgba(36,8,22,.12) 28%,rgba(36,8,22,.10) 68%,rgba(68,12,34,.78) 100%);}' +
+        '.gready[data-rtheme="halloween"]{background:linear-gradient(180deg,rgba(78,22,120,.76) 0%,rgba(16,10,26,.12) 28%,rgba(16,10,26,.10) 68%,rgba(36,14,24,.80) 100%);}' +
+        '.gready[data-rtheme="graduation"]{background:linear-gradient(180deg,rgba(24,48,118,.76) 0%,rgba(10,18,42,.12) 28%,rgba(10,18,42,.10) 68%,rgba(14,24,58,.80) 100%);}' +
+        '.gready[data-rtheme="fiesta"]{background:linear-gradient(180deg,rgba(148,48,16,.72) 0%,rgba(15,48,58,.12) 28%,rgba(15,48,58,.10) 68%,rgba(15,48,58,.80) 100%);}' +
+        '.pb-ro-kicker{display:inline-block;padding:6px 15px;border-radius:999px;background:var(--pb-ready-accent,#C93D27);color:var(--pb-ready-ink,#fff);font:800 clamp(11px,1.4vmin,15px)/1 Manrope,sans-serif;letter-spacing:.15em;text-transform:uppercase;box-shadow:0 6px 18px rgba(0,0,0,.36);}.pb-ro-kicker.hide{display:none !important;}' +
         '.pb-rs-fx{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;display:none;}.pb-ready-splash.on[data-rtheme]:not([data-rtheme="classic"]) .pb-rs-fx{display:block;}' +
         '.pb-rs-fx i{position:absolute;display:block;width:12px;height:12px;opacity:0;}.pb-rs-fx i:nth-child(1){left:10%;top:18%;}.pb-rs-fx i:nth-child(2){left:24%;top:74%;}.pb-rs-fx i:nth-child(3){left:36%;top:14%;}.pb-rs-fx i:nth-child(4){left:64%;top:16%;}.pb-rs-fx i:nth-child(5){left:78%;top:76%;}.pb-rs-fx i:nth-child(6){left:88%;top:22%;}.pb-rs-fx i:nth-child(7){left:16%;top:52%;}.pb-rs-fx i:nth-child(8){left:84%;top:50%;}' +
-        '.pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i{border-radius:50%;background:#fff;animation:pbRsFall .95s ease-out forwards;}.pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i:nth-child(odd){width:16px;height:16px;border-radius:0;background:#FDE047;clip-path:polygon(50% 0%,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%);}' +
-        '.pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i{width:18px;height:18px;background:#FDE047;clip-path:polygon(50% 0%,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%);animation:pbRsBurst .85s cubic-bezier(.16,1,.3,1) forwards;}.pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i:nth-child(even){background:#fff;width:12px;height:12px;}' +
-        '.pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i{border-radius:50%;background:#F6C978;animation:pbRsRise .95s ease-out forwards;}.pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i:nth-child(even){background:#FFF8E7;width:8px;height:8px;}' +
-        '.pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i,.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i{width:14px;height:8px;border-radius:2px;animation:pbRsConfetti .85s cubic-bezier(.16,1,.3,1) forwards;}' +
+        '.pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i{border-radius:50%;background:#fff;animation:pbRsFall 2.2s ease-in-out infinite;}.pb-ready-splash[data-rtheme="christmas"] .pb-rs-fx i:nth-child(odd){width:16px;height:16px;border-radius:0;background:#FDE047;clip-path:polygon(50% 0%,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%);}' +
+        '.pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i{width:18px;height:18px;background:#FDE047;clip-path:polygon(50% 0%,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%);animation:pbRsBurst 1.9s ease-in-out infinite;}.pb-ready-splash[data-rtheme="newyear"] .pb-rs-fx i:nth-child(even){background:#fff;width:12px;height:12px;}' +
+        '.pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i{border-radius:50%;background:#F6C978;animation:pbRsRise 2.4s ease-in-out infinite;}.pb-ready-splash[data-rtheme="wedding"] .pb-rs-fx i:nth-child(even){background:#FFF8E7;width:8px;height:8px;}' +
+        '.pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i,.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i{width:14px;height:8px;border-radius:2px;animation:pbRsConfetti 2.1s ease-in-out infinite;}' +
         '.pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+1){background:#FBBF24;}.pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+2){background:#EC4899;}.pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+3){background:#60A5FA;}.pb-ready-splash[data-rtheme="birthday"] .pb-rs-fx i:nth-child(4n+4){background:#34D399;}' +
         '.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+1){background:#F97316;}.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+2){background:#14B8A6;}.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+3){background:#FACC15;}.pb-ready-splash[data-rtheme="fiesta"] .pb-rs-fx i:nth-child(4n+4){background:#EC4899;}' +
-        '.pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i{width:16px;height:15px;background:#FB7185;clip-path:polygon(50% 22%,70% 0%,100% 24%,100% 50%,50% 100%,0% 50%,0% 24%,30% 0%);animation:pbRsRise .92s ease-out forwards;}.pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i:nth-child(even){background:#FBCFE8;width:12px;height:11px;}' +
-        '.pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i{border-radius:50%;background:#F97316;animation:pbRsRise .92s ease-out forwards;}.pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(3n){background:#A855F7;}.pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(4n){background:#84CC16;}' +
-        '.pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i{width:14px;height:14px;background:#FBBF24;clip-path:polygon(50% 0%,100% 50%,50% 100%,0% 50%);animation:pbRsRise .92s ease-out forwards;}.pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i:nth-child(even){background:#93C5FD;width:10px;height:10px;}' +
-        '@keyframes pbRsFall{0%{opacity:0;transform:translate3d(0,-24px,0) scale(.5);}35%{opacity:.95;}100%{opacity:.15;transform:translate3d(8px,34px,0) scale(1.05);}}' +
-        '@keyframes pbRsBurst{0%{opacity:0;transform:scale(.25) rotate(0deg);}45%{opacity:1;transform:scale(1.22) rotate(32deg);}100%{opacity:.2;transform:scale(.85) rotate(68deg);}}' +
-        '@keyframes pbRsRise{0%{opacity:0;transform:translate3d(0,26px,0) scale(.55);}40%{opacity:.95;}100%{opacity:.15;transform:translate3d(0,-32px,0) scale(1.1);}}' +
-        '@keyframes pbRsConfetti{0%{opacity:0;transform:translate3d(0,22px,0) rotate(0deg) scale(.6);}38%{opacity:1;}100%{opacity:.2;transform:translate3d(10px,-28px,0) rotate(145deg) scale(1.05);}}' +
+        '.pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i{width:16px;height:15px;background:#FB7185;clip-path:polygon(50% 22%,70% 0%,100% 24%,100% 50%,50% 100%,0% 50%,0% 24%,30% 0%);animation:pbRsRise 2.2s ease-in-out infinite;}.pb-ready-splash[data-rtheme="valentine"] .pb-rs-fx i:nth-child(even){background:#FBCFE8;width:12px;height:11px;}' +
+        '.pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i{border-radius:50%;background:#F97316;animation:pbRsRise 2.1s ease-in-out infinite;}.pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(3n){background:#A855F7;}.pb-ready-splash[data-rtheme="halloween"] .pb-rs-fx i:nth-child(4n){background:#84CC16;}' +
+        '.pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i{width:14px;height:14px;background:#FBBF24;clip-path:polygon(50% 0%,100% 50%,50% 100%,0% 50%);animation:pbRsRise 2.1s ease-in-out infinite;}.pb-ready-splash[data-rtheme="graduation"] .pb-rs-fx i:nth-child(even){background:#93C5FD;width:10px;height:10px;}' +
+        '.pb-rs-fx i:nth-child(2n){animation-delay:-.55s;}.pb-rs-fx i:nth-child(3n){animation-delay:-1.1s;}.pb-rs-fx i:nth-child(5n){animation-delay:-1.6s;}' +
+        '@keyframes pbRsFall{0%{opacity:0;transform:translate3d(0,-24px,0) scale(.55);}25%,75%{opacity:.92;}100%{opacity:0;transform:translate3d(10px,34px,0) scale(1.05);}}' +
+        '@keyframes pbRsBurst{0%,100%{opacity:.15;transform:scale(.42) rotate(0deg);}50%{opacity:1;transform:scale(1.22) rotate(45deg);}}' +
+        '@keyframes pbRsRise{0%{opacity:0;transform:translate3d(0,26px,0) scale(.55);}25%,75%{opacity:.92;}100%{opacity:0;transform:translate3d(0,-32px,0) scale(1.08);}}' +
+        '@keyframes pbRsConfetti{0%{opacity:0;transform:translate3d(0,22px,0) rotate(0deg) scale(.6);}25%,75%{opacity:.95;}100%{opacity:0;transform:translate3d(12px,-28px,0) rotate(160deg) scale(1.05);}}' +
         '</style></head><body class="ps">' +
         '<button class="fs" id="fs" type="button">⛶ Click for full screen</button>' +
         '<div class="pk hide" id="pk"><p class="pkt">Choose your layout</p><p class="pksb">Tap a design to start your session</p><div class="pkg" id="pkg"></div><button type="button" class="pk-back hide" id="pkBack">&larr; Back</button></div>' +
@@ -70331,7 +70778,7 @@ async function encodeMp4(framesObj, opts) {
         '<div><p class="ev" id="ev"></p><p class="dt" id="dt"></p><div class="pwr hide" id="pwr"></div></div>' +
         '</div>' +
         '<div class="frame" id="frame"><video id="v" autoplay playsinline muted></video><video id="gv" class="gv hide" autoplay loop muted playsinline></video><div class="gcta hide" id="gCta"><button type="button" class="gcta-btn" id="gCtaBtn">Tap to start</button></div><div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div><img class="res" id="res" alt="Your photo"><img class="gcard hide" id="gCard" alt=""><div class="pb-print-sheen" id="gPrintSheen" aria-hidden="true"></div><div class="pb-receipt-slot" id="gReceiptSlot" aria-hidden="true"><div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div></div>' +
-        '<div class="gready hide" id="gReady"><p class="gready-title" id="gReadyTitle">Are you ready?</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Tap to start</button></div>' +
+        '<div class="gready hide" id="gReady"><span class="pb-ro-kicker hide" id="gReadyKicker"></span><p class="gready-title" id="gReadyTitle">Are you ready?</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Tap to start</button></div>' +
         '<div class="pb-ready-splash hide" id="gReadySplash" aria-hidden="true"><div class="pb-rs-curtain-l"></div><div class="pb-rs-curtain-r"></div><div class="pb-rs-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="pb-rs-inner"><span class="pb-rs-kicker">4 SHOTS READY</span><strong class="pb-rs-title">ARE YOU READY?</strong><span class="pb-rs-sub">Check your pose · Tap to start</span></div></div>' +
         '<div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>' +
         '<div class="g-lookup" id="gLookUp" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="ch1"><path d="M12 34L32 14L52 34" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 34L32 14L52 34" stroke="#FFFFFF" stroke-width="7"/></g><g class="ch2"><path d="M12 52L32 32L52 52" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 52L32 32L52 52" stroke="#FFFFFF" stroke-width="7"/></g></svg><span>Look Up!</span></div>' +
@@ -70355,7 +70802,7 @@ async function encodeMp4(framesObj, opts) {
           pk: $g('pk'), pkg: $g('pkg'), pkBack: $g('pkBack'), pkSig: '', gb: $g('gb'), gRetake: $g('gRetake'), gDone: $g('gDone'), wasRev: false,
           gResActs: $g('gResActs'), gPrint: $g('gPrint'), gNext: $g('gNext'),
           gCopiesModal: $g('gCopiesModal'), gCopiesTitle: $g('gCopiesTitle'), gCopiesMinus: $g('gCopiesMinus'), gCopiesVal: $g('gCopiesVal'), gCopiesPlus: $g('gCopiesPlus'), gCopiesLeft: $g('gCopiesLeft'), gCopiesCancel: $g('gCopiesCancel'), gCopiesGo: $g('gCopiesGo'), gCopyN: 1, gCopyMax: 1,
-          gReady: $g('gReady'), gReadyTitle: $g('gReadyTitle'), gReadySub: $g('gReadySub'), gReadyBtn: $g('gReadyBtn'),
+          gReady: $g('gReady'), gReadyKicker: $g('gReadyKicker'), gReadyTitle: $g('gReadyTitle'), gReadySub: $g('gReadySub'), gReadyBtn: $g('gReadyBtn'),
           glogo: $g('glogo'), lgImg: $g('lgImg'), clogo: $g('clogo'), pwr: $g('pwr'), brandSig: '',
           galleryPill: $g('galleryPill'), galleryCard: $g('guestGallery'), galleryQr: $g('guestGalleryQr'), galleryLink: $g('guestGalleryLink'),
           lk: $g('lk'), lkPill: $g('lkPill'), lkRow: $g('lkRow'), lkSig: '',
@@ -70559,7 +71006,7 @@ async function encodeMp4(framesObj, opts) {
                   G.printBeat.classList.remove('on');
                   setTimeout(function () { if (G && G.printBeat && !G.printBeat.classList.contains('on')) G.printBeat.classList.add('hide'); }, 260);
                 }
-              }, 2900);
+              }, 3400);
             }
           } else if (what === 'printbeatEnd') {
             clearTimeout(_pbGuestPrintBeatTimer);
@@ -70874,6 +71321,11 @@ async function encodeMp4(framesObj, opts) {
               G.gReady.style.setProperty('--pb-ready-ink', gInkBtn);
               if (gMeta && gMeta.theme) G.gReady.setAttribute('data-rtheme', gMeta.theme);
               G.gReady.classList.toggle('pb-ready-minimal', typeof readyIntroStyle === 'string' && readyIntroStyle === 'minimal');
+              if (G.gReadyKicker) {
+                const showGKick = !!(gMeta && gMeta.kicker && !(typeof readyIntroStyle === 'string' && readyIntroStyle === 'minimal' && gMeta.theme === 'classic'));
+                G.gReadyKicker.textContent = showGKick ? gMeta.kicker : '';
+                G.gReadyKicker.classList.toggle('hide', !showGKick);
+              }
               if (G.gReadyTitle) G.gReadyTitle.textContent = (gMeta && gMeta.readyTitle) || 'Are you ready?';
               if (G.gReadySub) G.gReadySub.textContent = readySub ? readySub.textContent : '';
               if (G.gReadyBtn) G.gReadyBtn.textContent = readyOverlay.classList.contains('hands') ? (fx.hands === 'smile' ? 'Smile to start' : 'Wave to start') : 'Tap to start';
@@ -100110,6 +100562,136 @@ async function cashStopLink(keepEnabled) {
   cashKeyParser = null;
   cashLink.mode = ''; cashSetLink('idle', '', '');
 }
+// Guests pay the renter's OWN GCash (or Maya / bank) QR and the cashier confirms it with a PIN. No payment provider.
+//
+// The booth cannot see a payment made to a plain QR, so a person has to check the money arrived. That person types the
+// cashier PIN (a different PIN from the "Lock booth" PIN, so a cashier never needs Setup access).
+//
+// Everything in this file stays on THIS device (localStorage): the QR picture, the account name, the cashier PIN (salted
+// hash, never the digits) and the list of payments the cashier confirmed. Nothing is sent to any server.
+// No screen code here, so scripts/test-gcash-manual.mjs can run it on its own. Top-level names are var / function.
+var GCASH_QR_KEY = 'pb_gcash_qr', GCASH_NAME_KEY = 'pb_gcash_name', GCASH_PIN_KEY = 'pb_gcash_pin';
+var GCASH_LOG_KEY = 'pb_gcash_log', GCASH_FAIL_KEY = 'pb_gcash_fail';
+var GCASH_LOG_MAX = 500;
+var GCASH_QR_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/;
+
+function gcashRead(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function gcashWrite(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+// ---- the QR picture and the name shown under it ----
+function gcashQr() { try { var v = localStorage.getItem(GCASH_QR_KEY) || ''; return GCASH_QR_RE.test(v) ? v : ''; } catch (e) { return ''; } }
+function gcashSetQr(dataUrl) {
+  try {
+    if (dataUrl) { if (!GCASH_QR_RE.test(String(dataUrl))) return false; localStorage.setItem(GCASH_QR_KEY, String(dataUrl)); }
+    else localStorage.removeItem(GCASH_QR_KEY);
+    return true;
+  } catch (e) { return false; }
+}
+function gcashName() { try { return String(localStorage.getItem(GCASH_NAME_KEY) || '').slice(0, 40); } catch (e) { return ''; } }
+function gcashSetName(n) {
+  var c = String(n == null ? '' : n).replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 40);
+  try { if (c) localStorage.setItem(GCASH_NAME_KEY, c); else localStorage.removeItem(GCASH_NAME_KEY); } catch (e) { }
+  return c;
+}
+
+// ---- SHA-256 that also works on a plain-http page (the booth Wi-Fi), where crypto.subtle does not exist ----
+function gcashSha256(str) {
+  var K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  var utf = unescape(encodeURIComponent(String(str))), bytes = [], i, j;
+  for (i = 0; i < utf.length; i++) bytes.push(utf.charCodeAt(i));
+  var bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  for (i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 255);
+  var rotr = function (x, n) { return (x >>> n) | (x << (32 - n)); };
+  for (var off = 0; off < bytes.length; off += 64) {
+    var w = [];
+    for (j = 0; j < 16; j++) w[j] = (bytes[off + j * 4] << 24) | (bytes[off + j * 4 + 1] << 16) | (bytes[off + j * 4 + 2] << 8) | bytes[off + j * 4 + 3];
+    for (j = 16; j < 64; j++) {
+      var s0 = rotr(w[j - 15], 7) ^ rotr(w[j - 15], 18) ^ (w[j - 15] >>> 3), s1 = rotr(w[j - 2], 17) ^ rotr(w[j - 2], 19) ^ (w[j - 2] >>> 10);
+      w[j] = (w[j - 16] + s0 + w[j - 7] + s1) | 0;
+    }
+    var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (j = 0; j < 64; j++) {
+      var S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25), ch = (e & f) ^ (~e & g), t1 = (h + S1 + ch + K[j] + w[j]) | 0;
+      var S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22), mj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + mj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+  }
+  return H.map(function (x) { return ('00000000' + (x >>> 0).toString(16)).slice(-8); }).join('');
+}
+async function gcashHash(pin, salt) {
+  var text = 'pb4u-cashier:' + salt + ':' + pin;
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder === 'function') {
+      var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    }
+  } catch (e) { }
+  return gcashSha256(text);
+}
+function gcashSalt() {
+  try { if (typeof crypto !== 'undefined' && crypto.getRandomValues) { var a = new Uint8Array(8); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); } } catch (e) { }
+  return Math.random().toString(16).slice(2, 10) + Date.now().toString(16);
+}
+
+// ---- the cashier PIN: 4 digits, kept as a salted hash ----
+function gcashPinSet() { var r = gcashRead(GCASH_PIN_KEY); return !!(r && r.h && r.s); }
+async function gcashSavePin(pin) {
+  if (!/^\d{4}$/.test(String(pin))) return false;
+  var s = gcashSalt(), h = await gcashHash(String(pin), s);
+  return gcashWrite(GCASH_PIN_KEY, { h: h, s: s, at: Date.now() });
+}
+// Wrong PINs: 5 in a row lock the PIN pad for 30 s, then 1 min, 2 min ... up to 10 min. Kept on disk, so a reload does not reset it.
+function gcashPinWaitMs() { var f = gcashRead(GCASH_FAIL_KEY) || {}; return Math.max(0, (Number(f.until) || 0) - Date.now()); }
+function gcashPinFailed() {
+  var f = gcashRead(GCASH_FAIL_KEY) || {};
+  f.n = (Number(f.n) || 0) + 1;
+  if (f.n >= 5) { var r = Number(f.r) || 0; f.until = Date.now() + Math.min(600000, 30000 * Math.pow(2, r)); f.r = r + 1; f.n = 0; }
+  gcashWrite(GCASH_FAIL_KEY, f);
+  return gcashPinWaitMs();
+}
+// true = the PIN is right. false = wrong. null = locked right now (look at gcashPinWaitMs()).
+async function gcashCheckPin(pin) {
+  if (gcashPinWaitMs() > 0) return null;
+  var r = gcashRead(GCASH_PIN_KEY);
+  if (!r || !r.h || !r.s || !/^\d{4}$/.test(String(pin))) { gcashPinFailed(); return false; }
+  var ok = (await gcashHash(String(pin), r.s)) === r.h;
+  if (ok) gcashWrite(GCASH_FAIL_KEY, null); else gcashPinFailed();
+  return ok;
+}
+
+// ---- the cashier's list of confirmed payments ----
+function gcashLog() { var l = gcashRead(GCASH_LOG_KEY); return Array.isArray(l) ? l : []; }
+function gcashLogAdd(entry) {
+  var e = entry || {}, amount = Math.floor(Number(e.amount) || 0);
+  if (!(amount > 0)) return null;
+  var row = { at: Number(e.at) || Date.now(), amount: amount, label: String(e.label || '').replace(/[<>]/g, '').slice(0, 40), tier: (e.tier === 'receipt' || e.tier === 'photo') ? e.tier : 'all' };
+  var l = gcashLog(); l.push(row);
+  if (l.length > GCASH_LOG_MAX) l = l.slice(l.length - GCASH_LOG_MAX);
+  gcashWrite(GCASH_LOG_KEY, l);
+  return row;
+}
+function gcashLogStats() {
+  var l = gcashLog(), sum = 0, since = 0;
+  l.forEach(function (x) { sum += Number(x.amount) || 0; if (!since || x.at < since) since = x.at; });
+  return { count: l.length, total: sum, since: since };
+}
+function gcashLogClear() { gcashWrite(GCASH_LOG_KEY, null); }
+// Forgot the PIN, or a new QR: wipes the QR, the name and the PIN (the list of payments is kept).
+function gcashRemoveAll() { gcashSetQr(''); gcashSetName(''); gcashWrite(GCASH_PIN_KEY, null); gcashWrite(GCASH_FAIL_KEY, null); }
+// What this device is missing before guests can pay this way ('' = ready).
+function gcashMissing() {
+  if (!gcashQr()) return 'qr';
+  if (!gcashPinSet()) return 'pin';
+  return '';
+}
       var ESP32_LIGHT_KEY = 'pb_esp32_light';
       var esp32CashIsOpen = false, esp32LastCancelAt = 0;
       var esp32LastPriceVal = null, esp32LastPriceAt = 0;
@@ -100165,6 +100747,7 @@ async function cashStopLink(keepEnabled) {
       var payCfg = {
         mode: 'off',
         cash: false,
+        gcash: false,
         cashExpire: false,
         cashExpireMin: 10,
         hideBadge: false,
@@ -100284,6 +100867,7 @@ async function cashStopLink(keepEnabled) {
         return {
           mode: mode,
           cash: !!p.cash,
+          gcash: !!p.gcash,
           cashExpire: !!p.cashExpire,
           cashExpireMin: (expMin >= 1 && expMin <= 120) ? expMin : 10,
           hideBadge: !!p.hideBadge,
@@ -100329,12 +100913,16 @@ async function cashStopLink(keepEnabled) {
         if (noQr && mode === 'both') return 'voucher';
         return mode;
       }
-      function payActive() { return payOn() && (payEffMode() !== 'off' || payCashOn()); }
+      function payActive() { return payOn() && (payEffMode() !== 'off' || payCashOn() || payGcashOn()); }
       function payQrOn() { var m = payEffMode(); return m === 'qr' || m === 'both'; }
       function payVoucherOn() { var m = payEffMode(); return m === 'voucher' || m === 'both'; }
       // Cash (coin / bill acceptor read by an ESP32) needs no internet, so it is the same offline and online.
       function payCashOn() { return payOn() && !!payCfg.cash; }
-      function payMethodCount() { return (payQrOn() ? 1 : 0) + (payVoucherOn() ? 1 : 0) + (payCashOn() ? 1 : 0); }
+      // The renter's own GCash QR, confirmed by the cashier's PIN (protected/src/cash/gcash-manual.js). Needs no internet.
+      // This only says the setup asks for it. If this device has no QR or PIN yet, the guest sees "not set up" and cannot
+      // skip paying: a missing QR must never turn the booth into a free one.
+      function payGcashOn() { return payOn() && !!payCfg.gcash; }
+      function payMethodCount() { return (payQrOn() ? 1 : 0) + (payVoucherOn() ? 1 : 0) + (payCashOn() ? 1 : 0) + (payGcashOn() ? 1 : 0); }
       function peso(n) { return '₱' + Number(n || 0).toLocaleString('en-PH'); }
       function payIncludes() { return '1 photo session' + (payCfg.prints ? ' · ' + payCfg.prints + ' print' + (payCfg.prints > 1 ? 's' : '') + ' included' : ''); }
       function payEsc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -100648,14 +101236,15 @@ async function cashStopLink(keepEnabled) {
       // ---- the pay sheet ----
       var paySheet = document.getElementById('paySheet');
       function payStopTimers() { clearInterval(payState.timer); clearInterval(payState.poll); clearTimeout(payState.idle); payState.timer = payState.poll = payState.idle = null; }
-      function payIdle() { clearTimeout(payState.idle); if (payState.view === 'payQr' || payState.view === 'payDone') return; payState.idle = setTimeout(function () { payFinish(false); }, 90000); }
+      // A guest paying a GCash QR needs more than 90 s (open the app, scan, pay, show the receipt), so that screen waits 5 minutes.
+      function payIdle() { clearTimeout(payState.idle); if (payState.view === 'payQr' || payState.view === 'payDone') return; payState.idle = setTimeout(function () { payFinish(false); }, payState.view === 'payGcash' ? 300000 : 90000); }
       function payShow(view) {
         if (view !== 'payCash' && esp32CashIsOpen) {
           esp32CashIsOpen = false;
           if (typeof cashSend === 'function') { try { cashSend('cash_close'); } catch (e) { } }
         }
         payState.view = view;
-        ['payChoose', 'payQr', 'payVoucher', 'payCash', 'payDone', 'payProblem'].forEach(function (id) { document.getElementById(id).hidden = id !== view; });
+        ['payChoose', 'payQr', 'payVoucher', 'payCash', 'payGcash', 'payDone', 'payProblem'].forEach(function (id) { var el = document.getElementById(id); if (el) el.hidden = id !== view; });
         // ← goes back to the other ways to pay (or, after picking a print option, back to the options)
         document.getElementById('payBack').hidden = !((((payMethodCount() > 1 || payCfg.dual) && view !== 'payChoose') || (payState.pend && view === 'payChoose')) && view !== 'payDone');
         document.getElementById('payClose').hidden = view === 'payDone';
@@ -100681,8 +101270,10 @@ async function cashStopLink(keepEnabled) {
         var dualBox = document.getElementById('payDualChooseBox');
         var optQr = document.getElementById('payOptQr');
         var optCash = document.getElementById('payOptCash');
+        var optGcash = document.getElementById('payOptGcash');
         var optVoucher = document.getElementById('payOptVoucher');
         var pend = payState.pend;
+        if (optGcash) optGcash.hidden = !payGcashOn() || !!(payCfg.dual && payCfg.options && payCfg.options.length && !pend);
         if (pend) {
           // A print option was picked and more than one way to pay needs it: ask how they pay.
           paySetHeader('Template Price', peso(pend.price), payOptionHeaderSub(pend.label, payOptionByLabel(pend.label)));
@@ -100761,6 +101352,7 @@ async function cashStopLink(keepEnabled) {
           if (payCfg.dual || payMethodCount() > 1) payShow('payChoose');
           else if (payQrOn()) payStartQr();
           else if (payCashOn()) payStartCash();
+          else if (payGcashOn()) payStartGcash();
           else payStartVoucher();
         });
       }
@@ -100773,7 +101365,8 @@ async function cashStopLink(keepEnabled) {
         esp32LastPriceVal = null; esp32LastCreditVal = null;
         paySheet.hidden = true;
         document.body.classList.remove('pay-open');
-        payState.qrId = null; payState.busy = false; payState.cash = null; payState.pend = null;
+        try { if (typeof cashierPinClose === 'function') cashierPinClose(); } catch (e) { }
+        payState.qrId = null; payState.busy = false; payState.cash = null; payState.gcash = null; payState.pend = null;
         var r = payState.resolve; payState.resolve = null;
         refreshPayBadge();
         if (!ok) {
@@ -100917,6 +101510,94 @@ async function cashStopLink(keepEnabled) {
           if (typeof cashSend === 'function') { try { cashSend('cash_open'); } catch (e) { } }
         }
       }
+      // ---- own GCash QR: the guest pays the renter's QR, the cashier confirms with a PIN (protected/src/cash/gcash-manual.js) ----
+      function payStartGcash(tier, price, label) {
+        payStopTimers();
+        var pr = Math.floor(Number(price)) > 0 ? Math.floor(Number(price)) : payCfg.price;
+        var lbl = label || '1 photo session';
+        var tr = (tier === 'receipt' || tier === 'photo') ? tier : 'all';
+        if (payCfg.dual && lbl !== '1 photo session') {
+          paySetHeader('Template Price', peso(pr), payOptionHeaderSub(lbl, payOptionByLabel(lbl)));
+        } else {
+          paySetHeader('Photo session', peso(pr), payIncludes());
+        }
+        esp32SendPrice(pr);
+        if (payCashOn()) esp32SendCredit(cashBalance());
+        if (gcashMissing()) {
+          // No QR or no cashier PIN on this device: say so. Never let the guest through for free.
+          payState.gcash = null;
+          payProblem('GCash payment isn’t set up on this booth yet. Please ask the attendant' + ((payMethodCount() > 1 || payCfg.dual) ? ' or use another way to pay.' : '.'), false);
+          return;
+        }
+        payState.gcash = { tier: tr, price: pr, label: lbl };
+        document.getElementById('payGcashImg').src = gcashQr();
+        document.getElementById('payGcashAmt').textContent = peso(pr);
+        var nm = gcashName(), nmEl = document.getElementById('payGcashName');
+        nmEl.textContent = nm ? 'Pay to: ' + nm : ''; nmEl.hidden = !nm;
+        payShow('payGcash');
+      }
+      // The cashier PIN pad (a different PIN from the Lock booth PIN).
+      var cpinModal = document.getElementById('cashierPinModal'), cpinDots = document.getElementById('cashierPinDots'), cpinMsg = document.getElementById('cashierPinMsg');
+      var cpinBuf = '', cpinOnOk = null, cpinBusy = false;
+      function cashierPinOpen() { return !!(cpinModal && !cpinModal.hidden); }
+      function cpinDraw() { if (cpinDots && cpinDots.children) [].forEach.call(cpinDots.children, function (d, i) { d.classList.toggle('on', i < cpinBuf.length); }); }
+      function cashierPinClose() { if (!cpinModal) return; cpinModal.hidden = true; cpinBuf = ''; cpinOnOk = null; cpinBusy = false; }
+      function cpinWaitText(ms) { return 'Too many tries. Wait ' + Math.ceil(ms / 1000) + ' s.'; }
+      function cashierPinAsk(title, sub, onOk) {
+        if (!cpinModal) return;
+        document.getElementById('cashierPinTitle').textContent = title || 'Cashier PIN';
+        document.getElementById('cashierPinSub').textContent = sub || '';
+        cpinBuf = ''; cpinBusy = false; cpinOnOk = onOk; cpinDraw();
+        var wait = gcashPinWaitMs();
+        cpinMsg.textContent = wait > 0 ? cpinWaitText(wait) : '';
+        cpinModal.hidden = false;
+      }
+      async function cashierPinKey(k) {
+        if (k === 'x') { cashierPinClose(); return; }
+        if (cpinBusy) return;
+        if (k === 'b') { cpinBuf = cpinBuf.slice(0, -1); cpinDraw(); return; }
+        var wait = gcashPinWaitMs();
+        if (wait > 0) { cpinMsg.textContent = cpinWaitText(wait); return; }
+        if (cpinBuf.length >= 4 || !/^\d$/.test(k)) return;
+        cpinBuf += k; cpinDraw();
+        if (cpinBuf.length < 4) return;
+        cpinBusy = true;
+        var res = await gcashCheckPin(cpinBuf);
+        cpinBusy = false;
+        if (!cashierPinOpen()) return;
+        if (res === true) { var cb = cpinOnOk; cashierPinClose(); if (cb) cb(); return; }
+        cpinBuf = '';
+        var w2 = gcashPinWaitMs();
+        cpinMsg.textContent = w2 > 0 ? cpinWaitText(w2) : 'Wrong PIN. Try again.';
+        cpinDots.classList.remove('bad'); void cpinDots.offsetWidth; cpinDots.classList.add('bad');
+        setTimeout(cpinDraw, 250);
+      }
+      if (cpinModal) {
+        document.getElementById('cashierPinPad').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { e.stopPropagation(); cashierPinKey(b.dataset.k); } });
+        cpinModal.addEventListener('click', function (e) { e.stopPropagation(); if (e.target === cpinModal) cashierPinClose(); });
+        document.addEventListener('keydown', function (e) {
+          if (!cashierPinOpen()) return;
+          e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); e.preventDefault();
+          if (/^\d$/.test(e.key)) cashierPinKey(e.key);
+          else if (e.key === 'Backspace') cashierPinKey('b');
+          else if (e.key === 'Escape') setTimeout(function () { cashierPinKey('x'); }, 0);   // after the pay sheet's own Escape handler has looked
+        }, true);
+      }
+      document.getElementById('payGcashConfirm').addEventListener('click', function () {
+        var g = payState.gcash;
+        if (!g || payState.view !== 'payGcash') return;
+        payIdle();
+        var what = peso(g.price) + (g.label && g.label !== '1 photo session' ? ' · ' + g.label : '');
+        cashierPinAsk('Cashier PIN', 'Confirm ' + what + ' arrived in GCash', function () {
+          var g2 = payState.gcash;
+          if (!g2 || payState.view !== 'payGcash') return;
+          gcashLogAdd({ amount: g2.price, label: g2.label, tier: g2.tier });
+          document.getElementById('payDoneT').textContent = (g2.label && g2.label !== '1 photo session' ? g2.label + ' · ' : '') + 'Payment received';
+          payState.gcash = null;
+          try { refreshGcashSetup(); } catch (e) { }
+          payPaid(payCfg.prints, g2.tier, g2.label);
+        });
+      });
       function payCashCheck() {
         var c = payState.cash;
         if (!c || payState.view !== 'payCash' || !payState.resolve) return;
@@ -101008,7 +101689,7 @@ async function cashStopLink(keepEnabled) {
       }
       document.getElementById('payPad').addEventListener('click', function (e) { var b = e.target.closest('button[data-k]'); if (b) payKey(b.dataset.k); });
       document.addEventListener('keydown', function (e) {
-        if (paySheet.hidden) return;
+        if (paySheet.hidden || (typeof cashierPinOpen === 'function' && cashierPinOpen())) return;   // the cashier PIN pad has its own keys
         if (e.key === 'Escape') { if (payState.view !== 'payDone') payFinish(false); return; }
         if (/^\d$/.test(e.key)) payKey(e.key); else if (e.key === 'Backspace') payKey('b');
       });
@@ -101020,6 +101701,10 @@ async function cashStopLink(keepEnabled) {
       document.getElementById('payOptCash').addEventListener('click', function () {
         var pd = payState.pend;
         if (pd) payStartCash(pd.tier, pd.price, pd.label); else payStartCash();
+      });
+      document.getElementById('payOptGcash').addEventListener('click', function () {
+        var pd = payState.pend;
+        if (pd) payStartGcash(pd.tier, pd.price, pd.label); else payStartGcash();
       });
       document.getElementById('payOptVoucher').addEventListener('click', function () { payStartVoucher(); });
       document.getElementById('payCashConnect').addEventListener('click', function () { cashStart(true).then(function () { payRenderCash(); }); });
@@ -101035,8 +101720,8 @@ async function cashStopLink(keepEnabled) {
           var lbl = opt.label || ('Option ' + (idx + 1));
           var prc = opt.price || payCfg.price;
           var tier = opt.tier || 'all';
-          if (payQrOn() && payCashOn()) {
-            // Both can pay for this option: ask which.
+          if (((payQrOn() ? 1 : 0) + (payCashOn() ? 1 : 0) + (payGcashOn() ? 1 : 0)) > 1) {
+            // More than one way can pay for this option: ask which.
             esp32SendPrice(prc);
             esp32SendCredit(cashBalance());
             payState.pend = { tier: tier, price: prc, label: lbl };
@@ -101047,6 +101732,8 @@ async function cashStopLink(keepEnabled) {
             payStartQr(tier, prc, lbl);
           } else if (payCashOn()) {
             payStartCash(tier, prc, lbl);
+          } else if (payGcashOn()) {
+            payStartGcash(tier, prc, lbl);
           } else {
             esp32SendPrice(prc);
             payStartVoucher('Enter ' + lbl + ' voucher:', opt);
@@ -101054,7 +101741,7 @@ async function cashStopLink(keepEnabled) {
         });
       }
       document.getElementById('payBack').addEventListener('click', function () {
-        payStopTimers(); payState.qrId = null; payState.cash = null;
+        payStopTimers(); payState.qrId = null; payState.cash = null; payState.gcash = null;
         esp32LastPriceVal = null; esp32LastCreditVal = null;
         if (payState.pend && payState.view === 'payChoose') payState.pend = null;   // from the method choice back to the print options
         payLayoutChoose();
@@ -101221,17 +101908,19 @@ async function cashStopLink(keepEnabled) {
             qs.innerHTML = '<b>PayMongo connected</b> (' + payEsc(payAcct.mode || 'live') + ' · •••• ' + payEsc(payAcct.last4 || '••••') + ') via photobooth4u.';
           } else {
             qs.className = 'pay-status warn';
-            qs.innerHTML = 'PayMongo not connected yet. Connect it in <b>My Events</b>, or set your own Cloudflare Worker above.';
+            qs.innerHTML = 'PayMongo not connected yet. Paste your secret key in the <b>PayMongo QR</b> box above, connect it in <b>My Events</b>, or set your own Cloudflare Worker.';
           }
         }
         var ac = document.getElementById('payAcctStatus');
         if (ac) {
           if (wHost) ac.innerHTML = 'Using your Cloudflare Worker (' + payEsc(wHost) + ').';
-          else if (!payAcct || !payAcct.connected) ac.innerHTML = 'PayMongo not connected. Connect it on the My Events page to take QR payments.';
+          else if (!payAcct || !payAcct.connected) ac.innerHTML = 'PayMongo not connected. Paste your secret key in Setup > Guest payment, or connect it on the My Events page, to take QR payments.';
           else ac.innerHTML = 'Connected to PayMongo (' + payEsc(payAcct.mode) + ' mode, •••• ' + payEsc(payAcct.last4 || '••••') + ').';
         }
         var hint = document.getElementById('payLockHint'); if (hint) hint.innerHTML = payLockHint();
         refreshCashSetup();
+        if (typeof refreshGcashSetup === 'function') refreshGcashSetup();
+        if (typeof refreshPayKeyUI === 'function') refreshPayKeyUI();
         refreshPayWorkerUI();
         refreshPayBadge();
         if (typeof refreshD7Tabs === 'function') refreshD7Tabs();
@@ -101477,6 +102166,207 @@ async function cashStopLink(keepEnabled) {
             cashTouchActivity(now);
           }
         }, { capture: true, passive: true });
+      });
+      // ---- Setup: your own GCash QR + cashier PIN (guest side: payStartGcash) ----
+      function gcashWhen(t) { try { return new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }
+      var gcashPinNoteDefault = (document.getElementById('payGcashPinNote') || {}).innerHTML || '';
+      function refreshGcashSetup() {
+        var tg = document.getElementById('payGcashToggle'); if (!tg) return;
+        tg.checked = !!payCfg.gcash;
+        var box = document.getElementById('payGcashBox'); if (box) box.style.display = payCfg.gcash ? '' : 'none';
+        if (!payCfg.gcash) return;
+        var qr = gcashQr(), hasPin = gcashPinSet(), miss = gcashMissing();
+        var th = document.getElementById('payGcashThumb'); if (th) { if (qr) th.src = qr; th.hidden = !qr; }
+        var rm = document.getElementById('payGcashRemoveBtn'); if (rm) rm.hidden = !(qr || hasPin);
+        var pk = document.getElementById('payGcashPickBtn'); if (pk) pk.textContent = qr ? 'Change QR picture' : 'Choose your GCash QR picture';
+        var nin = document.getElementById('payGcashNameIn'); if (nin && document.activeElement !== nin) nin.value = gcashName();
+        var oldIn = document.getElementById('payGcashPinOld'); if (oldIn) oldIn.hidden = !hasPin;
+        var lbl = document.getElementById('payGcashPinLabel'); if (lbl) lbl.textContent = hasPin ? 'Change the 4-digit cashier PIN' : 'Set a 4-digit cashier PIN';
+        var st = document.getElementById('payGcashStatus');
+        if (st) {
+          st.className = 'pay-status ' + (miss ? 'warn' : 'ok');
+          st.innerHTML = miss === 'qr' ? '<b>Not ready.</b> Add your GCash QR picture below. Until then guests can’t pay this way, and they can’t skip paying either.'
+            : miss === 'pin' ? '<b>Almost ready.</b> Set the cashier PIN below. Until then guests can’t pay this way.'
+              : '<b>Ready.</b> Guests see your QR and the attendant confirms each payment with the cashier PIN.';
+        }
+        var s = gcashLogStats(), sx = document.getElementById('payGcashStats');
+        if (sx) sx.innerHTML = s.count ? 'Confirmed by the cashier: <b>' + payEsc(peso(s.total)) + '</b> in <b>' + s.count + '</b> payment' + (s.count === 1 ? '' : 's') + (s.since ? ' · since ' + payEsc(fmtShortDate(s.since)) : '') + '. Latest first:' : 'No GCash payments confirmed yet.';
+        var lst = document.getElementById('payGcashList');
+        if (lst) lst.innerHTML = gcashLog().slice(-8).reverse().map(function (x) { return '<div>' + payEsc(gcashWhen(x.at)) + ' · <b>' + payEsc(peso(x.amount)) + '</b>' + (x.label && x.label !== '1 photo session' ? ' · ' + payEsc(x.label) : '') + '</div>'; }).join('');
+        var rs = document.getElementById('payGcashStatsReset'); if (rs) rs.hidden = !s.count;
+      }
+      var pgt = document.getElementById('payGcashToggle');
+      if (pgt) pgt.addEventListener('change', function () {
+        payCfg.gcash = this.checked;
+        if (!payActive()) { sessionTier = null; sessionPrinter = ''; setPayCredit(null); }
+        payChanged();
+        if (typeof buildLayoutPicker === 'function') buildLayoutPicker();
+        if (this.checked && gcashMissing()) showToast('Add your GCash QR picture and a cashier PIN to finish. Until then guests can’t pay this way.', 5000);
+      });
+      var pgf = document.getElementById('payGcashFile'), pgp = document.getElementById('payGcashPickBtn');
+      if (pgp && pgf) pgp.addEventListener('click', function () { pgf.value = ''; pgf.click(); });
+      if (pgf) pgf.addEventListener('change', function () { var f = pgf.files && pgf.files[0]; if (f) gcashCropOpen(f); });
+      // Crop the QR out of a screenshot: drag + zoom inside a square, saved as a 560 px picture on this device.
+      var gcrop = { img: null, base: 1, zoom: 1, ox: 0, oy: 0, drag: null }, GCROP_S = 300, GCROP_OUT = 560;
+      var gcropModal = document.getElementById('gcashCropModal'), gcropCv = document.getElementById('gcashCropCanvas'), gcropZoom = document.getElementById('gcashCropZoom');
+      function gcropClamp() {
+        var w = gcrop.img.width * gcrop.base * gcrop.zoom, h = gcrop.img.height * gcrop.base * gcrop.zoom;
+        gcrop.ox = Math.min(0, Math.max(GCROP_S - w, gcrop.ox));
+        gcrop.oy = Math.min(0, Math.max(GCROP_S - h, gcrop.oy));
+      }
+      function gcropDraw() {
+        if (!gcrop.img || !gcropCv) return;
+        var c = gcropCv.getContext('2d'), k = gcrop.base * gcrop.zoom;
+        c.fillStyle = '#fff'; c.fillRect(0, 0, GCROP_S, GCROP_S);
+        c.drawImage(gcrop.img, gcrop.ox, gcrop.oy, gcrop.img.width * k, gcrop.img.height * k);
+      }
+      function gcashCropOpen(file) {
+        if (!file || !/^image\//.test(file.type || '')) { showToast('Pick a picture (a screenshot of your GCash QR).', 3500); return; }
+        var url = URL.createObjectURL(file), im = new Image();
+        im.onload = function () {
+          URL.revokeObjectURL(url);
+          gcrop.img = im; gcrop.base = GCROP_S / Math.min(im.width, im.height); gcrop.zoom = 1;
+          gcrop.ox = (GCROP_S - im.width * gcrop.base) / 2; gcrop.oy = (GCROP_S - im.height * gcrop.base) / 2;
+          gcropClamp(); gcropZoom.value = '100'; gcropDraw(); gcropModal.hidden = false;
+        };
+        im.onerror = function () { URL.revokeObjectURL(url); showToast('That file isn’t a picture the booth can read. Try a PNG or JPG screenshot.', 4000); };
+        im.src = url;
+      }
+      function gcashCropClose() { gcropModal.hidden = true; gcrop.img = null; gcrop.drag = null; }
+      if (gcropCv && gcropZoom && gcropModal) {
+        gcropZoom.addEventListener('input', function () {
+          if (!gcrop.img) return;
+          var z = Math.max(1, Math.min(5, Number(gcropZoom.value) / 100)), old = gcrop.base * gcrop.zoom, cx = (GCROP_S / 2 - gcrop.ox) / old, cy = (GCROP_S / 2 - gcrop.oy) / old;
+          gcrop.zoom = z;
+          var k = gcrop.base * z; gcrop.ox = GCROP_S / 2 - cx * k; gcrop.oy = GCROP_S / 2 - cy * k;   // zoom around the middle of the square
+          gcropClamp(); gcropDraw();
+        });
+        gcropCv.addEventListener('pointerdown', function (e) { if (!gcrop.img) return; gcrop.drag = { x: e.clientX, y: e.clientY, ox: gcrop.ox, oy: gcrop.oy }; try { gcropCv.setPointerCapture(e.pointerId); } catch (er) { } gcropCv.style.cursor = 'grabbing'; });
+        gcropCv.addEventListener('pointermove', function (e) {
+          if (!gcrop.drag || !gcrop.img) return;
+          var f = GCROP_S / (gcropCv.getBoundingClientRect().width || GCROP_S);   // the canvas may be drawn smaller than 300 px
+          gcrop.ox = gcrop.drag.ox + (e.clientX - gcrop.drag.x) * f; gcrop.oy = gcrop.drag.oy + (e.clientY - gcrop.drag.y) * f;
+          gcropClamp(); gcropDraw();
+        });
+        var gcropUp = function () { gcrop.drag = null; gcropCv.style.cursor = 'grab'; };
+        gcropCv.addEventListener('pointerup', gcropUp); gcropCv.addEventListener('pointercancel', gcropUp);
+        document.getElementById('gcashCropCancel').addEventListener('click', function (e) { e.stopPropagation(); gcashCropClose(); });
+        gcropModal.addEventListener('click', function (e) { e.stopPropagation(); });
+        document.getElementById('gcashCropOk').addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (!gcrop.img) return;
+          var out = document.createElement('canvas'); out.width = out.height = GCROP_OUT;
+          var oc = out.getContext('2d'), r = GCROP_OUT / GCROP_S, k = gcrop.base * gcrop.zoom * r;
+          oc.fillStyle = '#fff'; oc.fillRect(0, 0, GCROP_OUT, GCROP_OUT);
+          oc.drawImage(gcrop.img, gcrop.ox * r, gcrop.oy * r, gcrop.img.width * k, gcrop.img.height * k);
+          var data = out.toDataURL('image/png');
+          if (data.length > 450000) data = out.toDataURL('image/jpeg', 0.9);   // a busy picture: keep it small enough for this device's storage
+          if (!gcashSetQr(data)) { showToast('Couldn’t save the picture on this device (storage is full).', 4000); return; }
+          gcashCropClose(); refreshGcashSetup();
+          showToast('GCash QR saved. Scan it once with another phone to check it.', 4500);
+        });
+      }
+      var pgr = document.getElementById('payGcashRemoveBtn');
+      if (pgr) pgr.addEventListener('click', function () {
+        cashTapTwice(pgr, 'Tap again to remove the QR and PIN', function () { gcashRemoveAll(); refreshGcashSetup(); showToast('GCash QR and cashier PIN removed from this device.', 3000); });
+      });
+      var pgn = document.getElementById('payGcashNameIn');
+      if (pgn) pgn.addEventListener('change', function () { pgn.value = gcashSetName(pgn.value); });
+      var pgs = document.getElementById('payGcashPinSave');
+      if (pgs) pgs.addEventListener('click', async function () {
+        var note = document.getElementById('payGcashPinNote'), a = document.getElementById('payGcashPin1'), b = document.getElementById('payGcashPin2'), o = document.getElementById('payGcashPinOld');
+        function say(t, bad) { note.textContent = t; note.style.color = bad ? '#c23b3b' : ''; }
+        if (gcashPinSet()) {
+          var cur = await gcashCheckPin(o.value.trim());
+          if (cur === null) { say('Too many wrong PINs. Wait ' + Math.ceil(gcashPinWaitMs() / 1000) + ' s.', true); return; }
+          if (!cur) { say('The current PIN isn’t right.', true); return; }
+        }
+        var v = a.value.trim();
+        if (!/^\d{4}$/.test(v)) { say('The PIN must be exactly 4 digits.', true); return; }
+        if (v !== b.value.trim()) { say('The two PINs don’t match.', true); return; }
+        if (!(await gcashSavePin(v))) { say('Couldn’t save the PIN on this device.', true); return; }
+        a.value = ''; b.value = ''; o.value = '';
+        say('Cashier PIN saved on this device.', false);
+        setTimeout(function () { note.innerHTML = gcashPinNoteDefault; note.style.color = ''; }, 4000);
+        refreshGcashSetup();
+      });
+      var pgz = document.getElementById('payGcashStatsReset');
+      if (pgz) pgz.addEventListener('click', function () {
+        cashTapTwice(pgz, 'Tap again to start the count from zero', function () { gcashLogClear(); refreshGcashSetup(); showToast('GCash count started again.', 2500); });
+      });
+      refreshGcashSetup();
+
+      // ---- Setup: paste the PayMongo secret key right here (Online Mode). Same server action as My Events (my.connect). ----
+      function payKeyOnline() { return !((DESKTOP && !DESKTOP_ONLINE) || !!(window.__PB && window.__PB.offline)); }
+      function refreshPayKeyUI() {
+        var d = document.getElementById('payKeyDetails'); if (!d) return;
+        var show = payOn() && payKeyOnline() && !payWorkerUrl() && !(window.__PB && window.__PB.type === 'trial');
+        d.hidden = !show;
+        if (!show) return;
+        var a = payAcct || {}, conn = !!a.connected, pinSet = !!a.pinSet;
+        var st = document.getElementById('payKeyStatus');
+        if (st) {
+          st.className = 'pay-status ' + (conn ? 'ok' : 'warn');
+          st.innerHTML = conn
+            ? '<b>PayMongo connected</b> (' + payEsc(a.mode === 'live' ? 'live' : 'test mode') + ' · key ending …' + payEsc(a.last4 || '••••') + ').' + (payQrOn() ? ' Guests can pay by QR.' : ' Now pick <b>QR payment</b> (or <b>QR + vouchers</b>) above so guests are asked to pay by QR.') + (a.mode === 'live' ? '' : ' <b>Test mode</b>: guests see a “Simulate payment” button. Replace it with your <code>sk_live_</code> key before a real event.')
+            : 'PayMongo isn’t connected yet. Paste your secret key below.';
+        }
+        var one = document.getElementById('payKeyPinOneRow'); if (one) one.style.display = pinSet ? '' : 'none';
+        var nw = document.getElementById('payKeyPinNewRow'); if (nw) nw.style.display = pinSet ? 'none' : 'flex';
+        var cb = document.getElementById('payKeyConnectBtn'); if (cb) cb.textContent = conn ? 'Replace key' : 'Connect PayMongo';
+        var db = document.getElementById('payKeyDisconnectBtn'); if (db) db.hidden = !conn;
+        var ki = document.getElementById('payKeyIn'); if (ki) ki.placeholder = conn ? 'Paste a new secret key to replace the saved one' : 'sk_live_…';
+      }
+      function payKeySay(t, bad) { var m = document.getElementById('payKeyMsg'); if (m) { m.textContent = t; m.style.color = bad ? '#c23b3b' : ''; } }
+      function payKeyApplyAcct(acct) {
+        payAcct = acct || null;
+        try { localStorage.setItem('pb_pay_acct', JSON.stringify(payAcct)); } catch (e) { }
+        refreshPayUI();
+      }
+      var pks = document.getElementById('payKeyShow');
+      if (pks) pks.addEventListener('click', function () {
+        var k = document.getElementById('payKeyIn'); if (!k) return;
+        k.type = k.type === 'password' ? 'text' : 'password'; pks.textContent = k.type === 'password' ? 'Show' : 'Hide';
+      });
+      var pkc = document.getElementById('payKeyConnectBtn');
+      if (pkc) pkc.addEventListener('click', async function () {
+        var ki = document.getElementById('payKeyIn'), key = (ki.value || '').trim(), a = payAcct || {}, body = { action: 'my.connect', key: key };
+        if (!/^sk_(live|test)_[A-Za-z0-9]+$/.test(key)) { payKeySay('Paste the Secret key. It starts with sk_live_ or sk_test_ (not pk_).', true); return; }
+        if (a.pinSet) {
+          body.pin = (document.getElementById('payKeyPin').value || '').trim();
+          if (!/^\d{4,8}$/.test(body.pin)) { payKeySay('Type your payments PIN (4 to 8 digits).', true); return; }
+        } else {
+          var p1 = (document.getElementById('payKeyNewPin').value || '').trim(), p2 = (document.getElementById('payKeyNewPin2').value || '').trim();
+          if (!/^\d{4,8}$/.test(p1)) { payKeySay('Choose a payments PIN of 4 to 8 digits.', true); return; }
+          if (p1 !== p2) { payKeySay('The two PINs don’t match.', true); return; }
+          body.newPin = p1;
+        }
+        pkc.disabled = true; payKeySay('Checking the key with PayMongo…', false);
+        var r;
+        try { r = await postApi('/api/pay', body, 40000); } catch (e) { r = { status: 0, j: { error: 'Can’t reach the server. Check the internet and try again.' } }; }
+        pkc.disabled = false;
+        if (r.status !== 200 || !r.j || !r.j.ok) {
+          var err = (r.j && r.j.error) || 'Couldn’t connect.';
+          if (err === 'signin' || err === 'locked') err = 'This device isn’t signed in with a rental code, so it can’t save a key. Connect it on the My Events page instead.';
+          payKeySay(err, true); return;
+        }
+        ki.value = ''; ['payKeyPin', 'payKeyNewPin', 'payKeyNewPin2'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
+        payKeySay('', false);
+        payKeyApplyAcct(r.j.acct);
+        showToast((r.j.acct && r.j.acct.mode === 'live' ? 'PayMongo connected.' : 'PayMongo connected in test mode.') + (payQrOn() ? '' : ' Now pick “QR payment” above so guests are asked to pay by QR.'), 5000);
+      });
+      var pkd = document.getElementById('payKeyDisconnectBtn');
+      if (pkd) pkd.addEventListener('click', function () {
+        var pin = (document.getElementById('payKeyPin').value || '').trim();
+        if (!/^\d{4,8}$/.test(pin)) { payKeySay('Type your payments PIN above, then tap Disconnect.', true); return; }
+        cashTapTwice(pkd, 'Tap again to disconnect PayMongo', async function () {
+          var r;
+          try { r = await postApi('/api/pay', { action: 'my.disconnect', pin: pin }, 20000); } catch (e) { r = { status: 0, j: { error: 'Can’t reach the server.' } }; }
+          if (r.status !== 200 || !r.j || !r.j.ok) { payKeySay((r.j && r.j.error) || 'Couldn’t disconnect.', true); return; }
+          document.getElementById('payKeyPin').value = ''; payKeySay('', false);
+          payKeyApplyAcct(r.j.acct);
+          showToast('PayMongo disconnected. QR payments are off until you connect again.', 3500);
+        });
       });
       var pws = document.getElementById('payWorkerSaveBtn');
       if (pws) pws.addEventListener('click', function () {
@@ -105087,6 +105977,7 @@ var welcomeSampleFloatUrl = '';       // standalone lightweight JPEG data URL of
 var _pbAttractHosts = {};             // active canvas particle engines keyed by host id ('main' | 'pv' | 'guest')
 var _pbRevealTimers = [];
 var _pbReadyTimers = [];
+var _pbReadyGoResolve = null;
 var _pbPrintBeatTimer = null;
 var _pbGuestPrintBeatTimer = null;
 var _pbConfettiCanvases = [];         // tracks active confetti canvases so every rAF + VRAM buffer is cleaned up
@@ -105681,8 +106572,8 @@ function pbSeedParticles(style, W, H, small) {
   return items;
 }
 
+// Zero ctx.save/restore overhead (no matrix/clip changes — avoids 24 stack push/pops per frame on mobile WebKit/Skia)
 function pbDraw4Star(ctx, x, y, r, color, alpha) {
-  ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -105694,7 +106585,6 @@ function pbDraw4Star(ctx, x, y, r, color, alpha) {
   ctx.quadraticCurveTo(x - inner * 0.4, y - inner * 0.4, x, y - r);
   ctx.closePath();
   ctx.fill();
-  ctx.restore();
 }
 
 function pbDrawBow(ctx, x, y, s, rot, color, alpha) {
@@ -105944,15 +106834,24 @@ function pbRenderAttractFrame(host, now) {
       }
     }
   } else if (style === 'aurora') {
+    var aKey = W + 'x' + H + '|' + (host.sig || '');
+    if (!host.auroraGrads || host.auroraKey !== aKey) {
+      host.auroraKey = aKey;
+      host.auroraGrads = [];
+      for (var wg = 0; wg < 2; wg++) {
+        var yb = wg === 0 ? H * 0.16 : H * 0.84;
+        var grA = ctx.createLinearGradient(0, yb - H * 0.18, W, yb + H * 0.18);
+        grA.addColorStop(0, pbHexRgba(pal.colors[wg % pal.colors.length], 0));
+        grA.addColorStop(0.28, pbHexRgba(pal.colors[wg % pal.colors.length], 0.24));
+        grA.addColorStop(0.68, pbHexRgba(pal.colors[(wg + 1) % pal.colors.length], 0.22));
+        grA.addColorStop(1, pbHexRgba(pal.colors[(wg + 2) % pal.colors.length], 0));
+        host.auroraGrads.push(grA);
+      }
+    }
     for (var w = 0; w < 2; w++) {
       var yBase = w === 0 ? H * 0.16 : H * 0.84;
-      var grad = ctx.createLinearGradient(0, yBase - H * 0.18, W, yBase + H * 0.18);
-      grad.addColorStop(0, pbHexRgba(pal.colors[w % pal.colors.length], 0));
-      grad.addColorStop(0.28, pbHexRgba(pal.colors[w % pal.colors.length], 0.24));
-      grad.addColorStop(0.68, pbHexRgba(pal.colors[(w + 1) % pal.colors.length], 0.22));
-      grad.addColorStop(1, pbHexRgba(pal.colors[(w + 2) % pal.colors.length], 0));
-      ctx.save();
-      ctx.fillStyle = grad;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = host.auroraGrads[w];
       ctx.beginPath();
       ctx.moveTo(0, w === 0 ? 0 : H);
       for (var sx = 0; sx <= 8; sx++) {
@@ -105963,7 +106862,6 @@ function pbRenderAttractFrame(host, now) {
       ctx.lineTo(W, w === 0 ? 0 : H);
       ctx.closePath();
       ctx.fill();
-      ctx.restore();
     }
     for (var a = 0; a < items.length; a++) {
       var st = items[a];
@@ -105972,6 +106870,7 @@ function pbRenderAttractFrame(host, now) {
       var tw = Math.pow(0.5 + 0.5 * Math.sin(t * st.sp + st.ph), 2);
       pbDraw4Star(ctx, st.x * W, st.y * H, st.r * minD * (0.65 + 0.55 * tw), st.color, 0.25 + 0.7 * tw);
     }
+    ctx.globalAlpha = 1;
   } else if (style === 'coquette') {
     for (var q = 0; q < items.length; q++) {
       var cq = items[q];
@@ -106037,35 +106936,53 @@ function pbRenderAttractFrame(host, now) {
     g2.addColorStop(0.55, 'rgba(251,191,36,' + (lk2 * 0.35).toFixed(3) + ')');
     g2.addColorStop(1, 'rgba(251,191,36,0)');
     ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+    // Batched film dust motes (1 path flush instead of 12-30 individual fills)
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = '#FFF4D6';
+    ctx.beginPath();
     for (var f = 0; f < items.length; f++) {
       var fp = items[f];
       fp.y += fp.vy * dt; fp.x += fp.vx * dt;
       if (fp.y < -0.05) { fp.y = 1.05; fp.x = Math.random(); }
-      if (fp.kind === 'scratch') {
-        if (Math.sin(t * 4.5 + fp.ph) > 0.75) {
-          ctx.strokeStyle = 'rgba(255,244,214,0.22)';
-          ctx.lineWidth = 1;
-          var sx = fp.x * W;
-          ctx.beginPath(); ctx.moveTo(sx, fp.y * H); ctx.lineTo(sx + 1, fp.y * H + H * 0.14); ctx.stroke();
-        }
-      } else {
-        ctx.globalAlpha = fp.alpha * (0.55 + 0.45 * Math.sin(t * 1.8 + fp.ph));
-        ctx.fillStyle = '#FFF4D6';
-        ctx.beginPath(); ctx.arc(fp.x * W, fp.y * H, fp.r * minD, 0, Math.PI * 2); ctx.fill();
+      if (fp.kind !== 'scratch') {
+        var fr = fp.r * minD, fpx = fp.x * W, fpy = fp.y * H;
+        ctx.moveTo(fpx + fr, fpy);
+        ctx.arc(fpx, fpy, fr, 0, Math.PI * 2);
       }
     }
+    ctx.fill();
     ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(255,244,214,0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var fs = 0; fs < items.length; fs++) {
+      var fps = items[fs];
+      if (fps.kind === 'scratch' && Math.sin(t * 4.5 + fps.ph) > 0.75) {
+        var sx = fps.x * W;
+        ctx.moveTo(sx, fps.y * H); ctx.lineTo(sx + 1, fps.y * H + H * 0.14);
+      }
+    }
+    ctx.stroke();
   } else if (style === 'spotlight') {
+    var spKey = W + 'x' + H;
+    var len = Math.max(W, H) * 1.15;
+    if (!host.spotGrads || host.spotKey !== spKey) {
+      host.spotKey = spKey;
+      host.spotGrads = [];
+      for (var sg = 0; sg < 2; sg++) {
+        var sox = sg === 0 ? W * 0.12 : W * 0.88;
+        var sG = ctx.createRadialGradient(sox, -H * 0.05, 10, sox, -H * 0.05, len);
+        sG.addColorStop(0, 'rgba(255,243,196,0.22)');
+        sG.addColorStop(0.55, 'rgba(246,201,120,0.08)');
+        sG.addColorStop(1, 'rgba(246,201,120,0)');
+        host.spotGrads.push(sG);
+      }
+    }
     for (var sl = 0; sl < 2; sl++) {
       var ox = sl === 0 ? W * 0.12 : W * 0.88;
       var sweepA = (sl === 0 ? 0.42 : Math.PI - 0.42) + Math.sin(t * (0.45 + sl * 0.12) + sl * 1.8) * 0.22;
-      var len = Math.max(W, H) * 1.15;
       var spread = 0.24;
-      var sGrad = ctx.createRadialGradient(ox, -H * 0.05, 10, ox, -H * 0.05, len);
-      sGrad.addColorStop(0, 'rgba(255,243,196,0.22)');
-      sGrad.addColorStop(0.55, 'rgba(246,201,120,0.08)');
-      sGrad.addColorStop(1, 'rgba(246,201,120,0)');
-      ctx.fillStyle = sGrad;
+      ctx.fillStyle = host.spotGrads[sl];
       ctx.beginPath();
       ctx.moveTo(ox, -H * 0.05);
       ctx.lineTo(ox + Math.cos(sweepA - spread) * len, Math.sin(sweepA - spread) * len);
@@ -106108,6 +107025,7 @@ function pbRenderAttractFrame(host, now) {
     ctx.quadraticCurveTo(W * 0.5, H * 0.105, W, H * 0.032);
     ctx.stroke();
     ctx.restore();
+    var hasRoundSnow = false;
     for (var ci = 0; ci < items.length; ci++) {
       var xm = items[ci];
       if (xm.kind === 'bulb') {
@@ -106125,17 +107043,29 @@ function pbRenderAttractFrame(host, now) {
         xm.y += xm.vy * dt;
         xm.rot += xm.vrot * dt;
         if (xm.y > 1.06) { xm.y = -0.05; xm.x = Math.random(); }
-        var fxX = (xm.x + Math.sin(t * 1.2 + xm.ph) * xm.sway) * W;
-        var fxY = xm.y * H;
-        var fR = xm.r * minD;
         if (xm.crystal) {
-          pbDrawSnowflake(ctx, fxX, fxY, fR, xm.rot, xm.alpha);
+          var fxX = (xm.x + Math.sin(t * 1.2 + xm.ph) * xm.sway) * W;
+          pbDrawSnowflake(ctx, fxX, xm.y * H, xm.r * minD, xm.rot, xm.alpha);
         } else {
-          ctx.globalAlpha = xm.alpha;
-          ctx.fillStyle = '#FFFFFF';
-          ctx.beginPath(); ctx.arc(fxX, fxY, fR, 0, Math.PI * 2); ctx.fill();
+          hasRoundSnow = true;
         }
       }
+    }
+    if (hasRoundSnow) {
+      // Batched round snow dots (1 path flush instead of 10-21 per frame)
+      ctx.globalAlpha = 0.82;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      for (var cs = 0; cs < items.length; cs++) {
+        var xs = items[cs];
+        if (xs.kind !== 'flake' || xs.crystal) continue;
+        var sxX = (xs.x + Math.sin(t * 1.2 + xs.ph) * xs.sway) * W;
+        var sxY = xs.y * H;
+        var sR = xs.r * minD;
+        ctx.moveTo(sxX + sR, sxY);
+        ctx.arc(sxX, sxY, sR, 0, Math.PI * 2);
+      }
+      ctx.fill();
     }
     ctx.globalAlpha = 1;
   } else if (style === 'newyear') {
@@ -106464,7 +107394,8 @@ function pbRunAttractHost(id, container, win, small, shouldRun) {
         var pvTabHidden = typeof tabSetup !== 'undefined' && tabSetup && tabSetup.classList.contains('hidden');
         var pvCardEl = h.pvCard || (h.pvCard = document.getElementById('welcomePvCard'));
         var pvCollapsed = !!(pvCardEl && pvCardEl.classList.contains('pv-collapsed'));
-        if (pvTabHidden || pvCollapsed || !h.container) { pbStopAttractHost(id, false); return; }
+        var demoOpen = !!document.getElementById('pbReadyDemoOv');
+        if (pvTabHidden || pvCollapsed || demoOpen || !h.container) { pbStopAttractHost(id, false); return; }
         // Avoid forcing synchronous layout reflow on every rAF tick; check offsetParent periodically.
         h.pvVisTick = (h.pvVisTick || 0) + 1;
         if (h.pvVisTick >= 30) {
@@ -106620,6 +107551,11 @@ function pbClearReadySplash() {
   while (_pbReadyTimers.length) {
     try { clearTimeout(_pbReadyTimers.pop()); } catch (e) { }
   }
+  if (typeof _pbReadyGoResolve === 'function') {
+    var r = _pbReadyGoResolve;
+    _pbReadyGoResolve = null;
+    try { r(); } catch (e) { }
+  }
   try {
     var sp = document.getElementById('pbReadySplash');
     if (sp) {
@@ -106632,6 +107568,8 @@ function pbClearReadySplash() {
       ro.classList.remove('pb-ready-pop', 'pb-ready-curtain', 'pb-ready-minimal');
       ro.removeAttribute('data-rtheme');
     }
+    var rKick = document.getElementById('readyKicker');
+    if (rKick) { rKick.textContent = ''; rKick.hidden = true; }
     if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
   } catch (e) { }
 }
@@ -106657,6 +107595,11 @@ function pbPlayReadySplash(opts) {
     ro.style.setProperty('--pb-ready-ink', meta.ink);
     var rTitle = document.getElementById('readyTitle');
     if (rTitle) rTitle.textContent = meta.readyTitle;
+    var rKick = document.getElementById('readyKicker');
+    if (rKick) {
+      rKick.textContent = meta.kicker;
+      rKick.hidden = (style === 'minimal' && meta.theme === 'classic');
+    }
   }
   if (style === 'minimal' || pbReducedMotion()) return;
   try {
@@ -106682,7 +107625,10 @@ function pbPlayReadySplash(opts) {
         accent: meta.accent, ink: meta.ink, theme: meta.theme
       });
     }
-    var holdMs = style === 'curtain' ? 660 : 620;
+    // Hold long enough to clearly read "ARE YOU READY?" and admire the theme before unveiling the live mirror
+    // (guests can still tap early at any moment because #pbReadySplash is pointer-events: none).
+    var holdMs = style === 'curtain' ? 1650 : 1550;
+    var exitMs = style === 'curtain' ? 540 : 440;
     _pbReadyTimers.push(setTimeout(function () {
       if (sp) sp.classList.add('leaving');
       if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
@@ -106690,17 +107636,19 @@ function pbPlayReadySplash(opts) {
     _pbReadyTimers.push(setTimeout(function () {
       if (sp) { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }
       if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
-    }, holdMs + 380));
+    }, holdMs + exitMs));
   } catch (e) { }
 }
 
+// Returns a Promise that resolves once the themed launch beat ("LOVE & POSE!", "HO HO POSE!", "LET'S GO!") finishes
+// (or immediately if cancelled / minimal / reduced-motion), so guests actually see & read it before 3-2-1 starts.
 function pbPlayReadyGo() {
   try {
     pbClearReadySplash();
     if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e) { } }
-    if (pbReducedMotion() || !readyIntroOn || readyIntroStyle === 'minimal') return;
+    if (pbReducedMotion() || !readyIntroOn || readyIntroStyle === 'minimal') return Promise.resolve();
     var sp = document.getElementById('pbReadySplash');
-    if (!sp) return;
+    if (!sp) return Promise.resolve();
     var meta = pbReadyThemeMeta(readyIntroTheme, 4, false);
     var kick = sp.querySelector('.pb-rs-kicker');
     var title = sp.querySelector('.pb-rs-title');
@@ -106721,18 +107669,26 @@ function pbPlayReadyGo() {
         accent: meta.accent, ink: meta.ink, theme: meta.theme
       });
     }
-    _pbReadyTimers.push(setTimeout(function () {
-      if (sp) sp.classList.add('leaving');
-      if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
-    }, 280));
-    _pbReadyTimers.push(setTimeout(function () {
-      if (sp) { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }
-      if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
-    }, 580));
-  } catch (e) { }
+    return new Promise(function (resolve) {
+      _pbReadyGoResolve = resolve;
+      var finish = function () {
+        if (sp) { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }
+        if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
+        if (_pbReadyGoResolve === resolve) _pbReadyGoResolve = null;
+        resolve();
+      };
+      _pbReadyTimers.push(setTimeout(function () {
+        if (sp) sp.classList.add('leaving');
+        if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
+      }, 1150));
+      _pbReadyTimers.push(setTimeout(finish, 1550));
+    });
+  } catch (e) { return Promise.resolve(); }
 }
 
-// Live preview modal inside Setup so operators can preview the themed "ARE YOU READY?" animation in 1 tap
+// Interactive tap-to-advance simulator inside Setup so operators can step through
+// Intro Splash -> Themed Live Mirror ("Tap to start") -> Launch Beat ("LOVE & POSE!") -> Countdown & Look Up ▲▲
+// at their own pace (each stage waits for a tap, just like a real booth).
 function pbPreviewReadyIntro() {
   try {
     var existing = document.getElementById('pbReadyDemoOv');
@@ -106744,64 +107700,207 @@ function pbPreviewReadyIntro() {
     ov.className = 'pb-ready-demo-ov';
     ov.style.setProperty('--pb-ready-accent', meta.accent);
     ov.style.setProperty('--pb-ready-ink', meta.ink);
+    var fxHtml = '<div class="pb-rs-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>';
+    var roFxHtml = '<div class="pb-ro-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>';
     ov.innerHTML =
+      '<div class="pb-ready-demo-bar">' +
+        '<span class="pb-ready-demo-step" id="pbDemoStepBadge">Step 1 / 4</span>' +
+        '<div class="pb-ready-demo-btns">' +
+          '<button type="button" class="pb-ready-demo-act" id="pbDemoReplayBtn">↺ Replay</button>' +
+          '<button type="button" class="pb-ready-demo-act close" id="pbDemoCloseBtn">✕ Close</button>' +
+        '</div>' +
+      '</div>' +
       '<div class="pb-ready-demo-stage" data-rtheme="' + meta.theme + '">' +
         '<div class="pb-ready-demo-cam"><span>Live camera mirror</span></div>' +
         '<div class="pb-ready-demo-ui pb-ready-' + style + '" data-rtheme="' + meta.theme + '">' +
-          '<p class="ready-title">' + meta.readyTitle + '</p>' +
-          '<p class="ready-sub">4 shots · 5,4,3,2,1,Pose</p>' +
+          roFxHtml +
+          '<div class="pb-demo-head">' +
+            '<span class="pb-ro-kicker"></span>' +
+            '<p class="ready-title"></p>' +
+            '<p class="ready-sub">4 shots · 5,4,3,2,1,Pose</p>' +
+            '<p class="pb-ready-tap-hint">Tap anywhere or press button</p>' +
+          '</div>' +
           '<button type="button" class="pb-demo-tap-btn"><span class="pb-start-halo"></span><span class="pb-start-halo h2"></span><span class="pb-btn-sheen"></span>Tap to start</button>' +
         '</div>' +
-        '<div class="pb-ready-splash' + (style !== 'minimal' ? ' on' : '') + (style === 'curtain' ? ' is-curtain' : '') + '" data-rtheme="' + meta.theme + '"' + (style === 'minimal' ? ' hidden' : '') + '>' +
+        '<div class="pb-ready-splash" data-rtheme="' + meta.theme + '" hidden>' +
           '<div class="pb-rs-curtain-l"></div><div class="pb-rs-curtain-r"></div>' +
-          '<div class="pb-rs-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+          fxHtml +
           '<div class="pb-rs-inner"><span class="pb-rs-kicker"></span><strong class="pb-rs-title"></strong><span class="pb-rs-sub"></span></div>' +
         '</div>' +
+        '<div class="pb-demo-cd" hidden>' +
+          '<span class="pb-demo-cd-lbl">1ST PHOTO</span>' +
+          '<strong class="pb-demo-cd-num">3</strong>' +
+        '</div>' +
+        '<div class="pb-demo-lookup" hidden>' +
+          '<svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+            '<g class="ch1"><path d="M12 34L32 14L52 34" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 34L32 14L52 34" stroke="#FFFFFF" stroke-width="7"/></g>' +
+            '<g class="ch2"><path d="M12 52L32 32L52 52" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 52L32 32L52 52" stroke="#FFFFFF" stroke-width="7"/></g>' +
+          '</svg>' +
+          '<span class="pb-lookup-pill">Look Up!</span>' +
+        '</div>' +
+        '<div class="pb-demo-flash"></div>' +
       '</div>' +
-      '<p class="pb-ready-demo-cap">Tap &ldquo;Tap to start&rdquo; to preview launch · tap outside to close</p>';
+      '<p class="pb-ready-demo-cap" id="pbDemoCap">Tap the preview screen to advance</p>';
     document.body.appendChild(ov);
+
+    var stage = ov.querySelector('.pb-ready-demo-stage');
+    var ui = ov.querySelector('.pb-ready-demo-ui');
     var sp = ov.querySelector('.pb-ready-splash');
-    if (sp) {
-      var sk = sp.querySelector('.pb-rs-kicker'); if (sk) sk.textContent = meta.kicker;
-      var st = sp.querySelector('.pb-rs-title'); if (st) st.textContent = meta.title;
-      var ss = sp.querySelector('.pb-rs-sub'); if (ss) ss.textContent = meta.sub;
+    var cdEl = ov.querySelector('.pb-demo-cd');
+    var cdNum = ov.querySelector('.pb-demo-cd-num');
+    var luEl = ov.querySelector('.pb-demo-lookup');
+    var flEl = ov.querySelector('.pb-demo-flash');
+    var stepBadge = ov.querySelector('#pbDemoStepBadge');
+    var capEl = ov.querySelector('#pbDemoCap');
+    var roKick = ui ? ui.querySelector('.pb-ro-kicker') : null;
+    var roTitle = ui ? ui.querySelector('.ready-title') : null;
+    if (roKick) {
+      roKick.textContent = meta.kicker;
+      roKick.hidden = (style === 'minimal' && meta.theme === 'classic');
     }
-    var tapBtn = ov.querySelector('.pb-demo-tap-btn');
+    if (roTitle) roTitle.textContent = meta.readyTitle;
+
     var timers = [];
-    if (style !== 'minimal' && sp) {
-      var hold = style === 'curtain' ? 660 : 620;
-      timers.push(setTimeout(function () { sp.classList.add('leaving'); }, hold));
-      timers.push(setTimeout(function () { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }, hold + 380));
-    }
-    timers.push(setTimeout(function () { if (ov.parentNode) ov.remove(); }, 5800));
+    var phase = 'intro';   // intro -> mirror -> go -> countdown -> done
+    var busy = false;
+    var clearT = function () { while (timers.length) clearTimeout(timers.pop()); };
     var closeAll = function () {
-      while (timers.length) clearTimeout(timers.pop());
+      clearT();
+      document.removeEventListener('keydown', onKey);
       if (ov.parentNode) ov.remove();
+      try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
     };
-    if (tapBtn) {
-      tapBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        while (timers.length) clearTimeout(timers.pop());
-        if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e2) { } }
-        if (sp && style !== 'minimal') {
-          var k = sp.querySelector('.pb-rs-kicker');
-          var t = sp.querySelector('.pb-rs-title');
-          var s = sp.querySelector('.pb-rs-sub');
-          if (k) k.textContent = meta.goKicker;
-          if (t) t.textContent = meta.goTitle;
-          if (s) s.textContent = meta.goSub;
-          sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
-          sp.hidden = false;
-          void sp.offsetWidth;
-          sp.classList.add('on', 'is-go');
-          timers.push(setTimeout(function () { sp.classList.add('leaving'); }, 340));
-          timers.push(setTimeout(closeAll, 740));
-        } else {
-          closeAll();
-        }
-      });
-    }
-    ov.addEventListener('click', closeAll);
+    var onKey = function (ev) { if (ev.key === 'Escape') closeAll(); };
+    document.addEventListener('keydown', onKey);
+
+    var showIntro = function () {
+      clearT();
+      busy = false;
+      if (cdEl) cdEl.hidden = true;
+      if (luEl) { luEl.hidden = true; luEl.classList.remove('on'); }
+      if (flEl) flEl.classList.remove('on');
+      if (ui) ui.hidden = false;
+      if (style === 'minimal') {
+        if (sp) { sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go'); sp.hidden = true; }
+        phase = 'mirror';
+        if (stepBadge) stepBadge.textContent = 'Step 1 / 2 · Live Mirror';
+        if (capEl) capEl.textContent = 'Tap "Tap to start" (or screen) to preview countdown →';
+        return;
+      }
+      phase = 'intro';
+      if (sp) {
+        var sk = sp.querySelector('.pb-rs-kicker'); if (sk) sk.textContent = meta.kicker;
+        var st = sp.querySelector('.pb-rs-title'); if (st) st.textContent = meta.title;
+        var ss = sp.querySelector('.pb-rs-sub'); if (ss) ss.textContent = meta.sub;
+        sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+        if (style === 'curtain') sp.classList.add('is-curtain');
+        sp.hidden = false;
+        void sp.offsetWidth;
+        sp.classList.add('on');
+      }
+      if (stepBadge) stepBadge.textContent = 'Step 1 / 4 · Intro Splash';
+      if (capEl) capEl.textContent = 'Waiting for tap — tap screen to reveal live mirror →';
+    };
+
+    var revealMirror = function () {
+      if (busy) return;
+      busy = true;
+      clearT();
+      var exitMs = style === 'curtain' ? 540 : 420;
+      if (sp) sp.classList.add('leaving');
+      timers.push(setTimeout(function () {
+        if (sp) { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }
+        phase = 'mirror';
+        busy = false;
+        if (stepBadge) stepBadge.textContent = 'Step 2 / 4 · Live Mirror Ready';
+        if (capEl) capEl.textContent = 'Waiting for tap — tap "Tap to start" (or screen) →';
+      }, exitMs));
+    };
+
+    var showGo = function () {
+      if (busy) return;
+      clearT();
+      if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e2) { } }
+      if (style === 'minimal') {
+        runCountdownDemo();
+        return;
+      }
+      if (ui) ui.hidden = true;
+      if (sp) {
+        var k = sp.querySelector('.pb-rs-kicker'); if (k) k.textContent = meta.goKicker;
+        var t = sp.querySelector('.pb-rs-title'); if (t) t.textContent = meta.goTitle;
+        var s = sp.querySelector('.pb-rs-sub'); if (s) s.textContent = meta.goSub;
+        sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+        sp.hidden = false;
+        void sp.offsetWidth;
+        sp.classList.add('on', 'is-go');
+      }
+      phase = 'go';
+      if (stepBadge) stepBadge.textContent = 'Step 3 / 4 · Launch Beat';
+      if (capEl) capEl.textContent = 'Waiting for tap — tap screen to start countdown →';
+    };
+
+    var runCountdownDemo = function () {
+      if (busy) return;
+      busy = true;
+      clearT();
+      if (ui) ui.hidden = true;
+      if (sp && !sp.hidden) {
+        sp.classList.add('leaving');
+        timers.push(setTimeout(function () { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }, 380));
+      }
+      phase = 'countdown';
+      if (stepBadge) stepBadge.textContent = (style === 'minimal' ? 'Step 2 / 2' : 'Step 4 / 4') + ' · Countdown & Look Up';
+      if (capEl) capEl.textContent = 'Playing countdown preview…';
+      var showTick = function (val, delay) {
+        timers.push(setTimeout(function () {
+          if (cdEl && cdNum) {
+            cdEl.hidden = false;
+            cdNum.textContent = String(val);
+            cdNum.classList.remove('pop');
+            void cdNum.offsetWidth;
+            cdNum.classList.add('pop');
+          }
+        }, delay));
+      };
+      showTick(3, 360);
+      showTick(2, 1160);
+      showTick(1, 1960);
+      timers.push(setTimeout(function () {
+        if (cdEl) cdEl.hidden = true;
+        if (luEl) { luEl.hidden = false; luEl.classList.remove('on'); void luEl.offsetWidth; luEl.classList.add('on'); }
+      }, 2760));
+      timers.push(setTimeout(function () {
+        if (luEl) { luEl.classList.remove('on'); luEl.hidden = true; }
+        if (flEl) flEl.classList.add('on');
+        if (typeof fxShutter === 'function') { try { fxShutter(); } catch (e3) { } }
+      }, 3650));
+      timers.push(setTimeout(function () {
+        if (flEl) flEl.classList.remove('on');
+        phase = 'done';
+        busy = false;
+        if (stepBadge) stepBadge.textContent = 'Preview complete ✓';
+        if (capEl) capEl.textContent = 'Tap screen to replay from Step 1 · or press ✕ Close';
+      }, 4100));
+    };
+
+    var advance = function (e) {
+      if (e) e.stopPropagation();
+      if (busy) return;
+      if (phase === 'intro') revealMirror();
+      else if (phase === 'mirror') showGo();
+      else if (phase === 'go') runCountdownDemo();
+      else if (phase === 'done') showIntro();
+    };
+
+    if (stage) stage.addEventListener('click', advance);
+    var replayBtn = ov.querySelector('#pbDemoReplayBtn');
+    if (replayBtn) replayBtn.addEventListener('click', function (e) { e.stopPropagation(); showIntro(); });
+    var closeBtn = ov.querySelector('#pbDemoCloseBtn');
+    if (closeBtn) closeBtn.addEventListener('click', function (e) { e.stopPropagation(); closeAll(); });
+    ov.addEventListener('click', function (e) { if (e.target === ov) closeAll(); });
+
+    showIntro();
   } catch (e) { }
 }
 
@@ -106898,14 +107997,14 @@ function pbBurstConfetti(container, win) {
       if (targetWin.closed || !cv.parentNode) { pbStopConfettiCanvas(cv); return; }
       now = now || performance.now();
       var el = (now - t0) / 1000;
-      if (el > 1.45) {
+      if (el > 2.15) {
         pbStopConfettiCanvas(cv);
         return;
       }
       var dt = Math.min(0.05, Math.max(0.008, (now - lastT) / 1000));
       lastT = now;
       ctx.clearRect(0, 0, W, H);
-      var fade = el > 0.95 ? Math.max(0, 1 - (el - 0.95) / 0.5) : 1;
+      var fade = el > 1.55 ? Math.max(0, 1 - (el - 1.55) / 0.6) : 1;
       for (var k = 0; k < parts.length; k++) {
         var p = parts[k];
         p.vy += Math.min(W, H) * 1.15 * dt;
@@ -106973,30 +108072,30 @@ function pbApplyRevealToTarget(frameEl, slotEl, sheenEl, style, win, withSound) 
     _pbRevealTimers.push(setTimeout(function () {
       if (slotEl) slotEl.classList.add('retract');
       frameEl.classList.add('pb-receipt-done');
-    }, 1680));
+    }, 2150));
     _pbRevealTimers.push(setTimeout(function () {
       if (slotEl) slotEl.classList.remove('on', 'retract');
       frameEl.classList.remove(cls, 'pb-receipt-done');
-    }, 2250));
+    }, 2750));
   } else if (style === 'studio-slide') {
     if (sheenEl) {
       sheenEl.classList.add('on');
-      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('on'); }, 1350));
+      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('on'); }, 1750));
     }
-    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1350));
+    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1850));
   } else if (style === 'polaroid') {
     if (sheenEl) {
       sheenEl.classList.add('is-develop');
-      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-develop'); }, 1150));
+      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-develop'); }, 1750));
     }
-    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1150));
+    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1850));
   } else if (style === 'flash-confetti') {
     if (sheenEl) {
       sheenEl.classList.add('is-flash');
-      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-flash'); }, 550));
+      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-flash'); }, 720));
     }
     pbBurstConfetti(frameEl, win || window);
-    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1450));
+    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 2250));
   }
 }
 
@@ -107062,7 +108161,7 @@ function pbShowPrintBeat(isRc, customSub) {
       void beat.offsetWidth;
       beat.classList.add('on');
       clearTimeout(_pbPrintBeatTimer);
-      _pbPrintBeatTimer = setTimeout(pbHidePrintBeat, 2900);
+      _pbPrintBeatTimer = setTimeout(pbHidePrintBeat, 3400);
     }
     if (typeof guestCall === 'function') guestCall('printbeat', !!isRc, customSub || '');
   } catch (e) { }

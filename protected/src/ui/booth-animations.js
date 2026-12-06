@@ -21,6 +21,7 @@ var welcomeSampleFloatUrl = '';       // standalone lightweight JPEG data URL of
 var _pbAttractHosts = {};             // active canvas particle engines keyed by host id ('main' | 'pv' | 'guest')
 var _pbRevealTimers = [];
 var _pbReadyTimers = [];
+var _pbReadyGoResolve = null;
 var _pbPrintBeatTimer = null;
 var _pbGuestPrintBeatTimer = null;
 var _pbConfettiCanvases = [];         // tracks active confetti canvases so every rAF + VRAM buffer is cleaned up
@@ -615,8 +616,8 @@ function pbSeedParticles(style, W, H, small) {
   return items;
 }
 
+// Zero ctx.save/restore overhead (no matrix/clip changes — avoids 24 stack push/pops per frame on mobile WebKit/Skia)
 function pbDraw4Star(ctx, x, y, r, color, alpha) {
-  ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -628,7 +629,6 @@ function pbDraw4Star(ctx, x, y, r, color, alpha) {
   ctx.quadraticCurveTo(x - inner * 0.4, y - inner * 0.4, x, y - r);
   ctx.closePath();
   ctx.fill();
-  ctx.restore();
 }
 
 function pbDrawBow(ctx, x, y, s, rot, color, alpha) {
@@ -878,15 +878,24 @@ function pbRenderAttractFrame(host, now) {
       }
     }
   } else if (style === 'aurora') {
+    var aKey = W + 'x' + H + '|' + (host.sig || '');
+    if (!host.auroraGrads || host.auroraKey !== aKey) {
+      host.auroraKey = aKey;
+      host.auroraGrads = [];
+      for (var wg = 0; wg < 2; wg++) {
+        var yb = wg === 0 ? H * 0.16 : H * 0.84;
+        var grA = ctx.createLinearGradient(0, yb - H * 0.18, W, yb + H * 0.18);
+        grA.addColorStop(0, pbHexRgba(pal.colors[wg % pal.colors.length], 0));
+        grA.addColorStop(0.28, pbHexRgba(pal.colors[wg % pal.colors.length], 0.24));
+        grA.addColorStop(0.68, pbHexRgba(pal.colors[(wg + 1) % pal.colors.length], 0.22));
+        grA.addColorStop(1, pbHexRgba(pal.colors[(wg + 2) % pal.colors.length], 0));
+        host.auroraGrads.push(grA);
+      }
+    }
     for (var w = 0; w < 2; w++) {
       var yBase = w === 0 ? H * 0.16 : H * 0.84;
-      var grad = ctx.createLinearGradient(0, yBase - H * 0.18, W, yBase + H * 0.18);
-      grad.addColorStop(0, pbHexRgba(pal.colors[w % pal.colors.length], 0));
-      grad.addColorStop(0.28, pbHexRgba(pal.colors[w % pal.colors.length], 0.24));
-      grad.addColorStop(0.68, pbHexRgba(pal.colors[(w + 1) % pal.colors.length], 0.22));
-      grad.addColorStop(1, pbHexRgba(pal.colors[(w + 2) % pal.colors.length], 0));
-      ctx.save();
-      ctx.fillStyle = grad;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = host.auroraGrads[w];
       ctx.beginPath();
       ctx.moveTo(0, w === 0 ? 0 : H);
       for (var sx = 0; sx <= 8; sx++) {
@@ -897,7 +906,6 @@ function pbRenderAttractFrame(host, now) {
       ctx.lineTo(W, w === 0 ? 0 : H);
       ctx.closePath();
       ctx.fill();
-      ctx.restore();
     }
     for (var a = 0; a < items.length; a++) {
       var st = items[a];
@@ -906,6 +914,7 @@ function pbRenderAttractFrame(host, now) {
       var tw = Math.pow(0.5 + 0.5 * Math.sin(t * st.sp + st.ph), 2);
       pbDraw4Star(ctx, st.x * W, st.y * H, st.r * minD * (0.65 + 0.55 * tw), st.color, 0.25 + 0.7 * tw);
     }
+    ctx.globalAlpha = 1;
   } else if (style === 'coquette') {
     for (var q = 0; q < items.length; q++) {
       var cq = items[q];
@@ -971,35 +980,53 @@ function pbRenderAttractFrame(host, now) {
     g2.addColorStop(0.55, 'rgba(251,191,36,' + (lk2 * 0.35).toFixed(3) + ')');
     g2.addColorStop(1, 'rgba(251,191,36,0)');
     ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+    // Batched film dust motes (1 path flush instead of 12-30 individual fills)
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = '#FFF4D6';
+    ctx.beginPath();
     for (var f = 0; f < items.length; f++) {
       var fp = items[f];
       fp.y += fp.vy * dt; fp.x += fp.vx * dt;
       if (fp.y < -0.05) { fp.y = 1.05; fp.x = Math.random(); }
-      if (fp.kind === 'scratch') {
-        if (Math.sin(t * 4.5 + fp.ph) > 0.75) {
-          ctx.strokeStyle = 'rgba(255,244,214,0.22)';
-          ctx.lineWidth = 1;
-          var sx = fp.x * W;
-          ctx.beginPath(); ctx.moveTo(sx, fp.y * H); ctx.lineTo(sx + 1, fp.y * H + H * 0.14); ctx.stroke();
-        }
-      } else {
-        ctx.globalAlpha = fp.alpha * (0.55 + 0.45 * Math.sin(t * 1.8 + fp.ph));
-        ctx.fillStyle = '#FFF4D6';
-        ctx.beginPath(); ctx.arc(fp.x * W, fp.y * H, fp.r * minD, 0, Math.PI * 2); ctx.fill();
+      if (fp.kind !== 'scratch') {
+        var fr = fp.r * minD, fpx = fp.x * W, fpy = fp.y * H;
+        ctx.moveTo(fpx + fr, fpy);
+        ctx.arc(fpx, fpy, fr, 0, Math.PI * 2);
       }
     }
+    ctx.fill();
     ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(255,244,214,0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var fs = 0; fs < items.length; fs++) {
+      var fps = items[fs];
+      if (fps.kind === 'scratch' && Math.sin(t * 4.5 + fps.ph) > 0.75) {
+        var sx = fps.x * W;
+        ctx.moveTo(sx, fps.y * H); ctx.lineTo(sx + 1, fps.y * H + H * 0.14);
+      }
+    }
+    ctx.stroke();
   } else if (style === 'spotlight') {
+    var spKey = W + 'x' + H;
+    var len = Math.max(W, H) * 1.15;
+    if (!host.spotGrads || host.spotKey !== spKey) {
+      host.spotKey = spKey;
+      host.spotGrads = [];
+      for (var sg = 0; sg < 2; sg++) {
+        var sox = sg === 0 ? W * 0.12 : W * 0.88;
+        var sG = ctx.createRadialGradient(sox, -H * 0.05, 10, sox, -H * 0.05, len);
+        sG.addColorStop(0, 'rgba(255,243,196,0.22)');
+        sG.addColorStop(0.55, 'rgba(246,201,120,0.08)');
+        sG.addColorStop(1, 'rgba(246,201,120,0)');
+        host.spotGrads.push(sG);
+      }
+    }
     for (var sl = 0; sl < 2; sl++) {
       var ox = sl === 0 ? W * 0.12 : W * 0.88;
       var sweepA = (sl === 0 ? 0.42 : Math.PI - 0.42) + Math.sin(t * (0.45 + sl * 0.12) + sl * 1.8) * 0.22;
-      var len = Math.max(W, H) * 1.15;
       var spread = 0.24;
-      var sGrad = ctx.createRadialGradient(ox, -H * 0.05, 10, ox, -H * 0.05, len);
-      sGrad.addColorStop(0, 'rgba(255,243,196,0.22)');
-      sGrad.addColorStop(0.55, 'rgba(246,201,120,0.08)');
-      sGrad.addColorStop(1, 'rgba(246,201,120,0)');
-      ctx.fillStyle = sGrad;
+      ctx.fillStyle = host.spotGrads[sl];
       ctx.beginPath();
       ctx.moveTo(ox, -H * 0.05);
       ctx.lineTo(ox + Math.cos(sweepA - spread) * len, Math.sin(sweepA - spread) * len);
@@ -1042,6 +1069,7 @@ function pbRenderAttractFrame(host, now) {
     ctx.quadraticCurveTo(W * 0.5, H * 0.105, W, H * 0.032);
     ctx.stroke();
     ctx.restore();
+    var hasRoundSnow = false;
     for (var ci = 0; ci < items.length; ci++) {
       var xm = items[ci];
       if (xm.kind === 'bulb') {
@@ -1059,17 +1087,29 @@ function pbRenderAttractFrame(host, now) {
         xm.y += xm.vy * dt;
         xm.rot += xm.vrot * dt;
         if (xm.y > 1.06) { xm.y = -0.05; xm.x = Math.random(); }
-        var fxX = (xm.x + Math.sin(t * 1.2 + xm.ph) * xm.sway) * W;
-        var fxY = xm.y * H;
-        var fR = xm.r * minD;
         if (xm.crystal) {
-          pbDrawSnowflake(ctx, fxX, fxY, fR, xm.rot, xm.alpha);
+          var fxX = (xm.x + Math.sin(t * 1.2 + xm.ph) * xm.sway) * W;
+          pbDrawSnowflake(ctx, fxX, xm.y * H, xm.r * minD, xm.rot, xm.alpha);
         } else {
-          ctx.globalAlpha = xm.alpha;
-          ctx.fillStyle = '#FFFFFF';
-          ctx.beginPath(); ctx.arc(fxX, fxY, fR, 0, Math.PI * 2); ctx.fill();
+          hasRoundSnow = true;
         }
       }
+    }
+    if (hasRoundSnow) {
+      // Batched round snow dots (1 path flush instead of 10-21 per frame)
+      ctx.globalAlpha = 0.82;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      for (var cs = 0; cs < items.length; cs++) {
+        var xs = items[cs];
+        if (xs.kind !== 'flake' || xs.crystal) continue;
+        var sxX = (xs.x + Math.sin(t * 1.2 + xs.ph) * xs.sway) * W;
+        var sxY = xs.y * H;
+        var sR = xs.r * minD;
+        ctx.moveTo(sxX + sR, sxY);
+        ctx.arc(sxX, sxY, sR, 0, Math.PI * 2);
+      }
+      ctx.fill();
     }
     ctx.globalAlpha = 1;
   } else if (style === 'newyear') {
@@ -1398,7 +1438,8 @@ function pbRunAttractHost(id, container, win, small, shouldRun) {
         var pvTabHidden = typeof tabSetup !== 'undefined' && tabSetup && tabSetup.classList.contains('hidden');
         var pvCardEl = h.pvCard || (h.pvCard = document.getElementById('welcomePvCard'));
         var pvCollapsed = !!(pvCardEl && pvCardEl.classList.contains('pv-collapsed'));
-        if (pvTabHidden || pvCollapsed || !h.container) { pbStopAttractHost(id, false); return; }
+        var demoOpen = !!document.getElementById('pbReadyDemoOv');
+        if (pvTabHidden || pvCollapsed || demoOpen || !h.container) { pbStopAttractHost(id, false); return; }
         // Avoid forcing synchronous layout reflow on every rAF tick; check offsetParent periodically.
         h.pvVisTick = (h.pvVisTick || 0) + 1;
         if (h.pvVisTick >= 30) {
@@ -1554,6 +1595,11 @@ function pbClearReadySplash() {
   while (_pbReadyTimers.length) {
     try { clearTimeout(_pbReadyTimers.pop()); } catch (e) { }
   }
+  if (typeof _pbReadyGoResolve === 'function') {
+    var r = _pbReadyGoResolve;
+    _pbReadyGoResolve = null;
+    try { r(); } catch (e) { }
+  }
   try {
     var sp = document.getElementById('pbReadySplash');
     if (sp) {
@@ -1566,6 +1612,8 @@ function pbClearReadySplash() {
       ro.classList.remove('pb-ready-pop', 'pb-ready-curtain', 'pb-ready-minimal');
       ro.removeAttribute('data-rtheme');
     }
+    var rKick = document.getElementById('readyKicker');
+    if (rKick) { rKick.textContent = ''; rKick.hidden = true; }
     if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
   } catch (e) { }
 }
@@ -1591,6 +1639,11 @@ function pbPlayReadySplash(opts) {
     ro.style.setProperty('--pb-ready-ink', meta.ink);
     var rTitle = document.getElementById('readyTitle');
     if (rTitle) rTitle.textContent = meta.readyTitle;
+    var rKick = document.getElementById('readyKicker');
+    if (rKick) {
+      rKick.textContent = meta.kicker;
+      rKick.hidden = (style === 'minimal' && meta.theme === 'classic');
+    }
   }
   if (style === 'minimal' || pbReducedMotion()) return;
   try {
@@ -1616,7 +1669,10 @@ function pbPlayReadySplash(opts) {
         accent: meta.accent, ink: meta.ink, theme: meta.theme
       });
     }
-    var holdMs = style === 'curtain' ? 660 : 620;
+    // Hold long enough to clearly read "ARE YOU READY?" and admire the theme before unveiling the live mirror
+    // (guests can still tap early at any moment because #pbReadySplash is pointer-events: none).
+    var holdMs = style === 'curtain' ? 1650 : 1550;
+    var exitMs = style === 'curtain' ? 540 : 440;
     _pbReadyTimers.push(setTimeout(function () {
       if (sp) sp.classList.add('leaving');
       if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
@@ -1624,17 +1680,19 @@ function pbPlayReadySplash(opts) {
     _pbReadyTimers.push(setTimeout(function () {
       if (sp) { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }
       if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
-    }, holdMs + 380));
+    }, holdMs + exitMs));
   } catch (e) { }
 }
 
+// Returns a Promise that resolves once the themed launch beat ("LOVE & POSE!", "HO HO POSE!", "LET'S GO!") finishes
+// (or immediately if cancelled / minimal / reduced-motion), so guests actually see & read it before 3-2-1 starts.
 function pbPlayReadyGo() {
   try {
     pbClearReadySplash();
     if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e) { } }
-    if (pbReducedMotion() || !readyIntroOn || readyIntroStyle === 'minimal') return;
+    if (pbReducedMotion() || !readyIntroOn || readyIntroStyle === 'minimal') return Promise.resolve();
     var sp = document.getElementById('pbReadySplash');
-    if (!sp) return;
+    if (!sp) return Promise.resolve();
     var meta = pbReadyThemeMeta(readyIntroTheme, 4, false);
     var kick = sp.querySelector('.pb-rs-kicker');
     var title = sp.querySelector('.pb-rs-title');
@@ -1655,18 +1713,26 @@ function pbPlayReadyGo() {
         accent: meta.accent, ink: meta.ink, theme: meta.theme
       });
     }
-    _pbReadyTimers.push(setTimeout(function () {
-      if (sp) sp.classList.add('leaving');
-      if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
-    }, 280));
-    _pbReadyTimers.push(setTimeout(function () {
-      if (sp) { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }
-      if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
-    }, 580));
-  } catch (e) { }
+    return new Promise(function (resolve) {
+      _pbReadyGoResolve = resolve;
+      var finish = function () {
+        if (sp) { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }
+        if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
+        if (_pbReadyGoResolve === resolve) _pbReadyGoResolve = null;
+        resolve();
+      };
+      _pbReadyTimers.push(setTimeout(function () {
+        if (sp) sp.classList.add('leaving');
+        if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
+      }, 1150));
+      _pbReadyTimers.push(setTimeout(finish, 1550));
+    });
+  } catch (e) { return Promise.resolve(); }
 }
 
-// Live preview modal inside Setup so operators can preview the themed "ARE YOU READY?" animation in 1 tap
+// Interactive tap-to-advance simulator inside Setup so operators can step through
+// Intro Splash -> Themed Live Mirror ("Tap to start") -> Launch Beat ("LOVE & POSE!") -> Countdown & Look Up ▲▲
+// at their own pace (each stage waits for a tap, just like a real booth).
 function pbPreviewReadyIntro() {
   try {
     var existing = document.getElementById('pbReadyDemoOv');
@@ -1678,64 +1744,207 @@ function pbPreviewReadyIntro() {
     ov.className = 'pb-ready-demo-ov';
     ov.style.setProperty('--pb-ready-accent', meta.accent);
     ov.style.setProperty('--pb-ready-ink', meta.ink);
+    var fxHtml = '<div class="pb-rs-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>';
+    var roFxHtml = '<div class="pb-ro-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>';
     ov.innerHTML =
+      '<div class="pb-ready-demo-bar">' +
+        '<span class="pb-ready-demo-step" id="pbDemoStepBadge">Step 1 / 4</span>' +
+        '<div class="pb-ready-demo-btns">' +
+          '<button type="button" class="pb-ready-demo-act" id="pbDemoReplayBtn">↺ Replay</button>' +
+          '<button type="button" class="pb-ready-demo-act close" id="pbDemoCloseBtn">✕ Close</button>' +
+        '</div>' +
+      '</div>' +
       '<div class="pb-ready-demo-stage" data-rtheme="' + meta.theme + '">' +
         '<div class="pb-ready-demo-cam"><span>Live camera mirror</span></div>' +
         '<div class="pb-ready-demo-ui pb-ready-' + style + '" data-rtheme="' + meta.theme + '">' +
-          '<p class="ready-title">' + meta.readyTitle + '</p>' +
-          '<p class="ready-sub">4 shots · 5,4,3,2,1,Pose</p>' +
+          roFxHtml +
+          '<div class="pb-demo-head">' +
+            '<span class="pb-ro-kicker"></span>' +
+            '<p class="ready-title"></p>' +
+            '<p class="ready-sub">4 shots · 5,4,3,2,1,Pose</p>' +
+            '<p class="pb-ready-tap-hint">Tap anywhere or press button</p>' +
+          '</div>' +
           '<button type="button" class="pb-demo-tap-btn"><span class="pb-start-halo"></span><span class="pb-start-halo h2"></span><span class="pb-btn-sheen"></span>Tap to start</button>' +
         '</div>' +
-        '<div class="pb-ready-splash' + (style !== 'minimal' ? ' on' : '') + (style === 'curtain' ? ' is-curtain' : '') + '" data-rtheme="' + meta.theme + '"' + (style === 'minimal' ? ' hidden' : '') + '>' +
+        '<div class="pb-ready-splash" data-rtheme="' + meta.theme + '" hidden>' +
           '<div class="pb-rs-curtain-l"></div><div class="pb-rs-curtain-r"></div>' +
-          '<div class="pb-rs-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+          fxHtml +
           '<div class="pb-rs-inner"><span class="pb-rs-kicker"></span><strong class="pb-rs-title"></strong><span class="pb-rs-sub"></span></div>' +
         '</div>' +
+        '<div class="pb-demo-cd" hidden>' +
+          '<span class="pb-demo-cd-lbl">1ST PHOTO</span>' +
+          '<strong class="pb-demo-cd-num">3</strong>' +
+        '</div>' +
+        '<div class="pb-demo-lookup" hidden>' +
+          '<svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+            '<g class="ch1"><path d="M12 34L32 14L52 34" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 34L32 14L52 34" stroke="#FFFFFF" stroke-width="7"/></g>' +
+            '<g class="ch2"><path d="M12 52L32 32L52 52" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 52L32 32L52 52" stroke="#FFFFFF" stroke-width="7"/></g>' +
+          '</svg>' +
+          '<span class="pb-lookup-pill">Look Up!</span>' +
+        '</div>' +
+        '<div class="pb-demo-flash"></div>' +
       '</div>' +
-      '<p class="pb-ready-demo-cap">Tap &ldquo;Tap to start&rdquo; to preview launch · tap outside to close</p>';
+      '<p class="pb-ready-demo-cap" id="pbDemoCap">Tap the preview screen to advance</p>';
     document.body.appendChild(ov);
+
+    var stage = ov.querySelector('.pb-ready-demo-stage');
+    var ui = ov.querySelector('.pb-ready-demo-ui');
     var sp = ov.querySelector('.pb-ready-splash');
-    if (sp) {
-      var sk = sp.querySelector('.pb-rs-kicker'); if (sk) sk.textContent = meta.kicker;
-      var st = sp.querySelector('.pb-rs-title'); if (st) st.textContent = meta.title;
-      var ss = sp.querySelector('.pb-rs-sub'); if (ss) ss.textContent = meta.sub;
+    var cdEl = ov.querySelector('.pb-demo-cd');
+    var cdNum = ov.querySelector('.pb-demo-cd-num');
+    var luEl = ov.querySelector('.pb-demo-lookup');
+    var flEl = ov.querySelector('.pb-demo-flash');
+    var stepBadge = ov.querySelector('#pbDemoStepBadge');
+    var capEl = ov.querySelector('#pbDemoCap');
+    var roKick = ui ? ui.querySelector('.pb-ro-kicker') : null;
+    var roTitle = ui ? ui.querySelector('.ready-title') : null;
+    if (roKick) {
+      roKick.textContent = meta.kicker;
+      roKick.hidden = (style === 'minimal' && meta.theme === 'classic');
     }
-    var tapBtn = ov.querySelector('.pb-demo-tap-btn');
+    if (roTitle) roTitle.textContent = meta.readyTitle;
+
     var timers = [];
-    if (style !== 'minimal' && sp) {
-      var hold = style === 'curtain' ? 660 : 620;
-      timers.push(setTimeout(function () { sp.classList.add('leaving'); }, hold));
-      timers.push(setTimeout(function () { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }, hold + 380));
-    }
-    timers.push(setTimeout(function () { if (ov.parentNode) ov.remove(); }, 5800));
+    var phase = 'intro';   // intro -> mirror -> go -> countdown -> done
+    var busy = false;
+    var clearT = function () { while (timers.length) clearTimeout(timers.pop()); };
     var closeAll = function () {
-      while (timers.length) clearTimeout(timers.pop());
+      clearT();
+      document.removeEventListener('keydown', onKey);
       if (ov.parentNode) ov.remove();
+      try { if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations(); } catch (e) { }
     };
-    if (tapBtn) {
-      tapBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        while (timers.length) clearTimeout(timers.pop());
-        if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e2) { } }
-        if (sp && style !== 'minimal') {
-          var k = sp.querySelector('.pb-rs-kicker');
-          var t = sp.querySelector('.pb-rs-title');
-          var s = sp.querySelector('.pb-rs-sub');
-          if (k) k.textContent = meta.goKicker;
-          if (t) t.textContent = meta.goTitle;
-          if (s) s.textContent = meta.goSub;
-          sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
-          sp.hidden = false;
-          void sp.offsetWidth;
-          sp.classList.add('on', 'is-go');
-          timers.push(setTimeout(function () { sp.classList.add('leaving'); }, 340));
-          timers.push(setTimeout(closeAll, 740));
-        } else {
-          closeAll();
-        }
-      });
-    }
-    ov.addEventListener('click', closeAll);
+    var onKey = function (ev) { if (ev.key === 'Escape') closeAll(); };
+    document.addEventListener('keydown', onKey);
+
+    var showIntro = function () {
+      clearT();
+      busy = false;
+      if (cdEl) cdEl.hidden = true;
+      if (luEl) { luEl.hidden = true; luEl.classList.remove('on'); }
+      if (flEl) flEl.classList.remove('on');
+      if (ui) ui.hidden = false;
+      if (style === 'minimal') {
+        if (sp) { sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go'); sp.hidden = true; }
+        phase = 'mirror';
+        if (stepBadge) stepBadge.textContent = 'Step 1 / 2 · Live Mirror';
+        if (capEl) capEl.textContent = 'Tap "Tap to start" (or screen) to preview countdown →';
+        return;
+      }
+      phase = 'intro';
+      if (sp) {
+        var sk = sp.querySelector('.pb-rs-kicker'); if (sk) sk.textContent = meta.kicker;
+        var st = sp.querySelector('.pb-rs-title'); if (st) st.textContent = meta.title;
+        var ss = sp.querySelector('.pb-rs-sub'); if (ss) ss.textContent = meta.sub;
+        sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+        if (style === 'curtain') sp.classList.add('is-curtain');
+        sp.hidden = false;
+        void sp.offsetWidth;
+        sp.classList.add('on');
+      }
+      if (stepBadge) stepBadge.textContent = 'Step 1 / 4 · Intro Splash';
+      if (capEl) capEl.textContent = 'Waiting for tap — tap screen to reveal live mirror →';
+    };
+
+    var revealMirror = function () {
+      if (busy) return;
+      busy = true;
+      clearT();
+      var exitMs = style === 'curtain' ? 540 : 420;
+      if (sp) sp.classList.add('leaving');
+      timers.push(setTimeout(function () {
+        if (sp) { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }
+        phase = 'mirror';
+        busy = false;
+        if (stepBadge) stepBadge.textContent = 'Step 2 / 4 · Live Mirror Ready';
+        if (capEl) capEl.textContent = 'Waiting for tap — tap "Tap to start" (or screen) →';
+      }, exitMs));
+    };
+
+    var showGo = function () {
+      if (busy) return;
+      clearT();
+      if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e2) { } }
+      if (style === 'minimal') {
+        runCountdownDemo();
+        return;
+      }
+      if (ui) ui.hidden = true;
+      if (sp) {
+        var k = sp.querySelector('.pb-rs-kicker'); if (k) k.textContent = meta.goKicker;
+        var t = sp.querySelector('.pb-rs-title'); if (t) t.textContent = meta.goTitle;
+        var s = sp.querySelector('.pb-rs-sub'); if (s) s.textContent = meta.goSub;
+        sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+        sp.hidden = false;
+        void sp.offsetWidth;
+        sp.classList.add('on', 'is-go');
+      }
+      phase = 'go';
+      if (stepBadge) stepBadge.textContent = 'Step 3 / 4 · Launch Beat';
+      if (capEl) capEl.textContent = 'Waiting for tap — tap screen to start countdown →';
+    };
+
+    var runCountdownDemo = function () {
+      if (busy) return;
+      busy = true;
+      clearT();
+      if (ui) ui.hidden = true;
+      if (sp && !sp.hidden) {
+        sp.classList.add('leaving');
+        timers.push(setTimeout(function () { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }, 380));
+      }
+      phase = 'countdown';
+      if (stepBadge) stepBadge.textContent = (style === 'minimal' ? 'Step 2 / 2' : 'Step 4 / 4') + ' · Countdown & Look Up';
+      if (capEl) capEl.textContent = 'Playing countdown preview…';
+      var showTick = function (val, delay) {
+        timers.push(setTimeout(function () {
+          if (cdEl && cdNum) {
+            cdEl.hidden = false;
+            cdNum.textContent = String(val);
+            cdNum.classList.remove('pop');
+            void cdNum.offsetWidth;
+            cdNum.classList.add('pop');
+          }
+        }, delay));
+      };
+      showTick(3, 360);
+      showTick(2, 1160);
+      showTick(1, 1960);
+      timers.push(setTimeout(function () {
+        if (cdEl) cdEl.hidden = true;
+        if (luEl) { luEl.hidden = false; luEl.classList.remove('on'); void luEl.offsetWidth; luEl.classList.add('on'); }
+      }, 2760));
+      timers.push(setTimeout(function () {
+        if (luEl) { luEl.classList.remove('on'); luEl.hidden = true; }
+        if (flEl) flEl.classList.add('on');
+        if (typeof fxShutter === 'function') { try { fxShutter(); } catch (e3) { } }
+      }, 3650));
+      timers.push(setTimeout(function () {
+        if (flEl) flEl.classList.remove('on');
+        phase = 'done';
+        busy = false;
+        if (stepBadge) stepBadge.textContent = 'Preview complete ✓';
+        if (capEl) capEl.textContent = 'Tap screen to replay from Step 1 · or press ✕ Close';
+      }, 4100));
+    };
+
+    var advance = function (e) {
+      if (e) e.stopPropagation();
+      if (busy) return;
+      if (phase === 'intro') revealMirror();
+      else if (phase === 'mirror') showGo();
+      else if (phase === 'go') runCountdownDemo();
+      else if (phase === 'done') showIntro();
+    };
+
+    if (stage) stage.addEventListener('click', advance);
+    var replayBtn = ov.querySelector('#pbDemoReplayBtn');
+    if (replayBtn) replayBtn.addEventListener('click', function (e) { e.stopPropagation(); showIntro(); });
+    var closeBtn = ov.querySelector('#pbDemoCloseBtn');
+    if (closeBtn) closeBtn.addEventListener('click', function (e) { e.stopPropagation(); closeAll(); });
+    ov.addEventListener('click', function (e) { if (e.target === ov) closeAll(); });
+
+    showIntro();
   } catch (e) { }
 }
 
@@ -1832,14 +2041,14 @@ function pbBurstConfetti(container, win) {
       if (targetWin.closed || !cv.parentNode) { pbStopConfettiCanvas(cv); return; }
       now = now || performance.now();
       var el = (now - t0) / 1000;
-      if (el > 1.45) {
+      if (el > 2.15) {
         pbStopConfettiCanvas(cv);
         return;
       }
       var dt = Math.min(0.05, Math.max(0.008, (now - lastT) / 1000));
       lastT = now;
       ctx.clearRect(0, 0, W, H);
-      var fade = el > 0.95 ? Math.max(0, 1 - (el - 0.95) / 0.5) : 1;
+      var fade = el > 1.55 ? Math.max(0, 1 - (el - 1.55) / 0.6) : 1;
       for (var k = 0; k < parts.length; k++) {
         var p = parts[k];
         p.vy += Math.min(W, H) * 1.15 * dt;
@@ -1907,30 +2116,30 @@ function pbApplyRevealToTarget(frameEl, slotEl, sheenEl, style, win, withSound) 
     _pbRevealTimers.push(setTimeout(function () {
       if (slotEl) slotEl.classList.add('retract');
       frameEl.classList.add('pb-receipt-done');
-    }, 1680));
+    }, 2150));
     _pbRevealTimers.push(setTimeout(function () {
       if (slotEl) slotEl.classList.remove('on', 'retract');
       frameEl.classList.remove(cls, 'pb-receipt-done');
-    }, 2250));
+    }, 2750));
   } else if (style === 'studio-slide') {
     if (sheenEl) {
       sheenEl.classList.add('on');
-      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('on'); }, 1350));
+      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('on'); }, 1750));
     }
-    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1350));
+    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1850));
   } else if (style === 'polaroid') {
     if (sheenEl) {
       sheenEl.classList.add('is-develop');
-      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-develop'); }, 1150));
+      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-develop'); }, 1750));
     }
-    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1150));
+    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1850));
   } else if (style === 'flash-confetti') {
     if (sheenEl) {
       sheenEl.classList.add('is-flash');
-      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-flash'); }, 550));
+      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-flash'); }, 720));
     }
     pbBurstConfetti(frameEl, win || window);
-    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1450));
+    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 2250));
   }
 }
 
@@ -1996,7 +2205,7 @@ function pbShowPrintBeat(isRc, customSub) {
       void beat.offsetWidth;
       beat.classList.add('on');
       clearTimeout(_pbPrintBeatTimer);
-      _pbPrintBeatTimer = setTimeout(pbHidePrintBeat, 2900);
+      _pbPrintBeatTimer = setTimeout(pbHidePrintBeat, 3400);
     }
     if (typeof guestCall === 'function') guestCall('printbeat', !!isRc, customSub || '');
   } catch (e) { }

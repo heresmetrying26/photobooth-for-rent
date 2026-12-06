@@ -715,6 +715,50 @@ function Handle-Print($req) {
       } catch { & $addLog ('info|Epson L8050 Borderless setting not read: ' + $_.Exception.Message) }
     }
 
+    $pbSplitLog = $addLog
+    # HiTi "6x4-Split (6x2 2 prints)" and similar dye-sub split papers: the driver's page is ONE 2x6 strip and it puts two pages on each
+    # 4x6 sheet, then cuts. A 4x6 picture that holds two strips (the DSLRBooth way) is sent as its left and right halves, one page each,
+    # instead of being shrunk into a single 2x6 page (it came out small in the middle of the sheet, cut through).
+    $pbPaper0 = $doc.DefaultPageSettings.PaperSize
+    if ($DyeSub -and -not $FitWidth -and $pbPaper0 -and $pbPaper0.Width -gt 0 -and $pbPaper0.Height -gt 0) {
+      $pbPs = [Math]::Min($pbPaper0.Width, $pbPaper0.Height) / [Math]::Max($pbPaper0.Width, $pbPaper0.Height)
+      if ($pbPs -ge 0.28 -and $pbPs -le 0.40) {
+        $pbHalves = New-Object System.Collections.ArrayList
+        $pbSplitAny = $false
+        foreach ($pbF in $files) {
+          $pbDone = $false
+          try {
+            $pbIm = [System.Drawing.Bitmap]::FromFile($pbF)
+            try {
+              $pbIs = [Math]::Min($pbIm.Width, $pbIm.Height) / [Math]::Max($pbIm.Width, $pbIm.Height)
+              if ([Math]::Abs(($pbIs / 2) / $pbPs - 1) -le 0.08) {
+                $pbOuts = New-Object System.Collections.ArrayList
+                for ($pbH = 0; $pbH -lt 2; $pbH++) {
+                  if ($pbIm.Width -le $pbIm.Height) {
+                    $pbW = [int][Math]::Floor($pbIm.Width / 2)
+                    $pbRect = New-Object System.Drawing.Rectangle ($(if ($pbH -eq 0) { 0 } else { $pbIm.Width - $pbW })), 0, $pbW, $pbIm.Height
+                  } else {
+                    $pbHh = [int][Math]::Floor($pbIm.Height / 2)
+                    $pbRect = New-Object System.Drawing.Rectangle 0, ($(if ($pbH -eq 0) { 0 } else { $pbIm.Height - $pbHh })), $pbIm.Width, $pbHh
+                  }
+                  $pbBmp = $pbIm.Clone($pbRect, $pbIm.PixelFormat)
+                  $pbOut = $pbF + '.half' + ($pbH + 1) + '.png'
+                  try { $pbBmp.Save($pbOut, [System.Drawing.Imaging.ImageFormat]::Png) } finally { $pbBmp.Dispose() }
+                  [void]$pbOuts.Add($pbOut)
+                }
+                foreach ($pbO in $pbOuts) { [void]$pbHalves.Add($pbO) }
+                $pbDone = $true; $pbSplitAny = $true
+              }
+            } finally { $pbIm.Dispose() }
+          } catch { & $pbSplitLog ('info|4x6 not split into two 2x6 pages: ' + $_.Exception.Message) }
+          if (-not $pbDone) { [void]$pbHalves.Add($pbF) }
+        }
+        if ($pbSplitAny) {
+          $files = @($pbHalves)
+          & $pbSplitLog ('info|split paper "' + $pbPaper0.PaperName + '" is one 2x6 strip a page: each 4x6 sheet sent as its two 2x6 halves (' + $files.Count + ' pages)')
+        }
+      }
+    }
     $doc.DocumentName = 'photobooth4u'
     $doc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
     $doc.OriginAtMargins = $false

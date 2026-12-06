@@ -126,6 +126,35 @@ async function run() {
     assert.equal(whole.keep, false, 'must switch away from split default for whole 4x6');
   });
 
+  await check('HiTi split slot listed as ONE 2x6 page (6x2 2 prints): a cut 4x6 two-strip sheet picks it, a whole 4x6 never does', async () => {
+    const hitiSizes = [
+      { key: '6x4', name: '6x4 / 152x100mm', w: 101.6, h: 152.4, borderless: true },
+      { key: '6x4-Split (6x2 2 prints)', name: '6x4-Split (6x2 2 prints)', w: 50.8, h: 152.4, borderless: true },
+      { key: '6x8', name: '6x8 / 152x203mm', w: 152.4, h: 203.2, borderless: true }
+    ];
+    PAPER_CACHE.set('HiTi P525L half', { at: Date.now(), def: '6x4', sizes: hitiSizes });
+    const cut = await pickPaper('HiTi P525L half', 101.6, 152.4, true);
+    assert.equal(cut.key, '6x4-Split (6x2 2 prints)');
+    assert.equal(cut.keep, false);
+    const whole = await pickPaper('HiTi P525L half', 101.6, 152.4, false);
+    assert.equal(whole.key, '6x4');
+    // Operator left the driver on Split (the DSLRBooth way): kept for the cut sheet, switched back for a single 4x6 photo.
+    PAPER_CACHE.set('HiTi P525L splitdef', { at: Date.now(), def: '6x4-Split (6x2 2 prints)', sizes: hitiSizes });
+    const keepCut = await pickPaper('HiTi P525L splitdef', 101.6, 152.4, true);
+    assert.equal(keepCut.key, '6x4-Split (6x2 2 prints)');
+    assert.equal(keepCut.keep, true);
+    const wholeAgain = await pickPaper('HiTi P525L splitdef', 101.6, 152.4, false);
+    assert.equal(wholeAgain.key, '6x4');
+  });
+
+  await check('Windows print scripts send a 4x6 sheet as two 2x6 pages on a one-strip-a-page split paper', () => {
+    for (const rel of ['desktop/lib/helper.mjs', 'desktop/lib/winprint-worker.mjs', 'tools/print-helper/print-helper.js']) {
+      const src = readFileSync(join(root, rel), 'utf8');
+      assert.ok(src.includes('$pbSplitLog') && src.includes("'.half' + ($pbH + 1) + '.png'") && src.includes('$files = @($pbHalves)'), rel + ' missing 4x6 -> two 2x6 pages split');
+      assert.ok(src.indexOf('$files = @($pbHalves)') < src.indexOf("$doc.DocumentName = 'photobooth4u'"), rel + ' split must run before printing starts');
+    }
+  });
+
   await check('Dual-queue HiTi (private DEVMODE checkbox): preserves queue default when driver lists only 6x4', async () => {
     PAPER_CACHE.set('HiTi 2x6 cut', {
       at: Date.now(),

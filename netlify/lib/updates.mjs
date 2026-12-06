@@ -447,6 +447,16 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-06', title: 'Screen Designer: Resizable live camera window on branded cards, custom Scan & Print icon buttons, Result screen branding & reusable design files', for: ['website', 'app', 'android', 'ipad'],
+    items: [
+      '📸 Resizable live camera window & Branded icon tiles on Welcome screen: in Setup → Session → 1. Screens → Welcome screen, turn on Live cam window to upload any PNG or JPG event card (no cutout needed) and drag or resize the live camera box on the preview. Choose Branded icon tiles under Button & text to show custom rounded-square icon buttons below the live camera, with one-click sync to match your Result screen branding.',
+      '🎨 Unified Screens hub & LumaBooth-style tap-to-edit Result Screen Designer: Setup → Session now groups Welcome screen, Result & QR, and Display & lock under one clean Screens tab. In Result & QR, pick Classic, Icon Share, or Live-Cam Card, then tap directly on the Live preview (or choose Background, Logo, Photo, Buttons, or Footer) to edit only that item with zero scrolling.',
+      '🖼️ Draggable top logo, custom Result background & decorative footer strip: drag and resize your brand logo directly on the Live preview with quick Left, Center, and Right snaps, upload a dedicated Result screen background or solid colour, and add a repeating or full-width footer strip across Result, Welcome, or both.',
+      '🔘 Custom Scan, Print & Done icon tiles and top floating buttons: choose between standard pill buttons, branded icon tiles with headings and captions, or circular icon buttons floating above the photo window. Upload your own PNG icons or recolour the built-in icons and headings to match any client brand on both single-screen kiosks and 2nd-monitor Guest Screens.',
+      '💾 Save & reuse client screen designs: tap Save design file in Result & QR screen to download a portable design file containing your cards, background, logo, footer, icons, colours, and window positions, then tap Load design file to reuse the exact setup on another event or device.'
+    ]
+  },
+  {
     date: '2026-12-06', title: 'Desktop 1.1.155, Android 1.2.69, iPad & iPhone 1.1.78, Roving DSLR Bridge 1.1.9 / 1.0.6, Print Helper 1.1.36 & Website: Themed Are You Ready animations, own GCash QR payments, strip cut-line choices & smoother performance', for: ['website', 'app', 'android', 'ipad', 'helper'], app: '1.1.155', android: '1.2.69', ipad: '1.1.78', helper: '1.1.36',
     items: [
       '✨ Eye-catching themed Welcome & Are You Ready animations: pick from 14 welcome animations and 10 event themes (including Christmas, New Year, Wedding, Valentine, Halloween, Graduation, Neon Party, and Gold Luxe) with readable splash holds, a live LOVE & POSE launch beat, and a tap-through Preview simulator in Setup so you can test every theme before your event.',

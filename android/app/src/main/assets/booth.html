@@ -27583,11 +27583,11 @@ html.fs-open .toast { z-index: 2147483000; }
 
     /* 14-step realistic thermal stepper-motor extrusion — pure GPU translate3d + opacity (zero filter cost on mobile GPUs) */
     @keyframes pbReceiptFeed {
-      0%   { transform: translate3d(0, -96%, 0); opacity: 0.92; }
-      7%   { transform: translate3d(0, -88%, 0); }
-      13%  { transform: translate3d(0, -86.5%, 0); }
-      21%  { transform: translate3d(0, -76%, 0); }
-      27%  { transform: translate3d(0, -74.5%, 0); }
+      0%   { transform: translate3d(0, -102%, 0); opacity: 0.96; }
+      7%   { transform: translate3d(0, -90%, 0); }
+      13%  { transform: translate3d(0, -88.5%, 0); }
+      21%  { transform: translate3d(0, -77%, 0); }
+      27%  { transform: translate3d(0, -75.5%, 0); }
       36%  { transform: translate3d(0, -61%, 0); }
       42%  { transform: translate3d(0, -59.5%, 0); }
       51%  { transform: translate3d(0, -45%, 0); }
@@ -27596,16 +27596,16 @@ html.fs-open .toast { z-index: 2147483000; }
       72%  { transform: translate3d(0, -27.5%, 0); }
       81%  { transform: translate3d(0, -13%, 0); }
       87%  { transform: translate3d(0, -11.5%, 0); }
-      94%  { transform: translate3d(0, 2.2%, 0); opacity: 1; }
+      94%  { transform: translate3d(0, 2.5%, 0); opacity: 1; }
       100% { transform: translate3d(0, 0%, 0); opacity: 1; }
     }
 
     @keyframes pbReceiptFeedCentered {
-      0%   { transform: translate3d(-50%, -146%, 0); opacity: 0.92; }
-      7%   { transform: translate3d(-50%, -138%, 0); }
-      14%  { transform: translate3d(-50%, -136%, 0); }
-      22%  { transform: translate3d(-50%, -125%, 0); }
-      30%  { transform: translate3d(-50%, -123%, 0); }
+      0%   { transform: translate3d(-50%, -152%, 0); opacity: 0.96; }
+      7%   { transform: translate3d(-50%, -140%, 0); }
+      14%  { transform: translate3d(-50%, -138%, 0); }
+      22%  { transform: translate3d(-50%, -126%, 0); }
+      30%  { transform: translate3d(-50%, -124%, 0); }
       40%  { transform: translate3d(-50%, -109%, 0); }
       48%  { transform: translate3d(-50%, -107%, 0); }
       58%  { transform: translate3d(-50%, -92%, 0); }
@@ -27617,17 +27617,97 @@ html.fs-open .toast { z-index: 2147483000; }
     }
 
     #stageFrame.pb-anim-receipt-feed,
-    #afterPvFrame.pb-anim-receipt-feed {
+    #afterPvFrame.pb-anim-receipt-feed,
+    .pb-ar-stage.pb-anim-receipt-feed {
       overflow: hidden !important;
     }
 
     #stageFrame.pb-anim-receipt-feed #previewCanvas,
-    #afterPvFrame.pb-anim-receipt-feed #afterPreviewImg {
+    #afterPvFrame.pb-anim-receipt-feed #afterPreviewImg,
+    .pb-ar-stage.pb-anim-receipt-feed .pb-ar-photo-wrap {
       animation: pbReceiptFeed 1.95s linear forwards;
     }
 
     #qrPopOv.pb-anim-receipt-feed #qrPopPhoto {
       animation: pbReceiptFeedCentered 1.95s linear forwards;
+    }
+
+    /* ---- Setup Preview Photo-Only Reveal Overlay (keeps Result background, logo & buttons completely still) ---- */
+    #afterPvFrame.pb-reveal-playing #resWinHandle,
+    #afterPvFrame.pb-reveal-playing #resLogoHandle,
+    #afterPvFrame.pb-reveal-playing #resBtnsHandle {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    .pb-ar-ov {
+      position: absolute;
+      inset: 0;
+      z-index: 16;
+      pointer-events: none;
+      overflow: hidden;
+      border-radius: inherit;
+      opacity: 1;
+      transition: opacity 0.2s ease;
+    }
+
+    .pb-ar-ov.pb-ar-out {
+      opacity: 0;
+    }
+
+    .pb-ar-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      display: block;
+    }
+
+    .pb-ar-stage {
+      position: absolute;
+      z-index: 3;
+      overflow: visible;
+    }
+
+    .pb-ar-photo-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      will-change: transform, opacity;
+    }
+
+    .pb-ar-photo {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.34));
+    }
+
+    .pb-ar-photo.is-cover {
+      object-fit: cover;
+    }
+
+    .pb-ar-ov .pb-receipt-slot.is-preview {
+      z-index: 7;
+      min-width: 82px;
+      max-width: 92%;
+    }
+
+    .pb-ar-ov .pb-receipt-slot.is-preview .pb-rs-lip {
+      height: 17px;
+      font-size: 7.5px;
+      padding: 0 8px;
+      gap: 5px;
+      letter-spacing: 0.12em;
+      border-radius: 0 0 8px 8px;
+    }
+
+    .pb-ar-ov .pb-receipt-slot.is-preview .pb-rs-lip i {
+      width: 5.5px;
+      height: 5.5px;
     }
 
     /* ---- Normal Photobooth Result Reveals (100% compositor transform + opacity — zero filter: blur) ---- */
@@ -27643,9 +27723,9 @@ html.fs-open .toast { z-index: 2147483000; }
     .pb-print-sheen.on::after {
       content: '';
       position: absolute;
-      inset: -25%;
-      background: linear-gradient(112deg, transparent 36%, rgba(255, 255, 255, 0.56) 50%, transparent 64%);
-      animation: pbResultSheen 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      inset: -30%;
+      background: linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.24) 36%, rgba(255, 255, 255, 0.96) 49%, rgba(255, 244, 212, 0.72) 55%, transparent 72%);
+      animation: pbResultSheen 1.25s 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     .pb-print-sheen.on {
@@ -27653,88 +27733,107 @@ html.fs-open .toast { z-index: 2147483000; }
     }
 
     .pb-print-sheen.is-develop {
-      background: #fffdf8;
-      animation: pbDevelopVeil 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      background: linear-gradient(160deg, #faf6ea 0%, #efe4cc 100%);
+      animation: pbDevelopVeil 1.90s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     .pb-print-sheen.is-flash {
       background: #ffffff;
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.95);
       animation: pbFlashVeil 0.65s ease-out forwards;
     }
 
     @keyframes pbDevelopVeil {
-      0%   { opacity: 0.92; }
-      32%  { opacity: 0.62; }
+      0%   { opacity: 0.96; }
+      38%  { opacity: 0.68; }
+      72%  { opacity: 0.26; }
       100% { opacity: 0; }
     }
 
+    @keyframes pbPolaroidImgDev {
+      0%   { filter: drop-shadow(0 6px 14px rgba(0,0,0,0.34)) brightness(1.65) saturate(0.05) contrast(0.55); }
+      45%  { filter: drop-shadow(0 6px 14px rgba(0,0,0,0.34)) brightness(1.18) saturate(0.50) contrast(0.86); }
+      100% { filter: drop-shadow(0 6px 14px rgba(0,0,0,0.34)) brightness(1) saturate(1) contrast(1); }
+    }
+
     @keyframes pbFlashVeil {
-      0%   { opacity: 0.85; }
+      0%   { opacity: 0.95; }
+      30%  { opacity: 0.72; }
       100% { opacity: 0; }
     }
 
     @keyframes pbResultSheen {
-      0%   { transform: translateX(-130%) skewX(-16deg); opacity: 0; }
-      25%  { opacity: 1; }
-      100% { transform: translateX(145%) skewX(-16deg); opacity: 0; }
+      0%   { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+      20%  { opacity: 1; }
+      85%  { opacity: 0.95; }
+      100% { transform: translateX(155%) skewX(-18deg); opacity: 0; }
     }
 
     @keyframes pbStudioSlide {
-      0%   { opacity: 0; transform: translate3d(0, 34px, 0) scale(0.94); }
-      65%  { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.008); }
+      0%   { opacity: 0; transform: translate3d(0, 42%, 0) scale(0.90); }
+      62%  { opacity: 1; transform: translate3d(0, -3.5%, 0) scale(1.02); }
       100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
 
     @keyframes pbStudioSlideCentered {
-      0%   { opacity: 0; transform: translate3d(-50%, calc(-50% + 34px), 0) scale(0.94); }
-      65%  { opacity: 1; transform: translate3d(-50%, calc(-50% - 3px), 0) scale(1.008); }
+      0%   { opacity: 0; transform: translate3d(-50%, calc(-50% + 44px), 0) scale(0.90); }
+      62%  { opacity: 1; transform: translate3d(-50%, calc(-50% - 4px), 0) scale(1.02); }
       100% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
     }
 
     @keyframes pbPolaroidDev {
-      0%   { opacity: 0.2; transform: translate3d(0, -22px, 0) rotate(-3.5deg) scale(1.04); }
-      36%  { opacity: 0.85; transform: translate3d(0, 0, 0) rotate(-1.1deg) scale(1); }
+      0%   { opacity: 0.18; transform: translate3d(0, -16%, 0) rotate(-7deg) scale(1.09); }
+      42%  { opacity: 0.94; transform: translate3d(0, 1.5%, 0) rotate(1.4deg) scale(1.01); }
       100% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
     }
 
     @keyframes pbPolaroidDevCentered {
-      0%   { opacity: 0.2; transform: translate3d(-50%, calc(-50% - 22px), 0) rotate(-3.5deg) scale(1.04); }
-      36%  { opacity: 0.85; transform: translate3d(-50%, -50%, 0) rotate(-1.1deg) scale(1); }
+      0%   { opacity: 0.18; transform: translate3d(-50%, calc(-50% - 26px), 0) rotate(-7deg) scale(1.09); }
+      42%  { opacity: 0.94; transform: translate3d(-50%, calc(-50% + 2px), 0) rotate(1.4deg) scale(1.01); }
       100% { opacity: 1; transform: translate3d(-50%, -50%, 0) rotate(0deg) scale(1); }
     }
 
     @keyframes pbFlashPop {
-      0%   { opacity: 0; transform: scale(0.86); }
-      55%  { opacity: 1; transform: scale(1.028); }
+      0%   { opacity: 0; transform: scale(0.52); }
+      48%  { opacity: 1; transform: scale(1.10); }
+      74%  { opacity: 1; transform: scale(0.97); }
       100% { opacity: 1; transform: scale(1); }
     }
 
     @keyframes pbFlashPopCentered {
-      0%   { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.86); }
-      55%  { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1.028); }
+      0%   { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.52); }
+      48%  { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1.10); }
+      74%  { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(0.97); }
       100% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
     }
 
     #stageFrame.pb-anim-studio-slide #previewCanvas,
-    #afterPvFrame.pb-anim-studio-slide #afterPreviewImg {
-      animation: pbStudioSlide 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    #afterPvFrame.pb-anim-studio-slide #afterPreviewImg,
+    .pb-ar-stage.pb-anim-studio-slide .pb-ar-photo-wrap {
+      animation: pbStudioSlide 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     #qrPopOv.pb-anim-studio-slide #qrPopPhoto {
-      animation: pbStudioSlideCentered 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: pbStudioSlideCentered 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     #stageFrame.pb-anim-polaroid #previewCanvas,
-    #afterPvFrame.pb-anim-polaroid #afterPreviewImg {
-      animation: pbPolaroidDev 1.60s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    #afterPvFrame.pb-anim-polaroid #afterPreviewImg,
+    .pb-ar-stage.pb-anim-polaroid .pb-ar-photo-wrap {
+      animation: pbPolaroidDev 1.90s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .pb-ar-stage.pb-anim-polaroid .pb-ar-photo {
+      animation: pbPolaroidImgDev 1.90s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     #qrPopOv.pb-anim-polaroid #qrPopPhoto {
-      animation: pbPolaroidDevCentered 1.60s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: pbPolaroidDevCentered 1.90s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     #stageFrame.pb-anim-flash-confetti #previewCanvas,
-    #afterPvFrame.pb-anim-flash-confetti #afterPreviewImg {
+    #afterPvFrame.pb-anim-flash-confetti #afterPreviewImg,
+    .pb-ar-stage.pb-anim-flash-confetti .pb-ar-photo-wrap {
       animation: pbFlashPop 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
@@ -27747,7 +27846,7 @@ html.fs-open .toast { z-index: 2147483000; }
       inset: 0;
       width: 100%;
       height: 100%;
-      z-index: 9;
+      z-index: 20;
       pointer-events: none;
       display: none;
     }
@@ -32609,26 +32708,6 @@ If you want to offset all timestamps of a track such that the first one is zero,
                     <button type="button" class="remove-link" id="resBrandBgColorClear" hidden>Auto</button>
                   </span>
                 </div>
-                <details class="a7-det" id="resultAnimCard" style="margin:12px 0 0;">
-                  <summary>Photo reveal &amp; print animation</summary>
-                  <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
-                    <span class="panel-hint" style="margin:0;">How the finished photo appears</span>
-                    <button type="button" class="welcome-pv-ctl" id="resultAnimPreviewBtn" title="Preview animation above">&#9654; Test reveal</button>
-                  </div>
-                  <div class="chip-row" id="resultAnimChips" role="group" aria-label="Result reveal animation">
-                    <button type="button" class="chip active" data-res-anim="auto">✨ Auto (Smart match)</button>
-                    <button type="button" class="chip" data-res-anim="receipt-feed">🧾 Thermal Printer Feed</button>
-                    <button type="button" class="chip" data-res-anim="studio-slide">✨ Studio Glossy Slide</button>
-                    <button type="button" class="chip" data-res-anim="polaroid">📷 Polaroid Develop</button>
-                    <button type="button" class="chip" data-res-anim="flash-confetti">🎉 Flash Pop &amp; Confetti</button>
-                    <button type="button" class="chip" data-res-anim="none">◽ Off (Instant)</button>
-                  </div>
-                  <p class="panel-hint" id="resultAnimHint" style="margin:6px 0 8px;">Auto plays a realistic Thermal Printer Feed for Receipt Photobooth layouts and a glossy Studio Slide for normal photo layouts.</p>
-                  <label class="switch-row" style="margin-top:6px; padding-top:8px; border-top:1px solid var(--line);">
-                    <span>Show stylized &ldquo;Thank you! Printing&hellip;&rdquo; beat</span>
-                    <input type="checkbox" id="printThankYouToggle" checked>
-                  </label>
-                </details>
               </div>
 
               <!-- Inspector 2: Logo -->
@@ -32906,6 +32985,27 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   </div>
                 </div>
               </div>
+            </div>
+
+            <div class="fb-card" id="resultAnimCard" style="margin:0 0 10px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
+                <p class="sub-label" style="margin:0;">Photo reveal &amp; print animation</p>
+                <button type="button" class="welcome-pv-ctl" id="resultAnimPreviewBtn" title="Preview how the finished photo reveals above">&#9654; Test reveal</button>
+              </div>
+              <p class="panel-hint" style="margin:0 0 8px;">How the finished photo layout appears on screen (tap any style to preview above)</p>
+              <div class="chip-row" id="resultAnimChips" role="group" aria-label="Result reveal animation">
+                <button type="button" class="chip active" data-res-anim="auto">✨ Auto (Smart match)</button>
+                <button type="button" class="chip" data-res-anim="receipt-feed">🧾 Thermal Printer Feed</button>
+                <button type="button" class="chip" data-res-anim="studio-slide">✨ Studio Glossy Slide</button>
+                <button type="button" class="chip" data-res-anim="polaroid">📷 Polaroid Develop</button>
+                <button type="button" class="chip" data-res-anim="flash-confetti">🎉 Flash Pop &amp; Confetti</button>
+                <button type="button" class="chip" data-res-anim="none">◽ Off (Instant)</button>
+              </div>
+              <p class="panel-hint" id="resultAnimHint" style="margin:6px 0 8px;">Auto plays a realistic Thermal Printer Feed for Receipt Photobooth layouts and a glossy Studio Slide for normal photo layouts.</p>
+              <label class="switch-row" style="margin-top:6px; padding-top:8px; border-top:1px solid var(--line);">
+                <span>Show stylized &ldquo;Thank you! Printing&hellip;&rdquo; beat</span>
+                <input type="checkbox" id="printThankYouToggle" checked>
+              </label>
             </div>
           </div>
 
@@ -99913,16 +100013,21 @@ function renderTabletBridgeSetup(info) {
         afterPreviewTimer = setTimeout(renderAfterPreview, 80);
       }
 
-      function renderAfterPreview() {
+      function renderAfterPreview(opts) {
         try {
+          var skipSample = !!(opts && opts.skipSample);
+          var returnAssets = !!(opts && opts.returnAssets);
           var imgEl = document.getElementById('afterPreviewImg');
-          if (!imgEl) return;
-          afterPreviewDirty = false;
+          if (!imgEl && !returnAssets) return null;
+          if (!returnAssets) {
+            afterPreviewDirty = false;
+            try { if (typeof pbClearPreviewReveal === 'function') pbClearPreviewReveal(); } catch (e) { }
+          }
           var isPort = (window.innerHeight && window.innerWidth) ? (window.innerHeight > window.innerWidth) : false;
           var W = isPort ? 760 : 1280;
           var H = isPort ? 1220 : 800;
           var pvFrame = document.getElementById('afterPvFrame');
-          if (pvFrame) pvFrame.style.setProperty('--pv-ar', (W / H).toFixed(3));
+          if (pvFrame && !returnAssets) pvFrame.style.setProperty('--pv-ar', (W / H).toFixed(3));
           var mode = typeof afterModeNow === 'function' ? afterModeNow() : 'side-qr';
           var modeNames = {
             'side-qr': 'Side-by-side + QR',
@@ -99933,12 +100038,13 @@ function renderTabletBridgeSetup(info) {
           };
           var hasCustomBgPv = typeof resBrandBgCss === 'function' && resBrandBgCss().hasCustom;
           var meta = document.getElementById('afterPvMeta');
-          if (meta) meta.textContent = (modeNames[mode] || 'Result') + ' · ' + (hasCustomBgPv ? 'Custom background' : (qrMatchWelcome ? 'Matches Welcome screen' : 'Classic Dark'));
+          if (meta && !returnAssets) meta.textContent = (modeNames[mode] || 'Result') + ' · ' + (hasCustomBgPv ? 'Custom background' : (qrMatchWelcome ? 'Matches Welcome screen' : 'Classic Dark'));
 
           var c = document.createElement('canvas'); c.width = W; c.height = H;
           var ctx = c.getContext('2d');
           var tok = getWelcomeThemeTokens();
           var themed = !!qrMatchWelcome;
+          var lastPhotoRect = null;
 
           // 1. Background
           if (typeof drawResBrandBgPreview === 'function' && drawResBrandBgPreview(ctx, W, H)) {
@@ -99952,7 +100058,7 @@ function renderTabletBridgeSetup(info) {
 
           // 2. Build sample finished layout print
           var sample = null;
-          if (mode !== 'station') {
+          if (mode !== 'station' || returnAssets) {
             sample = document.createElement('canvas');
             var layKey = (typeof currentLayout !== 'undefined' && LAYOUT_DEFS[currentLayout]) ? currentLayout : 'strip';
             var tShots = (typeof shotsNeeded === 'function' && shotsNeeded(layKey)) || (LAYOUT_DEFS[layKey] ? LAYOUT_DEFS[layKey].shots : 3);
@@ -99997,7 +100103,7 @@ function renderTabletBridgeSetup(info) {
           var showQr = (mode === 'side-qr' || mode === 'popup-qr');
 
           // 3. Mode-specific layout (respects Side-by-side vs Pop-up, custom photo window, icon tiles & top buttons with zero overlap)
-          window._lastResBtnsBox = null;
+          if (!returnAssets) window._lastResBtnsBox = null;
           var activeRw = (typeof getActiveResWin === 'function') ? getActiveResWin() : null;
           var rbLayoutPv = (typeof resBtn !== 'undefined' && resBtn) ? resBtn.layout : 'default';
           if (mode !== 'station' && (activeRw || rbLayoutPv === 'icon' || rbLayoutPv === 'floating-top')) {
@@ -100024,12 +100130,21 @@ function renderTabletBridgeSetup(info) {
 
             var drawSampleBox = function (bx, by, bw, bh, br, fitMode, dimAlpha) {
               if (!sample || !sample.width || bw < 10 || bh < 10) return;
-              ctx.save();
-              if (dimAlpha != null) ctx.globalAlpha = dimAlpha;
-              if (br > 0) { roundRectPath(ctx, bx, by, bw, bh, br); ctx.clip(); }
               var k = fitMode === 'cover' ? Math.max(bw / sample.width, bh / sample.height) : Math.min(bw / sample.width, bh / sample.height);
               var dw = sample.width * k, dh = sample.height * k;
               var dx = bx + (bw - dw) / 2, dy = by + (bh - dh) / 2;
+              lastPhotoRect = {
+                xPct: ((fitMode === 'cover' ? bx : dx) / W) * 100,
+                yPct: ((fitMode === 'cover' ? by : dy) / H) * 100,
+                wPct: ((fitMode === 'cover' ? bw : dw) / W) * 100,
+                hPct: ((fitMode === 'cover' ? bh : dh) / H) * 100,
+                brPct: ((br || 0) / W) * 100,
+                fit: fitMode === 'cover' ? 'cover' : 'contain'
+              };
+              if (skipSample) return;
+              ctx.save();
+              if (dimAlpha != null) ctx.globalAlpha = dimAlpha;
+              if (br > 0) { roundRectPath(ctx, bx, by, bw, bh, br); ctx.clip(); }
               ctx.shadowColor = 'rgba(0,0,0,.32)'; ctx.shadowBlur = 28; ctx.shadowOffsetY = 10;
               ctx.drawImage(sample, dx, dy, dw, dh);
               ctx.restore();
@@ -100234,11 +100349,13 @@ function renderTabletBridgeSetup(info) {
             } else if (isPopMode) {
               // CASE D: LumaShare Pop-up + Icon tiles — Big photo behind + floating pop-up icon tiles in front!
               drawSampleBox(W * 0.08, topSafeY, W * 0.84, Math.max(160, botSafeY - topSafeY), 10, 'contain', resBtn.hideCardBox ? 0.55 : 0.45);
-              if (!resBtn.hideCardBox) {
-                ctx.fillStyle = themed ? 'rgba(28,26,30,.24)' : 'rgba(14,11,16,.56)';
-                ctx.fillRect(0, 0, W, H);
+              if (!skipSample) {
+                if (!resBtn.hideCardBox) {
+                  ctx.fillStyle = themed ? 'rgba(28,26,30,.24)' : 'rgba(14,11,16,.56)';
+                  ctx.fillRect(0, 0, W, H);
+                }
+                drawIconTilesInRegion(W * 0.08, topSafeY + Math.round(H * 0.14), W * 0.84, Math.max(200, botSafeY - topSafeY - Math.round(H * 0.20)), false, customRbCenter);
               }
-              drawIconTilesInRegion(W * 0.08, topSafeY + Math.round(H * 0.14), W * 0.84, Math.max(200, botSafeY - topSafeY - Math.round(H * 0.20)), false, customRbCenter);
             } else {
               // CASE E: Side-by-side on Portrait + Icon tiles — Exact non-overlapping vertical split (or dragged freely!)
               var availTot = Math.max(240, botSafeY - topSafeY);
@@ -100290,17 +100407,26 @@ function renderTabletBridgeSetup(info) {
             ctx.font = '600 18px Manrope, sans-serif';
             ctx.fillStyle = stSoft;
             ctx.fillText('Ready for next guest in 2s', smid, barY + 34);
+            if (returnAssets && sample && sample.width) {
+              var skSt = Math.min((W * 0.42) / sample.width, (H * 0.78) / sample.height);
+              var swSt = sample.width * skSt, shSt = sample.height * skSt;
+              lastPhotoRect = { xPct: ((W - swSt) / 2 / W) * 100, yPct: ((H - shSt) / 2 / H) * 100, wPct: (swSt / W) * 100, hPct: (shSt / H) * 100, brPct: 0, fit: 'contain' };
+            }
           } else if (mode === 'popup-qr' || mode === 'popup-noqr') {
             // Finished photo softly visible behind the pop-up card
             if (sample && sample.width) {
               var pk = Math.min((W * 0.78) / sample.width, (H * 0.84) / sample.height);
               var ppw = sample.width * pk, pph = sample.height * pk;
-              ctx.save();
-              ctx.globalAlpha = themed ? 0.56 : 0.42;
-              ctx.shadowColor = 'rgba(0,0,0,.38)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
-              ctx.drawImage(sample, (W - ppw) / 2, (H - pph) / 2, ppw, pph);
-              ctx.restore();
+              lastPhotoRect = { xPct: ((W - ppw) / 2 / W) * 100, yPct: ((H - pph) / 2 / H) * 100, wPct: (ppw / W) * 100, hPct: (pph / H) * 100, brPct: 0, fit: 'contain' };
+              if (!skipSample) {
+                ctx.save();
+                ctx.globalAlpha = themed ? 0.56 : 0.42;
+                ctx.shadowColor = 'rgba(0,0,0,.38)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
+                ctx.drawImage(sample, (W - ppw) / 2, (H - pph) / 2, ppw, pph);
+                ctx.restore();
+              }
             }
+            if (!skipSample) {
             ctx.fillStyle = themed ? 'rgba(28,26,30,.28)' : 'rgba(14,11,16,.62)';
             ctx.fillRect(0, 0, W, H);
             var pcw = isPort ? Math.round(W * 0.84) : Math.round(W * 0.46);
@@ -100342,6 +100468,7 @@ function renderTabletBridgeSetup(info) {
             ctx.fillStyle = 'rgba(128,128,128,.20)'; ctx.fill();
             roundRectPath(ctx, pcx + 42, pcy + pch - 24, Math.round((pcw - 84) * 0.65), 6, 3);
             ctx.fillStyle = btnBg; ctx.fill();
+            }
           } else {
             // side-qr or side-noqr
             if (!isPort) {
@@ -100351,10 +100478,13 @@ function renderTabletBridgeSetup(info) {
                 var lk = Math.min(pArea.w / sample.width, pArea.h / sample.height);
                 var lpw = sample.width * lk, lph = sample.height * lk;
                 var lpx = pArea.x + (pArea.w - lpw) / 2, lpy = pArea.y + (pArea.h - lph) / 2;
-                ctx.save();
-                ctx.shadowColor = 'rgba(0,0,0,.38)'; ctx.shadowBlur = 38; ctx.shadowOffsetY = 14;
-                ctx.drawImage(sample, lpx, lpy, lpw, lph);
-                ctx.restore();
+                lastPhotoRect = { xPct: (lpx / W) * 100, yPct: (lpy / H) * 100, wPct: (lpw / W) * 100, hPct: (lph / H) * 100, brPct: 0, fit: 'contain' };
+                if (!skipSample) {
+                  ctx.save();
+                  ctx.shadowColor = 'rgba(0,0,0,.38)'; ctx.shadowBlur = 38; ctx.shadowOffsetY = 14;
+                  ctx.drawImage(sample, lpx, lpy, lpw, lph);
+                  ctx.restore();
+                }
               }
               var cw = Math.round(W * 0.41);
               var ch = showQr ? Math.round(H * 0.72) : Math.round(H * 0.42);
@@ -100408,10 +100538,13 @@ function renderTabletBridgeSetup(info) {
               var gapY = 34;
               var startY = Math.max(40, Math.round((H - (sph + gapY + pch2)) / 2));
               if (sample && sample.width) {
-                ctx.save();
-                ctx.shadowColor = 'rgba(0,0,0,.38)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 12;
-                ctx.drawImage(sample, (W - spw) / 2, startY, spw, sph);
-                ctx.restore();
+                lastPhotoRect = { xPct: ((W - spw) / 2 / W) * 100, yPct: (startY / H) * 100, wPct: (spw / W) * 100, hPct: (sph / H) * 100, brPct: 0, fit: 'contain' };
+                if (!skipSample) {
+                  ctx.save();
+                  ctx.shadowColor = 'rgba(0,0,0,.38)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 12;
+                  ctx.drawImage(sample, (W - spw) / 2, startY, spw, sph);
+                  ctx.restore();
+                }
               }
               var pcx2 = Math.round((W - pcw2) / 2);
               var pcy2 = startY + Math.round(sph) + gapY;
@@ -100449,10 +100582,18 @@ function renderTabletBridgeSetup(info) {
           }
 
           if (typeof drawResBrandOverlaysPreview === 'function') drawResBrandOverlaysPreview(ctx, W, H);
+          if (returnAssets) {
+            return {
+              bgUrl: c.toDataURL('image/jpeg', 0.86),
+              photoUrl: sample ? sample.toDataURL('image/png') : '',
+              rect: lastPhotoRect
+            };
+          }
           imgEl.src = c.toDataURL('image/jpeg', 0.86);
           try { if (typeof syncResBtnsHandle === 'function') syncResBtnsHandle(); } catch (e) { }
-        } catch (e) { console.error('afterPreview', e); }
+        } catch (e) { console.error('afterPreview', e); return null; }
       }
+      window.pbGetAfterRevealAssets = function () { return renderAfterPreview({ skipSample: true, returnAssets: true }); };
 
       // Computes clamped position & uniform scale for a Welcome card or sample print box.
       function computeWelcomeBoxTransform(baseCenterX, baseCenterY, baseW, baseH, W, H, customX, customY, customScale) {
@@ -112254,7 +112395,7 @@ function pbStopAllConfetti() {
   }
 }
 
-function pbBurstConfetti(container, win) {
+function pbBurstConfetti(container, win, opts) {
   if (!container || pbReducedMotion()) return;
   try {
     var doc = container.ownerDocument || document;
@@ -112276,22 +112417,41 @@ function pbBurstConfetti(container, win) {
     var ctx = cv.getContext('2d');
     if (!ctx) { pbReleaseAnimCanvas(cv); return; }
     var themeMeta = pbReadyThemeMeta(readyIntroTheme, 4, false);
-    var pal = themeMeta.confetti ? themeMeta.confetti : pbAnimPalette().colors.concat(['#FF6B8B', '#FBBF24', '#60A5FA', '#34D399', '#FFFFFF']);
+    var vivid = ['#FF3366', '#FFB800', '#2563EB', '#10B981', '#9333EA', '#F97316'];
+    var pal = themeMeta.confetti ? themeMeta.confetti.concat(vivid) : vivid.concat(pbAnimPalette().colors);
+    var hasOrigin = !!(opts && isFinite(opts.ox) && isFinite(opts.oy));
+    var ox = hasOrigin ? W * Math.max(0.08, Math.min(0.92, Number(opts.ox))) : 0;
+    var oy = hasOrigin ? H * Math.max(0.15, Math.min(0.85, Number(opts.oy))) : 0;
     var parts = [];
-    var burstN = tier === 'ultra-lite' ? 16 : (tier === 'lite' ? 22 : 38);
+    var burstN = tier === 'ultra-lite' ? 22 : (tier === 'lite' ? 32 : 48);
+    var baseMin = Math.min(W, H);
     for (var i = 0; i < burstN; i++) {
-      var left = i % 2 === 0;
-      var ang = left ? (-0.25 - Math.random() * 0.9) : (Math.PI + 0.25 + Math.random() * 0.9);
-      var spd = (0.45 + Math.random() * 0.65) * Math.min(W, H);
+      var px, py, vx, vy;
+      if (hasOrigin) {
+        var fan = -Math.PI * 0.92 + Math.random() * Math.PI * 0.84; // upward & outward fountain from photo center
+        var fSpd = (0.42 + Math.random() * 0.72) * baseMin;
+        px = ox + (Math.random() - 0.5) * W * 0.12;
+        py = oy + (Math.random() - 0.5) * H * 0.14;
+        vx = Math.cos(fan) * fSpd * 1.15;
+        vy = Math.sin(fan) * fSpd - baseMin * 0.16;
+      } else {
+        var left = i % 2 === 0;
+        var ang = left ? (-0.28 - Math.random() * 0.72) : (Math.PI + 0.28 + Math.random() * 0.72);
+        var spd = (0.42 + Math.random() * 0.58) * baseMin;
+        px = left ? W * 0.08 : W * 0.92;
+        py = H * 0.40 + Math.random() * H * 0.16;
+        vx = Math.cos(ang) * spd;
+        vy = Math.sin(ang) * spd - baseMin * 0.12;
+      }
       parts.push({
-        x: left ? W * 0.08 : W * 0.92,
-        y: H * 0.22 + Math.random() * H * 0.16,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - Math.min(W, H) * 0.18,
-        w: 6 + Math.random() * 6,
-        h: 4 + Math.random() * 4,
+        x: px,
+        y: py,
+        vx: vx,
+        vy: vy,
+        w: 7 + Math.random() * 6,
+        h: 4.5 + Math.random() * 4,
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 9,
+        vrot: (Math.random() - 0.5) * 10,
         flip: Math.random() * Math.PI * 2,
         color: pal[i % pal.length]
       });
@@ -112305,27 +112465,27 @@ function pbBurstConfetti(container, win) {
       if (targetWin.closed || !cv.parentNode) { pbStopConfettiCanvas(cv); return; }
       now = now || performance.now();
       var el = (now - t0) / 1000;
-      if (el > 2.15) {
+      if (el > 2.2) {
         pbStopConfettiCanvas(cv);
         return;
       }
       var dt = Math.min(0.05, Math.max(0.008, (now - lastT) / 1000));
       lastT = now;
       ctx.clearRect(0, 0, W, H);
-      var fade = el > 1.55 ? Math.max(0, 1 - (el - 1.55) / 0.6) : 1;
+      var fade = el > 1.6 ? Math.max(0, 1 - (el - 1.6) / 0.6) : 1;
       for (var k = 0; k < parts.length; k++) {
         var p = parts[k];
-        p.vy += Math.min(W, H) * 1.15 * dt;
-        p.vx *= 0.985;
+        p.vy += baseMin * 1.05 * dt;
+        p.vx *= 0.986;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.rot += p.vrot * dt;
-        p.flip += 7 * dt;
+        p.flip += 7.5 * dt;
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.rotate(p.rot);
-        ctx.scale(Math.max(0.2, Math.abs(Math.cos(p.flip))), 1);
-        ctx.globalAlpha = fade * 0.92;
+        ctx.scale(Math.max(0.22, Math.abs(Math.cos(p.flip))), 1);
+        ctx.globalAlpha = fade * 0.95;
         ctx.fillStyle = p.color;
         ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
         ctx.restore();
@@ -112337,10 +112497,31 @@ function pbBurstConfetti(container, win) {
 }
 
 // ---- Result Photo Reveal (Receipt Thermal Printer Feed-Out + Normal Photobooth Transitions) ----
+var _pbPvRevealTimers = [];
+function pbClearPreviewReveal() {
+  while (_pbPvRevealTimers.length) {
+    try { clearTimeout(_pbPvRevealTimers.pop()); } catch (e) { }
+  }
+  try {
+    var frame = document.getElementById('afterPvFrame');
+    if (frame) {
+      frame.classList.remove('pb-reveal-playing', 'pb-anim-receipt-feed', 'pb-anim-studio-slide', 'pb-anim-polaroid', 'pb-anim-flash-confetti', 'pb-receipt-done');
+      var ov = frame.querySelector('#pbAfterRevealOv');
+      if (ov) {
+        var cv = ov.querySelector('.pb-confetti-cv');
+        if (cv) pbStopConfettiCanvas(cv);
+        if (ov.parentNode) ov.parentNode.removeChild(ov);
+      }
+    }
+  } catch (e) { }
+}
+window.pbClearPreviewReveal = pbClearPreviewReveal;
+
 function pbClearResultAnimations() {
   while (_pbRevealTimers.length) {
     try { clearTimeout(_pbRevealTimers.pop()); } catch (e) { }
   }
+  pbClearPreviewReveal();
   pbStopAllConfetti();
   try {
     var sf = document.getElementById('stageFrame');
@@ -112394,9 +112575,9 @@ function pbApplyRevealToTarget(frameEl, slotEl, sheenEl, style, win, withSound) 
   } else if (style === 'polaroid') {
     if (sheenEl) {
       sheenEl.classList.add('is-develop');
-      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-develop'); }, 1750));
+      _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-develop'); }, 2050));
     }
-    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 1850));
+    _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 2150));
   } else if (style === 'flash-confetti') {
     if (sheenEl) {
       sheenEl.classList.add('is-flash');
@@ -112424,31 +112605,135 @@ function pbPlayResultReveal(opts) {
   if (typeof guestCall === 'function') guestCall('reveal', style);
 }
 
-// Live preview test button inside Setup -> Result & QR screen
+// Live preview test button inside Setup -> Result & QR screen (animates ONLY the finished photo layout in place!)
 function pbPreviewResultReveal() {
   var frame = document.getElementById('afterPvFrame');
   if (!frame) return;
   var style = pbResolveResultAnim();
   if (style === 'none') {
+    pbClearPreviewReveal();
     if (typeof showToast === 'function') showToast('Result animation is set to Off — pick a style above to preview.', 2600);
     return;
   }
-  var slot = frame.querySelector('.pb-receipt-slot');
-  if (!slot) {
+  if (pbReducedMotion()) {
+    if (typeof showToast === 'function') showToast('Reduced motion is enabled on this device.', 2400);
+    return;
+  }
+  pbClearPreviewReveal();
+
+  var assets = null;
+  try {
+    if (typeof window.pbGetAfterRevealAssets === 'function') assets = window.pbGetAfterRevealAssets();
+  } catch (e) { assets = null; }
+
+  if (!assets || !assets.bgUrl || !assets.photoUrl || !assets.rect) {
+    // Fallback if assets unavailable
+    var fbSlot = frame.querySelector('.pb-receipt-slot');
+    if (!fbSlot) {
+      fbSlot = document.createElement('div');
+      fbSlot.className = 'pb-receipt-slot is-preview';
+      fbSlot.setAttribute('aria-hidden', 'true');
+      fbSlot.innerHTML = '<div class="pb-rs-lip"><i></i><span>THERMAL FEED</span></div>';
+      frame.appendChild(fbSlot);
+    }
+    var fbSheen = frame.querySelector('.pb-print-sheen');
+    if (!fbSheen) {
+      fbSheen = document.createElement('div');
+      fbSheen.className = 'pb-print-sheen';
+      fbSheen.setAttribute('aria-hidden', 'true');
+      frame.appendChild(fbSheen);
+    }
+    pbApplyRevealToTarget(frame, fbSlot, fbSheen, style, window, true);
+    return;
+  }
+
+  var r = assets.rect;
+  var ov = document.createElement('div');
+  ov.id = 'pbAfterRevealOv';
+  ov.className = 'pb-ar-ov';
+  ov.setAttribute('aria-hidden', 'true');
+
+  var bgImg = document.createElement('img');
+  bgImg.className = 'pb-ar-bg';
+  bgImg.alt = '';
+  bgImg.src = assets.bgUrl;
+  ov.appendChild(bgImg);
+
+  var stage = document.createElement('div');
+  stage.className = 'pb-ar-stage';
+  stage.style.left = r.xPct.toFixed(2) + '%';
+  stage.style.top = r.yPct.toFixed(2) + '%';
+  stage.style.width = r.wPct.toFixed(2) + '%';
+  stage.style.height = r.hPct.toFixed(2) + '%';
+
+  var wrap = document.createElement('div');
+  wrap.className = 'pb-ar-photo-wrap';
+  if (r.brPct > 0.1) wrap.style.borderRadius = (r.brPct * (frame.clientWidth || 400) / 100).toFixed(1) + 'px';
+
+  var phImg = document.createElement('img');
+  phImg.className = 'pb-ar-photo' + (r.fit === 'cover' ? ' is-cover' : '');
+  phImg.alt = '';
+  phImg.src = assets.photoUrl;
+  wrap.appendChild(phImg);
+
+  var sheen = document.createElement('div');
+  sheen.className = 'pb-print-sheen';
+  wrap.appendChild(sheen);
+
+  stage.appendChild(wrap);
+  ov.appendChild(stage);
+
+  var slot = null;
+  if (style === 'receipt-feed') {
     slot = document.createElement('div');
     slot.className = 'pb-receipt-slot is-preview';
     slot.setAttribute('aria-hidden', 'true');
     slot.innerHTML = '<div class="pb-rs-lip"><i></i><span>THERMAL FEED</span></div>';
-    frame.appendChild(slot);
+    var cxPct = r.xPct + r.wPct / 2;
+    var slotW = Math.min(90, Math.max(24, r.wPct + 10));
+    var halfW = slotW / 2;
+    var clampedCx = Math.max(halfW + 1, Math.min(99 - halfW, cxPct));
+    slot.style.left = clampedCx.toFixed(2) + '%';
+    slot.style.top = Math.max(0, r.yPct - 1.5).toFixed(2) + '%';
+    slot.style.width = slotW.toFixed(2) + '%';
+    ov.appendChild(slot);
   }
-  var sheen = frame.querySelector('.pb-print-sheen');
-  if (!sheen) {
-    sheen = document.createElement('div');
-    sheen.className = 'pb-print-sheen';
-    sheen.setAttribute('aria-hidden', 'true');
-    frame.appendChild(sheen);
+
+  frame.classList.add('pb-reveal-playing');
+  frame.appendChild(ov);
+
+  void stage.offsetWidth;
+  stage.classList.add('pb-anim-' + style);
+
+  var endMs = 1950;
+  if (style === 'receipt-feed') {
+    if (slot) slot.classList.add('on');
+    if (typeof fxReceiptFeed === 'function') {
+      try { fxReceiptFeed(); } catch (e) { }
+    }
+    _pbPvRevealTimers.push(setTimeout(function () {
+      if (slot) slot.classList.add('retract');
+      stage.classList.add('pb-receipt-done');
+    }, 2120));
+    endMs = 2620;
+  } else if (style === 'studio-slide') {
+    sheen.classList.add('on');
+    endMs = 1850;
+  } else if (style === 'polaroid') {
+    sheen.classList.add('is-develop');
+    endMs = 2150;
+  } else if (style === 'flash-confetti') {
+    sheen.classList.add('is-flash');
+    pbBurstConfetti(ov, window, { ox: (r.xPct + r.wPct / 2) / 100, oy: (r.yPct + r.hPct / 2) / 100 });
+    endMs = 2250;
   }
-  pbApplyRevealToTarget(frame, slot, sheen, style, window, true);
+
+  _pbPvRevealTimers.push(setTimeout(function () {
+    ov.classList.add('pb-ar-out');
+  }, endMs));
+  _pbPvRevealTimers.push(setTimeout(function () {
+    pbClearPreviewReveal();
+  }, endMs + 240));
 }
 
 // ---- Stylized "Printing · Thank You!" Beat ----
@@ -112697,6 +112982,8 @@ function initBoothAnimationsUI() {
       var b = e.target.closest('[data-res-anim]'); if (!b) return;
       setResultAnimStyleUI(b.dataset.resAnim);
       if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      if (b.dataset.resAnim === 'none') pbClearPreviewReveal();
+      else pbPreviewResultReveal();
     });
   }
   var pvBtn = document.getElementById('resultAnimPreviewBtn');

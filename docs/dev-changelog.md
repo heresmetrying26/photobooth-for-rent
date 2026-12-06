@@ -7,8 +7,9 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 ## Unreleased (2026-12-06) — Greyed paper sizes say why (hover and tap)
 
 - **Ask:** in Choose printer & paper, sizes that do not fit the layout were greyed with a generic "Too narrow for this layout — strips only" hover text, and on an iPad there is no hover and a disabled button takes no tap.
-- **Change (`protected/src/booth.src.html`):** new `sizeBlockedReason(key)` (flip book, frame sheet with no strip frames, or a narrow strip size on a non-strip layout). `refreshPrintUI` no longer sets `disabled` on those chips: class `is-off` + `aria-disabled`, the reason as `title` and `data-why`; the `printSizeRow` click handler shows it as a toast and keeps the current paper. CSS `.print-size-btn.is-off` looks like `:disabled`.
-- **Checked:** built page in the preview with Grid 4: 2x6 and Keychain greyed with the reason, tapping 2x6 showed it and kept 3R. Not tried on a real iPad.
+- **Change (`protected/src/booth.src.html`):** new `sizeBlockedReason(key)` (flip book, frame sheet with no strip frames, or a narrow strip size on a non-strip layout). `refreshPrintUI` no longer sets `disabled` on those chips: class `is-off` + `aria-disabled`, the reason as `title` and `data-why`; the `printSizeRow` click handler shows it in `#printSizeWhy`, a line under the paper buttons (a toast sat on top of the buttons), and keeps the current paper. The line is redrawn by `showPrintSizeWhy()` with each `refreshPrintUI` (key in `var printSizeWhyKey`, `var` so an early redraw cannot hit a TDZ) and clears once a fitting paper is picked or the size fits again. A greyed own size's × now removes it (the disabled button used to swallow that tap). CSS `.print-size-btn.is-off` looks like `:disabled`.
+- **Checked:** `assemble-booth --check`, `test-booth-startup`, `test-camera-quality`, `test-photo-printer-only-paper`, `test-canon-selphy-bleed`, `test-cut-line` pass. Preview: Grid 4 greys 2x6 and Keychain with the reason, strip and receipt layouts grey nothing; a real click on 2x6 shows the line and keeps 3R, picking 4R clears it. Not tried on a real iPad.
+- **Note:** the first version (toast) went into c6ded3b1; the inline line is on top of it.
 
 ## Unreleased (2026-12-06) — HiTi P525L: 4x6 two-strip design cut like DSLRBooth (committed, NOT checked on a real HiTi, unreleased)
 

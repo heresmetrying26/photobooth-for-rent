@@ -11,6 +11,9 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.154', date: '2026-12-05' },
+  { version: '1.1.153', date: '2026-12-05' },
+  { version: '1.1.152', date: '2026-12-05' },
   { version: '1.1.151', date: '2026-12-05' },
   { version: '1.1.150', date: '2026-12-05' },
   { version: '1.1.149', date: '2026-12-04' },
@@ -442,6 +445,55 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.154 & Website: Mitsubishi CP-D80DW and other cutting photo printers pick the right paper for 2x6 strips', for: ['website', 'app'], app: '1.1.154',
+    items: [
+      '🖨️ On the laptop app, the Mitsubishi CP-D80DW now gets the right paper automatically for a 4x6 photo and for two 2x6 strips cut from one sheet. The booth skips the paper choices that print a blank second strip, a white border, or two sheets at once.',
+      '✂️ If you set up a separate printer in Windows just for 2x6 cut prints (its name has 2x6, split or cut in it), the booth keeps that printer’s cut setting even with a custom 4x6 frame. When the booth has to switch away from a printer’s own cut setting, it tells you on screen and shows how to choose the cut yourself.',
+      '⚙️ The paper slot lists in Setup now include Driver default, which leaves the paper and cut settings to the printer’s own Windows or Mac settings. Opening Configure printer also makes the booth reload that printer’s paper list, so a change you make there is picked up right away.',
+      '🧪 The Test 2x6 Cut print on the Offline Print Station is now a correct two-strip test page, with the two strips lined up on the centre cut. The how-to guide at /how-to-print-mitsubishi has the full CP-D80DW steps, auto-cut setup and fixes.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.154, Android 1.2.68, iPad & iPhone 1.1.77 & Website: Two-strip prints on DNP and other photo printers that cut the sheet themselves now keep your frame’s side border on both sides', for: ['website', 'app', 'android', 'ipad'], app: '1.1.154', android: '1.2.68', ipad: '1.1.77',
+    items: [
+      '✂️ On printers that cut the 4x6 sheet into two strips by themselves (like the DNP DS-RX1), a strip with a coloured side border, such as a navy card around a white ticket, now keeps that border on both sides after the cut. Before, the cut took the border on the inside edge, so each strip showed colour on one side only.',
+      '🖨️ Nothing changes for strips with a white edge, or for printers that do not cut the sheet. If the inside border still looks thinner than the outside after cutting, tell us which printer you use and we will fine-tune it.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.153, Android 1.2.67, iPad & iPhone 1.1.76 & Website: Place your movable branded welcome card right over an idle video or poster', for: ['website', 'app', 'android', 'ipad'], app: '1.1.153', android: '1.2.67', ipad: '1.1.76',
+    items: [
+      '🎬 In Setup → Session → Welcome screen → Idle video / Poster, turn on Show branded card over video / poster to float your branded Welcome to card on a clear layer over your looping idle video, poster, or animated GIF.',
+      '🎯 Move and size the card anywhere over the video using Top, Center, and Bottom presets, direct drag and corner resize in the live preview, or the new fine X and Y position sliders (available in both Branded card and Idle video / Poster modes).',
+      '✨ Keeps your Welcome to spacing, card colours, Frosted Glass background, optional sample photo strip, logo slot, and Tap to start button across the main booth screen, 2nd-monitor Guest Screen, and Tablet Guest Screen with no duplicate buttons.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.153, Android 1.2.67, iPad & iPhone 1.1.76, Roving DSLR Bridge (Android 1.1.8 & iOS 1.0.5) & Website: Reliable Canon DSLR shooting without an SD card on Android & iPad, plus cleaner camera defaults', for: ['website', 'app', 'android', 'ipad'], app: '1.1.153', android: '1.2.67', ipad: '1.1.76',
+    items: [
+      '📸 Android tablets, iPads, and Roving DSLR Bridge now transfer photos straight from Canon EOS DSLRs (including older bodies like the EOS 1100D) even when no SD card is inserted, with smoother shutter triggering and more reliable photo downloads.',
+      '💾 Roving DSLR Bridge on Android and iPhone/iPad now starts with SD card backup turned off by default so shots transfer faster straight to your laptop.',
+      '💡 Setup → Camera now starts with Auto-adjust live view brightness turned off by default so your natural studio lighting stays true out of the box (you can still turn it on anytime for dark venues or mirror glass).'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.152, Android 1.2.66, iPad & iPhone 1.1.75 & Website: Two Layout tabs and a built-in frame editor, so you can make and change frames without leaving the booth', for: ['website', 'app', 'android', 'ipad'], app: '1.1.152', android: '1.2.66', ipad: '1.1.75',
+    items: [
+      '🗂️ Setup → Layout is no longer one long page. It now has two tabs: Ready design layouts and Customised frames. The booth opens on the tab of the layout you are using, and card and certificate booths look the same as before.',
+      '🎨 New Create in app button on the Customised frames tab, and an Edit design button on each frame. Add your own text, turn things around, copy and paste with Ctrl+C and Ctrl+V, undo with Ctrl+Z, and tap Find photo spots to find the white or see-through photo windows in your artwork automatically. No Canva needed for small changes.',
+      '🖼️ You can also add overlay photos (a logo, a sticker, a picture) on top of a frame. They are saved with the frame and shared with your other devices.',
+      '💡 Good to know: the text you add and the background colour of a frame are kept on the device where you made them. On another device, Edit design opens with the frame picture as the starting artwork. Frames with cuttable sections cannot be opened in the editor yet.'
+    ]
+  },
+  {
+    date: '2026-12-05', title: 'Desktop 1.1.152, Android 1.2.66, iPad & iPhone 1.1.75 & Website: The paper size no longer jumps back to Receipt 80 mm when your booth prints on a photo printer', for: ['website', 'app', 'android', 'ipad'], app: '1.1.152', android: '1.2.66', ipad: '1.1.75',
+    items: [
+      '🖨️ Fixed: on a booth with a photo printer such as the Epson L8050, a black and white layout, a frame marked for the thermal printer, or a guest choosing black and white could move the paper to Receipt 80 mm. The photo then printed as a narrow grey receipt on the sheet, and the paper went back to Receipt for every guest, even with a saved profile.',
+      '✅ Now the booth keeps your photo paper (4×6 or the size you chose) unless a thermal receipt printer is really connected. A booth that was already stuck on Receipt 80 mm with a photo printer goes back to 4×6 by itself, on the same printer.',
+      '🧾 Booths with a thermal receipt printer work as before. If your thermal printer has an unusual name and black and white layouts no longer move to the receipt paper by themselves, choose Receipt 80 mm once in Setup → Printer and it will stay.'
+    ]
+  },
   {
     date: '2026-12-05', title: 'Desktop 1.1.151, Android 1.2.65, iPad & iPhone 1.1.74 & Website: Photoman Desk beginner 2-step setup, Canva-style Template Maker, and Bulk Print Queue', for: ['website', 'app', 'android', 'ipad'], app: '1.1.151', android: '1.2.65', ipad: '1.1.74',
     items: [

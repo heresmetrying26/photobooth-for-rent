@@ -127,4 +127,8 @@ jobs:
           cp android/dist/photobooth4u-kiosk-android.apk public/downloads/photobooth4u-kiosk-android.apk
           git add public/downloads/photobooth4u-kiosk-android.apk
           git commit -m "Deploy Android ${{ github.ref_name }} APK to Netlify CDN for in-app updates" || echo "No changes to commit"
-          git push origin main
+          for i in 1 2 3 4 5; do
+            git push origin main && break
+            git pull --rebase origin main
+            sleep 2
+          done

@@ -131,4 +131,8 @@ jobs:
           cp android/dist/roving-dslr-bridge-android.apk public/downloads/roving-dslr-bridge-android.apk
           git add public/downloads/roving-dslr-bridge-android.apk
           git commit -m "Deploy Roving DSLR Bridge ${{ github.ref_name }} APK to Netlify CDN" || echo "No changes to commit"
-          git push origin main
+          for i in 1 2 3 4 5; do
+            git push origin main && break
+            git pull --rebase origin main
+            sleep 2
+          done

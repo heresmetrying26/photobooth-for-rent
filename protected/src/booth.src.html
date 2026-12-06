@@ -92635,6 +92635,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!slot || !slot.name) return false;
         return !!(slot.customNamed || !/^Design \d+$/.test(slot.name));
       }
+      // Heading for the layout screen a guest sees after a design. A name the renter typed shows as it is. A name the design only
+      // took from the ready template it started from ("Burgundy Line Florals") must not head a screen that lists nothing but
+      // the renter's own frames, so that screen gets the frames label ("Customised frames", or their own label) instead.
+      function pickTitleForDesign(slot, keys) {
+        if (!isCustomNamedDesign(slot)) return '';
+        if (!slot.customNamed && Array.isArray(keys) && keys.length && keys.every(function (k) { return isCustomFrameKey(k); })) return '';
+        return slot.name;
+      }
       function framesStandAlongsideDesigns() {
         if (!includeFramesInDesignPick || !(typeof myFrames !== 'undefined' && myFrames && myFrames.length)) return false;
         // Only with 2+ designs do uploaded frames stand as their own top-level choices next to the designs.
@@ -94184,7 +94192,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                         await applyDesignSlot(chosenTierTop.slot, chosenTierTop.idx, true, { fastGuest: true });
                         keys = guestChoiceKeys(chosenTier, false);
                         if (keys.length > 1) {
-                          var layPick = await pickLayout(keys, { canBack: true, tier: chosenTier, title: isCustomNamedDesign(chosenTierTop.slot) ? chosenTierTop.name : '' });
+                          var layPick = await pickLayout(keys, { canBack: true, tier: chosenTier, title: pickTitleForDesign(chosenTierTop.slot, keys) });
                           if (layPick === '__back__') continue;
                           if (!layPick) { resetForNextGuest(); return; }
                           key = layPick;
@@ -94213,7 +94221,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                         await applyDesignSlot(tierTopOpts[0].slot, tierTopOpts[0].idx, true, { fastGuest: true });
                         keys = guestChoiceKeys(chosenTier, false);
                         if (keys.length > 1) {
-                          var layPick1 = await pickLayout(keys, { canBack: true, tier: chosenTier, title: isCustomNamedDesign(tierTopOpts[0].slot) ? tierTopOpts[0].name : '' });
+                          var layPick1 = await pickLayout(keys, { canBack: true, tier: chosenTier, title: pickTitleForDesign(tierTopOpts[0].slot, keys) });
                           if (layPick1 === '__back__') { backToTier = true; break; }
                           if (!layPick1) { resetForNextGuest(); return; }
                           key = layPick1;
@@ -94267,7 +94275,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                     await applyDesignSlot(chosenOpt.slot, chosenOpt.idx, true, { fastGuest: true });
                     keys = guestChoiceKeys();
                     if (keys.length > 1) {
-                      var pickedLay = await pickLayout(keys, { canBack: true, title: isCustomNamedDesign(chosenOpt.slot) ? chosenOpt.name : '' });
+                      var pickedLay = await pickLayout(keys, { canBack: true, title: pickTitleForDesign(chosenOpt.slot, keys) });
                       if (pickedLay === '__back__') continue;
                       if (!pickedLay) { resetForNextGuest(); return; }
                       key = pickedLay;
@@ -94281,7 +94289,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
             if (!key) {
               keys = guestChoiceKeys();
-              var activeSlotTitle = (guestDesigns[activeDesignIdx] && isCustomNamedDesign(guestDesigns[activeDesignIdx])) ? guestDesigns[activeDesignIdx].name : '';
+              var activeSlotTitle = guestDesigns[activeDesignIdx] ? pickTitleForDesign(guestDesigns[activeDesignIdx], keys) : '';
               key = keys.length > 1 ? await pickLayout(keys, activeSlotTitle ? { title: activeSlotTitle } : undefined) : (keys[0] || setupLayout);
             }
             if (!key) {

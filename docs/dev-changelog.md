@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-06) — Layout screen no longer headed by a leftover template name
+
+- **Report:** client picked the ready template "Burgundy Line Florals" first, then added only their own frames. Guests saw "Burgundy Line Florals" as the heading of the Layout screen above two custom frames. Cause: applying a ready template names the active design slot after it (`customNamed` stays false), and `isCustomNamedDesign()` treats any name that is not `Design N` as a title, so `pickLayout(..., { title })` passed the template name through.
+- **Fix (`protected/src/booth.src.html`):** new `pickTitleForDesign(slot, keys)` next to `isCustomNamedDesign`. A name the renter typed (Setup > Design > Rename, `customNamed` true) always shows. A name that only came from a template is dropped when every key on the screen is a custom frame (`frame:` / `sheet:` / `framesheet`), so `pickTitleText()` falls back to the frames label (`effectiveCustomFramesLabel()`: "Customised frames", or the renter's own via Rename category). Used by the four `pickLayout()` calls that took a design name (`activeSlotTitle`, tier path x2, multi-design path). Ready layouts and mixed screens are unchanged. The "frame category" title (`kind: 'framecat'`) was never affected.
+- **Workaround for clients on an older build:** Setup > Design > Ready designs > tap the design pill > Rename.
+- **Tests:** `scripts/test-layout-title-custom-frames.mjs` (19 checks, `npm run test:layout-title`): the reported case, typed name wins, ready/mixed screens keep the name, default `Design 1`, sheet and framesheet keys, own category label, blank label, odd input, built-page wiring. Mutation-checked (helper condition removed: the reported case fails). Also run: `assemble-booth.mjs --check`, `test-booth-startup.mjs`, `test-camera-quality.mjs` (75/75).
+- **Not released / not seen on a real booth:** runs in the built page only; no tablet or laptop guest flow was driven.
+
+---
+
 ## 2026-12-06 — Release Desktop 1.1.155, Android 1.2.69, iPad & iPhone 1.1.78, Roving DSLR Bridge 1.1.9 / 1.0.6, Print Helper 1.1.36 & Website
 
 - **Merged commits (`668de42c`, `e52a616f`, `fdce8bbb`, merge `e2957279`):**

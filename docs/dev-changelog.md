@@ -77,6 +77,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Not released / not seen on a real booth:** runs in the built page only; no tablet or laptop guest flow was driven.
 
 ---
+## 2026-12-06 — Frame list shape line reworded: "2×6 ✓ · also fits 2.5×7.5 cm keychain" (unreleased, branch `reword-strip-shape-label`, wording only)
+
+- **Why:** the DNP DS-RX1 client with a navy custom 2×6 frame read the old line under his frame, "strip · fits 2.5×7.5 cm keychain ✓", as the app detecting a keychain and stretching his template (his words: it "detects as keychain", the app "makes up the missing size" so the template "stretches"; his workaround was to shrink the template). The line is cosmetic: a 2×6 strip and a 2.5×7.5 cm keychain are both 1:3, nothing in the print path reads it (only the optional "Keychain strips at real size" switch does keychain printing) and `drawFitted` never distorts. The border loss he saw is the printer's 2-inch cut (see the 2026-12-05 DNP entry).
+- **Change:** `frameShapeLabel()` in `protected/src/booth.src.html` (card line in Setup > Layout, frame editor sub-text, frame search). Same 2% / 8% thresholds and colours; text only: green `2×6 ✓ · also fits 2.5×7.5 cm keychain`, orange `near 1:3 · keychain trims edges a little`, red `not 1:3 (2×6 and keychain need 1:3)`. The 2×6 comes first because the card line (`.lpaper`, nowrap, ellipsis) is cut short on narrow cards. "keychain" stays in every variant so searching for it still finds strips. README, keychain guide page sample (`docs/keychain-guide/keychain-photobooth-guide.html`), the layout-grid mockup (`scripts/generate-vector-mockups.mjs` and its two SVGs) and the guide PDF (3 copies, rebuilt with `node docs/keychain-guide/build-keychain-guide.mjs`, still 4 pages) say the same.
+- **Not covered:** the 1.1.154 border fix (`drawTwoUpStripsAroundCut`) only runs for a strip within 2% of 1:3, i.e. the green line. A frame with the orange or red line prints as before. Ask a client who still sees thin inner borders for a screenshot of that line.
+- **Checks:** `assemble-booth --check`, `test:keychain`, `test-booth-startup`, `test-camera-quality` (75 pass), `test-updates-notes` all pass. Not run in a real booth window (the booth page is behind the licence lock).
+- **Client note for the release (add to `NOTES` with real versions, plain English, tags website + app + android + ipad):** "The shape line under each frame in Setup → Layout now says 2×6 first (and that it also fits a 2.5×7.5 cm keychain). It only describes your frame's shape and never changes how it prints."
 
 ## 2026-12-06 — Release Desktop 1.1.155, Android 1.2.69, iPad & iPhone 1.1.78, Roving DSLR Bridge 1.1.9 / 1.0.6, Print Helper 1.1.36 & Website
 

@@ -31673,6 +31673,10 @@
               this gallery once it's back online.</p>
           </div>
           <p class="panel-hint" id="driveFolderHelp"></p>
+          <div id="evPickRow" style="display:none; gap:8px; flex-wrap:wrap; margin-top:10px;">
+            <button type="button" class="action-btn" id="evPickBtn" style="width:auto; margin:0;">📅 My events</button>
+            <button type="button" class="action-btn" id="evNewBtn" style="width:auto; margin:0;">＋ New event</button>
+          </div>
           <div class="sub-group web-only" id="backupBox">
             <p class="sub-label">Backup on this computer</p>
             <p class="panel-hint" id="backupStatus" style="margin:0;"></p>
@@ -34051,6 +34055,7 @@
                 <button type="button" data-setup-tool="spinArmFab" hidden><span>360 Arm Cam</span><span class="menu-badge" hidden></span></button>
               </div>
               <div class="menu-sep" id="setupMenuMainSep"></div>
+              <button type="button" id="menuEvents" hidden>My events…</button>
               <button type="button" id="menuProfiles">Saved profiles…</button>
               <button type="button" id="menuWhatsNew">What’s new</button>
               <button type="button" id="menuFullscreen">Full screen (hide tabs)</button>
@@ -35276,6 +35281,18 @@
         same code.</p>
       <label class="prof-ask"><input type="checkbox" id="profAsk" checked> Ask me to save when I press Start</label>
       <div class="cs-btns"><button type="button" id="profClose">Close</button></div>
+    </div>
+  </div>
+  <div class="copies-sheet" id="eventsSheet" hidden>
+    <div class="cs-card prof-card" role="dialog" aria-modal="true" aria-labelledby="evTitle">
+      <p class="cs-title" id="evTitle">My events</p>
+      <p class="cs-left">Each event keeps its own setup and its own photo folder. Set up your next events ahead of time,
+        then open the one you need on the day.</p>
+      <button type="button" class="prof-new" id="evNew">＋ New event</button>
+      <div class="prof-list" id="evList"></div>
+      <p class="prof-note">Printer, payment and screen settings stay with this device. Two booths at one event? Open
+        the same event on both. Different setups (e.g. a photo booth and a receipt booth)? Give each its own event.</p>
+      <div class="cs-btns"><button type="button" id="evClose">Close</button></div>
     </div>
   </div>
   <div class="copies-sheet pb-choice" id="pbChoice" hidden>
@@ -103591,11 +103608,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var pb = window.__PB;
         return (pb && pb.folderPrefix) ? cleanEventName(driveFolderKeyInput.value) : '';
       }
-      function localSetupKey() {
+      // Per-event setups: each event name (Setup > Share) keeps its own setup. Lifetime codes always did; the laptop and
+      // tablet apps do on any code. An iPad page served by the laptop follows the laptop's setup instead.
+      // (setupScopeEvent stays Lifetime-only: vouchers and other per-event caches still key on it.)
+      function perEventSetup() {
+        var pb = window.__PB;
+        if (pb && pb.folderPrefix) return true;
+        return !!(((DESKTOP && !DESKTOP_ONLINE) || TABLET_LOCAL) && !LANREMOTE);
+      }
+      function setupEventScope() { return perEventSetup() ? cleanEventName(driveFolderKeyInput.value) : ''; }
+      function localSetupBase() {
         var pb = window.__PB || {};
-        var base = pb.folderPrefix || pb.folderKey || 'local';
-        var ev = setupScopeEvent();
-        return 'pb_setup:' + base + (ev ? '|' + ev.toLowerCase() : '');
+        return 'pb_setup:' + (pb.folderPrefix || pb.folderKey || 'local');
+      }
+      function localSetupKey() {
+        var ev = setupEventScope();
+        return localSetupBase() + (ev ? '|' + ev.toLowerCase() : '');
       }
       function canSyncServer() { var pb = window.__PB; return !!(pb && pb.type === 'rental'); }
       function getAppAuth() {
@@ -103614,7 +103642,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { token = localStorage.getItem('pb_token'); deviceId = localStorage.getItem('pb_device'); } catch (e) { }
         var auth = getAppAuth();
         return JSON.stringify(Object.assign(
-          { token: token, deviceId: deviceId, event: setupScopeEvent() },
+          { token: token, deviceId: deviceId, event: setupEventScope() },
+          (perEventSetup() && !(window.__PB && window.__PB.folderPrefix)) ? { perEvent: true } : {},
           auth ? { licence: auth.licence, mid: auth.mid } : {},
           extra
         ));
@@ -103648,6 +103677,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var saveTs = (ifNewer && existingLocalTs > 0) ? existingLocalTs : Date.now();
         if (!ifNewer) {
           saveLocalCopy(key, settings, saveTs, bgImageDataUrl, sendImage);
+          try { var evNm = setupEventScope(); if (evNm && typeof evIndexTouch === 'function') evIndexTouch(evNm); } catch (e) { }   // My events list
           try { if (typeof deskNotifySetupChanged === 'function') deskNotifySetupChanged(); } catch (e) { }
         }
         lastSavedJson = json;
@@ -103727,6 +103757,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         setupLoadedKey = key;
         var local = null, localImg = null, sfOffer = null, slOffer = null, snOffer = null, sfFresh = false;
         try { local = JSON.parse(localStorage.getItem(key) || 'null'); localImg = localStorage.getItem(key + '#img'); } catch (e) { }
+        // A laptop / tablet app event with nothing saved on this device yet starts from the setup the app used before
+        // it kept one per event (its single setup), so an update never opens on an empty booth.
+        if (!(local && local.settings) && !carryOver && key !== localSetupBase() && !(window.__PB && window.__PB.folderPrefix)) {
+          var baseLocal = null, baseImg = null;
+          try { baseLocal = JSON.parse(localStorage.getItem(localSetupBase()) || 'null'); baseImg = localStorage.getItem(localSetupBase() + '#img'); } catch (e) { }
+          if (baseLocal && baseLocal.settings) { applySetup(baseLocal.settings, baseImg); carryOver = true; }
+        }
         if (local && local.settings) {
           applySetup(local.settings, localImg);
           lastSavedJson = JSON.stringify(local.settings);
@@ -103747,6 +103784,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             slOffer = j.startLogo || null;
             snOffer = j.startName || null;
             var scOffer = j.startCardOnly;
+            // carried: the server had nothing for this app event and sent the code's single setup. A new event keeps the
+            // design on screen (carryOver); a first open uses the carried one and saves it under the event.
+            var carriedIn = false;
+            if (j.carried) { if (carryOver) j.settings = null; else carriedIn = !!j.settings; }
             sfFresh = !j.settings && !local;
             var localAdminTs = Number(localStorage.getItem(key + '#adminPresetTs') || 0);
             var serverAdminTs = Number(j.adminPresetUpdatedAt || 0);
@@ -103810,6 +103851,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               setupUpdatedAt = j.updatedAt || 0;
               saveLocalCopy(key, j.settings, j.updatedAt, j.image || null, true);
               setSaveNote('Saved setup loaded ✓', 'ok');
+              if (carriedIn) { imageDirty = !!j.image; lastSavedJson = null; setupReady = true; saveSetupNow(); }
             } else if (!j.settings && !local && !carryOver && window.__PB && window.__PB.defaultTheme) {
               var dt = THEMES.find(function (t) { return t.id === window.__PB.defaultTheme; });
               if (dt) { applyTheme(dt); setupReady = true; lastSavedJson = null; saveSetupNow(); }
@@ -104010,7 +104052,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       });
       var scopeTimer = null;
       driveFolderKeyInput.addEventListener('input', function () {
-        if (!(window.__PB && window.__PB.folderPrefix)) return;
+        if (!perEventSetup()) return;
         clearTimeout(scopeTimer);
         scopeTimer = setTimeout(function () {
           if (localSetupKey() !== setupLoadedKey && cleanEventName(driveFolderKeyInput.value)) { saveSetupNow(); loadSetup(true); }
@@ -107923,6 +107965,172 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function closeProfiles() { profilesSheet.hidden = true; document.removeEventListener('keydown', profilesOnKey, true); }
       document.getElementById('profilesBtn').addEventListener('click', openProfiles);
       document.getElementById('menuProfiles').addEventListener('click', openProfiles);
+
+      // ---- My events: pick which event this booth is running; each keeps its own setup and photo folder ----
+      // The setup itself is keyed by the event name (localSetupKey / setupEventScope); this is only the list and the switch.
+      // List: { events: { '<lower name>': { name, at } }, del: { '<lower name>': at } }, on this device and (synced codes) on the server.
+      function evIndexKey() { return 'pb_events:' + localSetupBase(); }
+      function evIndexRead() {
+        var o = null; try { o = JSON.parse(localStorage.getItem(evIndexKey()) || 'null'); } catch (e) { }
+        o = o && typeof o === 'object' ? o : {};
+        return { events: o.events && typeof o.events === 'object' ? o.events : {}, del: o.del && typeof o.del === 'object' ? o.del : {} };
+      }
+      function evIndexMerge(a, b) {
+        var ev = {}, del = {};
+        [a, b].forEach(function (s) {
+          Object.keys(s.del || {}).forEach(function (k) { del[k] = Math.max(del[k] || 0, +s.del[k] || 0); });
+          Object.keys(s.events || {}).forEach(function (k) {
+            var e = s.events[k]; if (!e || !e.name) return;
+            if (!ev[k] || (+e.at || 0) > (+ev[k].at || 0)) ev[k] = { name: String(e.name), at: +e.at || 0 };
+          });
+        });
+        Object.keys(ev).forEach(function (k) { if (del[k] >= ev[k].at) delete ev[k]; else delete del[k]; });
+        return { events: ev, del: del };
+      }
+      function evIndexWrite(ix) { try { localStorage.setItem(evIndexKey(), JSON.stringify(ix)); } catch (e) { } }
+      // Events saved on this device before the list existed: their setups are already here under pb_setup:<base>|<name>.
+      function evIndexFromSetups(ix) {
+        var pre = localSetupBase() + '|';
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var k = localStorage.key(i);
+            if (!k || k.indexOf(pre) !== 0 || k.indexOf('#') >= 0) continue;
+            var low = k.slice(pre.length); if (!low || ix.events[low] || ix.del[low]) continue;
+            var rec = null; try { rec = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { }
+            ix.events[low] = { name: low, at: (rec && +rec.updatedAt) || 1 };
+          }
+        } catch (e) { }
+        return ix;
+      }
+      // Called whenever the setup is saved under an event name.
+      function evIndexTouch(name) {
+        name = cleanEventName(name || ''); if (!name) return;
+        var ix = evIndexRead(), k = name.toLowerCase();
+        ix.events[k] = { name: name, at: Date.now() }; delete ix.del[k];
+        evIndexWrite(ix);
+      }
+      var evSheet = document.getElementById('eventsSheet'), evRow = document.getElementById('evPickRow'), evMenu = document.getElementById('menuEvents');
+      function evRefreshVisible() {
+        var on = perEventSetup();
+        if (evRow) { evRow.style.display = on ? 'flex' : 'none'; evRow.classList.toggle('always-show', on); }
+        if (evMenu) evMenu.hidden = !on;
+      }
+      async function evLoadList() {
+        var ix = evIndexFromSetups(evIndexRead());
+        if (canSyncServer()) {
+          try {
+            var r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody({ action: 'events-list', index: ix }) });
+            var j = await r.json().catch(function () { return {}; });
+            if (r.ok && j && j.events) ix = evIndexMerge(ix, { events: j.events, del: j.del || {} });
+          } catch (e) { /* offline: this device's list */ }
+        }
+        evIndexWrite(ix);
+        return ix;
+      }
+      function evRender(ix) {
+        var list = document.getElementById('evList'); if (!list) return;
+        list.textContent = '';
+        var cur = setupEventScope().toLowerCase();
+        var keys = Object.keys(ix.events).sort(function (a, b) {
+          if (a === cur) return -1; if (b === cur) return 1;
+          return (ix.events[b].at || 0) - (ix.events[a].at || 0);
+        });
+        if (!keys.length) {
+          var em = document.createElement('p'); em.className = 'prof-empty';
+          em.textContent = 'No events yet. Tap “New event”, give it a name, then set it up.';
+          list.appendChild(em); return;
+        }
+        keys.forEach(function (k) {
+          var e = ix.events[k];
+          var row = document.createElement('div'); row.className = 'prof-row' + (k === cur ? ' on' : '');
+          var main = document.createElement('div'); main.className = 'prof-main';
+          var nm = document.createElement('b'); nm.textContent = e.name;
+          var sm = document.createElement('small'); sm.textContent = k === cur ? 'Open now' : (e.at > 1 ? profileWhen(e.at) : '');
+          var acts = document.createElement('div'); acts.className = 'prof-acts';
+          if (k !== cur) {
+            var go = document.createElement('button'); go.type = 'button'; go.className = 'go'; go.textContent = 'Open';
+            go.addEventListener('click', function () { closeEvents(); evOpen(e.name, null); });
+            acts.appendChild(go);
+          }
+          var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'danger'; rm.textContent = 'Remove';
+          rm.addEventListener('click', async function () {
+            var c = await pbChoose({ title: 'Remove “' + e.name + '” from the list?', body: 'Its photos and its setup are kept. Type the same event name again to bring it back.', buttons: [{ label: 'Remove', value: 'yes', kind: 'danger' }, { label: 'Cancel', value: null }] });
+            if (c !== 'yes') return;
+            var ix2 = evIndexRead(); delete ix2.events[k]; ix2.del[k] = Date.now(); evIndexWrite(ix2);
+            evRender(await evLoadList());
+          });
+          acts.appendChild(rm);
+          main.appendChild(nm); main.appendChild(sm); main.appendChild(acts);
+          row.appendChild(main); list.appendChild(row);
+        });
+      }
+      function evOnKey(e) {
+        if (e.key !== 'Escape') return;
+        var ask = document.getElementById('askSheet'), ch = document.getElementById('pbChoice');
+        if ((ask && !ask.hidden) || (ch && !ch.hidden)) return;
+        e.preventDefault(); closeEvents();
+      }
+      async function openEvents() {
+        if (!evSheet) return;
+        evSheet.hidden = false;
+        document.addEventListener('keydown', evOnKey, true);
+        evRender(evIndexFromSetups(evIndexRead()));
+        evRender(await evLoadList());
+      }
+      function closeEvents() { if (evSheet) evSheet.hidden = true; document.removeEventListener('keydown', evOnKey, true); }
+      // Switches the booth to an event. startFrom (new events only): 'current' | 'blank' | a profile id.
+      async function evOpen(name, startFrom) {
+        name = cleanEventName(name || ''); if (!name) return;
+        if (setupSaveTimer) { try { await saveSetupNow(); } catch (e) { } }   // unsaved changes stay with the event they were made in
+        driveFolderKeyInput.value = name;
+        // The folder box's own listeners pick the photo folder and remember the name; the setup switch is done here, right away.
+        driveFolderKeyInput.dispatchEvent(new Event('input', { bubbles: true }));
+        await loadSetup(true);
+        if (startFrom === 'blank') {
+          clearCustomPhoto();
+          applySetup(DEFAULT_SETUP, null);
+          imageDirty = true; lastSavedJson = null; await saveSetupNow();
+        } else if (startFrom && startFrom !== 'current') {
+          var p = profileById(startFrom);
+          if (p) await profileApply(p, 'design');
+        }
+        evIndexTouch(name);
+        showToast('Event “' + name + '” is open ✓', 3000);
+      }
+      async function evNewFlow() {
+        var name = cleanEventName((await askText({ title: 'New event', placeholder: 'e.g. Santos Wedding – Dec 12', hint: 'It gets its own setup and its own photo folder.', ok: 'Next', max: 60 })) || '');
+        if (!name) return;
+        var ix = evIndexRead(), k = name.toLowerCase();
+        if (ix.events[k] || k === setupEventScope().toLowerCase()) {
+          var c0 = await pbChoose({ title: '“' + name + '” already exists', body: 'Open it with its own saved setup?', buttons: [{ label: 'Open it', value: 'yes', kind: 'go' }, { label: 'Cancel', value: null }] });
+          if (c0 === 'yes') await evOpen(name, null);
+          return;
+        }
+        try { await loadProfiles(); } catch (e) { }
+        var btns = [{ label: 'Copy this setup', value: 'current', kind: 'go' }];
+        if (setupProfiles.length) btns.push({ label: 'Use a saved profile', value: 'profile' });
+        btns.push({ label: 'Start blank', value: 'blank' }, { label: 'Cancel', value: null });
+        var c = await pbChoose({ title: 'Start “' + name + '” from…', body: 'You can change everything after.', buttons: btns });
+        if (!c) return;
+        if (c === 'profile') {
+          var pb2 = setupProfiles.slice(0, 10).map(function (p) { return { label: p.name, value: p.id }; });
+          pb2.push({ label: 'Cancel', value: null });
+          c = await pbChoose({ title: 'Which profile?', body: 'Its design is used. This device keeps its own printer and payment settings.', buttons: pb2 });
+          if (!c) return;
+        }
+        await evOpen(name, c);
+      }
+      if (evSheet) {
+        document.getElementById('evPickBtn').addEventListener('click', openEvents);
+        document.getElementById('evNewBtn').addEventListener('click', evNewFlow);
+        evMenu.addEventListener('click', openEvents);
+        document.getElementById('evNew').addEventListener('click', function () { closeEvents(); evNewFlow(); });
+        document.getElementById('evClose').addEventListener('click', closeEvents);
+        evSheet.addEventListener('click', function (e) { if (e.target === evSheet) closeEvents(); });
+        // Unsaved changes are saved to the open event before its name is edited by hand.
+        driveFolderKeyInput.addEventListener('focus', function () { if (setupSaveTimer) saveSetupNow(); });
+        evRefreshVisible();
+      }
       document.getElementById('profSaveNew').addEventListener('click', profileSaveNew);
       document.getElementById('profClose').addEventListener('click', closeProfiles);
       document.getElementById('profUndo').addEventListener('click', profileUndoLoad);

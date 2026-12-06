@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.156', date: '2026-12-07' },
   { version: '1.1.155', date: '2026-12-06' },
   { version: '1.1.154', date: '2026-12-05' },
   { version: '1.1.153', date: '2026-12-05' },
@@ -267,7 +268,7 @@ export const APP = APP_RELEASES[0];
 export const WINDOWS_ONLY_APP_RELEASES = [
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
 ];
-export const HELPER = { version: '1.1.36', date: '2026-12-06' };
+export const HELPER = { version: '1.1.37', date: '2026-12-07' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
@@ -446,6 +447,18 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.156, Android 1.2.70, iPad & iPhone 1.1.79, Print Helper 1.1.37 & Website: My events, HiTi two-strip cutting, Canon prints keep up, smoother laptops', for: ['website', 'app', 'android', 'ipad', 'helper'], app: '1.1.156', android: '1.2.70', ipad: '1.1.79', helper: '1.1.37',
+    items: [
+      '📅 My events: each event now keeps its own setup and its own photo folder. In Setup, Share, tap My events (also in the More menu) to see your events and open one, or tap New event to set up next week\'s events ahead of time. A new event can copy the current setup, use a saved profile, or start blank. This now works in the laptop, Android and iPad apps on every code, not only Lifetime codes.',
+      '🧾 Two booths, two setups: a photo booth and a receipt booth on the same account no longer have to share one design. Give each booth its own event and each keeps its own look. Two booths at the same event? Open the same event on both. Printer, payment and screen settings always stay with each device.',
+      '✂️ HiTi printers: a 4x6 layout with two strips now prints whole and is cut into two strips, like in DSLRBooth. Set the HiTi paper to 6x4-Split. The HiTi multi-print paper sizes are no longer picked by mistake for strips or 4R.',
+      '🖨️ Canon PIXMA and G series printers now print at Standard quality unless you pick Best in Setup, Print, so the printer keeps up at busy events. The printer button now shows how many prints are still waiting, and the printer\'s own message such as out of paper. With two printers set to Share the work, each print goes to the printer with the shortest queue.',
+      '💻 Smoother laptops: the app uses the laptop\'s graphics again and only switches to Safe graphics by itself if the laptop ever freezes or crashes. A new Laptop check in Setup, licence and diagnostics tells you if the laptop is low on memory or disk space, or has a processor that runs the app slowly.',
+      '📷 Canon SELPHY on iPad AirPrint: prints no longer lose the edges at the side or top when you use Pick Silent AirPrint printer. The Edge test now also prints through AirPrint.',
+      '✨ Smaller fixes: a greyed-out paper size now says why when you tap it, the Layout screen is no longer headed by a leftover design name, the frame list says 2x6 first (also fits the 2.5 x 7.5 cm keychain), and each made print in the Photographer desk no longer has its own Print button.'
+    ]
+  },
   {
     date: '2026-12-06', title: 'Screen Designer: Resizable live camera window on branded cards, custom Scan & Print icon buttons, Result screen branding & reusable design files', for: ['website', 'app', 'android', 'ipad'],
     items: [

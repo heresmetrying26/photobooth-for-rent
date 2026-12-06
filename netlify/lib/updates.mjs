@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.155', date: '2026-12-06' },
   { version: '1.1.154', date: '2026-12-05' },
   { version: '1.1.153', date: '2026-12-05' },
   { version: '1.1.152', date: '2026-12-05' },
@@ -266,13 +267,13 @@ export const APP = APP_RELEASES[0];
 export const WINDOWS_ONLY_APP_RELEASES = [
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
 ];
-export const HELPER = { version: '1.1.35', date: '2026-12-05' };
+export const HELPER = { version: '1.1.36', date: '2026-12-06' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
 // after about 60 s, so on a slower connection the 18 MB file never finished ("unexpected end of stream").
 // GitHub has no such limit. (The copy in public/downloads is still kept for the /downloads page.)
-export const ANDROID = { version: ANDROID_VERSION, date: '2026-12-05', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
+export const ANDROID = { version: ANDROID_VERSION, date: '2026-12-06', url: 'https://github.com/' + REPO + '/releases/download/android-v' + ANDROID_VERSION + '/photobooth4u-kiosk-android.apk' };
 
 // The newest Rush ID Station tablet app (tag rushid-v<version> on GitHub, asset rush-id-station-android.apk). The Rush app asks
 // /api/updates and offers to download it when its own version is older. Found on GitHub when asked (cached 10 minutes), so a new
@@ -445,6 +446,17 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-06', title: 'Desktop 1.1.155, Android 1.2.69, iPad & iPhone 1.1.78, Roving DSLR Bridge 1.1.9 / 1.0.6, Print Helper 1.1.36 & Website: Themed Are You Ready animations, own GCash QR payments, strip cut-line choices & smoother performance', for: ['website', 'app', 'android', 'ipad', 'helper'], app: '1.1.155', android: '1.2.69', ipad: '1.1.78', helper: '1.1.36',
+    items: [
+      '✨ Eye-catching themed Welcome & Are You Ready animations: pick from 14 welcome animations and 10 event themes (including Christmas, New Year, Wedding, Valentine, Halloween, Graduation, Neon Party, and Gold Luxe) with readable splash holds, a live LOVE & POSE launch beat, and a tap-through Preview simulator in Setup so you can test every theme before your event.',
+      '🧾 Receipt printer paper-feed animation & studio photo reveals: Receipt Photobooth prints now slide out of a thermal printer slot with sound, and regular photo prints feature smooth studio slide, Polaroid develop, or flash-confetti reveals synced to the 2nd-monitor Guest Screen.',
+      '⚡ Faster, lag-free performance on laptops, Android tablets & 2–3 GB iPads: animations automatically step down smoothly on lower-memory iPads and tablets, pause while building GIFs or previews, release offscreen image memory right away, and keep touch taps crisp without lag or crashes.',
+      '💳 Accept payments with your own GCash QR (no PayMongo required): upload and crop your own GCash, Maya, or bank QR picture in Setup → Guest payment, set a separate 4-digit cashier PIN, and let an attendant confirm payments on the spot. In Online Mode, you can also paste your PayMongo secret key right inside Setup.',
+      '✂️ Cut line between 2x6 strips (Off / Faint / Clear): choose how clear the cutting guide line looks per printer in Setup → Print. Canon SELPHY printers now print the cutting guide line too, while printers that cut the sheet themselves skip it automatically.',
+      '📧 Gallery link email, narrow Guest Screen & Roving Bridge updates: Online Mode can now email the client their event gallery link alongside Drive sharing, narrow or portrait 2nd-monitor Guest Screens lay out the result and QR cleanly, Roving DSLR Bridge (Android 1.1.9 & iOS 1.0.6) supports dedicated Roving-only licences with an updated 7-page field guide, and Print Helper 1.1.36 adds Mitsubishi CP-D80DW auto-cut paper picking.'
+    ]
+  },
   {
     date: '2026-12-05', title: 'Desktop 1.1.154 & Website: Mitsubishi CP-D80DW and other cutting photo printers pick the right paper for 2x6 strips', for: ['website', 'app'], app: '1.1.154',
     items: [

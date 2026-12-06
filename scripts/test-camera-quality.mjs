@@ -1092,7 +1092,9 @@ test('iOS NativeCameraBridge & ViewController include retained external UVC disc
   assert(vcSwift.includes('window.__pbCamEvent'), 'ViewController.swift missing window.__pbCamEvent dispatch');
   assert(vcSwift.includes('let askAudioThenBoot'), 'ViewController.swift serializes .video -> .audio permissions before booting');
   const licSwift = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'AppLicence.swift'), 'utf8');
-  assert(licSwift.includes('static let appVersion = "1.1.48"'), 'AppLicence.swift fallback version matches Xcode MARKETING_VERSION');
+  const pbx = readFileSync(join(ROOT, 'ios', 'photobooth4u.xcodeproj', 'project.pbxproj'), 'utf8');
+  const mvMatch = pbx.match(/MARKETING_VERSION\s*=\s*([0-9.]+);\s*PRODUCT_BUNDLE_IDENTIFIER\s*=\s*com\.photobooth4u\.booth;/);
+  assert(mvMatch && licSwift.includes('static let appVersion = "' + mvMatch[1] + '"'), 'AppLicence.swift fallback version matches Xcode MARKETING_VERSION');
 });
 await testAsync('openCameraStream maps iPad external UVC camera for Greenscreen even after unlocking blank WebKit labels', async () => {
   const sb = makeSandbox();

@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-06 — Release Desktop 1.1.155, Android 1.2.69, iPad & iPhone 1.1.78, Roving DSLR Bridge 1.1.9 / 1.0.6, Print Helper 1.1.36 & Website
+
+- **Merged commits (`668de42c`, `e52a616f`, `fdce8bbb`, merge `e2957279`):**
+  - **Themed Booth Animations, Tap-to-Advance Simulator & Multi-Device Performance (`protected/src/ui/booth-animations.js`, `protected/src/booth.src.html`, `scripts/test-booth-animations.mjs`):**
+    - 14 attract presets + 10 event/holiday `"ARE YOU READY?"` themes (`classic`, `love`, `christmas`, `newyear`, `wedding`, `valentine`, `halloween`, `graduation`, `neon`, `gold`) with readable hold timings (`1550 ms` Pop / `1650 ms` Curtain + persistent themed `#readyOverlay` / `#gReady` mirror + awaited `1550 ms` launch beat Promise canceled immediately on Cancel) and touch ghost-click guard (`_readyOpenedAt` `420 ms` / `260 ms`).
+    - Interactive 4-step Setup Simulator (`pbPreviewReadyIntro`) that waits indefinitely for tap-to-advance at Steps 1–3 (`Step 1 / 2` in Minimal mode) and pauses Setup Welcome preview (`pv`) while open.
+    - Thermal receipt paper-feed reveal (`1.95 s` / retract `2.15 s`) with synthesized `'receipt'` sound (`fx-sounds.js`), upgraded `studio-slide`/`polaroid`/`flash-confetti`/`printBeat` durations, and 2nd-monitor Guest Screen sync (`#gReadyKicker`, `#gReadySplash`, `#gReceiptSlot`, `#gPrintSheen`).
+    - Multi-device lag & memory hardening for laptops, Android tablets, and 2–3 GB iPads: removed per-star `ctx.save()`/`ctx.restore()` in `pbDraw4Star`, cached `aurora` linear and `spotlight` radial gradients per `(W, H, sig)`, batched `film` dust/scratches and `christmas` round snow dots into single GPU flushes, isolated overlay layers with `contain: layout style paint`, coalesced `stageRO` `ResizeObserver` callbacks with shared `_resizeAspectRaf`, and zeroed `#gcashCropCanvas` + `560x560` export canvas VRAM on close/save while caching pointer drag scale on `pointerdown`.
+  - **Own GCash QR + Cashier PIN & PayMongo Secret Key in Setup (`fdce8bbb`):**
+    - `protected/src/cash/gcash-manual.js`, `netlify/functions/pay.mjs` (`verifyDesktopAppAuth` for laptop Online Mode `my.connect` / `my.disconnect`), verified by `test-gcash-manual.mjs` and `test-pay-connect-desktop.mjs`.
+  - **Print Cut-Line Options, Gallery Email Share, Roving-Only Licences & 7-Page Roving Guide (`668de42c` + `e52a616f`):**
+    - `printPrefs.cutLine` (`off` / `faint` / `clear`, SELPHY enabled via `printerCutsStripSheet`), gallery link email (`apps-script/upload.gs`, `netlify/functions/ticket.mjs`), narrow/portrait guest screen layout, Roving-only licence gate (`RovingGateActivity.kt`, `RovingGateViewController.swift`, `AppLicence.kt`, `AppLicence.swift`, `desktop/lib/licence.mjs`, `netlify/functions/license.mjs`), updated 7-page Roving DSLR guide + phone mock-up, and Print Helper `1.1.36` with Mitsubishi CP-D80DW auto-cut paper picking (`tools/print-helper/print-helper.js`).
+  - **iOS `AppLicence.swift` sync:** updated `AppLicence.appVersion` fallback constant to `"1.1.78"` to match Xcode `MARKETING_VERSION` (resolving the previously stale check in `test-camera-quality.mjs`).
+
 ## 2026-12-05 — Guests pay to the renter's own GCash QR (attendant confirms with a cashier PIN) + paste the PayMongo secret key in Setup (built in tree, unreleased; checked in the web preview and by two node tests; NO real GCash scan, no real PayMongo key, no tablet / laptop-app / iPad run)
 
 - **Why (owner):** renters wanted guests to scan and pay through GCash "without going through PayMongo and the like", and in Online mode a way to add the PayMongo secret key right in the app instead of only on My Events or through a self-hosted Cloudflare Worker.

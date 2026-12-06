@@ -34454,7 +34454,7 @@
     <div class="pin-card" role="dialog" aria-label="Crop your GCash QR" style="width:min(360px,100%);">
       <p class="pin-title">Fit your QR in the square</p>
       <p class="panel-hint" style="margin:-6px 0 10px;">Drag the picture so the whole QR is inside the square, then use the slider to zoom.</p>
-      <canvas id="gcashCropCanvas" width="300" height="300"
+      <canvas id="gcashCropCanvas" width="0" height="0"
         style="width:300px; max-width:100%; aspect-ratio:1/1; border-radius:12px; border:1px solid var(--line); touch-action:none; cursor:grab; background:#fff;"></canvas>
       <input type="range" id="gcashCropZoom" min="100" max="500" value="100" step="1" aria-label="Zoom" style="width:100%; margin:12px 0 4px;">
       <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
@@ -48639,18 +48639,21 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (panelEl) new MutationObserver(function () { requestAnimationFrame(refreshPanelSolo); }).observe(panelEl, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
       } catch (e) { }
       // Re-fit when the buttons under the live view change (Retake / Done / hints).
+      // Coalesce ResizeObserver + window resize callbacks into one rAF per frame to avoid 4x layout thrashing on tablets/iPads.
+      var _resizeAspectRaf = 0;
+      function scheduleStageAspect() {
+        if (_resizeAspectRaf) return;
+        _resizeAspectRaf = requestAnimationFrame(function () {
+          _resizeAspectRaf = 0;
+          applyStageAspect();
+        });
+      }
       try {
-        var stageRO = new ResizeObserver(function () { requestAnimationFrame(function () { applyStageAspect(); }); });
+        var stageRO = new ResizeObserver(scheduleStageAspect);
         ['sessionControls', 'tabSession', 'stageFrame', 'qrSection'].forEach(function (id) { var el = document.getElementById(id); if (el) stageRO.observe(el); });
       } catch (e) { }
-      var _resizeAspectRaf = 0;
       window.addEventListener('resize', function () {
-        if (!_resizeAspectRaf) {
-          _resizeAspectRaf = requestAnimationFrame(function () {
-            _resizeAspectRaf = 0;
-            applyStageAspect();
-          });
-        }
+        scheduleStageAspect();
         if (typeof scheduleWelcomeRender === 'function') scheduleWelcomeRender();
         else if (typeof renderWelcome === 'function') renderWelcome();
       });
@@ -95844,6 +95847,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function gcropDraw() {
         if (!gcrop.img || !gcropCv) return;
+        if (gcropCv.width !== GCROP_S || gcropCv.height !== GCROP_S) { gcropCv.width = GCROP_S; gcropCv.height = GCROP_S; }
         var c = gcropCv.getContext('2d'), k = gcrop.base * gcrop.zoom;
         c.fillStyle = '#fff'; c.fillRect(0, 0, GCROP_S, GCROP_S);
         c.drawImage(gcrop.img, gcrop.ox, gcrop.oy, gcrop.img.width * k, gcrop.img.height * k);
@@ -95860,7 +95864,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         im.onerror = function () { URL.revokeObjectURL(url); showToast('That file isn’t a picture the booth can read. Try a PNG or JPG screenshot.', 4000); };
         im.src = url;
       }
-      function gcashCropClose() { gcropModal.hidden = true; gcrop.img = null; gcrop.drag = null; }
+      function gcashCropClose() {
+        gcropModal.hidden = true; gcrop.img = null; gcrop.drag = null;
+        try { if (gcropCv) { if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(gcropCv); else { gcropCv.width = 0; gcropCv.height = 0; } } } catch (e) { }
+      }
       if (gcropCv && gcropZoom && gcropModal) {
         gcropZoom.addEventListener('input', function () {
           if (!gcrop.img) return;
@@ -95869,10 +95876,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var k = gcrop.base * z; gcrop.ox = GCROP_S / 2 - cx * k; gcrop.oy = GCROP_S / 2 - cy * k;   // zoom around the middle of the square
           gcropClamp(); gcropDraw();
         });
-        gcropCv.addEventListener('pointerdown', function (e) { if (!gcrop.img) return; gcrop.drag = { x: e.clientX, y: e.clientY, ox: gcrop.ox, oy: gcrop.oy }; try { gcropCv.setPointerCapture(e.pointerId); } catch (er) { } gcropCv.style.cursor = 'grabbing'; });
+        gcropCv.addEventListener('pointerdown', function (e) { if (!gcrop.img) return; var f = GCROP_S / (gcropCv.getBoundingClientRect().width || GCROP_S); gcrop.drag = { x: e.clientX, y: e.clientY, ox: gcrop.ox, oy: gcrop.oy, f: f }; try { gcropCv.setPointerCapture(e.pointerId); } catch (er) { } gcropCv.style.cursor = 'grabbing'; });
         gcropCv.addEventListener('pointermove', function (e) {
           if (!gcrop.drag || !gcrop.img) return;
-          var f = GCROP_S / (gcropCv.getBoundingClientRect().width || GCROP_S);   // the canvas may be drawn smaller than 300 px
+          var f = gcrop.drag.f || 1;   // cached on pointerdown to avoid per-move layout reflows
           gcrop.ox = gcrop.drag.ox + (e.clientX - gcrop.drag.x) * f; gcrop.oy = gcrop.drag.oy + (e.clientY - gcrop.drag.y) * f;
           gcropClamp(); gcropDraw();
         });
@@ -95889,6 +95896,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           oc.drawImage(gcrop.img, gcrop.ox * r, gcrop.oy * r, gcrop.img.width * k, gcrop.img.height * k);
           var data = out.toDataURL('image/png');
           if (data.length > 450000) data = out.toDataURL('image/jpeg', 0.9);   // a busy picture: keep it small enough for this device's storage
+          try { if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(out); else { out.width = 0; out.height = 0; } } catch (er) { }
           if (!gcashSetQr(data)) { showToast('Couldn’t save the picture on this device (storage is full).', 4000); return; }
           gcashCropClose(); refreshGcashSetup();
           showToast('GCash QR saved. Scan it once with another phone to check it.', 4500);

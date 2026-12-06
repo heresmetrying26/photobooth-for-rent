@@ -63807,6 +63807,31 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return names.some(n => isDyeSubPrinter(n));
         } catch (e) { return false; }
       }
+      // One line for the support log (Setup > Diagnostics, Send / Copy log): did the cut allowance above run on this two-strip print and,
+      // if not, why. A log from a client's laptop then shows it without a photo of the print. `half` / `h` are the sheet's strip box.
+      function cutAllowanceNote(loss, applied, src, half, h, printerName) {
+        const nm = String(printerName || 'no printer name').slice(0, 40);
+        if (!(loss > 0)) return 'Two-strip sheet: no cut allowance, "' + nm + '" is not a printer that cuts the sheet';
+        if (applied) return 'Two-strip sheet: cut allowance ' + DYE_SUB_CUT_LOSS_MM + ' mm per strip applied for "' + nm + '"';
+        let why = 'no picture';
+        if (src && src.width && src.height) {
+          const ir = src.width / src.height, br = half / h;
+          why = loss * 4 > half ? 'allowance too big for the sheet'
+            : Math.abs(ir - br) / br > 0.02 ? 'frame is ' + src.width + 'x' + src.height + ', not 1:3 within 2%'
+              : 'frame edges are white, nothing to protect';
+        }
+        return 'Two-strip sheet: cut allowance NOT applied for "' + nm + '" (' + why + ')';
+      }
+      // Writes that line to the on-device log once per print (the same line again within 20 s, e.g. a preview rebuilding the sheet, is skipped).
+      var _cutNoteMsg = '', _cutNoteAt = 0;
+      function logCutAllowance(msg) {
+        try {
+          const now = Date.now();
+          if (msg === _cutNoteMsg && now - _cutNoteAt < 20000) return;
+          _cutNoteMsg = msg; _cutNoteAt = now;
+          if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', msg, null);
+        } catch (e) { }
+      }
       // Does the left or right edge of this strip picture carry colour (not white)? Looks at the outer 2% on each side.
       function stripSidesHaveColour(src) {
         try {
@@ -64057,10 +64082,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const half = Math.round(c.width / 2);
           // A printer that cuts the sheet itself (DNP, HiTi, Mitsubishi...) takes a sliver from the middle: see DYE_SUB_CUT_LOSS_MM.
           const cutLoss = printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null) ? Math.round(DYE_SUB_CUT_LOSS_MM / 25.4 * dpi) : 0;
+          let cutApplied = true;
           if (!drawTwoUpStripsAroundCut(ctx, src, c.width, c.height, half, cutLoss)) {
+            cutApplied = false;
             drawFitted(ctx, src, 0, 0, half, c.height);
             drawFitted(ctx, src, half, 0, c.width - half, c.height);
           }
+          logCutAllowance(cutAllowanceNote(cutLoss, cutApplied, src, half, c.height, _hp2x6 || (_wpDirect && _wp2x6 && _wp2x6.name) || ''));
           // The cut line is for a sheet you cut by hand: not when the printer cuts it (a Canon SELPHY does not, so it gets the line).
           if (!printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null)) drawStripCutGuide(ctx, c.width, c.height, dpi);
         } else if (epsonSingle2x6On4x6) {

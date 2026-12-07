@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>photobooth4u pricing</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1C1A1E; --muted:#655F66; --red:#C93D27; --tint:#FBEDEA; --paper:#F5F1EA; --line:#E4DCCF; --green:#1D6E60; --green-tint:#E5F4F0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:1080px; height:1350px; }
+  body { background:var(--paper); font-family:'Manrope', system-ui, sans-serif; color:var(--ink); padding:56px 60px 48px; display:flex; flex-direction:column; }
+  .top { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:30px; }
+  .brand { font-weight:800; font-size:24px; letter-spacing:-.01em; }
+  .brand span { color:var(--red); }
+  .tag { background:var(--red); color:#fff; font-weight:800; font-size:15px; letter-spacing:.08em; text-transform:uppercase; padding:9px 16px; border-radius:999px; }
+  h1 { font-family:'Fraunces', Georgia, serif; font-weight:600; font-size:64px; line-height:1; letter-spacing:-.02em; margin-top:14px; }
+  h1 em { font-style:normal; color:var(--red); }
+  .sub { color:var(--muted); font-size:19px; font-weight:500; margin-top:12px; }
+  .heads { display:grid; grid-template-columns:330px repeat(3, 1fr); gap:12px; padding:0 22px; margin:30px 0 10px; color:var(--muted); font-weight:800; font-size:14px; letter-spacing:.1em; text-transform:uppercase; }
+  .heads div { text-align:center; }
+  .heads div:first-child { text-align:left; }
+  .plans { display:flex; flex-direction:column; gap:30px; }
+  .plan { background:#fff; border:1px solid var(--line); border-radius:22px; padding:44px 24px; display:grid; grid-template-columns:330px repeat(3, 1fr); gap:12px; align-items:center; box-shadow:0 8px 24px rgba(34,24,18,.06); }
+  .plan.best { border:2px solid var(--red); background:linear-gradient(0deg,#fff,#fff), #fff; position:relative; }
+  .plan.best::after { content:'Best value'; position:absolute; top:-13px; left:22px; background:var(--red); color:#fff; font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:5px 11px; border-radius:999px; }
+  .name { font-weight:800; font-size:23px; line-height:1.15; }
+  .desc { color:var(--muted); font-size:15px; font-weight:600; margin-top:5px; line-height:1.35; }
+  .pill { display:inline-block; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:4px 9px; border-radius:999px; margin-bottom:7px; }
+  .off { background:var(--green-tint); color:var(--green); }
+  .on { background:#E8F0FF; color:#0858D6; }
+  .both { background:var(--tint); color:var(--red); }
+  .price { background:var(--paper); border-radius:14px; text-align:center; padding:22px 6px 18px; }
+  .amt { font-weight:800; font-size:34px; letter-spacing:-.02em; }
+  .amt small { font-size:19px; font-weight:800; margin-right:1px; }
+  .dev { color:var(--muted); font-size:13.5px; font-weight:700; margin-top:3px; }
+  .plan.best .price { background:var(--tint); }
+  .pass { margin-top:28px; background:var(--ink); color:#fff; border-radius:22px; padding:30px 28px; display:flex; justify-content:space-between; align-items:center; }
+  .pass .name { color:#fff; }
+  .pass .desc { color:#C9C3CA; }
+  .pass .amt { font-size:38px; }
+  .foot { margin-top:auto; display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:16px; font-weight:600; padding-top:22px; }
+  .foot b { color:var(--ink); font-weight:800; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div>
+      <div class="brand">photobooth<span>4u</span></div>
+      <h1>Photobooth app <em>pricing</em></h1>
+      <div class="sub">Windows, Mac, Android &amp; iPad &middot; every studio mode included</div>
+    </div>
+    <div class="tag">Discount season</div>
+  </div>
+
+  <div class="heads"><div>Plan</div><div>Monthly</div><div>Yearly</div><div>Lifetime</div></div>
+
+  <div class="plans">
+    <div class="plan">
+      <div><span class="pill off">Offline</span><div class="name">Single Device</div><div class="desc">No internet needed at the venue</div></div>
+      <div class="price"><div class="amt"><small>₱</small>699</div><div class="dev">1 device</div></div>
+      <div class="price"><div class="amt"><small>₱</small>1,499</div><div class="dev">1 device</div></div>
+      <div class="price"><div class="amt"><small>₱</small>2,999</div><div class="dev">1 device</div></div>
+    </div>
+    <div class="plan">
+      <div><span class="pill off">Offline</span><div class="name">Multi-Device</div><div class="desc">Most popular for booth owners</div></div>
+      <div class="price"><div class="amt"><small>₱</small>999</div><div class="dev">up to 2 devices</div></div>
+      <div class="price"><div class="amt"><small>₱</small>1,999</div><div class="dev">up to 3 devices</div></div>
+      <div class="price"><div class="amt"><small>₱</small>3,999</div><div class="dev">up to 5 devices</div></div>
+    </div>
+    <div class="plan">
+      <div><span class="pill on">Online</span><div class="name">Online Only</div><div class="desc">Runs in Chrome / Safari, 7-day online galleries, GCash / Maya QR</div></div>
+      <div class="price"><div class="amt"><small>₱</small>799</div><div class="dev">up to 2 devices</div></div>
+      <div class="price"><div class="amt"><small>₱</small>1,699</div><div class="dev">up to 3 devices</div></div>
+      <div class="price"><div class="amt"><small>₱</small>3,299</div><div class="dev">up to 5 devices</div></div>
+    </div>
+    <div class="plan best">
+      <div><span class="pill both">Online + Offline</span><div class="name">Combo</div><div class="desc">Everything in Online and the Offline apps on one code</div></div>
+      <div class="price"><div class="amt"><small>₱</small>1,399</div><div class="dev">multi-device</div></div>
+      <div class="price"><div class="amt"><small>₱</small>2,499</div><div class="dev">up to 3 devices</div></div>
+      <div class="price"><div class="amt"><small>₱</small>4,999</div><div class="dev">up to 5 devices</div></div>
+    </div>
+  </div>
+
+
+  <div class="foot"><div>Message us to avail &middot; <b>photobooth4u.netlify.app</b></div><div>Prices in PHP</div></div>
+</body>
+</html>

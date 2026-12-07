@@ -4,6 +4,23 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-07 — Release Desktop 1.1.161 & Website
+
+- Ships the tablet idle-video change (entry below). Desktop only: the guest page lives in the laptop app; Android/iPad booth copies carry the laptop-side code but never host the bridge, so they are not tagged.
+
+---
+
+## Unreleased (2026-12-07) — Start-screen idle video now plays on the tablet guest screen
+
+- **Report:** client (Huawei laptop + tablet bridge) had a red-curtain idle video with the "Godfrey & Desiree" card on the laptop; the tablet showed a still/dark picture instead of the video.
+- **Cause:** `buildAndPushTabletState()` only ever sent pictures: a video slide became its `thumb` (or the "▶ Idle video" placeholder from the poster render), and Poster + card was composited over that thumb as a JPEG.
+- **Fix (`protected/src/bridge/tablet-bridge.js`):** when the current slide (Poster playlist or the pre-welcome video before Live camera) is a video, it is uploaded once to bridge slot `welvid_<slide id>` and sent as `welVid` / `welVidFit`. With Poster + card, `resSrc` is the see-through card PNG from `renderWelcomeForViewport(vw, vh)` (no `compositeBackdrop`) laid over the video; plain poster / pre-welcome send no picture. Upload waits at most 400 ms, then the still shows and the screen is re-sent when the video lands. Laptop still drives playlist changes; the tablet loops the current video, always muted.
+- **Bridge (`desktop/lib/guest-bridge.mjs`):** `welvid_*` POSTs allow 400 MB (pictures stay 20 MB); `/media/*` GET answers Range requests (206/416; Safari/iPad needs them) and videos get `private, max-age=86400` (URL carries `?v=`). Guest page: `<video id="welVid" muted loop playsinline>` under `#res`; `#res` is transparent while a video plays.
+- **Known gap:** plain Poster mode (no card) with a video shows the video without the drawn "Tap to start" button/logo on the tablet (tapping anywhere still starts).
+- **Checked:** new section in `desktop/test/test-tablet-state.mjs` (fails at HEAD, passes now; the file's 7 other failures are pre-existing), Range checks against the real handler, and the guest page in a browser playing a real mp4 from the bridge. No real tablet/iPad run.
+
+---
+
 ## 2026-12-07 — Release Desktop 1.1.160, Android 1.2.73, iPad 1.1.82
 
 - Ships d9088aab (Session screens size + blank delete-button fix) and df592951 (Receipt 80 mm stays picked), entries below. Cherry-picked onto origin/main 5d54b841 in `C:/pb160`; generated booth files rebuilt, not merged by hand.

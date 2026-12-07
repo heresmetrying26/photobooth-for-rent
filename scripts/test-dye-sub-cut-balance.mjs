@@ -51,8 +51,12 @@ function fakeCanvas() {
   return cv;
 }
 const doc = { createElement: () => fakeCanvas() };
-const code = new Function('document', 'pbReleaseCanvas', dyeRe + '\n' + selphySrc + '\n' + helperSrc +
-  '\n; return { DYE_SUB_CUT_LOSS_MM, printerCutsStripSheet, stripSidesHaveColour, drawStretched, drawTwoUpStripsAroundCut };')(doc, () => { });
+const logged = [];                                           // what the page writes to its support log (window.pbDiag)
+const fakeWindow = { pbDiag: (tag, msg, data) => logged.push([tag, msg, data]) };
+let fakeNow = 1000000;
+const fakeDate = { now: () => fakeNow };
+const code = new Function('document', 'pbReleaseCanvas', 'window', 'Date', dyeRe + '\n' + selphySrc + '\n' + helperSrc +
+  '\n; return { DYE_SUB_CUT_LOSS_MM, printerCutsStripSheet, stripSidesHaveColour, drawStretched, drawTwoUpStripsAroundCut, cutAllowanceNote, logCutAllowance };')(doc, () => { }, fakeWindow, fakeDate);
 
 const NAVY = [20, 28, 70], WHITE = [255, 255, 255];
 const strip = (w, h, edge) => Object.assign(fakeCanvas(), { width: w, height: h, edge });
@@ -126,6 +130,44 @@ test('print code: only a printer that cuts the sheet gets the allowance; the old
   assert.ok(bpc.includes('if (!drawTwoUpStripsAroundCut(ctx, src, c.width, c.height, half, cutLoss)) {'), 'new drawing first');
   assert.ok(/drawFitted\(ctx, src, 0, 0, half, c\.height\);\s*drawFitted\(ctx, src, half, 0, c\.width - half, c\.height\);/.test(bpc), 'old drawing kept as the fallback');
   assert.ok(bpc.includes('drawStripCutGuide(ctx, c.width, c.height, dpi)'), 'cut guide for printers that do not cut');
+});
+
+// ---- the support log line: a log from the client's laptop shows whether the allowance ran, and why not ----
+test('log line: applied, not applied (with the reason) and printer that does not cut', () => {
+  const n = (loss, applied, src, name) => code.cutAllowanceNote(loss, applied, src, 600, 1800, name);
+  assert.equal(n(18, true, strip(600, 1800, { left: NAVY, right: NAVY }), 'DNP DS-RX1'), 'Two-strip sheet: cut allowance 1.5 mm per strip applied for "DNP DS-RX1"');
+  assert.equal(n(18, false, strip(675, 1875, { left: NAVY, right: NAVY }), 'DNP DS-RX1'), 'Two-strip sheet: cut allowance NOT applied for "DNP DS-RX1" (frame is 675x1875, not 1:3 within 2%)');
+  assert.equal(n(18, false, strip(600, 1800, { left: WHITE, right: WHITE }), 'DNP DS-RX1'), 'Two-strip sheet: cut allowance NOT applied for "DNP DS-RX1" (frame edges are white, nothing to protect)');
+  assert.equal(n(200, false, strip(600, 1800, { left: NAVY, right: NAVY }), 'DNP DS-RX1').includes('allowance too big'), true);
+  assert.equal(n(18, false, null, 'DNP DS-RX1').includes('no picture'), true);
+  assert.equal(n(0, false, strip(600, 1800, { left: NAVY, right: NAVY }), 'EPSON L8050 Series'), 'Two-strip sheet: no cut allowance, "EPSON L8050 Series" is not a printer that cuts the sheet');
+  assert.ok(n(0, false, null, '').includes('no printer name'), 'a missing printer name is still readable');
+  const long = 'A'.repeat(90);
+  assert.ok(n(18, true, null, long).length <= 150, 'one line fits the log’s 150 characters even with a long printer name');
+  const longest = n(18, false, strip(12345, 67890, { left: NAVY, right: NAVY }), long);
+  assert.ok(longest.length <= 150, 'longest reason still fits 150 characters: ' + longest.length);
+});
+
+test('log line: written to the PRINT log once, the same line again within 20 s is skipped, a changed line or a later one is written', () => {
+  logged.length = 0;
+  code.logCutAllowance('Two-strip sheet: cut allowance 1.5 mm per strip applied for "DNP DS-RX1"');
+  code.logCutAllowance('Two-strip sheet: cut allowance 1.5 mm per strip applied for "DNP DS-RX1"');
+  assert.equal(logged.length, 1, 'a preview rebuilding the sheet does not repeat the line');
+  assert.equal(logged[0][0], 'PRINT');
+  assert.equal(logged[0][2], null, 'no state, so the log does not treat it as a print that is still running');
+  code.logCutAllowance('Two-strip sheet: cut allowance NOT applied for "DNP DS-RX1" (frame edges are white, nothing to protect)');
+  assert.equal(logged.length, 2, 'a different line is written');
+  fakeNow += 25000;
+  code.logCutAllowance('Two-strip sheet: cut allowance NOT applied for "DNP DS-RX1" (frame edges are white, nothing to protect)');
+  assert.equal(logged.length, 3, 'the same line 25 s later (the next guest’s print) is written again');
+});
+
+test('print code: the log line is written right after the strips are drawn, and never stops the print', () => {
+  const bpc = between('function buildPrintCanvas(key)', 'function buildStripPages(key)');
+  assert.ok(bpc.includes('let cutApplied = true;') && /cutApplied = false;\s*drawFitted\(ctx, src, 0, 0, half, c\.height\);/.test(bpc), 'the fallback marks the allowance as not applied');
+  assert.ok(bpc.includes("logCutAllowance(cutAllowanceNote(cutLoss, cutApplied, src, half, c.height, _hp2x6 || (_wpDirect && _wp2x6 && _wp2x6.name) || ''));"), 'one log line per two-strip sheet, with the printer name');
+  assert.ok(bpc.indexOf('logCutAllowance(') > bpc.indexOf('drawFitted(ctx, src, half, 0, c.width - half, c.height);'), 'logged after the drawing');
+  assert.ok(/function logCutAllowance\(msg\) \{\s*try \{/.test(helperSrc) && /\} catch \(e\) \{ \}\s*\}\s*\/\/ Does the left or right edge/.test(helperSrc), 'logging is inside try / catch');
 });
 
 console.log(passed + ' passed' + (process.exitCode ? ' (some FAILED)' : ''));

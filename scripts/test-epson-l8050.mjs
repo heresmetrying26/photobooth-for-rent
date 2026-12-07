@@ -873,6 +873,7 @@ test('Epson L8050 2x6 strip & 4R built-in frame routing: auto-pairs 2x6 onto 4x6
       'wifiForSize', 'wifiPrinter', 'isEpsonL8050',
       'printerCutsStripSheet', 'drawTwoUpStripsAroundCut', 'DYE_SUB_CUT_LOSS_MM',      // the dye-sub cut allowance: an Epson never cuts the sheet itself
       'drawStripCutGuide',                                                              // the dotted cut line (was missing here, so this test was failing before)
+      'cutAllowanceNote', 'logCutAllowance',                                            // the support-log line about the cut allowance (no-ops here)
       'var receiptPrintGrey = false, receiptPrint58 = false; ' + html.slice(a, b) + '; return buildPrintCanvas;'
     )(
       false,
@@ -904,6 +905,8 @@ test('Epson L8050 2x6 strip & 4R built-in frame routing: auto-pairs 2x6 onto 4x6
       () => false,
       () => false,
       1.5,
+      () => { },
+      () => '',
       () => { }
     );
     return { fn, draws };

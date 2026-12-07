@@ -29,6 +29,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Risk:** bigger files and slower GIF builds on tablets; never run on a real iPad, especially a 2-3 GB one.
 - **Checked:** build, `assemble-booth --check`, `test-booth-startup`, `test-camera-quality`, `test-gif-mp4`, `test-gif-design-frame` (size expectations updated). `test-gif-slideshow` fails the same way at HEAD (`gifSrcShots is not defined`, stale test).
 
+## 2026-12-07 — Release Desktop 1.1.161 & Website
+
+- Ships the tablet idle-video change (entry below). Desktop only: the guest page lives in the laptop app; Android/iPad booth copies carry the laptop-side code but never host the bridge, so they are not tagged.
+
+---
+
 ## Unreleased (2026-12-07) — Start-screen idle video now plays on the tablet guest screen
 
 - **Report:** client (Huawei laptop + tablet bridge) had a red-curtain idle video with the "Godfrey & Desiree" card on the laptop; the tablet showed a still/dark picture instead of the video.
@@ -60,6 +66,10 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Print size:** payment options get `size: '' | 'strip' | '4r'` (kept by `cleanPay`), a "Print size" select in Setup > Session > Payment (hidden for Thermal-only options), and a Strips / 4R pill on the guest's option card. `layoutPaySize(key)`: strip layouts, 2x6 frames (w/h < 0.45), Photoman strip templates and two-strip 4x6 designs (`frameIsDoubleStrip`, split out of `isDoubleStripDesign`) are 'strip'; receipts are neither; everything else '4r'. `sessionPaySize()` reads the paid option by `sessionPayLabel`. Applied in `guestChoiceKeys`, `designSlotCandidateKeys` (both keep the old list if nothing fits, so a session always runs), `selectedCustomFrameKeys`, and `guestTopDesignOptions` (drops a Ready design with no layout of that size). When only one design is left, the flow now switches to it before the layout list.
 - **Checked:** `scripts/test-pay-option-print-size.mjs` (6 pass); the guest copy rendered and click-forwarded in a browser against an iframe stand-in. No real second monitor, no real payment, no real print.
 - **Client note (draft):** "The payment screen now shows on the guest screen too, so guests can tap START there and choose and pay right away. Each payment option has a new Print size setting (Setup, Session, Payment): pick Strips only or 4R only, and guests who pay for that option only see those templates."
+## 2026-12-07 — Release Desktop 1.1.160, Android 1.2.73, iPad 1.1.82
+
+- Ships d9088aab (Session screens size + blank delete-button fix) and df592951 (Receipt 80 mm stays picked), entries below. Cherry-picked onto origin/main 5d54b841 in `C:/pb160`; generated booth files rebuilt, not merged by hand.
+- No real camera, mirror, tablet or printer run. Print Helper not changed.
 
 ---
 
@@ -94,12 +104,22 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Follow-up (same day): own size slider.** Setup > Camera > "Session screens size": tick "Match live view" (default, `sessUiAuto`, the liveUiScale above) or drag 70-200 % (`sessUiPct`, `sessUiScale(W)`: over 100 % still capped at W/560). Saved as `sessUi` ('auto' or the number). Works with any Live view size, Fit included. When the screens are enlarged, Get ready gets `body.live-ui-padb` + bottom padding so its buttons sit above `#sessionControls` (Cancel / Filters, position: fixed, bottom-left), which they overlapped at Fill and above. Checked at 1080x1920 + Fill: auto 1.63, 70/100/150/200 % -> 0.70/1.00/1.50/1.93, nothing off screen, no overlap with the corner box, setting kept after reload.
 - **Client note (draft):** "Mirror booths: the Choose your design and Are you ready? screens now grow with the live view. In Setup, Camera, Session screens size, leave Match live view ticked, or drag the slider to make them as big or small as you like."
 
+---
+
+## 2026-12-07 — Release Desktop 1.1.159 (Laptop app only)
+
+- Ships the Windows "Turn this screen" commit (entry below). Android / iPad booth copies carry the hidden block only (shown only when the desktop app reports support), so no Android or iPad tag.
+
 ## Unreleased (2026-12-07) — Laptop app: turn the Windows screen from Setup (turn tested on this laptop; buttons not clicked in a built app)
 
 - **Ask:** owner: a button to put a Windows laptop/monitor into portrait without going to Windows display settings (mirror booths).
 - **Change:** `desktop/lib/display-rotate.mjs` (PowerShell + C# `EnumDisplaySettings` / `ChangeDisplaySettingsEx`, `CDS_UPDATEREGISTRY`; swaps `dmPelsWidth/Height` when going between 0/180 and 90/270; screen picked with `MonitorFromPoint` at the middle of the booth window, `screen.dipToScreenPoint`). IPC `pb4u:screenRotation` / `pb4u:setScreenRotation`, preload `screenRotation()` / `setScreenRotation(deg)`. UI `#winScreenRotateControls` in Setup > Session > Display & lock (only when the app reports `supported`, so Windows app only): Landscape / Portrait / Portrait (other way up) / Landscape (upside down), then "Keep / Undo" with a 15 s auto-undo like Windows.
 - **Checked:** reading the screen works on this laptop (`\\.\DISPLAY2`, 1920x1080, 0°); a no-change set returns 0. Real turn from node on this laptop: 0° -> 90° (1080x1920, result 0, read back 90°) -> back to 0° (1920x1080). Buttons themselves not clicked in a built app yet.
 - **Client note (draft):** "Laptop app on Windows: you can now turn the screen to portrait from Setup > Session > Display & lock (Turn this screen). Handy for mirror booths with the monitor standing up. If the picture looks wrong, press Undo, or wait 15 seconds and it goes back by itself."
+## 2026-12-07 — Release Desktop 1.1.158, Android 1.2.72, iPad 1.1.81
+
+- Ships the two Live view size commits (presets + slider/Setup preview, entries below). Cherry-picked onto origin/main 803b1e30 in `C:pb158`; generated booth files rebuilt, not merged by hand.
+- No real camera, mirror or tablet run. Print Helper not changed.
 
 ## Unreleased (2026-12-07) — Live view size slider + small booth-screen preview in Setup (no real camera or mirror checked)
 
@@ -116,6 +136,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Tests:** `scripts/test-countdown-top.mjs` (new section 2b: mirror cases + 462-combination sweep: Bigger never hides any of the photo and stays between window/camera shapes, Fill always the window shape; wiring check for UI/save/load). `assemble-booth --check`, `test-booth-startup`, `test-camera-quality` (75) pass. Local preview: select renders, no boot errors; the shooting screen was not seen (camera blocked in the preview).
 - **Client note (draft for `updates.mjs` when released, all platforms):** "Mirror booths: make the live view bigger. In Setup > Camera, set Live view size to Bigger to fill more of a tall screen while guests still see the whole photo, or Fill the screen to cover it edge to edge. For the biggest picture, mount the camera sideways and press Rotate 90°."
 
+## 2026-12-07 — Release Desktop 1.1.157, Android 1.2.71, iPad 1.1.80
+
+- Ships the commits below that were still unreleased: Screen Designer drag/resize (5061ba48), Canon JobPreview off (86462f08), livelier reveal (52ffbb48), HiTi follows the driver's paper (f761d95b), Colour digital copy (8fe8be86), portrait preview / saved designs (6c9c33b1). Cherry-picked onto origin/main; generated booth files rebuilt, `test-hiti-double-strip.mjs` NAMES merged (keeps `cutAllowanceNote`).
+- **Fix at release:** the Polaroid reveal animated `filter` (`pbPolaroidImgDev`: brightness/saturate/contrast + drop-shadow on `.pb-ar-photo`), which `test-booth-animations.mjs` forbids (stalls 2-3 GB iPads / Mali GPUs). Removed the keyframes and the static drop-shadow; the opacity-only `pbDevelopVeil` still gives the develop look.
+- No real camera, printer (HiTi, Canon G570) or tablet run for any of this. Print Helper not changed.
+
 ## Unreleased (2026-12-07) — "Colour digital copy" tick for B&W receipts (uncommitted, no real print or phone download checked)
 
 - **Ask:** owner: even when the receipt prints B&W, let the digital copy stay coloured, with a tick to turn it on.
@@ -131,6 +157,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Trade-off (as chosen):** an existing HiTi booth with the HiTi window on 6x4 and 2x6 strip templates now gets uncut sheets until they pick Split (the hint and the notice say so), and a HiTi window left on Split cuts single 4R photos. The "Test whole 4x6" / "Test 2x6 strips" buttons on a HiTi also follow the HiTi window now.
 - **Tests:** `scripts/test-hiti-double-strip.mjs` 13 checks (4 new: HiTi default `'driver'` vs other printers, `'auto'` round trip, `hitiPaperAdvice` messages for each case, the notice in the built page). Real driver, test queue "HiTi P525L TEST" set to Split, then 6x4, via its user print ticket: the helper's `/print` with `paperName: 'driver'` logged "Paper: 6x4-Split (6x2 2 prints) (keeping driver default)", sheet 417x618, for both the two-strip layout and a single 4R; with 6x4, "Paper: 6x4 / 152x100mm (keeping driver default)", sheet 413x615. The notice was rendered with the booth's CSS in headless Edge (looks right); the Printer settings flow itself was not clicked through in a browser (local preview blocked). `test-receipt-color-print.mjs` fails with or without this change (`photoPrinterOnly` / `gifShapeAspect` missing from its stubs).
 - **Client note (draft for `updates.mjs` NOTES when released, Laptop app / website / Android / iPad):** "HiTi printers now print like DSLRBooth: the app uses the Paper Size set in your HiTi's Printing preferences. Choose 6x4 for whole 4R prints, or 6x4-Split (6x2 2 prints) to cut each sheet into two 2x6 strips. Prefer the app to choose for you? Set Driver paper size to Auto match in the printer's settings."
+
+## 2026-12-07 — My events picker; per-event setups on the laptop / tablet apps (Desktop 1.1.156, Android 1.2.70, iPad 1.1.79)
+
+- **Ask:** a client wanted setups per event, not per profile (switching events kept the same folder and settings), to prepare back-to-back events; another found her receipt tablet's settings on her laptop.
+- **Before:** Lifetime codes already kept one setup per event name (`localSetupKey`, server scope `owner|<event>`), but nothing listed the events and typing a name was the only switch. App licences that are not Lifetime had one setup per code: the event name only changed the photo folder.
+- **Booth (`protected/src/booth.src.html`):** `perEventSetup()` (Lifetime, or the laptop/tablet apps: `(DESKTOP && !DESKTOP_ONLINE) || TABLET_LOCAL`, not LANREMOTE) and `setupEventScope()` now key the setup (`localSetupBase()` + `|<event>`); `setupScopeEvent()` stays Lifetime-only because voucher caches key on it. `setupBody` sends `perEvent: true` for non-Lifetime apps. An app event with no copy on this device starts from the device's old single setup (`baseLocal`, as carryOver); a server `carried` reply is ignored on carryOver, else applied and saved under the event. New My events sheet (`#eventsSheet`; Setup > Share buttons `#evPickRow`; More menu `#menuEvents`): list (device index `pb_events:<base>` + old `pb_setup:<base>|*` keys + server), Open, Remove (list only, setup kept), New event (copy this setup / a saved profile via `profileApply(p, 'design')` / blank `DEFAULT_SETUP`). `evOpen` flushes a pending save first; the folder box also flushes on focus.
+- **Server (`netlify/functions/setup.mjs`, `netlify/lib/profiles-merge.mjs`):** app licence + `perEvent` + event name -> scope `owner|ev|<event>` (separate from Lifetime keys); missing doc -> the code's single setup with `carried: true`. Event-scoped saves upsert `<owner>_events`; new action `events-list` merges the device's list (`mergeEventIndex`: newest save wins, a removal beats only older saves, cap 200).
+- **Checked:** `scripts/test-events-picker.mjs` (new); browser preview as a Lifetime booth: two new events (copy / blank) each kept their own title, switching back restored it, list and Remove shown. Not run: a real laptop/tablet app on a non-Lifetime licence, the server path on Netlify (needs the deploy), two devices at once.
+- **Also:** `scripts/test-hiti-double-strip.mjs` now loads `cutAllowanceNote` and stubs `logCutAllowance` (both added by the print-log commit), 9/9.
 
 ## Unreleased (2026-12-06) — Laptop speed follow-up: normal graphics by default, Laptop check, prints-waiting count, least-busy Share the work (uncommitted, NOT run in the packaged app)
 
@@ -205,6 +240,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Not released / not seen on a real booth:** runs in the built page only; no tablet or laptop guest flow was driven.
 
 ---
+## 2026-12-06 — Frame list shape line reworded: "2×6 ✓ · also fits 2.5×7.5 cm keychain" (unreleased, branch `reword-strip-shape-label`, wording only)
+
+- **Why:** the DNP DS-RX1 client with a navy custom 2×6 frame read the old line under his frame, "strip · fits 2.5×7.5 cm keychain ✓", as the app detecting a keychain and stretching his template (his words: it "detects as keychain", the app "makes up the missing size" so the template "stretches"; his workaround was to shrink the template). The line is cosmetic: a 2×6 strip and a 2.5×7.5 cm keychain are both 1:3, nothing in the print path reads it (only the optional "Keychain strips at real size" switch does keychain printing) and `drawFitted` never distorts. The border loss he saw is the printer's 2-inch cut (see the 2026-12-05 DNP entry).
+- **Change:** `frameShapeLabel()` in `protected/src/booth.src.html` (card line in Setup > Layout, frame editor sub-text, frame search). Same 2% / 8% thresholds and colours; text only: green `2×6 ✓ · also fits 2.5×7.5 cm keychain`, orange `near 1:3 · keychain trims edges a little`, red `not 1:3 (2×6 and keychain need 1:3)`. The 2×6 comes first because the card line (`.lpaper`, nowrap, ellipsis) is cut short on narrow cards. "keychain" stays in every variant so searching for it still finds strips. README, keychain guide page sample (`docs/keychain-guide/keychain-photobooth-guide.html`), the layout-grid mockup (`scripts/generate-vector-mockups.mjs` and its two SVGs) and the guide PDF (3 copies, rebuilt with `node docs/keychain-guide/build-keychain-guide.mjs`, still 4 pages) say the same.
+- **Not covered:** the 1.1.154 border fix (`drawTwoUpStripsAroundCut`) only runs for a strip within 2% of 1:3, i.e. the green line. A frame with the orange or red line prints as before. Ask a client who still sees thin inner borders for a screenshot of that line.
+- **Support log line (same branch):** every two-strip sheet built in `buildPrintCanvas` now writes one line to the on-device log (`window.pbDiag('PRINT', ...)`, no state, so it never counts as a running print), shown in Setup > Diagnostics > Copy log / Send. Text: `Two-strip sheet: cut allowance 1.5 mm per strip applied for "<printer>"`, or `... cut allowance NOT applied for "<printer>" (frame is WxH, not 1:3 within 2% | frame edges are white, nothing to protect | allowance too big for the sheet | no picture)`, or `Two-strip sheet: no cut allowance, "<printer>" is not a printer that cuts the sheet` (printer name not recognised as a dye-sub cutter, e.g. a renamed queue). Code: `cutAllowanceNote()` / `logCutAllowance()` next to `DYE_SUB_CUT_LOSS_MM`; the same line within 20 s (a preview rebuilding the sheet) is skipped; max 150 chars (the log's cap). `test-epson-l8050.mjs` sandbox got no-op stand-ins for both. Use: ask a client with thin inner borders for Copy log and look for this line.
+- **Checks:** `assemble-booth --check`, `test:keychain`, `test-booth-startup`, `test-camera-quality` (75 pass), `test-updates-notes`, `scripts/test-dye-sub-cut-balance.mjs` (11 pass, incl. the log line) all pass; `test-epson-l8050` has the same 2 older Kotlin/Swift text failures as before. Not run in a real booth window (the booth page is behind the licence lock).
+- **Client note for the release (add to `NOTES` with real versions, plain English, tags website + app + android + ipad):** "The shape line under each frame in Setup → Layout now says 2×6 first (and that it also fits a 2.5×7.5 cm keychain). It only describes your frame's shape and never changes how it prints."
 
 ## 2026-12-06 — Release Desktop 1.1.155, Android 1.2.69, iPad & iPhone 1.1.78, Roving DSLR Bridge 1.1.9 / 1.0.6, Print Helper 1.1.36 & Website
 

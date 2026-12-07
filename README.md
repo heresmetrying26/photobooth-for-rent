@@ -560,7 +560,7 @@ small line; a template's own colours come first under Text colour.
   (Earlier versions used 2.5 × 7.5 *inches*, a cm/inch mix-up, 2.54× too big.) Allow the
   **2.5×7.5 cm keychain** paper in Admin → Print settings (the id saved in setups is `2.5x7.5`; the code works in mm, 25 × 75). Design
   strip frames at **1:3** (e.g. 600 × 1800 px, the same shape as a 2×6 strip); the frame list shows
-  "fits 2.5×7.5 cm keychain ✓". Printing a frames sheet on keychain (or 2×6) paper prints **each strip
+  "2×6 ✓ · also fits 2.5×7.5 cm keychain" (a 2×6 strip and a keychain are both 1:3; the line only describes the frame and changes nothing in the print). Printing a frames sheet on keychain (or 2×6) paper prints **each strip
   frame on its own page**, copies included (two copies = two keychains); with the keychain switch
   off, the 4R size still prints the whole sheet. On bigger paper (A4, Letter, 8R, 4R…) tick
   **Keychain strips at real size** in the Print box: every strip prints exactly 2.5×7.5 cm, as many

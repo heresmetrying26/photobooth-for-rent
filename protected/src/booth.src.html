@@ -65391,6 +65391,31 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return names.some(n => isDyeSubPrinter(n));
         } catch (e) { return false; }
       }
+      // One line for the support log (Setup > Diagnostics, Send / Copy log): did the cut allowance above run on this two-strip print and,
+      // if not, why. A log from a client's laptop then shows it without a photo of the print. `half` / `h` are the sheet's strip box.
+      function cutAllowanceNote(loss, applied, src, half, h, printerName) {
+        const nm = String(printerName || 'no printer name').slice(0, 40);
+        if (!(loss > 0)) return 'Two-strip sheet: no cut allowance, "' + nm + '" is not a printer that cuts the sheet';
+        if (applied) return 'Two-strip sheet: cut allowance ' + DYE_SUB_CUT_LOSS_MM + ' mm per strip applied for "' + nm + '"';
+        let why = 'no picture';
+        if (src && src.width && src.height) {
+          const ir = src.width / src.height, br = half / h;
+          why = loss * 4 > half ? 'allowance too big for the sheet'
+            : Math.abs(ir - br) / br > 0.02 ? 'frame is ' + src.width + 'x' + src.height + ', not 1:3 within 2%'
+              : 'frame edges are white, nothing to protect';
+        }
+        return 'Two-strip sheet: cut allowance NOT applied for "' + nm + '" (' + why + ')';
+      }
+      // Writes that line to the on-device log once per print (the same line again within 20 s, e.g. a preview rebuilding the sheet, is skipped).
+      var _cutNoteMsg = '', _cutNoteAt = 0;
+      function logCutAllowance(msg) {
+        try {
+          const now = Date.now();
+          if (msg === _cutNoteMsg && now - _cutNoteAt < 20000) return;
+          _cutNoteMsg = msg; _cutNoteAt = now;
+          if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', msg, null);
+        } catch (e) { }
+      }
       // Does the left or right edge of this strip picture carry colour (not white)? Looks at the outer 2% on each side.
       function stripSidesHaveColour(src) {
         try {
@@ -65642,10 +65667,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const half = Math.round(c.width / 2);
           // A printer that cuts the sheet itself (DNP, HiTi, Mitsubishi...) takes a sliver from the middle: see DYE_SUB_CUT_LOSS_MM.
           const cutLoss = printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null) ? Math.round(DYE_SUB_CUT_LOSS_MM / 25.4 * dpi) : 0;
+          let cutApplied = true;
           if (!drawTwoUpStripsAroundCut(ctx, src, c.width, c.height, half, cutLoss)) {
+            cutApplied = false;
             drawFitted(ctx, src, 0, 0, half, c.height);
             drawFitted(ctx, src, half, 0, c.width - half, c.height);
           }
+          logCutAllowance(cutAllowanceNote(cutLoss, cutApplied, src, half, c.height, _hp2x6 || (_wpDirect && _wp2x6 && _wp2x6.name) || ''));
           // The cut line is for a sheet you cut by hand: not when the printer cuts it (a Canon SELPHY does not, so it gets the line).
           if (!printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null)) drawStripCutGuide(ctx, c.width, c.height, dpi);
         } else if (epsonSingle2x6On4x6) {
@@ -111758,14 +111786,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!p) return [[0, 0, 1, 1]];
         return (sheet && sheet.orient === 'landscape' && p.landCells) ? p.landCells : p.cells;
       }
-      // How a strip frame fits a 2.5 x 7.5 cm (1 x 3 in) keychain (and a 2 x 6 strip): both are 1:3.
+      // The shape line under a frame. A 2 x 6 strip and a 2.5 x 7.5 cm (1 x 3 in) keychain are both 1:3, so a 1:3 frame is
+      // a 2 x 6 strip first and also fits a keychain. It only describes the frame: nothing here changes how the frame prints.
+      // (It used to say only "fits 2.5x7.5 cm keychain": a client with a 2 x 6 template read that as the app detecting a keychain
+      // and stretching his template. The 2 x 6 comes first because the card line is cut short on narrow cards.)
       function frameShapeLabel(f) {
         var r = f.w / f.h;
         if (r >= 0.45) return f.w > f.h ? 'landscape' : 'portrait';
         var off = Math.abs(r - 1 / 3) / (1 / 3);
-        if (off <= 0.02) return 'strip · <span style="color:#1e8449;font-weight:700;">fits 2.5×7.5 cm keychain ✓</span>';
-        if (off <= 0.08) return 'strip · <span style="color:#b9770e;font-weight:700;">keychain: edges trimmed a little</span>';
-        return 'strip · <span style="color:#c0392b;font-weight:700;">not keychain shape (needs 1:3)</span>';
+        if (off <= 0.02) return 'strip · <span style="color:#1e8449;font-weight:700;">2×6 ✓ · also fits 2.5×7.5 cm keychain</span>';
+        if (off <= 0.08) return 'strip · <span style="color:#b9770e;font-weight:700;">near 1:3 · keychain trims edges a little</span>';
+        return 'strip · <span style="color:#c0392b;font-weight:700;">not 1:3 (2×6 and keychain need 1:3)</span>';
       }
       function isStripFrame(f) { return f && f.w / f.h < 0.45; }
       // One frame on its own canvas (for keychain prints): long side 2250 px, then fitted to the keychain size (2.5 x 7.5 cm).

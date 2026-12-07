@@ -102,13 +102,14 @@ function makeScope(over = {}) {
     drawPhotoOnSheet: (ctx, src, w, h, dpi) => ctx.calls.push(['drawPhotoOnSheet', w, h, dpi]),
     drawStripCutGuide: (ctx) => ctx.calls.push(['drawStripCutGuide']),
     drawTwoUpStripsAroundCut: (ctx, src, w, h, half) => { ctx.calls.push(['drawTwoUpStripsAroundCut', w, h, half]); return true; },
+    logCutAllowance: () => {},   // print log line only (camera.log); nothing to check here
     document: { createElement: () => makeCanvas() },
     ...over
   };
   return S;
 }
 const GLOBALS = new Set(['Math', 'JSON', 'Object', 'Array', 'String', 'Number', 'Boolean', 'Date', 'Map', 'Set', 'Promise', 'RegExp', 'Error', 'console', 'undefined', 'NaN', 'Infinity', 'isFinite', 'parseInt', 'parseFloat', 'setTimeout', 'Symbol']);
-const NAMES = ['isStripLayout', 'isDoubleStripDesign', 'frameIsDoubleStrip', 'framePairsGeom', 'spotsKey', 'frameById', 'activeFrame', 'printerKey', 'isCutQueueName', 'wholePrinterFor', 'printerFor', 'isDyeSubPrinter', 'printerCutsStripSheet', 'stripTwoUp', 'buildPrintCanvas',
+const NAMES = ['isStripLayout', 'isDoubleStripDesign', 'frameIsDoubleStrip', 'framePairsGeom', 'spotsKey', 'frameById', 'activeFrame', 'printerKey', 'isCutQueueName', 'wholePrinterFor', 'printerFor', 'isDyeSubPrinter', 'printerCutsStripSheet', 'stripTwoUp', 'cutAllowanceNote', 'buildPrintCanvas',
   'driverPaperKey', 'driverPaperSaved', 'isHitiPrinter', 'driverPaperFor', 'driverPaperShown', 'driverPaperAutoValue', 'driverPaperForCutSheet', 'paperCheckKey', 'hitiPaperAdvice'];
 const SRC = NAMES.map(fnSource).join('\n') + '\nconst DYE_SUB_PRINTER_RE = ' + valueOf('DYE_SUB_PRINTER_RE') + ';\nvar DYE_SUB_CUT_LOSS_MM = ' + valueOf('DYE_SUB_CUT_LOSS_MM') + ';';
 function booth(over) {

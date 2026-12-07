@@ -11,6 +11,13 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.162', date: '2026-12-07' },
+  { version: '1.1.161', date: '2026-12-07' },
+  { version: '1.1.160', date: '2026-12-07' },
+  { version: '1.1.159', date: '2026-12-07' },
+  { version: '1.1.158', date: '2026-12-07' },
+  { version: '1.1.157', date: '2026-12-07' },
+  { version: '1.1.156', date: '2026-12-07' },
   { version: '1.1.155', date: '2026-12-06' },
   { version: '1.1.154', date: '2026-12-05' },
   { version: '1.1.153', date: '2026-12-05' },
@@ -267,7 +274,7 @@ export const APP = APP_RELEASES[0];
 export const WINDOWS_ONLY_APP_RELEASES = [
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
 ];
-export const HELPER = { version: '1.1.36', date: '2026-12-06' };
+export const HELPER = { version: '1.1.37', date: '2026-12-07' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
@@ -446,6 +453,67 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.162, Android 1.2.74, iPad & iPhone 1.1.83 & Website: receipt layouts keep Receipt 80 mm', for: ['website', 'app', 'android', 'ipad'], app: '1.1.162', android: '1.2.74', ipad: '1.1.83',
+    items: [
+      '🧾 Receipt 80 mm: choosing your receipt layout no longer changes the paper to Receipt 58 mm. The paper you pick yourself, or the paper you set for that layout, now stays.',
+      '🖨️ If Receipt 58 mm has no printer of its own, it now prints on your receipt printer instead of opening the Android print screen for your photo printer.'
+    ]
+  },
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.161: your idle video now plays on the tablet', for: ['app'], app: '1.1.161',
+    items: [
+      '📺 Tablet as guest screen: the idle video on the start screen now plays on the tablet too, instead of a still picture. Your Welcome card still shows on top of it.',
+      '⏳ A big video can take a few seconds to reach the tablet the first time. The tablet shows a still picture until then. The tablet plays the video without sound. The sound still comes from the laptop.'
+    ]
+  },
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.160, Android 1.2.73, iPad & iPhone 1.1.82 & Website: blank delete button removed, Receipt 80 mm stays picked, bigger session screens on mirrors', for: ['website', 'app', 'android', 'ipad'], app: '1.1.160', android: '1.2.73', ipad: '1.1.82',
+    items: [
+      '🗑️ Fixed: a blank square next to Print on the photo-ready screen asked guests "delete this session?". It is gone. The separate Delete button only shows if you turn it on in Setup, Design, Result and QR, Buttons, Done.',
+      '🧾 Receipt 80 mm: a paper size you pick yourself in Setup now stays picked. It no longer jumps back to the SELPHY or to Receipt 58 mm after a session. If your printer looks like a 58 mm model, you get a warning instead.',
+      '🪞 Mirror booths: the Choose your design and Are you ready? screens now grow with the live view. In Setup, Camera, Session screens size, keep Match live view on or drag the slider to set your own size.'
+    ]
+  },
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.159: turn the screen to portrait from Setup', for: ['app'], app: '1.1.159',
+    items: [
+      '🖥️ Laptop app on Windows: you can now turn the screen to portrait right from the app. Go to Setup, Session, Screens, Display & lock and use Turn this screen. Handy for mirror booths with the monitor standing up.',
+      '↩️ After turning, press Keep. If the picture looks wrong, press Undo, or wait 15 seconds and the screen goes back by itself.'
+    ]
+  },
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.158, Android 1.2.72, iPad & iPhone 1.1.81 & Website: bigger live view for mirror booths', for: ['website', 'app', 'android', 'ipad'], app: '1.1.158', android: '1.2.72', ipad: '1.1.81',
+    items: [
+      '🪞 Mirror booths and tall screens: you can now make the live view bigger. In Setup, Camera, find Live view size and drag the slider from Fit toward Fill, or pick Bigger (keeps the whole photo in view) or Fill the screen.',
+      '👀 A small screen next to the slider shows how the booth will look while shooting, how much of the screen the live view uses, and whether guests still see the whole photo. Photos and prints do not change.',
+      '📷 For the biggest picture on a tall mirror, mount the camera sideways and press Rotate 90° under Session, Screens, Display & lock.'
+    ]
+  },
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.157, Android 1.2.71, iPad & iPhone 1.1.80 & Website: easier Screen Designer, HiTi follows its own paper setting, colour copies of B&W receipts, livelier photo reveal', for: ['website', 'app', 'android', 'ipad'], app: '1.1.157', android: '1.2.71', ipad: '1.1.80',
+    items: [
+      '🎨 Screen Designer is simpler: Welcome screen, Result & QR, and Display & orientation are grouped under Screens. You can now drag and resize the Welcome logo, the Welcome icon tiles, and the Result logo, photo and buttons right on the preview, like in DSLRBooth. Reset auto puts them back.',
+      '📱 Preview your screens in landscape or portrait with one tap, and save your favourite screen designs on this device to apply them again in one tap.',
+      '✨ The finished-photo reveal is livelier: brighter confetti, a smoother develop effect, and four styles to choose from (Thermal printer feed, Studio glossy slide, Polaroid develop, Flash pop and confetti). Test reveal in Setup now plays it on your real finished layout.',
+      '✂️ HiTi printers now print like DSLRBooth: the app uses the Paper Size set in your HiTi’s Printing preferences. Choose 6x4 for whole 4R prints, or 6x4-Split (6x2 2 prints) to cut each sheet into two 2x6 strips. Prefer the app to choose for you? Set Driver paper size to Auto match in the printer’s settings.',
+      '🧾 Black and white receipts can now give guests a colour photo: tick Colour digital copy under Receipt template style. The receipt still prints in black and white, and the photo from the QR code keeps its colours.',
+      '🖨️ Laptop app: a Canon printer with Preview before printing ticked no longer stops every print waiting for a click on the laptop.',
+      '🔁 Smaller touches: a quick reprint of the last session from the Welcome screen corner, a print copies shortcut on the Result screen, and a separate Delete and Done on the finished photo.'
+    ]
+  },
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.156, Android 1.2.70, iPad & iPhone 1.1.79, Print Helper 1.1.37 & Website: My events, HiTi two-strip cutting, Canon prints keep up, smoother laptops', for: ['website', 'app', 'android', 'ipad', 'helper'], app: '1.1.156', android: '1.2.70', ipad: '1.1.79', helper: '1.1.37',
+    items: [
+      '📅 My events: each event now keeps its own setup and its own photo folder. In Setup, Share, tap My events (also in the More menu) to see your events and open one, or tap New event to set up next week\'s events ahead of time. A new event can copy the current setup, use a saved profile, or start blank. This now works in the laptop, Android and iPad apps on every code, not only Lifetime codes.',
+      '🧾 Two booths, two setups: a photo booth and a receipt booth on the same account no longer have to share one design. Give each booth its own event and each keeps its own look. Two booths at the same event? Open the same event on both. Printer, payment and screen settings always stay with each device.',
+      '✂️ HiTi printers: a 4x6 layout with two strips now prints whole and is cut into two strips, like in DSLRBooth. Set the HiTi paper to 6x4-Split. The HiTi multi-print paper sizes are no longer picked by mistake for strips or 4R.',
+      '🖨️ Canon PIXMA and G series printers now print at Standard quality unless you pick Best in Setup, Print, so the printer keeps up at busy events. The printer button now shows how many prints are still waiting, and the printer\'s own message such as out of paper. With two printers set to Share the work, each print goes to the printer with the shortest queue.',
+      '💻 Smoother laptops: the app uses the laptop\'s graphics again and only switches to Safe graphics by itself if the laptop ever freezes or crashes. A new Laptop check in Setup, licence and diagnostics tells you if the laptop is low on memory or disk space, or has a processor that runs the app slowly.',
+      '📷 Canon SELPHY on iPad AirPrint: prints no longer lose the edges at the side or top when you use Pick Silent AirPrint printer. The Edge test now also prints through AirPrint.',
+      '✨ Smaller fixes: a greyed-out paper size now says why when you tap it, the Layout screen is no longer headed by a leftover design name, the frame list says 2x6 first (also fits the 2.5 x 7.5 cm keychain), and each made print in the Photographer desk no longer has its own Print button.'
+    ]
+  },
   {
     date: '2026-12-06', title: 'Screen Designer: Resizable live camera window on branded cards, custom Scan & Print icon buttons, Result screen branding & reusable design files', for: ['website', 'app', 'android', 'ipad'],
     items: [

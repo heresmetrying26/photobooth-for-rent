@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-07) — "Colour digital copy" tick for B&W receipts (uncommitted, no real print or phone download checked)
+
+- **Ask:** owner: even when the receipt prints B&W, let the digital copy stay coloured, with a tick to turn it on.
+- **Change (`protected/src/booth.src.html`):** `printPrefs.colourDigital` (default false, saved with the setup via `printPrefsChanged`, kept by `cleanPrintPrefs`). Tick `#colourDigitalToggle` in `#colourDigitalRow` under "Receipt template style" (Design > Text), shown by `refreshTitleUI` only for `kind === 'receipt' && !color` layouts; synced in `applyPrintPrefs`. `composeReceipt` uses `photoColor = color || (receiptDigitalColour && !receiptPrintGrey)` for the photo greying (`ditherRegion`) and the sticker mono mode (`rMono`), so paper/ink stay the B&W design. `uploadLayoutForQR` (QR, Drive/local share, backup folder, laptop online copy) skips the preview reuse when `wantsColourDigitalCopy(layoutKey)` and renders a fresh hi-res copy with `receiptDigitalColour` on (reset in `finally`). Print path (`buildPrintCanvas`) never sets the flag; the on-screen finished photo stays B&W like the print.
+- **Tests:** `scripts/test-colour-digital-copy.mjs` (static wiring). In the local preview the tick shows for `receipt`, hides for `receiptc`, ticks, toasts; no boot errors. No real composite with camera shots was rendered (camera blocked in the preview).
+- **Client note (draft for `updates.mjs` when released, all platforms):** "Black & white receipts can now give guests a colour photo: tick Colour digital copy under Receipt template style. The receipt still prints in black & white, and the photo from the QR code keeps its colours."
+
 ## Unreleased (2026-12-07) — HiTi printers follow the HiTi's own Paper Size, like DSLRBooth (uncommitted, NOT checked on a real HiTi)
 
 - **Ask:** the HiTi P525L client (ex-DSLRBooth) sets "6x4-Split (6x2 2 prints)" in the HiTi Printing preferences and expects every print to follow it. Released 1.1.156 picked the paper per job (Auto match), switching Split back to 6x4 for single-photo 4R. Owner chose: always follow the HiTi window, and tell clients.

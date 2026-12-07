@@ -30484,6 +30484,12 @@ If you want to offset all timestamps of a track such that the first one is zero,
             <select class="label-input" id="receiptStyleSelect" style="font-family:'Manrope',sans-serif; font-size:14px;" aria-label="Receipt template style"></select>
             <p class="panel-hint" style="margin:2px 0 0;">Choose a thermal receipt layout (music player, zine, card, gazette, minimalist…).</p>
           </div>
+          <div id="colourDigitalRow" style="display:none; margin-top:12px;">
+            <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer;">
+              <input type="checkbox" id="colourDigitalToggle" style="width:18px; height:18px; margin:2px 0 0; flex:none;">
+              <span><b>Colour digital copy</b><br><span class="panel-hint" style="margin:0;">The receipt still prints in black &amp; white, but the photo guests get from the QR code (and the saved copy) keeps its colours.</span></span>
+            </label>
+          </div>
           <div id="receiptNoteRow" style="margin-top:12px;">
             <p class="sub-label">Receipt note &amp; social handle (optional)</p>
             <input type="text" class="label-input" id="receiptNoteInput" maxlength="45"
@@ -42775,16 +42781,25 @@ If you want to offset all timestamps of a track such that the first one is zero,
           shotCanvases.every(Boolean));
       }
 
+      function wantsColourDigitalCopy(layoutKey) {
+        try {
+          const d = layoutDef(layoutKey);
+          return !!(printPrefs && printPrefs.colourDigital && d && d.kind === 'receipt' && !d.color && !plainResult);
+        } catch (e) { return false; }
+      }
       async function uploadLayoutForQR(layoutKey, onRetry, opts) {
         const isPhotoman = !!(opts && opts.photoman) || isPhotomanSave();
         const _dgT0 = performance.now();
         if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'uploadLayoutForQR start (' + layoutKey + ')', { state: 'start', layout: layoutKey }, true);
         let srcCanvas = previewCanvas;
-        const canReusePreview = canReusePreviewCanvas(layoutKey);
+        // "Colour digital copy" (Setup > Event name, B&W receipt layouts): the screen and the print stay B&W, the guest's file is drawn again in colour.
+        const colourCopy = wantsColourDigitalCopy(layoutKey);
+        const canReusePreview = !colourCopy && canReusePreviewCanvas(layoutKey);
         if (!canReusePreview) {
           srcCanvas = document.createElement('canvas');
           srcCanvas._hiRes = true;
-          renderCompositeToCanvas(layoutKey, srcCanvas);
+          receiptDigitalColour = colourCopy;
+          try { renderCompositeToCanvas(layoutKey, srcCanvas); } finally { receiptDigitalColour = false; }
         }
         // High-quality JPEG: preserves fine high-DPI detail while keeping QR generation and download fast on booth Wi-Fi.
         // Flattened onto white first so any transparent edges don't turn black.
@@ -62062,6 +62077,8 @@ async function encodeMp4(framesObj, opts) {
         return receiptTimes[n];
       }
       let receiptPrintGrey = false;
+      // On only while the digital copy (QR / saved file) of a B&W receipt is drawn with "Colour digital copy" ticked: photos and stickers keep their colour.
+      let receiptDigitalColour = false;
       let receiptPrint58 = false;
       function receiptBoxBlur(src, w, h, r) {
         const n = w * h, tmp = new Float32Array(n), out = new Float32Array(n);
@@ -62225,6 +62242,7 @@ async function encodeMp4(framesObj, opts) {
       ];
       function composeReceipt(layoutKey, targetCanvas, shots) {
         const W = RECEIPT_W, color = !!layoutDef(layoutKey).color;
+        const photoColor = color || (receiptDigitalColour && !receiptPrintGrey);
         const sc = (!receiptPrintGrey && isOutputTarget(targetCanvas)) ? 2 : 1;
         const style = RECEIPT_STYLES.some(x => x[0] === receiptStyle) ? receiptStyle : 'classic';
         const mono = "'Courier New', Courier, 'Liberation Mono', monospace";
@@ -62302,7 +62320,7 @@ async function encodeMp4(framesObj, opts) {
             ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, w, h);
             if (img) drawImageCover(ctx, img, x, y, w, h);
             ctx.restore();
-            if (!color || receiptPrintGrey) ditherRegion(ctx, x * sc, y * sc, w * sc, h * sc);
+            if (!photoColor || receiptPrintGrey) ditherRegion(ctx, x * sc, y * sc, w * sc, h * sc);
             if (o.border) {
               ctx.save();
               ctx.strokeStyle = ink; ctx.lineWidth = o.border;
@@ -62377,7 +62395,7 @@ async function encodeMp4(framesObj, opts) {
         const finishCanvas = (ctx) => {
           ctx.restore();
           const ov = overlay; overlay = null;
-          const rMono = receiptPrintGrey ? 'grey' : (color ? '' : 'f:bw');
+          const rMono = receiptPrintGrey ? 'grey' : (photoColor ? '' : 'f:bw');
           if (typeof pbCaptureDecorBase === 'function') pbCaptureDecorBase(targetCanvas, layoutKey, shots, rMono, true);
           try { if (typeof drawDecorLayer === 'function') drawDecorLayer(ctx, targetCanvas.width, targetCanvas.height, rMono); } finally { overlay = ov; }
           return targetCanvas;
@@ -63190,6 +63208,14 @@ async function encodeMp4(framesObj, opts) {
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
       }
+      (function () {
+        var cdTg = document.getElementById('colourDigitalToggle');
+        if (cdTg) cdTg.addEventListener('change', function () {
+          printPrefs.colourDigital = cdTg.checked;
+          if (typeof printPrefsChanged === 'function') printPrefsChanged();
+          showToast(cdTg.checked ? 'Prints stay black & white. The QR photo will be in colour.' : 'The QR photo will be black & white, like the print.', 3500);
+        });
+      })();
       if (receiptNoteInput) {
         receiptNoteInput.addEventListener('input', function () {
           receiptCustomNote = receiptNoteInput.value.slice(0, 45);
@@ -63204,6 +63230,9 @@ async function encodeMp4(framesObj, opts) {
         var isRcLay = typeof layoutDef === 'function' && layoutDef() && layoutDef().kind === 'receipt';
         if (receiptStyleRow) receiptStyleRow.style.display = isRcLay ? '' : 'none';
         if (receiptStyleSelect) receiptStyleSelect.value = receiptStyle;
+        var cdRow = document.getElementById('colourDigitalRow'), cdTg = document.getElementById('colourDigitalToggle');
+        if (cdRow) cdRow.style.display = (isRcLay && !layoutDef().color) ? '' : 'none';
+        try { if (cdTg) cdTg.checked = !!(printPrefs && printPrefs.colourDigital); } catch (e) { }   // printPrefs is a let further down
         var needsKick = isRcLay || titleStyle === 'wedding' || titleStyle === 'turns' || titleStyle === 'blocks' || titleStyle === 'bignum' || titleStyle === 'minimal' || titleStyle === 'editorial' || titleStyle === 'filmframe' || titleStyle === 'retroscript' || titleStyle === 'goldnum';
         document.getElementById('kickerRow').style.display = needsKick ? '' : 'none';
         kickerInput.placeholder = isRcLay ? 'e.g. LIVE SESSION · STEREO' : ({ wedding: 'e.g. THE WEDDING OF', turns: 'e.g. TURNS ONE', blocks: 'e.g. TURNS ONE', bignum: 'e.g. 18', minimal: 'e.g. STUDIO 4-CUT', editorial: 'e.g. THE ARCHIVE', filmframe: 'e.g. ISO 400 · ROLL 01', retroscript: 'e.g. We just got married!', goldnum: 'e.g. 30 BIRTHDAY' }[titleStyle] || '');
@@ -69319,7 +69348,7 @@ async function encodeMp4(framesObj, opts) {
       const MAX_COPIES = 10;
       const PRINT_TXT = { txtPrint: 'Print', txtPrinting: 'Printing, please hold…', txtCopies: 'How many copies?', txtLimit: 'That’s all the prints for this session' };
       // Saved with the setup (every device on the code gets them).
-      let printPrefs = { guestBtn: true, auto: false, printFirst: false, copies: 1, guestCopies: false, guestReq: false, preview: true, fit: 'auto', photoSize: '', borderless: false, thermalQuality: 'best', printerQuality: 'best', pqSet: false, mediaType: '', singleStrip: false, cutLine: 'faint', posterDpi: 0, edges: { t: 0, b: 0, l: 0, r: 0 }, voucherPrinter: false, splitTier: false, txtPrint: '', txtPrinting: '', txtCopies: '', txtLimit: '' };
+      let printPrefs = { guestBtn: true, auto: false, printFirst: false, copies: 1, guestCopies: false, guestReq: false, preview: true, fit: 'auto', photoSize: '', borderless: false, thermalQuality: 'best', printerQuality: 'best', pqSet: false, mediaType: '', singleStrip: false, cutLine: 'faint', posterDpi: 0, edges: { t: 0, b: 0, l: 0, r: 0 }, voucherPrinter: false, splitTier: false, colourDigital: false, txtPrint: '', txtPrinting: '', txtCopies: '', txtLimit: '' };
       // Edges (per printer), in mm: + moves the picture in from that edge (for a printer that cuts it off), − moves it out (for a white line).
       const EDGE_MAX = 10, EDGE_MIN = -5;
       function cleanEdges(e) {
@@ -69346,6 +69375,7 @@ async function encodeMp4(framesObj, opts) {
           edges: cleanEdges(p.edges),
           voucherPrinter: !!p.voucherPrinter,
           splitTier: !!p.splitTier,          // "Separate B&W and colour prints" (Setup > Layout); off unless the renter turns it on
+          colourDigital: !!p.colourDigital,  // B&W receipt layouts: the QR / saved digital copy keeps the photos in colour (the print stays B&W)
           txtPrint: txt(p.txtPrint, 24), txtPrinting: txt(p.txtPrinting, 60), txtCopies: txt(p.txtCopies, 40), txtLimit: txt(p.txtLimit, 70)
         };
       }
@@ -128879,6 +128909,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         var tierWas = tierSplit;
         printPrefs = cleanPrintPrefs(p);
         tierSplit = !!printPrefs.splitTier;
+        try { var cdTg = document.getElementById('colourDigitalToggle'); if (cdTg) cdTg.checked = !!printPrefs.colourDigital; } catch (e) { }
         autoPrint = printPrefs.auto;
         opCopies = printPrefs.copies;
         if (tierWas !== tierSplit) { try { buildLayoutPicker(); refreshTierUI(); } catch (e) { } }      // tags and steps appear / go away

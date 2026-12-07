@@ -4,6 +4,10 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-07 — Release Desktop 1.1.159 (Laptop app only)
+
+- Ships the Windows "Turn this screen" commit (entry below). Android / iPad booth copies carry the hidden block only (shown only when the desktop app reports support), so no Android or iPad tag.
+
 ## Unreleased (2026-12-07) — Laptop app: turn the Windows screen from Setup (turn tested on this laptop; buttons not clicked in a built app)
 
 - **Ask:** owner: a button to put a Windows laptop/monitor into portrait without going to Windows display settings (mirror booths).

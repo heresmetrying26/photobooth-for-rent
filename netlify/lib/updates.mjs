@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.159', date: '2026-12-07' },
   { version: '1.1.158', date: '2026-12-07' },
   { version: '1.1.157', date: '2026-12-07' },
   { version: '1.1.156', date: '2026-12-07' },
@@ -449,6 +450,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.159: turn the screen to portrait from Setup', for: ['app'], app: '1.1.159',
+    items: [
+      '🖥️ Laptop app on Windows: you can now turn the screen to portrait right from the app. Go to Setup, Session, Screens, Display & lock and use Turn this screen. Handy for mirror booths with the monitor standing up.',
+      '↩️ After turning, press Keep. If the picture looks wrong, press Undo, or wait 15 seconds and the screen goes back by itself.'
+    ]
+  },
   {
     date: '2026-12-07', title: 'Desktop 1.1.158, Android 1.2.72, iPad & iPhone 1.1.81 & Website: bigger live view for mirror booths', for: ['website', 'app', 'android', 'ipad'], app: '1.1.158', android: '1.2.72', ipad: '1.1.81',
     items: [

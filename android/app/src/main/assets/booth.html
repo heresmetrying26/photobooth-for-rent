@@ -40838,14 +40838,48 @@ If you want to offset all timestamps of a track such that the first one is zero,
       function isDoubleStripDesign(key) {
         try {
           var k = key || currentLayout, d = layoutDef(k);
-          if (d.kind !== 'frame' || k !== 'myframe' || typeof activeFrame !== 'function' || typeof framePairsGeom !== 'function') return false;
-          var f = activeFrame();
+          if (d.kind !== 'frame' || k !== 'myframe' || typeof activeFrame !== 'function') return false;
+          return frameIsDoubleStrip(activeFrame());
+        } catch (e) { return false; }
+      }
+      function frameIsDoubleStrip(f) {
+        try {
+          if (typeof framePairsGeom !== 'function') return false;
           if (!f || !(f.w > 0) || !(f.h > 0) || f.w >= f.h || !Array.isArray(f.spots) || f.spots.length < 4) return false;
           var r = f.w / f.h;
           if (r < 0.6 || r > 0.72) return false;
           if (!framePairsGeom(f)) return false;
           return f.spots.every(function (sp) { return sp.x + sp.w <= 0.51 || sp.x >= 0.49; });
         } catch (e) { return false; }
+      }
+      // What a layout prints as, for a payment option's "Print size": 'strip' (2x6 strips, or a 4x6 design of two strips the
+      // printer cuts), '4r' (a 4x6 sheet, landscape, card, collage) or 'receipt' (thermal receipts: neither size).
+      function layoutPaySize(key) {
+        try {
+          var k = key || currentLayout;
+          if (/^frame:/.test(k) || k === 'myframe') {
+            var f = /^frame:/.test(k) ? (typeof frameById === 'function' ? frameById(k.slice(6)) : null) : (typeof activeFrame === 'function' ? activeFrame() : null);
+            if (!f || !(f.w > 0) || !(f.h > 0)) return '4r';
+            return (f.w / f.h < 0.45 || frameIsDoubleStrip(f)) ? 'strip' : '4r';
+          }
+          if (/^sheet:/.test(k) || k === 'framesheet') return '4r';
+          var d = LAYOUT_DEFS[k];
+          if (d && d.kind === 'receipt') return 'receipt';
+          return isStripLayout(k) ? 'strip' : '4r';
+        } catch (e) { return '4r'; }
+      }
+      // The print size the guest's payment option allows ('strip' | '4r'), or null for any size.
+      function sessionPaySize() {
+        try {
+          if (typeof payActive !== 'function' || !payActive() || !payCfg || !payCfg.dual || !sessionPayLabel) return null;
+          var o = payOptionByLabel(sessionPayLabel);
+          return o && (o.size === 'strip' || o.size === '4r') ? o.size : null;
+        } catch (e) { return null; }
+      }
+      function filterPaySize(keys) {
+        var sz = sessionPaySize();
+        if (!sz || !Array.isArray(keys)) return keys;
+        return keys.filter(function (k) { return layoutPaySize(k) === sz; });
       }
 
       const LAYOUTS = {
@@ -41031,7 +41065,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         try {
           var pt = document.getElementById('propTray');
           if (pt && !pt.classList.contains('all')) pt.querySelectorAll('.prop-btn.extra canvas').forEach(pbReleaseCanvas);
-          var gt = document.getElementById('gsoTray');
+          var gt = gsoDoc().getElementById('gsoTray');
           if (gt && !document.body.classList.contains('decorating')) {
             if (typeof _gsoTrayGen === 'number') _gsoTrayGen++;
             gt.querySelectorAll('canvas').forEach(pbReleaseCanvas);
@@ -47183,6 +47217,7 @@ async function encodeMp4(framesObj, opts) {
         try { window._pbLastToastAt = Date.now(); } catch (e) { }
         toast.textContent = msg;
         toast.classList.add('toast-visible');
+        try { if (typeof guestToast === 'function') guestToast(msg, duration); } catch (e) { }
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => toast.classList.remove('toast-visible'), duration || 3200);
       }
@@ -56752,7 +56787,7 @@ async function encodeMp4(framesObj, opts) {
       }
 
       function refreshCropUI() {
-        var slotsContainer = document.getElementById('gsoCropSlots');
+        var slotsContainer = gsoDoc().getElementById('gsoCropSlots');
         if (slotsContainer) {
           slotsContainer.innerHTML = '';
           var count = (Array.isArray(shotCanvases) && shotCanvases.filter(Boolean).length) || shotsNeeded() || 4;
@@ -56773,8 +56808,8 @@ async function encodeMp4(framesObj, opts) {
           }
         }
         var curCrop = shotCrops[selCropShot] || { zoom: 1, panX: 0, panY: 0 };
-        var zSlider = document.getElementById('gsoCropZoomSlider');
-        var zVal = document.getElementById('gsoZoomVal');
+        var zSlider = gsoDoc().getElementById('gsoCropZoomSlider');
+        var zVal = gsoDoc().getElementById('gsoZoomVal');
         if (zSlider) zSlider.value = String(curCrop.zoom || 1.0);
         if (zVal) zVal.textContent = (curCrop.zoom || 1.0).toFixed(2) + '×';
       }
@@ -56783,7 +56818,7 @@ async function encodeMp4(framesObj, opts) {
       function wireGsoModeTabs() {
         if (gsoTabsWired) return;
         gsoTabsWired = true;
-        var tabs = document.querySelectorAll('.gso-mode-tab');
+        var tabs = gsoDoc().querySelectorAll('.gso-mode-tab');
         tabs.forEach(function (t) {
           t.addEventListener('click', function () {
             gsoSetMode(t.dataset.mode);
@@ -56793,19 +56828,19 @@ async function encodeMp4(framesObj, opts) {
 
       function gsoSetMode(mode) {
         gsoMode = mode || 'stickers';
-        document.querySelectorAll('.gso-mode-tab').forEach(function (t) {
+        gsoDoc().querySelectorAll('.gso-mode-tab').forEach(function (t) {
           t.classList.toggle('on', t.dataset.mode === gsoMode);
         });
-        var sp = document.getElementById('gsoStickersPane');
-        var tp = document.getElementById('gsoTextPane');
-        var cp = document.getElementById('gsoCropPane');
-        var dp = document.getElementById('gsoDrawPane');
+        var sp = gsoDoc().getElementById('gsoStickersPane');
+        var tp = gsoDoc().getElementById('gsoTextPane');
+        var cp = gsoDoc().getElementById('gsoCropPane');
+        var dp = gsoDoc().getElementById('gsoDrawPane');
         if (sp) sp.classList.toggle('hidden', gsoMode !== 'stickers');
         if (tp) tp.classList.toggle('hidden', gsoMode !== 'text');
         if (cp) cp.classList.toggle('hidden', gsoMode !== 'crop');
         if (dp) dp.classList.toggle('hidden', gsoMode !== 'draw');
 
-        var sub = document.querySelector('.gso-sub');
+        var sub = gsoDoc().querySelector('.gso-sub');
         if (sub) {
           if (gsoMode === 'crop') sub.textContent = 'Tap photo to select · drag to pan · pinch to zoom';
           else if (gsoMode === 'text') sub.textContent = 'Type caption · choose font, color & style';
@@ -56830,15 +56865,15 @@ async function encodeMp4(framesObj, opts) {
       function wireCropControls() {
         if (cropControlsWired) return;
         cropControlsWired = true;
-        var zSlider = document.getElementById('gsoCropZoomSlider');
-        var zIn = document.getElementById('gsoCropZoomIn');
-        var zOut = document.getElementById('gsoCropZoomOut');
-        var rBtn = document.getElementById('gsoCropResetBtn');
-        var nUp = document.getElementById('gsoNudgeUp');
-        var nDown = document.getElementById('gsoNudgeDown');
-        var nLeft = document.getElementById('gsoNudgeLeft');
-        var nRight = document.getElementById('gsoNudgeRight');
-        var nCenter = document.getElementById('gsoNudgeReset');
+        var zSlider = gsoDoc().getElementById('gsoCropZoomSlider');
+        var zIn = gsoDoc().getElementById('gsoCropZoomIn');
+        var zOut = gsoDoc().getElementById('gsoCropZoomOut');
+        var rBtn = gsoDoc().getElementById('gsoCropResetBtn');
+        var nUp = gsoDoc().getElementById('gsoNudgeUp');
+        var nDown = gsoDoc().getElementById('gsoNudgeDown');
+        var nLeft = gsoDoc().getElementById('gsoNudgeLeft');
+        var nRight = gsoDoc().getElementById('gsoNudgeRight');
+        var nCenter = gsoDoc().getElementById('gsoNudgeReset');
 
         function setCrop(fn) {
           shotCrops[selCropShot] = shotCrops[selCropShot] || { zoom: 1, panX: 0, panY: 0 };
@@ -56887,7 +56922,7 @@ async function encodeMp4(framesObj, opts) {
       ];
 
       function syncTextChipsFromSelection() {
-        var note = document.getElementById('gsoTextLiveNote');
+        var note = gsoDoc().getElementById('gsoTextLiveNote');
         var d = (selGuestDecor >= 0 && guestDecor[selGuestDecor]) ? guestDecor[selGuestDecor] : null;
         var isSelText = !!(d && d.src && d.src.indexOf('t:') === 0);
         if (note) note.hidden = !isSelText;
@@ -56898,11 +56933,11 @@ async function encodeMp4(framesObj, opts) {
         if (data.f) customTextState.font = data.f;
         if (data.c) customTextState.color = data.c;
         if (data.st) customTextState.style = data.st;
-        var sc = document.getElementById('gsoColorSwatches');
+        var sc = gsoDoc().getElementById('gsoColorSwatches');
         if (sc) sc.querySelectorAll('.gso-swatch').forEach(function (s) { s.classList.toggle('on', s.dataset.color === customTextState.color); });
-        var fc = document.getElementById('gsoFontChips');
+        var fc = gsoDoc().getElementById('gsoFontChips');
         if (fc) fc.querySelectorAll('.gso-font-chip').forEach(function (c) { c.classList.toggle('on', c.dataset.font === customTextState.font); });
-        var stc = document.getElementById('gsoStyleChips');
+        var stc = gsoDoc().getElementById('gsoStyleChips');
         if (stc) stc.querySelectorAll('.gso-style-chip').forEach(function (c) { c.classList.toggle('on', c.dataset.style === customTextState.style); });
       }
       function applyLiveTextStyleToSelection() {
@@ -56923,12 +56958,12 @@ async function encodeMp4(framesObj, opts) {
       function wireTextControls() {
         if (textControlsWired) return;
         textControlsWired = true;
-        var tc = document.getElementById('gsoTrendChips');
-        var sc = document.getElementById('gsoColorSwatches');
-        var fc = document.getElementById('gsoFontChips');
-        var stc = document.getElementById('gsoStyleChips');
-        var input = document.getElementById('gsoCustomTextInput');
-        var addBtn = document.getElementById('gsoAddTextBtn');
+        var tc = gsoDoc().getElementById('gsoTrendChips');
+        var sc = gsoDoc().getElementById('gsoColorSwatches');
+        var fc = gsoDoc().getElementById('gsoFontChips');
+        var stc = gsoDoc().getElementById('gsoStyleChips');
+        var input = gsoDoc().getElementById('gsoCustomTextInput');
+        var addBtn = gsoDoc().getElementById('gsoAddTextBtn');
 
         if (tc) {
           tc.innerHTML = '';
@@ -57272,14 +57307,14 @@ async function encodeMp4(framesObj, opts) {
       }
 
       function refreshGuestStickerControls(opts) {
-        var tools = document.getElementById('gsoTools');
+        var tools = gsoDoc().getElementById('gsoTools');
         if (tools) {
           var hasSel = selGuestDecor >= 0 && guestDecor[selGuestDecor];
           tools.style.display = hasSel ? 'flex' : 'none';
         }
-        var undoBtn = document.getElementById('gsoUndoBtn');
+        var undoBtn = gsoDoc().getElementById('gsoUndoBtn');
         if (undoBtn) undoBtn.disabled = !(Array.isArray(guestDecor) && guestDecor.length > 0);
-        var skipBtn = document.getElementById('gsoSkipBtn');
+        var skipBtn = gsoDoc().getElementById('gsoSkipBtn');
         if (skipBtn) skipBtn.textContent = (Array.isArray(guestDecor) && guestDecor.length > 0) ? 'Clear' : 'Skip';
         if (typeof syncTextChipsFromSelection === 'function') syncTextChipsFromSelection();
         if (typeof gsoView !== 'undefined') gsoView._rectCache = null;
@@ -57293,12 +57328,20 @@ async function encodeMp4(framesObj, opts) {
       var gsoView = { z: 1, tx: 0, ty: 0, w: 0, h: 0, bw: 0, bh: 0 };    // zoom and pan inside the editor (screen pixels)
       var gsoRO = null;
       var GSO_MAX_ZOOM = 4;
-      function gsoBox() { return document.getElementById('gsoCanvasBox'); }
+      // While the guest decorates on the guest monitor (touch screen), the editor lives in that window's document.
+      var gsoOnGuest = false;
+      function gsoDoc() { try { if (gsoOnGuest && typeof G !== 'undefined' && G && G.d) return G.d; } catch (e) { } return document; }
+      function gsoBox() { return gsoDoc().getElementById('gsoCanvasBox'); }
       function gsoMounted() { var b = gsoBox(); return !!(b && previewCanvas.parentNode === b); }
       function gsoMount() {
-        var ov = document.getElementById('guestStickerOverlay'), box = gsoBox();
+        var ov = gsoDoc().getElementById('guestStickerOverlay'), box = gsoBox();
         if (!ov || !box) return;
-        if (ov.parentNode !== document.body) document.body.appendChild(ov);
+        // A touch guest monitor (traditional booth): the guest decorates there, not on the laptop.
+        if (!gsoOnGuest && typeof guestTouchHost === 'function' && guestTouchHost() && guestHostIn(ov, ['decorating'])) {
+          gsoOnGuest = true;
+          try { guestWin.addEventListener('resize', gsoLayout); } catch (e) { }
+          setTimeout(function () { try { gsoLayout(); } catch (e) { } }, 60);
+        } else if (!gsoOnGuest && ov.parentNode !== document.body) document.body.appendChild(ov);
         if (previewCanvas.parentNode !== box) {
           gsoHome = { parent: previewCanvas.parentNode, next: previewCanvas.nextSibling };
           box.appendChild(previewCanvas);
@@ -57320,13 +57363,19 @@ async function encodeMp4(framesObj, opts) {
           try { gsoHome.parent.insertBefore(previewCanvas, nx); } catch (e) { gsoHome.parent.appendChild(previewCanvas); }
         }
         gsoHome = null;
+        if (gsoOnGuest) {
+          var gov = gsoDoc().getElementById('guestStickerOverlay');
+          try { if (guestWin) guestWin.removeEventListener('resize', gsoLayout); } catch (e) { }
+          gsoOnGuest = false;
+          if (gov && typeof guestHostOut === 'function') guestHostOut(gov, ['decorating']);
+        }
         gPtrs = {}; gpinch = null; gpan = null; gdrag = null; gCropDrag = null; gCropPinch = null;
         var st = previewCanvas.style;
         st.width = ''; st.height = ''; st.left = ''; st.top = ''; st.transform = '';
         // Release guest sticker tray canvases when the editor closes so 96x96 GPU tiles don't linger during printing.
         try {
           if (typeof _gsoTrayGen === 'number') _gsoTrayGen++;
-          var gt = document.getElementById('gsoTray');
+          var gt = gsoDoc().getElementById('gsoTray');
           if (gt) {
             if (typeof pbReleaseCanvas === 'function') gt.querySelectorAll('canvas').forEach(pbReleaseCanvas);
             gt.innerHTML = '';
@@ -57357,7 +57406,7 @@ async function encodeMp4(framesObj, opts) {
         v._rectCache = null;
         if (previewCanvas) previewCanvas._unitCache = null;
         previewCanvas.style.transform = v.z === 1 ? '' : 'translate(' + v.tx.toFixed(1) + 'px,' + v.ty.toFixed(1) + 'px) scale(' + v.z.toFixed(3) + ')';
-        var zi = document.getElementById('gsoZoomIn'), zo = document.getElementById('gsoZoomOut'), zf = document.getElementById('gsoZoomFit');
+        var zi = gsoDoc().getElementById('gsoZoomIn'), zo = gsoDoc().getElementById('gsoZoomOut'), zf = gsoDoc().getElementById('gsoZoomFit');
         if (zi) zi.disabled = v.z >= GSO_MAX_ZOOM - 0.01;
         if (zo) zo.disabled = v.z <= 1.001;
         if (zf) zf.disabled = v.z <= 1.001;
@@ -57388,7 +57437,7 @@ async function encodeMp4(framesObj, opts) {
       }
       // The Size / Turn / Copy / Remove bar sits just under the selected sticker (or above it when there is no room).
       function gsoPlaceTools() {
-        var tools = document.getElementById('gsoTools'), stage = document.getElementById('gsoStage');
+        var tools = gsoDoc().getElementById('gsoTools'), stage = gsoDoc().getElementById('gsoStage');
         if (!tools || !stage || tools.style.display === 'none' || !gsoMounted()) return;
         var d = guestDecor[selGuestDecor];
         if (!d) return;
@@ -57440,7 +57489,7 @@ async function encodeMp4(framesObj, opts) {
 
       var _gsoTrayGen = 0;
       function buildGuestStickerTray() {
-        var tray = document.getElementById('gsoTray');
+        var tray = gsoDoc().getElementById('gsoTray');
         if (!tray) return;
         var trayGen = ++_gsoTrayGen;
         if (typeof pbReleaseCanvas === 'function') tray.querySelectorAll('canvas').forEach(pbReleaseCanvas);
@@ -57452,7 +57501,7 @@ async function encodeMp4(framesObj, opts) {
         if (!views.length && !hasMine) views = [{ id: 'all', label: '✨ All', items: STICKERS }];
         if (hasMine) views.push({ id: 'mine', label: '🖼 My props', items: [] });
         if (!views.some(function (v) { return v.id === gsoPack; })) gsoPack = views[0].id;
-        var packRow = document.getElementById('gsoPacks');
+        var packRow = gsoDoc().getElementById('gsoPacks');
         if (packRow) {
           packRow.innerHTML = '';
           packRow.hidden = views.length < 2;                       // one package only: no tabs needed
@@ -57587,7 +57636,7 @@ async function encodeMp4(framesObj, opts) {
       function wireDrawControls() {
         if (drawControlsWired) return;
         drawControlsWired = true;
-        var sc = document.getElementById('gsoInkColors'), sz = document.getElementById('gsoInkSizes'), clr = document.getElementById('gsoInkClear');
+        var sc = gsoDoc().getElementById('gsoInkColors'), sz = gsoDoc().getElementById('gsoInkSizes'), clr = gsoDoc().getElementById('gsoInkClear');
         if (sc) {
           sc.innerHTML = '';
           INK_COLORS.forEach(function (col) {
@@ -57827,19 +57876,19 @@ async function encodeMp4(framesObj, opts) {
             if (selGuestDecor >= 0 && guestDecor[selGuestDecor]) { fn(guestDecor[selGuestDecor]); gsoRedraw({ decorOnly: true }); }
           };
         }
-        var szDown = document.getElementById('gsoSizeDown');
+        var szDown = gsoDoc().getElementById('gsoSizeDown');
         if (szDown) szDown.addEventListener('click', withSel(function (d) { d.s = Math.max(0.06, d.s - 0.04); }));
-        var szUp = document.getElementById('gsoSizeUp');
+        var szUp = gsoDoc().getElementById('gsoSizeUp');
         if (szUp) szUp.addEventListener('click', withSel(function (d) { d.s = Math.min(0.85, d.s + 0.04); }));
-        var rotBtn = document.getElementById('gsoRotate');
+        var rotBtn = gsoDoc().getElementById('gsoRotate');
         if (rotBtn) rotBtn.addEventListener('click', withSel(function (d) { d.r = ((d.r || 0) + 25) % 360; }));
-        var dupBtn = document.getElementById('gsoDup');
+        var dupBtn = gsoDoc().getElementById('gsoDup');
         if (dupBtn) dupBtn.addEventListener('click', withSel(function (cur) {
           guestDecor.push(Object.assign({}, cur, { x: Math.min(0.92, cur.x + 0.05), y: Math.min(0.92, cur.y + 0.05) }));
           selGuestDecor = guestDecor.length - 1;
           refreshGuestStickerControls({ skipPlace: true });
         }));
-        var delBtn = document.getElementById('gsoDelete');
+        var delBtn = gsoDoc().getElementById('gsoDelete');
         if (delBtn) delBtn.addEventListener('click', withSel(function () {
           guestDecor.splice(selGuestDecor, 1);
           selGuestDecor = -1;
@@ -57854,13 +57903,13 @@ async function encodeMp4(framesObj, opts) {
             gsoZoomAt(f ? gsoView.z * f : 1, fc ? fc.x : null, fc ? fc.y : null);
           };
         }
-        var zIn = document.getElementById('gsoZoomIn'), zOut = document.getElementById('gsoZoomOut'), zFit = document.getElementById('gsoZoomFit');
+        var zIn = gsoDoc().getElementById('gsoZoomIn'), zOut = gsoDoc().getElementById('gsoZoomOut'), zFit = gsoDoc().getElementById('gsoZoomFit');
         if (zIn) zIn.addEventListener('click', zoomBy(1.5));
         if (zOut) zOut.addEventListener('click', zoomBy(1 / 1.5));
         if (zFit) zFit.addEventListener('click', zoomBy(0));
 
         // Portrait: the sticker sheet has three heights. Tap the handle to step through them, or drag it up / down.
-        var grab = document.getElementById('gsoGrab'), panel = document.getElementById('gsoPanel');
+        var grab = gsoDoc().getElementById('gsoGrab'), panel = gsoDoc().getElementById('gsoPanel');
         if (grab && panel) {
           var order = ['s', 'm', 'l'], gy = null;
           var setSize = function (sz) { panel.dataset.size = sz; try { localStorage.setItem('pb_gso_sheet', sz); } catch (err) { } };
@@ -57881,7 +57930,7 @@ async function encodeMp4(framesObj, opts) {
 
       function guestStickersPhase(opts) {
         return new Promise(function (resolve) {
-          var overlay = document.getElementById('guestStickerOverlay');
+          var overlay = gsoDoc().getElementById('guestStickerOverlay');
           if (!overlay) { resolve(); return; }
           var fromResult = !!(opts && opts.fromResult);
           sess.decorating = true; sess.decoFromResult = fromResult;
@@ -57897,7 +57946,7 @@ async function encodeMp4(framesObj, opts) {
           buildGuestStickerTray();
           refreshGuestStickerControls({ skipPlace: true });
           if (typeof updateGuestFlowSteps === 'function') updateGuestFlowSteps('decorate');
-          var bwBadge = document.getElementById('gsoBwBadge');
+          var bwBadge = gsoDoc().getElementById('gsoBwBadge');
           if (bwBadge) bwBadge.hidden = !(typeof isBwReceiptLayoutNow === 'function' && isBwReceiptLayoutNow());
 
           video.style.display = 'none';
@@ -57910,8 +57959,8 @@ async function encodeMp4(framesObj, opts) {
 
           var totalSec = guestStickerSec;                 // set in Setup; 0 = no timer, the guest taps Done when finished
           var leftSec = totalSec;
-          var secEl = document.getElementById('gsoTimerSec');
-          var fillEl = document.getElementById('gsoTimerFill');
+          var secEl = gsoDoc().getElementById('gsoTimerSec');
+          var fillEl = gsoDoc().getElementById('gsoTimerFill');
           var pillEl = overlay.querySelector('.gso-timer-pill'), barEl = overlay.querySelector('.gso-timer-bar');
           if (pillEl) pillEl.style.display = totalSec > 0 ? '' : 'none';
           if (barEl) barEl.style.display = totalSec > 0 ? '' : 'none';
@@ -57919,7 +57968,7 @@ async function encodeMp4(framesObj, opts) {
           if (fillEl) fillEl.style.width = '100%';
           if (pillEl) pillEl.classList.remove('low');
           sess.decoPreview = false; overlay.classList.remove('previewing');
-          var pvBtn = document.getElementById('gsoPreviewBtn');
+          var pvBtn = gsoDoc().getElementById('gsoPreviewBtn');
           if (pvBtn) pvBtn.textContent = '👁 Preview';
 
           var timer = totalSec > 0 ? setInterval(function () {
@@ -57963,7 +58012,7 @@ async function encodeMp4(framesObj, opts) {
           }
           sess.decoEnd = finish;
 
-          var doneBtn = document.getElementById('gsoDoneBtn');
+          var doneBtn = gsoDoc().getElementById('gsoDoneBtn');
           if (doneBtn) {
             doneBtn.textContent = fromResult
               ? '✓ Save Changes'
@@ -57975,7 +58024,7 @@ async function encodeMp4(framesObj, opts) {
               finish();
             };
           }
-          var undoBtn = document.getElementById('gsoUndoBtn');
+          var undoBtn = gsoDoc().getElementById('gsoUndoBtn');
           if (undoBtn) undoBtn.onclick = function (e) {
             e.stopPropagation();
             if (!guestDecor.length) return;
@@ -57984,7 +58033,7 @@ async function encodeMp4(framesObj, opts) {
             refreshGuestStickerControls({ skipPlace: true });
             gsoRedraw({ decorOnly: true });
           };
-          var skipBtn = document.getElementById('gsoSkipBtn');
+          var skipBtn = gsoDoc().getElementById('gsoSkipBtn');
           if (skipBtn) skipBtn.onclick = function (e) {
             e.stopPropagation();
             if (guestDecor.length > 0) {
@@ -58008,7 +58057,7 @@ async function encodeMp4(framesObj, opts) {
         stopShotMotionCapture(); pbReleaseMotionClips();
         countingDown = false;
         hideShotReview();
-        var gso = document.getElementById('guestStickerOverlay');
+        var gso = gsoDoc().getElementById('guestStickerOverlay');
         if (gso) gso.classList.add('hidden');
         if (gsoMounted() || document.body.classList.contains('decorating')) gsoUnmount();
         if (typeof _decorActiveResize !== 'undefined') _decorActiveResize = false;
@@ -73432,7 +73481,7 @@ async function encodeMp4(framesObj, opts) {
         guestStatus.querySelector('span').textContent = tabOpen && localOpen ? 'Guest screen + Tablet Bridge open' : tabOpen ? 'Tablet Guest Screen connected' : localOpen ? 'Guest screen is open' : 'Not open yet';
         guestOpenBtn.innerHTML = localOpen ? '↻ Move / reopen guest screen' : ICON('monitor') + ' Open guest screen';
       }
-      setInterval(() => { if (guestWin && guestWin.closed) { guestWin = null; G = null; updateGuestStatus(); try { if (typeof applyStageAspect === 'function') applyStageAspect(); } catch (e) { } } }, 1500);
+      setInterval(() => { if (guestWin && guestWin.closed) { guestHostAllOut(); guestWin = null; G = null; updateGuestStatus(); try { if (typeof applyStageAspect === 'function') applyStageAspect(); } catch (e) { } } }, 1500);
       window.addEventListener('beforeunload', () => { try { if (guestWin) guestWin.close(); } catch (e) { } });
 
       const GUEST_HTML = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">' +
@@ -73491,6 +73540,7 @@ async function encodeMp4(framesObj, opts) {
         '.gready-sub{margin:0;font:700 clamp(13px,1.3vw,22px) Manrope,sans-serif;color:rgba(255,255,255,.88);letter-spacing:.03em;}' +
         '.gready-btn{min-height:calc(max(58px,7.5vh) * min(var(--ui-btn-scale,1),2));padding:0 calc(clamp(28px,4vw,56px) * min(var(--ui-btn-scale,1),2));border:0;border-radius:999px;background:var(--red);color:#fff;font:800 calc(clamp(18px,1.8vw,30px) * min(var(--ui-btn-scale,1),2)) Manrope,sans-serif;cursor:pointer;box-shadow:0 14px 34px rgba(201,61,39,.45);opacity:var(--ui-btn-opacity,1);max-width:calc(100% - 24px);}' +
         '.hide{display:none !important;}' +
+        '.gtoast{position:fixed;top:max(18px,2.4vh);left:50%;transform:translateX(-50%);z-index:9800;max-width:90vw;padding:12px 22px;border-radius:999px;background:rgba(20,18,22,.9);color:#fff;font:700 clamp(14px,1.2vw,22px) Manrope,sans-serif;text-align:center;border:1px solid rgba(255,255,255,.18);pointer-events:none;}' +
         /* Photo Session clean full-screen mode (default on guest screen from welcome through result) */
         'body.ps{background:#0d0c0e;color:#F5F1EA;}' +
         'body.ps .g{display:block;padding:0;}' +
@@ -73790,9 +73840,10 @@ async function encodeMp4(framesObj, opts) {
         '<div class="gb hide" id="gb"><button class="gbtn strong hide" id="gRetake" type="button"></button><button class="gbtn hide" id="gDone" type="button"></button></div>' +
         '<div class="side-r-res"><div class="gqr-wrap" id="gQrWrap"><div class="qrs hide" id="qrw"></div><button type="button" class="gqr-close" id="gQrClose">Close</button></div><div class="res-acts hide" id="gResActs"><button class="gbtn hide" id="gScan" type="button"></button><button class="gbtn strong hide" id="gPrint" type="button"></button><span class="g-tile-brk" aria-hidden="true"></span><button class="gbtn hide" id="gNext" type="button">Done</button></div></div>' +
         '</div>' +
-        '</div><div class="gcopies-modal hide" id="gCopiesModal"><div class="gcopies-card"><h3 id="gCopiesTitle">How many copies?</h3><div class="gstep"><button type="button" id="gCopiesMinus">&minus;</button><b id="gCopiesVal">1</b><button type="button" id="gCopiesPlus">+</button></div><p class="gcopies-left" id="gCopiesLeft"></p><div class="gcopies-btns"><button type="button" id="gCopiesCancel">Cancel</button><button type="button" class="go" id="gCopiesGo">Print</button></div></div></div><div class="pb-print-beat hide" id="gPrintBeat" aria-hidden="true"><div class="pb-pb-icon"><div class="pb-pb-body"></div><div class="pb-pb-paper"></div></div><div class="pb-pb-txt"><span class="pb-pb-title">Thank you!</span><span class="pb-pb-sub">Printing…</span></div></div><button class="gallery-pill hide" id="galleryPill" type="button">▦ Event gallery</button><section class="gallery-card hide" id="guestGallery" aria-label="Event gallery QR"><h2>All event photos</h2><img id="guestGalleryQr" alt="Scan to open all event photos"><a id="guestGalleryLink" href="#" target="_blank" rel="noopener">Open gallery</a><button id="guestGalleryClose" type="button">Close</button></section><img class="clogo hide" id="clogo" alt=""></body></html>';
+        '</div><div class="gcopies-modal hide" id="gCopiesModal"><div class="gcopies-card"><h3 id="gCopiesTitle">How many copies?</h3><div class="gstep"><button type="button" id="gCopiesMinus">&minus;</button><b id="gCopiesVal">1</b><button type="button" id="gCopiesPlus">+</button></div><p class="gcopies-left" id="gCopiesLeft"></p><div class="gcopies-btns"><button type="button" id="gCopiesCancel">Cancel</button><button type="button" class="go" id="gCopiesGo">Print</button></div></div></div><div class="pb-print-beat hide" id="gPrintBeat" aria-hidden="true"><div class="pb-pb-icon"><div class="pb-pb-body"></div><div class="pb-pb-paper"></div></div><div class="pb-pb-txt"><span class="pb-pb-title">Thank you!</span><span class="pb-pb-sub">Printing…</span></div></div><button class="gallery-pill hide" id="galleryPill" type="button">▦ Event gallery</button><section class="gallery-card hide" id="guestGallery" aria-label="Event gallery QR"><h2>All event photos</h2><img id="guestGalleryQr" alt="Scan to open all event photos"><a id="guestGalleryLink" href="#" target="_blank" rel="noopener">Open gallery</a><button id="guestGalleryClose" type="button">Close</button></section><img class="clogo hide" id="clogo" alt=""><div class="pay-sheet gpay hide" id="gPay" role="dialog" aria-modal="true" style="z-index:300"></div><div class="gtoast hide" id="gToast" role="status" aria-live="polite"></div></body></html>';
 
       function buildGuestDoc() {
+        guestHostAllOut();
         const d = guestWin.document;
         d.open(); d.write(GUEST_HTML); d.close();
         const $g = id => d.getElementById(id);
@@ -73807,8 +73858,11 @@ async function encodeMp4(framesObj, opts) {
           galleryPill: $g('galleryPill'), galleryCard: $g('guestGallery'), galleryQr: $g('guestGalleryQr'), galleryLink: $g('guestGalleryLink'),
           lk: $g('lk'), lkPill: $g('lkPill'), lkRow: $g('lkRow'), lkSig: '',
           lookUp: $g('gLookUp'), receiptSlot: $g('gReceiptSlot'), printSheen: $g('gPrintSheen'), printBeat: $g('gPrintBeat'),
-          readySplash: $g('gReadySplash')
+          readySplash: $g('gReadySplash'), gPay: $g('gPay'), paySig: '', payCss: null, gToast: $g('gToast'), hostCss: null
         };
+        // A touch on the guest monitor means guests use it as a touch screen: then the screens they type or draw on
+        // (card / certificate details, stickers) open there instead of on the laptop.
+        d.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen') guestTouchSeen = true; }, true);
         if (G.gPrint) G.gPrint.addEventListener('click', (e) => {
           e.stopPropagation();
           if (printing) return;
@@ -73872,8 +73926,24 @@ async function encodeMp4(framesObj, opts) {
         d.addEventListener('click', () => { if ((typeof layoutEditorActive !== 'undefined' && layoutEditorActive) || (typeof btdOpen !== 'undefined' && btdOpen) || (sess && (sess.reviewing || sess.decorating)) || state === 'result' || pickOpen) return; boothTrigger(true); });
         d.addEventListener('keydown', onTriggerKey);
         guestWin.addEventListener('resize', () => { try { applyStageAspect(); guestRender(); } catch (e) { } });
+        // The payment screen: a copy of the laptop's, and a tap on it presses the same button on the laptop.
+        if (G.gPay) {
+          G.gPay.addEventListener('pointerdown', () => { try { const ps = document.getElementById('paySheet'); if (ps) ps.dispatchEvent(new Event('pointerdown')); } catch (e) { } });
+          G.gPay.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const t = e.target && e.target.closest ? e.target.closest('button, a, [data-k], [data-idx]') : null;
+            if (!t || !G.gPay.contains(t)) return;
+            e.preventDefault();
+            const path = []; let n = t;
+            while (n && n !== G.gPay) { const par = n.parentNode; if (!par) return; path.unshift(Array.prototype.indexOf.call(par.children, n)); n = par; }
+            let m = document.getElementById('paySheet');
+            for (const i of path) { m = m && m.children[i]; }
+            if (m && typeof m.click === 'function') m.click();
+          });
+        }
         syncGuestUiScale();
         guestCall('camera');
+        guestPayRender();
         guestRender();
         if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) syncGuestEditorPreview(true);
       }
@@ -74117,6 +74187,141 @@ async function encodeMp4(framesObj, opts) {
         const guestSync = new MutationObserver(() => { guestFilm(); guestButtons(); });
         [retakeBtn, doneBtn].forEach(b => guestSync.observe(b, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true }));
         guestSync.observe(filmTrack, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      } catch (e) { }
+      // The payment screen on the guest screen (extended monitor). Guests tap START there, so they must also see the
+      // price / options / QR / voucher pad there, not only on the laptop. Same look: the laptop's pay-sheet styles are copied in.
+      // ---- Screens moved onto a touch guest monitor (card / certificate details and design, stickers) ----
+      // The element itself moves into the guest window (its listeners go with it) and comes back when it closes.
+      var guestTouchSeen = false;
+      var guestHostHome = new Map();
+      function guestTouchHost() {
+        try { return !!(guestTouchSeen && isTraditional() && localGuestOpen()); } catch (e) { return false; }
+      }
+      function guestHostCssText() {
+        const want = (t) => /pick-overlay|pick-head|pick-title|pick-sub|pick-grid|pick-btn|pick-name|pick-acts|pick-cancel|pick-back|pick-shots|pick-tier|\.bt-|#btd|#btPick|gso|guest-sticker|guest-flow-steps|gfs-|body\.decorating|^\.hidden$/.test(t || '');
+        const out = [], kf = [];
+        for (const sh of Array.from(document.styleSheets)) {
+          let rules; try { rules = sh.cssRules; } catch (e) { continue; }
+          if (!rules) continue;
+          for (const r of Array.from(rules)) {
+            if (r.type === 1) { if (want(r.selectorText)) out.push(r.cssText); }
+            else if (r.type === 4 && r.cssRules) {
+              const inner = Array.from(r.cssRules).filter(x => x.type === 1 && want(x.selectorText)).map(x => x.cssText);
+              if (inner.length) out.push('@media ' + r.conditionText + '{' + inner.join('') + '}');
+            } else if (r.type === 7) kf.push(r);
+          }
+        }
+        let css = out.join(String.fromCharCode(10));
+        kf.forEach(r => { if (r.name && css.indexOf(r.name) >= 0) css += r.cssText; });
+        const vars = {};
+        css.replace(/var\((--[\w-]+)/g, (m, v) => { vars[v] = 1; return m; });
+        let decl = '';
+        try {
+          const cs = getComputedStyle(document.body);
+          Object.keys(vars).forEach(v => { const val = cs.getPropertyValue(v).trim(); if (val) decl += v + ':' + val + ';'; });
+        } catch (e) { }
+        return '#guestStickerOverlay,#btDetailsOverlay,#btPickOverlay{' + decl + '}' + css +
+          '#btDetailsOverlay button,#btDetailsOverlay input,#btPickOverlay button,#guestStickerOverlay button,#guestStickerOverlay input{font-family:Manrope,system-ui,sans-serif;}';
+      }
+      function guestHostIn(el, bodyCls) {
+        if (!el || !localGuestOpen()) return false;
+        try {
+          if (!G.hostCss) {
+            const st = G.d.createElement('style'); st.textContent = guestHostCssText(); G.d.head.appendChild(st); G.hostCss = st;
+            try { for (const ff of document.fonts) if (ff.status === 'loaded') G.d.fonts.add(ff); } catch (e) { }
+          }
+          if (!guestHostHome.has(el)) guestHostHome.set(el, { parent: el.parentNode, next: el.nextSibling, z: el.style.zIndex, cls: bodyCls || [] });
+          if (!(parseInt(getComputedStyle(el).zIndex, 10) >= 400)) el.style.zIndex = '400';
+          G.d.body.appendChild(el);
+          (bodyCls || []).forEach(c => G.d.body.classList.add(c));
+          return true;
+        } catch (e) { console.warn('Guest screen: could not move a screen there', e); guestHostOut(el); return false; }
+      }
+      function guestHostOut(el) {
+        const h = guestHostHome.get(el); if (!h) return;
+        guestHostHome.delete(el);
+        try { if (G && G.d && G.d.body) h.cls.forEach(c => G.d.body.classList.remove(c)); } catch (e) { }
+        try {
+          el.style.zIndex = h.z || '';
+          const nx = h.next && h.next.parentNode === h.parent ? h.next : null;
+          h.parent.insertBefore(el, nx);
+        } catch (e) { try { document.body.appendChild(el); } catch (e2) { } }
+      }
+      function guestHosted(el) { return guestHostHome.has(el); }
+      function guestHostAllOut() {
+        try {
+          if (typeof gsoOnGuest !== 'undefined' && gsoOnGuest && typeof gsoUnmount === 'function') {
+            gsoUnmount();
+            // Still decorating: open the editor again (on the new guest window, or on the laptop if it was closed).
+            if (sess && sess.decorating) setTimeout(() => { try { if (sess && sess.decorating && !gsoMounted()) gsoMount(); } catch (e) { } }, 0);
+          }
+        } catch (e) { }
+        Array.from(guestHostHome.keys()).forEach(guestHostOut);
+      }
+      // Pop-up messages during a session also show on the guest monitor and the tablet guest screen (guests tap there).
+      var guestToastTimer = 0;
+      function guestToast(msg, ms) {
+        try {
+          if (!msg || !document.body.classList.contains('in-session')) return;
+          if (localGuestOpen() && G.gToast) {
+            G.gToast.textContent = msg; G.gToast.classList.remove('hide');
+            clearTimeout(guestToastTimer);
+            guestToastTimer = setTimeout(() => { try { G.gToast.classList.add('hide'); } catch (e) { } }, ms || 3200);
+          }
+          if (typeof tabletGuestOpen === 'function' && tabletGuestOpen() && typeof activeBridgeApi === 'function') {
+            const api = activeBridgeApi(); if (api) api.sendEvent({ type: 'toast', msg: String(msg) });
+          }
+        } catch (e) { }
+      }
+      function guestPayCss() {
+        if (guestPayCss._c) return guestPayCss._c;
+        const out = [];
+        const want = (t) => /\.pay-|#pay[A-Z]/.test(t || '');
+        for (const sh of Array.from(document.styleSheets)) {
+          let rules; try { rules = sh.cssRules; } catch (e) { continue; }
+          if (!rules) continue;
+          for (const r of Array.from(rules)) {
+            if (r.type === 1) { if (want(r.selectorText)) out.push(r.cssText); }
+            else if (r.type === 4 && r.cssRules) {
+              const inner = Array.from(r.cssRules).filter(x => x.type === 1 && want(x.selectorText)).map(x => x.cssText);
+              if (inner.length) out.push('@media ' + r.conditionText + '{' + inner.join('') + '}');
+            } else if (r.type === 7 && /^pay/i.test(r.name || '')) out.push(r.cssText);
+          }
+        }
+        const css = out.join(String.fromCharCode(10));
+        const vars = {};
+        css.replace(/var\((--[\w-]+)/g, (m, v) => { vars[v] = 1; return m; });
+        let decl = '';
+        try {
+          const cs = getComputedStyle(document.body);
+          Object.keys(vars).forEach(v => { const val = cs.getPropertyValue(v).trim(); if (val) decl += v + ':' + val + ';'; });
+        } catch (e) { }
+        guestPayCss._c = '#gPay{' + decl + '}' + css + '#gPay .panel-hint{font:700 14px Manrope,system-ui,sans-serif;}';
+        return guestPayCss._c;
+      }
+      function guestPayRender() {
+        if (!localGuestOpen() || !G.gPay) return;
+        try {
+          const src = document.getElementById('paySheet');
+          const on = !!(src && !src.hidden);
+          G.gPay.classList.toggle('hide', !on);
+          G.d.body.classList.toggle('pay-open', on);
+          if (!on) { if (G.paySig) { G.paySig = ''; G.gPay.innerHTML = ''; } return; }
+          if (!G.payCss) { const st = G.d.createElement('style'); st.textContent = guestPayCss(); G.d.head.appendChild(st); G.payCss = st; }
+          const html = src.innerHTML;
+          if (G.paySig === html) return;
+          G.paySig = html;
+          G.gPay.innerHTML = html;
+        } catch (e) { /* guest window closed */ }
+      }
+      var guestPayQueued = false;
+      try {
+        const paySrc = document.getElementById('paySheet');
+        if (paySrc) new MutationObserver(() => {
+          if (guestPayQueued || !localGuestOpen()) return;
+          guestPayQueued = true;
+          setTimeout(() => { guestPayQueued = false; guestPayRender(); }, 30);
+        }).observe(paySrc, { attributes: true, childList: true, characterData: true, subtree: true });
       } catch (e) { }
       // The layout picker on the guest screen (same choices as on the laptop).
       function guestPickRender() {
@@ -78368,7 +78573,7 @@ function renderTabletBridgeSetup(info) {
         selGuestDecor = -1;
         shotCrops = {};
         if (printFirstHolding) finishPrintFirst();
-        var gso = document.getElementById('guestStickerOverlay');
+        var gso = gsoDoc().getElementById('guestStickerOverlay');
         if (gso) gso.classList.add('hidden');
         if (gsoMounted() || document.body.classList.contains('decorating')) gsoUnmount();
         if (typeof sessionTier !== 'undefined') sessionTier = null;
@@ -104500,7 +104705,7 @@ function renderTabletBridgeSetup(info) {
         if (tierFilter) {
           out = out.filter(function (k) { return layoutFitsTier(k, tierFilter); });
         }
-        return out;
+        return filterPaySize(out);
       }
       function designSlotStandardKeys(slot, idx, tierFilter) {
         var keys = (idx === activeDesignIdx) ? guestChoiceKeys(null, false) : designSlotCandidateKeys(slot, idx);
@@ -105021,6 +105226,8 @@ function renderTabletBridgeSetup(info) {
           else keys = pKeys.length ? pKeys : ['strip'];
         }
         keys = keys.filter(function (k) { return k === main || layoutAllowedForActiveDesign(k); });
+        // The payment option's Print size (Strips only / 4R only). Kept as it was if nothing fits, so a session still runs.
+        var szKeys = filterPaySize(keys); if (szKeys.length) keys = szKeys;
         if (!tierFilter && keys.length === 1 && /^frame:/.test(keys[0])) {
           activeFrameId = keys[0].slice(6);
           return [keys[0]];
@@ -105057,6 +105264,7 @@ function renderTabletBridgeSetup(info) {
           if (k === main || gl.indexOf(k) >= 0) addKey(k);
         });
         keys = keys.filter(function (k) { return k === main || layoutAllowedForDesign(slot, k); });
+        var szKeys = filterPaySize(keys); if (szKeys.length) keys = szKeys;
         return keys.length ? keys : [main];
       }
       function designSlotKeysForTier(slot, idx, tier) {
@@ -105242,6 +105450,14 @@ function renderTabletBridgeSetup(info) {
               ? designSlotStandardKeys(sl, i, effTier)
               : (effTier ? designSlotKeysForTier(sl, i, effTier) : null);
             if (effTier && (!tks || !tks.length)) return;
+            // A design with no layout of the paid option's print size (Strips only / 4R only) is left out.
+            var paySz = sessionPaySize();
+            if (paySz) {
+              var szAll = tks || (sepFrames ? designSlotStandardKeys(sl, i, null) : designSlotCandidateKeys(sl, i));
+              var szFit = filterPaySize(szAll || []);
+              if (!szFit.length) return;
+              if (tks) tks = szFit;
+            }
             opts.push({
               key: 'gd:' + i,
               kind: 'design',
@@ -105987,6 +106203,19 @@ function renderTabletBridgeSetup(info) {
                       key = keys[0] || setupLayout;
                     }
                     break;
+                  }
+                } else if (topOpts.length === 1 && sessionPaySize()) {
+                  // Only one design / frame group has the paid option's print size: use it, not the design that was open.
+                  var onlyOpt = topOpts[0];
+                  if (onlyOpt.kind === 'frame') key = 'frame:' + onlyOpt.frameId;
+                  else if (onlyOpt.kind === 'framecat') {
+                    var onlyCf = onlyOpt.keys || [];
+                    if (onlyCf.length > 1) {
+                      key = await pickLayout(onlyCf, { title: onlyOpt.name, sub: 'Tap a frame to start your session' });
+                      if (!key) { resetForNextGuest(); return; }
+                    } else key = onlyCf[0] || 'myframe';
+                  } else if (onlyOpt.kind === 'design' && onlyOpt.idx !== activeDesignIdx) {
+                    await applyDesignSlot(onlyOpt.slot, onlyOpt.idx, true, { fastGuest: true });
                   }
                 }
               }
@@ -106823,6 +107052,8 @@ function gcashMissing() {
             price: (pr >= 20 && pr <= 20000) ? pr : (idx === 0 ? 50 : 100),
             tier: t,
             prints: (pn >= 0 && pn <= 5) ? pn : null,
+            // Print size guests may pick after paying for this option: '' = any, 'strip' = strips only, '4r' = 4R only.
+            size: (o.size === 'strip' || o.size === '4r') ? o.size : '',
             printer: typeof o.printer === 'string' ? o.printer.replace(/[<>]/g, '').slice(0, 80) : ''
           };
         });
@@ -107276,7 +107507,7 @@ function gcashMissing() {
               grid.innerHTML = payCfg.options.map(function (opt, idx) {
                 var ico = opt.tier === 'receipt' ? '🧾' : (opt.tier === 'photo' ? '🎨' : '✨');
                 var lbl = opt.label || ('Option ' + (idx + 1));
-                var ph = payTierText(opt.tier);
+                var ph = opt.size === 'strip' ? 'Strips' : (opt.size === '4r' ? '4R' : payTierText(opt.tier));
                 var note = payOptionNote(opt);
                 var balNote = '';
                 if (curCashBal > 0) {
@@ -107761,7 +107992,7 @@ function gcashMissing() {
           var phText = payTierText(opt.tier);
           var tierShort = opt.tier === 'receipt' ? '🧾 Thermal' : (opt.tier === 'photo' ? '🎨 Coloured' : '✨ Any');
           var printsBadge = opt.prints === 0 ? 'Softcopy' : (typeof opt.prints === 'number' && opt.prints > 0 ? (opt.prints + ' print' + (opt.prints > 1 ? 's' : '')) : (payCfg.prints ? payCfg.prints + ' print' + (payCfg.prints > 1 ? 's' : '') : 'Default prints'));
-          var title = 'OPTION ' + optNum + ' · ' + peso(opt.price || 50) + ' · ' + printsBadge + ' · ' + tierShort;
+          var title = 'OPTION ' + optNum + ' · ' + peso(opt.price || 50) + ' · ' + printsBadge + ' · ' + tierShort + (opt.size === 'strip' ? ' · Strips' : (opt.size === '4r' ? ' · 4R' : ''));
           var canRemove = payCfg.options.length > 1;
           return '<div class="pay-opt-card" data-idx="' + idx + '" style="background:var(--panel-2,#f4efe7); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px;">' +
             '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
@@ -107792,6 +108023,15 @@ function gcashMissing() {
             '</select>' +
             (opt.prints === 0 && opt.tier === 'receipt' ? '<p class="panel-hint" style="margin:4px 0 0;color:#e05252;">Receipt layouts are made for printing. For a softcopy-only option, Normal / Coloured or Any layout fits better.</p>' : '') +
             '</div>' +
+            (opt.tier !== 'receipt' ? '<div>' +
+              '<label style="display:block; font-size:11px; color:var(--muted); margin-bottom:2px;">Print size</label>' +
+              '<select class="mini-select pay-opt-size" data-idx="' + idx + '" style="width:100%; box-sizing:border-box;">' +
+              '<option value=""' + (!opt.size ? ' selected' : '') + '>Any size (strips and 4R)</option>' +
+              '<option value="strip"' + (opt.size === 'strip' ? ' selected' : '') + '>Strips only (2x6, or 2 strips on 4R)</option>' +
+              '<option value="4r"' + (opt.size === '4r' ? ' selected' : '') + '>4R only (4x6 sheet)</option>' +
+              '</select>' +
+              (opt.size ? '<p class="panel-hint" style="margin:4px 0 0;">After paying for this option, guests only see ' + (opt.size === 'strip' ? 'strip' : '4R') + ' templates and layouts.</p>' : '') +
+              '</div>' : '') +
             (printPrefs.voucherPrinter && opt.prints !== 0 ? '<div>' +
               '<label style="display:block; font-size:11px; color:var(--muted); margin-bottom:2px;">Printer for this option</label>' +
               '<select class="mini-select pay-opt-printer" data-idx="' + idx + '" style="width:100%; box-sizing:border-box;">' + voucherPrinterOptionsHtml(opt.printer || '') + '</select>' +
@@ -108479,6 +108719,9 @@ function gcashMissing() {
           } else if (target.classList.contains('pay-opt-tier')) {
             payCfg.options[idx].tier = target.value;
             payCfg.options[idx].placeholder = payTierText(target.value);
+            payChanged();
+          } else if (target.classList.contains('pay-opt-size')) {
+            payCfg.options[idx].size = (target.value === 'strip' || target.value === '4r') ? target.value : '';
             payChanged();
           } else if (target.classList.contains('pay-opt-prints')) {
             payCfg.options[idx].prints = target.value === '' ? null : Math.max(0, Math.min(5, Math.floor(Number(target.value))));
@@ -117010,6 +117253,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           });
           btShowGroup(items, t, groups.length > 1 ? groups[0] : '*');
           btPickEl.classList.add('on'); document.body.classList.add('shooting', 'picking'); btdOpen = true; try { applyStageAspect(); } catch (e) { }
+          try { if (typeof guestTouchHost === 'function' && guestTouchHost()) guestHostIn(btPickEl, ['picking']); } catch (e) { }
           try { refreshPrintFab(); } catch (e) { }
           refreshWelcome(); guestRender();
         });
@@ -117018,6 +117262,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         if (!btPickOpen) return;
         btPickOpen = false; btdOpen = false;
         btPickEl.classList.remove('on'); document.body.classList.remove('picking');
+        try { if (typeof guestHostOut === 'function') guestHostOut(btPickEl); } catch (e) { }
         if (state !== 'capturing') document.body.classList.remove('shooting');
         try { refreshPrintFab(); } catch (e) { }
         var r = btPickResolve; btPickResolve = null;
@@ -117115,6 +117360,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           btdOpen = true; btdResolve = resolve;
           btDetails.classList.add('on');
           document.body.classList.add('shooting', 'picking');
+          try { if (typeof guestTouchHost === 'function' && guestTouchHost()) guestHostIn(btDetails, ['picking']); } catch (e) { }
           try { refreshPrintFab(); } catch (e) { }
           refreshWelcome(); guestRender();
           btdTouch(); btdRenderPrev();
@@ -117127,6 +117373,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         btdOpen = false; clearTimeout(btdIdle); clearTimeout(btdPrevTimer);
         btDetails.classList.remove('on');
         document.body.classList.remove('picking');
+        try { if (typeof guestHostOut === 'function') guestHostOut(btDetails); } catch (e) { }
         if (state !== 'capturing') document.body.classList.remove('shooting');
         try { document.activeElement && document.activeElement.blur(); } catch (e) { }
         try { refreshPrintFab(); } catch (e) { }

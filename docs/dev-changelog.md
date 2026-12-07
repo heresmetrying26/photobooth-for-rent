@@ -4,14 +4,6 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## Unreleased (2026-12-07) — All photos reprint always reachable; sharper GIFs on every device
-
-- **Report:** client (iPad booth) lost "All photos" in Tools, so no reprints of earlier guests; their GIF looked blurry next to LumaBooth.
-- **All photos:** `refreshGalleryUI()` hid `#galleryFab` when there was no folder link or `gvPrivate()`, and Browse & Reprint (`openReprintGallery`) is only reached through it. The button now shows when `hasAny || DESKTOP || roveFolderId()`; with no link to show (private, or none yet) a tap opens the reprint gallery directly (`window.pbOpenReprintGallery`). In "only their own photos" mode an unlocked booth now lets a guest browse all photos via Tools; Lock booth hides Tools.
-- **GIF size, all devices incl. low-RAM iPads (no `isLowRamIos` branch any more):** motion frames 1080 px (was 720 / 600 low-RAM), JPEG 0.92 (was 0.85), boxes on multi-photo layouts 720 px (was 480 / 380), finished GIF 1200 px (was 900 / 720; raw 840 / 720), slideshow card + GIF 1200 px (was 900 / 760, cap 960), slideshow video 1080p on low-RAM too (was 640), motion MP4 cap 1200 (was 960 / 640) in `gif-mp4-encoder.js`.
-- **Risk:** bigger files and slower GIF builds on tablets; never run on a real iPad, especially a 2-3 GB one.
-- **Checked:** build, `assemble-booth --check`, `test-booth-startup`, `test-camera-quality`, `test-gif-mp4`, `test-gif-design-frame` (size expectations updated). `test-gif-slideshow` fails the same way at HEAD (`gifSrcShots is not defined`, stale test).
-
 ## Unreleased (2026-12-07) — Tablet guest screen: payment screen, ready splash, print beat, Look up
 
 - **Ask:** the tablet bridge works as a guest screen, so it should show what the guest monitor shows. Audit of guestRender/guestCall vs buildAndPushTabletState: missing were the pay sheet (#paySheet), the readysplash and printbeat/printbeatEnd events, and lookup.
@@ -22,6 +14,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-07) — All photos reprint always reachable; sharper GIFs on every device
+
+- **Report:** client (iPad booth) lost "All photos" in Tools, so no reprints of earlier guests; their GIF looked blurry next to LumaBooth.
+- **All photos:** `refreshGalleryUI()` hid `#galleryFab` when there was no folder link or `gvPrivate()`, and Browse & Reprint (`openReprintGallery`) is only reached through it. The button now shows when `hasAny || DESKTOP || roveFolderId()`; with no link to show (private, or none yet) a tap opens the reprint gallery directly (`window.pbOpenReprintGallery`). In "only their own photos" mode an unlocked booth now lets a guest browse all photos via Tools; Lock booth hides Tools.
+- **GIF size, all devices incl. low-RAM iPads (no `isLowRamIos` branch any more):** motion frames 1080 px (was 720 / 600 low-RAM), JPEG 0.92 (was 0.85), boxes on multi-photo layouts 720 px (was 480 / 380), finished GIF 1200 px (was 900 / 720; raw 840 / 720), slideshow card + GIF 1200 px (was 900 / 760, cap 960), slideshow video 1080p on low-RAM too (was 640), motion MP4 cap 1200 (was 960 / 640) in `gif-mp4-encoder.js`.
+- **Risk:** bigger files and slower GIF builds on tablets; never run on a real iPad, especially a 2-3 GB one.
+- **Checked:** build, `assemble-booth --check`, `test-booth-startup`, `test-camera-quality`, `test-gif-mp4`, `test-gif-design-frame` (size expectations updated). `test-gif-slideshow` fails the same way at HEAD (`gifSrcShots is not defined`, stale test).
+
 ## Unreleased (2026-12-07) — Start-screen idle video now plays on the tablet guest screen
 
 - **Report:** client (Huawei laptop + tablet bridge) had a red-curtain idle video with the "Godfrey & Desiree" card on the laptop; the tablet showed a still/dark picture instead of the video.
@@ -30,6 +30,29 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Bridge (`desktop/lib/guest-bridge.mjs`):** `welvid_*` POSTs allow 400 MB (pictures stay 20 MB); `/media/*` GET answers Range requests (206/416; Safari/iPad needs them) and videos get `private, max-age=86400` (URL carries `?v=`). Guest page: `<video id="welVid" muted loop playsinline>` under `#res`; `#res` is transparent while a video plays.
 - **Known gap:** plain Poster mode (no card) with a video shows the video without the drawn "Tap to start" button/logo on the tablet (tapping anywhere still starts).
 - **Checked:** new section in `desktop/test/test-tablet-state.mjs` (fails at HEAD, passes now; the file's 7 other failures are pre-existing), Range checks against the real handler, and the guest page in a browser playing a real mp4 from the bridge. No real tablet/iPad run.
+
+---
+
+## Unreleased (2026-12-07, later) — Guest monitor: card/cert screens, stickers and pop-up messages move to a touch guest screen
+
+- **Why:** audit after the pay-sheet fix: in a traditional booth (laptop + guest monitor) the Trading card / Certificate design picker and details form, the sticker / Draw & Sign editor, and toasts opened only on the laptop.
+- **How (`protected/src/booth.src.html`, guest window section):** `guestHostIn(el, bodyCls)` / `guestHostOut(el)` move the real element into the guest window and back (listeners go with it), inject the laptop's matching rules once (`guestHostCssText()`: pick-overlay, `.bt-`, `#btd`, `#btPick`, `gso`, guest-flow-steps, `body.decorating`, `.hidden`, used keyframes + CSS variables) and add the laptop's loaded FontFaces to the guest document. Only when `guestTouchSeen` (a touch/pen pointerdown on the guest window) so a non-touch monitor keeps the old laptop behaviour. `guestHostAllOut()` on guest window rebuild/close (stickers re-open on the laptop if still decorating).
+- **Card/cert:** `btPickDesign` / `askGuestDetails` host `#btPickOverlay` / `#btDetailsOverlay`; `btPickFinish` / `btdFinish` bring them back.
+- **Stickers:** `gsoMount` hosts `#guestStickerOverlay` (`gsoOnGuest`, guest-window resize -> `gsoLayout`); `gsoUnmount` brings it back. All `document.getElementById('gso…')`, `('guestStickerOverlay')` and `.gso` querySelectors now go through `gsoDoc()` (66 sites).
+- **Toasts:** `showToast` calls `guestToast`: during a session (`body.in-session`) the message also shows on the guest window (`#gToast`) and goes to the tablet guest screen (`sendEvent toast`).
+- **Not mine:** the tablet guest screen's pay sheet (`tablet-bridge.js` payTap/payDown, `guest-bridge.mjs` `#gPay`) is another session's uncommitted work.
+- **Checked:** build, `assemble-booth --check`, `test-booth-startup`, `test-camera-quality`, `test-pay-option-print-size`; in a browser the real helper code moved the details form and sticker editor into an iframe stand-in (portrait layout correct, laptop copy gone) and back. Not run: a real touch monitor, a full card/sticker session, Windows touch keyboard popping up for the name field.
+- **Client note (draft):** "With a touch guest screen, guests now do everything there: choosing and paying, the card or certificate details, and stickers and Draw & Sign. Messages for guests show there too."
+
+---
+
+## Unreleased (2026-12-07) — Payment screen on the guest monitor; payment option Print size (Strips / 4R)
+
+- **Report (Bongalow client, laptop + portrait guest monitor, HiTi P525 x2):** (1) tapping START on the guest monitor seemed to do nothing: the pay sheet (`#paySheet`) only opened on the laptop. (2) Two options, "Strips" P250 and "Classic" P220, both "Coloured": after paying for Strips the guest still saw the 4R templates.
+- **Guest monitor (`protected/src/booth.src.html`, traditional-booth guest window):** new `#gPay` in `GUEST_HTML`; `guestPayRender()` copies `#paySheet` innerHTML into it (MutationObserver on `#paySheet`, 30 ms debounce) and injects the laptop's `.pay-*` / `#pay*` rules + `pay*` keyframes + the CSS variables they use (`guestPayCss()`, built once). A tap on the copy finds the same node in `#paySheet` by child-index path and calls `.click()`, so every pay path (options, QR, cash, GCash, voucher pad, back/close) runs the laptop's own handlers. Cashier PIN stays on the laptop. **Not done:** the Tablet Bridge guest screen (Android/iPad tablet) still has no pay sheet.
+- **Print size:** payment options get `size: '' | 'strip' | '4r'` (kept by `cleanPay`), a "Print size" select in Setup > Session > Payment (hidden for Thermal-only options), and a Strips / 4R pill on the guest's option card. `layoutPaySize(key)`: strip layouts, 2x6 frames (w/h < 0.45), Photoman strip templates and two-strip 4x6 designs (`frameIsDoubleStrip`, split out of `isDoubleStripDesign`) are 'strip'; receipts are neither; everything else '4r'. `sessionPaySize()` reads the paid option by `sessionPayLabel`. Applied in `guestChoiceKeys`, `designSlotCandidateKeys` (both keep the old list if nothing fits, so a session always runs), `selectedCustomFrameKeys`, and `guestTopDesignOptions` (drops a Ready design with no layout of that size). When only one design is left, the flow now switches to it before the layout list.
+- **Checked:** `scripts/test-pay-option-print-size.mjs` (6 pass); the guest copy rendered and click-forwarded in a browser against an iframe stand-in. No real second monitor, no real payment, no real print.
+- **Client note (draft):** "The payment screen now shows on the guest screen too, so guests can tap START there and choose and pay right away. Each payment option has a new Print size setting (Setup, Session, Payment): pick Strips only or 4R only, and guests who pay for that option only see those templates."
 
 ---
 

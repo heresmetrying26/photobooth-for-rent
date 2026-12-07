@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-07) — Live view size for mirror booths: Fit / Bigger / Fill the screen (no real camera or mirror checked)
+
+- **Ask:** mirror-booth client (portrait screen, landscape DSLR) asked "pwede bang lakihan ung display": the live view sat as a wide strip in the middle of the tall mirror. Owner: do it the dslrBooth way. Breeze offers "normal 3:2" vs "full-screen live view" for portrait screens; FMX offers Fill (crop to the screen) vs Fit (letterbox). dslrBooth's own label was not found.
+- **Change (`protected/src/booth.src.html`):** Setup > Camera, under "Show the whole camera picture": `#liveSizeSelect` (`fit` default / `photo` "Bigger (keep the whole photo in view)" / `fill` "Fill the screen"), hint + `#liveSizeWarn` for Fill. `liveSizeMode` saved as `liveSize` with the setup, loaded only when the whole-camera view is on (`setLiveSizeMode`, `syncLiveSizeUi`). Choosing Bigger/Fill turns the whole-camera toggle on; turning that off puts the size back to Fit. `fullViewPlan(camA, vpA, box, size)`: `fill` = always `layout(vpA)` with cover; `photo` = stage shape `clamp(box, min(vpA, camA), max(vpA, camA))` (camera cropped down to the photo box's edges, never past them; cover when it reaches the window shape); `fit` unchanged. Only the main full-screen stage (`stage-full`, `fvA > 0`); guest window and tablet guest screen unchanged. Shots/prints unchanged (still cropped to the photo box).
+- **Effect on the client's mirror (3:2 camera, 1080x1920):** Bigger with a 2:3 portrait box = 2.25x taller live view, whole photo in view; with a box thinner than the screen it fills the screen. A wide box (3:2 strip shots) cannot grow under Bigger; Fill then shows only ~38% of the photo width, hence the warning. Biggest picture remains: camera mounted sideways + Rotate 90°.
+- **Tests:** `scripts/test-countdown-top.mjs` (new section 2b: mirror cases + 462-combination sweep: Bigger never hides any of the photo and stays between window/camera shapes, Fill always the window shape; wiring check for UI/save/load). `assemble-booth --check`, `test-booth-startup`, `test-camera-quality` (75) pass. Local preview: select renders, no boot errors; the shooting screen was not seen (camera blocked in the preview).
+- **Client note (draft for `updates.mjs` when released, all platforms):** "Mirror booths: make the live view bigger. In Setup > Camera, set Live view size to Bigger to fill more of a tall screen while guests still see the whole photo, or Fill the screen to cover it edge to edge. For the biggest picture, mount the camera sideways and press Rotate 90°."
+
 ## Unreleased (2026-12-07) — "Colour digital copy" tick for B&W receipts (uncommitted, no real print or phone download checked)
 
 - **Ask:** owner: even when the receipt prints B&W, let the digital copy stay coloured, with a tick to turn it on.

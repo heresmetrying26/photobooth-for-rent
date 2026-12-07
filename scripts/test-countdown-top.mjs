@@ -112,6 +112,45 @@ const bandAbove = (vw, vh, sa) => Math.max(0, (vh - Math.min(vw, vh * sa) / sa) 
   else fail('9:16 camera on a 0.6 portrait window should fill it: ' + JSON.stringify(f));
 }
 
+// ---------- 2b. Setup > Camera > "Live view size" (mirror booths, like dslrBooth) ----------
+{
+  const near = (a, b, e = 0.01) => Math.abs(a - b) <= e;
+  // The mirror client: 3:2 camera, 1080x1920 portrait screen. Fit keeps the camera shape (small strip in the middle).
+  const W = 1080 / 1920;
+  const fit = fullViewPlan(1.5, W, 2 / 3, 'fit');
+  if (!fit.cover && near(fit.sa, 1.5)) ok('Fit on the mirror: unchanged (camera shape)'); else fail('Fit changed: ' + JSON.stringify(fit));
+  // Bigger, tall 2:3 photo box: the stage becomes 2:3 (the box's own shape): much taller, whole photo still in view.
+  const pb = fullViewPlan(1.5, W, 2 / 3, 'photo');
+  if (!pb.cover && near(pb.sa, 2 / 3) && near(pb.seen, 1) && near(pb.guide.w, 100) && near(pb.guide.h, 100)) ok('Bigger, 2:3 box on the mirror: live view grows to the photo box (' + (1.5 / pb.sa).toFixed(2) + 'x taller)');
+  else fail('Bigger with a 2:3 box: ' + JSON.stringify(pb));
+  // Bigger, very tall box (thinner than the screen): fills the screen, the photo box still entirely visible.
+  const pt = fullViewPlan(1.5, W, 0.45, 'photo');
+  if (pt.cover && near(pt.sa, W) && near(pt.seen, 1)) ok('Bigger, box thinner than the screen: fills the screen, whole photo in view'); else fail('Bigger thin box: ' + JSON.stringify(pt));
+  // Bigger, wide 3:2 box: cannot grow, same as Fit.
+  const pw = fullViewPlan(1.5, W, 1.5, 'photo');
+  if (!pw.cover && near(pw.sa, 1.5)) ok('Bigger, wide box as wide as the camera: stays as Fit (would hide the photo)'); else fail('Bigger wide box: ' + JSON.stringify(pw));
+  // Fill the screen: always the window shape.
+  const fl = fullViewPlan(1.5, W, 1.5, 'fill');
+  if (fl.cover && near(fl.sa, W)) ok('Fill the screen: window shape even with a wide box (seen ' + Math.round(fl.seen * 100) + '%)'); else fail('Fill: ' + JSON.stringify(fl));
+  // Not the whole window (vpA 0): every size behaves as before.
+  for (const m of ['photo', 'fill']) { const z = fullViewPlan(1.5, 0, 2 / 3, m); if (z.cover || !near(z.sa, 1.5)) fail(m + ' with vpA 0 should keep the camera shape: ' + JSON.stringify(z)); }
+  // Sweep: Bigger never hides any of the photo box and the stage stays between the window's and camera's shapes; Fill is always the window.
+  const cams = [4 / 3, 3 / 2, 16 / 9, 3 / 4, 2 / 3, 9 / 16, 1];
+  const wins = [1920 / 1080, 1280 / 800, 1080 / 1920, 768 / 1024, 390 / 844, 1.3];
+  const boxes = [0.3, 0.45, 0.5625, 0.667, 0.8, 1, 1.2, 1.5, 1.78, 2.4, 3.5];
+  let n = 0;
+  for (const cam of cams) for (const win of wins) for (const box of boxes) {
+    n++;
+    const p = fullViewPlan(cam, win, box, 'photo'), f = fullViewPlan(cam, win, box, 'fill'), d = fullViewPlan(cam, win, box, 'fit');
+    const lo = Math.min(cam, win) - 1e-9, hi = Math.max(cam, win) + 1e-9;
+    if (!(p.sa >= lo && p.sa <= hi)) fail('Bigger stage outside window..camera shapes: ' + JSON.stringify([cam, win, box, p.sa]));
+    if (Math.abs(p.seen - 1) > 1e-6) fail('Bigger hides part of the photo: ' + JSON.stringify([cam, win, box, p.seen]));
+    if (!f.cover || Math.abs(f.sa - win) > 1e-9) fail('Fill is not the window shape: ' + JSON.stringify([cam, win, box]));
+    for (const g of [p.guide, f.guide]) if (g.l < -0.001 || g.t < -0.001 || g.l + g.w > 100.001 || g.t + g.h > 100.001 || g.w <= 0 || g.h <= 0) fail('highlight outside the stage: ' + JSON.stringify([cam, win, box, g]));
+  }
+  if (!bad) ok(n + ' combinations: Bigger keeps the whole photo, Fill always fills the window');
+}
+
 // Sweep: whatever the camera, window and photo box, the plan is sane: a cover plan always keeps >= 85% of the photo area visible, never
 // crops more than the window / camera shapes differ by (ratio <= 1.3), the highlight stays inside the stage and never leaves it empty.
 {
@@ -143,8 +182,9 @@ for (const f of ['protected/src/booth.src.html', 'protected/booth.html']) {
   if (!t.includes('layoutCountdownTop(sa)')) fail(f + ': applyStageAspect does not call layoutCountdownTop');
   else if (!t.includes('body.stage-full.stage-shoot.cd-top:not(.layout-editing) .cd-wrap')) fail(f + ': countdown CSS for .cd-top is missing');
   else if (!t.includes("classList.toggle('cd-top'")) fail(f + ': .cd-top is never switched');
-  else if (!t.includes('fullViewPlan(camV, fvA, box)')) fail(f + ': applyStageAspect does not use fullViewPlan');
+  else if (!t.includes('fullViewPlan(camV, fvA, box, liveSizeMode)')) fail(f + ': applyStageAspect does not use fullViewPlan');
   else if (!t.includes('fvp ? fvp.guide : null')) fail(f + ': the photo area highlight does not follow fullViewPlan');
+  else if (!t.includes('id="liveSizeSelect"') || !t.includes('liveSize: liveSizeMode') || !t.includes("typeof s.liveSize === 'string'")) fail(f + ': Live view size select is not wired (UI / save / load)');
   else if (/--cd-reserve/.test(t)) fail(f + ': still has --cd-reserve');
   else ok(f + ' carries the top countdown and the full-window live view');
 }

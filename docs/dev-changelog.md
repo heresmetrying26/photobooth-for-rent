@@ -4,6 +4,11 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-07 — Release Desktop 1.1.158, Android 1.2.72, iPad 1.1.81
+
+- Ships the two Live view size commits (presets + slider/Setup preview, entries below). Cherry-picked onto origin/main 803b1e30 in `C:pb158`; generated booth files rebuilt, not merged by hand.
+- No real camera, mirror or tablet run. Print Helper not changed.
+
 ## Unreleased (2026-12-07) — Live view size slider + small booth-screen preview in Setup (no real camera or mirror checked)
 
 - **Ask:** owner: let clients adjust the size freely, not only three choices.

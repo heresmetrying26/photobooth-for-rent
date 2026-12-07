@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.158', date: '2026-12-07' },
   { version: '1.1.157', date: '2026-12-07' },
   { version: '1.1.156', date: '2026-12-07' },
   { version: '1.1.155', date: '2026-12-06' },
@@ -448,6 +449,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.158, Android 1.2.72, iPad & iPhone 1.1.81 & Website: bigger live view for mirror booths', for: ['website', 'app', 'android', 'ipad'], app: '1.1.158', android: '1.2.72', ipad: '1.1.81',
+    items: [
+      '🪞 Mirror booths and tall screens: you can now make the live view bigger. In Setup, Camera, find Live view size and drag the slider from Fit toward Fill, or pick Bigger (keeps the whole photo in view) or Fill the screen.',
+      '👀 A small screen next to the slider shows how the booth will look while shooting, how much of the screen the live view uses, and whether guests still see the whole photo. Photos and prints do not change.',
+      '📷 For the biggest picture on a tall mirror, mount the camera sideways and press Rotate 90° under Session, Screens, Display & lock.'
+    ]
+  },
   {
     date: '2026-12-07', title: 'Desktop 1.1.157, Android 1.2.71, iPad & iPhone 1.1.80 & Website: easier Screen Designer, HiTi follows its own paper setting, colour copies of B&W receipts, livelier photo reveal', for: ['website', 'app', 'android', 'ipad'], app: '1.1.157', android: '1.2.71', ipad: '1.1.80',
     items: [

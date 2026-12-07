@@ -14008,25 +14008,350 @@
       padding: 5px 7px;
     }
     #camWinHandleLbl {
-      background: rgba(18, 22, 34, .72);
-      padding: 3px 7px;
+      background: rgba(18, 22, 34, .78);
+      padding: 2.5px 6.5px;
       border-radius: 999px;
-      font-size: 10px;
+      font-size: 9.5px;
       letter-spacing: .02em;
       pointer-events: none;
+      white-space: nowrap;
+      max-width: calc(100% - 10px);
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     #camWinHandle.on { display: flex; }
     #camWinResize {
       position: absolute;
       right: -8px;
       bottom: -8px;
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
       background: #fff;
       border: 2px solid #3c8cff;
       cursor: nwse-resize;
       touch-action: none;
+    }
+    #welcomePvFrame.cam-win-pv #welcomePvCamHint {
+      font-size: 10px !important;
+      padding: 4px 12px !important;
+      text-align: center;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+    #welcomePvFrame.cam-win-pv #welcomePvCamHint span {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    /* Portrait / Landscape Preview Orientation Toggle (works on landscape laptops too!) */
+    .pv-orient-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(28, 26, 30, .06);
+      border: 1px solid var(--line, #e5dfd5);
+      flex: none;
+    }
+    .pv-orient-pill button {
+      border: 0;
+      background: transparent;
+      color: var(--ink-dim, #5e5862);
+      font: 700 10.5px/1 'Manrope', sans-serif;
+      padding: 4px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      white-space: nowrap;
+      transition: background .15s, color .15s;
+    }
+    .pv-orient-pill button.on {
+      background: #fff;
+      color: var(--brand, #C93D27);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+    }
+    @media (min-width: 980px) {
+      .welcome-pv-frame.is-port-pv {
+        --pv-max-h: min(58vh, 420px);
+      }
+    }
+    @media (max-width: 660px) {
+      .start-bar .start-info { display: none; }
+      .start-bar-in { justify-content: space-between; }
+      .pv-orient-pill button .pvo-txt { display: none; }
+    }
+    /* One-click full-bleed poster cleanup banner */
+    .res-clean-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 8px 0 0;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      color: #7c2d12;
+      font: 600 11.5px/1.35 'Manrope', sans-serif;
+    }
+    .res-clean-bar[hidden] { display: none !important; }
+    .res-clean-bar button {
+      border: 1px solid #fb923c;
+      background: #fff;
+      color: #c2410c;
+      font: 800 11px/1 'Manrope', sans-serif;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .res-clean-bar button:hover { background: #ffedd5; }
+    /* Phase B: Custom Frame automatic-front reassurance note */
+    .spot-layer-note {
+      margin: 8px 0 0;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font: 600 12px/1.4 'Manrope', sans-serif;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .spot-layer-note[hidden] { display: none !important; }
+    .spot-layer-note.is-png {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      color: #065f46;
+    }
+    .spot-layer-note.is-jpg {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+    }
+    .spot-layer-note b { font-weight: 800; }
+    /* Phase C: In-App Saved Screen Designs library drawer */
+    .res-saved-drawer {
+      margin: 0 0 10px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      background: var(--panel, #fff);
+      border: 1.5px solid var(--line, #e5dfd5);
+    }
+    .res-saved-drawer[hidden] { display: none !important; }
+    .res-saved-save-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin: 6px 0 10px;
+    }
+    .res-saved-save-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--line, #e5dfd5);
+      font: 600 12.5px/1.2 'Manrope', sans-serif;
+      background: var(--panel-2, #faf7f2);
+      color: var(--ink, #1c1a1e);
+    }
+    .res-saved-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+      gap: 8px;
+    }
+    .res-saved-card {
+      border: 1.5px solid var(--line, #e5dfd5);
+      border-radius: 11px;
+      padding: 6px;
+      background: var(--panel-2, #faf7f2);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .res-saved-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 7px;
+      background: #18161e;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+    .res-saved-thumb img {
+      width: 50%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .res-saved-thumb img.is-solo { width: 100%; }
+    .res-saved-name {
+      font: 800 11.5px/1.2 'Manrope', sans-serif;
+      color: var(--ink, #1c1a1e);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .res-saved-acts {
+      display: flex;
+      gap: 4px;
+    }
+    .res-saved-acts button {
+      flex: 1;
+      border: 1px solid var(--line, #e5dfd5);
+      background: #fff;
+      color: var(--ink, #1c1a1e);
+      font: 700 11px/1 'Manrope', sans-serif;
+      padding: 5px 6px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .res-saved-acts button.apply-btn {
+      background: var(--brand, #C93D27);
+      border-color: var(--brand, #C93D27);
+      color: #fff;
+    }
+    .res-saved-acts button.del-btn {
+      flex: none;
+      color: var(--err, #dc2626);
+      padding: 5px 7px;
+    }
+    /* Phase C: Live Capture [1] [2] [3] filmstrip always visible during countdown (dslrBooth style) */
+    body.stage-full.film-always-on.in-session.shooting .app-shell .film-track,
+    body.stage-full.film-always-on .app-shell.capturing .film-track {
+      opacity: 1 !important;
+      visibility: visible !important;
+      display: flex !important;
+      transform: translateX(-50%) !important;
+    }
+    body.stage-full.film-always-on.film-pos-side.in-session.shooting .app-shell .film-track {
+      transform: none !important;
+    }
+    body.film-always-on .film-track .film-frame:not(.filled) {
+      display: flex !important;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      color: rgba(255, 255, 255, 0.85);
+      font: 800 clamp(18px, 3vw, 28px)/1 'Manrope', sans-serif;
+    }
+    /* Phase C: Separate Delete (x) button + top-right Done pill in Top icons mode (dslrBooth style) */
+    #resDeleteSessBtn { display: none; }
+    body.in-session.in-result.rb-mode-top.rb-has-del #resDeleteSessBtn {
+      display: inline-flex !important;
+      order: 3;
+      background: none !important;
+      border: 0 !important;
+      padding: 0 !important;
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+    }
+    body.in-session.in-result.rb-mode-top.rb-has-del #resDeleteSessBtn .rb-tile {
+      width: calc(clamp(56px, 9vw, 92px) * var(--rb-scale, 1));
+      height: calc(clamp(56px, 9vw, 92px) * var(--rb-scale, 1));
+      border-radius: calc(var(--rb-rad, 22) * 1%);
+      background: #e11d48;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .25);
+    }
+    body.in-session.in-result.rb-mode-top.rb-has-del #resDeleteSessBtn .rb-tile svg {
+      width: 50%;
+      height: 50%;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.4;
+      stroke-linecap: round;
+    }
+    body.in-session.in-result.rb-mode-top.rb-has-del #resultDoneBtn {
+      position: fixed !important;
+      top: max(14px, 2.4vh) !important;
+      right: max(14px, 2.6vw) !important;
+      z-index: 266 !important;
+      width: auto !important;
+      min-width: 82px !important;
+      height: 44px !important;
+      padding: 0 22px !important;
+      border-radius: 999px !important;
+      background: var(--done-btn-bg, #0284c7) !important;
+      color: var(--done-btn-ink, #fff) !important;
+      font: 800 15px/1 'Manrope', sans-serif !important;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .28) !important;
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+    }
+    body.in-session.in-result.rb-mode-top.rb-has-del #resultDoneBtn .rb-tile { display: none !important; }
+    .rb-del-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 420;
+      background: rgba(15, 13, 18, .62);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      backdrop-filter: blur(4px);
+    }
+    .rb-del-modal[hidden] { display: none !important; }
+    .rb-del-card {
+      width: min(92vw, 370px);
+      background: #2b2930;
+      color: #fff;
+      border-radius: 16px;
+      padding: 20px 22px 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+      text-align: center;
+      font-family: 'Manrope', sans-serif;
+    }
+    .rb-del-card h4 { margin: 0 0 16px; font: 700 16px/1.35 'Manrope', sans-serif; }
+    .rb-del-acts { display: flex; gap: 10px; justify-content: center; }
+    .rb-del-acts button {
+      flex: 1;
+      min-height: 42px;
+      border-radius: 10px;
+      border: 0;
+      font: 800 14px/1 'Manrope', sans-serif;
+      cursor: pointer;
+    }
+    .rb-del-yes { background: #0284c7; color: #fff; }
+    .rb-del-no { background: #52525b; color: #fff; }
+    /* Phase C: Welcome corner last-session quick-reprint thumbnail (dslrBooth style) */
+    .wel-last-thumb {
+      position: absolute;
+      left: max(12px, 2.2%);
+      bottom: max(12px, 2.2%);
+      z-index: 9;
+      width: clamp(46px, 8.5vw, 76px);
+      aspect-ratio: 3 / 4;
+      border-radius: 8px;
+      border: 2px solid rgba(255, 255, 255, .92);
+      background: rgba(18, 17, 22, .75);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .42);
+      overflow: hidden;
+      cursor: pointer;
+      padding: 0;
+      display: none;
+    }
+    .wel-last-thumb.on { display: block; }
+    .wel-last-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .wel-last-thumb.is-pv {
+      width: 13%;
+      min-width: 24px;
+      max-width: 44px;
+      border-width: 1.5px;
+      pointer-events: none;
+      z-index: 6;
     }
     /* Direct drag & resize handle for Welcome Logo right on #welcomePvFrame */
     #welLogoHandle {
@@ -28861,7 +29186,7 @@
     @media (prefers-reduced-motion: reduce) {
       .pb-anim-canvas,
       .pb-sample-sheen,
-      .pb-confetti-cv,
+      .pb-confetti-cv:not(.pb-force-show),
       .pb-start-halo,
       .pb-btn-sheen,
       .pb-rs-fx,
@@ -30579,6 +30904,7 @@
                 </div>
               </div>
               <p class="panel-hint" style="margin:0;">Tap a box on the preview to move, resize, or choose which photo goes in it.</p>
+              <div class="spot-layer-note is-png" id="spotLayerNote" hidden></div>
               <div class="spot-quick-bar" id="spotQuickRepeat" style="display:none;"></div>
               <p class="panel-hint" id="spotNoSelHint" style="display:none;margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#fff;border:1px dashed var(--line);">Tap any numbered box on the preview to adjust it, or tap <b>+ Add box</b> above.</p>
               <div class="spot-photo-row" id="spotPhotoRow" style="display:none;">
@@ -30637,6 +30963,7 @@
                   </div>
                   <div class="spot-adv-card">
                     <p class="sub-label">Copy, split &amp; overlap</p>
+                    <p class="panel-hint" style="margin:0 0 6px;font-size:11.5px;">Frame PNG artwork always stays in front automatically. Use <b>Front / Back</b> only when two photo boxes overlap each other.</p>
                     <div class="decor-btns">
                       <button type="button" class="action-btn" id="spotCopy"
                         title="Make another box the same size and tilt as a new shot">Copy as new shot</button>
@@ -32463,6 +32790,13 @@
           <button type="button" class="after-welcome-jump" id="cdLivePreviewBtn" style="margin:0 0 10px;">Preview &amp; adjust live on camera &rarr;</button>
           <div class="fb-card" style="margin:0 0 12px;">
             <label class="switch-row" style="margin-top:0;">
+              <span>Keep shot strip [1] [2] [3] visible below live view</span>
+              <input type="checkbox" id="filmAlwaysOnToggle">
+            </label>
+            <p class="panel-hint" style="margin:4px 0 0;">dslrBooth style: shows numbered slots 1, 2, 3 beneath the live camera during countdown and fills each thumbnail in as soon as each photo is taken.</p>
+          </div>
+          <div class="fb-card" style="margin:0 0 12px;">
+            <label class="switch-row" style="margin-top:0;">
               <span>Show animated &ldquo;Look Up ▲▲&rdquo; camera cue</span>
               <input type="checkbox" id="lookUpCueToggle" checked>
             </label>
@@ -32563,6 +32897,10 @@
               <div class="welcome-pv-head-r">
                 <span class="panel-hint" id="afterPvMeta" style="margin:0; font-size:11.5px; text-align:right;">Matches
                   Welcome screen</span>
+                <div class="pv-orient-pill" data-pv-orient-group role="group" aria-label="Preview orientation">
+                  <button type="button" data-pvo="landscape" title="Preview Landscape screen (16:9)">&#128421;<span class="pvo-txt"> Land</span></button>
+                  <button type="button" data-pvo="portrait" title="Preview Portrait kiosk (9:16)">&#128241;<span class="pvo-txt"> Port</span></button>
+                </div>
                 <button type="button" class="welcome-pv-ctl" id="afterPvSizeBtn" data-mobile-only title="Toggle larger preview">Expand</button>
                 <button type="button" class="welcome-pv-ctl" id="afterPvHideBtn" data-mobile-only title="Collapse or show preview">Hide</button>
               </div>
@@ -32589,10 +32927,25 @@
                 <button type="button" class="res-preset-pill" data-res-preset="live-cam-card">Live-Cam Card</button>
               </div>
               <div class="res-io-mini">
+                <button type="button" class="res-io-btn" id="resSavedDesignsBtn" title="Save and reuse screen designs on this device">&#9733; Saved</button>
                 <button type="button" class="res-io-btn" id="resDesignExportBtn" title="Save this client's screen branding as a reusable file">&#8595; Save</button>
                 <button type="button" class="res-io-btn" id="resDesignImportBtn" title="Load a saved client screen design file">&#8593; Load</button>
                 <input type="file" id="resDesignImportFile" accept=".json,.pbdesign.json,application/json" hidden>
               </div>
+            </div>
+
+            <div class="res-saved-drawer" id="resSavedDesignsDrawer" hidden>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <p class="sub-label" style="margin:0;">Saved screen designs (this device)</p>
+                <button type="button" class="remove-link" id="resSavedDesignsClose" style="margin:0;">Close</button>
+              </div>
+              <p class="panel-hint" style="margin:2px 0 0; font-size:11.5px;">Saves your Welcome + Result graphics, camera &amp; photo windows, buttons, and reveal style for 1-tap reuse at future events.</p>
+              <div class="res-saved-save-row">
+                <input type="text" id="resSavedNameInput" maxlength="40" placeholder="Event or client name (e.g. Faith Bible Anniversary)">
+                <button type="button" class="action-btn primary" id="resSavedAddBtn" style="width:auto; margin:0; padding:7px 12px; font-size:12px;">Save current</button>
+              </div>
+              <div class="res-saved-grid" id="resSavedDesignsGrid"></div>
+              <p class="panel-hint" id="resSavedEmptyHint" style="margin:4px 0 0; font-size:11.5px;">No saved screen designs yet. Customize your Welcome &amp; Result screens, then tap <b>Save current</b> above.</p>
             </div>
 
             <div class="res-layer-bar" id="resLayerBar" role="tablist" aria-label="Choose what to edit">
@@ -32648,6 +33001,10 @@
                     <input type="color" id="resBrandBgColorInput" value="#F6E0B5" aria-label="Custom result screen solid background colour">
                     <button type="button" class="remove-link" id="resBrandBgColorClear" hidden>Auto</button>
                   </span>
+                </div>
+                <div class="res-clean-bar" id="resCleanPosterBar" hidden>
+                  <span>Full-screen poster? Hide extra Welcome logo &amp; footer strip on Result.</span>
+                  <button type="button" id="resCleanPosterBtn">Hide overlays</button>
                 </div>
               </div>
 
@@ -32839,6 +33196,10 @@
                       <button type="button" class="remove-link" data-rbclear="printIcon" hidden>Remove</button>
                     </div>
                   </div>
+                  <label class="switch-row" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--line);">
+                    <span>Ask &ldquo;How many copies?&rdquo; when guests tap Print</span>
+                    <input type="checkbox" id="rbChooseCopiesProxy">
+                  </label>
                 </div>
 
                 <!-- Buttons sub-pane 3: Scan / QR -->
@@ -32882,6 +33243,13 @@
                     <span class="rb-icon-meta">Close / Done icon<small data-rbstat="doneIcon">Using branded pill button</small></span>
                     <label class="rb-icon-upload">Upload PNG<input type="file" accept="image/*" data-rbfile="doneIcon"></label>
                     <button type="button" class="remove-link" data-rbclear="doneIcon" hidden>Remove</button>
+                  </div>
+                  <div id="rbDeleteBtnOpt" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--line);">
+                    <label class="switch-row" style="margin:0;">
+                      <span>Show separate Delete (&times;) &amp; top-right Done pill</span>
+                      <input type="checkbox" data-rbcheck="showDeleteBtn">
+                    </label>
+                    <p class="panel-hint" style="margin:3px 0 0; font-size:11.5px;">dslrBooth style (Top icons): red &times; asks &ldquo;Are you sure you want to delete this session?&rdquo;, while Done finishes normally.</p>
                   </div>
                 </div>
               </div>
@@ -33481,6 +33849,15 @@
             </svg>Resize on the guest screen (live)</button>
         </div>
         <div class="panel-section d7-pane" data-d7="screen" id="orientationSection">
+          <div id="pvOrientSection" style="margin-bottom:14px;">
+            <p class="panel-label">Preview &amp; booth screen shape</p>
+            <p class="panel-hint step-lead">Switch to <b>Portrait (9:16)</b> to design vertical kiosk screens right from a horizontal laptop.</p>
+            <div class="chip-row" id="pvOrientChips" role="group" aria-label="Preview screen orientation">
+              <button type="button" class="chip active" data-pvo="auto">Auto (match this screen)</button>
+              <button type="button" class="chip" data-pvo="landscape">&#128421; Landscape (16:9)</button>
+              <button type="button" class="chip" data-pvo="portrait">&#128241; Portrait (9:16 kiosk)</button>
+            </div>
+          </div>
           <div id="androidScreenOrientationControls" style="display:none;">
             <p class="panel-label">Screen orientation</p>
             <p class="panel-hint step-lead">Lock the tablet to landscape or portrait for this event.</p>
@@ -33511,6 +33888,10 @@
                 <div class="welcome-pv-head-r">
                   <span class="panel-hint" id="welcomePvMeta" style="margin:0; font-size:11.5px;">Matches Photo
                     Session</span>
+                  <div class="pv-orient-pill" data-pv-orient-group role="group" aria-label="Preview orientation">
+                    <button type="button" data-pvo="landscape" title="Preview Landscape screen (16:9)">&#128421;<span class="pvo-txt"> Land</span></button>
+                    <button type="button" data-pvo="portrait" title="Preview Portrait kiosk (9:16)">&#128241;<span class="pvo-txt"> Port</span></button>
+                  </div>
                   <button type="button" class="welcome-pv-ctl" id="welcomePvSizeBtn" data-mobile-only title="Toggle larger preview">Expand</button>
                   <button type="button" class="welcome-pv-ctl" id="welcomePvHideBtn" data-mobile-only title="Collapse or show preview">Hide</button>
                 </div>
@@ -33520,6 +33901,7 @@
                 <button type="button" class="on" data-pv-stage="live" role="tab" aria-selected="true">2. Live camera screen</button>
               </div>
               <div class="welcome-pv-frame" id="welcomePvFrame">
+                <div class="wel-last-thumb is-pv" id="welcomePvLastThumb" aria-hidden="true"><img alt="" id="welcomePvLastThumbImg"></div>
                 <div class="welcome-pv-cam-hint" id="welcomePvCamHint"
                   style="display:none; position:absolute; inset:0; align-items:center; justify-content:center; flex-direction:column; color:rgba(255,255,255,.55); font-size:12px; gap:4px; pointer-events:none;">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -34180,6 +34562,15 @@
                     type="checkbox" id="welcomeBtnToggle" checked></label>
                 <p class="panel-hint" id="welcomeBtnHint" style="margin:4px 0 0;">Turn off if your custom poster or
                   graphic already has a start button or instructions designed in.</p>
+                <div class="res-clean-bar" id="welHideExtraBtnsBar" hidden>
+                  <span>Extra shortcut buttons (e.g. Video / 360) are still showing over your poster.</span>
+                  <button type="button" id="welHideExtraBtnsBtn">Hide all buttons</button>
+                </div>
+                <label class="switch-row" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--line);">
+                  <span>Show last session thumbnail in bottom-left corner</span>
+                  <input type="checkbox" id="welcomeLastThumbToggle">
+                </label>
+                <p class="panel-hint" style="margin:3px 0 0; font-size:11.5px;">dslrBooth style: tap the small corner thumbnail on the Welcome screen to open the gallery and reprint past sessions.</p>
                 <div id="welcomeBtnStyleRow" style="margin-top:10px;">
                   <p class="sub-label" style="margin:0 0 6px;">Button style</p>
                   <div class="chip-row" id="welcomeBtnStyleChips">
@@ -34686,6 +35077,7 @@
             <div class="welcome-cta-overlay" id="welcomeCtaOverlay" style="display:none;">
               <button type="button" class="welcome-cta-btn" id="welcomeCtaBtn">Tap to start</button>
             </div>
+            <button type="button" class="wel-last-thumb" id="welcomeLastThumb" aria-label="View and reprint past sessions"><img alt="" id="welcomeLastThumbImg"></button>
             <span class="welcome-pulse" id="welcomePulse" aria-hidden="true"></span>
           </div>
           <div class="pick-overlay" id="pickOverlay" aria-label="Choose your layout">
@@ -35026,11 +35418,21 @@
           <div class="actions" id="shareSlot" style="margin-top:10px;"></div>
           <div class="result-actions" id="resultActions">
             <button type="button" class="rb-tilebtn" id="resScanTileBtn" hidden></button>
+            <button type="button" class="rb-tilebtn" id="resDeleteSessBtn" aria-label="Delete session"><span class="rb-tile"><svg viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></span></button>
             <span class="rb-tile-break" id="rbTileBreak" aria-hidden="true"></span>
             <button type="button" class="result-customize" id="resultCustomizeBtn">✨ Edit Design &amp; Framing</button>
             <button type="button" class="result-done" id="resultDoneBtn">✓ Done · Next Guest</button>
           </div>
           <div class="result-timer" id="resultTimer" aria-hidden="true"><i id="resultTimerBar"></i></div>
+        </div>
+        <div class="rb-del-modal" id="rbDeleteModal" hidden role="dialog" aria-modal="true" aria-labelledby="rbDeleteTitle">
+          <div class="rb-del-card">
+            <h4 id="rbDeleteTitle">Are you sure you want to delete this session?</h4>
+            <div class="rb-del-acts">
+              <button type="button" class="rb-del-yes" id="rbDeleteYes">Yes</button>
+              <button type="button" class="rb-del-no" id="rbDeleteNo">No</button>
+            </div>
+          </div>
         </div>
 
 
@@ -50653,6 +51055,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
         }
         const frames = filmTrack.querySelectorAll('.film-frame');
+        const alwaysFilm = !!(typeof filmAlwaysOn !== 'undefined' && filmAlwaysOn);
         frames.forEach((frame, i) => {
           const shot = shotCanvases[i];
           frame.classList.toggle('filled', !!shot);
@@ -50660,7 +51063,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           frame.classList.toggle('pickable', !!(sess && sess.reviewing && shot && canPick));
           frame.classList.toggle('picked', !!(sess && sess.reviewing && sess.pick === i && canPick));
           frame.dataset.i = i;
-          frame.style.display = shot ? '' : 'none';     // only taken photos show, one by one
+          frame.style.display = (shot || alwaysFilm) ? '' : 'none';     // show taken photos, or numbered slots when filmAlwaysOn
           if (shot) {
             let img = frame.querySelector('img');
             if (!img) { frame.textContent = ''; img = document.createElement('img'); frame.appendChild(img); }
@@ -50674,7 +51077,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
         });
         const hasShots = Array.isArray(shotCanvases) && shotCanvases.some(Boolean);
-        document.body.classList.toggle('has-film-shots', hasShots);
+        document.body.classList.toggle('film-always-on', alwaysFilm);
+        document.body.classList.toggle('has-film-shots', hasShots || (alwaysFilm && shotCanvases.length > 0));
         applyStageAspect();
         if (hasShots && filmTrack.scrollWidth > filmTrack.clientWidth + 4) {
           let lastFilled = null;
@@ -54413,6 +54817,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           previewCanvas._renderedSession = sessionNumber || 0;
           if (typeof window.pbDiag === 'function') window.pbDiag('STEP', 'result reused reviewed composite', { layout: currentLayout }, false);
         } else renderComposite();
+        try { if (typeof captureLastSessionThumb === 'function') captureLastSessionThumb(); } catch (e) { }
         updateUI();
         btAfterResult();
         // ── Output mode: photo / gif / both ──
@@ -54578,6 +54983,40 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           e.stopPropagation();
           if (printFirstHolding && !printFirstState.canSkip) return;
           if (state === 'result' && typeof resetForNextGuest === 'function') resetForNextGuest();
+        });
+        var delSessBtn = document.getElementById('resDeleteSessBtn');
+        var delModal = document.getElementById('rbDeleteModal');
+        var delYes = document.getElementById('rbDeleteYes');
+        var delNo = document.getElementById('rbDeleteNo');
+        if (delSessBtn && delModal) {
+          delSessBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (state !== 'result') return;
+            clearTimeout(resultTimer);
+            if (typeof runResultTimerBar === 'function') runResultTimerBar(0);
+            delModal.hidden = false;
+          });
+        }
+        function closeRbDeleteModal(resumeTimer) {
+          if (delModal) delModal.hidden = true;
+          if (resumeTimer && state === 'result' && typeof scheduleResultReset === 'function') scheduleResultReset();
+        }
+        if (delNo) delNo.addEventListener('click', function (e) {
+          e.stopPropagation();
+          closeRbDeleteModal(true);
+        });
+        if (delModal) delModal.addEventListener('click', function (e) {
+          if (e.target === delModal) { e.stopPropagation(); closeRbDeleteModal(true); }
+        });
+        if (delYes) delYes.addEventListener('click', function (e) {
+          e.stopPropagation();
+          closeRbDeleteModal(false);
+          try { qrGeneration++; } catch (er) { }
+          lastSessionThumbUrl = '';
+          try { if (typeof syncWelcomeLastThumb === 'function') syncWelcomeLastThumb(); } catch (er) { }
+          try { if (Array.isArray(shotCanvases)) shotCanvases = []; } catch (er) { }
+          if (typeof resetForNextGuest === 'function') resetForNextGuest();
+          if (typeof showToast === 'function') showToast('Session deleted.', 2600);
         });
         var pfSkipBtn = document.getElementById('printFirstSkipBtn');
         if (pfSkipBtn) pfSkipBtn.addEventListener('click', function (e) {
@@ -69389,7 +69828,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var camOverlayName = '';
       var camOverlayFit = 'cover';          // cover | contain | stretch
       var resBtn = {
-        layout: 'default', scale: 100, radius: 22, font: '', tileInk: '', labelInk: '', hideCardBox: false,
+        layout: 'default', scale: 100, radius: 22, font: '', tileInk: '', labelInk: '', hideCardBox: false, showDeleteBtn: false,
         posX: null, posY: null,
         scanBg: '', scanIcon: '', scanHeading: 'SCAN', scanCaption: 'SCAN TO DOWNLOAD YOUR PHOTOS',
         printIcon: '', printHeading: '', printCaption: '',
@@ -69403,6 +69842,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       };
       var camWinOn = false;                 // Live cam window on the welcome card
       var camWin = { x: 10, y: 10, w: 80, h: 45, r: 4 };   // percent of the screen (r = corner radius, % of width)
+      var filmAlwaysOn = false;             // keep numbered shot strip [1][2][3] visible during live countdown
+      var welcomeLastThumbOn = false;       // dslrBooth-style last-session quick-reprint thumbnail on Welcome corner
+      var lastSessionThumbUrl = '';         // compact thumbnail of most recent completed session
       // Optional pre-welcome idle video / playlist BEFORE the Live camera welcome screen
       var camPreWelcomeOn = false;
       var camPreWelcomeType = 'single';     // single | playlist
@@ -71674,6 +72116,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof stopFlipAutoPlay === 'function') stopFlipAutoPlay();
         clearTimeout(resultTimer);
         clearTimeout(shareStationHandoffTimer);
+        var rbDm = document.getElementById('rbDeleteModal');
+        if (rbDm) rbDm.hidden = true;
         var sso = document.getElementById('shareStationHandoffOverlay');
         if (sso) sso.hidden = true;
         state = 'idle';
@@ -89917,6 +90361,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (gws && gws.checked !== !!welcomeVgBtn) gws.checked = !!welcomeVgBtn;
         if (sT && sT.checked !== !!welcome360Btn) sT.checked = !!welcome360Btn;
         if (oT && oT.checked !== !!welcomeOutPick) oT.checked = !!welcomeOutPick;
+        var hasExtraOnly = !welcomeBtnOn && (!!welcomeVgBtn || !!welcome360Btn || !!welcomeOutPick);
+        var hideBar = document.getElementById('welHideExtraBtnsBar');
+        if (hideBar) hideBar.hidden = !hasExtraOnly;
         var anyAct = !!welcomeBtnOn || !!welcomeVgBtn || !!welcome360Btn || !!welcomeOutPick;
         var isTileMode = welcomeBtnStyle === 'icon-tile';
         var stRow = document.getElementById('welcomeBtnStyleRow');
@@ -91451,6 +91898,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (bgColInp && colOk && document.activeElement !== bgColInp) bgColInp.value = resBrand.bgColor.toLowerCase();
         var bgColClr = document.getElementById('resBrandBgColorClear');
         if (bgColClr) bgColClr.hidden = !colOk;
+        var cleanBar = document.getElementById('resCleanPosterBar');
+        if (cleanBar) {
+          var hasResOv = !!(getResBrandLogoUrl() || resBrandFooterCss().onRes);
+          cleanBar.hidden = !(hasBg && hasResOv);
+        }
 
         var useWelEl = document.getElementById('resBrandLogoUseWelcome');
         if (useWelEl) useWelEl.checked = !!resBrand.logoUseWelcome;
@@ -91895,8 +92347,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var rb = resBtn, b = document.body, rs = document.documentElement.style;
           var inRes = state === 'result' && b.classList.contains('in-session');
           var fl = rbApplyVarsToStyle(rs, b, rb);
+          var hasDel = inRes && fl.isTop && !!rb.showDeleteBtn;
           b.classList.toggle('rb-mode-icon', inRes && fl.isIcon);
           b.classList.toggle('rb-mode-top', inRes && fl.isTop);
+          b.classList.toggle('rb-has-del', hasDel);
           b.classList.toggle('rb-nobox', inRes && (!!rb.hideCardBox || fl.isTop));
           b.classList.toggle('rb-pos-custom', inRes && fl.hasPos);
           if (inRes && fl.isTop && !fl.hasPos && typeof getResLogoBoxPct === 'function') {
@@ -91933,14 +92387,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
           }
           var doneEl = document.getElementById('resultDoneBtn');
-          var tileDone = (fl.isIcon && !!rb.doneIcon) || fl.isTop;
+          var tileDone = (fl.isIcon && !!rb.doneIcon) || (fl.isTop && !hasDel);
           if (doneEl) {
             doneEl.classList.toggle('rb-tilebtn', tileDone);
             if (tileDone) {
               doneEl.innerHTML = rbTileHtml(rb.doneHeading || 'DONE', rb.doneIcon, rb.doneCaption || '', 'done');
               doneEl.setAttribute('aria-label', rb.doneHeading || 'Done');
             } else {
-              doneEl.textContent = rb.doneHeading ? rb.doneHeading : (fl.isIcon ? 'DONE' : '\u2713 Done \u00B7 Next Guest');
+              doneEl.textContent = rb.doneHeading ? rb.doneHeading : (hasDel ? 'Done' : (fl.isIcon ? 'DONE' : '\u2713 Done \u00B7 Next Guest'));
             }
           }
           var brk = document.getElementById('rbTileBreak');
@@ -92070,55 +92524,225 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
       }
 
-      // ---- Phase 7: Portable Screen Design Export & Import (.pbdesign.json) ----
-      function exportScreenDesignFile() {
+      // ---- Phase 7 + Phase C: Portable Screen Design Bundle + In-App Saved Designs Library ----
+      async function pbUrlToDataUrl(url) {
+        if (!url || typeof url !== 'string') return '';
+        if (/^data:image\//i.test(url)) return url;
+        if (/^blob:/i.test(url)) {
+          try {
+            var bl = await (await fetch(url)).blob();
+            return await new Promise(function (res) {
+              var fr = new FileReader();
+              fr.onload = function () { res(typeof fr.result === 'string' ? fr.result : ''); };
+              fr.onerror = function () { res(''); };
+              fr.readAsDataURL(bl);
+            });
+          } catch (e) { return ''; }
+        }
+        return '';
+      }
+      async function buildScreenDesignBundle() {
+        var images = {};
+        var ovSrc = (typeof camOverlayUrl === 'string' && camOverlayUrl) ? camOverlayUrl : (typeof resBrandAssetUrl === 'function' && camOverlayId ? resBrandAssetUrl(camOverlayId) : '');
+        var ovData = await pbUrlToDataUrl(ovSrc);
+        if (ovData) images.camOverlay = ovData;
+        var bgData = await pbUrlToDataUrl(typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(resBrand.bgId) : '');
+        if (bgData) images.resBg = bgData;
+        var lgData = await pbUrlToDataUrl(typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(resBrand.logoId) : '');
+        if (lgData) images.resLogo = lgData;
+        var ftData = await pbUrlToDataUrl(typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(resBrand.footerId) : '');
+        if (ftData) images.resFooter = ftData;
+        if (typeof brand !== 'undefined' && brand && brand.w && brand.w.id) {
+          var wlData = await pbUrlToDataUrl(typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(brand.w.id) : '');
+          if (wlData) images.welcomeLogo = wlData;
+        }
+        return {
+          format: 'pb-screen-design',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          eventLabel: (typeof labelInput !== 'undefined' && labelInput && labelInput.value) ? String(labelInput.value).trim() : '',
+          welcome: {
+            attractMode: typeof attractMode === 'string' ? attractMode : 'card',
+            welcomeBtnColor: typeof welcomeBtnColor === 'string' ? welcomeBtnColor : '#C93D27',
+            welcomeBtnPos: typeof welcomeBtnPos === 'string' ? welcomeBtnPos : 'bottom',
+            welcomeBtnStyle: typeof welcomeBtnStyle === 'string' ? welcomeBtnStyle : 'pill',
+            welcomeBtnOn: typeof welcomeBtnOn === 'boolean' ? welcomeBtnOn : true,
+            welcomeVgBtn: !!(typeof welcomeVgBtn !== 'undefined' && welcomeVgBtn),
+            welcome360Btn: !!(typeof welcome360Btn !== 'undefined' && welcome360Btn),
+            welcomeOutPick: !!(typeof welcomeOutPick !== 'undefined' && welcomeOutPick),
+            welcomeLastThumbOn: !!welcomeLastThumbOn,
+            pvOrient: typeof pvOrient === 'string' ? pvOrient : 'auto',
+            camOverlayFit: typeof camOverlayFit === 'string' ? camOverlayFit : 'cover',
+            camOverlayName: typeof camOverlayName === 'string' ? camOverlayName : '',
+            camWinOn: !!camWinOn,
+            camWin: { x: camWin.x, y: camWin.y, w: camWin.w, h: camWin.h, r: camWin.r },
+            welTile: Object.assign({}, welTile)
+          },
+          result: {
+            qrMatchWelcome: typeof qrMatchWelcome === 'boolean' ? qrMatchWelcome : true,
+            printBtnColor: typeof printBtnColor === 'string' ? printBtnColor : '',
+            resultAnimStyle: typeof resultAnimStyle === 'string' ? resultAnimStyle : 'auto',
+            printThankYouOn: typeof printThankYouOn === 'boolean' ? printThankYouOn : true,
+            filmAlwaysOn: !!filmAlwaysOn,
+            resBtn: Object.assign({}, resBtn),
+            resWin: { mode: resWin.mode, useWelcomeCard: !!resWin.useWelcomeCard, x: resWin.x, y: resWin.y, w: resWin.w, h: resWin.h, r: resWin.r, fit: resWin.fit },
+            resBrand: {
+              bgName: resBrand.bgName || '', bgFit: resBrand.bgFit || 'cover', bgColor: resBrand.bgColor || '',
+              logoName: resBrand.logoName || '', logoUseWelcome: !!resBrand.logoUseWelcome,
+              logoW: resBrand.logoW, logoX: resBrand.logoX, logoY: resBrand.logoY, logoAlign: resBrand.logoAlign || 'center',
+              footerName: resBrand.footerName || '', footerH: resBrand.footerH,
+              footerFit: resBrand.footerFit || 'tile', footerOn: resBrand.footerOn || 'result'
+            }
+          },
+          images: images
+        };
+      }
+      async function applyScreenDesignBundle(data, opts) {
+        if (!data || data.format !== 'pb-screen-design' || typeof data.result !== 'object') {
+          if (typeof showToast === 'function') showToast('That is not a valid Screen Design.', 4000);
+          return false;
+        }
+        var imgs = (data.images && typeof data.images === 'object') ? data.images : {};
+        var storeImg = async function (dataUrl) {
+          if (typeof dataUrl !== 'string' || !/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(dataUrl)) return '';
+          var id = typeof newAssetId === 'function' ? newAssetId() : ('a' + Math.random().toString(36).slice(2, 12));
+          if (typeof addAsset === 'function') await addAsset(dataUrl, id);
+          else if (typeof registerAsset === 'function') registerAsset(id, dataUrl);
+          return id;
+        };
+
+        // 1. Restore Welcome settings & card image
+        var w = (data.welcome && typeof data.welcome === 'object') ? data.welcome : {};
+        if (w.attractMode && typeof setAttractModeUI === 'function') setAttractModeUI(w.attractMode);
+        if (typeof w.welcomeBtnColor === 'string' && /^#[0-9a-f]{6}$/i.test(w.welcomeBtnColor)) {
+          if (typeof setWelcomeBtnColor === 'function') setWelcomeBtnColor(w.welcomeBtnColor);
+          else welcomeBtnColor = w.welcomeBtnColor;
+        }
+        if (typeof w.welcomeBtnPos === 'string') welcomeBtnPos = w.welcomeBtnPos;
+        if (typeof w.welcomeBtnStyle === 'string') {
+          if (typeof setWelcomeBtnStyleUI === 'function') setWelcomeBtnStyleUI(w.welcomeBtnStyle);
+          else welcomeBtnStyle = w.welcomeBtnStyle;
+        }
+        if (w.welTile && typeof w.welTile === 'object') {
+          Object.keys(welTile).forEach(function (k) {
+            var v = w.welTile[k];
+            if (k === 'posX' || k === 'posY') welTile[k] = (v != null && isFinite(Number(v))) ? Math.max(4, Math.min(96, Number(v))) : null;
+            else if (typeof welTile[k] === 'boolean') welTile[k] = !!v;
+            else if (typeof welTile[k] === 'number') { if (isFinite(Number(v))) welTile[k] = Number(v); }
+            else if (typeof v === 'string') welTile[k] = v.slice(0, /Icon$/.test(k) ? 60000 : 60);
+          });
+        }
+        if (typeof w.welcomeBtnOn === 'boolean') {
+          welcomeBtnOn = w.welcomeBtnOn;
+          if (typeof welcomeBtnToggle !== 'undefined' && welcomeBtnToggle) welcomeBtnToggle.checked = welcomeBtnOn;
+        }
+        if (typeof w.welcomeVgBtn === 'boolean' || typeof w.welcome360Btn === 'boolean' || typeof w.welcomeOutPick === 'boolean') {
+          if (typeof w.welcomeVgBtn === 'boolean') welcomeVgBtn = w.welcomeVgBtn;
+          if (typeof w.welcome360Btn === 'boolean') welcome360Btn = w.welcome360Btn;
+          if (typeof w.welcomeOutPick === 'boolean') welcomeOutPick = w.welcomeOutPick;
+          try { if (typeof syncWelcomeShortcutsUI === 'function') syncWelcomeShortcutsUI(); } catch (e) { }
+        }
+        if (typeof w.welcomeLastThumbOn === 'boolean') welcomeLastThumbOn = w.welcomeLastThumbOn;
+        if ((w.pvOrient === 'auto' || w.pvOrient === 'landscape' || w.pvOrient === 'portrait') && typeof setPreviewOrient === 'function') {
+          setPreviewOrient(w.pvOrient, false);
+        }
+        if (w.camOverlayFit === 'contain' || w.camOverlayFit === 'stretch' || w.camOverlayFit === 'cover') camOverlayFit = w.camOverlayFit;
+        camWinOn = !!w.camWinOn;
+        if (w.camWin && typeof w.camWin === 'object') {
+          ['x', 'y', 'w', 'h', 'r'].forEach(function (k) { var v = Number(w.camWin[k]); if (isFinite(v)) camWin[k] = v; });
+        }
+        if (imgs.camOverlay && /^data:image\//i.test(imgs.camOverlay)) {
+          var ovId = await storeImg(imgs.camOverlay);
+          try {
+            if (typeof dbDo === 'function' && ovId) {
+              var ovBlob = await (await fetch(imgs.camOverlay)).blob();
+              await dbDo('kv', 'readwrite', function (st) { return st.put(ovBlob, 'attract_blob:' + ovId); });
+            }
+          } catch (e) { }
+          if (typeof window._loadCamOverlayMedia === 'function') {
+            window._loadCamOverlayMedia(imgs.camOverlay, ovId, String(w.camOverlayName || 'Branded card').slice(0, 80));
+          }
+        } else if (typeof window._loadCamOverlayMedia === 'function') {
+          window._loadCamOverlayMedia('', '', '');
+        }
+        if (imgs.welcomeLogo && /^data:image\//i.test(imgs.welcomeLogo) && typeof brand !== 'undefined' && brand && brand.w) {
+          var wlId = await storeImg(imgs.welcomeLogo);
+          if (wlId) { brand.w.id = wlId; brand.w.on = true; }
+        }
+
+        // 2. Restore Result settings & branding images
+        var r = data.result || {};
+        if (typeof r.qrMatchWelcome === 'boolean') qrMatchWelcome = r.qrMatchWelcome;
+        if (typeof r.printBtnColor === 'string' && typeof setPrintBtnColorUI === 'function') setPrintBtnColorUI(r.printBtnColor, false);
+        if (typeof r.resultAnimStyle === 'string' && typeof setResultAnimStyleUI === 'function') setResultAnimStyleUI(r.resultAnimStyle);
+        if (typeof r.printThankYouOn === 'boolean' && typeof setPrintThankYouUI === 'function') setPrintThankYouUI(r.printThankYouOn);
+        if (typeof r.filmAlwaysOn === 'boolean') filmAlwaysOn = r.filmAlwaysOn;
+        if (r.resBtn && typeof r.resBtn === 'object') {
+          Object.keys(resBtn).forEach(function (k) {
+            var v = r.resBtn[k];
+            if (k === 'posX' || k === 'posY') resBtn[k] = (v != null && isFinite(Number(v))) ? Math.max(4, Math.min(96, Number(v))) : null;
+            else if (typeof resBtn[k] === 'boolean') resBtn[k] = !!v;
+            else if (typeof resBtn[k] === 'number') { if (isFinite(Number(v))) resBtn[k] = Number(v); }
+            else if (typeof v === 'string') resBtn[k] = v.slice(0, /Icon$/.test(k) ? 60000 : 60);
+          });
+          if (resBtn.layout !== 'icon' && resBtn.layout !== 'floating-top') resBtn.layout = 'default';
+        }
+        if (r.resWin && typeof r.resWin === 'object') {
+          resWin.mode = (r.resWin.mode === 'match-welcome' || r.resWin.mode === 'custom') ? r.resWin.mode : 'off';
+          resWin.useWelcomeCard = typeof r.resWin.useWelcomeCard === 'boolean' ? r.resWin.useWelcomeCard : true;
+          resWin.fit = r.resWin.fit === 'cover' ? 'cover' : 'contain';
+          ['x', 'y', 'w', 'h', 'r'].forEach(function (k) { var v = Number(r.resWin[k]); if (isFinite(v)) resWin[k] = v; });
+        }
+        var rbr = (r.resBrand && typeof r.resBrand === 'object') ? r.resBrand : {};
+        resBrand.bgId = imgs.resBg ? await storeImg(imgs.resBg) : '';
+        resBrand.bgName = typeof rbr.bgName === 'string' ? rbr.bgName.slice(0, 80) : '';
+        resBrand.bgFit = (rbr.bgFit === 'tile' || rbr.bgFit === 'contain' || rbr.bgFit === 'stretch') ? rbr.bgFit : 'cover';
+        resBrand.bgColor = (typeof rbr.bgColor === 'string' && /^#[0-9a-f]{6}$/i.test(rbr.bgColor)) ? rbr.bgColor.toUpperCase() : '';
+        resBrand.logoId = imgs.resLogo ? await storeImg(imgs.resLogo) : '';
+        resBrand.logoName = typeof rbr.logoName === 'string' ? rbr.logoName.slice(0, 80) : '';
+        resBrand.logoUseWelcome = !!rbr.logoUseWelcome;
+        resBrand.logoW = isFinite(Number(rbr.logoW)) ? Math.max(6, Math.min(85, Number(rbr.logoW))) : 24;
+        resBrand.logoX = (rbr.logoX != null && isFinite(Number(rbr.logoX))) ? Math.max(0, Math.min(94, Number(rbr.logoX))) : null;
+        resBrand.logoY = isFinite(Number(rbr.logoY)) ? Math.max(0, Math.min(85, Number(rbr.logoY))) : 3;
+        resBrand.logoAlign = (rbr.logoAlign === 'left' || rbr.logoAlign === 'right') ? rbr.logoAlign : 'center';
+        resBrand.footerId = imgs.resFooter ? await storeImg(imgs.resFooter) : '';
+        resBrand.footerName = typeof rbr.footerName === 'string' ? rbr.footerName.slice(0, 80) : '';
+        resBrand.footerH = isFinite(Number(rbr.footerH)) ? Math.max(2, Math.min(25, Number(rbr.footerH))) : 7;
+        resBrand.footerFit = (rbr.footerFit === 'cover' || rbr.footerFit === 'contain' || rbr.footerFit === 'stretch') ? rbr.footerFit : 'tile';
+        resBrand.footerOn = (rbr.footerOn === 'both' || rbr.footerOn === 'welcome') ? rbr.footerOn : 'result';
+
+        // 3. Refresh all UI & previews and persist
+        try { if (typeof applyCamWin === 'function') applyCamWin(); } catch (e) { }
+        try { if (typeof syncLiveCamSetupUI === 'function') syncLiveCamSetupUI(); } catch (e) { }
+        try { if (typeof refreshBrandUI === 'function') refreshBrandUI(); } catch (e) { }
+        try { if (typeof refreshAfterThemeUI === 'function') refreshAfterThemeUI(); } catch (e) { }
+        try { syncFilmAlwaysOnUI(); } catch (e) { }
+        try { syncWelcomeLastThumb(); } catch (e) { }
+        try { if (typeof syncWelcomeShortcutsUI === 'function') syncWelcomeShortcutsUI(); } catch (e) { }
+        syncResBtnUI();
+        syncResWinUI();
+        syncResBrandUI();
+        try { if (typeof syncWelTileUI === 'function') syncWelTileUI(); } catch (e) { }
+        try { if (typeof syncWelcomeIconDock === 'function') syncWelcomeIconDock(); } catch (e) { }
+        try { if (typeof applyResBtnMain === 'function') applyResBtnMain(); } catch (e) { }
+        try { if (typeof applyResWin === 'function') applyResWin(); } catch (e) { }
+        try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
+        try { if (typeof syncWelcomeFitUI === 'function') syncWelcomeFitUI(); } catch (e) { }
+        try { if (typeof renderWelcome === 'function') renderWelcome(); } catch (e) { }
+        try { if (typeof refreshWelcome === 'function') refreshWelcome(); } catch (e) { }
+        try { if (typeof scheduleAfterPreview === 'function') scheduleAfterPreview(); } catch (e) { }
+        try { if (typeof guestButtons === 'function') guestButtons(); } catch (e) { }
+        try { if (typeof guestRender === 'function') guestRender(); } catch (e) { }
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        var msg = (opts && opts.toast) || 'Screen design loaded! Check your Live preview.';
+        if (typeof showToast === 'function') showToast(msg, 4000);
+        return true;
+      }
+      async function exportScreenDesignFile() {
         try {
           var slug = String((typeof labelInput !== 'undefined' && labelInput && labelInput.value) || 'booth').trim()
             .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 36) || 'booth';
-          var images = {};
-          if (typeof camOverlayUrl === 'string' && /^data:image\//.test(camOverlayUrl)) images.camOverlay = camOverlayUrl;
-          var bgU = typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(resBrand.bgId) : '';
-          if (/^data:image\//.test(bgU)) images.resBg = bgU;
-          var lgU = typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(resBrand.logoId) : '';
-          if (/^data:image\//.test(lgU)) images.resLogo = lgU;
-          var ftU = typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(resBrand.footerId) : '';
-          if (/^data:image\//.test(ftU)) images.resFooter = ftU;
-          if (typeof brand !== 'undefined' && brand && brand.w && brand.w.id) {
-            var wlU = typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(brand.w.id) : '';
-            if (/^data:image\//.test(wlU)) images.welcomeLogo = wlU;
-          }
-          var bundle = {
-            format: 'pb-screen-design',
-            version: 1,
-            exportedAt: new Date().toISOString(),
-            eventLabel: (typeof labelInput !== 'undefined' && labelInput && labelInput.value) ? String(labelInput.value).trim() : '',
-            welcome: {
-              attractMode: typeof attractMode === 'string' ? attractMode : 'card',
-              welcomeBtnColor: typeof welcomeBtnColor === 'string' ? welcomeBtnColor : '#C93D27',
-              welcomeBtnPos: typeof welcomeBtnPos === 'string' ? welcomeBtnPos : 'bottom',
-              welcomeBtnStyle: typeof welcomeBtnStyle === 'string' ? welcomeBtnStyle : 'pill',
-              welcomeBtnOn: typeof welcomeBtnOn === 'boolean' ? welcomeBtnOn : true,
-              camOverlayFit: typeof camOverlayFit === 'string' ? camOverlayFit : 'cover',
-              camOverlayName: typeof camOverlayName === 'string' ? camOverlayName : '',
-              camWinOn: !!camWinOn,
-              camWin: { x: camWin.x, y: camWin.y, w: camWin.w, h: camWin.h, r: camWin.r },
-              welTile: Object.assign({}, welTile)
-            },
-            result: {
-              qrMatchWelcome: typeof qrMatchWelcome === 'boolean' ? qrMatchWelcome : true,
-              printBtnColor: typeof printBtnColor === 'string' ? printBtnColor : '',
-              resBtn: Object.assign({}, resBtn),
-              resWin: { mode: resWin.mode, useWelcomeCard: !!resWin.useWelcomeCard, x: resWin.x, y: resWin.y, w: resWin.w, h: resWin.h, r: resWin.r, fit: resWin.fit },
-              resBrand: {
-                bgName: resBrand.bgName || '', bgFit: resBrand.bgFit || 'cover', bgColor: resBrand.bgColor || '',
-                logoName: resBrand.logoName || '', logoUseWelcome: !!resBrand.logoUseWelcome,
-                logoW: resBrand.logoW, logoX: resBrand.logoX, logoY: resBrand.logoY, logoAlign: resBrand.logoAlign || 'center',
-                footerName: resBrand.footerName || '', footerH: resBrand.footerH,
-                footerFit: resBrand.footerFit || 'tile', footerOn: resBrand.footerOn || 'result'
-              }
-            },
-            images: images
-          };
+          var bundle = await buildScreenDesignBundle();
           var blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
           var url = URL.createObjectURL(blob);
           var a = document.createElement('a');
@@ -92146,122 +92770,304 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (typeof showToast === 'function') showToast('That file is not a valid Screen Design (.pbdesign.json) file.', 4500);
             return;
           }
-          var imgs = (data.images && typeof data.images === 'object') ? data.images : {};
-          var storeImg = async function (dataUrl) {
-            if (typeof dataUrl !== 'string' || !/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(dataUrl)) return '';
-            var id = typeof newAssetId === 'function' ? newAssetId() : ('a' + Math.random().toString(36).slice(2, 12));
-            if (typeof addAsset === 'function') await addAsset(dataUrl, id);
-            else if (typeof registerAsset === 'function') registerAsset(id, dataUrl);
-            return id;
-          };
-
-          // 1. Restore Welcome settings & card image
-          var w = (data.welcome && typeof data.welcome === 'object') ? data.welcome : {};
-          if (w.attractMode && typeof setAttractModeUI === 'function') setAttractModeUI(w.attractMode);
-          if (typeof w.welcomeBtnColor === 'string' && /^#[0-9a-f]{6}$/i.test(w.welcomeBtnColor)) {
-            if (typeof setWelcomeBtnColor === 'function') setWelcomeBtnColor(w.welcomeBtnColor);
-            else welcomeBtnColor = w.welcomeBtnColor;
-          }
-          if (typeof w.welcomeBtnPos === 'string') welcomeBtnPos = w.welcomeBtnPos;
-          if (typeof w.welcomeBtnStyle === 'string') {
-            if (typeof setWelcomeBtnStyleUI === 'function') setWelcomeBtnStyleUI(w.welcomeBtnStyle);
-            else welcomeBtnStyle = w.welcomeBtnStyle;
-          }
-          if (w.welTile && typeof w.welTile === 'object') {
-            Object.keys(welTile).forEach(function (k) {
-              var v = w.welTile[k];
-              if (k === 'posX' || k === 'posY') welTile[k] = (v != null && isFinite(Number(v))) ? Math.max(4, Math.min(96, Number(v))) : null;
-              else if (typeof welTile[k] === 'boolean') welTile[k] = !!v;
-              else if (typeof welTile[k] === 'number') { if (isFinite(Number(v))) welTile[k] = Number(v); }
-              else if (typeof v === 'string') welTile[k] = v.slice(0, /Icon$/.test(k) ? 60000 : 60);
-            });
-          }
-          if (typeof w.welcomeBtnOn === 'boolean') welcomeBtnOn = w.welcomeBtnOn;
-          if (w.camOverlayFit === 'contain' || w.camOverlayFit === 'stretch' || w.camOverlayFit === 'cover') camOverlayFit = w.camOverlayFit;
-          camWinOn = !!w.camWinOn;
-          if (w.camWin && typeof w.camWin === 'object') {
-            ['x', 'y', 'w', 'h', 'r'].forEach(function (k) { var v = Number(w.camWin[k]); if (isFinite(v)) camWin[k] = v; });
-          }
-          if (imgs.camOverlay && /^data:image\//i.test(imgs.camOverlay)) {
-            var ovId = await storeImg(imgs.camOverlay);
-            try {
-              if (typeof dbDo === 'function' && ovId) {
-                var ovBlob = await (await fetch(imgs.camOverlay)).blob();
-                await dbDo('kv', 'readwrite', function (st) { return st.put(ovBlob, 'attract_blob:' + ovId); });
-              }
-            } catch (e) { }
-            if (typeof window._loadCamOverlayMedia === 'function') {
-              window._loadCamOverlayMedia(imgs.camOverlay, ovId, String(w.camOverlayName || 'Branded card').slice(0, 80));
-            }
-          }
-          if (imgs.welcomeLogo && /^data:image\//i.test(imgs.welcomeLogo) && typeof brand !== 'undefined' && brand && brand.w) {
-            var wlId = await storeImg(imgs.welcomeLogo);
-            if (wlId) { brand.w.id = wlId; brand.w.on = true; }
-          }
-
-          // 2. Restore Result settings & branding images
-          var r = data.result || {};
-          if (typeof r.qrMatchWelcome === 'boolean') qrMatchWelcome = r.qrMatchWelcome;
-          if (typeof r.printBtnColor === 'string' && typeof setPrintBtnColorUI === 'function') setPrintBtnColorUI(r.printBtnColor, false);
-          if (r.resBtn && typeof r.resBtn === 'object') {
-            Object.keys(resBtn).forEach(function (k) {
-              var v = r.resBtn[k];
-              if (k === 'posX' || k === 'posY') resBtn[k] = (v != null && isFinite(Number(v))) ? Math.max(4, Math.min(96, Number(v))) : null;
-              else if (typeof resBtn[k] === 'boolean') resBtn[k] = !!v;
-              else if (typeof resBtn[k] === 'number') { if (isFinite(Number(v))) resBtn[k] = Number(v); }
-              else if (typeof v === 'string') resBtn[k] = v.slice(0, /Icon$/.test(k) ? 60000 : 60);
-            });
-            if (resBtn.layout !== 'icon' && resBtn.layout !== 'floating-top') resBtn.layout = 'default';
-          }
-          if (r.resWin && typeof r.resWin === 'object') {
-            resWin.mode = (r.resWin.mode === 'match-welcome' || r.resWin.mode === 'custom') ? r.resWin.mode : 'off';
-            resWin.useWelcomeCard = typeof r.resWin.useWelcomeCard === 'boolean' ? r.resWin.useWelcomeCard : true;
-            resWin.fit = r.resWin.fit === 'cover' ? 'cover' : 'contain';
-            ['x', 'y', 'w', 'h', 'r'].forEach(function (k) { var v = Number(r.resWin[k]); if (isFinite(v)) resWin[k] = v; });
-          }
-          var rbr = (r.resBrand && typeof r.resBrand === 'object') ? r.resBrand : {};
-          resBrand.bgId = imgs.resBg ? await storeImg(imgs.resBg) : '';
-          resBrand.bgName = typeof rbr.bgName === 'string' ? rbr.bgName.slice(0, 80) : '';
-          resBrand.bgFit = (rbr.bgFit === 'tile' || rbr.bgFit === 'contain' || rbr.bgFit === 'stretch') ? rbr.bgFit : 'cover';
-          resBrand.bgColor = (typeof rbr.bgColor === 'string' && /^#[0-9a-f]{6}$/i.test(rbr.bgColor)) ? rbr.bgColor.toUpperCase() : '';
-          resBrand.logoId = imgs.resLogo ? await storeImg(imgs.resLogo) : '';
-          resBrand.logoName = typeof rbr.logoName === 'string' ? rbr.logoName.slice(0, 80) : '';
-          resBrand.logoUseWelcome = !!rbr.logoUseWelcome;
-          resBrand.logoW = isFinite(Number(rbr.logoW)) ? Math.max(6, Math.min(85, Number(rbr.logoW))) : 24;
-          resBrand.logoX = (rbr.logoX != null && isFinite(Number(rbr.logoX))) ? Math.max(0, Math.min(94, Number(rbr.logoX))) : null;
-          resBrand.logoY = isFinite(Number(rbr.logoY)) ? Math.max(0, Math.min(85, Number(rbr.logoY))) : 3;
-          resBrand.logoAlign = (rbr.logoAlign === 'left' || rbr.logoAlign === 'right') ? rbr.logoAlign : 'center';
-          resBrand.footerId = imgs.resFooter ? await storeImg(imgs.resFooter) : '';
-          resBrand.footerName = typeof rbr.footerName === 'string' ? rbr.footerName.slice(0, 80) : '';
-          resBrand.footerH = isFinite(Number(rbr.footerH)) ? Math.max(2, Math.min(25, Number(rbr.footerH))) : 7;
-          resBrand.footerFit = (rbr.footerFit === 'cover' || rbr.footerFit === 'contain' || rbr.footerFit === 'stretch') ? rbr.footerFit : 'tile';
-          resBrand.footerOn = (rbr.footerOn === 'both' || rbr.footerOn === 'welcome') ? rbr.footerOn : 'result';
-
-          // 3. Refresh all UI & previews and persist
-          try { if (typeof applyCamWin === 'function') applyCamWin(); } catch (e) { }
-          try { if (typeof syncLiveCamSetupUI === 'function') syncLiveCamSetupUI(); } catch (e) { }
-          try { if (typeof refreshBrandUI === 'function') refreshBrandUI(); } catch (e) { }
-          try { if (typeof refreshAfterThemeUI === 'function') refreshAfterThemeUI(); } catch (e) { }
-          syncResBtnUI();
-          syncResWinUI();
-          syncResBrandUI();
-          try { if (typeof syncWelTileUI === 'function') syncWelTileUI(); } catch (e) { }
-          try { if (typeof syncWelcomeIconDock === 'function') syncWelcomeIconDock(); } catch (e) { }
-          try { if (typeof applyResBtnMain === 'function') applyResBtnMain(); } catch (e) { }
-          try { if (typeof applyResWin === 'function') applyResWin(); } catch (e) { }
-          try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
-          try { if (typeof renderWelcome === 'function') renderWelcome(); } catch (e) { }
-          try { if (typeof refreshWelcome === 'function') refreshWelcome(); } catch (e) { }
-          try { if (typeof scheduleAfterPreview === 'function') scheduleAfterPreview(); } catch (e) { }
-          try { if (typeof guestButtons === 'function') guestButtons(); } catch (e) { }
-          try { if (typeof guestRender === 'function') guestRender(); } catch (e) { }
-          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
-          if (typeof showToast === 'function') showToast('Screen design loaded! Check your Live preview.', 4200);
+          await applyScreenDesignBundle(data);
         } catch (err) {
           console.error('importScreenDesignFile', err);
           if (typeof showToast === 'function') showToast('Could not read that design file.', 4000);
         }
       }
+
+      // ---- Phase C: In-App Saved Screen Designs Library (IndexedDB pb4u_screen_designs) ----
+      var _pbSavedDesignsDbP = null;
+      function pbSavedDesignsDb() {
+        if (_pbSavedDesignsDbP) return _pbSavedDesignsDbP;
+        _pbSavedDesignsDbP = new Promise(function (resolve, reject) {
+          if (typeof indexedDB === 'undefined') { reject(new Error('no-idb')); return; }
+          var req = indexedDB.open('pb4u_screen_designs', 1);
+          req.onupgradeneeded = function () {
+            var db = req.result;
+            if (!db.objectStoreNames.contains('designs')) db.createObjectStore('designs', { keyPath: 'id' });
+          };
+          req.onsuccess = function () { resolve(req.result); };
+          req.onerror = function () { _pbSavedDesignsDbP = null; reject(req.error || new Error('idb-open')); };
+        });
+        return _pbSavedDesignsDbP;
+      }
+      async function pbSavedDesignsTx(mode, fn) {
+        var db = await pbSavedDesignsDb();
+        return await new Promise(function (resolve, reject) {
+          var tx = db.transaction('designs', mode);
+          var st = tx.objectStore('designs');
+          var r = fn(st);
+          if (r && 'onsuccess' in r) {
+            r.onsuccess = function () { resolve(r.result); };
+            r.onerror = function () { reject(r.error); };
+          } else {
+            tx.oncomplete = function () { resolve(); };
+            tx.onerror = function () { reject(tx.error); };
+          }
+        });
+      }
+      function captureElThumbDataUrl(el, maxW) {
+        try {
+          if (!el || !el.naturalWidth || !el.naturalHeight) return '';
+          var mw = maxW || 240;
+          var sc = Math.min(1, mw / el.naturalWidth);
+          var cw = Math.max(40, Math.round(el.naturalWidth * sc));
+          var ch = Math.max(40, Math.round(el.naturalHeight * sc));
+          var c = document.createElement('canvas');
+          c.width = cw; c.height = ch;
+          var cx = c.getContext('2d');
+          cx.fillStyle = '#18161e'; cx.fillRect(0, 0, cw, ch);
+          cx.drawImage(el, 0, 0, cw, ch);
+          return c.toDataURL('image/jpeg', 0.72);
+        } catch (e) { return ''; }
+      }
+      function escSavedHtml(s) {
+        return String(s || '').replace(/[&<>"']/g, function (m) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m];
+        });
+      }
+      async function listSavedScreenDesigns() {
+        try {
+          var all = await pbSavedDesignsTx('readonly', function (st) { return st.getAll(); });
+          return (Array.isArray(all) ? all : []).sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
+        } catch (e) { return []; }
+      }
+      async function renderSavedScreenDesignsGrid() {
+        var grid = document.getElementById('resSavedDesignsGrid');
+        var empty = document.getElementById('resSavedEmptyHint');
+        var btn = document.getElementById('resSavedDesignsBtn');
+        var list = await listSavedScreenDesigns();
+        if (btn) btn.textContent = list.length ? ('\u2605 Saved (' + list.length + ')') : '\u2605 Saved';
+        if (!grid) return list;
+        if (empty) empty.hidden = list.length > 0;
+        if (!list.length) { grid.innerHTML = ''; return list; }
+        grid.innerHTML = list.map(function (it) {
+          var wTh = it.welcomeThumb || '';
+          var rTh = it.resultThumb || '';
+          var imgsHtml = '';
+          if (wTh && rTh) imgsHtml = '<img src="' + wTh + '" alt="Welcome preview"><img src="' + rTh + '" alt="Result preview">';
+          else if (wTh) imgsHtml = '<img class="is-solo" src="' + wTh + '" alt="Welcome preview">';
+          else if (rTh) imgsHtml = '<img class="is-solo" src="' + rTh + '" alt="Result preview">';
+          else imgsHtml = '<span style="font:700 10px/1 Manrope,sans-serif;color:rgba(255,255,255,.55);">Saved</span>';
+          return '<div class="res-saved-card" data-sd-id="' + escSavedHtml(it.id) + '">'
+            + '<div class="res-saved-thumb">' + imgsHtml + '</div>'
+            + '<div class="res-saved-name" title="' + escSavedHtml(it.name) + '">' + escSavedHtml(it.name) + '</div>'
+            + '<div class="res-saved-acts">'
+            + '<button type="button" class="apply-btn" data-sd-apply="' + escSavedHtml(it.id) + '">Apply</button>'
+            + '<button type="button" class="del-btn" data-sd-del="' + escSavedHtml(it.id) + '" title="Delete saved design">\u00D7</button>'
+            + '</div></div>';
+        }).join('');
+        return list;
+      }
+      async function saveCurrentScreenDesign(rawName) {
+        var nm = String(rawName || '').trim().slice(0, 40);
+        if (!nm) {
+          var ev = (typeof labelInput !== 'undefined' && labelInput && labelInput.value) ? String(labelInput.value).trim() : '';
+          nm = (ev || 'Screen Design').slice(0, 40);
+        }
+        try {
+          var bundle = await buildScreenDesignBundle();
+          var wThumb = captureElThumbDataUrl(document.getElementById('welcomePreview'), 220) || (bundle.images && bundle.images.camOverlay ? bundle.images.camOverlay : '');
+          var rThumb = captureElThumbDataUrl(document.getElementById('afterPreviewImg'), 220) || (bundle.images && bundle.images.resBg ? bundle.images.resBg : '');
+          var item = {
+            id: 'sd_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+            name: nm,
+            savedAt: Date.now(),
+            welcomeThumb: wThumb,
+            resultThumb: rThumb,
+            bundle: bundle
+          };
+          await pbSavedDesignsTx('readwrite', function (st) { return st.put(item); });
+          await renderSavedScreenDesignsGrid();
+          if (typeof showToast === 'function') showToast('Saved "' + nm + '" for 1-tap reuse.', 3400);
+          return item;
+        } catch (err) {
+          console.error('saveCurrentScreenDesign', err);
+          if (typeof showToast === 'function') showToast('Could not save screen design on this device.', 3600);
+          return null;
+        }
+      }
+      async function applySavedScreenDesign(id) {
+        try {
+          var item = await pbSavedDesignsTx('readonly', function (st) { return st.get(id); });
+          if (!item || !item.bundle) {
+            if (typeof showToast === 'function') showToast('Saved design was not found.', 3000);
+            return false;
+          }
+          return await applyScreenDesignBundle(item.bundle, { toast: 'Applied "' + (item.name || 'Saved design') + '"!' });
+        } catch (err) {
+          console.error('applySavedScreenDesign', err);
+          if (typeof showToast === 'function') showToast('Could not apply that saved design.', 3600);
+          return false;
+        }
+      }
+      async function deleteSavedScreenDesign(id) {
+        try {
+          await pbSavedDesignsTx('readwrite', function (st) { return st.delete(id); });
+          await renderSavedScreenDesignsGrid();
+          if (typeof showToast === 'function') showToast('Removed saved design.', 2400);
+        } catch (err) {
+          console.error('deleteSavedScreenDesign', err);
+        }
+      }
+
+      // ---- Phase C: Live Capture Filmstrip Toggle + Welcome Last-Session Corner Thumbnail ----
+      function syncFilmAlwaysOnUI() {
+        var el = document.getElementById('filmAlwaysOnToggle');
+        if (el) el.checked = !!filmAlwaysOn;
+        document.body.classList.toggle('film-always-on', !!filmAlwaysOn);
+        try { if (typeof updateFilmTrack === 'function') updateFilmTrack(); } catch (e) { }
+      }
+      function captureLastSessionThumb() {
+        try {
+          if (typeof previewCanvas === 'undefined' || !previewCanvas || !previewCanvas.width || !previewCanvas.height) return;
+          var sc = Math.min(1, 220 / Math.max(previewCanvas.width, previewCanvas.height));
+          var cw = Math.max(40, Math.round(previewCanvas.width * sc));
+          var ch = Math.max(40, Math.round(previewCanvas.height * sc));
+          var c = document.createElement('canvas');
+          c.width = cw; c.height = ch;
+          c.getContext('2d').drawImage(previewCanvas, 0, 0, cw, ch);
+          lastSessionThumbUrl = c.toDataURL('image/jpeg', 0.78);
+          syncWelcomeLastThumb();
+        } catch (e) { }
+      }
+      function makeSampleCornerThumbUrl() {
+        try {
+          if (typeof sampleStrip === 'function') {
+            var s = sampleStrip();
+            if (s && s.width && s.height) return s.toDataURL('image/jpeg', 0.75);
+          }
+        } catch (e) { }
+        try {
+          var c = document.createElement('canvas');
+          c.width = 72; c.height = 96;
+          var x = c.getContext('2d');
+          x.fillStyle = '#ffffff'; x.fillRect(0, 0, 72, 96);
+          x.fillStyle = '#e7d7c7'; x.fillRect(8, 8, 56, 24);
+          x.fillStyle = '#d9c4b0'; x.fillRect(8, 36, 56, 24);
+          x.fillStyle = '#ccb39c'; x.fillRect(8, 64, 56, 24);
+          return c.toDataURL('image/jpeg', 0.78);
+        } catch (e) { return ''; }
+      }
+      function syncWelcomeLastThumb() {
+        var tog = document.getElementById('welcomeLastThumbToggle');
+        if (tog) tog.checked = !!welcomeLastThumbOn;
+        var liveEl = document.getElementById('welcomeLastThumb');
+        var liveImg = document.getElementById('welcomeLastThumbImg');
+        var showLive = !!(welcomeLastThumbOn && lastSessionThumbUrl);
+        if (liveEl) liveEl.classList.toggle('on', showLive);
+        if (liveImg && showLive && liveImg.src !== lastSessionThumbUrl) liveImg.src = lastSessionThumbUrl;
+        var pvEl = document.getElementById('welcomePvLastThumb');
+        var pvImg = document.getElementById('welcomePvLastThumbImg');
+        if (pvEl) pvEl.classList.toggle('on', !!welcomeLastThumbOn);
+        if (pvImg && welcomeLastThumbOn) {
+          var src = lastSessionThumbUrl || makeSampleCornerThumbUrl();
+          if (src && pvImg.src !== src) pvImg.src = src;
+        }
+      }
+      (function wirePhaseCControls() {
+        var savedBtn = document.getElementById('resSavedDesignsBtn');
+        var savedDrawer = document.getElementById('resSavedDesignsDrawer');
+        var savedClose = document.getElementById('resSavedDesignsClose');
+        var savedInp = document.getElementById('resSavedNameInput');
+        var savedAdd = document.getElementById('resSavedAddBtn');
+        var savedGrid = document.getElementById('resSavedDesignsGrid');
+        if (savedBtn && savedDrawer) {
+          savedBtn.addEventListener('click', function () {
+            var opening = savedDrawer.hidden;
+            savedDrawer.hidden = !opening;
+            if (opening) {
+              if (savedInp && !savedInp.value.trim() && typeof labelInput !== 'undefined' && labelInput && labelInput.value) {
+                savedInp.value = String(labelInput.value).trim().slice(0, 40);
+              }
+              renderSavedScreenDesignsGrid();
+            }
+          });
+        }
+        if (savedClose && savedDrawer) {
+          savedClose.addEventListener('click', function () { savedDrawer.hidden = true; });
+        }
+        if (savedAdd) {
+          savedAdd.addEventListener('click', async function () {
+            var name = savedInp ? savedInp.value : '';
+            var res = await saveCurrentScreenDesign(name);
+            if (res && savedInp) savedInp.value = '';
+          });
+        }
+        if (savedInp && savedAdd) {
+          savedInp.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); savedAdd.click(); }
+          });
+        }
+        if (savedGrid) {
+          savedGrid.addEventListener('click', function (e) {
+            var appBtn = e.target.closest('[data-sd-apply]');
+            if (appBtn) { applySavedScreenDesign(appBtn.dataset.sdApply); return; }
+            var delBtn = e.target.closest('[data-sd-del]');
+            if (delBtn) { deleteSavedScreenDesign(delBtn.dataset.sdDel); }
+          });
+        }
+        // Populate badge count on boot
+        try { renderSavedScreenDesignsGrid(); } catch (e) { }
+
+        // Phase A 1-click full-bleed poster cleanup buttons
+        var welHideBtn = document.getElementById('welHideExtraBtnsBtn');
+        if (welHideBtn) {
+          welHideBtn.addEventListener('click', function () {
+            welcomeVgBtn = false;
+            welcome360Btn = false;
+            welcomeOutPick = false;
+            try { if (typeof syncWelcomeShortcutsUI === 'function') syncWelcomeShortcutsUI(); } catch (e) { }
+            try { if (typeof syncWelcomeIconDock === 'function') syncWelcomeIconDock(); } catch (e) { }
+            try { if (typeof renderWelcome === 'function') renderWelcome(); } catch (e) { }
+            try { if (typeof refreshWelcome === 'function') refreshWelcome(); } catch (e) { }
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+            if (typeof showToast === 'function') showToast('Hidden extra buttons on your Welcome poster.', 2800);
+          });
+        }
+        var resCleanBtn = document.getElementById('resCleanPosterBtn');
+        if (resCleanBtn) {
+          resCleanBtn.addEventListener('click', function () {
+            resBrand.logoUseWelcome = false;
+            resBrand.logoId = '';
+            resBrand.logoName = '';
+            if (resBrand.footerOn === 'both') resBrand.footerOn = 'welcome';
+            else { resBrand.footerId = ''; resBrand.footerName = ''; }
+            syncResBrandAll(true);
+            if (typeof showToast === 'function') showToast('Hidden extra logo & footer on your Result poster.', 2800);
+          });
+        }
+
+        // Phase C: Live Capture filmstrip toggle
+        var filmTog = document.getElementById('filmAlwaysOnToggle');
+        if (filmTog) {
+          filmTog.addEventListener('change', function () {
+            filmAlwaysOn = !!filmTog.checked;
+            syncFilmAlwaysOnUI();
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          });
+        }
+
+        // Phase C: Welcome corner last-session quick-reprint thumbnail
+        var thumbTog = document.getElementById('welcomeLastThumbToggle');
+        if (thumbTog) {
+          thumbTog.addEventListener('change', function () {
+            welcomeLastThumbOn = !!thumbTog.checked;
+            syncWelcomeLastThumb();
+            if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          });
+        }
+        var liveThumb = document.getElementById('welcomeLastThumb');
+        if (liveThumb) {
+          liveThumb.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (typeof openReprintGallery === 'function') openReprintGallery();
+          });
+        }
+      })();
 
       // ---- Phase 5: Ready-made layout presets (Classic / Icon Share Screen / Live-Cam Card) ----
       function detectResPreset() {
@@ -92471,8 +93277,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var scGrp = document.getElementById('rbScanGroup'); if (scGrp) scGrp.style.display = isDef ? 'none' : '';
         var prGrp = document.getElementById('rbPrintGroup'); if (prGrp) prGrp.style.display = isDef ? 'none' : '';
         document.querySelectorAll('#resBtnCard .rb-text-only').forEach(function (el) { el.style.display = isIcon ? '' : 'none'; });
-        document.querySelectorAll('#resBtnCard .rb-done-head-row').forEach(function (el) { el.style.display = isTop ? 'none' : ''; });
+        document.querySelectorAll('#resBtnCard .rb-done-head-row').forEach(function (el) { el.style.display = (!isTop || !!resBtn.showDeleteBtn) ? '' : 'none'; });
         document.querySelectorAll('#resBtnCard .rb-icon-only').forEach(function (el) { el.style.display = isDef ? 'none' : ''; });
+        var delOpt = document.getElementById('rbDeleteBtnOpt');
+        if (delOpt) delOpt.style.display = isTop ? '' : 'none';
+        var cpProxy = document.getElementById('rbChooseCopiesProxy');
+        if (cpProxy && typeof printPrefs === 'object' && printPrefs) cpProxy.checked = !!printPrefs.guestCopies;
         syncResPresetChips();
         syncResLayerDots();
       }
@@ -93979,6 +94789,47 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         ctx.drawImage(img, 0, 0, W, H);
       }
+      var pvOrient = 'auto'; // 'auto' | 'landscape' | 'portrait'
+      try {
+        var _pvoSaved = localStorage.getItem('pb_pv_orient');
+        if (_pvoSaved === 'landscape' || _pvoSaved === 'portrait' || _pvoSaved === 'auto') pvOrient = _pvoSaved;
+      } catch (e) { }
+      function isPreviewPortrait() {
+        if (pvOrient === 'portrait') return true;
+        if (pvOrient === 'landscape') return false;
+        return (window.innerHeight && window.innerWidth) ? (window.innerHeight > window.innerWidth) : false;
+      }
+      function syncPvOrientUI() {
+        var effPort = isPreviewPortrait();
+        document.querySelectorAll('[data-pv-orient-group] button[data-pvo]').forEach(function (b) {
+          var on = (b.dataset.pvo === 'portrait') ? effPort : !effPort;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        var chips = document.getElementById('pvOrientChips');
+        if (chips) chips.querySelectorAll('button[data-pvo]').forEach(function (b) {
+          var on = b.dataset.pvo === pvOrient;
+          b.classList.toggle('active', on);
+        });
+      }
+      function setPreviewOrient(mode) {
+        pvOrient = (mode === 'portrait' || mode === 'landscape') ? mode : 'auto';
+        try { localStorage.setItem('pb_pv_orient', pvOrient); } catch (e) { }
+        syncPvOrientUI();
+        try { if (typeof renderWelcome === 'function') renderWelcome(); } catch (e) { }
+        try { syncWelcomeFitUI(); } catch (e) { }
+        try { if (typeof applyCamWin === 'function') applyCamWin(); } catch (e) { }
+        try { if (typeof syncWelLogoHandle === 'function') syncWelLogoHandle(); } catch (e) { }
+        try { if (typeof syncWelcomeIconDock === 'function') syncWelcomeIconDock(); } catch (e) { }
+        try { if (typeof renderAfterPreview === 'function') renderAfterPreview(); } catch (e) { }
+        try { if (typeof syncResLogoHandle === 'function') syncResLogoHandle(); } catch (e) { }
+        try { if (typeof syncResWinUI === 'function') syncResWinUI(); } catch (e) { }
+      }
+      document.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('[data-pv-orient-group] [data-pvo], #pvOrientChips [data-pvo]') : null;
+        if (!b) return;
+        setPreviewOrient(b.dataset.pvo);
+      });
       function syncWelcomeFitUI() {
         var isPoster = attractMode === 'poster';
         var isPreLive = typeof isPreWelcomeActive === 'function' && isPreWelcomeActive();
@@ -93999,11 +94850,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var el = document.getElementById(id);
           if (el) el.style.objectFit = mainFitCss;
         });
+        var pvPort = isPreviewPortrait();
+        syncPvOrientUI();
         var pvFrame = document.getElementById('welcomePvFrame');
         if (pvFrame) {
-          var vpAr = (window.innerWidth && window.innerHeight) ? Math.max(0.45, Math.min(2.4, window.innerWidth / window.innerHeight)) : (16 / 9);
-          var ar = ((isPoster && !isPosterCardOverlayOn()) || isPrePv) ? vpAr : (welcomeGeo ? (welcomeGeo.W / welcomeGeo.H) : vpAr);
+          var vpAr = pvPort ? (9 / 16) : (pvOrient === 'landscape' ? (16 / 10) : ((window.innerWidth && window.innerHeight) ? Math.max(0.45, Math.min(2.4, window.innerWidth / window.innerHeight)) : (16 / 9)));
+          var useVpAr = pvOrient !== 'auto' || attractMode === 'camera' || (isPoster && !isPosterCardOverlayOn()) || isPrePv;
+          var ar = useVpAr ? vpAr : (welcomeGeo ? (welcomeGeo.W / welcomeGeo.H) : vpAr);
           pvFrame.style.setProperty('--pv-ar', ar.toFixed(3));
+          pvFrame.classList.toggle('is-port-pv', pvPort);
         }
         var meta = document.getElementById('welcomePvMeta');
         if (meta) {
@@ -94399,13 +95254,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (!imgEl && !returnAssets) return null;
           if (!returnAssets) {
             afterPreviewDirty = false;
-            try { if (typeof pbClearPreviewReveal === 'function') pbClearPreviewReveal(); } catch (e) { }
+            try { if (typeof pbClearPreviewReveal === 'function' && !(window._pbPvRevealUntil && Date.now() < window._pbPvRevealUntil)) pbClearPreviewReveal(); } catch (e) { }
           }
-          var isPort = (window.innerHeight && window.innerWidth) ? (window.innerHeight > window.innerWidth) : false;
-          var W = isPort ? 760 : 1280;
-          var H = isPort ? 1220 : 800;
+          var isPort = (typeof isPreviewPortrait === 'function') ? isPreviewPortrait() : ((window.innerHeight && window.innerWidth) ? (window.innerHeight > window.innerWidth) : false);
+          var W = isPort ? 720 : 1280;
+          var H = isPort ? 1280 : 800;
           var pvFrame = document.getElementById('afterPvFrame');
-          if (pvFrame && !returnAssets) pvFrame.style.setProperty('--pv-ar', (W / H).toFixed(3));
+          if (pvFrame && !returnAssets) {
+            pvFrame.style.setProperty('--pv-ar', (W / H).toFixed(3));
+            pvFrame.classList.toggle('is-port-pv', isPort);
+            try { if (typeof syncPvOrientUI === 'function') syncPvOrientUI(); } catch (e) { }
+          }
           var mode = typeof afterModeNow === 'function' ? afterModeNow() : 'side-qr';
           var modeNames = {
             'side-qr': 'Side-by-side + QR',
@@ -94646,9 +95505,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
             // Draws Top Floating Icon Buttons safely below any centered top logo OR freely at customCenter (dslrBooth drag)
             var drawTopFloatingBtns = function (maxBottomY, customCenter) {
+              var hasDel = !!resBtn.showDeleteBtn;
               var topBtns = [{ k: 'print', bg: printBtnBg, ink: prtInkPv, ic: resBtn.printIcon }];
               if (showQr) topBtns.push({ k: 'scan', bg: scanBgPv, ink: scanInkPv, ic: resBtn.scanIcon });
-              topBtns.push({ k: 'done', bg: doneBgPv, ink: doneInkPv, ic: resBtn.doneIcon });
+              topBtns.push({ k: 'done', bg: hasDel ? '#e11d48' : doneBgPv, ink: hasDel ? '#ffffff' : doneInkPv, ic: hasDel ? '' : resBtn.doneIcon });
               var logoBlocksTopCenter = !customCenter && topLogoBox && topLogoBox.yPct < 22 && topLogoBox.xPct < 70 && (topLogoBox.xPct + topLogoBox.wPct) > 30;
               var sy = logoBlocksTopCenter
                 ? Math.min(Math.round(H * 0.48), Math.round(topLogoBox.py + topLogoBox.ph + 24))
@@ -94672,6 +95532,23 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 ctx.restore();
                 drawPvGlyph(tb.k, bx + tSz / 2, sy + tSz / 2, tSz * 0.72, tb.ink, tb.ic);
               });
+              if (hasDel) {
+                var dTxt = (resBtn.doneHeading || 'Done').trim() || 'Done';
+                var dpH = Math.round(isPort ? 44 : 42), dpW = Math.max(Math.round(isPort ? 116 : 122), Math.round(dTxt.length * 14 + 46));
+                var dpX = W - dpW - Math.round(W * 0.03), dpY = Math.round(H * 0.022);
+                ctx.save();
+                ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+                roundRectPath(ctx, dpX, dpY, dpW, dpH, dpH / 2);
+                ctx.fillStyle = /^#[0-9a-f]{6}$/i.test(resBtn.doneBg || '') ? resBtn.doneBg : '#0284c7';
+                ctx.fill();
+                ctx.restore();
+                ctx.save();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '800 ' + (isPort ? 20 : 19) + 'px Manrope, sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(dTxt, dpX + dpW / 2, dpY + dpH / 2 + 1);
+                ctx.restore();
+              }
               var padB = 12;
               window._lastResBtnsBox = {
                 xPct: Math.max(0, ((sx - padB) / W) * 100),
@@ -95047,8 +95924,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var previewOnly = !!(opts && opts.previewOnly);
           var fastDrag = !!(opts && opts.fastDrag);
           var hasVp = !!(opts && Number(opts.vw) > 0 && Number(opts.vh) > 0);
-          var vpW = hasVp ? Number(opts.vw) : window.innerWidth;
-          var vpH = hasVp ? Number(opts.vh) : window.innerHeight;
+          var simInSetup = !hasVp && !document.body.classList.contains('in-session') && typeof pvOrient !== 'undefined' && pvOrient !== 'auto';
+          var vpW = hasVp ? Number(opts.vw) : (simInSetup ? (pvOrient === 'portrait' ? 720 : 1280) : window.innerWidth);
+          var vpH = hasVp ? Number(opts.vh) : (simInSetup ? (pvOrient === 'portrait' ? 1280 : 800) : window.innerHeight);
           var wa = 4 / 3;
           try { wa = Math.max(0.5, Math.min(2.4, camAspect())); } catch (e) { }
           var isPort = (vpH && vpW) ? (vpH > vpW) : false;
@@ -103938,7 +104816,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
-          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
+          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
           outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
@@ -104042,6 +104920,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           welcomeVgBtn: !!welcomeVgBtn,
           welcome360Btn: !!welcome360Btn,
           welcomeOutPick: !!welcomeOutPick,
+          welcomeLastThumbOn: !!welcomeLastThumbOn,
           guestWelcomeStyle: guestWelcomeStyle,
           attractPosterId: attractPosterId || '',
           attractPosterUrl: attractPosterUrl && !attractPosterId ? attractPosterUrl : '',
@@ -104146,6 +105025,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof s.resultReviewSec === 'number') { resultReviewSec = Math.max(0, Math.min(300, Math.floor(s.resultReviewSec) || 0)); setSelectValue('resultReviewSelect', resultReviewSec); }
           if (typeof s.reviewFraming === 'boolean') { reviewFramingOn = s.reviewFraming; var rft = document.getElementById('reviewFramingToggle'); if (rft) rft.checked = reviewFramingOn; }
           if (typeof s.liveFull === 'boolean') { liveFullOn = s.liveFull; var lft = document.getElementById('liveFullToggle'); if (lft) lft.checked = liveFullOn; }
+          if (typeof s.filmAlwaysOn === 'boolean') { filmAlwaysOn = s.filmAlwaysOn; } else { filmAlwaysOn = false; }
+          try { if (typeof syncFilmAlwaysOnUI === 'function') syncFilmAlwaysOnUI(); } catch (e) { }
           if (typeof s.qrPop === 'boolean') { qrPopOn = s.qrPop; refreshQrPopUI(); }
           if (typeof s.hideQr === 'boolean') { hideQrOn = s.hideQr; refreshQrPopUI(); }
           if (typeof s.qrPopDelay === 'number') { qrPopDelay = Math.max(0, Math.min(15, s.qrPopDelay)); setSelectValue('qrPopDelaySelect', qrPopDelay); }
@@ -104447,6 +105328,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
           try { if (typeof syncWelTileUI === 'function') syncWelTileUI(); } catch (e) { }
           if (typeof setWelcomeShortcutsUI === 'function') setWelcomeShortcutsUI({ vg: !!s.welcomeVgBtn, spin360: !!s.welcome360Btn, outPick: !!s.welcomeOutPick });
+          welcomeLastThumbOn = !!s.welcomeLastThumbOn;
+          try { if (typeof syncWelcomeLastThumb === 'function') syncWelcomeLastThumb(); } catch (e) { }
           if (typeof setGuestStyleUI === 'function') setGuestStyleUI(s.guestWelcomeStyle);
 
           attractSlideDuration = Number(s.attractSlideDuration) || 6;
@@ -104473,7 +105356,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             });
             if (resBtn.layout !== 'icon' && resBtn.layout !== 'floating-top') resBtn.layout = 'default';
           } else {
-            resBtn.layout = 'default'; resBtn.scale = 100; resBtn.radius = 22; resBtn.font = ''; resBtn.tileInk = ''; resBtn.labelInk = ''; resBtn.hideCardBox = false;
+            resBtn.layout = 'default'; resBtn.scale = 100; resBtn.radius = 22; resBtn.font = ''; resBtn.tileInk = ''; resBtn.labelInk = ''; resBtn.hideCardBox = false; resBtn.showDeleteBtn = false;
             resBtn.posX = null; resBtn.posY = null;
             resBtn.scanBg = ''; resBtn.scanIcon = ''; resBtn.scanHeading = 'SCAN'; resBtn.scanCaption = 'SCAN TO DOWNLOAD YOUR PHOTOS';
             resBtn.printIcon = ''; resBtn.printHeading = ''; resBtn.printCaption = '';
@@ -112832,6 +113715,21 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           renderSheetOverlayUI();
         }
         spotEditControls.style.display = spotEdit && currentLayout === 'myframe' ? '' : 'none';
+        var sln = document.getElementById('spotLayerNote');
+        if (sln) {
+          if (spotEdit && currentLayout === 'myframe' && f) {
+            var fImg = typeof assetImg === 'function' ? assetImg(f.id) : null;
+            var alphaShare = (fImg && typeof seeThroughShare === 'function') ? seeThroughShare(fImg) : 1;
+            var isPng = alphaShare >= 0.03;
+            sln.className = 'spot-layer-note ' + (isPng ? 'is-png' : 'is-jpg');
+            sln.innerHTML = isPng
+              ? '<b>&#10003; Frame artwork stays in front automatically</b><span>Borders, leaves, ribbons, or decorations on your PNG naturally sit over guests&rsquo; photos &mdash; no manual layering needed.</span>'
+              : '<b>Solid background frame detected</b><span>Your frame stays in front around each photo window. If decorations overlap a photo edge, tap <b>&#127919; Pick window colour</b> in Advanced spot tools.</span>';
+            sln.hidden = false;
+          } else {
+            sln.hidden = true;
+          }
+        }
         if (typeof refreshSpotSize === 'function') refreshSpotSize();
         var it = sheet.items[selItem];
         sheetSelControls.style.display = currentLayout === 'framesheet' && it ? '' : 'none';
@@ -114961,8 +115859,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var fastDrag = !!(fdrag && (fdrag.kind === 'move' || fdrag.kind === 'resize' || fdrag.kind === 'tilt'));
           if (!fastDrag) { try { refreshSpotSize(); } catch (e) { } }
           // Blue = where photos will show (the frame's photo windows).
-          var art0 = spotShowWin && frameArt(f, { preview: true, maxSide: fastDrag ? 640 : 900, fast: fastDrag });
-          var tintCv = art0 ? (fastDrag ? art0.lastTint : ((frameMasks(f, art0) || {}).tint || art0.lastTint)) : null;
+          var art0 = frameArt(f, { preview: true, maxSide: fastDrag ? 640 : 900, fast: fastDrag });
+          var tintCv = (spotShowWin && art0) ? (fastDrag ? art0.lastTint : ((frameMasks(f, art0) || {}).tint || art0.lastTint)) : null;
           if (tintCv) { ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(tintCv, 0, 0, W, H); ctx.restore(); }
           // Section cut guides (for 4-in-1, strips, etc.)
           if (spotShowSec && Array.isArray(f.sections) && f.sections.length > 1) {
@@ -114980,6 +115878,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var drawOrd = spotOrder(f).slice().sort(function (a, b) {
             return (a === spotEdit.sel ? 1 : 0) - (b === spotEdit.sel ? 1 : 0);
           });
+          // Pass 1: subtle translucent fills behind the PNG frame art so overlapping leaves/gifts stay crisp IN FRONT!
+          drawOrd.forEach(function (i) {
+            var s = f.spots[i], on = i === spotEdit.sel, g = spotPx(s, W, H), x = -g.w / 2, y = -g.h / 2, w = g.w, h = g.h;
+            ctx.save(); ctx.translate(g.cx, g.cy); if (g.a) ctx.rotate(g.a);
+            ctx.fillStyle = on ? 'rgba(201,61,39,.14)' : 'rgba(255,255,255,.09)';
+            if (s.round) { ctx.beginPath(); ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.fill(); }
+            else ctx.fillRect(x, y, w, h);
+            ctx.restore();
+          });
+          if (art0 && art0.punched) {
+            ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(art0.punched, 0, 0, W, H); ctx.restore();
+          }
           drawOrd.forEach(function (i) {
             var s = f.spots[i];
             var on = i === spotEdit.sel, g = spotPx(s, W, H), x = -g.w / 2, y = -g.h / 2, w = g.w, h = g.h, u = Math.max(W, H);
@@ -114993,7 +115903,6 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               else if (stroke) ctx.strokeRect(x, y, w, h);
               else ctx.fillRect(x, y, w, h);
             };
-            ctx.fillStyle = on ? 'rgba(201,61,39,.18)' : 'rgba(255,255,255,.12)'; outline(false);
             ctx.lineWidth = Math.max(2, u * 0.004); ctx.setLineDash([u * 0.012, u * 0.008]);
             ctx.strokeStyle = on ? '#C93D27' : '#ffffff'; outline(true);
             ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineDashOffset = u * 0.01; outline(true); ctx.lineDashOffset = 0;
@@ -117020,6 +117929,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function refreshPrintSummary() {
         var sizes = printSettings(), box = document.getElementById('printSummaryBox');
         box.style.display = sizes ? '' : 'none';
+        var ppGc0 = document.getElementById('ppGuestCopies');
+        if (ppGc0) ppGc0.checked = !!printPrefs.guestCopies;
+        var rbCp0 = document.getElementById('rbChooseCopiesProxy');
+        if (rbCp0) rbCp0.checked = !!printPrefs.guestCopies;
         if (!sizes) return;
         var lim = printLimits(), limTxt = [];
         if (lim.ev) limTxt.push(printCount && printCount.left != null ? printCount.left + ' of ' + lim.ev + ' prints left for the event' : lim.ev + ' prints for the event');
@@ -117038,6 +117951,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var aPf = document.getElementById('afterPrintFirstToggle');
         if (aPf) aPf.checked = !!printPrefs.printFirst;
         document.getElementById('ppGuestCopies').checked = printPrefs.guestCopies;
+        var rbCpPx = document.getElementById('rbChooseCopiesProxy');
+        if (rbCpPx) rbCpPx.checked = !!printPrefs.guestCopies;
         document.getElementById('ppGuestReq').checked = !!printPrefs.guestReq;
         var vpCard = document.getElementById('ppVoucherCard'), vpIn = document.getElementById('ppVoucherPrinter');
         if (vpCard) vpCard.style.display = (typeof payOn === 'function' && payOn()) ? '' : 'none';
@@ -117079,6 +117994,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       document.getElementById('ppGuestBtn').addEventListener('change', function () { printPrefs.guestBtn = this.checked; printPrefsChanged(); });
       document.getElementById('ppAuto').addEventListener('change', function () { setAutoPrint(this.checked, true); printPrefsChanged(); });
       document.getElementById('ppGuestCopies').addEventListener('change', function () { printPrefs.guestCopies = this.checked; printPrefsChanged(); });
+      var rbCpPxIn = document.getElementById('rbChooseCopiesProxy');
+      if (rbCpPxIn) rbCpPxIn.addEventListener('change', function () { printPrefs.guestCopies = this.checked; printPrefsChanged(); });
       var ppVpInput = document.getElementById('ppVoucherPrinter');
       if (ppVpInput) ppVpInput.addEventListener('change', function () {
         printPrefs.voucherPrinter = this.checked;

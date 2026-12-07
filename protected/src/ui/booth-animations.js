@@ -1991,7 +1991,7 @@ function pbStopAllConfetti() {
 }
 
 function pbBurstConfetti(container, win, opts) {
-  if (!container || pbReducedMotion()) return;
+  if (!container || (pbReducedMotion() && !(opts && opts.force))) return;
   try {
     var doc = container.ownerDocument || document;
     var cv = container.querySelector('.pb-confetti-cv');
@@ -2008,6 +2008,7 @@ function pbBurstConfetti(container, win, opts) {
     var W = Math.max(200, Math.round((container.clientWidth || 640) * cs));
     var H = Math.max(200, Math.round((container.clientHeight || 480) * cs));
     cv.width = W; cv.height = H;
+    cv.classList.toggle('pb-force-show', !!(opts && opts.force));
     cv.style.display = 'block';
     var ctx = cv.getContext('2d');
     if (!ctx) { pbReleaseAnimCanvas(cv); return; }
@@ -2094,6 +2095,7 @@ function pbBurstConfetti(container, win, opts) {
 // ---- Result Photo Reveal (Receipt Thermal Printer Feed-Out + Normal Photobooth Transitions) ----
 var _pbPvRevealTimers = [];
 function pbClearPreviewReveal() {
+  window._pbPvRevealUntil = 0;
   while (_pbPvRevealTimers.length) {
     try { clearTimeout(_pbPvRevealTimers.pop()); } catch (e) { }
   }
@@ -2140,8 +2142,8 @@ function pbClearResultAnimations() {
   } catch (e) { }
 }
 
-function pbApplyRevealToTarget(frameEl, slotEl, sheenEl, style, win, withSound) {
-  if (!frameEl || style === 'none' || pbReducedMotion()) return;
+function pbApplyRevealToTarget(frameEl, slotEl, sheenEl, style, win, withSound, force) {
+  if (!frameEl || style === 'none' || (pbReducedMotion() && !force)) return;
   var cls = 'pb-anim-' + style;
   frameEl.classList.remove('pb-anim-receipt-feed', 'pb-anim-studio-slide', 'pb-anim-polaroid', 'pb-anim-flash-confetti', 'pb-receipt-done');
   if (slotEl) slotEl.classList.remove('on', 'retract');
@@ -2178,7 +2180,7 @@ function pbApplyRevealToTarget(frameEl, slotEl, sheenEl, style, win, withSound) 
       sheenEl.classList.add('is-flash');
       _pbRevealTimers.push(setTimeout(function () { sheenEl.classList.remove('is-flash'); }, 720));
     }
-    pbBurstConfetti(frameEl, win || window);
+    pbBurstConfetti(frameEl, win || window, { force: !!force });
     _pbRevealTimers.push(setTimeout(function () { frameEl.classList.remove(cls); }, 2250));
   }
 }
@@ -2190,12 +2192,12 @@ function pbPlayResultReveal(opts) {
   var sf = document.getElementById('stageFrame');
   var slot = document.getElementById('pbReceiptSlot');
   var sheen = document.getElementById('pbPrintSheen');
-  pbApplyRevealToTarget(sf, slot, sheen, style, window, !(opts && opts.silent));
+  pbApplyRevealToTarget(sf, slot, sheen, style, window, !(opts && opts.silent), false);
 
   var qov = document.getElementById('qrPopOv');
   var qSlot = document.getElementById('pbQrReceiptSlot');
   if (qov && !qov.hidden) {
-    pbApplyRevealToTarget(qov, qSlot, null, style, window, false);
+    pbApplyRevealToTarget(qov, qSlot, null, style, window, false, false);
   }
   if (typeof guestCall === 'function') guestCall('reveal', style);
 }
@@ -2210,24 +2212,23 @@ function pbPreviewResultReveal() {
     if (typeof showToast === 'function') showToast('Result animation is set to Off — pick a style above to preview.', 2600);
     return;
   }
-  if (pbReducedMotion()) {
-    if (typeof showToast === 'function') showToast('Reduced motion is enabled on this device.', 2400);
-    return;
-  }
   pbClearPreviewReveal();
+  try { if (typeof afterPreviewTimer !== 'undefined') clearTimeout(afterPreviewTimer); } catch (e) { }
 
-  var assets = null;
+  var assets = null, errMsg = '';
   try {
-    if (typeof window.pbGetAfterRevealAssets === 'function') assets = window.pbGetAfterRevealAssets();
-  } catch (e) { assets = null; }
+    if (typeof renderAfterPreview === 'function') assets = renderAfterPreview({ skipSample: true, returnAssets: true });
+    else if (typeof window.pbGetAfterRevealAssets === 'function') assets = window.pbGetAfterRevealAssets();
+  } catch (e) { assets = null; errMsg = String(e && e.message || e); }
+  window._pbLastRevealDiag = { style: style, hasAssets: !!assets, hasBg: !!(assets && assets.bgUrl), hasPhoto: !!(assets && assets.photoUrl), hasRect: !!(assets && assets.rect), err: errMsg };
 
   if (!assets || !assets.bgUrl || !assets.photoUrl || !assets.rect) {
-    // Fallback if assets unavailable
+    // Fallback if assets unavailable — force=true so explicit operator preview always plays
     var fbSlot = frame.querySelector('.pb-receipt-slot');
     if (!fbSlot) {
       fbSlot = document.createElement('div');
       fbSlot.className = 'pb-receipt-slot is-preview';
-      fbSlot.setAttribute('aria-hidden', 'true');
+      fbSlot.setAttribute('role', 'presentation');
       fbSlot.innerHTML = '<div class="pb-rs-lip"><i></i><span>THERMAL FEED</span></div>';
       frame.appendChild(fbSlot);
     }
@@ -2235,10 +2236,10 @@ function pbPreviewResultReveal() {
     if (!fbSheen) {
       fbSheen = document.createElement('div');
       fbSheen.className = 'pb-print-sheen';
-      fbSheen.setAttribute('aria-hidden', 'true');
+      fbSheen.setAttribute('role', 'presentation');
       frame.appendChild(fbSheen);
     }
-    pbApplyRevealToTarget(frame, fbSlot, fbSheen, style, window, true);
+    pbApplyRevealToTarget(frame, fbSlot, fbSheen, style, window, true, true);
     return;
   }
 
@@ -2246,7 +2247,7 @@ function pbPreviewResultReveal() {
   var ov = document.createElement('div');
   ov.id = 'pbAfterRevealOv';
   ov.className = 'pb-ar-ov';
-  ov.setAttribute('aria-hidden', 'true');
+  ov.setAttribute('role', 'presentation');
 
   var bgImg = document.createElement('img');
   bgImg.className = 'pb-ar-bg';
@@ -2282,7 +2283,7 @@ function pbPreviewResultReveal() {
   if (style === 'receipt-feed') {
     slot = document.createElement('div');
     slot.className = 'pb-receipt-slot is-preview';
-    slot.setAttribute('aria-hidden', 'true');
+    slot.setAttribute('role', 'presentation');
     slot.innerHTML = '<div class="pb-rs-lip"><i></i><span>THERMAL FEED</span></div>';
     var cxPct = r.xPct + r.wPct / 2;
     var slotW = Math.min(90, Math.max(24, r.wPct + 10));
@@ -2319,10 +2320,11 @@ function pbPreviewResultReveal() {
     endMs = 2150;
   } else if (style === 'flash-confetti') {
     sheen.classList.add('is-flash');
-    pbBurstConfetti(ov, window, { ox: (r.xPct + r.wPct / 2) / 100, oy: (r.yPct + r.hPct / 2) / 100 });
+    pbBurstConfetti(ov, window, { ox: (r.xPct + r.wPct / 2) / 100, oy: (r.yPct + r.hPct / 2) / 100, force: true });
     endMs = 2250;
   }
 
+  window._pbPvRevealUntil = Date.now() + endMs + 260;
   _pbPvRevealTimers.push(setTimeout(function () {
     ov.classList.add('pb-ar-out');
   }, endMs));
@@ -2330,6 +2332,7 @@ function pbPreviewResultReveal() {
     pbClearPreviewReveal();
   }, endMs + 240));
 }
+window.pbPreviewResultReveal = pbPreviewResultReveal;
 
 // ---- Stylized "Printing · Thank You!" Beat ----
 function pbShowPrintBeat(isRc, customSub) {

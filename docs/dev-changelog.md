@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-08 — Release Desktop 1.1.164, Android 1.2.76, iPad & iPhone 1.1.85 & Website
+
+- **Ready design layouts inside Frame collage (`protected/src/booth.src.html`):** Added `READY_SHEET_KEYS` (`strip`, `strip4`, `grid`, `grid4`, `solo`, `duo`) and `'ready:<layout>'` piece IDs (`isReadySheetId`, `readySheetPiece`, `sheetPieceById`, `renderReadyPieceCanvas` with `_nestedPiece` & `_skipDecor` guards so decor/stickers aren't double-drawn). Frame collage (`framesheet`) now works even with zero uploaded `myFrames` (defaulting to `ready:strip`), exposes Ready layout tiles under `#readyFramePick` inside `#myFramesPanel`, persists `sheet.keychain` and `sheetPresets` in `snapshotSetup()`, and preserves `setupActiveSheetPresetId` when `loadSheetPreset(id, true)` is called for guest sessions.
+- **Dedicated Keychain strip guest choices (`keychain` & `keychain4`):** Added `keychain` (3 shots) and `keychain4` (4 shots) to `LAYOUT_DEFS` (`kind: 'strip', keychain: true`), `LAYOUT_ORDER`, `LAYOUT_GROUPS` (Keychain group), and `LAYOUTS`, with configurable `keychainCount` (`1..5`, default `2`) under `#keychainCountRow`. `keychainMode()` is always true for `keychain`, `keychain4`, and `sheet.keychain` collages even with global `keychainOn` off, while normal layouts print normally; `stripTwoUp()` returns `false` whenever `keychainMode(key)` is true so dye-sub 2-up cutters never slice through a 4R keychain sheet. Guest layout pickers (`pickLayout`, `guestPickRender`) show exact `sheetShots()` for `framesheet` and append `· 2.5×7.5 cm` on keychain choices.
+- **Custom layout / collage snap-back fix (Concern 1, carried from 1.1.163 & guarded in `test-ready-collage-keychain.mjs`):** Background guest-picker thumbnail warming passes `opts.thumbOnly` to `setLayout` (never flips `layTab`) and restores `setupLayout`, `sheet` (including `ready:*` items & `sheet.keychain`), and `keychainCount` via `pbKeepLayoutState`/`pbPutLayoutState`.
+- **iPad & iPhone Epson L8050 print fix (`ios/photobooth4u/EscprLpdPrint.swift`, cherry-picked from `2b0aeba9`):** Default `rhv2` to `(opts["rhv2"] as? Bool) ?? false` (opt-in) to match Android; plain RGB (`dsnd`) printed cleanly on a real L8050 while RHV2 (`bsnd`) stalled.
+- **iOS version alignment (`ios/photobooth4u/AppLicence.swift`):** Updated `AppLicence.appVersion` fallback from `1.1.78` to `1.1.85` to match `MARKETING_VERSION` (fixes `test-camera-quality.mjs` check).
+- **Tests:** `scripts/test-ready-collage-keychain.mjs` (6 end-to-end checks on built `protected/booth.html`), `assemble-booth.mjs --check`, `test-booth-startup.mjs`, `test-camera-quality.mjs`, `test-updates-notes.mjs`, `test-keychain-size.mjs`, `test-frame-studio.mjs`, `test-layout-title-custom-frames.mjs`, `test-pay-option-print-size.mjs`, plus Windows `npm run dist:win` and `desktop/scripts/smoke-test.ps1`.
+
+---
+
 ## Unreleased (2026-12-07) — HiTi P525L: session print not cut, All photos reprint cut
 
 - **Report:** HiTi P525L client (4x6 design of two strips): printing right after the session came out as a whole 4R, uncut; reprinting the same photo from All photos was cut by the printer. They were saving every session and reprinting.

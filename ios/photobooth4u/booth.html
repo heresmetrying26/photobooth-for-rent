@@ -31172,12 +31172,13 @@ If you want to offset all timestamps of a track such that the first one is zero,
             </div>
             <div class="frames-box" id="myFramesPanel" style="display:none; margin-top:12px;">
               <p class="sub-label" style="margin-top:0;">Frames on this sheet</p>
-              <p class="panel-hint" style="margin:0 0 10px;" id="framePickHint">Tap a frame to put it on the sheet or
-                take it off.</p>
+              <p class="panel-hint" style="margin:0 0 10px;" id="framePickHint">Tap your own frame or a Ready layout below to put it on the sheet or take it off.</p>
               <div class="frame-mode" id="frameModeBox" hidden>
                 <div class="chip-row" id="frameModeChips"></div>
               </div>
               <div class="frame-pick" id="framePick"></div>
+              <p class="sub-label" id="readyPickLabel" style="margin-top:10px;">Ready design layouts (add to this sheet)</p>
+              <div class="frame-pick" id="readyFramePick"></div>
               <p class="panel-hint" id="frameChooseHint" style="display:none; margin-top:10px;"></p>
               <div id="sheetPanel" style="display:none;">
                 <p class="sub-label" style="margin-top:6px;">Sheet size &amp; orientation</p>
@@ -31199,6 +31200,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
                       <use href="#i-eye" />
                     </svg> Open preview</button>
                 </div>
+                <label class="toggle-row" id="sheetKeychainRow" style="display:none;margin:10px 0 2px;font-size:12.5px;font-weight:700;"><input type="checkbox" id="sheetKeychainChk"> Print strips on this sheet at keychain size (2.5&times;7.5 cm)</label>
+                <p class="panel-hint" id="sheetKeychainHint" style="display:none;margin:0 0 6px;"></p>
                 <p class="panel-hint" style="margin-top:8px;">Fine-tune in the preview: <b>drag</b> a frame to move it,
                   or <b>tap</b> it to resize, swap, turn or copy it.</p>
                 <details class="pb-more" id="sheetMoreDetails" style="margin-top:10px;">
@@ -31242,6 +31245,19 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <span class="panel-hint" id="layoutTierText" style="margin:0;flex:1 1 200px;"></span>
               <button type="button" class="action-btn mini" id="layoutColourBtn" style="display:none;">&#127912; Make
                 colour version</button>
+            </div>
+            <div class="kc-count-row" id="keychainCountRow" style="display:none;margin-top:8px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:12px;font-weight:700;color:var(--ink-soft,#6b5f52);">Keychains per print (2.5&times;7.5 cm)</span>
+                <div class="chip-row" id="keychainCountChips" role="group" aria-label="Keychains per print" style="margin:0;">
+                  <button type="button" class="chip" data-kcc="1">1</button>
+                  <button type="button" class="chip active" data-kcc="2">2</button>
+                  <button type="button" class="chip" data-kcc="3">3</button>
+                  <button type="button" class="chip" data-kcc="4">4</button>
+                  <button type="button" class="chip" data-kcc="5">5</button>
+                </div>
+              </div>
+              <p class="panel-hint" id="keychainCountHint" style="margin:4px 0 0;"></p>
             </div>
             <div class="layout-paper-row" id="layoutPaperRow"
               style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
@@ -40690,6 +40706,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
         strip: { name: 'Classic strip', shots: 3, kind: 'strip', bandOk: true, hint: '3 shots in a tall strip. Prints 2 strips on 4R, cut down the middle.' },
         strip4: { name: 'Strip 4', shots: 4, kind: 'strip', bandOk: true, hint: '4 shots in a tall strip. Prints 2 strips on 4R, cut down the middle.' },
         stripxl: { name: 'XL Strip 4', shots: 4, kind: 'strip', bandOk: true, hint: '4 large stacked shots (1:4 tall) for 4×12, 8×24, or 8×32 in XL strip paper.' },
+        keychain: { name: 'Keychain strip', shots: 3, kind: 'strip', keychain: true, bandOk: true, hint: '3 shots in your strip design, printed at real keychain size (2.5×7.5 cm) with cut lines. Offer alongside your normal layout so stub guests get keychains.' },
+        keychain4: { name: 'Keychain strip 4', shots: 4, kind: 'strip', keychain: true, bandOk: true, hint: '4 shots in your strip design, printed at real keychain size (2.5×7.5 cm) with cut lines. Offer alongside your normal layout so stub guests get keychains.' },
         grid: { name: 'Polaroid 4', shots: 4, kind: 'polaroid', bandOk: true, hint: '4 polaroids. Every shot in full, nothing cropped.' },
         grid4: { name: 'Grid 4', shots: 4, kind: 'sheet', hint: '4 even shots on one 4R sheet.' },
         hero: { name: 'Hero 1+3', shots: 4, kind: 'sheet', hint: '1 big shot on top, 3 small below.' },
@@ -40724,15 +40742,28 @@ If you want to offset all timestamps of a track such that the first one is zero,
         },
         framesheet: {
           name: 'Frame collage', kind: 'frame', get shots() { return typeof sheetShots === 'function' ? sheetShots() : 1; },
-          hint: 'Two or more of your frames together on one sheet. Tick them below, choose the sheet size and an arrangement, then drag them in the preview.'
+          hint: 'Combine your own frames or Ready design layouts on one sheet. Tick them below, choose the sheet size and an arrangement, then drag them in the preview.'
         }
       };
-      const LAYOUT_ORDER = ['strip', 'strip4', 'stripxl', 'grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land3b', 'land4', 'receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'];
-      // The built-in layouts, plus your frames once at least one is uploaded.
+      function isKeychainLayout(key) {
+        var d = LAYOUT_DEFS[key || currentLayout];
+        return !!(d && d.keychain);
+      }
+      function isKeychainChoiceKey(k) {
+        if (isKeychainLayout(k)) return true;
+        if (k === 'framesheet') return !!(typeof sheet !== 'undefined' && sheet && sheet.keychain && typeof sheetStripItems === 'function' && sheetStripItems().length);
+        if (/^sheet:/.test(k || '') && typeof presetById === 'function') {
+          var pr = presetById(k.slice(6));
+          return !!(pr && pr.keychain);
+        }
+        return false;
+      }
+      const LAYOUT_ORDER = ['strip', 'strip4', 'stripxl', 'keychain', 'keychain4', 'grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6', 'land2', 'land2t', 'land3', 'land3b', 'land4', 'receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'];
+      // The built-in layouts, plus your frames and Frame collage.
       function layoutOrder() {
         var has = typeof myFrames !== 'undefined' && myFrames && myFrames.length;
-        // No frames yet: one "My frame" card that opens the upload (not two look-alike cards).
-        return has ? ['myframe', 'framesheet'].concat(LAYOUT_ORDER) : LAYOUT_ORDER.concat(['myframe']);
+        // Frame collage always works (can hold Ready design layouts even before uploading a frame).
+        return has ? ['myframe', 'framesheet'].concat(LAYOUT_ORDER) : ['framesheet'].concat(LAYOUT_ORDER, ['myframe']);
       }
       var PM_TPL_KEY = 'pb_desk_templates_v1';
       var pmTpls = [];
@@ -40927,6 +40958,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
         strip: { w: STRIP_W, contentH: STRIP_CONTENT_H, render: (ctx, shots, W, H) => renderStrip(ctx, shots, W, H, 3, STRIP_PHOTO) },
         strip4: { w: STRIP_W, contentH: STRIP4_CONTENT_H, render: (ctx, shots, W, H) => renderStrip(ctx, shots, W, H, 4, STRIP4_PHOTO) },
         stripxl: { w: STRIP_W, contentH: STRIPXL_CONTENT_H, render: (ctx, shots, W, H) => renderStrip(ctx, shots, W, H, 4, STRIPXL_PHOTO) },
+        keychain: { w: STRIP_W, contentH: STRIP_CONTENT_H, render: (ctx, shots, W, H) => renderStrip(ctx, shots, W, H, 3, STRIP_PHOTO) },
+        keychain4: { w: STRIP_W, contentH: STRIP4_CONTENT_H, render: (ctx, shots, W, H) => renderStrip(ctx, shots, W, H, 4, STRIP4_PHOTO) },
         grid: { w: GRID_W, contentH: GRID_H, render: renderGrid }
       };
       function shotsNeeded(layoutKey) {
@@ -58836,6 +58869,7 @@ async function encodeMp4(framesObj, opts) {
         if (d.kind === 'cert') return 'A4 / Letter, or 4R';
         if (d.kind === 'receipt') return tierSplitOn() ? (d.tier === 'receipt' ? 'Thermal printer' : 'Photo paper') : (d.color ? 'Photo paper or receipt' : 'Receipt printer');
         if (d.kind === 'frame') return key === 'framesheet' ? ((typeof sheetPaper === 'function' && sheetPaper().name) || '4R') : (isStripLayout(key) ? '2\u00d76 or 2 on 4R' : '4R');
+        if (d.keychain) return '2.5\u00d77.5 cm keychain';
         if (d.kind === 'strip') return '2\u00d76 or 2 on 4R';
         return '4R (4\u00d76)';
       }
@@ -58844,6 +58878,7 @@ async function encodeMp4(framesObj, opts) {
       // there are frames. With "Let guests choose" on, every card shows a tick.
       const LAYOUT_GROUPS = [
         { t: 'Strips', s: '2×6, XL 1:4, or 2 strips on 4R', keys: ['strip', 'strip4', 'stripxl'] },
+        { t: 'Keychain', s: '2.5×7.5 cm real size · built from your strip design', keys: ['keychain', 'keychain4'] },
         { t: '4R sheet', s: '4×6 photo paper', keys: ['grid', 'grid4', 'hero', 'solo', 'duo', 'feature', 'film6'] },
         { t: 'Landscape', s: '4R turned sideways', keys: ['land2', 'land2t', 'land3', 'land3b', 'land4'] },
         { t: 'Receipt & Thermal', s: 'Thermal receipt printer (80/58 mm), or photo paper', keys: ['receipt', 'receipt1', 'receipt2', 'receipt4', 'receiptc', 'receipt1c', 'receipt2c', 'receipt4c'] }
@@ -58921,6 +58956,7 @@ async function encodeMp4(framesObj, opts) {
         sh.textContent = shots + (shots === 1 ? ' shot' : ' shots') + (isFrame && f && f.spots.length > shots ? ' (' + f.spots.length + ' spots)' : '');
         const pp = document.createElement('span'); pp.className = 'lpaper';
         var shapeLbl = isFrame ? frameShapeLabel(f).replace(/<[^>]*>/g, '') : (isPreset ? ((paperFor(p.paper) && paperFor(p.paper).name) || p.paper || 'A4') : layoutPaperText(key));
+        if ((isPreset || key === 'framesheet') && isKeychainChoiceKey(key)) shapeLbl += ' \u00b7 2.5\u00d77.5 cm keychain';
         if (!tierSplitOn() && typeof payActive === 'function' && payActive() && payCfg && payCfg.dual && isFrame && f && f.tier) {
           shapeLbl += (f.tier === 'receipt' ? ' · 🧾 Thermal' : (f.tier === 'photo' ? ' · 🎨 Color' : ''));
         }
@@ -59122,6 +59158,11 @@ async function encodeMp4(framesObj, opts) {
               if (myFrames.length < 6 && myFrames.length < MAX_FRAMES) grid.appendChild(addFrameCard());
             } else {
               grid.appendChild(addFrameCard());
+              if (typeof sheetPresets !== 'undefined' && sheetPresets.length > 1) {
+                sheetPresets.forEach(function (p) { grid.appendChild(layoutCard('sheet:' + p.id)); });
+              } else {
+                grid.appendChild(layoutCard('framesheet'));
+              }
             }
             wrap.appendChild(grid);
             if (fdw) wrap.appendChild(fdw);
@@ -59245,13 +59286,62 @@ async function encodeMp4(framesObj, opts) {
         });
       })();
 
+      function refreshKeychainCountUI() {
+        var row = document.getElementById('keychainCountRow');
+        if (!row) return;
+        var on = isKeychainLayout();
+        row.style.display = on ? '' : 'none';
+        if (!on) return;
+        var n = typeof cleanKeychainCount === 'function' ? cleanKeychainCount(keychainCount) : 2;
+        var chips = document.getElementById('keychainCountChips');
+        if (chips) {
+          [].forEach.call(chips.querySelectorAll('[data-kcc]'), function (b) {
+            var active = Number(b.dataset.kcc) === n;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
+        }
+        var hint = document.getElementById('keychainCountHint');
+        if (hint) {
+          var base = n === 1
+            ? 'Prints 1 strip at real 2.5\u00d77.5 cm size with cut lines.'
+            : n === 2
+              ? 'Prints 2 strips at real 2.5\u00d77.5 cm size (front & back of 1 keychain, or 2 keychains) with cut lines.'
+              : ('Prints ' + n + ' strips at real 2.5\u00d77.5 cm size with cut lines.');
+          if (typeof printSize !== 'undefined' && printSize && typeof paperFor === 'function' && paperFor(printSize) && typeof keychainFit === 'function') {
+            var pp = paperFor(printSize);
+            if (pp.w / pp.h >= 0.45) {
+              var fit = keychainFit(printSize);
+              if (fit) {
+                var pg = Math.ceil(n / fit.per);
+                base += ' Fits ' + fit.per + ' per ' + pp.name + ' page' + (fit.rotate ? ' (sideways)' : '') + ' (' + pg + ' page' + (pg === 1 ? '' : 's') + ').';
+              }
+            }
+          }
+          hint.textContent = base + ' Other layouts still print at normal size.';
+        }
+      }
+      (function () {
+        var chips = document.getElementById('keychainCountChips');
+        if (!chips) return;
+        chips.addEventListener('click', function (e) {
+          var b = e.target && e.target.closest ? e.target.closest('[data-kcc]') : null;
+          if (!b) return;
+          keychainCount = typeof cleanKeychainCount === 'function' ? cleanKeychainCount(b.dataset.kcc) : Math.max(1, Math.min(5, Number(b.dataset.kcc) || 2));
+          refreshKeychainCountUI();
+          if (typeof refreshPrintUI === 'function') refreshPrintUI();
+          if (typeof schedulePrintThumb === 'function') schedulePrintThumb();
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        });
+      })();
+
       // Switches the layout everywhere (Setup grid, shot count, previews). Used by
       // the Setup grid, a restored saved setup, and the guests' layout picker.
       let setupLayout = 'strip', setupActiveFrameId = null;
       function setLayout(key, opts) {
         if (!LAYOUT_DEFS[key]) return;
         if (layoutDef(key).kind === 'frame') {
-          if (typeof myFrames === 'undefined' || !myFrames || !myFrames.length) key = 'strip';
+          if (key === 'myframe' && (typeof myFrames === 'undefined' || !myFrames || !myFrames.length)) key = 'strip';
           else if (key === 'framesheet' && !liveSheetItems().length) applyPattern(sheet.pattern);
         }
         currentLayout = key;
@@ -59267,6 +59357,7 @@ async function encodeMp4(framesObj, opts) {
           });
           if (typeof refreshThemeLayoutNote === 'function') refreshThemeLayoutNote();
           layoutHint.textContent = layoutDef().hint;
+          if (typeof refreshKeychainCountUI === 'function') refreshKeychainCountUI();
         }
         applyStageAspect();
         // A finished session with a different shot count can't be re-laid out.
@@ -60875,8 +60966,8 @@ async function encodeMp4(framesObj, opts) {
           const base = LAYOUTS[layoutKey];
           const lw = Math.round(base.w * sc);
           if (ld.kind === 'strip') {
-            const cnt = layoutKey === 'strip' ? 3 : 4;
-            const basePhoto = layoutKey === 'strip4' ? STRIP4_PHOTO : layoutKey === 'stripxl' ? STRIPXL_PHOTO : STRIP_PHOTO;
+            const cnt = (layoutKey === 'strip' || layoutKey === 'keychain') ? 3 : 4;
+            const basePhoto = (layoutKey === 'strip4' || layoutKey === 'keychain4') ? STRIP4_PHOTO : layoutKey === 'stripxl' ? STRIPXL_PHOTO : STRIP_PHOTO;
             const k = lw / STRIP_W;
             const pSize = Math.round(basePhoto * k), m = Math.round(STRIP_MARGIN * k), g = Math.round(STRIP_GAP * k);
             layout = {
@@ -60970,8 +61061,10 @@ async function encodeMp4(framesObj, opts) {
         }
         if (bandH) drawLabelBand(ctx, labelW, labelY, bandH, labelInput.value, labelX);
         drawThemeArt(ctx, layout.w, totalH, { x: labelX, y: labelY, w: labelW, h: bandH });
-        if (typeof pbCaptureDecorBase === 'function') pbCaptureDecorBase(targetCanvas, layoutKey, shots, '', false);
-        if (typeof drawDecorLayer === 'function') drawDecorLayer(ctx, layout.w, totalH);
+        if (!targetCanvas._skipDecor) {
+          if (typeof pbCaptureDecorBase === 'function') pbCaptureDecorBase(targetCanvas, layoutKey, shots, '', false);
+          if (typeof drawDecorLayer === 'function') drawDecorLayer(ctx, layout.w, totalH);
+        }
         return targetCanvas;
       }
 
@@ -62891,8 +62984,10 @@ async function encodeMp4(framesObj, opts) {
         var t = L.title;
         drawLabelBand(ctx, t.w, t.y, t.h, labelInput.value, t.x);
         drawThemeArt(ctx, W, H, t);
-        if (typeof pbCaptureDecorBase === 'function') pbCaptureDecorBase(targetCanvas, layoutKey, shots, '', false);
-        if (typeof drawDecorLayer === 'function') drawDecorLayer(ctx, W, H);
+        if (!targetCanvas._skipDecor) {
+          if (typeof pbCaptureDecorBase === 'function') pbCaptureDecorBase(targetCanvas, layoutKey, shots, '', false);
+          if (typeof drawDecorLayer === 'function') drawDecorLayer(ctx, W, H);
+        }
         return targetCanvas;
       }
 
@@ -68865,9 +68960,19 @@ async function encodeMp4(framesObj, opts) {
       const KEY_W_MM = 25, KEY_H_MM = 75, KEY_GAP_MM = 2, KEY_MARGIN_MM = 4;
       let keychainOn = false;
       try { keychainOn = localStorage.getItem('pb_keychain_print') === '1'; } catch (e) { }
+      var keychainCount = 2;
+      function cleanKeychainCount(v) { var n = Math.round(Number(v)); return n >= 1 && n <= 10 ? n : 2; }
       function keychainFrames() {
-        if (currentLayout === 'framesheet') return sheetStripItems().map(it => frameById(it.f));
+        if (currentLayout === 'framesheet') return sheetStripItems().map(it => (typeof sheetPieceById === 'function' ? sheetPieceById(it.f) : frameById(it.f))).filter(Boolean);
         if (currentLayout === 'myframe' && isStripFrame(activeFrame())) return [activeFrame()];
+        if (currentLayout === 'keychain' || currentLayout === 'keychain4') {
+          var rp = typeof readySheetPiece === 'function' ? readySheetPiece(currentLayout === 'keychain4' ? 'strip4' : 'strip') : null;
+          return rp ? new Array(cleanKeychainCount(keychainCount)).fill(rp) : [];
+        }
+        if (currentLayout === 'strip' || currentLayout === 'strip4') {
+          var sp = typeof readySheetPiece === 'function' ? readySheetPiece(currentLayout) : null;
+          return sp ? [sp] : [];
+        }
         return [];
       }
       // How many real-size keychain strips fit on this paper, and which way round.
@@ -68883,8 +68988,12 @@ async function encodeMp4(framesObj, opts) {
         const pagesUp = nUp ? Math.ceil(n / nUp) : Infinity, pagesSide = nSide ? Math.ceil(n / nSide) : Infinity;
         return pagesUp <= pagesSide ? { rotate: false, cols: up.cols, rows: up.rows, per: nUp } : { rotate: true, cols: side.cols, rows: side.rows, per: nSide };
       }
+      function keychainLayoutAlways() {
+        return (typeof isKeychainLayout === 'function' && isKeychainLayout())
+          || (currentLayout === 'framesheet' && !!(typeof sheet !== 'undefined' && sheet && sheet.keychain));
+      }
       function keychainMode(key) {
-        return keychainOn && !!key && paperFor(key).w / paperFor(key).h >= 0.45 && keychainFrames().length > 0 && !!keychainFit(key);
+        return (keychainOn || keychainLayoutAlways()) && !!key && paperFor(key).w / paperFor(key).h >= 0.45 && keychainFrames().length > 0 && !!keychainFit(key);
       }
       function buildKeychainSheets(key) {
         const p = paperFor(key), fit = keychainFit(key), px = mm => Math.round(mm / 25.4 * PRINT_DPI);
@@ -68918,9 +69027,10 @@ async function encodeMp4(framesObj, opts) {
         const p = paperFor(key);
         return currentLayout === 'framesheet' && p.w / p.h < 0.45 && sheetStripItems().length > 0;
       }
-      // Wider sheets get two strips side by side, to cut down the middle (unless 1-strip-per-sheet is enabled).
+      // Wider sheets get two strips side by side, to cut down the middle (unless 1-strip-per-sheet or keychain mode is enabled).
       function stripTwoUp(key) {
         if (printPrefs && printPrefs.singleStrip) return false;
+        if (typeof keychainMode === 'function' && keychainMode(key)) return false;
         const p = paperFor(key);
         return !!p && (isStripLayout() || layoutDef().kind === 'receipt') && !isReceiptPaper(key) && p.w / p.h >= 0.5;
       }
@@ -69032,7 +69142,8 @@ async function encodeMp4(framesObj, opts) {
         printSection.classList.toggle('hidden', !sizes);
         try { refreshPrintFab(); } catch (e) { }
         if (!sizes) { printSize = null; return; }
-        const kcOffer = keychainFrames().length > 0 && sizes.some(k => paperFor(k).w / paperFor(k).h >= 0.45 && keychainFit(k));
+        const kcAlways = keychainLayoutAlways();
+        const kcOffer = !kcAlways && keychainFrames().length > 0 && sizes.some(k => paperFor(k).w / paperFor(k).h >= 0.45 && keychainFit(k));
         keychainRow.classList.toggle('hidden', !kcOffer);
         keychainToggle.checked = keychainOn;
         const usable = sizes.filter(sizeFitsLayout);
@@ -69105,6 +69216,7 @@ async function encodeMp4(framesObj, opts) {
         showPrintSizeWhy();
         const ready = state === 'result' && shotCanvases.every(Boolean);
         try { refreshPhotoFitUI(); } catch (e) { }
+        try { if (typeof refreshKeychainCountUI === 'function') refreshKeychainCountUI(); } catch (e) { }
         try { refreshStep4Printer(); } catch (e) { }
         try { if (window.__pbSyncBtSpeed) window.__pbSyncBtSpeed(); } catch (e) { }
         const curPaper = printSize ? paperFor(printSize) : null;
@@ -69117,7 +69229,7 @@ async function encodeMp4(framesObj, opts) {
         } else if (keychainMode(printSize)) {
           const n = keychainFrames().length, fit = keychainFit(printSize), pg = Math.ceil(n / fit.per);
           printHint.textContent = n + ' keychain' + (n === 1 ? '' : 's') + ' at 2.5\u00d77.5 cm, ' + fit.per + ' per ' + paperFor(printSize).name + ' page' + (fit.rotate ? ' (sideways)' : '') + ' (' + pg + ' page' + (pg === 1 ? '' : 's') + '). Print at 100%.';
-        } else if (keychainOn && keychainFrames().length && paperFor(printSize).w / paperFor(printSize).h >= 0.45 && !keychainFit(printSize)) {
+        } else if ((keychainOn || kcAlways) && keychainFrames().length && paperFor(printSize).w / paperFor(printSize).h >= 0.45 && !keychainFit(printSize)) {
           printHint.textContent = paperFor(printSize).name + ' is too small for keychains, so it prints the whole layout. For keychains, pick A4, Letter, 8R or 4R paper.';
         } else if (stripPagesMode(printSize)) {
           const n = sheetStripItems().length;
@@ -70204,7 +70316,7 @@ async function encodeMp4(framesObj, opts) {
         const dpi = canonDpiFor(sheetPaper) || l8050DpiFor(sheetPaper) || PRINT_DPI;
         const sheetDpi = l3210DpiFor(sheetPaper) || dpi;
         return sheetStripItems().map(function (it) {
-          const src = stampTrialMark(composeSingleFrame(frameById(it.f), shotCanvases, it));
+          const src = stampTrialMark(composeSingleFrame(sheetPieceById(it.f), shotCanvases, it));
           const c = document.createElement('canvas');
           c.width = Math.round(sheetPaper.w / 25.4 * sheetDpi);
           c.height = Math.round(sheetPaper.h / 25.4 * sheetDpi);
@@ -74453,8 +74565,8 @@ async function encodeMp4(framesObj, opts) {
                 const isPr = /^sheet:/.test(k);
                 const fObj = isFr && typeof frameById === 'function' ? frameById(k.slice(6)) : null;
                 const prObj = isPr && typeof presetById === 'function' ? presetById(k.slice(6)) : null;
-                const shots = isFr ? frameShotCount(fObj) : (isPr ? presetShotCount(prObj) : (LAYOUT_DEFS[k] ? LAYOUT_DEFS[k].shots : 4));
-                sh.textContent = shots + (shots === 1 ? ' shot' : ' shots');
+                const shots = isFr ? frameShotCount(fObj) : (isPr ? presetShotCount(prObj) : (k === 'framesheet' ? sheetShots() : (LAYOUT_DEFS[k] ? LAYOUT_DEFS[k].shots : 4)));
+                sh.textContent = shots + (shots === 1 ? ' shot' : ' shots') + (isKeychainChoiceKey(k) ? ' \u00b7 2.5\u00d77.5 cm' : '');
               }
               b.append(im, sp, sh);
               if (tagEl) b.append(tagEl);
@@ -104688,7 +104800,9 @@ function renderTabletBridgeSetup(info) {
       }
       function hasAnyCustomFrameTarget() {
         return (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.length > 0)
-          || (typeof sheetPresets !== 'undefined' && Array.isArray(sheetPresets) && sheetPresets.length > 1);
+          || (typeof sheetPresets !== 'undefined' && Array.isArray(sheetPresets) && sheetPresets.length > 1)
+          || (typeof setupLayout !== 'undefined' && setupLayout === 'framesheet')
+          || (typeof guestLayoutSet !== 'undefined' && Array.isArray(guestLayoutSet) && guestLayoutSet.indexOf('framesheet') >= 0);
       }
       function isCustomNamedDesign(slot) {
         if (!slot || !slot.name) return false;
@@ -104852,7 +104966,7 @@ function renderTabletBridgeSetup(info) {
             var k = 'sheet:' + p.id;
             if (anySlotHasKey(k)) add(k);
           });
-        } else if (frames.length) {
+        } else if (frames.length || (typeof liveSheetItems === 'function' && liveSheetItems().length)) {
           if (anySlotHasKey('framesheet')) add('framesheet');
         }
         if (tierFilter) {
@@ -105356,7 +105470,7 @@ function renderTabletBridgeSetup(info) {
                 var k = 'sheet:' + p.id;
                 if (k === main || guestLayoutSet.indexOf(k) >= 0) addKey(k);
               });
-            } else if (myFrames && myFrames.length) {
+            } else if ((myFrames && myFrames.length) || (typeof liveSheetItems === 'function' && liveSheetItems().length)) {
               if ('framesheet' === main || guestLayoutSet.indexOf('framesheet') >= 0) addKey('framesheet');
             }
           }
@@ -105408,7 +105522,7 @@ function renderTabletBridgeSetup(info) {
               var k = 'sheet:' + p.id;
               if (k === main || gl.indexOf(k) >= 0) addKey(k);
             });
-          } else if (myFrames && myFrames.length) {
+          } else if ((myFrames && myFrames.length) || (typeof liveSheetItems === 'function' && liveSheetItems().length)) {
             if ('framesheet' === main || gl.indexOf('framesheet') >= 0) addKey('framesheet');
           }
         }
@@ -105476,12 +105590,17 @@ function renderTabletBridgeSetup(info) {
         big._thumbPreview = 420;
         var keepSample = previewSample; previewSample = null;      // drawn sample couple, not a camera frame
         var keepFrame = activeFrameId, lk = key;
-        var keepSheetJson = null;
+        var keepSheetJson = null, keepSheetSize = null;
         if (/^frame:/.test(key)) { activeFrameId = key.slice(6); lk = 'myframe'; }
         else if (/^sheet:/.test(key)) {
           var pr = typeof presetById === 'function' ? presetById(key.slice(6)) : null;
           if (pr) {
             keepSheetJson = JSON.stringify(sheet);
+            keepSheetSize = sheetSize;
+            if (pr.paper && typeof SHEET_SIZES !== 'undefined' && SHEET_SIZES.indexOf(pr.paper) >= 0) sheetSize = pr.paper;
+            sheet.orient = pr.orient === 'landscape' ? 'landscape' : 'portrait';
+            sheet.bleed = !!pr.bleed;
+            sheet.keychain = !!pr.keychain;
             sheet.pattern = pr.pattern || 'tall-one-two-strips';
             sheet.items = (pr.items || []).map(function (it) { return Object.assign({}, it); });
             sheet.overlays = typeof cloneFrameOverlays === 'function' ? cloneFrameOverlays(pr.overlays, pr.overlay) : [];
@@ -105492,6 +105611,7 @@ function renderTabletBridgeSetup(info) {
         finally {
           previewSample = keepSample; activeFrameId = keepFrame;
           if (keepSheetJson) { try { sheet = JSON.parse(keepSheetJson); } catch (e) { } }
+          if (keepSheetSize !== null) sheetSize = keepSheetSize;
         }
         var small = document.createElement('canvas'), sc = 420 / Math.max(1, big.height);
         small.width = Math.max(1, Math.round(big.width * sc)); small.height = 420;
@@ -105581,7 +105701,8 @@ function renderTabletBridgeSetup(info) {
         return { setup: setupLayout, cur: currentLayout, af: activeFrameId, saf: setupActiveFrameId,
           sp: typeof activeSheetPresetId !== 'undefined' ? activeSheetPresetId : null,
           ssp: typeof setupActiveSheetPresetId !== 'undefined' ? setupActiveSheetPresetId : null,
-          sheet: JSON.stringify(sheet), choose: chooseIds.slice(), gls: guestLayoutSet.slice() };
+          sheet: JSON.stringify(sheet), choose: chooseIds.slice(), gls: guestLayoutSet.slice(),
+          kcCount: typeof keychainCount === 'number' ? keychainCount : 2 };
       }
       function pbPutLayoutState(k) {
         if (!k) return;
@@ -105589,6 +105710,7 @@ function renderTabletBridgeSetup(info) {
           setupLayout = k.setup; activeFrameId = k.af; setupActiveFrameId = k.saf;
           if (typeof activeSheetPresetId !== 'undefined') { activeSheetPresetId = k.sp; setupActiveSheetPresetId = k.ssp; }
           sheet = JSON.parse(k.sheet); chooseIds = k.choose; guestLayoutSet = k.gls;
+          if (typeof k.kcCount === 'number' && typeof cleanKeychainCount === 'function') keychainCount = cleanKeychainCount(k.kcCount);
           if (LAYOUT_DEFS[k.cur]) setLayout(k.cur, { thumbOnly: true });
         } catch (e) { }
       }
@@ -106057,8 +106179,8 @@ function renderTabletBridgeSetup(info) {
             var shBadge = document.createElement('span'); shBadge.className = 'pick-shots';
             var fObj = isFr && typeof frameById === 'function' ? frameById(k.slice(6)) : null;
             var prObj = isPr && typeof presetById === 'function' ? presetById(k.slice(6)) : null;
-            var shots = isFr ? frameShotCount(fObj) : (isPr ? presetShotCount(prObj) : (LAYOUT_DEFS[k] ? LAYOUT_DEFS[k].shots : 4));
-            shBadge.textContent = shots + (shots === 1 ? ' shot' : ' shots');
+            var shots = isFr ? frameShotCount(fObj) : (isPr ? presetShotCount(prObj) : (k === 'framesheet' ? sheetShots() : (LAYOUT_DEFS[k] ? LAYOUT_DEFS[k].shots : 4)));
+            shBadge.textContent = shots + (shots === 1 ? ' shot' : ' shots') + (isKeychainChoiceKey(k) ? ' \u00b7 2.5\u00d77.5 cm' : '');
             var kt = effectiveLayoutTier(k), isRc = kt === 'receipt';
             b.append(im, sp, shBadge);
             if (typeof payActive === 'function' && payActive() && payCfg && payCfg.dual) {
@@ -117608,6 +117730,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           v: 1,
           themeId: themeId,
           layout: setupLayout,
+          keychainCount: typeof cleanKeychainCount === 'function' ? cleanKeychainCount(keychainCount) : 2,
           guestPick: guestPickOn, guestLayouts: guestLayoutSet.slice(),
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
@@ -117725,7 +117848,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           guestStickersOn: !!guestStickersOn,
           stickerPacks: stickerPacksOn.slice(), guestStickerSec: guestStickerSec,
           myProps: myProps.slice(),
-          frames: framesSnapshot().frames, activeFrame: activeFrameId, sheet: framesSnapshot().sheet, sfDone: startFrameDone, slDone: startLogoDone,
+          frames: framesSnapshot().frames, activeFrame: activeFrameId, sheet: framesSnapshot().sheet, sheetPresets: framesSnapshot().sheetPresets, activeSheetPresetId: activeSheetPresetId, sfDone: startFrameDone, slDone: startLogoDone,
           frameMode: frameMode, chooseIds: chooseList(), sheetSize: sheetSize,
           titleStyle: titleStyle, receiptStyle: receiptStyle, kicker: kickerText, receiptNote: receiptCustomNote, upper: titleUpper, art: themeArt.slice(), artPal: Object.assign({}, artPal),
           printPrefs: Object.assign({}, printPrefs),
@@ -118501,6 +118624,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           boothType = typesAllowed() && (s.boothType === 'card' || s.boothType === 'cert') ? s.boothType : 'photo';
           btApplyCfg(s.btCfg);
           if (LAYOUT_DEFS[s.layout]) setupLayout = (s.layout === 'trio' ? 'strip' : s.layout);   // Trio was removed
+          if (s.keychainCount !== undefined && typeof cleanKeychainCount === 'function') keychainCount = cleanKeychainCount(s.keychainCount);
           if (boothType !== 'photo') setupLayout = boothType; else if (setupLayout === 'card' || setupLayout === 'cert') setupLayout = 'strip';
           guestPickOn = !!s.guestPick; guestPickToggle.checked = guestPickOn;
           guestLayoutSet = Array.isArray(s.guestLayouts) ? s.guestLayouts.filter(function (k) { return LAYOUT_DEFS[k] || /^sheet:/.test(k); }) : [];
@@ -123277,8 +123401,8 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
       var activeFrameId = null;     // the frame used by the "My frame" layout
       var startFrameDone = '';      // id of the Admin-made starting frame this setup already received
       var startLogoDone = '';       // id of the Admin-made starting logo this setup already received
-      var sheet = { pattern: 'tall-one-two-strips', orient: 'portrait', bleed: false, items: [], overlays: [] };   // items: [{ f, cx, cy, s, r }] (0-1 of the sheet; s = width share)
-      var sheetPresets = [];        // [{ id, name, paper, orient, bleed, pattern, items: [{ f, cx, cy, s, r }], overlays }]
+      var sheet = { pattern: 'tall-one-two-strips', orient: 'portrait', bleed: false, keychain: false, items: [], overlays: [] };   // items: [{ f, cx, cy, s, r }] (0-1 of the sheet; s = width share; f = uploaded frame id or 'ready:<layout>')
+      var sheetPresets = [];        // [{ id, name, paper, orient, bleed, keychain, pattern, items: [{ f, cx, cy, s, r }], overlays }]
       var activeSheetPresetId = null;
       var setupActiveSheetPresetId = null;
 
@@ -123291,8 +123415,8 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         if (!p || !p.items || !p.items.length) return 1;
         var n = 1;
         p.items.forEach(function (it) {
-          var f = frameById(it.f);
-          if (f) n = Math.max(n, frameShotCount(f));
+          var f = sheetPieceById(it.f);
+          if (f) n = Math.max(n, pieceShotCount(f));
         });
         return n;
       }
@@ -123305,6 +123429,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
             paper: sheetSize || 'A4',
             orient: sheet.orient === 'landscape' ? 'landscape' : 'portrait',
             bleed: !!sheet.bleed,
+            keychain: !!sheet.keychain,
             pattern: sheet.pattern || 'tall-one-two-strips',
             items: (sheet.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; }),
             overlays: cloneFrameOverlays(sheet.overlays)
@@ -123320,10 +123445,11 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         var p = presetById(id);
         if (!p) return;
         activeSheetPresetId = p.id;
-        setupActiveSheetPresetId = p.id;
+        if (!skipSave) setupActiveSheetPresetId = p.id;
         if (p.paper && SHEET_SIZES.indexOf(p.paper) >= 0) sheetSize = p.paper;
         sheet.orient = p.orient === 'landscape' ? 'landscape' : 'portrait';
         sheet.bleed = !!p.bleed;
+        sheet.keychain = !!p.keychain;
         sheet.pattern = p.pattern || 'tall-one-two-strips';
         sheet.items = (p.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; });
         sheet.overlays = cloneFrameOverlays(p.overlays, p.overlay);
@@ -123350,6 +123476,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           paper: sheetSize,
           orient: sheet.orient === 'landscape' ? 'landscape' : 'portrait',
           bleed: !!sheet.bleed,
+          keychain: !!sheet.keychain,
           pattern: sheet.pattern,
           items: (sheet.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; }),
           overlays: cloneFrameOverlays(sheet.overlays)
@@ -123369,6 +123496,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         p.paper = sheetSize;
         p.orient = sheet.orient === 'landscape' ? 'landscape' : 'portrait';
         p.bleed = !!sheet.bleed;
+        p.keychain = !!sheet.keychain;
         p.pattern = sheet.pattern;
         p.items = (sheet.items || []).map(function (it) { return { f: it.f, cx: it.cx, cy: it.cy, s: it.s, r: it.r || 0 }; });
         p.overlays = cloneFrameOverlays(sheet.overlays);
@@ -123802,11 +123930,83 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         return 'strip · <span style="color:#c0392b;font-weight:700;">not 1:3 (2×6 and keychain need 1:3)</span>';
       }
       function isStripFrame(f) { return f && f.w / f.h < 0.45; }
+      // Ready design layouts that can be placed onto a Frame collage sheet alongside (or without) uploaded frames.
+      var READY_SHEET_KEYS = ['strip', 'strip4', 'grid', 'grid4', 'solo', 'duo'];
+      function isReadySheetId(id) {
+        if (typeof id !== 'string' || id.indexOf('ready:') !== 0) return false;
+        var k = id.slice(6), d = typeof LAYOUT_DEFS !== 'undefined' && LAYOUT_DEFS[k];
+        return !!(d && !d.keychain && (d.kind === 'strip' || d.kind === 'polaroid' || d.kind === 'sheet' || d.kind === 'landscape'));
+      }
+      function readySheetPiece(keyOrId) {
+        var k = String(keyOrId || '').replace(/^ready:/, '');
+        var d = typeof LAYOUT_DEFS !== 'undefined' && LAYOUT_DEFS[k];
+        if (!d || d.keychain || (d.kind !== 'strip' && d.kind !== 'polaroid' && d.kind !== 'sheet' && d.kind !== 'landscape')) return null;
+        var w = SHEET_W, h = SHEET_H;
+        if (d.kind === 'strip') { w = STRIP_W; h = k === 'stripxl' ? STRIP_W * 4 : STRIP_W * 3; }
+        else if (d.kind === 'landscape') { w = SHEET_H; h = SHEET_W; }
+        else if (d.kind === 'polaroid') { w = GRID_W; h = GRID_H + Math.round(GRID_W * 0.14); }
+        return { id: 'ready:' + k, readyKey: k, isReady: true, name: d.name, w: w, h: h, shots: d.shots || 1 };
+      }
+      function sheetPieceById(id) {
+        return frameById(id) || (isReadySheetId(id) ? readySheetPiece(id) : null);
+      }
+      function pieceShotCount(p) {
+        if (!p) return 1;
+        if (p.isReady) return Math.max(1, p.shots || (LAYOUT_DEFS[p.readyKey] && LAYOUT_DEFS[p.readyKey].shots) || 1);
+        return frameShotCount(p);
+      }
+      function isStripPiece(p) {
+        if (!p) return false;
+        if (p.isReady) {
+          var d = LAYOUT_DEFS[p.readyKey];
+          return !!(d && d.kind === 'strip' && p.readyKey !== 'stripxl');
+        }
+        return isStripFrame(p);
+      }
+      function renderReadyPieceCanvas(readyKey, shots, drawOpts, withDecor) {
+        var c = document.createElement('canvas');
+        c._nestedPiece = true;
+        if (drawOpts && drawOpts.preview) {
+          c._thumbPreview = drawOpts.maxSide || 640;
+          c._fastPreview = !!drawOpts.fast;
+        } else {
+          c._hiRes = true;
+        }
+        if (!withDecor) c._skipDecor = true;
+        var need = (LAYOUT_DEFS[readyKey] && LAYOUT_DEFS[readyKey].shots) || 3;
+        var pieceShots = Array.isArray(shots) ? shots.slice(0, need) : [];
+        while (pieceShots.length < need && Array.isArray(shots) && shots.length) {
+          pieceShots.push(shots[pieceShots.length % shots.length]);
+        }
+        composeCanvas(readyKey, c, pieceShots);
+        return c;
+      }
       // One frame on its own canvas (for keychain prints): long side 2250 px, then fitted to the keychain size (2.5 x 7.5 cm).
       // One frame on its own (keychains, strips printed one per page). it = its place on the frames sheet, if it is on one.
       // The guest's stickers and the logo go on it too, cut from where they sit on the layout the guest decorated
       // (without this, they were in the QR copy but missing from the print preview and the print).
       function composeSingleFrame(f, shots, it) {
+        if (f && f.isReady) {
+          var rc = renderReadyPieceCanvas(f.readyKey, shots, null, !it);
+          if (it) {
+            var rx = rc.getContext('2d'), rov = overlay; overlay = null;
+            try {
+              var rW = SW(), rH = SH(), rz = sheetItemSize(it);
+              if (rz.fw > 0 && rz.fh > 0) {
+                rx.save();
+                rx.scale(rc.width / rz.fw, rc.height / rz.fh);
+                rx.translate(rz.fw / 2, rz.fh / 2);
+                rx.rotate(-(it.r || 0) * Math.PI / 180);
+                rx.translate(-it.cx * rW, -it.cy * rH);
+                if (sheet && Array.isArray(sheet.overlays) && sheet.overlays.length) drawFrameOverlaysList(rx, sheet.overlays, 0, 0, rW, rH);
+                drawDecorLayer(rx, rW, rH);
+                rx.restore();
+              }
+            } catch (e) { console.error('Stickers on ready piece failed:', e); }
+            finally { overlay = rov; }
+          }
+          return rc;
+        }
         var maxSide = LOCALSHARE ? (DESKTOP ? 4050 : 3600) : 2250;
         var k = maxSide / Math.max(f.w, f.h), c = document.createElement('canvas');
         c.width = Math.round(f.w * k); c.height = Math.round(f.h * k);
@@ -123832,14 +124032,14 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         return c;
       }
       // The strips on the sheet, one per keychain (duplicates count: two copies = two keychains).
-      function sheetStripItems() { return liveSheetItems().filter(function (it) { return isStripFrame(frameById(it.f)); }); }
+      function sheetStripItems() { return liveSheetItems().filter(function (it) { return isStripPiece(sheetPieceById(it.f)); }); }
 
       function frameById(id) { var a = myFrames || []; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
       function activeFrame() { return frameById(activeFrameId) || (myFrames && myFrames[0]) || null; }
-      function liveSheetItems() { return (sheet && sheet.items || []).filter(function (it) { return frameById(it.f); }); }
+      function liveSheetItems() { return (sheet && sheet.items || []).filter(function (it) { return !!sheetPieceById(it.f); }); }
       function sheetShots() {
         var n = 1;
-        liveSheetItems().forEach(function (it) { n = Math.max(n, frameShotCount(frameById(it.f))); });
+        liveSheetItems().forEach(function (it) { n = Math.max(n, pieceShotCount(sheetPieceById(it.f))); });
         return n;
       }
       // A sheet with two identical strips side by side (e.g. a 4x6 with 2 strips of
@@ -125800,7 +126000,9 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         if (f) drawFrameOverlaysList(ctx, frameOverlayList(f), x, y, w, h);
       }
       function sheetItemSize(it) {
-        var f = frameById(it.f), fw = it.s * SW(), fh = fw * f.h / f.w, rot = Math.round((it.r || 0) / 90) % 2 !== 0;
+        var f = sheetPieceById(it.f);
+        if (!f) return { fw: 0, fh: 0, bw: 0, bh: 0 };
+        var fw = it.s * SW(), fh = fw * f.h / f.w, rot = Math.round((it.r || 0) / 90) % 2 !== 0;
         return { fw: fw, fh: fh, bw: rot ? fh : fw, bh: rot ? fw : fh };
       }
       function composeFrameCanvas(layoutKey, targetCanvas, shots) {
@@ -125825,12 +126027,25 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           ctx = targetCanvas.getContext('2d');
           ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = fast ? 'medium' : 'high';
           ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
-          liveSheetItems().forEach(function (it) {
-            var f = frameById(it.f), z = sheetItemSize(it), fw = z.fw * ssc, fh = z.fh * ssc;
-            ctx.save(); ctx.translate(it.cx * W, it.cy * H); ctx.rotate((it.r || 0) * Math.PI / 180);
-            drawFrameInto(ctx, f, -fw / 2, -fh / 2, fw, fh, shots, drawOpts);
-            ctx.restore();
-          });
+          var readyCache = {};
+          try {
+            liveSheetItems().forEach(function (it) {
+              var f = sheetPieceById(it.f);
+              if (!f) return;
+              var z = sheetItemSize(it), fw = z.fw * ssc, fh = z.fh * ssc;
+              ctx.save(); ctx.translate(it.cx * W, it.cy * H); ctx.rotate((it.r || 0) * Math.PI / 180);
+              if (f.isReady) {
+                var rc = readyCache[f.readyKey];
+                if (!rc) rc = readyCache[f.readyKey] = renderReadyPieceCanvas(f.readyKey, shots, drawOpts, false);
+                if (rc && rc.width && rc.height) drawFitted(ctx, rc, -fw / 2, -fh / 2, fw, fh);
+              } else {
+                drawFrameInto(ctx, f, -fw / 2, -fh / 2, fw, fh, shots, drawOpts);
+              }
+              ctx.restore();
+            });
+          } finally {
+            Object.keys(readyCache).forEach(function (rk) { try { pbReleaseCanvas(readyCache[rk]); } catch (e) { } });
+          }
           if (sheet && Array.isArray(sheet.overlays) && sheet.overlays.length) drawFrameOverlaysList(ctx, sheet.overlays, 0, 0, W, H);
         }
         // Stickers and logo still go on top; a plain overlay frame doesn't.
@@ -125892,13 +126107,14 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         });
         return { items: items, fill: total / Math.max(1, cells.length) };
       }
-      function framesFromIds(ids) { return (ids || []).map(frameById).filter(Boolean); }
+      function framesFromIds(ids) { return (ids || []).map(sheetPieceById).filter(Boolean); }
       function applyPattern(pid, ids) {
         var pat = SHEET_PATTERNS.filter(function (p) { return p.id === pid; })[0] || SHEET_PATTERNS[0];
         sheet.pattern = pat.id;
-        if (!myFrames.length) { sheet.items = []; return; }
         var picked = framesFromIds(ids || sheetFrameIds());
-        var frames = picked.length ? picked : myFrames;
+        var fallback = (myFrames && myFrames.length) ? myFrames : [readySheetPiece('strip')].filter(Boolean);
+        var frames = picked.length ? picked : fallback;
+        if (!frames.length) { sheet.items = []; return; }
         var pCells = patternCells(pat);
         // A pattern tapped by hand is used as is; an automatic pick with more frames than spots gets a grid.
         var cells = (!ids || pCells.length >= frames.length || !picked.length) ? pCells : gridCells(frames.length);
@@ -125949,7 +126165,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
       function itemAt(pt) {
         var items = sheet.items;
         for (var i = items.length - 1; i >= 0; i--) {
-          if (!frameById(items[i].f)) continue;
+          if (!sheetPieceById(items[i].f)) continue;
           var z = sheetItemSize(items[i]), a = -(items[i].r || 0) * Math.PI / 180;
           var dx = (pt.x - items[i].cx) * SW(), dy = (pt.y - items[i].cy) * SH();
           var lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
@@ -125993,7 +126209,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         opts = opts || {};
         var isSelectOnly = !!opts.selectOnly;
         var keepGrid = !!(opts.keepGrid || isSelectOnly);
-        if (!myFrames.length) { activeFrameId = null; setupActiveFrameId = null; sheet.items = []; sheet.overlays = []; selFrameOv = -1; spotEdit = null; layoutEdit = null; }
+        if (!myFrames.length) { activeFrameId = null; setupActiveFrameId = null; selFrameOv = -1; spotEdit = null; layoutEdit = null; }
         else if (!frameById(activeFrameId)) { activeFrameId = myFrames[0].id; selFrameOv = -1; }
         if (myFrames.length && !frameById(setupActiveFrameId)) setupActiveFrameId = activeFrameId;
         if (layoutEdit && !frameById(layoutEdit.f)) layoutEdit = null;
@@ -126024,11 +126240,11 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           }
           return;
         }
-        sheet.items = sheet.items.filter(function (it) { return frameById(it.f); });
+        sheet.items = sheet.items.filter(function (it) { return !!sheetPieceById(it.f); });
         chooseIds = chooseIds.filter(function (id) { return frameById(id); });
-        if (myFrames.length && !liveSheetItems().length) applyPattern(sheet.pattern);   // Frame collage card shows a real sheet
-        if (isFrameLayout() && !myFrames.length) { setupLayout = 'strip'; }
-        var hasExistingGrid = !!(keepGrid && myFrames.length && layoutGrid && layoutGrid.querySelector('.lay-group-frames .layout-grid'));
+        if ((myFrames.length || opts.layout === 'framesheet' || currentLayout === 'framesheet') && !liveSheetItems().length) applyPattern(sheet.pattern);   // Frame collage card shows a real sheet
+        if (currentLayout === 'myframe' && !myFrames.length) { setupLayout = 'strip'; }
+        var hasExistingGrid = !!(keepGrid && layoutGrid && layoutGrid.querySelector('.lay-group-frames .layout-grid'));
         if (hasExistingGrid) {
           var afKeep = activeFrame();
           if (afKeep && !isSelectOnly) updateActiveFrameCard(afKeep);
@@ -126036,7 +126252,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           buildLayoutPicker();
         }
         if (typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
-        setLayout(opts.layout || (isFrameLayout() && !myFrames.length ? 'strip' : currentLayout));
+        setLayout(opts.layout || (currentLayout === 'myframe' && !myFrames.length ? 'strip' : currentLayout));
         refreshFrameUI();
         if (typeof scheduleSetupNav === 'function') scheduleSetupNav();
         if (!opts.quiet) {
@@ -126538,8 +126754,24 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         if (it) document.getElementById('sheetItemSize').value = Math.round(it.s * 100);
         var fdw = document.getElementById('frameDetailsWrap');
         if (fdw) {
-          var anyOn = (currentLayout === 'myframe' && !!f) || (currentLayout === 'framesheet' && myFrames.length > 0) || (spotEdit && currentLayout === 'myframe');
+          var anyOn = (currentLayout === 'myframe' && !!f) || currentLayout === 'framesheet' || (spotEdit && currentLayout === 'myframe');
           fdw.style.display = anyOn ? '' : 'none';
+        }
+        var skRow = document.getElementById('sheetKeychainRow');
+        var skChk = document.getElementById('sheetKeychainChk');
+        var skHint = document.getElementById('sheetKeychainHint');
+        if (skRow && skChk) {
+          var stripsOnSheet = currentLayout === 'framesheet' ? sheetStripItems().length : 0;
+          skRow.style.display = stripsOnSheet > 0 ? '' : 'none';
+          skChk.checked = !!(sheet && sheet.keychain);
+          if (skHint) {
+            if (stripsOnSheet > 0 && sheet && sheet.keychain) {
+              skHint.style.display = '';
+              skHint.textContent = stripsOnSheet + ' strip' + (stripsOnSheet === 1 ? '' : 's') + ' on this collage will print at real 2.5\u00d77.5 cm keychain size with cut lines, while your other layouts still print at normal size.';
+            } else {
+              skHint.style.display = 'none';
+            }
+          }
         }
       }
       // Frame collage: tap a frame to put it on the sheet or take it off.
@@ -126556,7 +126788,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         setupLayout = 'framesheet';
         framesChanged({ layout: 'framesheet' });
       }
-      var framePickEl = document.getElementById('framePick'), myFramesPanel = document.getElementById('myFramesPanel');
+      var framePickEl = document.getElementById('framePick'), readyFramePickEl = document.getElementById('readyFramePick'), myFramesPanel = document.getElementById('myFramesPanel');
       var framePickQuery = '';
       function applyFramePickFilter() {
         var q = (framePickQuery || '').trim().toLowerCase();
@@ -126565,11 +126797,31 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           t.hidden = !!(q && nm.indexOf(q) < 0);
         });
       }
+      function readyPickThumbUrl(k) {
+        try {
+          if (typeof ltCache !== 'undefined' && ltCache) {
+            var sig = typeof layoutDesignSig === 'function' ? layoutDesignSig() : '';
+            if (sig && ltCache.sig !== sig) ltCache = { sig: sig, urls: (typeof loadStoredThumbs === 'function' && loadStoredThumbs(sig)) || {} };
+            if (ltCache.urls && ltCache.urls[k]) return ltCache.urls[k];
+          }
+          var big = document.createElement('canvas');
+          big._thumbPreview = 220;
+          composeCanvas(k, big, buildPlaceholderShots(180, shotsNeeded(k)));
+          var small = document.createElement('canvas'), sc = 150 / Math.max(1, big.height);
+          small.width = Math.max(1, Math.round(big.width * sc)); small.height = 150;
+          var sx = small.getContext('2d'); sx.imageSmoothingQuality = 'high'; sx.drawImage(big, 0, 0, small.width, small.height);
+          var url = small.toDataURL('image/jpeg', 0.8);
+          try { big.width = 0; big.height = 0; small.width = 0; small.height = 0; } catch (e) { }
+          if (typeof ltCache !== 'undefined' && ltCache && ltCache.urls) ltCache.urls[k] = url;
+          return url;
+        } catch (e) { return ''; }
+      }
       function buildFramePick() {
         var prevPickScroll = framePickEl ? framePickEl.scrollTop : 0;
-        var on = currentLayout === 'framesheet' && myFrames.length;
+        var on = currentLayout === 'framesheet';
         myFramesPanel.style.display = on ? '' : 'none';
         framePickEl.innerHTML = '';
+        if (readyFramePickEl) readyFramePickEl.innerHTML = '';
         var prevSearch = document.getElementById('framePickSearch');
         if (prevSearch) prevSearch.remove();
         document.getElementById('frameChooseHint').style.display = 'none';
@@ -126610,8 +126862,26 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         });
         if (myFrames.length < 8 && myFrames.length < MAX_FRAMES) {
           var add = document.createElement('label'); add.className = 'fp-tile fp-add'; add.htmlFor = 'overlayInput';
-          add.innerHTML = '<b>+</b><span>Upload more</span>';
+          add.innerHTML = '<b>+</b><span>' + (myFrames.length ? 'Upload more' : 'Upload frame') + '</span>';
           framePickEl.appendChild(add);
+        }
+        if (readyFramePickEl) {
+          READY_SHEET_KEYS.forEach(function (rk) {
+            var p = readySheetPiece(rk);
+            if (!p) return;
+            var isOn = picked.indexOf(p.id) >= 0;
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'fp-tile' + (isOn ? ' on' : '');
+            b.dataset.fid = p.id; b.dataset.fname = p.name;
+            b.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+            b.title = isOn ? 'On the sheet. Tap to take it off.' : ('Tap to add ' + p.name + ' (uses your active Ready design)');
+            var im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
+            var rSrc = readyPickThumbUrl(rk); if (rSrc) im.src = rSrc;
+            var lb = document.createElement('span'); lb.textContent = p.name + (counts[p.id] > 1 ? ' ×' + counts[p.id] : '');
+            var ck = document.createElement('i'); ck.className = 'fp-check'; ck.textContent = isOn ? '✓' : '';
+            b.append(im, lb, ck);
+            b.addEventListener('click', function () { toggleSheetFrame(p.id); });
+            readyFramePickEl.appendChild(b);
+          });
         }
         if (framePickQuery) applyFramePickFilter();
         if (prevPickScroll > 0 && framePickEl) framePickEl.scrollTop = prevPickScroll;
@@ -126672,6 +126942,16 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           var ids = sheetFrameIds();
           applyPattern(sheet.pattern, ids.length ? ids : null);
           framesChanged({ layout: 'framesheet' });
+        });
+      }
+      var sheetKeychainChkEl = document.getElementById('sheetKeychainChk');
+      if (sheetKeychainChkEl) {
+        sheetKeychainChkEl.addEventListener('change', function () {
+          sheet.keychain = !!sheetKeychainChkEl.checked;
+          var pr = presetById(activeSheetPresetId);
+          if (pr) pr.keychain = !!sheet.keychain;
+          framesChanged({ layout: 'framesheet' });
+          if (typeof refreshPrintUI === 'function') refreshPrintUI();
         });
       }
       function buildSheetPresetUI() {
@@ -126738,7 +127018,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         });
       }
       document.getElementById('sheetAddFrame').addEventListener('click', function () {
-        var sel = sheet.items[selItem], f = (sel && frameById(sel.f)) || frameById(sheetFrameIds()[0]) || activeFrame(); if (!f) return;
+        var sel = sheet.items[selItem], f = (sel && sheetPieceById(sel.f)) || sheetPieceById(sheetFrameIds()[0]) || activeFrame() || readySheetPiece('strip'); if (!f) return;
         if (sheet.items.length >= MAX_SHEET_ITEMS) { showToast('Up to ' + MAX_SHEET_ITEMS + ' frames on one sheet.'); return; }
         sheet.items.push(fitItem(f, 0, [0.25, 0.25, 0.5, 0.5])); selItem = sheet.items.length - 1;
         framesChanged({ layout: 'framesheet' });
@@ -126751,7 +127031,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         var boxes = items.map(function (it) { var z = sheetItemSize(it); return { cx: it.cx, cy: it.cy, bw: z.bw, bh: z.bh, r: it.r || 0 }; });
         var fids = items.map(function (it) { return it.f; });
         items.forEach(function (it, i) {
-          var f = frameById(fids[(i + fids.length - 1) % fids.length]), b = boxes[i];
+          var f = sheetPieceById(fids[(i + fids.length - 1) % fids.length]), b = boxes[i];
           var best = null;
           var shRots = (sheet && sheet.orient === 'landscape') ? [0, 270] : [0, 90];
           shRots.forEach(function (r) {
@@ -126771,8 +127051,10 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
       });
       document.getElementById('sheetItemSize').addEventListener('change', function () { redrawAll(); scheduleSetupSave(); });
       document.getElementById('sheetItemSwap').addEventListener('click', function () {
-        var it = selectedItem(); if (!it || myFrames.length < 2) { showToast('Upload another frame to swap.'); return; }
-        var pool = sheetFrameIds().length > 1 ? framesFromIds(sheetFrameIds()) : myFrames;
+        var it = selectedItem(); if (!it) return;
+        var allPool = (myFrames || []).concat(READY_SHEET_KEYS.map(readySheetPiece).filter(Boolean));
+        var pool = sheetFrameIds().length > 1 ? framesFromIds(sheetFrameIds()) : allPool;
+        if (pool.length < 2) { showToast('Tick another frame to swap.'); return; }
         var i = pool.findIndex(function (f) { return f.id === it.f; }), nf = pool[(i + 1) % pool.length];
         var old = sheetItemSize(it), keepW = old.bw;
         it.f = nf.id;
@@ -128769,7 +129051,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
             drawFrameOvBox(ctx, shOvs[selFrameOv], W, H);
             return;
           }
-          var it = sheet.items[selItem]; if (!it || !frameById(it.f)) return;
+          var it = sheet.items[selItem]; if (!it || !sheetPieceById(it.f)) return;
           var z = sheetItemSize(it);
           ctx.save(); ctx.translate(it.cx * W, it.cy * H); ctx.rotate((it.r || 0) * Math.PI / 180);
           ctx.setLineDash([Math.max(4, W * 0.012), Math.max(3, W * 0.008)]); ctx.lineWidth = Math.max(2, W * 0.005);
@@ -128790,6 +129072,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
               pattern: sheet.pattern,
               orient: sheet.orient === 'landscape' ? 'landscape' : 'portrait',
               bleed: !!sheet.bleed,
+              keychain: !!sheet.keychain,
               items: sheet.items.map(function (it) { return { f: it.f, cx: r4(it.cx), cy: r4(it.cy), s: r4(it.s), r: it.r || 0 }; })
             };
             if (Array.isArray(sheet.overlays) && sheet.overlays.length) {
@@ -128809,6 +129092,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
               paper: p.paper || sheetSize,
               orient: p.orient === 'landscape' ? 'landscape' : 'portrait',
               bleed: !!p.bleed,
+              keychain: !!p.keychain,
               pattern: p.pattern || sheet.pattern,
               items: (p.items || []).map(function (it) { return { f: it.f, cx: r4(it.cx), cy: r4(it.cy), s: r4(it.s), r: it.r || 0 }; })
             };
@@ -129213,7 +129497,8 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           pattern: SHEET_PATTERNS.some(function (p) { return p.id === sh.pattern; }) ? sh.pattern : 'tall-one-two-strips',
           orient: sh.orient === 'landscape' ? 'landscape' : 'portrait',
           bleed: !!sh.bleed,
-          items: (Array.isArray(sh.items) ? sh.items : []).filter(function (it) { return it && frameById(it.f); }).slice(0, MAX_SHEET_ITEMS).map(function (it) {
+          keychain: !!sh.keychain,
+          items: (Array.isArray(sh.items) ? sh.items : []).filter(function (it) { return it && !!sheetPieceById(it.f); }).slice(0, MAX_SHEET_ITEMS).map(function (it) {
             return { f: it.f, cx: num(it.cx, 0, 1, 0.5), cy: num(it.cy, 0, 1, 0.5), s: num(it.s, 0.05, 1.5, 0.5), r: [0, 90, 180, 270].indexOf(it.r) >= 0 ? it.r : 0 };
           }),
           overlays: cleanFrameOverlays(sh.overlays, sh.overlay)
@@ -129226,8 +129511,9 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
             paper: SHEET_SIZES.indexOf(p.paper) >= 0 ? p.paper : (sheetSize || 'A4'),
             orient: p.orient === 'landscape' ? 'landscape' : 'portrait',
             bleed: !!p.bleed,
+            keychain: !!p.keychain,
             pattern: SHEET_PATTERNS.some(function (pt) { return pt.id === p.pattern; }) ? p.pattern : 'tall-one-two-strips',
-            items: (Array.isArray(p.items) ? p.items : []).filter(function (it) { return it && frameById(it.f); }).map(function (it) {
+            items: (Array.isArray(p.items) ? p.items : []).filter(function (it) { return it && !!sheetPieceById(it.f); }).map(function (it) {
               return { f: it.f, cx: num(it.cx, 0, 1, 0.5), cy: num(it.cy, 0, 1, 0.5), s: num(it.s, 0.05, 1.5, 0.5), r: [0, 90, 180, 270].indexOf(it.r) >= 0 ? it.r : 0 };
             }),
             overlays: cleanFrameOverlays(p.overlays, p.overlay)
@@ -129236,7 +129522,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         activeSheetPresetId = typeof s.activeSheetPresetId === 'string' && presetById(s.activeSheetPresetId) ? s.activeSheetPresetId : (sheetPresets[0] ? sheetPresets[0].id : null);
         setupActiveSheetPresetId = activeSheetPresetId;
         ensureDefaultSheetPreset();
-        if (!sheet.items.length && myFrames.length) applyPattern(sheet.pattern);
+        if (!sheet.items.length && (myFrames.length || s.layout === 'framesheet')) applyPattern(sheet.pattern);
         selItem = -1; selFrameOv = -1; spotEdit = null; layoutEdit = null;
         if (typeof buildSheetPresetUI === 'function') buildSheetPresetUI();
       }
@@ -130441,15 +130727,31 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         setTimeout(function () {
           try {
             var key = b.dataset.layout, fk = /^frame:/.test(key) && frameById(key.slice(6)) ? key.slice(6) : null;
-            if (state !== 'capturing' && (LAYOUT_DEFS[key] || fk)) {
+            var pr = /^sheet:/.test(key) && typeof presetById === 'function' ? presetById(key.slice(6)) : null;
+            if (state !== 'capturing' && (LAYOUT_DEFS[key] || fk || pr)) {
               var url = ltCache.urls[key];
               if (!url) {
                 var big = document.createElement('canvas');
                 big._thumbPreview = 260;
-                var keepAf = activeFrameId, lk = fk ? 'myframe' : key;
+                var keepAf = activeFrameId, lk = fk ? 'myframe' : (pr ? 'framesheet' : key);
+                var keepSh = null, keepSz = null;
                 if (fk) activeFrameId = fk;
+                if (pr) {
+                  keepSh = JSON.stringify(sheet); keepSz = sheetSize;
+                  if (pr.paper && typeof SHEET_SIZES !== 'undefined' && SHEET_SIZES.indexOf(pr.paper) >= 0) sheetSize = pr.paper;
+                  sheet.orient = pr.orient === 'landscape' ? 'landscape' : 'portrait';
+                  sheet.bleed = !!pr.bleed;
+                  sheet.keychain = !!pr.keychain;
+                  sheet.pattern = pr.pattern || 'tall-one-two-strips';
+                  sheet.items = (pr.items || []).map(function (it) { return Object.assign({}, it); });
+                  sheet.overlays = typeof cloneFrameOverlays === 'function' ? cloneFrameOverlays(pr.overlays, pr.overlay) : [];
+                }
                 try { composeCanvas(lk, big, buildPlaceholderShots(220, shotsNeeded(lk))); }
-                finally { activeFrameId = keepAf; }
+                finally {
+                  activeFrameId = keepAf;
+                  if (keepSh) { try { sheet = JSON.parse(keepSh); } catch (e) { } }
+                  if (keepSz !== null) sheetSize = keepSz;
+                }
                 var small = document.createElement('canvas'), sc = 150 / Math.max(1, big.height);
                 small.width = Math.max(1, Math.round(big.width * sc)); small.height = 150;
                 var sx = small.getContext('2d'); sx.imageSmoothingQuality = 'high'; sx.drawImage(big, 0, 0, small.width, small.height);
@@ -130459,6 +130761,8 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
               }
               var live = layoutGrid.querySelector('.layout-btn[data-layout="' + key + '"]');
               if (live) setLayoutThumb(live, url);
+              var rTile = document.querySelector('#readyFramePick .fp-tile[data-fid="ready:' + key + '"] img');
+              if (rTile && rTile.src !== url) rTile.src = url;
             }
           } catch (e) { console.error('layout thumb', e); }
           ltBusy = false; pumpLayoutThumbs();

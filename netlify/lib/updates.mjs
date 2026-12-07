@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.164', date: '2026-12-08' },
   { version: '1.1.163', date: '2026-12-07' },
   { version: '1.1.162', date: '2026-12-07' },
   { version: '1.1.161', date: '2026-12-07' },
@@ -454,6 +455,15 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-08', title: 'Desktop 1.1.164, Android 1.2.76, iPad & iPhone 1.1.85 & Website: Keychain strip guest choices, Ready layouts in Frame collage, Epson L8050 iPad print fix', for: ['website', 'app', 'android', 'ipad'], app: '1.1.164', android: '1.2.76', ipad: '1.1.85',
+    items: [
+      '🔑 Keychain strip as its own guest choice: pick Keychain strip (3 shots) or Keychain strip 4 (4 shots) under Setup, Layout, Ready design layouts, and tick it alongside your normal layout in Let guests choose. Guests with a keychain stub get real 2.5×7.5 cm strips with cut lines (choose 1 to 5 per print) while everyone else prints at normal size.',
+      '🧩 Ready layouts inside Frame collage: you can now add Classic strip, Strip 4, Polaroid 4, Grid 4, Solo or Duo onto a Frame collage sheet — on their own or mixed with your uploaded frames — and optionally switch that collage to print at 2.5×7.5 cm keychain size.',
+      '✅ Fixed: picking a Frame collage arrangement or custom frame no longer jumps back to Ready design layouts while guest-picker thumbnails are being drawn.',
+      '🖨️ iPad & iPhone: Epson L8050 wireless printing now uses the reliable print mode by default (matching Android) so prints finish cleanly instead of stalling.'
+    ]
+  },
   {
     date: '2026-12-07', title: 'Desktop 1.1.163, Android 1.2.75, iPad & iPhone 1.1.84 & Website: pay and guest screens on the guest monitor, Show guest QR for any past session, HiTi 6x4-Split cuts the session print', for: ['website', 'app', 'android', 'ipad'], app: '1.1.163', android: '1.2.75', ipad: '1.1.84',
     items: [

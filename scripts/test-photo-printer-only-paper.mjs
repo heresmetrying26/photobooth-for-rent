@@ -31,7 +31,7 @@ const paperFor = k => (k ? { name: k } : null);
 function device(o = {}) {
   const printerMap = Object.assign({}, o.map || {});
   const ctx = {
-    isBtThermalAvailable: () => !!o.bt, btThermalOn: !!o.bt, useStation: () => !!o.station, lanStationActive: () => false,
+    isBtThermalAvailable: () => !!o.bt && o.btBridge !== false, btThermalOn: !!o.bt, useStation: () => !!o.station, lanStationActive: () => false,
     tierSplitOn: () => !!o.tierPrinter, tierPrinters: { receipt: o.tierPrinter || '', photo: '' },
     printSettings: () => o.sizes || ['receipt80', 'receipt58', '4x6', '2x6'], paperFor, isReceiptPaper: isRoll,
     helperOn: !!o.printers, helper: { ok: true, printers: o.printers || [] }, wifiPrinter: o.wifi || null,
@@ -47,14 +47,14 @@ function device(o = {}) {
 // ---- the paper choice at the top of refreshPrintUI(), as written in the page ----
 const pickSrc = between("const usable = sizes.filter(sizeFitsLayout);", "printSizeRow.innerHTML = '';");
 function refresh(dev, o) {
-  const store = { pb_print_paper: o.saved === undefined ? null : o.saved };
+  const store = { pb_print_paper: o.saved === undefined ? null : o.saved, pb_print_paper_owner: o.owner === undefined ? null : o.owner };
   const args = {
     sizes: dev.ctx.printSettings(), printSize: o.printSize === undefined ? null : o.printSize, sizeFitsLayout: () => true,
     localStorage: { getItem: k => store[k], setItem: (k, v) => { store[k] = v; } },
     isMobileOS: () => false, isStripLayout: () => !!o.strip, layoutDef: () => o.layout || { kind: 'frame' },
     isReceiptPaper: isRoll, photoPrinterOnly: dev.photoPrinterOnly, isPhotoPrinterName: dev.isPhotoPrinterName,
     printerFor: dev.ctx.printerFor, printerKey: k => (o.strip && !isRoll(k) ? 'strip:' + k : k), printerMap: dev.printerMap,
-    savePrinterMap: () => { }, activePrinterName: () => '', is58mmPrinterName: () => false,
+    savePrinterMap: () => { }, activePrinterName: () => o.printerName || '', is58mmPrinterName: n => !!o.is58 && !!n,
   };
   const names = Object.keys(args);
   const out = new Function(...names, pickSrc + '; return printSize;')(...names.map(n => args[n]));
@@ -133,6 +133,27 @@ test('colour receipt layouts and photo layouts: unchanged', () => {
   assert.equal(refresh(dev, { printSize: null, saved: '4x6', layout: { kind: 'receipt', color: true } }).printSize, '4x6');
   assert.equal(refresh(dev, { printSize: '4x6', saved: '4x6', layout: { kind: 'strip' } }).printSize, '4x6');
   assert.equal(refresh(dev, { printSize: '2x6', saved: '2x6', layout: { kind: 'strip' } }).printSize, '2x6');
+});
+
+const SELPHY = 'Canon SELPHY CP1500';
+test('Android client: the owner tapped Receipt 80 mm herself -> it stays on Receipt 80 mm (it flipped back to the SELPHY every session)', () => {
+  const dev = device({ wifi: { name: SELPHY, selphy: true }, map: { receipt80: SELPHY, selphy: SELPHY }, sizes: ['receipt80', 'selphy', '4x6'] });
+  assert.equal(dev.photoPrinterOnly(), true, 'the page cannot see her thermal printer');
+  const r = refresh(dev, { printSize: 'receipt80', saved: 'receipt80', owner: 'receipt80', layout: bwReceipt });
+  assert.equal(r.printSize, 'receipt80');
+  assert.equal(r.store.pb_print_paper, 'receipt80');
+  assert.equal(refresh(dev, { printSize: 'receipt80', saved: 'receipt80', owner: 'selphy', layout: bwReceipt }).printSize, '4x6', 'a roll she did not pick is still put back');
+});
+
+test('Bluetooth thermal switch on but the printer bridge not up yet: not a photo-printer-only booth', () => {
+  assert.equal(device({ printers: [L8050], bt: true, btBridge: false }).photoPrinterOnly(), false);
+});
+
+test('Receipt 80 mm tapped by the owner is not snapped to 58 mm by a printer-name guess (she could not pick 80 mm at all)', () => {
+  const dev = device({ printers: ['XP-80C'], map: { receipt80: 'XP-80C' } });
+  const guess = { printerName: '192.168.1.58', is58: true, layout: bwReceipt };
+  assert.equal(refresh(dev, Object.assign({ printSize: 'receipt80', saved: 'receipt80', owner: 'receipt80' }, guess)).printSize, 'receipt80');
+  assert.equal(refresh(dev, Object.assign({ printSize: 'receipt80', saved: 'receipt80', owner: null }, guess)).printSize, 'receipt58', 'not picked by hand: the old 58 mm upgrade still runs');
 });
 
 // ---- setLayout(): the B&W tag no longer pushes a photo-printer booth onto the roll ----

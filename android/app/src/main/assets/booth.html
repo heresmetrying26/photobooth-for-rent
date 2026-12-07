@@ -68923,7 +68923,10 @@ async function encodeMp4(framesObj, opts) {
         }
         // Already stuck on a roll (it was moved there by an older version, or a profile saved it) while the printer for that roll is a photo
         // printer and nothing thermal is connected: that can only print a narrow grey page, so put the photo paper back, on the same printer.
-        if (printSize && isReceiptPaper(printSize) && photoPrinterOnly() && isPhotoPrinterName(printerFor(printSize))) {
+        // Never when the owner picked this roll by hand (Android client: she tapped Receipt 80 mm for her thermal printer, the page could
+        // not see that printer as thermal, and every refresh put the paper back on the SELPHY with no way to pick 80 mm again).
+        let ownerRoll = false; try { ownerRoll = localStorage.getItem('pb_print_paper_owner') === printSize; } catch (e) { }
+        if (printSize && isReceiptPaper(printSize) && !ownerRoll && photoPrinterOnly() && isPhotoPrinterName(printerFor(printSize))) {
           const photoBack = usable.filter(k => !isReceiptPaper(k));
           const backKey = photoBack.includes('4x6') ? '4x6' : (photoBack.includes('selphy') ? 'selphy' : (photoBack[0] || null));
           if (backKey) {
@@ -68936,7 +68939,10 @@ async function encodeMp4(framesObj, opts) {
         // Fix: if the resolved printSize is receipt80 but the active printer name contains "58"
         // (e.g. MP58C7), automatically upgrade to receipt58 so the client never prints a
         // 576-dot image on a 384-dot head — even when receipt80 was saved from a previous session.
-        if (printSize === 'receipt80' && usable.includes('receipt58')) {
+        // Not when the owner tapped Receipt 80 mm herself: the name test is a guess (an Android Wi-Fi printer at 192.168.1.58, a
+        // Bluetooth name starting "MP"), and it made Receipt 80 mm impossible to pick. The tap handler warns her instead.
+        let owner80 = false; try { owner80 = localStorage.getItem('pb_print_paper_owner') === 'receipt80'; } catch (e) { }
+        if (printSize === 'receipt80' && usable.includes('receipt58') && !owner80) {
           const _pn58 = typeof activePrinterName === 'function' ? activePrinterName() : '';
           if (typeof is58mmPrinterName === 'function' ? is58mmPrinterName(_pn58) : /58/.test(_pn58)) {
             printSize = 'receipt58';
@@ -69036,7 +69042,10 @@ async function encodeMp4(framesObj, opts) {
         }
         printSizeWhyKey = '';
         printSize = b.dataset.size;
-        try { localStorage.setItem('pb_print_paper', printSize); } catch (e) { }
+        try { localStorage.setItem('pb_print_paper', printSize); localStorage.setItem('pb_print_paper_owner', printSize); } catch (e) { }
+        try {
+          if (printSize === 'receipt80' && is58mmPrinterName(activePrinterName())) showToast('Receipt 80 mm is set. Your printer looks like a 58 mm one: if prints come out cut off on the right, pick Receipt 58 mm.', 6000);
+        } catch (e) { }
         refreshPrintUI();
         try { if (typeof deskNotifyPrinterChanged === 'function') deskNotifyPrinterChanged(); } catch (e) { }
       });
@@ -69911,7 +69920,8 @@ async function encodeMp4(framesObj, opts) {
       // printer name, a printer this page cannot see yet) answers false, so booths that do print on a roll keep moving onto it as before.
       function photoPrinterOnly() {
         try {
-          if (typeof isBtThermalAvailable === 'function' && btThermalOn && isBtThermalAvailable()) return false;
+          // The Bluetooth thermal switch alone is enough: on an Android tablet the printer bridge can come up after the first refresh.
+          if (btThermalOn) return false;
           if (useStation() || lanStationActive()) return false;
           if (tierSplitOn() && tierPrinters && tierPrinters.receipt) return false;
           const sizes = printSettings() || [];
@@ -86412,7 +86422,7 @@ function renderTabletBridgeSetup(info) {
         if (!nextSize || typeof paperFor !== 'function' || !paperFor(nextSize)) return;
         if (printSize !== nextSize) soloPaper = null;
         printSize = nextSize;
-        try { localStorage.setItem('pb_print_paper', printSize); } catch (e) { }
+        try { localStorage.setItem('pb_print_paper', printSize); localStorage.setItem('pb_print_paper_owner', printSize); } catch (e) { }
         try { if (typeof wifiSyncForSize === 'function') wifiSyncForSize(); } catch (e) { }
         try { if (typeof refreshPrintUI === 'function') refreshPrintUI(); } catch (e) { }
         try { if (typeof refreshPrintSummary === 'function') refreshPrintSummary(); } catch (e) { }

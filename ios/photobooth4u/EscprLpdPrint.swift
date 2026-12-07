@@ -1586,7 +1586,8 @@ enum EscprNet {
             green: (opts["green"] as? NSNumber)?.intValue ?? 0,
             blue: (opts["blue"] as? NSNumber)?.intValue ?? 0,
             sendSetm: false,
-            rhv2: true
+            // Default OFF: plain RGB (dsnd) printed on a real L8050, while RHV2 (bsnd) stalled. Opt-in via {"rhv2":true}.
+            rhv2: (opts["rhv2"] as? Bool) ?? false
         )
     }
 

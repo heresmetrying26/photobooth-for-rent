@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-07) — Tablet guest screen: payment screen, ready splash, print beat, Look up
+
+- **Ask:** the tablet bridge works as a guest screen, so it should show what the guest monitor shows. Audit of guestRender/guestCall vs buildAndPushTabletState: missing were the pay sheet (#paySheet), the readysplash and printbeat/printbeatEnd events, and lookup.
+- **Pay sheet (protected/src/bridge/tablet-bridge.js):** tabletPayState() sends payOn + paySheet.innerHTML (blob:/app: img srcs uploaded as payimg_N) + ovCss, a style sheet built by tabletOverlayCssText() from the booth's own rules (.pay-*, #payX, .pb-ready-splash, .pb-rs-*, .pb-print-beat, .pb-pb-*, keyframes pay*/pbRs*/pbReadySplashIn/pbLedPulse/pbMiniEject) uploaded as bridge slot ovcss. A MutationObserver on #paySheet (window.MutationObserver: the start-up check rejects bare browser globals and regex literals with #pay) re-sends the screen. Actions payDown (pointerdown on #paySheet, idle timer) and payTap {path} (child-index path, max 30, clicked only while the sheet is open), same scheme as the guest monitor. trigger is ignored while the sheet is open.
+- **Tablet page (desktop/lib/guest-bridge.mjs):** #gPay, #gReadySplash, #gPrintBeat, #gLookUp; events ovcss, readysplash (show/curtain/go/leave/hide, theme, accent), printbeat/printbeatEnd (3.4 s), lookup. Background taps do not trigger while payOn.
+- **Not copied yet:** result branding (applyResBrandGuest / applyResWinGuest / custom result tiles applyResBtnGuest), the live-cam window on the welcome card (applyCamWinGuest), the reveal animation, and the drawn Tap to start button over a plain-poster video.
+- **Checked:** new pay section in desktop/test/test-tablet-state.mjs (7 older failures unchanged); browser: real booth pay sheet + collected CSS on the tablet page (looks like the laptop's), a tap on I have a voucher sent payTap [0,5,4] = #payOptVoucher, splash and beat shown. No real tablet run.
+
+---
+
 ## Unreleased (2026-12-07) — Start-screen idle video now plays on the tablet guest screen
 
 - **Report:** client (Huawei laptop + tablet bridge) had a red-curtain idle video with the "Godfrey & Desiree" card on the laptop; the tablet showed a still/dark picture instead of the video.

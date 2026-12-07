@@ -875,6 +875,13 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
 .toast{position:fixed;top:max(18px,2.4vh);left:50%;transform:translateX(-50%);z-index:95;background:rgba(20,18,22,.88);color:#fff;padding:12px 22px;border-radius:999px;font:700 14px Manrope,sans-serif;border:1px solid rgba(255,255,255,.18);pointer-events:none;transition:opacity .2s;}
 .conn-dot{position:fixed;left:12px;top:12px;z-index:95;padding:5px 10px;border-radius:99px;background:rgba(201,61,39,.9);color:#fff;font:800 11px Manrope,sans-serif;}
 .hide{display:none !important;}
+.g-lookup{position:fixed;top:clamp(18px,4vh,46px);left:50%;transform:translateX(-50%);z-index:48;display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;}
+.g-lookup.on{display:flex;animation:pbLookUpPop .22s cubic-bezier(.16,1,.3,1);}
+.g-lookup svg{width:clamp(60px,11vmin,104px);height:clamp(60px,11vmin,104px);}
+.g-lookup .ch1{animation:pbChevronUp .55s ease-out infinite;}.g-lookup .ch2{animation:pbChevronUp .55s ease-out .14s infinite;}
+.g-lookup span{padding:6px 18px;border-radius:999px;background:rgba(18,16,22,.84);border:1.5px solid rgba(255,255,255,.35);color:#fff;font:800 clamp(13px,2vmin,19px)/1 Manrope,sans-serif;letter-spacing:.14em;text-transform:uppercase;}
+@keyframes pbLookUpPop{from{opacity:0;transform:translate(-50%,16px) scale(.86);}to{opacity:1;transform:translate(-50%,0) scale(1);}}
+@keyframes pbChevronUp{0%{transform:translateY(10px);opacity:.25;}55%{transform:translateY(-4px);opacity:1;}100%{transform:translateY(-14px);opacity:.15;}}
 </style>
 </head>
 <body class="ps">
@@ -911,6 +918,10 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
   </div>
 </div>
 <div class="flash" id="flash"></div>
+<div class="pb-ready-splash hide" id="gReadySplash" aria-hidden="true"><div class="pb-rs-curtain-l"></div><div class="pb-rs-curtain-r"></div><div class="pb-rs-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="pb-rs-inner"><span class="pb-rs-kicker">READY</span><strong class="pb-rs-title">ARE YOU READY?</strong><span class="pb-rs-sub"></span></div></div>
+<div class="pb-print-beat hide" id="gPrintBeat" aria-hidden="true"><div class="pb-pb-icon"><div class="pb-pb-body"></div><div class="pb-pb-paper"></div></div><div class="pb-pb-txt"><span class="pb-pb-title">Thank you!</span><span class="pb-pb-sub">Printing…</span></div></div>
+<div class="g-lookup" id="gLookUp" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke-linecap="round" stroke-linejoin="round"><g class="ch1"><path d="M12 34L32 14L52 34" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 34L32 14L52 34" stroke="#FFFFFF" stroke-width="7"/></g><g class="ch2"><path d="M12 52L32 32L52 52" stroke="rgba(0,0,0,0.55)" stroke-width="11"/><path d="M12 52L32 32L52 52" stroke="#FFFFFF" stroke-width="7"/></g></svg><span>Look Up!</span></div>
+<div class="pay-sheet gpay" id="gPay" role="dialog" aria-modal="true" style="display:none"></div>
 <button class="gallery-pill hide" id="galleryPill" type="button">▦ Event gallery</button>
 <section class="gallery-card hide" id="guestGallery"><h2>All event photos</h2><img id="guestGalleryQr" alt="Gallery QR"><button id="guestGalleryClose" type="button">Close</button></section>
 <div class="copies-modal hide" id="copiesModal"><div class="copies-card"><h3 id="copiesTitle">How many copies?</h3><div class="stepper"><button type="button" id="copiesMinus">&minus;</button><b id="copiesVal">1</b><button type="button" id="copiesPlus">+</button></div><p class="copies-left" id="copiesLeft"></p><div class="copies-btns"><button type="button" id="copiesCancel">Cancel</button><button type="button" class="go" id="copiesGo">Print</button></div></div></div>
@@ -934,8 +945,20 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
     galleryPill: $('galleryPill'), galleryCard: $('guestGallery'), galleryQr: $('guestGalleryQr'),
     copiesModal: $('copiesModal'), copiesTitle: $('copiesTitle'), copiesMinus: $('copiesMinus'),
     copiesVal: $('copiesVal'), copiesPlus: $('copiesPlus'), copiesLeft: $('copiesLeft'),
-    copiesCancel: $('copiesCancel'), copiesGo: $('copiesGo')
+    copiesCancel: $('copiesCancel'), copiesGo: $('copiesGo'),
+    gPay: $('gPay'), rs: $('gReadySplash'), beat: $('gPrintBeat'), lookUp: $('gLookUp')
   };
+  var paySig = '', ovCssHref = '', beatTimer = null;
+  // Styles for the pay screen, the ready splash and the print beat: the laptop sends its own (same look as the booth).
+  function loadOvCss(u){
+    if (!u) return;
+    var href = u.indexOf('/media/') === 0 ? (base + u) : u;
+    if (href === ovCssHref) return;
+    ovCssHref = href;
+    var ln = document.getElementById('ovCss');
+    if (!ln) { ln = document.createElement('link'); ln.id = 'ovCss'; ln.rel = 'stylesheet'; document.head.appendChild(ln); }
+    ln.href = href;
+  }
   var ws = null, curState = null, toastTimer = null, remotePollOn = false;
   var copyCount = 1, copyMax = 1, lastRectSig = '', lastFitSig = '';
 
@@ -1147,6 +1170,27 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
         wv.style.display = 'none';
       } else {
         wv.style.display = 'none';
+      }
+    });
+
+    safe('payment', function(){
+      var gp = els.gPay;
+      if (st.payOn) {
+        loadOvCss(st.ovCss);
+        var html = st.payHtml || '';
+        if (paySig !== html) {
+          paySig = html;
+          gp.innerHTML = html;
+          var ims = gp.querySelectorAll('img');
+          for (var i = 0; i < ims.length; i++) { var sv = ims[i].getAttribute('src') || ''; if (sv.indexOf('/media/') === 0) ims[i].setAttribute('src', base + sv); }
+        }
+        gp.style.display = '';
+        document.body.classList.add('pay-open');
+      } else if (paySig || gp.style.display !== 'none') {
+        paySig = '';
+        gp.innerHTML = '';
+        gp.style.display = 'none';
+        document.body.classList.remove('pay-open');
       }
     });
 
@@ -1402,12 +1446,23 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
   els.copiesPlus.onclick = function(){ if (copyCount < copyMax) { copyCount++; renderCopies(); } };
   els.copiesCancel.onclick = function(){ els.copiesModal.classList.add('hide'); };
   els.copiesGo.onclick = function(){ els.copiesModal.classList.add('hide'); sendAction('print', { copies: copyCount }); };
+  // The pay screen: a tap presses the same button on the laptop (found by its place on the screen).
+  els.gPay.addEventListener('pointerdown', function(){ sendAction('payDown'); });
+  els.gPay.addEventListener('click', function(e){
+    e.stopPropagation();
+    var t = e.target && e.target.closest ? e.target.closest('button, a, [data-k], [data-idx]') : null;
+    if (!t || !els.gPay.contains(t)) return;
+    e.preventDefault();
+    var path = [], n = t;
+    while (n && n !== els.gPay) { var par = n.parentNode; if (!par) return; path.unshift(Array.prototype.indexOf.call(par.children, n)); n = par; }
+    sendAction('payTap', { path: path });
+  });
   els.galleryPill.onclick = function(e){ e.stopPropagation(); els.galleryCard.classList.toggle('hide'); };
   els.galleryCard.onclick = function(e){ e.stopPropagation(); };
   $('guestGalleryClose').onclick = function(e){ e.stopPropagation(); els.galleryCard.classList.add('hide'); };
   document.addEventListener('click', function(){
     if (!curState) return;
-    if (curState.retakeShow || curState.doneShow || curState.isResult || curState.pickOpen) return;
+    if (curState.retakeShow || curState.doneShow || curState.isResult || curState.pickOpen || curState.payOn) return;
     sendAction('trigger');
   });
 
@@ -1634,6 +1689,48 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
         setTimeout(function(){ els.flash.classList.remove('on'); }, 180);
       } else if (m.type === 'screenflash') {
         els.flash.style.cssText = m.on ? 'position:fixed;inset:0;background:#fff;opacity:1;z-index:99;transition:none;' : '';
+      } else if (m.type === 'lookup') {
+        els.lookUp.classList.remove('on');
+        if (m.on) { void els.lookUp.offsetWidth; els.lookUp.classList.add('on'); }
+      } else if (m.type === 'ovcss') {
+        loadOvCss(m.url);
+      } else if (m.type === 'readysplash') {
+        var sp = els.rs;
+        if (m.mode === 'hide') {
+          sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
+          sp.removeAttribute('data-rtheme');
+          sp.classList.add('hide');
+        } else if (m.mode === 'leave') {
+          sp.classList.add('leaving');
+        } else {
+          var acc = m.accent || '#C93D27';
+          sp.style.setProperty('--pb-ready-accent', acc);
+          if (m.ink) sp.style.setProperty('--pb-ready-ink', m.ink); else sp.style.removeProperty('--pb-ready-ink');
+          if (m.theme) sp.setAttribute('data-rtheme', m.theme); else sp.removeAttribute('data-rtheme');
+          var go = m.mode === 'go';
+          sp.querySelector('.pb-rs-kicker').textContent = m.kicker || (go ? '1ST PHOTO' : 'READY');
+          sp.querySelector('.pb-rs-title').textContent = m.title || (go ? "LET'S GO!" : 'ARE YOU READY?');
+          sp.querySelector('.pb-rs-sub').textContent = m.sub || (go ? 'Strike a pose!' : 'Check your pose · Tap to start');
+          sp.classList.remove('hide', 'on', 'leaving', 'is-curtain', 'is-go');
+          if (m.mode === 'curtain') sp.classList.add('is-curtain');
+          if (go) sp.classList.add('is-go');
+          void sp.offsetWidth;
+          sp.classList.add('on');
+        }
+      } else if (m.type === 'printbeat') {
+        var bt = els.beat;
+        bt.classList.toggle('is-receipt', !!m.receipt);
+        bt.querySelector('.pb-pb-sub').textContent = m.sub || (m.receipt ? 'Printing your receipt…' : 'Printing your photo…');
+        bt.style.setProperty('--pb-beat-accent', m.accent || '#C93D27');
+        bt.classList.remove('hide', 'on');
+        void bt.offsetWidth;
+        bt.classList.add('on');
+        clearTimeout(beatTimer);
+        beatTimer = setTimeout(function(){ bt.classList.remove('on'); setTimeout(function(){ if (!bt.classList.contains('on')) bt.classList.add('hide'); }, 260); }, 3400);
+      } else if (m.type === 'printbeatEnd') {
+        clearTimeout(beatTimer);
+        els.beat.classList.remove('on');
+        els.beat.classList.add('hide');
       } else if (m.type === 'toast') {
         showToast(m.msg);
       } else if (m.type === 'voice') {

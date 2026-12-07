@@ -1063,5 +1063,40 @@ await section(async () => {
   console.log('PASS: the start-screen idle video plays on the tablet (with the card on top when it is on)');
 });
 
+// The payment screen reaches the tablet (like the guest monitor), and a tap there presses the same button on the laptop.
+await section(async () => {
+  const { ctx, pushed, posts } = makeCtx();
+  let clicked = '';
+  const btn = (id) => ({ id, click() { clicked = id; }, children: [] });
+  const card = { children: [btn('payBack'), btn('payClose'), { children: [btn('payOptQr'), btn('payOptVoucher')] }] };
+  const sheet = { hidden: false, innerHTML: '<div class="pay-card"><h2 class="pay-title">₱100</h2><img src="blob:http://x/qr1"></div>', children: [card],
+    querySelectorAll: (q) => (q === 'img' ? [{ getAttribute: () => 'blob:http://x/qr1' }] : []) };
+  const realGet = ctx.document.getElementById;
+  ctx.document.getElementById = (id) => (id === 'paySheet' ? sheet : realGet(id));
+  ctx.document.styleSheets = [{ cssRules: [{ type: 1, selectorText: '.pay-card', cssText: '.pay-card{color:var(--ink);}' }, { type: 1, selectorText: '.other', cssText: '.other{}' }] }];
+  ctx.getComputedStyle = () => ({ getPropertyValue: (v) => (v === '--ink' ? '#111' : '') });
+  const realFetch2 = ctx.fetch;
+  ctx.fetch = async (u, o) => (String(u).startsWith('blob:') ? { blob: async () => new Blob(['png'], { type: 'image/png' }) } : realFetch2(u, o));
+  ctx.tabletBridgeSync(); await wait(150);
+  let p = last(pushed);
+  assert.equal(p.payOn, true, 'pay screen is on');
+  assert(p.payHtml.includes('₱100'), 'pay screen content is sent');
+  assert(/\/media\/payimg_0\?v=/.test(p.payHtml) && !p.payHtml.includes('blob:'), 'laptop-only pictures go through the bridge');
+  assert(/^\/media\/ovcss\?v=/.test(p.ovCss), 'the pay screen styles are sent');
+  assert(posts.includes('ovcss'));
+  ctx._onAction({ action: 'payTap', path: [0, 2, 1] });
+  assert.equal(clicked, 'payOptVoucher', 'a tap on the tablet presses the same button on the laptop');
+  clicked = '';
+  ctx._onAction({ action: 'payTap', path: [9, 9] });
+  assert.equal(clicked, '', 'a tap that does not match a button does nothing');
+  sheet.hidden = true;
+  ctx._onAction({ action: 'payTap', path: [0, 1] });
+  assert.equal(clicked, '', 'no tap goes through once the pay screen is closed');
+  ctx.tabletBridgeSync(); await wait(150);
+  p = last(pushed);
+  assert.equal(p.payOn, false, 'pay screen gone on the tablet when closed');
+  console.log('PASS: the payment screen shows on the tablet and its buttons work from there');
+});
+
 if (failed) { console.log(failed + ' check(s) failed'); process.exit(1); }
 console.log('All tablet state tests passed!');

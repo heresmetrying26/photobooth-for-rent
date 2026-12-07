@@ -75318,7 +75318,7 @@ async function buildAndPushTabletState() {
     editPreview: ed,
     galleryShow: galleryIdle,
     galleryQr: galleryIdle ? T('event gallery', () => (document.getElementById('galleryPopQr').src || ''), '') : ''
-  }, printState);
+  }, printState, await tabletPayState(soft));
 
   if (buildSeq < tabletBridge.pushedSeq || buildSeq !== tabletBridge.buildSeq) return;   // a newer picture of the screen is already pending or went out
   tabletBridge.pushedSeq = buildSeq;
@@ -75332,8 +75332,82 @@ async function buildAndPushTabletState() {
   }
 }
 
+// The styles the tablet needs for the screens it copies from the laptop: the payment screen (Setup > Pay), the "Are you ready?"
+// splash and the "Printing your photo…" beat. Taken from the booth page's own style sheets (like guestPayCss() for the guest
+// monitor) and sent once as a style sheet the tablet loads.
+function tabletOverlayCssText() {
+  if (tabletOverlayCssText._c) return tabletOverlayCssText._c;
+  // (Built from strings: the start-up check reads regex literals as code.)
+  const wantRe = new RegExp('[.]pay-|#pay[A-Z]|[.]pb-ready-splash|[.]pb-rs-|[.]pb-print-beat|[.]pb-pb-');
+  const kfRe = new RegExp('^(pay|pbRs|pbReadySplashIn|pbLedPulse|pbMiniEject)');
+  const want = (t) => wantRe.test(t || '');
+  const wantKf = (n) => kfRe.test(n || '');
+  const out = [];
+  for (const sh of Array.from(document.styleSheets || [])) {
+    let rules; try { rules = sh.cssRules; } catch (e) { continue; }
+    if (!rules) continue;
+    for (const r of Array.from(rules)) {
+      if (r.type === 1) { if (want(r.selectorText)) out.push(r.cssText); }
+      else if (r.type === 4 && r.cssRules) {
+        const inner = Array.from(r.cssRules).filter((x) => x.type === 1 && want(x.selectorText)).map((x) => x.cssText);
+        if (inner.length) out.push('@media ' + r.conditionText + '{' + inner.join('') + '}');
+      } else if (r.type === 7 && wantKf(r.name)) out.push(r.cssText);
+    }
+  }
+  const css = out.join('\n');
+  const vars = {};
+  css.replace(/var\((--[\w-]+)/g, (m, v) => { vars[v] = 1; return m; });
+  let decl = '';
+  try {
+    const cs = getComputedStyle(document.body);
+    Object.keys(vars).forEach((v) => { const val = cs.getPropertyValue(v).trim(); if (val) decl += v + ':' + val + ';'; });
+  } catch (e) { }
+  // On the tablet the splash and the pay screen cover the whole page, above the photo.
+  tabletOverlayCssText._c = ':root{' + decl + '}' + css +
+    '.pb-ready-splash{position:fixed !important;inset:0;z-index:60;}.pb-ready-splash.hide,.pb-print-beat.hide{display:none !important;}' +
+    '#gPay{position:fixed;inset:0;z-index:300;}#gPay .panel-hint{font:700 14px Manrope,system-ui,sans-serif;}';
+  return tabletOverlayCssText._c;
+}
+async function tabletOverlayCssUrl() {
+  const css = tabletOverlayCssText();
+  if (!css) return '';
+  return tabletBridgeUploadMedia('ovcss', 'data:text/css;charset=utf-8,' + encodeURIComponent(css), 'text/css', 0);
+}
+// The payment screen (Setup > Pay): guests pay where they tap START, so the tablet gets a copy of the laptop's pay screen, as the
+// guest monitor does (guestPayRender). A tap there presses the same button on the laptop ('payTap').
+async function tabletPayState(soft) {
+  try {
+    const src = document.getElementById('paySheet');
+    if (!src || src.hidden) return { payOn: false, payHtml: '' };
+    let html = src.innerHTML;
+    // Pictures only the laptop can open (blob: / app:) go through the bridge.
+    const imgs = src.querySelectorAll ? src.querySelectorAll('img') : [];
+    for (let i = 0; i < imgs.length; i++) {
+      const u = imgs[i].getAttribute('src') || '';
+      if (/^(blob:|app:)/.test(u)) {
+        const up = await tabletBridgeUploadMedia('payimg_' + i, u, 'image/png', 0);
+        html = html.split(u).join(up || '');
+      }
+    }
+    return { payOn: true, payHtml: html, ovCss: await tabletOverlayCssUrl() };
+  } catch (e) {
+    if (soft) soft.push('payment: ' + String((e && e.message) || e));
+    return { payOn: false, payHtml: '' };
+  }
+}
+// Send the screen again whenever the pay screen changes (opens, shows the QR, counts down, closes).
+function tabletWatchPaySheet() {
+  const MO = typeof window !== 'undefined' && window.MutationObserver;
+  if (tabletBridge.payObs || typeof MO !== 'function') return;
+  const ps = document.getElementById('paySheet');
+  if (!ps) return;
+  tabletBridge.payObs = new MO(() => tabletBridgeSync());
+  tabletBridge.payObs.observe(ps, { attributes: true, childList: true, characterData: true, subtree: true });
+}
+
 function tabletBridgeSync() {
   if (!tabletGuestOpen() || tabletBridge.syncQueued) return;
+  try { tabletWatchPaySheet(); } catch (e) { }
   tabletBridge.syncQueued = true;
   setTimeout(() => {
     tabletBridge.syncQueued = false;
@@ -75364,6 +75438,19 @@ function tabletBridgePushEvent(what, a, b, c, d) {
     } else if (what === 'reviewEnd') {
       tabletBridge.reviewSrc = '';
       tabletBridgeSync();
+    } else if (what === 'readysplash') {
+      // "Are you ready?" / "Let's go!" splash (same words, colours and theme as the guest monitor).
+      const p = (b && typeof b === 'object') ? b : null;
+      api.sendEvent({ type: 'readysplash', mode: String(a || ''), kicker: (p && p.kicker) || (typeof b === 'string' ? b : ''), title: (p && p.title) || '', sub: (p && p.sub) || '',
+        theme: (p && p.theme) || '', accent: (p && p.accent) || c || (typeof welcomeBtnColor === 'string' && welcomeBtnColor) || '#C93D27', ink: (p && p.ink) || '' });
+      if (a !== 'hide' && a !== 'leave') tabletOverlayCssUrl().then((u) => { if (u) api.sendEvent({ type: 'ovcss', url: u }); }).catch(() => { });
+    } else if (what === 'printbeat') {
+      api.sendEvent({ type: 'printbeat', receipt: !!a, sub: b || '', accent: (typeof welcomeBtnColor === 'string' && welcomeBtnColor) || '#C93D27' });
+      tabletOverlayCssUrl().then((u) => { if (u) api.sendEvent({ type: 'ovcss', url: u }); }).catch(() => { });
+    } else if (what === 'printbeatEnd') {
+      api.sendEvent({ type: 'printbeatEnd' });
+    } else if (what === 'lookup') {
+      api.sendEvent({ type: 'lookup', on: !!a });   // "Look up!" arrows over the camera
     }
   } catch (e) { }
 }
@@ -75583,7 +75670,16 @@ function renderTabletBridgeSetup(info) {
       }
       return;
     }
-    if (a === 'trigger') { boothTrigger(true); return; }
+    if (a === 'payDown') { const ps = document.getElementById('paySheet'); if (ps && !ps.hidden) ps.dispatchEvent(new Event('pointerdown')); return; }
+    if (a === 'payTap' && Array.isArray(act.path) && act.path.length && act.path.length <= 30) {
+      // The same button on the laptop's pay screen (the tablet's copy has the same layout).
+      let m = document.getElementById('paySheet');
+      if (!m || m.hidden) return;
+      for (const i of act.path) { m = m && m.children ? m.children[Number(i)] : null; }
+      if (m && typeof m.click === 'function') m.click();
+      return;
+    }
+    if (a === 'trigger') { if (!(document.getElementById('paySheet') && !document.getElementById('paySheet').hidden)) boothTrigger(true); return; }
     if (a === 'readyStart') { if (readyStartBtn) readyStartBtn.click(); return; }
     if (a === 'pickLayout' && act.key) { if (pickOpen) finishPick(act.key); return; }
     if (a === 'pickBack') { if (pickOpen && pickBackAllowed) finishPick('__back__'); return; }

@@ -4,6 +4,24 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-07) — Blank square on the result screen opened "delete this session?"
+
+- **Report:** client (iPad, Classic result screen) saw an unlabelled square next to Print; tapping it asked "Are you sure you want to delete this session?". "Show separate Delete (x)" was off.
+- **Cause:** `#resDeleteSessBtn` has a static `rb-tilebtn` class and no `hidden`; the generic `body.in-session.in-result #resultActions button.rb-tilebtn { display:inline-flex !important }` beat its `#resDeleteSessBtn { display:none }`, so it showed (unstyled tile) on every result layout. Shipped with a8a77552 (released in Desktop 1.1.158/1.1.159, Android 1.2.72, iPad 1.1.81 and the website).
+- **Fix (`protected/src/booth.src.html`):** `body:not(.rb-has-del) #resultActions #resDeleteSessBtn { display:none !important }` (two ids win), and the click handler returns unless `body.rb-has-del`. Checked in Electron: off -> `none`, on (`rb-mode-top rb-has-del`) -> `inline-flex`. No device run.
+
+---
+
+## Unreleased (2026-12-07) — Live view size also grows the design picker and "Are you ready?" (mirror booths)
+
+- **Ask:** owner, with a client photo: on a portrait mirror the "Choose your design" screen was a small cluster in the middle; make the session screens grow in proportion to the Live view size.
+- **Change (`protected/src/booth.src.html`):** `applyStageAspect` sets `--live-ui-k` on body when Live view size is not Fit, whole-camera view is on, `stage-full`, and the picker (`pickOpen` / `btdOpen`, not capturing) or Get ready (`.app-shell.getting-ready`) is up. Before shooting the stage also takes the plan's shape (`fullViewPlan`), unless the welcome screen already fills the window. `liveUiScale(W, H, camA, planA)` = sqrt(area of the planned stage / area of the camera-shaped Fit stage), capped at 1.8 and at W/560 so the Get ready button row fits. CSS: `zoom: var(--live-ui-k)` on `.pick-overlay` and the Get ready `.ready-overlay` (its `.ready-actions` may wrap). Picker opening now calls `applyStageAspect()`. Countdown, shots and result are unchanged (own size settings). Fit = no change.
+- **Checked:** local preview with a fake 3:2 camera stream. 1080x1920 + Fill: picker zoom 1.54, Get ready 1.63, button row 120-960 px of 1080. Fit: zoom 1. 540x960: capped, row fits. No real camera, no mirror. Sizing sweep (picker + Get ready, Fit / Bigger / slider 50 / Fill) at 1080x1920, 1200x1920, 768x1366, 540x960, 2160x3840, 1920x1080, 1366x768: nothing outside the window, no scrolling, Get ready buttons on one row; k grows Fit < Bigger < 50 < Fill (portrait 1.37-1.54, landscape up to 1.155); 540-wide stays 1 (width cap). `test-booth-animations.mjs` fails on this branch with or without this change (filter keyframes; already fixed on origin/main in 1.1.157).
+- **Follow-up (same day): own size slider.** Setup > Camera > "Session screens size": tick "Match live view" (default, `sessUiAuto`, the liveUiScale above) or drag 70-200 % (`sessUiPct`, `sessUiScale(W)`: over 100 % still capped at W/560). Saved as `sessUi` ('auto' or the number). Works with any Live view size, Fit included. When the screens are enlarged, Get ready gets `body.live-ui-padb` + bottom padding so its buttons sit above `#sessionControls` (Cancel / Filters, position: fixed, bottom-left), which they overlapped at Fill and above. Checked at 1080x1920 + Fill: auto 1.63, 70/100/150/200 % -> 0.70/1.00/1.50/1.93, nothing off screen, no overlap with the corner box, setting kept after reload.
+- **Client note (draft):** "Mirror booths: the Choose your design and Are you ready? screens now grow with the live view. In Setup, Camera, Session screens size, leave Match live view ticked, or drag the slider to make them as big or small as you like."
+
+---
+
 ## 2026-12-07 — Release Desktop 1.1.159 (Laptop app only)
 
 - Ships the Windows "Turn this screen" commit (entry below). Android / iPad booth copies carry the hidden block only (shown only when the desktop app reports support), so no Android or iPad tag.

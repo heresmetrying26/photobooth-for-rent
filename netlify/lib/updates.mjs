@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.162', date: '2026-12-07' },
   { version: '1.1.161', date: '2026-12-07' },
   { version: '1.1.160', date: '2026-12-07' },
   { version: '1.1.159', date: '2026-12-07' },
@@ -452,6 +453,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.162, Android 1.2.74, iPad & iPhone 1.1.83 & Website: receipt layouts keep Receipt 80 mm', for: ['website', 'app', 'android', 'ipad'], app: '1.1.162', android: '1.2.74', ipad: '1.1.83',
+    items: [
+      '🧾 Receipt 80 mm: choosing your receipt layout no longer changes the paper to Receipt 58 mm. The paper you pick yourself, or the paper you set for that layout, now stays.',
+      '🖨️ If Receipt 58 mm has no printer of its own, it now prints on your receipt printer instead of opening the Android print screen for your photo printer.'
+    ]
+  },
   {
     date: '2026-12-07', title: 'Desktop 1.1.161: your idle video now plays on the tablet', for: ['app'], app: '1.1.161',
     items: [

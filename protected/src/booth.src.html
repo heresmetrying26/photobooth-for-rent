@@ -55999,7 +55999,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           saveLayoutPaperMap();
           if (v && typeof paperFor === 'function' && paperFor(v)) {
             printSize = v;
-            try { localStorage.setItem('pb_print_paper', v); } catch (e) { }
+            try { localStorage.setItem('pb_print_paper', v); localStorage.setItem('pb_print_paper_owner', v); } catch (e) { }
             if (typeof refreshPrintUI === 'function') refreshPrintUI();
           }
         });
@@ -56062,7 +56062,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               if (usable.length) {
                 const _last58 = (() => { try { return localStorage.getItem('pb_print_paper'); } catch (e) { return null; } })();
                 const _pName = typeof activePrinterName === 'function' ? activePrinterName() : '';
-                if (usable.includes('receipt58') && (!usable.includes('receipt80') || _last58 === 'receipt58' || (typeof is58mmPrinterName === 'function' ? is58mmPrinterName(_pName) : /58/.test(_pName))))
+                // The roll the owner picked by hand wins over the 58 mm name guess (Android client: her 80 mm printer was read as 58 mm).
+                const _ownerRoll = (() => { try { return localStorage.getItem('pb_print_paper_owner'); } catch (e) { return null; } })();
+                if (_ownerRoll && usable.includes(_ownerRoll)) printSize = _ownerRoll;
+                else if (usable.includes('receipt58') && (!usable.includes('receipt80') || _last58 === 'receipt58' || (typeof is58mmPrinterName === 'function' ? is58mmPrinterName(_pName) : /58/.test(_pName))))
                   printSize = 'receipt58';
                 else
                   printSize = usable.includes('receipt80') ? 'receipt80' : usable[0];
@@ -64416,7 +64419,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // printer and nothing thermal is connected: that can only print a narrow grey page, so put the photo paper back, on the same printer.
         // Never when the owner picked this roll by hand (Android client: she tapped Receipt 80 mm for her thermal printer, the page could
         // not see that printer as thermal, and every refresh put the paper back on the SELPHY with no way to pick 80 mm again).
-        let ownerRoll = false; try { ownerRoll = localStorage.getItem('pb_print_paper_owner') === printSize; } catch (e) { }
+        // A paper set for this layout in Setup (layoutPaperMap) is the owner's choice too.
+        const layoutPaper = (() => { try { return (typeof layoutPaperMap !== 'undefined' && layoutPaperMap && typeof layoutCardKey === 'function') ? (layoutPaperMap[layoutCardKey()] || '') : ''; } catch (e) { return ''; } })();
+        const ownerPaper = (() => { try { return localStorage.getItem('pb_print_paper_owner') || ''; } catch (e) { return ''; } })();
+        const ownerRoll = !!printSize && (ownerPaper === printSize || layoutPaper === printSize);
         if (printSize && isReceiptPaper(printSize) && !ownerRoll && photoPrinterOnly() && isPhotoPrinterName(printerFor(printSize))) {
           const photoBack = usable.filter(k => !isReceiptPaper(k));
           const backKey = photoBack.includes('4x6') ? '4x6' : (photoBack.includes('selphy') ? 'selphy' : (photoBack[0] || null));
@@ -64432,7 +64438,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // 576-dot image on a 384-dot head — even when receipt80 was saved from a previous session.
         // Not when the owner tapped Receipt 80 mm herself: the name test is a guess (an Android Wi-Fi printer at 192.168.1.58, a
         // Bluetooth name starting "MP"), and it made Receipt 80 mm impossible to pick. The tap handler warns her instead.
-        let owner80 = false; try { owner80 = localStorage.getItem('pb_print_paper_owner') === 'receipt80'; } catch (e) { }
+        const owner80 = ownerPaper === 'receipt80' || layoutPaper === 'receipt80';
         if (printSize === 'receipt80' && usable.includes('receipt58') && !owner80) {
           const _pn58 = typeof activePrinterName === 'function' ? activePrinterName() : '';
           if (typeof is58mmPrinterName === 'function' ? is58mmPrinterName(_pn58) : /58/.test(_pn58)) {
@@ -66300,7 +66306,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       let wifiSizeMap = {};
       try { wifiSizeMap = JSON.parse(localStorage.getItem(WIFI_SIZE_MAP_KEY) || '{}') || {}; } catch (e) { wifiSizeMap = {}; }
       function wifiSizeKey() { try { return printSize ? String(printerKey(printSize)) : ''; } catch (e) { return ''; } }
-      function wifiForSize(size) { try { const k = size ? String(printerKey(size)) : ''; return (k && wifiSizeMap[k]) || (size && k !== size && wifiSizeMap[size]) || wifiDefault || null; } catch (e) { return wifiDefault || null; } }
+      function wifiForSize(size) { try { const k = size ? String(printerKey(size)) : ''; return (k && wifiSizeMap[k]) || (size && k !== size && wifiSizeMap[size]) || wifiRollTwin(size) || wifiDefault || null; } catch (e) { return wifiDefault || null; } }
+      // A receipt roll with no printer of its own borrows the thermal printer set for the other roll (Receipt 80 mm <-> 58 mm), instead
+      // of falling back to the default printer: an Android client's Receipt 58 mm went to her Canon photo printer through Android print.
+      function wifiIsThermal(w) {
+        if (!w || w.dialog) return false;
+        if (w.raw && !w.ipp && !w.escpr && !w.epsonL && !w.selphy && !w.dnp && !w.canon && !w.instax) return true;
+        return !!(w.name && typeof isThermalPrinterName === 'function' && isThermalPrinterName(w.name));
+      }
+      function wifiRollTwin(size) {
+        try {
+          if (!size || typeof isReceiptPaper !== 'function' || !isReceiptPaper(size)) return null;
+          const keys = Object.keys(wifiSizeMap || {});
+          for (let i = 0; i < keys.length; i++) {
+            const kk = keys[i], base = kk.replace(/^strip:/, '');
+            if (base !== size && isReceiptPaper(base) && wifiIsThermal(wifiSizeMap[kk])) return wifiSizeMap[kk];
+          }
+        } catch (e) { }
+        return null;
+      }
       function wifiByName(n) {
         if (!n) return null;
         let found = null;

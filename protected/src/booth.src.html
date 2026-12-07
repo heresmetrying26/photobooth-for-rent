@@ -33896,6 +33896,22 @@
               <button type="button" class="chip" data-pvo="portrait">&#128241; Portrait (9:16 kiosk)</button>
             </div>
           </div>
+          <div id="winScreenRotateControls" style="display:none;margin-bottom:14px;">
+            <p class="panel-label">Turn this screen (Windows)</p>
+            <p class="panel-hint step-lead">For a monitor or laptop standing on its side, like a mirror booth. This turns the real Windows screen, the same as Windows display settings.</p>
+            <div class="chip-row" id="winRotateChips" role="group" aria-label="Turn this screen">
+              <button type="button" class="chip" data-winrot="0">&#128421; Landscape</button>
+              <button type="button" class="chip" data-winrot="90">&#128241; Portrait</button>
+              <button type="button" class="chip" data-winrot="270">&#128241; Portrait (other way up)</button>
+              <button type="button" class="chip" data-winrot="180">Landscape (upside down)</button>
+            </div>
+            <div id="winRotateKeep" style="display:none;margin-top:10px;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span class="panel-hint" style="margin:0;" id="winRotateKeepTxt">Keep this? Going back in 15 s.</span>
+              <button type="button" class="action-btn" id="winRotateKeepBtn">Keep</button>
+              <button type="button" class="action-btn" id="winRotateUndoBtn">Undo</button>
+            </div>
+            <p class="panel-hint" id="winRotateMsg" aria-live="polite" style="margin:8px 0 0;"></p>
+          </div>
           <div id="androidScreenOrientationControls" style="display:none;">
             <p class="panel-label">Screen orientation</p>
             <p class="panel-hint step-lead">Lock the tablet to landscape or portrait for this event.</p>
@@ -91683,6 +91699,60 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         window.addEventListener('pb-orientation-change', function () {
           setAndroidOrientationUI(_androidOrientationChoice);
         });
+      })();
+
+      // ---- Windows: turn the real screen (desktop app, lib/display-rotate.mjs) ----
+      (function () {
+        var api = window.pb4u;
+        var sec = document.getElementById('winScreenRotateControls');
+        if (!sec || !api || typeof api.screenRotation !== 'function' || typeof api.setScreenRotation !== 'function') return;
+        var chips = document.getElementById('winRotateChips');
+        var msg = document.getElementById('winRotateMsg');
+        var keep = document.getElementById('winRotateKeep');
+        var keepTxt = document.getElementById('winRotateKeepTxt');
+        var cur = 0, busy = false, undoTo = null, tick = null, left = 0;
+        function show(deg) {
+          cur = deg;
+          [].forEach.call(chips.querySelectorAll('[data-winrot]'), function (c) { c.classList.toggle('active', Number(c.dataset.winrot) === deg); });
+        }
+        function say(t) { if (msg) msg.textContent = t || ''; }
+        function stopKeep() { if (tick) clearInterval(tick); tick = null; undoTo = null; if (keep) keep.style.display = 'none'; }
+        function turn(deg, ask) {
+          if (busy) return;
+          busy = true; say('Turning the screen…');
+          var from = cur;
+          api.setScreenRotation(deg).then(function (r) {
+            busy = false;
+            if (!r || !r.ok) { say((r && r.error) || 'Windows could not turn this screen.'); return; }
+            show(r.degrees); say('');
+            if (ask && from !== r.degrees) {
+              undoTo = from; left = 15;
+              keep.style.display = 'flex';
+              keepTxt.textContent = 'Keep this? Going back in ' + left + ' s.';
+              tick = setInterval(function () {
+                left--;
+                if (left <= 0) { var back = undoTo; stopKeep(); turn(back, false); return; }
+                keepTxt.textContent = 'Keep this? Going back in ' + left + ' s.';
+              }, 1000);
+            }
+          }).catch(function () { busy = false; say('Windows could not turn this screen.'); });
+        }
+        api.screenRotation().then(function (r) {
+          if (!r || !r.supported) return;
+          sec.style.display = '';
+          if (r.ok) show(r.degrees);
+        }).catch(function () { });
+        chips.addEventListener('click', function (e) {
+          var b = e.target.closest('[data-winrot]');
+          if (!b) return;
+          var deg = Number(b.dataset.winrot) || 0;
+          if (deg === cur) return;
+          var back = undoTo; stopKeep();
+          if (back != null) cur = back;
+          turn(deg, true);
+        });
+        document.getElementById('winRotateKeepBtn').addEventListener('click', function () { stopKeep(); });
+        document.getElementById('winRotateUndoBtn').addEventListener('click', function () { var back = undoTo; stopKeep(); if (back != null) turn(back, false); });
       })();
 
       // ---- Step 7 · Camera orientation ----

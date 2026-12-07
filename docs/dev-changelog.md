@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-07) — Laptop app: turn the Windows screen from Setup (turn tested on this laptop; buttons not clicked in a built app)
+
+- **Ask:** owner: a button to put a Windows laptop/monitor into portrait without going to Windows display settings (mirror booths).
+- **Change:** `desktop/lib/display-rotate.mjs` (PowerShell + C# `EnumDisplaySettings` / `ChangeDisplaySettingsEx`, `CDS_UPDATEREGISTRY`; swaps `dmPelsWidth/Height` when going between 0/180 and 90/270; screen picked with `MonitorFromPoint` at the middle of the booth window, `screen.dipToScreenPoint`). IPC `pb4u:screenRotation` / `pb4u:setScreenRotation`, preload `screenRotation()` / `setScreenRotation(deg)`. UI `#winScreenRotateControls` in Setup > Session > Display & lock (only when the app reports `supported`, so Windows app only): Landscape / Portrait / Portrait (other way up) / Landscape (upside down), then "Keep / Undo" with a 15 s auto-undo like Windows.
+- **Checked:** reading the screen works on this laptop (`\\.\DISPLAY2`, 1920x1080, 0°); a no-change set returns 0. Real turn from node on this laptop: 0° -> 90° (1080x1920, result 0, read back 90°) -> back to 0° (1920x1080). Buttons themselves not clicked in a built app yet.
+- **Client note (draft):** "Laptop app on Windows: you can now turn the screen to portrait from Setup > Session > Display & lock (Turn this screen). Handy for mirror booths with the monitor standing up. If the picture looks wrong, press Undo, or wait 15 seconds and it goes back by itself."
+
 ## Unreleased (2026-12-07) — Live view size slider + small booth-screen preview in Setup (no real camera or mirror checked)
 
 - **Ask:** owner: let clients adjust the size freely, not only three choices.

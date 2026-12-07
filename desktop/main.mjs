@@ -38,6 +38,7 @@ import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStar
 import { totalmem, cpus, release as osRelease } from 'node:os';
 import * as U from './lib/updater.mjs';
 import { readLaptopHealth, describeLaptopHealth } from './lib/laptop-health.mjs';
+import { screenRotation, setScreenRotation } from './lib/display-rotate.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BUILD = join(HERE, 'build');
@@ -712,6 +713,15 @@ function wireIpc() {
   ipcMain.handle('pb4u:graphicsInfo', () => graphicsStatusSummary({ dataDir: dataDir(), activeSafe: SAFE_GFX, activeReason: GFX_REASON }));
   // Laptop check (lib/laptop-health.mjs): processor, memory, free space where the photos go, Snapdragon. Shown in Setup; never blocks.
   ipcMain.handle('pb4u:laptopHealth', () => { let root = ''; try { root = photosRoot(); } catch { root = ''; } return { ...readLaptopHealth(root || dataDir()), safeGraphics: !!SAFE_GFX }; });
+  // Turn the Windows screen the booth window is on (Setup > Session > Display & lock). Point = middle of the window, in physical pixels.
+  const winMidPoint = (e) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    const bnd = w ? w.getBounds() : { x: 0, y: 0, width: 2, height: 2 };
+    const mid = { x: Math.round(bnd.x + bnd.width / 2), y: Math.round(bnd.y + bnd.height / 2) };
+    try { return screen.dipToScreenPoint ? screen.dipToScreenPoint(mid) : mid; } catch { return mid; }
+  };
+  ipcMain.handle('pb4u:screenRotation', (e) => { const p = winMidPoint(e); return screenRotation(p.x, p.y); });
+  ipcMain.handle('pb4u:setScreenRotation', (e, deg) => { const p = winMidPoint(e); return setScreenRotation(p.x, p.y, Number(deg)); });
   ipcMain.handle('pb4u:setSafeGraphics', (e, mode, restart) => {
     const cleanMode = mode === 'on' ? 'on' : mode === 'off' ? 'off' : 'auto';
     const r = setManualSafeGraphics({ dataDir: dataDir(), mode: cleanMode });

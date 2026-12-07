@@ -460,6 +460,9 @@ async function buildAndPushTabletState() {
   syncRemoteFrameToBridge(useRemoteStream, bgActive);
 
   let resSrc = '', resFit = 'contain';
+  // Start-screen idle video (Poster mode, or the video before the live camera): the tablet plays the video itself; resSrc then only
+  // carries the see-through "Welcome" card layer when one is drawn on top. Before, the tablet got a still picture of the video.
+  let welVid = '', welVidFit = 'cover';
   let welWa = welcomeGeo ? Number((welcomeGeo.W / welcomeGeo.H).toFixed(4)) : 1.3333;
   let resBgPromise = Promise.resolve('');
   if (result && typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && typeof getWelcomeThemeTokens === 'function' && typeof resultBgDataUrl === 'string' && resultBgDataUrl) {
@@ -482,7 +485,39 @@ async function buildAndPushTabletState() {
       ? ((typeof welcomeCardOverlayGuestUrl === 'string' && welcomeCardOverlayGuestUrl) ? welcomeCardOverlayGuestUrl : ((typeof welcomeCardOverlayUrl === 'string' && welcomeCardOverlayUrl) ? welcomeCardOverlayUrl : welcomeDataUrl))
       : ((typeof welcomeGuestDataUrl === 'string' && welcomeGuestDataUrl) ? welcomeGuestDataUrl : welcomeDataUrl);
     let rawWel = welSrc;
-    if (preActive && curSlide) {
+    const fitRawV = typeof getActiveWelcomeMediaFit === 'function' ? getActiveWelcomeMediaFit() : attractPosterFit;
+    if (curSlide && curSlide.type === 'video' && curSlide.url && !liveCamShowing) {
+      // A long video can take a few seconds to reach the bridge: show the still picture meanwhile and send the screen again once it is there.
+      const vSlot = 'welvid_' + String(curSlide.id || attractPlayIndex).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60);
+      const vP = tabletBridgeUploadMedia(vSlot, curSlide.url, 'video/mp4', 0);
+      const vUrl = await Promise.race([vP, new Promise((r) => setTimeout(() => r(null), 400))]);
+      if (vUrl) {
+        welVid = vUrl;
+        welVidFit = fitRawV === 'contain' ? 'contain' : (fitRawV === 'stretch' ? 'fill' : 'cover');
+      } else if (vUrl === null) {
+        vP.then((u) => { if (u) tabletBridgeSync(); }).catch(() => { });
+      }
+    }
+    if (welVid) {
+      rawWel = '';
+      if (posterCardT && !preActive && typeof renderWelcomeForViewport === 'function') {
+        // The card alone on a see-through background, laid over the playing video.
+        const vpV = (tabletBridge.viewport && tabletBridge.viewport.vw > 0 && tabletBridge.viewport.vh > 0)
+          ? tabletBridge.viewport
+          : { vw: (welcomeGeo && welcomeGeo.W) || 1280, vh: (welcomeGeo && welcomeGeo.H) || 720 };
+        const wKeyV = 'pcardov:' + tabletPicSig(welSrc) + ':' + vpV.vw + 'x' + vpV.vh;
+        if (!tabletBridge.welCache || tabletBridge.welCache.key !== wKeyV) {
+          const renderedV = renderWelcomeForViewport(vpV.vw, vpV.vh);
+          if (renderedV && renderedV.dataUrl) {
+            tabletBridge.welCache = { key: wKeyV, url: renderedV.dataUrl, wa: renderedV.wa || Number((vpV.vw / vpV.vh).toFixed(4)) };
+          }
+        }
+        if (tabletBridge.welCache && tabletBridge.welCache.key === wKeyV && tabletBridge.welCache.url) {
+          rawWel = tabletBridge.welCache.url;
+          welWa = tabletBridge.welCache.wa;
+        }
+      }
+    } else if (preActive && curSlide) {
       rawWel = curSlide.type === 'video' ? (curSlide.thumb || '') : curSlide.url;
     } else if (posterCardT && typeof renderWelcomeForViewport === 'function') {
       const vpT = (tabletBridge.viewport && tabletBridge.viewport.vw > 0 && tabletBridge.viewport.vh > 0)
@@ -516,7 +551,7 @@ async function buildAndPushTabletState() {
     const directCamOv = !!(liveCamShowing && typeof _camOverlayDirect !== 'undefined' && _camOverlayDirect && typeof camOverlayUrl === 'string' && camOverlayUrl);
     if (directCamOv) {
       rawWel = camOverlayUrl;
-    } else if (!posterCardT && (attractMode === 'card' || liveCamShowing) && tabletBridge.viewport && tabletBridge.viewport.vw > 0 && tabletBridge.viewport.vh > 0 && typeof renderWelcomeForViewport === 'function') {
+    } else if (!welVid && !posterCardT && (attractMode === 'card' || liveCamShowing) && tabletBridge.viewport && tabletBridge.viewport.vw > 0 && tabletBridge.viewport.vh > 0 && typeof renderWelcomeForViewport === 'function') {
       const vp = tabletBridge.viewport;
       const vpAr = vp.vw / vp.vh;
       if (Math.abs(vpAr - welWa) / Math.max(0.2, welWa) > 0.04) {
@@ -535,7 +570,7 @@ async function buildAndPushTabletState() {
     }
     if (rawWel) {
       const fitRawT = typeof getActiveWelcomeMediaFit === 'function' ? getActiveWelcomeMediaFit() : attractPosterFit;
-      resSrc = await tabletBridgeUploadMedia('welcome', rawWel, liveCamShowing ? 'image/png' : 'image/jpeg', 1920);
+      resSrc = await tabletBridgeUploadMedia('welcome', rawWel, (liveCamShowing || welVid) ? 'image/png' : 'image/jpeg', 1920);
       resFit = directCamOv
         ? (typeof camOverlayObjectFitCss === 'function' ? camOverlayObjectFitCss() : 'cover')
         : (((attractMode === 'poster' && !posterCardT) || preActive) ? (fitRawT === 'contain' ? 'contain' : (fitRawT === 'stretch' ? 'fill' : 'cover')) : 'cover');
@@ -739,6 +774,8 @@ async function buildAndPushTabletState() {
     filterCss: T('live preview', () => (typeof livePreviewCss === 'function' ? livePreviewCss() : filterCss), filterCss) || '',
     resSrc,
     resFit,
+    welVid,
+    welVidFit,
     ev: eventName,
     dt: dateLabel,
     msg, sub, chip,

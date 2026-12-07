@@ -617,7 +617,8 @@ export async function handleBridgeHttp(req, res, url) {
     const mm = /^\/bridge-local\/media\/([A-Za-z0-9_.:-]{1,80})$/.exec(p);
     if (mm && req.method === 'POST') {
       const slot = mm[1];
-      const buf = await readRawBody(req, 20 * 1024 * 1024);
+      // Start-screen idle videos (welvid_*) can be much bigger than a picture.
+      const buf = await readRawBody(req, (/^welvid_/.test(slot) ? 400 : 20) * 1024 * 1024);
       const out = setBridgeMedia(slot, req.headers['content-type'], buf);
       return send(res, 200, 'application/json', JSON.stringify(out), cors);
     }
@@ -666,7 +667,25 @@ export async function handleBridgeHttp(req, res, url) {
   if (gm && req.method === 'GET') {
     const item = mediaStore.get(gm[1]);
     if (!item) return send(res, 404, 'text/plain', 'Not found');
-    return send(res, 200, item.type, item.buf, { 'cache-control': 'no-store' });
+    // Videos: Safari (iPad) only plays a video that is served in parts (Range requests); Chrome seeks and loops better with them too.
+    const total = item.buf.length;
+    const rm = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || '').trim());
+    if (rm && (rm[1] !== '' || rm[2] !== '')) {
+      let start, end;
+      if (rm[1] === '') { start = Math.max(0, total - Number(rm[2])); end = total - 1; }
+      else { start = Number(rm[1]); end = rm[2] === '' ? total - 1 : Math.min(Number(rm[2]), total - 1); }
+      if (!(start <= end) || start >= total) {
+        return send(res, 416, 'text/plain', '', { 'content-range': 'bytes */' + total, 'accept-ranges': 'bytes' });
+      }
+      return send(res, 206, item.type, item.buf.subarray(start, end + 1), {
+        ...(/^video\//i.test(item.type) ? { 'cache-control': 'private, max-age=86400' } : {}),
+        'accept-ranges': 'bytes',
+        'content-range': 'bytes ' + start + '-' + end + '/' + total,
+        'content-length': String(end - start + 1)
+      });
+    }
+    const vidCache = /^video\//i.test(item.type) ? { 'cache-control': 'private, max-age=86400' } : {};   // the address changes (?v=) when the video does
+    return send(res, 200, item.type, item.buf, { 'accept-ranges': 'bytes', 'content-length': String(total), ...vidCache });
   }
   return send(res, 404, 'text/plain', 'Not found');
 }
@@ -694,6 +713,7 @@ html,body{margin:0;height:100%;background:transparent;color:var(--ink);font-fami
 .sub{font-weight:700;letter-spacing:.24em;text-transform:uppercase;font-size:clamp(10px,.85vw,15px);color:var(--red);margin:1.4vh 0 0;max-width:100%;overflow-wrap:anywhere;}
 .frame{position:relative;height:min(94vh,calc(56vw / var(--fa,0.8)));aspect-ratio:var(--fa,0.8);border-radius:18px;overflow:hidden;background:transparent;box-shadow:0 20px 50px rgba(60,40,20,.22);}
 body:not(.ps):not(.wel) .frame{max-width:56vw;max-height:94vh;}
+.frame video.wvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:2;background:#000;pointer-events:none;}
 .frame img.vremote,.frame img.res{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}.frame img.vremote{display:none;}.frame img.res{object-fit:contain;background:var(--bg);display:none;z-index:3;}
 .guide{position:absolute;z-index:2;display:none;pointer-events:none;box-sizing:border-box;border:2px solid rgba(255,255,255,.85);border-radius:3px;box-shadow:0 0 0 9999px rgba(0,0,0,.62);}
 .guide.on{display:block;}
@@ -870,6 +890,7 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
   <div class="frame" id="frame">
     <img id="vRemote" class="vremote" alt="">
     <div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div>
+    <video id="welVid" class="wvid" muted loop playsinline webkit-playsinline autoplay preload="auto" disablepictureinpicture></video>
     <img id="res" class="res" alt="Your photo">
     <div class="gready hide" id="gReady"><p class="gready-title">Get ready!</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Start</button></div>
     <div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>
@@ -904,7 +925,7 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
     g: $('gGrid'), sideL: $('sideL'), sideR: $('sideR'), sideRRes: $('sideRRes'),
     glogo: $('glogo'), lgImg: $('lgImg'), clogo: $('clogo'), pwr: $('pwr'),
     msg: $('msg'), sub: $('sub'), ev: $('ev'), dt: $('dt'), chip: $('chip'),
-    frame: $('frame'), vRemote: $('vRemote'), guide: $('guide'), res: $('res'),
+    frame: $('frame'), vRemote: $('vRemote'), guide: $('guide'), res: $('res'), welVid: $('welVid'),
     gReady: $('gReady'), gReadySub: $('gReadySub'), gReadyBtn: $('gReadyBtn'),
     cd: $('cd'), bar: $('bar'), num: $('num'), flash: $('flash'),
     lk: $('lk'), lkPill: $('lkPill'), lkRow: $('lkRow'),
@@ -1094,7 +1115,7 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
         var target = st.resSrc.indexOf('/media/') === 0 ? (base + st.resSrc) : st.resSrc;
         if (els.res.getAttribute('data-src') !== target) { els.res.setAttribute('data-src', target); els.res.src = target; }
         els.res.style.display = 'block';
-        els.res.style.background = !st.hideCam ? 'transparent' : '';
+        els.res.style.background = (!st.hideCam || st.welVid) ? 'transparent' : '';
         var fit = st.resFit || 'contain';
         var vw = window.innerWidth || 0, vh = window.innerHeight || 0;
         var vpAr = (vw && vh) ? (vw / vh) : 0;
@@ -1105,6 +1126,27 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
       } else {
         els.res.style.display = 'none';
         els.res.removeAttribute('data-src');
+      }
+    });
+
+    // Start-screen idle video: played here, muted (the laptop plays the sound). The laptop picks which video, so it always loops here.
+    safe('idle video', function(){
+      var wv = els.welVid;
+      if (!wv) return;
+      if (st.welVid && st.isWelcome) {
+        var vt = st.welVid.indexOf('/media/') === 0 ? (base + st.welVid) : st.welVid;
+        if (wv.getAttribute('data-src') !== vt) { wv.setAttribute('data-src', vt); wv.src = vt; }
+        wv.muted = true;
+        wv.style.objectFit = st.welVidFit || 'cover';
+        wv.style.display = 'block';
+        if (wv.paused) { try { var pp = wv.play(); if (pp && pp.catch) pp.catch(function(){}); } catch (e) { } }
+      } else if (wv.getAttribute('data-src')) {
+        try { wv.pause(); } catch (e) { }
+        wv.removeAttribute('data-src');
+        try { wv.removeAttribute('src'); wv.load(); } catch (e) { }
+        wv.style.display = 'none';
+      } else {
+        wv.style.display = 'none';
       }
     });
 

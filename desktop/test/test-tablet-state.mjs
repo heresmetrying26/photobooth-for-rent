@@ -1022,5 +1022,46 @@ await section(async () => {
   console.log('PASS: runtime VM verified renderWelcomeForViewport portrait/landscape & zero-overhead fastGuest design switch');
 });
 
+// Start-screen idle video: the tablet gets the video itself (not a still), with the see-through card layer on top when one is on.
+await section(async () => {
+  const { ctx, pushed, posts } = makeCtx();
+  const VID = 'data:video/mp4;base64,' + Buffer.from('mp4-' + 'v'.repeat(300)).toString('base64');
+  ctx.welcomeOn = true;
+  ctx.attractMode = 'poster';
+  ctx.attractPlaylist = [{ id: 'vid-1', url: VID, type: 'video', thumb: JPEG('thumb') }];
+  ctx.welcomeDataUrl = JPEG('poster-placeholder');
+  ctx.welcomeGeo = { W: 1600, H: 900 };
+  ctx.tabletBridgeSync(); await wait(150);
+  let p = last(pushed);
+  assert.equal(p.isWelcome, true);
+  assert(/^\/media\/welvid_vid-1\?v=\d+/.test(p.welVid), 'the idle video is sent to the tablet, got ' + p.welVid);
+  assert.equal(p.welVidFit, 'cover');
+  assert.equal(p.resSrc, '', 'plain poster video: no still picture over the video');
+  assert(posts.includes('welvid_vid-1'), 'the video was uploaded to the bridge');
+  // Poster + branded card: the card goes on top as a see-through layer drawn for the tablet's screen
+  let renders = 0;
+  ctx.isPosterCardOverlayOn = () => true;
+  ctx.welcomeCardOverlayUrl = 'data:image/png;base64,' + Buffer.from('card-overlay').toString('base64');
+  ctx.renderWelcomeForViewport = (vw, vh, o) => { renders++; assert(!(o && o.compositeBackdrop), 'card is drawn without the video still behind it'); return { dataUrl: 'data:image/png;base64,' + Buffer.from('card-' + vw + 'x' + vh).toString('base64'), wa: vw / vh }; };
+  ctx.tabletBridge.viewport = { vw: 1280, vh: 800 };
+  ctx.tabletBridgeSync(); await wait(150);
+  p = last(pushed);
+  assert(/^\/media\/welvid_vid-1/.test(p.welVid), 'video still sent with the card on');
+  assert(/^\/media\/welcome\?v=/.test(p.resSrc), 'card layer sent as the picture on top');
+  assert.equal(renders, 1);
+  assert.equal(p.welCard, true);
+  // An image slide: no video
+  ctx.attractPlaylist = [{ id: 'img-1', url: JPEG('slide'), type: 'image' }];
+  ctx.isPosterCardOverlayOn = () => false;
+  ctx.tabletBridgeSync(); await wait(150);
+  assert.equal(last(pushed).welVid, '', 'no video for a picture slide');
+  // A guest starts: the video goes away
+  ctx.attractPlaylist = [{ id: 'vid-1', url: VID, type: 'video' }];
+  ctx.state = 'capturing'; ctx.sess = {};
+  ctx.tabletBridgeSync(); await wait(150);
+  assert.equal(last(pushed).welVid, '', 'no video once a session starts');
+  console.log('PASS: the start-screen idle video plays on the tablet (with the card on top when it is on)');
+});
+
 if (failed) { console.log(failed + ' check(s) failed'); process.exit(1); }
 console.log('All tablet state tests passed!');

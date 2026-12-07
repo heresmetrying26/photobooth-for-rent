@@ -31321,6 +31321,19 @@
           <p class="panel-hint" id="liveFullHint">On (recommended): guests see everything the camera sees, and only the
             part that fits the template photo box is highlighted while the rest is dimmed (like dslrBooth). Off: the
             live view is cut to the shape of the photo box. Saved and printed photos are the same either way.</p>
+          <div class="fb-row" id="liveSizeRow" style="margin-top:8px;"><span class="lbl">Live view size</span>
+            <select id="liveSizeSelect" class="cam-select">
+              <option value="fit">Fit (whole camera picture)</option>
+              <option value="photo">Bigger (keep the whole photo in view)</option>
+              <option value="fill">Fill the screen</option>
+            </select>
+          </div>
+          <p class="panel-hint" id="liveSizeHint">For mirror booths and tall screens, like dslrBooth. Bigger crops the
+            camera's edges so the live view grows until it touches the photo box. Fill the screen always covers the whole
+            screen. For the biggest picture on a tall mirror, mount the camera sideways and use Camera orientation &gt; Rotate 90&deg;.
+            Live view only: photos and prints do not change.</p>
+          <p class="panel-hint" id="liveSizeWarn" style="display:none; font-weight:600;">With a wide photo box, the edges of
+            the photo can go off the screen, so guests may not see everything that prints.</p>
           <div id="liveBrightBox" style="margin-top:8px;">
             <p class="panel-label" style="margin-top:6px;">Live view brightness</p>
             <p class="panel-hint" id="liveBrightNote" style="margin:0 0 6px; font-weight:600;">Live preview only: saved
@@ -50348,9 +50361,35 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         t.checked = liveFullOn;
         t.addEventListener('change', function (e) {
           liveFullOn = !!e.target.checked;
+          if (!liveFullOn) setLiveSizeMode('fit');   // Bigger / Fill need the whole camera picture (the photo box is only highlighted)
+          syncLiveSizeUi();
           try { applyStageAspect(); } catch (er) { }
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
+      })();
+      // Setup > Camera > "Live view size" on a full-screen booth (mirror kiosk): 'fit' | 'photo' (Bigger, whole photo in view) |
+      // 'fill' (Fill the screen). See fullViewPlan. Live view only: shots and prints are cropped to the photo box as always.
+      var liveSizeMode = 'fit';
+      function setLiveSizeMode(m) { liveSizeMode = (m === 'photo' || m === 'fill') ? m : 'fit'; }
+      function syncLiveSizeUi() {
+        var sel = document.getElementById('liveSizeSelect'), w = document.getElementById('liveSizeWarn');
+        if (sel && sel.value !== liveSizeMode) sel.value = liveSizeMode;
+        if (w) w.style.display = liveSizeMode === 'fill' ? '' : 'none';
+      }
+      (function () {
+        var sel = document.getElementById('liveSizeSelect');
+        if (!sel) return;
+        sel.addEventListener('change', function () {
+          setLiveSizeMode(sel.value);
+          if (liveSizeMode !== 'fit' && !liveFullOn) {
+            liveFullOn = true;
+            var t = document.getElementById('liveFullToggle'); if (t) t.checked = true;
+          }
+          syncLiveSizeUi();
+          try { applyStageAspect(); } catch (er) { }
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        });
+        syncLiveSizeUi();
       })();
       // Largest centred box of the photo's shape inside the camera picture, in %.
       function guideRect(cam, box) {
@@ -50369,7 +50408,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // whole photo area; otherwise, or when the shapes differ a lot (a wide camera on a portrait kiosk), it keeps the camera's own shape.
       // camA = camera picture w/h, vpA = window w/h (0 when the stage is not the whole window), box = photo box w/h.
       // Returns sa (the stage's w/h), cover (true = fills the window) and guide (where the photo box sits in the stage, in %, cut to the stage).
-      function fullViewPlan(camA, vpA, box) {
+      // size = Setup > Camera > "Live view size" (like dslrBooth / Breeze on a mirror booth):
+      //   'fit'   (default) the rule above.
+      //   'photo' "Bigger": crop the camera's edges as far as possible while the WHOLE photo box stays in view (a landscape camera on a
+      //           portrait mirror with a tall photo box fills the screen; a wide photo box can't grow past its own width).
+      //   'fill'  "Fill the screen": always fill the window edge to edge, even if part of the photo box goes off-screen.
+      function fullViewPlan(camA, vpA, box, size) {
         function layout(s) {                                          // the stage is s wide x 1 high
           var picW, picH;                                             // the camera picture drawn to cover the stage, same units
           if (camA >= s) { picW = camA; picH = 1; } else { picW = s; picH = s / camA; }
@@ -50380,6 +50424,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var l = Math.max(0, l0), t = Math.max(0, t0);
           var w = Math.min(100, l0 + wp) - l, h = Math.min(100, t0 + hp) - t;
           return { sa: s, cover: false, seen: Math.min(w / wp, h / hp), guide: { l: l, t: t, w: w, h: h } };
+        }
+        if (size === 'fill' && camA > 0 && vpA > 0 && box > 0) { var fc = layout(vpA); fc.cover = true; return fc; }
+        if (size === 'photo' && camA > 0 && vpA > 0 && box > 0) {
+          // The stage shape between the window's and the camera's that is closest to the photo box's: the camera is cropped down to the
+          // box's edges (never past them), and the stage reaches the window's shape when the box is at least as tall/wide as the window.
+          var lo = Math.min(vpA, camA), hi = Math.max(vpA, camA), s = Math.min(hi, Math.max(lo, box));
+          if (Math.abs(s - vpA) < 1e-6) { var pc = layout(vpA); pc.cover = true; return pc; }
+          return layout(s);
         }
         if (camA > 0 && vpA > 0 && box > 0 && Math.max(camA, vpA) / Math.min(camA, vpA) <= 1.3) {
           var c = layout(vpA);
@@ -50470,7 +50522,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               if (fvw > 0 && fvh > 0) fvA = fvw / fvh;
             }
           } catch (e) { fvA = 0; }
-          fvp = fullViewPlan(camV, fvA, box);
+          fvp = fullViewPlan(camV, fvA, box, liveSizeMode);
           sa = fvp.sa;
         }
         // Between guests (idle, welcome, layout picker) use viewport shape so the
@@ -104833,7 +104885,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
-          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
+          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
           outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
@@ -105042,6 +105094,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof s.resultReviewSec === 'number') { resultReviewSec = Math.max(0, Math.min(300, Math.floor(s.resultReviewSec) || 0)); setSelectValue('resultReviewSelect', resultReviewSec); }
           if (typeof s.reviewFraming === 'boolean') { reviewFramingOn = s.reviewFraming; var rft = document.getElementById('reviewFramingToggle'); if (rft) rft.checked = reviewFramingOn; }
           if (typeof s.liveFull === 'boolean') { liveFullOn = s.liveFull; var lft = document.getElementById('liveFullToggle'); if (lft) lft.checked = liveFullOn; }
+          setLiveSizeMode(liveFullOn && typeof s.liveSize === 'string' ? s.liveSize : 'fit'); try { syncLiveSizeUi(); } catch (e) { }
           if (typeof s.filmAlwaysOn === 'boolean') { filmAlwaysOn = s.filmAlwaysOn; } else { filmAlwaysOn = false; }
           try { if (typeof syncFilmAlwaysOnUI === 'function') syncFilmAlwaysOnUI(); } catch (e) { }
           if (typeof s.qrPop === 'boolean') { qrPopOn = s.qrPop; refreshQrPopUI(); }

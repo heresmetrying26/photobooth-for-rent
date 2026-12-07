@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.163', date: '2026-12-07' },
   { version: '1.1.162', date: '2026-12-07' },
   { version: '1.1.161', date: '2026-12-07' },
   { version: '1.1.160', date: '2026-12-07' },
@@ -454,7 +455,7 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-07', title: 'Website: pay and guest screens on the guest monitor, Show guest QR for any past session, HiTi 6x4-Split cuts the session print', for: ['website', 'app', 'android', 'ipad'],
+    date: '2026-12-07', title: 'Desktop 1.1.163, Android 1.2.75, iPad & iPhone 1.1.84 & Website: pay and guest screens on the guest monitor, Show guest QR for any past session, HiTi 6x4-Split cuts the session print', for: ['website', 'app', 'android', 'ipad'], app: '1.1.163', android: '1.2.75', ipad: '1.1.84',
     items: [
       'Guest monitor: the payment screen, ready screen, print screen and Look up now show on the guest monitor and the tablet guest screen too.',
       'Payment options can now be set to print Strips or 4R only, and guests only see the layouts that fit what they paid for.',

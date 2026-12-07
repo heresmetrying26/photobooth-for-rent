@@ -14244,6 +14244,9 @@
     }
     /* Phase C: Separate Delete (x) button + top-right Done pill in Top icons mode (dslrBooth style) */
     #resDeleteSessBtn { display: none; }
+    /* Two ids beat the generic "#resultActions button.rb-tilebtn { display:inline-flex !important }"
+       rule, which otherwise showed a blank square (that opened the delete pop-up) on every result screen. */
+    body:not(.rb-has-del) #resultActions #resDeleteSessBtn { display: none !important; }
     body.in-session.in-result.rb-mode-top.rb-has-del #resDeleteSessBtn {
       display: inline-flex !important;
       order: 3;
@@ -15124,6 +15127,21 @@
 
     .pick-overlay.on {
       display: flex;
+    }
+
+    /* Mirror booths: Live view size also makes the design picker and "Are you ready?" bigger (--live-ui-k from applyStageAspect). */
+    body.stage-full .pick-overlay,
+    body.stage-full .app-shell.getting-ready .ready-overlay {
+      zoom: var(--live-ui-k, 1);
+    }
+
+    body.stage-full .app-shell.getting-ready .ready-overlay .ready-actions {
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+
+    body.live-ui-padb.stage-full .app-shell.getting-ready .ready-overlay {
+      padding-bottom: var(--live-ui-padb, 22px);
     }
 
     .pick-head {
@@ -31435,6 +31453,18 @@ If you want to offset all timestamps of a track such that the first one is zero,
             Live view only: photos and prints do not change.</p>
           <p class="panel-hint" id="liveSizeWarn" style="display:none; font-weight:600;">With a wide photo box, the edges of
             the photo can go off the screen, so guests may not see everything that prints.</p>
+          <div class="fb-row" id="sessUiRow" style="margin-top:12px;"><span class="lbl">Session screens size</span>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" id="sessUiAuto" checked> Match live view</label>
+          </div>
+          <div class="live-size-slider" style="margin-top:6px;">
+            <span>Smaller</span>
+            <input type="range" id="sessUiRange" min="70" max="200" step="5" value="100"
+              aria-label="Size of the Choose your design and Are you ready screens">
+            <span>Bigger</span>
+            <b id="sessUiVal" style="min-width:7.5em;text-align:right;">Matches live view</b>
+          </div>
+          <p class="panel-hint" style="margin-top:4px;">The Choose your design and Are you ready? screens. Match live view makes
+            them grow with the Live view size; move the slider to pick your own size (100% = normal).</p>
           <div id="liveBrightBox" style="margin-top:8px;">
             <p class="panel-label" style="margin-top:6px;">Live view brightness</p>
             <p class="panel-hint" id="liveBrightNote" style="margin:0 0 6px; font-weight:600;">Live preview only: saved
@@ -51309,7 +51339,38 @@ async function encodeMp4(framesObj, opts) {
         }
         return layout(camA > 0 ? camA : 4 / 3);
       }
+      // How much bigger the session screens get with Live view size: the side of the stage the plan gives (shape planA) next to the
+      // camera-shaped stage of Fit, both as large as fits a W x H window. Square root of the areas, kept between 1 and 1.8
+      // and to what the window's width allows.
+      function liveUiScale(W, H, camA, planA) {
+        if (!(W > 0 && H > 0 && camA > 0 && planA > 0)) return 1;
+        var area = function (a) { return a >= W / H ? W * (W / a) : H * (H * a); };
+        var k = Math.sqrt(area(planA) / area(camA));
+        k = Math.min(k, Math.max(1, W / 560));   // the buttons row of "Are you ready?" must still fit across the screen
+        return isFinite(k) ? Math.max(1, Math.min(1.8, k)) : 1;
+      }
       // ---- end fullViewPlan ----
+      // Setup > Camera > "Session screens size": Match live view (sessUiAuto, liveUiScale) or the operator's own size, sessUiPct
+      // 70..200 %. Bigger than 100 % is still kept to what the window's width allows (the Get ready button row must fit).
+      var sessUiAuto = true, sessUiPct = 100;
+      function sessUiScale(W) {
+        var k = Math.max(0.7, Math.min(2, (+sessUiPct || 100) / 100));
+        if (k > 1) k = Math.min(k, Math.max(1, W / 560));
+        return k;
+      }
+      function syncSessUiUi() {
+        var a = document.getElementById('sessUiAuto'), r = document.getElementById('sessUiRange'), v = document.getElementById('sessUiVal');
+        if (a) a.checked = !!sessUiAuto;
+        if (r && +r.value !== sessUiPct) r.value = String(sessUiPct);
+        if (v) v.textContent = sessUiAuto ? 'Matches live view' : sessUiPct + '%';
+      }
+      (function () {
+        var a = document.getElementById('sessUiAuto'), r = document.getElementById('sessUiRange');
+        function changed() { syncSessUiUi(); try { applyStageAspect(); } catch (e) { } if (typeof scheduleSetupSave === 'function') scheduleSetupSave(); }
+        if (a) a.addEventListener('change', function () { sessUiAuto = !!a.checked; changed(); });
+        if (r) r.addEventListener('input', function () { sessUiPct = Math.max(70, Math.min(200, Math.round(+r.value || 100))); sessUiAuto = false; changed(); });
+        syncSessUiUi();
+      })();
       // ---- Countdown: big, at the top ----
       // On a full-screen booth (mirror kiosk, laptop touchscreen, tablet) the live view often leaves a black band above it (a wide
       // camera on a tall screen). The countdown goes in that band, as big as the band allows (up to 24% of the short side, times the
@@ -51407,6 +51468,33 @@ async function encodeMp4(framesObj, opts) {
             var isPreOrPoster = (typeof attractMode !== 'undefined' && attractMode === 'poster') || (typeof isPreWelcomeActive === 'function' && isPreWelcomeActive());
             sa = (!keepPanel && (isWelcomeScreen || (isWelcomeIdle && (isPort || isPreOrPoster)))) ? vpAr : cam;
           }
+        } catch (e) { }
+        // Mirror booths: the design picker and "Are you ready?" use the Live view size too (Bigger / Fill / slider), so they are not
+        // left in a small camera-shaped box in the middle of a tall screen, and their text, cards and buttons grow by the same amount
+        // (--live-ui-k, see liveUiScale). Fit keeps the old look.
+        var liveUiK = 1;
+        try {
+          var lbc = document.body.classList, lsh = document.querySelector('.app-shell');
+          var lPick = false; try { lPick = !!pickOpen || !!btdOpen; } catch (e) { }
+          var lReady = !!(lsh && lsh.classList.contains('getting-ready'));
+          if (lbc.contains('stage-full') && ((lPick && state !== 'capturing') || lReady)) {
+            var lr = sf && sf.parentElement ? sf.parentElement.getBoundingClientRect() : null;
+            var lw = (lr && lr.width > 50) ? lr.width : (window.innerWidth || 0), lh = (lr && lr.height > 50) ? lr.height : (window.innerHeight || 0);
+            if (liveFullOn && liveSizeMode !== 'fit' && lw > 0 && lh > 0) {
+              var lCam = camViewAspect(), lPlan = fullViewPlan(lCam, lw / lh, box, liveSizeMode, liveSizeAmt);
+              if (state !== 'capturing' && !lbc.contains('welcome-on')) sa = lPlan.sa;   // while shooting it already has this shape; the welcome screen fills the window
+              if (sessUiAuto) liveUiK = liveUiScale(lw, lh, lCam, lPlan.sa);
+            }
+            if (!sessUiAuto && lw > 0) liveUiK = sessUiScale(lw);   // Setup > Camera > Session screens size slider
+          }
+        } catch (e) { liveUiK = 1; }
+        document.body.style.setProperty('--live-ui-k', liveUiK.toFixed(3));
+        // Bigger than normal: keep the Get ready buttons above the Cancel / Filters box in the bottom corner (#sessionControls).
+        try {
+          var scb = document.getElementById('sessionControls'), padB = 0;
+          if (liveUiK > 1.001 && scb && getComputedStyle(scb).display !== 'none' && getComputedStyle(scb).visibility !== 'hidden') { var scr = scb.getBoundingClientRect(); if (scr.height > 0 && scr.top > window.innerHeight * 0.6) padB = Math.max(0, window.innerHeight - scr.top) + 12; }
+          document.body.style.setProperty('--live-ui-padb', padB ? (padB / liveUiK).toFixed(1) + 'px' : '');
+          document.body.classList.toggle('live-ui-padb', !!padB);
         } catch (e) { }
         var showingStrip = false;
         try { showingStrip = (state === 'result' || !!(sess && sess.reviewing)) && previewCanvas.width > 0 && previewCanvas.style.display !== 'none'; } catch (e) { }
@@ -58317,6 +58405,7 @@ async function encodeMp4(framesObj, opts) {
           delSessBtn.addEventListener('click', function (e) {
             e.stopPropagation();
             if (state !== 'result') return;
+            if (!document.body.classList.contains('rb-has-del')) return;
             clearTimeout(resultTimer);
             if (typeof runResultTimerBar === 'function') runResultTimerBar(0);
             delModal.hidden = false;
@@ -105265,6 +105354,7 @@ function renderTabletBridgeSetup(info) {
           if (typeof updateGuestFlowSteps === 'function') updateGuestFlowSteps('pick');
           pickOverlay.classList.add('on');
           document.body.classList.add('shooting', 'picking');
+          try { applyStageAspect(); } catch (e) { }   // Live view size also sizes the picker (mirror booths)
           if (typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
           try { refreshPrintFab(); } catch (e) { }
           refreshWelcome();
@@ -105352,6 +105442,7 @@ function renderTabletBridgeSetup(info) {
           if (typeof updateGuestFlowSteps === 'function') updateGuestFlowSteps('pick');
           pickOverlay.classList.add('on');
           document.body.classList.add('shooting', 'picking');
+          try { applyStageAspect(); } catch (e) { }   // Live view size also sizes the picker (mirror booths)
           if (typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
           try { refreshPrintFab(); } catch (e) { }
           refreshWelcome();
@@ -105428,6 +105519,7 @@ function renderTabletBridgeSetup(info) {
           if (typeof updateGuestFlowSteps === 'function') updateGuestFlowSteps('pick');
           pickOverlay.classList.add('on');
           document.body.classList.add('shooting', 'picking');
+          try { applyStageAspect(); } catch (e) { }   // Live view size also sizes the picker (mirror booths)
           if (typeof cashSend === 'function') { try { cashSend('template_selection'); } catch (e) { } }
           try { refreshPrintFab(); } catch (e) { }
           refreshWelcome();
@@ -116736,7 +116828,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
             btPickTabs.appendChild(b);
           });
           btShowGroup(items, t, groups.length > 1 ? groups[0] : '*');
-          btPickEl.classList.add('on'); document.body.classList.add('shooting', 'picking'); btdOpen = true;
+          btPickEl.classList.add('on'); document.body.classList.add('shooting', 'picking'); btdOpen = true; try { applyStageAspect(); } catch (e) { }
           try { refreshPrintFab(); } catch (e) { }
           refreshWelcome(); guestRender();
         });
@@ -116919,7 +117011,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
-          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
+          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
           outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
@@ -117129,6 +117221,8 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           if (typeof s.reviewFraming === 'boolean') { reviewFramingOn = s.reviewFraming; var rft = document.getElementById('reviewFramingToggle'); if (rft) rft.checked = reviewFramingOn; }
           if (typeof s.liveFull === 'boolean') { liveFullOn = s.liveFull; var lft = document.getElementById('liveFullToggle'); if (lft) lft.checked = liveFullOn; }
           setLiveSizeMode(liveFullOn && typeof s.liveSize === 'string' ? s.liveSize : 'fit', typeof s.liveSizeAmt === 'number' ? s.liveSizeAmt : undefined); try { syncLiveSizeUi(); } catch (e) { }
+          if (typeof s.sessUi === 'number' && isFinite(s.sessUi)) { sessUiAuto = false; sessUiPct = Math.max(70, Math.min(200, Math.round(s.sessUi))); } else { sessUiAuto = true; }
+          try { syncSessUiUi(); } catch (e) { }
           if (typeof s.filmAlwaysOn === 'boolean') { filmAlwaysOn = s.filmAlwaysOn; } else { filmAlwaysOn = false; }
           try { if (typeof syncFilmAlwaysOnUI === 'function') syncFilmAlwaysOnUI(); } catch (e) { }
           if (typeof s.qrPop === 'boolean') { qrPopOn = s.qrPop; refreshQrPopUI(); }

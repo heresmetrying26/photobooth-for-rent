@@ -43112,8 +43112,12 @@ If you want to offset all timestamps of a track such that the first one is zero,
         const guestUrl = currentFolderLink || '';
         const opUrl = localFolderUrl ? (localDeviceShareUrl(localFolderUrl) || guestUrl) : guestUrl;
         const hasAny = !!(guestUrl || opUrl || localFolderUrl);
-        const hide = gvPrivate();      // guests see only their own photos: no All photos button, link or QR at the booth
-        fab.hidden = !hasAny || hide;
+        const hide = gvPrivate();      // guests see only their own photos: no All photos link or QR at the booth
+        // The button stays for the owner even then (and on the laptop app before any link exists): it opens Browse & Reprint,
+        // so earlier photos can always be printed again. It used to vanish with the link, taking reprints with it.
+        let canReprint = hasAny || DESKTOP;
+        try { if (!canReprint && typeof roveFolderId === 'function') canReprint = !!roveFolderId(); } catch (e) { }
+        fab.hidden = !canReprint;
         if (hasAny && !hide) {
           const href = opUrl || guestUrl;
           link.href = href || '#';
@@ -43195,7 +43199,12 @@ If you want to offset all timestamps of a track such that the first one is zero,
         document.getElementById('backupPopAllow').addEventListener('click', (e) => { e.stopPropagation(); allowBackup(); });
         document.getElementById('backupPopChange').addEventListener('click', (e) => { e.stopPropagation(); closeBackupPop(); document.getElementById('backupChooseBtn').click(); });
         document.getElementById('backupPop').addEventListener('click', (e) => e.stopPropagation());
-        document.getElementById('galleryFab').addEventListener('click', (e) => { e.stopPropagation(); const pop = document.getElementById('galleryPop'); if (pop.hidden) openGalleryPop(); else closeGalleryPop(); });
+        document.getElementById('galleryFab').addEventListener('click', (e) => {
+          e.stopPropagation();
+          // No link to show (private gallery, or none yet): go straight to Browse & Reprint.
+          if (gvPrivate() || (!currentFolderLink && !localFolderUrl)) { if (typeof window.pbOpenReprintGallery === 'function') window.pbOpenReprintGallery(); return; }
+          const pop = document.getElementById('galleryPop'); if (pop.hidden) openGalleryPop(); else closeGalleryPop();
+        });
         document.getElementById('wifiFab').addEventListener('click', (e) => { e.stopPropagation(); closeGalleryPop(); const pop = document.getElementById('wifiPop'); if (pop.hidden) openWifiPop(); else closeWifiPop(); });
         document.getElementById('wifiPopClose').addEventListener('click', closeWifiPop);
         document.getElementById('wifiPop').addEventListener('click', (e) => e.stopPropagation());
@@ -44976,13 +44985,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var shotMotionClips = [];
       var activeShotMotion = null;
 
+      // GIF sharpness, the same on every device (laptop, Android, iPad, low-RAM iPads too): motion frames are kept at up to 1080 px
+      // and the finished GIF is up to 1200 px. Clients found the old sizes (600-720 px frames, 720-900 px GIF) blurry next to other
+      // booth apps. Frames are stored as JPEGs and drawn one at a time, so only a few full-size canvases are alive at once.
+      // (The numbers sit in each function: 1080 frames, 720 per box on multi-photo layouts, 1200 finished GIF, JPEG 0.92.)
       function gifCaptureFrameSize() {
         var sz = camVideoSize();
         var src = camFrameSource();
         var vw = (sz && sz.w) || (src && (src.videoWidth || src.naturalWidth || src.width)) || 0;
         var vh = (sz && sz.h) || (src && (src.videoHeight || src.naturalHeight || src.height)) || 0;
         if (!vw || !vh) return null;
-        var maxSide = (typeof isLowRamIos === 'function' && isLowRamIos()) ? 600 : 720;
+        var maxSide = 1080;
         var scale = Math.min(1, maxSide / Math.max(vw, vh));
         return { w: Math.max(2, Math.round(vw * scale)), h: Math.max(2, Math.round(vh * scale)) };
       }
@@ -45043,7 +45056,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (!blob || shotCanvases !== sessShotsRef || shotMotionClips[shotIdx] !== clipRef) return;
             if (clipRef.length >= maxFrames) clipRef.shift();
             clipRef.push({ blob: blob, time: performance.now() });
-          }, 'image/jpeg', 0.85);
+          }, 'image/jpeg', 0.92);
         }
 
         grabOne();
@@ -45607,7 +45620,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var camW = (typeof camVideoSize === 'function' && camVideoSize().w) || (typeof video !== 'undefined' && video && video.videoWidth) || (gifSrcShots() && gifSrcShots()[0] && gifSrcShots()[0].width) || (framesObj && framesObj.width) || 640;
         var camH = (typeof camVideoSize === 'function' && camVideoSize().h) || (typeof video !== 'undefined' && video && video.videoHeight) || (gifSrcShots() && gifSrcShots()[0] && gifSrcShots()[0].height) || (framesObj && framesObj.height) || 480;
         var lowIos = (typeof isLowRamIos === 'function' && isLowRamIos());
-        var maxSlotSide = n === 1 ? (lowIos ? 600 : 720) : (lowIos ? 380 : 480);
+        var maxSlotSide = n === 1 ? 1080 : 720;
         var slotScale = Math.min(1, maxSlotSide / Math.max(camW, camH));
         var sampleW = Math.max(2, Math.round(camW * slotScale));
         var sampleH = Math.max(2, Math.round(camH * slotScale));
@@ -45623,7 +45636,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           slotCanvases.push(sc);
         }
 
-        var outCap = lowIos ? 720 : 900;
+        var outCap = 1200;
         var box = document.createElement('canvas');
         if (lowIos) box._thumbPreview = outCap;
         withGifComposeState(key, function () { composeCanvas(key, box, dummyShots); });
@@ -45806,27 +45819,27 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       // Geometry for the Polaroid-card slideshow. Everything follows the SHAPE OF THE GUEST'S PHOTOS (landscape webcam,
       // portrait phone, DSLR 3:2 ...): the photo window uses the shot's own aspect ratio, so nothing is cropped, and the
-      // slide is as tall or as wide as it needs to be. Logical width is 900 (photo ~650 px, about the pixel count of the design
-      // slides) and 760 on low-RAM iPads, which keeps tablet encoding and the GIF file small.
+      // slide is as tall or as wide as it needs to be. Logical width is 1200 on every device, low-RAM iPads too,
+      // so the slideshow GIF is as sharp as the motion GIF.
       function slideCardGeometry(aspect) {
         aspect = Math.max(0.5, Math.min(2.2, aspect || 1));
-        var ow = (typeof isLowRamIos === 'function' && isLowRamIos()) ? 760 : 900, m = Math.round(ow * 0.095), hasCard = !!GIF_SLIDE_CARDS[gifSlideCard];
+        var ow = 1200, m = Math.round(ow * 0.095), hasCard = !!GIF_SLIDE_CARDS[gifSlideCard];
         var cw = ow - 2 * m, side = hasCard ? cw * 0.055 : 0;
         var pw = cw - 2 * side, ph = pw / aspect;
         var top = side, bottom = hasCard ? side * 3.1 : 0;
         var ch = ph + top + bottom, oh = Math.round(ch + 2 * m);
-        var k = Math.min(1, 960 / Math.max(ow, oh));
+        var k = Math.min(1, 1200 / Math.max(ow, oh));
         return { ow: ow, oh: oh, cw: cw, ch: ch, pw: pw, ph: ph, side: side, top: top, k: k,
           outW: Math.max(2, Math.round(ow * k)), outH: Math.max(2, Math.round(oh * k)) };
       }
 
       // Picture size of a slideshow GIF VIDEO (MP4): the photo's own size, never enlarged, at most 1920 px on the long side and about as many
       // pixels as 1080p (1920x1080 = 8160 H.264 macroblocks; level 4.0 allows 8192, so a 3:2 photo comes out near 1750x1165, not 1920x1280).
-      // Low-RAM iPads keep a small picture (640 px) so encoding stays light there. Returns even width/height and the scale used.
+      // Low-RAM iPads get the same 1080p picture (they used 640 px, which looked blurry). Returns even width/height and the scale used.
       function slideVideoDims(w, h) {
         w = Math.max(2, Number(w) || 2); h = Math.max(2, Number(h) || 2);
-        var low = (typeof isLowRamIos === 'function' && isLowRamIos());
-        var side = low ? 640 : 1920, area = low ? 640 * 640 : 1920 * 1080;
+        var low = false;
+        var side = 1920, area = 1920 * 1080;
         var k = Math.min(1, side / Math.max(w, h), Math.sqrt(area / (w * h)));
         var ow, oh;
         for (var g = 0; g < 60; g++) {
@@ -45854,7 +45867,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // design (template, backdrop, title, overlay, paper size) through the normal layout engine, so a customer's own template
       // sets the size.
       // opts.video = the guest gets a GIF VIDEO (MP4): the photos are built big (up to 1080p) and the Polaroid card / background are left out,
-      // so each photo fills the whole picture. A GIF keeps the card and stays small (<= 960 px, 256 colours).
+      // so each photo fills the whole picture. A GIF keeps the card and stays at most 1200 px (256 colours).
       async function gifSlideshowFrames(opts) {
         var shots = (gifSrcShots() || []).filter(function (c) { return !!c; });
         if (!shots.length) return null;
@@ -45866,10 +45879,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var out = document.createElement('canvas');
         out._stepShrink = true;
         var render, ow, oh, oc;
-        // The output size of a finished picture: GIF <= 960 px, video up to 1080p (see slideVideoDims).
+        // The output size of a finished picture: GIF <= 1200 px, video up to 1080p (see slideVideoDims).
         function fitOut(w, h) {
           if (video) return slideVideoDims(w, h);
-          var k = Math.min(1, 960 / Math.max(w, h));
+          var k = Math.min(1, 1200 / Math.max(w, h));
           return { w: Math.max(2, Math.round(w * k)), h: Math.max(2, Math.round(h * k)) };
         }
         var shotSide = video ? 1920 : 1280;   // size of the photo copies the layouts are built from
@@ -46075,7 +46088,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
         if (!framesObj || !framesObj.frames || !framesObj.frames.length) return framesObj;
         var lowIos = (typeof isLowRamIos === 'function' && isLowRamIos());
-        var outCap = lowIos ? 720 : 900;
+        var outCap = 1200;
         var box = document.createElement('canvas'), src = document.createElement('canvas');
         if (lowIos) box._thumbPreview = outCap;
         src.width = framesObj.width; src.height = framesObj.height; src._isShot = true;
@@ -46134,7 +46147,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (probeBmp.close) probeBmp.close();
           } catch (e) { }
         }
-        var maxSide = (typeof isLowRamIos === 'function' && isLowRamIos()) ? 720 : 840;
+        var maxSide = 1200;
         var rScale = Math.min(1, maxSide / Math.max(camW, camH));
         var ow = Math.max(2, Math.round(camW * rScale)), oh = Math.max(2, Math.round(camH * rScale));
         var rawCanvas = document.createElement('canvas'); rawCanvas.width = ow; rawCanvas.height = oh;
@@ -46770,9 +46783,9 @@ async function encodeMp4(framesObj, opts) {
   var timeline = gifMp4BuildTimeline(framesObj);
   if (!timeline || !timeline.steps.length) throw new Error('No frames to encode');
 
-  var lowIos = (typeof isLowRamIos === 'function' && isLowRamIos());
   // framesObj.video: a slideshow of stills built big on purpose (up to 1080p, see slideVideoDims in the booth page).
-  var maxSide = opts.maxSide || (lowIos ? 640 : (framesObj.video ? 1920 : 960));
+  // Low-RAM iPads get the same size as every other device (they used 640 px, which looked blurry); a motion GIF video follows the GIF (1200 px).
+  var maxSide = opts.maxSide || (framesObj.video ? 1920 : 1200);
   var dims = gifMp4EvenDims(framesObj.width, framesObj.height, maxSide);
   var repeatCount = gifMp4ResolveRepeats(timeline.cycleMs, opts.repeats, !!framesObj.stills);
 
@@ -47000,7 +47013,7 @@ async function encodeMp4(framesObj, opts) {
         var _dgEnc0 = performance.now(), _dgW = framesObj && framesObj.width, _dgH = framesObj && framesObj.height;
         var _dgN = (framesObj && framesObj.frames) ? framesObj.frames.length : 0;
         // A slideshow built big for a video (up to 1080p, no card) must not go into the GIF encoder as it is: if the video cannot be made,
-        // the slideshow is built again at GIF size (card, <= 960 px).
+        // the slideshow is built again at GIF size (card, <= 1200 px).
         var gifRebuildSmall = async function () {
           if (!framesObj || !framesObj.video) return;
           try {
@@ -91679,6 +91692,7 @@ function renderTabletBridgeSetup(info) {
           rpSetStatus((e && e.message) || 'Could not print that photo.', 'err');
         }
       }
+      window.pbOpenReprintGallery = openReprintGallery;   // the dock's All photos button opens it straight away when there is no link to show
       document.getElementById('galleryPopReprint').addEventListener('click', function (e) { e.stopPropagation(); openReprintGallery(); });
       var dfReprint = document.getElementById('driveFolderReprint');
       if (dfReprint) dfReprint.addEventListener('click', function (e) { e.preventDefault(); openReprintGallery(); });

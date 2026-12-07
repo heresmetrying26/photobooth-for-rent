@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-07) — All photos reprint always reachable; sharper GIFs on every device
+
+- **Report:** client (iPad booth) lost "All photos" in Tools, so no reprints of earlier guests; their GIF looked blurry next to LumaBooth.
+- **All photos:** `refreshGalleryUI()` hid `#galleryFab` when there was no folder link or `gvPrivate()`, and Browse & Reprint (`openReprintGallery`) is only reached through it. The button now shows when `hasAny || DESKTOP || roveFolderId()`; with no link to show (private, or none yet) a tap opens the reprint gallery directly (`window.pbOpenReprintGallery`). In "only their own photos" mode an unlocked booth now lets a guest browse all photos via Tools; Lock booth hides Tools.
+- **GIF size, all devices incl. low-RAM iPads (no `isLowRamIos` branch any more):** motion frames 1080 px (was 720 / 600 low-RAM), JPEG 0.92 (was 0.85), boxes on multi-photo layouts 720 px (was 480 / 380), finished GIF 1200 px (was 900 / 720; raw 840 / 720), slideshow card + GIF 1200 px (was 900 / 760, cap 960), slideshow video 1080p on low-RAM too (was 640), motion MP4 cap 1200 (was 960 / 640) in `gif-mp4-encoder.js`.
+- **Risk:** bigger files and slower GIF builds on tablets; never run on a real iPad, especially a 2-3 GB one.
+- **Checked:** build, `assemble-booth --check`, `test-booth-startup`, `test-camera-quality`, `test-gif-mp4`, `test-gif-design-frame` (size expectations updated). `test-gif-slideshow` fails the same way at HEAD (`gifSrcShots is not defined`, stale test).
+
 ## Unreleased (2026-12-07) — Tablet guest screen: payment screen, ready splash, print beat, Look up
 
 - **Ask:** the tablet bridge works as a guest screen, so it should show what the guest monitor shows. Audit of guestRender/guestCall vs buildAndPushTabletState: missing were the pay sheet (#paySheet), the readysplash and printbeat/printbeatEnd events, and lookup.

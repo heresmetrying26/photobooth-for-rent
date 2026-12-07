@@ -339,24 +339,24 @@ function makeMp4Env(overrides = {}) {
   // the keyframes are cloned into the repeated loops (the cloned loop starts on a keyframe)
   assert(env.stats.openVideoFrames === 0);
 
-  // stills without the video flag: keyframes per photo, but the old 960 px cap and bitrate rules
+  // stills without the video flag: keyframes per photo, but the GIF-size cap (1200 px since 2026-12-07) and bitrate rules
   env = makeMp4Env(); makeMp4Env.__Canvas = env.MockCanvas;
   await env.ctx.encodeMp4(mk({ stills: true }), { repeats: '1' });
-  assert.equal(env.stats.lastCfg.width, 960); assert.equal(env.stats.lastCfg.height, 540, 'no video flag: the 960 px cap stays');
+  assert.equal(env.stats.lastCfg.width, 1200); assert.equal(env.stats.lastCfg.height, 674, 'no video flag: the 1200 px cap stays');
   assert.equal(env.stats.keyRequests, 3, 'stills still get a keyframe per photo');
-  assert.equal(env.stats.lastCfg.bitrate, 1500000, 'a small 960x540 slideshow of stills needs only the 1.5 Mbit/s floor, got ' + env.stats.lastCfg.bitrate);
+  assert.equal(env.stats.lastCfg.bitrate, 1500000, 'a small 1200x674 slideshow of stills needs only the 1.5 Mbit/s floor, got ' + env.stats.lastCfg.bitrate);
 
-  // a motion clip (no stills flag) is unchanged: ONE keyframe, real-time mode, 960 px cap
+  // a motion clip (no stills flag) is unchanged: ONE keyframe, real-time mode, 1200 px cap
   env = makeMp4Env(); makeMp4Env.__Canvas = env.MockCanvas;
   await env.ctx.encodeMp4(mk({}), { repeats: '1' });
   assert.equal(env.stats.keyRequests, 1, 'a motion clip must not get a keyframe at every change');
-  assert.equal(env.stats.lastCfg.width, 960); assert.equal(env.stats.lastCfg.latencyMode, 'realtime', 'motion clips stay real-time');
-  assert.equal(env.stats.lastCfg.bitrate, Math.round(960 * 540 * 4.5));
+  assert.equal(env.stats.lastCfg.width, 1200); assert.equal(env.stats.lastCfg.latencyMode, 'realtime', 'motion clips stay real-time');
+  assert.equal(env.stats.lastCfg.bitrate, Math.round(1200 * 674 * 4.5));
 
-  // low-RAM iPads: the 640 px cap wins even for a video slideshow
+  // low-RAM iPads: no smaller cap any more (640 px looked blurry), a video slideshow stays 1080p
   env = makeMp4Env({ lowRamIos: true }); makeMp4Env.__Canvas = env.MockCanvas;
   await env.ctx.encodeMp4(mk({ video: true, stills: true }), { repeats: '1' });
-  assert.equal(env.stats.lastCfg.width, 640); assert.equal(env.stats.lastCfg.height, 360, 'low-RAM iPads: 640 px');
+  assert.equal(env.stats.lastCfg.width, 1920); assert.equal(env.stats.lastCfg.height, 1080, 'low-RAM iPads: same 1080p as other devices');
 
   // portrait 1080x1920: even dims, level 4.0, no resize
   env = makeMp4Env(); makeMp4Env.__Canvas = env.MockCanvas;
@@ -394,7 +394,7 @@ function makeMp4Env(overrides = {}) {
   env = makeMp4Env(); makeMp4Env.__Canvas = env.MockCanvas;
   blob = await env.ctx.encodeMp4(mk({}, 4), { repeats: 'auto' });
   assert.equal(inspectMp4(Buffer.from(await blob.arrayBuffer())).sampleCount, 24, 'Auto clip of 4 changes without the stills flag: still 3 loops x 8 steps');
-  console.log('PASS: slideshow video = 1080p, a keyframe per photo, quality mode, 3.5 Mbit/s; motion clips and 960 px GIF-as-video unchanged');
+  console.log('PASS: slideshow video = 1080p, a keyframe per photo, quality mode, 3.5 Mbit/s; motion clips unchanged, GIF-as-video at 1200 px');
 }
 
 // 6. Test Tier 1 fallback when encoder emits non-cloneable GOP -> multi-pass still renders unique frames ONCE

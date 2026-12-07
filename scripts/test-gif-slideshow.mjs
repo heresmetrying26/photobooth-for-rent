@@ -235,11 +235,11 @@ const { ctx, stats } = makeMockCanvasEnv();
   ];
   for (const [label, ar] of ratios) {
     const g = ctx.slideCardGeometry(ar);
-    assert(g.outW <= 960 && g.outH <= 960, label + ' must fit within 960px max side, got ' + g.outW + 'x' + g.outH);
+    assert(g.outW <= 1200 && g.outH <= 1200, label + ' must fit within 1200px max side, got ' + g.outW + 'x' + g.outH);
     const drawnPhotoW = g.pw * g.k;
     assert(drawnPhotoW >= 470, label + ' photo width should be crisp (>=470px), got ' + Math.round(drawnPhotoW));
   }
-  console.log('PASS: slideCardGeometry scales crisply (photo >=470px, max side <=960px) across all aspect ratios');
+  console.log('PASS: slideCardGeometry scales crisply (photo >=470px, max side <=1200px) across all aspect ratios');
 }
 
 // 3. Verify gifSlideshowFrames slide caching + localPalettes across all 3 frame modes
@@ -262,7 +262,7 @@ const { ctx, stats } = makeMockCanvasEnv();
   stats.composeCalls = 0;
   const designObj = await ctx.gifSlideshowFrames();
   assert.equal(designObj.localPalettes, true, 'design mode must set localPalettes=true');
-  assert(designObj.width <= 960 && designObj.height <= 960, 'design mode capped at 960px');
+  assert(designObj.width <= 1200 && designObj.height <= 1200, 'design mode capped at 1200px');
   for (let i = 0; i < designObj.frames.length; i++) {
     await designObj.frames[i].make();
   }

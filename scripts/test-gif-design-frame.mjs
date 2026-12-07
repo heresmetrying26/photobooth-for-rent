@@ -554,7 +554,7 @@ const frameEnv = (over) => {
     assert.equal(c.label, 'CZ Click Event', 'the event name typed in Setup is kept');
     assert.equal(c.shape, 1.5, 'a custom frame guest: the slide takes the shape of the final shot');
   }
-  assert.equal(r.framesObj.width, 320); assert.equal(r.framesObj.height, 960, 'the slideshow takes the size of the design (600x1800 scaled to 960 high)');
+  assert.equal(r.framesObj.width, 400); assert.equal(r.framesObj.height, 1200, 'the slideshow takes the size of the design (600x1800 scaled to 1200 high)');
 
   // the design's own frame colour fills the slide (read while the design is applied), not the booth's
   assert(r.fills.includes('#ffffff'), 'slide fill follows the design\'s frame colour');
@@ -647,18 +647,18 @@ const frameEnv = (over) => {
   assert.equal(one.frames.length, 1, 'a single photo is one still frame');
   assert.equal(one.frames[0].dither, true);
 
-  // the Polaroid card is sharper (900 px wide, 760 on low-RAM iPads) and still within the 960 px cap
+  // the Polaroid card is 1200 px wide on every device (low-RAM iPads too) and within the 1200 px cap
   const g = e3.ctx.slideCardGeometry(1.5);
-  assert.equal(g.ow, 900); assert(g.outW <= 960 && g.outH <= 960);
+  assert.equal(g.ow, 1200); assert(g.outW <= 1200 && g.outH <= 1200);
   const eLow = slideEnv(3); eLow.sandbox.isLowRamIos = () => true;
-  assert.equal(eLow.ctx.slideCardGeometry(1.5).ow, 760, 'low-RAM iPads keep the smaller card');
-  assert(fo.width <= 960 && fo.height <= 960, 'a GIF stays small (<= 960 px)');
+  assert.equal(eLow.ctx.slideCardGeometry(1.5).ow, 1200, 'low-RAM iPads get the same sharp card');
+  assert(fo.width <= 1200 && fo.height <= 1200, 'a GIF stays within 1200 px');
   // the other slide frame that draws still photos (the event layout, photos dropping in) dithers too
   const eLay = slideEnv(4, { gifSlideFrame: 'layout' });
   eLay.sandbox.shotCanvases = eLay.ctx._gifSrc.shots; eLay.sandbox.layoutDef = () => ({ shots: 4, kind: 'strip' }); eLay.sandbox.shotsNeeded = () => 4;
   const lay = await eLay.ctx.gifSlideshowFrames();
   assert(lay.frames.length >= 2 && lay.frames.every((f) => f.dither === true), 'layout slideshow frames are dithered');
-  console.log('PASS: slideshow = half a second per photo, straight cuts (one picture per photo, no blend), dithered stills, 900 px card');
+  console.log('PASS: slideshow = half a second per photo, straight cuts (one picture per photo, no blend), dithered stills, 1200 px card');
 }
 
 // 7a3. LAG: a photo's shrunken copy is made when ITS picture is drawn and handed back right after (not all photos at once)
@@ -749,7 +749,7 @@ const frameEnv = (over) => {
   d = sc.slideVideoDims(1279, 719); assert(d.w <= 1280 && d.h <= 720, 'an odd size rounds to even without growing more than a pixel');
   for (const [w, h] of [[3000, 3000], [5472, 3648], [6000, 4000], [1920, 1920], [2000, 800], [800, 2000], [4032, 3024], [3024, 4032], [1777, 1333]]) checkDims(sc.slideVideoDims(w, h), w + 'x' + h);
   const eLowD = makeEnv({}); eLowD.sandbox.isLowRamIos = () => true;
-  d = eLowD.ctx.slideVideoDims(4000, 3000); assert(Math.max(d.w, d.h) <= 640, 'low-RAM iPads: a 640 px video picture'); assert(d.w % 2 === 0 && d.h % 2 === 0);
+  d = eLowD.ctx.slideVideoDims(4000, 3000); assert(d.w * d.h > 1920 * 1080 * 0.9 && d.w * d.h <= 1920 * 1080 * 1.001, 'low-RAM iPads: the same 1080p video picture, got ' + d.w + 'x' + d.h); assert(d.w % 2 === 0 && d.h % 2 === 0);
 
   // the Polaroid-card slideshow as a video: the photo fills the picture, no card, no background
   const ev = videoEnv(4000, 3000);
@@ -786,12 +786,12 @@ const frameEnv = (over) => {
   assert(Math.abs(fvExt.width / fvExt.height - 2.2) < 0.02, 'an extreme panorama is cropped to the card\'s 2.2 limit, not stretched into a sliver');
   const evLow = videoEnv(4000, 3000); evLow.sandbox.isLowRamIos = () => true;
   const fvLow = await evLow.ctx.gifSlideshowFrames({ video: true });
-  assert(Math.max(fvLow.width, fvLow.height) <= 640, 'low-RAM iPads: the video slideshow stays at 640 px');
+  assert(fvLow.width * fvLow.height > 1920 * 1080 * 0.9, 'low-RAM iPads: the video slideshow is 1080p like other devices, got ' + fvLow.width + 'x' + fvLow.height);
 
   // the same photos as a GIF are still small and carry the card
   const evGif = videoEnv(4000, 3000);
   const fg = await evGif.ctx.gifSlideshowFrames();
-  assert(fg.width <= 960 && fg.height <= 960 && fg.video === false, 'no options = a GIF: small, with the card');
+  assert(fg.width <= 1200 && fg.height <= 1200 && fg.video === false, 'no options = a GIF: small, with the card');
 
   // event design / Ready design as a video: the design is built bigger, still one photo per frame
   const evD = videoEnv(4000, 3000, { gifSlideFrame: 'ready', gifSlideThemeId: 'music-color-receipt' });
@@ -800,7 +800,7 @@ const frameEnv = (over) => {
   checkDims({ w: fvD.width, h: fvD.height }, 'Ready design as video');
   assert(fvD.width * fvD.height > 1000000 && fvD.width * fvD.height <= 1920 * 1080 * 1.001, 'a 1800x2400 design is kept near 1080p, got ' + fvD.width + 'x' + fvD.height);
   const fgD = await videoEnv(4000, 3000, { gifSlideFrame: 'ready', gifSlideThemeId: 'music-color-receipt' }).ctx.gifSlideshowFrames();
-  assert(fgD.width <= 960 && fgD.height <= 960, 'the same design as a GIF is still capped at 960 px');
+  assert(fgD.width <= 1200 && fgD.height <= 1200, 'the same design as a GIF is still capped at 1200 px');
 
   // wiring in the built page
   assert.equal((html.match(/gifSlideshowFrames\(\{ video: src\.format === 'mp4' \}\)/g) || []).length, 2, 'gifJobBody asks for the video build in both places it builds a slideshow');

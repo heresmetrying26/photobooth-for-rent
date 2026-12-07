@@ -605,9 +605,9 @@ async function encodeMp4(framesObj, opts) {
   var timeline = gifMp4BuildTimeline(framesObj);
   if (!timeline || !timeline.steps.length) throw new Error('No frames to encode');
 
-  var lowIos = (typeof isLowRamIos === 'function' && isLowRamIos());
   // framesObj.video: a slideshow of stills built big on purpose (up to 1080p, see slideVideoDims in the booth page).
-  var maxSide = opts.maxSide || (lowIos ? 640 : (framesObj.video ? 1920 : 960));
+  // Low-RAM iPads get the same size as every other device (they used 640 px, which looked blurry); a motion GIF video follows the GIF (1200 px).
+  var maxSide = opts.maxSide || (framesObj.video ? 1920 : 1200);
   var dims = gifMp4EvenDims(framesObj.width, framesObj.height, maxSide);
   var repeatCount = gifMp4ResolveRepeats(timeline.cycleMs, opts.repeats, !!framesObj.stills);
 

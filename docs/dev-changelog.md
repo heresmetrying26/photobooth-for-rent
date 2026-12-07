@@ -15,6 +15,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-07) — Blank square on the result screen opened "delete this session?"
+
+- **Report:** client (iPad, Classic result screen) saw an unlabelled square next to Print; tapping it asked "Are you sure you want to delete this session?". "Show separate Delete (x)" was off.
+- **Cause:** `#resDeleteSessBtn` has a static `rb-tilebtn` class and no `hidden`; the generic `body.in-session.in-result #resultActions button.rb-tilebtn { display:inline-flex !important }` beat its `#resDeleteSessBtn { display:none }`, so it showed (unstyled tile) on every result layout. Came in with a8a77552: Desktop 1.1.157+, Android 1.2.71+, iPad 1.1.80+, and the website.
+- **Fix (`protected/src/booth.src.html`):** `body:not(.rb-has-del) #resultActions #resDeleteSessBtn { display:none !important }` (two ids win), and the click handler returns unless `body.rb-has-del`. Checked in Electron: off -> `none`, on (`rb-mode-top rb-has-del`) -> `inline-flex`. No device run.
+
+---
+
 ## Unreleased (2026-12-07) — Receipt 80 mm no longer flips back to the SELPHY (Android client)
 
 - **Report:** Android client with a SELPHY and a thermal printer: she set up Receipt 80 mm and the thermal test print worked, but after a session the paper was back on the SELPHY (printed through Android system print), and picking 80 mm again did not stay. Worked before the update.
@@ -23,6 +31,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Checked:** `scripts/test-photo-printer-only-paper.mjs` 17 pass (2 new: owner-picked roll stays, BT switch on without bridge). No real tablet or printer. Her app version and how her thermal printer connects are still unknown.
 - **Follow-up (her video):** tapping Receipt 80 mm snapped straight back to Receipt 58 mm. The "upgrade receipt80 to receipt58" block in `refreshPrintUI` runs when `is58mmPrinterName(activePrinterName())` is true; on Android `activePrinterName()` is the Wi-Fi printer's name or IP (any "58", e.g. 192.168.1.58, matches) or the Bluetooth name (`^mp`, `_paperWidth <= 384`). Now skipped when `pb_print_paper_owner === 'receipt80'`; the paper tap shows a toast instead when the name looks 58 mm. Test added (18 pass). Which name matched on her tablet is unknown.
 - **Client note (draft):** "If you choose Receipt 80 mm yourself, the booth now keeps it. It no longer switches you back to Receipt 58 mm or to your photo printer."
+
+## Unreleased (2026-12-07, later) — Receipt 80 mm: layout pick and printer fallback (same Android client)
+
+- **Report:** after updating, picking her receipt layout turned the paper into Receipt 58 mm, and 58 mm printed through Android print on her Canon ("printer isn't available"). Test print on 80 mm worked. She reports app 1.2.46 (old: that APK runs its bundled booth page; the 58 mm guess code is the same from 1.2.46 to 1.2.73 except 841cf789, so the trigger is likely her printer/name, not new code; unconfirmed).
+- **Change (`protected/src/booth.src.html`):** `setLayout` B&W receipt branch uses `pb_print_paper_owner` when it is a usable roll before the 58 mm guess; the layout paper select (`layoutPaperSelect`) also sets `pb_print_paper_owner`; `refreshPrintUI` treats `layoutPaperMap[layoutCardKey()]` as the owner's choice for both the photo-printer guard and the 58 mm upgrade. `wifiForSize` now tries `wifiRollTwin(size)` before `wifiDefault`: a roll with no Wi-Fi/USB printer of its own uses the thermal printer (`wifiIsThermal`: raw and not a photo protocol, or a thermal name) set for the other roll.
+- **Checked:** `test-photo-printer-only-paper.mjs` 20 pass (setLayout owner roll, roll-twin routing). No real tablet/printer.
 
 ## Unreleased (2026-12-07) — Live view size also grows the design picker and "Are you ready?" (mirror booths)
 

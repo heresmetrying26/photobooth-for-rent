@@ -167,8 +167,8 @@ const layoutSrc = (() => {
 function setLayoutPaper(dev, o) {
   const args = {
     layoutCardKey: () => 'k', layoutPaperMap: o.mapped ? { k: o.mapped } : {}, paperFor, printSettings: dev.ctx.printSettings,
-    localStorage: { getItem: () => null, setItem: () => { } }, isReceiptPaper: isRoll, effectiveLayoutTier: () => o.tier, key: 'myframe',
-    printSize: o.printSize, activePrinterName: () => '', is58mmPrinterName: () => false, photoPrinterOnly: dev.photoPrinterOnly,
+    localStorage: { getItem: k => (k === 'pb_print_paper_owner' ? (o.owner || null) : null), setItem: () => { } }, isReceiptPaper: isRoll, effectiveLayoutTier: () => o.tier, key: 'myframe',
+    printSize: o.printSize, activePrinterName: () => o.printerName || '', is58mmPrinterName: n => !!o.is58 && !!n, photoPrinterOnly: dev.photoPrinterOnly,
   };
   const names = Object.keys(args);
   return new Function(...names, layoutSrc + '; return printSize;')(...names.map(n => args[n]));
@@ -195,6 +195,31 @@ test('setLayout: a thermal booth still moves a B&W layout onto its roll, and a c
 test('setLayout: a paper the operator mapped to this layout is still honoured', () => {
   const dev = device({ printers: [L8050] });
   assert.equal(setLayoutPaper(dev, { tier: 'receipt', printSize: 'receipt80', mapped: '2x6' }), '2x6');
+});
+
+test('setLayout: a B&W receipt layout keeps the owner pick of Receipt 80 mm even when the printer name looks 58 mm', () => {
+  const dev = device({ printers: ['XP-80C'], map: { receipt80: 'XP-80C' } });
+  const g = { tier: 'receipt', printSize: '4x6', printerName: 'POS58', is58: true };
+  assert.equal(setLayoutPaper(dev, Object.assign({ owner: 'receipt80' }, g)), 'receipt80');
+  assert.equal(setLayoutPaper(dev, g), 'receipt58', 'no owner pick: the name guess still applies');
+});
+
+// ---- wifiForSize(): a roll with no printer of its own borrows the other roll's thermal printer (not the Canon default) ----
+const twinSrc = between('function wifiForSize(size)', 'function wifiByName(n)');
+function wifiFor(map, def, size) {
+  const f = new Function('wifiSizeMap', 'wifiDefault', 'printerKey', 'isReceiptPaper', 'isThermalPrinterName',
+    twinSrc + '; return wifiForSize;')(map, def, k => k, isRoll, n => /pos|xp-?\d|80|58/i.test(n));
+  return f(size);
+}
+test('Android client: Receipt 58 mm with no printer set prints on the 80 mm thermal, not through Android print on the Canon', () => {
+  const canon = { name: 'Canon CP1500', ip: '192.168.1.24', ipp: true, selphy: true };
+  const thermal = { name: 'Printer', ip: '192.168.1.30', raw: true };
+  assert.equal(wifiFor({ receipt80: thermal }, canon, 'receipt58'), thermal);
+  assert.equal(wifiFor({ receipt80: thermal }, canon, 'receipt80'), thermal);
+  assert.equal(wifiFor({ receipt80: thermal }, canon, '4x6'), canon, 'photo paper still uses the default');
+  assert.equal(wifiFor({ receipt80: canon }, canon, 'receipt58'), canon, 'no thermal anywhere: unchanged');
+  const own58 = { name: 'POS-58', ip: '192.168.1.31', raw: true };
+  assert.equal(wifiFor({ receipt80: thermal, receipt58: own58 }, canon, 'receipt58'), own58, 'its own printer wins');
 });
 
 console.log(passed + ' passed' + (process.exitCode ? ', with failures' : ''));

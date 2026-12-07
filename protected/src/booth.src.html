@@ -61736,6 +61736,21 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (v) return v;
         return (name && sizeKey && isHitiPrinter(name)) ? 'driver' : '';
       }
+      // The driver paper for a whole 4x6 sheet the printer cuts in two (a 4x6 design of two strips, or two 2x6 strips paired on a 4x6).
+      // Such a job is looked up as 'strip:4x6', a slot only the 2x6 strips printer card saves to. The main printer card saves under the
+      // paper in use ('4x6', 'strip:2x6'), so a HiTi set to "6x4-Split" there was ignored for the session print (whole 4R, no cut) while
+      // a reprint from All photos (looked up as '4x6') did cut. With nothing saved for 'strip:4x6', use the paper in use's setting,
+      // then the plain 4x6 one. A narrow 2x6-only paper name never fits a 4x6 sheet, so it is skipped.
+      function driverPaperForCutSheet(name, sizeKey) {
+        if (driverPaperSaved(name, '4x6', true)) return driverPaperFor(name, '4x6', true);
+        const fits = v => !!v && !/^\s*(?:2\s*[x×]\s*6|6\s*[x×]\s*2)(?:\s*(?:in|inch|")?)?\s*$/i.test(v);
+        for (const [k, fs] of [[sizeKey, undefined], [sizeKey, true], ['4x6', false]]) {
+          if (!k) continue;
+          const v = driverPaperSaved(name, k, fs);
+          if (fits(v)) return v === 'auto' ? '' : v;
+        }
+        return driverPaperFor(name, '4x6', true);
+      }
       // The value a "Driver paper size / slot" list shows for this printer + paper.
       function driverPaperShown(name, sizeKey, forceStrip) {
         return driverPaperSaved(name, sizeKey, forceStrip) === 'auto' && isHitiPrinter(name) ? 'auto' : driverPaperFor(name, sizeKey, forceStrip);
@@ -64187,7 +64202,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const autoTwoUp4x6 = Array.isArray(pages) && pages.some(c => c && c._pbAutoTwoUp4x6);
           const sizeKey = (opt && opt.sizeKey) || printSize;
           const twoUpFlag = autoTwoUp4x6 ? true : (opt && typeof opt.twoUp === 'boolean' ? opt.twoUp : (typeof stripTwoUp === 'function' && stripTwoUp(sizeKey) && (typeof sizedPhoto !== 'function' || !sizedPhoto())));
-          const explicitPaper = (opt && opt.paperName) || driverPaperFor(name, autoTwoUp4x6 ? '4x6' : sizeKey, twoUpFlag) || undefined;
+          const explicitPaper = (opt && opt.paperName) || (autoTwoUp4x6 ? driverPaperForCutSheet(name, sizeKey) : driverPaperFor(name, sizeKey, twoUpFlag)) || undefined;
           const mediaType = (opt && opt.mediaType) || helperMediaTypeFor(name) || undefined;
           const sendW = autoTwoUp4x6 ? 101.6 : paper.w;
           const sendH = autoTwoUp4x6 ? 152.4 : paper.h;

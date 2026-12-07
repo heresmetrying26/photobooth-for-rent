@@ -108,8 +108,8 @@ function makeScope(over = {}) {
   return S;
 }
 const GLOBALS = new Set(['Math', 'JSON', 'Object', 'Array', 'String', 'Number', 'Boolean', 'Date', 'Map', 'Set', 'Promise', 'RegExp', 'Error', 'console', 'undefined', 'NaN', 'Infinity', 'isFinite', 'parseInt', 'parseFloat', 'setTimeout', 'Symbol']);
-const NAMES = ['isStripLayout', 'isDoubleStripDesign', 'framePairsGeom', 'spotsKey', 'frameById', 'activeFrame', 'printerKey', 'isCutQueueName', 'wholePrinterFor', 'printerFor', 'isDyeSubPrinter', 'printerCutsStripSheet', 'stripTwoUp', 'buildPrintCanvas',
-  'driverPaperKey', 'driverPaperSaved', 'isHitiPrinter', 'driverPaperFor', 'driverPaperShown', 'driverPaperAutoValue', 'paperCheckKey', 'hitiPaperAdvice'];
+const NAMES = ['isStripLayout', 'isDoubleStripDesign', 'frameIsDoubleStrip', 'framePairsGeom', 'spotsKey', 'frameById', 'activeFrame', 'printerKey', 'isCutQueueName', 'wholePrinterFor', 'printerFor', 'isDyeSubPrinter', 'printerCutsStripSheet', 'stripTwoUp', 'buildPrintCanvas',
+  'driverPaperKey', 'driverPaperSaved', 'isHitiPrinter', 'driverPaperFor', 'driverPaperShown', 'driverPaperAutoValue', 'driverPaperForCutSheet', 'paperCheckKey', 'hitiPaperAdvice'];
 const SRC = NAMES.map(fnSource).join('\n') + '\nconst DYE_SUB_PRINTER_RE = ' + valueOf('DYE_SUB_PRINTER_RE') + ';\nvar DYE_SUB_CUT_LOSS_MM = ' + valueOf('DYE_SUB_CUT_LOSS_MM') + ';';
 function booth(over) {
   const S = makeScope(over);
@@ -299,6 +299,31 @@ test('the laptop helper picks the HiTi Split paper for what the booth sends (bot
   // DNP / Mitsubishi set-ups that already worked keep working.
   PAPER_CACHE.set('DNP DS-RX1 t', { at: Date.now(), def: 'PR (4x6)', sizes: [{ key: 'PR (4x6)', name: 'PR (4x6)', w: 105, h: 156.1, borderless: true }, { key: 'PR (4x6) x 2', name: 'PR (4x6) x 2', w: 105, h: 156.1, borderless: true }] });
   assert.equal((await pickPaper('DNP DS-RX1 t', 101.6, 152.4, true)).key, 'PR (4x6)');
+});
+
+test('client 2026-12-07: "6x4-Split" picked on the main printer card also cuts the session print (not only the All photos reprint)', () => {
+  const map = {};
+  const B = booth({ driverPaperMap: map });
+  // Nothing saved: follow the HiTi window, both ways.
+  assert.equal(B.driverPaperForCutSheet('HiTi P525L', '4x6'), 'driver');
+  // Saved on the main card (key "4x6"): the reprint used it, the session cut-sheet job looked only at "strip:4x6".
+  map['HiTi P525L|4x6'] = '6x4-Split (6x2 2 prints)';
+  assert.equal(B.driverPaperFor('HiTi P525L', '4x6'), '6x4-Split (6x2 2 prints)', 'reprint');
+  assert.equal(B.driverPaperForCutSheet('HiTi P525L', '4x6'), '6x4-Split (6x2 2 prints)', 'session print');
+  // Two 2x6 strips paired on a 4x6: the 2x6 card's setting counts, but a narrow "6x2" page never goes on a 4x6 sheet.
+  delete map['HiTi P525L|4x6'];
+  map['HiTi P525L|strip:2x6'] = '6x4-Split (6x2 2 prints)';
+  assert.equal(B.driverPaperForCutSheet('HiTi P525L', '2x6'), '6x4-Split (6x2 2 prints)');
+  map['HiTi P525L|strip:2x6'] = '6x2';
+  assert.equal(B.driverPaperForCutSheet('HiTi P525L', '2x6'), 'driver');
+  // The 2x6 strips printer card's own slot still wins; Auto match there means the app picks.
+  map['HiTi P525L|4x6'] = '6x4 / 152x100mm';
+  map['HiTi P525L|strip:4x6'] = 'auto';
+  assert.equal(B.driverPaperForCutSheet('HiTi P525L', '4x6'), '');
+  map['HiTi P525L|strip:4x6'] = '6x4-Split (6x2 2 prints)';
+  assert.equal(B.driverPaperForCutSheet('HiTi P525L', '4x6'), '6x4-Split (6x2 2 prints)');
+  // Other printers: unchanged (nothing saved = nothing sent).
+  assert.equal(B.driverPaperForCutSheet('DNP DS-RX1', '4x6'), '');
 });
 
 for (const [name, fn] of tests) {

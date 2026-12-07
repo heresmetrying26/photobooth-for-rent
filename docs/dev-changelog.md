@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-07) — HiTi P525L: session print not cut, All photos reprint cut
+
+- **Report:** HiTi P525L client (4x6 design of two strips): printing right after the session came out as a whole 4R, uncut; reprinting the same photo from All photos was cut by the printer. They were saving every session and reprinting.
+- **Cause:** the session builds a whole 4x6 cut sheet (`_pbAutoTwoUp4x6`, doubleStripSheet / dye-sub 2x6 pair), and printViaHelper looked up the driver paper with `driverPaperFor(name, '4x6', true)` = key `name|strip:4x6`. Only the 2x6 strips printer card saves to that key, and driverPaperSaved has no plain fallback for forceStrip true, so it fell to 'driver' (the HiTi window's Paper Size, set to 6x4). The main printer card saves under `name|4x6`; the reprint (4x6 image, twoUp false) read that key and got "6x4-Split (6x2 2 prints)".
+- **Fix:** `driverPaperForCutSheet(name, sizeKey)`: the `strip:4x6` slot if saved, else the setting of the paper in use (`sizeKey`, then its strip key), then plain `4x6`; a bare 2x6/6x2 page name is skipped (never fits a 4x6 sheet); 'auto' = app picks. Only the cut-sheet branch of printViaHelper changed.
+- **Tests:** `scripts/test-hiti-double-strip.mjs` new case; it also now loads `frameIsDoubleStrip` (4 checks had gone stale since isDoubleStripDesign was split). No real HiTi print.
+
 ## Unreleased (2026-12-07) — Tablet guest screen: payment screen, ready splash, print beat, Look up
 
 - **Ask:** the tablet bridge works as a guest screen, so it should show what the guest monitor shows. Audit of guestRender/guestCall vs buildAndPushTabletState: missing were the pay sheet (#paySheet), the readysplash and printbeat/printbeatEnd events, and lookup.

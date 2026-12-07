@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.161', date: '2026-12-07' },
   { version: '1.1.160', date: '2026-12-07' },
   { version: '1.1.159', date: '2026-12-07' },
   { version: '1.1.158', date: '2026-12-07' },
@@ -451,6 +452,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.161: your idle video now plays on the tablet', for: ['app'], app: '1.1.161',
+    items: [
+      '📺 Tablet as guest screen: the idle video on the start screen now plays on the tablet too, instead of a still picture. Your Welcome card still shows on top of it.',
+      '⏳ A big video can take a few seconds to reach the tablet the first time. The tablet shows a still picture until then. The tablet plays the video without sound. The sound still comes from the laptop.'
+    ]
+  },
   {
     date: '2026-12-07', title: 'Desktop 1.1.160, Android 1.2.73, iPad & iPhone 1.1.82 & Website: blank delete button removed, Receipt 80 mm stays picked, bigger session screens on mirrors', for: ['website', 'app', 'android', 'ipad'], app: '1.1.160', android: '1.2.73', ipad: '1.1.82',
     items: [

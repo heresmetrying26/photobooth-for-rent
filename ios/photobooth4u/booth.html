@@ -7902,6 +7902,46 @@
       padding: 8px;
     }
 
+    .rp-qr {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      height: 100%;
+      background: #fff;
+      border-radius: 8px;
+      text-align: center;
+      padding: 10px;
+      box-sizing: border-box;
+    }
+
+    .rp-qr[hidden] {
+      display: none;
+    }
+
+    .rp-preview-box .rp-qr img {
+      width: min(300px, 86%);
+      height: auto;
+      aspect-ratio: 1;
+      box-shadow: none;
+      border-radius: 0;
+      image-rendering: pixelated;
+    }
+
+    .rp-qr p {
+      margin: 0;
+      font: 800 15px 'Manrope', sans-serif;
+      color: var(--ink);
+    }
+
+    .rp-qr small {
+      font: 600 11.5px/1.4 'Manrope', sans-serif;
+      color: var(--ink-dim);
+      word-break: break-all;
+    }
+
     .rp-preview-box img {
       max-width: 100%;
       max-height: 100%;
@@ -38030,7 +38070,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           class="desk-btn" id="rpClose">Close</button></div>
       <div class="rp-body">
         <div class="rp-preview-col">
-          <div class="rp-preview-box"><img id="rpImg" alt="Selected photo"></div>
+          <div class="rp-preview-box"><img id="rpImg" alt="Selected photo"><div class="rp-qr" id="rpQr" hidden><img id="rpQrImg" alt="This session's QR code"><p id="rpQrCap">Scan to save your photos</p><small id="rpQrLink"></small></div></div>
           <div class="rp-nav">
             <button type="button" class="desk-btn" id="rpPrev">&lsaquo; Prev</button>
             <span class="rp-pos" id="rpPos"></span>
@@ -38070,6 +38110,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           <div class="rp-actions">
             <button type="button" class="desk-btn reprint-go" id="rpPrintBtn">&#128424; Reprint now</button>
             <button type="button" class="desk-btn reprint-sys" id="rpSettingsBtn" hidden>Print settings</button>
+            <button type="button" class="desk-btn reprint-sys" id="rpQrBtn">&#128241; Show guest QR</button>
           </div>
         </div>
       </div>
@@ -91613,7 +91654,7 @@ function renderTabletBridgeSetup(info) {
         if (sc) sc.scrollTop = 0;
         rgUpdateTabs();
         RG.view = rgFiltered();
-        rgEl('rgMeta').textContent = RG.view.length ? (RG.view.length + ' photo' + (RG.view.length === 1 ? '' : 's') + ' · tap any photo to reprint') : 'No photos yet';
+        rgEl('rgMeta').textContent = RG.view.length ? (RG.view.length + ' photo' + (RG.view.length === 1 ? '' : 's') + ' · tap any photo to reprint or show its QR') : 'No photos yet';
         if (!RG.view.length) {
           var p = document.createElement('p'); p.className = 'rg-empty';
           p.textContent = 'No printable photos in this gallery yet. Take a photo session and tap Refresh.';
@@ -91854,6 +91895,7 @@ function renderTabletBridgeSetup(info) {
           im.src = item.src;
         }
         rpUpdateUI();
+        if (RG.qrOn) rpShowQr();
       }
       async function openReprintModal(idx) {
         rpModal.hidden = false;
@@ -91866,6 +91908,7 @@ function renderTabletBridgeSetup(info) {
       function closeReprintModal() {
         if (RG.busy) return;
         rpModal.hidden = true;
+        rpSetQrMode(false);
         if (RG.previewUrl) { try { URL.revokeObjectURL(RG.previewUrl); } catch (e) { } RG.previewUrl = ''; }
       }
       async function rpExecutePrint() {
@@ -91897,6 +91940,73 @@ function renderTabletBridgeSetup(info) {
           rpSetStatus((e && e.message) || 'Could not print that photo.', 'err');
         }
       }
+      // A past session's own QR: the same link its result screen showed, so a guest who missed it (or a later guest
+      // asking for an earlier session) can still scan it after the booth has moved on.
+      function rgStoredGvCode(n) {
+        var o = gvStore('pb_gvc:' + currentFolderKey()) || {}, c = String(o[String(n)] || '');
+        return GV_CODE_RE.test(c) ? c : '';
+      }
+      function rgIsCurrentEvent(item) {
+        if (item.kind !== 'desktop') return true;
+        var f = (RG.folders || []).find(function (x) { return x.slug === item.slug; });
+        return !!(f && f.current);
+      }
+      // Laptop app online: the list comes from the laptop, so find the photo's online copy by its name.
+      async function rgDriveIdFor(name) {
+        var fid = roveFolderId(); if (!fid) return '';
+        var k = ''; try { k = localStorage.getItem('pb_gvk:' + fid) || ''; } catch (e) { }
+        try {
+          var r = await fetch(PUBLIC_ORIGIN + '/api/gallery?f=' + encodeURIComponent(fid) + (k ? '&k=' + encodeURIComponent(k) : '') + '&v=' + Date.now(), { cache: 'no-store' });
+          var j = await r.json().catch(function () { return {}; });
+          var hit = (j.files || []).find(function (f) { return f && f.name === name; });
+          return hit ? String(hit.id || '') : '';
+        } catch (e) { return ''; }
+      }
+      async function rgGuestQrUrl(item) {
+        var n = gvFileNum(item.name);
+        if (gvActive() && n && rgIsCurrentEvent(item)) {
+          var code = rgStoredGvCode(n);
+          if (code) {
+            if (LOCALSHARE) { var b = lanBaseNow(); return b ? b + '/o/' + code : null; }
+            return PUBLIC_ORIGIN + '/p/' + code;
+          }
+        }
+        if (gvPrivate()) return null;   // "Only their own": never fall back to the closed event gallery
+        if (item.kind === 'desktop') {
+          if (!DESKTOP_ONLINE) return localShareUrl('pb4u-local:' + item.slug, item.name);
+          var id = await rgDriveIdFor(item.name);
+          return id ? fileShareUrl(id) : null;
+        }
+        if (LOCALSHARE) { var s = rgLocalSlug(); return s ? localShareUrl('pb4u-local:' + s, item.name) : null; }
+        return item.id ? fileShareUrl(item.id) : null;
+      }
+      function rpSetQrMode(on) {
+        RG.qrOn = !!on;
+        rgEl('rpQr').hidden = !RG.qrOn;
+        rgEl('rpImg').style.display = RG.qrOn ? 'none' : '';
+        rgEl('rpQrBtn').innerHTML = RG.qrOn ? '&#128444;&#65039; Show photo' : '&#128241; Show guest QR';
+      }
+      async function rpShowQr() {
+        var item = RG.view[RG.cur]; if (!item) return;
+        var idx = RG.cur, img = rgEl('rpQrImg'), cap = rgEl('rpQrCap'), link = rgEl('rpQrLink');
+        rpSetQrMode(true);
+        img.removeAttribute('src'); img.style.display = 'none';
+        cap.textContent = 'Getting this session’s QR…'; link.textContent = '';
+        var url = null;
+        try { url = await rgGuestQrUrl(item); } catch (e) { url = null; }
+        if (RG.cur !== idx || !RG.qrOn) return;
+        if (!url) {
+          cap.textContent = (item.kind === 'desktop' && !DESKTOP_ONLINE) || (LOCALSHARE && item.kind !== 'desktop')
+            ? NO_LAN_TEXT
+            : (gvPrivate() ? 'This session’s private link isn’t saved on this device.' : 'No link for this photo yet. It may still be uploading: tap Refresh in a moment.');
+          return;
+        }
+        img.src = qrImageUrl(url); img.style.display = '';
+        var sn = gvFileNum(item.name);
+        cap.textContent = sn ? ('Session ' + sn + ' · scan to save your photos') : 'Scan to save your photo';
+        link.textContent = url;
+      }
+      rgEl('rpQrBtn').addEventListener('click', function () { if (RG.qrOn) rpSetQrMode(false); else rpShowQr(); });
       window.pbOpenReprintGallery = openReprintGallery;   // the dock's All photos button opens it straight away when there is no link to show
       document.getElementById('galleryPopReprint').addEventListener('click', function (e) { e.stopPropagation(); openReprintGallery(); });
       var dfReprint = document.getElementById('driveFolderReprint');

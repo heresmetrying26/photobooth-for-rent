@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased (2026-12-07) — Live view size slider + small booth-screen preview in Setup (no real camera or mirror checked)
+
+- **Ask:** owner: let clients adjust the size freely, not only three choices.
+- **Change (`protected/src/booth.src.html`):** 4th option "Custom (use the slider)" (`liveSizeMode = 'custom'`) and `#liveSizeRange` (0..100, Fit..Fill), saved as `liveSizeAmt`. `fullViewPlan(camA, vpA, box, 'custom', amt)`: stage shape `exp(ln camA + (ln vpA - ln camA) * amt/100)` (log scale), 100 = cover. Slider ends switch to the Fit / Fill presets; picking Bigger moves the slider to its spot for the current shapes (`liveSizePresetAmt`). `#liveSizeCanvas` (`drawLiveSizePreview`, every 140 ms only while on screen in Setup step 4) draws the booth screen while shooting: the screen shape (preview-shape chips win over the window), the stage, the live picture (setup video / main video / USB camera canvas, mirror + rotation applied) or a placeholder guest, the 0.38 shade outside the photo box and its outline, plus "Screen used: N%" and "Guests see the whole photo" / "about N% of the photo".
+- **Tests:** `scripts/test-countdown-top.mjs` (slider ends, monotonic screen-used/seen, bad saved value -> Fit, wiring of the range/canvas/save). Local preview at 540x960: slider moves, select switches to Custom, readout 42% -> 78% / 72% seen; Bigger puts the slider at 33%, 56% used, whole photo. No camera in the preview, so the drawn live picture was only the placeholder.
+- **Client note (draft, replaces the one below when released):** "Mirror booths: make the live view bigger. In Setup > Camera, drag the Live view size slider from Fit toward Fill and watch the small screen next to it. It shows how much of the screen the live view uses and whether guests still see the whole photo. For the biggest picture, mount the camera sideways and press Rotate 90°."
+
 ## Unreleased (2026-12-07) — Live view size for mirror booths: Fit / Bigger / Fill the screen (no real camera or mirror checked)
 
 - **Ask:** mirror-booth client (portrait screen, landscape DSLR) asked "pwede bang lakihan ung display": the live view sat as a wide strip in the middle of the tall mirror. Owner: do it the dslrBooth way. Breeze offers "normal 3:2" vs "full-screen live view" for portrait screens; FMX offers Fill (crop to the screen) vs Fit (letterbox). dslrBooth's own label was not found.

@@ -59255,8 +59255,8 @@ async function encodeMp4(framesObj, opts) {
           else if (key === 'framesheet' && !liveSheetItems().length) applyPattern(sheet.pattern);
         }
         currentLayout = key;
+        if (opts && opts.thumbOnly) return;   // drawing a thumbnail: never move the Layout tab (it jumped to Ready design layouts)
         try { if (typeof layTabFollow === 'function') layTabFollow(key); } catch (e) { }   // the Layout step shows the tab this layout lives in
-        if (opts && opts.thumbOnly) return;
         var skipPreview = !!(opts && opts.skipPreview);
         if (!skipPreview) {
           const activeKey = layoutCardKey();
@@ -105575,6 +105575,23 @@ function renderTabletBridgeSetup(info) {
         slot._thumbs[lay + (gray ? ':bw' : '')] = url;
         if (!overrideLay && !gray) slot._thumbUrl = url;
       }
+      // Thumbnails apply other designs for a moment. Putting the old design back with forGuest swapped a custom frame or
+      // collage for the design's Ready fallback layout, so the renter's pick "reverted to Ready design layouts".
+      function pbKeepLayoutState() {
+        return { setup: setupLayout, cur: currentLayout, af: activeFrameId, saf: setupActiveFrameId,
+          sp: typeof activeSheetPresetId !== 'undefined' ? activeSheetPresetId : null,
+          ssp: typeof setupActiveSheetPresetId !== 'undefined' ? setupActiveSheetPresetId : null,
+          sheet: JSON.stringify(sheet), choose: chooseIds.slice(), gls: guestLayoutSet.slice() };
+      }
+      function pbPutLayoutState(k) {
+        if (!k) return;
+        try {
+          setupLayout = k.setup; activeFrameId = k.af; setupActiveFrameId = k.saf;
+          if (typeof activeSheetPresetId !== 'undefined') { activeSheetPresetId = k.sp; setupActiveSheetPresetId = k.ssp; }
+          sheet = JSON.parse(k.sheet); chooseIds = k.choose; guestLayoutSet = k.gls;
+          if (LAYOUT_DEFS[k.cur]) setLayout(k.cur, { thumbOnly: true });
+        } catch (e) { }
+      }
       async function designThumbUrl(slot, idx, overrideLay, opts) {
         var wantGray = !!(opts && opts.gray);
         var cached = getCachedDesignThumb(slot, overrideLay, wantGray);
@@ -105583,11 +105600,12 @@ function renderTabletBridgeSetup(info) {
         var noRestore = !!(opts && opts.noRestore);
         var prevSlot = noRestore ? null : captureCurrentDesignSlot(guestDesigns[activeDesignIdx]);
         var prevIdx = activeDesignIdx;
+        var keepLay = noRestore ? null : pbKeepLayoutState();
         await applyDesignSlot(slot, idx, true, { thumbOnly: true });
         var useGray = !!(wantGray && !(LAYOUT_DEFS[lay] && LAYOUT_DEFS[lay].kind === 'receipt' && !LAYOUT_DEFS[lay].color));
         var url = renderThumbBitmap(lay, { gray: useGray });
         setCachedDesignThumb(slot, overrideLay, wantGray, url);
-        if (!noRestore && prevSlot) await applyDesignSlot(prevSlot, prevIdx, true, { thumbOnly: true });
+        if (!noRestore && prevSlot) { await applyDesignSlot(prevSlot, prevIdx, true, { thumbOnly: true }); pbPutLayoutState(keepLay); }
         return url;
       }
       function guestTopDesignOptions(tierFilter) {
@@ -105804,11 +105822,12 @@ function renderTabletBridgeSetup(info) {
             return !(pickThumbs.sig === sig && pickThumbs.urls[t.lay]);
           });
           if (!tasks.length) return;
-          var savedWarm = null, savedWarmIdx = 0;
+          var savedWarm = null, savedWarmIdx = 0, savedWarmLay = null;
           try {
             if (tasks.some(function (t) { return !!t.slot; })) {
               savedWarm = captureCurrentDesignSlot(guestDesigns[activeDesignIdx]);
               savedWarmIdx = activeDesignIdx;
+              savedWarmLay = pbKeepLayoutState();
             }
             for (var ti = 0; ti < tasks.length; ti++) {
               if (warmGen !== _pickWarmGen || state !== 'idle' || pickOpen || flowBusy) break;
@@ -105821,6 +105840,7 @@ function renderTabletBridgeSetup(info) {
           finally {
             if (savedWarm) {
               try { applyDesignSlotSync(savedWarm, savedWarmIdx, true, { thumbOnly: true }); } catch (e) { }
+              pbPutLayoutState(savedWarmLay);
             }
           }
         }, 1100);

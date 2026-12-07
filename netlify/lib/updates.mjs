@@ -454,6 +454,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-07', title: 'Website: pay and guest screens on the guest monitor, Show guest QR for any past session, HiTi 6x4-Split cuts the session print', for: ['website', 'app', 'android', 'ipad'],
+    items: [
+      'Guest monitor: the payment screen, ready screen, print screen and Look up now show on the guest monitor and the tablet guest screen too.',
+      'Payment options can now be set to print Strips or 4R only, and guests only see the layouts that fit what they paid for.',
+      'Show guest QR on a reprint brings back that past session own QR.',
+      'HiTi: when 6x4-Split is picked on the main printer card, the session print is cut in two just like a reprint from All photos.'
+    ]
+  },
+  {
     date: '2026-12-07', title: 'Desktop 1.1.162, Android 1.2.74, iPad & iPhone 1.1.83 & Website: receipt layouts keep Receipt 80 mm', for: ['website', 'app', 'android', 'ipad'], app: '1.1.162', android: '1.2.74', ipad: '1.1.83',
     items: [
       '🧾 Receipt 80 mm: choosing your receipt layout no longer changes the paper to Receipt 58 mm. The paper you pick yourself, or the paper you set for that layout, now stays.',

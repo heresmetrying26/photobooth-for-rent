@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-07 — Release Desktop 1.1.160, Android 1.2.73, iPad 1.1.82
+
+- Ships d9088aab (Session screens size + blank delete-button fix) and df592951 (Receipt 80 mm stays picked), entries below. Cherry-picked onto origin/main 5d54b841 in `C:/pb160`; generated booth files rebuilt, not merged by hand.
+- No real camera, mirror, tablet or printer run. Print Helper not changed.
+
+---
+
 ## Unreleased (2026-12-07) — Receipt 80 mm no longer flips back to the SELPHY (Android client)
 
 - **Report:** Android client with a SELPHY and a thermal printer: she set up Receipt 80 mm and the thermal test print worked, but after a session the paper was back on the SELPHY (printed through Android system print), and picking 80 mm again did not stay. Worked before the update.

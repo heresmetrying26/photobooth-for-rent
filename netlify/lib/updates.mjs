@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.160', date: '2026-12-07' },
   { version: '1.1.159', date: '2026-12-07' },
   { version: '1.1.158', date: '2026-12-07' },
   { version: '1.1.157', date: '2026-12-07' },
@@ -450,6 +451,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.160, Android 1.2.73, iPad & iPhone 1.1.82 & Website: blank delete button removed, Receipt 80 mm stays picked, bigger session screens on mirrors', for: ['website', 'app', 'android', 'ipad'], app: '1.1.160', android: '1.2.73', ipad: '1.1.82',
+    items: [
+      '🗑️ Fixed: a blank square next to Print on the photo-ready screen asked guests "delete this session?". It is gone. The separate Delete button only shows if you turn it on in Setup, Design, Result and QR, Buttons, Done.',
+      '🧾 Receipt 80 mm: a paper size you pick yourself in Setup now stays picked. It no longer jumps back to the SELPHY or to Receipt 58 mm after a session. If your printer looks like a 58 mm model, you get a warning instead.',
+      '🪞 Mirror booths: the Choose your design and Are you ready? screens now grow with the live view. In Setup, Camera, Session screens size, keep Match live view on or drag the slider to set your own size.'
+    ]
+  },
   {
     date: '2026-12-07', title: 'Desktop 1.1.159: turn the screen to portrait from Setup', for: ['app'], app: '1.1.159',
     items: [

@@ -132,8 +132,25 @@ const bandAbove = (vw, vh, sa) => Math.max(0, (vh - Math.min(vw, vh * sa) / sa) 
   // Fill the screen: always the window shape.
   const fl = fullViewPlan(1.5, W, 1.5, 'fill');
   if (fl.cover && near(fl.sa, W)) ok('Fill the screen: window shape even with a wide box (seen ' + Math.round(fl.seen * 100) + '%)'); else fail('Fill: ' + JSON.stringify(fl));
+  // Custom slider: 0 = the camera shape, 100 = the window shape, in between the stage grows steadily (never shrinks), and the
+  // photo area seen only drops as the slider goes up.
+  {
+    const c0 = fullViewPlan(1.5, W, 2 / 3, 'custom', 0), c100 = fullViewPlan(1.5, W, 2 / 3, 'custom', 100);
+    if (!c0.cover && near(c0.sa, 1.5) && c100.cover && near(c100.sa, W)) ok('slider ends: 0 = Fit (camera shape), 100 = Fill (screen shape)');
+    else fail('slider ends wrong: ' + JSON.stringify([c0, c100]));
+    let prevUsed = -1, prevSeen = 2, mono = true;
+    for (let a = 0; a <= 100; a += 5) {
+      const q = fullViewPlan(1.5, W, 1.5, 'custom', a);
+      const used = Math.min(q.sa, W) / Math.max(q.sa, W);
+      if (used < prevUsed - 1e-9 || q.seen > prevSeen + 1e-9) mono = false;
+      prevUsed = used; prevSeen = q.seen;
+    }
+    if (mono) ok('slider: screen used only grows and photo seen only shrinks as it moves to Fill'); else fail('slider not monotonic');
+    const bad = fullViewPlan(1.5, W, 2 / 3, 'custom', 'x');
+    if (near(bad.sa, 1.5)) ok('slider: a bad saved value falls back to Fit'); else fail('bad amt: ' + JSON.stringify(bad));
+  }
   // Not the whole window (vpA 0): every size behaves as before.
-  for (const m of ['photo', 'fill']) { const z = fullViewPlan(1.5, 0, 2 / 3, m); if (z.cover || !near(z.sa, 1.5)) fail(m + ' with vpA 0 should keep the camera shape: ' + JSON.stringify(z)); }
+  for (const m of ['photo', 'fill', 'custom']) { const z = fullViewPlan(1.5, 0, 2 / 3, m, 70); if (z.cover || !near(z.sa, 1.5)) fail(m + ' with vpA 0 should keep the camera shape: ' + JSON.stringify(z)); }
   // Sweep: Bigger never hides any of the photo box and the stage stays between the window's and camera's shapes; Fill is always the window.
   const cams = [4 / 3, 3 / 2, 16 / 9, 3 / 4, 2 / 3, 9 / 16, 1];
   const wins = [1920 / 1080, 1280 / 800, 1080 / 1920, 768 / 1024, 390 / 844, 1.3];
@@ -182,9 +199,9 @@ for (const f of ['protected/src/booth.src.html', 'protected/booth.html']) {
   if (!t.includes('layoutCountdownTop(sa)')) fail(f + ': applyStageAspect does not call layoutCountdownTop');
   else if (!t.includes('body.stage-full.stage-shoot.cd-top:not(.layout-editing) .cd-wrap')) fail(f + ': countdown CSS for .cd-top is missing');
   else if (!t.includes("classList.toggle('cd-top'")) fail(f + ': .cd-top is never switched');
-  else if (!t.includes('fullViewPlan(camV, fvA, box, liveSizeMode)')) fail(f + ': applyStageAspect does not use fullViewPlan');
+  else if (!t.includes('fullViewPlan(camV, fvA, box, liveSizeMode, liveSizeAmt)')) fail(f + ': applyStageAspect does not use fullViewPlan');
   else if (!t.includes('fvp ? fvp.guide : null')) fail(f + ': the photo area highlight does not follow fullViewPlan');
-  else if (!t.includes('id="liveSizeSelect"') || !t.includes('liveSize: liveSizeMode') || !t.includes("typeof s.liveSize === 'string'")) fail(f + ': Live view size select is not wired (UI / save / load)');
+  else if (!t.includes('id="liveSizeSelect"') || !t.includes('liveSizeAmt: liveSizeAmt') || !t.includes('id="liveSizeRange"') || !t.includes('id="liveSizeCanvas"') || !t.includes("typeof s.liveSize === 'string'")) fail(f + ': Live view size select is not wired (UI / save / load)');
   else if (/--cd-reserve/.test(t)) fail(f + ': still has --cd-reserve');
   else ok(f + ' carries the top countdown and the full-window live view');
 }

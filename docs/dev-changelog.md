@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-07 — Release Desktop 1.1.157, Android 1.2.71, iPad 1.1.80
+
+- Ships the commits below that were still unreleased: Screen Designer drag/resize (5061ba48), Canon JobPreview off (86462f08), livelier reveal (52ffbb48), HiTi follows the driver's paper (f761d95b), Colour digital copy (8fe8be86), portrait preview / saved designs (6c9c33b1). Cherry-picked onto origin/main; generated booth files rebuilt, `test-hiti-double-strip.mjs` NAMES merged (keeps `cutAllowanceNote`).
+- **Fix at release:** the Polaroid reveal animated `filter` (`pbPolaroidImgDev`: brightness/saturate/contrast + drop-shadow on `.pb-ar-photo`), which `test-booth-animations.mjs` forbids (stalls 2-3 GB iPads / Mali GPUs). Removed the keyframes and the static drop-shadow; the opacity-only `pbDevelopVeil` still gives the develop look.
+- No real camera, printer (HiTi, Canon G570) or tablet run for any of this. Print Helper not changed.
+
 ## Unreleased (2026-12-07) — "Colour digital copy" tick for B&W receipts (uncommitted, no real print or phone download checked)
 
 - **Ask:** owner: even when the receipt prints B&W, let the digital copy stay coloured, with a tick to turn it on.

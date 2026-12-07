@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.157', date: '2026-12-07' },
   { version: '1.1.156', date: '2026-12-07' },
   { version: '1.1.155', date: '2026-12-06' },
   { version: '1.1.154', date: '2026-12-05' },
@@ -447,6 +448,18 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-07', title: 'Desktop 1.1.157, Android 1.2.71, iPad & iPhone 1.1.80 & Website: easier Screen Designer, HiTi follows its own paper setting, colour copies of B&W receipts, livelier photo reveal', for: ['website', 'app', 'android', 'ipad'], app: '1.1.157', android: '1.2.71', ipad: '1.1.80',
+    items: [
+      '🎨 Screen Designer is simpler: Welcome screen, Result & QR, and Display & orientation are grouped under Screens. You can now drag and resize the Welcome logo, the Welcome icon tiles, and the Result logo, photo and buttons right on the preview, like in DSLRBooth. Reset auto puts them back.',
+      '📱 Preview your screens in landscape or portrait with one tap, and save your favourite screen designs on this device to apply them again in one tap.',
+      '✨ The finished-photo reveal is livelier: brighter confetti, a smoother develop effect, and four styles to choose from (Thermal printer feed, Studio glossy slide, Polaroid develop, Flash pop and confetti). Test reveal in Setup now plays it on your real finished layout.',
+      '✂️ HiTi printers now print like DSLRBooth: the app uses the Paper Size set in your HiTi’s Printing preferences. Choose 6x4 for whole 4R prints, or 6x4-Split (6x2 2 prints) to cut each sheet into two 2x6 strips. Prefer the app to choose for you? Set Driver paper size to Auto match in the printer’s settings.',
+      '🧾 Black and white receipts can now give guests a colour photo: tick Colour digital copy under Receipt template style. The receipt still prints in black and white, and the photo from the QR code keeps its colours.',
+      '🖨️ Laptop app: a Canon printer with Preview before printing ticked no longer stops every print waiting for a click on the laptop.',
+      '🔁 Smaller touches: a quick reprint of the last session from the Welcome screen corner, a print copies shortcut on the Result screen, and a separate Delete and Done on the finished photo.'
+    ]
+  },
   {
     date: '2026-12-07', title: 'Desktop 1.1.156, Android 1.2.70, iPad & iPhone 1.1.79, Print Helper 1.1.37 & Website: My events, HiTi two-strip cutting, Canon prints keep up, smoother laptops', for: ['website', 'app', 'android', 'ipad', 'helper'], app: '1.1.156', android: '1.2.70', ipad: '1.1.79', helper: '1.1.37',
     items: [

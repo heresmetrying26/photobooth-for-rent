@@ -28008,7 +28008,6 @@ html.fs-open .toast { z-index: 2147483000; }
       height: 100%;
       display: block;
       object-fit: contain;
-      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.34));
     }
 
     .pb-ar-photo.is-cover {
@@ -28073,12 +28072,6 @@ html.fs-open .toast { z-index: 2147483000; }
       38%  { opacity: 0.68; }
       72%  { opacity: 0.26; }
       100% { opacity: 0; }
-    }
-
-    @keyframes pbPolaroidImgDev {
-      0%   { filter: drop-shadow(0 6px 14px rgba(0,0,0,0.34)) brightness(1.65) saturate(0.05) contrast(0.55); }
-      45%  { filter: drop-shadow(0 6px 14px rgba(0,0,0,0.34)) brightness(1.18) saturate(0.50) contrast(0.86); }
-      100% { filter: drop-shadow(0 6px 14px rgba(0,0,0,0.34)) brightness(1) saturate(1) contrast(1); }
     }
 
     @keyframes pbFlashVeil {
@@ -28146,10 +28139,6 @@ html.fs-open .toast { z-index: 2147483000; }
     #afterPvFrame.pb-anim-polaroid #afterPreviewImg,
     .pb-ar-stage.pb-anim-polaroid .pb-ar-photo-wrap {
       animation: pbPolaroidDev 1.90s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    .pb-ar-stage.pb-anim-polaroid .pb-ar-photo {
-      animation: pbPolaroidImgDev 1.90s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     #qrPopOv.pb-anim-polaroid #qrPopPhoto {

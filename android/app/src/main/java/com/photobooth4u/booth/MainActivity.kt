@@ -578,13 +578,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun isGateTrialMode(): Boolean {
+    private fun isGateTrialActive(): Boolean {
         val c = gateCode?.text?.toString()?.trim() ?: ""
-        return gateForceTrialName || c.equals("TRIAL", ignoreCase = true) || c.equals("TRIALMODE", ignoreCase = true)
+        return gateForceTrialName || c.equals("TRIAL", ignoreCase = true)
     }
 
     private fun syncGateTrialUi() {
-        val on = isGateTrialMode()
+        val on = isGateTrialActive()
         gateTrialName?.visibility = if (on) View.VISIBLE else View.GONE
         gateTrialBtn?.visibility = if (on) View.GONE else View.VISIBLE
         if (gateReason != "checkin" && gateReason != "clock") {
@@ -910,20 +910,20 @@ class MainActivity : AppCompatActivity() {
             }
             else -> {
                 val code = gateCode?.text?.toString()?.trim() ?: ""
-                val trialMode = isGateTrialMode()
+                val trialActive = isGateTrialActive()
                 val trialName = gateTrialName?.text?.toString()?.trim() ?: ""
                 if (code.isEmpty()) {
                     gateMessage?.text = "Type your code first."
                     return
                 }
-                if (trialMode && (trialName.length < 2 || trialName.equals("test", ignoreCase = true) || trialName.equals("trial", ignoreCase = true) || trialName.equals("trialmode", ignoreCase = true))) {
+                if (trialActive && (trialName.length < 2 || trialName.equals("test", ignoreCase = true) || trialName.equals("trial", ignoreCase = true))) {
                     gateMessage?.text = "Please enter your name so we can start your 5-day free trial."
                     gateTrialName?.requestFocus()
                     return
                 }
                 gateContactBtn?.visibility = View.GONE
-                btn.isEnabled = false; btn.text = if (trialMode) "Starting trial…" else "Activating…"
-                licence.activateWithDetails(code, if (trialMode) trialName else "") { r ->
+                btn.isEnabled = false; btn.text = if (trialActive) "Starting trial…" else "Activating…"
+                licence.activateWithDetails(code, if (trialActive) trialName else "") { r ->
                     if (r.ok) { bootWithLicence(); return@activateWithDetails }
                     btn.isEnabled = true
                     if (r.code == "trial-name-required") {

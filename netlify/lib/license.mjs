@@ -237,7 +237,7 @@ export const isTrialCode = (settings, code) => {
 };
 export function cleanTrialName(raw) {
   const s = String(raw || '').replace(/[<>"'\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 70);
-  if (s.length < 2 || /^(test|trial|trialmode)$/i.test(s)) return '';
+  if (s.length < 2 || /^(test|trial)$/i.test(s)) return '';
   return s;
 }
 export function buildSelfTrialLabel(raw) {
@@ -245,7 +245,7 @@ export function buildSelfTrialLabel(raw) {
   if (!s) return '';
   const m = /^test[_\s-]+(.+)$/i.exec(s);
   const body = (m ? m[1] : s).trim();
-  if (body.length < 2 || /^(test|trial|trialmode)$/i.test(body)) return '';
+  if (body.length < 2 || /^(test|trial)$/i.test(body)) return '';
   return ('Test_' + body).slice(0, 80);
 }
 export function buildSelfTrialRecord(key, rawName, mid, now) {

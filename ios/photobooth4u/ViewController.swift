@@ -1288,13 +1288,13 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         }
     }
 
-    private func isGateTrialMode() -> Bool {
+    private func isGateTrialActive() -> Bool {
         let c = (codeField?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return gateForceTrialName || c.caseInsensitiveCompare("TRIAL") == .orderedSame || c.caseInsensitiveCompare("TRIALMODE") == .orderedSame
+        return gateForceTrialName || c.caseInsensitiveCompare("TRIAL") == .orderedSame
     }
 
     private func syncGateTrialUI() {
-        let on = isGateTrialMode()
+        let on = isGateTrialActive()
         trialNameField?.isHidden = !on
         tryTrialBtn?.superview?.isHidden = on
         if gateReason != "checkin" && gateReason != "clock" {
@@ -1871,7 +1871,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-        if textField === codeField && isGateTrialMode() && (trialNameField?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if textField === codeField && isGateTrialActive() && (trialNameField?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             trialNameField?.becomeFirstResponder()
             return true
         }
@@ -1911,17 +1911,17 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             gateMessageLabel?.text = "Type your rental code first."
             return
         }
-        let trialMode = isGateTrialMode()
+        let trialActive = isGateTrialActive()
         let trialName = (trialNameField?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if trialMode && (trialName.count < 2 || trialName.caseInsensitiveCompare("test") == .orderedSame || trialName.caseInsensitiveCompare("trial") == .orderedSame || trialName.caseInsensitiveCompare("trialmode") == .orderedSame) {
+        if trialActive && (trialName.count < 2 || trialName.caseInsensitiveCompare("test") == .orderedSame || trialName.caseInsensitiveCompare("trial") == .orderedSame) {
             gateMessageLabel?.text = "Please enter your name so we can start your 5-day free trial."
             trialNameField?.becomeFirstResponder()
             return
         }
         contactFbBtn?.isHidden = true
         btn.isEnabled = false
-        btn.setTitle(trialMode ? "Starting trial…" : "Activating…", for: .normal)
-        AppLicence.shared.activateWithDetails(code: code, trialName: trialMode ? trialName : "") { [weak self] r in
+        btn.setTitle(trialActive ? "Starting trial…" : "Activating…", for: .normal)
+        AppLicence.shared.activateWithDetails(code: code, trialName: trialActive ? trialName : "") { [weak self] r in
             guard let self = self else { return }
             if r.ok {
                 self.bootWithLicence()

@@ -112,7 +112,7 @@
     'device-removed': 'This laptop was removed from your code.',
     'deactivated': 'This laptop was deactivated. Its slot on your code is free again.'
   };
-  var forceTrialMode = false;
+  var forceTrialActive = false;
   function show(el, on){ if(el) el.classList.toggle('hidden', !on); }
   function say(el, text, kind){ el.textContent = text || ''; el.className = 'msg' + (kind ? ' ' + kind : ''); }
   function showContactPrompt(title, body, url){
@@ -124,7 +124,7 @@
     show($('contactBox'), true);
   }
   function isTrialTyped(){
-    return forceTrialMode || /^(trial|trialmode)$/i.test(($('code').value || '').trim());
+    return forceTrialActive || /^trial$/i.test(($('code').value || '').trim());
   }
   function syncTrialUI(){
     var on = isTrialTyped();
@@ -168,7 +168,7 @@
   });
 
   $('code').addEventListener('input', function(){
-    forceTrialMode = false;
+    forceTrialActive = false;
     syncTrialUI();
   });
   $('tryTrialBtn').addEventListener('click', function(){
@@ -183,17 +183,17 @@
     e.preventDefault();
     var code = $('code').value.trim();
     var label = $('label') ? $('label').value.trim() : '';
-    var trialMode = isTrialTyped();
+    var trialActive = isTrialTyped();
     var trialName = $('trialName') ? $('trialName').value.trim() : '';
     if(!code){ say($('msg'), 'Type your code first.', 'error'); return; }
-    if(trialMode && (trialName.length < 2 || /^(test|trial|trialmode)$/i.test(trialName))){
+    if(trialActive && (trialName.length < 2 || /^(test|trial)$/i.test(trialName))){
       say($('msg'), 'Please enter your name so we can start your 5-day free trial.', 'error');
       try{ $('trialName').focus(); }catch(e){}
       return;
     }
     show($('contactBox'), false);
-    $('go').disabled = true; say($('msg'), trialMode ? 'Starting your 5-day free trial…' : 'Activating…');
-    api.activate(code, trialMode ? '' : label, trialName).then(function(r){
+    $('go').disabled = true; say($('msg'), trialActive ? 'Starting your 5-day free trial…' : 'Activating…');
+    api.activate(code, trialActive ? '' : label, trialName).then(function(r){
       $('go').disabled = false;
       if(r.ok){
         if(r.trial){
@@ -205,7 +205,7 @@
         setTimeout(openBooth, 700); return;
       }
       if(r.code === 'trial-name-required'){
-        forceTrialMode = true;
+        forceTrialActive = true;
         syncTrialUI();
         say($('msg'), r.error || 'Please enter your name so we can start your 5-day free trial.', 'error');
         try{ $('trialName').focus(); }catch(e){}

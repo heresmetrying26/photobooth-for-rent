@@ -22,7 +22,7 @@ process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({ edgeURL: 'http:
 process.env.ADMIN_PASSWORD = 'test-admin-pw';
 process.env.TOKEN_SECRET = 'x'.repeat(40);
 process.env.UPLOAD_SECRET = 'y'.repeat(40);
-process.env.TRIAL_PASSWORD = 'TRIALMODE';
+process.env.TRIAL_PASSWORD = 'CUSTOMTRIAL99';
 process.env.PB_LICENSE_KEY = generateKeyPairSync('ed25519').privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
 
 const lic = (await import(url('netlify/functions/license.mjs'))).default;
@@ -119,9 +119,9 @@ ok(resetRes.status === 200 && resetRes.j.ok === true, 'Admin resettrialdevice su
 const retryAfterReset = await post(lic, { action: 'activate', code: 'TRIAL', trialName: 'Juan Retry', mid: mid1, name: 'DESKTOP-PC1', os: 'win', ver: '1.1.164' });
 ok(retryAfterReset.status === 200 && retryAfterReset.j.ok === true && retryAfterReset.j.label === 'Test_Juan Retry', 'device can trial again after Admin explicitly clears lock');
 
-// 7. A different device (Android tablet) CAN activate its own 5-day trial using TRIALMODE as well
-const andAct = await post(lic, { action: 'activate', code: 'TRIALMODE', trialName: 'Maria Santos', mid: mid2, name: 'Xiaomi Pad 5', os: 'android', ver: '1.2.78' });
-ok(andAct.status === 200 && andAct.j.ok === true && andAct.j.label === 'Test_Maria Santos', 'different device activates its own 5-day trial with TRIALMODE');
+// 7. A different device (Android tablet) CAN activate its own 5-day trial using CUSTOMTRIAL99 as well
+const andAct = await post(lic, { action: 'activate', code: 'CUSTOMTRIAL99', trialName: 'Maria Santos', mid: mid2, name: 'Xiaomi Pad 5', os: 'android', ver: '1.2.78' });
+ok(andAct.status === 200 && andAct.j.ok === true && andAct.j.label === 'Test_Maria Santos', 'different device activates its own 5-day trial with CUSTOMTRIAL99');
 const mariaCode = andAct.j.code;
 const mariaLic = andAct.j.licence;
 
@@ -157,8 +157,8 @@ ok(bad.status === 401, 'wrong code is still refused');
 const otherDev = await post(lic, { action: 'checkin', licence: mariaLic, mid: 'ZZZZ-9999-YYYY-8888', ver: '1' });
 ok(otherDev.status === 403, 'licence is useless on another device');
 
-// 12. Web booth /api/redeem is UNCHANGED (still short web trial with TRIALMODE, no name required)
-const webTrial = await post(redeem, { code: 'TRIALMODE', deviceId: 'web-browser-1' });
+// 12. Web booth /api/redeem is UNCHANGED (still short web trial with CUSTOMTRIAL99, no name required)
+const webTrial = await post(redeem, { code: 'CUSTOMTRIAL99', deviceId: 'web-browser-1' });
 ok(webTrial.status === 200 && webTrial.j.ok === true && webTrial.j.type === 'trial' && webTrial.j.minutes === 15, 'Web /api/redeem keeps short web trial unchanged', webTrial.j);
 
 // 13. Trial switched off in Admin blocks app TRIAL

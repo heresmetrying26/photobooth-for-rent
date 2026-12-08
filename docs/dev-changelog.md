@@ -4,6 +4,10 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-08 — Release Desktop 1.1.165, Android 1.2.77, iPad & iPhone 1.1.86 & Website
+
+- Ships the two Result-screen entries below (Welcome-card background / Own image chip; portrait-landscape auto-adjust, guest-monitor preview shape, buttons kept on screen). Hardware-untested on a real second monitor.
+
 ## Unreleased (2026-12-08) — Result background stuck on the Welcome card ("template")
 
 - **Report:** same client: "hindi ma change background, ang lumabas na background is yung template mismo" — the Result screen kept showing her event poster.

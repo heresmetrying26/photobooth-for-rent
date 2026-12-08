@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.165', date: '2026-12-08' },
   { version: '1.1.164', date: '2026-12-08' },
   { version: '1.1.163', date: '2026-12-07' },
   { version: '1.1.162', date: '2026-12-07' },
@@ -455,6 +456,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-08', title: 'Desktop 1.1.165, Android 1.2.77, iPad & iPhone 1.1.86 & Website: Result screen fits portrait and landscape screens, easier Result background', for: ['website', 'app', 'android', 'ipad'], app: '1.1.165', android: '1.2.77', ipad: '1.1.86',
+    items: [
+      '🖼️ Result background: there is now an Own image choice next to Match Welcome and Classic Dark in Setup, Result & QR, Background. The highlighted choice always shows what guests will see, and Classic Dark now really gives a plain dark screen instead of your Welcome card.',
+      '🔄 The Result screen now fits both portrait and landscape screens. If you laid it out on one shape and the guest screen is the other, the photo and buttons move to their normal places so nothing hangs off the screen, and a background made for the other shape shows in full over a soft blurred copy instead of being cut off.',
+      '🖥️ With a guest monitor open, the Setup preview now shows the guest monitor shape, and the Result buttons always stay inside the screen.'
+    ]
+  },
   {
     date: '2026-12-08', title: 'Desktop 1.1.164, Android 1.2.76, iPad & iPhone 1.1.85 & Website: Keychain strip guest choices, Ready layouts in Frame collage, Epson L8050 iPad print fix', for: ['website', 'app', 'android', 'ipad'], app: '1.1.164', android: '1.2.76', ipad: '1.1.85',
     items: [

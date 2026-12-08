@@ -458,6 +458,12 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-08', title: 'Android 1.2.79 & Website: USB webcam shows in the Camera menu again', for: ['website', 'android'], android: '1.2.79',
+    items: [
+      '📷 A USB webcam plugged into an Android tablet could be missing from the Camera menu, even after unplugging it and plugging it back in, if the tablet was still starting its own camera at that moment (often right after you tap OK on the Allow access message from Android). The booth now waits a moment and checks again, so the webcam appears in the menu by itself.'
+    ]
+  },
+  {
     date: '2026-12-08', title: 'Desktop 1.1.166, Android 1.2.78, iPad & iPhone 1.1.87 & Website: choose Strips or 4R for each custom frame', for: ['website', 'app', 'android', 'ipad'], app: '1.1.166', android: '1.2.78', ipad: '1.1.87',
     items: [
       '📏 Each of your own frames now has a Print size choice: Auto, Strips or 4R. Find it next to the frame name in Setup, Layout, Your frames. It shows when your payment options are split by print size (Strips only or 4R only), and decides which option lists the frame.',

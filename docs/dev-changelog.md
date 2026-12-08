@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-08 — Release Android 1.2.79 & Website
+
+- **Report:** client on a Xiaomi tablet, Android 1.2.77, EMEET SmartCam C60E 4K: webcam was listed once (`USB webcam – EMEET…`), then missing from the Camera menu, still missing after replugging. Webcam code unchanged since 1.2.66 (booth) / 1.2.70 (Kotlin).
+- **Cause (suspected, not reproduced):** `uvcShim` dispatches `devicechange` only when `present` flips; the `devicechange` handler returned early while `camInitInFlight` (e.g. built-in camera reopened after the USB permission prompt / resume), so the menu never re-listed and the shim never re-announced.
+- **Fix (booth.src.html):** handler retries every 1 s (up to 30 tries) while `camInitInFlight` instead of dropping the change.
+- **Checked:** build, assemble --check, test-booth-startup, test-updates-notes. No Android tablet + UVC webcam run. If the client still has no webcam after this, ask for Copy camera log (`usb-devices`: webcamSeen / native / perm).
+
 ## 2026-12-08 — Release Desktop 1.1.166, Android 1.2.78, iPad & iPhone 1.1.87 & Website
 
 - **Per-frame Print size override (booth.src.html):** frames keep an optional `size` ('strip' | '4r'), kept by the frame serializer and parser. `layoutPaySize()` returns it before the shape test; `frameIsDoubleStrip()` returns false for `size === '4r'`, so `isDoubleStripDesign()` no longer routes the frame to the `strip:` printer or prepares a cut. Setup frame card: `.frame-size-select` (Auto shows the shape guess), only when payments are dual and `payUsesPrintSize()` (any option with a size). Picker tag in `pickLayout` shows the card's own size (Strips / 4R) when options use sizes, instead of `sessionPayLabel`.

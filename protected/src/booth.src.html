@@ -48112,11 +48112,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // A camera plugged in mid-event: pick it up if the booth has none, or if
       // it is the camera the operator chose before (not while photos are being taken).
       let deviceChangeTimer = null;
+      let deviceChangeWaits = 0;
       if (!DESK_STANDALONE && navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
-        navigator.mediaDevices.addEventListener('devicechange', () => {
+        const onDeviceChange = (later) => {
+          if (!later) deviceChangeWaits = 0;
           clearTimeout(deviceChangeTimer);
           deviceChangeTimer = setTimeout(async () => {
-            if (camInitInFlight) return;
+            // A camera is still opening (often the built-in one, reopened after Android's USB "Allow access" prompt):
+            // wait and look again instead of dropping the change. Dropping it left a just-plugged USB webcam out of the
+            // Camera menu for good, because the app only announces the webcam once (Xiaomi Pad + EMEET, Android 1.2.77).
+            if (camInitInFlight) { if (deviceChangeWaits++ < 30) onDeviceChange(true); return; }
+            deviceChangeWaits = 0;
             const before = currentDeviceId;
             try { await enumerateCameras({ noProbe: true }); } catch (e) { return; }
             if (reconnectTimer || camInitInFlight) return;      // the retry loop / active open handles it
@@ -48139,8 +48145,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 cameraSelect.value = before;                     // keep showing the camera in use
               }
             }
-          }, 700);
-        });
+          }, later ? 1000 : 700);
+        };
+        navigator.mediaDevices.addEventListener('devicechange', () => onDeviceChange(false));
       }
       // Native iPad AVFoundation hot-plug & disconnect events (e.g. DJI Osmo Pocket 3 plugged in / unplugged mid-event).
       let nativeCamEvtTimer = null;

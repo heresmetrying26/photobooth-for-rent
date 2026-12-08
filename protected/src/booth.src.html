@@ -26631,7 +26631,7 @@
     /* ---- QR & Sharing Screen: Match 1. Welcome screen design ---- */
     .after-theme-chips {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
       margin: 6px 0 8px;
     }
@@ -27123,7 +27123,8 @@
       top: calc(var(--rb-y, 50) * 1%) !important;
       right: auto !important;
       bottom: auto !important;
-      transform: translate(-50%, -50%) !important;
+      /* --rb-dx / --rb-dy: set by rbKeepOnScreen when a position dragged on a differently shaped preview would push the buttons off screen */
+      transform: translate(calc(-50% + var(--rb-dx, 0px)), calc(-50% + var(--rb-dy, 0px))) !important;
       z-index: 263 !important;
       width: auto !important;
       max-width: 94vw !important;
@@ -33036,6 +33037,7 @@
               <div id="resBtnsHandle" aria-label="Drag to move buttons"><span id="resBtnsHandleLbl">Buttons</span><span id="resBtnsResize"></span></div>
             </div>
             <p class="after-pv-tip"><span>Tap anywhere on the preview to edit</span><b id="afterPvEditingLbl">Editing: Background</b></p>
+            <p class="panel-hint" id="resShapeNote" style="margin:6px 0 0; font-size:11.5px;" hidden></p>
           </div>
 
           <div class="seg-tabs w7-subtabs" id="afterSubTabs" role="tablist" aria-label="Result screen mode">
@@ -33088,7 +33090,9 @@
                   aria-label="QR and result screen background design">
                   <button type="button" class="after-mode-chip on" data-after-theme="welcome">Match Welcome<small>Same backdrop as Welcome screen</small></button>
                   <button type="button" class="after-mode-chip" data-after-theme="dark">Classic Dark<small>Plain black backdrop</small></button>
+                  <button type="button" class="after-mode-chip" data-after-theme="own">Own image<small>Upload a different background</small></button>
                 </div>
+                <p class="rs-hint" id="resBgCardNote" style="margin:0 0 6px; font-size:12px; opacity:.8;" hidden>Showing your Welcome card (Live camera overlay) behind the finished photo. To use a different background, pick Classic Dark or Own image.</p>
                 <button type="button" class="after-welcome-jump" id="afterGoWelcomeBtn" style="margin:6px 0 10px;">Edit Welcome screen &rarr;</button>
 
                 <div class="cam-overlay-preview" id="resBrandBgPreviewRow" hidden>
@@ -33117,6 +33121,9 @@
                     <option value="contain">Fit whole image</option>
                     <option value="stretch">Stretch</option>
                   </select>
+                </div>
+                <div class="rb-warn-box" id="resBrandBgShapeHint" style="margin-top:8px;" hidden>
+                  <span id="resBrandBgShapeTxt"></span>
                 </div>
                 <div class="fb-row" style="margin-top:8px;">
                   <span class="lbl">Solid colour</span>
@@ -69168,7 +69175,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         guestStatus.querySelector('span').textContent = tabOpen && localOpen ? 'Guest screen + Tablet Bridge open' : tabOpen ? 'Tablet Guest Screen connected' : localOpen ? 'Guest screen is open' : 'Not open yet';
         guestOpenBtn.innerHTML = localOpen ? '↻ Move / reopen guest screen' : ICON('monitor') + ' Open guest screen';
       }
-      setInterval(() => { if (guestWin && guestWin.closed) { guestHostAllOut(); guestWin = null; G = null; updateGuestStatus(); try { if (typeof applyStageAspect === 'function') applyStageAspect(); } catch (e) { } } }, 1500);
+      setInterval(() => { if (guestWin && guestWin.closed) { guestHostAllOut(); guestWin = null; G = null; updateGuestStatus(); try { if (typeof applyStageAspect === 'function') applyStageAspect(); } catch (e) { } try { pvGuestShapeChanged(); } catch (e) { } } }, 1500);
       window.addEventListener('beforeunload', () => { try { if (guestWin) guestWin.close(); } catch (e) { } });
 
       const GUEST_HTML = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">' +
@@ -69320,7 +69327,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         'body.rb-icon.is-result .g-tile-brk{display:block;flex-basis:100%;height:0;}' +
         'body.rb-icon.is-result #gNext:not(.rb-tilebtn){min-width:calc(150px * var(--rb-scale,1));border-radius:calc(var(--rb-radius,22%) * 0.65);font-family:var(--rb-font,inherit);text-transform:uppercase;letter-spacing:.08em;}' +
         'body.rb-top.is-result:not(.rb-pos-custom) .side-r-res{position:fixed !important;top:max(14px,2.4vh) !important;left:50% !important;transform:translateX(-50%) !important;z-index:40 !important;background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;}' +
-        'body.ps.is-result.rb-pos-custom:not(.g-qr-open) .side-r-res{position:fixed !important;left:calc(var(--rb-x,50) * 1%) !important;top:calc(var(--rb-y,50) * 1%) !important;right:auto !important;bottom:auto !important;transform:translate(-50%,-50%) !important;z-index:42 !important;margin:0 !important;}' +
+        'body.ps.is-result.rb-pos-custom:not(.g-qr-open) .side-r-res{position:fixed !important;left:calc(var(--rb-x,50) * 1%) !important;top:calc(var(--rb-y,50) * 1%) !important;right:auto !important;bottom:auto !important;transform:translate(calc(-50% + var(--rb-dx,0px)),calc(-50% + var(--rb-dy,0px))) !important;z-index:42 !important;margin:0 !important;}' +
         'body.rb-top.is-result .res-acts{align-items:center;gap:calc(20px * var(--rb-scale,1));margin:0;}' +
         'body.rb-top.is-result .rb-h,body.rb-top.is-result .rb-c{display:none !important;}' +
         'body.rb-top.is-result .rb-tile{width:calc(clamp(56px,8.5vw,94px) * var(--rb-scale,1));height:calc(clamp(56px,8.5vw,94px) * var(--rb-scale,1));}' +
@@ -69612,7 +69619,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // A tap on the background while reviewing, decorating, typing details, or on result/layout picker doesn't auto-shoot.
         d.addEventListener('click', () => { if ((typeof layoutEditorActive !== 'undefined' && layoutEditorActive) || (typeof btdOpen !== 'undefined' && btdOpen) || (sess && (sess.reviewing || sess.decorating)) || state === 'result' || pickOpen) return; boothTrigger(true); });
         d.addEventListener('keydown', onTriggerKey);
-        guestWin.addEventListener('resize', () => { try { applyStageAspect(); guestRender(); } catch (e) { } });
+        guestWin.addEventListener('resize', () => { try { applyStageAspect(); guestRender(); } catch (e) { } try { pvGuestShapeChanged(); } catch (e) { } });
         // The payment screen: a copy of the laptop's, and a tap on it presses the same button on the laptop.
         if (G.gPay) {
           G.gPay.addEventListener('pointerdown', () => { try { const ps = document.getElementById('paySheet'); if (ps) ps.dispatchEvent(new Event('pointerdown')); } catch (e) { } });
@@ -69633,6 +69640,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         guestPayRender();
         guestRender();
         if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) syncGuestEditorPreview(true);
+        try { pvGuestShapeChanged(); } catch (e) { }
       }
 
       async function openGuestScreen() {
@@ -70574,7 +70582,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var resBrand = {
         bgId: '', bgName: '', bgFit: 'cover', bgColor: '',
         logoId: '', logoName: '', logoUseWelcome: false, logoW: 24, logoX: null, logoY: 3, logoAlign: 'center',
-        footerId: '', footerName: '', footerH: 7, footerFit: 'tile', footerOn: 'result'
+        footerId: '', footerName: '', footerH: 7, footerFit: 'tile', footerOn: 'result',
+        madeFor: ''                         // 'portrait' | 'landscape': screen shape the Result photo area / buttons were placed for
       };
       var camWinOn = false;                 // Live cam window on the welcome card
       var camWin = { x: 10, y: 10, w: 80, h: 45, r: 4 };   // percent of the screen (r = corner radius, % of width)
@@ -72395,12 +72404,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function refreshAfterThemeUI() {
         if (afterThemeChips) {
-          var want = qrMatchWelcome ? 'welcome' : 'dark';
+          var ownBg = typeof resBrand !== 'undefined' && resBrand && !!resBrand.bgId;
+          var want = ownBg ? 'own' : (qrMatchWelcome ? 'welcome' : 'dark');
           [].forEach.call(afterThemeChips.querySelectorAll('[data-after-theme]'), function (b) {
             b.classList.toggle('on', b.dataset.afterTheme === want);
           });
         }
-        if (afterGoWelcomeBtn) afterGoWelcomeBtn.style.display = qrMatchWelcome ? '' : 'none';
+        if (afterGoWelcomeBtn) afterGoWelcomeBtn.style.display = (qrMatchWelcome && !(typeof resBrand !== 'undefined' && resBrand && resBrand.bgId)) ? '' : 'none';
+        var cardNote = document.getElementById('resBgCardNote');
+        if (cardNote) cardNote.hidden = !(typeof resBrandBgCss === 'function' && resBrandBgCss(0, 0).isWelcomeCard);
         try { refreshPrintBtnColorUI(); } catch (e) { }
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
         try { if (typeof scheduleAfterPreview === 'function') scheduleAfterPreview(); } catch (e) { }
@@ -72466,7 +72478,21 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       if (afterThemeChips) {
         afterThemeChips.addEventListener('click', function (e) {
           var b = e.target.closest('[data-after-theme]'); if (!b) return;
-          qrMatchWelcome = b.dataset.afterTheme !== 'dark';
+          var pick = b.dataset.afterTheme;
+          if (pick === 'own') {
+            // Own image: bring back the image set aside this session, else open the file picker.
+            if (!resBrand.bgId && window._resBgStash) { resBrand.bgId = window._resBgStash.id; resBrand.bgName = window._resBgStash.name; window._resBgStash = null; syncResBrandAll(true); }
+            else if (!resBrand.bgId) { var fi = document.getElementById('resBrandBgInput'); if (fi) fi.click(); }
+            refreshAfterThemeUI();
+            return;
+          }
+          if (resBrand.bgId) {
+            // Picking Match Welcome / Classic Dark sets the uploaded image aside (Own image brings it back).
+            window._resBgStash = { id: resBrand.bgId, name: resBrand.bgName };
+            resBrand.bgId = ''; resBrand.bgName = '';
+            try { syncResBrandAll(false); } catch (err) { }
+          }
+          qrMatchWelcome = pick !== 'dark';
           refreshAfterThemeUI();
           try { if (typeof guestRender === 'function') guestRender(); } catch (err) { }
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
@@ -92494,9 +92520,75 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var wid = getResWelcomeLogoId();
         return wid ? resBrandAssetImg(wid) : null;
       }
-      function resBrandBgCss() {
+      // ---- Result screen auto-adjust for the screen's shape (like Breeze's separate portrait / landscape screen sets) ----
+      // A Result layout is made for one shape: resBrand.madeFor, set when the photo area or buttons are placed in Setup
+      // (older designs: the background image's own shape). On a screen of the other shape the dragged photo area and
+      // buttons go to their automatic places, and a "Fill screen" background whose shape doesn't match is shown whole
+      // over a soft blurred copy of itself, so nothing is cut off. On the shape it was made for, nothing changes.
+      function resShapeOf(w, h) { return (w > 0 && h > 0) ? (h > w ? 'portrait' : 'landscape') : ''; }
+      function resImgShape(id) {
+        var im = id ? resBrandAssetImg(id) : null;
+        if (!im || !(im.naturalWidth > 0) || !(im.naturalHeight > 0)) return '';
+        var a = im.naturalWidth / im.naturalHeight;
+        return a < 0.9 ? 'portrait' : (a > 1.1 ? 'landscape' : '');
+      }
+      function resDesignShape() {
+        if (resBrand.madeFor === 'portrait' || resBrand.madeFor === 'landscape') return resBrand.madeFor;
+        return resBrand.bgId ? resImgShape(resBrand.bgId) : '';
+      }
+      // The photo area and buttons were placed for the other shape of screen.
+      function resLayoutAdapts(w, h) {
+        var d = resDesignShape(), s = resShapeOf(w, h);
+        return !!(d && s && d !== s);
+      }
+      // A "Fill screen" background would lose over 20% of the image on this screen.
+      function resBgAdapts(w, h) {
+        if (!resBrand.bgId || (resBrand.bgFit || 'cover') !== 'cover' || !(w > 0 && h > 0)) return false;
+        var im = resBrandAssetImg(resBrand.bgId);
+        if (!im || !(im.naturalWidth > 0) || !(im.naturalHeight > 0)) return false;
+        var ia = im.naturalWidth / im.naturalHeight, sa = w / h;
+        return (ia < 1) !== (sa < 1) && Math.min(ia, sa) / Math.max(ia, sa) < 0.8;
+      }
+      // Remember the shape of the Setup preview the photo area / buttons were just placed on.
+      function resMarkLayoutShape() {
+        try { resBrand.madeFor = (typeof isPreviewPortrait === 'function' && isPreviewPortrait()) ? 'portrait' : 'landscape'; } catch (e) { }
+      }
+      var _resBgSoftCache = { id: '', url: '' };
+      // A tiny, dimmed copy of the background: stretched over the screen it reads as a soft blur (no CSS filter, cheap on tablets).
+      function resBgSoftUrl() {
+        var id = resBrand.bgId;
+        if (_resBgSoftCache.id === id && _resBgSoftCache.url) return _resBgSoftCache.url;
+        var im = resBrandAssetImg(id);
+        if (!im || !(im.naturalWidth > 0)) return '';
+        try {
+          var a = im.naturalWidth / im.naturalHeight;
+          var c = document.createElement('canvas');
+          c.width = a >= 1 ? 40 : Math.max(8, Math.round(40 * a));
+          c.height = a >= 1 ? Math.max(8, Math.round(40 / a)) : 40;
+          var x = c.getContext('2d');
+          x.imageSmoothingQuality = 'high';
+          x.drawImage(im, 0, 0, c.width, c.height);
+          x.fillStyle = 'rgba(0,0,0,.28)';
+          x.fillRect(0, 0, c.width, c.height);
+          _resBgSoftCache = { id: id, url: c.toDataURL('image/jpeg', 0.8) };
+          if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(c);
+          return _resBgSoftCache.url;
+        } catch (e) { return ''; }
+      }
+      // w, h: the screen it is for (this window, the guest monitor or the Setup preview). Without them: no auto-adjust.
+      function resBrandBgCss(w, h) {
         var bgUrl = resBrandAssetUrl(resBrand.bgId);
         var col = /^#[0-9a-f]{6}$/i.test(resBrand.bgColor || '') ? String(resBrand.bgColor).toUpperCase() : '';
+        if (bgUrl && resBgAdapts(w, h)) {
+          var soft = resBgSoftUrl();
+          return {
+            hasCustom: true, hasImg: true, url: bgUrl, adapted: true, color: col || '#1C1A1E',
+            img: 'url("' + bgUrl + '")' + (soft ? ', url("' + soft + '")' : ''),
+            size: soft ? 'contain, cover' : 'contain',
+            repeat: soft ? 'no-repeat, no-repeat' : 'no-repeat',
+            pos: soft ? 'center, center' : 'center'
+          };
+        }
         if (bgUrl) {
           var fit = resBrand.bgFit || 'cover';
           return {
@@ -92513,7 +92605,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (col) {
           return { hasCustom: true, hasImg: false, url: '', color: col, img: 'none', size: 'cover', repeat: 'no-repeat', pos: 'center' };
         }
-        if (typeof resWin !== 'undefined' && resWin && resWin.mode === 'match-welcome' && resWin.useWelcomeCard && typeof camOverlayUrl === 'string' && camOverlayUrl) {
+        if (typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && typeof resWin !== 'undefined' && resWin && resWin.mode === 'match-welcome' && resWin.useWelcomeCard && typeof camOverlayUrl === 'string' && camOverlayUrl) {
           var cf = (typeof camOverlayFit === 'string' && camOverlayFit) ? camOverlayFit : 'cover';
           return {
             hasCustom: true,
@@ -92630,7 +92722,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function applyResBrandGuest(G, isResult) {
         if (!G || !G.d || !G.d.body) return;
         var b = G.d.body, st = b.style;
-        var bg = resBrandBgCss();
+        var gwin = G.d.defaultView;
+        var bg = resBrandBgCss(gwin ? gwin.innerWidth : 0, gwin ? gwin.innerHeight : 0);
         b.classList.toggle('res-custom-bg', !!(isResult && bg.hasCustom));
         if (isResult && bg.hasCustom) {
           st.setProperty('--res-bg-color', bg.color);
@@ -92676,7 +92769,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
       }
       function drawResBrandBgPreview(ctx, W, H) {
-        var bg = resBrandBgCss();
+        var bg = resBrandBgCss(W, H);
         if (!bg.hasCustom) return false;
         ctx.fillStyle = bg.color || '#1C1A1E';
         ctx.fillRect(0, 0, W, H);
@@ -92685,6 +92778,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
           var fit = bg.isWelcomeCard ? ((typeof camOverlayFit === 'string' && camOverlayFit) ? camOverlayFit : 'cover') : (resBrand.bgFit || 'cover');
           ctx.save();
+          if (bg.adapted) {
+            // Auto-adjusted for a screen of the other shape: soft blurred fill + the whole image (as on the booth screens).
+            var scS = Math.max(W / iw, H / ih);
+            ctx.filter = 'blur(' + Math.round(Math.max(W, H) * 0.02) + 'px) brightness(0.72)';
+            ctx.drawImage(im, (W - iw * scS) / 2, (H - ih * scS) / 2, iw * scS, ih * scS);
+            ctx.filter = 'none';
+            fit = 'contain';
+          }
           if (fit === 'tile') {
             var pat = ctx.createPattern(im, 'repeat');
             if (pat) { ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H); }
@@ -92736,6 +92837,52 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ctx.restore();
         }
       }
+      // Setup notes on the shape the Result screen is made for and what the app does on the other shape of screen.
+      // The screen checked is the one guests will see: the guest monitor when one is open, else this window.
+      function syncResBgShapeHint(hasBg) {
+        var im = hasBg ? resBrandAssetImg(resBrand.bgId) : null;
+        if (im && !(im.naturalWidth > 0) && !im._pbShapeWait) {
+          im._pbShapeWait = true;
+          // The image's shape decides older designs' layout too: re-apply everything once it is known.
+          im.addEventListener('load', function () { try { resShapeReapply(); } catch (e) { } }, { once: true });
+        }
+        var scr = typeof pvScreenWH === 'function' ? pvScreenWH() : { w: window.innerWidth, h: window.innerHeight, guest: false };
+        var scrName = scr.guest ? 'guest screen' : 'booth screen';
+        var box = document.getElementById('resBrandBgShapeHint');
+        if (box) {
+          var showBg = resBgAdapts(scr.w, scr.h);
+          if (showBg) {
+            var ia = im.naturalWidth / im.naturalHeight;
+            var txt = document.getElementById('resBrandBgShapeTxt');
+            if (txt) txt.textContent = 'This image is ' + (ia < 1 ? 'portrait' : 'landscape') + ' and the ' + scrName + ' is ' + resShapeOf(scr.w, scr.h) + '. So nothing is cut off, the app shows the whole image there over a soft blurred copy of it. For the sharpest look, upload a ' + resShapeOf(scr.w, scr.h) + ' image.';
+          }
+          box.hidden = !showBg;
+        }
+        var note = document.getElementById('resShapeNote');
+        if (note) {
+          var d = resDesignShape();
+          var hasPlaced = (resWin && resWin.mode !== 'off') || ((resBtn.layout === 'icon' || resBtn.layout === 'floating-top') && resBtn.posX != null);
+          var other = d === 'portrait' ? 'landscape' : 'portrait';
+          if (d && hasPlaced) {
+            note.textContent = 'Laid out for ' + d + ' screens. On ' + other + ' screens the photo and buttons move to their automatic places' +
+              (resLayoutAdapts(scr.w, scr.h) ? ' (your ' + scrName + ' is ' + other + ').' : '.') +
+              ' Switch the preview to ' + (other === 'portrait' ? 'Port' : 'Land') + ' to see it; moving things there lays it out for ' + other + ' instead.';
+            note.hidden = false;
+          } else {
+            note.hidden = true;
+          }
+        }
+      }
+      // Re-apply the Result screen everywhere after the design's shape or the screen's shape may have changed.
+      function resShapeReapply() {
+        try { syncResBgShapeHint(!!resBrand.bgId); } catch (e) { }
+        try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
+        try { if (typeof applyResWin === 'function') applyResWin(); } catch (e) { }
+        try { if (typeof applyResBtnMain === 'function') applyResBtnMain(); } catch (e) { }
+        try { if (typeof scheduleAfterPreview === 'function') scheduleAfterPreview(); } catch (e) { }
+        try { if (typeof guestButtons === 'function') guestButtons(); } catch (e) { }
+        try { if (typeof guestRender === 'function') guestRender(); } catch (e) { }
+      }
       function syncResBrandUI() {
         var bgUrl = resBrandAssetUrl(resBrand.bgId);
         var hasBg = !!(resBrand.bgId && bgUrl);
@@ -92751,6 +92898,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (bgFitRow) bgFitRow.style.display = hasBg ? '' : 'none';
         var bgFitSel = document.getElementById('resBrandBgFit');
         if (bgFitSel && document.activeElement !== bgFitSel) bgFitSel.value = resBrand.bgFit || 'cover';
+        try { syncResBgShapeHint(hasBg); } catch (e) { }
         var colOk = /^#[0-9a-f]{6}$/i.test(resBrand.bgColor || '');
         var bgColVal = document.getElementById('resBrandBgColorVal');
         if (bgColVal) bgColVal.textContent = colOk ? resBrand.bgColor.toUpperCase() : 'Auto';
@@ -92822,6 +92970,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function syncResBrandAll(save) {
         syncResBrandUI();
+        try { if (typeof refreshAfterThemeUI === 'function') refreshAfterThemeUI(); } catch (e) { }
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
         try { if (typeof scheduleAfterPreview === 'function') scheduleAfterPreview(); } catch (e) { }
         try { if (typeof guestRender === 'function') guestRender(); } catch (e) { }
@@ -93172,7 +93321,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var img = /^data:image\//.test(icon || '') ? '<img alt="" src="' + icon + '">' : fallback;
         return '<span class="rb-h">' + escHtml(head) + '</span><span class="rb-tile">' + img + '</span>' + (cap ? '<span class="rb-c">' + escHtml(cap) + '</span>' : '');
       }
-      function rbApplyVarsToStyle(st, b, rb) {
+      // w, h: the screen it is for; buttons dragged for the other shape of screen go back to their automatic place.
+      function rbApplyVarsToStyle(st, b, rb, w, h) {
         var isIcon = rb.layout === 'icon', isTop = rb.layout === 'floating-top';
         st.setProperty('--rb-scale', String(Math.max(0.6, Math.min(1.6, (Number(rb.scale) || 100) / 100))));
         st.setProperty('--rb-radius', (Math.max(0, Math.min(50, Number(rb.radius) || 0))) + '%');
@@ -93192,7 +93342,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           st.setProperty('--done-btn-bg', rb.doneBg);
           st.setProperty('--done-btn-ink', hasInk ? rb.tileInk : rbHexContrast(rb.doneBg));
         } else { st.removeProperty('--done-btn-bg'); st.removeProperty('--done-btn-ink'); }
-        var hasPos = (isIcon || isTop) && rb.posX != null && isFinite(Number(rb.posX)) && rb.posY != null && isFinite(Number(rb.posY));
+        var hasPos = (isIcon || isTop) && rb.posX != null && isFinite(Number(rb.posX)) && rb.posY != null && isFinite(Number(rb.posY))
+          && !(w > 0 && h > 0 && typeof resLayoutAdapts === 'function' && resLayoutAdapts(w, h));
         if (hasPos) {
           st.setProperty('--rb-x', String(Math.max(4, Math.min(96, Number(rb.posX)))));
           st.setProperty('--rb-y', String(Math.max(4, Math.min(96, Number(rb.posY)))));
@@ -93206,7 +93357,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try {
           var rb = resBtn, b = document.body, rs = document.documentElement.style;
           var inRes = state === 'result' && b.classList.contains('in-session');
-          var fl = rbApplyVarsToStyle(rs, b, rb);
+          var fl = rbApplyVarsToStyle(rs, b, rb, window.innerWidth, window.innerHeight);
           var hasDel = inRes && fl.isTop && !!rb.showDeleteBtn;
           b.classList.toggle('rb-mode-icon', inRes && fl.isIcon);
           b.classList.toggle('rb-mode-top', inRes && fl.isTop);
@@ -93259,12 +93410,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
           var brk = document.getElementById('rbTileBreak');
           if (brk) brk.classList.toggle('on', fl.isIcon && !tileDone);
+          if (inRes) rbWatchOnScreen(qs, window);
         } catch (e) { }
       }
       function applyResBtnGuest(G, ps) {
         if (!G || !G.d || !G.d.body) return;
         var rb = resBtn, b = G.d.body, st = b.style;
-        var fl = rbApplyVarsToStyle(st, b, rb);
+        var gwB = G.d.defaultView;
+        var fl = rbApplyVarsToStyle(st, b, rb, gwB ? gwB.innerWidth : 0, gwB ? gwB.innerHeight : 0);
         b.classList.toggle('rb-icon', fl.isIcon);
         b.classList.toggle('rb-top', fl.isTop);
         b.classList.toggle('rb-nobox', !!rb.hideCardBox || fl.isTop);
@@ -93286,6 +93439,40 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (tileDone && ps.nextShow) G.gNext.innerHTML = rbTileHtml(rb.doneHeading || ps.nextLabel || 'Done', rb.doneIcon, rb.doneCaption || '', 'done');
         else if (ps.nextShow) G.gNext.textContent = rb.doneHeading || (fl.isIcon ? 'DONE' : (ps.nextLabel || 'Done'));
         if (showScan && G.gResActs) { G.gResActs.classList.remove('hide'); b.classList.add('has-res-acts'); }
+        try { rbWatchOnScreen(G.d.querySelector('.side-r-res'), G.d.defaultView); } catch (e) { }
+      }
+      // Buttons dragged on the Result preview keep their % position, so on a screen of another shape (a portrait preview, a
+      // landscape guest monitor) the group could hang off an edge. Nudge it back inside, 8 px from the edges.
+      function rbKeepOnScreen(el, win) {
+        if (!el || !win) return;
+        var st = el.style;
+        st.removeProperty('--rb-dx');
+        st.removeProperty('--rb-dy');
+        var b = el.ownerDocument && el.ownerDocument.body;
+        if (!b || !b.classList.contains('rb-pos-custom')) return;
+        var r = el.getBoundingClientRect();
+        var vw = win.innerWidth || 0, vh = win.innerHeight || 0;
+        if (!r.width || !r.height || !vw || !vh) return;
+        var m = 8;
+        var fit = function (lo, size, view) {
+          if (size > view - m * 2) return (view - size) / 2 - lo;   // bigger than the screen: centre it
+          if (lo < m) return m - lo;
+          if (lo + size > view - m) return view - m - (lo + size);
+          return 0;
+        };
+        var dx = Math.round(fit(r.left, r.width, vw)), dy = Math.round(fit(r.top, r.height, vh));
+        if (dx) st.setProperty('--rb-dx', dx + 'px');
+        if (dy) st.setProperty('--rb-dy', dy + 'px');
+      }
+      function rbWatchOnScreen(el, win) {
+        if (!el || !win) return;
+        var run = function () { try { rbKeepOnScreen(el, win); } catch (e) { } };
+        if (!el._rbOnScreen) {
+          el._rbOnScreen = true;
+          try { if (win.ResizeObserver) new win.ResizeObserver(run).observe(el); } catch (e) { }
+          try { win.addEventListener('resize', run); } catch (e) { }
+        }
+        try { win.requestAnimationFrame(run); } catch (e) { run(); }
       }
 
       // ---- Result Photo Window (Phase 6: match Welcome card window or custom draggable photo area) ----
@@ -93297,8 +93484,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         r.y = Math.max(0, Math.min(100 - r.h, Number(r.y) || 0));
         r.r = Math.max(0, Math.min(30, Number(r.r) || 0));
       }
-      function getActiveResWin() {
+      // w, h: the screen it is for. A photo area placed for the other shape of screen gives way to the automatic layout.
+      function getActiveResWin(w, h) {
         if (!resWin || resWin.mode === 'off') return null;
+        if (w > 0 && h > 0 && typeof resLayoutAdapts === 'function' && resLayoutAdapts(w, h)) return null;
         if (resWin.mode === 'match-welcome' && typeof camWin !== 'undefined' && camWin) {
           return { x: camWin.x, y: camWin.y, w: camWin.w, h: camWin.h, r: camWin.r, fit: resWin.fit || 'contain' };
         }
@@ -93308,7 +93497,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function applyResWin() {
         try {
           clampResWin();
-          var rw = getActiveResWin();
+          var rw = getActiveResWin(window.innerWidth, window.innerHeight);
           var inRes = state === 'result' && document.body.classList.contains('in-session');
           document.body.classList.toggle('res-win-on', !!(rw && inRes));
           var rs = document.documentElement.style;
@@ -93326,7 +93515,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function applyResWinGuest(G, isResult) {
         if (!G || !G.d || !G.d.body) return;
-        var rw = getActiveResWin();
+        var gwR = G.d.defaultView;
+        var rw = getActiveResWin(gwR ? gwR.innerWidth : 0, gwR ? gwR.innerHeight : 0);
         var on = !!(rw && isResult);
         G.d.body.classList.toggle('res-win-on', on);
         if (on) {
@@ -93451,7 +93641,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               logoName: resBrand.logoName || '', logoUseWelcome: !!resBrand.logoUseWelcome,
               logoW: resBrand.logoW, logoX: resBrand.logoX, logoY: resBrand.logoY, logoAlign: resBrand.logoAlign || 'center',
               footerName: resBrand.footerName || '', footerH: resBrand.footerH,
-              footerFit: resBrand.footerFit || 'tile', footerOn: resBrand.footerOn || 'result'
+              footerFit: resBrand.footerFit || 'tile', footerOn: resBrand.footerOn || 'result',
+              madeFor: resBrand.madeFor || ''
             }
           },
           images: images
@@ -93570,6 +93761,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         resBrand.footerH = isFinite(Number(rbr.footerH)) ? Math.max(2, Math.min(25, Number(rbr.footerH))) : 7;
         resBrand.footerFit = (rbr.footerFit === 'cover' || rbr.footerFit === 'contain' || rbr.footerFit === 'stretch') ? rbr.footerFit : 'tile';
         resBrand.footerOn = (rbr.footerOn === 'both' || rbr.footerOn === 'welcome') ? rbr.footerOn : 'result';
+        resBrand.madeFor = (rbr.madeFor === 'portrait' || rbr.madeFor === 'landscape') ? rbr.madeFor : '';
 
         // 3. Refresh all UI & previews and persist
         try { if (typeof applyCamWin === 'function') applyCamWin(); } catch (e) { }
@@ -94191,7 +94383,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             openResLayer('logo');
             return;
           }
-          var rw = getActiveResWin();
+          var rw = getActiveResWin(rect.width, rect.height);
           var curMode = typeof afterModeNow === 'function' ? afterModeNow() : 'side-qr';
           var isLandPv = rect.width >= rect.height;
           var isSidePv = (curMode === 'side-qr' || curMode === 'side-noqr');
@@ -94232,6 +94424,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           else if (p === 'center') { resBtn.posX = 50; resBtn.posY = 50; }
           else if (p === 'bottom') { resBtn.posX = 50; resBtn.posY = resBtn.layout === 'floating-top' ? 88 : 78; }
           else { resBtn.posX = null; resBtn.posY = null; resBtn.scale = 100; }
+          if (resBtn.posX != null) resMarkLayoutShape();
           resBtnChanged();
         });
         var rbHnd = document.getElementById('resBtnsHandle'), rbGrip = document.getElementById('resBtnsResize');
@@ -94244,12 +94437,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var box = window._lastResBtnsBox;
             if (!fr || !fr.width || !fr.height || !box) return;
             var isSize = e.target === rbGrip;
-            var cx0 = (resBtn.posX != null && isFinite(Number(resBtn.posX))) ? Number(resBtn.posX) : box.cxPct;
-            var cy0 = (resBtn.posY != null && isFinite(Number(resBtn.posY))) ? Number(resBtn.posY) : box.cyPct;
+            // Laid out for the other shape: the buttons sit in their automatic place here, so a move starts from there
+            // and makes this preview's shape the one the layout is made for (a plain tap changes nothing).
+            var pvAdapted = typeof resLayoutAdapts === 'function' && resLayoutAdapts(fr.width, fr.height);
+            var cx0 = (!pvAdapted && resBtn.posX != null && isFinite(Number(resBtn.posX))) ? Number(resBtn.posX) : box.cxPct;
+            var cy0 = (!pvAdapted && resBtn.posY != null && isFinite(Number(resBtn.posY))) ? Number(resBtn.posY) : box.cyPct;
             var sc0 = Number(resBtn.scale) || 100;
             var cxPx = fr.left + (cx0 / 100) * fr.width, cyPx = fr.top + (cy0 / 100) * fr.height;
             var d0 = Math.max(14, Math.hypot(e.clientX - cxPx, e.clientY - cyPx));
-            rbDrag = { mode: isSize ? 'size' : 'move', id: e.pointerId, sx: e.clientX, sy: e.clientY, fr: fr, cx0: cx0, cy0: cy0, sc0: sc0, w0: box.wPct, h0: box.hPct, d0: d0, moved: false };
+            rbDrag = { mode: isSize ? 'size' : 'move', id: e.pointerId, sx: e.clientX, sy: e.clientY, fr: fr, cx0: cx0, cy0: cy0, sc0: sc0, w0: box.wPct, h0: box.hPct, d0: d0, moved: false, adapt: pvAdapted };
             rbHnd.classList.remove('is-passive');
             try { rbHnd.setPointerCapture(e.pointerId); } catch (er) { }
             e.preventDefault(); e.stopPropagation();
@@ -94257,6 +94453,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           rbHnd.addEventListener('pointermove', function (e) {
             if (!rbDrag || e.pointerId !== rbDrag.id) return;
             if (Math.abs(e.clientX - rbDrag.sx) + Math.abs(e.clientY - rbDrag.sy) > 3) rbDrag.moved = true;
+            if (rbDrag.moved && rbDrag.adapt && rbDrag.mode === 'move') { rbDrag.adapt = false; resMarkLayoutShape(); }
             if (rbDrag.mode === 'size') {
               var cxPx = rbDrag.fr.left + (rbDrag.cx0 / 100) * rbDrag.fr.width;
               var cyPx = rbDrag.fr.top + (rbDrag.cy0 / 100) * rbDrag.fr.height;
@@ -94324,6 +94521,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (p === 'top') { resWin.x = 6; resWin.y = 14; resWin.w = 88; resWin.h = 44; }
           else if (p === 'center') { resWin.x = 10; resWin.y = 22; resWin.w = 80; resWin.h = 46; }
           else if (p === 'left') { resWin.x = 4; resWin.y = 12; resWin.w = 50; resWin.h = 74; }
+          resMarkLayoutShape();
           resWinChanged(true);
         });
         var pg = document.getElementById('resPresetGrid');
@@ -94365,17 +94563,24 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var rwMode = document.getElementById('resWinMode');
         if (rwMode) rwMode.addEventListener('change', function () {
           resWin.mode = (rwMode.value === 'match-welcome' || rwMode.value === 'custom') ? rwMode.value : 'off';
+          if (resWin.mode !== 'off') resMarkLayoutShape();
           resWinChanged(true);
         });
         var rwUc = document.getElementById('resWinUseWelcomeCard');
-        if (rwUc) rwUc.addEventListener('change', function () { resWin.useWelcomeCard = !!rwUc.checked; resWinChanged(true); });
+        if (rwUc) rwUc.addEventListener('change', function () {
+          resWin.useWelcomeCard = !!rwUc.checked;
+          if (resWin.useWelcomeCard && typeof qrMatchWelcome !== 'undefined' && !qrMatchWelcome && !resBrand.bgId) { qrMatchWelcome = true; }
+          resWinChanged(true);
+          try { if (typeof refreshAfterThemeUI === 'function') refreshAfterThemeUI(); } catch (e) { }
+          try { if (typeof guestRender === 'function') guestRender(); } catch (e) { }
+        });
         var rwFit = document.getElementById('resWinFit');
         if (rwFit) rwFit.addEventListener('change', function () { resWin.fit = rwFit.value === 'cover' ? 'cover' : 'contain'; resWinChanged(true); });
         ['X', 'Y', 'W', 'H', 'R'].forEach(function (k) {
           var inp = document.getElementById('resWin' + k);
           if (!inp) return;
           inp.addEventListener('input', function () { resWin[k.toLowerCase()] = Number(inp.value); resWinChanged(false); });
-          inp.addEventListener('change', function () { resWinChanged(true); });
+          inp.addEventListener('change', function () { resMarkLayoutShape(); resWinChanged(true); });
         });
         var rwRst = document.getElementById('resWinReset');
         if (rwRst) rwRst.addEventListener('click', function () { resWin.x = 6; resWin.y = 14; resWin.w = 88; resWin.h = 44; resWin.r = 2; resWinChanged(true); });
@@ -94391,16 +94596,23 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           rwHnd.addEventListener('pointermove', function (e) {
             if (!rdrag) return;
             var dx = (e.clientX - rdrag.sx) / rdrag.fw * 100, dy = (e.clientY - rdrag.sy) / rdrag.fh * 100;
+            if (!rdrag.moved && Math.abs(dx) + Math.abs(dy) > 0.4) { rdrag.moved = true; resMarkLayoutShape(); }
             if (rdrag.mode === 'move') { resWin.x = rdrag.o.x + dx; resWin.y = rdrag.o.y + dy; }
             else { resWin.w = rdrag.o.w + dx; resWin.h = rdrag.o.h + dy; }
             resWinChanged(false);
           });
-          var rend = function () { if (!rdrag) return; rdrag = null; resWinChanged(true); };
+          var rend = function () { if (!rdrag) return; var mv = rdrag.moved; rdrag = null; if (mv) resMarkLayoutShape(); resWinChanged(true); };
           rwHnd.addEventListener('pointerup', rend);
           rwHnd.addEventListener('pointercancel', rend);
           rwHnd.addEventListener('click', function (e) { e.stopPropagation(); });
         }
-        window.addEventListener('resize', function () { applyResWin(); });
+        var _resShapeNow = '';
+        window.addEventListener('resize', function () {
+          applyResWin();
+          // This window turned (portrait <-> landscape): the background and buttons may need their other-shape layout.
+          var sh = resShapeOf(window.innerWidth, window.innerHeight);
+          if (sh !== _resShapeNow) { _resShapeNow = sh; try { syncResultTheme(); applyResBtnMain(); } catch (e) { } }
+        });
         syncResBtnUI();
         syncResWinUI();
       })();
@@ -95654,10 +95866,32 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var _pvoSaved = localStorage.getItem('pb_pv_orient');
         if (_pvoSaved === 'landscape' || _pvoSaved === 'portrait' || _pvoSaved === 'auto') pvOrient = _pvoSaved;
       } catch (e) { }
+      // The screen guests look at: the guest monitor when one is open on this laptop, else this window. Setup previews on Auto
+      // follow it (a client designed the Result screen in a portrait preview while the guest monitor was landscape).
+      function pvScreenWH() {
+        try {
+          if (typeof localGuestOpen === 'function' && localGuestOpen() && guestWin.innerWidth > 0 && guestWin.innerHeight > 0) {
+            return { w: guestWin.innerWidth, h: guestWin.innerHeight, guest: true };
+          }
+        } catch (e) { }
+        return { w: window.innerWidth || 0, h: window.innerHeight || 0, guest: false };
+      }
       function isPreviewPortrait() {
         if (pvOrient === 'portrait') return true;
         if (pvOrient === 'landscape') return false;
-        return (window.innerHeight && window.innerWidth) ? (window.innerHeight > window.innerWidth) : false;
+        var s = pvScreenWH();
+        return (s.h && s.w) ? (s.h > s.w) : false;
+      }
+      var _pvGuestShape = '';
+      // Re-draws the Setup previews when the guest monitor opens, closes or turns (only while the previews are on Auto).
+      function pvGuestShapeChanged() {
+        var s = pvScreenWH();
+        var k = s.guest ? (s.h > s.w ? 'gp' : 'gl') : '';
+        if (k === _pvGuestShape) return;
+        _pvGuestShape = k;
+        if (pvOrient === 'auto') setPreviewOrient('auto');
+        else syncPvOrientUI();
+        try { if (typeof resShapeReapply === 'function') resShapeReapply(); } catch (e) { }
       }
       function syncPvOrientUI() {
         var effPort = isPreviewPortrait();
@@ -95688,7 +95922,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       document.addEventListener('click', function (e) {
         var b = e.target && e.target.closest ? e.target.closest('[data-pv-orient-group] [data-pvo], #pvOrientChips [data-pvo]') : null;
         if (!b) return;
-        setPreviewOrient(b.dataset.pvo);
+        var mode = b.dataset.pvo;
+        // A pill that matches this screen's own shape goes back to Auto, so the preview follows the screen again.
+        var scr = pvScreenWH();
+        if (b.closest('[data-pv-orient-group]') && scr.w && scr.h && ((mode === 'portrait') === (scr.h > scr.w))) mode = 'auto';
+        setPreviewOrient(mode);
       });
       function syncWelcomeFitUI() {
         var isPoster = attractMode === 'poster';
@@ -95714,7 +95952,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         syncPvOrientUI();
         var pvFrame = document.getElementById('welcomePvFrame');
         if (pvFrame) {
-          var vpAr = pvPort ? (9 / 16) : (pvOrient === 'landscape' ? (16 / 10) : ((window.innerWidth && window.innerHeight) ? Math.max(0.45, Math.min(2.4, window.innerWidth / window.innerHeight)) : (16 / 9)));
+          var pvScr = pvScreenWH();
+          var vpAr = pvPort ? (9 / 16) : (pvOrient === 'landscape' ? (16 / 10) : ((pvScr.w && pvScr.h) ? Math.max(0.45, Math.min(2.4, pvScr.w / pvScr.h)) : (16 / 9)));
           var useVpAr = pvOrient !== 'auto' || attractMode === 'camera' || (isPoster && !isPosterCardOverlayOn()) || isPrePv;
           var ar = useVpAr ? vpAr : (welcomeGeo ? (welcomeGeo.W / welcomeGeo.H) : vpAr);
           pvFrame.style.setProperty('--pv-ar', ar.toFixed(3));
@@ -95970,7 +96209,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try {
           var tok = getWelcomeThemeTokens();
           var rs = document.documentElement.style;
-          var bg = typeof resBrandBgCss === 'function' ? resBrandBgCss() : { hasCustom: false, color: '#1C1A1E', img: resultBgDataUrl ? 'url("' + resultBgDataUrl + '")' : 'none', size: 'cover', repeat: 'no-repeat', pos: 'center' };
+          var bg = typeof resBrandBgCss === 'function' ? resBrandBgCss(window.innerWidth, window.innerHeight) : { hasCustom: false, color: '#1C1A1E', img: resultBgDataUrl ? 'url("' + resultBgDataUrl + '")' : 'none', size: 'cover', repeat: 'no-repeat', pos: 'center' };
           rs.setProperty('--res-bg-color', bg.color || '#1C1A1E');
           rs.setProperty('--res-bg-img', bg.img || 'none');
           rs.setProperty('--res-bg-size', bg.size || 'cover');
@@ -96124,6 +96363,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             pvFrame.style.setProperty('--pv-ar', (W / H).toFixed(3));
             pvFrame.classList.toggle('is-port-pv', isPort);
             try { if (typeof syncPvOrientUI === 'function') syncPvOrientUI(); } catch (e) { }
+            try { if (typeof syncResBgShapeHint === 'function') syncResBgShapeHint(!!resBrand.bgId); } catch (e) { }
           }
           var mode = typeof afterModeNow === 'function' ? afterModeNow() : 'side-qr';
           var modeNames = {
@@ -96201,7 +96441,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
           // 3. Mode-specific layout (respects Side-by-side vs Pop-up, custom photo window, icon tiles & top buttons with zero overlap)
           if (!returnAssets) window._lastResBtnsBox = null;
-          var activeRw = (typeof getActiveResWin === 'function') ? getActiveResWin() : null;
+          var activeRw = (typeof getActiveResWin === 'function') ? getActiveResWin(W, H) : null;
           var rbLayoutPv = (typeof resBtn !== 'undefined' && resBtn) ? resBtn.layout : 'default';
           if (mode !== 'station' && (activeRw || rbLayoutPv === 'icon' || rbLayoutPv === 'floating-top')) {
             var rbSc = Math.max(0.6, Math.min(1.6, (Number(resBtn.scale) || 100) / 100));
@@ -96216,7 +96456,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var doneInkPv = tileInkPv || rbHexContrast(doneBgPv);
             var isSideMode = (mode === 'side-qr' || mode === 'side-noqr');
             var isPopMode = (mode === 'popup-qr' || mode === 'popup-noqr');
-            var hasCustomRbPos = (rbLayoutPv === 'icon' || rbLayoutPv === 'floating-top') && resBtn.posX != null && isFinite(Number(resBtn.posX)) && resBtn.posY != null && isFinite(Number(resBtn.posY));
+            var hasCustomRbPos = (rbLayoutPv === 'icon' || rbLayoutPv === 'floating-top') && resBtn.posX != null && isFinite(Number(resBtn.posX)) && resBtn.posY != null && isFinite(Number(resBtn.posY)) && !resLayoutAdapts(W, H);
             var customRbCenter = hasCustomRbPos ? { cx: W * (Math.max(4, Math.min(96, Number(resBtn.posX))) / 100), cy: H * (Math.max(4, Math.min(96, Number(resBtn.posY))) / 100) } : null;
             var footRes = (typeof resBrandFooterCss === 'function' && resBrandFooterCss().onRes) ? Math.round(H * (resBrand.footerH / 100)) : 0;
             var topLogoBox = (typeof getResLogoBoxPct === 'function') ? getResLogoBoxPct(W, H) : null;
@@ -96785,8 +97025,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var fastDrag = !!(opts && opts.fastDrag);
           var hasVp = !!(opts && Number(opts.vw) > 0 && Number(opts.vh) > 0);
           var simInSetup = !hasVp && !document.body.classList.contains('in-session') && typeof pvOrient !== 'undefined' && pvOrient !== 'auto';
-          var vpW = hasVp ? Number(opts.vw) : (simInSetup ? (pvOrient === 'portrait' ? 720 : 1280) : window.innerWidth);
-          var vpH = hasVp ? Number(opts.vh) : (simInSetup ? (pvOrient === 'portrait' ? 1280 : 800) : window.innerHeight);
+          // In Setup on Auto with a guest monitor open, draw for the guest monitor's shape (what guests will see).
+          var guestScr = (!hasVp && !simInSetup && !document.body.classList.contains('in-session') && typeof pvScreenWH === 'function') ? pvScreenWH() : null;
+          if (guestScr && !guestScr.guest) guestScr = null;
+          var vpW = hasVp ? Number(opts.vw) : (simInSetup ? (pvOrient === 'portrait' ? 720 : 1280) : (guestScr ? guestScr.w : window.innerWidth));
+          var vpH = hasVp ? Number(opts.vh) : (simInSetup ? (pvOrient === 'portrait' ? 1280 : 800) : (guestScr ? guestScr.h : window.innerHeight));
           var wa = 4 / 3;
           try { wa = Math.max(0.5, Math.min(2.4, camAspect())); } catch (e) { }
           var isPort = (vpH && vpW) ? (vpH > vpW) : false;
@@ -105828,7 +106071,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             logoId: resBrand.logoId || '', logoName: resBrand.logoName || '', logoUseWelcome: !!resBrand.logoUseWelcome,
             logoW: resBrand.logoW, logoX: resBrand.logoX, logoY: resBrand.logoY, logoAlign: resBrand.logoAlign || 'center',
             footerId: resBrand.footerId || '', footerName: resBrand.footerName || '',
-            footerH: resBrand.footerH, footerFit: resBrand.footerFit || 'tile', footerOn: resBrand.footerOn || 'result'
+            footerH: resBrand.footerH, footerFit: resBrand.footerFit || 'tile', footerOn: resBrand.footerOn || 'result',
+            madeFor: resBrand.madeFor || ''
           },
           camWinOn: !!camWinOn,
           camWin: { x: camWin.x, y: camWin.y, w: camWin.w, h: camWin.h, r: camWin.r },
@@ -106330,12 +106574,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             resBrand.footerH = isFinite(Number(rb.footerH)) ? Math.max(2, Math.min(25, Number(rb.footerH))) : 7;
             resBrand.footerFit = (rb.footerFit === 'cover' || rb.footerFit === 'contain' || rb.footerFit === 'stretch') ? rb.footerFit : 'tile';
             resBrand.footerOn = (rb.footerOn === 'both' || rb.footerOn === 'welcome') ? rb.footerOn : 'result';
+            resBrand.madeFor = (rb.madeFor === 'portrait' || rb.madeFor === 'landscape') ? rb.madeFor : '';
           } else {
             resBrand.bgId = ''; resBrand.bgName = ''; resBrand.bgFit = 'cover'; resBrand.bgColor = '';
             resBrand.logoId = ''; resBrand.logoName = ''; resBrand.logoUseWelcome = false;
             resBrand.logoW = 24; resBrand.logoX = null; resBrand.logoY = 3; resBrand.logoAlign = 'center';
             resBrand.footerId = ''; resBrand.footerName = ''; resBrand.footerH = 7;
-            resBrand.footerFit = 'tile'; resBrand.footerOn = 'result';
+            resBrand.footerFit = 'tile'; resBrand.footerOn = 'result'; resBrand.madeFor = '';
           }
           try { if (typeof syncResBrandUI === 'function') syncResBrandUI(); } catch (e) { }
           try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }

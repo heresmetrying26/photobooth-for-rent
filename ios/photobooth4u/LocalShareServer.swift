@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import ImageIO
+import AVFoundation
 
 /**
  * photobooth4u — iOS Local Share Server
@@ -533,6 +534,17 @@ class LocalShareServer {
                     return
                 }
             }
+            // A video gets a still JPEG for the grid. With none, say so: sending the whole video to an <img> would download it
+            // for nothing (the grid then falls back to a <video> tile).
+            let isVid = lower.hasSuffix(".mp4") || lower.hasSuffix(".m4v") || lower.hasSuffix(".mov")
+            if isVid {
+                if let jpg = videoThumbJpeg(fileUrl) {
+                    sendResponse(sock, status: 200, type: "image/jpeg", body: jpg, extraHeaders: ["Cache-Control: public, max-age=600"], headOnly: headOnly)
+                } else {
+                    sendResponse(sock, status: 404, type: "text/plain", body: Data("No preview".utf8), headOnly: headOnly)
+                }
+                return
+            }
             sendFileResponse(sock, fileUrl: fileUrl, filename: filename, query: "", rangeHeader: rangeHeader, headOnly: headOnly)
             return
         }
@@ -551,6 +563,33 @@ class LocalShareServer {
         }
 
         sendResponse(sock, status: 404, type: "text/plain", body: Data("Not Found".utf8), headOnly: headOnly)
+    }
+
+    // A still of a video near the 1 s mark, longest side 360, kept in the event folder's .thumbs (made again if the video is newer).
+    // A grid of <video> tiles makes an iPad download part of every big video: later tiles stay black and the tapped one loads slowly.
+    private func videoThumbJpeg(_ fileUrl: URL) -> Data? {
+        let fm = FileManager.default
+        let tdir = fileUrl.deletingLastPathComponent().appendingPathComponent(".thumbs", isDirectory: true)
+        let tf = tdir.appendingPathComponent(fileUrl.deletingPathExtension().lastPathComponent + ".jpg")
+        let vidDate = (try? fm.attributesOfItem(atPath: fileUrl.path)[.modificationDate] as? Date) ?? nil
+        if let tDate = (try? fm.attributesOfItem(atPath: tf.path)[.modificationDate] as? Date) ?? nil,
+           vidDate == nil || tDate >= vidDate!, let cached = try? Data(contentsOf: tf), !cached.isEmpty {
+            return cached
+        }
+        return autoreleasepool { () -> Data? in
+            let asset = AVURLAsset(url: fileUrl)
+            let gen = AVAssetImageGenerator(asset: asset)
+            gen.appliesPreferredTrackTransform = true
+            gen.maximumSize = CGSize(width: 360, height: 360)
+            gen.requestedTimeToleranceBefore = CMTime(seconds: 1, preferredTimescale: 600)
+            gen.requestedTimeToleranceAfter = CMTime(seconds: 1, preferredTimescale: 600)
+            var cg: CGImage? = try? gen.copyCGImage(at: CMTime(seconds: 1, preferredTimescale: 600), actualTime: nil)
+            if cg == nil { cg = try? gen.copyCGImage(at: .zero, actualTime: nil) }
+            guard let img = cg, let jpg = UIImage(cgImage: img).jpegData(compressionQuality: 0.72) else { return nil }
+            try? fm.createDirectory(at: tdir, withIntermediateDirectories: true)
+            try? jpg.write(to: tf, options: .atomic)
+            return jpg
+        }
     }
 
     private func esc(_ s: String) -> String {

@@ -1243,7 +1243,7 @@ app.whenReady().then(async () => {
   try { setBoothHtml(decryptBooth()); } catch (e) { console.error('booth', e); dialog.showErrorBox('photobooth4u', 'This copy of the app is damaged. Please download it again.'); app.quit(); return; }
   initPhotos({
     root: settings.photos || join(app.getPath('pictures'), 'photobooth4u'), dataDir: dataDir(),
-    makeThumb: async (f) => { const im = nativeImage.createFromPath(f); if (im.isEmpty()) return null; const s = im.getSize(); return im.resize(s.width > s.height ? { height: 360, quality: 'good' } : { width: 360, quality: 'good' }).toJPEG(72); }
+    makeThumb: async (f) => { if (/\.(mp4|m4v|mov|webm)$/i.test(f)) return SPIN.videoPoster(f, 360); const im = nativeImage.createFromPath(f); if (im.isEmpty()) return null; const s = im.getSize(); return im.resize(s.width > s.height ? { height: 360, quality: 'good' } : { width: 360, quality: 'good' }).toJPEG(72); }
   });
   setSpinDir(settings.spinDir || null);
   const userFxDir = join(dataDir(), 'spin-fx');

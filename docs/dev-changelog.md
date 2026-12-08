@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-08 — Release Android 1.2.81, iPad & iPhone 1.1.89 & Website: 360 video stills in the Sharing Station, centred QR box
+
+- **Report (Monique, 360 booth on an iPhone serving the station, iPad Safari on `172.20.10.4:47777`, iPhone hotspot):** Sharing Station grid showed black tiles for older 360 videos and a tapped video took long to start.
+- **Cause:** every video tile was `<video src="/f/<mp4>#t=0.1" preload="metadata">`. Each fetches ranges of the full MP4 over the hotspot; Safari only loads a few media elements at a time, so later tiles never paint and they compete with the tapped video. `/t/` had no video case (desktop/Android sent the whole MP4, iOS streamed it).
+- **Fix:** `/t/<video>` returns a still JPEG, cached in `.thumbs`, or 404 when none can be made. iOS: `LocalShareServer.videoThumbJpeg()` (`AVAssetImageGenerator`, 1 s mark, max 360). Android: `LocalShareServer.videoThumbFor()` (`MediaMetadataRetriever`). Desktop (in main, ships with the next desktop tag): `SPIN.videoPoster()` (bundled ffmpeg, shortest side 360) via `makeThumb` in `main.mjs`, route in `photos.mjs`, event gallery uses stills (`VID_TILE_FALLBACK`). Station grid in all three copies uses `<img class="vthumb">` with an error fallback to the old `<video>` tile; the modal video gets `poster=thumbUrl preload="auto"`.
+- **Android 360 QR box:** `SpinArmActivity.buildStationOverlay` and `SpinQuickShareActivity`: the white `FrameLayout` behind the QR had no layout params, so the vertical `LinearLayout` stretched it to full card width with the QR top-left. Now `WRAP_CONTENT` + `CENTER_HORIZONTAL`, image `Gravity.CENTER`; pairing QR up to 210 dp. iOS QR boxes already centred (stack `alignment = .center`), unchanged.
+- **Checked:** `desktop/test/test-station-video-thumbs.mjs` (real ffmpeg clips, still sizes, 404 for a broken file, page markup) and `test-sharing-station.mjs` PASS; browser pane at iPad sizes: stills ~15 KB each, no `/f/` fetches for good clips, modal plays with poster; iOS `station.html` rendered via a mock server. Kotlin and Swift compiled only by CI; no real iPhone/iPad/Android run.
+
 ## 2026-12-08 — Release Desktop 1.1.167, Android 1.2.80, iPad & iPhone 1.1.88 & Website
 
 - **Self-serve 5-day app trial (`TRIAL` / configured trial password):** `POST /api/license` creates a real 5-day `Test_<Name>` record in `licenses()` (`selfTrial: true`, `trialMid`, `watermark: false`, full `ALL_TEST_PRINT_SIZES` + standard test features, `maxDevices: 1`) when `code` matches `TRIAL` or `settings.trialPassword` (when `trialEnabled` is on) with required `trialName`. Immediately reflected in Admin → Codes → Test (`self-trial` badge + `resettrialdevice` reset button). Web `/api/redeem` unchanged.

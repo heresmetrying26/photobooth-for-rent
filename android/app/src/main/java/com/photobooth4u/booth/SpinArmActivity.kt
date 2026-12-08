@@ -2489,8 +2489,17 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             textSize = 12.5f; setTextColor(Color.parseColor("#B8B4BE")); gravity = Gravity.CENTER
             setPadding(0, px(4), 0, px(12))
         }
-        val qrWrap = FrameLayout(this).apply { background = pillBg("#FFFFFF", 14); setPadding(px(10), px(10), px(10), px(10)) }
-        stationQrImg = ImageView(this).apply { layoutParams = FrameLayout.LayoutParams(px(180), px(180)) }
+        // The white box hugs the QR and sits in the middle (it used to stretch to the card's width with the QR stuck at its left).
+        val stCardW = min(px(340), max(px(260), resources.displayMetrics.widthPixels - px(24)))
+        val qrSide = min(px(210), stCardW - px(40) - px(20))   // card padding 20+20, box padding 10+10
+        val qrWrap = FrameLayout(this).apply {
+            background = pillBg("#FFFFFF", 14); setPadding(px(10), px(10), px(10), px(10))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        }
+        stationQrImg = ImageView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(qrSide, qrSide, Gravity.CENTER)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
         qrWrap.addView(stationQrImg)
         stationUrlLabel = TextView(this).apply {
             textSize = 11.5f; typeface = Typeface.MONOSPACE; setTextColor(Color.WHITE); gravity = Gravity.CENTER
@@ -2508,7 +2517,6 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         copyBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(42)).apply { bottomMargin = px(8) }
         closeBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(40))
         card.addView(title); card.addView(sub); card.addView(qrWrap); card.addView(stationUrlLabel); card.addView(copyBtn); card.addView(closeBtn)
-        val stCardW = min(px(340), max(px(260), resources.displayMetrics.widthPixels - px(24)))
         stationOverlay.addView(card, FrameLayout.LayoutParams(stCardW, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         root.addView(stationOverlay)
     }

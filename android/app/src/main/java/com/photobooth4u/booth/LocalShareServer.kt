@@ -2,6 +2,7 @@ package com.photobooth4u.booth
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Log
 import org.json.JSONArray
@@ -63,6 +64,7 @@ class LocalShareServer(private val store: PBLocal) {
         private const val ROVE_MAX = 80L * 1024L * 1024L
         private const val SPIN_MAX = 1024L * 1024L * 1024L
         private const val THUMB_MAX = 640
+        private val VIDEO_THUMB_EXT = setOf("mp4", "m4v", "mov", "webm")
         private const val SEND_PAGE = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Send a video</title>" +
             "<style>body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#F6F1EA;color:#1C1A1E;padding:24px 18px;text-align:center}h1{font-size:22px;margin:6px 0}p{color:#6B666C}" +
             "label.pick{display:inline-block;margin:18px 0 8px;padding:16px 26px;border-radius:14px;background:#C93D27;color:#fff;font-weight:800;font-size:17px}input{display:none}" +
@@ -393,6 +395,8 @@ class LocalShareServer(private val store: PBLocal) {
         if (kind == "t") {
             val thumb = thumbFor(dir, file)
             if (thumb != null) return sendFile(out, thumb, "image/jpeg", headOnly, "max-age=600", null, null)
+            // No still for a video: say so instead of sending the whole video to an <img>; the grid falls back to a <video> tile.
+            if (file.extension.lowercase(Locale.ROOT) in VIDEO_THUMB_EXT) return sendText(out, 404, "Not Found", "No preview", headOnly)
         }
         if (kind == "p") recordStat(slug, "views")
         val download = query.split("&").any { it == "dl=1" || it.startsWith("dl=") && it.length > 3 }
@@ -695,6 +699,7 @@ class LocalShareServer(private val store: PBLocal) {
     // A small JPEG of a photo for the grid, made once and kept in the event folder (.thumbs).
     private fun thumbFor(dir: File, file: File): File? {
         val ext = file.extension.lowercase(Locale.ROOT)
+        if (ext in VIDEO_THUMB_EXT) return videoThumbFor(dir, file)
         if (ext != "jpg" && ext != "jpeg" && ext != "png" && ext != "webp") return null
         val tdir = File(dir, ".thumbs")
         val tf = File(tdir, file.nameWithoutExtension + ".jpg")
@@ -728,6 +733,42 @@ class LocalShareServer(private val store: PBLocal) {
             } catch (e: Throwable) {
                 Log.w(TAG, "No preview for ${file.name}", e)
                 return null            // the full photo is sent instead
+            }
+        }
+    }
+
+    // A still JPEG of a video (about the 1 s mark) for the Sharing Station / gallery grid, kept in .thumbs like photo previews.
+    // A grid of <video> tiles makes an iPad download part of every big video: later tiles stay black and the tapped one loads slowly.
+    private fun videoThumbFor(dir: File, file: File): File? {
+        val tdir = File(dir, ".thumbs")
+        val tf = File(tdir, file.nameWithoutExtension + ".jpg")
+        if (tf.isFile && tf.lastModified() >= file.lastModified()) return tf
+        synchronized(thumbLock) {
+            if (tf.isFile && tf.lastModified() >= file.lastModified()) return tf
+            val mmr = MediaMetadataRetriever()
+            try {
+                mmr.setDataSource(file.path)
+                val frame = mmr.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: mmr.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: return null
+                val scale = 360f / maxOf(frame.width, frame.height)
+                val small = if (scale < 1f) {
+                    Bitmap.createScaledBitmap(frame, maxOf(1, Math.round(frame.width * scale)), maxOf(1, Math.round(frame.height * scale)), true)
+                } else frame
+                tdir.mkdirs()
+                val tmp = File(tdir, "${file.nameWithoutExtension}.tmp.${System.nanoTime()}")
+                FileOutputStream(tmp).use { small.compress(Bitmap.CompressFormat.JPEG, 72, it) }
+                if (!tmp.renameTo(tf)) {
+                    try { FileOutputStream(tf).use { small.compress(Bitmap.CompressFormat.JPEG, 72, it) } } finally { tmp.delete() }
+                }
+                if (small !== frame) small.recycle()
+                frame.recycle()
+                return tf
+            } catch (e: Throwable) {
+                Log.w(TAG, "No video preview for ${file.name}", e)
+                return null
+            } finally {
+                try { mmr.release() } catch (_: Throwable) { }
             }
         }
     }

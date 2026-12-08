@@ -1167,6 +1167,27 @@ export async function extractFrames({ inputPath, times = [1.0] }) {
   return results;
 }
 
+// A small JPEG still of a video for gallery grids (Sharing Station). A grid of <video> tiles makes a phone or iPad download
+// part of every big MP4 just to show one picture: Safari loads only a few at a time, so later tiles stay black and they hold up
+// the video the guest taps. One frame near the 1 s mark (0 s for very short clips), shortest side `maxSide` like photo previews. Returns a Buffer or null.
+export async function videoPoster(inputPath, maxSide = 360) {
+  const bin = await findFfmpeg();
+  if (!bin || !existsSync(inputPath)) return null;
+  const dir = tempDir || os.tmpdir();
+  mkdirSync(dir, { recursive: true });
+  const side = Math.max(64, Math.min(1080, Math.round(Number(maxSide) || 360)));
+  const scale = "scale='if(gt(iw,ih),-2," + side + ")':'if(gt(iw,ih)," + side + ",-2)'";
+  for (const at of ['1', '0']) {
+    const out = join(dir, 'poster_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) + '.jpg');
+    const r = await run(bin, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', at, '-i', inputPath, '-frames:v', '1', '-vf', scale, '-q:v', '5', out], { timeout: 20000 });
+    if (r.code === 0 && existsSync(out)) {
+      try { const buf = readFileSync(out); if (buf.length) return buf; } catch { /* try next */ } finally { try { unlinkSync(out); } catch { /* ignore */ } }
+    }
+    try { unlinkSync(out); } catch { /* not made */ }
+  }
+  return null;
+}
+
 // Prepares a compact 45-second 128 kbps AAC (.m4a) clip (~700 KB) of a 360 music track
 // so it stays comfortably under Netlify's 6 MB payload ceiling and plays natively on iOS & Android.
 export async function prepareSyncAudio(inputPath, maxSec = 45) {

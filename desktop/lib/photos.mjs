@@ -128,6 +128,8 @@ export function getWallCue() {
 const safeName = (v) => String(v || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[. ]+|[. ]+$/g, '').slice(0, 80);
 const IMG_RE = /\.(jpe?g|png|webp|gif|mp4|webm|mov|m4v)$/i;
 const VIDEO_RE = /\.(mp4|webm|mov|m4v)$/i;
+// Inline onerror for a video's still preview <img data-v="<video url>">: when no still can be made, show the old <video> tile.
+const VID_TILE_FALLBACK = "this.onerror=null;var v=document.createElement('video');v.muted=true;v.setAttribute('playsinline','');v.preload='metadata';v.src=this.getAttribute('data-v')+'#t=0.1';this.parentNode.replaceChild(v,this)";
 const isGifFile = (n) => /\.gif$/i.test(n) || (VIDEO_RE.test(n) && /_gif[._]/i.test(n));
 const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
 
@@ -2601,10 +2603,19 @@ function render() {
     var isVid = isVideoItem(f);
     var pillLabel = f.kind === 'guestbook' ? 'Message' : f.kind === 'gif' ? 'GIF' : '360';
     var thumb = isVid
-      ? '<video src="' + f.url + '#t=0.1" preload="metadata" muted playsinline></video><div class="play-pill"><i>▶</i> ' + pillLabel + '</div>' + (f.look ? '<div style="position:absolute;left:8px;bottom:10px;max-width:60%;background:rgba(212,175,55,.92);color:#000;border-radius:14px;padding:3px 9px;font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">✨ ' + lk(f.look) + '</div>' : '')
+      ? '<img class="vthumb" src="' + f.thumbUrl + '" loading="lazy" alt="" data-v="' + f.url + '"><div class="play-pill"><i>▶</i> ' + pillLabel + '</div>' + (f.look ? '<div style="position:absolute;left:8px;bottom:10px;max-width:60%;background:rgba(212,175,55,.92);color:#000;border-radius:14px;padding:3px 9px;font-size:10.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">✨ ' + lk(f.look) + '</div>' : '')
       : '<img src="' + f.thumbUrl + '" loading="lazy" alt="">';
     return '<div class="card" data-name="' + f.name + '">' + thumb + '<div class="time">' + timeAgo(f.mtime) + '</div></div>';
   }).join('');
+
+  // A video's still preview failed (old server, ffmpeg missing): show the old <video> tile instead.
+  g.querySelectorAll('img.vthumb').forEach(function(im){
+    im.addEventListener('error', function(){
+      var v = document.createElement('video'); v.muted = true; v.setAttribute('playsinline', ''); v.preload = 'metadata';
+      v.src = im.getAttribute('data-v') + '#t=0.1';
+      if (im.parentNode) im.parentNode.replaceChild(v, im);
+    }, { once: true });
+  });
 
   g.querySelectorAll('.card').forEach(function(card){
     card.addEventListener('click', function(){
@@ -2651,7 +2662,7 @@ function openModal(it, sessionItems) {
   if (shareDescription) shareDescription.textContent = mediaCopy.description;
   
   if (it.kind === 'video' || it.kind === 'guestbook') {
-    med.innerHTML = '<video src="' + it.url + '" controls autoplay loop playsinline></video>';
+    med.innerHTML = '<video src="' + it.url + '"' + (it.thumbUrl ? ' poster="' + it.thumbUrl + '"' : '') + ' preload="auto" controls autoplay loop playsinline></video>';
     dl.textContent = it.kind === 'guestbook' ? 'Save Message' : 'Save Video';
     var oldCap = document.getElementById('lookCap'); if (oldCap) oldCap.remove();
     if (it.look) { var cap = document.createElement('div'); cap.id = 'lookCap'; cap.textContent = '✨ ' + it.look; cap.style.cssText = 'margin:0 0 8px;font-weight:800;font-size:14px;color:#D4AF37;text-align:center'; dl.parentNode.insertBefore(cap, dl); }
@@ -3657,7 +3668,7 @@ async function handleShare(req, res) {
         const k = kindOf(n);
         const isVid = VIDEO_RE.test(n);
         const thumb = isVid
-          ? '<video preload="metadata" muted playsinline src="/e/' + m[1] + '/f/' + encodeURIComponent(n) + '#t=0.1"></video>' +
+          ? '<img loading="lazy" alt="" src="/e/' + m[1] + '/t/' + encodeURIComponent(n) + '" data-v="/e/' + m[1] + '/f/' + encodeURIComponent(n) + '" onerror="' + VID_TILE_FALLBACK + '">' +
             (k === 'gif' ? '' : '<span style="position:absolute;right:8px;bottom:8px;width:32px;height:32px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px">&#9654;</span>')
           : '<img loading="lazy" alt="" src="/e/' + m[1] + '/t/' + encodeURIComponent(n) + '">';
         return '<a href="/e/' + m[1] + '/p/' + encodeURIComponent(n) + '" data-kind="' + k + '" style="position:relative">' + thumb + '</a>';
@@ -3745,6 +3756,13 @@ async function handleShare(req, res) {
   if (m[2] === 't' && thumbFn && /^image\/(jpeg|png|webp)$/.test(type)) {
     const tf = await ensureThumb(dir, file, full);
     if (tf && existsSync(tf)) return serveFile(req, res, tf, 'image/jpeg');
+  }
+  // A video's preview is a still JPEG (ffmpeg). If none can be made, say so: sending the whole video to an <img> would
+  // download it for nothing. The grid then falls back to a <video> tile.
+  if (m[2] === 't' && VIDEO_RE.test(file)) {
+    const tf = thumbFn ? await ensureThumb(dir, file, full) : null;
+    if (tf && existsSync(tf)) return serveFile(req, res, tf, 'image/jpeg');
+    return send(res, 404, 'text/plain', 'No preview');
   }
   const extra = {};
   if (url.searchParams.get('dl')) {

@@ -389,13 +389,15 @@ class SpinQuickShareActivity : AppCompatActivity() {
             setPadding(0, px(4), 0, px(12))
         }
 
+        // The white box hugs the QR and sits in the middle (it used to stretch to the card's width with the QR stuck at its left).
         val qrBg = FrameLayout(this).apply {
             background = roundedBg("#FFFFFF", 14)
             setPadding(px(10), px(10), px(10), px(10))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL }
         }
         qrImage = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = FrameLayout.LayoutParams(px(172), px(172))
+            layoutParams = FrameLayout.LayoutParams(px(172), px(172), Gravity.CENTER)
         }
         qrBg.addView(qrImage)
 

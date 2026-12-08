@@ -459,6 +459,14 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-08', title: 'Android 1.2.81, iPad & iPhone 1.1.89 & Website: 360 videos load faster on the Sharing Station, neater QR box', for: ['website', 'android', 'ipad'], android: '1.2.81', ipad: '1.1.89',
+    items: [
+      '🎬 Sharing Station with 360 videos: each video in the gallery now shows a small preview picture instead of loading the whole video. Older videos no longer show as black squares, and the video a guest taps starts much sooner, even over a phone hotspot.',
+      '▶️ When you open a 360 video on the Sharing Station, its preview picture shows right away while the video loads.',
+      '🔳 Android 360 Arm Camera: the white box behind the QR code (on the Station screen and after each recording) now fits the QR and sits in the middle, instead of a wide white box with the QR at one side.'
+    ]
+  },
+  {
     date: '2026-12-08', title: 'Desktop 1.1.167, Android 1.2.80, iPad & iPhone 1.1.88 & Website: 5-day free app trial with code TRIAL and tablet start-screen scroll fix', for: ['website', 'app', 'android', 'ipad'], app: '1.1.167', android: '1.2.80', ipad: '1.1.88',
     items: [
       '🎁 Free 5-day trial on the Windows, Mac, Android and iPad apps: enter code TRIAL and type your name to start testing right away with all booth features unlocked and no watermark. The trial can be used once per device.',

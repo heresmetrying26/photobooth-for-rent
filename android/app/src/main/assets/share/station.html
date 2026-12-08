@@ -834,10 +834,19 @@
         var isVid = isVideoItem(f);
         var pillLabel = f.kind === 'guestbook' ? 'Message' : f.kind === 'gif' ? 'GIF' : '360';
         var thumb = isVid
-          ? '<video src="' + f.url + '#t=0.1" preload="metadata" muted playsinline></video><div class="play-pill"><i>▶</i> ' + pillLabel + '</div>'
+          ? '<img class="vthumb" src="' + f.thumbUrl + '" loading="lazy" alt="" data-v="' + f.url + '"><div class="play-pill"><i>▶</i> ' + pillLabel + '</div>'
           : '<img src="' + f.thumbUrl + '" loading="lazy" alt="">';
         return '<div class="card" data-name="' + f.name + '">' + thumb + '<div class="time">' + timeAgo(f.mtime) + '</div></div>';
       }).join('');
+
+      // A video's still preview failed (old server, no preview): show the old <video> tile instead.
+      g.querySelectorAll('img.vthumb').forEach(function (im) {
+        im.addEventListener('error', function () {
+          var v = document.createElement('video'); v.muted = true; v.setAttribute('playsinline', ''); v.preload = 'metadata';
+          v.src = im.getAttribute('data-v') + '#t=0.1';
+          if (im.parentNode) im.parentNode.replaceChild(v, im);
+        }, { once: true });
+      });
 
       g.querySelectorAll('.card').forEach(function (card) {
         card.addEventListener('click', function () {
@@ -884,7 +893,7 @@
       if (shareDescription) shareDescription.textContent = mediaCopy.description;
 
       if (it.kind === 'video' || it.kind === 'guestbook') {
-        med.innerHTML = '<video src="' + it.url + '" controls autoplay loop playsinline></video>';
+        med.innerHTML = '<video src="' + it.url + '"' + (it.thumbUrl ? ' poster="' + it.thumbUrl + '"' : '') + ' preload="auto" controls autoplay loop playsinline></video>';
         dl.textContent = it.kind === 'guestbook' ? 'Save Message' : 'Save Video';
       } else if (it.kind === 'solo') {
         med.innerHTML = '<img src="' + it.url + '" alt="">';

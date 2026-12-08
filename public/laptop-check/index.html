@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>photobooth4u · Laptop check</title>
+<style>
+  :root{--bg:#f6f3ee;--card:#fff;--ink:#1d1a1f;--dim:#666068;--line:#e3dcd0;--accent:#c93d27;--green:#15803d;--amber:#b45309;--red:#b91c1c;--blue:#1d4ed8;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.5}
+  .wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-size:22px;margin:0 0 4px;letter-spacing:-.02em}
+  .lead{color:var(--dim);margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+  .card h2{font-size:17px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+  .num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-size:14px;flex:none}
+  .muted{color:var(--dim);font-size:14px}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:11px 16px;border-radius:11px;font-size:15px;font-weight:700;cursor:pointer}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn.green{background:var(--green);color:#fff;border-color:var(--green)}
+  .btn:disabled{opacity:.55;cursor:default}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+  ol.steps{margin:8px 0 0;padding-left:20px} ol.steps li{margin:4px 0}
+  kbd{font-family:var(--mono);font-size:12.5px;background:#f1ece4;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px}
+  .results{margin-top:12px;display:grid;gap:6px}
+  .res{display:grid;grid-template-columns:22px 170px 1fr;gap:8px;align-items:baseline;font-size:14px;padding:6px 8px;border-radius:9px;background:#faf7f2}
+  .res .k{font-weight:700} .res .v{font-family:var(--mono);font-size:13px;word-break:break-word}
+  .res.bad{background:#fef2f2} .res.warn{background:#fffbeb}
+  .dot{width:12px;height:12px;border-radius:50%;margin-top:4px;background:var(--green)}
+  .res.bad .dot{background:var(--red)} .res.warn .dot{background:#f59e0b} .res.info .dot{background:#94a3b8}
+  textarea,input[type=text]{width:100%;font-family:var(--mono);font-size:13px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fcfbf8}
+  input[type=text]{font-family:inherit;font-size:15px}
+  textarea{min-height:140px}
+  .note{padding:12px 14px;border-radius:12px;font-size:14px;margin-top:10px;border:1.5px solid}
+  .note.bad{background:#fef2f2;border-color:#fca5a5;color:#991b1b}
+  .note.ok{background:#f0fdf4;border-color:#86efac;color:#166534}
+  .note.warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}
+  .hidden{display:none}
+  video{width:200px;border-radius:10px;background:#111;display:none;margin-top:8px}
+  pre.cmd{background:#121317;color:#e5e7eb;font-family:var(--mono);font-size:12px;border-radius:10px;padding:10px;max-height:110px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:10px 0 0}
+  @media (max-width:560px){.res{grid-template-columns:22px 1fr}.res .v{grid-column:2}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>photobooth4u · Laptop check</h1>
+  <p class="lead">Open this page <b>on the laptop that has the problem</b>, in Edge or Chrome. It checks the laptop and sends the results to photobooth4u support. It sends no photos, and it changes nothing on the laptop.</p>
+
+  <div class="card">
+    <h2><span class="num">0</span> Close photobooth4u first</h2>
+    <p class="muted">If the app says "Not Responding", press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Esc</kbd> to open Task Manager, click <b>photobooth4u</b>, then click <b>End task</b>. Unplug the camera for now.</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">1</span> Check the laptop</h2>
+    <p class="muted">Takes about 20 seconds. If the browser asks to use the camera, click <b>Allow</b>.</p>
+    <div class="row"><button class="btn primary" id="runBtn">Run the check</button><span class="muted" id="runState"></span></div>
+    <video id="vid" muted playsinline></video>
+    <div class="results" id="results"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span> Windows check</h2>
+    <p class="muted">This reads the app's own log and the laptop's details. It only reads; it changes nothing.</p>
+    <ol class="steps">
+      <li>Click <b>Copy the command</b>.</li>
+      <li>Right-click the Windows <b>Start</b> button, then click <b>Terminal</b> (or <b>Windows PowerShell</b>).</li>
+      <li>Right-click inside the window to paste, then press <kbd>Enter</kbd>. If it asks about pasting more than one line, click <b>Paste anyway</b>.</li>
+      <li>When it says <b>Done</b>, come back here, click in the box below and press <kbd>Ctrl</kbd> + <kbd>V</kbd>.</li>
+    </ol>
+    <div class="row"><button class="btn" id="copyCmd">Copy the command</button><span class="muted" id="copyState"></span></div>
+    <pre class="cmd" id="cmdPreview"></pre>
+    <textarea id="winOut" placeholder="Paste the Windows result here (Ctrl + V)" style="margin-top:10px"></textarea>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">3</span> Send to support</h2>
+    <input type="text" id="who" placeholder="Your name or licence code" maxlength="80">
+    <textarea id="what" style="min-height:70px;margin-top:8px;font-family:inherit;font-size:14px" placeholder="What happens? e.g. The app goes Not Responding as soon as I open it" maxlength="300"></textarea>
+    <div class="row">
+      <button class="btn green" id="sendBtn">Send to support</button>
+      <button class="btn" id="copyAll">Copy everything</button>
+      <span class="muted" id="sendState"></span>
+    </div>
+    <div id="sendNote"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">4</span> Try starting in Safe graphics (optional)</h2>
+    <p class="muted">Safe graphics turns off the laptop's graphics chip for the app. If the app freezes because of the graphics driver, it often opens this way. Copy, paste in Terminal the same way, press <kbd>Enter</kbd>. Tell support if it opened.</p>
+    <div class="row"><button class="btn" id="copySafe">Copy the Safe graphics command</button><span class="muted" id="safeState"></span></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var checks = [];   // {k, v, s: ok|warn|bad|info}
+  var hints = [];
+
+  // ---- Windows check (read-only). One statement per entry; joined into one paste-able block.
+  var PS = [
+    "$ErrorActionPreference='SilentlyContinue'",
+    "$o=New-Object System.Collections.Generic.List[string]",
+    "function A($s){$o.Add([string]$s)}",
+    "$dir=Join-Path $env:APPDATA 'photobooth4u'",
+    "$log=Join-Path $dir 'camera.log'",
+    "A '--- camera.log (last 35 lines, camera polling left out) ---'",
+    "if(Test-Path $log){Get-Content $log -Tail 2000|Where-Object{$_ -notmatch 'WPD list attempt|CM_Get_Device_Interface_List|WPD devices found'}|Select-Object -Last 35|ForEach-Object{A $_}}else{A 'camera.log: not found'}",
+    "A '--- Windows events (7 days) ---'",
+    "Get-WinEvent -FilterHashtable @{LogName='Application';Id=1000,1002;StartTime=(Get-Date).AddDays(-7)} -MaxEvents 300|Where-Object{$_.Message -match 'photobooth4u'}|Select-Object -First 6|ForEach-Object{$m=(($_.Message -split \"`r?`n\")|Where-Object{$_ -match 'name|module|Exception|code|Hang'}|Select-Object -First 4) -join ' | ';A ('Event '+$_.Id+' '+$_.TimeCreated.ToString('MM-dd HH:mm')+': '+$m)}",
+    "A '--- laptop ---'",
+    "$os=Get-CimInstance Win32_OperatingSystem",
+    "$cs=Get-CimInstance Win32_ComputerSystem",
+    "$cpu=Get-CimInstance Win32_Processor|Select-Object -First 1",
+    "A ('PC: '+$cs.Manufacturer+' '+$cs.Model)",
+    "A ('Windows: '+$os.Caption+' '+$os.Version+' '+$os.OSArchitecture+' / CPU arch '+$env:PROCESSOR_ARCHITECTURE)",
+    "A ('CPU: '+$cpu.Name.Trim()+' cores='+$cpu.NumberOfCores+' threads='+$cpu.NumberOfLogicalProcessors+' load='+$cpu.LoadPercentage+'%')",
+    "A ('RAM: total '+[math]::Round($cs.TotalPhysicalMemory/1GB,1)+' GB, free '+[math]::Round($os.FreePhysicalMemory/1MB,1)+' GB')",
+    "Get-CimInstance Win32_VideoController|ForEach-Object{A ('GPU: '+$_.Name+' driver '+$_.DriverVersion+' '+$(if($_.DriverDate){$_.DriverDate.ToString('yyyy-MM-dd')}))}",
+    "A ('Disk C free: '+[math]::Round((Get-PSDrive C).Free/1GB,1)+' GB')",
+    "A ('Power plan: '+((powercfg /getactivescheme) -replace '.*\\(|\\).*',''))",
+    "$b=Get-CimInstance Win32_Battery|Select-Object -First 1",
+    "if($b){A ('Battery: '+$b.EstimatedChargeRemaining+'% status '+$b.BatteryStatus+' (2 = plugged in)')}",
+    "A ('Uptime: '+[math]::Round(((Get-Date)-$os.LastBootUpTime).TotalHours,1)+' h')",
+    "$exe=@(\"$env:ProgramFiles\\photobooth4u\\photobooth4u.exe\",\"$env:LOCALAPPDATA\\Programs\\photobooth4u\\photobooth4u.exe\")|Where-Object{Test-Path $_}|Select-Object -First 1",
+    "if($exe){A ('App: '+((Get-Item $exe).VersionInfo.ProductVersion -replace '\.0$','')+' installed '+$(if($exe -like ($env:ProgramFiles+'*')){'for all users'}else{'for this user only'}))}else{A 'App: photobooth4u.exe not found'}",
+    "$p=@(Get-Process photobooth4u)",
+    "A ('App running now: '+$p.Count+' process(es); windows not responding: '+@($p|Where-Object{$_.MainWindowHandle -ne 0 -and -not $_.Responding}).Count)",
+    "if(Test-Path (Join-Path $dir 'graphics.json')){A ('graphics.json: '+((Get-Content (Join-Path $dir 'graphics.json') -Raw) -replace '\\s',''))}",
+    "if(Test-Path $log){A ('camera.log size: '+[math]::Round((Get-Item $log).Length/1MB,1)+' MB')}",
+    "Get-PnpDevice -Class Camera,Image -PresentOnly|ForEach-Object{A ('Camera device: '+$_.FriendlyName+' ['+$_.Status+']')}",
+    "Get-Printer|Select-Object -First 6|ForEach-Object{A ('Printer: '+$_.Name+' ['+$_.PrinterStatus+']')}",
+    "Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct|ForEach-Object{A ('Antivirus: '+$_.displayName)}",
+    "Get-Process|Sort-Object CPU -Descending|Select-Object -First 6|ForEach-Object{A ('Busy app: '+$_.ProcessName+' cpu '+[math]::Round($_.CPU)+'s mem '+[math]::Round($_.WorkingSet64/1MB)+' MB')}",
+    "Set-Clipboard -Value ($o -join \"`n\")",
+    "Write-Host ''",
+    "Write-Host 'Done. The result is copied. Go back to the Laptop check page and press Ctrl+V in the box.' -ForegroundColor Green"
+  ];
+  var PS_TEXT = PS.join('\n');
+  var SAFE_TEXT = "$e=@(\"$env:ProgramFiles\\photobooth4u\\photobooth4u.exe\",\"$env:LOCALAPPDATA\\Programs\\photobooth4u\\photobooth4u.exe\")|Where-Object{Test-Path $_}|Select-Object -First 1; Get-Process photobooth4u -ErrorAction SilentlyContinue|Stop-Process -Force; Start-Sleep 2; Start-Process $e -ArgumentList '--safe-graphics'";
+  $('cmdPreview').textContent = PS_TEXT;
+
+  function copy(text, stateEl) {
+    var done = function () { stateEl.textContent = 'Copied ✓'; setTimeout(function () { stateEl.textContent = ''; }, 4000); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+    } else fallback();
+    function fallback() {
+      var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); done(); } catch (e) { stateEl.textContent = 'Could not copy. Select the text and press Ctrl+C.'; }
+      t.remove();
+    }
+  }
+  $('copyCmd').onclick = function () { copy(PS_TEXT, $('copyState')); };
+  $('copySafe').onclick = function () { copy(SAFE_TEXT, $('safeState')); };
+
+  function add(k, v, s) {
+    checks.push({ k: k, v: String(v), s: s || 'ok' });
+    var d = document.createElement('div');
+    d.className = 'res ' + (s || 'ok');
+    d.innerHTML = '<span class="dot"></span><span class="k"></span><span class="v"></span>';
+    d.querySelector('.k').textContent = k; d.querySelector('.v').textContent = v;
+    $('results').appendChild(d);
+  }
+  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  function timeout(p, ms) { return Promise.race([p, wait(ms).then(function () { throw new Error('timeout'); })]); }
+
+  async function runChecks() {
+    checks = []; hints = []; $('results').innerHTML = '';
+    var btn = $('runBtn'); btn.disabled = true;
+    var st = $('runState');
+    try {
+      st.textContent = 'Reading the laptop…';
+      // Browser + CPU type
+      var arch = '', bits = '', winVer = '', brand = '';
+      if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+        try {
+          var h = await navigator.userAgentData.getHighEntropyValues(['architecture', 'bitness', 'platformVersion', 'fullVersionList']);
+          arch = h.architecture || ''; bits = h.bitness || '';
+          var major = parseInt(String(h.platformVersion || '0').split('.')[0], 10);
+          winVer = navigator.userAgentData.platform === 'Windows' ? (major >= 13 ? 'Windows 11' : major > 0 ? 'Windows 10' : 'Windows') : navigator.userAgentData.platform;
+          var fl = (h.fullVersionList || []).filter(function (x) { return !/Not.?A.?Brand/i.test(x.brand); });
+          var b = fl.filter(function (x) { return !/Chromium/i.test(x.brand); })[0] || fl[0];
+          brand = b ? b.brand + ' ' + b.version.split('.')[0] : '';
+        } catch (e) {}
+      }
+      add('Browser', (brand || navigator.userAgent.slice(0, 80)) + (winVer ? ' on ' + winVer : ''), 'info');
+      if (arch) {
+        var arm = /arm/i.test(arch);
+        add('Processor type', arch + (bits ? ' ' + bits + '-bit' : '') + (arm ? ' (ARM / Snapdragon)' : ''), arm ? 'bad' : 'ok');
+        if (arm) hints.push('This laptop has an ARM (Snapdragon) processor. The photobooth4u Windows app is made for Intel/AMD laptops, so Windows has to translate it, and camera and printer drivers may not work. Tell support the exact laptop model.');
+      }
+      var cores = navigator.hardwareConcurrency || 0;
+      add('Processor threads', cores || 'unknown', cores && cores < 4 ? 'warn' : 'ok');
+      var mem = navigator.deviceMemory;
+      if (mem) { add('Memory (RAM)', (mem >= 8 ? '8 GB or more' : mem + ' GB'), mem < 8 ? 'warn' : 'ok'); if (mem < 8) hints.push('Less than 8 GB of RAM. Close other apps (Chrome tabs, games, Zoom) before opening photobooth4u.'); }
+      add('Screen', screen.width + '×' + screen.height + ' at ' + Math.round((window.devicePixelRatio || 1) * 100) + '% scaling', 'info');
+
+      // Graphics
+      st.textContent = 'Checking graphics…';
+      var gpu = 'none', soft = false;
+      try {
+        var c = document.createElement('canvas');
+        var gl = c.getContext('webgl', { failIfMajorPerformanceCaveat: true });
+        if (!gl) { soft = true; gl = c.getContext('webgl'); }
+        if (gl) {
+          var ext = gl.getExtension('WEBGL_debug_renderer_info');
+          gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+          if (/SwiftShader|Basic Render|llvmpipe|Software/i.test(gpu)) soft = true;
+        }
+      } catch (e) { gpu = 'error: ' + e.message; }
+      add('Graphics', String(gpu).replace(/^ANGLE \(|\)$/g, '') + (soft ? ' (software only)' : ''), gpu === 'none' || soft ? 'bad' : 'ok');
+      if (gpu === 'none' || soft) hints.push('The graphics chip is not working in the browser (software only). Update the graphics driver from the laptop maker (ASUS: MyASUS app > System Update), then restart the laptop.');
+
+      // Speed (CPU)
+      st.textContent = 'Testing speed…';
+      await wait(50);
+      var n = 0, t0 = performance.now(), x = 0;
+      while (performance.now() - t0 < 400) { for (var i = 0; i < 20000; i++) x += Math.sqrt(i * n + 1); n++; }
+      var score = Math.round(n / 4);
+      add('Speed score', score + (score < 60 ? ' (slow)' : ''), score < 60 ? 'warn' : 'ok');
+      if (score < 60) hints.push('The laptop is running slowly right now. Plug in the charger, set Windows power mode to Best performance, and close other apps.');
+
+      // Photo work (canvas)
+      var cv = document.createElement('canvas'); cv.width = 1800; cv.height = 1200;
+      var ctx = cv.getContext('2d');
+      var t1 = performance.now();
+      for (var k = 0; k < 6; k++) {
+        var g = ctx.createLinearGradient(0, 0, 1800, 1200); g.addColorStop(0, '#' + (k * 37 % 255).toString(16).padStart(2, '0') + '5577'); g.addColorStop(1, '#ffcc88');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 1800, 1200);
+        ctx.drawImage(cv, 0, 0, 1800, 1200, 40, 40, 1720, 1120);
+      }
+      var blob = await new Promise(function (r) { cv.toBlob(r, 'image/jpeg', 0.92); });
+      var photoMs = Math.round(performance.now() - t1);
+      add('Photo work test', photoMs + ' ms' + (photoMs > 3000 ? ' (slow)' : ''), photoMs > 3000 ? 'warn' : 'ok');
+      void blob;
+
+      // Smoothness: frame gaps over 1.5 s
+      st.textContent = 'Checking smoothness…';
+      var gaps = [], last = performance.now(), end = last + 1500;
+      await new Promise(function (r) { (function f(now) { gaps.push(now - last); last = now; if (now < end) requestAnimationFrame(f); else r(); })(last); requestAnimationFrame(function f2(){}); });
+      var worst = Math.round(Math.max.apply(null, gaps.slice(1).concat([0])));
+      if (document.visibilityState === 'visible') add('Longest screen freeze', worst + ' ms', worst > 250 ? 'warn' : 'ok');
+      else add('Longest screen freeze', 'not measured (page was in the background)', 'info');
+
+      // Battery
+      if (navigator.getBattery) {
+        try { var bat = await navigator.getBattery(); add('Charger', bat.charging ? 'plugged in' : 'on battery (' + Math.round(bat.level * 100) + '%)', bat.charging ? 'ok' : 'warn'); if (!bat.charging) hints.push('The laptop is on battery. Windows slows the laptop down on battery: plug in the charger.'); } catch (e) {}
+      }
+
+      // Internet to photobooth4u
+      st.textContent = 'Checking the internet…';
+      try {
+        var t2 = performance.now();
+        var r = await timeout(fetch('/api/updates', { cache: 'no-store' }), 10000);
+        var ms = Math.round(performance.now() - t2);
+        var j = await r.json().catch(function () { return {}; });
+        var latest = j && j.app && j.app.version ? ' · newest app ' + j.app.version : '';
+        add('photobooth4u server', (r.ok ? 'reached' : 'HTTP ' + r.status) + ' in ' + ms + ' ms' + latest, r.ok ? (ms > 3000 ? 'warn' : 'ok') : 'bad');
+      } catch (e) { add('photobooth4u server', 'could not reach (' + e.message + ')', 'bad'); hints.push('The laptop could not reach photobooth4u. Check the internet, or a firewall / antivirus blocking it.'); }
+
+      // Cameras
+      st.textContent = 'Checking cameras (click Allow if asked)…';
+      var stream = null;
+      try {
+        var t3 = performance.now();
+        stream = await timeout(navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }), 15000);
+        var v = $('vid'); v.srcObject = stream; v.style.display = 'block';
+        await timeout(v.play(), 8000);
+        var camMs = Math.round(performance.now() - t3);
+        var tr = stream.getVideoTracks()[0]; var s = tr.getSettings ? tr.getSettings() : {};
+        add('Camera opened', (tr.label || 'camera') + ' · ' + (s.width || '?') + '×' + (s.height || '?') + ' in ' + camMs + ' ms', camMs > 6000 ? 'warn' : 'ok');
+      } catch (e) {
+        var why = e && e.name === 'NotAllowedError' ? 'blocked (Allow was not clicked, or Windows camera privacy is off)' : e && e.message === 'timeout' ? 'did not open within 15 s (camera stuck)' : (e && (e.name + ' ' + e.message)) || 'error';
+        add('Camera opened', why, e && e.message === 'timeout' ? 'bad' : 'warn');
+        if (e && e.message === 'timeout') hints.push('A camera hangs when it is opened. That can freeze the app at start. Unplug extra cameras and close camera apps (OBS, Zoom, Camo, DroidCam, NVIDIA Broadcast).');
+      }
+      try {
+        var devs = await timeout(navigator.mediaDevices.enumerateDevices(), 8000);
+        var cams = devs.filter(function (d) { return d.kind === 'videoinput'; });
+        var names = cams.map(function (d) { return d.label || '(name hidden)'; });
+        var virt = names.filter(function (nm) { return /virtual|obs|snap ?camera|manycam|xsplit|droidcam|iriun|camo|broadcast|epoccam|splitcam|vcam|nvidia/i.test(nm); });
+        add('Cameras found', cams.length + (names.length ? ': ' + names.join(', ') : ''), virt.length ? 'warn' : cams.length ? 'ok' : 'warn');
+        if (virt.length) hints.push('Virtual camera software is installed (' + virt.join(', ') + '). These can make camera lists hang. Close or uninstall them if the app freezes.');
+      } catch (e) { add('Cameras found', 'camera list hung (' + e.message + ')', 'bad'); hints.push('The Windows camera list hangs. That can freeze photobooth4u when it opens. Unplug cameras and close camera apps, then try again.'); }
+      if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+      $('vid').style.display = 'none';
+
+      // Storage
+      try { if (navigator.storage && navigator.storage.estimate) { var est = await navigator.storage.estimate(); add('Browser storage free', Math.round((est.quota - est.usage) / 1e9) + ' GB', 'info'); } } catch (e) {}
+
+      st.textContent = 'Done. Now do step 2.';
+      if (hints.length) {
+        var nd = document.createElement('div'); nd.className = 'note warn';
+        nd.innerHTML = '<b>Things to fix:</b><ul style="margin:6px 0 0;padding-left:18px"></ul>';
+        hints.forEach(function (h) { var li = document.createElement('li'); li.textContent = h; nd.querySelector('ul').appendChild(li); });
+        $('results').appendChild(nd);
+      }
+    } catch (e) {
+      add('Check stopped', e.message || String(e), 'bad');
+      st.textContent = '';
+    }
+    btn.disabled = false; btn.textContent = 'Run the check again';
+  }
+  $('runBtn').onclick = runChecks;
+
+  function report() {
+    var now = Date.now();
+    var crumbs = checks.map(function (c) { return { t: now, g: c.s === 'bad' ? 'ERR' : c.s === 'warn' ? 'WARN' : 'CHECK', m: c.k + ': ' + c.v }; });
+    hints.forEach(function (h) { crumbs.push({ t: now, g: 'HINT', m: h }); });
+    var win = $('winOut').value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 110 - crumbs.length);
+    win.forEach(function (l) { crumbs.push({ t: now, g: 'WIN', m: l }); });
+    if (!crumbs.length) crumbs.push({ t: now, g: 'NOTE', m: 'No checks were run' });
+    var pc = (win.filter(function (l) { return /^PC: /.test(l); })[0] || '').replace(/^PC: /, '');
+    var app = (win.filter(function (l) { return /^App: /.test(l); })[0] || '').replace(/^App: /, '').split(' ')[0];
+    return {
+      type: 'laptop-check', label: $('who').value.trim(), note: $('what').value.trim(), sentAt: now, online: navigator.onLine,
+      device: { uaShort: 'Laptop check · ' + (pc || 'Windows laptop'), appVer: app || '?', screen: screen.width + 'x' + screen.height },
+      crumbs: crumbs
+    };
+  }
+  function asText(r) {
+    return ['photobooth4u Laptop check', 'Name: ' + (r.label || '-'), 'Problem: ' + (r.note || '-'), ''].concat(
+      r.crumbs.map(function (c) { return c.g + '  ' + c.m; })).join('\n');
+  }
+  $('copyAll').onclick = function () { copy(asText(report()), $('sendState')); };
+  $('sendBtn').onclick = async function () {
+    var note = $('sendNote'); note.innerHTML = '';
+    if (!checks.length && !$('winOut').value.trim()) { note.innerHTML = '<div class="note warn">Do step 1 or step 2 first.</div>'; return; }
+    if (!$('who').value.trim()) { $('who').focus(); note.innerHTML = '<div class="note warn">Please type your name or licence code.</div>'; return; }
+    var btn = this; btn.disabled = true; $('sendState').textContent = 'Sending…';
+    try {
+      var r = await fetch('/api/diagmail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report()) });
+      var j = await r.json().catch(function () { return {}; });
+      if (r.ok && j.ok) { note.innerHTML = '<div class="note ok"><b>Sent ✓</b> Support got your results. You can close this page.</div>'; $('sendState').textContent = ''; }
+      else throw new Error(j.error || ('HTTP ' + r.status));
+    } catch (e) {
+      $('sendState').textContent = '';
+      var d = document.createElement('div'); d.className = 'note bad';
+      d.textContent = 'Could not send (' + e.message + '). Click "Copy everything" and paste it in your chat with support.';
+      note.appendChild(d);
+    }
+    btn.disabled = false;
+  };
+})();
+</script>
+</body>
+</html>

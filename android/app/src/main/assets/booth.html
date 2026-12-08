@@ -40925,6 +40925,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         try {
           if (typeof framePairsGeom !== 'function') return false;
           if (!f || !(f.w > 0) || !(f.h > 0) || f.w >= f.h || !Array.isArray(f.spots) || f.spots.length < 4) return false;
+          if (f.size === '4r') return false;   // marked 4R by hand in Setup: a whole 4R sheet, never cut in two
           var r = f.w / f.h;
           if (r < 0.6 || r > 0.72) return false;
           if (!framePairsGeom(f)) return false;
@@ -40938,6 +40939,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           var k = key || currentLayout;
           if (/^frame:/.test(k) || k === 'myframe') {
             var f = /^frame:/.test(k) ? (typeof frameById === 'function' ? frameById(k.slice(6)) : null) : (typeof activeFrame === 'function' ? activeFrame() : null);
+            if (f && (f.size === 'strip' || f.size === '4r')) return f.size;   // set by hand in Setup (Your frames > Print size)
             if (!f || !(f.w > 0) || !(f.h > 0)) return '4r';
             return (f.w / f.h < 0.45 || frameIsDoubleStrip(f)) ? 'strip' : '4r';
           }
@@ -106429,7 +106431,11 @@ function renderTabletBridgeSetup(info) {
             if (typeof payActive === 'function' && payActive() && payCfg && payCfg.dual) {
               var tierTag = document.createElement('span');
               tierTag.className = 'pick-tier-tag ' + (isRc ? 'thermal' : (kt === 'all' ? 'any' : 'color'));
-              if (typeof sessionPayLabel === 'string' && sessionPayLabel && (sessionTier === 'receipt' || sessionTier === 'photo')) {
+              var kSz = !isRc && payUsesPrintSize() ? layoutPaySize(k) : '';
+              if (kSz === 'strip' || kSz === '4r') {
+                // Payment options are split by print size: name this card's own size, not the option the guest paid for.
+                tierTag.textContent = kSz === 'strip' ? '🎞️ Strips' : '🖼️ 4R';
+              } else if (typeof sessionPayLabel === 'string' && sessionPayLabel && (sessionTier === 'receipt' || sessionTier === 'photo')) {
                 tierTag.textContent = (isRc ? '🧾 ' : '🎨 ') + sessionPayLabel;
               } else {
                 var sameTierOpts = (payCfg.options || []).filter(function (o) { return o.tier === (isRc ? 'receipt' : 'photo'); });
@@ -107518,6 +107524,12 @@ function gcashMissing() {
           var o = payCfg.options.find(function (x) { return x.label === label; });
           return (o && typeof o.prints === 'number') ? o.prints : null;
         } catch (e) { return null; }
+      }
+      // True when at least one payment option has a Print size (Strips only / 4R only).
+      function payUsesPrintSize() {
+        try {
+          return !!(payCfg && payCfg.dual && Array.isArray(payCfg.options) && payCfg.options.some(function (o) { return o && (o.size === 'strip' || o.size === '4r'); }));
+        } catch (e) { return false; }
       }
       function payOptionByLabel(label) {
         try {
@@ -126579,8 +126591,28 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
             scheduleSetupSave();
           });
           var showTierInline = splitOn || (typeof payActive === 'function' && payActive() && payCfg && payCfg.dual);
+          // Print size: which payment option (Strips only / 4R only) lists this frame. Auto goes by the frame's shape.
+          var sizeSel = document.createElement('select');
+          sizeSel.className = 'mini-select pillify frame-size-select';
+          sizeSel.style.cssText = tierSel.style.cssText;
+          var autoSz = (f.w > 0 && f.h > 0 && (f.w / f.h < 0.45 || frameIsDoubleStrip(Object.assign({}, f, { size: '' })))) ? 'Strips' : '4R';
+          sizeSel.innerHTML = '<option value="">📏 Print size: Auto (' + autoSz + ')</option>' +
+            '<option value="strip">🎞️ Print size: Strips</option>' +
+            '<option value="4r">🖼️ Print size: 4R</option>';
+          sizeSel.value = (f.size === 'strip' || f.size === '4r') ? f.size : '';
+          sizeSel.title = 'Which payment option shows this frame: one set to Strips only, or one set to 4R only';
+          sizeSel.addEventListener('change', function () {
+            if (sizeSel.value === 'strip' || sizeSel.value === '4r') f.size = sizeSel.value; else delete f.size;
+            f.savedAt = Date.now();
+            buildLayoutPicker();
+            if (typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
+            if (typeof framesCacheLocal === 'function') framesCacheLocal();
+            if (typeof scheduleAccountFramesSave === 'function') scheduleAccountFramesSave();
+            scheduleSetupSave();
+          });
           nameRow.appendChild(nameInput);
           if (showTierInline) nameRow.appendChild(tierSel);
+          if (showTierInline && typeof payUsesPrintSize === 'function' && payUsesPrintSize()) nameRow.appendChild(sizeSel);
           info.append(nameRow, subText);
           if (splitOn && f.color && f.tier !== 'receipt') {
             var colNote = document.createElement('span');
@@ -129378,6 +129410,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           if (f.tl) o.tl = r4(f.tl); if (f.tr) o.tr = r4(f.tr); if (f.tb) o.tb = r4(f.tb);
           if (f.key) o.key = { c: f.key.c.slice(), t: f.key.t };
           if (f.tier) o.tier = f.tier;
+          if (f.size === 'strip' || f.size === '4r') o.size = f.size;
           if (typeof f.color === 'boolean') o.color = f.color;
           if (f.savedAt) o.savedAt = Math.max(0, Math.floor(Number(f.savedAt) || 0));
           if (Array.isArray(f.sections) && f.sections.length > 1) {
@@ -129457,6 +129490,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           one: f.one === false ? false : undefined,
           tl: Math.round(num(f.tl, -0.1, 0.1, 0) * 10000) / 10000 || undefined, tr: Math.round(num(f.tr, -0.1, 0.1, 0) * 10000) / 10000 || undefined, tb: Math.round(num(f.tb, -0.1, 0.1, 0) * 10000) / 10000 || undefined,
           tier: (f.tier === 'receipt' || f.tier === 'photo' || f.tier === 'all') ? f.tier : undefined,
+          size: (f.size === 'strip' || f.size === '4r') ? f.size : undefined,
           color: typeof f.color === 'boolean' ? f.color : undefined,
           sections: sections,
           saveCuts: f.saveCuts === true ? true : undefined,

@@ -59,7 +59,7 @@ function page(opts) {
     function payTierText(t) { return t; }
     ${sizeFns}
     ${cleanPaySrc}
-    this.__fn = { layoutPaySize: layoutPaySize, filterPaySize: filterPaySize, sessionPaySize: sessionPaySize, cleanPay: cleanPay };
+    this.__fn = { layoutPaySize: layoutPaySize, filterPaySize: filterPaySize, sessionPaySize: sessionPaySize, cleanPay: cleanPay, frameIsDoubleStrip: frameIsDoubleStrip, frames: FRAMES };
   `, ctx);
   return ctx.__fn;
 }
@@ -90,6 +90,16 @@ test('paid for Classic (4R): only 4R templates and layouts are offered', () => {
   const f = page({ payOn: true, options: OPTS, label: 'Classic' });
   assert.equal(f.sessionPaySize(), '4r');
   assert.deepEqual(f.filterPaySize(KEYS), ['grid', 'land2', 'frame:r4', 'sheet:a', 'framesheet', 'pm:g']);
+});
+
+test('Print size set by hand on a frame wins over its shape (2x2 grid on 4R marked 4R; plain 4R marked Strips)', () => {
+  const f = page({ payOn: true, options: OPTS, label: 'Classic' });
+  assert.equal(f.layoutPaySize('frame:dbl'), 'strip');
+  f.frames.dbl.size = '4r'; f.frames.r4.size = 'strip';
+  assert.equal(f.layoutPaySize('frame:dbl'), '4r');
+  assert.equal(f.frameIsDoubleStrip(f.frames.dbl), false, 'a frame marked 4R is never cut in two');
+  assert.equal(f.layoutPaySize('frame:r4'), 'strip');
+  assert.deepEqual(f.filterPaySize(['frame:dbl', 'frame:r4']), ['frame:dbl']);
 });
 
 test('an option with Any size, no payment, or payments off: nothing is filtered', () => {

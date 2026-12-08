@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-08 — Release Desktop 1.1.166, Android 1.2.78, iPad & iPhone 1.1.87 & Website
+
+- **Per-frame Print size override (booth.src.html):** frames keep an optional `size` ('strip' | '4r'), kept by the frame serializer and parser. `layoutPaySize()` returns it before the shape test; `frameIsDoubleStrip()` returns false for `size === '4r'`, so `isDoubleStripDesign()` no longer routes the frame to the `strip:` printer or prepares a cut. Setup frame card: `.frame-size-select` (Auto shows the shape guess), only when payments are dual and `payUsesPrintSize()` (any option with a size). Picker tag in `pickLayout` shows the card's own size (Strips / 4R) when options use sizes, instead of `sessionPayLabel`.
+- **Report:** Bongalow client: "Classic (3)/(4)" (2x2 grid on portrait 4R) were tagged Strips. Cause: `framePairsGeom` sees two mirrored columns, so `frameIsDoubleStrip` was true (it would also be cut on HiTi 6x4-Split). HiTi cutting itself still follows the driver Paper Size.
+- **Checked:** test-pay-option-print-size (new override case), assemble --check, test-booth-startup. Setup select not rendered in a browser; no real HiTi print.
+
 ## 2026-12-08 — Release Desktop 1.1.165, Android 1.2.77, iPad & iPhone 1.1.86 & Website
 
 - Ships the two Result-screen entries below (Welcome-card background / Own image chip; portrait-landscape auto-adjust, guest-monitor preview shape, buttons kept on screen). Hardware-untested on a real second monitor.

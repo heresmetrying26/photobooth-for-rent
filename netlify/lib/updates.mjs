@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.166', date: '2026-12-08' },
   { version: '1.1.165', date: '2026-12-08' },
   { version: '1.1.164', date: '2026-12-08' },
   { version: '1.1.163', date: '2026-12-07' },
@@ -456,6 +457,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-08', title: 'Desktop 1.1.166, Android 1.2.78, iPad & iPhone 1.1.87 & Website: choose Strips or 4R for each custom frame', for: ['website', 'app', 'android', 'ipad'], app: '1.1.166', android: '1.2.78', ipad: '1.1.87',
+    items: [
+      '📏 Each of your own frames now has a Print size choice: Auto, Strips or 4R. Find it next to the frame name in Setup, Layout, Your frames. It shows when your payment options are split by print size (Strips only or 4R only), and decides which option lists the frame.',
+      '🖼️ A 4R frame with two matching columns of photos (for example a 2 by 2 grid) was counted as two strips. Set it to 4R and it is listed under your 4R option and printed as one whole 4R sheet. A HiTi set to 6x4-Split in its own printing preferences still cuts every sheet, so send 4R frames to a HiTi set to 6x4.',
+      '🏷️ On the frame picker, each card now shows its own size (Strips or 4R) instead of the name of the option the guest paid for.'
+    ]
+  },
   {
     date: '2026-12-08', title: 'Desktop 1.1.165, Android 1.2.77, iPad & iPhone 1.1.86 & Website: Result screen fits portrait and landscape screens, easier Result background', for: ['website', 'app', 'android', 'ipad'], app: '1.1.165', android: '1.2.77', ipad: '1.1.86',
     items: [

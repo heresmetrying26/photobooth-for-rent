@@ -1,7 +1,7 @@
 {
   "name": "photobooth4u-desktop",
   "productName": "photobooth4u",
-  "version": "1.1.167",
+  "version": "1.1.168",
   "private": true,
   "description": "photobooth4u offline booth for Windows and Mac",
   "author": "photobooth4u",
@@ -11,6 +11,7 @@
     "prepare-app": "node scripts/prepare.mjs",
     "start": "node scripts/prepare.mjs && electron .",
     "dist:win": "node scripts/prepare.mjs && electron-builder --win --publish never",
+    "dist:win:store": "node scripts/prepare.mjs && electron-builder --win appx --x64 --publish never",
     "dist:mac": "node scripts/prepare.mjs && electron-builder --mac --publish never"
   },
   "devDependencies": {
@@ -70,6 +71,20 @@
       "createDesktopShortcut": true,
       "shortcutName": "photobooth4u",
       "include": "resources/installer.nsh"
+    },
+    "appx": {
+      "identityName": "RhoxBeatingo.photobooth4u",
+      "publisher": "CN=0EBC7538-FC79-4930-A932-FF371D09025B",
+      "publisherDisplayName": "RhoxBeatingo",
+      "applicationId": "photobooth4u",
+      "displayName": "photobooth4u",
+      "backgroundColor": "#F3EFE3",
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0",
+      "languages": [
+        "en-US"
+      ],
+      "artifactName": "photobooth4u-${version}-windows-${arch}.${ext}"
     },
     "mac": {
       "target": [

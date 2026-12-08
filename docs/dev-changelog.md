@@ -24,6 +24,60 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Per-device repeat lock & persistence:** Permanent `trialdev-<mid>` key in `meta()` (included in `backup.mjs` and `scripts/restore-backup.mjs`). Repeat activation returns HTTP `403` (`code: 'trial-already-used'`) with Rhoxette / Photobooth4u Facebook link (`https://www.facebook.com/profile.php?id=61580494106840`). iOS persists `prior_trial_mid` in Keychain and sends `priorTrialMid` to survive uninstall/reinstall.
 - **In-booth trial prompt & countdown:** Added self-contained modal ("Your trial period ends in …") + clickable `#pbTimeChip` pill + expiry auto-lock in `protected/src/booth.src.html`, synced across Desktop (`trialChanged`), Android (`pb-trial-change`), iOS (`handleAppDidBecomeActive`), and Web (`app.mjs`/`verify.mjs`).
 - **Download pages & `/api/updates`:** Top 5-day `TRIAL` banners added to `public/downloads/index.html` and `public/app/index.html`; `POST /api/updates` accepts `TRIAL` or the configured trial password to reveal Desktop downloads.
+## 2026-12-08 — Released in Desktop 1.1.168 / Android 1.2.82 / iPad 1.1.90: 360 / guestbook QR showed the last roving guest's photos
+
+- **Field report:** laptop 360 Studio "Scan to Save" QR (`/o/<code>`) opened "Your photos" with a Photoman template print + solo shot, not the 360 video.
+- **Cause:** with "Only their own photos" (`gvPrivate()`), `fileShareUrl()` always returned `gvSessionUrl()` = the guest page of `sessionNumber`, i.e. the previous photo session. 360 and guestbook files never get a guest code (`gvFileNum` skips `_360` / `_guestbook`), so the video was never on that page.
+- **Fix:** `fileShareUrl(id, 'file')` returns the single-file link (LAN `/e/<slug>/p/<file>`; online private: Drive file view). Used by `spinDoShare` (laptop inbox + web/tablet) and the guestbook upload via `quickUpload(blob, name, 'file')`. Laptop and Android servers only close the gallery index in "only" mode, so the single-file page opens for guests. Photo/GIF links unchanged.
+- Untested on a real 360 run; the online private Drive link depends on the file being link-shared.
+
+## 2026-12-08 — Released in Desktop 1.1.168 / Android 1.2.82 / iPad 1.1.90: thin laptops (Surface Pro class) run smoother, outputs unchanged
+
+- **Ask (owner):** client's Surface Pro lags; keep every feature and every output the same, fix it in the app.
+- **Thin laptop = 4 processor threads or fewer** (Surface Pro 4-7, Surface Go, older dual-core laptops). Page: `pbLowMemDevice()` now also true for `navigator.hardwareConcurrency <= 4` (not iPad/iPhone). Main: `isThinLaptop()` = `os.cpus().length <= 4`.
+- **One heavy job at a time** on thin laptops (same timing-only guards as low-RAM tablets: print and GIF wait for the composite save, solo saves pause between files, lighter on-screen review image and QR pop-up).
+- **Live custom-LUT preview** (`lutLiveTick`, stage + guest monitor): 720 px, 40 ms gap on thin devices (was 1080 px, 32 ms). Photos are filtered at full size elsewhere.
+- **Freezes:** `recordUnresponsive({ thin })` never switches a thin laptop to Safe Graphics (it would also hand the drawing to the busy processor). The 'unresponsive' wait before the page reload is 30 s on thin laptops (12 s elsewhere). Startup hangs, driver crashes and restarts still switch to Safe. Test in `desktop/test/test-windows-stability.mjs`.
+- **Battery:** `pb4u:laptopHealth` returns `onBattery` (`powerMonitor.isOnBatteryPower()`) and adds a "Running on battery" warning on thin laptops. The page shows a 7 s laptop-only toast (not `guestToast`) when a thin laptop is unplugged (`navigator.getBattery`, at start and on `chargingchange`), deferred while a session is capturing.
+- Not run on a Surface; smoke-test.ps1 not run (no release yet).
+
+---
+
+## 2026-12-08 — Released in Desktop 1.1.168 / Android 1.2.82 / iPad 1.1.90: low-memory Android / generic tablets get the iPad memory guards (outputs unchanged)
+
+- **Ask (owner):** make the booth work on low-RAM and generic tablets without changing output quality.
+- **Before:** the low-memory path was iPad-only (`__PB.iosLowRam`, set by the iOS app at 3.5 GB or less). Android tablets got no guards.
+- **New `pbLowMemDevice()`** in `booth.src.html`: `isLowRamIos()`, or `__PB.lowRam` (Android `MainActivity.isLowMemTablet()`: `ActivityManager.isLowRamDevice` or `totalMem` <= 3.5 GB, injected next to `__PB.android`), or `navigator.deviceMemory` <= 3 (web booth).
+- **Switched to it (timing / on-screen only):** `saveSoloPhotosAsync` waits for auto-print and AirPrint cooldown and pauses 90 ms between solo saves; `saveNoFilterStripAsync` start delay 600 ms; `showQRForCurrentGIF` waits for the composite save and print before GIF framing; `printCurrentPhoto` waits for the composite save before print canvases; `shotReviewUrl` on-screen review image 800/1100 px at 0.84; `qrPopDrawPhoto` dpr cap 1.5.
+- **Left iPad-only on purpose (they change outputs):** `cloneShotForSolo` 1600 px cap, `offlineOutputScale`, `offlineShotMaxPx`, `offlineJpegQuality`, print JPEG quality, GIF sizes.
+- `scripts/test-ipad-low-ram-print.mjs`: sandboxes alias `pbLowMemDevice` to the stand-in `isLowRamIos`; regexes accept either name. 15 pass; 5 failures were already there before this change (`saveNoFilterCopy` / `isDoubleStripDesign` missing from sandboxes, lazy solo regex).
+- Kotlin not compiled here (no Android SDK on this laptop). Not run on a real low-RAM tablet.
+
+---
+
+## 2026-12-08 — Released in Desktop 1.1.168: Laptop app lighter on thin laptops (Surface lag report)
+
+- **Report:** client on a Microsoft Surface: app was smooth right after install, now delayed and laggy. No log yet.
+- **Safe Graphics after a freeze: 30 -> 2 days.** `recordUnresponsive` (12 s "Not Responding") sets `safeAt`, `lastReason='unresponsive'`. A busy-CPU freeze (GIF build, big print) then put the app in software rendering for 30 days, which makes a thin laptop slower everywhere and invites more freezes. New `safeDaysFor(reason)` in `desktop/lib/stability.mjs`: `unresponsive` = `SAFE_GFX_HANG_DAYS` (2), other reasons keep `SAFE_GFX_DAYS` (30). Laptops already stuck from an older freeze return to normal graphics on the first start of the new version. Test added to `desktop/test/test-windows-stability.mjs`.
+- A lighter GIF capture for thin devices was tried and removed the same day: the owner wants output quality unchanged.
+- Not run on a Surface; not run in the packaged app.
+
+---
+
+## 2026-12-08 — Desktop part released in 1.1.168 (Android / iPad in 1.2.81 / 1.1.89): 360 video stills in the Sharing Station grid
+
+- **Report (Monique, 360 booth, iPad Safari on `172.20.10.4:47777`, iPhone hotspot):** Sharing Station grid showed black tiles for older 360 videos and a tapped video took long to start.
+- **Cause:** every video tile was `<video src="/f/<mp4>#t=0.1" preload="metadata">`. Each one fetches ranges of the full MP4 over the hotspot; Safari only loads a few media elements at a time, so later tiles never paint and they compete with the tapped video. The `/t/` route had no video case (desktop and Android sent the whole MP4; iOS streamed it).
+- **Fix:** `/t/<video>` now returns a still JPEG (shortest side 360, ~1 s mark, 0 s fallback), cached in `.thumbs`, or 404 when none can be made. Desktop: `SPIN.videoPoster()` (bundled ffmpeg) via `makeThumb` in `main.mjs`, route in `photos.mjs`. Android: `videoThumbFor()` (`MediaMetadataRetriever`). iOS: `videoThumbJpeg()` (`AVAssetImageGenerator`). Station grid (desktop inline + `android/.../share/station.html` + `ios/.../station.html`) uses `<img class="vthumb">` with an error fallback to the old `<video>` tile; the modal video gets `poster=thumbUrl preload="auto"`. Desktop event gallery (`/e/<slug>/`) also uses stills (`VID_TILE_FALLBACK`).
+- **360 app QR box (Android):** in `SpinArmActivity.buildStationOverlay` (Station pairing popup) and `SpinQuickShareActivity` (after-recording QR), the white `FrameLayout` behind the QR had no layout params, so the vertical `LinearLayout` stretched it to full card width with the QR pinned top-left (screenshot from the client: big blank white area right of the QR). Now `WRAP_CONTENT` + `CENTER_HORIZONTAL`, image `Gravity.CENTER`; pairing QR 180 -> up to 210 dp. iOS `SpinArmViewController` already centred (stack `alignment = .center`), unchanged. Kotlin not compiled locally.
+- **Checked:** `desktop/test/test-station-video-thumbs.mjs` (real ffmpeg clips, still sizes, 404 for a broken file, page markup) and `test-sharing-station.mjs` PASS; browser pane at 768x1024: 6 stills at ~15 KB each, no `/f/` fetches for good clips, modal plays with poster. Kotlin and Swift not compiled; no real iPad run. Online station (`public/station/`) not changed (it uses Drive thumbnails).
+
+## 2026-12-08 — Release Desktop 1.1.167, Android 1.2.80, iPad & iPhone 1.1.88 & Website
+
+- **Self-serve 5-day app trial (`TRIAL` / configured trial password):** `POST /api/license` creates a real 5-day `Test_<Name>` record in `licenses()` (`selfTrial: true`, `trialMid`, `watermark: false`, full `ALL_TEST_PRINT_SIZES` + standard test features, `maxDevices: 1`) when `code` matches `TRIAL` or `settings.trialPassword` with required `trialName`. Immediately reflected in Admin → Codes → Test (`self-trial` badge + `resettrialdevice` reset button). Web `/api/redeem` unchanged.
+- **Per-device repeat lock & persistence:** Permanent `trialdev-<mid>` key in `meta()` (included in `backup.mjs` and `scripts/restore-backup.mjs`). Repeat activation returns HTTP `403` (`code: 'trial-already-used'`) with Rhoxette / Photobooth4u Facebook link (`https://www.facebook.com/profile.php?id=61580494106840`). iOS persists `prior_trial_mid` in Keychain and sends `priorTrialMid` to survive uninstall/reinstall.
+- **In-booth trial prompt & countdown:** Added self-contained modal ("Your trial period ends in …") + clickable `#pbTimeChip` pill + expiry auto-lock in `protected/src/booth.src.html`, synced across Desktop (`trialChanged`), Android (`pb-trial-change`), iOS (`handleAppDidBecomeActive`), and Web (`app.mjs`/`verify.mjs`).
+- **Download pages & `/api/updates`:** Top 5-day `TRIAL` banners added to `public/downloads/index.html` and `public/app/index.html`; `POST /api/updates` accepts `TRIAL` or the configured trial password to reveal Desktop downloads.
 - **Android & iPad activation gate scroll fix:** Wrapped Android `MainActivity.kt` gate in `ScrollView(isFillViewport = true)` with `ViewCompat.setOnApplyWindowInsetsListener` + side-by-side companion tool buttons, and iOS `ViewController.swift` gate in `UIScrollView` with keyboard bottom-inset handling so bottom companion buttons never clip on smaller screens or when the keyboard opens.
 - **Checked:** `npm run build`, `assemble-booth --check`, `test-booth-startup`, `test-camera-quality`, `test-updates-notes`, `test-offline-trial`, `test-admin-test-accounts`, `test-payments-backup-agreement`, `test-bridge-names`, `dist:win`, `smoke-test.ps1` (Mac `.dmg`, Android APK, and iOS IPA built via GitHub Actions; untested on physical Mac/iPad/Android hardware).
 

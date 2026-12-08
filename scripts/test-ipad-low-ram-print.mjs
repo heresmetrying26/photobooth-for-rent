@@ -224,7 +224,7 @@ test('booth.html: cloneShotForSolo caps to 1600px on 3 GB iPads and saveSoloPhot
     'filePrefix', 'deviceTag', 'soloOriginal', 'pbCanvasBlob', 'offlineJpegQuality', 'pbReleaseCanvas', 'pbReleaseShotCanvas',
     'backupDir', 'backupOk', 'DESKTOP_ONLINE', 'driveReady', 'LOCALSHARE', 'navigator', 'uploadToDrive', 'queueUpload',
     'wait', 'softSkin', 'filterKey', 'dateStamp', 'isPhotomanSave', 'getState',
-    'var printing, _pbLastPrintSentAt;' +
+    'var pbLowMemDevice = isLowRamIos; var printing, _pbLastPrintSentAt;' +
     'function _syncState(){ printing = getState().printing; _pbLastPrintSentAt = getState().lastPrintAt; }' +
     html.slice(a, b)
       .replace(/if \(typeof printing !== 'undefined' && printing\)/g, 'if (getState().printing)')
@@ -385,7 +385,7 @@ test('booth.html: 30s background loadMyThemes & loadProfiles skip rebuilds when 
 test('booth.html: save/print collision guards, all canvas releases, and memory-pressure cleanup wired', () => {
   assert.ok(/let _pbActiveSavePromise = null;/.test(html), '_pbActiveSavePromise tracks active composite save');
   assert.ok(/var _pbLastPrintSentAt = 0;/.test(html), '_pbLastPrintSentAt tracks AirPrint handoff cooldown');
-  assert.ok(/if \(\(IS_IOS_APP \|\| isLowRamIos\(\)\) && _pbActiveSavePromise\)/.test(html), 'printCurrentPhoto waits briefly for composite save before allocating print canvases');
+  assert.ok(/if \(\(IS_IOS_APP \|\| (?:isLowRamIos|pbLowMemDevice)\(\)\) && _pbActiveSavePromise\)/.test(html), 'printCurrentPhoto waits briefly for composite save before allocating print canvases');
   assert.ok(/if \(!keepPagesForQueue\) releasePages\(\);/.test(html), 'printCurrentPhoto releases print canvases in finally');
   assert.ok(/pbReleaseCanvas\(strip\);/.test(html), 'buildKeychainSheets releases strip canvas');
   assert.ok(/if \(rotTmp\) pbReleaseCanvas\(rotTmp\);/.test(html), 'buildPlainPrint releases rotated temp canvas');
@@ -475,7 +475,7 @@ test('booth.html: lazy deferred solo saves clone 1-at-a-time AFTER printing and 
     'filePrefix', 'deviceTag', 'soloOriginal', 'pbCanvasBlob', 'offlineJpegQuality', 'pbReleaseCanvas', 'pbReleaseShotCanvas',
     'backupDir', 'backupOk', 'DESKTOP_ONLINE', 'driveReady', 'LOCALSHARE', 'navigator', 'uploadToDrive', 'queueUpload',
     'wait', 'softSkin', 'filterKey', 'dateStamp', 'isPhotomanSave', 'getState', 'onCloneStart', 'onCloneRelease',
-    'var printing, _pbLastPrintSentAt, _pbAutoPrintPendingUntil;' +
+    'var pbLowMemDevice = isLowRamIos; var printing, _pbLastPrintSentAt, _pbAutoPrintPendingUntil;' +
     html.slice(a, b)
       .replace(/if \(typeof printing !== 'undefined' && printing\)/g, 'if (getState().printing)')
       .replace(/for \(var pw = 0; pw < 80 && printing; pw\+\+\)/g, 'for (var pw = 0; pw < 80 && getState().printing; pw++)')
@@ -579,7 +579,7 @@ test('booth.html: qrPopDrawPhoto caps dpr<=1.5 on 3 GB iPads, skips unchanged re
     'document', 'window', 'previewCanvas', 'isLowRamIos', 'pbReleaseCanvas', 'qrPopOn', 'state',
     'qrMatchWelcome', 'qrPopDelay', 'qrSection', 'printFirstHolding', 'scheduleResultReset',
     'refreshPanelSolo', 'applyStageAspect', 'syncResultTheme', 'runResultTimerBar', 'resultTimer',
-    html.slice(a, b) + '; return { qrPopDrawPhoto, qrPopEnd, qrPop };'
+    'var pbLowMemDevice = isLowRamIos;' + html.slice(a, b) + '; return { qrPopDrawPhoto, qrPopEnd, qrPop };'
   )(
     { getElementById: (id) => (id === 'qrPopPhoto' ? qpc : id === 'qrPopOv' ? ov : null), body: { classList: { add() {}, remove() {} } } },
     { innerWidth: 810, innerHeight: 1080, devicePixelRatio: 2, addEventListener() {} },
@@ -603,7 +603,7 @@ test('booth.html & Swift: early flat release, GIF collision guard, temp canvas r
   assert.ok(/if \(needsFlatAfterBlob\) \{\s*flat\._pbFlatDone = releaseFlat;\s*\} else \{\s*\/\/ Release the flattened composite canvas[\s\S]*?pbReleaseCanvas\(flat\);/.test(html), 'uploadLayoutForQR frees flat canvas BEFORE base64 & pbSave IPC when master/cuts not needed');
   assert.ok(/saveSoloPhotosAsync\(soloSessionNum, shotCanvases, \{ lazySource: true(?:, photoman: isPhotoman)? \}\)/.test(html), 'showQRForCurrentPhoto uses lazy solo saving on 3 GB iPads');
   assert.ok(/if \(typeof pbSnapshotDeferredSoloShots === 'function'\)/.test(html), 'pbReleaseShotList snapshots pending lazy solo shots before zeroing');
-  assert.ok(/function showQRForCurrentGIF\(\)[\s\S]*?if \(IS_IOS_APP \|\| isLowRamIos\(\)\)[\s\S]*?_pbActiveSavePromise[\s\S]*?_pbLastPrintSentAt/.test(html), 'showQRForCurrentGIF yields to active composite save & print on iOS/low-RAM iPads');
+  assert.ok(/function showQRForCurrentGIF\(\)[\s\S]*?if \(IS_IOS_APP \|\| (?:isLowRamIos|pbLowMemDevice)\(\)\)[\s\S]*?_pbActiveSavePromise[\s\S]*?_pbLastPrintSentAt/.test(html), 'showQRForCurrentGIF yields to active composite save & print on iOS/low-RAM iPads');
   assert.ok(/function shotThumb\(shot\)[\s\S]*?finally \{\s*pbReleaseCanvas\(t\);\s*\}/.test(html), 'shotThumb releases temp canvas');
   assert.ok(/function shotReviewUrl\(shot, i\)[\s\S]*?finally \{\s*pbReleaseCanvas\(t\);\s*\}/.test(html), 'shotReviewUrl releases temp canvas');
   assert.ok(/async function printExtraSheet\(sec\)[\s\S]*?finally \{\s*pbReleaseCanvas\(c\);\s*\}/.test(html), 'printExtraSheet releases sheet canvas');

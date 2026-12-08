@@ -1151,6 +1151,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isLowMemTablet(): Boolean = try {
+        val am = getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        am.isLowRamDevice || (mi.totalMem in 1L..3_758_096_384L)
+    } catch (_: Throwable) { false }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
@@ -1493,6 +1500,9 @@ class MainActivity : AppCompatActivity() {
                     append("window.__PB.appAuth={licence:").append(jsStr(licence.currentLicenceString() ?: "")).append(",mid:").append(jsStr(licence.machineId())).append("};")
                     // Tells the booth that photos are saved by this app and shared over the booth Wi-Fi
                     append("window.__PB.android=true;")
+                    // Low-memory tablet (3.5 GB or less, or Android says so): the booth does one heavy job at a time and draws lighter
+                    // on-screen previews. Output sizes and quality do not change.
+                    append("window.__PB.lowRam=").append(isLowMemTablet()).append(";")
                     // Offline mode: the booth hides QR payment (it needs the internet); vouchers and GIFs still work
                     append("window.__PB.offline=true;")
                     // Mark it as a rental-style session so all features are visible

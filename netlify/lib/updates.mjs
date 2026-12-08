@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.168', date: '2026-12-08' },
   { version: '1.1.167', date: '2026-12-08' },
   { version: '1.1.166', date: '2026-12-08' },
   { version: '1.1.165', date: '2026-12-08' },
@@ -458,6 +459,18 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-08', title: 'Desktop 1.1.168, Android 1.2.82, iPad & iPhone 1.1.90 & Website: smoother on Surface and other thin laptops, lighter on low-memory tablets', for: ['website', 'app', 'android', 'ipad'], app: '1.1.168', android: '1.2.82', ipad: '1.1.90',
+    items: [
+      '💻 Laptop app on thin laptops (Microsoft Surface Pro, Surface Go and other laptops with a small processor): the booth now does one heavy job at a time, saving the photo first, then the print and the GIF, so the camera view and buttons stay smooth. Photos, prints and GIFs look exactly the same as before.',
+      '🔌 Thin laptops running on battery now show a short reminder to plug in the charger, because Windows slows the laptop down on battery. It shows on the laptop only, never on the guest screen.',
+      '🖥️ If the Laptop app ever freezes for a moment, it no longer stays in the slower Safe graphics mode for weeks. Thin laptops stay in normal graphics and get more time to catch up.',
+      '📱 Android tablets with little memory (3 GB or less, including budget tablets): one heavy job at a time and lighter on-screen previews, so the booth is less likely to freeze or restart during an event. Your photos and prints are unchanged.',
+      '🎥 360 and Video guestbook QR codes now open the guest’s own video. With Only their own photos switched on, they could open the previous photo guest’s page instead.',
+      '🎨 New option in Setup > Share: Also save copies without filters. When a filter or look is used, an unfiltered copy of the finished photo and each shot is saved too. Prints keep the filter.',
+      '🎬 Laptop app Sharing Station: 360 videos show a small preview picture in the gallery, so they load faster and no longer show as black squares.'
+    ]
+  },
   {
     date: '2026-12-08', title: 'Android 1.2.81, iPad & iPhone 1.1.89 & Website: 360 videos load faster on the Sharing Station, neater QR box', for: ['website', 'android', 'ipad'], android: '1.2.81', ipad: '1.1.89',
     items: [

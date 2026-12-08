@@ -1,8 +1,10 @@
 // Bridge between the booth page and the app (no Node access for the page).
 const { contextBridge, ipcRenderer } = require('electron');
+const IS_WIN_STORE = process.platform === 'win32' && !!process.windowsStore;
 
 contextBridge.exposeInMainWorld('pb4u', {
   desktop: true,
+  windowsStore: IS_WIN_STORE,
   // This laptop's address for guests' phones (http://<ip>:<port>) or null when it isn't on a network.
   lanBase: () => ipcRenderer.sendSync('pb4u:lan'),
   localBase: () => ipcRenderer.sendSync('pb4u:localBase'),
@@ -132,7 +134,7 @@ contextBridge.exposeInMainWorld('pb4u', {
     onStatus: (fn) => { ipcRenderer.on('pb4u:bridgeStatus', (e, info) => { try { fn(info); } catch (err) { /* ignore */ } }); },
     onAction: (fn) => { ipcRenderer.on('pb4u:bridgeAction', (e, act) => { try { fn(act); } catch (err) { /* ignore */ } }); }
   },
-  update: {
+  update: IS_WIN_STORE ? null : {
     info: () => ipcRenderer.invoke('pb4u:update'),
     check: () => ipcRenderer.invoke('pb4u:updateCheck'),
     download: () => ipcRenderer.invoke('pb4u:updateDownload'),

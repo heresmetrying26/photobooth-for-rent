@@ -59,6 +59,15 @@ jobs:
           node scripts/prepare.mjs
           ./build/ffmpeg/ffmpeg.exe -version | awk 'NR==1{print}'
           npx electron-builder --win --publish never
+      # Microsoft Store package: its own step, so a Store packaging problem never stops the normal installer or the release.
+      - name: Build Microsoft Store package (appx)
+        if: matrix.os == 'windows-latest'
+        continue-on-error: true
+        shell: bash
+        env:
+          PB4U_LICENSE_PUB: ${{ secrets.PB4U_LICENSE_PUB }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --win appx --x64 --publish never
       - name: Build Mac installers (Apple Silicon + Intel, each with native ffmpeg)
         if: matrix.os == 'macos-latest'
         env:
@@ -100,6 +109,12 @@ jobs:
           name: photobooth4u-${{ matrix.os }}
           path: ${{ matrix.files }}
           if-no-files-found: error
+      - if: matrix.os == 'windows-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: photobooth4u-microsoft-store
+          path: desktop/dist/*.appx
+          if-no-files-found: warn
       - if: startsWith(github.ref, 'refs/tags/desktop-v')
         uses: softprops/action-gh-release@v2
         with:

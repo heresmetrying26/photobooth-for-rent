@@ -45,6 +45,7 @@ const BUILD = join(HERE, 'build');
 const PAGES = join(HERE, 'pages');
 const ORIGIN = 'app://booth';
 const VERSION = app.getVersion();
+const IS_WIN_STORE = process.platform === 'win32' && !!process.windowsStore;
 const KEY_A = 'pb4u·desk·7f3c1e9a';
 const DRIVE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxv0WfF9rxFY9QlseCoSjrA7vePwHE-Uc8QTURZYyN6yIzcTj4SIlktEWT6Xnaw6Pv9OA/exec';
 const CLOUD_API_PATHS = new Set(['/api/ticket', '/api/guestview', '/api/events', '/api/printreq', '/api/pay', '/api/gallery']);
@@ -73,6 +74,9 @@ if (gfxCfg.disableHardwareAcceleration) {
 }
 
 let logQueue = Promise.resolve();
+// 4 processor threads or fewer (Surface Pro 4-7, Surface Go, older Celeron / Pentium / dual-core i5 laptops).
+function isThinLaptop() { try { return cpus().length > 0 && cpus().length <= 4; } catch { return false; } }
+
 function writeCamLogAsync(m) {
   let camLog = '';
   try { camLog = join(app.getPath('userData'), 'camera.log'); } catch { return; }
@@ -460,6 +464,8 @@ function attachStabilityWatchdogs(targetWin, { primary = false, reloadUrl = ORIG
   };
   const clearUnresp = () => { if (unrespTimer) { clearTimeout(unrespTimer); unrespTimer = null; } };
 
+  // A thin laptop is often only busy (a GIF or a big print being built): give it 30 s to come back before reloading the page.
+  const hangWaitMs = isThinLaptop() ? 30000 : 12000;
   targetWin.on('unresponsive', () => {
     if (isQuitting || targetWin.isDestroyed()) return;
     console.log('[stability] window became unresponsive');
@@ -468,9 +474,9 @@ function attachStabilityWatchdogs(targetWin, { primary = false, reloadUrl = ORIG
     unrespTimer = setTimeout(() => {
       unrespTimer = null;
       if (isQuitting || targetWin.isDestroyed()) return;
-      console.log('[stability] window stayed unresponsive for 12 s');
-      writeCamLogAsync('[stability] window stayed unresponsive for 12 s');
-      const res = recordUnresponsive({ dataDir: dataDir(), safe: SAFE_GFX });
+      console.log('[stability] window stayed unresponsive for ' + (hangWaitMs / 1000) + ' s');
+      writeCamLogAsync('[stability] window stayed unresponsive for ' + (hangWaitMs / 1000) + ' s');
+      const res = recordUnresponsive({ dataDir: dataDir(), safe: SAFE_GFX, thin: isThinLaptop() });
       if (primary && res.canAutoRelaunch) {
         console.log('[stability] switching to safe graphics and restarting automatically');
         writeCamLogSync('[stability] auto-relaunching in safe graphics mode');
@@ -484,7 +490,7 @@ function attachStabilityWatchdogs(targetWin, { primary = false, reloadUrl = ORIG
       if (allowReload(2, 5 * 60 * 1000)) {
         try { targetWin.webContents.reloadIgnoringCache(); } catch { /* ignore */ }
       }
-    }, 12000);
+    }, hangWaitMs);
   });
 
   targetWin.on('responsive', () => {
@@ -722,7 +728,15 @@ function wireIpc() {
   ipcMain.handle('pb4u:appLogTail', (e, maxChars) => readAppLogTail(dataDir(), maxChars));
   ipcMain.handle('pb4u:graphicsInfo', () => graphicsStatusSummary({ dataDir: dataDir(), activeSafe: SAFE_GFX, activeReason: GFX_REASON }));
   // Laptop check (lib/laptop-health.mjs): processor, memory, free space where the photos go, Snapdragon. Shown in Setup; never blocks.
-  ipcMain.handle('pb4u:laptopHealth', () => { let root = ''; try { root = photosRoot(); } catch { root = ''; } return { ...readLaptopHealth(root || dataDir()), safeGraphics: !!SAFE_GFX }; });
+  ipcMain.handle('pb4u:laptopHealth', () => {
+    let root = ''; try { root = photosRoot(); } catch { root = ''; }
+    const h = { ...readLaptopHealth(root || dataDir()), safeGraphics: !!SAFE_GFX };
+    // Windows slows a thin laptop (Surface) a lot on battery: say so in the Laptop check.
+    let onBattery = false; try { onBattery = !!powerMonitor.isOnBatteryPower(); } catch { onBattery = false; }
+    h.onBattery = onBattery;
+    if (onBattery && isThinLaptop()) h.warnings = (h.warnings || []).concat({ level: 'warn', key: 'battery', text: 'Running on battery: Windows slows this laptop down to save power. Plug in the charger during events for a smooth booth.' });
+    return h;
+  });
   // Turn the Windows screen the booth window is on (Setup > Session > Display & lock). Point = middle of the window, in physical pixels.
   const winMidPoint = (e) => {
     const w = BrowserWindow.fromWebContents(e.sender);
@@ -1223,7 +1237,7 @@ app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
   if (isQuitting) return;
   isQuitting = true;
-  try { U.installOnQuit(); } catch { /* ignore */ }
+  if (!IS_WIN_STORE) { try { U.installOnQuit(); } catch { /* ignore */ } }
   cleanupForExit();
 });
 
@@ -1371,7 +1385,8 @@ app.whenReady().then(async () => {
   // First start of a new install or update on this laptop: make sure Windows isn't blocking guests' phones (it only asks
   // for a "Yes" when something is wrong). The booth Wi-Fi switch checks again before it starts. Online-only booths have no
   // guest phones on the laptop, so they are left alone until the booth Wi-Fi is used.
-  if (!isOnlineMode()) ensureFirewall({ reason: 'start-up' }).catch(() => { });
+  // On Microsoft Store (MSIX/AppX) builds, avoid automatic UAC prompts at launch; firewall setup runs on demand when Booth Wi-Fi is used.
+  if (!isOnlineMode() && !IS_WIN_STORE) ensureFirewall({ reason: 'start-up' }).catch(() => { });
   blocker = powerSaveBlocker.start('prevent-display-sleep');
   // Renew / pick up Admin changes in the background, and keep the clock check fresh.
   checkinNow(true).catch(() => { });                      // every start-up, when online

@@ -574,3 +574,27 @@ test('Setup\u2019s graphics button and the app agree: on Windows "Use normal gra
   const built = readFileSync(join(root, 'protected', 'booth.html'), 'utf8');
   assert.ok(built.includes("var nextMode = curSafe ? (safeIsDefault ? 'off' : 'auto') : 'on';"), 'the generated booth page is rebuilt (npm run build)');
 });
+
+test('a freeze gives Safe Graphics for 2 days, a graphics-driver crash still 30 (thin laptops were slowed for a month)', () => {
+  const now = Date.now();
+  const at = (reason, days) => {
+    const d = mkdtempSync(join(tmpdir(), 'pb-gfx-hang-'));
+    writeFileSync(join(d, 'graphics.json'), JSON.stringify({ safeAt: now - days * DAY_MS, lastReason: reason }));
+    try { return evaluateGraphicsMode({ dataDir: d, platform: 'win32', now, crashCheck: () => [], shutdownCheck: () => [] }).safe; }
+    finally { rmSync(d, { recursive: true, force: true }); }
+  };
+  assert.equal(at('unresponsive', 1), true);
+  assert.equal(at('unresponsive', 3), false);
+  assert.equal(at('graphics-crash', 3), true);
+  assert.equal(at('startup-hang', 20), true);
+});
+
+test('a thin laptop (4 threads or fewer) stays on normal graphics after a freeze; other laptops still switch', () => {
+  const d1 = mkdtempSync(join(tmpdir(), 'pb-gfx-thin-'));
+  const d2 = mkdtempSync(join(tmpdir(), 'pb-gfx-wide-'));
+  try {
+    assert.equal(recordUnresponsive({ dataDir: d1, safe: false, thin: true }).switchedToSafe, false);
+    assert.equal(evaluateGraphicsMode({ dataDir: d1, platform: 'win32', crashCheck: () => [], shutdownCheck: () => [] }).safe, false);
+    assert.equal(recordUnresponsive({ dataDir: d2, safe: false }).switchedToSafe, true);
+  } finally { rmSync(d1, { recursive: true, force: true }); rmSync(d2, { recursive: true, force: true }); }
+});

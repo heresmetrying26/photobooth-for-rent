@@ -16,6 +16,7 @@ import { pipeline } from 'node:stream/promises';
 
 const REPO = 'heresmetrying26/photobooth-for-rent';
 const IS_WIN = process.platform === 'win32';
+const IS_WIN_STORE = IS_WIN && !!process.windowsStore;
 const IS_MAC = process.platform === 'darwin';
 let cfg = { server: '', version: '', log: () => {}, notify: () => {} };
 let st = { latest: '', tag: '', notes: '', date: '', state: 'idle', progress: 0, error: '', file: '' };
@@ -36,7 +37,7 @@ function updDir() { const d = IS_MAC ? app.getPath('downloads') : join(app.getPa
 function tell() { try { cfg.notify(info()); } catch { /* window gone */ } }
 
 export function info() {
-  return { latest: st.latest, date: st.date, state: st.state, progress: st.progress, error: st.error, os: IS_WIN ? 'win' : IS_MAC ? 'mac' : 'other', current: cfg.version, checked: lastCheck.at, offline: lastCheck.offline };
+  return { latest: st.latest, date: st.date, state: st.state, progress: st.progress, error: st.error, os: IS_WIN ? 'win' : IS_MAC ? 'mac' : 'other', current: cfg.version, checked: lastCheck.at, offline: lastCheck.offline, storeManaged: IS_WIN_STORE };
 }
 
 // A finished download really is an installer (Windows: an .exe; Mac: a disk image).
@@ -55,6 +56,8 @@ function looksOk(f) {
 
 export function initUpdater({ server, version, log, notify }) {
   cfg = { server, version, log: log || (() => {}), notify: notify || (() => {}) };
+  // Microsoft Store manages updates for MSIX/AppX builds (Policy 10.2.5 prohibits external self-updaters).
+  if (IS_WIN_STORE) return;
   // Installers of this version or older, left from earlier updates (a newer one is kept: it's reused).
   if (IS_WIN) {
     try {
@@ -70,7 +73,7 @@ export function initUpdater({ server, version, log, notify }) {
 }
 
 export async function check() {
-  if (!IS_WIN && !IS_MAC) return info();
+  if (IS_WIN_STORE || (!IS_WIN && !IS_MAC)) return info();
   let v = '', date = '';
   try {
     const r = await net.fetch(cfg.server + '/api/updates', { cache: 'no-store' });
@@ -90,7 +93,7 @@ export async function check() {
 }
 
 export async function download() {
-  if (!st.latest || st.state === 'downloading') return info();
+  if (IS_WIN_STORE || !st.latest || st.state === 'downloading') return info();
   const dir = updDir(), file = join(dir, assetName(st.latest)), part = file + '.part';
   if (existsSync(file) && looksOk(file)) { st.state = 'ready'; st.file = file; st.progress = 100; tell(); return info(); }
   st.state = 'downloading'; st.progress = 0; st.error = ''; tell();
@@ -141,7 +144,7 @@ export function openDownloaded() { if (st.file && existsSync(st.file)) { shell.o
 // Windows: run the installer silently and close the app. It asks once for
 // permission (the app is installed for all users), then reopens the app.
 function runInstaller(reopen) {
-  if (!IS_WIN || launched || st.state !== 'ready' || !st.file || !existsSync(st.file)) return false;
+  if (IS_WIN_STORE || !IS_WIN || launched || st.state !== 'ready' || !st.file || !existsSync(st.file)) return false;
   launched = true;
   const args = ['/S', '--updated', ...(reopen ? ['--force-run'] : [])];
   cfg.log('Update ' + st.latest + ': installing');

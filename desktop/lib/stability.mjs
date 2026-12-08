@@ -36,6 +36,11 @@ import { uptime } from 'node:os';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const SAFE_GFX_DAYS = 30;
+// A freeze while the app is busy (building a GIF, a big print) is the processor running out of breath, not a broken graphics driver.
+// Safe Graphics makes the processor draw every frame as well, so on a thin laptop (Surface, 2026-12-08: "smooth after install, laggy
+// now") it made the whole booth slower for a month after one freeze. Freezes give 2 days of Safe Graphics, then normal graphics again.
+export const SAFE_GFX_HANG_DAYS = 2;
+export const safeDaysFor = (reason) => (reason === 'unresponsive' ? SAFE_GFX_HANG_DAYS : SAFE_GFX_DAYS);
 export const CRASH_WINDOW_MS = 7 * DAY_MS;
 export const STARTUP_HANG_WINDOW_MS = DAY_MS;
 export const AUTO_RELAUNCH_COOLDOWN_MS = 5 * 60 * 1000;
@@ -254,7 +259,7 @@ export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), pla
         const modules = [...new Set(crashed.map((p) => p.module).filter(Boolean))];
         const graphicsDriver = modules.some(isGraphicsModule);
         // Was Safe Graphics on during that run? (Decided the same way as below; the operator's choice wins.)
-        const safeOn = st.manualSafe === true || (st.manualSafe !== false && (safeByDefault || (st.safeAt > 0 && now - st.safeAt < SAFE_GFX_DAYS * DAY_MS)));
+        const safeOn = st.manualSafe === true || (st.manualSafe !== false && (safeByDefault || (st.safeAt > 0 && now - st.safeAt < safeDaysFor(st.lastReason) * DAY_MS)));
         // The app crashed inside a graphics driver with normal graphics on (the default since 2026-12-06): Safe Graphics for 30 days,
         // unless the operator chose normal graphics. This is the protection Windows laptops had from Safe-by-default before.
         const switchedToSafe = !!(crashed.length && graphicsDriver && !safeOn && st.manualSafe !== false);
@@ -277,7 +282,7 @@ export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), pla
   } else if (st.manualSafe === false) {
     safe = false;
     reason = 'manual-off';
-  } else if (st.safeAt && now - st.safeAt < SAFE_GFX_DAYS * DAY_MS) {
+  } else if (st.safeAt && now - st.safeAt < safeDaysFor(st.lastReason) * DAY_MS) {
     safe = true;
     reason = st.lastReason || 'auto';
   } else if (safeByDefault) {
@@ -378,12 +383,15 @@ export function recordGpuCrash({ dataDir, reason = '', safe = false, now = Date.
  * When hardware acceleration was active, switches to Safe Graphics immediately so the laptop
  * heals itself instead of hanging on every subsequent launch.
  */
-export function recordUnresponsive({ dataDir, safe = false, now = Date.now() }) {
+export function recordUnresponsive({ dataDir, safe = false, now = Date.now(), thin = false }) {
   const st = readGraphicsState(dataDir);
   st.clearCache = true;
   st.hangs = cleanTsList(st.hangs, now, CRASH_WINDOW_MS).concat(now);
   let switchedToSafe = false;
-  if (!safe && st.manualSafe !== false) {
+  // A thin laptop (4 processor threads or fewer: Surface Pro / Surface Go class) freezes because its processor is busy, and Safe
+  // Graphics would hand it the drawing too, so it stays on normal graphics and the page is reloaded instead. Startup hangs and
+  // graphics-driver crashes still switch it to Safe Graphics.
+  if (!safe && !thin && st.manualSafe !== false) {
     st.safeAt = now;
     st.lastReason = 'unresponsive';
     switchedToSafe = true;

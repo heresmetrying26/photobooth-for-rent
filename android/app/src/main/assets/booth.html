@@ -33626,6 +33626,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
               under the Solo Photos tab. For roving photoman, the version with template design is also uploaded.
               On the laptop app, a DSLR solo shot is the camera's own photo at its full size whenever no mirror, background
               swap or look is used.</p>
+            <label class="switch-row" style="margin-top:10px;"><span>Also save copies without filters</span><input type="checkbox"
+                id="saveNoFilterToggle"></label>
+            <p class="panel-hint" style="margin-top:6px;">When a filter or look is used, the finished photo and each solo shot
+              are also saved without it (no filter, no date stamp), named with "_nofilter". Prints keep the filter.</p>
           </div>
           <div class="sub-group web-only" id="shareEmailBox" style="margin-top:12px;">
             <p class="sub-label">Also send to my email (optional)</p>
@@ -40592,6 +40596,19 @@ If you want to offset all timestamps of a track such that the first one is zero,
       function isLowRamIos() {
         return !!(typeof window !== 'undefined' && window && window.__PB && window.__PB.iosLowRam);
       }
+      // Any low-memory device or thin laptop: 3 GB iPads, Android tablets the app reports as low memory (__PB.lowRam), a browser
+      // that says 3 GB or less, or 4 processor threads or fewer (Surface Pro 4-7 / Surface Go class laptops, 2026-12-08: smooth after
+      // install, laggy at events; and budget tablets). Used ONLY for timing and on-screen work (one heavy job at a time, short pauses between saves, smaller
+      // on-screen previews). Prints, solo photos, GIFs and their JPEG quality never depend on it: those stay the same on every device.
+      function pbLowMemDevice() {
+        try {
+          if (isLowRamIos()) return true;
+          if (window.__PB && window.__PB.lowRam) return true;
+          var m = Number(navigator.deviceMemory) || 0, cores = Number(navigator.hardwareConcurrency) || 0;
+          if (/iPhone|iPad/i.test(navigator.userAgent || '')) return false;   // iPads: only the app's own low-RAM flag (above)
+          return (m > 0 && m <= 3) || (cores > 0 && cores <= 4);
+        } catch (e) { return false; }
+      }
       function offlineOutputScale(cv, kind) {
         if (!isOutputTarget(cv)) return 1;
         if (kind === 'receipt') return 1;
@@ -43569,15 +43586,26 @@ If you want to offset all timestamps of a track such that the first one is zero,
       // contains the event folder or a photo number. Website with a rental code, and the laptop app.
       var gvMode = 'all', gvLinkQ = [], gvSent = {};
       var saveSoloPhotos = true;
+      // Setup -> Share: "Also save copies without filters" (also the finished strip: saveNoFilterStripAsync). Off by default. When a filter / look / date stamp changed the shot,
+      // the solo save also writes the shot as captured (c._raw, or the camera's own file) as <name>_solo_N_nofilter.jpg.
+      var saveNoFilterCopy = false;
       function refreshSoloUI() {
         var t = document.getElementById('saveSoloToggle');
         if (t) t.checked = !!saveSoloPhotos;
+        var n = document.getElementById('saveNoFilterToggle');
+        if (n) n.checked = !!saveNoFilterCopy;
       }
       (function () {
         var t = document.getElementById('saveSoloToggle');
         if (!t) return;
         t.addEventListener('change', function () {
           saveSoloPhotos = !!t.checked;
+          refreshSoloUI();
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        });
+        var n = document.getElementById('saveNoFilterToggle');
+        if (n) n.addEventListener('change', function () {
+          saveNoFilterCopy = !!n.checked;
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
       })();
@@ -43730,6 +43758,18 @@ If you want to offset all timestamps of a track such that the first one is zero,
           try { applyFilterToCanvas(clone, { noDateStamp: true }); } catch (e) { }
         }
         clone._orig = (soloLookFree && c._orig) || null;
+        // The unfiltered twin: only when a look changed this solo shot (with no look the solo shot already is the plain one;
+        // a date stamp alone is already left off solo shots above).
+        if (saveNoFilterCopy && !soloLookFree && c._raw && !c._deskNoFilter) {
+          var plain = document.createElement('canvas');
+          plain.width = clone.width; plain.height = clone.height;
+          var pctx = plain.getContext('2d');
+          pctx.imageSmoothingEnabled = true;
+          pctx.imageSmoothingQuality = 'high';
+          pctx.drawImage(c._raw, 0, 0, plain.width, plain.height);
+          plain._orig = c._orig || null;
+          clone._plain = plain;
+        }
         return clone;
       }
 
@@ -43760,7 +43800,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (typeof window !== 'undefined' && typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'saveSoloPhotosAsync start (' + count + ' shots' + (lazy ? ', lazy' : '') + ')', { state: 'start', count: count, lazy: lazy }, true);
         var num = sessNum || sessionNumber || 1;
         var dest = { folderKey: rawFolderKey(), subfolder: driveSubfolder(), photoman: isPhotoman };
-        var lowIos = isLowRamIos();
+        var lowIos = pbLowMemDevice();   // timing only: waits for prints and pauses between saves
         var job = lazy ? { source: shots, snapshots: null, nextIndex: 0, done: false } : null;
         if (job) _pbDeferredSoloJobs.push(job);
         try {
@@ -43804,53 +43844,20 @@ If you want to offset all timestamps of a track such that the first one is zero,
             }
             if (!sc) continue;
             try {
-              var blob = await soloOriginal(sc);
-              if (!blob) {
-                var flat = document.createElement('canvas');
-                try {
-                  flat.width = sc.width; flat.height = sc.height;
-                  var fctx = flat.getContext('2d');
-                  fctx.fillStyle = '#ffffff';
-                  fctx.fillRect(0, 0, flat.width, flat.height);
-                  fctx.imageSmoothingEnabled = true;
-                  fctx.imageSmoothingQuality = 'high';
-                  fctx.drawImage(sc, 0, 0);
-                  blob = await pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('solo'), 300);
-                } finally {
-                  pbReleaseCanvas(flat);
-                }
-              }
+              var blob = await soloShotBlob(sc);
               if (!blob) continue;
               var soloFilename = filePrefix() + num + '_solo_' + (i + 1) + deviceTag() + '.jpg';
-
-              if (backupDir && backupOk) {
-                try { await saveToBackupFolder(blob, soloFilename, { photoman: isPhotoman }); } catch (e) { }
-              }
-              if (DESKTOP_ONLINE) {
-                saveDesktopLocalCopy(blob, soloFilename, dest);
-              }
-
-              if (driveReady() || LOCALSHARE) {
-                if (!LOCALSHARE) {
-                  // Online: a copy is kept on this device first, then uploaded (retried here, then in the background).
-                  try { await uploadViaOutbox(blob, soloFilename, dest, 2); }
-                  catch (err) { console.warn('Solo photo not uploaded yet' + (err && err.queued ? ' (kept on this device, will retry)' : '') + ':', err); }
-                } else {
-                  var uploaded = false;
-                  try {
-                    await uploadToDrive(blob, soloFilename, dest);
-                    uploaded = true;
-                  } catch (err) {
-                    console.warn('Solo photo direct upload failed, will queue:', err);
-                  }
-                  if (!uploaded) {
-                    try { await queueUpload(blob, soloFilename, dest); } catch (e) { console.error('Queue solo photo failed:', e); }
-                  }
-                }
+              await saveSoloBlob(blob, soloFilename, dest, isPhotoman);
+              if (sc._plain) {
+                var plainBlob = null;
+                try { await wait(lowIos ? 90 : 16); plainBlob = await soloShotBlob(sc._plain); }
+                finally { pbReleaseShotCanvas(sc._plain); sc._plain = null; }
+                if (plainBlob) await saveSoloBlob(plainBlob, filePrefix() + num + '_solo_' + (i + 1) + '_nofilter' + deviceTag() + '.jpg', dest, isPhotoman);
               }
             } catch (err) {
               console.warn('Failed saving solo photo ' + (i + 1) + ':', err);
             } finally {
+              if (sc._plain) { pbReleaseShotCanvas(sc._plain); sc._plain = null; }
               pbReleaseShotCanvas(sc);
               if (!job) shots[i] = null;
             }
@@ -43861,12 +43868,102 @@ If you want to offset all timestamps of a track such that the first one is zero,
             job.source = null;
             if (Array.isArray(job.snapshots)) {
               for (var r = 0; r < job.snapshots.length; r++) {
-                if (job.snapshots[r]) { pbReleaseShotCanvas(job.snapshots[r]); job.snapshots[r] = null; }
+                if (job.snapshots[r]) { if (job.snapshots[r]._plain) { pbReleaseShotCanvas(job.snapshots[r]._plain); job.snapshots[r]._plain = null; } pbReleaseShotCanvas(job.snapshots[r]); job.snapshots[r] = null; }
               }
               job.snapshots = null;
             }
             var ji = _pbDeferredSoloJobs.indexOf(job);
             if (ji >= 0) _pbDeferredSoloJobs.splice(ji, 1);
+          }
+        }
+      }
+      // "Also save copies without filters": the finished strip / collage drawn a second time from each shot's unfiltered copy (c._raw)
+      // and saved as <n>_<layout>_nofilter.jpg next to the normal one. Only when a filter / look / soft skin is on (a date stamp alone
+      // does not count). Runs after the guest's own file is saved; skipped if the next session has started or a shot is gone.
+      async function saveNoFilterStripAsync(layoutKey, sessNum, shots, gen) {
+        if ((typeof filterKey === 'undefined' || filterKey === 'none') && !softSkin) return;
+        if (!Array.isArray(shots) || !shots.length || !shots.some(function (c) { return c && c._raw; })) return;
+        await wait(pbLowMemDevice() ? 600 : 120);
+        if (gen !== qrGeneration || shots !== shotCanvases || state !== 'result') return;
+        if (!shots.every(function (c) { return c && c.width > 0 && c.height > 0; })) return;
+        var plain = shots.map(function (c) {
+          var p = (c._raw && c._raw.width > 0) ? c._raw : c;
+          if (p !== c) { p._isShot = c._isShot; p._cq = c._cq; }
+          return p;
+        });
+        var out = document.createElement('canvas'), blob = null;
+        out._hiRes = true;
+        try {
+          composeCanvas(layoutKey, out, plain);
+          stampTrialMark(out);
+          var flat = document.createElement('canvas');
+          try {
+            flat.width = out.width; flat.height = out.height;
+            var fctx = flat.getContext('2d', { alpha: false });
+            fctx.fillStyle = '#ffffff'; fctx.fillRect(0, 0, flat.width, flat.height);
+            fctx.imageSmoothingEnabled = true; fctx.imageSmoothingQuality = 'high';
+            fctx.drawImage(out, 0, 0);
+            pbReleaseCanvas(out); out = null;
+            blob = await pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('print'));
+          } finally { pbReleaseCanvas(flat); }
+        } catch (err) {
+          console.warn('No-filter strip not made:', err);
+        } finally {
+          if (out) pbReleaseCanvas(out);
+          plain.forEach(function (p, i) {
+            if (p === shots[i]) return;
+            pbClearShotTileCache(p);
+            delete p._shotIndex; delete p._crop; delete p._cq;
+          });
+        }
+        if (!blob) return;
+        var safeKey = String(layoutKey || 'photo').replace(/[^A-Za-z0-9_-]+/g, '_');
+        var name = filePrefix() + (sessNum || 1) + '_' + safeKey + '_nofilter' + deviceTag() + '.jpg';
+        var dest = { folderKey: rawFolderKey(), subfolder: driveSubfolder(), photoman: false };
+        try { await saveSoloBlob(blob, name, dest, false); } catch (e) { console.warn('No-filter strip not saved:', e); }
+      }
+      // A solo shot as a JPEG: the camera's own file when it can be used (see soloOriginal), else the canvas on white.
+      async function soloShotBlob(sc) {
+        var blob = await soloOriginal(sc);
+        if (blob) return blob;
+        var flat = document.createElement('canvas');
+        try {
+          flat.width = sc.width; flat.height = sc.height;
+          var fctx = flat.getContext('2d');
+          fctx.fillStyle = '#ffffff';
+          fctx.fillRect(0, 0, flat.width, flat.height);
+          fctx.imageSmoothingEnabled = true;
+          fctx.imageSmoothingQuality = 'high';
+          fctx.drawImage(sc, 0, 0);
+          return await pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('solo'), 300);
+        } finally {
+          pbReleaseCanvas(flat);
+        }
+      }
+      // Writes one solo JPEG everywhere a solo shot goes: backup folder, laptop copy (online laptop app), Drive / local gallery.
+      async function saveSoloBlob(blob, soloFilename, dest, isPhotoman) {
+        if (backupDir && backupOk) {
+          try { await saveToBackupFolder(blob, soloFilename, { photoman: isPhotoman }); } catch (e) { }
+        }
+        if (DESKTOP_ONLINE) {
+          saveDesktopLocalCopy(blob, soloFilename, dest);
+        }
+        if (driveReady() || LOCALSHARE) {
+          if (!LOCALSHARE) {
+            // Online: a copy is kept on this device first, then uploaded (retried here, then in the background).
+            try { await uploadViaOutbox(blob, soloFilename, dest, 2); }
+            catch (err) { console.warn('Solo photo not uploaded yet' + (err && err.queued ? ' (kept on this device, will retry)' : '') + ':', err); }
+          } else {
+            var uploaded = false;
+            try {
+              await uploadToDrive(blob, soloFilename, dest);
+              uploaded = true;
+            } catch (err) {
+              console.warn('Solo photo direct upload failed, will queue:', err);
+            }
+            if (!uploaded) {
+              try { await queueUpload(blob, soloFilename, dest); } catch (e) { console.error('Queue solo photo failed:', e); }
+            }
           }
         }
       }
@@ -44001,7 +44098,15 @@ If you want to offset all timestamps of a track such that the first one is zero,
 
       // ---- The guest's own QR codes, shown after each session ----
       // The session QR opens the saved photo in the online gallery (or, when guests may only see their own photos, their own page).
+      // own === 'file': a file with no photo session of its own (360 video, guestbook message). Its link opens the file
+      // itself; the session's own page would show the PREVIOUS photo session's guest (field 2026-12-08: a 360 QR showed
+      // a roving Photoman guest's photos). A single-file page is open to guests even when they may only see their own.
       function fileShareUrl(fileId, own) {
+        if (own === 'file') {
+          if (LOCALSHARE) { const i = String(fileId).indexOf('/'); return i > 0 ? localShareUrl('pb4u-local:' + fileId.slice(0, i), fileId.slice(i + 1)) : null; }
+          if (gvPrivate()) return 'https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view';   // the event gallery is closed to guests
+          own = false;
+        }
         // "Only their own": a guest's link is always their own page, never the event gallery (it is closed to guests and shows "This gallery is private").
         if ((own || gvPrivate()) && (gvActive() || outputMode === 'both')) { const u = gvSessionUrl(); if (u || gvPrivate()) return u; }
         if (LOCALSHARE) { const i = String(fileId).indexOf('/'); return i > 0 ? localShareUrl('pb4u-local:' + fileId.slice(0, i), fileId.slice(i + 1)) : null; }
@@ -44093,6 +44198,9 @@ If you want to offset all timestamps of a track such that the first one is zero,
         try { result = await saveP; }
         catch (err) { lastError = err; console.error('Photo upload failed:', err); }
         finally { if (_pbActiveSavePromise === saveP) _pbActiveSavePromise = null; }
+        if (saveNoFilterCopy && !isPhotoman) {
+          try { saveNoFilterStripAsync(currentLayout, soloSessionNum, soloSourceShots, myGeneration); } catch (e) { }
+        }
         clearTimeout(slowTimer);
         if (myGeneration !== qrGeneration) return null;
         if (!result && lastError && lastError.queued && !isPermanentUploadError(lastError)) {
@@ -47061,7 +47169,7 @@ async function encodeMp4(framesObj, opts) {
 
         // On iOS / 3 GB iPads in Photo+GIF mode, let the composite photo save and active auto-print finish first
         // so GIF framing + LZW encoding never collide with QR save or Print Station canvas allocation.
-        if (IS_IOS_APP || isLowRamIos()) {
+        if (IS_IOS_APP || pbLowMemDevice()) {
           if (_pbActiveSavePromise) {
             try { await Promise.race([_pbActiveSavePromise.catch(function () { }), wait(4000)]); } catch (e) { }
           }
@@ -52112,13 +52220,13 @@ async function encodeMp4(framesObj, opts) {
       }
       function shotReviewUrl(shot, i) {
         var box = (typeof i === 'number' && typeof shotBoxAspect === 'function') ? shotBoxAspect(i) : currentBoxAspect();
-        var t = document.createElement('canvas'), H = isLowRamIos() ? 800 : 1000, W = Math.round(H * box);
-        var maxW = isLowRamIos() ? 1100 : 1400;
+        var t = document.createElement('canvas'), H = pbLowMemDevice() ? 800 : 1000, W = Math.round(H * box);
+        var maxW = pbLowMemDevice() ? 1100 : 1400;
         if (W > maxW) { W = maxW; H = Math.round(W / box); }
         try {
           t.width = W; t.height = H;
           drawImageCover(t.getContext('2d'), shot, 0, 0, W, H);
-          return t.toDataURL('image/jpeg', isLowRamIos() ? 0.84 : 0.88);
+          return t.toDataURL('image/jpeg', pbLowMemDevice() ? 0.84 : 0.88);
         } finally {
           pbReleaseCanvas(t);
         }
@@ -73099,7 +73207,7 @@ async function encodeMp4(framesObj, opts) {
         let pages = null, keepPagesForQueue = false;
         const releasePages = () => { if (pages) { pbReleaseCanvasList(pages); pages = null; } };
         try {
-          if ((IS_IOS_APP || isLowRamIos()) && _pbActiveSavePromise) {
+          if ((IS_IOS_APP || pbLowMemDevice()) && _pbActiveSavePromise) {
             // Let the composite photo save finish and release its flat canvas before allocating print canvases on 3 GB iPads.
             if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'waiting for active composite save before print canvas alloc', { state: 'start' }, true);
             try { await Promise.race([_pbActiveSavePromise.catch(() => { }), wait(3500)]); } catch (e) { }
@@ -77124,7 +77232,10 @@ function renderTabletBridgeSetup(info) {
           var src = bgOn ? bgLive.canvas : (typeof camFrameSource === 'function' ? camFrameSource() : video);
           var vw = (src && (src.videoWidth || src.width)) || 0, vh = (src && (src.videoHeight || src.height)) || 0;
           if (vw && vh && !(src === video && video.readyState < 2)) {
-            var k = Math.min(1, 1080 / Math.max(vw, vh));
+            // Thin laptops / budget tablets: the live filter PREVIEW is 720 px at ~25 frames a second (photos are filtered at full size).
+            var lightDev = typeof pbLowMemDevice === 'function' && pbLowMemDevice();
+            lutLive.gap = lightDev ? 40 : 32;
+            var k = Math.min(1, (lightDev ? 720 : 1080) / Math.max(vw, vh));
             var w = Math.max(2, Math.round(vw * k)), h = Math.max(2, Math.round(vh * k));
             if (!lutLive.gl) lutLive.gl = lutCreateGlRunner(lutLive.canvas);
             if (lutLive.gl.render(src, dLut, keySig, str, w, h, false)) {
@@ -78629,7 +78740,7 @@ function renderTabletBridgeSetup(info) {
         if (!cv || !previewCanvas || !previewCanvas.width || !previewCanvas.height) return;
         var W = window.innerWidth * 0.96, H = window.innerHeight * 0.94, a = previewCanvas.width / previewCanvas.height;
         var w = Math.min(W, H * a), h = w / a;
-        var dprCap = (typeof isLowRamIos === 'function' && isLowRamIos()) ? 1.5 : 2;
+        var dprCap = (typeof pbLowMemDevice === 'function' && pbLowMemDevice()) ? 1.5 : 2;
         var dpr = Math.min(dprCap, window.devicePixelRatio || 1);
         var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
         var sig = pw + 'x' + ph + '|' + previewCanvas.width + 'x' + previewCanvas.height + '|' + (previewCanvas._renderedForLayout || '') + '|' + (previewCanvas._renderedSession || 0) + '|' + (previewCanvas._renderedBack ? 1 : 0);
@@ -87795,7 +87906,7 @@ function renderTabletBridgeSetup(info) {
 
       // ---- Saving one photo, and opening a photo file (used by the photographer desk, print requests and the video guestbook) ----
       // The same save as a finished session (3 tries, then kept on the device and sent later), for one photo.
-      async function quickUpload(blob, filename) {
+      async function quickUpload(blob, filename, own) {   // own: passed to fileShareUrl ('file' for 360 / guestbook videos)
         if (driveReady() || LOCALSHARE) {
           var dest = { folderKey: rawFolderKey(), subfolder: driveSubfolder() }, drive = null, lastErr = null;
           var online = LOCALSHARE || navigator.onLine !== false;
@@ -87811,12 +87922,12 @@ function renderTabletBridgeSetup(info) {
             try { queued = await queueUpload(blob, filename, dest); } catch (e) { console.error('Could not keep the photo for later:', e); }
             if (!queued) throw lastErr || new Error('Upload failed');
             var fu = getCachedFolderUrl();
-            return { queued: true, url: gvPrivate() ? (gvSessionUrl() || '') : fu ? (shareUrlFor(fu) || '') : '' };   // the event gallery (or, when guests may only see their own, their page), where it appears once it uploads
+            return { queued: true, url: gvPrivate() ? (own === 'file' ? '' : (gvSessionUrl() || '')) : fu ? (shareUrlFor(fu) || '') : '' };   // the event gallery (or, when guests may only see their own, their page), where it appears once it uploads
           }
           if (queueCount) scheduleQueue(1500);
           if (drive.folderUrl) rememberFolderUrl(drive.folderUrl);
           registerEvent(drive.folderUrl || getCachedFolderUrl(), true);
-          return { queued: false, url: fileShareUrl(drive.fileId) || '' };
+          return { queued: false, url: fileShareUrl(drive.fileId, own) || '' };
         }
         return { queued: false, url: await uploadToLitterbox(blob, filename, '1h') };
       }
@@ -90862,7 +90973,7 @@ function renderTabletBridgeSetup(info) {
         vg.state = 'saving'; vgText('Saving your message…', 'This takes a few seconds.'); vgUi();
         try {
           var ext = /mp4/.test(vg.mime) ? '.mp4' : '.webm';
-          var res = await quickUpload(vg.blob, filePrefix() + nextSessionNumber() + '_guestbook' + deviceTag() + ext);
+          var res = await quickUpload(vg.blob, filePrefix() + nextSessionNumber() + '_guestbook' + deviceTag() + ext, 'file');
           vg.state = 'done';
           var box = vgEl('vgQr'); box.innerHTML = '';
           var showQr = !!res.url && gbPrefs.qr !== false;          // Setup can switch the QR code off (the video is still saved and in the gallery)
@@ -94313,10 +94424,10 @@ function renderTabletBridgeSetup(info) {
             var r = await PBX.spinShare(useEdit ? it.edited : it.name, rawFolderKey(), driveSubfolder(), fname, useEdit ? (it.lookName || '') : '');
             if (!r || !r.ok) throw new Error((r && r.error) || 'Could not save the video');
             try { if (r.folderUrl) rememberFolderUrl(r.folderUrl); registerEvent(r.folderUrl || getCachedFolderUrl(), true); } catch (e) { }
-            it.url = fileShareUrl(r.fileId) || ''; it.queued = false;
+            it.url = fileShareUrl(r.fileId, 'file') || ''; it.queued = false;
           } else {
             if (it.size > SPIN_WEB_MAX) throw new Error('This video is ' + spinMb(it.size) + '. ' + (ANDROID_LOCAL ? 'The tablet takes up to 28 MB' : 'The website takes up to 28 MB') + '; use the laptop app for bigger videos.');
-            var res = await quickUpload(it.file, fname);
+            var res = await quickUpload(it.file, fname, 'file');
             it.url = res.url || ''; it.queued = !!res.queued;
           }
           it.status = it.queued ? 'queued' : 'shared';
@@ -118121,6 +118232,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           fx: Object.assign({}, fx),
           guestView: gvMode,
           saveSolo: saveSoloPhotos,
+          saveNoFilter: saveNoFilterCopy,
           shareEmail: shareEmail,
           brand: JSON.parse(JSON.stringify(brand)),
           pay: JSON.parse(JSON.stringify(payCfg)),
@@ -118852,7 +118964,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
             applyBgRepSetup(s.bgRep, s.bgMine);
             if (s.fx) applyFxSetup(s.fx);
             applyGvSetup(s.guestView);
-            if (s.saveSolo !== undefined) { saveSoloPhotos = s.saveSolo !== false; refreshSoloUI(); }
+            if (s.saveSolo !== undefined || s.saveNoFilter !== undefined) { if (s.saveSolo !== undefined) saveSoloPhotos = s.saveSolo !== false; saveNoFilterCopy = s.saveNoFilter === true; refreshSoloUI(); }
             if (s.shareEmail !== undefined) { shareEmail = cleanShareEmail(s.shareEmail); refreshShareEmailUI(); }
             brand = cleanBrand(s.brand);
             applyPaySetup(s.pay);
@@ -132094,6 +132206,24 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           }
           function readHealth() { api.laptopHealth().then(renderHealth).catch(function () { }); }
           readHealth();
+          // Thin laptop (Surface class) unplugged: a short note on the LAPTOP screen only (never the guest monitor), when the
+          // booth is not mid-session; again each time the charger is pulled out.
+          (function () {
+            if (typeof pbLowMemDevice !== 'function' || !pbLowMemDevice() || !navigator.getBattery) return;
+            function note() {
+              if (document.querySelector('.app-shell.capturing')) { setTimeout(note, 20000); return; }
+              try {
+                toast.textContent = 'This laptop is on battery, so Windows slows it down. Plug in the charger for a smooth booth.';
+                toast.classList.add('toast-visible');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(function () { toast.classList.remove('toast-visible'); }, 7000);
+              } catch (e) { }
+            }
+            navigator.getBattery().then(function (b) {
+              if (!b.charging) setTimeout(note, 4000);
+              b.addEventListener('chargingchange', function () { if (!b.charging) note(); });
+            }).catch(function () { });
+          })();
           var det = hBox.closest('details');
           if (det) det.addEventListener('toggle', function () { if (det.open) readHealth(); });
         })();
@@ -132396,6 +132526,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         afterPrintFirstToggle: 'Holds the download QR code until automatic printing finishes — useful when prints should finish before guests walk away.',
         allowRetakeToggle: 'Allows guests to tap a shot during review and retake it before printing/saving.',
         masterPngToggle: 'Keeps a lossless PNG copy of every finished picture in a Masters folder inside the event folder, for you only (never shown to guests).',
+        saveNoFilterToggle: 'When a filter or look is on, also saves the finished photo and each solo shot without it, so you have both versions. Prints still use the filter.',
         saveSoloToggle: 'Saves clean raw individual shots (without frame design) alongside the finished collage inside your gallery Solo Photos tab.',
         gvSelect: 'Controls whether guests scanning their personal QR see Everyone’s photos, Mine first, or Only their own session.',
         fxFlash: 'Flashes the screen bright white as each photo fires to illuminate faces in dark indoor venues.',

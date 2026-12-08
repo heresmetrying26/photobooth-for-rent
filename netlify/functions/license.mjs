@@ -3,14 +3,20 @@
 //   POST { action: 'checkin',    licence, mid, ver }                     -> { ok, licence } | { ok: false, revoked, reason, error }
 //   POST { action: 'deactivate', licence, mid }                          -> { ok }   (frees this laptop's device slot)
 //   GET  /api/license?pub=1                                              -> the public key the app checks licences with
-import { safe, json, licenses, normCode, throttle, recordFail, clearFail, DAY, MIN, fmtWhen, LIFETIME_EXP, devicesOf, setDevices, putLicense, windowEnd, getShutdown, swapBlocked, logSwap, SWAP_MSG, alertDeviceFreed, getSettings, cleanDeviceLabel, extrasOf } from '../lib/core.mjs';
-import { readLicence, licenceFor, activateOn, saveMap, readMap, dropMap, appDevice, publicKeyInfo, MID_RE, isTrialCode, trialLicence, effectiveCodeMode, effectiveDeviceMode, deviceAllowsOffline, parseSpin360Code, spin360CompanionLicence, rovingCompanionLicence } from '../lib/license.mjs';
+import { safe, json, licenses, newCode, normCode, throttle, recordFail, clearFail, DAY, MIN, fmtWhen, LIFETIME_EXP, devicesOf, setDevices, putLicense, windowEnd, getShutdown, swapBlocked, logSwap, SWAP_MSG, alertDeviceFreed, getSettings, cleanDeviceLabel, extrasOf } from '../lib/core.mjs';
+import { readLicence, licenceFor, activateOn, saveMap, readMap, dropMap, appDevice, publicKeyInfo, MID_RE, isTrialCode, trialLicence, effectiveCodeMode, effectiveDeviceMode, deviceAllowsOffline, parseSpin360Code, spin360CompanionLicence, rovingCompanionLicence, SELF_TRIAL_DAYS, FB_PAGE_URL, TRIAL_ALREADY_USED_MSG, TRIAL_ENDED_MSG, TRIAL_NAME_REQUIRED_MSG, isActiveSelfTrial, cleanTrialName, buildSelfTrialLabel, buildSelfTrialRecord, readTrialDevice, markTrialDevice } from '../lib/license.mjs';
 import { liveApp } from '../lib/updates.mjs';
 
 const NO_ADDON = 'The offline app isn’t included in your plan yet. Message us to add it to your code.';
 const NO_SPIN360 = '360 Video Booth isn’t enabled on this code yet. Message us to add 360 Arm Cam to your code.';
 const NO_ROVING = 'Roving DSLR Bridge isn’t enabled on this code yet. Message us to add Roving to your code.';
 const SPIN360_CODE_WRONG_APP = 'Codes ending in -360 are for the standalone 360 Arm Cam app only. Enter your code without -360 here.';
+
+async function freshKey(store) {
+  let key;
+  do { key = newCode(); } while (await store.get(key));
+  return key;
+}
 
 // First use of a code from the app starts it, the same way /api/redeem does.
 function startCode(rec, now) {
@@ -47,7 +53,10 @@ export default safe(async (req, context) => {
     if (isSpin360Suffix && !isSpin360App) {
       return json({ error: SPIN360_CODE_WRONG_APP, code: 'spin360-only-code' }, 403);
     }
-    // The shared free-trial password: a short, device-bound licence that works offline (no code record, no device slot).
+    // Self-serve 5-day free trial for downloadable apps (Desktop / Android / iPad):
+    // Requires the user's name, enforces one trial per device permanently, creates a real
+    // Test_<Name> record in licenses() (immediately visible in Admin → Codes → Test), and
+    // unlocks the same full test-account features (5 days, 1 device, offline mode, no watermark).
     const tset = await getSettings();
     if (!isSpin360Suffix && isTrialCode(tset, baseCode)) {
       if (isRovingApp) {
@@ -56,7 +65,56 @@ export default safe(async (req, context) => {
       if (isSpin360App) {
         return json({ error: 'Standalone 360 requires a code with 360 Video Booth enabled. You can still tap “Pair to Laptop 360 Desk” below without a code.', code: 'no-spin360' }, 403);
       }
-      return json({ ok: true, trial: true, minutes: tset.trialMinutes, licence: trialLicence(tset, { mid, name: b.name, os: b.os, ver: b.ver }, now), app: await liveApp() });
+      const priorMid = String(b.priorTrialMid || '').trim().toUpperCase();
+      const prevTrial = (await readTrialDevice(mid)) || (MID_RE.test(priorMid) ? await readTrialDevice(priorMid) : null);
+      if (prevTrial) {
+        if (priorMid && priorMid !== mid && !(await readTrialDevice(mid))) {
+          await markTrialDevice(mid, { ...prevTrial, linkedFromMid: priorMid });
+        }
+        return json({
+          error: TRIAL_ALREADY_USED_MSG,
+          code: 'trial-already-used',
+          contactUrl: FB_PAGE_URL,
+          usedAt: prevTrial.startedAt || null,
+          usedLabel: prevTrial.label || null
+        }, 403);
+      }
+      const rawTrialName = b.trialName !== undefined ? b.trialName : b.label;
+      const cleanName = cleanTrialName(rawTrialName);
+      const trialLabel = buildSelfTrialLabel(cleanName);
+      if (!cleanName || !trialLabel) {
+        return json({ error: TRIAL_NAME_REQUIRED_MSG, code: 'trial-name-required' }, 400);
+      }
+      const trialKey = await freshKey(store);
+      const trialRec = buildSelfTrialRecord(trialKey, cleanName, mid, now);
+      const act = activateOn(trialRec, { mid, name: b.name, os: b.os, ver: b.ver, label: cleanName }, now);
+      if (act.error) return json({ error: act.error }, act.status || 400);
+      await putLicense(store, trialKey, trialRec);
+      await saveMap(act.dev.app.lid, trialKey, mid);
+      await markTrialDevice(mid, {
+        key: trialKey,
+        code: trialRec.code,
+        label: trialRec.label,
+        name: cleanName,
+        os: act.dev.app.os,
+        startedAt: now,
+        expiresAt: trialRec.expiresAt
+      });
+      return json({
+        ok: true,
+        trial: true,
+        selfTrial: true,
+        days: SELF_TRIAL_DAYS,
+        exp: trialRec.expiresAt,
+        label: trialRec.label,
+        code: trialRec.code,
+        contactUrl: FB_PAGE_URL,
+        licence: licenceFor(trialKey, trialRec, act.dev, now, false),
+        deviceNo: act.dev.no,
+        deviceLabel: act.dev.label || cleanName,
+        appMode: 'offline',
+        app: await liveApp()
+      });
     }
     const t = await throttle('appact', context.ip, 10);
     if (t.blocked) return json({ error: 'Too many wrong attempts. Please wait a few minutes and try again.' }, 429);
@@ -125,8 +183,9 @@ export default safe(async (req, context) => {
     const p = readLicence(b.licence);
     const mid = String(b.mid || '').trim().toUpperCase();
     if (!p || p.typ !== 'pb4u-desktop' || p.mid !== mid) return json({ ok: false, revoked: true, reason: 'invalid', error: 'This licence isn’t valid on this computer.' }, 403);
-    // A free-trial licence has no code record: it just runs to its own end date (and stops if the trial is switched off).
-    if (p.feat && p.feat.trial) {
+    // Legacy short free-trial licence (no code record): runs to its own end date (and stops if the trial is switched off).
+    // Self-serve 5-day trials (feat.selfTrial) have a real code record in licenses() and fall through to the main path below.
+    if (p.feat && p.feat.trial && !p.feat.selfTrial) {
       if (b.action === 'deactivate') return json({ ok: true });
       if (b.action === 'rename') return json({ ok: false, error: 'Device labels work with rental and lifetime codes.' }, 400);
       const ts = await getSettings();
@@ -195,7 +254,12 @@ export default safe(async (req, context) => {
     const allowsOff = !!(rec.offlineOpt || deviceAllowsOffline(rec, dev));
     const canOnlineDesktop = isDesktopOs && b.onlineCapable === true;
     if (!allowsOff && !(sd.on && rec.lifetime) && !canOnlineDesktop) return json({ ok: false, revoked: true, reason: 'no-addon', error: NO_ADDON });
-    if (rec.expiresAt <= now) return json({ ok: false, revoked: true, reason: 'expired', error: 'This code has expired.' });
+    if (rec.expiresAt <= now) {
+      if (isActiveSelfTrial(rec)) {
+        return json({ ok: false, revoked: true, reason: 'expired', code: 'trial-ended', contactUrl: FB_PAGE_URL, error: TRIAL_ENDED_MSG });
+      }
+      return json({ ok: false, revoked: true, reason: 'expired', error: 'This code has expired.' });
+    }
     dev.app.seen = now; dev.seen = now;
     if (b.ver) dev.app.ver = String(b.ver).slice(0, 20);
     if (b.action === 'rename' || typeof b.label === 'string') {

@@ -21,20 +21,30 @@ const WATCHER = `
   var chipCss = document.createElement('style');
   chipCss.textContent = '#pbTimeChip{position:fixed;right:10px;bottom:10px;z-index:99999;background:rgba(28,26,30,.9);color:#fff;font:600 12px Manrope,system-ui,sans-serif;padding:6px 12px;border-radius:999px;pointer-events:none;}';
   document.head.appendChild(chipCss);
-  var chip = document.createElement('div');
-  chip.id = 'pbTimeChip';
-  chip.setAttribute('role', 'status');
-  chip.style.display = 'none';
-  document.body.appendChild(chip);
+  var chip = document.getElementById('pbTimeChip');
+  if (!chip) {
+    chip = document.createElement('div');
+    chip.id = 'pbTimeChip';
+    chip.setAttribute('role', 'status');
+    chip.style.display = 'none';
+    document.body.appendChild(chip);
+  }
   var locking = false;
   function tick(){
     var left = L.exp - Date.now();
     if (left <= 0) {
-      if (!locking) { locking = true; tryLock(L.type === 'trial' ? 'trial-ended' : (L.bonus ? 'bonus-ended' : 'expired')); }
+      if (!locking) { locking = true; tryLock((L.type === 'trial' || L.selfTrial) ? 'trial-ended' : (L.bonus ? 'bonus-ended' : 'expired')); }
       return;
     }
+    if (L.selfTrial && window.__pbTrialManagedChip) return;
     var m = Math.floor(left / 60000), s = Math.floor(left / 1000) % 60;
-    if (L.type === 'trial') {
+    if (L.selfTrial) {
+      chip.style.display = 'block';
+      var d = Math.floor(left / 86400000), h = Math.floor((left % 86400000) / 3600000), mm = Math.floor((left % 3600000) / 60000);
+      chip.textContent = d > 0
+        ? 'Trial ends in ' + d + 'd ' + h + 'h'
+        : (h > 0 ? 'Trial ends in ' + h + 'h ' + pad(mm) + 'm' : 'Trial ends in ' + pad(mm) + ':' + pad(s));
+    } else if (L.type === 'trial') {
       chip.style.display = 'block';
       chip.textContent = 'Trial \\u00b7 ' + pad(m) + ':' + pad(s) + ' left';
     } else if (left < 86400000) {
@@ -56,6 +66,11 @@ const WATCHER = `
       if (j && j.valid === false) { if (!locking) { locking = true; tryLock(j.reason || 'invalid'); } }
       else if (j && j.valid) {
         L.exp = j.exp; if (j.token) localStorage.setItem(TOKEN_KEY, j.token);
+        if (typeof j.selfTrial === 'boolean' && j.selfTrial !== !!L.selfTrial) {
+          L.selfTrial = j.selfTrial;
+          L.trialExp = j.exp;
+          window.dispatchEvent(new Event('pb-trial-change'));
+        }
         // Admin can switch printing on/off mid-rental; tell the booth.
         if (j.print && JSON.stringify(j.print) !== JSON.stringify(L.print)) {
           L.print = j.print;
@@ -124,7 +139,7 @@ const WATCHER = `
 export default safe(async (req) => {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const device = req.headers.get('x-device-id') || '';
-  const res = await checkLicense(token, device);
+  const res = await checkLicense(token, device, req.headers.get('user-agent') || '');
   if (!res.valid) return json({ error: 'locked', reason: res.reason }, 401);
   const settings = await getSettings();
 
@@ -132,7 +147,7 @@ export default safe(async (req) => {
   // reads it once at startup to fill in the Drive folder and show its QR. So it
   // goes in <head>. The watcher needs document.body, so it stays before </body>.
   // '<' is escaped so a folder name can never close the script tag early.
-  const pb = JSON.stringify({ type: res.type, exp: res.exp, folderKey: res.folderKey || null, label: res.label || null, lockFolder: !!res.folderKey, print: res.print || { enabled: false, sizes: [] }, traditional: !!res.traditional, gifOpt: !!res.gifOpt, rushOpt: !!res.rushOpt, printStationOpt: !!res.printStationOpt, arrangePrintOpt: !!res.arrangePrintOpt, extras: res.extras, retakeOpt: !!res.retakeOpt, typesOpt: !!res.typesOpt, payOpt: !!res.payOpt, lockOpt: !!res.lockOpt, orientation: res.orientation || 'landscape', pinResetAt: res.pinResetAt || 0, bonus: !!res.bonus, subfolder: res.subfolder || null, filePrefix: res.filePrefix || '', folderPrefix: res.folderPrefix || null, lifetime: !!res.lifetime, deviceNo: res.deviceNo || 1, multiDevice: !!res.multiDevice, defaultTheme: res.defaultTheme || null, qrTarget: settings.qrTarget === 'drive' ? 'drive' : 'gallery', watermark: res.type === 'trial' && settings.trialWatermark !== false }).replace(/</g, '\\u003c');
+  const pb = JSON.stringify({ type: res.type, exp: res.exp, selfTrial: !!res.selfTrial, folderKey: res.folderKey || null, label: res.label || null, lockFolder: !!res.folderKey, print: res.print || { enabled: false, sizes: [] }, traditional: !!res.traditional, gifOpt: !!res.gifOpt, rushOpt: !!res.rushOpt, printStationOpt: !!res.printStationOpt, arrangePrintOpt: !!res.arrangePrintOpt, extras: res.extras, retakeOpt: !!res.retakeOpt, typesOpt: !!res.typesOpt, payOpt: !!res.payOpt, lockOpt: !!res.lockOpt, orientation: res.orientation || 'landscape', pinResetAt: res.pinResetAt || 0, bonus: !!res.bonus, subfolder: res.subfolder || null, filePrefix: res.filePrefix || '', folderPrefix: res.folderPrefix || null, lifetime: !!res.lifetime, deviceNo: res.deviceNo || 1, multiDevice: !!res.multiDevice, defaultTheme: res.defaultTheme || null, qrTarget: settings.qrTarget === 'drive' ? 'drive' : 'gallery', watermark: res.type === 'trial' && settings.trialWatermark !== false }).replace(/</g, '\\u003c');
   const head = '<script>window.__PB=' + pb + ';</script>';
   const tail = '<script>' + WATCHER + '</script>';
   let html = booth;

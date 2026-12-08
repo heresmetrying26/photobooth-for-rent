@@ -18,12 +18,17 @@
 // / "Mac app"), so removing that device in Admin or My Events cancels it at the
 // laptop's next check-in.
 import { createPrivateKey, createPublicKey, sign as edSign, verify as edVerify, randomBytes } from 'node:crypto';
-import { meta, licenses, normPrint, extrasOf, LIFETIME_EXP, FINAL_EXP, maxDevicesOf, devicesOf, addDevice, setDevices, displayCode, cleanDeviceLabel } from './core.mjs';
+import { meta, licenses, normPrint, normExtras, extrasOf, LIFETIME_EXP, FINAL_EXP, maxDevicesOf, devicesOf, addDevice, setDevices, displayCode, cleanDeviceLabel, ALL_TEST_PRINT_SIZES } from './core.mjs';
 
 export const LIC_PREFIX = 'PB4U-LIC1';
 export const CHECK_DAYS = 75;          // a lifetime laptop checks in this often (when it has internet)
 export const GRACE_DAYS = 30;          // …and keeps working this long past it without one
 const DAY = 86400000;
+export const SELF_TRIAL_DAYS = 5;
+export const FB_PAGE_URL = 'https://www.facebook.com/profile.php?id=61580494106840';
+export const TRIAL_ALREADY_USED_MSG = 'This device has already used its 5-day free trial. You can\u2019t use TRIAL multiple times on the same device. Please ask developer Rhoxette or message our Facebook page Photobooth4u: ' + FB_PAGE_URL;
+export const TRIAL_ENDED_MSG = 'Your 5-day free trial has ended. Please ask developer Rhoxette or message our Facebook page Photobooth4u to get a code: ' + FB_PAGE_URL;
+export const TRIAL_NAME_REQUIRED_MSG = 'Please enter your name to start your 5-day free trial. (If you don\u2019t see a name box, update the app at photobooth4u.netlify.app/downloads.)';
 export const MID_RE = /^[A-Za-z0-9-]{8,64}$/;
 export const APP_KINDS = { win: 'Windows app', mac: 'Mac app', android: 'Android app', ios: 'iPad app' };
 export const DEVICE_MODES = ['offline', 'online', 'both'];
@@ -82,10 +87,14 @@ export function readLicence(lic) {
   } catch { return null; }
 }
 
+export const isActiveSelfTrial = (rec) => !!(rec && rec.selfTrial && !rec.lifetime && !rec.upgrade);
+
 // Same add-ons the web booth gets from checkLicense().
 export function featuresOf(rec, deviceNo, dev) {
   const devLabel = dev ? cleanDeviceLabel(dev.label || (dev.app && dev.app.name) || '') : '';
+  const selfTrial = isActiveSelfTrial(rec);
   return {
+    ...(selfTrial ? { trial: true, selfTrial: true, watermark: false, trialDays: rec.days || SELF_TRIAL_DAYS, trialContactUrl: FB_PAGE_URL } : {}),
     print: normPrint(rec.print && rec.print.enabled, rec.print && rec.print.sizes, rec.print),
     traditional: rec.traditional !== false, retakeOpt: !!rec.retakeOpt, typesOpt: !!rec.typesOpt, lockOpt: !!rec.lockOpt, debugOpt: !!rec.debugOpt,
     orientation: (rec.orientation && rec.orientation !== 'landscape') ? rec.orientation : 'either',
@@ -213,17 +222,96 @@ export function rovingCompanionLicence(key, rec, { lid, mid, name, os, ver }, no
   };
 }
 
-// ---------- free trial for the offline apps (Android / Windows / Mac) ----------
-// The shared trial password also activates an app, for the trial length set in Admin
-// (Trial password → minutes). No code record and no device slot is used: the licence is
-// bound to this device's id (mid), ends at `exp` and never asks to check in (chk = hard = exp),
-// so after one online activation the trial runs fully offline. Vouchers and the cash
-// acceptor are switched on so the renter can try them too. Only the app trial uses this;
-// the web trial is unchanged.
+// ---------- self-serve 5-day free trial for the downloadable apps (Desktop / Android / iPad) ----------
+// Entering TRIAL (settings.trialPassword) + the user's name creates a real 5-day Test_<Name>
+// code record in licenses() with full test-account features (no watermark), bound to this device
+// (1 device, Offline Mode by default), and immediately visible under Admin → Codes → Test.
+// Each device (mid) is recorded permanently under meta('trialdev-<mid>') so TRIAL cannot be
+// repeated on the same device unless Admin explicitly resets it.
 export const isTrialCode = (settings, code) => {
-  const pw = String((settings && settings.trialPassword) || '').trim().toLowerCase();
-  return !!(settings && settings.trialEnabled && pw && String(code || '').trim().toLowerCase() === pw);
+  if (!settings || !settings.trialEnabled) return false;
+  const c = String(code || '').trim().toLowerCase();
+  if (!c) return false;
+  const pw = String(settings.trialPassword || '').trim().toLowerCase();
+  return c === 'trial' || (!!pw && c === pw);
 };
+export function cleanTrialName(raw) {
+  const s = String(raw || '').replace(/[<>"'\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 70);
+  if (s.length < 2 || /^(test|trial|trialmode)$/i.test(s)) return '';
+  return s;
+}
+export function buildSelfTrialLabel(raw) {
+  const s = cleanTrialName(raw);
+  if (!s) return '';
+  const m = /^test[_\s-]+(.+)$/i.exec(s);
+  const body = (m ? m[1] : s).trim();
+  if (body.length < 2 || /^(test|trial|trialmode)$/i.test(body)) return '';
+  return ('Test_' + body).slice(0, 80);
+}
+export function buildSelfTrialRecord(key, rawName, mid, now) {
+  const cleanName = cleanTrialName(rawName);
+  const label = buildSelfTrialLabel(cleanName);
+  const code = displayCode(key);
+  const exp = now + SELF_TRIAL_DAYS * DAY;
+  return {
+    key,
+    code,
+    kind: 'rental',
+    selfTrial: true,
+    trialName: cleanName,
+    trialMid: String(mid || '').trim().toUpperCase(),
+    label,
+    folderName: label,
+    days: SELF_TRIAL_DAYS,
+    lifetime: false,
+    maxDevices: 1,
+    defaultTheme: null,
+    startName: null,
+    startCardOnly: true,
+    startSampleLayout: 'strip',
+    startDeco: 'none',
+    startDecoLabel: 'None',
+    startPalette: 'monochrome',
+    startPaletteLabel: 'Monochrome',
+    startsAt: null,
+    print: normPrint(true, ALL_TEST_PRINT_SIZES, { eventLimit: 0, sessionLimit: 0 }),
+    traditional: true,
+    gifOpt: true,
+    rushOpt: false,
+    printStationOpt: false,
+    arrangePrintOpt: false,
+    extras: normExtras({ vintage: true, roving: true, flipbook: true, video: true, spin360: false }),
+    retakeOpt: true,
+    typesOpt: false,
+    lockOpt: true,
+    payOpt: true,
+    offlineOpt: true,
+    offlineOnly: true,
+    appMode: 'offline',
+    orientation: 'either',
+    status: 'active',
+    createdAt: now,
+    redeemedAt: now,
+    expiresAt: exp,
+    deviceId: null,
+    email: null
+  };
+}
+const trialDevKey = (mid) => 'trialdev-' + String(mid || '').trim().toUpperCase();
+export async function readTrialDevice(mid) {
+  const m = String(mid || '').trim().toUpperCase();
+  return MID_RE.test(m) ? meta().get(trialDevKey(m), { type: 'json' }) : null;
+}
+export async function markTrialDevice(mid, info) {
+  const m = String(mid || '').trim().toUpperCase();
+  if (!MID_RE.test(m)) return;
+  await meta().setJSON(trialDevKey(m), { ...info, mid: m });
+}
+export async function clearTrialDevice(mid) {
+  const m = String(mid || '').trim().toUpperCase();
+  if (!MID_RE.test(m)) return;
+  try { await meta().delete(trialDevKey(m)); } catch { /* gone */ }
+}
 export function trialLicence(settings, { mid, name, os, ver }, now) {
   const clean = (v, n) => String(v || '').replace(/[<>"\u0000-\u001f]/g, '').trim().slice(0, n);
   const osKey = os === 'mac' ? 'mac' : os === 'android' ? 'android' : os === 'ios' ? 'ios' : 'win';

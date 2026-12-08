@@ -24,6 +24,26 @@ import kotlin.concurrent.thread
 import kotlin.math.abs
 
 /**
+ * The tablet's name for Admin: the brand + model, with the name shown in Android's
+ * About tablet in front when it differs (a Xiaomi Pad 5 reports model "21051182G").
+ */
+fun tabletDisplayName(ctx: Context): String {
+    val model = (Build.MODEL ?: "").trim()
+    val man = (Build.MANUFACTURER ?: "").trim().replaceFirstChar { it.uppercase() }
+    val hw = (if (model.startsWith(man, ignoreCase = true) || man.isBlank()) model else "$man $model").trim()
+    val shown = try {
+        if (Build.VERSION.SDK_INT >= 25) (Settings.Global.getString(ctx.contentResolver, Settings.Global.DEVICE_NAME) ?: "").trim() else ""
+    } catch (e: Exception) { "" }
+    val n = when {
+        shown.isBlank() || shown.equals(hw, ignoreCase = true) || shown.equals(model, ignoreCase = true) -> hw
+        hw.isBlank() -> shown
+        else -> "$shown - $hw"
+    }
+    // Plain ASCII only: it also goes into the WebView's user agent (an HTTP header) inside "( )".
+    return n.replace(Regex("[^\\x20-\\x7e]|[()<>;\"]"), " ").replace(Regex("\\s+"), " ").trim().ifBlank { "Android tablet" }.take(60)
+}
+
+/**
  * This tablet's licence: activation with a rental code, the signed licence, periodic
  * check-ins, and the checks that gate the booth opening.
  *
@@ -47,13 +67,25 @@ class AppLicence(private val ctx: Context) {
         val reason: String,      // "" | none | invalid | revoked | clock | expired | checkin
         val message: String,
         val payload: JSONObject?,
-        val warn: String
+        val warn: String,
+        val isTrial: Boolean = false,
+        val contactUrl: String = ""
+    )
+
+    data class ActivateResult(
+        val ok: Boolean,
+        val error: String?,
+        val code: String? = null,
+        val contactUrl: String? = null,
+        val trial: Boolean = false,
+        val days: Int = 0
     )
 
     companion object {
         private const val TAG = "PBLicence"
         const val APP_VERSION = "1.0.9"
         const val SERVER = "https://photobooth4u.netlify.app"
+        const val FB_PAGE_URL = "https://www.facebook.com/profile.php?id=61580494106840"
         private const val PREFIX = "PB4U-LIC1"
         private const val CHECK_EVERY_MS = 10 * 60_000L
         private const val CLOCK_SLACK_MS = 6 * 3_600_000L
@@ -107,12 +139,7 @@ class AppLicence(private val ctx: Context) {
         return mid
     }
 
-    private fun deviceName(): String {
-        val model = Build.MODEL ?: ""
-        val man = Build.MANUFACTURER ?: ""
-        val n = if (model.startsWith(man, ignoreCase = true) || man.isBlank()) model else "$man $model"
-        return n.trim().ifBlank { "Android tablet" }.take(60)
-    }
+    private fun deviceName(): String = tabletDisplayName(ctx)
 
     // ---------- licence text ----------
 
@@ -221,7 +248,9 @@ class AppLicence(private val ctx: Context) {
             return LicStatus(false, "invalid", "This licence is for the Roving DSLR Bridge phone app only. Activate this booth with your regular code.", null, "")
         }
         revokedReason?.let {
-            return LicStatus(false, "revoked", revokedError?.takeIf { e -> e.isNotBlank() } ?: "This tablet’s code was cancelled. Activate it again with your code.", p, "")
+            val isTrial = p.optJSONObject("feat")?.let { f -> f.optBoolean("selfTrial", false) || f.optBoolean("trial", false) } == true
+            val contactUrl = if (isTrial) p.optJSONObject("feat")?.optString("trialContactUrl", FB_PAGE_URL).orEmpty().ifBlank { FB_PAGE_URL } else ""
+            return LicStatus(false, "revoked", revokedError?.takeIf { e -> e.isNotBlank() } ?: "This tablet’s code was cancelled. Activate it again with your code.", p, "", isTrial, contactUrl)
         }
         if (skew != 0L) {
             return LicStatus(false, "clock", "This tablet’s date and time are wrong. Turn on automatic date & time in Settings, then try again.", p, "")
@@ -233,9 +262,10 @@ class AppLicence(private val ctx: Context) {
         val hasExp = p.has("exp") && !p.isNull("exp")
         val exp = if (hasExp) p.optLong("exp") else 0L
         if (hasExp && now >= exp) {
-            val isTrial = p.optJSONObject("feat")?.optBoolean("trial", false) == true
-            val msg = if (isTrial) "Your free trial has ended. Message us for a rental code." else "This code has ended. Message us to book again."
-            return LicStatus(false, "expired", msg, p, "")
+            val isTrial = p.optJSONObject("feat")?.let { f -> f.optBoolean("selfTrial", false) || f.optBoolean("trial", false) } == true
+            val contactUrl = if (isTrial) p.optJSONObject("feat")?.optString("trialContactUrl", FB_PAGE_URL).orEmpty().ifBlank { FB_PAGE_URL } else ""
+            val msg = if (isTrial) "Your 5-day free trial has ended. Please ask developer Rhoxette or message our Facebook page Photobooth4u to get a code." else "This code has ended. Message us to book again."
+            return LicStatus(false, "expired", msg, p, "", isTrial, contactUrl)
         }
         val hard = p.optLong("hard", 0L)
         if (hard > 0 && now >= hard) {
@@ -306,27 +336,46 @@ class AppLicence(private val ctx: Context) {
         saveState()
     }
 
-    /** Activates this device with a rental code. Needs Wi-Fi; calls back on the main thread. */
-    fun activate(code: String, spin360Companion: Boolean = false, rovingCompanion: Boolean = false, cb: (ok: Boolean, error: String?) -> Unit) {
+    /** Activates this device with a rental code (or TRIAL + user name). Needs Wi-Fi; calls back on the main thread. */
+    fun activateWithDetails(
+        code: String,
+        trialName: String = "",
+        spin360Companion: Boolean = false,
+        rovingCompanion: Boolean = false,
+        cb: (ActivateResult) -> Unit
+    ) {
         val c = code.trim()
-        if (c.isEmpty()) { cb(false, "Type your code first."); return }
+        if (c.isEmpty()) { cb(ActivateResult(false, "Type your code first.")); return }
+        val tn = trialName.trim().take(70)
         thread(name = "pb-licence-activate") {
             val body = JSONObject()
                 .put("action", "activate").put("code", c).put("mid", machineId())
                 .put("name", deviceName()).put("os", "android").put("ver", appVersion())
+            if (tn.isNotEmpty()) body.put("trialName", tn)
             if (spin360Companion) body.put("spin360Companion", true)
             if (rovingCompanion) body.put("rovingCompanion", true)
             val res = post(body, 20000)
-            if (res == null) { mainHandler.post { cb(false, "Can’t reach photobooth4u. Check the Wi-Fi and try again.") }; return@thread }
+            if (res == null) { mainHandler.post { cb(ActivateResult(false, "Can’t reach photobooth4u. Check the Wi-Fi and try again.")) }; return@thread }
             val licText = res.json.optString("licence", "")
             if (res.status != 200 || !res.json.optBoolean("ok", false) || readLicence(licText) == null) {
-                mainHandler.post { cb(false, res.json.optString("error", "Activation failed (" + res.status + ").")) }
+                val errMsg = res.json.optString("error", "Activation failed (" + res.status + ").")
+                val errCode = res.json.optString("code", "").ifBlank { null }
+                val contactUrl = res.json.optString("contactUrl", "").ifBlank { null }
+                mainHandler.post { cb(ActivateResult(false, errMsg, errCode, contactUrl)) }
                 return@thread
             }
             applyClockFrom(res.date)
             store(licText)
-            mainHandler.post { cb(true, null) }
+            val isTrial = res.json.optBoolean("trial", false)
+            val days = res.json.optInt("days", 0)
+            val contactUrl = res.json.optString("contactUrl", "").ifBlank { null }
+            mainHandler.post { cb(ActivateResult(true, null, null, contactUrl, isTrial, days)) }
         }
+    }
+
+    /** Backwards-compatible helper for companion gate screens. */
+    fun activate(code: String, spin360Companion: Boolean = false, rovingCompanion: Boolean = false, cb: (ok: Boolean, error: String?) -> Unit) {
+        activateWithDetails(code, "", spin360Companion, rovingCompanion) { r -> cb(r.ok, r.error) }
     }
 
     /** Deactivates the current licence on the server and clears local state. */

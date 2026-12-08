@@ -316,6 +316,81 @@
       color: var(--red)
     }
 
+    .trial-top-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      flex-wrap: wrap;
+      margin: 10px 0 6px;
+      padding: 15px 18px;
+      border-radius: 18px;
+      border: 1.5px solid #f2c9c0;
+      background: linear-gradient(135deg, #fff6f3 0%, #fffaf2 100%)
+    }
+
+    .trial-top-banner .tb-copy {
+      flex: 1 1 280px;
+      min-width: 0
+    }
+
+    .trial-top-banner .tb-tag {
+      display: inline-block;
+      margin-bottom: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--red);
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase
+    }
+
+    .trial-top-banner h3 {
+      margin: 0;
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 19px;
+      line-height: 1.25;
+      color: var(--ink)
+    }
+
+    .trial-top-banner p {
+      margin: 3px 0 0;
+      font-size: 13.5px;
+      color: var(--muted)
+    }
+
+    .trial-top-banner .tb-code {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px 7px 13px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1.5px dashed #e6b8ad
+    }
+
+    .trial-top-banner code {
+      font: 800 17px/1 ui-monospace, Consolas, monospace;
+      letter-spacing: .1em;
+      color: var(--red)
+    }
+
+    .trial-top-banner button {
+      padding: 8px 12px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--ink);
+      color: #fff;
+      font: 800 12.5px Manrope, sans-serif;
+      cursor: pointer
+    }
+
+    .trial-top-banner button:hover {
+      background: var(--red)
+    }
+
     @media (max-width:640px) {
       .topnav {
         justify-content: center;
@@ -600,17 +675,28 @@
       </nav>
     </header>
     <div class="wrapn">
+      <div class="trial-top-banner" role="region" aria-label="Free 5-day trial">
+        <div class="tb-copy">
+          <span class="tb-tag">Free 5-day trial</span>
+          <h3>Test the app free for 5 days — use code: TRIAL</h3>
+          <p>Enter <b>TRIAL</b> below to download, then type <b>TRIAL</b> + your name inside the app (1× per device).</p>
+        </div>
+        <div class="tb-code">
+          <code>TRIAL</code>
+          <button type="button" id="useTrialDlBtn">Use TRIAL</button>
+        </div>
+      </div>
       <section class="hero">
         <h1>The <em>laptop</em> app</h1>
         <p class="lead">photobooth4u for Windows and Mac: the full booth, working with no internet at the venue.
-          Download it, or its newest version, with your code.</p>
+          Download it, or its newest version, with your code (or <b>TRIAL</b> for a 5-day test).</p>
       </section>
 
       <section class="card sec" id="codeCard">
         <h2>Your code</h2>
-        <p class="muted" style="margin:0">The code you activate the app with (PB-XXXX-XXXX-XXXX).</p>
+        <p class="muted" style="margin:0">The code you activate the app with (PB-XXXX-XXXX-XXXX) or <b>TRIAL</b> for a 5-day free trial.</p>
         <form class="codef" id="codeForm" autocomplete="off">
-          <input id="codeIn" type="text" placeholder="PB-XXXX-XXXX-XXXX" aria-label="Your code" spellcheck="false">
+          <input id="codeIn" type="text" placeholder="PB-XXXX-XXXX-XXXX or TRIAL" aria-label="Your code" spellcheck="false">
           <button class="btn red" type="submit" id="codeBtn">Show my downloads</button>
           <p class="msg" id="codeMsg" role="alert"></p>
         </form>
@@ -676,8 +762,13 @@
     function render(d) {
       $('resName').textContent = d.label;
       var plan = [];
-      plan.push(d.lifetime ? '<b>Lifetime</b>' : d.expired ? 'Ended <b>' + esc(fmt(d.expiresAt)) + '</b>' : d.expiresAt ? 'Until <b>' + esc(fmt(d.expiresAt)) + '</b>' : '');
-      if (d.hasApp) plan.push('Laptops with the app: <b>' + d.devices.apps + '</b> · devices in use <b>' + d.devices.used + ' of ' + d.devices.max + '</b>');
+      if (d.trial) {
+        plan.push('<b>5-day free trial</b>');
+        plan.push('Open the app after installing and enter code <b>TRIAL</b> + your name (1× per device)');
+      } else {
+        plan.push(d.lifetime ? '<b>Lifetime</b>' : d.expired ? 'Ended <b>' + esc(fmt(d.expiresAt)) + '</b>' : d.expiresAt ? 'Until <b>' + esc(fmt(d.expiresAt)) + '</b>' : '');
+        if (d.hasApp) plan.push('Laptops with the app: <b>' + d.devices.apps + '</b> · devices in use <b>' + d.devices.used + ' of ' + d.devices.max + '</b>');
+      }
       $('resPlan').innerHTML = plan.filter(Boolean).join('<span aria-hidden="true">·</span>');
       if (!d.hasApp) {
         $('resBody').innerHTML = '<div class="tips"><p><b>This code doesn’t include the laptop app.</b> It works in the online booth: open <a href="/">photobooth4u.netlify.app</a> on your tablet or laptop, and see your events in <a href="/lifetime/">My events</a>.</p><p>Want the app too, for events with no internet? <a href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a>.</p></div>';
@@ -713,6 +804,8 @@
       finally { $('codeBtn').disabled = false; $('codeBtn').textContent = 'Show my downloads'; }
     }
     $('codeForm').addEventListener('submit', function (e) { e.preventDefault(); var c = $('codeIn').value.trim(); if (c) lookup(c); else $('codeMsg').textContent = 'Type your code first.'; });
+    var useTrialBtn = $('useTrialDlBtn');
+    if (useTrialBtn) useTrialBtn.addEventListener('click', function () { $('codeIn').value = 'TRIAL'; lookup('TRIAL'); });
     $('otherBtn').addEventListener('click', function () { store(null); $('resCard').classList.add('hidden'); $('codeCard').classList.remove('hidden'); $('codeIn').value = ''; $('codeIn').focus(); });
     var fromHash = decodeURIComponent((location.hash || '').slice(1)).trim(), saved = null;
     try { saved = localStorage.getItem(KEY); } catch (e) { }

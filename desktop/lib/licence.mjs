@@ -22,6 +22,7 @@ import { homedir, hostname, platform } from 'node:os';
 import { execFileSync } from 'node:child_process';
 
 export const SERVER = (process.env.PB4U_SERVER || 'https://photobooth4u.netlify.app').replace(/\/+$/, '');
+export const FB_PAGE_URL = 'https://www.facebook.com/profile.php?id=61580494106840';
 const PREFIX = 'PB4U-LIC1';
 const HOUR = 3600000, DAY = 24 * HOUR;
 const CLOCK_SLACK = 6 * HOUR;          // time zones / small clock fixes are fine
@@ -144,7 +145,14 @@ export function status() {
   if (now < (state.seen || 0) - CLOCK_SLACK || now < (p.iat || 0) - CLOCK_SLACK) {
     return { ok: false, reason: 'clock', p, message: 'This computer’s clock was set back. Set the date and time to automatic, then open the app again.' };
   }
-  if (p.exp && now >= p.exp) return { ok: false, reason: 'expired', p, message: 'Your code ended on ' + new Date(p.exp).toLocaleString() + '. Message us to book again.' };
+  if (p.exp && now >= p.exp) {
+    const isTrial = !!(p.feat && (p.feat.selfTrial || p.feat.trial));
+    const contactUrl = isTrial ? ((p.feat && p.feat.trialContactUrl) || FB_PAGE_URL) : '';
+    const msg = isTrial
+      ? ('Your 5-day free trial ended on ' + new Date(p.exp).toLocaleString() + '. Please ask developer Rhoxette or message our Facebook page Photobooth4u to get a code.')
+      : ('Your code ended on ' + new Date(p.exp).toLocaleString() + '. Message us to book again.');
+    return { ok: false, reason: 'expired', isTrial, contactUrl, p, message: msg };
+  }
   if (now >= p.hard) {
     return { ok: false, reason: 'checkin', p, message: 'Connect this laptop to the internet once so it can renew its licence (it needs to every few weeks).' };
   }
@@ -178,19 +186,22 @@ function store(lic) {
   touchClock(); save();
 }
 
-export async function activate(fetchFn, code, label) {
+export async function activate(fetchFn, code, label, trialName) {
   const c = String(code || '').trim();
   if (!c) return { ok: false, error: 'Type your code first.' };
   const lbl = String(label || '').replace(/[<>"\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const tn = String(trialName || '').replace(/[<>"'\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 70);
+  const payload = { action: 'activate', code: c, mid: machineId(), name: computerName(), label: lbl, os: osKey(), ver, onlineCapable: true };
+  if (tn) payload.trialName = tn;
   let r;
-  try { r = await post(fetchFn, { action: 'activate', code: c, mid: machineId(), name: computerName(), label: lbl, os: osKey(), ver, onlineCapable: true }, 20000); }
+  try { r = await post(fetchFn, payload, 20000); }
   catch { return { ok: false, offline: true, error: 'Can’t reach photobooth4u. Check the internet, or use “Activate without internet”.' }; }
-  if (r.status !== 200 || !r.j.ok || !readLicence(r.j.licence)) return { ok: false, error: r.j.error || ('Activation failed (' + r.status + ').'), code: r.j.code };
+  if (r.status !== 200 || !r.j.ok || !readLicence(r.j.licence)) return { ok: false, error: r.j.error || ('Activation failed (' + r.status + ').'), code: r.j.code, contactUrl: r.j.contactUrl || '' };
   clockFrom(r.date);
   store(r.j.licence);
   noteLatest(r.j.app);
   save();
-  return { ok: true, deviceNo: r.j.deviceNo || 1, deviceLabel: r.j.deviceLabel || lbl || '', appMode: r.j.appMode || 'offline' };
+  return { ok: true, trial: !!r.j.trial, selfTrial: !!r.j.selfTrial, days: r.j.days || null, exp: r.j.exp || null, label: r.j.label || '', deviceNo: r.j.deviceNo || 1, deviceLabel: r.j.deviceLabel || lbl || tn || '', appMode: r.j.appMode || 'offline' };
 }
 // Pasted licence from Admin ("Offline activation key").
 export function activateOffline(text) {
@@ -269,6 +280,9 @@ export function info() {
   const appMode = (feat && (feat.appMode === 'online' || feat.appMode === 'both' || feat.appMode === 'offline')) ? feat.appMode : 'offline';
   return {
     ok: s.ok, reason: s.reason || '', message: s.message || '', warn: s.warn || '',
+    isTrial: !!(s.isTrial || (feat && (feat.selfTrial || feat.trial))),
+    selfTrial: !!(feat && feat.selfTrial && !(p && p.lifetime)),
+    contactUrl: s.contactUrl || (feat && feat.trialContactUrl) || FB_PAGE_URL,
     mid: machineId(), name: computerName(), os: osKey(),
     deviceNo: (feat && feat.deviceNo) || 1,
     deviceLabel: (feat && feat.deviceLabel) || (p && p.label) || '',

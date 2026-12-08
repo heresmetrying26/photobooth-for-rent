@@ -57,6 +57,7 @@ export async function syncRecord(p, deviceId, ok) {
   const rec = {
     ...old,
     code: LOCAL_KEY, kind: 'rental', status: ok ? 'active' : 'revoked',
+    selfTrial: !!(feat && feat.selfTrial && !(p && p.lifetime)),
     redeemedAt: old.redeemedAt || Date.now(), expiresAt: exp,
     lifetime: !!(p && p.lifetime), label: (p && p.renter) || '',
     folderName: (p && p.lifetime ? feat.folderPrefix : feat.folderKey) || (p && p.renter) || '',

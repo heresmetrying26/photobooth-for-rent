@@ -30,6 +30,17 @@
   .msg{margin-top:14px; font-size:13.5px; line-height:1.45; min-height:20px;}
   .msg.error{color:#c0392b;} .msg.warn{color:#b9770e;} .msg.ok{color:#1e8449;}
   .notice{background:#FBEDEA; color:#8a2a1b; border-radius:12px; padding:12px 14px; font-size:13.5px; line-height:1.45; margin:0 0 16px; text-align:left;}
+  .contact-box{background:#FFF8EE; border:1.5px solid #F0C98D; border-radius:14px; padding:14px 16px; margin:14px 0 0; text-align:left;}
+  .contact-box h3{margin:0 0 6px; font-size:14.5px; color:#8a3b00;}
+  .contact-box p{margin:0 0 10px; font-size:13px; line-height:1.5; color:#3d393f;}
+  .contact-box a.fb-btn{display:block; text-align:center; padding:11px 14px; border-radius:10px; background:#1877F2; color:#fff; text-decoration:none; font-weight:800; font-size:13.5px;}
+  .contact-box a.fb-btn:hover{background:#1462c9;}
+  .contact-box .fb-url{display:block; margin-top:8px; font-size:11.5px; color:#6B666C; word-break:break-all; text-align:center;}
+  .trial-name-wrap{margin-top:10px; text-align:left;}
+  .trial-name-wrap label{display:block; font-size:12px; font-weight:700; color:#8a2a1b; margin:0 0 5px; letter-spacing:.02em;}
+  .trial-name-wrap input{text-align:left; text-transform:none; letter-spacing:0; font-size:15px;}
+  .trial-pill{display:inline-block; margin-top:8px; background:#FBEDEA; color:#C93D27; border:1px solid #F2C9C0; border-radius:999px; padding:6px 14px; font-size:12.5px; font-weight:700; cursor:pointer; width:auto; letter-spacing:0;}
+  .trial-pill:hover{background:#f7dcd5;}
   .mid{display:flex; align-items:center; gap:8px; background:#FAF7F2; border:1.5px dashed #E4DCCF; border-radius:12px; padding:10px 12px; margin:6px 0 14px;}
   .mid code{flex:1; font-size:17px; font-weight:800; letter-spacing:.06em; text-align:left;}
   .mid button{width:auto; margin:0; padding:8px 12px; font-size:13px;}
@@ -49,15 +60,26 @@
 
     <section id="online">
       <h2 id="title">Activate this laptop</h2>
-      <p class="lead" id="lead">Type your photobooth4u code and an optional label so you can tell this laptop apart in multi-device setups.</p>
+      <p class="lead" id="lead">Enter your photobooth4u access code — or type <b>TRIAL</b> and your name for a free 5-day trial (1× per device).</p>
       <p class="who hidden" id="who"></p>
       <form id="form" autocomplete="off">
-        <input id="code" placeholder="PB-XXXX-XXXX-XXXX" maxlength="24" autocapitalize="characters" spellcheck="false" aria-label="Your code">
+        <input id="code" placeholder="PB-XXXX-XXXX-XXXX or TRIAL" maxlength="40" autocapitalize="characters" spellcheck="false" aria-label="Your code or TRIAL">
+        <div id="trialNameWrap" class="trial-name-wrap hidden">
+          <label for="trialName">Your name (required for 5-day free trial)</label>
+          <input id="trialName" placeholder="e.g. Juan Dela Cruz" maxlength="70" spellcheck="false" aria-label="Your name for free trial">
+        </div>
         <input id="label" placeholder="Device label (optional, e.g. Studio Main)" maxlength="40" spellcheck="false" aria-label="Device label" style="margin-top:8px;text-transform:none;letter-spacing:0;font-size:14px;">
         <button id="go" type="submit">Activate</button>
       </form>
+      <button id="tryTrialBtn" class="trial-pill" type="button">Try 5-day free trial (TRIAL)</button>
       <button id="retry" class="alt hidden" type="button">Try again</button>
       <div id="msg" class="msg" role="status"></div>
+      <div id="contactBox" class="contact-box hidden" role="alert">
+        <h3 id="contactTitle">Need an access code?</h3>
+        <p id="contactText"></p>
+        <a id="fbBtn" class="fb-btn" href="https://www.facebook.com/profile.php?id=61580494106840" target="_blank" rel="noopener">Message Photobooth4u on Facebook ↗</a>
+        <span class="fb-url" id="fbUrlText">https://www.facebook.com/profile.php?id=61580494106840</span>
+      </div>
       <button class="link" id="toOffline" type="button">No internet? Activate without internet</button>
     </section>
 
@@ -81,15 +103,36 @@
 (function(){
   var api = window.pb4u;
   var $ = function(id){ return document.getElementById(id); };
+  var FB_URL = 'https://www.facebook.com/profile.php?id=61580494106840';
   var NOTICES = {
     'expired': 'Your booking has ended. Thank you for using photobooth4u!',
+    'trial-ended': 'Your 5-day free trial has ended. Please ask developer Rhoxette or message our Facebook page Photobooth4u to get a code.',
     'revoked': 'This laptop’s licence was cancelled.',
     'invalid': 'Please activate this laptop again.',
     'device-removed': 'This laptop was removed from your code.',
     'deactivated': 'This laptop was deactivated. Its slot on your code is free again.'
   };
-  function show(el, on){ el.classList.toggle('hidden', !on); }
+  var forceTrialMode = false;
+  function show(el, on){ if(el) el.classList.toggle('hidden', !on); }
   function say(el, text, kind){ el.textContent = text || ''; el.className = 'msg' + (kind ? ' ' + kind : ''); }
+  function showContactPrompt(title, body, url){
+    var u = url || FB_URL;
+    $('contactTitle').textContent = title || 'Ask developer Rhoxette for an access code';
+    $('contactText').textContent = body || '';
+    $('fbBtn').href = u;
+    $('fbUrlText').textContent = u;
+    show($('contactBox'), true);
+  }
+  function isTrialTyped(){
+    return forceTrialMode || /^(trial|trialmode)$/i.test(($('code').value || '').trim());
+  }
+  function syncTrialUI(){
+    var on = isTrialTyped();
+    show($('trialNameWrap'), on);
+    show($('label'), !on);
+    show($('tryTrialBtn'), !on);
+    $('go').textContent = on ? 'Start 5-day free trial' : 'Activate';
+  }
   // Guard against a reload loop if the booth refuses to open right after activating.
   function openBooth(){
     var n = 0; try{ n = Number(sessionStorage.getItem('pb_open_tries')) || 0; sessionStorage.setItem('pb_open_tries', String(n + 1)); }catch(e){}
@@ -108,6 +151,13 @@
     if(L.ok){ openBooth(); return; }
     var text = L.message || NOTICES[notice] || '';
     if(text){ $('notice').textContent = text; show($('notice'), true); }
+    if((L.reason === 'expired' && L.isTrial) || notice === 'trial-ended'){
+      showContactPrompt(
+        'Your 5-day free trial has ended',
+        'To continue using photobooth4u, please ask developer Rhoxette or message our Facebook page Photobooth4u to get an access code.',
+        L.contactUrl || FB_URL
+      );
+    }
     if(L.renter || L.code){ $('who').textContent = (L.renter ? L.renter + ' · ' : '') + (L.code || ''); show($('who'), true); }
     if(L.reason === 'checkin' || L.reason === 'clock' || L.reason === 'revoked'){
       $('title').textContent = L.reason === 'revoked' ? 'Activate this laptop again' : 'Renew this laptop’s licence';
@@ -117,18 +167,58 @@
     if(L.reason === 'nokey'){ show($('online'), false); }
   });
 
+  $('code').addEventListener('input', function(){
+    forceTrialMode = false;
+    syncTrialUI();
+  });
+  $('tryTrialBtn').addEventListener('click', function(){
+    $('code').value = 'TRIAL';
+    syncTrialUI();
+    show($('contactBox'), false);
+    say($('msg'), '');
+    setTimeout(function(){ try{ $('trialName').focus(); }catch(e){} }, 30);
+  });
+
   $('form').addEventListener('submit', function(e){
     e.preventDefault();
     var code = $('code').value.trim();
     var label = $('label') ? $('label').value.trim() : '';
+    var trialMode = isTrialTyped();
+    var trialName = $('trialName') ? $('trialName').value.trim() : '';
     if(!code){ say($('msg'), 'Type your code first.', 'error'); return; }
-    $('go').disabled = true; say($('msg'), 'Activating…');
-    api.activate(code, label).then(function(r){
+    if(trialMode && (trialName.length < 2 || /^(test|trial|trialmode)$/i.test(trialName))){
+      say($('msg'), 'Please enter your name so we can start your 5-day free trial.', 'error');
+      try{ $('trialName').focus(); }catch(e){}
+      return;
+    }
+    show($('contactBox'), false);
+    $('go').disabled = true; say($('msg'), trialMode ? 'Starting your 5-day free trial…' : 'Activating…');
+    api.activate(code, trialMode ? '' : label, trialName).then(function(r){
       $('go').disabled = false;
       if(r.ok){
-        var tag = 'Device ' + (r.deviceNo || 1) + (r.deviceLabel ? ' · ' + r.deviceLabel : '');
-        say($('msg'), 'Activated ✓ ' + tag + ' — Opening the booth…', 'ok');
+        if(r.trial){
+          say($('msg'), '5-day free trial started ✓ Your trial period ends in ' + (r.days || 5) + ' days — Opening the booth…', 'ok');
+        } else {
+          var tag = 'Device ' + (r.deviceNo || 1) + (r.deviceLabel ? ' · ' + r.deviceLabel : '');
+          say($('msg'), 'Activated ✓ ' + tag + ' — Opening the booth…', 'ok');
+        }
         setTimeout(openBooth, 700); return;
+      }
+      if(r.code === 'trial-name-required'){
+        forceTrialMode = true;
+        syncTrialUI();
+        say($('msg'), r.error || 'Please enter your name so we can start your 5-day free trial.', 'error');
+        try{ $('trialName').focus(); }catch(e){}
+        return;
+      }
+      if(r.code === 'trial-already-used'){
+        say($('msg'), '');
+        showContactPrompt(
+          'Free trial already used on this device',
+          'This device has already used its 5-day free trial. You can\u2019t use TRIAL multiple times on the same device. Please ask developer Rhoxette or message our Facebook page Photobooth4u to get an access code.',
+          r.contactUrl || FB_URL
+        );
+        return;
       }
       say($('msg'), r.error || 'Activation failed.', r.code === 'no-addon' ? 'warn' : 'error');
       if(r.offline) show($('toOffline'), true);

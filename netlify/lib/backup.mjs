@@ -30,6 +30,7 @@ export async function buildBackup(now = Date.now()) {
     licenses: await readAll(licenses()),
     events: await readAll(eventsStore()),
     applic: await readAll(m, 'applic-'),
+    trialdev: await readAll(m, 'trialdev-'),
     shutdown: await getShutdown(),
     settings: safeSettings
   };

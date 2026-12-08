@@ -20,7 +20,9 @@ import android.os.Bundle
 import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -41,6 +43,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
@@ -49,6 +52,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -75,12 +79,18 @@ class MainActivity : AppCompatActivity() {
     // what the bundled booth is actually allowed to turn on, and when it stops.
     private var activeFeat: JSONObject? = null
     private var activeExp: Long? = null
+    private var activeRenter: String = ""
 
     // The native "enter your code" screen shown over the WebView until this tablet
     // is activated (see AppLicence). Built once, then shown/hidden.
-    private var gateRoot: LinearLayout? = null
+    private var gateRoot: View? = null
     private var gateMessage: TextView? = null
     private var gateCode: EditText? = null
+    private var gateTrialName: EditText? = null
+    private var gateTrialBtn: Button? = null
+    private var gateContactBtn: Button? = null
+    private var gateContactUrl: String = AppLicence.FB_PAGE_URL
+    private var gateForceTrialName: Boolean = false
     private var gateButton: Button? = null
     private var gateReason: String = ""
     private val checkinHandler = Handler(Looper.getMainLooper())
@@ -125,13 +135,21 @@ class MainActivity : AppCompatActivity() {
                             }
                             val licStr = licence.currentLicenceString() ?: ""
                             val midStr = licence.machineId()
-                            val js = "window.__PB=window.__PB||{};window.__PB.traditional=$trad;window.__PB.arrangePrintOpt=$arrangeOn;window.__PB.extras={$extrasJs};window.__PB.orientation=" + jsStr(orient) + ";window.__PB.appAuth={licence:" + jsStr(licStr) + ",mid:" + jsStr(midStr) + "};try{window.dispatchEvent(new Event('pb-mode-change'));window.dispatchEvent(new Event('pb-arrange-print-change'));window.dispatchEvent(new Event('pb-extras-change'));window.dispatchEvent(new Event('pb-orientation-change'));window.dispatchEvent(new Event('online'));}catch(e){}"
+                            val selfTrialOn = (activeFeat?.optBoolean("selfTrial", false) == true) && !(st.payload.optBoolean("lifetime", false))
+                            val newExpMs = if (st.payload.has("exp") && !st.payload.isNull("exp")) st.payload.optLong("exp") else 253402300799000L
+                            activeExp = if (st.payload.has("exp") && !st.payload.isNull("exp")) st.payload.optLong("exp") else null
+                            activeRenter = st.payload.optString("renter", "")
+                            val js = "window.__PB=window.__PB||{};window.__PB.traditional=$trad;window.__PB.arrangePrintOpt=$arrangeOn;window.__PB.extras={$extrasJs};window.__PB.orientation=" + jsStr(orient) + ";window.__PB.selfTrial=$selfTrialOn;window.__PB.exp=$newExpMs;window.__PB.trialExp=$newExpMs;window.__PB.appAuth={licence:" + jsStr(licStr) + ",mid:" + jsStr(midStr) + "};try{window.dispatchEvent(new Event('pb-mode-change'));window.dispatchEvent(new Event('pb-arrange-print-change'));window.dispatchEvent(new Event('pb-extras-change'));window.dispatchEvent(new Event('pb-orientation-change'));window.dispatchEvent(new Event('pb-trial-change'));window.dispatchEvent(new Event('online'));}catch(e){}"
                             runOnUiThread {
                                 if (::webView.isInitialized && !webViewDestroyed) {
                                     try { webView.evaluateJavascript(js, null) } catch (_: Throwable) { }
                                 }
                             }
+                        } else {
+                            runOnUiThread { bootWithLicence() }
                         }
+                    } else if (res == "revoked" || !licence.status().ok) {
+                        runOnUiThread { bootWithLicence() }
                     }
                 }
             }
@@ -473,6 +491,7 @@ class MainActivity : AppCompatActivity() {
         activeFeat = st.payload?.optJSONObject("feat")
         activeLifetime = st.payload?.optBoolean("lifetime", false) ?: false
         activeExp = if (st.payload != null && st.payload.has("exp") && !st.payload.isNull("exp")) st.payload.optLong("exp") else null
+        activeRenter = st.payload?.optString("renter", "") ?: ""
         checkinHandler.removeCallbacks(expiryCheck)
         val expAt = activeExp
         if (expAt != null && expAt < 253402300799000L) {
@@ -530,24 +549,65 @@ class MainActivity : AppCompatActivity() {
                 view,
                 FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
             )
+            ViewCompat.requestApplyInsets(view)
         }
         view.visibility = View.VISIBLE
-        gateMessage?.text = st.message.ifBlank { "Enter this tablet's rental code (or the free-trial password to try it). It needs Wi-Fi once to activate, then keeps working offline." }
+        gateForceTrialName = false
+        gateMessage?.text = st.message.ifBlank { "Enter your rental code — or type TRIAL and your name for a free 5-day trial (1× per device). Needs Wi-Fi once to activate, then works offline." }
         gateButton?.isEnabled = true
+        val showContact = st.isTrial && (st.reason == "expired" || st.reason == "revoked")
+        gateContactUrl = st.contactUrl.ifBlank { AppLicence.FB_PAGE_URL }
+        gateContactBtn?.visibility = if (showContact) View.VISIBLE else View.GONE
         when (st.reason) {
             "checkin" -> {
                 gateCode?.visibility = View.GONE
+                gateTrialName?.visibility = View.GONE
+                gateTrialBtn?.visibility = View.GONE
                 gateButton?.text = "Retry now"
             }
             "clock" -> {
                 gateCode?.visibility = View.GONE
+                gateTrialName?.visibility = View.GONE
+                gateTrialBtn?.visibility = View.GONE
                 gateButton?.text = "I fixed it — retry"
             }
             else -> {
                 gateCode?.visibility = View.VISIBLE
-                gateButton?.text = "Activate"
+                syncGateTrialUi()
             }
         }
+    }
+
+    private fun isGateTrialMode(): Boolean {
+        val c = gateCode?.text?.toString()?.trim() ?: ""
+        return gateForceTrialName || c.equals("TRIAL", ignoreCase = true) || c.equals("TRIALMODE", ignoreCase = true)
+    }
+
+    private fun syncGateTrialUi() {
+        val on = isGateTrialMode()
+        gateTrialName?.visibility = if (on) View.VISIBLE else View.GONE
+        gateTrialBtn?.visibility = if (on) View.GONE else View.VISIBLE
+        if (gateReason != "checkin" && gateReason != "clock") {
+            gateButton?.text = if (on) "Start 5-day free trial" else "Activate"
+        }
+    }
+
+    private fun openExternalUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.ifBlank { AppLicence.FB_PAGE_URL })))
+        } catch (_: Exception) {
+            Toast.makeText(this, url.ifBlank { AppLicence.FB_PAGE_URL }, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showTrialBlockedDialog(message: String, contactUrl: String) {
+        val url = contactUrl.ifBlank { AppLicence.FB_PAGE_URL }
+        AlertDialog.Builder(this)
+            .setTitle("Free trial already used on this device")
+            .setMessage(message)
+            .setPositiveButton("Open Facebook Page") { _, _ -> openExternalUrl(url) }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun hideActivationGate() {
@@ -556,112 +616,248 @@ class MainActivity : AppCompatActivity() {
 
     private fun px(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun buildGateView(): LinearLayout {
+    private fun buildGateView(): ScrollView {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.parseColor("#F5F1EA"))
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            clipToPadding = false
+        }
 
-        val container = LinearLayout(this)
-        container.orientation = LinearLayout.VERTICAL
-        container.gravity = Gravity.CENTER
-        container.setBackgroundColor(Color.parseColor("#F5F1EA"))
-        container.setPadding(px(32), px(32), px(32), px(32))
+        // Outer centering wrapper inside ScrollView: centers when screen is tall, scrolls cleanly
+        // from top to bottom without clipping when screen is short (landscape tablets / keyboard open).
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(px(18), px(20), px(18), px(28))
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+        scroll.addView(outer)
 
-        val title = TextView(this)
-        title.text = "Activate this tablet"
-        title.textSize = 22f
-        title.setTypeface(title.typeface, Typeface.BOLD)
-        title.setTextColor(Color.parseColor("#1C1A1E"))
-        title.gravity = Gravity.CENTER
-        container.addView(title)
+        val contentCol = object : LinearLayout(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val maxW = px(480)
+                val w = MeasureSpec.getSize(widthMeasureSpec)
+                val clamped = if (w > maxW) MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.getMode(widthMeasureSpec)) else widthMeasureSpec
+                super.onMeasure(clamped, heightMeasureSpec)
+            }
+        }.apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        outer.addView(contentCol)
 
-        val msg = TextView(this)
-        msg.textSize = 15f
-        msg.setTextColor(Color.parseColor("#6B666C"))
-        msg.gravity = Gravity.CENTER
-        val mp = LinearLayout.LayoutParams(px(520), LinearLayout.LayoutParams.WRAP_CONTENT)
-        mp.topMargin = px(12)
-        msg.layoutParams = mp
-        container.addView(msg)
+        fun roundedBg(fillHex: String, radiusDp: Int, strokeHex: String? = null): android.graphics.drawable.GradientDrawable {
+            return android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = px(radiusDp).toFloat()
+                setColor(Color.parseColor(fillHex))
+                if (strokeHex != null) setStroke(px(1), Color.parseColor(strokeHex))
+            }
+        }
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = roundedBg("#FFFFFF", 18, "#E4DCCF")
+            setPadding(px(20), px(20), px(20), px(18))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        contentCol.addView(card)
+
+        val title = TextView(this).apply {
+            text = "Activate this tablet"
+            textSize = 21f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#1C1A1E"))
+            gravity = Gravity.CENTER
+        }
+        card.addView(title)
+
+        val msg = TextView(this).apply {
+            textSize = 13.5f
+            setTextColor(Color.parseColor("#6B666C"))
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(8) }
+        }
+        card.addView(msg)
         gateMessage = msg
 
-        val input = EditText(this)
-        input.hint = "Rental code or trial password"
-        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-        val ip = LinearLayout.LayoutParams(px(320), LinearLayout.LayoutParams.WRAP_CONTENT)
-        ip.topMargin = px(20)
-        input.layoutParams = ip
-        container.addView(input)
+        val input = EditText(this).apply {
+            hint = "Rental code or TRIAL"
+            textSize = 15.5f
+            gravity = Gravity.CENTER
+            setSingleLine(true)
+            setTextColor(Color.parseColor("#1C1A1E"))
+            setHintTextColor(Color.parseColor("#8C8580"))
+            background = roundedBg("#FAF7F2", 11, "#E4DCCF")
+            setPadding(px(14), px(11), px(14), px(11))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(14) }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    gateForceTrialName = false
+                    syncGateTrialUi()
+                }
+            })
+        }
+        card.addView(input)
         gateCode = input
 
-        val btn = Button(this)
-        btn.text = "Activate"
-        val bp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        bp.topMargin = px(16)
-        btn.layoutParams = bp
-        btn.setOnClickListener { onGateButton() }
-        container.addView(btn)
+        val nameInput = EditText(this).apply {
+            hint = "Your name (required for 5-day free trial)"
+            textSize = 14.5f
+            gravity = Gravity.CENTER
+            setSingleLine(true)
+            setTextColor(Color.parseColor("#1C1A1E"))
+            setHintTextColor(Color.parseColor("#8C8580"))
+            background = roundedBg("#FAF7F2", 11, "#E4DCCF")
+            setPadding(px(14), px(11), px(14), px(11))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(8) }
+            visibility = View.GONE
+        }
+        card.addView(nameInput)
+        gateTrialName = nameInput
+
+        val btn = Button(this).apply {
+            text = "Activate"
+            textSize = 15f
+            isAllCaps = false
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = roundedBg("#C93D27", 12)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                px(46)
+            ).apply { topMargin = px(12) }
+            setOnClickListener { onGateButton() }
+        }
+        card.addView(btn)
         gateButton = btn
 
-        val note = TextView(this)
-        note.text = "This tablet's ID: " + licence.machineId()
-        note.textSize = 11f
-        note.setTextColor(Color.parseColor("#9A958F"))
-        val np = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        np.topMargin = px(28)
-        note.layoutParams = np
-        container.addView(note)
+        val tryTrialBtn = Button(this).apply {
+            text = "Try 5-day free trial (TRIAL)"
+            textSize = 12.5f
+            isAllCaps = false
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#C93D27"))
+            background = roundedBg("#FBEDEA", 20, "#F2C9C0")
+            setPadding(px(16), px(6), px(16), px(6))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                px(36)
+            ).apply { topMargin = px(10) }
+            setOnClickListener {
+                gateCode?.setText("TRIAL")
+                syncGateTrialUi()
+                gateContactBtn?.visibility = View.GONE
+                gateTrialName?.requestFocus()
+            }
+        }
+        card.addView(tryTrialBtn)
+        gateTrialBtn = tryTrialBtn
+
+        val contactBtn = Button(this).apply {
+            text = "Message Photobooth4u on Facebook"
+            textSize = 13.5f
+            isAllCaps = false
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = roundedBg("#1877F2", 11)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                px(44)
+            ).apply { topMargin = px(10) }
+            visibility = View.GONE
+            setOnClickListener { openExternalUrl(gateContactUrl) }
+        }
+        card.addView(contactBtn)
+        gateContactBtn = contactBtn
+
+        // Companion modes row (Roving DSLR Bridge + Laptop Guest & Camera Bridge side-by-side so
+        // everything fits cleanly on landscape tablets without pushing off the bottom).
+        val companionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(12) }
+        }
+        contentCol.addView(companionRow)
 
         val roveBtn = Button(this).apply {
             text = "📷 Roving DSLR Bridge"
-            textSize = 13f
+            textSize = 12.5f
+            isAllCaps = false
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.parseColor("#2EA66B"))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = px(10).toFloat()
-                setColor(Color.parseColor("#EAF7EF"))
-                setStroke(px(1), Color.parseColor("#2EA66B"))
+            background = roundedBg("#EAF7EF", 11, "#2EA66B")
+            setPadding(px(8), px(6), px(8), px(6))
+            layoutParams = LinearLayout.LayoutParams(0, px(44), 1f).apply {
+                marginEnd = px(4)
             }
-            val rp = LinearLayout.LayoutParams(px(240), px(44)).apply {
-                topMargin = px(18)
-            }
-            layoutParams = rp
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, RovingBridgeActivity::class.java))
             }
         }
-        container.addView(roveBtn)
+        companionRow.addView(roveBtn)
 
         val bridgeBtn = Button(this).apply {
-            text = "🖥️ Laptop Guest + Camera Bridge"
-            textSize = 13f
+            text = "🖥️ Laptop Guest + Cam"
+            textSize = 12.5f
+            isAllCaps = false
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.parseColor("#C93D27"))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = px(10).toFloat()
-                setColor(Color.parseColor("#FDEEEB"))
-                setStroke(px(1), Color.parseColor("#C93D27"))
+            background = roundedBg("#FDEEEB", 11, "#C93D27")
+            setPadding(px(8), px(6), px(8), px(6))
+            layoutParams = LinearLayout.LayoutParams(0, px(44), 1f).apply {
+                marginStart = px(4)
             }
-            val bp = LinearLayout.LayoutParams(px(260), px(44)).apply {
-                topMargin = px(10)
-            }
-            layoutParams = bp
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, GuestBridgeActivity::class.java))
             }
         }
-        container.addView(bridgeBtn)
+        companionRow.addView(bridgeBtn)
 
         val spinArmBtn = Button(this).apply {
             text = "🎥 360 Arm Camera (Free Companion)"
             textSize = 13f
+            isAllCaps = false
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = px(10).toFloat()
-                setColor(Color.parseColor("#1F3A52"))
-            }
-            val sp = LinearLayout.LayoutParams(px(280), px(44)).apply {
-                topMargin = px(10)
-            }
-            layoutParams = sp
+            background = roundedBg("#1F3A52", 11)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                px(44)
+            ).apply { topMargin = px(8) }
             setOnClickListener {
                 val st = licence.status()
                 val ex = if (st.ok) st.payload?.optJSONObject("feat")?.optJSONObject("extras") else null
@@ -670,21 +866,33 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this@MainActivity, SpinArmActivity::class.java))
             }
         }
-        container.addView(spinArmBtn)
+        contentCol.addView(spinArmBtn)
 
         val spinArmNote = TextView(this).apply {
             text = "Pairs via QR to Laptop 360 Desk · Standalone 360 off unless enabled in Admin"
             textSize = 11f
             setTextColor(Color.parseColor("#6B666C"))
             gravity = Gravity.CENTER
-            val snp = LinearLayout.LayoutParams(px(460), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = px(5)
-            }
-            layoutParams = snp
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(5) }
         }
-        container.addView(spinArmNote)
+        contentCol.addView(spinArmNote)
 
-        return container
+        val note = TextView(this).apply {
+            text = "This tablet's ID: " + licence.machineId()
+            textSize = 11f
+            setTextColor(Color.parseColor("#9A958F"))
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = px(12) }
+        }
+        contentCol.addView(note)
+
+        return scroll
     }
 
     private fun onGateButton() {
@@ -701,12 +909,41 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             else -> {
-                val code = gateCode?.text?.toString() ?: ""
-                btn.isEnabled = false; btn.text = "Activating…"
-                licence.activate(code) { ok, error ->
-                    if (ok) { bootWithLicence(); return@activate }
-                    btn.isEnabled = true; btn.text = "Activate"
-                    gateMessage?.text = error ?: "Couldn’t activate. Try again."
+                val code = gateCode?.text?.toString()?.trim() ?: ""
+                val trialMode = isGateTrialMode()
+                val trialName = gateTrialName?.text?.toString()?.trim() ?: ""
+                if (code.isEmpty()) {
+                    gateMessage?.text = "Type your code first."
+                    return
+                }
+                if (trialMode && (trialName.length < 2 || trialName.equals("test", ignoreCase = true) || trialName.equals("trial", ignoreCase = true) || trialName.equals("trialmode", ignoreCase = true))) {
+                    gateMessage?.text = "Please enter your name so we can start your 5-day free trial."
+                    gateTrialName?.requestFocus()
+                    return
+                }
+                gateContactBtn?.visibility = View.GONE
+                btn.isEnabled = false; btn.text = if (trialMode) "Starting trial…" else "Activating…"
+                licence.activateWithDetails(code, if (trialMode) trialName else "") { r ->
+                    if (r.ok) { bootWithLicence(); return@activateWithDetails }
+                    btn.isEnabled = true
+                    if (r.code == "trial-name-required") {
+                        gateForceTrialName = true
+                        syncGateTrialUi()
+                        gateMessage?.text = r.error ?: "Please enter your name so we can start your 5-day free trial."
+                        gateTrialName?.requestFocus()
+                        return@activateWithDetails
+                    }
+                    syncGateTrialUi()
+                    if (r.code == "trial-already-used") {
+                        val fbUrl = r.contactUrl?.ifBlank { AppLicence.FB_PAGE_URL } ?: AppLicence.FB_PAGE_URL
+                        val msgText = r.error ?: "This device has already used its 5-day free trial. Please ask developer Rhoxette or message our Facebook page Photobooth4u: $fbUrl"
+                        gateContactUrl = fbUrl
+                        gateContactBtn?.visibility = View.VISIBLE
+                        gateMessage?.text = msgText
+                        showTrialBlockedDialog(msgText, fbUrl)
+                        return@activateWithDetails
+                    }
+                    gateMessage?.text = r.error ?: "Couldn’t activate. Try again."
                 }
             }
         }
@@ -979,7 +1216,9 @@ class MainActivity : AppCompatActivity() {
         s.displayZoomControls = false
         s.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
         // Lets the booth page know it runs inside the tablet app (it then uses the app's USB camera control)
-        s.userAgentString = s.userAgentString + " PB4uAndroid"
+        // The version and tablet name let Admin show which tablet and app version signed in through the website.
+        val uaVer = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+        s.userAgentString = s.userAgentString + " PB4uAndroid" + (if (uaVer.isNotBlank()) "/$uaVer" else "") + " (" + tabletDisplayName(this) + ")"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             // The 360 capture screen sends its clip to the booth laptop over the booth Wi-Fi (plain http://<laptop>:47777),
             // which a page loaded over https could not do in the stricter mode. The app only ever loads the booth's own pages.
@@ -1279,7 +1518,15 @@ class MainActivity : AppCompatActivity() {
                     append("window.__PB.lifetime=").append(activeLifetime).append(";")
                     append("window.__PB.deviceNo=").append(feat?.optInt("deviceNo", 1) ?: 1).append(";")
                     append("window.__PB.multiDevice=").append(feat?.optBoolean("multiDevice", false) ?: false).append(";")
-                    // The free trial licence carries its own watermark switch (Admin → Trial); rental codes never get one
+                    // The free trial licence carries its own watermark switch (Admin → Trial); 5-day self-serve trials have no watermark
+                    val isSelfTrial = (feat?.optBoolean("selfTrial", false) == true) && !activeLifetime
+                    val trialContactUrl = feat?.optString("trialContactUrl", AppLicence.FB_PAGE_URL).orEmpty().ifBlank { AppLicence.FB_PAGE_URL }
+                    append("window.__PB.selfTrial=").append(isSelfTrial).append(";")
+                    if (isSelfTrial) {
+                        append("window.__PB.trialExp=").append(expMs).append(";")
+                        append("window.__PB.trialName=").append(jsStr(activeRenter)).append(";")
+                        append("window.__PB.trialContactUrl=").append(jsStr(trialContactUrl)).append(";")
+                    }
                     append("window.__PB.watermark=").append(feat != null && feat.optBoolean("trial", false) && feat.optBoolean("watermark", true)).append(";")
                     append("window.__PB.exp=").append(expMs).append(";")   // this rental code's own expiry, not a fixed local grant
                     append("window.__PB.print={enabled:").append(printEnabled).append(",sizes:[").append(printSizesJs).append("]};")

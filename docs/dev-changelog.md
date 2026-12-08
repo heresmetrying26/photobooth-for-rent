@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-08 — Release Desktop 1.1.167, Android 1.2.80, iPad & iPhone 1.1.88 & Website
+
+- **Self-serve 5-day app trial (`TRIAL` / `TRIALMODE`):** `POST /api/license` creates a real 5-day `Test_<Name>` record in `licenses()` (`selfTrial: true`, `trialMid`, `watermark: false`, full `ALL_TEST_PRINT_SIZES` + standard test features, `maxDevices: 1`) when `code` matches `TRIAL` or `settings.trialPassword` (e.g. `TRIALMODE`) with required `trialName`. Immediately reflected in Admin → Codes → Test (`self-trial` badge + `resettrialdevice` reset button). Web `/api/redeem` unchanged.
+- **Per-device repeat lock & persistence:** Permanent `trialdev-<mid>` key in `meta()` (included in `backup.mjs` and `scripts/restore-backup.mjs`). Repeat activation returns HTTP `403` (`code: 'trial-already-used'`) with Rhoxette / Photobooth4u Facebook link (`https://www.facebook.com/profile.php?id=61580494106840`). iOS persists `prior_trial_mid` in Keychain and sends `priorTrialMid` to survive uninstall/reinstall.
+- **In-booth trial prompt & countdown:** Added self-contained modal ("Your trial period ends in …") + clickable `#pbTimeChip` pill + expiry auto-lock in `protected/src/booth.src.html`, synced across Desktop (`trialChanged`), Android (`pb-trial-change`), iOS (`handleAppDidBecomeActive`), and Web (`app.mjs`/`verify.mjs`).
+- **Download pages & `/api/updates`:** Top 5-day `TRIAL` banners added to `public/downloads/index.html` and `public/app/index.html`; `POST /api/updates` accepts `TRIAL` / `TRIALMODE` to reveal Desktop downloads.
+- **Android & iPad activation gate scroll fix:** Wrapped Android `MainActivity.kt` gate in `ScrollView(isFillViewport = true)` with `ViewCompat.setOnApplyWindowInsetsListener` + side-by-side companion tool buttons, and iOS `ViewController.swift` gate in `UIScrollView` with keyboard bottom-inset handling so bottom companion buttons never clip on smaller screens or when the keyboard opens.
+- **Checked:** `npm run build`, `assemble-booth --check`, `test-booth-startup`, `test-camera-quality`, `test-updates-notes`, `test-offline-trial`, `test-admin-test-accounts`, `test-payments-backup-agreement`, `test-bridge-names`, `dist:win`, `smoke-test.ps1` (Mac `.dmg`, Android APK, and iOS IPA built via GitHub Actions; untested on physical Mac/iPad/Android hardware).
+
 ## 2026-12-08 — Release Android 1.2.79 & Website
 
 - **Report:** client on a Xiaomi tablet, Android 1.2.77, EMEET SmartCam C60E 4K: webcam was listed once (`USB webcam – EMEET…`), then missing from the Camera menu, still missing after replugging. Webcam code unchanged since 1.2.66 (booth) / 1.2.70 (Kotlin).

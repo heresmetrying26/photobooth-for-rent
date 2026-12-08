@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.167', date: '2026-12-08' },
   { version: '1.1.166', date: '2026-12-08' },
   { version: '1.1.165', date: '2026-12-08' },
   { version: '1.1.164', date: '2026-12-08' },
@@ -457,6 +458,15 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-08', title: 'Desktop 1.1.167, Android 1.2.80, iPad & iPhone 1.1.88 & Website: 5-day free app trial with code TRIAL and tablet start-screen scroll fix', for: ['website', 'app', 'android', 'ipad'], app: '1.1.167', android: '1.2.80', ipad: '1.1.88',
+    items: [
+      '🎁 Free 5-day trial on the Windows, Mac, Android and iPad apps: enter code TRIAL (or TRIALMODE) and type your name to start testing right away with all booth features unlocked and no watermark. The trial can be used once per device.',
+      '⏳ While testing on a trial, the booth shows a clear reminder with how much time is left in your 5-day trial and lets you message Rhoxette on the Photobooth4u Facebook page whenever you are ready for a full code.',
+      '📥 The Downloads and Laptop App pages now show a 5-day free trial banner at the top and let you use code TRIAL to download and try the desktop app.',
+      '📱 Android & iPad: the start screen now scrolls smoothly so the companion tools at the bottom (Roving Camera, Laptop Guest Screen and 360 Arm Camera) are never cut off on smaller screens or when the keyboard is open.'
+    ]
+  },
   {
     date: '2026-12-08', title: 'Android 1.2.79 & Website: USB webcam shows in the Camera menu again', for: ['website', 'android'], android: '1.2.79',
     items: [

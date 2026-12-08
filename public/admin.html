@@ -1718,6 +1718,10 @@
           <summary>
             <h2>Trial password</h2>
           </summary>
+          <div class="meta" style="margin:0 0 10px;">
+            <b>Apps (Laptop, Android, iPad):</b> Typing this password (default <b>TRIAL</b>) asks for the user’s name, automatically starts a <b>5-day free trial</b> (1× per device, full test features, no watermark), and adds <b>Test_&lt;Name&gt;</b> under <b>Codes → Test</b>.<br>
+            <b>Web booth:</b> Uses the short trial minutes and web options below. Turning “Trial enabled” off disables both.
+          </div>
           <label class="toggle"><input type="checkbox" id="trialEnabled"> Trial enabled</label>
           <div class="row">
             <div style="flex:2;"><label>Trial password (reusable)</label><input id="trialPw" type="text"></div>
@@ -2336,6 +2340,14 @@
         var behind = latest && verNewer(latest, v);
         return ' · <span' + (behind ? ' class="verold" title="Newest is ' + esc(latest) + '"' : '') + '>v' + esc(v) + (behind ? ' · update available' : '') + '</span>';
       }
+      // A device that signs in through the website: its tablet model and, inside the Android / iPad app, the app version.
+      function webDevChip(d) {
+        if (d.app) return '';
+        var s = d.model ? ' · ' + esc(d.model) : '';
+        if (d.webApp === 'android') s += ' · Android app (online)' + (d.webAppVer ? appVerChip({ app: { ver: d.webAppVer, os: 'android' } }) : ' · <i title="This Android app is too old to report its version">version not reported</i>');
+        else if (d.webApp === 'ios') s += ' · iPad app (online)' + (d.webAppVer ? ' · v' + esc(d.webAppVer) : '');
+        return s;
+      }
       function devicesOf(l) { return Array.isArray(l.devices) ? l.devices : (l.deviceId ? [{ id: l.deviceId, no: 1, at: l.redeemedAt }] : []); }
       function devCount(l) { return typeof l.devicesUsed === 'number' ? l.devicesUsed : devicesOf(l).length; }
       function fmtMinutes(m) { return m >= 60 ? (Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + (m % 60) + 'm' : '')) : m + ' min'; }
@@ -2548,6 +2560,7 @@
         var maxD = Math.max(1, l.maxDevices || 1);
         var printOn = l.print === true || (l.print && l.print.enabled);
         return (l.kind === 'bonus' ? '<span class="badge b-bonus">bonus</span>' : '') +
+          (l.selfTrial ? '<span class="badge" style="background:#FFF3E0;color:#B45309;" title="Started automatically from the app using TRIAL (5 days, 1× per device)">self-trial</span>' : '') +
           (l.bonus ? '<span class="badge b-bonus" title="Has a bonus code: ' + esc(l.bonus.code) + '">+bonus</span>' : '') +
           (l.lifetime ? '<span class="badge b-lifetime">lifetime</span>' : '') +
           (maxD > 1 ? '<span class="badge b-devices">' + devCount(l) + '/' + maxD + ' dev</span>' : '') +
@@ -2601,6 +2614,7 @@
         var box = el.querySelector('.lic-detail');
         try {
           var j = await api({ action: 'get', code: code });
+          j.rec._trialDeviceLocked = !!j.trialDeviceLocked;
           LIC[j.rec.code] = j.rec;
           if (j.bonus) LIC[j.bonus.code] = j.bonus;
           var parentEnd = j.rec.expiresAt || (j.rec.startsAt && !j.rec.lifetime ? j.rec.startsAt + j.rec.days * DAY : 0);
@@ -2677,6 +2691,7 @@
         if (!bonus) acts += '<button class="small danger" data-a="deleteevent" data-c="' + c + '" title="A client or guest asked for an event’s online photos to be removed before the 7 days are up">Delete event photos</button>';
         if (l.lifetime && !bonus) acts += '<button class="small" data-a="transfer" data-c="' + c + '" title="The renter sold their whole business: move this code to the new owner’s email (once, with proof of sale)">Transfer code</button>';
         if (l.lifetime && !bonus) acts += '<button class="small" data-a="resetswaps" data-c="' + c + '" title="Clear this month’s device-swap count (3 per month on Lifetime Access Agreement codes)">Reset device swaps</button>';
+        if (l.selfTrial && l.trialMid && l._trialDeviceLocked) acts += '<button class="small" data-a="resettrialdevice" data-c="' + c + '" title="Allow this device to use the 5-day TRIAL password again">Reset device trial</button>';
         if (l.lockOpt) acts += '<button class="small" data-a="pinreset" data-c="' + c + '">Reset lock PIN</button>';
         acts += st === 'revoked'
           ? '<button class="small" data-a="restore" data-c="' + c + '">Restore</button>'
@@ -2685,7 +2700,8 @@
         var folder = l.lifetime
           ? esc(l.folderName || l.label || l.code) + ' · <i>event name</i></b> <span style="font-weight:500;">(new folder per event)</span><b>'
           : esc(l.folderName || l.label || l.code) + (bonus ? ' / ' + esc(l.subfolder || 'Bonus') + ' <span style="font-weight:500;">(files named BONUS_…)</span>' : '');
-        var flags = (l.revokeReason ? 'Disabled: <b>' + esc(l.revokeReason) + '</b>' + (l.replacedBy ? ' · replaced by <b>' + esc(l.replacedBy) + '</b>' : '') + '<br>' : '') +
+        var flags = (l.selfTrial ? 'Started automatically via app <b>TRIAL</b> (5-day self-serve trial)' + (l.trialMid ? ' · device <code>' + esc(l.trialMid) + '</code>' + (l._trialDeviceLocked ? ' · <b>repeat TRIAL blocked</b>' : ' · repeat TRIAL unlocked') : '') + '<br>' : '') +
+          (l.revokeReason ? 'Disabled: <b>' + esc(l.revokeReason) + '</b>' + (l.replacedBy ? ' · replaced by <b>' + esc(l.replacedBy) + '</b>' : '') + '<br>' : '') +
           (l.replacedFrom ? 'Replaces <b>' + esc(l.replacedFrom) + '</b> (leaked or shared code)<br>' : '') +
           (l.transferredAt ? 'Transferred to this owner on <b>' + fmtDate(l.transferredAt) + '</b><br>' : '') +
           (l.paymentReview ? '<span style="color:#b3261e;font-weight:700;">&#9888; Payment ' + esc(l.paymentReview.reason) + ' on ' + fmtDate(l.paymentReview.at) + ' &mdash; review this code (Disable it if the money was not kept).</span><br>' : '') +
@@ -2720,7 +2736,7 @@
                 '<option value="both"' + (curMode === 'both' ? ' selected' : '') + '>Both</option>' +
                 '</select>'
               : '';
-            return '<span class="devchip"><b>Device ' + d.no + '</b>' + lblText + (d.kind ? ' · ' + esc(d.kind) : '') + appVerChip(d) + (d.at ? ' · ' + new Date(d.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '') + (d.app && d.app.seen ? ' · checked in ' + new Date(d.app.seen).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '') + modeCtrl + '<button class="small" data-a="devlabel" data-n="' + d.no + '" data-c="' + c + '" title="Set a label so you can tell devices apart">' + (d.label ? 'Rename' : 'Label') + '</button><button class="small danger" data-a="rmdev" data-n="' + d.no + '" data-c="' + c + '" title="' + (d.app ? 'Deactivate this laptop (stops at its next check-in)' : 'Remove this device') + '">' + (d.app ? 'Deactivate' : 'Remove') + '</button></span>';
+            return '<span class="devchip"><b>Device ' + d.no + '</b>' + lblText + (d.kind ? ' · ' + esc(d.kind) : '') + appVerChip(d) + webDevChip(d) + (d.at ? ' · ' + new Date(d.at).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '') + (d.app && d.app.seen ? ' · checked in ' + new Date(d.app.seen).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '') + modeCtrl + '<button class="small" data-a="devlabel" data-n="' + d.no + '" data-c="' + c + '" title="Set a label so you can tell devices apart">' + (d.label ? 'Rename' : 'Label') + '</button><button class="small danger" data-a="rmdev" data-n="' + d.no + '" data-c="' + c + '" title="' + (d.app ? 'Deactivate this laptop (stops at its next check-in)' : 'Remove this device') + '">' + (d.app ? 'Deactivate' : 'Remove') + '</button></span>';
           }).join('') + '</div>' : '') +
           '</div>' +
           (bonus ? '' : '<div class="themerow">Starting theme <select class="sel" data-theme-for="' + c + '">' + themeOptions(l.defaultTheme || '') + '</select>' +
@@ -3352,6 +3368,14 @@
             if (!confirm('Reset the device-swap count for ' + code + '? Use this when a renter lost, had stolen, or broke a device.')) return;
             await api({ action: 'resetswaps', code: code });
             toast('Device swaps reset');
+            refresh();
+            return;
+          }
+          if (a === 'resettrialdevice') {
+            var trRec = LIC[code];
+            if (!confirm('Allow device ' + ((trRec && trRec.trialMid) || 'this device') + ' to use TRIAL again for a new 5-day trial?')) return;
+            await api({ action: 'resettrialdevice', code: code });
+            toast('Device trial lock cleared — that device can use TRIAL again');
             refresh();
             return;
           }

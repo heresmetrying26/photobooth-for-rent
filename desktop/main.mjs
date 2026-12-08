@@ -207,6 +207,7 @@ function isOnlineMode() {
 }
 const printStationAllowed = () => { const s = L.status(); return !!(s.p && s.p.feat && s.p.feat.printStationOpt === true); };
 const arrangePrintAllowed = () => { const s = L.status(); return !!(s.p && s.p.feat && s.p.feat.arrangePrintOpt === true); };
+const isSelfTrialNow = () => { const s = L.status(); return !!(s.p && !s.p.lifetime && s.p.feat && s.p.feat.selfTrial === true); };
 async function refreshRecord() {
   const s = L.status();
   if (s.p) await syncRecord(s.p, L.deviceId(), s.ok);
@@ -217,6 +218,7 @@ async function checkinNow(force) {
   const prevMode = allowedAppMode();
   const prevPs = printStationAllowed();
   const prevAp = arrangePrintAllowed();
+  const prevTrial = isSelfTrialNow();
   const r = await L.checkin(net.fetch.bind(net), force);
   if (r === 'ok' || r === 'revoked') await refreshRecord();
   if (r === 'ok') syncAllNow().catch(() => { });
@@ -224,9 +226,10 @@ async function checkinNow(force) {
   const nextMode = allowedAppMode();
   const nextPs = printStationAllowed();
   const nextAp = arrangePrintAllowed();
+  const nextTrial = isSelfTrialNow();
   if (!prevOnline && nextOnline) { try { hotspotStop().catch(() => { }); } catch { } }
-  if (r === 'revoked' || prevOnline !== nextOnline || prevMode !== nextMode || prevPs !== nextPs || prevAp !== nextAp) {
-    broadcastWin('pb4u:licence', { ...L.info(), appMode: nextMode, online: nextOnline, modeChanged: prevOnline !== nextOnline, printStationOpt: nextPs, printStationChanged: prevPs !== nextPs, arrangePrintOpt: nextAp, arrangePrintChanged: prevAp !== nextAp });
+  if (r === 'revoked' || prevOnline !== nextOnline || prevMode !== nextMode || prevPs !== nextPs || prevAp !== nextAp || prevTrial !== nextTrial) {
+    broadcastWin('pb4u:licence', { ...L.info(), appMode: nextMode, online: nextOnline, modeChanged: prevOnline !== nextOnline, printStationOpt: nextPs, printStationChanged: prevPs !== nextPs, arrangePrintOpt: nextAp, arrangePrintChanged: prevAp !== nextAp, trialChanged: prevTrial !== nextTrial });
   }
   return r;
 }
@@ -261,8 +264,15 @@ function desktopHead() {
     deviceLabel: feat.deviceLabel || (s.p && s.p.label) || ''
   };
   const trialWm = !!(feat.trial && feat.watermark !== false);
+  const isSelfTrial = !!(feat.selfTrial && !(s.p && s.p.lifetime));
+  const trialScript = isSelfTrial
+    ? 'window.__PB.selfTrial=true;window.__PB.trialExp=' + JSON.stringify((s.p && s.p.exp) || 0) +
+      ';window.__PB.trialName=' + JSON.stringify((s.p && s.p.renter) || '').replace(/</g, '\\u003c') +
+      ';window.__PB.trialContactUrl=' + JSON.stringify(feat.trialContactUrl || L.FB_PAGE_URL).replace(/</g, '\\u003c') + ';'
+    : '';
   return '<script>window.__PB=window.__PB||{};window.__PB.desktop=' + JSON.stringify(d).replace(/</g, '\\u003c') + ';' +
     (trialWm ? 'window.__PB.watermark=true;' : '') +
+    trialScript +
     // In Offline Mode, everything the booth needs is on this laptop so "offline" never blocks saving.
     // In Online Mode, keep real navigator.onLine so temporary Wi-Fi drops queue uploads to Google Drive cleanly.
     (onlineNow ? '' : 'try{Object.defineProperty(Navigator.prototype,"onLine",{get:function(){return true;},configurable:true});}catch(e){}') +
@@ -783,8 +793,8 @@ function wireIpc() {
     licence: L.info(), version: VERSION, update: U.info(), photos: photosRoot(), share: shareBase(), lanIp: lanAddress(), port: sharePortNow(), server: L.SERVER,
     appMode: allowedAppMode(), onlineMode: isOnlineMode()
   }));
-  ipcMain.handle('pb4u:activate', async (e, code, label) => {
-    const r = await L.activate(net.fetch.bind(net), code, label);
+  ipcMain.handle('pb4u:activate', async (e, code, label, trialName) => {
+    const r = await L.activate(net.fetch.bind(net), code, label, trialName);
     if (r.ok) await refreshRecord();
     return r;
   });

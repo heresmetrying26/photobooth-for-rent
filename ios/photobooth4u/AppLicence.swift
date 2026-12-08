@@ -1,5 +1,6 @@
 import Foundation
 import CryptoKit
+import Security
 import UIKit
 
 /**
@@ -13,11 +14,14 @@ class AppLicence {
 
     static let shared = AppLicence()
 
-    static let appVersion = "1.1.87"
+    static let appVersion = "1.1.88"
     static let serverUrl = "https://photobooth4u.netlify.app"
+    static let fbPageUrl = "https://www.facebook.com/profile.php?id=61580494106840"
     private static let prefix = "PB4U-LIC1"
     private static let checkEveryMs: Int64 = 10 * 60_000
     private static let clockSlackMs: Int64 = 6 * 3_600_000
+    private static let keychainTrialService = "com.photobooth4u.trial"
+    private static let keychainTrialAccount = "prior_trial_mid"
 
     // Raw 32 bytes of the Ed25519 public key (desktop/license-pubkey.txt)
     private static let pubKeyBytes: [UInt8] = [
@@ -33,6 +37,27 @@ class AppLicence {
         let message: String
         let payload: [String: Any]?
         let warn: String
+        let isTrial: Bool
+        let contactUrl: String
+
+        init(ok: Bool, reason: String, message: String, payload: [String: Any]?, warn: String, isTrial: Bool = false, contactUrl: String = "") {
+            self.ok = ok
+            self.reason = reason
+            self.message = message
+            self.payload = payload
+            self.warn = warn
+            self.isTrial = isTrial
+            self.contactUrl = contactUrl
+        }
+    }
+
+    struct ActivateResult {
+        let ok: Bool
+        let error: String?
+        let code: String?
+        let contactUrl: String?
+        let trial: Bool
+        let days: Int
     }
 
     private let defaults = UserDefaults.standard
@@ -113,6 +138,40 @@ class AppLicence {
         if !name.isEmpty { return String(name.prefix(60)) }
         let model = UIDevice.current.model.trimmingCharacters(in: .whitespacesAndNewlines)
         return model.isEmpty ? "iPad" : String(model.prefix(60))
+    }
+
+    // MARK: - Keychain Trial Device Persistence (survives uninstall/reinstall on iOS)
+
+    private func readPriorTrialMid() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: AppLicence.keychainTrialService,
+            kSecAttrAccount as String: AppLicence.keychainTrialAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var out: AnyObject?
+        let st = SecItemCopyMatching(query as CFDictionary, &out)
+        guard st == errSecSuccess, let data = out as? Data, let s = String(data: data, encoding: .utf8) else {
+            return nil
+        }
+        let cleaned = s.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return cleaned.isEmpty ? nil : cleaned
+    }
+
+    private func savePriorTrialMid(_ mid: String) {
+        let trimmed = mid.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !trimmed.isEmpty, let data = trimmed.data(using: .utf8) else { return }
+        // Only save the earliest trial mid if none is stored yet, so reinstalls keep pointing at the original locked mid.
+        if readPriorTrialMid() != nil { return }
+        let addQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: AppLicence.keychainTrialService,
+            kSecAttrAccount as String: AppLicence.keychainTrialAccount,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            kSecValueData as String: data
+        ]
+        SecItemAdd(addQuery as CFDictionary, nil)
     }
 
     // MARK: - Ed25519 Licence Parsing
@@ -264,8 +323,11 @@ class AppLicence {
         }
         #endif
         if currentRevReason != nil {
+            let feat = p["feat"] as? [String: Any]
+            let isTrial = ((feat?["selfTrial"] as? NSNumber)?.boolValue == true) || ((feat?["trial"] as? NSNumber)?.boolValue == true)
+            let contactUrl = isTrial ? ((feat?["trialContactUrl"] as? String)?.isEmpty == false ? (feat?["trialContactUrl"] as! String) : AppLicence.fbPageUrl) : ""
             let msg = (currentRevError?.isEmpty == false) ? currentRevError! : "This iPad's code was cancelled. Activate it again with your code."
-            return Status(ok: false, reason: "revoked", message: msg, payload: p, warn: "")
+            return Status(ok: false, reason: "revoked", message: msg, payload: p, warn: "", isTrial: isTrial, contactUrl: contactUrl)
         }
         if currentSkew != 0 {
             return Status(ok: false, reason: "clock", message: "This iPad's date and time are wrong. Turn on Set Automatically in Settings > General > Date & Time, then try again.", payload: p, warn: "")
@@ -278,7 +340,13 @@ class AppLicence {
         let hasExp = expNum != nil
         let exp = expNum?.int64Value ?? 0
         if hasExp && now >= exp {
-            return Status(ok: false, reason: "expired", message: "This code has ended. Message us to book again.", payload: p, warn: "")
+            let feat = p["feat"] as? [String: Any]
+            let isTrial = ((feat?["selfTrial"] as? NSNumber)?.boolValue == true) || ((feat?["trial"] as? NSNumber)?.boolValue == true)
+            let contactUrl = isTrial ? ((feat?["trialContactUrl"] as? String)?.isEmpty == false ? (feat?["trialContactUrl"] as! String) : AppLicence.fbPageUrl) : ""
+            let msg = isTrial
+                ? "Your 5-day free trial has ended. Please ask developer Rhoxette or message our Facebook page Photobooth4u to get a code."
+                : "This code has ended. Message us to book again."
+            return Status(ok: false, reason: "expired", message: msg, payload: p, warn: "", isTrial: isTrial, contactUrl: contactUrl)
         }
         let hard = (p["hard"] as? NSNumber)?.int64Value ?? 0
         if hard > 0 && now >= hard {
@@ -362,20 +430,28 @@ class AppLicence {
         saveState()
     }
 
-    func activate(code: String, spin360Companion: Bool = false, rovingCompanion: Bool = false, completion: @escaping (_ ok: Bool, _ error: String?) -> Void) {
+    func activateWithDetails(code: String, trialName: String = "", spin360Companion: Bool = false, rovingCompanion: Bool = false, completion: @escaping (ActivateResult) -> Void) {
         let c = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !c.isEmpty else {
-            completion(false, "Type your rental code first.")
+            completion(ActivateResult(ok: false, error: "Type your rental code first.", code: nil, contactUrl: nil, trial: false, days: 0))
             return
         }
+        let midNow = machineId()
+        let tn = String(trialName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(70))
         var body: [String: Any] = [
             "action": "activate",
             "code": c,
-            "mid": machineId(),
+            "mid": midNow,
             "name": deviceName(),
             "os": "ios",
             "ver": appVersion()
         ]
+        if !tn.isEmpty {
+            body["trialName"] = tn
+        }
+        if let prior = readPriorTrialMid(), !prior.isEmpty {
+            body["priorTrialMid"] = prior
+        }
         if spin360Companion {
             body["spin360Companion"] = true
         }
@@ -386,24 +462,40 @@ class AppLicence {
             guard let self = self else { return }
             guard let res = res else {
                 DispatchQueue.main.async {
-                    completion(false, "Can't reach photobooth4u. Check Wi-Fi and try again.")
+                    completion(ActivateResult(ok: false, error: "Can't reach photobooth4u. Check Wi-Fi and try again.", code: nil, contactUrl: nil, trial: false, days: 0))
                 }
                 return
             }
             let licText = (res.json["licence"] as? String) ?? ""
             let okFlag = (res.json["ok"] as? NSNumber)?.boolValue ?? false
+            let errCode = res.json["code"] as? String
+            let contactUrl = res.json["contactUrl"] as? String
+            if errCode == "trial-already-used" {
+                self.savePriorTrialMid(midNow)
+            }
             if res.status != 200 || !okFlag || self.readLicence(licText) == nil {
                 let errMsg = (res.json["error"] as? String) ?? "Activation failed (\(res.status))."
                 DispatchQueue.main.async {
-                    completion(false, errMsg)
+                    completion(ActivateResult(ok: false, error: errMsg, code: errCode, contactUrl: contactUrl, trial: false, days: 0))
                 }
                 return
+            }
+            let isTrial = (res.json["trial"] as? NSNumber)?.boolValue ?? false
+            let days = (res.json["days"] as? NSNumber)?.intValue ?? 0
+            if isTrial {
+                self.savePriorTrialMid(midNow)
             }
             self.applyClockFrom(res.dateMs)
             self.store(licText)
             DispatchQueue.main.async {
-                completion(true, nil)
+                completion(ActivateResult(ok: true, error: nil, code: nil, contactUrl: contactUrl, trial: isTrial, days: days))
             }
+        }
+    }
+
+    func activate(code: String, spin360Companion: Bool = false, rovingCompanion: Bool = false, completion: @escaping (_ ok: Bool, _ error: String?) -> Void) {
+        activateWithDetails(code: code, trialName: "", spin360Companion: spin360Companion, rovingCompanion: rovingCompanion) { r in
+            completion(r.ok, r.error)
         }
     }
 

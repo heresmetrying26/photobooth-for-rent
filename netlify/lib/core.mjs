@@ -599,6 +599,7 @@ export function summaryOf(rec) {
     maxDevices: rec.maxDevices || 1, devicesUsed: devicesOf(rec).length, traditional: rec.traditional !== false, gifOpt: !!rec.gifOpt, rushOpt: !!rec.rushOpt, retakeOpt: !!rec.retakeOpt, typesOpt: !!rec.typesOpt, debugOpt: !!rec.debugOpt, payOpt: !!rec.payOpt, offlineOpt: !!rec.offlineOpt, offlineOnly: !!rec.offlineOnly, appMode: rec.appMode || null, ipadOpt: !!rec.ipadOpt, printStationOpt: !!rec.printStationOpt, arrangePrintOpt: !!rec.arrangePrintOpt, appsUsed: devicesOf(rec).filter((d) => d.app).length, lockOpt: !!rec.lockOpt, pinResetAt: rec.pinResetAt || 0, extras: extrasOf(rec), orientation: (rec.orientation && rec.orientation !== 'landscape') ? rec.orientation : 'either',
     print: !!(rec.print && rec.print.enabled), createdAt: rec.createdAt || 0, defaultTheme: rec.defaultTheme || null, startFrame: rec.startFrame || null, startLogo: rec.startLogo || null, startName: rec.startName || null, startCardOnly: !!rec.startCardOnly,
     revokeReason: rec.revokeReason || null, replacedBy: rec.replacedBy || null, replacedFrom: rec.replacedFrom || null, transferredAt: rec.transferredAt || null,
+    selfTrial: !!rec.selfTrial, trialMid: rec.trialMid || null,
     agreement: rec.agreement ? rec.agreement.version : null, agreementAt: rec.agreement ? rec.agreement.acceptedAt || null : null,
     paymentReview: rec.paymentReview ? { reason: rec.paymentReview.reason, at: rec.paymentReview.at } : null
   };
@@ -721,6 +722,7 @@ export const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/
 // 'selphy' / 'selphycard': Canon SELPHY postcard (100 x 148 mm) and card (54 x 86 mm) paper, borderless.
 // 'receipt80' / 'receipt58': thermal receipt rolls (the Receipt layouts; length follows the picture).
 export const PAPER_SIZES = ['2x6', '2.5x7.5', '3.5x5', '4x6', 'selphy', 'selphycard', '5x7', '6x8', '8x10', 'A6', 'A5', 'A4', 'Letter', 'receipt80', 'receipt58'];
+export const ALL_TEST_PRINT_SIZES = [...PAPER_SIZES, '4x12in', '8x24in'];
 // Custom sizes are stored as "<width>x<height><unit>", e.g. "4x4in" or "100x148mm".
 const CUSTOM_RE = /^(\d{1,3}(?:\.\d{1,2})?)x(\d{1,3}(?:\.\d{1,2})?)(in|mm)$/;
 export function customPaperOk(key) {
@@ -867,8 +869,22 @@ export async function clearFail(t) {
   if (t.rec.count) await meta().delete(t.key);
 }
 
+// The tablet model and app version a booth page reports through its user agent:
+// "... PB4uAndroid/1.2.74 (Xiaomi Pad 5 - Xiaomi 21051182G)" from the Android app
+// (older apps send only "PB4uAndroid"; the WebView part still names the model),
+// "... PB4uIOS/1.1.82" from the iPad app. app is '' for a plain browser.
+export function uaDeviceInfo(ua) {
+  const u = String(ua || '');
+  const clean = (v, n) => String(v || '').replace(/[<>"\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+  let app = '', ver = '', model = '', m;
+  if ((m = /PB4uAndroid(?:\/([\d.]+))?(?: \(([^)]*)\))?/.exec(u))) { app = 'android'; ver = m[1] || ''; model = m[2] || ''; }
+  else if ((m = /PB4uIOS(?:\/([\d.]+))?/.exec(u))) { app = 'ios'; ver = m[1] || ''; }
+  if (!model && (m = /Android [\d.]+; ([^;)]+?)(?: Build\/|;|\))/.exec(u)) && m[1] !== 'K') model = m[1];
+  return { app, ver: clean(ver, 20), model: clean(model, 60) };
+}
+
 // ---------- license check used by /api/app and /api/verify ----------
-export async function checkLicense(token, deviceId) {
+export async function checkLicense(token, deviceId, ua) {
   const p = verifyToken(token);
   if (!p || (p.t !== 'rental' && p.t !== 'trial' && p.t !== 'admin-preview')) return { valid: false, reason: 'invalid' };
   const now = Date.now();
@@ -925,8 +941,16 @@ export async function checkLicense(token, deviceId) {
   if (rec.offlineOnly) return { valid: false, reason: 'offline-only' };
   const me = devicesOf(rec).find((d) => d.id === p.d);
   if (!me) return { valid: false, reason: 'device-removed' };
-  // Remember when each device was last used (at most every 6 hours).
-  if (now - (me.seen || me.at || 0) > 6 * 3600000) {
+  // Remember when each device was last used (at most every 6 hours), and which tablet
+  // model / app version it is (saved at once when that changes, e.g. after an app update).
+  let save = now - (me.seen || me.at || 0) > 6 * 3600000;
+  if (ua) {
+    const info = uaDeviceInfo(ua);
+    if (info.model && me.model !== info.model) { me.model = info.model; save = true; }
+    if ((me.webApp || '') !== info.app) { if (info.app) me.webApp = info.app; else delete me.webApp; save = true; }
+    if ((me.webAppVer || '') !== info.ver) { if (info.ver) me.webAppVer = info.ver; else delete me.webAppVer; save = true; }
+  }
+  if (save) {
     me.seen = now;
     setDevices(rec, devicesOf(rec).map((d) => (d.id === me.id ? me : d)));
     await licenses().setJSON(p.k, rec);
@@ -958,6 +982,7 @@ export async function checkLicense(token, deviceId) {
     lockOpt: !!rec.lockOpt,
     orientation: (rec.orientation && rec.orientation !== 'landscape') ? rec.orientation : 'either',
     pinResetAt: rec.pinResetAt || 0,
+    selfTrial: !!(rec.selfTrial && !rec.lifetime && !rec.upgrade),
     bonus,
     subfolder: bonus ? (rec.subfolder || BONUS_SUBFOLDER) : null,
     filePrefix: bonus ? BONUS_PREFIX : ''

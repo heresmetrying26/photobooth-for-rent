@@ -26,8 +26,14 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private var webView: WKWebView!
     private var backToBoothBtn: UIButton?
     private var gateContainer: UIView?
+    private var gateScrollView: UIScrollView?
     private var gateMessageLabel: UILabel?
     private var codeField: UITextField?
+    private var trialNameField: UITextField?
+    private var tryTrialBtn: UIButton?
+    private var contactFbBtn: UIButton?
+    private var gateContactUrl: String = AppLicence.fbPageUrl
+    private var gateForceTrialName: Bool = false
     private var activateBtn: UIButton?
     private var gateReason: String = ""
 
@@ -70,6 +76,36 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     override var prefersStatusBarHidden: Bool { return true }
     override var prefersHomeIndicatorAutoHidden: Bool { return true }
+
+    // Screen lock from Setup > Design > Screens (Portrait / Landscape / Auto). Kept on this iPad only.
+    private static let orientationLockKey = "pb_orientation_lock"
+    private static func orientationMask(for mode: String) -> UIInterfaceOrientationMask {
+        switch mode {
+        case "portrait", "vertical": return [.portrait, .portraitUpsideDown]
+        case "landscape": return .landscape
+        default: return .all
+        }
+    }
+    private var orientationLock: UIInterfaceOrientationMask = ViewController.orientationMask(for: UserDefaults.standard.string(forKey: ViewController.orientationLockKey) ?? "auto")
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { return orientationLock }
+
+    private func applyOrientationLock(_ mode: String) {
+        let m = mode.lowercased()
+        UserDefaults.standard.set(m, forKey: ViewController.orientationLockKey)
+        orientationLock = ViewController.orientationMask(for: m)
+        if #available(iOS 16.0, *) {
+            setNeedsUpdateOfSupportedInterfaceOrientations()
+            if orientationLock != .all, let scene = view.window?.windowScene {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: orientationLock)) { _ in }
+            }
+        } else {
+            if orientationLock != .all {
+                let target: UIDeviceOrientation = orientationLock.contains(.portrait) ? .portrait : .landscapeLeft
+                UIDevice.current.setValue(target.rawValue, forKey: "orientation")
+            }
+            UIViewController.attemptRotationToDeviceOrientation()
+        }
+    }
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
@@ -216,13 +252,16 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             let feat = (st.payload?["feat"] as? [String: Any]) ?? [:]
             let arrangeOn = (feat["arrangePrintOpt"] as? NSNumber)?.boolValue ?? false
             let extrasJs = self.buildExtrasJsObject(from: feat)
-            var authJs = "window.__PB=window.__PB||{};window.__PB.arrangePrintOpt=\(arrangeOn ? "true" : "false");window.__PB.extras={\(extrasJs)};"
+            let isLifetime = (st.payload?["lifetime"] as? NSNumber)?.boolValue ?? false
+            let selfTrialOn = ((feat["selfTrial"] as? NSNumber)?.boolValue ?? false) && !isLifetime
+            let expMs = (st.payload?["exp"] as? NSNumber)?.int64Value ?? 253402300799000
+            var authJs = "window.__PB=window.__PB||{};window.__PB.arrangePrintOpt=\(arrangeOn ? "true" : "false");window.__PB.extras={\(extrasJs)};window.__PB.selfTrial=\(selfTrialOn ? "true" : "false");window.__PB.exp=\(expMs);window.__PB.trialExp=\(expMs);"
             if let lic = AppLicence.shared.currentLicenceString(), !lic.isEmpty,
                let data = try? JSONSerialization.data(withJSONObject: ["licence": lic, "mid": AppLicence.shared.machineId()], options: []),
                let json = String(data: data, encoding: .utf8) {
                 authJs += "window.__PB.appAuth=\(json);"
             }
-            let evJs = "window.dispatchEvent(new Event('pb-arrange-print-change'));window.dispatchEvent(new Event('pb-extras-change'));" + (online ? "window.dispatchEvent(new Event('\(eventName)'));" : "")
+            let evJs = "window.dispatchEvent(new Event('pb-arrange-print-change'));window.dispatchEvent(new Event('pb-extras-change'));window.dispatchEvent(new Event('pb-trial-change'));" + (online ? "window.dispatchEvent(new Event('\(eventName)'));" : "")
             wv.evaluateJavaScript("try{window.__pbIosOnline=\(flag);\(authJs)\(evJs)}catch(e){}", completionHandler: nil)
         }
     }
@@ -233,6 +272,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             isLanQrOpen = false
             isSpinArmOpen = false
             isGuestBridgeOpen = false
+        }
+        if boothLoadedOnce && !AppLicence.shared.status().ok {
+            bootWithLicence()
+            return
         }
         pushCachedBridgeState()
         pushAuthAndSyncEvent(eventName: "pb-app-resume")
@@ -341,6 +384,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         userContent.add(self, name: "pbJoinWifi")
         userContent.add(self, name: "pbReloadBooth")
         userContent.add(self, name: "pbGuestBridge")
+        userContent.add(self, name: "pbOrientation")
 
         let bridgeJs = """
         (function(){
@@ -404,6 +448,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             },
             openSpinArm: function(opts) {
               try { window.webkit.messageHandlers.pbSpinArm.postMessage(opts || {}); } catch (e) {}
+            },
+            setOrientation: function(mode) {
+              try { window.webkit.messageHandlers.pbOrientation.postMessage(String(mode || 'auto')); } catch (e) {}
+              return String(mode || 'auto');
             },
             reloadBooth: function(clearOta) {
               try { window.webkit.messageHandlers.pbReloadBooth.postMessage({ clearOta: !!clearOta }); } catch (e) {}
@@ -875,6 +923,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         let deviceNo = (feat["deviceNo"] as? NSNumber)?.intValue ?? 1
         let multiDevice = (feat["multiDevice"] as? NSNumber)?.boolValue ?? false
         let isTrial = (feat["trial"] as? NSNumber)?.boolValue ?? false
+        let isSelfTrial = ((feat["selfTrial"] as? NSNumber)?.boolValue ?? false) && !lifetime
+        let trialContactUrl = (feat["trialContactUrl"] as? String)?.isEmpty == false ? (feat["trialContactUrl"] as! String) : AppLicence.fbPageUrl
+        let renterName = (p["renter"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let watermark = isTrial && ((feat["watermark"] as? NSNumber)?.boolValue ?? true)
         let folderKey = (feat["folderKey"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let folderPrefix = (feat["folderPrefix"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -908,6 +959,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         window.__PB.deviceNo=\(deviceNo);
         window.__PB.multiDevice=\(multiDevice ? "true" : "false");
         window.__PB.watermark=\(watermark ? "true" : "false");
+        window.__PB.selfTrial=\(isSelfTrial ? "true" : "false");
+        window.__PB.trialExp=\(expMs);
+        window.__PB.trialName=\(jsonStr(renterName));
+        window.__PB.trialContactUrl=\(jsonStr(trialContactUrl));
         window.__PB.exp=\(expMs);
         window.__pbIosOnline=\(PBLocal.shared.isOnline() ? "true" : "false");
         window.__pbIosLanBase=\(jsStringLiteral(PBLocal.shared.lanBase()));
@@ -1199,6 +1254,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
 
     private func showActivationScreen(st: AppLicence.Status) {
         gateReason = st.reason
+        gateForceTrialName = false
         if gateContainer == nil {
             buildGateView()
         }
@@ -1207,20 +1263,78 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         view.bringSubviewToFront(container)
 
         gateMessageLabel?.text = st.message.isEmpty
-            ? "Enter this iPad's rental code. It needs Wi-Fi once to activate, then keeps working offline."
+            ? "Enter your rental code — or type TRIAL and your name for a free 5-day trial (1× per device). Needs Wi-Fi once to activate, then works offline."
             : st.message
         activateBtn?.isEnabled = true
+
+        let showContact = st.isTrial && (st.reason == "expired" || st.reason == "revoked")
+        gateContactUrl = st.contactUrl.isEmpty ? AppLicence.fbPageUrl : st.contactUrl
+        contactFbBtn?.isHidden = !showContact
 
         switch st.reason {
         case "checkin":
             codeField?.isHidden = true
+            trialNameField?.isHidden = true
+            tryTrialBtn?.superview?.isHidden = true
             activateBtn?.setTitle("Retry now", for: .normal)
         case "clock":
             codeField?.isHidden = true
+            trialNameField?.isHidden = true
+            tryTrialBtn?.superview?.isHidden = true
             activateBtn?.setTitle("I fixed it — retry", for: .normal)
         default:
             codeField?.isHidden = false
-            activateBtn?.setTitle("Activate iPad", for: .normal)
+            syncGateTrialUI()
+        }
+    }
+
+    private func isGateTrialMode() -> Bool {
+        let c = (codeField?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return gateForceTrialName || c.caseInsensitiveCompare("TRIAL") == .orderedSame || c.caseInsensitiveCompare("TRIALMODE") == .orderedSame
+    }
+
+    private func syncGateTrialUI() {
+        let on = isGateTrialMode()
+        trialNameField?.isHidden = !on
+        tryTrialBtn?.superview?.isHidden = on
+        if gateReason != "checkin" && gateReason != "clock" {
+            activateBtn?.setTitle(on ? "Start 5-day free trial" : "Activate iPad", for: .normal)
+        }
+    }
+
+    @objc private func gateCodeDidChange() {
+        gateForceTrialName = false
+        syncGateTrialUI()
+    }
+
+    @objc private func didTapTryTrial() {
+        codeField?.text = "TRIAL"
+        contactFbBtn?.isHidden = true
+        syncGateTrialUI()
+        trialNameField?.becomeFirstResponder()
+    }
+
+    @objc private func didTapContactFb() {
+        let urlStr = gateContactUrl.isEmpty ? AppLicence.fbPageUrl : gateContactUrl
+        if let u = URL(string: urlStr) {
+            UIApplication.shared.open(u, options: [:], completionHandler: nil)
+        }
+    }
+
+    @objc private func gateKeyboardChanged(_ note: Notification) {
+        guard let sv = gateScrollView,
+              let container = gateContainer,
+              !container.isHidden else { return }
+        if note.name == UIResponder.keyboardWillHideNotification {
+            sv.contentInset.bottom = 0
+            sv.verticalScrollIndicatorInsets.bottom = 0
+            return
+        }
+        if let endRect = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect {
+            let localRect = view.convert(endRect, from: nil)
+            let overlap = max(0, sv.frame.maxY - localRect.minY)
+            sv.contentInset.bottom = overlap + 16
+            sv.verticalScrollIndicatorInsets.bottom = overlap + 16
         }
     }
 
@@ -1228,38 +1342,115 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         let container = UIView(frame: view.bounds)
         container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         container.backgroundColor = UIColor(red: 0.96, green: 0.95, blue: 0.92, alpha: 1.0)
-        container.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dismissGateKeyboard)))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(dismissGateKeyboard))
+        tap.cancelsTouchesInView = false
+        container.addGestureRecognizer(tap)
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.alwaysBounceVertical = true
+        scroll.showsVerticalScrollIndicator = true
+        scroll.keyboardDismissMode = .interactive
+        container.addSubview(scroll)
+        self.gateScrollView = scroll
+
+        NotificationCenter.default.addObserver(self, selector: #selector(gateKeyboardChanged(_:)), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(gateKeyboardChanged(_:)), name: UIResponder.keyboardWillHideNotification, object: nil)
+
+        // Holder fills at least the viewport height so content centers vertically on tall screens,
+        // and expands cleanly to scroll with full top & bottom margins on landscape / keyboard open.
+        let holder = UIView()
+        holder.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(holder)
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.alignment = .fill
+        stack.spacing = 10
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        holder.addSubview(stack)
+
+        // Activation card
+        let card = UIView()
+        card.backgroundColor = .white
+        card.layer.cornerRadius = 18
+        card.layer.borderWidth = 1
+        card.layer.borderColor = UIColor(red: 0.89, green: 0.86, blue: 0.81, alpha: 1.0).cgColor // #E4DCCF
+        card.translatesAutoresizingMaskIntoConstraints = false
+
+        let cardStack = UIStackView()
+        cardStack.axis = .vertical
+        cardStack.alignment = .fill
+        cardStack.spacing = 10
+        cardStack.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(cardStack)
+        NSLayoutConstraint.activate([
+            cardStack.topAnchor.constraint(equalTo: card.topAnchor, constant: 20),
+            cardStack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -18),
+            cardStack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 20),
+            cardStack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -20)
+        ])
 
         let title = UILabel()
         title.text = "photobooth4u"
-        title.font = UIFont.systemFont(ofSize: 30, weight: .black)
+        title.font = UIFont.systemFont(ofSize: 27, weight: .black)
         title.textColor = UIColor(red: 0.11, green: 0.10, blue: 0.12, alpha: 1.0)
         title.textAlignment = .center
-        title.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(title)
+        cardStack.addArrangedSubview(title)
 
         let msg = UILabel()
-        msg.font = UIFont.systemFont(ofSize: 15, weight: .medium)
+        msg.font = UIFont.systemFont(ofSize: 14, weight: .medium)
         msg.textColor = UIColor(red: 0.42, green: 0.40, blue: 0.42, alpha: 1.0)
         msg.textAlignment = .center
         msg.numberOfLines = 0
-        msg.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(msg)
+        cardStack.addArrangedSubview(msg)
         self.gateMessageLabel = msg
 
         let tf = UITextField()
-        tf.placeholder = "PB-XXXX-XXXX-XXXX"
+        tf.placeholder = "PB-XXXX-XXXX-XXXX or TRIAL"
         tf.textAlignment = .center
-        tf.font = UIFont.monospacedSystemFont(ofSize: 18, weight: .bold)
-        tf.borderStyle = .roundedRect
-        tf.backgroundColor = .white
+        tf.font = UIFont.monospacedSystemFont(ofSize: 16.5, weight: .bold)
+        tf.borderStyle = .none
+        tf.backgroundColor = UIColor(red: 0.98, green: 0.97, blue: 0.95, alpha: 1.0) // #FAF7F2
+        tf.layer.cornerRadius = 11
+        tf.layer.borderWidth = 1.5
+        tf.layer.borderColor = UIColor(red: 0.89, green: 0.86, blue: 0.81, alpha: 1.0).cgColor
         tf.autocapitalizationType = .allCharacters
         tf.autocorrectionType = .no
         tf.returnKeyType = .go
         tf.delegate = self
+        tf.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 10))
+        tf.leftViewMode = .always
+        tf.rightView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 10))
+        tf.rightViewMode = .always
+        tf.addTarget(self, action: #selector(gateCodeDidChange), for: .editingChanged)
         tf.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(tf)
+        tf.heightAnchor.constraint(equalToConstant: 46).isActive = true
+        cardStack.addArrangedSubview(tf)
         self.codeField = tf
+
+        let nameTf = UITextField()
+        nameTf.placeholder = "Your name (required for 5-day free trial)"
+        nameTf.textAlignment = .center
+        nameTf.font = UIFont.systemFont(ofSize: 15, weight: .medium)
+        nameTf.borderStyle = .none
+        nameTf.backgroundColor = UIColor(red: 0.98, green: 0.97, blue: 0.95, alpha: 1.0)
+        nameTf.layer.cornerRadius = 11
+        nameTf.layer.borderWidth = 1.5
+        nameTf.layer.borderColor = UIColor(red: 0.89, green: 0.86, blue: 0.81, alpha: 1.0).cgColor
+        nameTf.autocapitalizationType = .words
+        nameTf.autocorrectionType = .no
+        nameTf.returnKeyType = .go
+        nameTf.delegate = self
+        nameTf.leftView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 10))
+        nameTf.leftViewMode = .always
+        nameTf.rightView = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 10))
+        nameTf.rightViewMode = .always
+        nameTf.isHidden = true
+        nameTf.translatesAutoresizingMaskIntoConstraints = false
+        nameTf.heightAnchor.constraint(equalToConstant: 46).isActive = true
+        cardStack.addArrangedSubview(nameTf)
+        self.trialNameField = nameTf
 
         let btn = UIButton(type: .system)
         btn.setTitle("Activate iPad", for: .normal)
@@ -1268,10 +1459,44 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         btn.setTitleColor(.white, for: .normal)
         btn.layer.cornerRadius = 12
         btn.translatesAutoresizingMaskIntoConstraints = false
+        btn.heightAnchor.constraint(equalToConstant: 46).isActive = true
         btn.addTarget(self, action: #selector(didTapActivate), for: .touchUpInside)
-        container.addSubview(btn)
+        cardStack.addArrangedSubview(btn)
         self.activateBtn = btn
 
+        let trialPillWrap = UIStackView()
+        trialPillWrap.axis = .vertical
+        trialPillWrap.alignment = .center
+        let trialPill = UIButton(type: .system)
+        trialPill.setTitle("Try 5-day free trial (TRIAL)", for: .normal)
+        trialPill.titleLabel?.font = UIFont.systemFont(ofSize: 13, weight: .bold)
+        trialPill.backgroundColor = UIColor(red: 0.98, green: 0.93, blue: 0.92, alpha: 1.0) // #FBEDEA
+        trialPill.setTitleColor(UIColor(red: 0.79, green: 0.24, blue: 0.15, alpha: 1.0), for: .normal)
+        trialPill.layer.cornerRadius = 17
+        trialPill.layer.borderWidth = 1
+        trialPill.layer.borderColor = UIColor(red: 0.95, green: 0.79, blue: 0.75, alpha: 1.0).cgColor
+        trialPill.contentEdgeInsets = UIEdgeInsets(top: 7, left: 16, bottom: 7, right: 16)
+        trialPill.addTarget(self, action: #selector(didTapTryTrial), for: .touchUpInside)
+        trialPillWrap.addArrangedSubview(trialPill)
+        cardStack.addArrangedSubview(trialPillWrap)
+        self.tryTrialBtn = trialPill
+
+        let fbBtn = UIButton(type: .system)
+        fbBtn.setTitle("Message Photobooth4u on Facebook ↗", for: .normal)
+        fbBtn.titleLabel?.font = UIFont.systemFont(ofSize: 14, weight: .bold)
+        fbBtn.backgroundColor = UIColor(red: 0.09, green: 0.47, blue: 0.95, alpha: 1.0) // #1877F2
+        fbBtn.setTitleColor(.white, for: .normal)
+        fbBtn.layer.cornerRadius = 12
+        fbBtn.isHidden = true
+        fbBtn.translatesAutoresizingMaskIntoConstraints = false
+        fbBtn.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        fbBtn.addTarget(self, action: #selector(didTapContactFb), for: .touchUpInside)
+        cardStack.addArrangedSubview(fbBtn)
+        self.contactFbBtn = fbBtn
+
+        stack.addArrangedSubview(card)
+
+        // Companion buttons below the activation card
         let spinArmBtn = UIButton(type: .system)
         spinArmBtn.setTitle("🎥 360 Arm Camera (Free Companion)", for: .normal)
         spinArmBtn.titleLabel?.font = UIFont.systemFont(ofSize: 14, weight: .bold)
@@ -1279,17 +1504,17 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         spinArmBtn.setTitleColor(.white, for: .normal)
         spinArmBtn.layer.cornerRadius = 12
         spinArmBtn.translatesAutoresizingMaskIntoConstraints = false
+        spinArmBtn.heightAnchor.constraint(equalToConstant: 44).isActive = true
         spinArmBtn.addTarget(self, action: #selector(didTapOpenSpinArm), for: .touchUpInside)
-        container.addSubview(spinArmBtn)
+        stack.addArrangedSubview(spinArmBtn)
 
         let spinArmNote = UILabel()
         spinArmNote.text = "Pairs via QR to Laptop 360 Desk · Standalone 360 off unless enabled in Admin"
-        spinArmNote.font = UIFont.systemFont(ofSize: 12, weight: .medium)
+        spinArmNote.font = UIFont.systemFont(ofSize: 11.5, weight: .medium)
         spinArmNote.textColor = UIColor(red: 0.42, green: 0.40, blue: 0.42, alpha: 1.0)
         spinArmNote.textAlignment = .center
         spinArmNote.numberOfLines = 0
-        spinArmNote.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(spinArmNote)
+        stack.addArrangedSubview(spinArmNote)
 
         let bridgeBtn = UIButton(type: .system)
         bridgeBtn.setTitle("🖥️ Laptop Guest Screen + Camera Bridge", for: .normal)
@@ -1300,57 +1525,49 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         bridgeBtn.layer.borderWidth = 1
         bridgeBtn.layer.borderColor = UIColor(red: 0.79, green: 0.24, blue: 0.15, alpha: 1.0).cgColor
         bridgeBtn.translatesAutoresizingMaskIntoConstraints = false
+        bridgeBtn.heightAnchor.constraint(equalToConstant: 44).isActive = true
         bridgeBtn.addTarget(self, action: #selector(didTapOpenGuestBridge), for: .touchUpInside)
-        container.addSubview(bridgeBtn)
+        stack.addArrangedSubview(bridgeBtn)
 
         let mid = UILabel()
         mid.text = "iPad ID: \(AppLicence.shared.machineId())"
-        mid.font = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular)
+        mid.font = UIFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
         mid.textColor = .gray
         mid.textAlignment = .center
-        mid.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(mid)
+        stack.addArrangedSubview(mid)
+
+        stack.setCustomSpacing(4, after: spinArmBtn)
+        stack.setCustomSpacing(10, after: spinArmNote)
+        stack.setCustomSpacing(12, after: bridgeBtn)
 
         view.addSubview(container)
         self.gateContainer = container
 
+        let minHolderHeight = holder.heightAnchor.constraint(greaterThanOrEqualTo: scroll.frameLayoutGuide.heightAnchor)
+        let stackWidthFill = stack.widthAnchor.constraint(equalTo: holder.widthAnchor, constant: -36)
+        stackWidthFill.priority = .defaultHigh
+        let stackCenterY = stack.centerYAnchor.constraint(equalTo: holder.centerYAnchor)
+        stackCenterY.priority = .defaultLow
+
         NSLayoutConstraint.activate([
-            title.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            title.centerYAnchor.constraint(equalTo: container.centerYAnchor, constant: -145),
+            scroll.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: container.safeAreaLayoutGuide.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.trailingAnchor),
 
-            msg.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 12),
-            msg.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            msg.widthAnchor.constraint(lessThanOrEqualToConstant: 480),
-            msg.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 24),
-            msg.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -24),
+            holder.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            holder.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            holder.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            holder.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            holder.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            minHolderHeight,
 
-            tf.topAnchor.constraint(equalTo: msg.bottomAnchor, constant: 20),
-            tf.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            tf.widthAnchor.constraint(equalToConstant: 300),
-            tf.heightAnchor.constraint(equalToConstant: 46),
-
-            btn.topAnchor.constraint(equalTo: tf.bottomAnchor, constant: 14),
-            btn.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            btn.widthAnchor.constraint(equalToConstant: 300),
-            btn.heightAnchor.constraint(equalToConstant: 48),
-
-            spinArmBtn.topAnchor.constraint(equalTo: btn.bottomAnchor, constant: 14),
-            spinArmBtn.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            spinArmBtn.widthAnchor.constraint(equalToConstant: 300),
-            spinArmBtn.heightAnchor.constraint(equalToConstant: 46),
-
-            spinArmNote.topAnchor.constraint(equalTo: spinArmBtn.bottomAnchor, constant: 6),
-            spinArmNote.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            spinArmNote.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 24),
-            spinArmNote.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -24),
-
-            bridgeBtn.topAnchor.constraint(equalTo: spinArmNote.bottomAnchor, constant: 14),
-            bridgeBtn.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            bridgeBtn.widthAnchor.constraint(equalToConstant: 300),
-            bridgeBtn.heightAnchor.constraint(equalToConstant: 46),
-
-            mid.topAnchor.constraint(equalTo: bridgeBtn.bottomAnchor, constant: 16),
-            mid.centerXAnchor.constraint(equalTo: container.centerXAnchor)
+            stack.centerXAnchor.constraint(equalTo: holder.centerXAnchor),
+            stackCenterY,
+            stack.topAnchor.constraint(greaterThanOrEqualTo: holder.topAnchor, constant: 20),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: holder.bottomAnchor, constant: -28),
+            stackWidthFill,
+            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 440)
         ])
     }
 
@@ -1654,6 +1871,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        if textField === codeField && isGateTrialMode() && (trialNameField?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            trialNameField?.becomeFirstResponder()
+            return true
+        }
         didTapActivate()
         return true
     }
@@ -1690,17 +1911,46 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             gateMessageLabel?.text = "Type your rental code first."
             return
         }
+        let trialMode = isGateTrialMode()
+        let trialName = (trialNameField?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if trialMode && (trialName.count < 2 || trialName.caseInsensitiveCompare("test") == .orderedSame || trialName.caseInsensitiveCompare("trial") == .orderedSame || trialName.caseInsensitiveCompare("trialmode") == .orderedSame) {
+            gateMessageLabel?.text = "Please enter your name so we can start your 5-day free trial."
+            trialNameField?.becomeFirstResponder()
+            return
+        }
+        contactFbBtn?.isHidden = true
         btn.isEnabled = false
-        btn.setTitle("Activating…", for: .normal)
-        AppLicence.shared.activate(code: code) { [weak self] ok, err in
+        btn.setTitle(trialMode ? "Starting trial…" : "Activating…", for: .normal)
+        AppLicence.shared.activateWithDetails(code: code, trialName: trialMode ? trialName : "") { [weak self] r in
             guard let self = self else { return }
-            if ok {
+            if r.ok {
                 self.bootWithLicence()
                 return
             }
             btn.isEnabled = true
-            btn.setTitle("Activate iPad", for: .normal)
-            self.gateMessageLabel?.text = err ?? "Activation failed. Check Wi-Fi and code."
+            if r.code == "trial-name-required" {
+                self.gateForceTrialName = true
+                self.syncGateTrialUI()
+                self.gateMessageLabel?.text = r.error ?? "Please enter your name so we can start your 5-day free trial."
+                self.trialNameField?.becomeFirstResponder()
+                return
+            }
+            self.syncGateTrialUI()
+            if r.code == "trial-already-used" {
+                let fbUrl = (r.contactUrl?.isEmpty == false ? r.contactUrl! : AppLicence.fbPageUrl)
+                let msgText = r.error ?? "This device has already used its 5-day free trial. Please ask developer Rhoxette or message our Facebook page Photobooth4u: \(fbUrl)"
+                self.gateContactUrl = fbUrl
+                self.contactFbBtn?.isHidden = false
+                self.gateMessageLabel?.text = msgText
+                let ac = UIAlertController(title: "Free trial already used on this device", message: msgText, preferredStyle: .alert)
+                ac.addAction(UIAlertAction(title: "Open Facebook Page", style: .default) { _ in
+                    if let u = URL(string: fbUrl) { UIApplication.shared.open(u, options: [:], completionHandler: nil) }
+                })
+                ac.addAction(UIAlertAction(title: "Close", style: .cancel, handler: nil))
+                self.present(ac, animated: true, completion: nil)
+                return
+            }
+            self.gateMessageLabel?.text = r.error ?? "Activation failed. Check Wi-Fi and code."
         }
     }
 
@@ -2812,6 +3062,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             openLanQrScanner(id: id, promptText: promptText)
         } else if message.name == "pbJoinWifi", let dict = message.body as? [String: Any] {
             handleJoinWifi(dict: dict)
+        } else if message.name == "pbOrientation", let mode = message.body as? String {
+            DispatchQueue.main.async { [weak self] in self?.applyOrientationLock(mode) }
         } else if message.name == "pbGuestBridge" {
             DispatchQueue.main.async { [weak self] in self?.openGuestBridge() }
         } else if message.name == "pbReloadBooth" {

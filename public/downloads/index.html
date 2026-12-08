@@ -54,7 +54,86 @@
       align-items: center;
       justify-content: space-between;
       gap: 18px;
-      margin-bottom: 44px
+      margin-bottom: 24px
+    }
+
+    .trial-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px 18px;
+      flex-wrap: wrap;
+      margin: 0 0 22px;
+      padding: 16px 20px;
+      border-radius: 18px;
+      border: 1.5px solid #f2c9c0;
+      background: linear-gradient(135deg, #fff6f3 0%, #fffaf2 100%);
+      box-shadow: 0 8px 22px #c93d2712
+    }
+
+    .trial-banner-copy {
+      flex: 1 1 320px;
+      min-width: 0
+    }
+
+    .trial-banner-pill {
+      display: inline-block;
+      margin-bottom: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--red);
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase
+    }
+
+    .trial-banner h2 {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.25;
+      color: var(--ink)
+    }
+
+    .trial-banner p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.45
+    }
+
+    .trial-code-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: none;
+      padding: 8px 10px 8px 14px;
+      border-radius: 12px;
+      background: #fff;
+      border: 1.5px dashed #e6b8ad
+    }
+
+    .trial-code-box code {
+      font: 800 18px/1 ui-monospace, Consolas, monospace;
+      letter-spacing: .1em;
+      color: var(--red)
+    }
+
+    .trial-copy-btn {
+      padding: 8px 13px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap
+    }
+
+    .trial-copy-btn:hover {
+      background: var(--red)
     }
 
     .brand {
@@ -602,6 +681,17 @@
     <header class="top"><a class="brand" href="/" aria-label="photobooth4u home"><span class="mark"
           aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="word">photobooth<em>4u</em></span></a><span
         class="top-note">Operator &amp; companion tools</span></header>
+    <div class="trial-banner" role="region" aria-label="Free 5-day trial">
+      <div class="trial-banner-copy">
+        <span class="trial-banner-pill">Free 5-day trial</span>
+        <h2>Can use for 5 days to test — use code: TRIAL</h2>
+        <p>Download any app below (Windows, Mac, Android, or iPad), enter code <b>TRIAL</b> and your name to test full features for 5 days (1× per device).</p>
+      </div>
+      <div class="trial-code-box">
+        <code>TRIAL</code>
+        <button type="button" class="trial-copy-btn" id="copyTrialCodeBtn">Copy code</button>
+      </div>
+    </div>
     <section class="hero" aria-labelledby="page-title">
       <div>
         <p class="eyebrow">Downloads · Desktop booth</p>
@@ -1362,6 +1452,19 @@
           } catch (e) { span.textContent = 'Could not load published digests. Open the GitHub release to review its assets.'; }
         }
       });
+      const copyTrialBtn = document.getElementById('copyTrialCodeBtn');
+      if (copyTrialBtn) {
+        copyTrialBtn.addEventListener('click', function () {
+          const done = () => { copyTrialBtn.textContent = 'Copied ✓'; setTimeout(() => { copyTrialBtn.textContent = 'Copy code'; }, 1800); };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText('TRIAL').then(done, () => {
+              try { const ta = document.createElement('textarea'); ta.value = 'TRIAL'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch (e) {}
+            });
+          } else {
+            try { const ta = document.createElement('textarea'); ta.value = 'TRIAL'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); } catch (e) {}
+          }
+        });
+      }
     })();
   </script>
 </body>

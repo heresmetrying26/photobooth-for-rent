@@ -11,7 +11,7 @@ import { cleanEventName, cleanDeviceLabel, sendMail, codeEmail, upgradeEmail, PL
 import { printerDiagStore, camDiagStore } from '../lib/core.mjs';
 import { replaceLifetimeCode } from '../lib/replace.mjs';
 import { buildBackup, backupName, runDriveBackup } from '../lib/backup.mjs';
-import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveCodeMode, effectiveDeviceMode } from '../lib/license.mjs';
+import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveCodeMode, effectiveDeviceMode, readTrialDevice, clearTrialDevice } from '../lib/license.mjs';
 import { ALL_PLANS, fulfillPlanPayment, getPlanDeliverables } from '../lib/plans.mjs';
 
 const MAX_BATCH_EMAILS = 30;
@@ -222,7 +222,8 @@ export default safe(async (req, context) => {
       const { rec } = await getRec();
       if (!rec) return json({ error: 'Code not found.' }, 404);
       const bonus = rec.bonusKey ? await store.get(rec.bonusKey, { type: 'json' }) : null;
-      return json({ rec, bonus, now: Date.now() });
+      const trialDeviceLocked = rec.trialMid ? !!(await readTrialDevice(rec.trialMid)) : false;
+      return json({ rec, bonus, trialDeviceLocked, now: Date.now() });
     }
 
     case 'export': { // every row matching the current search/filter, for CSV
@@ -595,6 +596,14 @@ export default safe(async (req, context) => {
       rec.freed = [];
       await putLicense(store, key, rec);
       return json({ ok: true });
+    }
+
+    case 'resettrialdevice': { // allow a device that already used self-serve TRIAL to start a new trial once
+      const { rec } = await getRec();
+      const targetMid = String(b.mid || (rec && rec.trialMid) || '').trim().toUpperCase();
+      if (!MID_RE.test(targetMid)) return json({ error: 'No valid device ID found on this code.' }, 400);
+      await clearTrialDevice(targetMid);
+      return json({ ok: true, mid: targetMid });
     }
 
     case 'devices': { // change how many devices a code may be used on

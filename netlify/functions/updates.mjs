@@ -1,4 +1,5 @@
-import { safe, json, licenses, normCode, throttle, recordFail, clearFail, devicesOf, maxDevicesOf } from '../lib/core.mjs';
+import { safe, json, licenses, normCode, throttle, recordFail, clearFail, devicesOf, maxDevicesOf, getSettings } from '../lib/core.mjs';
+import { isTrialCode } from '../lib/license.mjs';
 import { HELPER, ANDROID, NOTES, appDownloads, windowsAppDownloads, liveApp, liveWindowsApp, liveRush, liveIos, liveSpinArmAndroid, liveSpinArmIos } from '../lib/updates.mjs';
 
 // GET  /api/updates            -> { ok, app, helper, notes }   (public: the What's new page)
@@ -20,6 +21,35 @@ export default safe(async (req, context) => {
   const t = await throttle('appdl', context.ip, 10);
   if (t.blocked) return json({ error: 'Too many wrong attempts. Please wait a few minutes and try again.' }, 429);
   const store = licenses();
+  const settings = await getSettings();
+  if (isTrialCode(settings, b.code)) {
+    await clearFail(t);
+    const [app, windowsApp] = await Promise.all([liveApp(), liveWindowsApp()]);
+    const macDownloads = appDownloads(app.version);
+    const winDownloads = windowsAppDownloads(windowsApp);
+    return json({
+      ok: true,
+      trial: true,
+      code: String(settings.trialPassword || 'TRIAL').trim().toUpperCase(),
+      label: '5-Day Free Trial',
+      lifetime: false,
+      expiresAt: null,
+      expired: false,
+      hasApp: true,
+      offlineOnly: true,
+      devices: { used: 0, max: 1, apps: 0 },
+      app,
+      windowsApp,
+      downloads: {
+        version: winDownloads.version,
+        windowsVersion: winDownloads.version,
+        macVersion: app.version,
+        windows: winDownloads.windows,
+        macArm: macDownloads.macArm,
+        macIntel: macDownloads.macIntel
+      }
+    });
+  }
   const key = normCode(b.code);
   let rec = key ? await store.get(key, { type: 'json' }) : null;
   if (!rec) { await recordFail(t); return json({ error: 'That code is not valid.' }, 401); }

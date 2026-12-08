@@ -30,6 +30,7 @@ const lic = getStore(opts('licenses')), ev = getStore(opts('events')), meta = ge
 for (const [k, v] of Object.entries(b.licenses)) await lic.setJSON(k, v);
 for (const [k, v] of Object.entries(b.events || {})) await ev.setJSON(k, v);
 for (const [k, v] of Object.entries(b.applic || {})) await meta.setJSON(k, v);
+for (const [k, v] of Object.entries(b.trialdev || {})) await meta.setJSON(k, v);
 if (b.shutdown) await meta.setJSON('shutdown', b.shutdown);
 if (has('settings') && b.settings) await meta.setJSON('settings', { ...((await meta.get('settings', { type: 'json' })) || {}), ...b.settings });
 

@@ -31,7 +31,7 @@ contextBridge.exposeInMainWorld('pb4u', {
   hotspotSetup: () => ipcRenderer.invoke('pb4u:hotspotSetup'),
   hotspotFixFirewall: () => ipcRenderer.invoke('pb4u:hotspotFixFirewall'),
   info: () => ipcRenderer.invoke('pb4u:info'),
-  activate: (code, label) => ipcRenderer.invoke('pb4u:activate', String(code || ''), String(label || '')),
+  activate: (code, label, trialName) => ipcRenderer.invoke('pb4u:activate', String(code || ''), String(label || ''), String(trialName || '')),
   activateOffline: (text) => ipcRenderer.invoke('pb4u:activateOffline', String(text || '')),
   renameDevice: (label) => ipcRenderer.invoke('pb4u:renameDevice', String(label || '')),
   setMode: (mode) => ipcRenderer.invoke('pb4u:setMode', String(mode || '')),

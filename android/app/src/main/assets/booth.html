@@ -131657,7 +131657,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           parts.push(devLbl ? (devTag + ' (' + devLbl + ')') : devTag);
           if (L.renter) parts.push(L.renter);
           if (L.code) parts.push(L.code);
-          parts.push(L.lifetime ? 'Lifetime' : (L.exp ? 'until ' + fmt(L.exp) : ''));
+          parts.push(L.lifetime ? 'Lifetime' : ((L.selfTrial ? '5-day free trial' + (L.exp ? ' · ' : '') : '') + (L.exp ? 'until ' + fmt(L.exp) : '')));
           var modeLabel = (L.appMode === 'both') ? 'Online + Offline' : (L.appMode === 'online' ? 'Online' : 'Offline');
           parts.push('Mode: ' + modeLabel);
           var txt = parts.filter(Boolean).join(' \u00b7 ') + '. ' + (L.os === 'mac' ? 'Mac' : 'Windows') + ' app ' + (info.version || '') + ', ID ' + L.mid + '.';
@@ -132099,7 +132099,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         })();
         // A check-in found this laptop removed / code disabled / mode or Print Station / Arrange & Print switched by Admin: reload (after any session in progress).
         api.onLicence(function (info) {
-          if (info && info.ok && !info.modeChanged && !info.printStationChanged && !info.arrangePrintChanged && (!info.appMode || info.appMode === DESKTOP_APP_MODE)) return;
+          if (info && info.ok && !info.modeChanged && !info.printStationChanged && !info.arrangePrintChanged && !info.trialChanged && (!info.appMode || info.appMode === DESKTOP_APP_MODE)) return;
           (function reloadWhenFree() {
             if (document.querySelector('.app-shell.capturing')) { setTimeout(reloadWhenFree, 4000); return; }
             location.reload();
@@ -133098,6 +133098,219 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
       var initSid = readSavedSid();
       if (initSid) startTrace(initSid);
       else updateUi('');
+    })();
+  </script>
+  <script>
+    // Self-serve 5-day app trial prompt ("Your trial period ends in ...") and persistent operator countdown pill.
+    (function () {
+      var FB_URL = 'https://www.facebook.com/profile.php?id=61580494106840';
+      function getPb() { return (window.__PB && typeof window.__PB === 'object') ? window.__PB : null; }
+      function isSelfTrial() {
+        var pb = getPb();
+        return !!(pb && pb.selfTrial && !pb.lifetime);
+      }
+      function getExp() {
+        var pb = getPb();
+        var v = pb ? Number(pb.trialExp || pb.exp || 0) : 0;
+        return Number.isFinite(v) ? v : 0;
+      }
+      function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+      function fmtLong(ms) {
+        var left = Math.max(0, ms);
+        var d = Math.floor(left / 86400000);
+        var h = Math.floor((left % 86400000) / 3600000);
+        var m = Math.floor((left % 3600000) / 60000);
+        var s = Math.floor((left % 60000) / 1000);
+        if (d > 0) return d + ' day' + (d === 1 ? '' : 's') + (h > 0 ? ', ' + h + ' hour' + (h === 1 ? '' : 's') : '');
+        if (h > 0) return h + ' hour' + (h === 1 ? '' : 's') + (m > 0 ? ', ' + m + ' minute' + (m === 1 ? '' : 's') : '');
+        if (m > 0) return m + ' minute' + (m === 1 ? '' : 's') + ', ' + s + ' second' + (s === 1 ? '' : 's');
+        return Math.max(1, s) + ' second' + (s === 1 ? '' : 's');
+      }
+      function fmtShort(ms) {
+        var left = Math.max(0, ms);
+        var d = Math.floor(left / 86400000);
+        var h = Math.floor((left % 86400000) / 3600000);
+        var m = Math.floor((left % 3600000) / 60000);
+        var s = Math.floor((left % 60000) / 1000);
+        if (d > 0) return 'Trial ends in ' + d + 'd ' + h + 'h';
+        if (h > 0) return 'Trial ends in ' + h + 'h ' + pad2(m) + 'm';
+        return 'Trial ends in ' + pad2(m) + ':' + pad2(s);
+      }
+      function fmtEndDate(exp) {
+        try {
+          return new Date(exp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+        } catch (e) {
+          try { return new Date(exp).toLocaleString(); } catch (_) { return ''; }
+        }
+      }
+
+      var styleEl = null, modalEl = null, chipEl = null, timerId = 0, locking = false;
+      function ensureStyles() {
+        if (styleEl) return;
+        styleEl = document.createElement('style');
+        styleEl.id = 'pbTrialPromptCss';
+        styleEl.textContent =
+          '#pbTimeChip.pb-trial-chip{background:#C93D27 !important;color:#fff !important;pointer-events:auto !important;cursor:pointer;box-shadow:0 4px 12px rgba(201,61,39,.28);}' +
+          '#pbTimeChip.pb-trial-chip:hover{background:#A9301D !important;}' +
+          '#pbTrialModal{position:fixed;inset:0;z-index:100050;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(28,26,30,.58);backdrop-filter:blur(4px);font-family:Manrope,system-ui,-apple-system,sans-serif;}' +
+          '#pbTrialModal.open{display:flex;}' +
+          '#pbTrialModal .pbt-card{width:100%;max-width:440px;background:#fff;border:1px solid #E4DCCF;border-radius:20px;padding:26px 24px 22px;text-align:center;color:#1C1A1E;box-shadow:0 22px 48px rgba(20,14,10,.28);}' +
+          '#pbTrialModal .pbt-badge{display:inline-block;padding:4px 11px;border-radius:999px;background:#FBEDEA;color:#C93D27;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin-bottom:10px;}' +
+          '#pbTrialModal h2{margin:0 0 8px;font-size:21px;line-height:1.28;font-weight:800;color:#1C1A1E;}' +
+          '#pbTrialModal .pbt-meta{font-size:13.5px;color:#6B666C;line-height:1.5;margin:0 0 12px;}' +
+          '#pbTrialModal .pbt-note{background:#FFF8EE;border:1px solid #F0C98D;border-radius:12px;padding:11px 13px;font-size:12.5px;line-height:1.5;color:#5a3b14;margin:0 0 16px;text-align:left;}' +
+          '#pbTrialModal .pbt-actions{display:flex;flex-direction:column;gap:8px;}' +
+          '#pbTrialModal .pbt-btn{display:block;width:100%;padding:13px 16px;border-radius:12px;border:none;font:800 14.5px Manrope,system-ui,sans-serif;cursor:pointer;text-decoration:none;text-align:center;box-sizing:border-box;}' +
+          '#pbTrialModal .pbt-btn.primary{background:#C93D27;color:#fff;}' +
+          '#pbTrialModal .pbt-btn.primary:hover{background:#A9301D;}' +
+          '#pbTrialModal .pbt-btn.fb{background:#1877F2;color:#fff;}' +
+          '#pbTrialModal .pbt-btn.fb:hover{background:#1462c9;}';
+        document.head.appendChild(styleEl);
+      }
+
+      function ensureModal() {
+        if (modalEl) return modalEl;
+        ensureStyles();
+        var m = document.createElement('div');
+        m.id = 'pbTrialModal';
+        m.setAttribute('role', 'dialog');
+        m.setAttribute('aria-modal', 'true');
+        m.innerHTML =
+          '<div class="pbt-card">' +
+            '<div class="pbt-badge">5-Day Free Trial</div>' +
+            '<h2 id="pbTrialHeading">Your trial period ends in 5 days</h2>' +
+            '<p class="pbt-meta" id="pbTrialMeta"></p>' +
+            '<div class="pbt-note">Need a full access code or want to extend? Ask developer <b>Rhoxette</b> or message our Facebook page <b>Photobooth4u</b>.</div>' +
+            '<div class="pbt-actions">' +
+              '<button type="button" class="pbt-btn primary" id="pbTrialContinueBtn">Continue to Booth</button>' +
+              '<a class="pbt-btn fb" id="pbTrialFbLink" href="' + FB_URL + '" target="_blank" rel="noopener">Message Photobooth4u on Facebook &#8599;</a>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(m);
+        var close = function () { m.classList.remove('open'); };
+        m.querySelector('#pbTrialContinueBtn').addEventListener('click', close);
+        m.addEventListener('click', function (e) { if (e.target === m) close(); });
+        modalEl = m;
+        return m;
+      }
+
+      function ensureChip() {
+        var existing = document.getElementById('pbTimeChip');
+        if (!existing) {
+          ensureStyles();
+          existing = document.createElement('div');
+          existing.id = 'pbTimeChip';
+          existing.setAttribute('role', 'status');
+          existing.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:99999;background:#C93D27;color:#fff;font:600 12px Manrope,system-ui,sans-serif;padding:6px 12px;border-radius:999px;';
+          document.body.appendChild(existing);
+        }
+        chipEl = existing;
+        chipEl.classList.add('pb-trial-chip');
+        chipEl.title = 'Click to view your trial period details';
+        if (!chipEl._pbTrialBound) {
+          chipEl._pbTrialBound = true;
+          chipEl.addEventListener('click', function (e) {
+            if (!isSelfTrial()) return;
+            e.preventDefault();
+            e.stopPropagation();
+            openPrompt(true);
+          });
+        }
+        return chipEl;
+      }
+
+      function updatePromptText(left, exp) {
+        var pb = getPb() || {};
+        var m = ensureModal();
+        var h = m.querySelector('#pbTrialHeading');
+        var meta = m.querySelector('#pbTrialMeta');
+        var fb = m.querySelector('#pbTrialFbLink');
+        if (h) h.textContent = left > 0 ? ('Your trial period ends in ' + fmtLong(left)) : 'Your trial period has ended';
+        if (meta) {
+          var bits = [];
+          if (exp) bits.push('Ends on ' + fmtEndDate(exp));
+          var nm = String(pb.trialName || pb.label || '').trim();
+          if (nm) bits.push('Account: ' + nm);
+          meta.textContent = bits.join(' · ');
+        }
+        if (fb) fb.href = pb.trialContactUrl || FB_URL;
+      }
+
+      function openPrompt(force) {
+        if (!isSelfTrial()) return;
+        if (!force && (document.body.classList.contains('booth-locked') || document.querySelector('.app-shell.capturing'))) return;
+        var exp = getExp();
+        if (!exp) return;
+        updatePromptText(exp - Date.now(), exp);
+        ensureModal().classList.add('open');
+      }
+
+      function triggerExpiredLock() {
+        if (locking) return;
+        if (document.querySelector('.app-shell.capturing')) {
+          setTimeout(triggerExpiredLock, 4000);
+          return;
+        }
+        locking = true;
+        try { sessionStorage.setItem('pb_notice', 'trial-ended'); } catch (e) { }
+        try {
+          if (window.__PBLocal && typeof window.__PBLocal.reloadBooth === 'function') {
+            window.__PBLocal.reloadBooth(false);
+            return;
+          }
+        } catch (e) { }
+        try { location.reload(); } catch (e) { }
+      }
+
+      function tickTrial() {
+        if (!isSelfTrial()) {
+          window.__pbTrialManagedChip = false;
+          if (modalEl) modalEl.classList.remove('open');
+          if (chipEl) { chipEl.classList.remove('pb-trial-chip'); chipEl.style.display = 'none'; }
+          if (timerId) { clearInterval(timerId); timerId = 0; }
+          return;
+        }
+        var exp = getExp();
+        if (!exp) return;
+        var left = exp - Date.now();
+        if (left <= 0) {
+          updatePromptText(0, exp);
+          triggerExpiredLock();
+          return;
+        }
+        var chip = ensureChip();
+        chip.style.display = 'block';
+        chip.textContent = fmtShort(left);
+        if (modalEl && modalEl.classList.contains('open')) {
+          updatePromptText(left, exp);
+        }
+      }
+
+      function initTrialUi() {
+        if (!isSelfTrial()) {
+          window.__pbTrialManagedChip = false;
+          if (modalEl) modalEl.classList.remove('open');
+          if (chipEl) { chipEl.classList.remove('pb-trial-chip'); chipEl.style.display = 'none'; }
+          return;
+        }
+        window.__pbTrialManagedChip = true;
+        ensureStyles();
+        ensureChip();
+        tickTrial();
+        if (!timerId) timerId = setInterval(tickTrial, 1000);
+        var exp = getExp();
+        var seenKey = 'pb_trial_prompt_shown';
+        var alreadyShown = false;
+        try { alreadyShown = sessionStorage.getItem(seenKey) === String(exp); } catch (e) { }
+        if (!alreadyShown && exp > Date.now()) {
+          try { sessionStorage.setItem(seenKey, String(exp)); } catch (e) { }
+          setTimeout(function () { openPrompt(false); }, 350);
+        }
+      }
+
+      window.addEventListener('pb-trial-change', initTrialUi);
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initTrialUi);
+      else initTrialUi();
     })();
   </script>
 </body>

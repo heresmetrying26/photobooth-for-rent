@@ -68,11 +68,12 @@
       <li>Click <b>Copy the command</b>.</li>
       <li>Right-click the Windows <b>Start</b> button, then click <b>Terminal</b> (or <b>Windows PowerShell</b>).</li>
       <li>Right-click inside the window to paste, then press <kbd>Enter</kbd>. If it asks about pasting more than one line, click <b>Paste anyway</b>.</li>
-      <li>When it says <b>Done</b>, come back here, click in the box below and press <kbd>Ctrl</kbd> + <kbd>V</kbd>.</li>
+      <li>When it says <b>Done</b> in green, come back here, click in the box below and press <kbd>Ctrl</kbd> + <kbd>V</kbd>. Do not copy the text of the Windows window: the result is already copied for you.</li>
     </ol>
     <div class="row"><button class="btn" id="copyCmd">Copy the command</button><span class="muted" id="copyState"></span></div>
     <pre class="cmd" id="cmdPreview"></pre>
     <textarea id="winOut" placeholder="Paste the Windows result here (Ctrl + V)" style="margin-top:10px"></textarea>
+    <div id="winWarn"></div>
   </div>
 
   <div class="card">
@@ -140,7 +141,9 @@
     "Write-Host ''",
     "Write-Host 'Done. The result is copied. Go back to the Laptop check page and press Ctrl+V in the box.' -ForegroundColor Green"
   ];
-  var PS_TEXT = PS.join('\n');
+  // Trailing newline: the last line runs on paste too, so "Done" always shows (without it the
+  // last line waited for Enter, and a client copied the window text instead of the result).
+  var PS_TEXT = PS.join('\n') + '\n';
   var SAFE_TEXT = "$e=@(\"$env:ProgramFiles\\photobooth4u\\photobooth4u.exe\",\"$env:LOCALAPPDATA\\Programs\\photobooth4u\\photobooth4u.exe\")|Where-Object{Test-Path $_}|Select-Object -First 1; Get-Process photobooth4u -ErrorAction SilentlyContinue|Stop-Process -Force; Start-Sleep 2; Start-Process $e -ArgumentList '--safe-graphics'";
   $('cmdPreview').textContent = PS_TEXT;
 
@@ -327,10 +330,20 @@
     return ['photobooth4u Laptop check', 'Name: ' + (r.label || '-'), 'Problem: ' + (r.note || '-'), ''].concat(
       r.crumbs.map(function (c) { return c.g + '  ' + c.m; })).join('\n');
   }
+  // The window's own text (lines starting "PS C:\...>") is the command, not the result.
+  function winIsWindowText() {
+    var v = $('winOut').value;
+    return /^\s*PS [A-Z]:\\[^\n]*>/m.test(v) && !/^\s*(PC|Windows|App): /m.test(v);
+  }
+  function checkWinPaste() {
+    $('winWarn').innerHTML = winIsWindowText() ? '<div class="note warn" style="margin-top:8px">This is the text of the Windows window, not the result. Go back to the window, wait for the green <b>Done</b> line (press <kbd>Enter</kbd> once if you do not see it), do not select or copy anything there, then come back, clear this box and press <kbd>Ctrl</kbd> + <kbd>V</kbd>.</div>' : '';
+  }
+  $('winOut').addEventListener('input', checkWinPaste);
   $('copyAll').onclick = function () { copy(asText(report()), $('sendState')); };
   $('sendBtn').onclick = async function () {
     var note = $('sendNote'); note.innerHTML = '';
     if (!checks.length && !$('winOut').value.trim()) { note.innerHTML = '<div class="note warn">Do step 1 or step 2 first.</div>'; return; }
+    if (winIsWindowText()) { checkWinPaste(); $('winOut').focus(); note.innerHTML = '<div class="note warn">Step 2 has the Windows window text, not the result. See the note under the box.</div>'; return; }
     if (!$('who').value.trim()) { $('who').focus(); note.innerHTML = '<div class="note warn">Please type your name or licence code.</div>'; return; }
     var btn = this; btn.disabled = true; $('sendState').textContent = 'Sending…';
     try {

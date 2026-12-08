@@ -86,9 +86,10 @@ export default safe(async (req, context) => {
         return json({ error: TRIAL_NAME_REQUIRED_MSG, code: 'trial-name-required' }, 400);
       }
       const trialKey = await freshKey(store);
-      const trialRec = buildSelfTrialRecord(trialKey, cleanName, mid, now);
+      const trialRec = buildSelfTrialRecord(trialKey, cleanName, mid, now, b.os);
       const act = activateOn(trialRec, { mid, name: b.name, os: b.os, ver: b.ver, label: cleanName }, now);
       if (act.error) return json({ error: act.error }, act.status || 400);
+      trialRec.trialOs = act.dev.app.os;
       await putLicense(store, trialKey, trialRec);
       await saveMap(act.dev.app.lid, trialKey, mid);
       await markTrialDevice(mid, {

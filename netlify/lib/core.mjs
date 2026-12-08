@@ -588,6 +588,22 @@ export function normExtras(x) {
   return o;
 }
 export const extrasOf = (rec) => normExtras(rec && rec.extras);
+export function trialOsOf(rec) {
+  if (!rec) return null;
+  const raw = String(rec.trialOs || '').trim().toLowerCase();
+  if (raw === 'win' || raw === 'mac' || raw === 'android' || raw === 'ios') return raw;
+  const devs = devicesOf(rec);
+  for (const d of devs) {
+    const os = String((d && d.app && d.app.os) || '').trim().toLowerCase();
+    if (os === 'win' || os === 'mac' || os === 'android' || os === 'ios') return os;
+  }
+  const mid = String(rec.trialMid || '').trim().toUpperCase();
+  if (mid.startsWith('AND-')) return 'android';
+  if (mid.startsWith('IOS-')) return 'ios';
+  if (mid.startsWith('MAC-')) return 'mac';
+  if (mid.startsWith('WIN-') || mid.startsWith('M-') || mid.startsWith('L-')) return 'win';
+  return null;
+}
 export function summaryOf(rec) {
   const emails = emailsOf(rec);
   return {
@@ -599,7 +615,7 @@ export function summaryOf(rec) {
     maxDevices: rec.maxDevices || 1, devicesUsed: devicesOf(rec).length, traditional: rec.traditional !== false, gifOpt: !!rec.gifOpt, rushOpt: !!rec.rushOpt, retakeOpt: !!rec.retakeOpt, typesOpt: !!rec.typesOpt, debugOpt: !!rec.debugOpt, payOpt: !!rec.payOpt, offlineOpt: !!rec.offlineOpt, offlineOnly: !!rec.offlineOnly, appMode: rec.appMode || null, ipadOpt: !!rec.ipadOpt, printStationOpt: !!rec.printStationOpt, arrangePrintOpt: !!rec.arrangePrintOpt, appsUsed: devicesOf(rec).filter((d) => d.app).length, lockOpt: !!rec.lockOpt, pinResetAt: rec.pinResetAt || 0, extras: extrasOf(rec), orientation: (rec.orientation && rec.orientation !== 'landscape') ? rec.orientation : 'either',
     print: !!(rec.print && rec.print.enabled), createdAt: rec.createdAt || 0, defaultTheme: rec.defaultTheme || null, startFrame: rec.startFrame || null, startLogo: rec.startLogo || null, startName: rec.startName || null, startCardOnly: !!rec.startCardOnly,
     revokeReason: rec.revokeReason || null, replacedBy: rec.replacedBy || null, replacedFrom: rec.replacedFrom || null, transferredAt: rec.transferredAt || null,
-    selfTrial: !!rec.selfTrial, trialMid: rec.trialMid || null,
+    selfTrial: !!rec.selfTrial, trialMid: rec.trialMid || null, trialOs: rec.selfTrial ? trialOsOf(rec) : null,
     agreement: rec.agreement ? rec.agreement.version : null, agreementAt: rec.agreement ? rec.agreement.acceptedAt || null : null,
     paymentReview: rec.paymentReview ? { reason: rec.paymentReview.reason, at: rec.paymentReview.at } : null
   };

@@ -203,6 +203,33 @@ const sw = readFileSync(join(repo, 'ios/photobooth4u/ViewController.swift'), 'ut
 ok(kt.includes('private fun buildGateView(): ScrollView') && kt.includes('isFillViewport = true') && kt.includes('ViewCompat.setOnApplyWindowInsetsListener'), 'Android MainActivity gate uses ScrollView + insets (no bottom cut-off)');
 ok(sw.includes('private var gateScrollView: UIScrollView?') && sw.includes('scroll.contentLayoutGuide') && sw.includes('gateKeyboardChanged'), 'iPad ViewController gate uses UIScrollView + keyboard insets (no bottom cut-off)');
 
+// 18. Admin Self-trial grouping: All self-trial + Laptop (Win/Mac) + Android tablet + iPad
+const macAct = await post(lic, { action: 'activate', code: 'TRIAL', trialName: 'Mac Tester', mid: 'MAC-1111-2222-3333-4444', name: 'MacBook Air', os: 'mac', ver: '1.1.167' });
+ok(macAct.status === 200 && macAct.j.ok === true, 'Mac laptop activates 5-day trial');
+const manualTest = await post(admin, { action: 'create', label: 'Test_ManualAdmin', folderName: 'Test_ManualAdmin', days: 5, count: 1, maxDevices: 1, offlineOpt: true, offlineOnly: true }, T);
+ok(manualTest.status === 200 && Array.isArray(manualTest.j.created) && manualTest.j.created.length === 1, 'Admin creates manual Test account (non self-trial)', manualTest.j);
+
+// Simulate an older index row saved before trialOs existed (only trialMid prefix present)
+const ixBefore = await core.readIndex();
+const mariaKey = core.normCode(mariaCode);
+if (ixBefore && ixBefore.rows && ixBefore.rows[mariaKey]) {
+  delete ixBefore.rows[mariaKey].trialOs;
+  await core.meta().setJSON('index-v1', ixBefore);
+}
+
+const stAll = await post(admin, { action: 'list', filter: 'selftrial', page: 1, size: 50 }, T);
+const stLap = await post(admin, { action: 'list', filter: 'selftrial_laptop', page: 1, size: 50 }, T);
+const stAnd = await post(admin, { action: 'list', filter: 'selftrial_android', page: 1, size: 50 }, T);
+const stIos = await post(admin, { action: 'list', filter: 'selftrial_ios', page: 1, size: 50 }, T);
+ok(stAll.status === 200 && stAll.j.counts.selftrial === 5, 'Admin counts.selftrial tracks all 5 self-trials (excludes manual Test_)', stAll.j.counts);
+ok(stAll.j.counts.selftrial_laptop === 3 && stAll.j.counts.selftrial_android === 1 && stAll.j.counts.selftrial_ios === 1, 'Admin self-trial platform counts match (3 laptop win/mac, 1 android, 1 ipad)', stAll.j.counts);
+ok(stAll.j.rows.every((r) => r.selfTrial === true) && !stAll.j.rows.some((r) => r.label === 'Test_ManualAdmin'), 'selftrial filter returns only self-trials');
+ok(stLap.j.rows.length === 3 && stLap.j.rows.every((r) => r.trialOs === 'win' || r.trialOs === 'mac') && stLap.j.rows.some((r) => r.label === 'Test_Mac Tester'), 'selftrial_laptop filter returns Windows + Mac self-trials', stLap.j.rows.map((r) => [r.label, r.trialOs]));
+ok(stAnd.j.rows.length === 1 && stAnd.j.rows[0].label === 'Test_Maria Santos' && stAnd.j.rows[0].trialOs === 'android', 'selftrial_android filter infers & returns Android tablet self-trials (even without stored trialOs)', stAnd.j.rows.map((r) => [r.label, r.trialOs]));
+ok(stIos.j.rows.length === 1 && stIos.j.rows[0].label === 'Test_Carlo Studio' && stIos.j.rows[0].trialOs === 'ios', 'selftrial_ios filter returns iPad self-trials', stIos.j.rows.map((r) => [r.label, r.trialOs]));
+const adminHtmlSrc = readFileSync(join(repo, 'public/admin.html'), 'utf8');
+ok(adminHtmlSrc.includes('SELF_TRIAL_FILTERS') && adminHtmlSrc.includes('Laptop (Win/Mac)') && adminHtmlSrc.includes('Android tablet') && adminHtmlSrc.includes('st-sec-head'), 'public/admin.html renders Self-trial filter group and platform section headers');
+
 await server.stop();
 if (fails) { console.error(fails + ' check(s) failed'); process.exit(1); }
 console.log('OK: self-serve 5-day app trial');

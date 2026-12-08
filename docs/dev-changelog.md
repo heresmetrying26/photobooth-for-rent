@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-08 — Website (Admin): Group self-trial accounts by platform (Laptop, Android tablet, iPad)
+
+- **Backend (`netlify/lib/core.mjs`, `netlify/lib/license.mjs`, `netlify/functions/license.mjs`, `netlify/functions/admin.mjs`):** Added `trialOsOf(rec)` (reads `rec.trialOs`, then active app device `os`, then `trialMid` prefix `AND-`/`IOS-`/`MAC-`/`WIN-` so pre-existing self-trial rows work without index rebuild), persisted `trialOs` on new self-trial records and `summaryOf(rec)`, and added Admin `counts` + `filter` support for `selftrial`, `selftrial_laptop` (`win`/`mac`), `selftrial_android` (`android`), and `selftrial_ios` (`ios`).
+- **Admin UI (`public/admin.html`):** Added a dedicated `Self-trial` chip group (`All self-trial`, `Laptop (Win/Mac)`, `Android tablet`, `iPad`) next to `Test`, platform badges (`Windows`, `Mac`, `Android tablet`, `iPad`) on self-trial rows, grouped platform section headers with quick-filter jump buttons when viewing `All self-trial`, and platform labels in expanded details and CSV export.
+- **Checked:** `node scripts/test-offline-trial.mjs` (including Win/Mac/Android/iPad grouping + legacy index fallback + `admin.html` inline JS syntax) and `node scripts/test-admin-test-accounts.mjs` PASS.
+
 ## 2026-12-08 — Release Android 1.2.81, iPad & iPhone 1.1.89 & Website: 360 video stills in the Sharing Station, centred QR box
 
 - **Report (Monique, 360 booth on an iPhone serving the station, iPad Safari on `172.20.10.4:47777`, iPhone hotspot):** Sharing Station grid showed black tiles for older 360 videos and a tapped video took long to start.

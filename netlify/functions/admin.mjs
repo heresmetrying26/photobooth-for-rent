@@ -2,7 +2,7 @@ import {
   safe, json, licenses, meta, getSettings, sign, verifyToken, sha,
   newCode, displayCode, normCode, throttle, recordFail, clearFail, normPrint, extrasOf, normExtras, EXTRA_KEYS, DAY, MIN, BONUS_SUBFOLDER,
   LIFETIME_EXP, MAX_DEVICES, maxDevicesOf, devicesOf, setDevices, printsStore
-  , putLicense, delLicense, readIndex, rebuildIndex, windowEnd
+  , putLicense, delLicense, readIndex, rebuildIndex, windowEnd, trialOsOf
 } from '../lib/core.mjs';
 import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
 import { setupsStore, setupKeyFor } from '../lib/core.mjs';
@@ -66,6 +66,14 @@ function statusOf(r, now) {
 const THEME_ID_RE = /^[a-z0-9-]{1,40}$/;
 const cleanTheme = (v) => (typeof v === 'string' && THEME_ID_RE.test(v)) ? v : null;
 const isTestRow = (r) => !!(r && r.kind !== 'bonus' && /^test/i.test(String(r.label || '').trim()));
+const isSelfTrialRow = (r) => !!(r && r.kind !== 'bonus' && r.selfTrial);
+const selfTrialGroupOf = (r) => {
+  const os = trialOsOf(r);
+  if (os === 'win' || os === 'mac') return 'laptop';
+  if (os === 'android') return 'android';
+  if (os === 'ios') return 'ios';
+  return 'other';
+};
 
 // Search + filter over the index. Bonus codes are listed inside their booking
 // (filter "bonus" lists them on their own).
@@ -77,8 +85,15 @@ function queryIndex(ix, b, now) {
     || (qCode.length >= 3 && normCode(r.code).includes(qCode));
   // Searching a bonus code also finds its booking.
   const hitParents = new Set(q ? all.filter((r) => r.kind === 'bonus' && r.parent && match(r)).map((r) => r.parent) : []);
-  const rows = all.filter((r) => match(r) || hitParents.has(r.key)).map((r) => Object.assign({}, r, { st: statusOf(r, now) }));
-  const counts = { all: 0, active: 0, scheduled: 0, unused: 0, lifetime: 0, expired: 0, revoked: 0, bonus: 0, test: 0, test_unused: 0, test_active: 0 };
+  const rows = all.filter((r) => match(r) || hitParents.has(r.key)).map((r) => Object.assign({}, r, {
+    st: statusOf(r, now),
+    ...(r.selfTrial ? { trialOs: trialOsOf(r) } : {})
+  }));
+  const counts = {
+    all: 0, active: 0, scheduled: 0, unused: 0, lifetime: 0, expired: 0, revoked: 0, bonus: 0,
+    test: 0, test_unused: 0, test_active: 0,
+    selftrial: 0, selftrial_laptop: 0, selftrial_android: 0, selftrial_ios: 0
+  };
   rows.forEach((r) => {
     if (r.kind === 'bonus') { counts.bonus++; return; }
     counts.all++; counts[r.st]++;
@@ -87,6 +102,13 @@ function queryIndex(ix, b, now) {
       counts.test++;
       if (r.st === 'unused') counts.test_unused++;
       if (r.st === 'active') counts.test_active++;
+    }
+    if (isSelfTrialRow(r)) {
+      counts.selftrial++;
+      const grp = selfTrialGroupOf(r);
+      if (grp === 'laptop') counts.selftrial_laptop++;
+      else if (grp === 'android') counts.selftrial_android++;
+      else if (grp === 'ios') counts.selftrial_ios++;
     }
   });
   const f = String(b.filter || 'all');
@@ -98,6 +120,10 @@ function queryIndex(ix, b, now) {
     if (f === 'test') return isTestRow(r);
     if (f === 'test_unused') return isTestRow(r) && r.st === 'unused';
     if (f === 'test_active') return isTestRow(r) && r.st === 'active';
+    if (f === 'selftrial') return isSelfTrialRow(r);
+    if (f === 'selftrial_laptop') return isSelfTrialRow(r) && selfTrialGroupOf(r) === 'laptop';
+    if (f === 'selftrial_android') return isSelfTrialRow(r) && selfTrialGroupOf(r) === 'android';
+    if (f === 'selftrial_ios') return isSelfTrialRow(r) && selfTrialGroupOf(r) === 'ios';
     return r.st === f;
   });
   const sort = String(b.sort || 'newest');

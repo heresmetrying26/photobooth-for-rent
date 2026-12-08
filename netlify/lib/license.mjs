@@ -248,18 +248,24 @@ export function buildSelfTrialLabel(raw) {
   if (body.length < 2 || /^(test|trial)$/i.test(body)) return '';
   return ('Test_' + body).slice(0, 80);
 }
-export function buildSelfTrialRecord(key, rawName, mid, now) {
+export function buildSelfTrialRecord(key, rawName, mid, now, os) {
   const cleanName = cleanTrialName(rawName);
   const label = buildSelfTrialLabel(cleanName);
   const code = displayCode(key);
   const exp = now + SELF_TRIAL_DAYS * DAY;
+  const midUp = String(mid || '').trim().toUpperCase();
+  const osRaw = String(os || '').trim().toLowerCase();
+  const trialOs = (osRaw === 'win' || osRaw === 'mac' || osRaw === 'android' || osRaw === 'ios')
+    ? osRaw
+    : (midUp.startsWith('AND-') ? 'android' : midUp.startsWith('IOS-') ? 'ios' : midUp.startsWith('MAC-') ? 'mac' : 'win');
   return {
     key,
     code,
     kind: 'rental',
     selfTrial: true,
     trialName: cleanName,
-    trialMid: String(mid || '').trim().toUpperCase(),
+    trialMid: midUp,
+    trialOs,
     label,
     folderName: label,
     days: SELF_TRIAL_DAYS,

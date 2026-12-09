@@ -20539,6 +20539,37 @@
       flex: 1;
     }
 
+    /* Result background: separate pictures for portrait screens and for the QR screen */
+    .res-bg-slot {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+
+    .res-bg-slot .cam-overlay-thumb[hidden],
+    .res-bg-slot .remove-link[hidden] {
+      display: none;
+    }
+
+    .res-bg-slot .upload-btn {
+      padding: 7px 10px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .res-bg-slot .remove-link {
+      display: inline-block;
+      color: var(--err);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 6px 4px;
+    }
+
     .cam-overlay-name {
       margin: 0;
       font-size: 12.5px;
@@ -27456,6 +27487,10 @@
         background-repeat: var(--res-bg-repeat, no-repeat);
       }
 
+      #qrPopOv.qr-own-bg.show::before {
+        display: none;
+      }
+
       #qrPopOv.res-themed.show::before {
         content: '';
         position: absolute;
@@ -27488,6 +27523,16 @@
       body[data-res-deco="scrapbook-doodle"].in-session.result-themed .app-shell .panel #qrSection #qrSectionTitle::after {
         margin-left: auto;
       }
+    }
+
+    /* The QR screen's own background picture: shown in every orientation (in landscape the pop-up is otherwise see-through). */
+    #qrPopOv.qr-own-bg.show,
+    #shareStationHandoffOverlay.qr-own-bg {
+      background-color: var(--qr-bg-color, #1C1A1E) !important;
+      background-image: var(--qr-bg-img, none) !important;
+      background-size: var(--qr-bg-size, cover) !important;
+      background-position: var(--qr-bg-pos, center) !important;
+      background-repeat: var(--qr-bg-repeat, no-repeat) !important;
     }
 
     /* Sharing Station hand-off overlay themed to match Welcome screen */
@@ -33112,6 +33157,40 @@
                     <span id="resBrandBgBtnLabel">Upload background image</span>
                   </label>
                   <input type="file" id="resBrandBgInput" accept="image/png,image/jpeg,image/webp,image/*">
+                </div>
+                <div class="res-bg-slots" id="resBgSlots">
+                  <p class="sub-label" style="margin:10px 0 2px;">Separate backgrounds (optional)</p>
+                  <p class="rs-hint" style="margin:0 0 6px; font-size:12px; opacity:.8;">Set a different picture for portrait screens, or for the QR screen. Anything left empty uses the background above.</p>
+                  <div class="res-bg-slot" data-res-bg-slot="bgPort">
+                    <img class="cam-overlay-thumb" alt="" hidden>
+                    <div class="cam-overlay-meta">
+                      <p class="cam-overlay-name">Result screen · portrait</p>
+                      <span class="cam-overlay-sub" data-slot-sub>Used on upright (portrait) screens. The picture above then shows on landscape screens.</span>
+                    </div>
+                    <label class="upload-btn" for="resBrand_bgPort_Input" data-slot-btn>Upload</label>
+                    <input type="file" id="resBrand_bgPort_Input" accept="image/png,image/jpeg,image/webp,image/*">
+                    <button type="button" class="remove-link" data-slot-rm hidden>Remove</button>
+                  </div>
+                  <div class="res-bg-slot" data-res-bg-slot="qrBg">
+                    <img class="cam-overlay-thumb" alt="" hidden>
+                    <div class="cam-overlay-meta">
+                      <p class="cam-overlay-name">QR screen</p>
+                      <span class="cam-overlay-sub" data-slot-sub>Own picture for the QR pop-up and Sharing Station screen. Empty: same as the Result screen.</span>
+                    </div>
+                    <label class="upload-btn" for="resBrand_qrBg_Input" data-slot-btn>Upload</label>
+                    <input type="file" id="resBrand_qrBg_Input" accept="image/png,image/jpeg,image/webp,image/*">
+                    <button type="button" class="remove-link" data-slot-rm hidden>Remove</button>
+                  </div>
+                  <div class="res-bg-slot" data-res-bg-slot="qrBgPort">
+                    <img class="cam-overlay-thumb" alt="" hidden>
+                    <div class="cam-overlay-meta">
+                      <p class="cam-overlay-name">QR screen · portrait</p>
+                      <span class="cam-overlay-sub" data-slot-sub>Used for the QR screen on upright (portrait) screens.</span>
+                    </div>
+                    <label class="upload-btn" for="resBrand_qrBgPort_Input" data-slot-btn>Upload</label>
+                    <input type="file" id="resBrand_qrBgPort_Input" accept="image/png,image/jpeg,image/webp,image/*">
+                    <button type="button" class="remove-link" data-slot-rm hidden>Remove</button>
+                  </div>
                 </div>
                 <div class="fb-row" id="resBrandBgFitRow" style="margin-top:8px; display:none;">
                   <span class="lbl">Image fit</span>
@@ -70698,6 +70777,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var resWin = { mode: 'off', useWelcomeCard: true, x: 6, y: 14, w: 88, h: 44, r: 2, fit: 'contain' };
       var resBrand = {
         bgId: '', bgName: '', bgFit: 'cover', bgColor: '',
+        bgPortId: '', bgPortName: '',       // optional own picture for portrait (upright) screens; bgId then serves landscape ones
+        qrBgId: '', qrBgName: '',           // optional own picture for the QR pop-up / Sharing Station screen (else it follows Result)
+        qrBgPortId: '', qrBgPortName: '',   // ...and its portrait version
         logoId: '', logoName: '', logoUseWelcome: false, logoW: 24, logoX: null, logoY: 3, logoAlign: 'center',
         footerId: '', footerName: '', footerH: 7, footerFit: 'tile', footerOn: 'result',
         madeFor: ''                         // 'portrait' | 'landscape': screen shape the Result photo area / buttons were placed for
@@ -72524,13 +72606,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function refreshAfterThemeUI() {
         if (afterThemeChips) {
-          var ownBg = typeof resBrand !== 'undefined' && resBrand && !!resBrand.bgId;
+          var ownBg = typeof resBrand !== 'undefined' && resBrand && !!(resBrand.bgId || resBrand.bgPortId);
           var want = ownBg ? 'own' : (qrMatchWelcome ? 'welcome' : 'dark');
           [].forEach.call(afterThemeChips.querySelectorAll('[data-after-theme]'), function (b) {
             b.classList.toggle('on', b.dataset.afterTheme === want);
           });
         }
-        if (afterGoWelcomeBtn) afterGoWelcomeBtn.style.display = (qrMatchWelcome && !(typeof resBrand !== 'undefined' && resBrand && resBrand.bgId)) ? '' : 'none';
+        if (afterGoWelcomeBtn) afterGoWelcomeBtn.style.display = (qrMatchWelcome && !(typeof resBrand !== 'undefined' && resBrand && (resBrand.bgId || resBrand.bgPortId))) ? '' : 'none';
         var cardNote = document.getElementById('resBgCardNote');
         if (cardNote) cardNote.hidden = !(typeof resBrandBgCss === 'function' && resBrandBgCss(0, 0).isWelcomeCard);
         try { refreshPrintBtnColorUI(); } catch (e) { }
@@ -72601,15 +72683,20 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var pick = b.dataset.afterTheme;
           if (pick === 'own') {
             // Own image: bring back the image set aside this session, else open the file picker.
-            if (!resBrand.bgId && window._resBgStash) { resBrand.bgId = window._resBgStash.id; resBrand.bgName = window._resBgStash.name; window._resBgStash = null; syncResBrandAll(true); }
-            else if (!resBrand.bgId) { var fi = document.getElementById('resBrandBgInput'); if (fi) fi.click(); }
+            if (!resBrand.bgId && !resBrand.bgPortId && window._resBgStash) {
+              var stR = window._resBgStash;
+              resBrand.bgId = stR.id || ''; resBrand.bgName = stR.name || ''; resBrand.bgPortId = stR.portId || ''; resBrand.bgPortName = stR.portName || '';
+              window._resBgStash = null; syncResBrandAll(true);
+            }
+            else if (!resBrand.bgId && !resBrand.bgPortId) { var fi = document.getElementById('resBrandBgInput'); if (fi) fi.click(); }
             refreshAfterThemeUI();
             return;
           }
-          if (resBrand.bgId) {
-            // Picking Match Welcome / Classic Dark sets the uploaded image aside (Own image brings it back).
-            window._resBgStash = { id: resBrand.bgId, name: resBrand.bgName };
-            resBrand.bgId = ''; resBrand.bgName = '';
+          if (resBrand.bgId || resBrand.bgPortId) {
+            // Picking Match Welcome / Classic Dark sets the uploaded Result images aside (Own image brings them back).
+            // The QR screen's own pictures are kept: they are a separate setting.
+            window._resBgStash = { id: resBrand.bgId, name: resBrand.bgName, portId: resBrand.bgPortId, portName: resBrand.bgPortName };
+            resBrand.bgId = ''; resBrand.bgName = ''; resBrand.bgPortId = ''; resBrand.bgPortName = '';
             try { syncResBrandAll(false); } catch (err) { }
           }
           qrMatchWelcome = pick !== 'dark';
@@ -92662,9 +92749,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return !!(d && s && d !== s);
       }
       // A "Fill screen" background would lose over 20% of the image on this screen.
-      function resBgAdapts(w, h) {
-        if (!resBrand.bgId || (resBrand.bgFit || 'cover') !== 'cover' || !(w > 0 && h > 0)) return false;
-        var im = resBrandAssetImg(resBrand.bgId);
+      // The uploaded picture a screen uses. which: 'res' (Result) or 'qr' (QR pop-up / Sharing Station hand-off).
+      // A portrait screen takes the portrait picture when there is one, any other screen the main one; with only one of the two,
+      // that one serves both shapes. The QR screen follows the Result pictures unless it has its own.
+      function resBgIdPick(mainId, portId, w, h) {
+        var m = mainId && resBrandAssetUrl(mainId) ? mainId : '', pt = portId && resBrandAssetUrl(portId) ? portId : '';
+        if (pt && (resShapeOf(w, h) === 'portrait' || !m)) return pt;
+        return m;
+      }
+      function resBgIdFor(w, h, which) {
+        if (which === 'qr') {
+          var q = resBgIdPick(resBrand.qrBgId, resBrand.qrBgPortId, w, h);
+          if (q) return q;
+        }
+        return resBgIdPick(resBrand.bgId, resBrand.bgPortId, w, h);
+      }
+      function resBgAdapts(w, h, id) {
+        if (id === undefined) id = resBgIdFor(w, h, 'res');
+        if (!id || (resBrand.bgFit || 'cover') !== 'cover' || !(w > 0 && h > 0)) return false;
+        var im = resBrandAssetImg(id);
         if (!im || !(im.naturalWidth > 0) || !(im.naturalHeight > 0)) return false;
         var ia = im.naturalWidth / im.naturalHeight, sa = w / h;
         return (ia < 1) !== (sa < 1) && Math.min(ia, sa) / Math.max(ia, sa) < 0.8;
@@ -92675,8 +92778,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       var _resBgSoftCache = { id: '', url: '' };
       // A tiny, dimmed copy of the background: stretched over the screen it reads as a soft blur (no CSS filter, cheap on tablets).
-      function resBgSoftUrl() {
-        var id = resBrand.bgId;
+      function resBgSoftUrl(id) {
+        if (id === undefined) id = resBrand.bgId;
         if (_resBgSoftCache.id === id && _resBgSoftCache.url) return _resBgSoftCache.url;
         var im = resBrandAssetImg(id);
         if (!im || !(im.naturalWidth > 0)) return '';
@@ -92696,13 +92799,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         } catch (e) { return ''; }
       }
       // w, h: the screen it is for (this window, the guest monitor or the Setup preview). Without them: no auto-adjust.
-      function resBrandBgCss(w, h) {
-        var bgUrl = resBrandAssetUrl(resBrand.bgId);
+      function resBrandBgCss(w, h, which) {
+        var bgIdNow = resBgIdFor(w, h, which);
+        var bgUrl = resBrandAssetUrl(bgIdNow);
+        var qrOwn = which === 'qr' && !!bgIdNow && (bgIdNow === resBrand.qrBgId || bgIdNow === resBrand.qrBgPortId);
         var col = /^#[0-9a-f]{6}$/i.test(resBrand.bgColor || '') ? String(resBrand.bgColor).toUpperCase() : '';
-        if (bgUrl && resBgAdapts(w, h)) {
-          var soft = resBgSoftUrl();
+        if (bgUrl && resBgAdapts(w, h, bgIdNow)) {
+          var soft = resBgSoftUrl(bgIdNow);
           return {
-            hasCustom: true, hasImg: true, url: bgUrl, adapted: true, color: col || '#1C1A1E',
+            hasCustom: true, hasImg: true, id: bgIdNow, qrOwn: qrOwn, url: bgUrl, adapted: true, color: col || '#1C1A1E',
             img: 'url("' + bgUrl + '")' + (soft ? ', url("' + soft + '")' : ''),
             size: soft ? 'contain, cover' : 'contain',
             repeat: soft ? 'no-repeat, no-repeat' : 'no-repeat',
@@ -92714,6 +92819,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return {
             hasCustom: true,
             hasImg: true,
+            id: bgIdNow,
+            qrOwn: qrOwn,
             url: bgUrl,
             color: col || '#1C1A1E',
             img: 'url("' + bgUrl + '")',
@@ -92725,7 +92832,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (col) {
           return { hasCustom: true, hasImg: false, url: '', color: col, img: 'none', size: 'cover', repeat: 'no-repeat', pos: 'center' };
         }
-        if (typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && typeof resWin !== 'undefined' && resWin && resWin.mode === 'match-welcome' && resWin.useWelcomeCard && typeof camOverlayUrl === 'string' && camOverlayUrl) {
+        // Match Welcome with a Live camera Welcome card: the Result and QR screens show that same uploaded card. (Before, the card was
+        // used only with the "match Welcome" photo window, so every other Result layout fell back to a plain drawn backdrop and the
+        // renter's artwork was gone after the photos.) Turning off "Use Welcome card" on the match-Welcome photo window still skips it.
+        var welCardOn = typeof resWin !== 'undefined' && resWin && resWin.mode === 'match-welcome'
+          ? !!resWin.useWelcomeCard
+          : (typeof attractMode !== 'undefined' && attractMode === 'camera');
+        if (typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && welCardOn && typeof camOverlayUrl === 'string' && camOverlayUrl) {
           var cf = (typeof camOverlayFit === 'string' && camOverlayFit) ? camOverlayFit : 'cover';
           return {
             hasCustom: true,
@@ -92893,7 +93006,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!bg.hasCustom) return false;
         ctx.fillStyle = bg.color || '#1C1A1E';
         ctx.fillRect(0, 0, W, H);
-        var im = bg.isWelcomeCard ? (typeof camOverlayImg !== 'undefined' ? camOverlayImg : null) : resBrandAssetImg(resBrand.bgId);
+        var im = bg.isWelcomeCard ? (typeof camOverlayImg !== 'undefined' ? camOverlayImg : null) : resBrandAssetImg(bg.id || resBrand.bgId);
         if (im && (im.naturalWidth || im.width)) {
           var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
           var fit = bg.isWelcomeCard ? ((typeof camOverlayFit === 'string' && camOverlayFit) ? camOverlayFit : 'cover') : (resBrand.bgFit || 'cover');
@@ -92960,7 +93073,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Setup notes on the shape the Result screen is made for and what the app does on the other shape of screen.
       // The screen checked is the one guests will see: the guest monitor when one is open, else this window.
       function syncResBgShapeHint(hasBg) {
-        var im = hasBg ? resBrandAssetImg(resBrand.bgId) : null;
+        var scr0 = typeof pvScreenWH === 'function' ? pvScreenWH() : { w: window.innerWidth, h: window.innerHeight };
+        var shapeId = hasBg ? resBgIdFor(scr0.w, scr0.h, 'res') : '';
+        var im = shapeId ? resBrandAssetImg(shapeId) : null;
         if (im && !(im.naturalWidth > 0) && !im._pbShapeWait) {
           im._pbShapeWait = true;
           // The image's shape decides older designs' layout too: re-apply everything once it is known.
@@ -92970,7 +93085,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var scrName = scr.guest ? 'guest screen' : 'booth screen';
         var box = document.getElementById('resBrandBgShapeHint');
         if (box) {
-          var showBg = resBgAdapts(scr.w, scr.h);
+          var showBg = !!im && resBgAdapts(scr.w, scr.h, shapeId);
           if (showBg) {
             var ia = im.naturalWidth / im.naturalHeight;
             var txt = document.getElementById('resBrandBgShapeTxt');
@@ -92995,7 +93110,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // Re-apply the Result screen everywhere after the design's shape or the screen's shape may have changed.
       function resShapeReapply() {
-        try { syncResBgShapeHint(!!resBrand.bgId); } catch (e) { }
+        try { syncResBgShapeHint(!!(resBrand.bgId || resBrand.bgPortId)); } catch (e) { }
         try { if (typeof syncResultTheme === 'function') syncResultTheme(); } catch (e) { }
         try { if (typeof applyResWin === 'function') applyResWin(); } catch (e) { }
         try { if (typeof applyResBtnMain === 'function') applyResBtnMain(); } catch (e) { }
@@ -93018,7 +93133,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (bgFitRow) bgFitRow.style.display = hasBg ? '' : 'none';
         var bgFitSel = document.getElementById('resBrandBgFit');
         if (bgFitSel && document.activeElement !== bgFitSel) bgFitSel.value = resBrand.bgFit || 'cover';
-        try { syncResBgShapeHint(hasBg); } catch (e) { }
+        try { syncResBgShapeHint(hasBg || !!resBrand.bgPortId); } catch (e) { }
+        [].forEach.call(document.querySelectorAll('[data-res-bg-slot]'), function (row) {
+          var k = row.getAttribute('data-res-bg-slot'), sid = resBrand[k + 'Id'], surl = resBrandAssetUrl(sid);
+          var th = row.querySelector('.cam-overlay-thumb'), rm = row.querySelector('[data-slot-rm]'), btn = row.querySelector('[data-slot-btn]');
+          var sub = row.querySelector('[data-slot-sub]');
+          if (sub && !sub.dataset.hint) sub.dataset.hint = sub.textContent;
+          if (th) { th.hidden = !surl; if (surl) th.src = (typeof assetThumbUrl === 'function' ? assetThumbUrl(sid) : '') || surl; }
+          if (rm) rm.hidden = !sid;
+          if (btn) btn.textContent = sid ? 'Replace' : 'Upload';
+          if (sub) sub.textContent = sid ? (resBrand[k + 'Name'] || 'Custom picture') : sub.dataset.hint;
+        });
         var colOk = /^#[0-9a-f]{6}$/i.test(resBrand.bgColor || '');
         var bgColVal = document.getElementById('resBrandBgColorVal');
         if (bgColVal) bgColVal.textContent = colOk ? resBrand.bgColor.toUpperCase() : 'Auto';
@@ -93119,6 +93244,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         var bgIn = document.getElementById('resBrandBgInput');
         if (bgIn) bgIn.addEventListener('change', function () { uploadResBrandAsset(bgIn, 'bgId', 'bgName', 1800); });
+        [].forEach.call(document.querySelectorAll('[data-res-bg-slot]'), function (row) {
+          var k = row.getAttribute('data-res-bg-slot');
+          var inp = row.querySelector('input[type=file]'), rm = row.querySelector('[data-slot-rm]');
+          if (inp) inp.addEventListener('change', function () { uploadResBrandAsset(inp, k + 'Id', k + 'Name', 1800); });
+          if (rm) rm.addEventListener('click', function () { resBrand[k + 'Id'] = ''; resBrand[k + 'Name'] = ''; syncResBrandAll(true); });
+        });
         var bgRm = document.getElementById('resBrandBgRemove');
         if (bgRm) bgRm.addEventListener('click', function () { resBrand.bgId = ''; resBrand.bgName = ''; syncResBrandAll(true); });
         var bgFit = document.getElementById('resBrandBgFit');
@@ -93718,6 +93849,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (ovData) images.camOverlay = ovData;
         var bgData = await pbUrlToDataUrl(typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(resBrand.bgId) : '');
         if (bgData) images.resBg = bgData;
+        for (var bk of [['bgPortId', 'resBgPort'], ['qrBgId', 'qrBg'], ['qrBgPortId', 'qrBgPort']]) {
+          var bkData = resBrand[bk[0]] ? await pbUrlToDataUrl(typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(resBrand[bk[0]]) : '') : '';
+          if (bkData) images[bk[1]] = bkData;
+        }
         var lgData = await pbUrlToDataUrl(typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(resBrand.logoId) : '');
         if (lgData) images.resLogo = lgData;
         var ftData = await pbUrlToDataUrl(typeof resBrandAssetUrl === 'function' ? resBrandAssetUrl(resBrand.footerId) : '');
@@ -93758,6 +93893,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             resWin: { mode: resWin.mode, useWelcomeCard: !!resWin.useWelcomeCard, x: resWin.x, y: resWin.y, w: resWin.w, h: resWin.h, r: resWin.r, fit: resWin.fit },
             resBrand: {
               bgName: resBrand.bgName || '', bgFit: resBrand.bgFit || 'cover', bgColor: resBrand.bgColor || '',
+              bgPortName: resBrand.bgPortName || '', qrBgName: resBrand.qrBgName || '', qrBgPortName: resBrand.qrBgPortName || '',
               logoName: resBrand.logoName || '', logoUseWelcome: !!resBrand.logoUseWelcome,
               logoW: resBrand.logoW, logoX: resBrand.logoX, logoY: resBrand.logoY, logoAlign: resBrand.logoAlign || 'center',
               footerName: resBrand.footerName || '', footerH: resBrand.footerH,
@@ -93867,6 +94003,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var rbr = (r.resBrand && typeof r.resBrand === 'object') ? r.resBrand : {};
         resBrand.bgId = imgs.resBg ? await storeImg(imgs.resBg) : '';
         resBrand.bgName = typeof rbr.bgName === 'string' ? rbr.bgName.slice(0, 80) : '';
+        for (var bk2 of [['bgPort', 'resBgPort'], ['qrBg', 'qrBg'], ['qrBgPort', 'qrBgPort']]) {
+          resBrand[bk2[0] + 'Id'] = imgs[bk2[1]] ? await storeImg(imgs[bk2[1]]) : '';
+          resBrand[bk2[0] + 'Name'] = typeof rbr[bk2[0] + 'Name'] === 'string' ? rbr[bk2[0] + 'Name'].slice(0, 80) : '';
+        }
         resBrand.bgFit = (rbr.bgFit === 'tile' || rbr.bgFit === 'contain' || rbr.bgFit === 'stretch') ? rbr.bgFit : 'cover';
         resBrand.bgColor = (typeof rbr.bgColor === 'string' && /^#[0-9a-f]{6}$/i.test(rbr.bgColor)) ? rbr.bgColor.toUpperCase() : '';
         resBrand.logoId = imgs.resLogo ? await storeImg(imgs.resLogo) : '';
@@ -94315,7 +94455,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function syncResLayerDots() {
         var bar = document.getElementById('resLayerBar');
         if (!bar) return;
-        var hasBg = !!(resBrand.bgId || /^#[0-9a-f]{6}$/i.test(resBrand.bgColor || ''));
+        var hasBg = !!(resBrand.bgId || resBrand.bgPortId || /^#[0-9a-f]{6}$/i.test(resBrand.bgColor || ''));
         var hasLogo = !!(resBrand.logoId || resBrand.logoUseWelcome);
         var hasPhoto = resWin.mode !== 'off';
         var hasBtn = resBtn.layout !== 'default' || !!(typeof printBtnColor === 'string' && printBtnColor) || !!resBtn.doneBg || !!resBtn.scanBg || !!resBtn.printIcon || !!resBtn.scanIcon || !!resBtn.doneIcon;
@@ -94689,7 +94829,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var rwUc = document.getElementById('resWinUseWelcomeCard');
         if (rwUc) rwUc.addEventListener('change', function () {
           resWin.useWelcomeCard = !!rwUc.checked;
-          if (resWin.useWelcomeCard && typeof qrMatchWelcome !== 'undefined' && !qrMatchWelcome && !resBrand.bgId) { qrMatchWelcome = true; }
+          if (resWin.useWelcomeCard && typeof qrMatchWelcome !== 'undefined' && !qrMatchWelcome && !resBrand.bgId && !resBrand.bgPortId) { qrMatchWelcome = true; }
           resWinChanged(true);
           try { if (typeof refreshAfterThemeUI === 'function') refreshAfterThemeUI(); } catch (e) { }
           try { if (typeof guestRender === 'function') guestRender(); } catch (e) { }
@@ -96360,16 +96500,20 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var on = !!qrMatchWelcome && inRes;
           document.body.classList.toggle('result-themed', on);
           document.body.classList.toggle('res-custom-bg', !!bg.hasCustom && inRes);
-          var popOv = document.getElementById('qrPopOv');
-          if (popOv) {
-            popOv.classList.toggle('res-themed', !!qrMatchWelcome);
-            popOv.classList.toggle('res-custom-bg', !!bg.hasCustom);
-          }
-          var ssOv = document.getElementById('shareStationHandoffOverlay');
-          if (ssOv) {
-            ssOv.classList.toggle('res-themed', !!qrMatchWelcome);
-            ssOv.classList.toggle('res-custom-bg', !!bg.hasCustom);
-          }
+          // The QR screen (pop-up / Sharing Station hand-off) can have its own pictures (--qr-bg-*, used by the "show" state only:
+          // in portrait the pop-up's "wait" state is still the Result screen). Without them the overlay follows the Result background.
+          var qbg = typeof resBrandBgCss === 'function' ? resBrandBgCss(window.innerWidth, window.innerHeight, 'qr') : bg;
+          var qOwn = !!(qbg && qbg.qrOwn);
+          [document.getElementById('qrPopOv'), document.getElementById('shareStationHandoffOverlay')].forEach(function (ov) {
+            if (!ov) return;
+            ov.classList.toggle('res-themed', !!qrMatchWelcome);
+            ov.classList.toggle('res-custom-bg', !!bg.hasCustom || qOwn);
+            ov.classList.toggle('qr-own-bg', qOwn);
+            ['color', 'img', 'size', 'repeat', 'pos'].forEach(function (k) {
+              if (qOwn) ov.style.setProperty('--qr-bg-' + k, qbg[k] || (k === 'img' ? 'none' : ''));
+              else ov.style.removeProperty('--qr-bg-' + k);
+            });
+          });
           if (typeof syncResBrandDOM === 'function') syncResBrandDOM();
           if (typeof applyResBtnMain === 'function') applyResBtnMain();
           if (typeof applyResWin === 'function') applyResWin();
@@ -96483,7 +96627,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             pvFrame.style.setProperty('--pv-ar', (W / H).toFixed(3));
             pvFrame.classList.toggle('is-port-pv', isPort);
             try { if (typeof syncPvOrientUI === 'function') syncPvOrientUI(); } catch (e) { }
-            try { if (typeof syncResBgShapeHint === 'function') syncResBgShapeHint(!!resBrand.bgId); } catch (e) { }
+            try { if (typeof syncResBgShapeHint === 'function') syncResBgShapeHint(!!(resBrand.bgId || resBrand.bgPortId)); } catch (e) { }
           }
           var mode = typeof afterModeNow === 'function' ? afterModeNow() : 'side-qr';
           var modeNames = {
@@ -106198,6 +106342,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           resWin: { mode: resWin.mode || 'off', useWelcomeCard: !!resWin.useWelcomeCard, x: resWin.x, y: resWin.y, w: resWin.w, h: resWin.h, r: resWin.r, fit: resWin.fit || 'contain' },
           resBrand: {
             bgId: resBrand.bgId || '', bgName: resBrand.bgName || '', bgFit: resBrand.bgFit || 'cover', bgColor: resBrand.bgColor || '',
+            bgPortId: resBrand.bgPortId || '', bgPortName: resBrand.bgPortName || '',
+            qrBgId: resBrand.qrBgId || '', qrBgName: resBrand.qrBgName || '', qrBgPortId: resBrand.qrBgPortId || '', qrBgPortName: resBrand.qrBgPortName || '',
             logoId: resBrand.logoId || '', logoName: resBrand.logoName || '', logoUseWelcome: !!resBrand.logoUseWelcome,
             logoW: resBrand.logoW, logoX: resBrand.logoX, logoY: resBrand.logoY, logoAlign: resBrand.logoAlign || 'center',
             footerId: resBrand.footerId || '', footerName: resBrand.footerName || '',
@@ -106693,6 +106839,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             resBrand.bgName = typeof rb.bgName === 'string' ? rb.bgName.slice(0, 80) : '';
             resBrand.bgFit = (rb.bgFit === 'tile' || rb.bgFit === 'contain' || rb.bgFit === 'stretch') ? rb.bgFit : 'cover';
             resBrand.bgColor = (typeof rb.bgColor === 'string' && /^#[0-9a-f]{6}$/i.test(rb.bgColor)) ? rb.bgColor.toUpperCase() : '';
+            ['bgPort', 'qrBg', 'qrBgPort'].forEach(function (k) {
+              resBrand[k + 'Id'] = okAid(rb[k + 'Id']);
+              resBrand[k + 'Name'] = typeof rb[k + 'Name'] === 'string' ? rb[k + 'Name'].slice(0, 80) : '';
+            });
             resBrand.logoId = okAid(rb.logoId);
             resBrand.logoName = typeof rb.logoName === 'string' ? rb.logoName.slice(0, 80) : '';
             resBrand.logoUseWelcome = !!rb.logoUseWelcome;
@@ -106708,6 +106858,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             resBrand.madeFor = (rb.madeFor === 'portrait' || rb.madeFor === 'landscape') ? rb.madeFor : '';
           } else {
             resBrand.bgId = ''; resBrand.bgName = ''; resBrand.bgFit = 'cover'; resBrand.bgColor = '';
+            resBrand.bgPortId = ''; resBrand.bgPortName = ''; resBrand.qrBgId = ''; resBrand.qrBgName = ''; resBrand.qrBgPortId = ''; resBrand.qrBgPortName = '';
             resBrand.logoId = ''; resBrand.logoName = ''; resBrand.logoUseWelcome = false;
             resBrand.logoW = 24; resBrand.logoX = null; resBrand.logoY = 3; resBrand.logoAlign = 'center';
             resBrand.footerId = ''; resBrand.footerName = ''; resBrand.footerH = 7;
@@ -108868,7 +109019,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof flipCoverAssetId !== 'undefined' && id === flipCoverAssetId && typeof refreshFlipCoverUI === 'function') {
             try { refreshFlipCoverUI(); } catch (e) { }
           }
-          if (typeof resBrand !== 'undefined' && resBrand && (id === resBrand.bgId || id === resBrand.logoId || id === resBrand.footerId) && typeof syncResBrandAll === 'function') {
+          if (typeof resBrand !== 'undefined' && resBrand && (id === resBrand.bgId || id === resBrand.bgPortId || id === resBrand.qrBgId || id === resBrand.qrBgPortId || id === resBrand.logoId || id === resBrand.footerId) && typeof syncResBrandAll === 'function') {
             try { syncResBrandAll(false); } catch (e) { }
           }
           if (typeof onLutAssetLoaded === 'function') {
@@ -109065,6 +109216,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof camOverlayId !== 'undefined' && camOverlayId) ids.push(camOverlayId);
         if (typeof resBrand !== 'undefined' && resBrand) {
           if (resBrand.bgId) ids.push(resBrand.bgId);
+          if (resBrand.bgPortId) ids.push(resBrand.bgPortId);
+          if (resBrand.qrBgId) ids.push(resBrand.qrBgId);
+          if (resBrand.qrBgPortId) ids.push(resBrand.qrBgPortId);
           if (resBrand.logoId) ids.push(resBrand.logoId);
           if (resBrand.footerId) ids.push(resBrand.footerId);
         }

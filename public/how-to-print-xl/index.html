@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>How to print XL photo strips (4×12, 8×24, 8×32 in) · photobooth4u</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500..700;1,500..700&family=Manrope:wght@400..800&display=swap">
+<style>
+  :root{ --bg:#f6f1ea; --card:#fffdf9; --ink:#1f1a1d; --dim:#5d555b; --line:#e4ddd3; --red:#c8402a; --red-soft:#fbeee9; --dark:#1f1a1d; }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;}
+  a{color:var(--red);}
+  .wrap{max-width:860px; margin:0 auto; padding:0 16px;}
+  header.hero{background:var(--dark); color:#f6f1ea; padding:44px 0 40px;}
+  .brand{display:flex; align-items:center; gap:10px; font:600 22px 'Fraunces',Georgia,serif; color:#f6f1ea; text-decoration:none;}
+  .brand .mark{display:grid; grid-template-columns:repeat(2,9px); gap:3px;}
+  .brand .mark i{width:9px; height:9px; border-radius:2px; background:#f6f1ea;} .brand .mark i:nth-child(2){background:var(--red);}
+  .brand .badge{background:var(--red); color:#fff; font:800 12px 'Manrope',sans-serif; padding:2px 6px; border-radius:6px; transform:translateY(-6px);}
+  .eyebrow{font-size:13px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#e8715a; margin:28px 0 8px;}
+  h1{font:600 clamp(36px,7vw,60px)/1.05 'Fraunces',Georgia,serif; margin:0 0 14px;}
+  h1 em{color:#e8715a;}
+  .lead{color:#d9cfc6; font-size:18px; max-width:620px; margin:0 0 22px;}
+  .hero-btns{display:flex; flex-wrap:wrap; gap:10px;}
+  .btn{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:10px 18px; border-radius:999px; font-weight:800; font-size:15px; text-decoration:none;}
+  .btn.primary{background:var(--red); color:#fff;} .btn.ghost{border:1.5px solid #5a5056; color:#f6f1ea;}
+  nav.toc{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:-22px 0 8px; position:relative;}
+  nav.toc a{display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; text-decoration:none; color:var(--ink); box-shadow:0 8px 20px rgba(70,45,25,.08);}
+  nav.toc b{display:block; color:var(--red); font-size:12px; letter-spacing:.14em; text-transform:uppercase;} nav.toc span{font-weight:700; font-size:15px;}
+  section.part{padding:34px 0 6px; scroll-margin-top:12px;}
+  section.part h2{font:600 clamp(26px,4.5vw,34px)/1.15 'Fraunces',Georgia,serif; margin:0 0 6px;}
+  .part .kicker{font-size:12px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--red); margin:0 0 4px;}
+  .part .why{color:var(--dim); margin:0 0 14px;}
+  ol.steps{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;}
+  ol.steps li{display:grid; grid-template-columns:40px 1fr; gap:14px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 18px;}
+  ol.steps .n{width:40px; height:40px; border-radius:50%; background:var(--red); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;}
+  ol.steps h3{margin:6px 0 2px; font-size:17px;}
+  ol.steps p{margin:0; color:var(--dim);}
+  code, .kbd{font:600 14px ui-monospace,'SF Mono',Menlo,Consolas,monospace; background:#efe7dd; border-radius:6px; padding:1px 6px; color:var(--ink); white-space:nowrap;}
+  .codeblock{display:flex; align-items:center; gap:10px; background:var(--dark); color:#f6f1ea; border-radius:12px; padding:12px 14px; margin:8px 0 0; font:600 14px ui-monospace,Menlo,Consolas,monospace; overflow-x:auto;}
+  .codeblock span{flex:1; white-space:nowrap;}
+  .copy{flex:none; border:1px solid #5a5056; background:transparent; color:#f6f1ea; border-radius:999px; padding:4px 12px; font:700 12px 'Manrope',sans-serif; cursor:pointer;}
+  .term{background:var(--dark); color:#d9cfc6; border-radius:14px; padding:16px 18px; font:14px/1.7 ui-monospace,Menlo,Consolas,monospace; margin-top:12px;}
+  .term .hl{color:#e8715a;} .term .w{color:#f6f1ea;}
+  .sheet{display:flex; align-items:center; gap:16px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-top:12px;}
+  .sheet .paper{display:flex; gap:6px; width:150px; height:100px; flex:none;}
+  .sheet .paper i{flex:1; background:#e9ded3; border-radius:6px;}
+  .sheet .paper b{width:3px; background:repeating-linear-gradient(180deg,var(--red) 0 7px,transparent 7px 12px);}
+  .sheet p{margin:0; color:var(--dim);}
+  table{width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size:15px;}
+  th, td{text-align:left; padding:11px 14px; border-bottom:1px solid var(--line); vertical-align:top;}
+  th{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); background:#f3ece3;}
+  tr:last-child td{border-bottom:0;}
+  td:first-child{font-weight:700; width:38%;}
+  .win{background:#eef3fb; border:1px solid #cfdcf2; border-radius:16px; padding:14px 18px; margin-top:12px;}
+  .win h3{margin:0 0 4px; font-size:16px;} .win ol{margin:4px 0 0; padding-left:20px; color:var(--dim);} .win li{margin:3px 0;}
+  .callout{background:var(--red-soft); border:1px solid #f1cfc5; border-radius:16px; padding:16px 18px; margin-top:14px;}
+  .callout h3{margin:0 0 4px; font-size:17px;} .callout p{margin:0; color:var(--dim);}
+  .check{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px;}
+  .check div{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 18px;}
+  .check b{display:block; font:600 30px 'Fraunces',Georgia,serif; color:var(--red); line-height:1;}
+  .check h3{margin:8px 0 2px; font-size:17px;} .check p{margin:0; color:var(--dim);}
+  footer{margin:40px 0 0; padding:26px 0 40px; border-top:1px solid var(--line); color:var(--dim); font-size:14px;}
+  footer .help{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; background:var(--dark); color:#f6f1ea; border-radius:16px; padding:18px 20px; margin-bottom:16px;}
+  footer .help h3{margin:0; font:600 20px 'Fraunces',Georgia,serif;} footer .help p{margin:2px 0 0; color:#d9cfc6;}
+  td code{white-space:normal; word-break:break-all;}
+  @media (max-width:760px){ nav.toc{grid-template-columns:1fr 1fr;} }
+  .sizes{display:flex; align-items:flex-end; justify-content:center; gap:40px; flex-wrap:wrap; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-top:12px;}
+  .sizes figure{margin:0; text-align:center; font-size:13px; color:var(--dim);}
+  .sizes .p{background:#e9ded3; border:2px solid var(--red); border-radius:4px; margin:0 auto 6px; display:flex; flex-direction:column; gap:3px; padding:4px;}
+  .sizes .p i{flex:1; background:#fff; border-radius:2px;}
+  .sizes b{display:block; color:var(--ink); font-size:15px;}
+  .num{font-variant-numeric:tabular-nums;}
+  @media (max-width:560px){ ol.steps li{grid-template-columns:32px 1fr; padding:14px;} ol.steps .n{width:32px; height:32px; font-size:14px;} td:first-child{width:auto;} }
+  @media print{ header.hero{background:none; color:var(--ink);} .lead{color:var(--dim);} .hero-btns, nav.toc, .copy{display:none;} section.part{break-inside:avoid;} }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <a class="brand" href="/"><span class="mark"><i></i><i></i><i></i><i></i></span>photobooth<span class="badge">4u</span></a>
+    <p class="eyebrow">Printing guide &middot; XL strips &middot; Epson L8050</p>
+    <h1>How to print<br><em>XL photo strips</em></h1>
+    <p class="lead">Giant <b>4&times;12</b>, <b>8&times;24</b> and <b>8&times;32 in</b> strips on an inkjet photo printer such as the <b>Epson L8050</b>. Set the paper size once, make a frame with the right shape, then print a test strip before the event.</p>
+    <div class="hero-btns">
+      <a class="btn primary" href="/downloads/">Get the laptop app</a>
+      <a class="btn ghost" href="#test">Problems &amp; fixes</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="toc" aria-label="Parts">
+    <a href="#works"><b>Part 1</b><span>What you need</span></a>
+    <a href="#printer"><b>Part 2</b><span>Set up the L8050</span></a>
+    <a href="#frame"><b>Part 3</b><span>Make the frame</span></a>
+    <a href="#booth"><b>Part 4</b><span>Booth settings</span></a>
+    <a href="#paper"><b>Part 5</b><span>Load the long paper</span></a>
+    <a href="#test"><b>Part 6</b><span>Test &amp; fixes</span></a>
+  </nav>
+
+  <section class="part" id="works">
+    <p class="kicker">Part 1 &middot; Check first</p>
+    <h2>What you need</h2>
+    <p class="why">The Epson L8050 takes paper up to <b>8.5 in wide and 47 in long</b> (215.9 &times; 1200 mm) through its rear feed, so all three XL sizes fit. Each XL strip is a shape: 4&times;12 and 8&times;24 are <b>1:3</b> (like a 2&times;6 strip), and 8&times;32 is <b>1:4</b>.</p>
+    <div class="sizes" aria-hidden="true">
+      <figure><div class="p" style="width:30px;height:90px"><i></i><i></i><i></i></div><b>4&times;12 in</b>1:3</figure>
+      <figure><div class="p" style="width:46px;height:138px"><i></i><i></i><i></i></div><b>8&times;24 in</b>1:3</figure>
+      <figure><div class="p" style="width:46px;height:184px"><i></i><i></i><i></i><i></i></div><b>8&times;32 in</b>1:4</figure>
+    </div>
+    <table style="margin-top:14px">
+      <tr><th>How you run the booth</th><th>XL prints?</th></tr>
+      <tr><td>Windows / Mac laptop app</td><td><b>Yes, recommended.</b> The app asks the Epson driver for the exact XL size and prints with no pop-up.</td></tr>
+      <tr><td>iPad or Android tablet booth</td><td><b>Through a laptop.</b> Plug the printer into a laptop (or put it on the same Wi-Fi) and open <b>photobooth4u.netlify.app/print-station/</b> there. On the tablet choose <b>Printer &rarr; More paper sizes &rarr; Send prints to &rarr; Laptop print station</b>.</td></tr>
+    </table>
+    <table style="margin-top:14px">
+      <tr><th>You also need</th><th></th></tr>
+      <tr><td>Paper</td><td>Glossy or luster photo paper <b>8 in (203 mm) wide</b> for 8&times;24 / 8&times;32, or 4 in (102 mm) wide for 4&times;12. Cut from a roll or buy pre-cut long sheets. Cut it straight and square, or it feeds crooked.</td></tr>
+      <tr><td>Space around the printer</td><td>A 32 in sheet is about 80 cm long. It needs that much clear space behind the printer as it goes in, and in front as it comes out. Clear the table and keep a clean surface for the print to land on.</td></tr>
+      <tr><td>Time</td><td>One 8&times;32 strip takes a few minutes on the L8050's best photo quality. Plan for fewer prints per hour than with 4R.</td></tr>
+    </table>
+  </section>
+
+  <section class="part" id="printer">
+    <p class="kicker">Part 2 &middot; Once</p>
+    <h2>Set up the Epson L8050 on the laptop</h2>
+    <ol class="steps">
+      <li><span class="n">1</span><div><h3>Install Epson's driver</h3><p>Install the L8050 driver from Epson's support site (not only the basic Windows driver), then connect the printer by USB or Wi-Fi. Print one normal 4R photo to check it works.</p></div></li>
+      <li><span class="n">2</span><div><h3>Choose photo paper and quality</h3><p><b>Windows:</b> Settings &rarr; Printers &amp; scanners &rarr; EPSON L8050 Series &rarr; <b>Printing preferences</b>. Set Paper Type to your paper (for example <b>Epson Premium Glossy</b> or <b>Photo Paper Glossy</b>) and Quality to <b>High</b>. Plain paper gives faded, banded prints.</p></div></li>
+      <li><span class="n">3</span><div><h3>Add the XL size in the driver (only if needed)</h3><p>The laptop app asks the Epson driver for the exact size by itself. If a test still comes out on A4 or 4R, add it by hand: in Printing preferences choose Paper Size &rarr; <b>User-Defined</b>, name it <code>8x32</code>, and enter <b>203.2 &times; 812.8 mm</b> (8 &times; 32 in). For 8&times;24 use 203.2 &times; 609.6 mm, for 4&times;12 use 101.6 &times; 304.8 mm. Save it.</p></div></li>
+      <li><span class="n">4</span><div><h3>Paper source: rear feed</h3><p>Long paper goes in the <b>rear paper feed</b> one sheet at a time, not the front cassette. If the driver has a Paper Source setting, choose the rear feed.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="part" id="frame">
+    <p class="kicker">Part 3 &middot; Design</p>
+    <h2>Make a frame with the right shape</h2>
+    <p class="why">Make the frame in the <b>same shape as the paper</b>. The booth fits the strip to the paper you pick, so a 1:3 frame on 8&times;32 paper gets stretched or leaves white space.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div><h3>Use the built-in XL layout, or your own frame</h3><p><b>Built-in:</b> Setup &rarr; Layout &rarr; <b>XL Strip 4</b> (4 big shots, 1:4 tall). <b>Your own (Canva):</b> make a custom design in inches at the paper size, for example <b>8 &times; 32 in</b>.</p></div></li>
+      <li><span class="n">2</span><div><h3>Export from Canva as PNG</h3><p>Download as <b>PNG</b> with a <b>transparent background</b> where the photos go. Pick the biggest size Canva offers. At least 1200 &times; 4800 px for 8&times;32 is best.</p></div></li>
+      <li><span class="n">3</span><div><h3>Upload it and check the shape label</h3><p>Setup &rarr; Layout &rarr; <b>Add frame</b>. Under the frame the app shows its shape: <b>1:3</b> suits 2&times;6, 4&times;12 and 8&times;24; <b>1:4</b> suits 8&times;32. A 1:4 frame shows &ldquo;not 1:3&rdquo; in older app versions. That only means it is not a 2&times;6 or keychain shape, and it prints fine on 8&times;32.</p></div></li>
+      <li><span class="n">4</span><div><h3>Keep important things off the edges</h3><p>Keep text and faces about <b>5 mm</b> away from every edge. Long sheets can shift slightly, and borderless printing trims a little.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="part" id="booth">
+    <p class="kicker">Part 4 &middot; In the booth</p>
+    <h2>Choose the XL paper size</h2>
+    <ol class="steps">
+      <li><span class="n">1</span><div><h3>Add the XL size</h3><p>Setup &rarr; <b>Printer</b> &rarr; <b>More paper sizes &amp; routing</b> &rarr; <b>XL strip presets</b>, then tap <b>+ 8&times;32 in</b> (or + 4&times;12 / + 8&times;24). It becomes the print size. For any other size, type it under <b>Own size</b> (up to 48 in).</p></div></li>
+      <li><span class="n">2</span><div><h3>Pick the Epson for that size</h3><p>Tap the new size and choose <b>EPSON L8050 Series</b> in the printer list. The booth remembers it.</p></div></li>
+      <li><span class="n">3</span><div><h3>Using XL only for one layout? (optional)</h3><p>In Layout, open the XL layout or frame and set <b>Paper size for this layout</b> to 8&times;32 in. Other layouts keep printing on 4R.</p></div></li>
+      <li><span class="n">4</span><div><h3>Speed or sharpness</h3><p>For big sheets the Printer step shows <b>Large / XL sheet resolution</b>. <b>300 DPI PNG</b> is the sharpest. <b>200 DPI JPEG (faster XL)</b> starts printing sooner and still looks good from a step away. Try 200 DPI if prints take long to start.</p></div></li>
+      <li><span class="n">5</span><div><h3>Auto-print (optional)</h3><p>After one good test strip, turn on <b>Send a print automatically after each session</b>. Someone should still stay near the printer to feed each long sheet.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="part" id="paper">
+    <p class="kicker">Part 5 &middot; Every print</p>
+    <h2>Load the long paper</h2>
+    <ol class="steps">
+      <li><span class="n">1</span><div><h3>One sheet, rear feed, shiny side facing you</h3><p>Open the rear feed, put <b>one</b> sheet in, printable side toward the front of the printer, and slide the edge guide against it. Never stack long sheets.</p></div></li>
+      <li><span class="n">2</span><div><h3>Hold up the tail</h3><p>Support the part of the sheet that sticks out behind the printer (a book stand or a clean board) so it hangs straight and doesn't pull the sheet crooked.</p></div></li>
+      <li><span class="n">3</span><div><h3>Catch the print in front</h3><p>Open the output tray. As the strip comes out, guide it gently onto a flat clean surface. Don't pull it out of the printer.</p></div></li>
+      <li><span class="n">4</span><div><h3>Let it dry</h3><p>Lay it flat for a few minutes before rolling it or putting it in a sleeve. Wet ink smudges.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="part" id="test">
+    <p class="kicker">Part 6 &middot; Before the event</p>
+    <h2>Test and fixes</h2>
+    <table>
+      <tr><th>Problem</th><th>Try this</th></tr>
+      <tr><td>Strip prints small on A4 or 4R</td><td>The driver didn't accept the size. Add the User-Defined size (Part 2, step 3), then pick it again in the booth.</td></tr>
+      <tr><td>Strip is stretched, or white space at the ends</td><td>The frame's shape doesn't match the paper. Use a 1:4 frame for 8&times;32 and a 1:3 frame for 4&times;12 / 8&times;24.</td></tr>
+      <tr><td>White border around the strip</td><td>Turn on Borderless in the Epson Printing preferences if it is offered for your size and paper type. If not, design the frame with a white border so the margin looks planned.</td></tr>
+      <tr><td>Paper jams or feeds crooked</td><td>Feed one sheet at a time from the rear, support the tail, and make sure the sheet is cut square. Curled paper: flatten it under a book first.</td></tr>
+      <tr><td>Faded colours or lines across the print</td><td>Set Paper Type to photo paper and Quality to High. Run a nozzle check and head cleaning from Epson's utility.</td></tr>
+      <tr><td>Takes long before printing starts</td><td>Choose <b>200 DPI JPEG (faster XL)</b> in the Printer step (Part 4, step 4).</td></tr>
+      <tr><td>Photoshop says the saved strip is 1.5 &times; 6 in</td><td>That is only a label in the file. The pixels are the same, and the booth fits the picture to the 8&times;32 paper when it prints. Printing from Photoshop? Use <b>Image Size</b>, untick <b>Resample</b> and set the width to 8 in.</td></tr>
+      <tr><td>Printer not in the booth's list</td><td>Check it shows in Windows Printers &amp; scanners and is on. Restart the laptop app.</td></tr>
+    </table>
+    <div class="callout"><h3>Always print one test strip</h3><p>Before guests arrive, print one full XL strip with the real paper. It checks the size, the frame shape, the colours and how the sheet feeds, all at once.</p></div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <div class="help"><div><h3>Need help?</h3><p>Message us your printer model, the XL size and a photo of the print.</p></div><a class="btn primary" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a></div>
+  photobooth4u &middot; <a href="/features/">Features</a> &middot; <a href="/how-to-print-station/">Print station guide</a> &middot; <a href="/keychain-guide/">Keychain guide</a> &middot; <a href="/printers/">All printers</a>
+</footer>
+</body>
+</html>

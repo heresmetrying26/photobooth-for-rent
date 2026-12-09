@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-09 - Booth page: Result / QR background keeps the uploaded art; separate pictures per screen and shape
+
+- **Field report:** renter's uploaded background did not stay on the Result and QR screens, landscape and portrait. Asked to set each screen separately.
+- **Cause:** with Result background = Match Welcome and the Welcome screen in Live camera mode, `resBrandBgCss` used the Welcome card (`camOverlayUrl`) only when the Result photo window was `resWin.mode === 'match-welcome'`. Every other Result layout fell back to `resultBgDataUrl` from `drawWelcomeBackdropLayer`, which ignores the camera card, so the uploaded art was replaced by a drawn backdrop.
+- **Fix:** the card is used whenever `attractMode === 'camera'` (the match-Welcome photo window's "Use Welcome card" off still skips it).
+- **New:** `resBrand.bgPortId` (Result, portrait screens), `resBrand.qrBgId` / `qrBgPortId` (QR pop-up `#qrPopOv` show state and `#shareStationHandoffOverlay`). Picked by `resBgIdFor(w, h, which)`; an empty slot falls back to the other shape, then to the Result picture. QR pictures go on the overlay as `--qr-bg-*` (the portrait `wait` state keeps `--res-bg-*`, it is still the Result screen). Saved in setup, asset id list and Saved screen designs. Match Welcome / Classic Dark stash both Result pictures; QR pictures are kept.
+- **Checked:** Playwright on the built page with fake camera, real sessions at 1280x800 and 720x1280, four pictures, after a reload. assemble-booth --check, test-booth-startup, test-camera-quality pass. Not run on a tablet or the laptop app; guest monitor uses the Result pictures only.
+
 ## 2026-12-09 - Android 1.2.83: Android 9 and lower: photos and videos in the Gallery / Files
 
 - **Field report:** Android tablet client: "saan po makikita ang saved photos and videos, wala sa gallery and files". Her Android version is not confirmed yet.

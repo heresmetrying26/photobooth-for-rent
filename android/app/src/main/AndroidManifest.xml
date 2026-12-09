@@ -42,6 +42,10 @@
         tools:targetApi="tiramisu" />
     <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
 
+    <!-- Android 9 and lower only: put a copy of every photo/video in the shared Pictures and Movies folders, so the
+         operator finds them in the Gallery and Files app (Android 10+ does this through MediaStore with no permission). -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
     <!-- Bluetooth Modern (Android 12+, API 31+) -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission

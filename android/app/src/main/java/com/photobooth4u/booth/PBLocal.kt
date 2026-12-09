@@ -1,9 +1,12 @@
 package com.photobooth4u.booth
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -14,6 +17,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.security.SecureRandom
@@ -21,6 +25,8 @@ import java.text.SimpleDateFormat
 import java.util.Collections
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import androidx.core.content.ContextCompat
 
 /**
  * Photos on this tablet, and the bridge the booth page uses to save them (window.__PBLocal).
@@ -31,8 +37,9 @@ import java.util.Locale
  *
  * Files live in the app's own storage (no permission needed):
  *   <app files>/Pictures/photobooth4u/<event folder>/<n>_<layout>.jpg
- * and, on Android 10+, a copy also goes to the shared Pictures/photobooth4u/<event folder> so the operator
- * can find every photo in the Gallery / Files app after the event.
+ * and a copy also goes to the shared Pictures/photobooth4u/<event folder> so the operator can find every photo in the
+ * Gallery / Files app after the event: through MediaStore on Android 10+, and on Android 9 and lower straight into the
+ * folder (needs the storage permission there) followed by a media scan (see legacyCopy).
  */
 class PBLocal(private val ctx: Context) {
 
@@ -719,12 +726,19 @@ class PBLocal(private val ctx: Context) {
     @JavascriptInterface
     fun saveImage(fileName: String?, base64: String?): String {
         val out = JSONObject()
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return out.put("ok", false).put("error", "old-android").toString()
         val name = (fileName ?: "").replace(Regex("[^A-Za-z0-9._ -]"), "_").take(80).ifEmpty { "photobooth4u.png" }
         val mime = when (name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
             "jpg", "jpeg" -> "image/jpeg"
             "png" -> "image/png"
             else -> return out.put("ok", false).put("error", "Only PNG or JPEG pictures can be saved.").toString()
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            // Android 9 and lower: straight into Pictures/photobooth4u when storage is allowed; otherwise the page says so.
+            val bytes = try { Base64.decode(base64 ?: "", Base64.DEFAULT) } catch (_: Exception) { ByteArray(0) }
+            if (bytes.isNotEmpty() && legacyCopy(name, "", false, null) { it.write(bytes) }) {
+                return out.put("ok", true).put("dir", "Pictures/photobooth4u").toString()
+            }
+            return out.put("ok", false).put("error", "old-android").toString()
         }
         return try {
             val bytes = Base64.decode(base64 ?: "", Base64.DEFAULT)
@@ -943,9 +957,12 @@ class PBLocal(private val ctx: Context) {
 
     // Android 10+: also put a copy in the shared Pictures (or Movies for MP4 GIFs/videos) folder, so the operator finds every file in the Gallery.
     private fun copyToGallery(fileName: String, eventDir: String, bytes: ByteArray, category: String = "Prints", appFile: File? = null) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
         val isVideo = ext == "mp4" || ext == "webm" || ext == "mov" || ext == "m4v"
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            if (IMG_RE.containsMatchIn(fileName)) legacyCopy(fileName, "$eventDir/$category", isVideo, appFile) { it.write(bytes) }
+            return
+        }
         val mime = when (ext) {
             "jpg", "jpeg" -> "image/jpeg"
             "png" -> "image/png"
@@ -1173,7 +1190,10 @@ class PBLocal(private val ctx: Context) {
     }
 
     private fun copyVideoToGallery(fileName: String, eventDir: String, src: File) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            legacyCopy(fileName, "$eventDir/360 Videos", true, src) { out -> src.inputStream().use { ins -> ins.copyTo(out, 65536) } }
+            return
+        }
         val mime = when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
             "mov" -> "video/quicktime"
             "webm" -> "video/webm"
@@ -1193,6 +1213,108 @@ class PBLocal(private val ctx: Context) {
         } catch (e: Exception) {
             Log.w(TAG, "Could not copy $fileName to Video Gallery", e)
         }
+    }
+
+    // ---------- Android 9 and lower: the Gallery copy goes straight into the shared folders ----------
+    // MediaStore's RELATIVE_PATH (used above) only exists on Android 10+. Older Android needs the storage permission
+    // (asked once in MainActivity.checkAndRequestPermissions), a plain file in Pictures/ or Movies/, and a media scan so the
+    // Gallery lists it. Which app files already have their copy is kept in legacy-gallery-done.txt (one path per line,
+    // relative to root), so the copy of earlier photos (copyOldPhotosToGallery) never makes a second one.
+
+    private val legacyDoneFile = File(ctx.noBackupFilesDir, "legacy-gallery-done.txt")
+    private val legacyDone: MutableSet<String> by lazy {
+        val set = HashSet<String>()
+        try { if (legacyDoneFile.exists()) legacyDoneFile.forEachLine { if (it.isNotBlank()) set.add(it) } } catch (_: Exception) { }
+        set
+    }
+    private val legacyBackfilling = AtomicBoolean(false)
+
+    private fun legacyGalleryAllowed(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+    private fun relOfRoot(f: File): String? {
+        val base = root.absolutePath.trimEnd(File.separatorChar) + File.separator
+        val p = f.absolutePath
+        return if (p.startsWith(base)) p.substring(base.length).replace(File.separatorChar, '/') else null
+    }
+
+    private fun markLegacyDone(appFile: File) {
+        val rel = relOfRoot(appFile) ?: return
+        synchronized(legacyDone) {
+            if (!legacyDone.add(rel)) return
+            try { legacyDoneFile.appendText(rel + "\n") } catch (e: Exception) { Log.w(TAG, "Could not note the Gallery copy", e) }
+        }
+    }
+
+    private fun isLegacyDone(appFile: File): Boolean {
+        val rel = relOfRoot(appFile) ?: return false
+        return synchronized(legacyDone) { legacyDone.contains(rel) }
+    }
+
+    /**
+     * Android 9 and lower: writes Pictures (or Movies) /photobooth4u/<relDir>/<fileName>, never over an earlier file, and asks
+     * the media scanner to list it. False when storage isn't allowed or the write failed (the app copy is safe either way).
+     */
+    private fun legacyCopy(fileName: String, relDir: String, isVideo: Boolean, appFile: File?, write: (OutputStream) -> Unit): Boolean {
+        if (!legacyGalleryAllowed()) return false
+        var part: File? = null
+        return try {
+            @Suppress("DEPRECATION")
+            val base = Environment.getExternalStoragePublicDirectory(if (isVideo) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES)
+            val clean = relDir.split('/').map { safeName(it) }.filter { it.isNotEmpty() }.joinToString("/")
+            val dir = if (clean.isEmpty()) File(base, "photobooth4u") else File(File(base, "photobooth4u"), clean)
+            dir.mkdirs()
+            var dest = File(dir, fileName)
+            var i = 2
+            while (dest.exists()) { dest = File(dir, fileName.replace(EXT_RE, " ($i)$1")); i++ }
+            val tmp = File(dir, ".${dest.name}.part")
+            part = tmp
+            tmp.outputStream().use(write)
+            if (!tmp.renameTo(dest)) throw IllegalStateException("Could not finish ${dest.name}")
+            part = null
+            if (appFile != null) markLegacyDone(appFile)
+            MediaScannerConnection.scanFile(ctx, arrayOf(dest.absolutePath), null, null)
+            true
+        } catch (e: Exception) {
+            part?.delete()
+            Log.w(TAG, "Could not copy $fileName to the Gallery (Android 9 or lower)", e)
+            false
+        }
+    }
+
+    /**
+     * Android 9 and lower with storage allowed: every photo, GIF and video in the event folders that has no Gallery copy yet
+     * (taken before this update, or while storage wasn't allowed) gets one now, in the same folder layout. Returns how many.
+     */
+    fun copyOldPhotosToGallery(): Int {
+        if (!legacyGalleryAllowed()) return 0
+        if (!legacyBackfilling.compareAndSet(false, true)) return 0
+        var n = 0
+        try {
+            val skipTop = setOf("Roving inbox", "360 inbox")
+            fun walk(d: File) {
+                val list = d.listFiles() ?: return
+                for (f in list.sortedBy { it.name }) {
+                    if (f.name.startsWith(".") || f.name == "done") continue
+                    if (f.isDirectory) {
+                        if (d == root && skipTop.contains(f.name)) continue
+                        walk(f)
+                    } else if (f.isFile && IMG_RE.containsMatchIn(f.name) && !isLegacyDone(f) &&
+                        System.currentTimeMillis() - f.lastModified() > 60_000L     // a photo saved just now gets its copy from copyToGallery
+                    ) {
+                        val rel = relOfRoot(f) ?: continue
+                        val relDir = rel.substringBeforeLast('/', "")
+                        if (legacyCopy(f.name, relDir, VIDEO_RE.containsMatchIn(f.name), f) { out -> f.inputStream().use { it.copyTo(out, 65536) } }) n++
+                    }
+                }
+            }
+            walk(root)
+            if (n > 0) Log.i(TAG, "Copied $n earlier photos/videos to the Gallery")
+        } finally {
+            legacyBackfilling.set(false)
+        }
+        return n
     }
 
     // ---------- the Gallery copy and the app copy go together (see GalleryLinks) ----------

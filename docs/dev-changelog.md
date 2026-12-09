@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-09 - Android 1.2.83: Android 9 and lower: photos and videos in the Gallery / Files
+
+- **Field report:** Android tablet client: "saan po makikita ang saved photos and videos, wala sa gallery and files". Her Android version is not confirmed yet.
+- **Cause:** every Gallery copy (`copyToGallery`, `copyVideoToGallery`, `saveImage`) used MediaStore `RELATIVE_PATH` and returned early below Android 10 (API 29). minSdk is 24, so Android 7-9 tablets kept photos only in the app folder (`Android/data/com.photobooth4u.booth/files/Pictures/photobooth4u`).
+- **Fix:** `WRITE_EXTERNAL_STORAGE` with `maxSdkVersion="28"`, asked in `MainActivity.checkAndRequestPermissions` only below API 29. `PBLocal.legacyCopy` writes `Pictures|Movies/photobooth4u/<event>/<category>/<file>` directly (`.part` then rename, never overwrites) and runs `MediaScannerConnection.scanFile`. Done app files are kept in `noBackupFilesDir/legacy-gallery-done.txt`. `copyOldPhotosToGallery()` runs at start and after the permission result, copying every earlier photo/GIF/video with no copy yet (skips `.thumbs`, `done`, `Roving inbox`, `360 inbox`, and files under 60 s old).
+- **Limits:** if storage is denied, it behaves as before. Gallery-delete sync (`GalleryLinks`) stays Android 10+ only. Earlier photos in a sub-folder event mirror the app's folder layout (event/sub/category), while new ones use event/category like Android 10+.
+- Kotlin not compiled on the laptop (no Android SDK): first compiled by the `android-v1.2.83` CI run. Not run on an Android 9 tablet.
+
 ## 2026-12-08 — Website (Admin): Group self-trial accounts by platform (Laptop, Android tablet, iPad)
 
 - **Backend (`netlify/lib/core.mjs`, `netlify/lib/license.mjs`, `netlify/functions/license.mjs`, `netlify/functions/admin.mjs`):** Added `trialOsOf(rec)` (reads `rec.trialOs`, then active app device `os`, then `trialMid` prefix `AND-`/`IOS-`/`MAC-`/`WIN-` so pre-existing self-trial rows work without index rebuild), persisted `trialOs` on new self-trial records and `summaryOf(rec)`, and added Admin `counts` + `filter` support for `selftrial`, `selftrial_laptop` (`win`/`mac`), `selftrial_android` (`android`), and `selftrial_ios` (`ios`).

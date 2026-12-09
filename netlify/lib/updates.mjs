@@ -460,6 +460,13 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-09', title: 'Android 1.2.83 & Website: photos and videos show in the Gallery on older Android tablets', for: ['website', 'android'], android: '1.2.83',
+    items: [
+      '🖼️ Older Android tablets (Android 9 or lower): booth photos, GIFs and videos now also appear in the Gallery and the Files app, like on newer tablets. Look for the photobooth4u album, or in Files open Pictures, then photobooth4u (videos are in Movies, then photobooth4u), with one folder per event.',
+      '🔓 After updating, the tablet asks once to allow access to photos and media. Tap Allow. Photos you already took on that tablet are copied to the Gallery too, so earlier events show up as well.'
+    ]
+  },
+  {
     date: '2026-12-08', title: 'Desktop 1.1.168, Android 1.2.82, iPad & iPhone 1.1.90 & Website: smoother on Surface and other thin laptops, lighter on low-memory tablets', for: ['website', 'app', 'android', 'ipad'], app: '1.1.168', android: '1.2.82', ipad: '1.1.90',
     items: [
       '💻 Laptop app on thin laptops (Microsoft Surface Pro, Surface Go and other laptops with a small processor): the booth now does one heavy job at a time, saving the photo first, then the print and the GIF, so the camera view and buttons stay smooth. Photos, prints and GIFs look exactly the same as before.',

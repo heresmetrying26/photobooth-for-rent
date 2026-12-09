@@ -362,6 +362,11 @@ class MainActivity : AppCompatActivity() {
             applyOrientation(mode, savePref = true)
         }
         webView.addJavascriptInterface(pbLocal, "__PBLocal")
+        // Android 9 and lower with storage allowed: any photo not yet in the Gallery (taken before this update) goes there now.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val local = pbLocal
+            Thread { try { local.copyOldPhotosToGallery() } catch (e: Throwable) { Log.w("MainActivity", "Gallery copy failed", e) } }.start()
+        }
         // The spoken countdown uses the tablet's own text-to-speech voices (window.__PBVoice).
         val voice = VoiceBridge(this)
         voiceBridge = voice
@@ -961,6 +966,10 @@ class MainActivity : AppCompatActivity() {
                 val newlyGranted = !hadCameraPermission || hadPending
                 hadCameraPermission = true
                 if (newlyGranted) notifyCameraPermissionReady()
+            }
+            // Android 9 and lower, storage just allowed: put the photos already on the tablet in the Gallery too.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && ::pbLocal.isInitialized) {
+                Thread { try { pbLocal.copyOldPhotosToGallery() } catch (e: Throwable) { Log.w("MainActivity", "Gallery copy failed", e) } }.start()
             }
         } else if (requestCode == BoothWifi.REQ_PERMISSION) {
             boothWifi?.onPermissionResult(grantResults.isNotEmpty() && grantResults.any { it == PackageManager.PERMISSION_GRANTED })
@@ -1642,6 +1651,10 @@ class MainActivity : AppCompatActivity() {
             permissions.add(Manifest.permission.BLUETOOTH)
             permissions.add(Manifest.permission.BLUETOOTH_ADMIN)
             permissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        // Android 9 and lower: the Gallery / Files copy of each photo needs this (PBLocal.legacyCopy). Newer Android never asks.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            permissions.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
 
         val needed = permissions.filter {

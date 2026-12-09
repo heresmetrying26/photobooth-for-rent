@@ -112314,13 +112314,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // a 2 x 6 strip first and also fits a keychain. It only describes the frame: nothing here changes how the frame prints.
       // (It used to say only "fits 2.5x7.5 cm keychain": a client with a 2 x 6 template read that as the app detecting a keychain
       // and stretching his template. The 2 x 6 comes first because the card line is cut short on narrow cards.)
+      // 4 x 12 and 8 x 24 XL strips are 1:3 too; 8 x 32 is 1:4.
       function frameShapeLabel(f) {
         var r = f.w / f.h;
         if (r >= 0.45) return f.w > f.h ? 'landscape' : 'portrait';
         var off = Math.abs(r - 1 / 3) / (1 / 3);
         if (off <= 0.02) return 'strip · <span style="color:#1e8449;font-weight:700;">2×6 ✓ · also fits 2.5×7.5 cm keychain</span>';
         if (off <= 0.08) return 'strip · <span style="color:#b9770e;font-weight:700;">near 1:3 · keychain trims edges a little</span>';
-        return 'strip · <span style="color:#c0392b;font-weight:700;">not 1:3 (2×6 and keychain need 1:3)</span>';
+        // 1:4 is the XL strip shape (8 x 32 in). Tall frames of other shapes still print, fitted to the paper, so they get a plain
+        // note, not a red warning (a client's 8 x 32 frame read "not 1:3" in red and looked broken, 2026-12-09).
+        if (Math.abs(r - 1 / 4) / (1 / 4) <= 0.02) return 'strip · <span style="color:#1e8449;font-weight:700;">XL 1:4 ✓ · fits 8×32 in strip</span>';
+        return 'strip · <span style="color:#6b666c;font-weight:600;">own shape · 2×6 and keychain need 1:3</span>';
       }
       function isStripFrame(f) { return f && f.w / f.h < 0.45; }
       // Ready design layouts that can be placed onto a Frame collage sheet alongside (or without) uploaded frames.

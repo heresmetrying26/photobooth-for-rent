@@ -33118,9 +33118,9 @@ If you want to offset all timestamps of a track such that the first one is zero,
               photo (events). Off: guests can only Cancel and start over (bazaars, pay per print).</p>
             <label class="toggle-row" id="guestRestartRow" style="margin-top:6px;"><input type="checkbox"
                 id="guestRestartToggle"> Guests can start over (back to Choose your layout)</label>
-            <p class="panel-hint" id="guestRestartHint" style="margin:2px 0 0;">Shows a <b>Start over</b> button on the guest
-              screen while the photos are taken and checked. It throws this guest&rsquo;s photos away and goes back to
-              Choose your layout. A guest who paid keeps the payment and still sees only the layouts they paid for.</p>
+            <p class="panel-hint" id="guestRestartHint" style="margin:2px 0 0;">Shows a <b>Cancel photos</b> button on the guest
+              screen while the photos are taken and checked. Guests confirm on a pop-up (Keep going / Cancel photos), then
+              this guest&rsquo;s photos are thrown away and the booth goes back to Choose your layout. A guest who paid keeps the payment and still sees only the layouts they paid for.</p>
             <label class="toggle-row" id="reviewFramingRow" style="margin-top:6px;"><input type="checkbox"
                 id="reviewFramingToggle"> Reposition &amp; resize shots before printing</label>
             <p class="panel-hint" id="reviewFramingHint" style="margin:2px 0 0;">On: on the preview screen before
@@ -35653,7 +35653,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           </div>
           <div class="sc-row">
             <button type="button" class="sc-btn sc-danger" id="cancelSessionBtn" hidden>&#10005; Cancel</button>
-            <button type="button" class="sc-btn" id="restartSessionBtn" hidden>&#8634; Start over</button>
+            <button type="button" class="sc-btn" id="restartSessionBtn" hidden>&#10005; Cancel photos</button>
             <button type="button" class="sc-btn sc-strong" id="retakeBtn" hidden>&#8634; Retake</button>
             <button type="button" class="sc-btn sc-done" id="doneBtn" hidden>Done</button>
             <button type="button" class="sc-btn" id="stageLookBtn">🎨 Filters &#9662;</button>
@@ -56917,23 +56917,57 @@ async function encodeMp4(framesObj, opts) {
         sess.restart = true;
         cancelSession();
       }
+      // On "Are you ready?" with "Change layout" showing, that one-tap button does the same job (no photos yet), so Cancel hides.
+      function readyBackShowing() {
+        const rb = document.getElementById('readyBackBtn');
+        return !!(rb && !rb.hidden && readyOverlay.classList.contains('ready-active'));
+      }
       function syncRestartBtns() {
-        const on = !!(guestRestartOn && sess && !sess.cancelled && !cancelSessionBtn.hidden && state === 'capturing');
+        const on = !!(guestRestartOn && sess && !sess.cancelled && !cancelSessionBtn.hidden && state === 'capturing') && !readyBackShowing();
         if (restartSessionBtn) restartSessionBtn.hidden = !on;
         try { if (localGuestOpen() && G.gRestart) G.gRestart.classList.toggle('hide', !on); } catch (e) { }
+        if (!on) restartAskHide();
       }
-      // Two taps (within 4 s) so a stray tap during a pose does not throw the photos away.
-      var _restartArmAt = 0, _restartArmTimer = null;
-      function restartLabels(armed) {
-        const txt = armed ? '↺ Tap again to start over' : '↺ Start over';
-        if (restartSessionBtn) restartSessionBtn.textContent = txt;
-        try { if (localGuestOpen() && G.gRestart) G.gRestart.textContent = txt; } catch (e) { }
+      // Cancel photos asks first ("Keep going" is the big button) so a stray tap during a pose does not throw the photos away.
+      // The card shows on the screen that was tapped: the guest window, or the main screen (tablets, single-screen booths).
+      var _restartAskTimer = null, _restartAskEl = null;
+      function restartAskMain() {
+        if (_restartAskEl) return _restartAskEl;
+        const el = document.createElement('div');
+        el.id = 'restartAsk'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Cancel these photos?');
+        el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);';
+        el.innerHTML = '<div style="background:#fff;color:#1C1A1E;border-radius:22px;padding:24px 28px;max-width:min(480px,90vw);text-align:center;font-family:Manrope,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,.4);">' +
+          '<p style="margin:0 0 6px;font-weight:800;font-size:24px;">Cancel these photos?</p>' +
+          '<p class="ra-sub" style="margin:0 0 18px;font-size:15px;opacity:.75;">You will go back to choose your layout.</p>' +
+          '<div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">' +
+          '<button type="button" class="ra-keep" style="min-height:52px;padding:0 28px;border:0;border-radius:999px;background:#C93D27;color:#fff;font:800 18px Manrope,sans-serif;cursor:pointer;">Keep going</button>' +
+          '<button type="button" class="ra-yes" style="min-height:52px;padding:0 22px;border:2px solid #1C1A1E;border-radius:999px;background:#fff;color:#1C1A1E;font:700 16px Manrope,sans-serif;cursor:pointer;">Cancel photos</button></div></div>';
+        el.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === el) restartAskHide(); });
+        el.querySelector('.ra-keep').addEventListener('click', (e) => { e.stopPropagation(); restartAskHide(); });
+        el.querySelector('.ra-yes').addEventListener('click', (e) => { e.stopPropagation(); restartAskConfirm(); });
+        document.body.appendChild(el);
+        _restartAskEl = el;
+        return el;
       }
-      function restartTap() {
-        clearTimeout(_restartArmTimer);
-        if (Date.now() - _restartArmAt < 4000) { _restartArmAt = 0; restartLabels(false); restartSession(); return; }
-        _restartArmAt = Date.now(); restartLabels(true);
-        _restartArmTimer = setTimeout(() => { _restartArmAt = 0; restartLabels(false); }, 4000);
+      function restartAskHide() {
+        clearTimeout(_restartAskTimer); _restartAskTimer = null;
+        if (_restartAskEl) _restartAskEl.hidden = true;
+        try { if (localGuestOpen() && G.gRestartAsk) G.gRestartAsk.classList.add('hide'); } catch (e) { }
+      }
+      function restartAskConfirm() { restartAskHide(); restartSession(); }
+      function restartTap(fromGuest) {
+        if (!guestRestartOn || !sess || sess.cancelled) return;
+        const sub = (sess.paidCredit ? 'Your payment is kept. ' : '') + 'You will go back to choose your layout.';
+        restartAskHide();
+        let shown = false;
+        try {
+          if (fromGuest && localGuestOpen() && G.gRestartAsk) {
+            if (G.gRestartAskSub) G.gRestartAskSub.textContent = sub;
+            G.gRestartAsk.classList.remove('hide'); shown = true;
+          }
+        } catch (e) { }
+        if (!shown) { const el = restartAskMain(); el.querySelector('.ra-sub').textContent = sub; el.hidden = false; }
+        _restartAskTimer = setTimeout(restartAskHide, 8000);   // closes by itself: the session carries on
       }
       if (restartSessionBtn) restartSessionBtn.addEventListener('click', (e) => { e.stopPropagation(); restartTap(); });
       try { new MutationObserver(syncRestartBtns).observe(cancelSessionBtn, { attributes: true, attributeFilter: ['hidden'] }); } catch (e) { }
@@ -58520,6 +58554,7 @@ async function encodeMp4(framesObj, opts) {
           var canBack = !!(opts && opts.canBack);
           if (backBtn) backBtn.hidden = !canBack;
           readyOverlay.classList.add('ready-active');
+          try { if (typeof syncRestartBtns === 'function') syncRestartBtns(); } catch (e) { }
           updateReadySub();
           setGettingReady(true);
           if (typeof updateGuestFlowSteps === 'function') updateGuestFlowSteps('ready');
@@ -58530,6 +58565,8 @@ async function encodeMp4(framesObj, opts) {
             if (!skipClear) { try { if (typeof pbClearReadySplash === 'function') pbClearReadySplash(); } catch (e) { } }
             if (backBtn) { backBtn.hidden = true; backBtn.removeEventListener('click', onBack); }
             setGettingReady(false);
+            try { if (typeof syncRestartBtns === 'function') syncRestartBtns(); } catch (e) { }
+            try { guestRender(); } catch (e) { }
             readyStartBtn.removeEventListener('click', onClick);
             if (sess) sess.readyEnd = null;
             resolve(res);
@@ -59478,9 +59515,10 @@ async function encodeMp4(framesObj, opts) {
             } else {
               frameGridFilter.q = ''; frameGridFilter.mode = 'all';
             }
+            if (hasFrames && myFrames.length >= 2 && typeof frameOrderBar === 'function') wrap.appendChild(frameOrderBar());
             if (hasFrames) {
               if (myFrames.length >= 6 && myFrames.length < MAX_FRAMES) grid.appendChild(addFrameCard());
-              myFrames.forEach(f => grid.appendChild(layoutCard('frame:' + f.id)));
+              orderedMyFrames().forEach(f => grid.appendChild(layoutCard('frame:' + f.id)));
               if (typeof sheetPresets !== 'undefined' && sheetPresets.length > 1) {
                 sheetPresets.forEach(function (p) { grid.appendChild(layoutCard('sheet:' + p.id)); });
               } else {
@@ -74417,7 +74455,9 @@ async function encodeMp4(framesObj, opts) {
         '<div class="lk hide" id="lk"><button class="lkpill" id="lkPill" type="button"></button><div class="lkrow hide" id="lkRow"></div></div></div>' +
         '<div class="side side-r">' +
         '<span class="chip" id="chip">Ready</span>' +
-        '<button class="gbtn grestart hide" id="gRestart" type="button" style="position:fixed;top:max(14px,2vh);left:max(14px,2vw);z-index:60;min-height:44px;padding:8px 18px;font-size:clamp(13px,1.1vw,20px);width:auto;">&#8634; Start over</button>' +
+        '<button class="gbtn grestart hide" id="gRestart" type="button" style="position:fixed;top:max(14px,2vh);left:max(14px,2vw);z-index:60;min-height:44px;padding:8px 18px;font-size:clamp(13px,1.1vw,20px);width:auto;">&#10005; Cancel photos</button>' +
+        '<button class="gbtn greadyback hide" id="gReadyBack" type="button" style="position:fixed;top:max(14px,2vh);left:max(14px,2vw);z-index:61;min-height:48px;padding:8px 20px;font-size:clamp(14px,1.2vw,22px);width:auto;">&larr; Change layout</button>' +
+        '<div class="gconfirm hide" id="gRestartAsk" role="dialog" aria-label="Cancel these photos?" style="position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);"><div style="background:#fff;color:#1C1A1E;border-radius:22px;padding:clamp(18px,3vh,34px) clamp(20px,3vw,44px);max-width:min(520px,90vw);text-align:center;font-family:Manrope,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,.4);"><p style="margin:0 0 6px;font-weight:800;font-size:clamp(20px,2vw,34px);">Cancel these photos?</p><p id="gRestartAskSub" style="margin:0 0 18px;font-size:clamp(14px,1.2vw,20px);opacity:.75;">You will go back to choose your layout.</p><div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;"><button type="button" id="gRestartKeep" style="min-height:56px;padding:0 30px;border:0;border-radius:999px;background:#C93D27;color:#fff;font:800 clamp(16px,1.5vw,24px) Manrope,sans-serif;cursor:pointer;">Keep going</button><button type="button" id="gRestartYes" style="min-height:56px;padding:0 24px;border:2px solid #1C1A1E;border-radius:999px;background:#fff;color:#1C1A1E;font:700 clamp(15px,1.3vw,22px) Manrope,sans-serif;cursor:pointer;">Cancel photos</button></div></div></div>' +
         '<div class="film" id="film"></div>' +
         '<div class="gb hide" id="gb"><button class="gbtn strong hide" id="gRetake" type="button"></button><button class="gbtn hide" id="gDone" type="button"></button></div>' +
         '<div class="side-r-res"><div class="gqr-wrap" id="gQrWrap"><div class="qrs hide" id="qrw"></div><button type="button" class="gqr-close" id="gQrClose">Close</button></div><div class="res-acts hide" id="gResActs"><button class="gbtn hide" id="gScan" type="button"></button><button class="gbtn strong hide" id="gPrint" type="button"></button><span class="g-tile-brk" aria-hidden="true"></span><button class="gbtn hide" id="gNext" type="button">Done</button></div></div>' +
@@ -74432,7 +74472,7 @@ async function encodeMp4(framesObj, opts) {
         G = {
           d, v: $g('v'), gv: $g('gv'), gCta: $g('gCta'), gCtaBtn: $g('gCtaBtn'), res: $g('res'), gCard: $g('gCard'), cd: $g('cd'), bar: $g('bar'), num: $g('num'), flash: $g('flash'), film: $g('film'),
           msg: $g('msg'), sub: $g('sub'), ev: $g('ev'), dt: $g('dt'), chip: $g('chip'), qrw: $g('qrw'), qrSig: '', fs: $g('fs'),
-          pk: $g('pk'), pkg: $g('pkg'), pkBack: $g('pkBack'), pkSig: '', gb: $g('gb'), gRetake: $g('gRetake'), gDone: $g('gDone'), gRestart: $g('gRestart'), wasRev: false,
+          pk: $g('pk'), pkg: $g('pkg'), pkBack: $g('pkBack'), pkSig: '', gb: $g('gb'), gRetake: $g('gRetake'), gDone: $g('gDone'), gRestart: $g('gRestart'), gReadyBack: $g('gReadyBack'), gRestartAsk: $g('gRestartAsk'), gRestartAskSub: $g('gRestartAskSub'), wasRev: false,
           gResActs: $g('gResActs'), gScan: $g('gScan'), gQrWrap: $g('gQrWrap'), gQrClose: $g('gQrClose'), gPrint: $g('gPrint'), gNext: $g('gNext'),
           gCopiesModal: $g('gCopiesModal'), gCopiesTitle: $g('gCopiesTitle'), gCopiesMinus: $g('gCopiesMinus'), gCopiesVal: $g('gCopiesVal'), gCopiesPlus: $g('gCopiesPlus'), gCopiesLeft: $g('gCopiesLeft'), gCopiesCancel: $g('gCopiesCancel'), gCopiesGo: $g('gCopiesGo'), gCopyN: 1, gCopyMax: 1,
           gReady: $g('gReady'), gReadyKicker: $g('gReadyKicker'), gReadyTitle: $g('gReadyTitle'), gReadySub: $g('gReadySub'), gReadyBtn: $g('gReadyBtn'),
@@ -74491,7 +74531,14 @@ async function encodeMp4(framesObj, opts) {
         // so they follow the same rules (Allow retakes, tap mode, …).
         G.gRetake.addEventListener('click', (e) => { e.stopPropagation(); retakeBtn.click(); });
         G.gDone.addEventListener('click', (e) => { e.stopPropagation(); doneBtn.click(); });
-        G.gRestart.addEventListener('click', (e) => { e.stopPropagation(); restartTap(); });
+        G.gRestart.addEventListener('click', (e) => { e.stopPropagation(); restartTap(true); });
+        // "Change layout" on the guest window's Are you ready? screen presses the main screen's own button (same rules).
+        if (G.gReadyBack) G.gReadyBack.addEventListener('click', (e) => { e.stopPropagation(); const rb = document.getElementById('readyBackBtn'); if (rb && !rb.hidden) rb.click(); });
+        if (G.gRestartAsk) {
+          G.gRestartAsk.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === G.gRestartAsk) restartAskHide(); });
+          G.d.getElementById('gRestartKeep').addEventListener('click', (e) => { e.stopPropagation(); restartAskHide(); });
+          G.d.getElementById('gRestartYes').addEventListener('click', (e) => { e.stopPropagation(); restartAskConfirm(); });
+        }
         G.film.addEventListener('click', (e) => {
           const el = e.target.closest('[data-i]');
           if (!el || !el.classList.contains('pick')) return;
@@ -75131,6 +75178,13 @@ async function encodeMp4(framesObj, opts) {
               if (G.gReadySub) G.gReadySub.textContent = readySub ? readySub.textContent : '';
               if (G.gReadyBtn) G.gReadyBtn.textContent = readyOverlay.classList.contains('hands') ? (fx.hands === 'smile' ? 'Smile to start' : 'Wave to start') : 'Tap to start';
             }
+          }
+          if (G.gReadyBack) {
+            // Mirrors the main screen's "Change layout" (shown only when the guest had a layout or design to choose from).
+            const rbMain = document.getElementById('readyBackBtn');
+            const showGBack = !!(ready && !pickOpen && rbMain && !rbMain.hidden);
+            G.gReadyBack.classList.toggle('hide', !showGBack);
+            if (showGBack && G.gRestart) G.gRestart.classList.add('hide');
           }
           if (welcome && welcomeGeo && !psMode) {
             const wa = (welcomeGeo.W / welcomeGeo.H).toFixed(4);
@@ -106192,11 +106246,11 @@ function renderTabletBridgeSetup(info) {
         if (!guestPickOn) {
           addKey(main);
           if (includeAllFrames) {
-            (myFrames || []).forEach(function (f) { addKey('frame:' + f.id); });
+            orderedMyFrames().forEach(function (f) { addKey('frame:' + f.id); });
           }
         } else {
           if (!standAlone) {
-            (myFrames || []).forEach(function (f) {
+            orderedMyFrames().forEach(function (f) {
               var k = 'frame:' + f.id;
               if (includeAllFrames || k === main || chooseIds.indexOf(f.id) >= 0) addKey(k);
             });
@@ -106248,7 +106302,7 @@ function renderTabletBridgeSetup(info) {
         var gl = Array.isArray(slot.guestLayouts) ? slot.guestLayouts : [];
         if (!standAlone) {
           var cids = Array.isArray(slot.chooseIds) ? slot.chooseIds : [];
-          (myFrames || []).forEach(function (f) {
+          orderedMyFrames().forEach(function (f) {
             var k = 'frame:' + f.id;
             if (k === main || cids.indexOf(f.id) >= 0) addKey(k);
           });
@@ -130214,6 +130268,158 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           }
         }
       }
+      // ---- Custom frame order (Setup > Layout > Customised frames): one order per licence code ----
+      // Off: frames show in upload order (as before). On: Setup's grid and the guest choice screen follow the arranged order;
+      // frames not in the list (new uploads) come after it. Saved on this device and synced with frameorder-get / -save.
+      var frameOrder = { on: false, ids: [], savedAt: 0 };
+      function frameOrderClean(o) {
+        if (!o || typeof o !== 'object') return null;
+        var seen = {}, ids = (Array.isArray(o.ids) ? o.ids : []).filter(function (id) {
+          if (typeof id !== 'string' || !/^a[A-Za-z0-9]{8,32}$/.test(id) || seen[id]) return false;
+          seen[id] = 1; return true;
+        }).slice(0, 300);
+        return { on: !!o.on, ids: ids, savedAt: Math.max(0, Math.round(Number(o.savedAt) || 0)) };
+      }
+      function frameOrderKey() { return (typeof framesAccountKey === 'function' ? framesAccountKey() : 'pb_frames:') + ':order'; }
+      function frameOrderCacheLocal() { try { localStorage.setItem(frameOrderKey(), JSON.stringify(frameOrder)); } catch (e) { } }
+      function frameOrderTake(o) {
+        var c = frameOrderClean(o);
+        if (!c || c.savedAt <= (frameOrder.savedAt || 0)) return false;
+        frameOrder = c; frameOrderCacheLocal(); return true;
+      }
+      // myFrames in the order guests and Setup should see (a copy: myFrames itself keeps upload order for syncing).
+      function orderedMyFrames() {
+        var list = (typeof myFrames !== 'undefined' && Array.isArray(myFrames)) ? myFrames : [];
+        if (typeof frameOrder === 'undefined' || !frameOrder || !frameOrder.on || !frameOrder.ids.length) return list.slice();
+        var pos = {};
+        frameOrder.ids.forEach(function (id, i) { pos[id] = i; });
+        return list.map(function (f, i) { return { f: f, p: (f.id in pos) ? pos[f.id] : 100000 + i }; })
+          .sort(function (a, b) { return a.p - b.p; }).map(function (x) { return x.f; });
+      }
+      function frameOrderChanged() {
+        if (typeof buildLayoutPicker === 'function') buildLayoutPicker();
+        if (typeof refreshGuestLayoutChoices === 'function') { try { refreshGuestLayoutChoices(); } catch (e) { } }
+        try { guestRender(); } catch (e) { }
+      }
+      async function loadFrameOrder() {
+        try { var loc = JSON.parse(localStorage.getItem(frameOrderKey()) || 'null'); if (loc) { var c = frameOrderClean(loc); if (c) frameOrder = c; } } catch (e) { }
+        if (frameOrder.on) frameOrderChanged();
+        if (!canSyncServer()) return;
+        try {
+          var r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody({ action: 'frameorder-get' }) });
+          var j = await r.json().catch(function () { return {}; });
+          if (!r.ok) return;
+          var srv = frameOrderClean(j.order);
+          if (frameOrderTake(srv)) frameOrderChanged();
+          else if (frameOrder.savedAt && (!srv || frameOrder.savedAt > srv.savedAt)) saveFrameOrder(true);   // this device has a newer order
+        } catch (e) { }
+      }
+      async function saveFrameOrder(keepTime) {
+        if (!keepTime) frameOrder.savedAt = Date.now();
+        frameOrderCacheLocal();
+        if (!canSyncServer()) return;
+        try {
+          var r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody({ action: 'frameorder-save', order: frameOrder }) });
+          var j = await r.json().catch(function () { return {}; });
+          if (r.ok && frameOrderTake(j.order)) frameOrderChanged();
+        } catch (e) { }
+      }
+      function frameOrderBar() {
+        var bar = document.createElement('div'); bar.className = 'lay-frame-orderbar';
+        bar.style.cssText = 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 8px;font-size:12.5px;';
+        var lab = document.createElement('label'); lab.className = 'toggle-row'; lab.style.cssText = 'margin:0;display:inline-flex;align-items:center;gap:6px;cursor:pointer;';
+        var cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'frameOrderToggle'; cb.checked = !!frameOrder.on;
+        lab.append(cb, document.createTextNode('Custom frame order'));
+        var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'action-btn mini'; btn.style.cssText = 'width:auto;margin:0;';
+        btn.textContent = '↕ Arrange frames'; btn.hidden = !frameOrder.on;
+        var hint = document.createElement('span'); hint.className = 'panel-hint'; hint.style.margin = '0';
+        hint.textContent = frameOrder.on ? 'Guests see your frames in this order.' : 'Off: frames show in the order they were added.';
+        cb.addEventListener('change', function () {
+          frameOrder.on = cb.checked;
+          if (cb.checked && !frameOrder.ids.length) frameOrder.ids = (myFrames || []).map(function (f) { return f.id; });
+          saveFrameOrder();
+          frameOrderChanged();
+          if (cb.checked) openFrameArrange();
+        });
+        btn.addEventListener('click', openFrameArrange);
+        bar.append(lab, btn, hint);
+        return bar;
+      }
+      // Arrange frames: a list with Up / Down / Top buttons (work on touch screens), drag and drop on a mouse, and quick sorts.
+      function openFrameArrange() {
+        var list = orderedMyFrames();
+        if (list.length < 2) return;
+        var ov = document.createElement('div');
+        ov.className = 'frame-arrange-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Arrange frames');
+        ov.style.cssText = 'position:fixed;inset:0;z-index:99000;background:rgba(20,16,24,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+        var card = document.createElement('div');
+        card.style.cssText = 'background:#fff;color:#1C1A1E;border-radius:18px;width:min(560px,100%);max-height:min(86vh,900px);display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.35);font-family:Manrope,sans-serif;';
+        card.innerHTML = '<div style="padding:16px 18px 8px;"><b style="font-size:18px;">Arrange frames</b>' +
+          '<p style="margin:4px 0 10px;font-size:13px;opacity:.75;">Guests see your frames in this order on Choose your design. Use the arrows, or drag a row.</p>' +
+          '<label style="font-size:13px;font-weight:700;">Quick sort <select class="fa-sort" style="margin-left:6px;padding:4px 6px;border-radius:8px;">' +
+          '<option value="">Choose…</option><option value="az">Name A to Z</option><option value="za">Name Z to A</option>' +
+          '<option value="new">Newest added first</option><option value="old">Oldest added first</option>' +
+          '<option value="strip">Strips first</option><option value="r4">4R / full first</option></select></label></div>' +
+          '<ol class="fa-list" style="list-style:none;margin:0;padding:4px 12px;overflow:auto;flex:1;"></ol>' +
+          '<div style="display:flex;gap:10px;justify-content:flex-end;padding:12px 18px;border-top:1px solid rgba(0,0,0,.08);">' +
+          '<button type="button" class="fa-cancel action-btn mini" style="width:auto;margin:0;">Cancel</button>' +
+          '<button type="button" class="fa-done action-btn mini" style="width:auto;margin:0;background:#C93D27;color:#fff;border-color:#C93D27;">Save order</button></div>';
+        ov.appendChild(card);
+        var ol = card.querySelector('.fa-list');
+        var nameOf = function (f) { return f.name || ('Frame ' + ((myFrames || []).indexOf(f) + 1)); };
+        var dragIdx = -1;
+        function draw() {
+          ol.innerHTML = '';
+          list.forEach(function (f, i) {
+            var li = document.createElement('li'); li.draggable = true; li.dataset.i = String(i);
+            li.style.cssText = 'display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid rgba(0,0,0,.06);';
+            var num = document.createElement('b'); num.textContent = String(i + 1); num.style.cssText = 'width:24px;text-align:right;font-size:13px;opacity:.6;';
+            var img = document.createElement('img'); img.alt = ''; img.src = (typeof ASSETS !== 'undefined' && ASSETS[f.id] && ASSETS[f.id].url) || '';
+            img.style.cssText = 'width:40px;height:52px;object-fit:contain;background:#f3f1ee;border-radius:6px;flex:none;';
+            var nm = document.createElement('span'); nm.textContent = nameOf(f); nm.style.cssText = 'flex:1;min-width:0;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+            li.append(num, img, nm);
+            [['⤒', 'Move to top', -i], ['▲', 'Move up', -1], ['▼', 'Move down', 1]].forEach(function (a) {
+              var b = document.createElement('button'); b.type = 'button'; b.textContent = a[0]; b.title = a[1]; b.setAttribute('aria-label', a[1] + ': ' + nameOf(f));
+              b.style.cssText = 'min-width:40px;min-height:40px;border-radius:10px;border:1px solid rgba(0,0,0,.15);background:#fff;cursor:pointer;font-size:15px;';
+              var to = i + a[2];
+              b.disabled = a[2] === 0 || to < 0 || to >= list.length;
+              b.addEventListener('click', function () { move(i, to); });
+              li.appendChild(b);
+            });
+            li.addEventListener('dragstart', function () { dragIdx = i; li.style.opacity = '.4'; });
+            li.addEventListener('dragend', function () { li.style.opacity = ''; });
+            li.addEventListener('dragover', function (e) { e.preventDefault(); });
+            li.addEventListener('drop', function (e) { e.preventDefault(); if (dragIdx >= 0 && dragIdx !== i) move(dragIdx, i); dragIdx = -1; });
+            ol.appendChild(li);
+          });
+        }
+        function move(from, to) {
+          if (to < 0 || to >= list.length || from === to) return;
+          var f = list.splice(from, 1)[0]; list.splice(to, 0, f); draw();
+        }
+        card.querySelector('.fa-sort').addEventListener('change', function (e) {
+          var v = e.target.value, up = (myFrames || []).slice();
+          var isStrip = function (f) { return (f.h || 0) / Math.max(1, f.w || 0) >= 1.8; };
+          if (v === 'az' || v === 'za') list.sort(function (a, b) { var r = nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: 'base' }); return v === 'az' ? r : -r; });
+          else if (v === 'old') list = up;
+          else if (v === 'new') list = up.reverse();
+          else if (v === 'strip' || v === 'r4') list.sort(function (a, b) { var x = isStrip(a) ? 0 : 1, y = isStrip(b) ? 0 : 1; return v === 'strip' ? x - y : y - x; });
+          e.target.value = ''; draw();
+        });
+        function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+        card.querySelector('.fa-cancel').addEventListener('click', close);
+        ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+        card.querySelector('.fa-done').addEventListener('click', function () {
+          frameOrder.on = true;
+          frameOrder.ids = list.map(function (f) { return f.id; });
+          saveFrameOrder();
+          frameOrderChanged();
+          close();
+          showToast('Frame order saved. Guests see this order.', 2600);
+        });
+        draw();
+        document.body.appendChild(ov);
+      }
       async function loadAccountFrames() {
         var beforeLocalSig = framesSig(myFrames);
         var loc = framesReadLocal();
@@ -130576,6 +130782,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
       markFilterChips();
       scheduleWelcomeRender();
       var framesLoadPromise = loadAccountFrames();
+      try { framesLoadPromise.then(function () { loadFrameOrder(); }, function () { loadFrameOrder(); }); } catch (e) { }
       var setupLoadPromise = loadSetup(false);
 
       // =====================================================================

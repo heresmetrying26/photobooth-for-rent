@@ -1,5 +1,5 @@
 import { safe, json, checkLicense, verifyToken, licenses, setupsStore, cleanEventName, setupKeyFor as keyFor, extrasOf } from '../lib/core.mjs';
-import { mergeProfiles, mergeThemes, mergeFrames, cleanSpinLook, mergeSpinPresets, mergeSpinActiveLook, mergeEventIndex, cleanEventIndex } from '../lib/profiles-merge.mjs';
+import { mergeProfiles, mergeThemes, mergeFrames, mergeFrameOrder, cleanSpinLook, mergeSpinPresets, mergeSpinActiveLook, mergeEventIndex, cleanEventIndex } from '../lib/profiles-merge.mjs';
 import { readLicence, readMap, appDevice } from '../lib/license.mjs';
 
 // Saves and loads the booth's Setup (layout, theme, backdrop, event name,
@@ -12,6 +12,7 @@ import { readLicence, readMap, appDevice } from '../lib/license.mjs';
 //   assets  -> uploaded frame overlays, logos and props (images), own shutter sounds (WAV), and trimmed 360 music clips (M4A/MP3)
 //   frames  -> uploaded frames library (spots, names, tiers, overlays), shared across all events & devices
 //   themes  -> "My themes" saved from the booth
+//   frameorder -> custom order of the uploaded frames (Setup and the guest choice screen)
 //   spin360 -> 360 Studio active template & custom presets synced between Laptop 360 Desk and Phone 360 Arm Cam
 // Trials keep everything on the device only.
 const MAX_SETTINGS = 350000;         // bytes of ONE saved theme (a theme is only a handful of look settings, never the frames list)
@@ -343,6 +344,19 @@ export default safe(async (req) => {
       const updatedAt = Date.now();
       await store.setJSON(ownerId + '_frames', { frames: merged.frames, deleted: merged.deleted, updatedAt, rescued: true });
       return json({ ok: true, frames: merged.frames, deleted: merged.deleted, updatedAt });
+    }
+
+    // ---- Custom frame order: one per code, the newer save wins ----
+    case 'frameorder-get': {
+      const doc = await store.get(ownerId + '_frameorder', { type: 'json' }).catch(() => null);
+      return json({ ok: true, order: mergeFrameOrder(doc, null) });
+    }
+    case 'frameorder-save': {
+      const old = await store.get(ownerId + '_frameorder', { type: 'json' }).catch(() => null);
+      const order = mergeFrameOrder(old, b.order);
+      if (!order) return json({ error: 'Bad frame order' }, 400);
+      await store.setJSON(ownerId + '_frameorder', order);
+      return json({ ok: true, order });
     }
 
     // ---- Lock booth PIN: one per code (bonus codes share their booking's) ----

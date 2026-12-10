@@ -204,6 +204,16 @@ async function pullRemoteAssets(ids) {
   saveSyncState();
 }
 
+// Small account docs: the server merges them (newest frame order wins; presets merge by id + delete markers).
+const SMALL_DOCS = [
+  { kind: 'frameorder', key: '_frameorder', dirty: 'dirtyFrameOrder', body: (d) => ({ order: d || null }), doc: (j) => j.order || null },
+  {
+    kind: 'editpresets', key: '_editpresets', dirty: 'dirtyEditPresets',
+    body: (d) => ({ presets: (d && Array.isArray(d.presets)) ? d.presets : [], deleted: (d && d.deleted) || {} }),
+    doc: (j) => (Array.isArray(j.presets) ? { presets: j.presets, deleted: j.deleted || {}, updatedAt: j.updatedAt || Date.now() } : null)
+  }
+];
+
 export async function handleSetupRequest(req) {
   let b = null;
   try { b = JSON.parse(await req.text()); } catch { b = null; }
@@ -352,6 +362,28 @@ export async function handleSetupRequest(req) {
       saveSyncState();
     }
     return jsonRes({ ok: true, themes: localThemes, deleted: localDeleted, synced: false });
+  }
+
+  // 4a. Small account docs merged on the server: custom frame order, Photographer Desk "My presets".
+  const small = SMALL_DOCS.find((d) => b.action === d.kind + '-get' || b.action === d.kind + '-save');
+  if (small) {
+    const loc = await localCall(b);
+    if (!loc.ok) return loc.res;
+    const localDoc = (await store.get(LOCAL_OWNER_ID + small.key, { type: 'json' })) || null;
+    const r = await remotePost({ action: small.kind + '-save', ...small.body(localDoc) }, 10000);
+    if (r && r.ok && r.j && r.j.ok) {
+      const merged = small.doc(r.j);
+      if (merged) await store.setJSON(LOCAL_OWNER_ID + small.key, merged);
+      syncState[small.dirty] = false;
+      syncState.lastSyncAt = Date.now();
+      saveSyncState();
+      return jsonRes({ ...r.j, synced: true });
+    }
+    if (b.action === small.kind + '-save') {
+      syncState[small.dirty] = true;
+      saveSyncState();
+    }
+    return jsonRes({ ...loc.j, synced: false });
   }
 
   // 4b. 360 Studio & Arm Cam synced template + custom presets (Laptop <-> Phone)
@@ -640,6 +672,20 @@ export async function syncAllNow() {
       await store.setJSON(LOCAL_OWNER_ID + '_spin360', mergedSpin);
       syncState.dirtySpin = false;
       await pullRemoteAssets(collectAssetIds(mergedSpin));
+    }
+
+    // 7. Small account docs (custom frame order, desk "My presets")
+    for (const d of SMALL_DOCS) {
+      const localDoc = (await store.get(LOCAL_OWNER_ID + d.key, { type: 'json' })) || null;
+      const r = await remotePost({ action: d.kind + '-save', ...d.body(localDoc) }, 10000);
+      if (r && r.ok && r.j && r.j.ok) {
+        const merged = d.doc(r.j);
+        if (merged) {
+          if (JSON.stringify(d.body(merged)) !== JSON.stringify(d.body(localDoc))) changed = true;
+          await store.setJSON(LOCAL_OWNER_ID + d.key, merged);
+        }
+        syncState[d.dirty] = false;
+      }
     }
 
     syncState.lastSyncAt = Date.now();

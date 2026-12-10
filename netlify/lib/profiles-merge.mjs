@@ -183,6 +183,24 @@ export function mergeFrames(a, ta, b, tb) {
   return { frames, deleted: tombs };
 }
 
+// Custom frame order (Setup > Layout > Customised frames > Arrange frames): one per licence code.
+// { on, ids, savedAt }: the newer save wins as a whole. Frames not in ids keep upload order after the listed ones.
+export const MAX_FRAME_ORDER = 300;
+export function cleanFrameOrder(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  const seen = new Set();
+  const ids = (Array.isArray(o.ids) ? o.ids : [])
+    .filter((id) => typeof id === 'string' && ASSET_ID_RE.test(id) && !seen.has(id) && seen.add(id))
+    .slice(0, MAX_FRAME_ORDER);
+  return { on: !!o.on, ids, savedAt: Math.max(0, Math.trunc(Number(o.savedAt) || 0)) };
+}
+export function mergeFrameOrder(a, b) {
+  const x = cleanFrameOrder(a), y = cleanFrameOrder(b);
+  if (!x) return y;
+  if (!y) return x;
+  return y.savedAt > x.savedAt ? y : x;
+}
+
 // Finds every asset id (aXXXXXXXX...) referenced inside a setup, profile or theme object.
 export function collectAssetIds(root) {
   const found = new Set();

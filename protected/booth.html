@@ -39609,7 +39609,17 @@ If you want to offset all timestamps of a track such that the first one is zero,
             <span class="de-crop-info" id="deskEdCropInfo">Not cropped</span>
           </div>
           <div class="de-presets" id="deskEdPresets"></div>
+          <div class="de-mypresets" id="deskEdMyPresets" style="margin:6px 0 8px;">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;"><b style="font-size:12.5px;">My presets</b><span class="sp" style="flex:1;"></span><button type="button" class="desk-btn" id="deskEdMySave" title="Save these slider settings as your own preset (kept on your licence code, on every device)">+ Save current</button></div>
+            <div class="de-presets" id="deskEdMyList"></div>
+            <div id="deskEdMyMenu" hidden style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;padding:6px;border:1px dashed rgba(0,0,0,.2);border-radius:10px;"></div>
+          </div>
           <div id="deskEdSliders"></div>
+          <div class="de-skin" id="deskEdSkin" style="margin:8px 0 4px;padding:8px 10px;border:1px solid rgba(0,0,0,.1);border-radius:12px;">
+            <label class="de-auto-chk" style="margin:0;"><input type="checkbox" id="deskEdSkinOn"><span>&#10024; Skin tone enhance (brighter, softer skin)</span></label>
+            <div id="deskEdSkinSliders" hidden></div>
+            <button type="button" class="desk-btn" id="deskEdSkinShow" hidden title="Hold to see which parts of the photo are treated as skin (shown pink)">Hold to show skin areas</button>
+          </div>
           <label class="de-auto-chk" id="deskEdAutoWrap">
             <input type="checkbox" id="deskEdAutoDefault">
             <span>Auto-apply this look to new incoming photos</span>
@@ -81954,6 +81964,8 @@ function renderTabletBridgeSetup(info) {
             deskIdbLoad();
           } else if (m.type === 'prints-updated') {
             if (typeof deskPrintsIdbLoad === 'function') deskPrintsIdbLoad();
+          } else if (m.type === 'desk-mypresets') {
+            if (typeof loadMyEditPresets === 'function') { try { var _mp = JSON.parse(localStorage.getItem(myEditKey()) || 'null'); if (_mp) { var _mm = myEditMerge(_mp.presets, _mp.del, [], {}); myEditPresets = _mm.list; myEditTomb = _mm.tomb; renderMyEditPresets(); } } catch (e) { } }
           } else if (m.type === 'desk-default-adj') {
             if (typeof deskApplyDefaultAdjFromSync === 'function') deskApplyDefaultAdjFromSync(m.adj);
           } else if (m.type === 'desk-config') {
@@ -83454,7 +83466,13 @@ function renderTabletBridgeSetup(info) {
         ['cn', 'Color grain removal (chroma)', 0, 100],
         ['sp', 'Crispness / Detail (post-NR)', 0, 100]
       ];
-      var DESK_ALL_ADJ_KEYS = DESK_ADJ_KEYS.concat(DESK_ADV_KEYS);
+      // Skin tone enhance: only skin-coloured parts of the photo get brighter (skb) and softer (sks). See deskSkinPass.
+      var DESK_SKIN_KEYS = [
+        ['skb', 'Skin brightness', 0, 100],
+        ['sks', 'Skin smoothing', 0, 100]
+      ];
+      var DESK_SKIN_DEFAULT = { skb: 35, sks: 40 };
+      var DESK_ALL_ADJ_KEYS = DESK_ADJ_KEYS.concat(DESK_ADV_KEYS, DESK_SKIN_KEYS);
       var DESK_ADJ_PRESETS = [
         ['Original', {}],
         ['Clean & Bright', { b: 18, c: 6, n: 45, s: 6 }],
@@ -83463,7 +83481,8 @@ function renderTabletBridgeSetup(info) {
         ['Warm', { w: 26, s: 10 }],
         ['Cool', { w: -26 }],
         ['Crisp', { c: 16, s: 24 }],
-        ['Black & white', { c: 16, s: -100 }]
+        ['Black & white', { c: 16, s: -100 }],
+        ['Bright & soft skin', { skb: 35, sks: 40 }]
       ];
       var DESK_ADV_PRESETS = [
         ['Dim Venue (ISO 1600\u20133200)', { b: 14, c: 6, n: 45, cn: 50, sh: 38, hi: -26, sp: 24 }],
@@ -83653,8 +83672,79 @@ function renderTabletBridgeSetup(info) {
         }
         if (adj.sp > 0) deskSharpenLumaData(d, w, h, adj.sp);
         ctx.putImageData(img, 0, 0);
+        if (adj.skb > 0 || adj.sks > 0) deskSkinPass(c, adj.skb || 0, adj.sks || 0, false);
       }
-      var deskEd = { it: null, adj: {}, base: null, raf: 0, hold: false, batchItems: null };
+      // Skin tone enhance (offline, no AI model): finds skin by colour on a small blurred copy of the photo, then brightens
+      // the midtones and blends in that blurred copy only where the skin mask is on. Edges (eyes, lips, hair) are kept by
+      // skipping the blur where the photo and its blurred copy differ a lot. Skin has red as its strongest channel and a
+      // hue of about 5-35 degrees; tan rattan / bamboo walls and wood sit at about 38-50 degrees and are left alone.
+      // tint = true paints the mask pink instead (Hold to show skin areas).
+      function deskSkinWeight(r, g, b) {
+        if (r <= g || r <= b) return 0;
+        var mx = r, mn = g < b ? g : b, ch = mx - mn;
+        if (ch < 8) return 0;
+        var y = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (y < 40 || y > 248) return 0;
+        var hue = 60 * (g - b) / ch;              // red is the max channel: -60..60
+        var wh = hue < 0 ? (hue > -8 ? 1 + hue / 8 : 0) : hue <= 32 ? 1 : hue < 38 ? (38 - hue) / 6 : 0;
+        if (!wh) return 0;
+        var sat = ch / mx;
+        var ws = sat < 0.1 ? Math.max(0, (sat - 0.05) / 0.05) : sat <= 0.6 ? 1 : Math.max(0, (0.72 - sat) / 0.12);
+        var wy = y < 70 ? (y - 40) / 30 : y > 235 ? (248 - y) / 13 : 1;
+        return wh * ws * wy;
+      }
+      function deskSkinPass(c, skb, sks, tint) {
+        var w = c.width, h = c.height;
+        if (w < 8 || h < 8) return;
+        var ctx = c.getContext('2d', { willReadFrequently: true });
+        var sc = Math.max(2, Math.round(Math.max(w, h) / 240));       // blur size scales with the photo (same look on preview and print)
+        var sw = Math.max(2, Math.ceil(w / sc)), sh = Math.max(2, Math.ceil(h / sc));
+        var small = document.createElement('canvas'); small.width = sw; small.height = sh;
+        var sx = small.getContext('2d', { willReadFrequently: true }); sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
+        sx.drawImage(c, 0, 0, sw, sh);
+        var sd = sx.getImageData(0, 0, sw, sh).data;
+        if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(small);
+        var m0 = new Float32Array(sw * sh), m = new Float32Array(sw * sh), i, x, y;
+        for (i = 0; i < sw * sh; i++) m0[i] = deskSkinWeight(sd[i * 4], sd[i * 4 + 1], sd[i * 4 + 2]);
+        for (y = 0; y < sh; y++) for (x = 0; x < sw; x++) {          // 3x3 average: no speckles at the mask edge
+          var sum = 0, n = 0;
+          for (var dy = -1; dy <= 1; dy++) { var yy = y + dy; if (yy < 0 || yy >= sh) continue; for (var dx = -1; dx <= 1; dx++) { var xx = x + dx; if (xx < 0 || xx >= sw) continue; sum += m0[yy * sw + xx]; n++; } }
+          m[y * sw + x] = sum / n;
+        }
+        var img = ctx.getImageData(0, 0, w, h), d = img.data;
+        var kb = Math.max(0, Math.min(1, skb / 100)), ks = Math.max(0, Math.min(1, sks / 100)) * 0.85;
+        var fx = (sw - 1) / Math.max(1, w - 1), fy = (sh - 1) / Math.max(1, h - 1);
+        for (y = 0; y < h; y++) {
+          var gy = y * fy, y0 = gy | 0, y1 = y0 + 1 < sh ? y0 + 1 : y0, ty = gy - y0;
+          for (x = 0; x < w; x++) {
+            var gx = x * fx, x0 = gx | 0, x1 = x0 + 1 < sw ? x0 + 1 : x0, tx = gx - x0;
+            var i00 = y0 * sw + x0, i01 = y0 * sw + x1, i10 = y1 * sw + x0, i11 = y1 * sw + x1;
+            var a00 = (1 - tx) * (1 - ty), a01 = tx * (1 - ty), a10 = (1 - tx) * ty, a11 = tx * ty;
+            var mk = m[i00] * a00 + m[i01] * a01 + m[i10] * a10 + m[i11] * a11;
+            if (mk < 0.02) continue;
+            var p = (y * w + x) * 4, r = d[p], g = d[p + 1], b = d[p + 2];
+            if (tint) { var tA = mk * 0.65; d[p] = r + (255 - r) * tA; d[p + 1] = g + (70 - g) * tA; d[p + 2] = b + (170 - b) * tA; continue; }
+            if (ks) {
+              var br = sd[i00 * 4] * a00 + sd[i01 * 4] * a01 + sd[i10 * 4] * a10 + sd[i11 * 4] * a11;
+              var bg = sd[i00 * 4 + 1] * a00 + sd[i01 * 4 + 1] * a01 + sd[i10 * 4 + 1] * a10 + sd[i11 * 4 + 1] * a11;
+              var bb = sd[i00 * 4 + 2] * a00 + sd[i01 * 4 + 2] * a01 + sd[i10 * 4 + 2] * a10 + sd[i11 * 4 + 2] * a11;
+              var dl = Math.abs((r * 77 + g * 150 + b * 29) / 256 - (br * 77 + bg * 150 + bb * 29) / 256);
+              var keep = dl <= 10 ? 1 : dl >= 40 ? 0 : (40 - dl) / 30;   // strong edges (eyes, lips, hair) stay sharp
+              var sa = mk * ks * keep;
+              if (sa > 0) { r += (br - r) * sa; g += (bg - g) * sa; b += (bb - b) * sa; }
+            }
+            if (kb) {
+              var k = mk * kb;
+              r += k * 0.7 * r * (255 - r) / 255; g += k * 0.7 * g * (255 - g) / 255; b += k * 0.7 * b * (255 - b) / 255;   // lifts midtones, keeps highlights
+              var yl = 0.299 * r + 0.587 * g + 0.114 * b, ds = 1 - 0.2 * k;                                           // a little less orange
+              r = yl + (r - yl) * ds; g = yl + (g - yl) * ds; b = yl + (b - yl) * ds;
+            }
+            d[p] = r; d[p + 1] = g; d[p + 2] = b;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+      var deskEd = { it: null, adj: {}, base: null, raf: 0, hold: false, showSkin: false, batchItems: null };
       var deskEdOv = document.getElementById('deskEdOverlay'), deskEdCv = document.getElementById('deskEdCanvas');
       var deskEdSl = document.getElementById('deskEdSliders'), deskEdPre = document.getElementById('deskEdPresets');
       var deskEdAdvSl = document.getElementById('deskEdAdvSliders'), deskEdAdvPre = document.getElementById('deskEdAdvPresets');
@@ -83668,12 +83758,13 @@ function renderTabletBridgeSetup(info) {
         var ctx = deskEdCv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(b, 0, 0);
         if (deskEd.hold) return;
         try { deskApplyAdj(deskEdCv, deskEd.adj); } catch (e) { }
+        if (deskEd.showSkin) { try { deskSkinPass(deskEdCv, 0, 0, true); } catch (e) { } return; }
         var pt = deskActivePmTemplate();
         if (!(pt && pt.applyBoothFilter === false)) { try { applyFilterToCanvas(deskEdCv); } catch (e) { } }
       }
       function deskEdSchedule() { if (!deskEd.raf) deskEd.raf = requestAnimationFrame(deskEdPaint); }
       function deskEdFormatVal(key, n) {
-        if (key === 'n' || key === 'cn' || key === 'sp') return n > 0 ? n + '%' : 'Off';
+        if (key === 'n' || key === 'cn' || key === 'sp' || key === 'skb' || key === 'sks') return n > 0 ? n + '%' : 'Off';
         return (n > 0 ? '+' : '') + n;
       }
       function deskEdSync() {
@@ -83698,6 +83789,18 @@ function renderTabletBridgeSetup(info) {
             btn.classList.toggle('active', curClean === pClean);
           });
         }
+        if (typeof renderMyEditPresets === 'function' && document.getElementById('deskEdMyList')) {
+          var myList = document.getElementById('deskEdMyList');
+          Array.prototype.forEach.call(myList.querySelectorAll('button:not([aria-label])'), function (btn, idx) {
+            var p = (typeof myEditPresets !== 'undefined' && myEditPresets[idx]) || null;
+            btn.classList.toggle('active', !!p && curClean === JSON.stringify(deskAdjClean(p.adj) || {}));
+          });
+        }
+        var skinOn = !!(Math.round(Number(deskEd.adj.skb) || 0) || Math.round(Number(deskEd.adj.sks) || 0));
+        var skinCb = document.getElementById('deskEdSkinOn'), skinSl = document.getElementById('deskEdSkinSliders'), skinShow = document.getElementById('deskEdSkinShow');
+        if (skinCb) skinCb.checked = skinOn;
+        if (skinSl) skinSl.hidden = !skinOn;
+        if (skinShow) skinShow.hidden = !skinOn;
         var autoOn = !!(deskEdAutoDefault && deskEdAutoDefault.checked);
         var autoWrap = document.getElementById('deskEdAutoWrap');
         if (autoWrap) autoWrap.classList.toggle('is-on', autoOn);
@@ -83727,6 +83830,19 @@ function renderTabletBridgeSetup(info) {
         }
         DESK_ADJ_KEYS.forEach(function (k) { addSlider(deskEdSl, k); });
         if (deskEdAdvSl) DESK_ADV_KEYS.forEach(function (k) { addSlider(deskEdAdvSl, k); });
+        var skinSl = document.getElementById('deskEdSkinSliders'), skinCb = document.getElementById('deskEdSkinOn'), skinShow = document.getElementById('deskEdSkinShow');
+        if (skinSl) DESK_SKIN_KEYS.forEach(function (k) { addSlider(skinSl, k); });
+        if (skinCb) skinCb.addEventListener('change', function () {
+          if (skinCb.checked) { deskEd.adj.skb = DESK_SKIN_DEFAULT.skb; deskEd.adj.sks = DESK_SKIN_DEFAULT.sks; }
+          else { deskEd.adj.skb = 0; deskEd.adj.sks = 0; deskEd.showSkin = false; }
+          deskEdSync(); deskEdSchedule();
+        });
+        if (skinShow) {
+          var skOn = function (e) { if (e) e.preventDefault(); deskEd.showSkin = true; deskEdSchedule(); };
+          var skOff = function () { if (!deskEd.showSkin) return; deskEd.showSkin = false; deskEdSchedule(); };
+          skinShow.addEventListener('pointerdown', skOn);
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { skinShow.addEventListener(ev, skOff); });
+        }
         DESK_ADJ_PRESETS.forEach(function (p) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p[0];
           b.addEventListener('click', function () { deskEd.adj = Object.assign({}, p[1]); deskEdSync(); deskEdSchedule(); });
@@ -83741,6 +83857,144 @@ function renderTabletBridgeSetup(info) {
           deskEdSetAdvOpen(deskEdAdvPanel ? deskEdAdvPanel.hidden : false);
         });
         if (deskEdAutoDefault) deskEdAutoDefault.addEventListener('change', function () { deskEdSync(); });
+      })();
+      // ---- Photographer Desk "My presets": the photographer's own looks, one list per licence code ----
+      // Saved here at once (works offline) and synced with editpresets-get / -save, like My themes.
+      var MY_PRESETS_MAX = 30;
+      var myEditPresets = [], myEditTomb = {}, myEditMenuId = null, myEditDelArm = null;
+      function myEditKey() { return 'pb_desk_mypresets_v1:' + (typeof framesAccountBase === 'function' ? framesAccountBase() : 'local'); }
+      function myEditCacheLocal() { try { localStorage.setItem(myEditKey(), JSON.stringify({ presets: myEditPresets, del: myEditTomb })); } catch (e) { } }
+      function myEditNewId() { var c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', id = 'p'; for (var i = 0; i < 12; i++) id += c[Math.floor(Math.random() * c.length)]; return id; }
+      function myEditClean(list) {
+        return (Array.isArray(list) ? list : []).filter(function (p) { return p && typeof p.id === 'string' && /^p[A-Za-z0-9]{6,24}$/.test(p.id) && typeof p.name === 'string' && p.name.trim(); })
+          .map(function (p) { return { id: p.id, name: p.name.replace(/\s+/g, ' ').trim().slice(0, 30), savedAt: Math.max(1, Math.round(Number(p.savedAt) || 1)), adj: deskAdjClean(p.adj) || {} }; });
+      }
+      function myEditMerge(a, ta, b, tb) {
+        var tomb = {}, byId = {};
+        [ta || {}, tb || {}].forEach(function (t) { Object.keys(t).forEach(function (k) { if (Number(t[k]) > 0) tomb[k] = Math.max(tomb[k] || 0, Number(t[k])); }); });
+        myEditClean(a).concat(myEditClean(b)).forEach(function (p) { var o = byId[p.id]; if (!o || p.savedAt > o.savedAt) byId[p.id] = p; });
+        var list = Object.keys(byId).map(function (k) { return byId[k]; }).filter(function (p) { return !(tomb[p.id] && tomb[p.id] >= p.savedAt); })
+          .sort(function (x, y) { return x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' }); }).slice(0, MY_PRESETS_MAX);
+        return { list: list, tomb: tomb };
+      }
+      function myEditSig(list) { return (list || []).map(function (p) { return p.id + '@' + p.savedAt; }).sort().join('|'); }
+      async function loadMyEditPresets() {
+        try {
+          var loc = JSON.parse(localStorage.getItem(myEditKey()) || 'null');
+          if (loc) { var ml = myEditMerge(loc.presets, loc.del, [], {}); myEditPresets = ml.list; myEditTomb = ml.tomb; }
+        } catch (e) { }
+        renderMyEditPresets();
+        var srvOk = false;
+        if (canSyncServer()) {
+          try {
+            var r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody({ action: 'editpresets-get' }) });
+            var j = await r.json().catch(function () { return {}; });
+            if (r.ok && Array.isArray(j.presets)) {
+              srvOk = true;
+              var m = myEditMerge(myEditPresets, myEditTomb, j.presets, j.deleted || {});
+              var needPush = myEditSig(m.list) !== myEditSig(myEditClean(j.presets)) || Object.keys(m.tomb).length > Object.keys(j.deleted || {}).length;
+              myEditPresets = m.list; myEditTomb = m.tomb; myEditCacheLocal(); renderMyEditPresets();
+              if (needPush) saveMyEditPresets();
+            }
+          } catch (e) { }
+        }
+        // One-time: the look saved by "Auto-apply this look to new incoming photos" becomes "My auto look".
+        try {
+          var migKey = myEditKey() + ':migrated';
+          if (!localStorage.getItem(migKey) && (srvOk || !canSyncServer())) {
+            localStorage.setItem(migKey, '1');
+            if (!myEditPresets.length && deskDefaultAdj) addMyEditPreset('My auto look', deskDefaultAdj, true);
+          }
+        } catch (e) { }
+      }
+      async function saveMyEditPresets() {
+        myEditCacheLocal();
+        try { deskBroadcast({ type: 'desk-mypresets' }); } catch (e) { }
+        if (!canSyncServer()) return;
+        try {
+          var r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody({ action: 'editpresets-save', presets: myEditPresets, deleted: myEditTomb }) });
+          var j = await r.json().catch(function () { return {}; });
+          if (r.ok && Array.isArray(j.presets)) {
+            var m = myEditMerge(myEditPresets, myEditTomb, j.presets, j.deleted || {});
+            myEditPresets = m.list; myEditTomb = m.tomb; myEditCacheLocal(); renderMyEditPresets();
+          } else if (!r.ok && r.status !== 503) showToast(j.error || 'Couldn’t sync My presets. They are saved on this device.', 4000);
+        } catch (e) { }
+      }
+      function addMyEditPreset(name, adj, quiet) {
+        var clean = deskAdjClean(adj) || {};
+        var same = myEditPresets.find(function (p) { return p.name.toLowerCase() === name.toLowerCase(); });
+        if (same) { same.adj = clean; same.savedAt = Date.now(); }
+        else {
+          if (myEditPresets.length >= MY_PRESETS_MAX) { showToast('You have ' + MY_PRESETS_MAX + ' presets. Delete one first.', 3500); return null; }
+          same = { id: myEditNewId(), name: name, savedAt: Date.now(), adj: clean };
+          myEditPresets.push(same);
+        }
+        var m = myEditMerge(myEditPresets, myEditTomb, [], {}); myEditPresets = m.list;
+        renderMyEditPresets(); saveMyEditPresets();
+        if (!quiet) showToast('Saved “' + name + '” in My presets.', 2400);
+        return same;
+      }
+      function renderMyEditPresets() {
+        var listEl = document.getElementById('deskEdMyList'), menu = document.getElementById('deskEdMyMenu');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        var cur = JSON.stringify(deskAdjClean(deskEd.adj) || {});
+        if (!myEditPresets.length) {
+          var hint = document.createElement('span'); hint.className = 'de-note'; hint.style.margin = '0';
+          hint.textContent = 'Set the sliders, then tap + Save current. Your presets follow your licence code to every device.';
+          listEl.appendChild(hint);
+        }
+        myEditPresets.forEach(function (p) {
+          var grp = document.createElement('span'); grp.style.cssText = 'display:inline-flex;gap:2px;';
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p.name;
+          b.classList.toggle('active', cur === JSON.stringify(deskAdjClean(p.adj) || {}));
+          b.addEventListener('click', function () { deskEd.adj = Object.assign({}, p.adj); deskEdSync(); deskEdSchedule(); });
+          var more = document.createElement('button'); more.type = 'button'; more.className = 'desk-btn'; more.textContent = '⋯';
+          more.title = 'Rename, update or delete ' + p.name; more.setAttribute('aria-label', more.title);
+          more.addEventListener('click', function () { myEditMenuId = myEditMenuId === p.id ? null : p.id; myEditDelArm = null; renderMyEditPresets(); });
+          grp.append(b, more); listEl.appendChild(grp);
+        });
+        if (!menu) return;
+        var mp = myEditMenuId && myEditPresets.find(function (p) { return p.id === myEditMenuId; });
+        menu.hidden = !mp; menu.innerHTML = '';
+        if (!mp) return;
+        var lbl = document.createElement('b'); lbl.style.cssText = 'font-size:12px;align-self:center;'; lbl.textContent = mp.name + ':';
+        menu.appendChild(lbl);
+        var act = function (txt, fn) { var x = document.createElement('button'); x.type = 'button'; x.className = 'desk-btn'; x.textContent = txt; x.addEventListener('click', fn); menu.appendChild(x); return x; };
+        act('Rename', async function () {
+          var nn = ((await askText({ title: 'Rename preset', value: mp.name, placeholder: 'e.g. Bright skin', ok: 'Rename', max: 30 })) || '').trim();
+          if (!nn || nn === mp.name) return;
+          mp.name = nn.slice(0, 30); mp.savedAt = Date.now();
+          var m = myEditMerge(myEditPresets, myEditTomb, [], {}); myEditPresets = m.list; renderMyEditPresets(); saveMyEditPresets();
+        });
+        act('Update with current sliders', function () {
+          mp.adj = deskAdjClean(deskEd.adj) || {}; mp.savedAt = Date.now();
+          renderMyEditPresets(); saveMyEditPresets(); showToast('Updated “' + mp.name + '”.', 2200);
+        });
+        act('Auto-apply to new photos', function () {
+          deskSaveDefaultAdj(deskAdjClean(mp.adj));
+          if (deskEdAutoDefault) deskEdAutoDefault.checked = !!deskDefaultAdj;
+          deskEdSync(); showToast('New incoming photos get “' + mp.name + '”.', 2600);
+        });
+        var del = act(myEditDelArm === mp.id ? 'Tap again to delete' : 'Delete', function () {
+          if (myEditDelArm !== mp.id) { myEditDelArm = mp.id; renderMyEditPresets(); return; }
+          myEditTomb[mp.id] = Date.now();
+          myEditPresets = myEditPresets.filter(function (p) { return p.id !== mp.id; });
+          myEditMenuId = null; myEditDelArm = null;
+          renderMyEditPresets(); saveMyEditPresets(); showToast('Deleted “' + mp.name + '”.', 2200);
+        });
+        del.style.color = '#b42318';
+      }
+      (function () {
+        var sv = document.getElementById('deskEdMySave');
+        if (sv) sv.addEventListener('click', async function () {
+          var clean = deskAdjClean(deskEd.adj);
+          if (!clean) { showToast('Move a slider first, then save it as a preset.', 2800); return; }
+          var name = ((await askText({ title: 'Name this preset', placeholder: 'e.g. Bright skin', value: 'My look ' + (myEditPresets.length + 1), hint: 'Saved in My presets on your licence code, so it shows on every device.', ok: 'Save preset', max: 30 })) || '').trim();
+          if (!name) return;
+          addMyEditPreset(name.slice(0, 30), clean);
+        });
+        setTimeout(function () { loadMyEditPresets(); }, 1500);
       })();
       // Shows whether the photo being edited already has a crop (the crop itself is set in Crop & Reframe).
       function deskEdCropInfoSync() {
@@ -83762,7 +84016,7 @@ function renderTabletBridgeSetup(info) {
           if (deskEd.base && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(deskEd.base);
           deskEd.base = c;
         } catch (e) { showToast('Couldn\u2019t open that photo to edit it.', 4000); return; }
-        deskEd.it = it; deskEd.adj = Object.assign({}, it.adj || {}); deskEd.hold = false;
+        deskEd.it = it; deskEd.adj = Object.assign({}, it.adj || {}); deskEd.hold = false; deskEd.showSkin = false;
         deskEd.batchItems = batch;
         if (deskEdAutoDefault) deskEdAutoDefault.checked = !!deskDefaultAdj;
         // Keep Advanced Options collapsed by default so operators see simple Quick Tweaks first

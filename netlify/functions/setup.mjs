@@ -1,5 +1,5 @@
 import { safe, json, checkLicense, verifyToken, licenses, setupsStore, cleanEventName, setupKeyFor as keyFor, extrasOf } from '../lib/core.mjs';
-import { mergeProfiles, mergeThemes, mergeFrames, mergeFrameOrder, cleanSpinLook, mergeSpinPresets, mergeSpinActiveLook, mergeEventIndex, cleanEventIndex } from '../lib/profiles-merge.mjs';
+import { mergeProfiles, mergeThemes, mergeFrames, mergeFrameOrder, mergeEditPresets, cleanSpinLook, mergeSpinPresets, mergeSpinActiveLook, mergeEventIndex, cleanEventIndex } from '../lib/profiles-merge.mjs';
 import { readLicence, readMap, appDevice } from '../lib/license.mjs';
 
 // Saves and loads the booth's Setup (layout, theme, backdrop, event name,
@@ -13,6 +13,7 @@ import { readLicence, readMap, appDevice } from '../lib/license.mjs';
 //   frames  -> uploaded frames library (spots, names, tiers, overlays), shared across all events & devices
 //   themes  -> "My themes" saved from the booth
 //   frameorder -> custom order of the uploaded frames (Setup and the guest choice screen)
+//   editpresets -> Photographer Desk "My presets" (Edit photo slider looks)
 //   spin360 -> 360 Studio active template & custom presets synced between Laptop 360 Desk and Phone 360 Arm Cam
 // Trials keep everything on the device only.
 const MAX_SETTINGS = 350000;         // bytes of ONE saved theme (a theme is only a handful of look settings, never the frames list)
@@ -357,6 +358,21 @@ export default safe(async (req) => {
       if (!order) return json({ error: 'Bad frame order' }, 400);
       await store.setJSON(ownerId + '_frameorder', order);
       return json({ ok: true, order });
+    }
+
+    // ---- Photographer Desk "My presets": one list per code ----
+    case 'editpresets-get': {
+      const doc = await store.get(ownerId + '_editpresets', { type: 'json' }).catch(() => null);
+      const m = mergeEditPresets(doc && doc.presets, doc && doc.deleted, [], {});
+      return json({ ok: true, presets: m.presets, deleted: m.deleted, updatedAt: (doc && doc.updatedAt) || 0 });
+    }
+    case 'editpresets-save': {
+      if (!Array.isArray(b.presets)) return json({ error: 'Bad presets' }, 400);
+      const old = await store.get(ownerId + '_editpresets', { type: 'json' }).catch(() => null);
+      const m = mergeEditPresets(old && old.presets, old && old.deleted, b.presets, b.deleted);
+      const updatedAt = Date.now();
+      await store.setJSON(ownerId + '_editpresets', { presets: m.presets, deleted: m.deleted, updatedAt });
+      return json({ ok: true, presets: m.presets, deleted: m.deleted, updatedAt });
     }
 
     // ---- Lock booth PIN: one per code (bonus codes share their booking's) ----

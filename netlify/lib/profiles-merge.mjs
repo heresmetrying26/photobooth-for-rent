@@ -201,6 +201,64 @@ export function mergeFrameOrder(a, b) {
   return y.savedAt > x.savedAt ? y : x;
 }
 
+// Photographer Desk "My presets": the photographer's own Edit photo looks, one list per licence code.
+// Each preset only holds slider values, so a list is tiny. Same merge as 360 presets: newest save per id wins,
+// a delete beats an older save.
+export const MAX_EDIT_PRESETS = 30;
+export const MAX_EDIT_TOMBS = 100;
+const EDIT_ID_RE = /^p[A-Za-z0-9]{6,24}$/;
+const EDIT_ADJ_RANGES = {
+  b: [-60, 60], c: [-50, 50], n: [0, 100], w: [-50, 50], s: [-100, 60],
+  sh: [-40, 100], hi: [-100, 40], cn: [0, 100], sp: [0, 100], skb: [0, 100], sks: [0, 100],
+};
+export function cleanEditAdj(a) {
+  const out = {};
+  if (!a || typeof a !== 'object') return out;
+  for (const k of Object.keys(EDIT_ADJ_RANGES)) {
+    const v = Math.round(Number(a[k]) || 0);
+    if (v) out[k] = Math.max(EDIT_ADJ_RANGES[k][0], Math.min(EDIT_ADJ_RANGES[k][1], v));
+  }
+  return out;
+}
+export function cleanEditTombs(t) {
+  const out = {};
+  if (t && typeof t === 'object' && !Array.isArray(t)) {
+    for (const k of Object.keys(t).slice(0, 300)) {
+      if (EDIT_ID_RE.test(k) && Number(t[k]) > 0) out[k] = Number(t[k]);
+    }
+  }
+  return out;
+}
+export function cleanEditPresets(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((p) => p && typeof p === 'object' && typeof p.id === 'string' && EDIT_ID_RE.test(p.id)
+      && typeof p.name === 'string' && p.name.trim().length > 0)
+    .map((p) => ({
+      id: p.id,
+      name: p.name.replace(/\s+/g, ' ').trim().slice(0, 30),
+      savedAt: Math.max(1, Math.trunc(Number(p.savedAt) || Date.now())),
+      adj: cleanEditAdj(p.adj),
+    }));
+}
+export function mergeEditPresets(a, ta, b, tb) {
+  const tomb = {};
+  for (const t of [cleanEditTombs(ta), cleanEditTombs(tb)]) {
+    for (const k of Object.keys(t)) tomb[k] = Math.max(tomb[k] || 0, t[k]);
+  }
+  const tombs = {};
+  for (const k of Object.keys(tomb).sort((x, y) => tomb[y] - tomb[x]).slice(0, MAX_EDIT_TOMBS)) tombs[k] = tomb[k];
+  const byId = {};
+  for (const p of cleanEditPresets(a).concat(cleanEditPresets(b))) {
+    const o = byId[p.id];
+    if (!o || p.savedAt > o.savedAt) byId[p.id] = p;
+  }
+  const presets = Object.values(byId)
+    .filter((p) => !(tombs[p.id] && tombs[p.id] >= p.savedAt))
+    .sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' }))
+    .slice(0, MAX_EDIT_PRESETS);
+  return { presets, deleted: tombs };
+}
+
 // Finds every asset id (aXXXXXXXX...) referenced inside a setup, profile or theme object.
 export function collectAssetIds(root) {
   const found = new Set();

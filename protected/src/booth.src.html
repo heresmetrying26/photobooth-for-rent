@@ -33053,9 +33053,9 @@
               photo (events). Off: guests can only Cancel and start over (bazaars, pay per print).</p>
             <label class="toggle-row" id="guestRestartRow" style="margin-top:6px;"><input type="checkbox"
                 id="guestRestartToggle"> Guests can start over (back to Choose your layout)</label>
-            <p class="panel-hint" id="guestRestartHint" style="margin:2px 0 0;">Shows a <b>Start over</b> button on the guest
-              screen while the photos are taken and checked. It throws this guest&rsquo;s photos away and goes back to
-              Choose your layout. A guest who paid keeps the payment and still sees only the layouts they paid for.</p>
+            <p class="panel-hint" id="guestRestartHint" style="margin:2px 0 0;">Shows a <b>Cancel photos</b> button on the guest
+              screen while the photos are taken and checked. Guests confirm on a pop-up (Keep going / Cancel photos), then
+              this guest&rsquo;s photos are thrown away and the booth goes back to Choose your layout. A guest who paid keeps the payment and still sees only the layouts they paid for.</p>
             <label class="toggle-row" id="reviewFramingRow" style="margin-top:6px;"><input type="checkbox"
                 id="reviewFramingToggle"> Reposition &amp; resize shots before printing</label>
             <p class="panel-hint" id="reviewFramingHint" style="margin:2px 0 0;">On: on the preview screen before
@@ -35588,7 +35588,7 @@
           </div>
           <div class="sc-row">
             <button type="button" class="sc-btn sc-danger" id="cancelSessionBtn" hidden>&#10005; Cancel</button>
-            <button type="button" class="sc-btn" id="restartSessionBtn" hidden>&#8634; Start over</button>
+            <button type="button" class="sc-btn" id="restartSessionBtn" hidden>&#10005; Cancel photos</button>
             <button type="button" class="sc-btn sc-strong" id="retakeBtn" hidden>&#8634; Retake</button>
             <button type="button" class="sc-btn sc-done" id="doneBtn" hidden>Done</button>
             <button type="button" class="sc-btn" id="stageLookBtn">🎨 Filters &#9662;</button>
@@ -53791,23 +53791,57 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         sess.restart = true;
         cancelSession();
       }
+      // On "Are you ready?" with "Change layout" showing, that one-tap button does the same job (no photos yet), so Cancel hides.
+      function readyBackShowing() {
+        const rb = document.getElementById('readyBackBtn');
+        return !!(rb && !rb.hidden && readyOverlay.classList.contains('ready-active'));
+      }
       function syncRestartBtns() {
-        const on = !!(guestRestartOn && sess && !sess.cancelled && !cancelSessionBtn.hidden && state === 'capturing');
+        const on = !!(guestRestartOn && sess && !sess.cancelled && !cancelSessionBtn.hidden && state === 'capturing') && !readyBackShowing();
         if (restartSessionBtn) restartSessionBtn.hidden = !on;
         try { if (localGuestOpen() && G.gRestart) G.gRestart.classList.toggle('hide', !on); } catch (e) { }
+        if (!on) restartAskHide();
       }
-      // Two taps (within 4 s) so a stray tap during a pose does not throw the photos away.
-      var _restartArmAt = 0, _restartArmTimer = null;
-      function restartLabels(armed) {
-        const txt = armed ? '↺ Tap again to start over' : '↺ Start over';
-        if (restartSessionBtn) restartSessionBtn.textContent = txt;
-        try { if (localGuestOpen() && G.gRestart) G.gRestart.textContent = txt; } catch (e) { }
+      // Cancel photos asks first ("Keep going" is the big button) so a stray tap during a pose does not throw the photos away.
+      // The card shows on the screen that was tapped: the guest window, or the main screen (tablets, single-screen booths).
+      var _restartAskTimer = null, _restartAskEl = null;
+      function restartAskMain() {
+        if (_restartAskEl) return _restartAskEl;
+        const el = document.createElement('div');
+        el.id = 'restartAsk'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Cancel these photos?');
+        el.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);';
+        el.innerHTML = '<div style="background:#fff;color:#1C1A1E;border-radius:22px;padding:24px 28px;max-width:min(480px,90vw);text-align:center;font-family:Manrope,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,.4);">' +
+          '<p style="margin:0 0 6px;font-weight:800;font-size:24px;">Cancel these photos?</p>' +
+          '<p class="ra-sub" style="margin:0 0 18px;font-size:15px;opacity:.75;">You will go back to choose your layout.</p>' +
+          '<div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">' +
+          '<button type="button" class="ra-keep" style="min-height:52px;padding:0 28px;border:0;border-radius:999px;background:#C93D27;color:#fff;font:800 18px Manrope,sans-serif;cursor:pointer;">Keep going</button>' +
+          '<button type="button" class="ra-yes" style="min-height:52px;padding:0 22px;border:2px solid #1C1A1E;border-radius:999px;background:#fff;color:#1C1A1E;font:700 16px Manrope,sans-serif;cursor:pointer;">Cancel photos</button></div></div>';
+        el.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === el) restartAskHide(); });
+        el.querySelector('.ra-keep').addEventListener('click', (e) => { e.stopPropagation(); restartAskHide(); });
+        el.querySelector('.ra-yes').addEventListener('click', (e) => { e.stopPropagation(); restartAskConfirm(); });
+        document.body.appendChild(el);
+        _restartAskEl = el;
+        return el;
       }
-      function restartTap() {
-        clearTimeout(_restartArmTimer);
-        if (Date.now() - _restartArmAt < 4000) { _restartArmAt = 0; restartLabels(false); restartSession(); return; }
-        _restartArmAt = Date.now(); restartLabels(true);
-        _restartArmTimer = setTimeout(() => { _restartArmAt = 0; restartLabels(false); }, 4000);
+      function restartAskHide() {
+        clearTimeout(_restartAskTimer); _restartAskTimer = null;
+        if (_restartAskEl) _restartAskEl.hidden = true;
+        try { if (localGuestOpen() && G.gRestartAsk) G.gRestartAsk.classList.add('hide'); } catch (e) { }
+      }
+      function restartAskConfirm() { restartAskHide(); restartSession(); }
+      function restartTap(fromGuest) {
+        if (!guestRestartOn || !sess || sess.cancelled) return;
+        const sub = (sess.paidCredit ? 'Your payment is kept. ' : '') + 'You will go back to choose your layout.';
+        restartAskHide();
+        let shown = false;
+        try {
+          if (fromGuest && localGuestOpen() && G.gRestartAsk) {
+            if (G.gRestartAskSub) G.gRestartAskSub.textContent = sub;
+            G.gRestartAsk.classList.remove('hide'); shown = true;
+          }
+        } catch (e) { }
+        if (!shown) { const el = restartAskMain(); el.querySelector('.ra-sub').textContent = sub; el.hidden = false; }
+        _restartAskTimer = setTimeout(restartAskHide, 8000);   // closes by itself: the session carries on
       }
       if (restartSessionBtn) restartSessionBtn.addEventListener('click', (e) => { e.stopPropagation(); restartTap(); });
       try { new MutationObserver(syncRestartBtns).observe(cancelSessionBtn, { attributes: true, attributeFilter: ['hidden'] }); } catch (e) { }
@@ -55394,6 +55428,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var canBack = !!(opts && opts.canBack);
           if (backBtn) backBtn.hidden = !canBack;
           readyOverlay.classList.add('ready-active');
+          try { if (typeof syncRestartBtns === 'function') syncRestartBtns(); } catch (e) { }
           updateReadySub();
           setGettingReady(true);
           if (typeof updateGuestFlowSteps === 'function') updateGuestFlowSteps('ready');
@@ -55404,6 +55439,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (!skipClear) { try { if (typeof pbClearReadySplash === 'function') pbClearReadySplash(); } catch (e) { } }
             if (backBtn) { backBtn.hidden = true; backBtn.removeEventListener('click', onBack); }
             setGettingReady(false);
+            try { if (typeof syncRestartBtns === 'function') syncRestartBtns(); } catch (e) { }
+            try { guestRender(); } catch (e) { }
             readyStartBtn.removeEventListener('click', onClick);
             if (sess) sess.readyEnd = null;
             resolve(res);
@@ -69908,7 +69945,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '<div class="lk hide" id="lk"><button class="lkpill" id="lkPill" type="button"></button><div class="lkrow hide" id="lkRow"></div></div></div>' +
         '<div class="side side-r">' +
         '<span class="chip" id="chip">Ready</span>' +
-        '<button class="gbtn grestart hide" id="gRestart" type="button" style="position:fixed;top:max(14px,2vh);left:max(14px,2vw);z-index:60;min-height:44px;padding:8px 18px;font-size:clamp(13px,1.1vw,20px);width:auto;">&#8634; Start over</button>' +
+        '<button class="gbtn grestart hide" id="gRestart" type="button" style="position:fixed;top:max(14px,2vh);left:max(14px,2vw);z-index:60;min-height:44px;padding:8px 18px;font-size:clamp(13px,1.1vw,20px);width:auto;">&#10005; Cancel photos</button>' +
+        '<button class="gbtn greadyback hide" id="gReadyBack" type="button" style="position:fixed;top:max(14px,2vh);left:max(14px,2vw);z-index:61;min-height:48px;padding:8px 20px;font-size:clamp(14px,1.2vw,22px);width:auto;">&larr; Change layout</button>' +
+        '<div class="gconfirm hide" id="gRestartAsk" role="dialog" aria-label="Cancel these photos?" style="position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);"><div style="background:#fff;color:#1C1A1E;border-radius:22px;padding:clamp(18px,3vh,34px) clamp(20px,3vw,44px);max-width:min(520px,90vw);text-align:center;font-family:Manrope,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,.4);"><p style="margin:0 0 6px;font-weight:800;font-size:clamp(20px,2vw,34px);">Cancel these photos?</p><p id="gRestartAskSub" style="margin:0 0 18px;font-size:clamp(14px,1.2vw,20px);opacity:.75;">You will go back to choose your layout.</p><div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;"><button type="button" id="gRestartKeep" style="min-height:56px;padding:0 30px;border:0;border-radius:999px;background:#C93D27;color:#fff;font:800 clamp(16px,1.5vw,24px) Manrope,sans-serif;cursor:pointer;">Keep going</button><button type="button" id="gRestartYes" style="min-height:56px;padding:0 24px;border:2px solid #1C1A1E;border-radius:999px;background:#fff;color:#1C1A1E;font:700 clamp(15px,1.3vw,22px) Manrope,sans-serif;cursor:pointer;">Cancel photos</button></div></div></div>' +
         '<div class="film" id="film"></div>' +
         '<div class="gb hide" id="gb"><button class="gbtn strong hide" id="gRetake" type="button"></button><button class="gbtn hide" id="gDone" type="button"></button></div>' +
         '<div class="side-r-res"><div class="gqr-wrap" id="gQrWrap"><div class="qrs hide" id="qrw"></div><button type="button" class="gqr-close" id="gQrClose">Close</button></div><div class="res-acts hide" id="gResActs"><button class="gbtn hide" id="gScan" type="button"></button><button class="gbtn strong hide" id="gPrint" type="button"></button><span class="g-tile-brk" aria-hidden="true"></span><button class="gbtn hide" id="gNext" type="button">Done</button></div></div>' +
@@ -69923,7 +69962,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         G = {
           d, v: $g('v'), gv: $g('gv'), gCta: $g('gCta'), gCtaBtn: $g('gCtaBtn'), res: $g('res'), gCard: $g('gCard'), cd: $g('cd'), bar: $g('bar'), num: $g('num'), flash: $g('flash'), film: $g('film'),
           msg: $g('msg'), sub: $g('sub'), ev: $g('ev'), dt: $g('dt'), chip: $g('chip'), qrw: $g('qrw'), qrSig: '', fs: $g('fs'),
-          pk: $g('pk'), pkg: $g('pkg'), pkBack: $g('pkBack'), pkSig: '', gb: $g('gb'), gRetake: $g('gRetake'), gDone: $g('gDone'), gRestart: $g('gRestart'), wasRev: false,
+          pk: $g('pk'), pkg: $g('pkg'), pkBack: $g('pkBack'), pkSig: '', gb: $g('gb'), gRetake: $g('gRetake'), gDone: $g('gDone'), gRestart: $g('gRestart'), gReadyBack: $g('gReadyBack'), gRestartAsk: $g('gRestartAsk'), gRestartAskSub: $g('gRestartAskSub'), wasRev: false,
           gResActs: $g('gResActs'), gScan: $g('gScan'), gQrWrap: $g('gQrWrap'), gQrClose: $g('gQrClose'), gPrint: $g('gPrint'), gNext: $g('gNext'),
           gCopiesModal: $g('gCopiesModal'), gCopiesTitle: $g('gCopiesTitle'), gCopiesMinus: $g('gCopiesMinus'), gCopiesVal: $g('gCopiesVal'), gCopiesPlus: $g('gCopiesPlus'), gCopiesLeft: $g('gCopiesLeft'), gCopiesCancel: $g('gCopiesCancel'), gCopiesGo: $g('gCopiesGo'), gCopyN: 1, gCopyMax: 1,
           gReady: $g('gReady'), gReadyKicker: $g('gReadyKicker'), gReadyTitle: $g('gReadyTitle'), gReadySub: $g('gReadySub'), gReadyBtn: $g('gReadyBtn'),
@@ -69982,7 +70021,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // so they follow the same rules (Allow retakes, tap mode, …).
         G.gRetake.addEventListener('click', (e) => { e.stopPropagation(); retakeBtn.click(); });
         G.gDone.addEventListener('click', (e) => { e.stopPropagation(); doneBtn.click(); });
-        G.gRestart.addEventListener('click', (e) => { e.stopPropagation(); restartTap(); });
+        G.gRestart.addEventListener('click', (e) => { e.stopPropagation(); restartTap(true); });
+        // "Change layout" on the guest window's Are you ready? screen presses the main screen's own button (same rules).
+        if (G.gReadyBack) G.gReadyBack.addEventListener('click', (e) => { e.stopPropagation(); const rb = document.getElementById('readyBackBtn'); if (rb && !rb.hidden) rb.click(); });
+        if (G.gRestartAsk) {
+          G.gRestartAsk.addEventListener('click', (e) => { e.stopPropagation(); if (e.target === G.gRestartAsk) restartAskHide(); });
+          G.d.getElementById('gRestartKeep').addEventListener('click', (e) => { e.stopPropagation(); restartAskHide(); });
+          G.d.getElementById('gRestartYes').addEventListener('click', (e) => { e.stopPropagation(); restartAskConfirm(); });
+        }
         G.film.addEventListener('click', (e) => {
           const el = e.target.closest('[data-i]');
           if (!el || !el.classList.contains('pick')) return;
@@ -70622,6 +70668,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               if (G.gReadySub) G.gReadySub.textContent = readySub ? readySub.textContent : '';
               if (G.gReadyBtn) G.gReadyBtn.textContent = readyOverlay.classList.contains('hands') ? (fx.hands === 'smile' ? 'Smile to start' : 'Wave to start') : 'Tap to start';
             }
+          }
+          if (G.gReadyBack) {
+            // Mirrors the main screen's "Change layout" (shown only when the guest had a layout or design to choose from).
+            const rbMain = document.getElementById('readyBackBtn');
+            const showGBack = !!(ready && !pickOpen && rbMain && !rbMain.hidden);
+            G.gReadyBack.classList.toggle('hide', !showGBack);
+            if (showGBack && G.gRestart) G.gRestart.classList.add('hide');
           }
           if (welcome && welcomeGeo && !psMode) {
             const wa = (welcomeGeo.W / welcomeGeo.H).toFixed(4);

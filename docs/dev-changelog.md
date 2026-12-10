@@ -11,6 +11,8 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Start over:** Setup > Session "Guests can start over" (`guestRestart`, off by default). `#restartSessionBtn` (laptop) and `#gRestart` (guest window, top-left), two taps within 4 s. Sets `sess.restart` then `cancelSession()`; `endCancelledSession` puts back `sess.paidCredit` (captured just before `consumePayCredit`) with `setPayCredit` and sets `sessRestartPending`; `beginGuestFlow` loops to the picker without `resetForNextGuest` (that clears `sessionPayLabel`, which filters the paid size). Tablet Bridge guest screen has no Start over button.
 - **Looks on Check your photos:** with "Let guests choose a look on guest screen" on, the guest Look pill now also shows during the final review; a pick runs `reapplyFiltersToShots` + `reviewFramingRedraw` and re-sends the review image. Thumbnails use the first shot's `_raw` during review.
 - **Not checked:** no real HiTi print, no guest-monitor run, the new controls were not seen rendered (browser pane stuck on the kiosk screen).
+- **Released:** Desktop 1.1.170 & Website (Android / iPad apps not tagged: they get it with their next release).
+
 ## 2026-12-10 - Android 1.2.85 & Website: photo 1 showed the previous session's photo on an Android tablet
 
 - **Field report (video, Android tablet front camera, 4-photo strip):** a lone guest posed for photo 1; the review showed a group from an earlier session. Live view and the instant frame were right.

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.170', date: '2026-12-10' },
   { version: '1.1.169', date: '2026-12-10' },
   { version: '1.1.168', date: '2026-12-08' },
   { version: '1.1.167', date: '2026-12-08' },
@@ -460,6 +461,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-10', title: 'Desktop 1.1.170 & Website: move and resize your prints on the paper, and let guests start over', for: ['website', 'app'], app: '1.1.170',
+    items: [
+      '🖨️ New Print alignment in Print settings (open Print alignment & edges): Scale, Horizontal and Vertical. Use it when your printer prints a little off centre, for example a thin white line at the top or bottom, or a 2-strip sheet that is not cut in the middle. Each press moves the print 0.5 mm (Scale 0.5%). Each printer keeps its own setting. The small gap left by a move is filled with the colour at the edge of your design, not white.',
+      '↺ New in Setup, Session: Guests can start over (off unless you turn it on). Guests get a Start over button while their photos are taken and checked. Tapping it twice throws those photos away and goes back to Choose your layout. A guest who already paid does not pay again and still sees only the layouts they paid for.',
+      '✨ With Let guests choose a look on guest screen turned on, guests can now also change the look on the Check your photos screen. The photos they already took change to the new look.'
+    ]
+  },
   {
     date: '2026-12-10', title: 'Android 1.2.85 & Website: the first photo no longer shows the previous guests', for: ['website', 'android'], android: '1.2.85',
     items: [

@@ -2386,7 +2386,8 @@
     }
 
     .app-shell.getting-ready .session-controls #retakeBtn,
-    .app-shell.getting-ready .session-controls #doneBtn {
+    .app-shell.getting-ready .session-controls #doneBtn,
+    .app-shell.getting-ready .session-controls #restartSessionBtn[hidden] {
       display: none !important;
     }
 
@@ -56961,7 +56962,7 @@ async function encodeMp4(framesObj, opts) {
       }
       function restartAskHide() {
         clearTimeout(_restartAskTimer); _restartAskTimer = null;
-        if (_restartAskEl) _restartAskEl.hidden = true;
+        if (_restartAskEl) { _restartAskEl.hidden = true; _restartAskEl.style.display = 'none'; }   // its inline display:flex beats [hidden]
         try { if (localGuestOpen() && G.gRestartAsk) G.gRestartAsk.classList.add('hide'); } catch (e) { }
       }
       function restartAskConfirm() { restartAskHide(); restartSession(); }
@@ -56976,7 +56977,7 @@ async function encodeMp4(framesObj, opts) {
             G.gRestartAsk.classList.remove('hide'); shown = true;
           }
         } catch (e) { }
-        if (!shown) { const el = restartAskMain(); el.querySelector('.ra-sub').textContent = sub; el.hidden = false; }
+        if (!shown) { const el = restartAskMain(); el.querySelector('.ra-sub').textContent = sub; el.hidden = false; el.style.display = 'flex'; }
         _restartAskTimer = setTimeout(restartAskHide, 8000);   // closes by itself: the session carries on
       }
       if (restartSessionBtn) restartSessionBtn.addEventListener('click', (e) => { e.stopPropagation(); restartTap(); });
@@ -105977,7 +105978,7 @@ function renderTabletBridgeSetup(info) {
         if (!multi && !guestPickOn) return [];
         var out = [];
         var add = function (k) { if (k && out.indexOf(k) < 0) out.push(k); };
-        var frames = (typeof myFrames !== 'undefined' && Array.isArray(myFrames)) ? myFrames : [];
+        var frames = (typeof orderedMyFrames === 'function') ? orderedMyFrames() : ((typeof myFrames !== 'undefined' && Array.isArray(myFrames)) ? myFrames : []);   // Custom frame order, when on
         var anyChooseIds = chooseIds.slice();
         guestDesigns.forEach(function (sl) {
           if (sl && Array.isArray(sl.chooseIds)) {
@@ -123800,6 +123801,9 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           }
           try { await loadProfiles(); } catch (e) { }
           try { await loadMyThemes(); } catch (e) { }
+          // Custom frame order and desk "My presets" changed on another device show here too, not only after a restart.
+          try { if (typeof loadFrameOrder === 'function') await loadFrameOrder(); } catch (e) { }
+          try { if (typeof loadMyEditPresets === 'function') await loadMyEditPresets(); } catch (e) { }
           if (manual) {
             if (syncErr && !pulled && !didPush) {
               setSaveNote((DESKTOP ? 'Offline — saved on this laptop.' : 'Offline — saved on this device.'), 'warn');
@@ -130556,8 +130560,9 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         try { guestRender(); } catch (e) { }
       }
       async function loadFrameOrder() {
+        var before = JSON.stringify(frameOrder);
         try { var loc = JSON.parse(localStorage.getItem(frameOrderKey()) || 'null'); if (loc) { var c = frameOrderClean(loc); if (c) frameOrder = c; } } catch (e) { }
-        if (frameOrder.on) frameOrderChanged();
+        if (JSON.stringify(frameOrder) !== before) frameOrderChanged();   // (Sync now calls this again: no redraw when nothing changed)
         if (!canSyncServer()) return;
         try {
           var r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody({ action: 'frameorder-get' }) });

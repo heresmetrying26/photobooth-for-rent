@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-10 - USB camera gone: no black session; diagnostics log carries the camera log (Desktop 1.1.171, Android 1.2.86, iPad 1.1.92)
+
+- **Field report (video + diagnostics log, Huawei MatePad 11.5 + Canon R50 over USB, Android 1.2.85, custom frame `myframe`):** after Tap to start the screen goes black with only Cancel / Filters; about 40 `startSession` steps that day and not one `captureShot`, no `ERR`. So each session waits before the countdown (`camLiveWake` / `camEnsureLive` / `usbFreshLive` waiting for a new live-view picture from the camera service); why the R50 sends none is still unknown.
+- **Gap:** "Send diagnostics log" / "Copy log" had only the steps; the camera's own events (`usbLog`, `pb_usb_log`: live-wake, live-fresh, live-sleep, errors) were only in Camera menu > "Copy camera log", so a second log had to be requested.
+- **Change:** `boxCamLog()` turns `pbCameraLog()` into short `cam HH:MM:SS kind {...}` lines. Copy log adds them under "--- camera log ---"; Send appends them to `appLog` (after the laptop app's log, so the server's newest-end cut keeps them). No server change (`diagmail.mjs` already mails `appLog`). Checked in the preview with a seeded camera log; `test-diagmail` passes.
+- **Cause (from the camera log the client then copied):** the R50 fell off USB three times (`drop` GONE, `drop-usb listed:[]`); the Epson L3210 and the USB LAN adapter on the same hub left and came back at the same moments, so the hub / OTG adapter is losing power. While the Canon was gone a UVC device 1d6b:1002 "Fic760xTargo" appeared and the booth opened it as a webcam (probably the camera re-enumerating in a webcam mode; not confirmed). The video's sessions (16:17:23, 16:17:40) fall right after the 16:17:20 drop. Client advice: powered hub or camera direct, mains power, Auto power off Disable.
+- **Booth change:** `usbCamGone()` (USB camera chosen, `usbCam.camera` null, not a Sony deep sleep). `beginGuestFlow` refuses to start with a toast ("The camera is not connected. Reconnecting…") and keeps/starts `cameraLost()` reconnecting; `startSession` ends the session the same way if the camera is gone after Get ready, before the countdown. Logged as `start-refused` (camera log) and a STEP. Checked in the preview (USB camera selected, none connected: message, no session, reconnecting). The "before countdown" path was not exercised; no real camera run.
+
+
 ## 2026-12-10 - Print alignment (Scale / Horizontal / Vertical), guest Start over, looks on Check your photos (unreleased)
 
 - **Field report (Bongalow, laptop app + guest monitor, 2x HiTi P525, 2-strip 4x6 cut):** some layouts print with a white line at the top or bottom; the printer's cut is off-centre (a sliver of one strip on the other). Their previous app had "Printer alignment" (Scale 98, Horizontal 0, Vertical 3 on their HiTi). Also asked: go back to the filter choices on the guest screen; let guests cancel and start again from Choose your layout without paying again.

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.171', date: '2026-12-10' },
   { version: '1.1.170', date: '2026-12-10' },
   { version: '1.1.169', date: '2026-12-10' },
   { version: '1.1.168', date: '2026-12-08' },
@@ -461,6 +462,14 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-10', title: 'Desktop 1.1.171, Android 1.2.86, iPad & iPhone 1.1.92 & Website: a clear message when the camera is unplugged, instead of a black screen', for: ['website', 'app', 'android', 'ipad'], app: '1.1.171', android: '1.2.86', ipad: '1.1.92',
+    items: [
+      '📷 Using a DSLR or mirrorless camera on a USB cable: if the camera drops off (cable, USB hub without its own power, camera switched off or asleep), tapping Start no longer opens a black screen. The booth says the camera is not connected and keeps reconnecting by itself. Tap Start again once the camera is back.',
+      '🔌 If your camera keeps dropping off on a tablet, use a USB hub that has its own power adapter (or plug the camera straight into the tablet), run the camera on its mains adapter, and set the camera\'s Auto power off to Disable.',
+      '🧰 Send diagnostics log and Copy log now include the camera\'s own log, so support can see what the camera did from one log.'
+    ]
+  },
   {
     date: '2026-12-10', title: 'Desktop 1.1.170 & Website: move and resize your prints on the paper, and let guests start over', for: ['website', 'app'], app: '1.1.170',
     items: [

@@ -48637,6 +48637,23 @@ async function encodeMp4(framesObj, opts) {
         cameraError.style.display = 'flex';
         recDot.style.display = 'none';
       }
+      // The USB camera (DSLR / mirrorless) is chosen but not connected: it fell off USB and the booth is still reconnecting.
+      // A Sony let go of on purpose after a long idle (camDeep) is not "gone": the session reconnects it.
+      // Client 2026-12-10 (MatePad + Canon R50 on a hub that kept losing power): guests could still tap Start and got a black
+      // screen with only Cancel, because there was no camera to show. Starting is refused with a message instead (usbCamGoneStop).
+      function usbCamGone() {
+        try { return !!(cameraSelect && cameraSelect.value === USB_CAM_ID && !usbCam.camera && !camDeep); } catch (e) { return false; }
+      }
+      const USB_GONE_MSG = 'The camera is not connected. Reconnecting\u2026 Check the camera is switched on and its USB cable (and the USB hub\u2019s power) is plugged in.';
+      // Says why nothing starts, and makes sure the booth keeps trying to reconnect. Returns true when the camera is gone.
+      function usbCamGoneStop(where) {
+        if (!usbCamGone()) return false;
+        try { if (typeof window.pbDiag === 'function') window.pbDiag('STEP', 'Start refused: camera not connected (' + where + ')', { where: where }, true); } catch (e) { }
+        try { usbLog('start-refused', { where: where, camera: usbCam.name || '', dropWhy: usbCam.dropWhy || '' }); } catch (e) { }
+        try { showToast(USB_GONE_MSG, 6000); } catch (e) { }
+        try { if (!reconnectTimer && !usbCam.initing) cameraLost(); else showReconnecting(); } catch (e) { }
+        return true;
+      }
       function cameraLost() {
         if (reconnectTimer) return;
         streamActive = false;
@@ -58611,6 +58628,12 @@ async function encodeMp4(framesObj, opts) {
           if (!okWake && !streamActive) { endCancelledSession(); return; }
         }
         await camEnsureLive();       // the camera may have rested while "Get ready" waited for Start: bring the picture back before the countdown
+        // The camera fell off USB while the guest was on Get ready (or before): end the session with a message, not a black countdown.
+        if (!sess.cancelled && usbCamGone()) {
+          endCancelledSession();
+          usbCamGoneStop('before countdown');
+          return;
+        }
         if (readyGoPromise && !sess.cancelled) { await readyGoPromise; }
         if (sess.cancelled) { endCancelledSession(); return; }
         try { sess.paidCredit = typeof payCredit === 'function' ? payCredit() : null; } catch (e) { }   // given back by Start over
@@ -107054,6 +107077,7 @@ function renderTabletBridgeSetup(info) {
           showDriveFolderError('Type a folder name first.');
           return;
         }
+        if (usbCamGoneStop('tap to start')) return;   // no camera on USB: say so, never open a black session
         flowBusy = true; flowStartedAt = Date.now();
         try {
           clearTimeout(resultTimer);
@@ -133303,6 +133327,32 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         try { if (typeof window.pbAppLogTail === 'function') return Promise.resolve(window.pbAppLogTail(max)).then(function (t) { return typeof t === 'string' ? t : ''; }, function () { return ''; }); } catch (e) { }
         return Promise.resolve('');
       }
+      // The USB camera's own events (Camera menu > "Copy camera log": live view on / off, waits for a picture, errors), one line each.
+      // Client 2026-12-10 (Android tablet + Canon R50, black screen after Tap to start): the steps showed every session stopping
+      // before the countdown but not why, and a second log had to be asked for. Empty when no USB camera was used.
+      function boxCamLog() {
+        try {
+          var raw = typeof window.pbCameraLog === 'function' ? String(window.pbCameraLog() || '') : '';
+          if (!raw) return '';
+          return raw.split('\n').map(function (l) {
+            try {
+              var e = JSON.parse(l), d = new Date(e.t), rest = {};
+              for (var k in e) if (k !== 't' && k !== 'kind') rest[k] = e[k];
+              var hh = isNaN(d) ? '' : ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2) + ' ';
+              var j = JSON.stringify(rest);
+              return 'cam ' + hh + (e.kind || '') + (j !== '{}' ? ' ' + j : '');
+            } catch (er) { return 'cam ' + l; }
+          }).join('\n');
+        } catch (e) { return ''; }
+      }
+      // App log + camera log, camera last: the server keeps the newest end of this text, and the camera lines are short.
+      function boxExtraLog(max) {
+        return boxAppLog(max).then(function (appLog) {
+          var cam = boxCamLog();
+          if (!cam) return appLog;
+          return (appLog ? appLog + '\n' : '') + '--- camera log (Camera menu > Copy camera log) ---\n' + cam;
+        });
+      }
       function sendDiagLog() {
         var btn = document.getElementById('diagMailSend');
         if (window.__pbIosOnline === false || navigator.onLine === false) {
@@ -133314,7 +133364,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         boxAdd('STEP', 'Diagnostics log sent by user', null, Date.now());
         var ctl = (typeof AbortController === 'function') ? new AbortController() : null;
         var to = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) { } }, 25000);
-        boxAppLog(6000).then(function (appLog) {
+        boxExtraLog(6000).then(function (appLog) {
           var rep = boxReport('');
           if (appLog) rep.appLog = appLog;
           return fetch(MAIL_API, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify(rep), signal: ctl ? ctl.signal : undefined });
@@ -133331,7 +133381,9 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
       function copyDiagLog() {
         // On the Windows / Mac app the end of the app's own log (camera.log) goes after the steps.
         boxAppLog(12000).then(function (appLog) {
-          var txt = boxText() + (appLog ? '\n\n--- app log (camera.log in the app data folder) ---\n' + appLog : '');
+          var cam = boxCamLog();
+          var txt = boxText() + (appLog ? '\n\n--- app log (camera.log in the app data folder) ---\n' + appLog : '') +
+            (cam ? '\n\n--- camera log (Camera menu > Copy camera log) ---\n' + cam : '');
           var done = function () { mailStatus('Log copied. Paste it into a message to support.'); };
           var fallback = function () {
             try {

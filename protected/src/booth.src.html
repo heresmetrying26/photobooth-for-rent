@@ -65405,7 +65405,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // Borderless is sent by the Android app to Wi-Fi / driverless USB printers. On the website and the laptop app the
         // printer driver decides the margins, so the switch is hidden there.
         const bl = !!(window.__PBNet && typeof window.__PBNet.scan === 'function');
-        document.getElementById('borderlessRow').hidden = !bl;
+        // A class, not the hidden attribute: .switch-row's display:flex beat [hidden], so the dead switch showed on Windows.
+        document.getElementById('borderlessRow').classList.toggle('hidden', !bl);
         borderlessHint.hidden = !bl;
         borderlessToggle.checked = !!printPrefs.borderless;
         let hint = 'Prints edge-to-edge without margins or scaling on supported photo printers.';

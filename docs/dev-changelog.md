@@ -22,6 +22,11 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Cause (from the camera log the client then copied):** the R50 fell off USB three times (`drop` GONE, `drop-usb listed:[]`); the Epson L3210 and the USB LAN adapter on the same hub left and came back at the same moments, so the hub / OTG adapter is losing power. While the Canon was gone a UVC device 1d6b:1002 "Fic760xTargo" appeared and the booth opened it as a webcam (probably the camera re-enumerating in a webcam mode; not confirmed). The video's sessions (16:17:23, 16:17:40) fall right after the 16:17:20 drop. Client advice: powered hub or camera direct, mains power, Auto power off Disable.
 - **Booth change:** `usbCamGone()` (USB camera chosen, `usbCam.camera` null, not a Sony deep sleep). `beginGuestFlow` refuses to start with a toast ("The camera is not connected. Reconnecting…") and keeps/starts `cameraLost()` reconnecting; `startSession` ends the session the same way if the camera is gone after Get ready, before the countdown. Logged as `start-refused` (camera log) and a STEP. Checked in the preview (USB camera selected, none connected: message, no session, reconnecting). The "before countdown" path was not exercised; no real camera run.
 
+## 2026-12-10 - Borderless switch showed on Windows / website (unreleased)
+
+- **Field report (HiTi on Windows):** client asked why the 4R print settings have "Borderless, no trimming" but the strip printer card does not.
+- **Cause:** `#borderlessRow` is meant to show only when `window.__PBNet` exists (Android app; borderless is only sent there, see `wifiOpts`). It was hidden with the `hidden` attribute, but `.switch-row { display:flex }` overrides `[hidden]`, so the dead switch showed on the laptop app and the website. The per-printer cards built in JS (e.g. the strip printer slot) never had one, which is correct.
+- **Fix:** `classList.toggle('hidden', !bl)` (`.hidden` is `display:none !important`). Not checked in a rendered booth; no printing change.
 
 ## 2026-12-10 - Print alignment (Scale / Horizontal / Vertical), guest Start over, looks on Check your photos (unreleased)
 

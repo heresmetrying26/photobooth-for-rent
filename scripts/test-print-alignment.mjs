@@ -1,0 +1,102 @@
+// Behaviour tests for Print alignment (Scale / Horizontal / Vertical), per printer, in Print settings.
+// Run: node scripts/test-print-alignment.mjs      (no printer or browser needed)
+//
+// Why: a HiTi P525 client (laptop app, 2-strip 4x6 sheets cut by the printer) saw a white line at the top or bottom of some layouts and a cut
+// that was not in the middle (a sliver of one strip on the other). Their old app had "Printer alignment": Scale, Horizontal and Vertical.
+// The booth now keeps s (scale %), x and y (mm) with the per-printer Edges and edgeAdjust scales and moves the page, filling what the move
+// uncovers with the page's own edge pixels (so a coloured frame never gets a white band).
+// What this proves: the real cleanEdges / edgeAdjust / alignFillGaps code, run against stand-in canvases: clamping, where the picture lands
+// for a move and a scale, the sideways-layout mapping, and that the gap is filled from the edge rows, not left white.
+// What it CANNOT prove: how far the client's printer is really off. That still needs their test prints.
+import { strict as assert } from 'node:assert';
+import { assemble } from './assemble-booth.mjs';
+
+let passed = 0;
+const test = (name, fn) => { try { fn(); passed++; console.log('PASS: ' + name); } catch (e) { console.error('FAIL: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } };
+
+const html = assemble().html;
+const between = (from, to) => {
+  const a = html.indexOf(from), b = a < 0 ? -1 : html.indexOf(to, a);
+  assert.ok(a >= 0 && b > a, 'found: ' + from.slice(0, 50));
+  return html.slice(a, b);
+};
+const cleanSrc = between('const EDGE_MAX = 10, EDGE_MIN = -5;', 'function printTxt(');
+const adjSrc = between('function edgeAdjust(c) {', 'function reapplyFiltersToShots() {');
+
+function fakeCanvas() {
+  const cv = { width: 0, height: 0, _ctx: null };
+  cv.getContext = () => {
+    if (cv._ctx) return cv._ctx;
+    const ctx = { calls: [], fills: [] };
+    ctx.fillRect = (...a) => ctx.fills.push(a);
+    ctx.drawImage = (...a) => ctx.calls.push(a);
+    for (const m of ['save', 'restore', 'setTransform']) ctx[m] = () => { };
+    cv._ctx = ctx;
+    return ctx;
+  };
+  return cv;
+}
+const make = (edges) => new Function('document', 'pbReleaseCanvas', 'printPrefs', 'printSize', 'isReceiptPaper', 'paperFor',
+  cleanSrc + '\n' + adjSrc + '\n; return { cleanEdges, edgeAdjust, edgesAreSet, alignIsSet };')(
+  { createElement: () => fakeCanvas() }, () => { }, { edges }, '4x6', () => false, () => ({ w: 101.6, h: 152.4 }));
+
+// A 4x6 page at 300 dpi: 1200 x 1800, ~11.81 px per mm.
+const page = (turned) => { const c = fakeCanvas(); c.width = 1200; c.height = 1800; if (turned) c._pbTurned = true; c.getContext('2d'); return c; };
+const ppm = 1800 / 152.4;
+const mainDraw = (c) => c._ctx.calls.find(a => a.length === 5);   // the picture itself: drawImage(tmp, x, y, w, h)
+
+test('cleanEdges keeps old saves working and clamps the new fields', () => {
+  const { cleanEdges } = make({});
+  assert.deepEqual(cleanEdges({ t: 1, b: 0, l: 0, r: 0 }), { t: 1, b: 0, l: 0, r: 0, s: 100, x: 0, y: 0 });
+  assert.deepEqual(cleanEdges({ s: 200, x: -40, y: 3.3 }), { t: 0, b: 0, l: 0, r: 0, s: 110, x: -10, y: 3.5 });
+  assert.equal(cleanEdges({ s: 'x' }).s, 100);
+});
+
+test('nothing set: the page is not touched', () => {
+  const { edgeAdjust } = make({ t: 0, b: 0, l: 0, r: 0 });
+  const c = page(); edgeAdjust(c);
+  assert.equal(c._ctx.calls.length, 0);
+});
+
+test('Vertical +3 mm moves the whole picture down 3 mm and fills the top from the first row', () => {
+  const { edgeAdjust } = make({ y: 3 });
+  const c = page(); edgeAdjust(c);
+  const m = mainDraw(c);
+  assert.equal(m[1], 0); assert.equal(m[2], Math.round(3 * ppm)); assert.equal(m[3], 1200); assert.equal(m[4], 1800);
+  const top = c._ctx.calls.find(a => a.length === 9 && a[2] === 0 && a[4] === 1 && a[6] === 0);   // source row 0 stretched into the top band
+  assert.ok(top, 'top band filled from the page\'s first row');
+  assert.ok(top[8] >= Math.round(3 * ppm), 'band reaches the picture');
+  assert.ok(c._pbEdgeDone);
+});
+
+test('Horizontal -1 mm moves left (a 2-strip sheet moves against the cutter) and fills the right side', () => {
+  const { edgeAdjust } = make({ x: -1 });
+  const c = page(); edgeAdjust(c);
+  const m = mainDraw(c);
+  assert.equal(m[1], -Math.round(ppm));
+  const right = c._ctx.calls.find(a => a.length === 9 && a[1] === 1199 && a[3] === 1);
+  assert.ok(right, 'right band filled from the last column');
+});
+
+test('Scale 98% shrinks about the centre', () => {
+  const { edgeAdjust } = make({ s: 98 });
+  const c = page(); edgeAdjust(c);
+  const m = mainDraw(c);
+  assert.equal(m[3], 1176); assert.equal(m[4], 1764);
+  assert.equal(m[1], 12); assert.equal(m[2], 18);
+});
+
+test('a sideways layout: Horizontal follows the layout (its right is the sheet\'s down)', () => {
+  const { edgeAdjust } = make({ x: 2 });
+  const c = page(true); edgeAdjust(c);
+  const m = mainDraw(c);
+  assert.equal(m[1], 0); assert.equal(m[2], Math.round(2 * ppm));
+});
+
+test('Edges alone still leave a white margin (unchanged behaviour)', () => {
+  const { edgeAdjust } = make({ t: 2 });
+  const c = page(); edgeAdjust(c);
+  assert.equal(c._ctx.calls.filter(a => a.length === 9).length, 0, 'no edge fill without alignment');
+});
+
+console.log(passed + ' checks passed');

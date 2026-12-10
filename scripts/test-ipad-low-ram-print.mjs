@@ -322,7 +322,9 @@ test('booth.html: edgeAdjust releases its temporary full-size canvas', () => {
   };
   const edgeAdjust = new Function(
     'document', 'cleanEdges', 'printPrefs', 'printSize', 'isReceiptPaper', 'paperFor', 'pbReleaseCanvas',
-    html.slice(a, b) + '; return edgeAdjust;'
+    'function edgesAreSet(e) { return !!(e && (e.t || e.b || e.l || e.r || (e.s && e.s !== 100) || e.x || e.y)); }\n'
+    + 'function alignIsSet(e) { return !!(e && ((e.s && e.s !== 100) || e.x || e.y)); }\n'
+    + html.slice(a, b) + '; return edgeAdjust;'
   )(
     doc, (e) => e, { edges: { t: 2, b: 2, l: 2, r: 2 } }, '4x6', () => false, () => ({ w: 101.6, h: 152.4 }),
     (cv) => { released.push(cv); cv.width = 0; cv.height = 0; }

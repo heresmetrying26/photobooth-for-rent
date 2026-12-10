@@ -33116,6 +33116,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
                 id="allowRetakeToggle" checked> Allow retakes</label>
             <p class="panel-hint" id="allowRetakeHint" style="display:none; margin:2px 0 0;">On: guests can redo any
               photo (events). Off: guests can only Cancel and start over (bazaars, pay per print).</p>
+            <label class="toggle-row" id="guestRestartRow" style="margin-top:6px;"><input type="checkbox"
+                id="guestRestartToggle"> Guests can start over (back to Choose your layout)</label>
+            <p class="panel-hint" id="guestRestartHint" style="margin:2px 0 0;">Shows a <b>Start over</b> button on the guest
+              screen while the photos are taken and checked. It throws this guest&rsquo;s photos away and goes back to
+              Choose your layout. A guest who paid keeps the payment and still sees only the layouts they paid for.</p>
             <label class="toggle-row" id="reviewFramingRow" style="margin-top:6px;"><input type="checkbox"
                 id="reviewFramingToggle"> Reposition &amp; resize shots before printing</label>
             <p class="panel-hint" id="reviewFramingHint" style="margin:2px 0 0;">On: on the preview screen before
@@ -35648,6 +35653,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
           </div>
           <div class="sc-row">
             <button type="button" class="sc-btn sc-danger" id="cancelSessionBtn" hidden>&#10005; Cancel</button>
+            <button type="button" class="sc-btn" id="restartSessionBtn" hidden>&#8634; Start over</button>
             <button type="button" class="sc-btn sc-strong" id="retakeBtn" hidden>&#8634; Retake</button>
             <button type="button" class="sc-btn sc-done" id="doneBtn" hidden>Done</button>
             <button type="button" class="sc-btn" id="stageLookBtn">🎨 Filters &#9662;</button>
@@ -36051,8 +36057,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
                           trimming</span><input type="checkbox" id="borderlessToggle"></label>
                       <p class="panel-hint" id="borderlessHint" style="margin:2px 0 8px;"></p>
                       <details class="pb-more" id="edgeAdjDetails" style="margin-top:6px;background:#fff;">
-                        <summary>Edges &amp; margin adjustment <small>Fix cut-off sides or white lines (0.5 mm steps)</small></summary>
+                        <summary>Print alignment &amp; edges <small>Scale, move up/down/left/right, fix cut-off sides or white lines</small></summary>
                         <div class="pb-more-body" id="edgeAdjBox">
+                          <p class="sub-label" style="margin:4px 0 6px;">Print alignment</p>
+                          <div id="alignAdjGrid"></div>
+                          <p class="panel-hint" id="alignAdjHint" style="margin:4px 0 10px;"></p>
                           <p class="sub-label" style="margin:4px 0 6px;">Edges (margins)</p>
                           <div id="edgeAdjGrid"
                             style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px 16px;max-width:520px;">
@@ -56882,6 +56891,44 @@ async function encodeMp4(framesObj, opts) {
         if (sess.decoEnd) sess.decoEnd('cancel');
       }
       cancelSessionBtn.addEventListener('click', cancelSession);
+      // "Guests can start over" (Setup, off by default): Start over cancels like Cancel, then (endCancelledSession) gives back the
+      // payment this session used and beginGuestFlow goes round to Choose your layout again instead of the welcome screen.
+      var guestRestartOn = false, sessRestartPending = false;
+      const restartSessionBtn = document.getElementById('restartSessionBtn');
+      function restartSession() {
+        if (!guestRestartOn || !sess || sess.cancelled) return;
+        sess.restart = true;
+        cancelSession();
+      }
+      function syncRestartBtns() {
+        const on = !!(guestRestartOn && sess && !sess.cancelled && !cancelSessionBtn.hidden && state === 'capturing');
+        if (restartSessionBtn) restartSessionBtn.hidden = !on;
+        try { if (localGuestOpen() && G.gRestart) G.gRestart.classList.toggle('hide', !on); } catch (e) { }
+      }
+      // Two taps (within 4 s) so a stray tap during a pose does not throw the photos away.
+      var _restartArmAt = 0, _restartArmTimer = null;
+      function restartLabels(armed) {
+        const txt = armed ? '↺ Tap again to start over' : '↺ Start over';
+        if (restartSessionBtn) restartSessionBtn.textContent = txt;
+        try { if (localGuestOpen() && G.gRestart) G.gRestart.textContent = txt; } catch (e) { }
+      }
+      function restartTap() {
+        clearTimeout(_restartArmTimer);
+        if (Date.now() - _restartArmAt < 4000) { _restartArmAt = 0; restartLabels(false); restartSession(); return; }
+        _restartArmAt = Date.now(); restartLabels(true);
+        _restartArmTimer = setTimeout(() => { _restartArmAt = 0; restartLabels(false); }, 4000);
+      }
+      if (restartSessionBtn) restartSessionBtn.addEventListener('click', (e) => { e.stopPropagation(); restartTap(); });
+      try { new MutationObserver(syncRestartBtns).observe(cancelSessionBtn, { attributes: true, attributeFilter: ['hidden'] }); } catch (e) { }
+      (function () {
+        const t = document.getElementById('guestRestartToggle');
+        if (!t) return;
+        t.checked = guestRestartOn;
+        t.addEventListener('change', () => {
+          guestRestartOn = t.checked; syncRestartBtns();
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        });
+      })();
       function cancelReady(e) { e.preventDefault(); e.stopPropagation(); cancelSession(); }
       document.getElementById('readyCancelBtn').addEventListener('click', cancelReady);
       document.getElementById('readyHandsCancelBtn').addEventListener('click', cancelReady);
@@ -58375,6 +58422,7 @@ async function encodeMp4(framesObj, opts) {
       }
 
       function endCancelledSession() {
+        const restart = !!(sess && sess.restart), paidBack = restart && sess ? sess.paidCredit : null;
         esp32LastCancelAt = Date.now();
         if (typeof cashSend === 'function') { try { cashSend('session_cancel'); } catch (e) { } }
         if (typeof stopFlipAutoPlay === 'function') stopFlipAutoPlay();
@@ -58407,6 +58455,14 @@ async function encodeMp4(framesObj, opts) {
         updateUI();
         guestCall('reviewEnd');
         guestRender();
+        if (restart) {
+          // Start over: the payment comes back (the next countdown uses it again) and the guest flow returns to Choose your layout.
+          try { if (paidBack && typeof setPayCredit === 'function') setPayCredit(paidBack); } catch (e) { }
+          sessRestartPending = true;
+          try { if (typeof window.pbDiag === 'function') window.pbDiag('STEP', 'Guest pressed Start over' + (paidBack ? ' (payment kept)' : ''), null); } catch (e) { }
+          showToast('Starting over \u2014 choose your layout.', 3000);
+          return;
+        }
         try { camSleepNow(); } catch (e) { }
         showToast('Session cancelled \u2014 nothing was saved.');
       }
@@ -58557,6 +58613,7 @@ async function encodeMp4(framesObj, opts) {
         await camEnsureLive();       // the camera may have rested while "Get ready" waited for Start: bring the picture back before the countdown
         if (readyGoPromise && !sess.cancelled) { await readyGoPromise; }
         if (sess.cancelled) { endCancelledSession(); return; }
+        try { sess.paidCredit = typeof payCredit === 'function' ? payCredit() : null; } catch (e) { }   // given back by Start over
         consumePayCredit();          // the paid session is used once the countdown starts (Cancel at Get ready keeps it)
         countingDown = true;
         if (typeof cashSend === 'function') { try { cashSend('session_start'); } catch (e) { } }
@@ -68347,7 +68404,7 @@ async function encodeMp4(framesObj, opts) {
         const adjTxt = colorAdjSummaryText(col);
         const hasAdj = !!(col.brightness || col.red || col.green || col.blue || col.hue || col.sat);
         const e = opts.edges || { t: 0, b: 0, l: 0, r: 0 };
-        const eSet = !!(e.t || e.b || e.l || e.r);
+        const eSet = edgesAreSet(e);
         const fmtMm = v => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(1) + ' mm';
         const p1Name = forceStrip === true ? (printerMap[pSize] || printerFor(pSize)) : printerFor(printSize);
         const refreshAll = () => { try { refreshStripPrinterUI(); } catch (e) { } refreshExtraPrintersUI(); };
@@ -68473,6 +68530,14 @@ async function encodeMp4(framesObj, opts) {
             }));
           }
 
+          body.appendChild(Object.assign(mkP('sub-label', 'Print alignment'), { style: 'margin:10px 0 6px;' }));
+          body.appendChild(buildAlignGrid(cleanEdges(e), (ak, d) => {
+            const cur = cleanEdges(optsOfPrinter(pName).edges);
+            cur[ak] = cur[ak] + d;
+            saveOptsForPrinter(pName, { edges: cleanEdges(cur) });
+            refreshAll();
+          }));
+          body.appendChild(Object.assign(mkP('panel-hint', ALIGN_HINT), { style: 'margin:4px 0 6px;' }));
           body.appendChild(Object.assign(mkP('sub-label', 'Edges (margins)'), { style: 'margin:10px 0 6px;' }));
           const eGrid = document.createElement('div');
           eGrid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px 16px;max-width:520px;';
@@ -68496,7 +68561,7 @@ async function encodeMp4(framesObj, opts) {
           });
           if (eSet) {
             const rst = document.createElement('button'); rst.type = 'button'; rst.className = 'print-size-btn'; rst.textContent = 'Reset to 0'; rst.style.cssText = 'justify-self:start;margin:0;';
-            rst.addEventListener('click', () => { saveOptsForPrinter(pName, { edges: { t: 0, b: 0, l: 0, r: 0 } }); refreshAll(); });
+            rst.addEventListener('click', () => { saveOptsForPrinter(pName, { edges: cleanEdges({}) }); refreshAll(); });
             eGrid.appendChild(rst);
           }
           body.appendChild(eGrid);
@@ -69833,8 +69898,21 @@ async function encodeMp4(framesObj, opts) {
           grid.appendChild(reset);
         }
         EDGE_SIDES.forEach(([k]) => { const s = grid.querySelector('[data-edgeval="' + k + '"]'); if (s) s.textContent = fmt(e[k]); });
+        const aGrid = document.getElementById('alignAdjGrid');
+        if (aGrid) {
+          aGrid.innerHTML = '';
+          aGrid.appendChild(buildAlignGrid(e, (k, d) => {
+            const cur = cleanEdges(printPrefs.edges);
+            cur[k] = cur[k] + d;
+            printPrefs.edges = cleanEdges(cur);
+            printPrefsChanged();
+            refreshEdgeAdjUI();
+          }));
+          const aHint = document.getElementById('alignAdjHint');
+          if (aHint) aHint.textContent = ALIGN_HINT;
+        }
         const reset = document.getElementById('edgeAdjReset');
-        if (reset) reset.hidden = !(e.t || e.b || e.l || e.r);
+        if (reset) reset.hidden = !edgesAreSet(e);
         document.getElementById('edgeAdjHint').textContent = 'The preview shows the page the app sends. A borderless printer then enlarges it a little, which the preview cannot show, so use Print edge test: it prints a scale on every side, and the first bar you can see on a side is the number to set there. A side cut off: press +. A thin white line: press −. Each press is 0.5 mm. The edge test is always printed without these Edges, so its numbers stay true: print a photo to see the change. Edges cannot remove a border the printer keeps by itself (about 3 mm of white on every side): turn Borderless on for that.';
       }
       // Edge test sheet: on every side a row of bars, each 0.5 mm longer than the one before, starting at the paper edge.
@@ -70606,8 +70684,41 @@ async function encodeMp4(framesObj, opts) {
       function cleanEdges(e) {
         e = e && typeof e === 'object' ? e : {};
         const v = (x) => { x = Math.round((Number(x) || 0) * 2) / 2; return Math.max(EDGE_MIN, Math.min(EDGE_MAX, x)); };
-        return { t: v(e.t), b: v(e.b), l: v(e.l), r: v(e.r) };
+        // Print alignment (same setting, per printer): s = scale in % (100 = as is), x / y = move the whole picture in mm
+        // (+x right, +y down, as the guest sees the layout). Half steps; s 90-110 %, x / y -10..10 mm.
+        const h = (x, lo, hi, d) => { x = Number(x); if (!isFinite(x)) x = d; x = Math.round(x * 2) / 2; return Math.max(lo, Math.min(hi, x)); };
+        return { t: v(e.t), b: v(e.b), l: v(e.l), r: v(e.r), s: h(e.s, 90, 110, 100), x: h(e.x, -10, 10, 0), y: h(e.y, -10, 10, 0) };
       }
+      function edgesAreSet(e) { return !!(e && (e.t || e.b || e.l || e.r || (e.s && e.s !== 100) || e.x || e.y)); }
+      function alignIsSet(e) { return !!(e && ((e.s && e.s !== 100) || e.x || e.y)); }
+      // − / + rows for Scale, Horizontal and Vertical (Print settings and each extra printer's card). onStep(key, delta).
+      function buildAlignGrid(e, onStep) {
+        const rows = [['s', 'Scale', 0.5, '−', '+', 'smaller', 'bigger'], ['x', 'Horizontal', 0.5, '← Left', 'Right →', 'left', 'right'], ['y', 'Vertical', 0.5, '↑ Up', 'Down ↓', 'up', 'down']];
+        const fmt = (k, val) => k === 's' ? (Number(val) || 100).toFixed(1) + '%' : (val > 0 ? '+' : val < 0 ? '−' : '') + Math.abs(val).toFixed(1) + ' mm';
+        const g = document.createElement('div');
+        g.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px 16px;max-width:660px;';
+        rows.forEach(([k, name, step, lessTxt, moreTxt, lessAria, moreAria]) => {
+          const r = document.createElement('div');
+          r.style.cssText = 'display:flex;align-items:center;gap:6px;min-width:0;';
+          const sp = document.createElement('span'); sp.style.cssText = 'flex:1;min-width:72px;'; sp.textContent = name;
+          const mk = (txt, aria, d) => {
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'print-size-btn';
+            b.style.cssText = 'min-width:38px;margin:0;white-space:nowrap;'; b.textContent = txt;
+            b.setAttribute('aria-label', name + ': ' + aria + (k === 's' ? ' by 0.5%' : ' by 0.5 mm'));
+            b.addEventListener('click', () => onStep(k, d));
+            return b;
+          };
+          const val = document.createElement('span');
+          val.style.cssText = 'min-width:64px;text-align:center;font-variant-numeric:tabular-nums;';
+          val.textContent = fmt(k, e[k]);
+          r.append(sp, mk(lessTxt, lessAria, -step), val, mk(moreTxt, moreAria, step));
+          g.appendChild(r);
+        });
+        return g;
+      }
+      var ALIGN_HINT = 'Moves or resizes the whole print on the paper, for every layout on this printer. White line at the top and the bottom cut off: press Up. '
+        + 'White at the bottom: press Down. Two strips on one sheet that the printer cuts in the middle, with a sliver of one strip on the other: use Horizontal. '
+        + 'Thin white lines on every side: press + on Scale. Each press is 0.5 mm (Scale 0.5%). The gap left by a move is filled with the colour of your design’s edge, not white.';
       function printTxt(k) { return (printPrefs[k] || '').trim() || PRINT_TXT[k]; }
       function cleanPrintPrefs(p) {
         p = p && typeof p === 'object' ? p : {};
@@ -74283,6 +74394,7 @@ async function encodeMp4(framesObj, opts) {
         '<div class="lk hide" id="lk"><button class="lkpill" id="lkPill" type="button"></button><div class="lkrow hide" id="lkRow"></div></div></div>' +
         '<div class="side side-r">' +
         '<span class="chip" id="chip">Ready</span>' +
+        '<button class="gbtn grestart hide" id="gRestart" type="button" style="position:fixed;top:max(14px,2vh);left:max(14px,2vw);z-index:60;min-height:44px;padding:8px 18px;font-size:clamp(13px,1.1vw,20px);width:auto;">&#8634; Start over</button>' +
         '<div class="film" id="film"></div>' +
         '<div class="gb hide" id="gb"><button class="gbtn strong hide" id="gRetake" type="button"></button><button class="gbtn hide" id="gDone" type="button"></button></div>' +
         '<div class="side-r-res"><div class="gqr-wrap" id="gQrWrap"><div class="qrs hide" id="qrw"></div><button type="button" class="gqr-close" id="gQrClose">Close</button></div><div class="res-acts hide" id="gResActs"><button class="gbtn hide" id="gScan" type="button"></button><button class="gbtn strong hide" id="gPrint" type="button"></button><span class="g-tile-brk" aria-hidden="true"></span><button class="gbtn hide" id="gNext" type="button">Done</button></div></div>' +
@@ -74297,7 +74409,7 @@ async function encodeMp4(framesObj, opts) {
         G = {
           d, v: $g('v'), gv: $g('gv'), gCta: $g('gCta'), gCtaBtn: $g('gCtaBtn'), res: $g('res'), gCard: $g('gCard'), cd: $g('cd'), bar: $g('bar'), num: $g('num'), flash: $g('flash'), film: $g('film'),
           msg: $g('msg'), sub: $g('sub'), ev: $g('ev'), dt: $g('dt'), chip: $g('chip'), qrw: $g('qrw'), qrSig: '', fs: $g('fs'),
-          pk: $g('pk'), pkg: $g('pkg'), pkBack: $g('pkBack'), pkSig: '', gb: $g('gb'), gRetake: $g('gRetake'), gDone: $g('gDone'), wasRev: false,
+          pk: $g('pk'), pkg: $g('pkg'), pkBack: $g('pkBack'), pkSig: '', gb: $g('gb'), gRetake: $g('gRetake'), gDone: $g('gDone'), gRestart: $g('gRestart'), wasRev: false,
           gResActs: $g('gResActs'), gScan: $g('gScan'), gQrWrap: $g('gQrWrap'), gQrClose: $g('gQrClose'), gPrint: $g('gPrint'), gNext: $g('gNext'),
           gCopiesModal: $g('gCopiesModal'), gCopiesTitle: $g('gCopiesTitle'), gCopiesMinus: $g('gCopiesMinus'), gCopiesVal: $g('gCopiesVal'), gCopiesPlus: $g('gCopiesPlus'), gCopiesLeft: $g('gCopiesLeft'), gCopiesCancel: $g('gCopiesCancel'), gCopiesGo: $g('gCopiesGo'), gCopyN: 1, gCopyMax: 1,
           gReady: $g('gReady'), gReadyKicker: $g('gReadyKicker'), gReadyTitle: $g('gReadyTitle'), gReadySub: $g('gReadySub'), gReadyBtn: $g('gReadyBtn'),
@@ -74356,6 +74468,7 @@ async function encodeMp4(framesObj, opts) {
         // so they follow the same rules (Allow retakes, tap mode, …).
         G.gRetake.addEventListener('click', (e) => { e.stopPropagation(); retakeBtn.click(); });
         G.gDone.addEventListener('click', (e) => { e.stopPropagation(); doneBtn.click(); });
+        G.gRestart.addEventListener('click', (e) => { e.stopPropagation(); restartTap(); });
         G.film.addEventListener('click', (e) => {
           const el = e.target.closest('[data-i]');
           if (!el || !el.classList.contains('pick')) return;
@@ -74606,6 +74719,7 @@ async function encodeMp4(framesObj, opts) {
           G.gDone.textContent = doneBtn.textContent; G.gDone.classList.toggle('hide', !dn);
           G.gb.classList.toggle('hide', !r && !dn);
           if (G.d && G.d.body) G.d.body.classList.toggle('has-gb', !!(r || dn));
+          try { syncRestartBtns(); } catch (e) { }
           if (G.gResActs && typeof tabletGuestPrintState === 'function') {
             const ps = tabletGuestPrintState();
             const showAny = !!(ps.printShow || ps.nextShow);
@@ -77591,9 +77705,12 @@ function renderTabletBridgeSetup(info) {
       function printAdjustAll(pages) { (pages || []).forEach(printAdjust); return pages; }
       // Edges (Print settings, per printer): the page is redrawn so the picture starts that many mm in from each edge
       // (or past it, for a minus value). For a printer that trims a side, or leaves a white line there. Receipts are left alone.
+      // Print alignment (Scale / Horizontal / Vertical) then scales the picture about its centre and moves it; the gap a move or a
+      // smaller scale leaves is filled by stretching the page's own edge pixels (a frame's border colour), so it never prints white.
       function edgeAdjust(c) {
         var e = cleanEdges(printPrefs.edges);
-        if (!c || c._pbEdgeDone || !(e.t || e.b || e.l || e.r)) return c;
+        var hasA = alignIsSet(e);
+        if (!c || c._pbEdgeDone || !edgesAreSet(e)) return c;
         if (!printSize || isReceiptPaper(printSize)) return c;
         var paper = paperFor(printSize), w = c.width, h = c.height;
         if (!paper || !w || !h) return c;
@@ -77603,12 +77720,22 @@ function renderTabletBridgeSetup(info) {
         if (c._pbTurned) { T = e.l; R = e.t; B = e.r; L = e.b; }
         var x = L * ppm, y = T * ppm, dw = w - (L + R) * ppm, dh = h - (T + B) * ppm;
         if (dw < w * 0.5 || dh < h * 0.5) return c;
+        if (hasA) {
+          var k = e.s / 100, nw = dw * k, nh = dh * k;
+          x += (dw - nw) / 2; y += (dh - nh) / 2; dw = nw; dh = nh;
+          // +x right / +y down as the guest sees the layout; a layout turned 90° clockwise: its right is the sheet's down, its down the sheet's left.
+          var mx = e.x, my = e.y;
+          if (c._pbTurned) { var mx0 = mx; mx = -my; my = mx0; }
+          x += mx * ppm; y += my * ppm;
+          x = Math.round(x); y = Math.round(y); dw = Math.round(dw); dh = Math.round(dh);
+        }
         var tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;
         try {
           tmp.getContext('2d').drawImage(c, 0, 0);
           var ctx = c.getContext('2d');
           ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
           ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+          if (hasA) alignFillGaps(ctx, tmp, w, h, x, y, dw, dh);
           ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(tmp, x, y, dw, dh);
           ctx.restore();
@@ -77617,6 +77744,23 @@ function renderTabletBridgeSetup(info) {
           pbReleaseCanvas(tmp);
         }
         return c;
+      }
+
+      // Fills the page outside the moved / scaled picture (x, y, dw, dh) with the picture's own edge rows and columns stretched outward,
+      // so a frame's border colour carries on to the paper edge. Each band reaches 1 px under the picture so no hairline shows.
+      function alignFillGaps(ctx, src, w, h, x, y, dw, dh) {
+        var sw = src.width, sh = src.height, x2 = x + dw, y2 = y + dh;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        if (x > 0) ctx.drawImage(src, 0, 0, 1, sh, 0, y, x + 1, dh);
+        if (x2 < w) ctx.drawImage(src, sw - 1, 0, 1, sh, x2 - 1, y, w - x2 + 1, dh);
+        if (y > 0) ctx.drawImage(src, 0, 0, sw, 1, x, 0, dw, y + 1);
+        if (y2 < h) ctx.drawImage(src, 0, sh - 1, sw, 1, x, y2 - 1, dw, h - y2 + 1);
+        if (x > 0 && y > 0) ctx.drawImage(src, 0, 0, 1, 1, 0, 0, x + 1, y + 1);
+        if (x2 < w && y > 0) ctx.drawImage(src, sw - 1, 0, 1, 1, x2 - 1, 0, w - x2 + 1, y + 1);
+        if (x > 0 && y2 < h) ctx.drawImage(src, 0, sh - 1, 1, 1, 0, y2 - 1, x + 1, h - y2 + 1);
+        if (x2 < w && y2 < h) ctx.drawImage(src, sw - 1, sh - 1, 1, 1, x2 - 1, y2 - 1, w - x2 + 1, h - y2 + 1);
+        ctx.restore();
       }
 
       function reapplyFiltersToShots() {
@@ -78349,6 +78493,13 @@ function renderTabletBridgeSetup(info) {
         if (guestLookBase === null) guestLookBase = filterKey;     // not saved: Setup keeps its own look
         filterKey = k; markFilterChips(); applyLiveFilter(); try { renderSetupPreview(); } catch (e) { }
         guestLookOpen = false;
+        // On "Check your photos" the guest goes back to the looks: the photos already taken get the new look too.
+        if (sess && sess.reviewing && !sess.decorating) {
+          try { reapplyFiltersToShots(); } catch (e) { }
+          try { reviewFramingRedraw(); } catch (e) { }
+          try { updateFilmTrack(); guestCall('shots'); } catch (e) { }
+          try { if (guestOpen()) guestCall('review', previewCanvas.toDataURL('image/jpeg', 0.85)); } catch (e) { }
+        }
         clearTimeout(guestLookIdle); guestLookIdle = setTimeout(function () { if (state === 'idle') restoreGuestLook(); }, 90000);
         guestRender();
       }
@@ -78357,10 +78508,12 @@ function renderTabletBridgeSetup(info) {
         if (typeof tabletBridgeSync === 'function') tabletBridgeSync();
         if (!localGuestOpen()) return;
         try {
-          // Shown while the booth waits for the next guest (also over the welcome picture) and on "Get ready";
-          // never while choosing a layout, counting down, reviewing or on the result.
+          // Shown while the booth waits for the next guest (also over the welcome picture), on "Get ready" and on
+          // "Check your photos" (to go back and change the look of the photos taken); never while choosing a layout,
+          // counting down, decorating or on the result.
           var ready = readyOverlay.classList.contains('ready-active');
-          var show = guestLooksOn && isTraditional() && !pickOpen && (ready || state === 'idle') && !(sess && sess.reviewing);
+          var reviewing = !!(sess && sess.reviewing && !sess.decorating && !sess.cancelled);
+          var show = guestLooksOn && isTraditional() && !pickOpen && (ready || reviewing || state === 'idle');
           G.lk.classList.toggle('hide', !show);
           if (!show) { guestLookOpen = false; G.lkRow.classList.add('hide'); return; }
           G.lkPill.textContent = '✨ Look: ' + filterLabel(filterKey);
@@ -78385,9 +78538,13 @@ function renderTabletBridgeSetup(info) {
       // Each preview shows the live camera through that look.
       function guestLooksThumbs() {
         var sz = camVideoSize(), src = camFrameSource();
-        if (!guestOpen() || !guestLookOpen || !sz.w || (nativeCam.active && (!src || !src.width))) { if (guestLookTick && !guestOpen()) { clearInterval(guestLookTick); guestLookTick = null; } return; }
+        // Checking the photos: the previews show the guest's first photo (before any look), not the camera, which may be resting.
+        var shot0 = (sess && sess.reviewing && Array.isArray(shotCanvases)) ? shotCanvases.find(function (c) { return c && c.width; }) : null;
+        var still = shot0 ? (shot0._raw || shot0) : null;
+        if (still) { src = still; sz = { w: still.width, h: still.height }; }
+        if (!guestOpen() || !guestLookOpen || !sz.w || ((nativeCam.active || still) && (!src || !src.width))) { if (guestLookTick && !guestOpen()) { clearInterval(guestLookTick); guestLookTick = null; } return; }
         try {
-          var vw = nativeCam.active ? src.width : sz.w, vh = nativeCam.active ? src.height : sz.h, side = Math.min(vw, vh) * 0.8, sx = (vw - side) / 2, sy = (vh - side) / 2, mir = mirrorPreview();
+          var vw = (nativeCam.active || still) ? src.width : sz.w, vh = (nativeCam.active || still) ? src.height : sz.h, side = Math.min(vw, vh) * 0.8, sx = (vw - side) / 2, sy = (vh - side) / 2, mir = still ? false : mirrorPreview();
           if (!_guestThumbHostCv) { _guestThumbHostCv = document.createElement('canvas'); _guestThumbHostCv.width = 96; _guestThumbHostCv.height = 96; }
           var hctx = _guestThumbHostCv.getContext('2d');
           hctx.save();
@@ -107100,8 +107257,13 @@ function renderTabletBridgeSetup(info) {
             // show the Ready mirror & animated "Tap to start" beat before the countdown begins.
             var canBackToPick = didPickTop || keys.length > 1;
             var wantReady = canBackToPick || (typeof readyIntroOn !== 'undefined' && readyIntroOn && boothType === 'photo');
+            sessRestartPending = false;
             var sessRes = await startSession(wantReady ? false : skipReady, { canBack: canBackToPick });
             if (sessRes === '__back__' && canBackToPick) continue;
+            if (sessRestartPending) {                 // the guest pressed Start over: back to Choose your layout (payment kept)
+              sessRestartPending = false;      // no resetForNextGuest here: it clears the paid option, which picks the layouts shown
+              continue;
+            }
             break;
           }
         } catch (err) {
@@ -118314,6 +118476,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           }),
           colorAdj: Object.assign({}, colorAdj),
           guestLooks: guestLooksOn, guestLookSet: guestLookSet.slice(), guestLookMax: typeof guestLookMax !== 'undefined' ? guestLookMax : 6,
+          guestRestart: typeof guestRestartOn !== 'undefined' ? !!guestRestartOn : false,
           welcomeOn: welcomeOn,
           welcomeMsg: welcomeMsg,
           saverDimMin: saverDimMin, saverOffMin: saverOffMin,
@@ -118641,6 +118804,10 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           filterKey = _hasF ? s.filter : 'none';
           guestLookBase = null;
           if (typeof s.guestLooks === 'boolean') guestLooksOn = s.guestLooks;
+          if (typeof guestRestartOn !== 'undefined' && typeof s.guestRestart === 'boolean') {
+            guestRestartOn = s.guestRestart;
+            try { var _grt = document.getElementById('guestRestartToggle'); if (_grt) _grt.checked = guestRestartOn; } catch (e) { }
+          }
           var _capMax = typeof guestLookMax !== 'undefined' ? guestLookMax : GUEST_LOOK_MAX;
           if (Array.isArray(s.guestLookSet)) guestLookSet = s.guestLookSet.filter(function (k) { return typeof k === 'string'; }).slice(0, _capMax);
           try { refreshGuestLooksUI(); } catch (e) { }

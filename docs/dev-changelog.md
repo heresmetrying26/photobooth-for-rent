@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-10 - Print alignment (Scale / Horizontal / Vertical), guest Start over, looks on Check your photos (unreleased)
+
+- **Field report (Bongalow, laptop app + guest monitor, 2x HiTi P525, 2-strip 4x6 cut):** some layouts print with a white line at the top or bottom; the printer's cut is off-centre (a sliver of one strip on the other). Their previous app had "Printer alignment" (Scale 98, Horizontal 0, Vertical 3 on their HiTi). Also asked: go back to the filter choices on the guest screen; let guests cancel and start again from Choose your layout without paying again.
+- **Alignment:** stored in the existing per-printer `edges` object as `s` (scale %, 90-110), `x`, `y` (mm, -10..10, +x right / +y down as the guest sees the layout; `_pbTurned` pages map x -> sheet down, y -> sheet left). `edgeAdjust` scales about the centre and moves after the Edges margins; `alignFillGaps` stretches the page's edge rows / columns into the uncovered bands (no white band on a coloured frame). Edges alone still leave white margins as before. UI: `buildAlignGrid` in Print settings (`#alignAdjGrid`, inside "Print alignment & edges") and in each extra printer card. Units are mm and %, not the other app's units: their "Vertical 3" is not 3 mm. Test: `scripts/test-print-alignment.mjs`; `test-ipad-low-ram-print.mjs` edgeAdjust test updated.
+- **Start over:** Setup > Session "Guests can start over" (`guestRestart`, off by default). `#restartSessionBtn` (laptop) and `#gRestart` (guest window, top-left), two taps within 4 s. Sets `sess.restart` then `cancelSession()`; `endCancelledSession` puts back `sess.paidCredit` (captured just before `consumePayCredit`) with `setPayCredit` and sets `sessRestartPending`; `beginGuestFlow` loops to the picker without `resetForNextGuest` (that clears `sessionPayLabel`, which filters the paid size). Tablet Bridge guest screen has no Start over button.
+- **Looks on Check your photos:** with "Let guests choose a look on guest screen" on, the guest Look pill now also shows during the final review; a pick runs `reapplyFiltersToShots` + `reviewFramingRedraw` and re-sends the review image. Thumbnails use the first shot's `_raw` during review.
+- **Not checked:** no real HiTi print, no guest-monitor run, the new controls were not seen rendered (browser pane stuck on the kiosk screen).
 ## 2026-12-10 - Android 1.2.85 & Website: photo 1 showed the previous session's photo on an Android tablet
 
 - **Field report (video, Android tablet front camera, 4-photo strip):** a lone guest posed for photo 1; the review showed a group from an earlier session. Live view and the instant frame were right.

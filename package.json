@@ -14,6 +14,7 @@
     "test:live-assist": "node scripts/test-live-assist.mjs",
     "test:gif-design": "node scripts/test-gif-design-frame.mjs",
     "test:layout-title": "node scripts/test-layout-title-custom-frames.mjs",
+    "test:skin-tone": "node scripts/test-skin-tone.mjs",
     "test:cash": "node scripts/test-cash-acceptor.mjs",
     "test:gcash": "node scripts/test-gcash-manual.mjs",
     "test:pay-connect": "node scripts/test-pay-connect-desktop.mjs",

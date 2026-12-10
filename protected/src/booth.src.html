@@ -39545,6 +39545,11 @@
           </div>
           <div class="de-presets" id="deskEdPresets"></div>
           <div id="deskEdSliders"></div>
+          <div class="de-skin" id="deskEdSkin" style="margin:8px 0 4px;padding:8px 10px;border:1px solid rgba(0,0,0,.1);border-radius:12px;">
+            <label class="de-auto-chk" style="margin:0;"><input type="checkbox" id="deskEdSkinOn"><span>&#10024; Skin tone enhance (brighter, softer skin)</span></label>
+            <div id="deskEdSkinSliders" hidden></div>
+            <button type="button" class="desk-btn" id="deskEdSkinShow" hidden title="Hold to see which parts of the photo are treated as skin (shown pink)">Hold to show skin areas</button>
+          </div>
           <label class="de-auto-chk" id="deskEdAutoWrap">
             <input type="checkbox" id="deskEdAutoDefault">
             <span>Auto-apply this look to new incoming photos</span>
@@ -77572,7 +77577,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ['cn', 'Color grain removal (chroma)', 0, 100],
         ['sp', 'Crispness / Detail (post-NR)', 0, 100]
       ];
-      var DESK_ALL_ADJ_KEYS = DESK_ADJ_KEYS.concat(DESK_ADV_KEYS);
+      // Skin tone enhance: only skin-coloured parts of the photo get brighter (skb) and softer (sks). See deskSkinPass.
+      var DESK_SKIN_KEYS = [
+        ['skb', 'Skin brightness', 0, 100],
+        ['sks', 'Skin smoothing', 0, 100]
+      ];
+      var DESK_SKIN_DEFAULT = { skb: 35, sks: 40 };
+      var DESK_ALL_ADJ_KEYS = DESK_ADJ_KEYS.concat(DESK_ADV_KEYS, DESK_SKIN_KEYS);
       var DESK_ADJ_PRESETS = [
         ['Original', {}],
         ['Clean & Bright', { b: 18, c: 6, n: 45, s: 6 }],
@@ -77581,7 +77592,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ['Warm', { w: 26, s: 10 }],
         ['Cool', { w: -26 }],
         ['Crisp', { c: 16, s: 24 }],
-        ['Black & white', { c: 16, s: -100 }]
+        ['Black & white', { c: 16, s: -100 }],
+        ['Bright & soft skin', { skb: 35, sks: 40 }]
       ];
       var DESK_ADV_PRESETS = [
         ['Dim Venue (ISO 1600\u20133200)', { b: 14, c: 6, n: 45, cn: 50, sh: 38, hi: -26, sp: 24 }],
@@ -77771,8 +77783,79 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         if (adj.sp > 0) deskSharpenLumaData(d, w, h, adj.sp);
         ctx.putImageData(img, 0, 0);
+        if (adj.skb > 0 || adj.sks > 0) deskSkinPass(c, adj.skb || 0, adj.sks || 0, false);
       }
-      var deskEd = { it: null, adj: {}, base: null, raf: 0, hold: false, batchItems: null };
+      // Skin tone enhance (offline, no AI model): finds skin by colour on a small blurred copy of the photo, then brightens
+      // the midtones and blends in that blurred copy only where the skin mask is on. Edges (eyes, lips, hair) are kept by
+      // skipping the blur where the photo and its blurred copy differ a lot. Skin has red as its strongest channel and a
+      // hue of about 5-35 degrees; tan rattan / bamboo walls and wood sit at about 38-50 degrees and are left alone.
+      // tint = true paints the mask pink instead (Hold to show skin areas).
+      function deskSkinWeight(r, g, b) {
+        if (r <= g || r <= b) return 0;
+        var mx = r, mn = g < b ? g : b, ch = mx - mn;
+        if (ch < 8) return 0;
+        var y = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (y < 40 || y > 248) return 0;
+        var hue = 60 * (g - b) / ch;              // red is the max channel: -60..60
+        var wh = hue < 0 ? (hue > -8 ? 1 + hue / 8 : 0) : hue <= 32 ? 1 : hue < 38 ? (38 - hue) / 6 : 0;
+        if (!wh) return 0;
+        var sat = ch / mx;
+        var ws = sat < 0.1 ? Math.max(0, (sat - 0.05) / 0.05) : sat <= 0.6 ? 1 : Math.max(0, (0.72 - sat) / 0.12);
+        var wy = y < 70 ? (y - 40) / 30 : y > 235 ? (248 - y) / 13 : 1;
+        return wh * ws * wy;
+      }
+      function deskSkinPass(c, skb, sks, tint) {
+        var w = c.width, h = c.height;
+        if (w < 8 || h < 8) return;
+        var ctx = c.getContext('2d', { willReadFrequently: true });
+        var sc = Math.max(2, Math.round(Math.max(w, h) / 240));       // blur size scales with the photo (same look on preview and print)
+        var sw = Math.max(2, Math.ceil(w / sc)), sh = Math.max(2, Math.ceil(h / sc));
+        var small = document.createElement('canvas'); small.width = sw; small.height = sh;
+        var sx = small.getContext('2d', { willReadFrequently: true }); sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
+        sx.drawImage(c, 0, 0, sw, sh);
+        var sd = sx.getImageData(0, 0, sw, sh).data;
+        if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(small);
+        var m0 = new Float32Array(sw * sh), m = new Float32Array(sw * sh), i, x, y;
+        for (i = 0; i < sw * sh; i++) m0[i] = deskSkinWeight(sd[i * 4], sd[i * 4 + 1], sd[i * 4 + 2]);
+        for (y = 0; y < sh; y++) for (x = 0; x < sw; x++) {          // 3x3 average: no speckles at the mask edge
+          var sum = 0, n = 0;
+          for (var dy = -1; dy <= 1; dy++) { var yy = y + dy; if (yy < 0 || yy >= sh) continue; for (var dx = -1; dx <= 1; dx++) { var xx = x + dx; if (xx < 0 || xx >= sw) continue; sum += m0[yy * sw + xx]; n++; } }
+          m[y * sw + x] = sum / n;
+        }
+        var img = ctx.getImageData(0, 0, w, h), d = img.data;
+        var kb = Math.max(0, Math.min(1, skb / 100)), ks = Math.max(0, Math.min(1, sks / 100)) * 0.85;
+        var fx = (sw - 1) / Math.max(1, w - 1), fy = (sh - 1) / Math.max(1, h - 1);
+        for (y = 0; y < h; y++) {
+          var gy = y * fy, y0 = gy | 0, y1 = y0 + 1 < sh ? y0 + 1 : y0, ty = gy - y0;
+          for (x = 0; x < w; x++) {
+            var gx = x * fx, x0 = gx | 0, x1 = x0 + 1 < sw ? x0 + 1 : x0, tx = gx - x0;
+            var i00 = y0 * sw + x0, i01 = y0 * sw + x1, i10 = y1 * sw + x0, i11 = y1 * sw + x1;
+            var a00 = (1 - tx) * (1 - ty), a01 = tx * (1 - ty), a10 = (1 - tx) * ty, a11 = tx * ty;
+            var mk = m[i00] * a00 + m[i01] * a01 + m[i10] * a10 + m[i11] * a11;
+            if (mk < 0.02) continue;
+            var p = (y * w + x) * 4, r = d[p], g = d[p + 1], b = d[p + 2];
+            if (tint) { var tA = mk * 0.65; d[p] = r + (255 - r) * tA; d[p + 1] = g + (70 - g) * tA; d[p + 2] = b + (170 - b) * tA; continue; }
+            if (ks) {
+              var br = sd[i00 * 4] * a00 + sd[i01 * 4] * a01 + sd[i10 * 4] * a10 + sd[i11 * 4] * a11;
+              var bg = sd[i00 * 4 + 1] * a00 + sd[i01 * 4 + 1] * a01 + sd[i10 * 4 + 1] * a10 + sd[i11 * 4 + 1] * a11;
+              var bb = sd[i00 * 4 + 2] * a00 + sd[i01 * 4 + 2] * a01 + sd[i10 * 4 + 2] * a10 + sd[i11 * 4 + 2] * a11;
+              var dl = Math.abs((r * 77 + g * 150 + b * 29) / 256 - (br * 77 + bg * 150 + bb * 29) / 256);
+              var keep = dl <= 10 ? 1 : dl >= 40 ? 0 : (40 - dl) / 30;   // strong edges (eyes, lips, hair) stay sharp
+              var sa = mk * ks * keep;
+              if (sa > 0) { r += (br - r) * sa; g += (bg - g) * sa; b += (bb - b) * sa; }
+            }
+            if (kb) {
+              var k = mk * kb;
+              r += k * 0.7 * r * (255 - r) / 255; g += k * 0.7 * g * (255 - g) / 255; b += k * 0.7 * b * (255 - b) / 255;   // lifts midtones, keeps highlights
+              var yl = 0.299 * r + 0.587 * g + 0.114 * b, ds = 1 - 0.2 * k;                                           // a little less orange
+              r = yl + (r - yl) * ds; g = yl + (g - yl) * ds; b = yl + (b - yl) * ds;
+            }
+            d[p] = r; d[p + 1] = g; d[p + 2] = b;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+      var deskEd = { it: null, adj: {}, base: null, raf: 0, hold: false, showSkin: false, batchItems: null };
       var deskEdOv = document.getElementById('deskEdOverlay'), deskEdCv = document.getElementById('deskEdCanvas');
       var deskEdSl = document.getElementById('deskEdSliders'), deskEdPre = document.getElementById('deskEdPresets');
       var deskEdAdvSl = document.getElementById('deskEdAdvSliders'), deskEdAdvPre = document.getElementById('deskEdAdvPresets');
@@ -77786,12 +77869,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var ctx = deskEdCv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(b, 0, 0);
         if (deskEd.hold) return;
         try { deskApplyAdj(deskEdCv, deskEd.adj); } catch (e) { }
+        if (deskEd.showSkin) { try { deskSkinPass(deskEdCv, 0, 0, true); } catch (e) { } return; }
         var pt = deskActivePmTemplate();
         if (!(pt && pt.applyBoothFilter === false)) { try { applyFilterToCanvas(deskEdCv); } catch (e) { } }
       }
       function deskEdSchedule() { if (!deskEd.raf) deskEd.raf = requestAnimationFrame(deskEdPaint); }
       function deskEdFormatVal(key, n) {
-        if (key === 'n' || key === 'cn' || key === 'sp') return n > 0 ? n + '%' : 'Off';
+        if (key === 'n' || key === 'cn' || key === 'sp' || key === 'skb' || key === 'sks') return n > 0 ? n + '%' : 'Off';
         return (n > 0 ? '+' : '') + n;
       }
       function deskEdSync() {
@@ -77816,6 +77900,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             btn.classList.toggle('active', curClean === pClean);
           });
         }
+        var skinOn = !!(Math.round(Number(deskEd.adj.skb) || 0) || Math.round(Number(deskEd.adj.sks) || 0));
+        var skinCb = document.getElementById('deskEdSkinOn'), skinSl = document.getElementById('deskEdSkinSliders'), skinShow = document.getElementById('deskEdSkinShow');
+        if (skinCb) skinCb.checked = skinOn;
+        if (skinSl) skinSl.hidden = !skinOn;
+        if (skinShow) skinShow.hidden = !skinOn;
         var autoOn = !!(deskEdAutoDefault && deskEdAutoDefault.checked);
         var autoWrap = document.getElementById('deskEdAutoWrap');
         if (autoWrap) autoWrap.classList.toggle('is-on', autoOn);
@@ -77845,6 +77934,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         DESK_ADJ_KEYS.forEach(function (k) { addSlider(deskEdSl, k); });
         if (deskEdAdvSl) DESK_ADV_KEYS.forEach(function (k) { addSlider(deskEdAdvSl, k); });
+        var skinSl = document.getElementById('deskEdSkinSliders'), skinCb = document.getElementById('deskEdSkinOn'), skinShow = document.getElementById('deskEdSkinShow');
+        if (skinSl) DESK_SKIN_KEYS.forEach(function (k) { addSlider(skinSl, k); });
+        if (skinCb) skinCb.addEventListener('change', function () {
+          if (skinCb.checked) { deskEd.adj.skb = DESK_SKIN_DEFAULT.skb; deskEd.adj.sks = DESK_SKIN_DEFAULT.sks; }
+          else { deskEd.adj.skb = 0; deskEd.adj.sks = 0; deskEd.showSkin = false; }
+          deskEdSync(); deskEdSchedule();
+        });
+        if (skinShow) {
+          var skOn = function (e) { if (e) e.preventDefault(); deskEd.showSkin = true; deskEdSchedule(); };
+          var skOff = function () { if (!deskEd.showSkin) return; deskEd.showSkin = false; deskEdSchedule(); };
+          skinShow.addEventListener('pointerdown', skOn);
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { skinShow.addEventListener(ev, skOff); });
+        }
         DESK_ADJ_PRESETS.forEach(function (p) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p[0];
           b.addEventListener('click', function () { deskEd.adj = Object.assign({}, p[1]); deskEdSync(); deskEdSchedule(); });
@@ -77880,7 +77982,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (deskEd.base && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(deskEd.base);
           deskEd.base = c;
         } catch (e) { showToast('Couldn\u2019t open that photo to edit it.', 4000); return; }
-        deskEd.it = it; deskEd.adj = Object.assign({}, it.adj || {}); deskEd.hold = false;
+        deskEd.it = it; deskEd.adj = Object.assign({}, it.adj || {}); deskEd.hold = false; deskEd.showSkin = false;
         deskEd.batchItems = batch;
         if (deskEdAutoDefault) deskEdAutoDefault.checked = !!deskDefaultAdj;
         // Keep Advanced Options collapsed by default so operators see simple Quick Tweaks first

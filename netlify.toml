@@ -97,6 +97,11 @@
   status = 301
 
 [[redirects]]
+  from = "/xl"
+  to = "/how-to-print-xl/"
+  status = 301
+
+[[redirects]]
   from = "/selphy"
   to = "/how-to-print-selphy/"
   status = 301

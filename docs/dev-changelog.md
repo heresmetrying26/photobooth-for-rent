@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-10 - Android 1.2.85 & Website: photo 1 showed the previous session's photo on an Android tablet
+
+- **Field report (video, Android tablet front camera, 4-photo strip):** a lone guest posed for photo 1; the review showed a group from an earlier session. Live view and the instant frame were right.
+- **Cause (from code, not reproduced on hardware):** "hd" photo mode (`tabletStillStart` / `tabletStillUpgrade`) asks `ImageCapture.takePhoto()` for a full-size photo after the instant frame and swaps it in. The tablet's camera returned an old picture (most likely a buffered still) and it replaced the right frame. The 2026-12-04 fix (`usbLiveFrameFresh`, 00201a40) only covers USB cameras, not this path.
+- **Fix:** `captureShot` keeps a 32 px grey signature of the live frame (`shotSceneSig`, before rotate/filter); `tabletStillUpgrade` compares the full-size photo's crop to it (`shotSceneMatch`, zero-mean correlation) and keeps the live-view frame when it is under `SHOT_SCENE_MIN` 0.5 (log `tablet-still-stale`, counts as a still failure). Calibrated on the client's video: same scene 0.77-0.99, the group about 0. Test: `scripts/test-tablet-still-stale.mjs`. Desktop "max" webcam path (`webcamMaxShot`) not guarded.
+
 ## 2026-12-10 - Desktop 1.1.169, Android 1.2.84, iPad 1.1.91: release of PR 6 (Result/QR backgrounds) + PR 5 (XL 1:4 label, /how-to-print-xl/)
 
 - Ships 9dbb7fa4 (entry below) and merge cdf7f6a5 (PR 5: strip shape label treats r within 2% of 1:4 as "XL 1:4 ✓ · fits 8×32 in strip", other non-1:3 strips get a grey note; `/how-to-print-xl/` guide + `/xl` redirect in netlify.toml). Generated `netlify/lib/booth.mjs` conflict resolved by rebuild.

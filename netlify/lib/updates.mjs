@@ -461,6 +461,12 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-10', title: 'Android 1.2.85 & Website: the first photo no longer shows the previous guests', for: ['website', 'android'], android: '1.2.85',
+    items: [
+      '📸 Android tablets: sometimes the first photo of a new session came back as a photo from the session before (for example the previous group instead of the guest posing now). The booth now checks every full-size photo against what the camera showed at that moment, and keeps the right picture.'
+    ]
+  },
+  {
     date: '2026-12-10', title: 'Desktop 1.1.169, Android 1.2.84, iPad & iPhone 1.1.91 & Website: your background stays on the Result and QR screens, XL strip frames shown as fitting', for: ['website', 'app', 'android', 'ipad'], app: '1.1.169', android: '1.2.84', ipad: '1.1.91',
     items: [
       '🖼️ Result and QR screens now keep the background you uploaded, on landscape and portrait screens. Before, with Result background set to Match Welcome and a Live camera Welcome screen, some photo layouts showed a plain drawn background instead of your art.',

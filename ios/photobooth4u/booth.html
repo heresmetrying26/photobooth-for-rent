@@ -52824,11 +52824,47 @@ async function encodeMp4(framesObj, opts) {
         try { const m = Number(navigator.deviceMemory); if (m > 0 && m <= 1) return false; } catch (e) { }
         return isBuiltInCamera();
       }
+      // Client video 2026-12-10 (Android tablet, front camera): a lone guest posed, and photo 1 came back as the previous session's
+      // group. The live-view frame was right; the full-size photo the camera handed back afterwards was an old one still sitting in
+      // its buffer, and it replaced the right frame. So before the full-size photo replaces the frame, both are shrunk to a tiny
+      // grey picture and compared: a different scene (score under SHOT_SCENE_MIN) keeps the live-view frame. Same scene scores
+      // about 0.8-1 (people move a little between the two); another group in front of the same backdrop scores about 0.
+      const SHOT_SCENE_MIN = 0.5;
+      const SHOT_SIG_W = 32;
+      // A tiny grey copy of part of a picture (sx, sy, sw, sh), flipped when `mir`, w x h pixels.
+      function shotSceneSig(src, sx, sy, sw, sh, mir, w, h) {
+        w = w || SHOT_SIG_W;
+        h = h || Math.max(4, Math.min(64, Math.round(w * sh / Math.max(1, sw))));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
+        if (mir) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
+        const px = ctx.getImageData(0, 0, w, h).data;
+        const g = new Float32Array(w * h);
+        for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+        c.width = c.height = 0;
+        return { w: w, h: h, g: g };
+      }
+      // How alike two tiny pictures are, -1..1 (correlation, so a brighter or darker photo of the same scene still matches).
+      // A flat picture (lens covered, all one colour) cannot be judged: it counts as a match.
+      function shotSceneMatch(a, b) {
+        if (!a || !b || a.w !== b.w || a.h !== b.h || !a.g.length) return 1;
+        const n = a.g.length;
+        let ma = 0, mb = 0;
+        for (let i = 0; i < n; i++) { ma += a.g[i]; mb += b.g[i]; }
+        ma /= n; mb /= n;
+        let sab = 0, saa = 0, sbb = 0;
+        for (let i = 0; i < n; i++) { const da = a.g[i] - ma, db = b.g[i] - mb; sab += da * db; saa += da * da; sbb += db * db; }
+        if (Math.sqrt(saa / n) < 3 || Math.sqrt(sbb / n) < 3) return 1;
+        return sab / Math.sqrt(saa * sbb);
+      }
       function tabletStillMaxPx() {
         let m = 4; try { m = Number(navigator.deviceMemory) || 4; } catch (e) { }
         return m <= 2 ? 2200 : 3000;   // longest side kept: 3000 px fills a 4R box at 300 dpi; a 2 GB tablet gets a smaller one to stay safe
       }
-      async function tabletStillUpgrade(index, inst, shots) {
+      async function tabletStillUpgrade(index, inst, shots, liveSig) {
         const t0 = Date.now();
         // The photo was retaken, or the session ended, while the camera was busy: nothing to replace any more.
         const gone = function () { return shotCanvases !== shots || shotCanvases[index] !== inst || !!(sess && sess.cancelled); };
@@ -52874,12 +52910,21 @@ async function encodeMp4(framesObj, opts) {
             let sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
             if (pa > fa * 1.01) { sw = Math.round(bmp.height * fa); sx = Math.round((bmp.width - sw) / 2); }
             else if (pa < fa / 1.01) { sh = Math.round(bmp.width / fa); sy = Math.round((bmp.height - sh) / 2); }
+            const mirStill = typeof mirrorOutput === 'function' ? mirrorOutput() : mirrorPreview();
+            // An old photo from the camera's buffer (see shotSceneMatch) must never replace the frame the guests saw.
+            if (liveSig) {
+              const match = shotSceneMatch(liveSig, shotSceneSig(bmp, sx, sy, sw, sh, mirStill, liveSig.w, liveSig.h));
+              if (match < SHOT_SCENE_MIN) {
+                try { usbLog('tablet-still-stale', { index: index + 1, match: Math.round(match * 100) / 100 }); } catch (e) { }
+                throw new Error('the full-size photo shows a different picture from the live view (match ' + match.toFixed(2) + '), live-view frame kept');
+              }
+            }
             const k = Math.min(1, tabletStillMaxPx() / Math.max(sw, sh));
             const c = document.createElement('canvas');
             c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
             const ctx = c.getContext('2d');
             ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-            if (typeof mirrorOutput === 'function' ? mirrorOutput() : mirrorPreview()) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }   // match saved output orientation
+            if (mirStill) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }   // match saved output orientation
             ctx.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             if (gone()) { if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(c); return; }
@@ -52896,11 +52941,11 @@ async function encodeMp4(framesObj, opts) {
           if (fatal || tabletStill.fails >= 2) { tabletStill.off = true; tabletStill.why = 'failed'; tabletStill.offDevice = currentDeviceId; }   // a slow camera is dropped at once (guests must not wait); an odd error gets one more try
         }
       }
-      function tabletStillStart(index) {
+      function tabletStillStart(index, liveSig) {
         if (!tabletStillEligible()) return;
         const shots = shotCanvases, inst = shots[index];
         if (!inst) return;
-        const job = tabletStillUpgrade(index, inst, shots).catch(function () { }).then(function () { tabletStill.jobs.delete(job); });
+        const job = tabletStillUpgrade(index, inst, shots, liveSig || null).catch(function () { }).then(function () { tabletStill.jobs.delete(job); });
         tabletStill.jobs.add(job);
       }
       // After the last photo (and after a retake): the strip is built from the full-size photos, so wait for the one still arriving.
@@ -55407,9 +55452,12 @@ async function encodeMp4(framesObj, opts) {
             else usbLog('standin-skipped', { index: index + 1, ageMs: usbCam.frameAt ? Date.now() - usbCam.frameAt : -1 });
           } catch (e) { }
         } else {
-          captureFrame(index);
+          const live = grabFrameCanvas();
+          let liveSig = null;   // what the guests saw, kept tiny: the full-size photo must show the same scene to replace it
+          try { if (tabletStillEligible()) liveSig = shotSceneSig(live, 0, 0, live.width, live.height, false); } catch (e) { }
+          finalizeShotCanvas(live, index);
           if (webcamRes.photo === 'max' && isMaxWebcamShotEligible()) return webcamMaxShot(index);
-          tabletStillStart(index);   // Android tablet camera: the full-size photo replaces this frame a moment later (no wait here)
+          tabletStillStart(index, liveSig);   // Android tablet camera: the full-size photo replaces this frame a moment later (no wait here)
           return;
         }
         const finalShot = shotCanvases.every(function (c, i) { return i === index || !!c; });   // every other photo is already taken

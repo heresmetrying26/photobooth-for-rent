@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.169', date: '2026-12-10' },
   { version: '1.1.168', date: '2026-12-08' },
   { version: '1.1.167', date: '2026-12-08' },
   { version: '1.1.166', date: '2026-12-08' },
@@ -459,6 +460,15 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-10', title: 'Desktop 1.1.169, Android 1.2.84, iPad & iPhone 1.1.91 & Website: your background stays on the Result and QR screens, XL strip frames shown as fitting', for: ['website', 'app', 'android', 'ipad'], app: '1.1.169', android: '1.2.84', ipad: '1.1.91',
+    items: [
+      '🖼️ Result and QR screens now keep the background you uploaded, on landscape and portrait screens. Before, with Result background set to Match Welcome and a Live camera Welcome screen, some photo layouts showed a plain drawn background instead of your art.',
+      '📐 New in Setup, Result & QR tab: Separate backgrounds (optional). Upload a different picture for portrait (upright) Result screens, for the QR screen, and for the QR screen on portrait screens. Anything left empty uses your main background.',
+      '📏 XL strip frames (8 x 32 in) now show a green "XL 1:4, fits 8x32 in strip" label in Layout instead of a red "not 1:3" warning. Other tall frame shapes get a plain note, because they still print, fitted to the paper.',
+      '🖨️ New guide for printing XL photo strips (4x12, 8x24 and 8x32 in) on the Epson L8050: open photobooth4u.netlify.app/xl.'
+    ]
+  },
   {
     date: '2026-12-09', title: 'Android 1.2.83 & Website: photos and videos show in the Gallery on older Android tablets', for: ['website', 'android'], android: '1.2.83',
     items: [

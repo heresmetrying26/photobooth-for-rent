@@ -4,6 +4,11 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-10 - Desktop 1.1.169, Android 1.2.84, iPad 1.1.91: release of PR 6 (Result/QR backgrounds) + PR 5 (XL 1:4 label, /how-to-print-xl/)
+
+- Ships 9dbb7fa4 (entry below) and merge cdf7f6a5 (PR 5: strip shape label treats r within 2% of 1:4 as "XL 1:4 ✓ · fits 8×32 in strip", other non-1:3 strips get a grey note; `/how-to-print-xl/` guide + `/xl` redirect in netlify.toml). Generated `netlify/lib/booth.mjs` conflict resolved by rebuild.
+- Not run on a tablet, the laptop app's guest monitor or a real XL print.
+
 ## 2026-12-09 - Booth page: Result / QR background keeps the uploaded art; separate pictures per screen and shape
 
 - **Field report:** renter's uploaded background did not stay on the Result and QR screens, landscape and portrait. Asked to set each screen separately.

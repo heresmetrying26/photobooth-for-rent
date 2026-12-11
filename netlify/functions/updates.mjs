@@ -2,6 +2,8 @@ import { safe, json, licenses, normCode, throttle, recordFail, clearFail, device
 import { isTrialCode } from '../lib/license.mjs';
 import { HELPER, ANDROID, NOTES, appDownloads, windowsAppDownloads, liveApp, liveWindowsApp, liveRush, liveIos, liveSpinArmAndroid, liveSpinArmIos } from '../lib/updates.mjs';
 
+const DESKTOP_NOTES = 25;   // newest laptop-app notes sent to the laptop app (What's new shows 8 at a time)
+
 // GET  /api/updates            -> { ok, app, helper, notes }   (public: the What's new page)
 // POST /api/updates { code }   -> the laptop app downloads for that code (if it includes the app)
 export default safe(async (req, context) => {
@@ -12,8 +14,13 @@ export default safe(async (req, context) => {
     // Existing Windows installers only know the legacy `app` field and desktop-v<version> URL.
     // Route Electron on Windows to its Windows build while Mac and web clients keep the shared release.
     const ua = String(req.headers.get('user-agent') || '');
-    const windowsDesktop = /Electron\//i.test(ua) && /Windows NT/i.test(ua);
-    return json({ ok: true, app: windowsDesktop ? windowsApp : app, windowsApp, helper: HELPER, android: ANDROID, rush, ios, spinarmAndroid, spinarmIos, notes: NOTES });
+    const desktopApp = /Electron\//i.test(ua);
+    const windowsDesktop = desktopApp && /Windows NT/i.test(ua);
+    // The laptop app checks every few minutes and its What's new only shows the newest laptop notes. The full list is
+    // ~360 KB, which a slow or unstable hotspot can cut off mid-download ("Couldn't reach the update server" on a Mac,
+    // 2026-12-11). So the app gets only its newest notes; browsers (/updates/) keep the full list.
+    const notes = desktopApp ? NOTES.filter((n) => (n.for || []).includes('app')).slice(0, DESKTOP_NOTES) : NOTES;
+    return json({ ok: true, app: windowsDesktop ? windowsApp : app, windowsApp, helper: HELPER, android: ANDROID, rush, ios, spinarmAndroid, spinarmIos, notes });
   }
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const b = await req.json().catch(() => null);

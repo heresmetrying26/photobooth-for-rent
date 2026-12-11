@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.178', date: '2026-12-11' },
   { version: '1.1.177', date: '2026-12-11' },
   { version: '1.1.176', date: '2026-12-11' },
   { version: '1.1.175', date: '2026-12-11' },
@@ -468,6 +469,12 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-11', title: 'Desktop 1.1.178, Android 1.2.93, iPad & iPhone 1.1.99 & Website: Photographer Desk fills every spot of the template you picked', for: ['website', 'app', 'android', 'ipad'], app: '1.1.178', android: '1.2.93', ipad: '1.1.99',
+    items: [
+      '📸 Photographer Desk with Match Portrait / Landscape on: after you pick a 2-photo template (for example from Quick switch) and tap the first photo, tapping the next photo now puts it in the second spot. Before, it jumped back to the single-photo design and lost your first pick.'
+    ]
+  },
   {
     date: '2026-12-11', title: 'Desktop 1.1.177, Android 1.2.92, iPad & iPhone 1.1.98 & Website: your own Result & QR background now always shows', for: ['website', 'app', 'android', 'ipad'], app: '1.1.177', android: '1.2.92', ipad: '1.1.98',
     items: [

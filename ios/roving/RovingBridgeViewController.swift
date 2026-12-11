@@ -2950,7 +2950,15 @@ final class RovingBridgeViewController: UIViewController,
             } else {
                 raw = try? Data(contentsOf: url)
             }
-            guard let bytes = raw, !bytes.isEmpty, self.savePendingPhotoFile(bytes, deskPresetId: deskPresetId) != nil else { return }
+            guard var bytes = raw, !bytes.isEmpty else { return }
+            // "✨ Skin & Masks": the look rides in the photo for the laptop (DeskLook in SnapseedCropCanvasView.swift).
+            if DeskLook.hasLook(edit.deskLook) {
+                let src = DeskLook.uprightSize(CGImageSourceCreateWithURL(url as CFURL, nil))
+                let out = DeskLook.uprightSize(CGImageSourceCreateWithData(bytes as CFData, nil))
+                let cropped = sendEdit.hasAnyEdits && sendEdit.hasCropEdits
+                bytes = DeskLook.embedInJpeg(bytes, look: DeskLook.forDesk(edit.deskLook, edit: sendEdit, src: src, out: out, cropped: cropped))
+            }
+            guard self.savePendingPhotoFile(bytes, deskPresetId: deskPresetId) != nil else { return }
             DispatchQueue.main.async {
                 self.showToast("📤 Queued for Laptop Photographer Desk!")
                 self.refreshQueueUi()

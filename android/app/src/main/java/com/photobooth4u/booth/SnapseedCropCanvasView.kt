@@ -42,7 +42,9 @@ data class PhotoEdit(
     // One of the laptop Photographer Desk's "My presets" (presetKey "desk"). The phone only shows a close version with its own
     // sliders; the photo goes to the desk tagged with this id and the desk applies the real preset. Moving a slider or picking
     // a built-in preset changes presetKey, which drops it.
-    val deskPresetId: String = ""
+    val deskPresetId: String = "",
+    // "✨ Skin & Masks": skin sliders + masks in the laptop desk's format (DeskLook in RovingSkinMasks.kt). The laptop applies them.
+    val deskLook: String = ""
 ) {
     /** The laptop preset id to send with the photo, or "" when none is picked (or it was changed afterwards). */
     fun laptopPresetId(): String =
@@ -186,7 +188,10 @@ object PhotoEditRenderer {
     }
 
     /** Zero-allocation GPU ColorMatrixColorFilter for instant 60fps preview dragging. */
-    fun buildPreviewColorFilter(edit: PhotoEdit): ColorMatrixColorFilter? {
+    fun buildPreviewColorFilter(edit: PhotoEdit): ColorMatrixColorFilter? =
+        buildPreviewColorMatrix(edit)?.let { ColorMatrixColorFilter(it) }
+
+    fun buildPreviewColorMatrix(edit: PhotoEdit): ColorMatrix? {
         if (!edit.hasToneEdits()) return null
         val combined = ColorMatrix()
 
@@ -215,7 +220,7 @@ object PhotoEditRenderer {
             0f, 0f, 0f, 1f, 0f
         ))
         combined.postConcat(tm)
-        return ColorMatrixColorFilter(combined)
+        return combined
     }
 
     /**
@@ -294,7 +299,128 @@ object PhotoEditRenderer {
 class SnapseedCropCanvasView(context: Context) : View(context) {
 
     var photoBitmap: Bitmap? = null
+        set(value) { field = value; resetLookCache(); invalidate() }
+
+    // ---- "✨ Skin & Masks" tab (DeskLook): a close preview; the laptop applies the real look ----
+    /** Touches draw / move the selected mask instead of moving the crop. */
+    var lookTouchActive: Boolean = false
+    /** action (MotionEvent.ACTION_*), u, v = 0..1 of the upright photo. */
+    var onLookTouch: ((Int, Float, Float) -> Unit)? = null
+    var selectedMask: Int = -1
         set(value) { field = value; invalidate() }
+    var showMaskOverlay: Boolean = false
+        set(value) { field = value; invalidate() }
+    var brushRadius: Float = 0.04f
+    var brushFeather: Int = 50
+    var brushHover: FloatArray? = null
+        set(value) { field = value; invalidate() }
+    private var lookSmall: Bitmap? = null
+    private var lookBlur: Bitmap? = null
+    private val lookCache = object : LinkedHashMap<String, Bitmap?>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap?>?): Boolean = size > 14
+    }
+    private val layerPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val dstInPaint = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+    private val srcInRed = Paint().apply { color = Color.argb(128, 235, 40, 70); xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN) }
+    private val guidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE }
+
+    private fun resetLookCache() { lookCache.clear(); lookSmall = null; lookBlur = null }
+
+    /** Upright-photo 0..1 point to the screen (for the guides), and back (for touches). */
+    private fun photoMatrix(bmp: Bitmap): Matrix = PhotoEditRenderer.buildDrawMatrix(bmp.width.toFloat(), bmp.height.toFloat(), cropRect, edit)
+
+    private fun lookMask(key: String, make: () -> Bitmap?): Bitmap? {
+        if (lookCache.containsKey(key)) return lookCache[key]
+        val b = try { make() } catch (_: Exception) { null }
+        lookCache[key] = b
+        return b
+    }
+
+    private fun drawLook(canvas: Canvas, bmp: Bitmap, mat: Matrix) {
+        if (comparingOriginal || edit.deskLook.isBlank()) return
+        val o = DeskLook.parse(edit.deskLook)
+        val small = lookSmall ?: DeskLook.smallSource(bmp).also { lookSmall = it }
+        val smallMat = Matrix(mat).apply { preScale(bmp.width / small.width.toFloat(), bmp.height / small.height.toFloat()) }
+        val tone = PhotoEditRenderer.buildPreviewColorMatrix(edit)
+        fun layer(alpha: Bitmap, local: ColorMatrix?, soften: Float) {
+            val cm = ColorMatrix(); if (tone != null) cm.postConcat(tone); if (local != null) cm.postConcat(local)
+            val save = canvas.saveLayer(cropRect, null)
+            layerPaint.colorFilter = ColorMatrixColorFilter(cm); layerPaint.alpha = 255
+            canvas.drawBitmap(bmp, mat, layerPaint)
+            if (soften > 0.01f) {
+                val blur = lookBlur ?: DeskLook.blurredSource(small).also { lookBlur = it }
+                layerPaint.alpha = (soften.coerceIn(0f, 1f) * 255).toInt()
+                canvas.drawBitmap(blur, smallMat, layerPaint)
+                layerPaint.alpha = 255
+            }
+            canvas.drawBitmap(alpha, smallMat, dstInPaint)
+            canvas.restoreToCount(save)
+        }
+        if (DeskLook.skinActive(o)) {
+            val rng = o.optInt("skr", 0)
+            lookMask("skin|$rng") { DeskLook.maskBitmap(org.json.JSONObject().put("t", "skin"), small, rng) }?.let {
+                layer(it, DeskLook.skinColorMatrix(o), (o.optInt("sks", 0) + o.optInt("skc", 0)) / 200f * 0.8f)
+            }
+        }
+        val mk = o.optJSONArray("mk") ?: return
+        for (i in 0 until minOf(mk.length(), DeskLook.MAX_MASKS)) {
+            val m = mk.optJSONObject(i) ?: continue
+            if (!DeskLook.maskEffective(m)) continue
+            val geo = org.json.JSONObject(m.toString()).apply { remove("a") }.toString()
+            val mb = lookMask(geo) { DeskLook.maskBitmap(m, small) } ?: continue
+            val a = m.optJSONObject("a")
+            layer(mb, DeskLook.maskColorMatrix(a), (a?.optInt("n", 0) ?: 0) / 100f * 0.7f)
+        }
+    }
+
+    /** Red overlay of the selected mask (like Lightroom) and its guides. */
+    private fun drawMaskGuides(canvas: Canvas, bmp: Bitmap, mat: Matrix) {
+        if (comparingOriginal || selectedMask < 0) return
+        val o = DeskLook.parse(edit.deskLook)
+        val m = o.optJSONArray("mk")?.optJSONObject(selectedMask) ?: return
+        val small = lookSmall ?: DeskLook.smallSource(bmp).also { lookSmall = it }
+        if (showMaskOverlay) {
+            val geo = org.json.JSONObject(m.toString()).apply { remove("a") }.toString()
+            val mb = lookMask(geo) { DeskLook.maskBitmap(m, small) }
+            if (mb != null) {
+                val smallMat = Matrix(mat).apply { preScale(bmp.width / small.width.toFloat(), bmp.height / small.height.toFloat()) }
+                val save = canvas.saveLayer(cropRect, null)
+                canvas.drawBitmap(mb, smallMat, layerPaint.apply { colorFilter = null; alpha = 255 })
+                canvas.drawRect(cropRect, srcInRed)
+                canvas.restoreToCount(save)
+            }
+        }
+        val bw = bmp.width.toFloat(); val bh = bmp.height.toFloat()
+        val sc = mat.mapRadius(1f).coerceAtLeast(0.0001f)
+        guidePaint.strokeWidth = 2f * density / sc
+        guidePaint.setShadowLayer(3f * density / sc, 0f, 0f, Color.BLACK)
+        canvas.save(); canvas.clipRect(cropRect); canvas.concat(mat)
+        when (m.optString("t")) {
+            "r" -> {
+                val cx = (m.optDouble("x", .5) * bw).toFloat(); val cy = (m.optDouble("y", .5) * bh).toFloat()
+                val rx = (m.optDouble("rx", .2) * bw).toFloat(); val ry = (m.optDouble("ry", .2) * bh).toFloat()
+                canvas.drawOval(RectF(cx - rx, cy - ry, cx + rx, cy + ry), guidePaint)
+                val k = (1f - m.optInt("f", 50) / 100f).coerceAtLeast(0.02f)
+                canvas.drawOval(RectF(cx - rx * k, cy - ry * k, cx + rx * k, cy + ry * k), guidePaint)
+                canvas.drawCircle(cx, cy, 5f * density / sc, guidePaint)
+            }
+            "l" -> {
+                val ax = (m.optDouble("x0", .5) * bw).toFloat(); val ay = (m.optDouble("y0", 0.0) * bh).toFloat()
+                val bx = (m.optDouble("x1", .5) * bw).toFloat(); val by = (m.optDouble("y1", .5) * bh).toFloat()
+                val dx = bx - ax; val dy = by - ay; val len = Math.hypot(dx.toDouble(), dy.toDouble()).toFloat().coerceAtLeast(1f)
+                val px = -dy / len * (bw + bh); val py = dx / len * (bw + bh)
+                for (t in listOf(0f, 0.5f, 1f)) { val x = ax + dx * t; val y = ay + dy * t; canvas.drawLine(x - px, y - py, x + px, y + py, guidePaint) }
+                canvas.drawCircle(ax, ay, 5f * density / sc, guidePaint)
+            }
+            "b" -> brushHover?.let { h ->
+                val L = maxOf(bw, bh); val r = brushRadius * L
+                canvas.drawCircle(h[0] * bw, h[1] * bh, r, guidePaint)
+                canvas.drawCircle(h[0] * bw, h[1] * bh, (r * (1f - brushFeather / 100f)).coerceAtLeast(1f), guidePaint)
+            }
+        }
+        canvas.restore()
+        guidePaint.clearShadowLayer()
+    }
 
     var overlayBitmap: Bitmap? = null
         set(value) { field = value; invalidate() }
@@ -407,6 +533,17 @@ class SnapseedCropCanvasView(context: Context) : View(context) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (!interactive || photoBitmap == null) return false
+        if (lookTouchActive && onLookTouch != null) {
+            val bmp = photoBitmap ?: return false
+            computeCropRect()
+            val inv = Matrix()
+            if (!photoMatrix(bmp).invert(inv)) return true
+            val p = floatArrayOf(event.x, event.y); inv.mapPoints(p)
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) parent?.requestDisallowInterceptTouchEvent(false)
+            if (event.pointerCount == 1 || event.actionMasked != MotionEvent.ACTION_MOVE) onLookTouch?.invoke(event.actionMasked, p[0] / bmp.width, p[1] / bmp.height)
+            return true
+        }
         scaleDetector.onTouchEvent(event)
         gestureDetector.onTouchEvent(event)
 
@@ -519,6 +656,7 @@ class SnapseedCropCanvasView(context: Context) : View(context) {
         canvas.save()
         canvas.clipRect(cropRect)
         canvas.drawBitmap(bmp, mat, photoPaint)
+        drawLook(canvas, bmp, mat)
         val ov = overlayBitmap
         if (ov != null && !ov.isRecycled && !comparingOriginal) {
             photoPaint.colorFilter = null
@@ -537,6 +675,7 @@ class SnapseedCropCanvasView(context: Context) : View(context) {
             canvas.drawLine(cropRect.left, gy, cropRect.right, gy, gridPaint)
         }
         canvas.drawRect(cropRect, borderPaint)
+        drawMaskGuides(canvas, bmp, mat)
 
         val arm = 22f * density
         val l = cropRect.left; val t = cropRect.top; val r = cropRect.right; val b = cropRect.bottom

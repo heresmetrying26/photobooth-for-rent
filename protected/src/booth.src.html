@@ -76982,6 +76982,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         deskThumb(it);
         deskScheduleIdbSave();
         deskAutoSoon(1200);
+        // Skin + masks made on the roving phone ride in the photo (ui/desk-masks.js deskPhoneLookRead).
+        if (phone) deskPhoneLookRead(blob).then(function (look) {
+          if (!look || deskQueue.indexOf(it) < 0) return;
+          it.adj = deskMergePhoneLook(it.adj, look);
+          it.canvas = null; it._pvCanvas = null; it._pvSig = '';
+          deskThumb(it); deskScheduleIdbSave();
+          try { deskSchedulePreview(); } catch (e) { }
+        });
       }
       function deskAddFiles(files) {
         [].forEach.call(files || [], function (f) { if (/^image\/(jpeg|png|webp)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name || '')) deskAdd(f, f.name); });

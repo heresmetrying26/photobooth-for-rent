@@ -82864,6 +82864,14 @@ function renderTabletBridgeSetup(info) {
         deskThumb(it);
         deskScheduleIdbSave();
         deskAutoSoon(1200);
+        // Skin + masks made on the roving phone ride in the photo (ui/desk-masks.js deskPhoneLookRead).
+        if (phone) deskPhoneLookRead(blob).then(function (look) {
+          if (!look || deskQueue.indexOf(it) < 0) return;
+          it.adj = deskMergePhoneLook(it.adj, look);
+          it.canvas = null; it._pvCanvas = null; it._pvSig = '';
+          deskThumb(it); deskScheduleIdbSave();
+          try { deskSchedulePreview(); } catch (e) { }
+        });
       }
       function deskAddFiles(files) {
         [].forEach.call(files || [], function (f) { if (/^image\/(jpeg|png|webp)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name || '')) deskAdd(f, f.name); });
@@ -83738,6 +83746,38 @@ function renderTabletBridgeSetup(info) {
           ctx.drawImage(t, 0, 0);
           t.width = 0; M.width = 0;
         });
+      }
+      // ---- Looks sent by the roving phone app ----
+      // The phone's Skin & Masks tab puts its skin sliders and masks (desk keys, positions already on the sent photo) in a
+      // JPEG comment: "PB4U-LOOK1:" + JSON. The desk adds them to the photo's look when it arrives (deskAdd, phone photos).
+      function deskPhoneLookRead(blob) {
+        if (!blob || typeof blob.slice !== 'function') return Promise.resolve(null);
+        return blob.slice(0, 196608).arrayBuffer().then(function (buf) {
+          var b = new Uint8Array(buf), i = 2;
+          if (b[0] !== 0xFF || b[1] !== 0xD8) return null;
+          while (i + 4 <= b.length && b[i] === 0xFF) {
+            var mk = b[i + 1], len = (b[i + 2] << 8) | b[i + 3];
+            if (mk === 0xDA || mk === 0xD9 || len < 2) break;
+            if (mk === 0xFE && len > 13 && i + 2 + len <= b.length) {
+              var s = '';
+              for (var j = i + 4; j < i + 2 + len; j++) s += String.fromCharCode(b[j]);
+              if (s.indexOf('PB4U-LOOK1:') === 0) { try { return JSON.parse(s.slice(11)); } catch (e) { return null; } }
+            }
+            i += 2 + len;
+          }
+          return null;
+        }).catch(function () { return null; });
+      }
+      // The phone's skin sliders replace the preset's; its masks are added after the preset's.
+      function deskMergePhoneLook(base, look) {
+        var lk = look && typeof look === 'object' ? look : null; if (!lk) return base;
+        var o = Object.assign({}, base || {}), skinOnly = {};
+        DESK_SKIN_KEYS.forEach(function (k) { if (lk[k[0]] != null) skinOnly[k[0]] = lk[k[0]]; });
+        var sk = deskAdjClean(skinOnly) || {};
+        if (Object.keys(sk).length) { DESK_SKIN_KEYS.forEach(function (k) { delete o[k[0]]; }); Object.assign(o, sk); }
+        var mk = deskMasksClean(lk.mk, true);
+        if (mk.length) o.mk = (Array.isArray(o.mk) ? o.mk : []).concat(mk).slice(0, DESK_MASK_MAX);
+        return deskAdjClean(o);
       }
       var DESK_DEFAULT_ADJ_KEY = 'pb_desk_default_adj_v1';
       var deskDefaultAdj = null;

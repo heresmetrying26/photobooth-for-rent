@@ -34,3 +34,22 @@ assert.deepEqual(M.deskEdKeepMasks({ c: 10 }).mk.map((m) => m.t), ['b', 'p']);
 assert.deepEqual(M.deskEdKeepMasks({ c: 10, mk: [{ t: 'c', col: [1, 2, 3], a: { s: 5 } }] }).mk.map((m) => m.t), ['b', 'c']);
 assert.equal(M.deskMaskName({ t: 'p', i: 1 }), 'Background');
 console.log('OK: desk masks clean, save and keep correctly.');
+
+// Roving phone looks: read from the JPEG comment, merged into the arriving photo's look.
+{
+  const api2 = new Function('deskEd', 'DESK_SKIN_KEYS', 'deskAdjClean', src + '\nreturn { deskPhoneLookRead, deskMergePhoneLook };');
+  const SK = [['skr'], ['skh'], ['sksa'], ['skb'], ['sks'], ['skc'], ['skrd']];
+  const clean = (a) => { const o = {}; for (const [k, v] of Object.entries(a || {})) if (k === 'mk' ? v.length : v) o[k] = v; return Object.keys(o).length ? o : null; };
+  const P = api2({ adj: {} }, SK, clean);
+  const look = { skb: 30, sks: 20, mk: [{ t: 'r', x: 0.5, y: 0.5, rx: 0.2, ry: 0.2, f: 40, a: { b: 15 } }] };
+  const txt = 'PB4U-LOOK1:' + JSON.stringify(look);
+  const com = Buffer.concat([Buffer.from([0xFF, 0xFE, (txt.length + 2) >> 8, (txt.length + 2) & 255]), Buffer.from(txt, 'latin1')]);
+  const app0 = Buffer.from([0xFF, 0xE0, 0, 4, 1, 2]);
+  const jpg = Buffer.concat([Buffer.from([0xFF, 0xD8]), app0, com, Buffer.from([0xFF, 0xDA, 0, 2, 0, 0])]);
+  const got = await P.deskPhoneLookRead(new Blob([jpg]));
+  assert.deepEqual(got, look);
+  assert.equal(await P.deskPhoneLookRead(new Blob([Buffer.from([0xFF, 0xD8, 0xFF, 0xDA, 0, 2])])), null);
+  const merged = P.deskMergePhoneLook({ b: 10, skb: 50, mk: [{ t: 'p', a: { b: 5 } }] }, look);
+  assert.equal(merged.skb, 30); assert.equal(merged.b, 10); assert.equal(merged.mk.length, 2); assert.equal(merged.mk[1].t, 'r');
+  console.log('OK: roving phone looks are read from the photo and added to the preset.');
+}

@@ -4830,7 +4830,21 @@ class RovingBridgeActivity : AppCompatActivity() {
                     file.readBytes()
                 }
                 if (out.isEmpty()) return@execute
-                val pending = savePendingPhotoFile(out, deskPresetId)
+                // "✨ Skin & Masks": the look rides in the photo for the laptop (DeskLook in RovingSkinMasks.kt).
+                val withLook = if (DeskLook.hasLook(edit.deskLook)) {
+                    try {
+                        val src = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(file.absolutePath, src)
+                        val turned = readExifOrientation(file) in 5..8
+                        val sw = if (turned) src.outHeight else src.outWidth
+                        val sh = if (turned) src.outWidth else src.outHeight
+                        val ob = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeByteArray(out, 0, out.size, ob)
+                        val cropped = sendEdit.hasAnyEdits() && sendEdit.hasCropEdits()
+                        DeskLook.embedInJpeg(out, DeskLook.forDesk(edit.deskLook, sendEdit, sw, sh, ob.outWidth, ob.outHeight, cropped))
+                    } catch (e: Exception) { Log.w(TAG, "Skin & masks not attached: ${e.message}"); out }
+                } else out
+                val pending = savePendingPhotoFile(withLook, deskPresetId)
                 if (pending != null) {
                     mainHandler.post {
                         Toast.makeText(this, "📤 Queued for Laptop Photographer Desk!", Toast.LENGTH_SHORT).show()

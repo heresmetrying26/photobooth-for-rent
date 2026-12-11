@@ -167,6 +167,8 @@ class RovingStudioController(
     private lateinit var cropCanvas: SnapseedCropCanvasView
     private lateinit var editorTabCropBtn: Button
     private lateinit var editorTabTuneBtn: Button
+    private lateinit var editorTabLookBtn: Button
+    private lateinit var editorLookPane: LinearLayout
     private lateinit var editorCropPane: LinearLayout
     private lateinit var editorTunePane: LinearLayout
     private lateinit var straightenLabel: TextView
@@ -258,6 +260,7 @@ class RovingStudioController(
         printHubBackdrop.visibility = View.GONE
         editorShot = target
         editorDraft = target.edit
+        lookSel = -1; lookOverlay = false; lookSkinOpen = false; lookDrag = ""
         editorOverlay.visibility = View.VISIBLE
         selectEditorTab(0)
 
@@ -1414,7 +1417,9 @@ class RovingStudioController(
         topBar.addView(makeBtn("↺", "#252532", textSp = 14f, heightDp = 36, radDp = 10) {
             editorDraft = PhotoEdit()
             cropCanvas.edit = editorDraft
+            lookSel = -1; lookSkinOpen = false
             syncEditorControls()
+            refreshLookPane()
         }.apply { layoutParams = LinearLayout.LayoutParams(dp(38), dp(36)) })
 
         topBar.addView(View(activity).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
@@ -1454,15 +1459,20 @@ class RovingStudioController(
         editorTabCropBtn = makeBtn("✂️ Crop & Reframe", "#C93D27", textSp = 12.5f, heightDp = 34, radDp = 9) { selectEditorTab(0) }.apply {
             layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { rightMargin = dp(4) }
         }
-        editorTabTuneBtn = makeBtn("🎨 Tune & Presets", "#0D0D13", textSp = 12.5f, heightDp = 34, radDp = 9) { selectEditorTab(1) }.apply {
+        editorTabTuneBtn = makeBtn("🎨 Tune", "#0D0D13", textSp = 12.5f, heightDp = 34, radDp = 9) { selectEditorTab(1) }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f).apply { rightMargin = dp(4) }
+        }
+        editorTabLookBtn = makeBtn("✨ Skin & Masks", "#0D0D13", textSp = 12.5f, heightDp = 34, radDp = 9) { selectEditorTab(2) }.apply {
             layoutParams = LinearLayout.LayoutParams(0, dp(34), 1f)
         }
         tabRow.addView(editorTabCropBtn)
         tabRow.addView(editorTabTuneBtn)
+        tabRow.addView(editorTabLookBtn)
         bottomBox.addView(tabRow)
 
         // Pane 0: Crop & Reframe Controls
         editorCropPane = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        editorLookPane = buildLookPane()
         editorCropPane.addView(TextView(activity).apply {
             text = "Pinch to zoom · Drag with 1 finger to reframe · Double-tap to zoom"
             textSize = 11f
@@ -1590,7 +1600,7 @@ class RovingStudioController(
             isChecked = applyToneToNewShots
             setOnCheckedChangeListener { _, checked ->
                 applyToneToNewShots = checked
-                if (checked) defaultToneTemplate = editorDraft
+                if (checked) defaultToneTemplate = editorDraft.copy(deskLook = DeskLook.forNewShots(editorDraft.deskLook))
             }
         }
         defRow.addView(applyDefaultsSwitch)
@@ -1599,6 +1609,7 @@ class RovingStudioController(
         tuneScroll.addView(tuneCol)
         editorTunePane.addView(tuneScroll)
         bottomBox.addView(editorTunePane)
+        bottomBox.addView(editorLookPane)
 
         col.addView(bottomBox)
         editorOverlay.addView(col)
@@ -1608,7 +1619,12 @@ class RovingStudioController(
         editorCropPane.visibility = if (idx == 0) View.VISIBLE else View.GONE
         editorTunePane.visibility = if (idx == 1) View.VISIBLE else View.GONE
         editorTabCropBtn.background = pillBg(if (idx == 0) "#C93D27" else "#0D0D13", 9)
+        editorTunePane.visibility = if (idx == 1) View.VISIBLE else View.GONE
         editorTabTuneBtn.background = pillBg(if (idx == 1) "#C93D27" else "#0D0D13", 9)
+        editorLookPane.visibility = if (idx == 2) View.VISIBLE else View.GONE
+        editorTabLookBtn.background = pillBg(if (idx == 2) "#C93D27" else "#0D0D13", 9)
+        lookTab = idx == 2
+        if (lookTab) refreshLookPane() else updateLookTouch()
     }
 
     private fun syncEditorControls() {
@@ -1669,11 +1685,302 @@ class RovingStudioController(
         }
     }
 
+// =========================================================================
+    // "✨ Skin & Masks" editor tab (look in PhotoEdit.deskLook, see RovingSkinMasks.kt; the laptop applies it)
+    // =========================================================================
+
+    private lateinit var lookSkinSwitch: Switch
+    private lateinit var lookSkinBox: LinearLayout
+    private lateinit var lookMaskChips: LinearLayout
+    private lateinit var lookMaskPanel: LinearLayout
+    private var lookSkinOpen = false
+    private var lookSel = -1
+    private var lookOverlay = false
+    private var lookErase = false
+    private var lookDrag = ""
+    private var lookDragDx = 0f
+    private var lookDragDy = 0f
+    private var lookTab = false
+
+    private fun lookObj(): org.json.JSONObject = DeskLook.parse(editorDraft.deskLook)
+
+    private fun setLook(o: org.json.JSONObject) {
+        val mk = o.optJSONArray("mk")
+        if (mk != null && mk.length() == 0) o.remove("mk")
+        editorDraft = editorDraft.copy(deskLook = if (o.length() == 0) "" else o.toString())
+        cropCanvas.edit = editorDraft
+    }
+
+    private fun lookSeek(parent: LinearLayout, title: String, minV: Int, maxV: Int, value: Int, fmt: (Int) -> String, onChange: (Int) -> Unit) {
+        val lbl = TextView(activity).apply {
+            text = "$title: ${fmt(value)}"; textSize = 11.5f
+            setTypeface(typeface, Typeface.BOLD); setTextColor(Color.parseColor("#E2DFEA"))
+        }
+        val sb = SeekBar(activity).apply {
+            max = maxV - minV; progress = (value - minV).coerceIn(0, maxV - minV)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    val v = p + minV
+                    lbl.text = "$title: ${fmt(v)}"
+                    onChange(v)
+                }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) { refreshLookChips() }
+            })
+        }
+        parent.addView(lbl); parent.addView(sb)
+    }
+
+    private fun signed(v: Int) = if (v > 0) "+$v" else "$v"
+    private fun pctOff(v: Int) = if (v > 0) "$v%" else "Off"
+
+    private fun buildLookPane(): LinearLayout {
+        val pane = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        val scroll = ScrollView(activity).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(230)) }
+        val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(TextView(activity).apply {
+            text = "The laptop applies skin & masks when you Send to Desk (this screen shows a close preview; phone prints don't include them)."
+            textSize = 10.5f; setTextColor(Color.parseColor("#9A95A5")); setPadding(0, 0, 0, dp(6))
+        })
+        val skinRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        skinRow.addView(TextView(activity).apply {
+            text = "✨ Skin tone enhance"; textSize = 13f; setTypeface(typeface, Typeface.BOLD); setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        @SuppressLint("UseSwitchCompatOrMaterialCode")
+        val sw = Switch(activity).apply {
+            setOnCheckedChangeListener { _, on ->
+                if (editorSyncingUi) return@setOnCheckedChangeListener
+                val o = lookObj()
+                if (on) {
+                    lookSkinOpen = true
+                    if (!DeskLook.skinActive(o)) { o.put("skb", 35); o.put("sks", 40) }
+                } else {
+                    lookSkinOpen = false
+                    DeskLook.SKIN_KEYS.forEach { o.remove(it[0] as String) }
+                }
+                setLook(o); refreshLookPane()
+            }
+        }
+        lookSkinSwitch = sw
+        skinRow.addView(sw)
+        col.addView(skinRow)
+        lookSkinBox = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(lookSkinBox)
+
+        col.addView(TextView(activity).apply {
+            text = "🎭 Masks: change only part of the photo"; textSize = 13f; setTypeface(typeface, Typeface.BOLD); setTextColor(Color.WHITE)
+            setPadding(0, dp(10), 0, dp(4))
+        })
+        val addScroll = HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false }
+        val addRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        val kinds = listOf("p0" to "👤 Person", "p1" to "🏞 Background", "b" to "🖌 Brush", "r" to "◯ Radial", "l" to "▤ Linear", "c" to "🎨 Colour", "y" to "☀ Brightness")
+        for ((k, label) in kinds) {
+            addRow.addView(makeBtn(label, "#3A2F5C", textSp = 11.5f, heightDp = 32, radDp = 9) { addLookMask(k) }
+                .apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { rightMargin = dp(6) } })
+        }
+        addScroll.addView(addRow)
+        col.addView(addScroll)
+        val chipScroll = HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false; setPadding(0, dp(6), 0, 0) }
+        lookMaskChips = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        chipScroll.addView(lookMaskChips)
+        col.addView(chipScroll)
+        lookMaskPanel = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(6), 0, 0) }
+        col.addView(lookMaskPanel)
+        scroll.addView(col)
+        pane.addView(scroll)
+
+        cropCanvas.onLookTouch = { action, u, v -> onLookTouch(action, u, v) }
+        return pane
+    }
+
+    private fun addLookMask(kind: String) {
+        val o = lookObj(); val mk = DeskLook.masks(o)
+        if (mk.length() >= DeskLook.MAX_MASKS) { Toast.makeText(activity, "Up to ${DeskLook.MAX_MASKS} masks on one photo", Toast.LENGTH_SHORT).show(); return }
+        val m = org.json.JSONObject().put("t", kind.substring(0, 1)).put("a", org.json.JSONObject())
+        when (kind) {
+            "p1" -> m.put("i", 1)
+            "b" -> m.put("s", org.json.JSONArray())
+            "r" -> m.put("x", 0.5).put("y", 0.42).put("rx", 0.2).put("ry", 0.28).put("f", 50)
+            "l" -> m.put("x0", 0.5).put("y0", 0.0).put("x1", 0.5).put("y1", 0.45)
+            "c" -> m.put("tol", 30)
+            "y" -> m.put("lo", 70).put("hi", 100)
+        }
+        mk.put(m)
+        lookSel = mk.length() - 1; lookOverlay = kind != "p0" && kind != "p1"
+        setLook(o); refreshLookPane()
+        if (kind == "p0" || kind == "p1") Toast.makeText(activity, "The laptop's AI finds the people when the photo arrives. Move a slider below.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun selectedLookMask(o: org.json.JSONObject): org.json.JSONObject? = o.optJSONArray("mk")?.optJSONObject(lookSel)
+
+    private fun updateLookTouch() {
+        val m = selectedLookMask(lookObj())
+        cropCanvas.lookTouchActive = lookTab && m != null && "brlcy".indexOf(m.optString("t")) >= 0
+        cropCanvas.selectedMask = if (lookTab) lookSel else -1
+        cropCanvas.showMaskOverlay = lookOverlay
+        cropCanvas.brushFeather = brushFeather
+        cropCanvas.brushRadius = brushRadius
+    }
+
+    private var brushRadius = 0.04f
+    private var brushFeather = 50
+
+    private fun refreshLookChips() {
+        if (!::lookMaskChips.isInitialized) return
+        lookMaskChips.removeAllViews()
+        val mk = lookObj().optJSONArray("mk") ?: org.json.JSONArray()
+        if (lookSel >= mk.length()) lookSel = mk.length() - 1
+        for (i in 0 until mk.length()) {
+            val m = mk.optJSONObject(i) ?: continue
+            val label = "${i + 1} · ${DeskLook.maskName(m)}" + (if (DeskLook.maskEffective(m)) "" else " (no change yet)")
+            lookMaskChips.addView(makeBtn(label, if (i == lookSel) "#C93D27" else "#252534", textSp = 11.5f, heightDp = 30, radDp = 9) {
+                lookSel = if (lookSel == i) -1 else i
+                lookOverlay = lookSel >= 0 && mk.optJSONObject(i)?.optString("t") != "p"
+                refreshLookPane()
+            }.apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply { rightMargin = dp(6) } })
+        }
+        updateLookTouch()
+    }
+
+    private fun refreshLookPane() {
+        if (!::lookSkinBox.isInitialized) return
+        val o = lookObj()
+        val skinOn = DeskLook.skinActive(o) || lookSkinOpen
+        editorSyncingUi = true
+        try { lookSkinSwitch.isChecked = skinOn } finally { editorSyncingUi = false }
+        lookSkinBox.removeAllViews()
+        if (skinOn) for (k in DeskLook.SKIN_KEYS) {
+            val key = k[0] as String
+            val fmt: (Int) -> String = if (key == "sks" || key == "skc" || key == "skrd") ({ x: Int -> pctOff(x) }) else ({ x: Int -> signed(x) })
+            lookSeek(lookSkinBox, k[1] as String, k[2] as Int, k[3] as Int, o.optInt(key, 0), fmt) { v ->
+                val n = lookObj(); if (v != 0) n.put(key, v) else n.remove(key); setLook(n)
+            }
+        }
+        refreshLookChips()
+        lookMaskPanel.removeAllViews()
+        val m = selectedLookMask(o) ?: return
+        val t = m.optString("t")
+        val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+        fun small(label: String, on: Boolean, click: () -> Unit) = makeBtn(label, if (on) "#4F46E5" else "#252534", textSp = 11f, heightDp = 30, radDp = 9, onClick = click)
+            .apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply { rightMargin = dp(5) } }
+        fun editSel(change: (org.json.JSONObject) -> Unit) { val n = lookObj(); selectedLookMask(n)?.let(change); setLook(n) }
+        row.addView(small("⇄ Invert", m.optInt("i", 0) != 0) { editSel { sm -> if (sm.optInt("i", 0) != 0) sm.remove("i") else sm.put("i", 1) }; refreshLookPane() })
+        if (t != "p") row.addView(small(if (lookOverlay) "◉ Overlay" else "○ Overlay", lookOverlay) { lookOverlay = !lookOverlay; refreshLookPane() })
+        if (t == "b") {
+            row.addView(small(if (lookErase) "⌫ Erasing" else "⌫ Erase", lookErase) { lookErase = !lookErase; refreshLookPane() })
+            row.addView(small("↶ Undo", false) { editSel { s -> val arr = s.optJSONArray("s"); if (arr != null && arr.length() > 0) arr.remove(arr.length() - 1) }; refreshLookChips() })
+        }
+        row.addView(small("🗑 Delete", false) {
+            val n = lookObj(); val arr = n.optJSONArray("mk"); if (arr != null && lookSel in 0 until arr.length()) arr.remove(lookSel)
+            lookSel = -1; setLook(n); refreshLookPane()
+        })
+        lookMaskPanel.addView(HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+        lookMaskPanel.addView(TextView(activity).apply {
+            textSize = 10.5f; setTextColor(Color.parseColor("#9A95A5")); setPadding(0, dp(4), 0, dp(4))
+            text = when (t) {
+                "p" -> "The laptop's AI finds the people when the photo arrives (no preview here)."
+                "b" -> "Paint on the photo with one finger. Erase takes paint away."
+                "r" -> "Drag inside the oval to move it, its edge to resize, or outside to draw a new one."
+                "l" -> "Drag from where the change is strongest to where it fades out."
+                "c" -> if (m.optJSONArray("col") == null) "Tap the photo on the colour to change." else "Tap again to pick another colour."
+                else -> "Tap a spot to pick parts just as bright, or set Darkest / Brightest."
+            }
+        })
+        val pct: (Int) -> String = { "$it%" }
+        when (t) {
+            "b" -> {
+                lookSeek(lookMaskPanel, "Brush size", 1, 40, (brushRadius * 200).toInt(), pct) { v -> brushRadius = v.coerceAtLeast(1) / 200f; updateLookTouch() }
+                lookSeek(lookMaskPanel, "Feather (soft edge)", 0, 100, brushFeather, pct) { v -> brushFeather = v; updateLookTouch() }
+            }
+            "r" -> lookSeek(lookMaskPanel, "Feather (soft edge)", 0, 100, m.optInt("f", 50), pct) { v -> editSel { it.put("f", v) } }
+            "c" -> lookSeek(lookMaskPanel, "Range (how similar)", 0, 100, m.optInt("tol", 30), pct) { v -> editSel { it.put("tol", v) } }
+            "y" -> {
+                lookSeek(lookMaskPanel, "Darkest", 0, 100, m.optInt("lo", 70), pct) { v -> editSel { it.put("lo", v) } }
+                lookSeek(lookMaskPanel, "Brightest", 0, 100, m.optInt("hi", 100), pct) { v -> editSel { it.put("hi", v) } }
+            }
+        }
+        lookMaskPanel.addView(TextView(activity).apply { text = "Changes inside this mask only:"; textSize = 10.5f; setTextColor(Color.parseColor("#9A95A5")); setPadding(0, dp(6), 0, 0) })
+        val a = m.optJSONObject("a") ?: org.json.JSONObject()
+        for (k in DeskLook.MASK_KEYS) {
+            val key = k[0] as String
+            val fmt: (Int) -> String = if (key == "sp" || key == "n") ({ x: Int -> pctOff(x) }) else ({ x: Int -> signed(x) })
+            lookSeek(lookMaskPanel, k[1] as String, k[2] as Int, k[3] as Int, a.optInt(key, 0), fmt) { v ->
+                editSel { sm -> val aa = sm.optJSONObject("a") ?: org.json.JSONObject().also { sm.put("a", it) }; if (v != 0) aa.put(key, v) else aa.remove(key) }
+            }
+        }
+    }
+
+    /** Touches on the photo while a Brush / Radial / Linear / Colour / Brightness mask is picked (u, v: 0..1 of the photo). */
+    private fun onLookTouch(action: Int, u: Float, v: Float) {
+        val o = lookObj(); val m = selectedLookMask(o) ?: return
+        val bmp = cropCanvas.photoBitmap ?: return
+        val bw = bmp.width.toFloat(); val bh = bmp.height.toFloat()
+        fun r4(x: Float) = Math.round(x * 10000.0) / 10000.0
+        when (action) {
+            MotionEvent.ACTION_DOWN -> {
+                when (m.optString("t")) {
+                    "b" -> {
+                        val st = org.json.JSONArray().put(r4(brushRadius)).put(brushFeather).put(if (lookErase) 1 else 0).put(r4(u)).put(r4(v))
+                        (m.optJSONArray("s") ?: org.json.JSONArray().also { m.put("s", it) }).put(st)
+                        lookDrag = "b"; cropCanvas.brushHover = floatArrayOf(u, v)
+                    }
+                    "r" -> {
+                        val rx = m.optDouble("rx", .2).toFloat().coerceAtLeast(0.01f); val ry = m.optDouble("ry", .2).toFloat().coerceAtLeast(0.01f)
+                        val cx = m.optDouble("x", .5).toFloat(); val cy = m.optDouble("y", .5).toFloat()
+                        val d = Math.hypot(((u - cx) / rx).toDouble(), ((v - cy) / ry).toDouble())
+                        when {
+                            d < 0.75 -> { lookDrag = "move"; lookDragDx = u - cx; lookDragDy = v - cy }
+                            d < 1.3 -> lookDrag = "size"
+                            else -> { m.put("x", r4(u)).put("y", r4(v)).put("rx", 0.01).put("ry", r4(0.01f * bw / bh)); lookDrag = "size" }
+                        }
+                    }
+                    "l" -> { m.put("x0", r4(u)).put("y0", r4(v)).put("x1", r4(u)).put("y1", r4(v + 0.01f)); lookDrag = "l" }
+                    "c", "y" -> {
+                        val x0 = (u * bw).toInt().coerceIn(2, bmp.width - 3); val y0 = (v * bh).toInt().coerceIn(2, bmp.height - 3)
+                        var sr = 0; var sg = 0; var sb = 0
+                        for (dy in -2..2) for (dx in -2..2) { val p = bmp.getPixel(x0 + dx, y0 + dy); sr += (p shr 16) and 255; sg += (p shr 8) and 255; sb += p and 255 }
+                        sr /= 25; sg /= 25; sb /= 25
+                        if (m.optString("t") == "c") m.put("col", org.json.JSONArray().put(sr).put(sg).put(sb))
+                        else { val yv = ((0.299 * sr + 0.587 * sg + 0.114 * sb) / 2.55).toInt(); m.put("lo", (yv - 15).coerceAtLeast(0)).put("hi", (yv + 15).coerceAtMost(100)) }
+                        lookOverlay = true
+                        setLook(o); refreshLookPane(); return
+                    }
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                when (lookDrag) {
+                    "b" -> {
+                        cropCanvas.brushHover = floatArrayOf(u, v)
+                        val s = m.optJSONArray("s") ?: return
+                        val st = s.optJSONArray(s.length() - 1) ?: return
+                        val lx = st.optDouble(st.length() - 2).toFloat(); val ly = st.optDouble(st.length() - 1).toFloat()
+                        if (Math.hypot(((u - lx) * bw).toDouble(), ((v - ly) * bh).toDouble()) < brushRadius * maxOf(bw, bh) * 0.3) return
+                        if (st.length() > 4000) return
+                        st.put(r4(u)).put(r4(v))
+                    }
+                    "move" -> m.put("x", r4(u - lookDragDx)).put("y", r4(v - lookDragDy))
+                    "size" -> m.put("rx", r4(abs(u - m.optDouble("x", .5).toFloat()).coerceAtLeast(0.01f))).put("ry", r4(abs(v - m.optDouble("y", .5).toFloat()).coerceAtLeast(0.01f)))
+                    "l" -> m.put("x1", r4(u)).put("y1", r4(v))
+                    else -> return
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (lookDrag.isEmpty()) return
+                lookDrag = ""; cropCanvas.brushHover = null
+                setLook(o); refreshLookChips(); return
+            }
+            else -> return
+        }
+        setLook(o)
+    }
+
     private fun commitEditorChanges(openPrintAfter: Boolean) {
         val shot = editorShot
         if (shot != null) {
             shot.edit = editorDraft
-            if (applyToneToNewShots) defaultToneTemplate = editorDraft
+            if (applyToneToNewShots) defaultToneTemplate = editorDraft.copy(deskLook = DeskLook.forNewShots(editorDraft.deskLook))
         }
         editorOverlay.visibility = View.GONE
         refreshStage()

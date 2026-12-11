@@ -126,9 +126,25 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
 
     // Snapseed-Style Editor Overlay
     private let editorOverlay = UIView()
-    private let cropCanvas = SnapseedCropCanvasView()
+    let cropCanvas = SnapseedCropCanvasView()
     private let editorTabCropBtn = UIButton(type: .system)
     private let editorTabTuneBtn = UIButton(type: .system)
+    private let editorTabLookBtn = UIButton(type: .system)
+    let editorLookPane = UIView()
+    let lookSkinSwitch = UISwitch()
+    let lookSkinBox = UIStackView()
+    let lookChipsHolder = UIStackView()
+    let lookMaskPanel = UIStackView()
+    var lookSkinOpen = false
+    var lookSel = -1
+    var lookOverlay = false
+    var lookErase = false
+    var lookDrag = ""
+    var lookDragOffset = CGPoint.zero
+    var lookTab = false
+    var lookBrushRadius: CGFloat = 0.04
+    var lookBrushFeather = 50
+    var lookSmallCache: (UIImage, DeskLook.Small)?
     private let editorCropPane = UIStackView()
     private let editorTunePane = UIView()
     private let straightenLabel = UILabel()
@@ -138,8 +154,8 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
     private let applyDefaultsSwitch = UISwitch()
     private var tuneSliders: [String: (UILabel, UISlider, String)] = [:]
     private var editorShotUrl: URL?
-    private var editorDraft = PhotoEdit()
-    private var editorSyncing = false
+    var editorDraft = PhotoEdit()
+    var editorSyncing = false
 
     // Wireless Camera Modal
     private let cameraModalBackdrop = UIView()
@@ -240,6 +256,7 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         printHubBackdrop.isHidden = true
         editorShotUrl = target.url
         editorDraft = target.edit
+        lookSel = -1; lookOverlay = false; lookSkinOpen = false; lookDrag = ""
         editorOverlay.isHidden = false
         bringSubviewToFront(editorOverlay)
         selectEditorTab(0)
@@ -1259,9 +1276,11 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         eTabs.layoutMargins = UIEdgeInsets(top: 3, left: 3, bottom: 3, right: 3)
         eTabs.isLayoutMarginsRelativeArrangement = true
         configurePill(editorTabCropBtn, title: "✂️ Crop & Reframe", bg: "#C93D27", fg: .white, action: #selector(editorCropTabTapped))
-        configurePill(editorTabTuneBtn, title: "🎨 Tune & Presets", bg: "#0D0D13", fg: .white, action: #selector(editorTuneTabTapped))
+        configurePill(editorTabTuneBtn, title: "🎨 Tune", bg: "#0D0D13", fg: .white, action: #selector(editorTuneTabTapped))
+        configurePill(editorTabLookBtn, title: "✨ Skin & Masks", bg: "#0D0D13", fg: .white, action: #selector(editorLookTabTapped))
         eTabs.addArrangedSubview(editorTabCropBtn)
         eTabs.addArrangedSubview(editorTabTuneBtn)
+        eTabs.addArrangedSubview(editorTabLookBtn)
         bottomWrap.addArrangedSubview(eTabs)
 
         // Pane 0: Crop & Reframe
@@ -1375,6 +1394,8 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
 
         tStack.addArrangedSubview(makeSwitchRow("Apply this tone to all new shots", sw: applyDefaultsSwitch, action: #selector(applyDefaultsChanged)))
         bottomWrap.addArrangedSubview(editorTunePane)
+        buildLookPane()
+        bottomWrap.addArrangedSubview(editorLookPane)
         col.addArrangedSubview(bottomWrap)
     }
 
@@ -1383,6 +1404,10 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         editorTunePane.isHidden = (idx != 1)
         editorTabCropBtn.backgroundColor = studioColor(idx == 0 ? "#C93D27" : "#0D0D13")
         editorTabTuneBtn.backgroundColor = studioColor(idx == 1 ? "#C93D27" : "#0D0D13")
+        editorLookPane.isHidden = (idx != 2)
+        editorTabLookBtn.backgroundColor = studioColor(idx == 2 ? "#C93D27" : "#0D0D13")
+        lookTab = idx == 2
+        if lookTab { refreshLookPane() } else { updateLookTouch() }
     }
 
     private func syncEditorControls() {
@@ -1438,7 +1463,7 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
             if let idx = shots.firstIndex(where: { $0.url == targetUrl }) {
                 shots[idx].edit = editorDraft
             }
-            if applyToneToNewShots { defaultToneTemplate = editorDraft }
+            if applyToneToNewShots { var tpl = editorDraft; tpl.deskLook = DeskLook.forNewShots(tpl.deskLook); defaultToneTemplate = tpl }
             stateLock.unlock()
         }
         editorOverlay.isHidden = true
@@ -1996,11 +2021,12 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
     @objc private func cancelEditorTapped() { editorOverlay.isHidden = true }
     @objc private func compareDown() { cropCanvas.comparingOriginal = true }
     @objc private func compareUp() { cropCanvas.comparingOriginal = false }
-    @objc private func resetAllEditorTapped() { editorDraft = PhotoEdit(); cropCanvas.edit = editorDraft; syncEditorControls() }
+    @objc private func resetAllEditorTapped() { editorDraft = PhotoEdit(); cropCanvas.edit = editorDraft; lookSel = -1; lookSkinOpen = false; syncEditorControls(); refreshLookPane() }
     @objc private func saveEditorTapped() { commitEditor(openPrintAfter: false) }
     @objc private func saveAndPrintEditorTapped() { commitEditor(openPrintAfter: true) }
     @objc private func editorCropTabTapped() { selectEditorTab(0) }
     @objc private func editorTuneTabTapped() { selectEditorTab(1) }
+    @objc private func editorLookTabTapped() { selectEditorTab(2) }
 
     @objc private func rotate90Tapped() {
         editorDraft.rotate90 = (editorDraft.rotate90 + 90) % 360
@@ -2073,7 +2099,7 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
     @objc private func applyDefaultsChanged() {
         stateLock.lock()
         applyToneToNewShots = applyDefaultsSwitch.isOn
-        if applyToneToNewShots { defaultToneTemplate = editorDraft }
+        if applyToneToNewShots { var tpl = editorDraft; tpl.deskLook = DeskLook.forNewShots(tpl.deskLook); defaultToneTemplate = tpl }
         stateLock.unlock()
     }
 
@@ -2314,6 +2340,342 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
             st.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -24)
         ])
         return st
+    }
+}
+
+// MARK: - "✨ Skin & Masks" editor tab (look in PhotoEdit.deskLook; the laptop applies it). Mirrors Android RovingStudioController.
+
+extension RovingStudioOverlay {
+    private func lookObj() -> [String: Any] { return DeskLook.parse(editorDraft.deskLook) }
+
+    private func setLook(_ o: [String: Any]) {
+        editorDraft.deskLook = DeskLook.serialize(o)
+        cropCanvas.edit = editorDraft
+    }
+
+    private func lookLabel(_ text: String, size: CGFloat = 11.5, bold: Bool = true, color: String = "#E2DFEA") -> UILabel {
+        let l = UILabel()
+        l.text = text
+        l.font = bold ? .boldSystemFont(ofSize: size) : .systemFont(ofSize: size)
+        l.textColor = studioColor(color)
+        l.numberOfLines = 0
+        return l
+    }
+
+    private func lookButton(_ title: String, bg: String, _ action: @escaping () -> Void) -> UIButton {
+        let b = UIButton(type: .system, primaryAction: UIAction { _ in action() })
+        b.setTitle(title, for: .normal)
+        b.setTitleColor(.white, for: .normal)
+        b.titleLabel?.font = .boldSystemFont(ofSize: 11.5)
+        b.backgroundColor = studioColor(bg)
+        b.layer.cornerRadius = 9
+        b.contentEdgeInsets = UIEdgeInsets(top: 6, left: 9, bottom: 6, right: 9)
+        return b
+    }
+
+    private func lookRow(_ views: [UIView]) -> UIView {
+        let sc = UIScrollView()
+        sc.showsHorizontalScrollIndicator = false
+        sc.heightAnchor.constraint(equalToConstant: 32).isActive = true
+        let st = UIStackView(arrangedSubviews: views)
+        st.axis = .horizontal
+        st.spacing = 6
+        st.translatesAutoresizingMaskIntoConstraints = false
+        sc.addSubview(st)
+        NSLayoutConstraint.activate([
+            st.topAnchor.constraint(equalTo: sc.topAnchor), st.bottomAnchor.constraint(equalTo: sc.bottomAnchor),
+            st.leadingAnchor.constraint(equalTo: sc.leadingAnchor), st.trailingAnchor.constraint(equalTo: sc.trailingAnchor),
+            st.heightAnchor.constraint(equalToConstant: 30)
+        ])
+        return sc
+    }
+
+    private func lookSeek(_ into: UIStackView, _ title: String, _ minV: Int, _ maxV: Int, _ value: Int, _ fmt: @escaping (Int) -> String, _ onChange: @escaping (Int) -> Void) {
+        let lbl = lookLabel("\(title): \(fmt(value))")
+        let sl = UISlider()
+        sl.minimumValue = Float(minV); sl.maximumValue = Float(maxV); sl.value = Float(value)
+        sl.minimumTrackTintColor = studioColor("#F59E0B")
+        sl.addAction(UIAction { [weak lbl, weak sl] _ in
+            guard let sl = sl else { return }
+            let v = Int(sl.value.rounded())
+            lbl?.text = "\(title): \(fmt(v))"
+            onChange(v)
+        }, for: .valueChanged)
+        sl.addAction(UIAction { [weak self] _ in self?.refreshLookChips() }, for: [.touchUpInside, .touchUpOutside])
+        into.addArrangedSubview(lbl)
+        into.addArrangedSubview(sl)
+    }
+
+    func buildLookPane() {
+        editorLookPane.isHidden = true
+        editorLookPane.heightAnchor.constraint(equalToConstant: 235).isActive = true
+        let sc = UIScrollView()
+        sc.translatesAutoresizingMaskIntoConstraints = false
+        editorLookPane.addSubview(sc)
+        NSLayoutConstraint.activate([
+            sc.topAnchor.constraint(equalTo: editorLookPane.topAnchor), sc.bottomAnchor.constraint(equalTo: editorLookPane.bottomAnchor),
+            sc.leadingAnchor.constraint(equalTo: editorLookPane.leadingAnchor), sc.trailingAnchor.constraint(equalTo: editorLookPane.trailingAnchor)
+        ])
+        let col = UIStackView()
+        col.axis = .vertical
+        col.spacing = 6
+        col.translatesAutoresizingMaskIntoConstraints = false
+        sc.addSubview(col)
+        NSLayoutConstraint.activate([
+            col.topAnchor.constraint(equalTo: sc.contentLayoutGuide.topAnchor),
+            col.leadingAnchor.constraint(equalTo: sc.frameLayoutGuide.leadingAnchor),
+            col.trailingAnchor.constraint(equalTo: sc.frameLayoutGuide.trailingAnchor),
+            col.bottomAnchor.constraint(equalTo: sc.contentLayoutGuide.bottomAnchor, constant: -8)
+        ])
+        col.addArrangedSubview(lookLabel("The laptop applies skin & masks when you Send to Desk (this screen shows a close preview; phone prints don't include them).", size: 10.5, bold: false, color: "#9A95A5"))
+        let skinRow = UIStackView()
+        skinRow.axis = .horizontal
+        skinRow.alignment = .center
+        skinRow.addArrangedSubview(lookLabel("✨ Skin tone enhance", size: 13, color: "#FFFFFF"))
+        lookSkinSwitch.onTintColor = studioColor("#2EA66B")
+        lookSkinSwitch.addAction(UIAction { [weak self] _ in self?.lookSkinToggled() }, for: .valueChanged)
+        skinRow.addArrangedSubview(lookSkinSwitch)
+        col.addArrangedSubview(skinRow)
+        lookSkinBox.axis = .vertical
+        lookSkinBox.spacing = 4
+        col.addArrangedSubview(lookSkinBox)
+        col.addArrangedSubview(lookLabel("🎭 Masks: change only part of the photo", size: 13, color: "#FFFFFF"))
+        let kinds: [(String, String)] = [("p0", "👤 Person"), ("p1", "🏞 Background"), ("b", "🖌 Brush"), ("r", "◯ Radial"), ("l", "▤ Linear"), ("c", "🎨 Colour"), ("y", "☀ Brightness")]
+        col.addArrangedSubview(lookRow(kinds.map { k in lookButton(k.1, bg: "#3A2F5C") { [weak self] in self?.addLookMask(k.0) } }))
+        lookChipsHolder.axis = .vertical
+        col.addArrangedSubview(lookChipsHolder)
+        lookMaskPanel.axis = .vertical
+        lookMaskPanel.spacing = 4
+        col.addArrangedSubview(lookMaskPanel)
+        cropCanvas.onLookTouch = { [weak self] phase, u, v in self?.onLookTouch(phase, u, v) }
+    }
+
+    private func lookSkinToggled() {
+        if editorSyncing { return }
+        var o = lookObj()
+        if lookSkinSwitch.isOn {
+            lookSkinOpen = true
+            if !DeskLook.skinActive(o) { o["skb"] = 35; o["sks"] = 40 }
+        } else {
+            lookSkinOpen = false
+            for k in DeskLook.skinKeys { o.removeValue(forKey: k.0) }
+        }
+        setLook(o); refreshLookPane()
+    }
+
+    private func addLookMask(_ kind: String) {
+        var o = lookObj()
+        var mk = DeskLook.masks(o)
+        if mk.count >= DeskLook.maxMasks { delegate?.studioShowToast("Up to \(DeskLook.maxMasks) masks on one photo"); return }
+        var m: [String: Any] = ["t": String(kind.prefix(1)), "a": [String: Any]()]
+        switch kind {
+        case "p1": m["i"] = 1
+        case "b": m["s"] = [[Any]]()
+        case "r": m["x"] = 0.5; m["y"] = 0.42; m["rx"] = 0.2; m["ry"] = 0.28; m["f"] = 50
+        case "l": m["x0"] = 0.5; m["y0"] = 0.0; m["x1"] = 0.5; m["y1"] = 0.45
+        case "c": m["tol"] = 30
+        case "y": m["lo"] = 70; m["hi"] = 100
+        default: break
+        }
+        mk.append(m); o["mk"] = mk
+        lookSel = mk.count - 1; lookOverlay = !kind.hasPrefix("p")
+        setLook(o); refreshLookPane()
+        if kind.hasPrefix("p") { delegate?.studioShowToast("The laptop's AI finds the people when the photo arrives. Move a slider below.") }
+    }
+
+    /// Changes the selected mask in a fresh copy of the look and saves it.
+    private func editSel(_ change: (inout [String: Any]) -> Void) {
+        var o = lookObj(); var mk = DeskLook.masks(o)
+        guard lookSel >= 0 && lookSel < mk.count else { return }
+        change(&mk[lookSel]); o["mk"] = mk; setLook(o)
+    }
+
+    func updateLookTouch() {
+        let mk = DeskLook.masks(lookObj())
+        let t = (lookSel >= 0 && lookSel < mk.count) ? (mk[lookSel]["t"] as? String ?? "") : ""
+        cropCanvas.lookTouchActive = lookTab && "brlcy".contains(t) && !t.isEmpty
+        cropCanvas.selectedMask = lookTab ? lookSel : -1
+        cropCanvas.showMaskOverlay = lookOverlay
+        cropCanvas.brushRadius = lookBrushRadius
+        cropCanvas.brushFeather = lookBrushFeather
+    }
+
+    private func refreshLookChips() {
+        for v in lookChipsHolder.arrangedSubviews { v.removeFromSuperview() }
+        let mk = DeskLook.masks(lookObj())
+        if lookSel >= mk.count { lookSel = mk.count - 1 }
+        if !mk.isEmpty {
+            var chips: [UIView] = []
+            for (i, m) in mk.enumerated() {
+                let label = "\(i + 1) · \(DeskLook.maskName(m))" + (DeskLook.maskEffective(m) ? "" : " (no change yet)")
+                chips.append(lookButton(label, bg: i == lookSel ? "#C93D27" : "#252534") { [weak self] in
+                    guard let self = self else { return }
+                    self.lookSel = self.lookSel == i ? -1 : i
+                    self.lookOverlay = self.lookSel >= 0 && (m["t"] as? String) != "p"
+                    self.refreshLookPane()
+                })
+            }
+            lookChipsHolder.addArrangedSubview(lookRow(chips))
+        }
+        updateLookTouch()
+    }
+
+    func refreshLookPane() {
+        let o = lookObj()
+        let skinOn = DeskLook.skinActive(o) || lookSkinOpen
+        editorSyncing = true
+        lookSkinSwitch.isOn = skinOn
+        editorSyncing = false
+        for v in lookSkinBox.arrangedSubviews { v.removeFromSuperview() }
+        let signed: (Int) -> String = { $0 > 0 ? "+\($0)" : "\($0)" }
+        let pctOff: (Int) -> String = { $0 > 0 ? "\($0)%" : "Off" }
+        let pct: (Int) -> String = { "\($0)%" }
+        if skinOn {
+            for k in DeskLook.skinKeys {
+                let key = k.0
+                lookSeek(lookSkinBox, k.1, k.2, k.3, DeskLook.int(o[key]), ["sks", "skc", "skrd"].contains(key) ? pctOff : signed) { [weak self] v in
+                    guard let self = self else { return }
+                    var n = self.lookObj(); if v != 0 { n[key] = v } else { n.removeValue(forKey: key) }; self.setLook(n)
+                }
+            }
+        }
+        refreshLookChips()
+        for v in lookMaskPanel.arrangedSubviews { v.removeFromSuperview() }
+        let mk = DeskLook.masks(o)
+        guard lookSel >= 0 && lookSel < mk.count else { return }
+        let m = mk[lookSel]
+        let t = m["t"] as? String ?? ""
+        var btns: [UIView] = []
+        btns.append(lookButton("⇄ Invert", bg: DeskLook.int(m["i"]) != 0 ? "#4F46E5" : "#252534") { [weak self] in
+            self?.editSel { if DeskLook.int($0["i"]) != 0 { $0.removeValue(forKey: "i") } else { $0["i"] = 1 } }; self?.refreshLookPane()
+        })
+        if t != "p" {
+            btns.append(lookButton(lookOverlay ? "◉ Overlay" : "○ Overlay", bg: lookOverlay ? "#4F46E5" : "#252534") { [weak self] in
+                guard let self = self else { return }
+                self.lookOverlay.toggle(); self.refreshLookPane()
+            })
+        }
+        if t == "b" {
+            btns.append(lookButton(lookErase ? "⌫ Erasing" : "⌫ Erase", bg: lookErase ? "#4F46E5" : "#252534") { [weak self] in
+                guard let self = self else { return }
+                self.lookErase.toggle(); self.refreshLookPane()
+            })
+            btns.append(lookButton("↶ Undo", bg: "#252534") { [weak self] in
+                self?.editSel { m in var s = (m["s"] as? [[Any]]) ?? []; if !s.isEmpty { s.removeLast() }; m["s"] = s }
+                self?.refreshLookChips()
+            })
+        }
+        btns.append(lookButton("🗑 Delete", bg: "#252534") { [weak self] in
+            guard let self = self else { return }
+            var n = self.lookObj(); var l = DeskLook.masks(n)
+            if self.lookSel >= 0 && self.lookSel < l.count { l.remove(at: self.lookSel) }
+            n["mk"] = l; self.lookSel = -1; self.setLook(n); self.refreshLookPane()
+        })
+        lookMaskPanel.addArrangedSubview(lookRow(btns))
+        let hint: String
+        switch t {
+        case "p": hint = "The laptop's AI finds the people when the photo arrives (no preview here)."
+        case "b": hint = "Paint on the photo with one finger. Erase takes paint away."
+        case "r": hint = "Drag inside the oval to move it, its edge to resize, or outside to draw a new one."
+        case "l": hint = "Drag from where the change is strongest to where it fades out."
+        case "c": hint = (m["col"] as? [Any]) == nil ? "Tap the photo on the colour to change." : "Tap again to pick another colour."
+        default: hint = "Tap a spot to pick parts just as bright, or set Darkest / Brightest."
+        }
+        lookMaskPanel.addArrangedSubview(lookLabel(hint, size: 10.5, bold: false, color: "#9A95A5"))
+        switch t {
+        case "b":
+            lookSeek(lookMaskPanel, "Brush size", 1, 40, Int(lookBrushRadius * 200), pct) { [weak self] v in self?.lookBrushRadius = CGFloat(max(1, v)) / 200; self?.updateLookTouch() }
+            lookSeek(lookMaskPanel, "Feather (soft edge)", 0, 100, lookBrushFeather, pct) { [weak self] v in self?.lookBrushFeather = v; self?.updateLookTouch() }
+        case "r":
+            lookSeek(lookMaskPanel, "Feather (soft edge)", 0, 100, DeskLook.int(m["f"], 50), pct) { [weak self] v in self?.editSel { $0["f"] = v } }
+        case "c":
+            lookSeek(lookMaskPanel, "Range (how similar)", 0, 100, DeskLook.int(m["tol"], 30), pct) { [weak self] v in self?.editSel { $0["tol"] = v } }
+        case "y":
+            lookSeek(lookMaskPanel, "Darkest", 0, 100, DeskLook.int(m["lo"], 70), pct) { [weak self] v in self?.editSel { $0["lo"] = v } }
+            lookSeek(lookMaskPanel, "Brightest", 0, 100, DeskLook.int(m["hi"], 100), pct) { [weak self] v in self?.editSel { $0["hi"] = v } }
+        default: break
+        }
+        lookMaskPanel.addArrangedSubview(lookLabel("Changes inside this mask only:", size: 10.5, bold: false, color: "#9A95A5"))
+        let a = (m["a"] as? [String: Any]) ?? [:]
+        for k in DeskLook.maskKeys {
+            let key = k.0
+            lookSeek(lookMaskPanel, k.1, k.2, k.3, DeskLook.int(a[key]), (key == "sp" || key == "n") ? pctOff : signed) { [weak self] v in
+                self?.editSel { sm in var aa = (sm["a"] as? [String: Any]) ?? [:]; if v != 0 { aa[key] = v } else { aa.removeValue(forKey: key) }; sm["a"] = aa }
+            }
+        }
+    }
+
+    private func r4(_ v: CGFloat) -> Double { return (Double(v) * 10000).rounded() / 10000 }
+
+    /// Touches on the photo while a Brush / Radial / Linear / Colour / Brightness mask is picked (phase 0 down, 1 move, 2 up).
+    private func onLookTouch(_ phase: Int, _ u: CGFloat, _ v: CGFloat) {
+        var o = lookObj(); var mk = DeskLook.masks(o)
+        guard lookSel >= 0 && lookSel < mk.count, let img = cropCanvas.baseImage else { return }
+        var m = mk[lookSel]
+        let bw = max(1, img.size.width), bh = max(1, img.size.height)
+        let t = m["t"] as? String ?? ""
+        if phase == 0 {
+            switch t {
+            case "b":
+                var s = (m["s"] as? [[Any]]) ?? []
+                s.append([r4(lookBrushRadius), lookBrushFeather, lookErase ? 1 : 0, r4(u), r4(v)])
+                m["s"] = s; lookDrag = "b"; cropCanvas.brushHover = CGPoint(x: u, y: v)
+            case "r":
+                let rx = max(0.01, CGFloat(DeskLook.dbl(m["rx"], 0.2))), ry = max(0.01, CGFloat(DeskLook.dbl(m["ry"], 0.2)))
+                let cx = CGFloat(DeskLook.dbl(m["x"], 0.5)), cy = CGFloat(DeskLook.dbl(m["y"], 0.5))
+                let d = hypot((u - cx) / rx, (v - cy) / ry)
+                if d < 0.75 { lookDrag = "move"; lookDragOffset = CGPoint(x: u - cx, y: v - cy) }
+                else if d < 1.3 { lookDrag = "size" }
+                else { m["x"] = r4(u); m["y"] = r4(v); m["rx"] = 0.01; m["ry"] = r4(0.01 * bw / bh); lookDrag = "size" }
+            case "l":
+                m["x0"] = r4(u); m["y0"] = r4(v); m["x1"] = r4(u); m["y1"] = r4(v + 0.01); lookDrag = "l"
+            case "c", "y":
+                guard let rgb = samplePhoto(img, u, v) else { return }
+                if t == "c" { m["col"] = rgb }
+                else { let yv = Int((0.299 * Double(rgb[0]) + 0.587 * Double(rgb[1]) + 0.114 * Double(rgb[2])) / 2.55); m["lo"] = max(0, yv - 15); m["hi"] = min(100, yv + 15) }
+                lookOverlay = true
+                mk[lookSel] = m; o["mk"] = mk; setLook(o); refreshLookPane()
+                return
+            default: return
+            }
+        } else if phase == 1 {
+            switch lookDrag {
+            case "b":
+                cropCanvas.brushHover = CGPoint(x: u, y: v)
+                var s = (m["s"] as? [[Any]]) ?? []
+                guard var st = s.last, st.count >= 5, st.count < 4000 else { return }
+                let lx = CGFloat(DeskLook.dbl(st[st.count - 2], 0)), ly = CGFloat(DeskLook.dbl(st[st.count - 1], 0))
+                if hypot((u - lx) * bw, (v - ly) * bh) < lookBrushRadius * max(bw, bh) * 0.3 { return }
+                st.append(r4(u)); st.append(r4(v)); s[s.count - 1] = st; m["s"] = s
+            case "move": m["x"] = r4(u - lookDragOffset.x); m["y"] = r4(v - lookDragOffset.y)
+            case "size":
+                m["rx"] = r4(max(0.01, abs(u - CGFloat(DeskLook.dbl(m["x"], 0.5)))))
+                m["ry"] = r4(max(0.01, abs(v - CGFloat(DeskLook.dbl(m["y"], 0.5)))))
+            case "l": m["x1"] = r4(u); m["y1"] = r4(v)
+            default: return
+            }
+        } else {
+            if lookDrag.isEmpty { return }
+            lookDrag = ""; cropCanvas.brushHover = nil
+            refreshLookChips()
+            return
+        }
+        mk[lookSel] = m; o["mk"] = mk; setLook(o)
+    }
+
+    /// Average colour (5 x 5) of the unedited photo at u, v.
+    private func samplePhoto(_ img: UIImage, _ u: CGFloat, _ v: CGFloat) -> [Int]? {
+        guard let s = lookSampleSmall(img) else { return nil }
+        let x0 = max(2, min(s.w - 3, Int(u * CGFloat(s.w)))), y0 = max(2, min(s.h - 3, Int(v * CGFloat(s.h))))
+        var r = 0, g = 0, b = 0
+        for dy in -2...2 { for dx in -2...2 { let i = ((y0 + dy) * s.w + x0 + dx) * 4; r += Int(s.px[i]); g += Int(s.px[i + 1]); b += Int(s.px[i + 2]) } }
+        return [r / 25, g / 25, b / 25]
+    }
+    private func lookSampleSmall(_ img: UIImage) -> DeskLook.Small? {
+        if let c = lookSmallCache, c.0 === img { return c.1 }
+        guard let s = DeskLook.small(img) else { return nil }
+        lookSmallCache = (img, s)
+        return s
     }
 }
 

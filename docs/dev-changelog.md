@@ -4,6 +4,16 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-11 - Photographer Desk: Lightroom-style masks (unreleased)
+
+- **Request:** a client asked (Messenger) for "masking like Lightroom". Owner picked all tools: Person, Brush, Radial + Linear, Colour + Brightness range; masks saved per photo, Person / Colour / Brightness also in My presets.
+- **Engine (protected/src/ui/desk-masks.js):** masks live in the photo's adj as `adj.mk` (max 8), kept by `deskAdjClean`, so every `deskApplyAdj` caller (editor, thumbs, print, QR, original view) applies them. `deskApplyAdj` = mask source snapshot (<=512 px, before changes) + `deskApplyGlobal` (old body) + `deskApplyMasks` (per mask: copy, `deskApplyGlobal` with the mask's own sliders, `destination-in` the mask, draw over). Coordinates are 0..1 of the uncropped photo (crop is applied after adj everywhere). Kinds p (person, i=1 Background, uses the booth's `personMask` / selfie_segmenter, cached by fingerprint), b brush strokes (soft edge via off-canvas shadowBlur, works without ctx.filter on iPad), r radial, l linear, c colour (YCbCr distance), y brightness.
+- **Local sliders:** Exposure, Contrast, Highlights, Shadows, Warmth, Saturation, Sharpness, Soften (keys b c hi sh w s sp n).
+- **UI (protected/src/ui/desk-masks-ui.js):** Masks box under Skin tone enhance; add buttons, numbered mask chips, Invert, red overlay toggle (on when added), Erase / Undo stroke for brush, Delete. On-photo: brush paints (cursor ring shows size + feather), radial drag inside = move / edge = resize / outside = new, linear drag = strongest -> fades, colour / brightness tap = eyedropper on the unedited photo. Editor caches the whole-photo look so dragging a mask only redoes masks.
+- **Presets:** `addMyEditPreset` and auto-apply (`deskSaveDefaultAdj`) drop brush/radial/linear (toast says so); server `cleanEditMasks` in profiles-merge.mjs keeps only p / c / y. Picking a preset keeps the photo's masks (`deskEdKeepMasks`). Editor now deep-copies adj, so Cancel really discards mask edits. Roving phone ignores masks (laptop applies the preset itself).
+- **AI model:** loads on the first Person/Background mask (laptop app ships public/bg, so offline there; website needs it online once). Photos whose person mask was skipped while loading are redrawn after it loads. A failed load retries only when a Person mask is added again. A print started before the model has loaded would miss the person mask (not seen, theoretical).
+- **Checked:** browser preview: radial brightens + moves by real mouse drag, brush stroke + overlay + cursor, Background mask (AI loaded via a temporary junction to public/bg) darkened wall 190,160,100 -> 114,81,39 with face untouched, colour tap changed only the blue, Apply then reopen keeps masks, Cancel discards. scripts/test-desk-masks.mjs + test-edit-presets-merge (mask cases). Not tried: real photos, groups, iPad/Android touch painting, prints.
+
 ## 2026-12-11 - Photographer Desk: Lightroom-style skin controls + live skin overlay (unreleased)
 
 - **Request (owner):** "Hold to show skin areas" should be dynamic, and skin tone enhance should work like Lightroom. Owner picked all options: overlay while dragging, tap on/off, adjustable skin range; Lightroom HSL-orange sliders, Texture/Clarity split, even out redness.

@@ -39556,6 +39556,12 @@
             <button type="button" class="desk-btn" style="margin:6px 0 2px;" id="deskEdSkinShow" hidden aria-pressed="false" title="Tap to see which parts of the photo are treated as skin (shown pink). Tap again to hide.">&#9675; Show skin areas</button>
             <div id="deskEdSkinSliders" hidden></div>
           </div>
+          <div class="de-masks" id="deskEdMasks" style="margin:8px 0 4px;padding:8px 10px;border:1px solid rgba(0,0,0,.1);border-radius:12px;">
+            <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;"><b style="font-size:12.5px;">&#127917; Masks</b><span class="de-note" style="margin:0;">Change only part of the photo, like Lightroom. Add one:</span></div>
+            <div class="de-presets" id="deskEdMaskAdd" style="margin-top:6px;"></div>
+            <div class="de-presets" id="deskEdMaskList" style="margin-top:4px;"></div>
+            <div id="deskEdMaskPanel" hidden></div>
+          </div>
           <label class="de-auto-chk" id="deskEdAutoWrap">
             <input type="checkbox" id="deskEdAutoDefault">
             <span>Auto-apply this look to new incoming photos</span>
@@ -77640,6 +77646,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ['Dark Hall (ISO 6400+)', { b: 20, c: 8, n: 68, cn: 85, sh: 55, hi: -40, sp: 30 }],
         ['Flash Recovery', { b: 4, c: 4, n: 20, sh: 42, hi: -65, sp: 18 }]
       ];
+      /*@include ui/desk-masks.js*/
       var DESK_DEFAULT_ADJ_KEY = 'pb_desk_default_adj_v1';
       var deskDefaultAdj = null;
       function deskAdjClean(a) {
@@ -77652,6 +77659,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (o[k[0]]) any = true;
           }
         });
+        if (a && Array.isArray(a.mk)) { var mk = deskMasksClean(a.mk, true); if (mk.length) { o.mk = mk; any = true; } }   // masks: ui/desk-masks.js
         return any ? o : null;
       }
       try {
@@ -77676,6 +77684,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         deskSyncLookChip();
       }
       function deskSaveDefaultAdj(clean, silent) {
+        clean = deskAdjNoHandMasks(clean);   // hand-drawn masks fit one photo, not every new one
         deskDefaultAdj = clean ? Object.assign({}, clean) : null;
         try {
           if (deskDefaultAdj) localStorage.setItem(DESK_DEFAULT_ADJ_KEY, JSON.stringify(deskDefaultAdj));
@@ -77805,7 +77814,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function deskApplyAdj(c, adj) {
         adj = deskAdjClean(adj); if (!adj || !c) return;
+        var src = adj.mk ? deskMaskSrc(c) : null;   // masks are found on the photo before any change
+        deskApplyGlobal(c, adj);
+        if (adj.mk) deskApplyMasks(c, adj.mk, src);
+      }
+      // The whole-photo sliders (adj already clean). Masks run this again with their own sliders on the masked part.
+      function deskApplyGlobal(c, adj) {
+        if (!adj || !c) return;
         var ctx = c.getContext('2d', { willReadFrequently: true }), w = c.width, h = c.height;
+        if (!(adj.n > 0 || adj.cn > 0 || adj.b || adj.sh || adj.hi || adj.c || adj.w || adj.s || adj.sp > 0)) { if (deskSkinActive(adj)) deskSkinPass(c, adj, false); return; }
         var img = ctx.getImageData(0, 0, w, h), d = img.data, i;
         if (adj.n > 0 || adj.cn > 0) deskDenoiseData(d, w, h, adj.n || 0, adj.cn || 0);
         if (adj.b || adj.sh || adj.hi || adj.c || adj.w || adj.s) {
@@ -77982,7 +77999,24 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         deskEdCv.width = b.width; deskEdCv.height = b.height;
         var ctx = deskEdCv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(b, 0, 0);
         if (deskEd.hold) return;
-        if (!(deskEd.showSkin || deskEd.skinPeek)) { try { deskApplyAdj(deskEdCv, deskEd.adj); } catch (e) { } }
+        if (!(deskEd.showSkin || deskEd.skinPeek)) {
+          try {
+            var adjC = deskAdjClean(deskEd.adj);
+            if (adjC && adjC.mk) {
+              // With masks: the whole-photo look is kept between repaints, so dragging a mask only redoes the masks.
+              var g = Object.assign({}, adjC); delete g.mk;
+              var gSig = JSON.stringify(g), gc = deskEd.gCache;
+              if (gc && gc.sig === gSig && gc.base === b) ctx.drawImage(gc.cv, 0, 0);
+              else {
+                deskApplyGlobal(deskEdCv, g);
+                if (!gc) gc = deskEd.gCache = { cv: document.createElement('canvas') };
+                gc.cv.width = b.width; gc.cv.height = b.height; gc.cv.getContext('2d').drawImage(deskEdCv, 0, 0); gc.sig = gSig; gc.base = b;
+              }
+              if (!deskEd.mSrc || deskEd.mSrcBase !== b) { deskEd.mSrc = deskMaskSrc(b); deskEd.mSrcBase = b; }
+              deskApplyMasks(deskEdCv, adjC.mk, deskEd.mSrc);
+            } else deskApplyAdj(deskEdCv, deskEd.adj);
+          } catch (e) { }
+        }
         else {
           // Pink = what counts as skin. Painted on the photo before the skin changes, with the current Skin range.
           try {
@@ -77994,6 +78028,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         var pt = deskActivePmTemplate();
         if (!(pt && pt.applyBoothFilter === false)) { try { applyFilterToCanvas(deskEdCv); } catch (e) { } }
+        try { deskEdMaskOverlay(); } catch (e) { }
       }
       function deskEdSchedule() { if (!deskEd.raf) deskEd.raf = requestAnimationFrame(deskEdPaint); }
       function deskEdFormatVal(key, n) {
@@ -78033,6 +78068,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var skinCb = document.getElementById('deskEdSkinOn'), skinSl = document.getElementById('deskEdSkinSliders'), skinShow = document.getElementById('deskEdSkinShow');
         if (skinCb) skinCb.checked = skinOn;
         if (skinSl) skinSl.hidden = !skinOn;
+        try { deskEdMaskUi(false); } catch (e) { }
         if (skinShow) {
           skinShow.hidden = !skinOn;
           if (!skinOn) deskEd.showSkin = false;
@@ -78099,12 +78135,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
         DESK_ADJ_PRESETS.forEach(function (p) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p[0];
-          b.addEventListener('click', function () { deskEd.adj = Object.assign({}, p[1]); deskEd.skinOpen = false; deskEdSync(); deskEdSchedule(); });
+          b.addEventListener('click', function () { deskEd.adj = deskEdKeepMasks(p[1]); deskEd.skinOpen = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); });
           deskEdPre.appendChild(b);
         });
         if (deskEdAdvPre) DESK_ADV_PRESETS.forEach(function (p) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p[0];
-          b.addEventListener('click', function () { deskEd.adj = Object.assign({}, p[1]); deskEd.skinOpen = false; deskEdSync(); deskEdSchedule(); });
+          b.addEventListener('click', function () { deskEd.adj = deskEdKeepMasks(p[1]); deskEd.skinOpen = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); });
           deskEdAdvPre.appendChild(b);
         });
         if (deskEdAdvToggle) deskEdAdvToggle.addEventListener('click', function () {
@@ -78175,7 +78211,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         } catch (e) { }
       }
       function addMyEditPreset(name, adj, quiet) {
-        var clean = deskAdjClean(adj) || {};
+        var handMasks = deskAdjHasHandMasks(deskAdjClean(adj));
+        var clean = deskAdjNoHandMasks(deskAdjClean(adj)) || {};   // brush / radial / linear masks belong to one photo
         var same = myEditPresets.find(function (p) { return p.name.toLowerCase() === name.toLowerCase(); });
         if (same) { same.adj = clean; same.savedAt = Date.now(); }
         else {
@@ -78185,7 +78222,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         var m = myEditMerge(myEditPresets, myEditTomb, [], {}); myEditPresets = m.list;
         renderMyEditPresets(); saveMyEditPresets();
-        if (!quiet) showToast('Saved “' + name + '” in My presets.', 2400);
+        if (!quiet) showToast('Saved “' + name + '” in My presets.' + (handMasks ? ' Brush, Radial and Linear masks stay on this photo only.' : ''), handMasks ? 4200 : 2400);
         return same;
       }
       function renderMyEditPresets() {
@@ -78203,7 +78240,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var grp = document.createElement('span'); grp.style.cssText = 'display:inline-flex;gap:2px;';
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p.name;
           b.classList.toggle('active', cur === JSON.stringify(deskAdjClean(p.adj) || {}));
-          b.addEventListener('click', function () { deskEd.adj = Object.assign({}, p.adj); deskEd.skinOpen = false; deskEdSync(); deskEdSchedule(); });
+          b.addEventListener('click', function () { deskEd.adj = deskEdKeepMasks(p.adj); deskEd.skinOpen = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); });
           var more = document.createElement('button'); more.type = 'button'; more.className = 'desk-btn'; more.textContent = '⋯';
           more.title = 'Rename, update or delete ' + p.name; more.setAttribute('aria-label', more.title);
           more.addEventListener('click', function () { myEditMenuId = myEditMenuId === p.id ? null : p.id; myEditDelArm = null; renderMyEditPresets(); });
@@ -78259,6 +78296,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         row.classList.toggle('is-on', !!c);
         info.textContent = c ? ('Cropped · ' + c.zoom.toFixed(2) + '× zoom') : 'Not cropped';
       }
+      /*@include ui/desk-masks-ui.js*/
+      deskEdMaskInit();
       async function deskEdOpen(batchList) {
         var batch = (Array.isArray(batchList) && batchList.length) ? batchList.filter(Boolean) : null;
         var it = batch ? batch[batch.length - 1] : deskQueue.find(function (x) { return x.id === deskSel[deskSel.length - 1]; });
@@ -78271,7 +78310,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (deskEd.base && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(deskEd.base);
           deskEd.base = c;
         } catch (e) { showToast('Couldn\u2019t open that photo to edit it.', 4000); return; }
-        deskEd.it = it; deskEd.adj = Object.assign({}, it.adj || {}); deskEd.hold = false; deskEd.showSkin = false; deskEd.skinPeek = false; deskEd.skinOpen = false;
+        deskEd.it = it; deskEd.adj = JSON.parse(JSON.stringify(it.adj || {})); deskEd.hold = false; deskEd.mSel = -1; deskEd.mShow = false; deskEd.mDrag = null; deskEd.mHover = null; deskEd.showSkin = false; deskEd.skinPeek = false; deskEd.skinOpen = false;
         deskEd.batchItems = batch;
         if (deskEdAutoDefault) deskEdAutoDefault.checked = !!deskDefaultAdj;
         // Keep Advanced Options collapsed by default so operators see simple Quick Tweaks first
@@ -78289,12 +78328,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           aa.hidden = cnt <= 1;
           aa.textContent = 'Apply to all (' + cnt + ')';
         }
-        deskEdOv.hidden = false; deskEdSync(); deskEdPaint(); deskEdCropInfoSync();
+        deskEdOv.hidden = false; deskEdMaskUi(true); deskEdSync(); deskEdPaint(); deskEdCropInfoSync();
+        if (deskEd.adj.mk && deskEd.adj.mk.some(function (m) { return m && m.t === 'p'; })) deskMaskWantSeg();
       }
       function deskEdClose() {
         deskEdOv.hidden = true;
         if (deskEd.base && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(deskEd.base);
-        deskEd.it = null; deskEd.base = null; deskEd.hold = false; deskEd.batchItems = null;
+        deskEd.it = null; deskEd.base = null; deskEd.hold = false; deskEd.batchItems = null; deskEd.gCache = null; deskEd.mSrc = null; deskEd.mSrcBase = null; deskEd.mDrag = null;
       }
       function deskEdApply(applyAll, thenQueue) {
         var it = deskEd.it; if (!it) return;
@@ -78363,7 +78403,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var deskEdApplyAllBtn = document.getElementById('deskEdApplyAll');
       if (deskEdApplyAllBtn) deskEdApplyAllBtn.addEventListener('click', function () { deskEdApply(true); });
       document.getElementById('deskEdReset').addEventListener('click', function () {
-        deskEd.adj = {};
+        deskEd.adj = {}; deskEd.mSel = -1; deskEdMaskUi(true);
         if (deskEdAutoDefault) deskEdAutoDefault.checked = false;
         deskEdSync(); deskEdSchedule();
       });

@@ -39621,6 +39621,12 @@ If you want to offset all timestamps of a track such that the first one is zero,
             <button type="button" class="desk-btn" style="margin:6px 0 2px;" id="deskEdSkinShow" hidden aria-pressed="false" title="Tap to see which parts of the photo are treated as skin (shown pink). Tap again to hide.">&#9675; Show skin areas</button>
             <div id="deskEdSkinSliders" hidden></div>
           </div>
+          <div class="de-masks" id="deskEdMasks" style="margin:8px 0 4px;padding:8px 10px;border:1px solid rgba(0,0,0,.1);border-radius:12px;">
+            <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;"><b style="font-size:12.5px;">&#127917; Masks</b><span class="de-note" style="margin:0;">Change only part of the photo, like Lightroom. Add one:</span></div>
+            <div class="de-presets" id="deskEdMaskAdd" style="margin-top:6px;"></div>
+            <div class="de-presets" id="deskEdMaskList" style="margin-top:4px;"></div>
+            <div id="deskEdMaskPanel" hidden></div>
+          </div>
           <label class="de-auto-chk" id="deskEdAutoWrap">
             <input type="checkbox" id="deskEdAutoDefault">
             <span>Auto-apply this look to new incoming photos</span>
@@ -83522,6 +83528,217 @@ function renderTabletBridgeSetup(info) {
         ['Dark Hall (ISO 6400+)', { b: 20, c: 8, n: 68, cn: 85, sh: 55, hi: -40, sp: 30 }],
         ['Flash Recovery', { b: 4, c: 4, n: 20, sh: 42, hi: -65, sp: 18 }]
       ];
+      // ---- Photographer Desk: masks (Lightroom-style local adjustments) ----
+      // A mask picks part of the photo; its own sliders change only that part. Masks live in the photo's adj as adj.mk,
+      // so every place that runs deskApplyAdj (preview, thumbnails, print, QR copy) uses them. Positions are 0..1 of the
+      // whole (uncropped) photo, so they fit at any size. Kinds:
+      //   p  Person (AI, the booth's background-removal model); with i = 1 it is "Background"
+      //   b  Brush strokes  s: [[radius, feather, erase, x1, y1, x2, y2, ...], ...]  (radius as part of the long side)
+      //   r  Radial  x, y, rx, ry, f (feather %)       l  Linear  x0, y0 (full effect) -> x1, y1 (no effect)
+      //   c  Colour range  col: [r, g, b], tol         y  Brightness range  lo, hi (0..100)
+      // p / c / y find their area by themselves, so they may be saved in My presets; b / r / l stay on one photo.
+      // Top-level names are var / function: this file is pasted into the middle of the booth script.
+      var DESK_MASK_MAX = 8;
+      var DESK_MASK_LOCAL_KEYS = [
+        ['b', 'Exposure', -60, 60], ['c', 'Contrast', -50, 50], ['hi', 'Highlights', -100, 40], ['sh', 'Shadows', -40, 100],
+        ['w', 'Warmth (cool ↔ warm)', -50, 50], ['s', 'Saturation', -100, 60], ['sp', 'Sharpness', 0, 100], ['n', 'Soften (smooth)', 0, 100]
+      ];
+      var DESK_MASK_HAND = 'brl', DESK_MASK_AUTO = 'pcy';
+      function deskMaskNum(v, lo, hi, dec) {
+        v = Number(v); if (!isFinite(v)) v = lo < 0 && hi > 0 ? 0 : lo;
+        v = Math.max(lo, Math.min(hi, v));
+        var k = Math.pow(10, dec || 0); return Math.round(v * k) / k;
+      }
+      function deskMaskName(m) {
+        return ({ p: m && m.i ? 'Background' : 'Person', b: 'Brush', r: 'Radial', l: 'Linear', c: 'Colour', y: 'Brightness' })[m && m.t] || 'Mask';
+      }
+      // A clean copy of one mask, or null when it is not a mask. effective: also null when it changes nothing yet.
+      function deskMaskClean(m, effective) {
+        if (!m || typeof m !== 'object' || typeof m.t !== 'string' || m.t.length !== 1 || (DESK_MASK_HAND + DESK_MASK_AUTO).indexOf(m.t) < 0) return null;
+        var o = { t: m.t }, any = false;
+        if (m.i) o.i = 1;
+        o.a = {};
+        DESK_MASK_LOCAL_KEYS.forEach(function (k) {
+          var v = Math.round(Number(m.a && m.a[k[0]]) || 0);
+          if (v) { o.a[k[0]] = Math.max(k[2], Math.min(k[3], v)); any = true; }
+        });
+        if (m.t === 'b') {
+          var pts = 0;
+          o.s = (Array.isArray(m.s) ? m.s : []).slice(0, 300).map(function (st) {
+            if (!Array.isArray(st) || st.length < 5) return null;
+            var out = [deskMaskNum(st[0], 0.002, 0.3, 4), deskMaskNum(st[1], 0, 100, 0), st[2] ? 1 : 0];
+            for (var j = 3; j + 1 < st.length && pts < 8000; j += 2, pts++) out.push(deskMaskNum(st[j], -0.2, 1.2, 4), deskMaskNum(st[j + 1], -0.2, 1.2, 4));
+            return out.length > 3 ? out : null;
+          }).filter(Boolean);
+          if (!o.s.some(function (st) { return !st[2]; })) { if (effective && !o.i) return null; }
+        } else if (m.t === 'r') {
+          o.x = deskMaskNum(m.x, -0.5, 1.5, 4); o.y = deskMaskNum(m.y, -0.5, 1.5, 4);
+          o.rx = deskMaskNum(m.rx, 0.005, 1.5, 4); o.ry = deskMaskNum(m.ry, 0.005, 1.5, 4); o.f = deskMaskNum(m.f, 0, 100, 0);
+        } else if (m.t === 'l') {
+          o.x0 = deskMaskNum(m.x0, -0.5, 1.5, 4); o.y0 = deskMaskNum(m.y0, -0.5, 1.5, 4);
+          o.x1 = deskMaskNum(m.x1, -0.5, 1.5, 4); o.y1 = deskMaskNum(m.y1, -0.5, 1.5, 4);
+          if (o.x0 === o.x1 && o.y0 === o.y1) o.y1 = deskMaskNum(o.y1 + 0.01, -0.5, 1.5, 4);
+        } else if (m.t === 'c') {
+          if (!Array.isArray(m.col) || m.col.length !== 3) { if (effective) return null; }
+          else o.col = m.col.map(function (v) { return deskMaskNum(v, 0, 255, 0); });
+          o.tol = deskMaskNum(m.tol == null ? 30 : m.tol, 0, 100, 0);
+        } else if (m.t === 'y') {
+          var lo = deskMaskNum(m.lo, 0, 100, 0), hi = deskMaskNum(m.hi == null ? 100 : m.hi, 0, 100, 0);
+          o.lo = Math.min(lo, hi); o.hi = Math.max(lo, hi);
+        }
+        if (effective && !any) return null;
+        return o;
+      }
+      function deskMasksClean(list, effective) {
+        return (Array.isArray(list) ? list : []).slice(0, DESK_MASK_MAX).map(function (m) { return deskMaskClean(m, effective); }).filter(Boolean);
+      }
+      // Without the hand-drawn masks (brush / radial / linear): for My presets and "auto-apply to new photos".
+      function deskAdjNoHandMasks(a) {
+        if (!a || !a.mk) return a;
+        var o = Object.assign({}, a), mk = a.mk.filter(function (m) { return m && DESK_MASK_AUTO.indexOf(m.t) >= 0; });
+        if (mk.length) o.mk = mk; else delete o.mk;
+        return Object.keys(o).length ? o : null;
+      }
+      function deskAdjHasHandMasks(a) { return !!(a && Array.isArray(a.mk) && a.mk.some(function (m) { return m && DESK_MASK_HAND.indexOf(m.t) >= 0; })); }
+      // A preset picked in the editor keeps this photo's masks; a preset that brings its own (person / colour /
+      // brightness) masks replaces those, and the hand-drawn ones stay.
+      function deskEdKeepMasks(next) {
+        next = JSON.parse(JSON.stringify(next || {}));
+        var cur = deskEd && deskEd.adj && Array.isArray(deskEd.adj.mk) ? deskEd.adj.mk : [];
+        if (!cur.length) return next;
+        if (Array.isArray(next.mk) && next.mk.length) next.mk = cur.filter(function (m) { return m && DESK_MASK_HAND.indexOf(m.t) >= 0; }).concat(next.mk).slice(0, DESK_MASK_MAX);
+        else next.mk = cur;
+        return next;
+      }
+
+      // A small copy of the photo before any change: person / colour / brightness masks are found on it.
+      function deskMaskSrc(c) {
+        var k = Math.min(1, 512 / Math.max(c.width, c.height)), s = document.createElement('canvas');
+        s.width = Math.max(2, Math.round(c.width * k)); s.height = Math.max(2, Math.round(c.height * k));
+        var x = s.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+        x.drawImage(c, 0, 0, s.width, s.height);
+        return s;
+      }
+      var deskMaskPersonCache = [], deskMaskSegAsked = false;
+      function deskMaskFingerprint(src) {
+        var d = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, src.width, src.height).data, h = 2166136261, step = Math.max(4, Math.floor(d.length / 4 / 211) * 4);
+        for (var i = 0; i < d.length; i += step) { h ^= d[i] + (d[i + 1] << 8) + (d[i + 2] << 16); h = Math.imul(h, 16777619); }
+        return src.width + 'x' + src.height + ':' + (h >>> 0);
+      }
+      // The AI model loads the first time a Person / Background mask is used; the photos that wanted one are then redone.
+      function deskMaskSegState() {
+        if (typeof personMask !== 'function' || typeof segReady !== 'function' || typeof loadSegmenter !== 'function') return 'none';
+        if (segReady()) return 'ready';
+        return (typeof seg !== 'undefined' && seg.failed) ? 'failed' : 'loading';
+      }
+      // force: the user just added a Person / Background mask (after a failed load, only that tries again).
+      function deskMaskWantSeg(force) {
+        var st = deskMaskSegState();
+        if (deskMaskSegAsked || (st !== 'loading' && st !== 'failed') || (st === 'failed' && !force)) return;
+        deskMaskSegAsked = true;
+        loadSegmenter().then(function () {
+          try {
+            (typeof deskQueue !== 'undefined' ? deskQueue : []).forEach(function (t) {
+              if (!(t && t.adj && Array.isArray(t.adj.mk) && t.adj.mk.some(function (m) { return m && m.t === 'p'; }))) return;
+              t.canvas = null; t._pvCanvas = null; t._pvSig = '';
+              try { deskThumb(t); } catch (e) { }
+            });
+            if (typeof deskSchedulePreview === 'function') deskSchedulePreview();
+          } catch (e) { }
+          try { if (typeof deskEdMaskUi === 'function') deskEdMaskUi(false); deskEdSchedule(); } catch (e) { }
+        }, function () { deskMaskSegAsked = false; try { deskEdMaskUi(false); } catch (e) { } });
+      }
+      function deskMaskPerson(src) {
+        if (deskMaskSegState() !== 'ready') { deskMaskWantSeg(); return null; }
+        var fp = deskMaskFingerprint(src), hit = deskMaskPersonCache.find(function (e) { return e.fp === fp; });
+        if (hit) return hit.m;
+        var m = personMask(src, src.width, src.height, 512);
+        deskMaskPersonCache.unshift({ fp: fp, m: m });
+        if (deskMaskPersonCache.length > 6) deskMaskPersonCache.length = 6;
+        return m;
+      }
+      function deskSmooth(a, b, x) { var t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
+      // Colour / brightness range: alpha = how much each pixel of src belongs to the mask.
+      function deskMaskRange(src, m) {
+        var w = src.width, h = src.height, d = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+        var out = document.createElement('canvas'); out.width = w; out.height = h;
+        var ox = out.getContext('2d'), id = ox.createImageData(w, h), o = id.data, i, r, g, b, Y;
+        if (m.t === 'c') {
+          var tr = m.col[0], tg = m.col[1], tb = m.col[2];
+          var tY = 0.299 * tr + 0.587 * tg + 0.114 * tb, tCb = -0.1687 * tr - 0.3313 * tg + 0.5 * tb, tCr = 0.5 * tr - 0.4187 * tg - 0.0813 * tb;
+          var tol = 6 + m.tol * 0.9, soft = 10 + tol * 0.5;
+          for (i = 0; i < d.length; i += 4) {
+            r = d[i]; g = d[i + 1]; b = d[i + 2];
+            var dy = (0.299 * r + 0.587 * g + 0.114 * b - tY) * 0.35, dcb = -0.1687 * r - 0.3313 * g + 0.5 * b - tCb, dcr = 0.5 * r - 0.4187 * g - 0.0813 * b - tCr;
+            o[i + 3] = 255 * (1 - deskSmooth(tol, tol + soft, Math.sqrt(dy * dy + dcb * dcb + dcr * dcr)));
+          }
+        } else {
+          var lo = m.lo, hi = m.hi;
+          for (i = 0; i < d.length; i += 4) {
+            Y = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 2.55;
+            o[i + 3] = 255 * deskSmooth(lo - 6, lo, Y) * (1 - deskSmooth(hi, hi + 6, Y));
+          }
+        }
+        ox.putImageData(id, 0, 0);
+        return out;
+      }
+      // The mask as a w x h canvas whose alpha is the mask (soft edges). null = nothing to show yet.
+      function deskMaskCanvas(m, w, h, src) {
+        var out = document.createElement('canvas'); out.width = w; out.height = h;
+        var x = out.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+        if (m.t === 'p') {
+          var pm = src ? deskMaskPerson(src) : null; if (!pm) return null;
+          x.drawImage(pm, 0, 0, w, h);
+        } else if (m.t === 'c' || m.t === 'y') {
+          if (!src || (m.t === 'c' && !m.col)) return null;
+          x.drawImage(deskMaskRange(src, m), 0, 0, w, h);
+        } else if (m.t === 'r') {
+          x.save(); x.translate(m.x * w, m.y * h); x.scale(Math.max(0.5, m.rx * w), Math.max(0.5, m.ry * h));
+          var gr = x.createRadialGradient(0, 0, 0, 0, 0, 1), inner = Math.max(0, Math.min(0.995, 1 - (m.f || 0) / 100));
+          gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(inner, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+          x.fillStyle = gr; x.beginPath(); x.arc(0, 0, 1, 0, Math.PI * 2); x.fill(); x.restore();
+        } else if (m.t === 'l') {
+          var gl = x.createLinearGradient(m.x0 * w, m.y0 * h, m.x1 * w, m.y1 * h);
+          gl.addColorStop(0, 'rgba(0,0,0,1)'); gl.addColorStop(1, 'rgba(0,0,0,0)');
+          x.fillStyle = gl; x.fillRect(0, 0, w, h);
+        } else if (m.t === 'b') {
+          var L = Math.max(w, h), OFF = (w + h) * 2 + 400;
+          x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#000'; x.shadowColor = '#000';
+          (m.s || []).forEach(function (st) {
+            var lw = Math.max(1, st[0] * L * 2), blur = st[0] * L * st[1] / 100;
+            x.globalCompositeOperation = st[2] ? 'destination-out' : 'source-over';
+            x.lineWidth = lw;
+            // Soft edge without ctx.filter (not on iPad): draw the stroke far off the canvas and let its blurred shadow land here.
+            var off = blur > 0.5 ? OFF : 0;
+            x.shadowBlur = blur > 0.5 ? blur : 0; x.shadowOffsetX = off;
+            x.beginPath(); x.moveTo(st[3] * w - off, st[4] * h);
+            if (st.length <= 5) x.lineTo(st[3] * w - off + 0.01, st[4] * h);
+            for (var j = 5; j + 1 < st.length; j += 2) x.lineTo(st[j] * w - off, st[j + 1] * h);
+            x.stroke();
+          });
+          x.globalCompositeOperation = 'source-over'; x.shadowBlur = 0; x.shadowOffsetX = 0;
+        }
+        if (m.i) {
+          var inv = document.createElement('canvas'); inv.width = w; inv.height = h;
+          var ix = inv.getContext('2d'); ix.fillStyle = '#000'; ix.fillRect(0, 0, w, h);
+          ix.globalCompositeOperation = 'destination-out'; ix.drawImage(out, 0, 0);
+          out.width = 0; return inv;
+        }
+        return out;
+      }
+      // Each mask: the photo as it is now, with that mask's sliders, laid over the masked part only.
+      function deskApplyMasks(c, mk, src) {
+        var w = c.width, h = c.height, ctx = c.getContext('2d', { willReadFrequently: true });
+        (mk || []).forEach(function (m) {
+          var M = deskMaskCanvas(m, w, h, src); if (!M) return;
+          var t = document.createElement('canvas'); t.width = w; t.height = h;
+          var tx = t.getContext('2d', { willReadFrequently: true }); tx.drawImage(c, 0, 0);
+          deskApplyGlobal(t, m.a || {});
+          tx.globalCompositeOperation = 'destination-in'; tx.drawImage(M, 0, 0);
+          ctx.drawImage(t, 0, 0);
+          t.width = 0; M.width = 0;
+        });
+      }
       var DESK_DEFAULT_ADJ_KEY = 'pb_desk_default_adj_v1';
       var deskDefaultAdj = null;
       function deskAdjClean(a) {
@@ -83534,6 +83751,7 @@ function renderTabletBridgeSetup(info) {
             if (o[k[0]]) any = true;
           }
         });
+        if (a && Array.isArray(a.mk)) { var mk = deskMasksClean(a.mk, true); if (mk.length) { o.mk = mk; any = true; } }   // masks: ui/desk-masks.js
         return any ? o : null;
       }
       try {
@@ -83558,6 +83776,7 @@ function renderTabletBridgeSetup(info) {
         deskSyncLookChip();
       }
       function deskSaveDefaultAdj(clean, silent) {
+        clean = deskAdjNoHandMasks(clean);   // hand-drawn masks fit one photo, not every new one
         deskDefaultAdj = clean ? Object.assign({}, clean) : null;
         try {
           if (deskDefaultAdj) localStorage.setItem(DESK_DEFAULT_ADJ_KEY, JSON.stringify(deskDefaultAdj));
@@ -83687,7 +83906,15 @@ function renderTabletBridgeSetup(info) {
       }
       function deskApplyAdj(c, adj) {
         adj = deskAdjClean(adj); if (!adj || !c) return;
+        var src = adj.mk ? deskMaskSrc(c) : null;   // masks are found on the photo before any change
+        deskApplyGlobal(c, adj);
+        if (adj.mk) deskApplyMasks(c, adj.mk, src);
+      }
+      // The whole-photo sliders (adj already clean). Masks run this again with their own sliders on the masked part.
+      function deskApplyGlobal(c, adj) {
+        if (!adj || !c) return;
         var ctx = c.getContext('2d', { willReadFrequently: true }), w = c.width, h = c.height;
+        if (!(adj.n > 0 || adj.cn > 0 || adj.b || adj.sh || adj.hi || adj.c || adj.w || adj.s || adj.sp > 0)) { if (deskSkinActive(adj)) deskSkinPass(c, adj, false); return; }
         var img = ctx.getImageData(0, 0, w, h), d = img.data, i;
         if (adj.n > 0 || adj.cn > 0) deskDenoiseData(d, w, h, adj.n || 0, adj.cn || 0);
         if (adj.b || adj.sh || adj.hi || adj.c || adj.w || adj.s) {
@@ -83864,7 +84091,24 @@ function renderTabletBridgeSetup(info) {
         deskEdCv.width = b.width; deskEdCv.height = b.height;
         var ctx = deskEdCv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(b, 0, 0);
         if (deskEd.hold) return;
-        if (!(deskEd.showSkin || deskEd.skinPeek)) { try { deskApplyAdj(deskEdCv, deskEd.adj); } catch (e) { } }
+        if (!(deskEd.showSkin || deskEd.skinPeek)) {
+          try {
+            var adjC = deskAdjClean(deskEd.adj);
+            if (adjC && adjC.mk) {
+              // With masks: the whole-photo look is kept between repaints, so dragging a mask only redoes the masks.
+              var g = Object.assign({}, adjC); delete g.mk;
+              var gSig = JSON.stringify(g), gc = deskEd.gCache;
+              if (gc && gc.sig === gSig && gc.base === b) ctx.drawImage(gc.cv, 0, 0);
+              else {
+                deskApplyGlobal(deskEdCv, g);
+                if (!gc) gc = deskEd.gCache = { cv: document.createElement('canvas') };
+                gc.cv.width = b.width; gc.cv.height = b.height; gc.cv.getContext('2d').drawImage(deskEdCv, 0, 0); gc.sig = gSig; gc.base = b;
+              }
+              if (!deskEd.mSrc || deskEd.mSrcBase !== b) { deskEd.mSrc = deskMaskSrc(b); deskEd.mSrcBase = b; }
+              deskApplyMasks(deskEdCv, adjC.mk, deskEd.mSrc);
+            } else deskApplyAdj(deskEdCv, deskEd.adj);
+          } catch (e) { }
+        }
         else {
           // Pink = what counts as skin. Painted on the photo before the skin changes, with the current Skin range.
           try {
@@ -83876,6 +84120,7 @@ function renderTabletBridgeSetup(info) {
         }
         var pt = deskActivePmTemplate();
         if (!(pt && pt.applyBoothFilter === false)) { try { applyFilterToCanvas(deskEdCv); } catch (e) { } }
+        try { deskEdMaskOverlay(); } catch (e) { }
       }
       function deskEdSchedule() { if (!deskEd.raf) deskEd.raf = requestAnimationFrame(deskEdPaint); }
       function deskEdFormatVal(key, n) {
@@ -83915,6 +84160,7 @@ function renderTabletBridgeSetup(info) {
         var skinCb = document.getElementById('deskEdSkinOn'), skinSl = document.getElementById('deskEdSkinSliders'), skinShow = document.getElementById('deskEdSkinShow');
         if (skinCb) skinCb.checked = skinOn;
         if (skinSl) skinSl.hidden = !skinOn;
+        try { deskEdMaskUi(false); } catch (e) { }
         if (skinShow) {
           skinShow.hidden = !skinOn;
           if (!skinOn) deskEd.showSkin = false;
@@ -83981,12 +84227,12 @@ function renderTabletBridgeSetup(info) {
         });
         DESK_ADJ_PRESETS.forEach(function (p) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p[0];
-          b.addEventListener('click', function () { deskEd.adj = Object.assign({}, p[1]); deskEd.skinOpen = false; deskEdSync(); deskEdSchedule(); });
+          b.addEventListener('click', function () { deskEd.adj = deskEdKeepMasks(p[1]); deskEd.skinOpen = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); });
           deskEdPre.appendChild(b);
         });
         if (deskEdAdvPre) DESK_ADV_PRESETS.forEach(function (p) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p[0];
-          b.addEventListener('click', function () { deskEd.adj = Object.assign({}, p[1]); deskEd.skinOpen = false; deskEdSync(); deskEdSchedule(); });
+          b.addEventListener('click', function () { deskEd.adj = deskEdKeepMasks(p[1]); deskEd.skinOpen = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); });
           deskEdAdvPre.appendChild(b);
         });
         if (deskEdAdvToggle) deskEdAdvToggle.addEventListener('click', function () {
@@ -84057,7 +84303,8 @@ function renderTabletBridgeSetup(info) {
         } catch (e) { }
       }
       function addMyEditPreset(name, adj, quiet) {
-        var clean = deskAdjClean(adj) || {};
+        var handMasks = deskAdjHasHandMasks(deskAdjClean(adj));
+        var clean = deskAdjNoHandMasks(deskAdjClean(adj)) || {};   // brush / radial / linear masks belong to one photo
         var same = myEditPresets.find(function (p) { return p.name.toLowerCase() === name.toLowerCase(); });
         if (same) { same.adj = clean; same.savedAt = Date.now(); }
         else {
@@ -84067,7 +84314,7 @@ function renderTabletBridgeSetup(info) {
         }
         var m = myEditMerge(myEditPresets, myEditTomb, [], {}); myEditPresets = m.list;
         renderMyEditPresets(); saveMyEditPresets();
-        if (!quiet) showToast('Saved “' + name + '” in My presets.', 2400);
+        if (!quiet) showToast('Saved “' + name + '” in My presets.' + (handMasks ? ' Brush, Radial and Linear masks stay on this photo only.' : ''), handMasks ? 4200 : 2400);
         return same;
       }
       function renderMyEditPresets() {
@@ -84085,7 +84332,7 @@ function renderTabletBridgeSetup(info) {
           var grp = document.createElement('span'); grp.style.cssText = 'display:inline-flex;gap:2px;';
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p.name;
           b.classList.toggle('active', cur === JSON.stringify(deskAdjClean(p.adj) || {}));
-          b.addEventListener('click', function () { deskEd.adj = Object.assign({}, p.adj); deskEd.skinOpen = false; deskEdSync(); deskEdSchedule(); });
+          b.addEventListener('click', function () { deskEd.adj = deskEdKeepMasks(p.adj); deskEd.skinOpen = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); });
           var more = document.createElement('button'); more.type = 'button'; more.className = 'desk-btn'; more.textContent = '⋯';
           more.title = 'Rename, update or delete ' + p.name; more.setAttribute('aria-label', more.title);
           more.addEventListener('click', function () { myEditMenuId = myEditMenuId === p.id ? null : p.id; myEditDelArm = null; renderMyEditPresets(); });
@@ -84141,6 +84388,253 @@ function renderTabletBridgeSetup(info) {
         row.classList.toggle('is-on', !!c);
         info.textContent = c ? ('Cropped · ' + c.zoom.toFixed(2) + '× zoom') : 'Not cropped';
       }
+      // ---- Photographer Desk: the Masks panel and drawing masks on the photo (engine in ui/desk-masks.js) ----
+      // deskEd.adj.mk holds the masks being edited; deskEd.mSel is the one picked, deskEd.mShow its red overlay.
+      var DESK_MASK_ADD = [
+        ['p0', '👤 Person', 'Picks the people in the photo (AI). Brighten faces, add warmth to skin.'],
+        ['p1', '🏞 Background', 'Everything except the people (AI). Darken or calm a busy venue.'],
+        ['b', '🖌 Brush', 'Paint where the change goes.'],
+        ['r', '◯ Radial', 'An oval: spotlight a face, or Invert it for a vignette.'],
+        ['l', '▤ Linear', 'A straight fade: a darker sky, ceiling or floor.'],
+        ['c', '🎨 Colour', 'Tap a colour in the photo; every similar colour is picked.'],
+        ['y', '☀ Brightness', 'Tap a spot; every part just as bright is picked.']
+      ];
+      var DESK_MASK_HINT = {
+        p: 'The people are found by the booth’s AI. Move the sliders below to change only them.',
+        b: 'Paint on the photo. Erase takes paint away. Size and Feather change the next strokes.',
+        r: 'Drag inside the oval to move it, drag its edge to resize, or drag outside to draw a new one.',
+        l: 'Drag on the photo from where the change is strongest to where it should fade out.',
+        c: 'Tap the photo on the colour you want (a dress, a wall). Range picks more or fewer similar colours.',
+        y: 'Tap a spot to pick parts just as bright, or set Darkest / Brightest.'
+      };
+      function deskEdMasks() { if (!Array.isArray(deskEd.adj.mk)) deskEd.adj.mk = []; return deskEd.adj.mk; }
+      function deskEdMaskSel() { var l = deskEd.adj && deskEd.adj.mk; return (Array.isArray(l) && deskEd.mSel >= 0 && l[deskEd.mSel]) || null; }
+      function deskEdMaskAdd(kind) {
+        var list = deskEdMasks();
+        if (list.length >= DESK_MASK_MAX) { showToast('Up to ' + DESK_MASK_MAX + ' masks on one photo.', 3000); return; }
+        var t = kind.charAt(0), m = { t: t, a: {} };
+        if (kind === 'p1') m.i = 1;
+        if (t === 'b') m.s = [];
+        if (t === 'r') { m.x = 0.5; m.y = 0.42; m.rx = 0.2; m.ry = 0.28; m.f = 50; }
+        if (t === 'l') { m.x0 = 0.5; m.y0 = 0; m.x1 = 0.5; m.y1 = 0.45; }
+        if (t === 'c') { m.col = null; m.tol = 30; }
+        if (t === 'y') { m.lo = 70; m.hi = 100; }
+        list.push(m);
+        deskEd.mSel = list.length - 1; deskEd.mShow = true;
+        if (t === 'p') deskMaskWantSeg(true);
+        deskEdMaskUi(true); deskEdSync(); deskEdSchedule();
+      }
+      function deskEdMaskSlider(id, label, min, max, val, fmt, onInput) {
+        var row = document.createElement('div'); row.className = 'de-row';
+        row.innerHTML = '<div class="de-lbl"><span></span><b id="' + id + 'V"></b></div><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="1">';
+        row.querySelector('span').textContent = label;
+        var inp = row.querySelector('input'), out = row.querySelector('b');
+        inp.value = String(val); out.textContent = fmt(val);
+        inp.addEventListener('input', function () { var v = Number(inp.value) || 0; out.textContent = fmt(v); onInput(v); });
+        inp.addEventListener('dblclick', function () { inp.value = '0'; out.textContent = fmt(0); onInput(0); });
+        return row;
+      }
+      function deskEdMaskFmt(k) { return function (v) { return (k === 'sp' || k === 'n') ? (v > 0 ? v + '%' : 'Off') : ((v > 0 ? '+' : '') + v); }; }
+      // Rebuilds the list (always) and the picked mask's controls (when rebuild, or when another mask was picked).
+      function deskEdMaskUi(rebuild) {
+        var listEl = document.getElementById('deskEdMaskList'), panel = document.getElementById('deskEdMaskPanel');
+        if (!listEl || !panel || !deskEd.adj) return;
+        var list = Array.isArray(deskEd.adj.mk) ? deskEd.adj.mk : [];
+        if (deskEd.mSel >= list.length) deskEd.mSel = list.length - 1;
+        listEl.innerHTML = '';
+        list.forEach(function (m, i) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn' + (i === deskEd.mSel ? ' active' : '');
+          var used = !!deskMaskClean(m, true);
+          b.textContent = (i + 1) + ' · ' + deskMaskName(m) + (used ? '' : ' (no change yet)');
+          b.setAttribute('aria-pressed', i === deskEd.mSel ? 'true' : 'false');
+          b.addEventListener('click', function () { deskEd.mSel = (deskEd.mSel === i) ? -1 : i; deskEd.mShow = deskEd.mSel >= 0; deskEdMaskUi(true); deskEdSchedule(); });
+          listEl.appendChild(b);
+        });
+        var m = deskEdMaskSel();
+        panel.hidden = !m;
+        deskEdCv.style.touchAction = (m && 'brlcy'.indexOf(m.t) >= 0) ? 'none' : '';
+        deskEdCv.style.cursor = (m && 'brlcy'.indexOf(m.t) >= 0) ? 'crosshair' : '';
+        if (!m) { deskEd.mUiFor = null; return; }
+        var key = deskEd.mSel + ':' + m.t;
+        var status = document.getElementById('deskEdMaskStatus');
+        if (rebuild || deskEd.mUiFor !== key || !status) {
+          deskEd.mUiFor = key;
+          panel.innerHTML = '';
+          var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 6px;';
+          var inv = document.createElement('label'); inv.className = 'de-auto-chk'; inv.style.margin = '0';
+          inv.innerHTML = '<input type="checkbox" id="deskEdMaskInv"><span>Invert</span>';
+          inv.title = 'Swap the picked and the not-picked parts';
+          inv.querySelector('input').addEventListener('change', function (e) { var s = deskEdMaskSel(); if (!s) return; if (e.target.checked) s.i = 1; else delete s.i; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); });
+          row.appendChild(inv);
+          var show = document.createElement('button'); show.type = 'button'; show.className = 'desk-btn'; show.id = 'deskEdMaskShow';
+          show.addEventListener('click', function () { deskEd.mShow = !deskEd.mShow; deskEdMaskUi(false); deskEdSchedule(); });
+          row.appendChild(show);
+          if (m.t === 'b') {
+            var er = document.createElement('button'); er.type = 'button'; er.className = 'desk-btn'; er.id = 'deskEdMaskErase';
+            er.addEventListener('click', function () { deskEd.brush.e = !deskEd.brush.e; deskEdMaskUi(false); });
+            row.appendChild(er);
+            var un = document.createElement('button'); un.type = 'button'; un.className = 'desk-btn'; un.textContent = '↶ Undo stroke';
+            un.addEventListener('click', function () { var s = deskEdMaskSel(); if (s && s.s && s.s.length) { s.s.pop(); deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); } });
+            row.appendChild(un);
+          }
+          var del = document.createElement('button'); del.type = 'button'; del.className = 'desk-btn'; del.textContent = '🗑 Delete mask';
+          del.addEventListener('click', function () {
+            var l = deskEdMasks(); if (deskEd.mSel < 0) return;
+            l.splice(deskEd.mSel, 1); deskEd.mSel = l.length ? Math.min(deskEd.mSel, l.length - 1) : -1;
+            if (!l.length) delete deskEd.adj.mk;
+            deskEdMaskUi(true); deskEdSync(); deskEdSchedule();
+          });
+          row.appendChild(del);
+          panel.appendChild(row);
+          var hint = document.createElement('div'); hint.className = 'de-note'; hint.id = 'deskEdMaskStatus'; hint.style.margin = '0 0 6px';
+          panel.appendChild(hint);
+          var tool = document.createElement('div');
+          function setM(k) { return function (v) { var s = deskEdMaskSel(); if (!s) return; s[k] = v; deskEdSync(); deskEdSchedule(); }; }
+          var pct = function (v) { return v + '%'; };
+          if (m.t === 'b') {
+            tool.appendChild(deskEdMaskSlider('deskEdMaskBSize', 'Brush size', 1, 40, Math.round(deskEd.brush.r * 200), pct, function (v) { deskEd.brush.r = Math.max(1, v) / 200; deskEdSchedule(); }));
+            tool.appendChild(deskEdMaskSlider('deskEdMaskBFeather', 'Feather (soft edge)', 0, 100, deskEd.brush.f, pct, function (v) { deskEd.brush.f = v; deskEdSchedule(); }));
+          } else if (m.t === 'r') {
+            tool.appendChild(deskEdMaskSlider('deskEdMaskRF', 'Feather (soft edge)', 0, 100, m.f || 0, pct, setM('f')));
+          } else if (m.t === 'c') {
+            tool.appendChild(deskEdMaskSlider('deskEdMaskCTol', 'Range (how similar)', 0, 100, m.tol == null ? 30 : m.tol, pct, setM('tol')));
+          } else if (m.t === 'y') {
+            tool.appendChild(deskEdMaskSlider('deskEdMaskYLo', 'Darkest', 0, 100, m.lo || 0, pct, setM('lo')));
+            tool.appendChild(deskEdMaskSlider('deskEdMaskYHi', 'Brightest', 0, 100, m.hi == null ? 100 : m.hi, pct, setM('hi')));
+          }
+          panel.appendChild(tool);
+          var adjBox = document.createElement('div'); adjBox.style.cssText = 'border-top:1px solid rgba(0,0,0,.08);margin-top:6px;padding-top:4px;';
+          var cap = document.createElement('div'); cap.className = 'de-note'; cap.style.margin = '0 0 2px'; cap.textContent = 'Changes inside this mask only:';
+          adjBox.appendChild(cap);
+          DESK_MASK_LOCAL_KEYS.forEach(function (k) {
+            adjBox.appendChild(deskEdMaskSlider('deskEdMS_' + k[0], k[1], k[2], k[3], Math.round(Number(m.a && m.a[k[0]]) || 0), deskEdMaskFmt(k[0]), function (v) {
+              var s = deskEdMaskSel(); if (!s) return; s.a = s.a || {}; if (v) s.a[k[0]] = v; else delete s.a[k[0]];
+              deskEdMaskUi(false); deskEdSync(); deskEdSchedule();
+            }));
+          });
+          panel.appendChild(adjBox);
+        }
+        // Values that change without a rebuild.
+        var invCb = document.getElementById('deskEdMaskInv'); if (invCb) invCb.checked = !!m.i;
+        var sh = document.getElementById('deskEdMaskShow');
+        if (sh) { sh.textContent = deskEd.mShow ? '◉ Overlay on' : '○ Show overlay'; sh.classList.toggle('active', !!deskEd.mShow); sh.setAttribute('aria-pressed', deskEd.mShow ? 'true' : 'false'); }
+        var er2 = document.getElementById('deskEdMaskErase');
+        if (er2) { er2.textContent = deskEd.brush.e ? '⌫ Erasing (tap to paint)' : '⌫ Erase'; er2.classList.toggle('active', !!deskEd.brush.e); er2.setAttribute('aria-pressed', deskEd.brush.e ? 'true' : 'false'); }
+        DESK_MASK_LOCAL_KEYS.forEach(function (k) {
+          var s = document.getElementById('deskEdMS_' + k[0]), v = document.getElementById('deskEdMS_' + k[0] + 'V'), n = Math.round(Number(m.a && m.a[k[0]]) || 0);
+          if (s && document.activeElement !== s) s.value = String(n);
+          if (v) v.textContent = deskEdMaskFmt(k[0])(n);
+        });
+        var st = document.getElementById('deskEdMaskStatus');
+        if (st) {
+          var txt = DESK_MASK_HINT[m.t] || '';
+          if (m.t === 'p') {
+            var ss = deskMaskSegState();
+            if (ss === 'loading') txt = 'Loading the person finder… (first time only, needs the internet once).';
+            else if (ss === 'failed') txt = 'The person finder couldn’t load. Check the internet, then add the mask again.';
+            else if (ss === 'none') txt = 'The person finder isn’t available here. Use Brush or Radial instead.';
+          }
+          if (m.t === 'c' && !m.col) txt = 'Tap the photo on the colour you want to change.';
+          if (!deskMaskClean(m, true) && (m.t !== 'c' || m.col)) txt += ' Then move a slider below: the mask changes nothing until you do.';
+          st.textContent = txt;
+        }
+        var sw = document.getElementById('deskEdMaskCTolV');
+        if (sw && m.t === 'c') { sw.style.cssText = m.col ? ('padding:0 8px;border-radius:6px;color:' + ((m.col[0] * 0.299 + m.col[1] * 0.587 + m.col[2] * 0.114) > 140 ? '#000' : '#fff') + ';background:rgb(' + m.col.join(',') + ')') : ''; }
+      }
+      // Red overlay of the picked mask (like Lightroom) and its guides, drawn on the editor's canvas after the photo.
+      function deskEdMaskOverlay() {
+        var m = deskEdMaskSel(); if (!m || !deskEd.base) return;
+        var w = deskEdCv.width, h = deskEdCv.height, ctx = deskEdCv.getContext('2d');
+        if (!deskEd.mSrc || deskEd.mSrcBase !== deskEd.base) { deskEd.mSrc = deskMaskSrc(deskEd.base); deskEd.mSrcBase = deskEd.base; }
+        if (deskEd.mShow || deskEd.mDrag) {
+          var cm = deskMaskClean(m, false), M = cm ? deskMaskCanvas(cm, w, h, deskEd.mSrc) : null;
+          if (M) {
+            var t = document.createElement('canvas'); t.width = w; t.height = h;
+            var tx = t.getContext('2d'); tx.fillStyle = 'rgb(235,40,70)'; tx.fillRect(0, 0, w, h);
+            tx.globalCompositeOperation = 'destination-in'; tx.drawImage(M, 0, 0);
+            ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(t, 0, 0); ctx.restore();
+            t.width = 0; M.width = 0;
+          }
+        }
+        var lw = Math.max(1.5, Math.max(w, h) / 450);
+        ctx.save(); ctx.lineWidth = lw; ctx.strokeStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = lw * 2;
+        if (m.t === 'r') {
+          ctx.beginPath(); ctx.ellipse(m.x * w, m.y * h, Math.max(1, m.rx * w), Math.max(1, m.ry * h), 0, 0, Math.PI * 2); ctx.stroke();
+          var k = Math.max(0.02, 1 - (m.f || 0) / 100);
+          ctx.setLineDash([lw * 3, lw * 3]); ctx.beginPath(); ctx.ellipse(m.x * w, m.y * h, Math.max(1, m.rx * w * k), Math.max(1, m.ry * h * k), 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(m.x * w, m.y * h, lw * 3, 0, Math.PI * 2); ctx.fill();
+        } else if (m.t === 'l') {
+          var ax = m.x0 * w, ay = m.y0 * h, bx = m.x1 * w, by = m.y1 * h, dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy) || 1, px = -dy / len * (w + h), py = dx / len * (w + h);
+          [[ax, ay, []], [(ax + bx) / 2, (ay + by) / 2, [lw * 3, lw * 3]], [bx, by, []]].forEach(function (p) {
+            ctx.setLineDash(p[2]); ctx.beginPath(); ctx.moveTo(p[0] - px, p[1] - py); ctx.lineTo(p[0] + px, p[1] + py); ctx.stroke();
+          });
+          ctx.setLineDash([]); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ax, ay, lw * 3, 0, Math.PI * 2); ctx.fill();
+        } else if (m.t === 'b' && deskEd.mHover) {
+          var L = Math.max(w, h), R = deskEd.brush.r * L;
+          ctx.beginPath(); ctx.arc(deskEd.mHover.x * w, deskEd.mHover.y * h, R, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([lw * 2, lw * 2]); ctx.beginPath(); ctx.arc(deskEd.mHover.x * w, deskEd.mHover.y * h, Math.max(1, R * (1 - deskEd.brush.f / 100)), 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      function deskEdPt(e) { var r = deskEdCv.getBoundingClientRect(); return { x: (e.clientX - r.left) / (r.width || 1), y: (e.clientY - r.top) / (r.height || 1) }; }
+      // Average colour (5 x 5) of the unedited photo at p.
+      function deskEdSample(p) {
+        var b = deskEd.base, x = Math.max(0, Math.min(b.width - 5, Math.round(p.x * b.width) - 2)), y = Math.max(0, Math.min(b.height - 5, Math.round(p.y * b.height) - 2));
+        var d = b.getContext('2d', { willReadFrequently: true }).getImageData(x, y, 5, 5).data, s = [0, 0, 0];
+        for (var i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; }
+        return s.map(function (v) { return Math.round(v / 25); });
+      }
+      function deskEdMaskInit() {
+        deskEd.mSel = -1; deskEd.mShow = false; deskEd.brush = { r: 0.04, f: 50, e: false };
+        var add = document.getElementById('deskEdMaskAdd');
+        if (add) DESK_MASK_ADD.forEach(function (k) {
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = k[1]; b.title = k[2];
+          b.addEventListener('click', function () { deskEdMaskAdd(k[0]); });
+          add.appendChild(b);
+        });
+        deskEdCv.addEventListener('pointerdown', function (e) {
+          var m = deskEdMaskSel(); if (!m || deskEd.hold || !deskEd.base || 'brlcy'.indexOf(m.t) < 0) return;
+          e.preventDefault();
+          try { deskEdCv.setPointerCapture(e.pointerId); } catch (er) { }
+          var p = deskEdPt(e), W = deskEdCv.width, H = deskEdCv.height;
+          deskEd.mHover = p;
+          if (m.t === 'b') {
+            m.s = m.s || []; m.s.push([deskEd.brush.r, deskEd.brush.f, deskEd.brush.e ? 1 : 0, +p.x.toFixed(4), +p.y.toFixed(4)]);
+            deskEd.mDrag = { t: 'b' };
+          } else if (m.t === 'r') {
+            var d = Math.hypot((p.x - m.x) / (m.rx || 0.01), (p.y - m.y) / (m.ry || 0.01));
+            if (d < 0.75) deskEd.mDrag = { t: 'move', ox: p.x - m.x, oy: p.y - m.y };
+            else if (d < 1.3) deskEd.mDrag = { t: 'size' };
+            else { m.x = p.x; m.y = p.y; m.rx = 0.01; m.ry = 0.01 * W / H; deskEd.mDrag = { t: 'size' }; }
+          } else if (m.t === 'l') {
+            m.x0 = p.x; m.y0 = p.y; m.x1 = p.x; m.y1 = p.y + 0.01; deskEd.mDrag = { t: 'l' };
+          } else if (m.t === 'c') {
+            m.col = deskEdSample(p); deskEd.mShow = true; deskEdMaskUi(false); deskEdSync();
+          } else if (m.t === 'y') {
+            var c = deskEdSample(p), Y = Math.round((0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 2.55);
+            m.lo = Math.max(0, Y - 15); m.hi = Math.min(100, Y + 15); deskEd.mShow = true; deskEdMaskUi(true); deskEdSync();
+          }
+          deskEdSchedule();
+        });
+        deskEdCv.addEventListener('pointermove', function (e) {
+          var m = deskEdMaskSel(); if (!m) return;
+          var p = deskEdPt(e), W = deskEdCv.width, H = deskEdCv.height, dr = deskEd.mDrag;
+          if (m.t === 'b') { deskEd.mHover = p; if (!dr) { deskEdSchedule(); return; } }
+          if (!dr) return;
+          if (dr.t === 'b') {
+            var st = m.s[m.s.length - 1], lx = st[st.length - 2], ly = st[st.length - 1], L = Math.max(W, H);
+            if (Math.hypot((p.x - lx) * W, (p.y - ly) * H) < Math.max(1.5, st[0] * L * 0.3)) return;
+            st.push(+p.x.toFixed(4), +p.y.toFixed(4));
+          } else if (dr.t === 'move') { m.x = p.x - dr.ox; m.y = p.y - dr.oy; }
+          else if (dr.t === 'size') { m.rx = Math.max(0.01, Math.abs(p.x - m.x)); m.ry = Math.max(0.01, Math.abs(p.y - m.y)); }
+          else if (dr.t === 'l') { m.x1 = p.x; m.y1 = p.y; }
+          deskEdSchedule();
+        });
+        function up() { if (!deskEd.mDrag) return; deskEd.mDrag = null; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); }
+        deskEdCv.addEventListener('pointerup', up); deskEdCv.addEventListener('pointercancel', up);
+        deskEdCv.addEventListener('pointerleave', function () { if (deskEd.mHover && !deskEd.mDrag) { deskEd.mHover = null; deskEdSchedule(); } });
+      }
+      deskEdMaskInit();
       async function deskEdOpen(batchList) {
         var batch = (Array.isArray(batchList) && batchList.length) ? batchList.filter(Boolean) : null;
         var it = batch ? batch[batch.length - 1] : deskQueue.find(function (x) { return x.id === deskSel[deskSel.length - 1]; });
@@ -84153,7 +84647,7 @@ function renderTabletBridgeSetup(info) {
           if (deskEd.base && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(deskEd.base);
           deskEd.base = c;
         } catch (e) { showToast('Couldn\u2019t open that photo to edit it.', 4000); return; }
-        deskEd.it = it; deskEd.adj = Object.assign({}, it.adj || {}); deskEd.hold = false; deskEd.showSkin = false; deskEd.skinPeek = false; deskEd.skinOpen = false;
+        deskEd.it = it; deskEd.adj = JSON.parse(JSON.stringify(it.adj || {})); deskEd.hold = false; deskEd.mSel = -1; deskEd.mShow = false; deskEd.mDrag = null; deskEd.mHover = null; deskEd.showSkin = false; deskEd.skinPeek = false; deskEd.skinOpen = false;
         deskEd.batchItems = batch;
         if (deskEdAutoDefault) deskEdAutoDefault.checked = !!deskDefaultAdj;
         // Keep Advanced Options collapsed by default so operators see simple Quick Tweaks first
@@ -84171,12 +84665,13 @@ function renderTabletBridgeSetup(info) {
           aa.hidden = cnt <= 1;
           aa.textContent = 'Apply to all (' + cnt + ')';
         }
-        deskEdOv.hidden = false; deskEdSync(); deskEdPaint(); deskEdCropInfoSync();
+        deskEdOv.hidden = false; deskEdMaskUi(true); deskEdSync(); deskEdPaint(); deskEdCropInfoSync();
+        if (deskEd.adj.mk && deskEd.adj.mk.some(function (m) { return m && m.t === 'p'; })) deskMaskWantSeg();
       }
       function deskEdClose() {
         deskEdOv.hidden = true;
         if (deskEd.base && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(deskEd.base);
-        deskEd.it = null; deskEd.base = null; deskEd.hold = false; deskEd.batchItems = null;
+        deskEd.it = null; deskEd.base = null; deskEd.hold = false; deskEd.batchItems = null; deskEd.gCache = null; deskEd.mSrc = null; deskEd.mSrcBase = null; deskEd.mDrag = null;
       }
       function deskEdApply(applyAll, thenQueue) {
         var it = deskEd.it; if (!it) return;
@@ -84245,7 +84740,7 @@ function renderTabletBridgeSetup(info) {
       var deskEdApplyAllBtn = document.getElementById('deskEdApplyAll');
       if (deskEdApplyAllBtn) deskEdApplyAllBtn.addEventListener('click', function () { deskEdApply(true); });
       document.getElementById('deskEdReset').addEventListener('click', function () {
-        deskEd.adj = {};
+        deskEd.adj = {}; deskEd.mSel = -1; deskEdMaskUi(true);
         if (deskEdAutoDefault) deskEdAutoDefault.checked = false;
         deskEdSync(); deskEdSchedule();
       });

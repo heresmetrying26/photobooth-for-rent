@@ -17,6 +17,7 @@
     "test:skin-tone": "node scripts/test-skin-tone.mjs",
     "test:edit-presets": "node scripts/test-edit-presets-merge.mjs",
     "test:roving-presets": "node scripts/test-roving-desk-presets.mjs",
+    "test:desk-masks": "node scripts/test-desk-masks.mjs",
     "test:cash": "node scripts/test-cash-acceptor.mjs",
     "test:gcash": "node scripts/test-gcash-manual.mjs",
     "test:pay-connect": "node scripts/test-pay-connect-desktop.mjs",

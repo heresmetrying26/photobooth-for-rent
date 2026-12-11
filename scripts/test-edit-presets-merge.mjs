@@ -4,6 +4,14 @@ import { mergeEditPresets, cleanEditAdj, mergeFrameOrder } from '../netlify/lib/
 
 // Slider values are kept inside their ranges; unknown keys are dropped.
 assert.deepEqual(cleanEditAdj({ b: 999, skb: 35, sks: '40', junk: 5, c: 0 }), { b: 60, skb: 35, sks: 40 });
+// Masks: Person / Colour / Brightness are kept (cleaned); hand-drawn Brush / Radial / Linear masks never ride in a preset.
+assert.deepEqual(cleanEditAdj({ b: 5, mk: [
+  { t: 'p', i: 1, a: { b: -30, junk: 4 } },
+  { t: 'r', x: 0.5, y: 0.5, rx: 0.2, ry: 0.2, a: { b: 20 } },
+  { t: 'c', col: [300, 20, 40], tol: 40, a: { s: 30 } },
+  { t: 'y', lo: 90, hi: 40, a: { hi: -50 } },
+  { t: 'p', a: {} },
+] }), { b: 5, mk: [{ t: 'p', i: 1, a: { b: -30 } }, { t: 'c', a: { s: 30 }, col: [255, 20, 40], tol: 40 }, { t: 'y', a: { hi: -50 }, lo: 40, hi: 90 }] });
 // Lightroom-style skin keys are kept too (a darker Skin luminance is allowed).
 assert.deepEqual(cleanEditAdj({ skr: 80, skh: -20, sksa: -150, skb: -70, skc: 30, skrd: 45 }), { skr: 50, skh: -20, sksa: -100, skb: -50, skc: 30, skrd: 45 });
 

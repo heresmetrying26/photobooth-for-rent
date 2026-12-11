@@ -33,7 +33,7 @@ try {
   let r = await get('/pay/' + token);
   assert.equal(r.status, 200);
   const html = await r.text();
-  assert(html.includes('Confirm GCash payments') && html.includes('Payment received'), 'phone page has the PIN step and the one button');
+  assert(html.includes('confirm GCash payments') && html.includes('cashier PIN') && html.includes('Payment received'), 'phone page has the PIN step and the one button');
   assert.equal((await get('/pay/wrongtoken123')).status, 404, 'a guessed address gets nothing');
   assert.equal((await get('/other')).status, 404, 'other paths are left to the share server');
 

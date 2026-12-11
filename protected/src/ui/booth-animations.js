@@ -1629,6 +1629,8 @@ function pbPlayReadySplash(opts) {
   pbClearReadySplash();
   var style = (!readyIntroOn && !(opts && opts.style)) ? 'minimal' : pbValidReadyStyle((opts && opts.style) || readyIntroStyle);
   var shots = (typeof shotsNeeded === 'function') ? shotsNeeded() : 4;
+  // Mall mode extra photos: the guest is about to take every round, so count them all ("6 SHOTS READY" for a 3-photo strip at Double).
+  try { if (typeof mallPickOn === 'function' && mallPickOn() && typeof mallExtraRounds !== 'undefined') shots = shots * (typeof mallRoundsNow === 'function' ? mallRoundsNow() : 1); } catch (e) { }
   var isRc = (typeof isReceiptLayoutNow === 'function') && isReceiptLayoutNow();
   var meta = pbReadyThemeMeta((opts && opts.theme) || readyIntroTheme, shots, isRc);
   var ro = document.getElementById('readyOverlay');

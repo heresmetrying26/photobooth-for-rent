@@ -17,7 +17,7 @@ import { hotspotInfo } from './hotspot.mjs';
 import { attachBridgeUpgrade, handleBridgeHttp, hasHotspotBridgeClient } from './guest-bridge.mjs';
 import { handleLanStationHttp, getLanStationInfo } from './lan-print-station.mjs';
 import { startLanDiscovery, stopLanDiscovery } from './lan-discovery.mjs';
-import { initPayPhone, handlePayPhoneHttp, payPhoneInfo } from './pay-phone.mjs';
+import { initPayPhone, handlePayPhoneHttp, payPhoneInfo, setPayPhoneProviders } from './pay-phone.mjs';
 export { setPayPhoneHandler, payPhoneStateSet, payPhoneForget } from './pay-phone.mjs';
 
 const QR_JS_PATH = fileURLToPath(new URL('qr.js', import.meta.url));
@@ -2113,6 +2113,31 @@ export function printNowDone(id, ok, msg) {
   j.state = ok ? 'ok' : 'fail'; j.msg = String(msg || '').slice(0, 200);
   return true;
 }
+// Puts one saved photo in the queue the booth page prints from (pnPoll). Used by the operator gallery page and the owner's phone.
+export function printNowEnqueue(slug, file, opts) {
+  const dir = dirOf(String(slug || '')), f = String(file || '');
+  if (!dir || !f || f !== basename(f) || f.startsWith('.') || !/\.(jpe?g|png|webp)$/i.test(f) || !findFileInDir(dir, f)) return { ok: false, code: 404, error: 'Photo not found' };
+  let live = 0; for (const j of printNowJobs.values()) if (j.state === 'wait' || j.state === 'taken') live++;
+  if (live >= PRINTNOW_MAX) return { ok: false, code: 429, error: 'The booth is busy printing. Try again in a moment.' };
+  const id = randomBytes(6).toString('hex');
+  printNowJobs.set(id, { slug: String(slug), file: f, state: 'wait', msg: '', opts: opts && Object.keys(opts).length ? opts : null, t: Date.now() });
+  return { ok: true, id };
+}
+export function printNowStatus(id) {
+  const j = printNowJobs.get(String(id || ''));
+  return j ? { state: j.state, msg: j.msg } : null;
+}
+// A small picture of a saved photo (the cached .thumbs copy, made if needed), or the photo itself if no thumbnail can be made.
+export async function studioThumb(slug, name) {
+  const dir = dirOf(String(slug || '')), n = basename(String(name || ''));
+  if (!dir || !STUDIO_IMG_RE.test(n) || n.startsWith('.')) return null;
+  const full = findFileInDir(dir, n); if (!full) return null;
+  try {
+    const tf = thumbFn ? await ensureThumb(dir, n, full) : null;
+    return readFileSync(tf || full);
+  } catch { return null; }
+}
+setPayPhoneProviders({ list: (slug) => studioList(slug), thumb: studioThumb, queue: printNowEnqueue, status: printNowStatus });
 async function handlePrintNow(req, res, pm) {
   const reply = (code, o) => send(res, code, 'application/json', JSON.stringify(o));
   if (req.method !== 'POST') return reply(405, { ok: false, error: 'Method not allowed' });

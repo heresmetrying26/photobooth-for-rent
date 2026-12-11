@@ -77445,6 +77445,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             startDeskResult(shots, original ? { solo: true, original: raw, crops: slotCrops } : { tpl: tpl, crops: slotCrops });
             deskLast.sessionNumber = sessionNumber || 1; deskLast.thumb = deskResultThumb(); deskLast.at = Date.now();
             deskLast.printId = 'pm_' + Date.now() + '_' + deskLast.sessionNumber;
+            // Keep a print context here too, so the desk card's Print (and Crop & remake) still work while the booth
+            // screen shows this result. Without it the card's Print stayed greyed out (L3250 Mac client, 2026-12-11).
+            // pv stays null: the full-size copy below is released once it is saved.
+            if (deskLastCtx && deskLastCtx.pv && deskLastCtx.pv !== deskLastCtx.original && typeof pbReleaseCanvas === 'function') {
+              pbReleaseCanvas(deskLastCtx.pv);
+            }
+            deskLastCtx = {
+              printId: deskLast.printId, tpl: tpl, tplLabel: sbLabel, original: original ? raw : null, shots: shots, crops: slotCrops,
+              itemIds: itemIds, sessionNum: deskLast.sessionNumber, qrUrl: '', pv: null, isOriginal: !!(original && raw), printedCopies: 0
+            };
             if (typeof deskPrintsRecord === 'function') {
               var sbHi = null;
               try {

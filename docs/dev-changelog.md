@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-11 - Photographer Desk: Print greyed out with "Show on booth screen" on (Desktop 1.1.173 / Android 1.2.88 / iPad 1.1.94)
+
+- **Field report (Messenger, MacBook + Epson L3250 USB):** the Print button on the desk's Ready to Print & Share card could not be tapped. The card also had no Crop & remake / Show on Booth buttons.
+- **Cause:** with `deskShowBooth` on (and not `DESK_STANDALONE`), the Make print + QR path sends the result to the booth screen (`startDeskResult`) and returns before `deskLastCtx` is set. `deskRenderResultCard` disables the Print button when `!deskLastCtx`, and hides Crop & remake / Show on Booth.
+- **Fix:** that path now builds `deskLastCtx` too (same fields as the normal path; `pv: null` because the full-size copy is released after `deskPrintsRecord` saves it). It releases the previous `pv` first, as the normal path does. `deskPrintCtx` already rebuilds shots from `itemIds` if the booth released them.
+- **Separate, not a code issue:** the selected Mac queue was `EPSON_L3250_Series_3_Lordan_s_MacBook_Pro` (a third duplicate, probably a shared copy). Client was asked to remove the duplicates and re-add the USB queue.
+- **Checks:** browser preview (desk + Show on booth, one photo): Print enabled, Crop & remake / Show on Booth shown. `assemble-booth --check`, `test-booth-startup`, `test-desk-crop` pass. No real print from the desk card.
+
 ## 2026-12-11 - Laptop desk "My presets" in the Roving phone apps (Android + iPhone) (Desktop 1.1.172, Android 1.2.87, iPad 1.1.93, Roving 1.1.10 / iOS 1.0.7)
 
 - **Request:** presets saved in the laptop Photographer Desk should show in the roving photoman app as a one-tap option. Owner chose "the laptop applies it" (not porting the desk engine to the phones).

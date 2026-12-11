@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.173', date: '2026-12-11' },
   { version: '1.1.172', date: '2026-12-11' },
   { version: '1.1.171', date: '2026-12-10' },
   { version: '1.1.170', date: '2026-12-10' },
@@ -463,6 +464,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-11', title: 'Desktop 1.1.173, Android 1.2.88, iPad & iPhone 1.1.94 & Website: Print works on the Photographer Desk when results show on the booth screen', for: ['website', 'app', 'android', 'ipad'], app: '1.1.173', android: '1.2.88', ipad: '1.1.94',
+    items: [
+      '🖨️ Photographer Desk with Show on booth screen turned on: the Print button on the Ready to Print & Share card can be tapped again. Before, it stayed greyed out, and the Crop & remake and Show on Booth buttons were missing.',
+      '💡 Printer still not printing on a Mac? Open System Settings, then Printers & Scanners. Remove extra copies of the same printer, add it again over USB, then pick that printer again in Setup, Printer.'
+    ]
+  },
   {
     date: '2026-12-11', title: 'Desktop 1.1.172, Android 1.2.87, iPad & iPhone 1.1.93, Roving DSLR Bridge 1.1.10 / 1.0.7 & Website: arrange your frames, skin tone enhance, My presets on the roving phone, and a Change layout button for guests', for: ['website', 'app', 'android', 'ipad'], app: '1.1.172', android: '1.2.87', ipad: '1.1.93',
     items: [

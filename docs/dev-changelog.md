@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-11 - Photographer Desk: Lightroom-style skin controls + live skin overlay (unreleased)
+
+- **Request (owner):** "Hold to show skin areas" should be dynamic, and skin tone enhance should work like Lightroom. Owner picked all options: overlay while dragging, tap on/off, adjustable skin range; Lightroom HSL-orange sliders, Texture/Clarity split, even out redness.
+- **Keys (`DESK_SKIN_KEYS`, all also in `EDIT_ADJ_RANGES` in profiles-merge.mjs so My presets sync them):** `skr` Skin range -50..50, `skh` hue -50..50 (+-12 deg), `sksa` saturation -100..50, `skb` luminance now -50..100 (negative darkens bright/shiny skin), `sks` Texture 0..100 (the old smoothing, same look), `skc` Clarity 0..100 (blend of a ~4x coarser blurred copy, looser edge keep 18..60), `skrd` Even out redness 0..100 (HSL: hue under ~18 deg moves toward 20 deg, saturation down up to 30%).
+- **Mask:** `deskSkinWeight(r, g, b, rng)`: rng 0 gives exactly the old weights (test-skin-tone unchanged); wider widens hue/saturation/luma windows (picks up golden-lit skin, and at +50 also tan rattan, which the overlay shows). `deskSkinPass(c, o, tint)` now takes the adj object; `deskSkinActive(adj)` decides if the pass runs (range alone does nothing).
+- **UI:** "Show skin areas" is a tap toggle (aria-pressed), placed above the sliders. Dragging Skin range shows the pink overlay while held (keys / clicks: shows ~0.9 s then fades); grabbing any other skin slider flashes it ~0.45 s. Overlay is painted on the photo without the skin changes. Checkbox keeps the panel open (`deskEd.skinOpen`) even at all zeros; presets and opening a photo reset it.
+- **Compat:** older app versions drop the new keys when they clean a preset (older `deskAdjClean`), so a preset re-saved on an old device loses them. Roving phone preview still maps only `skb` (negative now lowers exposure a little).
+- **Checked:** browser preview on a synthetic face (red cheek patches, rattan + blue background): overlay covers face not eyes/wall/background; narrow range drops the dark jaw edge, wide adds the wall; redness moved cheek (224,149,136) -> (214,168,146); wall pixel unchanged. Fixed a stuck overlay when Skin range moved without a pointer. test-skin-tone (+ range cases), test-edit-presets-merge (+ new keys), assemble --check, booth-startup, camera-quality, roving presets. Not tried on a real photo or a print.
+
 ## 2026-12-11 - Photographer Desk: Print greyed out with "Show on booth screen" on (Desktop 1.1.173 / Android 1.2.88 / iPad 1.1.94)
 
 - **Field report (Messenger, MacBook + Epson L3250 USB):** the Print button on the desk's Ready to Print & Share card could not be tapped. The card also had no Crop & remake / Show on Booth buttons.

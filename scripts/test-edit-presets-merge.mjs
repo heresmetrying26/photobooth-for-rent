@@ -4,6 +4,8 @@ import { mergeEditPresets, cleanEditAdj, mergeFrameOrder } from '../netlify/lib/
 
 // Slider values are kept inside their ranges; unknown keys are dropped.
 assert.deepEqual(cleanEditAdj({ b: 999, skb: 35, sks: '40', junk: 5, c: 0 }), { b: 60, skb: 35, sks: 40 });
+// Lightroom-style skin keys are kept too (a darker Skin luminance is allowed).
+assert.deepEqual(cleanEditAdj({ skr: 80, skh: -20, sksa: -150, skb: -70, skc: 30, skrd: 45 }), { skr: 50, skh: -20, sksa: -100, skb: -50, skc: 30, skrd: 45 });
 
 const p1 = { id: 'pAAAAAAA1', name: 'Wedding warm', savedAt: 100, adj: { w: 20 } };
 const p2 = { id: 'pBBBBBBB2', name: 'Bright skin', savedAt: 200, adj: { skb: 40 } };

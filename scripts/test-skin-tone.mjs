@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const src = readFileSync(new URL('../protected/src/booth.src.html', import.meta.url), 'utf8');
-const m = src.match(/function deskSkinWeight\(r, g, b\) \{[\s\S]*?\n      \}/);
+const m = src.match(/function deskSkinWeight\(r, g, b, rng\) \{[\s\S]*?\n      \}/);
 if (!m) { console.error('FAIL: deskSkinWeight not found'); process.exit(1); }
 const ctx = {};
 vm.runInNewContext(m[0] + '\nthis.deskSkinWeight = deskSkinWeight;', ctx);
@@ -15,5 +15,11 @@ const notSkin = { 'tan rattan wall': [190, 160, 100], 'bamboo / straw': [205, 18
 let fail = 0;
 for (const [k, c] of Object.entries(skin)) { const v = w(...c); if (v < 0.6) { console.error('FAIL: ' + k + ' ' + c + ' -> ' + v.toFixed(2)); fail++; } }
 for (const [k, c] of Object.entries(notSkin)) { const v = w(...c); if (v > 0.15) { console.error('FAIL: ' + k + ' ' + c + ' -> ' + v.toFixed(2)); fail++; } }
+// Skin range: wider takes in more (golden-lit skin), narrower drops the edge tones; walls stay out at the default.
+const golden = [214, 170, 112];   // skin under warm tungsten light, hue about 34
+if (!(w(...golden, 50) > w(...golden, 0) + 0.2)) { console.error('FAIL: wide Skin range should pick up golden-lit skin'); fail++; }
+if (!(w(...skin['tan skin'], -50) <= w(...skin['tan skin'], 0))) { console.error('FAIL: narrow Skin range should not add tones'); fail++; }
+if (!(w(...notSkin['tan rattan wall'], -50) === 0)) { console.error('FAIL: narrow Skin range must leave rattan alone'); fail++; }
+for (const [k, c] of Object.entries(skin)) { if (w(...c, 50) + 1e-9 < w(...c, 0)) { console.error('FAIL: wide range lost ' + k); fail++; } }
 if (fail) process.exit(1);
 console.log('OK: skin tones picked up, rattan walls and other colours left alone (' + (Object.keys(skin).length + Object.keys(notSkin).length) + ' colours).');

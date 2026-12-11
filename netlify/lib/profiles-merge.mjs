@@ -209,7 +209,9 @@ export const MAX_EDIT_TOMBS = 100;
 const EDIT_ID_RE = /^p[A-Za-z0-9]{6,24}$/;
 const EDIT_ADJ_RANGES = {
   b: [-60, 60], c: [-50, 50], n: [0, 100], w: [-50, 50], s: [-100, 60],
-  sh: [-40, 100], hi: [-100, 40], cn: [0, 100], sp: [0, 100], skb: [0, 100], sks: [0, 100],
+  sh: [-40, 100], hi: [-100, 40], cn: [0, 100], sp: [0, 100],
+  // Skin tone enhance (Lightroom-style): range, hue, saturation, luminance, texture, clarity, even out redness.
+  skr: [-50, 50], skh: [-50, 50], sksa: [-100, 50], skb: [-50, 100], sks: [0, 100], skc: [0, 100], skrd: [0, 100],
 };
 export function cleanEditAdj(a) {
   const out = {};

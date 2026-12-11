@@ -81287,7 +81287,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           deskSel.splice(i, 1);
         } else {
           var it = deskQueue.find(function (x) { return x.id === id; });
-          if (deskOrientMode && it && it.orient) {
+          // A pick already in progress with open spots (e.g. 1 of 2 in a
+          // Quick-switch template) keeps its template: the tap fills the next
+          // spot instead of jumping to the orientation template (Solo).
+          var fillingSpots = deskSel.length > 0 && deskSel.length < deskNeed();
+          if (deskOrientMode && it && it.orient && !fillingSpots) {
             var targetTpl = deskTplForOrient(it.orient);
             var targetFill = deskFillForOrient(it.orient);
             if (deskTpl !== targetTpl || deskFill !== targetFill) {

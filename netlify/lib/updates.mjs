@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.176', date: '2026-12-11' },
   { version: '1.1.175', date: '2026-12-11' },
   { version: '1.1.174', date: '2026-12-11' },
   { version: '1.1.173', date: '2026-12-11' },
@@ -466,6 +467,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-11', title: 'Desktop 1.1.176, Android 1.2.91, iPad & iPhone 1.1.97 & Website: tablet guest screen follows your Result screen design, tidier top buttons', for: ['website', 'app', 'android', 'ipad'], app: '1.1.176', android: '1.2.91', ipad: '1.1.97',
+    items: [
+      '📲 iPad or Android tablet as the guest screen: after the last photo it now shows your own Result & QR screen design (background, photo area, button style, logo, footer and reveal effect) instead of a plain layout. Guests can also delete their session from the tablet when the Delete button is turned on.',
+      '🔝 Result screen with buttons at the top: the Done button now sits in the top-right corner instead of covering the Delete button, Printing your photo shows as a small note under the buttons instead of pushing them onto the photo, and the Setup and Photo Session tabs no longer sit on top of the buttons.'
+    ]
+  },
   {
     date: '2026-12-11', title: 'Desktop 1.1.175, Android 1.2.90, iPad & iPhone 1.1.96 & Website: phone GCash confirmation, Change layout switch, calibrated filters, and GIF frame fix', for: ['website', 'app', 'android', 'ipad'], app: '1.1.175', android: '1.2.90', ipad: '1.1.96',
     items: [

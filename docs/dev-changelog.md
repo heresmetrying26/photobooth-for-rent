@@ -4,7 +4,11 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-11 - Laptop result screen, top buttons: Done pill, print-first card, header tabs (unreleased)
+## 2026-12-11 - Release Desktop 1.1.176 / Android 1.2.91 / iPad & iPhone 1.1.97
+
+- Ships 96413da7 (tablet guest screen follows Setup > Result & QR: `resBg` / `qrOwnBg` / `resLogo` / `resFooter` / `resWin` / `resBtn` in the tablet state, `reveal` event, `deleteSession` action; test `scripts/test-tablet-result-design.mjs`) and the laptop top-buttons fix below. Cherry-pick conflict in `desktop/lib/guest-bridge.mjs` (`#gReady` with origin's `#gReadyBack` + this commit's `#gPrintSheen` / `#gReceiptSlot`): kept both.
+
+## 2026-12-11 - Laptop result screen, top buttons: Done pill, print-first card, header tabs (Desktop 1.1.176)
 
 - **Found while checking 96413da7 on the laptop's own result screen** (Result & QR design: own background, photo window, Live-Cam Card top buttons, Delete x on). Background / photo window / buttons were already applied by `syncResultTheme` -> `applyResBtnMain` / `applyResWin` (also in 1.1.175).
 - **Done pill on the x:** `body...rb-mode-top #qrSection` was centred with `translateX(-50%)`, so it became the containing block for its `position:fixed` children; the `rb-has-del` Done pill (`right: max(14px,2.6vw)`) landed on `#resDeleteSessBtn`. Now centred with `left:0; right:0; margin:0 auto; width:fit-content; transform:none`, and the rule skips `.rb-qr-open` (it had equal specificity and was overriding the full-screen QR sheet's `inset:0` / `transform:none`). `applyResBtnMain` also moves `#resultDoneBtn` to `<body>` while `hasDel` (back into `#resultActions` otherwise) so a dragged `rb-pos-custom` row (still transformed) cannot trap it; `body:not(.in-result)/ :not(.rb-has-del) / :has(#qrSection.hidden) > #resultDoneBtn` is hidden as a guard.

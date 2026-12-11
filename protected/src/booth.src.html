@@ -14336,6 +14336,10 @@
       justify-content: center;
     }
     body.in-session.in-result.rb-mode-top.rb-has-del #resultDoneBtn .rb-tile { display: none !important; }
+    /* The pill is moved out of the button row only while it is shown in the corner; never let it linger elsewhere. */
+    body:not(.in-result) > #resultDoneBtn,
+    body:not(.rb-has-del) > #resultDoneBtn,
+    body:has(#qrSection.hidden) > #resultDoneBtn { display: none !important; }
     .rb-del-modal {
       position: fixed;
       inset: 0;
@@ -27100,15 +27104,18 @@
     }
 
     /* Top floating icon buttons mode (dslrBooth / Faith Bible style) */
-    body.in-session.in-result.rb-mode-top #qrSection:not(.hidden) {
+    /* Centred with left/right + auto margins, not translateX(-50%): a transform makes this box the frame for every
+       position:fixed child, so the QR sheet and the "Printing your photo" card were laid out inside the button row. */
+    body.in-session.in-result.rb-mode-top #qrSection:not(.hidden):not(.rb-qr-open) {
       position: fixed !important;
       top: var(--rb-auto-top, max(12px, 2.2vh)) !important;
-      left: 50% !important;
-      transform: translateX(-50%) !important;
+      left: 0 !important;
+      right: 0 !important;
+      transform: none !important;
       z-index: 262 !important;
-      width: auto !important;
+      width: fit-content !important;
       max-width: 94vw !important;
-      margin: 0 !important;
+      margin: 0 auto !important;
       padding: 0 !important;
       background: transparent !important;
       border: 0 !important;
@@ -27127,6 +27134,44 @@
     body.in-session.in-result.rb-mode-top #resultActions .rb-tile {
       width: calc(clamp(56px, 9vw, 92px) * var(--rb-scale, 1));
       height: calc(clamp(56px, 9vw, 92px) * var(--rb-scale, 1));
+    }
+    /* "Printing your photo..." while the QR waits for the print: a small pill under the top buttons. The full card sat above
+       the buttons and pushed the row (with the Delete x) down over the photo. */
+    body.in-session.in-result.rb-mode-top #qrSection.print-first-on #printFirstHold {
+      order: 5;
+      margin: 10px auto 0 !important;
+      padding: 9px 18px !important;
+      max-width: min(440px, 90vw);
+      box-sizing: border-box;
+      background: rgba(20, 18, 22, .78) !important;
+      color: #fff !important;
+      border: 0 !important;
+      border-radius: 999px !important;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, .28);
+      backdrop-filter: none !important;
+    }
+    body.in-session.in-result.rb-mode-top #qrSection.print-first-on #printFirstHold .pb-pf-printer,
+    body.in-session.in-result.rb-mode-top #qrSection.print-first-on #printFirstHold .pf-spinner,
+    body.in-session.in-result.rb-mode-top #qrSection.print-first-on #printFirstSub {
+      display: none !important;
+    }
+    body.in-session.in-result.rb-mode-top #qrSection.print-first-on #printFirstStatus {
+      margin: 0 !important;
+      font-size: 15px !important;
+      color: #fff !important;
+    }
+    body.in-session.in-result.rb-mode-top #qrSection.print-first-on #printFirstSkipBtn {
+      margin: 8px auto 0 !important;
+    }
+    /* The QR is not ready while the print-first card waits: keep its sheet (and "Scan with your phone...") hidden. */
+    body.in-session.in-result.rb-mode-top #qrSection.print-first-on:not(.rb-qr-open) .rb-qr-sheet {
+      display: none !important;
+    }
+    /* The top buttons take the top of the screen: the Setup / Photo Session tabs sat right on them (hidden as while shooting;
+       the bottom Tools dock stays for the operator). */
+    body.in-session.in-result.rb-mode-top .brandbar.topbar {
+      visibility: hidden;
+      pointer-events: none;
     }
     body.in-session.in-result.rb-mode-top #printQuickBtn { order: 1; }
     body.in-session.in-result.rb-mode-top #resScanTileBtn { order: 2; }
@@ -94672,6 +94717,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
           var doneEl = document.getElementById('resultDoneBtn');
           var tileDone = (fl.isIcon && !!rb.doneIcon) || (fl.isTop && !hasDel);
+          // With the Delete (x) tile the Done pill sits in the top-right corner of the screen. Inside the button row it
+          // was placed against the row instead (a dragged row is moved with a transform), right on top of the x.
+          var doneHome = document.getElementById('resultActions');
+          if (doneEl && doneHome) {
+            if (hasDel && doneEl.parentNode !== document.body) document.body.appendChild(doneEl);
+            else if (!hasDel && doneEl.parentNode !== doneHome) doneHome.appendChild(doneEl);
+          }
           if (doneEl) {
             doneEl.classList.toggle('rb-tilebtn', tileDone);
             if (tileDone) {

@@ -10,6 +10,15 @@
 //   phone -> POST /pay/<token>/act { do:'unlock', pin }        asked of the booth (handler), a phone key comes back on success
 //   phone -> POST /pay/<token>/act { do:'confirm', id }        with the key; asked of the booth
 // Phone keys last 12 hours and are kept on disk, so a laptop restart does not ask for the PIN again. A new PIN signs every phone out.
+//
+// Reprints (Setup > Display & lock > "Reprint from your phone"): the owner unlocks the same page with the Lock booth PIN (the booth
+// says role 'owner'), and gets a Reprints tab: this event's prints, newest first, one tap to print more copies while the booth stays
+// locked. The jobs go into the laptop's print-now queue (photos.mjs), which the booth page prints from. Every reprint is logged.
+//   booth -> payPhoneStateSet({ ..., reprint: { on, slug } })
+//   phone -> GET  /pay/<token>/reprints              owner key: the list + today's reprint log
+//   phone -> GET  /pay/<token>/thumb?n=<name>&k=<key>  small picture of one print
+//   phone -> POST /pay/<token>/act { do:'reprint', name, copies }
+//   phone -> GET  /pay/<token>/job?id=<id>           how that print went
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -19,12 +28,16 @@ const SEEN_MS = 20000;               // a phone that asked for news within this 
 let file = null;
 let token = randomBytes(12).toString('base64url').replace(/[-_]/g, 'x');
 let keys = {};                       // key -> expiresAt
+let roles = {};                      // key -> 'owner' (Lock booth PIN: reprints too); missing = cashier (payments only)
+let logFile = null, rlog = [];       // reprints sent from a phone: { id, n, c, at, st }
+let prov = null;                     // { list(slug), thumb(slug,name), queue(slug,name,opts), status(id) } from photos.mjs
 let seenAt = 0;
 let handler = null;                  // (payload) => Promise<result>, answered by the booth page
-let state = { waiting: null, count: 0, total: 0, ready: false, updatedAt: Date.now() };
+let state = { waiting: null, count: 0, total: 0, ready: false, reprint: null, updatedAt: Date.now() };
 
-function save() { if (!file) return; try { writeFileSync(file, JSON.stringify({ token, keys })); } catch { /* read-only: keep in memory */ } }
-function prune() { const now = Date.now(); let changed = false; for (const k of Object.keys(keys)) if (!(keys[k] > now)) { delete keys[k]; changed = true; } if (changed) save(); }
+function save() { if (!file) return; try { writeFileSync(file, JSON.stringify({ token, keys, roles })); } catch { /* read-only: keep in memory */ } }
+function prune() { const now = Date.now(); let changed = false; for (const k of Object.keys(keys)) if (!(keys[k] > now)) { delete keys[k]; delete roles[k]; changed = true; } if (changed) save(); }
+function saveLog() { if (!logFile) return; try { writeFileSync(logFile, JSON.stringify(rlog.slice(-1000))); } catch { /* keep in memory */ } }
 
 export function initPayPhone(dataDir) {
   file = join(dataDir, 'pay-phone.json');
@@ -32,9 +45,13 @@ export function initPayPhone(dataDir) {
     const j = JSON.parse(readFileSync(file, 'utf8'));
     if (j && /^[A-Za-z0-9]{12,40}$/.test(String(j.token || ''))) token = j.token;
     if (j && j.keys && typeof j.keys === 'object') for (const [k, v] of Object.entries(j.keys)) if (/^[A-Za-z0-9]{20,60}$/.test(k) && Number(v) > Date.now()) keys[k] = Number(v);
+    if (j && j.roles && typeof j.roles === 'object') for (const [k, v] of Object.entries(j.roles)) if (keys[k] && v === 'owner') roles[k] = 'owner';
   } catch { /* first start */ }
   save();
+  logFile = join(dataDir, 'reprint-log.json');
+  try { const l = JSON.parse(readFileSync(logFile, 'utf8')); if (Array.isArray(l)) rlog = l.filter((x) => x && typeof x === 'object').slice(-1000); } catch { rlog = []; }
 }
+export function setPayPhoneProviders(p) { prov = p && typeof p === 'object' ? p : null; }
 export function setPayPhoneHandler(fn) { handler = typeof fn === 'function' ? fn : null; }
 export function payPhoneToken() { return token; }
 
@@ -47,7 +64,9 @@ export function payPhoneStateSet(st) {
   const next = {
     waiting: w && txt(w.id, 40) ? { id: txt(w.id, 40), amount: int(w.amount, 0, 1000000), label: txt(w.label, 60), at: int(w.at, 0, Number.MAX_SAFE_INTEGER) } : null,
     count: int(st.count, 0, 1000000), total: int(st.total, 0, 1000000000), ready: !!st.ready,
-    pinEach: !!st.pinEach              // Setup: "Ask for the PIN on every payment"
+    pinEach: !!st.pinEach,             // Setup: "Ask for the PIN on every payment"
+    reprint: st.reprint && typeof st.reprint === 'object' && st.reprint.on && /^[A-Za-z0-9]{6,20}$/.test(String(st.reprint.slug || ''))
+      ? { on: true, slug: String(st.reprint.slug) } : null
   };
   const { updatedAt: _u, ...prev } = state;
   if (JSON.stringify(prev) !== JSON.stringify(next)) state = { ...next, updatedAt: Date.now() };
@@ -56,10 +75,38 @@ export function payPhoneStateSet(st) {
 // For Setup: is a phone on right now, and how many are signed in.
 export function payPhoneInfo(base) {
   prune();
-  return { url: base ? base + '/pay/' + token : null, on: Date.now() - seenAt < SEEN_MS, seenAt, phones: Object.keys(keys).length };
+  return {
+    url: base ? base + '/pay/' + token : null, on: Date.now() - seenAt < SEEN_MS, seenAt, phones: Object.keys(keys).length,
+    owners: Object.keys(roles).length, ownerOn: Date.now() - ownerSeenAt < SEEN_MS, reprintsToday: reprintStats()
+  };
 }
 // New cashier PIN, or "Sign out phones" in Setup.
-export function payPhoneForget() { keys = {}; save(); return true; }
+export function payPhoneForget() { keys = {}; roles = {}; save(); return true; }
+
+let ownerSeenAt = 0;
+function dayStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function refreshLog() {
+  if (!prov || !prov.status) return;
+  let changed = false;
+  for (const e of rlog) {
+    if (e.st !== 'wait' && e.st !== 'taken') continue;
+    const s = prov.status(e.id);
+    const st = s ? s.state : (Date.now() - e.at > 130000 ? 'gone' : e.st);
+    if (st !== e.st) { e.st = st; changed = true; }
+  }
+  if (changed) saveLog();
+}
+// Today's phone reprints: how many times Print was tapped and how many copies went out (failed ones left out).
+export function reprintStats() {
+  refreshLog();
+  const from = dayStart(Date.now());
+  let count = 0, copies = 0;
+  for (const e of rlog) if (e.at >= from && e.st !== 'fail') { count++; copies += e.c || 1; }
+  return { count, copies };
+}
+export function reprintLog() { refreshLog(); return rlog.map((e) => ({ ...e })); }
+const SESSION_RE = /^(?:BONUS_)?(\d+)_(?!guestbook|360)/;
+function isOwner(req, k) { const key = k != null ? k : String(req.headers['x-pay-key'] || ''); prune(); return !!(key && keys[key] > Date.now() && roles[key] === 'owner'); }
 
 function keyOk(req) {
   prune();
@@ -84,7 +131,7 @@ function ask(payload) {
 
 // /pay/<token>[/state|/act]
 export async function handlePayPhoneHttp(req, res, url, send) {
-  const m = /^\/pay\/([A-Za-z0-9]+)(?:\/(state|act))?\/?$/.exec(url.pathname);
+  const m = /^\/pay\/([A-Za-z0-9]+)(?:\/(state|act|reprints|thumb|job))?\/?$/.exec(url.pathname);
   if (!m) return false;
   if (m[1] !== token) { send(res, 404, 'text/plain', 'Not found'); return true; }
   const json = (code, o) => send(res, code, 'application/json', JSON.stringify(o));
@@ -93,8 +140,48 @@ export async function handlePayPhoneHttp(req, res, url, send) {
     if (req.method !== 'GET') { send(res, 405, 'text/plain', 'Method not allowed'); return true; }
     if (!keyOk(req)) { json(401, { ok: false, locked: true }); return true; }
     seenAt = Date.now();
-    if (url.searchParams.get('since') === String(state.updatedAt)) { json(200, { ok: true, same: true, updatedAt: state.updatedAt }); return true; }
-    json(200, { ok: true, ...state });
+    const owner = isOwner(req); if (owner) ownerSeenAt = Date.now();
+    const role = owner ? 'owner' : 'cashier';
+    if (url.searchParams.get('since') === String(state.updatedAt)) { json(200, { ok: true, same: true, updatedAt: state.updatedAt, role }); return true; }
+    const { reprint, ...pub } = state;
+    json(200, { ok: true, ...pub, reprintOn: !!(reprint && owner), role });
+    return true;
+  }
+  if (m[2] === 'reprints' || m[2] === 'thumb' || m[2] === 'job') {
+    if (req.method !== 'GET') { send(res, 405, 'text/plain', 'Method not allowed'); return true; }
+    const k = m[2] === 'thumb' ? String(url.searchParams.get('k') || '') : null;
+    if (!isOwner(req, k)) {
+      const kk = k != null ? k : String(req.headers['x-pay-key'] || '');
+      if (kk && keys[kk] > Date.now()) json(403, { ok: false, error: 'Reprints need the Lock booth PIN.' }); else json(401, { ok: false, locked: true });
+      return true;
+    }
+    seenAt = ownerSeenAt = Date.now();
+    const rp = state.reprint;
+    if (m[2] === 'job') {
+      refreshLog();
+      const e = rlog.find((x) => x.id === String(url.searchParams.get('id') || ''));
+      const s = e && prov && prov.status ? prov.status(e.id) : null;
+      json(200, e ? { ok: true, state: s ? s.state : e.st, msg: s ? s.msg : '' } : { ok: false, state: 'gone' });
+      return true;
+    }
+    if (!rp || !prov) { json(200, { ok: false, off: true, error: 'Reprint from phone is turned off on the booth.' }); return true; }
+    if (m[2] === 'thumb') {
+      const n = String(url.searchParams.get('n') || '');
+      const buf = n ? await prov.thumb(rp.slug, n) : null;
+      if (!buf) { send(res, 404, 'text/plain', 'Not found'); return true; }
+      const png = buf[0] === 0x89 && buf[1] === 0x50;
+      res.writeHead(200, { 'content-type': png ? 'image/png' : 'image/jpeg', 'cache-control': 'private, max-age=3600' });
+      res.end(buf);
+      return true;
+    }
+    let list = [];
+    try { list = (await prov.list(rp.slug)) || []; } catch { list = []; }
+    const items = list
+      .filter((f) => f && /\.(jpe?g|png|webp)$/i.test(f.name) && !/_solo_\d+|_nofilter/i.test(f.name))
+      .sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 80)
+      .map((f) => { const sm = SESSION_RE.exec(f.name); return { n: f.name, t: f.t || 0, s: sm ? Number(sm[1]) : 0 }; });
+    const from = dayStart(Date.now());
+    json(200, { ok: true, items, today: reprintStats(), log: reprintLog().filter((e) => e.at >= from).slice(-30).reverse() });
     return true;
   }
   if (req.method !== 'POST') { send(res, 405, 'text/plain', 'Method not allowed'); return true; }
@@ -106,8 +193,8 @@ export async function handlePayPhoneHttp(req, res, url, send) {
     const r = await ask({ do: 'unlock', pin });
     if (!r || r.ok !== true) { json(200, { ok: false, error: (r && r.error) || 'Wrong PIN. Try again.' }); return true; }
     const k = randomBytes(24).toString('base64url').replace(/[-_]/g, 'x');
-    keys[k] = Date.now() + KEY_LIFE_MS; save(); seenAt = Date.now();
-    json(200, { ok: true, key: k });
+    keys[k] = Date.now() + KEY_LIFE_MS; if (r.role === 'owner') roles[k] = 'owner'; save(); seenAt = Date.now();
+    json(200, { ok: true, key: k, role: r.role === 'owner' ? 'owner' : 'cashier' });
     return true;
   }
   if (!keyOk(req)) { json(401, { ok: false, locked: true }); return true; }
@@ -121,8 +208,23 @@ export async function handlePayPhoneHttp(req, res, url, send) {
     json(200, r && r.ok === true ? { ok: true } : { ok: false, error: (r && r.error) || 'That payment is no longer waiting.', needPin: !!(r && r.needPin) });
     return true;
   }
+  if (body.do === 'reprint') {
+    if (!isOwner(req)) { json(403, { ok: false, error: 'Reprints need the Lock booth PIN. Tap Lock, then connect again with that PIN.' }); return true; }
+    const rp = state.reprint;
+    if (!rp || !prov) { json(200, { ok: false, error: 'Reprint from phone is turned off on the booth.' }); return true; }
+    const name = String(body.name || '');
+    const copies = int(body.copies, 1, 10) || 1;
+    const q = prov.queue(rp.slug, name, { copies });
+    if (!q || !q.ok) { json(200, { ok: false, error: (q && q.error) || 'Could not print that photo.' }); return true; }
+    const sm = SESSION_RE.exec(name);
+    rlog.push({ id: q.id, n: name, s: sm ? Number(sm[1]) : 0, c: copies, at: Date.now(), st: 'wait' });
+    if (rlog.length > 1000) rlog = rlog.slice(-1000);
+    saveLog();
+    json(200, { ok: true, id: q.id });
+    return true;
+  }
   if (body.do === 'lock') {
-    delete keys[String(req.headers['x-pay-key'] || '')]; save();
+    const lk = String(req.headers['x-pay-key'] || ''); delete keys[lk]; delete roles[lk]; save();
     json(200, { ok: true });
     return true;
   }
@@ -132,7 +234,7 @@ export async function handlePayPhoneHttp(req, res, url, send) {
 
 // The phone page. Plain http on the booth Wi-Fi, no outside files. Big buttons, one job.
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1C1A1E"><title>Attendant · Payments</title>
+<meta name="theme-color" content="#1C1A1E"><title>Booth phone</title>
 <style>*{box-sizing:border-box}html,body{margin:0;height:100%}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,system-ui,sans-serif;background:#F5F1EA;color:#1C1A1E;-webkit-tap-highlight-color:transparent}
 .wrap{max-width:440px;margin:0 auto;padding:22px 18px 40px;min-height:100%;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:15px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2E9E5B;margin-right:7px;vertical-align:1px}.dot.off{background:#C93D27}
@@ -148,22 +250,32 @@ h1{font-size:24px;margin:26px 0 6px;letter-spacing:-.02em}.sub{color:#6B666C;fon
 .idle{text-align:center;color:#6B666C;margin-top:40px;font-size:16px;line-height:1.5}.big{font-size:44px;margin-bottom:6px}
 .done{background:#E3F4EA;color:#1F7A45;border-radius:14px;padding:12px;margin-top:14px;font-weight:700;text-align:center}
 .err{background:#FDEEEB;color:#B32D1B;border-radius:14px;padding:12px;margin-top:14px;font-weight:700;text-align:center}
-.foot{margin-top:auto;padding-top:24px;color:#6B666C;font-size:13px;text-align:center}</style></head><body><div class="wrap" id="app"></div>
+.foot{margin-top:auto;padding-top:24px;color:#6B666C;font-size:13px;text-align:center}
+.tabs{display:flex;gap:6px;background:#EAE4D9;border-radius:14px;padding:4px;margin-top:16px}.tabs button{flex:1;border:0;border-radius:11px;padding:10px;font-family:inherit;font-size:15px;font-weight:800;background:transparent;color:#6B666C;cursor:pointer}.tabs button.on{background:#fff;color:#1C1A1E;box-shadow:0 1px 4px rgba(60,40,20,.1)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}.tile{border:0;padding:0;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 8px rgba(60,40,20,.1);cursor:pointer;font-family:inherit;text-align:left}.tile img{display:block;width:100%;height:150px;object-fit:contain;background:#EDE7DC}.tile span{display:block;padding:7px 9px;font-size:13px;font-weight:700;color:#1C1A1E}
+.sheet{position:fixed;inset:0;background:rgba(28,26,30,.66);display:flex;align-items:flex-end;justify-content:center;z-index:9}.sheet>div{background:#F5F1EA;width:100%;max-width:440px;border-radius:22px 22px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));max-height:94%;overflow:auto}
+.sheet img{display:block;width:100%;max-height:46vh;object-fit:contain;background:#EDE7DC;border-radius:12px}.cp{display:flex;align-items:center;justify-content:center;gap:18px;margin:14px 0 4px}.cp button{width:52px;height:52px;border-radius:14px;border:0;background:#fff;font-family:inherit;font-size:26px;font-weight:800;box-shadow:0 2px 6px rgba(60,40,20,.08);cursor:pointer}.cp b{font-size:30px;min-width:40px;text-align:center}
+.lg{margin-top:18px;font-size:13.5px;color:#4A4549}.lg div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #E4DCCF}</style></head><body><div class="wrap" id="app"></div>
 <script>(function(){
 var T=location.pathname.replace(/\\/(state|act)?\\/?$/,""),K="pb_pay_key_"+T.split("/").pop(),key="";try{key=localStorage.getItem(K)||""}catch(e){}
+var role="",tab="",rp=null,rpSig="",rpSel=-1,rpCopies=1,rpMsg="",rpErr=false,rpBusy=false,rpLoadT=0,rpDone=false;try{role=localStorage.getItem(K+"_r")||""}catch(e){}
 var app=document.getElementById("app"),buf="",st=null,since="",okLast=0,timer=0,busy=false,flash="",flashErr=false,flashT=0,lastW="",pinFor="",pmsg="";
 function peso(n){return "\\u20B1"+Number(n||0).toLocaleString("en-PH")}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function showFlash(m,isErr){clearTimeout(flashT);flash=m||"";flashErr=!!isErr;if(flash)flashT=setTimeout(function(){flash="";flashErr=false;render()},5000)}
 function act(o){return fetch(T+"/act",{method:"POST",headers:{"content-type":"application/json","x-pay-key":key},body:JSON.stringify(o)}).then(function(r){if(r.status===401){lockOut();throw 0}return r.json()})}
-function lockOut(){key="";try{localStorage.removeItem(K)}catch(e){}st=null;since="";pinFor="";buf="";pmsg="";clearTimeout(flashT);flash="";flashErr=false;render()}
+function lockOut(){key="";role="";rp=null;rpSel=-1;tab="";try{localStorage.removeItem(K);localStorage.removeItem(K+"_r")}catch(e){}st=null;since="";pinFor="";buf="";pmsg="";clearTimeout(flashT);flash="";flashErr=false;render()}
 function head(on){return '<div class="top"><span><span class="dot'+(on?"":" off")+'"></span>'+(on?"Connected to the booth":"Can\\u2019t reach the booth")+'</span>'+(key?'<button class="lockb" id="lk">Lock</button>':"")+"</div>"}
 function padHtml(){return '<div class="dots" id="dots"><i></i><i></i><i></i><i></i></div><div class="msg" id="msg">'+esc(pmsg)+'</div><div class="pad" id="pad">'+[1,2,3,4,5,6,7,8,9].map(function(n){return"<button data-k="+n+">"+n+"</button>"}).join("")+'<span></span><button data-k=0>0</button><button class="ghost" data-k=b>Delete</button></div>'}
 function render(){
  if(!key){
-  app.innerHTML='<div class="top"><span>Attendant</span></div><h1>Confirm GCash payments</h1><p class="sub">Type the <b>cashier PIN</b> to connect this phone. After that, each guest who pays shows up here and you tap <b>Payment received</b>.</p>'+padHtml();
+  app.innerHTML='<div class="top"><span>Booth phone</span></div><h1>Connect this phone</h1><p class="sub"><b>Owner:</b> type your <b>Lock booth PIN</b> to reprint photos from here.<br><b>Attendant:</b> type the <b>cashier PIN</b> to confirm GCash payments then tap <b>Payment received</b> for each guest.</p>'+padHtml();
   drawDots();return}
  var on=Date.now()-okLast<9000,w=st&&st.waiting,h=head(on);
+ var canRp=!!(st&&st.reprintOn),canPay=!(st&&st.ready===false&&canRp);
+ if(!canRp&&tab==="rp")tab="";if(!tab)tab=canRp&&!(st&&st.ready)?"rp":"pay";if(!canPay)tab="rp";
+ if(canRp&&canPay)h+='<div class="tabs"><button data-tab="pay" class="'+(tab==="pay"?"on":"")+'">Payments'+(w?" \u2022":"")+'</button><button data-tab="rp" class="'+(tab==="rp"?"on":"")+'">Reprints</button></div>';
+ if(tab==="rp"){renderRp(h);return}
  if(pinFor&&!(w&&w.id===pinFor)){pinFor="";buf="";pmsg=""}
  if(w&&pinFor){
   h+='<div class="card" style="padding-bottom:14px"><div class="lbl">Type the cashier PIN to confirm</div><div class="amt">'+peso(w.amount)+'</div><div class="lbl">'+esc(w.label&&w.label!=="1 photo session"?w.label:"Photo session")+'</div>'+padHtml()+'<button class="lockb" id="cx" style="margin-top:8px">Cancel</button></div>';
@@ -186,6 +298,43 @@ function render(){
   .catch(function(){busy=false;showFlash("Can\\u2019t reach the booth. Try again.",true);render()})};
  var l=document.getElementById("lk");if(l)l.onclick=function(){act({do:"lock"}).catch(function(){});lockOut()};
 }
+function timeOf(t){try{return new Date(t).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}catch(e){return""}}
+function thumbUrl(n){return T+"/thumb?n="+encodeURIComponent(n)+"&k="+encodeURIComponent(key)}
+function sessLbl(it){return it.s?"Session #"+it.s:"Photo"}
+function loadRp(force){clearTimeout(rpLoadT);if(!key||role!=="owner")return;
+ fetch(T+"/reprints",{cache:"no-store",headers:{"x-pay-key":key}}).then(function(r){if(r.status===401){lockOut();throw 0}return r.json()}).then(function(j){okLast=Date.now();
+  var sig=JSON.stringify(j);if(force||sig!==rpSig){rpSig=sig;rp=j;if(!busy&&tab==="rp")render()}}).catch(function(){}).then(function(){if(key&&tab==="rp")rpLoadT=setTimeout(loadRp,10000)})}
+function renderRp(h){var y=window.scrollY||0;
+ if(!rp){h+='<div class="idle"><div class="big">\u23F3</div>Loading this event\u2019s photos\u2026</div>';app.innerHTML=h;bindCommon();loadRp(true);return}
+ if(!rp.ok){h+='<div class="idle"><div class="big">\u23F8\uFE0F</div>'+esc(rp.error||"Reprint from phone is turned off on the booth.")+'<br>Turn it on in Setup \u2192 Display &amp; lock.</div>';app.innerHTML=h;bindCommon();return}
+ var td=rp.today||{count:0,copies:0},items=rp.items||[];
+ h+='<h1 style="margin-top:18px">Reprints</h1><p class="sub">Tap a photo to print it again. The booth stays locked.<br><b>Today: '+td.count+' reprint'+(td.count===1?"":"s")+' \u00B7 '+td.copies+' cop'+(td.copies===1?"y":"ies")+'</b></p>';
+ if(!items.length)h+='<div class="idle"><div class="big">\uD83D\uDCF7</div>No prints in this event yet.<br>They show up here after each session.</div>';
+ else{var dn={};(rp.log||[]).forEach(function(e){if(e.st!=="fail")dn[e.n]=(dn[e.n]||0)+e.c});
+ h+='<div class="grid">'+items.map(function(it,i){return '<button class="tile" data-rp="'+i+'" style="position:relative"><img loading="lazy" alt="" src="'+esc(thumbUrl(it.n))+'">'+(dn[it.n]?'<em style="position:absolute;top:6px;right:6px;background:#2E9E5B;color:#fff;font-style:normal;font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px">\u2713 '+dn[it.n]+' reprinted</em>':"")+'<span>'+esc(sessLbl(it))+' \u00B7 '+esc(timeOf(it.t))+'</span></button>'}).join("")+'</div>'}
+ var lg=rp.log||[];
+ if(lg.length)h+='<div class="lg"><b>Sent from this phone today</b>'+lg.map(function(e){var ok=e.st==="ok"||e.st==="taken"||e.st==="wait";return '<div><span>'+esc(e.s?"#"+e.s:"Photo")+' \u00B7 '+e.c+' cop'+(e.c===1?"y":"ies")+'</span><span>'+esc(timeOf(e.at))+' '+(e.st==="fail"?"\u2717":ok?"\u2713":"")+'</span></div>'}).join("")+'</div>';
+ var it=rpSel>=0?items[rpSel]:null;
+ if(it)h+='<div class="sheet" id="sh"><div><img alt="" src="'+esc(thumbUrl(it.n))+'"><div style="text-align:center;font-weight:800;margin-top:10px">'+esc(sessLbl(it))+' \u00B7 '+esc(timeOf(it.t))+'</div><div class="cp"><button data-cp="-1">\u2212</button><b>'+rpCopies+'</b><button data-cp="1">+</button></div><div style="text-align:center;color:#6B666C;font-size:14px">cop'+(rpCopies===1?"y":"ies")+'</div><button class="go" id="rpGo"'+(rpBusy?" disabled":"")+'>'+(rpBusy?"Sending\u2026":(rpDone?"Print again (":"Print ")+rpCopies+" cop"+(rpCopies===1?"y":"ies")+(rpDone?")":""))+'</button>'+(rpMsg?'<div class="'+(rpErr?"err":"done")+'">'+esc(rpMsg)+'</div>':"")+'<button class="lockb" id="rpX" style="display:block;margin:10px auto 0">Close</button></div></div>';
+ app.innerHTML=h;bindCommon();window.scrollTo(0,y);
+ var g=document.getElementById("rpGo");if(g)g.onclick=function(){doReprint(it)};
+ var x=document.getElementById("rpX");if(x)x.onclick=function(){if(rpBusy)return;rpSel=-1;rpMsg="";render()};
+ var sh=document.getElementById("sh");if(sh)sh.onclick=function(e){if(e.target===sh&&!rpBusy){rpSel=-1;rpMsg="";render()}};
+}
+function bindCommon(){var l=document.getElementById("lk");if(l)l.onclick=function(){act({do:"lock"}).catch(function(){});lockOut()}}
+function doReprint(it){if(rpBusy||!it)return;rpBusy=true;rpMsg="";render();
+ act({do:"reprint",name:it.n,copies:rpCopies}).then(function(j){
+  if(!j.ok){rpBusy=false;rpErr=true;rpMsg=j.error||"Could not print.";render();return}
+  rpMsg="Sent to the booth\u2026";rpErr=false;render();var n=0;
+  (function chk(){fetch(T+"/job?id="+encodeURIComponent(j.id),{cache:"no-store",headers:{"x-pay-key":key}}).then(function(r){return r.json()}).then(function(s){
+   if(s.state==="ok"){rpBusy=false;rpErr=false;rpDone=true;rpMsg=(s.msg||"Printing").indexOf("\u2713")>=0?s.msg:"\u2713 "+(s.msg||"Printing");loadRp(true);render();return}
+   if(s.state==="fail"||s.state==="gone"){rpBusy=false;rpErr=true;rpMsg=s.msg||"The booth could not print it. Check the printer.";loadRp(true);render();return}
+   if(++n>60){rpBusy=false;rpErr=true;rpMsg="The booth hasn\u2019t printed it yet. Is the app open on the laptop?";render();return}
+   setTimeout(chk,1200)}).catch(function(){if(++n>60){rpBusy=false;render();return}setTimeout(chk,1500)})})()})
+ .catch(function(){rpBusy=false;rpErr=true;rpMsg="Can\u2019t reach the booth. Try again.";render()})}
+app.addEventListener("click",function(e){var t=e.target.closest("[data-tab]");if(t){tab=t.getAttribute("data-tab");window.scrollTo(0,0);render();if(tab==="rp")loadRp(true);return}
+ var r=e.target.closest("[data-rp]");if(r&&rp&&rp.items){rpSel=Number(r.getAttribute("data-rp"));rpCopies=1;rpMsg="";rpErr=false;rpDone=false;render();return}
+ var c=e.target.closest("[data-cp]");if(c&&!rpBusy){rpCopies=Math.max(1,Math.min(10,rpCopies+Number(c.getAttribute("data-cp"))));rpMsg="";render()}});
 function drawDots(){var d=document.getElementById("dots");if(d)[].forEach.call(d.children,function(x,i){x.classList.toggle("on",i<buf.length)})}
 function confirmWithPin(){var id=pinFor,amt=(st&&st.waiting&&st.waiting.amount)||0,pin=buf;busy=true;
  act({do:"confirm",id:id,pin:pin}).then(function(j){busy=false;buf="";okLast=Date.now();
@@ -196,11 +345,11 @@ function confirmWithPin(){var id=pinFor,amt=(st&&st.waiting&&st.waiting.amount)|
 app.addEventListener("click",function(e){var b=e.target.closest("[data-k]");if(!b||busy||(key&&!pinFor))return;var k=b.getAttribute("data-k");
  if(k==="b"){buf=buf.slice(0,-1);drawDots();return}if(buf.length>=4)return;buf+=k;drawDots();if(buf.length<4)return;
  if(key){confirmWithPin();return}busy=true;
- act({do:"unlock",pin:buf}).then(function(j){busy=false;buf="";if(j.ok&&j.key){key=j.key;okLast=Date.now();try{localStorage.setItem(K,key)}catch(e){}since="";poll();render();return}
+ act({do:"unlock",pin:buf}).then(function(j){busy=false;buf="";if(j.ok&&j.key){key=j.key;okLast=Date.now();role=j.role||"";tab="";try{localStorage.setItem(K,key);localStorage.setItem(K+"_r",role)}catch(e){}since="";poll();render();return}
   var m=document.getElementById("msg");if(m)m.textContent=j.error||"Wrong PIN. Try again.";var d=document.getElementById("dots");if(d){d.classList.remove("bad");void d.offsetWidth;d.classList.add("bad")}drawDots()})
  .catch(function(){busy=false;buf="";var m=document.getElementById("msg");if(m)m.textContent="Can\\u2019t reach the booth. Is this phone on the booth\\u2019s Wi-Fi?";drawDots()})});
 function poll(){clearTimeout(timer);if(!key){return}
- fetch(T+"/state"+(since?"?since="+encodeURIComponent(since):""),{cache:"no-store",headers:{"x-pay-key":key}}).then(function(r){if(r.status===401){lockOut();throw 0}return r.json()}).then(function(j){okLast=Date.now();if(!j.same){var nw=j.waiting&&j.waiting.id;if(nw&&nw!==lastW){try{navigator.vibrate&&navigator.vibrate([180,80,180])}catch(e){}}lastW=nw||"";st=j;since=String(j.updatedAt||"");if(!busy)render()}else if(!busy&&document.querySelector(".dot.off"))render()}).catch(function(){if(key&&!busy)render()}).then(function(){timer=setTimeout(poll,1500)})}
+ fetch(T+"/state"+(since?"?since="+encodeURIComponent(since):""),{cache:"no-store",headers:{"x-pay-key":key}}).then(function(r){if(r.status===401){lockOut();throw 0}return r.json()}).then(function(j){okLast=Date.now();if(j.role&&j.role!==role){role=j.role;try{localStorage.setItem(K+"_r",role)}catch(e){}}if(!j.same){var nw=j.waiting&&j.waiting.id;if(nw&&nw!==lastW){try{navigator.vibrate&&navigator.vibrate([180,80,180])}catch(e){}}lastW=nw||"";st=j;since=String(j.updatedAt||"");if(!busy)render()}else if(!busy&&document.querySelector(".dot.off"))render()}).catch(function(){if(key&&!busy)render()}).then(function(){timer=setTimeout(poll,1500)})}
 document.addEventListener("visibilitychange",function(){if(!document.hidden&&key)poll()});
-render();poll();setInterval(function(){if(key&&!busy&&!flash)render()},15000);
+render();poll();setInterval(function(){if(key&&!busy&&!flash&&tab!=="rp")render()},15000);
 })();</script></body></html>`;

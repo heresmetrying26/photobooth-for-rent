@@ -33140,6 +33140,33 @@
                 id="allowRetakeToggle" checked> Allow retakes</label>
             <p class="panel-hint" id="allowRetakeHint" style="display:none; margin:2px 0 0;">On: guests can redo any
               photo (events). Off: guests can only Cancel and start over (bazaars, pay per print).</p>
+            <div id="mallBox" style="margin-top:12px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--panel-2,#f4efe7);">
+            <b style="font-size:13px;">Mall mode <span style="font-weight:600; color:var(--muted);">(self-service booths, optional)</span></b>
+            <p class="panel-hint" style="margin:2px 0 6px;">Keeps the line moving: guests get extra photos instead of retakes, and a time limit.</p>
+            <div class="opt-row" id="mallShotsRow">
+              <span class="lbl">Extra photos to pick from</span>
+              <select class="mini-select pillify" id="mallShotsSelect" aria-label="Extra photos to pick from">
+                <option value="0" selected>Off</option>
+                <option value="1">Double (take 8, pick 4)</option>
+                <option value="2">Triple (take 12, pick 4)</option>
+              </select>
+            </div>
+            <div class="opt-row" id="mallTimeRow">
+              <span class="lbl">Session time limit</span>
+              <select class="mini-select pillify" id="mallTimeSelect" aria-label="Session time limit">
+                <option value="0" selected>Off</option>
+                <option value="90">1&frac12; min</option>
+                <option value="120">2 min</option>
+                <option value="180">3 min</option>
+                <option value="240">4 min</option>
+                <option value="300">5 min</option>
+                <option value="420">7 min</option>
+                <option value="600">10 min</option>
+              </select>
+            </div>
+            <p class="panel-hint" id="mallHint" style="margin:4px 0 0;"><b>Extra photos:</b> the booth takes all the photos in a row, then guests tap their favourites. Retakes are off.<br>
+              <b>Time limit:</b> a clock shows on screen from the first countdown. When it runs out, the booth finishes the photo it is on, picks for the guest and moves on.</p>
+            </div>
             <label class="toggle-row" id="guestReadyBackRow" style="margin-top:6px;"><input type="checkbox"
                 id="guestReadyBackToggle" checked> Show &ldquo;Change layout&rdquo; on &ldquo;Are you ready?&rdquo;</label>
             <p class="panel-hint" id="guestReadyBackHint" style="margin:2px 0 0;">On: guests see a <b>&larr; Change layout</b>
@@ -35284,6 +35311,30 @@
             For testing: the PIN is <b>1234</b> until you set your own.</p>
           <p class="panel-hint" style="margin:0;">Set or change the PIN here. When you are ready to leave the booth in
             guest mode, use <b>Lock booth</b> in the Photo Session dock.</p>
+          <div id="rpPhoneBox" hidden style="margin-top:14px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--panel-2,#f4efe7);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <label class="toggle-row" style="margin:0;"><input type="checkbox" id="rpPhoneToggle"> <b style="font-size:13px;">Reprint from your phone</b></label>
+              <span id="rpPhoneStatus" style="font-size:12px; font-weight:700;"></span>
+            </div>
+            <p class="panel-hint" style="margin:4px 0 8px;">Leave the booth locked and reprint any photo from this event on your phone. Guests can’t reprint at the booth, and every reprint is counted.</p>
+            <div id="rpPhoneBody" hidden>
+              <p class="panel-hint" id="rpPhoneNeedPin" hidden style="margin:0 0 8px; padding:6px 10px; border-radius:10px; background:#fff6db; border:1px solid #f0d98a; color:#6b5300; font-weight:700;">Set your own Lock booth PIN above first. The phone connects with that PIN.</p>
+              <div id="rpPhoneQrWrap" style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+                <img id="rpPhoneQr" alt="Scan with your phone" width="132" height="132" style="background:#fff; border-radius:8px; border:1px solid var(--line);">
+                <ol class="panel-hint" style="margin:0; padding-left:18px; line-height:1.7;">
+                  <li>Put your phone on the <b>same Wi-Fi</b> as this laptop (or the booth Wi-Fi).</li>
+                  <li>Scan this QR with the phone’s camera.</li>
+                  <li>Type your <b>Lock booth PIN</b>, then open <b>Reprints</b>.</li>
+                </ol>
+              </div>
+              <p class="panel-hint" id="rpPhoneNoNet" hidden style="margin:0;">Connect this laptop to Wi-Fi (or turn on the booth Wi-Fi) and the QR shows here.</p>
+              <p class="panel-hint" id="rpPhoneStats" style="margin:8px 0 0; font-weight:700;"></p>
+              <div style="display:flex; gap:14px; flex-wrap:wrap; margin-top:6px;">
+                <button type="button" class="pay-link" id="rpPhoneShowQr" hidden style="padding:2px 0;">Connect another phone</button>
+                <button type="button" class="pay-link" id="rpPhoneSignOut" hidden style="padding:2px 0;">Sign out all phones</button>
+              </div>
+            </div>
+          </div>
         </div>
         <div class="d7-next" id="d7Next"><span id="d7NextHint"></span><button type="button" class="action-btn"
             id="d7NextBtn"></button></div>
@@ -52683,6 +52734,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return Math.max(2, Math.min(60, Math.round(n * 2) / 2));
       }
       function updateReadySub() {
+        try { if (typeof refreshMallLabels === 'function') refreshMallLabels(); } catch (e) { }
         if (!readySub) return;
         var lp = document.getElementById('readyLayoutPill');
         if (lp) {
@@ -52693,6 +52745,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         if (typeof flipbookActive === 'function' && flipbookActive()) { readySub.textContent = flipSec + ' second clip \u00b7 printed as a flip book'; return; }
         var n = shotsNeeded(), parts = [n + (n === 1 ? ' photo' : ' photos')];
+        if (typeof mallPickOn === 'function' && mallPickOn()) parts = [(n * mallRoundsNow()) + ' photos, you pick ' + n];
+        if (typeof mallTimeLimitSec !== 'undefined' && mallTimeLimitSec > 0) parts.push(fmtSec(mallTimeLimitSec / 60) + ' min limit');
         parts.push(n === 1 || firstTimerSec === timerSec ? fmtSec(firstTimerSec) + ' s timer' : '1st ' + fmtSec(firstTimerSec) + ' s \u00b7 next ' + fmtSec(timerSec) + ' s');
         if (n > 1) parts.push(typeof advanceMode !== 'undefined' && advanceMode === 'tap' ? 'tap for each next photo' : fmtSec(betweenSec) + ' s between photos');
         readySub.textContent = parts.join(' \u00b7 ');
@@ -53783,7 +53837,192 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var sess = null;
       // Retake can be switched off per event, when the admin has enabled that option for this code.
       let allowRetake = true;
-      function retakesAllowed() { var gifOnly = isGifAllowed() && outputMode === 'gif'; return !gifOnly && (!(window.__PB && window.__PB.retakeOpt) || allowRetake); }
+      function retakesAllowed() { var gifOnly = isGifAllowed() && outputMode === 'gif'; return !gifOnly && !mallPickOn() && (!(window.__PB && window.__PB.retakeOpt) || allowRetake); }
+      // ---- Mall mode (Setup > Session): extra photos to pick from, and a session time limit ----
+      // Extra photos: the layout is filled 2 or 3 times in a row ("rounds", each round uses the normal shot numbers, so every shot
+      // keeps its spot's framing), then the guest taps the photos to keep, in order. No retakes while this is on.
+      // A GIF that records a short clip for each photo (boomerang etc.) would not match the picked stills, so extra photos are skipped then.
+      var mallExtraRounds = 0, mallTimeLimitSec = 0;
+      function mallMotionClash() {
+        var isGif = isGifAllowed() && (outputMode === 'gif' || outputMode === 'both');
+        return isGif && gifMotionStyle !== 'session' && !(gifMotionStyle === 'slideshow' && shotsNeeded() > 1);
+      }
+      // Every photo of every round stays in memory until the guest picks (up to 3000 px each, about 24 MB), so the total is capped:
+      // 24 photos, or 12 on a low-memory device. Past that the booth takes fewer rounds; the photos themselves are never made smaller.
+      function mallPoolCap() { try { return (typeof pbLowMemDevice === 'function' && pbLowMemDevice()) ? 12 : 24; } catch (e) { return 24; } }
+      function mallRoundsFor(extra) {
+        var n = 1; try { n = Math.max(1, shotsNeeded(currentLayout)); } catch (e) { }
+        return Math.max(1, Math.min(1 + extra, Math.floor(mallPoolCap() / n)));
+      }
+      function mallPickOn() {
+        try { return mallExtraRounds > 0 && !(typeof flipbookActive === 'function' && flipbookActive()) && !mallMotionClash() && mallRoundsFor(mallExtraRounds) >= 2; } catch (e) { return false; }
+      }
+      function mallRoundsNow() { return mallPickOn() ? mallRoundsFor(mallExtraRounds) : 1; }
+      function mallTimeUp() { return !!(sess && sess.deadline && Date.now() >= sess.deadline); }
+      var mallTimerEl = null, mallTimerTick = 0;
+      function mallTimerStart() {
+        if (!sess || !(mallTimeLimitSec > 0)) return;
+        try { if (typeof flipbookActive === "function" && flipbookActive()) return; } catch (e) { }
+        sess.deadline = Date.now() + mallTimeLimitSec * 1000;
+        if (!mallTimerEl) {
+          mallTimerEl = document.createElement('div');
+          mallTimerEl.id = 'mallTimer';
+          mallTimerEl.setAttribute('aria-live', 'off');
+          mallTimerEl.style.cssText = 'position:fixed;top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:9990;padding:8px 18px;border-radius:999px;background:rgba(28,26,30,.82);color:#fff;font:800 clamp(16px,1.6vw,26px) Manrope,sans-serif;letter-spacing:.02em;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.3);';
+          document.body.appendChild(mallTimerEl);
+        }
+        clearInterval(mallTimerTick);
+        mallTimerTick = setInterval(mallTimerUpdate, 500);
+        mallTimerUpdate();
+      }
+      function mallTimeLeftText() {
+        var left = Math.max(0, Math.ceil(((sess && sess.deadline) || 0) - Date.now()) / 1000);
+        left = Math.ceil(left);
+        return Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      }
+      function mallTimerUpdate() {
+        if (!sess || !sess.deadline || sess.cancelled || state !== 'capturing') {
+          clearInterval(mallTimerTick); mallTimerTick = 0;
+          if (mallTimerEl) mallTimerEl.style.display = 'none';
+          return;
+        }
+        var up = mallTimeUp();
+        mallTimerEl.style.display = document.getElementById('mallPick') ? 'none' : '';   // the pick screen shows its own
+        mallTimerEl.textContent = up ? '\u23F1 Time\u2019s up' : '\u23F1 Time left ' + mallTimeLeftText();
+        mallTimerEl.style.background = up || sess.deadline - Date.now() < 30000 ? 'rgba(201,61,39,.92)' : 'rgba(28,26,30,.82)';
+        // Time's up on the final preview: carry on as if the guest tapped the button (no more retakes).
+        if (up && sess.reviewing && typeof sess.reviewEnd === 'function') { try { sess.reviewEnd('done'); } catch (e) { } }
+      }
+      // The pick screen. Resolves with the pool indexes to keep, in the order tapped (filled up by itself when the guest walks away
+      // or the time runs out), or null when the session was cancelled.
+      // Columns for the pick screen: tall screens (mirror booths, tablets standing up) get 2 big columns, wide screens 3 or 4.
+      function mallPickCols(n) {
+        var w = window.innerWidth || 1280, h = window.innerHeight || 720;
+        if (h > w * 1.1) return n > 8 ? 3 : 2;
+        return n > 9 ? 4 : n > 4 ? 3 : 2;
+      }
+      function mallPickPhase(pool, need) {
+        return new Promise(function (resolve) {
+          var picks = [], done = false, idleT = 0, tick = 0;
+          var ov = document.createElement('div');
+          ov.id = 'mallPick';
+          ov.style.cssText = 'position:fixed;inset:0;z-index:9980;background:#1C1A1E;color:#fff;display:flex;flex-direction:column;font-family:Manrope,sans-serif;padding:clamp(14px,2.4vh,30px) clamp(14px,2.6vw,44px);';
+          ov.innerHTML = '<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:clamp(10px,1.6vh,20px)">' +
+            '<div><div style="font-weight:800;font-size:clamp(24px,2.6vw,44px);letter-spacing:-.02em">Pick your ' + need + ' favourite' + (need === 1 ? '' : 's') + '</div>' +
+            '<div style="opacity:.72;font-size:clamp(14px,1.3vw,22px);margin-top:4px">Tap the photos in the order you want them. Tap again to remove.</div></div>' +
+            '<div id="mallPickTime" style="font-weight:800;font-size:clamp(18px,1.8vw,30px)"></div></div>' +
+            '<div id="mallPickGrid" style="flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(' + mallPickCols(pool.length) + ',minmax(0,1fr));gap:clamp(8px,1.2vw,18px);align-content:safe center;justify-content:center;align-items:start;padding:4px"></div>' +
+            '<div id="mallPickMore" style="display:none;text-align:center;opacity:.8;font-weight:700;font-size:clamp(13px,1.2vw,18px);margin-top:6px">Scroll for more photos \u2193</div>' +
+            '<div style="display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.6vw,24px);flex-wrap:wrap;margin-top:clamp(10px,1.6vh,20px)">' +
+            '<div style="display:flex;align-items:center;gap:8px"><span style="opacity:.72;font-weight:700;font-size:clamp(13px,1.1vw,18px)">Your print:</span><div id="mallPickTray" style="display:flex;gap:6px"></div></div>' +
+            '<span id="mallPickMsg" style="display:none;color:#FFB4A6;font-weight:700;font-size:clamp(14px,1.2vw,20px)"></span>' +
+            '<button type="button" id="mallPickGo" disabled style="min-height:64px;padding:0 44px;border:0;border-radius:999px;background:#C93D27;color:#fff;font:800 clamp(18px,1.7vw,28px) Manrope,sans-serif;cursor:pointer"></button></div>';
+          var grid = ov.querySelector('#mallPickGrid'), go = ov.querySelector('#mallPickGo'), tEl = ov.querySelector('#mallPickTime');
+          var tray = ov.querySelector('#mallPickTray'), msg = ov.querySelector('#mallPickMsg'), msgT = 0, slots = [];
+          for (var si = 0; si < need; si++) {
+            var sl = document.createElement('span');
+            sl.style.cssText = 'width:clamp(38px,4vw,64px);height:clamp(38px,4vw,64px);border-radius:10px;border:2px dashed rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(14px,1.3vw,20px);color:rgba(255,255,255,.6);background-size:cover;background-position:center;';
+            tray.appendChild(sl); slots.push(sl);
+          }
+          // Size the tiles so every photo fits on the screen at once (the columns that give the biggest tiles). If that would make
+          // them too small to tap well (many photos on a small screen), keep them tappable and let the grid scroll, with a hint.
+          var minAsp = pool.reduce(function (m, it) { return Math.min(m, (it.cv.width || 4) / (it.cv.height || 3)); }, 99);
+          function fitGrid() {
+            var W = grid.clientWidth - 8, H = grid.clientHeight - 8, gap = Math.max(8, Math.min(18, window.innerWidth * 0.012)), n = pool.length;
+            if (!(W > 50 && H > 50)) return;
+            var best = { w: 0, c: 1 };
+            for (var c = 1; c <= n; c++) {
+              var rows = Math.ceil(n / c);
+              var w = Math.min((W - gap * (c - 1)) / c, ((H - gap * (rows - 1)) / rows) * minAsp);
+              if (w > best.w) best = { w: w, c: c };
+            }
+            var minW = Math.min(80, W / 2 - gap), scroll = best.w < minW;   // 80 px is still an easy finger tap
+            if (scroll) { best.c = Math.max(1, Math.floor((W + gap) / (minW + gap))); best.w = (W - gap * (best.c - 1)) / best.c; }
+            grid.style.gridTemplateColumns = 'repeat(' + best.c + ',' + Math.floor(best.w) + 'px)';
+            // Each tile gets its own height (photo shape at this width), so rows never overlap when the grid scrolls.
+            tiles.forEach(function (t, k) { var it = pool[k]; t.b.style.width = Math.floor(best.w) + 'px'; t.b.style.height = Math.floor(best.w * (it.cv.height || 3) / (it.cv.width || 4)) + 'px'; t.b.style.aspectRatio = 'auto'; });
+            grid.style.alignContent = scroll ? 'start' : 'safe center';
+            requestAnimationFrame(function () {
+              var more = ov.querySelector('#mallPickMore');
+              if (more) more.style.display = grid.scrollHeight > grid.clientHeight + 4 && grid.scrollTop + grid.clientHeight < grid.scrollHeight - 8 ? '' : 'none';
+            });
+          }
+          function onResize() { fitGrid(); }
+          window.addEventListener('resize', onResize);
+          grid.addEventListener('scroll', function () { var more = ov.querySelector('#mallPickMore'); if (more && grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 8) more.style.display = 'none'; });
+          function say(t) { clearTimeout(msgT); msg.textContent = t; msg.style.display = ''; msgT = setTimeout(function () { msg.style.display = 'none'; }, 3500); }
+          var tiles = pool.map(function (it, idx) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.style.cssText = 'position:relative;border:4px solid transparent;border-radius:16px;padding:0;background:#2A272C;cursor:pointer;overflow:hidden;aspect-ratio:' + (it.cv.width || 4) + '/' + (it.cv.height || 3) + ';';
+            var c = document.createElement('canvas'), w = 480, h = Math.max(1, Math.round(w * (it.cv.height || 3) / (it.cv.width || 4)));
+            c.width = w; c.height = h;
+            try { c.getContext('2d').drawImage(it.cv, 0, 0, w, h); } catch (e) { }
+            c.style.cssText = 'display:block;width:100%;height:100%;object-fit:cover;';
+            it.thumb = c;
+            var badge = document.createElement('span');
+            badge.style.cssText = 'position:absolute;top:8px;left:8px;width:clamp(34px,3vw,52px);height:clamp(34px,3vw,52px);border-radius:50%;background:#C93D27;color:#fff;font:800 clamp(18px,1.8vw,28px) Manrope,sans-serif;display:none;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.4)';
+            b.appendChild(c); b.appendChild(badge);
+            b.addEventListener('click', function (e) {
+              e.stopPropagation();
+              var at = picks.indexOf(idx);
+              if (at >= 0) picks.splice(at, 1);
+              else if (picks.length < need) picks.push(idx);
+              else { say('You picked ' + need + ' already. Tap one to remove it first.'); bump(); return; }
+              draw(); bump();
+            });
+            grid.appendChild(b);
+            return { b: b, badge: badge };
+          });
+          function draw() {
+            tiles.forEach(function (t, idx) {
+              var at = picks.indexOf(idx);
+              t.b.style.borderColor = at >= 0 ? '#C93D27' : 'transparent';
+              t.b.style.opacity = at < 0 && picks.length >= need ? '.55' : '1';
+              t.badge.style.display = at >= 0 ? 'flex' : 'none';
+              t.badge.textContent = at >= 0 ? String(at + 1) : '';
+            });
+            slots.forEach(function (sl, k) {
+              var it = pool[picks[k]];
+              if (it && it.thumb) {
+                if (!it.thumbUrl) { try { it.thumbUrl = it.thumb.toDataURL('image/jpeg', 0.6); } catch (e) { it.thumbUrl = ''; } }
+                sl.style.backgroundImage = 'url(' + it.thumbUrl + ')'; sl.style.border = '2px solid #C93D27'; sl.textContent = '';
+              } else { sl.style.backgroundImage = ''; sl.style.border = '2px dashed rgba(255,255,255,.4)'; sl.textContent = String(k + 1); }
+            });
+            go.disabled = picks.length < need;
+            go.style.opacity = go.disabled ? '.5' : '1';
+            go.textContent = picks.length < need ? 'Picked ' + picks.length + ' of ' + need : 'Use these photos \u2192';
+          }
+          function finish(auto) {
+            if (done) return;
+            done = true;
+            clearTimeout(idleT); clearInterval(tick);
+            clearTimeout(msgT);
+            window.removeEventListener('resize', onResize);
+            if (auto === 'cancel') { ov.remove(); resolve(null); return; }
+            if (auto) for (var j = 0; j < pool.length && picks.length < need; j++) if (picks.indexOf(j) < 0) picks.push(j);
+            ov.remove();
+            resolve(picks.slice(0, need));
+          }
+          // Nobody tapping for 60 s: the booth keeps the photos picked so far and fills the rest, so the next guest isn't stuck.
+          function bump() { clearTimeout(idleT); idleT = setTimeout(function () { finish(true); }, 60000); }
+          go.addEventListener('click', function (e) { e.stopPropagation(); if (picks.length >= need) finish(false); });
+          ov.addEventListener('click', function (e) { e.stopPropagation(); });
+          ov.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+          tick = setInterval(function () {
+            if (!sess || sess.cancelled) { finish('cancel'); return; }
+            if (sess.deadline) {
+              tEl.textContent = '\u23F1 Time left ' + mallTimeLeftText();
+              tEl.style.color = sess.deadline - Date.now() < 30000 ? '#FF8A75' : '#fff';
+              if (mallTimeUp()) finish(true);
+            }
+          }, 400);
+          document.body.appendChild(ov);
+          if (mallTimerEl) mallTimerEl.style.display = 'none';
+          draw(); bump(); fitGrid();
+          if (sess && sess.deadline) tEl.textContent = '\u23F1 Time left ' + mallTimeLeftText();
+        });
+      }
       function refreshRetakeUI() {
         const on = !!(window.__PB && window.__PB.retakeOpt);
         const row = document.getElementById('allowRetakeRow'), hint = document.getElementById('allowRetakeHint'), t = document.getElementById('allowRetakeToggle');
@@ -53792,6 +54031,42 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (t) t.checked = allowRetake;
       }
       document.getElementById('allowRetakeToggle').addEventListener('change', function (e) { allowRetake = !!e.target.checked; });
+      function refreshMallLabels() {
+        var a = document.getElementById('mallShotsSelect'); if (!a) return;
+        var n = 4; try { n = Math.max(1, shotsNeeded()); } catch (e) { }
+        var names = { 1: 'Double', 2: 'Triple' }, changed = false;
+        [].forEach.call(a.options, function (o) {
+          var r = parseInt(o.value, 10); if (!(r > 0)) return;
+          var eff = mallRoundsFor(r);
+          var t = eff < 2 ? names[r] + ' (not for ' + n + '-photo layouts)'
+            : names[r] + ' (take ' + (n * eff) + ', pick ' + n + (eff < r + 1 ? ', most this device can hold' : '') + ')';
+          if (o.textContent !== t) { o.textContent = t; changed = true; }
+        });
+        if (changed && typeof a._pillRefresh === 'function') { try { a._pillRefresh(); } catch (e) { } }   // the pills copy the option text
+      }
+      function refreshMallUI() {
+        refreshMallLabels();
+        var a = document.getElementById('mallShotsSelect'), b = document.getElementById('mallTimeSelect');
+        if (a) a.value = String(mallExtraRounds);
+        if (b) b.value = String(mallTimeLimitSec);
+        var row = document.getElementById('allowRetakeRow');
+        if (row) row.style.opacity = mallExtraRounds > 0 ? '.5' : '';
+        var rh = document.getElementById('allowRetakeHint');
+        if (rh) rh.dataset.mall = mallExtraRounds > 0 ? '1' : '';
+      }
+      document.getElementById('mallShotsSelect').addEventListener('change', function (e) {
+        mallExtraRounds = Math.max(0, Math.min(2, parseInt(e.target.value, 10) || 0));
+        refreshMallUI();
+        try { refreshRetakeUI(); } catch (err) { }
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        if (mallExtraRounds > 0 && mallMotionClash()) showToast('Extra photos are skipped while the GIF records a clip for each photo. Pick Slideshow or Whole session in GIF settings.', 6000);
+      });
+      document.getElementById('mallTimeSelect').addEventListener('change', function (e) {
+        mallTimeLimitSec = Math.max(0, Math.min(1800, parseInt(e.target.value, 10) || 0));
+        refreshMallUI();
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+      });
+      setTimeout(refreshMallUI, 0);
       window.addEventListener('pb-retake-change', refreshRetakeUI);
       setTimeout(refreshRetakeUI, 0);
       var reviewFramingOn = false;
@@ -55770,6 +56045,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { sess.paidCredit = typeof payCredit === 'function' ? payCredit() : null; } catch (e) { }   // given back by Start over
         consumePayCredit();          // the paid session is used once the countdown starts (Cancel at Get ready keeps it)
         countingDown = true;
+        mallTimerStart();            // Mall mode time limit: counted from the first countdown
         if (typeof cashSend === 'function') { try { cashSend('session_start'); } catch (e) { } }
         if (flipbookActive()) { await runFlipbookSession(); return; }
         if (isGifAllowed() && (outputMode === 'gif' || outputMode === 'both') && gifMotionStyle === 'session') startGifSessionCapture();
@@ -55777,6 +56053,21 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { applyStageAspect(); } catch (e) { }
         guestRender();
 
+        // Mall mode "extra photos": fill the layout once per round and keep every round's photos for the pick screen.
+        const mallRounds = mallRoundsNow();
+        const mallNeed = shotCanvases.length;
+        const mallPool = [];
+        for (let mallRound = 0; mallRound < mallRounds; mallRound++) {
+        if (mallRound > 0) {
+          await tabletStillSettle();   // a late full-size tablet photo belongs to the round it was taken in
+          if (sess.cancelled) break;
+          shotCanvases.forEach(function (cv, j) { if (cv) mallPool.push({ cv: cv, spot: j }); });
+          if (mallTimeUp()) { shotCanvases = new Array(mallNeed).fill(null); break; }
+          shotCanvases = new Array(mallNeed).fill(null);
+          sess.missed = 0;
+          updateFilmTrack(); guestCall('shots');
+          try { showToast('More photos! Round ' + (mallRound + 1) + ' of ' + mallRounds + ': you pick your favourites at the end.', 3500); } catch (e) { }
+        }
         let i = 0;
         while (i < shotCanvases.length) {
           await countdownThenCapture(i);
@@ -55800,11 +56091,30 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             continue;
           }
           i++;
+          if (mallRound > 0 && mallTimeUp()) break;   // time's up: the extra photos stop here (the layout's own photos are always taken)
+        }
+        if (sess.cancelled) break;
         }
         if (!sess.cancelled) await tabletStillSettle();   // Android tablet: the last full-size photo is still arriving
+        if (!sess.cancelled && mallPool.length) {
+          shotCanvases.forEach(function (cv, j) { if (cv) mallPool.push({ cv: cv, spot: j }); });
+        }
         usbCam.shotsDone = true;   // all photos taken: live view may switch off while the guest reviews and decorates
         completedGifCapture = await stopGifSessionCapture(!sess.cancelled);
         usbSleepNow();
+        if (!sess.cancelled && mallPool.length > mallNeed) {
+          countdownOverlay.style.display = 'none';
+          const kept = await mallPickPhase(mallPool, mallNeed);
+          if (kept && !sess.cancelled) {
+            shotCanvases = kept.map(function (k) { return mallPool[k].cv; });
+            mallPool.forEach(function (it, k) { if (kept.indexOf(k) < 0) { try { pbReleaseShotCanvas(it.cv); } catch (e) { } } });
+            try { for (var ck in shotCrops) delete shotCrops[ck]; } catch (e) { }
+            updateFilmTrack(); guestCall('shots');
+          }
+        } else if (sess.cancelled && mallPool.length) {
+          mallPool.forEach(function (it) { if (shotCanvases.indexOf(it.cv) < 0) { try { pbReleaseShotCanvas(it.cv); } catch (e) { } } });
+        }
+        if (sess.cancelled) { endCancelledSession(); return; }
         // "After the last photo: Show the QR right away" goes straight on, with no final preview to wait on (and no retake of the last photo).
         const finalReviewSkipped = !sess.cancelled && skipFinalReview();
         if (!sess.cancelled) {
@@ -103257,8 +103567,67 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function payPhoneStateObj() {
         var g = payPhoneWaiting(), st = gcashLogStats();
-        return { ready: payGcashOn() && !gcashMissing(), pinEach: payPhonePinEach(), waiting: g ? { id: g.id, amount: g.price, label: g.label, at: g.at } : null, count: st.count, total: st.total };
+        return {
+          ready: payGcashOn() && !gcashMissing(), pinEach: payPhonePinEach(), waiting: g ? { id: g.id, amount: g.price, label: g.label, at: g.at } : null, count: st.count, total: st.total,
+          reprint: rpPhoneOn() && rpPhoneSlug ? { on: true, slug: rpPhoneSlug } : null
+        };
       }
+      // ---- Reprint from your phone (Setup > Display & lock): the owner's phone, unlocked with the Lock booth PIN, lists this event's
+      // prints and sends reprints into the laptop's print-now queue (pnPoll prints them). The booth stays locked the whole time.
+      function rpPhoneOn() { try { return !!payPhoneApi && localStorage.getItem('pb_reprint_phone') === '1'; } catch (e) { return false; } }
+      var rpPhoneSlug = '', rpPhoneSlugAt = 0, rpPhoneQrUrl = '', rpPhoneQrOpen = false;
+      function rpPhoneRefreshSlug(force) {
+        if (!rpPhoneOn() || !PBX || !PBX.studioFolders) { rpPhoneSlug = ''; return; }
+        if (!force && Date.now() - rpPhoneSlugAt < 20000) return;
+        rpPhoneSlugAt = Date.now();
+        Promise.resolve(PBX.studioFolders(rawFolderKey(), driveSubfolder())).then(function (list) {
+          var cur = (list || []).find(function (f) { return f.current; });
+          var slug = cur ? cur.slug : '';
+          if (slug !== rpPhoneSlug) { rpPhoneSlug = slug; payPhonePush(); }
+        }).catch(function () { });
+      }
+      function rpPhoneRenderSetup() {
+        var box = document.getElementById('rpPhoneBox'); if (!box) return;
+        box.hidden = !payPhoneApi;
+        if (!payPhoneApi) return;
+        var on = rpPhoneOn(), tg = document.getElementById('rpPhoneToggle');
+        if (tg && tg.checked !== on) tg.checked = on;
+        document.getElementById('rpPhoneBody').hidden = !on;
+        if (!on) return;
+        var hasPin = !!(window.pbLockPinIsOwn && window.pbLockPinIsOwn());
+        document.getElementById('rpPhoneNeedPin').hidden = hasPin;
+        var i = payPhoneLast || {}, url = i.url || '';
+        var stEl = document.getElementById('rpPhoneStatus');
+        stEl.textContent = i.ownerOn ? '● Phone connected' : (i.owners ? 'Phone signed in · page closed' : 'No phone yet');
+        stEl.style.color = i.ownerOn ? '#2E9E5B' : 'var(--muted)';
+        var wantQr = !!url && hasPin && (!i.owners || rpPhoneQrOpen);
+        document.getElementById('rpPhoneQrWrap').style.display = wantQr ? 'flex' : 'none';
+        document.getElementById('rpPhoneNoNet').hidden = !!url;
+        document.getElementById('rpPhoneShowQr').hidden = !(url && hasPin && i.owners && !rpPhoneQrOpen);
+        document.getElementById('rpPhoneSignOut').hidden = !i.phones;
+        var t = i.reprintsToday || { count: 0, copies: 0 };
+        document.getElementById('rpPhoneStats').textContent = 'Reprints from phone today: ' + t.count + ' (' + t.copies + ' cop' + (t.copies === 1 ? 'y' : 'ies') + ')';
+        if (wantQr && url !== rpPhoneQrUrl) {
+          var img = document.getElementById('rpPhoneQr');
+          try { var q = qrcode(0, 'M'); q.addData(url); q.make(); if (img) img.src = q.createDataURL(4, 2); rpPhoneQrUrl = url; } catch (e) { }
+        }
+      }
+      (function () {
+        var tg = document.getElementById('rpPhoneToggle');
+        if (tg) tg.addEventListener('change', function () {
+          try { if (tg.checked) localStorage.setItem('pb_reprint_phone', '1'); else localStorage.removeItem('pb_reprint_phone'); } catch (e) { }
+          rpPhoneRefreshSlug(true); payPhonePush(); rpPhoneRenderSetup(); payPhoneTick();
+          showToast(tg.checked ? 'Reprint from your phone is on. Scan the QR with your phone.' : 'Reprint from your phone is off.', 3000);
+        });
+        var more = document.getElementById('rpPhoneShowQr');
+        if (more) more.addEventListener('click', function () { rpPhoneQrOpen = true; rpPhoneRenderSetup(); });
+        var so = document.getElementById('rpPhoneSignOut');
+        if (so) so.addEventListener('click', function () {
+          cashTapTwice(so, 'Tap again to sign out every phone', function () {
+            Promise.resolve(payPhoneApi && payPhoneApi.payPhoneForget()).catch(function () { }).then(function () { rpPhoneQrOpen = false; payPhoneTick(); showToast('Phones signed out. Scan the QR again to connect one.', 3500); });
+          });
+        });
+      })();
       // Pushes the waiting payment & counts to the laptop server immediately (never blocked by payPhoneBusy).
       function payPhonePush() {
         if (!payPhoneApi) return Promise.resolve();
@@ -103270,6 +103639,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function payPhoneTick() {
         if (!payPhoneApi) return;
+        rpPhoneRefreshSlug(false);
         payPhonePush();
         if (payPhoneBusy) return;
         var ready = payGcashOn() && !gcashMissing();
@@ -103279,13 +103649,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var on = !!(i && i.on && ready);
           if (on !== payPhoneOn) { payPhoneOn = on; payPhoneSyncBtn(); }
           payPhoneRenderSetup();
+          rpPhoneRenderSetup();
         }).catch(function () { }).then(function () { payPhoneBusy = false; });
       }
       if (payPhoneApi) {
         payPhoneApi.onPayPhoneReq(async function (req) {
           var p = (req && req.payload) || {}, out = { ok: false, error: 'Try again.' };
           try {
-            if (p.do === 'unlock') {
+            var lockRes = (p.do === 'unlock' && rpPhoneOn() && window.pbLockPinCheckRemote) ? await window.pbLockPinCheckRemote(String(p.pin || '')) : null;
+            if (lockRes === true) out = { ok: true, role: 'owner' };
+            else if (lockRes && lockRes.wait) out = { ok: false, error: 'Too many tries. Wait ' + Math.ceil(lockRes.wait / 1000) + ' s.' };
+            else if (p.do === 'unlock' && !(payGcashOn() && gcashPinSet()) && rpPhoneOn()) out = { ok: false, error: (window.pbLockPinIsOwn && !window.pbLockPinIsOwn()) ? 'Set your own Lock booth PIN on the laptop first.' : 'Wrong PIN. Try again.' };
+            else if (p.do === 'unlock') {
               if (!payGcashOn() || !gcashPinSet()) out = { ok: false, error: 'GCash payments aren’t set up on the booth yet.' };
               else {
                 var r = await gcashCheckPin(String(p.pin || ''));
@@ -105636,6 +106011,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return p;
       }
       function savedPin() { return ownPin() || { def: true }; }
+      // The owner's phone (Reprint from your phone) connects with this PIN. Never the test PIN 1234: only a PIN the owner set.
+      // Own lockout, so wrong tries on the phone do not lock the booth's PIN pad and the other way round.
+      var remotePinFails = 0, remotePinWaitUntil = 0;
+      window.pbLockPinIsOwn = function () { return !!ownPin(); };
+      window.pbLockPinCheckRemote = async function (pin) {
+        var p = ownPin();
+        if (!p || !p.h || !/^\d{4}$/.test(String(pin || ''))) return false;
+        if (Date.now() < remotePinWaitUntil) return { wait: remotePinWaitUntil - Date.now() };
+        if ((await pinHash(String(pin))) === p.h) { remotePinFails = 0; return true; }
+        if (++remotePinFails >= 5) { remotePinFails = 0; remotePinWaitUntil = Date.now() + 30000; }
+        return false;
+      };
       async function fetchCodePin() { ownPin(); refreshLockSetup(); }
       function applyLock() {
         ownPin();   // applies an admin PIN reset (clears the PIN and unlocks)
@@ -105675,8 +106062,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody({ action: 'pin-set', h: h }) }); } catch (e) { }
         }
         a.value = ''; b.value = '';
+        // A new Lock PIN signs out phones that connected with the old one (Reprint from your phone).
+        var signedOut = false;
+        try { if (localStorage.getItem('pb_reprint_phone') === '1' && window.pb4u && window.pb4u.payPhoneForget) { await window.pb4u.payPhoneForget(); signedOut = true; } } catch (e) { }
         var isOnlyTrial = !!(window.__PB && window.__PB.type === 'trial');
-        note.textContent = isOnlyTrial ? 'PIN saved for this trial.' : 'PIN saved on this device.';
+        note.textContent = (isOnlyTrial ? 'PIN saved for this trial.' : 'PIN saved on this device.') + (signedOut ? ' Phones were signed out: connect again with the new PIN.' : '');
         setTimeout(function () { delete note.dataset.msg; }, 4000);
         refreshLockSetup();
       });
@@ -107528,7 +107918,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           guestDesigns: cleanDesigns, activeDesignIdx: activeDesignIdx, includeFramesInDesignPick: true, customFramesLabel: customFramesLabel,
           boothType: boothType, btCfg: JSON.parse(JSON.stringify(btCfg)), tpls: tplsSnapshot(),
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
-          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
+          reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
           outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
@@ -107766,6 +108156,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof s.shareStationHandoff === 'string') { shareStationHandoff = s.shareStationHandoff; setSelectValue('shareStationHandoffSelect', s.shareStationHandoff); }
           if (typeof s.shareStationPrivacy === 'string') { shareStationPrivacy = s.shareStationPrivacy; setSelectValue('shareStationPrivacySelect', s.shareStationPrivacy); }
           if (typeof s.allowRetake === 'boolean') { allowRetake = s.allowRetake; try { refreshRetakeUI(); } catch (e) { } }
+          if (s.mallExtra != null) mallExtraRounds = Math.max(0, Math.min(2, parseInt(s.mallExtra, 10) || 0));
+          if (s.mallTime != null) mallTimeLimitSec = Math.max(0, Math.min(1800, parseInt(s.mallTime, 10) || 0));
+          if (s.mallExtra != null || s.mallTime != null) { try { refreshMallUI(); } catch (e) { } }
           if (s.colorAdj && typeof s.colorAdj === 'object') {
             colorAdj = {
               brightness: Math.max(-100, Math.min(100, Number(s.colorAdj.brightness) || 0)),
@@ -120660,7 +121053,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var ltCache = { sig: '', urls: {} }, ltQueue = [], ltDirty = true, ltTimer = null, ltBusy = false;
       function layoutDesignSig() {
         var s = snapshotSetup({ skipDesignSync: true });
-        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
+        ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
         return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value;
       }
       function setLayoutThumb(btn, url) {

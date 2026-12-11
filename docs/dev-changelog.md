@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-11 - Photographer Desk: second tap jumped back to the orientation template (Desktop 1.1.178, Android 1.2.93, iPad 1.1.99)
+
+- **Report:** Match Portrait / Landscape on (Portrait -> Solo), Quick switch "4R 2-Shot Film" with 1 of 2 picked; tapping the second portrait photo dropped the pick and showed it alone in Solo (the booth's own frame).
+- **Cause:** `deskGrid` click handler re-routed by `deskTplForOrient(it.orient)` on every tap and cleared `deskSel` when the template differed.
+- **Fix:** skip the orientation re-route while a pick is in progress with open spots (`deskSel.length > 0 && deskSel.length < deskNeed()`); the tap fills the next spot. A full pick (e.g. Solo with 1 photo) still switches by orientation. Bulk mode unchanged.
+- **Checks:** assemble `--check`, booth start-up OK; browser preview: orientation on, photo 1 -> Solo, switch to strip, photo 2 -> stays strip, 2 of 3 picked.
+
 ## 2026-12-11 - Result / QR "Own image" background never showed (big pictures); separate backgrounds removed (Desktop 1.1.177 / Android 1.2.92 / iPad 1.1.98)
 
 - **Report:** Desktop 1.1.176, Christmas `12.png` (941x1672 PNG, 3.2 MB data: URL) set as Own image; Setup preview showed it, the live Result screen showed the plain backdrop. Photo window and buttons were applied (the strip sat at the saved 16-48% window).

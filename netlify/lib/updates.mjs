@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.177', date: '2026-12-11' },
   { version: '1.1.176', date: '2026-12-11' },
   { version: '1.1.175', date: '2026-12-11' },
   { version: '1.1.174', date: '2026-12-11' },
@@ -467,6 +468,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-11', title: 'Desktop 1.1.177, Android 1.2.92, iPad & iPhone 1.1.98 & Website: your own Result & QR background now always shows', for: ['website', 'app', 'android', 'ipad'], app: '1.1.177', android: '1.2.92', ipad: '1.1.98',
+    items: [
+      '🖼️ Result & QR screen, Own image background: large pictures (a few MB, like a full-size poster) now show on the booth screen after the last photo. Before, the Setup preview showed them but the booth kept the plain backdrop.',
+      '✂️ Simpler background setup: the optional separate pictures for portrait screens and for the QR screen are gone. Upload one Own image and it is used on the Result screen and the QR screen, on upright and wide screens.'
+    ]
+  },
   {
     date: '2026-12-11', title: 'Desktop 1.1.176, Android 1.2.91, iPad & iPhone 1.1.97 & Website: tablet guest screen follows your Result screen design, tidier top buttons', for: ['website', 'app', 'android', 'ipad'], app: '1.1.176', android: '1.2.91', ipad: '1.1.97',
     items: [

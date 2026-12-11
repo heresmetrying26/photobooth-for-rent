@@ -931,7 +931,7 @@ enum DeskLook {
         let k = min(1, 512 / max(img.size.width, img.size.height))
         let w = max(2, Int(img.size.width * k)), h = max(2, Int(img.size.height * k))
         let fmt = UIGraphicsImageRendererFormat.default(); fmt.scale = 1; fmt.opaque = true
-        guard let cg = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: fmt).image({ _ in
+        guard let cg = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: fmt).image(actions: { _ in
             img.draw(in: CGRect(x: 0, y: 0, width: w, height: h))
         }).cgImage else { return nil }
         guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,

@@ -238,6 +238,7 @@ final class SpinRenderer {
         }
 
         var tempReverseURL: URL? = nil
+        var originalSoundMix: AVMutableAudioMix? = nil
         var flashTimes: [Double] = []
         var zoomWindows: [(Double, Double)] = []
 
@@ -450,11 +451,22 @@ final class SpinRenderer {
                 zoomWindows.append((totalBuiltSec * 0.18, totalBuiltSec * 0.78))
             }
 
-            // Preserve original mic audio when Original 1x mode runs
-            if motion == .original && look.audio == "original",
-               let srcAudio = baseAsset.tracks(withMediaType: .audio).first,
-               let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-                try? compAudio.insertTimeRange(CMTimeRange(start: startTime, duration: durTime), of: srcAudio, at: .zero)
+            // Original mic sound: never slowed or sped up with the video (like other 360 apps). Original 1x inserts it
+            // once, as before; slowed, fast or reversed looks play it at real speed and repeat it until the video ends.
+            if look.audio == "original",
+               let srcAudio = baseAsset.tracks(withMediaType: .audio).first {
+                let videoSec = CMTimeGetSeconds(composition.duration)
+                if motion == .original && !usesReverse && abs(videoSec - usedSec) < 0.05 {
+                    if let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+                        try? compAudio.insertTimeRange(CMTimeRange(start: startTime, duration: durTime), of: srcAudio, at: .zero)
+                    }
+                } else {
+                    originalSoundMix = attachRealSpeedSound(
+                        srcAudio: srcAudio,
+                        range: CMTimeRange(start: startTime, duration: durTime),
+                        to: composition
+                    )
+                }
             }
         } catch {
             cleanup(tempReverseURL)
@@ -466,7 +478,7 @@ final class SpinRenderer {
         let outTotalSec = max(0.5, CMTimeGetSeconds(composition.duration))
 
         // Attach background music when audio mode == "music"
-        var audioMix: AVMutableAudioMix? = nil
+        var audioMix: AVMutableAudioMix? = originalSoundMix
         if look.audio == "music", let musicURL = options.musicURL {
             audioMix = attachMusic(url: musicURL, to: composition, volume: Float(max(0, min(100, look.volume))) / 100.0)
         }
@@ -734,6 +746,66 @@ final class SpinRenderer {
             params.setVolumeRamp(fromStartVolume: vol, toEndVolume: 0.0, timeRange: CMTimeRange(start: fadeStart, duration: CMTime(seconds: fadeOut, preferredTimescale: 600)))
         } else {
             params.setVolume(vol, at: .zero)
+        }
+        let mix = AVMutableAudioMix()
+        mix.inputParameters = [params]
+        return mix
+    }
+
+    // MARK: - Original Sound at Real Speed
+
+    /// Lays the camera's own sound under a re-timed video at real speed: [range] of [srcAudio] repeats until the video
+    /// ends, never scaled with the picture. Each join dips (0.3 s out, 0.15 s in) so it does not click, and the track
+    /// fades out over the last ~1.2 s. Returns the volume mix, or nil when no sound could be added.
+    private static func attachRealSpeedSound(srcAudio: AVAssetTrack, range: CMTimeRange, to composition: AVMutableComposition) -> AVMutableAudioMix? {
+        let targetDur = composition.duration
+        let totalSec = CMTimeGetSeconds(targetDur)
+        let seg = CMTimeRangeGetIntersection(range, otherRange: srcAudio.timeRange)
+        let segSec = CMTimeGetSeconds(seg.duration)
+        guard totalSec.isFinite, totalSec > 0.1, segSec.isFinite, segSec > 0.1,
+              let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+            return nil
+        }
+
+        var cursor = CMTime.zero
+        var joins: [Double] = []
+        while CMTimeCompare(cursor, targetDur) < 0 {
+            let remaining = CMTimeSubtract(targetDur, cursor)
+            let chunk = CMTimeCompare(seg.duration, remaining) <= 0 ? seg.duration : remaining
+            do {
+                try compAudio.insertTimeRange(CMTimeRange(start: seg.start, duration: chunk), of: srcAudio, at: cursor)
+            } catch {
+                break
+            }
+            cursor = CMTimeAdd(cursor, chunk)
+            if CMTimeCompare(cursor, targetDur) < 0 { joins.append(CMTimeGetSeconds(cursor)) }
+        }
+        if CMTimeCompare(cursor, .zero) <= 0 {
+            composition.removeTrack(compAudio)
+            return nil
+        }
+
+        // Volume ramps must not overlap: each one starts after the previous ends.
+        let params = AVMutableAudioMixInputParameters(track: compAudio)
+        let ts: CMTimeScale = 600
+        let fadeOut = min(1.2, totalSec * 0.18)
+        let fadeOutStart = max(0.0, totalSec - fadeOut)
+        var lastEnd = 0.0
+        if segSec > 0.6 {
+            for j in joins {
+                let dipStart = j - 0.3
+                let dipEnd = min(j + 0.15, fadeOutStart)
+                guard dipStart >= lastEnd, dipEnd > j else { continue }
+                params.setVolumeRamp(fromStartVolume: 1.0, toEndVolume: 0.0,
+                                     timeRange: CMTimeRange(start: CMTime(seconds: dipStart, preferredTimescale: ts), duration: CMTime(seconds: 0.3, preferredTimescale: ts)))
+                params.setVolumeRamp(fromStartVolume: 0.0, toEndVolume: 1.0,
+                                     timeRange: CMTimeRange(start: CMTime(seconds: j, preferredTimescale: ts), duration: CMTime(seconds: dipEnd - j, preferredTimescale: ts)))
+                lastEnd = dipEnd
+            }
+        }
+        if fadeOut > 0.05 && fadeOutStart >= lastEnd {
+            params.setVolumeRamp(fromStartVolume: 1.0, toEndVolume: 0.0,
+                                 timeRange: CMTimeRange(start: CMTime(seconds: fadeOutStart, preferredTimescale: ts), duration: CMTime(seconds: fadeOut, preferredTimescale: ts)))
         }
         let mix = AVMutableAudioMix()
         mix.inputParameters = [params]

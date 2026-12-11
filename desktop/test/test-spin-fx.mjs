@@ -137,7 +137,7 @@ try {
     assert(fgSlow.includes('scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1'), 'Slow+smooth includes portrait fit filter');
     assert(fgSlow.includes('minterpolate=fps=60:mi_mode=blend'), 'Slow+smooth (30fps input) includes minterpolate');
     assert(fgSlow.indexOf('scale=1080:1920') < fgSlow.indexOf('minterpolate=fps=60'), '1.1: Scale/crop runs BEFORE minterpolate');
-    assert(fgSlow.includes('[0:a]atempo=0.5[aout]'), 'Original audio in slow mode applies atempo=0.5');
+    assert(!fgSlow.includes('atempo') && /\[0:a\]aresample=44100[^;]*aloop=loop=-1:size=441000,atrim=0:20,[^;]*\[aout\]/.test(fgSlow), 'Original sound in slow mode stays at real speed and repeats to fill the 20 s video (no atempo)');
 
     // 1.2: 60fps source skips minterpolate automatically in slow mode
     const slowSmooth60 = buildArgs({
@@ -167,7 +167,7 @@ try {
       options: { speed: 'ramp', orientation: 'portrait', audio: 'original' }
     }, fakeInfo);
     const fgRampOrig = rampOrigAudio.args[rampOrigAudio.args.indexOf('-filter_complex') + 1];
-    assert(fgRampOrig.includes('[0:a]asplit=3[aa][ab][ac]') && fgRampOrig.includes('concat=n=3:v=0:a=1[aout]'), '1.6: Original audio in ramp mode splits, retimes, and concats');
+    assert(!fgRampOrig.includes('atempo') && fgRampOrig.includes('aloop=loop=-1') && fgRampOrig.includes('atrim=0:12.5,'), 'Original sound in ramp mode stays at real speed for the whole 12.5 s (no atempo)');
 
     const boom = buildArgs({
       input: dummyInput,
@@ -200,7 +200,7 @@ try {
     assert(customRev.W === 720 && customRev.H === 1280, 'Custom+reverse auto-caps to 720p');
     assert(fgCust.indexOf('scale=720:1280') < fgCust.indexOf('minterpolate=fps=60'), '1.1: Scale/crop runs BEFORE minterpolate and split in custom mode');
     assert(fgCust.includes('split=3[s0][s1][s2]') && fgCust.includes('reverse') && fgCust.includes('[a][r]concat=n=2:v=1:a=0[v0]'), 'Custom multi-rate + reverse splits and reverses');
-    assert(fgCust.includes('atempo=0.5,atempo=0.5') && fgCust.includes('areverse[ar]'), '1.6: Custom 0.25x + reverse chains atempo=0.5,atempo=0.5 and areverse');
+    assert(!fgCust.includes('atempo') && !fgCust.includes('areverse') && fgCust.includes('aloop=loop=-1') && fgCust.includes('atrim=0:' + customRev.duration + ','), 'Custom 0.25x + reverse: original sound plays forwards at real speed for the whole video');
 
     // 1.7: Dynamic zoom & optical beat flash
     const slowZoomFlash = buildArgs({

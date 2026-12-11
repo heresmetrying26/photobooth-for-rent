@@ -220,7 +220,7 @@ async function tabletUploadMediaNow(slot, srcUrl, mime, maxDim, sig) {
           c.width = Math.max(1, Math.round(bmp.width * s));
           c.height = Math.max(1, Math.round(bmp.height * s));
           c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-          blob = await new Promise((res) => c.toBlob(res, mime || 'image/jpeg', 0.85));
+          blob = await new Promise((res) => c.toBlob(res, mime || blob.type || 'image/jpeg', 0.85));
         }
       } finally { try { bmp.close(); } catch (e) { } }
     }
@@ -465,9 +465,43 @@ async function buildAndPushTabletState() {
   // carries the see-through "Welcome" card layer when one is drawn on top. Before, the tablet got a still picture of the video.
   let welVid = '', welVidFit = 'cover';
   let welWa = welcomeGeo ? Number((welcomeGeo.W / welcomeGeo.H).toFixed(4)) : 1.3333;
+  const tVw = (tabletBridge.viewport && tabletBridge.viewport.vw > 0) ? tabletBridge.viewport.vw : 0;
+  const tVh = (tabletBridge.viewport && tabletBridge.viewport.vh > 0) ? tabletBridge.viewport.vh : 0;
+  const resBgCssInfo = result ? T('result background', () => (typeof resBrandBgCss === 'function' ? resBrandBgCss(tVw, tVh, 'res') : null), null) : null;
+  const qrBgCssInfo = result ? T('qr background', () => (typeof resBrandBgCss === 'function' ? resBrandBgCss(tVw, tVh, 'qr') : null), null) : null;
+  const resLogoRaw = result ? T('result logo', () => (typeof getResBrandLogoUrl === 'function' ? getResBrandLogoUrl() : ''), '') : '';
+  const resFootInfo = (result || welcome) ? T('result footer', () => (typeof resBrandFooterCss === 'function' ? resBrandFooterCss() : null), null) : null;
+  const needFootUpload = !!(resFootInfo && resFootInfo.url && ((result && resFootInfo.onRes) || (welcome && resFootInfo.onWel)));
+
   let resBgPromise = Promise.resolve('');
-  if (result && typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && typeof getWelcomeThemeTokens === 'function' && typeof resultBgDataUrl === 'string' && resultBgDataUrl) {
+  let resCustomBgPromise = Promise.resolve('');
+  let qrOwnBgPromise = Promise.resolve('');
+  let resLogoPromise = Promise.resolve('');
+  let resFooterPromise = Promise.resolve('');
+  let rbScanIconPromise = Promise.resolve('');
+  let rbPrintIconPromise = Promise.resolve('');
+  let rbDoneIconPromise = Promise.resolve('');
+
+  if (result && resBgCssInfo && resBgCssInfo.hasCustom) {
+    if (resBgCssInfo.url) {
+      resCustomBgPromise = tabletBridgeUploadMedia('resbg_custom', resBgCssInfo.url, '', 1920).catch(() => '');
+    }
+  } else if (result && typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && typeof getWelcomeThemeTokens === 'function' && typeof resultBgDataUrl === 'string' && resultBgDataUrl) {
     resBgPromise = tabletBridgeUploadMedia('resbg', resultBgDataUrl, 'image/jpeg', 1400).catch(() => '');
+  }
+  if (result && qrBgCssInfo && qrBgCssInfo.qrOwn && qrBgCssInfo.url) {
+    qrOwnBgPromise = tabletBridgeUploadMedia('resbg_qr', qrBgCssInfo.url, '', 1920).catch(() => '');
+  }
+  if (resLogoRaw) {
+    resLogoPromise = tabletBridgeUploadMedia('reslogo', resLogoRaw, 'image/png', 900).catch(() => '');
+  }
+  if (needFootUpload) {
+    resFooterPromise = tabletBridgeUploadMedia('resfooter', resFootInfo.url, 'image/png', 1600).catch(() => '');
+  }
+  if (result && typeof resBtn !== 'undefined' && resBtn) {
+    if (String(resBtn.scanIcon || '').indexOf('data:image/') === 0) rbScanIconPromise = tabletBridgeUploadMedia('rb_scan', resBtn.scanIcon, 'image/png', 256).catch(() => '');
+    if (String(resBtn.printIcon || '').indexOf('data:image/') === 0) rbPrintIconPromise = tabletBridgeUploadMedia('rb_print', resBtn.printIcon, 'image/png', 256).catch(() => '');
+    if (String(resBtn.doneIcon || '').indexOf('data:image/') === 0) rbDoneIconPromise = tabletBridgeUploadMedia('rb_done', resBtn.doneIcon, 'image/png', 256).catch(() => '');
   }
   try {
   if (sess && sess.decorating) {
@@ -722,6 +756,131 @@ async function buildAndPushTabletState() {
     } catch (e) { }
   }
 
+  let resBg = null;
+  if (result && resBgCssInfo && resBgCssInfo.hasCustom) {
+    const customUrl = await resCustomBgPromise;
+    const softUrl = (resBgCssInfo.adapted && typeof resBgSoftUrl === 'function') ? T('result soft bg', () => resBgSoftUrl(resBgCssInfo.id), '') : '';
+    if (customUrl || !resBgCssInfo.hasImg) {
+      resBg = {
+        hasCustom: true,
+        color: resBgCssInfo.color || '#1C1A1E',
+        url: customUrl || '',
+        soft: (resBgCssInfo.adapted && customUrl && softUrl) ? softUrl : '',
+        size: resBgCssInfo.size || 'cover',
+        repeat: resBgCssInfo.repeat || 'no-repeat',
+        pos: resBgCssInfo.pos || 'center',
+        adapted: !!resBgCssInfo.adapted
+      };
+    }
+  }
+  let qrOwnBg = null;
+  if (result && qrBgCssInfo && qrBgCssInfo.qrOwn) {
+    const qrCustomUrl = await qrOwnBgPromise;
+    const qrSoftUrl = (qrBgCssInfo.adapted && typeof resBgSoftUrl === 'function') ? T('qr soft bg', () => resBgSoftUrl(qrBgCssInfo.id), '') : '';
+    if (qrCustomUrl) {
+      qrOwnBg = {
+        color: qrBgCssInfo.color || '#1C1A1E',
+        url: qrCustomUrl,
+        soft: (qrBgCssInfo.adapted && qrSoftUrl) ? qrSoftUrl : '',
+        size: qrBgCssInfo.size || 'cover',
+        repeat: qrBgCssInfo.repeat || 'no-repeat',
+        pos: qrBgCssInfo.pos || 'center'
+      };
+    }
+  }
+  let resLogo = null;
+  if (result && resLogoRaw && typeof resBrand !== 'undefined' && resBrand) {
+    const logoUrl = await resLogoPromise;
+    if (logoUrl) {
+      const hasCustomX = resBrand.logoX != null && isFinite(Number(resBrand.logoX));
+      resLogo = {
+        url: logoUrl,
+        w: Math.max(6, Math.min(85, Number(resBrand.logoW) || 24)),
+        x: hasCustomX ? Math.max(0, Math.min(94, Number(resBrand.logoX))) : null,
+        y: Math.max(0, Math.min(85, Number(resBrand.logoY) || 0)),
+        align: (resBrand.logoAlign === 'left' || resBrand.logoAlign === 'right') ? resBrand.logoAlign : 'center'
+      };
+    }
+  }
+  let resFooter = null;
+  if (needFootUpload) {
+    const footUrl = await resFooterPromise;
+    if (footUrl) {
+      resFooter = {
+        url: footUrl,
+        h: resFootInfo.h,
+        size: resFootInfo.size,
+        repeat: resFootInfo.repeat,
+        pos: resFootInfo.pos,
+        onRes: !!resFootInfo.onRes,
+        onWel: !!resFootInfo.onWel
+      };
+    }
+  }
+  const activeResWin = result ? T('result photo window', () => (typeof getActiveResWin === 'function' ? getActiveResWin(tVw, tVh) : null), null) : null;
+  const resWinPayload = activeResWin ? {
+    x: activeResWin.x,
+    y: activeResWin.y,
+    w: activeResWin.w,
+    h: activeResWin.h,
+    r: Number(activeResWin.r) || 0,
+    fit: activeResWin.fit === 'cover' ? 'cover' : 'contain'
+  } : null;
+  let resBtnPayload = null;
+  if (result && typeof resBtn !== 'undefined' && resBtn) {
+    const scanIconUrl = await rbScanIconPromise;
+    const printIconUrl = await rbPrintIconPromise;
+    const doneIconUrl = await rbDoneIconPromise;
+    resBtnPayload = T('result buttons', () => {
+      const lay = (resBtn.layout === 'icon' || resBtn.layout === 'floating-top') ? resBtn.layout : 'default';
+      const isIcon = lay === 'icon';
+      const isTop = lay === 'floating-top';
+      const hexRe = new RegExp('^#[0-9a-f]{6}$', 'i');
+      const hexOk = (v) => hexRe.test(v || '');
+      const contrast = (hex) => (typeof rbHexContrast === 'function' ? rbHexContrast(hex) : '#ffffff');
+      const hasTileInk = hexOk(resBtn.tileInk);
+      const hasLblInk = hexOk(resBtn.labelInk);
+      const hasScanBg = hexOk(resBtn.scanBg);
+      const hasDoneBg = hexOk(resBtn.doneBg);
+      const hasPos = (isIcon || isTop) && resBtn.posX != null && isFinite(Number(resBtn.posX)) && resBtn.posY != null && isFinite(Number(resBtn.posY))
+        && !(tVw > 0 && tVh > 0 && typeof resLayoutAdapts === 'function' && resLayoutAdapts(tVw, tVh));
+      let autoTop = null;
+      if (isTop && !hasPos && typeof getResLogoBoxPct === 'function') {
+        const topLb = getResLogoBoxPct(tVw || 1600, tVh || 900);
+        if (topLb && topLb.yPct < 22 && topLb.xPct < 70 && (topLb.xPct + topLb.wPct) > 30) {
+          autoTop = Math.min(48, Math.round((topLb.yPct + topLb.hPct + 2.4) * 10) / 10);
+        }
+      }
+      return {
+        layout: lay,
+        scale: Math.max(0.6, Math.min(1.6, (Number(resBtn.scale) || 100) / 100)),
+        radius: Math.max(0, Math.min(50, Number(resBtn.radius) || 0)),
+        font: resBtn.font || '',
+        tileInk: hasTileInk ? resBtn.tileInk : '',
+        labelInk: hasLblInk ? resBtn.labelInk : '',
+        hideCardBox: !!resBtn.hideCardBox,
+        showDeleteBtn: !!(isTop && resBtn.showDeleteBtn),
+        hasPos,
+        posX: hasPos ? Math.max(4, Math.min(96, Number(resBtn.posX))) : null,
+        posY: hasPos ? Math.max(4, Math.min(96, Number(resBtn.posY))) : null,
+        autoTop,
+        scanBg: hasScanBg ? resBtn.scanBg : '',
+        scanInk: hasScanBg ? (hasTileInk ? resBtn.tileInk : contrast(resBtn.scanBg)) : '',
+        scanIcon: scanIconUrl || '',
+        scanHeading: resBtn.scanHeading || 'SCAN',
+        scanCaption: resBtn.scanCaption || '',
+        printIcon: printIconUrl || '',
+        printHeading: resBtn.printHeading || '',
+        printCaption: resBtn.printCaption || '',
+        doneBg: hasDoneBg ? resBtn.doneBg : '',
+        doneInk: hasDoneBg ? (hasTileInk ? resBtn.tileInk : contrast(resBtn.doneBg)) : '',
+        doneIcon: doneIconUrl || '',
+        doneHeading: resBtn.doneHeading || '',
+        doneCaption: resBtn.doneCaption || ''
+      };
+    }, null);
+  }
+
   let clogo = null;
   if (!psMode) {
     try {
@@ -756,6 +915,12 @@ async function buildAndPushTabletState() {
     clogo,
     isResult: result,
     resTheme,
+    resBg,
+    qrOwnBg,
+    resLogo,
+    resFooter,
+    resWin: resWinPayload,
+    resBtn: resBtnPayload,
     printBtnTheme,
     showQr,
     qrs,
@@ -943,6 +1108,8 @@ function tabletBridgePushEvent(what, a, b, c, d) {
       tabletOverlayCssUrl().then((u) => { if (u) api.sendEvent({ type: 'ovcss', url: u }); }).catch(() => { });
     } else if (what === 'printbeatEnd') {
       api.sendEvent({ type: 'printbeatEnd' });
+    } else if (what === 'reveal') {
+      api.sendEvent({ type: 'reveal', style: String(a || '') });
     } else if (what === 'lookup') {
       api.sendEvent({ type: 'lookup', on: !!a });   // "Look up!" arrows over the camera
     }
@@ -1077,6 +1244,7 @@ function renderTabletBridgeSetup(info) {
   }
   if (wasGuest !== tabletBridge.guestConnected) {
     try { updateGuestStatus(); } catch (e) { }
+    try { if (typeof pvGuestShapeChanged === 'function') pvGuestShapeChanged(); } catch (e) { }
     try { if (typeof applyStageAspect === 'function') applyStageAspect(); else if (typeof updateFullStage === 'function') updateFullStage(); } catch (e) { }
     if (tabletBridge.guestConnected) {
       tabletBridgeSync();
@@ -1152,6 +1320,7 @@ function renderTabletBridgeSetup(info) {
         const prevAr = prev && prev.vh ? (prev.vw / prev.vh) : 0;
         const nextAr = vw / vh;
         tabletBridge.viewport = { vw, vh };
+        try { if (typeof pvGuestShapeChanged === 'function') pvGuestShapeChanged(); } catch (e) { }
         if (act.init) {
           tabletSoundSync(true);
           tabletBridgeSync();
@@ -1189,6 +1358,16 @@ function renderTabletBridgeSetup(info) {
     }
     if (a === 'nextGuest') {
       if (state === 'result' && typeof resetForNextGuest === 'function') resetForNextGuest();
+      return;
+    }
+    if (a === 'deleteSession') {
+      if (state !== 'result') return;
+      try { qrGeneration++; } catch (e) { }
+      try { if (typeof lastSessionThumbUrl !== 'undefined') lastSessionThumbUrl = ''; } catch (e) { }
+      try { if (typeof syncWelcomeLastThumb === 'function') syncWelcomeLastThumb(); } catch (e) { }
+      try { if (Array.isArray(shotCanvases)) shotCanvases = []; } catch (e) { }
+      if (typeof resetForNextGuest === 'function') resetForNextGuest();
+      if (typeof showToast === 'function') showToast('Session deleted.', 2600);
       return;
     }
     if (a === 'print') {

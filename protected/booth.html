@@ -14301,7 +14301,7 @@
     body.in-session.in-result.rb-mode-top.rb-has-del #resDeleteSessBtn .rb-tile {
       width: calc(clamp(56px, 9vw, 92px) * var(--rb-scale, 1));
       height: calc(clamp(56px, 9vw, 92px) * var(--rb-scale, 1));
-      border-radius: calc(var(--rb-rad, 22) * 1%);
+      border-radius: var(--rb-radius, 22%);
       background: #e11d48;
       color: #fff;
       display: flex;
@@ -27361,18 +27361,22 @@ html.fs-open .toast { z-index: 2147483000; }
       border: 1px solid rgba(255, 255, 255, .14);
     }
 
-    body.in-session.result-themed .app-shell.result .stage-frame {
+    body.in-session.result-themed .app-shell.result .stage-frame,
+    body.in-session.res-custom-bg .app-shell.result .stage-frame {
       background: transparent !important;
       box-shadow: none !important;
       overflow: visible;
     }
 
     body.in-session.result-themed .app-shell.result .sprockets,
-    body.in-session.result-themed .app-shell.result .film-track {
+    body.in-session.result-themed .app-shell.result .film-track,
+    body.in-session.res-custom-bg .app-shell.result .sprockets,
+    body.in-session.res-custom-bg .app-shell.result .film-track {
       display: none !important;
     }
 
-    body.in-session.result-themed .app-shell.result #previewCanvas {
+    body.in-session.result-themed .app-shell.result #previewCanvas,
+    body.in-session.res-custom-bg .app-shell.result #previewCanvas {
       background: transparent !important;
       border-radius: 10px;
       filter: drop-shadow(0 18px 42px rgba(28, 26, 30, .38));
@@ -75147,8 +75151,8 @@ async function encodeMp4(framesObj, opts) {
         'body.is-result #gResBrandFooter.on-res,body.wel #gResBrandFooter.on-wel,body.wel-full #gResBrandFooter.on-wel{display:block;}' +
         'body.wel.cam-win-on .frame video#v,body.wel-full.cam-win-on .frame video#v{position:absolute !important;inset:auto !important;left:var(--cw-x,10%) !important;top:var(--cw-y,10%) !important;width:var(--cw-w,80%) !important;height:var(--cw-h,45%) !important;border-radius:var(--cw-r,0px) !important;object-fit:cover !important;}' +
         'body.wel.cam-win-on .frame img.res,body.wel-full.cam-win-on .frame img.res{-webkit-mask-image:var(--cw-mask);mask-image:var(--cw-mask);-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;background:transparent !important;}' +
-        'body.ps.is-result.res-themed .frame{background:transparent;box-shadow:none;overflow:visible;}' +
-        'body.ps.is-result.res-themed .frame img.res{background:transparent;border-radius:12px;filter:drop-shadow(0 20px 48px rgba(28,26,30,.40));}' +
+        'body.ps.is-result.res-themed .frame,body.ps.is-result.res-custom-bg .frame{background:transparent;box-shadow:none;overflow:visible;}' +
+        'body.ps.is-result.res-themed .frame img.res,body.ps.is-result.res-custom-bg .frame img.res{background:transparent;border-radius:12px;filter:drop-shadow(0 20px 48px rgba(28,26,30,.40));}' +
         'body.ps.is-result.res-themed .side-r-res{position:relative;background:var(--res-card-bg,#fff);color:var(--res-card-ink,#111827);border:1.5px solid var(--res-card-border,rgba(28,26,30,.08));border-radius:var(--res-card-radius,28px);padding:26px 30px;box-shadow:0 24px 64px rgba(28,26,30,.24);}' +
         'body.ps.is-result.res-themed[data-res-deco="pop-retro"] .side-r-res{border:2.5px solid #18181B;box-shadow:10px 10px 0 var(--res-deco-secondary,#F28DA0),10px 10px 0 2.5px #18181B;}' +
         'body.ps.is-result.res-themed[data-res-deco="coquette-stitch"] .side-r-res::after{content:"";position:absolute;inset:10px;border:2px dashed var(--res-deco-secondary,#F28DA0);border-radius:calc(var(--res-card-radius,28px) - 8px);pointer-events:none;}' +
@@ -75185,7 +75189,7 @@ async function encodeMp4(framesObj, opts) {
         'body.rb-icon.is-result .res-acts{flex-wrap:wrap;align-items:flex-start;justify-content:center;gap:calc(16px * var(--rb-scale,1)) calc(2.4vw * var(--rb-scale,1));}' +
         'body.rb-icon.is-result .g-tile-brk{display:block;flex-basis:100%;height:0;}' +
         'body.rb-icon.is-result #gNext:not(.rb-tilebtn){min-width:calc(150px * var(--rb-scale,1));border-radius:calc(var(--rb-radius,22%) * 0.65);font-family:var(--rb-font,inherit);text-transform:uppercase;letter-spacing:.08em;}' +
-        'body.rb-top.is-result:not(.rb-pos-custom) .side-r-res{position:fixed !important;top:max(14px,2.4vh) !important;left:50% !important;transform:translateX(-50%) !important;z-index:40 !important;background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;}' +
+        'body.rb-top.is-result:not(.rb-pos-custom) .side-r-res{position:fixed !important;top:var(--rb-auto-top,max(14px,2.4vh)) !important;left:50% !important;transform:translateX(-50%) !important;z-index:40 !important;background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;}' +
         'body.ps.is-result.rb-pos-custom:not(.g-qr-open) .side-r-res{position:fixed !important;left:calc(var(--rb-x,50) * 1%) !important;top:calc(var(--rb-y,50) * 1%) !important;right:auto !important;bottom:auto !important;transform:translate(calc(-50% + var(--rb-dx,0px)),calc(-50% + var(--rb-dy,0px))) !important;z-index:42 !important;margin:0 !important;}' +
         'body.rb-top.is-result .res-acts{align-items:center;gap:calc(20px * var(--rb-scale,1));margin:0;}' +
         'body.rb-top.is-result .rb-h,body.rb-top.is-result .rb-c{display:none !important;}' +
@@ -75193,7 +75197,7 @@ async function encodeMp4(framesObj, opts) {
         'body.rb-top.is-result #gPrint{order:1;}body.rb-top.is-result #gScan{order:2;}body.rb-top.is-result #gNext{order:3;}' +
         'body.ps.is-result.rb-top:not(.res-win-on):not(.rb-pos-custom) .g{padding-top:calc(clamp(68px,10vw,108px) * var(--rb-scale,1) + 24px) !important;box-sizing:border-box;}' +
         'body.ps.is-result:not(.res-win-on) .g{padding-bottom:calc(var(--rbr-foot-h,0) * 1vh + 20px) !important;box-sizing:border-box;}' +
-        'body.ps.is-result.res-win-on .frame{position:fixed !important;left:var(--rw-x,6%) !important;top:var(--rw-y,14%) !important;width:var(--rw-w,88%) !important;height:var(--rw-h,44%) !important;max-width:none !important;max-height:none !important;aspect-ratio:auto !important;transform:none !important;border-radius:var(--rw-r,0px) !important;overflow:visible !important;background:transparent !important;box-shadow:none !important;}' +
+        'body.ps.is-result.res-win-on .frame,body.ps.is-result.res-win-on:not(.has-qr):not(.has-res-acts) .frame{position:fixed !important;left:var(--rw-x,6%) !important;top:var(--rw-y,14%) !important;width:var(--rw-w,88%) !important;height:var(--rw-h,44%) !important;max-width:none !important;max-height:none !important;aspect-ratio:auto !important;transform:none !important;border-radius:var(--rw-r,0px) !important;overflow:visible !important;background:transparent !important;box-shadow:none !important;}' +
         'body.ps.is-result.res-win-on .frame img.res{width:100% !important;height:100% !important;object-fit:var(--rw-fit,contain) !important;border-radius:var(--rw-r,0px) !important;background:transparent !important;filter:drop-shadow(0 14px 32px rgba(0,0,0,.28));}' +
         'body.ps.is-result.res-win-on:not(.rb-top):not(.rb-pos-custom) .side-r-res{position:fixed !important;left:50% !important;bottom:max(18px,calc(var(--rbr-foot-h,0) * 1vh + 16px)) !important;transform:translateX(-50%) !important;z-index:35 !important;}' +
         '.gcopies-modal{position:fixed;inset:0;z-index:60;background:rgba(10,10,12,.76);display:flex;align-items:center;justify-content:center;padding:20px;}' +
@@ -76523,7 +76527,7 @@ async function tabletUploadMediaNow(slot, srcUrl, mime, maxDim, sig) {
           c.width = Math.max(1, Math.round(bmp.width * s));
           c.height = Math.max(1, Math.round(bmp.height * s));
           c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-          blob = await new Promise((res) => c.toBlob(res, mime || 'image/jpeg', 0.85));
+          blob = await new Promise((res) => c.toBlob(res, mime || blob.type || 'image/jpeg', 0.85));
         }
       } finally { try { bmp.close(); } catch (e) { } }
     }
@@ -76768,9 +76772,43 @@ async function buildAndPushTabletState() {
   // carries the see-through "Welcome" card layer when one is drawn on top. Before, the tablet got a still picture of the video.
   let welVid = '', welVidFit = 'cover';
   let welWa = welcomeGeo ? Number((welcomeGeo.W / welcomeGeo.H).toFixed(4)) : 1.3333;
+  const tVw = (tabletBridge.viewport && tabletBridge.viewport.vw > 0) ? tabletBridge.viewport.vw : 0;
+  const tVh = (tabletBridge.viewport && tabletBridge.viewport.vh > 0) ? tabletBridge.viewport.vh : 0;
+  const resBgCssInfo = result ? T('result background', () => (typeof resBrandBgCss === 'function' ? resBrandBgCss(tVw, tVh, 'res') : null), null) : null;
+  const qrBgCssInfo = result ? T('qr background', () => (typeof resBrandBgCss === 'function' ? resBrandBgCss(tVw, tVh, 'qr') : null), null) : null;
+  const resLogoRaw = result ? T('result logo', () => (typeof getResBrandLogoUrl === 'function' ? getResBrandLogoUrl() : ''), '') : '';
+  const resFootInfo = (result || welcome) ? T('result footer', () => (typeof resBrandFooterCss === 'function' ? resBrandFooterCss() : null), null) : null;
+  const needFootUpload = !!(resFootInfo && resFootInfo.url && ((result && resFootInfo.onRes) || (welcome && resFootInfo.onWel)));
+
   let resBgPromise = Promise.resolve('');
-  if (result && typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && typeof getWelcomeThemeTokens === 'function' && typeof resultBgDataUrl === 'string' && resultBgDataUrl) {
+  let resCustomBgPromise = Promise.resolve('');
+  let qrOwnBgPromise = Promise.resolve('');
+  let resLogoPromise = Promise.resolve('');
+  let resFooterPromise = Promise.resolve('');
+  let rbScanIconPromise = Promise.resolve('');
+  let rbPrintIconPromise = Promise.resolve('');
+  let rbDoneIconPromise = Promise.resolve('');
+
+  if (result && resBgCssInfo && resBgCssInfo.hasCustom) {
+    if (resBgCssInfo.url) {
+      resCustomBgPromise = tabletBridgeUploadMedia('resbg_custom', resBgCssInfo.url, '', 1920).catch(() => '');
+    }
+  } else if (result && typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && typeof getWelcomeThemeTokens === 'function' && typeof resultBgDataUrl === 'string' && resultBgDataUrl) {
     resBgPromise = tabletBridgeUploadMedia('resbg', resultBgDataUrl, 'image/jpeg', 1400).catch(() => '');
+  }
+  if (result && qrBgCssInfo && qrBgCssInfo.qrOwn && qrBgCssInfo.url) {
+    qrOwnBgPromise = tabletBridgeUploadMedia('resbg_qr', qrBgCssInfo.url, '', 1920).catch(() => '');
+  }
+  if (resLogoRaw) {
+    resLogoPromise = tabletBridgeUploadMedia('reslogo', resLogoRaw, 'image/png', 900).catch(() => '');
+  }
+  if (needFootUpload) {
+    resFooterPromise = tabletBridgeUploadMedia('resfooter', resFootInfo.url, 'image/png', 1600).catch(() => '');
+  }
+  if (result && typeof resBtn !== 'undefined' && resBtn) {
+    if (String(resBtn.scanIcon || '').indexOf('data:image/') === 0) rbScanIconPromise = tabletBridgeUploadMedia('rb_scan', resBtn.scanIcon, 'image/png', 256).catch(() => '');
+    if (String(resBtn.printIcon || '').indexOf('data:image/') === 0) rbPrintIconPromise = tabletBridgeUploadMedia('rb_print', resBtn.printIcon, 'image/png', 256).catch(() => '');
+    if (String(resBtn.doneIcon || '').indexOf('data:image/') === 0) rbDoneIconPromise = tabletBridgeUploadMedia('rb_done', resBtn.doneIcon, 'image/png', 256).catch(() => '');
   }
   try {
   if (sess && sess.decorating) {
@@ -77025,6 +77063,131 @@ async function buildAndPushTabletState() {
     } catch (e) { }
   }
 
+  let resBg = null;
+  if (result && resBgCssInfo && resBgCssInfo.hasCustom) {
+    const customUrl = await resCustomBgPromise;
+    const softUrl = (resBgCssInfo.adapted && typeof resBgSoftUrl === 'function') ? T('result soft bg', () => resBgSoftUrl(resBgCssInfo.id), '') : '';
+    if (customUrl || !resBgCssInfo.hasImg) {
+      resBg = {
+        hasCustom: true,
+        color: resBgCssInfo.color || '#1C1A1E',
+        url: customUrl || '',
+        soft: (resBgCssInfo.adapted && customUrl && softUrl) ? softUrl : '',
+        size: resBgCssInfo.size || 'cover',
+        repeat: resBgCssInfo.repeat || 'no-repeat',
+        pos: resBgCssInfo.pos || 'center',
+        adapted: !!resBgCssInfo.adapted
+      };
+    }
+  }
+  let qrOwnBg = null;
+  if (result && qrBgCssInfo && qrBgCssInfo.qrOwn) {
+    const qrCustomUrl = await qrOwnBgPromise;
+    const qrSoftUrl = (qrBgCssInfo.adapted && typeof resBgSoftUrl === 'function') ? T('qr soft bg', () => resBgSoftUrl(qrBgCssInfo.id), '') : '';
+    if (qrCustomUrl) {
+      qrOwnBg = {
+        color: qrBgCssInfo.color || '#1C1A1E',
+        url: qrCustomUrl,
+        soft: (qrBgCssInfo.adapted && qrSoftUrl) ? qrSoftUrl : '',
+        size: qrBgCssInfo.size || 'cover',
+        repeat: qrBgCssInfo.repeat || 'no-repeat',
+        pos: qrBgCssInfo.pos || 'center'
+      };
+    }
+  }
+  let resLogo = null;
+  if (result && resLogoRaw && typeof resBrand !== 'undefined' && resBrand) {
+    const logoUrl = await resLogoPromise;
+    if (logoUrl) {
+      const hasCustomX = resBrand.logoX != null && isFinite(Number(resBrand.logoX));
+      resLogo = {
+        url: logoUrl,
+        w: Math.max(6, Math.min(85, Number(resBrand.logoW) || 24)),
+        x: hasCustomX ? Math.max(0, Math.min(94, Number(resBrand.logoX))) : null,
+        y: Math.max(0, Math.min(85, Number(resBrand.logoY) || 0)),
+        align: (resBrand.logoAlign === 'left' || resBrand.logoAlign === 'right') ? resBrand.logoAlign : 'center'
+      };
+    }
+  }
+  let resFooter = null;
+  if (needFootUpload) {
+    const footUrl = await resFooterPromise;
+    if (footUrl) {
+      resFooter = {
+        url: footUrl,
+        h: resFootInfo.h,
+        size: resFootInfo.size,
+        repeat: resFootInfo.repeat,
+        pos: resFootInfo.pos,
+        onRes: !!resFootInfo.onRes,
+        onWel: !!resFootInfo.onWel
+      };
+    }
+  }
+  const activeResWin = result ? T('result photo window', () => (typeof getActiveResWin === 'function' ? getActiveResWin(tVw, tVh) : null), null) : null;
+  const resWinPayload = activeResWin ? {
+    x: activeResWin.x,
+    y: activeResWin.y,
+    w: activeResWin.w,
+    h: activeResWin.h,
+    r: Number(activeResWin.r) || 0,
+    fit: activeResWin.fit === 'cover' ? 'cover' : 'contain'
+  } : null;
+  let resBtnPayload = null;
+  if (result && typeof resBtn !== 'undefined' && resBtn) {
+    const scanIconUrl = await rbScanIconPromise;
+    const printIconUrl = await rbPrintIconPromise;
+    const doneIconUrl = await rbDoneIconPromise;
+    resBtnPayload = T('result buttons', () => {
+      const lay = (resBtn.layout === 'icon' || resBtn.layout === 'floating-top') ? resBtn.layout : 'default';
+      const isIcon = lay === 'icon';
+      const isTop = lay === 'floating-top';
+      const hexRe = new RegExp('^#[0-9a-f]{6}$', 'i');
+      const hexOk = (v) => hexRe.test(v || '');
+      const contrast = (hex) => (typeof rbHexContrast === 'function' ? rbHexContrast(hex) : '#ffffff');
+      const hasTileInk = hexOk(resBtn.tileInk);
+      const hasLblInk = hexOk(resBtn.labelInk);
+      const hasScanBg = hexOk(resBtn.scanBg);
+      const hasDoneBg = hexOk(resBtn.doneBg);
+      const hasPos = (isIcon || isTop) && resBtn.posX != null && isFinite(Number(resBtn.posX)) && resBtn.posY != null && isFinite(Number(resBtn.posY))
+        && !(tVw > 0 && tVh > 0 && typeof resLayoutAdapts === 'function' && resLayoutAdapts(tVw, tVh));
+      let autoTop = null;
+      if (isTop && !hasPos && typeof getResLogoBoxPct === 'function') {
+        const topLb = getResLogoBoxPct(tVw || 1600, tVh || 900);
+        if (topLb && topLb.yPct < 22 && topLb.xPct < 70 && (topLb.xPct + topLb.wPct) > 30) {
+          autoTop = Math.min(48, Math.round((topLb.yPct + topLb.hPct + 2.4) * 10) / 10);
+        }
+      }
+      return {
+        layout: lay,
+        scale: Math.max(0.6, Math.min(1.6, (Number(resBtn.scale) || 100) / 100)),
+        radius: Math.max(0, Math.min(50, Number(resBtn.radius) || 0)),
+        font: resBtn.font || '',
+        tileInk: hasTileInk ? resBtn.tileInk : '',
+        labelInk: hasLblInk ? resBtn.labelInk : '',
+        hideCardBox: !!resBtn.hideCardBox,
+        showDeleteBtn: !!(isTop && resBtn.showDeleteBtn),
+        hasPos,
+        posX: hasPos ? Math.max(4, Math.min(96, Number(resBtn.posX))) : null,
+        posY: hasPos ? Math.max(4, Math.min(96, Number(resBtn.posY))) : null,
+        autoTop,
+        scanBg: hasScanBg ? resBtn.scanBg : '',
+        scanInk: hasScanBg ? (hasTileInk ? resBtn.tileInk : contrast(resBtn.scanBg)) : '',
+        scanIcon: scanIconUrl || '',
+        scanHeading: resBtn.scanHeading || 'SCAN',
+        scanCaption: resBtn.scanCaption || '',
+        printIcon: printIconUrl || '',
+        printHeading: resBtn.printHeading || '',
+        printCaption: resBtn.printCaption || '',
+        doneBg: hasDoneBg ? resBtn.doneBg : '',
+        doneInk: hasDoneBg ? (hasTileInk ? resBtn.tileInk : contrast(resBtn.doneBg)) : '',
+        doneIcon: doneIconUrl || '',
+        doneHeading: resBtn.doneHeading || '',
+        doneCaption: resBtn.doneCaption || ''
+      };
+    }, null);
+  }
+
   let clogo = null;
   if (!psMode) {
     try {
@@ -77059,6 +77222,12 @@ async function buildAndPushTabletState() {
     clogo,
     isResult: result,
     resTheme,
+    resBg,
+    qrOwnBg,
+    resLogo,
+    resFooter,
+    resWin: resWinPayload,
+    resBtn: resBtnPayload,
     printBtnTheme,
     showQr,
     qrs,
@@ -77246,6 +77415,8 @@ function tabletBridgePushEvent(what, a, b, c, d) {
       tabletOverlayCssUrl().then((u) => { if (u) api.sendEvent({ type: 'ovcss', url: u }); }).catch(() => { });
     } else if (what === 'printbeatEnd') {
       api.sendEvent({ type: 'printbeatEnd' });
+    } else if (what === 'reveal') {
+      api.sendEvent({ type: 'reveal', style: String(a || '') });
     } else if (what === 'lookup') {
       api.sendEvent({ type: 'lookup', on: !!a });   // "Look up!" arrows over the camera
     }
@@ -77380,6 +77551,7 @@ function renderTabletBridgeSetup(info) {
   }
   if (wasGuest !== tabletBridge.guestConnected) {
     try { updateGuestStatus(); } catch (e) { }
+    try { if (typeof pvGuestShapeChanged === 'function') pvGuestShapeChanged(); } catch (e) { }
     try { if (typeof applyStageAspect === 'function') applyStageAspect(); else if (typeof updateFullStage === 'function') updateFullStage(); } catch (e) { }
     if (tabletBridge.guestConnected) {
       tabletBridgeSync();
@@ -77455,6 +77627,7 @@ function renderTabletBridgeSetup(info) {
         const prevAr = prev && prev.vh ? (prev.vw / prev.vh) : 0;
         const nextAr = vw / vh;
         tabletBridge.viewport = { vw, vh };
+        try { if (typeof pvGuestShapeChanged === 'function') pvGuestShapeChanged(); } catch (e) { }
         if (act.init) {
           tabletSoundSync(true);
           tabletBridgeSync();
@@ -77492,6 +77665,16 @@ function renderTabletBridgeSetup(info) {
     }
     if (a === 'nextGuest') {
       if (state === 'result' && typeof resetForNextGuest === 'function') resetForNextGuest();
+      return;
+    }
+    if (a === 'deleteSession') {
+      if (state !== 'result') return;
+      try { qrGeneration++; } catch (e) { }
+      try { if (typeof lastSessionThumbUrl !== 'undefined') lastSessionThumbUrl = ''; } catch (e) { }
+      try { if (typeof syncWelcomeLastThumb === 'function') syncWelcomeLastThumb(); } catch (e) { }
+      try { if (Array.isArray(shotCanvases)) shotCanvases = []; } catch (e) { }
+      if (typeof resetForNextGuest === 'function') resetForNextGuest();
+      if (typeof showToast === 'function') showToast('Session deleted.', 2600);
       return;
     }
     if (a === 'print') {
@@ -101796,6 +101979,16 @@ function renderTabletBridgeSetup(info) {
         b.classList.toggle('rb-top', fl.isTop);
         b.classList.toggle('rb-nobox', !!rb.hideCardBox || fl.isTop);
         b.classList.toggle('rb-pos-custom', fl.hasPos);
+        if (fl.isTop && !fl.hasPos && typeof getResLogoBoxPct === 'function') {
+          var gTopLb = getResLogoBoxPct((gwB && gwB.innerWidth) || 1600, (gwB && gwB.innerHeight) || 900);
+          if (gTopLb && gTopLb.yPct < 22 && gTopLb.xPct < 70 && (gTopLb.xPct + gTopLb.wPct) > 30) {
+            st.setProperty('--rb-auto-top', Math.min(48, Math.round((gTopLb.yPct + gTopLb.hPct + 2.4) * 10) / 10) + 'vh');
+          } else {
+            st.removeProperty('--rb-auto-top');
+          }
+        } else {
+          st.removeProperty('--rb-auto-top');
+        }
         var isCustomMode = fl.isIcon || fl.isTop;
         var hasQr = G.qrw && !G.qrw.classList.contains('hide') && !hideQrOn && !printFirstHolding;
         var showScan = isCustomMode && hasQr;
@@ -104255,6 +104448,9 @@ function renderTabletBridgeSetup(info) {
         try {
           if (typeof localGuestOpen === 'function' && localGuestOpen() && guestWin.innerWidth > 0 && guestWin.innerHeight > 0) {
             return { w: guestWin.innerWidth, h: guestWin.innerHeight, guest: true };
+          }
+          if (typeof tabletGuestOpen === 'function' && tabletGuestOpen() && typeof tabletBridge !== 'undefined' && tabletBridge && tabletBridge.viewport && tabletBridge.viewport.vw > 0 && tabletBridge.viewport.vh > 0) {
+            return { w: tabletBridge.viewport.vw, h: tabletBridge.viewport.vh, guest: true };
           }
         } catch (e) { }
         return { w: window.innerWidth || 0, h: window.innerHeight || 0, guest: false };

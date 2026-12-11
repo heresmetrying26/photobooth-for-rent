@@ -421,6 +421,13 @@ class RovingBridgeActivity : AppCompatActivity() {
                 }
 
                 override fun getDefaultBrightness(): Int = defaultBrightness
+
+                override fun deskEditPresets(): List<DeskEditPreset> = this@RovingBridgeActivity.deskEditPresets
+
+                override fun refreshDeskEditPresets(onDone: () -> Unit) {
+                    val t = targetUrl.trim()
+                    if (t.isNotEmpty()) syncDeskPrinterState(t, onDone)
+                }
             }
         )
 
@@ -3783,11 +3790,13 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
     }
 
-    private fun savePendingPhotoFile(bytes: ByteArray): File? {
+    private fun savePendingPhotoFile(bytes: ByteArray, deskPresetId: String = ""): File? {
         return try {
             val dir = getPendingDir()
             val seq = pendingSeq.incrementAndGet() % 10000
-            val baseName = String.format(Locale.US, "rove_%013d_%04d.jpg", System.currentTimeMillis(), seq)
+            // "__dp-<id>": the laptop desk applies that "My preset" when the photo arrives (see deskAdd in the booth page).
+            val tag = if (PhotoEdit.DESK_PRESET_ID_RE.matches(deskPresetId)) "__dp-$deskPresetId" else ""
+            val baseName = String.format(Locale.US, "rove_%013d_%04d%s.jpg", System.currentTimeMillis(), seq, tag)
             val tmp = File(dir, "$baseName.tmp")
             val dest = File(dir, baseName)
             tmp.outputStream().use { out ->
@@ -4744,7 +4753,32 @@ class RovingBridgeActivity : AppCompatActivity() {
         }, "test-connection").start()
     }
 
-    private fun syncDeskPrinterState(deskBaseUrl: String) {
+    // The laptop Photographer Desk's "My presets" (from /rove-state), offered in the Studio editor's Tune & Presets tab.
+    @Volatile private var deskEditPresets: List<DeskEditPreset> = emptyList()
+
+    private fun parseDeskEditPresets(j: JSONObject): List<DeskEditPreset> {
+        val arr = j.optJSONArray("editPresets") ?: return emptyList()
+        val out = ArrayList<DeskEditPreset>()
+        for (i in 0 until minOf(arr.length(), 30)) {
+            val p = arr.optJSONObject(i) ?: continue
+            val id = p.optString("id", "")
+            val name = p.optString("name", "").trim()
+            if (!PhotoEdit.DESK_PRESET_ID_RE.matches(id) || name.isEmpty()) continue
+            val adj = HashMap<String, Int>()
+            p.optJSONObject("adj")?.let { a ->
+                val keys = a.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = a.optDouble(k, Double.NaN)
+                    if (!v.isNaN()) adj[k] = v.toInt().coerceIn(-100, 100)
+                }
+            }
+            out.add(DeskEditPreset(id, name.take(30), adj))
+        }
+        return out
+    }
+
+    private fun syncDeskPrinterState(deskBaseUrl: String, onPresets: (() -> Unit)? = null) {
         val clean = cleanUrl(deskBaseUrl)
         if (clean.isEmpty() || !::printerManager.isInitialized) return
         Thread({
@@ -4755,6 +4789,8 @@ class RovingBridgeActivity : AppCompatActivity() {
                 if (c.responseCode in 200..299) {
                     val body = c.inputStream.bufferedReader().use { it.readText() }
                     val j = JSONObject(body)
+                    deskEditPresets = parseDeskEditPresets(j)
+                    if (onPresets != null) mainHandler.post { onPresets() }
                     val pName = j.optString("printerName", "")
                     val arr = j.optJSONArray("printers")
                     val list = ArrayList<String>()
@@ -4783,15 +4819,18 @@ class RovingBridgeActivity : AppCompatActivity() {
             startQrScanner()
             return
         }
+        // With a laptop "My preset" picked, only the crop is baked here: the desk applies the real preset (named in the file).
+        val deskPresetId = edit.laptopPresetId()
+        val sendEdit = if (deskPresetId.isNotEmpty()) edit.resetTone() else edit
         ingestExecutor.execute {
             try {
-                val out = if (edit.hasAnyEdits()) {
-                    printerManager.renderBakedEditJpeg(file, edit) ?: file.readBytes()
+                val out = if (sendEdit.hasAnyEdits()) {
+                    printerManager.renderBakedEditJpeg(file, sendEdit) ?: file.readBytes()
                 } else {
                     file.readBytes()
                 }
                 if (out.isEmpty()) return@execute
-                val pending = savePendingPhotoFile(out)
+                val pending = savePendingPhotoFile(out, deskPresetId)
                 if (pending != null) {
                     mainHandler.post {
                         Toast.makeText(this, "📤 Queued for Laptop Photographer Desk!", Toast.LENGTH_SHORT).show()

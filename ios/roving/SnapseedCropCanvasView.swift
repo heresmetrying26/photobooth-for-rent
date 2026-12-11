@@ -1,6 +1,13 @@
 import UIKit
 import CoreGraphics
 
+/// A laptop Photographer Desk "My preset" (from /rove-state editPresets): desk slider keys b, c, sh, s, w, skb, …
+struct DeskEditPreset: Equatable {
+    let id: String
+    let name: String
+    let adj: [String: Int]
+}
+
 /**
  * Non-destructive per-shot edit model shared between iOS Snapseed-style editor
  * and the 300 DPI CoreGraphics print compositor (mirrors Android PhotoEdit).
@@ -19,6 +26,33 @@ struct PhotoEdit: Equatable {
     var saturation: Int = 0              // -50 .. +50 (-50 = B&W)
     var warmth: Int = 0                  // -30 .. +30
     var presetKey: String = "none"
+    // One of the laptop Photographer Desk's "My presets" (presetKey "desk"). The phone only shows a close version with its own
+    // sliders; the photo goes to the desk tagged with this id and the desk applies the real preset. Moving a slider or picking
+    // a built-in preset changes presetKey, which drops it.
+    var deskPresetId: String = ""
+
+    static func isDeskPresetId(_ s: String) -> Bool {
+        return s.range(of: "^p[A-Za-z0-9]{6,24}$", options: .regularExpression) != nil
+    }
+
+    /// The laptop preset id to send with the photo, or "" when none is picked (or it was changed afterwards).
+    var laptopPresetId: String {
+        return (presetKey == "desk" && PhotoEdit.isDeskPresetId(deskPresetId)) ? deskPresetId : ""
+    }
+
+    /// Picks a laptop "My preset": sets the phone sliders to the nearest look (desk ranges are wider) for the preview.
+    func withDeskPreset(_ p: DeskEditPreset) -> PhotoEdit {
+        var c = self
+        func a(_ k: String) -> Int { return p.adj[k] ?? 0 }
+        c.exposure = max(-30, min(40, a("b") / 2 + a("skb") / 10))   // skin brightness lifts faces: a little more exposure here
+        c.contrast = max(-30, min(40, a("c") * 6 / 10))
+        c.shadows = max(0, min(40, a("sh") * 4 / 10))
+        c.saturation = max(-50, min(50, a("s") / 2))                  // desk -100 = black & white = phone -50
+        c.warmth = max(-30, min(30, a("w") * 6 / 10))
+        c.presetKey = "desk"
+        c.deskPresetId = p.id
+        return c
+    }
 
     var hasCropEdits: Bool {
         zoom > 1.005 || abs(panX) > 0.002 || abs(panY) > 0.002 ||

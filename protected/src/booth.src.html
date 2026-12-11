@@ -76954,8 +76954,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         deskRender();
         if (deskAutoOn && deskOrientMode && !it.bad) deskAutoSoon(400);
       }
+      // The roving phone app tags a photo "__dp-<preset id>" in its file name when the photographer picked one of My presets
+      // there. The desk applies that preset itself, so the photo gets the full look (skin tone, noise, highlights included).
+      var DESK_PHONE_PRESET_RE = /__dp-(p[A-Za-z0-9]{6,24})(?=[ .(]|$)/;
+      function deskPhonePreset(name) {
+        var m = DESK_PHONE_PRESET_RE.exec(String(name || ''));
+        if (!m || typeof myEditPresets === 'undefined' || !Array.isArray(myEditPresets)) return null;
+        for (var i = 0; i < myEditPresets.length; i++) if (myEditPresets[i].id === m[1]) return myEditPresets[i];
+        return null;
+      }
       function deskAdd(blob, name, phone) {
         var initAdj = (typeof deskDefaultAdj !== 'undefined' && deskDefaultAdj) ? Object.assign({}, deskDefaultAdj) : null;
+        if (phone && name) {
+          var dp = deskPhonePreset(name);
+          if (dp) { var dpa = deskAdjClean(dp.adj); initAdj = dpa ? Object.assign({}, dpa) : null; }   // a deleted preset: the desk default
+          name = String(name).replace(DESK_PHONE_PRESET_RE, '');
+        }
         var it = { id: ++deskSeq, blob: blob, name: name || ('photo ' + deskSeq), used: false, printed: false, adj: initAdj, crop: null, thumb: '', pthumb: '', w: 0, h: 0, orient: '', canvas: null, phone: !!phone, createdAt: Date.now() };
         deskQueue.push(it);
         deskRender();
@@ -78056,6 +78070,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function renderMyEditPresets() {
         var listEl = document.getElementById('deskEdMyList'), menu = document.getElementById('deskEdMyMenu');
+        try { deskRemoteMark(); } catch (e) { }   // the roving phone app lists My presets too (deskRemoteState.editPresets)
         if (!listEl) return;
         listEl.innerHTML = '';
         var cur = JSON.stringify(deskAdjClean(deskEd.adj) || {});
@@ -81502,7 +81517,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           printers: availPrinters,
           autoPrint: !!(typeof autoPrint !== 'undefined' && autoPrint),
           paperSize: activePaper,
-          copies: Math.max(1, Math.min(20, Number(deskCopies) || 1))
+          copies: Math.max(1, Math.min(20, Number(deskCopies) || 1)),
+          // My presets for the roving phone app: it shows the names, sends the id back in the photo name (deskAdd applies it)
+          editPresets: (typeof myEditPresets !== 'undefined' && Array.isArray(myEditPresets) ? myEditPresets : []).slice(0, 30)
+            .map(function (p) { return { id: p.id, name: p.name, adj: p.adj || {} }; })
         };
         if (deskLast) st.lastResult = { sessionNumber: deskLast.sessionNumber || 1, qrUrl: deskLast.qrUrl || '', thumb: deskLast.thumb || '', label: deskLast.label || '', printing: !!deskLast.printing, at: deskLast.at || Date.now() };
         return st;

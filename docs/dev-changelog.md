@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-11 - Laptop desk "My presets" in the Roving phone apps (Android + iPhone) (unreleased)
+
+- **Request:** presets saved in the laptop Photographer Desk should show in the roving photoman app as a one-tap option. Owner chose "the laptop applies it" (not porting the desk engine to the phones).
+- **Laptop -> phone:** `deskRemoteState()` adds `editPresets: [{ id, name, adj }]` (from `myEditPresets`); `renderMyEditPresets` calls `deskRemoteMark()` so changes are pushed. `desktop/lib/photos.mjs` `roveStateSet` whitelists it (max 30, id `^p[A-Za-z0-9]{6,24}$`, name 30 chars, adj keys `[a-z]{1,4}` clamped -100..100) and `/rove-state` serves it.
+- **Phone:** `PhotoEdit.deskPresetId` + `presetKey "desk"`; `withDeskPreset` maps desk keys to the 5 phone sliders for a preview only (exposure = b/2 + skb/10, contrast = c*0.6, shadows = sh*0.4, saturation = s/2, warmth = w*0.6). Chips "💻 <name>" first in Tune & Presets; the list is re-read from `/rove-state` each time the editor opens. A slider move or built-in preset changes `presetKey`, so `laptopPresetId()` is "" again.
+- **Phone -> laptop:** Send to Desk with a laptop preset bakes the crop only (`resetTone()`) and names the pending file `rove_<ms>_<seq>__dp-<id>.jpg`. The laptop keeps the name (`<base36>_` prefix, ` (n)` on clashes); `deskAdd(blob, name, phone)` reads `DESK_PHONE_PRESET_RE`, sets `it.adj` to that preset (instead of the desk default) and strips the tag from the shown name. A preset deleted on the desk falls back to the desk default.
+- **Limits:** prints made straight from the phone use the phone's close version (no skin tone / noise / highlights / sharpness). Only the laptop app serves `/rove-state`, so the phone sees presets only when paired with a laptop desk.
+- **Checked:** `scripts/test-roving-desk-presets.mjs` (real share server: rove-state cleaning, upload keeps the tag, the booth's own tag reader), test-rove-control, assemble --check, booth-startup, camera-quality. Kotlin and Swift NOT compiled here (no Android SDK / Xcode); no phone or laptop run.
+
 ## 2026-12-10 - Guest Change layout + Cancel photos confirm, custom frame order, skin tone enhance, My presets (unreleased)
 
 - **Client requests (Messenger):** go back to the layouts from "Are you ready?" on the guest monitor; cancel a whole session while shooting and return to the layouts; arrange the order of customised frames; roving photographer wants Lightroom-like bright, soft skin and their own saved edit presets on their account.

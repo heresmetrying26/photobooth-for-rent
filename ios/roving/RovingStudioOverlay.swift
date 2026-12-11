@@ -12,6 +12,10 @@ protocol RovingStudioDelegate: AnyObject {
     func studioSendPhotoToLaptopDesk(url: URL, edit: PhotoEdit)
     func studioPresenterViewController() -> UIViewController
     func studioShowToast(_ message: String)
+    /// The laptop desk's "My presets" (empty until the desk QR is scanned / the desk has none).
+    func studioDeskEditPresets() -> [DeskEditPreset]
+    /// Asks the laptop for its current "My presets"; onDone runs on the main thread when they arrived.
+    func studioRefreshDeskEditPresets(_ onDone: @escaping () -> Void)
 }
 
 /**
@@ -57,6 +61,8 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
 
     private var applyToneToNewShots = false
     private var defaultToneTemplate = PhotoEdit()
+    private var shownDeskPresets: [DeskEditPreset] = []
+    private var deskPresetHintShown = false
 
     private var liveViewOn = false
     private var liveThread: Thread?
@@ -245,6 +251,11 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         cropCanvas.edit = editorDraft
         cropCanvas.comparingOriginal = false
         syncEditorControls()
+        // Presets saved on the laptop desk since the last check show up without restarting the app.
+        delegate?.studioRefreshDeskEditPresets { [weak self] in
+            guard let self = self, !self.editorOverlay.isHidden else { return }
+            self.syncEditorControls()
+        }
 
         stateLock.lock(); sheetRenderGen += 1; let gen = sheetRenderGen; stateLock.unlock()
         let ovPath = printerMgr.activeOverlayPath
@@ -1404,6 +1415,15 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
 
         let presets: [(String, String)] = [("none", "Original"), ("airy", "Bright & Airy"), ("pop", "Event Pop"), ("warm", "Warm Glow"), ("bw", "B&W")]
         for v in presetChipsStack.arrangedSubviews { v.removeFromSuperview() }
+        // The laptop Photographer Desk's "My presets" come first: one tap. The phone shows a close version; the laptop
+        // applies the full preset (skin tone, noise, highlights) when the photo is sent to the desk.
+        shownDeskPresets = delegate?.studioDeskEditPresets() ?? []
+        for (i, p) in shownDeskPresets.enumerated() {
+            let active = editorDraft.laptopPresetId == p.id
+            let b = makePill("💻 " + p.name, bg: active ? "#2EA66B" : "#3A2F5C", fg: .white, action: #selector(deskPresetChipTapped(_:)))
+            b.tag = i
+            presetChipsStack.addArrangedSubview(b)
+        }
         for (i, pair) in presets.enumerated() {
             let active = editorDraft.presetKey == pair.0
             let b = makePill(pair.1, bg: active ? "#2EA66B" : "#252534", fg: .white, action: #selector(presetChipTapped(_:)))
@@ -2014,6 +2034,17 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         editorDraft.panY = 0
         cropCanvas.edit = editorDraft
         syncEditorControls()
+    }
+
+    @objc private func deskPresetChipTapped(_ sender: UIButton) {
+        guard sender.tag >= 0 && sender.tag < shownDeskPresets.count else { return }
+        editorDraft = editorDraft.withDeskPreset(shownDeskPresets[sender.tag])
+        cropCanvas.edit = editorDraft
+        syncEditorControls()
+        if !deskPresetHintShown {
+            deskPresetHintShown = true
+            delegate?.studioShowToast("Laptop preset: the laptop applies the full look when you Send to Desk")
+        }
     }
 
     @objc private func presetChipTapped(_ sender: UIButton) {

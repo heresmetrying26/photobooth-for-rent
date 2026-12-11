@@ -18,6 +18,9 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
+/** A laptop Photographer Desk "My preset" (from /rove-state editPresets): desk slider keys b, c, sh, s, w, skb, … */
+data class DeskEditPreset(val id: String, val name: String, val adj: Map<String, Int>)
+
 /**
  * Non-destructive per-shot photo edit parameters shared between
  * the interactive Snapseed-style editor and the 300 DPI print compositor.
@@ -35,8 +38,35 @@ data class PhotoEdit(
     val shadows: Int = 0,               // 0 .. +40
     val saturation: Int = 0,            // -50 .. +50 (-50 = B&W)
     val warmth: Int = 0,                // -30 .. +30
-    val presetKey: String = "none"
+    val presetKey: String = "none",
+    // One of the laptop Photographer Desk's "My presets" (presetKey "desk"). The phone only shows a close version with its own
+    // sliders; the photo goes to the desk tagged with this id and the desk applies the real preset. Moving a slider or picking
+    // a built-in preset changes presetKey, which drops it.
+    val deskPresetId: String = ""
 ) {
+    /** The laptop preset id to send with the photo, or "" when none is picked (or it was changed afterwards). */
+    fun laptopPresetId(): String =
+        if (presetKey == "desk" && DESK_PRESET_ID_RE.matches(deskPresetId)) deskPresetId else ""
+
+    /** Picks a laptop "My preset": sets the phone sliders to the nearest look (desk ranges are wider) for the preview. */
+    fun withDeskPreset(id: String, adj: Map<String, Int>): PhotoEdit {
+        fun a(k: String) = adj[k] ?: 0
+        val skin = a("skb")                                   // skin brightness lifts faces: a little more exposure here
+        return copy(
+            exposure = (a("b") / 2 + skin / 10).coerceIn(-30, 40),
+            contrast = (a("c") * 6 / 10).coerceIn(-30, 40),
+            shadows = (a("sh") * 4 / 10).coerceIn(0, 40),
+            saturation = (a("s") / 2).coerceIn(-50, 50),      // desk -100 = black & white = phone -50
+            warmth = (a("w") * 6 / 10).coerceIn(-30, 30),
+            presetKey = "desk",
+            deskPresetId = id
+        )
+    }
+
+    companion object {
+        val DESK_PRESET_ID_RE = Regex("^p[A-Za-z0-9]{6,24}$")
+    }
+
     fun hasCropEdits(): Boolean =
         zoom > 1.005f || abs(panX) > 0.002f || abs(panY) > 0.002f ||
             (rotate90 % 360) != 0 || abs(straightenDeg) > 0.05f || flipH || aspectKey != "frame"

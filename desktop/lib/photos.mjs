@@ -1167,6 +1167,18 @@ export function roveStateSet(st) {
   }
   const printers = (Array.isArray(st.printers) ? st.printers : []).slice(0, 40)
     .map((p) => cleanText(p, 100)).filter(Boolean);
+  // The desk's "My presets", so the roving phone app can offer them. The phone sends the id back in the photo's name and
+  // the desk applies the preset itself (the phone only shows a close preview).
+  const editPresets = (Array.isArray(st.editPresets) ? st.editPresets : []).slice(0, 30).map((p) => {
+    if (!p || typeof p !== 'object' || !/^p[A-Za-z0-9]{6,24}$/.test(String(p.id || ''))) return null;
+    const name = cleanText(String(p.name == null ? '' : p.name).replace(/\s+/g, ' '), 30);
+    if (!name) return null;
+    const adj = {};
+    for (const [k, v] of Object.entries(p.adj && typeof p.adj === 'object' ? p.adj : {})) {
+      if (/^[a-z]{1,4}$/.test(k) && Number.isFinite(Number(v))) adj[k] = Math.max(-100, Math.min(100, Math.round(Number(v))));
+    }
+    return { id: String(p.id), name, adj };
+  }).filter(Boolean);
   const next = {
     layoutMode: cleanText(st.layoutMode, 80) || 'match',
     fillMode: st.fillMode === 'repeat1' ? 'repeat1' : 'multi',
@@ -1183,6 +1195,7 @@ export function roveStateSet(st) {
     lastResult,
     printerName: cleanText(st.printerName, 100),
     printers,
+    editPresets,
     autoPrint: !!st.autoPrint,
     paperSize: cleanText(st.paperSize, 40),
     copies: numIn(st.copies, 1, 20, 1)

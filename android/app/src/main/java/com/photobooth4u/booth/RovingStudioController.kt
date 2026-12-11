@@ -72,6 +72,10 @@ class RovingStudioController(
         fun onLaunchPhoneCamera()
         fun onSendPhotoToLaptopDesk(file: File, edit: PhotoEdit)
         fun getDefaultBrightness(): Int
+        /** The laptop desk's "My presets" (empty until the desk QR is scanned / the desk has none). */
+        fun deskEditPresets(): List<DeskEditPreset>
+        /** Asks the laptop for its current "My presets"; onDone runs on the main thread when they arrived. */
+        fun refreshDeskEditPresets(onDone: () -> Unit)
     }
 
     data class StudioShot(
@@ -102,6 +106,7 @@ class RovingStudioController(
     // Reusable tone defaults for new shots (when photographer dials in venue lighting)
     @Volatile private var applyToneToNewShots = false
     @Volatile private var defaultToneTemplate = PhotoEdit()
+    private var deskPresetHintShown = false
 
     // Main Studio Views
     lateinit var studioRoot: FrameLayout
@@ -263,6 +268,8 @@ class RovingStudioController(
         cropCanvas.edit = editorDraft
         cropCanvas.comparingOriginal = false
         syncEditorControls()
+        // Presets saved on the laptop desk since the last check show up without restarting the app.
+        callbacks.refreshDeskEditPresets { if (editorOverlay.visibility == View.VISIBLE) syncEditorControls() }
 
         val gen = sheetRenderGen.incrementAndGet()
         val ovPath = printerMgr.activeOverlayPath
@@ -1634,6 +1641,20 @@ class RovingStudioController(
             }
 
             presetChipsRow.removeAllViews()
+            // The laptop Photographer Desk's "My presets" come first: one tap. The phone shows a close version; the laptop
+            // applies the full preset (skin tone, noise, highlights) when the photo is sent to the desk.
+            for (lp in callbacks.deskEditPresets()) {
+                val active = editorDraft.laptopPresetId() == lp.id
+                presetChipsRow.addView(makeBtn("💻 " + lp.name, if (active) "#2EA66B" else "#3A2F5C", textSp = 11.5f, heightDp = 32, radDp = 9) {
+                    editorDraft = editorDraft.withDeskPreset(lp.id, lp.adj)
+                    cropCanvas.edit = editorDraft
+                    syncEditorControls()
+                    if (!deskPresetHintShown) {
+                        deskPresetHintShown = true
+                        Toast.makeText(activity, "Laptop preset: the laptop applies the full look when you Send to Desk", Toast.LENGTH_LONG).show()
+                    }
+                }.apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)).apply { rightMargin = dp(6) } })
+            }
             val presets = listOf("none" to "Original", "airy" to "Bright & Airy", "pop" to "Event Pop", "warm" to "Warm Glow", "bw" to "B&W")
             for ((k, lbl) in presets) {
                 val active = editorDraft.presetKey == k

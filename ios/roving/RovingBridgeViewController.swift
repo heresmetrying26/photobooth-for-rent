@@ -2131,7 +2131,7 @@ final class RovingBridgeViewController: UIViewController,
         }
     }
 
-    private func savePendingPhotoFile(_ data: Data) -> URL? {
+    private func savePendingPhotoFile(_ data: Data, deskPresetId: String = "") -> URL? {
         let dir = pendingDir()
         stateLock.lock()
         pendingSeq = (pendingSeq + 1) % 10000
@@ -2139,7 +2139,9 @@ final class RovingBridgeViewController: UIViewController,
         stateLock.unlock()
 
         let ms = Int64(Date().timeIntervalSince1970 * 1000.0)
-        let baseName = String(format: "rove_%013lld_%04d.jpg", ms, Int32(seq))
+        // "__dp-<id>": the laptop desk applies that "My preset" when the photo arrives (see deskAdd in the booth page).
+        let tag = PhotoEdit.isDeskPresetId(deskPresetId) ? "__dp-\(deskPresetId)" : ""
+        let baseName = String(format: "rove_%013lld_%04d", ms, Int32(seq)) + tag + ".jpg"
         let tmp = dir.appendingPathComponent("\(baseName).tmp")
         let dest = dir.appendingPathComponent(baseName)
         do {
@@ -2737,7 +2739,26 @@ final class RovingBridgeViewController: UIViewController,
         }.resume()
     }
 
-    private func syncDeskPrinterState(_ baseUrl: String) {
+    /// The laptop Photographer Desk's "My presets" (from /rove-state), offered in the Studio editor. Main thread only.
+    private var deskEditPresets: [DeskEditPreset] = []
+
+    private static func parseDeskEditPresets(_ j: [String: Any]) -> [DeskEditPreset] {
+        guard let arr = j["editPresets"] as? [[String: Any]] else { return [] }
+        var out: [DeskEditPreset] = []
+        for p in arr.prefix(30) {
+            let id = (p["id"] as? String) ?? ""
+            let name = ((p["name"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard PhotoEdit.isDeskPresetId(id), !name.isEmpty else { continue }
+            var adj: [String: Int] = [:]
+            for (k, v) in (p["adj"] as? [String: Any]) ?? [:] {
+                if let n = v as? NSNumber { adj[k] = max(-100, min(100, n.intValue)) }
+            }
+            out.append(DeskEditPreset(id: id, name: String(name.prefix(30)), adj: adj))
+        }
+        return out
+    }
+
+    private func syncDeskPrinterState(_ baseUrl: String, onPresets: (() -> Void)? = nil) {
         let clean = cleanUrl(baseUrl)
         guard !clean.isEmpty, let url = URL(string: "\(clean)/rove-state") else { return }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3.5)
@@ -2747,6 +2768,11 @@ final class RovingBridgeViewController: UIViewController,
             if let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode),
                let d = data,
                let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+                let presets = RovingBridgeViewController.parseDeskEditPresets(j)
+                DispatchQueue.main.async {
+                    self.deskEditPresets = presets
+                    onPresets?()
+                }
                 let pName = (j["printerName"] as? String) ?? ""
                 let list = (j["printers"] as? [String]) ?? []
                 self.printerManager.updateDeskInfo(url: clean, printerName: pName, printers: list)
@@ -2913,15 +2939,18 @@ final class RovingBridgeViewController: UIViewController,
             startQrScanner()
             return
         }
+        // With a laptop "My preset" picked, only the crop is baked here: the desk applies the real preset (named in the file).
+        let deskPresetId = edit.laptopPresetId
+        let sendEdit = deskPresetId.isEmpty ? edit : edit.resetTone()
         ingestQueue.async { [weak self] in
             guard let self = self else { return }
             let raw: Data?
-            if edit.hasAnyEdits {
-                raw = self.printerManager.renderBakedEditJpeg(sourceUrl: url, edit: edit) ?? (try? Data(contentsOf: url))
+            if sendEdit.hasAnyEdits {
+                raw = self.printerManager.renderBakedEditJpeg(sourceUrl: url, edit: sendEdit) ?? (try? Data(contentsOf: url))
             } else {
                 raw = try? Data(contentsOf: url)
             }
-            guard let bytes = raw, !bytes.isEmpty, self.savePendingPhotoFile(bytes) != nil else { return }
+            guard let bytes = raw, !bytes.isEmpty, self.savePendingPhotoFile(bytes, deskPresetId: deskPresetId) != nil else { return }
             DispatchQueue.main.async {
                 self.showToast("📤 Queued for Laptop Photographer Desk!")
                 self.refreshQueueUi()
@@ -2932,6 +2961,15 @@ final class RovingBridgeViewController: UIViewController,
 
     func studioPresenterViewController() -> UIViewController {
         return self
+    }
+
+    func studioDeskEditPresets() -> [DeskEditPreset] {
+        return deskEditPresets
+    }
+
+    func studioRefreshDeskEditPresets(_ onDone: @escaping () -> Void) {
+        let t = currentTargetUrl()
+        if !cleanUrl(t).isEmpty { syncDeskPrinterState(t, onPresets: onDone) }
     }
 
     func studioShowToast(_ message: String) {

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.175', date: '2026-12-11' },
   { version: '1.1.174', date: '2026-12-11' },
   { version: '1.1.173', date: '2026-12-11' },
   { version: '1.1.172', date: '2026-12-11' },
@@ -465,6 +466,15 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-11', title: 'Desktop 1.1.175, Android 1.2.90, iPad & iPhone 1.1.96 & Website: phone GCash confirmation, Change layout switch, calibrated filters, and GIF frame fix', for: ['website', 'app', 'android', 'ipad'], app: '1.1.175', android: '1.2.90', ipad: '1.1.96',
+    items: [
+      '↩️ New Setup option (Setup, Session, Timer & retake options): Show Change layout on Are you ready? (on by default). Turn it off to lock in the layout guests picked while still letting them choose a filter before tapping start. Works on the booth screen, the guest monitor, and the iPad or Android guest screen.',
+      '📱 Laptop app with Your own GCash QR: confirm payments from the attendant\'s phone so guests never see the cashier PIN on the booth or iPad screen. Scan the QR in Setup, Payment, type the cashier PIN once, and tap Payment received as each guest pays. Optional switch: Ask for the PIN on every payment.',
+      '🎬 Custom frames and GIF videos: GIFs and GIF videos now keep each guest\'s own custom frame without stretching even when the next guest starts picking a different frame.',
+      '🎨 Refined photo filters: all 11 built-in looks are tuned to look more distinct while keeping natural skin tones across live preview, saved photos, guest screens, and iPad external cameras.'
+    ]
+  },
   {
     date: '2026-12-11', title: 'Desktop 1.1.174, Android 1.2.89, iPad & iPhone 1.1.95, Roving DSLR Bridge 1.1.11 / 1.0.8 & Website: Lightroom-style skin and masks, on the laptop and the roving phone', for: ['website', 'app', 'android', 'ipad'], app: '1.1.174', android: '1.2.89', ipad: '1.1.95',
     items: [

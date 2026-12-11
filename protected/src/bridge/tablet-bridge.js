@@ -455,7 +455,8 @@ async function buildAndPushTabletState() {
   const bgActive = !!(typeof bgGuestStream === 'function' && bgGuestStream());
   const filterCss = T('live filter', () => liveFilterCss(), '');
   const customLutOn = T('custom lut', () => typeof isCustomLutKey === 'function' && isCustomLutKey(filterKey), false);
-  const useRemoteStream = (bgActive || ((!!filterCss || customLutOn) && currentDeviceId === TABLET_CAM_ID) || (currentDeviceId !== TABLET_CAM_ID)) && !pickOpen && !result && !reviewing && !shotReview && (!welcome || liveCamShowing);
+  const lutStreamOn = T('lut live', () => typeof lutLiveActive === 'function' && lutLiveActive(), false);
+  const useRemoteStream = (bgActive || ((!!filterCss || customLutOn || lutStreamOn) && currentDeviceId === TABLET_CAM_ID) || (currentDeviceId !== TABLET_CAM_ID)) && !pickOpen && !result && !reviewing && !shotReview && (!welcome || liveCamShowing);
 
   syncRemoteFrameToBridge(useRemoteStream, bgActive);
 
@@ -770,8 +771,10 @@ async function buildAndPushTabletState() {
     useRemoteStream: !!useRemoteStream,
     remoteMirror: !!(mirror && !bgActive),
     mirror,
-    // What the tablet shows: the look plus Live view brightness (screen only; filterCss above still decides the stream).
-    filterCss: T('live preview', () => (typeof livePreviewCss === 'function' ? livePreviewCss() : filterCss), filterCss) || '',
+    // What the tablet shows: the look plus Live view brightness (screen only; skip duplicate colour CSS when lutLive already graded the remote stream).
+    filterCss: T('live preview', () => (lutStreamOn && useRemoteStream && typeof liveLutPreviewCss === 'function')
+      ? liveLutPreviewCss()
+      : (typeof livePreviewCss === 'function' ? livePreviewCss() : filterCss), filterCss) || '',
     resSrc,
     resFit,
     welVid,
@@ -784,6 +787,7 @@ async function buildAndPushTabletState() {
     inPause: document.body.classList.contains('stage-pause'),
     inReview: !!(sess && sess.reviewing),
     showReady: !!(psMode && ready && !pickOpen),
+    readyBackShow: !!(typeof guestReadyBackOn !== 'undefined' && guestReadyBackOn && psMode && ready && !pickOpen && (function () { const rb = document.getElementById('readyBackBtn'); return !!(rb && !rb.hidden); })()),
     readySub: readySub ? readySub.textContent : '',
     readyBtn: readyOverlay.classList.contains('hands') ? (fx.hands === 'smile' ? 'Smile to start' : 'Wave to start') : 'Start',
     pickOpen: !!pickOpen && !ed,
@@ -1170,6 +1174,7 @@ function renderTabletBridgeSetup(info) {
       return;
     }
     if (a === 'trigger') { if (!(document.getElementById('paySheet') && !document.getElementById('paySheet').hidden)) boothTrigger(true); return; }
+    if (a === 'readyBack') { const rb = document.getElementById('readyBackBtn'); if (rb && !rb.hidden && (typeof guestReadyBackOn === 'undefined' || guestReadyBackOn)) rb.click(); return; }
     if (a === 'readyStart') { if (readyStartBtn) readyStartBtn.click(); return; }
     if (a === 'pickLayout' && act.key) { if (pickOpen) finishPick(act.key); return; }
     if (a === 'pickBack') { if (pickOpen && pickBackAllowed) finishPick('__back__'); return; }

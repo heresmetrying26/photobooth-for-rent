@@ -331,6 +331,10 @@
           'uniform float uSize;',
           'uniform float uStrength;',
           'uniform float uSoftBias;',
+          'uniform float uVig;',
+          'uniform float uLeakMode;',
+          'uniform float uGrain;',
+          'uniform float uSeed;',
           'vec3 sampleSlice(float slice, float r, float g) {',
           '  float n = uSize;',
           '  float u = (slice * n + 0.5 + r * (n - 1.0)) / (n * n);',
@@ -348,6 +352,37 @@
           '  vec3 l1 = sampleSlice(b1, c.r, c.g);',
           '  vec3 graded = mix(c, mix(l0, l1, bf), uStrength);',
           '  if (uSoftBias > 0.0) graded = clamp(graded * 1.02 + (3.0 / 255.0), 0.0, 1.0);',
+          '  if (uGrain > 0.001) {',
+          '    float luma = dot(graded, vec3(0.299, 0.587, 0.114));',
+          '    float midW = 0.34 + 0.66 * (4.0 * luma * (1.0 - luma));',
+          '    vec2 cell = floor(vUv * vec2(520.0, 520.0));',
+          '    float h1 = fract(sin(dot(cell + uSeed, vec2(12.9898, 78.233))) * 43758.5453);',
+          '    float h2 = fract(sin(dot(cell + uSeed + 19.31, vec2(39.346, 11.135))) * 43758.5453);',
+          '    float n = ((h1 + h2) - 1.0) * uGrain * midW;',
+          '    graded = clamp(graded + vec3(n), 0.0, 1.0);',
+          '  }',
+          '  if (uVig > 0.001) {',
+          '    vec2 vd = (vUv - vec2(0.5)) * 2.0;',
+          '    float vdist = length(vd) / 1.41421356;',
+          '    float vf = smoothstep(0.35, 1.0, vdist);',
+          '    graded *= (1.0 - vf * uVig);',
+          '  }',
+          '  if (uLeakMode > 0.5 && uLeakMode < 1.5) {',
+          '    float edge = exp(-pow(vUv.x / 0.24, 1.55)) * (0.55 + 0.45 * exp(-pow((vUv.y - 0.32) / 0.55, 2.0)));',
+          '    float streak = exp(-pow((vUv.x - 0.06) / 0.07, 2.0)) * (0.45 + 0.55 * (1.0 - vUv.y));',
+          '    vec3 leakCol = vec3(1.0, 0.34, 0.09) * (edge * 0.50) + vec3(1.0, 0.70, 0.26) * (streak * 0.32);',
+          '    float br = exp(-pow(length(vUv - vec2(0.98, 0.92)) / 0.55, 2.0));',
+          '    leakCol += vec3(0.96, 0.51, 0.16) * (br * 0.20);',
+          '    graded = 1.0 - (1.0 - graded) * (1.0 - clamp(leakCol, 0.0, 0.85));',
+          '  } else if (uLeakMode >= 1.5) {',
+          '    float r2 = length((vUv - vec2(0.5, 0.46)) * vec2(1.0, 1.1));',
+          '    float fl = exp(-r2 * r2 * 2.4) * 0.11;',
+          '    graded = 1.0 - (1.0 - graded) * (1.0 - vec3(fl, fl * 0.97, fl * 0.92));',
+          '    float tl = exp(-pow(length(vUv - vec2(0.0, 0.12)) / 0.65, 2.0));',
+          '    float mr = exp(-pow(length(vUv - vec2(1.0, 0.85)) / 0.62, 2.0));',
+          '    vec3 veil = vec3(0.12, 0.53, 0.60) * (tl * 0.18) + vec3(0.68, 0.36, 0.59) * (mr * 0.15);',
+          '    graded = 1.0 - (1.0 - graded) * (1.0 - veil);',
+          '  }',
           '  gl_FragColor = vec4(graded, src.a);',
           '}'
         ].join('\n');
@@ -406,6 +441,10 @@
               state.uSize = gl.getUniformLocation(prog, 'uSize');
               state.uStrength = gl.getUniformLocation(prog, 'uStrength');
               state.uSoftBias = gl.getUniformLocation(prog, 'uSoftBias');
+              state.uVig = gl.getUniformLocation(prog, 'uVig');
+              state.uLeakMode = gl.getUniformLocation(prog, 'uLeakMode');
+              state.uGrain = gl.getUniformLocation(prog, 'uGrain');
+              state.uSeed = gl.getUniformLocation(prog, 'uSeed');
               state.canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); state.gl = null; state.lutKey = ''; }, false);
               return true;
             } catch (e) { state.broken = true; return false; }
@@ -413,7 +452,7 @@
 
           return {
             canvas: function () { return state.canvas; },
-            render: function (source, lutData, lutKey, strength, w, h, softBias) {
+            render: function (source, lutData, lutKey, strength, w, h, softBias, fx) {
               if (!source || !lutData || !lutData.rgba || !w || !h) return false;
               if (!init()) return false;
               var gl = state.gl;
@@ -443,6 +482,10 @@
                 gl.uniform1f(state.uSize, lutData.size);
                 gl.uniform1f(state.uStrength, lutClamp01(strength));
                 gl.uniform1f(state.uSoftBias, softBias ? 1.0 : 0.0);
+                if (state.uVig) gl.uniform1f(state.uVig, (fx && fx.vig) ? Number(fx.vig) : 0.0);
+                if (state.uLeakMode) gl.uniform1f(state.uLeakMode, (fx && fx.leakMode) ? Number(fx.leakMode) : 0.0);
+                if (state.uGrain) gl.uniform1f(state.uGrain, (fx && fx.grain) ? Number(fx.grain) : 0.0);
+                if (state.uSeed) gl.uniform1f(state.uSeed, (fx && fx.seed != null) ? Number(fx.seed) : 1.0);
                 gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
                 return true;
               } catch (e) {
@@ -453,10 +496,10 @@
         }
 
         var _sharedGl = null;
-        function lutApplyToCanvasWebgl(c, lutData, lutKey, strength, softBias) {
+        function lutApplyToCanvasWebgl(c, lutData, lutKey, strength, softBias, fx) {
           if (!c || !c.width || !c.height || !lutData) return false;
           if (!_sharedGl) _sharedGl = lutCreateGlRunner(null);
-          if (!_sharedGl.render(c, lutData, lutKey, strength, c.width, c.height, softBias)) return false;
+          if (!_sharedGl.render(c, lutData, lutKey, strength, c.width, c.height, softBias, fx)) return false;
           var ctx = c.getContext('2d');
           ctx.save();
           ctx.setTransform(1, 0, 0, 1, 0, 0);

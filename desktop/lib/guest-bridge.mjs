@@ -759,6 +759,8 @@ body.ps .guide span{display:none;}
 .gready{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;padding:4vh 4vw;background:radial-gradient(circle at center,rgba(0,0,0,.15),rgba(0,0,0,.48));text-align:center;color:#fff;}
 .gready-title{margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(34px,5vw,76px);line-height:1.05;text-shadow:0 4px 24px rgba(0,0,0,.5);}
 .gready-sub{margin:0;font:700 clamp(13px,1.3vw,22px) Manrope,sans-serif;color:rgba(255,255,255,.88);}
+.gready-acts{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;}
+.gready-back{min-height:calc(max(52px,6.8vh) * min(var(--ui-btn-scale,1),1.45));padding:0 calc(clamp(20px,3vw,34px) * min(var(--ui-btn-scale,1),1.45));border:2px solid rgba(255,255,255,.72);border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font:800 calc(clamp(15px,1.4vw,22px) * min(var(--ui-btn-scale,1),1.45)) Manrope,sans-serif;cursor:pointer;touch-action:manipulation;opacity:var(--ui-btn-opacity,1);}
 .gready-btn{min-height:calc(max(58px,7.5vh) * min(var(--ui-btn-scale,1),1.45));padding:0 calc(clamp(28px,4vw,56px) * min(var(--ui-btn-scale,1),1.45));border:0;border-radius:999px;background:var(--red);color:#fff;font:800 calc(clamp(18px,1.8vw,30px) * min(var(--ui-btn-scale,1),1.45)) Manrope,sans-serif;cursor:pointer;box-shadow:0 14px 34px rgba(201,61,39,.45);opacity:var(--ui-btn-opacity,1);}
 .pk{position:fixed;inset:0;z-index:30;background:rgba(13,12,14,.94);display:flex;flex-direction:column;align-items:center;gap:clamp(14px,3vh,34px);padding:4vh 4vw;overflow:hidden;}
 .pkt{flex:none;margin:0;color:#fff;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(26px,3.6vw,64px);}
@@ -875,6 +877,8 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
 .toast{position:fixed;top:max(18px,2.4vh);left:50%;transform:translateX(-50%);z-index:95;background:rgba(20,18,22,.88);color:#fff;padding:12px 22px;border-radius:999px;font:700 14px Manrope,sans-serif;border:1px solid rgba(255,255,255,.18);pointer-events:none;transition:opacity .2s;}
 .conn-dot{position:fixed;left:12px;top:12px;z-index:95;padding:5px 10px;border-radius:99px;background:rgba(201,61,39,.9);color:#fff;font:800 11px Manrope,sans-serif;}
 .hide{display:none !important;}
+.pay-sheet{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(12,10,14,.86);overflow:auto;-webkit-overflow-scrolling:touch;}
+.pay-sheet [hidden]{display:none !important;}
 .g-lookup{position:fixed;top:clamp(18px,4vh,46px);left:50%;transform:translateX(-50%);z-index:48;display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none;}
 .g-lookup.on{display:flex;animation:pbLookUpPop .22s cubic-bezier(.16,1,.3,1);}
 .g-lookup svg{width:clamp(60px,11vmin,104px);height:clamp(60px,11vmin,104px);}
@@ -899,7 +903,7 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
     <div class="guide" id="guide" aria-hidden="true"><span>Photo area</span></div>
     <video id="welVid" class="wvid" muted loop playsinline webkit-playsinline autoplay preload="auto" disablepictureinpicture></video>
     <img id="res" class="res" alt="Your photo">
-    <div class="gready hide" id="gReady"><p class="gready-title">Get ready!</p><p class="gready-sub" id="gReadySub"></p><button type="button" class="gready-btn" id="gReadyBtn">Start</button></div>
+    <div class="gready hide" id="gReady"><p class="gready-title">Get ready!</p><p class="gready-sub" id="gReadySub"></p><div class="gready-acts"><button type="button" class="gready-back hide" id="gReadyBack">&larr; Change layout</button><button type="button" class="gready-btn" id="gReadyBtn">Start</button></div></div>
     <div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>
     <div class="lk hide" id="lk"><button class="lkpill" id="lkPill" type="button"></button><div class="lkrow hide" id="lkRow"></div></div>
   </div>
@@ -937,7 +941,7 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
     glogo: $('glogo'), lgImg: $('lgImg'), clogo: $('clogo'), pwr: $('pwr'),
     msg: $('msg'), sub: $('sub'), ev: $('ev'), dt: $('dt'), chip: $('chip'),
     frame: $('frame'), vRemote: $('vRemote'), guide: $('guide'), res: $('res'), welVid: $('welVid'),
-    gReady: $('gReady'), gReadySub: $('gReadySub'), gReadyBtn: $('gReadyBtn'),
+    gReady: $('gReady'), gReadySub: $('gReadySub'), gReadyBtn: $('gReadyBtn'), gReadyBack: $('gReadyBack'),
     cd: $('cd'), bar: $('bar'), num: $('num'), flash: $('flash'),
     lk: $('lk'), lkPill: $('lkPill'), lkRow: $('lkRow'),
     film: $('film'), gb: $('gb'), gRetake: $('gRetake'), gDone: $('gDone'),
@@ -1233,6 +1237,7 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
         els.gReadySub.textContent = st.readySub || '';
         els.gReadyBtn.textContent = st.readyBtn || 'Start';
       }
+      if (els.gReadyBack) els.gReadyBack.classList.toggle('hide', !(st.showReady && st.readyBackShow));
     });
 
     safe('layout picker', function(){
@@ -1421,6 +1426,7 @@ body.wel .frame{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);w
   }
 
   if (els.pkBack) els.pkBack.onclick = function(e){ e.stopPropagation(); sendAction('pickBack'); };
+  if (els.gReadyBack) els.gReadyBack.onclick = function(e){ e.stopPropagation(); sendAction('readyBack'); };
   els.gReadyBtn.onclick = function(e){ e.stopPropagation(); sendAction('readyStart'); };
   els.gReady.onclick = function(e){ e.stopPropagation(); sendAction('readyStart'); };
   els.lk.onclick = function(e){ e.stopPropagation(); };

@@ -29,7 +29,9 @@
     "test:keychain": "node scripts/test-keychain-size.mjs",
     "test:text-plain": "node scripts/test-text-style-plain.mjs",
     "test:desk-crop": "node scripts/test-desk-crop.mjs",
-    "test:voice-host": "node scripts/test-voice-host.mjs"
+    "test:voice-host": "node scripts/test-voice-host.mjs",
+    "test:filters": "node scripts/test-filter-colour.mjs",
+    "filters:sheet": "node scripts/render-filter-contact-sheet.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^8.1.0"

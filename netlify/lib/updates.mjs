@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.172', date: '2026-12-11' },
   { version: '1.1.171', date: '2026-12-10' },
   { version: '1.1.170', date: '2026-12-10' },
   { version: '1.1.169', date: '2026-12-10' },
@@ -462,6 +463,18 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-11', title: 'Desktop 1.1.172, Android 1.2.87, iPad & iPhone 1.1.93, Roving DSLR Bridge 1.1.10 / 1.0.7 & Website: arrange your frames, skin tone enhance, My presets on the roving phone, and a Change layout button for guests', for: ['website', 'app', 'android', 'ipad'], app: '1.1.172', android: '1.2.87', ipad: '1.1.93',
+    items: [
+      '↩️ Guests can go back from Are you ready? to choose another layout or design, with the Change layout button. It now also shows on the guest monitor.',
+      '✕ Start over is now called Cancel photos (Setup, Session, Guests can start over). Tapping it asks first: Keep going or Cancel photos. The question closes by itself after 8 seconds and the session carries on.',
+      '🗂️ Arrange your customised frames: turn on Custom frame order in Setup, then tap Arrange frames to drag them into the order you want, or use Quick sort (by name, by date added, strips first or 4R first). Guests see your frames in that order, and the order follows your licence code to your other devices.',
+      '✨ New in the Photographer Desk: Skin tone enhance makes skin a little brighter and softer, and leaves the background alone. Adjust it with the Skin brightness and Skin smoothing sliders. Press and hold Hold to show skin areas to see what it changes.',
+      '⭐ My presets in the Photographer Desk: set the sliders once, tap + Save current, and use that look again with one tap. Your presets follow your licence code to every device, and Sync now brings in presets made on another device.',
+      '📱 Roving DSLR Bridge (Android and iPhone): your Photographer Desk presets now show first in Tune & Presets (marked with a laptop icon). Tap one, then Send to Laptop Photographer Desk, and the laptop gives the photo the full look, skin tone included. Photos printed straight from the phone get a close version. Update the roving app from the Downloads page.',
+      '🖨️ Laptop app and website: the Borderless switch no longer shows in Print settings there, because it only works in the Android app. On a laptop, set borderless in the printer\'s own settings.'
+    ]
+  },
   {
     date: '2026-12-10', title: 'Desktop 1.1.171, Android 1.2.86, iPad & iPhone 1.1.92 & Website: a clear message when the camera is unplugged, instead of a black screen', for: ['website', 'app', 'android', 'ipad'], app: '1.1.171', android: '1.2.86', ipad: '1.1.92',
     items: [

@@ -4,7 +4,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-11 - Laptop desk "My presets" in the Roving phone apps (Android + iPhone) (unreleased)
+## 2026-12-11 - Laptop desk "My presets" in the Roving phone apps (Android + iPhone) (Desktop 1.1.172, Android 1.2.87, iPad 1.1.93, Roving 1.1.10 / iOS 1.0.7)
 
 - **Request:** presets saved in the laptop Photographer Desk should show in the roving photoman app as a one-tap option. Owner chose "the laptop applies it" (not porting the desk engine to the phones).
 - **Laptop -> phone:** `deskRemoteState()` adds `editPresets: [{ id, name, adj }]` (from `myEditPresets`); `renderMyEditPresets` calls `deskRemoteMark()` so changes are pushed. `desktop/lib/photos.mjs` `roveStateSet` whitelists it (max 30, id `^p[A-Za-z0-9]{6,24}$`, name 30 chars, adj keys `[a-z]{1,4}` clamped -100..100) and `/rove-state` serves it.
@@ -13,7 +13,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Limits:** prints made straight from the phone use the phone's close version (no skin tone / noise / highlights / sharpness). Only the laptop app serves `/rove-state`, so the phone sees presets only when paired with a laptop desk.
 - **Checked:** `scripts/test-roving-desk-presets.mjs` (real share server: rove-state cleaning, upload keeps the tag, the booth's own tag reader), test-rove-control, assemble --check, booth-startup, camera-quality. Kotlin and Swift NOT compiled here (no Android SDK / Xcode); no phone or laptop run.
 
-## 2026-12-10 - Guest Change layout + Cancel photos confirm, custom frame order, skin tone enhance, My presets (unreleased)
+## 2026-12-10 - Guest Change layout + Cancel photos confirm, custom frame order, skin tone enhance, My presets (Desktop 1.1.172, Android 1.2.87, iPad 1.1.93, Roving 1.1.10 / iOS 1.0.7)
 
 - **Client requests (Messenger):** go back to the layouts from "Are you ready?" on the guest monitor; cancel a whole session while shooting and return to the layouts; arrange the order of customised frames; roving photographer wants Lightroom-like bright, soft skin and their own saved edit presets on their account.
 - **Guest window Ready:** `#gReadyBack` ("Change layout", top-left) mirrors `#readyBackBtn` (only shown when `canBackToPick`) and clicks it. `syncRestartBtns` hides Cancel photos while that button shows (`readyBackShowing`); `waitForReadyTap` re-syncs on open/close.
@@ -31,7 +31,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Cause (from the camera log the client then copied):** the R50 fell off USB three times (`drop` GONE, `drop-usb listed:[]`); the Epson L3210 and the USB LAN adapter on the same hub left and came back at the same moments, so the hub / OTG adapter is losing power. While the Canon was gone a UVC device 1d6b:1002 "Fic760xTargo" appeared and the booth opened it as a webcam (probably the camera re-enumerating in a webcam mode; not confirmed). The video's sessions (16:17:23, 16:17:40) fall right after the 16:17:20 drop. Client advice: powered hub or camera direct, mains power, Auto power off Disable.
 - **Booth change:** `usbCamGone()` (USB camera chosen, `usbCam.camera` null, not a Sony deep sleep). `beginGuestFlow` refuses to start with a toast ("The camera is not connected. Reconnecting…") and keeps/starts `cameraLost()` reconnecting; `startSession` ends the session the same way if the camera is gone after Get ready, before the countdown. Logged as `start-refused` (camera log) and a STEP. Checked in the preview (USB camera selected, none connected: message, no session, reconnecting). The "before countdown" path was not exercised; no real camera run.
 
-## 2026-12-10 - Borderless switch showed on Windows / website (unreleased)
+## 2026-12-10 - Borderless switch showed on Windows / website (Desktop 1.1.172, Android 1.2.87, iPad 1.1.93, Roving 1.1.10 / iOS 1.0.7)
 
 - **Field report (HiTi on Windows):** client asked why the 4R print settings have "Borderless, no trimming" but the strip printer card does not.
 - **Cause:** `#borderlessRow` is meant to show only when `window.__PBNet` exists (Android app; borderless is only sent there, see `wifiOpts`). It was hidden with the `hidden` attribute, but `.switch-row { display:flex }` overrides `[hidden]`, so the dead switch showed on the laptop app and the website. The per-printer cards built in JS (e.g. the strip printer slot) never had one, which is correct.

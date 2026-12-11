@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>photobooth4u · Mac connection check</title>
+<style>
+  :root{--bg:#f6f3ee;--card:#fff;--ink:#1d1a1f;--dim:#666068;--line:#e3dcd0;--accent:#c93d27;--green:#15803d;--red:#b91c1c;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.5}
+  .wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-size:22px;margin:0 0 4px;letter-spacing:-.02em}
+  .lead{color:var(--dim);margin:0 0 16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+  .card h2{font-size:17px;margin:0 0 6px;display:flex;align-items:center;gap:10px}
+  .num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;font-size:14px;flex:none}
+  .muted{color:var(--dim);font-size:14px}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:11px 16px;border-radius:11px;font-size:15px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn.green{background:var(--green);color:#fff;border-color:var(--green)}
+  .btn:disabled{opacity:.55;cursor:default}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+  ol.steps{margin:8px 0 0;padding-left:20px} ol.steps li{margin:4px 0}
+  kbd{font-family:var(--mono);font-size:12.5px;background:#f1ece4;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px}
+  .results{margin-top:12px;display:grid;gap:6px}
+  .res{display:grid;grid-template-columns:22px 190px 1fr;gap:8px;align-items:baseline;font-size:14px;padding:6px 8px;border-radius:9px;background:#faf7f2}
+  .res .k{font-weight:700} .res .v{font-family:var(--mono);font-size:13px;word-break:break-word}
+  .res.bad{background:#fef2f2} .res.warn{background:#fffbeb}
+  .dot{width:12px;height:12px;border-radius:50%;margin-top:4px;background:var(--green)}
+  .res.bad .dot{background:var(--red)} .res.warn .dot{background:#f59e0b} .res.info .dot{background:#94a3b8}
+  textarea,input[type=text]{width:100%;font-family:var(--mono);font-size:13px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fcfbf8}
+  input[type=text]{font-family:inherit;font-size:15px}
+  textarea{min-height:140px}
+  .note{padding:12px 14px;border-radius:12px;font-size:14px;margin-top:10px;border:1.5px solid}
+  .note ul{margin:6px 0 0;padding-left:18px}
+  .note.bad{background:#fef2f2;border-color:#fca5a5;color:#991b1b}
+  .note.ok{background:#f0fdf4;border-color:#86efac;color:#166534}
+  .note.warn{background:#fffbeb;border-color:#fcd34d;color:#92400e}
+  pre.cmd{background:#121317;color:#e5e7eb;font-family:var(--mono);font-size:12px;border-radius:10px;padding:10px;max-height:110px;overflow:auto;white-space:pre-wrap;word-break:break-all;margin:10px 0 0}
+  @media (max-width:560px){.res{grid-template-columns:22px 1fr}.res .v{grid-column:2}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>photobooth4u · Mac connection check</h1>
+  <p class="lead">For a Mac that says <b>"Couldn't reach the update server"</b>. Open this page <b>on that Mac</b>, in Safari, while it is on the internet you use for the booth. It checks the connection and sends the results to photobooth4u support. It changes nothing on the Mac.</p>
+
+  <div class="card">
+    <h2><span class="num">1</span> Check the connection</h2>
+    <p class="muted">Takes about 10 seconds.</p>
+    <div class="row"><button class="btn primary" id="runBtn">Run the check</button><span class="muted" id="runState"></span></div>
+    <div class="results" id="results"></div>
+    <div id="verdict"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span> Mac check (Terminal)</h2>
+    <p class="muted">Safari and the photobooth4u app connect separately, so a firewall or VPN app can block the app while Safari works. This reads the Mac's settings to find that. It only reads; it changes nothing and needs no password.</p>
+    <ol class="steps">
+      <li>Click <b>Copy the command</b>.</li>
+      <li>Press <kbd>⌘ Command</kbd> + <kbd>Space</kbd>, type <b>Terminal</b>, press <kbd>Return</kbd>.</li>
+      <li>Press <kbd>⌘ Command</kbd> + <kbd>V</kbd> to paste, then press <kbd>Return</kbd>.</li>
+      <li>Wait for <b>Done</b> (about 20 seconds). The result is copied by itself: come back here, click in the box below and press <kbd>⌘ Command</kbd> + <kbd>V</kbd>.</li>
+    </ol>
+    <div class="row"><button class="btn" id="copyCmd">Copy the command</button><span class="muted" id="copyState"></span></div>
+    <pre class="cmd" id="cmdText"></pre>
+    <textarea id="macOut" style="margin-top:10px" placeholder="Paste the result here (⌘ Command + V)"></textarea>
+    <div id="macNote"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">3</span> Send to support</h2>
+    <input type="text" id="who" placeholder="Your name or licence code" maxlength="80">
+    <textarea id="what" style="min-height:70px;margin-top:8px;font-family:inherit;font-size:14px" placeholder="What happens? e.g. Check for updates says it couldn't reach the update server" maxlength="300"></textarea>
+    <div class="row">
+      <button class="btn green" id="sendBtn">Send to support</button>
+      <button class="btn" id="copyAll">Copy everything</button>
+      <span class="muted" id="sendState"></span>
+    </div>
+    <div id="sendNote"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">4</span> Update by hand (works even when the app can't)</h2>
+    <p class="muted">Download the newest version here, open it, drag <b>photobooth4u</b> into <b>Applications</b> and choose <b>Replace</b>. Your licence, settings and photos stay. Not sure which Mac you have? Apple menu (top-left) →<b>About This Mac</b>: "Chip: Apple M…" means Apple chip, "Processor: Intel" means Intel.</p>
+    <div class="row" id="dlRow"><span class="muted">Loading the newest version…</span></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var SERVER = location.origin;
+  var REPO = 'heresmetrying26/photobooth-for-rent';
+  var checks = [], hints = [], latest = '';
+
+  // Read-only Terminal check. zsh/bash on macOS; copies its own output with pbcopy.
+  var MAC_CMD = [
+    '(',
+    'echo "Mac: macOS $(sw_vers -productVersion) · $(sysctl -n hw.model) · $(uname -m)"',
+    'A=/Applications/photobooth4u.app/Contents/Info.plist; [ -f "$A" ] && echo "App: $(defaults read "$A" CFBundleShortVersionString) in Applications" || echo "App: not found in Applications (may be running from Downloads or the disk image)"',
+    'echo "Clock: $(date -u "+%Y-%m-%d %H:%M:%S") UTC · server $(curl -sI -m 10 https://photobooth4u.netlify.app/api/updates | tr -d "\\r" | grep -i "^date:" | cut -c7-)"',
+    'echo "Update server: $(curl -sS -o /dev/null -m 15 -w "HTTP %{http_code} in %{time_total}s" https://photobooth4u.netlify.app/api/updates 2>&1)"',
+    'echo "GitHub download: $(curl -sS -o /dev/null -I -L -m 15 -w "HTTP %{http_code} in %{time_total}s" https://github.com/' + REPO + '/releases/latest 2>&1)"',
+    'echo "Network: $(route -n get default 2>/dev/null | awk \'/interface:/{print $2}\') · DNS $(scutil --dns 2>/dev/null | awk \'/nameserver\\[/{print $3}\' | sort -u | head -3 | tr "\\n" " ")"',
+    'P=$(scutil --proxy 2>/dev/null | grep -E "(HTTPS?Enable|ProxyAutoConfigEnable|ProxyAutoDiscoveryEnable) : 1"); echo "Proxy: ${P:-none}" | tr "\\n" " "; echo',
+    'V=$(scutil --nc list 2>/dev/null | grep "(Connected)" | sed -E "s/.*\\"(.*)\\".*/\\1/" | tr "\\n" ","); echo "VPN: ${V:-none connected}"',
+    'S=$(ls /Applications 2>/dev/null | grep -iE "little snitch|lulu|radio silence|murus|vallum|hands off|norton|mcafee|avast|avg|bitdefender|kaspersky|eset|sophos|malwarebytes|intego|trend micro|nordvpn|expressvpn|surfshark|proton ?vpn|cyberghost|windscribe|tunnelbear|cisco|zscaler|netskope|forticlient|globalprotect|crowdstrike|sentinel|adguard|1blocker|cloudflare|warp|nextdns" | tr "\\n" ","); echo "Security/VPN apps: ${S:-none found}"',
+    'X=$(systemextensionsctl list 2>/dev/null | grep -iE "network|filter|proxy|vpn|dns" | grep -i "activated enabled" | awk \'{for(i=1;i<=NF;i++) if($i ~ /\\./ && $i !~ /^[([]/){print $i; break}}\' | tr "\\n" ","); echo "Network filters: ${X:-none}"',
+    'L="$HOME/Library/Application Support/photobooth4u/camera.log"; [ -f "$L" ] && grep -h "\\[update\\]" "$L" | tail -3 | sed "s/^/App log: /"',
+    ') 2>&1 | tee /dev/stderr | pbcopy; echo; echo "Done. The result is copied: go back to the page and paste it."'
+  ].join('\n');
+  $('cmdText').textContent = MAC_CMD;
+
+  function copy(text, stateEl) {
+    var done = function () { stateEl.textContent = 'Copied ✓'; setTimeout(function () { stateEl.textContent = ''; }, 4000); };
+    var fallback = function () {
+      var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); done(); } catch (e) { stateEl.textContent = 'Select the text and copy it'; }
+      t.remove();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  }
+  $('copyCmd').onclick = function () { copy(MAC_CMD, $('copyState')); };
+
+  function add(k, v, s) {
+    checks.push({ k: k, v: String(v), s: s || 'ok' });
+    var d = document.createElement('div');
+    d.className = 'res ' + (s || 'ok');
+    d.innerHTML = '<span class="dot"></span><span class="k"></span><span class="v"></span>';
+    d.querySelector('.k').textContent = k; d.querySelector('.v').textContent = v;
+    $('results').appendChild(d);
+  }
+  var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  function timeout(p, ms) { return Promise.race([p, wait(ms).then(function () { throw new Error('timed out'); })]); }
+  // A site the page can't read (other website): it only tells us whether the connection got through.
+  async function reach(url) {
+    var t = performance.now();
+    await timeout(fetch(url, { mode: 'no-cors', cache: 'no-store', method: 'HEAD', redirect: 'follow' }), 12000);
+    return Math.round(performance.now() - t);
+  }
+  function note(cls, title, items) {
+    var d = document.createElement('div'); d.className = 'note ' + cls;
+    var b = document.createElement('b'); b.textContent = title; d.appendChild(b);
+    if (items && items.length) { var ul = document.createElement('ul'); items.forEach(function (h) { var li = document.createElement('li'); li.textContent = h; ul.appendChild(li); }); d.appendChild(ul); }
+    return d;
+  }
+
+  async function loadLatest() {
+    try {
+      var r = await timeout(fetch('/api/updates', { cache: 'no-store' }), 10000);
+      var j = await r.json();
+      latest = j && j.app && j.app.version || '';
+    } catch (e) { latest = ''; }
+    var row = $('dlRow'); row.innerHTML = '';
+    if (!/^\d+\.\d+\.\d+$/.test(latest)) { row.innerHTML = '<a class="btn" href="/downloads">Open the downloads page</a>'; return latest; }
+    [['arm64', 'Apple chip (M1, M2, M3, M4)'], ['x64', 'Intel Mac']].forEach(function (p) {
+      var a = document.createElement('a'); a.className = 'btn' + (p[0] === 'arm64' ? ' primary' : '');
+      a.href = 'https://github.com/' + REPO + '/releases/download/desktop-v' + latest + '/photobooth4u-' + latest + '-mac-' + p[0] + '.dmg';
+      a.textContent = 'Download ' + latest + ' · ' + p[1]; row.appendChild(a);
+    });
+    return latest;
+  }
+  loadLatest();
+
+  async function runChecks() {
+    checks = []; hints = []; $('results').innerHTML = ''; $('verdict').innerHTML = '';
+    var btn = $('runBtn'), st = $('runState'); btn.disabled = true;
+    var serverOk = false, clockBad = false, githubOk = false, webOk = false;
+    try {
+      var ua = navigator.userAgent;
+      var isMac = /Macintosh|Mac OS X/.test(ua) && !('ontouchend' in document && navigator.maxTouchPoints > 1);
+      var browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'browser';
+      add('Computer', (isMac ? 'Mac' : 'not a Mac') + ' · ' + browser, isMac ? 'ok' : 'warn');
+      if (!isMac) hints.push('This page is for the Mac that has the problem. Open it on that Mac.');
+      add('Browser says online', navigator.onLine ? 'yes' : 'no', navigator.onLine ? 'ok' : 'bad');
+
+      st.textContent = 'Checking the update server…';
+      try {
+        var t0 = Date.now(), p0 = performance.now();
+        var r = await timeout(fetch('/api/updates?t=' + t0, { cache: 'no-store' }), 12000);
+        var ms = Math.round(performance.now() - p0);
+        var j = await r.json().catch(function () { return null; });
+        serverOk = r.ok && !!(j && j.app);
+        if (j && j.app && j.app.version) latest = j.app.version;
+        add('Update server', serverOk ? 'reached in ' + ms + ' ms · newest Mac app ' + (latest || '?') : 'answered HTTP ' + r.status + (j ? '' : ' (not the update data)'), serverOk ? (ms > 4000 ? 'warn' : 'ok') : 'bad');
+        if (!serverOk && !j) hints.push('The network sent back a different page instead of the update data. A Wi-Fi sign-in page, school/office filter or content blocker is in the way.');
+        // Clock: the server's time vs this Mac's, taken from the middle of the request.
+        var hd = r.headers.get('date');
+        if (hd) {
+          var server = Date.parse(hd), mine = t0 + ms / 2, skew = Math.round((mine - server) / 1000);
+          var abs = Math.abs(skew), human = abs < 90 ? abs + ' s' : abs < 5400 ? Math.round(abs / 60) + ' min' : abs < 172800 ? Math.round(abs / 3600) + ' h' : Math.round(abs / 86400) + ' days';
+          clockBad = abs > 300;
+          add('Mac clock', abs <= 60 ? 'correct' : (skew > 0 ? 'ahead by ' : 'behind by ') + human, abs <= 60 ? 'ok' : clockBad ? 'bad' : 'warn');
+          if (clockBad) hints.push('The Mac\'s date or time is wrong by ' + human + '. Secure connections are refused when the clock is off. Open System Settings → General → Date & Time, turn on "Set time and date automatically", then check again.');
+        } else add('Mac clock', 'could not compare', 'info');
+      } catch (e) {
+        add('Update server', 'could not reach (' + (e.message || e) + ')', 'bad');
+        hints.push('Safari could not reach the photobooth4u update server either. The network itself is blocking it or has no internet.');
+      }
+
+      st.textContent = 'Checking the download site…';
+      try { var g = await reach('https://github.com/' + REPO + '/releases/latest'); githubOk = true; add('Download site (GitHub)', 'reached in ' + g + ' ms', g > 5000 ? 'warn' : 'ok'); }
+      catch (e) { add('Download site (GitHub)', 'blocked or unreachable (' + (e.message || 'error') + ')', 'bad'); hints.push('GitHub, where the installer comes from, is blocked on this network. Updating needs GitHub: try another network (a phone hotspot).'); }
+
+      st.textContent = 'Checking the internet…';
+      var webs = [['Apple', 'https://www.apple.com/library/test/success.html'], ['Google', 'https://www.google.com/generate_204']];
+      for (var i = 0; i < webs.length; i++) {
+        try { var w = await reach(webs[i][1]); webOk = true; add('Internet (' + webs[i][0] + ')', 'reached in ' + w + ' ms', w > 5000 ? 'warn' : 'ok'); }
+        catch (e) { add('Internet (' + webs[i][0] + ')', 'unreachable (' + (e.message || 'error') + ')', 'warn'); }
+      }
+
+      var c = navigator.connection;
+      if (c && c.effectiveType) add('Connection type', c.effectiveType + (c.downlink ? ' · ~' + c.downlink + ' Mbps' : ''), 'info');
+
+      // Verdict in plain words.
+      var v = $('verdict');
+      if (serverOk && githubOk && !clockBad) {
+        v.appendChild(note('ok', 'This Mac\'s internet reaches photobooth4u and the download site, and the clock is right.', [
+          'So the network is fine. If the app still says "Couldn\'t reach the update server", something on this Mac blocks the app itself: a firewall, antivirus or VPN app (Little Snitch, LuLu, a VPN, a company security app). Do step 2 to find it.',
+          'Or update by hand with step 4. It works even when the app can\'t check.'
+        ]));
+      } else if (clockBad) {
+        v.appendChild(note('bad', 'The Mac\'s clock is wrong. That is enough to stop the app connecting.', hints));
+      } else if (!webOk && !serverOk) {
+        v.appendChild(note('bad', 'This Mac has no working internet on this network.', ['Join a network with internet (home Wi-Fi or a phone hotspot), open a website to check, then run this again.'].concat(hints)));
+      } else {
+        v.appendChild(note('warn', 'The internet works, but something is in the way:', hints));
+      }
+      st.textContent = 'Done. Now do step 2.';
+    } catch (e) {
+      add('Check stopped', e.message || String(e), 'bad'); st.textContent = '';
+    }
+    btn.disabled = false; btn.textContent = 'Run the check again';
+  }
+  $('runBtn').onclick = runChecks;
+
+  // Reads the pasted Terminal result and points at what's wrong.
+  function readMac() {
+    var t = $('macOut').value, out = [], el = $('macNote'); el.innerHTML = '';
+    if (!t.trim()) return out;
+    if (!/^Mac: /m.test(t)) { el.appendChild(note('warn', 'This doesn\'t look like the result. Wait for "Done" in Terminal, then paste again (⌘ Command + V) without selecting anything in Terminal.')); return out; }
+    var line = function (k) { var m = new RegExp('^' + k + ': (.*)$', 'm').exec(t); return m ? m[1] : ''; };
+    var sec = line('Security/VPN apps'), vpn = line('VPN'), px = line('Proxy'), nf = line('Network filters'), up = line('Update server'), gh = line('GitHub download');
+    if (sec && !/none found/.test(sec)) out.push('Security or VPN apps found: ' + sec.replace(/,$/, '') + '. Allow photobooth4u in them, or turn them off and press Check for updates again.');
+    if (vpn && !/none connected/.test(vpn)) out.push('A VPN is connected (' + vpn.replace(/,$/, '') + '). Disconnect it and check again.');
+    if (px && !/none/.test(px)) out.push('A proxy is turned on (System Settings → Network → Details → Proxies). Turn it off unless your office needs it.');
+    if (nf && !/none/.test(nf)) out.push('A network filter is running (' + nf.replace(/,$/, '') + '). It can block the app. Allow photobooth4u in its app.');
+    if (up && !/HTTP 200/.test(up)) out.push('Terminal could not reach the update server either (' + up + ').');
+    if (gh && !/HTTP 200/.test(gh)) out.push('Terminal could not reach GitHub (' + gh + '), where installers come from.');
+    if (/App: not found/.test(t)) out.push('photobooth4u isn\'t in Applications. If it runs from Downloads or the disk image, drag it into Applications first.');
+    el.appendChild(out.length ? note('warn', 'Found on this Mac:', out) : note('ok', 'Nothing on this Mac looks like it blocks the app. Send the results to support (step 3).'));
+    return out;
+  }
+  $('macOut').addEventListener('input', readMac);
+
+  function report() {
+    var now = Date.now();
+    var crumbs = checks.map(function (c) { return { t: now, g: c.s === 'bad' ? 'ERR' : c.s === 'warn' ? 'WARN' : 'CHECK', m: c.k + ': ' + c.v }; });
+    hints.concat(readMac()).forEach(function (h) { crumbs.push({ t: now, g: 'HINT', m: h }); });
+    var mac = $('macOut').value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 110 - crumbs.length);
+    mac.forEach(function (l) { crumbs.push({ t: now, g: 'MAC', m: l }); });
+    if (!crumbs.length) crumbs.push({ t: now, g: 'NOTE', m: 'No checks were run' });
+    var model = (mac.filter(function (l) { return /^Mac: /.test(l); })[0] || '').replace(/^Mac: /, '');
+    var app = (mac.filter(function (l) { return /^App: \d/.test(l); })[0] || '').replace(/^App: /, '').split(' ')[0];
+    return {
+      type: 'mac-check', label: $('who').value.trim(), note: $('what').value.trim(), sentAt: now, online: navigator.onLine,
+      device: { uaShort: 'Mac connection check · ' + (model || 'Mac'), appVer: app || '?', screen: screen.width + 'x' + screen.height },
+      crumbs: crumbs
+    };
+  }
+  function asText(r) {
+    return ['photobooth4u Mac connection check', 'Name: ' + (r.label || '-'), 'Problem: ' + (r.note || '-'), ''].concat(
+      r.crumbs.map(function (c) { return c.g + '  ' + c.m; })).join('\n');
+  }
+  $('copyAll').onclick = function () { copy(asText(report()), $('sendState')); };
+  $('sendBtn').onclick = async function () {
+    var n = $('sendNote'); n.innerHTML = '';
+    if (!checks.length && !$('macOut').value.trim()) { n.appendChild(note('warn', 'Do step 1 or step 2 first.')); return; }
+    if (!$('who').value.trim()) { $('who').focus(); n.appendChild(note('warn', 'Please type your name or licence code.')); return; }
+    var btn = this; btn.disabled = true; $('sendState').textContent = 'Sending…';
+    try {
+      var r = await fetch('/api/diagmail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report()) });
+      var j = await r.json().catch(function () { return {}; });
+      if (r.ok && j.ok) { n.appendChild(note('ok', 'Sent ✓ Support got your results. You can close this page.')); $('sendState').textContent = ''; }
+      else throw new Error(j.error || ('HTTP ' + r.status));
+    } catch (e) {
+      $('sendState').textContent = '';
+      n.appendChild(note('bad', 'Could not send (' + e.message + '). Click "Copy everything" and paste it in your chat with support.'));
+    }
+    btn.disabled = false;
+  };
+})();
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.174', date: '2026-12-11' },
   { version: '1.1.173', date: '2026-12-11' },
   { version: '1.1.172', date: '2026-12-11' },
   { version: '1.1.171', date: '2026-12-10' },
@@ -464,6 +465,15 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-11', title: 'Desktop 1.1.174, Android 1.2.89, iPad & iPhone 1.1.95, Roving DSLR Bridge 1.1.11 / 1.0.8 & Website: Lightroom-style skin and masks, on the laptop and the roving phone', for: ['website', 'app', 'android', 'ipad'], app: '1.1.174', android: '1.2.89', ipad: '1.1.95',
+    items: [
+      '✨ Skin tone enhance in the Photographer Desk now works like Lightroom: Skin range picks how much counts as skin, plus Skin hue, Skin saturation, Skin luminance, Texture (smooths pores), Clarity (soft glow) and Even out redness. Turn on Show skin areas to see in red what it changes while you move a slider.',
+      '🎭 New Masks in the Photographer Desk: change only part of a photo. Pick Person, Background, Brush (paint it on), Radial (an oval), Linear (a fade from one side), Colour (tap a colour) or Brightness (only the bright or dark parts), then use that mask\'s own sliders: Exposure, Contrast, Highlights, Shadows, Warmth, Saturation, Sharpness and Soften. A red overlay shows where the mask is. Up to 8 masks on one photo.',
+      '⭐ My presets keep Person, Background, Colour and Brightness masks, so the same look works on every photo. Brush, Radial and Linear belong to one photo and are left out of presets.',
+      '📱 Roving DSLR Bridge (Android and iPhone): new Skin & Masks tab in the photo editor with the same skin sliders and masks. Tap Send to Laptop Photographer Desk and the laptop applies the full look. The phone shows a close preview. Person and Background are found by the laptop when the photo arrives. Photos printed straight from the phone do not include skin and masks yet. Update the roving app from the Downloads page.'
+    ]
+  },
   {
     date: '2026-12-11', title: 'Desktop 1.1.173, Android 1.2.88, iPad & iPhone 1.1.94 & Website: Print works on the Photographer Desk when results show on the booth screen', for: ['website', 'app', 'android', 'ipad'], app: '1.1.173', android: '1.2.88', ipad: '1.1.94',
     items: [

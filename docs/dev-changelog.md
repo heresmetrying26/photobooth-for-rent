@@ -4,7 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-11 - Photographer Desk: Lightroom-style masks (unreleased)
+## 2026-12-11 - Roving phone apps: Skin & Masks tab
+
+- **Request:** owner wanted skin enhance + masks in the roving phone apps (Android + iPhone), not only on the laptop desk.
+- **Model:** `PhotoEdit.deskLook` = JSON in the desk's own format (skin keys skr/skh/sksa/skb/sks/skc/skrd + `mk` masks). While editing, positions are 0..1 of the upright photo. Android `RovingSkinMasks.kt` (object DeskLook), iOS `DeskLook` enum appended to `ios/roving/SnapseedCropCanvasView.swift` (no pbxproj change).
+- **Send:** at Send to Desk the look is mapped onto the sent photo (crop baked: same matrix as the crop renderer; else a plain scale; radial rx/ry swap on 90/270) and written as a JPEG COM segment `PB4U-LOOK1:{json}` after the APPn segments. Laptop `deskPhoneLookRead` (desk-masks.js) reads the first 192 KB on `deskAdd` for phone photos; `deskMergePhoneLook`: phone skin keys replace the preset's, phone masks are appended (max 8).
+- **Preview:** close only (ColorMatrix / CIColorMatrix + blur through a 512 px mask); Person/Background masks have no phone preview (laptop AI). Phone prints do not include skin/masks. "Apply to new shots" keeps skin + Person/Colour/Brightness, drops brush/radial/linear.
+- **Untested:** Kotlin and Swift not compiled locally (CI only); no phone run.
+
+## 2026-12-11 - Photographer Desk: Lightroom-style masks
 
 - **Request:** a client asked (Messenger) for "masking like Lightroom". Owner picked all tools: Person, Brush, Radial + Linear, Colour + Brightness range; masks saved per photo, Person / Colour / Brightness also in My presets.
 - **Engine (protected/src/ui/desk-masks.js):** masks live in the photo's adj as `adj.mk` (max 8), kept by `deskAdjClean`, so every `deskApplyAdj` caller (editor, thumbs, print, QR, original view) applies them. `deskApplyAdj` = mask source snapshot (<=512 px, before changes) + `deskApplyGlobal` (old body) + `deskApplyMasks` (per mask: copy, `deskApplyGlobal` with the mask's own sliders, `destination-in` the mask, draw over). Coordinates are 0..1 of the uncropped photo (crop is applied after adj everywhere). Kinds p (person, i=1 Background, uses the booth's `personMask` / selfie_segmenter, cached by fingerprint), b brush strokes (soft edge via off-canvas shadowBlur, works without ctx.filter on iPad), r radial, l linear, c colour (YCbCr distance), y brightness.
@@ -14,7 +22,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **AI model:** loads on the first Person/Background mask (laptop app ships public/bg, so offline there; website needs it online once). Photos whose person mask was skipped while loading are redrawn after it loads. A failed load retries only when a Person mask is added again. A print started before the model has loaded would miss the person mask (not seen, theoretical).
 - **Checked:** browser preview: radial brightens + moves by real mouse drag, brush stroke + overlay + cursor, Background mask (AI loaded via a temporary junction to public/bg) darkened wall 190,160,100 -> 114,81,39 with face untouched, colour tap changed only the blue, Apply then reopen keeps masks, Cancel discards. scripts/test-desk-masks.mjs + test-edit-presets-merge (mask cases). Not tried: real photos, groups, iPad/Android touch painting, prints.
 
-## 2026-12-11 - Photographer Desk: Lightroom-style skin controls + live skin overlay (unreleased)
+## 2026-12-11 - Photographer Desk: Lightroom-style skin controls + live skin overlay
 
 - **Request (owner):** "Hold to show skin areas" should be dynamic, and skin tone enhance should work like Lightroom. Owner picked all options: overlay while dragging, tap on/off, adjustable skin range; Lightroom HSL-orange sliders, Texture/Clarity split, even out redness.
 - **Keys (`DESK_SKIN_KEYS`, all also in `EDIT_ADJ_RANGES` in profiles-merge.mjs so My presets sync them):** `skr` Skin range -50..50, `skh` hue -50..50 (+-12 deg), `sksa` saturation -100..50, `skb` luminance now -50..100 (negative darkens bright/shiny skin), `sks` Texture 0..100 (the old smoothing, same look), `skc` Clarity 0..100 (blend of a ~4x coarser blurred copy, looser edge keep 18..60), `skrd` Even out redness 0..100 (HSL: hue under ~18 deg moves toward 20 deg, saturation down up to 30%).

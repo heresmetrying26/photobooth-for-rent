@@ -245,9 +245,20 @@ object SpinRenderer {
                     onProgress(1.0f)
                     return finalOut
                 }
-            } else if (audioMode == "original" && motion == MotionPreset.ORIGINAL && !plan.includeReverse && plan.cycles == 1 && volGain > 0.01f) {
+            } else if (audioMode == "original" && volGain > 0.01f) {
                 onProgress(0.88f)
-                val okOrig = attachAudio(videoTemp, sourceFile, finalOut, startOffsetUs = (trimStart * 1_000_000.0).toLong(), loop = false, volumeGain = volGain)
+                // The camera's own sound is never slowed or sped up with the video (like other 360 apps): on slowed,
+                // fast or reversed looks it plays at real speed and repeats the kept part until the video ends.
+                val plainOnce = motion == MotionPreset.ORIGINAL && !plan.includeReverse && plan.cycles == 1
+                val startUs = (trimStart * 1_000_000.0).toLong()
+                val okOrig = if (plainOnce) {
+                    attachAudio(videoTemp, sourceFile, finalOut, startOffsetUs = startUs, loop = false, volumeGain = volGain)
+                } else {
+                    attachAudio(
+                        videoTemp, sourceFile, finalOut, startOffsetUs = startUs, loop = true, volumeGain = volGain,
+                        loopStartUs = startUs, segmentEndUs = (trimEnd * 1_000_000.0).toLong(), dipAtRepeats = true
+                    )
+                }
                 if (okOrig && finalOut.exists() && finalOut.length() > 1024L) {
                     videoTemp.delete()
                     onProgress(1.0f)
@@ -1077,7 +1088,10 @@ object SpinRenderer {
         outFile: File,
         startOffsetUs: Long,
         loop: Boolean,
-        volumeGain: Float
+        volumeGain: Float,
+        loopStartUs: Long = 0L,
+        segmentEndUs: Long = Long.MAX_VALUE,
+        dipAtRepeats: Boolean = false
     ): Boolean {
         val vExt = MediaExtractor()
         val aExt = MediaExtractor()
@@ -1103,13 +1117,18 @@ object SpinRenderer {
             if (aTrack < 0) return false
             aExt.selectTrack(aTrack)
             val aFmt = aExt.getTrackFormat(aTrack)
-            val sampleRate = if (aFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) aFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100
+            val headerSampleRate = if (aFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) aFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 44100
             val channels = min(2, max(1, if (aFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) aFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT) else 2))
 
             val pcmFile = File(outFile.parentFile, "pb4u-pcm-${UUID.randomUUID()}.raw")
             try {
-                val decoded = decodeAudioToPcm(aExt, aFmt, pcmFile, vDurUs, sampleRate, channels, startOffsetUs, loop, volumeGain)
-                if (!decoded) return false
+                // The decoder's own rate, not the file header's: for HE-AAC (AAC+) songs the header gives half the
+                // real rate, which played the music at half speed and an octave lower ("slow-mo music").
+                val sampleRate = decodeAudioToPcm(
+                    aExt, aFmt, pcmFile, vDurUs, headerSampleRate, channels, startOffsetUs, loop, volumeGain,
+                    loopStartUs, segmentEndUs, dipAtRepeats
+                )
+                if (sampleRate <= 0) return false
 
                 val aacMime = MediaFormat.MIMETYPE_AUDIO_AAC
                 val aacFmt = MediaFormat.createAudioFormat(aacMime, sampleRate, channels).apply {
@@ -1215,23 +1234,40 @@ object SpinRenderer {
         }
     }
 
+    /**
+     * Decodes [targetDurUs] of sound to 16-bit PCM. Returns the PCM's real sample rate (the decoder's), or 0 on failure.
+     * With [loop], later passes start at [loopStartUs]; every pass stops at [segmentEndUs]. [dipAtRepeats] fades each
+     * pass in (0.15 s, not the first) and out (0.3 s, when the pass length is known) so the joins do not click.
+     */
     private fun decodeAudioToPcm(
         ext: MediaExtractor,
         fmt: MediaFormat,
         pcmOut: File,
         targetDurUs: Long,
-        sampleRate: Int,
+        headerSampleRate: Int,
         channels: Int,
         startOffsetUs: Long,
         loop: Boolean,
-        volumeGain: Float
-    ): Boolean {
-        val mime = fmt.getString(MediaFormat.KEY_MIME) ?: return false
-        val totalSamplesTarget = max(1L, (targetDurUs * sampleRate) / 1_000_000L)
-        val fadeInSamples = if (totalSamplesTarget > sampleRate) (sampleRate * 0.20).toLong() else 0L
-        val fadeOutSamples = if (totalSamplesTarget > (sampleRate * 0.8)) {
-            min((sampleRate * 0.6).toLong(), (totalSamplesTarget * 0.15).toLong())
-        } else 0L
+        volumeGain: Float,
+        loopStartUs: Long = 0L,
+        segmentEndUs: Long = Long.MAX_VALUE,
+        dipAtRepeats: Boolean = false
+    ): Int {
+        val mime = fmt.getString(MediaFormat.KEY_MIME) ?: return 0
+        var sampleRate = max(8000, headerSampleRate)
+        var rateKnown = false
+        var totalSamplesTarget = 0L
+        var fadeInSamples = 0L
+        var fadeOutSamples = 0L
+        fun sizeForRate(rate: Int) {
+            sampleRate = rate
+            totalSamplesTarget = max(1L, (targetDurUs * rate) / 1_000_000L)
+            fadeInSamples = if (totalSamplesTarget > rate) (rate * 0.20).toLong() else 0L
+            fadeOutSamples = if (totalSamplesTarget > (rate * 0.8)) {
+                min((rate * 0.6).toLong(), (totalSamplesTarget * 0.15).toLong())
+            } else 0L
+        }
+        sizeForRate(sampleRate)
 
         val dec = MediaCodec.createDecoderByType(mime)
         dec.configure(fmt, null, null, 0)
@@ -1242,10 +1278,11 @@ object SpinRenderer {
 
         try {
             var loopGuard = 0
-            val maxPasses = if (loop) 20 else 1
+            val maxPasses = if (loop) 60 else 1     // a short spin on a 45 s Super slow look repeats its sound many times
             while (samplesWritten < totalSamplesTarget && loopGuard < maxPasses) {
                 loopGuard++
-                ext.seekTo(if (loopGuard == 1) startOffsetUs else 0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+                val passStartUs = if (loopGuard == 1) startOffsetUs else loopStartUs
+                ext.seekTo(passStartUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
                 dec.flush()
                 var extDone = false
                 var decDone = false
@@ -1256,7 +1293,7 @@ object SpinRenderer {
                         if (ii >= 0) {
                             val ib = dec.getInputBuffer(ii)!!
                             val sz = ext.readSampleData(ib, 0)
-                            if (sz < 0) {
+                            if (sz < 0 || ext.sampleTime > segmentEndUs) {
                                 dec.queueInputBuffer(ii, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                                 extDone = true
                             } else {
@@ -1268,6 +1305,13 @@ object SpinRenderer {
                     val oi = dec.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)
                     if (oi >= 0) {
                         val ob = dec.getOutputBuffer(oi)
+                        if (!rateKnown && samplesWritten == 0L) {
+                            // First sound out: take the rate the decoder really produces (HE-AAC doubles the header's).
+                            rateKnown = true
+                            val outFmt = try { dec.outputFormat } catch (_: Exception) { null }
+                            val realRate = if (outFmt != null && outFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 0
+                            if (realRate in 8000..192000 && realRate != sampleRate) sizeForRate(realRate)
+                        }
                         if (ob != null && info.size > 0) {
                             ob.position(info.offset)
                             ob.limit(info.offset + info.size)
@@ -1279,6 +1323,12 @@ object SpinRenderer {
                             val shortIn = ByteBuffer.wrap(raw).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
                             val outBytes = ByteArray(keepFrames * channels * 2)
                             val shortOut = ByteBuffer.wrap(outBytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+                            // Soft dip at each repeat of the camera's sound (in on later passes, out before the pass ends).
+                            val dipInSamples = if (dipAtRepeats && loopGuard > 1) (sampleRate * 0.15).toLong() else 0L
+                            val passLenSamples = if (dipAtRepeats && segmentEndUs != Long.MAX_VALUE && segmentEndUs > passStartUs) {
+                                ((segmentEndUs - passStartUs) * sampleRate) / 1_000_000L
+                            } else 0L
+                            val dipOutSamples = if (passLenSamples > sampleRate) (sampleRate * 0.3).toLong() else 0L
                             for (f in 0 until keepFrames) {
                                 val idx = samplesWritten + f
                                 var env = volumeGain
@@ -1287,6 +1337,13 @@ object SpinRenderer {
                                 }
                                 if (fadeOutSamples > 0 && idx >= totalSamplesTarget - fadeOutSamples) {
                                     env *= ((totalSamplesTarget - idx).toFloat() / fadeOutSamples.toFloat()).coerceIn(0f, 1f)
+                                }
+                                val passIdx = producedThisPass + f
+                                if (dipInSamples > 0 && passIdx < dipInSamples) {
+                                    env *= (passIdx.toFloat() / dipInSamples.toFloat()).coerceIn(0f, 1f)
+                                }
+                                if (dipOutSamples > 0 && passIdx >= passLenSamples - dipOutSamples) {
+                                    env *= ((passLenSamples - passIdx).toFloat() / dipOutSamples.toFloat()).coerceIn(0f, 1f)
                                 }
                                 if (channels == 1) {
                                     val s = (shortIn.get(f * decChannels) * env).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
@@ -1309,7 +1366,7 @@ object SpinRenderer {
                 }
                 if (producedThisPass == 0L) break
             }
-            return samplesWritten > 0L
+            return if (samplesWritten > 0L) sampleRate else 0
         } finally {
             try { out.close() } catch (_: Exception) { }
             try { dec.stop() } catch (_: Exception) { }

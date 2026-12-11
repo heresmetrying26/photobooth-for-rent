@@ -410,13 +410,16 @@ const BOOMERANG_MAX = 5;                     // seconds of the clip that go forw
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const f2 = (n) => (Math.round(n * 1000) / 1000).toString();
 
-// Builds an atempo filter chain for any playback rate in [0.25, 4] (ffmpeg atempo accepts [0.5, 100]).
-function atempoChain(rate) {
-  const r = clamp(Number(rate) || 1, 0.25, 4);
-  if (Math.abs(r - 1) < 0.001) return '';
-  if (r < 0.5) return 'atempo=0.5,atempo=' + f2(r / 0.5);
-  if (r > 2) return 'atempo=2,atempo=' + f2(r / 2);
-  return 'atempo=' + f2(r);
+// "Original video sound" on a re-timed clip (slow-mo, ramp, custom): the sound is never slowed or sped up, like other
+// 360 apps. It plays at real speed and repeats until the video ends: the sound the camera heard (often the booth
+// speaker's song) would otherwise turn into slow-motion music. Each repeat dips softly (0.15 s in, 0.3 s out) so the
+// join does not click, and the whole track fades out over the last 1.2 s like the Music track.
+function realSpeedSound(srcSec, outSec) {
+  const loopSamples = Math.max(1, Math.ceil(srcSec * 44100));
+  return '[0:a]aresample=44100,aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,asetpts=PTS-STARTPTS' +
+    ',afade=t=in:st=0:d=0.15,afade=t=out:st=' + f2(Math.max(0, srcSec - 0.3)) + ':d=0.3' +
+    ',aloop=loop=-1:size=' + loopSamples + ',atrim=0:' + f2(outSec) + ',asetpts=PTS-STARTPTS' +
+    ',afade=t=out:st=' + f2(Math.max(0, outSec - 1.2)) + ':d=1.2';
 }
 
 export function listFx() {
@@ -836,6 +839,7 @@ export function buildArgs({ input, output, overlay, textOverlay, fx, music, intr
   f.push(last + 'format=yuv420p' + mainVLabel);
 
   // 1.6: Audio "Original sound" supported across normal, slow, ramp, custom, and boomerang.
+  // Slow, ramp and custom keep the sound at real speed (realSpeedSound): it is never stretched with the video.
   let audioMap = [];
   const mainALabel = hasStinger ? '[a_main]' : '[aout]';
   if (useMusic) {
@@ -850,47 +854,14 @@ export function buildArgs({ input, output, overlay, textOverlay, fx, music, intr
       } else {
         audioMap = ['-map', '0:a'];
       }
-    } else if (o.speed === 'slow') {
-      f.push('[0:a]atempo=0.5' + mainALabel);
-      audioMap = ['-map', mainALabel];
-    } else if (o.speed === 'ramp') {
-      const t1 = f2(D * 0.25), t2 = f2(D * 0.75);
-      f.push('[0:a]asplit=3[aa][ab][ac]');
-      f.push('[aa]atrim=0:' + t1 + ',asetpts=PTS-STARTPTS,atempo=2[a1]');
-      f.push('[ab]atrim=' + t1 + ':' + t2 + ',asetpts=PTS-STARTPTS,atempo=0.5[a2]');
-      f.push('[ac]atrim=' + t2 + ',asetpts=PTS-STARTPTS,atempo=2[a3]');
-      f.push('[a1][a2][a3]concat=n=3:v=0:a=1' + mainALabel);
+    } else if (o.speed === 'slow' || o.speed === 'ramp' || o.speed === 'custom') {
+      f.push(realSpeedSound(D, dur) + mainALabel);
       audioMap = ['-map', mainALabel];
     } else if (o.speed === 'boomerang') {
       const Db = f2(Math.min(D, BOOMERANG_MAX));
       f.push('[0:a]atrim=0:' + Db + ',asetpts=PTS-STARTPTS,asplit[aa][ab]');
       f.push('[ab]areverse[ar]');
       f.push('[aa][ar]concat=n=2:v=0:a=1' + mainALabel);
-      audioMap = ['-map', mainALabel];
-    } else if (o.speed === 'custom') {
-      const n = o.rates.length, part = D / n;
-      if (n === 1) {
-        const ac = atempoChain(o.rates[0]);
-        const chain = '[0:a]asetpts=PTS-STARTPTS' + (ac ? ',' + ac : '');
-        if (o.reverse) {
-          f.push(chain + ',asplit[aa][ab]');
-          f.push('[ab]areverse[ar]');
-          f.push('[aa][ar]concat=n=2:v=0:a=1' + mainALabel);
-        } else {
-          f.push(chain + mainALabel);
-        }
-      } else {
-        f.push('[0:a]asplit=' + n + o.rates.map((r, i) => '[as' + i + ']').join(''));
-        o.rates.forEach((r, i) => {
-          const ac = atempoChain(r);
-          f.push('[as' + i + ']atrim=' + f2(i * part) + ':' + f2((i + 1) * part) + ',asetpts=PTS-STARTPTS' + (ac ? ',' + ac : '') + '[ap' + i + ']');
-        });
-        f.push(o.rates.map((r, i) => '[ap' + i + ']').join('') + 'concat=n=' + n + ':v=0:a=1' + (o.reverse ? ',asplit[aa][ab]' : mainALabel));
-        if (o.reverse) {
-          f.push('[ab]areverse[ar]');
-          f.push('[aa][ar]concat=n=2:v=0:a=1' + mainALabel);
-        }
-      }
       audioMap = ['-map', mainALabel];
     }
   } else if (hasStinger) {

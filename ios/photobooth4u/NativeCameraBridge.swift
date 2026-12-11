@@ -1523,7 +1523,11 @@ final class NativeCameraBridge: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
         private lazy var vignetteFilter = CIFilter(name: "CIVignette")
         private lazy var noirFilter = CIFilter(name: "CIPhotoEffectNoir")
         private lazy var fadeFilter = CIFilter(name: "CIPhotoEffectFade")
+        private lazy var instantFilter = CIFilter(name: "CIPhotoEffectInstant")
         private lazy var bloomFilter = CIFilter(name: "CIBloom")
+        private lazy var linearGradFilter = CIFilter(name: "CILinearGradient")
+        private lazy var radialGradFilter = CIFilter(name: "CIRadialGradient")
+        private lazy var screenBlendFilter = CIFilter(name: "CIScreenBlendMode")
         private lazy var colorCubeFilter = CIFilter(name: "CIColorCubeWithColorSpace")
         private let lutLock = NSLock()
         private var customLutId: String = ""
@@ -1616,31 +1620,143 @@ final class NativeCameraBridge: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
                 .cropped(to: extent)
         }
 
+        private func runScreenOverlay(_ overlay: CIImage, over img: CIImage, extent: CGRect) -> CIImage {
+            guard let f = screenBlendFilter else { return img }
+            f.setValue(overlay.cropped(to: extent), forKey: kCIInputImageKey)
+            f.setValue(img, forKey: kCIInputBackgroundImageKey)
+            let out = f.outputImage?.cropped(to: extent) ?? img
+            f.setValue(nil, forKey: kCIInputImageKey)
+            f.setValue(nil, forKey: kCIInputBackgroundImageKey)
+            return out
+        }
+
+        private func runLightLeak70s(to img: CIImage, extent: CGRect) -> CIImage {
+            var cur = img
+            if let g = linearGradFilter {
+                g.setValue(CIVector(x: extent.minX, y: extent.minY + extent.height * 0.68), forKey: "inputPoint0")
+                g.setValue(CIVector(x: extent.minX + extent.width * 0.42, y: extent.minY + extent.height * 0.56), forKey: "inputPoint1")
+                g.setValue(CIColor(red: 1.0, green: 0.34, blue: 0.09, alpha: 0.52), forKey: "inputColor0")
+                g.setValue(CIColor(red: 1.0, green: 0.62, blue: 0.20, alpha: 0.0), forKey: "inputColor1")
+                if let ov = g.outputImage { cur = runScreenOverlay(ov, over: cur, extent: extent) }
+            }
+            if let rg = radialGradFilter {
+                let diag = hypot(extent.width, extent.height) * 0.5
+                rg.setValue(CIVector(x: extent.minX + extent.width * 0.05, y: extent.maxY - extent.height * 0.14), forKey: kCIInputCenterKey)
+                rg.setValue(0.0, forKey: "inputRadius0")
+                rg.setValue(diag * 0.85, forKey: "inputRadius1")
+                rg.setValue(CIColor(red: 1.0, green: 0.72, blue: 0.30, alpha: 0.38), forKey: "inputColor0")
+                rg.setValue(CIColor(red: 1.0, green: 0.38, blue: 0.12, alpha: 0.0), forKey: "inputColor1")
+                if let ov = rg.outputImage { cur = runScreenOverlay(ov, over: cur, extent: extent) }
+            }
+            return cur
+        }
+
+        private func runInstantVeil(to img: CIImage, extent: CGRect) -> CIImage {
+            var cur = img
+            guard let rg = radialGradFilter else { return cur }
+            let diag = hypot(extent.width, extent.height) * 0.5
+            // Subtle warm center flash pop + cool cyan corner veil (no orange 70s leak)
+            rg.setValue(CIVector(x: extent.midX, y: extent.midY), forKey: kCIInputCenterKey)
+            rg.setValue(0.0, forKey: "inputRadius0")
+            rg.setValue(diag * 0.72, forKey: "inputRadius1")
+            rg.setValue(CIColor(red: 1.0, green: 0.97, blue: 0.92, alpha: 0.12), forKey: "inputColor0")
+            rg.setValue(CIColor(red: 1.0, green: 0.96, blue: 0.91, alpha: 0.0), forKey: "inputColor1")
+            if let ov = rg.outputImage { cur = runScreenOverlay(ov, over: cur, extent: extent) }
+
+            rg.setValue(CIVector(x: extent.minX, y: extent.maxY - extent.height * 0.12), forKey: kCIInputCenterKey)
+            rg.setValue(0.0, forKey: "inputRadius0")
+            rg.setValue(diag * 0.85, forKey: "inputRadius1")
+            rg.setValue(CIColor(red: 0.13, green: 0.53, blue: 0.60, alpha: 0.18), forKey: "inputColor0")
+            rg.setValue(CIColor(red: 0.13, green: 0.53, blue: 0.60, alpha: 0.0), forKey: "inputColor1")
+            if let ov = rg.outputImage { cur = runScreenOverlay(ov, over: cur, extent: extent) }
+            return cur
+        }
+
+        private func applyOpticalFx(to input: CIImage, filter: String, extent: CGRect) -> CIImage {
+            var img = input
+            switch filter {
+            case "korean":
+                if let f = bloomFilter {
+                    f.setValue(img, forKey: kCIInputImageKey)
+                    f.setValue(6.0, forKey: kCIInputRadiusKey)
+                    f.setValue(0.14, forKey: kCIInputIntensityKey)
+                    if let out = f.outputImage { img = out.cropped(to: extent) }
+                    f.setValue(nil, forKey: kCIInputImageKey)
+                }
+            case "sepia":
+                img = runVignette(to: img, intensity: 0.42, extent: extent)
+            case "film":
+                img = runVignette(to: img, intensity: 0.64, extent: extent)
+            case "faded":
+                img = runVignette(to: img, intensity: 0.28, extent: extent)
+            case "retro":
+                img = runVignette(to: img, intensity: 0.82, extent: extent)
+                img = runLightLeak70s(to: img, extent: extent)
+            case "instant":
+                img = runVignette(to: img, intensity: 0.52, extent: extent)
+                img = runInstantVeil(to: img, extent: extent)
+            case "noir":
+                img = runVignette(to: img, intensity: 1.05, extent: extent)
+            default:
+                break
+            }
+            return img
+        }
+
         func apply(to input: CIImage, filter: String, softSkin: Bool) -> CIImage {
             let extent = input.extent
             var img = input
             if softSkin {
                 img = runColorControls(softSkinFilter, to: img, brightness: 0.03, contrast: 1.0, saturation: 1.03)
             }
+            // Prefer exact pushed 3D LUT (used for both custom .cube LUTs and calibrated built-in looks)
+            // so iOS live view matches web, preview, and captured photos identically.
+            lutLock.lock()
+            let lutId = customLutId
+            let lutDim = customLutDim
+            let lutData = customLutData
+            lutLock.unlock()
+            if !lutId.isEmpty && filter == lutId, lutDim >= 2, let cubeData = lutData {
+                img = runColorCube(to: img, dimension: lutDim, cubeData: cubeData)
+                img = applyOpticalFx(to: img, filter: filter, extent: extent)
+                return img.cropped(to: extent)
+            }
             switch filter {
             case "bw":
-                img = runColorControls(colorControlsFilter, to: img, brightness: 0, contrast: 1.12, saturation: 0.0)
+                img = runColorControls(colorControlsFilter, to: img, brightness: 0.02, contrast: 1.12, saturation: 0.0)
             case "noir":
                 img = runUnary(noirFilter, to: img)
-                img = runVignette(to: img, intensity: 0.85, extent: extent)
+                img = runColorControls(colorControlsFilter, to: img, brightness: -0.04, contrast: 1.28, saturation: 0.0)
+                img = applyOpticalFx(to: img, filter: filter, extent: extent)
             case "sepia":
-                img = runSepia(to: img, intensity: 0.75)
-            case "warm", "retro":
+                img = runSepia(to: img, intensity: 0.88)
+                img = runColorControls(colorControlsFilter, to: img, brightness: -0.01, contrast: 1.08, saturation: 1.08)
+                img = applyOpticalFx(to: img, filter: filter, extent: extent)
+            case "warm":
                 img = runTempTint(to: img, neutral: Self.vec5200, target: Self.vec6400)
+                img = runColorControls(colorControlsFilter, to: img, brightness: 0.015, contrast: 1.05, saturation: 1.10)
+            case "retro":
+                img = runSepia(to: img, intensity: 0.34)
+                img = runTempTint(to: img, neutral: Self.vec5000, target: Self.vec6500)
+                img = runColorControls(colorControlsFilter, to: img, brightness: -0.01, contrast: 1.14, saturation: 1.24)
+                img = applyOpticalFx(to: img, filter: filter, extent: extent)
             case "cool":
-                img = runTempTint(to: img, neutral: Self.vec6500, target: Self.vec5200)
+                img = runTempTint(to: img, neutral: Self.vec6500, target: Self.vec5000)
+                img = runColorControls(colorControlsFilter, to: img, brightness: 0.01, contrast: 1.06, saturation: 0.94)
             case "korean":
-                img = runColorControls(colorControlsFilter, to: img, brightness: 0.05, contrast: 1.06, saturation: 1.02)
+                img = runColorControls(colorControlsFilter, to: img, brightness: 0.08, contrast: 1.04, saturation: 0.94)
+                img = applyOpticalFx(to: img, filter: filter, extent: extent)
             case "film":
                 img = runUnary(fadeFilter, to: img)
-                img = runVignette(to: img, intensity: 0.6, extent: extent)
-            case "faded", "instant":
-                img = runUnary(fadeFilter, to: img)
+                img = runColorControls(colorControlsFilter, to: img, brightness: 0.01, contrast: 1.06, saturation: 0.92)
+                img = applyOpticalFx(to: img, filter: filter, extent: extent)
+            case "faded":
+                img = runColorControls(colorControlsFilter, to: img, brightness: 0.08, contrast: 0.80, saturation: 0.56)
+                img = applyOpticalFx(to: img, filter: filter, extent: extent)
+            case "instant":
+                img = runUnary(instantFilter ?? fadeFilter, to: img)
+                img = runColorControls(colorControlsFilter, to: img, brightness: 0.03, contrast: 0.92, saturation: 0.86)
+                img = applyOpticalFx(to: img, filter: filter, extent: extent)
             case "beauty":
                 img = runColorControls(colorControlsFilter, to: img, brightness: 0.035, contrast: 0.94, saturation: 1.06)
                 img = runTempTint(to: img, neutral: Self.vec5800, target: Self.vec6300)
@@ -1682,14 +1798,7 @@ final class NativeCameraBridge: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
                 img = runColorControls(colorControlsFilter, to: img, brightness: 0.015, contrast: 1.10, saturation: 1.28)
                 img = runVignette(to: img, intensity: 0.6, extent: extent)
             default:
-                lutLock.lock()
-                let lutId = customLutId
-                let lutDim = customLutDim
-                let lutData = customLutData
-                lutLock.unlock()
-                if !lutId.isEmpty && filter == lutId, lutDim >= 2, let cubeData = lutData {
-                    img = runColorCube(to: img, dimension: lutDim, cubeData: cubeData)
-                }
+                break
             }
             return img.cropped(to: extent)
         }

@@ -21,7 +21,25 @@ const IS_MAC = process.platform === 'darwin';
 let cfg = { server: '', version: '', log: () => {}, notify: () => {} };
 let st = { latest: '', tag: '', notes: '', date: '', state: 'idle', progress: 0, error: '', file: '' };
 let launched = false, timer = null;
-let lastCheck = { at: 0, offline: false };   // Setup → App updates: when the server last answered
+let lastCheck = { at: 0, offline: false, why: '', code: '' };   // Setup → App updates: when the server last answered, or why it didn't
+
+// Why the update server couldn't be reached, in plain words for Setup → App updates. `code` keeps the raw error for support.
+export function explainCheckError(err, status) {
+  if (status) return { why: 'The update server answered with an error (' + status + '). Try again in a few minutes.', code: 'HTTP ' + status };
+  const code = String((err && (err.code || err.message)) || err || '').slice(0, 200);
+  const c = code.toUpperCase();
+  let why;
+  if (/CERT_DATE_INVALID|CERT_VALIDITY_TOO_LONG/.test(c)) why = 'This computer’s date or time looks wrong, so the secure connection was refused. Turn on “Set time automatically” and try again.';
+  else if (/CERT|SSL|TLS|ERR_BAD_SSL/.test(c)) why = 'The secure connection was refused. A VPN, firewall or antivirus may be checking web traffic, or the system needs updating. Also check the date and time.';
+  else if (/INTERNET_DISCONNECTED|NETWORK_CHANGED|ADDRESS_UNREACHABLE|NETWORK_ACCESS_DENIED/.test(c)) why = 'This computer isn’t connected to the internet.';
+  else if (/NAME_NOT_RESOLVED|NAME_RESOLUTION|DNS/.test(c)) why = 'The website’s name couldn’t be looked up. The network or a DNS / ad-blocking setting is blocking it.';
+  else if (/PROXY|TUNNEL/.test(c)) why = 'A proxy or VPN setting is blocking the connection. Turn the VPN or proxy off and try again.';
+  else if (/BLOCKED|ACCESS_DENIED|CONNECTION_REFUSED|CONNECTION_RESET|CONNECTION_CLOSED|EMPTY_RESPONSE/.test(c)) why = 'Something on this computer or network blocked the connection (a firewall, VPN or antivirus app).';
+  else if (/TIMED_OUT|TIMEOUT/.test(c)) why = 'The connection took too long. The internet may be very slow or blocked.';
+  else if (/JSON|UNEXPECTED TOKEN|SYNTAXERROR/.test(c)) why = 'The network sent back a different page (a Wi-Fi sign-in page or a filter). Open a website in the browser first.';
+  else why = 'The connection failed.';
+  return { why, code };
+}
 
 const parse = (v) => String(v || '').split('.').map((n) => Number(n) || 0);
 export function newer(a, b) { const x = parse(a), y = parse(b); for (let i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; } return false; }
@@ -37,7 +55,7 @@ function updDir() { const d = IS_MAC ? app.getPath('downloads') : join(app.getPa
 function tell() { try { cfg.notify(info()); } catch { /* window gone */ } }
 
 export function info() {
-  return { latest: st.latest, date: st.date, state: st.state, progress: st.progress, error: st.error, os: IS_WIN ? 'win' : IS_MAC ? 'mac' : 'other', current: cfg.version, checked: lastCheck.at, offline: lastCheck.offline, storeManaged: IS_WIN_STORE };
+  return { latest: st.latest, date: st.date, state: st.state, progress: st.progress, error: st.error, os: IS_WIN ? 'win' : IS_MAC ? 'mac' : 'other', current: cfg.version, checked: lastCheck.at, offline: lastCheck.offline, offlineWhy: lastCheck.offline ? lastCheck.why : '', offlineCode: lastCheck.offline ? lastCheck.code : '', storeManaged: IS_WIN_STORE };
 }
 
 // A finished download really is an installer (Windows: an .exe; Mac: a disk image).
@@ -77,13 +95,19 @@ export async function check() {
   let v = '', date = '';
   try {
     const r = await net.fetch(cfg.server + '/api/updates', { cache: 'no-store' });
+    if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
     const j = await r.json();
     const appInfo = IS_WIN ? (j && (j.windowsApp || j.app)) : (j && j.app);
     v = String(appInfo && appInfo.version || ''); date = String(appInfo && appInfo.date || '');
     var tag = String(appInfo && appInfo.tag || 'desktop-v' + v);
     if (!/^desktop-(?:win-)?v\d+\.\d+\.\d+$/.test(tag)) tag = 'desktop-v' + v;
-    lastCheck = { at: Date.now(), offline: false };
-  } catch { lastCheck.offline = true; return info(); }   // offline
+    lastCheck = { at: Date.now(), offline: false, why: '', code: '' };
+  } catch (err) {   // offline, or something in the way: keep the real reason for Setup and the log
+    const { why, code } = explainCheckError(err, err && err.status);
+    if (!lastCheck.offline || lastCheck.code !== code) cfg.log('Update check failed: ' + code + ' (' + cfg.server + '/api/updates)');
+    lastCheck = { at: lastCheck.at, offline: true, why, code };
+    return info();
+  }
   if (!/^\d+\.\d+\.\d+$/.test(v) || !newer(v, cfg.version)) return info();
   if (st.latest !== v || st.tag !== tag) st = { latest: v, tag, date, state: 'available', progress: 0, error: '', file: '' };
   // Windows downloads by itself, but only starts once per version (a failed download retries on its own timer).

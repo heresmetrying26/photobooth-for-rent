@@ -18,7 +18,7 @@ import { initServer, setBoothHtml, syncRecord, handleApi, boothPage } from './li
 import { initSetupSync, handleSetupRequest, syncAllNow } from './lib/setup-sync.mjs';
 import { allowBoothRequest } from './lib/netguard.mjs';
 import { createLanHandler, newPin, validPin } from './lib/lan.mjs';
-import { initPhotos, setLanHandler, driveRequest, startShareServer, stopShareServer, shareBase, lanAddress, sharePortNow, photosRoot, setPhotosRoot, folderPathOf, setSpinDir, spinDirNow, spinEditedDir, spinSendUrl, spinPreviewBase, spinList, spinShare, spinSaveVideo, spinConnectInfo, spinLookOfferSet, spinSendCfgSet, spinClipsSet, spinSendTake, spinArmStateNow, spinArmCmdPush, spinLookPicksTake, spinStatsFor, setWallCue, roveDirNow, roveSendUrl, rovePreviewBase, roveList, roveTake, roveStateSet, roveCmdTake, setRovePreviewHandler, setGuestPrint, setGuestView, printReqList, printReqDone, printReqRead, printNowTake, printNowDone, setPrintNowConfig, studioFolders, studioList, studioRead, setExternalWifi, getHotspotTrafficState } from './lib/photos.mjs';
+import { initPhotos, setLanHandler, driveRequest, startShareServer, stopShareServer, shareBase, lanAddress, sharePortNow, photosRoot, setPhotosRoot, folderPathOf, setSpinDir, spinDirNow, spinEditedDir, spinSendUrl, spinPreviewBase, spinList, spinShare, spinSaveVideo, spinConnectInfo, spinLookOfferSet, spinSendCfgSet, spinClipsSet, spinSendTake, spinArmStateNow, spinArmCmdPush, spinLookPicksTake, spinStatsFor, setWallCue, roveDirNow, roveSendUrl, rovePreviewBase, roveList, roveTake, roveStateSet, roveCmdTake, setRovePreviewHandler, setPayPhoneHandler, payPhoneStateSet, payPhoneForget, payPhoneInfoNow, setGuestPrint, setGuestView, printReqList, printReqDone, printReqRead, printNowTake, printNowDone, setPrintNowConfig, studioFolders, studioList, studioRead, setExternalWifi, getHotspotTrafficState } from './lib/photos.mjs';
 import { initBridge, getBridgeInfo, renewBridgeToken, pushBridgeState, sendBridgeEvent, sendCamCommand } from './lib/guest-bridge.mjs';
 import { initLanStation, getLanStationInfo, rotateLanStationPin, setStationPrinterFilter, setStationTestSizes, setStationMode, getPendingStationJobPages, approvePendingStationJob, dismissPendingStationJob, printAllPendingStationJobs, dismissAllPendingStationJobs, buildStationTestJob, recordStationJob } from './lib/lan-print-station.mjs';
 import { initHelper, handleHelper, stopHelper } from './lib/helper.mjs';
@@ -940,6 +940,26 @@ function wireIpc() {
       try { w.webContents.send('pb4u:rovePreviewReq', { reqId, payload }); } catch { /* ignore */ }
     }
   }));
+  // The attendant's phone confirms own-GCash payments (lib/pay-phone.mjs): the booth window checks the PIN and lets the guest through.
+  ipcMain.handle('pb4u:payPhoneSet', (e, st) => { try { return payPhoneStateSet(st); } catch { return false; } });
+  ipcMain.handle('pb4u:payPhoneInfo', () => { try { return payPhoneInfoNow(); } catch { return null; } });
+  ipcMain.handle('pb4u:payPhoneForget', () => { try { return payPhoneForget(); } catch { return false; } });
+  const pendingPayPhone = new Map();
+  let payPhoneSeq = 0;
+  ipcMain.on('pb4u:payPhoneRes', (e, reqId, result) => {
+    const p = pendingPayPhone.get(String(reqId || ''));
+    if (!p) return;
+    clearTimeout(p.t);
+    pendingPayPhone.delete(String(reqId || ''));
+    p.res(result || { ok: false });
+  });
+  setPayPhoneHandler((payload) => new Promise((resolve) => {
+    if (!win || win.isDestroyed()) return resolve({ ok: false, error: 'The booth app is not open.' });
+    const reqId = 'pp_' + (++payPhoneSeq) + '_' + Date.now();
+    const t = setTimeout(() => { pendingPayPhone.delete(reqId); resolve({ ok: false, error: 'The booth did not answer. Try again.' }); }, 7000);
+    pendingPayPhone.set(reqId, { res: resolve, t });
+    try { win.webContents.send('pb4u:payPhoneReq', { reqId, payload }); } catch { /* ignore */ }
+  }));
   // Guests asking for a print from their phone: switched on from the booth's Print settings; requests wait here
   ipcMain.handle('pb4u:printNowTake', () => printNowTake());
   ipcMain.handle('pb4u:printNowDone', (e, id, ok, msg) => printNowDone(id, !!ok, msg));
@@ -1391,7 +1411,7 @@ app.whenReady().then(async () => {
   // Renew / pick up Admin changes in the background, and keep the clock check fresh.
   checkinNow(true).catch(() => { });                      // every start-up, when online
   U.initUpdater({
-    server: L.SERVER, version: VERSION, log: (m) => console.log('[update] ' + m),
+    server: L.SERVER, version: VERSION, log: (m) => { console.log('[update] ' + m); writeCamLogAsync('[update] ' + m); },
     notify: (i) => { broadcastWin('pb4u:update', i); }
   });
   clockTimer = setInterval(() => { L.touchClock(); refreshRecord().catch(() => { }); }, 5 * 60000);

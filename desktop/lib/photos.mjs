@@ -17,6 +17,8 @@ import { hotspotInfo } from './hotspot.mjs';
 import { attachBridgeUpgrade, handleBridgeHttp, hasHotspotBridgeClient } from './guest-bridge.mjs';
 import { handleLanStationHttp, getLanStationInfo } from './lan-print-station.mjs';
 import { startLanDiscovery, stopLanDiscovery } from './lan-discovery.mjs';
+import { initPayPhone, handlePayPhoneHttp, payPhoneInfo } from './pay-phone.mjs';
+export { setPayPhoneHandler, payPhoneStateSet, payPhoneForget } from './pay-phone.mjs';
 
 const QR_JS_PATH = fileURLToPath(new URL('qr.js', import.meta.url));
 let QR_JS_CODE = '';
@@ -83,6 +85,7 @@ export function initPhotos({ root, dataDir, makeThumb }) {
   CODES_FILE = join(dataDir, 'guestcodes.json');
   STATS_FILE = join(dataDir, 'spin-stats.json');
   loadSpinToken(dataDir);
+  initPayPhone(dataDir);
   mkdirSync(ROOT, { recursive: true });
   try { index = JSON.parse(readFileSync(INDEX_FILE, 'utf8')) || { folders: {} }; } catch { index = { folders: {} }; }
   if (!index.folders) index.folders = {};
@@ -498,6 +501,7 @@ export function shareBase() {
   return ip && sharePort ? 'http://' + ip + ':' + sharePort : null;
 }
 export const sharePortNow = () => sharePort;
+export function payPhoneInfoNow() { return payPhoneInfo(shareBase()); }
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.m4v': 'video/mp4' };
@@ -3593,6 +3597,8 @@ async function handleShare(req, res) {
       return res.end();
     }
   }
+  // The attendant's phone confirms own-GCash payments (pay-phone.mjs).
+  if (url.pathname.startsWith('/pay/')) { await handlePayPhoneHttp(req, res, url, send); return; }
   const sm = /^\/send\/([A-Za-z0-9]+)(?:\/(upload|file|edited|proxy|photos|photo|rove-state|rove-cmd|rove-preview|hello|looks|look|manifest|icon|config|clips|choice|act|cmd|arm-state|arm-poll)(?:\/([^/]+))?)?\/?$/.exec(url.pathname);
   if (sm) return handleSend(req, res, url, sm);
   const om = /^\/o\/([A-Za-z0-9_-]{16,40})(?:\/(f|print)\/([^/]+))?\/?$/.exec(url.pathname);

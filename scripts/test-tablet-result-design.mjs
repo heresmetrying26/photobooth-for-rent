@@ -101,7 +101,7 @@ function makeGuestPage(width, height) {
 // ---- Laptop bridge harness (runs real tablet-bridge.js + real Result design helpers from booth.src.html) ----
 const HELPER_CODE = [
   'resBrandAssetUrl', 'resBrandAssetImg', 'getResWelcomeLogoId', 'getResBrandLogoUrl', 'getResBrandLogoImg',
-  'resShapeOf', 'resImgShape', 'resDesignShape', 'resLayoutAdapts', 'resBgIdPick', 'resBgIdFor', 'resBgAdapts',
+  'resShapeOf', 'resImgShape', 'resDesignShape', 'resLayoutAdapts', 'resBgIdPick', 'resBgIdFor', 'resCssUrl', 'resBgAdapts',
   'resBrandBgCss', 'resBrandFooterCss', 'getResLogoBoxPct', 'clampResWin', 'getActiveResWin', 'rbHexContrast',
   'pvScreenWH'
 ].map((n) => grabFunction(BOOTH_SRC, n)).join('\n');
@@ -427,15 +427,15 @@ function makeBridgeHarness({ viewport = { vw: 800, vh: 1280 }, qrMatchWelcome = 
   const st = h.pushed[0];
   assert.equal(st.resTheme, null, 'resTheme off when qrMatchWelcome is false');
   assert(st.resBg && st.resBg.hasCustom, 'custom background still sent when qrMatchWelcome is false');
-  assert(st.qrOwnBg && st.qrOwnBg.url.startsWith('/media/resbg_qr'), 'QR own background sent');
+  // The separate QR picture was taken out of Setup: an old qrBgId is ignored and the QR screen follows the Result picture.
+  assert.equal(st.qrOwnBg, null, 'old separate QR picture is ignored');
 
   const pg = makeGuestPage(800, 1280);
   pg.msg({ type: 'state', state: st });
   assert.equal(pg.body.has('res-themed'), false);
   assert.equal(pg.body.has('res-custom-bg'), true);
-  assert.equal(pg.body.has('qr-own-bg'), true);
-  assert(pg.body.style.getPropertyValue('--qr-bg-img').includes('/media/resbg_qr'));
-  console.log('PASS: Test 4 — Custom background with Match Welcome off + QR-own background');
+  assert.equal(pg.body.has('qr-own-bg'), false);
+  console.log('PASS: Test 4 — Custom background with Match Welcome off; old separate QR picture ignored');
 }
 
 // ---- Test 5: Built booth.html includes all updated wiring ----

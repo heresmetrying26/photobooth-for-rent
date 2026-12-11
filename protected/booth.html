@@ -33322,7 +33322,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   </label>
                   <input type="file" id="resBrandBgInput" accept="image/png,image/jpeg,image/webp,image/*">
                 </div>
-                <div class="res-bg-slots" id="resBgSlots">
+                <div class="res-bg-slots" id="resBgSlots" hidden>
                   <p class="sub-label" style="margin:10px 0 2px;">Separate backgrounds (optional)</p>
                   <p class="rs-hint" style="margin:0 0 6px; font-size:12px; opacity:.8;">Set a different picture for portrait screens, or for the QR screen. Anything left empty uses the background above.</p>
                   <div class="res-bg-slot" data-res-bg-slot="bgPort">
@@ -76083,7 +76083,7 @@ async function encodeMp4(framesObj, opts) {
           if (guestResThemed && typeof getWelcomeThemeTokens === 'function') {
             const rtok = getWelcomeThemeTokens();
             const grs = G.d.body.style;
-            grs.setProperty('--res-bg-img', (typeof resultBgDataUrl === 'string' && resultBgDataUrl) ? ('url("' + resultBgDataUrl + '")') : 'none');
+            grs.setProperty('--res-bg-img', (typeof resultBgDataUrl === 'string' && resultBgDataUrl) ? ('url("' + (typeof resCssUrl === 'function' ? resCssUrl(resultBgDataUrl) : resultBgDataUrl) + '")') : 'none');
             grs.setProperty('--res-bg-color', '#1C1A1E');
             grs.setProperty('--res-bg-size', 'cover');
             grs.setProperty('--res-bg-repeat', 'no-repeat');
@@ -101108,12 +101108,44 @@ function renderTabletBridgeSetup(info) {
         if (pt && (resShapeOf(w, h) === 'portrait' || !m)) return pt;
         return m;
       }
+      // One "Own image" serves the Result and QR screens on every screen shape (the separate portrait / QR pictures were
+      // taken out of Setup). An older setup that only had a portrait picture still uses it.
       function resBgIdFor(w, h, which) {
-        if (which === 'qr') {
-          var q = resBgIdPick(resBrand.qrBgId, resBrand.qrBgPortId, w, h);
-          if (q) return q;
-        }
-        return resBgIdPick(resBrand.bgId, resBrand.bgPortId, w, h);
+        if (resBrand.bgId && resBrandAssetUrl(resBrand.bgId)) return resBrand.bgId;
+        if (resBrand.bgPortId && resBrandAssetUrl(resBrand.bgPortId)) return resBrand.bgPortId;
+        return '';
+      }
+      // Chromium drops a CSS custom property longer than about 2 MB without a word, so a big uploaded picture (a 3 MB PNG
+      // data: URL) never reached the Result screen: the screen kept the plain backdrop while the Setup preview (drawn on a
+      // canvas) looked right. CSS gets a short blob: link to the same picture instead. The raw URL stays in .url for uploads.
+      var _resCssBlobUrls = new Map();
+      function resCssUrl(url) {
+        url = String(url || '');
+        if (url.length < 150000 || url.indexOf('data:') !== 0 || typeof URL === 'undefined' || !URL.createObjectURL) return url;
+        var hit = _resCssBlobUrls.get(url);
+        if (hit) return hit;
+        try {
+          var comma = url.indexOf(',');
+          var meta = url.slice(5, comma);
+          var mime = meta.split(';')[0] || 'image/png';
+          var body = url.slice(comma + 1);
+          var bytes;
+          if (/;base64/i.test(meta)) {
+            var bin = atob(body);
+            bytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          } else {
+            bytes = new TextEncoder().encode(decodeURIComponent(body));
+          }
+          var blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+          if (_resCssBlobUrls.size >= 12) {
+            var oldKey = _resCssBlobUrls.keys().next().value;
+            try { URL.revokeObjectURL(_resCssBlobUrls.get(oldKey)); } catch (e) { }
+            _resCssBlobUrls.delete(oldKey);
+          }
+          _resCssBlobUrls.set(url, blobUrl);
+          return blobUrl;
+        } catch (e) { return url; }
       }
       function resBgAdapts(w, h, id) {
         if (id === undefined) id = resBgIdFor(w, h, 'res');
@@ -101159,7 +101191,7 @@ function renderTabletBridgeSetup(info) {
           var soft = resBgSoftUrl(bgIdNow);
           return {
             hasCustom: true, hasImg: true, id: bgIdNow, qrOwn: qrOwn, url: bgUrl, adapted: true, color: col || '#1C1A1E',
-            img: 'url("' + bgUrl + '")' + (soft ? ', url("' + soft + '")' : ''),
+            img: 'url("' + resCssUrl(bgUrl) + '")' + (soft ? ', url("' + soft + '")' : ''),
             size: soft ? 'contain, cover' : 'contain',
             repeat: soft ? 'no-repeat, no-repeat' : 'no-repeat',
             pos: soft ? 'center, center' : 'center'
@@ -101174,7 +101206,7 @@ function renderTabletBridgeSetup(info) {
             qrOwn: qrOwn,
             url: bgUrl,
             color: col || '#1C1A1E',
-            img: 'url("' + bgUrl + '")',
+            img: 'url("' + resCssUrl(bgUrl) + '")',
             size: fit === 'tile' ? 'auto' : (fit === 'contain' ? 'contain' : (fit === 'stretch' ? '100% 100%' : 'cover')),
             repeat: fit === 'tile' ? 'repeat' : 'no-repeat',
             pos: fit === 'tile' ? 'center top' : 'center'
@@ -101197,7 +101229,7 @@ function renderTabletBridgeSetup(info) {
             isWelcomeCard: true,
             url: camOverlayUrl,
             color: '#1C1A1E',
-            img: 'url("' + camOverlayUrl + '")',
+            img: 'url("' + resCssUrl(camOverlayUrl) + '")',
             size: cf === 'contain' ? 'contain' : (cf === 'stretch' ? '100% 100%' : 'cover'),
             repeat: 'no-repeat',
             pos: 'center'
@@ -101208,7 +101240,7 @@ function renderTabletBridgeSetup(info) {
           hasImg: false,
           url: '',
           color: '#1C1A1E',
-          img: (typeof resultBgDataUrl === 'string' && resultBgDataUrl) ? ('url("' + resultBgDataUrl + '")') : 'none',
+          img: (typeof resultBgDataUrl === 'string' && resultBgDataUrl) ? ('url("' + resCssUrl(resultBgDataUrl) + '")') : 'none',
           size: 'cover',
           repeat: 'no-repeat',
           pos: 'center'
@@ -101222,7 +101254,7 @@ function renderTabletBridgeSetup(info) {
         return {
           url: url,
           h: h,
-          img: url ? ('url("' + url + '")') : 'none',
+          img: url ? ('url("' + resCssUrl(url) + '")') : 'none',
           size: fit === 'cover' ? 'cover' : (fit === 'contain' ? 'contain' : (fit === 'stretch' ? '100% 100%' : 'auto 100%')),
           repeat: fit === 'tile' ? 'repeat-x' : 'no-repeat',
           pos: 'center bottom',

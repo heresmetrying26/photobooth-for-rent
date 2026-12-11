@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-11 - Result / QR "Own image" background never showed (big pictures); separate backgrounds removed (unreleased)
+
+- **Report:** Desktop 1.1.176, Christmas `12.png` (941x1672 PNG, 3.2 MB data: URL) set as Own image; Setup preview showed it, the live Result screen showed the plain backdrop. Photo window and buttons were applied (the strip sat at the saved 16-48% window).
+- **Cause:** `syncResultTheme` puts `resBrandBgCss().img` (`url("data:...")`) into the root custom property `--res-bg-img`. Chromium ignores a custom property value over ~2 MB, so the var kept the previous Match-Welcome JPEG (`resultBgDataUrl`, 23 KB). The Setup preview draws with `drawResBrandBgPreview` (canvas), so it was fine. Reproduced in the preview with the client's saved setup (`store/setups/*.v`) + asset.
+- **Fix:** `resCssUrl()` turns data: URLs over 150 KB into cached `blob:` object URLs (max 12, oldest revoked) for CSS only; used for the Result / QR / Welcome-card background and the footer strip (`resBrandFooterCss`), and also for the drawn Match-Welcome backdrop (`resultBgDataUrl`, main + guest window; normally < 2 MB, wrapped for safety). `.url` stays raw for the tablet upload path. Second pass checked every `setProperty('--*')` in the booth: no other picture goes through a custom property (the cam-window mask is a small SVG); the tablet page gets `/media/` URLs.
+- **Screens checked with the real setup:** main result (portrait 430x915: picture fills; landscape 1280x800: whole picture + soft fill), Sharing Station hand-off (`blob:` background), QR sheet in top-buttons mode (dimmed over the picture; `#qrPopOv` is see-through by design in `rb-nobox`). Second-monitor guest window could not be opened in the preview (pop-up blocked); it is an about:blank window of the same origin, so the `blob:` link should load there: unverified.
+- **Separate backgrounds removed:** `#resBgSlots` (Result portrait, QR, QR portrait) is hidden; `resBgIdFor` returns `bgId` (else an old setup's `bgPortId`), so `qrOwn` is never set and the QR screen follows the Result picture. Saved fields are kept (unused).
+- **Checks:** new `scripts/test-result-bg-big-image.mjs`; `test-tablet-result-design.mjs` updated (Test 4: old `qrBgId` ignored, `resCssUrl` in the helper list); assemble `--check`, booth start-up, camera quality pass. Browser check with the real setup: `body::before` gets `blob:` URL, Christmas background visible. Not run in the installed app or on a tablet.
+
+
+## 2026-12-11 - Laptop result screen, top buttons: Done pill, print-first card, header tabs (unreleased)
 ## 2026-12-11 - Release Desktop 1.1.176 / Android 1.2.91 / iPad & iPhone 1.1.97
 
 - Ships 96413da7 (tablet guest screen follows Setup > Result & QR: `resBg` / `qrOwnBg` / `resLogo` / `resFooter` / `resWin` / `resBtn` in the tablet state, `reveal` event, `deleteSession` action; test `scripts/test-tablet-result-design.mjs`) and the laptop top-buttons fix below. Cherry-pick conflict in `desktop/lib/guest-bridge.mjs` (`#gReady` with origin's `#gReadyBack` + this commit's `#gPrintSheen` / `#gReceiptSlot`): kept both.

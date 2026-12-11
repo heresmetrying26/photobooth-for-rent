@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-11 - Laptop result screen, top buttons: Done pill, print-first card, header tabs (unreleased)
+
+- **Found while checking 96413da7 on the laptop's own result screen** (Result & QR design: own background, photo window, Live-Cam Card top buttons, Delete x on). Background / photo window / buttons were already applied by `syncResultTheme` -> `applyResBtnMain` / `applyResWin` (also in 1.1.175).
+- **Done pill on the x:** `body...rb-mode-top #qrSection` was centred with `translateX(-50%)`, so it became the containing block for its `position:fixed` children; the `rb-has-del` Done pill (`right: max(14px,2.6vw)`) landed on `#resDeleteSessBtn`. Now centred with `left:0; right:0; margin:0 auto; width:fit-content; transform:none`, and the rule skips `.rb-qr-open` (it had equal specificity and was overriding the full-screen QR sheet's `inset:0` / `transform:none`). `applyResBtnMain` also moves `#resultDoneBtn` to `<body>` while `hasDel` (back into `#resultActions` otherwise) so a dragged `rb-pos-custom` row (still transformed) cannot trap it; `body:not(.in-result)/ :not(.rb-has-del) / :has(#qrSection.hidden) > #resultDoneBtn` is hidden as a guard.
+- **Print-first hold in top mode:** `#printFirstHold` sat above `#resultActions` and pushed the x onto the photo; `.rb-qr-sheet` (QR hint) also showed because its hide rule excluded `.print-first-on`. Now the hold is a compact pill (`order:5`, printer art / spinner / sub-text hidden) under the buttons and the sheet stays hidden until printing ends.
+- **Header tabs:** `.brandbar.topbar` (Setup / Photo Session) is `visibility:hidden` on the result screen in top mode, as while shooting; the Tools dock stays.
+- **Checks:** browser preview with a faked result (portrait 540x950 and 1024 wide): Done top-right, x/scan centred, hold pill, QR sheet full-screen, Done back in the row after the session; default layout unchanged. `assemble-booth --check`, `test-booth-startup`, `test-tablet-result-design`, `test-camera-quality` pass. No real camera/printer session; tablet/guest-monitor screens not changed.
+
+
 ## 2026-12-10 - Guest Change layout + Cancel photos confirm, custom frame order, skin tone enhance, My presets (unreleased)
 
 - **Client requests (Messenger):** go back to the layouts from "Are you ready?" on the guest monitor; cancel a whole session while shooting and return to the layouts; arrange the order of customised frames; roving photographer wants Lightroom-like bright, soft skin and their own saved edit presets on their account.

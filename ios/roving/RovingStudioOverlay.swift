@@ -2547,7 +2547,7 @@ extension RovingStudioOverlay {
         let t = m["t"] as? String ?? ""
         var btns: [UIView] = []
         btns.append(lookButton("⇄ Invert", bg: DeskLook.int(m["i"]) != 0 ? "#4F46E5" : "#252534") { [weak self] in
-            self?.editSel { if DeskLook.int($0["i"]) != 0 { $0.removeValue(forKey: "i") } else { $0["i"] = 1 } }; self?.refreshLookPane()
+            self?.editSel { m in if DeskLook.int(m["i"]) != 0 { m["i"] = nil } else { m["i"] = 1 } }; self?.refreshLookPane()
         })
         if t != "p" {
             btns.append(lookButton(lookOverlay ? "◉ Overlay" : "○ Overlay", bg: lookOverlay ? "#4F46E5" : "#252534") { [weak self] in
@@ -2632,7 +2632,11 @@ extension RovingStudioOverlay {
             case "c", "y":
                 guard let rgb = samplePhoto(img, u, v) else { return }
                 if t == "c" { m["col"] = rgb }
-                else { let yv = Int((0.299 * Double(rgb[0]) + 0.587 * Double(rgb[1]) + 0.114 * Double(rgb[2])) / 2.55); m["lo"] = max(0, yv - 15); m["hi"] = min(100, yv + 15) }
+                else {
+                    let luma: Double = 0.299 * Double(rgb[0]) + 0.587 * Double(rgb[1]) + 0.114 * Double(rgb[2])
+                    let yv = Int(luma / 2.55)
+                    m["lo"] = max(0, yv - 15); m["hi"] = min(100, yv + 15)
+                }
                 lookOverlay = true
                 mk[lookSel] = m; o["mk"] = mk; setLook(o); refreshLookPane()
                 return

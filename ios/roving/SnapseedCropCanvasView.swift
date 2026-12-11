@@ -910,18 +910,36 @@ enum DeskLook {
     /// The desk's deskSkinWeight: 0..1 how much this colour is skin.
     static func skinWeight(_ r: Int, _ g: Int, _ b: Int, _ rng: Int) -> Float {
         if r <= g || r <= b { return 0 }
-        let mn = min(g, b), ch = Float(r - mn)
+        let mn = min(g, b)
+        let ch = Float(r - mn)
         if ch < 8 { return 0 }
-        let f = 1 + Float(max(-50, min(50, rng))) / 100
-        let y = 0.299 * Float(r) + 0.587 * Float(g) + 0.114 * Float(b), ylo = 40 - (f - 1) * 30
+        let f: Float = 1 + Float(max(-50, min(50, rng))) / 100
+        let fr = Float(r), fg = Float(g), fb = Float(b)
+        let y: Float = 0.299 * fr + 0.587 * fg + 0.114 * fb
+        let ylo: Float = 40 - (f - 1) * 30
         if y < ylo || y > 248 { return 0 }
-        let hue = 60 * Float(g - b) / ch
-        let hLo = 8 * f, hCore = 32 + (f - 1) * 10, hFall = 6 * f
-        let wh: Float = hue < 0 ? (hue > -hLo ? 1 + hue / hLo : 0) : hue <= hCore ? 1 : hue < hCore + hFall ? (hCore + hFall - hue) / hFall : 0
+        let hue: Float = 60 * Float(g - b) / ch
+        let hLo: Float = 8 * f
+        let hCore: Float = 32 + (f - 1) * 10
+        let hFall: Float = 6 * f
+        var wh: Float = 0
+        if hue < 0 {
+            if hue > -hLo { wh = 1 + hue / hLo }
+        } else if hue <= hCore {
+            wh = 1
+        } else if hue < hCore + hFall {
+            wh = (hCore + hFall - hue) / hFall
+        }
         if wh <= 0 { return 0 }
-        let sat = ch / Float(r), sMin = 0.05 / f, sFull = 0.1 / f, sTop = 0.6 + (f - 1) * 0.4
-        let ws: Float = sat < sFull ? max(0, (sat - sMin) / (sFull - sMin)) : sat <= sTop ? 1 : max(0, (sTop + 0.12 - sat) / 0.12)
-        let wy: Float = y < ylo + 30 ? (y - ylo) / 30 : y > 235 ? (248 - y) / 13 : 1
+        let sat: Float = ch / Float(r)
+        let sMin: Float = 0.05 / f
+        let sFull: Float = 0.1 / f
+        let sTop: Float = 0.6 + (f - 1) * 0.4
+        var ws: Float = 1
+        if sat < sFull { ws = max(0, (sat - sMin) / (sFull - sMin)) }
+        else if sat > sTop { ws = max(0, (sTop + 0.12 - sat) / 0.12) }
+        var wy: Float = 1
+        if y < ylo + 30 { wy = (y - ylo) / 30 } else if y > 235 { wy = (248 - y) / 13 }
         return wh * ws * wy
     }
 
@@ -943,6 +961,9 @@ enum DeskLook {
         return Small(w: w, h: h, px: px)
     }
 
+    private static func lumaY(_ r: Float, _ g: Float, _ b: Float) -> Float { return 0.299 * r + 0.587 * g + 0.114 * b }
+    private static func chromaB(_ r: Float, _ g: Float, _ b: Float) -> Float { let x: Float = -0.1687 * r - 0.3313 * g; return x + 0.5 * b }
+    private static func chromaR(_ r: Float, _ g: Float, _ b: Float) -> Float { let x: Float = 0.5 * r - 0.4187 * g; return x - 0.0813 * b }
     private static func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float { let t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
     /// Grey mask (white = in the mask) at the small size, row 0 = top. kind "skin" uses skinRange. nil = nothing to show.
@@ -955,8 +976,9 @@ enum DeskLook {
             if t == "c" && (m["col"] as? [Any])?.count != 3 { return nil }
             let col = (m["col"] as? [Any]) ?? [0, 0, 0]
             let tr = Float(int(col[0])), tg = Float(int(col[1])), tb = Float(int(col[2]))
-            let tY = 0.299 * tr + 0.587 * tg + 0.114 * tb, tCb = -0.1687 * tr - 0.3313 * tg + 0.5 * tb, tCr = 0.5 * tr - 0.4187 * tg - 0.0813 * tb
-            let tol = 6 + Float(int(m["tol"], 30)) * 0.9, soft = 10 + tol * 0.5
+            let tY: Float = lumaY(tr, tg, tb), tCb: Float = chromaB(tr, tg, tb), tCr: Float = chromaR(tr, tg, tb)
+            let tol: Float = 6 + Float(int(m["tol"], 30)) * 0.9
+            let soft: Float = 10 + tol * 0.5
             let lo = Float(int(m["lo"], 70)), hi = Float(int(m["hi"], 100))
             for i in 0..<(w * h) {
                 let r = Int(s.px[i * 4]), gg = Int(s.px[i * 4 + 1]), b = Int(s.px[i * 4 + 2])
@@ -964,11 +986,13 @@ enum DeskLook {
                 if t == "skin" { v = skinWeight(r, gg, b, skinRange) }
                 else if t == "c" {
                     let fr = Float(r), fg = Float(gg), fb = Float(b)
-                    let dy = (0.299 * fr + 0.587 * fg + 0.114 * fb - tY) * 0.35
-                    let dcb = -0.1687 * fr - 0.3313 * fg + 0.5 * fb - tCb, dcr = 0.5 * fr - 0.4187 * fg - 0.0813 * fb - tCr
-                    v = 1 - smooth(tol, tol + soft, (dy * dy + dcb * dcb + dcr * dcr).squareRoot())
+                    let dy: Float = (lumaY(fr, fg, fb) - tY) * 0.35
+                    let dcb: Float = chromaB(fr, fg, fb) - tCb
+                    let dcr: Float = chromaR(fr, fg, fb) - tCr
+                    let dist: Float = (dy * dy + dcb * dcb + dcr * dcr).squareRoot()
+                    v = 1 - smooth(tol, tol + soft, dist)
                 } else {
-                    let y = (0.299 * Float(r) + 0.587 * Float(gg) + 0.114 * Float(b)) / 2.55
+                    let y: Float = lumaY(Float(r), Float(gg), Float(b)) / 2.55
                     v = smooth(lo - 6, lo, y) * (1 - smooth(hi, hi + 6, y))
                 }
                 g[i] = UInt8(max(0, min(255, v * 255)))
@@ -1033,13 +1057,21 @@ enum DeskLook {
         let gain: Double, con: Double, sat: Double, off: Double, rMul: Double, gMul: Double, bMul: Double
         if skin {
             let lum = Double(int(a["skb"])), hue = Double(int(a["skh"])), s = Double(int(a["sksa"])), red = Double(int(a["skrd"]))
-            gain = 1 + lum / 280; off = lum * 0.12 / 255; con = 1; sat = max(0, min(2, 1 + s / 100 - red / 400))
-            let gold = max(0, hue) / 50, pink = max(0, -hue) / 50
-            rMul = 1 + 0.03 * gold + 0.03 * pink; gMul = 1 + 0.02 * gold - 0.05 * pink + red / 1200; bMul = 1 - 0.08 * gold + 0.02 * pink
+            gain = 1 + lum / 280; off = lum * 0.12 / 255; con = 1
+            let satRaw: Double = 1 + s / 100 - red / 400
+            sat = max(0, min(2, satRaw))
+            let gold: Double = max(0, hue) / 50
+            let pink: Double = max(0, -hue) / 50
+            rMul = 1 + 0.03 * gold + 0.03 * pink
+            let gBase: Double = 1 + 0.02 * gold - 0.05 * pink
+            gMul = gBase + red / 1200
+            bMul = 1 - 0.08 * gold + 0.02 * pink
         } else {
             let b = Double(int(a["b"])), c = Double(int(a["c"])), hi = Double(int(a["hi"])), sh = Double(int(a["sh"])), w = Double(int(a["w"])), s = Double(int(a["s"]))
-            gain = pow(2.0, b / 60 * 0.9) * (1 + hi / 400); con = 1 + c / 100; sat = max(0, min(2, 1 + s / 100))
-            off = (sh * 0.35 - (hi < 0 ? 0 : hi * 0.2)) / 255
+            let ev: Double = b / 60 * 0.9
+            gain = pow(2.0, ev) * (1 + hi / 400); con = 1 + c / 100; sat = max(0, min(2, 1 + s / 100))
+            let hiCut: Double = hi < 0 ? 0 : hi * 0.2
+            off = (sh * 0.35 - hiCut) / 255
             rMul = 1 + w / 150; gMul = 1; bMul = 1 - w / 150
         }
         if let f = CIFilter(name: "CIColorControls") {

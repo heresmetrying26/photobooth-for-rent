@@ -3,6 +3,10 @@
       var DESK_MASK_ADD = [
         ['p0', '👤 Person', 'Picks the people in the photo (AI). Brighten faces, add warmth to skin.'],
         ['p1', '🏞 Background', 'Everything except the people (AI). Darken or calm a busy venue.'],
+        ['ff', '🙂 Face skin', 'Only the faces (AI). Brighten, warm or soften faces.'],
+        ['fk', '💪 Body skin', 'Arms, shoulders and other skin, not the face (AI).'],
+        ['fh', '💇 Hair', 'Only the hair (AI). Add shine or deepen the colour.'],
+        ['fc', '👕 Clothes', 'Only the clothes (AI). Make an outfit pop or calm a loud colour.'],
         ['b', '🖌 Brush', 'Paint where the change goes.'],
         ['r', '◯ Radial', 'An oval: spotlight a face, or Invert it for a vignette.'],
         ['l', '▤ Linear', 'A straight fade: a darker sky, ceiling or floor.'],
@@ -11,6 +15,7 @@
       ];
       var DESK_MASK_HINT = {
         p: 'The people are found by the booth’s AI. Move the sliders below to change only them.',
+        f: 'Found by the booth’s AI on every person in the photo. Move the sliders below to change only this part.',
         b: 'Paint on the photo. Erase takes paint away. Size and Feather change the next strokes.',
         r: 'Drag inside the oval to move it, drag its edge to resize, or drag outside to draw a new one.',
         l: 'Drag on the photo from where the change is strongest to where it should fade out.',
@@ -19,19 +24,39 @@
       };
       function deskEdMasks() { if (!Array.isArray(deskEd.adj.mk)) deskEd.adj.mk = []; return deskEd.adj.mk; }
       function deskEdMaskSel() { var l = deskEd.adj && deskEd.adj.mk; return (Array.isArray(l) && deskEd.mSel >= 0 && l[deskEd.mSel]) || null; }
-      function deskEdMaskAdd(kind) {
-        var list = deskEdMasks();
-        if (list.length >= DESK_MASK_MAX) { showToast('Up to ' + DESK_MASK_MAX + ' masks on one photo.', 3000); return; }
-        var t = kind.charAt(0), m = { t: t, a: {} };
+      // The shape being edited on the photo: the picked mask itself, or one of its add / subtract parts.
+      function deskEdMaskGeo() {
+        var m = deskEdMaskSel(); if (!m) return null;
+        return (deskEd.mPart >= 0 && Array.isArray(m.pa) && m.pa[deskEd.mPart]) || m;
+      }
+      function deskEdMaskNewShape(kind) {
+        var t = kind.charAt(0), m = { t: t };
         if (kind === 'p1') m.i = 1;
+        if (t === 'f') m.pt = kind.charAt(1);
         if (t === 'b') m.s = [];
         if (t === 'r') { m.x = 0.5; m.y = 0.42; m.rx = 0.2; m.ry = 0.28; m.f = 50; }
         if (t === 'l') { m.x0 = 0.5; m.y0 = 0; m.x1 = 0.5; m.y1 = 0.45; }
         if (t === 'c') { m.col = null; m.tol = 30; }
         if (t === 'y') { m.lo = 70; m.hi = 100; }
-        list.push(m);
-        deskEd.mSel = list.length - 1; deskEd.mShow = true;
         if (t === 'p') deskMaskWantSeg(true);
+        if (t === 'f') deskMaskWantParts(true);
+        return m;
+      }
+      // Add / Subtract: another area joined to the picked mask, or cut out of it (like Lightroom).
+      function deskEdMaskAddPart(kind, op) {
+        var m = deskEdMaskSel(); if (!m) return;
+        m.pa = Array.isArray(m.pa) ? m.pa : [];
+        if (m.pa.length >= DESK_MASK_PARTS_MAX) { showToast('Up to ' + DESK_MASK_PARTS_MAX + ' added or subtracted areas on one mask.', 3000); return; }
+        var q = deskEdMaskNewShape(kind); q.o = op;
+        m.pa.push(q); deskEd.mPart = m.pa.length - 1; deskEd.mShow = true; deskEd.heal = false;
+        deskEdMaskUi(true); deskEdSync(); deskEdSchedule();
+      }
+      function deskEdMaskAdd(kind) {
+        var list = deskEdMasks();
+        if (list.length >= DESK_MASK_MAX) { showToast('Up to ' + DESK_MASK_MAX + ' masks on one photo.', 3000); return; }
+        var m = deskEdMaskNewShape(kind); m.a = {};
+        list.push(m);
+        deskEd.mSel = list.length - 1; deskEd.mPart = -1; deskEd.mShow = true; deskEd.heal = false;
         deskEdMaskUi(true); deskEdSync(); deskEdSchedule();
       }
       function deskEdMaskSlider(id, label, min, max, val, fmt, onInput) {
@@ -45,7 +70,7 @@
         inp.addEventListener('dblclick', function () { inp.value = '0'; out.textContent = fmt(0); fill(0); onInput(0); });
         return row;
       }
-      function deskEdMaskFmt(k) { return function (v) { return (k === 'sp' || k === 'n') ? (v > 0 ? v + '%' : 'Off') : ((v > 0 ? '+' : '') + v); }; }
+      function deskEdMaskFmt(k) { return function (v) { return (k === 'sp' || k === 'n') ? (v > 0 ? v + '%' : 'Off') : k === 'amt' ? v + '%' : ((v > 0 ? '+' : '') + v); }; }
       // Rebuilds the list (always) and the picked mask's controls (when rebuild, or when another mask was picked).
       function deskEdMaskUi(rebuild) {
         var listEl = document.getElementById('deskEdMaskList'), panel = document.getElementById('deskEdMaskPanel');
@@ -58,15 +83,18 @@
           var used = !!deskMaskClean(m, true);
           b.textContent = (i + 1) + ' · ' + deskMaskName(m) + (used ? '' : ' (no change yet)');
           b.setAttribute('aria-pressed', i === deskEd.mSel ? 'true' : 'false');
-          b.addEventListener('click', function () { deskEd.mSel = (deskEd.mSel === i) ? -1 : i; deskEd.mShow = deskEd.mSel >= 0; deskEdMaskUi(true); deskEdSchedule(); });
+          if (Array.isArray(m.pa) && m.pa.length) b.textContent += ' (+' + m.pa.length + ')';
+          b.addEventListener('click', function () { deskEd.mSel = (deskEd.mSel === i) ? -1 : i; deskEd.mPart = -1; deskEd.mShow = deskEd.mSel >= 0; if (deskEd.mSel >= 0) deskEd.heal = false; deskEdMaskUi(true); deskEdSchedule(); });
           listEl.appendChild(b);
         });
-        var m = deskEdMaskSel();
+        var m = deskEdMaskSel(), g = deskEdMaskGeo();
         panel.hidden = !m;
-        deskEdCv.style.touchAction = (m && 'brlcy'.indexOf(m.t) >= 0) ? 'none' : '';
-        deskEdCv.style.cursor = (m && 'brlcy'.indexOf(m.t) >= 0) ? 'crosshair' : '';
+        var drawOn = (g && 'brlcy'.indexOf(g.t) >= 0) || !!deskEd.heal;
+        deskEdCv.style.touchAction = drawOn ? 'none' : '';
+        deskEdCv.style.cursor = drawOn ? 'crosshair' : '';
+        try { deskEdHealUi(); } catch (e) { }
         if (!m) { deskEd.mUiFor = null; return; }
-        var key = deskEd.mSel + ':' + m.t;
+        var key = deskEd.mSel + ':' + m.t + ':' + (deskEd.mPart >= 0 ? deskEd.mPart + g.t : '');
         var status = document.getElementById('deskEdMaskStatus');
         if (rebuild || deskEd.mUiFor !== key || !status) {
           deskEd.mUiFor = key;
@@ -80,43 +108,81 @@
           var show = document.createElement('button'); show.type = 'button'; show.className = 'desk-btn'; show.id = 'deskEdMaskShow';
           show.addEventListener('click', function () { deskEd.mShow = !deskEd.mShow; deskEdMaskUi(false); deskEdSchedule(); });
           row.appendChild(show);
-          if (m.t === 'b') {
+          if (g.t === 'b') {
             var er = document.createElement('button'); er.type = 'button'; er.className = 'desk-btn'; er.id = 'deskEdMaskErase';
             er.addEventListener('click', function () { deskEd.brush.e = !deskEd.brush.e; deskEdMaskUi(false); });
             row.appendChild(er);
             var un = document.createElement('button'); un.type = 'button'; un.className = 'desk-btn'; un.textContent = '↶ Undo stroke';
-            un.addEventListener('click', function () { var s = deskEdMaskSel(); if (s && s.s && s.s.length) { s.s.pop(); deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); } });
+            un.addEventListener('click', function () { var s = deskEdMaskGeo(); if (s && s.s && s.s.length) { s.s.pop(); deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); } });
             row.appendChild(un);
           }
           var del = document.createElement('button'); del.type = 'button'; del.className = 'desk-btn'; del.textContent = '🗑 Delete mask';
           del.addEventListener('click', function () {
             var l = deskEdMasks(); if (deskEd.mSel < 0) return;
-            l.splice(deskEd.mSel, 1); deskEd.mSel = l.length ? Math.min(deskEd.mSel, l.length - 1) : -1;
+            l.splice(deskEd.mSel, 1); deskEd.mSel = l.length ? Math.min(deskEd.mSel, l.length - 1) : -1; deskEd.mPart = -1;
             if (!l.length) delete deskEd.adj.mk;
             deskEdMaskUi(true); deskEdSync(); deskEdSchedule();
           });
           row.appendChild(del);
           panel.appendChild(row);
+          // Add / Subtract areas (Lightroom style): the main area, then each joined or cut-out area; tap one to edit its shape.
+          var comb = document.createElement('div'); comb.className = 'de-comb';
+          var chips = document.createElement('div'); chips.className = 'de-comb-chips';
+          var mainChip = document.createElement('button'); mainChip.type = 'button'; mainChip.className = 'desk-btn' + (deskEd.mPart < 0 ? ' active' : '');
+          mainChip.textContent = deskMaskName(m); mainChip.title = 'Edit the main area of this mask';
+          mainChip.addEventListener('click', function () { deskEd.mPart = -1; deskEdMaskUi(true); deskEdSchedule(); });
+          chips.appendChild(mainChip);
+          (Array.isArray(m.pa) ? m.pa : []).forEach(function (q, qi) {
+            var c = document.createElement('span'); c.className = 'de-comb-part' + (deskEd.mPart === qi ? ' active' : '') + (q.o === 's' ? ' sub' : '');
+            var cb = document.createElement('button'); cb.type = 'button'; cb.textContent = (q.o === 's' ? '\u2212 ' : '+ ') + deskMaskName(q);
+            cb.title = q.o === 's' ? 'Cut out of this mask. Tap to edit its shape.' : 'Added to this mask. Tap to edit its shape.';
+            cb.addEventListener('click', function () { deskEd.mPart = qi; deskEd.mShow = true; deskEdMaskUi(true); deskEdSchedule(); });
+            var cx = document.createElement('button'); cx.type = 'button'; cx.textContent = '\u2715'; cx.setAttribute('aria-label', 'Remove this area');
+            cx.addEventListener('click', function () { m.pa.splice(qi, 1); if (!m.pa.length) delete m.pa; deskEd.mPart = -1; deskEdMaskUi(true); deskEdSync(); deskEdSchedule(); });
+            c.appendChild(cb); c.appendChild(cx); chips.appendChild(c);
+          });
+          comb.appendChild(chips);
+          var ops = document.createElement('div'); ops.className = 'de-comb-ops';
+          [['a', '\u2795 Add area\u2026'], ['s', '\u2796 Subtract area\u2026']].forEach(function (op) {
+            var sel = document.createElement('select'); sel.setAttribute('aria-label', op[1]);
+            var o0 = document.createElement('option'); o0.value = ''; o0.textContent = op[1]; sel.appendChild(o0);
+            DESK_MASK_ADD.forEach(function (k) { var o = document.createElement('option'); o.value = k[0]; o.textContent = k[1]; sel.appendChild(o); });
+            sel.addEventListener('change', function () { var v = sel.value; sel.value = ''; if (v) deskEdMaskAddPart(v, op[0]); });
+            ops.appendChild(sel);
+          });
+          comb.appendChild(ops);
+          panel.appendChild(comb);
           var hint = document.createElement('div'); hint.className = 'de-note'; hint.id = 'deskEdMaskStatus'; hint.style.margin = '0 0 6px';
           panel.appendChild(hint);
           var tool = document.createElement('div');
-          function setM(k) { return function (v) { var s = deskEdMaskSel(); if (!s) return; s[k] = v; deskEdSync(); deskEdSchedule(); }; }
+          function setM(k) { return function (v) { var s = deskEdMaskGeo(); if (!s) return; s[k] = v; deskEdSync(); deskEdSchedule(); }; }
           var pct = function (v) { return v + '%'; };
-          if (m.t === 'b') {
+          if (g.t === 'b') {
             tool.appendChild(deskEdMaskSlider('deskEdMaskBSize', 'Brush size', 1, 40, Math.round(deskEd.brush.r * 200), pct, function (v) { deskEd.brush.r = Math.max(1, v) / 200; deskEdSchedule(); }));
             tool.appendChild(deskEdMaskSlider('deskEdMaskBFeather', 'Feather (soft edge)', 0, 100, deskEd.brush.f, pct, function (v) { deskEd.brush.f = v; deskEdSchedule(); }));
-          } else if (m.t === 'r') {
-            tool.appendChild(deskEdMaskSlider('deskEdMaskRF', 'Feather (soft edge)', 0, 100, m.f || 0, pct, setM('f')));
-          } else if (m.t === 'c') {
-            tool.appendChild(deskEdMaskSlider('deskEdMaskCTol', 'Range (how similar)', 0, 100, m.tol == null ? 30 : m.tol, pct, setM('tol')));
-          } else if (m.t === 'y') {
-            tool.appendChild(deskEdMaskSlider('deskEdMaskYLo', 'Darkest', 0, 100, m.lo || 0, pct, setM('lo')));
-            tool.appendChild(deskEdMaskSlider('deskEdMaskYHi', 'Brightest', 0, 100, m.hi == null ? 100 : m.hi, pct, setM('hi')));
+          } else if (g.t === 'r') {
+            tool.appendChild(deskEdMaskSlider('deskEdMaskRF', 'Feather (soft edge)', 0, 100, g.f || 0, pct, setM('f')));
+          } else if (g.t === 'c') {
+            tool.appendChild(deskEdMaskSlider('deskEdMaskCTol', 'Range (how similar)', 0, 100, g.tol == null ? 30 : g.tol, pct, setM('tol')));
+          } else if (g.t === 'y') {
+            tool.appendChild(deskEdMaskSlider('deskEdMaskYLo', 'Darkest', 0, 100, g.lo || 0, pct, setM('lo')));
+            tool.appendChild(deskEdMaskSlider('deskEdMaskYHi', 'Brightest', 0, 100, g.hi == null ? 100 : g.hi, pct, setM('hi')));
+          }
+          if (deskEd.mPart >= 0) {
+            var pinv = document.createElement('label'); pinv.className = 'de-auto-chk'; pinv.style.margin = '4px 0';
+            pinv.innerHTML = '<input type="checkbox"><span>Invert this area</span>';
+            pinv.querySelector('input').checked = !!g.i;
+            pinv.querySelector('input').addEventListener('change', function (e) { var q = deskEdMaskGeo(); if (!q) return; if (e.target.checked) q.i = 1; else delete q.i; deskEdSync(); deskEdSchedule(); });
+            tool.appendChild(pinv);
           }
           panel.appendChild(tool);
           var adjBox = document.createElement('div'); adjBox.style.cssText = 'border-top:1px solid rgba(0,0,0,.08);margin-top:6px;padding-top:4px;';
           var cap = document.createElement('div'); cap.className = 'de-note'; cap.style.margin = '0 0 2px'; cap.textContent = 'Changes inside this mask only:';
           adjBox.appendChild(cap);
+          adjBox.appendChild(deskEdMaskSlider('deskEdMS_amt', 'Mask strength', 0, 100, m.amt == null ? 100 : m.amt, deskEdMaskFmt('amt'), function (v) {
+            var s = deskEdMaskSel(); if (!s) return; if (v >= 100) delete s.amt; else s.amt = v;
+            deskEd.mShow = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule();
+          }));
           DESK_MASK_LOCAL_KEYS.forEach(function (k) {
             adjBox.appendChild(deskEdMaskSlider('deskEdMS_' + k[0], k[1], k[2], k[3], Math.round(Number(m.a && m.a[k[0]]) || 0), deskEdMaskFmt(k[0]), function (v) {
               var s = deskEdMaskSel(); if (!s) return; s.a = s.a || {}; if (v) s.a[k[0]] = v; else delete s.a[k[0]];
@@ -139,19 +205,27 @@
         });
         var st = document.getElementById('deskEdMaskStatus');
         if (st) {
-          var txt = DESK_MASK_HINT[m.t] || '';
-          if (m.t === 'p') {
+          var txt = DESK_MASK_HINT[g.t] || '';
+          if (deskEd.mPart >= 0) txt = (g.o === 's' ? 'This area is cut out of the mask. ' : 'This area is added to the mask. ') + txt.replace(/ Move the sliders below.*$/, '');
+          if (g.t === 'p') {
             var ss = deskMaskSegState();
             if (ss === 'loading') txt = 'Loading the person finder… (first time only, needs the internet once).';
             else if (ss === 'failed') txt = 'The person finder couldn’t load. Check the internet, then add the mask again.';
             else if (ss === 'none') txt = 'The person finder isn’t available here. Use Brush or Radial instead.';
           }
-          if (m.t === 'c' && !m.col) txt = 'Tap the photo on the colour you want to change.';
-          if (!deskMaskClean(m, true) && (m.t !== 'c' || m.col)) txt += ' Then move a slider below: the mask changes nothing until you do (the red overlay hides so you can see the change).';
+          if (g.t === 'f') {
+            var ps = deskMaskPartsState();
+            if (ps === 'loading') txt = 'Loading the face, hair and clothes finder… (first time only, about 16 MB, needs the internet once).';
+            else if (ps === 'failed') txt = 'The face, hair and clothes finder couldn’t load. Check the internet, then add the mask again.';
+            else if (ps === 'none') txt = 'The face, hair and clothes finder isn’t available here. Use Brush or Radial instead.';
+          }
+          if (g.t === 'c' && !g.col) txt = 'Tap the photo on the colour you want to change.';
+          if (deskEd.mPart < 0 && !deskMaskClean(m, true) && (m.t !== 'c' || m.col)) txt += ' Then move a slider below: the mask changes nothing until you do (the red overlay hides so you can see the change).';
           st.textContent = txt;
         }
+        var amtV = document.getElementById('deskEdMS_amtV'); if (amtV) amtV.textContent = (m.amt == null ? 100 : m.amt) + '%';
         var sw = document.getElementById('deskEdMaskCTolV');
-        if (sw && m.t === 'c') { sw.style.cssText = m.col ? ('padding:0 8px;border-radius:6px;color:' + ((m.col[0] * 0.299 + m.col[1] * 0.587 + m.col[2] * 0.114) > 140 ? '#000' : '#fff') + ';background:rgb(' + m.col.join(',') + ')') : ''; }
+        if (sw && g.t === 'c') { sw.style.cssText = g.col ? ('padding:0 8px;border-radius:6px;color:' + ((g.col[0] * 0.299 + g.col[1] * 0.587 + g.col[2] * 0.114) > 140 ? '#000' : '#fff') + ';background:rgb(' + g.col.join(',') + ')') : ''; }
       }
       // Red overlay of the picked mask (like Lightroom) and its guides, drawn on the editor's canvas after the photo.
       function deskEdMaskOverlay() {
@@ -159,17 +233,22 @@
         var w = deskEdCv.width, h = deskEdCv.height, ctx = deskEdCv.getContext('2d');
         if (!deskEd.mSrc || deskEd.mSrcBase !== deskEd.base) { deskEd.mSrc = deskMaskSrc(deskEd.base); deskEd.mSrcBase = deskEd.base; }
         if (deskEd.mShow || deskEd.mDrag) {
-          var cm = deskMaskClean(m, false), M = cm ? deskMaskCanvas(cm, w, h, deskEd.mSrc) : null;
-          if (M) {
-            var t = document.createElement('canvas'); t.width = w; t.height = h;
-            var tx = t.getContext('2d'); tx.fillStyle = 'rgb(235,40,70)'; tx.fillRect(0, 0, w, h);
-            tx.globalCompositeOperation = 'destination-in'; tx.drawImage(M, 0, 0);
-            ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(t, 0, 0); ctx.restore();
-            t.width = 0; M.width = 0;
+          var cm = deskMaskClean(m, false), tk = cm ? deskMaskAreaKey(cm, w, h, deskEd.mSrc) : '', tc = deskEd.tint;
+          if (cm && tc && tc.k === tk) { ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(tc.cv, 0, 0); ctx.restore(); }   // same area: kept red layer
+          else {
+            var M = cm ? deskMaskCanvas(cm, w, h, deskEd.mSrc) : null;
+            if (M) {
+              var t = (tc && tc.cv) || document.createElement('canvas'); t.width = w; t.height = h;
+              var tx = t.getContext('2d'); tx.fillStyle = 'rgb(235,40,70)'; tx.fillRect(0, 0, w, h);
+              tx.globalCompositeOperation = 'destination-in'; tx.drawImage(M, 0, 0); tx.globalCompositeOperation = 'source-over';
+              ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(t, 0, 0); ctx.restore();
+              deskEd.tint = { k: tk, cv: t }; M.width = 0;
+            }
           }
         }
         var lw = Math.max(1.5, Math.max(w, h) / 450);
-        ctx.save(); ctx.lineWidth = lw; ctx.strokeStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = lw * 2;
+        m = deskEdMaskGeo() || m;   // guides: the shape being edited
+        ctx.save(); ctx.lineWidth = lw; ctx.strokeStyle = m.o === 's' ? '#ffd2d2' : '#fff'; ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = lw * 2;
         if (m.t === 'r') {
           ctx.beginPath(); ctx.ellipse(m.x * w, m.y * h, Math.max(1, m.rx * w), Math.max(1, m.ry * h), 0, 0, Math.PI * 2); ctx.stroke();
           var k = Math.max(0.02, 1 - (m.f || 0) / 100);
@@ -197,7 +276,9 @@
         return s.map(function (v) { return Math.round(v / 25); });
       }
       function deskEdMaskInit() {
-        deskEd.mSel = -1; deskEd.mShow = false; deskEd.brush = { r: 0.04, f: 50, e: false };
+        deskEd.mSel = -1; deskEd.mPart = -1; deskEd.mShow = false; deskEd.brush = { r: 0.04, f: 50, e: false };
+        deskEd.heal = false; deskEd.healR = 0.012;
+        deskEdHealInit();
         var add = document.getElementById('deskEdMaskAdd');
         if (add) DESK_MASK_ADD.forEach(function (k) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = k[1]; b.title = k[2];
@@ -205,7 +286,7 @@
           add.appendChild(b);
         });
         deskEdCv.addEventListener('pointerdown', function (e) {
-          var m = deskEdMaskSel(); if (!m || deskEd.hold || !deskEd.base || 'brlcy'.indexOf(m.t) < 0) return;
+          var m = deskEdMaskGeo(); if (!m || deskEd.hold || deskEd.heal || !deskEd.base || 'brlcy'.indexOf(m.t) < 0) return;
           e.preventDefault();
           try { deskEdCv.setPointerCapture(e.pointerId); } catch (er) { }
           var p = deskEdPt(e), W = deskEdCv.width, H = deskEdCv.height;
@@ -229,9 +310,9 @@
           deskEdSchedule();
         });
         deskEdCv.addEventListener('pointermove', function (e) {
-          var m = deskEdMaskSel(); if (!m) return;
+          var m = deskEdMaskGeo(); if (!m || deskEd.heal) return;
           var p = deskEdPt(e), W = deskEdCv.width, H = deskEdCv.height, dr = deskEd.mDrag;
-          if (m.t === 'b') { deskEd.mHover = p; if (!dr) { deskEdSchedule(); return; } }
+          if (m.t === 'b') { deskEd.mHover = p; if (!dr) { deskEdHoverPaint(); return; } }
           if (!dr) return;
           if (dr.t === 'b') {
             var st = m.s[m.s.length - 1], lx = st[st.length - 2], ly = st[st.length - 1], L = Math.max(W, H);
@@ -244,5 +325,45 @@
         });
         function up() { if (!deskEd.mDrag) return; deskEd.mDrag = null; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); }
         deskEdCv.addEventListener('pointerup', up); deskEdCv.addEventListener('pointercancel', up);
-        deskEdCv.addEventListener('pointerleave', function () { if (deskEd.mHover && !deskEd.mDrag) { deskEd.mHover = null; deskEdSchedule(); } });
+        deskEdCv.addEventListener('pointerleave', function () { if (deskEd.mHover && !deskEd.mDrag) { deskEd.mHover = null; deskEdHoverPaint(); } });
+      }
+      // ---- Blemish remover: tap spots on the photo (engine: deskHealSpots in ui/desk-masks.js) ----
+      function deskEdHealUi() {
+        var on = document.getElementById('deskEdHealOn'), cnt = document.getElementById('deskEdHealCount'), und = document.getElementById('deskEdHealUndo'), clr = document.getElementById('deskEdHealClear'), opt = document.getElementById('deskEdHealOpts');
+        var n = deskEd.adj && Array.isArray(deskEd.adj.hl) ? deskEd.adj.hl.length : 0;
+        if (on) { on.textContent = deskEd.heal ? '\u2713 Done removing' : '\uD83E\uDE79 Tap spots to remove'; on.classList.toggle('active', !!deskEd.heal); on.setAttribute('aria-pressed', deskEd.heal ? 'true' : 'false'); }
+        if (opt) opt.hidden = !deskEd.heal;
+        if (cnt) cnt.textContent = n ? (n === 1 ? '1 spot removed' : n + ' spots removed') : 'No spots removed';
+        if (und) und.disabled = !n; if (clr) clr.disabled = !n;
+      }
+      function deskEdHealInit() {
+        var on = document.getElementById('deskEdHealOn'); if (!on || on._wired) return; on._wired = true;
+        on.addEventListener('click', function () {
+          deskEd.heal = !deskEd.heal;
+          if (deskEd.heal) { deskEd.mSel = -1; deskEd.mPart = -1; deskEd.mShow = false; if (deskEd.split && typeof deskEdSetSplit === 'function') deskEdSetSplit(false); }
+          deskEdMaskUi(true); deskEdSchedule();
+        });
+        var und = document.getElementById('deskEdHealUndo'), clr = document.getElementById('deskEdHealClear');
+        if (und) und.addEventListener('click', function () { var l = deskEd.adj.hl; if (Array.isArray(l) && l.length) { l.pop(); if (!l.length) delete deskEd.adj.hl; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); } });
+        if (clr) clr.addEventListener('click', function () { delete deskEd.adj.hl; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); });
+        var host = document.getElementById('deskEdHealSizeHost');
+        if (host) host.appendChild(deskEdMaskSlider('deskEdHealSize', 'Spot size', 3, 60, Math.round(deskEd.healR * 1000), function (v) { return v; }, function (v) { deskEd.healR = Math.max(3, v) / 1000; deskEdSchedule(); }));
+        deskEdCv.addEventListener('pointerdown', function (e) {
+          if (!deskEd.heal || !deskEd.base || e.button > 0) return;
+          e.preventDefault();
+          var p = deskEdPt(e); if (p.x < 0 || p.y < 0 || p.x > 1 || p.y > 1) return;
+          var l = Array.isArray(deskEd.adj.hl) ? deskEd.adj.hl : (deskEd.adj.hl = []);
+          if (l.length >= DESK_HEAL_MAX) { showToast('Up to ' + DESK_HEAL_MAX + ' spots on one photo.', 2600); return; }
+          l.push([+p.x.toFixed(4), +p.y.toFixed(4), +deskEd.healR.toFixed(4)]);
+          deskEdMaskUi(false); deskEdSync(); deskEdSchedule();
+        });
+        deskEdCv.addEventListener('pointermove', function (e) { if (!deskEd.heal) return; deskEd.healHover = deskEdPt(e); deskEdHoverPaint(); });
+        deskEdCv.addEventListener('pointerleave', function () { if (deskEd.healHover) { deskEd.healHover = null; deskEdHoverPaint(); } });
+      }
+      // The ring under the pointer (spot size) while removing blemishes.
+      function deskEdHealOverlay() {
+        if (!deskEd.heal || !deskEd.healHover || !deskEd.base) return;
+        var w = deskEdCv.width, h = deskEdCv.height, ctx = deskEdCv.getContext('2d'), R = deskEd.healR * Math.max(w, h), lw = Math.max(1.5, Math.max(w, h) / 450);
+        ctx.save(); ctx.lineWidth = lw; ctx.strokeStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = lw * 2;
+        ctx.beginPath(); ctx.arc(deskEd.healHover.x * w, deskEd.healHover.y * h, R, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
       }

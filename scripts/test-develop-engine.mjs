@@ -158,11 +158,21 @@ for (const id of ['deskEdHist', 'deskEdAutoBtn', 'deskEdSplitBtn', 'deskEdSplitP
 for (const id of ['deskEdTab_looks', 'deskEdTab_adjust', 'deskEdTab_retouch', 'deskEdHold', 'deskEdCropRow', 'deskEdSkin', 'deskEdMasks', 'deskEdAdvToggle']) if (!src.includes('id="' + id + '"')) bad('Edit photo is missing #' + id);
 for (const s of ['function deskEdTab(', 'function deskEdLookThumbs(', 'function deskEdTrackFill(', 'function deskEdTrackColours(', 'class="de-rst"', "deskEdLookThumbs(); } catch"]) if (!src.includes(s)) bad('Edit photo UI is missing ' + s);
 if (src.indexOf('id="deskEdAutoBtn"') > src.indexOf('id="deskEdCanvas"')) bad('Auto fix should sit in the toolbar above the photo');
+// Phones (Snapseed style) and a quicker Desk flow.
+for (const id of ['deskEdToolBar', 'deskEdMore', 'deskEdMoreMenu', 'deskEdResetTop', 'deskEdCancelTop']) if (!src.includes('id="' + id + '"')) bad('Edit photo (phone) is missing #' + id);
+for (const t of ['looks', 'light', 'color', 'fx', 'detail', 'skin', 'masks', 'crop']) if (!src.includes('data-tool="' + t + '"')) bad('phone tool bar is missing ' + t);
+for (const s of ['function deskEdTool(', 'function deskEdMoreOpen(', "className = 'desk-tile-edit'", "e.target.closest('.desk-tile-edit')", '.desktop-studio-controls'.slice(0, 0) + '.desk-studio-preview {\n        flex: none;']) if (!src.includes(s)) bad('Desk / phone editor is missing ' + s);
+if (!/deskEdCv\.style\.cursor \|\| deskEd\.split\) return;/.test(src)) bad('hold-to-compare on the photo must not fire while a mask tool draws');
 if ((src.match(/addEventListener\('click', function \(\) \{ deskEdUsePreset\(/g) || []).length !== 3) bad('built-in, dark-venue and My presets must all go through deskEdUsePreset (Amount slider)');
 if (!/var DESK_PANELS = \[[\s\S]{0,900}id: 'light'[\s\S]{0,300}id: 'color'[\s\S]{0,300}id: 'fx'[\s\S]{0,300}id: 'detail'/.test(src)) bad('Light / Colour / Effects / Detail panels missing');
 if (!/deskEdOv\.hidden = false;[^\n]*\n\s*deskEdHistReset\(\)/.test(src)) bad('opening a photo must start a fresh undo history');
 if (!/function deskEdSchedule\(\) \{[^\n]*deskEdHistSoon\(\)/.test(src)) bad('every change must reach the undo history');
-if (!/if \(deskEd\.dragging && adjC && !adjC\.mk && \(deskEd\.fullMs \|\| 0\) > 28/.test(src)) bad('drag preview must only kick in for slow repaints without masks');
+if (!/if \(deskEd\.dragging && adjC && \(!adjC\.mk \|\| !deskEd\.mShow\) && !deskEd\.mDrag && \(deskEd\.fullMs \|\| 0\) > 28/.test(src)) bad('drag preview must kick in for slow repaints (masks too, unless their red overlay shows)');
+// Slow laptops (Surface Pro 5): hover rings reuse the last frame; histogram waits for release; masks keep their area while sliders move.
+if (!/function deskEdHoverPaint\(/.test(src) || !/healHover = deskEdPt\(e\); deskEdHoverPaint\(\)/.test(readFileSync(new URL('protected/src/ui/desk-masks-ui.js', root), 'utf8'))) bad('heal / brush hover must not repaint the whole photo');
+if (!/if \(!deskEd\.dragging\) \{ try \{ deskEdHistDraw\(\)/.test(src)) bad('histogram must wait for the end of a slider drag');
+if (!/deskApplyMasks\(cv, adjC\.mk, deskEd\.mSrc, deskEd\.mCache/.test(src)) bad('editor must keep each mask area between slider moves');
+if (!/var src = adj\.mk \? deskMaskSrc\(c\) : null;\s*\n\s*if \(adj\.hl\) deskHealSpots/.test(src)) bad('masks must be found before healing (one AI run per photo)');
 if (!/window\.addEventListener\(ev, function \(\) \{ if \(deskEd\.dragging\) \{ deskEd\.dragging = false; deskEdSchedule\(\); \} \}\)/.test(src)) bad('releasing a slider must repaint at full size');
 if (!/function deskEdMapCached\(ctx, adj\)/.test(src) || !/deskApplyGlobal\(cv, rest, map\)/.test(src)) bad('clarity / dehaze map must be cached per photo');
 if (!/mod && k === 'z'\) deskEdHistGo/.test(src) || !src.includes("e.key === '\\\\'")) bad('Ctrl+Z / \\ shortcuts missing');

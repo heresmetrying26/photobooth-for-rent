@@ -8,7 +8,7 @@ const src = readFileSync(new URL('../protected/src/ui/desk-masks.js', import.met
   const i = ui.indexOf("DESK_MASK_LOCAL_KEYS.forEach(function (k) {\n            adjBox"), j = ui.indexOf('panel.appendChild(adjBox)', i);
   if (i < 0 || j < 0 || !/deskEd\.mShow = false/.test(ui.slice(i, j))) { console.error('FAIL: moving a mask slider must hide the red overlay'); process.exit(1); }
 }
-const api = new Function('deskEd', src + '\nreturn { deskMaskClean, deskMasksClean, deskAdjNoHandMasks, deskAdjHasHandMasks, deskEdKeepMasks, deskMaskName };');
+const api = new Function('deskEd', src + '\nreturn { deskMaskClean, deskMasksClean, deskAdjNoHandMasks, deskAdjHasHandMasks, deskEdKeepMasks, deskMaskName, deskHealClean, deskHealOne };');
 const deskEd = { adj: {} };
 const M = api(deskEd);
 
@@ -39,6 +39,45 @@ deskEd.adj = { w: 5, mk: [{ t: 'b', s: [], a: { b: 5 } }, { t: 'p', a: { b: 5 } 
 assert.deepEqual(M.deskEdKeepMasks({ c: 10 }).mk.map((m) => m.t), ['b', 'p']);
 assert.deepEqual(M.deskEdKeepMasks({ c: 10, mk: [{ t: 'c', col: [1, 2, 3], a: { s: 5 } }] }).mk.map((m) => m.t), ['b', 'c']);
 assert.equal(M.deskMaskName({ t: 'p', i: 1 }), 'Background');
+// New mask sliders (Whites, Temp, Clarity ...) and the mask's strength.
+assert.deepEqual(M.deskMaskClean({ t: 'p', a: { tmp: 40, cla: 500, dhz: -20 }, amt: 55.4 }, true), { t: 'p', a: { tmp: 40, cla: 100, dhz: -20 }, amt: 55 });
+assert.equal(M.deskMaskClean({ t: 'p', a: { b: 10 }, amt: 100 }, true).amt, undefined);
+assert.equal(M.deskMaskClean({ t: 'p', a: { b: 10 }, amt: 0 }, true), null);
+// Face skin / body skin / hair / clothes (AI parts).
+assert.deepEqual(M.deskMaskClean({ t: 'f', pt: 'h', a: { b: 10 } }, true), { t: 'f', pt: 'h', a: { b: 10 } });
+assert.equal(M.deskMaskClean({ t: 'f', pt: 'zz', a: { b: 10 } }, true).pt, 'f');
+assert.equal(M.deskMaskName({ t: 'f', pt: 'c' }), 'Clothes');
+// Add / Subtract areas: kept apart from a radial mask's own x (its centre); at most 4; hand areas never go in a preset.
+const comb = M.deskMaskClean({ t: 'r', x: 0.3, y: 0.4, rx: 0.2, ry: 0.2, f: 0, a: { b: 10 }, pa: [{ o: 's', t: 'f', pt: 'f' }, { o: 'a', t: 'l', x0: 0, y0: 0, x1: 0, y1: 0.5 }, { o: 'q', t: 'zz' }, 1, 2, 3] }, true);
+assert.equal(comb.x, 0.3);
+assert.deepEqual(comb.pa.map((q) => q.o + q.t), ['sf', 'al']);
+assert.equal(M.deskMaskClean({ t: 'p', a: { b: 1 }, pa: Array.from({ length: 9 }, () => ({ t: 'p' })) }, true).pa.length, 4);
+const pl = { mk: [{ t: 'p', a: { b: 5 }, pa: [{ o: 's', t: 'b', s: [] }, { o: 'a', t: 'f', pt: 'h' }] }] };
+assert.ok(M.deskAdjHasHandMasks(pl));
+assert.deepEqual(M.deskAdjNoHandMasks(pl).mk[0].pa, [{ o: 'a', t: 'f', pt: 'h' }]);
+// Blemish spots belong to one photo: kept on this photo when a preset is picked, never in a preset.
+assert.ok(M.deskAdjHasHandMasks({ hl: [[0.5, 0.5, 0.01]] }));
+assert.equal(M.deskAdjNoHandMasks({ hl: [[0.5, 0.5, 0.01]] }), null);
+assert.deepEqual(M.deskAdjNoHandMasks({ b: 3, hl: [[0.5, 0.5, 0.01]] }), { b: 3 });
+deskEd.adj = { hl: [[0.2, 0.2, 0.01]] };
+assert.deepEqual(M.deskEdKeepMasks({ c: 10, hl: [[0.9, 0.9, 0.01]] }).hl, [[0.2, 0.2, 0.01]]);
+deskEd.adj = {};
+assert.equal(M.deskEdKeepMasks({ c: 10, hl: [[0.9, 0.9, 0.01]] }).hl, undefined);
+assert.deepEqual(M.deskHealClean([[2, -1, 1], 'x', [0.5, 0.5, 0.01], [NaN, 0, 0]]), [[1, 0, 0.08], [0.5, 0.5, 0.01]]);
+assert.equal(M.deskHealClean(Array.from({ length: 99 }, () => [0.5, 0.5, 0.01])).length, 60);
+// Healing: a dark spot on even skin is covered (pixel maths, no browser needed).
+{
+  const W = 120, H = 120, d = new Uint8ClampedArray(W * H * 4);
+  for (let i = 0; i < W * H; i++) { d[i * 4] = 210; d[i * 4 + 1] = 160; d[i * 4 + 2] = 140; d[i * 4 + 3] = 255; }
+  for (let y = 56; y < 64; y++) for (let x = 56; x < 64; x++) { const i = (y * W + x) * 4; d[i] = 90; d[i + 1] = 40; d[i + 2] = 40; }
+  // A tiny stand-in for a canvas context over d.
+  const ctx = {};
+  ctx.getImageData = (x0, y0, w, h) => { const o = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) o.set(d.subarray(((y0 + y) * W + x0) * 4, ((y0 + y) * W + x0 + w) * 4), y * w * 4); return { data: o, w }; };
+  ctx.putImageData = (img, x0, y0) => { const w = img.w, h = img.data.length / 4 / w; for (let y = 0; y < h; y++) d.set(img.data.subarray(y * w * 4, (y + 1) * w * 4), ((y0 + y) * W + x0) * 4); };
+  M.deskHealOne(ctx, W, H, 60, 60, 7);
+  const c = (60 * W + 60) * 4;
+  assert.ok(Math.abs(d[c] - 210) < 6 && Math.abs(d[c + 1] - 160) < 6, 'heal covers the spot: ' + d[c] + ',' + d[c + 1]);
+}
 console.log('OK: desk masks clean, save and keep correctly.');
 
 // Roving phone looks: read from the JPEG comment, merged into the arriving photo's look.

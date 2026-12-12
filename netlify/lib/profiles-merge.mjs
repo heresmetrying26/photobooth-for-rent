@@ -230,28 +230,50 @@ export function cleanEditAdj(a) {
   if (mk.length) out.mk = mk;
   return out;
 }
-// Masks a preset may carry (booth ui/desk-masks.js): Person/Background (p), Colour range (c), Brightness range (y).
-// Brush / radial / linear masks belong to one photo and are never saved in a preset.
-const MASK_LOCAL_RANGES = { b: [-60, 60], c: [-50, 50], hi: [-100, 40], sh: [-40, 100], w: [-50, 50], s: [-100, 60], sp: [0, 100], n: [0, 100] };
+// Masks a preset may carry (booth ui/desk-masks.js): Person/Background (p), Colour range (c), Brightness range (y),
+// Face skin / Body skin / Hair / Clothes (f, pt = f k h c). Brush / radial / linear masks belong to one photo and are never
+// saved in a preset (nor as Add / Subtract areas). amt = mask strength 0..100 (left out = 100); pa = up to 4 Add / Subtract areas.
+const MASK_LOCAL_RANGES = {
+  b: [-60, 60], c: [-50, 50], hi: [-100, 40], sh: [-40, 100], w: [-50, 50], s: [-100, 60], sp: [0, 100], n: [0, 100],
+  wh: [-100, 100], bk: [-100, 100], tmp: [-100, 100], tnt: [-100, 100], vib: [-100, 100], cla: [-100, 100], dhz: [-100, 100],
+};
+const MASK_AUTO = ['p', 'c', 'y', 'f'];
+const MASK_PARTS = ['f', 'k', 'h', 'c'];
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+function cleanMaskShape(m) {
+  if (!m || typeof m !== 'object' || !MASK_AUTO.includes(m.t)) return null;
+  const o = { t: m.t };
+  if (m.i) o.i = 1;
+  if (m.t === 'c') {
+    if (!Array.isArray(m.col) || m.col.length !== 3) return null;
+    o.col = m.col.map((v) => clampN(v, 0, 255)); o.tol = clampN(m.tol == null ? 30 : m.tol, 0, 100);
+  }
+  if (m.t === 'y') { const lo = clampN(m.lo, 0, 100), hi = clampN(m.hi == null ? 100 : m.hi, 0, 100); o.lo = Math.min(lo, hi); o.hi = Math.max(lo, hi); }
+  if (m.t === 'f') o.pt = MASK_PARTS.includes(m.pt) ? m.pt : 'f';
+  return o;
+}
 export function cleanEditMasks(list) {
   if (!Array.isArray(list)) return [];
   const out = [];
   for (const m of list.slice(0, 8)) {
-    if (!m || typeof m !== 'object' || !['p', 'c', 'y'].includes(m.t)) continue;
+    const o = cleanMaskShape(m);
+    if (!o) continue;
     const a = {};
     for (const k of Object.keys(MASK_LOCAL_RANGES)) {
       const v = clampN(m.a && m.a[k], MASK_LOCAL_RANGES[k][0], MASK_LOCAL_RANGES[k][1]);
       if (v) a[k] = v;
     }
     if (!Object.keys(a).length) continue;
-    const o = { t: m.t, a };
-    if (m.i) o.i = 1;
-    if (m.t === 'c') {
-      if (!Array.isArray(m.col) || m.col.length !== 3) continue;
-      o.col = m.col.map((v) => clampN(v, 0, 255)); o.tol = clampN(m.tol == null ? 30 : m.tol, 0, 100);
+    o.a = a;
+    if (m.amt != null && Number(m.amt) < 100) { o.amt = clampN(m.amt, 0, 100); if (!o.amt) continue; }
+    if (Array.isArray(m.pa)) {
+      const pa = [];
+      for (const q of m.pa.slice(0, 4)) {
+        const qo = cleanMaskShape(q);
+        if (qo) { qo.o = q.o === 's' ? 's' : 'a'; pa.push(qo); }
+      }
+      if (pa.length) o.pa = pa;
     }
-    if (m.t === 'y') { const lo = clampN(m.lo, 0, 100), hi = clampN(m.hi == null ? 100 : m.hi, 0, 100); o.lo = Math.min(lo, hi); o.hi = Math.max(lo, hi); }
     out.push(o);
   }
   return out;

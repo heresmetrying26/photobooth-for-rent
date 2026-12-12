@@ -7388,6 +7388,380 @@
       }
     }
 
+    /* ---- Photographer Desk: quicker flow (2026-12-12) ---- */
+    /* Pencil on each queue photo: opens the editor in one tap (always shown on touch screens, on hover with a mouse) */
+    .desk-tile-edit {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .94);
+      color: #1C1A1E;
+      font: 800 15px/30px 'Manrope', sans-serif;
+      text-align: center;
+      box-shadow: 0 1px 5px rgba(0, 0, 0, .3);
+      z-index: 2;
+      opacity: 0;
+      transition: opacity .12s;
+    }
+
+    .desk-item:hover .desk-tile-edit,
+    .desk-item.sel .desk-tile-edit,
+    .desk-item:focus-visible .desk-tile-edit {
+      opacity: 1;
+    }
+
+    @media (hover: none) {
+      .desk-tile-edit {
+        opacity: 1;
+      }
+    }
+
+    .de-phone-only {
+      display: none !important;
+    }
+
+    .de-tools-bar,
+    .de-more-menu {
+      display: none;
+    }
+
+    @media (max-width: 820px) {
+
+      /* The queue and the preview no longer shrink and slide over each other */
+      .desk-studio-controls,
+      .desk-studio-preview {
+        flex: none;
+      }
+
+      /* Photos first, as a strip you swipe, so the preview sits right under them */
+      #deskSecQueue {
+        display: flex;
+        flex-direction: column;
+      }
+
+      #deskSecQueue>* {
+        order: 3;
+      }
+
+      #deskSecQueue>.spin-card-title {
+        order: 0;
+      }
+
+      #deskSecQueue>#deskGrid {
+        order: 1;
+      }
+
+      #deskSecQueue>#deskStepCue {
+        order: 2;
+      }
+
+      #deskSecQueue #deskGrid {
+        display: flex !important;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 8px;
+        padding: 6px 0 8px;
+        scroll-snap-type: x proximity;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      #deskSecQueue #deskGrid>.desk-item {
+        flex: 0 0 104px;
+        width: 104px;
+        height: 104px;
+        scroll-snap-align: start;
+      }
+
+      #deskSecQueue #deskGrid>:not(.desk-item) {
+        flex: 1 0 100%;
+      }
+
+      #deskQueueQuickBar .desk-qbar-pill {
+        white-space: nowrap;
+      }
+
+      /* The pinned buttons below already show the next step; the step cue said "on the right", which is wrong here */
+      #deskSecQueue .desk-step-cue,
+      #deskSecQueue .desk-card-foot>span:last-child {
+        display: none;
+      }
+
+      #deskSecQueue .desk-hint {
+        font-size: 12px;
+      }
+
+      /* Print / edit buttons stay at the bottom of the screen on the Queue tab */
+      .desk-studio-ov[data-desk-tab="deskSecQueue"]:not(.desk-maker-active) #deskActionRow {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 30;
+        margin: 0;
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+        background: #fff;
+        border-top: 1px solid #ece4da;
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -8px 22px rgba(0, 0, 0, .12);
+        gap: 6px;
+      }
+
+      .desk-studio-ov[data-desk-tab="deskSecQueue"]:not(.desk-maker-active) .desk-studio-body {
+        padding-bottom: 128px;
+      }
+
+      .desk-studio-ov[data-desk-tab="deskSecQueue"] #deskActionRow .desk-pv-actions-sub {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+
+      .desk-studio-ov[data-desk-tab="deskSecQueue"] #deskActionRow .desk-pv-actions-sub .desk-btn {
+        font-size: 11px;
+        padding: 6px 3px;
+        white-space: normal;
+        line-height: 1.15;
+        min-width: 0;
+      }
+
+      #deskHeadTabs .spin-tab-btn {
+        padding: 6px 10px;
+        font-size: 12.5px;
+        white-space: nowrap;
+      }
+    }
+
+    @media (max-width: 560px) {
+      #deskCloseLabel {
+        display: none;
+      }
+
+      #deskPopBtn {
+        display: none !important;
+      }
+    }
+
+    /* ---- Edit photo on phones: Snapseed style ---- */
+    @media (max-width: 700px) {
+      #deskEdOverlay {
+        padding: 0;
+      }
+
+      #deskEdOverlay .de-card {
+        width: 100%;
+        height: 100%;
+        max-height: 100%;
+        border-radius: 0;
+      }
+
+      #deskEdOverlay .de-phone-only {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+      }
+
+      #deskEdOverlay .de-desk-only {
+        display: none !important;
+      }
+
+      #deskEdOverlay .desk-head {
+        padding: 8px 10px;
+        gap: 8px;
+      }
+
+      #deskEdOverlay .desk-head b {
+        font-size: 15px;
+      }
+
+      #deskEdOverlay .de-body {
+        padding: 6px 8px 0;
+        gap: 6px;
+      }
+
+      #deskEdOverlay .de-left {
+        gap: 6px;
+      }
+
+      #deskEdOverlay .de-left .de-pv {
+        padding: 4px;
+        border-radius: 10px;
+      }
+
+      #deskEdOverlay .de-left .de-pv canvas {
+        max-height: 42vh;
+        -webkit-touch-callout: none;
+        user-select: none;
+      }
+
+      #deskEdOverlay .de-bar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 6px;
+      }
+
+      #deskEdOverlay .de-bar .desk-btn {
+        padding: 5px 9px;
+        font-size: 12px;
+        white-space: nowrap;
+        flex: none;
+      }
+
+      #deskEdOverlay .de-bar-grp {
+        flex: none;
+      }
+
+      #deskEdHold,
+      #deskEdOverlay .de-bar .de-crop-row,
+      #deskEdOverlay .de-hist-wrap,
+      #deskEdOverlay .de-tabs,
+      #deskEdOverlay .de-sec>.de-hint,
+      #deskEdOverlay .de-ctl>.de-note {
+        display: none !important;
+      }
+
+      #deskEdOverlay .de-ctl {
+        padding: 4px 2px 8px;
+      }
+
+      /* One tool at a time */
+      #deskEdOverlay[data-tool=light] .de-panel:not([data-panel=light]),
+      #deskEdOverlay[data-tool=color] .de-panel:not([data-panel=color]),
+      #deskEdOverlay[data-tool=fx] .de-panel:not([data-panel=fx]),
+      #deskEdOverlay[data-tool=detail] .de-panel:not([data-panel=detail]),
+      #deskEdOverlay[data-tool=skin] #deskEdMasks,
+      #deskEdOverlay[data-tool=skin] #deskEdHeal,
+      #deskEdOverlay[data-tool=heal] #deskEdMasks,
+      #deskEdOverlay[data-tool=heal] #deskEdSkin,
+      #deskEdOverlay[data-tool=masks] #deskEdHeal,
+      #deskEdOverlay[data-tool=masks] #deskEdSkin {
+        display: none;
+      }
+
+      #deskEdOverlay .de-panel {
+        border: 0;
+        padding: 0;
+        margin: 0;
+      }
+
+      #deskEdOverlay .de-panel>summary {
+        display: none;
+      }
+
+      #deskEdOverlay .de-box {
+        border: 0;
+        padding: 2px 2px 6px;
+      }
+
+      #deskEdOverlay .de-looks {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+
+      #deskEdOverlay .de-row input[type=range]::-webkit-slider-thumb {
+        width: 22px;
+        height: 22px;
+        margin-top: -8.5px;
+      }
+
+      #deskEdOverlay .de-row input[type=range] {
+        height: 30px;
+      }
+
+      #deskEdOverlay .de-tools-bar {
+        display: flex;
+        flex: none;
+        gap: 0;
+        overflow-x: auto;
+        padding: 4px 4px;
+        border-top: 1px solid var(--line, #eee);
+        background: #fff;
+      }
+
+      .de-tool {
+        flex: 1 1 0;
+        min-width: 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 6px 1px;
+        border: 0;
+        border-radius: 10px;
+        background: none;
+        color: #6B666C;
+        font: 700 10.5px 'Manrope', sans-serif;
+        letter-spacing: -.01em;
+        cursor: pointer;
+      }
+
+      .de-tool i {
+        font-style: normal;
+        font-size: 18px;
+        line-height: 1.1;
+      }
+
+      .de-tool[aria-selected=true] {
+        background: #f2efea;
+        color: #1C1A1E;
+      }
+
+      #deskEdOverlay .desk-foot {
+        position: relative;
+        flex-wrap: nowrap;
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+        gap: 8px;
+      }
+
+      #deskEdOverlay .desk-foot>.desk-btn:not(#deskEdMore):not(#deskEdApply) {
+        display: none !important;
+      }
+
+      #deskEdOverlay .desk-foot>.sp {
+        display: none;
+      }
+
+      #deskEdOverlay #deskEdApply {
+        flex: 1;
+        padding: 11px 12px;
+      }
+
+      #deskEdOverlay .de-more-menu:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        position: absolute;
+        left: 10px;
+        bottom: calc(100% + 6px);
+        min-width: 240px;
+        padding: 8px;
+        background: #fff;
+        border: 1px solid rgba(0, 0, 0, .1);
+        border-radius: 14px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, .2);
+        z-index: 5;
+      }
+
+      #deskEdOverlay .de-more-menu .desk-btn {
+        text-align: left;
+        padding: 10px 12px;
+      }
+    }
+
+    /* Masks: Add / Subtract areas, and the blemish remover */
+    .de-comb { margin: 2px 0 8px; padding: 6px; border-radius: 10px; background: rgba(0, 0, 0, .035); }
+    .de-comb-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .de-comb-part { display: inline-flex; align-items: stretch; border: 1px solid rgba(0, 0, 0, .15); border-radius: 999px; overflow: hidden; background: #fff; font-size: 12px; }
+    .de-comb-part.sub { border-color: rgba(200, 40, 60, .45); }
+    .de-comb-part.active { box-shadow: 0 0 0 2px #1C1A1E inset; }
+    .de-comb-part button { border: 0; background: none; padding: 4px 9px; font: inherit; color: inherit; cursor: pointer; }
+    .de-comb-part button+button { padding: 4px 8px; border-left: 1px solid rgba(0, 0, 0, .1); opacity: .6; }
+    .de-comb-ops { display: flex; gap: 6px; }
+    .de-comb-ops select { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0, 0, 0, .18); background: #fff; font: inherit; font-size: 12.5px; }
+    #deskEdHealOn.active { background: #1C1A1E; color: #fff; }
+
     /* Quick shot (included extra) */
     .qs-ov {
       position: fixed;
@@ -39880,7 +40254,7 @@
               <button type="button" class="desk-btn" id="deskViewBtn" disabled
                 title="Crop and reframe: zoom in and drag the photo (or use the arrows) so the people are centred, before you make the print &amp; QR.">✂ Crop &amp; Reframe</button>
               <button type="button" class="desk-btn" id="deskEdit" disabled
-                title="Optional: adjust brightness, contrast, warmth or colour of the selected photo. The print and the guest's QR photo both use the edited version.">✎
+                title="Adjust the look of the selected photo (shortcut E, or tap the pencil on a photo). The print and the guest's QR photo both use the edited version.">✎
                 Edit photo</button>
               <button type="button" class="desk-btn" id="deskQueuePrintBtn" disabled
                 title="Add this framed or original print to the Prints queue so you can Bulk Print All later without printing right away.">➕ Queue print</button>
@@ -40097,7 +40471,7 @@
   <!-- Photographer desk: optional edit of one photo. Apply = the print AND the guest's QR photo use the edited version. -->
   <div class="desk-ov" id="deskEdOverlay" style="z-index:9600" hidden role="dialog" aria-label="Edit photo">
     <div class="desk-card de-card">
-      <div class="desk-head"><b id="deskEdTitle">✎ Edit photo</b><span class="sp"></span><button type="button" class="desk-btn"
+      <div class="desk-head"><button type="button" class="desk-btn de-phone-only" id="deskEdCancelTop" aria-label="Cancel">&#10005;</button><b id="deskEdTitle">✎ Edit photo</b><span class="sp"></span><button type="button" class="desk-btn de-phone-only" id="deskEdResetTop">Reset</button><button type="button" class="desk-btn de-desk-only"
           id="deskEdCancel">Cancel</button></div>
       <div class="de-body">
         <div class="de-left">
@@ -40165,6 +40539,12 @@
               <button type="button" class="desk-btn" style="margin:6px 0 2px;" id="deskEdSkinShow" hidden aria-pressed="false" title="Tap to see which parts of the photo are treated as skin (shown pink). Tap again to hide.">&#9675; Show skin areas</button>
               <div id="deskEdSkinSliders" hidden></div>
             </div>
+            <div class="de-box de-heal" id="deskEdHeal">
+              <div class="de-box-head"><b>&#129657; Remove blemishes</b><span class="sp" style="flex:1;"></span><span class="de-note" id="deskEdHealCount" style="margin:0;">No spots removed</span></div>
+              <p class="de-hint" style="margin:0 0 6px;">Tap a pimple, mark or speck of dust on the photo and it is covered with clean skin from around it.</p>
+              <div class="de-presets"><button type="button" class="desk-btn" id="deskEdHealOn" aria-pressed="false">&#129657; Tap spots to remove</button><button type="button" class="desk-btn" id="deskEdHealUndo" disabled>&#8630; Undo spot</button><button type="button" class="desk-btn" id="deskEdHealClear" disabled>Clear all</button></div>
+              <div id="deskEdHealOpts" hidden><div id="deskEdHealSizeHost"></div></div>
+            </div>
             <div class="de-box de-masks" id="deskEdMasks">
               <div class="de-box-head"><b>&#127917; Masks</b></div>
               <p class="de-hint" style="margin:0 0 6px;">Change only part of the photo, like the sky, a face or one side. Add one:</p>
@@ -40176,12 +40556,25 @@
           <p class="de-note">Your original photo file is never changed. Shortcuts: Ctrl+Z undo, Ctrl+U Auto fix, Y before / after, hold \ to compare.</p>
         </div>
       </div>
+      <!-- Phones: one tool at a time, picked here (like Snapseed). Hidden on wider screens, where the tabs above are used. -->
+      <div class="de-tools-bar" id="deskEdToolBar" role="tablist" aria-label="Edit tools">
+        <button type="button" role="tab" class="de-tool" data-tool="looks"><i>&#127912;</i>Looks</button>
+        <button type="button" role="tab" class="de-tool" data-tool="light"><i>&#9728;</i>Light</button>
+        <button type="button" role="tab" class="de-tool" data-tool="color"><i>&#127752;</i>Colour</button>
+        <button type="button" role="tab" class="de-tool" data-tool="fx"><i>&#10024;</i>Effects</button>
+        <button type="button" role="tab" class="de-tool" data-tool="detail"><i>&#128269;</i>Detail</button>
+        <button type="button" role="tab" class="de-tool" data-tool="skin"><i>&#128522;</i>Skin</button>
+        <button type="button" role="tab" class="de-tool" data-tool="heal"><i>&#129657;</i>Heal</button>
+        <button type="button" role="tab" class="de-tool" data-tool="masks"><i>&#127917;</i>Masks</button>
+        <button type="button" class="de-tool" data-tool="crop"><i>&#9986;</i>Crop</button>
+      </div>
       <div class="desk-foot"><button
           type="button" class="desk-btn" id="deskEdReset">Reset</button><span class="sp"></span><button type="button"
           class="desk-btn" id="deskEdApplyAll" hidden>Apply to all</button><button type="button"
           class="desk-btn" id="deskEdApplyAuto" title="Apply this edit to the selected photo and automatically apply it to newly queued photos">Apply + auto new</button><button type="button"
           class="desk-btn" id="deskEdApplyQueue" style="border-color:#2EA66B;color:#145a35;background:#eef9f2;" title="Apply edits and add straight to the Prints queue for Bulk Print All">➕ Apply &amp; Add to Print Queue</button><button type="button"
-          class="desk-btn primary" id="deskEdApply">Apply to print + QR</button></div>
+          class="desk-btn de-phone-only" id="deskEdMore" aria-expanded="false" aria-haspopup="menu">&#8943; More</button><button type="button"
+          class="desk-btn primary" id="deskEdApply">Apply to print + QR</button><div class="de-more-menu" id="deskEdMoreMenu" role="menu" hidden></div></div>
     </div>
   </div>
   <!-- Photographer desk: View first & adjust framing (zoom in/out, move left/right/up/down) before Make print + QR -->
@@ -76938,7 +77331,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 var slotCrops = m.crops ? Object.assign({}, m.crops) : deskCropsForPicks(picks, spots);
                 if (m.original) {
                   raw = await quickDecode(picks[0].blob);
-                  try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
+                  try { await deskMasksReady(raw, picks[0].adj); } catch (e) { } try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
                   var croppedRaw = deskApplyCropToOriginal(raw, slotCrops[0] || picks[0].crop, typeof printSize !== 'undefined' ? printSize : '4x6');
                   if (croppedRaw !== raw) { pbReleaseCanvas(raw); raw = croppedRaw; }
                 }
@@ -77260,7 +77653,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { bmp = await createImageBitmap(it.blob, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(it.blob); }
         var c;
         try { c = pbSteppedDecodeBitmap(bmp, 760); } finally { try { bmp.close(); } catch (e) { } }
-        try { deskApplyAdj(c, it.adj); } catch (e) { }
+        try { await deskMasksReady(c, it.adj); } catch (e) { } try { deskApplyAdj(c, it.adj); } catch (e) { }
         if (useFilter) { try { applyFilterToCanvas(c); } catch (e) { } }
         c._isShot = true;
         it._pvCanvas = c; it._pvSig = fSig;
@@ -77348,7 +77741,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var bmp;
               try { bmp = await createImageBitmap(shown[0].blob, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(shown[0].blob); }
               try { rawSrc = pbSteppedDecodeBitmap(bmp, 960); } finally { try { bmp.close(); } catch (e) { } }
-              try { deskApplyAdj(rawSrc, shown[0].adj); } catch (e) { }
+              try { await deskMasksReady(rawSrc, shown[0].adj); } catch (e) { } try { deskApplyAdj(rawSrc, shown[0].adj); } catch (e) { }
               var pKey0 = (typeof printSize !== 'undefined' && printSize) ? printSize : '4x6';
               var crOrig = deskApplyCropToOriginal(rawSrc, shown[0].crop, pKey0);
               if (crOrig !== rawSrc) { pbReleaseCanvas(rawSrc); rawSrc = crOrig; }
@@ -77577,7 +77970,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var slotCrops = deskCropsForPicks(b.picks, spots);
               if (b.original) {
                 var raw = await quickDecode(b.picks[0].blob);
-                try { deskApplyAdj(raw, b.picks[0].adj); } catch (e) { }
+                try { await deskMasksReady(raw, b.picks[0].adj); } catch (e) { } try { deskApplyAdj(raw, b.picks[0].adj); } catch (e) { }
                 var crRaw = deskApplyCropToOriginal(raw, slotCrops[0], typeof printSize !== 'undefined' ? printSize : '4x6');
                 if (crRaw !== raw && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(raw);
                 outCv = crRaw;
@@ -77728,6 +78121,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             b.appendChild(ob);
           }
           if (it.adj) { var ed = document.createElement('span'); ed.className = 'edited'; ed.textContent = '\u270E Edited'; b.appendChild(ed); }
+          if (!deskBulkMode && !it.bad) { var te = document.createElement('span'); te.className = 'desk-tile-edit'; te.setAttribute('role', 'button'); te.setAttribute('aria-label', 'Edit this photo'); te.title = 'Edit this photo (E)'; te.textContent = '\u270E'; b.appendChild(te); }
           if (it.used) { var dn = document.createElement('span'); dn.className = 'done'; dn.textContent = it.printed ? 'Printed' : 'Queued'; b.appendChild(dn); }
           deskGrid.appendChild(b);
         });
@@ -77757,7 +78151,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
             c.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, c.width, c.height);
             try { bmp.close(); } catch (e) { }
-            try { deskApplyAdj(c, it.adj); } catch (e) { }
+            try { await deskMasksReady(c, it.adj); } catch (e) { } try { deskApplyAdj(c, it.adj); } catch (e) { }
             it.thumb = c.toDataURL('image/jpeg', 0.7);
             var k2 = Math.min(1, 150 / Math.max(c.width, c.height));
             c2 = document.createElement('canvas');
@@ -77841,7 +78235,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var maxSide = (typeof isLowRamIos === 'function' && isLowRamIos()) ? 1920 : (LOCALSHARE ? Math.min(3600, offlineShotMaxPx()) : 2400);
         var c;
         try { c = pbSteppedDecodeBitmap(bmp, maxSide); } finally { try { bmp.close(); } catch (e) { } }
-        try { deskApplyAdj(c, it.adj); } catch (e) { }
+        try { await deskMasksReady(c, it.adj); } catch (e) { } try { deskApplyAdj(c, it.adj); } catch (e) { }
         if (useFilter) {
           if (typeof dateStamp !== 'undefined' && dateStamp) {
             var rawCopy = document.createElement('canvas');
@@ -78255,7 +78649,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           for (var i = 0; i < spots; i++) shots.push(await deskCanvas(picks[Math.min(i, picks.length - 1)], tpl));
           if (original) {
             raw = await quickDecode(picks[0].blob);
-            try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
+            try { await deskMasksReady(raw, picks[0].adj); } catch (e) { } try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
             var crRaw = deskApplyCropToOriginal(raw, slotCrops[0], typeof printSize !== 'undefined' ? printSize : '4x6');
             if (crRaw !== raw) { pbReleaseCanvas(raw); raw = crRaw; }
           }
@@ -78509,6 +78903,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
         });
         if (a && Array.isArray(a.mk)) { var mk = deskMasksClean(a.mk, true); if (mk.length) { o.mk = mk; any = true; } }   // masks: ui/desk-masks.js
+        if (a && Array.isArray(a.hl)) { var hl = deskHealClean(a.hl); if (hl.length) { o.hl = hl; any = true; } }   // blemish spots
         return any ? o : null;
       }
       try {
@@ -78654,7 +79049,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function deskApplyAdj(c, adj) {
         adj = deskAdjClean(adj); if (!adj || !c) return;
-        var src = adj.mk ? deskMaskSrc(c) : null;   // masks are found on the photo before any change
+        // Masks are found on the photo before any change. Before healing too: a spot doesn't move hair or faces, and the
+        // editor can then keep its AI results while spots are added.
+        var src = adj.mk ? deskMaskSrc(c) : null;
+        if (adj.hl) deskHealSpots(c, adj.hl);   // blemishes first, so every other change applies to the healed skin
         deskApplyGlobal(c, adj);
         if (adj.mk) deskApplyMasks(c, adj.mk, src);
       }
@@ -78871,9 +79269,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function deskEdMapCached(ctx, adj) {
         if (!(adj.cla || adj.dhz)) return null;
         var mc = deskEd.mapCache, n = adj.n || 0, cn = adj.cn || 0;
-        if (mc && mc.photo === deskEd.base && mc.n === n && mc.cn === cn) return mc.map;
+        var ph = deskEd.lookBase || deskEd.base;
+        if (mc && mc.photo === ph && mc.n === n && mc.cn === cn) return mc.map;
         var map = pbDevRef.buildMap(ctx.canvas);
-        deskEd.mapCache = { photo: deskEd.base, n: n, cn: cn, map: map };
+        deskEd.mapCache = { photo: ph, n: n, cn: cn, map: map };
         return map;
       }
       // The look (whole photo + masks) drawn on ctx, which already holds b. Used by the full repaint and the drag preview.
@@ -78883,25 +79282,47 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (adjC.mk) {
           // With masks: the whole-photo look is kept between repaints, so dragging a mask only redoes the masks.
           var g = Object.assign({}, adjC); delete g.mk;
-          var gSig = JSON.stringify(g), gc = deskEd.gCache;
+          var slot = b === deskEd.pBase ? 'gCacheP' : 'gCache';   // the small drag copy keeps its own
+          var gSig = JSON.stringify(g), gc = deskEd[slot];
           if (gc && gc.sig === gSig && gc.base === b) ctx.drawImage(gc.cv, 0, 0);
           else {
             rest = deskEdNrCached(ctx, b, g); map = deskEdMapCached(ctx, g);
             deskApplyGlobal(cv, rest, map);
-            if (!gc) gc = deskEd.gCache = { cv: document.createElement('canvas') };
+            if (!gc) gc = deskEd[slot] = { cv: document.createElement('canvas') };
             gc.cv.width = b.width; gc.cv.height = b.height; gc.cv.getContext('2d').drawImage(cv, 0, 0); gc.sig = gSig; gc.base = b;
           }
-          if (!deskEd.mSrc || deskEd.mSrcBase !== b) { deskEd.mSrc = deskMaskSrc(b); deskEd.mSrcBase = b; }
-          deskApplyMasks(cv, adjC.mk, deskEd.mSrc);
+          // Masks are found on the unedited photo (same as deskApplyAdj): one AI run per photo, not per spot or size.
+          if (!deskEd.mSrc || deskEd.mSrcBase !== deskEd.base) { deskEd.mSrc = deskMaskSrc(deskEd.base); deskEd.mSrcBase = deskEd.base; }
+          deskApplyMasks(cv, adjC.mk, deskEd.mSrc, deskEd.mCache || (deskEd.mCache = { list: [] }));
         } else {
           rest = deskEdNrCached(ctx, b, adjC); map = deskEdMapCached(ctx, adjC);
           deskApplyGlobal(cv, rest, map);
         }
       }
+      // The photo with its blemish spots healed, kept until the spots change (a new canvas then, so every cache keyed on
+      // the photo starts again). No spots: the photo itself.
+      function deskEdHealedBase(b) {
+        var hl = deskEd.adj && Array.isArray(deskEd.adj.hl) ? deskHealClean(deskEd.adj.hl) : [];
+        if (!hl.length) return b;
+        var sig = JSON.stringify(hl), hc = deskEd.healCache;
+        if (hc && hc.src === b && hc.sig === sig) return hc.cv;
+        // One more spot (the usual tap): start from the last healed copy and heal only the new spot.
+        var prev = hc && hc.src === b && hc.n < hl.length && sig.indexOf(hc.sig.slice(0, -1)) === 0 ? hc : null;
+        var cv = document.createElement('canvas'); cv.width = b.width; cv.height = b.height;
+        cv.getContext('2d', { willReadFrequently: true }).drawImage(prev ? prev.cv : b, 0, 0);
+        deskHealSpots(cv, prev ? hl.slice(prev.n) : hl);
+        if (hc && hc.cv) hc.cv.width = 0;
+        deskEd.healCache = { src: b, sig: sig, cv: cv, n: hl.length };
+        return cv;
+      }
       // Small copy of the photo (about 560 px long side) for the drag preview.
       function deskEdProxyBase(b) {
-        if (deskEd.pBase && deskEd.pBaseOf === b) return deskEd.pBase;
-        var k = Math.min(1, 560 / Math.max(b.width, b.height)), c = deskEd.pBase || document.createElement('canvas');
+        // 560 px; 400 px when a full repaint is very slow (no GPU / Safe Graphics on an older laptop, several masks).
+        // Only what's shown while the finger moves: the full repaint on release is unchanged.
+        var side = (deskEd.fullMs || 0) > 150 ? 400 : 560;
+        if (deskEd.pBase && deskEd.pBaseOf === b && deskEd.pBaseSide === side) return deskEd.pBase;
+        deskEd.pBaseSide = side;
+        var k = Math.min(1, side / Math.max(b.width, b.height)), c = deskEd.pBase || document.createElement('canvas');
         c.width = Math.max(2, Math.round(b.width * k)); c.height = Math.max(2, Math.round(b.height * k));
         var x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height);
         deskEd.pBase = c; deskEd.pBaseOf = b;
@@ -78922,13 +79343,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (deskEdCv.width !== b.width || deskEdCv.height !== b.height) { deskEdCv.width = b.width; deskEdCv.height = b.height; }
         var ctx = deskEdCv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(b, 0, 0);
         if (deskEd.hold) { deskEdHistDraw(); return; }
+        b = deskEdHealedBase(b); if (b !== deskEd.base) ctx.drawImage(b, 0, 0);
+        deskEd.lookBase = b;
         var pt = deskActivePmTemplate(), useFilter = !(pt && pt.applyBoothFilter === false);
         if (!(deskEd.showSkin || deskEd.skinPeek)) {
           try {
             var adjC = deskAdjClean(deskEd.adj);
             // While a slider is held and a full repaint is slow, a small copy follows the finger; the full repaint comes on
-            // release (no masks: their handles are drawn on the full-size picture).
-            if (deskEd.dragging && adjC && !adjC.mk && (deskEd.fullMs || 0) > 28 && b.width * b.height > 400000) {
+            // release. With masks too (slow laptops: each mask is a full pass), unless their red overlay is showing.
+            if (deskEd.dragging && adjC && (!adjC.mk || !deskEd.mShow) && !deskEd.mDrag && (deskEd.fullMs || 0) > 28 && b.width * b.height > 400000) {
               var pb = deskEdProxyBase(b), pc = deskEd.pcv || (deskEd.pcv = document.createElement('canvas'));
               if (pc.width !== pb.width || pc.height !== pb.height) { pc.width = pb.width; pc.height = pb.height; }
               var px = pc.getContext('2d', { willReadFrequently: true }); px.drawImage(pb, 0, 0);
@@ -78953,10 +79376,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (useFilter) { try { applyFilterToCanvas(deskEdCv); } catch (e) { } }
         deskEd.fullMs = performance.now() - t0;
         deskEdAfterPaint(b);
+        try { deskEdFrameSave(); } catch (e) { }
         try { deskEdMaskOverlay(); } catch (e) { }
+        try { deskEdHealOverlay(); } catch (e) { }
       }
       function deskEdAfterPaint(b) {
-        try { deskEdHistDraw(); } catch (e) { }
+        // The histogram reads the picture back from the graphics card (slow on older laptops): not on every frame of a
+        // slider drag; the full repaint on release draws it.
+        if (!deskEd.dragging) { try { deskEdHistDraw(); } catch (e) { } }
         try { deskEdSplitDraw(b); } catch (e) { }
       }
       // Lightroom-style histogram of the edited photo (red, green, blue), with clipped shadows / highlights in the corners.
@@ -78998,7 +79425,27 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ctx.textAlign = 'left'; ctx.fillText('After', sx + fs * 0.6, fs * 0.6);
         ctx.restore();
       }
-      function deskEdSchedule() { if (!deskEd.raf) deskEd.raf = requestAnimationFrame(deskEdPaint); deskEdHistSoon(); }
+      function deskEdSchedule() { deskEd.frameOk = false; if (!deskEd.raf) deskEd.raf = requestAnimationFrame(deskEdPaint); deskEdHistSoon(); }
+      // Pointer moving over the photo with nothing changed (brush / heal ring): the last painted photo is reused and only
+      // the overlay is drawn again, so a slow laptop doesn't redo the whole edit on every mouse move.
+      function deskEdFrameSave() {
+        var g = typeof deskEdMaskGeo === 'function' ? deskEdMaskGeo() : null;
+        if (!(deskEd.heal || (g && g.t === 'b'))) { deskEd.frameOk = false; return; }
+        var f = deskEd.frame || (deskEd.frame = document.createElement('canvas'));
+        if (f.width !== deskEdCv.width || f.height !== deskEdCv.height) { f.width = deskEdCv.width; f.height = deskEdCv.height; }
+        f.getContext('2d').drawImage(deskEdCv, 0, 0); deskEd.frameOk = true;
+      }
+      function deskEdHoverPaint() {
+        var f = deskEd.frame;
+        if (!f || !deskEd.frameOk || deskEd.raf || deskEd.hold || deskEd.split || f.width !== deskEdCv.width || f.height !== deskEdCv.height) { deskEdSchedule(); return; }
+        if (deskEd.hraf) return;
+        deskEd.hraf = requestAnimationFrame(function () {
+          deskEd.hraf = 0; if (!deskEd.frameOk) return;
+          deskEdCv.getContext('2d').drawImage(deskEd.frame, 0, 0);
+          try { deskEdMaskOverlay(); } catch (e) { }
+          try { deskEdHealOverlay(); } catch (e) { }
+        });
+      }
       // ---- Undo / redo (every slider, preset, Auto, paste and mask change), like Lightroom's history ----
       function deskEdSnap() { return JSON.stringify(deskEd.adj || {}); }
       function deskEdHistReset() { clearTimeout(deskEd.histT); deskEd.hist = [deskEdSnap()]; deskEd.hix = 0; deskEdUndoSync(); }
@@ -79070,7 +79517,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var DESK_COPY_KEY = 'pb_desk_copy_v1';
       function deskEdCopy() {
         var c = deskAdjClean(deskEd.adj) || {};
-        if (c.mk) { c.mk = c.mk.filter(function (m) { return DESK_MASK_HAND.indexOf(m.t) < 0; }); if (!c.mk.length) delete c.mk; }
+        if (c.mk) { c.mk = c.mk.filter(function (m) { return DESK_MASK_HAND.indexOf(m.t) < 0; }).map(deskMaskNoHandParts); if (!c.mk.length) delete c.mk; }
+        delete c.hl;   // blemish spots belong to their own photo
         try { localStorage.setItem(DESK_COPY_KEY, JSON.stringify(c)); } catch (e) { }
         deskEdCopySync(); showToast('Settings copied. Open another photo and tap Paste settings.', 2600);
       }
@@ -79215,6 +79663,33 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         Array.prototype.forEach.call(document.querySelectorAll('#deskEdOverlay .de-sec'), function (s) { s.hidden = s.getAttribute('data-sec') !== name; });
         if (!keep) try { localStorage.setItem('pb_desk_tab_v1', name); } catch (e) { }
       }
+      // Phones (Snapseed style): one tool open at a time, chosen in the bottom bar; the photo stays pinned above it.
+      function deskEdTool(name) {
+        var map = { looks: ['looks'], light: ['adjust', 'light'], color: ['adjust', 'color'], fx: ['adjust', 'fx'], detail: ['adjust', 'detail'], skin: ['retouch'], heal: ['retouch'], masks: ['retouch'] };
+        if (!map[name]) name = 'looks';
+        deskEdOv.setAttribute('data-tool', name);
+        deskEdTab(map[name][0], true);
+        if (map[name][1]) { var det = deskEdOv.querySelector('.de-panel[data-panel="' + map[name][1] + '"]'); if (det && !det.open) det.open = true; }
+        Array.prototype.forEach.call(deskEdOv.querySelectorAll('.de-tool[data-tool]'), function (b) { if (b.getAttribute('role') === 'tab') b.setAttribute('aria-selected', b.getAttribute('data-tool') === name ? 'true' : 'false'); });
+        var ctl = deskEdOv.querySelector('.de-ctl'); if (ctl) ctl.scrollTop = 0;
+        try { localStorage.setItem('pb_desk_tool_v1', name); } catch (e) { }
+      }
+      function deskEdMoreClose() {
+        var mm = document.getElementById('deskEdMoreMenu'), mb = document.getElementById('deskEdMore');
+        if (mm) mm.hidden = true; if (mb) mb.setAttribute('aria-expanded', 'false');
+      }
+      function deskEdMoreOpen() {
+        var mm = document.getElementById('deskEdMoreMenu'), mb = document.getElementById('deskEdMore'); if (!mm || !mb) return;
+        if (!mm.hidden) { deskEdMoreClose(); return; }
+        mm.innerHTML = '';
+        ['deskEdApplyQueue', 'deskEdApplyAuto', 'deskEdApplyAll'].forEach(function (id) {
+          var src = document.getElementById(id); if (!src || src.hidden) return;
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.setAttribute('role', 'menuitem'); b.textContent = src.textContent; b.disabled = src.disabled;
+          b.addEventListener('click', function () { deskEdMoreClose(); src.click(); });
+          mm.appendChild(b);
+        });
+        mm.hidden = false; mb.setAttribute('aria-expanded', 'true');
+      }
       function deskEdSetSplit(on) {
         deskEd.split = !!on;
         var b = document.getElementById('deskEdSplitBtn'), r = document.getElementById('deskEdSplitPos');
@@ -79279,6 +79754,35 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // Tools: Auto, before / after, undo / redo, copy / paste, preset amount; slider drags use the quick preview.
         var on = function (id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', function (e) { e.preventDefault(); fn(); }); };
         on('deskEdAutoBtn', deskEdAuto);
+        Array.prototype.forEach.call(document.querySelectorAll('#deskEdOverlay .de-tool[data-tool]'), function (b) {
+          b.addEventListener('click', function () {
+            var t = b.getAttribute('data-tool');
+            if (t === 'crop') { var cb = document.getElementById('deskEdCropBtn'); if (cb) cb.click(); return; }
+            deskEdTool(t);
+          });
+        });
+        var savedTool = 'looks'; try { savedTool = localStorage.getItem('pb_desk_tool_v1') || 'looks'; } catch (e) { }
+        if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) deskEdTool(savedTool);
+        else deskEdOv.setAttribute('data-tool', savedTool);
+        on('deskEdResetTop', function () { var r = document.getElementById('deskEdReset'); if (r) r.click(); });
+        on('deskEdCancelTop', function () { var c = document.getElementById('deskEdCancel'); if (c) c.click(); });
+        on('deskEdMore', deskEdMoreOpen);
+        document.addEventListener('pointerdown', function (e) {
+          var mm = document.getElementById('deskEdMoreMenu');
+          if (mm && !mm.hidden && !e.target.closest('#deskEdMoreMenu') && !e.target.closest('#deskEdMore')) deskEdMoreClose();
+        }, true);
+        // Press and hold the photo to see the original (like Snapseed). Not while a mask tool draws on the photo.
+        (function () {
+          var holdT = 0, holding = false;
+          function stop() { clearTimeout(holdT); if (holding) { holding = false; deskEd.hold = false; deskEdSchedule(); } }
+          deskEdCv.addEventListener('pointerdown', function (e) {
+            if (e.button > 0 || deskEdCv.style.cursor || deskEd.split) return;
+            clearTimeout(holdT);
+            holdT = setTimeout(function () { holding = true; deskEd.hold = true; deskEdSchedule(); }, 160);
+          });
+          ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { deskEdCv.addEventListener(ev, stop); });
+          deskEdCv.addEventListener('contextmenu', function (e) { if (holding) e.preventDefault(); });
+        })();
         Array.prototype.forEach.call(document.querySelectorAll('#deskEdOverlay .de-tab'), function (t) {
           t.addEventListener('click', function () { deskEdTab(t.getAttribute('data-tab')); });
         });
@@ -79415,7 +79919,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         var m = myEditMerge(myEditPresets, myEditTomb, [], {}); myEditPresets = m.list;
         renderMyEditPresets(); saveMyEditPresets();
-        if (!quiet) showToast('Saved “' + name + '” in My presets.' + (handMasks ? ' Brush, Radial and Linear masks stay on this photo only.' : ''), handMasks ? 4200 : 2400);
+        if (!quiet) showToast('Saved “' + name + '” in My presets.' + (handMasks ? ' Brush, Radial and Linear masks and removed blemishes stay on this photo only.' : ''), handMasks ? 4200 : 2400);
         return same;
       }
       function renderMyEditPresets() {
@@ -79506,7 +80010,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           setTimeout(function () { try { deskEdLookThumbs(); } catch (e) { } }, 60);   // look cards show this photo
           deskEd.fullMs = 0; deskEd.mapCache = null; deskEd.pBase = null; deskEd.pBaseOf = null;
         } catch (e) { showToast('Couldn\u2019t open that photo to edit it.', 4000); return; }
-        deskEd.it = it; deskEd.adj = JSON.parse(JSON.stringify(it.adj || {})); deskEd.hold = false; deskEd.mSel = -1; deskEd.mShow = false; deskEd.mDrag = null; deskEd.mHover = null; deskEd.showSkin = false; deskEd.skinPeek = false; deskEd.skinOpen = false;
+        deskEd.it = it; deskEd.adj = JSON.parse(JSON.stringify(it.adj || {})); deskEd.hold = false; deskEd.mSel = -1; deskEd.mPart = -1; deskEd.heal = false; deskEd.healHover = null; deskEd.mShow = false; deskEd.mDrag = null; deskEd.mHover = null; deskEd.showSkin = false; deskEd.skinPeek = false; deskEd.skinOpen = false;
         deskEd.batchItems = batch;
         if (deskEdAutoDefault) deskEdAutoDefault.checked = !!deskDefaultAdj;
         // Keep Advanced Options collapsed by default so operators see simple Quick Tweaks first
@@ -79537,8 +80041,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         pbDevelop.close();   // give the GPU back to the booth
         if (deskEd.nrCache) { deskEd.nrCache.forEach(function (e) { e.cv.width = 0; }); deskEd.nrCache = null; }
         if (deskEd.pBase) deskEd.pBase.width = 0; if (deskEd.pcv) deskEd.pcv.width = 0; if (deskEd.hsrc) deskEd.hsrc.width = 0;
+        if (deskEd.healCache && deskEd.healCache.cv) deskEd.healCache.cv.width = 0; deskEd.healCache = null; deskEd.lookBase = null; deskEd.heal = false;
+        try { deskMaskCacheClear(deskEd.mCache); } catch (e) { } deskEd.mCache = null;
+        ['gCacheP', 'frame', 'tint'].forEach(function (k) { var o = deskEd[k]; if (o) { if (o.cv) o.cv.width = 0; else if (o.width) o.width = 0; } deskEd[k] = null; }); deskEd.frameOk = false;
         deskEd.pBase = null; deskEd.pBaseOf = null; deskEd.pcv = null; deskEd.hsrc = null; deskEd.mapCache = null; deskEd.dragging = false;
         clearTimeout(deskEd.histT); deskEd.hist = null; deskEd.pre = null;
+        try { deskEdMoreClose(); } catch (e) { }
       }
       function deskEdApply(applyAll, thenQueue) {
         var it = deskEd.it; if (!it) return;
@@ -79585,6 +80093,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
       }
       document.getElementById('deskEdit').addEventListener('click', function () { deskEdOpen(); });
+      // Desk shortcut: E opens the editor for the picked photo (not while typing or with another window open).
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'e' && e.key !== 'E') return;
+        if (e.ctrlKey || e.metaKey || e.altKey || deskOverlay.hidden || !deskEdOv.hidden) return;
+        var t = e.target, tag = t && t.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+        if (document.querySelector('.desk-ov:not([hidden])')) return;
+        var eb = document.getElementById('deskEdit'); if (eb && !eb.disabled) { e.preventDefault(); eb.click(); }
+      });
       var deskEdCropBtn = document.getElementById('deskEdCropBtn');
       if (deskEdCropBtn) deskEdCropBtn.addEventListener('click', function () {
         var it = deskEd.it; if (!it) return;
@@ -79627,7 +80144,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (e.key === '\\' && deskEd.hold && !deskEdOv.hidden) { deskEd.hold = false; deskEdSchedule(); }
       }, true);
       document.getElementById('deskEdReset').addEventListener('click', function () {
-        deskEd.adj = {}; deskEd.mSel = -1; deskEd.pre = null; deskEdMaskUi(true);
+        deskEd.adj = {}; deskEd.mSel = -1; deskEd.mPart = -1; deskEd.pre = null; deskEdMaskUi(true);
         if (deskEdAutoDefault) deskEdAutoDefault.checked = false;
         deskEdSync(); deskEdSchedule();
       });
@@ -79945,7 +80462,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             try { bmp = await createImageBitmap(pk0.blob, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(pk0.blob); }
             var rawSrc;
             try { rawSrc = pbSteppedDecodeBitmap(bmp, 1080); } finally { try { bmp.close(); } catch (e) { } }
-            try { deskApplyAdj(rawSrc, pk0.adj); } catch (e) { }
+            try { await deskMasksReady(rawSrc, pk0.adj); } catch (e) { } try { deskApplyAdj(rawSrc, pk0.adj); } catch (e) { }
             if (gen !== deskViewSt.renderGen) { pbReleaseCanvas(rawSrc); return; }
             var pKey = (typeof printSize !== 'undefined' && printSize) ? printSize : '4x6';
             var crRaw = deskApplyCropToOriginal(rawSrc, pk0.crop, pKey);
@@ -82609,6 +83126,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       if (resDoneBtn) resDoneBtn.addEventListener('click', function () { if (deskLast) deskLast.live = false; deskRenderResultCard(); deskRemoteMark(); deskSchedulePreview(); });
 
       deskGrid.addEventListener('click', function (e) {
+        // The pencil on a photo: open the editor straight away (picks the photo first, like a normal tap, if needed).
+        var te = e.target.closest('.desk-tile-edit');
+        if (te && !deskBulkMode) {
+          e.preventDefault(); e.stopPropagation();
+          var tb = te.closest('.desk-item'), tid = tb ? Number(tb.dataset.id) : NaN, tit = deskQueue.find(function (x) { return x.id === tid; });
+          if (!tit) return;
+          if (deskSel.indexOf(tid) < 0) { te.remove(); tb.click(); }
+          deskEdOpen(deskSel[deskSel.length - 1] === tid ? undefined : [tit]);
+          return;
+        }
         var b = e.target.closest('.desk-item'); if (!b) return;
         var id = Number(b.dataset.id);
         if (deskBulkMode) {
@@ -83029,7 +83556,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               try { bmp = await createImageBitmap(picks[0].blob, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(picks[0].blob); }
               var rawSrc;
               try { rawSrc = pbSteppedDecodeBitmap(bmp, 760); } finally { try { bmp.close(); } catch (e) { } }
-              try { deskApplyAdj(rawSrc, picks[0].adj); } catch (e) { }
+              try { await deskMasksReady(rawSrc, picks[0].adj); } catch (e) { } try { deskApplyAdj(rawSrc, picks[0].adj); } catch (e) { }
               var pKey = (typeof printSize !== 'undefined' && printSize) ? printSize : '4x6';
               var crRaw = deskApplyCropToOriginal(rawSrc, slotCrops[0], pKey);
               if (crRaw !== rawSrc) { pbReleaseCanvas(rawSrc); rawSrc = crRaw; }
@@ -83654,7 +84181,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (picks.length) {
             if (item.isOriginal) {
               var raw = await quickDecode(picks[0].blob);
-              try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
+              try { await deskMasksReady(raw, picks[0].adj); } catch (e) { } try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
               return raw;
             }
             var spots = deskSpots(item.tpl), sh = [];
@@ -106803,6 +107330,124 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ox.putImageData(id, 0, 0);
           return out;
         } finally { try { res.close(); } catch (e) { } }
+      }
+
+      // Parts of a person for the Desk's Face skin / Body skin / Hair / Clothes masks: Google's 6-class selfie model
+      // (MediaPipe, Apache 2.0, on this device, public/bg). One photo takes about a second of work (2-3 s on a 7th-gen i7),
+      // so it runs in a background worker: the app never stops while a photo is analysed. Its file sits next to the person
+      // model; if the app doesn't carry it, it comes from Google's model server once. No worker (old WebView): the page runs it.
+      const segParts = { task: null, loading: null, failed: '', lastTs: 0, worker: null, ready: false, jobs: {}, seq: 0 };
+      const PARTS_MODEL = 'selfie_multiclass_256x256.tflite';
+      const PARTS_MODEL_WEB = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
+      // The worker. MediaPipe loads its wasm with importScripts, which module workers don't have: a synchronous fetch +
+      // global eval stands in for it (same file the page would load with a script tag).
+      const PARTS_WORKER_SRC = [
+        'var seg = null, ts = 0;',
+        'self.importScripts = function () { for (var i = 0; i < arguments.length; i++) { var x = new XMLHttpRequest(); x.open("GET", String(arguments[i]), false); x.send();',
+        '  if (x.status && (x.status < 200 || x.status >= 300)) throw new Error("load " + arguments[i] + " " + x.status); (0, eval)(x.responseText); } };',
+        'self.onmessage = async function (e) { var m = e.data || {};',
+        '  try {',
+        '    if (m.t === "init") {',
+        '      var mod = await import(m.base + "vision_bundle.mjs"), simd = await mod.FilesetResolver.isSimdSupported();',
+        '      var name = m.base + "wasm/vision_wasm_" + (simd ? "" : "nosimd_") + "internal";',
+        '      var make = function (path) { return mod.ImageSegmenter.createFromOptions({ wasmLoaderPath: name + ".js", wasmBinaryPath: name + ".wasm" },',
+        '        { baseOptions: { modelAssetPath: path, delegate: "CPU" }, runningMode: "VIDEO", outputCategoryMask: false, outputConfidenceMasks: true }); };',
+        '      try { seg = await make(m.base + m.model); } catch (er) { seg = await make(m.web); }',
+        '      self.postMessage({ t: "ready" });',
+        '    } else if (m.t === "run") {',
+        '      var img = new ImageData(new Uint8ClampedArray(m.buf), m.w, m.h); ts = Math.max(ts + 1, performance.now());',
+        '      var res = seg.segmentForVideo(img, ts), out = {}, bufs = [], mw = 0, mh = 0;',
+        '      try {',
+        '        [["h", 1], ["k", 2], ["f", 3], ["c", 4]].forEach(function (p) { var cm = res.confidenceMasks[p[1]]; if (!cm) return;',
+        '          var arr = cm.getAsFloat32Array(), a = new Uint8Array(arr.length); mw = cm.width; mh = cm.height;',
+        '          for (var i = 0; i < arr.length; i++) { var v = (arr[i] - 0.25) / 0.5; v = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); a[i] = Math.round(v * 255); }',
+        '          out[p[0]] = a; bufs.push(a.buffer); });',
+        '      } finally { try { res.close(); } catch (er) { } }',
+        '      self.postMessage({ t: "done", id: m.id, w: mw, h: mh, parts: out }, bufs);',
+        '    }',
+        '  } catch (err) { self.postMessage({ t: "err", id: m.id, init: m.t === "init", msg: String((err && err.message) || err) }); }',
+        '};'
+      ].join('\n');
+      function partsSegReady() { return !!(segParts.ready || segParts.task); }
+      function partsWorkerStop() { try { if (segParts.worker) segParts.worker.terminate(); } catch (e) { } segParts.worker = null; segParts.ready = false; }
+      function partsWorkerStart() {
+        return new Promise((resolve, reject) => {
+          let wk, url;
+          try { url = URL.createObjectURL(new Blob([PARTS_WORKER_SRC], { type: 'text/javascript' })); wk = new Worker(url, { type: 'module' }); }
+          catch (e) { reject(e); return; }
+          setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { } }, 60000);
+          segParts.worker = wk;
+          const to = setTimeout(() => reject(new Error('worker did not start')), 90000);
+          const failJobs = (why) => { const jobs = segParts.jobs; segParts.jobs = {}; Object.keys(jobs).forEach((k) => jobs[k].no(new Error(why))); };
+          wk.onmessage = (e) => {
+            const m = e.data || {};
+            if (m.t === 'ready') { clearTimeout(to); segParts.ready = true; resolve(true); }
+            else if (m.t === 'err' && m.init) { clearTimeout(to); reject(new Error(m.msg)); }
+            else if (m.id && segParts.jobs[m.id]) { const j = segParts.jobs[m.id]; delete segParts.jobs[m.id]; if (m.t === 'done') j.ok(m); else j.no(new Error(m.msg)); }
+          };
+          wk.onerror = (e) => {
+            clearTimeout(to); failJobs('worker error');
+            if (!segParts.ready) { reject(new Error((e && e.message) || 'worker error')); return; }
+            console.error('Person parts worker stopped', e); partsWorkerStop(); segParts.failed = 'worker stopped'; segParts.loading = null;
+          };
+          wk.postMessage({ t: 'init', base: new URL(BG_BASE, location.href).href, model: PARTS_MODEL, web: PARTS_MODEL_WEB });
+        });
+      }
+      // Fallback: the model in the page itself (blocks the page about a second per photo).
+      async function partsLoadInPage() {
+        const mod = await import(BG_BASE + 'vision_bundle.mjs');
+        const simd = await mod.FilesetResolver.isSimdSupported();
+        const name = BG_BASE + 'wasm/vision_wasm_' + (simd ? '' : 'nosimd_') + 'internal';
+        const make = (path) => mod.ImageSegmenter.createFromOptions({ wasmLoaderPath: name + '.js', wasmBinaryPath: name + '.wasm' }, {
+          baseOptions: { modelAssetPath: path, delegate: 'CPU' }, runningMode: 'VIDEO', outputCategoryMask: false, outputConfidenceMasks: true
+        });
+        try { segParts.task = await make(BG_BASE + PARTS_MODEL); }
+        catch (e) { segParts.task = await make(PARTS_MODEL_WEB); }
+        return segParts.task;
+      }
+      function loadPartsSegmenter() {
+        if (partsSegReady()) return Promise.resolve(true);
+        if (segParts.loading) return segParts.loading;
+        segParts.failed = '';
+        segParts.loading = partsWorkerStart().catch((e) => { console.warn('Person parts worker unavailable, running in the page', e); partsWorkerStop(); return partsLoadInPage(); });
+        segParts.loading.then(() => { }, (e) => { console.error('Person parts AI failed to load', e); segParts.failed = (e && e.message) || String(e); segParts.loading = null; });
+        return segParts.loading;
+      }
+      const segPartsIn = document.createElement('canvas');
+      function partsAlphaCanvas(a, mw, mh) {
+        const cv = document.createElement('canvas'); cv.width = mw; cv.height = mh;
+        const ox = cv.getContext('2d'), id = ox.createImageData(mw, mh), d = id.data;
+        for (let i = 0, j = 3; i < a.length; i++, j += 4) d[j] = a[i];
+        ox.putImageData(id, 0, 0);
+        return cv;
+      }
+      // { f: face skin, k: body skin, h: hair, c: clothes }, each a small canvas whose alpha is that part. Promise.
+      function personPartsRun(src) {
+        if (segParts.task) return Promise.resolve(personPartsMasks(src, src.width, src.height, 512));
+        if (!segParts.worker || !segParts.ready) return Promise.reject(new Error('not ready'));
+        const x = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, src.width, src.height);
+        return new Promise((ok, no) => {
+          const id = ++segParts.seq;
+          segParts.jobs[id] = { ok: (m) => { const out = {}; Object.keys(m.parts || {}).forEach((k) => { out[k] = partsAlphaCanvas(m.parts[k], m.w, m.h); }); ok(out); }, no: no };
+          segParts.worker.postMessage({ t: 'run', id: id, w: x.width, h: x.height, buf: x.data.buffer }, [x.data.buffer]);
+        });
+      }
+      // In the page (fallback only).
+      function personPartsMasks(src, sw, sh, maxSide) {
+        const k = Math.min(1, (maxSide || 512) / Math.max(sw, sh));
+        segPartsIn.width = Math.max(2, Math.round(sw * k)); segPartsIn.height = Math.max(2, Math.round(sh * k));
+        segPartsIn.getContext('2d').drawImage(src, 0, 0, segPartsIn.width, segPartsIn.height);
+        let ts = performance.now(); if (ts <= segParts.lastTs) ts = segParts.lastTs + 1; segParts.lastTs = ts;
+        const res = segParts.task.segmentForVideo(segPartsIn, ts), out = {};
+        try {
+          [['h', 1], ['k', 2], ['f', 3], ['c', 4]].forEach(([key, ci]) => {
+            const m = res.confidenceMasks[ci]; if (!m) return;
+            const arr = m.getAsFloat32Array(), a = new Uint8Array(arr.length);
+            for (let i = 0; i < arr.length; i++) { let v = (arr[i] - 0.25) / 0.5; v = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); a[i] = Math.round(v * 255); }
+            out[key] = partsAlphaCanvas(a, m.width, m.height);
+          });
+        } finally { try { res.close(); } catch (e) { } }
+        return out;
       }
 
       // ---- Green screen (chroma key) ----

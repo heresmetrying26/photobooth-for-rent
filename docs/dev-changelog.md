@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-13 - Release Desktop 1.1.182 & Website: per-printer Middle cut for two-strip sheets the printer cuts
+
+- **Client:** Bongalow (HiTi P525 "Secondary" as the 2x6 printer, 6x4-Split, laptop app 1.1.181). 4R portrait + landscape confirmed right after 1.1.181. Strips: upright strip edge test read about T 1 / B 3 / L 1.5-2 / R 2-2.5; they set Edges T1 B3 L1.5 R2, Scale 100. Result: on BOTH strips the brown border on the middle (cut) side was about 2.3 mm wider than on the outer side (photo measured, about 8.3 px/mm, +-0.5 mm). Mirrored on the two identical strips, so it comes from the sheet, not the design.
+- **Cause:** `drawTwoUpStripsAroundCut` squeezes each strip by `DYE_SUB_CUT_LOSS_MM` (1.5 mm, a DNP DS-RX1 estimate) and fills that band with the strip's edge column, for every printer `printerCutsStripSheet` says cuts the sheet. This HiTi's cutter takes about nothing at the middle, so the band stayed on the print. Edges / Scale / Move act on the whole sheet and cannot remove it.
+- **Fix:** `edges.m` (Middle cut, mm per strip, 0-4, half steps), cleaned in `cleanEdges` with default `DYE_SUB_CUT_LOSS_MM`, so every saved printer (no `m`) prints exactly as before. Stored with the other per-printer Edges, so it follows the same save / sync / `withPrinterContext` paths. `buildPrintCanvas` uses `cleanEdges(printPrefs.edges).m` for `cutLoss` (0 = old side-by-side `drawFitted`). UI: `buildMidCutRow` under the cut line, on the printer card (only when `printerCutsStripSheet`) and in Print settings (`#midCutBox`, only paired + self-cutting). Both Edges "Reset to 0" buttons keep `m`. `cutAllowanceNote` gets the mm (log says "Middle cut is 0 mm" instead of "not a printer that cuts"). `edgesAreSet` / `alignIsSet` / `edgeAdjust` ignore `m`.
+- **Suggested for Bongalow:** Middle cut 0, Edges T +1.0, B +3.0, L +2.0, R +2.5, Scale 100, H 0, V 0, then one strip print. The edge test has no middle bars, so the middle value is only checked by a strip print.
+- **Checks:** `test-print-alignment.mjs` 17 (Middle cut clamping/default, ignored by edgeAdjust, Bongalow 4R Scale 98 + V +1 unchanged with any Middle cut, Reset keeps it), `test-dye-sub-cut-balance.mjs` 11, `assemble-booth --check`, `test-booth-startup`, `test-camera-quality` 75, `test-updates-notes`. `test-hiti-double-strip.mjs` 5/14, same as before this change. No real print. Android / iPad bundled copies carry it from their next release.
+
 ## 2026-12-12 - Release Android 1.2.97 / iPad & iPhone 1.1.103 / 360 Arm Cam Android 1.0.7 + iOS 1.0.8: 360 Sharing Station fixes + guest Wi-Fi QR
 
 - Shipped the entry below (Monique, offline iPhone 360 booth). Bumps: gradle 299 / 1.2.97, `android-version.mjs`, pbxproj main-app target build 112 / 1.1.103 (2 places each), `AppLicence.appVersion`, downloads page 360 Arm Cam fallbacks (iOS 1.0.8, Android 1.0.7). No desktop change, no desktop tag.

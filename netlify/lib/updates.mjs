@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.182', date: '2026-12-13' },
   { version: '1.1.181', date: '2026-12-12' },
   { version: '1.1.180', date: '2026-12-12' },
   { version: '1.1.179', date: '2026-12-12' },
@@ -472,6 +473,12 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-13', title: 'Desktop 1.1.182 & Website: Middle cut setting for 2 strips on one sheet', for: ['website', 'app'], app: '1.1.182',
+    items: [
+      '✂️ Two strips on one sheet, on a printer that cuts the sheet itself (HiTi, DNP, Mitsubishi and others): new Middle cut setting, under Cut line between the 2 strips in Print settings and on the 2x6 printer card. The app keeps a little of each strip\'s border in the middle so the cutter does not take it. Both strips show more border on the middle side than on the outer side: press the minus button until they match. Border on the middle side cut off: press plus. It stays at 1.5 mm unless you change it, so your strips print exactly as before until you do.'
+    ]
+  },
   {
     date: '2026-12-12', title: 'Android 1.2.97, iPad & iPhone 1.1.103 and 360 Arm Cam 1.0.7 / 1.0.8: 360 Sharing Station QR opens on more phones, new guest Wi-Fi QR', for: ['android', 'ipad'], android: '1.2.97', ipad: '1.1.103',
     items: [

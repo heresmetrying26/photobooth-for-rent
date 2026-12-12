@@ -47,10 +47,47 @@ const mainDraw = (c) => c._ctx.calls.find(a => a.length === 5);   // the picture
 
 test('cleanEdges keeps old saves working and clamps the new fields', () => {
   const { cleanEdges } = make({});
-  assert.deepEqual(cleanEdges({ t: 1, b: 0, l: 0, r: 0 }), { t: 1, b: 0, l: 0, r: 0, s: 100, x: 0, y: 0 });
-  assert.deepEqual(cleanEdges({ s: 200, x: -40, y: 3.3 }), { t: 0, b: 0, l: 0, r: 0, s: 110, x: -10, y: 3.5 });
+  assert.deepEqual(cleanEdges({ t: 1, b: 0, l: 0, r: 0 }), { t: 1, b: 0, l: 0, r: 0, s: 100, x: 0, y: 0, m: 1.5 });
+  assert.deepEqual(cleanEdges({ s: 200, x: -40, y: 3.3 }), { t: 0, b: 0, l: 0, r: 0, s: 110, x: -10, y: 3.5, m: 1.5 });
   assert.equal(cleanEdges({ s: 'x' }).s, 100);
 });
+
+// Middle cut (Bongalow 2026-12-13, HiTi P525 strips): how much of each strip the printer's cutter takes where it splits the sheet.
+test('Middle cut: not set = 1.5 mm (every saved printer prints as before); 0 to 4 mm in half steps', () => {
+  const { cleanEdges } = make({});
+  assert.equal(cleanEdges({}).m, 1.5);
+  assert.equal(cleanEdges({ t: 2, b: 3 }).m, 1.5, 'an old save without the field');
+  assert.equal(cleanEdges({ m: 0 }).m, 0, '0 is kept, not replaced by the default');
+  assert.equal(cleanEdges({ m: 0.74 }).m, 0.5);
+  assert.equal(cleanEdges({ m: -2 }).m, 0);
+  assert.equal(cleanEdges({ m: 9 }).m, 4);
+  assert.equal(cleanEdges({ m: 'x' }).m, 1.5);
+});
+
+test('Middle cut never moves the page itself: not counted as Edges or alignment, edgeAdjust ignores it', () => {
+  const { edgesAreSet, alignIsSet, cleanEdges } = make({});
+  assert.equal(edgesAreSet(cleanEdges({ m: 0 })), false);
+  assert.equal(alignIsSet(cleanEdges({ m: 3 })), false);
+  const a = make({ t: 1, b: 3, l: 1.5, r: 2, m: 1.5 }), b = make({ t: 1, b: 3, l: 1.5, r: 2, m: 0 });
+  const ca = page(), cb = page(); a.edgeAdjust(ca); b.edgeAdjust(cb);
+  assert.deepEqual(mainDraw(ca).slice(1), mainDraw(cb).slice(1));
+});
+
+test('Bongalow 4R promise: Scale 98 % + Vertical +1 mm lands in the same place with any Middle cut', () => {
+  const a = make({ s: 98, y: 1 }), b = make({ s: 98, y: 1, m: 0 });
+  const ca = page(), cb = page(); a.edgeAdjust(ca); b.edgeAdjust(cb);
+  assert.deepEqual(mainDraw(ca).slice(1), mainDraw(cb).slice(1));
+});
+
+test('Middle cut in the page: the two-strip sheet uses the printer\'s own value, Reset to 0 keeps it, both settings screens show it', () => {
+  assert.match(html, /const midCutMm = cutsSheet \? cleanEdges\(printPrefs && printPrefs\.edges\)\.m : 0;\s*const cutLoss = cutsSheet \? Math\.round\(midCutMm \/ 25\.4 \* dpi\) : 0;/);
+  assert.ok(html.includes("if (b.id === 'edgeAdjReset') printPrefs.edges = cleanEdges({ m: cleanEdges(printPrefs.edges).m });"), 'Print settings Reset keeps it');
+  assert.ok(html.includes("saveOptsForPrinter(pName, { edges: cleanEdges({ m: cleanEdges(optsOfPrinter(pName).edges).m }) })"), 'printer card Reset keeps it');
+  assert.ok(/if \(cutsSheet\) body\.appendChild\(buildMidCutRow\(/.test(html), 'printer card: only for a printer that cuts the sheet');
+  assert.ok(/mcBox\.classList\.toggle\('hidden', !\(paired && selfCuts\)\)/.test(html), 'Print settings: only two strips on a sheet the printer cuts');
+  assert.ok(html.includes('<div id="midCutBox" class="hidden"></div>'));
+});
+
 
 test('nothing set: the page is not touched', () => {
   const { edgeAdjust } = make({ t: 0, b: 0, l: 0, r: 0 });

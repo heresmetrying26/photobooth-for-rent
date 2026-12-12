@@ -37033,6 +37033,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                           <button type="button" class="print-size-btn" data-cut="clear">Clear</button>
                         </div>
                         <p class="panel-hint" id="cutLineHint" style="margin:2px 0 4px;"></p>
+                        <div id="midCutBox" class="hidden"></div>
                       </div>
                       <div id="posterDpiBox" class="hidden" style="margin:8px 0 4px;">
                         <p class="sub-label" style="margin:6px 0 4px;">Large / XL sheet resolution</p>
@@ -70774,6 +70775,14 @@ async function encodeMp4(framesObj, opts) {
               body.appendChild(mkChipRow([['off', 'Off'], ['faint', 'Faint'], ['clear', 'Clear']], cleanCutLine(opts.cutLine), (v) => {
                 saveOptsForPrinter(pName, { cutLine: v }); refreshAll();
               }));
+              let cutsSheet = false;
+              try { cutsSheet = printerCutsStripSheet(pName, (typeof wifiByName === 'function' && wifiByName(pName)) || null); } catch (err) { }
+              if (cutsSheet) body.appendChild(buildMidCutRow(cleanEdges(e).m, (d) => {
+                const cur = cleanEdges(optsOfPrinter(pName).edges);
+                cur.m = cur.m + d;
+                saveOptsForPrinter(pName, { edges: cleanEdges(cur) });
+                refreshAll();
+              }));
             }
           }
           if (isLarge) {
@@ -70814,7 +70823,7 @@ async function encodeMp4(framesObj, opts) {
           });
           if (eSet) {
             const rst = document.createElement('button'); rst.type = 'button'; rst.className = 'print-size-btn'; rst.textContent = 'Reset to 0'; rst.style.cssText = 'justify-self:start;margin:0;';
-            rst.addEventListener('click', () => { saveOptsForPrinter(pName, { edges: cleanEdges({}) }); refreshAll(); });
+            rst.addEventListener('click', () => { saveOptsForPrinter(pName, { edges: cleanEdges({ m: cleanEdges(optsOfPrinter(pName).edges).m }) }); refreshAll(); });
             eGrid.appendChild(rst);
           }
           body.appendChild(eGrid);
@@ -72078,12 +72087,23 @@ async function encodeMp4(framesObj, opts) {
             const cl = cleanCutLine(printPrefs && printPrefs.cutLine);
             [...document.querySelectorAll('#cutLineRow [data-cut]')].forEach(b => b.classList.toggle('active', b.dataset.cut === cl));
             const clHint = document.getElementById('cutLineHint');
+            let selfCuts = false;
+            if (paired) try {
+              const wpc = (typeof wifiForSize === 'function' && printSize ? wifiForSize(printSize) : null) || (typeof wifiPrinter !== 'undefined' ? wifiPrinter : null);
+              selfCuts = printerCutsStripSheet(printSize ? printerFor(printSize) : '', wpc && !wpc.dialog ? wpc : null);
+            } catch (e) { }
+            const mcBox = document.getElementById('midCutBox');
+            if (mcBox) {
+              mcBox.classList.toggle('hidden', !(paired && selfCuts));
+              mcBox.innerHTML = '';
+              if (paired && selfCuts) mcBox.appendChild(buildMidCutRow(cleanEdges(printPrefs.edges).m, (d) => {
+                const cur = cleanEdges(printPrefs.edges);
+                cur.m = cur.m + d;
+                printPrefs.edges = cleanEdges(cur);
+                printPrefsChanged();
+              }));
+            }
             if (clHint && paired) {
-              let selfCuts = false;
-              try {
-                const wpc = (typeof wifiForSize === 'function' && printSize ? wifiForSize(printSize) : null) || (typeof wifiPrinter !== 'undefined' ? wifiPrinter : null);
-                selfCuts = printerCutsStripSheet(printSize ? printerFor(printSize) : '', wpc && !wpc.dialog ? wpc : null);
-              } catch (e) { }
               clHint.textContent = selfCuts ? 'This printer cuts the sheet itself, so no line is added.'
                 : cl === 'off' ? 'No line is printed between the strips.'
                   : cl === 'clear' ? 'A dark dotted line down the middle, easy to see. Cut along it.'
@@ -72268,7 +72288,7 @@ async function encodeMp4(framesObj, opts) {
       document.getElementById('edgeAdjGrid').addEventListener('click', (ev) => {
         const b = ev.target.closest('button');
         if (!b) return;
-        if (b.id === 'edgeAdjReset') printPrefs.edges = cleanEdges({});
+        if (b.id === 'edgeAdjReset') printPrefs.edges = cleanEdges({ m: cleanEdges(printPrefs.edges).m });
         else {
           const k = b.dataset.edge, e = cleanEdges(printPrefs.edges);
           if (!k) return;
@@ -72610,10 +72630,12 @@ async function encodeMp4(framesObj, opts) {
       }
       // One line for the support log (Setup > Diagnostics, Send / Copy log): did the cut allowance above run on this two-strip print and,
       // if not, why. A log from a client's laptop then shows it without a photo of the print. `half` / `h` are the sheet's strip box.
-      function cutAllowanceNote(loss, applied, src, half, h, printerName) {
+      // midMm: the printer's Middle cut in mm (null: not a printer that cuts the sheet, or an older caller).
+      function cutAllowanceNote(loss, applied, src, half, h, printerName, midMm) {
         const nm = String(printerName || 'no printer name').slice(0, 40);
-        if (!(loss > 0)) return 'Two-strip sheet: no cut allowance, "' + nm + '" is not a printer that cuts the sheet';
-        if (applied) return 'Two-strip sheet: cut allowance ' + DYE_SUB_CUT_LOSS_MM + ' mm per strip applied for "' + nm + '"';
+        if (!(loss > 0)) return midMm === 0 ? 'Two-strip sheet: no cut allowance, Middle cut is 0 mm for "' + nm + '"'
+          : 'Two-strip sheet: no cut allowance, "' + nm + '" is not a printer that cuts the sheet';
+        if (applied) return 'Two-strip sheet: cut allowance ' + (midMm == null ? DYE_SUB_CUT_LOSS_MM : midMm) + ' mm per strip applied for "' + nm + '"';
         let why = 'no picture';
         if (src && src.width && src.height) {
           const ir = src.width / src.height, br = half / h;
@@ -72883,14 +72905,17 @@ async function encodeMp4(framesObj, opts) {
           // Classic photo-booth sheet: two identical strips, cut down the middle on an exact integer pixel seam.
           const half = Math.round(c.width / 2);
           // A printer that cuts the sheet itself (DNP, HiTi, Mitsubishi...) takes a sliver from the middle: see DYE_SUB_CUT_LOSS_MM.
-          const cutLoss = printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null) ? Math.round(DYE_SUB_CUT_LOSS_MM / 25.4 * dpi) : 0;
+          // How much: this printer's Middle cut (Print settings, per printer; DYE_SUB_CUT_LOSS_MM unless changed, 0 = none).
+          const cutsSheet = printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null);
+          const midCutMm = cutsSheet ? cleanEdges(printPrefs && printPrefs.edges).m : 0;
+          const cutLoss = cutsSheet ? Math.round(midCutMm / 25.4 * dpi) : 0;
           let cutApplied = true;
           if (!drawTwoUpStripsAroundCut(ctx, src, c.width, c.height, half, cutLoss)) {
             cutApplied = false;
             drawFitted(ctx, src, 0, 0, half, c.height);
             drawFitted(ctx, src, half, 0, c.width - half, c.height);
           }
-          logCutAllowance(cutAllowanceNote(cutLoss, cutApplied, src, half, c.height, _hp2x6 || (_wpDirect && _wp2x6 && _wp2x6.name) || ''));
+          logCutAllowance(cutAllowanceNote(cutLoss, cutApplied, src, half, c.height, _hp2x6 || (_wpDirect && _wp2x6 && _wp2x6.name) || '', cutsSheet ? midCutMm : null));
           // The cut line is for a sheet you cut by hand: not when the printer cuts it (a Canon SELPHY does not, so it gets the line).
           if (!printerCutsStripSheet(_hp2x6, _wpDirect ? _wp2x6 : null)) drawStripCutGuide(ctx, c.width, c.height, dpi);
         } else if (epsonSingle2x6On4x6) {
@@ -72954,10 +72979,38 @@ async function encodeMp4(framesObj, opts) {
         // Print alignment (same setting, per printer): s = scale in % (100 = as is), x / y = move the whole picture in mm
         // (+x right, +y down, as the guest sees the layout). Half steps; s 90-110 %, x / y -10..10 mm.
         const h = (x, lo, hi, d) => { x = Number(x); if (!isFinite(x)) x = d; x = Math.round(x * 2) / 2; return Math.max(lo, Math.min(hi, x)); };
-        return { t: v(e.t), b: v(e.b), l: v(e.l), r: v(e.r), s: h(e.s, 90, 110, 100), x: h(e.x, -10, 10, 0), y: h(e.y, -10, 10, 0) };
+        // m = Middle cut (two strips on a sheet the printer cuts itself): mm of each strip the cutter takes, 0-4, half steps. Not set =
+        // DYE_SUB_CUT_LOSS_MM, so every printer saved before this setting existed prints exactly as it did.
+        const mDef = typeof DYE_SUB_CUT_LOSS_MM === 'number' ? DYE_SUB_CUT_LOSS_MM : 1.5;
+        return { t: v(e.t), b: v(e.b), l: v(e.l), r: v(e.r), s: h(e.s, 90, 110, 100), x: h(e.x, -10, 10, 0), y: h(e.y, -10, 10, 0), m: h(e.m, 0, 4, mDef) };
       }
       function edgesAreSet(e) { return !!(e && (e.t || e.b || e.l || e.r || (e.s && e.s !== 100) || e.x || e.y)); }
       function alignIsSet(e) { return !!(e && ((e.s && e.s !== 100) || e.x || e.y)); }
+      // Middle cut (per printer, only for two strips on a sheet the printer cuts itself): how many mm of each strip the cutter takes where
+      // it splits the sheet. The app keeps that much of each strip's side colour in the middle (drawTwoUpStripsAroundCut) so the cut never
+      // eats a border. The default, DYE_SUB_CUT_LOSS_MM (1.5), came from a DNP DS-RX1. Bongalow 2026-12-13 (HiTi P525): their cutter took
+      // about nothing there, so the 1.5 mm showed as extra border on the middle side of both strips, and no Edges / Scale setting could
+      // remove it (those move the whole sheet). onStep(delta).
+      var MID_CUT_HINT = 'How much the printer cuts away where it splits the 2 strips. More border on the middle side of each strip than on the outer side: press \u2212. '
+        + 'The border on the middle side cut off: press +. Each press is 0.5 mm (1.5 mm unless you change it). The edge test does not measure this: print a strip to check.';
+      function buildMidCutRow(val, onStep) {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'margin:8px 0 2px;';
+        const r = document.createElement('div');
+        r.style.cssText = 'display:flex;align-items:center;gap:6px;min-width:0;max-width:300px;';
+        const sp = document.createElement('span'); sp.style.cssText = 'flex:1;min-width:72px;'; sp.textContent = 'Middle cut';
+        const mk = (txt, d, aria) => {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'print-size-btn'; b.style.cssText = 'min-width:38px;margin:0;';
+          b.textContent = txt; b.setAttribute('aria-label', aria); b.addEventListener('click', () => onStep(d));
+          return b;
+        };
+        const bv = document.createElement('span'); bv.style.cssText = 'min-width:64px;text-align:center;font-variant-numeric:tabular-nums;';
+        bv.textContent = (Number(val) || 0).toFixed(1) + ' mm';
+        r.append(sp, mk('\u2212', -0.5, 'Middle cut: 0.5 mm less'), bv, mk('+', 0.5, 'Middle cut: 0.5 mm more'));
+        const hint = document.createElement('p'); hint.className = 'panel-hint'; hint.style.cssText = 'margin:3px 0 4px;'; hint.textContent = MID_CUT_HINT;
+        wrap.append(r, hint);
+        return wrap;
+      }
       // − / + rows for Scale, Horizontal and Vertical (Print settings and each extra printer's card). onStep(key, delta).
       function buildAlignGrid(e, onStep) {
         const rows = [['s', 'Scale', 0.5, '−', '+', 'smaller', 'bigger'], ['x', 'Horizontal', 0.5, '← Left', 'Right →', 'left', 'right'], ['y', 'Vertical', 0.5, '↑ Up', 'Down ↓', 'up', 'down']];

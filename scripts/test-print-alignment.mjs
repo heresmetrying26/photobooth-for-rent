@@ -121,4 +121,44 @@ test('Edges alone still leave a white margin (unchanged behaviour)', () => {
   assert.equal(c._ctx.calls.filter(a => a.length === 9).length, 0, 'no edge fill without alignment');
 });
 
+// Bongalow 2026-12-12: the 2×6 printer's edge test came out sideways because a landscape layout was picked in Setup, so its
+// TOP / LEFT ... did not match the strips (they stand tall side by side on the 4x6 sheet).
+const etSrc = between('function edgeTestSheet(paper, printerName, upright) {', 'let edgeTesting = false;');
+function sheetWith(layoutW, layoutH) {
+  const made = [];
+  const doc = { createElement: () => {
+    const cv = { width: 0, height: 0 };
+    const ctx = { rotations: [] };
+    for (const m of ['fillRect', 'fillText', 'save', 'restore', 'translate', 'drawImage']) ctx[m] = () => { };
+    ctx.rotate = (r) => ctx.rotations.push(r);
+    cv.getContext = () => ctx; cv._ctx = ctx;
+    made.push(cv); return cv;
+  } };
+  const fn = new Function('document', 'composeCanvas', 'currentLayout', 'shotCanvases', 'PRINT_DPI', etSrc + '\n; return edgeTestSheet;')(
+    doc, (l, s) => { s.width = layoutW; s.height = layoutH; }, 'any', [], 300);
+  return { fn, made };
+}
+const paper4R = { w: 101.6, h: 152.4, name: '4R (4×6)' };
+
+test('edge test: a landscape layout still turns the main printer\'s test (unchanged)', () => {
+  const { fn, made } = sheetWith(1800, 1200);
+  const out = fn(paper4R, 'HiTi P525 (Main)');
+  assert.equal(made.length, 3, 'probe, drawing, turned copy');
+  assert.equal(out, made[2]);
+  assert.equal(made[1].width, 1800, 'drawn landscape, then turned onto the sheet');
+});
+
+test('edge test: the 2×6 printer\'s test is drawn tall, like its strips, even with a landscape layout picked', () => {
+  const { fn, made } = sheetWith(1800, 1200);
+  const out = fn(paper4R, 'HiTi P525 (Secondary)', true);
+  assert.equal(made.length, 1, 'no layout probe, no turned copy');
+  assert.equal(out, made[0]);
+  assert.equal(out.width, 1200); assert.equal(out.height, 1800);
+  assert.ok(out._pbEdgeDone, 'still printed without the Edges / alignment settings');
+});
+
+test('edge test: the 2×6 printer card asks for the upright test', () => {
+  assert.match(html, /edgeTestSheet\(paper, pName, forceStrip === true\)/);
+});
+
 console.log(passed + ' checks passed');

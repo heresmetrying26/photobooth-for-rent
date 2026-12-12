@@ -11,7 +11,8 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Fix:** `edgeAdjust` adds `e.x` / `e.y` in the sheet's own frame for every layout (all photo papers are tall, so this is "the print held tall"). `ALIGN_HINT` says so. Edges (`t/b/l/r`) still follow a sideways layout, because the Edge test sheet is drawn in the layout's orientation and other clients' saved Edges depend on that.
 - **Who else moves:** only someone who set Scale / Move (released 1.1.170, 2026-12-10) while using a landscape layout: their landscape prints shift by their own x / y turned 90°.
 - **Checks:** `test-print-alignment` (10 pass, new: portrait and sideways pages get the same draw rectangle for Scale 98 + Vertical +1), `assemble-booth --check`, `test-camera-quality` (75 pass), `test-booth-startup`. No real HiTi print.
-- **Still open:** Edges "Reset to 0" also resets Scale / Move (`cleanEdges({})`); Edges hint doesn't say the Edge test also ignores Scale / Move.
+- **2×6 printer edge test upright:** Bongalow's "Print edge test (2×6 printer)" (Secondary HiTi P525, "6x4-Split") came out sideways because `edgeTestSheet` picks its orientation from `currentLayout` (a landscape layout was picked in Setup), so TOP / LEFT ... did not match the strips. `edgeTestSheet(paper, printerName, upright)`: the strip card passes `forceStrip === true`, so the test is drawn tall like the strips on the 4x6 sheet (no layout probe, no turn). Main and extra printer cards unchanged. `test-print-alignment` now 13 pass.
+- **Still open:** Edges "Reset to 0" also resets Scale / Move (`cleanEdges({})`); Edges hint doesn't say the Edge test also ignores Scale / Move. In split mode the HiTi trims each strip page at the middle cut too (~2 mm); sheet-level Scale / Move cannot fix that.
 
 ## 2026-12-12 - Release Desktop 1.1.180 / Android 1.2.95 / iPad & iPhone 1.1.101 & Website
 

@@ -70823,7 +70823,7 @@ async function encodeMp4(framesObj, opts) {
             if (etBtn.disabled) return;
             etBtn.disabled = true;
             try {
-              const ok = await printViaHelper([edgeTestSheet(paper, pName)], paper, pName, { sizeKey: pSize, twoUp: forceStrip === true ? true : undefined });
+              const ok = await printViaHelper([edgeTestSheet(paper, pName, forceStrip === true)], paper, pName, { sizeKey: pSize, twoUp: forceStrip === true ? true : undefined });
               if (ok) showToast('Edge test sent to ' + pName + '. Read the first bar on each side, then set Edges.', 7000);
             } catch (err) { showToast('Edge test failed: ' + ((err && err.message) || err), 5000); }
             finally { etBtn.disabled = false; }
@@ -72183,9 +72183,12 @@ async function encodeMp4(framesObj, opts) {
       // The printer trims some of them; the first bar still visible on a side carries the Edges value for that side.
       // Drawn the way the layout prints (a sideways layout is turned onto the paper like buildPrintCanvas does), so
       // Top / Bottom / Left / Right match the guests' prints. Sent without the Edges settings, through the same printer path.
-      function edgeTestSheet(paper, printerName) {
+      // upright: the 2×6 printer's own test. Its strips always stand tall side by side on the 4x6 sheet, so the test does too, whatever
+      // layout is picked in Setup (Bongalow 2026-12-12: a landscape layout was picked, the strip test came out sideways and its
+      // TOP / LEFT ... did not match the strips).
+      function edgeTestSheet(paper, printerName, upright) {
         let sideways = false;
-        try { const s = document.createElement('canvas'); composeCanvas(currentLayout, s, shotCanvases); sideways = (s.width > s.height) !== (paper.w > paper.h); } catch (e) { sideways = false; }
+        if (!upright) try { const s = document.createElement('canvas'); composeCanvas(currentLayout, s, shotCanvases); sideways = (s.width > s.height) !== (paper.w > paper.h); } catch (e) { sideways = false; }
         const PW = Math.round(paper.w / 25.4 * PRINT_DPI), PH = Math.round(paper.h / 25.4 * PRINT_DPI);
         const W = sideways ? PH : PW, H = sideways ? PW : PH;
         const mmW = sideways ? paper.h : paper.w, ppm = W / mmW;

@@ -4,7 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-12 - 360: sound went slow-mo with the video (unreleased)
+## 2026-12-12 - Release Desktop 1.1.179 / Android 1.2.94 / iPad & iPhone 1.1.100 / Roving 1.1.12 + iOS 1.0.9
+
+- **Shipped:** 360 sound at real speed (entry below) and Reprint from your phone + Mall mode (commit "Reprint from the owner's phone, and mall mode"; `desktop/lib/pay-phone.mjs` Reprints tab behind the Lock booth PIN, `photos.mjs` today's-photo list, `booth.src.html` `mallBox` / `mallPick*` pick screen + time limit, `desktop/test/test-reprint-phone.mjs`).
+- **Roving:** no roving code changed since roving-v1.1.11 / roving-ios-v1.0.8 except `1ebb9314` (Swift type-check simplification in `ios/roving`, already in origin/main, never tagged). Tagged on the owner's request; the roving Android variant has no WebView and does not use SpinRenderer, so nothing user-visible changes.
+- **Checks before tagging:** `assemble-booth --check` OK, `test-camera-quality` 75 pass, `test-booth-startup` OK, `test-reprint-phone`, `test-pay-phone`, the 5 `test-spin*` and `test-sharing-station` pass.
+
+## 2026-12-12 - 360: sound went slow-mo with the video (Desktop 1.1.179, Android 1.2.94, iPad & iPhone 1.1.100)
 
 - **Report (owner, client video "slowmo music in 360.mp4"):** Rm Photobooth 360 clip (title "Wedding of Alex & Romi") played in iPhone Photos; the music sounds slowed with the slow-mo. Other 360 apps keep the audio at normal speed. Which device rendered it and which Sound track setting was on is not known.
 - **Measured on the laptop renderer (`buildArgs`, real ffmpeg, 440 Hz song + click every 0.5 s):** Music stays at real speed in Slow-mo, Super slow and Speed ramp (440 Hz, clicks 0.5 s). Original video sound was stretched: `atempo=0.5` (slow), `atempo` 2/0.5/2 (ramp), `atempoChain` per rate + `areverse` (custom / roller). The camera mic often hears the booth speaker's song, so that song came out at half tempo.

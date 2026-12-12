@@ -39,9 +39,10 @@
         row.innerHTML = '<div class="de-lbl"><span></span><b id="' + id + 'V"></b></div><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="1">';
         row.querySelector('span').textContent = label;
         var inp = row.querySelector('input'), out = row.querySelector('b');
-        inp.value = String(val); out.textContent = fmt(val);
-        inp.addEventListener('input', function () { var v = Number(inp.value) || 0; out.textContent = fmt(v); onInput(v); });
-        inp.addEventListener('dblclick', function () { inp.value = '0'; out.textContent = fmt(0); onInput(0); });
+        var fill = function (v) { if (typeof deskEdTrackFill === 'function') deskEdTrackFill(inp, v, min, max); };
+        inp.value = String(val); out.textContent = fmt(val); fill(val);
+        inp.addEventListener('input', function () { var v = Number(inp.value) || 0; out.textContent = fmt(v); fill(v); onInput(v); });
+        inp.addEventListener('dblclick', function () { inp.value = '0'; out.textContent = fmt(0); fill(0); onInput(0); });
         return row;
       }
       function deskEdMaskFmt(k) { return function (v) { return (k === 'sp' || k === 'n') ? (v > 0 ? v + '%' : 'Off') : ((v > 0 ? '+' : '') + v); }; }
@@ -119,6 +120,7 @@
           DESK_MASK_LOCAL_KEYS.forEach(function (k) {
             adjBox.appendChild(deskEdMaskSlider('deskEdMS_' + k[0], k[1], k[2], k[3], Math.round(Number(m.a && m.a[k[0]]) || 0), deskEdMaskFmt(k[0]), function (v) {
               var s = deskEdMaskSel(); if (!s) return; s.a = s.a || {}; if (v) s.a[k[0]] = v; else delete s.a[k[0]];
+              deskEd.mShow = false;   // like Lightroom: the red overlay hides while you change the mask, so the change shows
               deskEdMaskUi(false); deskEdSync(); deskEdSchedule();
             }));
           });
@@ -145,7 +147,7 @@
             else if (ss === 'none') txt = 'The person finder isn’t available here. Use Brush or Radial instead.';
           }
           if (m.t === 'c' && !m.col) txt = 'Tap the photo on the colour you want to change.';
-          if (!deskMaskClean(m, true) && (m.t !== 'c' || m.col)) txt += ' Then move a slider below: the mask changes nothing until you do.';
+          if (!deskMaskClean(m, true) && (m.t !== 'c' || m.col)) txt += ' Then move a slider below: the mask changes nothing until you do (the red overlay hides so you can see the change).';
           st.textContent = txt;
         }
         var sw = document.getElementById('deskEdMaskCTolV');

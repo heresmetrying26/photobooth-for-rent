@@ -210,6 +210,12 @@ const EDIT_ID_RE = /^p[A-Za-z0-9]{6,24}$/;
 const EDIT_ADJ_RANGES = {
   b: [-60, 60], c: [-50, 50], n: [0, 100], w: [-50, 50], s: [-100, 60],
   sh: [-40, 100], hi: [-100, 40], cn: [0, 100], sp: [0, 100],
+  // Lightroom-style Light / Color (camera/develop-engine.js): whites, blacks, temp, tint, vibrance.
+  wh: [-100, 100], bk: [-100, 100], tmp: [-100, 100], tnt: [-100, 100], vib: [-100, 100],
+  // Effects: clarity, dehaze, vignette, grain.
+  cla: [-100, 100], dhz: [-100, 100], vig: [-100, 100], grn: [0, 100],
+  // Colour mixer: m + red/orange/yellow/green/aqua/blue/purple/magenta + hue/saturation/luminance.
+  ...Object.fromEntries(['r', 'o', 'y', 'g', 'a', 'b', 'p', 'm'].flatMap((c) => ['h', 's', 'l'].map((t) => ['m' + c + t, [-100, 100]]))),
   // Skin tone enhance (Lightroom-style): range, hue, saturation, luminance, texture, clarity, even out redness.
   skr: [-50, 50], skh: [-50, 50], sksa: [-100, 50], skb: [-50, 100], sks: [0, 100], skc: [0, 100], skrd: [0, 100],
 };

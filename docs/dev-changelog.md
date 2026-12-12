@@ -4,6 +4,41 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## Unreleased: masks looked like they changed nothing (client, Messenger 2026-12-12)
+- **Report:** "parang walang changes sa masking" after the 2026-12-11 masks release.
+- **Found:** a new mask turns its red overlay on (`deskEd.mShow = true`, 50% red over the masked part) and it stayed on while the mask's own sliders moved, so the change was mostly hidden (face pixel with Exposure +60: overlay on 156 -> 202, overlay off 77 -> 168). Mask maths, thumbnails, print and QR paths were fine (all use `deskApplyAdj`). Person / Background AI loads from /bg/ (shipped in the laptop app).
+- **Fix:** moving a mask's "Changes inside this mask only" slider sets `deskEd.mShow = false` (Lightroom does the same); guides stay; "Show overlay" turns it back on. Hint text says so. Test in `scripts/test-desk-masks.mjs`.
+- **Still possible:** the client may be on the roving phone app (phone prints have no masks; Person has no phone preview), or on a version before Desktop 1.1.174. Checked with a real people photo in the browser (Background mask, AI loaded): background darker / lighter, faces untouched. Not on the client's machine.
+
+## Unreleased (develop-engine branch): Edit photo window easier to use
+- Layout: photo stays in view on the left (big, about 800 px on a 1366 laptop) with a toolbar above it: Auto fix, Undo, Redo, Before / after, Hold to compare, Crop. Only the right column scrolls. Tablet / narrow: photo on top, controls scroll below.
+- Right column split into tabs: Looks (look cards, Amount, My presets, Copy / Paste, auto-apply, dark-venue looks), Adjust (Light / Colour / Effects / Detail panels with short subtitles), Retouch (skin, masks). Tab badges count changes; last tab remembered (pb_desk_tab_v1).
+- Look cards: each built-in look drawn on a 120x90 copy of the photo when the editor opens (deskEdLookThumbs). Four new looks: Vivid, Soft & airy, Moody, Film.
+- Sliders: fill from 0 (middle) to the value, colour tracks for Temp, Tint and the colour mixer, reset arrow when moved, value greyed at 0. Mask sliders get the same fill.
+- All element ids kept. Checked in the browser with a test photo through the Desk import (1366x768 and 768x1024), no script errors; no real Desk / tablet run.
+
+## 2026-12-11 - Photographer Desk editor, phases 2 + 3: Lightroom-style panels and tools, Effects, Colour mixer, drag preview (unreleased)
+
+- **Engine (`camera/develop-engine.js`):** added Clarity `cla`, Dehaze `dhz`, Vignette `vig`, Grain `grn` (0..100) and a Colour mixer, 24 keys `m` + r/o/y/g/a/b/p/m + h/s/l (band centres 0,30,60,120,180,240,270,300; each hue blends its two nearest bands, greys untouched). Clarity / Dehaze read a 160 px blurred brightness map (`pbDevRef.buildMap`, two 7-px box blurs), sampled bilinearly on CPU and LINEAR on GPU. Order: WB -> tone -> clarity/dehaze -> mixer -> sat -> vib -> warmth -> vignette -> sharpen -> grain. All keys added to `EDIT_ADJ_RANGES`.
+- **Include moved** above `DESK_ADJ_KEYS` (DESK_MIX_KEYS is built from `pbDevRef.MIX`).
+- **CPU path:** old-slider looks keep the original loop (identical output). New sliders use `pbDevRef.devData` (WB+tone folded into 256-entry tables per channel, vignette split into row/column parts). 24 MP "all sliders" 15.7 s -> 10.9 s; light-only 7.0 -> 2.5 s. Desk prints render at <= 3600 px (usually 2400), so about 1.7 s there with every effect on.
+- **Panels:** `#deskEdSliders` now holds `<details>` panels Light (b c hi sh wh bk), Colour (tmp tnt w vib s + mixer with Hue / Saturation / Luminance tabs), Effects (cla dhz vig grn), Detail (sp n cn); open state in `pb_desk_panels_v1`; "N on" badges. Advanced keeps only the dark-venue presets.
+- **Tools:** histogram (RGB, clipping corners) after every paint; Auto (`deskEdAutoValues`: exposure from the median, highlights / shadows / whites / blacks from percentiles, grey-world Temp/Tint on near-neutral midtones, Vibrance 12); Before / after split with a divider slider; undo / redo (debounced snapshots of `deskEd.adj` from `deskEdSchedule`, 60 steps, reset per photo); Copy / Paste settings (`pb_desk_copy_v1`, Brush/Radial/Linear masks stay with their photo); preset Amount 0-150 % for built-in, dark-venue and My presets (`deskEdUsePreset`); shortcuts Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y, Ctrl+U, Ctrl+Shift+C/V, Y, hold \.
+- **Speed (phase 3):** while a slider is held and the last full repaint took > 28 ms (no masks), a 560 px copy is edited and scaled up; full repaint on pointerup. NR cache now has full + preview entries; clarity map cached per photo + noise setting.
+- **Measured (Browser pane, synthetic 1080x720):** GPU vs CPU max 1/255 for every slider except Grain (hash float precision: different noise pattern, mean 0.9/255). GPU ~20-26 ms per repaint with any mix of sliders; drag preview CPU worst case 104 ms.
+- **Not done:** tone curve and colour grading wheels; skin pass and masks still CPU; full-size exports are still synchronous (their callers are sync), not background pieces. Real Desk editor with a photo folder, tablets and real camera photos not tried. `test-desk-crop.mjs` fails on origin/main too (old).
+
+## 2026-12-11 - Photographer Desk: GPU develop engine, phase 1 of the Lightroom-style editor (unreleased)
+
+- **Ask:** owner wants Desk editing "like Lightroom", seamless and efficient, without making the booth lag. darktable (GPL-3, C/OpenCL) was used only as a reference: none of its code is copied (GPL would cover the whole booth) and it cannot run in the booth page anyway.
+- **New part file:** `protected/src/camera/develop-engine.js`, included before `ui/desk-masks.js`. `pbDevRef` = the edit maths in JS (CPU path + tests); `pbDevelop` = the same maths as one WebGL pass (WebGL2 or 1, GLSL ES 1.00, single draw, no float targets): white balance -> tone -> saturation -> vibrance -> warmth -> sharpen.
+- **New sliders (Advanced):** Whites `wh`, Blacks `bk`, Temp `tmp`, Tint `tnt`, Vibrance `vib` (all -100..100), added to `EDIT_ADJ_RANGES` in `netlify/lib/profiles-merge.mjs`. Phone apps untouched (they only send skin keys).
+- **Old presets unchanged:** `deskBuildToneLut(P)` now calls `pbDevRef.tone`; with only old keys the CPU loop is the original one. One fix: `Math.pow(1 - t, 2.2)` went NaN when exposure left t a hair above 1 (pure white -> black at e.g. Exposure -60 + Shadows -40); now `Math.max(0, 1 - t)`.
+- **No-lag rules:** GPU context only between `deskEdOpen` (`pbDevelop.open`) and `deskEdClose` (`pbDevelop.close`, WEBGL_lose_context), so prints / exports with the editor closed, live view and guests never use it. Off for the session on software GL, no highp, context lost, errors, or > 250 ms on a <= 1.4 MP frame; photos over MAX_TEXTURE/RENDERBUFFER/VIEWPORT size use the CPU. Editor repaint throttled to 0.6 s while `.app-shell.capturing`. Noise reduction is cached per photo + n/cn (`deskEdNrCached`), so other sliders skip it.
+- **Measured (Browser pane, synthetic noisy 1080x720 / 6000x4000):** GPU vs CPU max 1/255 on every preset; new CPU vs old CPU identical (0/255). Dim Venue preset drag repaint 224 ms -> 26 ms (NR cache + GPU). Sharpen presets 26 -> 9 ms (1080), 869 -> 287 ms (24 MP). CPU fallback same speed as before.
+- **Not checked:** the real Desk editor on a photo folder (needs the laptop app), tablets / iPad GPUs, real camera photos.
+- **Tests:** new `scripts/test-develop-engine.mjs`; assemble `--check`, booth start-up, camera quality, desk masks, skin tone, presets merge, roving desk presets all OK.
+
 ## 2026-12-11 - Photographer Desk: second tap jumped back to the orientation template (Desktop 1.1.178, Android 1.2.93, iPad 1.1.99)
 
 - **Report:** Match Portrait / Landscape on (Portrait -> Solo), Quick switch "4R 2-Shot Film" with 1 of 2 picked; tapping the second portrait photo dropped the pick and showed it alone in Solo (the booth's own frame).

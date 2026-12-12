@@ -15,6 +15,7 @@
     "test:gif-design": "node scripts/test-gif-design-frame.mjs",
     "test:layout-title": "node scripts/test-layout-title-custom-frames.mjs",
     "test:skin-tone": "node scripts/test-skin-tone.mjs",
+    "test:develop-engine": "node scripts/test-develop-engine.mjs",
     "test:edit-presets": "node scripts/test-edit-presets-merge.mjs",
     "test:roving-presets": "node scripts/test-roving-desk-presets.mjs",
     "test:desk-masks": "node scripts/test-desk-masks.mjs",

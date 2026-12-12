@@ -2,6 +2,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../protected/src/ui/desk-masks.js', import.meta.url), 'utf8');
+// Client: "no changes with masking". The red overlay (on when a mask is added) hid the change; moving a mask slider must hide it.
+{
+  const ui = readFileSync(new URL('../protected/src/ui/desk-masks-ui.js', import.meta.url), 'utf8');
+  const i = ui.indexOf("DESK_MASK_LOCAL_KEYS.forEach(function (k) {\n            adjBox"), j = ui.indexOf('panel.appendChild(adjBox)', i);
+  if (i < 0 || j < 0 || !/deskEd\.mShow = false/.test(ui.slice(i, j))) { console.error('FAIL: moving a mask slider must hide the red overlay'); process.exit(1); }
+}
 const api = new Function('deskEd', src + '\nreturn { deskMaskClean, deskMasksClean, deskAdjNoHandMasks, deskAdjHasHandMasks, deskEdKeepMasks, deskMaskName };');
 const deskEd = { adj: {} };
 const M = api(deskEd);

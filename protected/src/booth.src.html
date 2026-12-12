@@ -28315,6 +28315,13 @@
       animation: pbFlashPopCentered 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
+    /* The photo's soft shadow is worked out again on every frame while it moves, which stuttered on tablets: off during the reveal. */
+    #stageFrame[class*="pb-anim-"] #previewCanvas,
+    #qrPopOv[class*="pb-anim-"] #qrPopPhoto {
+      filter: none !important;
+      will-change: transform, opacity;
+    }
+
     .pb-confetti-cv {
       position: absolute;
       inset: 0;
@@ -70411,6 +70418,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '#frame.pb-anim-studio-slide img.res{animation:pbStudioSlide 1.05s cubic-bezier(.16,1,.3,1) forwards;}' +
         '#frame.pb-anim-polaroid img.res{animation:pbPolaroidDev 1.60s cubic-bezier(.16,1,.3,1) forwards;}' +
         '#frame.pb-anim-flash-confetti img.res{animation:pbFlashPop .95s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '#frame[class*="pb-anim-"] img.res{filter:none !important;will-change:transform,opacity;}' +
         '.pb-print-beat{position:fixed;left:50%;bottom:24px;transform:translate(-50%,24px) scale(.94);z-index:65;display:flex;align-items:center;gap:14px;padding:13px 22px 13px 16px;border-radius:20px;background:rgba(18,17,22,.94);border:1.5px solid rgba(255,255,255,.18);color:#fff;box-shadow:0 22px 54px rgba(0,0,0,.52);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .32s cubic-bezier(.16,1,.3,1);}' +
         '.pb-print-beat.hide{display:none !important;}.pb-print-beat.on{opacity:1;transform:translate(-50%,0) scale(1);}' +
         '.pb-pb-icon{position:relative;width:44px;height:46px;flex:none;}.pb-pb-body{position:absolute;top:4px;left:2px;right:2px;height:22px;border-radius:7px;background:linear-gradient(180deg,#3F3F46 0%,#1F1F24 100%);border:1px solid rgba(255,255,255,.2);z-index:2;}' +
@@ -94001,6 +94009,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return blobUrl;
         } catch (e) { return url; }
       }
+      // A CSS background is only fetched and decoded when the Result screen first shows, so the screen appeared before its
+      // picture. Load it ahead of time and hold on to it.
+      var _resBgWarm = null, _resBgWarmUrl = '';
+      function resWarmBg(url) {
+        if (!url || url === _resBgWarmUrl) return;
+        _resBgWarmUrl = url;
+        try {
+          _resBgWarm = new Image();
+          _resBgWarm.src = resCssUrl(url);
+          if (_resBgWarm.decode) _resBgWarm.decode().catch(function () { });
+        } catch (e) { }
+      }
       function resBgAdapts(w, h, id) {
         if (id === undefined) id = resBgIdFor(w, h, 'res');
         if (!id || (resBrand.bgFit || 'cover') !== 'cover' || !(w > 0 && h > 0)) return false;
@@ -94989,15 +95009,36 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         r.y = Math.max(0, Math.min(100 - r.h, Number(r.y) || 0));
         r.r = Math.max(0, Math.min(30, Number(r.r) || 0));
       }
-      // w, h: the screen it is for. A photo area placed for the other shape of screen gives way to the automatic layout.
+      // w, h: the screen it is for. A photo area placed for the other shape of screen follows the background picture when
+      // that is shown whole there; otherwise it gives way to the automatic layout.
       function getActiveResWin(w, h) {
         if (!resWin || resWin.mode === 'off') return null;
-        if (w > 0 && h > 0 && typeof resLayoutAdapts === 'function' && resLayoutAdapts(w, h)) return null;
+        var win;
         if (resWin.mode === 'match-welcome' && typeof camWin !== 'undefined' && camWin) {
-          return { x: camWin.x, y: camWin.y, w: camWin.w, h: camWin.h, r: camWin.r, fit: resWin.fit || 'contain' };
+          win = { x: camWin.x, y: camWin.y, w: camWin.w, h: camWin.h, r: camWin.r, fit: resWin.fit || 'contain' };
+        } else {
+          clampResWin();
+          win = { x: resWin.x, y: resWin.y, w: resWin.w, h: resWin.h, r: resWin.r, fit: resWin.fit || 'contain' };
         }
-        clampResWin();
-        return { x: resWin.x, y: resWin.y, w: resWin.w, h: resWin.h, r: resWin.r, fit: resWin.fit || 'contain' };
+        if (w > 0 && h > 0 && typeof resLayoutAdapts === 'function' && resLayoutAdapts(w, h)) return resWinOnPicture(win, w, h);
+        return win;
+      }
+      // A screen of the other shape shows the whole background picture in the middle. The photo area stays on the same spot
+      // of that picture (where the operator put it, e.g. on a camera box drawn into the poster) and shrinks with it. null
+      // when the picture is not shown that way.
+      function resWinOnPicture(win, w, h) {
+        var id = resBgIdFor(w, h, 'res');
+        if (!resBgAdapts(w, h, id)) return null;
+        var im = resBrandAssetImg(id), iw = im.naturalWidth, ih = im.naturalHeight;
+        // Where the picture sat on the screen the area was placed on (the Setup preview of that shape).
+        var port = resDesignShape() === 'portrait', dw = port ? 720 : 1280, dh = port ? 1280 : 800;
+        var dk = resBgAdapts(dw, dh, id) ? Math.min(dw / iw, dh / ih) : Math.max(dw / iw, dh / ih);
+        var k = Math.min(w / iw, h / ih);
+        var place = function (pct, designLen, imgLen, screenLen) { return (screenLen - imgLen * k) / 2 + (pct / 100 * designLen - (designLen - imgLen * dk) / 2) / dk * k; };
+        var x0 = Math.max(0, place(win.x, dw, iw, w)), y0 = Math.max(0, place(win.y, dh, ih, h));
+        var x1 = Math.min(w, place(win.x + win.w, dw, iw, w)), y1 = Math.min(h, place(win.y + win.h, dh, ih, h));
+        if (x1 - x0 < w * 0.08 || y1 - y0 < h * 0.08) return null;
+        return { x: x0 / w * 100, y: y0 / h * 100, w: (x1 - x0) / w * 100, h: (y1 - y0) / h * 100, r: win.r, fit: win.fit };
       }
       function applyResWin() {
         try {
@@ -97729,6 +97770,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var bg = typeof resBrandBgCss === 'function' ? resBrandBgCss(window.innerWidth, window.innerHeight) : { hasCustom: false, color: '#1C1A1E', img: resultBgDataUrl ? 'url("' + resultBgDataUrl + '")' : 'none', size: 'cover', repeat: 'no-repeat', pos: 'center' };
           rs.setProperty('--res-bg-color', bg.color || '#1C1A1E');
           rs.setProperty('--res-bg-img', bg.img || 'none');
+          resWarmBg(bg.url);
           rs.setProperty('--res-bg-size', bg.size || 'cover');
           rs.setProperty('--res-bg-repeat', bg.repeat || 'no-repeat');
           rs.setProperty('--res-bg-pos', bg.pos || 'center');

@@ -101,7 +101,7 @@ function makeGuestPage(width, height) {
 // ---- Laptop bridge harness (runs real tablet-bridge.js + real Result design helpers from booth.src.html) ----
 const HELPER_CODE = [
   'resBrandAssetUrl', 'resBrandAssetImg', 'getResWelcomeLogoId', 'getResBrandLogoUrl', 'getResBrandLogoImg',
-  'resShapeOf', 'resImgShape', 'resDesignShape', 'resLayoutAdapts', 'resBgIdPick', 'resBgIdFor', 'resCssUrl', 'resBgAdapts',
+  'resShapeOf', 'resImgShape', 'resDesignShape', 'resLayoutAdapts', 'resBgIdPick', 'resBgIdFor', 'resCssUrl', 'resBgAdapts', 'resWinOnPicture',
   'resBrandBgCss', 'resBrandFooterCss', 'getResLogoBoxPct', 'clampResWin', 'getActiveResWin', 'rbHexContrast',
   'pvScreenWH'
 ].map((n) => grabFunction(BOOTH_SRC, n)).join('\n');
@@ -342,7 +342,7 @@ function makeBridgeHarness({ viewport = { vw: 800, vh: 1280 }, qrMatchWelcome = 
   });
   await h.ctx.buildAndPushTabletState();
   const st = h.pushed[0];
-  assert.equal(st.resWin, null, 'portrait photo window adapts away on landscape tablet');
+  assert(st.resWin && Math.abs(st.resWin.x - 33.3) < 0.3 && Math.abs(st.resWin.w - 33.4) < 0.3 && Math.abs(st.resWin.y - 20) < 0.01 && Math.abs(st.resWin.h - 32) < 0.01, 'portrait photo window stays on the same spot of the whole picture on a landscape tablet');
   assert.equal(st.resBtn.hasPos, false, 'portrait dragged button position adapts away on landscape tablet');
   assert.equal(st.resBg.adapted, true, 'portrait bg adapts with soft blurred backdrop on landscape tablet');
   assert.equal(st.resBg.size, 'contain, cover');
@@ -350,7 +350,7 @@ function makeBridgeHarness({ viewport = { vw: 800, vh: 1280 }, qrMatchWelcome = 
 
   const pg = makeGuestPage(1280, 800);
   pg.msg({ type: 'state', state: st });
-  assert.equal(pg.body.has('res-win-on'), false);
+  assert.equal(pg.body.has('res-win-on'), true);
   assert.equal(pg.body.has('rb-pos-custom'), false);
   assert.equal(pg.body.has('rb-top'), true, 'floating-top icon style still applies cleanly');
   assert(pg.body.style.getPropertyValue('--res-bg-img').includes(', url("data:image/'), 'soft blur layer rendered behind contain bg');
@@ -436,6 +436,42 @@ function makeBridgeHarness({ viewport = { vw: 800, vh: 1280 }, qrMatchWelcome = 
   assert.equal(pg.body.has('res-custom-bg'), true);
   assert.equal(pg.body.has('qr-own-bg'), false);
   console.log('PASS: Test 4 — Custom background with Match Welcome off; old separate QR picture ignored');
+}
+
+// ---- Test 6: background sent ahead, reveal waits for the photo, photo area stays on the picture ----
+{
+  const h = makeBridgeHarness({
+    viewport: { vw: 1280, vh: 800 },
+    qrMatchWelcome: false,
+    assets: { aPoster123456: { url: PNG_1X1, img: { naturalWidth: 941, naturalHeight: 1672 } } },
+    resBrand: { bgId: 'aPoster123456', madeFor: 'portrait' },
+    resWin: { mode: 'custom', x: 6, y: 16.5, w: 88, h: 32 }
+  });
+  h.ctx.state = 'idle';
+  await h.ctx.buildAndPushTabletState();
+  await new Promise((r) => setTimeout(r, 30));
+  await h.ctx.buildAndPushTabletState();
+  const idle = h.pushed[h.pushed.length - 1];
+  assert(idle.warm.length === 1 && idle.warm[0].startsWith('/media/resbg_custom'), 'Result background is sent ahead of the result');
+
+  // Landscape screen: the area stays on the same spot of the whole picture shown in the middle.
+  const land = h.ctx.getActiveResWin(1280, 800);
+  const near = (a, b) => Math.abs(a - b) < 0.3;
+  assert(near(land.x, 34.5) && near(land.w, 30.9) && near(land.y, 16.5) && near(land.h, 32), 'landscape photo area follows the picture: ' + JSON.stringify(land));
+  const port = h.ctx.getActiveResWin(800, 1280);
+  assert(port.x === 6 && port.w === 88, 'the shape it was placed on is unchanged');
+
+  const pg = makeGuestPage(1280, 800);
+  pg.msg({ type: 'reveal', style: 'studio-slide' });
+  assert.equal(pg.body.has('pb-reveal-wait'), true, 'reveal is held until the result screen arrives');
+  assert.equal(pg.els.frame ? pg.els.frame.has('pb-anim-studio-slide') : false, false);
+  pg.msg({ type: 'state', state: { psMode: true, isResult: false } });
+  assert.equal(pg.body.has('pb-reveal-wait'), true, 'a late screen from before does not drop the reveal');
+  pg.msg({ type: 'state', state: { psMode: true, isResult: true, resSrc: '/media/result?v=2' } });
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(pg.els.frame.has('pb-anim-studio-slide'), true, 'reveal plays once the photo is there');
+  assert.equal(pg.body.has('pb-reveal-wait'), false);
+  console.log('PASS: Test 6 — background sent ahead, reveal waits for the photo, photo area follows the picture');
 }
 
 // ---- Test 5: Built booth.html includes all updated wiring ----

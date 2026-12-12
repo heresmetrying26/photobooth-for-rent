@@ -79,7 +79,7 @@ const camState = {
 
 let lastStateMsg = null;
 const mediaStore = new Map(); // slot -> { type, buf, seq }
-let mediaSeq = 0;
+let mediaSeq = Date.now();   // goes into each picture's ?v=; starts at the clock so a restarted laptop never reuses an address the tablet kept
 const pendingShots = new Map(); // reqId -> { resolve, reject, timer }
 const frameWaiters = new Set(); // resolve functions waiting for next frame
 
@@ -684,7 +684,10 @@ export async function handleBridgeHttp(req, res, url) {
         'content-length': String(end - start + 1)
       });
     }
-    const vidCache = /^video\//i.test(item.type) ? { 'cache-control': 'private, max-age=86400' } : {};   // the address changes (?v=) when the video does
+    // The address changes (?v=) when the video or picture does, so the tablet may keep it: without this it downloaded the
+    // Result background again for every guest, and the screen showed before the picture did.
+    const vidCache = (/^video\//i.test(item.type) || (url.searchParams.get('v') && /^image\//i.test(item.type)))
+      ? { 'cache-control': 'private, max-age=86400' } : {};
     return send(res, 200, item.type, item.buf, { 'accept-ranges': 'bytes', 'content-length': String(total), ...vidCache });
   }
   return send(res, 404, 'text/plain', 'Not found');
@@ -936,6 +939,9 @@ body.ps.is-result.res-win-on:not(.rb-top):not(.rb-pos-custom):not(.g-qr-open) .s
 #frame.pb-anim-studio-slide img.res{animation:pbStudioSlide 1.05s cubic-bezier(.16,1,.3,1) forwards;}
 #frame.pb-anim-polaroid img.res{animation:pbPolaroidDev 1.60s cubic-bezier(.16,1,.3,1) forwards;}
 #frame.pb-anim-flash-confetti img.res{animation:pbFlashPop .95s cubic-bezier(.22,1,.36,1) forwards;}
+/* The photo's soft shadow is worked out again on every frame while it moves, which stuttered on tablets: off during the reveal. */
+#frame[class*="pb-anim-"] img.res{filter:none !important;will-change:transform,opacity;}
+body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
 .copies-modal{position:fixed;inset:0;z-index:80;background:rgba(10,10,12,.76);display:flex;align-items:center;justify-content:center;padding:20px;}
 .copies-card{background:#fff;color:var(--ink);border-radius:22px;padding:26px 28px;width:min(380px,92vw);text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.45);}
 .copies-card h3{margin:0 0 14px;font:600 26px Fraunces,Georgia,serif;}
@@ -1132,6 +1138,58 @@ body.ps.is-result.res-win-on:not(.rb-top):not(.rb-pos-custom):not(.g-qr-open) .s
     }
   }
 
+  // Pictures loaded and decoded ahead of time, and held, so showing them later costs nothing.
+  var warmed = {}, warmedKeys = [], pendingReveal = null;
+  function warmImg(u){
+    if (!u) return null;
+    if (warmed[u]) return warmed[u];
+    var im = new Image();
+    im.src = u;
+    if (im.decode) im.decode().catch(function(){});
+    warmed[u] = im;
+    warmedKeys.push(u);
+    while (warmedKeys.length > 6) delete warmed[warmedKeys.shift()];
+    return im;
+  }
+  function imgReady(im){
+    if (!im || !im.decode || !(im.src || (im.getAttribute && im.getAttribute('src')))) return Promise.resolve();
+    return im.decode().catch(function(){});
+  }
+  // The laptop says "reveal" before the finished photo has reached the tablet (it is still on its way over Wi-Fi), so the
+  // animation used to start on the old picture and stutter while the new photo and the background loaded. Hold it until both
+  // are ready.
+  function cancelReveal(){
+    if (pendingReveal) clearTimeout(pendingReveal.timer);
+    pendingReveal = null;
+    document.body.classList.remove('pb-reveal-wait');
+  }
+  function startReveal(){
+    var style = pendingReveal && pendingReveal.style;
+    cancelReveal();
+    playReveal(style);
+  }
+  function askReveal(style){
+    cancelReveal();
+    clearReveal();
+    if (!style || style === 'none') return;
+    // Already on the result screen with its photo loaded: nothing to wait for.
+    if (curState && curState.isResult && els.res.complete !== false) { playReveal(style); return; }
+    var p = pendingReveal = { style: style, sawResult: false, n: 0, timer: 0 };
+    // Never leave the photo hidden: play after 4 s whatever happened (or drop it if the result screen never came).
+    p.timer = setTimeout(function(){ if (pendingReveal !== p) return; if (p.sawResult) startReveal(); else cancelReveal(); }, 4000);
+    document.body.classList.add('pb-reveal-wait');
+    if (curState && curState.isResult) readyReveal();
+  }
+  function readyReveal(){
+    var p = pendingReveal;
+    if (!p) return;
+    p.sawResult = true;
+    var n = ++p.n;
+    var st = curState || {};
+    var bg = (st.resBg && st.resBg.url) || (st.resTheme && st.resTheme.bg) || '';
+    Promise.all([imgReady(els.res), imgReady(warmImg(mediaUrl(bg)))]).then(function(){ if (pendingReveal === p && p.n === n) startReveal(); });
+  }
+
   function sendAction(action, extra){
     if (!ws || ws.readyState !== 1) return;
     try { ws.send(JSON.stringify(Object.assign({ type: 'action', action: action }, extra || {}))); } catch(e){}
@@ -1284,7 +1342,10 @@ body.ps.is-result.res-win-on:not(.rb-top):not(.rb-pos-custom):not(.g-qr-open) .s
         document.body.classList.remove('g-qr-open');
         if (els.delModal) els.delModal.classList.add('hide');
         clearReveal();
+        if (pendingReveal && pendingReveal.sawResult) cancelReveal();
       }
+      // Pictures the next screens need (the Result background), sent by the laptop before they are shown.
+      (st.warm || []).forEach(function(u){ warmImg(mediaUrl(u)); });
       var rt = st.resTheme;
       var rtOn = !!(ps && st.isResult && rt && rt.on);
       var rbs = document.body.style;
@@ -1453,6 +1514,7 @@ body.ps.is-result.res-win-on:not(.rb-top):not(.rb-pos-custom):not(.g-qr-open) .s
         els.res.removeAttribute('data-src');
       }
     });
+    safe('reveal', function(){ if (pendingReveal && ps && st.isResult) readyReveal(); });
 
     // Start-screen idle video: played here, muted (the laptop plays the sound). The laptop picks which video, so it always loops here.
     safe('idle video', function(){
@@ -2037,7 +2099,7 @@ body.ps.is-result.res-win-on:not(.rb-top):not(.rb-pos-custom):not(.g-qr-open) .s
         els.lookUp.classList.remove('on');
         if (m.on) { void els.lookUp.offsetWidth; els.lookUp.classList.add('on'); }
       } else if (m.type === 'reveal') {
-        playReveal(m.style);
+        askReveal(m.style);
       } else if (m.type === 'ovcss') {
         loadOvCss(m.url);
       } else if (m.type === 'readysplash') {

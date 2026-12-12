@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-12 - Tablet guest screen: background late, reveal stutter; photo area on a screen of the other shape (unreleased)
+
+- **Report:** portrait tablet guest screen shows the right Result background now, but it appears late and the photo reveal is laggy; in landscape (soft blurred backdrop) the finished strip runs past the black camera box drawn into the poster.
+- **Late background:** the tablet page got the picture only with the result state, `/media/` was `no-store` so it was fetched again for every guest, and a big PNG (3 MB) went as is. Now: `tablet-bridge.js` sends the background ahead (`state.warm`, not while capturing), flattens an opaque PNG over 500 KB to JPEG when that is smaller, `guest-bridge.mjs` lets the tablet cache `?v=` images (`mediaSeq` starts at `Date.now()` so addresses are never reused), and the page decodes and holds `warm` pictures. The booth page preloads the Result background too (`resWarmBg`).
+- **Reveal:** `reveal` is sent at once while the result state waits for the photo upload, so it animated the old picture and swapped mid-way. The page now holds it (`askReveal`) until the result state is on and photo + background decode (4 s limit). The drop-shadow filter is off while the photo moves (tablet page, booth, guest window).
+- **Photo area:** `getActiveResWin` returned null on the other shape (2026-12-08 rule). When the background is shown whole there (`resBgAdapts`), the area now keeps its place on the picture (`resWinOnPicture`); otherwise still null. Dragged button positions are unchanged (automatic).
+- **Checks:** `test-tablet-result-design.mjs` (Test 2 expectation changed, new Test 6), guest bridge, start-up, camera quality, assemble `--check`. Browser check with a stand-in poster, landscape + portrait + Setup preview + tablet page. Not run on a tablet or with the client's image.
+
+
 ## 2026-12-12 - 360: sound went slow-mo with the video (unreleased)
 
 - **Report (owner, client video "slowmo music in 360.mp4"):** Rm Photobooth 360 clip (title "Wedding of Alex & Romi") played in iPhone Photos; the music sounds slowed with the slow-mo. Other 360 apps keep the audio at normal speed. Which device rendered it and which Sound track setting was on is not known.

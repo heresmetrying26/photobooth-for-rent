@@ -28376,6 +28376,13 @@ html.fs-open .toast { z-index: 2147483000; }
       animation: pbFlashPopCentered 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
+    /* The photo's soft shadow is worked out again on every frame while it moves, which stuttered on tablets: off during the reveal. */
+    #stageFrame[class*="pb-anim-"] #previewCanvas,
+    #qrPopOv[class*="pb-anim-"] #qrPopPhoto {
+      filter: none !important;
+      will-change: transform, opacity;
+    }
+
     .pb-confetti-cv {
       position: absolute;
       inset: 0;
@@ -75651,6 +75658,7 @@ async function encodeMp4(framesObj, opts) {
         '#frame.pb-anim-studio-slide img.res{animation:pbStudioSlide 1.05s cubic-bezier(.16,1,.3,1) forwards;}' +
         '#frame.pb-anim-polaroid img.res{animation:pbPolaroidDev 1.60s cubic-bezier(.16,1,.3,1) forwards;}' +
         '#frame.pb-anim-flash-confetti img.res{animation:pbFlashPop .95s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '#frame[class*="pb-anim-"] img.res{filter:none !important;will-change:transform,opacity;}' +
         '.pb-print-beat{position:fixed;left:50%;bottom:24px;transform:translate(-50%,24px) scale(.94);z-index:65;display:flex;align-items:center;gap:14px;padding:13px 22px 13px 16px;border-radius:20px;background:rgba(18,17,22,.94);border:1.5px solid rgba(255,255,255,.18);color:#fff;box-shadow:0 22px 54px rgba(0,0,0,.52);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .32s cubic-bezier(.16,1,.3,1);}' +
         '.pb-print-beat.hide{display:none !important;}.pb-print-beat.on{opacity:1;transform:translate(-50%,0) scale(1);}' +
         '.pb-pb-icon{position:relative;width:44px;height:46px;flex:none;}.pb-pb-body{position:absolute;top:4px;left:2px;right:2px;height:22px;border-radius:7px;background:linear-gradient(180deg,#3F3F46 0%,#1F1F24 100%);border:1px solid rgba(255,255,255,.2);z-index:2;}' +
@@ -76841,6 +76849,18 @@ function tabletUiVars() {
   o.cdPos = typeof getUiCdPos === 'function' ? getUiCdPos() : 'center';
   return o;
 }
+// True when a picture has no see-through parts (checked on a small copy), so it can be sent as a JPEG.
+function tabletPicOpaque(bmp) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(bmp, 0, 0, 64, 64);
+    const d = x.getImageData(0, 0, 64, 64).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return false;
+    return true;
+  } catch (e) { return false; }
+}
 // Sends a picture to the laptop's bridge so the tablet can load it. A second request for the same picture waits for the one that is
 // already on its way (the old code answered with the previous guest's picture, or none), and a new picture for a slot goes after the
 // older one, so the bridge never ends up holding the older picture.
@@ -76870,13 +76890,18 @@ async function tabletUploadMediaNow(slot, srcUrl, mime, maxDim, sig) {
     if (maxDim && typeof createImageBitmap === 'function' && /^image\/(png|jpeg|webp)/i.test(blob.type || '')) {
       const bmp = await createImageBitmap(blob);
       try {
-        if (Math.max(bmp.width, bmp.height) > maxDim) {
-          const s = maxDim / Math.max(bmp.width, bmp.height);
+        // A big PNG background (3 MB is common) takes seconds to reach the tablet over Wi-Fi: send it as a JPEG when nothing
+        // in it is see-through.
+        const heavy = /^resbg/.test(slot) && blob.size > 500000 && !/jpe?g/i.test(blob.type) && tabletPicOpaque(bmp);
+        const s = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+        if (s < 1 || heavy) {
           const c = document.createElement('canvas');
           c.width = Math.max(1, Math.round(bmp.width * s));
           c.height = Math.max(1, Math.round(bmp.height * s));
           c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-          blob = await new Promise((res) => c.toBlob(res, mime || blob.type || 'image/jpeg', 0.85));
+          const type = heavy ? 'image/jpeg' : (mime || blob.type || 'image/jpeg');
+          const out = await new Promise((res) => c.toBlob(res, type, heavy ? 0.9 : 0.85));
+          if (out && (s < 1 || out.size < blob.size)) blob = out;   // same size picture: only when the JPEG really is smaller
         }
       } finally { try { bmp.close(); } catch (e) { } }
     }
@@ -77158,6 +77183,20 @@ async function buildAndPushTabletState() {
     if (String(resBtn.scanIcon || '').indexOf('data:image/') === 0) rbScanIconPromise = tabletBridgeUploadMedia('rb_scan', resBtn.scanIcon, 'image/png', 256).catch(() => '');
     if (String(resBtn.printIcon || '').indexOf('data:image/') === 0) rbPrintIconPromise = tabletBridgeUploadMedia('rb_print', resBtn.printIcon, 'image/png', 256).catch(() => '');
     if (String(resBtn.doneIcon || '').indexOf('data:image/') === 0) rbDoneIconPromise = tabletBridgeUploadMedia('rb_done', resBtn.doneIcon, 'image/png', 256).catch(() => '');
+  }
+  // Send the Result background ahead of time (between guests and at the review), so the tablet already has it when the
+  // result shows. Not awaited: the screen the guest is on now must not wait for it.
+  let warm = [];
+  if (!result && state !== 'capturing') {
+    const next = T('next result background', () => (typeof resBrandBgCss === 'function' ? resBrandBgCss(tVw, tVh, 'res') : null), null);
+    const own = !!(next && next.hasCustom && next.url);
+    const src = own ? next.url : ((typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && typeof resultBgDataUrl === 'string') ? resultBgDataUrl : '');
+    const slot = own ? 'resbg_custom' : 'resbg';
+    if (/^(data|blob|app):/.test(src)) {
+      const have = tabletBridge.mediaSigs[slot] === tabletPicSig(src) && tabletBridge.mediaUrls[slot];
+      if (have) warm = [have];
+      else tabletBridgeUploadMedia(slot, src, own ? '' : 'image/jpeg', own ? 1920 : 1400).then((u) => { if (u) tabletBridgeSync(); }).catch(() => { });
+    }
   }
   try {
   if (sess && sess.decorating) {
@@ -77625,6 +77664,7 @@ async function buildAndPushTabletState() {
     lookLabel: T('looks', () => typeof filterLabel === 'function' ? filterLabel(filterKey) : (FILTER_LABELS[filterKey] || filterKey), ''),
     looks,
     shots,
+    warm,
     retakeShow: ed || !!(sess && !retakeBtn.hidden),
     retakeText: ed ? '\u21BA Retake photo 1' : (retakeBtn.textContent || 'Retake'),
     doneShow: ed || !!(sess && !doneBtn.hidden),
@@ -100798,6 +100838,18 @@ function renderTabletBridgeSetup(info) {
           return blobUrl;
         } catch (e) { return url; }
       }
+      // A CSS background is only fetched and decoded when the Result screen first shows, so the screen appeared before its
+      // picture. Load it ahead of time and hold on to it.
+      var _resBgWarm = null, _resBgWarmUrl = '';
+      function resWarmBg(url) {
+        if (!url || url === _resBgWarmUrl) return;
+        _resBgWarmUrl = url;
+        try {
+          _resBgWarm = new Image();
+          _resBgWarm.src = resCssUrl(url);
+          if (_resBgWarm.decode) _resBgWarm.decode().catch(function () { });
+        } catch (e) { }
+      }
       function resBgAdapts(w, h, id) {
         if (id === undefined) id = resBgIdFor(w, h, 'res');
         if (!id || (resBrand.bgFit || 'cover') !== 'cover' || !(w > 0 && h > 0)) return false;
@@ -101786,15 +101838,36 @@ function renderTabletBridgeSetup(info) {
         r.y = Math.max(0, Math.min(100 - r.h, Number(r.y) || 0));
         r.r = Math.max(0, Math.min(30, Number(r.r) || 0));
       }
-      // w, h: the screen it is for. A photo area placed for the other shape of screen gives way to the automatic layout.
+      // w, h: the screen it is for. A photo area placed for the other shape of screen follows the background picture when
+      // that is shown whole there; otherwise it gives way to the automatic layout.
       function getActiveResWin(w, h) {
         if (!resWin || resWin.mode === 'off') return null;
-        if (w > 0 && h > 0 && typeof resLayoutAdapts === 'function' && resLayoutAdapts(w, h)) return null;
+        var win;
         if (resWin.mode === 'match-welcome' && typeof camWin !== 'undefined' && camWin) {
-          return { x: camWin.x, y: camWin.y, w: camWin.w, h: camWin.h, r: camWin.r, fit: resWin.fit || 'contain' };
+          win = { x: camWin.x, y: camWin.y, w: camWin.w, h: camWin.h, r: camWin.r, fit: resWin.fit || 'contain' };
+        } else {
+          clampResWin();
+          win = { x: resWin.x, y: resWin.y, w: resWin.w, h: resWin.h, r: resWin.r, fit: resWin.fit || 'contain' };
         }
-        clampResWin();
-        return { x: resWin.x, y: resWin.y, w: resWin.w, h: resWin.h, r: resWin.r, fit: resWin.fit || 'contain' };
+        if (w > 0 && h > 0 && typeof resLayoutAdapts === 'function' && resLayoutAdapts(w, h)) return resWinOnPicture(win, w, h);
+        return win;
+      }
+      // A screen of the other shape shows the whole background picture in the middle. The photo area stays on the same spot
+      // of that picture (where the operator put it, e.g. on a camera box drawn into the poster) and shrinks with it. null
+      // when the picture is not shown that way.
+      function resWinOnPicture(win, w, h) {
+        var id = resBgIdFor(w, h, 'res');
+        if (!resBgAdapts(w, h, id)) return null;
+        var im = resBrandAssetImg(id), iw = im.naturalWidth, ih = im.naturalHeight;
+        // Where the picture sat on the screen the area was placed on (the Setup preview of that shape).
+        var port = resDesignShape() === 'portrait', dw = port ? 720 : 1280, dh = port ? 1280 : 800;
+        var dk = resBgAdapts(dw, dh, id) ? Math.min(dw / iw, dh / ih) : Math.max(dw / iw, dh / ih);
+        var k = Math.min(w / iw, h / ih);
+        var place = function (pct, designLen, imgLen, screenLen) { return (screenLen - imgLen * k) / 2 + (pct / 100 * designLen - (designLen - imgLen * dk) / 2) / dk * k; };
+        var x0 = Math.max(0, place(win.x, dw, iw, w)), y0 = Math.max(0, place(win.y, dh, ih, h));
+        var x1 = Math.min(w, place(win.x + win.w, dw, iw, w)), y1 = Math.min(h, place(win.y + win.h, dh, ih, h));
+        if (x1 - x0 < w * 0.08 || y1 - y0 < h * 0.08) return null;
+        return { x: x0 / w * 100, y: y0 / h * 100, w: (x1 - x0) / w * 100, h: (y1 - y0) / h * 100, r: win.r, fit: win.fit };
       }
       function applyResWin() {
         try {
@@ -104526,6 +104599,7 @@ function renderTabletBridgeSetup(info) {
           var bg = typeof resBrandBgCss === 'function' ? resBrandBgCss(window.innerWidth, window.innerHeight) : { hasCustom: false, color: '#1C1A1E', img: resultBgDataUrl ? 'url("' + resultBgDataUrl + '")' : 'none', size: 'cover', repeat: 'no-repeat', pos: 'center' };
           rs.setProperty('--res-bg-color', bg.color || '#1C1A1E');
           rs.setProperty('--res-bg-img', bg.img || 'none');
+          resWarmBg(bg.url);
           rs.setProperty('--res-bg-size', bg.size || 'cover');
           rs.setProperty('--res-bg-repeat', bg.repeat || 'no-repeat');
           rs.setProperty('--res-bg-pos', bg.pos || 'center');

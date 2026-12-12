@@ -52,6 +52,12 @@ export function initPayPhone(dataDir) {
   try { const l = JSON.parse(readFileSync(logFile, 'utf8')); if (Array.isArray(l)) rlog = l.filter((x) => x && typeof x === 'object').slice(-1000); } catch { rlog = []; }
 }
 export function setPayPhoneProviders(p) { prov = p && typeof p === 'object' ? p : null; }
+// True only for this phone page's own address (/pay/<token>[/state|/act|/reprints|/thumb|/job]). The share server asks this BEFORE the iPad-sharing
+// handler, which forwards every other /pay/ path (the website's payment pages) and would answer the phone with "locked".
+export function isPayPhonePath(pathname) {
+  const m = /^\/pay\/([A-Za-z0-9]+)(?:\/(state|act|reprints|thumb|job))?\/?$/.exec(String(pathname || ''));
+  return !!(m && m[1] === token);
+}
 export function setPayPhoneHandler(fn) { handler = typeof fn === 'function' ? fn : null; }
 export function payPhoneToken() { return token; }
 

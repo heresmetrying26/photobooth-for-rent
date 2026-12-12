@@ -17,7 +17,7 @@ import { hotspotInfo } from './hotspot.mjs';
 import { attachBridgeUpgrade, handleBridgeHttp, hasHotspotBridgeClient } from './guest-bridge.mjs';
 import { handleLanStationHttp, getLanStationInfo } from './lan-print-station.mjs';
 import { startLanDiscovery, stopLanDiscovery } from './lan-discovery.mjs';
-import { initPayPhone, handlePayPhoneHttp, payPhoneInfo, setPayPhoneProviders } from './pay-phone.mjs';
+import { initPayPhone, handlePayPhoneHttp, payPhoneInfo, setPayPhoneProviders, isPayPhonePath } from './pay-phone.mjs';
 export { setPayPhoneHandler, payPhoneStateSet, payPhoneForget } from './pay-phone.mjs';
 
 const QR_JS_PATH = fileURLToPath(new URL('qr.js', import.meta.url));
@@ -3584,6 +3584,9 @@ export function setLanHandler(fn) { lanHandler = fn; }
 
 async function handleShare(req, res) {
   trackHotspotHttp(req, res);
+  // The attendant's phone page first: lan.mjs (iPad sharing) forwards every /pay/ path and answered the phone with a raw
+  // "locked" error, on any Wi-Fi, even with iPad sharing off (Desktop 1.1.175-1.1.178). Only the page's own token matches here.
+  try { const pu = new URL(req.url, 'http://x'); if (isPayPhonePath(pu.pathname)) { await handlePayPhoneHttp(req, res, pu, send); return; } } catch { /* bad URL: answered below */ }
   if (lanHandler && await lanHandler(req, res)) return;
   let url;
   try { url = new URL(req.url, 'http://x'); } catch { return send(res, 400, 'text/plain', 'Bad request'); }

@@ -19,6 +19,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Not checked:** Kotlin and Swift not compiled here (no Android SDK, no Swift toolchain; CI compiles on the tags); no run on a real Android phone or iPhone (Original Mic on Slow-mo, HE-AAC song); the client's own file not re-rendered.
 
 ## 2026-12-11 - Photographer Desk: second tap jumped back to the orientation template (unreleased)
+## 2026-12-11 - Attendant phone page answered "locked" (Desktop 1.1.175-1.1.178, fix unreleased)
+
+- **Bug:** `handleShare` runs `lanHandler` (iPad sharing, `desktop/lib/lan.mjs`) first. Its `FORWARD` list has `/^\/pay\//` (the website's payment pages for the iPad), so the attendant's `/pay/<token>` page got `401 {"ok":false,"error":"locked","reason":"pin"}` on every network, iPad sharing on or off. `test-pay-phone.mjs` called `handlePayPhoneHttp` directly, so it never saw the real order.
+- **Fix:** `isPayPhonePath(pathname)` in `pay-phone.mjs` (only this page's own token, plus `/state` and `/act`); `handleShare` serves it before `lanHandler`. Every other `/pay/` path still goes to iPad sharing.
+- **Check:** new `desktop/test/test-pay-phone-route.mjs` starts the real share server with `createLanHandler` in front (iPad sharing off and on): page 200, PIN unlock, state; `/pay/qr.js` and a wrong token still go to iPad sharing. It fails on the 1.1.178 code. Booth Wi-Fi: the Setup QR uses the hotspot address (`lanAddress` +20 for 192.168.137.x when the booth Wi-Fi is wanted), server listens on 0.0.0.0. Not run on a real phone. Needs a Desktop release + smoke-test.ps1.
+
+## 2026-12-11 - Photographer Desk: second tap jumped back to the orientation template (Desktop 1.1.178, Android 1.2.93, iPad 1.1.99)
 
 - **Report:** Match Portrait / Landscape on (Portrait -> Solo), Quick switch "4R 2-Shot Film" with 1 of 2 picked; tapping the second portrait photo dropped the pick and showed it alone in Solo (the booth's own frame).
 - **Cause:** `deskGrid` click handler re-routed by `deskTplForOrient(it.orient)` on every tap and cleared `deskSel` when the template differed.

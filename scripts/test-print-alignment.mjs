@@ -86,11 +86,33 @@ test('Scale 98% shrinks about the centre', () => {
   assert.equal(m[1], 12); assert.equal(m[2], 18);
 });
 
-test('a sideways layout: Horizontal follows the layout (its right is the sheet\'s down)', () => {
+// Bongalow 2026-12-12 (HiTi P525): Scale 98 % + Vertical +1 mm made portrait 4R right, but landscape layouts (guests pick either at
+// the same event) came out off, because the move turned with the layout (+1 mm went sideways). The printer's offset belongs to the paper.
+test('a sideways layout gets the same move on the paper as a portrait one (Vertical stays down the paper)', () => {
+  const { edgeAdjust } = make({ s: 98, y: 1 });
+  const portrait = page(false); edgeAdjust(portrait);
+  const landscape = page(true); edgeAdjust(landscape);
+  assert.deepEqual(mainDraw(landscape).slice(1), mainDraw(portrait).slice(1));
+  const m = mainDraw(landscape);
+  assert.equal(m[1], 12); assert.equal(m[2], 18 + Math.round(ppm));
+});
+
+test('a sideways layout: Horizontal stays across the paper', () => {
   const { edgeAdjust } = make({ x: 2 });
   const c = page(true); edgeAdjust(c);
   const m = mainDraw(c);
-  assert.equal(m[1], 0); assert.equal(m[2], Math.round(2 * ppm));
+  assert.equal(m[1], Math.round(2 * ppm)); assert.equal(m[2], 0);
+});
+
+test('Edges still follow a sideways layout (the edge test is drawn that way)', () => {
+  const { edgeAdjust } = make({ t: 2 });
+  const c = page(true); edgeAdjust(c);
+  const m = mainDraw(c);
+  assert.equal(m[1], 0); assert.equal(m[2], 0); assert.ok(Math.abs(m[3] - (1200 - 2 * ppm)) < 1e-6, 'top of the design = right of the sheet'); assert.equal(m[4], 1800);
+});
+
+test('the Print alignment hint says it is the same for portrait and landscape', () => {
+  assert.match(html, /var ALIGN_HINT = 'Moves or resizes the whole print on the paper, the same way for every layout on this printer, portrait or landscape\. '/);
 });
 
 test('Edges alone still leave a white margin (unchanged behaviour)', () => {

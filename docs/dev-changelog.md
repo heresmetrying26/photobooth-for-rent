@@ -4,6 +4,15 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-12 - Print alignment follows the paper for landscape layouts (unreleased, branch `fix-align-paper`)
+
+- **Client:** Bongalow (HiTi P525, laptop app, whole 4R "6x4 / 152x100mm"). From defaults, Scale 98 % + Vertical +1 mm made portrait 4R templates right; the same setting on a landscape template came out unbalanced. Guests pick portrait or landscape at the same event, so one setting has to serve both. Client asked for separate 4R portrait / landscape printer settings and payment options (also 5R / 6R); not needed once the move is on the paper.
+- **Cause:** `edgeAdjust` turned the x / y move with `c._pbTurned` (sideways layout printed turned 90° clockwise), so Vertical +1 mm landed 1 mm toward the sheet's left and the sheet got no move down. The printer's offset belongs to the paper, not the design.
+- **Fix:** `edgeAdjust` adds `e.x` / `e.y` in the sheet's own frame for every layout (all photo papers are tall, so this is "the print held tall"). `ALIGN_HINT` says so. Edges (`t/b/l/r`) still follow a sideways layout, because the Edge test sheet is drawn in the layout's orientation and other clients' saved Edges depend on that.
+- **Who else moves:** only someone who set Scale / Move (released 1.1.170, 2026-12-10) while using a landscape layout: their landscape prints shift by their own x / y turned 90°.
+- **Checks:** `test-print-alignment` (10 pass, new: portrait and sideways pages get the same draw rectangle for Scale 98 + Vertical +1), `assemble-booth --check`, `test-camera-quality` (75 pass), `test-booth-startup`. No real HiTi print.
+- **Still open:** Edges "Reset to 0" also resets Scale / Move (`cleanEdges({})`); Edges hint doesn't say the Edge test also ignores Scale / Move.
+
 ## 2026-12-12 - Release Desktop 1.1.180 / Android 1.2.95 / iPad & iPhone 1.1.101 & Website
 
 - **Shipped:**

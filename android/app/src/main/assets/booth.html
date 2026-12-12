@@ -72867,7 +72867,7 @@ async function encodeMp4(framesObj, opts) {
         c.height = targetH;
         c._pbDpi = dpi;
         c._pbJpeg = useFastPoster;
-        c._pbTurned = turned;           // turned 90° clockwise: the Edges settings follow the picture, not the sheet
+        c._pbTurned = turned;           // turned 90° clockwise: the Edges settings follow the picture, not the sheet (Scale / Move follow the sheet)
         if (pair2x6 || doubleStripSheet) c._pbAutoTwoUp4x6 = true;
         if (pair2x6 || epsonSingle2x6On4x6 || doubleStripSheet) c._pbSheet4x6 = true;
         const ctx = c.getContext('2d');
@@ -72980,7 +72980,8 @@ async function encodeMp4(framesObj, opts) {
         });
         return g;
       }
-      var ALIGN_HINT = 'Moves or resizes the whole print on the paper, for every layout on this printer. White line at the top and the bottom cut off: press Up. '
+      var ALIGN_HINT = 'Moves or resizes the whole print on the paper, the same way for every layout on this printer, portrait or landscape. '
+        + 'Up, Down, Left and Right are for the print held tall (portrait), also when the design is landscape. White line at the top and the bottom cut off: press Up. '
         + 'White at the bottom: press Down. Two strips on one sheet that the printer cuts in the middle, with a sliver of one strip on the other: use Horizontal. '
         + 'Thin white lines on every side: press + on Scale. Each press is 0.5 mm (Scale 0.5%). The gap left by a move is filled with the colour of your design’s edge, not white.';
       function printTxt(k) { return (printPrefs[k] || '').trim() || PRINT_TXT[k]; }
@@ -80240,10 +80241,11 @@ function renderTabletBridgeSetup(info) {
         if (hasA) {
           var k = e.s / 100, nw = dw * k, nh = dh * k;
           x += (dw - nw) / 2; y += (dh - nh) / 2; dw = nw; dh = nh;
-          // +x right / +y down as the guest sees the layout; a layout turned 90° clockwise: its right is the sheet's down, its down the sheet's left.
-          var mx = e.x, my = e.y;
-          if (c._pbTurned) { var mx0 = mx; mx = -my; my = mx0; }
-          x += mx * ppm; y += my * ppm;
+          // +x right / +y down on the paper as it comes out (held tall), for EVERY layout, also a sideways one printed turned. The
+          // printer's own offset belongs to the paper, not to the design: Bongalow 2026-12-12 (HiTi P525) set Scale 98 % + Vertical
+          // +1 mm and portrait 4R came out right, but landscape layouts (guests pick either at the same event) were off, because
+          // the move used to turn with the layout and their +1 mm went sideways on the paper.
+          x += e.x * ppm; y += e.y * ppm;
           x = Math.round(x); y = Math.round(y); dw = Math.round(dw); dh = Math.round(dh);
         }
         var tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h;

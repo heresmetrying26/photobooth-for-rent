@@ -38,7 +38,13 @@ export async function replaceLifetimeCode({ licenses, events, setups, putLicense
   const names = new Set(['_']);
   for (const e of (doc && doc.events) || []) names.add(cleanEventName(e.name || '').toLowerCase() || '_');
   for (const n of names) {
-    const from = setupKeyFor(oldKey + '|' + n), to = setupKeyFor(key + '|' + n);
+    let from = setupKeyFor(oldKey + '|' + n);
+    const to = setupKeyFor(key + '|' + n);
+    // Devices keep their own copies now: the newest of them becomes the new code's starting setup.
+    try {
+      const mark = JSON.parse((await setups.get(setupKeyFor(oldKey + '|' + n + '|latestdev'))) || 'null');
+      if (mark && mark.docId && (await setups.get(mark.docId)) != null) from = mark.docId;
+    } catch { /* keep the shared one */ }
     const s = await setups.get(from);
     if (s != null) { await setups.set(to, s); copied.setups++; }
     const img = await setups.get(from + '_img');

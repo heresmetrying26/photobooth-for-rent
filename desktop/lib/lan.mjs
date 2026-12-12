@@ -101,6 +101,7 @@ export function createLanHandler(deps) {
       }
       const headers = {};
       for (const k of ['content-type', 'authorization', 'x-device-id', 'accept', 'range']) if (req.headers[k]) headers[k] = String(req.headers[k]);
+      headers['x-pb-lan'] = '1';   // the laptop's own booth and the iPad page it serves are told apart (setup-sync.mjs)
       const hasBody = req.method !== 'GET' && req.method !== 'HEAD';
       const body = hasBody ? await readBody(req) : undefined;
       const web = await deps.handleWeb(new Request('app://booth' + p + url.search, { method: req.method, headers, body: hasBody && body.length ? body : undefined }));

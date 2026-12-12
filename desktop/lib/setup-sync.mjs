@@ -6,6 +6,9 @@
 // sounds) sync and merge with photobooth4u.netlify.app/api/setup using this laptop's
 // signed PB4U-LIC1 licence + machine ID.
 //
+// The setup itself is this laptop's own (perDevice): it is backed up online but only reaches other devices
+// when "Sync with other devices" (Setup > Share) links them.
+//
 // Stays separate on this laptop (never synced across devices):
 //  - Lock booth PIN (pin-get / pin-set)
 //  - Vouchers (/api/pay) and print counts (/api/prints)
@@ -31,9 +34,12 @@ function isLifetime() {
   return !!(s && s.p && s.p.lifetime);
 }
 
-function localDocId(eventName) {
+// Must match the scope netlify/functions/setup.mjs uses for the laptop's own copy (code key LOCAL).
+function localDocId(eventName, perEvent) {
+  const ev = cleanEventName(eventName || '').toLowerCase();
   let scope = LOCAL_KEY;
-  if (isLifetime()) scope += '|' + (cleanEventName(eventName || '').toLowerCase() || '_');
+  if (isLifetime()) scope += '|' + (ev || '_');
+  else if (perEvent && ev) scope += '|ev|' + ev;
   return keyFor(scope);
 }
 
@@ -71,6 +77,7 @@ let syncState = {
   dirtyThemes: false,
   dirtyFrames: false,
   dirtySpin: false,
+  currentEvent: '',
   lastSyncAt: 0
 };
 
@@ -90,6 +97,7 @@ function loadSyncState() {
         dirtyThemes: !!raw.dirtyThemes,
         dirtyFrames: !!raw.dirtyFrames,
         dirtySpin: !!raw.dirtySpin,
+        currentEvent: typeof raw.currentEvent === 'string' ? raw.currentEvent : '',
         lastSyncAt: Number(raw.lastSyncAt) || 0
       };
     }
@@ -431,16 +439,35 @@ export async function handleSetupRequest(req) {
     });
   }
 
-  // 5. Current event setup (save / get)
+  // 5. "Sync with other devices" (which devices share this laptop's setup): needs the internet.
+  if (b.action === 'sync-get' || b.action === 'sync-set') {
+    const r = await remotePost({ action: b.action, event: cleanEventName(b.event || ''), peers: b.peers, ...cloudFlags(b) }, 15000);
+    if (!r) return jsonRes({ ok: false, offline: true, error: 'Connect to the internet to choose which devices to sync.' }, 503);
+    return jsonRes(r.j, r.status);
+  }
+
+  // 6. Current event setup (save / get)
+  if (b.action === 'get' || b.action === 'save') {
+    const fromIpad = req.headers.get('x-pb-lan') === '1';
+    if (!fromIpad) {
+      // Remember the event the laptop is on: the iPad page it serves follows it.
+      const now = b.perEvent === true ? cleanEventName(b.event || '') : '';
+      if (now !== syncState.currentEvent) { syncState.currentEvent = now; saveSyncState(); }
+    } else if (b.perEvent !== true && !isLifetime() && syncState.currentEvent) {
+      b = { ...b, perEvent: true, event: syncState.currentEvent };
+    }
+  }
   const cleanEv = cleanEventName(b.event || '');
+  const perEvent = b.perEvent === true;
   const evKey = cleanEv.toLowerCase() || '_';
-  const docId = localDocId(cleanEv);
+  const docId = localDocId(cleanEv, perEvent);
 
   if (b.action === 'save') {
     const loc = await localCall(b);
-    if (!loc.ok) return loc.res;
+    if (!loc.ok || loc.j.outdated) return loc.res;   // outdated: the laptop's own copy is newer than what the booth showed
     await pushLocalAssets(collectAssetIds(b.settings));
-    const payload = { action: 'save', event: cleanEv, settings: b.settings };
+    const payload = { action: 'save', event: cleanEv, settings: b.settings, seenAt: Number(b.seenAt) || 0, ...cloudFlags(b) };
+    if (b.ifNewer) { payload.ifNewer = true; payload.updatedAt = b.updatedAt; }
     if ('image' in b) {
       payload.image = b.image;
     } else if (syncState.dirtySetups[evKey] && syncState.dirtySetups[evKey].imageChanged) {
@@ -449,16 +476,21 @@ export async function handleSetupRequest(req) {
     }
     const r = await remotePost(payload, 10000);
     if (r && r.ok && r.j && r.j.ok) {
-      const updatedAt = r.j.updatedAt || loc.j.updatedAt || Date.now();
-      const curDoc = await store.get(docId, { type: 'json' });
-      if (curDoc) await store.setJSON(docId, { ...curDoc, updatedAt });
       delete syncState.dirtySetups[evKey];
       syncState.lastSyncAt = Date.now();
       saveSyncState();
-      return jsonRes({ ok: true, updatedAt, synced: true });
+      if (r.j.outdated && r.j.settings) {   // a linked device saved a newer one
+        await cacheSetup(docId, r.j.settings, r.j.updatedAt, r.j.image);
+        return jsonRes({ ...r.j, synced: true });
+      }
+      const updatedAt = r.j.updatedAt || loc.j.updatedAt || Date.now();
+      const curDoc = await store.get(docId, { type: 'json' });
+      if (curDoc) await store.setJSON(docId, { ...curDoc, updatedAt });
+      return jsonRes({ ok: true, updatedAt, synced: true, ...('shared' in r.j ? { shared: r.j.shared } : {}) });
     }
     syncState.dirtySetups[evKey] = {
       event: cleanEv,
+      perEvent,
       at: loc.j.updatedAt || Date.now(),
       imageChanged: ('image' in b) || !!(syncState.dirtySetups[evKey] && syncState.dirtySetups[evKey].imageChanged)
     };
@@ -467,67 +499,111 @@ export async function handleSetupRequest(req) {
   }
 
   if (b.action === 'get') {
-    const loc = await localCall(b);
-    const rem = await remotePost({ action: 'get', event: cleanEv }, 8000);
-    if (!rem || !rem.ok || !rem.j || !rem.j.ok) {
-      return loc.res;
+    // peek (the welcome preset check) and have (the 30 s check: the version on screen) leave the setup out of the
+    // answer when the booth doesn't need it, and keep the laptop from downloading what it already has.
+    const { have, peek, ...whole } = b;
+    if (peek === true) {
+      const rem = await remotePost({ action: 'get', event: cleanEv, peek: true, ...cloudFlags(b) }, 8000);
+      return (rem && rem.ok) ? jsonRes(rem.j) : (await localCall(b)).res;
     }
-    const locSettings = loc.ok && loc.j ? loc.j.settings : null;
-    const locTs = (loc.ok && loc.j && loc.j.updatedAt) || 0;
-    const locImg = (loc.ok && loc.j && loc.j.image) || null;
-    const remSettings = rem.j.settings || null;
-    const remTs = rem.j.updatedAt || 0;
+    const loc = await localCall(whole);
+    // "carried" is only a starting point (another event's or another device's setup), never this event's own.
+    const locAny = loc.ok && loc.j && loc.j.settings ? loc.j : null;
+    const locOwn = locAny && !locAny.carried ? locAny : null;
+    const locTs = (locOwn && locOwn.updatedAt) || 0;
+    const locImg = (locOwn && locOwn.image) || null;
+    const ask = Number(have) > 0 && locTs > 0 ? { have: locTs } : {};
+    const rem = await remotePost({ action: 'get', event: cleanEv, ...ask, ...cloudFlags(b) }, 8000);
+    if (!rem || !rem.ok || !rem.j || !rem.j.ok) {
+      return loc.ok ? reply(loc.j, have) : loc.res;
+    }
+    const remSettings = rem.j.carried ? null : rem.j.settings || null;
+    const remTs = (!rem.j.carried && (remSettings || rem.j.same) && rem.j.updatedAt) || 0;
     const remImg = rem.j.image || null;
+    const answer = { ...rem.j };
+    delete answer.carried;
+    delete answer.same;
     const isDirty = !!syncState.dirtySetups[evKey];
 
-    // Local copy is newer or was edited while offline: push it to Netlify so other devices get it.
-    if (locSettings && (isDirty || locTs > remTs)) {
-      await pushLocalAssets(collectAssetIds(locSettings));
+    // Local copy is newer or was edited while offline: push it to Netlify (and so to any linked devices).
+    if (locOwn && (isDirty || locTs > remTs)) {
+      await pushLocalAssets(collectAssetIds(locOwn.settings));
       const sr = await remotePost({
         action: 'save',
         event: cleanEv,
-        settings: locSettings,
+        settings: locOwn.settings,
         image: locImg,
-        updatedAt: locTs
+        updatedAt: locTs,
+        seenAt: locTs,
+        ifNewer: true,
+        ...cloudFlags(b)
       }, 10000);
-      const finalTs = (sr && sr.ok && sr.j && sr.j.updatedAt) ? sr.j.updatedAt : locTs;
-      if (sr && sr.ok) {
-        await store.setJSON(docId, { settings: locSettings, updatedAt: finalTs, hasImage: !!locImg });
+      if (sr && sr.ok && sr.j) {
         delete syncState.dirtySetups[evKey];
         syncState.lastSyncAt = Date.now();
         saveSyncState();
+        if (sr.j.outdated && sr.j.settings) {
+          await cacheSetup(docId, sr.j.settings, sr.j.updatedAt, sr.j.image);
+          return reply({ ...answer, settings: sr.j.settings, updatedAt: sr.j.updatedAt, image: sr.j.image || null, synced: true }, have);
+        }
       }
-      return jsonRes({
-        ...rem.j,
-        settings: locSettings,
+      const finalTs = (sr && sr.ok && sr.j && sr.j.updatedAt) ? sr.j.updatedAt : locTs;
+      if (sr && sr.ok) await cacheSetup(docId, locOwn.settings, finalTs, locImg);
+      return reply({
+        ...answer,
+        settings: locOwn.settings,
         updatedAt: finalTs,
         image: locImg,
         synced: !!(sr && sr.ok)
-      });
+      }, have);
     }
 
-    // Remote copy is newer: cache it in the laptop's local store and return it.
+    // The website has nothing newer than the laptop's own copy: answer from the laptop.
+    if (rem.j.same && locOwn && !rem.j.carried) {
+      return reply({ ...answer, settings: locOwn.settings, updatedAt: locTs, image: locImg, synced: true }, have);
+    }
+
+    // Remote copy is newer: cache it in the laptop's local store and return it. When it is the same one the laptop
+    // already has, write nothing: the booth asks every 30 seconds, and rewriting it each time stutters a slower laptop.
     if (remSettings && remTs >= locTs) {
-      const targetDocId = (rem.j.latestEvent && !cleanEv) ? localDocId(rem.j.latestEvent) : docId;
-      if (remImg) await store.set(targetDocId + '_img', remImg);
-      else await store.delete(targetDocId + '_img');
-      await store.setJSON(targetDocId, { settings: remSettings, updatedAt: remTs, hasImage: !!remImg });
-      if (targetDocId !== docId) {
-        if (remImg) await store.set(docId + '_img', remImg);
-        else await store.delete(docId + '_img');
-        await store.setJSON(docId, { settings: remSettings, updatedAt: remTs, hasImage: !!remImg });
+      if (remTs > locTs) {
+        const targetDocId = (rem.j.latestEvent && !cleanEv) ? localDocId(rem.j.latestEvent, perEvent) : docId;
+        await cacheSetup(targetDocId, remSettings, remTs, remImg);
+        if (targetDocId !== docId) await cacheSetup(docId, remSettings, remTs, remImg);
+        syncState.lastSyncAt = Date.now();
+        saveSyncState();
+        pullRemoteAssets(collectAssetIds(remSettings)).catch(() => { });
       }
-      syncState.lastSyncAt = Date.now();
-      saveSyncState();
-      pullRemoteAssets(collectAssetIds(remSettings)).catch(() => { });
-      return jsonRes({ ...rem.j, synced: true });
+      return reply({ ...rem.j, synced: true }, have);
     }
 
-    return jsonRes({ ...rem.j, synced: true });
+    // Neither has its own: this laptop's starting point wins over another device's.
+    if (locAny) return reply({ ...rem.j, settings: locAny.settings, updatedAt: locAny.updatedAt || 0, image: locAny.image || null, carried: true, synced: true }, have);
+    return reply({ ...rem.j, synced: true }, have);
   }
 
   const loc = await localCall(b);
   return loc.res;
+}
+
+// An answer to 'get': without the setup and backdrop photo when the booth already shows that version (have).
+function reply(body, have) {
+  if (body.settings && Number(have) > 0 && (body.updatedAt || 0) <= Number(have)) {
+    return jsonRes({ ...body, settings: null, image: null, same: true });
+  }
+  return jsonRes(body);
+}
+
+// Which kind of booth is asking, passed on to the cloud (which otherwise treats it as an older app).
+function cloudFlags(b) {
+  return { ...(b.perDevice === true ? { perDevice: true } : {}), ...(b.perEvent === true ? { perEvent: true } : {}) };
+}
+
+async function cacheSetup(docId, settings, updatedAt, image) {
+  const store = getStore({ name: 'setups' });
+  if (image) await store.set(docId + '_img', image);
+  else await store.delete(docId + '_img');
+  await store.setJSON(docId, { settings, updatedAt, hasImage: !!image });
 }
 
 // Background sync (runs on app start, after check-in, periodically while online, or when the operator clicks "Sync now").
@@ -573,7 +649,8 @@ export async function syncAllNow() {
     for (const evKey of dirtyEvKeys) {
       const info = syncState.dirtySetups[evKey];
       const evName = (info && info.event) || '';
-      const dId = localDocId(evName);
+      const perEvent = !!(info && info.perEvent);
+      const dId = localDocId(evName, perEvent);
       const localDoc = await store.get(dId, { type: 'json' });
       if (!localDoc || !localDoc.settings) { delete syncState.dirtySetups[evKey]; continue; }
       await pushLocalAssets(collectAssetIds(localDoc.settings));
@@ -582,7 +659,9 @@ export async function syncAllNow() {
         event: evName,
         settings: localDoc.settings,
         updatedAt: localDoc.updatedAt || (info && info.at) || Date.now(),
-        ifNewer: true
+        seenAt: localDoc.updatedAt || 0,
+        ifNewer: true,
+        ...cloudFlags({ perDevice: true, perEvent })
       };
       if (info && info.imageChanged) {
         payload.image = localDoc.hasImage ? (await store.get(dId + '_img')) : null;

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.180', date: '2026-12-12' },
   { version: '1.1.179', date: '2026-12-12' },
   { version: '1.1.178', date: '2026-12-11' },
   { version: '1.1.177', date: '2026-12-11' },
@@ -470,6 +471,18 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-12', title: 'Desktop 1.1.180, Android 1.2.95, iPad & iPhone 1.1.101 & Website: attendant phone page fix, per-device settings, upgraded Photographer Desk editor & masks, Sharing Station active event', for: ['website', 'app', 'android', 'ipad'], app: '1.1.180', android: '1.2.95', ipad: '1.1.101',
+    items: [
+      '📱 Laptop app, attendant phone page fix: opening the payment confirmation and Reprints page on the attendant\'s phone now loads the PIN sign-in screen properly instead of showing a locked error.',
+      '🔁 Sync with other devices (Setup, Share): each device now keeps its own settings and layouts by default, so changing a second tablet or receipt booth will not overwrite your main laptop. Want devices to stay in sync? Go to Setup, Share, turn on Sync with other devices and tick the devices you want linked. Update the app on every device first. Uploaded frames, themes and saved profiles stay shared across all devices.',
+      '🎨 Photographer Desk editor upgrade: faster editing with Looks, Adjust and Retouch tabs, new sliders (Whites, Blacks, Temp, Tint, Vibrance, Clarity, Dehaze, Vignette, Grain and an 8-colour mixer), histogram, Auto fix, before and after comparison, undo and redo, copy and paste settings, preset strength, and a cleaner one-tool-at-a-time editor on phones.',
+      '🎭 Photographer Desk masks and blemish remover: moving a mask slider now hides the red mask overlay right away so you can see your edits clearly. Adds Mask strength, Add and Subtract areas, automatic Face skin, Body skin, Hair and Clothes masks, a tap-to-remove blemish tool, and smoother performance on older laptops.',
+      '📲 Sharing Station follows your active event: switching back to an earlier event on Laptop, Android, iPad, iPhone or Online now updates the live Sharing Station and Live Wall automatically. Links opened for a specific event stay pinned to that event.',
+      '🖼️ Tablet guest screen Result polish: your Result background now loads ahead of time on the tablet, the reveal waits until both the photo and background are ready, and custom photo areas stay aligned across upright and wide screens.',
+      '🔍 Laptop app update checks & Website Features guide: when checking for updates cannot connect, Setup now explains why in plain English (for example wrong computer clock, offline, VPN or firewall). The website Features page is also reorganised into a step-by-step setup guide with a glossary.'
+    ]
+  },
   {
     date: '2026-12-12', title: 'Desktop 1.1.179, Android 1.2.94, iPad & iPhone 1.1.100, Roving DSLR Bridge 1.1.12 / 1.0.9, 360 Arm Cam 1.0.6 / 1.0.7 & Website: 360 sound stays at normal speed in slow motion, Mall mode, reprint from your phone', for: ['website', 'app', 'android', 'ipad'], app: '1.1.179', android: '1.2.94', ipad: '1.1.100',
     items: [

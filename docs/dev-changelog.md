@@ -4,7 +4,19 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-12 - Tablet guest screen: background late, reveal stutter; photo area on a screen of the other shape (unreleased)
+## 2026-12-12 - Release Desktop 1.1.180 / Android 1.2.95 / iPad & iPhone 1.1.101 & Website
+
+- **Shipped:**
+  1. Attendant phone page fix (`f8729b11`, `desktop/lib/pay-phone.mjs` `isPayPhonePath` handled before iPad `lanHandler` so `/pay/<token>` and Reprints no longer return `locked`).
+  2. Tablet guest Result screen timing & photo window (`ae875446`, `desktop/lib/guest-bridge.mjs`, `protected/src/bridge/tablet-bridge.js`, `resWinOnPicture`).
+  3. Laptop updater failure diagnostics (`desktop/lib/updater.mjs` `explainCheckError`, `desktop/main.mjs` camera log forwarding).
+  4. Per-device settings & "Sync with other devices" switch (`3baa4805`, `netlify/lib/device-sync.mjs`, `netlify/functions/setup.mjs`, `desktop/lib/setup-sync.mjs`, `desktop/scripts/prepare.mjs` `copyServer`).
+  5. Photographer Desk GPU develop engine, Lightroom-style sliders/HSL/tabs, Snapseed-style phone editor, AI Face/Body skin/Hair/Clothes masks (`public/bg/selfie_multiclass_256x256.tflite`), blemish remover & slow-laptop optimizations (`ce4c15ac`, `0f80da2d`).
+  6. Website `/features/` step-by-step beginner guide (`bce08340`, `public/features/index.html`).
+  7. Sharing Station follows active event across Desktop, Android, iOS & Online + setup UX tweaks (`20ddbc15`).
+- **Checks before tagging:** `assemble-booth --check`, `test-camera-quality` (75 pass), `test-booth-startup`, `test-camera-worker-start`, `test-updates-notes`, `test-device-sync`, `test-events-picker`, `test-develop-engine`, `test-desk-masks`, `test-edit-presets-merge`, `test-skin-tone`, `test-tablet-result-design`, `test-pay-phone-route`, `test-pay-phone`, `test-reprint-phone`, `test-sharing-station` all pass, plus Windows `npm run dist:win` + `smoke-test.ps1`.
+
+## 2026-12-12 - Tablet guest screen: background late, reveal stutter; photo area on a screen of the other shape (Desktop 1.1.180, Android 1.2.95, iPad & iPhone 1.1.101)
 
 - **Report:** portrait tablet guest screen shows the right Result background now, but it appears late and the photo reveal is laggy; in landscape (soft blurred backdrop) the finished strip runs past the black camera box drawn into the poster.
 - **Late background:** the tablet page got the picture only with the result state, `/media/` was `no-store` so it was fetched again for every guest, and a big PNG (3 MB) went as is. Now: `tablet-bridge.js` sends the background ahead (`state.warm`, not while capturing), flattens an opaque PNG over 500 KB to JPEG when that is smaller, `guest-bridge.mjs` lets the tablet cache `?v=` images (`mediaSeq` starts at `Date.now()` so addresses are never reused), and the page decodes and holds `warm` pictures. The booth page preloads the Result background too (`resWarmBg`).

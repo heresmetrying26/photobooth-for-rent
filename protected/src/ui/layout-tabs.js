@@ -29,8 +29,8 @@ function layTabLabels() {
   var note = document.getElementById('layTabNote');
   if (note) {
     note.textContent = layTab === 'frames'
-      ? 'Your own frames: upload a Canva PNG, or tap Create in app to build one here with text, photo boxes, overlay photos, rotate, copy & paste and undo. Tap a frame to use it.'
-      : 'The built-in layouts. They work with every Ready design from the Design tab.';
+      ? 'Your own frames: upload a Canva PNG or tap Create in app. Tap any frame to select it.'
+      : 'Built-in layouts that work with every Ready design from Step 1.';
   }
 }
 

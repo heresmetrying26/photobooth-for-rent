@@ -43,7 +43,7 @@ import androidx.core.content.ContextCompat
  */
 class PBLocal(private val ctx: Context) {
 
-    class Folder(val slug: String, val id: String, val name: String, val sub: String, val at: Long)
+    class Folder(val slug: String, val id: String, val name: String, val sub: String, var at: Long)
 
     data class SpinCloudContext(
         val folderKey: String = "",
@@ -170,6 +170,7 @@ class PBLocal(private val ctx: Context) {
 
     private val lock = Any()
     private val folders = LinkedHashMap<String, Folder>()
+    private var activeSlug: String = ""
     private val indexFile = File(ctx.filesDir, "folders.json")
     private val random = SecureRandom()
 
@@ -764,7 +765,9 @@ class PBLocal(private val ctx: Context) {
 
     fun folderBySlug(slug: String): Folder? = synchronized(lock) { folders[slug] }
 
-    fun latestFolder(): Folder? = synchronized(lock) { folders.values.maxByOrNull { it.at } }
+    fun latestFolder(): Folder? = synchronized(lock) {
+        (if (activeSlug.isNotEmpty()) folders[activeSlug] else null) ?: folders.values.maxByOrNull { it.at }
+    }
 
     fun dirOf(f: Folder): File = if (f.sub.isNotEmpty()) File(File(root, f.name), f.sub) else File(root, f.name)
 
@@ -873,16 +876,26 @@ class PBLocal(private val ctx: Context) {
         val name = safeName(folderKey).ifEmpty { "Photobooth " + today() }
         val sub = safeName(subfolder)
         val id = (name + (if (sub.isNotEmpty()) "/$sub" else "")).lowercase(Locale.ROOT)
+        val now = System.currentTimeMillis()
         var f = folders.values.firstOrNull { it.id == id }
+        var dirty = false
         if (f == null) {
             val bytes = ByteArray(8)
             random.nextBytes(bytes)
             val slug = Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
                 .replace('-', 'x').replace('_', 'x')
-            f = Folder(slug, id, name, sub, System.currentTimeMillis())
+            f = Folder(slug, id, name, sub, now)
             folders[slug] = f
-            saveIndex()
+            dirty = true
+        } else if (activeSlug != f.slug || now - f.at > 1000L) {
+            f.at = now
+            dirty = true
         }
+        if (activeSlug != f.slug) {
+            activeSlug = f.slug
+            dirty = true
+        }
+        if (dirty) saveIndex()
         dirOf(f).mkdirs()
         f
     }
@@ -994,7 +1007,9 @@ class PBLocal(private val ctx: Context) {
     private fun loadIndex() {
         try {
             if (!indexFile.exists()) return
-            val fs = JSONObject(indexFile.readText()).optJSONObject("folders") ?: return
+            val rootObj = JSONObject(indexFile.readText())
+            activeSlug = rootObj.optString("activeSlug", "")
+            val fs = rootObj.optJSONObject("folders") ?: return
             val keys = fs.keys()
             while (keys.hasNext()) {
                 val slug = keys.next()
@@ -1013,7 +1028,7 @@ class PBLocal(private val ctx: Context) {
                 fs.put(x.slug, JSONObject().put("id", x.id).put("name", x.name).put("sub", x.sub).put("at", x.at))
             }
             val tmp = File(indexFile.path + ".tmp")
-            tmp.writeText(JSONObject().put("folders", fs).toString())
+            tmp.writeText(JSONObject().put("activeSlug", activeSlug).put("folders", fs).toString())
             if (!tmp.renameTo(indexFile)) {
                 indexFile.delete()
                 tmp.renameTo(indexFile)

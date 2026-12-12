@@ -729,6 +729,7 @@
 
   <script>
     var SLUG = "__SLUG__";
+    var PINNED = "__PINNED__" === "true";
     var files = [], currentFilter = 'all', activeItem = null, activePageUrl = '', timerId = null, timeLeft = 35;
     // Default mode is pure LumaShare Session Mode (Standby + auto-pop current session only).
     // Guests/operators can also toggle Gallery Mode anytime via the header button or ?gallery=1.
@@ -1164,15 +1165,38 @@
       });
     });
 
+    var pollBusy = false;
     async function poll() {
+      if (pollBusy) return;
+      pollBusy = true;
       try {
-        var r = await fetch(SLUG ? ('/station/' + encodeURIComponent(SLUG) + '/list') : '/station/list');
+        var listUrl = (PINNED && SLUG) ? ('/station/' + encodeURIComponent(SLUG) + '/list') : '/station/list';
+        var r = await fetch(listUrl, { cache: 'no-store' });
         var j = await r.json();
         if (j && j.ok && Array.isArray(j.files)) {
-          if (!SLUG && j.slug) SLUG = j.slug;
-          if (j.name) {
-            var h1 = document.querySelector('header h1');
-            if (h1 && h1.textContent === 'Sharing Station') h1.textContent = j.name;
+          if (!PINNED && j.slug && j.slug !== SLUG) {
+            SLUG = j.slug;
+            files = [];
+            hasLoaded = false;
+            lastKnownTop = null;
+            emptyPollCount = 0;
+            var wb = document.getElementById('wrongEventBar');
+            if (wb) wb.style.display = 'none';
+            closeModal();
+            if (j.name) {
+              var h1Sw = document.querySelector('header h1');
+              if (h1Sw) h1Sw.textContent = j.name;
+              document.title = j.name + ' - Sharing Station';
+            }
+          } else {
+            if (!SLUG && j.slug) SLUG = j.slug;
+            if (j.name) {
+              var h1 = document.querySelector('header h1');
+              if (h1 && h1.textContent !== j.name) {
+                h1.textContent = j.name;
+                document.title = j.name + ' - Sharing Station';
+              }
+            }
           }
           var isFirst = !hasLoaded;
           var newest = j.files[0];
@@ -1213,6 +1237,7 @@
           }
         }
       } catch (e) { }
+      finally { pollBusy = false; }
     }
 
     poll();

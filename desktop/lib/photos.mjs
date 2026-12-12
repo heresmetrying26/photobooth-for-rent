@@ -89,6 +89,7 @@ export function initPhotos({ root, dataDir, makeThumb }) {
   mkdirSync(ROOT, { recursive: true });
   try { index = JSON.parse(readFileSync(INDEX_FILE, 'utf8')) || { folders: {} }; } catch { index = { folders: {} }; }
   if (!index.folders) index.folders = {};
+  if (typeof index.activeSlug !== 'string') index.activeSlug = '';
   photomanDirMap.clear();
   invalidatePhotosCache();
   for (const f of Object.values(index.folders)) registerPhotomanDir(f);
@@ -102,11 +103,17 @@ export function setPhotosRoot(dir) { ROOT = dir; invalidatePhotosCache(); mkdirS
 function saveIndex() { const t = INDEX_FILE + '.tmp'; writeFileSync(t, JSON.stringify(index, null, 1)); renameSync(t, INDEX_FILE); }
 
 export function resolveSlug(slug) {
-  if (slug && index.folders && index.folders[slug]) return slug;
-  const keys = Object.keys((index && index.folders) || {});
+  const folders = (index && index.folders) || {};
+  if (slug && folders[slug]) return slug;
+  const keys = Object.keys(folders);
   if (!keys.length) return null;
-  keys.sort((a, b) => (index.folders[b].at || 0) - (index.folders[a].at || 0));
-  return keys[0];
+  if (index.activeSlug && folders[index.activeSlug] && (!ROOT || folders[index.activeSlug].root === ROOT)) {
+    return index.activeSlug;
+  }
+  const rootKeys = ROOT ? keys.filter((k) => folders[k] && folders[k].root === ROOT) : [];
+  const pool = rootKeys.length ? rootKeys : keys;
+  pool.sort((a, b) => (folders[b].at || 0) - (folders[a].at || 0));
+  return pool[0];
 }
 export function stationUrl(slug) {
   const b = shareBase(), s = resolveSlug(slug);
@@ -158,17 +165,36 @@ function eventDirExists(dir) {
   return !!(pDir && existsSync(pDir));
 }
 
-// folderKey (+ subfolder) -> { slug, dir, photomanDir, name }
-function folderFor(folderKey, subfolder) {
+function folderIdOf(folderKey, subfolder) {
   const name = safeName(folderKey) || ('Photobooth ' + today());
   const sub = safeName(subfolder);
-  const id = (name + (sub ? '/' + sub : '')).toLowerCase();
+  return { name, sub, id: (name + (sub ? '/' + sub : '')).toLowerCase() };
+}
+function findFolder(folderKey, subfolder) {
+  if (!folderKey && !subfolder) return null;
+  const { id } = folderIdOf(folderKey, subfolder);
+  const slug = Object.keys(index.folders).find((s) => index.folders[s].id === id && index.folders[s].root === ROOT);
+  return slug ? { slug, ...index.folders[slug] } : null;
+}
+// folderKey (+ subfolder) -> { slug, dir, photomanDir, name }
+function folderFor(folderKey, subfolder) {
+  const { name, sub, id } = folderIdOf(folderKey, subfolder);
   let slug = Object.keys(index.folders).find((s) => index.folders[s].id === id && index.folders[s].root === ROOT);
+  const now = Date.now();
+  let dirty = false;
   if (!slug) {
     slug = randomBytes(8).toString('base64url').replace(/[-_]/g, 'x');
-    index.folders[slug] = { id, name, sub, root: ROOT, at: Date.now() };
-    saveIndex();
+    index.folders[slug] = { id, name, sub, root: ROOT, at: now };
+    dirty = true;
+  } else if (index.activeSlug !== slug || now - (index.folders[slug].at || 0) > 1000) {
+    index.folders[slug].at = now;
+    dirty = true;
   }
+  if (index.activeSlug !== slug) {
+    index.activeSlug = slug;
+    dirty = true;
+  }
+  if (dirty) saveIndex();
   const f = index.folders[slug];
   const dir = dirOfFolder(f);
   const photomanDir = photomanDirOfFolder(f);
@@ -287,7 +313,7 @@ const photosInCache = new Map();
 const photoTimeMemo = new Map();   // full path -> mtimeMs (see photosIn)
 const PHOTO_TIME_MEMO_MAX = 60000;
 function invalidatePhotosCache(dir) {
-  if (!dir) { photosInCache.clear(); return; }
+  if (!dir) { photosInCache.clear(); photoTimeMemo.clear(); return; }
   photosInCache.delete(dir);
 }
 
@@ -728,8 +754,10 @@ export function spinLookPicksTake() {
   return out;
 }
 export function spinStatsFor(folderKey, subfolder) {
-  const f = folderFor(folderKey, subfolder);
-  return { event: getStats(f && f.slug), totals: (getStats() || {}).totals || {} };
+  const f = findFolder(folderKey, subfolder);
+  const slug = f ? f.slug : (!folderKey && !subfolder ? resolveSlug() : null);
+  const empty = { captured: 0, rendered: 0, views: 0, downloads: 0, shares: 0, byFile: {} };
+  return { event: slug ? getStats(slug) : empty, totals: (getStats() || {}).totals || {} };
 }
 /**
  * Persist a locally captured video buffer (e.g. HDMI capture card / webcam MediaRecorder) into the active 360 inbox folder atomically.
@@ -2365,7 +2393,7 @@ function guestButtonsHtml(slug, file, isVid, isGif, type, req) {
 }
 
 // ---------- 4.1 Sharing Station Page HTML ----------
-function stationHtml(slug, evName) {
+function stationHtml(slug, evName, pinned = false) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -2526,10 +2554,11 @@ ${QR_JS_CODE ? `<script>${QR_JS_CODE}</script>` : `<script src="/qr.js"></script
 
 <script>
 var SLUG = ${JSON.stringify(slug)};
+var PINNED = ${pinned ? 'true' : 'false'};
 var files = [], currentFilter = 'all', activeItem = null, activePageUrl = '', timerId = null, timeLeft = 35;
 // Default mode is pure LumaShare Session Mode (Standby + auto-pop current session only).
 // Guests/operators can also toggle Gallery Mode anytime via the header button or ?gallery=1.
-var isGalleryMode = /[?&](gallery=1|mode=gallery)\b/i.test(location.search);
+var isGalleryMode = /[?&](gallery=1|mode=gallery)\\b/i.test(location.search);
 var privacyOnly = !isGalleryMode;
 var hasLoaded = false, lastKnownTop = null;
 var emptyPollCount = 0;
@@ -2611,7 +2640,7 @@ function getSessionPrefix(filename) {
   if (!filename) return '';
   var m = /^([A-Za-z0-9_-]+?)_(?:strip|grid|solo|gif|clip|[0-9]+up)/i.exec(filename);
   if (m) return m[1];
-  var m2 = /^(\d+)[._]/i.exec(filename);
+  var m2 = /^(\\d+)[._]/i.exec(filename);
   return m2 ? m2[1] : filename;
 }
 
@@ -2887,11 +2916,36 @@ document.querySelectorAll('.tab').forEach(function(t){
   });
 });
 
+var pollBusy = false;
 async function poll() {
+  if (pollBusy) return;
+  pollBusy = true;
   try {
-    var r = await fetch('/station/' + SLUG + '/list');
+    var listUrl = (PINNED && SLUG) ? ('/station/' + encodeURIComponent(SLUG) + '/list') : '/station/list';
+    var r = await fetch(listUrl, { cache: 'no-store' });
     var j = await r.json();
     if (j && j.ok && Array.isArray(j.files)) {
+      if (!PINNED && j.slug && j.slug !== SLUG) {
+        SLUG = j.slug;
+        files = [];
+        hasLoaded = false;
+        lastKnownTop = null;
+        emptyPollCount = 0;
+        var wb = document.getElementById('wrongEventBar');
+        if (wb) wb.style.display = 'none';
+        closeModal();
+        if (j.name) {
+          var h1Sw = document.querySelector('header h1');
+          if (h1Sw) h1Sw.textContent = j.name;
+          document.title = j.name + ' - Sharing Station';
+        }
+      } else if (j.name) {
+        var h1Cur = document.querySelector('header h1');
+        if (h1Cur && h1Cur.textContent !== j.name) {
+          h1Cur.textContent = j.name;
+          document.title = j.name + ' - Sharing Station';
+        }
+      }
       var isFirst = !hasLoaded;
       var newest = j.files[0];
       var changed = j.files.length !== files.length || (newest && files[0] && newest.name !== files[0].name);
@@ -2931,6 +2985,7 @@ async function poll() {
       }
     }
   } catch(e) {}
+  finally { pollBusy = false; }
 }
 
 poll();
@@ -2941,7 +2996,7 @@ setInterval(poll, 1600);
 }
 
 // ---------- 4.2 Live Wall Page HTML ----------
-function wallHtml(slug, evName) {
+function wallHtml(slug, evName, pinned = false) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -2956,7 +3011,7 @@ body{margin:0;background:#080709;color:#fff;font-family:-apple-system,BlinkMacSy
 .top-bar{position:fixed;top:20px;left:24px;right:24px;display:flex;align-items:center;justify-content:space-between;z-index:20;pointer-events:none;transition:opacity .6s ease}
 .top-bar.faded{opacity:0}
 .wall-title{background:rgba(18,16,22,0.75);backdrop-filter:blur(12px);padding:8px 18px;border-radius:30px;font-size:15px;font-weight:800;border:1px solid rgba(255,255,255,0.1);letter-spacing:-.01em}
-.wall-title span{color:#FF6B55;margin-left:6px;font-size:12px;font-weight:700;text-transform:uppercase}
+.wall-title .wall-tag{color:#FF6B55;margin-left:6px;font-size:12px;font-weight:700;text-transform:uppercase}
 .wall-acts{display:flex;gap:10px;pointer-events:auto}
 .act-btn{background:rgba(18,16,22,0.75);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.1);color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer}
 
@@ -2984,7 +3039,7 @@ ${QR_JS_CODE ? `<script>${QR_JS_CODE}</script>` : `<script src="/qr.js"></script
 </head>
 <body>
 <div class="top-bar" id="topBar">
-  <div class="wall-title">${esc(evName)} <span>360 Live Wall</span></div>
+  <div class="wall-title"><span id="wallEvName">${esc(evName)}</span> <span class="wall-tag">360 Live Wall</span></div>
   <div class="wall-acts">
     <button type="button" class="act-btn" id="muteBtn">🔊 Unmute</button>
     <button type="button" class="act-btn" id="fsBtn">⛶ Fullscreen</button>
@@ -3011,6 +3066,7 @@ ${QR_JS_CODE ? `<script>${QR_JS_CODE}</script>` : `<script src="/qr.js"></script
 
 <script>
 var SLUG = ${JSON.stringify(slug)};
+var PINNED = ${pinned ? 'true' : 'false'};
 var playlist = [], curIdx = 0, fadeTimer = null, seenNames = new Set();
 var vid = document.getElementById('wallVid');
 var wait = document.getElementById('waitMsg');
@@ -3060,11 +3116,33 @@ vid.addEventListener('ended', function(){
   playIndex(curIdx + 1);
 });
 
+var feedBusy = false;
 async function pollFeed() {
+  if (feedBusy) return;
+  feedBusy = true;
   try {
-    var r = await fetch('/wall/' + SLUG + '/feed');
+    var feedUrl = (PINNED && SLUG) ? ('/wall/' + encodeURIComponent(SLUG) + '/feed') : '/wall/feed';
+    var r = await fetch(feedUrl, { cache: 'no-store' });
     var j = await r.json();
     if (j && j.cue) renderCue(j.cue);
+    if (!PINNED && j && j.ok && j.slug && j.slug !== SLUG) {
+      SLUG = j.slug;
+      playlist = [];
+      curIdx = 0;
+      seenNames = new Set();
+      document.getElementById('wallQr').src = makeQr(location.origin + '/e/' + SLUG + '/');
+      if (j.name) {
+        var wt = document.getElementById('wallEvName');
+        if (wt) wt.textContent = j.name;
+        document.title = j.name + ' - 360 Live Wall';
+      }
+      if (!Array.isArray(j.videos) || j.videos.length === 0) {
+        try { vid.pause(); } catch(e) {}
+        vid.removeAttribute('src');
+        vid.classList.remove('visible');
+        wait.style.display = '';
+      }
+    }
     if (j && j.ok && Array.isArray(j.videos) && j.videos.length > 0) {
       var isFirst = playlist.length === 0;
       var newVideos = j.videos.filter(function(v){ return !seenNames.has(v.name); });
@@ -3086,11 +3164,13 @@ async function pollFeed() {
       }
     }
   } catch(e) {}
+  finally { feedBusy = false; }
 }
 
 async function pollCue() {
   try {
-    var r = await fetch('/wall/' + SLUG + '/cue');
+    var cueUrl = (PINNED && SLUG) ? ('/wall/' + encodeURIComponent(SLUG) + '/cue') : '/wall/cue';
+    var r = await fetch(cueUrl, { cache: 'no-store' });
     var j = await r.json();
     if (j && j.ok && j.cue) renderCue(j.cue);
   } catch(e) {}
@@ -3199,7 +3279,8 @@ function handleStation(req, res, url, stm) {
   }
   const ev = index.folders[slug];
   const evName = ev ? (ev.sub ? ev.name + ' · ' + ev.sub : ev.name) : '360 Booth';
-  return send(res, 200, 'text/html; charset=utf-8', stationHtml(slug, evName));
+  const pinned = !!(rawSlug && index.folders && index.folders[rawSlug]);
+  return send(res, 200, 'text/html; charset=utf-8', stationHtml(slug, evName, pinned));
 }
 
 function handleWall(req, res, url, wlm) {
@@ -3232,7 +3313,8 @@ function handleWall(req, res, url, wlm) {
   }
   const ev = index.folders[slug];
   const evName = ev ? (ev.sub ? ev.name + ' · ' + ev.sub : ev.name) : '360 Booth';
-  return send(res, 200, 'text/html; charset=utf-8', wallHtml(slug, evName));
+  const pinned = !!(rawSlug && index.folders && index.folders[rawSlug]);
+  return send(res, 200, 'text/html; charset=utf-8', wallHtml(slug, evName, pinned));
 }
 
 // The Wi-Fi the laptop is on (or hosts), told to us by main.mjs. Used by the /wifi page when the booth's own hotspot is not running.

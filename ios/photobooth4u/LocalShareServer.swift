@@ -416,7 +416,8 @@ class LocalShareServer {
 
             let slug = folder?.slug ?? ""
             let title = folder.map { PBLocal.shared.galleryTitle(folder: $0) } ?? "Sharing Station"
-            let html = renderStationHtml(slug: slug, title: title)
+            let pinned = rawSlug.flatMap { PBLocal.shared.folderBySlug($0) } != nil
+            let html = renderStationHtml(slug: slug, title: title, pinned: pinned)
             sendResponse(sock, status: 200, type: "text/html; charset=utf-8", body: Data(html.utf8), headOnly: headOnly)
             return
         }
@@ -634,12 +635,13 @@ class LocalShareServer {
         return "application/octet-stream"
     }
 
-    private func renderStationHtml(slug: String, title: String) -> String {
+    private func renderStationHtml(slug: String, title: String, pinned: Bool = false) -> String {
         if let url = Bundle.main.url(forResource: "station", withExtension: "html"),
            let tpl = try? String(contentsOf: url, encoding: .utf8) {
             return tpl
                 .replacingOccurrences(of: "__SLUG__", with: esc(slug))
                 .replacingOccurrences(of: "__TITLE__", with: esc(title))
+                .replacingOccurrences(of: "__PINNED__", with: pinned ? "true" : "false")
         }
         return "<!doctype html><html><body style='font-family:sans-serif;background:#0F0E13;color:#fff;text-align:center;padding:40px'><h1>\(esc(title))</h1><p>Sharing Station ready.</p></body></html>"
     }

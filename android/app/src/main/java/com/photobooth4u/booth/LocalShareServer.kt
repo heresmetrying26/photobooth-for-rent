@@ -817,10 +817,14 @@ class LocalShareServer(private val store: PBLocal) {
         }
         val slug = folder?.slug ?: ""
         val title = if (folder != null) store.galleryTitle(folder) else "Sharing Station"
+        val pinned = rawSlug.isNotEmpty() && store.folderBySlug(rawSlug) != null
         val assetBytes = store.readAsset("share/station.html")
         val html = if (assetBytes != null) {
             val template = String(assetBytes, Charsets.UTF_8)
-            template.replace("__SLUG__", slug).replace("__TITLE__", esc(title))
+            template
+                .replace("__SLUG__", slug)
+                .replace("__TITLE__", esc(title))
+                .replace("__PINNED__", if (pinned) "true" else "false")
         } else {
             "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>${esc(title)} - Sharing Station</title></head><body><h1>${esc(title)}</h1><p>Sharing Station ready.</p></body></html>"
         }
@@ -848,11 +852,12 @@ class LocalShareServer(private val store: PBLocal) {
         }
         val slug = folder?.slug ?: ""
         val title = if (folder != null) store.galleryTitle(folder) else "360 Live Wall"
+        val pinned = rawSlug.isNotEmpty() && store.folderBySlug(rawSlug) != null
         val html = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>${esc(title)} - 360 Live Wall</title>" +
             "<style>body{margin:0;background:#080709;color:#fff;font-family:sans-serif;height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center}video{max-width:96vw;max-height:94vh;object-fit:contain;border-radius:12px}</style></head><body>" +
             "<video id=\"v\" autoplay playsinline muted></video>" +
-            "<script>var slug='${esc(slug)}',list=[],idx=0,v=document.getElementById('v');v.onended=function(){if(list.length){idx=(idx+1)%list.length;v.src=list[idx].url;v.play()}};" +
-            "function poll(){fetch('/wall/'+slug+'/feed').then(function(r){return r.json()}).then(function(j){if(j&&j.videos&&j.videos.length){var first=!list.length;list=j.videos;if(first){v.src=list[0].url;v.play()}}})}poll();setInterval(poll,4000);</script></body></html>"
+            "<script>var slug='${esc(slug)}',pinned=${if (pinned) "true" else "false"},list=[],idx=0,v=document.getElementById('v');v.onended=function(){if(list.length){idx=(idx+1)%list.length;v.src=list[idx].url;v.play()}};" +
+            "function poll(){var u=(pinned&&slug)?('/wall/'+encodeURIComponent(slug)+'/feed'):'/wall/feed';fetch(u,{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){if(!j)return;if(!pinned&&j.slug&&j.slug!==slug){slug=j.slug;list=[];idx=0;if(j.name)document.title=j.name+' - 360 Live Wall';if(!j.videos||!j.videos.length){try{v.pause()}catch(e){}v.removeAttribute('src');}}if(j.videos&&j.videos.length){var first=!list.length;list=j.videos;if(first){v.src=list[0].url;v.play()}}})}poll();setInterval(poll,4000);</script></body></html>"
         return sendBytes(out, 200, "OK", "text/html; charset=utf-8", html.toByteArray(Charsets.UTF_8), headOnly, "no-store")
     }
 

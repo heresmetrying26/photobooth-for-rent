@@ -473,6 +473,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-12', title: 'Android 1.2.97, iPad & iPhone 1.1.103 and 360 Arm Cam 1.0.7 / 1.0.8: 360 Sharing Station QR opens on more phones, new guest Wi-Fi QR', for: ['android', 'ipad'], android: '1.2.97', ipad: '1.1.103',
+    items: [
+      '📶 360 Sharing Station, new Guest Wi-Fi QR: on the 360 screen open Sharing Station, tap Add guest Wi-Fi QR and type your booth Wi-Fi or hotspot name and password. The Sharing Station then shows two QR codes side by side: 1 joins the Wi-Fi in one scan, 2 saves the video. Android guests also see a reminder to turn Mobile Data off after joining. Made for booths with no internet.',
+      '📱 360 Sharing Station QR: once a video is uploaded online, its QR switches to the online link by itself, so any phone can open it, even on mobile data. Until then, guests are told to join the booth Wi-Fi first.',
+      '⚡ Sharing Station keeps up: guests who leave halfway through a video no longer stop the next phones from opening their QR, a short Wi-Fi hiccup no longer leaves the iPad station waiting a minute for new videos, and videos load faster while the next 360 video is being made.',
+      '📸 360 Arm Cam 1.0.7 (Android) and 1.0.8 (iPhone), the standalone apps for the phone in your spin arm: the same fixes and the Guest Wi-Fi QR.'
+    ]
+  },
+  {
     date: '2026-12-12', title: 'Android 1.2.96 and iPad & iPhone 1.1.102: one print alignment for portrait and landscape layouts', for: ['android', 'ipad'], android: '1.2.96', ipad: '1.1.102',
     items: [
       '🖨️ Print alignment (Print settings): Scale, Horizontal and Vertical now move the print on the paper the same way for every layout, portrait or landscape. Set it once and landscape layouts come out right too, even when guests pick either one at the same event. Up, Down, Left and Right are for the print held tall. If you had set Horizontal or Vertical while a landscape layout was picked, make one landscape test print after updating.'

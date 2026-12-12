@@ -790,7 +790,14 @@ class LocalShareServer(private val store: PBLocal) {
         val sub = m.groupValues[2]
         val folder = (if (rawSlug.isNotEmpty()) store.folderBySlug(rawSlug) else null) ?: store.latestFolder()
         if (sub == "list") {
-            if (folder == null) return sendJson(out, 200, "{\"ok\":true,\"slug\":null,\"files\":[]}")
+            // Guest Wi-Fi (360 Sharing Station card): the station shows it as a "join Wi-Fi" QR before the video QR.
+            val wifiSsid = store.guestWifiSsid()
+            val wifi: JSONObject? = if (wifiSsid.isEmpty()) null else JSONObject().put("ssid", wifiSsid).put("pass", store.guestWifiPass())
+            if (folder == null) {
+                val empty = JSONObject().put("ok", true).put("slug", JSONObject.NULL).put("files", JSONArray())
+                if (wifi != null) empty.put("wifi", wifi)
+                return sendJson(out, 200, empty.toString())
+            }
             val dir = store.dirOf(folder)
             val arr = JSONArray()
             for (f in store.photosIn(dir)) {
@@ -813,7 +820,9 @@ class LocalShareServer(private val store: PBLocal) {
                     .put("mtime", f.lastModified())
                 )
             }
-            return sendJson(out, 200, JSONObject().put("ok", true).put("slug", folder.slug).put("name", store.galleryTitle(folder)).put("count", arr.length()).put("files", arr).toString())
+            val listObj = JSONObject().put("ok", true).put("slug", folder.slug).put("name", store.galleryTitle(folder)).put("count", arr.length()).put("files", arr)
+            if (wifi != null) listObj.put("wifi", wifi)
+            return sendJson(out, 200, listObj.toString())
         }
         val slug = folder?.slug ?: ""
         val title = if (folder != null) store.galleryTitle(folder) else "Sharing Station"

@@ -614,6 +614,104 @@
       z-index: 10
     }
 
+    /* Guest Wi-Fi steps: "1 Join Wi-Fi" QR beside "2 Save your video" QR (offline booths, set in the 360 app) */
+    .qr-steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      align-items: flex-start;
+      margin-bottom: 18px
+    }
+
+    .qr-steps .qr-frame {
+      margin-bottom: 0
+    }
+
+    .qr-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      min-width: 0
+    }
+
+    .qr-step-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #F5F1EA
+    }
+
+    .qr-step-label b {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #C93D27;
+      color: #fff;
+      font-size: 11.5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0
+    }
+
+    .qr-step-name {
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: #CFCAD4;
+      max-width: 170px;
+      overflow-wrap: anywhere;
+      text-align: center
+    }
+
+    .qr-steps.two .qr-frame {
+      padding: 10px;
+      border-radius: 14px
+    }
+
+    .qr-steps.two .qr-frame img {
+      width: 150px;
+      height: 150px
+    }
+
+    .wifi-tip {
+      font-size: 12px;
+      line-height: 1.4;
+      color: #F5C66B;
+      font-weight: 700;
+      margin: -8px 0 12px;
+      max-width: 320px
+    }
+
+    .standby-wifi {
+      margin-top: 18px;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px
+    }
+
+    .standby-wifi .qr-frame {
+      margin: 0;
+      padding: 10px;
+      border-radius: 14px
+    }
+
+    .standby-wifi .qr-frame img {
+      width: 160px;
+      height: 160px
+    }
+
+    .standby-wifi .qr-step-name {
+      max-width: 260px
+    }
+
+    .standby-wifi .wifi-tip {
+      margin: 2px 0 0
+    }
+
     @media (max-width:768px) {
       .modal {
         flex-direction: column;
@@ -684,6 +782,12 @@
       <h2>Ready for your photos!</h2>
       <p>Step up to the booth to start your session. Your photos and QR code will appear here automatically.</p>
       <div class="standby-status"><span class="pulse"></span> Live Sync Active</div>
+      <div class="standby-wifi" id="stWifi" style="display:none">
+        <div class="qr-step-label"><b>1</b> Join the booth Wi-Fi while you wait</div>
+        <div class="qr-frame"><img id="stWifiQr" alt="Booth Wi-Fi QR Code"></div>
+        <div class="qr-step-name" id="stWifiName"></div>
+        <div class="wifi-tip">Android: after joining, turn Mobile Data off.</div>
+      </div>
       <div class="wrong-event-bar" id="wrongEventBar" style="display:none">
         <button type="button" class="wrong-event-btn" onclick="location.reload()">⟳ Seeing wrong event? Reload to
           resync</button>
@@ -699,7 +803,18 @@
         <h2 id="mShareTitle">Scan to save</h2>
         <p id="mShareDescription">Point your phone’s camera at the QR code or type the link below.</p>
         <div id="mSessionPills" class="session-pills" style="display:none"></div>
-        <div class="qr-frame"><img id="mQr" alt="QR Code"></div>
+        <div class="qr-steps" id="mQrSteps">
+          <div class="qr-step" id="mWifiStep" style="display:none">
+            <div class="qr-step-label"><b>1</b> Join the Wi-Fi</div>
+            <div class="qr-frame"><img id="mWifiQr" alt="Booth Wi-Fi QR Code"></div>
+            <div class="qr-step-name" id="mWifiName"></div>
+          </div>
+          <div class="qr-step">
+            <div class="qr-step-label" id="mVideoStepLabel" style="display:none"><b>2</b> <span id="mVideoStepText">Save your video</span></div>
+            <div class="qr-frame"><img id="mQr" alt="QR Code"></div>
+          </div>
+        </div>
+        <div class="wifi-tip" id="mWifiTip" style="display:none">Android: after joining, turn Mobile Data off, then scan 2.</div>
         <div class="link-box" id="mLinkBox">
           <input type="text" id="mLinkInput" readonly aria-label="Direct share link">
           <button type="button" class="link-copy" id="mCopyLink">Copy</button>
@@ -730,7 +845,8 @@
   <script>
     var SLUG = "__SLUG__";
     var PINNED = "__PINNED__" === "true";
-    var files = [], currentFilter = 'all', activeItem = null, activePageUrl = '', timerId = null, timeLeft = 35;
+    var files = [], currentFilter = 'all', activeItem = null, activePageUrl = '', activeSessionCount = 1, timerId = null, timeLeft = 35;
+    var guestWifi = null; // { ssid, pass } from /station/list, set in the 360 app's Sharing Station card
     // Default mode is pure LumaShare Session Mode (Standby + auto-pop current session only).
     // Guests/operators can also toggle Gallery Mode anytime via the header button or ?gallery=1.
     var isGalleryMode = /[?&](gallery=1|mode=gallery)\b/i.test(location.search);
@@ -913,20 +1029,9 @@
       }
       dl.href = it.url + (it.url.indexOf('?') >= 0 ? '&dl=1' : '?dl=1');
       dl.setAttribute('download', it.name);
+      activeSessionCount = items.length;
+      if (qr) qr.removeAttribute('data-target');
       syncStationShareControls(it, pageUrl);
-      var qrData = makeQr(pageUrl);
-      if (qrData) {
-        qr.src = qrData;
-        qr.style.display = 'block';
-      } else {
-        setTimeout(function () {
-          var retry = makeQr(pageUrl);
-          if (retry) {
-            qr.src = retry;
-            qr.style.display = 'block';
-          }
-        }, 200);
-      }
 
       // Multi-item session support (e.g. print strip + solo photos or GIF)
       if (pillsBox) {
@@ -1020,6 +1125,44 @@
       if (shareBtn) {
         shareBtn.style.display = (typeof navigator.share === 'function') ? 'inline-block' : 'none';
       }
+      var msgEl = document.getElementById('mShareMsg');
+      if (msgEl) { msgEl.textContent = ''; msgEl.className = 'share-msg'; }
+      var wIn = document.getElementById('mWaInput'); if (wIn) wIn.value = '';
+      var mIn = document.getElementById('mMailInput'); if (mIn) mIn.value = '';
+      showShareTarget(it);
+    }
+
+    // Wi-Fi join QR text (WIFI:...;;), read by iPhone and Android cameras. \ ; , : " are escaped as the format asks.
+    function wifiEsc(s) { return String(s || '').replace(/([\\;,:"])/g, '\\$1'); }
+    function wifiQrText(w) {
+      return 'WIFI:T:' + (w.pass ? 'WPA' : 'nopass') + ';S:' + wifiEsc(w.ssid) + ';' + (w.pass ? 'P:' + wifiEsc(w.pass) + ';' : '') + ';';
+    }
+    function setWifiQr(img) {
+      if (!img || !guestWifi) return;
+      var text = wifiQrText(guestWifi);
+      if (img.getAttribute('data-target') === text) return;
+      var data = makeQr(text);
+      if (data) { img.src = data; img.setAttribute('data-target', text); }
+    }
+    function fillWifiName(el) {
+      if (!el || !guestWifi) return;
+      el.textContent = '';
+      var a = document.createElement('div'); a.textContent = 'Wi-Fi: ' + guestWifi.ssid; el.appendChild(a);
+      if (guestWifi.pass) { var b = document.createElement('div'); b.textContent = 'Password: ' + guestWifi.pass; el.appendChild(b); }
+    }
+    // Standby screen: guests can join while their video is being made.
+    function renderStandbyWifi() {
+      var box = document.getElementById('stWifi');
+      if (!box) return;
+      box.style.display = guestWifi ? 'flex' : 'none';
+      if (guestWifi) { setWifiQr(document.getElementById('stWifiQr')); fillWifiName(document.getElementById('stWifiName')); }
+    }
+
+    // The QR and the link box point at the same place: the cloud link once the file is uploaded (opens on any phone,
+    // mobile data too), else the booth Wi-Fi link, which opens only on a phone joined to the booth Wi-Fi.
+    // Before, the QR was always the Wi-Fi link: a guest's Android phone on mobile data could not open it.
+    // poll() calls this again when the cloud link arrives while the modal is open; it never clears what a guest typed.
+    function showShareTarget(it) {
       var onlineUrl = (it && it.onlineUrl) ? it.onlineUrl : '';
       var hasOnline = !!onlineUrl && navigator.onLine !== false;
       var displayUrl = hasOnline ? onlineUrl : activePageUrl;
@@ -1028,17 +1171,56 @@
       if (linkIn) linkIn.value = displayUrl ? displayUrl.replace(/^https?:\/\//i, '') : '';
       if (linkBox) linkBox.style.display = displayUrl ? 'flex' : 'none';
       var onlineBox = document.getElementById('mOnlineShare');
+      // Offline with the Wi-Fi steps showing: a WhatsApp/Email message would carry a booth Wi-Fi link that stops
+      // working once the guest leaves, and the iPad screen needs the room for the two QRs.
+      if (onlineBox) onlineBox.style.display = (displayUrl && (hasOnline || !guestWifi)) ? 'flex' : 'none';
+      var qrNote = document.getElementById('mQrNote');
+      if (qrNote) qrNote.style.display = (!hasOnline && activeSessionCount > 1) ? 'block' : 'none';
+      // Offline booth with a guest Wi-Fi set: "1 Join the Wi-Fi" QR beside "2 Save your video".
+      var showWifi = !hasOnline && !!guestWifi;
+      var steps = document.getElementById('mQrSteps');
+      if (steps) steps.className = 'qr-steps' + (showWifi ? ' two' : '');
+      var wifiStep = document.getElementById('mWifiStep');
+      if (wifiStep) wifiStep.style.display = showWifi ? 'flex' : 'none';
+      var vLabel = document.getElementById('mVideoStepLabel');
+      if (vLabel) vLabel.style.display = showWifi ? 'flex' : 'none';
+      var vText = document.getElementById('mVideoStepText');
+      if (vText) {
+        var kind = it && it.kind;
+        vText.textContent = kind === 'video' ? 'Save your video' : kind === 'guestbook' ? 'Save your message' : kind === 'gif' ? 'Save your GIF' : 'Save your photo';
+      }
+      var wifiTip = document.getElementById('mWifiTip');
+      if (wifiTip) wifiTip.style.display = showWifi ? 'block' : 'none';
+      if (showWifi) {
+        setWifiQr(document.getElementById('mWifiQr'));
+        fillWifiName(document.getElementById('mWifiName'));
+      }
       var localNote = document.getElementById('mLocalNote');
-      var msgEl = document.getElementById('mShareMsg');
-      if (msgEl) { msgEl.textContent = ''; msgEl.className = 'share-msg'; }
-      var wIn = document.getElementById('mWaInput'); if (wIn) wIn.value = '';
-      var mIn = document.getElementById('mMailInput'); if (mIn) mIn.value = '';
-      if (onlineBox) onlineBox.style.display = displayUrl ? 'flex' : 'none';
       if (localNote) {
         localNote.textContent = hasOnline
           ? 'Scan QR, type the link above, or send via WhatsApp / Email'
-          : 'Booth Wi-Fi · Scan QR, type the link above, or send via WhatsApp / Email';
+          : showWifi
+            ? 'Can’t scan 1? Join the Wi-Fi in your phone’s Settings with the name and password above.'
+            : 'Booth Wi-Fi link: connect your phone to the booth Wi-Fi first, then scan. Not opening? Turn Mobile Data off and scan again.';
         localNote.style.display = 'block';
+      }
+      var qr = document.getElementById('mQr');
+      if (!qr || !displayUrl || qr.getAttribute('data-target') === displayUrl) return;
+      var qrData = makeQr(displayUrl);
+      if (qrData) {
+        qr.src = qrData;
+        qr.style.display = 'block';
+        qr.setAttribute('data-target', displayUrl);
+      } else {
+        setTimeout(function () {
+          if (activeItem !== it) return;
+          var retry = makeQr(displayUrl);
+          if (retry) {
+            qr.src = retry;
+            qr.style.display = 'block';
+            qr.setAttribute('data-target', displayUrl);
+          }
+        }, 200);
       }
     }
 
@@ -1171,9 +1353,24 @@
       pollBusy = true;
       try {
         var listUrl = (PINNED && SLUG) ? ('/station/' + encodeURIComponent(SLUG) + '/list') : '/station/list';
-        var r = await fetch(listUrl, { cache: 'no-store' });
-        var j = await r.json();
+        // A request lost to a Wi-Fi hiccup could hang for a minute or more, and pollBusy held back every poll after it,
+        // so the iPad showed new videos late. Give up after 6 s; the next poll runs 1.6 s later.
+        var ctl = (typeof AbortController === 'function') ? new AbortController() : null;
+        var killer = ctl ? setTimeout(function () { ctl.abort(); }, 6000) : null;
+        var j;
+        try {
+          var r = await fetch(listUrl, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' });
+          j = await r.json();
+        } finally {
+          if (killer) clearTimeout(killer);
+        }
         if (j && j.ok && Array.isArray(j.files)) {
+          var nextWifi = (j.wifi && j.wifi.ssid) ? { ssid: String(j.wifi.ssid), pass: String(j.wifi.pass || '') } : null;
+          if (JSON.stringify(nextWifi) !== JSON.stringify(guestWifi)) {
+            guestWifi = nextWifi;
+            renderStandbyWifi();
+            if (activeItem) showShareTarget(activeItem);
+          }
           if (!PINNED && j.slug && j.slug !== SLUG) {
             SLUG = j.slug;
             files = [];
@@ -1203,6 +1400,14 @@
           var changed = j.files.length !== files.length || (newest && files[0] && newest.name !== files[0].name);
           files = j.files;
           hasLoaded = true;
+          // The cloud link came in while this item is open: switch the QR to it (it opens on any phone).
+          if (activeItem && !activeItem.onlineUrl) {
+            var freshActive = files.find(function (x) { return x.name === activeItem.name; });
+            if (freshActive && freshActive.onlineUrl) {
+              activeItem.onlineUrl = freshActive.onlineUrl;
+              showShareTarget(activeItem);
+            }
+          }
           document.getElementById('stCount').textContent = files.length ? (files.length + ' item' + (files.length === 1 ? '' : 's')) : 'Live';
 
           if (files.length === 0) {

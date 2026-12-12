@@ -325,6 +325,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var stationOverlay: FrameLayout
     private lateinit var stationQrImg: ImageView
     private lateinit var stationUrlLabel: TextView
+    private lateinit var stationWifiBtn: Button
     private lateinit var lockOverlay: FrameLayout
     private lateinit var lockStatusLabel: TextView
     private lateinit var calIntroOverlay: FrameLayout
@@ -2514,9 +2515,15 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             }
         }
         val closeBtn = hudBtn("Close", "#26FFFFFF") { stationOverlay.visibility = View.GONE }
+        // Guest Wi-Fi: the Sharing Station shows it as a "1 Join Wi-Fi" QR next to each video QR (offline booths).
+        stationWifiBtn = hudBtn("📶 Add guest Wi-Fi QR", "#1F5238") { promptGuestWifi() }
+        stationWifiBtn.isSingleLine = true
+        stationWifiBtn.ellipsize = android.text.TextUtils.TruncateAt.END
+        refreshStationWifiButton()
         copyBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(42)).apply { bottomMargin = px(8) }
+        stationWifiBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(42)).apply { bottomMargin = px(8) }
         closeBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(40))
-        card.addView(title); card.addView(sub); card.addView(qrWrap); card.addView(stationUrlLabel); card.addView(copyBtn); card.addView(closeBtn)
+        card.addView(title); card.addView(sub); card.addView(qrWrap); card.addView(stationUrlLabel); card.addView(copyBtn); card.addView(stationWifiBtn); card.addView(closeBtn)
         stationOverlay.addView(card, FrameLayout.LayoutParams(stCardW, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         root.addView(stationOverlay)
     }
@@ -2992,7 +2999,54 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             stationUrlLabel.text = url
             stationQrImg.setImageBitmap(SpinQuickShareActivity.generateQrBitmap(url, 480))
         }
+        refreshStationWifiButton()
         stationOverlay.visibility = View.VISIBLE
+    }
+
+    private fun refreshStationWifiButton() {
+        if (!::stationWifiBtn.isInitialized) return
+        val ssid = store.guestWifiSsid()
+        stationWifiBtn.text = if (ssid.isEmpty()) "📶 Add guest Wi-Fi QR" else "📶 Guest Wi-Fi QR: $ssid"
+    }
+
+    // The Sharing Station then shows "1 Join Wi-Fi" (a Wi-Fi QR) before "2 Save your video", plus an Android
+    // "turn Mobile Data off" line: an offline booth's guests must be on its Wi-Fi to open the video QR.
+    private fun promptGuestWifi() {
+        val hasWifi = store.guestWifiSsid().isNotEmpty()
+        val nameIn = EditText(this).apply {
+            hint = "Wi-Fi name"
+            setText(store.guestWifiSsid())
+            isSingleLine = true
+        }
+        val passIn = EditText(this).apply {
+            hint = "Password (empty if none)"
+            setText(store.guestWifiPass())
+            isSingleLine = true
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(20), px(4), px(20), 0)
+            addView(nameIn); addView(passIn)
+        }
+        val b = AlertDialog.Builder(this)
+            .setTitle("Guest Wi-Fi QR")
+            .setMessage("Type the Wi-Fi or hotspot name and password your guests should join, exactly as written. The Sharing Station shows a QR that joins it in one scan, next to each video QR.")
+            .setView(box)
+            .setPositiveButton("Save") { _, _ ->
+                val ssid = nameIn.text?.toString() ?: ""
+                store.setGuestWifi(ssid, passIn.text?.toString() ?: "")
+                refreshStationWifiButton()
+                showToast(if (ssid.isBlank()) "Guest Wi-Fi QR turned off" else "✓ Sharing Station now shows the Wi-Fi QR")
+            }
+            .setNegativeButton("Cancel", null)
+        if (hasWifi) {
+            b.setNeutralButton("Turn off") { _, _ ->
+                store.setGuestWifi("", "")
+                refreshStationWifiButton()
+                showToast("Guest Wi-Fi QR turned off")
+            }
+        }
+        b.show()
     }
 
     private fun refreshOverlayPreview() {

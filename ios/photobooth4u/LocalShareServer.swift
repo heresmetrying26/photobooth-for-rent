@@ -39,8 +39,10 @@ class LocalShareServer {
     private var isRunning = false
     private var serverGeneration: Int = 0
     private var restartScheduled = false
-    private let acceptQueue = DispatchQueue(label: "com.photobooth4u.shareserver.accept", qos: .utility, attributes: .concurrent)
-    private let clientQueue = DispatchQueue(label: "com.photobooth4u.shareserver.client", qos: .utility, attributes: .concurrent)
+    // .userInitiated, not .utility: iOS slows utility work (file reads too) while the 360 renderer is busy, which is
+    // just when a guest or the Sharing Station loads the newest video, so it loaded slowly "sometimes".
+    private let acceptQueue = DispatchQueue(label: "com.photobooth4u.shareserver.accept", qos: .userInitiated, attributes: .concurrent)
+    private let clientQueue = DispatchQueue(label: "com.photobooth4u.shareserver.client", qos: .userInitiated, attributes: .concurrent)
     private let connLimit = DispatchSemaphore(value: 32)
 
     func start() -> UInt16 {
@@ -229,7 +231,9 @@ class LocalShareServer {
         setsockopt(sock, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
         var rcvTv = timeval(tv_sec: 10, tv_usec: 0)
         setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &rcvTv, socklen_t(MemoryLayout<timeval>.size))
-        var sndTv = timeval(tv_sec: 30, tv_usec: 0)
+        // A phone that takes nothing for 15 s (left the Wi-Fi, screen locked, browser paused buffering) is dropped:
+        // sendFileResponse stops at the first failed write. A browser that comes back asks again with a Range request.
+        var sndTv = timeval(tv_sec: 15, tv_usec: 0)
         setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, &sndTv, socklen_t(MemoryLayout<timeval>.size))
 
         // Loop read() until end-of-headers (\r\n\r\n or \n\n) so split mobile TCP packets are never truncated.
@@ -368,8 +372,13 @@ class LocalShareServer {
             let rawSlug: String? = (components.count >= 2 && components[1] != "list") ? components[1] : nil
             let folder = (rawSlug.flatMap { PBLocal.shared.folderBySlug($0) }) ?? PBLocal.shared.latestFolder()
             if isList {
+                // Guest Wi-Fi (360 Sharing Station card): the station shows it as a "join Wi-Fi" QR before the video QR.
+                let wifiObj: [String: Any]? = PBLocal.shared.guestWifi().map { ["ssid": $0.ssid, "pass": $0.pass] }
                 guard let f = folder else {
-                    sendResponse(sock, status: 200, type: "application/json; charset=utf-8", body: Data("{\"ok\":true,\"slug\":null,\"files\":[]}".utf8), headOnly: headOnly)
+                    var empty: [String: Any] = ["ok": true, "slug": NSNull(), "files": [Any]()]
+                    if let w = wifiObj { empty["wifi"] = w }
+                    let emptyData = (try? JSONSerialization.data(withJSONObject: empty)) ?? Data("{\"ok\":true,\"slug\":null,\"files\":[]}".utf8)
+                    sendResponse(sock, status: 200, type: "application/json; charset=utf-8", body: emptyData, headOnly: headOnly)
                     return
                 }
                 let dir = PBLocal.shared.dirOf(folder: f)
@@ -402,13 +411,14 @@ class LocalShareServer {
                     }
                     arr.append(row)
                 }
-                let jsonObj: [String: Any] = [
+                var jsonObj: [String: Any] = [
                     "ok": true,
                     "slug": f.slug,
                     "name": PBLocal.shared.galleryTitle(folder: f),
                     "count": arr.count,
                     "files": arr
                 ]
+                if let w = wifiObj { jsonObj["wifi"] = w }
                 let data = (try? JSONSerialization.data(withJSONObject: jsonObj)) ?? Data("{\"ok\":true,\"files\":[]}".utf8)
                 sendResponse(sock, status: 200, type: "application/json; charset=utf-8", body: data, headOnly: headOnly)
                 return
@@ -680,9 +690,7 @@ class LocalShareServer {
             extraStr +
             "Connection: close\r\n\r\n"
 
-        if let headerData = header.data(using: .utf8) {
-            writeAll(sock, data: headerData)
-        }
+        guard let headerData = header.data(using: .utf8), writeAll(sock, data: headerData) else { return }
         guard !headOnly, length > 0, let fh = try? FileHandle(forReadingFrom: fileUrl) else { return }
         defer { try? fh.close() }
         do {
@@ -690,11 +698,13 @@ class LocalShareServer {
             var remaining = length
             while remaining > 0 {
                 let chunkSize = min(65536, remaining)
+                // Stop when a write fails. Before, a failed write was ignored and the loop went on to the next 64 KB,
+                // waiting the full send timeout each time: a guest phone that left mid-video held this connection
+                // (one of 32) for many minutes, and after a few guests the next phones could not open their QR.
                 let sentBytes: Int = autoreleasepool {
                     let chunk = fh.readData(ofLength: chunkSize)
                     if chunk.isEmpty { return 0 }
-                    writeAll(sock, data: chunk)
-                    return chunk.count
+                    return writeAll(sock, data: chunk) ? chunk.count : 0
                 }
                 if sentBytes <= 0 { break }
                 remaining -= sentBytes
@@ -813,7 +823,7 @@ class LocalShareServer {
                     <a class="btn alt" href="/e/\(slug)/">All Photos</a>
                 </div>
                 <div class="saved-note" id="pbSavedNote">Saved! You can now switch back to your regular Wi-Fi or Mobile Data so the next guest can connect fast.</div>
-                <p class="tip"><b>iPhone stuck loading?</b> Turn <b>Mobile Data (4G/5G) OFF</b> for 5 seconds, check you’re on the Booth Wi-Fi, then tap Reload.</p>
+                <p class="tip"><b>Stuck loading?</b> Check you’re on the Booth Wi-Fi, turn <b>Mobile Data (4G/5G) OFF</b> for 5 seconds, then tap Reload. On Android, if Wi-Fi says “No internet”, tap <b>Stay connected</b>.</p>
             </div>
             <script>(function(){
                 var dl=document.getElementById('btnDl'),sn=document.getElementById('pbSavedNote');
@@ -839,7 +849,7 @@ class LocalShareServer {
         .sp{margin:24px auto;width:44px;height:44px;border:4px solid #E4DCCF;border-top-color:#C93D27;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
         .tip{max-width:400px;margin:16px auto 0;color:#6B666C;font-size:13px;line-height:1.5}</style></head>
         <body><h2>\(esc(title))</h2><div class="sp"></div><p style="color:#6B666C">\(esc(message))</p>\(allBtn)
-        <p class="tip"><b>iPhone user?</b> If this stays stuck, turn <b>Mobile Data (4G/5G) OFF</b> for 5 seconds and check you’re still on the Booth Wi-Fi.</p>
+        <p class="tip"><b>Stays stuck?</b> Turn <b>Mobile Data (4G/5G) OFF</b> for 5 seconds and check you’re still on the Booth Wi-Fi (iPhone or Android).</p>
         <script>setTimeout(function(){location.reload()},3000)</script></body></html>
         """
     }
@@ -852,15 +862,20 @@ class LocalShareServer {
         """
     }
 
-    private func writeAll(_ sock: Int32, data: Data) {
-        data.withUnsafeBytes { rawBuf in
-            guard let base = rawBuf.baseAddress else { return }
+    /// true when every byte went out; false when the phone closed, vanished or took nothing for the send timeout.
+    @discardableResult
+    private func writeAll(_ sock: Int32, data: Data) -> Bool {
+        if data.isEmpty { return true }
+        return data.withUnsafeBytes { rawBuf -> Bool in
+            guard let base = rawBuf.baseAddress else { return false }
             var sent = 0
             while sent < data.count {
                 let n = Darwin.write(sock, base.advanced(by: sent), data.count - sent)
-                if n <= 0 { break }
+                if n < 0 && errno == EINTR { continue }
+                if n <= 0 { return false }
                 sent += n
             }
+            return true
         }
     }
 
@@ -882,9 +897,7 @@ class LocalShareServer {
             extra +
             "Connection: close\r\n\r\n"
 
-        if let headerData = header.data(using: .utf8) {
-            writeAll(sock, data: headerData)
-        }
+        guard let headerData = header.data(using: .utf8), writeAll(sock, data: headerData) else { return }
         if !headOnly && !body.isEmpty {
             writeAll(sock, data: body)
         }

@@ -1135,6 +1135,22 @@ class PBLocal(private val ctx: Context) {
         return if (base.isNotEmpty()) "$base/station" else ""
     }
 
+    // Booth Wi-Fi for guests, set in the 360 Sharing Station card. The Sharing Station shows it as a Wi-Fi join QR
+    // (step 1, before the video QR), so guests of an offline booth join the right network with one scan.
+    private fun guestWifiPrefs() = ctx.getSharedPreferences("photobooth_prefs", Context.MODE_PRIVATE)
+
+    fun guestWifiSsid(): String = (guestWifiPrefs().getString("pb_guest_wifi_ssid", "") ?: "").trim()
+
+    fun guestWifiPass(): String = if (guestWifiSsid().isEmpty()) "" else (guestWifiPrefs().getString("pb_guest_wifi_pass", "") ?: "")
+
+    fun setGuestWifi(ssid: String, pass: String) {
+        val s = ssid.trim().take(32)
+        guestWifiPrefs().edit()
+            .putString("pb_guest_wifi_ssid", s)
+            .putString("pb_guest_wifi_pass", if (s.isEmpty()) "" else pass.take(63))
+            .apply()
+    }
+
     fun overlaysDirectory(): File {
         val dir = File(root, "_360_assets")
         if (!dir.exists()) dir.mkdirs()

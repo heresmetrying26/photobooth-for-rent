@@ -171,6 +171,25 @@ class PBLocal {
         return onlineUrls["\(slug)/\(filename)"]
     }
 
+    // Booth Wi-Fi for guests, set in the 360 Sharing Station card. The Sharing Station shows it as a Wi-Fi join QR
+    // (step 1, before the video QR), so guests of an offline booth join the right network with one scan.
+    private static let guestWifiSsidKey = "pb4u_guest_wifi_ssid"
+    private static let guestWifiPassKey = "pb4u_guest_wifi_pass"
+
+    func guestWifi() -> (ssid: String, pass: String)? {
+        let ud = UserDefaults.standard
+        let ssid = (ud.string(forKey: PBLocal.guestWifiSsidKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !ssid.isEmpty else { return nil }
+        return (ssid, ud.string(forKey: PBLocal.guestWifiPassKey) ?? "")
+    }
+
+    func setGuestWifi(ssid: String, pass: String) {
+        let ud = UserDefaults.standard
+        let s = String(ssid.trimmingCharacters(in: .whitespacesAndNewlines).prefix(32))
+        ud.set(s, forKey: PBLocal.guestWifiSsidKey)
+        ud.set(s.isEmpty ? "" : String(pass.prefix(63)), forKey: PBLocal.guestWifiPassKey)
+    }
+
     func overlaysDirectory() -> URL {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let dir = docs.appendingPathComponent("pb360_overlays", isDirectory: true)

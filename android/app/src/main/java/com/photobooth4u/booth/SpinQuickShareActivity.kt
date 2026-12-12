@@ -591,7 +591,7 @@ class SpinQuickShareActivity : AppCompatActivity() {
         } else {
             qrSubLabel.text = if (localPageUrl.isEmpty())
                 "Join Wi-Fi/Hotspot for QR download, or tap Quick Share below"
-            else "Scan QR or type the link below (booth Wi-Fi)"
+            else "Guest phone must be on the booth Wi-Fi: join it first, then scan"
             onlineControlsBox.visibility = if (localPageUrl.isEmpty()) View.GONE else View.VISIBLE
             if (onlineStatusLabel.text.isNullOrBlank()) {
                 onlineStatusLabel.text = if (localPageUrl.isEmpty())

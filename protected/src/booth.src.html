@@ -3335,6 +3335,124 @@
       padding: 8px;
     }
 
+    .de-pv {
+      position: relative;
+    }
+
+    #deskEdSplitPos {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 10px;
+      width: calc(100% - 28px);
+    }
+
+    .de-hist-wrap {
+      background: #1c1a1e;
+      border-radius: 10px;
+      padding: 6px;
+      margin-bottom: 8px;
+    }
+
+    #deskEdHist {
+      display: block;
+      width: 100%;
+      height: 64px;
+    }
+
+    .de-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .de-tools .desk-btn {
+      padding: 5px 10px;
+      font-size: 12.5px;
+    }
+
+    .de-tools .desk-btn[aria-pressed=true] {
+      background: #1C1A1E;
+      color: #fff;
+      border-color: #1C1A1E;
+    }
+
+    .de-tools .desk-btn:disabled {
+      opacity: .45;
+    }
+
+    .de-panel {
+      border: 1px solid rgba(0, 0, 0, .1);
+      border-radius: 12px;
+      margin: 0 0 8px;
+      padding: 0 10px;
+    }
+
+    .de-panel>summary {
+      cursor: pointer;
+      font: 800 13px 'Manrope', sans-serif;
+      padding: 8px 0;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .de-panel>summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .de-panel>summary::after {
+      content: '\25BE';
+      margin-left: auto;
+      opacity: .6;
+    }
+
+    .de-panel:not([open])>summary::after {
+      content: '\25B8';
+    }
+
+    .de-pbadge {
+      font-size: 11px;
+      font-weight: 700;
+      background: #EEF0FF;
+      color: #3B3F8F;
+      border-radius: 999px;
+      padding: 1px 7px;
+    }
+
+    .de-mix-head {
+      font: 800 12px 'Manrope', sans-serif;
+      margin: 4px 0 4px;
+    }
+
+    .de-mix-tabs {
+      display: flex;
+      gap: 4px;
+      margin: 0 0 8px;
+    }
+
+    .de-mix-tabs .desk-btn {
+      padding: 3px 9px;
+      font-size: 11.5px;
+    }
+
+    .de-mix-tabs .desk-btn.active {
+      background: #1C1A1E;
+      color: #fff;
+      border-color: #1C1A1E;
+    }
+
+    .de-mix-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: 0;
+    }
+
     .de-pv canvas {
       display: block;
       max-width: 100%;
@@ -3488,6 +3606,332 @@
       background: #edf9f1;
       border-color: #9dd5b4;
       color: #16683f;
+    }
+
+    /* Edit photo, friendlier layout: the photo stays in view on the left; Looks / Adjust / Retouch tabs scroll on the right */
+    #deskEdOverlay .de-card {
+      width: min(1280px, 100%);
+      height: min(920px, 100%);
+      overflow: hidden;
+    }
+
+    #deskEdOverlay .de-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      flex-wrap: nowrap;
+      gap: 14px;
+      padding: 12px 16px;
+    }
+
+    .de-left {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    #deskEdOverlay .de-left .de-pv {
+      flex: 1 1 auto;
+      min-height: 200px;
+    }
+
+    #deskEdOverlay .de-left .de-pv canvas {
+      max-height: 100%;
+    }
+
+    .de-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+    }
+
+    .de-bar-grp {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .de-bar .desk-btn {
+      padding: 6px 11px;
+      font-size: 12.5px;
+    }
+
+    .de-bar .desk-btn:disabled {
+      opacity: .4;
+    }
+
+    .de-bar .desk-btn[aria-pressed=true] {
+      background: #1C1A1E;
+      color: #fff;
+      border-color: #1C1A1E;
+    }
+
+    .de-bar .de-auto {
+      background: linear-gradient(135deg, #fff4d6, #ffe1ec);
+      border-color: #f0c27a;
+      font-weight: 800;
+    }
+
+    .de-bar .de-crop-row {
+      margin: 0 0 0 auto;
+      padding: 0;
+      border: 0;
+      background: none;
+      gap: 6px;
+    }
+
+    .de-bar .de-crop-row.is-on {
+      background: none;
+    }
+
+    .de-bar .de-crop-row.is-on .desk-btn {
+      border-color: #9dd5b4;
+      background: #edf9f1;
+    }
+
+    #deskEdOverlay .de-ctl {
+      flex: 0 0 360px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      min-height: 0;
+      padding-right: 6px;
+    }
+
+    .de-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 4px;
+      background: #f2efea;
+      border-radius: 12px;
+      margin: 0 0 10px;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+
+    .de-tab {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 0;
+      background: none;
+      border-radius: 9px;
+      padding: 8px 6px;
+      font: 800 13px 'Manrope', sans-serif;
+      color: #6B666C;
+      cursor: pointer;
+    }
+
+    .de-tab[aria-selected=true] {
+      background: #fff;
+      color: #1C1A1E;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .14);
+    }
+
+    .de-tbadge {
+      font: 800 10.5px 'Manrope', sans-serif;
+      font-style: normal;
+      background: var(--blue-deep, #c8392b);
+      color: #fff;
+      border-radius: 999px;
+      min-width: 17px;
+      padding: 1px 5px;
+    }
+
+    .de-sec[hidden] {
+      display: none;
+    }
+
+    .de-hint {
+      font-size: 12px;
+      color: #6B666C;
+      line-height: 1.4;
+      margin: 0 0 10px;
+    }
+
+    .de-box {
+      margin: 0 0 10px;
+      padding: 9px 11px;
+      border: 1px solid rgba(0, 0, 0, .1);
+      border-radius: 12px;
+    }
+
+    .de-box-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 12.5px;
+    }
+
+    .de-box .de-auto-chk {
+      margin: 6px 0 0;
+    }
+
+    /* Look cards: each one shows this photo with that look */
+    .de-looks {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .de-looks .desk-btn.de-look {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      padding: 4px 4px 5px;
+      border-radius: 10px;
+      font-size: 11.5px;
+      line-height: 1.2;
+      text-align: center;
+    }
+
+    .de-look .de-th {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border-radius: 7px;
+      background: #e9e5df;
+    }
+
+    .de-looks .desk-btn.de-look.active {
+      background: #1C1A1E;
+      color: #fff;
+      border-color: #1C1A1E;
+    }
+
+    /* Sliders: fill from the middle (0) to the value; colour sliders show their colours; a reset arrow when moved */
+    .de-row .de-lbl {
+      align-items: center;
+      gap: 6px;
+    }
+
+    .de-row .de-lbl span {
+      flex: 1;
+    }
+
+    .de-row .de-lbl b {
+      min-width: 38px;
+      text-align: right;
+      color: #8a858b;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .de-row.is-set .de-lbl b {
+      color: #1C1A1E;
+    }
+
+    .de-rst {
+      border: 0;
+      background: #f2efea;
+      color: #1C1A1E;
+      border-radius: 999px;
+      width: 22px;
+      height: 22px;
+      font-size: 13px;
+      line-height: 22px;
+      padding: 0;
+      cursor: pointer;
+      visibility: hidden;
+    }
+
+    .de-row.is-set .de-rst {
+      visibility: visible;
+    }
+
+    .de-rst:hover {
+      background: #e3ddd4;
+    }
+
+    #deskEdOverlay .de-row input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 24px;
+      margin: 0;
+      background: transparent;
+      cursor: pointer;
+      --lo: 50%;
+      --hi: 50%;
+      --trk: linear-gradient(to right, #ddd8d0 var(--lo), var(--blue-deep, #c8392b) var(--lo), var(--blue-deep, #c8392b) var(--hi), #ddd8d0 var(--hi));
+    }
+
+    #deskEdOverlay .de-row input[type=range].de-ct {
+      --trk: var(--ct);
+    }
+
+    #deskEdOverlay .de-row input[type=range]::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 5px;
+      background: var(--trk);
+    }
+
+    #deskEdOverlay .de-row input[type=range]::-moz-range-track {
+      height: 5px;
+      border-radius: 5px;
+      background: var(--trk);
+    }
+
+    #deskEdOverlay .de-row input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      margin-top: -6.5px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #1C1A1E;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+    }
+
+    #deskEdOverlay .de-row input[type=range]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #1C1A1E;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, .25);
+    }
+
+    #deskEdOverlay .de-row input[type=range]:focus-visible::-webkit-slider-thumb {
+      outline: 3px solid rgba(59, 63, 143, .35);
+    }
+
+    .de-panel-sub {
+      font: 600 11.5px 'Manrope', sans-serif;
+      color: #8a858b;
+      margin-left: 2px;
+    }
+
+    @media (max-width: 860px) {
+      #deskEdOverlay .de-card {
+        height: 100%;
+      }
+
+      #deskEdOverlay .de-body {
+        flex-direction: column;
+        padding: 10px 12px;
+      }
+
+      #deskEdOverlay .de-left {
+        flex: none;
+      }
+
+      #deskEdOverlay .de-left .de-pv {
+        min-height: 0;
+      }
+
+      #deskEdOverlay .de-left .de-pv canvas {
+        max-height: 34vh;
+      }
+
+      #deskEdOverlay .de-ctl {
+        flex: 1 1 auto;
+      }
     }
 
     .desk-foot {
@@ -7003,6 +7447,380 @@
         padding: 6px 8px;
       }
     }
+
+    /* ---- Photographer Desk: quicker flow (2026-12-12) ---- */
+    /* Pencil on each queue photo: opens the editor in one tap (always shown on touch screens, on hover with a mouse) */
+    .desk-tile-edit {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .94);
+      color: #1C1A1E;
+      font: 800 15px/30px 'Manrope', sans-serif;
+      text-align: center;
+      box-shadow: 0 1px 5px rgba(0, 0, 0, .3);
+      z-index: 2;
+      opacity: 0;
+      transition: opacity .12s;
+    }
+
+    .desk-item:hover .desk-tile-edit,
+    .desk-item.sel .desk-tile-edit,
+    .desk-item:focus-visible .desk-tile-edit {
+      opacity: 1;
+    }
+
+    @media (hover: none) {
+      .desk-tile-edit {
+        opacity: 1;
+      }
+    }
+
+    .de-phone-only {
+      display: none !important;
+    }
+
+    .de-tools-bar,
+    .de-more-menu {
+      display: none;
+    }
+
+    @media (max-width: 820px) {
+
+      /* The queue and the preview no longer shrink and slide over each other */
+      .desk-studio-controls,
+      .desk-studio-preview {
+        flex: none;
+      }
+
+      /* Photos first, as a strip you swipe, so the preview sits right under them */
+      #deskSecQueue {
+        display: flex;
+        flex-direction: column;
+      }
+
+      #deskSecQueue>* {
+        order: 3;
+      }
+
+      #deskSecQueue>.spin-card-title {
+        order: 0;
+      }
+
+      #deskSecQueue>#deskGrid {
+        order: 1;
+      }
+
+      #deskSecQueue>#deskStepCue {
+        order: 2;
+      }
+
+      #deskSecQueue #deskGrid {
+        display: flex !important;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 8px;
+        padding: 6px 0 8px;
+        scroll-snap-type: x proximity;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      #deskSecQueue #deskGrid>.desk-item {
+        flex: 0 0 104px;
+        width: 104px;
+        height: 104px;
+        scroll-snap-align: start;
+      }
+
+      #deskSecQueue #deskGrid>:not(.desk-item) {
+        flex: 1 0 100%;
+      }
+
+      #deskQueueQuickBar .desk-qbar-pill {
+        white-space: nowrap;
+      }
+
+      /* The pinned buttons below already show the next step; the step cue said "on the right", which is wrong here */
+      #deskSecQueue .desk-step-cue,
+      #deskSecQueue .desk-card-foot>span:last-child {
+        display: none;
+      }
+
+      #deskSecQueue .desk-hint {
+        font-size: 12px;
+      }
+
+      /* Print / edit buttons stay at the bottom of the screen on the Queue tab */
+      .desk-studio-ov[data-desk-tab="deskSecQueue"]:not(.desk-maker-active) #deskActionRow {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 30;
+        margin: 0;
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+        background: #fff;
+        border-top: 1px solid #ece4da;
+        border-radius: 16px 16px 0 0;
+        box-shadow: 0 -8px 22px rgba(0, 0, 0, .12);
+        gap: 6px;
+      }
+
+      .desk-studio-ov[data-desk-tab="deskSecQueue"]:not(.desk-maker-active) .desk-studio-body {
+        padding-bottom: 128px;
+      }
+
+      .desk-studio-ov[data-desk-tab="deskSecQueue"] #deskActionRow .desk-pv-actions-sub {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+
+      .desk-studio-ov[data-desk-tab="deskSecQueue"] #deskActionRow .desk-pv-actions-sub .desk-btn {
+        font-size: 11px;
+        padding: 6px 3px;
+        white-space: normal;
+        line-height: 1.15;
+        min-width: 0;
+      }
+
+      #deskHeadTabs .spin-tab-btn {
+        padding: 6px 10px;
+        font-size: 12.5px;
+        white-space: nowrap;
+      }
+    }
+
+    @media (max-width: 560px) {
+      #deskCloseLabel {
+        display: none;
+      }
+
+      #deskPopBtn {
+        display: none !important;
+      }
+    }
+
+    /* ---- Edit photo on phones: Snapseed style ---- */
+    @media (max-width: 700px) {
+      #deskEdOverlay {
+        padding: 0;
+      }
+
+      #deskEdOverlay .de-card {
+        width: 100%;
+        height: 100%;
+        max-height: 100%;
+        border-radius: 0;
+      }
+
+      #deskEdOverlay .de-phone-only {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+      }
+
+      #deskEdOverlay .de-desk-only {
+        display: none !important;
+      }
+
+      #deskEdOverlay .desk-head {
+        padding: 8px 10px;
+        gap: 8px;
+      }
+
+      #deskEdOverlay .desk-head b {
+        font-size: 15px;
+      }
+
+      #deskEdOverlay .de-body {
+        padding: 6px 8px 0;
+        gap: 6px;
+      }
+
+      #deskEdOverlay .de-left {
+        gap: 6px;
+      }
+
+      #deskEdOverlay .de-left .de-pv {
+        padding: 4px;
+        border-radius: 10px;
+      }
+
+      #deskEdOverlay .de-left .de-pv canvas {
+        max-height: 42vh;
+        -webkit-touch-callout: none;
+        user-select: none;
+      }
+
+      #deskEdOverlay .de-bar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 6px;
+      }
+
+      #deskEdOverlay .de-bar .desk-btn {
+        padding: 5px 9px;
+        font-size: 12px;
+        white-space: nowrap;
+        flex: none;
+      }
+
+      #deskEdOverlay .de-bar-grp {
+        flex: none;
+      }
+
+      #deskEdHold,
+      #deskEdOverlay .de-bar .de-crop-row,
+      #deskEdOverlay .de-hist-wrap,
+      #deskEdOverlay .de-tabs,
+      #deskEdOverlay .de-sec>.de-hint,
+      #deskEdOverlay .de-ctl>.de-note {
+        display: none !important;
+      }
+
+      #deskEdOverlay .de-ctl {
+        padding: 4px 2px 8px;
+      }
+
+      /* One tool at a time */
+      #deskEdOverlay[data-tool=light] .de-panel:not([data-panel=light]),
+      #deskEdOverlay[data-tool=color] .de-panel:not([data-panel=color]),
+      #deskEdOverlay[data-tool=fx] .de-panel:not([data-panel=fx]),
+      #deskEdOverlay[data-tool=detail] .de-panel:not([data-panel=detail]),
+      #deskEdOverlay[data-tool=skin] #deskEdMasks,
+      #deskEdOverlay[data-tool=skin] #deskEdHeal,
+      #deskEdOverlay[data-tool=heal] #deskEdMasks,
+      #deskEdOverlay[data-tool=heal] #deskEdSkin,
+      #deskEdOverlay[data-tool=masks] #deskEdHeal,
+      #deskEdOverlay[data-tool=masks] #deskEdSkin {
+        display: none;
+      }
+
+      #deskEdOverlay .de-panel {
+        border: 0;
+        padding: 0;
+        margin: 0;
+      }
+
+      #deskEdOverlay .de-panel>summary {
+        display: none;
+      }
+
+      #deskEdOverlay .de-box {
+        border: 0;
+        padding: 2px 2px 6px;
+      }
+
+      #deskEdOverlay .de-looks {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+
+      #deskEdOverlay .de-row input[type=range]::-webkit-slider-thumb {
+        width: 22px;
+        height: 22px;
+        margin-top: -8.5px;
+      }
+
+      #deskEdOverlay .de-row input[type=range] {
+        height: 30px;
+      }
+
+      #deskEdOverlay .de-tools-bar {
+        display: flex;
+        flex: none;
+        gap: 0;
+        overflow-x: auto;
+        padding: 4px 4px;
+        border-top: 1px solid var(--line, #eee);
+        background: #fff;
+      }
+
+      .de-tool {
+        flex: 1 1 0;
+        min-width: 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 6px 1px;
+        border: 0;
+        border-radius: 10px;
+        background: none;
+        color: #6B666C;
+        font: 700 10.5px 'Manrope', sans-serif;
+        letter-spacing: -.01em;
+        cursor: pointer;
+      }
+
+      .de-tool i {
+        font-style: normal;
+        font-size: 18px;
+        line-height: 1.1;
+      }
+
+      .de-tool[aria-selected=true] {
+        background: #f2efea;
+        color: #1C1A1E;
+      }
+
+      #deskEdOverlay .desk-foot {
+        position: relative;
+        flex-wrap: nowrap;
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+        gap: 8px;
+      }
+
+      #deskEdOverlay .desk-foot>.desk-btn:not(#deskEdMore):not(#deskEdApply) {
+        display: none !important;
+      }
+
+      #deskEdOverlay .desk-foot>.sp {
+        display: none;
+      }
+
+      #deskEdOverlay #deskEdApply {
+        flex: 1;
+        padding: 11px 12px;
+      }
+
+      #deskEdOverlay .de-more-menu:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        position: absolute;
+        left: 10px;
+        bottom: calc(100% + 6px);
+        min-width: 240px;
+        padding: 8px;
+        background: #fff;
+        border: 1px solid rgba(0, 0, 0, .1);
+        border-radius: 14px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, .2);
+        z-index: 5;
+      }
+
+      #deskEdOverlay .de-more-menu .desk-btn {
+        text-align: left;
+        padding: 10px 12px;
+      }
+    }
+
+    /* Masks: Add / Subtract areas, and the blemish remover */
+    .de-comb { margin: 2px 0 8px; padding: 6px; border-radius: 10px; background: rgba(0, 0, 0, .035); }
+    .de-comb-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .de-comb-part { display: inline-flex; align-items: stretch; border: 1px solid rgba(0, 0, 0, .15); border-radius: 999px; overflow: hidden; background: #fff; font-size: 12px; }
+    .de-comb-part.sub { border-color: rgba(200, 40, 60, .45); }
+    .de-comb-part.active { box-shadow: 0 0 0 2px #1C1A1E inset; }
+    .de-comb-part button { border: 0; background: none; padding: 4px 9px; font: inherit; color: inherit; cursor: pointer; }
+    .de-comb-part button+button { padding: 4px 8px; border-left: 1px solid rgba(0, 0, 0, .1); opacity: .6; }
+    .de-comb-ops { display: flex; gap: 6px; }
+    .de-comb-ops select { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(0, 0, 0, .18); background: #fff; font: inherit; font-size: 12.5px; }
+    #deskEdHealOn.active { background: #1C1A1E; color: #fff; }
 
     /* Quick shot (included extra) */
     .qs-ov {
@@ -39492,7 +40310,7 @@
               <button type="button" class="desk-btn" id="deskViewBtn" disabled
                 title="Crop and reframe: zoom in and drag the photo (or use the arrows) so the people are centred, before you make the print &amp; QR.">✂ Crop &amp; Reframe</button>
               <button type="button" class="desk-btn" id="deskEdit" disabled
-                title="Optional: adjust brightness, contrast, warmth or colour of the selected photo. The print and the guest's QR photo both use the edited version.">✎
+                title="Adjust the look of the selected photo (shortcut E, or tap the pencil on a photo). The print and the guest's QR photo both use the edited version.">✎
                 Edit photo</button>
               <button type="button" class="desk-btn" id="deskQueuePrintBtn" disabled
                 title="Add this framed or original print to the Prints queue so you can Bulk Print All later without printing right away.">➕ Queue print</button>
@@ -39708,56 +40526,111 @@
   </div>
   <!-- Photographer desk: optional edit of one photo. Apply = the print AND the guest's QR photo use the edited version. -->
   <div class="desk-ov" id="deskEdOverlay" style="z-index:9600" hidden role="dialog" aria-label="Edit photo">
-    <div class="desk-card" style="width:min(900px,100%)">
-      <div class="desk-head"><b id="deskEdTitle">✎ Edit photo</b><span class="sp"></span><button type="button" class="desk-btn"
+    <div class="desk-card de-card">
+      <div class="desk-head"><button type="button" class="desk-btn de-phone-only" id="deskEdCancelTop" aria-label="Cancel">&#10005;</button><b id="deskEdTitle">✎ Edit photo</b><span class="sp"></span><button type="button" class="desk-btn de-phone-only" id="deskEdResetTop">Reset</button><button type="button" class="desk-btn de-desk-only"
           id="deskEdCancel">Cancel</button></div>
       <div class="de-body">
-        <div class="de-pv"><canvas id="deskEdCanvas"></canvas></div>
+        <div class="de-left">
+          <div class="de-bar" role="toolbar" aria-label="Photo tools">
+            <button type="button" class="desk-btn de-auto" id="deskEdAutoBtn" title="One tap fixes brightness, white balance and colour for this photo (Ctrl+U)">&#10022; Auto fix</button>
+            <span class="de-bar-grp">
+              <button type="button" class="desk-btn" id="deskEdUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>&#8630; Undo</button>
+              <button type="button" class="desk-btn" id="deskEdRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled>&#8631; Redo</button>
+            </span>
+            <span class="de-bar-grp">
+              <button type="button" class="desk-btn" id="deskEdSplitBtn" aria-pressed="false" title="Original on the left, your edit on the right. Drag the bar under the photo to move the line (Y).">&#9703; Before / after</button>
+              <button type="button" class="desk-btn" id="deskEdHold" title="Press and hold to see the original photo (or hold the \ key)">&#128065; Hold to compare</button>
+            </span>
+            <span class="de-crop-row" id="deskEdCropRow">
+              <button type="button" class="desk-btn" id="deskEdCropBtn" title="Zoom in and drag to centre the people. The print and the guest's QR photo both use this crop.">✂ Crop</button>
+              <span class="de-crop-info" id="deskEdCropInfo">Not cropped</span>
+            </span>
+          </div>
+          <div class="de-pv"><canvas id="deskEdCanvas"></canvas><input type="range" id="deskEdSplitPos" min="3" max="97" step="1" value="50" hidden aria-label="Before / after divider"></div>
+        </div>
         <div class="de-ctl">
-          <div class="de-crop-row" id="deskEdCropRow">
-            <button type="button" class="desk-btn" id="deskEdCropBtn" title="Zoom in and drag to centre the people. The print and the guest's QR photo both use this crop.">✂ Crop &amp; reframe</button>
-            <span class="de-crop-info" id="deskEdCropInfo">Not cropped</span>
+          <div class="de-hist-wrap" title="Histogram: dark tones on the left, bright tones on the right. A bar piled up against an edge means detail is lost there."><canvas id="deskEdHist" width="256" height="64" aria-label="Histogram of the edited photo"></canvas></div>
+          <div class="de-tabs" role="tablist" aria-label="Edit tools">
+            <button type="button" role="tab" class="de-tab" id="deskEdTab_looks" data-tab="looks" aria-selected="true"><span>&#127912; Looks</span><i class="de-tbadge" id="deskEdTB_looks" hidden></i></button>
+            <button type="button" role="tab" class="de-tab" id="deskEdTab_adjust" data-tab="adjust" aria-selected="false"><span>&#127898; Adjust</span><i class="de-tbadge" id="deskEdTB_adjust" hidden></i></button>
+            <button type="button" role="tab" class="de-tab" id="deskEdTab_retouch" data-tab="retouch" aria-selected="false"><span>&#10024; Retouch</span><i class="de-tbadge" id="deskEdTB_retouch" hidden></i></button>
           </div>
-          <div class="de-presets" id="deskEdPresets"></div>
-          <div class="de-mypresets" id="deskEdMyPresets" style="margin:6px 0 8px;">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;"><b style="font-size:12.5px;">My presets</b><span class="sp" style="flex:1;"></span><button type="button" class="desk-btn" id="deskEdMySave" title="Save these slider settings as your own preset (kept on your licence code, on every device)">+ Save current</button></div>
-            <div class="de-presets" id="deskEdMyList"></div>
-            <div id="deskEdMyMenu" hidden style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;padding:6px;border:1px dashed rgba(0,0,0,.2);border-radius:10px;"></div>
-          </div>
-          <div id="deskEdSliders"></div>
-          <div class="de-skin" id="deskEdSkin" style="margin:8px 0 4px;padding:8px 10px;border:1px solid rgba(0,0,0,.1);border-radius:12px;">
-            <label class="de-auto-chk" style="margin:0;"><input type="checkbox" id="deskEdSkinOn"><span>&#10024; Skin tone enhance (brighter, softer skin)</span></label>
-            <button type="button" class="desk-btn" style="margin:6px 0 2px;" id="deskEdSkinShow" hidden aria-pressed="false" title="Tap to see which parts of the photo are treated as skin (shown pink). Tap again to hide.">&#9675; Show skin areas</button>
-            <div id="deskEdSkinSliders" hidden></div>
-          </div>
-          <div class="de-masks" id="deskEdMasks" style="margin:8px 0 4px;padding:8px 10px;border:1px solid rgba(0,0,0,.1);border-radius:12px;">
-            <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;"><b style="font-size:12.5px;">&#127917; Masks</b><span class="de-note" style="margin:0;">Change only part of the photo, like Lightroom. Add one:</span></div>
-            <div class="de-presets" id="deskEdMaskAdd" style="margin-top:6px;"></div>
-            <div class="de-presets" id="deskEdMaskList" style="margin-top:4px;"></div>
-            <div id="deskEdMaskPanel" hidden></div>
-          </div>
-          <label class="de-auto-chk" id="deskEdAutoWrap">
-            <input type="checkbox" id="deskEdAutoDefault">
-            <span>Auto-apply this look to new incoming photos</span>
-          </label>
-          <button type="button" class="de-adv-toggle" id="deskEdAdvToggle" aria-expanded="false" aria-controls="deskEdAdvPanel">
-            <span>⚙ Advanced options</span>
-            <span class="de-adv-badge" id="deskEdAdvBadge">Dark venue · High-ISO ▾</span>
-          </button>
-          <div class="de-adv-panel" id="deskEdAdvPanel" hidden>
-            <div class="de-adv-head">Dark / High-ISO Venue Tools</div>
-            <div class="de-presets" id="deskEdAdvPresets"></div>
-            <div id="deskEdAdvSliders"></div>
-          </div>
-          <p class="de-note">Tip: Quick tweaks work great as-is; open <b>Advanced options</b> for high-ISO DSLR shadow recovery, highlight protection, and crispness. Original file stays untouched.</p>
+          <section class="de-sec" data-sec="looks" role="tabpanel" aria-labelledby="deskEdTab_looks">
+            <p class="de-hint">Tap a look to try it on this photo. Use <b>Amount</b> to make it stronger or softer.</p>
+            <div class="de-presets de-looks" id="deskEdPresets"></div>
+            <div class="de-row de-amt" id="deskEdAmtRow" hidden><div class="de-lbl"><span>Amount</span><b id="deskEdAmtV">100%</b></div><input type="range" id="deskEdAmt" min="0" max="150" step="5" value="100"></div>
+            <div class="de-box de-mypresets" id="deskEdMyPresets">
+              <div class="de-box-head"><b>My presets</b><span class="sp" style="flex:1;"></span><button type="button" class="desk-btn" id="deskEdMySave" title="Save these slider settings as your own preset (kept on your licence code, on every device)">+ Save current</button></div>
+              <div class="de-presets" id="deskEdMyList"></div>
+              <div id="deskEdMyMenu" hidden style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;padding:6px;border:1px dashed rgba(0,0,0,.2);border-radius:10px;"></div>
+            </div>
+            <div class="de-box">
+              <div class="de-box-head"><b>Same look on other photos</b></div>
+              <div class="de-presets" style="margin-bottom:4px;">
+                <button type="button" class="desk-btn" id="deskEdCopy" title="Copy these settings (Ctrl+Shift+C)">&#10697; Copy settings</button>
+                <button type="button" class="desk-btn" id="deskEdPaste" title="Paste copied settings on this photo (Ctrl+Shift+V)" disabled>&#128203; Paste settings</button>
+              </div>
+              <label class="de-auto-chk" id="deskEdAutoWrap">
+                <input type="checkbox" id="deskEdAutoDefault">
+                <span>Auto-apply this look to new incoming photos</span>
+              </label>
+            </div>
+            <button type="button" class="de-adv-toggle" id="deskEdAdvToggle" aria-expanded="false" aria-controls="deskEdAdvPanel">
+              <span>&#127769; Dark venue / high-ISO looks</span>
+              <span class="de-adv-badge" id="deskEdAdvBadge">Show &#9662;</span>
+            </button>
+            <div class="de-adv-panel" id="deskEdAdvPanel" hidden>
+              <div class="de-adv-head">For dim rooms and noisy photos</div>
+              <div class="de-presets" id="deskEdAdvPresets"></div>
+              <div id="deskEdAdvSliders"></div>
+            </div>
+          </section>
+          <section class="de-sec" data-sec="adjust" role="tabpanel" aria-labelledby="deskEdTab_adjust" hidden>
+            <p class="de-hint">Drag a slider to change the photo. Tap <b>&#8634;</b> or double-click a slider to put it back.</p>
+            <div id="deskEdSliders"></div>
+          </section>
+          <section class="de-sec" data-sec="retouch" role="tabpanel" aria-labelledby="deskEdTab_retouch" hidden>
+            <div class="de-box de-skin" id="deskEdSkin">
+              <label class="de-auto-chk" style="margin:0;"><input type="checkbox" id="deskEdSkinOn"><span>&#10024; Skin tone enhance (brighter, softer skin)</span></label>
+              <button type="button" class="desk-btn" style="margin:6px 0 2px;" id="deskEdSkinShow" hidden aria-pressed="false" title="Tap to see which parts of the photo are treated as skin (shown pink). Tap again to hide.">&#9675; Show skin areas</button>
+              <div id="deskEdSkinSliders" hidden></div>
+            </div>
+            <div class="de-box de-heal" id="deskEdHeal">
+              <div class="de-box-head"><b>&#129657; Remove blemishes</b><span class="sp" style="flex:1;"></span><span class="de-note" id="deskEdHealCount" style="margin:0;">No spots removed</span></div>
+              <p class="de-hint" style="margin:0 0 6px;">Tap a pimple, mark or speck of dust on the photo and it is covered with clean skin from around it.</p>
+              <div class="de-presets"><button type="button" class="desk-btn" id="deskEdHealOn" aria-pressed="false">&#129657; Tap spots to remove</button><button type="button" class="desk-btn" id="deskEdHealUndo" disabled>&#8630; Undo spot</button><button type="button" class="desk-btn" id="deskEdHealClear" disabled>Clear all</button></div>
+              <div id="deskEdHealOpts" hidden><div id="deskEdHealSizeHost"></div></div>
+            </div>
+            <div class="de-box de-masks" id="deskEdMasks">
+              <div class="de-box-head"><b>&#127917; Masks</b></div>
+              <p class="de-hint" style="margin:0 0 6px;">Change only part of the photo, like the sky, a face or one side. Add one:</p>
+              <div class="de-presets" id="deskEdMaskAdd" style="margin-top:6px;"></div>
+              <div class="de-presets" id="deskEdMaskList" style="margin-top:4px;"></div>
+              <div id="deskEdMaskPanel" hidden></div>
+            </div>
+          </section>
+          <p class="de-note">Your original photo file is never changed. Shortcuts: Ctrl+Z undo, Ctrl+U Auto fix, Y before / after, hold \ to compare.</p>
         </div>
       </div>
-      <div class="desk-foot"><button type="button" class="desk-btn" id="deskEdHold">Hold to compare</button><button
+      <!-- Phones: one tool at a time, picked here (like Snapseed). Hidden on wider screens, where the tabs above are used. -->
+      <div class="de-tools-bar" id="deskEdToolBar" role="tablist" aria-label="Edit tools">
+        <button type="button" role="tab" class="de-tool" data-tool="looks"><i>&#127912;</i>Looks</button>
+        <button type="button" role="tab" class="de-tool" data-tool="light"><i>&#9728;</i>Light</button>
+        <button type="button" role="tab" class="de-tool" data-tool="color"><i>&#127752;</i>Colour</button>
+        <button type="button" role="tab" class="de-tool" data-tool="fx"><i>&#10024;</i>Effects</button>
+        <button type="button" role="tab" class="de-tool" data-tool="detail"><i>&#128269;</i>Detail</button>
+        <button type="button" role="tab" class="de-tool" data-tool="skin"><i>&#128522;</i>Skin</button>
+        <button type="button" role="tab" class="de-tool" data-tool="heal"><i>&#129657;</i>Heal</button>
+        <button type="button" role="tab" class="de-tool" data-tool="masks"><i>&#127917;</i>Masks</button>
+        <button type="button" class="de-tool" data-tool="crop"><i>&#9986;</i>Crop</button>
+      </div>
+      <div class="desk-foot"><button
           type="button" class="desk-btn" id="deskEdReset">Reset</button><span class="sp"></span><button type="button"
           class="desk-btn" id="deskEdApplyAll" hidden>Apply to all</button><button type="button"
           class="desk-btn" id="deskEdApplyAuto" title="Apply this edit to the selected photo and automatically apply it to newly queued photos">Apply + auto new</button><button type="button"
           class="desk-btn" id="deskEdApplyQueue" style="border-color:#2EA66B;color:#145a35;background:#eef9f2;" title="Apply edits and add straight to the Prints queue for Bulk Print All">➕ Apply &amp; Add to Print Queue</button><button type="button"
-          class="desk-btn primary" id="deskEdApply">Apply to print + QR</button></div>
+          class="desk-btn de-phone-only" id="deskEdMore" aria-expanded="false" aria-haspopup="menu">&#8943; More</button><button type="button"
+          class="desk-btn primary" id="deskEdApply">Apply to print + QR</button><div class="de-more-menu" id="deskEdMoreMenu" role="menu" hidden></div></div>
     </div>
   </div>
   <!-- Photographer desk: View first & adjust framing (zoom in/out, move left/right/up/down) before Make print + QR -->
@@ -76797,7 +77670,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 var slotCrops = m.crops ? Object.assign({}, m.crops) : deskCropsForPicks(picks, spots);
                 if (m.original) {
                   raw = await quickDecode(picks[0].blob);
-                  try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
+                  try { await deskMasksReady(raw, picks[0].adj); } catch (e) { } try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
                   var croppedRaw = deskApplyCropToOriginal(raw, slotCrops[0] || picks[0].crop, typeof printSize !== 'undefined' ? printSize : '4x6');
                   if (croppedRaw !== raw) { pbReleaseCanvas(raw); raw = croppedRaw; }
                 }
@@ -77119,7 +77992,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { bmp = await createImageBitmap(it.blob, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(it.blob); }
         var c;
         try { c = pbSteppedDecodeBitmap(bmp, 760); } finally { try { bmp.close(); } catch (e) { } }
-        try { deskApplyAdj(c, it.adj); } catch (e) { }
+        try { await deskMasksReady(c, it.adj); } catch (e) { } try { deskApplyAdj(c, it.adj); } catch (e) { }
         if (useFilter) { try { applyFilterToCanvas(c); } catch (e) { } }
         c._isShot = true;
         it._pvCanvas = c; it._pvSig = fSig;
@@ -77207,7 +78080,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var bmp;
               try { bmp = await createImageBitmap(shown[0].blob, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(shown[0].blob); }
               try { rawSrc = pbSteppedDecodeBitmap(bmp, 960); } finally { try { bmp.close(); } catch (e) { } }
-              try { deskApplyAdj(rawSrc, shown[0].adj); } catch (e) { }
+              try { await deskMasksReady(rawSrc, shown[0].adj); } catch (e) { } try { deskApplyAdj(rawSrc, shown[0].adj); } catch (e) { }
               var pKey0 = (typeof printSize !== 'undefined' && printSize) ? printSize : '4x6';
               var crOrig = deskApplyCropToOriginal(rawSrc, shown[0].crop, pKey0);
               if (crOrig !== rawSrc) { pbReleaseCanvas(rawSrc); rawSrc = crOrig; }
@@ -77436,7 +78309,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var slotCrops = deskCropsForPicks(b.picks, spots);
               if (b.original) {
                 var raw = await quickDecode(b.picks[0].blob);
-                try { deskApplyAdj(raw, b.picks[0].adj); } catch (e) { }
+                try { await deskMasksReady(raw, b.picks[0].adj); } catch (e) { } try { deskApplyAdj(raw, b.picks[0].adj); } catch (e) { }
                 var crRaw = deskApplyCropToOriginal(raw, slotCrops[0], typeof printSize !== 'undefined' ? printSize : '4x6');
                 if (crRaw !== raw && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(raw);
                 outCv = crRaw;
@@ -77587,6 +78460,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             b.appendChild(ob);
           }
           if (it.adj) { var ed = document.createElement('span'); ed.className = 'edited'; ed.textContent = '\u270E Edited'; b.appendChild(ed); }
+          if (!deskBulkMode && !it.bad) { var te = document.createElement('span'); te.className = 'desk-tile-edit'; te.setAttribute('role', 'button'); te.setAttribute('aria-label', 'Edit this photo'); te.title = 'Edit this photo (E)'; te.textContent = '\u270E'; b.appendChild(te); }
           if (it.used) { var dn = document.createElement('span'); dn.className = 'done'; dn.textContent = it.printed ? 'Printed' : 'Queued'; b.appendChild(dn); }
           deskGrid.appendChild(b);
         });
@@ -77616,7 +78490,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
             c.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, c.width, c.height);
             try { bmp.close(); } catch (e) { }
-            try { deskApplyAdj(c, it.adj); } catch (e) { }
+            try { await deskMasksReady(c, it.adj); } catch (e) { } try { deskApplyAdj(c, it.adj); } catch (e) { }
             it.thumb = c.toDataURL('image/jpeg', 0.7);
             var k2 = Math.min(1, 150 / Math.max(c.width, c.height));
             c2 = document.createElement('canvas');
@@ -77700,7 +78574,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var maxSide = (typeof isLowRamIos === 'function' && isLowRamIos()) ? 1920 : (LOCALSHARE ? Math.min(3600, offlineShotMaxPx()) : 2400);
         var c;
         try { c = pbSteppedDecodeBitmap(bmp, maxSide); } finally { try { bmp.close(); } catch (e) { } }
-        try { deskApplyAdj(c, it.adj); } catch (e) { }
+        try { await deskMasksReady(c, it.adj); } catch (e) { } try { deskApplyAdj(c, it.adj); } catch (e) { }
         if (useFilter) {
           if (typeof dateStamp !== 'undefined' && dateStamp) {
             var rawCopy = document.createElement('canvas');
@@ -78114,7 +78988,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           for (var i = 0; i < spots; i++) shots.push(await deskCanvas(picks[Math.min(i, picks.length - 1)], tpl));
           if (original) {
             raw = await quickDecode(picks[0].blob);
-            try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
+            try { await deskMasksReady(raw, picks[0].adj); } catch (e) { } try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
             var crRaw = deskApplyCropToOriginal(raw, slotCrops[0], typeof printSize !== 'undefined' ? printSize : '4x6');
             if (crRaw !== raw) { pbReleaseCanvas(raw); raw = crRaw; }
           }
@@ -78283,6 +79157,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       };
 
       // ---- Optional per-photo edit: quick tweaks by default + collapsible Advanced Options (dark / high-ISO DSLR) ----
+      /*@include camera/develop-engine.js*/
       var DESK_ADJ_KEYS = [
         ['b', 'Exposure / Brightness', -60, 60],
         ['c', 'Contrast', -50, 50],
@@ -78293,6 +79168,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var DESK_ADV_KEYS = [
         ['sh', 'Shadows (lift dark faces)', -40, 100],
         ['hi', 'Highlights (save flash / whites)', -100, 40],
+        ['wh', 'Whites (brightest parts)', -100, 100],
+        ['bk', 'Blacks (darkest parts)', -100, 100],
+        ['tmp', 'Temp (blue ↔ yellow)', -100, 100],
+        ['tnt', 'Tint (green ↔ magenta)', -100, 100],
+        ['vib', 'Vibrance (dull colours more)', -100, 100],
         ['cn', 'Color grain removal (chroma)', 0, 100],
         ['sp', 'Crispness / Detail (post-NR)', 0, 100]
       ];
@@ -78309,7 +79189,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ['skrd', 'Even out redness', 0, 100]
       ];
       var DESK_SKIN_DEFAULT = { skb: 35, sks: 40 };
-      var DESK_ALL_ADJ_KEYS = DESK_ADJ_KEYS.concat(DESK_ADV_KEYS, DESK_SKIN_KEYS);
+      // Effects and the Colour mixer (camera/develop-engine.js). Mixer keys: m + colour letter (pbDevRef.MIX) + h / s / l.
+      var DESK_FX_KEYS = [
+        ['cla', 'Clarity (punchy \u2194 soft)', -100, 100],
+        ['dhz', 'Dehaze (clear \u2194 misty)', -100, 100],
+        ['vig', 'Vignette (dark \u2194 light edges)', -100, 100],
+        ['grn', 'Grain (film look)', 0, 100]
+      ];
+      var DESK_MIX_KEYS = [];
+      [['h', 'hue'], ['s', 'saturation'], ['l', 'luminance']].forEach(function (t) {
+        pbDevRef.MIX.forEach(function (c, i) { DESK_MIX_KEYS.push(['m' + c + t[0], pbDevRef.MIX_NAMES[i] + ' ' + t[1], -100, 100]); });
+      });
+      var DESK_ALL_ADJ_KEYS = DESK_ADJ_KEYS.concat(DESK_ADV_KEYS, DESK_SKIN_KEYS, DESK_FX_KEYS, DESK_MIX_KEYS);
+      // Lightroom-style panels in the Edit photo window (the keys above, regrouped; the Colour panel also holds the mixer).
+      var DESK_PANELS = [
+        { id: 'light', label: '\u2600 Light', sub: 'brightness & contrast', keys: ['b', 'c', 'hi', 'sh', 'wh', 'bk'], open: true },
+        { id: 'color', label: '\uD83C\uDFA8 Colour', sub: 'warm, cool, colourful', keys: ['tmp', 'tnt', 'w', 'vib', 's'], open: true, mixer: true },
+        { id: 'fx', label: '\u2728 Effects', sub: 'punch, haze, edges, grain', keys: ['cla', 'dhz', 'vig', 'grn'] },
+        { id: 'detail', label: '\uD83D\uDD0D Detail', sub: 'sharpness & noise', keys: ['sp', 'n', 'cn'] }
+      ];
       var DESK_ADJ_PRESETS = [
         ['Original', {}],
         ['Clean & Bright', { b: 18, c: 6, n: 45, s: 6 }],
@@ -78319,7 +79217,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ['Cool', { w: -26 }],
         ['Crisp', { c: 16, s: 24 }],
         ['Black & white', { c: 16, s: -100 }],
-        ['Bright & soft skin', { skb: 35, sks: 40 }]
+        ['Bright & soft skin', { skb: 35, sks: 40 }],
+        ['Vivid', { c: 8, vib: 32, cla: 14 }],
+        ['Soft & airy', { b: 14, c: -10, hi: -18, sh: 20, dhz: -14 }],
+        ['Moody', { b: -6, c: 16, bk: -14, s: -14, vig: 30 }],
+        ['Film', { c: -6, w: 8, s: -10, bk: 10, grn: 26 }]
       ];
       var DESK_ADV_PRESETS = [
         ['Dim Venue (ISO 1600\u20133200)', { b: 14, c: 6, n: 45, cn: 50, sh: 38, hi: -26, sp: 24 }],
@@ -78340,6 +79242,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
         });
         if (a && Array.isArray(a.mk)) { var mk = deskMasksClean(a.mk, true); if (mk.length) { o.mk = mk; any = true; } }   // masks: ui/desk-masks.js
+        if (a && Array.isArray(a.hl)) { var hl = deskHealClean(a.hl); if (hl.length) { o.hl = hl; any = true; } }   // blemish spots
         return any ? o : null;
       }
       try {
@@ -78452,20 +79355,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           deskDenoisePass(d, w, h, 0, cAmt * 0.72, 1, chromaThresh * 1.15, Math.max(2, baseStep * 2));
         }
       }
-      function deskBuildToneLut(b, sh, hi, c) {
+      // Tone curve as a 256-step table (0..255 out). The curve itself is pbDevRef.tone (camera/develop-engine.js), shared
+      // with the GPU shader: filmic exposure, shadows, highlights, whites, blacks, contrast.
+      function deskBuildToneLut(P) {
         var lut = new Float32Array(256);
-        var hasExp = !!b, g = hasExp ? Math.pow(2, (b / 32) * 1.15) : 1;
-        var sAmt = (sh || 0) / 100, hAmt = (hi || 0) / 100, cf = 1 + (c || 0) / 100;
-        for (var i = 0; i < 256; i++) {
-          var t = i / 255;
-          // Filmic rational EV curve: lifts faces & midtones smoothly while preserving black depth & bright dress detail.
-          if (hasExp) t = (t * g) / (1 + t * (g - 1));
-          if (sAmt) t += sAmt * 0.48 * Math.pow(1 - t, 2.2) * (1 - Math.exp(-t * 14));
-          if (hAmt) t += hAmt * 0.30 * (t * t) * (1 - t * 0.15);
-          if (t < 0) t = 0; else if (t > 1) t = 1;
-          if (cf !== 1) t = (t - 0.5) * cf + 0.5;
-          lut[i] = t < 0 ? 0 : (t > 1 ? 255 : t * 255);
-        }
+        for (var i = 0; i < 256; i++) lut[i] = pbDevRef.tone(i / 255, P) * 255;
         return lut;
       }
       function deskSharpenLumaData(d, w, h, sp) {
@@ -78494,31 +79388,50 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function deskApplyAdj(c, adj) {
         adj = deskAdjClean(adj); if (!adj || !c) return;
-        var src = adj.mk ? deskMaskSrc(c) : null;   // masks are found on the photo before any change
+        // Masks are found on the photo before any change. Before healing too: a spot doesn't move hair or faces, and the
+        // editor can then keep its AI results while spots are added.
+        var src = adj.mk ? deskMaskSrc(c) : null;
+        if (adj.hl) deskHealSpots(c, adj.hl);   // blemishes first, so every other change applies to the healed skin
         deskApplyGlobal(c, adj);
         if (adj.mk) deskApplyMasks(c, adj.mk, src);
       }
       // The whole-photo sliders (adj already clean). Masks run this again with their own sliders on the masked part.
-      function deskApplyGlobal(c, adj) {
+      // While the Desk editor is open (pbDevelop.ready) the tone / colour / sharpen part runs on the GPU in one pass; noise
+      // reduction and skin stay on the CPU. Closed editor, old device or any GPU trouble: the CPU code below, same maths.
+      // map (optional): the clarity / dehaze brightness map of this photo (pbDevRef.buildMap); the editor keeps one per photo.
+      function deskApplyGlobal(c, adj, map) {
         if (!adj || !c) return;
         var ctx = c.getContext('2d', { willReadFrequently: true }), w = c.width, h = c.height;
-        if (!(adj.n > 0 || adj.cn > 0 || adj.b || adj.sh || adj.hi || adj.c || adj.w || adj.s || adj.sp > 0)) { if (deskSkinActive(adj)) deskSkinPass(c, adj, false); return; }
-        var img = ctx.getImageData(0, 0, w, h), d = img.data, i;
-        if (adj.n > 0 || adj.cn > 0) deskDenoiseData(d, w, h, adj.n || 0, adj.cn || 0);
-        if (adj.b || adj.sh || adj.hi || adj.c || adj.w || adj.s) {
-          var hasLut = !!(adj.b || adj.sh || adj.hi || adj.c);
-          var lut = hasLut ? deskBuildToneLut(adj.b || 0, adj.sh || 0, adj.hi || 0, adj.c || 0) : null;
-          var sf = 1 + (adj.s || 0) / 100, wo = (adj.w || 0) * 0.4;
-          for (i = 0; i < d.length; i += 4) {
-            var r = lut ? lut[d[i]] : d[i];
-            var g = lut ? lut[d[i + 1]] : d[i + 1];
-            var b = lut ? lut[d[i + 2]] : d[i + 2];
-            if (sf !== 1) { var y = 0.299 * r + 0.587 * g + 0.114 * b; r = y + (r - y) * sf; g = y + (g - y) * sf; b = y + (b - y) * sf; }
-            if (wo) { r += wo; b -= wo; }
-            d[i] = r; d[i + 1] = g; d[i + 2] = b;
+        var nr = adj.n > 0 || adj.cn > 0, pt = pbDevRef.active(adj);
+        if (!(nr || pt)) { if (deskSkinActive(adj)) deskSkinPass(c, adj, false); return; }
+        var img = null, d, i;
+        if (nr) { img = ctx.getImageData(0, 0, w, h); deskDenoiseData(img.data, w, h, adj.n || 0, adj.cn || 0); }
+        if (pt && pbDevelop.ready()) {
+          if (img) { ctx.putImageData(img, 0, 0); img = null; }
+          if (pbDevelop.apply(c, adj, map)) { if (deskSkinActive(adj)) deskSkinPass(c, adj, false); return; }
+        }
+        var P = pbDevRef.prep(adj);
+        if (P.needMap && !map) { if (img) { ctx.putImageData(img, 0, 0); img = null; } map = pbDevRef.buildMap(c); }
+        if (!img) img = ctx.getImageData(0, 0, w, h);
+        d = img.data;
+        if (adj.b || adj.sh || adj.hi || adj.c || adj.w || adj.s || !pbDevRef.simple(P)) {
+          if (pbDevRef.simple(P)) {
+            // Old sliders only: the original tight loop (same speed and result as before the new sliders were added).
+            var lut = (P.hasExp || P.sh || P.hi || P.wh || P.bk || P.cf !== 1) ? deskBuildToneLut(P) : null;
+            var sf = P.sf, wo = P.wo;
+            for (i = 0; i < d.length; i += 4) {
+              var r0 = lut ? lut[d[i]] : d[i], g0 = lut ? lut[d[i + 1]] : d[i + 1], b0 = lut ? lut[d[i + 2]] : d[i + 2];
+              if (sf !== 1) { var y0 = 0.299 * r0 + 0.587 * g0 + 0.114 * b0; r0 = y0 + (r0 - y0) * sf; g0 = y0 + (g0 - y0) * sf; b0 = y0 + (b0 - y0) * sf; }
+              if (wo) { r0 += wo; b0 -= wo; }
+              d[i] = r0; d[i + 1] = g0; d[i + 2] = b0;
+            }
+          } else {
+            // New Lightroom-style sliders: the shader's dev() over the whole photo (vignette / clarity use the position).
+            pbDevRef.devData(d, w, h, P, map);
           }
         }
         if (adj.sp > 0) deskSharpenLumaData(d, w, h, adj.sp);
+        if (P.grn) pbDevRef.grainData(d, w, h, P);
         ctx.putImageData(img, 0, 0);
         if (deskSkinActive(adj)) deskSkinPass(c, adj, false);
       }
@@ -78672,29 +79585,122 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var deskEdAdvSl = document.getElementById('deskEdAdvSliders'), deskEdAdvPre = document.getElementById('deskEdAdvPresets');
       var deskEdAdvPanel = document.getElementById('deskEdAdvPanel'), deskEdAdvToggle = document.getElementById('deskEdAdvToggle'), deskEdAdvBadge = document.getElementById('deskEdAdvBadge');
       var deskEdAutoDefault = document.getElementById('deskEdAutoDefault');
+      // Noise reduction is the slowest step: the editor keeps the de-noised photo and only redoes it when Noise reduction or
+      // Color grain removal change, so dragging any other slider only reruns the fast part. One entry for the full photo and
+      // one for the small drag preview. Draws it on ctx and returns the sliders still to apply (without n / cn).
+      function deskEdNrCached(ctx, b, adj) {
+        if (!(adj.n > 0 || adj.cn > 0)) return adj;
+        var list = deskEd.nrCache || (deskEd.nrCache = []), n = adj.n || 0, cn = adj.cn || 0, nc = null, i;
+        for (i = 0; i < list.length; i++) if (list[i].base === b) nc = list[i];
+        if (!(nc && nc.n === n && nc.cn === cn)) {
+          deskDenoiseOnly(ctx, b.width, b.height, n, cn);
+          if (!nc) { nc = { cv: document.createElement('canvas'), base: b }; list.push(nc); if (list.length > 2) list.shift().cv.width = 0; }
+          nc.cv.width = b.width; nc.cv.height = b.height; nc.cv.getContext('2d').drawImage(ctx.canvas, 0, 0);
+          nc.n = n; nc.cn = cn;
+        } else ctx.drawImage(nc.cv, 0, 0);
+        var rest = Object.assign({}, adj); delete rest.n; delete rest.cn;
+        return rest;
+      }
+      function deskDenoiseOnly(ctx, w, h, n, cn) {
+        var img = ctx.getImageData(0, 0, w, h); deskDenoiseData(img.data, w, h, n, cn); ctx.putImageData(img, 0, 0);
+      }
+      // Clarity / Dehaze brightness map: made once per photo (and noise setting), from the (de-noised) photo on ctx.
+      function deskEdMapCached(ctx, adj) {
+        if (!(adj.cla || adj.dhz)) return null;
+        var mc = deskEd.mapCache, n = adj.n || 0, cn = adj.cn || 0;
+        var ph = deskEd.lookBase || deskEd.base;
+        if (mc && mc.photo === ph && mc.n === n && mc.cn === cn) return mc.map;
+        var map = pbDevRef.buildMap(ctx.canvas);
+        deskEd.mapCache = { photo: ph, n: n, cn: cn, map: map };
+        return map;
+      }
+      // The look (whole photo + masks) drawn on ctx, which already holds b. Used by the full repaint and the drag preview.
+      function deskEdRenderLook(ctx, b, adjC) {
+        if (!adjC) return;
+        var cv = ctx.canvas, rest, map;
+        if (adjC.mk) {
+          // With masks: the whole-photo look is kept between repaints, so dragging a mask only redoes the masks.
+          var g = Object.assign({}, adjC); delete g.mk;
+          var slot = b === deskEd.pBase ? 'gCacheP' : 'gCache';   // the small drag copy keeps its own
+          var gSig = JSON.stringify(g), gc = deskEd[slot];
+          if (gc && gc.sig === gSig && gc.base === b) ctx.drawImage(gc.cv, 0, 0);
+          else {
+            rest = deskEdNrCached(ctx, b, g); map = deskEdMapCached(ctx, g);
+            deskApplyGlobal(cv, rest, map);
+            if (!gc) gc = deskEd[slot] = { cv: document.createElement('canvas') };
+            gc.cv.width = b.width; gc.cv.height = b.height; gc.cv.getContext('2d').drawImage(cv, 0, 0); gc.sig = gSig; gc.base = b;
+          }
+          // Masks are found on the unedited photo (same as deskApplyAdj): one AI run per photo, not per spot or size.
+          if (!deskEd.mSrc || deskEd.mSrcBase !== deskEd.base) { deskEd.mSrc = deskMaskSrc(deskEd.base); deskEd.mSrcBase = deskEd.base; }
+          deskApplyMasks(cv, adjC.mk, deskEd.mSrc, deskEd.mCache || (deskEd.mCache = { list: [] }));
+        } else {
+          rest = deskEdNrCached(ctx, b, adjC); map = deskEdMapCached(ctx, adjC);
+          deskApplyGlobal(cv, rest, map);
+        }
+      }
+      // The photo with its blemish spots healed, kept until the spots change (a new canvas then, so every cache keyed on
+      // the photo starts again). No spots: the photo itself.
+      function deskEdHealedBase(b) {
+        var hl = deskEd.adj && Array.isArray(deskEd.adj.hl) ? deskHealClean(deskEd.adj.hl) : [];
+        if (!hl.length) return b;
+        var sig = JSON.stringify(hl), hc = deskEd.healCache;
+        if (hc && hc.src === b && hc.sig === sig) return hc.cv;
+        // One more spot (the usual tap): start from the last healed copy and heal only the new spot.
+        var prev = hc && hc.src === b && hc.n < hl.length && sig.indexOf(hc.sig.slice(0, -1)) === 0 ? hc : null;
+        var cv = document.createElement('canvas'); cv.width = b.width; cv.height = b.height;
+        cv.getContext('2d', { willReadFrequently: true }).drawImage(prev ? prev.cv : b, 0, 0);
+        deskHealSpots(cv, prev ? hl.slice(prev.n) : hl);
+        if (hc && hc.cv) hc.cv.width = 0;
+        deskEd.healCache = { src: b, sig: sig, cv: cv, n: hl.length };
+        return cv;
+      }
+      // Small copy of the photo (about 560 px long side) for the drag preview.
+      function deskEdProxyBase(b) {
+        // 560 px; 400 px when a full repaint is very slow (no GPU / Safe Graphics on an older laptop, several masks).
+        // Only what's shown while the finger moves: the full repaint on release is unchanged.
+        var side = (deskEd.fullMs || 0) > 150 ? 400 : 560;
+        if (deskEd.pBase && deskEd.pBaseOf === b && deskEd.pBaseSide === side) return deskEd.pBase;
+        deskEd.pBaseSide = side;
+        var k = Math.min(1, side / Math.max(b.width, b.height)), c = deskEd.pBase || document.createElement('canvas');
+        c.width = Math.max(2, Math.round(b.width * k)); c.height = Math.max(2, Math.round(b.height * k));
+        var x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height);
+        deskEd.pBase = c; deskEd.pBaseOf = b;
+        return c;
+      }
+      // A guest is having their photos taken on this computer: the editor repaints at most every 0.6 s until they're done
+      // (guests first). Throttled, never stopped, so a session left half-way can't freeze the editor.
+      function deskEdGuestBusy() { var s = document.querySelector('.app-shell'); return !!(s && s.classList.contains('capturing')); }
       function deskEdPaint() {
         deskEd.raf = 0;
+        if (deskEdGuestBusy()) {
+          var now = Date.now();
+          if (now - (deskEd.lastBusyPaint || 0) < 600) { if (!deskEd.busyT) deskEd.busyT = setTimeout(function () { deskEd.busyT = 0; deskEdSchedule(); }, 600); return; }
+          deskEd.lastBusyPaint = now;
+        }
         if (!deskEd.base) return;
-        var b = deskEd.base;
-        deskEdCv.width = b.width; deskEdCv.height = b.height;
+        var b = deskEd.base, t0 = performance.now();
+        if (deskEdCv.width !== b.width || deskEdCv.height !== b.height) { deskEdCv.width = b.width; deskEdCv.height = b.height; }
         var ctx = deskEdCv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(b, 0, 0);
-        if (deskEd.hold) return;
+        if (deskEd.hold) { deskEdHistDraw(); return; }
+        b = deskEdHealedBase(b); if (b !== deskEd.base) ctx.drawImage(b, 0, 0);
+        deskEd.lookBase = b;
+        var pt = deskActivePmTemplate(), useFilter = !(pt && pt.applyBoothFilter === false);
         if (!(deskEd.showSkin || deskEd.skinPeek)) {
           try {
             var adjC = deskAdjClean(deskEd.adj);
-            if (adjC && adjC.mk) {
-              // With masks: the whole-photo look is kept between repaints, so dragging a mask only redoes the masks.
-              var g = Object.assign({}, adjC); delete g.mk;
-              var gSig = JSON.stringify(g), gc = deskEd.gCache;
-              if (gc && gc.sig === gSig && gc.base === b) ctx.drawImage(gc.cv, 0, 0);
-              else {
-                deskApplyGlobal(deskEdCv, g);
-                if (!gc) gc = deskEd.gCache = { cv: document.createElement('canvas') };
-                gc.cv.width = b.width; gc.cv.height = b.height; gc.cv.getContext('2d').drawImage(deskEdCv, 0, 0); gc.sig = gSig; gc.base = b;
-              }
-              if (!deskEd.mSrc || deskEd.mSrcBase !== b) { deskEd.mSrc = deskMaskSrc(b); deskEd.mSrcBase = b; }
-              deskApplyMasks(deskEdCv, adjC.mk, deskEd.mSrc);
-            } else deskApplyAdj(deskEdCv, deskEd.adj);
+            // While a slider is held and a full repaint is slow, a small copy follows the finger; the full repaint comes on
+            // release. With masks too (slow laptops: each mask is a full pass), unless their red overlay is showing.
+            if (deskEd.dragging && adjC && (!adjC.mk || !deskEd.mShow) && !deskEd.mDrag && (deskEd.fullMs || 0) > 28 && b.width * b.height > 400000) {
+              var pb = deskEdProxyBase(b), pc = deskEd.pcv || (deskEd.pcv = document.createElement('canvas'));
+              if (pc.width !== pb.width || pc.height !== pb.height) { pc.width = pb.width; pc.height = pb.height; }
+              var px = pc.getContext('2d', { willReadFrequently: true }); px.drawImage(pb, 0, 0);
+              deskEdRenderLook(px, pb, adjC);
+              if (useFilter) { try { applyFilterToCanvas(pc); } catch (e) { } }
+              ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.drawImage(pc, 0, 0, b.width, b.height); ctx.restore();
+              deskEdAfterPaint(b);
+              return;
+            }
+            deskEdRenderLook(ctx, b, adjC);
           } catch (e) { }
         }
         else {
@@ -78706,20 +79712,193 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           } catch (e) { }
           return;
         }
-        var pt = deskActivePmTemplate();
-        if (!(pt && pt.applyBoothFilter === false)) { try { applyFilterToCanvas(deskEdCv); } catch (e) { } }
+        if (useFilter) { try { applyFilterToCanvas(deskEdCv); } catch (e) { } }
+        deskEd.fullMs = performance.now() - t0;
+        deskEdAfterPaint(b);
+        try { deskEdFrameSave(); } catch (e) { }
         try { deskEdMaskOverlay(); } catch (e) { }
+        try { deskEdHealOverlay(); } catch (e) { }
       }
-      function deskEdSchedule() { if (!deskEd.raf) deskEd.raf = requestAnimationFrame(deskEdPaint); }
+      function deskEdAfterPaint(b) {
+        // The histogram reads the picture back from the graphics card (slow on older laptops): not on every frame of a
+        // slider drag; the full repaint on release draws it.
+        if (!deskEd.dragging) { try { deskEdHistDraw(); } catch (e) { } }
+        try { deskEdSplitDraw(b); } catch (e) { }
+      }
+      // Lightroom-style histogram of the edited photo (red, green, blue), with clipped shadows / highlights in the corners.
+      function deskEdHistDraw() {
+        var hc = document.getElementById('deskEdHist'); if (!hc || !deskEdCv.width) return;
+        var sw = Math.min(200, deskEdCv.width), shh = Math.max(1, Math.round(deskEdCv.height * sw / deskEdCv.width));
+        var t = deskEd.hsrc || (deskEd.hsrc = document.createElement('canvas'));
+        if (t.width !== sw || t.height !== shh) { t.width = sw; t.height = shh; }
+        var tx = t.getContext('2d', { willReadFrequently: true }); tx.drawImage(deskEdCv, 0, 0, sw, shh);
+        var d = tx.getImageData(0, 0, sw, shh).data, H = [new Float32Array(256), new Float32Array(256), new Float32Array(256)], lo = 0, hi = 0, n = 0;
+        for (var i = 0; i < d.length; i += 4) {
+          H[0][d[i]]++; H[1][d[i + 1]]++; H[2][d[i + 2]]++; n++;
+          if (d[i] >= 254 || d[i + 1] >= 254 || d[i + 2] >= 254) hi++;
+          if (d[i] <= 1 && d[i + 1] <= 1 && d[i + 2] <= 1) lo++;
+        }
+        var top = 1;
+        for (var c = 0; c < 3; c++) for (var v = 2; v < 254; v++) top = Math.max(top, H[c][v]);
+        var W = hc.width, Hh = hc.height, g = hc.getContext('2d');
+        g.clearRect(0, 0, W, Hh); g.globalCompositeOperation = 'lighter';
+        ['rgba(255,80,80,.75)', 'rgba(80,220,110,.75)', 'rgba(90,130,255,.8)'].forEach(function (col, ch) {
+          g.fillStyle = col; g.beginPath(); g.moveTo(0, Hh);
+          for (var x = 0; x < 256; x++) g.lineTo(x * W / 255, Hh - Math.min(1, H[ch][x] / top) * (Hh - 2));
+          g.lineTo(W, Hh); g.closePath(); g.fill();
+        });
+        g.globalCompositeOperation = 'source-over';
+        g.fillStyle = lo / n > 0.003 ? '#5aa0ff' : 'rgba(255,255,255,.18)'; g.fillRect(2, 2, 7, 7);
+        g.fillStyle = hi / n > 0.003 ? '#ff5050' : 'rgba(255,255,255,.18)'; g.fillRect(W - 9, 2, 7, 7);
+        hc.title = 'Clipped: ' + (lo / n * 100).toFixed(1) + '% black, ' + (hi / n * 100).toFixed(1) + '% white';
+      }
+      // Before / after: the original photo on the left of the divider, the edit on the right.
+      function deskEdSplitDraw(b) {
+        if (!deskEd.split || deskEd.hold) return;
+        var w = deskEdCv.width, h = deskEdCv.height, sx = Math.round(w * (deskEd.splitPos || 0.5)), ctx = deskEdCv.getContext('2d', { willReadFrequently: true });
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, sx, h); ctx.clip(); ctx.drawImage(b, 0, 0); ctx.restore();
+        var lw = Math.max(2, Math.round(w / 400)), fs = Math.max(12, Math.round(w / 45));
+        ctx.save(); ctx.fillStyle = '#fff'; ctx.fillRect(sx - lw / 2, 0, lw, h);
+        ctx.font = '800 ' + fs + 'px Manrope, sans-serif'; ctx.textBaseline = 'top'; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = fs / 3;
+        ctx.textAlign = 'right'; ctx.fillText('Before', sx - fs * 0.6, fs * 0.6);
+        ctx.textAlign = 'left'; ctx.fillText('After', sx + fs * 0.6, fs * 0.6);
+        ctx.restore();
+      }
+      function deskEdSchedule() { deskEd.frameOk = false; if (!deskEd.raf) deskEd.raf = requestAnimationFrame(deskEdPaint); deskEdHistSoon(); }
+      // Pointer moving over the photo with nothing changed (brush / heal ring): the last painted photo is reused and only
+      // the overlay is drawn again, so a slow laptop doesn't redo the whole edit on every mouse move.
+      function deskEdFrameSave() {
+        var g = typeof deskEdMaskGeo === 'function' ? deskEdMaskGeo() : null;
+        if (!(deskEd.heal || (g && g.t === 'b'))) { deskEd.frameOk = false; return; }
+        var f = deskEd.frame || (deskEd.frame = document.createElement('canvas'));
+        if (f.width !== deskEdCv.width || f.height !== deskEdCv.height) { f.width = deskEdCv.width; f.height = deskEdCv.height; }
+        f.getContext('2d').drawImage(deskEdCv, 0, 0); deskEd.frameOk = true;
+      }
+      function deskEdHoverPaint() {
+        var f = deskEd.frame;
+        if (!f || !deskEd.frameOk || deskEd.raf || deskEd.hold || deskEd.split || f.width !== deskEdCv.width || f.height !== deskEdCv.height) { deskEdSchedule(); return; }
+        if (deskEd.hraf) return;
+        deskEd.hraf = requestAnimationFrame(function () {
+          deskEd.hraf = 0; if (!deskEd.frameOk) return;
+          deskEdCv.getContext('2d').drawImage(deskEd.frame, 0, 0);
+          try { deskEdMaskOverlay(); } catch (e) { }
+          try { deskEdHealOverlay(); } catch (e) { }
+        });
+      }
+      // ---- Undo / redo (every slider, preset, Auto, paste and mask change), like Lightroom's history ----
+      function deskEdSnap() { return JSON.stringify(deskEd.adj || {}); }
+      function deskEdHistReset() { clearTimeout(deskEd.histT); deskEd.hist = [deskEdSnap()]; deskEd.hix = 0; deskEdUndoSync(); }
+      function deskEdHistSoon() { clearTimeout(deskEd.histT); deskEd.histT = setTimeout(deskEdHistPush, 350); }
+      function deskEdHistPush() {
+        clearTimeout(deskEd.histT);
+        if (!deskEd.it || !deskEd.hist) return;
+        var s = deskEdSnap(); if (s === deskEd.hist[deskEd.hix]) return;
+        deskEd.hist = deskEd.hist.slice(0, deskEd.hix + 1); deskEd.hist.push(s);
+        if (deskEd.hist.length > 60) deskEd.hist.shift();
+        deskEd.hix = deskEd.hist.length - 1; deskEdUndoSync();
+      }
+      function deskEdHistGo(step) {
+        deskEdHistPush();
+        var j = (deskEd.hix || 0) + step; if (!deskEd.hist || j < 0 || j >= deskEd.hist.length) return;
+        deskEd.hix = j; deskEd.adj = JSON.parse(deskEd.hist[j]); deskEd.pre = null;
+        try { deskEdMaskUi(false); } catch (e) { }
+        deskEdSync(); deskEdSchedule(); deskEdUndoSync();
+      }
+      function deskEdUndoSync() {
+        var u = document.getElementById('deskEdUndo'), r = document.getElementById('deskEdRedo');
+        if (u) u.disabled = !(deskEd.hist && deskEd.hix > 0);
+        if (r) r.disabled = !(deskEd.hist && deskEd.hix < deskEd.hist.length - 1);
+      }
+      // ---- Auto (like Lightroom's Auto): exposure, contrast, highlights, shadows, whites, blacks, white balance, vibrance ----
+      function deskEdAutoValues(src) {
+        var sw = Math.min(240, src.width), sh = Math.max(1, Math.round(src.height * sw / src.width));
+        var t = document.createElement('canvas'); t.width = sw; t.height = sh;
+        var x = t.getContext('2d', { willReadFrequently: true }); x.drawImage(src, 0, 0, sw, sh);
+        var d = x.getImageData(0, 0, sw, sh).data; t.width = 0;
+        var Ls = [], R = 0, G = 0, B = 0, nm = 0, i;
+        for (i = 0; i < d.length; i += 4) {
+          var r = d[i], g = d[i + 1], b = d[i + 2], L = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          Ls.push(L);
+          var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+          if (L > 0.2 && L < 0.85 && mx > 0 && (mx - mn) / mx < 0.35) { R += r; G += g; B += b; nm++; }   // near-neutral midtones
+        }
+        Ls.sort(function (a, b) { return a - b; });
+        var q = function (p) { return Ls[Math.min(Ls.length - 1, Math.max(0, Math.round(p * (Ls.length - 1))))]; };
+        var med = q(0.5), best = 0, bestErr = 9;
+        for (var bv = -60; bv <= 60; bv += 2) { var e = Math.abs(pbDevRef.tone(med, pbDevRef.prep({ b: bv })) - 0.46); if (e < bestErr) { bestErr = e; best = bv; } }
+        var P0 = pbDevRef.prep({ b: best }), T = function (v) { return pbDevRef.tone(v, P0); };
+        var o = { b: best };
+        var clipHi = 0; for (i = Ls.length - 1; i >= 0 && Ls[i] > 0.94; i--) clipHi++;
+        clipHi /= Ls.length;
+        if (clipHi > 0.01 || T(q(0.98)) > 0.97) o.hi = -Math.round(Math.min(70, 20 + clipHi * 900));
+        var p25 = T(q(0.25)); if (p25 < 0.2) o.sh = Math.round(Math.min(60, (0.2 - p25) * 300));
+        var p995 = T(q(0.995)); if (p995 < 0.93) o.wh = Math.round(Math.max(-40, Math.min(60, (0.96 - p995) * 250)));
+        var p005 = T(q(0.005)); o.bk = Math.round(Math.max(-40, Math.min(30, (0.03 - p005) * 400)));
+        if (T(q(0.95)) - T(q(0.05)) < 0.55) o.c = 10;
+        if (nm > 50) {
+          var qb = B / Math.max(1, R), tmp = (qb - 1) / (0.28 * (qb + 1)) * 100 * 0.6;
+          var m = ((R + B) / 2) / Math.max(1, G), tnt = (1 - m) / 0.30 * 100 * 0.5;
+          if (Math.abs(tmp) > 3) o.tmp = Math.round(Math.max(-40, Math.min(40, tmp)));
+          if (Math.abs(tnt) > 3) o.tnt = Math.round(Math.max(-30, Math.min(30, tnt)));
+        }
+        o.vib = 12;
+        Object.keys(o).forEach(function (k) { if (!o[k]) delete o[k]; });
+        return o;
+      }
+      function deskEdAuto() {
+        if (!deskEd.base) return;
+        var keep = {};
+        ['b', 'c', 'hi', 'sh', 'wh', 'bk', 'tmp', 'tnt', 'vib'].forEach(function (k) { keep[k] = 0; });
+        deskEd.adj = Object.assign({}, deskEd.adj, keep, deskEdAutoValues(deskEd.base));
+        deskEd.pre = null; deskEdSync(); deskEdSchedule();
+      }
+      // ---- Copy / paste settings (photo-only masks such as Brush stay with their own photo) ----
+      var DESK_COPY_KEY = 'pb_desk_copy_v1';
+      function deskEdCopy() {
+        var c = deskAdjClean(deskEd.adj) || {};
+        if (c.mk) { c.mk = c.mk.filter(function (m) { return DESK_MASK_HAND.indexOf(m.t) < 0; }).map(deskMaskNoHandParts); if (!c.mk.length) delete c.mk; }
+        delete c.hl;   // blemish spots belong to their own photo
+        try { localStorage.setItem(DESK_COPY_KEY, JSON.stringify(c)); } catch (e) { }
+        deskEdCopySync(); showToast('Settings copied. Open another photo and tap Paste settings.', 2600);
+      }
+      function deskEdPasteData() { try { var c = JSON.parse(localStorage.getItem(DESK_COPY_KEY) || 'null'); return c && typeof c === 'object' ? c : null; } catch (e) { return null; } }
+      function deskEdPaste() {
+        var c = deskEdPasteData(); if (!c) return;
+        deskEd.adj = deskEdKeepMasks(c); deskEd.pre = null;
+        try { deskEdMaskUi(false); } catch (e) { }
+        deskEdSync(); deskEdSchedule(); showToast('Settings pasted.', 1600);
+      }
+      function deskEdCopySync() { var p = document.getElementById('deskEdPaste'); if (p) p.disabled = !deskEdPasteData(); }
+      // ---- Presets with an Amount slider (0-150 %), like Lightroom's preset amount ----
+      function deskEdUsePreset(a) {
+        deskEd.adj = deskEdKeepMasks(a); deskEd.skinOpen = false;
+        deskEd.pre = deskAdjClean(a) ? { adj: JSON.parse(JSON.stringify(a)) } : null;
+        var s = document.getElementById('deskEdAmt'); if (s) s.value = '100';
+        try { deskEdMaskUi(false); } catch (e) { }
+        deskEdSync(); deskEdSchedule();
+      }
+      function deskEdPresetAmount(pct) {
+        if (!deskEd.pre) return;
+        var src = deskEd.pre.adj, o = {};
+        DESK_ALL_ADJ_KEYS.forEach(function (k) {
+          var v = Number(src[k[0]]) || 0; if (!v) return;
+          var minV = k[2] != null ? k[2] : -100, maxV = k[3] != null ? k[3] : 100;
+          o[k[0]] = Math.max(minV, Math.min(maxV, Math.round(v * pct / 100)));
+        });
+        if (src.mk) o.mk = src.mk;
+        var keepPre = deskEd.pre;
+        deskEd.adj = deskEdKeepMasks(o); deskEd.pre = keepPre;
+        deskEdSync(); deskEdSchedule();
+      }
       function deskEdFormatVal(key, n) {
-        if (key === 'n' || key === 'cn' || key === 'sp' || key === 'sks' || key === 'skc' || key === 'skrd') return n > 0 ? n + '%' : 'Off';
+        if (key === 'n' || key === 'cn' || key === 'sp' || key === 'sks' || key === 'skc' || key === 'skrd' || key === 'grn') return n > 0 ? n + '%' : 'Off';
         return (n > 0 ? '+' : '') + n;
       }
       function deskEdSync() {
         DESK_ALL_ADJ_KEYS.forEach(function (k) {
           var s = document.getElementById('deskEdS_' + k[0]), v = document.getElementById('deskEdV_' + k[0]), n = Math.round(Number(deskEd.adj[k[0]]) || 0);
-          if (s) s.value = String(n);
-          if (v) v.textContent = deskEdFormatVal(k[0], n);
+          if (s) { s.value = String(n); deskEdTrackFill(s, n, k[2] != null ? k[2] : -100, k[3] != null ? k[3] : 100); }
+          if (v) { v.textContent = deskEdFormatVal(k[0], n); var rw = v.parentNode && v.parentNode.parentNode; if (rw && rw.classList) rw.classList.toggle('is-set', !!n); }
         });
         var cleanObj = deskAdjClean(deskEd.adj);
         var curClean = JSON.stringify(cleanObj || {});
@@ -78756,17 +79935,106 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           skinShow.setAttribute('aria-pressed', deskEd.showSkin ? 'true' : 'false');
           skinShow.textContent = deskEd.showSkin ? '◉ Showing skin areas (tap to hide)' : '○ Show skin areas';
         }
+        try { deskEdPanelsSync(); } catch (e) { }
         var autoOn = !!(deskEdAutoDefault && deskEdAutoDefault.checked);
         var autoWrap = document.getElementById('deskEdAutoWrap');
         if (autoWrap) autoWrap.classList.toggle('is-on', autoOn);
         var applyAutoBtn = document.getElementById('deskEdApplyAuto');
         if (applyAutoBtn) applyAutoBtn.disabled = !cleanObj;
         if (deskEdAdvBadge && deskEdAdvPanel) {
-          var advCount = DESK_ADV_KEYS.filter(function (k) { return !!Math.round(Number(deskEd.adj[k[0]]) || 0); }).length;
+          var advCount = 0;   // its sliders now live in the Light / Colour / Detail panels; it keeps the dark-venue presets
           var isOpen = !deskEdAdvPanel.hidden;
           deskEdAdvBadge.classList.toggle('is-on', advCount > 0);
-          deskEdAdvBadge.textContent = (advCount > 0 ? advCount + ' active' : (isOpen ? 'Hide' : 'Dark venue \u00B7 High-ISO')) + (isOpen ? ' \u25B4' : ' \u25BE');
+          deskEdAdvBadge.textContent = (advCount > 0 ? advCount + ' active' : (isOpen ? 'Hide' : 'Show')) + (isOpen ? ' \u25B4' : ' \u25BE');
         }
+      }
+      function deskEdPanelsSync() {
+        DESK_PANELS.forEach(function (pn) {
+          var keys = pn.keys.slice(); if (pn.mixer) DESK_MIX_KEYS.forEach(function (k) { keys.push(k[0]); });
+          var n = keys.filter(function (k) { return !!Math.round(Number(deskEd.adj[k]) || 0); }).length, el = document.getElementById('deskEdPB_' + pn.id);
+          if (el) { el.hidden = !n; el.textContent = n + ' on'; }
+        });
+        var nAdj = 0;
+        DESK_PANELS.forEach(function (pn) { var el = document.getElementById('deskEdPB_' + pn.id); if (el && !el.hidden) nAdj += parseInt(el.textContent, 10) || 0; });
+        var cl = deskAdjClean(deskEd.adj) || {}, nRet = (deskSkinActive(cl) ? 1 : 0) + (Array.isArray(cl.mk) ? cl.mk.length : 0);
+        [['adjust', nAdj], ['retouch', nRet], ['looks', deskEd.pre ? '\u2713' : 0]].forEach(function (t) {
+          var el = document.getElementById('deskEdTB_' + t[0]); if (el) { el.hidden = !t[1]; el.textContent = String(t[1]); }
+        });
+        var ar = document.getElementById('deskEdAmtRow'), av = document.getElementById('deskEdAmtV'), as = document.getElementById('deskEdAmt');
+        if (ar) ar.hidden = !deskEd.pre;
+        if (av && as) { av.textContent = as.value + '%'; deskEdTrackFill(as, Number(as.value) || 0, 0, 150); }
+      }
+      // Slider track: filled from 0 to the value (from the middle on -100..100 sliders); colour sliders show their colours.
+      function deskEdTrackFill(inp, n, minV, maxV) {
+        var span = (maxV - minV) || 1, z = (Math.max(minV, Math.min(maxV, 0)) - minV) / span * 100, v = (n - minV) / span * 100;
+        var key = Math.round(Math.min(z, v)) + '/' + Math.round(Math.max(z, v));
+        if (inp._fill === key) return; inp._fill = key;
+        inp.style.setProperty('--lo', Math.min(z, v).toFixed(1) + '%'); inp.style.setProperty('--hi', Math.max(z, v).toFixed(1) + '%');
+      }
+      function deskEdTrackColours(key) {
+        if (key === 'tmp') return 'linear-gradient(to right, #4f86d9, #d9d4cc 50%, #e8b83a)';
+        if (key === 'tnt') return 'linear-gradient(to right, #4caf62, #d9d4cc 50%, #cf55b8)';
+        var m = /^m([roygabpm])([hsl])$/.exec(key); if (!m) return '';
+        var h = pbDevRef.CEN[pbDevRef.MIX.indexOf(m[1])];
+        if (m[2] === 'h') return 'linear-gradient(to right, hsl(' + (h - 30) + ',75%,55%), hsl(' + h + ',75%,55%), hsl(' + (h + 30) + ',75%,55%))';
+        if (m[2] === 's') return 'linear-gradient(to right, hsl(' + h + ',0%,62%), hsl(' + h + ',90%,52%))';
+        return 'linear-gradient(to right, hsl(' + h + ',70%,18%), hsl(' + h + ',75%,55%), hsl(' + h + ',80%,88%))';
+      }
+      // Look cards: each built-in look drawn on a small copy of this photo (about 120 px; a few ms in all).
+      function deskEdLookThumbs() {
+        if (!deskEd.base || !deskEdPre) return;
+        var bw = deskEd.base.width, bh = deskEd.base.height, tw = 120, th = 90;
+        var src = document.createElement('canvas'); src.width = tw; src.height = th;
+        var sx = src.getContext('2d'), sc = Math.max(tw / bw, th / bh), dw = bw * sc, dh = bh * sc;
+        sx.imageSmoothingQuality = 'high'; sx.drawImage(deskEd.base, (tw - dw) / 2, (th - dh) / 2, dw, dh);
+        Array.prototype.forEach.call(deskEdPre.children, function (btn, idx) {
+          var cv = btn.querySelector('canvas.de-th'), p = DESK_ADJ_PRESETS[idx]; if (!cv || !p) return;
+          try {
+            var x = cv.getContext('2d', { willReadFrequently: true }); x.globalCompositeOperation = 'copy'; x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-over';
+            var a = deskAdjClean(p[1]); if (a) deskApplyGlobal(cv, a);
+          } catch (e) { }
+        });
+      }
+      function deskEdTab(name, keep) {
+        var tabs = document.querySelectorAll('#deskEdOverlay .de-tab');
+        if (!document.getElementById('deskEdTab_' + name)) name = 'looks';
+        Array.prototype.forEach.call(tabs, function (t) { t.setAttribute('aria-selected', t.getAttribute('data-tab') === name ? 'true' : 'false'); });
+        Array.prototype.forEach.call(document.querySelectorAll('#deskEdOverlay .de-sec'), function (s) { s.hidden = s.getAttribute('data-sec') !== name; });
+        if (!keep) try { localStorage.setItem('pb_desk_tab_v1', name); } catch (e) { }
+      }
+      // Phones (Snapseed style): one tool open at a time, chosen in the bottom bar; the photo stays pinned above it.
+      function deskEdTool(name) {
+        var map = { looks: ['looks'], light: ['adjust', 'light'], color: ['adjust', 'color'], fx: ['adjust', 'fx'], detail: ['adjust', 'detail'], skin: ['retouch'], heal: ['retouch'], masks: ['retouch'] };
+        if (!map[name]) name = 'looks';
+        deskEdOv.setAttribute('data-tool', name);
+        deskEdTab(map[name][0], true);
+        if (map[name][1]) { var det = deskEdOv.querySelector('.de-panel[data-panel="' + map[name][1] + '"]'); if (det && !det.open) det.open = true; }
+        Array.prototype.forEach.call(deskEdOv.querySelectorAll('.de-tool[data-tool]'), function (b) { if (b.getAttribute('role') === 'tab') b.setAttribute('aria-selected', b.getAttribute('data-tool') === name ? 'true' : 'false'); });
+        var ctl = deskEdOv.querySelector('.de-ctl'); if (ctl) ctl.scrollTop = 0;
+        try { localStorage.setItem('pb_desk_tool_v1', name); } catch (e) { }
+      }
+      function deskEdMoreClose() {
+        var mm = document.getElementById('deskEdMoreMenu'), mb = document.getElementById('deskEdMore');
+        if (mm) mm.hidden = true; if (mb) mb.setAttribute('aria-expanded', 'false');
+      }
+      function deskEdMoreOpen() {
+        var mm = document.getElementById('deskEdMoreMenu'), mb = document.getElementById('deskEdMore'); if (!mm || !mb) return;
+        if (!mm.hidden) { deskEdMoreClose(); return; }
+        mm.innerHTML = '';
+        ['deskEdApplyQueue', 'deskEdApplyAuto', 'deskEdApplyAll'].forEach(function (id) {
+          var src = document.getElementById(id); if (!src || src.hidden) return;
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.setAttribute('role', 'menuitem'); b.textContent = src.textContent; b.disabled = src.disabled;
+          b.addEventListener('click', function () { deskEdMoreClose(); src.click(); });
+          mm.appendChild(b);
+        });
+        mm.hidden = false; mb.setAttribute('aria-expanded', 'true');
+      }
+      function deskEdSetSplit(on) {
+        deskEd.split = !!on;
+        var b = document.getElementById('deskEdSplitBtn'), r = document.getElementById('deskEdSplitPos');
+        if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (r) r.hidden = !on;
+        deskEdSchedule();
       }
       function deskEdSetAdvOpen(open) {
         if (!deskEdAdvPanel || !deskEdAdvToggle) return;
@@ -78776,15 +80044,101 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       (function buildDeskEd() {
         function addSlider(parent, k) {
+          if (!k) return null;
           var row = document.createElement('div'); row.className = 'de-row';
           var minV = k[2] != null ? k[2] : -100, maxV = k[3] != null ? k[3] : 100;
-          row.innerHTML = '<div class="de-lbl"><span>' + k[1] + '</span><b id="deskEdV_' + k[0] + '">' + deskEdFormatVal(k[0], 0) + '</b></div><input type="range" id="deskEdS_' + k[0] + '" min="' + minV + '" max="' + maxV + '" step="1" value="0">';
+          row.innerHTML = '<div class="de-lbl"><span>' + k[1] + '</span><b id="deskEdV_' + k[0] + '">' + deskEdFormatVal(k[0], 0) + '</b><button type="button" class="de-rst" title="Put back to 0" aria-label="Reset ' + String(k[1]).replace(/"/g, '') + '">\u21BA</button></div><input type="range" id="deskEdS_' + k[0] + '" min="' + minV + '" max="' + maxV + '" step="1" value="0">';
           parent.appendChild(row);
-          row.querySelector('input').addEventListener('input', function (e) { deskEd.adj[k[0]] = Number(e.target.value) || 0; deskEdSync(); deskEdSchedule(); });
-          row.querySelector('input').addEventListener('dblclick', function (e) { e.target.value = '0'; deskEd.adj[k[0]] = 0; deskEdSync(); deskEdSchedule(); });
+          var inp = row.querySelector('input'), ct = deskEdTrackColours(k[0]);
+          if (ct) { inp.classList.add('de-ct'); inp.style.setProperty('--ct', ct); }
+          deskEdTrackFill(inp, 0, minV, maxV);
+          function reset() { inp.value = '0'; deskEd.adj[k[0]] = 0; deskEd.pre = null; deskEdSync(); deskEdSchedule(); }
+          inp.addEventListener('input', function (e) { deskEd.adj[k[0]] = Number(e.target.value) || 0; deskEd.pre = null; deskEdSync(); deskEdSchedule(); });
+          inp.addEventListener('dblclick', reset);
+          row.querySelector('.de-rst').addEventListener('click', function (e) { e.preventDefault(); reset(); });
+          return row;
         }
-        DESK_ADJ_KEYS.forEach(function (k) { addSlider(deskEdSl, k); });
-        if (deskEdAdvSl) DESK_ADV_KEYS.forEach(function (k) { addSlider(deskEdAdvSl, k); });
+        var byKey = {}; DESK_ALL_ADJ_KEYS.forEach(function (k) { byKey[k[0]] = k; });
+        var openSaved = {}; try { openSaved = JSON.parse(localStorage.getItem('pb_desk_panels_v1') || '{}') || {}; } catch (e) { }
+        DESK_PANELS.forEach(function (pn) {
+          var det = document.createElement('details'); det.className = 'de-panel'; det.setAttribute('data-panel', pn.id);
+          det.open = openSaved[pn.id] != null ? !!openSaved[pn.id] : !!pn.open;
+          det.innerHTML = '<summary><span>' + pn.label + '</span>' + (pn.sub ? '<span class="de-panel-sub">' + pn.sub + '</span>' : '') + '<span class="de-pbadge" id="deskEdPB_' + pn.id + '" hidden></span></summary>';
+          var body = document.createElement('div'); det.appendChild(body);
+          pn.keys.forEach(function (key) { addSlider(body, byKey[key]); });
+          if (pn.mixer) {
+            // Colour mixer: 8 colours, one of Hue / Saturation / Luminance shown at a time (like Lightroom's HSL panel).
+            var mh = document.createElement('div'); mh.className = 'de-mix-head'; mh.textContent = 'Colour mixer'; body.appendChild(mh);
+            var tabs = document.createElement('div'); tabs.className = 'de-mix-tabs'; body.appendChild(tabs);
+            var rows = { h: [], s: [], l: [] }, dot = ['#e5484d', '#f08a24', '#e8c62a', '#3fae5a', '#2bb7c4', '#3d6fe0', '#8a55d6', '#d64fb5'];
+            [['h', 'Hue'], ['s', 'Saturation'], ['l', 'Luminance']].forEach(function (t, ti) {
+              var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn' + (ti === 0 ? ' active' : ''); b.textContent = t[1];
+              b.addEventListener('click', function () {
+                Array.prototype.forEach.call(tabs.children, function (x) { x.classList.toggle('active', x === b); });
+                Object.keys(rows).forEach(function (m) { rows[m].forEach(function (r) { r.hidden = m !== t[0]; }); });
+              });
+              tabs.appendChild(b);
+              pbDevRef.MIX.forEach(function (c, i) {
+                var r = addSlider(body, byKey['m' + c + t[0]]); if (!r) return;
+                var lb = r.querySelector('.de-lbl span'); if (lb) { lb.textContent = pbDevRef.MIX_NAMES[i]; var d = document.createElement('i'); d.className = 'de-mix-dot'; d.style.background = dot[i]; lb.insertBefore(d, lb.firstChild); }
+                r.hidden = ti !== 0; rows[t[0]].push(r);
+              });
+            });
+          }
+          det.addEventListener('toggle', function () {
+            openSaved[pn.id] = det.open; try { localStorage.setItem('pb_desk_panels_v1', JSON.stringify(openSaved)); } catch (e) { }
+          });
+          deskEdSl.appendChild(det);
+        });
+        // Tools: Auto, before / after, undo / redo, copy / paste, preset amount; slider drags use the quick preview.
+        var on = function (id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', function (e) { e.preventDefault(); fn(); }); };
+        on('deskEdAutoBtn', deskEdAuto);
+        Array.prototype.forEach.call(document.querySelectorAll('#deskEdOverlay .de-tool[data-tool]'), function (b) {
+          b.addEventListener('click', function () {
+            var t = b.getAttribute('data-tool');
+            if (t === 'crop') { var cb = document.getElementById('deskEdCropBtn'); if (cb) cb.click(); return; }
+            deskEdTool(t);
+          });
+        });
+        var savedTool = 'looks'; try { savedTool = localStorage.getItem('pb_desk_tool_v1') || 'looks'; } catch (e) { }
+        if (window.matchMedia && window.matchMedia('(max-width: 700px)').matches) deskEdTool(savedTool);
+        else deskEdOv.setAttribute('data-tool', savedTool);
+        on('deskEdResetTop', function () { var r = document.getElementById('deskEdReset'); if (r) r.click(); });
+        on('deskEdCancelTop', function () { var c = document.getElementById('deskEdCancel'); if (c) c.click(); });
+        on('deskEdMore', deskEdMoreOpen);
+        document.addEventListener('pointerdown', function (e) {
+          var mm = document.getElementById('deskEdMoreMenu');
+          if (mm && !mm.hidden && !e.target.closest('#deskEdMoreMenu') && !e.target.closest('#deskEdMore')) deskEdMoreClose();
+        }, true);
+        // Press and hold the photo to see the original (like Snapseed). Not while a mask tool draws on the photo.
+        (function () {
+          var holdT = 0, holding = false;
+          function stop() { clearTimeout(holdT); if (holding) { holding = false; deskEd.hold = false; deskEdSchedule(); } }
+          deskEdCv.addEventListener('pointerdown', function (e) {
+            if (e.button > 0 || deskEdCv.style.cursor || deskEd.split) return;
+            clearTimeout(holdT);
+            holdT = setTimeout(function () { holding = true; deskEd.hold = true; deskEdSchedule(); }, 160);
+          });
+          ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { deskEdCv.addEventListener(ev, stop); });
+          deskEdCv.addEventListener('contextmenu', function (e) { if (holding) e.preventDefault(); });
+        })();
+        Array.prototype.forEach.call(document.querySelectorAll('#deskEdOverlay .de-tab'), function (t) {
+          t.addEventListener('click', function () { deskEdTab(t.getAttribute('data-tab')); });
+        });
+        var savedTab = 'looks'; try { savedTab = localStorage.getItem('pb_desk_tab_v1') || 'looks'; } catch (e) { }
+        deskEdTab(savedTab, true);
+        on('deskEdSplitBtn', function () { deskEdSetSplit(!deskEd.split); });
+        on('deskEdUndo', function () { deskEdHistGo(-1); });
+        on('deskEdRedo', function () { deskEdHistGo(1); });
+        on('deskEdCopy', deskEdCopy);
+        on('deskEdPaste', deskEdPaste);
+        var amt = document.getElementById('deskEdAmt');
+        if (amt) amt.addEventListener('input', function () { deskEdPresetAmount(Number(amt.value) || 0); });
+        var spl = document.getElementById('deskEdSplitPos');
+        if (spl) spl.addEventListener('input', function () { deskEd.splitPos = (Number(spl.value) || 50) / 100; deskEdSchedule(); });
+        deskEdOv.addEventListener('pointerdown', function (e) { if (e.target && e.target.type === 'range' && e.target.id !== 'deskEdSplitPos') deskEd.dragging = true; });
+        ['pointerup', 'pointercancel'].forEach(function (ev) { window.addEventListener(ev, function () { if (deskEd.dragging) { deskEd.dragging = false; deskEdSchedule(); } }); });
+        deskEdCopySync();
         var skinSl = document.getElementById('deskEdSkinSliders'), skinCb = document.getElementById('deskEdSkinOn'), skinShow = document.getElementById('deskEdSkinShow');
         if (skinSl) DESK_SKIN_KEYS.forEach(function (k) { addSlider(skinSl, k); });
         // Like Lightroom's mask overlay: dragging Skin range shows the pink skin areas the whole time (that slider decides
@@ -78814,13 +80168,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           e.preventDefault(); deskEd.showSkin = !deskEd.showSkin; deskEdSync(); deskEdSchedule();
         });
         DESK_ADJ_PRESETS.forEach(function (p) {
-          var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p[0];
-          b.addEventListener('click', function () { deskEd.adj = deskEdKeepMasks(p[1]); deskEd.skinOpen = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); });
+          var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn de-look'; b.title = p[0];
+          var th = document.createElement('canvas'); th.className = 'de-th'; th.width = 120; th.height = 90; b.appendChild(th);
+          var nm = document.createElement('span'); nm.textContent = p[0]; b.appendChild(nm);
+          b.addEventListener('click', function () { deskEdUsePreset(p[1]); });
           deskEdPre.appendChild(b);
         });
         if (deskEdAdvPre) DESK_ADV_PRESETS.forEach(function (p) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p[0];
-          b.addEventListener('click', function () { deskEd.adj = deskEdKeepMasks(p[1]); deskEd.skinOpen = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); });
+          b.addEventListener('click', function () { deskEdUsePreset(p[1]); });
           deskEdAdvPre.appendChild(b);
         });
         if (deskEdAdvToggle) deskEdAdvToggle.addEventListener('click', function () {
@@ -78902,7 +80258,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         var m = myEditMerge(myEditPresets, myEditTomb, [], {}); myEditPresets = m.list;
         renderMyEditPresets(); saveMyEditPresets();
-        if (!quiet) showToast('Saved “' + name + '” in My presets.' + (handMasks ? ' Brush, Radial and Linear masks stay on this photo only.' : ''), handMasks ? 4200 : 2400);
+        if (!quiet) showToast('Saved “' + name + '” in My presets.' + (handMasks ? ' Brush, Radial and Linear masks and removed blemishes stay on this photo only.' : ''), handMasks ? 4200 : 2400);
         return same;
       }
       function renderMyEditPresets() {
@@ -78920,7 +80276,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var grp = document.createElement('span'); grp.style.cssText = 'display:inline-flex;gap:2px;';
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn'; b.textContent = p.name;
           b.classList.toggle('active', cur === JSON.stringify(deskAdjClean(p.adj) || {}));
-          b.addEventListener('click', function () { deskEd.adj = deskEdKeepMasks(p.adj); deskEd.skinOpen = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule(); });
+          b.addEventListener('click', function () { deskEdUsePreset(p.adj); });
           var more = document.createElement('button'); more.type = 'button'; more.className = 'desk-btn'; more.textContent = '⋯';
           more.title = 'Rename, update or delete ' + p.name; more.setAttribute('aria-label', more.title);
           more.addEventListener('click', function () { myEditMenuId = myEditMenuId === p.id ? null : p.id; myEditDelArm = null; renderMyEditPresets(); });
@@ -78989,8 +80345,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { c = pbSteppedDecodeBitmap(bmp, 1080); } finally { try { bmp.close(); } catch (e) { } }
           if (deskEd.base && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(deskEd.base);
           deskEd.base = c;
+          pbDevelop.open();   // the editor may use the GPU until deskEdClose
+          setTimeout(function () { try { deskEdLookThumbs(); } catch (e) { } }, 60);   // look cards show this photo
+          deskEd.fullMs = 0; deskEd.mapCache = null; deskEd.pBase = null; deskEd.pBaseOf = null;
         } catch (e) { showToast('Couldn\u2019t open that photo to edit it.', 4000); return; }
-        deskEd.it = it; deskEd.adj = JSON.parse(JSON.stringify(it.adj || {})); deskEd.hold = false; deskEd.mSel = -1; deskEd.mShow = false; deskEd.mDrag = null; deskEd.mHover = null; deskEd.showSkin = false; deskEd.skinPeek = false; deskEd.skinOpen = false;
+        deskEd.it = it; deskEd.adj = JSON.parse(JSON.stringify(it.adj || {})); deskEd.hold = false; deskEd.mSel = -1; deskEd.mPart = -1; deskEd.heal = false; deskEd.healHover = null; deskEd.mShow = false; deskEd.mDrag = null; deskEd.mHover = null; deskEd.showSkin = false; deskEd.skinPeek = false; deskEd.skinOpen = false;
         deskEd.batchItems = batch;
         if (deskEdAutoDefault) deskEdAutoDefault.checked = !!deskDefaultAdj;
         // Keep Advanced Options collapsed by default so operators see simple Quick Tweaks first
@@ -79008,13 +80367,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           aa.hidden = cnt <= 1;
           aa.textContent = 'Apply to all (' + cnt + ')';
         }
+        deskEd.pre = null;
         deskEdOv.hidden = false; deskEdMaskUi(true); deskEdSync(); deskEdPaint(); deskEdCropInfoSync();
+        deskEdHistReset(); deskEdCopySync();
         if (deskEd.adj.mk && deskEd.adj.mk.some(function (m) { return m && m.t === 'p'; })) deskMaskWantSeg();
       }
       function deskEdClose() {
         deskEdOv.hidden = true;
         if (deskEd.base && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(deskEd.base);
         deskEd.it = null; deskEd.base = null; deskEd.hold = false; deskEd.batchItems = null; deskEd.gCache = null; deskEd.mSrc = null; deskEd.mSrcBase = null; deskEd.mDrag = null;
+        if (deskEd.busyT) { clearTimeout(deskEd.busyT); deskEd.busyT = 0; }
+        pbDevelop.close();   // give the GPU back to the booth
+        if (deskEd.nrCache) { deskEd.nrCache.forEach(function (e) { e.cv.width = 0; }); deskEd.nrCache = null; }
+        if (deskEd.pBase) deskEd.pBase.width = 0; if (deskEd.pcv) deskEd.pcv.width = 0; if (deskEd.hsrc) deskEd.hsrc.width = 0;
+        if (deskEd.healCache && deskEd.healCache.cv) deskEd.healCache.cv.width = 0; deskEd.healCache = null; deskEd.lookBase = null; deskEd.heal = false;
+        try { deskMaskCacheClear(deskEd.mCache); } catch (e) { } deskEd.mCache = null;
+        ['gCacheP', 'frame', 'tint'].forEach(function (k) { var o = deskEd[k]; if (o) { if (o.cv) o.cv.width = 0; else if (o.width) o.width = 0; } deskEd[k] = null; }); deskEd.frameOk = false;
+        deskEd.pBase = null; deskEd.pBaseOf = null; deskEd.pcv = null; deskEd.hsrc = null; deskEd.mapCache = null; deskEd.dragging = false;
+        clearTimeout(deskEd.histT); deskEd.hist = null; deskEd.pre = null;
+        try { deskEdMoreClose(); } catch (e) { }
       }
       function deskEdApply(applyAll, thenQueue) {
         var it = deskEd.it; if (!it) return;
@@ -79061,6 +80432,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
       }
       document.getElementById('deskEdit').addEventListener('click', function () { deskEdOpen(); });
+      // Desk shortcut: E opens the editor for the picked photo (not while typing or with another window open).
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'e' && e.key !== 'E') return;
+        if (e.ctrlKey || e.metaKey || e.altKey || deskOverlay.hidden || !deskEdOv.hidden) return;
+        var t = e.target, tag = t && t.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+        if (document.querySelector('.desk-ov:not([hidden])')) return;
+        var eb = document.getElementById('deskEdit'); if (eb && !eb.disabled) { e.preventDefault(); eb.click(); }
+      });
       var deskEdCropBtn = document.getElementById('deskEdCropBtn');
       if (deskEdCropBtn) deskEdCropBtn.addEventListener('click', function () {
         var it = deskEd.it; if (!it) return;
@@ -79082,8 +80462,28 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       });
       var deskEdApplyAllBtn = document.getElementById('deskEdApplyAll');
       if (deskEdApplyAllBtn) deskEdApplyAllBtn.addEventListener('click', function () { deskEdApply(true); });
+      // Edit photo shortcuts (like Lightroom): Ctrl+Z undo, Ctrl+Shift+Z / Ctrl+Y redo, Ctrl+U Auto, Ctrl+Shift+C / V copy /
+      // paste settings, Y before / after, hold \ for the original. Ignored while typing in a text box.
+      document.addEventListener('keydown', function (e) {
+        if (deskEdOv.hidden || !deskEd.it) return;
+        var t = e.target, tag = t && t.tagName;
+        if (t && (t.isContentEditable || tag === 'TEXTAREA' || (tag === 'INPUT' && t.type !== 'range' && t.type !== 'checkbox'))) return;
+        var mod = e.ctrlKey || e.metaKey, k = String(e.key || '').toLowerCase(), done = true;
+        if (mod && k === 'z') deskEdHistGo(e.shiftKey ? 1 : -1);
+        else if (mod && k === 'y') deskEdHistGo(1);
+        else if (mod && k === 'u') deskEdAuto();
+        else if (mod && e.shiftKey && k === 'c') deskEdCopy();
+        else if (mod && e.shiftKey && k === 'v') deskEdPaste();
+        else if (!mod && !e.altKey && k === 'y') deskEdSetSplit(!deskEd.split);
+        else if (!mod && !e.altKey && e.key === '\\') { if (!deskEd.hold) { deskEd.hold = true; deskEdSchedule(); } }
+        else done = false;
+        if (done) { e.preventDefault(); e.stopPropagation(); }
+      }, true);
+      document.addEventListener('keyup', function (e) {
+        if (e.key === '\\' && deskEd.hold && !deskEdOv.hidden) { deskEd.hold = false; deskEdSchedule(); }
+      }, true);
       document.getElementById('deskEdReset').addEventListener('click', function () {
-        deskEd.adj = {}; deskEd.mSel = -1; deskEdMaskUi(true);
+        deskEd.adj = {}; deskEd.mSel = -1; deskEd.mPart = -1; deskEd.pre = null; deskEdMaskUi(true);
         if (deskEdAutoDefault) deskEdAutoDefault.checked = false;
         deskEdSync(); deskEdSchedule();
       });
@@ -79401,7 +80801,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             try { bmp = await createImageBitmap(pk0.blob, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(pk0.blob); }
             var rawSrc;
             try { rawSrc = pbSteppedDecodeBitmap(bmp, 1080); } finally { try { bmp.close(); } catch (e) { } }
-            try { deskApplyAdj(rawSrc, pk0.adj); } catch (e) { }
+            try { await deskMasksReady(rawSrc, pk0.adj); } catch (e) { } try { deskApplyAdj(rawSrc, pk0.adj); } catch (e) { }
             if (gen !== deskViewSt.renderGen) { pbReleaseCanvas(rawSrc); return; }
             var pKey = (typeof printSize !== 'undefined' && printSize) ? printSize : '4x6';
             var crRaw = deskApplyCropToOriginal(rawSrc, pk0.crop, pKey);
@@ -82065,6 +83465,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       if (resDoneBtn) resDoneBtn.addEventListener('click', function () { if (deskLast) deskLast.live = false; deskRenderResultCard(); deskRemoteMark(); deskSchedulePreview(); });
 
       deskGrid.addEventListener('click', function (e) {
+        // The pencil on a photo: open the editor straight away (picks the photo first, like a normal tap, if needed).
+        var te = e.target.closest('.desk-tile-edit');
+        if (te && !deskBulkMode) {
+          e.preventDefault(); e.stopPropagation();
+          var tb = te.closest('.desk-item'), tid = tb ? Number(tb.dataset.id) : NaN, tit = deskQueue.find(function (x) { return x.id === tid; });
+          if (!tit) return;
+          if (deskSel.indexOf(tid) < 0) { te.remove(); tb.click(); }
+          deskEdOpen(deskSel[deskSel.length - 1] === tid ? undefined : [tit]);
+          return;
+        }
         var b = e.target.closest('.desk-item'); if (!b) return;
         var id = Number(b.dataset.id);
         if (deskBulkMode) {
@@ -82485,7 +83895,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               try { bmp = await createImageBitmap(picks[0].blob, { imageOrientation: 'from-image' }); } catch (e) { bmp = await createImageBitmap(picks[0].blob); }
               var rawSrc;
               try { rawSrc = pbSteppedDecodeBitmap(bmp, 760); } finally { try { bmp.close(); } catch (e) { } }
-              try { deskApplyAdj(rawSrc, picks[0].adj); } catch (e) { }
+              try { await deskMasksReady(rawSrc, picks[0].adj); } catch (e) { } try { deskApplyAdj(rawSrc, picks[0].adj); } catch (e) { }
               var pKey = (typeof printSize !== 'undefined' && printSize) ? printSize : '4x6';
               var crRaw = deskApplyCropToOriginal(rawSrc, slotCrops[0], pKey);
               if (crRaw !== rawSrc) { pbReleaseCanvas(rawSrc); rawSrc = crRaw; }
@@ -83110,7 +84520,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (picks.length) {
             if (item.isOriginal) {
               var raw = await quickDecode(picks[0].blob);
-              try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
+              try { await deskMasksReady(raw, picks[0].adj); } catch (e) { } try { deskApplyAdj(raw, picks[0].adj); } catch (e) { }
               return raw;
             }
             var spots = deskSpots(item.tpl), sh = [];
@@ -106373,6 +107783,124 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           ox.putImageData(id, 0, 0);
           return out;
         } finally { try { res.close(); } catch (e) { } }
+      }
+
+      // Parts of a person for the Desk's Face skin / Body skin / Hair / Clothes masks: Google's 6-class selfie model
+      // (MediaPipe, Apache 2.0, on this device, public/bg). One photo takes about a second of work (2-3 s on a 7th-gen i7),
+      // so it runs in a background worker: the app never stops while a photo is analysed. Its file sits next to the person
+      // model; if the app doesn't carry it, it comes from Google's model server once. No worker (old WebView): the page runs it.
+      const segParts = { task: null, loading: null, failed: '', lastTs: 0, worker: null, ready: false, jobs: {}, seq: 0 };
+      const PARTS_MODEL = 'selfie_multiclass_256x256.tflite';
+      const PARTS_MODEL_WEB = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
+      // The worker. MediaPipe loads its wasm with importScripts, which module workers don't have: a synchronous fetch +
+      // global eval stands in for it (same file the page would load with a script tag).
+      const PARTS_WORKER_SRC = [
+        'var seg = null, ts = 0;',
+        'self.importScripts = function () { for (var i = 0; i < arguments.length; i++) { var x = new XMLHttpRequest(); x.open("GET", String(arguments[i]), false); x.send();',
+        '  if (x.status && (x.status < 200 || x.status >= 300)) throw new Error("load " + arguments[i] + " " + x.status); (0, eval)(x.responseText); } };',
+        'self.onmessage = async function (e) { var m = e.data || {};',
+        '  try {',
+        '    if (m.t === "init") {',
+        '      var mod = await import(m.base + "vision_bundle.mjs"), simd = await mod.FilesetResolver.isSimdSupported();',
+        '      var name = m.base + "wasm/vision_wasm_" + (simd ? "" : "nosimd_") + "internal";',
+        '      var make = function (path) { return mod.ImageSegmenter.createFromOptions({ wasmLoaderPath: name + ".js", wasmBinaryPath: name + ".wasm" },',
+        '        { baseOptions: { modelAssetPath: path, delegate: "CPU" }, runningMode: "VIDEO", outputCategoryMask: false, outputConfidenceMasks: true }); };',
+        '      try { seg = await make(m.base + m.model); } catch (er) { seg = await make(m.web); }',
+        '      self.postMessage({ t: "ready" });',
+        '    } else if (m.t === "run") {',
+        '      var img = new ImageData(new Uint8ClampedArray(m.buf), m.w, m.h); ts = Math.max(ts + 1, performance.now());',
+        '      var res = seg.segmentForVideo(img, ts), out = {}, bufs = [], mw = 0, mh = 0;',
+        '      try {',
+        '        [["h", 1], ["k", 2], ["f", 3], ["c", 4]].forEach(function (p) { var cm = res.confidenceMasks[p[1]]; if (!cm) return;',
+        '          var arr = cm.getAsFloat32Array(), a = new Uint8Array(arr.length); mw = cm.width; mh = cm.height;',
+        '          for (var i = 0; i < arr.length; i++) { var v = (arr[i] - 0.25) / 0.5; v = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); a[i] = Math.round(v * 255); }',
+        '          out[p[0]] = a; bufs.push(a.buffer); });',
+        '      } finally { try { res.close(); } catch (er) { } }',
+        '      self.postMessage({ t: "done", id: m.id, w: mw, h: mh, parts: out }, bufs);',
+        '    }',
+        '  } catch (err) { self.postMessage({ t: "err", id: m.id, init: m.t === "init", msg: String((err && err.message) || err) }); }',
+        '};'
+      ].join('\n');
+      function partsSegReady() { return !!(segParts.ready || segParts.task); }
+      function partsWorkerStop() { try { if (segParts.worker) segParts.worker.terminate(); } catch (e) { } segParts.worker = null; segParts.ready = false; }
+      function partsWorkerStart() {
+        return new Promise((resolve, reject) => {
+          let wk, url;
+          try { url = URL.createObjectURL(new Blob([PARTS_WORKER_SRC], { type: 'text/javascript' })); wk = new Worker(url, { type: 'module' }); }
+          catch (e) { reject(e); return; }
+          setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { } }, 60000);
+          segParts.worker = wk;
+          const to = setTimeout(() => reject(new Error('worker did not start')), 90000);
+          const failJobs = (why) => { const jobs = segParts.jobs; segParts.jobs = {}; Object.keys(jobs).forEach((k) => jobs[k].no(new Error(why))); };
+          wk.onmessage = (e) => {
+            const m = e.data || {};
+            if (m.t === 'ready') { clearTimeout(to); segParts.ready = true; resolve(true); }
+            else if (m.t === 'err' && m.init) { clearTimeout(to); reject(new Error(m.msg)); }
+            else if (m.id && segParts.jobs[m.id]) { const j = segParts.jobs[m.id]; delete segParts.jobs[m.id]; if (m.t === 'done') j.ok(m); else j.no(new Error(m.msg)); }
+          };
+          wk.onerror = (e) => {
+            clearTimeout(to); failJobs('worker error');
+            if (!segParts.ready) { reject(new Error((e && e.message) || 'worker error')); return; }
+            console.error('Person parts worker stopped', e); partsWorkerStop(); segParts.failed = 'worker stopped'; segParts.loading = null;
+          };
+          wk.postMessage({ t: 'init', base: new URL(BG_BASE, location.href).href, model: PARTS_MODEL, web: PARTS_MODEL_WEB });
+        });
+      }
+      // Fallback: the model in the page itself (blocks the page about a second per photo).
+      async function partsLoadInPage() {
+        const mod = await import(BG_BASE + 'vision_bundle.mjs');
+        const simd = await mod.FilesetResolver.isSimdSupported();
+        const name = BG_BASE + 'wasm/vision_wasm_' + (simd ? '' : 'nosimd_') + 'internal';
+        const make = (path) => mod.ImageSegmenter.createFromOptions({ wasmLoaderPath: name + '.js', wasmBinaryPath: name + '.wasm' }, {
+          baseOptions: { modelAssetPath: path, delegate: 'CPU' }, runningMode: 'VIDEO', outputCategoryMask: false, outputConfidenceMasks: true
+        });
+        try { segParts.task = await make(BG_BASE + PARTS_MODEL); }
+        catch (e) { segParts.task = await make(PARTS_MODEL_WEB); }
+        return segParts.task;
+      }
+      function loadPartsSegmenter() {
+        if (partsSegReady()) return Promise.resolve(true);
+        if (segParts.loading) return segParts.loading;
+        segParts.failed = '';
+        segParts.loading = partsWorkerStart().catch((e) => { console.warn('Person parts worker unavailable, running in the page', e); partsWorkerStop(); return partsLoadInPage(); });
+        segParts.loading.then(() => { }, (e) => { console.error('Person parts AI failed to load', e); segParts.failed = (e && e.message) || String(e); segParts.loading = null; });
+        return segParts.loading;
+      }
+      const segPartsIn = document.createElement('canvas');
+      function partsAlphaCanvas(a, mw, mh) {
+        const cv = document.createElement('canvas'); cv.width = mw; cv.height = mh;
+        const ox = cv.getContext('2d'), id = ox.createImageData(mw, mh), d = id.data;
+        for (let i = 0, j = 3; i < a.length; i++, j += 4) d[j] = a[i];
+        ox.putImageData(id, 0, 0);
+        return cv;
+      }
+      // { f: face skin, k: body skin, h: hair, c: clothes }, each a small canvas whose alpha is that part. Promise.
+      function personPartsRun(src) {
+        if (segParts.task) return Promise.resolve(personPartsMasks(src, src.width, src.height, 512));
+        if (!segParts.worker || !segParts.ready) return Promise.reject(new Error('not ready'));
+        const x = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, src.width, src.height);
+        return new Promise((ok, no) => {
+          const id = ++segParts.seq;
+          segParts.jobs[id] = { ok: (m) => { const out = {}; Object.keys(m.parts || {}).forEach((k) => { out[k] = partsAlphaCanvas(m.parts[k], m.w, m.h); }); ok(out); }, no: no };
+          segParts.worker.postMessage({ t: 'run', id: id, w: x.width, h: x.height, buf: x.data.buffer }, [x.data.buffer]);
+        });
+      }
+      // In the page (fallback only).
+      function personPartsMasks(src, sw, sh, maxSide) {
+        const k = Math.min(1, (maxSide || 512) / Math.max(sw, sh));
+        segPartsIn.width = Math.max(2, Math.round(sw * k)); segPartsIn.height = Math.max(2, Math.round(sh * k));
+        segPartsIn.getContext('2d').drawImage(src, 0, 0, segPartsIn.width, segPartsIn.height);
+        let ts = performance.now(); if (ts <= segParts.lastTs) ts = segParts.lastTs + 1; segParts.lastTs = ts;
+        const res = segParts.task.segmentForVideo(segPartsIn, ts), out = {};
+        try {
+          [['h', 1], ['k', 2], ['f', 3], ['c', 4]].forEach(([key, ci]) => {
+            const m = res.confidenceMasks[ci]; if (!m) return;
+            const arr = m.getAsFloat32Array(), a = new Uint8Array(arr.length);
+            for (let i = 0; i < arr.length; i++) { let v = (arr[i] - 0.25) / 0.5; v = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); a[i] = Math.round(v * 255); }
+            out[key] = partsAlphaCanvas(a, m.width, m.height);
+          });
+        } finally { try { res.close(); } catch (e) { } }
+        return out;
       }
 
       // ---- Green screen (chroma key) ----

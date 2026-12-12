@@ -4,9 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-12 - Release Android 1.2.96 / iPad & iPhone 1.1.102: same print alignment fix
+
+- **Why a separate release:** Android opens its bundled `assets/booth.html` unless the live URL is switched on (`useLiveUrl()`), so it needed a build for `18831f48`. iPad can also pull the booth page over the air, but the bundled copy is refreshed too. Version bumps only (gradle 298 / 1.2.96, pbxproj main target 111 / 1.1.102, `AppLicence.appVersion`); roving targets untouched. NOTES item covers the alignment only (the 2×6 edge test button goes through the laptop Print Helper path).
+
 ## 2026-12-12 - Release Desktop 1.1.181 & Website: print alignment follows the paper for landscape layouts, 2×6 edge test upright
 
-- **Shipped:** `18831f48` (alignment on the paper) and `5c8ab6c5` (2×6 printer edge test upright), branch `fix-align-paper` off origin/main `cbeb6c2e`. Android / iPad not tagged: their offline booth copy gets it at their next tag (the online booth gets it with the website).
+- **Shipped:** `18831f48` (alignment on the paper) and `5c8ab6c5` (2×6 printer edge test upright), branch `fix-align-paper` off origin/main `cbeb6c2e`. Android / iPad followed the same day as 1.2.96 / 1.1.102.
 
 - **Client:** Bongalow (HiTi P525, laptop app, whole 4R "6x4 / 152x100mm"). From defaults, Scale 98 % + Vertical +1 mm made portrait 4R templates right; the same setting on a landscape template came out unbalanced. Guests pick portrait or landscape at the same event, so one setting has to serve both. Client asked for separate 4R portrait / landscape printer settings and payment options (also 5R / 6R); not needed once the move is on the paper.
 - **Cause:** `edgeAdjust` turned the x / y move with `c._pbTurned` (sideways layout printed turned 90° clockwise), so Vertical +1 mm landed 1 mm toward the sheet's left and the sheet got no move down. The printer's offset belongs to the paper, not the design.

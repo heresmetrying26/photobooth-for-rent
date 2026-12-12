@@ -473,6 +473,12 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-12', title: 'Android 1.2.96 and iPad & iPhone 1.1.102: one print alignment for portrait and landscape layouts', for: ['android', 'ipad'], android: '1.2.96', ipad: '1.1.102',
+    items: [
+      '🖨️ Print alignment (Print settings): Scale, Horizontal and Vertical now move the print on the paper the same way for every layout, portrait or landscape. Set it once and landscape layouts come out right too, even when guests pick either one at the same event. Up, Down, Left and Right are for the print held tall. If you had set Horizontal or Vertical while a landscape layout was picked, make one landscape test print after updating.'
+    ]
+  },
+  {
     date: '2026-12-12', title: 'Desktop 1.1.181 & Website: one print alignment for portrait and landscape layouts, strip printer edge test fix', for: ['website', 'app'], app: '1.1.181',
     items: [
       '🖨️ Print alignment (Print settings): Scale, Horizontal and Vertical now move the print on the paper the same way for every layout, portrait or landscape. Set it once and landscape layouts come out right too, even when guests pick either one at the same event. Up, Down, Left and Right are for the print held tall. If you had set Horizontal or Vertical while a landscape layout was picked, make one landscape test print after updating.',

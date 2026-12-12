@@ -185,6 +185,18 @@ function tabletUiVars() {
   o.cdPos = typeof getUiCdPos === 'function' ? getUiCdPos() : 'center';
   return o;
 }
+// True when a picture has no see-through parts (checked on a small copy), so it can be sent as a JPEG.
+function tabletPicOpaque(bmp) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(bmp, 0, 0, 64, 64);
+    const d = x.getImageData(0, 0, 64, 64).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return false;
+    return true;
+  } catch (e) { return false; }
+}
 // Sends a picture to the laptop's bridge so the tablet can load it. A second request for the same picture waits for the one that is
 // already on its way (the old code answered with the previous guest's picture, or none), and a new picture for a slot goes after the
 // older one, so the bridge never ends up holding the older picture.
@@ -214,13 +226,18 @@ async function tabletUploadMediaNow(slot, srcUrl, mime, maxDim, sig) {
     if (maxDim && typeof createImageBitmap === 'function' && /^image\/(png|jpeg|webp)/i.test(blob.type || '')) {
       const bmp = await createImageBitmap(blob);
       try {
-        if (Math.max(bmp.width, bmp.height) > maxDim) {
-          const s = maxDim / Math.max(bmp.width, bmp.height);
+        // A big PNG background (3 MB is common) takes seconds to reach the tablet over Wi-Fi: send it as a JPEG when nothing
+        // in it is see-through.
+        const heavy = /^resbg/.test(slot) && blob.size > 500000 && !/jpe?g/i.test(blob.type) && tabletPicOpaque(bmp);
+        const s = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+        if (s < 1 || heavy) {
           const c = document.createElement('canvas');
           c.width = Math.max(1, Math.round(bmp.width * s));
           c.height = Math.max(1, Math.round(bmp.height * s));
           c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-          blob = await new Promise((res) => c.toBlob(res, mime || blob.type || 'image/jpeg', 0.85));
+          const type = heavy ? 'image/jpeg' : (mime || blob.type || 'image/jpeg');
+          const out = await new Promise((res) => c.toBlob(res, type, heavy ? 0.9 : 0.85));
+          if (out && (s < 1 || out.size < blob.size)) blob = out;   // same size picture: only when the JPEG really is smaller
         }
       } finally { try { bmp.close(); } catch (e) { } }
     }
@@ -502,6 +519,20 @@ async function buildAndPushTabletState() {
     if (String(resBtn.scanIcon || '').indexOf('data:image/') === 0) rbScanIconPromise = tabletBridgeUploadMedia('rb_scan', resBtn.scanIcon, 'image/png', 256).catch(() => '');
     if (String(resBtn.printIcon || '').indexOf('data:image/') === 0) rbPrintIconPromise = tabletBridgeUploadMedia('rb_print', resBtn.printIcon, 'image/png', 256).catch(() => '');
     if (String(resBtn.doneIcon || '').indexOf('data:image/') === 0) rbDoneIconPromise = tabletBridgeUploadMedia('rb_done', resBtn.doneIcon, 'image/png', 256).catch(() => '');
+  }
+  // Send the Result background ahead of time (between guests and at the review), so the tablet already has it when the
+  // result shows. Not awaited: the screen the guest is on now must not wait for it.
+  let warm = [];
+  if (!result && state !== 'capturing') {
+    const next = T('next result background', () => (typeof resBrandBgCss === 'function' ? resBrandBgCss(tVw, tVh, 'res') : null), null);
+    const own = !!(next && next.hasCustom && next.url);
+    const src = own ? next.url : ((typeof qrMatchWelcome !== 'undefined' && qrMatchWelcome && typeof resultBgDataUrl === 'string') ? resultBgDataUrl : '');
+    const slot = own ? 'resbg_custom' : 'resbg';
+    if (/^(data|blob|app):/.test(src)) {
+      const have = tabletBridge.mediaSigs[slot] === tabletPicSig(src) && tabletBridge.mediaUrls[slot];
+      if (have) warm = [have];
+      else tabletBridgeUploadMedia(slot, src, own ? '' : 'image/jpeg', own ? 1920 : 1400).then((u) => { if (u) tabletBridgeSync(); }).catch(() => { });
+    }
   }
   try {
   if (sess && sess.decorating) {
@@ -969,6 +1000,7 @@ async function buildAndPushTabletState() {
     lookLabel: T('looks', () => typeof filterLabel === 'function' ? filterLabel(filterKey) : (FILTER_LABELS[filterKey] || filterKey), ''),
     looks,
     shots,
+    warm,
     retakeShow: ed || !!(sess && !retakeBtn.hidden),
     retakeText: ed ? '\u21BA Retake photo 1' : (retakeBtn.textContent || 'Retake'),
     doneShow: ed || !!(sess && !doneBtn.hidden),

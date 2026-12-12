@@ -4,6 +4,21 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-12 - Tablet guest screen: background late, reveal stutter; photo area on a screen of the other shape (unreleased)
+
+- **Report:** portrait tablet guest screen shows the right Result background now, but it appears late and the photo reveal is laggy; in landscape (soft blurred backdrop) the finished strip runs past the black camera box drawn into the poster.
+- **Late background:** the tablet page got the picture only with the result state, `/media/` was `no-store` so it was fetched again for every guest, and a big PNG (3 MB) went as is. Now: `tablet-bridge.js` sends the background ahead (`state.warm`, not while capturing), flattens an opaque PNG over 500 KB to JPEG when that is smaller, `guest-bridge.mjs` lets the tablet cache `?v=` images (`mediaSeq` starts at `Date.now()` so addresses are never reused), and the page decodes and holds `warm` pictures. The booth page preloads the Result background too (`resWarmBg`).
+- **Reveal:** `reveal` is sent at once while the result state waits for the photo upload, so it animated the old picture and swapped mid-way. The page now holds it (`askReveal`) until the result state is on and photo + background decode (4 s limit). The drop-shadow filter is off while the photo moves (tablet page, booth, guest window).
+- **Photo area:** `getActiveResWin` returned null on the other shape (2026-12-08 rule). When the background is shown whole there (`resBgAdapts`), the area now keeps its place on the picture (`resWinOnPicture`); otherwise still null. Dragged button positions are unchanged (automatic).
+- **Checks:** `test-tablet-result-design.mjs` (Test 2 expectation changed, new Test 6), guest bridge, start-up, camera quality, assemble `--check`. Browser check with a stand-in poster, landscape + portrait + Setup preview + tablet page. Not run on a tablet or with the client's image.
+
+
+## 2026-12-11 - Attendant phone page answered "locked" (Desktop 1.1.175-1.1.178, fix unreleased)
+
+- **Bug:** `handleShare` runs `lanHandler` (iPad sharing, `desktop/lib/lan.mjs`) first. Its `FORWARD` list has `/^\/pay\//` (the website's payment pages for the iPad), so the attendant's `/pay/<token>` page got `401 {"ok":false,"error":"locked","reason":"pin"}` on every network, iPad sharing on or off. `test-pay-phone.mjs` called `handlePayPhoneHttp` directly, so it never saw the real order.
+- **Fix:** `isPayPhonePath(pathname)` in `pay-phone.mjs` (only this page's own token, plus `/state` and `/act`); `handleShare` serves it before `lanHandler`. Every other `/pay/` path still goes to iPad sharing.
+- **Check:** new `desktop/test/test-pay-phone-route.mjs` starts the real share server with `createLanHandler` in front (iPad sharing off and on): page 200, PIN unlock, state; `/pay/qr.js` and a wrong token still go to iPad sharing. It fails on the 1.1.178 code. Booth Wi-Fi: the Setup QR uses the hotspot address (`lanAddress` +20 for 192.168.137.x when the booth Wi-Fi is wanted), server listens on 0.0.0.0. Not run on a real phone. Needs a Desktop release + smoke-test.ps1.
+
 ## 2026-12-12 - Release Desktop 1.1.179 / Android 1.2.94 / iPad & iPhone 1.1.100 / Roving 1.1.12 + iOS 1.0.9
 
 - **Shipped:** 360 sound at real speed (entry below) and Reprint from your phone + Mall mode (commit "Reprint from the owner's phone, and mall mode"; `desktop/lib/pay-phone.mjs` Reprints tab behind the Lock booth PIN, `photos.mjs` today's-photo list, `booth.src.html` `mallBox` / `mallPick*` pick screen + time limit, `desktop/test/test-reprint-phone.mjs`).

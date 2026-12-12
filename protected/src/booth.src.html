@@ -1324,6 +1324,66 @@
       }
     }
 
+    @media (min-width: 521px) {
+      #menuProfiles {
+        display: none;
+      }
+    }
+
+    /* Step 1: subtle amber dot on the Text sub-tab while event name is still empty */
+    .d1-tabs button.needs-text::after {
+      content: '';
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #d97706;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    /* Step 7: sticky #startBar already carries "Start photo session →", so hide the duplicate inside .step-nav */
+    #step7 .step-nav #goToSessionBtn {
+      display: none;
+    }
+
+    /* Step 4: when #printSection is mounted inline in Setup, hide duplicate modal-only session controls */
+    .s4-inline-host {
+      margin: 12px 0 10px;
+    }
+    .s4-inline-host #printSection {
+      border: 0;
+      padding: 0;
+      margin: 0;
+      box-shadow: none;
+      background: transparent;
+    }
+    .s4-inline-host #printSection > .panel-label,
+    .s4-inline-host #printSection .ps-print,
+    .s4-inline-host #printSection #autoPrintRow,
+    .s4-inline-host #printSection #autoPrintHint,
+    .s4-inline-host #printSection .copies-row,
+    .s4-inline-host #printSection #ppThumb,
+    .s4-inline-host #printSection #ppThumbNote,
+    .s4-inline-host #printSection #printPreviewBtn {
+      display: none !important;
+    }
+    .s4-inline-host #printSection .ps-group {
+      margin-bottom: 10px;
+    }
+
+    /* Guest manual GCash screen: keep staff confirm subtle so guests don't tap it accidentally */
+    #payGcashConfirm.pay-staff-link {
+      background: transparent;
+      color: var(--ink-dim, #6b5f52);
+      border: 1px dashed var(--line, #d8d0c5);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+      margin-top: 10px;
+      box-shadow: none;
+    }
+
     .prof-row b {
       display: block;
       font: 800 15px 'Manrope', sans-serif;
@@ -17389,8 +17449,8 @@
     }
 
     .d7-tabs button {
-      flex: 1 1 28%;
-      min-width: 96px;
+      flex: 1 1 auto;
+      min-width: 82px;
     }
 
     .d7-tabs button[hidden] {
@@ -28315,6 +28375,13 @@
       animation: pbFlashPopCentered 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
+    /* The photo's soft shadow is worked out again on every frame while it moves, which stuttered on tablets: off during the reveal. */
+    #stageFrame[class*="pb-anim-"] #previewCanvas,
+    #qrPopOv[class*="pb-anim-"] #qrPopPhoto {
+      filter: none !important;
+      will-change: transform, opacity;
+    }
+
     .pb-confetti-cv {
       position: absolute;
       inset: 0;
@@ -30705,7 +30772,7 @@
                 <button type="button" class="gd-flbl-preset" data-flbl="My frames">My frames</button>
               </div>
             </div>
-            <p class="panel-hint" id="guestDesignHint" style="margin:0; font-size:11.5px;">Tap designs below to add or remove them for guests, or tap a pill above to edit its colours &amp; text.</p>
+            <p class="panel-hint" id="guestDesignHint" style="margin:0; font-size:11.5px;">Tap a design below to add or remove it for guests, or tap a pill above to edit.</p>
           </div>
           <div class="step-head">
             <p class="panel-label">Pick a design</p>
@@ -30713,7 +30780,7 @@
                 <use href="#i-bookmark" />
               </svg> Save my design</button>
           </div>
-          <p class="panel-hint step-lead" id="themePickLead">Tap one to start from it, or tap <b>+</b> / <b>Pick multiple</b> above to let guests choose between several designs directly.</p>
+          <p class="panel-hint step-lead" id="themePickLead">Tap a design to start, or use <b>Pick multiple</b> above so guests can choose.</p>
           <div class="theme-tools">
             <input type="search" class="label-input" id="themeSearch" placeholder="Search designs…"
               aria-label="Search designs">
@@ -31041,45 +31108,6 @@
 
       <!-- STEP 3 · LAYOUT & TIMER -->
       <section class="step" id="step3" data-step="3">
-        <!-- Optional: sort designs into B&W (thermal printer) and colour (photo printer). Off by default. -->
-        <div class="panel-section tier-card" id="tierCard">
-          <div class="tier-head">
-            <label class="switch-row" style="margin-top:0;"><span><b>Separate B&amp;W and colour prints</b> <span
-                  class="fb-opt">(optional)</span></span><input type="checkbox" id="tierSplitToggle"></label>
-            <button type="button" class="tier-collapse" id="tierCollapseBtn" aria-expanded="true"
-              aria-controls="tierBody">Hide steps &#9652;</button>
-          </div>
-          <div id="tierBody">
-          <p class="panel-hint" id="tierOffHint" style="margin:4px 0 0;">Off: nothing is sorted. Every layout prints on
-            the printer for its paper size, as it always did. Turn this on if you print black &amp; white on a thermal
-            printer and colour on a photo printer.</p>
-          <ol class="tier-steps" id="tierSteps" style="display:none;">
-            <li class="done"><span class="tier-n">1</span>
-              <div><b>Separating is on</b>
-                <p class="panel-hint">Every layout now carries a tag: <span class="lt-tier bw">&#129534; B&amp;W</span> is
-                  made for a thermal printer, <span class="lt-tier col">&#127912; Colour</span> for a photo printer.
-                  When guests can choose from both kinds, Photo Session asks them to pick <b>B&amp;W designs</b> or
-                  <b>Coloured designs</b> first, then shows only the matching layouts.</p>
-              </div>
-            </li>
-            <li id="tierStep2"><span class="tier-n">2</span>
-              <div><b>Check your designs</b>
-                <p class="panel-hint" id="tierCount"></p>
-                <p class="panel-hint">A B&amp;W design can become colour (<b>Make colour version</b>, or Colour on your own
-                  frame). A colour design can never go to a thermal printer, because thermal prints black &amp; white
-                  only.</p>
-              </div>
-            </li>
-            <li id="tierStep3"><span class="tier-n">3</span>
-              <div><b>Connect each kind to a printer</b>
-                <p class="panel-hint" id="tierPrinterState"></p>
-                <button type="button" class="action-btn tier-go" data-go="8" style="width:auto;">Open the Printer tab
-                  &rarr;</button>
-              </div>
-            </li>
-          </ol>
-          </div>
-        </div>
         <div class="panel-section" id="formatSection">
           <div class="lay-head">
             <p class="panel-label" style="margin:0;">Layout</p>
@@ -31372,6 +31400,37 @@
           </select>
           <div class="guest-layouts" id="guestLayouts" hidden></div>
         </div>
+        <!-- Optional: sort designs into B&W (thermal printer) and colour (photo printer). Off by default, tucked below Layouts. -->
+        <div class="panel-section tier-card" id="tierCard">
+          <div class="tier-head">
+            <label class="switch-row" style="margin-top:0;"><span><b>Separate B&amp;W and colour prints</b> <span
+                  class="fb-opt">(optional)</span></span><input type="checkbox" id="tierSplitToggle"></label>
+            <button type="button" class="tier-collapse" id="tierCollapseBtn" aria-expanded="false"
+              aria-controls="tierBody">Show steps &#9662;</button>
+          </div>
+          <div id="tierBody">
+          <p class="panel-hint" id="tierOffHint" style="margin:4px 0 0;">Turn on only if you use both a B&amp;W thermal printer and a colour photo printer.</p>
+          <ol class="tier-steps" id="tierSteps" style="display:none;">
+            <li class="done"><span class="tier-n">1</span>
+              <div><b>Separating is on</b>
+                <p class="panel-hint">Layouts carry a <span class="lt-tier bw">&#129534; B&amp;W</span> or <span class="lt-tier col">&#127912; Colour</span> tag, and guests pick which kind first.</p>
+              </div>
+            </li>
+            <li id="tierStep2"><span class="tier-n">2</span>
+              <div><b>Check your designs</b>
+                <p class="panel-hint" id="tierCount"></p>
+                <p class="panel-hint">B&amp;W layouts can be converted to colour, but colour layouts never route to thermal printers.</p>
+              </div>
+            </li>
+            <li id="tierStep3"><span class="tier-n">3</span>
+              <div><b>Connect each printer</b>
+                <p class="panel-hint" id="tierPrinterState"></p>
+                <button type="button" class="action-btn tier-go" data-go="8" style="width:auto;">Open Printer tab &rarr;</button>
+              </div>
+            </li>
+          </ol>
+          </div>
+        </div>
         <div class="step-nav"><button type="button" class="action-btn back-btn" data-go="1">← Back</button><button
             type="button" class="action-btn primary next-btn" data-go="4">Next: Camera →</button></div>
       </section>
@@ -31505,10 +31564,7 @@
               <option value="1250">Take photo 1.25 s earlier</option>
               <option value="1500">Take photo 1.5 s earlier</option>
             </select>
-            <p class="panel-hint" id="shotTimingNote" style="margin-top:4px;">Auto checks how far the live picture is
-              behind the real scene and lines the photo up with "Pose". If photos are still blurred because guests have
-              already moved when the camera takes the picture, choose a time to take the photo earlier: try 0.4 s, then
-              raise it until photos are sharp.</p>
+            <p class="panel-hint" id="shotTimingNote" style="margin-top:4px;">Auto syncs the shutter with &ldquo;Pose&rdquo;. If guests move before the shot fires, try 0.4 s earlier.</p>
           </div>
           <p class="panel-hint" id="usbCamNote" style="display:none;"></p>
           <p class="panel-hint" id="camQWarnNote"
@@ -31555,9 +31611,7 @@
             <span>Show the whole camera picture</span>
             <input type="checkbox" id="liveFullToggle" checked>
           </label>
-          <p class="panel-hint" id="liveFullHint">On (recommended): guests see everything the camera sees, and only the
-            part that fits the template photo box is highlighted while the rest is dimmed (like dslrBooth). Off: the
-            live view is cut to the shape of the photo box. Saved and printed photos are the same either way.</p>
+          <p class="panel-hint" id="liveFullHint">Shows the full camera view and dims the cropped edges. Does not affect saved or printed photos.</p>
           <div class="fb-row" id="liveSizeRow" style="margin-top:8px;"><span class="lbl">Live view size</span>
             <select id="liveSizeSelect" class="cam-select">
               <option value="fit">Fit (whole camera picture)</option>
@@ -31582,11 +31636,7 @@
               </div>
             </div>
           </div>
-          <p class="panel-hint" id="liveSizeHint">For mirror booths and tall screens, like dslrBooth. Drag the slider
-            and watch the small screen: the bright part is the photo, the dim part is the rest of the camera picture.
-            Bigger grows the live view until it touches the photo box; Fill the screen always covers the whole screen.
-            For the biggest picture on a tall mirror, mount the camera sideways and use Camera orientation &gt; Rotate 90&deg;.
-            Live view only: photos and prints do not change.</p>
+          <p class="panel-hint" id="liveSizeHint">Adjust how much screen the live view fills (great for mirror booths). Live view only &mdash; saved photos and prints do not change.</p>
           <p class="panel-hint" id="liveSizeWarn" style="display:none; font-weight:600;">With a wide photo box, the edges of
             the photo can go off the screen, so guests may not see everything that prints.</p>
           <div class="fb-row" id="sessUiRow" style="margin-top:12px;"><span class="lbl">Session screens size</span>
@@ -31609,10 +31659,7 @@
               <span>Auto-adjust live view brightness</span>
               <input type="checkbox" id="liveBrightAutoToggle">
             </label>
-            <p class="panel-hint" id="liveBrightAutoHint" style="margin-top:4px;">Off (default): turn on when dark rooms,
-              flash setups, or mirror glass make the live picture dark. The booth then checks the live picture continuously
-              and brightens it automatically (up to 300%) while protecting bright whites. It never goes below the manual
-              setting below, and never darkens an already bright picture.</p>
+            <p class="panel-hint" id="liveBrightAutoHint" style="margin-top:4px;">Brightens dark rooms, flash setups, or mirror glass automatically (up to 300%) without blowing out whites.</p>
             <select class="cam-select" id="liveBrightSel" aria-label="Live view brightness (manual)">
               <option value="1">Manual: Normal</option>
               <option value="1.25">Manual: Brighter (125%)</option>
@@ -31621,9 +31668,7 @@
               <option value="2.5">Manual: Much brighter (250%)</option>
               <option value="3">Manual: Brightest (300%)</option>
             </select>
-            <p class="panel-hint" id="liveBrightHint" style="margin-top:4px;">Use it when a flash or studio light makes
-              the live picture dark but the photos come out bright, or behind a mirror booth's glass. With Auto on, this
-              is the lowest brightness the live picture gets.</p>
+            <p class="panel-hint" id="liveBrightHint" style="margin-top:4px;">Sets manual preview brightness (or the minimum floor when Auto is on).</p>
           </div>
           <div id="camSaveRow" style="display:none; margin-top:10px;">
             <p class="panel-label" style="margin-top:6px;">Camera power</p>
@@ -31633,25 +31678,19 @@
               <option value="saver">Save battery: rests sooner</option>
             </select>
             <p class="panel-hint" id="camPowerHint" style="margin-top:4px;"></p>
-            <p class="panel-hint" id="camSaveHint">The booth wakes the camera by itself when a guest touches the screen
-              or taps Start, so you never switch it on between sessions. It cannot switch on a camera that has turned
-              itself off: on the camera, set Auto Power OFF to Disable. The preview here pauses after 2 minutes without a
-              touch; touch the screen to resume.</p>
+            <p class="panel-hint" id="camSaveHint">Wakes automatically on touch. Set <b>Auto Power OFF = Disable</b> on your camera so it stays connected.</p>
             <label class="switch-row" id="sonyDeepRow" style="display:none;">
               <span>Sony: disconnect after 10 idle minutes</span>
               <input type="checkbox" id="sonyDeepToggle" checked>
             </label>
-            <p class="panel-hint" id="sonyDeepHint" style="display:none;">A Sony can't switch its live view off over
-              USB, so after 10 minutes with no guest the booth lets go of it and the camera can rest.
-              It reconnects when someone touches the screen (about 3&ndash;5 seconds). If your Sony switches itself off
-              after that, turn this off or raise its Power Save time.</p>
+            <p class="panel-hint" id="sonyDeepHint" style="display:none;">Lets Sony cameras rest after 10 idle minutes and reconnects on touch (3&ndash;5 s). Turn off if your Sony powers down completely.</p>
             <p class="panel-hint" id="camSaveState" style="font-weight:600;"></p>
           </div>
           <div id="usbCamFocusBox"
             style="display:none; margin-top:14px; padding:12px 14px; border-radius:12px; background:#fff; border:1px solid var(--line);">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
               <b style="font-size:13.5px; color:var(--ink);">Focus setup and test shot</b>
-              <span class="pill ok" style="font-size:11px;">dslrBooth style</span>
+              <span class="pill ok" style="font-size:11px;">Quick focus</span>
             </div>
             <p class="panel-hint" style="margin:0 0 10px; font-size:12px; line-height:1.5;">
               <b>1.</b> Set the lens switch to <b>AF</b> (autofocus).<br>
@@ -31709,10 +31748,7 @@
               <div id="liveAssistBox"
                 style="display:none; margin-top:10px; padding:10px 12px; border-radius:10px; background:#fff; border:1px solid var(--line);">
                 <div style="font-size:12.5px; font-weight:800; color:var(--ink);">☀ Brighter live view from the camera (ISO)</div>
-                <p class="panel-hint" style="margin:4px 0 8px; font-size:11.5px; line-height:1.45;">With a flash, a strobe or mirror
-                  glass, the camera’s live picture can look dark because the flash only fires for the photo. This raises the camera’s
-                  ISO <b>only while guests watch the live picture</b> and puts the photo’s own ISO back before every shot, so your
-                  photos are not changed.</p>
+                <p class="panel-hint" style="margin:4px 0 8px; font-size:11.5px; line-height:1.45;">Raises camera ISO during live preview only and restores your photo ISO before each shot.</p>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                   <button type="button" class="action-btn primary" id="liveAssistAutoBtn"
                     style="width:auto; margin:0; padding:6px 12px; font-size:12.5px; font-weight:700;">Auto setup</button>
@@ -31732,10 +31768,7 @@
                 </div>
                 <p class="panel-hint" id="liveAssistMsg" aria-live="polite"
                   style="margin:6px 0 0; font-size:11.5px; line-height:1.45;"></p>
-                <p class="panel-hint" style="margin:4px 0 0; font-size:10.5px;">On by default (Auto): when a Canon connects and
-                  its live picture looks dark, the booth automatically finds the lowest ISO that makes it bright (already bright
-                  cameras are left untouched). Press Auto setup to re-measure anytime, or pick a fixed ISO or Off. The app also
-                  brightens on screen (Live view brightness, above).</p>
+                <p class="panel-hint" style="margin:4px 0 0; font-size:10.5px;">Auto picks the lowest bright ISO when a Canon connects. Tap Auto setup to re-measure anytime.</p>
               </div>
             </details>
             <div id="camGuide"
@@ -31815,10 +31848,7 @@
                   <option value="1">On: always keep a card copy</option>
                   <option value="0">Off: laptop only</option>
                 </select>
-                <span class="panel-hint" style="margin:0; font-size:11px; flex-basis:100%;">Auto also keeps a copy (and the RAW file, if
-                  your camera is set to it) on the camera&rsquo;s SD card whenever the camera can do that without making each photo
-                  wait: some Canon and Sony bodies can. Other cameras send photos to this laptop only. On always keeps the card copy,
-                  but many cameras then make guests wait longer at &ldquo;Saving&rdquo;.</span>
+                <span class="panel-hint" style="margin:0; font-size:11px; flex-basis:100%;">Auto backs up to the camera SD card when supported without slowing shots. On always saves a card copy (may slow &ldquo;Saving&rdquo;).</span>
                 <span class="panel-hint pb-save-card-status" style="margin:0; font-size:11px; flex-basis:100%; font-weight:700;"></span>
               </div>
             </details>
@@ -31903,7 +31933,7 @@
           <p class="panel-label">Printing</p>
           <div class="s4-sum" id="s4PrinterSum"></div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px;">
-            <button type="button" class="action-btn primary" id="s4PrinterBtn" style="width:auto;margin:0;">Choose
+            <button type="button" class="action-btn primary" id="s4PrinterBtn" hidden style="width:auto;margin:0;">Choose
               printer &amp; paper</button>
             <button type="button" class="action-btn" id="s4PreviewBtn" style="width:auto;margin:0;">Print
               preview</button>
@@ -31914,12 +31944,11 @@
             <p class="panel-hint" id="s4ThumbNote" style="margin:0;">The preview shows how the printed page will look.
             </p>
           </div>
+          <div class="s4-inline-host" id="s4InlinePrinterHost"></div>
 
           <div class="fb-card" id="ppTierCard" style="display:none;">
             <p class="sub-label">B&amp;W and colour printers</p>
-            <p class="panel-hint" style="margin:2px 0 0;">Step 3 of <b>Separate B&amp;W and colour prints</b> (Layout tab).
-              Pick which printer each kind prints on. Leave it on <b>Automatic</b> to use the printer for the paper size.
-              This is saved on this device only, so a tablet and a laptop can use different printers.</p>
+            <p class="panel-hint" style="margin:2px 0 0;">Pick a printer for each layout kind (saved on this device). Leave on <b>Automatic</b> to follow paper size.</p>
             <div class="tier-row"><span class="lt-tier bw">&#129534; B&amp;W &middot; thermal</span><select
                 id="tierPrinterReceipt" class="printer-input" aria-label="Printer for B&amp;W layouts"></select></div>
             <div class="tier-row"><span class="lt-tier col">&#127912; Colour</span><select id="tierPrinterPhoto"
@@ -31960,9 +31989,7 @@
                     id="ppPreview"></label>
                 <label class="switch-row" id="ppPrintFirstRow"><span>Print first before showing QR</span><input
                     type="checkbox" id="ppPrintFirst"></label>
-                <p class="panel-hint" id="ppPrintFirstHint" style="margin:2px 0 6px;">Wait until the printer actually finishes
-                  before showing the QR code (double-checks the printer if it takes over 20s, with a &ldquo;Show QR now&rdquo;
-                  option and 45s max wait). Leave it off to show the QR right away while the photo prints.</p>
+                <p class="panel-hint" id="ppPrintFirstHint" style="margin:2px 0 6px;">Hides the QR until printing finishes (45 s max, with a &ldquo;Show QR now&rdquo; fallback). Requires Auto-print.</p>
                 <div class="panel-hint" id="ppPrintFirstWarn" style="display:none; margin:2px 0 8px; padding:8px 10px; border-radius:10px; background:rgba(201,61,39,.09); border:1px solid rgba(201,61,39,.28); color:var(--ink);">
                   <span id="ppPrintFirstWarnText">Auto-print is off — turn it on so the booth prints automatically and waits before showing the QR.</span>
                   <button type="button" class="action-btn" id="ppPrintFirstAutoBtn" style="width:auto; min-height:30px; padding:4px 10px; font-size:12px; margin:6px 0 0; display:block;">Turn on Auto-print</button>
@@ -31976,9 +32003,7 @@
                   <p class="sub-label">Vouchers &amp; payments</p>
                   <label class="switch-row"><span>Link vouchers to printers</span><input type="checkbox"
                       id="ppVoucherPrinter"></label>
-                  <p class="panel-hint" id="ppVoucherPrinterHint" style="margin:4px 0 0;">Off: prints go to the printer for
-                    the paper size. On: each payment option in Setup gets a <b>Printer</b> choice, and guests who pay or use
-                    a voucher for that option print on that printer (with its own colour and quality settings). Turn on <b>Multiple payment options</b> in <b>Session &rarr; Payment &amp; vouchers</b> (this switch is synced there too).</p>
+                  <p class="panel-hint" id="ppVoucherPrinterHint" style="margin:4px 0 0;">Routes each payment tier or voucher to its own printer. <button type="button" class="link-btn" onclick="goStep(7); if(typeof openD7Pane==='function') openD7Pane('pay');" style="font-size:12px;">Manage in Payments &rarr;</button></p>
                 </div>
 
                 <details class="pp-words" style="margin-top:6px;">
@@ -32219,7 +32244,7 @@
                 <label class="switch-row"><span>Page numbers in the margin</span><input type="checkbox"
                     id="flipNumbersToggle" checked></label>
               </div>
-              <p class="panel-hint" style="margin:8px 0 0;">Paper and printer are chosen in the Printer tab.</p>
+              <p class="panel-hint" style="margin:8px 0 0;">Paper &amp; printer are set in Step 4. <button type="button" class="link-btn" data-go="8" style="font-size:12px;">Open Printer tab &rarr;</button></p>
             </div>
 
             <div class="fb-card">
@@ -32396,7 +32421,7 @@
           </div>
 
           <div class="seg-tabs" id="extrasTabs" role="tablist">
-            <button type="button" class="on" data-pane="logo">Logo</button>
+            <button type="button" class="on" data-pane="logo">Print logo</button>
             <button type="button" data-pane="stickers">Stickers</button>
             <button type="button" data-pane="filter">Filter</button>
             <button type="button" data-pane="greenscreen">Green screen</button>
@@ -32407,10 +32432,8 @@
               <div class="logo-upload-meta">
                 <img class="bg-thumb" id="logoThumb" alt="Logo" style="display:none;">
                 <div>
-                  <div style="font-size:13.5px; font-weight:800; color:var(--ink);" id="logoTitleTxt">Upload a frame
-                    logo</div>
-                  <div class="panel-hint" style="margin:2px 0 0;">Transparent PNG works best. Shown on printed &amp;
-                    saved photos.</div>
+                  <div style="font-size:13.5px; font-weight:800; color:var(--ink);" id="logoTitleTxt">Print frame logo</div>
+                  <div class="panel-hint" style="margin:2px 0 0;">Transparent PNG placed on printed &amp; saved photos (screen logos are in Step 7).</div>
                 </div>
               </div>
               <div class="logo-upload-acts">
@@ -32765,9 +32788,7 @@
             </div>
             <button type="button" class="action-btn" id="qrSignBtn"
               style="width:auto; margin:10px auto 0; padding:9px 16px;">Download QR sign</button>
-            <p class="panel-hint" id="driveFolderSignHint" style="margin-top:8px;">Print the sign and put it by the
-              booth. Guests get their own QR after each session; if the booth is offline, their photo still arrives in
-              this gallery once it's back online.</p>
+            <p class="panel-hint" id="driveFolderSignHint" style="margin-top:8px;">Print and place beside the booth. Offline photos sync to this gallery once back online.</p>
           </div>
           <p class="panel-hint" id="driveFolderHelp"></p>
           <div id="evPickRow" style="display:none; gap:8px; flex-wrap:wrap; margin-top:10px;">
@@ -32959,13 +32980,13 @@
           <div class="sub-group" id="hangDiagBox">
             <details class="setup-tools-drawer" id="hangDiagDrawer" style="margin-top:0;">
               <summary>Diagnostics: send log to support / live hang trace</summary>
-              <p class="panel-hint" style="margin:4px 0 8px;"><b>Something not printing or the app jumped back?</b> This device keeps a short log of what it was doing (steps, timings, errors, memory warnings — never photos). Tap Send while online and it is emailed to support. No internet? Tap Copy log and paste it into a message. On the Windows and Mac app the log also carries the end of the app's own log: why the app closed, and the camera and printer messages.</p>
+              <p class="panel-hint" style="margin:4px 0 8px;">Sends recent app, camera, and printer logs to support (never photos). Use <b>Copy log</b> if offline.</p>
               <div class="desk-row" style="align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="action-btn primary" id="diagMailSend" style="width:auto; margin:0;">Send diagnostics log</button>
                 <button type="button" class="action-btn" id="diagMailCopy" style="width:auto; margin:0;">Copy log</button>
               </div>
               <p class="panel-hint" id="diagMailStatus" style="margin:6px 0 10px;"></p>
-              <p class="panel-hint" id="hangDiagText" style="margin:4px 0 8px;"><b>Live hang trace:</b> off by default. Turn this on only when troubleshooting a freeze with support — it sends step timings and memory numbers (never photos) to the live viewer so we can see the exact step where a tablet stalls.</p>
+              <p class="panel-hint" id="hangDiagText" style="margin:4px 0 8px;"><b>Live hang trace:</b> turn on only when debugging a freeze with support (sends step timings only, never photos).</p>
               <div class="desk-row" style="align-items:center; gap:8px; flex-wrap:wrap;">
                 <button type="button" class="action-btn primary" id="hangDiagStart" style="width:auto; margin:0;">Start live hang trace</button>
                 <button type="button" class="action-btn" id="hangDiagStop" style="width:auto; margin:0; display:none;">Stop trace</button>
@@ -32983,22 +33004,20 @@
       <!-- STEP 7 · SESSION -->
       <section class="step" id="step7" data-step="7">
         <div class="seg-tabs d7-tabs" id="sessionTabs" role="tablist" aria-label="Session settings">
-          <button type="button" class="on" data-pane="screens" data-label="Screens" role="tab"
-            aria-selected="true">1. Screens</button>
-          <button type="button" data-pane="flow" data-label="Countdown &amp; retakes" role="tab"
-            aria-selected="false">2. Countdown &amp; retakes</button>
-          <button type="button" data-pane="pay" data-label="Payment &amp; vouchers" role="tab"
-            aria-selected="false">3. Payment &amp; vouchers</button>
-          <button type="button" data-pane="fx" data-label="Sound &amp; lighting" role="tab" aria-selected="false">4. Sound &amp; lighting</button>
-        </div>
-        <div class="screens-subbar" id="screensSubTabs" role="tablist" aria-label="Screen settings">
-          <button type="button" class="on" data-pane="welcome" data-label="Welcome screen" role="tab"
-            aria-selected="true">Welcome screen</button>
+          <button type="button" class="on" data-pane="welcome" data-label="Welcome" role="tab"
+            aria-selected="true">Welcome</button>
           <button type="button" data-pane="share" data-label="Result &amp; QR" role="tab"
             aria-selected="false">Result &amp; QR</button>
+          <button type="button" data-pane="flow" data-label="Countdown" role="tab"
+            aria-selected="false">Countdown</button>
+          <button type="button" data-pane="pay" data-label="Payments" role="tab"
+            aria-selected="false">Payments</button>
+          <button type="button" data-pane="fx" data-label="Sound &amp; FX" role="tab"
+            aria-selected="false">Sound &amp; FX</button>
           <button type="button" data-pane="screen" data-label="Display &amp; lock" role="tab"
             aria-selected="false" id="d7TabScreen">Display &amp; lock</button>
         </div>
+        <div class="screens-subbar" id="screensSubTabs" role="tablist" aria-label="Screen settings" hidden></div>
         <div class="panel-section d7-pane" data-d7="flow" id="sessionSection">
           <p class="panel-label">Countdown &amp; retakes</p>
           <p class="panel-hint step-lead">How each guest's photo countdown runs: 1st photo timer, next photos timer,
@@ -33032,6 +33051,18 @@
             <button type="button" class="chip" data-sec="30">30s</button>
             <button type="button" class="chip" data-sec="60">60s</button>
           </div>
+          <div class="stepper">
+            <span class="lbl">Next photos (2–60 s)</span>
+            <span class="ctl">
+              <button type="button" class="step-btn" id="timerMinus"
+                aria-label="Half a second less for next photos">−</button>
+              <span class="step-val-wrap"><input type="number" class="step-num" id="timerInput" min="2" max="60"
+                  step="0.5" value="5" aria-label="Next photos countdown seconds"><span
+                  class="step-unit">s</span></span>
+              <button type="button" class="step-btn" id="timerPlus"
+                aria-label="Half a second more for next photos">+</button>
+            </span>
+          </div>
           <p class="sub-label" style="margin-top:16px;">Countdown position</p>
           <div class="chip-row" id="cdPosChips" role="group" aria-label="Countdown position" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
             <button type="button" class="chip" data-cd-pos="top" aria-pressed="false">Top</button>
@@ -33052,7 +33083,7 @@
               <span>Keep shot strip [1] [2] [3] visible below live view</span>
               <input type="checkbox" id="filmAlwaysOnToggle">
             </label>
-            <p class="panel-hint" style="margin:4px 0 0;">dslrBooth style: shows numbered slots 1, 2, 3 beneath the live camera during countdown and fills each thumbnail in as soon as each photo is taken.</p>
+            <p class="panel-hint" style="margin:4px 0 0;">Shows numbered slots 1, 2, 3 beneath the live camera and fills each thumbnail as photos are taken.</p>
           </div>
           <div class="fb-card" style="margin:0 0 12px;">
             <label class="switch-row" style="margin-top:0;">
@@ -33093,18 +33124,6 @@
           </div>
           <details class="more" open>
             <summary>Timer &amp; retake options</summary>
-            <div class="stepper">
-              <span class="lbl">Next photos (2–60 s)</span>
-              <span class="ctl">
-                <button type="button" class="step-btn" id="timerMinus"
-                  aria-label="Half a second less for next photos">−</button>
-                <span class="step-val-wrap"><input type="number" class="step-num" id="timerInput" min="2" max="60"
-                    step="0.5" value="5" aria-label="Next photos countdown seconds"><span
-                    class="step-unit">s</span></span>
-                <button type="button" class="step-btn" id="timerPlus"
-                  aria-label="Half a second more for next photos">+</button>
-              </span>
-            </div>
             <div class="opt-row">
               <span class="lbl">Between photos</span>
               <select class="mini-select pillify" id="advanceSelect">
@@ -33174,13 +33193,10 @@
               guests cannot go back to the layouts, while the filter picker stays.</p>
             <label class="toggle-row" id="guestRestartRow" style="margin-top:6px;"><input type="checkbox"
                 id="guestRestartToggle"> Guests can start over (back to Choose your layout)</label>
-            <p class="panel-hint" id="guestRestartHint" style="margin:2px 0 0;">Shows a <b>Cancel photos</b> button on the guest
-              screen while the photos are taken and checked. Guests confirm on a pop-up (Keep going / Cancel photos), then
-              this guest&rsquo;s photos are thrown away and the booth goes back to Choose your layout. A guest who paid keeps the payment and still sees only the layouts they paid for.</p>
+            <p class="panel-hint" id="guestRestartHint" style="margin:2px 0 0;">Adds a <b>Cancel photos</b> button (with confirmation) to discard current shots and return to layout selection without losing paid credit.</p>
             <label class="toggle-row" id="reviewFramingRow" style="margin-top:6px;"><input type="checkbox"
-                id="reviewFramingToggle"> Reposition &amp; resize shots before printing</label>
-            <p class="panel-hint" id="reviewFramingHint" style="margin:2px 0 0;">On: on the preview screen before
-              printing, guests can drag any photo to reposition it and pinch (or tap − / +) to zoom/resize it.</p>
+                id="reviewFramingToggle"> Allow pinch/drag framing on photo review</label>
+            <p class="panel-hint" id="reviewFramingHint" style="margin:2px 0 0;">Lets guests reposition or zoom each shot right on the final preview (separate from the full Customize Stickers screen in Step 5).</p>
           </details>
         </div>
         <div class="panel-section d7-pane" data-d7="share" id="afterSection">
@@ -33224,9 +33240,9 @@
                 <button type="button" class="res-preset-pill" data-res-preset="live-cam-card">Live-Cam Card</button>
               </div>
               <div class="res-io-mini">
-                <button type="button" class="res-io-btn" id="resSavedDesignsBtn" title="Save and reuse screen designs on this device">&#9733; Saved</button>
-                <button type="button" class="res-io-btn" id="resDesignExportBtn" title="Save this client's screen branding as a reusable file">&#8595; Save</button>
-                <button type="button" class="res-io-btn" id="resDesignImportBtn" title="Load a saved client screen design file">&#8593; Load</button>
+                <button type="button" class="res-io-btn" id="resSavedDesignsBtn" title="Save and reuse screen designs on this device">&#9733; Presets</button>
+                <button type="button" class="res-io-btn" id="resDesignExportBtn" title="Save this client's screen branding as a reusable file">&#8595; Export</button>
+                <button type="button" class="res-io-btn" id="resDesignImportBtn" title="Load a saved client screen design file">&#8593; Import</button>
                 <input type="file" id="resDesignImportFile" accept=".json,.pbdesign.json,application/json" hidden>
               </div>
             </div>
@@ -33585,7 +33601,7 @@
                       <span>Show separate Delete (&times;) &amp; top-right Done pill</span>
                       <input type="checkbox" data-rbcheck="showDeleteBtn">
                     </label>
-                    <p class="panel-hint" style="margin:3px 0 0; font-size:11.5px;">dslrBooth style (Top icons): red &times; asks &ldquo;Are you sure you want to delete this session?&rdquo;, while Done finishes normally.</p>
+                    <p class="panel-hint" style="margin:3px 0 0; font-size:11.5px;">Top icons mode: red &times; asks before deleting the session, while Done finishes normally.</p>
                   </div>
                 </div>
               </div>
@@ -33659,9 +33675,9 @@
           <div class="after-mode-chips" id="afterModeChips" role="radiogroup" aria-label="Guest result and QR mode">
             <button type="button" class="after-mode-chip" data-after-mode="side-qr">Side-by-side + QR<small>Photo next
                 to the scan QR card</small></button>
-            <button type="button" class="after-mode-chip" data-after-mode="popup-qr">LumaShare Pop-up + QR<small>Big
+            <button type="button" class="after-mode-chip" data-after-mode="popup-qr">Full photo, then QR pop-up<small>Big
                 finished photo first, then QR pop-up</small></button>
-            <button type="button" class="after-mode-chip" data-after-mode="popup-noqr">LumaShare Pop-up &middot; No
+            <button type="button" class="after-mode-chip" data-after-mode="popup-noqr">Full photo, then print pop-up &middot; No
               QR<small>Big photo, then Print &amp; Done pop-up (no QR)</small></button>
             <button type="button" class="after-mode-chip" data-after-mode="side-noqr">Side panel &middot; No
               QR<small>Photo, Print and Done only (prints only)</small></button>
@@ -33691,12 +33707,7 @@
             <span>Wait for the print before showing the QR</span>
             <input type="checkbox" id="afterPrintFirstToggle">
           </label>
-          <p class="panel-hint" id="afterPrintFirstHint" style="margin:2px 0 8px;"><b>Off (the QR shows right away):</b> the
-            QR appears next to the photo as soon as the session ends, while it prints. <b>On:</b> the QR stays hidden under
-            &ldquo;Printing in progress&hellip;&rdquo; until the printer actually finishes (automatically double-checks the printer if
-            it takes over 20s, lets you tap &ldquo;Show QR now&rdquo;, and caps at 45s), and the next guest waits too. Requires
-            <b>Auto-print</b> in Printer settings. Applies to side-by-side and pop-up, and does nothing with No QR.
-          </p>
+          <p class="panel-hint" id="afterPrintFirstHint" style="margin:2px 0 8px;">Hides the QR until printing finishes (45 s max, with a &ldquo;Show QR now&rdquo; fallback). Requires <b>Auto-print</b> in Step 4.</p>
           <div class="panel-hint" id="afterPrintFirstWarn" style="display:none; margin:0 0 10px; padding:9px 11px; border-radius:10px; background:rgba(201,61,39,.09); border:1px solid rgba(201,61,39,.28); color:var(--ink);">
             <span id="afterPrintFirstWarnText">Auto-print is off — turn it on so the booth prints automatically and waits before showing the QR.</span>
             <button type="button" class="action-btn" id="afterPrintFirstAutoBtn" style="width:auto; min-height:30px; padding:4px 10px; font-size:12px; margin:6px 0 0; display:block;">Turn on Auto-print</button>
@@ -33761,15 +33772,10 @@
             <p class="sub-label">Solo photos &amp; roving</p>
             <label class="switch-row"><span>Include solo shots in gallery</span><input type="checkbox"
                 id="saveSoloToggle" checked></label>
-            <p class="panel-hint" style="margin-top:6px;">Saves high-quality individual raw shots without template
-              design into the event folder for booth sessions and roving photoman, and displays them in the gallery
-              under the Solo Photos tab. For roving photoman, the version with template design is also uploaded.
-              On the laptop app, a DSLR solo shot is the camera's own photo at its full size whenever no mirror, background
-              swap or look is used.</p>
+            <p class="panel-hint" style="margin-top:6px;">Saves individual unframed shots to the event folder and gallery Solo Photos tab (uses full DSLR resolution on desktop when no effects are active).</p>
             <label class="switch-row" style="margin-top:10px;"><span>Also save copies without filters</span><input type="checkbox"
                 id="saveNoFilterToggle"></label>
-            <p class="panel-hint" style="margin-top:6px;">When a filter or look is used, the finished photo and each solo shot
-              are also saved without it (no filter, no date stamp), named with "_nofilter". Prints keep the filter.</p>
+            <p class="panel-hint" style="margin-top:6px;">Saves clean un-filtered copies (named &ldquo;_nofilter&rdquo;) alongside filtered photos. Prints keep the filter.</p>
           </div>
           <div class="sub-group web-only" id="shareEmailBox" style="margin-top:12px;">
             <p class="sub-label">Also send to my email (optional)</p>
@@ -33777,20 +33783,13 @@
               autocomplete="off" autocapitalize="off" spellcheck="false"
               style="font-family:'Manrope',sans-serif; font-size:14px; margin:6px 0 0;">
             <p class="panel-hint" id="shareEmailStatus" style="display:none; margin-top:6px; font-weight:700;"></p>
-            <p class="panel-hint" style="margin-top:6px;">For each event, we email the online gallery link to this address
-              and also share the event&rsquo;s Google Drive folder with it: if it is a Google account, the folder appears
-              under <b>Shared with me</b> in Google Drive. The photos stay in the booth&rsquo;s online folder and are
-              removed 7 days after the last photo, so download them before then.</p>
+            <p class="panel-hint" style="margin-top:6px;">Emails you the gallery link and shares the Drive folder (Google accounts see it under <b>Shared with me</b>). Online photos expire 7 days after the last shot.</p>
           </div>
           <div class="sub-group" id="masterBox" style="margin-top:12px; display:none;">
             <p class="sub-label">Master copy (laptop app)</p>
             <label class="switch-row"><span>Also keep a lossless PNG master</span><input type="checkbox"
                 id="masterPngToggle"></label>
-            <p class="panel-hint" style="margin-top:6px;">Off by default. Prints are already saved at the best JPEG quality and solo
-              photos keep the camera&rsquo;s own file, so most events do not need this. When on, it saves every finished strip / print
-              a second time as a lossless PNG (about 5&ndash;15 MB each) in a &ldquo;Masters&rdquo; folder inside the event folder.
-              It is for you only: it never appears in the gallery, on a guest&rsquo;s page or over the booth Wi-Fi. It uses about
-              10 MB of disk per session, and extra memory and processor time on the laptop after each session.</p>
+            <p class="panel-hint" style="margin-top:6px;">Off by default. Saves an extra lossless PNG (~10 MB/session) in your local <b>Masters</b> folder only. Uses extra disk and CPU.</p>
           </div>
           </div>
         </div>
@@ -33810,10 +33809,7 @@
             <input type="checkbox" id="payCashToggle">
           </label>
           <div id="payCashBox" style="display:none; margin-top:8px;">
-            <p class="panel-hint" style="margin:0 0 8px;">Works with no internet. An ESP32 reads your coin or bill acceptor and tells the booth how
-              many pesos went in, while the booth sends live two-way status commands (<code>session_idle</code>, <code>cash_open</code>,
-              <code>countdown_3..1</code>, <code>shutter_flash</code>, <code>preview</code>, etc.) to control your <b>Relay Module</b> (up to 8 channels) &amp; <b>NeoPixel LEDs</b>.
-              <a href="/cash-acceptor/" target="_blank" rel="noopener">Wiring and sketch</a></p>
+            <p class="panel-hint" style="margin:0 0 8px;">Works offline. Reads coin/bill credits from your ESP32 and syncs relay lights &amp; NeoPixel LEDs automatically. <a href="/cash-acceptor/" target="_blank" rel="noopener">Wiring &amp; sketch ↗</a></p>
             <div class="opt-row">
               <span class="lbl">ESP32 connects as</span>
               <select class="mini-select pillify" id="payCashLink" aria-label="How the ESP32 connects to this device">
@@ -33854,16 +33850,14 @@
                 <option value="60">60 minutes</option>
               </select>
             </div>
-            <p class="panel-hint" style="margin:2px 0 0;">Resets leftover coin/bill credit to ₱0 (and sends <code>credit{0}</code> to the ESP32) if no one uses the booth for this long.</p>
+            <p class="panel-hint" style="margin:2px 0 0;">Resets leftover coin/bill credit to ₱0 on both the booth and ESP32 after this idle time.</p>
           </div>
           <label class="switch-row" style="margin-top:14px;">
             <span>Your own GCash QR (the attendant confirms · no PayMongo)</span>
             <input type="checkbox" id="payGcashToggle">
           </label>
           <div id="payGcashBox" style="display:none; margin-top:8px;">
-            <p class="panel-hint" style="margin:0 0 8px;">Guests scan <b>your</b> GCash (or Maya / bank) QR and pay you directly. The booth can’t see a payment made this way,
-              so after the guest pays, <b>the attendant checks the money arrived</b>, taps <b>Payment received</b> and types the <b>cashier PIN</b>.
-              Works with no internet. The QR, name and PIN are saved on this device only.</p>
+            <p class="panel-hint" style="margin:0 0 8px;">Works offline. Guests pay your QR directly; the attendant checks receipt and confirms with the <b>cashier PIN</b> (saved on this device only).</p>
             <div class="pay-status" id="payGcashStatus"></div>
             <div style="display:flex; gap:12px; align-items:center; margin-top:10px; flex-wrap:wrap;">
               <img id="payGcashThumb" alt="Your GCash QR" hidden
@@ -33919,9 +33913,7 @@
           </div>
           <details id="payKeyDetails" style="margin-top:12px; border:1px solid var(--line); border-radius:10px; padding:8px 12px; background:var(--panel-2,#f4efe7);">
             <summary style="cursor:pointer; font-weight:700; font-size:13px;">PayMongo QR · paste your secret key (Online Mode)</summary>
-            <p class="panel-hint" style="margin:8px 0;">Guests pay with a QR that works with GCash, Maya or any bank app, and the booth knows right away that it was paid.
-              In PayMongo open <b>Developers → API keys</b>, copy the <b>Secret key</b> (it starts with <code>sk_live_</code> or <code>sk_test_</code>) and paste it here.
-              It goes straight to photobooth4u’s server over HTTPS, is stored encrypted and is never shown again.</p>
+            <p class="panel-hint" style="margin:8px 0;">Auto-confirms GCash, Maya, and bank QR payments online. Copy your Secret key from <b>PayMongo → Developers → API keys</b> (stored encrypted; never shown again).</p>
             <div class="pay-status" id="payKeyStatus"></div>
             <div id="payKeyForm" style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
               <div>
@@ -33955,7 +33947,7 @@
           </details>
           <details id="payWorkerDetails" style="margin-top:12px; border:1px solid var(--line); border-radius:10px; padding:8px 12px; background:var(--panel-2,#f4efe7);">
             <summary style="cursor:pointer; font-weight:700; font-size:13px;">Self-hosted PayMongo (your own Cloudflare Worker · optional)</summary>
-            <p class="panel-hint" style="margin:8px 0;">By default, PayMongo QR runs through photobooth4u’s server (encrypted, straight to your PayMongo account). If you prefer to keep your PayMongo secret key and webhook 100% on your own Cloudflare account, paste your Cloudflare Worker URL here. Saved on this device only. <a href="/cash-acceptor/#cloudflare-paymongo" target="_blank" rel="noopener">Worker setup guide</a></p>
+            <p class="panel-hint" style="margin:8px 0;">Optional: route PayMongo QR through your own Cloudflare Worker instead of photobooth4u&rsquo;s server (saved on this device). <a href="/cash-acceptor/#cloudflare-paymongo" target="_blank" rel="noopener">Worker setup guide ↗</a></p>
             <div style="display:flex; flex-direction:column; gap:8px;">
               <div>
                 <label for="payWorkerUrl" style="display:block; font-size:11px; color:var(--muted); margin-bottom:2px;">Cloudflare Worker URL</label>
@@ -34042,9 +34034,7 @@
             in dim rooms. Turn the tablet's brightness all the way up.</p>
           <label class="switch-row" style="margin-top:8px;"><span>ESP32 Relay Lighting &amp; NeoPixels</span><input
               type="checkbox" id="fxEsp32Toggle"></label>
-          <p class="panel-hint" style="margin-top:4px;">Sends live two-way status commands over Bluetooth serial or USB (<code>session_idle</code>,
-            <code>session_start</code>, <code>countdown_3..1</code>, <code>shutter_flash</code>, <code>preview</code>, <code>start_print</code>, etc.) to trigger your
-            ESP32 Relay Module &amp; NeoPixel LEDs &mdash; works offline on Android Tablet App &amp; Chrome/Edge even on free events.</p>
+          <p class="panel-hint" style="margin-top:4px;">Triggers your ESP32 Relay Module &amp; NeoPixel LEDs on countdown, flash, preview, and print &mdash; works offline even on free events.</p>
           <div id="fxEsp32Box" style="display:none; margin-top:8px; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--panel-2,#f4efe7);">
             <div class="opt-row">
               <span class="lbl">ESP32 connects as</span>
@@ -34163,7 +34153,7 @@
                 <option value="1.8">Hero / Giant</option>
               </select>
             </div>
-            <div class="opt-row" style="margin-top:8px;">
+            <div class="opt-row" style="margin-top:8px;" hidden>
               <span class="lbl">Countdown position</span>
               <select class="mini-select pillify" id="uiCdPosSelect">
                 <option value="top">Top</option>
@@ -34171,13 +34161,14 @@
                 <option value="bottom">Bottom</option>
               </select>
             </div>
-            <div class="opt-row" style="margin-top:8px;">
+            <div class="opt-row" style="margin-top:8px;" hidden>
               <span class="lbl">Countdown opacity</span>
               <span class="cd-op-ctl">
                 <input type="range" class="cd-op-range" id="uiCdOpacityRange" min="15" max="100" step="5" value="60" aria-label="Countdown opacity" aria-valuetext="60%">
                 <span class="cd-op-val" id="uiCdOpacityVal">60%</span>
               </span>
             </div>
+            <p class="panel-hint" style="margin:8px 0 2px;">Countdown position &amp; opacity live in <b>Countdown</b>. <button type="button" class="link-btn" onclick="if(typeof openD7Pane==='function') openD7Pane('flow');" style="font-size:12px;">Open Countdown &rarr;</button></p>
             <div class="opt-row" style="margin-top:8px;">
               <span class="lbl">Buttons size</span>
               <select class="mini-select pillify" id="uiBtnScaleSelect">
@@ -34948,7 +34939,7 @@
                   <span>Show last session thumbnail in bottom-left corner</span>
                   <input type="checkbox" id="welcomeLastThumbToggle">
                 </label>
-                <p class="panel-hint" style="margin:3px 0 0; font-size:11.5px;">dslrBooth style: tap the small corner thumbnail on the Welcome screen to open the gallery and reprint past sessions.</p>
+                <p class="panel-hint" style="margin:3px 0 0; font-size:11.5px;">Tap the corner thumbnail on the Welcome screen to open the gallery and reprint past sessions.</p>
                 <div id="welcomeBtnStyleRow" style="margin-top:10px;">
                   <p class="sub-label" style="margin:0 0 6px;">Button style</p>
                   <div class="chip-row" id="welcomeBtnStyleChips">
@@ -35287,7 +35278,7 @@
         </div>
         <div class="panel-section hidden d7-pane" data-d7="screen" id="ipadBridgeBox">
           <p class="panel-label">Use this iPad as a laptop guest screen + camera</p>
-          <p class="panel-hint" style="margin:0 0 8px;">Running photobooth4u on a Windows or Mac laptop? This iPad can be its guest screen and camera. Connect the iPad and laptop to the <b>same Wi-Fi</b> (an iPad cannot use USB tethering), then scan the QR shown on the laptop in Setup → Guest screen.</p>
+          <p class="panel-hint" style="margin:0 0 8px;">Running photobooth4u on a Windows or Mac laptop? This iPad can be its guest screen and camera. Connect the iPad and laptop to the <b>same Wi-Fi</b> (an iPad cannot use USB tethering), then scan the QR shown on the laptop in Setup → 7 Session → Display &amp; lock.</p>
           <button type="button" class="action-btn primary" id="ipadBridgeOpenBtn" style="width:auto; margin:0;">Open Laptop Guest Screen + Camera Bridge</button>
         </div>
         <div class="panel-section d7-pane" data-d7="screen" id="lockSection" style="display:none;">
@@ -35336,8 +35327,11 @@
             </div>
           </div>
         </div>
-        <div class="d7-next" id="d7Next"><span id="d7NextHint"></span><button type="button" class="action-btn"
-            id="d7NextBtn"></button></div>
+        <div class="d7-next" id="d7Next">
+          <button type="button" class="action-btn" id="d7PrevBtn" hidden></button>
+          <span id="d7NextHint"></span>
+          <button type="button" class="action-btn" id="d7NextBtn"></button>
+        </div>
         <div class="step-nav"><button type="button" class="action-btn back-btn" data-go="6">← Back</button><button
             class="action-btn primary" id="goToSessionBtn">Start photo session →</button></div>
       </section>
@@ -35414,7 +35408,7 @@
           <div class="menu-wrap">
             <button type="button" class="menu-btn" id="setupMenuBtn" aria-label="More" aria-haspopup="true">⋯</button>
             <div class="menu" id="setupMenu" hidden>
-              <button type="button" id="menuMyEvents" hidden>My Events ↗ (links, payments, printing)</button>
+              <button type="button" id="menuMyEvents" hidden>Web dashboard ↗ (links, payments, printing)</button>
               <button type="button" id="menuGuestBridge" hidden title="Use this tablet as the guest screen and camera of a laptop running photobooth4u">Laptop Guest Screen + Camera Bridge</button>
               <button type="button" id="menuPrintStation" hidden><span>Offline Print Station (iPad / Tablet)</span><span class="menu-badge" id="menuPrintStationBadge" hidden></span></button>
               <div id="setupMenuTools" hidden>
@@ -35429,8 +35423,9 @@
                 <button type="button" data-setup-tool="spinArmFab" hidden><span>360 Arm Cam</span><span class="menu-badge" hidden></span></button>
               </div>
               <div class="menu-sep" id="setupMenuMainSep"></div>
-              <button type="button" id="menuEvents" hidden>My events…</button>
+              <button type="button" id="menuEvents" hidden>Switch event…</button>
               <button type="button" id="menuProfiles">Saved profiles…</button>
+              <button type="button" id="menuAppDevice">App &amp; device (updates, licence, logs)…</button>
               <button type="button" id="menuWhatsNew">What’s new</button>
               <button type="button" id="menuFullscreen">Full screen (hide tabs)</button>
               <button type="button" id="resetSetupBtn" class="danger">Reset setup</button>
@@ -35555,8 +35550,8 @@
               <span class="pb-ro-kicker" id="readyKicker" hidden></span>
               <p class="ready-title" id="readyTitle">Are you ready?</p>
               <p class="ready-layout-pill" id="readyLayoutPill" hidden></p>
-              <p class="ready-sub" id="readySub">4 shots · 5,4,3,2,1,Pose</p>
-              <p class="pb-ready-tap-hint" aria-hidden="true">Tap anywhere or press button</p>
+              <p class="ready-sub" id="readySub">4 photos · 5s countdown</p>
+              <p class="pb-ready-tap-hint" aria-hidden="true">Tap anywhere to start</p>
             </div>
             <div class="sc-filters ready-filters" id="readyFilters" aria-label="Pick a filter" hidden></div>
             <div class="ready-actions"><button type="button" class="ready-back" id="readyBackBtn" hidden>&larr; Change
@@ -35691,7 +35686,7 @@
                   <div class="gso-crop-slots" id="gsoCropSlots"></div>
                 </div>
                 <div class="gso-ctrl-card">
-                  <div class="gso-ctrl-title"><span>Zoom In / Out</span><span id="gsoZoomVal">1.0×</span></div>
+                  <div class="gso-ctrl-title"><span>Photo zoom</span><span id="gsoZoomVal">1.0×</span></div>
                   <div class="gso-zoom-row">
                     <button type="button" class="gso-zoom-btn" id="gsoCropZoomOut">−</button>
                     <input type="range" class="gso-zoom-slider" id="gsoCropZoomSlider" min="1.0" max="2.5" step="0.05"
@@ -36581,6 +36576,16 @@
       <div id="camModalBody"></div>
     </div>
   </div>
+  <div class="print-modal" id="appDeviceModal" hidden>
+    <div class="pm-card" role="dialog" aria-modal="true" aria-label="App and device settings">
+      <button type="button" class="pm-close" id="appDeviceModalClose" aria-label="Close">&#10005;</button>
+      <div class="panel-section" style="border:0; padding:0; margin:0; box-shadow:none; background:transparent;">
+        <p class="panel-label" style="margin-bottom:4px;">App &amp; device</p>
+        <p class="panel-hint" style="margin:0 0 12px;">Licence, device label, app updates, and support diagnostics.</p>
+        <div id="appDeviceModalBody"></div>
+      </div>
+    </div>
+  </div>
   <!-- QR pop-up after a session: the finished photo first, then the result card (#qrSection is moved in here) -->
   <div class="qrpop-ov" id="qrPopOv" hidden>
     <div class="pb-receipt-slot" id="pbQrReceiptSlot" aria-hidden="true">
@@ -36807,7 +36812,7 @@
         <p class="pay-steps">Open <b>GCash</b> (or your bank app) → <b>Scan QR</b> → send <b id="payGcashAmt">₱0</b></p>
         <p class="pay-steps pay-gcash-then">Then show your payment receipt to the attendant.</p>
         <p class="pay-state"><span class="dot"></span>Waiting for the attendant to confirm</p>
-        <button type="button" class="pay-btn" id="payGcashConfirm">Attendant: payment received</button>
+        <button type="button" class="pay-btn pay-staff-link" id="payGcashConfirm">Staff: confirm payment (PIN)</button>
         <p class="pay-steps" id="payGcashPhoneNote" hidden>The attendant confirms on their phone.</p>
       </div>
       <div class="pay-view" id="payDone" hidden>
@@ -52747,8 +52752,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var n = shotsNeeded(), parts = [n + (n === 1 ? ' photo' : ' photos')];
         if (typeof mallPickOn === 'function' && mallPickOn()) parts = [(n * mallRoundsNow()) + ' photos, you pick ' + n];
         if (typeof mallTimeLimitSec !== 'undefined' && mallTimeLimitSec > 0) parts.push(fmtSec(mallTimeLimitSec / 60) + ' min limit');
-        parts.push(n === 1 || firstTimerSec === timerSec ? fmtSec(firstTimerSec) + ' s timer' : '1st ' + fmtSec(firstTimerSec) + ' s \u00b7 next ' + fmtSec(timerSec) + ' s');
-        if (n > 1) parts.push(typeof advanceMode !== 'undefined' && advanceMode === 'tap' ? 'tap for each next photo' : fmtSec(betweenSec) + ' s between photos');
+        parts.push(n === 1 || firstTimerSec === timerSec ? fmtSec(firstTimerSec) + 's countdown' : '1st ' + fmtSec(firstTimerSec) + 's \u00b7 next ' + fmtSec(timerSec) + 's');
+        if (n > 1 && typeof advanceMode !== 'undefined' && advanceMode === 'tap') parts.push('tap for next');
         readySub.textContent = parts.join(' \u00b7 ');
       }
       function setFirstTimer(v) {
@@ -54637,6 +54642,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         try { previewCanvas.style.cursor = gsoMode === 'draw' ? 'crosshair' : 'grab'; } catch (e) { }
 
+        var gz = gsoDoc().getElementById('gsoZoom');
+        if (gz) gz.hidden = (gsoMode === 'crop');
         if (gsoMode === 'draw') {
           selGuestDecor = -1;            // no sticker box while drawing: a touch is a pen stroke, not a drag
           refreshGuestStickerControls({ skipPlace: true });
@@ -55469,7 +55476,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           gPtrs[e.pointerId] = { x: e.clientX, y: e.clientY };
           try { previewCanvas.setPointerCapture(e.pointerId); } catch (err) { }
           e.preventDefault();
-          if (gsoMode === 'draw') {
+          var gz = gsoDoc().getElementById('gsoZoom');
+        if (gz) gz.hidden = (gsoMode === 'crop');
+        if (gsoMode === 'draw') {
             var dps = gPtrList();
             if (dps.length === 2) {          // second finger: stop drawing, the two fingers zoom the photo
               inkAbort(); gpan = null; gdrag = null; gLastTap = null;
@@ -65463,9 +65472,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const p = paperFor(key);
         return !!p && (isStripLayout() || layoutDef().kind === 'receipt') && !isReceiptPaper(key) && p.w / p.h >= 0.5;
       }
-      // Print settings live in a pop-up (floating button) so the live view keeps the room.
+      // Print settings sit inline on Setup > Printer, and move into the pop-up modal only when opened from Photo Session.
       const printModal = document.getElementById('printModal'), printFab = document.getElementById('printFab');
-      document.getElementById('printModalBody').appendChild(printSection);
+      const printModalBody = document.getElementById('printModalBody');
+      const s4InlinePrinterHost = document.getElementById('s4InlinePrinterHost');
+      function mountPrintInline() {
+        if (s4InlinePrinterHost) {
+          if (printSection.parentNode !== s4InlinePrinterHost) s4InlinePrinterHost.appendChild(printSection);
+        } else if (printModalBody && printSection.parentNode !== printModalBody) {
+          printModalBody.appendChild(printSection);
+        }
+      }
+      mountPrintInline();
       // "Separate B&W and colour prints" is on: fill in Printer 1 and Printer 2 from the two printers chosen at the top of the Printer tab,
       // so each only has to be configured. Printer 1 is the one for the paper in use now; the other kind becomes Printer 2.
       // (Prints still go to the printer of the layout's kind; the Printer 2 entry is never printed on top of it, see isTierAutoExtra.)
@@ -65510,13 +65528,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function openPrintModal(o) {
         printModalFromSetup = !!(o && o.fromSetup === true);
         try { closeCamModal(); } catch (e) { }
+        if (printModalBody && printSection.parentNode !== printModalBody) printModalBody.appendChild(printSection);
         printModal.hidden = false;
         try { applyTierPrinters(); } catch (e) { }
         Promise.resolve(checkHelper(true)).then(function () { try { applyTierPrinters(); } catch (e) { } }, function () { });
         try { schedulePrintThumb(); } catch (e) { }
         try { updateAutoPrintUI(); } catch (e) { }
       }
-      function closePrintModal() { printModal.hidden = true; printModalFromSetup = false; try { updateAutoPrintUI(); } catch (e) { } }
+      function closePrintModal() { printModal.hidden = true; printModalFromSetup = false; mountPrintInline(); try { updateAutoPrintUI(); } catch (e) { } }
       printFab.addEventListener('click', openPrintModal);
       document.getElementById('printQuickBtn').addEventListener('click', (e) => { e.stopPropagation(); guestPrintTap(); });
       document.getElementById('printModalClose').addEventListener('click', closePrintModal);
@@ -66359,7 +66378,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           tcb.innerHTML = v ? 'Show steps &#9662;' : 'Hide steps &#9652;';
           if (save) { try { localStorage.setItem('pb_tier_steps_collapsed', v ? '1' : '0'); } catch (e) { } }
         }
-        var tcStart = false; try { tcStart = localStorage.getItem('pb_tier_steps_collapsed') === '1'; } catch (e) { }
+        var tcStart = true; try { tcStart = localStorage.getItem('pb_tier_steps_collapsed') !== '0'; } catch (e) { }
         setTierCollapsed(tcStart, false);
         if (tcb) tcb.addEventListener('click', function () { setTierCollapsed(!tcard.classList.contains('collapsed'), true); });
         var cb = document.getElementById('layoutColourBtn');
@@ -70417,6 +70436,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '#frame.pb-anim-studio-slide img.res{animation:pbStudioSlide 1.05s cubic-bezier(.16,1,.3,1) forwards;}' +
         '#frame.pb-anim-polaroid img.res{animation:pbPolaroidDev 1.60s cubic-bezier(.16,1,.3,1) forwards;}' +
         '#frame.pb-anim-flash-confetti img.res{animation:pbFlashPop .95s cubic-bezier(.22,1,.36,1) forwards;}' +
+        '#frame[class*="pb-anim-"] img.res{filter:none !important;will-change:transform,opacity;}' +
         '.pb-print-beat{position:fixed;left:50%;bottom:24px;transform:translate(-50%,24px) scale(.94);z-index:65;display:flex;align-items:center;gap:14px;padding:13px 22px 13px 16px;border-radius:20px;background:rgba(18,17,22,.94);border:1.5px solid rgba(255,255,255,.18);color:#fff;box-shadow:0 22px 54px rgba(0,0,0,.52);opacity:0;pointer-events:none;transition:opacity .25s ease,transform .32s cubic-bezier(.16,1,.3,1);}' +
         '.pb-print-beat.hide{display:none !important;}.pb-print-beat.on{opacity:1;transform:translate(-50%,0) scale(1);}' +
         '.pb-pb-icon{position:relative;width:44px;height:46px;flex:none;}.pb-pb-body{position:absolute;top:4px;left:2px;right:2px;height:22px;border-radius:7px;background:linear-gradient(180deg,#3F3F46 0%,#1F1F24 100%);border:1px solid rgba(255,255,255,.2);z-index:2;}' +
@@ -73759,21 +73779,21 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
           return (base || '') + '/station' + (priv ? ('?' + priv) : '');
         }
-        // Online: prefer the live folder key from the input field (current event),
-        // then fall back to the cached folder URL only if the input is blank.
+        // Online: extract the Google Drive folder ID for the CURRENT event.
+        // getCachedFolderUrl() is already keyed by currentFolderKey() (live input),
+        // so it always belongs to the active event — never an old one.
         var fKey = '';
         try {
-          // rawFolderKey() reads driveFolderKeyInput directly — always up-to-date.
-          var liveKey = typeof rawFolderKey === 'function' ? rawFolderKey() : '';
-          if (liveKey) {
-            fKey = liveKey;
-          } else {
-            // Fallback: extract Drive folder ID from cached URL.
-            var fu = getCachedFolderUrl();
-            if (fu) {
-              var m = /[?&]id=([A-Za-z0-9_-]+)/.exec(fu) || /\/folders\/([A-Za-z0-9_-]+)/.exec(fu);
-              if (m) fKey = m[1];
-            }
+          var extractDriveId = function (s) {
+            s = String(s || '').trim();
+            if (!s) return '';
+            var m = /[?&]id=([A-Za-z0-9_-]{10,80})/.exec(s) || /\/folders\/([A-Za-z0-9_-]{10,80})/.exec(s);
+            if (m) return m[1];
+            return /^[A-Za-z0-9_-]{20,80}$/.test(s) ? s : '';
+          };
+          fKey = extractDriveId(getCachedFolderUrl());
+          if (!fKey && typeof rawFolderKey === 'function') {
+            fKey = extractDriveId(rawFolderKey());
           }
         } catch (e) { }
         var baseOnline = PUBLIC_ORIGIN || 'https://photobooth4u.com';
@@ -73789,11 +73809,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return baseOnline + '/station/' + (q.length ? ('?' + q.join('&')) : '');
       }
 
-      function openShareStationModal() {
-        var modal = document.getElementById('shareStationModal');
+      function renderShareStationModalContent() {
         var qrImg = document.getElementById('shareStationModalQr');
         var urlEl = document.getElementById('shareStationModalUrl');
-        if (!modal) return;
         var url = getShareStationUrl();
         if (urlEl) urlEl.textContent = url || 'No address yet. Ensure booth Wi-Fi is on.';
         if (qrImg && url && typeof qrcode === 'function') {
@@ -73804,6 +73822,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             qrImg.src = q.createDataURL(6, 2);
           } catch (e) { qrImg.src = ''; }
         }
+      }
+      function openShareStationModal() {
+        var modal = document.getElementById('shareStationModal');
+        if (!modal) return;
+        if (rawFolderKey() && (LOCALSHARE || !getCachedFolderUrl())) {
+          clearTimeout(resolveTimer);
+          Promise.resolve(resolveDriveFolder()).then(function () {
+            if (!modal.hidden) renderShareStationModalContent();
+          }).catch(function () { });
+        }
+        renderShareStationModalContent();
         modal.hidden = false;
       }
 
@@ -94177,6 +94206,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return blobUrl;
         } catch (e) { return url; }
       }
+      // A CSS background is only fetched and decoded when the Result screen first shows, so the screen appeared before its
+      // picture. Load it ahead of time and hold on to it.
+      var _resBgWarm = null, _resBgWarmUrl = '';
+      function resWarmBg(url) {
+        if (!url || url === _resBgWarmUrl) return;
+        _resBgWarmUrl = url;
+        try {
+          _resBgWarm = new Image();
+          _resBgWarm.src = resCssUrl(url);
+          if (_resBgWarm.decode) _resBgWarm.decode().catch(function () { });
+        } catch (e) { }
+      }
       function resBgAdapts(w, h, id) {
         if (id === undefined) id = resBgIdFor(w, h, 'res');
         if (!id || (resBrand.bgFit || 'cover') !== 'cover' || !(w > 0 && h > 0)) return false;
@@ -95165,15 +95206,36 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         r.y = Math.max(0, Math.min(100 - r.h, Number(r.y) || 0));
         r.r = Math.max(0, Math.min(30, Number(r.r) || 0));
       }
-      // w, h: the screen it is for. A photo area placed for the other shape of screen gives way to the automatic layout.
+      // w, h: the screen it is for. A photo area placed for the other shape of screen follows the background picture when
+      // that is shown whole there; otherwise it gives way to the automatic layout.
       function getActiveResWin(w, h) {
         if (!resWin || resWin.mode === 'off') return null;
-        if (w > 0 && h > 0 && typeof resLayoutAdapts === 'function' && resLayoutAdapts(w, h)) return null;
+        var win;
         if (resWin.mode === 'match-welcome' && typeof camWin !== 'undefined' && camWin) {
-          return { x: camWin.x, y: camWin.y, w: camWin.w, h: camWin.h, r: camWin.r, fit: resWin.fit || 'contain' };
+          win = { x: camWin.x, y: camWin.y, w: camWin.w, h: camWin.h, r: camWin.r, fit: resWin.fit || 'contain' };
+        } else {
+          clampResWin();
+          win = { x: resWin.x, y: resWin.y, w: resWin.w, h: resWin.h, r: resWin.r, fit: resWin.fit || 'contain' };
         }
-        clampResWin();
-        return { x: resWin.x, y: resWin.y, w: resWin.w, h: resWin.h, r: resWin.r, fit: resWin.fit || 'contain' };
+        if (w > 0 && h > 0 && typeof resLayoutAdapts === 'function' && resLayoutAdapts(w, h)) return resWinOnPicture(win, w, h);
+        return win;
+      }
+      // A screen of the other shape shows the whole background picture in the middle. The photo area stays on the same spot
+      // of that picture (where the operator put it, e.g. on a camera box drawn into the poster) and shrinks with it. null
+      // when the picture is not shown that way.
+      function resWinOnPicture(win, w, h) {
+        var id = resBgIdFor(w, h, 'res');
+        if (!resBgAdapts(w, h, id)) return null;
+        var im = resBrandAssetImg(id), iw = im.naturalWidth, ih = im.naturalHeight;
+        // Where the picture sat on the screen the area was placed on (the Setup preview of that shape).
+        var port = resDesignShape() === 'portrait', dw = port ? 720 : 1280, dh = port ? 1280 : 800;
+        var dk = resBgAdapts(dw, dh, id) ? Math.min(dw / iw, dh / ih) : Math.max(dw / iw, dh / ih);
+        var k = Math.min(w / iw, h / ih);
+        var place = function (pct, designLen, imgLen, screenLen) { return (screenLen - imgLen * k) / 2 + (pct / 100 * designLen - (designLen - imgLen * dk) / 2) / dk * k; };
+        var x0 = Math.max(0, place(win.x, dw, iw, w)), y0 = Math.max(0, place(win.y, dh, ih, h));
+        var x1 = Math.min(w, place(win.x + win.w, dw, iw, w)), y1 = Math.min(h, place(win.y + win.h, dh, ih, h));
+        if (x1 - x0 < w * 0.08 || y1 - y0 < h * 0.08) return null;
+        return { x: x0 / w * 100, y: y0 / h * 100, w: (x1 - x0) / w * 100, h: (y1 - y0) / h * 100, r: win.r, fit: win.fit };
       }
       function applyResWin() {
         try {
@@ -97905,6 +97967,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var bg = typeof resBrandBgCss === 'function' ? resBrandBgCss(window.innerWidth, window.innerHeight) : { hasCustom: false, color: '#1C1A1E', img: resultBgDataUrl ? 'url("' + resultBgDataUrl + '")' : 'none', size: 'cover', repeat: 'no-repeat', pos: 'center' };
           rs.setProperty('--res-bg-color', bg.color || '#1C1A1E');
           rs.setProperty('--res-bg-img', bg.img || 'none');
+          resWarmBg(bg.url);
           rs.setProperty('--res-bg-size', bg.size || 'cover');
           rs.setProperty('--res-bg-repeat', bg.repeat || 'no-repeat');
           rs.setProperty('--res-bg-pos', bg.pos || 'center');
@@ -109074,6 +109137,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               key = localSetupKey();
               setupLoadedKey = key;
               try { local = JSON.parse(localStorage.getItem(key) || 'null'); localImg = localStorage.getItem(key + '#img'); } catch (e) { }
+              if (rawFolderKey()) { clearTimeout(resolveTimer); resolveDriveFolder(); }
             }
             sfOffer = j.startFrame || null;
             slOffer = j.startLogo || null;
@@ -112519,6 +112583,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function refreshAccentHelp() {
         var g = document.getElementById('accentGroup'); if (!g) return;
         var none = !previewUsesAccent;
+        g.hidden = none;
         g.classList.toggle('no-effect', none);
         document.getElementById('accentNone').hidden = !none;
         document.getElementById('accentHelp').hidden = none;
@@ -113541,6 +113606,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         driveFolderKeyInput.value = name;
         // The folder box's own listeners pick the photo folder and remember the name; the setup switch is done here, right away.
         driveFolderKeyInput.dispatchEvent(new Event('input', { bubbles: true }));
+        if (LOCALSHARE && rawFolderKey()) {
+          clearTimeout(resolveTimer);
+          resolveDriveFolder();
+        }
         await loadSetup(true);
         if (startFrom === 'blank') {
           clearCustomPhoto();
@@ -120247,7 +120316,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (n === 3) { queueLayoutThumbs(); try { refreshTierUI(); } catch (e) { } }
         else prewarmLayoutThumbs();
         if (n === 6) refreshPrintSummary();
-        if (n === 8) { try { refreshStep4Printer(); } catch (e) { } }
+        if (n === 8) { try { mountPrintInline(); refreshStep4Printer(); applyTierPrinters(); schedulePrintThumb(); } catch (e) { } }
         if (n === 4) { try { camEnsureLive(); } catch (e) { } }
         else if (n !== 7 || (typeof fx !== 'undefined' && fx.hands === 'off')) { try { camSleepNow(); } catch (e) { } }
         refreshSetupNav();
@@ -120310,6 +120379,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var nm = labelInput.value.trim();
         setStepSum(1, nm ? (t ? t.name : 'Your design') : 'Add a name', !nm);   // the event name is in Design's Text sub-tab
         var txs = document.getElementById('textSum'); if (txs) txs.textContent = nm || 'Add a name';
+        var txtTabBtn = document.querySelector('#designTabs button[data-pane="text"]');
+        if (txtTabBtn) txtTabBtn.classList.toggle('needs-text', !nm && !document.body.classList.contains('bt-on'));
+        var s1Next = document.querySelector('#step1 .next-btn');
+        if (s1Next) {
+          var tpEl = document.getElementById('textPane');
+          var promptText = !nm && !document.body.classList.contains('bt-on') && !(tpEl && tpEl.classList.contains('on'));
+          s1Next.textContent = promptText ? 'Next: Event text →' : 'Next: Layout →';
+        }
         var d = LAYOUT_DEFS[setupLayout] || layoutDef();
         setStepSum(3, d.name);
         var ex = extrasList();
@@ -121244,6 +121321,58 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       document.getElementById('designTabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setDesignPane(b.dataset.pane); });
       [].forEach.call(document.querySelectorAll('.d1-jump'), function (a) { a.addEventListener('click', function (e) { e.preventDefault(); setDesignPane(a.dataset.pane); }); });
       try { var savedD1 = sessionStorage.getItem('pb_d1'); if (savedD1 === 'colours' || savedD1 === 'text') setDesignPane(savedD1, true); } catch (e) { }
+      // UX: the event name lives on the Text tab, so Next on Design opens it first when the name is still empty.
+      (function () {
+        var nb = document.querySelector('#step1 .next-btn');
+        if (!nb) return;
+        nb.addEventListener('click', function (e) {
+          var tp = document.getElementById('textPane');
+          if (document.body.classList.contains('bt-on') || !labelInput || labelInput.value.trim() || (tp && tp.classList.contains('on'))) return;
+          e.stopPropagation(); setDesignPane('text');
+          nb.textContent = 'Next: Layout →';
+        });
+      })();
+      // UX: put settings where people look for them (ids and saved values are unchanged, only the place on screen).
+      (function () {
+        var s6 = document.getElementById('step6'), nav6 = s6 && s6.querySelector('.step-nav');
+        if (s6 && nav6) {
+          var gal = document.createElement('div'); gal.className = 'panel-section'; gal.id = 'shareGallerySection';
+          gal.innerHTML = '<p class="panel-label">Gallery &amp; saved copies</p><p class="panel-hint step-lead">What guests see after scanning, and extra copies kept for you.</p>';
+          ['gvBox', 'soloBox', 'shareEmailBox', 'masterBox'].forEach(function (id) { var el = document.getElementById(id); if (el) gal.appendChild(el); });
+          s6.insertBefore(gal, nav6);
+          var admBody = document.getElementById('appDeviceModalBody');
+          var admModal = document.getElementById('appDeviceModal');
+          if (admBody && admModal) {
+            ['deskLicDrawer', 'appUpdBox', 'hangDiagBox'].forEach(function (id) { var el = document.getElementById(id); if (el) admBody.appendChild(el); });
+            var openAdm = function () { admModal.hidden = false; };
+            var closeAdm = function () { admModal.hidden = true; };
+            var admMenu = document.getElementById('menuAppDevice');
+            if (admMenu) admMenu.addEventListener('click', openAdm);
+            var admClose = document.getElementById('appDeviceModalClose');
+            if (admClose) admClose.addEventListener('click', closeAdm);
+            admModal.addEventListener('click', function (e) { if (e.target === admModal) closeAdm(); });
+            document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !admModal.hidden) { e.stopPropagation(); closeAdm(); } }, true);
+            var admFoot = document.createElement('p'); admFoot.className = 'panel-hint'; admFoot.style.cssText = 'margin:2px 0 10px; text-align:right;';
+            admFoot.innerHTML = '<button type="button" class="link-btn" id="shareAppDeviceBtn" style="font-size:12px;">App updates, licence &amp; diagnostics &rarr;</button>';
+            s6.insertBefore(admFoot, nav6);
+            var admBtn = admFoot.querySelector('#shareAppDeviceBtn');
+            if (admBtn) admBtn.addEventListener('click', openAdm);
+          }
+        }
+        var row = document.getElementById('sessUiRow'), dsp = document.getElementById('displayScaleSection');
+        if (row && dsp) {   // Session screen size belongs with the other display sizes, not under Camera
+          var w = document.createElement('div'); w.id = 'sessUiBlock'; w.style.marginTop = '14px';
+          var parts = [row, row.nextElementSibling, row.nextElementSibling && row.nextElementSibling.nextElementSibling];
+          row.parentNode.insertBefore(w, row);
+          parts.forEach(function (p) { if (p) w.appendChild(p); });
+          dsp.appendChild(w);
+        }
+        // One short hint for the chosen option instead of one long paragraph about all three.
+        var las = document.getElementById('lastAdvanceSelect'), lah = document.getElementById('lastAdvanceHint');
+        var LAH = { preview: 'Shows the final preview with Retake, then moves on to the QR after the pause.', now: 'Skips the final preview and shows the QR right away (no retake after the last photo).', save: 'Waits on the final preview until the guest taps Save Photo. Retake still works.' };
+        function lahSync() { if (las && lah && LAH[las.value]) lah.textContent = LAH[las.value]; }
+        if (las) { las.addEventListener('change', lahSync); lahSync(); }
+      })();
       // ---- Step 7: Welcome screen | Countdown & retakes | Payment & vouchers | Sound & lighting | Result & QR screen | Screen & lock ----
       // One group at a time instead of one long page. A tab with nothing to show on this booth
       // (e.g. Payment & vouchers when payments aren't enabled, or Screen & lock on a laptop with one screen and no lock) is hidden.
@@ -121275,13 +121404,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var panes = [].slice.call(document.querySelectorAll('#step7 .d7-pane'));
         var topTabs = [].slice.call(document.querySelectorAll('#sessionTabs button'));
         var subBar = document.getElementById('screensSubTabs');
-        var subTabs = subBar ? [].slice.call(subBar.querySelectorAll('button')) : [];
         if (!panes.length || !topTabs.length) return;
         var lockEl = document.getElementById('lockSection');
         var hasLock = !!(lockEl && !lockEl.classList.contains('hidden') && lockEl.style.display !== 'none');
         var scrTab = document.getElementById('d7TabScreen');
         if (scrTab) {
-          var scrLbl = hasLock ? 'Display & lock' : 'Display & orientation';
+          var scrLbl = hasLock ? 'Display & lock' : 'Display';
           if (scrTab.dataset.label !== scrLbl) scrTab.dataset.label = scrLbl;
           if (scrTab.textContent !== scrLbl) scrTab.textContent = scrLbl;
         }
@@ -121291,46 +121419,41 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var hasPane = function (name) {
           return panes.some(function (x) { return x.dataset.d7 === name && !x.classList.contains('hidden') && x.style.display !== 'none'; });
         };
-        subTabs.forEach(function (b) { b.hidden = !hasPane(b.dataset.pane); });
-        topTabs.forEach(function (b) {
-          if (b.dataset.pane === 'screens') b.hidden = !subTabs.some(function (sb) { return !sb.hidden; });
-          else b.hidden = !hasPane(b.dataset.pane);
-        });
+        topTabs.forEach(function (b) { b.hidden = !hasPane(b.dataset.pane); });
+        if (subBar) subBar.hidden = true;
         var shownTop = topTabs.filter(function (b) { return !b.hidden; });
-        var shownSub = subTabs.filter(function (b) { return !b.hidden; });
         var curPane = d7Pane || 'welcome';
         if (curPane === 'screens') curPane = _d7LastScreen || 'welcome';
-        if (!hasPane(curPane)) curPane = (shownSub[0] && shownSub[0].dataset.pane) || (shownTop[0] && shownTop[0].dataset.pane) || 'welcome';
+        if (!hasPane(curPane)) curPane = (shownTop[0] && shownTop[0].dataset.pane) || 'welcome';
         var p = curPane;
         if (isD7ScreenPane(p)) _d7LastScreen = p;
-        // Numbered top tabs on ONE clean row (1. Screens, 2. Countdown & retakes, 3. Sound & lighting...)
-        shownTop.forEach(function (b, i) { var t = (i + 1) + '. ' + b.dataset.label; if (b.textContent !== t) b.textContent = t; });
-        var inScreens = isD7ScreenPane(p);
+        shownTop.forEach(function (b) {
+          var lbl = b.dataset.label || b.textContent;
+          if (b.textContent !== lbl) b.textContent = lbl;
+        });
         topTabs.forEach(function (b) {
-          var on = b.dataset.pane === (inScreens ? 'screens' : p);
+          var on = b.dataset.pane === p;
           b.classList.toggle('on', on);
           b.setAttribute('aria-selected', on ? 'true' : 'false');
         });
-        if (subBar) {
-          subBar.hidden = !inScreens;
-          subTabs.forEach(function (b) {
-            var on = b.dataset.pane === p;
-            b.classList.toggle('on', on);
-            b.setAttribute('aria-selected', on ? 'true' : 'false');
-          });
-        }
         panes.forEach(function (x) { x.classList.toggle('on', x.dataset.d7 === p); });
-        // Guided "Next: ..." flow walks through Screens sub-tabs then Countdown -> Payment -> Sound
-        var flowOrder = [];
-        shownSub.forEach(function (b) { flowOrder.push({ pane: b.dataset.pane, label: b.dataset.label }); });
-        shownTop.forEach(function (b) { if (b.dataset.pane !== 'screens') flowOrder.push({ pane: b.dataset.pane, label: b.dataset.label }); });
-        var nx = document.getElementById('d7Next'), nb = document.getElementById('d7NextBtn'), nh = document.getElementById('d7NextHint');
+        var flowOrder = shownTop.map(function (b) { return { pane: b.dataset.pane, label: b.dataset.label || b.textContent }; });
+        var nx = document.getElementById('d7Next'), pb = document.getElementById('d7PrevBtn'), nb = document.getElementById('d7NextBtn'), nh = document.getElementById('d7NextHint');
         var at = -1;
         for (var fi = 0; fi < flowOrder.length; fi++) { if (flowOrder[fi].pane === p) { at = fi; break; } }
+        var prevItem = (at > 0) ? flowOrder[at - 1] : null;
         var nextItem = (at >= 0 && at + 1 < flowOrder.length) ? flowOrder[at + 1] : null;
         if (nx) {
-          nx.hidden = !nextItem;
-          if (nextItem) { nb.textContent = 'Next: ' + nextItem.label + ' \u2192'; nb.dataset.pane = nextItem.pane; nh.textContent = (typeof D7_HINT === 'object' && D7_HINT && D7_HINT[nextItem.pane]) || ''; }
+          nx.hidden = !(prevItem || nextItem);
+          if (pb) {
+            pb.hidden = !prevItem;
+            if (prevItem) { pb.textContent = '\u2190 ' + prevItem.label; pb.dataset.pane = prevItem.pane; }
+          }
+          if (nb) {
+            nb.hidden = !nextItem;
+            if (nextItem) { nb.textContent = 'Next: ' + nextItem.label + ' \u2192'; nb.dataset.pane = nextItem.pane; }
+          }
+          if (nh) nh.textContent = nextItem ? ((typeof D7_HINT === 'object' && D7_HINT && D7_HINT[nextItem.pane]) || '') : '';
         }
         if (p === 'share') {
           try { if (typeof renderAfterPreview === 'function') renderAfterPreview(); } catch (e) { }
@@ -121350,6 +121473,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof syncBoothAttractAnimations === 'function') syncBoothAttractAnimations();
         } catch (e) { }
       }
+      var d7PrevBtnEl = document.getElementById('d7PrevBtn');
+      if (d7PrevBtnEl) d7PrevBtnEl.addEventListener('click', function () { openD7Pane(this.dataset.pane); });
       document.getElementById('d7NextBtn').addEventListener('click', function () {
         openD7Pane(this.dataset.pane);
       });
@@ -121856,6 +121981,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             else if (v && u.state === 'ready') { t = 'Version ' + v + ' is in your Downloads folder. Open it, drag photobooth4u into Applications and choose Replace. Then quit this app and open it again.'; a = 'open'; label = 'Open the download'; }
             else if (v && u.state === 'error') { t = 'Couldn’t download version ' + v + (u.error ? ' (' + String(u.error).replace(/[.\s]+$/, '') + ')' : '') + '. Check the internet and try again.'; a = 'download'; label = 'Try again'; }
             else if (v && u.state === 'available') { t = 'Version ' + v + ' is out. This app has ' + cur + '.'; a = 'download'; label = 'Download'; }
+            else if (asked && u.offline && u.offlineWhy) t = 'Couldn’t reach the update server. ' + u.offlineWhy + ' This app is version ' + cur + '.' + (u.offlineCode ? ' (Details for support: ' + u.offlineCode + ')' : '');
             else if (asked && u.offline) t = 'Couldn’t reach the update server. Connect this ' + (u.os === 'mac' ? 'Mac' : 'laptop') + ' to the internet and check again. This app is version ' + cur + '.';
             else t = 'This app is version ' + cur + '.' + (u.checked ? ' It’s the newest version (checked ' + when(u.checked) + ').' : '');
             txt.textContent = t;

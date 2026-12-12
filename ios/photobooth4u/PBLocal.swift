@@ -45,6 +45,7 @@ class PBLocal {
     // Serialize Apple Photos imports so saving composite + 4 solo photos doesn't spawn 5 concurrent assetsd transactions.
     private let photosQueue = DispatchQueue(label: "com.photobooth4u.photos", qos: .utility)
     private var folders: [String: Folder] = [:]
+    private var activeSlug: String = ""
     private var codes: [String: GuestCode] = [:]
     private var onlineUrls: [String: String] = [:]
     private let indexFile: URL
@@ -136,6 +137,9 @@ class PBLocal {
     func latestFolder() -> Folder? {
         lock.lock()
         defer { lock.unlock() }
+        if !activeSlug.isEmpty, let active = folders[activeSlug] {
+            return active
+        }
         return folders.values.max { $0.at < $1.at }
     }
 
@@ -326,18 +330,28 @@ class PBLocal {
         let sub = safeName(subfolder)
         let id = (name + (sub.isEmpty ? "" : "/\(sub)")).lowercased()
 
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
         if var existing = folders.values.first(where: { $0.id == id }) {
-            existing.at = Int64(Date().timeIntervalSince1970 * 1000)
-            folders[existing.slug] = existing
-            saveIndex()
+            let switched = (activeSlug != existing.slug)
+            if switched || now - existing.at > 1000 {
+                let maxAt = folders.values.map { $0.at }.max() ?? 0
+                existing.at = max(now, maxAt + 1)
+                folders[existing.slug] = existing
+                activeSlug = existing.slug
+                saveIndex()
+            } else {
+                activeSlug = existing.slug
+            }
             let dir = dirOf(folder: existing)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             return existing
         }
 
         let slug = UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(10).lowercased()
-        let newFolder = Folder(slug: String(slug), id: id, name: name, sub: sub, at: Int64(Date().timeIntervalSince1970 * 1000))
+        let maxAt = folders.values.map { $0.at }.max() ?? 0
+        let newFolder = Folder(slug: String(slug), id: id, name: name, sub: sub, at: max(now, maxAt + 1))
         folders[newFolder.slug] = newFolder
+        activeSlug = newFolder.slug
         saveIndex()
 
         let dir = dirOf(folder: newFolder)

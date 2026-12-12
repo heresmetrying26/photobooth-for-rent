@@ -1411,7 +1411,7 @@ app.whenReady().then(async () => {
   // Renew / pick up Admin changes in the background, and keep the clock check fresh.
   checkinNow(true).catch(() => { });                      // every start-up, when online
   U.initUpdater({
-    server: L.SERVER, version: VERSION, log: (m) => console.log('[update] ' + m),
+    server: L.SERVER, version: VERSION, log: (m) => { console.log('[update] ' + m); writeCamLogAsync('[update] ' + m); },
     notify: (i) => { broadcastWin('pb4u:update', i); }
   });
   clockTimer = setInterval(() => { L.touchClock(); refreshRecord().catch(() => { }); }, 5 * 60000);

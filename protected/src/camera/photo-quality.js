@@ -940,9 +940,20 @@
         };
         const oldLabel = Array.from(section.children).find(function (el) { return el.classList.contains('panel-label') && el.textContent.trim() === 'Camera'; });
         if (oldLabel) oldLabel.remove();
-        ['cameraSelect', 'cameraHint', 'camDiagDrawer', 'androidRoveBridgeBox', 'iosSpinArmBox'].forEach(function (id) { move(id, connect); });
-        ['camSettings', 'camGuide', 'camQRow', 'webcamResBox', 'shotTimingBox', 'usbCamNote', 'camQWarnNote', 'canonGuideNote', 'usbWhyNote',
-          'mirrorRow', 'mirrorHint', 'mirrorOutputRow', 'mirrorOutputHint', 'camSaveRow'].forEach(function (id) { move(id, settings); });
+        ['cameraSelect', 'cameraHint', 'usbCamNote', 'usbWhyNote', 'canonGuideNote', 'cameraModelGuides', 'camDiagDrawer', 'androidRoveBridgeBox', 'iosSpinArmBox'].forEach(function (id) { move(id, connect); });
+        const ipadCam = document.getElementById('deskIpadBox');   // iPad using laptop's camera belongs under Camera > Connect
+        if (ipadCam) connect.appendChild(ipadCam);
+        // camGuide (Camera check) stays inside usbCamFocusBox so it sits next to Take Test Shot on the Focus & Test tab.
+        ['camSettings', 'camQRow', 'webcamResBox', 'shotTimingBox', 'camQWarnNote',
+          'mirrorRow', 'mirrorHint', 'mirrorOutputRow', 'mirrorOutputHint',
+          'liveFullRow', 'liveFullHint', 'liveSizeRow', 'liveSizeAdjust', 'liveSizeHint', 'liveSizeWarn', 'liveBrightBox', 'camSaveRow'].forEach(function (id) { move(id, settings); });
+        const camOri = document.getElementById('cameraOrientationGroup');   // was under Session > Display & lock
+        if (camOri) {
+          camOri.style.marginTop = '14px';
+          camOri.style.paddingTop = '12px';
+          camOri.style.borderTop = '1px solid var(--line)';
+          settings.appendChild(camOri);
+        }
         move('usbCamFocusBox', focus);
         const cameraHint = document.getElementById('cameraHint');
         if (cameraHint) cameraHint.textContent = 'Choose a camera above. The app connects automatically; switch cameras any time before starting.';

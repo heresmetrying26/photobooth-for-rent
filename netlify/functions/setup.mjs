@@ -1,13 +1,17 @@
-import { safe, json, checkLicense, verifyToken, licenses, setupsStore, cleanEventName, setupKeyFor as keyFor, extrasOf } from '../lib/core.mjs';
+import { randomBytes } from 'node:crypto';
+import { safe, json, checkLicense, verifyToken, licenses, setupsStore, cleanEventName, setupKeyFor as keyFor, extrasOf, devicesOf, cleanDeviceLabel } from '../lib/core.mjs';
+import { cleanLinks, peersOf, setPeers, pickSetup } from '../lib/device-sync.mjs';
 import { mergeProfiles, mergeThemes, mergeFrames, mergeFrameOrder, mergeEditPresets, cleanSpinLook, mergeSpinPresets, mergeSpinActiveLook, mergeEventIndex, cleanEventIndex } from '../lib/profiles-merge.mjs';
 import { readLicence, readMap, appDevice } from '../lib/license.mjs';
 
 // Saves and loads the booth's Setup (layout, theme, backdrop, event name,
 // fonts, timers, filters...) on the server, so it survives refreshes, restarts
-// and Safari clearing the iPad, and every device on the same code gets the
-// same design.
+// and Safari clearing the iPad.
 //   rental / bonus code -> one setup per booking (a bonus code shares its booking's)
 //   lifetime code       -> one setup per event name
+// Booths that send perDevice keep their OWN copy of each of those, so changing one device doesn't change the
+// others. They only share when "Sync with other devices" (Setup > Share, off by default) links them; see
+// lib/device-sync.mjs. Older apps don't send it and still share the one setup between themselves.
 // Also keeps, per customer (booking / lifetime code):
 //   assets  -> uploaded frame overlays, logos and props (images), own shutter sounds (WAV), and trimmed 360 music clips (M4A/MP3)
 //   frames  -> uploaded frames library (spots, names, tiers, overlays), shared across all events & devices
@@ -62,6 +66,7 @@ export default safe(async (req) => {
   let rec = null;
   let folderPrefix = null;
   let isSpin360Only = false;
+  let deviceId = '';   // which device on the code is asking
 
   // Offline apps (Windows, Mac, Android, iPad) and standalone 360 Arm Cam (-360) authenticate
   // with their signed PB4U-LIC1 licence + machine id.
@@ -84,6 +89,7 @@ export default safe(async (req) => {
       if (!rec || !dev) return json({ error: 'locked', reason: 'device-removed' }, 401);
       if (rec.status === 'revoked') return json({ error: 'locked', reason: 'revoked' }, 401);
       if (rec.status !== 'active' || rec.expiresAt <= Date.now()) return json({ error: 'locked', reason: 'expired' }, 401);
+      deviceId = dev.id;
     }
     codeKey = map.key;
     folderPrefix = rec.lifetime ? ((rec.folderName || rec.label || rec.code || '').trim() || null) : null;
@@ -93,6 +99,7 @@ export default safe(async (req) => {
     if (lic.type !== 'rental') return json({ error: 'Trials keep their setup on this device only.' }, 403);
     const p = verifyToken(b.token);
     codeKey = p.k;
+    deviceId = String(p.d || '');
     rec = await licenses().get(codeKey, { type: 'json' });
     folderPrefix = lic.folderPrefix;
   }
@@ -106,7 +113,8 @@ export default safe(async (req) => {
   // Laptop / tablet apps on a non-Lifetime licence also keep one setup per event name when the booth asks for it
   // (perEvent), so next week's events can be set up ahead and two booths on different events keep their own design.
   // Their old single setup stays at the code's own key: it is what a blank event name uses, and what a new event starts from.
-  const appPerEvent = !folderPrefix && !!(b.licence && b.mid) && b.perEvent === true;
+  // 'LOCAL' is the laptop app's own copy of this function, storing on the laptop.
+  const appPerEvent = !folderPrefix && b.perEvent === true && (!!(b.licence && b.mid) || codeKey === 'LOCAL');
   let scope = owner;
   if (folderPrefix) scope += '|' + (cleanEv.toLowerCase() || '_');
   else if (appPerEvent && cleanEv) scope += '|ev|' + cleanEv.toLowerCase();
@@ -114,6 +122,89 @@ export default safe(async (req) => {
   const ownerId = keyFor('own|' + owner);
   const store = setupsStore();
   const eventScoped = !!(cleanEv && (folderPrefix || appPerEvent));
+
+  // ---- Per-device setups (booths that send perDevice). The laptop's own copy has one device, so it skips this. ----
+  const perDevice = b.perDevice === true && !!deviceId && codeKey !== 'LOCAL';
+  const myId = perDevice ? keyFor(scope + '|dev|' + deviceId) : id;
+  const blankLifetime = !!folderPrefix && scope === owner + '|_';
+  const linksKey = ownerId + '_sync';
+  // Apps (and every device on a Lifetime code) keep a setup per event; a browser on a day code keeps just one.
+  const keepsEvents = !!folderPrefix || appPerEvent;
+  const latestOf = (dev) => ownerId + '_latest_' + keyFor(dev);     // the setup a device saved or received last
+  async function noteLatest(updatedAt) {
+    await store.setJSON(latestOf(deviceId), { docId: myId, event: cleanEv, updatedAt, perEvent: keepsEvents });
+  }
+  async function readLinks() {
+    const d = await store.get(linksKey, { type: 'json' }).catch(() => null);
+    return cleanLinks(d && d.links);
+  }
+  // Reads run side by side, so saving and switching events stay as quick as with one shared setup.
+  const readState = () => Promise.all([readLinks(), store.get(myId, { type: 'json' })]);
+  // This device's setup, or a linked device's newer change.
+  async function currentSetup([links, own]) {
+    const linked = peersOf(links, deviceId);
+    const mine = linked.length ? store.get(latestOf(deviceId), { type: 'json' }) : null;
+    const peers = await Promise.all(linked.map(async (p) => {
+      let key = keyFor(scope + '|dev|' + p.id), since = p.since, strict = false;
+      const theirs = await store.get(latestOf(p.id), { type: 'json' });
+      // One keeps a setup per event and the other just one: there is no matching event, so what either saved last
+      // goes to whatever is open on the other.
+      if (theirs && theirs.docId && theirs.perEvent !== keepsEvents) {
+        key = theirs.docId; since = Math.max(since, ((await mine) || {}).updatedAt || 0); strict = true;
+      }
+      return { key, since, strict, doc: await store.get(key, { type: 'json' }) };
+    }));
+    const best = pickSetup(own, peers);
+    return { shared: peers.length > 0, doc: best ? best.doc : null, from: best && best.peer ? best.peer.key : null };
+  }
+  // Copies a linked device's setup (with its backdrop photo) into this device's own, so it keeps it if sync is turned off.
+  async function adopt(fromKey, doc) {
+    const img = doc.hasImage ? await store.get(fromKey + '_img') : null;
+    if (img) await store.set(myId + '_img', img);
+    else await store.delete(myId + '_img');
+    await store.setJSON(myId, { settings: doc.settings, updatedAt: doc.updatedAt, hasImage: !!img });
+    await noteLatest(doc.updatedAt);
+    return img;
+  }
+  // A device with nothing saved yet may start from the newest setup on the code: a one-time copy, not sync.
+  async function seedSetup() {
+    let latest = await store.get(blankLifetime ? ownerId + '_latestdev' : keyFor(scope + '|latestdev'), { type: 'json' });
+    if (!latest && blankLifetime) latest = await store.get(ownerId + '_latest', { type: 'json' });
+    const tries = [];
+    if (latest && latest.docId) tries.push({ docId: latest.docId, event: blankLifetime ? latest.event || '' : '' });
+    tries.push({ docId: id, event: '' });                                  // the one shared setup from before per-device setups
+    if (appPerEvent || blankLifetime) tries.push({ docId: keyFor(owner), event: '' });
+    for (const t of tries) {
+      const doc = await store.get(t.docId, { type: 'json' });
+      if (doc) return { ...t, doc };
+    }
+    return null;
+  }
+  async function deviceGet() {
+    const cur = await currentSetup(await readState());
+    let doc = cur.doc, docId = myId, latestEvent = '', carried = false;
+    if (cur.from) await adopt(cur.from, doc);
+    // A Lifetime booth with no event name typed yet opens the event this device saved last.
+    if (blankLifetime) {
+      const mine = await store.get(latestOf(deviceId), { type: 'json' });
+      if (mine && mine.docId && (!doc || (mine.updatedAt || 0) > (doc.updatedAt || 0))) {
+        const d = await store.get(mine.docId, { type: 'json' });
+        if (d) { doc = d; docId = mine.docId; latestEvent = mine.event || ''; }
+      }
+    }
+    // carried: it isn't this device's own, so a booth that already has its own copy keeps that instead.
+    if (!doc) {
+      const seed = await seedSetup();
+      if (seed) { doc = seed.doc; docId = seed.docId; latestEvent = seed.event; carried = true; }
+    }
+    return { doc, docId, latestEvent, carried, shared: cur.shared };
+  }
+  // Only devices running a booth that knows about per-device setups can be ticked: one that has saved (latestOf)
+  // or has opened the Share list (this mark).
+  async function markReady() {
+    const k = ownerId + '_ready_' + keyFor(deviceId);
+    if (!(await store.get(k))) await store.set(k, '1');
+  }
   // The list of events this code has a saved setup for (setups are stored under hashed keys, so they can't be listed).
   async function readEventIndex() {
     const d = await store.get(ownerId + '_events', { type: 'json' }).catch(() => null);
@@ -173,12 +264,13 @@ export default safe(async (req) => {
 
   switch (b.action) {
     case 'get': {
-      let doc = await store.get(id, { type: 'json' });
-      let docId = id;
-      let latestEvent = '';
+      const own = perDevice ? await deviceGet() : null;
+      let doc = own ? own.doc : await store.get(id, { type: 'json' });
+      let docId = own ? own.docId : id;
+      let latestEvent = own ? own.latestEvent : '';
       // If a Lifetime device opens without an event folder typed yet, load the latest saved event setup across this code's devices
       // (or fall back to a pre-upgrade rental setup if none exists yet).
-      if (folderPrefix && scope === owner + '|_') {
+      if (!own && blankLifetime) {
         const latest = await store.get(ownerId + '_latest', { type: 'json' });
         if (latest && latest.docId && (!doc || (latest.updatedAt || 0) > (doc.updatedAt || 0))) {
           const latestDoc = await store.get(latest.docId, { type: 'json' });
@@ -192,13 +284,16 @@ export default safe(async (req) => {
       }
       // An app event with nothing saved yet starts from the code's single (pre-events) setup; carried tells the booth
       // it may keep the design it already shows instead.
-      let carried = false;
-      if (!doc && appPerEvent && cleanEv) {
+      let carried = own ? own.carried : false;
+      if (!own && !doc && appPerEvent && cleanEv) {
         const legacyId = keyFor(owner);
         const legacy = await store.get(legacyId, { type: 'json' });
         if (legacy) { doc = legacy; docId = legacyId; carried = true; }
       }
-      const image = doc && doc.hasImage ? await store.get(docId + '_img') : null;
+      // The booth's background checks only need the setup when it is new to them (have: the version it already shows;
+      // peek: it never wants it). Sending it every 30 s, backdrop photo and all, costs a slow tablet work and data.
+      const same = !!doc && (b.peek === true || (Number(b.have) > 0 && (doc.updatedAt || 0) <= Number(b.have)));
+      const image = doc && doc.hasImage && !same ? await store.get(docId + '_img') : null;
       const ownerRec = owner === codeKey ? rec : await licenses().get(owner, { type: 'json' });   // a frame Admin made for this renter
       const sf = ownerRec && ownerRec.startFrame;
       const sl = ownerRec && ownerRec.startLogo;
@@ -206,11 +301,13 @@ export default safe(async (req) => {
       const isCharm = /charm/i.test((sn || '') + ' ' + ((ownerRec && ownerRec.label) || ''));
       return json({
         ok: true,
-        settings: doc ? doc.settings : null,
+        settings: doc && !same ? doc.settings : null,
         updatedAt: doc ? doc.updatedAt : 0,
         image: image || null,
+        ...(same ? { same: true } : {}),
         ...(latestEvent ? { latestEvent } : {}),
         ...(carried ? { carried: true } : {}),
+        ...(own ? { shared: own.shared } : {}),
         startFrame: sf ? { id: sf.id, name: sf.name } : null,
         startLogo: sl ? { id: sl.id, name: sl.name } : null,
         startName: sn,
@@ -230,29 +327,45 @@ export default safe(async (req) => {
       // size / limit let the booth say how far over the setup is (older booths just read the error text).
       const rawBytes = byteLen(raw);
       if (rawBytes > MAX_SETUP_JSON) return json({ error: 'Settings too large', size: rawBytes, limit: MAX_SETUP_JSON }, 413);
-      const old = await store.get(id, { type: 'json' });
+      const state = perDevice ? await readState() : null;
+      const links = state ? state[0] : null;
+      const cur = state ? await currentSetup(state) : null;
+      const old = cur ? cur.doc : await store.get(id, { type: 'json' });
+      const from = cur ? cur.from : null;                 // set when a linked device's copy is the newest
+      const sharedFlag = cur ? { shared: cur.shared } : {};
       const now = Date.now();
       const clientTs = Number(b.updatedAt) > 0 && Number(b.updatedAt) <= now + 60000 ? Math.min(now, Math.trunc(Number(b.updatedAt))) : now;
-      if (b.ifNewer && old && (old.updatedAt || 0) > clientTs) {
-        const image = old.hasImage ? await store.get(id + '_img') : null;
-        return json({ ok: true, outdated: true, settings: old.settings, updatedAt: old.updatedAt, image: image || null });
+      // Another device linked this one since it last loaded: it gets the shared setup before it may save over it.
+      const joined = links && links[deviceId] ? links[deviceId].since : 0;
+      const unseen = !!(from && joined && (Number(b.seenAt) || 0) < joined);
+      if (old && (unseen || (b.ifNewer && (old.updatedAt || 0) > clientTs))) {
+        const image = from ? await adopt(from, old) : (old.hasImage ? await store.get(myId + '_img') : null);
+        return json({ ok: true, outdated: true, settings: old.settings, updatedAt: old.updatedAt, image: image || null, ...sharedFlag });
       }
+      if (from && !('image' in b)) await adopt(from, old);   // keeps the linked device's backdrop photo
       let hasImage = !!(old && old.hasImage);
       if ('image' in b) {
         if (b.image === null) {
-          await store.delete(id + '_img');
+          await store.delete(myId + '_img');
           hasImage = false;
         } else {
           const img = String(b.image);
           if (img.length > MAX_IMAGE || !IMAGE_RE.test(img)) return json({ error: 'Backdrop photo is too large or not an image.' }, 413);
-          await store.set(id + '_img', img);
+          await store.set(myId + '_img', img);
           hasImage = true;
         }
       }
       const updatedAt = Math.max(now, (old && old.updatedAt ? old.updatedAt + 1 : 0));
       const parsedSettings = JSON.parse(raw);
-      await store.setJSON(id, { settings: parsedSettings, updatedAt, hasImage });
-      if (folderPrefix) {
+      await store.setJSON(myId, { settings: parsedSettings, updatedAt, hasImage });
+      if (perDevice) {
+        const mark = { docId: myId, event: cleanEv, updatedAt };
+        await Promise.all([
+          store.setJSON(keyFor(scope + '|latestdev'), mark),
+          folderPrefix ? store.setJSON(ownerId + '_latestdev', mark) : null,
+          noteLatest(updatedAt)
+        ]);
+      } else if (folderPrefix) {
         await store.setJSON(ownerId + '_latest', { docId: id, event: cleanEv, updatedAt });
       }
       if (eventScoped) {
@@ -275,7 +388,61 @@ export default safe(async (req) => {
           }
         } catch { /* non-fatal */ }
       }
-      return json({ ok: true, updatedAt });
+      return json({ ok: true, updatedAt, ...sharedFlag });
+    }
+
+    // ---- "Sync with other devices" (Setup > Share): which devices on the code share their setup ----
+    case 'sync-get':
+    case 'sync-set': {
+      if (!perDevice) return json({ error: 'Sign in on this device to choose which devices to sync.' }, 400);
+      await markReady();
+      const booking = owner === codeKey ? null : await licenses().get(owner, { type: 'json' });
+      const seen = new Set([deviceId]);
+      const list = [...devicesOf(rec), ...(booking ? devicesOf(booking) : [])]
+        .filter((d) => d && d.id && !seen.has(d.id) && seen.add(d.id));
+      const others = await Promise.all(list.map(async (d) => {
+        const [mark, latest] = await Promise.all([store.get(ownerId + '_ready_' + keyFor(d.id)), store.get(latestOf(d.id))]);
+        // ref stands in for the device id, which the booth never needs to see.
+        return { d, ref: keyFor('ref|' + d.id).slice(0, 17), ready: !!(mark || latest) };
+      }));
+      let links = await readLinks();
+      let stamped = 0;   // the new time on this device's unchanged setup, so it doesn't fetch and redraw its own
+      if (b.action === 'sync-set') {
+        const asked = new Set((Array.isArray(b.peers) ? b.peers : []).map(String));
+        const want = others.filter((o) => o.ready && asked.has(o.ref)).map((o) => o.d.id);
+        const before = new Set(peersOf(links, deviceId).map((p) => p.id));
+        const now = Date.now();
+        const next = setPeers(links, deviceId, want, now, randomBytes(8).toString('hex'));
+        // Newly ticked devices get the setup on this one: stamp it as saved just after the link.
+        if (want.some((x) => !before.has(x))) {
+          const cur = await currentSetup([links, await store.get(myId, { type: 'json' })]);
+          if (cur.from) await adopt(cur.from, cur.doc);
+          const mine = await store.get(myId, { type: 'json' });
+          if (mine) {
+            const stamp = Math.max(now, mine.updatedAt || 0) + 1;
+            await store.setJSON(myId, { ...mine, updatedAt: stamp });
+            await noteLatest(stamp);
+            if (!cur.from) stamped = stamp;
+          }
+        }
+        await store.setJSON(linksKey, { links: next });
+        links = next;
+      }
+      const linked = new Set(peersOf(links, deviceId).map((p) => p.id));
+      return json({
+        ok: true,
+        shared: linked.size > 0,
+        ...(stamped ? { updatedAt: stamped } : {}),
+        devices: others.map(({ d, ref, ready }) => ({
+          ref,
+          name: cleanDeviceLabel(d.label || (d.app && d.app.name) || d.model) || d.kind || 'Device',
+          kind: d.kind || '',
+          no: d.no || 1,
+          seen: (d.app && d.app.seen) || d.seen || d.at || 0,
+          ready,
+          linked: linked.has(d.id)
+        }))
+      });
     }
 
     // ---- Events picker: the events this code has a saved setup for ----

@@ -24,7 +24,7 @@ ok(Object.keys(mergeEventIndex(many, {}).events).length === 200, 'list capped at
 
 // Server: app licences scope per event only when asked, and list events.
 const setup = readFileSync(new URL('../netlify/functions/setup.mjs', import.meta.url), 'utf8');
-ok(/appPerEvent = !folderPrefix && !!\(b\.licence && b\.mid\) && b\.perEvent === true/.test(setup), 'server: per-event only for app licences that ask');
+ok(/appPerEvent = !folderPrefix && b\.perEvent === true && \(!!\(b\.licence && b\.mid\) \|\| codeKey === 'LOCAL'\)/.test(setup), 'server: per-event only for app licences that ask (and the laptop\'s own copy)');
 ok(/scope \+= '\|ev\|'/.test(setup), 'server: app event scope separate from Lifetime scope');
 ok(/case 'events-list'/.test(setup), 'server: events-list action');
 ok(/carried: true/.test(setup), 'server: new app event starts from the old single setup');

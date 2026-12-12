@@ -32774,6 +32774,13 @@
             <button type="button" class="action-btn" id="evPickBtn" style="width:auto; margin:0;">📅 My events</button>
             <button type="button" class="action-btn" id="evNewBtn" style="width:auto; margin:0;">＋ New event</button>
           </div>
+          <div class="sub-group" id="devSyncBox" hidden>
+            <p class="sub-label">Sync with other devices</p>
+            <label class="switch-row" style="margin-top:0;"><span>Share settings &amp; layouts with my other devices</span><input
+                type="checkbox" id="devSyncOn"></label>
+            <p class="panel-hint" id="devSyncHint" style="margin:6px 0 0;"></p>
+            <div id="devSyncList" hidden></div>
+          </div>
           <div class="sub-group web-only" id="backupBox">
             <p class="sub-label">Backup on this computer</p>
             <p class="panel-hint" id="backupStatus" style="margin:0;"></p>
@@ -107881,6 +107888,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var setupSaveNote = document.getElementById('setupSaveNote');
       var setupApplying = false, setupReady = false, setupSaveTimer = null, lastSavedJson = null;
       var imageDirty = false, bgImageDataUrl = null, setupUpdatedAt = 0, setupLoadedKey = null, pendingCustom = false;
+      var devSyncShared = false;   // true while "Sync with other devices" links this one (Setup > Share)
       var DEFAULT_SETUP = null;
       function setSaveNote(text, kind) {
         setupSaveNote.textContent = text || '';
@@ -108937,7 +108945,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { token = localStorage.getItem('pb_token'); deviceId = localStorage.getItem('pb_device'); } catch (e) { }
         var auth = getAppAuth();
         return JSON.stringify(Object.assign(
-          { token: token, deviceId: deviceId, event: setupEventScope() },
+          { token: token, deviceId: deviceId, event: setupEventScope(), perDevice: true },   // this device keeps its own setup
           (perEventSetup() && !(window.__PB && window.__PB.folderPrefix)) ? { perEvent: true } : {},
           auth ? { licence: auth.licence, mid: auth.mid } : {},
           extra
@@ -108978,7 +108986,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         lastSavedJson = json;
         imageDirty = false;
         if (!canSyncServer()) { setSaveNote('Saved on this device ✓', 'ok'); return; }
-        var extra = { action: 'save', settings: settings, updatedAt: saveTs };
+        var extra = { action: 'save', settings: settings, updatedAt: saveTs, seenAt: setupUpdatedAt || 0 };
         if (ifNewer) extra.ifNewer = true;
         if (sendImage) extra.image = bgImageDataUrl || null;
         setSaveNote('Saving…', '');
@@ -108996,6 +109004,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             saveErr.size = Number(j.size) || 0; saveErr.limit = Number(j.limit) || 0;   // only newer servers say how big the setup was
             throw saveErr;
           }
+          if (typeof j.shared === 'boolean') devSyncShared = j.shared;
           if (j.outdated && j.settings) {
             applySetup(j.settings, j.image || null);
             lastSavedJson = JSON.stringify(j.settings);
@@ -109009,10 +109018,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           saveLocalCopy(key, settings, setupUpdatedAt, null, false);
           if (j.synced === false || (assetSyncRes && !assetSyncRes.allOk)) {
             try { localStorage.setItem(key + '#dirty', '1'); } catch (e) { }
-            setSaveNote((DESKTOP ? 'Saved on this laptop ✓' : 'Saved on this device ✓') + ' Syncs when connected to Wi-Fi.', 'ok');
+            setSaveNote(savedOfflineNote(), 'ok');
           } else {
             try { localStorage.removeItem(key + '#dirty'); } catch (e) { }
-            setSaveNote('Saved & synced ✓ Other devices on this code get it too.', 'ok');
+            setSaveNote(devSyncShared ? 'Saved & synced ✓ Your ticked devices get it too.' : 'Saved ✓', 'ok');
           }
         } catch (e) {
           if (sendImage) imageDirty = true;
@@ -109023,22 +109032,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             // The picture behind the photos is over the server's limit, not the setup: blaming stickers and frames would send them the wrong way.
             // The photo is sent with every save, so nothing syncs until a smaller one is picked (or it is removed).
             setSaveNote('Saved on this device only: the backdrop photo is too big to sync. Pick a smaller photo.', 'warn');
-            if (!window._setupBigShown) { window._setupBigShown = true; showToast('Your backdrop photo is too big to sync to your other devices. Pick a smaller photo.', 7000); }
+            if (!window._setupBigShown) { window._setupBigShown = true; showToast('Your backdrop photo is too big to save online. Pick a smaller photo.', 7000); }
           } else if (/too large/i.test(em)) {
             // Not a connection problem: the setup itself is over the server's size limit, so it will never sync until something is removed.
             var sizeKb = function (n) { return Math.round(n / 1000) + ' KB'; };
             var howBig = (e && e.size && e.limit) ? ' (' + sizeKb(e.size) + ', the limit is ' + sizeKb(e.limit) + ')' : '';
             setSaveNote('Saved on this device only: the setup is too big to sync' + howBig + '. Remove some stickers, props or extra frames.', 'warn');
-            if (!window._setupBigShown) { window._setupBigShown = true; showToast('Your setup is too big to sync to your other devices' + howBig + '. Remove some stickers, props or extra frames.', 7000); }
+            if (!window._setupBigShown) { window._setupBigShown = true; showToast('Your setup is too big to save online' + howBig + '. Remove some stickers, props or extra frames.', 7000); }
           } else if (em && !/fetch|network|load failed|failed to load|json|offline|timeout|abort/i.test(em)) {
             setSaveNote('Saved on this device. Couldn’t sync: ' + em.slice(0, 90), 'warn');
           } else {
-            setSaveNote((DESKTOP ? 'Saved on this laptop ✓' : 'Saved on this device ✓') + ' Syncs when connected to Wi-Fi.', 'ok');
+            setSaveNote(savedOfflineNote(), 'ok');
           }
         }
       }
-      async function fetchServerSetup() {
-        var fetchOpts = { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody({ action: 'get' }) };
+      function savedOfflineNote() {
+        return (DESKTOP ? 'Saved on this laptop ✓' : 'Saved on this device ✓') + (devSyncShared ? ' Syncs when connected to Wi-Fi.' : ' Backs up online when connected to Wi-Fi.');
+      }
+      async function fetchServerSetup(extra) {
+        var fetchOpts = { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody(Object.assign({ action: 'get' }, extra)) };
         if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') fetchOpts.signal = AbortSignal.timeout(15000);
         var r = await fetch('/api/setup', fetchOpts);
         var j = await r.json().catch(function () { return {}; });
@@ -109059,6 +109071,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { baseLocal = JSON.parse(localStorage.getItem(localSetupBase()) || 'null'); baseImg = localStorage.getItem(localSetupBase() + '#img'); } catch (e) { }
           if (baseLocal && baseLocal.settings) { applySetup(baseLocal.settings, baseImg); carryOver = true; }
         }
+        setupUpdatedAt = 0;
         if (local && local.settings) {
           applySetup(local.settings, localImg);
           lastSavedJson = JSON.stringify(local.settings);
@@ -109082,7 +109095,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             // carried: the server had nothing for this app event and sent the code's single setup. A new event keeps the
             // design on screen (carryOver); a first open uses the carried one and saves it under the event.
             var carriedIn = false;
-            if (j.carried) { if (carryOver) j.settings = null; else carriedIn = !!j.settings; }
+            // carried is another event's or another device's setup: never over this device's own copy of this event.
+            if (typeof j.shared === 'boolean') devSyncShared = j.shared;
+            if (j.carried) { if (carryOver || (local && local.settings)) j.settings = null; else carriedIn = !!j.settings; }
             sfFresh = !j.settings && !local;
             var localAdminTs = Number(localStorage.getItem(key + '#adminPresetTs') || 0);
             var serverAdminTs = Number(j.adminPresetUpdatedAt || 0);
@@ -109235,7 +109250,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (Date.now() - _lastAdminPresetSyncAt < 25000) return;
         _lastAdminPresetSyncAt = Date.now();
         try {
-          var fetchOpts = { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody({ action: 'get' }) };
+          var fetchOpts = { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody({ action: 'get', peek: true }) };   // only the preset fields, not the setup
           if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') fetchOpts.signal = AbortSignal.timeout(12000);
           var r = await fetch('/api/setup', fetchOpts);
           var j = await r.json().catch(function () { return {}; });
@@ -109354,7 +109369,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }, 900);
       });
       document.getElementById('resetSetupBtn').addEventListener('click', function () {
-        if (!confirm('Reset this event setup to the defaults? Your event name, theme, background and settings will be cleared on every device using this code. (Your uploaded frames stay saved in your account.)')) return;
+        if (!confirm('Reset this event setup to the defaults? Your event name, theme, background and settings will be cleared on this device' + (devSyncShared ? ' and the devices it syncs with' : '') + '. (Your uploaded frames stay saved in your account.)')) return;
         clearCustomPhoto();
         applySetup(DEFAULT_SETUP, null);
         imageDirty = true; lastSavedJson = null;
@@ -112917,8 +112932,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             await saveSetupNow(true, { ifNewer: true });
           } else if (!setupSaveTimer) {
             try {
-              var j = await fetchServerSetup();
-              if (key === setupLoadedKey && j.settings && (j.updatedAt || 0) > setupUpdatedAt) {
+              // have: the version on screen, so the setup and its backdrop photo only come back when there is a newer one.
+              var j = await fetchServerSetup(setupUpdatedAt > 0 ? { have: setupUpdatedAt } : null);
+              if (typeof j.shared === 'boolean') devSyncShared = j.shared;
+              // A guest may have tapped start, or a setting changed, while this loaded: leave the screen alone till next time.
+              if (state === 'idle' && !setupSaveTimer && key === setupLoadedKey && j.settings && !j.carried && (j.updatedAt || 0) > setupUpdatedAt) {
                 applySetup(j.settings, j.image || null);
                 lastSavedJson = JSON.stringify(j.settings);
                 setupUpdatedAt = j.updatedAt || 0;
@@ -112943,8 +112961,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             } else if (pulled) {
               showToast('Latest setup & frames synced ✓', 2500);
             } else if (!didPush) {
-              setSaveNote('Synced ✓ All devices up to date.', 'ok');
-              showToast('Synced with cloud ✓', 2000);
+              setSaveNote(devSyncShared ? 'Synced ✓ Ticked devices are up to date.' : 'Up to date ✓', 'ok');
+              showToast(devSyncShared ? 'Synced with cloud ✓' : 'Up to date ✓', 2000);
             }
           }
         } finally {
@@ -112987,7 +113005,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       [document.getElementById('startSave'), document.getElementById('setupSaveNote')].forEach(function (el) {
         if (!el) return;
         el.style.cursor = 'pointer';
-        el.title = 'Tap to sync with your other devices now';
+        el.title = 'Tap to check for changes now';
         el.addEventListener('click', function (e) {
           e.stopPropagation();
           syncCloudNow(true);
@@ -120204,6 +120222,89 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var setupLoadPromise = loadSetup(false);
 
       // =====================================================================
+      // "Sync with other devices" (Setup > Share). Off unless the renter ticks devices: each device keeps its own
+      // settings and layouts (netlify/lib/device-sync.mjs).
+      // =====================================================================
+      var devSyncBox = document.getElementById('devSyncBox'), devSyncOn = document.getElementById('devSyncOn');
+      var devSyncDevices = null, devSyncOpen = false, devSyncBusy = false, devSyncError = '';
+      // "Booth laptop · Windows computer · device 2" (the number is the one at the end of that device's photo names)
+      function devSyncLabel(d) { return d.name === 'Device' ? 'Device ' + d.no : d.name + (d.kind && d.kind !== d.name ? ' · ' + d.kind : '') + ' · device ' + d.no; }
+      function devSyncRender() {
+        if (!devSyncBox) return;
+        devSyncBox.hidden = !canSyncServer() || LANREMOTE;   // the iPad page served by a laptop follows the laptop
+        if (devSyncBox.hidden) return;
+        var list = devSyncDevices || [];
+        devSyncOn.checked = devSyncShared || devSyncOpen;
+        devSyncOn.disabled = devSyncBusy || (!devSyncDevices && !devSyncShared);
+        var hint = 'Off: this device keeps its own settings and layouts. Changing them here doesn’t change your other devices.';
+        if (devSyncError) hint = devSyncError;
+        else if (!devSyncDevices) hint = 'Checking your other devices…';
+        else if (!list.length) hint = 'No other devices are signed in on your code yet. Each device keeps its own settings and layouts.';
+        else if (devSyncShared) hint = 'On: a change here or on a ticked device goes to all of them.';
+        else if (devSyncOpen) hint = 'Tick the devices to share with.';
+        if (devSyncDevices && !devSyncError) hint += ' Uploaded frames, saved themes and saved profiles are on all your devices either way.';
+        document.getElementById('devSyncHint').textContent = hint;
+        var box = document.getElementById('devSyncList');
+        box.textContent = '';
+        box.hidden = !devSyncOn.checked || !list.length;
+        list.forEach(function (d) {
+          var row = document.createElement('label'); row.className = 'switch-row';
+          var txt = document.createElement('span'); txt.textContent = devSyncLabel(d);
+          var sm = document.createElement('small'); sm.style.cssText = 'display:block; font-weight:500; color:var(--ink-dim);';
+          sm.textContent = !d.ready ? 'Update and open the booth on it first' : (d.seen ? 'Last used ' + new Date(d.seen).toLocaleDateString([], { day: 'numeric', month: 'short' }) : '');
+          if (sm.textContent) txt.appendChild(sm);
+          var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!d.linked; cb.disabled = devSyncBusy || !d.ready;
+          cb.addEventListener('change', function () {
+            var refs = list.filter(function (x) { return x.ref === d.ref ? cb.checked : x.linked; }).map(function (x) { return x.ref; });
+            devSyncSet(refs, cb.checked ? d : null);
+          });
+          row.appendChild(txt); row.appendChild(cb); box.appendChild(row);
+        });
+      }
+      async function devSyncCall(extra) {
+        var opts = { method: 'POST', headers: { 'content-type': 'application/json' }, body: setupBody(extra) };
+        if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') opts.signal = AbortSignal.timeout(20000);
+        var r = await fetch('/api/setup', opts);
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok || !j.ok || !Array.isArray(j.devices)) throw new Error(j.offline || !j.error ? 'Connect to the internet to choose which devices to sync.' : j.error);
+        devSyncDevices = j.devices; devSyncShared = !!j.shared;
+        // Linking re-stamped the setup already on screen: note it, so the next check doesn't download and redraw it.
+        if (j.updatedAt && !setupSaveTimer) setupUpdatedAt = j.updatedAt;
+      }
+      async function devSyncLoad() {
+        if (devSyncBusy) return;
+        if (!canSyncServer() || LANREMOTE) { devSyncRender(); return; }
+        devSyncBusy = true; devSyncError = ''; devSyncRender();
+        try { await devSyncCall({ action: 'sync-get' }); }
+        catch (e) { devSyncError = 'Connect to the internet to choose which devices to sync.'; }
+        devSyncBusy = false; devSyncRender();
+      }
+      // refs = every device that should be ticked; added = the one just ticked (null when unticking).
+      async function devSyncSet(refs, added) {
+        if (added) {
+          var c = await pbChoose({
+            title: 'Share settings with “' + (added.name === 'Device' ? 'Device ' + added.no : added.name) + '”?',
+            body: 'It gets the settings and layouts on this device now, replacing its own for this event. After that, a change on either one goes to both. To copy the other way, turn sync on from that device instead.',
+            buttons: [{ label: 'Share', value: 'yes', kind: 'go' }, { label: 'Cancel', value: null }]
+          });
+          if (c !== 'yes') { devSyncRender(); return; }
+        }
+        devSyncBusy = true; devSyncError = ''; devSyncRender();
+        try {
+          if (added) await saveSetupNow(true);   // what is on screen is what the other device gets
+          await devSyncCall({ action: 'sync-set', peers: refs });
+          devSyncOpen = devSyncShared || !!refs.length;
+          showToast(devSyncShared ? 'Sync is on ✓' : 'Sync is off. This device keeps its own settings.', 3000);
+        } catch (e) { showToast(e.message, 4500); }
+        devSyncBusy = false; devSyncRender();
+      }
+      if (devSyncOn) devSyncOn.addEventListener('change', function () {
+        devSyncOpen = devSyncOn.checked;
+        if (!devSyncOn.checked && devSyncShared) devSyncSet([], null);
+        else devSyncRender();
+      });
+
+      // =====================================================================
       // Setup in 7 steps: Design (with a Text sub-tab) · Layout · Camera · Printer · Extras · Share · Session.
       // The step ids are 1 · 3 · 4 · 8 · 5 · 6 · 7. They never changed when Text moved into Design and Printer was
       // split from Camera, so every goStep(n) call and every saved step still works (goStep(2) opens Design > Text).
@@ -120246,7 +120347,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (n === 1 && textPaneShown()) { renderFontUI(); refreshThemePalette(); }
         if (n === 3) { queueLayoutThumbs(); try { refreshTierUI(); } catch (e) { } }
         else prewarmLayoutThumbs();
-        if (n === 6) refreshPrintSummary();
+        if (n === 6) { refreshPrintSummary(); devSyncLoad(); }
         if (n === 8) { try { refreshStep4Printer(); } catch (e) { } }
         if (n === 4) { try { camEnsureLive(); } catch (e) { } }
         else if (n !== 7 || (typeof fx !== 'undefined' && fx.hands === 'off')) { try { camSleepNow(); } catch (e) { } }

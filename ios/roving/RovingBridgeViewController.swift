@@ -24,6 +24,7 @@ final class RovingBridgeViewController: UIViewController,
         static let targetUrl = "pb4u_roving_target_laptop_url"
         static let vibrate = "pb4u_roving_vibrate_on_send"
         static let saveToCard = "pb4u_roving_save_to_card"
+        static let pickToSend = "pb4u_roving_pick_to_send"
     }
 
     private enum UploadOutcome {
@@ -41,13 +42,49 @@ final class RovingBridgeViewController: UIViewController,
         var success: Bool
         let sizeBytes: Int64
         var pendingUrl: URL?
+        var stagedUrl: URL?
+        var studioUrl: URL?
+        let orient: String
 
-        init(thumbUrl: URL, timeStr: String, success: Bool, sizeBytes: Int64, pendingUrl: URL? = nil) {
+        init(
+            thumbUrl: URL,
+            timeStr: String,
+            success: Bool,
+            sizeBytes: Int64,
+            pendingUrl: URL? = nil,
+            stagedUrl: URL? = nil,
+            studioUrl: URL? = nil,
+            orient: String = ""
+        ) {
             self.thumbUrl = thumbUrl
             self.timeStr = timeStr
             self.success = success
             self.sizeBytes = sizeBytes
             self.pendingUrl = pendingUrl
+            self.stagedUrl = stagedUrl
+            self.studioUrl = studioUrl
+            self.orient = orient
+        }
+
+        var isStaged: Bool {
+            guard let s = stagedUrl else { return false }
+            return FileManager.default.fileExists(atPath: s.path)
+        }
+
+        var isQueued: Bool {
+            guard let p = pendingUrl else { return false }
+            return FileManager.default.fileExists(atPath: p.path)
+        }
+
+        var editableUrl: URL? {
+            if let u = studioUrl, FileManager.default.fileExists(atPath: u.path) { return u }
+            if let s = stagedUrl, FileManager.default.fileExists(atPath: s.path) { return s }
+            if let p = pendingUrl, FileManager.default.fileExists(atPath: p.path) { return p }
+            return nil
+        }
+
+        var uniqueKey: String {
+            return thumbUrl.path
         }
     }
 
@@ -57,9 +94,13 @@ final class RovingBridgeViewController: UIViewController,
     private var targetUrl: String = ""
     private var vibrateOnSend: Bool = true
     private var saveToCardEnabled: Bool = false
+    private var pickToSendMode: Bool = false
     private var sentPhotosCount: Int = 0
     private var sessionPhotos: [SessionPhoto] = []
     private var previewingPhoto: SessionPhoto?
+    private var galleryFilter: Int = 0 // 0 = All, 1 = To Pick, 2 = Sent
+    private var gallerySelectMode: Bool = false
+    private var selectedPhotoKeys: Set<String> = []
 
     private var workerRunning = false
     private var workerToken: UUID?
@@ -141,6 +182,12 @@ final class RovingBridgeViewController: UIViewController,
     private let pendingBanner = UIView()
     private let pendingBannerLabel = UILabel()
 
+    private let stagedBanner = UIView()
+    private let stagedBannerLabel = UILabel()
+    private let sendModeAutoBtn = UIButton(type: .system)
+    private let sendModePickBtn = UIButton(type: .system)
+    private let sendModeHintLabel = UILabel()
+
     private let triggerButton = UIButton(type: .system)
 
     // Pocket Lock Overlay
@@ -152,6 +199,13 @@ final class RovingBridgeViewController: UIViewController,
     private let galleryOverlay = UIView()
     private let galleryTitleLabel = UILabel()
     private let galleryRetryBtn = UIButton(type: .system)
+    private let gallerySelectBtn = UIButton(type: .system)
+    private let galleryFilterAllBtn = UIButton(type: .system)
+    private let galleryFilterPickBtn = UIButton(type: .system)
+    private let galleryFilterSentBtn = UIButton(type: .system)
+    private let galleryBatchBar = UIStackView()
+    private let galleryBatchSendBtn = UIButton(type: .system)
+    private let galleryBatchDiscardBtn = UIButton(type: .system)
     private let galleryEmptyLabel = UILabel()
     private var galleryCollectionView: UICollectionView!
 
@@ -160,7 +214,13 @@ final class RovingBridgeViewController: UIViewController,
     private let previewInfoLabel = UILabel()
     private let previewStatusLabel = UILabel()
     private let previewImageView = UIImageView()
+    private let previewPrevBtn = UIButton(type: .system)
+    private let previewNextBtn = UIButton(type: .system)
+    private let previewEditBtn = UIButton(type: .system)
+    private let previewSendStagedBtn = UIButton(type: .system)
+    private let previewDiscardStagedBtn = UIButton(type: .system)
     private let previewRetryBtn = UIButton(type: .system)
+    private let previewQueueBtn = UIButton(type: .system)
 
     // Diagnostics Overlay
     private let diagOverlay = UIView()
@@ -182,12 +242,12 @@ final class RovingBridgeViewController: UIViewController,
     }
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
-        return pocketLockActive ? .lightContent : .darkContent
+        return .lightContent
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(hex: "#F5F1EA")
+        view.backgroundColor = UIColor(hex: "#0E0E13")
         UIApplication.shared.isIdleTimerDisabled = true
         hapticGenerator.prepare()
 
@@ -297,10 +357,12 @@ final class RovingBridgeViewController: UIViewController,
         let savedUrl = ud.string(forKey: Keys.targetUrl) ?? ""
         let vib = ud.object(forKey: Keys.vibrate) as? Bool ?? true
         let saveCard = ud.object(forKey: Keys.saveToCard) as? Bool ?? false
+        let pickMode = ud.object(forKey: Keys.pickToSend) as? Bool ?? false
         stateLock.lock()
         targetUrl = savedUrl
         vibrateOnSend = vib
         saveToCardEnabled = saveCard
+        pickToSendMode = pickMode
         stateLock.unlock()
     }
 
@@ -309,11 +371,28 @@ final class RovingBridgeViewController: UIViewController,
         let url = targetUrl
         let vib = vibrateOnSend
         let saveCard = saveToCardEnabled
+        let pickMode = pickToSendMode
         stateLock.unlock()
         let ud = UserDefaults.standard
         ud.set(url.trimmingCharacters(in: .whitespacesAndNewlines), forKey: Keys.targetUrl)
         ud.set(vib, forKey: Keys.vibrate)
         ud.set(saveCard, forKey: Keys.saveToCard)
+        ud.set(pickMode, forKey: Keys.pickToSend)
+    }
+
+    private func currentPickToSend() -> Bool {
+        stateLock.lock()
+        let v = pickToSendMode
+        stateLock.unlock()
+        return v
+    }
+
+    private func setPickToSend(_ on: Bool) {
+        stateLock.lock()
+        pickToSendMode = on
+        stateLock.unlock()
+        savePrefs()
+        refreshSendModeUi()
     }
 
     private func currentSaveToCard() -> Bool {
@@ -403,8 +482,10 @@ final class RovingBridgeViewController: UIViewController,
         contentStack.addArrangedSubview(buildTopBar())
         contentStack.addArrangedSubview(buildStudioCard())
         contentStack.addArrangedSubview(buildCameraCard())
+        contentStack.addArrangedSubview(buildSendModeCard())
         contentStack.addArrangedSubview(buildLaptopCard())
         contentStack.addArrangedSubview(buildStatsCard())
+        contentStack.addArrangedSubview(buildStagedBanner())
         contentStack.addArrangedSubview(buildPendingBanner())
         contentStack.addArrangedSubview(buildActionButtons())
         contentStack.addArrangedSubview(buildGalleryButton())
@@ -428,30 +509,31 @@ final class RovingBridgeViewController: UIViewController,
         ])
 
         buildToast()
+        refreshSendModeUi()
         refreshStudioDashboardUi()
     }
 
     private func buildStudioCard() -> UIView {
-        let card = makeCardView(bg: UIColor(hex: "#161720"), radius: 16)
+        let card = makeCardView(bg: UIColor(hex: "#17171F"), radius: 16)
         let stack = UIStackView()
         stack.axis = .vertical
-        stack.spacing = 8
+        stack.spacing = 9
         stack.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(stack)
 
         let hdr = UILabel()
-        hdr.text = "🎬 Photoman Wireless Studio"
-        hdr.font = .boldSystemFont(ofSize: 16)
-        hdr.textColor = .white
+        hdr.text = "Photoman Studio"
+        hdr.font = .boldSystemFont(ofSize: 16.5)
+        hdr.textColor = UIColor(hex: "#F4F2F8")
 
-        studioPrinterStatusLabel.text = "🔍 Searching for Wi-Fi, Wi-Fi Direct (Epson / SELPHY), AirPrint, Bluetooth & Laptop printers…"
+        studioPrinterStatusLabel.text = "Searching for Wi-Fi, Wi-Fi Direct (Epson / SELPHY), AirPrint, Bluetooth & Laptop printers…"
         studioPrinterStatusLabel.font = .systemFont(ofSize: 12)
-        studioPrinterStatusLabel.textColor = UIColor(hex: "#C7C2D1")
+        studioPrinterStatusLabel.textColor = UIColor(hex: "#9B97A8")
         studioPrinterStatusLabel.numberOfLines = 0
 
         let openBtn = makeButton(
-            title: "🎬 Open Photoman Studio (Live View · Frame · Print)",
-            bg: UIColor(hex: "#C93D27"),
+            title: "Open Studio · Live View, Lightroom Edit & Print",
+            bg: UIColor(hex: "#D9462F"),
             fg: .white,
             fontSize: 13.5,
             radius: 12,
@@ -464,18 +546,18 @@ final class RovingBridgeViewController: UIViewController,
         row.spacing = 8
         row.distribution = .fillEqually
         let camBtn = makeButton(
-            title: "📡 Wireless Camera",
-            bg: UIColor(hex: "#252736"),
-            fg: .white,
+            title: "Wireless Camera",
+            bg: UIColor(hex: "#22222E"),
+            fg: UIColor(hex: "#F4F2F8"),
             fontSize: 12.5,
             radius: 10,
             height: 40,
             action: #selector(openWirelessCamSheetTapped)
         )
         let prBtn = makeButton(
-            title: "🖨️ Auto-Connect Printer",
-            bg: UIColor(hex: "#1D4E3B"),
-            fg: .white,
+            title: "Printers & Auto",
+            bg: UIColor(hex: "#163529"),
+            fg: UIColor(hex: "#6EE7B7"),
             fontSize: 12.5,
             radius: 10,
             height: 40,
@@ -491,8 +573,8 @@ final class RovingBridgeViewController: UIViewController,
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
-            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 18),
-            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -18),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
             stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16)
         ])
         return card
@@ -504,33 +586,44 @@ final class RovingBridgeViewController: UIViewController,
         let autoTxt = printerManager.autoPrintEnabled ? " · Auto-Print ON" : " · Tap-to-Print"
         let qTxt = q > 0 ? " · Queue: \(q)" : ""
         if let pr = t, !pr.needsPin {
-            studioPrinterStatusLabel.text = "🖨️ Auto-Connected: \(pr.name) (\(pr.badge()))\(autoTxt)\(qTxt)"
+            studioPrinterStatusLabel.text = "● Connected: \(pr.name) (\(pr.badge()))\(autoTxt)\(qTxt)"
+            studioPrinterStatusLabel.textColor = UIColor(hex: "#6EE7B7")
         } else if printerManager.isScanning() {
-            studioPrinterStatusLabel.text = "🔍 Finding Wi-Fi, Wi-Fi Direct (Epson / SELPHY), AirPrint, Bluetooth & Laptop printers…"
+            studioPrinterStatusLabel.text = "Finding Wi-Fi, Wi-Fi Direct (Epson / SELPHY), AirPrint, Bluetooth & Laptop printers…"
+            studioPrinterStatusLabel.textColor = UIColor(hex: "#9B97A8")
         } else {
-            studioPrinterStatusLabel.text = "🖨️ No printer connected yet — join Epson/SELPHY Wi-Fi Direct, booth Wi-Fi, AirPrint, Bluetooth, or Laptop"
+            studioPrinterStatusLabel.text = "No printer connected — join Epson/SELPHY Wi-Fi Direct, booth Wi-Fi, AirPrint, BLE, or Laptop"
+            studioPrinterStatusLabel.textColor = UIColor(hex: "#9B97A8")
         }
     }
 
     @objc private func openStudioTapped() {
         dismissKeyboard()
+        view.bringSubviewToFront(studioOverlay)
+        view.bringSubviewToFront(toastLabel)
         studioOverlay.showStudio()
     }
 
     @objc private func openWirelessCamSheetTapped() {
         dismissKeyboard()
+        view.bringSubviewToFront(studioOverlay)
+        view.bringSubviewToFront(toastLabel)
         studioOverlay.showCameraSheet()
     }
 
     @objc private func openAutoPrinterSheetTapped() {
         dismissKeyboard()
+        view.bringSubviewToFront(studioOverlay)
+        view.bringSubviewToFront(toastLabel)
         studioOverlay.showPrinterSheet()
     }
 
-    private func makeCardView(bg: UIColor = .white, radius: CGFloat = 16) -> UIView {
+    private func makeCardView(bg: UIColor = UIColor(hex: "#17171F"), radius: CGFloat = 16) -> UIView {
         let v = UIView()
         v.backgroundColor = bg
         v.layer.cornerRadius = radius
+        v.layer.borderWidth = 1
+        v.layer.borderColor = UIColor(hex: "#292938").cgColor
         v.layer.masksToBounds = true
         return v
     }
@@ -569,16 +662,16 @@ final class RovingBridgeViewController: UIViewController,
         titleCol.spacing = 2
 
         let title = UILabel()
-        title.text = "📷 Roving DSLR Bridge"
+        title.text = "Roving DSLR Bridge"
         title.font = .boldSystemFont(ofSize: 19)
-        title.textColor = UIColor(hex: "#1C1A1E")
+        title.textColor = UIColor(hex: "#F4F2F8")
         title.adjustsFontSizeToFitWidth = true
         title.minimumScaleFactor = 0.8
 
         let sub = UILabel()
-        sub.text = "v\(currentVersionName()) • Wireless & USB Photoman + Auto-Print"
+        sub.text = "v\(currentVersionName()) • Photoman Studio + Auto-Print"
         sub.font = .systemFont(ofSize: 12)
-        sub.textColor = UIColor(hex: "#8E8884")
+        sub.textColor = UIColor(hex: "#9B97A8")
         sub.isUserInteractionEnabled = true
         sub.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(showUpdatesOverlay)))
 
@@ -586,10 +679,10 @@ final class RovingBridgeViewController: UIViewController,
         titleCol.addArrangedSubview(sub)
         bar.addArrangedSubview(titleCol)
 
-        let queueBtn = makeSmallPillButton(title: "🖥️ Queue", bg: UIColor(hex: "#EAF3FA"), fg: UIColor(hex: "#1D6FA5"), action: #selector(openLaptopQueue))
-        let guideBtn = makeSmallPillButton(title: "📖", bg: UIColor(hex: "#FCE8E6"), fg: UIColor(hex: "#C93D27"), action: #selector(openGuidePdf))
-        let diagBtn = makeSmallPillButton(title: "🩺", bg: UIColor(hex: "#EAF7EF"), fg: UIColor(hex: "#1B7358"), action: #selector(showDiagOverlay))
-        let updBtn = makeSmallPillButton(title: "✨", bg: UIColor(hex: "#FEF5E7"), fg: UIColor(hex: "#B86C12"), action: #selector(showUpdatesOverlay))
+        let queueBtn = makeSmallPillButton(title: "Queue", bg: UIColor(hex: "#192638"), fg: UIColor(hex: "#7DD3FC"), action: #selector(openLaptopQueue))
+        let guideBtn = makeSmallPillButton(title: "?", bg: UIColor(hex: "#22222E"), fg: UIColor(hex: "#E2DFEA"), action: #selector(openGuidePdf))
+        let diagBtn = makeSmallPillButton(title: "USB", bg: UIColor(hex: "#163529"), fg: UIColor(hex: "#6EE7B7"), action: #selector(showDiagOverlay))
+        let updBtn = makeSmallPillButton(title: "✦", bg: UIColor(hex: "#2B2214"), fg: UIColor(hex: "#F59E0B"), action: #selector(showUpdatesOverlay))
 
         bar.addArrangedSubview(queueBtn)
         bar.addArrangedSubview(guideBtn)
@@ -605,12 +698,12 @@ final class RovingBridgeViewController: UIViewController,
         b.setTitleColor(fg, for: .normal)
         b.titleLabel?.font = .boldSystemFont(ofSize: 12)
         b.backgroundColor = bg
-        b.layer.cornerRadius = 14
+        b.layer.cornerRadius = 12
         b.translatesAutoresizingMaskIntoConstraints = false
-        b.heightAnchor.constraint(equalToConstant: 36).isActive = true
-        let minW: CGFloat = title.count <= 2 ? 36 : 74
+        b.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        let minW: CGFloat = title.count <= 2 ? 34 : 48
         b.widthAnchor.constraint(greaterThanOrEqualToConstant: minW).isActive = true
-        b.contentEdgeInsets = UIEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        b.contentEdgeInsets = UIEdgeInsets(top: 0, left: 8, bottom: 0, right: 8)
         b.setContentHuggingPriority(.required, for: .horizontal)
         b.setContentCompressionResistancePriority(.required, for: .horizontal)
         b.addTarget(self, action: action, for: .touchUpInside)
@@ -618,7 +711,7 @@ final class RovingBridgeViewController: UIViewController,
     }
 
     private func buildCameraCard() -> UIView {
-        let card = makeCardView(bg: .white, radius: 16)
+        let card = makeCardView(bg: UIColor(hex: "#17171F"), radius: 16)
         let stack = UIStackView()
         stack.axis = .vertical
         stack.spacing = 6
@@ -631,8 +724,8 @@ final class RovingBridgeViewController: UIViewController,
 
         statusPill.text = "● WAITING"
         statusPill.font = .boldSystemFont(ofSize: 11)
-        statusPill.textColor = UIColor(hex: "#C93D27")
-        statusPill.backgroundColor = UIColor(hex: "#FBEBE8")
+        statusPill.textColor = UIColor(hex: "#F87171")
+        statusPill.backgroundColor = UIColor(hex: "#381C19")
         statusPill.layer.cornerRadius = 10
         statusPill.layer.masksToBounds = true
         statusPill.setContentHuggingPriority(.required, for: .horizontal)
@@ -640,19 +733,19 @@ final class RovingBridgeViewController: UIViewController,
         let spacer = UIView()
         cameraModeHintLabel.text = "USB-C / Wi-Fi"
         cameraModeHintLabel.font = .systemFont(ofSize: 11, weight: .semibold)
-        cameraModeHintLabel.textColor = UIColor(hex: "#9A958F")
+        cameraModeHintLabel.textColor = UIColor(hex: "#9B97A8")
 
         topRow.addArrangedSubview(statusPill)
         topRow.addArrangedSubview(spacer)
         topRow.addArrangedSubview(cameraModeHintLabel)
 
         cameraTitleLabel.text = "No Camera Connected"
-        cameraTitleLabel.font = .boldSystemFont(ofSize: 17)
-        cameraTitleLabel.textColor = UIColor(hex: "#1C1A1E")
+        cameraTitleLabel.font = .boldSystemFont(ofSize: 16.5)
+        cameraTitleLabel.textColor = UIColor(hex: "#F4F2F8")
 
-        cameraSubLabel.text = "Connect wirelessly via Wi-Fi (tap 📡 Wireless Camera above) or plug your Canon, Nikon, Sony, or Fujifilm camera in with a USB cable."
-        cameraSubLabel.font = .systemFont(ofSize: 12.5)
-        cameraSubLabel.textColor = UIColor(hex: "#6B666C")
+        cameraSubLabel.text = "Connect wirelessly via Wi-Fi (tap Wireless Camera above) or plug your Canon, Nikon, Sony, or Fujifilm camera in with a USB cable."
+        cameraSubLabel.font = .systemFont(ofSize: 12)
+        cameraSubLabel.textColor = UIColor(hex: "#9B97A8")
         cameraSubLabel.numberOfLines = 0
 
         stack.addArrangedSubview(topRow)
@@ -660,7 +753,7 @@ final class RovingBridgeViewController: UIViewController,
         stack.addArrangedSubview(cameraSubLabel)
 
         let div = UIView()
-        div.backgroundColor = UIColor(hex: "#ECE6DD")
+        div.backgroundColor = UIColor(hex: "#292938")
         div.translatesAutoresizingMaskIntoConstraints = false
         div.heightAnchor.constraint(equalToConstant: 1).isActive = true
 
@@ -674,21 +767,21 @@ final class RovingBridgeViewController: UIViewController,
         sdCol.spacing = 2
 
         let sdTitle = UILabel()
-        sdTitle.text = "💾 Save Backup + RAW on Camera SD Card"
+        sdTitle.text = "Save Backup + RAW on Camera SD Card"
         sdTitle.font = .boldSystemFont(ofSize: 13)
-        sdTitle.textColor = UIColor(hex: "#1C1A1E")
+        sdTitle.textColor = UIColor(hex: "#F4F2F8")
 
         let sdHint = UILabel()
         sdHint.text = "Keeps full RAW (.CR3 / .NEF / .ARW) + JPEG on your camera SD card while sending JPEGs to Laptop."
         sdHint.font = .systemFont(ofSize: 11.5)
-        sdHint.textColor = UIColor(hex: "#6B666C")
+        sdHint.textColor = UIColor(hex: "#9B97A8")
         sdHint.numberOfLines = 0
 
         sdCol.addArrangedSubview(sdTitle)
         sdCol.addArrangedSubview(sdHint)
 
         saveToCardSwitch.isOn = currentSaveToCard()
-        saveToCardSwitch.onTintColor = UIColor(hex: "#C93D27")
+        saveToCardSwitch.onTintColor = UIColor(hex: "#D9462F")
         saveToCardSwitch.setContentHuggingPriority(.required, for: .horizontal)
         saveToCardSwitch.setContentCompressionResistancePriority(.required, for: .horizontal)
         saveToCardSwitch.addTarget(self, action: #selector(saveToCardChanged(_:)), for: .valueChanged)
@@ -702,15 +795,15 @@ final class RovingBridgeViewController: UIViewController,
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
-            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 18),
-            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -18),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
             stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16)
         ])
         return card
     }
 
-    private func buildLaptopCard() -> UIView {
-        let card = makeCardView(bg: .white, radius: 16)
+    private func buildSendModeCard() -> UIView {
+        let card = makeCardView(bg: UIColor(hex: "#17171F"), radius: 16)
         let stack = UIStackView()
         stack.axis = .vertical
         stack.spacing = 8
@@ -718,38 +811,118 @@ final class RovingBridgeViewController: UIViewController,
         card.addSubview(stack)
 
         let title = UILabel()
-        title.text = "🎯 Base Station Connection"
+        title.text = "Transfer Mode"
+        title.font = .boldSystemFont(ofSize: 14)
+        title.textColor = UIColor(hex: "#F4F2F8")
+
+        let seg = UIStackView()
+        seg.axis = .horizontal
+        seg.spacing = 6
+        seg.distribution = .fillEqually
+        seg.backgroundColor = UIColor(hex: "#0E0E14")
+        seg.layer.cornerRadius = 11
+        seg.layoutMargins = UIEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
+        seg.isLayoutMarginsRelativeArrangement = true
+
+        sendModeAutoBtn.setTitle("Auto-Send All", for: .normal)
+        sendModeAutoBtn.titleLabel?.font = .boldSystemFont(ofSize: 12.5)
+        sendModeAutoBtn.layer.cornerRadius = 8
+        sendModeAutoBtn.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        sendModeAutoBtn.addTarget(self, action: #selector(sendModeAutoTapped), for: .touchUpInside)
+
+        sendModePickBtn.setTitle("Pick to Send", for: .normal)
+        sendModePickBtn.titleLabel?.font = .boldSystemFont(ofSize: 12.5)
+        sendModePickBtn.layer.cornerRadius = 8
+        sendModePickBtn.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        sendModePickBtn.addTarget(self, action: #selector(sendModePickTapped), for: .touchUpInside)
+
+        seg.addArrangedSubview(sendModeAutoBtn)
+        seg.addArrangedSubview(sendModePickBtn)
+
+        sendModeHintLabel.font = .systemFont(ofSize: 11.5)
+        sendModeHintLabel.textColor = UIColor(hex: "#9B97A8")
+        sendModeHintLabel.numberOfLines = 0
+
+        stack.addArrangedSubview(title)
+        stack.addArrangedSubview(seg)
+        stack.addArrangedSubview(sendModeHintLabel)
+
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 14),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
+            stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14)
+        ])
+        return card
+    }
+
+    private func refreshSendModeUi() {
+        let pick = currentPickToSend()
+        sendModeAutoBtn.backgroundColor = UIColor(hex: pick ? "#0E0E14" : "#2EA66B")
+        sendModeAutoBtn.setTitleColor(pick ? UIColor(hex: "#9B97A8") : .white, for: .normal)
+        sendModePickBtn.backgroundColor = UIColor(hex: pick ? "#4F46E5" : "#0E0E14")
+        sendModePickBtn.setTitleColor(pick ? .white : UIColor(hex: "#9B97A8"), for: .normal)
+        sendModeHintLabel.text = pick
+            ? "New shots hold on your phone so you can review, edit in Lightroom mode, and send only your picks."
+            : "Every shutter click beams automatically to your Laptop Photographer Desk."
+    }
+
+    @objc private func sendModeAutoTapped() {
+        setPickToSend(false)
+        showToast("Auto-Send All enabled")
+    }
+
+    @objc private func sendModePickTapped() {
+        setPickToSend(true)
+        showToast("Pick-to-Send enabled — review shots before sending")
+    }
+
+    private func buildLaptopCard() -> UIView {
+        let card = makeCardView(bg: UIColor(hex: "#17171F"), radius: 16)
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(stack)
+
+        let title = UILabel()
+        title.text = "Base Station Connection"
         title.font = .boldSystemFont(ofSize: 14.5)
-        title.textColor = UIColor(hex: "#1C1A1E")
+        title.textColor = UIColor(hex: "#F4F2F8")
 
         let hint = UILabel()
-        hint.text = "Point camera at the Photographer Desk QR on your laptop to connect in 1 second:"
+        hint.text = "Scan the Photographer Desk QR on your laptop to connect in 1 second:"
         hint.font = .systemFont(ofSize: 12)
-        hint.textColor = UIColor(hex: "#8E8884")
+        hint.textColor = UIColor(hex: "#9B97A8")
         hint.numberOfLines = 0
 
         let scanBtn = makeButton(
-            title: "📷 Scan QR Code on Laptop",
-            bg: UIColor(hex: "#C93D27"),
+            title: "Scan QR Code on Laptop",
+            bg: UIColor(hex: "#D9462F"),
             fg: .white,
-            fontSize: 14.5,
+            fontSize: 14,
             radius: 12,
-            height: 48,
+            height: 46,
             action: #selector(startQrScanner)
         )
 
         let divider = UILabel()
         divider.text = "— or enter laptop address manually —"
         divider.font = .systemFont(ofSize: 11)
-        divider.textColor = UIColor(hex: "#A39DA6")
+        divider.textColor = UIColor(hex: "#716D7F")
         divider.textAlignment = .center
 
-        laptopInput.placeholder = "http://192.168.1.100:49152/send/..."
+        laptopInput.attributedPlaceholder = NSAttributedString(
+            string: "http://192.168.1.100:49152/send/...",
+            attributes: [.foregroundColor: UIColor(hex: "#716D7F")]
+        )
         laptopInput.text = currentTargetUrl()
         laptopInput.font = .systemFont(ofSize: 13.5)
-        laptopInput.textColor = UIColor(hex: "#1C1A1E")
-        laptopInput.backgroundColor = UIColor(hex: "#F5F1EA")
-        laptopInput.layer.cornerRadius = 8
+        laptopInput.textColor = UIColor(hex: "#F4F2F8")
+        laptopInput.backgroundColor = UIColor(hex: "#22222E")
+        laptopInput.layer.cornerRadius = 10
+        laptopInput.layer.borderWidth = 1
+        laptopInput.layer.borderColor = UIColor(hex: "#2F2F40").cgColor
         laptopInput.keyboardType = .URL
         laptopInput.autocapitalizationType = .none
         laptopInput.autocorrectionType = .no
@@ -766,32 +939,32 @@ final class RovingBridgeViewController: UIViewController,
         btnRow.spacing = 8
 
         let saveBtn = makeButton(
-            title: "Save & Test Connection",
-            bg: UIColor(hex: "#1C1A1E"),
+            title: "Save & Test",
+            bg: UIColor(hex: "#2B2B3A"),
             fg: .white,
             fontSize: 13,
             radius: 10,
-            height: 42,
+            height: 40,
             action: #selector(testConnectionTapped)
         )
 
         let pasteBtn = makeButton(
-            title: "📋 Paste",
-            bg: UIColor(hex: "#E4DCCF"),
-            fg: UIColor(hex: "#1C1A1E"),
+            title: "Paste",
+            bg: UIColor(hex: "#22222E"),
+            fg: UIColor(hex: "#E2DFEA"),
             fontSize: 13,
             radius: 10,
-            height: 42,
+            height: 40,
             action: #selector(pasteFromClipboard)
         )
-        pasteBtn.widthAnchor.constraint(equalToConstant: 90).isActive = true
+        pasteBtn.widthAnchor.constraint(equalToConstant: 86).isActive = true
 
         btnRow.addArrangedSubview(saveBtn)
         btnRow.addArrangedSubview(pasteBtn)
 
         connectionStatusLabel.text = currentTargetUrl().isEmpty ? "No laptop URL set" : "Target configured"
         connectionStatusLabel.font = .systemFont(ofSize: 12)
-        connectionStatusLabel.textColor = UIColor(hex: "#6B666C")
+        connectionStatusLabel.textColor = UIColor(hex: "#9B97A8")
         connectionStatusLabel.numberOfLines = 0
 
         stack.addArrangedSubview(title)
@@ -804,15 +977,15 @@ final class RovingBridgeViewController: UIViewController,
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
-            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 18),
-            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -18),
+            stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
             stack.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16)
         ])
         return card
     }
 
     private func buildStatsCard() -> UIView {
-        let card = makeCardView(bg: .white, radius: 16)
+        let card = makeCardView(bg: UIColor(hex: "#17171F"), radius: 16)
         card.isUserInteractionEnabled = true
         card.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(showGalleryOverlay)))
 
@@ -823,31 +996,31 @@ final class RovingBridgeViewController: UIViewController,
         row.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(row)
 
-        thumbnailView.backgroundColor = UIColor(hex: "#E4DCCF")
+        thumbnailView.backgroundColor = UIColor(hex: "#22222E")
         thumbnailView.contentMode = .scaleAspectFill
-        thumbnailView.layer.cornerRadius = 8
+        thumbnailView.layer.cornerRadius = 10
         thumbnailView.layer.masksToBounds = true
         thumbnailView.translatesAutoresizingMaskIntoConstraints = false
-        thumbnailView.widthAnchor.constraint(equalToConstant: 70).isActive = true
-        thumbnailView.heightAnchor.constraint(equalToConstant: 70).isActive = true
+        thumbnailView.widthAnchor.constraint(equalToConstant: 68).isActive = true
+        thumbnailView.heightAnchor.constraint(equalToConstant: 68).isActive = true
 
         let col = UIStackView()
         col.axis = .vertical
         col.spacing = 3
 
         statsCountLabel.text = "0 Photos Sent"
-        statsCountLabel.font = .boldSystemFont(ofSize: 18)
+        statsCountLabel.font = .boldSystemFont(ofSize: 17.5)
         statsCountLabel.textColor = UIColor(hex: "#2EA66B")
 
         lastSentLabel.text = "Waiting for first shutter click…"
         lastSentLabel.font = .systemFont(ofSize: 12)
-        lastSentLabel.textColor = UIColor(hex: "#6B666C")
+        lastSentLabel.textColor = UIColor(hex: "#9B97A8")
         lastSentLabel.numberOfLines = 2
 
         let tapHint = UILabel()
-        tapHint.text = "🖼️ Tap to view all sent photos ➔"
+        tapHint.text = "Tap to browse, pick & Lightroom-edit ➔"
         tapHint.font = .boldSystemFont(ofSize: 11.5)
-        tapHint.textColor = UIColor(hex: "#1D6FA5")
+        tapHint.textColor = UIColor(hex: "#7DD3FC")
 
         col.addArrangedSubview(statsCountLabel)
         col.addArrangedSubview(lastSentLabel)
@@ -857,17 +1030,77 @@ final class RovingBridgeViewController: UIViewController,
         row.addArrangedSubview(col)
 
         NSLayoutConstraint.activate([
-            row.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
-            row.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 18),
-            row.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -18),
-            row.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16)
+            row.topAnchor.constraint(equalTo: card.topAnchor, constant: 14),
+            row.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
+            row.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
+            row.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14)
         ])
         return card
     }
 
+    private func buildStagedBanner() -> UIView {
+        stagedBanner.backgroundColor = UIColor(hex: "#1E1B36")
+        stagedBanner.layer.cornerRadius = 14
+        stagedBanner.layer.borderWidth = 1
+        stagedBanner.layer.borderColor = UIColor(hex: "#4F46E5").withAlphaComponent(0.6).cgColor
+        stagedBanner.isHidden = true
+
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.alignment = .center
+        row.spacing = 8
+        row.translatesAutoresizingMaskIntoConstraints = false
+        stagedBanner.addSubview(row)
+
+        stagedBannerLabel.text = "0 shot(s) waiting to pick"
+        stagedBannerLabel.font = .boldSystemFont(ofSize: 12)
+        stagedBannerLabel.textColor = UIColor(hex: "#E0E7FF")
+        stagedBannerLabel.numberOfLines = 2
+
+        let reviewBtn = makeButton(
+            title: "Review",
+            bg: UIColor(hex: "#4F46E5"),
+            fg: .white,
+            fontSize: 12,
+            radius: 10,
+            height: 34,
+            action: #selector(openStagedReview)
+        )
+        reviewBtn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        reviewBtn.setContentHuggingPriority(.required, for: .horizontal)
+        reviewBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        let sendAllBtn = makeButton(
+            title: "Send All",
+            bg: UIColor(hex: "#2EA66B"),
+            fg: .white,
+            fontSize: 12,
+            radius: 10,
+            height: 34,
+            action: #selector(sendAllStagedTapped)
+        )
+        sendAllBtn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        sendAllBtn.setContentHuggingPriority(.required, for: .horizontal)
+        sendAllBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        row.addArrangedSubview(stagedBannerLabel)
+        row.addArrangedSubview(reviewBtn)
+        row.addArrangedSubview(sendAllBtn)
+
+        NSLayoutConstraint.activate([
+            row.topAnchor.constraint(equalTo: stagedBanner.topAnchor, constant: 10),
+            row.leadingAnchor.constraint(equalTo: stagedBanner.leadingAnchor, constant: 14),
+            row.trailingAnchor.constraint(equalTo: stagedBanner.trailingAnchor, constant: -14),
+            row.bottomAnchor.constraint(equalTo: stagedBanner.bottomAnchor, constant: -10)
+        ])
+        return stagedBanner
+    }
+
     private func buildPendingBanner() -> UIView {
-        pendingBanner.backgroundColor = UIColor(hex: "#FEF5E7")
+        pendingBanner.backgroundColor = UIColor(hex: "#2B2012")
         pendingBanner.layer.cornerRadius = 14
+        pendingBanner.layer.borderWidth = 1
+        pendingBanner.layer.borderColor = UIColor(hex: "#D97706").withAlphaComponent(0.55).cgColor
         pendingBanner.isHidden = true
 
         let row = UIStackView()
@@ -877,18 +1110,18 @@ final class RovingBridgeViewController: UIViewController,
         row.translatesAutoresizingMaskIntoConstraints = false
         pendingBanner.addSubview(row)
 
-        pendingBannerLabel.text = "⏳ 0 queued — auto-uploads when Wi-Fi returns"
+        pendingBannerLabel.text = "0 queued — auto-uploads when Wi-Fi returns"
         pendingBannerLabel.font = .boldSystemFont(ofSize: 12)
-        pendingBannerLabel.textColor = UIColor(hex: "#9A5B04")
+        pendingBannerLabel.textColor = UIColor(hex: "#FCD34D")
         pendingBannerLabel.numberOfLines = 0
 
         let retryBtn = makeButton(
-            title: "🔄 Retry Now",
+            title: "Retry Now",
             bg: UIColor(hex: "#D97706"),
             fg: .white,
             fontSize: 12,
             radius: 10,
-            height: 36,
+            height: 34,
             action: #selector(retryPendingNow)
         )
         retryBtn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
@@ -910,27 +1143,27 @@ final class RovingBridgeViewController: UIViewController,
     private func buildActionButtons() -> UIView {
         let row = UIStackView()
         row.axis = .horizontal
-        row.spacing = 12
+        row.spacing = 10
         row.distribution = .fillEqually
 
-        triggerButton.setTitle("📸 Test Shutter", for: .normal)
+        triggerButton.setTitle("Test Shutter", for: .normal)
         triggerButton.setTitleColor(.white, for: .normal)
-        triggerButton.setTitleColor(UIColor.white.withAlphaComponent(0.55), for: .disabled)
-        triggerButton.titleLabel?.font = .boldSystemFont(ofSize: 14.5)
-        triggerButton.backgroundColor = UIColor(hex: "#2EA66B")
+        triggerButton.setTitleColor(UIColor.white.withAlphaComponent(0.45), for: .disabled)
+        triggerButton.titleLabel?.font = .boldSystemFont(ofSize: 14)
+        triggerButton.backgroundColor = UIColor(hex: "#1B7358")
         triggerButton.layer.cornerRadius = 12
         triggerButton.isEnabled = false
         triggerButton.translatesAutoresizingMaskIntoConstraints = false
-        triggerButton.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        triggerButton.heightAnchor.constraint(equalToConstant: 46).isActive = true
         triggerButton.addTarget(self, action: #selector(testShutterTrigger), for: .touchUpInside)
 
         let pocketBtn = makeButton(
-            title: "🔒 Pocket Mode",
-            bg: UIColor(hex: "#5A535C"),
-            fg: .white,
-            fontSize: 14.5,
+            title: "Pocket Mode",
+            bg: UIColor(hex: "#22222E"),
+            fg: UIColor(hex: "#E2DFEA"),
+            fontSize: 14,
             radius: 12,
-            height: 48,
+            height: 46,
             action: #selector(showPocketLock)
         )
 
@@ -941,9 +1174,9 @@ final class RovingBridgeViewController: UIViewController,
 
     private func buildGalleryButton() -> UIView {
         return makeButton(
-            title: "🖼️ View Sent Photos Gallery",
-            bg: UIColor(hex: "#E4DCCF"),
-            fg: UIColor(hex: "#1C1A1E"),
+            title: "Session Gallery & Quick Edit",
+            bg: UIColor(hex: "#22222E"),
+            fg: UIColor(hex: "#F4F2F8"),
             fontSize: 14,
             radius: 12,
             height: 46,
@@ -952,7 +1185,7 @@ final class RovingBridgeViewController: UIViewController,
     }
 
     private func buildUpdatesCard() -> UIView {
-        let card = makeCardView(bg: .white, radius: 14)
+        let card = makeCardView(bg: UIColor(hex: "#17171F"), radius: 14)
         card.isUserInteractionEnabled = true
         card.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(showUpdatesOverlay)))
 
@@ -968,19 +1201,19 @@ final class RovingBridgeViewController: UIViewController,
         col.spacing = 2
 
         let t = UILabel()
-        t.text = "✨ Version v\(currentVersionName()) • What's New"
+        t.text = "Version v\(currentVersionName()) • What's New"
         t.font = .boldSystemFont(ofSize: 13)
-        t.textColor = UIColor(hex: "#1C1A1E")
+        t.textColor = UIColor(hex: "#F4F2F8")
 
         let s = UILabel()
         s.text = "Check online updates & release changelog"
         s.font = .systemFont(ofSize: 11.5)
-        s.textColor = UIColor(hex: "#8E8884")
+        s.textColor = UIColor(hex: "#9B97A8")
 
         col.addArrangedSubview(t)
         col.addArrangedSubview(s)
 
-        let btn = makeSmallPillButton(title: "Updates ➔", bg: UIColor(hex: "#EAF3FA"), fg: UIColor(hex: "#1D6FA5"), action: #selector(showUpdatesOverlay))
+        let btn = makeSmallPillButton(title: "Updates ➔", bg: UIColor(hex: "#192638"), fg: UIColor(hex: "#7DD3FC"), action: #selector(showUpdatesOverlay))
 
         row.addArrangedSubview(col)
         row.addArrangedSubview(btn)
@@ -1065,6 +1298,8 @@ final class RovingBridgeViewController: UIViewController,
         pocketTapCount = 0
         pocketUnlockBtn.setTitle("Tap 3 times to Unlock", for: .normal)
         pocketLockOverlay.isHidden = false
+        view.bringSubviewToFront(pocketLockOverlay)
+        view.bringSubviewToFront(toastLabel)
         if savedBrightness == nil {
             savedBrightness = UIScreen.main.brightness
         }
@@ -1111,7 +1346,7 @@ final class RovingBridgeViewController: UIViewController,
     // MARK: - Session Gallery Overlay
 
     private func buildGalleryOverlay() {
-        galleryOverlay.backgroundColor = UIColor(hex: "#F5F1EA")
+        galleryOverlay.backgroundColor = UIColor(hex: "#0E0E13")
         galleryOverlay.isHidden = true
         galleryOverlay.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(galleryOverlay)
@@ -1122,45 +1357,84 @@ final class RovingBridgeViewController: UIViewController,
         topBar.spacing = 6
         topBar.translatesAutoresizingMaskIntoConstraints = false
 
-        galleryTitleLabel.text = "📸 Sent Photos (0)"
-        galleryTitleLabel.font = .boldSystemFont(ofSize: 17)
-        galleryTitleLabel.textColor = UIColor(hex: "#1C1A1E")
+        galleryTitleLabel.text = "Session Photos (0)"
+        galleryTitleLabel.font = .boldSystemFont(ofSize: 16.5)
+        galleryTitleLabel.textColor = UIColor(hex: "#F4F2F8")
         galleryTitleLabel.adjustsFontSizeToFitWidth = true
         galleryTitleLabel.minimumScaleFactor = 0.75
 
-        galleryRetryBtn.setTitle("🔄 Retry (0)", for: .normal)
+        gallerySelectBtn.setTitle("Select", for: .normal)
+        gallerySelectBtn.setTitleColor(UIColor(hex: "#E2DFEA"), for: .normal)
+        gallerySelectBtn.titleLabel?.font = .boldSystemFont(ofSize: 12)
+        gallerySelectBtn.backgroundColor = UIColor(hex: "#22222E")
+        gallerySelectBtn.layer.cornerRadius = 12
+        gallerySelectBtn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        gallerySelectBtn.setContentHuggingPriority(.required, for: .horizontal)
+        gallerySelectBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
+        gallerySelectBtn.translatesAutoresizingMaskIntoConstraints = false
+        gallerySelectBtn.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        gallerySelectBtn.addTarget(self, action: #selector(toggleGallerySelectMode), for: .touchUpInside)
+
+        galleryRetryBtn.setTitle("Retry (0)", for: .normal)
         galleryRetryBtn.setTitleColor(.white, for: .normal)
-        galleryRetryBtn.titleLabel?.font = .boldSystemFont(ofSize: 12)
+        galleryRetryBtn.titleLabel?.font = .boldSystemFont(ofSize: 11.5)
         galleryRetryBtn.backgroundColor = UIColor(hex: "#D97706")
-        galleryRetryBtn.layer.cornerRadius = 14
+        galleryRetryBtn.layer.cornerRadius = 12
         galleryRetryBtn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
         galleryRetryBtn.isHidden = true
         galleryRetryBtn.setContentHuggingPriority(.required, for: .horizontal)
         galleryRetryBtn.setContentCompressionResistancePriority(.required, for: .horizontal)
         galleryRetryBtn.translatesAutoresizingMaskIntoConstraints = false
-        galleryRetryBtn.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        galleryRetryBtn.heightAnchor.constraint(equalToConstant: 34).isActive = true
         galleryRetryBtn.addTarget(self, action: #selector(retryPendingNow), for: .touchUpInside)
 
-        let laptopQBtn = makeSmallPillButton(title: "🖥️ Queue", bg: UIColor(hex: "#EAF3FA"), fg: UIColor(hex: "#1D6FA5"), action: #selector(openLaptopQueue))
-        let clearBtn = makeSmallPillButton(title: "🗑️", bg: UIColor(hex: "#E4DCCF"), fg: UIColor(hex: "#1C1A1E"), action: #selector(clearSessionGallery))
-        let closeBtn = makeSmallPillButton(title: "✕", bg: UIColor(hex: "#E4DCCF"), fg: UIColor(hex: "#6B666C"), action: #selector(hideGalleryOverlay))
+        let laptopQBtn = makeSmallPillButton(title: "Queue", bg: UIColor(hex: "#192638"), fg: UIColor(hex: "#7DD3FC"), action: #selector(openLaptopQueue))
+        let clearBtn = makeSmallPillButton(title: "🗑", bg: UIColor(hex: "#22222E"), fg: UIColor(hex: "#D4D1DC"), action: #selector(clearSessionGallery))
+        let closeBtn = makeSmallPillButton(title: "✕", bg: UIColor(hex: "#22222E"), fg: UIColor(hex: "#E2DFEA"), action: #selector(hideGalleryOverlay))
 
         topBar.addArrangedSubview(galleryTitleLabel)
+        topBar.addArrangedSubview(gallerySelectBtn)
         topBar.addArrangedSubview(galleryRetryBtn)
         topBar.addArrangedSubview(laptopQBtn)
         topBar.addArrangedSubview(clearBtn)
         topBar.addArrangedSubview(closeBtn)
 
+        // Filter segmented row: All | To Pick | Sent
+        let filterBar = UIStackView()
+        filterBar.axis = .horizontal
+        filterBar.spacing = 6
+        filterBar.distribution = .fillEqually
+        filterBar.backgroundColor = UIColor(hex: "#17171F")
+        filterBar.layer.cornerRadius = 11
+        filterBar.layoutMargins = UIEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
+        filterBar.isLayoutMarginsRelativeArrangement = true
+        filterBar.translatesAutoresizingMaskIntoConstraints = false
+
+        func cfgFilter(_ b: UIButton, title: String, tag: Int) {
+            b.tag = tag
+            b.setTitle(title, for: .normal)
+            b.titleLabel?.font = .boldSystemFont(ofSize: 12)
+            b.layer.cornerRadius = 8
+            b.heightAnchor.constraint(equalToConstant: 32).isActive = true
+            b.addTarget(self, action: #selector(galleryFilterTapped(_:)), for: .touchUpInside)
+        }
+        cfgFilter(galleryFilterAllBtn, title: "All (0)", tag: 0)
+        cfgFilter(galleryFilterPickBtn, title: "To Pick (0)", tag: 1)
+        cfgFilter(galleryFilterSentBtn, title: "Sent (0)", tag: 2)
+        filterBar.addArrangedSubview(galleryFilterAllBtn)
+        filterBar.addArrangedSubview(galleryFilterPickBtn)
+        filterBar.addArrangedSubview(galleryFilterSentBtn)
+
         let subHint = UILabel()
-        subHint.text = "Tap any photo to enlarge • Unsent shots auto-upload when Wi-Fi reconnects."
+        subHint.text = "Tap any photo to preview · Tap ✎ on a thumbnail for instant Lightroom edit."
         subHint.font = .systemFont(ofSize: 11.5)
-        subHint.textColor = UIColor(hex: "#8E8884")
+        subHint.textColor = UIColor(hex: "#9B97A8")
         subHint.numberOfLines = 0
         subHint.translatesAutoresizingMaskIntoConstraints = false
 
-        galleryEmptyLabel.text = "No photos taken yet in this session.\n\nConnect your DSLR and snap photos with the camera shutter — they will stream to the laptop and appear here!"
+        galleryEmptyLabel.text = "No photos in this view yet.\n\nConnect your camera and shoot — photos appear here with quick Lightroom editing and Pick-to-Send."
         galleryEmptyLabel.font = .systemFont(ofSize: 13.5)
-        galleryEmptyLabel.textColor = UIColor(hex: "#8E8884")
+        galleryEmptyLabel.textColor = UIColor(hex: "#9B97A8")
         galleryEmptyLabel.textAlignment = .center
         galleryEmptyLabel.numberOfLines = 0
         galleryEmptyLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -1176,10 +1450,46 @@ final class RovingBridgeViewController: UIViewController,
         galleryCollectionView.isHidden = true
         galleryCollectionView.translatesAutoresizingMaskIntoConstraints = false
 
+        // Sticky Batch Action Bar (visible in multi-select mode)
+        galleryBatchBar.axis = .horizontal
+        galleryBatchBar.spacing = 8
+        galleryBatchBar.distribution = .fillEqually
+        galleryBatchBar.backgroundColor = UIColor(hex: "#17171F")
+        galleryBatchBar.layer.cornerRadius = 14
+        galleryBatchBar.layer.borderWidth = 1
+        galleryBatchBar.layer.borderColor = UIColor(hex: "#292938").cgColor
+        galleryBatchBar.layoutMargins = UIEdgeInsets(top: 8, left: 10, bottom: 8, right: 10)
+        galleryBatchBar.isLayoutMarginsRelativeArrangement = true
+        galleryBatchBar.isHidden = true
+        galleryBatchBar.translatesAutoresizingMaskIntoConstraints = false
+
+        let selAllBtn = makeButton(title: "Select All", bg: UIColor(hex: "#22222E"), fg: .white, fontSize: 12.5, radius: 10, height: 40, action: #selector(gallerySelectAllTapped))
+        galleryBatchSendBtn.setTitle("Send (0)", for: .normal)
+        galleryBatchSendBtn.setTitleColor(.white, for: .normal)
+        galleryBatchSendBtn.titleLabel?.font = .boldSystemFont(ofSize: 12.5)
+        galleryBatchSendBtn.backgroundColor = UIColor(hex: "#2EA66B")
+        galleryBatchSendBtn.layer.cornerRadius = 10
+        galleryBatchSendBtn.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        galleryBatchSendBtn.addTarget(self, action: #selector(gallerySendSelectedTapped), for: .touchUpInside)
+
+        galleryBatchDiscardBtn.setTitle("Discard (0)", for: .normal)
+        galleryBatchDiscardBtn.setTitleColor(.white, for: .normal)
+        galleryBatchDiscardBtn.titleLabel?.font = .boldSystemFont(ofSize: 12.5)
+        galleryBatchDiscardBtn.backgroundColor = UIColor(hex: "#7F1D1D")
+        galleryBatchDiscardBtn.layer.cornerRadius = 10
+        galleryBatchDiscardBtn.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        galleryBatchDiscardBtn.addTarget(self, action: #selector(galleryDiscardSelectedTapped), for: .touchUpInside)
+
+        galleryBatchBar.addArrangedSubview(selAllBtn)
+        galleryBatchBar.addArrangedSubview(galleryBatchSendBtn)
+        galleryBatchBar.addArrangedSubview(galleryBatchDiscardBtn)
+
         galleryOverlay.addSubview(topBar)
+        galleryOverlay.addSubview(filterBar)
         galleryOverlay.addSubview(subHint)
         galleryOverlay.addSubview(galleryEmptyLabel)
         galleryOverlay.addSubview(galleryCollectionView)
+        galleryOverlay.addSubview(galleryBatchBar)
 
         NSLayoutConstraint.activate([
             galleryOverlay.topAnchor.constraint(equalTo: view.topAnchor),
@@ -1187,43 +1497,85 @@ final class RovingBridgeViewController: UIViewController,
             galleryOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             galleryOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            topBar.topAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.topAnchor, constant: 14),
-            topBar.leadingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            topBar.trailingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            topBar.topAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.topAnchor, constant: 12),
+            topBar.leadingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 14),
+            topBar.trailingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -14),
 
-            subHint.topAnchor.constraint(equalTo: topBar.bottomAnchor, constant: 6),
-            subHint.leadingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            subHint.trailingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            filterBar.topAnchor.constraint(equalTo: topBar.bottomAnchor, constant: 10),
+            filterBar.leadingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 14),
+            filterBar.trailingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -14),
+
+            subHint.topAnchor.constraint(equalTo: filterBar.bottomAnchor, constant: 6),
+            subHint.leadingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 14),
+            subHint.trailingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -14),
 
             galleryEmptyLabel.centerYAnchor.constraint(equalTo: galleryOverlay.centerYAnchor),
             galleryEmptyLabel.leadingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 32),
             galleryEmptyLabel.trailingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -32),
 
-            galleryCollectionView.topAnchor.constraint(equalTo: subHint.bottomAnchor, constant: 12),
-            galleryCollectionView.leadingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            galleryCollectionView.trailingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            galleryCollectionView.bottomAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.bottomAnchor, constant: -12)
+            galleryCollectionView.topAnchor.constraint(equalTo: subHint.bottomAnchor, constant: 10),
+            galleryCollectionView.leadingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 14),
+            galleryCollectionView.trailingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -14),
+            galleryCollectionView.bottomAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.bottomAnchor, constant: -12),
+
+            galleryBatchBar.leadingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 14),
+            galleryBatchBar.trailingAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -14),
+            galleryBatchBar.bottomAnchor.constraint(equalTo: galleryOverlay.safeAreaLayoutGuide.bottomAnchor, constant: -10)
         ])
     }
 
     @objc private func showGalleryOverlay() {
+        gallerySelectMode = false
+        selectedPhotoKeys.removeAll()
         notifyGalleryChanged()
         galleryOverlay.isHidden = false
+        view.bringSubviewToFront(galleryOverlay)
+        view.bringSubviewToFront(photoPreviewOverlay)
+        view.bringSubviewToFront(toastLabel)
+    }
+
+    @objc private func openStagedReview() {
+        galleryFilter = 1
+        showGalleryOverlay()
     }
 
     @objc private func hideGalleryOverlay() {
+        gallerySelectMode = false
+        selectedPhotoKeys.removeAll()
         galleryOverlay.isHidden = true
+    }
+
+    @objc private func galleryFilterTapped(_ sender: UIButton) {
+        galleryFilter = sender.tag
+        selectedPhotoKeys.removeAll()
+        notifyGalleryChanged()
+    }
+
+    @objc private func toggleGallerySelectMode() {
+        gallerySelectMode.toggle()
+        selectedPhotoKeys.removeAll()
+        notifyGalleryChanged()
+    }
+
+    @objc private func gallerySelectAllTapped() {
+        let items = filteredGalleryPhotos()
+        if selectedPhotoKeys.count == items.count {
+            selectedPhotoKeys.removeAll()
+        } else {
+            for p in items { selectedPhotoKeys.insert(p.uniqueKey) }
+        }
+        notifyGalleryChanged()
     }
 
     // MARK: - Fullscreen Photo Preview Overlay
 
     private func buildPhotoPreviewOverlay() {
-        photoPreviewOverlay.backgroundColor = UIColor.black.withAlphaComponent(0.9)
+        photoPreviewOverlay.backgroundColor = UIColor.black.withAlphaComponent(0.92)
         photoPreviewOverlay.isHidden = true
         photoPreviewOverlay.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(photoPreviewOverlay)
 
-        let card = makeCardView(bg: UIColor(hex: "#1C1A1E"), radius: 16)
+        let card = makeCardView(bg: UIColor(hex: "#17171F"), radius: 16)
         card.translatesAutoresizingMaskIntoConstraints = false
         photoPreviewOverlay.addSubview(card)
 
@@ -1236,6 +1588,7 @@ final class RovingBridgeViewController: UIViewController,
         let head = UIStackView()
         head.axis = .horizontal
         head.alignment = .center
+        head.spacing = 6
 
         let infoCol = UIStackView()
         infoCol.axis = .vertical
@@ -1243,7 +1596,7 @@ final class RovingBridgeViewController: UIViewController,
 
         previewInfoLabel.text = "Photo Preview"
         previewInfoLabel.font = .boldSystemFont(ofSize: 14)
-        previewInfoLabel.textColor = .white
+        previewInfoLabel.textColor = UIColor(hex: "#F4F2F8")
 
         previewStatusLabel.text = "● Sent to Laptop Base Station"
         previewStatusLabel.font = .systemFont(ofSize: 11.5, weight: .semibold)
@@ -1252,41 +1605,93 @@ final class RovingBridgeViewController: UIViewController,
         infoCol.addArrangedSubview(previewInfoLabel)
         infoCol.addArrangedSubview(previewStatusLabel)
 
-        let closeBtn = makeSmallPillButton(title: "✕", bg: UIColor(hex: "#332F36"), fg: .white, action: #selector(hidePhotoPreview))
+        previewPrevBtn.setTitle("◀", for: .normal)
+        previewPrevBtn.setTitleColor(.white, for: .normal)
+        previewPrevBtn.titleLabel?.font = .boldSystemFont(ofSize: 13)
+        previewPrevBtn.backgroundColor = UIColor(hex: "#22222E")
+        previewPrevBtn.layer.cornerRadius = 12
+        previewPrevBtn.translatesAutoresizingMaskIntoConstraints = false
+        previewPrevBtn.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        previewPrevBtn.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        previewPrevBtn.addTarget(self, action: #selector(previewPrevTapped), for: .touchUpInside)
+
+        previewNextBtn.setTitle("▶", for: .normal)
+        previewNextBtn.setTitleColor(.white, for: .normal)
+        previewNextBtn.titleLabel?.font = .boldSystemFont(ofSize: 13)
+        previewNextBtn.backgroundColor = UIColor(hex: "#22222E")
+        previewNextBtn.layer.cornerRadius = 12
+        previewNextBtn.translatesAutoresizingMaskIntoConstraints = false
+        previewNextBtn.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        previewNextBtn.heightAnchor.constraint(equalToConstant: 34).isActive = true
+        previewNextBtn.addTarget(self, action: #selector(previewNextTapped), for: .touchUpInside)
+
+        let closeBtn = makeSmallPillButton(title: "✕", bg: UIColor(hex: "#22222E"), fg: .white, action: #selector(hidePhotoPreview))
 
         head.addArrangedSubview(infoCol)
+        head.addArrangedSubview(previewPrevBtn)
+        head.addArrangedSubview(previewNextBtn)
         head.addArrangedSubview(closeBtn)
 
         previewImageView.contentMode = .scaleAspectFit
-        previewImageView.backgroundColor = .black
+        previewImageView.backgroundColor = UIColor(hex: "#09090D")
         previewImageView.layer.cornerRadius = 10
         previewImageView.layer.masksToBounds = true
         previewImageView.translatesAutoresizingMaskIntoConstraints = false
-        previewImageView.heightAnchor.constraint(equalToConstant: 320).isActive = true
+        previewImageView.heightAnchor.constraint(equalToConstant: 340).isActive = true
 
         let btnRow = UIStackView()
         btnRow.axis = .horizontal
         btnRow.spacing = 8
+        btnRow.distribution = .fillEqually
 
-        previewRetryBtn.setTitle("🔄 Send Now", for: .normal)
+        previewEditBtn.setTitle("✎ Edit", for: .normal)
+        previewEditBtn.setTitleColor(.white, for: .normal)
+        previewEditBtn.titleLabel?.font = .boldSystemFont(ofSize: 13)
+        previewEditBtn.backgroundColor = UIColor(hex: "#D9462F")
+        previewEditBtn.layer.cornerRadius = 10
+        previewEditBtn.heightAnchor.constraint(equalToConstant: 42).isActive = true
+        previewEditBtn.addTarget(self, action: #selector(previewEditTapped), for: .touchUpInside)
+
+        previewSendStagedBtn.setTitle("Send", for: .normal)
+        previewSendStagedBtn.setTitleColor(.white, for: .normal)
+        previewSendStagedBtn.titleLabel?.font = .boldSystemFont(ofSize: 13)
+        previewSendStagedBtn.backgroundColor = UIColor(hex: "#2EA66B")
+        previewSendStagedBtn.layer.cornerRadius = 10
+        previewSendStagedBtn.isHidden = true
+        previewSendStagedBtn.heightAnchor.constraint(equalToConstant: 42).isActive = true
+        previewSendStagedBtn.addTarget(self, action: #selector(previewSendStagedTapped), for: .touchUpInside)
+
+        previewDiscardStagedBtn.setTitle("Discard", for: .normal)
+        previewDiscardStagedBtn.setTitleColor(.white, for: .normal)
+        previewDiscardStagedBtn.titleLabel?.font = .boldSystemFont(ofSize: 13)
+        previewDiscardStagedBtn.backgroundColor = UIColor(hex: "#7F1D1D")
+        previewDiscardStagedBtn.layer.cornerRadius = 10
+        previewDiscardStagedBtn.isHidden = true
+        previewDiscardStagedBtn.heightAnchor.constraint(equalToConstant: 42).isActive = true
+        previewDiscardStagedBtn.addTarget(self, action: #selector(previewDiscardStagedTapped), for: .touchUpInside)
+
+        previewRetryBtn.setTitle("Send Now", for: .normal)
         previewRetryBtn.setTitleColor(.white, for: .normal)
         previewRetryBtn.titleLabel?.font = .boldSystemFont(ofSize: 13)
         previewRetryBtn.backgroundColor = UIColor(hex: "#D97706")
         previewRetryBtn.layer.cornerRadius = 10
-        previewRetryBtn.contentEdgeInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
         previewRetryBtn.isHidden = true
-        previewRetryBtn.translatesAutoresizingMaskIntoConstraints = false
         previewRetryBtn.heightAnchor.constraint(equalToConstant: 42).isActive = true
-        previewRetryBtn.setContentHuggingPriority(.required, for: .horizontal)
         previewRetryBtn.addTarget(self, action: #selector(retryPendingNow), for: .touchUpInside)
 
-        let queueBtn = makeButton(title: "🖥️ Laptop Queue", bg: UIColor(hex: "#1D6FA5"), fg: .white, fontSize: 13, radius: 10, height: 42, action: #selector(openLaptopQueueFromPreview))
-        let dismissBtn = makeButton(title: "Close", bg: UIColor(hex: "#332F36"), fg: .white, fontSize: 13, radius: 10, height: 42, action: #selector(hidePhotoPreview))
-        dismissBtn.widthAnchor.constraint(equalToConstant: 78).isActive = true
+        previewQueueBtn.setTitle("Queue", for: .normal)
+        previewQueueBtn.setTitleColor(.white, for: .normal)
+        previewQueueBtn.titleLabel?.font = .boldSystemFont(ofSize: 13)
+        previewQueueBtn.backgroundColor = UIColor(hex: "#192638")
+        previewQueueBtn.layer.cornerRadius = 10
+        previewQueueBtn.heightAnchor.constraint(equalToConstant: 42).isActive = true
+        previewQueueBtn.addTarget(self, action: #selector(openLaptopQueueFromPreview), for: .touchUpInside)
 
+        btnRow.addArrangedSubview(previewEditBtn)
+        btnRow.addArrangedSubview(previewSendStagedBtn)
+        btnRow.addArrangedSubview(previewDiscardStagedBtn)
         btnRow.addArrangedSubview(previewRetryBtn)
-        btnRow.addArrangedSubview(queueBtn)
-        btnRow.addArrangedSubview(dismissBtn)
+        btnRow.addArrangedSubview(previewQueueBtn)
 
         stack.addArrangedSubview(head)
         stack.addArrangedSubview(previewImageView)
@@ -1299,8 +1704,8 @@ final class RovingBridgeViewController: UIViewController,
             photoPreviewOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
             card.centerYAnchor.constraint(equalTo: photoPreviewOverlay.centerYAnchor),
-            card.leadingAnchor.constraint(equalTo: photoPreviewOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            card.trailingAnchor.constraint(equalTo: photoPreviewOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            card.leadingAnchor.constraint(equalTo: photoPreviewOverlay.safeAreaLayoutGuide.leadingAnchor, constant: 14),
+            card.trailingAnchor.constraint(equalTo: photoPreviewOverlay.safeAreaLayoutGuide.trailingAnchor, constant: -14),
 
             stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
             stack.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
@@ -1313,22 +1718,95 @@ final class RovingBridgeViewController: UIViewController,
         previewingPhoto = photo
         previewImageView.image = UIImage(contentsOfFile: photo.thumbUrl.path)
         let mb = String(format: "%.1f MB", Double(photo.sizeBytes) / (1024.0 * 1024.0))
-        previewInfoLabel.text = "Captured at \(photo.timeStr) • \(mb)"
+        let orientSuffix = photo.orient.isEmpty ? "" : " • \(photo.orient)"
+        previewInfoLabel.text = "\(photo.timeStr) • \(mb)\(orientSuffix)"
 
-        if photo.success {
+        let list = filteredGalleryPhotos()
+        let idx = list.firstIndex(where: { $0.uniqueKey == photo.uniqueKey }) ?? -1
+        previewPrevBtn.isEnabled = idx > 0
+        previewPrevBtn.alpha = idx > 0 ? 1.0 : 0.35
+        previewNextBtn.isEnabled = (idx >= 0 && idx + 1 < list.count)
+        previewNextBtn.alpha = (idx >= 0 && idx + 1 < list.count) ? 1.0 : 0.35
+
+        previewEditBtn.isHidden = (photo.editableUrl == nil)
+
+        if photo.isStaged {
+            previewStatusLabel.text = "● Held for Pick-to-Send"
+            previewStatusLabel.textColor = UIColor(hex: "#818CF8")
+            previewSendStagedBtn.isHidden = false
+            previewDiscardStagedBtn.isHidden = false
+            previewRetryBtn.isHidden = true
+            previewQueueBtn.isHidden = true
+        } else if photo.success {
             previewStatusLabel.text = "● Sent to Laptop Base Station"
             previewStatusLabel.textColor = UIColor(hex: "#2EA66B")
+            previewSendStagedBtn.isHidden = true
+            previewDiscardStagedBtn.isHidden = true
             previewRetryBtn.isHidden = true
-        } else if let p = photo.pendingUrl, FileManager.default.fileExists(atPath: p.path) {
-            previewStatusLabel.text = "● Queued — auto-uploads when Wi-Fi reconnects"
+            previewQueueBtn.isHidden = false
+        } else if photo.isQueued {
+            previewStatusLabel.text = "● Queued — auto-uploads on Wi-Fi"
             previewStatusLabel.textColor = UIColor(hex: "#F59E0B")
+            previewSendStagedBtn.isHidden = true
+            previewDiscardStagedBtn.isHidden = true
             previewRetryBtn.isHidden = false
+            previewQueueBtn.isHidden = false
         } else {
-            previewStatusLabel.text = "● Upload Failed / Local Backup"
-            previewStatusLabel.textColor = UIColor(hex: "#C93D27")
+            previewStatusLabel.text = "● Local Backup / Upload Failed"
+            previewStatusLabel.textColor = UIColor(hex: "#F87171")
+            previewSendStagedBtn.isHidden = true
+            previewDiscardStagedBtn.isHidden = true
             previewRetryBtn.isHidden = true
+            previewQueueBtn.isHidden = false
         }
         photoPreviewOverlay.isHidden = false
+        view.bringSubviewToFront(photoPreviewOverlay)
+        view.bringSubviewToFront(toastLabel)
+    }
+
+    @objc private func previewPrevTapped() {
+        guard let cur = previewingPhoto else { return }
+        let list = filteredGalleryPhotos()
+        if let idx = list.firstIndex(where: { $0.uniqueKey == cur.uniqueKey }), idx > 0 {
+            showPhotoPreview(list[idx - 1])
+        }
+    }
+
+    @objc private func previewNextTapped() {
+        guard let cur = previewingPhoto else { return }
+        let list = filteredGalleryPhotos()
+        if let idx = list.firstIndex(where: { $0.uniqueKey == cur.uniqueKey }), idx + 1 < list.count {
+            showPhotoPreview(list[idx + 1])
+        }
+    }
+
+    @objc private func previewEditTapped() {
+        guard let photo = previewingPhoto else { return }
+        openPhotoInLightroomEditor(photo)
+    }
+
+    @objc private func previewSendStagedTapped() {
+        guard let photo = previewingPhoto else { return }
+        sendStagedPhotos([photo])
+        hidePhotoPreview()
+    }
+
+    @objc private func previewDiscardStagedTapped() {
+        guard let photo = previewingPhoto else { return }
+        discardPhotos([photo])
+        hidePhotoPreview()
+    }
+
+    private func openPhotoInLightroomEditor(_ photo: SessionPhoto) {
+        guard let url = photo.editableUrl else {
+            showToast("Original file unavailable for editing")
+            return
+        }
+        hidePhotoPreview()
+        hideGalleryOverlay()
+        view.bringSubviewToFront(studioOverlay)
+        view.bringSubviewToFront(toastLabel)
+        studioOverlay.openEditorForFile(url: url)
     }
 
     @objc private func hidePhotoPreview() {
@@ -1344,7 +1822,7 @@ final class RovingBridgeViewController: UIViewController,
     // MARK: - USB Diagnostics Overlay
 
     private func buildDiagOverlay() {
-        diagOverlay.backgroundColor = UIColor(hex: "#F5F1EA")
+        diagOverlay.backgroundColor = UIColor(hex: "#0E0E13")
         diagOverlay.isHidden = true
         diagOverlay.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(diagOverlay)
@@ -1356,15 +1834,15 @@ final class RovingBridgeViewController: UIViewController,
         topBar.translatesAutoresizingMaskIntoConstraints = false
 
         let title = UILabel()
-        title.text = "🩺 USB Diagnostics"
+        title.text = "USB Diagnostics"
         title.font = .boldSystemFont(ofSize: 17)
-        title.textColor = UIColor(hex: "#1C1A1E")
+        title.textColor = UIColor(hex: "#F4F2F8")
         title.adjustsFontSizeToFitWidth = true
         title.minimumScaleFactor = 0.75
 
-        let refreshBtn = makeSmallPillButton(title: "🔄 Refresh", bg: UIColor(hex: "#EAF7EF"), fg: UIColor(hex: "#1B7358"), action: #selector(refreshDiagText))
-        let copyBtn = makeSmallPillButton(title: "📋 Copy", bg: UIColor(hex: "#EAF3FA"), fg: UIColor(hex: "#1D6FA5"), action: #selector(copyDiagLogs))
-        let closeBtn = makeSmallPillButton(title: "✕", bg: UIColor(hex: "#E4DCCF"), fg: UIColor(hex: "#6B666C"), action: #selector(hideDiagOverlay))
+        let refreshBtn = makeSmallPillButton(title: "Refresh", bg: UIColor(hex: "#163529"), fg: UIColor(hex: "#6EE7B7"), action: #selector(refreshDiagText))
+        let copyBtn = makeSmallPillButton(title: "Copy", bg: UIColor(hex: "#192638"), fg: UIColor(hex: "#7DD3FC"), action: #selector(copyDiagLogs))
+        let closeBtn = makeSmallPillButton(title: "✕", bg: UIColor(hex: "#22222E"), fg: UIColor(hex: "#E2DFEA"), action: #selector(hideDiagOverlay))
 
         topBar.addArrangedSubview(title)
         topBar.addArrangedSubview(refreshBtn)
@@ -1372,10 +1850,12 @@ final class RovingBridgeViewController: UIViewController,
         topBar.addArrangedSubview(closeBtn)
 
         diagTextView.isEditable = false
-        diagTextView.backgroundColor = .white
-        diagTextView.textColor = UIColor(hex: "#1C1A1E")
+        diagTextView.backgroundColor = UIColor(hex: "#17171F")
+        diagTextView.textColor = UIColor(hex: "#E2DFEA")
         diagTextView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         diagTextView.layer.cornerRadius = 14
+        diagTextView.layer.borderWidth = 1
+        diagTextView.layer.borderColor = UIColor(hex: "#292938").cgColor
         diagTextView.textContainerInset = UIEdgeInsets(top: 14, left: 12, bottom: 14, right: 12)
         diagTextView.translatesAutoresizingMaskIntoConstraints = false
 
@@ -1402,6 +1882,8 @@ final class RovingBridgeViewController: UIViewController,
     @objc private func showDiagOverlay() {
         refreshDiagText()
         diagOverlay.isHidden = false
+        view.bringSubviewToFront(diagOverlay)
+        view.bringSubviewToFront(toastLabel)
     }
 
     @objc private func hideDiagOverlay() {
@@ -1449,7 +1931,7 @@ final class RovingBridgeViewController: UIViewController,
     // MARK: - Updates & Changelog Overlay
 
     private func buildUpdatesOverlay() {
-        updatesOverlay.backgroundColor = UIColor(hex: "#F5F1EA")
+        updatesOverlay.backgroundColor = UIColor(hex: "#0E0E13")
         updatesOverlay.isHidden = true
         updatesOverlay.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(updatesOverlay)
@@ -1469,15 +1951,15 @@ final class RovingBridgeViewController: UIViewController,
         topBar.alignment = .center
 
         let title = UILabel()
-        title.text = "✨ App Updates & What's New"
+        title.text = "App Updates & What's New"
         title.font = .boldSystemFont(ofSize: 18)
-        title.textColor = UIColor(hex: "#1C1A1E")
+        title.textColor = UIColor(hex: "#F4F2F8")
 
-        let closeBtn = makeSmallPillButton(title: "✕", bg: UIColor(hex: "#E4DCCF"), fg: UIColor(hex: "#6B666C"), action: #selector(hideUpdatesOverlay))
+        let closeBtn = makeSmallPillButton(title: "✕", bg: UIColor(hex: "#22222E"), fg: UIColor(hex: "#E2DFEA"), action: #selector(hideUpdatesOverlay))
         topBar.addArrangedSubview(title)
         topBar.addArrangedSubview(closeBtn)
 
-        let checkCard = makeCardView(bg: .white, radius: 16)
+        let checkCard = makeCardView(bg: UIColor(hex: "#17171F"), radius: 16)
         let checkStack = UIStackView()
         checkStack.axis = .vertical
         checkStack.spacing = 8
@@ -1487,25 +1969,25 @@ final class RovingBridgeViewController: UIViewController,
         let curVer = UILabel()
         curVer.text = "Installed Version: v\(currentVersionName())"
         curVer.font = .boldSystemFont(ofSize: 15)
-        curVer.textColor = UIColor(hex: "#1C1A1E")
+        curVer.textColor = UIColor(hex: "#F4F2F8")
 
         updatesStatusLabel.text = "Tap 'Check Online' to verify the latest iOS release on GitHub."
         updatesStatusLabel.font = .systemFont(ofSize: 12)
-        updatesStatusLabel.textColor = UIColor(hex: "#6B666C")
+        updatesStatusLabel.textColor = UIColor(hex: "#9B97A8")
         updatesStatusLabel.numberOfLines = 0
 
         let btnRow = UIStackView()
         btnRow.axis = .horizontal
         btnRow.spacing = 8
 
-        let checkBtn = makeButton(title: "🔄 Check Online", bg: UIColor(hex: "#1C1A1E"), fg: .white, fontSize: 13, radius: 10, height: 42, action: #selector(checkOnlineUpdates))
-        let webBtn = makeButton(title: "🌐 Downloads", bg: UIColor(hex: "#EAF3FA"), fg: UIColor(hex: "#1D6FA5"), fontSize: 12.5, radius: 10, height: 42, action: #selector(openDownloadsPage))
-        webBtn.widthAnchor.constraint(equalToConstant: 122).isActive = true
+        let checkBtn = makeButton(title: "Check Online", bg: UIColor(hex: "#D9462F"), fg: .white, fontSize: 13, radius: 10, height: 42, action: #selector(checkOnlineUpdates))
+        let webBtn = makeButton(title: "Downloads", bg: UIColor(hex: "#192638"), fg: UIColor(hex: "#7DD3FC"), fontSize: 12.5, radius: 10, height: 42, action: #selector(openDownloadsPage))
+        webBtn.widthAnchor.constraint(equalToConstant: 112).isActive = true
 
         btnRow.addArrangedSubview(checkBtn)
         btnRow.addArrangedSubview(webBtn)
 
-        updatesDownloadBtn.setTitle("📥 Download Update (.ipa)", for: .normal)
+        updatesDownloadBtn.setTitle("Download Update (.ipa)", for: .normal)
         updatesDownloadBtn.setTitleColor(.white, for: .normal)
         updatesDownloadBtn.titleLabel?.font = .boldSystemFont(ofSize: 13.5)
         updatesDownloadBtn.backgroundColor = UIColor(hex: "#2EA66B")
@@ -1528,12 +2010,12 @@ final class RovingBridgeViewController: UIViewController,
         ])
 
         let notesHeader = UILabel()
-        notesHeader.text = "📜 Release Notes"
+        notesHeader.text = "Release Notes"
         notesHeader.font = .boldSystemFont(ofSize: 15)
-        notesHeader.textColor = UIColor(hex: "#1C1A1E")
+        notesHeader.textColor = UIColor(hex: "#F4F2F8")
 
         func makeReleaseNoteCard(title: String, body: String) -> UIView {
-            let card = makeCardView(bg: .white, radius: 14)
+            let card = makeCardView(bg: UIColor(hex: "#17171F"), radius: 14)
             let noteStack = UIStackView()
             noteStack.axis = .vertical
             noteStack.spacing = 6
@@ -1543,12 +2025,12 @@ final class RovingBridgeViewController: UIViewController,
             let h = UILabel()
             h.text = title
             h.font = .boldSystemFont(ofSize: 14)
-            h.textColor = UIColor(hex: "#1B7358")
+            h.textColor = UIColor(hex: "#6EE7B7")
 
             let b = UILabel()
             b.text = body
             b.font = .systemFont(ofSize: 12.5)
-            b.textColor = UIColor(hex: "#423D44")
+            b.textColor = UIColor(hex: "#C7C3D4")
             b.numberOfLines = 0
 
             noteStack.addArrangedSubview(h)
@@ -1610,6 +2092,8 @@ final class RovingBridgeViewController: UIViewController,
 
     @objc private func showUpdatesOverlay() {
         updatesOverlay.isHidden = false
+        view.bringSubviewToFront(updatesOverlay)
+        view.bringSubviewToFront(toastLabel)
         checkOnlineUpdates()
     }
 
@@ -1718,6 +2202,8 @@ final class RovingBridgeViewController: UIViewController,
         toastLabel.textAlignment = .center
         toastLabel.numberOfLines = 2
         toastLabel.layer.cornerRadius = 18
+        toastLabel.layer.borderWidth = 1
+        toastLabel.layer.borderColor = UIColor(hex: "#292938").cgColor
         toastLabel.layer.masksToBounds = true
         toastLabel.alpha = 0
         toastLabel.isUserInteractionEnabled = false
@@ -1949,22 +2435,22 @@ final class RovingBridgeViewController: UIViewController,
         cameraModeHintLabel.text = modeBadge
         if connected {
             statusPill.text = "● READY"
-            statusPill.textColor = UIColor(hex: "#2EA66B")
-            statusPill.backgroundColor = UIColor(hex: "#EAF7EF")
+            statusPill.textColor = UIColor(hex: "#6EE7B7")
+            statusPill.backgroundColor = UIColor(hex: "#163529")
             cameraTitleLabel.text = name
             let base = battery >= 0 ? "Connected via \(modeBadge) • Battery \(battery)%" : "Connected via \(modeBadge) • Shutter is live"
             let extra = !errText.isEmpty ? errText : (currentSaveToCard() && modeBadge.hasPrefix("USB") ? "Backup + RAW saved to camera SD card" : "")
-            cameraSubLabel.text = extra.isEmpty ? base : "\(base)\n💾 \(extra)"
+            cameraSubLabel.text = extra.isEmpty ? base : "\(base)\n\(extra)"
             triggerButton.isEnabled = canTriggerShutter
         } else {
             statusPill.text = seenNames.isEmpty ? "● WAITING" : "● CONNECTING"
-            statusPill.textColor = UIColor(hex: "#C93D27")
-            statusPill.backgroundColor = UIColor(hex: "#FBEBE8")
+            statusPill.textColor = UIColor(hex: "#F87171")
+            statusPill.backgroundColor = UIColor(hex: "#381C19")
             cameraTitleLabel.text = seenNames.first ?? "No Camera Connected"
             if !errText.isEmpty && !seenNames.isEmpty {
                 cameraSubLabel.text = errText
             } else {
-                cameraSubLabel.text = "Connect wirelessly via Wi-Fi (tap 📡 Wireless Camera above) or plug in via USB cable."
+                cameraSubLabel.text = "Connect wirelessly via Wi-Fi (tap Wireless Camera above) or plug in via USB cable."
             }
             triggerButton.isEnabled = false
         }
@@ -2049,8 +2535,57 @@ final class RovingBridgeViewController: UIViewController,
     }
 
     private func pendingDir() -> URL { return appSupportDir(named: "rove_pending") }
+    private func stagedDir() -> URL { return appSupportDir(named: "rove_staged") }
     private func failedDir() -> URL { return appSupportDir(named: "rove_failed") }
     private func studioShotsDir() -> URL { return appSupportDir(named: "studio_shots") }
+
+    private func listStagedFiles() -> [URL] {
+        let dir = stagedDir()
+        guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey]) else { return [] }
+        return files
+            .filter { $0.pathExtension.lowercased() == "jpg" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    private func stagedCount() -> Int {
+        return listStagedFiles().count
+    }
+
+    private func saveStagedPhotoFile(_ data: Data) -> URL? {
+        let dir = stagedDir()
+        stateLock.lock()
+        pendingSeq = (pendingSeq + 1) % 10000
+        let seq = pendingSeq
+        stateLock.unlock()
+
+        let ms = Int64(Date().timeIntervalSince1970 * 1000.0)
+        let baseName = String(format: "staged_%013lld_%04d.jpg", ms, Int32(seq))
+        let tmp = dir.appendingPathComponent("\(baseName).tmp")
+        let dest = dir.appendingPathComponent(baseName)
+        do {
+            try data.write(to: tmp, options: .atomic)
+            try FileManager.default.moveItem(at: tmp, to: dest)
+            return dest
+        } catch {
+            try? FileManager.default.removeItem(at: tmp)
+            return nil
+        }
+    }
+
+    private func orientFromSize(_ sz: CGSize) -> String {
+        guard sz.width > 0 && sz.height > 0 else { return "" }
+        if sz.height > sz.width * 1.05 { return "P" }
+        if sz.width > sz.height * 1.05 { return "L" }
+        return "S"
+    }
+
+    private func orientForData(_ data: Data) -> String {
+        return orientFromSize(DeskLook.uprightSize(CGImageSourceCreateWithData(data as CFData, nil)))
+    }
+
+    private func orientForFile(_ url: URL) -> String {
+        return orientFromSize(DeskLook.uprightSize(CGImageSourceCreateWithURL(url as CFURL, nil)))
+    }
 
     private func saveStudioShotFile(_ data: Data) -> URL? {
         let dir = studioShotsDir()
@@ -2207,7 +2742,8 @@ final class RovingBridgeViewController: UIViewController,
             }
 
             let files = self.listPendingFiles()
-            if files.isEmpty {
+            let stagedFiles = self.listStagedFiles()
+            if files.isEmpty && stagedFiles.isEmpty {
                 DispatchQueue.main.async { self.refreshQueueUi() }
                 return
             }
@@ -2221,7 +2757,19 @@ final class RovingBridgeViewController: UIViewController,
                 }
                 let mDate = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
                 let thumb = self.makeThumbnail(from: f) ?? self.thumbsDir().appendingPathComponent("missing_\(f.lastPathComponent)")
-                restored.insert(SessionPhoto(thumbUrl: thumb, timeStr: self.formatTime(mDate), success: false, sizeBytes: sz, pendingUrl: f), at: 0)
+                let ori = self.orientForFile(f)
+                restored.insert(SessionPhoto(thumbUrl: thumb, timeStr: self.formatTime(mDate), success: false, sizeBytes: sz, pendingUrl: f, stagedUrl: nil, studioUrl: nil, orient: ori), at: 0)
+            }
+            for f in stagedFiles {
+                let sz = self.fileSizeBytes(f)
+                if sz <= 0 {
+                    try? FileManager.default.removeItem(at: f)
+                    continue
+                }
+                let mDate = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? Date()
+                let thumb = self.makeThumbnail(from: f) ?? self.thumbsDir().appendingPathComponent("missing_\(f.lastPathComponent)")
+                let ori = self.orientForFile(f)
+                restored.insert(SessionPhoto(thumbUrl: thumb, timeStr: self.formatTime(mDate), success: false, sizeBytes: sz, pendingUrl: nil, stagedUrl: f, studioUrl: nil, orient: ori), at: 0)
             }
 
             if !restored.isEmpty {
@@ -2231,13 +2779,16 @@ final class RovingBridgeViewController: UIViewController,
             }
 
             let latestThumb = restored.first?.thumbUrl
-            let count = restored.count
+            let count = files.count
+            let stagedCnt = stagedFiles.count
             DispatchQueue.main.async {
                 if let t = latestThumb, FileManager.default.fileExists(atPath: t.path) {
                     self.thumbnailView.image = UIImage(contentsOfFile: t.path)
                 }
                 if count > 0 {
-                    self.lastSentLabel.text = "⏳ \(count) queued photo(s) restored — waiting for laptop Wi-Fi…"
+                    self.lastSentLabel.text = "\(count) queued photo(s) restored — waiting for laptop Wi-Fi…"
+                } else if stagedCnt > 0 {
+                    self.lastSentLabel.text = "\(stagedCnt) shot(s) waiting to pick in Gallery"
                 }
                 self.refreshQueueUi()
                 self.notifyGalleryChanged()
@@ -2259,10 +2810,35 @@ final class RovingBridgeViewController: UIViewController,
     private func handlePhotoCaptured(_ bytes: Data) {
         let timeStr = formatTime()
         let currentTarget = currentTargetUrl()
+        let orient = orientForData(bytes)
 
-        // Always persist full-res copy for Photoman Studio (swipe viewer, Make-a-Print sheet & Auto-Print!)
-        if let shotUrl = saveStudioShotFile(bytes) {
-            studioOverlay?.onNewPhotoCaptured(url: shotUrl, defaultBrightness: 0)
+        // Always persist full-res copy for Photoman Studio (swipe viewer, Lightroom editor, Make-a-Print & Auto-Print!)
+        let shotUrl = saveStudioShotFile(bytes)
+        if let su = shotUrl {
+            studioOverlay?.onNewPhotoCaptured(url: su, defaultBrightness: 0)
+        }
+
+        // Pick-to-Send mode: hold new captures in stagedDir so photographer can review, edit, and choose which to send
+        if currentPickToSend() {
+            let thumbUrl = makeThumbnail(from: bytes)
+            let stagedUrl = saveStagedPhotoFile(bytes)
+            if let su = stagedUrl {
+                let displayThumb = thumbUrl ?? thumbsDir().appendingPathComponent("missing_\(su.lastPathComponent)")
+                let item = SessionPhoto(thumbUrl: displayThumb, timeStr: timeStr, success: false, sizeBytes: Int64(bytes.count), pendingUrl: nil, stagedUrl: su, studioUrl: shotUrl, orient: orient)
+                stateLock.lock()
+                sessionPhotos.insert(item, at: 0)
+                stateLock.unlock()
+                DispatchQueue.main.async {
+                    if FileManager.default.fileExists(atPath: displayThumb.path) {
+                        self.thumbnailView.image = UIImage(contentsOfFile: displayThumb.path)
+                    }
+                    self.lastSentLabel.text = "Captured at \(timeStr) • Ready to pick in Gallery"
+                    self.vibrateSuccess()
+                    self.refreshQueueUi()
+                    self.notifyGalleryChanged()
+                }
+                return
+            }
         }
 
         // If operating purely in Direct Printer / Studio mode (no Laptop Desk URL configured),
@@ -2272,7 +2848,7 @@ final class RovingBridgeViewController: UIViewController,
         if currentTarget.isEmpty && (hasDirectPrinter || studioVisible) {
             let thumbUrl = makeThumbnail(from: bytes)
             if let tu = thumbUrl {
-                let item = SessionPhoto(thumbUrl: tu, timeStr: timeStr, success: true, sizeBytes: Int64(bytes.count), pendingUrl: nil)
+                let item = SessionPhoto(thumbUrl: tu, timeStr: timeStr, success: true, sizeBytes: Int64(bytes.count), pendingUrl: nil, stagedUrl: nil, studioUrl: shotUrl, orient: orient)
                 stateLock.lock()
                 sessionPhotos.insert(item, at: 0)
                 stateLock.unlock()
@@ -2282,9 +2858,9 @@ final class RovingBridgeViewController: UIViewController,
                     self.thumbnailView.image = UIImage(contentsOfFile: tu.path)
                 }
                 if self.printerManager.autoPrintEnabled, let pr = self.printerManager.activeTarget, hasDirectPrinter {
-                    self.lastSentLabel.text = "🖨️ Captured at \(timeStr) • Auto-printing to \(pr.name)"
+                    self.lastSentLabel.text = "Captured at \(timeStr) • Auto-printing to \(pr.name)"
                 } else {
-                    self.lastSentLabel.text = "🎬 Captured at \(timeStr) • Ready in Photoman Studio"
+                    self.lastSentLabel.text = "Captured at \(timeStr) • Ready in Photoman Studio"
                 }
                 self.vibrateSuccess()
                 self.refreshStudioDashboardUi()
@@ -2300,7 +2876,7 @@ final class RovingBridgeViewController: UIViewController,
             let res: UploadOutcome = currentTarget.isEmpty ? .retry : uploadBytesToLaptop(baseUrl: currentTarget, bytes: bytes)
             let ok = (res == .ok)
             if let tu = thumbUrl {
-                let item = SessionPhoto(thumbUrl: tu, timeStr: timeStr, success: ok, sizeBytes: Int64(bytes.count), pendingUrl: nil)
+                let item = SessionPhoto(thumbUrl: tu, timeStr: timeStr, success: ok, sizeBytes: Int64(bytes.count), pendingUrl: nil, stagedUrl: nil, studioUrl: shotUrl, orient: orient)
                 stateLock.lock()
                 sessionPhotos.insert(item, at: 0)
                 if ok { sentPhotosCount += 1 }
@@ -2324,7 +2900,7 @@ final class RovingBridgeViewController: UIViewController,
         }
 
         let displayThumb = thumbUrl ?? thumbsDir().appendingPathComponent("missing_\(pendingUrl.lastPathComponent)")
-        let item = SessionPhoto(thumbUrl: displayThumb, timeStr: timeStr, success: false, sizeBytes: Int64(bytes.count), pendingUrl: pendingUrl)
+        let item = SessionPhoto(thumbUrl: displayThumb, timeStr: timeStr, success: false, sizeBytes: Int64(bytes.count), pendingUrl: pendingUrl, stagedUrl: nil, studioUrl: shotUrl, orient: orient)
         stateLock.lock()
         sessionPhotos.insert(item, at: 0)
         stateLock.unlock()
@@ -2334,11 +2910,11 @@ final class RovingBridgeViewController: UIViewController,
                 self.thumbnailView.image = UIImage(contentsOfFile: displayThumb.path)
             }
             if currentTarget.isEmpty {
-                self.lastSentLabel.text = "⏳ Queued on phone — scan Laptop QR to send"
+                self.lastSentLabel.text = "Queued on phone — scan Laptop QR to send"
                 self.showToast("Photo queued! Scan Laptop QR to send.")
             } else {
                 let q = self.pendingCount()
-                self.lastSentLabel.text = q > 1 ? "📤 Uploading (\(q) in queue)…" : "📤 Sending photo…"
+                self.lastSentLabel.text = q > 1 ? "Uploading (\(q) in queue)…" : "Sending photo…"
             }
             self.refreshQueueUi()
             self.notifyGalleryChanged()
@@ -2636,21 +3212,36 @@ final class RovingBridgeViewController: UIViewController,
 
     private func refreshQueueUi() {
         let pending = pendingCount()
+        let staged = stagedCount()
         stateLock.lock()
         let sent = sentPhotosCount
         let hasUrl = !targetUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         stateLock.unlock()
 
+        if staged > 0 {
+            stagedBannerLabel.text = "\(staged) shot(s) waiting to pick"
+            stagedBanner.isHidden = false
+        } else {
+            stagedBanner.isHidden = true
+        }
+
         if pending > 0 {
-            statsCountLabel.text = "\(sent) Sent • \(pending) Queued"
-            statsCountLabel.textColor = UIColor(hex: "#D97706")
+            let stPart = staged > 0 ? " • \(staged) Pick" : ""
+            statsCountLabel.text = "\(sent) Sent • \(pending) Queued\(stPart)"
+            statsCountLabel.textColor = UIColor(hex: "#F59E0B")
             pendingBannerLabel.text = hasUrl
-                ? "⏳ \(pending) photo(s) queued — auto-uploads on Wi-Fi"
-                : "⏳ \(pending) photo(s) queued — scan Laptop QR to send"
+                ? "\(pending) photo(s) queued — auto-uploads on Wi-Fi"
+                : "\(pending) photo(s) queued — scan Laptop QR to send"
             pendingBanner.isHidden = false
-            galleryRetryBtn.setTitle("🔄 Retry (\(pending))", for: .normal)
+            galleryRetryBtn.setTitle("Retry (\(pending))", for: .normal)
             galleryRetryBtn.isHidden = false
-            pocketStatsLabel.text = "Sent: \(sent) • Queued: \(pending) (auto-retrying)"
+            pocketStatsLabel.text = "Sent: \(sent) • Queued: \(pending)"
+        } else if staged > 0 {
+            statsCountLabel.text = "\(sent) Sent • \(staged) To Pick"
+            statsCountLabel.textColor = UIColor(hex: "#818CF8")
+            pendingBanner.isHidden = true
+            galleryRetryBtn.isHidden = true
+            pocketStatsLabel.text = "Sent: \(sent) • To Pick: \(staged)"
         } else {
             statsCountLabel.text = "\(sent) Photos Sent"
             statsCountLabel.textColor = UIColor(hex: "#2EA66B")
@@ -2660,14 +3251,158 @@ final class RovingBridgeViewController: UIViewController,
         }
     }
 
+    private func filteredGalleryPhotos() -> [SessionPhoto] {
+        stateLock.lock()
+        let all = sessionPhotos
+        stateLock.unlock()
+        switch galleryFilter {
+        case 1: return all.filter { $0.isStaged }
+        case 2: return all.filter { $0.success }
+        default: return all
+        }
+    }
+
     private func notifyGalleryChanged() {
         stateLock.lock()
-        let count = sessionPhotos.count
+        let all = sessionPhotos
         stateLock.unlock()
-        galleryTitleLabel.text = "📸 Sent Photos (\(count))"
-        galleryEmptyLabel.isHidden = count > 0
-        galleryCollectionView.isHidden = count == 0
+
+        let pickCnt = all.filter { $0.isStaged }.count
+        let sentCnt = all.filter { $0.success }.count
+        let shown = filteredGalleryPhotos()
+
+        galleryTitleLabel.text = "Photos (\(all.count))"
+        galleryFilterAllBtn.setTitle("All (\(all.count))", for: .normal)
+        galleryFilterPickBtn.setTitle("To Pick (\(pickCnt))", for: .normal)
+        galleryFilterSentBtn.setTitle("Sent (\(sentCnt))", for: .normal)
+
+        let filterBtns = [galleryFilterAllBtn, galleryFilterPickBtn, galleryFilterSentBtn]
+        for (i, b) in filterBtns.enumerated() {
+            let active = (i == galleryFilter)
+            b.backgroundColor = UIColor(hex: active ? (i == 1 ? "#4F46E5" : "#D9462F") : "#17171F")
+            b.setTitleColor(active ? .white : UIColor(hex: "#9B97A8"), for: .normal)
+        }
+
+        gallerySelectBtn.setTitle(gallerySelectMode ? "Done" : "Select", for: .normal)
+        gallerySelectBtn.backgroundColor = UIColor(hex: gallerySelectMode ? "#4F46E5" : "#22222E")
+        gallerySelectBtn.setTitleColor(.white, for: .normal)
+
+        let selCount = selectedPhotoKeys.count
+        galleryBatchBar.isHidden = !gallerySelectMode
+        galleryBatchSendBtn.setTitle("Send (\(selCount))", for: .normal)
+        galleryBatchSendBtn.isEnabled = selCount > 0
+        galleryBatchSendBtn.alpha = selCount > 0 ? 1.0 : 0.45
+        galleryBatchDiscardBtn.setTitle("Discard (\(selCount))", for: .normal)
+        galleryBatchDiscardBtn.isEnabled = selCount > 0
+        galleryBatchDiscardBtn.alpha = selCount > 0 ? 1.0 : 0.45
+
+        galleryCollectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: gallerySelectMode ? 70 : 10, right: 0)
+        galleryEmptyLabel.isHidden = !shown.isEmpty
+        galleryCollectionView.isHidden = shown.isEmpty
         galleryCollectionView.reloadData()
+    }
+
+    private func sendStagedPhotos(_ photos: [SessionPhoto]) {
+        let clean = cleanUrl(currentTargetUrl())
+        if clean.isEmpty {
+            showToast("Scan Laptop QR code first to send picks")
+            startQrScanner()
+            return
+        }
+        ingestQueue.async { [weak self] in
+            guard let self = self else { return }
+            var moved = 0
+            for p in photos {
+                guard let src = p.stagedUrl, FileManager.default.fileExists(atPath: src.path),
+                      let data = try? Data(contentsOf: src), !data.isEmpty,
+                      let pending = self.savePendingPhotoFile(data) else { continue }
+                try? FileManager.default.removeItem(at: src)
+                self.stateLock.lock()
+                p.stagedUrl = nil
+                p.pendingUrl = pending
+                self.stateLock.unlock()
+                moved += 1
+            }
+            DispatchQueue.main.async {
+                if moved > 0 {
+                    self.showToast("Queued \(moved) photo(s) to Laptop Desk")
+                    self.refreshQueueUi()
+                    self.notifyGalleryChanged()
+                    self.kickRetryQueue(delay: 0)
+                }
+            }
+        }
+    }
+
+    private func discardPhotos(_ photos: [SessionPhoto]) {
+        let keys = Set(photos.map { $0.uniqueKey })
+        stateLock.lock()
+        for p in photos {
+            if let s = p.stagedUrl { try? FileManager.default.removeItem(at: s) }
+            if let u = p.pendingUrl { try? FileManager.default.removeItem(at: u) }
+            try? FileManager.default.removeItem(at: p.thumbUrl)
+        }
+        sessionPhotos.removeAll { keys.contains($0.uniqueKey) }
+        stateLock.unlock()
+        selectedPhotoKeys.subtract(keys)
+        refreshQueueUi()
+        notifyGalleryChanged()
+        showToast("Removed \(photos.count) photo(s)")
+    }
+
+    @objc private func sendAllStagedTapped() {
+        stateLock.lock()
+        let staged = sessionPhotos.filter { $0.isStaged }
+        stateLock.unlock()
+        if staged.isEmpty {
+            refreshQueueUi()
+            return
+        }
+        sendStagedPhotos(staged)
+    }
+
+    @objc private func gallerySendSelectedTapped() {
+        let targets = filteredGalleryPhotos().filter { selectedPhotoKeys.contains($0.uniqueKey) }
+        let staged = targets.filter { $0.isStaged }
+        if !staged.isEmpty {
+            sendStagedPhotos(staged)
+            gallerySelectMode = false
+            selectedPhotoKeys.removeAll()
+            notifyGalleryChanged()
+            return
+        }
+        // Re-send already-sent shots by copying studioUrl to pending queue
+        let reSend = targets.compactMap { $0.editableUrl }
+        if !reSend.isEmpty {
+            let clean = cleanUrl(currentTargetUrl())
+            if clean.isEmpty { showToast("Scan Laptop QR first"); startQrScanner(); return }
+            ingestQueue.async { [weak self] in
+                guard let self = self else { return }
+                var n = 0
+                for u in reSend {
+                    if let d = try? Data(contentsOf: u), !d.isEmpty, self.savePendingPhotoFile(d) != nil { n += 1 }
+                }
+                DispatchQueue.main.async {
+                    if n > 0 {
+                        self.showToast("Re-queued \(n) photo(s) to Laptop Desk")
+                        self.refreshQueueUi()
+                        self.kickRetryQueue(delay: 0)
+                    }
+                }
+            }
+        }
+        gallerySelectMode = false
+        selectedPhotoKeys.removeAll()
+        notifyGalleryChanged()
+    }
+
+    @objc private func galleryDiscardSelectedTapped() {
+        let targets = filteredGalleryPhotos().filter { selectedPhotoKeys.contains($0.uniqueKey) }
+        guard !targets.isEmpty else { return }
+        discardPhotos(targets)
+        gallerySelectMode = false
+        selectedPhotoKeys.removeAll()
+        notifyGalleryChanged()
     }
 
     private func vibrateSuccess() {
@@ -2874,7 +3609,7 @@ final class RovingBridgeViewController: UIViewController,
             DispatchQueue.main.async {
                 guard let self = self else { return }
                 self.triggerButton.isEnabled = self.wirelessCamera.isConnected() || IccCameraHelper.shared.isCameraOpen()
-                self.triggerButton.setTitle("📸 Test Shutter", for: .normal)
+                self.triggerButton.setTitle("Test Shutter", for: .normal)
                 if bytes != nil && bytes?.isEmpty == false {
                     self.showToast("Photo snapped!")
                 } else {
@@ -2984,20 +3719,24 @@ final class RovingBridgeViewController: UIViewController,
         showToast(message)
     }
 
+    func studioOpenSessionGallery() {
+        showGalleryOverlay()
+    }
+
     @objc private func clearSessionGallery() {
         let pending = pendingCount()
-        if pending > 0 {
+        let staged = stagedCount()
+        if pending > 0 || staged > 0 {
             let alert = UIAlertController(
-                title: "Unsent Photos Queued",
-                message: "\(pending) photo(s) are still waiting to upload to the laptop.",
+                title: "Unsent Photos on Phone",
+                message: "\(staged) waiting to pick · \(pending) queued to upload.",
                 preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: "Clear Sent Only", style: .default) { [weak self] _ in
                 guard let self = self else { return }
                 self.stateLock.lock()
                 self.sessionPhotos.removeAll { p in
-                    let hasPending = (p.pendingUrl != nil && FileManager.default.fileExists(atPath: p.pendingUrl!.path))
-                    if p.success || !hasPending {
+                    if p.success || (!p.isQueued && !p.isStaged) {
                         try? FileManager.default.removeItem(at: p.thumbUrl)
                         return true
                     }
@@ -3006,21 +3745,24 @@ final class RovingBridgeViewController: UIViewController,
                 self.stateLock.unlock()
                 self.notifyGalleryChanged()
                 self.refreshQueueUi()
-                self.showToast("Cleared sent photos; kept \(pending) queued")
+                self.showToast("Cleared sent photos; kept unsent")
             })
             alert.addAction(UIAlertAction(title: "Delete All", style: .destructive) { [weak self] _ in
                 guard let self = self else { return }
                 for f in self.listPendingFiles() { try? FileManager.default.removeItem(at: f) }
+                for f in self.listStagedFiles() { try? FileManager.default.removeItem(at: f) }
                 self.stateLock.lock()
                 for p in self.sessionPhotos {
                     try? FileManager.default.removeItem(at: p.thumbUrl)
                     if let pu = p.pendingUrl { try? FileManager.default.removeItem(at: pu) }
+                    if let su = p.stagedUrl { try? FileManager.default.removeItem(at: su) }
                 }
                 self.sessionPhotos.removeAll()
                 self.stateLock.unlock()
+                self.selectedPhotoKeys.removeAll()
                 self.notifyGalleryChanged()
                 self.refreshQueueUi()
-                self.showToast("All photos and pending queue cleared")
+                self.showToast("All session photos cleared")
             })
             alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
             present(alert, animated: true)
@@ -3031,6 +3773,7 @@ final class RovingBridgeViewController: UIViewController,
         for p in sessionPhotos { try? FileManager.default.removeItem(at: p.thumbUrl) }
         sessionPhotos.removeAll()
         stateLock.unlock()
+        selectedPhotoKeys.removeAll()
         notifyGalleryChanged()
         refreshQueueUi()
         showToast("Session photos cleared")
@@ -3039,29 +3782,38 @@ final class RovingBridgeViewController: UIViewController,
     // MARK: - UICollectionViewDataSource & Delegate
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        stateLock.lock()
-        let n = sessionPhotos.count
-        stateLock.unlock()
-        return n
+        return filteredGalleryPhotos().count
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: PhotoGridCell.reuseId, for: indexPath) as! PhotoGridCell
-        stateLock.lock()
-        let photo = indexPath.item < sessionPhotos.count ? sessionPhotos[indexPath.item] : nil
-        stateLock.unlock()
-        if let p = photo {
-            cell.configure(with: p)
+        let list = filteredGalleryPhotos()
+        if indexPath.item < list.count {
+            let photo = list[indexPath.item]
+            let isSel = selectedPhotoKeys.contains(photo.uniqueKey)
+            cell.configure(
+                with: photo,
+                selectMode: gallerySelectMode,
+                selected: isSel,
+                onEditTap: { [weak self] in self?.openPhotoInLightroomEditor(photo) }
+            )
         }
         return cell
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        stateLock.lock()
-        let photo = indexPath.item < sessionPhotos.count ? sessionPhotos[indexPath.item] : nil
-        stateLock.unlock()
-        if let p = photo {
-            showPhotoPreview(p)
+        let list = filteredGalleryPhotos()
+        guard indexPath.item < list.count else { return }
+        let photo = list[indexPath.item]
+        if gallerySelectMode {
+            if selectedPhotoKeys.contains(photo.uniqueKey) {
+                selectedPhotoKeys.remove(photo.uniqueKey)
+            } else {
+                selectedPhotoKeys.insert(photo.uniqueKey)
+            }
+            notifyGalleryChanged()
+        } else {
+            showPhotoPreview(photo)
         }
     }
 
@@ -3070,7 +3822,7 @@ final class RovingBridgeViewController: UIViewController,
         let spacing: CGFloat = 8
         let totalSpacing = spacing * (cols - 1)
         let w = floor((collectionView.bounds.width - totalSpacing) / cols)
-        return CGSize(width: max(60, w), height: max(90, w))
+        return CGSize(width: max(68, w), height: max(96, w * 1.08))
     }
 }
 
@@ -3080,20 +3832,44 @@ private final class PhotoGridCell: UICollectionViewCell {
     static let reuseId = "PhotoGridCell"
 
     private let imageView = UIImageView()
+    private let orientBadge = PaddingLabel(inset: UIEdgeInsets(top: 2, left: 5, bottom: 2, right: 5))
+    private let editBtn = UIButton(type: .system)
     private let badge = PaddingLabel(inset: UIEdgeInsets(top: 2, left: 6, bottom: 2, right: 6))
+    private var onEditTap: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        contentView.backgroundColor = .white
+        contentView.backgroundColor = UIColor(hex: "#0D0D13")
         contentView.layer.cornerRadius = 12
+        contentView.layer.borderWidth = 1
+        contentView.layer.borderColor = UIColor(hex: "#292938").cgColor
         contentView.layer.masksToBounds = true
 
-        imageView.contentMode = .scaleAspectFill
+        imageView.contentMode = .scaleAspectFit
         imageView.clipsToBounds = true
         imageView.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(imageView)
 
-        badge.font = .boldSystemFont(ofSize: 10)
+        orientBadge.font = .boldSystemFont(ofSize: 9.5)
+        orientBadge.textColor = .white
+        orientBadge.backgroundColor = UIColor(hex: "#17171F").withAlphaComponent(0.86)
+        orientBadge.layer.cornerRadius = 5
+        orientBadge.layer.masksToBounds = true
+        orientBadge.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(orientBadge)
+
+        editBtn.setTitle("✎", for: .normal)
+        editBtn.setTitleColor(.white, for: .normal)
+        editBtn.titleLabel?.font = .boldSystemFont(ofSize: 13)
+        editBtn.backgroundColor = UIColor(hex: "#13131A").withAlphaComponent(0.88)
+        editBtn.layer.cornerRadius = 14
+        editBtn.layer.borderWidth = 1
+        editBtn.layer.borderColor = UIColor.white.withAlphaComponent(0.28).cgColor
+        editBtn.translatesAutoresizingMaskIntoConstraints = false
+        editBtn.addTarget(self, action: #selector(editTapped), for: .touchUpInside)
+        contentView.addSubview(editBtn)
+
+        badge.font = .boldSystemFont(ofSize: 9.5)
         badge.textColor = .white
         badge.layer.cornerRadius = 6
         badge.layer.masksToBounds = true
@@ -3101,10 +3877,18 @@ private final class PhotoGridCell: UICollectionViewCell {
         contentView.addSubview(badge)
 
         NSLayoutConstraint.activate([
-            imageView.topAnchor.constraint(equalTo: contentView.topAnchor),
-            imageView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            imageView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            imageView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+            imageView.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 2),
+            imageView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 2),
+            imageView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -2),
+            imageView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -22),
+
+            orientBadge.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 5),
+            orientBadge.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 5),
+
+            editBtn.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 4),
+            editBtn.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -4),
+            editBtn.widthAnchor.constraint(equalToConstant: 28),
+            editBtn.heightAnchor.constraint(equalToConstant: 28),
 
             badge.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 4),
             badge.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -4)
@@ -3113,17 +3897,46 @@ private final class PhotoGridCell: UICollectionViewCell {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
 
-    func configure(with photo: RovingBridgeViewController.SessionPhoto) {
+    @objc private func editTapped() {
+        onEditTap?()
+    }
+
+    func configure(
+        with photo: RovingBridgeViewController.SessionPhoto,
+        selectMode: Bool,
+        selected: Bool,
+        onEditTap: @escaping () -> Void
+    ) {
+        self.onEditTap = onEditTap
         imageView.image = UIImage(contentsOfFile: photo.thumbUrl.path)
-        if photo.success {
+
+        contentView.layer.borderWidth = selected ? 2.5 : 1
+        contentView.layer.borderColor = UIColor(hex: selected ? "#D9462F" : "#292938").cgColor
+
+        if selectMode {
+            orientBadge.text = selected ? "✓" : "○"
+            orientBadge.backgroundColor = UIColor(hex: selected ? "#D9462F" : "#17171F").withAlphaComponent(0.92)
+            orientBadge.isHidden = false
+            editBtn.isHidden = true
+        } else {
+            orientBadge.text = photo.orient
+            orientBadge.backgroundColor = UIColor(hex: "#17171F").withAlphaComponent(0.86)
+            orientBadge.isHidden = photo.orient.isEmpty
+            editBtn.isHidden = (photo.editableUrl == nil)
+        }
+
+        if photo.isStaged {
+            badge.text = "\(photo.timeStr) Pick"
+            badge.backgroundColor = UIColor(hex: "#4F46E5").withAlphaComponent(0.9)
+        } else if photo.success {
             badge.text = "\(photo.timeStr) ✓"
-            badge.backgroundColor = UIColor(hex: "#1B7358").withAlphaComponent(0.85)
-        } else if let pu = photo.pendingUrl, FileManager.default.fileExists(atPath: pu.path) {
+            badge.backgroundColor = UIColor(hex: "#1B7358").withAlphaComponent(0.9)
+        } else if photo.isQueued {
             badge.text = "\(photo.timeStr) ⏳"
-            badge.backgroundColor = UIColor(hex: "#D97706").withAlphaComponent(0.85)
+            badge.backgroundColor = UIColor(hex: "#D97706").withAlphaComponent(0.9)
         } else {
             badge.text = "\(photo.timeStr) ✗"
-            badge.backgroundColor = UIColor(hex: "#C83924").withAlphaComponent(0.85)
+            badge.backgroundColor = UIColor(hex: "#B91C1C").withAlphaComponent(0.9)
         }
     }
 }

@@ -1055,13 +1055,10 @@ class RovingPrinterManager(private val activity: Activity) {
                 if (photoAspect >= 1f) l / s else s / l
             }
 
+            val toned = if (edit.hasToneEdits()) RovingDevelopEngine.applyToBitmap(base, edit.toAdjMap(), mutateInPlace = false) else base
             if (ov == null && !edit.hasCropEdits()) {
-                val out = Bitmap.createBitmap(base.width, base.height, Bitmap.Config.ARGB_8888)
-                val c = Canvas(out)
-                val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-                p.colorFilter = PhotoEditRenderer.buildPreviewColorFilter(edit)
-                c.drawBitmap(base, 0f, 0f, p)
-                return out
+                if (toned !== base) return toned
+                return base.copy(Bitmap.Config.ARGB_8888, false) ?: base
             }
 
             val aspect = edit.targetAspect(ovAspect, paperAspect, photoAspect, paper.twoUp).coerceIn(0.25f, 3.0f)
@@ -1078,12 +1075,11 @@ class RovingPrinterManager(private val activity: Activity) {
             val c = Canvas(out)
             c.drawColor(Color.WHITE)
             val dst = RectF(0f, 0f, outW.toFloat(), outH.toFloat())
-            val mat = PhotoEditRenderer.buildDrawMatrix(base.width.toFloat(), base.height.toFloat(), dst, edit)
+            val mat = PhotoEditRenderer.buildDrawMatrix(toned.width.toFloat(), toned.height.toFloat(), dst, edit)
             val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-            p.colorFilter = PhotoEditRenderer.buildPreviewColorFilter(edit)
-            c.drawBitmap(base, mat, p)
+            c.drawBitmap(toned, mat, p)
+            if (toned !== base) try { toned.recycle() } catch (_: Exception) { }
             if (ov != null && !ov.isRecycled) {
-                p.colorFilter = null
                 c.drawBitmap(ov, null, dst, p)
             }
             out

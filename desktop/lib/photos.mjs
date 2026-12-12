@@ -1292,160 +1292,245 @@ function handleRoveControl(req, res, url, kind) {
   return json(200, { ok: true });
 }
 
-const ROVE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photoman Mobile Control &amp; Queue</title>
+const ROVE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0E0E13"><title>Photoman Mobile Control &amp; Queue</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#F6F1EA;color:#1C1A1E;padding:16px 14px 40px;text-align:center}
-h1{font-size:21px;margin:4px 0 2px;font-weight:800;letter-spacing:-.02em}
-p{color:#6B666C;margin:4px 0}
-.st{display:inline-block;font-size:12.5px;font-weight:700;border-radius:99px;padding:3px 12px;background:#E4DCCF;color:#444;margin:4px 0 10px}
-.st.ok{background:#d6f1e2;color:#16683f}.st.bad{background:#f9d8d2;color:#8e2312}
-.card{max-width:480px;margin:10px auto;background:#fff;border-radius:16px;padding:14px;text-align:left;box-shadow:0 2px 10px rgba(40,30,20,.06);border:1px solid #EAE3D5}
-.card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-weight:800;font-size:14.5px}
-.pill{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:99px;background:#F4EFE6;color:#5C565C}
-.pill.brand{background:#FCE8E5;color:#C93D27}
-.pill.auto{background:#DCF5E7;color:#16683F}
-.field{margin-top:8px}
-.field label{display:block;font-size:12px;font-weight:700;color:#6B666C;margin-bottom:3px}
-.field select{width:100%;padding:9px 10px;border-radius:10px;border:1.5px solid #DED6C8;font:600 14px inherit;background:#fff;color:#1C1A1E}
+:root{--bg:#0E0E13;--card:#17171F;--surf:#22222E;--surf2:#2B2B3A;--ink:#F4F2F8;--dim:#9B97A8;--line:#292938;--accent:#D9462F;--accent-soft:rgba(217,70,47,.18);--green:#2EA66B;--green-soft:rgba(46,166,107,.18);--amber:#E59326;--amber-soft:rgba(229,147,38,.18);--port:#7C6CF6;--land:#14B89A;--shadow:0 8px 26px rgba(0,0,0,.38)}
+body.light{--bg:#F6F1EA;--card:#FFFFFF;--surf:#FAF6F0;--surf2:#EFE9DF;--ink:#1C1A1E;--dim:#6B666C;--line:#E5DDD0;--accent:#C93D27;--accent-soft:#FCE8E5;--green:#16794B;--green-soft:#DCF5E7;--amber:#B45309;--amber-soft:#FEF3C7;--port:#5B4BD6;--land:#0D7C66;--shadow:0 4px 16px rgba(40,30,20,.08)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:14.5px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;background:var(--bg);color:var(--ink);padding:0 0 calc(92px + env(safe-area-inset-bottom,0px));min-height:100vh}
+.topbar{position:sticky;top:0;z-index:40;background:rgba(14,14,19,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:10px 14px calc(10px);display:flex;align-items:center;justify-content:space-between;gap:10px}
+body.light .topbar{background:rgba(246,241,234,.92)}
+.tb-left{min-width:0;text-align:left}
+.tb-title{font-size:16px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 9px;background:var(--surf);color:var(--dim);margin-top:3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim);flex:none}
+.st.ok{background:var(--green-soft);color:var(--green)}.st.ok::before{background:var(--green)}
+.st.bad{background:var(--accent-soft);color:var(--accent)}.st.bad::before{background:var(--accent)}
+.tb-acts{display:flex;align-items:center;gap:6px;flex:none}
+.icon-btn{height:34px;min-width:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surf);color:var(--ink);font:700 12px inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.wrap{max-width:520px;margin:0 auto;padding:10px 12px 0}
+.card{background:var(--card);border-radius:16px;padding:13px 14px;text-align:left;box-shadow:var(--shadow);border:1px solid var(--line);margin-bottom:10px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:800;font-size:14px;letter-spacing:-.01em}
+.card-h-btn{width:100%;background:none;border:0;color:var(--ink);padding:0;display:flex;align-items:center;justify-content:space-between;gap:8px;font:800 14px inherit;cursor:pointer;text-align:left}
+.pill{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--surf);color:var(--dim);white-space:nowrap}
+.pill.brand{background:var(--accent-soft);color:var(--accent)}
+.pill.auto{background:var(--green-soft);color:var(--green)}
+.meta-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.tpl-body{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.tpl-body[hidden]{display:none}
+.field{margin-top:9px}.field:first-child{margin-top:0}
+.field label{display:block;font-size:11.5px;font-weight:700;color:var(--dim);margin-bottom:4px;text-transform:uppercase;letter-spacing:.03em}
+.field select{width:100%;padding:10px 11px;border-radius:10px;border:1px solid var(--line);font:600 13.5px inherit;background:var(--surf);color:var(--ink)}
 .sel-row{display:flex;gap:6px;align-items:center}
 .sel-row select{flex:1;min-width:0}
-.fav-btn{flex:none;padding:9px 12px;border-radius:10px;border:1.5px solid #DED6C8;background:#fff;color:#4a444d;font:800 14px inherit;cursor:pointer}
-.fav-btn.on{background:#fff3d1;border-color:#e3b242;color:#7c4d00}
-.fav-bar{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px;border-radius:11px;background:#fffbf2;border:1.5px solid #f0dfb8;margin-bottom:8px}
+.fav-btn{flex:none;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surf);color:var(--dim);font:800 16px inherit;cursor:pointer}
+.fav-btn.on{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
+.fav-bar{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.fav-bar::-webkit-scrollbar{display:none}
 .fav-bar[hidden]{display:none}
-.fav-chip{border:1.5px solid #e6d3a7;background:#fff;color:#1C1A1E;border-radius:99px;padding:5px 10px;font:700 12px inherit;cursor:pointer}
-.fav-chip.active{background:#C93D27;border-color:#C93D27;color:#fff}
-.chk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:9px 11px;border-radius:11px;background:#FAF6F0;border:1px solid #EAE3D5;font-size:13.5px;font-weight:700;cursor:pointer}
-.chk-row input{width:18px;height:18px;accent-color:#C93D27}
-.qf-bar{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
-.qf-btn{border:1.5px solid #DED6C8;background:#fff;color:#4a444d;border-radius:99px;padding:4px 10px;font:700 12px inherit;cursor:pointer}
-.qf-btn.active{background:#1C1A1E;border-color:#1C1A1E;color:#fff}
-.qf-btn.active.port{background:#5b4bd6;border-color:#5b4bd6}
-.qf-btn.active.land{background:#0d7c66;border-color:#0d7c66}
-.q-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-.q-item{position:relative;aspect-ratio:1;border-radius:11px;overflow:hidden;border:2.5px solid #ded6c8;background:#1e1c21;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.fav-chip{flex:none;border:1px solid var(--line);background:var(--surf);color:var(--ink);border-radius:99px;padding:6px 11px;font:700 12px inherit;cursor:pointer;white-space:nowrap}
+.fav-chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.chk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:10px 12px;border-radius:11px;background:var(--surf);border:1px solid var(--line);font-size:13px;font-weight:700;cursor:pointer}
+.chk-row input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.copy-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 12px;border-radius:11px;background:var(--surf);border:1px solid var(--line)}
+.copy-step{display:flex;align-items:center;gap:8px}
+.step-btn{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:var(--surf2);color:var(--ink);font:800 16px/1 inherit;cursor:pointer}
+.qf-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:9px 0 4px}
+.qf-btn{border:1px solid var(--line);background:var(--surf);color:var(--dim);border-radius:99px;padding:5px 11px;font:700 12px inherit;cursor:pointer}
+.qf-btn.active{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.qf-btn.active.port{background:var(--port);border-color:var(--port);color:#fff}
+.qf-btn.active.land{background:var(--land);border-color:var(--land);color:#fff}
+.qf-clear{margin-left:auto;border:0;background:none;color:var(--accent);font:700 12px inherit;cursor:pointer;padding:4px 6px}
+.qf-clear[hidden]{display:none}
+.q-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}
+.q-item{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:2px solid var(--line);background:#0A0A0E;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s,border-color .12s}
+.q-item:active{transform:scale(.97)}
 .q-item img{width:100%;height:100%;object-fit:contain;display:block}
-.q-item.sel{border-color:#C93D27;box-shadow:0 0 0 2px rgba(201,61,39,.25)}
-.q-item.used{opacity:.62}
-.q-badge{position:absolute;top:5px;right:5px;min-width:22px;height:22px;border-radius:99px;background:#C93D27;color:#fff;font:800 12px/22px inherit;text-align:center;padding:0 5px;box-shadow:0 2px 5px rgba(0,0,0,.3)}
-.q-orient{position:absolute;top:5px;left:5px;padding:1px 6px;border-radius:99px;font:800 10px/1.3 inherit;color:#fff;background:rgba(28,26,30,.8)}
-.q-orient.portrait{background:rgba(91,75,214,.92)}
-.q-orient.landscape{background:rgba(13,124,102,.92)}
-.q-done{position:absolute;bottom:4px;left:4px;right:4px;background:rgba(28,26,30,.75);color:#fff;font-size:10px;font-weight:700;padding:2px 4px;border-radius:5px;text-align:center}
+.q-item.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.q-item.used{opacity:.58}
+.q-badge{position:absolute;top:5px;right:5px;min-width:22px;height:22px;border-radius:99px;background:var(--accent);color:#fff;font:800 12px/22px inherit;text-align:center;padding:0 6px;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.q-orient{position:absolute;top:5px;left:5px;padding:2px 6px;border-radius:6px;font:800 9.5px/1.2 inherit;color:#fff;background:rgba(14,14,19,.82);backdrop-filter:blur(4px)}
+.q-orient.portrait{background:rgba(124,108,246,.92)}
+.q-orient.landscape{background:rgba(20,184,154,.92)}
+.q-edit-tag{position:absolute;bottom:5px;right:5px;padding:1px 5px;border-radius:6px;font:800 9.5px/1.3 inherit;background:rgba(217,70,47,.9);color:#fff}
+.q-done{position:absolute;bottom:4px;left:4px;right:4px;background:rgba(14,14,19,.82);color:#A7F3D0;font-size:10px;font-weight:700;padding:2px 5px;border-radius:6px;text-align:center}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.btn{flex:1;min-width:120px;padding:12px 14px;border-radius:12px;border:0;font:800 14px inherit;cursor:pointer;text-align:center;text-decoration:none}
-.btn.pri{background:#C93D27;color:#fff}
-.btn.sec{background:#1C1A1E;color:#fff}
-.btn.ghost{background:#F4EFE6;color:#1C1A1E;border:1px solid #DED6C8}
-.btn:disabled{opacity:.45;cursor:default}
-.res-box{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.res-pv{width:120px;max-height:160px;border-radius:10px;object-fit:contain;background:#1C1A1E;border:1px solid #DED6C8}
+.btn{flex:1;min-width:96px;padding:11px 12px;border-radius:12px;border:0;font:800 13.5px inherit;cursor:pointer;text-align:center;text-decoration:none;transition:opacity .12s,transform .1s}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn.pri{background:var(--accent);color:#fff}
+.btn.sec{background:var(--surf2);color:var(--ink);border:1px solid var(--line)}
+.btn.ghost{background:var(--surf);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.38;cursor:default}
+.res-box{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.res-pv{width:108px;max-height:148px;border-radius:10px;object-fit:contain;background:#09090D;border:1px solid var(--line)}
 .res-qr{flex:1;min-width:150px;text-align:center}
-.res-qr img{width:136px;height:136px;image-rendering:pixelated;border-radius:10px;border:1px solid #EAE3D5;padding:4px;background:#fff}
-label.pick{display:inline-flex;align-items:center;justify-content:center;flex:1;min-width:135px;padding:13px 16px;border-radius:12px;background:#C93D27;color:#fff;font-weight:800;font-size:14.5px;cursor:pointer}
-label.pick.alt{background:#1C1A1E}
+.res-qr img{width:136px;height:136px;image-rendering:pixelated;border-radius:12px;border:1px solid var(--line);padding:6px;background:#fff;cursor:pointer}
+.qr-fs{position:fixed;inset:0;z-index:120;background:rgba(8,8,12,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+.qr-fs[hidden]{display:none}
+.qr-fs img{width:min(76vw,300px);height:min(76vw,300px);background:#fff;padding:12px;border-radius:18px;image-rendering:pixelated}
+.qr-fs p{color:#fff;font-weight:800;font-size:16px;margin:14px 0 4px}
+.qr-fs small{color:#A39FA8;font-size:12.5px}
+label.pick{display:inline-flex;align-items:center;justify-content:center;flex:1;min-width:130px;padding:12px 14px;border-radius:12px;background:var(--accent);color:#fff;font-weight:800;font-size:13.5px;cursor:pointer}
+label.pick.alt{background:var(--surf2);color:var(--ink);border:1px solid var(--line)}
 input[type=file]{display:none}
-.bar{height:8px;border-radius:5px;background:#E4DCCF;overflow:hidden;margin:5px 0 2px}.bar i{display:block;height:100%;width:0;background:#2EA66B}
-.row{margin:8px 0 0;font-size:12.5px}
-.hint{font-size:12px;color:#6B666C;line-height:1.4;margin-top:6px}
-.pv-ov{position:fixed;inset:0;z-index:99;background:rgba(20,18,22,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px}
+.bar{height:7px;border-radius:5px;background:var(--surf2);overflow:hidden;margin:6px 0 4px}.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .18s}
+.row{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--surf);border:1px solid var(--line);font-size:12.5px}
+.row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hint{font-size:12px;color:var(--dim);line-height:1.4;margin-top:6px}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:50;background:rgba(20,20,28,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:9px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+body.light .dock{background:rgba(255,255,255,.95)}
+.dock-in{max-width:520px;margin:0 auto}
+.dock-meta{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--dim);margin-bottom:7px}
+.dock-row{display:flex;gap:7px}
+.dock-row .btn{padding:11px 10px;font-size:13px;min-width:0}
+.dock-row .btn.pri{flex:1.45}
+.pv-ov{position:fixed;inset:0;z-index:99;background:rgba(8,8,12,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px}
 .pv-ov[hidden]{display:none}
-.pv-card{width:100%;max-width:480px;max-height:96vh;background:#fff;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;text-align:left;box-shadow:0 16px 40px rgba(0,0,0,.45)}
-.pv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-bottom:1px solid #EAE3D5}
-.pv-head b{font-size:14.5px;color:#1C1A1E}
+.pv-card{width:100%;max-width:500px;max-height:96vh;background:var(--card);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;text-align:left;box-shadow:0 18px 44px rgba(0,0,0,.6)}
+.pv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.pv-head b{font-size:14.5px;color:var(--ink)}
 .pv-scroll{overflow-y:auto;padding:10px 12px 12px;flex:1}
-.pv-stage{position:relative;background:#1b191e;border-radius:12px;padding:8px;display:flex;align-items:center;justify-content:center;min-height:220px;overflow:hidden}
+.pv-stage{position:relative;background:#09090D;border-radius:12px;padding:8px;display:flex;align-items:center;justify-content:center;min-height:220px;overflow:hidden;border:1px solid var(--line)}
 .pv-imgwrap{position:relative;display:inline-flex;align-items:center;justify-content:center;max-width:100%;max-height:46vh;touch-action:none;user-select:none;-webkit-user-select:none}
 .pv-imgwrap img{display:block;max-width:100%;max-height:46vh;width:auto;height:auto;border-radius:6px;pointer-events:none}
-.pv-hl{position:absolute;border:2.5px dashed #ff785c;border-radius:5px;box-shadow:0 0 0 2px rgba(28,26,30,.65);pointer-events:none;box-sizing:border-box}
-.pv-hl span{position:absolute;top:3px;left:3px;padding:1px 6px;border-radius:99px;background:#C93D27;color:#fff;font:800 10px/1.2 inherit}
-.pv-spin{position:absolute;bottom:8px;right:8px;padding:3px 9px;border-radius:99px;background:rgba(28,26,30,.82);color:#fff;font-size:11px;font-weight:700}
+.pv-hl{position:absolute;border:2px dashed #ff785c;border-radius:5px;box-shadow:0 0 0 2px rgba(14,14,19,.7);pointer-events:none;box-sizing:border-box}
+.pv-hl span{position:absolute;top:3px;left:3px;padding:1px 6px;border-radius:99px;background:var(--accent);color:#fff;font:800 10px/1.2 inherit}
+.pv-spin{position:absolute;bottom:8px;right:8px;padding:3px 9px;border-radius:99px;background:rgba(14,14,19,.86);color:#fff;font-size:11px;font-weight:700}
 .pv-spin[hidden]{display:none}
 .pv-spots{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
 .pv-spots[hidden]{display:none}
-.pv-chip{border:1.5px solid #DED6C8;background:#fff;color:#1C1A1E;border-radius:99px;padding:5px 10px;font:800 12px inherit;cursor:pointer}
-.pv-chip.active{background:#C93D27;border-color:#C93D27;color:#fff}
-.pv-ctl{margin-top:9px;padding:9px 10px;border-radius:12px;background:#FAF6F0;border:1px solid #EAE3D5}
-.pv-ctl-h{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;color:#4a444d;margin-bottom:6px}
+.pv-chip{border:1px solid var(--line);background:var(--surf);color:var(--ink);border-radius:99px;padding:5px 11px;font:800 12px inherit;cursor:pointer}
+.pv-chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.pv-ctl{margin-top:9px;padding:10px 11px;border-radius:12px;background:var(--surf);border:1px solid var(--line)}
+.pv-ctl-h{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;color:var(--dim);margin-bottom:7px}
 .pv-zrow{display:flex;align-items:center;gap:8px}
-.pv-zrow input{flex:1;accent-color:#C93D27}
-.pv-zbtn{min-width:36px;height:36px;border-radius:10px;border:1.5px solid #DED6C8;background:#fff;color:#1C1A1E;font:800 18px/1 inherit;cursor:pointer}
+.pv-zrow input{flex:1;accent-color:var(--accent)}
+.pv-zbtn{min-width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surf2);color:var(--ink);font:800 18px/1 inherit;cursor:pointer}
 .pv-dpad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:250px;margin:6px auto 2px}
-.pv-pbtn{padding:9px 6px;border-radius:10px;border:1.5px solid #DED6C8;background:#fff;color:#1C1A1E;font:800 12.5px inherit;cursor:pointer}
-.pv-pbtn.mid{background:#F4EFE6;font-size:11.5px}
-.pv-foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #EAE3D5;background:#fff}
+.pv-pbtn{padding:9px 6px;border-radius:10px;border:1px solid var(--line);background:var(--surf2);color:var(--ink);font:800 12px inherit;cursor:pointer}
+.pv-pbtn.mid{background:var(--card);font-size:11.5px;color:var(--dim)}
+.pv-foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--card)}
 </style></head><body>
-<h1>📷 Photoman Control &amp; Queue</h1>
-<div class="st" id="conn">Connecting to laptop…</div>
+<header class="topbar">
+  <div class="tb-left">
+    <div class="tb-title">Photoman Control</div>
+    <div class="st" id="conn">Connecting to laptop…</div>
+  </div>
+  <div class="tb-acts">
+    <span class="pill" id="topPrinterPill" hidden>1×</span>
+    <button type="button" class="icon-btn" id="themeBtn" aria-label="Toggle light or dark mode">☀</button>
+  </div>
+</header>
 
+<main class="wrap">
 <div class="card" id="resCard" hidden>
-  <div class="card-h"><span>🎉 Latest Framed Print &amp; Guest QR</span><span class="pill auto" id="resMeta">Ready</span></div>
+  <div class="card-h"><span>Latest Print &amp; Guest QR</span><span class="pill auto" id="resMeta">Ready</span></div>
   <div class="res-box">
     <img id="resThumb" class="res-pv" alt="Framed print" hidden>
     <div class="res-qr">
       <div id="resQrBox"></div>
-      <div id="resQrNote" class="hint" style="margin-top:4px;font-weight:700;color:#1C1A1E">Guest scans to download</div>
+      <div id="resQrNote" class="hint" style="margin-top:4px;font-weight:700;color:var(--ink)">Tap QR to enlarge for guest</div>
     </div>
   </div>
   <div class="btn-row">
-    <button type="button" class="btn sec" id="resPrintBtn">🖨️ Print Copy</button>
-    <button type="button" class="btn ghost" id="resNextBtn">⏭️ Next Guest</button>
+    <button type="button" class="btn sec" id="resPrintBtn">Print Copy</button>
+    <button type="button" class="btn ghost" id="resNextBtn">Next Guest</button>
   </div>
 </div>
 
 <div class="card">
-  <div class="card-h"><span>🖼️ Photoman Template &amp; Flow</span><span class="pill brand" id="needPill">1 shot</span></div>
+  <button type="button" class="card-h-btn" id="tplToggleBtn" aria-expanded="false">
+    <span id="tplSummary">Template &amp; Flow</span>
+    <span style="display:inline-flex;align-items:center;gap:6px"><span class="pill brand" id="needPill">1 shot</span><span class="pill" id="tplCaret">Settings ▾</span></span>
+  </button>
   <div class="fav-bar" id="favBar" hidden></div>
-  <div class="field">
-    <label for="laySel">Template / Frame for Photoman</label>
-    <div class="sel-row">
-      <select id="laySel"><option value="match">Match Photobooth Layout</option><option value="solo">Solo (1 photo — built-in design)</option></select>
-      <button type="button" class="fav-btn" id="favBtn" title="Pin/unpin Favorite">☆</button>
+  <div class="meta-chips" id="flowMetaChips"></div>
+  <div class="tpl-body" id="tplBody" hidden>
+    <div class="field">
+      <label for="laySel">Template / Frame</label>
+      <div class="sel-row">
+        <select id="laySel"><option value="match">Match Photobooth Layout</option><option value="solo">Solo (1 photo — built-in design)</option></select>
+        <button type="button" class="fav-btn" id="favBtn" title="Pin/unpin Favorite">☆</button>
+      </div>
     </div>
+    <div class="field" id="fillWrap" hidden>
+      <label for="fillSel">Multi-photo template fill</label>
+      <select id="fillSel">
+        <option value="multi">Separate shots per box</option>
+        <option value="repeat1">Repeat 1 shot in all boxes</option>
+      </select>
+    </div>
+    <div class="copy-row">
+      <span style="font-size:13px;font-weight:700">Print Copies</span>
+      <div class="copy-step">
+        <button type="button" class="step-btn" id="copyDecBtn" aria-label="Fewer copies">−</button>
+        <b id="copyValTxt" style="min-width:26px;text-align:center">1×</b>
+        <button type="button" class="step-btn" id="copyIncBtn" aria-label="More copies">+</button>
+      </div>
+    </div>
+    <div class="field" id="printerWrap" hidden>
+      <label for="printerSel">Active Printer</label>
+      <select id="printerSel"></select>
+    </div>
+    <label class="chk-row">
+      <span>Auto-switch Portrait / Landscape</span>
+      <input type="checkbox" id="orientChk">
+    </label>
+    <label class="chk-row">
+      <span>Auto-frame incoming shots</span>
+      <input type="checkbox" id="autoChk">
+    </label>
+    <div class="hint" id="flowHint">Shots from your DSLR or phone appear in the queue below.</div>
   </div>
-  <div class="field" id="fillWrap" hidden>
-    <label for="fillSel">When template has multiple photo spots</label>
-    <select id="fillSel">
-      <option value="multi">Require separate shots (e.g. 2 shots for 2 frames)</option>
-      <option value="repeat1">Use 1 shot only (duplicate into all frames)</option>
-    </select>
-  </div>
-  <label class="chk-row">
-    <span>📐 Auto-switch template (Portrait / Landscape)</span>
-    <input type="checkbox" id="orientChk">
-  </label>
-  <label class="chk-row">
-    <span>⚡ Auto-frame incoming DSLR / phone shots</span>
-    <input type="checkbox" id="autoChk">
-  </label>
-  <div class="hint" id="flowHint">Shots from your DSLR or phone appear in the queue below.</div>
 </div>
 
 <div class="card">
-  <div class="card-h"><span>📥 Laptop Photographer Queue</span><span class="pill" id="qCount">0 photos</span></div>
+  <div class="card-h"><span>Photographer Queue</span><span class="pill" id="qCount">0 photos</span></div>
   <div class="qf-bar" id="qfBar">
     <button type="button" class="qf-btn active" data-qf="all" id="qfAll">All (0)</button>
     <button type="button" class="qf-btn port" data-qf="portrait" id="qfPort">▯ Portrait (0)</button>
     <button type="button" class="qf-btn land" data-qf="landscape" id="qfLand">▭ Landscape (0)</button>
+    <button type="button" class="qf-clear" id="qfClearBtn" hidden>Clear</button>
   </div>
   <div class="hint" id="qHint">Tap photo(s) below in order, then tap Make Print + QR.</div>
   <div class="q-grid" id="qGrid"></div>
-  <label class="chk-row" style="margin-top:8px">
-    <span>👁️ View &amp; adjust zoom/position before print</span>
+  <label class="chk-row" style="margin-top:10px">
+    <span>Preview &amp; adjust framing before print</span>
     <input type="checkbox" id="viewFirstChk" checked>
   </label>
-  <div class="btn-row">
-    <button type="button" class="btn ghost" id="viewBtn" disabled style="min-width:105px">👁️ View &amp; Adjust</button>
-    <button type="button" class="btn pri" id="makeBtn" disabled>🖼️ Make Print + QR</button>
-    <button type="button" class="btn ghost" id="origBtn" disabled>🖨️ Print Original</button>
+</div>
+
+<div class="card">
+  <div class="card-h"><span>Send from This Phone</span></div>
+  <div class="btn-row" style="margin-top:8px">
+    <label class="pick" for="cam">Take Photo</label><input id="cam" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+    <label class="pick alt" for="f">Choose Photos</label><input id="f" type="file" accept="image/jpeg,image/png,image/webp" multiple>
   </div>
+  <div id="list"></div>
+</div>
+</main>
+
+<div class="dock">
+  <div class="dock-in">
+    <div class="dock-meta"><span id="dockSelTxt">Select a photo to print</span><span id="dockTplTxt">Ready</span></div>
+    <div class="dock-row">
+      <button type="button" class="btn ghost" id="viewBtn" disabled>Reframe</button>
+      <button type="button" class="btn pri" id="makeBtn" disabled>Make Print + QR</button>
+      <button type="button" class="btn sec" id="origBtn" disabled>Original</button>
+    </div>
+  </div>
+</div>
+
+<div class="qr-fs" id="qrFsModal" hidden>
+  <img id="qrFsImg" alt="Guest QR fullscreen">
+  <p>Scan to Download Photo</p>
+  <small>Tap anywhere to close</small>
 </div>
 
 <div class="pv-ov" id="pvModal" hidden>
   <div class="pv-card">
     <div class="pv-head">
-      <b id="pvTitle">👁️ View &amp; Adjust Before Print</b>
+      <b id="pvTitle">View &amp; Adjust Framing</b>
       <span class="pill brand" id="pvMeta">Framed</span>
     </div>
     <div class="pv-scroll">
@@ -1459,7 +1544,7 @@ input[type=file]{display:none}
       <div class="hint" id="pvTip" style="text-align:center;margin-top:5px">Drag photo to move · Pinch to zoom · Tap a photo spot to switch</div>
       <div class="pv-spots" id="pvSpots" hidden></div>
       <div class="pv-ctl">
-        <div class="pv-ctl-h"><span>🔍 Zoom</span><span class="pill" id="pvZoomVal">100%</span></div>
+        <div class="pv-ctl-h"><span>Zoom</span><span class="pill" id="pvZoomVal">100%</span></div>
         <div class="pv-zrow">
           <button type="button" class="pv-zbtn" id="pvZoomOut" aria-label="Zoom out">−</button>
           <input type="range" id="pvZoomRange" min="100" max="300" step="5" value="100" aria-label="Zoom level">
@@ -1467,7 +1552,7 @@ input[type=file]{display:none}
         </div>
       </div>
       <div class="pv-ctl">
-        <div class="pv-ctl-h"><span>✋ Move / Reposition</span><span id="pvPosTxt" style="font-weight:700;color:#6B666C">Centered · 1.00×</span></div>
+        <div class="pv-ctl-h"><span>Move / Reposition</span><span id="pvPosTxt" style="font-weight:700;color:var(--dim)">Centered · 1.00×</span></div>
         <div class="pv-dpad">
           <span></span>
           <button type="button" class="pv-pbtn" id="pvUp">▲ Up</button>
@@ -1483,42 +1568,69 @@ input[type=file]{display:none}
     </div>
     <div class="pv-foot">
       <button type="button" class="btn ghost" id="pvCancel" style="flex:0 0 auto;min-width:86px">← Back</button>
-      <button type="button" class="btn pri" id="pvConfirm">✅ Make Print + QR</button>
+      <button type="button" class="btn pri" id="pvConfirm">Make Print + QR</button>
     </div>
   </div>
-</div>
-
-<div class="card">
-  <div class="card-h"><span>📱 Send Photos from This Phone</span></div>
-  <div class="btn-row" style="margin-top:4px">
-    <label class="pick" for="cam">📸 Take a Photo</label><input id="cam" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
-    <label class="pick alt" for="f">🖼️ Choose Photos</label><input id="f" type="file" accept="image/jpeg,image/png,image/webp" multiple>
-  </div>
-  <div id="list"></div>
 </div>
 
 <script src="/qr.js"></script>
 <script>
 var T=location.pathname.replace(/[/]+$/,"").replace(/[/]photos$/,"");
-var st=null,sel=[],qFilter="all",lastLaySig="",lastResSig="";
+var st=null,sel=[],qFilter="all",lastLaySig="",lastResSig="",lastPrSig="",qrDataUrl="";
 function $(i){return document.getElementById(i)}
 function cmd(q){return fetch(T+"/rove-cmd?"+q,{method:"POST"}).then(function(r){return r.json().catch(function(){return{}})}).then(function(j){setTimeout(poll,250);return j})}
 
+(function initTheme(){
+  var saved="";try{saved=localStorage.getItem("pb_rove_theme")||""}catch(e){}
+  if(saved==="light")document.body.classList.add("light");
+  function syncBtn(){var isL=document.body.classList.contains("light");$("themeBtn").textContent=isL?"☾":"☀"}
+  syncBtn();
+  $("themeBtn").onclick=function(){
+    document.body.classList.toggle("light");
+    try{localStorage.setItem("pb_rove_theme",document.body.classList.contains("light")?"light":"dark")}catch(e){}
+    syncBtn();
+  };
+})();
+$("tplToggleBtn").onclick=function(){
+  var b=$("tplBody"),open=b.hidden;b.hidden=!open;
+  $("tplToggleBtn").setAttribute("aria-expanded",open?"true":"false");
+  $("tplCaret").textContent=open?"Hide ▴":"Settings ▾";
+};
+$("qrFsModal").onclick=function(){$("qrFsModal").hidden=true};
+$("qfClearBtn").onclick=function(){sel=[];if(st)applyState(st)};
+
 function renderQr(url){
-  var box=$("resQrBox");box.innerHTML="";
+  var box=$("resQrBox");box.innerHTML="";qrDataUrl="";
   if(!url){$("resQrNote").textContent="Preparing QR link on laptop…";return}
   if(typeof qrcode==="function"){
-    try{var q=qrcode(0,"M");q.addData(url);q.make();var im=new Image();im.src=q.createDataURL(4,2);im.alt="Guest QR";box.appendChild(im)}catch(e){}
+    try{
+      var q=qrcode(0,"M");q.addData(url);q.make();
+      qrDataUrl=q.createDataURL(5,2);
+      var im=new Image();im.src=qrDataUrl;im.alt="Guest QR";
+      im.onclick=function(){if(qrDataUrl){$("qrFsImg").src=qrDataUrl;$("qrFsModal").hidden=false}};
+      box.appendChild(im);
+    }catch(e){}
   }
-  var a=document.createElement("a");a.href=url;a.target="_blank";a.style.cssText="display:block;font-size:11.5px;color:#C93D27;font-weight:700;margin-top:4px;word-break:break-all";
+  var a=document.createElement("a");a.href=url;a.target="_blank";a.style.cssText="display:block;font-size:11px;color:var(--accent);font-weight:700;margin-top:5px;word-break:break-all";
   a.textContent=url.replace(/^https?:[/][/]/,"");box.appendChild(a);
-  $("resQrNote").textContent="Show to guest to scan & save";
+  $("resQrNote").textContent="Tap QR to show guest fullscreen";
 }
 
 function applyState(s){
   st=s;
   var need=Math.max(1,Number(s.need)||1),rawShots=Math.max(1,Number(s.rawShots)||need);
-  $("needPill").textContent=need===1?"1 shot per print":(need+" shots per print");
+  var copies=Math.max(1,Math.min(20,Number(s.copies)||1));
+  $("needPill").textContent=need===1?"1 shot":(need+" shots");
+  $("tplSummary").textContent=s.activeLabel||"Template & Flow";
+  $("copyValTxt").textContent=copies+"×";
+  var tp=$("topPrinterPill");
+  if(s.printerName||copies>1){tp.hidden=false;tp.textContent=(s.printerName?s.printerName.slice(0,16)+" · ":"")+copies+"×"}else tp.hidden=true;
+
+  var chips=$("flowMetaChips");chips.innerHTML="";
+  if(s.autoOn){var c1=document.createElement("span");c1.className="pill auto";c1.textContent="Auto-Frame ON";chips.appendChild(c1)}
+  if(s.orientMode){var c2=document.createElement("span");c2.className="pill";c2.textContent="Auto Orientation";chips.appendChild(c2)}
+  if(s.printerName){var c3=document.createElement("span");c3.className="pill";c3.textContent="Printer: "+s.printerName;chips.appendChild(c3)}
+
   var lays=(s.layouts&&s.layouts.length)?s.layouts:[{key:"match",label:"Match Photobooth Layout"},{key:"solo",label:"Solo (1 photo)"}];
   var layByKey={};lays.forEach(function(l){layByKey[l.key]=l});
   var favs=Array.isArray(s.favorites)?s.favorites.filter(function(k){return !!layByKey[k]}):[];
@@ -1529,7 +1641,7 @@ function applyState(s){
     var info=layByKey[k];
     var b=document.createElement("button");b.type="button";
     b.className="fav-chip"+(k===s.layoutMode?" active":"");
-    b.textContent="⭐ "+info.label+(info.shots>1?" · "+info.shots:"");
+    b.textContent="★ "+info.label+(info.shots>1?" · "+info.shots:"");
     b.onclick=function(){cmd("do=config&layoutMode="+encodeURIComponent(k))};
     favBar.appendChild(b);
   });
@@ -1547,17 +1659,25 @@ function applyState(s){
       if(l.group){if(l.group!==curG){curG=l.group;gEl=document.createElement("optgroup");gEl.label=l.group;selEl.appendChild(gEl)}gEl.appendChild(o)}else selEl.appendChild(o);
     });
   }
+  var printers=Array.isArray(s.printers)?s.printers:[];
+  $("printerWrap").hidden=!printers.length;
+  var psig=JSON.stringify(printers)+"|"+(s.printerName||"");
+  if(printers.length&&psig!==lastPrSig){
+    lastPrSig=psig;
+    var ps=$("printerSel");ps.innerHTML="";
+    printers.forEach(function(pn){var o=document.createElement("option");o.value=pn;o.textContent=pn;if(pn===s.printerName)o.selected=true;ps.appendChild(o)});
+  }
   $("fillWrap").hidden=rawShots<=1;
   $("fillSel").value=s.fillMode==="repeat1"?"repeat1":"multi";
   $("orientChk").checked=!!s.orientMode;
   $("autoChk").checked=!!s.autoOn;
   $("flowHint").textContent=s.autoOn
     ?(s.orientMode
-      ?"⚡ Auto-Frame by Orientation is ON: Portrait and Landscape shots automatically use their assigned templates."
-      :("⚡ Auto-Frame is ON: Every "+(need===1?"1 new shot is":(need+" new shots are"))+" automatically placed into "+(s.activeLabel||"your template")+" with QR & print."))
+      ?"Auto-Frame by Orientation is ON: Portrait and Landscape shots automatically use their assigned templates."
+      :("Auto-Frame is ON: Every "+(need===1?"1 new shot is":(need+" new shots are"))+" placed into "+(s.activeLabel||"your template")+" automatically."))
     :(s.orientMode
-      ?"📐 Orientation Auto-Switch is ON: Tapping Portrait or Landscape photos automatically switches to the matching template."
-      :("Manual mode: Tap up to "+need+" photo"+(need>1?"s":"")+" in the queue below (picking 1 photo fills all spots), then tap Make Print + QR."));
+      ?"Orientation Auto-Switch is ON: Tapping Portrait or Landscape photos switches to the matching template."
+      :("Tap up to "+need+" photo"+(need>1?"s":"")+" below (1 photo fills all boxes), then tap Make Print + QR."));
 
   var q=s.queue||[];
   var validIds={},nPort=0,nLand=0;
@@ -1568,11 +1688,12 @@ function applyState(s){
   $("qfAll").textContent="All ("+q.length+")";$("qfAll").className="qf-btn"+(qFilter==="all"?" active":"");
   $("qfPort").textContent="▯ Portrait ("+nPort+")";$("qfPort").className="qf-btn port"+(qFilter==="portrait"?" active":"");
   $("qfLand").textContent="▭ Landscape ("+nLand+")";$("qfLand").className="qf-btn land"+(qFilter==="landscape"?" active":"");
+  $("qfClearBtn").hidden=!sel.length;
 
   $("qCount").textContent=q.length+(q.length===1?" photo":" photos");
   $("qHint").textContent=q.length
-    ?(need>1?"Tap up to "+need+" photos in order (1 photo repeats in all boxes), then Make Print + QR.":"Tap a photo below, then tap Make Print + QR.")
-    :"No photos in queue yet. Shoot with your DSLR or use Take a Photo below.";
+    ?(need>1?"Tap up to "+need+" photos in order (1 photo repeats in all boxes).":"Tap any photo below to select it for printing.")
+    :"No photos in queue yet. Shoot with your DSLR or use Take Photo below.";
 
   var shown=q.filter(function(it){
     if(qFilter==="portrait")return it.orient==="portrait";
@@ -1587,6 +1708,7 @@ function applyState(s){
     if(it.thumb){var im=new Image();im.src=it.thumb;im.alt=it.name||"photo";b.appendChild(im)}
     if(it.orient){var ob=document.createElement("span");ob.className="q-orient "+it.orient;ob.textContent=it.orient==="portrait"?"▯ Port":(it.orient==="landscape"?"▭ Land":"▢ Sq");b.appendChild(ob)}
     if(si>=0){var bd=document.createElement("span");bd.className="q-badge";bd.textContent=String(si+1);b.appendChild(bd)}
+    if(it.edited&&!it.used){var ed=document.createElement("span");ed.className="q-edit-tag";ed.textContent="Edited";b.appendChild(ed)}
     if(it.used){var dn=document.createElement("span");dn.className="q-done";dn.textContent="Printed ✓";b.appendChild(dn)}
     b.onclick=function(){
       var idx=sel.indexOf(it.id);
@@ -1599,6 +1721,8 @@ function applyState(s){
   $("viewBtn").disabled=!sel.length;
   $("makeBtn").disabled=!sel.length;
   $("origBtn").disabled=!sel.length;
+  $("dockSelTxt").textContent=sel.length?(sel.length+" / "+need+" selected"):"Tap a photo to print";
+  $("dockTplTxt").textContent=(s.activeLabel||"Ready")+(copies>1?" · "+copies+"×":"");
 
   var lr=s.lastResult;
   $("resCard").hidden=!lr;
@@ -1615,14 +1739,14 @@ var since="";
 function poll(){
   fetch(T+"/rove-state"+(since?"?since="+encodeURIComponent(since):""),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){
     if(j&&j.ok){
-      var c=$("conn");c.className="st ok";c.textContent="✓ Connected · "+(j.activeLabel||(st&&st.activeLabel)||"Photoman Ready")+(webQ.length?" · Uploading "+webQ.length+" queued…":"");
+      var c=$("conn");c.className="st ok";c.textContent="Connected · "+(j.activeLabel||(st&&st.activeLabel)||"Photoman Ready")+(webQ.length?" · Uploading "+webQ.length+"…":"");
       if(webQ.length&&!webDraining)drainWebQ();
       if(j.same)return;
       since=String(j.updatedAt||"");
       applyState(j);
     }
   }).catch(function(){
-    var c=$("conn");c.className="st bad";c.textContent="No connection to laptop. Join the Booth Wi-Fi."+(webQ.length?" ("+webQ.length+" queued — auto-sends on reconnect)":"");
+    var c=$("conn");c.className="st bad";c.textContent="No laptop connection · Join Booth Wi-Fi"+(webQ.length?" ("+webQ.length+" queued)":"");
   });
 }
 
@@ -1631,6 +1755,9 @@ $("favBtn").onclick=function(){if(st&&st.layoutMode)cmd("do=config&favToggle="+e
 $("fillSel").onchange=function(){cmd("do=config&fillMode="+encodeURIComponent(this.value))};
 $("orientChk").onchange=function(){cmd("do=config&orientMode="+(this.checked?"1":"0"))};
 $("autoChk").onchange=function(){cmd("do=config&autoOn="+(this.checked?"1":"0"))};
+$("printerSel").onchange=function(){if(this.value)cmd("do=config&printer="+encodeURIComponent(this.value))};
+$("copyDecBtn").onclick=function(){var n=Math.max(1,(Number(st&&st.copies)||1)-1);cmd("do=config&copies="+n)};
+$("copyIncBtn").onclick=function(){var n=Math.min(20,(Number(st&&st.copies)||1)+1);cmd("do=config&copies="+n)};
 $("qfBar").onclick=function(e){var b=e.target.closest&&e.target.closest("[data-qf]");if(!b)return;qFilter=b.getAttribute("data-qf")||"all";if(st)applyState(st)};
 var pvFirst=true;
 try{if(localStorage.getItem("pb_rove_view_first")==="0")pvFirst=false}catch(e){}
@@ -1725,9 +1852,9 @@ function pvNudge(dX,dY){
 function pvOpen(orig){
   if(!sel.length)return;
   pv.open=true;pv.orig=orig===true;pv.ids=pv.orig?[sel[0]]:sel.slice();pv.activeIdx=0;pv.boxes=[];pv.picks=[];pv.crops={};pv.ptrs={};pv.drag=null;pv.pinch=null;
-  $("pvTitle").textContent=pv.orig?"👁️ View & Adjust Original":"👁️ View & Adjust Before Print";
+  $("pvTitle").textContent=pv.orig?"View & Adjust Original":"View & Adjust Framing";
   $("pvMeta").textContent=pv.orig?"Original":((st&&st.activeLabel)||"Framed");
-  $("pvConfirm").textContent=pv.orig?"✅ Print Original":"✅ Make Print + QR";
+  $("pvConfirm").textContent=pv.orig?"Print Original":"Make Print + QR";
   $("pvTip").textContent="Drag photo to move · Pinch to zoom · Tap a photo spot to switch";
   $("pvImg").removeAttribute("src");
   $("pvModal").hidden=false;
@@ -1737,8 +1864,10 @@ function pvClose(){clearTimeout(pv.timer);pv.open=false;pv.ptrs={};pv.drag=null;
 function sendMakeNow(ids,orig,cropsObj){
   if(!ids||!ids.length)return;
   sel=[];
+  if(st)applyState(st);
   $("makeBtn").disabled=true;$("origBtn").disabled=true;$("viewBtn").disabled=true;
   var q="do=make"+(orig?"&original=1":"")+"&ids="+ids.join(",");
+  if(st&&Number(st.copies)>1)q+="&copies="+Math.max(1,Math.min(20,Number(st.copies)));
   if(cropsObj&&Object.keys(cropsObj).length)q+="&crops="+encodeURIComponent(JSON.stringify(cropsObj));
   cmd(q);
 }
@@ -1848,13 +1977,13 @@ function uploadOne(it){
     x.onload=function(){
       if(x.status===200){
         bar.style.width="100%";sp.className="st ok";sp.textContent="Sent ✓ Appearing in queue…";
-        var c=$("conn");if(c){c.className="st ok";c.textContent="✓ Connected · "+((st&&st.activeLabel)||"Photoman Ready")+(webQ.length>1?" · Uploading "+(webQ.length-1)+" queued…":"")}
+        var c=$("conn");if(c){c.className="st ok";c.textContent="Connected · "+((st&&st.activeLabel)||"Photoman Ready")+(webQ.length>1?" · Uploading "+(webQ.length-1)+"…":"")}
         res("ok");
       }
       else if(x.status===413){sp.className="st bad";sp.textContent="Skipped: photo too large (>80 MB).";res("drop")}
-      else{sp.className="st";sp.textContent="⏳ Queued — waiting for Booth ("+x.status+")…";res("retry")}
+      else{sp.className="st";sp.textContent="Queued — waiting for Booth ("+x.status+")…";res("retry")}
     };
-    x.onerror=x.ontimeout=function(){sp.className="st";sp.textContent="⏳ Offline queued — auto-sends once reconnected";res("retry")};
+    x.onerror=x.ontimeout=function(){sp.className="st";sp.textContent="Offline queued — auto-sends once reconnected";res("retry")};
     x.send(it.blob);
   });
 }
@@ -1881,7 +2010,7 @@ function pick(e){Array.prototype.forEach.call(e.target.files,enqueueFile);e.targ
 $("f").addEventListener("change",pick);$("cam").addEventListener("change",pick);
 window.addEventListener("online",function(){poll();drainWebQ()});
 qLoadAll().then(function(items){
-  items.forEach(function(it){if(!it||!it.id||!it.blob)return;mkRow(it.id,it.name,"⏳ Restored queued photo — waiting to reconnect…");webQ.push(it)});
+  items.forEach(function(it){if(!it||!it.id||!it.blob)return;mkRow(it.id,it.name,"Restored queued photo — waiting to reconnect…");webQ.push(it)});
   if(webQ.length)drainWebQ();
 });
 poll();setInterval(function(){if(!document.hidden){poll();if(webQ.length&&!webDraining)drainWebQ()}},1600);

@@ -12,6 +12,8 @@ protocol RovingStudioDelegate: AnyObject {
     func studioSendPhotoToLaptopDesk(url: URL, edit: PhotoEdit)
     func studioPresenterViewController() -> UIViewController
     func studioShowToast(_ message: String)
+    /// Opens the Session Gallery grid (used by the top Grid button in Studio).
+    func studioOpenSessionGallery()
     /// The laptop desk's "My presets" (empty until the desk QR is scanned / the desk has none).
     func studioDeskEditPresets() -> [DeskEditPreset]
     /// Asks the laptop for its current "My presets"; onDone runs on the main thread when they arrived.
@@ -21,18 +23,16 @@ protocol RovingStudioDelegate: AnyObject {
 /**
  * RovingStudioOverlay — Zero-lag Photoman Wireless Studio UI for iOS (iPhone & iPad).
  *
- * Designed for fast one-thumb event operation with zero button clutter:
- *   1. Clean Studio Stage: compact top Camera & Printer pills, swipeable framed photos,
- *      floating [✂️ Crop & Edit] + [🖨️ Print Photo] quick pills, and bottom LIVE / Shutter / Modes dock.
- *   2. Dedicated 4-Tab Printing Processes Hub:
- *        - Tab 0 [🖨️ Print]    : Instant single-shot print (framed preview, copies, paper, Print Now + Add to Queue)
- *        - Tab 1 [⚡ Auto]     : Hands-free Auto-Print mode (master ON/OFF, default copies, paper, event frame)
- *        - Tab 2 [📋 Queue]    : Batch Print Queue manager (Print All, Retry Failed, Clear Done, per-job controls)
- *        - Tab 3 [📡 Printers] : Auto-connect printer hub (Wi-Fi Direct Epson L8050/SELPHY, AirPrint, BLE, Laptop)
- *   3. Full-Screen Snapseed-Style Editor:
- *        - Interactive 60fps pinch-zoom / 1-finger pan / rotate / straighten / aspect crop canvas
- *          with rule-of-thirds grid & live PNG overlay alignment
- *        - Tune & Presets tab (Exposure, Contrast, Shadows, Saturation, Warmth, 1-tap Presets, Hold Compare)
+ * Designed for fast one-thumb dark-venue operation:
+ *   1. Clean Dark Studio Stage: compact Camera / Printer / Grid pills, swipeable framed photos,
+ *      direct [✎ Edit] [Print] [To Desk] actions, 24-shot scrollable bottom filmstrip scrubber,
+ *      and LIVE / Shutter / Modes dock.
+ *   2. Dedicated 4-Tab Printing Processes Hub (Print / Auto / Queue / Printers).
+ *   3. Full-Screen Lightroom-Style Mobile Editor:
+ *        - Pinned photo + toggleable live RGB histogram HUD + press-and-hold compare + draggable Before/After split
+ *        - 60-step Undo/Redo, 1-tap Auto Fix, Copy/Paste settings, Preset Strength (0–150%)
+ *        - 8-tool bottom icon rail: Looks (live preview cards + synced Desk presets), Light, Colour,
+ *          8-colour HSL Mixer, Effects (Clarity/Dehaze/Vignette/Grain), Skin, AI/Local Masks, Crop & Reframe.
  */
 final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
 
@@ -40,6 +40,16 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
     static let tabAuto = 1
     static let tabQueue = 2
     static let tabPrinters = 3
+
+    private static let toolLooks = 0
+    private static let toolLight = 1
+    private static let toolColor = 2
+    private static let toolHsl = 3
+    private static let toolEffects = 4
+    private static let toolSkin = 5
+    private static let toolMasks = 6
+    private static let toolCrop = 7
+    private static let maxHistory = 60
 
     struct StudioShot {
         let url: URL
@@ -58,6 +68,8 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
     private var studioVisibleFlag = false
     private var stageRenderGen = 0
     private var sheetRenderGen = 0
+    private var histGen = 0
+    private var lookThumbGen = 0
 
     private var applyToneToNewShots = false
     private var defaultToneTemplate = PhotoEdit()
@@ -72,13 +84,16 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
     private let camPillBtn = UIButton(type: .system)
     private let printerPillBtn = UIButton(type: .system)
 
-    // Stage
+    // Stage & Filmstrip
     private let stageImageView = UIImageView()
     private let emptyBox = UIStackView()
     private let liveBadge = UILabel()
     private let editedBadge = UILabel()
     private let stageQuickRow = UIStackView()
     private let counterLabel = UILabel()
+    private let filmstripScroll = UIScrollView()
+    private let filmstripStack = UIStackView()
+    private var filmstripThumbCache: [String: UIImage] = [:]
 
     // Bottom dock
     private let liveToggleBtn = UIButton(type: .system)
@@ -124,13 +139,47 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
     private let printersStatusLabel = UILabel()
     private let printersListStack = UIStackView()
 
-    // Snapseed-Style Editor Overlay
+    // Lightroom-Style Mobile Editor Overlay
     private let editorOverlay = UIView()
     let cropCanvas = SnapseedCropCanvasView()
-    private let editorTabCropBtn = UIButton(type: .system)
-    private let editorTabTuneBtn = UIButton(type: .system)
-    private let editorTabLookBtn = UIButton(type: .system)
-    let editorLookPane = UIView()
+    private let undoBtn = UIButton(type: .system)
+    private let redoBtn = UIButton(type: .system)
+    private let autoFixBtn = UIButton(type: .system)
+    private let splitBtn = UIButton(type: .system)
+    private let moreBtn = UIButton(type: .system)
+    private let histogramView = RgbHistogramView()
+    private let histPillBtn = UIButton(type: .system)
+    private var histogramVisible = true
+
+    private var activeTool = RovingStudioOverlay.toolLooks
+    private var toolRailButtons: [UIButton] = []
+    private var toolPanes: [UIView] = []
+
+    // Tool 0: Looks
+    private let paneLooks = UIView()
+    private let looksCardsStack = UIStackView()
+    private var presetAmountSlider: StudioSliderRow!
+    private var looksThumbBase: UIImage?
+    private var lookThumbCache: [String: UIImage] = [:]
+
+    // Tools 1, 2, 4: Light, Colour, Effects
+    private let paneLight = UIView()
+    private let paneColor = UIView()
+    private let paneEffects = UIView()
+    private var developSliders: [String: StudioSliderRow] = [:]
+
+    // Tool 3: HSL Mixer
+    private let paneHsl = UIView()
+    private var selectedHslBand = 0
+    private var hslDotButtons: [UIButton] = []
+    private let hslBandLabel = UILabel()
+    private var hslHueSlider: StudioSliderRow!
+    private var hslSatSlider: StudioSliderRow!
+    private var hslLumSlider: StudioSliderRow!
+
+    // Tool 5 & 6: Skin & Masks
+    let paneSkin = UIView()
+    let paneMasks = UIView()
     let lookSkinSwitch = UISwitch()
     let lookSkinBox = UIStackView()
     let lookChipsHolder = UIStackView()
@@ -141,21 +190,23 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
     var lookErase = false
     var lookDrag = ""
     var lookDragOffset = CGPoint.zero
-    var lookTab = false
+    var lookMasksTabActive = false
     var lookBrushRadius: CGFloat = 0.04
     var lookBrushFeather = 50
     var lookSmallCache: (UIImage, DeskLook.Small)?
-    private let editorCropPane = UIStackView()
-    private let editorTunePane = UIView()
-    private let straightenLabel = UILabel()
-    private let straightenSlider = UISlider()
+
+    // Tool 7: Crop & Reframe
+    private let paneCrop = UIView()
+    private var straightenRow: StudioSliderRow!
     private let aspectChipsStack = UIStackView()
-    private let presetChipsStack = UIStackView()
-    private let applyDefaultsSwitch = UISwitch()
-    private var tuneSliders: [String: (UILabel, UISlider, String)] = [:]
+
+    // Editor Session State (Undo/Redo + Copy/Paste)
     private var editorShotUrl: URL?
     var editorDraft = PhotoEdit()
     var editorSyncing = false
+    private var historyStack: [PhotoEdit] = []
+    private var historyIndex = -1
+    private var copiedLook: PhotoEdit?
 
     // Wireless Camera Modal
     private let cameraModalBackdrop = UIView()
@@ -169,7 +220,7 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         self.printerMgr = printerMgr
         super.init(frame: .zero)
         isHidden = true
-        backgroundColor = studioColor("#0D0D10")
+        backgroundColor = studioColor("#0C0C10")
         buildLayout()
     }
 
@@ -244,6 +295,26 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         }
     }
 
+    func openEditorForFile(url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            delegate?.studioShowToast("Photo file not found on device")
+            return
+        }
+        stateLock.lock()
+        if let idx = shots.firstIndex(where: { $0.url.path == url.path }) {
+            currentIndex = idx
+        } else {
+            let df = DateFormatter()
+            df.dateFormat = "HH:mm:ss"
+            let dt = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
+            shots.insert(StudioShot(url: url, timeStr: df.string(from: dt), edit: PhotoEdit()), at: 0)
+            currentIndex = 0
+        }
+        stateLock.unlock()
+        if isHidden { showStudio() }
+        openSnapseedEditor()
+    }
+
     func openSnapseedEditor() {
         stateLock.lock()
         guard !shots.isEmpty else { stateLock.unlock(); return }
@@ -256,22 +327,30 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         printHubBackdrop.isHidden = true
         editorShotUrl = target.url
         editorDraft = target.edit
+        resetHistory(with: editorDraft)
         lookSel = -1; lookOverlay = false; lookSkinOpen = false; lookDrag = ""
+        looksThumbBase = nil
+        lookThumbCache.removeAll()
         editorOverlay.isHidden = false
         bringSubviewToFront(editorOverlay)
-        selectEditorTab(0)
+        selectEditorTool(Self.toolLooks)
 
         let paper = printerMgr.paperFor(printerMgr.activePaperKey)
         cropCanvas.paperIsTwoUp = paper.twoUp
         cropCanvas.paperAspect = paper.twoUp ? (1.0 / 3.0) : CGFloat(min(paper.widthMm, paper.heightMm) / max(paper.widthMm, paper.heightMm))
         cropCanvas.baseImage = nil
-        cropCanvas.edit = editorDraft
+        cropCanvas.splitCompare = false
+        cropCanvas.splitPos = 0.5
         cropCanvas.comparingOriginal = false
+        cropCanvas.edit = editorDraft
+        updateSplitButtonUi()
+        updateHistogramVisibility()
         syncEditorControls()
+
         // Presets saved on the laptop desk since the last check show up without restarting the app.
         delegate?.studioRefreshDeskEditPresets { [weak self] in
             guard let self = self, !self.editorOverlay.isHidden else { return }
-            self.syncEditorControls()
+            self.rebuildLookCards()
         }
 
         stateLock.lock(); sheetRenderGen += 1; let gen = sheetRenderGen; stateLock.unlock()
@@ -282,12 +361,15 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
             if stale { return }
             let base = self.printerMgr.loadBasePreviewImage(sourceUrl: target.url, maxPixelSize: 1280)
             let ov = self.printerMgr.loadOverlayPreviewImage(overlayPath: ovPath, maxPixelSize: 1280)
+            let thumbBase = base.map { Self.makeSmallThumb($0, maxSide: 140) }
             DispatchQueue.main.async { [weak self] in
                 guard let self = self else { return }
                 self.stateLock.lock(); let ok = (gen == self.sheetRenderGen); self.stateLock.unlock()
                 if ok && !self.editorOverlay.isHidden {
+                    self.looksThumbBase = thumbBase
                     self.cropCanvas.baseImage = base
                     self.cropCanvas.overlayImage = ov
+                    self.rebuildLookCards()
                 }
             }
         }
@@ -404,32 +486,36 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
             rootStack.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor)
         ])
 
-        // 1. Compact Top Status Bar: [←] [📡 Camera] [🖨️ Printer]
+        // 1. Compact Top Status Bar: [←] [Camera] [Printer] [Grid]
         let topBar = UIStackView()
         topBar.axis = .horizontal
         topBar.alignment = .center
-        topBar.spacing = 8
+        topBar.spacing = 7
         topBar.backgroundColor = studioColor("#13131A")
         topBar.layoutMargins = UIEdgeInsets(top: 8, left: 10, bottom: 8, right: 10)
         topBar.isLayoutMarginsRelativeArrangement = true
 
-        let backBtn = makePill("←", bg: "#252532", fg: .white, action: #selector(backTapped))
-        backBtn.widthAnchor.constraint(equalToConstant: 42).isActive = true
+        let backBtn = makePill("←", bg: "#242432", fg: .white, action: #selector(backTapped))
+        backBtn.widthAnchor.constraint(equalToConstant: 38).isActive = true
 
-        configurePill(camPillBtn, title: "📡 Camera", bg: "#4A2320", fg: .white, action: #selector(camPillTapped))
+        configurePill(camPillBtn, title: "Camera", bg: "#3B1E1C", fg: .white, action: #selector(camPillTapped))
         camPillBtn.titleLabel?.lineBreakMode = .byTruncatingTail
-        configurePill(printerPillBtn, title: "🖨️ Printer", bg: "#4A2320", fg: .white, action: #selector(printerPillTapped))
+        configurePill(printerPillBtn, title: "Printer", bg: "#3B1E1C", fg: .white, action: #selector(printerPillTapped))
         printerPillBtn.titleLabel?.lineBreakMode = .byTruncatingTail
+
+        let gridBtn = makePill("Grid", bg: "#242432", fg: studioColor("#E2DFEA"), action: #selector(gridTapped))
+        gridBtn.widthAnchor.constraint(equalToConstant: 52).isActive = true
 
         topBar.addArrangedSubview(backBtn)
         topBar.addArrangedSubview(camPillBtn)
         topBar.addArrangedSubview(printerPillBtn)
-        camPillBtn.widthAnchor.constraint(equalTo: printerPillBtn.widthAnchor, multiplier: 0.9).isActive = true
+        topBar.addArrangedSubview(gridBtn)
+        camPillBtn.widthAnchor.constraint(equalTo: printerPillBtn.widthAnchor, multiplier: 0.92).isActive = true
         rootStack.addArrangedSubview(topBar)
 
         // 2. Center Full-Bleed Stage
         let stageContainer = UIView()
-        stageContainer.backgroundColor = studioColor("#0A0A0D")
+        stageContainer.backgroundColor = studioColor("#09090D")
         stageContainer.translatesAutoresizingMaskIntoConstraints = false
         stageContainer.setContentHuggingPriority(.defaultLow, for: .vertical)
 
@@ -452,20 +538,16 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         emptyBox.alignment = .center
         emptyBox.spacing = 8
         emptyBox.translatesAutoresizingMaskIntoConstraints = false
-        let emptyIcon = UILabel()
-        emptyIcon.text = "📸"
-        emptyIcon.font = .systemFont(ofSize: 44)
         let emptyTitle = UILabel()
-        emptyTitle.text = "Wireless Photoman Studio"
-        emptyTitle.font = .boldSystemFont(ofSize: 19)
-        emptyTitle.textColor = .white
+        emptyTitle.text = "Photoman Studio"
+        emptyTitle.font = .boldSystemFont(ofSize: 20)
+        emptyTitle.textColor = studioColor("#F4F2F8")
         let emptySub = UILabel()
-        emptySub.text = "Connect camera via Wi-Fi / FTP / USB and auto-connect any Wi-Fi Direct, AirPrint, Bluetooth, or Laptop printer."
+        emptySub.text = "Connect your camera over Wi-Fi, FTP, or USB to shoot, grade in Lightroom style, and print on the spot."
         emptySub.font = .systemFont(ofSize: 12.5)
-        emptySub.textColor = studioColor("#9A95A5")
+        emptySub.textColor = studioColor("#9B97A8")
         emptySub.textAlignment = .center
         emptySub.numberOfLines = 0
-        emptyBox.addArrangedSubview(emptyIcon)
         emptyBox.addArrangedSubview(emptyTitle)
         emptyBox.addArrangedSubview(emptySub)
 
@@ -474,15 +556,15 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         eStack.spacing = 8
         eStack.translatesAutoresizingMaskIntoConstraints = false
         eStack.widthAnchor.constraint(equalToConstant: 248).isActive = true
-        eStack.addArrangedSubview(makeActionBtn("📡 Connect Camera (Wi-Fi / FTP)", bg: "#C93D27", height: 42, action: #selector(camPillTapped)))
-        eStack.addArrangedSubview(makeActionBtn("🖨️ Printing Modes & Printers", bg: "#1B7358", height: 42, action: #selector(printerPillTapped)))
-        eStack.addArrangedSubview(makeActionBtn("🖼️ Pick PNG Event Frame", bg: "#3B384A", height: 42, action: #selector(pickOverlayTapped)))
-        eStack.addArrangedSubview(makeActionBtn("📱 Shoot with iPhone Camera", bg: "#252532", height: 42, action: #selector(phoneCamTapped)))
+        eStack.addArrangedSubview(makeActionBtn("Connect Camera (Wi-Fi / FTP)", bg: "#D9462F", height: 42, action: #selector(camPillTapped)))
+        eStack.addArrangedSubview(makeActionBtn("Printers & Auto-Print", bg: "#1B7358", height: 42, action: #selector(printerPillTapped)))
+        eStack.addArrangedSubview(makeActionBtn("Pick PNG Event Frame", bg: "#2B2B3A", height: 42, action: #selector(pickOverlayTapped)))
+        eStack.addArrangedSubview(makeActionBtn("Shoot with iPhone Camera", bg: "#22222E", height: 42, action: #selector(phoneCamTapped)))
         emptyBox.addArrangedSubview(eStack)
         stageContainer.addSubview(emptyBox)
 
         // Floating Badges
-        liveBadge.text = "  ● LIVE VIEW  "
+        liveBadge.text = "  ● LIVE  "
         liveBadge.font = .boldSystemFont(ofSize: 11)
         liveBadge.textColor = .white
         liveBadge.backgroundColor = studioColor("#DC2626")
@@ -492,27 +574,35 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         liveBadge.translatesAutoresizingMaskIntoConstraints = false
         stageContainer.addSubview(liveBadge)
 
-        editedBadge.text = "  ✨ Edited  "
+        editedBadge.text = "  ● Edited  "
         editedBadge.font = .boldSystemFont(ofSize: 11)
         editedBadge.textColor = .white
-        editedBadge.backgroundColor = studioColor("#4F46E5").withAlphaComponent(0.9)
+        editedBadge.backgroundColor = studioColor("#D9462F").withAlphaComponent(0.92)
         editedBadge.layer.cornerRadius = 10
         editedBadge.layer.masksToBounds = true
         editedBadge.isHidden = true
         editedBadge.translatesAutoresizingMaskIntoConstraints = false
         stageContainer.addSubview(editedBadge)
 
-        // Floating Quick 2-Button Pill Bar: [✂️ Crop & Edit] [🖨️ Print Photo]
+        // Floating Direct Action Bar: [✎ Edit] [Print] [To Desk]
         stageQuickRow.axis = .horizontal
-        stageQuickRow.spacing = 10
+        stageQuickRow.spacing = 8
         stageQuickRow.isHidden = true
         stageQuickRow.translatesAutoresizingMaskIntoConstraints = false
-        let editPill = makePill("✂️ Crop & Edit", bg: "#2A2A3B", fg: .white, action: #selector(openEditorTapped))
+        let editPill = makePill("✎ Edit", bg: "#D9462F", fg: .white, action: #selector(openEditorTapped))
         editPill.layer.cornerRadius = 18
-        let printPill = makePill("🖨️ Print Photo", bg: "#1B7358", fg: .white, action: #selector(stageTapped))
+        editPill.contentEdgeInsets = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+        let printPill = makePill("Print", bg: "#1B7358", fg: .white, action: #selector(stageTapped))
         printPill.layer.cornerRadius = 18
+        printPill.contentEdgeInsets = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+        let deskPill = makePill("To Desk", bg: "#242432", fg: studioColor("#F4F2F8"), action: #selector(stageSendToDeskTapped))
+        deskPill.layer.cornerRadius = 18
+        deskPill.contentEdgeInsets = UIEdgeInsets(top: 8, left: 14, bottom: 8, right: 14)
+        deskPill.layer.borderWidth = 1
+        deskPill.layer.borderColor = studioColor("#38384D").cgColor
         stageQuickRow.addArrangedSubview(editPill)
         stageQuickRow.addArrangedSubview(printPill)
+        stageQuickRow.addArrangedSubview(deskPill)
         stageContainer.addSubview(stageQuickRow)
 
         NSLayoutConstraint.activate([
@@ -536,50 +626,72 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
 
             stageQuickRow.centerXAnchor.constraint(equalTo: stageContainer.centerXAnchor),
             stageQuickRow.bottomAnchor.constraint(equalTo: stageContainer.bottomAnchor, constant: -10),
-            stageQuickRow.heightAnchor.constraint(equalToConstant: 38)
+            stageQuickRow.heightAnchor.constraint(equalToConstant: 36)
         ])
         rootStack.addArrangedSubview(stageContainer)
 
-        // 3. Counter Strip
-        counterLabel.text = "0 / 0 · Take a shot or press camera shutter"
-        counterLabel.font = .systemFont(ofSize: 11.5, weight: .medium)
-        counterLabel.textColor = studioColor("#A5A1AD")
-        counterLabel.textAlignment = .center
-        counterLabel.backgroundColor = studioColor("#14141A")
-        counterLabel.translatesAutoresizingMaskIntoConstraints = false
-        counterLabel.heightAnchor.constraint(equalToConstant: 24).isActive = true
-        rootStack.addArrangedSubview(counterLabel)
+        // 3. Counter + 24-Shot Scrollable Filmstrip Scrubber
+        let stripWrap = UIStackView()
+        stripWrap.axis = .vertical
+        stripWrap.spacing = 4
+        stripWrap.backgroundColor = studioColor("#111117")
+        stripWrap.layoutMargins = UIEdgeInsets(top: 5, left: 10, bottom: 6, right: 10)
+        stripWrap.isLayoutMarginsRelativeArrangement = true
 
-        // 4. Clean Bottom Dock: [LIVE] · (Shutter) · [🖨️ Modes]
+        counterLabel.text = "0 / 0 · Take a shot or press camera shutter"
+        counterLabel.font = .systemFont(ofSize: 11, weight: .semibold)
+        counterLabel.textColor = studioColor("#9B97A8")
+        counterLabel.textAlignment = .center
+        stripWrap.addArrangedSubview(counterLabel)
+
+        filmstripScroll.showsHorizontalScrollIndicator = false
+        filmstripScroll.isHidden = true
+        filmstripScroll.heightAnchor.constraint(equalToConstant: 50).isActive = true
+        filmstripStack.axis = .horizontal
+        filmstripStack.spacing = 6
+        filmstripStack.alignment = .center
+        filmstripStack.translatesAutoresizingMaskIntoConstraints = false
+        filmstripScroll.addSubview(filmstripStack)
+        NSLayoutConstraint.activate([
+            filmstripStack.topAnchor.constraint(equalTo: filmstripScroll.topAnchor),
+            filmstripStack.bottomAnchor.constraint(equalTo: filmstripScroll.bottomAnchor),
+            filmstripStack.leadingAnchor.constraint(equalTo: filmstripScroll.leadingAnchor),
+            filmstripStack.trailingAnchor.constraint(equalTo: filmstripScroll.trailingAnchor),
+            filmstripStack.heightAnchor.constraint(equalToConstant: 50)
+        ])
+        stripWrap.addArrangedSubview(filmstripScroll)
+        rootStack.addArrangedSubview(stripWrap)
+
+        // 4. Clean Bottom Dock: [LIVE] · (Shutter) · [Modes]
         let bottomBar = UIView()
-        bottomBar.backgroundColor = studioColor("#14141A")
+        bottomBar.backgroundColor = studioColor("#13131A")
         bottomBar.translatesAutoresizingMaskIntoConstraints = false
-        bottomBar.heightAnchor.constraint(equalToConstant: 92).isActive = true
+        bottomBar.heightAnchor.constraint(equalToConstant: 84).isActive = true
 
         liveToggleBtn.setTitle("LIVE\nOff", for: .normal)
         liveToggleBtn.titleLabel?.numberOfLines = 2
         liveToggleBtn.titleLabel?.textAlignment = .center
         liveToggleBtn.titleLabel?.font = .boldSystemFont(ofSize: 12)
         liveToggleBtn.setTitleColor(studioColor("#D4D1DC"), for: .normal)
-        liveToggleBtn.backgroundColor = studioColor("#242430")
+        liveToggleBtn.backgroundColor = studioColor("#242432")
         liveToggleBtn.layer.cornerRadius = 14
         liveToggleBtn.translatesAutoresizingMaskIntoConstraints = false
         liveToggleBtn.addTarget(self, action: #selector(liveViewTapped), for: .touchUpInside)
 
         shutterBtn.setTitle("", for: .normal)
         shutterBtn.backgroundColor = .white
-        shutterBtn.layer.cornerRadius = 36
-        shutterBtn.layer.borderWidth = 4
-        shutterBtn.layer.borderColor = studioColor("#C93D27").cgColor
+        shutterBtn.layer.cornerRadius = 33
+        shutterBtn.layer.borderWidth = 3.5
+        shutterBtn.layer.borderColor = studioColor("#D9462F").cgColor
         shutterBtn.translatesAutoresizingMaskIntoConstraints = false
         shutterBtn.addTarget(self, action: #selector(shutterTapped), for: .touchUpInside)
 
-        modesDockBtn.setTitle("🖨️ Modes\nManual", for: .normal)
+        modesDockBtn.setTitle("Print Hub\nManual", for: .normal)
         modesDockBtn.titleLabel?.numberOfLines = 2
         modesDockBtn.titleLabel?.textAlignment = .center
         modesDockBtn.titleLabel?.font = .boldSystemFont(ofSize: 12)
         modesDockBtn.setTitleColor(.white, for: .normal)
-        modesDockBtn.backgroundColor = studioColor("#242430")
+        modesDockBtn.backgroundColor = studioColor("#242432")
         modesDockBtn.layer.cornerRadius = 14
         modesDockBtn.translatesAutoresizingMaskIntoConstraints = false
         modesDockBtn.addTarget(self, action: #selector(modesDockTapped), for: .touchUpInside)
@@ -591,18 +703,18 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         NSLayoutConstraint.activate([
             shutterBtn.centerXAnchor.constraint(equalTo: bottomBar.centerXAnchor),
             shutterBtn.centerYAnchor.constraint(equalTo: bottomBar.centerYAnchor),
-            shutterBtn.widthAnchor.constraint(equalToConstant: 72),
-            shutterBtn.heightAnchor.constraint(equalToConstant: 72),
+            shutterBtn.widthAnchor.constraint(equalToConstant: 66),
+            shutterBtn.heightAnchor.constraint(equalToConstant: 66),
 
             liveToggleBtn.leadingAnchor.constraint(equalTo: bottomBar.leadingAnchor, constant: 16),
             liveToggleBtn.trailingAnchor.constraint(equalTo: shutterBtn.leadingAnchor, constant: -16),
             liveToggleBtn.centerYAnchor.constraint(equalTo: bottomBar.centerYAnchor),
-            liveToggleBtn.heightAnchor.constraint(equalToConstant: 52),
+            liveToggleBtn.heightAnchor.constraint(equalToConstant: 48),
 
             modesDockBtn.leadingAnchor.constraint(equalTo: shutterBtn.trailingAnchor, constant: 16),
             modesDockBtn.trailingAnchor.constraint(equalTo: bottomBar.trailingAnchor, constant: -16),
             modesDockBtn.centerYAnchor.constraint(equalTo: bottomBar.centerYAnchor),
-            modesDockBtn.heightAnchor.constraint(equalToConstant: 52)
+            modesDockBtn.heightAnchor.constraint(equalToConstant: 48)
         ])
         rootStack.addArrangedSubview(bottomBar)
 
@@ -1032,7 +1144,7 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         }
         instShot = shot
         if let s = shot {
-            instMetaLabel.text = "Shot \(s.timeStr)" + (s.edit.hasAnyEdits ? " · ✨ Edited" : "")
+            instMetaLabel.text = "Shot \(s.timeStr)" + (s.edit.hasVisualEdits ? " · Edited" : "")
             stateLock.lock(); sheetRenderGen += 1; let gen = sheetRenderGen; stateLock.unlock()
             let ovPath = printerMgr.activeOverlayPath
             let ed = s.edit
@@ -1192,7 +1304,42 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         }
     }
 
-    // MARK: - SNAPSEED-STYLE FULL-SCREEN REFRAME, CROP & TUNE EDITOR
+    // MARK: - LIGHTROOM-STYLE FULL-SCREEN MOBILE EDITOR
+
+    private static func makeSmallThumb(_ img: UIImage, maxSide: CGFloat) -> UIImage {
+        let w = max(1, img.size.width), h = max(1, img.size.height)
+        let k = min(1.0, maxSide / max(w, h))
+        let sz = CGSize(width: max(2, (w * k).rounded()), height: max(2, (h * k).rounded()))
+        let fmt = UIGraphicsImageRendererFormat.default(); fmt.scale = 1; fmt.opaque = true
+        return UIGraphicsImageRenderer(size: sz, format: fmt).image(actions: { _ in
+            img.draw(in: CGRect(origin: .zero, size: sz))
+        })
+    }
+
+    private func makeEditorScrollContainer(in host: UIView) -> UIStackView {
+        let sc = UIScrollView()
+        sc.showsVerticalScrollIndicator = true
+        sc.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(sc)
+        NSLayoutConstraint.activate([
+            sc.topAnchor.constraint(equalTo: host.topAnchor),
+            sc.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            sc.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+            sc.bottomAnchor.constraint(equalTo: host.bottomAnchor)
+        ])
+        let col = UIStackView()
+        col.axis = .vertical
+        col.spacing = 6
+        col.translatesAutoresizingMaskIntoConstraints = false
+        sc.addSubview(col)
+        NSLayoutConstraint.activate([
+            col.topAnchor.constraint(equalTo: sc.contentLayoutGuide.topAnchor, constant: 8),
+            col.leadingAnchor.constraint(equalTo: sc.frameLayoutGuide.leadingAnchor, constant: 14),
+            col.trailingAnchor.constraint(equalTo: sc.frameLayoutGuide.trailingAnchor, constant: -14),
+            col.bottomAnchor.constraint(equalTo: sc.contentLayoutGuide.bottomAnchor, constant: -10)
+        ])
+        return col
+    }
 
     private func buildSnapseedEditorOverlay() {
         editorOverlay.backgroundColor = studioColor("#0B0B0F")
@@ -1218,100 +1365,394 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
             col.bottomAnchor.constraint(equalTo: editorOverlay.safeAreaLayoutGuide.bottomAnchor)
         ])
 
-        // Top bar: [Cancel] [👁 Hold] [↺]  spacer  [✓ Save] [🖨️ Print]
+        // 1. Clean Lightroom Top Bar: [✕] [↶] [↷]  spacer  [✦ Auto] [◫] [⋯] [✓ Save]
         let topBar = UIStackView()
         topBar.axis = .horizontal
         topBar.alignment = .center
-        topBar.spacing = 6
-        topBar.backgroundColor = studioColor("#14141B")
-        topBar.layoutMargins = UIEdgeInsets(top: 8, left: 10, bottom: 8, right: 10)
+        topBar.spacing = 5
+        topBar.backgroundColor = studioColor("#13131A")
+        topBar.layoutMargins = UIEdgeInsets(top: 7, left: 8, bottom: 7, right: 8)
         topBar.isLayoutMarginsRelativeArrangement = true
 
-        let cancelBtn = makePill("Cancel", bg: "#252532", fg: .white, action: #selector(cancelEditorTapped))
-        let holdBtn = UIButton(type: .system)
-        holdBtn.setTitle("👁 Hold", for: .normal)
-        holdBtn.setTitleColor(.white, for: .normal)
-        holdBtn.titleLabel?.font = .boldSystemFont(ofSize: 12)
-        holdBtn.backgroundColor = studioColor("#252532")
-        holdBtn.layer.cornerRadius = 10
-        holdBtn.contentEdgeInsets = UIEdgeInsets(top: 7, left: 10, bottom: 7, right: 10)
-        holdBtn.addTarget(self, action: #selector(compareDown), for: .touchDown)
-        holdBtn.addTarget(self, action: #selector(compareUp), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        let iconInsets = UIEdgeInsets(top: 7, left: 2, bottom: 7, right: 2)
+        let compactTextInsets = UIEdgeInsets(top: 7, left: 8, bottom: 7, right: 8)
 
-        let resetBtn = makePill("↺", bg: "#252532", fg: .white, action: #selector(resetAllEditorTapped))
+        let cancelBtn = makePill("✕", bg: "#242432", fg: .white, action: #selector(cancelEditorTapped))
+        cancelBtn.contentEdgeInsets = iconInsets
+        cancelBtn.widthAnchor.constraint(equalToConstant: 34).isActive = true
+
+        configurePill(undoBtn, title: "↶", bg: "#242432", fg: .white, action: #selector(undoEditorTapped))
+        undoBtn.contentEdgeInsets = iconInsets
+        undoBtn.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        configurePill(redoBtn, title: "↷", bg: "#242432", fg: .white, action: #selector(redoEditorTapped))
+        redoBtn.contentEdgeInsets = iconInsets
+        redoBtn.widthAnchor.constraint(equalToConstant: 34).isActive = true
+
         let spacer = UIView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        configurePill(autoFixBtn, title: "✦ Auto", bg: "#242432", fg: studioColor("#F59E0B"), action: #selector(autoFixEditorTapped))
+        autoFixBtn.contentEdgeInsets = compactTextInsets
+        configurePill(splitBtn, title: "◫", bg: "#242432", fg: .white, action: #selector(toggleSplitCompareTapped))
+        splitBtn.contentEdgeInsets = iconInsets
+        splitBtn.widthAnchor.constraint(equalToConstant: 34).isActive = true
+        configurePill(moreBtn, title: "⋯", bg: "#242432", fg: .white, action: #selector(showEditorMoreSheet))
+        moreBtn.contentEdgeInsets = iconInsets
+        moreBtn.widthAnchor.constraint(equalToConstant: 34).isActive = true
+
         let saveBtn = makePill("✓ Save", bg: "#1B7358", fg: .white, action: #selector(saveEditorTapped))
-        let printBtn = makePill("🖨️ Print", bg: "#C93D27", fg: .white, action: #selector(saveAndPrintEditorTapped))
+        saveBtn.contentEdgeInsets = compactTextInsets
 
         topBar.addArrangedSubview(cancelBtn)
-        topBar.addArrangedSubview(holdBtn)
-        topBar.addArrangedSubview(resetBtn)
+        topBar.addArrangedSubview(undoBtn)
+        topBar.addArrangedSubview(redoBtn)
         topBar.addArrangedSubview(spacer)
+        topBar.addArrangedSubview(autoFixBtn)
+        topBar.addArrangedSubview(splitBtn)
+        topBar.addArrangedSubview(moreBtn)
         topBar.addArrangedSubview(saveBtn)
-        topBar.addArrangedSubview(printBtn)
         col.addArrangedSubview(topBar)
 
-        // Interactive Snapseed Canvas
-        cropCanvas.setContentHuggingPriority(.defaultLow, for: .vertical)
+        // 2. Pinned Photo Stage + Floating RGB Histogram HUD
+        let canvasStage = UIView()
+        canvasStage.backgroundColor = studioColor("#09090D")
+        canvasStage.translatesAutoresizingMaskIntoConstraints = false
+        canvasStage.setContentHuggingPriority(.defaultLow, for: .vertical)
+
+        cropCanvas.translatesAutoresizingMaskIntoConstraints = false
         cropCanvas.onEditChanged = { [weak self] updated in
             self?.editorDraft = updated
         }
-        col.addArrangedSubview(cropCanvas)
+        cropCanvas.onEditCommit = { [weak self] updated in
+            guard let self = self else { return }
+            self.editorDraft = updated
+            self.pushHistory()
+            self.refreshToolRailIndicators()
+        }
+        cropCanvas.onPreviewRendered = { [weak self] img in
+            self?.scheduleHistogram(for: img)
+        }
+        canvasStage.addSubview(cropCanvas)
 
-        // Bottom Controls Dock
-        let bottomWrap = UIStackView()
-        bottomWrap.axis = .vertical
-        bottomWrap.spacing = 10
-        bottomWrap.backgroundColor = studioColor("#14141C")
-        bottomWrap.layoutMargins = UIEdgeInsets(top: 10, left: 14, bottom: 12, right: 14)
-        bottomWrap.isLayoutMarginsRelativeArrangement = true
+        histogramView.translatesAutoresizingMaskIntoConstraints = false
+        histogramView.isUserInteractionEnabled = true
+        histogramView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(toggleHistogramTapped)))
+        canvasStage.addSubview(histogramView)
 
-        // 2-Tab Switcher
-        let eTabs = UIStackView()
-        eTabs.axis = .horizontal
-        eTabs.spacing = 4
-        eTabs.distribution = .fillEqually
-        eTabs.backgroundColor = studioColor("#0D0D13")
-        eTabs.layer.cornerRadius = 11
-        eTabs.layoutMargins = UIEdgeInsets(top: 3, left: 3, bottom: 3, right: 3)
-        eTabs.isLayoutMarginsRelativeArrangement = true
-        configurePill(editorTabCropBtn, title: "✂️ Crop & Reframe", bg: "#C93D27", fg: .white, action: #selector(editorCropTabTapped))
-        configurePill(editorTabTuneBtn, title: "🎨 Tune", bg: "#0D0D13", fg: .white, action: #selector(editorTuneTabTapped))
-        configurePill(editorTabLookBtn, title: "✨ Skin & Masks", bg: "#0D0D13", fg: .white, action: #selector(editorLookTabTapped))
-        eTabs.addArrangedSubview(editorTabCropBtn)
-        eTabs.addArrangedSubview(editorTabTuneBtn)
-        eTabs.addArrangedSubview(editorTabLookBtn)
-        bottomWrap.addArrangedSubview(eTabs)
+        histPillBtn.setTitle("RGB", for: .normal)
+        histPillBtn.setTitleColor(studioColor("#D4D1DC"), for: .normal)
+        histPillBtn.titleLabel?.font = .boldSystemFont(ofSize: 10.5)
+        histPillBtn.backgroundColor = UIColor(red: 0.055, green: 0.055, blue: 0.078, alpha: 0.8)
+        histPillBtn.layer.cornerRadius = 11
+        histPillBtn.layer.borderWidth = 1
+        histPillBtn.layer.borderColor = UIColor.white.withAlphaComponent(0.24).cgColor
+        histPillBtn.contentEdgeInsets = UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10)
+        histPillBtn.isHidden = true
+        histPillBtn.translatesAutoresizingMaskIntoConstraints = false
+        histPillBtn.addTarget(self, action: #selector(toggleHistogramTapped), for: .touchUpInside)
+        canvasStage.addSubview(histPillBtn)
 
-        // Pane 0: Crop & Reframe
-        editorCropPane.axis = .vertical
-        editorCropPane.spacing = 8
+        NSLayoutConstraint.activate([
+            cropCanvas.topAnchor.constraint(equalTo: canvasStage.topAnchor),
+            cropCanvas.leadingAnchor.constraint(equalTo: canvasStage.leadingAnchor),
+            cropCanvas.trailingAnchor.constraint(equalTo: canvasStage.trailingAnchor),
+            cropCanvas.bottomAnchor.constraint(equalTo: canvasStage.bottomAnchor),
+
+            histogramView.topAnchor.constraint(equalTo: canvasStage.topAnchor, constant: 8),
+            histogramView.trailingAnchor.constraint(equalTo: canvasStage.trailingAnchor, constant: -8),
+            histogramView.widthAnchor.constraint(equalToConstant: 116),
+            histogramView.heightAnchor.constraint(equalToConstant: 50),
+
+            histPillBtn.topAnchor.constraint(equalTo: canvasStage.topAnchor, constant: 8),
+            histPillBtn.trailingAnchor.constraint(equalTo: canvasStage.trailingAnchor, constant: -8)
+        ])
+        col.addArrangedSubview(canvasStage)
+
+        // 3. Fixed-Height Active Tool Panel (one tool at a time)
+        let panelHost = UIView()
+        panelHost.backgroundColor = studioColor("#13131A")
+        panelHost.translatesAutoresizingMaskIntoConstraints = false
+        panelHost.heightAnchor.constraint(equalToConstant: 218).isActive = true
+
+        let topHairline = UIView()
+        topHairline.backgroundColor = studioColor("#242432")
+        topHairline.translatesAutoresizingMaskIntoConstraints = false
+        panelHost.addSubview(topHairline)
+        NSLayoutConstraint.activate([
+            topHairline.topAnchor.constraint(equalTo: panelHost.topAnchor),
+            topHairline.leadingAnchor.constraint(equalTo: panelHost.leadingAnchor),
+            topHairline.trailingAnchor.constraint(equalTo: panelHost.trailingAnchor),
+            topHairline.heightAnchor.constraint(equalToConstant: 1)
+        ])
+
+        buildLooksPane()
+        buildSliderPane(paneLight, specs: RovingDevelopEngine.lightSliders)
+        buildSliderPane(paneColor, specs: RovingDevelopEngine.colorSliders)
+        buildHslPane()
+        buildSliderPane(paneEffects, specs: RovingDevelopEngine.effectsSliders)
+        buildSkinPane()
+        buildMasksPane()
+        buildCropPane()
+
+        toolPanes = [paneLooks, paneLight, paneColor, paneHsl, paneEffects, paneSkin, paneMasks, paneCrop]
+        for pane in toolPanes {
+            pane.translatesAutoresizingMaskIntoConstraints = false
+            panelHost.addSubview(pane)
+            NSLayoutConstraint.activate([
+                pane.topAnchor.constraint(equalTo: panelHost.topAnchor, constant: 1),
+                pane.leadingAnchor.constraint(equalTo: panelHost.leadingAnchor),
+                pane.trailingAnchor.constraint(equalTo: panelHost.trailingAnchor),
+                pane.bottomAnchor.constraint(equalTo: panelHost.bottomAnchor)
+            ])
+        }
+        col.addArrangedSubview(panelHost)
+
+        // 4. 8-Tool Bottom Icon Rail
+        let railWrap = UIView()
+        railWrap.backgroundColor = studioColor("#0E0E14")
+        railWrap.translatesAutoresizingMaskIntoConstraints = false
+        railWrap.heightAnchor.constraint(equalToConstant: 56).isActive = true
+
+        let railLine = UIView()
+        railLine.backgroundColor = studioColor("#22222E")
+        railLine.translatesAutoresizingMaskIntoConstraints = false
+        railWrap.addSubview(railLine)
+
+        let railScroll = UIScrollView()
+        railScroll.showsHorizontalScrollIndicator = false
+        railScroll.translatesAutoresizingMaskIntoConstraints = false
+        railWrap.addSubview(railScroll)
+
+        let railStack = UIStackView()
+        railStack.axis = .horizontal
+        railStack.spacing = 4
+        railStack.alignment = .center
+        railStack.translatesAutoresizingMaskIntoConstraints = false
+        railScroll.addSubview(railStack)
+
+        toolRailButtons.removeAll()
+        let railItems: [(String, String)] = [
+            ("◐", "Looks"), ("☀", "Light"), ("◈", "Colour"), ("◎", "HSL"),
+            ("✦", "Effects"), ("☺", "Skin"), ("◩", "Masks"), ("⊞", "Crop")
+        ]
+        for (idx, item) in railItems.enumerated() {
+            let b = UIButton(type: .system)
+            b.tag = idx
+            b.setTitle("\(item.0)\n\(item.1)", for: .normal)
+            b.titleLabel?.numberOfLines = 2
+            b.titleLabel?.textAlignment = .center
+            b.titleLabel?.font = .boldSystemFont(ofSize: 10.5)
+            b.layer.cornerRadius = 10
+            b.translatesAutoresizingMaskIntoConstraints = false
+            b.widthAnchor.constraint(equalToConstant: 62).isActive = true
+            b.heightAnchor.constraint(equalToConstant: 44).isActive = true
+            b.addTarget(self, action: #selector(toolRailTapped(_:)), for: .touchUpInside)
+            toolRailButtons.append(b)
+            railStack.addArrangedSubview(b)
+        }
+
+        NSLayoutConstraint.activate([
+            railLine.topAnchor.constraint(equalTo: railWrap.topAnchor),
+            railLine.leadingAnchor.constraint(equalTo: railWrap.leadingAnchor),
+            railLine.trailingAnchor.constraint(equalTo: railWrap.trailingAnchor),
+            railLine.heightAnchor.constraint(equalToConstant: 1),
+
+            railScroll.topAnchor.constraint(equalTo: railWrap.topAnchor, constant: 1),
+            railScroll.leadingAnchor.constraint(equalTo: railWrap.leadingAnchor),
+            railScroll.trailingAnchor.constraint(equalTo: railWrap.trailingAnchor),
+            railScroll.bottomAnchor.constraint(equalTo: railWrap.bottomAnchor),
+
+            railStack.topAnchor.constraint(equalTo: railScroll.topAnchor, constant: 5),
+            railStack.bottomAnchor.constraint(equalTo: railScroll.bottomAnchor, constant: -5),
+            railStack.leadingAnchor.constraint(equalTo: railScroll.leadingAnchor, constant: 8),
+            railStack.trailingAnchor.constraint(equalTo: railScroll.trailingAnchor, constant: -8),
+            railStack.heightAnchor.constraint(equalToConstant: 44)
+        ])
+        col.addArrangedSubview(railWrap)
+    }
+
+    private func buildLooksPane() {
+        let col = makeEditorScrollContainer(in: paneLooks)
+        let cardScroll = UIScrollView()
+        cardScroll.showsHorizontalScrollIndicator = false
+        cardScroll.heightAnchor.constraint(equalToConstant: 96).isActive = true
+
+        looksCardsStack.axis = .horizontal
+        looksCardsStack.spacing = 8
+        looksCardsStack.alignment = .center
+        looksCardsStack.translatesAutoresizingMaskIntoConstraints = false
+        cardScroll.addSubview(looksCardsStack)
+        NSLayoutConstraint.activate([
+            looksCardsStack.topAnchor.constraint(equalTo: cardScroll.topAnchor),
+            looksCardsStack.bottomAnchor.constraint(equalTo: cardScroll.bottomAnchor),
+            looksCardsStack.leadingAnchor.constraint(equalTo: cardScroll.leadingAnchor),
+            looksCardsStack.trailingAnchor.constraint(equalTo: cardScroll.trailingAnchor),
+            looksCardsStack.heightAnchor.constraint(equalToConstant: 96)
+        ])
+        col.addArrangedSubview(cardScroll)
+
+        presetAmountSlider = StudioSliderRow(
+            title: "Preset Strength",
+            minVal: 0,
+            maxVal: 150,
+            defaultVal: 100,
+            unitSuffix: "%",
+            accentColor: studioColor("#D9462F"),
+            onChange: { [weak self] val, fromUser in
+                guard let self = self, fromUser, !self.editorSyncing else { return }
+                self.cropCanvas.isSliderDragging = true
+                self.editorDraft = self.editorDraft.withPresetAmount(val)
+                self.cropCanvas.edit = self.editorDraft
+                self.syncDevelopSlidersOnly()
+            },
+            onRelease: { [weak self] in
+                guard let self = self else { return }
+                self.cropCanvas.requestFullQualityRender()
+                self.pushHistory()
+                self.refreshToolRailIndicators()
+            }
+        )
+        col.addArrangedSubview(presetAmountSlider)
+
+        let hint = UILabel()
+        hint.text = "Hold photo to compare original · Double-tap any slider to reset"
+        hint.font = .systemFont(ofSize: 10.5)
+        hint.textColor = studioColor("#7E798E")
+        hint.textAlignment = .center
+        col.addArrangedSubview(hint)
+    }
+
+    private func buildSliderPane(_ host: UIView, specs: [RovingDevelopEngine.SliderSpec]) {
+        let col = makeEditorScrollContainer(in: host)
+        for spec in specs {
+            let key = spec.key
+            let leftCol = spec.leftHex.map { studioColor($0) }
+            let rightCol = spec.rightHex.map { studioColor($0) }
+            let row = StudioSliderRow(
+                title: spec.label,
+                minVal: spec.minVal,
+                maxVal: spec.maxVal,
+                defaultVal: 0,
+                leftColor: leftCol,
+                rightColor: rightCol,
+                accentColor: studioColor("#D9462F"),
+                onChange: { [weak self] val, fromUser in
+                    guard let self = self, fromUser, !self.editorSyncing else { return }
+                    self.cropCanvas.isSliderDragging = true
+                    self.editorDraft = self.editorDraft.withValue(key, val)
+                    self.cropCanvas.edit = self.editorDraft
+                },
+                onRelease: { [weak self] in
+                    guard let self = self else { return }
+                    self.cropCanvas.requestFullQualityRender()
+                    self.pushHistory()
+                    self.refreshToolRailIndicators()
+                }
+            )
+            developSliders[key] = row
+            col.addArrangedSubview(row)
+        }
+    }
+
+    private func buildHslPane() {
+        let col = makeEditorScrollContainer(in: paneHsl)
+
+        let dotRow = UIStackView()
+        dotRow.axis = .horizontal
+        dotRow.spacing = 6
+        dotRow.distribution = .equalSpacing
+        dotRow.alignment = .center
+        hslDotButtons.removeAll()
+        for i in 0..<RovingDevelopEngine.mixCodes.count {
+            let b = UIButton(type: .system)
+            b.tag = i
+            b.backgroundColor = studioColor(RovingDevelopEngine.mixHex[i])
+            b.layer.cornerRadius = 14
+            b.layer.borderWidth = 2
+            b.layer.borderColor = UIColor.clear.cgColor
+            b.setTitle("", for: .normal)
+            b.setTitleColor(.white, for: .normal)
+            b.titleLabel?.font = .boldSystemFont(ofSize: 10)
+            b.translatesAutoresizingMaskIntoConstraints = false
+            b.widthAnchor.constraint(equalToConstant: 28).isActive = true
+            b.heightAnchor.constraint(equalToConstant: 28).isActive = true
+            b.addTarget(self, action: #selector(hslBandTapped(_:)), for: .touchUpInside)
+            hslDotButtons.append(b)
+            dotRow.addArrangedSubview(b)
+        }
+        col.addArrangedSubview(dotRow)
+
+        let hdr = UIStackView()
+        hdr.axis = .horizontal
+        hdr.alignment = .center
+        hslBandLabel.text = "Red"
+        hslBandLabel.font = .boldSystemFont(ofSize: 12.5)
+        hslBandLabel.textColor = .white
+        let resetBandBtn = makePill("Reset band", bg: "#242432", fg: studioColor("#D4D1DC"), action: #selector(resetHslBandTapped))
+        resetBandBtn.contentEdgeInsets = UIEdgeInsets(top: 4, left: 10, bottom: 4, right: 10)
+        hdr.addArrangedSubview(hslBandLabel)
+        hdr.addArrangedSubview(resetBandBtn)
+        col.addArrangedSubview(hdr)
+
+        hslHueSlider = StudioSliderRow(
+            title: "Hue", minVal: -100, maxVal: 100, defaultVal: 0,
+            accentColor: studioColor("#D9462F"),
+            onChange: { [weak self] v, u in self?.onHslSliderChanged("h", v, u) },
+            onRelease: { [weak self] in self?.onHslSliderReleased() }
+        )
+        hslSatSlider = StudioSliderRow(
+            title: "Saturation", minVal: -100, maxVal: 100, defaultVal: 0,
+            accentColor: studioColor("#D9462F"),
+            onChange: { [weak self] v, u in self?.onHslSliderChanged("s", v, u) },
+            onRelease: { [weak self] in self?.onHslSliderReleased() }
+        )
+        hslLumSlider = StudioSliderRow(
+            title: "Luminance", minVal: -100, maxVal: 100, defaultVal: 0,
+            accentColor: studioColor("#D9462F"),
+            onChange: { [weak self] v, u in self?.onHslSliderChanged("l", v, u) },
+            onRelease: { [weak self] in self?.onHslSliderReleased() }
+        )
+        col.addArrangedSubview(hslHueSlider)
+        col.addArrangedSubview(hslSatSlider)
+        col.addArrangedSubview(hslLumSlider)
+    }
+
+    private func buildCropPane() {
+        let col = makeEditorScrollContainer(in: paneCrop)
         let hint = UILabel()
         hint.text = "Pinch to zoom · Drag with 1 finger to reframe · Double-tap to zoom"
-        hint.font = .systemFont(ofSize: 11)
-        hint.textColor = studioColor("#9A95A5")
+        hint.font = .systemFont(ofSize: 10.5)
+        hint.textColor = studioColor("#9B97A8")
         hint.textAlignment = .center
-        editorCropPane.addArrangedSubview(hint)
+        col.addArrangedSubview(hint)
 
         let xRow = UIStackView()
         xRow.axis = .horizontal
         xRow.spacing = 6
         xRow.distribution = .fillEqually
-        xRow.addArrangedSubview(makeActionBtn("↻ 90°", bg: "#252534", height: 34, action: #selector(rotate90Tapped)))
-        xRow.addArrangedSubview(makeActionBtn("⇄ Flip", bg: "#252534", height: 34, action: #selector(flipHTapped)))
-        xRow.addArrangedSubview(makeActionBtn("Reset Crop", bg: "#252534", height: 34, action: #selector(resetCropTapped)))
-        editorCropPane.addArrangedSubview(xRow)
+        xRow.addArrangedSubview(makeActionBtn("↻ 90°", bg: "#242432", height: 34, action: #selector(rotate90Tapped)))
+        xRow.addArrangedSubview(makeActionBtn("⇄ Flip", bg: "#242432", height: 34, action: #selector(flipHTapped)))
+        xRow.addArrangedSubview(makeActionBtn("Reset Crop", bg: "#242432", height: 34, action: #selector(resetCropTapped)))
+        col.addArrangedSubview(xRow)
 
-        straightenLabel.text = "📐 Straighten: 0.0°"
-        straightenLabel.font = .boldSystemFont(ofSize: 11.5)
-        straightenLabel.textColor = studioColor("#E2DFEA")
-        straightenSlider.minimumValue = -15.0
-        straightenSlider.maximumValue = 15.0
-        straightenSlider.value = 0.0
-        straightenSlider.minimumTrackTintColor = studioColor("#4F46E5")
-        straightenSlider.addTarget(self, action: #selector(straightenChanged), for: .valueChanged)
-        editorCropPane.addArrangedSubview(straightenLabel)
-        editorCropPane.addArrangedSubview(straightenSlider)
+        straightenRow = StudioSliderRow(
+            title: "Straighten",
+            minVal: -15,
+            maxVal: 15,
+            defaultVal: 0,
+            unitSuffix: "°",
+            accentColor: studioColor("#4F46E5"),
+            onChange: { [weak self] v, u in
+                guard let self = self, u, !self.editorSyncing else { return }
+                self.editorDraft.straightenDeg = CGFloat(v)
+                self.cropCanvas.edit = self.editorDraft
+            },
+            onRelease: { [weak self] in
+                self?.pushHistory()
+                self?.refreshToolRailIndicators()
+            }
+        )
+        col.addArrangedSubview(straightenRow)
 
         let aScroll = UIScrollView()
         aScroll.showsHorizontalScrollIndicator = false
@@ -1327,133 +1768,290 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
             aspectChipsStack.trailingAnchor.constraint(equalTo: aScroll.trailingAnchor),
             aspectChipsStack.heightAnchor.constraint(equalToConstant: 32)
         ])
-        editorCropPane.addArrangedSubview(aScroll)
-        bottomWrap.addArrangedSubview(editorCropPane)
-
-        // Pane 1: Tune & Presets
-        editorTunePane.isHidden = true
-        editorTunePane.heightAnchor.constraint(equalToConstant: 205).isActive = true
-        let tScroll = UIScrollView()
-        tScroll.translatesAutoresizingMaskIntoConstraints = false
-        editorTunePane.addSubview(tScroll)
-        NSLayoutConstraint.activate([
-            tScroll.topAnchor.constraint(equalTo: editorTunePane.topAnchor),
-            tScroll.leadingAnchor.constraint(equalTo: editorTunePane.leadingAnchor),
-            tScroll.trailingAnchor.constraint(equalTo: editorTunePane.trailingAnchor),
-            tScroll.bottomAnchor.constraint(equalTo: editorTunePane.bottomAnchor)
-        ])
-        let tStack = UIStackView()
-        tStack.axis = .vertical
-        tStack.spacing = 6
-        tStack.translatesAutoresizingMaskIntoConstraints = false
-        tScroll.addSubview(tStack)
-        NSLayoutConstraint.activate([
-            tStack.topAnchor.constraint(equalTo: tScroll.contentLayoutGuide.topAnchor),
-            tStack.leadingAnchor.constraint(equalTo: tScroll.frameLayoutGuide.leadingAnchor),
-            tStack.trailingAnchor.constraint(equalTo: tScroll.frameLayoutGuide.trailingAnchor),
-            tStack.bottomAnchor.constraint(equalTo: tScroll.contentLayoutGuide.bottomAnchor, constant: -8)
-        ])
-
-        let pScroll = UIScrollView()
-        pScroll.showsHorizontalScrollIndicator = false
-        pScroll.heightAnchor.constraint(equalToConstant: 34).isActive = true
-        presetChipsStack.axis = .horizontal
-        presetChipsStack.spacing = 6
-        presetChipsStack.translatesAutoresizingMaskIntoConstraints = false
-        pScroll.addSubview(presetChipsStack)
-        NSLayoutConstraint.activate([
-            presetChipsStack.topAnchor.constraint(equalTo: pScroll.topAnchor),
-            presetChipsStack.bottomAnchor.constraint(equalTo: pScroll.bottomAnchor),
-            presetChipsStack.leadingAnchor.constraint(equalTo: pScroll.leadingAnchor),
-            presetChipsStack.trailingAnchor.constraint(equalTo: pScroll.trailingAnchor),
-            presetChipsStack.heightAnchor.constraint(equalToConstant: 32)
-        ])
-        tStack.addArrangedSubview(pScroll)
-
-        func addSlider(_ key: String, title: String, minV: Float, maxV: Float, tag: Int) {
-            let lbl = UILabel()
-            lbl.text = "\(title): 0"
-            lbl.font = .boldSystemFont(ofSize: 11.5)
-            lbl.textColor = studioColor("#E2DFEA")
-            let sl = UISlider()
-            sl.tag = tag
-            sl.minimumValue = minV
-            sl.maximumValue = maxV
-            sl.value = 0
-            sl.minimumTrackTintColor = studioColor("#F59E0B")
-            sl.addTarget(self, action: #selector(tuneSliderChanged(_:)), for: .valueChanged)
-            tuneSliders[key] = (lbl, sl, title)
-            tStack.addArrangedSubview(lbl)
-            tStack.addArrangedSubview(sl)
-        }
-        addSlider("exposure", title: "☀️ Exposure", minV: -30, maxV: 40, tag: 1)
-        addSlider("contrast", title: "◐ Contrast", minV: -30, maxV: 40, tag: 2)
-        addSlider("shadows", title: "🌗 Shadows Lift", minV: 0, maxV: 40, tag: 3)
-        addSlider("saturation", title: "🎨 Saturation", minV: -50, maxV: 50, tag: 4)
-        addSlider("warmth", title: "🌡️ Warmth", minV: -30, maxV: 30, tag: 5)
-
-        tStack.addArrangedSubview(makeSwitchRow("Apply this tone to all new shots", sw: applyDefaultsSwitch, action: #selector(applyDefaultsChanged)))
-        bottomWrap.addArrangedSubview(editorTunePane)
-        buildLookPane()
-        bottomWrap.addArrangedSubview(editorLookPane)
-        col.addArrangedSubview(bottomWrap)
+        col.addArrangedSubview(aScroll)
     }
 
-    private func selectEditorTab(_ idx: Int) {
-        editorCropPane.isHidden = (idx != 0)
-        editorTunePane.isHidden = (idx != 1)
-        editorTabCropBtn.backgroundColor = studioColor(idx == 0 ? "#C93D27" : "#0D0D13")
-        editorTabTuneBtn.backgroundColor = studioColor(idx == 1 ? "#C93D27" : "#0D0D13")
-        editorLookPane.isHidden = (idx != 2)
-        editorTabLookBtn.backgroundColor = studioColor(idx == 2 ? "#C93D27" : "#0D0D13")
-        lookTab = idx == 2
-        if lookTab { refreshLookPane() } else { updateLookTouch() }
+    private func selectEditorTool(_ idx: Int) {
+        activeTool = max(0, min(toolPanes.count - 1, idx))
+        for (i, pane) in toolPanes.enumerated() {
+            pane.isHidden = (i != activeTool)
+        }
+        cropCanvas.cropMode = (activeTool == Self.toolCrop)
+        lookMasksTabActive = (activeTool == Self.toolMasks)
+        if activeTool == Self.toolLooks {
+            rebuildLookCards()
+        } else if activeTool == Self.toolHsl {
+            syncHslControls()
+        } else if activeTool == Self.toolSkin {
+            refreshSkinPane()
+        } else if activeTool == Self.toolMasks {
+            refreshMasksPane()
+        }
+        updateLookTouch()
+        refreshToolRailIndicators()
+    }
+
+    private func refreshToolRailIndicators() {
+        let railItems: [(String, String)] = [
+            ("◐", "Looks"), ("☀", "Light"), ("◈", "Colour"), ("◎", "HSL"),
+            ("✦", "Effects"), ("☺", "Skin"), ("◩", "Masks"), ("⊞", "Crop")
+        ]
+        let o = DeskLook.parse(editorDraft.deskLook)
+        let hasLight = editorDraft.exposure != 0 || editorDraft.contrast != 0 || editorDraft.highlights != 0 || editorDraft.shadows != 0 || editorDraft.whites != 0 || editorDraft.blacks != 0
+        let hasColor = editorDraft.temp != 0 || editorDraft.tint != 0 || editorDraft.warmth != 0 || editorDraft.vibrance != 0 || editorDraft.saturation != 0
+        let hasHsl = editorDraft.hsl.values.contains { $0 != 0 }
+        let hasFx = editorDraft.clarity != 0 || editorDraft.dehaze != 0 || editorDraft.vignette != 0 || editorDraft.grain > 0
+        let hasSkin = DeskLook.skinActive(o)
+        let hasMasks = DeskLook.masks(o).contains(where: DeskLook.maskEffective)
+        let hasCrop = editorDraft.hasCropEdits
+        let hasLook = editorDraft.presetKey != "none" && editorDraft.presetKey != "custom"
+        let dots = [hasLook, hasLight, hasColor, hasHsl, hasFx, hasSkin, hasMasks, hasCrop]
+
+        for (i, b) in toolRailButtons.enumerated() {
+            let active = (i == activeTool)
+            let suffix = dots[i] ? " •" : ""
+            b.setTitle("\(railItems[i].0)\n\(railItems[i].1)\(suffix)", for: .normal)
+            b.backgroundColor = studioColor(active ? "#25181B" : "#0E0E14")
+            b.setTitleColor(studioColor(active ? "#F9705A" : (dots[i] ? "#F4F2F8" : "#8E8A9E")), for: .normal)
+            b.layer.borderWidth = active ? 1 : 0
+            b.layer.borderColor = studioColor("#D9462F").withAlphaComponent(0.55).cgColor
+        }
+    }
+
+    private func syncDevelopSlidersOnly() {
+        editorSyncing = true
+        defer { editorSyncing = false }
+        for (key, row) in developSliders {
+            row.setValue(editorDraft.valueOf(key), notify: false)
+        }
+        syncHslControls()
+    }
+
+    private func syncHslControls() {
+        let code = RovingDevelopEngine.mixCodes[selectedHslBand]
+        let name = RovingDevelopEngine.mixNames[selectedHslBand]
+        hslBandLabel.text = name
+        let wasSyncing = editorSyncing
+        editorSyncing = true
+        hslHueSlider.setValue(editorDraft.valueOf("m\(code)h"), notify: false)
+        hslSatSlider.setValue(editorDraft.valueOf("m\(code)s"), notify: false)
+        hslLumSlider.setValue(editorDraft.valueOf("m\(code)l"), notify: false)
+        editorSyncing = wasSyncing
+
+        for (i, b) in hslDotButtons.enumerated() {
+            let c = RovingDevelopEngine.mixCodes[i]
+            let edited = editorDraft.valueOf("m\(c)h") != 0 || editorDraft.valueOf("m\(c)s") != 0 || editorDraft.valueOf("m\(c)l") != 0
+            b.setTitle(edited ? "•" : "", for: .normal)
+            b.layer.borderColor = (i == selectedHslBand ? UIColor.white : UIColor.clear).cgColor
+            b.transform = (i == selectedHslBand) ? CGAffineTransform(scaleX: 1.12, y: 1.12) : .identity
+        }
+    }
+
+    private func rebuildLookCards() {
+        for v in looksCardsStack.arrangedSubviews { v.removeFromSuperview() }
+        shownDeskPresets = delegate?.studioDeskEditPresets() ?? []
+
+        // Show Preset Strength slider only when a preset is active
+        let hasBase = !editorDraft.presetBase.isEmpty
+        presetAmountSlider.isHidden = !hasBase
+        editorSyncing = true
+        presetAmountSlider.setValue(editorDraft.presetAmount, notify: false)
+        editorSyncing = false
+
+        lookThumbGen += 1
+        let myGen = lookThumbGen
+        let baseThumb = looksThumbBase
+
+        func addLookCard(
+            idKey: String,
+            title: String,
+            adj: [String: Int],
+            selected: Bool,
+            isDesk: Bool,
+            action: @escaping () -> Void
+        ) {
+            let card = UIView()
+            card.backgroundColor = studioColor("#1A1A24")
+            card.layer.cornerRadius = 10
+            card.layer.borderWidth = selected ? 2 : 1
+            card.layer.borderColor = studioColor(selected ? "#D9462F" : "#292938").cgColor
+            card.clipsToBounds = true
+            card.translatesAutoresizingMaskIntoConstraints = false
+            card.widthAnchor.constraint(equalToConstant: 72).isActive = true
+            card.heightAnchor.constraint(equalToConstant: 90).isActive = true
+
+            let iv = UIImageView()
+            iv.contentMode = .scaleAspectFill
+            iv.clipsToBounds = true
+            iv.backgroundColor = studioColor("#101016")
+            iv.translatesAutoresizingMaskIntoConstraints = false
+            card.addSubview(iv)
+
+            let lbl = UILabel()
+            lbl.text = title
+            lbl.font = .boldSystemFont(ofSize: 9.5)
+            lbl.textColor = selected ? .white : studioColor("#D4D1DC")
+            lbl.textAlignment = .center
+            lbl.lineBreakMode = .byTruncatingTail
+            lbl.backgroundColor = studioColor(selected ? "#D9462F" : "#181822")
+            lbl.translatesAutoresizingMaskIntoConstraints = false
+            card.addSubview(lbl)
+
+            if isDesk {
+                let badge = UILabel()
+                badge.text = " DESK "
+                badge.font = .boldSystemFont(ofSize: 8)
+                badge.textColor = .white
+                badge.backgroundColor = studioColor("#4F46E5").withAlphaComponent(0.92)
+                badge.layer.cornerRadius = 4
+                badge.layer.masksToBounds = true
+                badge.translatesAutoresizingMaskIntoConstraints = false
+                card.addSubview(badge)
+                NSLayoutConstraint.activate([
+                    badge.topAnchor.constraint(equalTo: card.topAnchor, constant: 4),
+                    badge.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 4)
+                ])
+            }
+
+            let tapBtn = UIButton(type: .custom, primaryAction: UIAction { _ in action() })
+            tapBtn.backgroundColor = .clear
+            tapBtn.translatesAutoresizingMaskIntoConstraints = false
+            card.addSubview(tapBtn)
+
+            NSLayoutConstraint.activate([
+                iv.topAnchor.constraint(equalTo: card.topAnchor),
+                iv.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+                iv.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+                iv.bottomAnchor.constraint(equalTo: lbl.topAnchor),
+
+                lbl.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+                lbl.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+                lbl.bottomAnchor.constraint(equalTo: card.bottomAnchor),
+                lbl.heightAnchor.constraint(equalToConstant: 21),
+
+                tapBtn.topAnchor.constraint(equalTo: card.topAnchor),
+                tapBtn.leadingAnchor.constraint(equalTo: card.leadingAnchor),
+                tapBtn.trailingAnchor.constraint(equalTo: card.trailingAnchor),
+                tapBtn.bottomAnchor.constraint(equalTo: card.bottomAnchor)
+            ])
+
+            if let cached = lookThumbCache[idKey] {
+                iv.image = cached
+            } else if let src = baseThumb {
+                iv.image = src
+                if adj.isEmpty {
+                    lookThumbCache[idKey] = src
+                } else {
+                    renderQueue.async { [weak self, weak iv] in
+                        let graded = RovingDevelopEngine.apply(to: src, adj: adj)
+                        DispatchQueue.main.async {
+                            guard let self = self, myGen == self.lookThumbGen else { return }
+                            self.lookThumbCache[idKey] = graded
+                            iv?.image = graded
+                        }
+                    }
+                }
+            }
+            looksCardsStack.addArrangedSubview(card)
+        }
+
+        // Synced Laptop "My presets" first
+        for p in shownDeskPresets {
+            let active = (editorDraft.presetKey == "desk" && editorDraft.deskPresetId == p.id)
+            addLookCard(idKey: "desk:\(p.id)", title: p.name, adj: p.adj, selected: active, isDesk: true) { [weak self] in
+                self?.applyDeskPreset(p)
+            }
+        }
+        // Built-in Lightroom looks
+        for look in RovingDevelopEngine.builtinLooks {
+            let active = (editorDraft.presetKey == look.key)
+            addLookCard(idKey: "bi:\(look.key)", title: look.name, adj: look.adj, selected: active, isDesk: false) { [weak self] in
+                self?.applyBuiltinLook(look.key)
+            }
+        }
     }
 
     private func syncEditorControls() {
         editorSyncing = true
-        defer { editorSyncing = false }
-
-        straightenSlider.value = Float(editorDraft.straightenDeg)
-        straightenLabel.text = String(format: "📐 Straighten: %+.1f°", Double(editorDraft.straightenDeg))
-
-        func setS(_ key: String, _ v: Int) {
-            guard let (lbl, sl, title) = tuneSliders[key] else { return }
-            lbl.text = "\(title): \(v > 0 ? "+\(v)" : "\(v)")"
-            sl.value = Float(v)
+        straightenRow.setValue(Int(editorDraft.straightenDeg.rounded()), notify: false)
+        for (key, row) in developSliders {
+            row.setValue(editorDraft.valueOf(key), notify: false)
         }
-        setS("exposure", editorDraft.exposure)
-        setS("contrast", editorDraft.contrast)
-        setS("shadows", editorDraft.shadows)
-        setS("saturation", editorDraft.saturation)
-        setS("warmth", editorDraft.warmth)
-        applyDefaultsSwitch.isOn = applyToneToNewShots
+        presetAmountSlider.setValue(editorDraft.presetAmount, notify: false)
+        presetAmountSlider.isHidden = editorDraft.presetBase.isEmpty
+        editorSyncing = false
+
+        syncHslControls()
+        rebuildLookCards()
 
         let aspects: [(String, String)] = [("frame", "Frame"), ("4x6", "4×6"), ("2x6", "2×6"), ("5x7", "5×7"), ("1x1", "1:1"), ("3x4", "3:4"), ("16x9", "16:9")]
         for v in aspectChipsStack.arrangedSubviews { v.removeFromSuperview() }
         for (i, pair) in aspects.enumerated() {
             let active = editorDraft.aspectKey == pair.0
-            let b = makePill(pair.1, bg: active ? "#4F46E5" : "#252534", fg: .white, action: #selector(aspectChipTapped(_:)))
+            let b = makePill(pair.1, bg: active ? "#4F46E5" : "#242432", fg: .white, action: #selector(aspectChipTapped(_:)))
             b.tag = i
             aspectChipsStack.addArrangedSubview(b)
         }
 
-        let presets: [(String, String)] = [("none", "Original"), ("airy", "Bright & Airy"), ("pop", "Event Pop"), ("warm", "Warm Glow"), ("bw", "B&W")]
-        for v in presetChipsStack.arrangedSubviews { v.removeFromSuperview() }
-        // The laptop Photographer Desk's "My presets" come first: one tap. The phone shows a close version; the laptop
-        // applies the full preset (skin tone, noise, highlights) when the photo is sent to the desk.
-        shownDeskPresets = delegate?.studioDeskEditPresets() ?? []
-        for (i, p) in shownDeskPresets.enumerated() {
-            let active = editorDraft.laptopPresetId == p.id
-            let b = makePill("💻 " + p.name, bg: active ? "#2EA66B" : "#3A2F5C", fg: .white, action: #selector(deskPresetChipTapped(_:)))
-            b.tag = i
-            presetChipsStack.addArrangedSubview(b)
+        refreshSkinPane()
+        refreshMasksPane()
+        updateHistoryButtons()
+        refreshToolRailIndicators()
+    }
+
+    // MARK: - 60-Step Undo / Redo & Live RGB Histogram
+
+    private func resetHistory(with edit: PhotoEdit) {
+        historyStack = [edit]
+        historyIndex = 0
+        updateHistoryButtons()
+    }
+
+    func pushHistory() {
+        if historyIndex >= 0 && historyIndex < historyStack.count && historyStack[historyIndex] == editorDraft {
+            updateHistoryButtons()
+            return
         }
-        for (i, pair) in presets.enumerated() {
-            let active = editorDraft.presetKey == pair.0
-            let b = makePill(pair.1, bg: active ? "#2EA66B" : "#252534", fg: .white, action: #selector(presetChipTapped(_:)))
-            b.tag = i
-            presetChipsStack.addArrangedSubview(b)
+        if historyIndex + 1 < historyStack.count {
+            historyStack.removeSubrange((historyIndex + 1)..<historyStack.count)
+        }
+        historyStack.append(editorDraft)
+        if historyStack.count > Self.maxHistory {
+            historyStack.removeFirst(historyStack.count - Self.maxHistory)
+        }
+        historyIndex = historyStack.count - 1
+        updateHistoryButtons()
+    }
+
+    private func updateHistoryButtons() {
+        let canUndo = historyIndex > 0
+        let canRedo = historyIndex >= 0 && historyIndex + 1 < historyStack.count
+        undoBtn.isEnabled = canUndo
+        undoBtn.alpha = canUndo ? 1.0 : 0.35
+        redoBtn.isEnabled = canRedo
+        redoBtn.alpha = canRedo ? 1.0 : 0.35
+    }
+
+    private func updateSplitButtonUi() {
+        splitBtn.backgroundColor = studioColor(cropCanvas.splitCompare ? "#4F46E5" : "#242432")
+    }
+
+    private func updateHistogramVisibility() {
+        histogramView.isHidden = !histogramVisible
+        histPillBtn.isHidden = histogramVisible
+    }
+
+    private func scheduleHistogram(for img: UIImage) {
+        histGen += 1
+        let gen = histGen
+        renderQueue.async { [weak self] in
+            guard let self = self else { return }
+            let h = RovingDevelopEngine.computeHistogram(for: img)
+            DispatchQueue.main.async {
+                if gen == self.histGen && !self.editorOverlay.isHidden {
+                    self.histogramView.histogram = h
+                }
+            }
         }
     }
 
@@ -1471,7 +2069,7 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         if openPrintAfter {
             showPrintHub(tab: Self.tabPrint)
         } else {
-            delegate?.studioShowToast("✓ Edit saved for printing!")
+            delegate?.studioShowToast("Edit saved")
         }
     }
 
@@ -1619,40 +2217,40 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
 
     func refreshTopPills() {
         if let wc = wirelessCam.activeCamera() {
-            camPillBtn.setTitle("📡 \(wc.name)", for: .normal)
-            camPillBtn.backgroundColor = studioColor("#1E3A2F")
+            camPillBtn.setTitle("● \(wc.name)", for: .normal)
+            camPillBtn.backgroundColor = studioColor("#163529")
         } else if delegate?.studioIsUsbCameraConnected() == true {
-            camPillBtn.setTitle("🔌 \(delegate?.studioUsbCameraName() ?? "USB")", for: .normal)
-            camPillBtn.backgroundColor = studioColor("#1E3A2F")
+            camPillBtn.setTitle("● \(delegate?.studioUsbCameraName() ?? "USB")", for: .normal)
+            camPillBtn.backgroundColor = studioColor("#163529")
         } else if wirelessCam.ftpEnabled {
-            camPillBtn.setTitle("⚡ FTP :\(wirelessCam.ftpPort)", for: .normal)
-            camPillBtn.backgroundColor = studioColor("#1E3A5F")
+            camPillBtn.setTitle("● FTP :\(wirelessCam.ftpPort)", for: .normal)
+            camPillBtn.backgroundColor = studioColor("#1A2D4F")
         } else {
-            camPillBtn.setTitle("📡 Camera", for: .normal)
-            camPillBtn.backgroundColor = studioColor("#4A2320")
+            camPillBtn.setTitle("Camera", for: .normal)
+            camPillBtn.backgroundColor = studioColor("#3B1E1C")
         }
 
         if let pr = printerMgr.activeTarget, !pr.needsPin {
-            printerPillBtn.setTitle("🖨️ \(pr.name)", for: .normal)
-            printerPillBtn.backgroundColor = studioColor("#1E3A2F")
+            printerPillBtn.setTitle("● \(pr.name)", for: .normal)
+            printerPillBtn.backgroundColor = studioColor("#163529")
         } else if printerMgr.isScanning() {
-            printerPillBtn.setTitle("🖨️ Finding…", for: .normal)
+            printerPillBtn.setTitle("Finding…", for: .normal)
             printerPillBtn.backgroundColor = studioColor("#3B2E14")
         } else {
-            printerPillBtn.setTitle("🖨️ Connect Printer", for: .normal)
-            printerPillBtn.backgroundColor = studioColor("#4A2320")
+            printerPillBtn.setTitle("Printer", for: .normal)
+            printerPillBtn.backgroundColor = studioColor("#3B1E1C")
         }
 
         let q = printerMgr.pendingQueueCount()
         if q > 0 {
-            modesDockBtn.setTitle("📋 Queue\n\(q) waiting", for: .normal)
-            modesDockBtn.backgroundColor = studioColor("#D97706")
+            modesDockBtn.setTitle("Queue\n\(q) waiting", for: .normal)
+            modesDockBtn.backgroundColor = studioColor("#B45309")
         } else if printerMgr.autoPrintEnabled {
-            modesDockBtn.setTitle("⚡ Auto\nPrint ON", for: .normal)
+            modesDockBtn.setTitle("Auto Print\nON", for: .normal)
             modesDockBtn.backgroundColor = studioColor("#1B7358")
         } else {
-            modesDockBtn.setTitle("🖨️ Modes\nManual", for: .normal)
-            modesDockBtn.backgroundColor = studioColor("#242430")
+            modesDockBtn.setTitle("Print Hub\nManual", for: .normal)
+            modesDockBtn.backgroundColor = studioColor("#242432")
         }
     }
 
@@ -1660,15 +2258,98 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         stateLock.lock()
         let count = shots.count
         let idx = currentIndex
+        let shotTime = (count > 0) ? shots[max(0, min(count - 1, idx))].timeStr : ""
         stateLock.unlock()
         counterLabel.text = count == 0
             ? "0 / 0 · Take a shot or press camera shutter"
-            : "\(max(0, min(count - 1, idx)) + 1) / \(count) · Swipe to browse"
+            : "\(max(0, min(count - 1, idx)) + 1) / \(count) · \(shotTime) · Tap photo to print"
+    }
+
+    private func refreshFilmstrip() {
+        stateLock.lock()
+        let visible = Array(shots.prefix(24))
+        let selIdx = currentIndex
+        stateLock.unlock()
+
+        for v in filmstripStack.arrangedSubviews { v.removeFromSuperview() }
+        filmstripScroll.isHidden = visible.isEmpty
+        if visible.isEmpty { return }
+
+        for (i, shot) in visible.enumerated() {
+            let selected = (i == selIdx)
+            let tile = UIView()
+            tile.backgroundColor = studioColor("#1A1A24")
+            tile.layer.cornerRadius = 7
+            tile.layer.borderWidth = selected ? 2 : 1
+            tile.layer.borderColor = studioColor(selected ? "#D9462F" : "#292938").cgColor
+            tile.clipsToBounds = true
+            tile.translatesAutoresizingMaskIntoConstraints = false
+            tile.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            tile.heightAnchor.constraint(equalToConstant: 44).isActive = true
+
+            let iv = UIImageView()
+            iv.contentMode = .scaleAspectFill
+            iv.clipsToBounds = true
+            iv.translatesAutoresizingMaskIntoConstraints = false
+            tile.addSubview(iv)
+
+            let btn = UIButton(type: .custom)
+            btn.tag = i
+            btn.backgroundColor = .clear
+            btn.translatesAutoresizingMaskIntoConstraints = false
+            btn.addTarget(self, action: #selector(filmstripThumbTapped(_:)), for: .touchUpInside)
+            tile.addSubview(btn)
+
+            NSLayoutConstraint.activate([
+                iv.topAnchor.constraint(equalTo: tile.topAnchor),
+                iv.leadingAnchor.constraint(equalTo: tile.leadingAnchor),
+                iv.trailingAnchor.constraint(equalTo: tile.trailingAnchor),
+                iv.bottomAnchor.constraint(equalTo: tile.bottomAnchor),
+                btn.topAnchor.constraint(equalTo: tile.topAnchor),
+                btn.leadingAnchor.constraint(equalTo: tile.leadingAnchor),
+                btn.trailingAnchor.constraint(equalTo: tile.trailingAnchor),
+                btn.bottomAnchor.constraint(equalTo: tile.bottomAnchor)
+            ])
+
+            if shot.edit.hasVisualEdits {
+                let dot = UIView()
+                dot.backgroundColor = studioColor("#D9462F")
+                dot.layer.cornerRadius = 3.5
+                dot.layer.borderWidth = 1
+                dot.layer.borderColor = UIColor.white.cgColor
+                dot.translatesAutoresizingMaskIntoConstraints = false
+                tile.addSubview(dot)
+                NSLayoutConstraint.activate([
+                    dot.topAnchor.constraint(equalTo: tile.topAnchor, constant: 3),
+                    dot.trailingAnchor.constraint(equalTo: tile.trailingAnchor, constant: -3),
+                    dot.widthAnchor.constraint(equalToConstant: 7),
+                    dot.heightAnchor.constraint(equalToConstant: 7)
+                ])
+            }
+
+            let key = shot.url.path
+            if let cached = filmstripThumbCache[key] {
+                iv.image = cached
+            } else {
+                let targetUrl = shot.url
+                renderQueue.async { [weak self, weak iv] in
+                    guard let self = self,
+                          let img = self.printerMgr.loadBasePreviewImage(sourceUrl: targetUrl, maxPixelSize: 120) else { return }
+                    DispatchQueue.main.async {
+                        if self.filmstripThumbCache.count > 60 { self.filmstripThumbCache.removeAll() }
+                        self.filmstripThumbCache[key] = img
+                        iv?.image = img
+                    }
+                }
+            }
+            filmstripStack.addArrangedSubview(tile)
+        }
     }
 
     private func refreshStage() {
         guard !isLiveViewActive() else { return }
         refreshCounter()
+        refreshFilmstrip()
         guard let shot = currentShot() else {
             emptyBox.isHidden = false
             stageQuickRow.isHidden = true
@@ -1678,7 +2359,7 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         }
         emptyBox.isHidden = true
         stageQuickRow.isHidden = false
-        editedBadge.isHidden = !shot.edit.hasAnyEdits
+        editedBadge.isHidden = !shot.edit.hasVisualEdits
 
         stateLock.lock(); stageRenderGen += 1; let gen = stageRenderGen; stateLock.unlock()
         let ovPath = printerMgr.activeOverlayPath
@@ -1699,9 +2380,23 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
     // MARK: - Actions
 
     @objc private func backTapped() { hideStudio() }
+    @objc private func gridTapped() { delegate?.studioOpenSessionGallery() }
     @objc private func camPillTapped() { showCameraSheet() }
     @objc private func printerPillTapped() { showPrintHub(tab: Self.tabPrinters) }
     @objc private func stageTapped() { if currentShot() != nil { showPrintHub(tab: Self.tabPrint) } }
+    @objc private func stageSendToDeskTapped() {
+        guard let shot = currentShot() else { return }
+        delegate?.studioSendPhotoToLaptopDesk(url: shot.url, edit: shot.edit)
+    }
+    @objc private func filmstripThumbTapped(_ sender: UIButton) {
+        stateLock.lock()
+        let ok = sender.tag >= 0 && sender.tag < shots.count
+        if ok { currentIndex = sender.tag }
+        stateLock.unlock()
+        if ok {
+            if isLiveViewActive() { stopLiveView() } else { refreshStage() }
+        }
+    }
     @objc private func openEditorTapped() { openSnapseedEditor() }
     @objc private func closePrintHub() { printHubBackdrop.isHidden = true }
     @objc private func closeCameraModal() { cameraModalBackdrop.isHidden = true }
@@ -2017,39 +2712,140 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         vc.present(alert, animated: true)
     }
 
-    // Snapseed Editor Actions
+    // Lightroom Editor Actions
     @objc private func cancelEditorTapped() { editorOverlay.isHidden = true }
-    @objc private func compareDown() { cropCanvas.comparingOriginal = true }
-    @objc private func compareUp() { cropCanvas.comparingOriginal = false }
-    @objc private func resetAllEditorTapped() { editorDraft = PhotoEdit(); cropCanvas.edit = editorDraft; lookSel = -1; lookSkinOpen = false; syncEditorControls(); refreshLookPane() }
     @objc private func saveEditorTapped() { commitEditor(openPrintAfter: false) }
-    @objc private func saveAndPrintEditorTapped() { commitEditor(openPrintAfter: true) }
-    @objc private func editorCropTabTapped() { selectEditorTab(0) }
-    @objc private func editorTuneTabTapped() { selectEditorTab(1) }
-    @objc private func editorLookTabTapped() { selectEditorTab(2) }
+
+    @objc private func toolRailTapped(_ sender: UIButton) {
+        selectEditorTool(sender.tag)
+    }
+
+    @objc private func toggleHistogramTapped() {
+        histogramVisible.toggle()
+        updateHistogramVisibility()
+    }
+
+    @objc private func toggleSplitCompareTapped() {
+        cropCanvas.splitCompare.toggle()
+        updateSplitButtonUi()
+    }
+
+    @objc private func undoEditorTapped() {
+        guard historyIndex > 0 else { return }
+        historyIndex -= 1
+        editorDraft = historyStack[historyIndex]
+        cropCanvas.edit = editorDraft
+        syncEditorControls()
+    }
+
+    @objc private func redoEditorTapped() {
+        guard historyIndex >= 0 && historyIndex + 1 < historyStack.count else { return }
+        historyIndex += 1
+        editorDraft = historyStack[historyIndex]
+        cropCanvas.edit = editorDraft
+        syncEditorControls()
+    }
+
+    @objc private func autoFixEditorTapped() {
+        guard let img = cropCanvas.baseImage else {
+            delegate?.studioShowToast("Photo is still loading…")
+            return
+        }
+        autoFixBtn.isEnabled = false
+        renderQueue.async { [weak self] in
+            let adj = RovingDevelopEngine.autoFix(for: img)
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.autoFixBtn.isEnabled = true
+                if self.editorOverlay.isHidden { return }
+                self.editorDraft = self.editorDraft.withAdjMap(
+                    adj, nextPresetKey: "auto", nextDeskPresetId: "", nextAmount: 100, nextBase: adj
+                )
+                self.cropCanvas.edit = self.editorDraft
+                self.pushHistory()
+                self.syncEditorControls()
+                self.delegate?.studioShowToast("Auto fix applied")
+            }
+        }
+    }
+
+    @objc private func showEditorMoreSheet() {
+        guard let vc = delegate?.studioPresenterViewController() else { return }
+        let sheet = UIAlertController(title: "Editor Actions", message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: "Save & Open Print", style: .default) { [weak self] _ in
+            self?.commitEditor(openPrintAfter: true)
+        })
+        sheet.addAction(UIAlertAction(title: histogramVisible ? "Hide RGB Histogram" : "Show RGB Histogram", style: .default) { [weak self] _ in
+            self?.toggleHistogramTapped()
+        })
+        sheet.addAction(UIAlertAction(title: "Copy Settings", style: .default) { [weak self] _ in
+            guard let self = self else { return }
+            self.copiedLook = self.editorDraft.resetCrop()
+            self.delegate?.studioShowToast("Settings copied")
+        })
+        if let copied = copiedLook {
+            sheet.addAction(UIAlertAction(title: "Paste Settings", style: .default) { [weak self] _ in
+                guard let self = self else { return }
+                var next = self.editorDraft.withAdjMap(
+                    copied.toAdjMap(),
+                    nextPresetKey: copied.presetKey,
+                    nextDeskPresetId: copied.deskPresetId,
+                    nextAmount: copied.presetAmount,
+                    nextBase: copied.presetBase
+                )
+                next.deskLook = copied.deskLook
+                self.editorDraft = next
+                self.cropCanvas.edit = next
+                self.pushHistory()
+                self.syncEditorControls()
+                self.delegate?.studioShowToast("Settings pasted")
+            })
+        }
+        let autoTitle = applyToneToNewShots ? "Auto-apply to new shots: ON" : "Auto-apply to new shots: OFF"
+        sheet.addAction(UIAlertAction(title: autoTitle, style: .default) { [weak self] _ in
+            guard let self = self else { return }
+            self.stateLock.lock()
+            self.applyToneToNewShots.toggle()
+            let isOn = self.applyToneToNewShots
+            if isOn { var tpl = self.editorDraft; tpl.deskLook = DeskLook.forNewShots(tpl.deskLook); self.defaultToneTemplate = tpl }
+            self.stateLock.unlock()
+            self.delegate?.studioShowToast(isOn ? "New shots will inherit this look" : "Auto-apply turned off")
+        })
+        sheet.addAction(UIAlertAction(title: "Reset All Edits", style: .destructive) { [weak self] _ in
+            guard let self = self else { return }
+            self.editorDraft = PhotoEdit()
+            self.cropCanvas.edit = self.editorDraft
+            self.lookSel = -1; self.lookSkinOpen = false
+            self.pushHistory()
+            self.syncEditorControls()
+        })
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = moreBtn
+            pop.sourceRect = moreBtn.bounds
+        }
+        vc.present(sheet, animated: true)
+    }
 
     @objc private func rotate90Tapped() {
         editorDraft.rotate90 = (editorDraft.rotate90 + 90) % 360
         cropCanvas.edit = editorDraft
+        pushHistory()
+        refreshToolRailIndicators()
     }
 
     @objc private func flipHTapped() {
         editorDraft.flipH.toggle()
         cropCanvas.edit = editorDraft
+        pushHistory()
+        refreshToolRailIndicators()
     }
 
     @objc private func resetCropTapped() {
         editorDraft = editorDraft.resetCrop()
         cropCanvas.edit = editorDraft
+        pushHistory()
         syncEditorControls()
-    }
-
-    @objc private func straightenChanged() {
-        guard !editorSyncing else { return }
-        let deg = CGFloat((straightenSlider.value * 10).rounded() / 10.0)
-        straightenLabel.text = String(format: "📐 Straighten: %+.1f°", Double(deg))
-        editorDraft.straightenDeg = deg
-        cropCanvas.edit = editorDraft
     }
 
     @objc private func aspectChipTapped(_ sender: UIButton) {
@@ -2059,48 +2855,56 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
         editorDraft.panX = 0
         editorDraft.panY = 0
         cropCanvas.edit = editorDraft
+        pushHistory()
         syncEditorControls()
     }
 
-    @objc private func deskPresetChipTapped(_ sender: UIButton) {
-        guard sender.tag >= 0 && sender.tag < shownDeskPresets.count else { return }
-        editorDraft = editorDraft.withDeskPreset(shownDeskPresets[sender.tag])
+    private func applyDeskPreset(_ p: DeskEditPreset) {
+        editorDraft = editorDraft.withDeskPreset(p)
         cropCanvas.edit = editorDraft
+        pushHistory()
         syncEditorControls()
         if !deskPresetHintShown {
             deskPresetHintShown = true
-            delegate?.studioShowToast("Laptop preset: the laptop applies the full look when you Send to Desk")
+            delegate?.studioShowToast("Laptop preset: full look applies when you Send to Desk")
         }
     }
 
-    @objc private func presetChipTapped(_ sender: UIButton) {
-        let keys = ["none", "airy", "pop", "warm", "bw"]
-        guard sender.tag >= 0 && sender.tag < keys.count else { return }
-        editorDraft = editorDraft.withPreset(keys[sender.tag])
+    private func applyBuiltinLook(_ key: String) {
+        editorDraft = editorDraft.withPreset(key)
         cropCanvas.edit = editorDraft
+        pushHistory()
         syncEditorControls()
     }
 
-    @objc private func tuneSliderChanged(_ sender: UISlider) {
-        guard !editorSyncing else { return }
-        let v = Int(sender.value.rounded())
-        editorDraft.presetKey = "custom"
-        switch sender.tag {
-        case 1: editorDraft.exposure = v; if let p = tuneSliders["exposure"] { p.0.text = "\(p.2): \(v > 0 ? "+\(v)" : "\(v)")" }
-        case 2: editorDraft.contrast = v; if let p = tuneSliders["contrast"] { p.0.text = "\(p.2): \(v > 0 ? "+\(v)" : "\(v)")" }
-        case 3: editorDraft.shadows = v; if let p = tuneSliders["shadows"] { p.0.text = "\(p.2): \(v > 0 ? "+\(v)" : "\(v)")" }
-        case 4: editorDraft.saturation = v; if let p = tuneSliders["saturation"] { p.0.text = "\(p.2): \(v > 0 ? "+\(v)" : "\(v)")" }
-        case 5: editorDraft.warmth = v; if let p = tuneSliders["warmth"] { p.0.text = "\(p.2): \(v > 0 ? "+\(v)" : "\(v)")" }
-        default: break
-        }
+    @objc private func hslBandTapped(_ sender: UIButton) {
+        guard sender.tag >= 0 && sender.tag < RovingDevelopEngine.mixCodes.count else { return }
+        selectedHslBand = sender.tag
+        syncHslControls()
+    }
+
+    @objc private func resetHslBandTapped() {
+        let code = RovingDevelopEngine.mixCodes[selectedHslBand]
+        editorDraft = editorDraft.withValue("m\(code)h", 0).withValue("m\(code)s", 0).withValue("m\(code)l", 0)
+        cropCanvas.edit = editorDraft
+        pushHistory()
+        syncHslControls()
+        refreshToolRailIndicators()
+    }
+
+    private func onHslSliderChanged(_ channel: String, _ val: Int, _ fromUser: Bool) {
+        guard fromUser, !editorSyncing else { return }
+        let code = RovingDevelopEngine.mixCodes[selectedHslBand]
+        cropCanvas.isSliderDragging = true
+        editorDraft = editorDraft.withValue("m\(code)\(channel)", val)
         cropCanvas.edit = editorDraft
     }
 
-    @objc private func applyDefaultsChanged() {
-        stateLock.lock()
-        applyToneToNewShots = applyDefaultsSwitch.isOn
-        if applyToneToNewShots { var tpl = editorDraft; tpl.deskLook = DeskLook.forNewShots(tpl.deskLook); defaultToneTemplate = tpl }
-        stateLock.unlock()
+    private func onHslSliderReleased() {
+        cropCanvas.requestFullQualityRender()
+        pushHistory()
+        syncHslControls()
+        refreshToolRailIndicators()
     }
 
     // Overlay Picker
@@ -2343,7 +3147,7 @@ final class RovingStudioOverlay: UIView, PHPickerViewControllerDelegate {
     }
 }
 
-// MARK: - "✨ Skin & Masks" editor tab (look in PhotoEdit.deskLook; the laptop applies it). Mirrors Android RovingStudioController.
+// MARK: - Skin & Masks Editor Tabs (syncs via PB4U-LOOK1 to Laptop Desk). Mirrors Android RovingStudioController.
 
 extension RovingStudioOverlay {
     private func lookObj() -> [String: Any] { return DeskLook.parse(editorDraft.deskLook) }
@@ -2369,7 +3173,7 @@ extension RovingStudioOverlay {
         b.titleLabel?.font = .boldSystemFont(ofSize: 11.5)
         b.backgroundColor = studioColor(bg)
         b.layer.cornerRadius = 9
-        b.contentEdgeInsets = UIEdgeInsets(top: 6, left: 9, bottom: 6, right: 9)
+        b.contentEdgeInsets = UIEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
         return b
     }
 
@@ -2390,58 +3194,71 @@ extension RovingStudioOverlay {
         return sc
     }
 
-    private func lookSeek(_ into: UIStackView, _ title: String, _ minV: Int, _ maxV: Int, _ value: Int, _ fmt: @escaping (Int) -> String, _ onChange: @escaping (Int) -> Void) {
-        let lbl = lookLabel("\(title): \(fmt(value))")
-        let sl = UISlider()
-        sl.minimumValue = Float(minV); sl.maximumValue = Float(maxV); sl.value = Float(value)
-        sl.minimumTrackTintColor = studioColor("#F59E0B")
-        sl.addAction(UIAction { [weak lbl, weak sl] _ in
-            guard let sl = sl else { return }
-            let v = Int(sl.value.rounded())
-            lbl?.text = "\(title): \(fmt(v))"
-            onChange(v)
-        }, for: .valueChanged)
-        sl.addAction(UIAction { [weak self] _ in self?.refreshLookChips() }, for: [.touchUpInside, .touchUpOutside])
-        into.addArrangedSubview(lbl)
-        into.addArrangedSubview(sl)
+    private func addLookSlider(
+        into: UIStackView,
+        title: String,
+        minV: Int,
+        maxV: Int,
+        defaultVal: Int = 0,
+        value: Int,
+        unit: String = "",
+        hideOverlayWhileDragging: Bool = false,
+        onChange: @escaping (Int) -> Void
+    ) {
+        let row = StudioSliderRow(
+            title: title,
+            minVal: minV,
+            maxVal: maxV,
+            defaultVal: defaultVal,
+            unitSuffix: unit,
+            accentColor: studioColor("#F59E0B"),
+            onChange: { [weak self] v, fromUser in
+                guard let self = self, fromUser else { return }
+                if hideOverlayWhileDragging && self.lookOverlay {
+                    self.cropCanvas.showMaskOverlay = false
+                }
+                onChange(v)
+            },
+            onRelease: { [weak self] in
+                guard let self = self else { return }
+                if hideOverlayWhileDragging {
+                    self.cropCanvas.showMaskOverlay = self.lookOverlay
+                }
+                self.pushHistory()
+                self.refreshLookChips()
+                self.refreshToolRailIndicators()
+            }
+        )
+        row.setValue(value, notify: false)
+        into.addArrangedSubview(row)
     }
 
-    func buildLookPane() {
-        editorLookPane.isHidden = true
-        editorLookPane.heightAnchor.constraint(equalToConstant: 235).isActive = true
-        let sc = UIScrollView()
-        sc.translatesAutoresizingMaskIntoConstraints = false
-        editorLookPane.addSubview(sc)
-        NSLayoutConstraint.activate([
-            sc.topAnchor.constraint(equalTo: editorLookPane.topAnchor), sc.bottomAnchor.constraint(equalTo: editorLookPane.bottomAnchor),
-            sc.leadingAnchor.constraint(equalTo: editorLookPane.leadingAnchor), sc.trailingAnchor.constraint(equalTo: editorLookPane.trailingAnchor)
-        ])
-        let col = UIStackView()
-        col.axis = .vertical
-        col.spacing = 6
-        col.translatesAutoresizingMaskIntoConstraints = false
-        sc.addSubview(col)
-        NSLayoutConstraint.activate([
-            col.topAnchor.constraint(equalTo: sc.contentLayoutGuide.topAnchor),
-            col.leadingAnchor.constraint(equalTo: sc.frameLayoutGuide.leadingAnchor),
-            col.trailingAnchor.constraint(equalTo: sc.frameLayoutGuide.trailingAnchor),
-            col.bottomAnchor.constraint(equalTo: sc.contentLayoutGuide.bottomAnchor, constant: -8)
-        ])
-        col.addArrangedSubview(lookLabel("The laptop applies skin & masks when you Send to Desk (this screen shows a close preview; phone prints don't include them).", size: 10.5, bold: false, color: "#9A95A5"))
+    func buildSkinPane() {
+        let col = makeEditorScrollContainer(in: paneSkin)
         let skinRow = UIStackView()
         skinRow.axis = .horizontal
         skinRow.alignment = .center
-        skinRow.addArrangedSubview(lookLabel("✨ Skin tone enhance", size: 13, color: "#FFFFFF"))
+        skinRow.addArrangedSubview(lookLabel("Skin Tone Enhance", size: 13, color: "#FFFFFF"))
         lookSkinSwitch.onTintColor = studioColor("#2EA66B")
         lookSkinSwitch.addAction(UIAction { [weak self] _ in self?.lookSkinToggled() }, for: .valueChanged)
         skinRow.addArrangedSubview(lookSkinSwitch)
         col.addArrangedSubview(skinRow)
+        col.addArrangedSubview(lookLabel("Close preview here; full retouching syncs to Laptop Desk on send.", size: 10.5, bold: false, color: "#8E8A9E"))
         lookSkinBox.axis = .vertical
         lookSkinBox.spacing = 4
         col.addArrangedSubview(lookSkinBox)
-        col.addArrangedSubview(lookLabel("🎭 Masks: change only part of the photo", size: 13, color: "#FFFFFF"))
-        let kinds: [(String, String)] = [("p0", "👤 Person"), ("p1", "🏞 Background"), ("b", "🖌 Brush"), ("r", "◯ Radial"), ("l", "▤ Linear"), ("c", "🎨 Colour"), ("y", "☀ Brightness")]
-        col.addArrangedSubview(lookRow(kinds.map { k in lookButton(k.1, bg: "#3A2F5C") { [weak self] in self?.addLookMask(k.0) } }))
+    }
+
+    func buildMasksPane() {
+        let col = makeEditorScrollContainer(in: paneMasks)
+        let kinds: [(String, String)] = [
+            ("p0", "+ Person"), ("p1", "+ Background"),
+            ("ff", "+ Face"), ("fk", "+ Body"), ("fh", "+ Hair"), ("fc", "+ Clothes"),
+            ("b", "+ Brush"), ("r", "+ Radial"), ("l", "+ Linear"), ("c", "+ Colour"), ("y", "+ Luma")
+        ]
+        col.addArrangedSubview(lookRow(kinds.map { k in
+            lookButton(k.1, bg: "#2E2547") { [weak self] in self?.addLookMask(k.0) }
+        }))
         lookChipsHolder.axis = .vertical
         col.addArrangedSubview(lookChipsHolder)
         lookMaskPanel.axis = .vertical
@@ -2460,16 +3277,23 @@ extension RovingStudioOverlay {
             lookSkinOpen = false
             for k in DeskLook.skinKeys { o.removeValue(forKey: k.0) }
         }
-        setLook(o); refreshLookPane()
+        setLook(o)
+        pushHistory()
+        refreshSkinPane()
+        refreshToolRailIndicators()
     }
 
     private func addLookMask(_ kind: String) {
         var o = lookObj()
         var mk = DeskLook.masks(o)
         if mk.count >= DeskLook.maxMasks { delegate?.studioShowToast("Up to \(DeskLook.maxMasks) masks on one photo"); return }
-        var m: [String: Any] = ["t": String(kind.prefix(1)), "a": [String: Any]()]
+        var m: [String: Any] = ["t": String(kind.prefix(1)), "a": [String: Any](), "amt": 100]
         switch kind {
         case "p1": m["i"] = 1
+        case "ff": m["t"] = "f"; m["pt"] = "f"
+        case "fk": m["t"] = "f"; m["pt"] = "k"
+        case "fh": m["t"] = "f"; m["pt"] = "h"
+        case "fc": m["t"] = "f"; m["pt"] = "c"
         case "b": m["s"] = [[Any]]()
         case "r": m["x"] = 0.5; m["y"] = 0.42; m["rx"] = 0.2; m["ry"] = 0.28; m["f"] = 50
         case "l": m["x0"] = 0.5; m["y0"] = 0.0; m["x1"] = 0.5; m["y1"] = 0.45
@@ -2478,9 +3302,15 @@ extension RovingStudioOverlay {
         default: break
         }
         mk.append(m); o["mk"] = mk
-        lookSel = mk.count - 1; lookOverlay = !kind.hasPrefix("p")
-        setLook(o); refreshLookPane()
-        if kind.hasPrefix("p") { delegate?.studioShowToast("The laptop's AI finds the people when the photo arrives. Move a slider below.") }
+        let isAi = kind.hasPrefix("p") || kind.hasPrefix("f")
+        lookSel = mk.count - 1; lookOverlay = !isAi
+        setLook(o)
+        pushHistory()
+        refreshMasksPane()
+        refreshToolRailIndicators()
+        if isAi {
+            delegate?.studioShowToast("AI finds \(DeskLook.maskName(m)) on Laptop Desk. Adjust sliders below.")
+        }
     }
 
     /// Changes the selected mask in a fresh copy of the look and saves it.
@@ -2493,9 +3323,9 @@ extension RovingStudioOverlay {
     func updateLookTouch() {
         let mk = DeskLook.masks(lookObj())
         let t = (lookSel >= 0 && lookSel < mk.count) ? (mk[lookSel]["t"] as? String ?? "") : ""
-        cropCanvas.lookTouchActive = lookTab && "brlcy".contains(t) && !t.isEmpty
-        cropCanvas.selectedMask = lookTab ? lookSel : -1
-        cropCanvas.showMaskOverlay = lookOverlay
+        cropCanvas.lookTouchActive = lookMasksTabActive && "brlcy".contains(t) && !t.isEmpty
+        cropCanvas.selectedMask = lookMasksTabActive ? lookSel : -1
+        cropCanvas.showMaskOverlay = lookMasksTabActive && lookOverlay
         cropCanvas.brushRadius = lookBrushRadius
         cropCanvas.brushFeather = lookBrushFeather
     }
@@ -2507,12 +3337,13 @@ extension RovingStudioOverlay {
         if !mk.isEmpty {
             var chips: [UIView] = []
             for (i, m) in mk.enumerated() {
-                let label = "\(i + 1) · \(DeskLook.maskName(m))" + (DeskLook.maskEffective(m) ? "" : " (no change yet)")
-                chips.append(lookButton(label, bg: i == lookSel ? "#C93D27" : "#252534") { [weak self] in
+                let label = "\(i + 1) · \(DeskLook.maskName(m))" + (DeskLook.maskEffective(m) ? "" : " (empty)")
+                chips.append(lookButton(label, bg: i == lookSel ? "#D9462F" : "#242432") { [weak self] in
                     guard let self = self else { return }
+                    let mt = m["t"] as? String ?? ""
                     self.lookSel = self.lookSel == i ? -1 : i
-                    self.lookOverlay = self.lookSel >= 0 && (m["t"] as? String) != "p"
-                    self.refreshLookPane()
+                    self.lookOverlay = self.lookSel >= 0 && mt != "p" && mt != "f"
+                    self.refreshMasksPane()
                 })
             }
             lookChipsHolder.addArrangedSubview(lookRow(chips))
@@ -2520,87 +3351,140 @@ extension RovingStudioOverlay {
         updateLookTouch()
     }
 
-    func refreshLookPane() {
+    func refreshSkinPane() {
         let o = lookObj()
         let skinOn = DeskLook.skinActive(o) || lookSkinOpen
+        let wasSync = editorSyncing
         editorSyncing = true
         lookSkinSwitch.isOn = skinOn
-        editorSyncing = false
+        editorSyncing = wasSync
         for v in lookSkinBox.arrangedSubviews { v.removeFromSuperview() }
-        let signed: (Int) -> String = { $0 > 0 ? "+\($0)" : "\($0)" }
-        let pctOff: (Int) -> String = { $0 > 0 ? "\($0)%" : "Off" }
-        let pct: (Int) -> String = { "\($0)%" }
         if skinOn {
             for k in DeskLook.skinKeys {
                 let key = k.0
-                lookSeek(lookSkinBox, k.1, k.2, k.3, DeskLook.int(o[key]), ["sks", "skc", "skrd"].contains(key) ? pctOff : signed) { [weak self] v in
+                let unit = ["sks", "skc", "skrd"].contains(key) ? "%" : ""
+                addLookSlider(into: lookSkinBox, title: k.1, minV: k.2, maxV: k.3, value: DeskLook.int(o[key]), unit: unit) { [weak self] v in
                     guard let self = self else { return }
-                    var n = self.lookObj(); if v != 0 { n[key] = v } else { n.removeValue(forKey: key) }; self.setLook(n)
+                    var n = self.lookObj()
+                    if v != 0 { n[key] = v } else { n.removeValue(forKey: key) }
+                    self.setLook(n)
                 }
             }
         }
+    }
+
+    func refreshMasksPane() {
+        let o = lookObj()
         refreshLookChips()
         for v in lookMaskPanel.arrangedSubviews { v.removeFromSuperview() }
         let mk = DeskLook.masks(o)
-        guard lookSel >= 0 && lookSel < mk.count else { return }
+        guard lookSel >= 0 && lookSel < mk.count else {
+            lookMaskPanel.addArrangedSubview(lookLabel("Tap a mask above to adjust part of the photo (AI Person/Face/Hair/Clothes sync to Laptop Desk).", size: 10.5, bold: false, color: "#8E8A9E"))
+            return
+        }
         let m = mk[lookSel]
         let t = m["t"] as? String ?? ""
+        let isAi = (t == "p" || t == "f")
         var btns: [UIView] = []
-        btns.append(lookButton("⇄ Invert", bg: DeskLook.int(m["i"]) != 0 ? "#4F46E5" : "#252534") { [weak self] in
-            self?.editSel { m in if DeskLook.int(m["i"]) != 0 { m["i"] = nil } else { m["i"] = 1 } }; self?.refreshLookPane()
+        btns.append(lookButton("⇄ Invert", bg: DeskLook.int(m["i"]) != 0 ? "#4F46E5" : "#242432") { [weak self] in
+            self?.editSel { sm in if DeskLook.int(sm["i"]) != 0 { sm["i"] = nil } else { sm["i"] = 1 } }
+            self?.pushHistory()
+            self?.refreshMasksPane()
         })
-        if t != "p" {
-            btns.append(lookButton(lookOverlay ? "◉ Overlay" : "○ Overlay", bg: lookOverlay ? "#4F46E5" : "#252534") { [weak self] in
+        if !isAi {
+            btns.append(lookButton(lookOverlay ? "◉ Overlay" : "○ Overlay", bg: lookOverlay ? "#4F46E5" : "#242432") { [weak self] in
                 guard let self = self else { return }
-                self.lookOverlay.toggle(); self.refreshLookPane()
+                self.lookOverlay.toggle(); self.refreshMasksPane()
             })
         }
         if t == "b" {
-            btns.append(lookButton(lookErase ? "⌫ Erasing" : "⌫ Erase", bg: lookErase ? "#4F46E5" : "#252534") { [weak self] in
+            btns.append(lookButton(lookErase ? "Erasing" : "Erase", bg: lookErase ? "#4F46E5" : "#242432") { [weak self] in
                 guard let self = self else { return }
-                self.lookErase.toggle(); self.refreshLookPane()
+                self.lookErase.toggle(); self.refreshMasksPane()
             })
-            btns.append(lookButton("↶ Undo", bg: "#252534") { [weak self] in
-                self?.editSel { m in var s = (m["s"] as? [[Any]]) ?? []; if !s.isEmpty { s.removeLast() }; m["s"] = s }
+            btns.append(lookButton("↶ Stroke", bg: "#242432") { [weak self] in
+                self?.editSel { sm in var s = (sm["s"] as? [[Any]]) ?? []; if !s.isEmpty { s.removeLast() }; sm["s"] = s }
+                self?.pushHistory()
                 self?.refreshLookChips()
             })
         }
-        btns.append(lookButton("🗑 Delete", bg: "#252534") { [weak self] in
+        btns.append(lookButton("Delete", bg: "#3B1E1C") { [weak self] in
             guard let self = self else { return }
             var n = self.lookObj(); var l = DeskLook.masks(n)
             if self.lookSel >= 0 && self.lookSel < l.count { l.remove(at: self.lookSel) }
-            n["mk"] = l; self.lookSel = -1; self.setLook(n); self.refreshLookPane()
+            n["mk"] = l; self.lookSel = -1; self.setLook(n)
+            self.pushHistory()
+            self.refreshMasksPane()
+            self.refreshToolRailIndicators()
         })
         lookMaskPanel.addArrangedSubview(lookRow(btns))
+
         let hint: String
         switch t {
-        case "p": hint = "The laptop's AI finds the people when the photo arrives (no preview here)."
-        case "b": hint = "Paint on the photo with one finger. Erase takes paint away."
-        case "r": hint = "Drag inside the oval to move it, its edge to resize, or outside to draw a new one."
-        case "l": hint = "Drag from where the change is strongest to where it fades out."
-        case "c": hint = (m["col"] as? [Any]) == nil ? "Tap the photo on the colour to change." : "Tap again to pick another colour."
-        default: hint = "Tap a spot to pick parts just as bright, or set Darkest / Brightest."
+        case "p", "f": hint = "Laptop AI segments \(DeskLook.maskName(m)) when sent to Desk (no live preview here)."
+        case "b": hint = "Paint on the photo with one finger. Toggle Erase to remove paint."
+        case "r": hint = "Drag inside oval to move, edge to resize, or outside to draw a new one."
+        case "l": hint = "Drag from strongest point to where the fade ends."
+        case "c": hint = (m["col"] as? [Any]) == nil ? "Tap the photo on the colour to target." : "Tap again to sample another colour."
+        default: hint = "Tap photo to pick a brightness range, or adjust Darkest / Brightest."
         }
-        lookMaskPanel.addArrangedSubview(lookLabel(hint, size: 10.5, bold: false, color: "#9A95A5"))
+        lookMaskPanel.addArrangedSubview(lookLabel(hint, size: 10.5, bold: false, color: "#8E8A9E"))
+
+        addLookSlider(
+            into: lookMaskPanel,
+            title: "Mask Strength",
+            minV: 0, maxV: 100, defaultVal: 100,
+            value: DeskLook.int(m["amt"], 100),
+            unit: "%",
+            hideOverlayWhileDragging: true
+        ) { [weak self] v in
+            self?.editSel { $0["amt"] = v }
+        }
+
         switch t {
         case "b":
-            lookSeek(lookMaskPanel, "Brush size", 1, 40, Int(lookBrushRadius * 200), pct) { [weak self] v in self?.lookBrushRadius = CGFloat(max(1, v)) / 200; self?.updateLookTouch() }
-            lookSeek(lookMaskPanel, "Feather (soft edge)", 0, 100, lookBrushFeather, pct) { [weak self] v in self?.lookBrushFeather = v; self?.updateLookTouch() }
+            addLookSlider(into: lookMaskPanel, title: "Brush Size", minV: 1, maxV: 40, defaultVal: 8, value: Int(lookBrushRadius * 200), unit: "%") { [weak self] v in
+                self?.lookBrushRadius = CGFloat(max(1, v)) / 200; self?.updateLookTouch()
+            }
+            addLookSlider(into: lookMaskPanel, title: "Feather", minV: 0, maxV: 100, defaultVal: 50, value: lookBrushFeather, unit: "%") { [weak self] v in
+                self?.lookBrushFeather = v; self?.updateLookTouch()
+            }
         case "r":
-            lookSeek(lookMaskPanel, "Feather (soft edge)", 0, 100, DeskLook.int(m["f"], 50), pct) { [weak self] v in self?.editSel { $0["f"] = v } }
+            addLookSlider(into: lookMaskPanel, title: "Feather", minV: 0, maxV: 100, defaultVal: 50, value: DeskLook.int(m["f"], 50), unit: "%") { [weak self] v in
+                self?.editSel { $0["f"] = v }
+            }
         case "c":
-            lookSeek(lookMaskPanel, "Range (how similar)", 0, 100, DeskLook.int(m["tol"], 30), pct) { [weak self] v in self?.editSel { $0["tol"] = v } }
+            addLookSlider(into: lookMaskPanel, title: "Colour Range", minV: 0, maxV: 100, defaultVal: 30, value: DeskLook.int(m["tol"], 30), unit: "%") { [weak self] v in
+                self?.editSel { $0["tol"] = v }
+            }
         case "y":
-            lookSeek(lookMaskPanel, "Darkest", 0, 100, DeskLook.int(m["lo"], 70), pct) { [weak self] v in self?.editSel { $0["lo"] = v } }
-            lookSeek(lookMaskPanel, "Brightest", 0, 100, DeskLook.int(m["hi"], 100), pct) { [weak self] v in self?.editSel { $0["hi"] = v } }
+            addLookSlider(into: lookMaskPanel, title: "Darkest", minV: 0, maxV: 100, defaultVal: 70, value: DeskLook.int(m["lo"], 70), unit: "%") { [weak self] v in
+                self?.editSel { $0["lo"] = v }
+            }
+            addLookSlider(into: lookMaskPanel, title: "Brightest", minV: 0, maxV: 100, defaultVal: 100, value: DeskLook.int(m["hi"], 100), unit: "%") { [weak self] v in
+                self?.editSel { $0["hi"] = v }
+            }
         default: break
         }
-        lookMaskPanel.addArrangedSubview(lookLabel("Changes inside this mask only:", size: 10.5, bold: false, color: "#9A95A5"))
+
+        lookMaskPanel.addArrangedSubview(lookLabel("Local Adjustments:", size: 11, bold: true, color: "#B5AFC4"))
         let a = (m["a"] as? [String: Any]) ?? [:]
         for k in DeskLook.maskKeys {
             let key = k.0
-            lookSeek(lookMaskPanel, k.1, k.2, k.3, DeskLook.int(a[key]), (key == "sp" || key == "n") ? pctOff : signed) { [weak self] v in
-                self?.editSel { sm in var aa = (sm["a"] as? [String: Any]) ?? [:]; if v != 0 { aa[key] = v } else { aa.removeValue(forKey: key) }; sm["a"] = aa }
+            let unit = (key == "sp" || key == "n") ? "%" : ""
+            addLookSlider(
+                into: lookMaskPanel,
+                title: k.1,
+                minV: k.2, maxV: k.3,
+                value: DeskLook.int(a[key]),
+                unit: unit,
+                hideOverlayWhileDragging: true
+            ) { [weak self] v in
+                self?.editSel { sm in
+                    var aa = (sm["a"] as? [String: Any]) ?? [:]
+                    if v != 0 { aa[key] = v } else { aa.removeValue(forKey: key) }
+                    sm["a"] = aa
+                }
             }
         }
     }
@@ -2638,7 +3522,9 @@ extension RovingStudioOverlay {
                     m["lo"] = max(0, yv - 15); m["hi"] = min(100, yv + 15)
                 }
                 lookOverlay = true
-                mk[lookSel] = m; o["mk"] = mk; setLook(o); refreshLookPane()
+                mk[lookSel] = m; o["mk"] = mk; setLook(o)
+                pushHistory()
+                refreshMasksPane()
                 return
             default: return
             }
@@ -2661,6 +3547,7 @@ extension RovingStudioOverlay {
         } else {
             if lookDrag.isEmpty { return }
             lookDrag = ""; cropCanvas.brushHover = nil
+            pushHistory()
             refreshLookChips()
             return
         }

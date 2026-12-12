@@ -437,26 +437,31 @@ await test('Anti-deadlock, anti-crash, anti-lag & anti-OOM guards hold across An
   assert.ok(swPr.includes('3600') && swPr.includes('compressionQuality: 0.96'), 'iOS missing 3600px / 0.96 print quality');
 });
 
-await test('Android & iOS have full parity on Snapseed Editor & 4-Tab Printing Processes Hub', () => {
+await test('Android & iOS have full parity on Lightroom Editor & 4-Tab Printing Processes Hub', () => {
+  const ktDev = readFileSync(join(ROOT, 'android/app/src/main/java/com/photobooth4u/booth/RovingDevelopEngine.kt'), 'utf8');
   const ktSnap = readFileSync(join(ROOT, 'android/app/src/main/java/com/photobooth4u/booth/SnapseedCropCanvasView.kt'), 'utf8');
   const swSnap = readFileSync(join(ROOT, 'ios/roving/SnapseedCropCanvasView.swift'), 'utf8');
   const ktStudio = readFileSync(join(ROOT, 'android/app/src/main/java/com/photobooth4u/booth/RovingStudioController.kt'), 'utf8');
   const swStudio = readFileSync(join(ROOT, 'ios/roving/RovingStudioOverlay.swift'), 'utf8');
 
-  for (const [name, src] of [['Android Snapseed', ktSnap], ['iOS Snapseed', swSnap]]) {
+  for (const [name, src] of [['Android Develop+Canvas', ktDev + '\n' + ktSnap], ['iOS Develop+Canvas', swSnap]]) {
     for (const tok of [
       'PhotoEdit', 'PhotoEditRenderer', 'SnapseedCropCanvasView',
+      'RovingDevelopEngine', 'RgbHistogramView', 'StudioSliderRow',
       'straightenDeg', 'rotate90', 'flipH', 'shadows', 'warmth', 'saturation', 'contrast',
-      'comparingOriginal', 'paperIsTwoUp', 'needW', 'needH'
+      'whites', 'blacks', 'tint', 'vibrance', 'clarity', 'dehaze', 'vignette', 'grain',
+      'hsl', 'mrh', 'mml', 'presetAmount', 'autoFix', 'splitCompare',
+      'comparingOriginal', 'onEditCommit', 'paperIsTwoUp', 'needW', 'needH'
     ]) {
       assert.ok(src.includes(tok), `${name} missing ${tok}`);
     }
   }
   for (const [name, src] of [['Android Studio', ktStudio], ['iOS Studio', swStudio]]) {
     for (const tok of [
-      '🖨️ Print', '⚡ Auto', '📋 Queue', '📡 Printers',
-      '✂️ Crop & Reframe', '🎨 Tune & Presets',
-      'retryAllFailed', 'failedQueueCount', 'Printing Center'
+      'tabPrintPane', 'tabAutoPane', 'tabQueuePane', 'tabPrintersPane',
+      'retryAllFailed', 'failedQueueCount', 'Printing Center',
+      'copiedLook', 'pushHistory', 'openEditorForFile', 'RgbHistogramView',
+      'StudioSliderRow', 'splitCompare', 'onEditCommit'
     ]) {
       assert.ok(src.includes(tok), `${name} missing ${tok}`);
     }

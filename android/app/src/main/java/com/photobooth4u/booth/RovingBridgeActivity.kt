@@ -120,7 +120,8 @@ class RovingBridgeActivity : AppCompatActivity() {
         @Volatile var stagedFile: File? = null,
         @Volatile var brightness: Int = 0,
         @Volatile var orient: String = "",
-        @Volatile var promoting: Boolean = false
+        @Volatile var promoting: Boolean = false,
+        @Volatile var studioFile: File? = null
     ) {
         fun isStaged(): Boolean = !success && stagedFile?.exists() == true
         fun isQueued(): Boolean = !success && (promoting || pendingFile?.exists() == true)
@@ -428,6 +429,10 @@ class RovingBridgeActivity : AppCompatActivity() {
                     val t = targetUrl.trim()
                     if (t.isNotEmpty()) syncDeskPrinterState(t, onDone)
                 }
+
+                override fun onOpenSessionGallery() {
+                    showGalleryOverlay(if (stagedCount() > 0) "pick" else "all")
+                }
             }
         )
 
@@ -480,9 +485,6 @@ class RovingBridgeActivity : AppCompatActivity() {
             hideUpdatesOverlay()
             return
         }
-        if (::studioController.isInitialized && studioController.handleBackPressed()) {
-            return
-        }
         if (::photoPreviewOverlay.isInitialized && photoPreviewOverlay.visibility == View.VISIBLE) {
             previewingPhoto = null
             photoPreviewOverlay.visibility = View.GONE
@@ -490,6 +492,9 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
         if (::galleryOverlay.isInitialized && galleryOverlay.visibility == View.VISIBLE) {
             hideGalleryOverlay()
+            return
+        }
+        if (::studioController.isInitialized && studioController.handleBackPressed()) {
             return
         }
         if (::pocketLockOverlay.isInitialized && pocketLockOverlay.visibility == View.VISIBLE) {
@@ -796,17 +801,37 @@ class RovingBridgeActivity : AppCompatActivity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun makeCard(bg: Int = Color.WHITE, rad: Float = 16f): GradientDrawable {
+    private fun makeCard(bg: Int = Color.parseColor("#17171F"), rad: Float = 16f, stroke: Int? = null): GradientDrawable {
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(rad.toInt()).toFloat()
             setColor(bg)
+            if (stroke != null) setStroke(dp(1), stroke)
         }
     }
 
+    private fun openPhotoInLightroomEditor(photo: SessionPhoto) {
+        val candidate = listOfNotNull(photo.studioFile, photo.stagedFile, photo.pendingFile, photo.thumbFile)
+            .firstOrNull { it.exists() && it.length() > 100 }
+        if (candidate == null) {
+            Toast.makeText(this, "Photo file is no longer on device", Toast.LENGTH_SHORT).show()
+            return
+        }
+        photoPreviewOverlay.visibility = View.GONE
+        galleryOverlay.visibility = View.GONE
+        studioController.openEditorForFile(candidate, photo.orient, photo.brightness)
+    }
+
     private fun buildUi() {
+        val bgDark = Color.parseColor("#0E0E13")
+        val cardDark = Color.parseColor("#17171F")
+        val surfDark = Color.parseColor("#22222E")
+        val borderDark = Color.parseColor("#292938")
+        val inkPrimary = Color.parseColor("#F4F2F8")
+        val inkDim = Color.parseColor("#9B97A8")
+
         rootLayout = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#F5F1EA"))
+            setBackgroundColor(bgDark)
         }
 
         val scroll = ScrollView(this).apply {
@@ -816,7 +841,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         val contentW = minOf(resources.displayMetrics.widthPixels, dp(720))
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(32))
+            setPadding(dp(16), dp(20), dp(16), dp(32))
             gravity = Gravity.CENTER_HORIZONTAL
             layoutParams = FrameLayout.LayoutParams(contentW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL)
         }
@@ -834,10 +859,10 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "📷 Roving DSLR Bridge"
-            textSize = 20f
+            text = "Roving DSLR Bridge"
+            textSize = 19f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#1C1A1E"))
+            setTextColor(inkPrimary)
         }
         titleCol.addView(title)
 
@@ -849,9 +874,9 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         val sub = TextView(this).apply {
-            text = "$versionStr • Wireless & USB Photoman + Auto-Print"
-            textSize = 12f
-            setTextColor(Color.parseColor("#8E8884"))
+            text = "$versionStr · Photoman Studio & Auto-Print"
+            textSize = 11.5f
+            setTextColor(inkDim)
             isClickable = true
             isFocusable = true
             setOnClickListener { showUpdatesOverlay() }
@@ -860,13 +885,16 @@ class RovingBridgeActivity : AppCompatActivity() {
         topBar.addView(titleCol)
 
         val queueBtn = Button(this).apply {
-            text = "🖥️ Queue"
-            textSize = 12f
-            setTextColor(Color.parseColor("#1D6FA5"))
+            text = "Queue"
+            textSize = 11.5f
+            isAllCaps = false
+            setTextColor(Color.parseColor("#93C5FD"))
             setTypeface(typeface, Typeface.BOLD)
-            background = makeCard(Color.parseColor("#EAF3FA"), 16f)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply {
-                rightMargin = dp(8)
+            background = makeCard(Color.parseColor("#1A263A"), 11f, Color.parseColor("#2B4166"))
+            setPadding(dp(10), 0, dp(10), 0)
+            minWidth = 0; minimumWidth = 0
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply {
+                rightMargin = dp(6)
             }
             layoutParams = lp
             setOnClickListener { openLaptopQueue() }
@@ -874,13 +902,16 @@ class RovingBridgeActivity : AppCompatActivity() {
         topBar.addView(queueBtn)
 
         val guideBtn = Button(this).apply {
-            text = "📖 Guide"
-            textSize = 12f
-            setTextColor(Color.parseColor("#C93D27"))
+            text = "Guide"
+            textSize = 11.5f
+            isAllCaps = false
+            setTextColor(inkPrimary)
             setTypeface(typeface, Typeface.BOLD)
-            background = makeCard(Color.parseColor("#FCE8E6"), 16f)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38))
-            lp.rightMargin = dp(8)
+            background = makeCard(surfDark, 11f, borderDark)
+            setPadding(dp(10), 0, dp(10), 0)
+            minWidth = 0; minimumWidth = 0
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34))
+            lp.rightMargin = dp(6)
             layoutParams = lp
             setOnClickListener {
                 try {
@@ -894,11 +925,13 @@ class RovingBridgeActivity : AppCompatActivity() {
         topBar.addView(guideBtn)
 
         val updatesTopBtn = Button(this).apply {
-            text = "✨"
+            text = "✦"
             textSize = 14f
-            background = makeCard(Color.parseColor("#FEF5E7"), 16f)
-            val lp = LinearLayout.LayoutParams(dp(38), dp(38)).apply {
-                rightMargin = dp(8)
+            setTextColor(Color.parseColor("#F59E0B"))
+            background = makeCard(surfDark, 11f, borderDark)
+            minWidth = 0; minimumWidth = 0
+            val lp = LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                rightMargin = dp(6)
             }
             layoutParams = lp
             setOnClickListener { showUpdatesOverlay() }
@@ -907,34 +940,35 @@ class RovingBridgeActivity : AppCompatActivity() {
 
         val closeBtn = Button(this).apply {
             text = "✕"
-            textSize = 16f
-            setTextColor(Color.parseColor("#6B666C"))
-            background = makeCard(Color.parseColor("#E4DCCF"), 20f)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+            textSize = 14f
+            setTextColor(inkDim)
+            background = makeCard(surfDark, 11f, borderDark)
+            minWidth = 0; minimumWidth = 0
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
             setOnClickListener { finish() }
         }
         topBar.addView(closeBtn)
         content.addView(topBar)
 
-        // --- Photoman Wireless Studio & Auto-Connect Printer Card ---
+        // --- Photoman Wireless Studio Hero Card ---
         val studioCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeCard(Color.parseColor("#161720"), 16f)
-            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = makeCard(Color.parseColor("#181824"), 16f, Color.parseColor("#32324A"))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = dp(16)
+            lp.topMargin = dp(14)
             layoutParams = lp
         }
         studioCard.addView(TextView(this).apply {
-            text = "🎬 Photoman Wireless Studio"
-            textSize = 16f
+            text = "Photoman Studio"
+            textSize = 16.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(inkPrimary)
         })
         studioPrinterStatusText = TextView(this).apply {
-            text = "🔍 Searching for Wi-Fi, Wi-Fi Direct, USB, Bluetooth & Laptop printers…"
+            text = "Searching for Wi-Fi, Wi-Fi Direct, USB, Bluetooth & Laptop printers…"
             textSize = 12f
-            setTextColor(Color.parseColor("#C7C2D1"))
+            setTextColor(inkDim)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(4)
             layoutParams = lp
@@ -942,11 +976,12 @@ class RovingBridgeActivity : AppCompatActivity() {
         studioCard.addView(studioPrinterStatusText)
 
         val openStudioBtn = Button(this).apply {
-            text = "🎬 Open Photoman Studio (Live View · Frame · Print)"
+            text = "Open Studio · Lightroom Editor · Print"
             textSize = 13.5f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = makeCard(Color.parseColor("#C93D27"), 12f)
+            background = makeCard(Color.parseColor("#D9462F"), 12f)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
                 topMargin = dp(12)
             }
@@ -963,20 +998,22 @@ class RovingBridgeActivity : AppCompatActivity() {
             layoutParams = lp
         }
         val wireCamBtn = Button(this).apply {
-            text = "📡 Wireless Camera"
+            text = "Wireless Camera"
             textSize = 12.5f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = makeCard(Color.parseColor("#252736"), 10f)
+            setTextColor(inkPrimary)
+            background = makeCard(surfDark, 10f, borderDark)
             layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { rightMargin = dp(5) }
             setOnClickListener { studioController.showCameraSheet() }
         }
         val autoPrintBtn = Button(this).apply {
-            text = "🖨️ Auto-Connect Printer"
+            text = "Auto-Connect Printer"
             textSize = 12.5f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = makeCard(Color.parseColor("#1D4E3B"), 10f)
+            setTextColor(Color.parseColor("#A7F3D0"))
+            background = makeCard(Color.parseColor("#16382A"), 10f, Color.parseColor("#256B4B"))
             layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(5) }
             setOnClickListener { studioController.showPrinterSheet() }
         }
@@ -988,10 +1025,10 @@ class RovingBridgeActivity : AppCompatActivity() {
         // --- Camera Status Card ---
         val camCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeCard(Color.WHITE, 16f)
-            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = makeCard(cardDark, 16f, borderDark)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = dp(14)
+            lp.topMargin = dp(12)
             layoutParams = lp
         }
 
@@ -1004,8 +1041,8 @@ class RovingBridgeActivity : AppCompatActivity() {
             text = "● WAITING"
             textSize = 11f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#C93D27"))
-            background = makeCard(Color.parseColor("#FBEBE8"), 10f)
+            setTextColor(Color.parseColor("#F87171"))
+            background = makeCard(Color.parseColor("#2E191B"), 10f, Color.parseColor("#5B282C"))
             setPadding(dp(8), dp(4), dp(8), dp(4))
         }
         camRow.addView(statusPill)
@@ -1018,16 +1055,16 @@ class RovingBridgeActivity : AppCompatActivity() {
         studioCamModeHint = TextView(this).apply {
             text = "USB OTG · Wi-Fi"
             textSize = 11f
-            setTextColor(Color.parseColor("#9A958F"))
+            setTextColor(inkDim)
         }
         camRow.addView(studioCamModeHint)
         camCard.addView(camRow)
 
         cameraTitle = TextView(this).apply {
             text = "No Camera Connected"
-            textSize = 17f
+            textSize = 16.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#1C1A1E"))
+            setTextColor(inkPrimary)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(8)
             layoutParams = lp
@@ -1035,9 +1072,9 @@ class RovingBridgeActivity : AppCompatActivity() {
         camCard.addView(cameraTitle)
 
         cameraSub = TextView(this).apply {
-            text = "Connect wirelessly via Wi-Fi (tap 📡 Wireless Camera above) or plug your Canon, Nikon, Sony, or Fujifilm camera in via USB OTG."
-            textSize = 13f
-            setTextColor(Color.parseColor("#6B666C"))
+            text = "Connect wirelessly via Wi-Fi (tap Wireless Camera above) or plug your Canon, Nikon, Sony, or Fujifilm camera in via USB OTG."
+            textSize = 12.5f
+            setTextColor(inkDim)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(4)
             layoutParams = lp
@@ -1048,39 +1085,39 @@ class RovingBridgeActivity : AppCompatActivity() {
         // --- Laptop Pairing Card ---
         val lapCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeCard(Color.WHITE, 16f)
-            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = makeCard(cardDark, 16f, borderDark)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = dp(14)
+            lp.topMargin = dp(12)
             layoutParams = lp
         }
 
         val lapLabel = TextView(this).apply {
-            text = "🎯 Base Station Connection"
+            text = "Base Station Connection"
             textSize = 14f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#1C1A1E"))
+            setTextColor(inkPrimary)
         }
         lapCard.addView(lapLabel)
 
         val lapHint = TextView(this).apply {
-            text = "Point camera at the Photographer Desk QR on your laptop to connect in 1 second:"
+            text = "Scan the Photographer Desk QR on your laptop to pair in 1 second:"
             textSize = 12f
-            setTextColor(Color.parseColor("#8E8884"))
+            setTextColor(inkDim)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(2)
             layoutParams = lp
         }
         lapCard.addView(lapHint)
 
-        // Instant Camera QR Code Scanner button
         val scanQrBtn = Button(this).apply {
-            text = "📷 Scan QR Code on Laptop"
-            textSize = 14f
+            text = "Scan QR Code on Laptop"
+            textSize = 13.5f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = makeCard(Color.parseColor("#C93D27"), 12f)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48))
+            background = makeCard(Color.parseColor("#D9462F"), 11f)
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44))
             lp.topMargin = dp(10)
             layoutParams = lp
             setOnClickListener { startQrScanner() }
@@ -1088,9 +1125,9 @@ class RovingBridgeActivity : AppCompatActivity() {
         lapCard.addView(scanQrBtn)
 
         val manualDivider = TextView(this).apply {
-            text = "— or enter laptop address manually —"
+            text = "or enter laptop address manually"
             textSize = 11f
-            setTextColor(Color.parseColor("#A39DA6"))
+            setTextColor(inkDim)
             gravity = Gravity.CENTER_HORIZONTAL
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(10)
@@ -1100,11 +1137,13 @@ class RovingBridgeActivity : AppCompatActivity() {
 
         laptopInput = EditText(this).apply {
             hint = "http://192.168.1.100:49152/send/..."
+            setHintTextColor(Color.parseColor("#6D697A"))
+            setTextColor(inkPrimary)
             setText(targetUrl)
             textSize = 13f
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = makeCard(Color.parseColor("#F5F1EA"), 8f)
+            background = makeCard(surfDark, 10f, borderDark)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(6)
             layoutParams = lp
@@ -1120,22 +1159,26 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         val saveBtn = Button(this).apply {
-            text = "Save & Test Connection"
+            text = "Save & Test"
             textSize = 13f
+            isAllCaps = false
+            setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = makeCard(Color.parseColor("#1C1A1E"), 10f)
-            val lp = LinearLayout.LayoutParams(0, dp(42), 1f)
+            background = makeCard(Color.parseColor("#2A2A3B"), 10f, Color.parseColor("#3E3E56"))
+            val lp = LinearLayout.LayoutParams(0, dp(40), 1f)
             layoutParams = lp
             setOnClickListener { testConnection() }
         }
         btnRow.addView(saveBtn)
 
         val pasteBtn = Button(this).apply {
-            text = "📋 Paste"
+            text = "Paste"
             textSize = 13f
-            setTextColor(Color.parseColor("#1C1A1E"))
-            background = makeCard(Color.parseColor("#E4DCCF"), 10f)
-            val lp = LinearLayout.LayoutParams(dp(86), dp(42)).apply {
+            isAllCaps = false
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(inkPrimary)
+            background = makeCard(surfDark, 10f, borderDark)
+            val lp = LinearLayout.LayoutParams(dp(80), dp(40)).apply {
                 leftMargin = dp(8)
             }
             layoutParams = lp
@@ -1147,7 +1190,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         connectionStatusText = TextView(this).apply {
             text = if (targetUrl.isNotEmpty()) "Target configured" else "No laptop URL set"
             textSize = 12f
-            setTextColor(Color.parseColor("#6B666C"))
+            setTextColor(inkDim)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(6)
             layoutParams = lp
@@ -1158,18 +1201,18 @@ class RovingBridgeActivity : AppCompatActivity() {
         // --- Send Mode & Brightness Card ---
         val modeCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeCard(Color.WHITE, 16f)
-            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = makeCard(cardDark, 16f, borderDark)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = dp(14)
+            lp.topMargin = dp(12)
             layoutParams = lp
         }
 
         val modeTitle = TextView(this).apply {
-            text = "🎛️ Send Mode & Brightness"
+            text = "Send Mode & Capture Defaults"
             textSize = 14f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#1C1A1E"))
+            setTextColor(inkPrimary)
         }
         modeCard.addView(modeTitle)
 
@@ -1181,10 +1224,11 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         modeAutoBtn = Button(this).apply {
-            text = "⚡ Auto-Send All"
+            text = "Auto-Send All"
             textSize = 12.5f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
-            val lp = LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) }
+            val lp = LinearLayout.LayoutParams(0, dp(40), 1f).apply { rightMargin = dp(6) }
             layoutParams = lp
             setOnClickListener {
                 pickToSendMode = false
@@ -1197,10 +1241,11 @@ class RovingBridgeActivity : AppCompatActivity() {
         modeRow.addView(modeAutoBtn)
 
         modePickBtn = Button(this).apply {
-            text = "☑️ Pick to Send"
+            text = "Pick to Send"
             textSize = 12.5f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
-            val lp = LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(6) }
+            val lp = LinearLayout.LayoutParams(0, dp(40), 1f).apply { leftMargin = dp(6) }
             layoutParams = lp
             setOnClickListener {
                 pickToSendMode = true
@@ -1215,16 +1260,15 @@ class RovingBridgeActivity : AppCompatActivity() {
 
         modeHintText = TextView(this).apply {
             textSize = 11.5f
-            setTextColor(Color.parseColor("#6B666C"))
+            setTextColor(inkDim)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(6)
             layoutParams = lp
         }
         modeCard.addView(modeHintText)
 
-        // Brightness adjustment before sending to laptop
         val brightDivider = View(this).apply {
-            setBackgroundColor(Color.parseColor("#EFE9DF"))
+            setBackgroundColor(borderDark)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
                 topMargin = dp(12)
                 bottomMargin = dp(10)
@@ -1240,10 +1284,10 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         mainBrightnessLabel = TextView(this).apply {
-            text = "☀️ Brightness before sending: ${formatBrightness(defaultBrightness)}"
+            text = "Brightness before sending: ${formatBrightness(defaultBrightness)}"
             textSize = 12.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#1C1A1E"))
+            setTextColor(inkPrimary)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         brightHeader.addView(mainBrightnessLabel)
@@ -1275,14 +1319,15 @@ class RovingBridgeActivity : AppCompatActivity() {
             }
             layoutParams = lp
         }
-        val brightPresets = listOf(-10 to "-10%", 0 to "Reset 0%", 10 to "+10%", 20 to "+20%", 30 to "+30%")
+        val brightPresets = listOf(-10 to "-10%", 0 to "0%", 10 to "+10%", 20 to "+20%", 30 to "+30%")
         brightPresets.forEachIndexed { idx, (valB, lbl) ->
             val pb = Button(this).apply {
                 text = lbl
                 textSize = 11f
+                isAllCaps = false
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.parseColor("#4A444D"))
-                background = makeCard(Color.parseColor("#F5F1EA"), 8f)
+                setTextColor(inkPrimary)
+                background = makeCard(surfDark, 8f, borderDark)
                 setPadding(dp(4), 0, dp(4), 0)
                 val lp = LinearLayout.LayoutParams(0, dp(32), 1f).apply {
                     if (idx > 0) leftMargin = dp(5)
@@ -1299,7 +1344,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         modeCard.addView(presetRow)
 
         val cardDiv = View(this).apply {
-            setBackgroundColor(Color.parseColor("#ECE6DD"))
+            setBackgroundColor(borderDark)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
                 topMargin = dp(12)
                 bottomMargin = dp(10)
@@ -1320,15 +1365,15 @@ class RovingBridgeActivity : AppCompatActivity() {
             }
         }
         sdTextCol.addView(TextView(this).apply {
-            text = "💾 Save Backup + RAW on Camera SD Card"
-            textSize = 13.5f
+            text = "Save Backup + RAW on Camera SD Card"
+            textSize = 13f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#1C1A1E"))
+            setTextColor(inkPrimary)
         })
         sdTextCol.addView(TextView(this).apply {
-            text = "Keeps full RAW (.CR3 / .NEF / .ARW) + JPEG on your camera SD card while sending JPEGs to Laptop."
+            text = "Keeps full RAW (.CR3 / .NEF / .ARW) + JPEG on your camera card while sending JPEGs to Laptop."
             textSize = 11.5f
-            setTextColor(Color.parseColor("#6B666C"))
+            setTextColor(inkDim)
         })
         @SuppressLint("UseSwitchCompatOrMaterialCode")
         saveToCardSwitch = Switch(this).apply {
@@ -1351,11 +1396,11 @@ class RovingBridgeActivity : AppCompatActivity() {
         // --- Live Activity Stats Card ---
         val statsCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = makeCard(Color.WHITE, 16f)
-            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = makeCard(cardDark, 16f, borderDark)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
             gravity = Gravity.CENTER_VERTICAL
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = dp(14)
+            lp.topMargin = dp(12)
             layoutParams = lp
             isClickable = true
             isFocusable = true
@@ -1363,9 +1408,9 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         thumbnailView = ImageView(this).apply {
-            background = makeCard(Color.parseColor("#1E1C21"), 8f)
+            background = makeCard(Color.parseColor("#0B0B0F"), 10f, borderDark)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(70), dp(70))
+            layoutParams = LinearLayout.LayoutParams(dp(68), dp(68))
             isClickable = true
             isFocusable = true
             setOnClickListener { showGalleryOverlay(if (stagedCount() > 0) "pick" else "all") }
@@ -1381,16 +1426,16 @@ class RovingBridgeActivity : AppCompatActivity() {
 
         statsCountText = TextView(this).apply {
             text = "0 Photos Sent"
-            textSize = 18f
+            textSize = 17.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#2EA66B"))
+            setTextColor(Color.parseColor("#34D399"))
         }
         statsCol.addView(statsCountText)
 
         lastSentText = TextView(this).apply {
             text = "Waiting for first shutter click…"
             textSize = 12f
-            setTextColor(Color.parseColor("#6B666C"))
+            setTextColor(inkDim)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(4)
             layoutParams = lp
@@ -1398,12 +1443,12 @@ class RovingBridgeActivity : AppCompatActivity() {
         statsCol.addView(lastSentText)
 
         val tapHint = TextView(this).apply {
-            text = "🖼️ Tap to review, pick & adjust photos ➔"
-            textSize = 11f
+            text = "Tap to review, pick & Lightroom-edit photos →"
+            textSize = 11.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#1D6FA5"))
+            setTextColor(Color.parseColor("#93C5FD"))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = dp(6)
+            lp.topMargin = dp(5)
             layoutParams = lp
         }
         statsCol.addView(tapHint)
@@ -1415,7 +1460,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         stagedBanner = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCard(Color.parseColor("#EEF2FF"), 14f)
+            background = makeCard(Color.parseColor("#1D1B36"), 14f, Color.parseColor("#4F46E5"))
             setPadding(dp(14), dp(10), dp(14), dp(10))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(10)
@@ -1424,21 +1469,22 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         stagedBannerText = TextView(this).apply {
-            text = "☑️ 0 photo(s) waiting for your pick"
+            text = "0 photo(s) waiting for your pick"
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#3730A3"))
+            setTextColor(Color.parseColor("#C7D2FE"))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         stagedBanner.addView(stagedBannerText)
 
         val reviewPickBtn = Button(this).apply {
-            text = "☑️ Review"
+            text = "Review"
             textSize = 12f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = makeCard(Color.parseColor("#4F46E5"), 10f)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply {
                 leftMargin = dp(8)
             }
             layoutParams = lp
@@ -1448,12 +1494,13 @@ class RovingBridgeActivity : AppCompatActivity() {
         stagedBanner.addView(reviewPickBtn)
 
         val sendAllBannerBtn = Button(this).apply {
-            text = "📤 All"
+            text = "Send All"
             textSize = 12f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = makeCard(Color.parseColor("#2EA66B"), 10f)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply {
                 leftMargin = dp(6)
             }
             layoutParams = lp
@@ -1467,7 +1514,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         pendingBanner = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCard(Color.parseColor("#FEF5E7"), 14f)
+            background = makeCard(Color.parseColor("#2E2312"), 14f, Color.parseColor("#D97706"))
             setPadding(dp(14), dp(10), dp(14), dp(10))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.topMargin = dp(10)
@@ -1476,21 +1523,22 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         pendingBannerText = TextView(this).apply {
-            text = "⏳ 0 queued — auto-uploads when Wi-Fi returns"
+            text = "0 queued — auto-uploads when Wi-Fi returns"
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#9A5B04"))
+            setTextColor(Color.parseColor("#FDE68A"))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         pendingBanner.addView(pendingBannerText)
 
         val retryNowBtn = Button(this).apply {
-            text = "🔄 Retry Now"
+            text = "Retry Now"
             textSize = 12f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = makeCard(Color.parseColor("#D97706"), 10f)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply {
                 leftMargin = dp(10)
             }
             layoutParams = lp
@@ -1504,17 +1552,18 @@ class RovingBridgeActivity : AppCompatActivity() {
         val actRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            lp.topMargin = dp(18)
+            lp.topMargin = dp(14)
             layoutParams = lp
         }
 
         triggerButton = Button(this).apply {
-            text = "📸 Test Shutter"
-            textSize = 14f
+            text = "Test Shutter"
+            textSize = 13.5f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
-            background = makeCard(Color.parseColor("#2EA66B"), 12f)
-            val lp = LinearLayout.LayoutParams(0, dp(48), 1f)
+            background = makeCard(Color.parseColor("#1F8A5B"), 12f)
+            val lp = LinearLayout.LayoutParams(0, dp(46), 1f)
             lp.rightMargin = dp(8)
             layoutParams = lp
             setOnClickListener { testShutterTrigger() }
@@ -1522,12 +1571,13 @@ class RovingBridgeActivity : AppCompatActivity() {
         actRow.addView(triggerButton)
 
         val pocketBtn = Button(this).apply {
-            text = "🔒 Pocket Mode"
-            textSize = 14f
+            text = "Pocket Mode"
+            textSize = 13.5f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            background = makeCard(Color.parseColor("#5A535C"), 12f)
-            val lp = LinearLayout.LayoutParams(0, dp(48), 1f)
+            setTextColor(inkPrimary)
+            background = makeCard(surfDark, 12f, borderDark)
+            val lp = LinearLayout.LayoutParams(0, dp(46), 1f)
             lp.leftMargin = dp(8)
             layoutParams = lp
             setOnClickListener { showPocketLock() }
@@ -1536,12 +1586,13 @@ class RovingBridgeActivity : AppCompatActivity() {
         content.addView(actRow)
 
         galleryOpenBtn = Button(this).apply {
-            text = "🖼️ View Photos Gallery"
-            textSize = 14f
+            text = "Session Photos Gallery"
+            textSize = 13.5f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#1C1A1E"))
-            background = makeCard(Color.parseColor("#E4DCCF"), 12f)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
+            setTextColor(inkPrimary)
+            background = makeCard(cardDark, 12f, borderDark)
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply {
                 topMargin = dp(10)
             }
             layoutParams = lp
@@ -1551,7 +1602,7 @@ class RovingBridgeActivity : AppCompatActivity() {
 
         val updatesCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = makeCard(Color.WHITE, 14f)
+            background = makeCard(cardDark, 14f, borderDark)
             setPadding(dp(16), dp(12), dp(16), dp(12))
             gravity = Gravity.CENTER_VERTICAL
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -1570,17 +1621,17 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         val updTitle = TextView(this).apply {
-            text = "✨ Version $versionStr • What's New"
+            text = "Version $versionStr · What's New"
             textSize = 13f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#1C1A1E"))
+            setTextColor(inkPrimary)
         }
         updCol.addView(updTitle)
 
         val updSub = TextView(this).apply {
             text = "Check online updates & release changelog"
             textSize = 11f
-            setTextColor(Color.parseColor("#8E8884"))
+            setTextColor(inkDim)
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(2)
             }
@@ -1590,11 +1641,12 @@ class RovingBridgeActivity : AppCompatActivity() {
         updatesCard.addView(updCol)
 
         val updBtn = Button(this).apply {
-            text = "Updates ➔"
-            textSize = 12f
-            setTextColor(Color.parseColor("#1D6FA5"))
+            text = "Updates →"
+            textSize = 11.5f
+            isAllCaps = false
+            setTextColor(Color.parseColor("#93C5FD"))
             setTypeface(typeface, Typeface.BOLD)
-            background = makeCard(Color.parseColor("#EAF3FA"), 10f)
+            background = makeCard(Color.parseColor("#1A263A"), 10f, Color.parseColor("#2B4166"))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34))
             setOnClickListener { showUpdatesOverlay() }
         }
@@ -1638,21 +1690,24 @@ class RovingBridgeActivity : AppCompatActivity() {
 
     private fun refreshSendModeUi() {
         if (!::modeAutoBtn.isInitialized || !::modePickBtn.isInitialized) return
+        val surfDark = Color.parseColor("#22222E")
+        val borderDark = Color.parseColor("#292938")
+        val dimTxt = Color.parseColor("#9B97A8")
         if (pickToSendMode) {
-            modeAutoBtn.background = makeCard(Color.parseColor("#F5F1EA"), 10f)
-            modeAutoBtn.setTextColor(Color.parseColor("#6B666C"))
+            modeAutoBtn.background = makeCard(surfDark, 10f, borderDark)
+            modeAutoBtn.setTextColor(dimTxt)
             modePickBtn.background = makeCard(Color.parseColor("#4F46E5"), 10f)
             modePickBtn.setTextColor(Color.WHITE)
             if (::modeHintText.isInitialized) {
-                modeHintText.text = "☑️ Shots stay on this phone first — review, adjust brightness & tap Send on the ones you want on the laptop."
+                modeHintText.text = "Shots stay on phone first — review, Lightroom-edit & tap Send on the best ones."
             }
         } else {
-            modeAutoBtn.background = makeCard(Color.parseColor("#2EA66B"), 10f)
+            modeAutoBtn.background = makeCard(Color.parseColor("#1F8A5B"), 10f)
             modeAutoBtn.setTextColor(Color.WHITE)
-            modePickBtn.background = makeCard(Color.parseColor("#F5F1EA"), 10f)
-            modePickBtn.setTextColor(Color.parseColor("#6B666C"))
+            modePickBtn.background = makeCard(surfDark, 10f, borderDark)
+            modePickBtn.setTextColor(dimTxt)
             if (::modeHintText.isInitialized) {
-                modeHintText.text = "⚡ Every DSLR shutter click streams straight to the laptop (or queues safely if Wi-Fi drops)."
+                modeHintText.text = "Every DSLR shutter click streams straight to laptop (or queues safely if Wi-Fi drops)."
             }
         }
         if (::pocketSubText.isInitialized) {
@@ -1667,9 +1722,9 @@ class RovingBridgeActivity : AppCompatActivity() {
     private fun refreshMainBrightnessUi(updateSeek: Boolean) {
         val b = defaultBrightness.coerceIn(BRIGHTNESS_MIN, BRIGHTNESS_MAX)
         if (::mainBrightnessLabel.isInitialized) {
-            mainBrightnessLabel.text = "☀️ Brightness before sending: ${formatBrightness(b)}"
+            mainBrightnessLabel.text = "Brightness before sending: ${formatBrightness(b)}"
             mainBrightnessLabel.setTextColor(
-                if (b != 0) Color.parseColor("#C93D27") else Color.parseColor("#1C1A1E")
+                if (b != 0) Color.parseColor("#F59E0B") else Color.parseColor("#F4F2F8")
             )
         }
         if (updateSeek && ::mainBrightnessSeek.isInitialized) {
@@ -1784,7 +1839,7 @@ class RovingBridgeActivity : AppCompatActivity() {
 
     private fun buildGalleryOverlay() {
         galleryOverlay = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor("#F5F1EA"))
+            setBackgroundColor(Color.parseColor("#0E0E13"))
             visibility = View.GONE
             isClickable = true
             isFocusable = true
@@ -1793,7 +1848,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            setPadding(dp(16), dp(20), dp(16), dp(16))
+            setPadding(dp(14), dp(18), dp(14), dp(14))
         }
 
         val bar = LinearLayout(this).apply {
@@ -1803,21 +1858,22 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         galleryTitleText = TextView(this).apply {
-            text = "📸 Session Photos (0)"
-            textSize = 18f
+            text = "Session Photos (0)"
+            textSize = 17.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#1C1A1E"))
+            setTextColor(Color.parseColor("#F4F2F8"))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         bar.addView(galleryTitleText)
 
         galleryRetryBtn = Button(this).apply {
-            text = "🔄 Retry (0)"
-            textSize = 12f
+            text = "Retry (0)"
+            textSize = 11.5f
+            isAllCaps = false
             setTextColor(Color.WHITE)
             setTypeface(typeface, Typeface.BOLD)
-            background = makeCard(Color.parseColor("#D97706"), 14f)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
+            background = makeCard(Color.parseColor("#D97706"), 10f)
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply {
                 rightMargin = dp(6)
             }
             layoutParams = lp
@@ -1828,12 +1884,13 @@ class RovingBridgeActivity : AppCompatActivity() {
         bar.addView(galleryRetryBtn)
 
         val queueInGalleryBtn = Button(this).apply {
-            text = "🖥️ Queue"
-            textSize = 12f
-            setTextColor(Color.parseColor("#1D6FA5"))
+            text = "Queue"
+            textSize = 11.5f
+            isAllCaps = false
+            setTextColor(Color.parseColor("#93C5FD"))
             setTypeface(typeface, Typeface.BOLD)
-            background = makeCard(Color.parseColor("#EAF3FA"), 14f)
-            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)).apply {
+            background = makeCard(Color.parseColor("#1A263A"), 10f, Color.parseColor("#2B4166"))
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply {
                 rightMargin = dp(6)
             }
             layoutParams = lp
@@ -1843,10 +1900,14 @@ class RovingBridgeActivity : AppCompatActivity() {
         bar.addView(queueInGalleryBtn)
 
         val clearBtn = Button(this).apply {
-            text = "🗑️"
-            textSize = 14f
-            background = makeCard(Color.parseColor("#E4DCCF"), 14f)
-            val lp = LinearLayout.LayoutParams(dp(36), dp(36)).apply {
+            text = "Clear"
+            textSize = 11.5f
+            isAllCaps = false
+            setTextColor(Color.parseColor("#9B97A8"))
+            background = makeCard(Color.parseColor("#22222E"), 10f, Color.parseColor("#292938"))
+            setPadding(dp(8), 0, dp(8), 0)
+            minWidth = 0; minimumWidth = 0
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply {
                 rightMargin = dp(6)
             }
             layoutParams = lp
@@ -1856,10 +1917,11 @@ class RovingBridgeActivity : AppCompatActivity() {
 
         val closeBtn = Button(this).apply {
             text = "✕"
-            textSize = 16f
-            setTextColor(Color.parseColor("#6B666C"))
-            background = makeCard(Color.parseColor("#E4DCCF"), 18f)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            textSize = 14f
+            setTextColor(Color.parseColor("#9B97A8"))
+            background = makeCard(Color.parseColor("#22222E"), 10f, Color.parseColor("#292938"))
+            minWidth = 0; minimumWidth = 0
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
             setOnClickListener { hideGalleryOverlay() }
         }
         bar.addView(closeBtn)
@@ -1953,7 +2015,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         galleryBatchBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCard(Color.parseColor("#EEF2FF"), 12f)
+            background = makeCard(Color.parseColor("#1D1B36"), 12f, Color.parseColor("#4F46E5"))
             setPadding(dp(10), dp(8), dp(10), dp(8))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(8)
@@ -1998,9 +2060,9 @@ class RovingBridgeActivity : AppCompatActivity() {
         container.addView(galleryBatchBar)
 
         gallerySubHint = TextView(this).apply {
-            text = "Tap any photo to preview, adjust brightness, or pick to send to laptop."
+            text = "Tap any photo to preview, or tap ✎ on any thumbnail for full Lightroom editing."
             textSize = 11f
-            setTextColor(Color.parseColor("#8E8884"))
+            setTextColor(Color.parseColor("#9B97A8"))
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = dp(6)
                 bottomMargin = dp(10)
@@ -2302,9 +2364,29 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
         btnRow.addView(previewRetryBtn)
 
-        previewQueueBtn = Button(this).apply {
-            text = "🖥️ View on Laptop Queue"
+        val editFullBtn = Button(this).apply {
+            text = "✎ Edit"
             textSize = 13f
+            isAllCaps = false
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            background = makeCard(Color.parseColor("#D9462F"), 10f)
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)).apply {
+                rightMargin = dp(8)
+            }
+            layoutParams = lp
+            setPadding(dp(12), 0, dp(12), 0)
+            setOnClickListener {
+                val p = previewingPhoto ?: return@setOnClickListener
+                openPhotoInLightroomEditor(p)
+            }
+        }
+        btnRow.addView(editFullBtn)
+
+        previewQueueBtn = Button(this).apply {
+            text = "Laptop Queue"
+            textSize = 12.5f
+            isAllCaps = false
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.WHITE)
             background = makeCard(Color.parseColor("#1D6FA5"), 10f)
@@ -2814,6 +2896,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         selectedStagedPaths.clear()
         notifyGalleryChanged()
         galleryOverlay.visibility = View.VISIBLE
+        galleryOverlay.bringToFront()
     }
 
     private fun hideGalleryOverlay() {
@@ -2929,6 +3012,7 @@ class RovingBridgeActivity : AppCompatActivity() {
         }
 
         photoPreviewOverlay.visibility = View.VISIBLE
+        photoPreviewOverlay.bringToFront()
     }
 
     private fun nextStagedAfter(current: SessionPhoto): SessionPhoto? {
@@ -3186,28 +3270,35 @@ class RovingBridgeActivity : AppCompatActivity() {
         val visible = filteredGalleryPhotos()
 
         if (::galleryTitleText.isInitialized) {
-            galleryTitleText.text = if (stagedNum > 0) "☑️ Review & Pick ($stagedNum)" else "📸 Session Photos ($totalCount)"
+            galleryTitleText.text = if (stagedNum > 0) "Review & Pick ($stagedNum)" else "Session Photos ($totalCount)"
         }
+        val chipOff = Color.parseColor("#22222E")
+        val chipBorder = Color.parseColor("#2E2E3F")
+        val chipDim = Color.parseColor("#9B97A8")
         if (::galleryFilterAllBtn.isInitialized) {
             galleryFilterAllBtn.text = "All ($totalCount)"
-            galleryFilterAllBtn.background = makeCard(Color.parseColor(if (galleryFilter == "all") "#1C1A1E" else "#E4DCCF"), 10f)
-            galleryFilterAllBtn.setTextColor(if (galleryFilter == "all") Color.WHITE else Color.parseColor("#4A444D"))
+            galleryFilterAllBtn.isAllCaps = false
+            galleryFilterAllBtn.background = makeCard(if (galleryFilter == "all") Color.parseColor("#D9462F") else chipOff, 10f, if (galleryFilter == "all") null else chipBorder)
+            galleryFilterAllBtn.setTextColor(if (galleryFilter == "all") Color.WHITE else chipDim)
         }
         if (::galleryFilterPickBtn.isInitialized) {
-            galleryFilterPickBtn.text = "☑️ To Pick ($stagedNum)"
-            galleryFilterPickBtn.background = makeCard(Color.parseColor(if (galleryFilter == "pick") "#4F46E5" else "#E4DCCF"), 10f)
-            galleryFilterPickBtn.setTextColor(if (galleryFilter == "pick") Color.WHITE else Color.parseColor("#3730A3"))
+            galleryFilterPickBtn.text = "To Pick ($stagedNum)"
+            galleryFilterPickBtn.isAllCaps = false
+            galleryFilterPickBtn.background = makeCard(if (galleryFilter == "pick") Color.parseColor("#4F46E5") else chipOff, 10f, if (galleryFilter == "pick") null else chipBorder)
+            galleryFilterPickBtn.setTextColor(if (galleryFilter == "pick") Color.WHITE else Color.parseColor("#A5B4FC"))
         }
         if (::galleryFilterSentBtn.isInitialized) {
-            galleryFilterSentBtn.text = "✓ Sent ($sentNum)"
-            galleryFilterSentBtn.background = makeCard(Color.parseColor(if (galleryFilter == "sent") "#2EA66B" else "#E4DCCF"), 10f)
-            galleryFilterSentBtn.setTextColor(if (galleryFilter == "sent") Color.WHITE else Color.parseColor("#166534"))
+            galleryFilterSentBtn.text = "Sent ($sentNum)"
+            galleryFilterSentBtn.isAllCaps = false
+            galleryFilterSentBtn.background = makeCard(if (galleryFilter == "sent") Color.parseColor("#1F8A5B") else chipOff, 10f, if (galleryFilter == "sent") null else chipBorder)
+            galleryFilterSentBtn.setTextColor(if (galleryFilter == "sent") Color.WHITE else Color.parseColor("#6EE7B7"))
         }
         if (::gallerySelectBtn.isInitialized) {
             gallerySelectBtn.visibility = if (stagedNum > 0) View.VISIBLE else View.GONE
-            gallerySelectBtn.text = if (gallerySelectMode) "Cancel Pick" else "☑ Multi-Pick"
-            gallerySelectBtn.background = makeCard(Color.parseColor(if (gallerySelectMode) "#4F46E5" else "#E4DCCF"), 10f)
-            gallerySelectBtn.setTextColor(if (gallerySelectMode) Color.WHITE else Color.parseColor("#1C1A1E"))
+            gallerySelectBtn.isAllCaps = false
+            gallerySelectBtn.text = if (gallerySelectMode) "Done" else "Select"
+            gallerySelectBtn.background = makeCard(if (gallerySelectMode) Color.parseColor("#4F46E5") else chipOff, 10f, if (gallerySelectMode) null else chipBorder)
+            gallerySelectBtn.setTextColor(Color.WHITE)
         }
         if (::galleryBatchBar.isInitialized) {
             if (gallerySelectMode && stagedNum > 0) {
@@ -3407,12 +3498,30 @@ class RovingBridgeActivity : AppCompatActivity() {
                     layoutParams = blp
                 }
                 addView(badge)
+
+                val quickEditBtn = TextView(this@RovingBridgeActivity).apply {
+                    tag = "quick_edit"
+                    text = "✎"
+                    textSize = 12f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    background = makeCard(Color.parseColor("#E6D9462F"), 13f)
+                    val qlp = FrameLayout.LayoutParams(dp(26), dp(26)).apply {
+                        gravity = Gravity.BOTTOM or Gravity.END
+                        setMargins(0, 0, dp(4), dp(4))
+                    }
+                    layoutParams = qlp
+                }
+                addView(quickEditBtn)
             }
 
             val iv = cell.findViewWithTag<ImageView>("iv")
             val orientBadge = cell.findViewWithTag<TextView>("orient_badge")
             val selBadge = cell.findViewWithTag<TextView>("sel_badge")
             val badge = cell.findViewWithTag<TextView>("badge")
+            val quickEditBtn = cell.findViewWithTag<TextView>("quick_edit")
+            quickEditBtn?.setOnClickListener { openPhotoInLightroomEditor(photo) }
 
             if (iv != null) {
                 try {
@@ -3635,8 +3744,8 @@ class RovingBridgeActivity : AppCompatActivity() {
         if (connected) {
             if (lastUiPillConnected != true) {
                 statusPill.text = "● READY"
-                statusPill.setTextColor(Color.parseColor("#2EA66B"))
-                statusPill.background = makeCard(Color.parseColor("#EAF7EF"), 10f)
+                statusPill.setTextColor(Color.parseColor("#34D399"))
+                statusPill.background = makeCard(Color.parseColor("#16382A"), 10f, Color.parseColor("#256B4B"))
                 lastUiPillConnected = true
             }
             cameraTitle.text = name
@@ -3647,8 +3756,8 @@ class RovingBridgeActivity : AppCompatActivity() {
         } else {
             if (lastUiPillConnected != false) {
                 statusPill.text = "● DISCONNECTED"
-                statusPill.setTextColor(Color.parseColor("#C93D27"))
-                statusPill.background = makeCard(Color.parseColor("#FBEBE8"), 10f)
+                statusPill.setTextColor(Color.parseColor("#F87171"))
+                statusPill.background = makeCard(Color.parseColor("#2E191B"), 10f, Color.parseColor("#5B282C"))
                 lastUiPillConnected = false
             }
             cameraTitle.text = "No Camera Connected"
@@ -4133,9 +4242,9 @@ class RovingBridgeActivity : AppCompatActivity() {
                 galleryOpenBtn.setTextColor(Color.WHITE)
                 galleryOpenBtn.background = makeCard(Color.parseColor("#4F46E5"), 12f)
             } else {
-                galleryOpenBtn.text = "🖼️ View Photos Gallery"
-                galleryOpenBtn.setTextColor(Color.parseColor("#1C1A1E"))
-                galleryOpenBtn.background = makeCard(Color.parseColor("#E4DCCF"), 12f)
+                galleryOpenBtn.text = "Session Photos Gallery"
+                galleryOpenBtn.setTextColor(Color.parseColor("#F4F2F8"))
+                galleryOpenBtn.background = makeCard(Color.parseColor("#17171F"), 12f, Color.parseColor("#292938"))
             }
         }
         if (::pendingBanner.isInitialized && ::pendingBannerText.isInitialized) {
@@ -4274,7 +4383,7 @@ class RovingBridgeActivity : AppCompatActivity() {
             val thumbFile = thPair?.first
             val orient = thPair?.second ?: studioOrientHint
             if (thumbFile != null) {
-                val item = SessionPhoto(thumbFile, timeStr, true, bytes.size.toLong(), pendingFile = null, stagedFile = null, brightness = adjBrightness, orient = orient)
+                val item = SessionPhoto(thumbFile, timeStr, true, bytes.size.toLong(), pendingFile = null, stagedFile = null, brightness = adjBrightness, orient = orient, studioFile = studioShotFile)
                 synchronized(sessionPhotos) { sessionPhotos.add(0, item) }
             }
             mainHandler.post {
@@ -4318,7 +4427,8 @@ class RovingBridgeActivity : AppCompatActivity() {
                 pendingFile = null,
                 stagedFile = stagedFile,
                 brightness = adjBrightness,
-                orient = orient
+                orient = orient,
+                studioFile = studioShotFile
             )
             synchronized(sessionPhotos) { sessionPhotos.add(0, item) }
             val waitCount = stagedCount()
@@ -4367,7 +4477,7 @@ class RovingBridgeActivity : AppCompatActivity() {
 
         // Register SessionPhoto BEFORE scheduleDrain() so fast LAN uploads never finish before item exists!
         val placeholderThumb = File(getThumbsDir(), "missing_${pendingFile.name}")
-        val item = SessionPhoto(placeholderThumb, timeStr, false, outBytes.size.toLong(), pendingFile = pendingFile, stagedFile = null, brightness = adjBrightness, orient = "")
+        val item = SessionPhoto(placeholderThumb, timeStr, false, outBytes.size.toLong(), pendingFile = pendingFile, stagedFile = null, brightness = adjBrightness, orient = "", studioFile = studioShotFile)
         synchronized(sessionPhotos) { sessionPhotos.add(0, item) }
         if (currentTarget.isNotEmpty()) {
             nextRetryAtMs = 0L

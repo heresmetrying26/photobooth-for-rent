@@ -1,12 +1,12 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Send photos</title>
-<style>body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#F6F1EA;color:#1C1A1E;padding:24px 18px;text-align:center}h1{font-size:22px;margin:6px 0}p{color:#6B666C;margin:6px 0}
-.st{font-size:13px;font-weight:700;margin:8px 0}.st.ok{color:#2EA66B}.st.bad{color:#C93D27}
-label.pick{display:block;max-width:360px;margin:14px auto 0;padding:18px 26px;border-radius:14px;background:#C93D27;color:#fff;font-weight:800;font-size:18px}label.alt{background:#1C1A1E}input{display:none}
-.bar{height:10px;border-radius:6px;background:#E4DCCF;overflow:hidden;margin:6px auto 2px;max-width:420px}.bar i{display:block;height:100%;width:0;background:#2EA66B}.row{margin:14px auto 0;max-width:420px;text-align:left;font-size:14px}#list{margin-top:18px}</style></head><body>
-<h1>Send photos to the booth</h1><p>Each photo goes straight to the booth, or queues offline and auto-sends once reconnected.</p>
+<style>body{margin:0;min-height:100vh;font:15.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0E0E13;color:#F4F2F8;padding:24px 16px;text-align:center}.card{max-width:420px;margin:0 auto;background:#17171F;border:1px solid #292938;border-radius:18px;padding:20px 18px}h1{font-size:21px;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}p{color:#9B97A8;margin:6px 0;font-size:13.5px}
+.st{display:inline-block;font-size:12.5px;font-weight:700;margin:8px 0;padding:4px 11px;border-radius:99px;background:#22222E;color:#9B97A8}.st.ok{background:rgba(46,166,107,.18);color:#2EA66B}.st.bad{background:rgba(217,70,47,.18);color:#D9462F}
+label.pick{display:block;margin:13px auto 0;padding:15px 22px;border-radius:13px;background:#D9462F;color:#fff;font-weight:800;font-size:16px;cursor:pointer}label.alt{background:#22222E;border:1px solid #292938}input{display:none}
+.bar{height:7px;border-radius:5px;background:#22222E;overflow:hidden;margin:7px 0 4px}.bar i{display:block;height:100%;width:0;background:#2EA66B}.row{margin:10px auto 0;max-width:420px;text-align:left;font-size:13.5px;background:#17171F;border:1px solid #292938;border-radius:12px;padding:10px 12px}#list{margin-top:16px}</style></head><body>
+<div class="card"><h1>Send photos to the booth</h1><p>Each photo goes straight to the booth, or queues offline and auto-sends once reconnected.</p>
 <div class="st" id="conn">Checking connection…</div>
 <label class="pick" for="cam">Take a photo</label><input id="cam" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
-<label class="pick alt" for="f">Choose photos</label><input id="f" type="file" accept="image/jpeg,image/png,image/webp" multiple><div id="list"></div>
+<label class="pick alt" for="f">Choose photos</label><input id="f" type="file" accept="image/jpeg,image/png,image/webp" multiple></div><div id="list"></div>
 <script>var T=location.pathname.replace(/[/]+$/,"").replace(/[/]photos$/,"");
 var q=[],rows={},draining=false,retryT=0,idbP=null;
 function qDb(){if(idbP)return idbP;if(!window.indexedDB)return Promise.resolve(null);idbP=new Promise(function(res){try{var req=indexedDB.open("pb4u_tablet_rove_q",1);req.onupgradeneeded=function(){if(!req.result.objectStoreNames.contains("q"))req.result.createObjectStore("q",{keyPath:"id"})};req.onsuccess=function(){res(req.result)};req.onerror=function(){res(null)}}catch(e){res(null)}});return idbP}

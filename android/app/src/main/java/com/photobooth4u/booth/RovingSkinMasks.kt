@@ -42,11 +42,14 @@ object DeskLook {
         arrayOf("skc", "Clarity (soft glow)", 0, 100),
         arrayOf("skrd", "Even out redness", 0, 100)
     )
-    /** The desk's DESK_MASK_LOCAL_KEYS. */
+    /** The desk's DESK_MASK_LOCAL_KEYS (all 15 local mask adjustments). */
     val MASK_KEYS = listOf(
         arrayOf("b", "Exposure", -60, 60), arrayOf("c", "Contrast", -50, 50), arrayOf("hi", "Highlights", -100, 40),
-        arrayOf("sh", "Shadows", -40, 100), arrayOf("w", "Warmth (cool ↔ warm)", -50, 50), arrayOf("s", "Saturation", -100, 60),
-        arrayOf("sp", "Sharpness", 0, 100), arrayOf("n", "Soften (smooth)", 0, 100)
+        arrayOf("sh", "Shadows", -40, 100), arrayOf("wh", "Whites", -100, 100), arrayOf("bk", "Blacks", -100, 100),
+        arrayOf("tmp", "Temp", -100, 100), arrayOf("tnt", "Tint", -100, 100),
+        arrayOf("w", "Warmth", -50, 50), arrayOf("vib", "Vibrance", -100, 100), arrayOf("s", "Saturation", -100, 60),
+        arrayOf("cla", "Clarity", -100, 100), arrayOf("dhz", "Dehaze", -100, 100),
+        arrayOf("sp", "Sharpness", 0, 100), arrayOf("n", "Soften", 0, 100)
     )
     const val MAX_MASKS = 8
     private const val HAND = "brl"
@@ -58,6 +61,9 @@ object DeskLook {
 
     fun maskName(m: JSONObject): String = when (m.optString("t")) {
         "p" -> if (m.optInt("i", 0) != 0) "Background" else "Person"
+        "f" -> when (m.optString("pt", "f")) {
+            "k" -> "Body skin"; "h" -> "Hair"; "c" -> "Clothes"; else -> "Face skin"
+        }
         "b" -> "Brush"; "r" -> "Radial"; "l" -> "Linear"; "c" -> "Colour"; "y" -> "Brightness"
         else -> "Mask"
     }
@@ -223,7 +229,7 @@ object DeskLook {
                 for (i in px.indices) { val p = px[i]; val a = (skinWeight((p shr 16) and 255, (p shr 8) and 255, p and 255, skinRange) * 255f).toInt(); px[i] = a shl 24 }
                 out.setPixels(px, 0, w, 0, 0, w, h)
             }
-            "p" -> { out.recycle(); return null }   // the people are found by the laptop's AI
+            "p", "f" -> { out.recycle(); return null }   // people / face / hair / clothes are found by the laptop's AI
             "c", "y" -> {
                 val px = IntArray(w * h); small.getPixels(px, 0, w, 0, 0, w, h)
                 if (m.optString("t") == "c") {
@@ -292,21 +298,29 @@ object DeskLook {
         return out
     }
 
-    /** A close colour preview of a mask's sliders (b c hi sh w s; Sharpness / Soften are shown by the laptop). */
+    /** A close colour preview of a mask's sliders (all 13 tone/colour keys; Sharpness / Soften are rendered by the laptop). */
     fun maskColorMatrix(a: JSONObject?): ColorMatrix? {
         if (a == null) return null
         val b = a.optInt("b", 0); val con = a.optInt("c", 0); val hi = a.optInt("hi", 0); val sh = a.optInt("sh", 0)
-        val w = a.optInt("w", 0); val s = a.optInt("s", 0)
-        if (b == 0 && con == 0 && hi == 0 && sh == 0 && w == 0 && s == 0) return null
+        val wh = a.optInt("wh", 0); val bk = a.optInt("bk", 0)
+        val tmp = a.optInt("tmp", 0); val tnt = a.optInt("tnt", 0); val w = a.optInt("w", 0)
+        val vib = a.optInt("vib", 0); val s = a.optInt("s", 0)
+        val cla = a.optInt("cla", 0); val dhz = a.optInt("dhz", 0)
+        if (b == 0 && con == 0 && hi == 0 && sh == 0 && wh == 0 && bk == 0 &&
+            tmp == 0 && tnt == 0 && w == 0 && vib == 0 && s == 0 && cla == 0 && dhz == 0) return null
         val m = ColorMatrix()
-        if (s != 0) m.postConcat(ColorMatrix().apply { setSaturation((1f + s / 100f).coerceIn(0f, 2f)) })
-        val gain = 2.0.pow(b / 60.0 * 0.9).toFloat() * (1f + hi / 400f)
-        val cf = 1f + con / 100f
-        val off = 128f * (1f - cf) + sh * 0.35f - (if (hi < 0) 0f else hi * 0.2f)
+        val satF = (1f + (s + vib * 0.6f) / 100f).coerceIn(0f, 2f)
+        if (satF != 1f) m.postConcat(ColorMatrix().apply { setSaturation(satF) })
+        val gain = 2.0.pow(b / 60.0 * 0.9).toFloat() * (1f + (hi + wh * 0.7f) / 400f)
+        val cf = (1f + (con + cla * 0.25f + dhz * 0.3f) / 100f).coerceAtLeast(0.3f)
+        val off = 128f * (1f - cf) + sh * 0.35f + bk * 0.2f - (if (hi < 0) 0f else hi * 0.2f)
+        val rMul = (1f + w / 150f + tmp / 360f + tnt / 700f).coerceAtLeast(0.2f)
+        val gMul = (1f - tnt / 340f).coerceAtLeast(0.2f)
+        val bMul = (1f - w / 150f - tmp / 360f + tnt / 700f).coerceAtLeast(0.2f)
         m.postConcat(ColorMatrix(floatArrayOf(
-            gain * cf * (1f + w / 150f), 0f, 0f, 0f, off,
-            0f, gain * cf, 0f, 0f, off,
-            0f, 0f, gain * cf * (1f - w / 150f), 0f, off,
+            gain * cf * rMul, 0f, 0f, 0f, off,
+            0f, gain * cf * gMul, 0f, 0f, off,
+            0f, 0f, gain * cf * bMul, 0f, off,
             0f, 0f, 0f, 1f, 0f)))
         return m
     }

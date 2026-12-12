@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Laptop + Android / Huawei Tablet Bridge Guide (Online &amp; Offline) · photobooth4u</title>
+<title>Laptop + Tablet &amp; iPad Bridge Guide (Android · Huawei · iPad) · photobooth4u</title>
 <style>
   :root {
     --bg: #f6f1ea;
@@ -100,7 +100,7 @@
   /* Quick TOC */
   nav.toc {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 10px;
     margin: -24px 0 18px;
     position: relative;
@@ -487,6 +487,10 @@
     color: #6b666c;
   }
 
+  /* Booth Setup bottom bar (the menu button next to Start photo session) */
+  .t-startbar { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+  .t-pill.dots { box-shadow: 0 0 0 4px rgba(201, 61, 39, 0.32); }
+
   /* Bridge Pairing & Top-Left Corner Mockup */
   .t-scan-btn {
     width: 88%;
@@ -629,16 +633,18 @@
       photobooth<span class="badge">4u</span>
     </a>
     <p class="eyebrow">Step-by-Step Setup Guide · Online &amp; Offline Ready</p>
-    <h1>Laptop &rarr; <em>Android / Huawei Tablet</em><br>Guest Screen &amp; Camera Bridge</h1>
+    <h1>Laptop &rarr; <em>Android, Huawei or iPad</em><br>Guest Screen &amp; Camera Bridge</h1>
     <p class="lead">
-      Start from your <b>laptop</b> (Desktop App or Online Website + Print Helper), then open Bridge mode on your <b>Android or Huawei tablet</b> —
-      whether the tablet is on the <b>Activation screen</b> or <b>already activated</b> (long-press pop-up menu) — and pair with one QR scan.
+      Start from your <b>laptop</b> (Desktop App or Online Website + Print Helper), then open Bridge mode on your
+      <b>Android tablet, Huawei tablet or iPad</b> and pair with one QR scan. It works whether the tablet is on its first
+      (activation) screen or already running the booth.
     </p>
     <div class="pills">
       <span class="pill ok">&#10003; Works Online &amp; 100% Offline</span>
       <span class="pill ok">&#10003; Desktop v1.1.105+ &amp; Online + Print Helper v1.1.21+</span>
       <span class="pill ok">&#10003; Android / Huawei APK v1.2.17+</span>
-      <span class="pill">0 Extra License Code Needed on Tablet</span>
+      <span class="pill ok">&#10003; iPad app v1.1.60+</span>
+      <span class="pill">0 Extra License Code Needed on Tablet or iPad</span>
     </div>
   </div>
 </header>
@@ -647,24 +653,25 @@
   <nav class="toc" aria-label="Guide sections">
     <a href="#step-connect"><b>Step 1</b><span>Connect Wi-Fi</span></a>
     <a href="#step-laptop"><b>Step 2</b><span>Open QR on Laptop</span></a>
-    <a href="#step-tablet"><b>Step 3</b><span>Open Bridge on Tablet</span></a>
+    <a href="#step-tablet"><b>Step 3</b><span>Android / Huawei</span></a>
+    <a href="#step-ipad"><b>Step 3</b><span>iPad</span></a>
     <a href="#step-scan"><b>Step 4</b><span>Scan QR &amp; Controls</span></a>
     <a href="#fixes"><b>Step 5</b><span>Offline &amp; Timeout Fixes</span></a>
   </nav>
 
   <!-- STEP 1: WI-FI CONNECTION -->
   <section class="part" id="step-connect">
-    <p class="kicker">Step 1 · Link Laptop &amp; Tablet First</p>
+    <p class="kicker">Step 1 · Link Laptop &amp; Tablet / iPad First</p>
     <h2>Connect Both Devices on Wi-Fi (Online or Offline)</h2>
     <p class="why">
-      Before scanning the QR code, connect your laptop and Android / Huawei tablet using <b>one</b> of these two reliable Wi-Fi methods:
+      Before scanning the QR code, connect your laptop and your tablet or iPad using <b>one</b> of these two reliable Wi-Fi methods:
     </p>
 
     <div class="grid-2">
       <div class="panel-ok">
         <h3>Option A · Same Wi-Fi Router <span class="tag ok">Recommended · Online or Offline</span></h3>
         <ol>
-          <li>Connect <b>both the laptop and the Android / Huawei tablet</b> to the <b>exact same Wi-Fi router / SSID</b> (works with internet OR your own offline pocket router).</li>
+          <li>Connect <b>both the laptop and the tablet or iPad</b> to the <b>exact same Wi-Fi router / SSID</b> (works with internet OR your own offline pocket router).</li>
           <li>Avoid hotel/mall &ldquo;Guest Wi-Fi&rdquo; that blocks device-to-device traffic.</li>
           <li><b>Offline router tip:</b> If the tablet pops up &ldquo;No internet — switch networks?&rdquo;, tap <b>Stay connected</b> (or turn Airplane Mode ON &rarr; Wi-Fi back ON).</li>
         </ol>
@@ -674,7 +681,7 @@
         <h3>Option B · Laptop Booth Wi-Fi / Mobile Hotspot <span class="tag blue">100% Offline · No Router Needed</span></h3>
         <ol>
           <li>Turn ON your laptop&rsquo;s <b>Mobile Hotspot / Booth Wi-Fi</b>.</li>
-          <li>Connect your Android / Huawei tablet to that laptop Wi-Fi name.</li>
+          <li>Connect your tablet or iPad to that laptop Wi-Fi name.</li>
           <li>No venue router needed — stays private and works 100% offline.</li>
         </ol>
       </div>
@@ -683,8 +690,8 @@
     <div class="callout amber">
       <h3>Two Quick Tips Before You Pair:</h3>
       <p>
-        &bull; <b>Do not use USB Tethering:</b> Many Android / Huawei tablets either disable USB Tethering or block the Guest Screen over USB tethering. Always connect via <b>Same Wi-Fi Router</b> or <b>Laptop Booth Wi-Fi / Hotspot</b> (you can still plug a charger or power bank into the tablet to keep it at 100% battery).<br>
-        &bull; <b>If your tablet was used standalone before:</b> Make sure <b>&ldquo;Make this tablet the booth Wi-Fi&rdquo;</b> (in tablet Setup &rarr; 6 Share) is switched <b>OFF</b> so the tablet stays connected to your router or laptop Wi-Fi.
+        &bull; <b>Do not use USB Tethering:</b> An iPad cannot use it at all, and many Android / Huawei tablets either disable it or block the Guest Screen over it. Always connect via <b>Same Wi-Fi Router</b> or <b>Laptop Booth Wi-Fi / Hotspot</b> (you can still plug a charger or power bank into the tablet to keep it charged).<br>
+        &bull; <b>If your Android tablet was used standalone before:</b> Make sure <b>&ldquo;Make this tablet the booth Wi-Fi&rdquo;</b> (in tablet Setup &rarr; 6 Share) is switched <b>OFF</b> so the tablet stays connected to your router or laptop Wi-Fi.
       </p>
     </div>
   </section>
@@ -702,9 +709,9 @@
         <h3>Option 1 · photobooth4u Desktop App <span class="tag ok">Online &amp; Offline</span></h3>
         <ol>
           <li>Install / update to <b>photobooth4u Desktop v1.1.105+</b> from <a href="https://photobooth4u.netlify.app/downloads/" target="_blank" rel="noopener">/downloads</a>.</li>
-          <li>Activate your rental code on the <b>laptop only</b> (tablet needs no extra code).</li>
-          <li>Open <b>Setup &rarr; 7 Session &rarr; Screen &amp; lock &rarr; Guest screen</b>.</li>
-          <li>Scroll to <b>Huawei / Android Tablet Bridge (Guest Screen + Camera)</b> — your QR code is ready immediately (works with or without internet).</li>
+          <li>Activate your rental code on the <b>laptop only</b> (the tablet or iPad needs no extra code).</li>
+          <li>Open <b>Setup &rarr; 7 Session &rarr; Display &amp; lock &rarr; Guest screen</b>.</li>
+          <li>Scroll to <b>Tablet Bridge: Android or iPad (Guest Screen + Camera)</b> — your QR code is ready immediately (works with or without internet).</li>
         </ol>
       </div>
 
@@ -713,7 +720,7 @@
         <ol>
           <li>Start <b>photobooth4u Print Helper v1.1.21+</b> on the laptop first (keep its window open; allow Windows Firewall for <b>Private &amp; Public</b> if asked).</li>
           <li>Open <a href="https://photobooth4u.netlify.app/app" target="_blank" rel="noopener">photobooth4u.netlify.app/app</a> on the laptop and unlock your code.</li>
-          <li>Open <b>Setup &rarr; 7 Session &rarr; Screen &amp; lock &rarr; Guest screen</b>.</li>
+          <li>Open <b>Setup &rarr; 7 Session &rarr; Display &amp; lock &rarr; Guest screen</b> (the tab is called <b>Display</b> on a laptop with no lock).</li>
           <li>The Tablet Bridge QR appears automatically (if you opened Print Helper afterwards, click <b>Check again</b>). <i>Once opened, the local bridge keeps running even if venue Wi-Fi loses internet mid-event!</i></li>
         </ol>
       </div>
@@ -722,11 +729,11 @@
     <div class="ui-mock" aria-label="Laptop Setup Step 7 Tablet Bridge Preview">
       <div class="ui-slot">
         <div class="ui-head">
-          <span class="ui-title"><span class="ui-num">7</span> Setup &rarr; 7 Session &rarr; Screen &amp; lock &rarr; Guest screen</span>
+          <span class="ui-title"><span class="ui-num">7</span> Setup &rarr; 7 Session &rarr; Display &amp; lock &rarr; Guest screen</span>
           <span class="ui-badge">Leave This QR Open on Laptop</span>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-          <b style="font-size:14px;">Huawei / Android Tablet Bridge (Guest Screen + Camera)</b>
+          <b style="font-size:14px;">Tablet Bridge: Android or iPad (Guest Screen + Camera)</b>
           <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--red);font-weight:700;">
             Quick built-in guide &rarr; <span class="ui-q" title="Built-in ? guide button">?</span>
           </span>
@@ -742,12 +749,13 @@
           </div>
           <div style="flex:1;min-width:200px;font-size:13.5px;color:var(--dim);">
             1. Connect both devices to the <b>same Wi-Fi router</b> (online or offline) or the laptop&rsquo;s <b>Booth Wi-Fi / Hotspot</b>.<br>
-            2. On the tablet, open <b>Laptop Guest + Camera Bridge</b> (Step 3 below) and scan this QR.<br>
+            2. On the tablet or iPad, open <b>Laptop Guest + Camera Bridge</b> (Step 3 below) and scan this QR.<br>
             <code>http://192.168.1.42:47777/bridge/a9f3...</code>
           </div>
         </div>
         <div class="ui-btns">
-          <span class="ui-btn primary">Flip tablet camera (Front)</span>
+          <span class="ui-btn primary">Use tablet camera</span>
+          <span class="ui-btn">Flip tablet camera (Front)</span>
           <span class="ui-btn">Copy link</span>
           <span class="ui-btn">New pairing code</span>
         </div>
@@ -758,10 +766,11 @@
   <!-- STEP 3: ON THE TABLET — CHECK ACTIVATION MODE VS LONG-PRESS OPERATOR MENU -->
   <section class="part" id="step-tablet">
     <p class="kicker">Step 3 · On the Android / Huawei Tablet (Check Which Screen You See)</p>
-    <h2>Activation Screen vs. Already Activated (Long-Press Pop-Up Menu)</h2>
+    <h2>Activation Screen vs. Already Activated</h2>
     <p class="why">
       Open the <b>photobooth4u</b> app (v1.2.17+) on your Android or Huawei tablet and <b>check which screen appears</b>.
-      Follow <b>Path A</b> if you see the activation screen, or <b>Path B</b> if the tablet is <b>not in activation mode</b> (already activated / showing the booth):
+      Follow <b>Path A</b> if you see the activation screen, or <b>Path B</b> if the tablet is <b>already activated</b> (showing the booth).
+      Using an iPad? <a href="#step-ipad">Go to the iPad steps</a>.
     </p>
 
     <div class="grid-2">
@@ -771,7 +780,7 @@
         <p>You see <b>&ldquo;Activate this tablet&rdquo;</b> asking for a rental code. <b>Do NOT enter a code</b> — Bridge mode is free and uses 0 extra license slots:</p>
         <ol>
           <li>Look at the bottom of the <b>Activate this tablet</b> screen.</li>
-          <li>Tap the red-bordered button: <b>&#128421;&#65039; Laptop Guest + Camera Bridge</b>.</li>
+          <li>Tap the red-bordered button: <b>&#128421;&#65039; Laptop Guest + Cam</b>.</li>
         </ol>
 
         <div class="tablet-shell" aria-label="Android tablet activation screen mockup">
@@ -782,37 +791,32 @@
             <div class="t-btn-gray">Activate</div>
             <div class="t-skip-note">&uarr; Skip this! No code needed on tablet</div>
             <div class="t-btn-rove">&#128247; Roving DSLR Bridge</div>
-            <div class="t-btn-bridge">&#128421;&#65039; Laptop Guest + Camera Bridge <span class="tap-badge">TAP</span></div>
+            <div class="t-btn-bridge">&#128421;&#65039; Laptop Guest + Cam <span class="tap-badge">TAP</span></div>
           </div>
         </div>
       </div>
 
-      <!-- PATH B: NOT IN ACTIVATION MODE -> LONG PRESS POP-UP -->
+      <!-- PATH B: ALREADY ACTIVATED -> SETUP MENU -->
       <div class="card" style="border-top:4px solid var(--red);">
-        <h3>Path B · Tablet is NOT in Activation Mode <span class="tag red">Already Activated</span></h3>
-        <p>Your tablet skips activation and opens straight into the booth (<b>Tap to start</b> or <b>Setup</b>). Use the <b>long-press gesture</b> to open the hidden pop-up menu:</p>
+        <h3>Path B · Tablet is Already Activated <span class="tag red">Booth is Showing</span></h3>
+        <p>Your tablet opens straight into the booth. Go in through <b>Setup</b> (Android app <b>v1.2.50+</b>):</p>
         <ol>
-          <li><b>Press and hold (~1 second)</b> on an <b>open / empty area</b> of the booth screen or the <b>top header bar</b> <i>(avoid pressing inside a text input box)</i>.</li>
-          <li>The <b>Operator Menu</b> pop-up appears — tap the <b>first option</b>: <b>&#128421;&#65039; Laptop Guest + Camera Bridge</b>.</li>
+          <li>Open <b>Setup</b> on the tablet. If the booth is locked, unlock it with your PIN first.</li>
+          <li>Tap <b>&#8943;</b> (More) next to <b>Start photo session</b>.</li>
+          <li>Tap <b>Laptop Guest Screen + Camera Bridge</b>.</li>
         </ol>
 
-        <div class="tablet-shell" aria-label="Android tablet long-press Operator Menu popup mockup">
+        <div class="tablet-shell" aria-label="Booth Setup more-menu mockup">
           <div class="tablet-screen">
             <div class="t-booth-bg">
-              <div class="t-booth-bar"><span>photobooth4u · Booth Screen</span><span>Setup</span></div>
-              <div style="font-size:11px;color:#8e878c;">Tap to start (Activated Booth)</div>
+              <div class="t-booth-bar"><span>photobooth4u · Setup</span><span></span></div>
+              <div class="t-startbar"><span class="t-pill">Profiles</span><span class="t-pill dots">&#8943;</span><span class="t-pill dark">Start photo session</span></div>
             </div>
-            <div class="hold-ring">&#128070; Long-press ~1s here</div>
             <div class="android-dialog">
-              <div class="android-dialog-head">Operator Menu</div>
-              <ul class="android-dialog-list">
-                <li class="pick">&#128421;&#65039; Laptop Guest + Camera Bridge <span class="tap-badge">TAP</span></li>
-                <li>&#127760; Booth Mode &amp; URL (Online / Offline)</li>
-                <li>&#128640; Auto-Open on Boot: OFF</li>
-                <li>&#128274; Kiosk Home App: NOT SET</li>
-                <li>&#9881;&#65039; Open Tablet Settings</li>
+              <ul class="android-dialog-list" style="padding-top:8px;">
+                <li class="pick">Laptop Guest Screen + Camera Bridge <span class="tap-badge">TAP</span></li>
+                <li>Offline Print Station (iPad / Tablet)</li>
               </ul>
-              <div class="android-dialog-foot">Close</div>
             </div>
           </div>
         </div>
@@ -820,11 +824,82 @@
     </div>
 
     <div class="callout blue">
-      <h3>Don&rsquo;t see the Operator Menu pop-up when long-pressing?</h3>
+      <h3>No <b>&#8943;</b> item, or an older app? Long-press instead</h3>
       <p>
-        &bull; Hold your finger <b>still for 1 full second</b> on a blank background spot or the top logo/header area (not on a scrollable list, button, or text box).<br>
-        &bull; If you accidentally tapped <b>&#127760; Booth Mode &amp; URL (Online / Offline)</b> inside the Operator Menu, there is also an <b>&#128421;&#65039; Open Laptop Guest + Camera Bridge</b> button at the bottom of that pop-up too.<br>
-        &bull; Make sure you opened the installed <b>photobooth4u Android App</b> (not Chrome browser on the tablet) — the Operator Menu and Bridge scanner live inside the Android app.
+        &bull; Press and hold <b>still for 1 full second</b> on a blank background spot or the top logo/header area (not on a list, button, or text box). The <b>Operator Menu</b> appears &mdash; tap the first option, <b>&#128421;&#65039; Laptop Guest + Camera Bridge</b>.<br>
+        &bull; This only works while the booth is <b>unlocked</b>.<br>
+        &bull; If you tapped <b>&#127760; Booth Mode &amp; URL (Online / Offline)</b> instead, there is also an <b>&#128421;&#65039; Open Laptop Guest + Camera Bridge</b> button at the bottom of that pop-up.<br>
+        &bull; Make sure you opened the installed <b>photobooth4u Android app</b> (not Chrome on the tablet) &mdash; the Operator Menu and Bridge scanner live inside the app.
+      </p>
+    </div>
+  </section>
+
+  <!-- STEP 3 (iPad) -->
+  <section class="part" id="step-ipad">
+    <p class="kicker">Step 3 · On the iPad</p>
+    <h2>iPad: Same Bridge, Over Wi-Fi Only</h2>
+    <p class="why">
+      Update the <b>photobooth4u iPad app</b> to <b>v1.1.60 or newer</b>. The iPad then works as both the guest screen and the camera.
+      An iPad cannot use USB tethering with the laptop, so connect it over Wi-Fi as in <a href="#step-connect">Step 1</a>.
+    </p>
+
+    <div class="grid-2">
+      <div class="card" style="border-top:4px solid var(--ok);">
+        <h3>Path A · iPad is Not Activated Yet <span class="tag ok">No Code Needed</span></h3>
+        <p>You see the photobooth4u activation screen. <b>Do NOT enter a code.</b></p>
+        <ol>
+          <li>Look near the bottom of that screen.</li>
+          <li>Tap <b>&#128421;&#65039; Laptop Guest Screen + Camera Bridge</b>.</li>
+        </ol>
+
+        <div class="tablet-shell" aria-label="iPad activation screen mockup">
+          <div class="tablet-screen">
+            <div class="t-title">photobooth4u</div>
+            <div class="t-input">PB-XXXX-XXXX-XXXX or TRIAL</div>
+            <div class="t-btn-gray">Activate iPad</div>
+            <div class="t-skip-note">&uarr; Skip this! No code needed on the iPad</div>
+            <div class="t-btn-bridge">&#128421;&#65039; Laptop Guest Screen + Camera Bridge <span class="tap-badge">TAP</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="border-top:4px solid var(--red);">
+        <h3>Path B · iPad is Already Activated <span class="tag red">Booth is Showing</span></h3>
+        <p>Go in through <b>Setup</b>. If the booth is locked, unlock it with your PIN first.</p>
+        <ol>
+          <li>Open <b>Setup</b> on the iPad.</li>
+          <li>Tap <b>&#8943;</b> (More) next to <b>Start photo session</b>.</li>
+          <li>Tap <b>Laptop Guest Screen + Camera Bridge</b>.</li>
+        </ol>
+        <p style="margin-top:10px;">Also found in <b>Setup &rarr; 7 Session &rarr; Display &amp; lock</b>.</p>
+
+        <div class="tablet-shell" aria-label="iPad bridge pairing screen mockup">
+          <div class="tablet-screen" style="min-height:220px;">
+            <div class="t-title">Laptop Guest Screen + Camera Bridge</div>
+            <div class="t-scan-btn">&#128247; Scan Pairing QR on Laptop</div>
+            <div class="t-input" style="width:90%;max-width:260px;">http://192.168.137.1:47777/bridge/...</div>
+            <div class="t-mini-row">
+              <span class="t-pill dark">Connect</span>
+              <span class="t-pill">Camera: Front</span>
+              <span class="t-pill">Exit</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout amber">
+      <h3>First time on the iPad: tap Allow twice</h3>
+      <p>
+        The iPad asks to use the <b>camera</b> and to <b>find devices on your local network</b>. Tap <b>Allow</b> for both.
+        If you tapped <b>Don&rsquo;t Allow</b>, turn them on in <b>iPad Settings &rarr; photobooth4u</b> (Camera and Local Network).
+      </p>
+    </div>
+    <div class="callout blue">
+      <h3>Can&rsquo;t update the iPad app? Use it as a guest screen only</h3>
+      <p>
+        Scan the laptop&rsquo;s QR with the normal iPad <b>Camera</b> app and it opens in Safari. It shows the guest screen, but sends no camera
+        picture, so the laptop needs its own camera. Turn on <b>Guided Access</b> and set <b>Auto-Lock: Never</b> so guests can&rsquo;t leave the page.
       </p>
     </div>
   </section>
@@ -832,16 +907,16 @@
   <!-- STEP 4: SCAN QR & LIVE CONTROLS -->
   <section class="part" id="step-scan">
     <p class="kicker">Step 4 · Scan the Laptop QR &amp; Verify Camera</p>
-    <h2>Pair in 2 Seconds &amp; Control the Tablet From Your Laptop</h2>
+    <h2>Pair in 2 Seconds &amp; Control the Tablet or iPad From Your Laptop</h2>
 
     <div class="grid-2">
       <div class="card">
-        <h3>1. Scan Inside the Tablet Bridge Screen</h3>
+        <h3>1. Scan Inside the Bridge Screen</h3>
         <ol>
           <li>Tap the big red <b>&#128247; Scan Pairing QR on Laptop</b> button.</li>
-          <li>Allow <b>Camera permission</b> when Android asks, then point the tablet at the laptop&rsquo;s QR code from Step 2.</li>
-          <li>Within 2 seconds, the tablet switches into full-screen <b>Guest Screen</b> mode and the laptop shows green: <b>Connected: [Tablet Name] (Guest Screen + Camera ready)</b>.</li>
-          <li>On the laptop, open <b>Setup &rarr; 3 Camera</b> and confirm <b>Tablet Camera &middot; [Tablet Name]</b> is selected.</li>
+          <li>Allow the <b>camera</b> when asked, then point the tablet or iPad at the laptop&rsquo;s QR code from Step 2.</li>
+          <li>Within 2 seconds, it switches into full-screen <b>Guest Screen</b> mode and the laptop shows green: <b>Connected: [Tablet Name] (Guest Screen + Camera ready)</b>.</li>
+          <li>On the laptop, open <b>Setup &rarr; 3 Camera</b> and confirm <b>Tablet Camera &middot; [Tablet Name]</b> is selected (or click <b>Use tablet camera</b> under the QR).</li>
         </ol>
 
         <div class="tablet-shell" aria-label="Tablet Bridge pairing screen mockup">
@@ -861,10 +936,10 @@
 
       <div class="card">
         <h3>2. How to Flip Camera, Re-Scan QR, or Exit Bridge Mode</h3>
-        <p>Once paired, the tablet runs full-screen so guests cannot accidentally leave the booth. To open the hidden <b>Tablet Bridge</b> menu anytime:</p>
+        <p>Once paired, the guest screen runs full-screen (on an iPad, turn on <b>Guided Access</b> so guests can&rsquo;t swipe out). To open the hidden <b>Tablet Bridge</b> menu anytime:</p>
         <ul>
           <li><b>From the Laptop:</b> Click <b>Flip tablet camera</b> in Step 7 (or <b>New pairing code</b> to revoke old links).</li>
-          <li><b>From the Tablet:</b> <b>Long-press the TOP-LEFT corner</b> of the tablet screen (or press Android <b>Back</b>) to pop up the <b>Tablet Bridge</b> menu!</li>
+          <li><b>From the tablet or iPad:</b> <b>long-press the TOP-LEFT corner</b> of the screen (on Android you can also press <b>Back</b>) to pop up the <b>Tablet Bridge</b> menu.</li>
         </ul>
 
         <div class="tablet-shell" aria-label="Tablet Guest Screen top-left corner long-press mockup">
@@ -885,9 +960,9 @@
     </div>
 
     <div class="callout red">
-      <h3>Do NOT scan the pairing QR with your tablet&rsquo;s regular Camera app!</h3>
+      <h3>Do NOT scan the pairing QR with the regular Camera app!</h3>
       <p>
-        Scanning with the regular Camera app opens a browser tab without the tablet&rsquo;s native Camera2 feed or offline Wi-Fi binding.
+        Scanning with the regular Camera app opens a browser tab that sends no camera picture to the laptop (on an iPad it works as a guest screen only).
         Always scan using the red <b>&#128247; Scan Pairing QR on Laptop</b> button inside the <b>photobooth4u</b> app.
       </p>
     </div>
@@ -902,7 +977,7 @@
       <div class="check-item">
         <div class="ico">1</div>
         <h3>Use Latest App Versions</h3>
-        <p>Update to <b>Desktop v1.1.105+</b> (or <b>Print Helper v1.1.21+</b> for online web) and <b>Android APK v1.2.17+</b> for full offline Wi-Fi &amp; auto-reconnect fixes.</p>
+        <p>Update to <b>Desktop v1.1.105+</b> (or <b>Print Helper v1.1.21+</b> for online web) plus <b>Android APK v1.2.17+</b> or <b>iPad app v1.1.60+</b>. Newer is better.</p>
       </div>
       <div class="check-item">
         <div class="ico">2</div>
@@ -912,12 +987,12 @@
       <div class="check-item">
         <div class="ico">3</div>
         <h3>Do Not Disturb ON</h3>
-        <p>Switch <b>Do Not Disturb</b> ON on the tablet so pop-up notifications never cover the guest camera. (Screen stay-awake is already automatic.)</p>
+        <p>Switch <b>Do Not Disturb</b> ON on the tablet or iPad so pop-up notifications never cover the guest camera. (Screen stay-awake is already automatic.)</p>
       </div>
       <div class="check-item">
         <div class="ico">4</div>
-        <h3>Raise Tablet Volume</h3>
-        <p>Turn up the tablet&rsquo;s <b>Media Volume</b> so guests hear the spoken countdown (&ldquo;3, 2, 1, Smile!&rdquo;) and shutter clicks from the tablet speakers.</p>
+        <h3>Raise the Volume</h3>
+        <p>Turn up the <b>media volume</b> on the tablet or iPad so guests hear the spoken countdown (&ldquo;3, 2, 1, Smile!&rdquo;) and shutter clicks.</p>
       </div>
     </div>
 
@@ -938,18 +1013,25 @@
             </td>
           </tr>
           <tr>
-            <td>Tablet says &ldquo;Timed out reaching 192.168.x.x:47777&rdquo; (online or offline)</td>
+            <td>Tablet or iPad says &ldquo;Timed out reaching 192.168.x.x:47777&rdquo; or can&rsquo;t reach the laptop</td>
             <td>
               1. Confirm both devices are on the <b>same Wi-Fi network</b> (or the tablet is connected to the laptop&rsquo;s <b>Booth Wi-Fi / Mobile Hotspot</b>), and keep <b>USB Tethering OFF</b>.<br>
               2. On Windows, open <b>Settings &rarr; Network &amp; internet &rarr; Wi-Fi &rarr; [your Wi-Fi]</b> and change Network profile type to <b>Private</b> (or allow photobooth4u / Print Helper on both Private &amp; Public in Windows Firewall).<br>
               3. On your router / pocket Wi-Fi, turn <b>AP Isolation / Client Isolation OFF</b>.<br>
-              4. On an offline tablet with a SIM card, turn <b>Airplane Mode ON &rarr; Wi-Fi back ON</b>, and tap <b>Stay connected</b> if Android says &ldquo;No internet&rdquo;.
+              4. On an offline tablet with a SIM card, turn <b>Airplane Mode ON &rarr; Wi-Fi back ON</b>, and tap <b>Stay connected</b> if Android says &ldquo;No internet&rdquo;.<br>
+              5. On an iPad, check <b>iPad Settings &rarr; photobooth4u &rarr; Local Network</b> is ON.
             </td>
           </tr>
           <tr>
-            <td>I don&rsquo;t see the Activation screen on my tablet (only the normal booth)</td>
+            <td>iPad shows the guest screen, but the laptop gets no iPad camera</td>
             <td>
-              Your tablet is already activated (<b>not in activation mode</b>). <b>Press and hold (~1 second)</b> on an empty background spot or the top header bar inside the photobooth4u app to pop up the <b>Operator Menu</b>, then tap <b>&#128421;&#65039; Laptop Guest + Camera Bridge</b>.
+              Turn ON <b>iPad Settings &rarr; photobooth4u &rarr; Camera</b>, then connect again. If you opened the link in <b>Safari</b>, that is a guest screen only &mdash; use the bridge inside the iPad app.
+            </td>
+          </tr>
+          <tr>
+            <td>I don&rsquo;t see the Activation screen on my tablet or iPad (only the normal booth)</td>
+            <td>
+              It is already activated. Open <b>Setup</b>, tap <b>&#8943;</b> next to <b>Start photo session</b>, then <b>Laptop Guest Screen + Camera Bridge</b>. On Android you can also press and hold (~1 second) on an empty spot to get the <b>Operator Menu</b>. If the booth is locked, unlock it with your PIN first.
             </td>
           </tr>
           <tr>
@@ -959,27 +1041,27 @@
             </td>
           </tr>
           <tr>
-            <td>Tablet says &ldquo;Bridge pairing expired&rdquo;</td>
+            <td>Tablet or iPad says the pairing code has expired</td>
             <td>
-              You tapped <b>New pairing code</b> or restarted the laptop app / Print Helper. <b>Long-press the top-left corner</b> of the tablet &rarr; <b>Change Laptop / Re-scan QR</b> and scan the new QR on the laptop.
+              You tapped <b>New pairing code</b> or restarted the laptop app / Print Helper. <b>Long-press the top-left corner</b> of the screen &rarr; <b>Change Laptop / Re-scan QR</b> (iPad: <b>Change laptop / scan QR again</b>) and scan the new QR on the laptop.
             </td>
           </tr>
           <tr>
-            <td>Tablet is connected, but laptop still uses built-in webcam</td>
+            <td>Tablet or iPad is connected, but laptop still uses built-in webcam</td>
             <td>
-              Open <b>Setup &rarr; 3 Camera</b> on the laptop and select <b>Tablet Camera &middot; [Tablet Name]</b> from the Camera dropdown (or tap <b>Use Tablet Camera</b> in Step 7).
+              Open <b>Setup &rarr; 3 Camera</b> on the laptop and select <b>Tablet Camera &middot; [Tablet Name]</b> from the Camera dropdown (or click <b>Use tablet camera</b> under the pairing QR).
             </td>
           </tr>
           <tr>
             <td>USB Tethering does not connect or times out</td>
             <td>
-              Android / Huawei tablets restrict local Guest Screen traffic over USB Tethering. Turn <b>USB Tethering OFF</b> and use <b>Step 1 Option A (Same Wi-Fi Router — online or offline pocket router)</b> or <b>Option B (Laptop Booth Wi-Fi / Mobile Hotspot)</b> instead.
+              An iPad cannot use USB tethering at all, and Android / Huawei tablets restrict local Guest Screen traffic over it. Turn <b>USB Tethering OFF</b> and use <b>Step 1 Option A (Same Wi-Fi Router — online or offline pocket router)</b> or <b>Option B (Laptop Booth Wi-Fi / Mobile Hotspot)</b> instead.
             </td>
           </tr>
           <tr>
             <td>Countdown voice or shutter sounds still play on the laptop</td>
             <td>
-              Tap once anywhere on the tablet screen after pairing to unlock audio, and check that the tablet&rsquo;s <b>Media Volume</b> is turned up.
+              Tap once anywhere on the tablet or iPad screen after pairing to unlock audio, and check that its <b>media volume</b> is turned up.
             </td>
           </tr>
         </tbody>
@@ -990,12 +1072,12 @@
   <footer>
     <div class="help-box">
       <div>
-        <h3>Need help pairing your Laptop &amp; Android / Huawei Tablet?</h3>
-        <p>Message us your laptop OS (Windows / Mac), online or offline setup, and tablet model — we&rsquo;ll get you connected in minutes.</p>
+        <h3>Need help pairing your laptop with a tablet or iPad?</h3>
+        <p>Message us your laptop OS (Windows / Mac), online or offline setup, and tablet or iPad model — we&rsquo;ll get you connected in minutes.</p>
       </div>
       <a class="help-btn" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message photobooth4u</a>
     </div>
-    photobooth4u &middot; Laptop &rarr; Android / Huawei Tablet Bridge Guide (Desktop v1.1.105+ / Print Helper v1.1.21+ / Android v1.2.17+) &middot; Press <b>Ctrl+P</b> (or <b>Cmd+P</b>) to save as PDF.
+    photobooth4u &middot; Laptop &rarr; Tablet &amp; iPad Bridge Guide (Desktop v1.1.105+ / Print Helper v1.1.21+ / Android v1.2.17+ / iPad v1.1.60+) &middot; Press <b>Ctrl+P</b> (or <b>Cmd+P</b>) to save as PDF.
   </footer>
 </main>
 

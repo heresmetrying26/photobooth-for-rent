@@ -411,8 +411,9 @@
     <p class="kicker">Quick Overview · Two Proven Ways to Pair Laptop + iPad</p>
     <h2>Pick the Setup That Matches Your Booth</h2>
     <p class="why">
-      Because Apple locks iPadOS camera access to the active foreground app (and does not include a built-in native bridge camera sender on iPad),
-      choose between <b>Method 1 (iPad as USB Extended Camera)</b> or <b>Method 2 (iPad as Native Booth + Laptop as Print Station)</b>:
+      Choose between <b>Method 1 (iPad as USB Extended Camera)</b> or <b>Method 2 (iPad as Native Booth + Laptop as Print Station)</b>.
+      The iPad app (v1.1.60+) can also be your laptop&rsquo;s camera and guest screen over Wi-Fi, with no third-party app:
+      see the <a href="https://photobooth4u.netlify.app/how-to-tablet-camera/#step-ipad">Tablet &amp; iPad Bridge guide</a>.
     </p>
 
     <div class="diagram-card">
@@ -494,6 +495,13 @@
             <td><span class="tag ok">Yes · Native App</span><br>Touchscreen, live preview, QR &amp; audio on iPad.</td>
             <td><span class="tag ok">None</span><br>Built-in <code>/print-station/</code> (0 extra slots).</td>
             <td>Cleanest, most secure setup when you want iPad to be <b>both</b> camera &amp; guest screen.</td>
+          </tr>
+          <tr>
+            <td>Wi-Fi Bridge · iPad App<br><small style="color:var(--dim);font-weight:500;">iPad app v1.1.60+</small></td>
+            <td><span class="tag ok">Yes · Wireless</span><br>Shows inside Laptop <b>Setup &rarr; 3 Camera</b>.</td>
+            <td><span class="tag ok">Yes · Native App</span><br>Guest screen and camera on the same iPad.</td>
+            <td><span class="tag ok">None</span><br><a href="https://photobooth4u.netlify.app/how-to-tablet-camera/#step-ipad">Setup steps</a></td>
+            <td>Laptop runs the booth and printer, iPad faces the guests. No cable.</td>
           </tr>
           <tr>
             <td>Bonus · iPad Safari Bridge Link<br><small style="color:var(--dim);font-weight:500;">Guest Screen Only</small></td>
@@ -693,8 +701,8 @@
             <td>Disable mirroring inside Camo / Iriun and let photobooth4u&rsquo;s <b>Mirror</b> toggle handle it cleanly so printed photos always read correctly.</td>
           </tr>
           <tr>
-            <td>Can I scan the Laptop&rsquo;s Android Bridge QR code on an iPad?</td>
-            <td>No — the built-in camera-sender Bridge is Android-only. Opening the laptop&rsquo;s Bridge URL in <b>iPad Safari</b> works as a <b>wireless Guest Screen only</b> (great if your laptop uses a DSLR or webcam), not as an iPad camera source.</td>
+            <td>Can I scan the laptop&rsquo;s Tablet Bridge QR code on an iPad?</td>
+            <td>Yes. In the iPad app (v1.1.60+) open <b>Laptop Guest Screen + Camera Bridge</b> and scan it there: the iPad becomes the wireless camera and guest screen (<a href="https://photobooth4u.netlify.app/how-to-tablet-camera/#step-ipad">steps</a>). Scanning with the normal Camera app opens Safari, which is a <b>guest screen only</b>.</td>
           </tr>
         </tbody>
       </table>

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.181', date: '2026-12-12' },
   { version: '1.1.180', date: '2026-12-12' },
   { version: '1.1.179', date: '2026-12-12' },
   { version: '1.1.178', date: '2026-12-11' },
@@ -471,6 +472,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-12', title: 'Desktop 1.1.181 & Website: one print alignment for portrait and landscape layouts, strip printer edge test fix', for: ['website', 'app'], app: '1.1.181',
+    items: [
+      '🖨️ Print alignment (Print settings): Scale, Horizontal and Vertical now move the print on the paper the same way for every layout, portrait or landscape. Set it once and landscape layouts come out right too, even when guests pick either one at the same event. Up, Down, Left and Right are for the print held tall. If you had set Horizontal or Vertical while a landscape layout was picked, make one landscape test print after updating.',
+      '📏 2x6 strip printer edge test: Print edge test (2x6 printer) now always prints standing up like your strips, whatever layout is picked in Setup, so its Top, Bottom, Left and Right match your strips.'
+    ]
+  },
   {
     date: '2026-12-12', title: 'Desktop 1.1.180, Android 1.2.95, iPad & iPhone 1.1.101 & Website: attendant phone page fix, per-device settings, upgraded Photographer Desk editor & masks, Sharing Station active event', for: ['website', 'app', 'android', 'ipad'], app: '1.1.180', android: '1.2.95', ipad: '1.1.101',
     items: [

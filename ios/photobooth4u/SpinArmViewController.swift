@@ -326,6 +326,7 @@ final class SpinArmViewController: UIViewController,
     private let stationOverlay = UIView()
     private let stationQrView = UIImageView()
     private let stationUrlLabel = UILabel()
+    private let stationWifiBtn = UIButton(type: .system)
 
     // Screen Lock Shield
     private let lockOverlay = UIView()
@@ -2582,7 +2583,58 @@ final class SpinArmViewController: UIViewController,
             stationUrlLabel.text = url
             stationQrView.image = SpinQuickShareViewController.generateQRCode(from: url)
         }
+        refreshStationWifiButton()
         stationOverlay.isHidden = false
+    }
+
+    private func refreshStationWifiButton() {
+        if let w = PBLocal.shared.guestWifi() {
+            stationWifiBtn.setTitle("📶 Guest Wi-Fi QR: \(w.ssid)", for: .normal)
+        } else {
+            stationWifiBtn.setTitle("📶 Add guest Wi-Fi QR", for: .normal)
+        }
+    }
+
+    // The Sharing Station then shows "1 Join Wi-Fi" (a Wi-Fi QR) before "2 Save your video", plus an Android
+    // "turn Mobile Data off" line: an offline booth's guests must be on its Wi-Fi to open the video QR.
+    @objc private func didTapStationWifi() {
+        let current = PBLocal.shared.guestWifi()
+        let ac = UIAlertController(
+            title: "Guest Wi-Fi QR",
+            message: "Type the Wi-Fi or hotspot name and password your guests should join, exactly as written. The Sharing Station shows a QR that joins it in one scan, next to each video QR.",
+            preferredStyle: .alert
+        )
+        ac.addTextField { tf in
+            tf.placeholder = "Wi-Fi name"
+            tf.text = current?.ssid ?? ""
+            tf.autocorrectionType = .no
+            tf.autocapitalizationType = .none
+            tf.clearButtonMode = .whileEditing
+        }
+        ac.addTextField { tf in
+            tf.placeholder = "Password (empty if none)"
+            tf.text = current?.pass ?? ""
+            tf.autocorrectionType = .no
+            tf.autocapitalizationType = .none
+            tf.clearButtonMode = .whileEditing
+        }
+        ac.addAction(UIAlertAction(title: "Save", style: .default) { [weak self, weak ac] _ in
+            let ssid = ac?.textFields?.first?.text ?? ""
+            let pass = (ac?.textFields?.count ?? 0) > 1 ? (ac?.textFields?[1].text ?? "") : ""
+            PBLocal.shared.setGuestWifi(ssid: ssid, pass: pass)
+            self?.refreshStationWifiButton()
+            let trimmed = ssid.trimmingCharacters(in: .whitespacesAndNewlines)
+            self?.showToast(trimmed.isEmpty ? "Guest Wi-Fi QR turned off" : "✓ Sharing Station now shows the Wi-Fi QR")
+        })
+        if current != nil {
+            ac.addAction(UIAlertAction(title: "Turn off", style: .destructive) { [weak self] _ in
+                PBLocal.shared.setGuestWifi(ssid: "", pass: "")
+                self?.refreshStationWifiButton()
+                self?.showToast("Guest Wi-Fi QR turned off")
+            })
+        }
+        ac.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        present(ac, animated: true)
     }
 
     @objc private func didTapCloseStationModal() {
@@ -4042,7 +4094,17 @@ final class SpinArmViewController: UIViewController,
         closeStBtn.contentEdgeInsets = UIEdgeInsets(top: 11, left: 14, bottom: 11, right: 14)
         closeStBtn.addTarget(self, action: #selector(didTapCloseStationModal), for: .touchUpInside)
 
-        let stStack = UIStackView(arrangedSubviews: [title, sub, qrBg, stationUrlLabel, btnRow, closeStBtn])
+        // Guest Wi-Fi: the Sharing Station shows it as a "1 Join Wi-Fi" QR next to each video QR (offline booths).
+        stationWifiBtn.setTitleColor(.white, for: .normal)
+        stationWifiBtn.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
+        stationWifiBtn.titleLabel?.lineBreakMode = .byTruncatingTail
+        stationWifiBtn.backgroundColor = UIColor(red: 0.12, green: 0.32, blue: 0.22, alpha: 1)
+        stationWifiBtn.layer.cornerRadius = 11
+        stationWifiBtn.contentEdgeInsets = UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
+        stationWifiBtn.addTarget(self, action: #selector(didTapStationWifi), for: .touchUpInside)
+        refreshStationWifiButton()
+
+        let stStack = UIStackView(arrangedSubviews: [title, sub, qrBg, stationUrlLabel, btnRow, stationWifiBtn, closeStBtn])
         stStack.axis = .vertical
         stStack.alignment = .center
         stStack.spacing = 12
@@ -4050,6 +4112,7 @@ final class SpinArmViewController: UIViewController,
         card.addSubview(stStack)
 
         btnRow.widthAnchor.constraint(equalTo: stStack.widthAnchor).isActive = true
+        stationWifiBtn.widthAnchor.constraint(equalTo: stStack.widthAnchor).isActive = true
         closeStBtn.widthAnchor.constraint(equalTo: stStack.widthAnchor).isActive = true
 
         NSLayoutConstraint.activate([

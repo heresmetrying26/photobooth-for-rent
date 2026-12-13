@@ -126,7 +126,7 @@ test('a big source picture (2x the sheet) is stepped down before the final draw 
 
 test('print code: only a printer that cuts the sheet gets the allowance; the old two-strip drawing and the cut guide stay', () => {
   const bpc = between('function buildPrintCanvas(key)', 'function buildStripPages(key)');
-  assert.ok(/printerCutsStripSheet\(_hp2x6, _wpDirect \? _wp2x6 : null\) \? Math\.round\(DYE_SUB_CUT_LOSS_MM \/ 25\.4 \* dpi\) : 0/.test(bpc), 'allowance only for cutters, in pixels at the sheet dpi');
+  assert.ok(/const cutsSheet = printerCutsStripSheet\(_hp2x6, _wpDirect \? _wp2x6 : null\);\s*const midCutMm = cutsSheet \? cleanEdges\(printPrefs && printPrefs\.edges\)\.m : 0;\s*const cutLoss = cutsSheet \? Math\.round\(midCutMm \/ 25\.4 \* dpi\) : 0;/.test(bpc), 'allowance only for cutters, the printer\'s Middle cut in pixels at the sheet dpi');
   assert.ok(bpc.includes('if (!drawTwoUpStripsAroundCut(ctx, src, c.width, c.height, half, cutLoss)) {'), 'new drawing first');
   assert.ok(/drawFitted\(ctx, src, 0, 0, half, c\.height\);\s*drawFitted\(ctx, src, half, 0, c\.width - half, c\.height\);/.test(bpc), 'old drawing kept as the fallback');
   assert.ok(bpc.includes('drawStripCutGuide(ctx, c.width, c.height, dpi)'), 'cut guide for printers that do not cut');
@@ -142,6 +142,11 @@ test('log line: applied, not applied (with the reason) and printer that does not
   assert.equal(n(18, false, null, 'DNP DS-RX1').includes('no picture'), true);
   assert.equal(n(0, false, strip(600, 1800, { left: NAVY, right: NAVY }), 'EPSON L8050 Series'), 'Two-strip sheet: no cut allowance, "EPSON L8050 Series" is not a printer that cuts the sheet');
   assert.ok(n(0, false, null, '').includes('no printer name'), 'a missing printer name is still readable');
+  // Middle cut set on the printer (Bongalow 2026-12-13, HiTi P525: 0 mm)
+  const m = (loss, applied, mm) => code.cutAllowanceNote(loss, applied, strip(600, 1800, { left: NAVY, right: NAVY }), 600, 1800, 'HiTi P525 (Secondary)', mm);
+  assert.equal(m(0, false, 0), 'Two-strip sheet: no cut allowance, Middle cut is 0 mm for "HiTi P525 (Secondary)"');
+  assert.equal(m(12, true, 1), 'Two-strip sheet: cut allowance 1 mm per strip applied for "HiTi P525 (Secondary)"');
+  assert.equal(m(0, false, null), 'Two-strip sheet: no cut allowance, "HiTi P525 (Secondary)" is not a printer that cuts the sheet');
   const long = 'A'.repeat(90);
   assert.ok(n(18, true, null, long).length <= 150, 'one line fits the log’s 150 characters even with a long printer name');
   const longest = n(18, false, strip(12345, 67890, { left: NAVY, right: NAVY }), long);
@@ -165,7 +170,7 @@ test('log line: written to the PRINT log once, the same line again within 20 s i
 test('print code: the log line is written right after the strips are drawn, and never stops the print', () => {
   const bpc = between('function buildPrintCanvas(key)', 'function buildStripPages(key)');
   assert.ok(bpc.includes('let cutApplied = true;') && /cutApplied = false;\s*drawFitted\(ctx, src, 0, 0, half, c\.height\);/.test(bpc), 'the fallback marks the allowance as not applied');
-  assert.ok(bpc.includes("logCutAllowance(cutAllowanceNote(cutLoss, cutApplied, src, half, c.height, _hp2x6 || (_wpDirect && _wp2x6 && _wp2x6.name) || ''));"), 'one log line per two-strip sheet, with the printer name');
+  assert.ok(bpc.includes("logCutAllowance(cutAllowanceNote(cutLoss, cutApplied, src, half, c.height, _hp2x6 || (_wpDirect && _wp2x6 && _wp2x6.name) || '', cutsSheet ? midCutMm : null));"), 'one log line per two-strip sheet, with the printer name and its Middle cut');
   assert.ok(bpc.indexOf('logCutAllowance(') > bpc.indexOf('drawFitted(ctx, src, half, 0, c.width - half, c.height);'), 'logged after the drawing');
   assert.ok(/function logCutAllowance\(msg\) \{\s*try \{/.test(helperSrc) && /\} catch \(e\) \{ \}\s*\}\s*\/\/ Does the left or right edge/.test(helperSrc), 'logging is inside try / catch');
 });

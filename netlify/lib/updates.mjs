@@ -11,6 +11,9 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.183', date: '2026-12-13' },
+  { version: '1.1.182', date: '2026-12-13' },
+  { version: '1.1.181', date: '2026-12-12' },
   { version: '1.1.180', date: '2026-12-12' },
   { version: '1.1.179', date: '2026-12-12' },
   { version: '1.1.178', date: '2026-12-11' },
@@ -471,6 +474,44 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-13', title: 'Desktop 1.1.183, Android 1.2.98, iPad & iPhone 1.1.104 & Website: easier masks in the Photographer Desk', for: ['website', 'app', 'android', 'ipad'], app: '1.1.183', android: '1.2.98', ipad: '1.1.104',
+    items: [
+      '🎭 Masks: every mask now has one-tap quick changes, so you see a difference straight away. Face skin has Brighten, Smooth skin and Warm, Background has Darken, Calm colours and Soften, Hair has Shine and Deepen, Clothes has Pop and Calm. Move the sliders after to fine-tune, or tap Reset sliders.',
+      '🎭 Tapping the same mask twice (for example Person) now picks the one you already added instead of adding another empty one. Masks you have not changed yet show as not used yet.',
+      '🎭 When you add a mask, its quick changes and sliders come into view by themselves. The panel also tells you when the AI is still looking at the photo, when it finds no person or face, and that the red colour only shows where the mask is and is never printed.',
+      '🤖 The AI masks (Person, Background, Face skin, Body skin, Hair, Clothes) run on your device with Google MediaPipe models. Their licence is under the Masks list (AI masks: Google MediaPipe models). On the Mac and Windows laptop app they are built in and work with no internet.',
+      'ℹ️ The Photographer Desk shows your app version at the top.'
+    ]
+  },
+  {
+    date: '2026-12-13', title: 'Desktop 1.1.182 & Website: Middle cut setting for 2 strips on one sheet', for: ['website', 'app'], app: '1.1.182',
+    items: [
+      '✂️ Two strips on one sheet, on a printer that cuts the sheet itself (HiTi, DNP, Mitsubishi and others): new Middle cut setting, under Cut line between the 2 strips in Print settings and on the 2x6 printer card. The app keeps a little of each strip\'s border in the middle so the cutter does not take it. Both strips show more border on the middle side than on the outer side: press the minus button until they match. Border on the middle side cut off: press plus. It stays at 1.5 mm unless you change it, so your strips print exactly as before until you do.'
+    ]
+  },
+  {
+    date: '2026-12-12', title: 'Android 1.2.97, iPad & iPhone 1.1.103 and 360 Arm Cam 1.0.7 / 1.0.8: 360 Sharing Station QR opens on more phones, new guest Wi-Fi QR', for: ['android', 'ipad'], android: '1.2.97', ipad: '1.1.103',
+    items: [
+      '📶 360 Sharing Station, new Guest Wi-Fi QR: on the 360 screen open Sharing Station, tap Add guest Wi-Fi QR and type your booth Wi-Fi or hotspot name and password. The Sharing Station then shows two QR codes side by side: 1 joins the Wi-Fi in one scan, 2 saves the video. Android guests also see a reminder to turn Mobile Data off after joining. Made for booths with no internet.',
+      '📱 360 Sharing Station QR: once a video is uploaded online, its QR switches to the online link by itself, so any phone can open it, even on mobile data. Until then, guests are told to join the booth Wi-Fi first.',
+      '⚡ Sharing Station keeps up: guests who leave halfway through a video no longer stop the next phones from opening their QR, a short Wi-Fi hiccup no longer leaves the iPad station waiting a minute for new videos, and videos load faster while the next 360 video is being made.',
+      '📸 360 Arm Cam 1.0.7 (Android) and 1.0.8 (iPhone), the standalone apps for the phone in your spin arm: the same fixes and the Guest Wi-Fi QR.'
+    ]
+  },
+  {
+    date: '2026-12-12', title: 'Android 1.2.96 and iPad & iPhone 1.1.102: one print alignment for portrait and landscape layouts', for: ['android', 'ipad'], android: '1.2.96', ipad: '1.1.102',
+    items: [
+      '🖨️ Print alignment (Print settings): Scale, Horizontal and Vertical now move the print on the paper the same way for every layout, portrait or landscape. Set it once and landscape layouts come out right too, even when guests pick either one at the same event. Up, Down, Left and Right are for the print held tall. If you had set Horizontal or Vertical while a landscape layout was picked, make one landscape test print after updating.'
+    ]
+  },
+  {
+    date: '2026-12-12', title: 'Desktop 1.1.181 & Website: one print alignment for portrait and landscape layouts, strip printer edge test fix', for: ['website', 'app'], app: '1.1.181',
+    items: [
+      '🖨️ Print alignment (Print settings): Scale, Horizontal and Vertical now move the print on the paper the same way for every layout, portrait or landscape. Set it once and landscape layouts come out right too, even when guests pick either one at the same event. Up, Down, Left and Right are for the print held tall. If you had set Horizontal or Vertical while a landscape layout was picked, make one landscape test print after updating.',
+      '📏 2x6 strip printer edge test: Print edge test (2x6 printer) now always prints standing up like your strips, whatever layout is picked in Setup, so its Top, Bottom, Left and Right match your strips.'
+    ]
+  },
   {
     date: '2026-12-12', title: 'Desktop 1.1.180, Android 1.2.95, iPad & iPhone 1.1.101 & Website: attendant phone page fix, per-device settings, upgraded Photographer Desk editor & masks, Sharing Station active event', for: ['website', 'app', 'android', 'ipad'], app: '1.1.180', android: '1.2.95', ipad: '1.1.101',
     items: [

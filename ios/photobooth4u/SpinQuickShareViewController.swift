@@ -422,7 +422,7 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
         } else {
             qrSubLabel.text = localPageURL.isEmpty
                 ? "Join Wi-Fi/Hotspot for QR download, or tap Save / AirDrop below"
-                : "Scan QR or type the link below (booth Wi-Fi)"
+                : "Guest phone must be on the booth Wi-Fi: join it first, then scan"
             onlineControlsStack.isHidden = localPageURL.isEmpty
             if onlineStatusLabel.text?.isEmpty != false {
                 onlineStatusLabel.text = localPageURL.isEmpty

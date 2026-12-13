@@ -47,10 +47,47 @@ const mainDraw = (c) => c._ctx.calls.find(a => a.length === 5);   // the picture
 
 test('cleanEdges keeps old saves working and clamps the new fields', () => {
   const { cleanEdges } = make({});
-  assert.deepEqual(cleanEdges({ t: 1, b: 0, l: 0, r: 0 }), { t: 1, b: 0, l: 0, r: 0, s: 100, x: 0, y: 0 });
-  assert.deepEqual(cleanEdges({ s: 200, x: -40, y: 3.3 }), { t: 0, b: 0, l: 0, r: 0, s: 110, x: -10, y: 3.5 });
+  assert.deepEqual(cleanEdges({ t: 1, b: 0, l: 0, r: 0 }), { t: 1, b: 0, l: 0, r: 0, s: 100, x: 0, y: 0, m: 1.5 });
+  assert.deepEqual(cleanEdges({ s: 200, x: -40, y: 3.3 }), { t: 0, b: 0, l: 0, r: 0, s: 110, x: -10, y: 3.5, m: 1.5 });
   assert.equal(cleanEdges({ s: 'x' }).s, 100);
 });
+
+// Middle cut (Bongalow 2026-12-13, HiTi P525 strips): how much of each strip the printer's cutter takes where it splits the sheet.
+test('Middle cut: not set = 1.5 mm (every saved printer prints as before); 0 to 4 mm in half steps', () => {
+  const { cleanEdges } = make({});
+  assert.equal(cleanEdges({}).m, 1.5);
+  assert.equal(cleanEdges({ t: 2, b: 3 }).m, 1.5, 'an old save without the field');
+  assert.equal(cleanEdges({ m: 0 }).m, 0, '0 is kept, not replaced by the default');
+  assert.equal(cleanEdges({ m: 0.74 }).m, 0.5);
+  assert.equal(cleanEdges({ m: -2 }).m, 0);
+  assert.equal(cleanEdges({ m: 9 }).m, 4);
+  assert.equal(cleanEdges({ m: 'x' }).m, 1.5);
+});
+
+test('Middle cut never moves the page itself: not counted as Edges or alignment, edgeAdjust ignores it', () => {
+  const { edgesAreSet, alignIsSet, cleanEdges } = make({});
+  assert.equal(edgesAreSet(cleanEdges({ m: 0 })), false);
+  assert.equal(alignIsSet(cleanEdges({ m: 3 })), false);
+  const a = make({ t: 1, b: 3, l: 1.5, r: 2, m: 1.5 }), b = make({ t: 1, b: 3, l: 1.5, r: 2, m: 0 });
+  const ca = page(), cb = page(); a.edgeAdjust(ca); b.edgeAdjust(cb);
+  assert.deepEqual(mainDraw(ca).slice(1), mainDraw(cb).slice(1));
+});
+
+test('Bongalow 4R promise: Scale 98 % + Vertical +1 mm lands in the same place with any Middle cut', () => {
+  const a = make({ s: 98, y: 1 }), b = make({ s: 98, y: 1, m: 0 });
+  const ca = page(), cb = page(); a.edgeAdjust(ca); b.edgeAdjust(cb);
+  assert.deepEqual(mainDraw(ca).slice(1), mainDraw(cb).slice(1));
+});
+
+test('Middle cut in the page: the two-strip sheet uses the printer\'s own value, Reset to 0 keeps it, both settings screens show it', () => {
+  assert.match(html, /const midCutMm = cutsSheet \? cleanEdges\(printPrefs && printPrefs\.edges\)\.m : 0;\s*const cutLoss = cutsSheet \? Math\.round\(midCutMm \/ 25\.4 \* dpi\) : 0;/);
+  assert.ok(html.includes("if (b.id === 'edgeAdjReset') printPrefs.edges = cleanEdges({ m: cleanEdges(printPrefs.edges).m });"), 'Print settings Reset keeps it');
+  assert.ok(html.includes("saveOptsForPrinter(pName, { edges: cleanEdges({ m: cleanEdges(optsOfPrinter(pName).edges).m }) })"), 'printer card Reset keeps it');
+  assert.ok(/if \(cutsSheet\) body\.appendChild\(buildMidCutRow\(/.test(html), 'printer card: only for a printer that cuts the sheet');
+  assert.ok(/mcBox\.classList\.toggle\('hidden', !\(paired && selfCuts\)\)/.test(html), 'Print settings: only two strips on a sheet the printer cuts');
+  assert.ok(html.includes('<div id="midCutBox" class="hidden"></div>'));
+});
+
 
 test('nothing set: the page is not touched', () => {
   const { edgeAdjust } = make({ t: 0, b: 0, l: 0, r: 0 });
@@ -86,17 +123,79 @@ test('Scale 98% shrinks about the centre', () => {
   assert.equal(m[1], 12); assert.equal(m[2], 18);
 });
 
-test('a sideways layout: Horizontal follows the layout (its right is the sheet\'s down)', () => {
+// Bongalow 2026-12-12 (HiTi P525): Scale 98 % + Vertical +1 mm made portrait 4R right, but landscape layouts (guests pick either at
+// the same event) came out off, because the move turned with the layout (+1 mm went sideways). The printer's offset belongs to the paper.
+test('a sideways layout gets the same move on the paper as a portrait one (Vertical stays down the paper)', () => {
+  const { edgeAdjust } = make({ s: 98, y: 1 });
+  const portrait = page(false); edgeAdjust(portrait);
+  const landscape = page(true); edgeAdjust(landscape);
+  assert.deepEqual(mainDraw(landscape).slice(1), mainDraw(portrait).slice(1));
+  const m = mainDraw(landscape);
+  assert.equal(m[1], 12); assert.equal(m[2], 18 + Math.round(ppm));
+});
+
+test('a sideways layout: Horizontal stays across the paper', () => {
   const { edgeAdjust } = make({ x: 2 });
   const c = page(true); edgeAdjust(c);
   const m = mainDraw(c);
-  assert.equal(m[1], 0); assert.equal(m[2], Math.round(2 * ppm));
+  assert.equal(m[1], Math.round(2 * ppm)); assert.equal(m[2], 0);
+});
+
+test('Edges still follow a sideways layout (the edge test is drawn that way)', () => {
+  const { edgeAdjust } = make({ t: 2 });
+  const c = page(true); edgeAdjust(c);
+  const m = mainDraw(c);
+  assert.equal(m[1], 0); assert.equal(m[2], 0); assert.ok(Math.abs(m[3] - (1200 - 2 * ppm)) < 1e-6, 'top of the design = right of the sheet'); assert.equal(m[4], 1800);
+});
+
+test('the Print alignment hint says it is the same for portrait and landscape', () => {
+  assert.match(html, /var ALIGN_HINT = 'Moves or resizes the whole print on the paper, the same way for every layout on this printer, portrait or landscape\. '/);
 });
 
 test('Edges alone still leave a white margin (unchanged behaviour)', () => {
   const { edgeAdjust } = make({ t: 2 });
   const c = page(); edgeAdjust(c);
   assert.equal(c._ctx.calls.filter(a => a.length === 9).length, 0, 'no edge fill without alignment');
+});
+
+// Bongalow 2026-12-12: the 2×6 printer's edge test came out sideways because a landscape layout was picked in Setup, so its
+// TOP / LEFT ... did not match the strips (they stand tall side by side on the 4x6 sheet).
+const etSrc = between('function edgeTestSheet(paper, printerName, upright) {', 'let edgeTesting = false;');
+function sheetWith(layoutW, layoutH) {
+  const made = [];
+  const doc = { createElement: () => {
+    const cv = { width: 0, height: 0 };
+    const ctx = { rotations: [] };
+    for (const m of ['fillRect', 'fillText', 'save', 'restore', 'translate', 'drawImage']) ctx[m] = () => { };
+    ctx.rotate = (r) => ctx.rotations.push(r);
+    cv.getContext = () => ctx; cv._ctx = ctx;
+    made.push(cv); return cv;
+  } };
+  const fn = new Function('document', 'composeCanvas', 'currentLayout', 'shotCanvases', 'PRINT_DPI', etSrc + '\n; return edgeTestSheet;')(
+    doc, (l, s) => { s.width = layoutW; s.height = layoutH; }, 'any', [], 300);
+  return { fn, made };
+}
+const paper4R = { w: 101.6, h: 152.4, name: '4R (4×6)' };
+
+test('edge test: a landscape layout still turns the main printer\'s test (unchanged)', () => {
+  const { fn, made } = sheetWith(1800, 1200);
+  const out = fn(paper4R, 'HiTi P525 (Main)');
+  assert.equal(made.length, 3, 'probe, drawing, turned copy');
+  assert.equal(out, made[2]);
+  assert.equal(made[1].width, 1800, 'drawn landscape, then turned onto the sheet');
+});
+
+test('edge test: the 2×6 printer\'s test is drawn tall, like its strips, even with a landscape layout picked', () => {
+  const { fn, made } = sheetWith(1800, 1200);
+  const out = fn(paper4R, 'HiTi P525 (Secondary)', true);
+  assert.equal(made.length, 1, 'no layout probe, no turned copy');
+  assert.equal(out, made[0]);
+  assert.equal(out.width, 1200); assert.equal(out.height, 1800);
+  assert.ok(out._pbEdgeDone, 'still printed without the Edges / alignment settings');
+});
+
+test('edge test: the 2×6 printer card asks for the upright test', () => {
+  assert.match(html, /edgeTestSheet\(paper, pName, forceStrip === true\)/);
 });
 
 console.log(passed + ' checks passed');

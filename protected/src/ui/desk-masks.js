@@ -82,6 +82,49 @@
         if (effective && !any) return null;
         return o;
       }
+      // The button kind a mask came from ('p0' Person, 'p1' Background, 'ff' Face skin ... 'b', 'r', ...).
+      function deskMaskKindOf(m) {
+        if (!m || typeof m.t !== 'string') return '';
+        if (m.t === 'p') return m.i ? 'p1' : 'p0';
+        if (m.t === 'f') return 'f' + (m.pt || 'f');
+        return m.t;
+      }
+      // Tapping a mask button again while the same kind of mask is still unused picks that one instead of stacking
+      // another empty mask (a client on Mac ended up with 7 masks, each "no change yet"). -1 when there is none.
+      function deskMaskReusable(list, kind) {
+        list = Array.isArray(list) ? list : [];
+        for (var i = list.length - 1; i >= 0; i--) {
+          var m = list[i];
+          if (deskMaskKindOf(m) !== kind || deskMaskClean(m, true) || (Array.isArray(m.pa) && m.pa.length)) continue;
+          if (m.t === 'b' && Array.isArray(m.s) && m.s.length) continue;   // painted already: that's work, keep it
+          if (m.t === 'c' && m.col) continue;
+          if (m.amt != null && Number(m.amt) < 100) continue;
+          return i;
+        }
+        return -1;
+      }
+      // One-tap starting points shown on each mask, so a change shows at once without knowing which slider does what.
+      // Each sets only its own sliders; the rest of the mask stays.
+      var DESK_MASK_QUICK = {
+        p0: [['☀ Brighten', { b: 18, sh: 15 }], ['🔥 Warm', { w: 15 }], ['✨ Pop', { cla: 15, vib: 18 }]],
+        p1: [['🌙 Darken', { b: -25, hi: -20 }], ['🩶 Calm colours', { s: -35 }], ['🌫 Soften', { n: 45, cla: -25 }]],
+        ff: [['☀ Brighten', { b: 14, sh: 18 }], ['🫧 Smooth skin', { n: 35, cla: -15 }], ['🔥 Warm', { w: 12 }]],
+        fk: [['☀ Brighten', { b: 12, sh: 12 }], ['🫧 Smooth skin', { n: 30, cla: -10 }], ['🔥 Warm', { w: 10 }]],
+        fh: [['✨ Shine', { cla: 22, hi: 15 }], ['🌑 Deepen', { b: -12, s: 15 }]],
+        fc: [['🎨 Pop', { vib: 28, cla: 12 }], ['🩶 Calm', { s: -35 }], ['🌙 Darken', { b: -15 }]],
+        '*': [['☀ Brighten', { b: 20 }], ['🌙 Darken', { b: -20 }], ['🔥 Warm', { w: 15 }]]
+      };
+      function deskMaskQuick(m) { return DESK_MASK_QUICK[deskMaskKindOf(m)] || DESK_MASK_QUICK['*']; }
+      // How much of the photo an AI mask covers (0..1), from its small canvas. Kept on the canvas: it never changes.
+      function deskMaskCoverage(cv) {
+        if (!cv || !cv.width || !cv.height) return 0;
+        if (cv._pbcov != null) return cv._pbcov;
+        try {
+          var d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height).data, s = 0, n = 0;
+          for (var i = 3; i < d.length; i += 16) { s += d[i]; n++; }
+          return (cv._pbcov = n ? s / (n * 255) : 0);
+        } catch (e) { return 0.5; }
+      }
       function deskMasksClean(list, effective) {
         return (Array.isArray(list) ? list : []).slice(0, DESK_MASK_MAX).map(function (m) { return deskMaskClean(m, effective); }).filter(Boolean);
       }
@@ -302,18 +345,18 @@
       }
       // Cached per photo (fingerprint). The work runs in a worker: the editor asks, gets null, and repaints when it's done;
       // thumbnails / prints / QR wait for it first (deskMasksReady).
-      var deskMaskPartsPending = {};
+      var deskMaskPartsPending = {}, deskMaskPartsMiss = {};
       function deskMaskPartsHit(fp) { var e = deskMaskPartsCache.find(function (x) { return x.fp === fp; }); return e ? e.m : null; }
       function deskMaskPartsFor(src) {
         var fp = deskMaskFingerprint(src), hit = deskMaskPartsHit(fp);
         if (hit) return Promise.resolve(hit);
         if (deskMaskPartsPending[fp]) return deskMaskPartsPending[fp];
         var p = personPartsRun(src).then(function (m) {
-          delete deskMaskPartsPending[fp];
+          delete deskMaskPartsPending[fp]; delete deskMaskPartsMiss[fp];
           deskMaskPartsCache.unshift({ fp: fp, m: m });
           while (deskMaskPartsCache.length > 24) { var old = deskMaskPartsCache.pop(); try { Object.keys(old.m || {}).forEach(function (k) { old.m[k].width = 0; }); } catch (e) { } }
           return m;
-        }, function () { delete deskMaskPartsPending[fp]; return null; });
+        }, function () { delete deskMaskPartsPending[fp]; deskMaskPartsMiss[fp] = 1; return null; });
         deskMaskPartsPending[fp] = p;
         return p;
       }
@@ -321,8 +364,29 @@
         if (deskMaskPartsState() !== 'ready') { deskMaskWantParts(); return null; }
         var hit = deskMaskPartsHit(deskMaskFingerprint(src));
         if (hit) return hit;
-        deskMaskPartsFor(src).then(function (m) { if (m) { try { deskEdSchedule(); } catch (e) { } } });
+        deskMaskPartsFor(src).then(function (m) {
+          try { if (typeof deskEdMaskUi === 'function') deskEdMaskUi(false); } catch (e) { }   // "Finding…" -> the usual hint
+          if (m) { try { deskEdSchedule(); } catch (e) { } }
+        });
         return null;
+      }
+      // For the mask panel: what the AI found for mask m (Person / Background / a part) on src, the editor's mask source.
+      // 'finding' (this photo is being analysed), 'miss' (the analysis failed), 'empty' (nobody / no such part found),
+      // 'ok', or '' (not an AI mask, or its model isn't ready: the loading text covers that).
+      function deskMaskAiFound(m, src) {
+        if (!m || !src) return '';
+        try {
+          var cv = null;
+          if (m.t === 'p') { if (deskMaskSegState() !== 'ready') return ''; cv = deskMaskPerson(src); }
+          else if (m.t === 'f') {
+            if (deskMaskPartsState() !== 'ready') return '';
+            var fp = deskMaskFingerprint(src), hit = deskMaskPartsHit(fp);
+            if (!hit) { if (deskMaskPartsMiss[fp] && !deskMaskPartsPending[fp]) return 'miss'; deskMaskPersonParts(src); return 'finding'; }
+            cv = hit[m.pt || 'f'];
+          } else return '';
+          if (!cv) return 'empty';
+          return deskMaskCoverage(cv) < 0.002 ? 'empty' : 'ok';
+        } catch (e) { return ''; }
       }
       // Waits until the AI masks this look uses are ready for photo c (person / parts model loaded, parts found), so
       // deskApplyAdj right after includes them. At most 45 s; never throws.

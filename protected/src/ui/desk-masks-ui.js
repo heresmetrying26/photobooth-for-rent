@@ -14,8 +14,8 @@
         ['y', '☀ Brightness', 'Tap a spot; every part just as bright is picked.']
       ];
       var DESK_MASK_HINT = {
-        p: 'The people are found by the booth’s AI. Move the sliders below to change only them.',
-        f: 'Found by the booth’s AI on every person in the photo. Move the sliders below to change only this part.',
+        p: 'The people are found by the booth’s AI.',
+        f: 'Found by the booth’s AI on every person in the photo.',
         b: 'Paint on the photo. Erase takes paint away. Size and Feather change the next strokes.',
         r: 'Drag inside the oval to move it, drag its edge to resize, or drag outside to draw a new one.',
         l: 'Drag on the photo from where the change is strongest to where it should fade out.',
@@ -53,10 +53,62 @@
       }
       function deskEdMaskAdd(kind) {
         var list = deskEdMasks();
+        // Same kind already added and still unused: pick it again rather than stacking another empty mask.
+        var again = deskMaskReusable(list, kind);
+        if (again >= 0) {
+          deskEd.mSel = again; deskEd.mPart = -1; deskEd.mShow = true; deskEd.heal = false;
+          if (list[again].t === 'p') deskMaskWantSeg(true);
+          if (list[again].t === 'f') deskMaskWantParts(true);
+          deskEdMaskUi(true); deskEdSchedule(); deskEdMaskReveal();
+          showToast(deskMaskName(list[again]) + ' is already added. Tap a quick change or move a slider to use it.', 3200);
+          return;
+        }
         if (list.length >= DESK_MASK_MAX) { showToast('Up to ' + DESK_MASK_MAX + ' masks on one photo.', 3000); return; }
         var m = deskEdMaskNewShape(kind); m.a = {};
         list.push(m);
         deskEd.mSel = list.length - 1; deskEd.mPart = -1; deskEd.mShow = true; deskEd.heal = false;
+        deskEdMaskUi(true); deskEdSync(); deskEdSchedule(); deskEdMaskReveal();
+      }
+      // Brings the picked mask's quick changes and sliders into view: on a laptop screen they can sit below the fold, so
+      // a first-time user saw the red overlay and nothing to move.
+      function deskEdMaskReveal() {
+        setTimeout(function () {
+          var el = document.getElementById('deskEdMaskQuick') || document.getElementById('deskEdMaskStatus');
+          if (el && el.scrollIntoView) { try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(false); } }
+        }, 30);
+      }
+      // The quick-change buttons of the picked mask (redrawn as sliders move, so the lit one and Reset stay right).
+      function deskEdMaskQuickRow(m) {
+        var quick = document.getElementById('deskEdMaskQuick'); if (!quick || !m) return;
+        quick.innerHTML = '';
+        deskMaskQuick(m).forEach(function (qk) {
+          var qb = document.createElement('button'); qb.type = 'button'; qb.className = 'desk-btn'; qb.textContent = qk[0];
+          var on = Object.keys(qk[1]).every(function (k) { return Math.round(Number(m.a && m.a[k]) || 0) === qk[1][k]; });
+          if (on) qb.classList.add('active');
+          qb.setAttribute('aria-pressed', on ? 'true' : 'false');
+          qb.title = 'Sets a few sliders below for you. Move them to fine-tune.';
+          qb.addEventListener('click', function () { deskEdMaskQuickSet(qk[1]); });
+          quick.appendChild(qb);
+        });
+        if ((m.a && Object.keys(m.a).length) || m.amt != null) {
+          var rz = document.createElement('button'); rz.type = 'button'; rz.className = 'desk-btn'; rz.textContent = '\u21BA Reset sliders';
+          rz.title = 'Put this mask\u2019s sliders back to zero (the mask stays).';
+          rz.addEventListener('click', function () { var s = deskEdMaskSel(); if (!s) return; s.a = {}; delete s.amt; deskEd.mShow = true; deskEdMaskUi(true); deskEdSync(); deskEdSchedule(); });
+          quick.appendChild(rz);
+        }
+      }
+      // The editor's small unedited copy that person / colour / brightness masks are found on.
+      function deskEdMaskSrcNow() {
+        if (!deskEd.base) return null;
+        if (!deskEd.mSrc || deskEd.mSrcBase !== deskEd.base) { deskEd.mSrc = deskMaskSrc(deskEd.base); deskEd.mSrcBase = deskEd.base; }
+        return deskEd.mSrc;
+      }
+      // A quick change: sets its sliders on the picked mask, hides the red overlay so the change shows.
+      function deskEdMaskQuickSet(vals) {
+        var s = deskEdMaskSel(); if (!s) return;
+        s.a = s.a || {};
+        Object.keys(vals).forEach(function (k) { s.a[k] = vals[k]; });
+        deskEd.mShow = false;
         deskEdMaskUi(true); deskEdSync(); deskEdSchedule();
       }
       function deskEdMaskSlider(id, label, min, max, val, fmt, onInput) {
@@ -81,10 +133,11 @@
         list.forEach(function (m, i) {
           var b = document.createElement('button'); b.type = 'button'; b.className = 'desk-btn' + (i === deskEd.mSel ? ' active' : '');
           var used = !!deskMaskClean(m, true);
-          b.textContent = (i + 1) + ' · ' + deskMaskName(m) + (used ? '' : ' (no change yet)');
+          b.textContent = (i + 1) + ' · ' + deskMaskName(m) + (used ? '' : ' (not used yet)');
+          if (!used) { b.style.opacity = '0.7'; b.title = 'This mask changes nothing until you tap a quick change or move a slider.'; }
           b.setAttribute('aria-pressed', i === deskEd.mSel ? 'true' : 'false');
           if (Array.isArray(m.pa) && m.pa.length) b.textContent += ' (+' + m.pa.length + ')';
-          b.addEventListener('click', function () { deskEd.mSel = (deskEd.mSel === i) ? -1 : i; deskEd.mPart = -1; deskEd.mShow = deskEd.mSel >= 0; if (deskEd.mSel >= 0) deskEd.heal = false; deskEdMaskUi(true); deskEdSchedule(); });
+          b.addEventListener('click', function () { deskEd.mSel = (deskEd.mSel === i) ? -1 : i; deskEd.mPart = -1; deskEd.mShow = deskEd.mSel >= 0; if (deskEd.mSel >= 0) deskEd.heal = false; deskEdMaskUi(true); deskEdSchedule(); if (deskEd.mSel >= 0) deskEdMaskReveal(); });
           listEl.appendChild(b);
         });
         var m = deskEdMaskSel(), g = deskEdMaskGeo();
@@ -177,8 +230,10 @@
           }
           panel.appendChild(tool);
           var adjBox = document.createElement('div'); adjBox.style.cssText = 'border-top:1px solid rgba(0,0,0,.08);margin-top:6px;padding-top:4px;';
-          var cap = document.createElement('div'); cap.className = 'de-note'; cap.style.margin = '0 0 2px'; cap.textContent = 'Changes inside this mask only:';
+          var cap = document.createElement('div'); cap.className = 'de-note'; cap.style.margin = '0 0 2px'; cap.textContent = 'Changes inside this mask only. Quick start, or move the sliders:';
           adjBox.appendChild(cap);
+          var quick = document.createElement('div'); quick.className = 'de-presets'; quick.id = 'deskEdMaskQuick'; quick.style.margin = '2px 0 6px';
+          adjBox.appendChild(quick);
           adjBox.appendChild(deskEdMaskSlider('deskEdMS_amt', 'Mask strength', 0, 100, m.amt == null ? 100 : m.amt, deskEdMaskFmt('amt'), function (v) {
             var s = deskEdMaskSel(); if (!s) return; if (v >= 100) delete s.amt; else s.amt = v;
             deskEd.mShow = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule();
@@ -193,6 +248,7 @@
           panel.appendChild(adjBox);
         }
         // Values that change without a rebuild.
+        deskEdMaskQuickRow(m);
         var invCb = document.getElementById('deskEdMaskInv'); if (invCb) invCb.checked = !!m.i;
         var sh = document.getElementById('deskEdMaskShow');
         if (sh) { sh.textContent = deskEd.mShow ? '◉ Overlay on' : '○ Show overlay'; sh.classList.toggle('active', !!deskEd.mShow); sh.setAttribute('aria-pressed', deskEd.mShow ? 'true' : 'false'); }
@@ -206,21 +262,31 @@
         var st = document.getElementById('deskEdMaskStatus');
         if (st) {
           var txt = DESK_MASK_HINT[g.t] || '';
-          if (deskEd.mPart >= 0) txt = (g.o === 's' ? 'This area is cut out of the mask. ' : 'This area is added to the mask. ') + txt.replace(/ Move the sliders below.*$/, '');
+          if (deskEd.mPart >= 0) txt = (g.o === 's' ? 'This area is cut out of the mask. ' : 'This area is added to the mask. ') + txt;
           if (g.t === 'p') {
             var ss = deskMaskSegState();
-            if (ss === 'loading') txt = 'Loading the person finder… (first time only, needs the internet once).';
+            if (ss === 'loading') txt = 'Loading the person finder… (a few seconds, first time only).';
             else if (ss === 'failed') txt = 'The person finder couldn’t load. Check the internet, then add the mask again.';
             else if (ss === 'none') txt = 'The person finder isn’t available here. Use Brush or Radial instead.';
           }
           if (g.t === 'f') {
             var ps = deskMaskPartsState();
-            if (ps === 'loading') txt = 'Loading the face, hair and clothes finder… (first time only, about 16 MB, needs the internet once).';
+            if (ps === 'loading') txt = 'Loading the face, hair and clothes finder… (a few seconds, first time only).';
             else if (ps === 'failed') txt = 'The face, hair and clothes finder couldn’t load. Check the internet, then add the mask again.';
             else if (ps === 'none') txt = 'The face, hair and clothes finder isn’t available here. Use Brush or Radial instead.';
           }
+          if (g.t === 'p' || g.t === 'f') {
+            var found = deskMaskAiFound(g, deskEdMaskSrcNow());
+            var what = g.t === 'p' ? 'person' : deskMaskName(g).toLowerCase();
+            if (found === 'finding') txt = 'Finding the ' + what + ' in this photo… (a second or two). The red shows it when ready.';
+            else if (found === 'miss') txt = 'Couldn’t look for the ' + what + ' in this photo. Close the editor and open it again, or use Brush or Radial.';
+            else if (found === 'empty') txt = g.t === 'p'
+              ? ('No person found in this photo, so ' + (g.i ? 'this mask covers the whole photo' : 'this mask is empty') + '. Use Brush or Radial instead.')
+              : ('No ' + what + ' found in this photo, so this mask changes nothing. Try Person, Brush or Radial instead.');
+          }
           if (g.t === 'c' && !g.col) txt = 'Tap the photo on the colour you want to change.';
-          if (deskEd.mPart < 0 && !deskMaskClean(m, true) && (m.t !== 'c' || m.col)) txt += ' Then move a slider below: the mask changes nothing until you do (the red overlay hides so you can see the change).';
+          if (deskEd.mPart < 0 && !deskMaskClean(m, true) && (m.t !== 'c' || m.col)) txt += ' Now tap a quick change or move a slider below: the mask changes nothing until you do.';
+          if (deskEd.mShow) txt += ' The red only shows where the mask is; it is never printed.';
           st.textContent = txt;
         }
         var amtV = document.getElementById('deskEdMS_amtV'); if (amtV) amtV.textContent = (m.amt == null ? 100 : m.amt) + '%';
@@ -275,7 +341,16 @@
         for (var i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; }
         return s.map(function (v) { return Math.round(v / 25); });
       }
+      // The app's version in the Desk header, so a renter (or a support chat) can tell which masks this copy has.
+      function deskShowAppVersion() {
+        var sub = document.getElementById('deskHeadSub'); if (!sub || document.getElementById('deskHeadVer')) return;
+        var pb = window.__PB || {}, v = String((pb.desktop && pb.desktop.v) || (/PB4u(?:Android|IOS)\/?([\d.]+)/.exec(navigator.userAgent || '') || [])[1] || '');
+        if (!v) return;
+        var sp = document.createElement('span'); sp.id = 'deskHeadVer'; sp.textContent = ' \u00B7 App ' + v; sp.title = 'This app\u2019s version';
+        sub.appendChild(sp);
+      }
       function deskEdMaskInit() {
+        try { deskShowAppVersion(); } catch (e) { }
         deskEd.mSel = -1; deskEd.mPart = -1; deskEd.mShow = false; deskEd.brush = { r: 0.04, f: 50, e: false };
         deskEd.heal = false; deskEd.healR = 0.012;
         deskEdHealInit();

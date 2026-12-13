@@ -8,7 +8,7 @@ const src = readFileSync(new URL('../protected/src/ui/desk-masks.js', import.met
   const i = ui.indexOf("DESK_MASK_LOCAL_KEYS.forEach(function (k) {\n            adjBox"), j = ui.indexOf('panel.appendChild(adjBox)', i);
   if (i < 0 || j < 0 || !/deskEd\.mShow = false/.test(ui.slice(i, j))) { console.error('FAIL: moving a mask slider must hide the red overlay'); process.exit(1); }
 }
-const api = new Function('deskEd', src + '\nreturn { deskMaskClean, deskMasksClean, deskAdjNoHandMasks, deskAdjHasHandMasks, deskEdKeepMasks, deskMaskName, deskHealClean, deskHealOne };');
+const api = new Function('deskEd', src + '\nreturn { deskMaskReusable, deskMaskKindOf, deskMaskQuick, DESK_MASK_QUICK, DESK_MASK_LOCAL_KEYS, deskMaskClean, deskMasksClean, deskAdjNoHandMasks, deskAdjHasHandMasks, deskEdKeepMasks, deskMaskName, deskHealClean, deskHealOne };');
 const deskEd = { adj: {} };
 const M = api(deskEd);
 
@@ -77,6 +77,27 @@ assert.equal(M.deskHealClean(Array.from({ length: 99 }, () => [0.5, 0.5, 0.01]))
   M.deskHealOne(ctx, W, H, 60, 60, 7);
   const c = (60 * W + 60) * 4;
   assert.ok(Math.abs(d[c] - 210) < 6 && Math.abs(d[c + 1] - 160) < 6, 'heal covers the spot: ' + d[c] + ',' + d[c + 1]);
+}
+// Tapping a mask button twice picks the unused one instead of stacking empty masks (client on Mac had 7 "no change yet").
+{
+  const list = [{ t: 'p', a: { b: 10 } }, { t: 'p', a: {} }, { t: 'p', i: 1, a: {} }, { t: 'f', pt: 'h', a: {} }, { t: 'b', s: [[0.04, 50, 0, 0.1, 0.1]], a: {} }, { t: 'c', col: null, a: {} }];
+  assert.equal(M.deskMaskReusable(list, 'p0'), 1);
+  assert.equal(M.deskMaskReusable(list, 'p1'), 2);
+  assert.equal(M.deskMaskReusable(list, 'fh'), 3);
+  assert.equal(M.deskMaskReusable(list, 'ff'), -1);
+  assert.equal(M.deskMaskReusable(list, 'b'), -1, 'a painted brush is kept, a new brush is added');
+  assert.equal(M.deskMaskReusable(list, 'c'), 5);
+  assert.equal(M.deskMaskReusable([{ t: 'p', a: {}, pa: [{ o: 's', t: 'r' }] }], 'p0'), -1);
+  assert.equal(M.deskMaskReusable([{ t: 'p', a: { b: 5 } }], 'p0'), -1);
+  assert.equal(M.deskMaskKindOf({ t: 'f', pt: 'c' }), 'fc');
+  // Quick changes: only real mask sliders, inside their ranges; every kind has some.
+  const R = Object.fromEntries(M.DESK_MASK_LOCAL_KEYS.map((k) => [k[0], [k[2], k[3]]]));
+  for (const [kind, list2] of Object.entries(M.DESK_MASK_QUICK)) for (const [label, vals] of list2) for (const [k, v] of Object.entries(vals)) {
+    assert.ok(R[k] && v >= R[k][0] && v <= R[k][1] && v !== 0, kind + ' ' + label + ' ' + k + '=' + v);
+  }
+  for (const k of ['p0', 'p1', 'ff', 'fk', 'fh', 'fc', 'b', 'r', 'l', 'c', 'y']) assert.ok(M.deskMaskQuick(k.length > 1 ? (k[0] === 'p' ? { t: 'p', i: k[1] === '1' ? 1 : 0 } : { t: 'f', pt: k[1] }) : { t: k }).length >= 2, k);
+  // A quick change makes the mask count (not "not used yet").
+  assert.ok(M.deskMaskClean({ t: 'f', pt: 'f', a: Object.assign({}, M.DESK_MASK_QUICK.ff[0][1]) }, true));
 }
 console.log('OK: desk masks clean, save and keep correctly.');
 

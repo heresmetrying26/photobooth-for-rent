@@ -85,6 +85,7 @@ jobs:
           npx electron-builder --mac dmg --arm64 --publish never
           ARM_APP=$(find dist/mac-arm64 -maxdepth 2 -name 'photobooth4u.app' | awk 'NR==1{print}')
           file "$ARM_APP/Contents/Resources/app.asar.unpacked/build/ffmpeg/ffmpeg" | grep -q 'arm64'
+          node scripts/check-app-masks.mjs "$ARM_APP/Contents/Resources/app.asar"
 
           echo "=== Building macOS x64 (Intel) ==="
           rm -f node_modules/ffmpeg-static/ffmpeg node_modules/ffmpeg-static/ffmpeg.LICENSE node_modules/ffmpeg-static/ffmpeg.README
@@ -95,6 +96,7 @@ jobs:
           X64_DIR=$([ -d dist/mac-x64 ] && echo dist/mac-x64 || echo dist/mac)
           X64_APP=$(find "$X64_DIR" -maxdepth 2 -name 'photobooth4u.app' | awk 'NR==1{print}')
           file "$X64_APP/Contents/Resources/app.asar.unpacked/build/ffmpeg/ffmpeg" | grep -q 'x86_64'
+          node scripts/check-app-masks.mjs "$X64_APP/Contents/Resources/app.asar"
 
           echo "=== Verifying both Mac DMGs ==="
           ls -lh dist/*.dmg

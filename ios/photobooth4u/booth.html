@@ -40680,6 +40680,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <div class="de-presets" id="deskEdMaskAdd" style="margin-top:6px;"></div>
               <div class="de-presets" id="deskEdMaskList" style="margin-top:4px;"></div>
               <div id="deskEdMaskPanel" hidden></div>
+              <details class="de-note" id="deskEdMaskLicence" style="margin:8px 0 0;">
+                <summary style="cursor:pointer;">AI masks: Google MediaPipe models, Apache License 2.0</summary>
+                <p style="margin:4px 0;">Person, Background, Face skin, Body skin, Hair and Clothes are found by Google&#8217;s MediaPipe models (Copyright Google LLC, Apache License 2.0). They run on this device; no photo is sent anywhere.</p>
+                <pre id="deskEdMaskLicenceText" style="white-space:pre-wrap;max-height:220px;overflow:auto;font-size:11px;margin:0;"></pre>
+              </details>
             </div>
           </section>
           <p class="de-note">Your original photo file is never changed. Shortcuts: Ctrl+Z undo, Ctrl+U Auto fix, Y before / after, hold \ to compare.</p>
@@ -88541,8 +88546,23 @@ function renderTabletBridgeSetup(info) {
         var sp = document.createElement('span'); sp.id = 'deskHeadVer'; sp.textContent = ' \u00B7 App ' + v; sp.title = 'This app\u2019s version';
         sub.appendChild(sp);
       }
+      // The AI models' licence (public/bg/NOTICE.txt + the Apache 2.0 text), read from the app's own files when opened.
+      function deskMaskLicenceInit() {
+        var d = document.getElementById('deskEdMaskLicence'), pre = document.getElementById('deskEdMaskLicenceText');
+        if (!d || !pre || d._wired) return; d._wired = true;
+        d.addEventListener('toggle', function () {
+          if (!d.open || pre.textContent) return;
+          pre.textContent = 'Loading\u2026';
+          Promise.all(['/bg/NOTICE.txt', '/bg/LICENSE-Apache-2.0.txt'].map(function (u) {
+            return fetch(u).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; });
+          })).then(function (t) {
+            pre.textContent = (t[0] || t[1]) ? (t[0] + '\n\n' + t[1]).trim() : 'Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0';
+          });
+        });
+      }
       function deskEdMaskInit() {
         try { deskShowAppVersion(); } catch (e) { }
+        try { deskMaskLicenceInit(); } catch (e) { }
         deskEd.mSel = -1; deskEd.mPart = -1; deskEd.mShow = false; deskEd.brush = { r: 0.04, f: 50, e: false };
         deskEd.heal = false; deskEd.healR = 0.012;
         deskEdHealInit();

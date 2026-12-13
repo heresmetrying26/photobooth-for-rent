@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-13 - Release Desktop 1.1.183 / Android 1.2.98 / iPad & iPhone 1.1.104 / Website: Desk mask UX + MediaPipe licence in the apps
+
+- **Report:** a Mac client's video: 7+ stacked masks, several "(no change yet)", unsure sliders did anything (the red overlay is only a preview).
+- **Mask UX (PR 9):** `deskMaskReusable` (re-tapping a mask button picks the unused mask of that kind: no sliders, no `pa`, no strokes, no picked colour, no strength); `DESK_MASK_QUICK` one-tap presets per kind (`deskMaskKindOf`: p0/p1/ff/fk/fh/fc, `*` for hand masks), rebuilt each UI refresh with Reset sliders; `deskEdMaskReveal` scrolls the quick row into view; `deskMaskAiFound` status (finding / miss / empty via `deskMaskCoverage` < 0.2% / ok), `deskMaskPartsMiss` per fingerprint; red-overlay note; "(not used yet)" dimmed; `deskShowAppVersion` adds "App x" to `#deskHeadSub` (desktop `__PB.desktop.v`, Android/iOS UA). Saved mask format unchanged.
+- **Licence:** `public/bg/LICENSE-Apache-2.0.txt` (full text) beside `NOTICE.txt` (now names the Desk masks). Masks box `<details id="deskEdMaskLicence">` fetches both from `/bg/` when opened. `prepare.mjs` fails the build if any mask model, wasm, NOTICE or licence is missing from `build/public/bg`; `desktop.yml` runs `scripts/check-app-masks.mjs` on both Mac app.asar files.
+- **Checks:** `test-desk-masks` (reuse + quick ranges), `assemble-booth --check`, `test-booth-startup`, `test-develop-engine`, `test-camera-quality`, `test-roving-desk-presets`, `test-updates-notes`; headless Chromium Desk run with a group photo. No smoke-test.ps1 run (cloud session, no Windows laptop). Android / iPad models still load from the website `/bg/` (online), as before.
+
 ## 2026-12-13 - Release Desktop 1.1.182 & Website: per-printer Middle cut for two-strip sheets the printer cuts
 
 - **Client:** Bongalow (HiTi P525 "Secondary" as the 2x6 printer, 6x4-Split, laptop app 1.1.181). 4R portrait + landscape confirmed right after 1.1.181. Strips: upright strip edge test read about T 1 / B 3 / L 1.5-2 / R 2-2.5; they set Edges T1 B3 L1.5 R2, Scale 100. Result: on BOTH strips the brown border on the middle (cut) side was about 2.3 mm wider than on the outer side (photo measured, about 8.3 px/mm, +-0.5 mm). Mirrored on the two identical strips, so it comes from the sheet, not the design.

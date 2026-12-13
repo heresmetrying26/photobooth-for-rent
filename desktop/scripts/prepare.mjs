@@ -115,6 +115,11 @@ for (const p of ['bg', 'camera-test/build', 'pay', 'photobooth4u-roving-dslr-gui
   if (existsSync(pub(p))) cpSync(pub(p), join(OUT, 'public', p), { recursive: true });
   else log('warning: public/' + p + ' is missing (' + (p === 'camera-test/build' ? 'USB camera on Mac won’t work' : 'part of the booth won’t work') + ')');
 }
+// The Desk's AI masks (Person / Background / Face skin / Body skin / Hair / Clothes) and Google's licence for them must ship
+// inside every Mac and Windows app: they run on the laptop with no internet. Fail the build if any is missing.
+for (const f of ['vision_bundle.mjs', 'selfie_segmenter.tflite', 'selfie_multiclass_256x256.tflite', 'NOTICE.txt', 'LICENSE-Apache-2.0.txt', 'wasm/vision_wasm_internal.wasm', 'wasm/vision_wasm_nosimd_internal.wasm']) {
+  must(existsSync(join(OUT, 'public', 'bg', f)), 'public/bg/' + f + ' is missing from the app (Desk AI masks / their licence).');
+}
 // Voucher tickets page: same local fonts as the booth.
 const tickets = join(OUT, 'public', 'pay', 'tickets.html');
 if (nHead && existsSync(tickets)) {

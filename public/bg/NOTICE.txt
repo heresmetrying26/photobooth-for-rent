@@ -1,4 +1,6 @@
-Background swap files (loaded by the booth only when "Green screen → No green screen (AI)" is on).
+photobooth4u on-device AI files: background swap ("Green screen → No green screen (AI)"), "Smile to start",
+and the Photographer Desk AI masks (Person, Background, Face skin, Body skin, Hair, Clothes).
+The full Apache License 2.0 text is in LICENSE-Apache-2.0.txt next to this file.
 
 - vision_bundle.mjs, wasm/*: MediaPipe Tasks Vision 1.0.1 (@mediapipe/tasks-vision on npm),
   Copyright Google LLC, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).

@@ -349,8 +349,23 @@
         var sp = document.createElement('span'); sp.id = 'deskHeadVer'; sp.textContent = ' \u00B7 App ' + v; sp.title = 'This app\u2019s version';
         sub.appendChild(sp);
       }
+      // The AI models' licence (public/bg/NOTICE.txt + the Apache 2.0 text), read from the app's own files when opened.
+      function deskMaskLicenceInit() {
+        var d = document.getElementById('deskEdMaskLicence'), pre = document.getElementById('deskEdMaskLicenceText');
+        if (!d || !pre || d._wired) return; d._wired = true;
+        d.addEventListener('toggle', function () {
+          if (!d.open || pre.textContent) return;
+          pre.textContent = 'Loading\u2026';
+          Promise.all(['/bg/NOTICE.txt', '/bg/LICENSE-Apache-2.0.txt'].map(function (u) {
+            return fetch(u).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; });
+          })).then(function (t) {
+            pre.textContent = (t[0] || t[1]) ? (t[0] + '\n\n' + t[1]).trim() : 'Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0';
+          });
+        });
+      }
       function deskEdMaskInit() {
         try { deskShowAppVersion(); } catch (e) { }
+        try { deskMaskLicenceInit(); } catch (e) { }
         deskEd.mSel = -1; deskEd.mPart = -1; deskEd.mShow = false; deskEd.brush = { r: 0.04, f: 50, e: false };
         deskEd.heal = false; deskEd.healR = 0.012;
         deskEdHealInit();

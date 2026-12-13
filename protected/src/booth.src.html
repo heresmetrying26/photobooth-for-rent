@@ -18314,6 +18314,49 @@
       display: block;
     }
 
+    /* Step 6 (Share): Share & QR | Gallery & copies | App & device, one group at a time */
+    .d6-tabs {
+      flex-wrap: wrap;
+      position: sticky;
+      top: calc(env(safe-area-inset-top, 0px) + 68px);
+      z-index: 40;
+    }
+
+    @media (max-width:560px) {
+      .d6-tabs {
+        position: static;
+      }
+    }
+
+    .d6-tabs button {
+      flex: 1 1 28%;
+      min-width: 96px;
+    }
+
+    .d6-pane {
+      display: none;
+    }
+
+    .d6-pane.on {
+      display: block;
+    }
+
+    /* App & device tab: licence, updates and diagnostics as three same-looking boxes (no box inside a box) */
+    #appDeviceSection>.sub-group {
+      background: none;
+      padding: 0;
+      margin-top: 12px;
+    }
+
+    #appDeviceSection .setup-tools-drawer {
+      margin-top: 12px;
+      padding: 12px 14px;
+    }
+
+    #appDeviceSection>.sub-group .setup-tools-drawer {
+      margin-top: 0;
+    }
+
     /* GIF frame: the Ready design the GIF sits in (Extras > Output mode) */
     .gif-design {
       margin: 10px 0 0;
@@ -33585,7 +33628,12 @@
 
       <!-- STEP 6 · SHARE -->
       <section class="step" id="step6" data-step="6">
-        <div class="panel-section" id="driveSetupSection">
+        <div class="seg-tabs d6-tabs" id="shareTabs" role="tablist" aria-label="Share settings">
+          <button type="button" class="on" data-pane="share" role="tab" aria-selected="true">Share &amp; QR</button>
+          <button type="button" data-pane="gallery" role="tab" aria-selected="false">Gallery &amp; copies</button>
+          <button type="button" data-pane="device" role="tab" aria-selected="false" id="d6TabDevice">App &amp; device</button>
+        </div>
+        <div class="panel-section d6-pane on" id="driveSetupSection" data-d6="share">
           <p class="panel-label">Share</p>
           <p class="panel-hint step-lead" id="driveStatusText">Type a folder name to save the photos.</p>
           <p class="panel-hint" id="driveFolderAutoNote" style="display:none; color:#1e8449; font-weight:700;"></p>
@@ -37401,16 +37449,6 @@
       <div id="camModalBody"></div>
     </div>
   </div>
-  <div class="print-modal" id="appDeviceModal" hidden>
-    <div class="pm-card" role="dialog" aria-modal="true" aria-label="App and device settings">
-      <button type="button" class="pm-close" id="appDeviceModalClose" aria-label="Close">&#10005;</button>
-      <div class="panel-section" style="border:0; padding:0; margin:0; box-shadow:none; background:transparent;">
-        <p class="panel-label" style="margin-bottom:4px;">App &amp; device</p>
-        <p class="panel-hint" style="margin:0 0 12px;">Licence, device label, app updates, and support diagnostics.</p>
-        <div id="appDeviceModalBody"></div>
-      </div>
-    </div>
-  </div>
   <!-- QR pop-up after a session: the finished photo first, then the result card (#qrSection is moved in here) -->
   <div class="qrpop-ov" id="qrPopOv" hidden>
     <div class="pb-receipt-slot" id="pbQrReceiptSlot" aria-hidden="true">
@@ -41118,6 +41156,7 @@
       tabBtnSession.addEventListener('click', () => switchTab('session'));
 
       function showDriveFolderError(msg) {
+        try { setSharePane('share', true); } catch (e) { }   // the folder box is on the Share & QR tab
         driveFolderError.textContent = msg;
         driveFolderError.style.display = 'block';
         driveFolderKeyInput.style.borderColor = '#c0392b';
@@ -121944,7 +121983,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (n === 1 && textPaneShown()) { renderFontUI(); refreshThemePalette(); }
         if (n === 3) { queueLayoutThumbs(); try { refreshTierUI(); } catch (e) { } }
         else prewarmLayoutThumbs();
-        if (n === 6) { refreshPrintSummary(); devSyncLoad(); }
+        if (n === 6) { refreshPrintSummary(); devSyncLoad(); if (!rawFolderKey()) setSharePane('share', true); }
         if (n === 8) { try { mountPrintInline(); refreshStep4Printer(); applyTierPrinters(); schedulePrintThumb(); } catch (e) { } }
         if (n === 4) { try { camEnsureLive(); } catch (e) { } }
         else if (n !== 7 || (typeof fx !== 'undefined' && fx.hands === 'off')) { try { camSleepNow(); } catch (e) { } }
@@ -122950,6 +122989,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       document.getElementById('designTabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setDesignPane(b.dataset.pane); });
       [].forEach.call(document.querySelectorAll('.d1-jump'), function (a) { a.addEventListener('click', function (e) { e.preventDefault(); setDesignPane(a.dataset.pane); }); });
       try { var savedD1 = sessionStorage.getItem('pb_d1'); if (savedD1 === 'colours' || savedD1 === 'text') setDesignPane(savedD1, true); } catch (e) { }
+      // ---- Step 6: Share & QR | Gallery & copies | App & device ---- (panes are put together further down)
+      function setSharePane(p, quiet) {
+        var bar = document.getElementById('shareTabs');
+        if (!bar) return;
+        if (!bar.querySelector('button[data-pane="' + p + '"]')) p = 'share';
+        [].forEach.call(bar.querySelectorAll('button'), function (b) { var on = b.dataset.pane === p; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        [].forEach.call(document.querySelectorAll('#step6 .d6-pane'), function (x) { x.classList.toggle('on', x.dataset.d6 === p); });
+        try { sessionStorage.setItem('pb_d6', p); } catch (e) { }
+        if (quiet) return;
+        var top = bar.getBoundingClientRect().top;
+        if (top < 0 || top > 140) window.scrollTo({ top: Math.max(0, window.scrollY + top - 76), behavior: 'smooth' });
+      }
       // UX: the event name lives on the Text tab, so Next on Design opens it first when the name is still empty.
       (function () {
         var nb = document.querySelector('#step1 .next-btn');
@@ -122965,28 +123016,33 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       (function () {
         var s6 = document.getElementById('step6'), nav6 = s6 && s6.querySelector('.step-nav');
         if (s6 && nav6) {
-          var gal = document.createElement('div'); gal.className = 'panel-section'; gal.id = 'shareGallerySection';
+          // Step 6 tabs: Share & QR (the folder, events, booth Wi-Fi) | Gallery & copies | App & device
+          var gal = document.createElement('div'); gal.className = 'panel-section d6-pane'; gal.id = 'shareGallerySection'; gal.dataset.d6 = 'gallery';
           gal.innerHTML = '<p class="panel-label">Gallery &amp; saved copies</p><p class="panel-hint step-lead">What guests see after scanning, and extra copies kept for you.</p>';
           ['gvBox', 'soloBox', 'shareEmailBox', 'masterBox'].forEach(function (id) { var el = document.getElementById(id); if (el) gal.appendChild(el); });
           s6.insertBefore(gal, nav6);
-          var admBody = document.getElementById('appDeviceModalBody');
-          var admModal = document.getElementById('appDeviceModal');
-          if (admBody && admModal) {
-            ['deskLicDrawer', 'appUpdBox', 'hangDiagBox'].forEach(function (id) { var el = document.getElementById(id); if (el) admBody.appendChild(el); });
-            var openAdm = function () { admModal.hidden = false; };
-            var closeAdm = function () { admModal.hidden = true; };
-            var admMenu = document.getElementById('menuAppDevice');
-            if (admMenu) admMenu.addEventListener('click', openAdm);
-            var admClose = document.getElementById('appDeviceModalClose');
-            if (admClose) admClose.addEventListener('click', closeAdm);
-            admModal.addEventListener('click', function (e) { if (e.target === admModal) closeAdm(); });
-            document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !admModal.hidden) { e.stopPropagation(); closeAdm(); } }, true);
-            var admFoot = document.createElement('p'); admFoot.className = 'panel-hint'; admFoot.style.cssText = 'margin:2px 0 10px; text-align:right;';
-            admFoot.innerHTML = '<button type="button" class="link-btn" id="shareAppDeviceBtn" style="font-size:12px;">App updates, licence &amp; diagnostics &rarr;</button>';
-            s6.insertBefore(admFoot, nav6);
-            var admBtn = admFoot.querySelector('#shareAppDeviceBtn');
-            if (admBtn) admBtn.addEventListener('click', openAdm);
+          // App & device: licence, app updates and diagnostics in their own tab (they used to open in a pop-up).
+          // Laptop app: all three. Tablet apps: updates + diagnostics. Web: diagnostics only.
+          var adv = document.createElement('div'); adv.className = 'panel-section d6-pane'; adv.id = 'appDeviceSection'; adv.dataset.d6 = 'device';
+          var advLabel = (DESKTOP || TABLET_LOCAL) ? 'App &amp; device' : 'Diagnostics';
+          var advHint = DESKTOP ? 'Licence, device label, app updates and support diagnostics.'
+            : TABLET_LOCAL ? 'App updates and support diagnostics.'
+              : 'Send a log to support, or run a live hang trace while fixing a freeze with support.';
+          adv.innerHTML = '<p class="panel-label">' + advLabel + '</p><p class="panel-hint step-lead">' + advHint + '</p>';
+          ['deskLicDrawer', 'appUpdBox', 'hangDiagBox'].forEach(function (id) { var el = document.getElementById(id); if (el) adv.appendChild(el); });
+          s6.insertBefore(adv, nav6);
+          var licDr = document.getElementById('deskLicDrawer');
+          if (licDr && !DESKTOP) licDr.style.display = 'none';   // laptop licence only (it no longer sits inside the hidden laptop box)
+          ['deskLicDrawer', 'appUpdDrawer', 'hangDiagDrawer'].forEach(function (id) { var d = document.getElementById(id); if (d) d.open = true; });
+          var devTab = document.getElementById('d6TabDevice');
+          if (devTab) devTab.innerHTML = advLabel;
+          document.getElementById('shareTabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setSharePane(b.dataset.pane); });
+          var admMenu = document.getElementById('menuAppDevice');
+          if (admMenu) {
+            if (!DESKTOP && !TABLET_LOCAL) admMenu.textContent = 'Diagnostics (send log to support)…';
+            admMenu.addEventListener('click', function () { goStep(6); setSharePane('device', true); });
           }
+          try { var savedD6 = sessionStorage.getItem('pb_d6'); if (savedD6 === 'gallery' || savedD6 === 'device') setSharePane(savedD6, true); } catch (e) { }
         }
         var row = document.getElementById('sessUiRow'), dsp = document.getElementById('displayScaleSection');
         if (row && dsp) {   // Session screen size belongs with the other display sizes, not under Camera

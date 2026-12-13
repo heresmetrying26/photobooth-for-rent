@@ -42175,12 +42175,16 @@
       function frameIsDoubleStrip(f) {
         try {
           if (typeof framePairsGeom !== 'function') return false;
-          if (!f || !(f.w > 0) || !(f.h > 0) || f.w >= f.h || !Array.isArray(f.spots) || f.spots.length < 4) return false;
+          if (!f || !(f.w > 0) || !(f.h > 0) || f.w >= f.h || !Array.isArray(f.spots)) return false;
           if (f.size === '4r') return false;   // marked 4R by hand in Setup: a whole 4R sheet, never cut in two
           var r = f.w / f.h;
           if (r < 0.6 || r > 0.72) return false;
-          if (!framePairsGeom(f)) return false;
-          return f.spots.every(function (sp) { return sp.x + sp.w <= 0.51 || sp.x >= 0.49; });
+          var clearMid = f.spots.every(function (sp) { return sp.x + sp.w <= 0.51 || sp.x >= 0.49; });
+          if (!clearMid) return false;
+          // Marked Strips by hand in Setup (Your frames > Print size): honour it when spots sit on both sides of the middle cut.
+          if (f.size === 'strip') return f.spots.length >= 2 && f.spots.some(function (sp) { return sp.x + sp.w <= 0.51; }) && f.spots.some(function (sp) { return sp.x >= 0.49; });
+          if (f.spots.length < 4) return false;
+          return !!framePairsGeom(f);
         } catch (e) { return false; }
       }
       // What a layout prints as, for a payment option's "Print size": 'strip' (2x6 strips, or a 4x6 design of two strips the
@@ -65117,7 +65121,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (rn) {
             rn.hidden = !stripCapable;
             if (stripCapable) {
-              const strips = printerMap['strip:' + printSize] || name, nowStrip = !!(stripTwoUp(printSize) && !sizedPhoto());
+              const strips = printerMap['strip:' + printSize] || name, nowStrip = !!((stripTwoUp(printSize) || (typeof isDoubleStripDesign === 'function' && isDoubleStripDesign())) && !sizedPhoto());
               const row = (label, p, now) => '<div class="rn-row"><span class="rn-k">' + label + '</span><span class="rn-v' + (p ? '' : ' rn-bad') + '">' + (p ? escHtml(p) : 'No printer chosen') + '</span>' + (now ? '<span class="rn-now">open now</span>' : '') + '</div>';
               rn.innerHTML = '<div class="rn-title">Where prints go</div>'
                 + row('Strip templates <small>2 strips on one sheet, auto-cut</small>', strips, nowStrip)
@@ -65381,6 +65385,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!name || typeof printOptsMap === 'undefined') return;
         printOptsMap[name] = Object.assign(optsOfPrinter(name), patch || {});
         if (typeof saveProfileMaps === 'function') saveProfileMaps();
+        try { if (typeof window._pfReloadIfActive === 'function') window._pfReloadIfActive(name); } catch (e) { }
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       }
       function colorOfPrinter(name) {
         const map = typeof colorAdjMap !== 'undefined' && colorAdjMap ? colorAdjMap : {};
@@ -65398,6 +65404,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!name || typeof colorAdjMap === 'undefined') return;
         colorAdjMap[name] = Object.assign({ brightness: 0, red: 0, green: 0, blue: 0, hue: 0, sat: 0 }, a || {});
         if (typeof saveProfileMaps === 'function') saveProfileMaps();
+        try { if (typeof window._pfReloadColorIfActive === 'function') window._pfReloadColorIfActive(name); } catch (e) { }
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       }
       function copyAllSettingsFromPrinter1(targetPrinter, targetSize) {
@@ -68882,8 +68889,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         o.borderless = !!(printPrefs && printPrefs.borderless && window.__PBNet) && !(epsonLBorderlessModel(p) && !epsonLBorderlessOk(printSize));   // not on paper this Epson cannot print borderless
         // Lightness / colour correction is already in the page (printAdjust); the printer code must not add it again.
         o.brightness = 0; o.red = 0; o.green = 0; o.blue = 0; o.hue = 0; o.sat = 0;
-        // Two 2x6 strips side by side on the sheet: a DNP cuts it in half (2-inch cut).
-        try { o.stripCut = !!(printSize && stripTwoUp(printSize) && !sizedPhoto()); } catch (e) { o.stripCut = false; }
+        // Two 2x6 strips side by side on the sheet (including 4x6 double-strip custom frames): a DNP cuts it in half (2-inch cut).
+        try { o.stripCut = !!(printSize && (stripTwoUp(printSize) || (typeof isDoubleStripDesign === 'function' && isDoubleStripDesign())) && !sizedPhoto()); } catch (e) { o.stripCut = false; }
         return o;
       }
       function wifiOptsUI() {
@@ -70009,8 +70016,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (p.dnp) {
           // Direct DNP dye-sub photo printing over USB (DS-RX1 / RX1HS, DS620, DS40): no driver, 2x6 strips cut by the printer.
           if (typeof window.__PBNet.printDnp !== 'function') throw new Error('Update the photobooth4u app to print on a DNP printer.');
+          const dnpWo = Array.isArray(all) && all.some(cv => cv && cv._pbAutoTwoUp4x6) ? Object.assign({}, wo, { stripCut: true }) : wo;
           const picsD = all.map(cv => cv.toDataURL('image/jpeg', 0.95));
-          await wifiJob(id => window.__PBNet.printDnp(id, p.ip, paper.w, paper.h, 1, JSON.stringify(picsD), JSON.stringify(wo)));
+          await wifiJob(id => window.__PBNet.printDnp(id, p.ip, paper.w, paper.h, 1, JSON.stringify(picsD), JSON.stringify(dnpWo)));
           return;
         }
         if (p.selphy) {
@@ -74027,6 +74035,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       window._syncColorAdjToPrinter = syncColorAdjToPrinter;
       window._pfSaveOpts = savePrintOptsForPrinter;
+      window._pfReloadIfActive = function (name) {
+        try {
+          if (name && name === liveKey()) loadPrintOptsForPrinter(name);
+        } catch (e) { }
+      };
+      window._pfReloadColorIfActive = function (name) {
+        try {
+          if (name && name === liveKey()) {
+            colorAdj = Object.assign(zeroAdj(), colorAdjMap[name] || {});
+            window._colorAdj = colorAdj;
+            try { localStorage.setItem(COLOR_ADJ_KEY, JSON.stringify(colorAdj)); } catch (e) { }
+            updateColorAdjUI();
+            liveRefresh();
+          }
+        } catch (e) { }
+      };
       window._pfSeedBorderless = function (name) {
         try {
           if (!name) return;
@@ -123525,6 +123549,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function printPrefsChanged() {
         try { refreshPrintSummary(); refreshPrintUI(); } catch (e) { }
         try { if (window._pfSaveOpts) window._pfSaveOpts(); } catch (e) { }
+        try { if (typeof refreshStripPrinterUI === 'function') refreshStripPrinterUI(); } catch (e) { }
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         try { if (typeof deskNotifyPrinterChanged === 'function') deskNotifyPrinterChanged(); } catch (e) { }
       }

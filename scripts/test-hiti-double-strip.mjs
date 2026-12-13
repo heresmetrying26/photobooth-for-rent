@@ -94,6 +94,7 @@ function makeScope(over = {}) {
     driverPaperMap: {}, paperChecks: {}, checkPaper: () => null,
     layoutDef: (k) => ({ kind: (k || S.currentLayout) === 'myframe' ? 'frame' : 'strip', shots: 3 }),
     paperFor: (k) => PAPER[k] || null, isReceiptPaper: () => false, isThermalPrintTarget: () => false,
+    keychainMode: () => false, cleanEdges: (e) => Object.assign({ t: 0, b: 0, l: 0, r: 0, s: 100, x: 0, y: 0, m: 1.5 }, e || {}),
     canReusePreviewCanvas: () => false, btPrintCanvas: (c) => c, pbReleaseCanvas: () => {},
     renderCompositeToCanvas: (k, c) => { c.width = 1200; c.height = 1800; c.rendered = k; },
     wifiForSize: () => null, sizedPhoto: () => false, isEpsonL8050: () => false, isSelphyName: (n) => /selphy/i.test(n || ''),
@@ -325,6 +326,20 @@ test('client 2026-12-07: "6x4-Split" picked on the main printer card also cuts t
   assert.equal(B.driverPaperForCutSheet('HiTi P525L', '4x6'), '6x4-Split (6x2 2 prints)');
   // Other printers: unchanged (nothing saved = nothing sent).
   assert.equal(B.driverPaperForCutSheet('DNP DS-RX1', '4x6'), '');
+});
+
+test('4x6 portrait double-strip frame marked Print size: Strips cuts even when left/right columns are slightly off-symmetry (still refuses spots across middle)', () => {
+  // Slightly shifted right column (fails framePairsGeom 0.04 tolerance), explicitly marked Strips by the renter:
+  const asym = { id: 'f-asym', w: 1200, h: 1800, size: 'strip', spots: [...strip(0.03), ...strip(0.58)] };
+  const map = { '4x6': 'DNP 4x6', 'strip:4x6': 'DNP 2x6 Strips' };
+  const B = booth({ myFrames: [asym], activeFrameId: 'f-asym', printerMap: map });
+  assert.equal(B.isDoubleStripDesign(), true, 'honours manual Print size: Strips when spots clear the middle');
+  assert.equal(B.printerFor('4x6'), 'DNP 2x6 Strips', 'routes to DNP 2x6 Strips cut queue');
+  const c = B.buildPrintCanvas('4x6');
+  assert.equal(c._pbAutoTwoUp4x6, true, 'sends as twoUp cut sheet');
+  // A frame marked Strips whose photo crosses the middle must NOT be cut through a face:
+  const cross = { id: 'f-cross', w: 1200, h: 1800, size: 'strip', spots: [{ x: 0.1, y: 0.1, w: 0.8, h: 0.4 }, { x: 0.1, y: 0.55, w: 0.8, h: 0.35 }] };
+  assert.equal(booth({ myFrames: [cross], activeFrameId: 'f-cross' }).isDoubleStripDesign(), false, 'never cuts across a photo');
 });
 
 for (const [name, fn] of tests) {

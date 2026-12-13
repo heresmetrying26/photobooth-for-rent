@@ -198,4 +198,21 @@ test('edge test: the 2×6 printer card asks for the upright test', () => {
   assert.match(html, /edgeTestSheet\(paper, pName, forceStrip === true\)/);
 });
 
+test('strip printer card edits (Horizontal / Middle cut / Colour) sync straight into active printPrefs so real prints use them and Auto-print never wipes them', () => {
+  assert.ok(html.includes("window._pfReloadIfActive(name)"), 'saveOptsForPrinter reloads active printPrefs');
+  assert.ok(html.includes("window._pfReloadColorIfActive(name)"), 'saveColorForPrinter reloads active colorAdj');
+  assert.ok(html.includes("window._pfReloadIfActive = function (name)"), '_pfReloadIfActive defined');
+  assert.ok(html.includes("if (name && name === liveKey()) loadPrintOptsForPrinter(name)"), 'reloads only when editing the live printer');
+  assert.ok(html.includes("if (typeof refreshStripPrinterUI === 'function') refreshStripPrinterUI()"), 'printPrefsChanged keeps strip card in sync');
+});
+
+test('Android Direct USB DNP cuts 4x6 double-strip custom frames too (stripCut on isDoubleStripDesign and _pbAutoTwoUp4x6)', () => {
+  assert.match(html, /o\.stripCut = !!\(printSize && \(stripTwoUp\(printSize\) \|\| \(typeof isDoubleStripDesign === 'function' && isDoubleStripDesign\(\)\)\) && !sizedPhoto\(\)\);/);
+  assert.match(html, /const dnpWo = Array\.isArray\(all\) && all\.some\(cv => cv && cv\._pbAutoTwoUp4x6\) \? Object\.assign\(\{\}, wo, \{ stripCut: true \}\) : wo;/);
+});
+
+test('Where prints go marks Strip templates as open now for 4x6 double-strip custom frames', () => {
+  assert.match(html, /nowStrip = !!\(\(stripTwoUp\(printSize\) \|\| \(typeof isDoubleStripDesign === 'function' && isDoubleStripDesign\(\)\)\) && !sizedPhoto\(\)\);/);
+});
+
 console.log(passed + ' checks passed');

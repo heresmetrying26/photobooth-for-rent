@@ -418,6 +418,7 @@
       <span class="pill ok">&#10003; 300 DPI Full-Bleed</span>
       <span class="pill ok">&#10003; Silent Auto-Print</span>
       <span class="pill ok">&#10003; CP-D80DW 5x15x2 Type1 Auto-Cut</span>
+      <span class="pill ok">&#10003; Print Alignment &amp; Middle Cut</span>
       <span class="pill ok">&#10003; Offline iPad / Android Print Station</span>
     </div>
   </div>
@@ -430,6 +431,7 @@
     <a href="#install"><b>Part 3</b><span>Driver Setup</span></a>
     <a href="#strips"><b>Part 4</b><span>2×6 Auto-Cut</span></a>
     <a href="#booth"><b>Part 5</b><span>Booth Settings</span></a>
+    <a href="#align"><b>Alignment</b><span>Centering &amp; Middle Cut</span></a>
     <a href="#test"><b>Part 6</b><span>Test &amp; Fixes</span></a>
   </nav>
 
@@ -461,7 +463,7 @@
           </tr>
           <tr>
             <td>iPad or Android App (<b>Offline</b> over booth Wi-Fi)</td>
-            <td><span class="tag ok">Yes</span> Plug the Mitsubishi into a Windows laptop running <b>Print Helper</b> (0 license slots — open <b>Open Laptop Print Station.bat</b>) or the <b>Laptop App</b>. On the tablet go to <b>Setup &rarr; Printer &rarr; Laptop Print Station (Wi-Fi)</b>, tap <b>Find Laptop on Wi-Fi</b>, enter the 6-digit PIN, and pick your Mitsubishi. See the <a href="/how-to-print-station/">Offline Print Station guide</a>.</td>
+            <td><span class="tag ok">Yes</span> Plug the Mitsubishi into a Windows laptop running <b>Print Helper</b> (0 license slots — open <b>Open Laptop Print Station.bat</b>) or the <b>Laptop App</b>. On the tablet go to <b>Setup &rarr; 4 Printer &rarr; Laptop Print Station (Wi-Fi · Offline USB printer)</b>, tap <b>Scan Laptop QR</b> (or <b>Find Laptop on Wi-Fi</b> + 6-digit PIN), and pick your Mitsubishi. See the <a href="/how-to-print-station/">Offline Print Station guide</a>.</td>
           </tr>
           <tr>
             <td>iPad or Android tablet (online in Safari / Chrome)</td>
@@ -678,16 +680,24 @@
     </p>
 
     <div class="ui-mock" aria-label="photobooth4u Print Settings preview">
+      <div class="ui-slot" style="background:#faf6f0;">
+        <div class="ui-head" style="margin-bottom:4px;">
+          <span class="ui-title" style="text-transform:uppercase;font-size:11.5px;letter-spacing:.06em;color:var(--dim);">Where prints go</span>
+        </div>
+        <p style="margin:3px 0;font-size:13.5px;"><b>Strip templates</b> <small style="color:var(--dim);">2 strips on one sheet, auto-cut</small> &nbsp;&rarr;&nbsp; <b style="color:var(--ok);">MITSUBISHI CPD80D</b></p>
+        <p style="margin:3px 0;font-size:13.5px;"><b>4R (4×6) photo templates</b> <small style="color:var(--dim);">whole page</small> &nbsp;&rarr;&nbsp; <b style="color:var(--ok);">MITSUBISHI CPD80D</b></p>
+      </div>
+
       <div class="ui-slot">
         <div class="ui-head">
-          <span class="ui-title"><span class="ui-num">1</span> Printer 1 <small style="color:var(--dim);font-weight:600;">for 4R (4×6)</small></span>
+          <span class="ui-title"><span class="ui-num">1</span> Printer 1 <small style="color:var(--dim);font-weight:600;">for 4R (4×6) &middot; whole-page templates</small></span>
           <span class="ui-badge">MITSUBISHI CPD80D</span>
         </div>
         <div class="ui-select">MITSUBISHI CPD80D &#9662;</div>
         <div class="ui-btns">
           <span class="ui-btn">Configure printer</span>
-          <span class="ui-btn">Lightness &amp; Colour</span>
-          <span class="ui-btn">Edges (margins)</span>
+          <span class="ui-btn">Refresh printer list</span>
+          <span class="ui-btn">Fine-tune print &#9662;</span>
         </div>
       </div>
 
@@ -733,7 +743,7 @@
         <span class="n ok">4</span>
         <div>
           <h3>Test Both Cuts Before Switching On Auto-Print</h3>
-          <p>Tap <b>Test whole 4×6 page</b> (check uncut full-bleed photo), then tap <b>Test 2×6 strips (cut)</b> (check two clean 2×6 strips sliced along the center dashed line). If the cut seam is off by ~1 mm on your unit, adjust <b>Edges (margins)</b> in 0.5 mm steps. Once both look crisp, switch on <b>Send a print automatically after each session</b>.</p>
+          <p>Check the <b>Where prints go</b> box at the top (neither line should say <i>No printer chosen</i>). Tap <b>Test whole 4×6 page</b> (check uncut full-bleed photo), then tap <b>Test 2×6 strips (cut)</b> (check two clean 2×6 strips sliced along the center dashed line). If the cut seam is off-center, use <a href="#align">Print alignment &amp; Middle cut</a> below. Once both look crisp, switch on <b>Print after each session</b> under <b>Automatic &amp; guest printing</b>.</p>
         </div>
       </li>
     </ol>
@@ -753,9 +763,23 @@
     <div class="callout info" style="margin-top:14px;">
       <h3>Printing custom 2-strip artwork on a regular 4×6 template?</h3>
       <p>
-        On a single queue, photobooth4u automatically switches regular <b>4×6</b> templates to uncut <code>10x15 (4x6")</code> so portrait photos aren't sliced in half. If you uploaded a custom 4×6 frame that already has two 2×6 strips drawn on it and want it auto-cut, either switch to a <b>2×6 Strip</b> template, choose <b><code>5x15x2 Type1 (2x6"x2)</code></b> or <b>Driver default</b> under <b>Driver paper size / slot</b>, or print to a dedicated queue whose name includes <code>2x6</code> or <code>cut</code> (e.g. <code>Mitsubishi CPD80D 2x6 cut</code>).
+        photobooth4u auto-detects custom 4×6 frames that contain two side-by-side strips and routes them to auto-cut automatically. If a custom 4×6 double-strip frame isn't cutting, open <b>Setup &rarr; 2 Layout &rarr; Your frames</b> and set its <b>Print size</b> to <b>Strips</b> (never <b>4R</b>), or switch to a <b>2×6 Strip</b> template.
       </p>
     </div>
+  </section>
+
+  <!-- ALIGNMENT & MIDDLE CUT -->
+  <section class="part" id="align">
+    <p class="kicker">Centering &amp; Cut Balance · Laptop App 1.1.182+ &amp; Website</p>
+    <h2>Fixing Off-Center 2×6 Cuts &amp; Uneven Strip Borders</h2>
+    <p class="why">
+      Mitsubishi notes in the CP-D80DW Driver Guide (note #19) that the <code>5x15x2</code> cut position can shift slightly per unit. Update to Laptop App <b>1.1.182+</b> (<b>Setup &rarr; 6 Share &rarr; App &amp; device &rarr; App updates</b>) and adjust inside <b>2×6 Strip templates</b> (or <b>Printer 1 &rarr; Fine-tune print &rarr; Print alignment &amp; edges</b>):
+    </p>
+    <ol class="steps">
+      <li><span class="n">1</span><div><h3>Center the Cut Line (Print alignment &rarr; Horizontal)</h3><p>If one strip has a wide border on the cut edge while the other's outer edge is tight/clipped, tap <b>Horizontal</b> (<b>&larr; Left</b> / <b>Right &rarr;</b>, 0.5 mm steps) until both strips match. Uncovered edges auto-fill with your design's background colour (never white). <b>Horizontal</b> and <b>Vertical</b> follow the paper upright for both portrait and landscape layouts.</p></div></li>
+      <li><span class="n purple">2</span><div><h3>Balance Inner vs. Outer Borders (Middle cut)</h3><p>If both strips match each other but both show wider (or thinner) borders on the middle/cut side than on the outer side, adjust <b>Middle cut</b> under <i>Cut line between the 2 strips</i> (<code>0.0–4.0 mm</code>, default <code>1.5 mm</code>): press <b>&minus;</b> for less border on the cut side, or <b>+</b> if it cuts too close. Check with a real strip print.</p></div></li>
+      <li><span class="n ok">3</span><div><h3>Scale, Vertical &amp; Outer Edges</h3><p>Use <b>Vertical</b> (<b>&uarr; Up</b> / <b>Down &darr;</b>) for top/bottom shift, <b>Scale</b> (<code>0.5%</code> steps) for white lines on all four sides, or tap <b>Print edge test (2×6 printer)</b> (prints upright like strips) to dial in <b>Edges (margins)</b>.</p></div></li>
+    </ol>
   </section>
 
   <!-- PART 6: TEST & FIXES -->
@@ -784,7 +808,7 @@
           </tr>
           <tr>
             <td>Center cut line is slightly off-center on 2×6 strips</td>
-            <td>Mitsubishi notes in the CP-D80DW Driver Guide (note #19) that the <code>5x15x2</code> cut position can shift slightly per unit. Run <b>Print edge test</b> inside the printer card and tweak <b>Edges (margins)</b> in 0.5 mm steps.</td>
+            <td>Update to Laptop App <b>1.1.182+</b>, open <b>2×6 Strip templates</b> (or <b>Printer 1 &rarr; Fine-tune print &rarr; Print alignment &amp; edges</b>), and use <b>Print alignment &rarr; Horizontal</b> (<b>&larr; Left</b> / <b>Right &rarr;</b>, 0.5 mm steps; fills gaps with your design's colour). If both strips still have wider/thinner borders on the cut edge than the outer edge, tune <b>Middle cut</b> under <i>Cut line between the 2 strips</i>. See <a href="#align">Alignment &amp; Middle Cut &rarr;</a></td>
           </tr>
           <tr>
             <td>Error: &ldquo;It is not equipped with the paper strip bin&rdquo;</td>

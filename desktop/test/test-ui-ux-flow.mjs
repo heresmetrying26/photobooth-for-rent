@@ -61,7 +61,7 @@ assert(htmlContent.includes('data-gfs-slot="decorate"'), 'Decorate overlay must 
 assert(htmlContent.includes('data-gfs-slot="result"'), 'Result screen must have step progress slot');
 assert(htmlContent.includes('function updateGuestFlowSteps'), 'updateGuestFlowSteps controller must exist');
 assert(htmlContent.includes('id="readyBackBtn"'), 'Get Ready screen must include Back / Change layout button');
-assert(htmlContent.includes('id="readyLayoutPill"'), 'Get Ready screen must display selected layout pill');
+assert(htmlContent.includes('id="readyLayoutPill"'), 'Get Ready screen keeps the layout pill element (filled by updateReadySub, not shown to guests)');
 assert(htmlContent.includes("if (sessRes === '__back__' && canBackToPick) continue;"), 'beginGuestFlow must loop cleanly back to layout picker without cancelling session');
 assert(htmlContent.includes("doneBtn.textContent = guestStickersOn"), 'Review Done button must adapt label when Customize step follows');
 assert(htmlContent.includes('id="gsoUndoBtn"'), 'Decorate overlay must include Undo button');

@@ -21,6 +21,7 @@ import java.io.File
  *  - only a file whose Gallery copy THIS app made, wrote in full and recorded here is ever removed. Photos from before this existed,
  *    photos with no Gallery copy, and everything on Android 9 and older are never touched;
  *  - nothing is removed unless the Gallery answered the question (a failed or refused query removes nothing);
+ *  - nothing is removed after Android rebuilt its Gallery database ([checkGalleryVersion]);
  *  - the record lives where Android's cloud backup does not copy it (see PBLocal), so a restored tablet never takes restored photos for
  *    deleted ones.
  *
@@ -31,6 +32,7 @@ class GalleryLinks(private val ctx: Context, private val root: File, private val
     private val lock = Any()
     private val links = LinkedHashMap<String, String>()
     private val syncing = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val versionFile = File(linksFile.path + ".version")
 
     @Volatile
     private var lastSync = 0L
@@ -60,12 +62,39 @@ class GalleryLinks(private val ctx: Context, private val root: File, private val
         }
     }
 
+    /**
+     * A Gallery id only means something while Android keeps the same media database. When it is rebuilt (a system update,
+     * "Clear data" on Media Storage) ids change and the app no longer owns the old items, so they all look deleted.
+     * MediaStore's version changes then: forget the links, remove nothing. False when the version can't be checked.
+     */
+    private fun checkGalleryVersion(): Boolean {
+        return try {
+            val now = MediaStore.getVersion(ctx)
+            synchronized(lock) {
+                val was = if (versionFile.exists()) versionFile.readText() else ""
+                if (was != now) {
+                    if (was.isNotEmpty() && links.isNotEmpty()) {
+                        Log.i(TAG, "The Gallery was rebuilt: ${links.size} photo link(s) forgotten, no photos removed")
+                        links.clear()
+                        rewrite()
+                    }
+                    versionFile.writeText(now)
+                }
+            }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not check the Gallery version", e)
+            false
+        }
+    }
+
     /** Call once the Gallery copy [uri] has been written in full: from now on [appFile] is removed when that Gallery item is. */
     fun remember(appFile: File, uri: Uri) {
         val rel = relToRoot(appFile) ?: return
         if (rel.indexOf('\t') >= 0 || rel.indexOf('\n') >= 0 || rel.indexOf('\r') >= 0) return
         val address = uri.toString()
         if (address.indexOf('\t') >= 0 || address.indexOf('\n') >= 0 || address.indexOf('\r') >= 0) return
+        checkGalleryVersion()      // links from before a rebuild go first, not this new one
         synchronized(lock) {
             links[rel] = address
             try {
@@ -143,6 +172,7 @@ class GalleryLinks(private val ctx: Context, private val root: File, private val
         if (!syncing.compareAndSet(false, true)) return 0
         try {
             lastSync = now
+            if (!checkGalleryVersion()) return 0
             val snapshot = synchronized(lock) { if (links.isEmpty()) return 0; LinkedHashMap(links) }
             val imageIds = ArrayList<Long>()
             val videoIds = ArrayList<Long>()

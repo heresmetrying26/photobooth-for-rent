@@ -176,6 +176,20 @@ final class SpinArmViewController: UIViewController,
     private var cooldownStartedAt: CFTimeInterval = 0
     private var stillSince: CFTimeInterval?
 
+    // Back-to-back guests (2026-12-13: videos were lost when guests spun one after another). The next guest's spin
+    // starts a new video as soon as the camera has finished the last file and the arm slowed down once since that
+    // stop, instead of waiting for the full cooldown (4 s + arm standing still), which ignored spins for up to 14 s.
+    // scripts/simulate-360-back-to-back.mjs checks these rules.
+    private static let minGapAfterStopSec: CFTimeInterval = 1.0
+    private var lastStopAt: CFTimeInterval = 0
+    private var armSlowedSinceStop = true
+    private var pendingStartReason: String?        // Start pressed while the camera was still finishing the last file
+    private var currentRecordingURL: URL?
+    private var recordingStopRequested = false
+    private var onScreenRenderMovedToBackground = false
+    /// Raw clips being rendered right now, kept across screens so a reopened screen never renders one twice.
+    private static var rawClipsInFlight = Set<String>()
+
     // Calibration wizard tracking
     private var calStep: CalStep = .still
     private var calStepStartedAt: CFTimeInterval = 0
@@ -349,6 +363,8 @@ final class SpinArmViewController: UIViewController,
         buildUI()
         refreshLensSegments()
         refreshPendingQueueFromDisk()
+        // After the camera has started, so the first render does not compete with camera start-up.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.queueLeftoverStandaloneClips() }
 
         NotificationCenter.default.addObserver(self, selector: #selector(handleOrientationDidChange), name: UIDevice.orientationDidChangeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleKeyboardNotification(_:)), name: UIResponder.keyboardWillShowNotification, object: nil)
@@ -587,10 +603,43 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func pendingDirectory() -> URL {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let dir = docs.appendingPathComponent("pb360_pending", isDirectory: true)
+        // Not in Documents: the Files app shows Documents (see PBLocal.internalRoot), and raw clips must not be touched there.
+        let dir = PBLocal.internalRoot.appendingPathComponent("pb360_pending", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
+    }
+
+    /// Raw clips recorded on this phone (no laptop) wait here until rendered, apart from the laptop-upload clips above,
+    /// so leftovers from a closed screen or a crash can be found and rendered instead of being lost.
+    private func standalonePendingDirectory() -> URL {
+        let dir = pendingDirectory().appendingPathComponent("standalone", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    /// Renders raw clips left from an earlier session (screen closed mid-queue, app closed or crashed).
+    private func queueLeftoverStandaloneClips() {
+        guard isStandaloneMode, !hasTornDown else { return }
+        let files = (try? FileManager.default.contentsOfDirectory(at: standalonePendingDirectory(), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+        let leftovers = files
+            .filter { ["mov", "mp4", "m4v"].contains($0.pathExtension.lowercased()) }
+            .filter { url in
+                url != currentRecordingURL
+                    && !Self.rawClipsInFlight.contains(url.path)
+                    && !bgRenderQueue.contains(where: { $0.0 == url })
+            }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .filter { url in
+                // A clip cut off by a crash cannot be read: remove it instead of sending a broken video to the station.
+                let ok = CMTimeGetSeconds(AVURLAsset(url: url).duration) > 0.5
+                if !ok { try? FileManager.default.removeItem(at: url) }
+                return ok
+            }
+        guard !leftovers.isEmpty else { return }
+        hydrateOverlayImageFromState()
+        for url in leftovers { bgRenderQueue.append((url, currentRenderOptions())) }
+        showToast("Finishing \(leftovers.count) 360 video\(leftovers.count == 1 ? "" : "s") from earlier…")
+        processNextBgRenderIfNeeded()
     }
 
     private func refreshPendingQueueFromDisk() {
@@ -1129,6 +1178,8 @@ final class SpinArmViewController: UIViewController,
     private func onMotionSample(_ rawDps: Double) {
         smoothedDps = smoothedDps * 0.72 + rawDps * 0.28
         let now = CACurrentMediaTime()
+        healRecordingStateIfNeeded()
+        if pendingStartReason != nil { startPendingRecordingIfNeeded() }   // in case the file-finished call came early
 
         updateMeterUI()
         if isSettingsOpen {
@@ -1145,14 +1196,16 @@ final class SpinArmViewController: UIViewController,
         case .recording:
             handleRecordingMotionTick(now: now)
         case .rendering:
-            break
+            handleNextSpinTick(now: now)
         case .cooldown:
             handleCooldownMotionTick(now: now)
+            if phase == .cooldown { handleNextSpinTick(now: now) }
         }
     }
 
     private func handleIdleMotionTick(now: CFTimeInterval) {
-        guard isThresholdCalibrated, !isPairingScan, !isSettingsOpen, !isStudioSheetOpen, !isCleanPreview, !isQuickSharePresented, stationOverlay.isHidden, calIntroOverlay.isHidden, armConfig.trigger == "arm", !movieOutput.isRecording else {
+        // Quick Share open no longer blocks: a new spin closes it and records (beginRecording).
+        guard isThresholdCalibrated, !isPairingScan, !isSettingsOpen, !isStudioSheetOpen, !isCleanPreview, stationOverlay.isHidden, calIntroOverlay.isHidden, armConfig.trigger == "arm", !movieOutput.isRecording, !exitAfterSave else {
             aboveThresholdSince = nil
             return
         }
@@ -1214,6 +1267,40 @@ final class SpinArmViewController: UIViewController,
             stillSince = nil
             updateUIState()
         }
+    }
+
+    /// Cooldown or an on-screen render: the next guest's spin may start a video now. Needs the camera free (last file
+    /// finished), at least minGapAfterStopSec since the stop, and the arm to have slowed down once since the stop, so a
+    /// Fixed/Max stop while the arm is still turning does not start a second video of the same guest.
+    private func handleNextSpinTick(now: CFTimeInterval) {
+        if smoothedDps < startThresholdDps * 0.85 { armSlowedSinceStop = true }
+        guard isThresholdCalibrated, !isPairingScan, !isSettingsOpen, !isStudioSheetOpen, !isCleanPreview, stationOverlay.isHidden, calIntroOverlay.isHidden, armConfig.trigger == "arm", !movieOutput.isRecording, !exitAfterSave,
+              armSlowedSinceStop, now - lastStopAt >= Self.minGapAfterStopSec else {
+            aboveThresholdSince = nil
+            return
+        }
+        if smoothedDps >= startThresholdDps {
+            if aboveThresholdSince == nil {
+                aboveThresholdSince = now
+            } else if now - (aboveThresholdSince ?? now) >= 0.32 {
+                aboveThresholdSince = nil
+                beginRecording(reason: "motion")
+            }
+        } else if smoothedDps < startThresholdDps * 0.85 {
+            aboveThresholdSince = nil
+        }
+    }
+
+    /// Safety net: the camera must never keep recording while the screen shows another state, because only the
+    /// recording tick or a Stop ends a clip (else every later guest is lost). Hands the clip back to the recording tick.
+    private func healRecordingStateIfNeeded() {
+        guard phase != .recording, phase != .calibrating, !recordingStopRequested, currentRecordingURL != nil, movieOutput.isRecording else { return }
+        if phase == .rendering { moveOnScreenRenderToBackground() }
+        phase = .recording
+        belowStopSince = nil
+        tailStartAt = nil
+        startRecClock()
+        updateUIState()
     }
 
     // MARK: - Guided "Configure Sensitivity" Calibration Wizard
@@ -1322,14 +1409,28 @@ final class SpinArmViewController: UIViewController,
     // MARK: - Recording Start / Stop
 
     private func beginRecording(reason: String) {
-        guard phase == .idle || phase == .cooldown else { return }
-        guard !movieOutput.isRecording, !isPairingScan else { return }
+        guard phase == .idle || phase == .cooldown || phase == .rendering else { return }
+        guard !isPairingScan, !exitAfterSave else { return }
+        if movieOutput.isRecording {
+            // The camera is still finishing the last file: start right after it instead of ignoring the press.
+            if reason != "motion" {
+                pendingStartReason = reason
+                showToast("Starting the next video…")
+            }
+            return
+        }
+        // A new guest is spinning: the previous video keeps rendering in the background and its QR screen closes.
+        if phase == .rendering { moveOnScreenRenderToBackground() }
+        closeQuickShareForNextSpin()
 
-        let dir = pendingDirectory()
+        let dir = isStandaloneMode ? standalonePendingDirectory() : pendingDirectory()
         let df = DateFormatter()
         df.dateFormat = "yyyyMMdd_HHmmss_SSS"
         let outURL = dir.appendingPathComponent("360_\(df.string(from: Date())).mov")
 
+        pendingStartReason = nil
+        currentRecordingURL = outURL
+        recordingStopRequested = false
         phase = .recording
         recordingStartedAt = CACurrentMediaTime()
         belowStopSince = nil
@@ -1346,7 +1447,8 @@ final class SpinArmViewController: UIViewController,
             guard let self = self else { return }
             guard self.session.isRunning, !self.movieOutput.isRecording else {
                 DispatchQueue.main.async { [weak self] in
-                    guard let self = self, self.phase == .recording else { return }
+                    guard let self = self, self.phase == .recording, self.currentRecordingURL == outURL else { return }
+                    self.currentRecordingURL = nil
                     self.recClockTimer?.invalidate()
                     self.recClockTimer = nil
                     self.phase = .idle
@@ -1366,8 +1468,11 @@ final class SpinArmViewController: UIViewController,
         recClockTimer = nil
         AudioServicesPlaySystemSound(1114)
 
+        recordingStopRequested = true
         phase = .cooldown
         cooldownStartedAt = CACurrentMediaTime()
+        lastStopAt = cooldownStartedAt
+        armSlowedSinceStop = smoothedDps < startThresholdDps * 0.85
         stillSince = nil
         updateUIState()
         refreshLiveOverlayPreview()
@@ -1412,18 +1517,21 @@ final class SpinArmViewController: UIViewController,
         guard finishedOk, size > 2048 else {
             try? FileManager.default.removeItem(at: outputFileURL)
             DispatchQueue.main.async { [weak self] in
-                self?.showToast("Recording was too short or failed.")
-                if self?.phase == .recording {
-                    self?.phase = .idle
-                    self?.updateUIState()
-                }
-                self?.finishExitIfRequested()
+                guard let self = self else { return }
+                self.showToast("Recording was too short or failed.")
+                self.noteRecordingFileFinished(outputFileURL)
+                self.startPendingRecordingIfNeeded()
+                self.finishExitIfRequested()
             }
             return
         }
 
         DispatchQueue.main.async { [weak self] in
+            // Screen already closed: a standalone raw clip stays in its pending folder and renders when it reopens.
             guard let self = self else { return }
+            self.noteRecordingFileFinished(outputFileURL)
+            // A Start pressed while this file was finishing goes first, so the next guest is not kept waiting.
+            self.startPendingRecordingIfNeeded()
             if self.isStandaloneMode {
                 self.renderAndSaveStandaloneClip(rawURL: outputFileURL)
                 return
@@ -1459,6 +1567,29 @@ final class SpinArmViewController: UIViewController,
             self.updatePendingUI()
             self.processNextUploadIfNeeded()
         }
+    }
+
+    /// The camera finished a file. Only the clip being recorded right now may change the screen: an older clip that
+    /// finishes after the next guest's recording began must not touch it (that left the camera recording forever).
+    private func noteRecordingFileFinished(_ url: URL) {
+        guard url == currentRecordingURL else { return }
+        currentRecordingURL = nil
+        guard phase == .recording else { return }
+        // The camera ended this clip by itself (no Stop from the phone).
+        recClockTimer?.invalidate()
+        recClockTimer = nil
+        phase = .cooldown
+        cooldownStartedAt = CACurrentMediaTime()
+        lastStopAt = cooldownStartedAt
+        armSlowedSinceStop = smoothedDps < startThresholdDps * 0.85
+        stillSince = nil
+        updateUIState()
+    }
+
+    private func startPendingRecordingIfNeeded() {
+        guard let reason = pendingStartReason, !movieOutput.isRecording else { return }
+        pendingStartReason = nil
+        beginRecording(reason: reason)
     }
 
     // MARK: - Standalone 360 On-Device Render + Non-Blocking Queue + Sharing Station
@@ -1516,11 +1647,12 @@ final class SpinArmViewController: UIViewController,
         let opts = currentRenderOptions()
         // When "Send straight to Sharing Station" is ON (or a background render is already in flight),
         // serialize renders in the background queue so we NEVER run two concurrent Metal pipelines (prevents OOM!).
-        if (skipQuickSharePopup && bgRenderQueue.count < 3) || isBgRendering {
+        // A newer guest already recording (back-to-back spins) also renders this clip in the background.
+        let nextGuestRecording = phase == .recording || movieOutput.isRecording
+        if (skipQuickSharePopup && bgRenderQueue.count < 3) || isBgRendering || nextGuestRecording {
             bgRenderQueue.append((rawURL, opts))
-            phase = .cooldown
-            cooldownStartedAt = CACurrentMediaTime()
-            stillSince = nil
+            // Leave the phase alone: Stop already set cooldown, and the next guest's recording may be running now.
+            // (Resetting it here restarted the cooldown and could leave the camera recording with nothing to stop it.)
             updateUIState()
             processNextBgRenderIfNeeded()
             return
@@ -1528,20 +1660,77 @@ final class SpinArmViewController: UIViewController,
 
         phase = .rendering
         renderProgress = 0.0
+        onScreenRenderMovedToBackground = false
         updateUIState()
         refreshLiveOverlayPreview()
 
         let folderKey = PBLocal.shared.spinContext.folderKey
         let wantPhotos = saveToPhotos
+        Self.rawClipsInFlight.insert(rawURL.path)
 
         SpinRenderer.render(sourceURL: rawURL, options: opts, progress: { [weak self] p in
-            guard let self = self, self.phase == .rendering else { return }
+            guard let self = self else { return }
+            if self.onScreenRenderMovedToBackground {
+                self.bgRenderPct = Int((p * 100).rounded())
+                self.updateBgRenderPill()
+                return
+            }
+            guard self.phase == .rendering else { return }
             self.renderProgress = p
             self.centerProg.progress = p
             self.centerTitleLabel.text = "Rendering \(Int((p * 100).rounded()))%"
         }) { [weak self] result in
-            self?.finishRenderedStandaloneClip(rawURL: rawURL, result: result, folderKey: folderKey, wantPhotos: wantPhotos, isBackground: false)
+            guard let self = self else {
+                SpinArmViewController.saveRenderWithoutScreen(rawURL: rawURL, result: result, folderKey: folderKey, wantPhotos: wantPhotos)
+                return
+            }
+            if self.onScreenRenderMovedToBackground {
+                // The next guest started spinning during this render: finish it like a background render (no QR screen).
+                self.onScreenRenderMovedToBackground = false
+                self.isBgRendering = false
+                self.finishRenderedStandaloneClip(rawURL: rawURL, result: result, folderKey: folderKey, wantPhotos: wantPhotos, isBackground: true)
+                self.processNextBgRenderIfNeeded()
+            } else {
+                self.finishRenderedStandaloneClip(rawURL: rawURL, result: result, folderKey: folderKey, wantPhotos: wantPhotos, isBackground: false)
+            }
         }
+    }
+
+    /// The next guest started spinning while the last video rendered on screen: keep that render going in the
+    /// background (it counts as the background render, so the next clip waits its turn) and free the screen to record.
+    private func moveOnScreenRenderToBackground() {
+        guard phase == .rendering, !onScreenRenderMovedToBackground else { return }
+        onScreenRenderMovedToBackground = true
+        isBgRendering = true
+        bgRenderPct = Int((renderProgress * 100).rounded())
+        updateBgRenderPill()
+    }
+
+    /// The next guest started spinning while the last guest's QR screen was open: close it (the video is already on
+    /// the Sharing Station) so the new spin is recorded instead of ignored.
+    private func closeQuickShareForNextSpin() {
+        guard isQuickSharePresented else { return }
+        let vc = activeQuickShareVC ?? (presentedViewController as? SpinQuickShareViewController)
+        vc?.onDone = nil
+        activeQuickShareVC = nil
+        isQuickSharePresented = false
+        vc?.dismiss(animated: true)
+    }
+
+    /// Screen already closed when a render finished: save the video anyway (PBLocal does not need the screen). A failed
+    /// render leaves the raw clip in the standalone pending folder, to be rendered when the screen opens again.
+    private static func saveRenderWithoutScreen(rawURL: URL, result: Result<URL, Error>, folderKey: String, wantPhotos: Bool) {
+        rawClipsInFlight.remove(rawURL.path)
+        guard case .success(let renderedURL) = result else { return }
+        let saved = PBLocal.shared.saveVideoFile(
+            from: renderedURL,
+            folderKey: folderKey.isEmpty ? nil : folderKey,
+            subfolder: nil,
+            filename: nil,
+            saveToPhotos: wantPhotos
+        )
+        try? FileManager.default.removeItem(at: renderedURL)
+        if saved.ok { try? FileManager.default.removeItem(at: rawURL) }
     }
 
     private func processNextBgRenderIfNeeded() {
@@ -1561,6 +1750,7 @@ final class SpinArmViewController: UIViewController,
 
         let folderKey = PBLocal.shared.spinContext.folderKey
         let wantPhotos = saveToPhotos
+        Self.rawClipsInFlight.insert(rawURL.path)
 
         SpinRenderer.render(sourceURL: rawURL, options: opts, progress: { [weak self] p in
             guard let self = self else { return }
@@ -1568,7 +1758,8 @@ final class SpinArmViewController: UIViewController,
             self.updateBgRenderPill()
         }) { [weak self] result in
             guard let self = self else {
-                try? FileManager.default.removeItem(at: rawURL)
+                // Screen closed meanwhile: still save this guest's video (the raw clip used to be deleted here).
+                SpinArmViewController.saveRenderWithoutScreen(rawURL: rawURL, result: result, folderKey: folderKey, wantPhotos: wantPhotos)
                 return
             }
             self.isBgRendering = false
@@ -1595,6 +1786,7 @@ final class SpinArmViewController: UIViewController,
         wantPhotos: Bool,
         isBackground: Bool
     ) {
+        Self.rawClipsInFlight.remove(rawURL.path)
         let sourceToSave: URL
         var removeAfterSave: [URL] = []
         switch result {
@@ -1614,7 +1806,12 @@ final class SpinArmViewController: UIViewController,
             filename: nil,
             saveToPhotos: wantPhotos
         )
-        for u in removeAfterSave { try? FileManager.default.removeItem(at: u) }
+        if saved.ok {
+            for u in removeAfterSave { try? FileManager.default.removeItem(at: u) }
+        } else {
+            // Keep the raw clip so the guest's video is not lost: it renders again when the screen next opens.
+            for u in removeAfterSave where u != rawURL { try? FileManager.default.removeItem(at: u) }
+        }
 
         guard saved.ok, let destURL = saved.destURL else {
             if !isBackground {
@@ -1670,7 +1867,7 @@ final class SpinArmViewController: UIViewController,
             guard let self = self else { return }
             self.activeQuickShareVC = nil
             self.isQuickSharePresented = false
-            self.phase = .idle
+            if self.phase != .recording { self.phase = .idle }
             self.updateUIState()
         }
         activeQuickShareVC = vc
@@ -2020,11 +2217,12 @@ final class SpinArmViewController: UIViewController,
     private func executeDeskCommand(_ cmd: String) {
         switch cmd {
         case "start":
-            if phase == .idle || phase == .cooldown {
-                phase = .idle
+            if phase == .idle || phase == .cooldown || phase == .rendering {
+                if phase == .cooldown { phase = .idle }
                 beginRecording(reason: "desk")
             }
         case "stop":
+            pendingStartReason = nil
             if phase == .recording {
                 stopRecording(reason: "desk")
             }
@@ -2081,6 +2279,9 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func dismissSelf() {
+        // Clips still waiting to render stay in the standalone pending folder and render when the screen next opens
+        // (queueLeftoverStandaloneClips); one already rendering is saved even after the screen closes.
+        bgRenderQueue.removeAll()
         let done = onDismiss
         onDismiss = nil
         dismiss(animated: true) {
@@ -2165,7 +2366,7 @@ final class SpinArmViewController: UIViewController,
     @objc private func didTapCancelCal() { cancelCalibration() }
 
     @objc private func didTapRecord() {
-        if phase == .rendering { return }
+        // While the last video renders on screen, Record starts the next guest (the render moves to the background).
         if phase == .recording {
             stopRecording(reason: "manual")
         } else {
@@ -4443,11 +4644,11 @@ final class SpinArmViewController: UIViewController,
             centerProg.progress = renderProgress
             centerIconLabel.text = "✨"
             centerTitleLabel.text = "Rendering \(Int((renderProgress * 100).rounded()))%"
-            centerSubLabel.text = "Applying \(saMotion.shortLabel) & overlay…"
+            centerSubLabel.text = "Applying \(saMotion.shortLabel) & overlay… Next guest can spin now."
             stateBanner.text = "Rendering 360 video…"
             recBtn.setTitle("● Record", for: .normal)
             recBtn.backgroundColor = UIColor(red: 0.79, green: 0.24, blue: 0.15, alpha: 1)
-            recBtn.isEnabled = false
+            recBtn.isEnabled = !isPairingScan
             calBtn.isEnabled = false
             if isScreenLocked { lockStatusLabel.text = "RENDERING 360…" }
         case .cooldown:

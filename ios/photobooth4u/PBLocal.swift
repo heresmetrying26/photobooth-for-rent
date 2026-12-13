@@ -44,6 +44,11 @@ class PBLocal {
     private let lock = NSLock()
     // Serialize Apple Photos imports so saving composite + 4 solo photos doesn't spawn 5 concurrent assetsd transactions.
     private let photosQueue = DispatchQueue(label: "com.photobooth4u.photos", qos: .utility)
+    // Photos-app copies that failed since the app started (after a second try and the fallback), and the last reason.
+    // Sent back with every save (saveStatus) so the booth can tell the operator; before, a failed copy was silent.
+    private let photosStatLock = NSLock()
+    private var photosFailedCount = 0
+    private var photosLastError = ""
     private var folders: [String: Folder] = [:]
     private var activeSlug: String = ""
     private var codes: [String: GuestCode] = [:]
@@ -65,11 +70,51 @@ class PBLocal {
     var onOnlineChange: ((Bool) -> Void)?
     var onNetworkUpdate: ((Bool, String, String) -> Void)?
 
+    /// The app's own working files: event list, guest codes, the booth update (booth-ota.html), 360 overlays / music and raw
+    /// 360 clips. Kept in Application Support, NOT in Documents: Documents is what the Files app shows (On My iPad ›
+    /// photobooth4u, Info.plist UIFileSharingEnabled) so operators can reach their photos, and these must not be edited or
+    /// deleted there. Older versions kept them in Documents: they are moved here once, the first time this is used (before
+    /// anything reads them through the new paths).
+    static let internalRoot: URL = {
+        let fm = FileManager.default
+        let root = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("pb4u-internal", isDirectory: true)
+        try? fm.createDirectory(at: root, withIntermediateDirectories: true)
+        let docs = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        for name in PBLocal.internalNames {
+            PBLocal.moveOutOfDocuments(docs.appendingPathComponent(name), to: root.appendingPathComponent(name))
+        }
+        return root
+    }()
+    static let internalNames = ["folders.json", "guestcodes.json", "booth-ota.html", "pb360_overlays", "pb360_pending"]
+
+    /// Moves one old Documents item to its new place. A folder that already exists there gets the old one's items that
+    /// it does not have yet; an old file whose new copy already exists is removed (the new copy is the live one).
+    private static func moveOutOfDocuments(_ old: URL, to new: URL) {
+        let fm = FileManager.default
+        var oldIsDir: ObjCBool = false
+        guard fm.fileExists(atPath: old.path, isDirectory: &oldIsDir) else { return }
+        if !fm.fileExists(atPath: new.path) {
+            if (try? fm.moveItem(at: old, to: new)) == nil, (try? fm.copyItem(at: old, to: new)) != nil {
+                try? fm.removeItem(at: old)
+            }
+            return
+        }
+        if oldIsDir.boolValue {
+            for item in (try? fm.contentsOfDirectory(at: old, includingPropertiesForKeys: nil)) ?? [] {
+                moveOutOfDocuments(item, to: new.appendingPathComponent(item.lastPathComponent))
+            }
+            if ((try? fm.contentsOfDirectory(atPath: old.path)) ?? ["?"]).isEmpty { try? fm.removeItem(at: old) }
+        } else {
+            try? fm.removeItem(at: old)
+        }
+    }
+
     private init() {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         self.rootDir = docs.appendingPathComponent("Pictures/photobooth4u")
-        self.indexFile = docs.appendingPathComponent("folders.json")
-        self.codesFile = docs.appendingPathComponent("guestcodes.json")
+        self.indexFile = PBLocal.internalRoot.appendingPathComponent("folders.json")
+        self.codesFile = PBLocal.internalRoot.appendingPathComponent("guestcodes.json")
 
         try? FileManager.default.createDirectory(at: rootDir, withIntermediateDirectories: true)
         loadIndex()
@@ -191,8 +236,7 @@ class PBLocal {
     }
 
     func overlaysDirectory() -> URL {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let dir = docs.appendingPathComponent("pb360_overlays", isDirectory: true)
+        let dir = PBLocal.internalRoot.appendingPathComponent("pb360_overlays", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -398,7 +442,7 @@ class PBLocal {
         // guest-code metadata indexing and Apple Photos Library import begin (critical on 3 GB iPads).
         enum DriveOutcome {
             case earlyReturn(String)
-            case saved(folderSlug: String, folderUrl: String, shownName: String, dirPath: String, candidate: String, destFile: URL, guestCode: String?)
+            case saved(folderSlug: String, folderUrl: String, shownName: String, dirPath: String, candidate: String, destFile: URL, guestCode: String?, reused: Bool)
         }
 
         let outcome: DriveOutcome = autoreleasepool {
@@ -446,6 +490,7 @@ class PBLocal {
 
             var candidate = rawName
             var idx = 2
+            var reused = false
             lock.lock()
             while FileManager.default.fileExists(atPath: targetDir.appendingPathComponent(candidate).path) ||
                   FileManager.default.fileExists(atPath: baseDir.appendingPathComponent(candidate).path) ||
@@ -454,17 +499,27 @@ class PBLocal {
                   FileManager.default.fileExists(atPath: pmDir.appendingPathComponent(candidate).path) ||
                   FileManager.default.fileExists(atPath: pmDir.appendingPathComponent(cat).appendingPathComponent(candidate).path) ||
                   findFile(in: dir, name: candidate) != nil {
+                // The very same picture sent again: the page stopped waiting while this file was still being written (files
+                // are written one at a time) and tried again. Answer with the file already saved instead of a copy "name (2)".
+                if PBLocal.sameBytes(targetDir.appendingPathComponent(candidate), imgData) {
+                    reused = true
+                    break
+                }
                 let base = (rawName as NSString).deletingPathExtension
                 let ext = (rawName as NSString).pathExtension
                 candidate = "\(base) (\(idx)).\(ext)"
                 idx += 1
             }
             let destFile = targetDir.appendingPathComponent(candidate)
-            do {
-                try imgData.write(to: destFile)
-            } catch {
-                lock.unlock()
-                return .earlyReturn(jsonErr("Write failed: \(error.localizedDescription)"))
+            if !reused {
+                do {
+                    try imgData.write(to: destFile)
+                } catch {
+                    lock.unlock()
+                    var err: [String: Any] = ["ok": false, "error": "Write failed: \(error.localizedDescription)"]
+                    err.merge(saveStatus()) { a, _ in a }
+                    return .earlyReturn(jsonStr(err))
+                }
             }
             lock.unlock()
 
@@ -475,20 +530,23 @@ class PBLocal {
                 dirPath: dir.path,
                 candidate: candidate,
                 destFile: destFile,
-                guestCode: dict["guestCode"] as? String
+                guestCode: dict["guestCode"] as? String,
+                reused: reused
             )
         }
 
         switch outcome {
         case .earlyReturn(let reply):
             return reply
-        case .saved(let slug, let folderUrl, let shownName, let dirPath, let candidate, let destFile, let guestCode):
+        case .saved(let slug, let folderUrl, let shownName, let dirPath, let candidate, let destFile, let guestCode, let reused):
             noteGuestFile(code: guestCode, slug: slug, file: candidate)
 
-            // Save photos, animated GIFs, and videos directly to Apple Photos Library
-            saveToPhotosLibrary(fileUrl: destFile)
+            // Save photos, animated GIFs, and videos directly to Apple Photos Library (a resent copy is already there)
+            if !reused {
+                saveToPhotosLibrary(fileUrl: destFile)
+            }
 
-            return jsonStr([
+            var reply: [String: Any] = [
                 "ok": true,
                 "fileId": "\(slug)/\(candidate)",
                 "downloadUrl": "pb4u-local:\(slug)/\(candidate)",
@@ -498,8 +556,42 @@ class PBLocal {
                 "filename": candidate,
                 "url": "/e/\(slug)/f/\(candidate)",
                 "pageUrl": "/e/\(slug)/p/\(candidate)"
-            ])
+            ]
+            if reused { reply["reused"] = true }
+            reply.merge(saveStatus()) { a, _ in a }
+            return jsonStr(reply)
         }
+    }
+
+    /// true when the file at url holds exactly these bytes (size first, so a different photo costs no read).
+    private static func sameBytes(_ url: URL, _ data: Data) -> Bool {
+        guard !data.isEmpty,
+              let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let size = (attrs[.size] as? NSNumber)?.intValue,
+              size == data.count else { return false }
+        return autoreleasepool { () -> Bool in
+            guard let existing = try? Data(contentsOf: url, options: .mappedIfSafe) else { return false }
+            return existing == data
+        }
+    }
+
+    /// Sent back with each save so the booth can warn the operator: may this app add to the Photos app, how many copies the
+    /// Photos app refused since the app started, and the free storage in MB.
+    private func saveStatus() -> [String: Any] {
+        var out: [String: Any] = [:]
+        let status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+        out["photosAccess"] = (status == .denied || status == .restricted) ? "denied" : (status == .notDetermined ? "unknown" : "ok")
+        photosStatLock.lock()
+        out["photosFailed"] = photosFailedCount
+        if !photosLastError.isEmpty { out["photosLastError"] = photosLastError }
+        photosStatLock.unlock()
+        var volume = rootDir
+        volume.removeAllCachedResourceValues()   // off the main thread a URL keeps the first answer: the free space would never change
+        if let vals = try? volume.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+           let bytes = vals.volumeAvailableCapacityForImportantUsage {
+            out["freeMB"] = Int(bytes / 1_048_576)
+        }
+        return out
     }
 
     struct SavedVideoResult {
@@ -597,33 +689,29 @@ class PBLocal {
 
     private func saveToPhotosLibrary(fileUrl: URL) {
         let ext = fileUrl.pathExtension.lowercased()
-        let isVideo = (ext == "mp4" || ext == "mov")
+        let isVideo = (ext == "mp4" || ext == "mov" || ext == "m4v")
         let isImage = (ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "gif" || ext == "webp")
         guard isVideo || isImage else { return }
 
         let performSave: () -> Void = { [weak self] in
-            self?.photosQueue.async {
-                let sema = DispatchSemaphore(value: 0)
-                PHPhotoLibrary.shared().performChanges({
-                    if isVideo {
-                        PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: fileUrl)
-                    } else {
-                        PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: fileUrl)
+            // Started on the main thread: a background task keeps the app running for a short while if the iPad goes to the
+            // background (Home, app switcher, lock) while copies are still waiting here, so they are not dropped.
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                let bg = PBBackgroundTask(name: "pb4u-photos-copy")
+                self.photosQueue.async {
+                    defer { bg.end() }
+                    // A refused copy used to be dropped without a word (GIFs and videos had no second way in).
+                    // Now: a second try after a pause (Photos busy: iCloud sync, another import), then the older UIKit way in.
+                    var res = self.importToPhotos(fileUrl: fileUrl, isVideo: isVideo, gifAsResource: false)
+                    if !res.ok {
+                        Thread.sleep(forTimeInterval: 1.5)
+                        res = self.importToPhotos(fileUrl: fileUrl, isVideo: isVideo, gifAsResource: ext == "gif")
                     }
-                }) { ok, _ in
-                    if !ok && !isVideo && ext != "gif" {
-                        autoreleasepool {
-                            if let diskData = try? Data(contentsOf: fileUrl),
-                               let img = UIImage(data: diskData) {
-                                DispatchQueue.main.async {
-                                    UIImageWriteToSavedPhotosAlbum(img, nil, nil, nil)
-                                }
-                            }
-                        }
+                    if !res.ok && !self.fallbackToPhotos(fileUrl: fileUrl, isVideo: isVideo, ext: ext) {
+                        self.notePhotosFailure(fileUrl.lastPathComponent, res.error)
                     }
-                    sema.signal()
                 }
-                _ = sema.wait(timeout: .now() + 10.0)
             }
         }
 
@@ -652,6 +740,56 @@ class PBLocal {
         }
     }
 
+    /// One Photos-app import, waited for (the photos queue does one at a time). A GIF can go in as a plain resource
+    /// (keeps the animation when the image request refuses it).
+    private func importToPhotos(fileUrl: URL, isVideo: Bool, gifAsResource: Bool) -> (ok: Bool, error: String) {
+        guard FileManager.default.fileExists(atPath: fileUrl.path) else { return (false, "file missing") }
+        let sema = DispatchSemaphore(value: 0)
+        let result = PhotosImportResult()
+        PHPhotoLibrary.shared().performChanges({
+            if isVideo {
+                PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: fileUrl)
+            } else if gifAsResource {
+                PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: fileUrl, options: nil)
+            } else {
+                PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: fileUrl)
+            }
+        }) { ok, err in
+            result.ok = ok
+            result.error = err?.localizedDescription ?? ""
+            sema.signal()
+        }
+        // Up to 30 s (a big video): with 10 s the next import started while this one was still running.
+        if sema.wait(timeout: .now() + 30.0) == .timedOut {
+            return (true, "")   // still going inside Photos: not a failure
+        }
+        return (result.ok, result.error)
+    }
+
+    /// The older UIKit way into the Photos app, when the Photos framework refused twice. false = no way in for this file.
+    private func fallbackToPhotos(fileUrl: URL, isVideo: Bool, ext: String) -> Bool {
+        if isVideo {
+            let path = fileUrl.path
+            guard UIVideoAtPathIsCompatibleWithSavedPhotosAlbum(path) else { return false }
+            DispatchQueue.main.async { UISaveVideoAtPathToSavedPhotosAlbum(path, nil, nil, nil) }
+            return true
+        }
+        if ext == "gif" { return false }   // UIImage would keep only the first frame
+        return autoreleasepool { () -> Bool in
+            guard let data = try? Data(contentsOf: fileUrl), let img = UIImage(data: data) else { return false }
+            DispatchQueue.main.async { UIImageWriteToSavedPhotosAlbum(img, nil, nil, nil) }
+            return true
+        }
+    }
+
+    private func notePhotosFailure(_ name: String, _ err: String) {
+        photosStatLock.lock()
+        photosFailedCount += 1
+        photosLastError = err.isEmpty ? name : "\(name): \(err)"
+        photosStatLock.unlock()
+        NSLog("[PBLocal] Photos copy failed for %@: %@", name, err)
+    }
+
     func guestViewSet(_ mode: String) {
         lock.lock()
         guestView = mode.isEmpty ? "all" : mode
@@ -674,8 +812,11 @@ class PBLocal {
         return base.isEmpty ? "" : "\(base)/station"
     }
 
+    /// Where an operator finds the photos in the Files app (Documents is shared there: Info.plist UIFileSharingEnabled).
+    /// The event folders sit in Documents/Pictures/photobooth4u, so two levels below the app's own folder.
     func photosPath() -> String {
-        return "Files › On My iPad › photobooth4u"
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        return "Files › On My \(device) › photobooth4u › Pictures › photobooth4u"
     }
 
     // MARK: - Network Address Picker (Wi-Fi en0 / Hotspot bridge100)
@@ -723,5 +864,32 @@ class PBLocal {
         guard let d = try? JSONSerialization.data(withJSONObject: dict, options: []),
               let s = String(data: d, encoding: .utf8) else { return "{}" }
         return s
+    }
+}
+
+/// What one Photos import answered (written by its completion handler, read after the semaphore).
+private final class PhotosImportResult {
+    var ok = false
+    var error = ""
+}
+
+/// A UIKit background task that ends exactly once: from the work's own queue, or from iOS when the time runs out.
+/// Create it on the main thread; end() may be called from any thread.
+final class PBBackgroundTask {
+    private let lock = NSLock()
+    private var id: UIBackgroundTaskIdentifier = .invalid
+    private let app: UIApplication
+
+    init(name: String) {
+        app = UIApplication.shared
+        id = app.beginBackgroundTask(withName: name) { [weak self] in self?.end() }
+    }
+
+    func end() {
+        lock.lock()
+        let t = id
+        id = .invalid
+        lock.unlock()
+        if t != .invalid { app.endBackgroundTask(t) }
     }
 }

@@ -50,6 +50,8 @@ class SpinQuickShareActivity : AppCompatActivity() {
         const val EXTRA_SLUG = "slug"
         const val EXTRA_FILENAME = "filename"
         const val EXTRA_ONLINE_URL = "online_url"
+        /** The 360 screen's spin trigger (°/s); 0 = do not watch the arm. */
+        const val EXTRA_SPIN_START_DPS = "spin_start_dps"
 
         private const val DRIVE_SCRIPT_URL =
             "https://script.google.com/macros/s/AKfycbxv0WfF9rxFY9QlseCoSjrA7vePwHE-Uc8QTURZYyN6yIzcTj4SIlktEWT6Xnaw6Pv9OA/exec"
@@ -206,9 +208,52 @@ class SpinQuickShareActivity : AppCompatActivity() {
     private lateinit var feedbackLabel: TextView
     private lateinit var mainRow: LinearLayout
 
+    // Next guest spinning while this QR screen is open (2026-12-13: those spins were never recorded). The 360 screen
+    // underneath is paused and cannot see the arm, so this screen watches it and closes; the 360 screen then records.
+    // The video is already on the Sharing Station, so closing early loses nothing.
+    private var spinStartDps = 0.0
+    private var spinSmoothed = 0.0
+    private var spinAboveSince = 0L
+    private var openedAt = 0L
+    private val spinListener = object : android.hardware.SensorEventListener {
+        override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+        override fun onSensorChanged(event: android.hardware.SensorEvent?) {
+            if (event == null || isFinishing || spinStartDps <= 0.0) return
+            val v = event.values
+            val dps = Math.sqrt((v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).toDouble()) * (180.0 / Math.PI)
+            spinSmoothed = spinSmoothed * 0.72 + dps * 0.28
+            val now = System.currentTimeMillis()
+            if (now - openedAt < 1000L) return
+            if (spinSmoothed >= spinStartDps) {
+                if (spinAboveSince == 0L) spinAboveSince = now
+                else if (now - spinAboveSince >= 320L) {
+                    spinAboveSince = 0L
+                    finish()
+                }
+            } else {
+                spinAboveSince = 0L
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (spinStartDps <= 0.0) return
+        val sm = getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
+        val gyro = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GYROSCOPE) ?: return
+        sm.registerListener(spinListener, gyro, android.hardware.SensorManager.SENSOR_DELAY_GAME)
+    }
+
+    override fun onPause() {
+        (getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager)?.unregisterListener(spinListener)
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        spinStartDps = intent.getDoubleExtra(EXTRA_SPIN_START_DPS, 0.0)
+        openedAt = System.currentTimeMillis()
 
         val vPath = intent.getStringExtra(EXTRA_VIDEO_PATH) ?: ""
         videoFile = File(vPath)

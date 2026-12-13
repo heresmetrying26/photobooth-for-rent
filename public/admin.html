@@ -1562,6 +1562,131 @@
       cursor: default;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     }
+
+    /* ---- AI Support Inbox & Settings ---- */
+    .sup-tab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      margin-left: 6px;
+      border-radius: 999px;
+      background: var(--red, #c93d27);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+    }
+    .sup-layout {
+      display: grid;
+      grid-template-columns: minmax(250px, 320px) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .sup-layout { grid-template-columns: 1fr; }
+    }
+    .sup-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 68vh;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .sup-item {
+      text-align: left;
+      width: 100%;
+      background: #fff;
+      border: 1.5px solid var(--line, #e4dccf);
+      border-radius: 12px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .sup-item:hover { border-color: #c93d27; }
+    .sup-item.active { border-color: #c93d27; background: #fff7f5; }
+    .sup-item.escalated { border-left: 4px solid #c93d27; }
+    .sup-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .sup-item-name { font-weight: 800; font-size: 13.5px; color: var(--ink, #1c1a1e); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sup-item-time { font-size: 11px; color: var(--dim, #6b666c); white-space: nowrap; }
+    .sup-item-prev { font-size: 12.5px; color: var(--dim, #6b666c); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .sup-item-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .sup-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #c93d27; margin-right: 5px; vertical-align: middle; }
+    .sup-detail {
+      background: #fff;
+      border: 1px solid var(--line, #e4dccf);
+      border-radius: 14px;
+      padding: 16px;
+      min-height: 420px;
+    }
+    .sup-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      background: #f6f1ea;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin: 10px 0 14px;
+      font-size: 12.5px;
+    }
+    .sup-meta-grid b { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim, #6b666c); }
+    .sup-msgs {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 48vh;
+      overflow-y: auto;
+      padding: 6px 4px 12px;
+      border-top: 1px solid var(--line, #e4dccf);
+      border-bottom: 1px solid var(--line, #e4dccf);
+    }
+    .sup-msg {
+      max-width: 88%;
+      padding: 10px 13px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .sup-msg.user { align-self: flex-start; background: #f6f1ea; color: #1c1a1e; border: 1px solid #e4dccf; }
+    .sup-msg.assistant { align-self: flex-end; background: #eef5fc; color: #1c1a1e; border: 1px solid #cfe0f5; }
+    .sup-msg.admin { align-self: flex-end; background: #e8f5ef; color: #143d2c; border: 1px solid #bde0cf; }
+    .sup-msg-head { font-size: 11px; font-weight: 800; color: var(--dim, #6b666c); margin-bottom: 4px; display: flex; justify-content: space-between; gap: 10px; }
+    .sup-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .sup-photos img {
+      width: 110px;
+      height: 110px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid rgba(0,0,0,.12);
+      cursor: zoom-in;
+      background: #fff;
+    }
+    .sup-reply-box { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .sup-reply-box textarea { width: 100%; min-height: 74px; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--line, #e4dccf); font: inherit; font-size: 13.5px; resize: vertical; }
+    .sup-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 13, 18, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      cursor: zoom-out;
+    }
+    .sup-lightbox.open { display: flex; }
+    .sup-lightbox img { max-width: 94vw; max-height: 90vh; border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
   </style>
 </head>
 
@@ -1591,6 +1716,7 @@
 
       <nav class="tabs" id="tabs">
         <button class="tab on" data-tab="codes">Codes</button>
+        <button class="tab" data-tab="support">Support <span id="supTabBadge" class="sup-tab-badge hidden">0</span></button>
         <button class="tab" data-tab="create">Create</button>
         <button class="tab" data-tab="settings">Settings</button>
         <button class="tab" data-tab="tools">Tools</button>
@@ -1877,6 +2003,59 @@
           <button class="small" id="payAlertSetupBtn">Set up payment alerts</button>
         </details>
 
+        <div class="group">AI Support Chatbot</div>
+        <details class="card" id="geminiSupportCard" open>
+          <summary>
+            <h2>AI Support Chatbot (Gemini Vision)</h2>
+          </summary>
+          <div id="geminiStatusBadge" style="margin-bottom:12px;font-size:13px;font-weight:600;">
+            Status: <span id="geminiStatusText" style="color:var(--dim);">Checking…</span>
+          </div>
+          <label class="toggle" style="margin-bottom:12px;">
+            <input type="checkbox" id="supEnabledToggle" checked> Enable AI Support Chatbot on <code>/support/</code> &amp; floating help button
+          </label>
+          <label for="geminiApiKeyInput">Google Gemini API Key (<code>AIza...</code>)</label>
+          <div class="row" style="align-items:center;">
+            <div style="flex:3;min-width:240px;">
+              <input id="geminiApiKeyInput" type="password" placeholder="Paste your Gemini API key from aistudio.google.com" autocomplete="off">
+            </div>
+            <div style="flex:1;min-width:190px;display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="geminiToggleShow" class="small">Show</button>
+              <button type="button" id="saveGeminiKeyBtn" class="primary small">Save Key</button>
+              <button type="button" id="testGeminiBtn" class="small">Test</button>
+            </div>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="small danger" id="clearGeminiKeyBtn" style="display:none;">Remove Key from Admin</button>
+            <a href="/support/" target="_blank" rel="noopener" class="small" style="text-decoration:none;padding:6px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-weight:700;">Open /support/ &nearr;</a>
+            <span class="meta" style="margin:0;">You can also set <code>GEMINI_API_KEY</code> in Netlify Environment Variables.</span>
+          </div>
+          <div class="row" style="margin-top:14px;">
+            <div style="flex:1;min-width:220px;">
+              <label for="supModelSelect">Gemini Model</label>
+              <select id="supModelSelect" class="sel" style="width:100%;">
+                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Recommended — fast &amp; best vision)</option>
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fastest &amp; lowest cost)</option>
+                <option value="gemini-4-argon">gemini-4-argon (Deep technical reasoning)</option>
+                <option value="__custom__">Custom model ID…</option>
+              </select>
+              <input id="supModelCustom" type="text" placeholder="e.g. gemini-4-hydrogen" style="display:none;margin-top:6px;">
+            </div>
+            <div style="flex:1;min-width:220px;">
+              <label for="supNotifyEmail">Human escalation email</label>
+              <input id="supNotifyEmail" type="email" placeholder="photoboothforyou26@gmail.com">
+            </div>
+          </div>
+          <label for="supMessengerUrl" style="margin-top:10px;">Facebook Messenger link (fallback &amp; escalation button)</label>
+          <input id="supMessengerUrl" type="url" placeholder="https://web.facebook.com/roktetnachi/">
+          <label for="supCustomPrompt" style="margin-top:10px;">Extra instructions / latest announcements for the AI (optional)</label>
+          <textarea id="supCustomPrompt" rows="4" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--line);font:inherit;font-size:13.5px;" placeholder="e.g. Current promo, temporary maintenance notice, or new printer troubleshooting notes you want the AI to mention right away…"></textarea>
+          <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="primary" id="saveSupSettingsBtn">Save AI Support settings</button>
+            <span id="geminiTestResult" class="meta" style="margin:0;"></span>
+          </div>
+        </details>
+
         <div class="group">System</div>
         <details class="card" id="shutdownCard">
           <summary>
@@ -2058,6 +2237,31 @@
         </details>
 
       </div>
+
+      <div class="tabpane" data-pane="support">
+        <div class="card">
+          <div class="top" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <h2 style="margin:0;">AI Support Inbox</h2>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <a href="/support/" target="_blank" rel="noopener" class="small" style="text-decoration:none;padding:6px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-weight:700;">Client chat page &nearr;</a>
+              <button type="button" class="small" id="supRefreshBtn">Refresh</button>
+            </div>
+          </div>
+          <div class="toolbar" style="margin-bottom:10px;">
+            <input id="supSearch" class="search" type="text" placeholder="Search client name, contact, code, or message…" autocomplete="off">
+          </div>
+          <div id="supFilters" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;"></div>
+          <div class="sup-layout">
+            <div id="supList" class="sup-list">
+              <div class="meta" style="padding:18px;text-align:center;">Open this tab to load client chats…</div>
+            </div>
+            <div id="supDetail" class="sup-detail">
+              <div class="meta" style="padding:40px 16px;text-align:center;">Select a client conversation on the left to inspect their messages, uploaded photos, or send a human reply.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="supLightbox" class="sup-lightbox" title="Click to close"><img id="supLightboxImg" alt="Client concern photo"></div>
 
       <div class="tabpane on" data-pane="codes">
         <div class="card" id="codesCard">
@@ -2322,18 +2526,20 @@
           TOKEN = j.token; sessionStorage.setItem('pb_admin', TOKEN);
           $('pw').value = '';
           showAdmin(true); await load();
+          if (typeof checkSupportHash === 'function') checkSupportHash();
         } catch (e) { if (e.message !== 'auth') toast(e.message, true); }
         $('loginBtn').disabled = false;
       }
       $('logoutBtn').addEventListener('click', logout);
 
-      // Tabs: Codes / Create / Settings / Tools.
+      // Tabs: Codes / Support / Create / Settings / Tools.
       function setTab(name) {
         var ok = false;
         [].forEach.call(document.querySelectorAll('.tabpane'), function (p) { var on = p.dataset.pane === name; p.classList.toggle('on', on); ok = ok || on; });
         if (!ok) return setTab('codes');
         [].forEach.call(document.querySelectorAll('.tab'), function (t) { t.classList.toggle('on', t.dataset.tab === name); });
         try { sessionStorage.setItem('pb_admin_tab', name); } catch (e) { }
+        if (name === 'support' && typeof loadSupportInbox === 'function') loadSupportInbox();
       }
       $('tabs').addEventListener('click', function (e) {
         var b = e.target.closest('[data-tab]'); if (!b) return;
@@ -2563,6 +2769,7 @@
           var j = await api({ action: 'list', q: VIEW.q, filter: VIEW.filter, sort: VIEW.sort, page: VIEW.page, size: VIEW.size });
           NOW = j.now; VIEW.page = j.page;
           renderSettings(j.settings);
+          if (j.supportCounts && typeof updateSupportBadge === 'function') updateSupportBadge(j.supportCounts);
           renderStats(j.stats);
           renderChips(j.counts);
           renderList(j.rows, j);
@@ -2600,8 +2807,10 @@
 
       function renderSettings(s) {
         if (s) updatePaymongoUI(s);
+        if (s && typeof updateGeminiUI === 'function') updateGeminiUI(s);
         if (settingsShown) return;   // don't overwrite what the admin is typing
         settingsShown = true;
+        if (s && typeof populateSupportSettingsForm === 'function') populateSupportSettingsForm(s);
         $('trialEnabled').checked = !!s.trialEnabled;
         $('trialPw').value = s.trialPassword;
         $('trialMin').value = s.trialMinutes;
@@ -5072,7 +5281,426 @@
         }
       }
 
-      if (TOKEN) { showAdmin(true); load(); }
+      // ---- AI Support Chatbot Settings & Support Inbox ----
+      var SUP_STATE = { filter: 'all', q: '', items: [], counts: { all: 0, escalated: 0, open: 0, resolved: 0, unread: 0 }, activeId: null, loaded: false };
+      var SUP_PRESET_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-4-argon'];
+
+      function updateSupportBadge(counts) {
+        var el = $('supTabBadge');
+        if (!el || !counts) return;
+        var attention = (counts.escalated || 0) + (counts.unread || 0);
+        var badgeNum = Math.max(counts.escalated || 0, counts.unread || 0);
+        el.textContent = badgeNum > 99 ? '99+' : String(badgeNum);
+        el.classList.toggle('hidden', attention <= 0);
+      }
+
+      function updateGeminiUI(s) {
+        var txt = $('geminiStatusText');
+        if (!txt || !s) return;
+        if (s.geminiSet) {
+          var srcBadge = s.geminiSource === 'netlify'
+            ? '<span class="badge b-scheduled" style="margin-left:4px;">Netlify Env</span>'
+            : '<span class="badge" style="margin-left:4px;background:#EAE8E4;color:#4A464C;">Admin Key</span>';
+          var stateBadge = s.supportEnabled === false
+            ? '<span class="badge b-revoked" style="margin-left:4px;">PAUSED</span>'
+            : '<span class="badge b-active" style="margin-left:4px;">ACTIVE</span>';
+          txt.innerHTML = '<span style="color:#1e8449;font-weight:700;">Connected</span> ' + stateBadge + ' ' + srcBadge +
+            (s.supportModel ? ' <span class="badge" style="margin-left:4px;background:#eef5fc;color:#1b63c7;">' + esc(s.supportModel) + '</span>' : '') +
+            (s.geminiLast4 ? ' <span style="color:var(--dim);margin-left:6px;font-size:12px;">(•••• ' + esc(s.geminiLast4) + ')</span>' : '');
+          if ($('clearGeminiKeyBtn')) $('clearGeminiKeyBtn').style.display = s.geminiSource === 'admin' ? 'inline-block' : 'none';
+        } else {
+          txt.innerHTML = '<span style="color:var(--dim);">Not configured — paste a Gemini API key below or set GEMINI_API_KEY in Netlify</span>';
+          if ($('clearGeminiKeyBtn')) $('clearGeminiKeyBtn').style.display = 'none';
+        }
+      }
+
+      function populateSupportSettingsForm(s) {
+        if ($('supEnabledToggle')) $('supEnabledToggle').checked = s.supportEnabled !== false;
+        var model = s.supportModel || 'gemini-4-hydrogen';
+        if ($('supModelSelect')) {
+          if (SUP_PRESET_MODELS.indexOf(model) >= 0) {
+            $('supModelSelect').value = model;
+            if ($('supModelCustom')) $('supModelCustom').style.display = 'none';
+          } else {
+            $('supModelSelect').value = '__custom__';
+            if ($('supModelCustom')) { $('supModelCustom').style.display = 'block'; $('supModelCustom').value = model; }
+          }
+        }
+        if ($('supNotifyEmail')) $('supNotifyEmail').value = s.supportNotifyEmail || '';
+        if ($('supMessengerUrl')) $('supMessengerUrl').value = s.supportMessengerUrl || '';
+        if ($('supCustomPrompt')) $('supCustomPrompt').value = s.supportCustomPrompt || '';
+      }
+
+      function currentSupModelValue() {
+        var sel = $('supModelSelect') ? $('supModelSelect').value : 'gemini-4-hydrogen';
+        if (sel === '__custom__') return ($('supModelCustom').value || '').trim() || 'gemini-4-hydrogen';
+        return sel;
+      }
+
+      if ($('supModelSelect')) {
+        $('supModelSelect').addEventListener('change', function () {
+          if ($('supModelCustom')) $('supModelCustom').style.display = this.value === '__custom__' ? 'block' : 'none';
+        });
+      }
+      if ($('geminiToggleShow')) {
+        $('geminiToggleShow').addEventListener('click', function () {
+          var inp = $('geminiApiKeyInput');
+          var isPw = inp.type === 'password';
+          inp.type = isPw ? 'text' : 'password';
+          this.textContent = isPw ? 'Hide' : 'Show';
+        });
+      }
+      if ($('saveGeminiKeyBtn')) {
+        $('saveGeminiKeyBtn').addEventListener('click', async function () {
+          var k = $('geminiApiKeyInput').value.trim();
+          if (!k) { toast('Paste your Gemini API key first.', true); return; }
+          try {
+            var res = await api({ action: 'savesupportsettings', geminiApiKey: k });
+            updateGeminiUI(res);
+            $('geminiApiKeyInput').value = '';
+            $('geminiApiKeyInput').type = 'password';
+            $('geminiToggleShow').textContent = 'Show';
+            toast('Gemini API key saved');
+          } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+        });
+      }
+      if ($('clearGeminiKeyBtn')) {
+        $('clearGeminiKeyBtn').addEventListener('click', async function () {
+          if (!confirm('Remove the saved Gemini API key from Admin Settings?')) return;
+          try {
+            var res = await api({ action: 'savesupportsettings', geminiApiKey: '' });
+            updateGeminiUI(res);
+            $('geminiApiKeyInput').value = '';
+            toast('Gemini API key removed');
+          } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+        });
+      }
+      if ($('testGeminiBtn')) {
+        $('testGeminiBtn').addEventListener('click', async function () {
+          var btn = this;
+          btn.disabled = true;
+          $('geminiTestResult').textContent = 'Testing Gemini connection…';
+          try {
+            var pasted = $('geminiApiKeyInput').value.trim();
+            var res = await api({ action: 'testgemini', key: pasted || undefined, model: currentSupModelValue() });
+            $('geminiTestResult').innerHTML = '<span style="color:#1e8449;font-weight:700;">Connected (' + esc(res.model) + ', ' + res.latencyMs + ' ms):</span> ' + esc(res.reply);
+            toast('Gemini connection succeeded!');
+          } catch (err) {
+            if (err.message !== 'auth') {
+              $('geminiTestResult').innerHTML = '<span style="color:#c93d27;font-weight:700;">' + esc(err.message) + '</span>';
+              toast(err.message, true);
+            }
+          }
+          btn.disabled = false;
+        });
+      }
+      if ($('saveSupSettingsBtn')) {
+        $('saveSupSettingsBtn').addEventListener('click', async function () {
+          var btn = this;
+          btn.disabled = true;
+          try {
+            var payload = {
+              action: 'savesupportsettings',
+              supportEnabled: $('supEnabledToggle').checked,
+              supportModel: currentSupModelValue(),
+              supportNotifyEmail: $('supNotifyEmail').value.trim(),
+              supportMessengerUrl: $('supMessengerUrl').value.trim(),
+              supportCustomPrompt: $('supCustomPrompt').value
+            };
+            var pastedKey = $('geminiApiKeyInput').value.trim();
+            if (pastedKey) payload.geminiApiKey = pastedKey;
+            var res = await api(payload);
+            updateGeminiUI(res);
+            populateSupportSettingsForm(res);
+            if (pastedKey) {
+              $('geminiApiKeyInput').value = '';
+              $('geminiApiKeyInput').type = 'password';
+              $('geminiToggleShow').textContent = 'Show';
+            }
+            toast('AI Support settings saved');
+          } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+          btn.disabled = false;
+        });
+      }
+
+      function supRelTime(ms) {
+        if (!ms) return '';
+        var diff = Math.max(0, Date.now() - ms);
+        if (diff < 60000) return 'just now';
+        if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+        if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+        return fmtDate(ms);
+      }
+
+      function renderSupportFilters() {
+        var c = SUP_STATE.counts || {};
+        var defs = [
+          ['all', 'All', c.all || 0],
+          ['escalated', 'Needs human', c.escalated || 0],
+          ['unread', 'Unread', c.unread || 0],
+          ['open', 'Open', c.open || 0],
+          ['resolved', 'Resolved', c.resolved || 0]
+        ];
+        $('supFilters').innerHTML = defs.map(function (f) {
+          return '<button type="button" class="small fchip' + (SUP_STATE.filter === f[0] ? ' on' : '') + '" data-sf="' + f[0] + '">' + f[1] + ' <i>' + f[2] + '</i></button>';
+        }).join('');
+      }
+
+      function renderSupportList() {
+        var el = $('supList');
+        if (!SUP_STATE.items.length) {
+          el.innerHTML = '<div class="meta" style="padding:24px 12px;text-align:center;">No support conversations match this filter yet.</div>';
+          return;
+        }
+        el.innerHTML = SUP_STATE.items.map(function (x) {
+          var cls = 'sup-item' + (x.id === SUP_STATE.activeId ? ' active' : '') + (x.status === 'escalated' ? ' escalated' : '');
+          var name = x.clientName || x.clientContact || 'Website visitor';
+          var stBadge = x.status === 'escalated'
+            ? '<span class="badge b-revoked">Needs human</span>'
+            : (x.status === 'resolved' ? '<span class="badge b-active">Resolved</span>' : '<span class="badge b-scheduled">AI Open</span>');
+          return '<button type="button" class="' + cls + '" data-sid="' + esc(x.id) + '">' +
+            '<div class="sup-item-top">' +
+              '<span class="sup-item-name">' + (x.unread ? '<span class="sup-dot" title="Unread"></span>' : '') + esc(name) + '</span>' +
+              '<span class="sup-item-time">' + esc(supRelTime(x.updatedAt)) + '</span>' +
+            '</div>' +
+            '<div class="sup-item-prev">' + esc(x.preview || '(No text)') + '</div>' +
+            '<div class="sup-item-tags">' +
+              stBadge +
+              (x.photoCount ? '<span class="badge" style="background:#fff3e0;color:#b45309;">&#128247; ' + x.photoCount + '</span>' : '') +
+              (x.clientCode ? '<span class="badge" style="background:#f0ece5;color:#333;">' + esc(x.clientCode) + '</span>' : '') +
+              (x.humanTakeover ? '<span class="badge" style="background:#e8f5ef;color:#143d2c;">Human active</span>' : '') +
+            '</div>' +
+          '</button>';
+        }).join('');
+      }
+
+      function renderSupportDetail(s) {
+        var el = $('supDetail');
+        if (!s) {
+          el.innerHTML = '<div class="meta" style="padding:40px 16px;text-align:center;">Select a client conversation on the left to inspect their messages, uploaded photos, or send a human reply.</div>';
+          return;
+        }
+        var title = s.clientName || s.clientContact || 'Website visitor';
+        var stBadge = s.status === 'escalated'
+          ? '<span class="badge b-revoked">Needs human</span>'
+          : (s.status === 'resolved' ? '<span class="badge b-active">Resolved</span>' : '<span class="badge b-scheduled">Open</span>');
+        var msgsHtml = (s.messages || []).map(function (m) {
+          var who = m.role === 'user' ? 'Client' : (m.role === 'admin' ? 'You (Human Support)' : 'Gemini AI');
+          var imgs = (m.images || []).length
+            ? '<div class="sup-photos">' + m.images.map(function (im) {
+                return '<img src="' + esc(im.url) + '" alt="' + esc(im.name || 'Concern photo') + '" data-zoom="' + esc(im.url) + '">';
+              }).join('') + '</div>'
+            : '';
+          return '<div class="sup-msg ' + esc(m.role) + '">' +
+            '<div class="sup-msg-head"><span>' + who + '</span><span>' + esc(supRelTime(m.at)) + '</span></div>' +
+            '<div>' + esc(m.text || (imgs ? '(Photo only)' : '')) + '</div>' +
+            imgs +
+          '</div>';
+        }).join('');
+
+        el.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">' +
+            '<div>' +
+              '<h3 style="margin:0 0 4px;">' + esc(title) + ' ' + stBadge + '</h3>' +
+              '<div class="meta" style="margin:0;">Session <code>' + esc(s.id) + '</code> · Started ' + esc(fmtDate(s.createdAt)) + '</div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              (s.status !== 'resolved'
+                ? '<button type="button" class="small" id="supResolveBtn">Mark resolved</button>'
+                : '<button type="button" class="small" id="supReopenBtn">Reopen</button>') +
+              '<button type="button" class="small" id="supToggleAiBtn">' + (s.humanTakeover ? 'Resume AI replies' : 'Pause AI replies') + '</button>' +
+              '<button type="button" class="small danger" id="supDeleteBtn">Delete</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="sup-meta-grid">' +
+            '<div><b>Client name</b>' + esc(s.clientName || '—') + '</div>' +
+            '<div><b>Contact</b>' + esc(s.clientContact || '—') + '</div>' +
+            '<div><b>Code</b>' + esc(s.clientCode || '—') + '</div>' +
+            '<div><b>Page</b>' + esc(s.pageUrl || '/support/') + '</div>' +
+          '</div>' +
+          '<div class="sup-msgs" id="supMsgsWrap">' + (msgsHtml || '<div class="meta">No messages yet.</div>') + '</div>' +
+          '<div class="sup-reply-box">' +
+            '<label for="supReplyInput" style="font-weight:700;font-size:13px;">Send a human reply directly into this client\'s chat</label>' +
+            '<textarea id="supReplyInput" placeholder="Type your reply to the client… (They will see it automatically in their chat window)"></textarea>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+              '<label class="toggle" style="margin:0;font-size:13px;"><input type="checkbox" id="supPauseAiChk" ' + (s.humanTakeover !== false ? 'checked' : '') + '> Pause AI auto-reply while I handle this chat</label>' +
+              '<button type="button" class="primary small" id="supSendReplyBtn">Send Human Reply</button>' +
+            '</div>' +
+          '</div>' +
+          '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);">' +
+            '<label for="supAdminNote" style="font-size:12px;font-weight:700;">Internal admin note (never shown to client)</label>' +
+            '<div style="display:flex;gap:8px;margin-top:4px;">' +
+              '<input id="supAdminNote" type="text" value="' + esc(s.adminNote || '') + '" placeholder="e.g. Sent replacement code via Messenger" style="flex:1;">' +
+              '<button type="button" class="small" id="supSaveNoteBtn">Save note</button>' +
+            '</div>' +
+          '</div>';
+
+        var wrap = $('supMsgsWrap');
+        if (wrap) wrap.scrollTop = wrap.scrollHeight;
+
+        if ($('supSendReplyBtn')) {
+          $('supSendReplyBtn').addEventListener('click', async function () {
+            var txt = $('supReplyInput').value.trim();
+            if (!txt) { toast('Type a reply first.', true); return; }
+            this.disabled = true;
+            try {
+              var res = await api({
+                action: 'supportreply',
+                id: s.id,
+                text: txt,
+                humanTakeover: $('supPauseAiChk').checked
+              });
+              renderSupportDetail(res.session);
+              loadSupportInbox(true);
+              toast('Reply sent to client chat');
+            } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+            this.disabled = false;
+          });
+        }
+        if ($('supResolveBtn')) {
+          $('supResolveBtn').addEventListener('click', async function () {
+            try {
+              var res = await api({ action: 'supportstatus', id: s.id, status: 'resolved' });
+              renderSupportDetail(res.session);
+              loadSupportInbox(true);
+              toast('Marked as resolved');
+            } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+          });
+        }
+        if ($('supReopenBtn')) {
+          $('supReopenBtn').addEventListener('click', async function () {
+            try {
+              var res = await api({ action: 'supportstatus', id: s.id, status: 'open' });
+              renderSupportDetail(res.session);
+              loadSupportInbox(true);
+              toast('Conversation reopened');
+            } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+          });
+        }
+        if ($('supToggleAiBtn')) {
+          $('supToggleAiBtn').addEventListener('click', async function () {
+            try {
+              var res = await api({ action: 'supportstatus', id: s.id, humanTakeover: !s.humanTakeover });
+              renderSupportDetail(res.session);
+              loadSupportInbox(true);
+              toast(res.session.humanTakeover ? 'AI paused on this chat' : 'AI auto-replies resumed');
+            } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+          });
+        }
+        if ($('supSaveNoteBtn')) {
+          $('supSaveNoteBtn').addEventListener('click', async function () {
+            try {
+              var res = await api({ action: 'supportstatus', id: s.id, adminNote: $('supAdminNote').value });
+              renderSupportDetail(res.session);
+              toast('Admin note saved');
+            } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+          });
+        }
+        if ($('supDeleteBtn')) {
+          $('supDeleteBtn').addEventListener('click', async function () {
+            if (!confirm('Delete this conversation and all its uploaded photos permanently?')) return;
+            try {
+              await api({ action: 'supportdelete', id: s.id });
+              SUP_STATE.activeId = null;
+              renderSupportDetail(null);
+              loadSupportInbox(true);
+              toast('Conversation deleted');
+            } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+          });
+        }
+      }
+
+      async function openSupportChat(sid) {
+        SUP_STATE.activeId = sid;
+        renderSupportList();
+        $('supDetail').innerHTML = '<div class="meta" style="padding:30px;text-align:center;">Loading conversation &amp; photos…</div>';
+        try {
+          var res = await api({ action: 'supportget', id: sid });
+          renderSupportDetail(res.session);
+          // Mark read locally too
+          SUP_STATE.items.forEach(function (x) { if (x.id === sid) x.unread = false; });
+          renderSupportList();
+          loadSupportInbox(true);
+        } catch (err) {
+          if (err.message !== 'auth') {
+            $('supDetail').innerHTML = '<div class="meta" style="padding:30px;text-align:center;color:#c93d27;">' + esc(err.message) + '</div>';
+          }
+        }
+      }
+
+      async function loadSupportInbox(silent) {
+        if (!TOKEN) return;
+        if (!silent && !SUP_STATE.loaded) {
+          $('supList').innerHTML = '<div class="meta" style="padding:20px;text-align:center;">Loading conversations…</div>';
+        }
+        try {
+          var res = await api({ action: 'supportlist', filter: SUP_STATE.filter, q: SUP_STATE.q });
+          SUP_STATE.loaded = true;
+          SUP_STATE.items = res.items || [];
+          SUP_STATE.counts = res.counts || SUP_STATE.counts;
+          updateSupportBadge(SUP_STATE.counts);
+          renderSupportFilters();
+          renderSupportList();
+        } catch (err) { if (err.message !== 'auth' && !silent) toast(err.message, true); }
+      }
+
+      if ($('supFilters')) {
+        $('supFilters').addEventListener('click', function (e) {
+          var b = e.target.closest('[data-sf]');
+          if (!b) return;
+          SUP_STATE.filter = b.dataset.sf;
+          loadSupportInbox();
+        });
+      }
+      if ($('supList')) {
+        $('supList').addEventListener('click', function (e) {
+          var b = e.target.closest('[data-sid]');
+          if (!b) return;
+          openSupportChat(b.dataset.sid);
+        });
+      }
+      if ($('supDetail')) {
+        $('supDetail').addEventListener('click', function (e) {
+          var img = e.target.closest('img[data-zoom]');
+          if (!img) return;
+          $('supLightboxImg').src = img.dataset.zoom;
+          $('supLightbox').classList.add('open');
+        });
+      }
+      if ($('supLightbox')) {
+        $('supLightbox').addEventListener('click', function () {
+          this.classList.remove('open');
+          $('supLightboxImg').src = '';
+        });
+      }
+      if ($('supRefreshBtn')) {
+        $('supRefreshBtn').addEventListener('click', function () {
+          loadSupportInbox().then(function () {
+            if (SUP_STATE.activeId) openSupportChat(SUP_STATE.activeId);
+            toast('Support inbox refreshed');
+          });
+        });
+      }
+      var supSearchTimer = null;
+      if ($('supSearch')) {
+        $('supSearch').addEventListener('input', function () {
+          SUP_STATE.q = this.value.trim();
+          clearTimeout(supSearchTimer);
+          supSearchTimer = setTimeout(function () { loadSupportInbox(); }, 220);
+        });
+      }
+
+      // Deep link support from escalation emails: /admin.html#support or /admin.html#support=sup_...
+      function checkSupportHash() {
+        var h = String(location.hash || '');
+        if (!/^#support\b/i.test(h)) return;
+        setTab('support');
+        var m = /^#support=([a-zA-Z0-9_-]+)/.exec(h);
+        if (m && m[1]) openSupportChat(m[1]);
+      }
+      window.addEventListener('hashchange', function () { if (TOKEN) checkSupportHash(); });
+
+      if (TOKEN) { showAdmin(true); load().then(checkSupportHash); }
     })();
   </script>
 </body>

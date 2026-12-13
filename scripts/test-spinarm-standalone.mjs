@@ -284,7 +284,9 @@ await test('360 Arm Cam trigger stays unset until calibrated/enabled and shows f
   // Defaults to manual (Auto-Spin OFF) & uncalibrated threshold
   assert.match(swift, /private var saTrigger: String = "manual"/);
   assert.match(swift, /private var isThresholdCalibrated: Bool = false/);
-  assert.match(swift, /guard isThresholdCalibrated, !isPairingScan, !isSettingsOpen, !isQuickSharePresented, stationOverlay\.isHidden, calIntroOverlay\.isHidden, armConfig\.trigger == "arm"/);
+  // Arm trigger waits for calibration and closed overlays. Quick Share no longer blocks it (2026-12-13: a new spin closes
+  // Quick Share and records; scripts/simulate-360-back-to-back.mjs checks that path).
+  assert.match(swift, /guard isThresholdCalibrated, !isPairingScan, !isSettingsOpen,[^\n]*stationOverlay\.isHidden, calIntroOverlay\.isHidden, armConfig\.trigger == "arm"/);
   assert.match(swift, /Trigger: Not set/);
   assert.match(swift, /buildCalibrationIntroOverlay\(\)/);
   assert.match(swift, /showCalibrationIntroIfNeeded\(\)/);
@@ -294,7 +296,7 @@ await test('360 Arm Cam trigger stays unset until calibrated/enabled and shows f
 
   assert.match(kt, /private var saTrigger: String = "manual"/);
   assert.match(kt, /private var isThresholdCalibrated: Boolean = false/);
-  assert.match(kt, /if \(!isThresholdCalibrated \|\| isSettingsOpen \|\| stationOverlay\.visibility == View\.VISIBLE \|\| calIntroOverlay\.visibility == View\.VISIBLE \|\| armConfig\.trigger != "arm"\)/);
+  assert.match(kt, /if \(!isThresholdCalibrated \|\| isSettingsOpen \|\|[^\n]*stationOverlay\.visibility == View\.VISIBLE \|\| calIntroOverlay\.visibility == View\.VISIBLE \|\| armConfig\.trigger != "arm"\)/);
   assert.match(kt, /Trigger: Not set/);
   assert.match(kt, /buildCalibrationIntroOverlay\(root\)/);
   assert.match(kt, /showCalibrationIntroIfNeeded\(\)/);

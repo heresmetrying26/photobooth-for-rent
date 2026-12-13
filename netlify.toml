@@ -285,3 +285,19 @@
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-store"
+
+# AI Support Chatbot (/support/ and shortcut /help)
+[[redirects]]
+  from = "/support"
+  to = "/support/"
+  status = 301
+
+[[redirects]]
+  from = "/help"
+  to = "/support/"
+  status = 301
+
+[[headers]]
+  for = "/support/*"
+  [headers.values]
+    Cache-Control = "no-cache"

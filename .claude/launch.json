@@ -4,14 +4,86 @@
     {
       "name": "static-public",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["--yes", "serve", "public", "-l", "3999"],
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "public",
+        "-l",
+        "3999"
+      ],
       "port": 3999
     },
     {
       "name": "booth-page",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["--yes", "serve", "protected", "-l", "3998"],
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "protected",
+        "-l",
+        "3998"
+      ],
       "port": 3998
+    },
+    {
+      "name": "features-worktree",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "C:/pbrel-feat-easy/public",
+        "-l",
+        "3997"
+      ],
+      "port": 3997
+    },
+    {
+      "name": "skin-worktree",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "C:/pbskin/protected",
+        "-l",
+        "3996"
+      ],
+      "port": 3996
+    },
+    {
+      "name": "develop-harness",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "C:/Users/nazip/AppData/Local/Temp/claude/s/730920219622/scratchpad/devh",
+        "-l",
+        "3995"
+      ],
+      "port": 3995
+    },
+    {
+      "name": "develop-worktree",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "C:/pbdev/protected",
+        "-l",
+        "3994"
+      ],
+      "port": 3994
+    },
+    {
+      "name": "mask-test",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "C:/Users/nazip/AppData/Local/Temp/claude/s/730920219622/scratchpad/maskt",
+        "-l",
+        "3993"
+      ],
+      "port": 3993
     }
   ]
 }

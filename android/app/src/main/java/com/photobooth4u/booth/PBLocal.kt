@@ -474,7 +474,12 @@ class PBLocal(private val ctx: Context) {
                     src.copyTo(dest, overwrite = true)
                 }
             } catch (_: Throwable) {
-                src.copyTo(dest, overwrite = true)
+                // Tablet storage has no hard links, so this is the usual way: a whole copy or none.
+                try {
+                    writeWhole(dest) { os -> src.inputStream().use { ins -> ins.copyTo(os, 65536) } }
+                } catch (e: Exception) {
+                    return err("Could not copy that video: " + (e.message ?: "storage error"))
+                }
             }
             out = candidate
         }
@@ -748,12 +753,8 @@ class PBLocal(private val ctx: Context) {
             values.put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             values.put(MediaStore.MediaColumns.MIME_TYPE, mime)
             values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/photobooth4u")
-            val resolver = ctx.contentResolver
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            addToGallery(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values, false) { it.write(bytes) }
                 ?: throw IllegalStateException("The Gallery did not accept the picture.")
-            val os = resolver.openOutputStream(uri)
-            if (os == null) { resolver.delete(uri, null, null); throw IllegalStateException("The Gallery did not accept the picture.") }
-            os.use { it.write(bytes) }
             out.put("ok", true).put("dir", "Pictures/photobooth4u").toString()
         } catch (e: Exception) {
             Log.w(TAG, "Could not save $name to the Gallery", e)
@@ -951,21 +952,80 @@ class PBLocal(private val ctx: Context) {
                 candidate = name.replace(EXT_RE, " ($i)$1")
                 i++
             }
-            File(targetDir, candidate).writeBytes(bytes)
+            writeWhole(File(targetDir, candidate)) { it.write(bytes) }
             out = candidate
         }
         noteGuestFile(str(o, "guestCode"), f.slug, out)
         val galleryEventDir = if (isPhotoman) "Photoman/${f.name}" else f.name
         copyToGallery(out, galleryEventDir, bytes, cat, File(targetDir, out))
 
-        return JSONObject()
+        val reply = JSONObject()
             .put("ok", true)
             .put("fileId", f.slug + "/" + out)
             .put("downloadUrl", "pb4u-local:" + f.slug + "/" + out)
             .put("folderUrl", folderUrl)
             .put("folderName", shownName)
             .put("folderPath", dir.absolutePath)
-            .toString()
+        return addSaveStatus(reply).toString()
+    }
+
+    // Written to a ".part" file first (photo lists skip names that start with "."), so a full tablet or a closed app never
+    // leaves half a picture under a real name.
+    private fun writeWhole(dest: File, write: (OutputStream) -> Unit) {
+        val part = File(dest.parentFile, ".${dest.name}.part")
+        try {
+            part.outputStream().use(write)
+            if (!part.renameTo(dest)) throw IllegalStateException("Could not finish ${dest.name}")
+        } finally {
+            part.delete()      // nothing is there after a successful rename
+        }
+    }
+
+    // Gallery copies that could not be made since the app started, and the last reason.
+    private val galleryFailed = java.util.concurrent.atomic.AtomicInteger(0)
+    @Volatile
+    private var galleryError = ""
+
+    private fun noteGalleryFailure(why: String) {
+        galleryError = why.take(200)
+        galleryFailed.incrementAndGet()
+    }
+
+    // Android 10+: adds one item to the Gallery. A write that fails takes its half-made item away again, then one more try.
+    // counted = false for pictures that are not booth photos (the Wi-Fi sign): the caller says so itself.
+    private fun addToGallery(collection: android.net.Uri, values: ContentValues, counted: Boolean = true, write: (OutputStream) -> Unit): android.net.Uri? {
+        var why = "The Gallery did not accept the file."
+        for (attempt in 1..2) {
+            var uri: android.net.Uri? = null
+            try {
+                uri = ctx.contentResolver.insert(collection, values)
+                if (uri != null) {
+                    val os = ctx.contentResolver.openOutputStream(uri)
+                    if (os != null) {
+                        os.use(write)
+                        return uri
+                    }
+                }
+            } catch (e: Exception) {
+                why = e.message ?: e.javaClass.simpleName
+                Log.w(TAG, "Gallery copy failed", e)
+            }
+            if (uri != null) try { ctx.contentResolver.delete(uri, null, null) } catch (_: Exception) { }
+            if (attempt == 1) Thread.sleep(400)
+        }
+        if (counted) noteGalleryFailure(why)
+        return null
+    }
+
+    // Sent with each saved photo, for the booth's warnings (booth.html tabletSaveNotes; the iPad app sends the same names):
+    // whether the Gallery copy is allowed (only Android 9 and lower ask), how many copies failed, and the room left.
+    private fun addSaveStatus(reply: JSONObject): JSONObject {
+        val denied = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !legacyGalleryAllowed()
+        reply.put("photosAccess", if (denied) "denied" else "ok")
+        reply.put("photosFailed", galleryFailed.get())
+        reply.put("photosLastError", galleryError)
+        if (root.exists()) reply.put("freeMB", root.usableSpace / 1048576)
+        return reply
     }
 
     // Android 10+: also put a copy in the shared Pictures (or Movies for MP4 GIFs/videos) folder, so the operator finds every file in the Gallery.
@@ -973,7 +1033,10 @@ class PBLocal(private val ctx: Context) {
         val ext = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
         val isVideo = ext == "mp4" || ext == "webm" || ext == "mov" || ext == "m4v"
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            if (IMG_RE.containsMatchIn(fileName)) legacyCopy(fileName, "$eventDir/$category", isVideo, appFile) { it.write(bytes) }
+            if (IMG_RE.containsMatchIn(fileName)) {
+                val copied = legacyCopy(fileName, "$eventDir/$category", isVideo, appFile) { it.write(bytes) }
+                if (!copied && legacyGalleryAllowed()) noteGalleryFailure("The Gallery folder could not be written.")
+            }
             return
         }
         val mime = when (ext) {
@@ -992,12 +1055,8 @@ class PBLocal(private val ctx: Context) {
             values.put(MediaStore.MediaColumns.MIME_TYPE, mime)
             val relRoot = if (isVideo) Environment.DIRECTORY_MOVIES else "Pictures"
             values.put(MediaStore.MediaColumns.RELATIVE_PATH, "$relRoot/photobooth4u/$eventDir/$category")
-            val resolver = ctx.contentResolver
             val collection = if (isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-            val uri = resolver.insert(collection, values) ?: return
-            val os = resolver.openOutputStream(uri)
-            if (os == null) { try { resolver.delete(uri, null, null) } catch (_: Exception) { }; return }
-            os.use { it.write(bytes) }
+            val uri = addToGallery(collection, values) { it.write(bytes) } ?: return
             if (appFile != null) galleryLinks.remember(appFile, uri)      // written in full: now the two copies belong together
         } catch (e: Exception) {
             Log.w(TAG, "Could not copy $fileName to the Gallery", e)   // the photo itself is safe in the app folder
@@ -1193,7 +1252,7 @@ class PBLocal(private val ctx: Context) {
             outName = candidate
             destFile = File(targetDir, outName)
             try {
-                sourceFile.copyTo(destFile, overwrite = true)
+                writeWhole(destFile) { out -> sourceFile.inputStream().use { ins -> ins.copyTo(out, 65536) } }
             } catch (e: Exception) {
                 return SavedVideoResult(false, f.slug, galleryTitle(f), "", null, "", "", "", e.message ?: "Save failed")
             }
@@ -1235,11 +1294,9 @@ class PBLocal(private val ctx: Context) {
             values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
             values.put(MediaStore.MediaColumns.MIME_TYPE, mime)
             values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/photobooth4u/$eventDir/360 Videos")
-            val resolver = ctx.contentResolver
-            val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return
-            val os = resolver.openOutputStream(uri)
-            if (os == null) { try { resolver.delete(uri, null, null) } catch (_: Exception) { }; return }
-            os.use { out -> src.inputStream().use { ins -> ins.copyTo(out, 65536) } }
+            val uri = addToGallery(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) { out ->
+                src.inputStream().use { ins -> ins.copyTo(out, 65536) }
+            } ?: return
             galleryLinks.remember(src, uri)      // `src` is the app's own copy (destFile): from now on they go together
         } catch (e: Exception) {
             Log.w(TAG, "Could not copy $fileName to Video Gallery", e)

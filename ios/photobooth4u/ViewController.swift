@@ -397,12 +397,18 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
           function callSave(op, a, b) {
             return new Promise(function(resolve) {
               var id = ++saveSeq;
+              // The app writes one file at a time, so this wait includes the saves ahead of it. A flat 30 s ran out behind a
+              // big GIF or video: the page then reported a failed save and sent the photo again. 30 s, plus 2 s per MB, plus
+              // 15 s per save still waiting, at most 3 minutes.
+              var mb = ((a ? a.length : 0) + (b ? b.length : 0)) / 1048576;
+              var ahead = Object.keys(savePend).length;
+              var limit = Math.min(180000, 30000 + Math.round(mb * 2000) + ahead * 15000);
               var timer = setTimeout(function() {
                 if (savePend[id]) {
                   delete savePend[id];
                   resolve('{"ok":false,"error":"Save timed out."}');
                 }
-              }, 30000);
+              }, limit);
               savePend[id] = function(json) { clearTimeout(timer); resolve(json); };
               try {
                 window.webkit.messageHandlers.pbSave.postMessage({ id: id, op: op, a: a, b: b });
@@ -437,7 +443,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
               window.__pbIosLocalBase = res;
               return res;
             },
-            photosPath: function() { return 'Files › On My iPad › photobooth4u'; },
+            photosPath: function() { return '\(PBLocal.shared.photosPath())'; },
             saveImage: function(fileName, base64) {
               var payload = JSON.stringify({ fileName: String(fileName || ''), base64: String(base64 || '') });
               var res = prompt('__PBLocal_saveImage_sync__', payload);
@@ -975,9 +981,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         """
     }
 
+    // Application Support, not Documents: the Files app shows Documents (PBLocal.internalRoot), and this file is the booth
+    // itself, loaded without a hash check, so it must not be editable there.
     private var otaFileUrl: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("booth-ota.html")
+        PBLocal.internalRoot.appendingPathComponent("booth-ota.html")
     }
 
     private func sha256Prefix16(_ data: Data) -> String {

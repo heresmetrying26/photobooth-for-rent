@@ -1609,7 +1609,7 @@ function pbClearReadySplash() {
     }
     var ro = document.getElementById('readyOverlay');
     if (ro) {
-      ro.classList.remove('pb-ready-pop', 'pb-ready-curtain', 'pb-ready-minimal');
+      ro.classList.remove('pb-ready-pop', 'pb-ready-curtain', 'pb-ready-minimal', 'pb-splash-up');
       ro.removeAttribute('data-rtheme');
     }
     var rKick = document.getElementById('readyKicker');
@@ -1641,22 +1641,21 @@ function pbPlayReadySplash(opts) {
     ro.style.setProperty('--pb-ready-ink', meta.ink);
     var rTitle = document.getElementById('readyTitle');
     if (rTitle) rTitle.textContent = meta.readyTitle;
+    // "Are you ready?" is the title and the buttons only: no "4 SHOTS READY" / theme tag above it.
     var rKick = document.getElementById('readyKicker');
-    if (rKick) {
-      rKick.textContent = meta.kicker;
-      rKick.hidden = (style === 'minimal' && meta.theme === 'classic');
-    }
+    if (rKick) { rKick.textContent = ''; rKick.hidden = true; }
   }
   if (style === 'minimal' || pbReducedMotion()) return;
   try {
     var sp = document.getElementById('pbReadySplash');
     if (!sp) return;
+    // The splash says only "ARE YOU READY?" (no tag above it, no "Check your pose · Tap to start" under it).
     var kick = sp.querySelector('.pb-rs-kicker');
     var title = sp.querySelector('.pb-rs-title');
     var sub = sp.querySelector('.pb-rs-sub');
-    if (kick) kick.textContent = meta.kicker;
+    if (kick) kick.textContent = '';
     if (title) title.textContent = meta.title;
-    if (sub) sub.textContent = meta.sub;
+    if (sub) sub.textContent = '';
     sp.setAttribute('data-rtheme', meta.theme);
     sp.style.setProperty('--pb-ready-accent', meta.accent);
     sp.style.setProperty('--pb-ready-ink', meta.ink);
@@ -1665,9 +1664,11 @@ function pbPlayReadySplash(opts) {
     sp.hidden = false;
     void sp.offsetWidth;
     sp.classList.add('on');
+    // One "ARE YOU READY?" at a time: the title at the top waits under the splash and fades in as the splash lifts.
+    if (ro) ro.classList.add('pb-splash-up');
     if (typeof guestCall === 'function') {
       guestCall('readysplash', style, {
-        kicker: meta.kicker, title: meta.title, sub: meta.sub,
+        kicker: '', title: meta.title, sub: '',
         accent: meta.accent, ink: meta.ink, theme: meta.theme
       });
     }
@@ -1677,6 +1678,7 @@ function pbPlayReadySplash(opts) {
     var exitMs = style === 'curtain' ? 540 : 440;
     _pbReadyTimers.push(setTimeout(function () {
       if (sp) sp.classList.add('leaving');
+      if (ro) ro.classList.remove('pb-splash-up');
       if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
     }, holdMs));
     _pbReadyTimers.push(setTimeout(function () {
@@ -1686,54 +1688,18 @@ function pbPlayReadySplash(opts) {
   } catch (e) { }
 }
 
-// Returns a Promise that resolves once the themed launch beat ("LOVE & POSE!", "HO HO POSE!", "LET'S GO!") finishes
-// (or immediately if cancelled / minimal / reduced-motion), so guests actually see & read it before 3-2-1 starts.
+// Guest tapped Start: clear the splash and play the start chime. Resolves at once, so the countdown follows straight away
+// (the "LET'S GO!" / "LOVE & POSE!" card that used to hold the countdown back 1.5 s is gone: the session runs without a stop).
 function pbPlayReadyGo() {
   try {
     pbClearReadySplash();
     if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e) { } }
-    if (pbReducedMotion() || !readyIntroOn || readyIntroStyle === 'minimal') return Promise.resolve();
-    var sp = document.getElementById('pbReadySplash');
-    if (!sp) return Promise.resolve();
-    var meta = pbReadyThemeMeta(readyIntroTheme, 4, false);
-    var kick = sp.querySelector('.pb-rs-kicker');
-    var title = sp.querySelector('.pb-rs-title');
-    var sub = sp.querySelector('.pb-rs-sub');
-    if (kick) kick.textContent = meta.goKicker;
-    if (title) title.textContent = meta.goTitle;
-    if (sub) sub.textContent = meta.goSub;
-    sp.setAttribute('data-rtheme', meta.theme);
-    sp.style.setProperty('--pb-ready-accent', meta.accent);
-    sp.style.setProperty('--pb-ready-ink', meta.ink);
-    sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
-    sp.hidden = false;
-    void sp.offsetWidth;
-    sp.classList.add('on', 'is-go');
-    if (typeof guestCall === 'function') {
-      guestCall('readysplash', 'go', {
-        kicker: meta.goKicker, title: meta.goTitle, sub: meta.goSub,
-        accent: meta.accent, ink: meta.ink, theme: meta.theme
-      });
-    }
-    return new Promise(function (resolve) {
-      _pbReadyGoResolve = resolve;
-      var finish = function () {
-        if (sp) { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }
-        if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
-        if (_pbReadyGoResolve === resolve) _pbReadyGoResolve = null;
-        resolve();
-      };
-      _pbReadyTimers.push(setTimeout(function () {
-        if (sp) sp.classList.add('leaving');
-        if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
-      }, 1150));
-      _pbReadyTimers.push(setTimeout(finish, 1550));
-    });
-  } catch (e) { return Promise.resolve(); }
+  } catch (e) { }
+  return Promise.resolve();
 }
 
 // Interactive tap-to-advance simulator inside Setup so operators can step through
-// Intro Splash -> Themed Live Mirror ("Tap to start") -> Launch Beat ("LOVE & POSE!") -> Countdown & Look Up ▲▲
+// Intro Splash -> Live Mirror ("Tap to start") -> Countdown & Look Up ▲▲, as the guest sees it
 // at their own pace (each stage waits for a tap, just like a real booth).
 function pbPreviewReadyIntro() {
   try {
@@ -1750,7 +1716,7 @@ function pbPreviewReadyIntro() {
     var roFxHtml = '<div class="pb-ro-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>';
     ov.innerHTML =
       '<div class="pb-ready-demo-bar">' +
-        '<span class="pb-ready-demo-step" id="pbDemoStepBadge">Step 1 / 4</span>' +
+        '<span class="pb-ready-demo-step" id="pbDemoStepBadge">Step 1 / 3</span>' +
         '<div class="pb-ready-demo-btns">' +
           '<button type="button" class="pb-ready-demo-act" id="pbDemoReplayBtn">↺ Replay</button>' +
           '<button type="button" class="pb-ready-demo-act close" id="pbDemoCloseBtn">✕ Close</button>' +
@@ -1761,10 +1727,7 @@ function pbPreviewReadyIntro() {
         '<div class="pb-ready-demo-ui pb-ready-' + style + '" data-rtheme="' + meta.theme + '">' +
           roFxHtml +
           '<div class="pb-demo-head">' +
-            '<span class="pb-ro-kicker"></span>' +
             '<p class="ready-title"></p>' +
-            '<p class="ready-sub">4 shots · 5,4,3,2,1,Pose</p>' +
-            '<p class="pb-ready-tap-hint">Tap anywhere or press button</p>' +
           '</div>' +
           '<button type="button" class="pb-demo-tap-btn"><span class="pb-start-halo"></span><span class="pb-start-halo h2"></span><span class="pb-btn-sheen"></span>Tap to start</button>' +
         '</div>' +
@@ -1774,7 +1737,6 @@ function pbPreviewReadyIntro() {
           '<div class="pb-rs-inner"><span class="pb-rs-kicker"></span><strong class="pb-rs-title"></strong><span class="pb-rs-sub"></span></div>' +
         '</div>' +
         '<div class="pb-demo-cd" hidden>' +
-          '<span class="pb-demo-cd-lbl">1ST PHOTO</span>' +
           '<strong class="pb-demo-cd-num">3</strong>' +
         '</div>' +
         '<div class="pb-demo-lookup" hidden>' +
@@ -1798,16 +1760,11 @@ function pbPreviewReadyIntro() {
     var flEl = ov.querySelector('.pb-demo-flash');
     var stepBadge = ov.querySelector('#pbDemoStepBadge');
     var capEl = ov.querySelector('#pbDemoCap');
-    var roKick = ui ? ui.querySelector('.pb-ro-kicker') : null;
     var roTitle = ui ? ui.querySelector('.ready-title') : null;
-    if (roKick) {
-      roKick.textContent = meta.kicker;
-      roKick.hidden = (style === 'minimal' && meta.theme === 'classic');
-    }
     if (roTitle) roTitle.textContent = meta.readyTitle;
 
     var timers = [];
-    var phase = 'intro';   // intro -> mirror -> go -> countdown -> done
+    var phase = 'intro';   // intro -> mirror -> countdown -> done
     var busy = false;
     var clearT = function () { while (timers.length) clearTimeout(timers.pop()); };
     var closeAll = function () {
@@ -1835,16 +1792,14 @@ function pbPreviewReadyIntro() {
       }
       phase = 'intro';
       if (sp) {
-        var sk = sp.querySelector('.pb-rs-kicker'); if (sk) sk.textContent = meta.kicker;
         var st = sp.querySelector('.pb-rs-title'); if (st) st.textContent = meta.title;
-        var ss = sp.querySelector('.pb-rs-sub'); if (ss) ss.textContent = meta.sub;
         sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
         if (style === 'curtain') sp.classList.add('is-curtain');
         sp.hidden = false;
         void sp.offsetWidth;
         sp.classList.add('on');
       }
-      if (stepBadge) stepBadge.textContent = 'Step 1 / 4 · Intro Splash';
+      if (stepBadge) stepBadge.textContent = 'Step 1 / 3 · Intro Splash';
       if (capEl) capEl.textContent = 'Waiting for tap — tap screen to reveal live mirror →';
     };
 
@@ -1858,32 +1813,16 @@ function pbPreviewReadyIntro() {
         if (sp) { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }
         phase = 'mirror';
         busy = false;
-        if (stepBadge) stepBadge.textContent = 'Step 2 / 4 · Live Mirror Ready';
+        if (stepBadge) stepBadge.textContent = 'Step 2 / 3 · Live Mirror Ready';
         if (capEl) capEl.textContent = 'Waiting for tap — tap "Tap to start" (or screen) →';
       }, exitMs));
     };
 
-    var showGo = function () {
+    // "Tap to start": chime, then straight into the countdown (as in a real session).
+    var startCountdown = function () {
       if (busy) return;
-      clearT();
       if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e2) { } }
-      if (style === 'minimal') {
-        runCountdownDemo();
-        return;
-      }
-      if (ui) ui.hidden = true;
-      if (sp) {
-        var k = sp.querySelector('.pb-rs-kicker'); if (k) k.textContent = meta.goKicker;
-        var t = sp.querySelector('.pb-rs-title'); if (t) t.textContent = meta.goTitle;
-        var s = sp.querySelector('.pb-rs-sub'); if (s) s.textContent = meta.goSub;
-        sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
-        sp.hidden = false;
-        void sp.offsetWidth;
-        sp.classList.add('on', 'is-go');
-      }
-      phase = 'go';
-      if (stepBadge) stepBadge.textContent = 'Step 3 / 4 · Launch Beat';
-      if (capEl) capEl.textContent = 'Waiting for tap — tap screen to start countdown →';
+      runCountdownDemo();
     };
 
     var runCountdownDemo = function () {
@@ -1896,7 +1835,7 @@ function pbPreviewReadyIntro() {
         timers.push(setTimeout(function () { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }, 380));
       }
       phase = 'countdown';
-      if (stepBadge) stepBadge.textContent = (style === 'minimal' ? 'Step 2 / 2' : 'Step 4 / 4') + ' · Countdown & Look Up';
+      if (stepBadge) stepBadge.textContent = (style === 'minimal' ? 'Step 2 / 2' : 'Step 3 / 3') + ' · Countdown & Look Up';
       if (capEl) capEl.textContent = 'Playing countdown preview…';
       var showTick = function (val, delay) {
         timers.push(setTimeout(function () {
@@ -1934,8 +1873,7 @@ function pbPreviewReadyIntro() {
       if (e) e.stopPropagation();
       if (busy) return;
       if (phase === 'intro') revealMirror();
-      else if (phase === 'mirror') showGo();
-      else if (phase === 'go') runCountdownDemo();
+      else if (phase === 'mirror') startCountdown();
       else if (phase === 'done') showIntro();
     };
 
@@ -2480,7 +2418,7 @@ function setReadyIntroThemeUI(val) {
     var res = pbResolveReadyTheme();
     hint.textContent = readyIntroTheme === 'auto'
       ? ('Auto (currently: ' + (tNames[res] || 'Studio Pop') + ') — automatically matches your Welcome screen animation & colors.')
-      : ('Active theme: ' + (tNames[readyIntroTheme] || readyIntroTheme) + ' — styles the "ARE YOU READY?" intro, live mirror button, and launch burst.');
+      : ('Active theme: ' + (tNames[readyIntroTheme] || readyIntroTheme) + ' — styles the "ARE YOU READY?" intro and the "Tap to start" button.');
   }
 }
 

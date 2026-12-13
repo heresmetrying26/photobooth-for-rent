@@ -174,7 +174,7 @@ test('iOS ViewController, PBLocal, NativeCameraBridge, LocalShareServer & EscprL
   assert.ok(/didReceiveMemoryWarning\(\)[\s\S]*?new Event\('pb-memory-pressure'\)/.test(vcSwift), 'didReceiveMemoryWarning dispatches pb-memory-pressure');
   assert.ok(/private func presentShareSheet\(for file: URL, attempt: Int = 0\)[\s\S]*?topAlertPresenter\(\)/.test(vcSwift), 'presentShareSheet uses topAlertPresenter');
   assert.ok(/private let photosQueue = DispatchQueue\(label: "com\.photobooth4u\.photos"/.test(localSwift), 'PBLocal serializes Apple Photos imports on photosQueue');
-  assert.ok(/sema\.wait\(timeout: \.now\(\) \+ 10\.0\)/.test(localSwift), 'PBLocal waits for each PHPhotoLibrary transaction before starting the next');
+  assert.ok(/sema\.wait\(timeout: \.now\(\) \+ \d+\.0\)/.test(localSwift), 'PBLocal waits for each PHPhotoLibrary transaction before starting the next');
   assert.ok(/static let isLowRamDevice: Bool = ProcessInfo\.processInfo\.physicalMemory <= 3_758_096_384/.test(camSwift), 'NativeCameraBridge detects low-RAM iPads');
   assert.ok(/let maxSide = NativeCameraBridge\.isLowRamDevice \? 1920 : 2400/.test(camSwift), 'NativeCameraBridge caps built-in still capture to 1920px on low-RAM iPads');
   assert.ok(/let maxKeep = NativeCameraBridge\.isLowRamDevice \? 2 : 4/.test(camSwift), 'NativeCameraBridge caps shotStore to 2 on low-RAM iPads');
@@ -224,7 +224,7 @@ test('booth.html: cloneShotForSolo caps to 1600px on 3 GB iPads and saveSoloPhot
     'filePrefix', 'deviceTag', 'soloOriginal', 'pbCanvasBlob', 'offlineJpegQuality', 'pbReleaseCanvas', 'pbReleaseShotCanvas',
     'backupDir', 'backupOk', 'DESKTOP_ONLINE', 'driveReady', 'LOCALSHARE', 'navigator', 'uploadToDrive', 'queueUpload',
     'wait', 'softSkin', 'filterKey', 'dateStamp', 'isPhotomanSave', 'getState',
-    'var pbLowMemDevice = isLowRamIos; var printing, _pbLastPrintSentAt;' +
+    'var saveNoFilterCopy = false; var saveLocalOrKeep = function (b, n, d) { return uploadToDrive(b, n, d); }; var pbLowMemDevice = isLowRamIos; var printing, _pbLastPrintSentAt;' +
     'function _syncState(){ printing = getState().printing; _pbLastPrintSentAt = getState().lastPrintAt; }' +
     html.slice(a, b)
       .replace(/if \(typeof printing !== 'undefined' && printing\)/g, 'if (getState().printing)')
@@ -477,7 +477,7 @@ test('booth.html: lazy deferred solo saves clone 1-at-a-time AFTER printing and 
     'filePrefix', 'deviceTag', 'soloOriginal', 'pbCanvasBlob', 'offlineJpegQuality', 'pbReleaseCanvas', 'pbReleaseShotCanvas',
     'backupDir', 'backupOk', 'DESKTOP_ONLINE', 'driveReady', 'LOCALSHARE', 'navigator', 'uploadToDrive', 'queueUpload',
     'wait', 'softSkin', 'filterKey', 'dateStamp', 'isPhotomanSave', 'getState', 'onCloneStart', 'onCloneRelease',
-    'var pbLowMemDevice = isLowRamIos; var printing, _pbLastPrintSentAt, _pbAutoPrintPendingUntil;' +
+    'var saveNoFilterCopy = false; var saveLocalOrKeep = function (b, n, d) { return uploadToDrive(b, n, d); }; var pbLowMemDevice = isLowRamIos; var printing, _pbLastPrintSentAt, _pbAutoPrintPendingUntil;' +
     html.slice(a, b)
       .replace(/if \(typeof printing !== 'undefined' && printing\)/g, 'if (getState().printing)')
       .replace(/for \(var pw = 0; pw < 80 && printing; pw\+\+\)/g, 'for (var pw = 0; pw < 80 && getState().printing; pw++)')
@@ -603,7 +603,7 @@ test('booth.html: qrPopDrawPhoto caps dpr<=1.5 on 3 GB iPads, skips unchanged re
 
 test('booth.html & Swift: early flat release, GIF collision guard, temp canvas releases, and Swift autoreleasepool hygiene', () => {
   assert.ok(/if \(needsFlatAfterBlob\) \{\s*flat\._pbFlatDone = releaseFlat;\s*\} else \{\s*\/\/ Release the flattened composite canvas[\s\S]*?pbReleaseCanvas\(flat\);/.test(html), 'uploadLayoutForQR frees flat canvas BEFORE base64 & pbSave IPC when master/cuts not needed');
-  assert.ok(/saveSoloPhotosAsync\(soloSessionNum, shotCanvases, \{ lazySource: true(?:, photoman: isPhotoman)? \}\)/.test(html), 'showQRForCurrentPhoto uses lazy solo saving on 3 GB iPads');
+  assert.ok(/saveSoloPhotosAsync\(soloSessionNum, (?:shotCanvases|soloSourceShots), \{ lazySource: true(?:, waitFor: saveP)?(?:, photoman: isPhotoman)? \}\)/.test(html), 'showQRForCurrentPhoto uses lazy solo saving on 3 GB iPads');
   assert.ok(/if \(typeof pbSnapshotDeferredSoloShots === 'function'\)/.test(html), 'pbReleaseShotList snapshots pending lazy solo shots before zeroing');
   assert.ok(/function showQRForCurrentGIF\(\)[\s\S]*?if \(IS_IOS_APP \|\| (?:isLowRamIos|pbLowMemDevice)\(\)\)[\s\S]*?_pbActiveSavePromise[\s\S]*?_pbLastPrintSentAt/.test(html), 'showQRForCurrentGIF yields to active composite save & print on iOS/low-RAM iPads');
   assert.ok(/function shotThumb\(shot\)[\s\S]*?finally \{\s*pbReleaseCanvas\(t\);\s*\}/.test(html), 'shotThumb releases temp canvas');

@@ -27,6 +27,7 @@
     "test:chroma": "node scripts/test-chroma-key.mjs",
     "test:instax": "node scripts/test-instax.mjs",
     "test:updates": "node scripts/test-updates-notes.mjs",
+    "test:support": "node scripts/test-support-chat.mjs",
     "test:keychain": "node scripts/test-keychain-size.mjs",
     "test:text-plain": "node scripts/test-text-style-plain.mjs",
     "test:desk-crop": "node scripts/test-desk-crop.mjs",

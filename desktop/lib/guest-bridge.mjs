@@ -761,7 +761,8 @@ body.ps .guide span{display:none;}
 .lkb.on{background:var(--red);}
 .gready{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;padding:4vh 4vw;background:radial-gradient(circle at center,rgba(0,0,0,.15),rgba(0,0,0,.48));text-align:center;color:#fff;}
 .gready-title{margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(34px,5vw,76px);line-height:1.05;text-shadow:0 4px 24px rgba(0,0,0,.5);}
-.gready-sub{margin:0;font:700 clamp(13px,1.3vw,22px) Manrope,sans-serif;color:rgba(255,255,255,.88);}
+/* "Are you ready?" is the title and the buttons only (no "3 photos · 5s countdown" line), as on the booth screen. */
+.gready-sub{display:none !important;}
 .gready-acts{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;}
 .gready-back{min-height:calc(max(52px,6.8vh) * min(var(--ui-btn-scale,1),1.45));padding:0 calc(clamp(20px,3vw,34px) * min(var(--ui-btn-scale,1),1.45));border:2px solid rgba(255,255,255,.72);border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font:800 calc(clamp(15px,1.4vw,22px) * min(var(--ui-btn-scale,1),1.45)) Manrope,sans-serif;cursor:pointer;touch-action:manipulation;opacity:var(--ui-btn-opacity,1);}
 .gready-btn{min-height:calc(max(58px,7.5vh) * min(var(--ui-btn-scale,1),1.45));padding:0 calc(clamp(28px,4vw,56px) * min(var(--ui-btn-scale,1),1.45));border:0;border-radius:999px;background:var(--red);color:#fff;font:800 calc(clamp(18px,1.8vw,30px) * min(var(--ui-btn-scale,1),1.45)) Manrope,sans-serif;cursor:pointer;box-shadow:0 14px 34px rgba(201,61,39,.45);opacity:var(--ui-btn-opacity,1);}
@@ -984,7 +985,7 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
     <img id="res" class="res" alt="Your photo">
     <div class="pb-print-sheen" id="gPrintSheen" aria-hidden="true"></div>
     <div class="pb-receipt-slot" id="gReceiptSlot" aria-hidden="true"><div class="pb-rs-lip"><i></i><span>THERMAL RECEIPT PRINTER</span></div></div>
-    <div class="gready hide" id="gReady"><p class="gready-title">Get ready!</p><p class="gready-sub" id="gReadySub"></p><div class="gready-acts"><button type="button" class="gready-back hide" id="gReadyBack">&larr; Change layout</button><button type="button" class="gready-btn" id="gReadyBtn">Start</button></div></div>
+    <div class="gready hide" id="gReady"><p class="gready-title">Are you ready?</p><p class="gready-sub" id="gReadySub"></p><div class="gready-acts"><button type="button" class="gready-back hide" id="gReadyBack">&larr; Change layout</button><button type="button" class="gready-btn" id="gReadyBtn">Start</button></div></div>
     <div class="cd" id="cd"><div class="cdw"><svg viewBox="0 0 100 100"><circle class="trk" cx="50" cy="50" r="46"/><circle class="bar" id="bar" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><div class="num" id="num">5</div></div></div>
     <div class="lk hide" id="lk"><button class="lkpill" id="lkPill" type="button"></button><div class="lkrow hide" id="lkRow"></div></div>
   </div>
@@ -1594,7 +1595,7 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
     safe('get ready', function(){
       els.gReady.classList.toggle('hide', !st.showReady);
       if (st.showReady) {
-        els.gReadySub.textContent = st.readySub || '';
+        els.gReadySub.textContent = '';
         els.gReadyBtn.textContent = st.readyBtn || 'Start';
       }
       if (els.gReadyBack) els.gReadyBack.classList.toggle('hide', !(st.showReady && st.readyBackShow));
@@ -2116,9 +2117,10 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
           if (m.ink) sp.style.setProperty('--pb-ready-ink', m.ink); else sp.style.removeProperty('--pb-ready-ink');
           if (m.theme) sp.setAttribute('data-rtheme', m.theme); else sp.removeAttribute('data-rtheme');
           var go = m.mode === 'go';
-          sp.querySelector('.pb-rs-kicker').textContent = m.kicker || (go ? '1ST PHOTO' : 'READY');
+          // The splash says only its title (no tag above it, no line under it), as on the booth screen.
+          sp.querySelector('.pb-rs-kicker').textContent = '';
           sp.querySelector('.pb-rs-title').textContent = m.title || (go ? "LET'S GO!" : 'ARE YOU READY?');
-          sp.querySelector('.pb-rs-sub').textContent = m.sub || (go ? 'Strike a pose!' : 'Check your pose · Tap to start');
+          sp.querySelector('.pb-rs-sub').textContent = '';
           sp.classList.remove('hide', 'on', 'leaving', 'is-curtain', 'is-go');
           if (m.mode === 'curtain') sp.classList.add('is-curtain');
           if (go) sp.classList.add('is-go');

@@ -13,6 +13,11 @@ import { replaceLifetimeCode } from '../lib/replace.mjs';
 import { buildBackup, backupName, runDriveBackup } from '../lib/backup.mjs';
 import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveCodeMode, effectiveDeviceMode, readTrialDevice, clearTrialDevice } from '../lib/license.mjs';
 import { ALL_PLANS, fulfillPlanPayment, getPlanDeliverables } from '../lib/plans.mjs';
+import {
+  getSupportConfig, normalizeSupportModel, cleanUrl, cleanLine, cleanText,
+  testGeminiConnection, listSupportIndex, loadSupportSession, saveSupportSession,
+  deleteSupportSession, decorateMessages, countSupportIndex
+} from '../lib/support.mjs';
 
 const MAX_BATCH_EMAILS = 30;
 
@@ -233,15 +238,26 @@ export default safe(async (req, context) => {
       };
       const rawSettings = await getSettings();
       const pmKey = rawSettings.paymongoSecretKey || process.env.PAYMONGO_SECRET_KEY || '';
+      const supCfg = await getSupportConfig(rawSettings);
+      const supIx = await listSupportIndex().catch(() => ({ items: [] }));
       const safeSettings = {
         ...rawSettings,
         paymongoSet: !!pmKey,
         paymongoSource: rawSettings.paymongoSecretKey ? 'admin' : (process.env.PAYMONGO_SECRET_KEY ? 'netlify' : 'none'),
         paymongoMode: pmKey.startsWith('sk_live_') ? 'live' : (pmKey.startsWith('sk_test_') ? 'test' : 'none'),
-        paymongoLast4: pmKey.length > 4 ? pmKey.slice(-4) : ''
+        paymongoLast4: pmKey.length > 4 ? pmKey.slice(-4) : '',
+        geminiSet: supCfg.configured,
+        geminiSource: supCfg.source,
+        geminiLast4: supCfg.keyLast4,
+        supportEnabled: supCfg.enabled,
+        supportModel: supCfg.model,
+        supportNotifyEmail: supCfg.notifyEmail,
+        supportMessengerUrl: supCfg.messengerUrl,
+        supportCustomPrompt: supCfg.customPrompt
       };
       delete safeSettings.paymongoSecretKey;
-      return json({ rows, counts, stats, page, pages, total: list.length, settings: safeSettings, now, indexBuiltAt: ix.builtAt || null });
+      delete safeSettings.geminiApiKey;
+      return json({ rows, counts, stats, supportCounts: countSupportIndex(supIx.items), page, pages, total: list.length, settings: safeSettings, now, indexBuiltAt: ix.builtAt || null });
     }
 
     case 'get': { // one booking in full (+ its bonus code), for the expanded row
@@ -1265,6 +1281,149 @@ export default safe(async (req, context) => {
       });
     }
 
+    case 'savesupportsettings': { // save AI Support Chatbot (Gemini) key & config
+      const settings = { ...(await getSettings()) };
+      if (b.geminiApiKey !== undefined) {
+        const key = String(b.geminiApiKey || '').trim();
+        if (key && (key.length < 15 || key.length > 200 || /\s/.test(key))) {
+          return json({ error: 'That does not look like a valid Gemini API key.' }, 400);
+        }
+        if (key) settings.geminiApiKey = key;
+        else delete settings.geminiApiKey;
+      }
+      if (typeof b.supportEnabled === 'boolean') settings.supportEnabled = b.supportEnabled;
+      if (b.supportModel !== undefined) settings.supportModel = normalizeSupportModel(b.supportModel);
+      if (b.supportNotifyEmail !== undefined) {
+        const em = String(b.supportNotifyEmail || '').trim().toLowerCase();
+        if (em && !EMAIL_RE.test(em)) return json({ error: 'Notification email does not look valid.' }, 400);
+        if (em) settings.supportNotifyEmail = em;
+        else delete settings.supportNotifyEmail;
+      }
+      if (b.supportMessengerUrl !== undefined) {
+        const u = String(b.supportMessengerUrl || '').trim();
+        if (u && !cleanUrl(u)) return json({ error: 'Messenger link must start with https:// or http://.' }, 400);
+        if (u) settings.supportMessengerUrl = u;
+        else delete settings.supportMessengerUrl;
+      }
+      if (b.supportCustomPrompt !== undefined) {
+        settings.supportCustomPrompt = cleanText(b.supportCustomPrompt, 4000);
+      }
+      await meta().setJSON('settings', settings);
+      const cfg = await getSupportConfig(settings);
+      return json({
+        ok: true,
+        geminiSet: cfg.configured,
+        geminiSource: cfg.source,
+        geminiLast4: cfg.keyLast4,
+        supportEnabled: cfg.enabled,
+        supportModel: cfg.model,
+        supportNotifyEmail: cfg.notifyEmail,
+        supportMessengerUrl: cfg.messengerUrl,
+        supportCustomPrompt: cfg.customPrompt
+      });
+    }
+
+    case 'testgemini': { // ping Gemini API with the configured or pasted key
+      const cfg = await getSupportConfig();
+      const key = String(b.key || '').trim() || cfg.apiKey;
+      const model = normalizeSupportModel(b.model || cfg.model);
+      if (!key) return json({ error: 'No Gemini API key configured yet.' }, 400);
+      try {
+        const res = await testGeminiConnection({ apiKey: key, model });
+        return json(res);
+      } catch (e) {
+        return json({ error: 'Gemini test failed: ' + (e.message || 'Unknown error') }, 502);
+      }
+    }
+
+    case 'supportlist': { // Admin Support Inbox list
+      const ix = await listSupportIndex();
+      const all = ix.items || [];
+      const counts = countSupportIndex(all);
+      const filter = String(b.filter || 'all').toLowerCase();
+      const q = String(b.q || '').trim().toLowerCase();
+      const items = all.filter((x) => {
+        if (!x) return false;
+        if (filter === 'escalated' && x.status !== 'escalated') return false;
+        if (filter === 'open' && x.status !== 'open') return false;
+        if (filter === 'resolved' && x.status !== 'resolved') return false;
+        if (filter === 'unread' && !x.unread) return false;
+        if (q) {
+          const hay = [x.clientName, x.clientContact, x.clientCode, x.preview, x.pageUrl, x.id].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      return json({ ok: true, items, counts });
+    }
+
+    case 'supportget': { // Full support thread + signed photo links
+      const session = await loadSupportSession(String(b.id || '').trim());
+      if (!session) return json({ error: 'Support chat not found.' }, 404);
+      if (session.unread) {
+        session.unread = false;
+        await saveSupportSession(session);
+      }
+      const { tokenHash, ...rest } = session;
+      return json({
+        ok: true,
+        session: { ...rest, messages: decorateMessages(session.id, session.messages) }
+      });
+    }
+
+    case 'supportreply': { // Human admin replies directly into a client's chat
+      const sid = String(b.id || '').trim();
+      const text = cleanText(b.text || '', 4000);
+      if (!text) return json({ error: 'Type a reply first.' }, 400);
+      const session = await loadSupportSession(sid);
+      if (!session) return json({ error: 'Support chat not found.' }, 404);
+      const msg = {
+        id: 'm_' + randomBytes(6).toString('hex'),
+        role: 'admin',
+        text,
+        at: Date.now(),
+        images: []
+      };
+      session.messages = Array.isArray(session.messages) ? session.messages : [];
+      session.messages.push(msg);
+      session.updatedAt = msg.at;
+      session.unread = false;
+      if (typeof b.humanTakeover === 'boolean') session.humanTakeover = b.humanTakeover;
+      else session.humanTakeover = true;
+      await saveSupportSession(session);
+      const { tokenHash, ...rest } = session;
+      return json({
+        ok: true,
+        session: { ...rest, messages: decorateMessages(session.id, session.messages) }
+      });
+    }
+
+    case 'supportstatus': { // Update status, humanTakeover, or internal admin note
+      const sid = String(b.id || '').trim();
+      const session = await loadSupportSession(sid);
+      if (!session) return json({ error: 'Support chat not found.' }, 404);
+      if (b.status && ['open', 'escalated', 'resolved'].includes(String(b.status))) {
+        session.status = String(b.status);
+        if (session.status === 'resolved') session.unread = false;
+      }
+      if (typeof b.humanTakeover === 'boolean') session.humanTakeover = b.humanTakeover;
+      if (b.adminNote !== undefined) session.adminNote = cleanText(b.adminNote, 2000);
+      if (b.clientName !== undefined) session.clientName = cleanLine(b.clientName, 80);
+      session.updatedAt = Date.now();
+      await saveSupportSession(session);
+      const { tokenHash, ...rest } = session;
+      return json({
+        ok: true,
+        session: { ...rest, messages: decorateMessages(session.id, session.messages) }
+      });
+    }
+
+    case 'supportdelete': { // Delete chat thread and its uploaded photos
+      const sid = String(b.id || '').trim();
+      await deleteSupportSession(sid);
+      return json({ ok: true });
+    }
+
     case 'simulatenewpayment': { // Admin testing: simulate payment fulfillment for any package
       const planKey = String(b.plan || 'online').toLowerCase();
       const planCfg = ALL_PLANS[planKey];
@@ -1348,6 +1507,13 @@ export default safe(async (req, context) => {
       };
       const prev = await getSettings();
       settings.qrTarget = prev.qrTarget; settings.galleryQr = prev.galleryQr !== false;
+      if (prev.paymongoSecretKey) settings.paymongoSecretKey = prev.paymongoSecretKey;
+      if (prev.geminiApiKey) settings.geminiApiKey = prev.geminiApiKey;
+      if (prev.supportEnabled !== undefined) settings.supportEnabled = prev.supportEnabled;
+      if (prev.supportModel) settings.supportModel = prev.supportModel;
+      if (prev.supportNotifyEmail) settings.supportNotifyEmail = prev.supportNotifyEmail;
+      if (prev.supportMessengerUrl) settings.supportMessengerUrl = prev.supportMessengerUrl;
+      if (prev.supportCustomPrompt) settings.supportCustomPrompt = prev.supportCustomPrompt;
       await meta().setJSON('settings', settings);
       return json({ settings });
     }

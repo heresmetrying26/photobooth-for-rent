@@ -308,10 +308,11 @@ vm.runInContext("lumOf = () => 0.2", ctx);
 if (vm.runInContext("pbReadyInkFor('#C93D27')", ctx) !== '#FFFFFF') fail('pbReadyInkFor should pick white ink on dark accent');
 const goRet = vm.runInContext("pbPlayReadySplash(); pbPlayReadyGo();", ctx);
 if (!goRet || typeof goRet.then !== 'function') fail('pbPlayReadyGo should return a Promise so startSession can await it cleanly');
+if (vm.runInContext('_pbReadyTimers.length', ctx) !== 0) fail('pbPlayReadyGo must leave no timers: the countdown follows the tap at once');
 vm.runInContext("pbClearReadySplash();", ctx);
 if (vm.runInContext('_pbReadyTimers.length', ctx) !== 0) fail('pbClearReadySplash did not clear active splash timers');
 if (vm.runInContext('_pbReadyGoResolve', ctx) !== null) fail('pbClearReadySplash did not clear pending _pbReadyGoResolve');
-ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, Promise launch beat, contrast ink, and timer cleanup verified');
+ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, instant start (no launch card), contrast ink, and timer cleanup verified');
 
 // 6. End-to-End Virtual-Clock + DOM Behavioral Test:
 //    Proves live session splash/go timings, Cancel abort, and Setup 4-step tap-to-advance simulator across ALL 30 (theme x style) combos
@@ -467,7 +468,9 @@ ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, P
   if (pbReadySplash.hidden || !pbReadySplash.classList.contains('on')) fail('live pbPlayReadySplash did not show #pbReadySplash');
   if (pbReadySplash.getAttribute('data-rtheme') !== 'valentine') fail('live #pbReadySplash missing data-rtheme="valentine"');
   if (readyOverlay.getAttribute('data-rtheme') !== 'valentine') fail('live #readyOverlay missing persistent data-rtheme="valentine"');
-  if (readyKicker.hidden || !readyKicker.textContent.includes('FEEL THE LOVE')) fail('live #readyKicker not populated for valentine');
+  if (!readyKicker.hidden || readyKicker.textContent !== '') fail('live #readyKicker must stay hidden: "Are you ready?" shows only its title');
+  if (pbReadySplash.querySelector('.pb-rs-title').textContent !== 'ARE YOU READY?') fail('live splash title should be ARE YOU READY?');
+  if (pbReadySplash.querySelector('.pb-rs-kicker').textContent !== '') fail('live splash must not show a tag above ARE YOU READY?');
   if (readyTitle.textContent !== 'Ready for Love?') fail('live #readyTitle wrong for valentine: ' + readyTitle.textContent);
   advanceClock(1200);
   if (pbReadySplash.hidden || pbReadySplash.classList.contains('leaving')) fail('live "ARE YOU READY?" disappeared too early at 1200ms (must hold >= 1550ms)');
@@ -475,7 +478,7 @@ ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, P
   if (!pbReadySplash.classList.contains('leaving')) fail('live #pbReadySplash should enter .leaving at 1550ms');
   advanceClock(450); // t=2050
   if (!pbReadySplash.hidden) fail('live #pbReadySplash should hide cleanly after exit animation');
-  if (readyOverlay.getAttribute('data-rtheme') !== 'valentine' || readyKicker.hidden) fail('live #readyOverlay lost its theme after splash hid');
+  if (readyOverlay.getAttribute('data-rtheme') !== 'valentine') fail('live #readyOverlay lost its theme after splash hid');
 
   // Verify Curtain hold >= 1650ms
   vm.runInContext("readyIntroStyle = 'curtain'; readyIntroTheme = 'christmas'; pbPlayReadySplash();", simCtx);
@@ -485,30 +488,17 @@ ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, P
   advanceClock(900); // t=2300
   if (!pbReadySplash.hidden) fail('Curtain splash did not finish cleanly after parting');
 
-  // Verify pbPlayReadyGo() holds "LOVE & POSE!" visibly (>= 1150ms) and resolves its Promise at 1550ms
-  vm.runInContext("readyIntroStyle = 'pop'; readyIntroTheme = 'valentine';", simCtx);
+  // Tap to start: pbPlayReadyGo() plays the chime and resolves at once (no "LOVE & POSE!" card holding the countdown back)
+  vm.runInContext("readyIntroStyle = 'pop'; readyIntroTheme = 'valentine'; pbPlayReadySplash();", simCtx);
+  const chimesBefore = chimeCount;
   let goResolved = false;
-  const goPromise = vm.runInContext("pbPlayReadyGo();", simCtx);
-  goPromise.then(() => { goResolved = true; });
-  if (pbReadySplash.hidden || !pbReadySplash.classList.contains('is-go')) fail('pbPlayReadyGo did not show is-go splash');
-  if (pbReadySplash.querySelector('.pb-rs-title').textContent !== 'LOVE & POSE!') fail('pbPlayReadyGo title should be LOVE & POSE!');
-  advanceClock(1000);
+  vm.runInContext("pbPlayReadyGo();", simCtx).then(() => { goResolved = true; });
   await Promise.resolve();
-  if (goResolved || pbReadySplash.hidden || pbReadySplash.classList.contains('leaving')) fail('"LOVE & POSE!" disappeared too early at 1000ms');
-  advanceClock(200); // 1200ms -> leaving
-  if (!pbReadySplash.classList.contains('leaving')) fail('"LOVE & POSE!" should start leaving at 1150ms');
-  advanceClock(400); // 1600ms -> resolved
-  await Promise.resolve();
-  if (!goResolved || !pbReadySplash.hidden) fail('pbPlayReadyGo Promise did not resolve cleanly at 1550ms');
-
-  // Verify Cancel mid-beat immediately resolves pbPlayReadyGo Promise & clears timers
-  let cancelResolved = false;
-  vm.runInContext("pbPlayReadyGo();", simCtx).then(() => { cancelResolved = true; });
-  advanceClock(300);
-  vm.runInContext("pbClearReadySplash();", simCtx);
-  await Promise.resolve();
-  if (!cancelResolved || !pbReadySplash.hidden || timers.size !== 0) fail('Cancel mid-launch beat did not immediately resolve Promise & clear timers');
-  ok('Live booth timings verified (1.55s Pop / 1.65s Curtain hold, persistent Mirror theme, 1.55s awaited LOVE & POSE!, instant Cancel)');
+  if (!goResolved) fail('pbPlayReadyGo must resolve at once so the countdown starts right after the tap');
+  if (!pbReadySplash.hidden || pbReadySplash.classList.contains('is-go')) fail('pbPlayReadyGo must not show a launch card');
+  if (chimeCount !== chimesBefore + 1) fail('pbPlayReadyGo should still play the start chime');
+  if (timers.size !== 0) fail('pbPlayReadyGo left ' + timers.size + ' timer(s)');
+  ok('Live booth timings verified (1.55s Pop / 1.65s Curtain hold, persistent Mirror theme, countdown right after the tap)');
 
   // B. Interactive Setup Preview Simulator across ALL 30 (10 themes x 3 styles) combinations
   const allThemes = ['auto', 'classic', 'christmas', 'newyear', 'wedding', 'birthday', 'valentine', 'halloween', 'graduation', 'fiesta'];
@@ -533,7 +523,7 @@ ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, P
         // Tap stage -> reveal mirror
         stage.click();
         advanceClock(600);
-        if (!sp.hidden || ui.hidden || !badge.textContent.includes('Step 2 / 4')) {
+        if (!sp.hidden || ui.hidden || !badge.textContent.includes('Step 2 / 3')) {
           fail(`Simulator failed to transition to Step 2 for ${rt}/${st} (badge=${badge.textContent})`);
         }
         // Step 2: Must hold indefinitely until Tap to start
@@ -541,18 +531,15 @@ ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, P
         if (ui.hidden || !simDoc.getElementById('pbReadyDemoOv')) {
           fail(`Simulator Step 2 auto-closed after 10s for ${rt}/${st}`);
         }
-        // Tap "Tap to start" -> Step 3 Launch Beat (LOVE & POSE! / HO HO POSE! / etc.)
+        // Tap "Tap to start" -> Step 3 Countdown straight away (no launch card) -> Look Up -> Flash -> Preview complete (stays open!)
         const tapBtn = ov.querySelector('.pb-demo-tap-btn');
         tapBtn.click();
-        advanceClock(10000); // Must STAY VISIBLE for 10 full seconds waiting for tap!
-        if (sp.hidden || !sp.classList.contains('is-go') || !badge.textContent.includes('Step 3 / 4')) {
-          fail(`Simulator Step 3 launch beat vanished prematurely for ${rt}/${st}`);
+        if (!badge.textContent.includes('Step 3 / 3') || sp.classList.contains('is-go')) {
+          fail(`Simulator Tap to start did not go straight to the countdown for ${rt}/${st} (badge=${badge.textContent})`);
         }
-        // Tap stage -> Step 4 Countdown -> Look Up -> Flash -> Preview complete (stays open!)
-        stage.click();
         advanceClock(4500);
         if (!badge.textContent.includes('Preview complete') || !simDoc.getElementById('pbReadyDemoOv')) {
-          fail(`Simulator Step 4 did not complete cleanly for ${rt}/${st} (badge=${badge.textContent})`);
+          fail(`Simulator Step 3 did not complete cleanly for ${rt}/${st} (badge=${badge.textContent})`);
         }
       } else {
         // Minimal starts directly at Live Mirror (Step 1 / 2) and waits indefinitely
@@ -573,7 +560,7 @@ ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, P
   if (timers.size !== 0) fail('Simulator left ' + timers.size + ' active timer(s) after close');
   ok('Interactive Setup Preview Simulator verified across all 30 (theme x style) combos (10s tap-wait holds, tap-to-advance, 0 leaked timers)');
 
-  // C. Verify built booth.html wiring for ghost-click guard, awaited launch beat, and upgraded reveal durations
+  // C. Verify built booth.html wiring for ghost-click guard, awaited start (chime), and upgraded reveal durations
   for (const snippet of [
     'Date.now() - _readyOpenedAt < 420',
     'await readyGoPromise',
@@ -586,7 +573,7 @@ ok('"ARE YOU READY?" intro styles, all 10 event/holiday themes, Auto matching, P
   ]) {
     if (!built.includes(snippet)) fail('missing upgraded animation timing/guard in protected/booth.html: ' + snippet);
   }
-  ok('Built protected/booth.html verified for ghost-click guard, awaited launch beat, and upgraded reveal durations');
+  ok('Built protected/booth.html verified for ghost-click guard, awaited start, and upgraded reveal durations');
 }
 
 if (bad) { console.error(bad + ' failure(s).'); process.exit(1); }

@@ -2256,14 +2256,14 @@
       text-shadow: 0 2px 14px rgba(0, 0, 0, .85);
     }
 
-    .ready-overlay .ready-sub {
-      display: block !important;
-      margin: 2px 0 0;
-      font-size: clamp(14px, 1.8vmin, 18px);
-      font-weight: 700;
-      color: rgba(255, 255, 255, .92);
-      text-shadow: 0 2px 10px rgba(0, 0, 0, .8);
-      letter-spacing: .02em;
+    /* "Are you ready?" shows only its title and the buttons. The step bar, theme tag, layout name, "3 photos · 5s countdown"
+       line and "Tap anywhere to start" hint made the screen too busy. The elements stay (other code still fills them), unseen. */
+    #readyOverlay .guest-flow-steps,
+    #readyOverlay .pb-ro-kicker,
+    #readyOverlay .ready-layout-pill,
+    #readyOverlay .ready-sub,
+    #readyOverlay .pb-ready-tap-hint {
+      display: none !important;
     }
 
     .ready-below {
@@ -2443,6 +2443,12 @@
         background: rgba(255, 60, 60, .25) !important;
         border-color: #ff7878 !important;
       }
+    }
+
+    /* "Are you ready?" has its own Cancel next to Start, so the corner box does not show a second one
+       (the layout editor still shows it, so it can be placed). */
+    body:not(.layout-editing) .app-shell.getting-ready .session-controls #cancelSessionBtn {
+      display: none !important;
     }
 
     .app-shell.getting-ready .session-controls #retakeBtn,
@@ -11667,6 +11673,22 @@
       opacity: 1;
       transform: translate(-50%, 0);
     }
+
+    /* Tablet app warnings about saving (tabletNotice): stays until OK, hidden while photos are being taken. */
+    .tablet-notice {
+      position: fixed; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 9950;
+      width: min(560px, 94vw); display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px;
+      background: var(--panel); color: var(--ink); border: 2px solid var(--blue-deep); box-shadow: 0 12px 32px rgba(28, 26, 30, 0.25);
+      font-size: 14px; font-weight: 600; line-height: 1.4; text-align: left;
+    }
+    .tablet-notice div { flex: 1; min-width: 0; }
+    .tablet-notice p { margin: 0 0 6px; }
+    .tablet-notice p:last-child { margin: 0; }
+    .tablet-notice button {
+      flex: none; min-width: 64px; min-height: 44px; border: 0; border-radius: 10px; background: var(--blue-deep); color: #fff;
+      font: inherit; font-weight: 700; cursor: pointer;
+    }
+    body.shooting .tablet-notice { display: none; }
 
     /* camera select */
     .cam-select {
@@ -26497,6 +26519,12 @@ html.fs-open .toast { z-index: 2147483000; }
       backdrop-filter: none !important;
     }
 
+    /* Between photos that follow on their own there are no words to show (no "Next: photo 2 of 3"), so no empty pill either:
+       the guest just sees the photo, then the next countdown. Tap mode still shows "Tap for photo 2 of 3". */
+    .countdown-overlay.pausing:not(.has-cue) {
+      visibility: hidden !important;
+    }
+
     /* Countdown on a full-screen booth: big, at the top (in the free band above the live view when there is one, otherwise over the top
        of the picture). It never moves or shrinks the live view. layoutCountdownTop() turns .cd-top on and sets --cd-d (ring size)
        and --cd-top (see cdTopPlan). */
@@ -29648,6 +29676,12 @@ html.fs-open .toast { z-index: 2147483000; }
       letter-spacing: 0.04em;
     }
 
+    /* The splash says only "ARE YOU READY?": the tag above it ("4 SHOTS READY") and the line under it made it busy. */
+    .pb-ready-splash .pb-rs-kicker,
+    .pb-ready-splash .pb-rs-sub {
+      display: none !important;
+    }
+
     @keyframes pbReadySplashIn {
       0% { opacity: 0; transform: scale(0.68) translate3d(0, 18px, 0); }
       68% { opacity: 1; transform: scale(1.04) translate3d(0, -2px, 0); }
@@ -30013,6 +30047,17 @@ html.fs-open .toast { z-index: 2147483000; }
       z-index: 2;
     }
 
+    /* While the "ARE YOU READY?" splash plays, the title at the top waits (so the guest never sees it twice) and fades in
+       as the splash lifts. */
+    .ready-overlay.ready-active:not(.edit-preview) .ready-head {
+      transition: opacity 0.35s ease;
+    }
+
+    .ready-overlay.ready-active.pb-splash-up:not(.edit-preview) .ready-head {
+      opacity: 0;
+      transition: none;   /* hidden at once (no flash of it as the splash comes up); only the fade-in is animated */
+    }
+
     /* Live mirror Ready screen: tap-anywhere, breathing "ARE YOU READY?", pulsing "Tap to start" */
     .ready-overlay.ready-active:not(.edit-preview) {
       pointer-events: auto;
@@ -30046,10 +30091,6 @@ html.fs-open .toast { z-index: 2147483000; }
       text-transform: uppercase;
       width: fit-content;
       animation: pbTapHintPulse 2.1s ease-in-out infinite;
-    }
-
-    .ready-overlay.ready-active:not(.edit-preview):not(.hands):not(.pb-ready-minimal) .pb-ready-tap-hint {
-      display: inline-block;
     }
 
     @keyframes pbTapHintPulse {
@@ -41692,7 +41733,15 @@ If you want to offset all timestamps of a track such that the first one is zero,
       }
       // A canvas as a JPEG / PNG file that carries its resolution.
       async function pbCanvasBlob(c, type, q, dpi) {
-        const blob = await new Promise(function (res) { c.toBlob(res, type, q); });
+        const make = function () { return new Promise(function (res) { try { c.toBlob(res, type, q); } catch (e) { res(null); } }); };
+        let blob = await make();
+        if (!blob && c && c.width > 0 && c.height > 0) {
+          // An iPad / tablet short of memory gives no picture at all (null), and the photo used to be skipped without a word.
+          // Give it a moment to free memory, then try once more.
+          await new Promise(function (r) { setTimeout(r, 400); });
+          if (c.width > 0 && c.height > 0) blob = await make();
+          if (!blob) { try { if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'picture could not be made (' + c.width + 'x' + c.height + ', ' + (type || 'png') + ')', { state: 'error', w: c.width, h: c.height }, true); } catch (e) { } }
+        }
         return pbStampDpi(blob, dpi || pbNominalDpi(c));
       }
 
@@ -41722,6 +41771,51 @@ If you want to offset all timestamps of a track such that the first one is zero,
         lastTicketShareEmail = String(data.shareEmail || '');   // '' = the server did not put the address in (trial code)
         ticketCache = { key, em, shared: lastTicketShareEmail, ticket: data.ticket, exp: data.exp };
         return data.ticket;
+      }
+
+      // What the tablet app says after each save (newer iPad and Android apps): whether it may add to the Photos app / Gallery,
+      // copies that one refused, and free storage. Each problem is said once (storage at most every 10 minutes) and goes in
+      // the diagnostics log. The photo itself is already saved in the app when this runs.
+      var _tabletNote = { access: false, failed: 0, spaceAt: 0 };
+      // The warnings stay on the screen until OK is tapped: as toasts, each one replaced the one before, and the session's own
+      // "Photo saved" replaced them all before anyone could read them.
+      function tabletNotice(key, msg) {
+        let box = document.getElementById('tabletNotice');
+        if (!box) {
+          box = document.createElement('div');
+          box.id = 'tabletNotice'; box.className = 'tablet-notice'; box.setAttribute('role', 'alert');
+          const ok = document.createElement('button');
+          ok.type = 'button'; ok.textContent = 'OK';
+          ok.addEventListener('click', function (ev) { ev.stopPropagation(); box.remove(); });
+          box.appendChild(document.createElement('div'));
+          box.appendChild(ok);
+          document.body.appendChild(box);
+        }
+        let line = box.firstChild.querySelector('[data-note="' + key + '"]');
+        if (!line) { line = document.createElement('p'); line.setAttribute('data-note', key); box.firstChild.appendChild(line); }
+        line.textContent = msg;
+      }
+      function tabletSaveNotes(d) {
+        if (!d) return;
+        var diag = function (msg, data) { try { if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', msg, data, true); } catch (e) { } };
+        var lib = IOS_LOCAL ? 'Photos app' : 'Gallery';
+        if (d.photosAccess === 'denied' && !_tabletNote.access) {
+          _tabletNote.access = true;
+          diag('access is off: copies are not added to the ' + lib, { state: 'error', photos: 'denied' });
+          tabletNotice('access', 'Photos are saved in the booth, but not in the ' + lib + ': photobooth4u is not allowed to add them. Turn it on in ' + (IOS_LOCAL ? 'iPad Settings › photobooth4u › Photos.' : 'Android Settings › Apps › photobooth4u › Permissions › Storage.'));
+        }
+        var failed = Number(d.photosFailed) || 0;
+        if (failed > _tabletNote.failed) {
+          diag(lib + ' refused ' + (failed - _tabletNote.failed) + ' cop' + (failed - _tabletNote.failed === 1 ? 'y' : 'ies') + (d.photosLastError ? ' (' + String(d.photosLastError).slice(0, 120) + ')' : ''), { state: 'error', photosFailed: failed });
+          if (!_tabletNote.failed) tabletNotice('copy', 'A photo could not be added to the ' + lib + '. It is still saved in the booth (All photos).');
+          _tabletNote.failed = failed;
+        }
+        var free = Number(d.freeMB);
+        if (isFinite(free) && free >= 0 && free < 1024 && Date.now() - _tabletNote.spaceAt > 600000) {
+          _tabletNote.spaceAt = Date.now();
+          diag('storage almost full (' + Math.round(free) + ' MB free)', { state: 'error', freeMB: Math.round(free) });
+          tabletNotice('space', 'This ' + (IOS_LOCAL ? 'iPad' : 'tablet') + ' is almost full (' + Math.round(free) + ' MB free). New photos may not save. Free up space now.');
+        }
       }
 
       // dest = { folderKey, subfolder, photoman } for photos queued earlier (they keep the
@@ -41771,6 +41865,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (!res.ok) throw new Error('Drive upload failed (' + res.status + ')');
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Drive upload failed');
+        if (TABLET_LOCAL) { try { tabletSaveNotes(data); } catch (e) { } }
         // folderUrl is optional on the Apps Script side (older scripts may not
         // return it yet) — everything still works, we just can't show the
         // one persistent folder QR until it's added. See note in the script.
@@ -44236,6 +44331,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         return /only use its own event folder|locked|trial-ended|expired|Could not get permission|ticket/i.test(m);
       }
       async function queueUpload(blob, filename, dest, opts) {
+        if (!blob || !(blob.size > 0)) throw new Error('Nothing to keep: ' + filename + ' has no picture');
         const isPhotoman = !!(dest && dest.photoman);
         const item = {
           id: dest.folderKey + '|' + (dest.subfolder || '') + '|' + (isPhotoman ? 'pm|' : '') + filename,
@@ -44276,6 +44372,25 @@ If you want to offset all timestamps of a track such that the first one is zero,
         err.queued = !!kept;
         throw err;
       }
+      // Laptop app (Offline Mode) and tablet apps: the file is written on this device. A write that fails (the iPad still busy
+      // with a big file and the save timed out, a full device) is tried again, then kept in the waiting list, which writes it by
+      // itself later (processQueue). The GIF used to get one try and was lost after it.
+      async function saveLocalOrKeep(blob, filename, dest, tries) {
+        let lastErr = null;
+        for (let a = 0; a < (tries || 2); a++) {
+          if (a) await wait(a === 1 ? 1500 : 4000);
+          try { return await uploadToDrive(blob, filename, dest); }
+          catch (e) { lastErr = e; if (isPermanentUploadError(e)) break; }
+        }
+        let kept = false;
+        try { kept = await queueUpload(blob, filename, dest); } catch (e) { console.error('Could not keep ' + filename + ' for later:', e); }
+        try {
+          if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'save failed, ' + (kept ? 'kept for later' : 'NOT kept') + ' (' + filename + ')', { state: 'queued', file: filename, queued: kept, err: String((lastErr && lastErr.message) || lastErr || '').slice(0, 160) }, true);
+        } catch (e) { }
+        const err = lastErr || new Error('Save failed');
+        err.queued = !!kept;
+        throw err;
+      }
       async function queuedItems() {
         try { return (await dbDo('uploads', 'readonly', st => st.getAll())) || []; } catch (e) { return []; }
       }
@@ -44288,10 +44403,12 @@ If you want to offset all timestamps of a track such that the first one is zero,
         if (!items.length) return items;
         const stuck = items.filter(i => i.error);
         document.getElementById('uploadQueueText').textContent =
-          (items.length === 1 ? '1 photo' : items.length + ' photos') + ' waiting to upload';
+          (items.length === 1 ? '1 photo' : items.length + ' photos') + (LOCALSHARE ? ' waiting to be saved' : ' waiting to upload');
         document.getElementById('uploadQueueHint').textContent = stuck.length
           ? (stuck.length === 1 ? '1 photo' : stuck.length + ' photos') + ' can’t upload with this code: ' + stuck[0].error + ' Tap Save to this computer so they aren’t lost.'
-          : 'Kept safely on this device. They upload by themselves when the internet is back.';
+          : LOCALSHARE
+            ? 'Kept safely in the booth. They are saved by themselves in a moment. If this stays, check that the device has free storage.'
+            : 'Kept safely on this device. They upload by themselves when the internet is back.';
         return items;
       }
       function scheduleQueue(ms) {
@@ -44309,6 +44426,11 @@ If you want to offset all timestamps of a track such that the first one is zero,
             if (it.error && !manual) continue;          // needs the operator's attention
             if (outboxBusy[it.id]) continue;            // being uploaded right now (solo shot / GIF): not twice
             if (!LOCALSHARE && !navigator.onLine && !manual) break;
+            if (!it.blob || !(it.blob.size > 0)) {       // kept with no picture (older versions): it can never be saved, and it held up the rest
+              try { await dbDo('uploads', 'readwrite', st => st.delete(it.id)); } catch (e) { }
+              try { if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'waiting list: dropped an empty entry (' + it.filename + ')', { state: 'error', file: it.filename }, true); } catch (e) { }
+              continue;
+            }
             try {
               const r = await uploadToDrive(it.blob, it.filename, { folderKey: it.folderKey, subfolder: it.subfolder, photoman: !!it.photoman });
               _driveNetDownAt = 0;
@@ -44321,6 +44443,12 @@ If you want to offset all timestamps of a track such that the first one is zero,
                 try { await dbDo('uploads', 'readwrite', st => st.put(it)); } catch (e2) { }
                 continue;
               }
+              // Saving on this device (laptop app, iPad, tablet) never waits for the internet, so one file that will not save must not
+              // hold up every photo behind it (it used to stop the whole list here). It is tried again next round.
+              if (LOCALSHARE) {
+                try { if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'waiting list: ' + it.filename + ' not saved yet', { state: 'retry', file: it.filename, err: String((e && e.message) || e || '').slice(0, 160) }, true); } catch (e3) { }
+                continue;
+              }
               break;                                    // still offline: try again later
             }
           }
@@ -44328,7 +44456,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
         queueBusy = false;
         const left = await refreshQueueUI();
         if (left.some(i => !i.error)) scheduleQueue(30000);
-        if (uploaded && !left.length) showToast(before > 1 ? 'All waiting photos uploaded ✓' : 'Waiting photo uploaded ✓');
+        if (uploaded && !left.length) showToast((before > 1 ? 'All waiting photos ' : 'Waiting photo ') + (LOCALSHARE ? 'saved ✓' : 'uploaded ✓'));
         else if (manual && left.length) showToast(left.length === 1 ? '1 photo pending upload. Check network connection.' : left.length + ' photos pending upload. Check network connection.', 5000);
       }
       async function saveQueuedToComputer() {
@@ -44646,6 +44774,13 @@ If you want to offset all timestamps of a track such that the first one is zero,
         const flatW = flat.width, flatH = flat.height;
         const blob = await pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('print'));
         if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'uploadLayoutForQR blob ready (' + flatW + 'x' + flatH + ', ' + Math.round((blob ? blob.size : 0) / 1024) + 'KB)', { state: 'start', ms: Math.round(performance.now() - _dgT0), w: flatW, h: flatH, reuse: canReusePreview }, true);
+        if (!blob) {
+          // No picture (out of memory, even after a second try in pbCanvasBlob): say so. It used to be sent three times as
+          // nothing and then kept as an empty file in the waiting list, where it blocked the photos behind it.
+          flat._pbFlatDone = null;
+          pbReleaseCanvas(flat);
+          throw new Error('The photo could not be made because this device is short of memory. Close other apps, or restart the app.');
+        }
         const cutFrame = (layoutKey === 'myframe' && typeof activeFrame === 'function') ? activeFrame() : null;
         const hasCutSections = !!(cutFrame && cutFrame.saveCuts && Array.isArray(cutFrame.sections) && cutFrame.sections.length > 1);
         const needsFlatAfterBlob = !!((driveReady() || LOCALSHARE) && (masterPngOn() || hasCutSections));
@@ -45158,16 +45293,9 @@ If you want to offset all timestamps of a track such that the first one is zero,
             try { await uploadViaOutbox(blob, soloFilename, dest, 2); }
             catch (err) { console.warn('Solo photo not uploaded yet' + (err && err.queued ? ' (kept on this device, will retry)' : '') + ':', err); }
           } else {
-            var uploaded = false;
-            try {
-              await uploadToDrive(blob, soloFilename, dest);
-              uploaded = true;
-            } catch (err) {
-              console.warn('Solo photo direct upload failed, will queue:', err);
-            }
-            if (!uploaded) {
-              try { await queueUpload(blob, soloFilename, dest); } catch (e) { console.error('Queue solo photo failed:', e); }
-            }
+            // Saved on this device: tried twice, then kept in the waiting list (see saveLocalOrKeep).
+            try { await saveLocalOrKeep(blob, soloFilename, dest, 2); }
+            catch (err) { console.warn('Solo photo not saved yet' + (err && err.queued ? ' (kept, will retry)' : '') + ':', err); }
           }
         }
       }
@@ -48571,7 +48699,8 @@ async function encodeMp4(framesObj, opts) {
         var gifResult = null, gifKept = false;
         try {
           // Online: kept on this device first, retried, and uploaded later if the internet is weak (it used to be lost).
-          gifResult = LOCALSHARE ? await uploadToDrive(blob, gifFilename, dest) : await uploadViaOutbox(blob, gifFilename, dest, 3);
+          // Laptop app / iPad / tablet: tried twice, then kept and saved later (one try used to lose the GIF, see saveLocalOrKeep).
+          gifResult = LOCALSHARE ? await saveLocalOrKeep(blob, gifFilename, dest, 2) : await uploadViaOutbox(blob, gifFilename, dest, 3);
         } catch (e) {
           gifKept = !!(e && e.queued);
           console.error(outWord + ' upload failed' + (gifKept ? ' (kept on this device, will retry)' : '') + ':', e);
@@ -48648,6 +48777,16 @@ async function encodeMp4(framesObj, opts) {
         }
         // A blob link, not a data: link: the iPad app can save a blob download (it opens the share sheet), a data: one is not reliable.
         const dlBlob = await pbCanvasBlob(previewCanvas, 'image/png');
+        // Android app showing the live website: its WebView drops a blob download without a word, so the app puts the picture
+        // in the Gallery (PBLocal.saveImage).
+        const PL = window.__PBLocal;
+        if (PL && typeof PL.saveImage === 'function' && /PB4uAndroid/.test(navigator.userAgent || '')) {
+          let r = null;
+          try { if (dlBlob) r = JSON.parse(PL.saveImage('photo-booth-' + currentLayout + '-' + Date.now() + '.png', await blobToBase64(dlBlob)) || '{}'); } catch (e) { r = null; }
+          if (r && r.ok) showToast('Saved to this tablet’s Gallery' + (driveReady() ? ' (also going to Drive).' : '.'));
+          else showToast('Not saved on this tablet. Check free storage, and that photobooth4u may use storage.', 6500);
+          return;
+        }
         const link = document.createElement('a');
         link.download = 'photo-booth-' + currentLayout + '-' + Date.now() + '.png';
         link.href = dlBlob ? URL.createObjectURL(dlBlob) : previewCanvas.toDataURL('image/png');
@@ -58589,7 +58728,8 @@ async function encodeMp4(framesObj, opts) {
           countdownOverlay.classList.add('pausing');        // no countdown circle between shots
           document.body.classList.add('stage-pause');       // reveal previous shots bar during in-between pause only
           const tapMode = advanceMode === 'tap';
-          const nextText = tapMode ? 'Tap for photo ' + (index + 2) + ' of ' + shotsNeeded() : 'Next: photo ' + (index + 2) + ' of ' + shotsNeeded();
+          // Photos that follow on their own just carry on (no "Next: photo 2 of 3" over the guest); only tap mode says what to do.
+          const nextText = tapMode ? 'Tap for photo ' + (index + 2) + ' of ' + shotsNeeded() : '';
           cdShot.textContent = nextText;
           guestCall('tick', '', true, 1, nextText);
           cdBar.style.strokeDashoffset = '0';
@@ -60826,8 +60966,7 @@ async function encodeMp4(framesObj, opts) {
           return '__back__';
         }
         if (sess.cancelled) { endCancelledSession(); return; }
-        // Play the themed launch beat ("LOVE & POSE!", "HO HO POSE!", "LET'S GO!") in parallel with camera wake
-        // and await it cleanly so guests clearly see & read it before 3-2-1 starts.
+        // Start chime as the guest taps Start; the countdown follows straight away (no "LET'S GO!" card in between).
         var readyGoPromise = (skipReady !== true && typeof pbPlayReadyGo === 'function')
           ? Promise.resolve(pbPlayReadyGo()).catch(function () { })
           : null;
@@ -76697,6 +76836,8 @@ async function encodeMp4(framesObj, opts) {
         '.pb-rs-kicker{display:inline-block;padding:6px 16px;border-radius:999px;background:var(--pb-ready-accent,#C93D27);color:var(--pb-ready-ink,#fff);font:800 clamp(12px,1.4vmin,16px)/1 Manrope,sans-serif;letter-spacing:.16em;text-transform:uppercase;}' +
         '.pb-rs-title{display:block;font:800 clamp(38px,7.6vmin,88px)/.98 Fraunces,Georgia,serif;letter-spacing:-.02em;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.55);}' +
         '.pb-rs-sub{display:block;font:700 clamp(14px,1.9vmin,22px)/1.3 Manrope,sans-serif;color:rgba(255,255,255,.86);}' +
+        // Same as the main screen: the splash says only "ARE YOU READY?", and "Are you ready?" has no tag or summary line.
+        '.pb-ready-splash .pb-rs-kicker,.pb-ready-splash .pb-rs-sub,#gReadyKicker,#gReadySub{display:none !important;}' +
         '@keyframes pbReadySplashIn{0%{opacity:0;transform:scale(.68) translate3d(0,18px,0);}68%{opacity:1;transform:scale(1.04) translate3d(0,-2px,0);}100%{opacity:1;transform:scale(1) translate3d(0,0,0);}}' +
         '@keyframes pbReadyTitlePulse{0%,100%{transform:scale(1);opacity:.94;}50%{transform:scale(1.045);opacity:1;}}' +
         '@keyframes pbReadyBtnPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.055);}}' +
@@ -77476,13 +77617,10 @@ async function encodeMp4(framesObj, opts) {
               G.gReady.style.setProperty('--pb-ready-ink', gInkBtn);
               if (gMeta && gMeta.theme) G.gReady.setAttribute('data-rtheme', gMeta.theme);
               G.gReady.classList.toggle('pb-ready-minimal', typeof readyIntroStyle === 'string' && readyIntroStyle === 'minimal');
-              if (G.gReadyKicker) {
-                const showGKick = !!(gMeta && gMeta.kicker && !(typeof readyIntroStyle === 'string' && readyIntroStyle === 'minimal' && gMeta.theme === 'classic'));
-                G.gReadyKicker.textContent = showGKick ? gMeta.kicker : '';
-                G.gReadyKicker.classList.toggle('hide', !showGKick);
-              }
+              // Just the title and the button, as on the main screen: no theme tag or "3 photos · 5s countdown" line.
+              if (G.gReadyKicker) { G.gReadyKicker.textContent = ''; G.gReadyKicker.classList.add('hide'); }
               if (G.gReadyTitle) G.gReadyTitle.textContent = (gMeta && gMeta.readyTitle) || 'Are you ready?';
-              if (G.gReadySub) G.gReadySub.textContent = readySub ? readySub.textContent : '';
+              if (G.gReadySub) G.gReadySub.textContent = '';
               if (G.gReadyBtn) G.gReadyBtn.textContent = readyOverlay.classList.contains('hands') ? (fx.hands === 'smile' ? 'Smile to start' : 'Wave to start') : 'Tap to start';
             }
           }
@@ -86501,9 +86639,7 @@ function renderTabletBridgeSetup(info) {
             gl.uniform1fv(loc.u_cen, new Float32Array(pbDevRef.CEN)); gl.uniform1fv(loc.u_spl, new Float32Array(pbDevRef.SPL)); gl.uniform1fv(loc.u_spr, new Float32Array(pbDevRef.SPR));
             var vp = gl.getParameter(gl.MAX_VIEWPORT_DIMS) || [4096, 4096];
             S.maxSize = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 4096, vp[0] || 4096, vp[1] || 4096);
-            // Only a context lost while in use counts: release() drops it on purpose when the editor closes, and that event used
-            // to switch the GPU off for every later edit.
-            cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (S.cv === cv) off('context lost'); }, false);
+            cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); off('context lost'); }, false);
             S.cv = cv; S.gl = gl; S.prog = prog; S.tex = tex; S.mapTex = mapTex; S.mapRef = null; S.buf = buf; S.loc = loc; S.frames = 0;
             return true;
           } catch (e) { off('init: ' + (e && e.message)); return false; }
@@ -88614,8 +88750,7 @@ function renderTabletBridgeSetup(info) {
           add.appendChild(b);
         });
         deskEdCv.addEventListener('pointerdown', function (e) {
-          // Right-click (a two-finger tap on a Mac trackpad) must not paint, move or redraw a mask.
-          var m = deskEdMaskGeo(); if (!m || e.button > 0 || deskEd.hold || deskEd.heal || !deskEd.base || 'brlcy'.indexOf(m.t) < 0) return;
+          var m = deskEdMaskGeo(); if (!m || deskEd.hold || deskEd.heal || !deskEd.base || 'brlcy'.indexOf(m.t) < 0) return;
           e.preventDefault();
           try { deskEdCv.setPointerCapture(e.pointerId); } catch (er) { }
           var p = deskEdPt(e), W = deskEdCv.width, H = deskEdCv.height;
@@ -120327,7 +120462,7 @@ function pbClearReadySplash() {
     }
     var ro = document.getElementById('readyOverlay');
     if (ro) {
-      ro.classList.remove('pb-ready-pop', 'pb-ready-curtain', 'pb-ready-minimal');
+      ro.classList.remove('pb-ready-pop', 'pb-ready-curtain', 'pb-ready-minimal', 'pb-splash-up');
       ro.removeAttribute('data-rtheme');
     }
     var rKick = document.getElementById('readyKicker');
@@ -120359,22 +120494,21 @@ function pbPlayReadySplash(opts) {
     ro.style.setProperty('--pb-ready-ink', meta.ink);
     var rTitle = document.getElementById('readyTitle');
     if (rTitle) rTitle.textContent = meta.readyTitle;
+    // "Are you ready?" is the title and the buttons only: no "4 SHOTS READY" / theme tag above it.
     var rKick = document.getElementById('readyKicker');
-    if (rKick) {
-      rKick.textContent = meta.kicker;
-      rKick.hidden = (style === 'minimal' && meta.theme === 'classic');
-    }
+    if (rKick) { rKick.textContent = ''; rKick.hidden = true; }
   }
   if (style === 'minimal' || pbReducedMotion()) return;
   try {
     var sp = document.getElementById('pbReadySplash');
     if (!sp) return;
+    // The splash says only "ARE YOU READY?" (no tag above it, no "Check your pose · Tap to start" under it).
     var kick = sp.querySelector('.pb-rs-kicker');
     var title = sp.querySelector('.pb-rs-title');
     var sub = sp.querySelector('.pb-rs-sub');
-    if (kick) kick.textContent = meta.kicker;
+    if (kick) kick.textContent = '';
     if (title) title.textContent = meta.title;
-    if (sub) sub.textContent = meta.sub;
+    if (sub) sub.textContent = '';
     sp.setAttribute('data-rtheme', meta.theme);
     sp.style.setProperty('--pb-ready-accent', meta.accent);
     sp.style.setProperty('--pb-ready-ink', meta.ink);
@@ -120383,9 +120517,11 @@ function pbPlayReadySplash(opts) {
     sp.hidden = false;
     void sp.offsetWidth;
     sp.classList.add('on');
+    // One "ARE YOU READY?" at a time: the title at the top waits under the splash and fades in as the splash lifts.
+    if (ro) ro.classList.add('pb-splash-up');
     if (typeof guestCall === 'function') {
       guestCall('readysplash', style, {
-        kicker: meta.kicker, title: meta.title, sub: meta.sub,
+        kicker: '', title: meta.title, sub: '',
         accent: meta.accent, ink: meta.ink, theme: meta.theme
       });
     }
@@ -120395,6 +120531,7 @@ function pbPlayReadySplash(opts) {
     var exitMs = style === 'curtain' ? 540 : 440;
     _pbReadyTimers.push(setTimeout(function () {
       if (sp) sp.classList.add('leaving');
+      if (ro) ro.classList.remove('pb-splash-up');
       if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
     }, holdMs));
     _pbReadyTimers.push(setTimeout(function () {
@@ -120404,54 +120541,18 @@ function pbPlayReadySplash(opts) {
   } catch (e) { }
 }
 
-// Returns a Promise that resolves once the themed launch beat ("LOVE & POSE!", "HO HO POSE!", "LET'S GO!") finishes
-// (or immediately if cancelled / minimal / reduced-motion), so guests actually see & read it before 3-2-1 starts.
+// Guest tapped Start: clear the splash and play the start chime. Resolves at once, so the countdown follows straight away
+// (the "LET'S GO!" / "LOVE & POSE!" card that used to hold the countdown back 1.5 s is gone: the session runs without a stop).
 function pbPlayReadyGo() {
   try {
     pbClearReadySplash();
     if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e) { } }
-    if (pbReducedMotion() || !readyIntroOn || readyIntroStyle === 'minimal') return Promise.resolve();
-    var sp = document.getElementById('pbReadySplash');
-    if (!sp) return Promise.resolve();
-    var meta = pbReadyThemeMeta(readyIntroTheme, 4, false);
-    var kick = sp.querySelector('.pb-rs-kicker');
-    var title = sp.querySelector('.pb-rs-title');
-    var sub = sp.querySelector('.pb-rs-sub');
-    if (kick) kick.textContent = meta.goKicker;
-    if (title) title.textContent = meta.goTitle;
-    if (sub) sub.textContent = meta.goSub;
-    sp.setAttribute('data-rtheme', meta.theme);
-    sp.style.setProperty('--pb-ready-accent', meta.accent);
-    sp.style.setProperty('--pb-ready-ink', meta.ink);
-    sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
-    sp.hidden = false;
-    void sp.offsetWidth;
-    sp.classList.add('on', 'is-go');
-    if (typeof guestCall === 'function') {
-      guestCall('readysplash', 'go', {
-        kicker: meta.goKicker, title: meta.goTitle, sub: meta.goSub,
-        accent: meta.accent, ink: meta.ink, theme: meta.theme
-      });
-    }
-    return new Promise(function (resolve) {
-      _pbReadyGoResolve = resolve;
-      var finish = function () {
-        if (sp) { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }
-        if (typeof guestCall === 'function') guestCall('readysplash', 'hide');
-        if (_pbReadyGoResolve === resolve) _pbReadyGoResolve = null;
-        resolve();
-      };
-      _pbReadyTimers.push(setTimeout(function () {
-        if (sp) sp.classList.add('leaving');
-        if (typeof guestCall === 'function') guestCall('readysplash', 'leave');
-      }, 1150));
-      _pbReadyTimers.push(setTimeout(finish, 1550));
-    });
-  } catch (e) { return Promise.resolve(); }
+  } catch (e) { }
+  return Promise.resolve();
 }
 
 // Interactive tap-to-advance simulator inside Setup so operators can step through
-// Intro Splash -> Themed Live Mirror ("Tap to start") -> Launch Beat ("LOVE & POSE!") -> Countdown & Look Up ▲▲
+// Intro Splash -> Live Mirror ("Tap to start") -> Countdown & Look Up ▲▲, as the guest sees it
 // at their own pace (each stage waits for a tap, just like a real booth).
 function pbPreviewReadyIntro() {
   try {
@@ -120468,7 +120569,7 @@ function pbPreviewReadyIntro() {
     var roFxHtml = '<div class="pb-ro-fx" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>';
     ov.innerHTML =
       '<div class="pb-ready-demo-bar">' +
-        '<span class="pb-ready-demo-step" id="pbDemoStepBadge">Step 1 / 4</span>' +
+        '<span class="pb-ready-demo-step" id="pbDemoStepBadge">Step 1 / 3</span>' +
         '<div class="pb-ready-demo-btns">' +
           '<button type="button" class="pb-ready-demo-act" id="pbDemoReplayBtn">↺ Replay</button>' +
           '<button type="button" class="pb-ready-demo-act close" id="pbDemoCloseBtn">✕ Close</button>' +
@@ -120479,10 +120580,7 @@ function pbPreviewReadyIntro() {
         '<div class="pb-ready-demo-ui pb-ready-' + style + '" data-rtheme="' + meta.theme + '">' +
           roFxHtml +
           '<div class="pb-demo-head">' +
-            '<span class="pb-ro-kicker"></span>' +
             '<p class="ready-title"></p>' +
-            '<p class="ready-sub">4 shots · 5,4,3,2,1,Pose</p>' +
-            '<p class="pb-ready-tap-hint">Tap anywhere or press button</p>' +
           '</div>' +
           '<button type="button" class="pb-demo-tap-btn"><span class="pb-start-halo"></span><span class="pb-start-halo h2"></span><span class="pb-btn-sheen"></span>Tap to start</button>' +
         '</div>' +
@@ -120492,7 +120590,6 @@ function pbPreviewReadyIntro() {
           '<div class="pb-rs-inner"><span class="pb-rs-kicker"></span><strong class="pb-rs-title"></strong><span class="pb-rs-sub"></span></div>' +
         '</div>' +
         '<div class="pb-demo-cd" hidden>' +
-          '<span class="pb-demo-cd-lbl">1ST PHOTO</span>' +
           '<strong class="pb-demo-cd-num">3</strong>' +
         '</div>' +
         '<div class="pb-demo-lookup" hidden>' +
@@ -120516,16 +120613,11 @@ function pbPreviewReadyIntro() {
     var flEl = ov.querySelector('.pb-demo-flash');
     var stepBadge = ov.querySelector('#pbDemoStepBadge');
     var capEl = ov.querySelector('#pbDemoCap');
-    var roKick = ui ? ui.querySelector('.pb-ro-kicker') : null;
     var roTitle = ui ? ui.querySelector('.ready-title') : null;
-    if (roKick) {
-      roKick.textContent = meta.kicker;
-      roKick.hidden = (style === 'minimal' && meta.theme === 'classic');
-    }
     if (roTitle) roTitle.textContent = meta.readyTitle;
 
     var timers = [];
-    var phase = 'intro';   // intro -> mirror -> go -> countdown -> done
+    var phase = 'intro';   // intro -> mirror -> countdown -> done
     var busy = false;
     var clearT = function () { while (timers.length) clearTimeout(timers.pop()); };
     var closeAll = function () {
@@ -120553,16 +120645,14 @@ function pbPreviewReadyIntro() {
       }
       phase = 'intro';
       if (sp) {
-        var sk = sp.querySelector('.pb-rs-kicker'); if (sk) sk.textContent = meta.kicker;
         var st = sp.querySelector('.pb-rs-title'); if (st) st.textContent = meta.title;
-        var ss = sp.querySelector('.pb-rs-sub'); if (ss) ss.textContent = meta.sub;
         sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
         if (style === 'curtain') sp.classList.add('is-curtain');
         sp.hidden = false;
         void sp.offsetWidth;
         sp.classList.add('on');
       }
-      if (stepBadge) stepBadge.textContent = 'Step 1 / 4 · Intro Splash';
+      if (stepBadge) stepBadge.textContent = 'Step 1 / 3 · Intro Splash';
       if (capEl) capEl.textContent = 'Waiting for tap — tap screen to reveal live mirror →';
     };
 
@@ -120576,32 +120666,16 @@ function pbPreviewReadyIntro() {
         if (sp) { sp.classList.remove('on', 'leaving', 'is-curtain'); sp.hidden = true; }
         phase = 'mirror';
         busy = false;
-        if (stepBadge) stepBadge.textContent = 'Step 2 / 4 · Live Mirror Ready';
+        if (stepBadge) stepBadge.textContent = 'Step 2 / 3 · Live Mirror Ready';
         if (capEl) capEl.textContent = 'Waiting for tap — tap "Tap to start" (or screen) →';
       }, exitMs));
     };
 
-    var showGo = function () {
+    // "Tap to start": chime, then straight into the countdown (as in a real session).
+    var startCountdown = function () {
       if (busy) return;
-      clearT();
       if (typeof fxStartChime === 'function') { try { fxStartChime(); } catch (e2) { } }
-      if (style === 'minimal') {
-        runCountdownDemo();
-        return;
-      }
-      if (ui) ui.hidden = true;
-      if (sp) {
-        var k = sp.querySelector('.pb-rs-kicker'); if (k) k.textContent = meta.goKicker;
-        var t = sp.querySelector('.pb-rs-title'); if (t) t.textContent = meta.goTitle;
-        var s = sp.querySelector('.pb-rs-sub'); if (s) s.textContent = meta.goSub;
-        sp.classList.remove('on', 'leaving', 'is-curtain', 'is-go');
-        sp.hidden = false;
-        void sp.offsetWidth;
-        sp.classList.add('on', 'is-go');
-      }
-      phase = 'go';
-      if (stepBadge) stepBadge.textContent = 'Step 3 / 4 · Launch Beat';
-      if (capEl) capEl.textContent = 'Waiting for tap — tap screen to start countdown →';
+      runCountdownDemo();
     };
 
     var runCountdownDemo = function () {
@@ -120614,7 +120688,7 @@ function pbPreviewReadyIntro() {
         timers.push(setTimeout(function () { sp.classList.remove('on', 'leaving', 'is-go'); sp.hidden = true; }, 380));
       }
       phase = 'countdown';
-      if (stepBadge) stepBadge.textContent = (style === 'minimal' ? 'Step 2 / 2' : 'Step 4 / 4') + ' · Countdown & Look Up';
+      if (stepBadge) stepBadge.textContent = (style === 'minimal' ? 'Step 2 / 2' : 'Step 3 / 3') + ' · Countdown & Look Up';
       if (capEl) capEl.textContent = 'Playing countdown preview…';
       var showTick = function (val, delay) {
         timers.push(setTimeout(function () {
@@ -120652,8 +120726,7 @@ function pbPreviewReadyIntro() {
       if (e) e.stopPropagation();
       if (busy) return;
       if (phase === 'intro') revealMirror();
-      else if (phase === 'mirror') showGo();
-      else if (phase === 'go') runCountdownDemo();
+      else if (phase === 'mirror') startCountdown();
       else if (phase === 'done') showIntro();
     };
 
@@ -121198,7 +121271,7 @@ function setReadyIntroThemeUI(val) {
     var res = pbResolveReadyTheme();
     hint.textContent = readyIntroTheme === 'auto'
       ? ('Auto (currently: ' + (tNames[res] || 'Studio Pop') + ') — automatically matches your Welcome screen animation & colors.')
-      : ('Active theme: ' + (tNames[readyIntroTheme] || readyIntroTheme) + ' — styles the "ARE YOU READY?" intro, live mirror button, and launch burst.');
+      : ('Active theme: ' + (tNames[readyIntroTheme] || readyIntroTheme) + ' — styles the "ARE YOU READY?" intro and the "Tap to start" button.');
   }
 }
 

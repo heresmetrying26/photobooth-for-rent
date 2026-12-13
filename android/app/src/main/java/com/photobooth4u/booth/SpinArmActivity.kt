@@ -117,6 +117,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         private const val KEY_SKIP_SHARE = "sa_skip_share"
 
         private val SEND_URL_RE = Regex("^(https?://[^/\\s]+/send/[A-Za-z0-9]+)")
+
+        // Back-to-back guests (2026-12-13: videos were lost when guests spun one after another). See handleNextSpinSample.
+        private const val MIN_GAP_AFTER_STOP_MS = 1000L
+        /** Raw clips queued or rendering, across screens, so a reopened screen never renders one twice. */
+        private val rawClipsInFlight: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf())
     }
 
     private enum class ArmPhase { IDLE, CALIBRATING, RECORDING, RENDERING, COOLDOWN }
@@ -222,6 +227,9 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private var tailStartAt: Long = 0L
     private var cooldownStartedAt: Long = 0L
     private var stillSince: Long = 0L
+    private var lastStopAt: Long = 0L
+    private var armSlowedSinceStop: Boolean = true
+    private var onScreenRenderMovedToBackground: Boolean = false
 
     private var calStep: CalStep = CalStep.STILL
     private var calStepStartedAt: Long = 0L
@@ -381,6 +389,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         requestPermissionsAndBoot()
         pullCloudTemplates(silent = true, forceApply = false)
         checkAppUpdate(manual = false)
+        // After the camera has started, so the first render does not compete with camera start-up.
+        mainHandler.postDelayed({ queueLeftoverStandaloneClips() }, 4000L)
     }
 
     override fun onResume() {
@@ -1027,7 +1037,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun beginRecording(reason: String) {
-        if (phase == ArmPhase.RECORDING || phase == ArmPhase.CALIBRATING || phase == ArmPhase.RENDERING) return
+        // RENDERING allowed: the next guest records while the last video keeps rendering in the background.
+        if (phase == ArmPhase.RECORDING || phase == ArmPhase.CALIBRATING) return
         if (!isStandaloneMode && sendUrl.isEmpty() && !PBLocal.spinContext.standaloneAllowed) {
             showToast("Tap 📷 Pair QR to connect to Laptop 360 Desk first.")
             return
@@ -1039,7 +1050,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val target = if (isStandaloneMode) {
-            File(cacheDir, "raw_360_$stamp.mp4")
+            // Kept apart from the cache (Android may clear it) so a clip left by a closed screen still renders later.
+            File(standaloneRawDir(), "raw_360_${SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date())}.mp4")
         } else {
             val fKey = PBLocal.spinContext.folderKey.ifEmpty { "360" }.replace(Regex("[^A-Za-z0-9_-]"), "_")
             File(pendingDirectory(), "${stamp}_${fKey}.mp4")
@@ -1066,6 +1078,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         mediaRecorder = mr
         activeRecorderSurface = mr.surface
 
+        if (phase == ArmPhase.RENDERING) moveOnScreenRenderToBackground()
         phase = ArmPhase.RECORDING
         recordingStartedAt = System.currentTimeMillis()
         belowStopSince = 0L
@@ -1096,6 +1109,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     private fun stopRecording(reason: String) {
         if (phase != ArmPhase.RECORDING) return
+        lastStopAt = System.currentTimeMillis()
+        armSlowedSinceStop = smoothedDps < startThresholdDps * 0.85
         stopRecClock()
         playTone(ToneGenerator.TONE_PROP_BEEP2)
 
@@ -1139,6 +1154,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun renderAndSaveStandaloneClip(rawFile: File) {
+        rawClipsInFlight.add(rawFile.absolutePath)
         val snapLook = studioLook.copy()
         if (isThermallyThrottled && snapLook.quality > 720) {
             snapLook.quality = 720
@@ -1161,6 +1177,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
         phase = ArmPhase.RENDERING
         renderProgress = 0f
+        onScreenRenderMovedToBackground = false
         updateUIState()
 
         val opts = SpinRenderer.Options(
@@ -1171,7 +1188,10 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         )
 
         SpinRenderer.render(applicationContext, rawFile, opts, onProgress = { p ->
-            if (phase == ArmPhase.RENDERING) {
+            if (onScreenRenderMovedToBackground) {
+                bgRenderPct = (p * 100f).roundToInt()
+                updateBgRenderUI()
+            } else if (phase == ArmPhase.RENDERING) {
                 renderProgress = p
                 centerProg.progress = (p * 100f).roundToInt()
                 centerTitleLabel.text = "Rendering ${(p * 100f).roundToInt()}%"
@@ -1185,8 +1205,62 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             if (res.isSuccess) {
                 cleanupList.add(finalSrc)
             }
-            finishSaveAndShare(finalSrc, cleanupList, fromBgQueue = false)
+            rawClipsInFlight.remove(rawFile.absolutePath)
+            if (onScreenRenderMovedToBackground) {
+                // The next guest started spinning during this render: finish it like a background render (no QR screen).
+                onScreenRenderMovedToBackground = false
+                isBgRendering = false
+                finishSaveAndShare(finalSrc, cleanupList, fromBgQueue = true)
+                processNextBgRenderIfNeeded()
+            } else {
+                finishSaveAndShare(finalSrc, cleanupList, fromBgQueue = false)
+            }
         }
+    }
+
+    /** The next guest started spinning while the last video rendered on screen: keep that render going as the
+     *  background render (the next clip waits its turn) and free the screen to record. */
+    private fun moveOnScreenRenderToBackground() {
+        if (phase != ArmPhase.RENDERING || onScreenRenderMovedToBackground) return
+        onScreenRenderMovedToBackground = true
+        isBgRendering = true
+        bgRenderPct = (renderProgress * 100f).roundToInt()
+        updateBgRenderUI()
+    }
+
+    private fun standaloneRawDir(): File = File(filesDir, "pb360_standalone_raw").apply { mkdirs() }
+
+    /** Renders raw clips left from an earlier session (screen closed or app killed before they rendered). A clip
+     *  that cannot be read (recording cut off by a crash) is removed instead of being sent to the station. */
+    private fun queueLeftoverStandaloneClips() {
+        if (!isStandaloneMode || isFinishing || isDestroyed) return
+        val leftovers = standaloneRawDir().listFiles()
+            ?.filter { it.isFile && it.name.startsWith("raw_360_") && it.name.endsWith(".mp4") }
+            ?.filter { it != currentRecordingFile && !rawClipsInFlight.contains(it.absolutePath) }
+            ?.sortedBy { it.name } ?: emptyList()
+        val usable = leftovers.filter { f ->
+            val ok = try {
+                val mmr = android.media.MediaMetadataRetriever()
+                try {
+                    mmr.setDataSource(f.absolutePath)
+                    (mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) > 500L
+                } finally { try { mmr.release() } catch (_: Exception) { } }
+            } catch (_: Exception) { false }
+            if (!ok) { try { f.delete() } catch (_: Exception) { } }
+            ok
+        }
+        if (usable.isEmpty()) return
+        val snapLook = studioLook.copy()
+        if (isThermallyThrottled && snapLook.quality > 720) snapLook.quality = 720
+        val overlayBmp = resolveActiveOverlayBitmap()
+        val overlayKey = activeOverlayKey()
+        val musicFile = resolveActiveMusicFile()
+        for (f in usable) {
+            rawClipsInFlight.add(f.absolutePath)
+            bgRenderQueue.addLast(BgRenderJob(f, snapLook, overlayBmp, overlayKey, musicFile))
+        }
+        showToast("Finishing ${usable.size} 360 video${if (usable.size == 1) "" else "s"} from earlier…")
+        processNextBgRenderIfNeeded()
     }
 
     private fun processNextBgRenderIfNeeded() {
@@ -1214,6 +1288,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 job.rawFile
             }
             if (res.isSuccess) cleanupList.add(finalSrc)
+            rawClipsInFlight.remove(job.rawFile.absolutePath)
             finishSaveAndShare(finalSrc, cleanupList, fromBgQueue = true)
             processNextBgRenderIfNeeded()
         }
@@ -1234,7 +1309,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private fun finishSaveAndShare(source: File, cleanupFiles: List<File>, fromBgQueue: Boolean = false) {
         val ctx = PBLocal.spinContext
         val saved = store.saveVideoFile(source, ctx.folderKey.ifEmpty { null }, null, null, saveToGallery)
-        for (f in cleanupFiles) { try { f.delete() } catch (_: Exception) { } }
+        for (f in cleanupFiles) {
+            // Save failed: keep the raw clip so the guest's video renders again when the screen next opens.
+            if (!saved.ok && f.name.startsWith("raw_360_")) continue
+            try { f.delete() } catch (_: Exception) { }
+        }
 
         if (!saved.ok || saved.destFile == null) {
             if (!fromBgQueue) {
@@ -1279,6 +1358,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             putExtra(SpinQuickShareActivity.EXTRA_SLUG, saved.slug)
             putExtra(SpinQuickShareActivity.EXTRA_FILENAME, saved.filename)
             putExtra(SpinQuickShareActivity.EXTRA_ONLINE_URL, PBLocal.onlineShareUrl(saved.slug, saved.filename))
+            putExtra(SpinQuickShareActivity.EXTRA_SPIN_START_DPS, if (isThresholdCalibrated && armConfig.trigger == "arm") startThresholdDps else 0.0)
         }
         startActivity(i)
     }
@@ -1360,7 +1440,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                     tailStartAt = 0L
                 }
             }
-            ArmPhase.RENDERING -> { /* rendering asynchronously */ }
+            ArmPhase.RENDERING -> handleNextSpinSample(dps, now)
             ArmPhase.COOLDOWN -> {
                 val coolElapsed = (now - cooldownStartedAt) / 1000.0
                 if (dps <= stopThresholdDps) {
@@ -1375,7 +1455,30 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                     phase = ArmPhase.IDLE
                     updateUIState()
                 }
+                if (phase == ArmPhase.COOLDOWN) handleNextSpinSample(dps, now)
             }
+        }
+    }
+
+    /** Cooldown or an on-screen render: the next guest's spin may start a video now instead of waiting for the full
+     *  cooldown (4 s + arm still, up to 12 s), which skipped back-to-back guests. Needs 1 s since the stop, the camera
+     *  open, and the arm to have slowed down once since the stop, so a Fixed/Max stop while the arm still turns does not
+     *  record the same guest twice. scripts/simulate-360-back-to-back.mjs models the iPhone version of this rule. */
+    private fun handleNextSpinSample(dps: Double, now: Long) {
+        if (dps < startThresholdDps * 0.85) armSlowedSinceStop = true
+        if (!isThresholdCalibrated || isSettingsOpen || isStudioSheetOpen || isCleanPreview ||
+            stationOverlay.visibility == View.VISIBLE || calIntroOverlay.visibility == View.VISIBLE ||
+            armConfig.trigger != "arm" || cameraDevice == null ||
+            !armSlowedSinceStop || now - lastStopAt < MIN_GAP_AFTER_STOP_MS
+        ) {
+            aboveThresholdSince = 0L
+            return
+        }
+        if (dps >= startThresholdDps) {
+            if (aboveThresholdSince == 0L) aboveThresholdSince = now
+            else if (now - aboveThresholdSince >= 180L) beginRecording("motion")
+        } else {
+            aboveThresholdSince = 0L
         }
     }
 
@@ -1566,7 +1669,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             val cObj = cmds.optJSONObject(i) ?: continue
             when (cObj.optString("cmd", "")) {
                 "start" -> {
-                    if (phase == ArmPhase.IDLE || phase == ArmPhase.COOLDOWN) {
+                    if (phase == ArmPhase.IDLE || phase == ArmPhase.COOLDOWN || phase == ArmPhase.RENDERING) {
                         if (phase == ArmPhase.COOLDOWN) phase = ArmPhase.IDLE
                         beginRecording("desk")
                     }
@@ -2074,7 +2177,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         calBtn = hudBtn("🎯 Calibrate", "#29FFFFFF") { startCalibration() }
         recBtn = hudBtn("● Record", "#C93D27") {
             when (phase) {
-                ArmPhase.RENDERING -> {}
+                // RENDERING falls through to beginRecording: the render moves to the background.
                 ArmPhase.RECORDING -> stopRecording("manual")
                 else -> {
                     if (phase == ArmPhase.COOLDOWN) phase = ArmPhase.IDLE
@@ -3230,10 +3333,10 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 centerOverlay.visibility = View.VISIBLE; centerCancelBtn.visibility = View.GONE; centerProg.visibility = View.VISIBLE
                 centerIconLabel.text = "✨"
                 centerTitleLabel.text = "Rendering ${(renderProgress * 100f).roundToInt()}%"
-                centerSubLabel.text = "Applying ${SpinRenderer.MotionPreset.fromId(studioLook.preset).shortLabel} & studio look…"
+                centerSubLabel.text = "Applying ${SpinRenderer.MotionPreset.fromId(studioLook.preset).shortLabel} & studio look… Next guest can spin now."
                 stateBanner.text = "Rendering 360 video…"
                 recBtn.text = "● Record"; recBtn.background = pillBg("#C93D27", 12)
-                recBtn.isEnabled = false; calBtn.isEnabled = false
+                recBtn.isEnabled = true; calBtn.isEnabled = false
                 if (isScreenLocked) lockStatusLabel.text = "RENDERING 360…"
             }
             ArmPhase.COOLDOWN -> {

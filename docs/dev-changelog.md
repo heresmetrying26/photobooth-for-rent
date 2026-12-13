@@ -4,7 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-13 - Simpler "Are you ready?" and no stops during the photos (booth page + laptop app tablet screen, unreleased)
+## 2026-12-13 - Release Desktop 1.1.184 / Android 1.2.99 / iPad & iPhone 1.1.105 / Roving 1.1.13 + iOS 1.0.10 / 360 Arm Cam Android 1.0.8 + iOS 1.0.9 / Website
+
+- **Shipped (branch roving-lightroom-ui, 4 commits on origin/main 831ddfe3+APK deploy):** 261e2f16 Roving Lightroom-style editor (Android + iOS) and Photoman control page (`desktop/lib/photos.mjs` ROVE_PAGE, `public/rove/`); b6c2cdcb Setup step 6 Share tabs; 9407e966 ready screen + no between-shot text, tablet save chain (iPad + Android), 360 back-to-back saves, AI support chat (`/support/`, `netlify/functions/support*.mjs`, Gemini key from Admin settings or `GEMINI_API_KEY`). The three entries below were "unreleased" until this release.
+- **Desktop 1.1.183 was never tagged** (held: booth app open, smoke test blocked). Its NOTES entry stays; clients go 1.1.182 -> 1.1.184.
+- **Not compiled before tagging:** Swift (iPad, roving, 360 Arm Cam) and Kotlin; CI builds are the first compile. No run on a real iPad, Android tablet, iPhone 360 or guest monitor.
+
+## 2026-12-13 - Simpler "Are you ready?" and no stops during the photos (booth page + laptop app tablet screen, released Desktop 1.1.184 / Android 1.2.99 / iPad 1.1.105)
 
 - **Ask (owner):** the start-of-session screen was too crowded; just "Are you ready?", no details about the countdown; the photo session should run without stops.
 - **"Are you ready?" (main screen, guest monitor, tablet guest screen):** only the title and the buttons. Hidden by CSS (`#readyOverlay .guest-flow-steps / .pb-ro-kicker / .ready-layout-pill / .ready-sub / .pb-ready-tap-hint`); the elements stay because `updateReadySub`, `updateGuestFlowSteps`, the tablet state and tests still fill them. Guest monitor: `#gReadyKicker` / `#gReadySub` hidden. Tablet (`desktop/lib/guest-bridge.mjs`): `.gready-sub` hidden, title "Get ready!" -> "Are you ready?". The corner `#cancelSessionBtn` is hidden on this screen (it has its own Cancel next to Start; still shown in the layout editor).
@@ -13,7 +19,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 - **Between photos (auto advance):** no "Next: photo 2 of 3" pill; `.countdown-overlay.pausing:not(.has-cue)` is hidden so no empty pill either. Tap mode keeps "Tap for photo 2 of 3".
 - **Checks:** browser preview with a stand-in camera (100 ms / 50 ms state log): top title opacity 0 for the whole splash, first countdown number 22 ms after Start (was ~1.5 s), both pauses with no overlay. `test-booth-animations` updated (instant start, title-only splash, 3-step preview) and passes except the old filter-animation CSS check (failed before). `assemble-booth --check`, `test-booth-startup`, `test-camera-quality`, `test-print-alignment`, `test-ready-change-layout`, `test-countdown-position`, `test-countdown-top`, `test-guest-bridge` pass. `test-ui-ux-flow` (gsoDoc), `test-tablet-state` (VOICE_HOST_NUMS), `test-guest-page-voice` (60vw cap) fail the same way on a clean HEAD. Not seen on a real guest monitor, tablet or DSLR.
 
-## 2026-12-13 - iPad: "not all photos saved" after updating (booth page + iPad + Android tablet apps, unreleased)
+## 2026-12-13 - iPad: "not all photos saved" after updating (booth page + iPad + Android tablet apps, released Android 1.2.99 / iPad 1.1.105)
 
 - **Report (client, iPad app, Tagalog chat):** fine last week; after updating, not all photos were saved on the iPad. No log, no version, no event detail yet: which photos (prints, solo shots, GIF) and where they looked (Photos app or the booth's All photos) are unknown. Nothing below was reproduced on an iPad; these are the gaps found reading the whole save chain (`uploadToDrive` -> `driveFetch` -> `window.__PBLocal.driveAsync` -> `pbSave` -> `PBLocal.drive` -> Documents + `saveToPhotosLibrary`).
 - **Booth page (`protected/src/booth.src.html`, reaches iPads by the booth update and the next app build; also Android and the laptop app offline):**
@@ -45,7 +51,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
   - By design, unchanged: deleting in the Gallery deletes in the app, so "Free up space" in Google Photos or a cleaner app empties All photos too.
 - **Checks:** `scripts/test-tablet-save-chain.mjs` (14 checks, real booth functions with stand-ins + Swift/Kotlin source checks incl. Info.plist keys and no other `.documentDirectory` use); the real `GalleryLinks.kt` and the changed `PBLocal.kt` functions compiled with the Gradle 8.5 Kotlin compiler against stand-in Android classes and passed 14 behaviour checks (one-off harness, not in the repo; the whole app was not compiled). `assemble-booth --check`, `test-booth-startup`, `test-camera-quality`, `test-print-alignment`, `test-last-photo-wait-save`, `test-gif-frame-switch` pass; bridge JS inside the Swift string parses. `test-gif-mp4` fails on the laptop gallery GIF tile (not touched here, failed before). Swift NOT compiled (no Xcode here) and no Android SDK here (CI compiles the app); no iPad or tablet run. origin/main moved to 1.1.183 / Android 1.2.98 / iPad 1.1.104 meanwhile, without these changes; `git merge-file` of PBLocal.kt, PBLocal.swift and booth.src.html onto it is clean.
 
-## 2026-12-13 - 360 videos not saved when guests spin back-to-back (iPhone + Android 360 apps, unreleased)
+## 2026-12-13 - 360 videos not saved when guests spin back-to-back (iPhone + Android 360 apps, released Android 1.2.99 / iOS 1.1.105 / 360 Arm Cam 1.0.8 + 1.0.9)
 
 - **Report (Monique, iPhone 360 booth, offline hotspot, iPad station):** some videos are not saved when 360 shots are back-to-back.
 - **Reproduced** with `scripts/simulate-360-back-to-back.mjs` (rules read from `SpinArmViewController.swift`). Old code: 4 s gaps saved 4/8 guests, Fixed 10 s 4/8, Quick Share mode 2/6, closing with a queue 3/5; desk Start 0.05-1.55 s after a Stop was silently ignored 37.6% of the time and left the camera recording forever 0.5-13.3% (busy main thread).

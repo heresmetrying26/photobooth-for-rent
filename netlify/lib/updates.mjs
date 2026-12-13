@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.184', date: '2026-12-13' },
   { version: '1.1.183', date: '2026-12-13' },
   { version: '1.1.182', date: '2026-12-13' },
   { version: '1.1.181', date: '2026-12-12' },
@@ -474,6 +475,21 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-13', title: 'Desktop 1.1.184, Android 1.2.99, iPad & iPhone 1.1.105, Roving DSLR Bridge 1.1.13 / 1.0.10, 360 Arm Cam 1.0.8 / 1.0.9 & Website: simpler "Are you ready?" screen, no stops between photos, tablet saving fixes, 360 videos saved back-to-back', for: ['website', 'app', 'android', 'ipad'], app: '1.1.184', android: '1.2.99', ipad: '1.1.105',
+    items: [
+      '👋 Guest start screen: "Are you ready?" now shows only the title, Cancel and Tap to start. The step bar, photo count, countdown length and layout name are gone, and the intro animation just says ARE YOU READY?. The second guest monitor and the tablet guest screen (with the laptop app) look the same.',
+      '📸 No stops during the photos: the countdown starts as soon as the guest taps Start (the LET\'S GO card before it is gone), and there is no "Next: photo 2 of 3" message between photos. If your photos wait for a tap, guests still see "Tap for photo 2 of 3".',
+      '💾 iPad and Android tablets, not all photos saved: GIFs and photos that fail to save are now tried again and kept until they are saved, and one bad photo no longer holds up the rest. The tablet now tells you in a box on screen when it could not copy a photo to the Photos app or Gallery, when Photos access is turned off, or when storage is nearly full.',
+      '📁 iPad: your booth photos now also show in the Files app. The first time the updated app opens, it moves its own working files out of the way once. Your events, guest codes and settings are kept.',
+      '🗂️ Android tablets: deleting photos in the Gallery app can no longer empty All photos in the booth by mistake, and the booth now saves to the Gallery when it runs the online version too.',
+      '🔄 360 videos back-to-back (iPhone, iPad and Android 360 screens, and the 360 Arm Cam apps 1.0.9 for iPhone and 1.0.8 for Android): when guests spin one after another, every video is now saved. The next spin can start about a second after the last one stops, the video is finished in the background, and Quick Share closes by itself when the next spin starts. With Quick Share on, a guest whose video was finished in the background gets no QR pop-up, but their video is still on the Sharing Station. Videos left unfinished when the 360 screen was closed are finished the next time you open it.',
+      '⚙️ Setup, step 6 Share now has three tabs: Share & QR, Gallery & copies, and App & device (licence, app updates and diagnostics). The App & device pop-up is gone, and the menu entry opens that tab instead. On the website the third tab is called Diagnostics.',
+      '📱 Roving DSLR Bridge 1.1.13 (Android) and 1.0.10 (iPhone): a new photo editor like the Photographer Desk, with Looks and look strength, Whites, Blacks, Temp, Tint, Vibrance, Clarity, Dehaze, Vignette, Grain, an 8-colour mixer, histogram, Auto fix, before and after, undo and redo, copy and paste settings, and masks, in a dark studio look. Tap the pencil on a photo to edit it straight away. On iPhone you can now pick which photos to send, like on Android.',
+      '🎛️ Photoman phone control page: new dark look with a Light and Dark switch, template and flow settings in a fold-out drawer, a copies counter, printer picker, full-screen QR, an Edited badge and Clear button in the queue, and the main buttons stay at the bottom of the screen.',
+      '💬 Website, AI Support chat: open photobooth4u.netlify.app/support (or /help), or tap the chat button on the help pages. Ask in English or Tagalog/Taglish and send up to 3 photos or screenshots of the problem. Tap Talk to a Human to send the chat to our team or open Messenger.'
+    ]
+  },
   {
     date: '2026-12-13', title: 'Desktop 1.1.183, Android 1.2.98, iPad & iPhone 1.1.104 & Website: easier masks in the Photographer Desk', for: ['website', 'app', 'android', 'ipad'], app: '1.1.183', android: '1.2.98', ipad: '1.1.104',
     items: [

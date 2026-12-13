@@ -476,6 +476,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-13', title: 'Android 1.2.100, iPad & iPhone 1.1.106 and 360 Arm Cam 1.0.9 / 1.0.10: 360 Show QR button, Quick stop for busy events, videos on the way', for: ['android', 'ipad'], android: '1.2.100', ipad: '1.1.106',
+    items: [
+      '✅ 360 videos, new "Video ready: Show QR" button: when a guest\'s video finishes while the next guest is already spinning, or their QR screen closed because the next spin started, tap the button between spins to show that guest their QR. It appears when QR screens are on. With Send straight to Sharing Station, videos go to the station as before.',
+      '⏱️ 360, new Quick stop for busy events: in the 360 settings, with Follow chosen, pick Quick (0.5 s) instead of Normal (1.5 s). Guests can then follow each other about 2 seconds apart instead of 3. If one guest stops in the middle of a spin for more than about 1.5 seconds, Quick makes two videos. Normal stays the default.',
+      '📺 360 Sharing Station: while the booth is still making videos, the screen now says how many more are on the way, so guests know to wait.',
+      '📱 The standalone 360 Arm Cam apps get the same: 1.0.9 for Android and 1.0.10 for iPhone.'
+    ]
+  },
+  {
     date: '2026-12-13', title: 'Desktop 1.1.184, Android 1.2.99, iPad & iPhone 1.1.105, Roving DSLR Bridge 1.1.13 / 1.0.10, 360 Arm Cam 1.0.8 / 1.0.9 & Website: simpler "Are you ready?" screen, no stops between photos, tablet saving fixes, 360 videos saved back-to-back', for: ['website', 'app', 'android', 'ipad'], app: '1.1.184', android: '1.2.99', ipad: '1.1.105',
     items: [
       '👋 Guest start screen: "Are you ready?" now shows only the title, Cancel and Tap to start. The step bar, photo count, countdown length and layout name are gone, and the intro animation just says ARE YOU READY?. The second guest monitor and the tablet guest screen (with the laptop app) look the same.',

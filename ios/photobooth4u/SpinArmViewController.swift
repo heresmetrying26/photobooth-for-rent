@@ -42,6 +42,7 @@ final class SpinArmViewController: UIViewController,
         static let saTrigger = "pb4u_spin_sa_trigger"
         static let saStopMode = "pb4u_spin_sa_stop"
         static let saFixedSec = "pb4u_spin_sa_fixed"
+        static let saTailSec = "pb4u_spin_sa_tail"
         static let skipQuickShare = "pb4u_spin_sa_skip_share"
     }
 
@@ -141,6 +142,7 @@ final class SpinArmViewController: UIViewController,
     private var saTrigger: String = "manual"
     private var saStopMode: String = "follow"
     private var saFixedSec: Double = 8.0
+    private var saTailSec: Double = 1.5     // follow-arm stop: seconds recorded after the arm stops (0.5 = busy events)
     private var skipQuickSharePopup: Bool = false
     private var activePickerKind: PickerKind = .overlayFile
     private var isQuickSharePresented: Bool = false
@@ -189,6 +191,19 @@ final class SpinArmViewController: UIViewController,
     private var onScreenRenderMovedToBackground = false
     /// Raw clips being rendered right now, kept across screens so a reopened screen never renders one twice.
     private static var rawClipsInFlight = Set<String>()
+
+    /// A saved video whose QR screen the guest has not seen: it finished rendering in the background, or a new spin
+    /// closed its QR screen. The "Show QR" card opens it (only useful between spins: the phone is on the arm).
+    private struct ReadyShare {
+        let videoURL: URL
+        let pageUrl: String
+        let eventTitle: String
+        let slug: String
+        let filename: String
+    }
+    private var readyShare: ReadyShare?     // newest one waiting behind the card
+    private var shownShare: ReadyShare?     // the one the open Quick Share screen shows
+    private let readyShareBtn = UIButton(type: .system)
 
     // Calibration wizard tracking
     private var calStep: CalStep = .still
@@ -323,6 +338,8 @@ final class SpinArmViewController: UIViewController,
     private let saTriggerSeg = UISegmentedControl(items: ["Auto Spin", "Manual"])
     private let saStopSeg = UISegmentedControl(items: ["Follow", "8s", "12s", "15s"])
     private let saFpsSeg = UISegmentedControl(items: ["60 FPS", "120 FPS"])
+    private let saTailLabel = UILabel()
+    private let saTailSeg = UISegmentedControl(items: ["Normal (1.5 s)", "Quick (0.5 s)"])
     private let skipShareSwitch = UISwitch()
     private let threshSlider = UISlider()
     private let threshReadoutLabel = UILabel()
@@ -571,12 +588,14 @@ final class SpinArmViewController: UIViewController,
         }
         let fx = ud.double(forKey: Keys.saFixedSec)
         if fx >= 4 && fx <= 30 { saFixedSec = fx }
+        saTailSec = ud.double(forKey: Keys.saTailSec) == 0.5 ? 0.5 : 1.5
         skipQuickSharePopup = ud.bool(forKey: Keys.skipQuickShare)
 
         if isStandaloneMode {
             armConfig.trigger = saTrigger
             armConfig.stopMode = saStopMode
             armConfig.fixedSec = saFixedSec
+            armConfig.tailSec = saTailSec
         }
     }
 
@@ -1651,6 +1670,7 @@ final class SpinArmViewController: UIViewController,
         let nextGuestRecording = phase == .recording || movieOutput.isRecording
         if (skipQuickSharePopup && bgRenderQueue.count < 3) || isBgRendering || nextGuestRecording {
             bgRenderQueue.append((rawURL, opts))
+            publishPendingVideos()
             // Leave the phase alone: Stop already set cooldown, and the next guest's recording may be running now.
             // (Resetting it here restarted the cooldown and could leave the camera recording with nothing to stop it.)
             updateUIState()
@@ -1667,6 +1687,7 @@ final class SpinArmViewController: UIViewController,
         let folderKey = PBLocal.shared.spinContext.folderKey
         let wantPhotos = saveToPhotos
         Self.rawClipsInFlight.insert(rawURL.path)
+        publishPendingVideos()
 
         SpinRenderer.render(sourceURL: rawURL, options: opts, progress: { [weak self] p in
             guard let self = self else { return }
@@ -1712,6 +1733,8 @@ final class SpinArmViewController: UIViewController,
         guard isQuickSharePresented else { return }
         let vc = activeQuickShareVC ?? (presentedViewController as? SpinQuickShareViewController)
         vc?.onDone = nil
+        if readyShare == nil { readyShare = shownShare }
+        shownShare = nil
         activeQuickShareVC = nil
         isQuickSharePresented = false
         vc?.dismiss(animated: true)
@@ -1721,6 +1744,7 @@ final class SpinArmViewController: UIViewController,
     /// render leaves the raw clip in the standalone pending folder, to be rendered when the screen opens again.
     private static func saveRenderWithoutScreen(rawURL: URL, result: Result<URL, Error>, folderKey: String, wantPhotos: Bool) {
         rawClipsInFlight.remove(rawURL.path)
+        defer { PBLocal.shared.setSpinPendingVideos(rawClipsInFlight.count) }
         guard case .success(let renderedURL) = result else { return }
         let saved = PBLocal.shared.saveVideoFile(
             from: renderedURL,
@@ -1751,6 +1775,7 @@ final class SpinArmViewController: UIViewController,
         let folderKey = PBLocal.shared.spinContext.folderKey
         let wantPhotos = saveToPhotos
         Self.rawClipsInFlight.insert(rawURL.path)
+        publishPendingVideos()
 
         SpinRenderer.render(sourceURL: rawURL, options: opts, progress: { [weak self] p in
             guard let self = self else { return }
@@ -1766,6 +1791,50 @@ final class SpinArmViewController: UIViewController,
             self.finishRenderedStandaloneClip(rawURL: rawURL, result: result, folderKey: folderKey, wantPhotos: wantPhotos, isBackground: true)
             self.processNextBgRenderIfNeeded()
         }
+    }
+
+    private func presentQuickShare(_ share: ReadyShare) {
+        let lanBase = PBLocal.shared.lanBase()
+        let vc = SpinQuickShareViewController(
+            videoURL: share.videoURL,
+            localPageURL: lanBase.isEmpty ? "" : "\(lanBase)\(share.pageUrl)",
+            stationURL: PBLocal.shared.stationUrl(),
+            eventTitle: share.eventTitle,
+            slug: share.slug,
+            filename: share.filename,
+            initialOnlineURL: PBLocal.shared.onlineShareUrl(slug: share.slug, filename: share.filename)
+        )
+        vc.onDone = { [weak self] in
+            guard let self = self else { return }
+            self.activeQuickShareVC = nil
+            self.isQuickSharePresented = false
+            self.shownShare = nil
+            if self.phase != .recording { self.phase = .idle }
+            self.updateUIState()
+        }
+        shownShare = share
+        activeQuickShareVC = vc
+        isQuickSharePresented = true
+        updateReadyShareCard()
+        present(vc, animated: true)
+    }
+
+    private func updateReadyShareCard() {
+        // Hidden while the arm may be moving or the screen is busy: nobody can tap the phone then anyway.
+        let busy = phase == .recording || phase == .calibrating || phase == .rendering
+        let covered = isQuickSharePresented || isCleanPreview || isSettingsOpen || isStudioSheetOpen
+        readyShareBtn.isHidden = readyShare == nil || !isStandaloneMode || busy || covered
+    }
+
+    @objc private func didTapReadyShare() {
+        guard let share = readyShare, presentedViewController == nil, !isQuickSharePresented else { return }
+        readyShare = nil
+        presentQuickShare(share)
+    }
+
+    /// Videos recorded but not on the Sharing Station yet; the station shows "N more videos on the way".
+    private func publishPendingVideos() {
+        PBLocal.shared.setSpinPendingVideos(bgRenderQueue.count + Self.rawClipsInFlight.count)
     }
 
     private func updateBgRenderPill() {
@@ -1787,6 +1856,7 @@ final class SpinArmViewController: UIViewController,
         isBackground: Bool
     ) {
         Self.rawClipsInFlight.remove(rawURL.path)
+        defer { publishPendingVideos() }    // after the save below, so the station lists the video before the count drops
         let sourceToSave: URL
         var removeAfterSave: [URL] = []
         switch result {
@@ -1838,11 +1908,13 @@ final class SpinArmViewController: UIViewController,
             return
         }
 
-        let lanBase = PBLocal.shared.lanBase()
-        let localPageURL = lanBase.isEmpty ? "" : "\(lanBase)\(saved.pageUrl)"
-        let stationURL = PBLocal.shared.stationUrl()
+        let share = ReadyShare(videoURL: destURL, pageUrl: saved.pageUrl, eventTitle: saved.eventTitle, slug: saved.slug, filename: saved.filename)
 
         if skipQuickSharePopup || isBackground {
+            if !skipQuickSharePopup {       // QR screens are on: offer this one on the card instead of interrupting
+                readyShare = share
+                updateReadyShareCard()
+            }
             activeQuickShareVC = nil
             showToast("✓ 360 video ready on Sharing Station (\(sentCount))")
             uploadRenderedVideoToDriveIfConfigured(fileURL: destURL, slug: saved.slug, filename: saved.filename)
@@ -1854,25 +1926,7 @@ final class SpinArmViewController: UIViewController,
             lockOverlay.isHidden = true
         }
 
-        let vc = SpinQuickShareViewController(
-            videoURL: destURL,
-            localPageURL: localPageURL,
-            stationURL: stationURL,
-            eventTitle: saved.eventTitle,
-            slug: saved.slug,
-            filename: saved.filename,
-            initialOnlineURL: PBLocal.shared.onlineShareUrl(slug: saved.slug, filename: saved.filename)
-        )
-        vc.onDone = { [weak self] in
-            guard let self = self else { return }
-            self.activeQuickShareVC = nil
-            self.isQuickSharePresented = false
-            if self.phase != .recording { self.phase = .idle }
-            self.updateUIState()
-        }
-        activeQuickShareVC = vc
-        isQuickSharePresented = true
-        present(vc, animated: true)
+        presentQuickShare(share)
         uploadRenderedVideoToDriveIfConfigured(fileURL: destURL, slug: saved.slug, filename: saved.filename)
     }
 
@@ -2282,6 +2336,7 @@ final class SpinArmViewController: UIViewController,
         // Clips still waiting to render stay in the standalone pending folder and render when the screen next opens
         // (queueLeftoverStandaloneClips); one already rendering is saved even after the screen closes.
         bgRenderQueue.removeAll()
+        publishPendingVideos()
         let done = onDismiss
         onDismiss = nil
         dismiss(animated: true) {
@@ -2531,6 +2586,7 @@ final class SpinArmViewController: UIViewController,
         let hideHud = isCleanPreview || isStudioSheetOpen
         topBar.isHidden = hideHud
         bottomBar.isHidden = hideHud
+        updateReadyShareCard()
 
         guard isStandaloneMode && !isPairingScan else {
             previewStageBox.isHidden = true
@@ -3014,7 +3070,22 @@ final class SpinArmViewController: UIViewController,
             saStopSeg.selectedSegmentIndex = 0
         }
         saFpsSeg.selectedSegmentIndex = (targetFps >= 120) ? 1 : 0
+        saTailSeg.selectedSegmentIndex = (saTailSec == 0.5) ? 1 : 0
+        updateTailRowVisibility()
         skipShareSwitch.isOn = skipQuickSharePopup
+    }
+
+    /// The after-stop setting only matters when the video ends by following the arm.
+    private func updateTailRowVisibility() {
+        saTailLabel.isHidden = saStopMode == "fixed"
+        saTailSeg.isHidden = saStopMode == "fixed"
+    }
+
+    @objc private func didChangeSaTail() {
+        saTailSec = saTailSeg.selectedSegmentIndex == 1 ? 0.5 : 1.5
+        UserDefaults.standard.set(saTailSec, forKey: Keys.saTailSec)
+        if isStandaloneMode { armConfig.tailSec = saTailSec }
+        updateUIState()
     }
 
     private func selectMotionPreset(_ preset: SpinRenderer.MotionPreset) {
@@ -3046,6 +3117,7 @@ final class SpinArmViewController: UIViewController,
             armConfig.trigger = saTrigger
             armConfig.stopMode = saStopMode
             armConfig.fixedSec = saFixedSec
+            armConfig.tailSec = saTailSec
             if isPairingScan {
                 isPairingScan = false
                 updateQRScanVisibility()
@@ -3132,6 +3204,7 @@ final class SpinArmViewController: UIViewController,
             armConfig.stopMode = saStopMode
             armConfig.fixedSec = saFixedSec
         }
+        updateTailRowVisibility()
         updateUIState()
     }
 
@@ -3786,6 +3859,22 @@ final class SpinArmViewController: UIViewController,
             stack.leadingAnchor.constraint(equalTo: bottomBar.leadingAnchor, constant: 12),
             stack.trailingAnchor.constraint(equalTo: bottomBar.trailingAnchor, constant: -12)
         ])
+
+        readyShareBtn.setTitle("✓ Video ready — Show QR", for: .normal)
+        readyShareBtn.setTitleColor(.white, for: .normal)
+        readyShareBtn.titleLabel?.font = .systemFont(ofSize: 15, weight: .bold)
+        readyShareBtn.backgroundColor = UIColor(red: 0.11, green: 0.48, blue: 0.27, alpha: 0.96)
+        readyShareBtn.layer.cornerRadius = 20
+        readyShareBtn.contentEdgeInsets = UIEdgeInsets(top: 10, left: 18, bottom: 10, right: 18)
+        readyShareBtn.isHidden = true
+        readyShareBtn.translatesAutoresizingMaskIntoConstraints = false
+        readyShareBtn.addTarget(self, action: #selector(didTapReadyShare), for: .touchUpInside)
+        view.addSubview(readyShareBtn)
+        NSLayoutConstraint.activate([
+            readyShareBtn.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            readyShareBtn.bottomAnchor.constraint(equalTo: bottomBar.topAnchor, constant: -8),
+            readyShareBtn.heightAnchor.constraint(equalToConstant: 40)
+        ])
     }
 
     private func buildQROverlay() {
@@ -3981,7 +4070,12 @@ final class SpinArmViewController: UIViewController,
         trigLabel.font = .systemFont(ofSize: 12.5, weight: .bold)
         trigLabel.textColor = UIColor(white: 0.82, alpha: 1)
 
-        [saTriggerSeg, saStopSeg, saFpsSeg].forEach { seg in
+        saTailLabel.text = "After the arm stops, keep recording (Quick: guests can follow each other 2 s apart)"
+        saTailLabel.font = .systemFont(ofSize: 11.5, weight: .medium)
+        saTailLabel.textColor = UIColor(white: 0.82, alpha: 1)
+        saTailLabel.numberOfLines = 0
+
+        [saTriggerSeg, saStopSeg, saTailSeg, saFpsSeg].forEach { seg in
             seg.selectedSegmentTintColor = UIColor(red: 0.12, green: 0.23, blue: 0.32, alpha: 1)
             seg.setTitleTextAttributes([.foregroundColor: UIColor.white, .font: UIFont.systemFont(ofSize: 12, weight: .bold)], for: .selected)
             seg.setTitleTextAttributes([.foregroundColor: UIColor(white: 0.82, alpha: 1), .font: UIFont.systemFont(ofSize: 12, weight: .semibold)], for: .normal)
@@ -3990,6 +4084,7 @@ final class SpinArmViewController: UIViewController,
         saTriggerSeg.addTarget(self, action: #selector(didChangeSaTrigger), for: .valueChanged)
         saStopSeg.addTarget(self, action: #selector(didChangeSaStopMode), for: .valueChanged)
         saFpsSeg.addTarget(self, action: #selector(didChangeSaFps), for: .valueChanged)
+        saTailSeg.addTarget(self, action: #selector(didChangeSaTail), for: .valueChanged)
 
         let skipLbl = UILabel()
         skipLbl.text = "Send straight to Sharing Station (skip phone QR)"
@@ -4013,7 +4108,7 @@ final class SpinArmViewController: UIViewController,
             self?.openStudioSheet(initialTab: .presets)
         }, for: .touchUpInside)
 
-        [openStudioBtn, trigLabel, saTriggerSeg, saStopSeg, saFpsSeg, skipRow].forEach {
+        [openStudioBtn, trigLabel, saTriggerSeg, saStopSeg, saTailLabel, saTailSeg, saFpsSeg, skipRow].forEach {
             standaloneSettingsStack.addArrangedSubview($0)
         }
 
@@ -4578,6 +4673,7 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func updateUIState() {
+        updateReadyShareCard()
         updateConnPill()
         updatePendingUI()
         updateMeterLayout()

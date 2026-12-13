@@ -221,6 +221,23 @@ class PBLocal {
     private static let guestWifiSsidKey = "pb4u_guest_wifi_ssid"
     private static let guestWifiPassKey = "pb4u_guest_wifi_pass"
 
+    // 360 videos recorded but not yet on the Sharing Station (rendering or waiting). Set by the 360 screen on the main
+    // thread, read by the share server's threads for the station's "videos on the way" note.
+    private let spinPendingLock = NSLock()
+    private var spinPendingCount = 0
+
+    func setSpinPendingVideos(_ count: Int) {
+        spinPendingLock.lock()
+        spinPendingCount = max(0, count)
+        spinPendingLock.unlock()
+    }
+
+    func spinPendingVideos() -> Int {
+        spinPendingLock.lock()
+        defer { spinPendingLock.unlock() }
+        return spinPendingCount
+    }
+
     func guestWifi() -> (ssid: String, pass: String)? {
         let ud = UserDefaults.standard
         let ssid = (ud.string(forKey: PBLocal.guestWifiSsidKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

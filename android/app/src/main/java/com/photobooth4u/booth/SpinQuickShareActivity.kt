@@ -52,6 +52,10 @@ class SpinQuickShareActivity : AppCompatActivity() {
         const val EXTRA_ONLINE_URL = "online_url"
         /** The 360 screen's spin trigger (°/s); 0 = do not watch the arm. */
         const val EXTRA_SPIN_START_DPS = "spin_start_dps"
+        /** Set when the next guest's spin closed this screen, so the 360 screen keeps a "Show QR" button for it. */
+        @Volatile var closedBySpin = false
+        /** Uploads running now (slug/filename -> who to tell), so reopening a QR screen never sends a clip twice. */
+        private val uploading = HashMap<String, MutableList<(String, String) -> Unit>>()
 
         private const val DRIVE_SCRIPT_URL =
             "https://script.google.com/macros/s/AKfycbxv0WfF9rxFY9QlseCoSjrA7vePwHE-Uc8QTURZYyN6yIzcTj4SIlktEWT6Xnaw6Pv9OA/exec"
@@ -121,6 +125,16 @@ class SpinQuickShareActivity : AppCompatActivity() {
                 return
             }
 
+            val uploadKey = "$slug/$filename"
+            synchronized(uploading) {
+                val waiting = uploading[uploadKey]
+                if (waiting != null) {
+                    if (onResult != null) waiting.add(onResult)
+                    return
+                }
+                uploading[uploadKey] = mutableListOf<(String, String) -> Unit>().apply { if (onResult != null) add(onResult) }
+            }
+
             Thread({
                 var cloudUrl = ""
                 var statusNote = "Local Wi-Fi QR & Share ready (cloud upload busy)"
@@ -179,7 +193,8 @@ class SpinQuickShareActivity : AppCompatActivity() {
                 if (cloudUrl.isNotEmpty() && slug.isNotEmpty() && filename.isNotEmpty()) {
                     PBLocal.setOnlineShareUrl(slug, filename, cloudUrl)
                 }
-                onResult?.invoke(cloudUrl, statusNote)
+                val waiting = synchronized(uploading) { uploading.remove(uploadKey) } ?: mutableListOf()
+                for (tell in waiting) tell(cloudUrl, statusNote)
             }, "pb-spin-upload").start()
         }
     }
@@ -228,6 +243,7 @@ class SpinQuickShareActivity : AppCompatActivity() {
                 if (spinAboveSince == 0L) spinAboveSince = now
                 else if (now - spinAboveSince >= 320L) {
                     spinAboveSince = 0L
+                    closedBySpin = true
                     finish()
                 }
             } else {

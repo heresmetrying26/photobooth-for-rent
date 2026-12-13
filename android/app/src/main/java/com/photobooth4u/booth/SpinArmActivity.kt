@@ -114,6 +114,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         private const val KEY_TRIGGER = "sa_trigger"
         private const val KEY_STOP_MODE = "sa_stop"
         private const val KEY_FIXED_SEC = "sa_fixed"
+        private const val KEY_TAIL_SEC = "sa_tail"
         private const val KEY_SKIP_SHARE = "sa_skip_share"
 
         private val SEND_URL_RE = Regex("^(https?://[^/\\s]+/send/[A-Za-z0-9]+)")
@@ -167,6 +168,18 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
     private var saTrigger: String = "manual"
     private var saStopMode: String = "follow"
     private var saFixedSec: Double = 8.0
+    private var saTailSec: Double = 1.5    // follow-arm stop: seconds recorded after the arm stops (0.5 = busy events)
+    private lateinit var tailLabel: TextView
+    private lateinit var tailRow: LinearLayout
+    private lateinit var tailNormalBtn: Button
+    private lateinit var tailQuickBtn: Button
+
+    /** A saved video whose QR screen the guest has not seen: it finished rendering in the background, or a new spin
+     *  closed its QR screen. The "Show QR" button opens it (only useful between spins: the phone is on the arm). */
+    private data class ReadyShare(val videoPath: String, val pageUrl: String, val eventTitle: String, val slug: String, val filename: String)
+    private var readyShare: ReadyShare? = null    // newest one waiting behind the button
+    private var shownShare: ReadyShare? = null    // the one the last opened QR screen showed
+    private lateinit var readyShareBtn: Button
     private var skipQuickSharePopup: Boolean = false
     private var saveToGallery: Boolean = false
 
@@ -395,6 +408,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        if (SpinQuickShareActivity.closedBySpin) {
+            SpinQuickShareActivity.closedBySpin = false
+            if (readyShare == null) readyShare = shownShare
+            updateReadyShareCard()
+        }
         if (::appUpdater.isInitialized) appUpdater.onResume()
         if (hasGyro && gyroSensor != null) {
             sensorManager.registerListener(this, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
@@ -606,11 +624,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         saStopMode = if (stop in listOf("follow", "fixed")) stop else "follow"
         saFixedSec = sp.getFloat(KEY_FIXED_SEC, 8f).toDouble().coerceIn(4.0, 30.0)
         skipQuickSharePopup = sp.getBoolean(KEY_SKIP_SHARE, false)
+        saTailSec = if (sp.getFloat(KEY_TAIL_SEC, 1.5f) == 0.5f) 0.5 else 1.5
 
         if (isStandaloneMode) {
             armConfig.trigger = saTrigger
             armConfig.stopMode = saStopMode
             armConfig.fixedSec = saFixedSec
+            armConfig.tailSec = saTailSec
         }
     }
 
@@ -1155,6 +1175,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     private fun renderAndSaveStandaloneClip(rawFile: File) {
         rawClipsInFlight.add(rawFile.absolutePath)
+        publishPendingVideos()
         val snapLook = studioLook.copy()
         if (isThermallyThrottled && snapLook.quality > 720) {
             snapLook.quality = 720
@@ -1206,6 +1227,8 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
                 cleanupList.add(finalSrc)
             }
             rawClipsInFlight.remove(rawFile.absolutePath)
+            // After the save in finishSaveAndShare, so the station lists the video before the count drops.
+            mainHandler.post { publishPendingVideos() }
             if (onScreenRenderMovedToBackground) {
                 // The next guest started spinning during this render: finish it like a background render (no QR screen).
                 onScreenRenderMovedToBackground = false
@@ -1257,6 +1280,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         val musicFile = resolveActiveMusicFile()
         for (f in usable) {
             rawClipsInFlight.add(f.absolutePath)
+            publishPendingVideos()
             bgRenderQueue.addLast(BgRenderJob(f, snapLook, overlayBmp, overlayKey, musicFile))
         }
         showToast("Finishing ${usable.size} 360 video${if (usable.size == 1) "" else "s"} from earlier…")
@@ -1290,6 +1314,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             if (res.isSuccess) cleanupList.add(finalSrc)
             rawClipsInFlight.remove(job.rawFile.absolutePath)
             finishSaveAndShare(finalSrc, cleanupList, fromBgQueue = true)
+            publishPendingVideos()
             processNextBgRenderIfNeeded()
         }
     }
@@ -1333,12 +1358,14 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         updateUIState()
 
-        val lanBase = store.lanBase()
-        val localPage = if (lanBase.isNotEmpty()) "$lanBase${saved.pageUrl}" else ""
-        val stUrl = store.stationUrl()
+        val share = ReadyShare(saved.destFile.absolutePath, saved.pageUrl, saved.eventTitle, saved.slug, saved.filename)
 
         if (fromBgQueue || skipQuickSharePopup || isFinishing || isDestroyed) {
             if (!isFinishing && !isDestroyed) {
+                if (!skipQuickSharePopup) {    // QR screens are on: offer this one on the button instead of interrupting
+                    readyShare = share
+                    updateReadyShareCard()
+                }
                 showToast("✓ 360 video ready on Sharing Station ($sentCount)")
             }
             SpinQuickShareActivity.uploadClipInBackground(applicationContext, saved.destFile, saved.slug, saved.filename)
@@ -1350,17 +1377,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             lockOverlay.visibility = View.GONE
         }
 
-        val i = Intent(this, SpinQuickShareActivity::class.java).apply {
-            putExtra(SpinQuickShareActivity.EXTRA_VIDEO_PATH, saved.destFile.absolutePath)
-            putExtra(SpinQuickShareActivity.EXTRA_LOCAL_PAGE_URL, localPage)
-            putExtra(SpinQuickShareActivity.EXTRA_STATION_URL, stUrl)
-            putExtra(SpinQuickShareActivity.EXTRA_EVENT_TITLE, saved.eventTitle)
-            putExtra(SpinQuickShareActivity.EXTRA_SLUG, saved.slug)
-            putExtra(SpinQuickShareActivity.EXTRA_FILENAME, saved.filename)
-            putExtra(SpinQuickShareActivity.EXTRA_ONLINE_URL, PBLocal.onlineShareUrl(saved.slug, saved.filename))
-            putExtra(SpinQuickShareActivity.EXTRA_SPIN_START_DPS, if (isThresholdCalibrated && armConfig.trigger == "arm") startThresholdDps else 0.0)
-        }
-        startActivity(i)
+        openQuickShare(share)
     }
 
     // MARK: - Gyroscope Listener & State Machine (~50 Hz)
@@ -2095,6 +2112,18 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         bottomBar.addView(pendingBtn)
 
+        readyShareBtn = hudBtn("✓ Video ready — Show QR", "#1C7A45") {
+            val share = readyShare
+            if (share != null && phase != ArmPhase.RECORDING && phase != ArmPhase.CALIBRATING && phase != ArmPhase.RENDERING) {
+                readyShare = null
+                updateReadyShareCard()
+                openQuickShare(share)
+            }
+        }
+        readyShareBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(42)).apply { bottomMargin = px(6) }
+        readyShareBtn.visibility = View.GONE
+        bottomBar.addView(readyShareBtn)
+
         bgRenderPill = TextView(this).apply {
             textSize = 11.5f
             setTypeface(null, Typeface.BOLD)
@@ -2428,6 +2457,26 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             stopRow.addView(b)
         }
         standaloneSettingsBox.addView(stopRow)
+
+        // Follow mode only: how long to keep recording once the arm stops
+        tailLabel = TextView(this).apply {
+            text = "After the arm stops, keep recording (Quick: guests can follow each other 2 s apart)"
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#D1D1D1"))
+            setPadding(0, 0, 0, px(4))
+        }
+        standaloneSettingsBox.addView(tailLabel)
+        tailRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(6) }
+        }
+        tailNormalBtn = hudBtn("Normal 1.5s", "#C93D27") { setStandaloneTail(1.5) }
+        tailQuickBtn = hudBtn("Quick 0.5s", "#26FFFFFF") { setStandaloneTail(0.5) }
+        for (b in listOf(tailNormalBtn, tailQuickBtn)) {
+            b.layoutParams = LinearLayout.LayoutParams(0, px(36), 1f).apply { rightMargin = px(4) }
+            tailRow.addView(b)
+        }
+        standaloneSettingsBox.addView(tailRow)
 
         // FPS row
         val fpsRow = LinearLayout(this).apply {
@@ -2773,6 +2822,7 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
             armConfig.trigger = saTrigger
             armConfig.stopMode = saStopMode
             armConfig.fixedSec = saFixedSec
+            armConfig.tailSec = saTailSec
         } else {
             startHeartbeatIfNeeded()
         }
@@ -2785,6 +2835,13 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         saStopMode = mode; saFixedSec = fixed
         armConfig.stopMode = mode; armConfig.fixedSec = fixed
         prefs().edit().putString(KEY_STOP_MODE, mode).putFloat(KEY_FIXED_SEC, fixed.toFloat()).apply()
+        syncSettingsUI(); updateUIState()
+    }
+
+    private fun setStandaloneTail(sec: Double) {
+        saTailSec = sec
+        armConfig.tailSec = sec
+        prefs().edit().putFloat(KEY_TAIL_SEC, sec.toFloat()).apply()
         syncSettingsUI(); updateUIState()
     }
 
@@ -3216,6 +3273,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         stop8Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec < 10.0) "#C93D27" else "#26FFFFFF", 10)
         stop12Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 10.0 && saFixedSec < 14.0) "#C93D27" else "#26FFFFFF", 10)
         stop15Btn.background = pillBg(if (saStopMode == "fixed" && saFixedSec >= 14.0) "#C93D27" else "#26FFFFFF", 10)
+        tailNormalBtn.background = pillBg(if (saTailSec != 0.5) "#C93D27" else "#26FFFFFF", 10)
+        tailQuickBtn.background = pillBg(if (saTailSec == 0.5) "#C93D27" else "#26FFFFFF", 10)
+        val tailVis = if (saStopMode == "fixed") View.GONE else View.VISIBLE
+        tailLabel.visibility = tailVis
+        tailRow.visibility = tailVis
         fps60Btn.background = pillBg(if (targetFps == 60) "#C93D27" else "#26FFFFFF", 10)
         fps120Btn.background = pillBg(if (targetFps == 120) "#C93D27" else "#26FFFFFF", 10)
         deskSummaryLabel.text = if (sendUrl.isEmpty()) "Not paired with Laptop 360 Desk yet."
@@ -3269,7 +3331,37 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
     }
 
+    private fun updateReadyShareCard() {
+        if (!::readyShareBtn.isInitialized) return
+        // Hidden while the arm may be moving or the screen is busy: nobody can tap the phone then anyway.
+        val busy = phase == ArmPhase.RECORDING || phase == ArmPhase.CALIBRATING || phase == ArmPhase.RENDERING
+        readyShareBtn.visibility = if (readyShare != null && isStandaloneMode && !busy) View.VISIBLE else View.GONE
+    }
+
+    private fun openQuickShare(share: ReadyShare) {
+        val lanBase = store.lanBase()
+        shownShare = share
+        SpinQuickShareActivity.closedBySpin = false
+        val i = Intent(this, SpinQuickShareActivity::class.java).apply {
+            putExtra(SpinQuickShareActivity.EXTRA_VIDEO_PATH, share.videoPath)
+            putExtra(SpinQuickShareActivity.EXTRA_LOCAL_PAGE_URL, if (lanBase.isNotEmpty()) "$lanBase${share.pageUrl}" else "")
+            putExtra(SpinQuickShareActivity.EXTRA_STATION_URL, store.stationUrl())
+            putExtra(SpinQuickShareActivity.EXTRA_EVENT_TITLE, share.eventTitle)
+            putExtra(SpinQuickShareActivity.EXTRA_SLUG, share.slug)
+            putExtra(SpinQuickShareActivity.EXTRA_FILENAME, share.filename)
+            putExtra(SpinQuickShareActivity.EXTRA_ONLINE_URL, PBLocal.onlineShareUrl(share.slug, share.filename))
+            putExtra(SpinQuickShareActivity.EXTRA_SPIN_START_DPS, if (isThresholdCalibrated && armConfig.trigger == "arm") startThresholdDps else 0.0)
+        }
+        startActivity(i)
+    }
+
+    /** Videos recorded but not on the Sharing Station yet; the station shows "N more videos on the way". */
+    private fun publishPendingVideos() {
+        PBLocal.spinPendingVideos = rawClipsInFlight.size
+    }
+
     private fun updateUIState() {
+        updateReadyShareCard()
         connPill.text = if (isStandaloneMode) "● Standalone 360" else if (deskConnected) "● $deskLaptopName" else if (sendUrl.isEmpty()) "○ Not paired" else "○ Reconnecting…"
         connPill.background = pillBg(if (isStandaloneMode) "#333A8EFA" else if (deskConnected) "#332EA66B" else "#33C96827", 10)
 

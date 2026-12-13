@@ -796,6 +796,7 @@ class LocalShareServer(private val store: PBLocal) {
             if (folder == null) {
                 val empty = JSONObject().put("ok", true).put("slug", JSONObject.NULL).put("files", JSONArray())
                 if (wifi != null) empty.put("wifi", wifi)
+                empty.put("pending", PBLocal.spinPendingVideos)
                 return sendJson(out, 200, empty.toString())
             }
             val dir = store.dirOf(folder)
@@ -822,6 +823,7 @@ class LocalShareServer(private val store: PBLocal) {
             }
             val listObj = JSONObject().put("ok", true).put("slug", folder.slug).put("name", store.galleryTitle(folder)).put("count", arr.length()).put("files", arr)
             if (wifi != null) listObj.put("wifi", wifi)
+            listObj.put("pending", PBLocal.spinPendingVideos)
             return sendJson(out, 200, listObj.toString())
         }
         val slug = folder?.slug ?: ""

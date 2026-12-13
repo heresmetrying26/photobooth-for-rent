@@ -376,6 +376,7 @@ class LocalShareServer {
                 let wifiObj: [String: Any]? = PBLocal.shared.guestWifi().map { ["ssid": $0.ssid, "pass": $0.pass] }
                 guard let f = folder else {
                     var empty: [String: Any] = ["ok": true, "slug": NSNull(), "files": [Any]()]
+                    empty["pending"] = PBLocal.shared.spinPendingVideos()
                     if let w = wifiObj { empty["wifi"] = w }
                     let emptyData = (try? JSONSerialization.data(withJSONObject: empty)) ?? Data("{\"ok\":true,\"slug\":null,\"files\":[]}".utf8)
                     sendResponse(sock, status: 200, type: "application/json; charset=utf-8", body: emptyData, headOnly: headOnly)
@@ -419,6 +420,7 @@ class LocalShareServer {
                     "files": arr
                 ]
                 if let w = wifiObj { jsonObj["wifi"] = w }
+                jsonObj["pending"] = PBLocal.shared.spinPendingVideos()
                 let data = (try? JSONSerialization.data(withJSONObject: jsonObj)) ?? Data("{\"ok\":true,\"files\":[]}".utf8)
                 sendResponse(sock, status: 200, type: "application/json; charset=utf-8", body: data, headOnly: headOnly)
                 return

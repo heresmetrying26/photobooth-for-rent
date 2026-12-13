@@ -1564,7 +1564,8 @@
       font-weight: 700;
     }
 
-    .print-steps .paper-bad {
+    .print-steps .paper-bad,
+    .pr-nopaper {
       display: block;
       margin-top: 4px;
       padding: 6px 9px;
@@ -23586,6 +23587,12 @@
       background: #ecfdf3;
       color: #166534;
       border-color: #bbf7d0;
+    }
+
+    .pr-card-badge.bad {
+      background: #fdecea;
+      color: #9b2c1f;
+      border-color: #f3b8b0;
     }
 
     /* "Where prints go": one line per kind of template, so it is clear which printer each one uses */
@@ -46454,6 +46461,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (fpp) fpp.addEventListener('change', function () {
           flipPrinterPool = fpp.value;
           refreshFlipPoolUI();
+          warnIfNoPaper(flipPrinterPool);
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
         var fpm = document.getElementById('flipPoolModeSelect');
@@ -46480,7 +46488,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var opt0 = document.createElement('option'); opt0.value = ''; opt0.textContent = 'None (single printer)'; poolSel.appendChild(opt0);
           if (typeof helperOn !== 'undefined' && helperOn && typeof helper !== 'undefined' && helper && helper.ok && Array.isArray(helper.printers)) {
             helper.printers.forEach(function (n) {
-              var o = document.createElement('option'); o.value = n; o.textContent = n; poolSel.appendChild(o);
+              var o = document.createElement('option'); o.value = n; o.textContent = printerOptionLabel(n); poolSel.appendChild(o);
             });
           }
           if (curVal && ![...poolSel.options].some(function (o) { return o.value === curVal; })) {
@@ -63806,6 +63814,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function isInstaxPrinter(n) { try { return !!(window._instax && window._instax.isInstaxName(n)); } catch (e) { return false; } }
       const DYE_SUB_PRINTER_RE = /(?:^|[^a-z0-9])(?:selphy|cp[\s_-]?[a-z]?\d{2,4}[a-z]{0,2}|dnp|(?:dp[\s_-]?)?ds[\s_-]?(?:rx\d*[a-z]*|\d+[a-z]{0,2})|rx1(?:hs)?|(?:dp[\s_-]?)?qw[\s_-]?410|sl[\s_-]?620|hiti|mitsubishi|kodak|citizen|sinfonia|shinko)(?=$|[^a-z0-9])|hiti|dye[\s_-]?sub/i;
       function isDyeSubPrinter(name) { return DYE_SUB_PRINTER_RE.test(String(name || '')); }
+      // "Printers" that never put anything on paper (Print to PDF, XPS, OneNote, Fax...). A client's booth was set to Microsoft
+      // Print to PDF, so Windows asked where to save a file on every print. Matched by name (the list is names only). It only
+      // warns, the choice is still allowed. A Hot Folder is a real way of printing, whatever its folder is called.
+      function isNoPaperPrinter(name) {
+        const n = String(name || '');
+        return !/^hot folder/i.test(n) && /pdf|xps document|onenote|\bfax\b|anydesk|teamviewer/i.test(n);
+      }
+      function printerOptionLabel(name) { return isNoPaperPrinter(name) ? name + ' (won’t print on paper)' : name; }
+      function noPaperWarning(name) {
+        return '“' + name + '” won’t print on paper' + (/pdf|xps/i.test(name) ? ': it only makes a file, so a Save box pops up on every print' : '') + '. Choose your real printer.';
+      }
+      function warnIfNoPaper(name) { if (isNoPaperPrinter(name)) showToast(noPaperWarning(name), 8000); }
       const DRIVER_PAPER_KEY = 'pb_driver_paper_map';
       let driverPaperMap = {};
       try { driverPaperMap = JSON.parse(localStorage.getItem(DRIVER_PAPER_KEY) || '{}') || {}; } catch (e) { driverPaperMap = {}; }
@@ -65061,7 +65081,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; printerSelect.appendChild(o); return o; };
         if (helperOn && helper.ok) {
           add('', '\u2014 Choose a printer \u2014');
-          helper.printers.forEach(n => add(n, n));
+          helper.printers.forEach(n => add(n, printerOptionLabel(n)));
           if (cur && !helper.printers.includes(cur)) add(cur, cur + ' (not found)');
           if (ixAvail) add('__instax_connect__', '+ Connect an Instax printer (Bluetooth)…');
         } else if (ixAvail && ixList.length > 0) {
@@ -65093,9 +65113,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         refreshPrinterHint();
         try { updateAutoPrintUI(); } catch (e) { }
         try { refreshSecondPrinterUI(); } catch (e) { }
+        warnIfNoPaper(v);
+        const optBox = document.getElementById('printerOptionsBox');
+        if (optBox && isNoPaperPrinter(v)) optBox.style.display = 'none';      // the last printer's "settings opened" note
         // In the desktop app, selecting a printer is also the setup step: open its
         // driver preferences (Windows) or the helper's available driver options (Mac).
-        if (DESKTOP && v && printerSetupBtn && !isInstaxPrinter(v)) printerSetupBtn.click();
+        if (DESKTOP && v && printerSetupBtn && !isInstaxPrinter(v) && !isNoPaperPrinter(v)) printerSetupBtn.click();
       });
       function refreshPrinterHint() {
         const name = wholePrinterFor(printSize);        // Printer 1 = whole pages; strip templates have their own card
@@ -65105,7 +65128,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (p1Badge) {
           const p1Ready = !!(name && (!helperOn || !helper || !helper.ok || (helper.printers || []).includes(name)));
           p1Badge.textContent = name || 'Not chosen';
-          p1Badge.className = 'pr-card-badge' + (p1Ready ? ' ready' : '');
+          p1Badge.className = 'pr-card-badge' + (isNoPaperPrinter(name) ? ' bad' : p1Ready ? ' ready' : '');
         }
         try { maybeShowHitiNotice(isHitiPrinter(name) ? name : (printSize && printerMap['strip:' + printSize]) || ''); } catch (e) { }
         // Strip-capable paper (4R and wider): say Printer 1 is for whole-page templates, and show where each kind of template prints.
@@ -65118,7 +65141,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             rn.hidden = !stripCapable;
             if (stripCapable) {
               const strips = printerMap['strip:' + printSize] || name, nowStrip = !!(stripTwoUp(printSize) && !sizedPhoto());
-              const row = (label, p, now) => '<div class="rn-row"><span class="rn-k">' + label + '</span><span class="rn-v' + (p ? '' : ' rn-bad') + '">' + (p ? escHtml(p) : 'No printer chosen') + '</span>' + (now ? '<span class="rn-now">open now</span>' : '') + '</div>';
+              const row = (label, p, now) => '<div class="rn-row"><span class="rn-k">' + label + '</span><span class="rn-v' + (p && !isNoPaperPrinter(p) ? '' : ' rn-bad') + '">' + (p ? escHtml(printerOptionLabel(p)) : 'No printer chosen') + '</span>' + (now ? '<span class="rn-now">open now</span>' : '') + '</div>';
               rn.innerHTML = '<div class="rn-title">Where prints go</div>'
                 + row('Strip templates <small>2 strips on one sheet, auto-cut</small>', strips, nowStrip)
                 + row(escHtml(paperFor(printSize).name) + ' photo templates <small>whole page</small>', name, !nowStrip);
@@ -65140,6 +65163,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           else if (LAPTOP_PRINT && !helper.printers.length) printerHelperHint.textContent = 'No printers found on this computer. For Bluetooth, pair the printer in system settings and install its driver if required.';
           else if (!name) printerHelperHint.textContent = (lanStationActive() ? 'Laptop Print Station connected. ' : 'Print Helper connected. ') + 'Choose the printer for this paper size.';
           else if (helper.printers.length && !helper.printers.includes(name)) printerHelperHint.textContent = 'No printer on ' + (lanStationActive() ? 'that laptop' : 'this computer') + ' is called “' + name + '”. Pick one from the list.';
+          else if (isNoPaperPrinter(name)) printerHelperHint.innerHTML = '<span class="pr-nopaper">' + escHtml(noPaperWarning(name)) + '</span>';
           else printerHelperHint.textContent = lanStationActive()
             ? 'Prints go over Wi-Fi straight to “' + name + '” on the laptop — zero pop-ups.'
             : 'Prints go straight to “' + name + '” — no dialog.';
@@ -65201,6 +65225,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return paperChecks[k];
       }
       function paperLine(name, paper, sizeName) {
+        if (isNoPaperPrinter(name)) return '<span class="paper-bad">' + escHtml(noPaperWarning(name)) + '</span>';
         if (!name || !paper || paper.receipt || isInstaxPrinter(name)) return '';
         const explicit = driverPaperFor(name, printSize);
         if (explicit === 'driver' && isHitiPrinter(name)) {
@@ -65877,7 +65902,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const badge = document.createElement('span');
           const ready = !!(entry.name && printers.includes(entry.name) && entry.name !== pname);
           const roleTag = ready ? (mode === 'extra' && chosenSize && paperFor(chosenSize) ? (' · ' + paperFor(chosenSize).name) : ' · Share') : '';
-          badge.className = 'pr-card-badge' + (ready ? ' ready' : '');
+          badge.className = 'pr-card-badge' + (isNoPaperPrinter(entry.name) ? ' bad' : ready ? ' ready' : '');
           badge.textContent = (entry.name || 'Not chosen') + roleTag;
           const rmBtn = document.createElement('button'); rmBtn.type = 'button'; rmBtn.className = 'pr-remove-btn'; rmBtn.textContent = 'Remove';
           rmBtn.addEventListener('click', (e) => {
@@ -65907,7 +65932,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const addOpt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
           const others = printers.filter(n => n !== pname);
           addOpt('', others.length ? ('\u2014 Choose Printer ' + cardNum + ' \u2014') : 'No other printer connected yet (connect & Refresh)');
-          others.forEach(n => addOpt(n, n));
+          others.forEach(n => addOpt(n, printerOptionLabel(n)));
           if (entry.name && entry.name !== pname && !others.includes(entry.name)) addOpt(entry.name, entry.name + ' (not found)');
           sel.value = entry.name && [...sel.options].some(o => o.value === entry.name) ? entry.name : '';
           sel.addEventListener('change', () => {
@@ -65917,8 +65942,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             extraCardOpen[idx] = true;
             saveExtraPrinters(next);
             refreshExtraPrintersUI();
+            warnIfNoPaper(sel.value);
           });
           card.append(selLbl, sel);
+          if (isNoPaperPrinter(sel.value)) {
+            const np = document.createElement('p'); np.className = 'pr-nopaper'; np.textContent = noPaperWarning(sel.value);
+            card.appendChild(np);
+          }
 
           const on = !!sel.value;
           const actRow = document.createElement('div');
@@ -66070,14 +66100,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           sel.innerHTML = '';
           const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
           add('', wholeP ? ('Same as Printer 1 (' + wholeP + ')') : 'Same as Printer 1');
-          list.forEach(n => add(n, n));
+          list.forEach(n => add(n, printerOptionLabel(n)));
           if (stripSaved && !list.includes(stripSaved)) add(stripSaved, stripSaved + ' (not found)');
           sel.value = stripSaved;
         }
         if (badge) {
           const ok = !!(effectiveStripP && list.includes(effectiveStripP));
           badge.textContent = distinct ? stripSaved : (wholeP ? 'Same as Printer 1' : 'Not chosen');
-          badge.className = 'pr-card-badge' + (ok ? ' ready' : '');
+          badge.className = 'pr-card-badge' + (isNoPaperPrinter(effectiveStripP) ? ' bad' : ok ? ' ready' : '');
         }
         if (setupBtn) {
           const canCfg = (DESKTOP || (!lanStationActive() && helperOn && helper.ok && helperAtLeast('1.1.7'))) && !!effectiveStripP && list.includes(effectiveStripP) && !isInstaxPrinter(effectiveStripP);
@@ -66088,7 +66118,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (!paperChecks[pk2]) checkPaper(effectiveStripP, paper, true);
           const pChk2 = paperChecks[pk2];
           if (hint) {
-            if (distinct) {
+            if (isNoPaperPrinter(effectiveStripP)) {
+              hint.innerHTML = '<span class="pr-nopaper">' + escHtml(noPaperWarning(effectiveStripP)) + '</span>';
+            } else if (distinct) {
               hint.textContent = 'Strip templates print on \u201c' + stripSaved + '\u201d' + (pChk2 && pChk2.state === 'ok' ? ' (paper: ' + pChk2.name + ')' : '') + ', with the settings below. Whole 4\u00d76 photo templates print on \u201c' + (wholeP || 'Printer 1') + '\u201d.';
             } else if (pChk2 && pChk2.state === 'ok') {
               hint.textContent = 'Strip templates print on \u201c' + effectiveStripP + '\u201d (paper: ' + pChk2.name + '). Nothing else to set.';
@@ -66147,6 +66179,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         refreshStripPrinterUI();
         try { refreshPhotoFitUI(); } catch (e) { }
         try { updateAutoPrintUI(); } catch (e) { }
+        warnIfNoPaper(v);
       });
       const stripDriverPaperSel = document.getElementById('stripDriverPaperSelect');
       if (stripDriverPaperSel) stripDriverPaperSel.addEventListener('change', () => {
@@ -67482,6 +67515,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             try { applyTierPrinters(); } catch (e) { }
             try { refreshTierUI();refreshLayoutTierRow(); refreshPrintUI(); refreshStep4Printer(); } catch (e) { }
             showToast(sel.value ? p[2] + ' layouts now print on “' + sel.value + '” (this device).' : p[2] + ' layouts use the printer for their paper size again.', 4000);
+            warnIfNoPaper(sel.value);
           });
         });
       })();
@@ -77660,6 +77694,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var pLabel = paper ? paper.name : (sz || '');
           if (typeof useStation === 'function' && useStation()) return { ok: true, text: 'Print Station' + (pLabel ? ' \u00B7 ' + pLabel : '') };
           var pname = typeof activePrintTargetName === 'function' ? activePrintTargetName(sz) : '';
+          if (pname && isNoPaperPrinter(pname)) return { ok: false, text: noPaperWarning(pname) };
           if (pname) return { ok: true, text: pname + (pLabel ? ' \u00B7 ' + pLabel : '') };
           if (typeof lanStationQueueNoPrinter === 'function' && lanStationQueueNoPrinter()) return { ok: true, text: 'Laptop Print Station (Queue)' + (pLabel ? ' \u00B7 ' + pLabel : '') };
           if (pLabel) return { ok: false, text: 'No printer set for ' + pLabel + ' \u2014 pick one in Setup \u2192 Printer' };
@@ -84444,6 +84479,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { if (window._syncColorAdjToPrinter) window._syncColorAdjToPrinter(); } catch (e) { }
           try { refreshPrintUI(); refreshPrintSummary(); } catch (e) { }
           deskUpdatePrinterBadge();
+          if (isNoPaperPrinter(hName)) { deskPrSetStatus(noPaperWarning(hName), true); warnIfNoPaper(hName); return; }
           deskPrSetStatus('Printer set to ' + hName + ' \u2713 (synced with main booth)', false);
           return;
         }
@@ -88758,9 +88794,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var lanP = sizeKey ? printerFor(sizeKey) : '';
           if (lanP && has('helper:' + lanP)) return 'helper:' + lanP;
           if (lanStationQueueNoPrinter() && has('lan-station')) return 'lan-station';
-          if (helper && helper.ok && Array.isArray(helper.printers) && helper.printers.length && has('helper:' + helper.printers[0])) {
-            return 'helper:' + helper.printers[0];
-          }
+          var lanFirst = helper && helper.ok && Array.isArray(helper.printers) ? helper.printers.filter(function (n) { return !isNoPaperPrinter(n); })[0] : '';
+          if (lanFirst && has('helper:' + lanFirst)) return 'helper:' + lanFirst;
           return (printerIds && printerIds.length) ? printerIds[0] : '';
         }
         if (paper && paper.receipt && isBtThermalRoute() && has('bt')) return 'bt';
@@ -88775,9 +88810,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (wp && !wp.dialog && wp.ip && has('wifi:' + wp.ip)) return 'wifi:' + wp.ip;
         }
         if (paper && paper.receipt && btThermalOn && isBtThermalAvailable() && has('bt')) return 'bt';
-        if (helperOn && helper && helper.ok && Array.isArray(helper.printers) && helper.printers.length && has('helper:' + helper.printers[0])) {
-          return 'helper:' + helper.printers[0];
-        }
+        // Nothing chosen: never pick Fax or Print to PDF by ourselves just because it is first in the computer's list.
+        var first = helperOn && helper && helper.ok && Array.isArray(helper.printers) ? helper.printers.filter(function (n) { return !isNoPaperPrinter(n); })[0] : '';
+        if (first && has('helper:' + first)) return 'helper:' + first;
         if (has('dialog')) return 'dialog';
         return (printerIds && printerIds.length) ? printerIds[0] : '';
       }
@@ -89959,7 +89994,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var cur = printerFor(ST.paper) || ''; sel.innerHTML = '';
         var add = function (v, t) { var o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
         add('', '— Choose a printer —');
-        (helper.printers || []).forEach(function (n) { add(n, n); });
+        (helper.printers || []).forEach(function (n) { add(n, printerOptionLabel(n)); });
         if (cur && (helper.printers || []).indexOf(cur) < 0) add(cur, cur + ' (not found)');
         sel.value = cur;
       }
@@ -90409,6 +90444,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var v = e.target.value, k = printerKey(ST.paper);
         if (v) printerMap[k] = v; else delete printerMap[k];
         savePrinterMap(); try { fillPrinterSelect(); refreshPrinterHint(); } catch (er) { }
+        warnIfNoPaper(v);
       });
       stEl('stGap').addEventListener('change', function (e) { ST.gap = stClamp(Number(e.target.value) || 0, 0, 30); e.target.value = ST.gap; ST.pos = {}; stRefresh(); });
       stEl('stMargin').addEventListener('change', function (e) { ST.margin = stClamp(Number(e.target.value) || 0, 0, 40); e.target.value = ST.margin; ST.pos = {}; stRefresh(); });
@@ -104644,7 +104680,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function voucherPrinterOptionsHtml(sel) {
         var names = voucherPrinterChoices(), h = '<option value="">Automatic (by paper size)</option>';
-        names.forEach(function (n) { h += '<option value="' + payEsc(n) + '"' + (n === sel ? ' selected' : '') + '>' + payEsc(n) + '</option>'; });
+        names.forEach(function (n) { h += '<option value="' + payEsc(n) + '"' + (n === sel ? ' selected' : '') + '>' + payEsc(printerOptionLabel(n)) + '</option>'; });
         if (sel && names.indexOf(sel) < 0) h += '<option value="' + payEsc(sel) + '" selected>' + payEsc(sel) + ' (not on this device)</option>';
         return h;
       }
@@ -106958,7 +106994,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               id: 'helper:' + pn,
               kind: 'helper',
               name: pn,
-              label: (isRec ? '🧾 ' : '') + pn,
+              label: (isRec ? '🧾 ' : '') + printerOptionLabel(pn),
               is58: (pn === printerFor('receipt58')) || check58(pn),
               preferred: isRec
             };

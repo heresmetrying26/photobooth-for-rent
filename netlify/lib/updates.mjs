@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.183', date: '2026-12-13' },
   { version: '1.1.182', date: '2026-12-13' },
   { version: '1.1.181', date: '2026-12-12' },
   { version: '1.1.180', date: '2026-12-12' },
@@ -473,6 +474,16 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-13', title: 'Desktop 1.1.183, Android 1.2.98, iPad & iPhone 1.1.104 & Website: easier masks in the Photographer Desk', for: ['website', 'app', 'android', 'ipad'], app: '1.1.183', android: '1.2.98', ipad: '1.1.104',
+    items: [
+      '🎭 Masks: every mask now has one-tap quick changes, so you see a difference straight away. Face skin has Brighten, Smooth skin and Warm, Background has Darken, Calm colours and Soften, Hair has Shine and Deepen, Clothes has Pop and Calm. Move the sliders after to fine-tune, or tap Reset sliders.',
+      '🎭 Tapping the same mask twice (for example Person) now picks the one you already added instead of adding another empty one. Masks you have not changed yet show as not used yet.',
+      '🎭 When you add a mask, its quick changes and sliders come into view by themselves. The panel also tells you when the AI is still looking at the photo, when it finds no person or face, and that the red colour only shows where the mask is and is never printed.',
+      '🤖 The AI masks (Person, Background, Face skin, Body skin, Hair, Clothes) run on your device with Google MediaPipe models. Their licence is under the Masks list (AI masks: Google MediaPipe models). On the Mac and Windows laptop app they are built in and work with no internet.',
+      'ℹ️ The Photographer Desk shows your app version at the top.'
+    ]
+  },
   {
     date: '2026-12-13', title: 'Desktop 1.1.182 & Website: Middle cut setting for 2 strips on one sheet', for: ['website', 'app'], app: '1.1.182',
     items: [

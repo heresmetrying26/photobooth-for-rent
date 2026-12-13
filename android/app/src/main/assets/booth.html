@@ -14317,6 +14317,15 @@
       color: #c23b3b;
     }
 
+    /* Separate Retake from Cancel when both appear together so guests don't misclick Cancel instead of Retake. */
+    .session-controls .sc-row #cancelSessionBtn:not([hidden]) ~ #retakeBtn:not([hidden]) {
+      margin-left: 12px;
+    }
+
+    .app-shell.getting-ready .session-controls .sc-row #cancelSessionBtn:not([hidden]) ~ #retakeBtn:not([hidden]) {
+      margin-left: 0;
+    }
+
     .sc-hint {
       margin: 0;
       font-size: 12.5px;
@@ -58606,6 +58615,7 @@ async function encodeMp4(framesObj, opts) {
         const total = totalSec * 1000;
         const cap = Math.max(1, Math.floor(totalSec));
         const start = performance.now();
+        let pausedMs = 0, pauseBeganAt = 0;
         let shown = null, voiced = null, early = !(earlyMs > 0 && onEarly), held = !(earlyMs > 0 && onHold);
         let introFired = !(voicePlan && voicePlan.intro);
         let midFired = !(voicePlan && voicePlan.mid);
@@ -58613,12 +58623,17 @@ async function encodeMp4(framesObj, opts) {
         cdShot.textContent = '';   // just the number: a "Shot 2 of 3" label next to it covered the guest's face
         return new Promise(resolve => {
           const step = () => {
-            const elapsed = performance.now() - start;
+            if (sess && sess.cancelled) { clearInterval(timer); try { voiceStop(); } catch (e) { } resolve(); return; }
+            if (sess && sess.cancelAskOpen) {
+              if (!pauseBeganAt) { pauseBeganAt = performance.now(); try { if (typeof voiceStop === 'function') voiceStop(); } catch (e) { } }
+              return;
+            }
+            if (pauseBeganAt) { pausedMs += performance.now() - pauseBeganAt; pauseBeganAt = 0; }
+            const elapsed = performance.now() - start - pausedMs;
             const left = Math.max(0, total - elapsed);
             const frac = total ? left / total : 0;
             cdBar.style.strokeDashoffset = String(100 * (1 - frac));
             const n = Math.min(cap, Math.max(1, Math.ceil(left / 1000)));
-            if (sess && sess.cancelled) { clearInterval(timer); try { voiceStop(); } catch (e) { } resolve(); return; }
             // The voice runs a moment ahead of the number so the word lands on it.
             const vn = Math.min(cap, Math.max(1, Math.ceil((left - VOICE_LEAD) / 1000)));
             if (!held && left <= earlyMs + 300) { held = true; try { onHold(); } catch (e) { } }
@@ -58679,7 +58694,7 @@ async function encodeMp4(framesObj, opts) {
         }
         // A Nikon / Canon over USB focuses once during the countdown, so the real shutter at the end only has to fire.
         const preFocusTimer = usbPreFocusOk()
-          ? setTimeout(function () { if (!(sess && sess.cancelled) && usbPreFocusOk()) usbPreFocus(); }, Math.max(0, shotSec * 1000 + 600 - USB_PREFOCUS_MS))
+          ? setTimeout(function () { if (!(sess && sess.cancelled) && !(sess && sess.cancelAskOpen) && usbPreFocusOk()) usbPreFocus(); }, Math.max(0, shotSec * 1000 + 600 - USB_PREFOCUS_MS))
           : null;
         let flashAt = Date.now();
         try {
@@ -58762,7 +58777,7 @@ async function encodeMp4(framesObj, opts) {
           var afterSmileDelay = Math.max(240, typeof voiceRemainingMs === 'function' ? voiceRemainingMs() : 0);
           var remainPauseMs = tapMode ? 0 : Math.max(0, pauseMs - afterSmileDelay);
           var betweenVoiceTimer = (tapMode || remainPauseMs >= 920) ? setTimeout(function () {
-            if (sess && !sess.cancelled && !sess.retake) {
+            if (sess && !sess.cancelled && !sess.retake && !sess.cancelAskOpen) {
               try { voiceBetween(index, plannedShots, timerSec, remainPauseMs, tapMode); } catch (e) { }
             }
           }, afterSmileDelay) : null;
@@ -58841,7 +58856,7 @@ async function encodeMp4(framesObj, opts) {
         mallTimerEl.textContent = up ? '\u23F1 Time\u2019s up' : '\u23F1 Time left ' + mallTimeLeftText();
         mallTimerEl.style.background = up || sess.deadline - Date.now() < 30000 ? 'rgba(201,61,39,.92)' : 'rgba(28,26,30,.82)';
         // Time's up on the final preview: carry on as if the guest tapped the button (no more retakes).
-        if (up && sess.reviewing && typeof sess.reviewEnd === 'function') { try { sess.reviewEnd('done'); } catch (e) { } }
+        if (up && sess.reviewing && !sess.cancelAskOpen && typeof sess.reviewEnd === 'function') { try { sess.reviewEnd('done'); } catch (e) { } }
       }
       // The pick screen. Resolves with the pool indexes to keep, in the order tapped (filled up by itself when the guest walks away
       // or the time runs out), or null when the session was cancelled.
@@ -58955,7 +58970,13 @@ async function encodeMp4(framesObj, opts) {
             resolve(picks.slice(0, need));
           }
           // Nobody tapping for 60 s: the booth keeps the photos picked so far and fills the rest, so the next guest isn't stuck.
-          function bump() { clearTimeout(idleT); idleT = setTimeout(function () { finish(true); }, 60000); }
+          function bump() {
+            clearTimeout(idleT);
+            idleT = setTimeout(function () {
+              if (sess && sess.cancelAskOpen) { bump(); return; }
+              finish(true);
+            }, 60000);
+          }
           go.addEventListener('click', function (e) { e.stopPropagation(); if (picks.length >= need) finish(false); });
           ov.addEventListener('click', function (e) { e.stopPropagation(); });
           ov.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
@@ -58964,7 +58985,7 @@ async function encodeMp4(framesObj, opts) {
             if (sess.deadline) {
               tEl.textContent = '\u23F1 Time left ' + mallTimeLeftText();
               tEl.style.color = sess.deadline - Date.now() < 30000 ? '#FF8A75' : '#fff';
-              if (mallTimeUp()) finish(true);
+              if (mallTimeUp() && !sess.cancelAskOpen) finish(true);
             }
           }, 400);
           document.body.appendChild(ov);
@@ -59186,13 +59207,44 @@ async function encodeMp4(framesObj, opts) {
       const reviewHint = document.getElementById('reviewHint');
       function sessPause(ms) {
         return new Promise(function (resolve) {
-          var t = ms > 0 ? setTimeout(done, ms) : null;     // 0 = wait until Next / Retake / Cancel
-          function done() { clearTimeout(t); if (sess) sess.pauseEnd = null; resolve(); }
-          if (sess) sess.pauseEnd = done; else resolve();
+          var finished = false, t = null, rem = ms > 0 ? ms : 0, startedAt = 0;
+          function arm(delay) {
+            clearTimeout(t); t = null;
+            if (finished || !(delay > 0)) return;
+            rem = delay; startedAt = Date.now();
+            t = setTimeout(done, delay);
+          }
+          function hold() {
+            if (finished || !t) return;
+            clearTimeout(t); t = null;
+            rem = Math.max(2000, rem - Math.max(0, Date.now() - startedAt));
+          }
+          function resume() {
+            if (finished || !(ms > 0) || t) return;
+            arm(Math.max(2000, rem));
+          }
+          function done() {
+            if (finished) return;
+            finished = true;
+            clearTimeout(t); t = null;
+            if (sess) { sess.pauseEnd = null; sess.pauseHold = null; sess.pauseResume = null; }
+            resolve();
+          }
+          if (sess) {
+            sess.pauseEnd = done;
+            sess.pauseHold = hold;
+            sess.pauseResume = resume;
+            if (ms > 0 && !sess.cancelAskOpen) arm(ms);
+          } else {
+            resolve();
+          }
         });
       }
       function cancelSession() {
         if (!sess || sess.cancelled) return;
+        if (sess.cancelAskOpen && typeof pbChoiceDismiss === 'function') {
+          try { pbChoiceDismiss(); } catch (e) { }
+        }
         sess.cancelled = true;
         try { if (typeof voiceStop === 'function') voiceStop(); } catch (e) { }
         try { if (typeof pbHideLookUpCue === 'function') pbHideLookUpCue(); } catch (e) { }
@@ -59203,7 +59255,74 @@ async function encodeMp4(framesObj, opts) {
         if (sess.reviewEnd) sess.reviewEnd('cancel');
         if (sess.decoEnd) sess.decoEnd('cancel');
       }
-      cancelSessionBtn.addEventListener('click', cancelSession);
+      function isVoucherPaidCredit(pc) {
+        if (!pc) return false;
+        if (pc.source) return pc.source === 'voucher';
+        try {
+          return typeof payVoucherOn === 'function' && payVoucherOn() &&
+            !(typeof payQrOn === 'function' && payQrOn()) &&
+            !(typeof payCashOn === 'function' && payCashOn()) &&
+            !(typeof payGcashOn === 'function' && payGcashOn());
+        } catch (e) { return false; }
+      }
+      async function requestCancelSession() {
+        if (!sess || sess.cancelled) return;
+        if (sess.cancelAskOpen) return;
+        var pc = sess.paidCredit;
+        if (!pc) {
+          cancelSession();
+          return;
+        }
+        var curSess = sess;
+        var isVoucher = isVoucherPaidCredit(pc);
+        var canRetake = !!(retakeBtn && !retakeBtn.hidden && typeof retakesAllowed === 'function' && retakesAllowed());
+        var rawRetake = (retakeBtn && retakeBtn.textContent) ? retakeBtn.textContent.trim() : '';
+        var retakeLabel = rawRetake ? (rawRetake + ' instead') : '\u21BA Retake photo instead';
+        var title = 'Cancel this session?';
+        var body = isVoucher
+          ? ('Warning: Your voucher has already been used. If you cancel now, this voucher will become invalid and cannot be used again.' + (canRetake ? ' Want to retake a photo instead?' : ''))
+          : ('Warning: Your payment has already been used for this session. If you cancel now, it cannot be reused.' + (canRetake ? ' Want to retake a photo instead?' : ''));
+        var buttons = [
+          { label: 'Keep going', value: null, kind: 'go' }
+        ];
+        if (canRetake) {
+          buttons.push({ label: retakeLabel, value: 'retake' });
+        }
+        buttons.push({
+          label: isVoucher ? 'Yes, cancel & lose voucher' : 'Yes, cancel session',
+          value: 'cancel',
+          kind: 'danger'
+        });
+
+        curSess.cancelAskOpen = true;
+        try { if (typeof curSess.pauseHold === 'function') curSess.pauseHold(); } catch (e) { }
+        try { if (typeof curSess.reviewHold === 'function') curSess.reviewHold(); } catch (e) { }
+        var askDone = null;
+        curSess.cancelAskPromise = new Promise(function (res) { askDone = res; });
+        try {
+          var pick = null;
+          try {
+            pick = await pbChoose({ title: title, body: body, buttons: buttons, timeoutMs: 15000 });
+          } finally {
+            if (curSess) curSess.cancelAskOpen = false;
+          }
+          if (!sess || sess !== curSess || sess.cancelled) return;
+          if (pick === 'cancel') {
+            cancelSession();
+            return;
+          }
+          if (pick === 'retake' && retakeBtn && !retakeBtn.hidden) {
+            retakeBtn.click();
+            return;
+          }
+          try { if (typeof sess.pauseResume === 'function') sess.pauseResume(); } catch (e) { }
+          try { if (typeof sess.reviewResume === 'function') sess.reviewResume(); } catch (e) { }
+        } finally {
+          if (curSess) curSess.cancelAskPromise = null;
+          if (askDone) askDone();
+        }
+      }
+      cancelSessionBtn.addEventListener('click', function (e) { e.stopPropagation(); requestCancelSession(); });
       // "Guests can start over" (Setup, off by default): Start over cancels like Cancel, then (endCancelledSession) gives back the
       // payment this session used and beginGuestFlow goes round to Choose your layout again instead of the welcome screen.
       var guestRestartOn = false, sessRestartPending = false;
@@ -59410,10 +59529,13 @@ async function encodeMp4(framesObj, opts) {
             if (!sess || !sess.reviewing) return;
             clearTimeout(reviewIdleTimer);
             if (lastPhotoMode === 'save') return;   // "Wait for Save Photo": only the Save Photo button (or Space / a clicker) moves on, never a timer
+            if (sess.cancelAskOpen) return;
             reviewIdleTimer = setTimeout(function () {
-              if (sess && sess.reviewing && sess.reviewEnd) sess.reviewEnd('done');
+              if (sess && sess.reviewing && !sess.cancelAskOpen && sess.reviewEnd) sess.reviewEnd('done');
             }, reviewIdleSec * 1000);
           }
+          sess.reviewHold = function () { clearTimeout(reviewIdleTimer); reviewIdleTimer = null; };
+          sess.reviewResume = bumpReviewIdle;
           function bumpReviewIdleOnMove() {
             var now = Date.now();
             if (now - reviewLastMoveAt < 500) return;
@@ -59437,7 +59559,7 @@ async function encodeMp4(framesObj, opts) {
             previewCanvas.style.touchAction = '';
             previewCanvas.style.cursor = '';
             previewCanvas._fastPreview = false;
-            sess.reviewEnd = null; sess.reviewing = false;
+            sess.reviewEnd = null; sess.reviewHold = null; sess.reviewResume = null; sess.reviewing = false;
             if (framing) { try { renderComposite(); } catch (e) { } }
             retakeBtn.hidden = true; doneBtn.hidden = true; reviewHint.hidden = true;
             video.style.display = 'block'; previewCanvas.style.display = 'none';
@@ -60714,6 +60836,7 @@ async function encodeMp4(framesObj, opts) {
           if (pvBtn) pvBtn.textContent = '👁 Preview';
 
           var timer = totalSec > 0 ? setInterval(function () {
+            if (sess && sess.cancelAskOpen) return;
             leftSec--;
             if (secEl) secEl.textContent = String(Math.max(0, leftSec));
             if (fillEl) fillEl.style.width = Math.max(0, (leftSec / totalSec) * 100) + '%';
@@ -60834,7 +60957,14 @@ async function encodeMp4(framesObj, opts) {
           return;
         }
         try { camSleepNow(); } catch (e) { }
-        showToast('Session cancelled \u2014 nothing was saved.');
+        var keptCredit = typeof payCredit === 'function' ? payCredit() : null;
+        if (keptCredit) {
+          showToast(isVoucherPaidCredit(keptCredit)
+            ? 'Session cancelled \u2014 your voucher is still active. Tap to start when ready.'
+            : 'Session cancelled \u2014 your payment is still active. Tap to start when ready.', 4500);
+        } else {
+          showToast('Session cancelled \u2014 nothing was saved.');
+        }
       }
 
       // "Get ready": the live view stays clear (only a soft title and Start on it);
@@ -61067,6 +61197,7 @@ async function encodeMp4(framesObj, opts) {
         } else if (sess.cancelled && mallPool.length) {
           mallPool.forEach(function (it) { if (shotCanvases.indexOf(it.cv) < 0) { try { pbReleaseShotCanvas(it.cv); } catch (e) { } } });
         }
+        if (sess && sess.cancelAskOpen && sess.cancelAskPromise) await sess.cancelAskPromise;
         if (sess.cancelled) { endCancelledSession(); return; }
         // "After the last photo: Show the QR right away" goes straight on, with no final preview to wait on (and no retake of the last photo).
         const finalReviewSkipped = !sess.cancelled && skipFinalReview();
@@ -61074,9 +61205,12 @@ async function encodeMp4(framesObj, opts) {
           try { voiceDone(Math.max(1, (shotCanvases && shotCanvases.length) || shotsNeeded()), finalReviewSkipped); } catch (e) { }
         }
         if (!sess.cancelled && !finalReviewSkipped) await reviewPhase();
+        if (sess && sess.cancelAskOpen && sess.cancelAskPromise) await sess.cancelAskPromise;
         if (sess.cancelled) { endCancelledSession(); return; }
         if (guestStickersOn && !sess.cancelled) await guestStickersPhase();
+        if (sess && sess.cancelAskOpen && sess.cancelAskPromise) await sess.cancelAskPromise;
         if (sess.cancelled) { endCancelledSession(); return; }
+        if (sess && sess.cancelAskOpen && typeof pbChoiceDismiss === 'function') { try { pbChoiceDismiss(); } catch (e) { } }
         countingDown = false;
         cancelSessionBtn.hidden = true;
         sess = null;
@@ -79445,6 +79579,7 @@ function renderTabletBridgeSetup(info) {
       // One trigger for the guest screen, the keyboard and presenter clickers:
       // answers "Get ready", or starts a new session from the Photo Session tab.
       function boothTrigger(fromGuest) {
+        if (typeof pbChoiceOpen === 'function' && pbChoiceOpen()) return;
         if (typeof layoutEditorActive !== 'undefined' && layoutEditorActive) return;
         if (sess && sess.reviewEnd) { sess.reviewEnd('done'); return; }
         if (sess && sess.pauseEnd) { sess.pauseEnd(); return; }   // Space / clicker: next photo now (skips the wait)
@@ -79489,7 +79624,8 @@ function renderTabletBridgeSetup(info) {
       // Space / Enter / presenter-clicker keys (they send PageDown, PageUp or arrows).
       const TRIGGER_KEYS = new Set([' ', 'Enter', 'PageDown', 'PageUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'b', 'B']);
       function onTriggerKey(e) {
-        if (e.key === 'Escape' && sess && state === 'capturing') { e.preventDefault(); cancelSession(); return; }
+        if (typeof pbChoiceOpen === 'function' && pbChoiceOpen()) return;
+        if (e.key === 'Escape' && sess && state === 'capturing') { e.preventDefault(); requestCancelSession(); return; }
         if (!TRIGGER_KEYS.has(e.key)) return;
         const t = e.target;
         const tag = t && t.tagName;
@@ -83175,6 +83311,7 @@ function renderTabletBridgeSetup(info) {
         guestCall('tick', 'Wait', true, 0, 'Making flip book...');
         var cand = (await Promise.all(pending)).filter(Boolean);
         var frames = cand.length >= 4 ? pickFlipFrames(cand, Math.min(count, cand.length)) : cand;
+        if (sess && sess.cancelAskOpen && sess.cancelAskPromise) await sess.cancelAskPromise;
         if (sess && sess.cancelled) { endCancelledSession(); return; }
         var durationMs = Math.max(1, performance.now() - t0);
         if (frames.length < 4) { showToast('The clip didn\u2019t record. Check the camera and try again.', 5000); endCancelledSession(); return; }
@@ -83195,6 +83332,9 @@ function renderTabletBridgeSetup(info) {
         flipViewMode = 'flip';
         startFlipAutoPlay();
         var rep0 = cards[Math.floor(cards.length / 2)]; rep0._isShot = true;
+        if (sess && sess.cancelAskOpen && sess.cancelAskPromise) await sess.cancelAskPromise;
+        if (sess && sess.cancelled) { endCancelledSession(); return; }
+        if (sess && sess.cancelAskOpen && typeof pbChoiceDismiss === 'function') { try { pbChoiceDismiss(); } catch (e) { } }
         pbReleaseShotList(shotCanvases);
         shotCanvases = new Array(shotsNeeded()).fill(rep0);
         countingDown = false; cancelSessionBtn.hidden = true; sess = null;
@@ -85551,7 +85691,7 @@ function renderTabletBridgeSetup(info) {
         var qBarEl = document.getElementById('deskQbar');
         if (qBarEl) qBarEl.hidden = !deskQueue.length;
         var clearBtnEl = document.getElementById('deskClear');
-        if (clearBtnEl) clearBtnEl.disabled = !deskQueue.length;
+        if (clearBtnEl) clearBtnEl.disabled = !deskQueue.length || deskExecBusy || deskBulkBusy;
 
         deskGrid.innerHTML = '';
         if (!deskQueue.length) {
@@ -85786,6 +85926,7 @@ function renderTabletBridgeSetup(info) {
         try { if (typeof deskPrints !== 'undefined' && !deskPrints.length && typeof deskPrintsIdbLoad === 'function') deskPrintsIdbLoad(); } catch (e) { }
       }
       function closeDesk() {
+        if (typeof pbChoiceOpen === 'function' && pbChoiceOpen() && typeof pbChoiceDismiss === 'function') { try { pbChoiceDismiss(); } catch (e) { } }
         var gm = document.getElementById('pmGuideModal');
         if (gm) gm.hidden = true;
         pmHoverPreset = '';
@@ -89218,10 +89359,32 @@ function renderTabletBridgeSetup(info) {
       document.getElementById('deskClose').addEventListener('click', closeDesk);
       document.getElementById('deskPick').addEventListener('click', function () { document.getElementById('deskFile').click(); });
       document.getElementById('deskFile').addEventListener('change', function (e) { deskAddFiles(e.target.files); e.target.value = ''; });
-      document.getElementById('deskClear').addEventListener('click', function () {
+      document.getElementById('deskClear').addEventListener('click', async function () {
+        if (!deskQueue.length || deskExecBusy || deskBulkBusy) return;
+        if (typeof pbChoiceOpen === 'function' && pbChoiceOpen()) return;
+        var nClear = deskQueue.length;
+        var nUnused = deskQueue.filter(function (it) { return it && !it.used; }).length;
+        var nEdited = deskQueue.filter(function (it) { return it && (it.adj || it.crop); }).length;
+        var details = [];
+        if (nUnused > 0) details.push(nUnused + ' not yet printed or queued');
+        if (nEdited > 0) details.push(nEdited + ' with edits');
+        var body = 'Warning: This removes all ' + nClear + ' photo' + (nClear === 1 ? '' : 's') + ' from the Photographer Desk list' +
+          (details.length ? ' (' + details.join(', ') + ')' : '') +
+          '. Original files on your computer or camera stay untouched, but cleared photos and edits cannot be undone without adding them again.';
+        var pick = await pbChoose({
+          title: 'Clear ' + nClear + ' photo' + (nClear === 1 ? '' : 's') + ' from list?',
+          body: body,
+          buttons: [
+            { label: 'Clear list', value: 'clear', kind: 'danger' },
+            { label: 'Cancel', value: null }
+          ]
+        });
+        if (pick !== 'clear' || !deskQueue.length || deskExecBusy || deskBulkBusy) return;
+        var clearedNow = deskQueue.length;
         deskQueue.forEach(function (it) { if (it && it.canvas) pbReleaseShotCanvas(it.canvas); if (it && it._pvCanvas) pbReleaseCanvas(it._pvCanvas); });
         if (deskLastCtx && deskLastCtx.pv && deskLastCtx.pv !== deskLastCtx.original && typeof pbReleaseCanvas === 'function') pbReleaseCanvas(deskLastCtx.pv);
         deskQueue = []; deskSel = []; deskBulkIds = []; deskLast = null; deskLastCtx = null; deskRenderResultCard(); deskRender(); deskScheduleIdbSave();
+        showToast('Cleared ' + clearedNow + ' photo' + (clearedNow === 1 ? '' : 's') + ' from Photographer Desk list.', 2500);
       });
       // ---- Desktop View First & Framing Adjuster (zoom in/out, move left/right/up/down) ----
       var DESK_VIEW_FIRST_KEY = 'pb_desk_view_first';
@@ -93427,8 +93590,23 @@ function renderTabletBridgeSetup(info) {
           deskPrBulkStop = true;
           deskPrSetStatus('Stopping after current print finishes\u2026', false);
         });
-        if (clr) clr.addEventListener('click', function () {
+        if (clr) clr.addEventListener('click', async function () {
           if (!deskPrints.length || deskPrBulkRunning) return;
+          if (typeof pbChoiceOpen === 'function' && pbChoiceOpen()) return;
+          var nClear = deskPrints.length;
+          var nQueued = deskPrints.filter(function (p) { return p && p.queued && !(p.printedCopies > 0); }).length;
+          var body = 'Warning: This removes all ' + nClear + ' item' + (nClear === 1 ? '' : 's') + ' from the Photoman prints list' +
+            (nQueued > 0 ? ' (including ' + nQueued + ' unprinted item' + (nQueued === 1 ? '' : 's') + ' still waiting in the Print Queue)' : '') +
+            '. Saved files remain in your event folder, but quick reprint and QR history in this list will be cleared.';
+          var pick = await pbChoose({
+            title: 'Clear ' + nClear + ' print' + (nClear === 1 ? '' : 's') + ' from list?',
+            body: body,
+            buttons: [
+              { label: 'Clear prints list', value: 'clear', kind: 'danger' },
+              { label: 'Cancel', value: null }
+            ]
+          });
+          if (pick !== 'clear' || !deskPrints.length || deskPrBulkRunning) return;
           deskPrints = []; deskPrSelId = ''; deskPrBulkSel = Object.create(null);
           deskPrintsRender();
           deskPrintsIdbSaveNow(false);
@@ -114038,13 +114216,13 @@ function gcashMissing() {
             if (r.status === 200 && r.j.status === 'paid') {
               clearInterval(payState.poll);
               document.getElementById('payDoneT').textContent = 'Payment received';
-              payPaid(r.j.prints != null ? r.j.prints : payCfg.prints, r.j.tier || payState.tier, payState.label);
+              payPaid(r.j.prints != null ? r.j.prints : payCfg.prints, r.j.tier || payState.tier, payState.label, 'qr');
             }
           } catch (e) { }
         }, 2500);
       }
       // Keeps one paid session on this tablet (used when the countdown starts). Shared by QR, voucher and cash.
-      function payGrant(prints, tier, label) {
+      function payGrant(prints, tier, label, source) {
         // The option's own Prints setting wins over the voucher's / the default count; 0 means softcopy only.
         var optPrints = payOptionPrintsOf(label), np = optPrints === 0;
         payPrintAllow = np ? 0 : (optPrints > 0 ? optPrints : (prints || 0));
@@ -114052,10 +114230,12 @@ function gcashMissing() {
         sessionTier = (tier === 'receipt' || tier === 'photo') ? tier : null;
         sessionPayLabel = (payCfg.dual && label && label !== '1 photo session') ? String(label) : '';
         sessionPrinter = np ? '' : payOptionPrinter(label);
-        setPayCredit({ at: Date.now(), prints: payPrintAllow, optPrints: sessionOptionPrints, tier: sessionTier, label: sessionPayLabel, printer: sessionPrinter, np: np });
+        var cred = { at: Date.now(), prints: payPrintAllow, optPrints: sessionOptionPrints, tier: sessionTier, label: sessionPayLabel, printer: sessionPrinter, np: np };
+        if (source) cred.source = String(source);
+        setPayCredit(cred);
         try { refreshPrintUI(); } catch (e) { }
       }
-      function payPaid(prints, tier, label) {
+      function payPaid(prints, tier, label, source) {
         payStopTimers();
         if (esp32CashIsOpen) {
           esp32CashIsOpen = false;
@@ -114063,7 +114243,7 @@ function gcashMissing() {
         }
         if (typeof cashSend === 'function') { try { cashSend('payment_success'); } catch (e) { } }
         if (payCashOn()) esp32SendCredit(cashBalance(), true);
-        payGrant(prints, tier, label);
+        payGrant(prints, tier, label, source);
         payShow('payDone');
         setTimeout(function () { payFinish(true); }, 1500);
       }
@@ -114078,7 +114258,7 @@ function gcashMissing() {
         esp32SendPrice(payCfg.price);
         if (typeof cashSend === 'function') { try { cashSend('payment_success'); } catch (e) { } }
         esp32SendCredit(cashBalance(), true);
-        payGrant(payCfg.prints, 'all', '1 photo session');
+        payGrant(payCfg.prints, 'all', '1 photo session', 'cash');
         if (announce) { try { showToast('Cash received · ' + peso(payCfg.price) + (cashBalance() > 0 ? ' · ' + peso(cashBalance()) + ' credit left' : '') + ' · tap to start', 3500); } catch (e) { } }
         return true;
       }
@@ -114209,7 +114389,7 @@ function gcashMissing() {
         document.getElementById('payDoneT').textContent = (g2.label && g2.label !== '1 photo session' ? g2.label + ' · ' : '') + 'Payment received';
         payState.gcash = null;
         try { refreshGcashSetup(); } catch (e) { }
-        payPaid(payCfg.prints, g2.tier, g2.label);
+        payPaid(payCfg.prints, g2.tier, g2.label, 'gcash');
       }
       // ---- The attendant's phone confirms GCash payments (Laptop app, desktop/lib/pay-phone.mjs) ----
       // The cashier PIN is then never typed on a screen guests can see (the guest monitor or the iPad guest screen).
@@ -114365,7 +114545,7 @@ function gcashMissing() {
         var leftover = cashBalance();
         document.getElementById('payDoneT').textContent = (c.label && c.label !== '1 photo session' ? c.label + ' · ' : '') + 'Cash received' + (leftover > 0 ? ' · ' + peso(leftover) + ' credit saved for your next session' : '');
         payState.cash = null;
-        payPaid(payCfg.prints, c.tier, c.label);
+        payPaid(payCfg.prints, c.tier, c.label, 'cash');
       }
       // The ESP32 reported a coin / bill.
       cashHooks.credit = function (n) {
@@ -114425,7 +114605,7 @@ function gcashMissing() {
         if (!payState.resolve) return;
         if (r.ok) {
           document.getElementById('payDoneT').textContent = (r.label && r.label !== '1 photo session' ? (r.label + ' voucher accepted') : 'Voucher accepted');
-          payPaid(r.prints, r.tier, r.label);
+          payPaid(r.prints, r.tier, r.label, 'voucher');
           return;
         }
         err.classList.remove('note'); err.textContent = V_ERR[r.error] || V_ERR.bad;
@@ -114513,7 +114693,7 @@ function gcashMissing() {
           var r = await payQrPost({ action: 'simulate', id: payState.qrId }, 8000);
           if (r.status === 200 && r.j && r.j.status === 'paid') {
             document.getElementById('payDoneT').textContent = 'Payment received (test)';
-            payPaid(r.j.prints != null ? r.j.prints : payCfg.prints, r.j.tier || payState.tier, payState.label);
+            payPaid(r.j.prints != null ? r.j.prints : payCfg.prints, r.j.tier || payState.tier, payState.label, 'qr');
           }
         } catch (e) { } finally { paySimBtn.disabled = false; }
       });
@@ -128753,16 +128933,37 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         });
       }
       // An in-page choice box (above the 360 studio too): buttons = [{ label, value, kind: 'go' | 'danger' | '' }]. Resolves the value, or null on Cancel / Esc / tap outside.
+      var _pbChoiceCancel = null;
+      function pbChoiceOpen() {
+        var sh = document.getElementById('pbChoice');
+        return !!(sh && !sh.hidden);
+      }
+      function pbChoiceDismiss() {
+        if (typeof _pbChoiceCancel === 'function') _pbChoiceCancel();
+      }
       function pbChoose(o) {
         return new Promise(function (resolve) {
           var sh = document.getElementById('pbChoice'), box = document.getElementById('pbChoiceBtns');
           if (!sh) { resolve(window.confirm((o.title || '') + '\n\n' + (o.body || '')) ? (o.buttons.filter(function (b) { return b.value; })[0] || {}).value || null : null); return; }
+          if (typeof _pbChoiceCancel === 'function') { try { _pbChoiceCancel(); } catch (e) { } }
           document.getElementById('pbChoiceTitle').textContent = o.title || '';
           document.getElementById('pbChoiceBody').textContent = o.body || '';
           box.innerHTML = '';
-          var done = function (v) { sh.hidden = true; document.removeEventListener('keydown', onKey, true); sh.removeEventListener('click', onBack); resolve(v); };
+          var settled = false, autoTimer = null, focusTimer = null;
+          var done = function (v) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(autoTimer);
+            clearTimeout(focusTimer);
+            _pbChoiceCancel = null;
+            sh.hidden = true;
+            document.removeEventListener('keydown', onKey, true);
+            sh.removeEventListener('click', onBack);
+            resolve(v);
+          };
+          _pbChoiceCancel = function () { done(null); };
           var onKey = function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); } };
-          var onBack = function (e) { if (e.target === sh) done(null); };
+          var onBack = function (e) { e.stopPropagation(); if (e.target === sh) done(null); };
           var firstSafe = null;
           (o.buttons || []).forEach(function (b) {
             var el = document.createElement('button'); el.type = 'button'; el.className = 'pb-choice-btn' + (b.kind ? ' ' + b.kind : ''); el.textContent = b.label;
@@ -128771,7 +128972,8 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
             if (!firstSafe && b.value === null) firstSafe = el;        // focus Cancel, so Enter / a stray tap never deletes anything
           });
           sh.hidden = false; document.addEventListener('keydown', onKey, true); sh.addEventListener('click', onBack);
-          setTimeout(function () { try { (firstSafe || box.firstChild).focus(); } catch (e) { } }, 30);
+          if (o && o.timeoutMs > 0) autoTimer = setTimeout(function () { done(null); }, o.timeoutMs);
+          focusTimer = setTimeout(function () { if (settled) return; try { (firstSafe || box.firstChild).focus(); } catch (e) { } }, 30);
         });
       }
       // ---- My themes (save the current design and reuse it) ----

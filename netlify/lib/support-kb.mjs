@@ -23,7 +23,7 @@ const SYNONYM_GROUPS = [
   ['camera', 'dslr', 'mirrorless', 'canon', 'nikon', 'sony', 'fujifilm', 'webcam', 'hdmi', 'live view', 'focus', 'auto-focus', 'autofocus', 'shutter', 'exposure', 'raw', 'jpeg', 'mirror', 'baliktad', 'flip', 'flipped', 'battery', 'heat', 'ptpcamerad', 'rotate', 'rotate 90', 'orientation'],
   ['desk', 'photoman', 'roving', 'photographer', 'mask', 'masks', 'blemish', 'retouch', 'editor', 'preset', 'presets', 'template', 'template maker', 'skin', 'face skin', 'hair', 'clothes', 'develop', 'histogram', 'queue'],
   ['360', 'spin', 'arm', 'slow', 'slow motion', 'audio', 'sound', 'music', 'video', 'live wall', 'booth', 'dji', 'osmo'],
-  ['qr', 'wifi', 'wi-fi', 'hotspot', 'offline', 'station', 'sharing station', 'lumashare', 'gallery', 'cloud', 'sync', 'share settings', 'event', 'events', 'folder', 'backup', 'browse & reprint', 'update', 'updates', 'app updates', 'version', 'licence', 'license'],
+  ['qr', 'wifi', 'wi-fi', 'hotspot', 'offline', 'offline mode', 'online mode', 'booth wifi', 'booth wi-fi', 'stay connected', 'photo qr', 'myaccount', 'my account', 'station', 'sharing station', 'lumashare', 'gallery', 'cloud', 'sync', 'share settings', 'event', 'events', 'folder', 'backup', 'browse & reprint', 'update', 'updates', 'app updates', 'version', 'licence', 'license'],
   ['pay', 'payment', 'payments', 'paymongo', 'gcash', 'cash', 'coin', 'voucher', 'vouchers', 'mall', 'attendant', 'pin', 'lock', 'lock booth', 'cashier', 'esp32'],
   ['ipad', 'iphone', 'ios', 'android', 'tablet', 'mac', 'macos', 'windows', 'laptop', 'bridge', 'guest screen', 'guest monitor', 'second screen'],
   ['frame', 'frames', 'layout', 'layouts', 'spot', 'spots', 'window', 'collage', 'sticker', 'stickers', 'green screen', 'chroma', 'background', 'flipbook', 'gif', 'guestbook', 'welcome', 'result', 'countdown', 'retake', 'voice', 'hands-free', 'wave', 'smile', 'start without touching', 'flash', 'screen flash']
@@ -179,6 +179,11 @@ export function searchRelevantGuideSections(queryText, { pageUrl = '', limit = 4
     return [];
   }
 
+  // 'online' or 'offline' (not both) in the question = the client is asking about one booth mode.
+  const askedOnline = /\bonline\b/i.test(queryText || '');
+  const askedOffline = /\boffline\b/i.test(queryText || '');
+  const wantsMode = askedOnline && !askedOffline ? 'online' : askedOffline && !askedOnline ? 'offline' : '';
+
   const scored = [];
   for (const sec of GUIDE_SECTIONS) {
     const titleLow = normalizeForMatch(`${sec.guide} ${sec.heading} ${sec.url}`);
@@ -208,6 +213,13 @@ export function searchRelevantGuideSections(queryText, { pageUrl = '', limit = 4
     // Slight preference for the Step-by-Step Setup & Buttons Guide when user asks "where is [button]"
     if (sec.pageUrl === '/how-to-setup/' && /\b(where|button|tab|step|saan|nasaan|setting|toggle|switch)\b/i.test(queryText || '') && rawHits > 0) {
       score += 5;
+    }
+
+    // The Offline Mode vs Online Mode guide has one section per mode (…-offline / …-online). Both mention the other
+    // mode, so a plain keyword score can put the wrong one first: prefer the mode the client actually asked about.
+    if (score > 0 && sec.pageUrl === '/how-to-offline-online/') {
+      const modeOf = /-(offline|online)$/.exec(sec.url);
+      if (modeOf && wantsMode && modeOf[1] !== wantsMode) score *= 0.5;
     }
 
     if (score >= 4) {
@@ -534,6 +546,11 @@ Whenever a client sends a photo or asks about **edges, white lines, cut-off side
 - **Printers**: DNP, HiTi, Citizen, Mitsubishi, Sinfonia (need Desktop App, Print Helper, or Laptop Print Station; DNP also supports Android Direct USB OTG), Canon SELPHY CP1300/CP1500, Epson EcoTank L8050/L3210 (Android USB OTG plain RGB default), Canon PIXMA/G-series, HP, Brother, Instax, 58mm/80mm thermal receipt printers (Vozy, Epson TM, Xprinter, Rongta, Munbyn).
 - **Cameras**: Canon EOS, Nikon DSLR/Z, Sony Alpha (USB Connection = **PC Remote**), Fujifilm, webcams, HDMI capture cards. Use data USB cable, JPEG mode (not RAW-only), M/P/A/S dial, dummy battery, quit EOS Utility / Photos / Image Capture, enable **Live View shoot** on Canon.
 - **Offline QR & Events**: Guests join booth Wi-Fi and scan QR. Each event in **My events** keeps its own setup and folder. Online gallery photos auto-delete after **7 days** (1 day for Bonus); offline photos stay on your device.
+- **Offline Mode vs Online Mode** (one guide with a tab for each mode: https://photobooth4u.netlify.app/how-to-offline-online/ — add ?mode=offline or ?mode=online to open a specific tab). Setup is the SAME in both modes: install & activate, then Setup → 6 Share → Share & QR → 📅 My events → ＋ New event, then Setup 1 Design to 5 Extras, then 7 Session. Only three things differ — how guests connect, where the gallery lives, and payments:
+  - **Offline Mode** (laptop app, Android and iPad offline apps): photos stay on the booth device, no internet needed. Guests do 2 scans: first the **Wi-Fi QR** (join the booth Wi-Fi, tap **Stay Connected** when the phone says "no internet"), then their **Photo QR**, then **Save photo**. The photo link only works while the guest is still on the booth Wi-Fi, so tell them to save before leaving. There is NO online gallery account: the operator opens the photos from **Setup → 6 Share → Gallery & copies → Open photos folder** or **Browse & Reprint → Show guest QR**, and copies the event folder to USB or Google Drive after the event. Booth Wi-Fi is turned on in **Setup → 6 Share → Share & QR → Make this laptop the booth Wi-Fi** (Android: Make this tablet the booth Wi-Fi; iPad cannot make a hotspot, so it uses a pocket router or phone hotspot); the **Guests' phones** line should show a green ✓ address.
+  - **Online Mode** (laptop app switched to Online Mode, or the website booth photobooth4u.netlify.app): photos upload to the online event gallery, so the booth needs internet for the whole event. Guests do NOT join the booth Wi-Fi: they scan just the **one Photo QR** with their own mobile data or any Wi-Fi, the gallery (photobooth4u.netlify.app/g/…) opens in their browser and they tap **Download** — it also works at home for **7 days** after the last photo of the event, with no login. **Where the gallery account is**: the operator or client opens https://photobooth4u.netlify.app/myaccount/ (type the access code, or go to /myaccount/YOUR-CODE; it never uses a device slot) → **Your events** → **Show QR / Copy link / Open gallery** (each event shows a "Download by" date, red when under 2 days are left); inside the app it is **⋯ → Web dashboard ↗**. **Setup → 6 Share → Share & QR** also has **Copy link**, **Download QR sign**, **After guests scan their QR** (Everyone's photos / Mine first / Only their own) and **Also share with my Google account** (puts the event folder in the owner's Google Drive under Shared with me). The laptop app in Online Mode also keeps a local copy in Pictures/photobooth4u/<event>.
+  - **Switching & payments**: on the laptop app open **Setup → 6 Share** and use the **Booth mode** box (**Offline Mode** / **Online Mode** buttons — only shown when the code includes both modes; finish the running session first, the app reloads). The website booth is always online. GCash / Maya **PayMongo QR** payments need Online Mode (or the web booth); Offline Mode uses vouchers or a cash/coin acceptor. An offline-only code has no online gallery (My Account says "Your events are on your laptop") — if the client wants online galleries, tell them to tap **Talk to a Human** to add Online Mode.
+  - **Gallery messages**: Offline "Site can't be reached" = the guest is not on the booth Wi-Fi (rejoin, tap Stay Connected, mobile data off for a few seconds). Online "Your photos are on their way" = the booth is still uploading (the page refreshes itself); "Can't load the photos" = the guest has no signal; "This gallery is private" = the event is set to Only their own, so the guest must scan their own QR; "This page has expired" = the 7 days are over.
 
 ## OFFICIAL GUIDE LINKS (share exact relevant links as https://photobooth4u.netlify.app/...)
 - Complete Step-by-Step App & Buttons Guide: /how-to-setup/ (short link /setup-guide)
@@ -541,6 +558,7 @@ Whenever a client sends a photo or asks about **edges, white lines, cut-off side
 - Downloads: /downloads/ · My Account & Devices: /myaccount/ (direct link: /myaccount/YOUR-CODE; legacy /lifetime/ also works) · Agreement: /agreement/
 - Printers Directory: /printers/ · Cameras Directory: /cameras/
 - Printer Guides & Centering Anchors: /how-to-print-dnp/ (/how-to-print-dnp/#align), /how-to-print-hiti/ (/how-to-print-hiti/#align), /how-to-print-mitsubishi/ (/how-to-print-mitsubishi/#align), /how-to-print-citizen/, /how-to-print-sinfonia/, /how-to-print-selphy/, /how-to-print-android/, /how-to-print-thermal/, /how-to-print-xl/, /how-to-print-station/, /keychain-guide/
+- Offline Mode vs Online Mode (setup, guest photos & where the gallery is; one tab per mode): /how-to-offline-online/ (/how-to-offline-online/?mode=online or ?mode=offline). Sections: #setup, #setup-share, #guests-offline, #guests-online, #gallery-offline, #gallery-online, #checklist-offline, #checklist-online
 - Camera, Tablet & Studio Guides: /how-to-offline-qr/, /how-to-ipad-offline/, /how-to-ipad-camera/, /how-to-tablet-camera/, /how-to-ipad-dji/, /how-to-360/, /how-to-360-app/, /how-to-360-arm/, /how-to-photoman/, /how-to-extras/, /cash-acceptor/
 - Test & Diagnostic Tools: /printer-test/, /camera-test/, /laptop-check/, /mac-check/, /ipad-debug/`;
 

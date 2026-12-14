@@ -346,6 +346,43 @@ await test('dynamic guide retrieval surfaces DNP #align + 2inch cut rules for En
   assert.ok(prompt.length < 65000, `DNP system prompt should stay under 65 KB (got ${prompt.length} chars)`);
 });
 
+await test('Phoebe knows Offline Mode vs Online Mode: guide indexed per mode, gallery account, guest steps, link from the Offline QR guide', () => {
+  const mine = GUIDE_SECTIONS.filter((s) => s.pageUrl === '/how-to-offline-online/');
+  for (const id of ['setup', 'setup-share', 'guests-offline', 'guests-online', 'gallery-offline', 'gallery-online', 'checklist-offline', 'checklist-online']) {
+    assert.ok(mine.some((s) => s.url === `/how-to-offline-online/#${id}`), `should index /how-to-offline-online/#${id}`);
+  }
+  // Every section names its mode in text (the page hides the other mode with CSS, so the index must not rely on that).
+  for (const s of mine) assert.match(s.heading + ' ' + s.text, /Offline Mode|Online Mode/, `${s.url} must say which mode it is for`);
+  assert.ok(mine.every((s) => !s.text.endsWith('…')), 'no section of the guide may be cut by the 2800-character index cap');
+
+  const onlineGallery = searchRelevantGuideSections('saan makikita ng guests ang gallery sa online mode, where is my gallery account?');
+  assert.ok(onlineGallery.some((s) => s.url === '/how-to-offline-online/#gallery-online'), 'gallery question should pull the Online Mode gallery section');
+  const offlineGuests = searchRelevantGuideSections('offline mode guests join booth wifi then stay connected and scan photo qr');
+  assert.ok(offlineGuests.some((s) => s.pageUrl === '/how-to-offline-online/'), 'offline guest-flow question should pull the new guide');
+
+  const prompt = buildSystemInstruction({
+    queryText: 'what is the difference between offline mode and online mode and where do my guests open the gallery?',
+    now: Date.parse('2026-12-14T00:00:00Z')
+  });
+  assert.match(prompt, /https:\/\/photobooth4u\.netlify\.app\/how-to-offline-online\//);
+  assert.match(prompt, /Offline Mode vs Online Mode/);
+  assert.match(prompt, /Stay Connected/);
+  assert.match(prompt, /one Photo QR/);
+  assert.match(prompt, /photobooth4u\.netlify\.app\/myaccount\//);
+  assert.match(prompt, /Your events/);
+  assert.match(prompt, /Web dashboard/);
+  assert.match(prompt, /7 days/);
+  assert.match(prompt, /PayMongo QR/);
+  assert.ok(prompt.length < 65000, `Offline/Online system prompt should stay under 65 KB (got ${prompt.length} chars)`);
+
+  const qr = fs.readFileSync('public/how-to-offline-qr/index.html', 'utf8');
+  assert.match(qr, /href="\/how-to-offline-online\/"/, 'Offline QR guide should link to the Offline vs Online guide');
+  const page = fs.readFileSync('public/how-to-offline-online/index.html', 'utf8');
+  assert.match(page, /data-tab="offline"/);
+  assert.match(page, /data-tab="online"/);
+  assert.match(page, /data-tab="both"/);
+});
+
 await test('dynamic live UI retrieval pinpoints exact controls from booth.src.html for button queries', () => {
   const mirrorHits = searchLiveUiControls('where is the mirror camera button? baliktad live view');
   assert.ok(mirrorHits.some((u) => u.id === 'step4'), 'mirror query should hit Setup → 3 Camera (step4)');

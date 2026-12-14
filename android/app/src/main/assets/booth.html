@@ -18511,6 +18511,42 @@ html.fs-open .toast { z-index: 2147483000; }
       background: var(--panel-2);
     }
 
+    .gif-custom-acts {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .gif-custom-acts .action-btn {
+      cursor: pointer;
+    }
+
+    .gif-custom-acts .remove-link {
+      font-size: 12px;
+      padding: 0;
+      margin: 0;
+    }
+
+    .gif-custom-extra {
+      margin-top: 8px;
+    }
+
+    .gif-custom-pick {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .gif-custom-pick .mini-select {
+      flex: 1;
+      min-width: 150px;
+      max-width: 260px;
+    }
+
     .d7-next {
       display: flex;
       align-items: center;
@@ -33247,9 +33283,9 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <div class="fb-row" id="gifFormatRow"><span class="lbl">File format</span>
                 <select id="gifFormatSelect" class="pillify" aria-label="GIF file format">
                   <option value="gif" selected data-tip-title="🎞️ Animated GIF" data-tip-tag="Classic"
-                    data-tip-desc="Classic animated GIF file that loops forever in browsers and messaging apps.">Animated GIF (.gif)</option>
-                  <option value="mp4" data-tip-title="📱 MP4 Video" data-tip-tag="Best for Social Media"
-                    data-tip-desc="Looping MP4 video at normal GIF speed so guests can upload straight to Instagram, TikTok, Facebook and Messenger and it keeps moving.">MP4 Video (Social Media)</option>
+                    data-tip-desc="Classic animated GIF file (256 colours) that loops forever in browsers and messaging apps.">Animated GIF (.gif)</option>
+                  <option value="mp4" data-tip-title="📱 MP4 Video" data-tip-tag="Sharpest for Social Media"
+                    data-tip-desc="Looping HD MP4 video at normal GIF speed with full photo colours (no 256-colour GIF compression) so Facebook Pages, Instagram, TikTok and Messenger stay crystal clear.">MP4 Video (Social Media)</option>
                 </select>
               </div>
               <div class="fb-row" id="gifMp4RepeatsRow" style="display:none; margin-top:8px;"><span class="lbl">MP4 repeats</span>
@@ -33260,7 +33296,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   <option value="1">1×</option>
                 </select>
               </div>
-              <p class="panel-hint" id="gifFormatHint" style="margin:6px 0 10px; color:var(--ink-dim);">Classic animated GIF file. Switch to MP4 Video so guests can upload directly to Instagram, TikTok &amp; Facebook while it moves.</p>
+              <p class="panel-hint" id="gifFormatHint" style="margin:6px 0 10px; color:var(--ink-dim);">Classic animated GIF (256 colours). For the sharpest quality on Facebook Pages, Instagram &amp; TikTok (full photo colours), switch to MP4 Video.</p>
 
               <div class="fb-row" id="gifLayoutRow"><span class="lbl">GIF frame layout</span>
                 <select id="gifLayoutSelect" class="pillify" aria-label="GIF frame layout">
@@ -33276,6 +33312,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
                     data-tip-preview="gifdesign"
                     data-tip-desc="Places the motion in a one-photo Ready design you pick (for example Now Playing · Colour Card), whatever layout the guest used. It is only for the GIF: guests do not see it as a print choice.">
                     Ready design (1 photo)</option>
+                  <option value="custom" data-tip-title="🖼️ Uploaded design" data-tip-tag="Your Own GIF Frame"
+                    data-tip-preview="gifcustom"
+                    data-tip-desc="Upload your own PNG or JPG frame design just for the GIF, separate from your print layout. Works with transparent border overlays or frames with photo windows. Guests do not see it as a print choice.">
+                    Uploaded design (custom frame)</option>
                   <option value="raw" data-tip-title="🎥 Plain Camera" data-tip-tag="Raw Video"
                     data-tip-preview="raw"
                     data-tip-desc="Pure camera view without borders, event title, or frame overlays.">Plain camera (no
@@ -33303,6 +33343,31 @@ If you want to offset all timestamps of a track such that the first one is zero,
                   </div>
                   <div class="theme-cats" id="gifDesignCats" role="tablist" aria-label="Design categories"></div>
                   <div class="theme-grid" id="gifDesignGrid"></div>
+                </div>
+              </div>
+              </div>
+              <div id="gifCustomHome">
+              <div class="gif-design" id="gifCustomRow" style="display:none;">
+                <div class="gif-design-cur">
+                  <canvas id="gifCustomThumb" width="0" height="0" aria-hidden="true"></canvas>
+                  <div class="gif-design-txt">
+                    <b id="gifCustomName">No design uploaded yet</b>
+                    <small id="gifCustomSub">Upload a PNG or JPG frame design just for your GIF.</small>
+                  </div>
+                  <div class="gif-custom-acts">
+                    <label class="action-btn" for="gifCustomInput" id="gifCustomUploadBtn">Upload design</label>
+                    <input type="file" id="gifCustomInput" accept="image/png,image/jpeg,image/webp,image/*" style="display:none;">
+                    <button type="button" class="remove-link" id="gifCustomRemove" style="display:none;">Remove</button>
+                  </div>
+                </div>
+                <div class="gif-custom-extra" id="gifCustomExtra">
+                  <div class="gif-custom-pick" id="gifCustomPickWrap" style="display:none;">
+                    <span class="panel-hint" style="margin:0;">Or reuse from Your frames:</span>
+                    <select id="gifCustomFromFrames" class="mini-select" aria-label="Pick from your uploaded frames">
+                      <option value="">Choose a frame…</option>
+                    </select>
+                  </div>
+                  <p class="panel-hint" id="gifCustomHint" style="margin:6px 0 0;">Transparent PNG borders and frames with white or transparent photo windows work automatically. Only the GIF uses it: guests do not see it as a print choice.</p>
                 </div>
               </div>
               </div>
@@ -33353,12 +33418,16 @@ If you want to offset all timestamps of a track such that the first one is zero,
                     <option value="ready" data-tip-title="🎨 Ready design (1 photo)" data-tip-tag="You Pick It"
                       data-tip-preview="slidedesign"
                       data-tip-desc="Each final photo sits in a one-photo Ready design that you pick yourself (for example Now Playing · Colour Card), whatever layout or custom frame the guest used. Only the slideshow uses it: guests do not see it as a print choice.">Ready design (1 photo)</option>
+                    <option value="custom" data-tip-title="🖼️ Uploaded design" data-tip-tag="Your Own GIF Frame"
+                      data-tip-preview="gifcustom"
+                      data-tip-desc="Upload your own PNG or JPG frame design just for the slideshow, separate from your print layout. Each final photo sits inside your uploaded design (for both GIF and HD MP4 video). Guests do not see it as a print choice.">Uploaded design (custom frame)</option>
                     <option value="layout" data-tip-title="🧩 Event Layout (Stills)" data-tip-tag="Strip, Grid, Template"
                       data-tip-preview="follow"
                       data-tip-desc="Plain still photos, no motion. The final photos drop into your event's own layout (strip, grid, polaroid sheet or custom template) one by one, then the finished layout holds.">Chosen layout, still photos (strip, grid…)</option>
                   </select>
                 </div>
                 <div id="gifSlideDesignHost"></div>
+                <div id="gifSlideCustomHost"></div>
                 <div id="gifSlideCardOpts">
                 <div class="fb-row" style="margin-top:10px;"><span class="lbl">Photo card</span>
                   <select id="gifSlideCardSelect" class="pillify" aria-label="Slideshow photo card colour">
@@ -45611,15 +45680,16 @@ If you want to offset all timestamps of a track such that the first one is zero,
       var flipCurrentCard = 0;      // current card index in interactive flip player
       var flipAutoPlaying = false;  // auto-flipping state
       var flipPlayTimer = null;     // auto-play interval
-      var gifLayoutMode = 'follow';  // 'follow' | 'solo' | 'design' | 'raw': what the GIF frames are placed in
+      var gifLayoutMode = 'follow';  // 'follow' | 'solo' | 'design' | 'custom' | 'raw': what the GIF frames are placed in
       var gifThemeId = '';           // with 'design': the id (in THEMES) of the one-photo Ready design the GIF sits in
+      var gifCustomFrame = null;     // with 'custom': { id, name, w, h, spots, key?, overlayOnly?, photoOnTop?, overlays? } uploaded just for GIF / Slideshow (never added to print choices)
       var gifMotionStyle = 'auto'; // 'auto' (smart layout match) | 'multibox' | 'sequential' | 'session' | 'slideshow'
       var gifLoopMode = 'boomerang'; // 'boomerang' (ping-pong) | 'forward'
       var gifFormat = 'gif';        // 'gif' (classic .gif) | 'mp4' (looping H.264 MP4 for social media)
       var gifMp4Repeats = 'auto';   // 'auto' (2x-3x) | '1' | '2' | '3'
 var gifSlideCard = 'white';   // slideshow card: 'white' | 'cream' | 'black' | 'none'
 var gifSlideBg = 'white';     // slideshow background: 'white' | 'blush' | 'sunset' | 'ocean' | 'lavender' | 'mint' | 'midnight'
-var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped like the photos) | 'design' (one photo in the event's design / template) | 'ready' (one photo in a one-photo Ready design the operator picks) | 'layout' (event layout, still photos drop in one by one)
+var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped like the photos) | 'design' (one photo in the event's design / template) | 'ready' (one photo in a one-photo Ready design the operator picks) | 'custom' (operator's uploaded GIF frame design) | 'layout' (event layout, still photos drop in one by one)
 var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of the one-photo Ready design every slide sits in (its own pick, never the chosen layout)
 
       // ---- GIF frame: a one-photo Ready design ----
@@ -45742,15 +45812,146 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (swapS) { sheet = keepSheet; sheetSize = keepSize; }
         }
       }
-      function gifShotsNeeded(key) { return withGifFrame(function () { return shotsNeeded(key); }); }
+      function gifShotsNeeded(key) {
+        if (key === 'gifcustom') {
+          var cf = (typeof gifActiveCustomFrame === 'function' ? gifActiveCustomFrame() : null) || (typeof gifCustomFrameState === 'function' ? gifCustomFrameState() : null);
+          return (typeof gifCustomFrameShotCount === 'function') ? gifCustomFrameShotCount(cf) : 1;
+        }
+        return withGifFrame(function () { return shotsNeeded(key); });
+      }
 
       function gifShotCountForKey(k) {
         if (!k) return 1;
+        if (k === 'gifcustom') {
+          var cf = gifActiveCustomFrame() || gifCustomFrameState();
+          return gifCustomFrameShotCount(cf);
+        }
         if (/^frame:/.test(k)) {
           var f = typeof frameById === 'function' ? frameById(k.slice(6)) : null;
           return f && typeof frameShotCount === 'function' ? Math.max(1, frameShotCount(f)) : 1;
         }
         return Math.max(1, (typeof shotsNeeded === 'function' ? shotsNeeded(k) : 1) || 1);
+      }
+
+      // ---- GIF custom uploaded frame design (separate from print frames) ----
+      // Lets an operator upload a dedicated PNG/JPG frame just for GIFs & Slideshows without adding it to the guest print choices.
+      function cleanGifCustomFrame(f) {
+        if (!f || typeof f !== 'object') return null;
+        var id = typeof f.id === 'string' ? f.id.trim() : '';
+        if (!/^a[A-Za-z0-9]{8,32}$/.test(id)) return null;
+        var w = Math.round(Number(f.w) || 0), h = Math.round(Number(f.h) || 0);
+        if (w < 16 || h < 16) return null;
+        var r4 = function (v) { return Math.round(Number(v) * 10000) / 10000; };
+        var spots = Array.isArray(f.spots) ? f.spots.filter(function (s) {
+          return s && Number(s.w) > 0.01 && Number(s.h) > 0.01;
+        }).slice(0, 16).map(function (s) {
+          var o = { x: r4(s.x), y: r4(s.y), w: r4(s.w), h: r4(s.h) };
+          if (s.a) o.a = Math.round(Number(s.a) * 10) / 10;
+          if (s.r) o.r = Number(s.r) || 0;
+          if (s.round) o.round = true;
+          if (s.s) o.s = Number(s.s) || 0;
+          if (s.z) o.z = Number(s.z) || 0;
+          if (s.k && Array.isArray(s.k.c) && s.k.c.length === 3) {
+            o.k = { c: s.k.c.map(function (n) { return Math.max(0, Math.min(255, Math.round(Number(n) || 0))); }), t: Math.max(5, Math.min(90, Math.round(Number(s.k.t) || 26))) };
+          }
+          return o;
+        }) : [];
+        if (!spots.length) spots = [{ x: 0, y: 0, w: 1, h: 1 }];
+        var out = {
+          id: id,
+          name: (typeof f.name === 'string' ? f.name : 'Custom GIF frame').trim().slice(0, 50) || 'Custom GIF frame',
+          w: w,
+          h: h,
+          spots: spots
+        };
+        if (f.overlayOnly) out.overlayOnly = true;
+        if (f.photoOnTop) out.photoOnTop = true;
+        if (f.key && Array.isArray(f.key.c) && f.key.c.length === 3) {
+          out.key = { c: f.key.c.map(function (n) { return Math.max(0, Math.min(255, Math.round(Number(n) || 0))); }), t: Math.max(5, Math.min(90, Math.round(Number(f.key.t) || 26))) };
+        }
+        if (Array.isArray(f.overlays) && f.overlays.length) {
+          var ovs = f.overlays.filter(function (ov) { return ov && typeof ov.id === 'string' && /^a[A-Za-z0-9]{8,32}$/.test(ov.id); }).slice(0, 8).map(function (ov) {
+            var qo = { id: ov.id, x: r4(ov.x), y: r4(ov.y), s: r4(ov.s), r: Math.round(Number(ov.r) || 0) };
+            if (ov.knockoutWhite) qo.knockoutWhite = true;
+            if (ov.full) qo.full = true;
+            return qo;
+          });
+          if (ovs.length) out.overlays = ovs;
+        }
+        return out;
+      }
+      function gifCustomFrameState(liveOnly) {
+        if (!liveOnly && typeof _gifSrc !== 'undefined' && _gifSrc && _gifSrc.customFrame !== undefined) return _gifSrc.customFrame;
+        return (typeof gifCustomFrame !== 'undefined' && gifCustomFrame) ? gifCustomFrame : null;
+      }
+      function gifCustomFrameUsable(f) {
+        return !!(f && typeof f === 'object' && f.id && f.w > 0 && f.h > 0 && Array.isArray(f.spots) && f.spots.length > 0);
+      }
+      function gifCustomFrameShotCount(f) {
+        if (!gifCustomFrameUsable(f)) return 1;
+        if (f.overlayOnly || f.photoOnTop) return 1;
+        try { if (typeof frameShotCount === 'function') return Math.max(1, frameShotCount(f)); } catch (e) { }
+        return Math.max(1, f.spots.length);
+      }
+      function gifActiveCustomFrame(liveOnly) {
+        if (gifLayoutMode !== 'custom') return null;
+        var f = gifCustomFrameState(liveOnly);
+        return gifCustomFrameUsable(f) ? f : null;
+      }
+      function gifSlideCustomFrame(liveOnly) {
+        if (gifSlideFrame !== 'custom') return null;
+        var f = gifCustomFrameState(liveOnly);
+        return gifCustomFrameUsable(f) ? f : null;
+      }
+      function gifCustomPickerMode() {
+        if (gifMotionStyle === 'slideshow') return gifSlideFrame === 'custom' ? 'slide' : '';
+        return gifLayoutMode === 'custom' ? 'gif' : '';
+      }
+      // Draws an uploaded custom GIF frame at its own shape (transparent border overlay, punched photo windows, or photo-on-top fallback).
+      // Never reads the booth's print overlay / logo / decor so the GIF keeps its own clean design.
+      function composeGifCustomFrame(f, targetCanvas, shots, opts) {
+        if (!gifCustomFrameUsable(f) || !targetCanvas) return targetCanvas;
+        var maxSide = (opts && opts.maxSide) || Math.max(1200, Math.min(1800, Math.max(f.w, f.h)));
+        var k = Math.min(1, maxSide / Math.max(f.w, f.h));
+        if (opts && opts.exactMax) k = maxSide / Math.max(f.w, f.h);
+        var W = Math.max(2, Math.round(f.w * k)), H = Math.max(2, Math.round(f.h * k));
+        targetCanvas.width = W; targetCanvas.height = H;
+        targetCanvas._stepShrink = true;
+        var ctx = targetCanvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+        var list = Array.isArray(shots) ? shots : [];
+        var im = (typeof assetImg === 'function') ? assetImg(f.id) : null;
+        if (f.overlayOnly) {
+          var ovSp = (f.spots && f.spots[0]) || { x: 0, y: 0, w: 1, h: 1 };
+          var bx0 = Math.max(0, Math.floor((ovSp.x - 0.01) * W)), by0 = Math.max(0, Math.floor((ovSp.y - 0.01) * H));
+          var bx1 = Math.min(W, Math.ceil((ovSp.x + ovSp.w + 0.01) * W)), by1 = Math.min(H, Math.ceil((ovSp.y + ovSp.h + 0.01) * H));
+          if (list[0]) drawImageCover(ctx, list[0], bx0, by0, Math.max(1, bx1 - bx0), Math.max(1, by1 - by0));
+          else { ctx.fillStyle = '#e8e2d8'; ctx.fillRect(bx0, by0, Math.max(1, bx1 - bx0), Math.max(1, by1 - by0)); }
+          if (im) ctx.drawImage(im, 0, 0, W, H);
+          if (typeof drawFrameOverlaysList === 'function' && Array.isArray(f.overlays) && f.overlays.length) {
+            drawFrameOverlaysList(ctx, f.overlays, 0, 0, W, H);
+          }
+        } else if (f.photoOnTop) {
+          if (im) ctx.drawImage(im, 0, 0, W, H);
+          var sp0 = f.spots[0] || { x: 0.08, y: 0.08, w: 0.84, h: 0.72 };
+          if (list[0]) drawImageCover(ctx, list[0], sp0.x * W, sp0.y * H, sp0.w * W, sp0.h * H);
+          else { ctx.fillStyle = '#e8e2d8'; ctx.fillRect(sp0.x * W, sp0.y * H, sp0.w * W, sp0.h * H); }
+          if (typeof drawFrameOverlaysList === 'function' && Array.isArray(f.overlays) && f.overlays.length) {
+            drawFrameOverlaysList(ctx, f.overlays, 0, 0, W, H);
+          }
+        } else if (typeof drawFrameInto === 'function') {
+          var drawOpts = (opts && opts.preview) ? { preview: true, maxSide: maxSide } : null;
+          drawFrameInto(ctx, f, 0, 0, W, H, list, drawOpts);
+        } else {
+          // Lightweight fallback (e.g. unit-test VM without drawFrameInto): draw shots into spots + frame image on top.
+          f.spots.forEach(function (sp, idx) {
+            var sh = list[idx] || list[0];
+            if (sh) drawImageCover(ctx, sh, sp.x * W, sp.y * H, sp.w * W, sp.h * H);
+          });
+          if (im) ctx.drawImage(im, 0, 0, W, H);
+        }
+        return targetCanvas;
       }
 
       function gifEffectiveShotCount(curKey) {
@@ -45794,6 +45995,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function resolveGifMotionStyle(layoutKey) {
         if (gifMotionStyle && gifMotionStyle !== 'auto') return gifMotionStyle;
         var key = layoutKey || currentLayout || 'strip4';
+        if (key === 'gifcustom') {
+          var cf = gifActiveCustomFrame() || gifCustomFrameState();
+          if (!cf || gifCustomFrameShotCount(cf) <= 1) return 'multibox';
+          return (typeof isStripFrame === 'function' ? isStripFrame(cf) : cf.w / Math.max(1, cf.h) < 0.45) ? 'sequential' : 'multibox';
+        }
         if (withGifFrame(function () { return gifShotCountForKey(key); }) <= 1) return 'multibox';
         if (/^sheet:/.test(key) || key === 'framesheet') return 'multibox';
         if (/^frame:/.test(key)) {
@@ -45828,6 +46034,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // "Chosen layout" follows what each guest picks. When guests can end up in different layouts it must not be named after one of them.
         var guestVaries = gifGuestLayoutVaries();
         var gTheme = gifDesignTheme();                      // the Ready design the GIF sits in (only with GIF frame layout = Ready design)
+        var gCustom = gifActiveCustomFrame(true);               // the uploaded custom GIF frame (only with GIF frame layout = Uploaded design)
+        var gCustomShots = gCustom ? gifCustomFrameShotCount(gCustom) : 0;
         var followWord = guestVaries ? '"Same as the guest’s layout"' : '"Chosen layout"';
 
         if (sel) {
@@ -45847,6 +46055,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof sel._pillRefresh === 'function') sel._pillRefresh();
         }
         if (gh) gh.textContent = gifLayoutMode === 'raw' ? 'The GIF is the plain camera view, without your frame or title.'
+          : gifLayoutMode === 'custom'
+            ? (gCustom
+              ? 'The GIF uses your uploaded design “' + gCustom.name + '” (' + (gCustom.overlayOnly ? 'border overlay' : gCustomShots + ' photo spot' + (gCustomShots === 1 ? '' : 's')) + '), separate from your print layout. Guests do not see it as a print choice.'
+              : 'Upload a PNG or JPG frame design below. Until you do, the GIF follows the guest’s layout.')
           : gifLayoutMode === 'design'
             ? (gTheme
               ? 'The GIF sits in the “' + gTheme.name + '” design, whatever layout the guest used. Only the GIF uses it: guests do not get it as a print choice. With your own custom frame or a landscape layout, a wide final shot is not cut at the sides.'
@@ -45859,7 +46071,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 : 'Recommended · Linked to your chosen layout (' + curLayoutName + ') with your branding and design.')
               : 'The GIF sits in the one-photo Solo layout with your frame, title and design, even when photos use a strip. With your own custom frame or a landscape layout, the photo takes the shape of the guest’s final shot, so a wide photo is not cut at the sides.';
 
-        var isSingleBoxGif = noMultiPossible || gifLayoutMode === 'solo' || gifLayoutMode === 'raw' || !!gTheme;
+        var isSingleBoxGif = noMultiPossible || gifLayoutMode === 'solo' || gifLayoutMode === 'raw' || !!gTheme || (!!gCustom && gCustomShots <= 1);
         var mSel = document.getElementById('gifMotionStyleSelect'), mh = document.getElementById('gifMotionStyleHint');
         if (mSel) {
           var autoOpt = mSel.querySelector('option[value="auto"]');
@@ -45876,6 +46088,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               autoOpt.textContent = '⚡ Auto · Live Loop (Recommended)';
               autoOpt.dataset.tipTag = 'Recommended';
               autoOpt.dataset.tipDesc = 'Plays live motion from your shots inside the Ready design you picked.';
+            } else if (gCustom && gCustomShots <= 1) {
+              autoOpt.textContent = '⚡ Auto · Live Loop (Recommended)';
+              autoOpt.dataset.tipTag = 'Recommended';
+              autoOpt.dataset.tipDesc = 'Plays live motion from your shots inside your uploaded GIF frame design.';
             } else if (gifLayoutMode === 'solo') {
               autoOpt.textContent = '⚡ Auto · Solo Reel (Recommended)';
               autoOpt.dataset.tipTag = 'Recommended';
@@ -45897,7 +46113,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 ? 'Multi-Box Boomerang needs a multi-photo layout (2+ shots). Solo has 1 photo — use Auto Live Loop or Full Session.'
                 : (gifLayoutMode === 'raw'
                   ? 'Multi-Box Boomerang uses layout boxes. Switch GIF frame layout to ' + followWord + ' or use Auto / Full Session.'
-                  : 'Multi-Box Boomerang needs ' + followWord + ' with 2+ boxes, not ' + (gTheme ? 'a one-photo design.' : 'Solo layout.'));
+                  : 'Multi-Box Boomerang needs ' + followWord + ' with 2+ boxes, not ' + (gTheme ? 'a one-photo design.' : gCustom ? 'a 1-photo uploaded frame.' : 'Solo layout.'));
             } else {
               delete multiOpt.dataset.disabledTip;
             }
@@ -45909,7 +46125,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 ? 'Story Replay (Box 1 → 2 → 3…) needs a multi-photo layout (2+ shots). Use Auto Live Loop or Full Session for Solo.'
                 : (gifLayoutMode === 'raw'
                   ? 'Story Replay uses layout boxes. Switch GIF frame layout to ' + followWord + ' or use Auto / Full Session.'
-                  : 'Story Replay needs ' + followWord + ' with 2+ boxes, not ' + (gTheme ? 'a one-photo design.' : 'Solo layout.'));
+                  : 'Story Replay needs ' + followWord + ' with 2+ boxes, not ' + (gTheme ? 'a one-photo design.' : gCustom ? 'a 1-photo uploaded frame.' : 'Solo layout.'));
             } else {
               delete seqOpt.dataset.disabledTip;
             }
@@ -45949,6 +46165,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               ? '⚡ Recommended for Solo: Records live movement before the shot and loops it inside your ' + curLayoutName + ' frame. Multi-photo options are disabled so the GIF always moves.'
               : gTheme
                 ? '⚡ Auto Live Loop: Plays your session’s live motion inside the Ready design you picked (' + gTheme.name + ').'
+              : gCustom
+                ? (gCustomShots <= 1
+                  ? '⚡ Auto Live Loop: Plays your session’s live motion inside your uploaded GIF frame (“' + gCustom.name + '”).'
+                  : '⚡ Auto Match: Animates all ' + gCustomShots + ' spots inside your uploaded GIF frame (“' + gCustom.name + '”).')
               : gifLayoutMode === 'solo'
                 ? '⚡ Auto Solo Reel: Plays your session’s live motion clips inside one large Solo frame.'
                 : gifLayoutMode === 'raw'
@@ -45979,15 +46199,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof sfs._pillRefresh === 'function') sfs._pillRefresh();
         }
         var sTheme = gifSlideDesignTheme();                 // the Ready design the slideshow photos sit in (slide frame = Ready design)
+        var sCustom = gifSlideCustomFrame(true);                // the operator's uploaded GIF frame design (slide frame = Uploaded design)
         var sco = document.getElementById('gifSlideCardOpts');
-        // With "Ready design" and nothing usable picked yet the slideshow uses the Polaroid card, so its card options stay available.
-        if (sco) sco.style.display = (gifSlideFrame === 'card' || (gifSlideFrame === 'ready' && !sTheme)) ? '' : 'none';
+        // With "Ready design" or "Uploaded design" and nothing usable picked yet the slideshow uses the Polaroid card, so its card options stay available.
+        if (sco) sco.style.display = (gifSlideFrame === 'card' || (gifSlideFrame === 'ready' && !sTheme) || (gifSlideFrame === 'custom' && !sCustom)) ? '' : 'none';
         var sh = document.getElementById('gifSlideHint');
         // File format "MP4 video" (GIF video): the slideshow is built bigger (up to 1080p) and a Polaroid card / background is left out.
         var slideVid = (typeof gifFormat !== 'undefined' && gifFormat === 'mp4');
-        var slideCardPlain = gifSlideFrame === 'card' || (gifSlideFrame === 'ready' && !sTheme);
+        var slideCardPlain = gifSlideFrame === 'card' || (gifSlideFrame === 'ready' && !sTheme) || (gifSlideFrame === 'custom' && !sCustom);
         if (sh) sh.textContent = (gifSlideFrame === 'layout'
           ? 'Plain still photos, no motion. Linked to your chosen layout (' + curLayoutName + ') — final photos drop in one by one, then the finished layout holds.'
+          : gifSlideFrame === 'custom'
+            ? (sCustom
+              ? (gifCustomFrameShotCount(sCustom) <= 1
+                ? 'Each final photo sits inside your uploaded design “' + sCustom.name + '”, one by one, whatever print layout the guest used. Only the slideshow uses it: guests do not see it as a print choice.'
+                : 'Your final photos drop into the ' + gifCustomFrameShotCount(sCustom) + ' spots of your uploaded design “' + sCustom.name + '” one by one, then the completed design holds. Only the slideshow uses it.')
+              : 'Upload a PNG or JPG frame design above. Until you do, the slideshow uses the Polaroid card.')
           : gifSlideFrame === 'ready'
             ? (sTheme
               ? 'Each final photo is placed in the “' + sTheme.name + '” design, one by one, whatever layout or custom frame the guest used. This is your own pick: it does not follow your chosen layout. Only the slideshow uses it: guests do not get it as a print choice.'
@@ -46005,7 +46232,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var scs = document.getElementById('gifSlideCardSelect'); if (scs) scs.value = gifSlideCard;
         var sbs = document.getElementById('gifSlideBgSelect'); if (sbs) sbs.value = gifSlideBg;
 
-        var isSoloVisual = isSoloSession || gifLayoutMode === 'solo' || !!gTheme;
+        var isSoloVisual = isSoloSession || gifLayoutMode === 'solo' || !!gTheme || (!!gCustom && gCustomShots <= 1);
         var lSel = document.getElementById('gifLoopModeSelect');
         if (lSel) {
           lSel.value = gifLoopMode;
@@ -46050,11 +46277,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (gfHint) {
           gfHint.textContent = curGifFmt === 'mp4'
             ? (curGifReps === 'auto'
-              ? '📱 Saves as an MP4 video at normal GIF speed (auto-repeated 2–3×) so guests can upload straight to Instagram, TikTok & Facebook and it keeps moving.'
-              : '📱 Saves as an MP4 video at normal GIF speed (repeated ' + curGifReps + '×) so guests can upload straight to Instagram, TikTok & Facebook and it keeps moving.')
-            : 'Classic animated GIF file. Switch to MP4 Video so guests can upload directly to Instagram, TikTok & Facebook while it moves.';
+              ? '📱 Saves as an HD MP4 video at normal GIF speed (auto-repeated 2–3×) with full photo colours — sharpest choice for Facebook Pages, Instagram & TikTok.'
+              : '📱 Saves as an HD MP4 video at normal GIF speed (repeated ' + curGifReps + '×) with full photo colours — sharpest choice for Facebook Pages, Instagram & TikTok.')
+            : 'Classic animated GIF (256 colours). For the sharpest quality on Facebook Pages, Instagram & TikTok (full photo colours), switch to MP4 Video.';
         }
         try { refreshGifDesignRow(); } catch (e) { console.error('gif design row', e); }
+        try { refreshGifCustomRow(); } catch (e) { console.error('gif custom row', e); }
       }
 
       // ---- GIF frame: the Ready design picker (Extras > Output mode) ----
@@ -46196,6 +46424,130 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           } else if (cv.width) { cv.dataset.tid = ''; cv.width = 0; cv.height = 0; }
         }
       }
+      // ---- GIF custom uploaded frame picker UI (Extras > Output mode) ----
+      function drawGifCustomThumb(cv, f) {
+        if (!cv || !gifCustomFrameUsable(f)) return;
+        var im = (typeof assetImg === 'function') ? assetImg(f.id) : null;
+        if (!im) { cv.width = 0; cv.height = 0; return; }
+        var nShots = gifCustomFrameShotCount(f);
+        var sampleShots = (typeof buildPlaceholderShots === 'function') ? buildPlaceholderShots(220, nShots) : [];
+        composeGifCustomFrame(f, cv, sampleShots, { maxSide: 180, preview: true });
+      }
+      function refreshGifCustomRow() {
+        var row = document.getElementById('gifCustomRow'); if (!row) return;
+        var mode = gifCustomPickerMode();           // '' hidden | 'gif' under GIF frame layout | 'slide' under Slide frame
+        var show = !!mode;
+        row.style.display = show ? '' : 'none';
+        if (!show) return;
+        var host = document.getElementById(mode === 'slide' ? 'gifSlideCustomHost' : 'gifCustomHome');
+        if (host && row.parentNode !== host) host.appendChild(row);
+        var f = (typeof gifCustomFrame !== 'undefined' && gifCustomFrameUsable(gifCustomFrame)) ? gifCustomFrame : null;
+        var nameEl = document.getElementById('gifCustomName'), subEl = document.getElementById('gifCustomSub');
+        var btn = document.getElementById('gifCustomUploadBtn'), rm = document.getElementById('gifCustomRemove');
+        var cv = document.getElementById('gifCustomThumb');
+        if (nameEl) nameEl.textContent = f ? f.name : 'No design uploaded yet';
+        if (subEl) {
+          if (f) {
+            var sc = gifCustomFrameShotCount(f);
+            var kindTxt = f.overlayOnly ? 'Transparent border overlay' : (f.photoOnTop ? 'Centered photo area' : (sc + ' photo spot' + (sc === 1 ? '' : 's')));
+            subEl.textContent = f.w + '×' + f.h + ' · ' + kindTxt + ' · separate from print frames';
+          } else {
+            subEl.textContent = 'Upload a PNG or JPG frame design just for your ' + (mode === 'slide' ? 'slideshow.' : 'GIF.');
+          }
+        }
+        if (btn) btn.textContent = f ? 'Replace' : 'Upload design';
+        if (rm) rm.style.display = f ? 'inline-block' : 'none';
+        if (cv) {
+          var hasImg = !!(f && typeof assetImg === 'function' && assetImg(f.id));
+          if (f && hasImg) {
+            var sig = f.id + '|' + (f.overlayOnly ? 1 : 0) + '|' + (f.spots ? f.spots.length : 0);
+            if (cv.dataset.cid !== sig || !cv.width) {
+              cv.dataset.cid = sig;
+              try { drawGifCustomThumb(cv, f); } catch (e) { cv.width = 0; cv.height = 0; }
+            }
+          } else if (cv.width) { cv.dataset.cid = ''; cv.width = 0; cv.height = 0; }
+        }
+        var pickWrap = document.getElementById('gifCustomPickWrap');
+        var pickSel = document.getElementById('gifCustomFromFrames');
+        var hasMyFrames = typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.length > 0;
+        if (pickWrap) pickWrap.style.display = hasMyFrames ? '' : 'none';
+        if (pickSel && hasMyFrames) {
+          var prevVal = pickSel.value;
+          pickSel.innerHTML = '';
+          var opt0 = document.createElement('option'); opt0.value = ''; opt0.textContent = 'Choose from Your frames…';
+          pickSel.appendChild(opt0);
+          myFrames.forEach(function (mf, idx) {
+            if (!mf || !mf.id) return;
+            var o = document.createElement('option');
+            o.value = mf.id;
+            var mc = (typeof frameShotCount === 'function') ? frameShotCount(mf) : ((mf.spots && mf.spots.length) || 1);
+            o.textContent = (mf.name || ('Frame ' + (idx + 1))) + ' (' + mc + (mc === 1 ? ' shot' : ' shots') + ')';
+            pickSel.appendChild(o);
+          });
+          pickSel.value = (f && myFrames.some(function (mf) { return mf && mf.id === f.id; })) ? f.id : '';
+        }
+      }
+      async function handleGifCustomFrameFile(file) {
+        if (!file) return;
+        try {
+          var url = await readImageFile(file, (typeof LOCALSHARE !== 'undefined' && LOCALSHARE) ? 2400 : 1800);
+          var img = await loadImageUrl(url);
+          var auto = (typeof detectSpotsAuto === 'function') ? detectSpotsAuto(img) : { spots: [], key: null };
+          var spots = Array.isArray(auto.spots) ? auto.spots.slice() : [];
+          var see = (typeof seeThroughShare === 'function') ? seeThroughShare(img) : 0;
+          var spotsArea = 0;
+          spots.forEach(function (sp) { spotsArea += (Number(sp && sp.w) || 0) * (Number(sp && sp.h) || 0); });
+          var overlayOnly = false, photoOnTop = false;
+          if (see >= 0.40 && spotsArea < see * 0.65) {
+            // Mostly-transparent PNG whose open area reaches the image edges (corner logo, ribbon, floating watermark):
+            // composite the full PNG cleanly over the full photo rather than trapping the photo inside a translucent ribbon.
+            spots = [{ x: 0, y: 0, w: 1, h: 1 }];
+            overlayOnly = true;
+          } else if (spots.length === 1 && spots[0].w * spots[0].h > 0.75 && see >= 0.03) {
+            overlayOnly = true;
+          } else if (!spots.length && see >= 0.03) {
+            spots = [{ x: 0, y: 0, w: 1, h: 1 }];
+            overlayOnly = true;
+          } else if (!spots.length) {
+            spots = [{ x: 0.08, y: 0.08, w: 0.84, h: 0.72 }];
+            photoOnTop = true;
+          }
+          var id = await addAsset(url, null, img);
+          var name = (file.name || '').replace(/\.[^/.]+$/, '').trim().slice(0, 50) || 'Custom GIF frame';
+          var obj = { id: id, name: name, w: img.naturalWidth || img.width, h: img.naturalHeight || img.height, spots: spots };
+          if (overlayOnly) obj.overlayOnly = true;
+          if (photoOnTop) obj.photoOnTop = true;
+          if (auto.key && !overlayOnly && !photoOnTop) obj.key = auto.key;
+          gifCustomFrame = cleanGifCustomFrame(obj);
+          var cv = document.getElementById('gifCustomThumb'); if (cv) cv.dataset.cid = '';
+          refreshGifLayoutUI();
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+          if (typeof showToast === 'function') {
+            showToast(overlayOnly
+              ? 'GIF border overlay uploaded! Photos will sit behind your transparent frame.'
+              : photoOnTop
+                ? 'GIF design uploaded with a centered photo area. Tip: use a transparent or white photo window for exact framing.'
+                : ('GIF frame uploaded (' + gifCustomFrameShotCount(gifCustomFrame) + ' photo spot' + (gifCustomFrameShotCount(gifCustomFrame) === 1 ? '' : 's') + ' found)!'), 4500);
+          }
+        } catch (e) {
+          if (typeof showToast === 'function') showToast((e && e.message) || 'Could not load that GIF frame image.', 4500);
+        }
+      }
+      function pickGifCustomFromMyFrame(id) {
+        if (!id || typeof frameById !== 'function') return;
+        var mf = frameById(id);
+        if (!mf) return;
+        var copy = cleanGifCustomFrame({
+          id: mf.id, name: mf.name || 'Custom GIF frame', w: mf.w, h: mf.h,
+          spots: mf.spots, key: mf.key, overlays: mf.overlays
+        });
+        if (!copy) return;
+        gifCustomFrame = copy;
+        var cv = document.getElementById('gifCustomThumb'); if (cv) cv.dataset.cid = '';
+        refreshGifLayoutUI();
+        if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        if (typeof showToast === 'function') showToast('Using “' + copy.name + '” as your GIF frame.', 3000);
+      }
       var gifSpeed = 0;           // 0 chooses 2x or 3x automatically from the recorded session length
       var gifSessionCapture = null;
       var completedGifCapture = null;
@@ -46274,7 +46626,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var gls = document.getElementById('gifLayoutSelect');
         if (gls) gls.addEventListener('change', function () {
           if (gls.options[gls.selectedIndex] && gls.options[gls.selectedIndex].disabled) { gls.value = gifLayoutMode; return; }
-          gifLayoutMode = (gls.value === 'follow' || gls.value === 'raw' || gls.value === 'design') ? gls.value : 'solo';
+          gifLayoutMode = (gls.value === 'follow' || gls.value === 'raw' || gls.value === 'design' || gls.value === 'custom') ? gls.value : 'solo';
           refreshGifLayoutUI();
           // Nothing picked yet: open the design list straight away so the next step is obvious.
           if (gifLayoutMode === 'design' && !gifDesignTheme() && !gifDesignPanelOpen()) openGifDesignPanel();
@@ -46286,6 +46638,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
         var gdSearch = document.getElementById('gifDesignSearch');
         if (gdSearch) gdSearch.addEventListener('input', function () { buildGifDesignGrid(); });
+        var gcIn = document.getElementById('gifCustomInput');
+        if (gcIn) gcIn.addEventListener('change', async function () {
+          var f = gcIn.files && gcIn.files[0]; gcIn.value = '';
+          if (f) await handleGifCustomFrameFile(f);
+        });
+        var gcRm = document.getElementById('gifCustomRemove');
+        if (gcRm) gcRm.addEventListener('click', function () {
+          gifCustomFrame = null;
+          var cv = document.getElementById('gifCustomThumb'); if (cv) { cv.dataset.cid = ''; cv.width = 0; cv.height = 0; }
+          refreshGifLayoutUI();
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        });
+        var gcPick = document.getElementById('gifCustomFromFrames');
+        if (gcPick) gcPick.addEventListener('change', function () {
+          if (gcPick.value) pickGifCustomFromMyFrame(gcPick.value);
+        });
         var gms = document.getElementById('gifMotionStyleSelect');
         if (gms) gms.addEventListener('change', function () {
           if (gms.options[gms.selectedIndex] && gms.options[gms.selectedIndex].disabled) { gms.value = gifMotionStyle; return; }
@@ -46295,7 +46663,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         });
         var gsf = document.getElementById('gifSlideFrameSelect');
         if (gsf) gsf.addEventListener('change', function () {
-          gifSlideFrame = (gsf.value === 'design' || gsf.value === 'layout' || gsf.value === 'ready') ? gsf.value : 'card';
+          gifSlideFrame = (gsf.value === 'design' || gsf.value === 'layout' || gsf.value === 'ready' || gsf.value === 'custom') ? gsf.value : 'card';
           refreshGifLayoutUI();
           // Nothing picked yet: open the design list straight away so the next step is obvious.
           if (gifSlideFrame === 'ready' && !gifSlideDesignTheme() && !gifDesignPanelOpen()) openGifDesignPanel();
@@ -46699,7 +47067,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               capture.frames.push({ blob: blob, time: timeMs });
             }
             capture.busy = false; resolve();
-          }, 'image/jpeg', 0.85);
+          }, 'image/jpeg', 0.92);
         });
       }
       function startGifSessionCapture() {
@@ -46744,17 +47112,178 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return j === out.length ? out : out.slice(0, j);
       }
 
-      // Adaptive palette quantizer: uses full rgb565 precision on low-gamut portraits/gradients
-      // (<= 1800 unique rgb565 bins, <35ms) and switches to 8-bit-averaged rgb444 (<= 4096 bins)
-      // on busy multi-color photos so O(M^2) palette merging stays fast (~15-50ms) on tablets.
-      function pickLocalPalette(encoderLib, rgba, w, h) {
-        var samp = sampleRgbaUniform(rgba, w, h, 36000);
-        var seen = new Uint8Array(65536), uniq = 0;
+      // Perceptual variance-minimizing median-cut quantizer on a sparse 64x64x64 (rgb666) histogram with exact 8-bit RGB averages.
+      // Runs in O(N) (~12-18 ms, ~1.2 MB RAM) on rich DSLR portraits where gifenc's O(M^2) rgb565 would stall or truncate R/B to 5-bit
+      // 8-level steps (which caused concentric skin contour bands). Perceptual 2:4:3 (R:G:B) weights + sub-linear bin weights preserve
+      // smooth skin gradients, blush, highlights, shadows and crisp frame lettering. Self-contained: pasted into the GIF worker (toString).
+      function quantizePerceptual555(samp, maxColors) {
+        var map = new Int32Array(262144);
+        var cap = 4096, M = 0;
+        var cnt = new Uint32Array(cap), sr = new Uint32Array(cap), sg = new Uint32Array(cap), sb = new Uint32Array(cap);
         for (var i = 0; i < samp.length; i += 4) {
-          var k = ((samp[i] << 8) & 63488) | ((samp[i + 1] << 2) & 992) | (samp[i + 2] >> 3);
-          if (!seen[k]) { seen[k] = 1; if (++uniq > 1800) break; }
+          var r = samp[i], g = samp[i + 1], b = samp[i + 2];
+          var k = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+          var id = map[k];
+          if (id === 0) {
+            if (M === cap) {
+              cap <<= 1;
+              var nc = new Uint32Array(cap), nr = new Uint32Array(cap), ng = new Uint32Array(cap), nb = new Uint32Array(cap);
+              nc.set(cnt); nr.set(sr); ng.set(sg); nb.set(sb);
+              cnt = nc; sr = nr; sg = ng; sb = nb;
+            }
+            id = ++M;
+            map[k] = id;
+          }
+          var bi0 = id - 1;
+          cnt[bi0]++; sr[bi0] += r; sg[bi0] += g; sb[bi0] += b;
         }
-        return encoderLib.quantize(samp, 256, { format: uniq <= 1800 ? 'rgb565' : 'rgb444' });
+        if (!M) return [[0, 0, 0]];
+        if (M <= maxColors) {
+          var direct = [];
+          for (var d = 0; d < M; d++) {
+            var dc = cnt[d];
+            direct.push([Math.round(sr[d] / dc), Math.round(sg[d] / dc), Math.round(sb[d] / dc)]);
+          }
+          return direct;
+        }
+        var br = new Float32Array(M), bg = new Float32Array(M), bb = new Float32Array(M), bc = new Float32Array(M), bw = new Float32Array(M);
+        var idx = new Int32Array(M);
+        for (var j = 0; j < M; j++) {
+          var c = cnt[j];
+          br[j] = sr[j] / c; bg[j] = sg[j] / c; bb[j] = sb[j] / c;
+          bc[j] = c; bw[j] = Math.pow(c, 0.72); idx[j] = j;
+        }
+        function makeBox(start, end) {
+          var wSum = 0, cSum = 0, rSum = 0, gSum = 0, bSum = 0, rcSum = 0, gcSum = 0, bcSum = 0, p;
+          for (p = start; p < end; p++) {
+            var id = idx[p], wv = bw[id], cc = bc[id], rv = br[id], gv = bg[id], bv = bb[id];
+            wSum += wv; rSum += rv * wv; gSum += gv * wv; bSum += bv * wv;
+            cSum += cc; rcSum += rv * cc; gcSum += gv * cc; bcSum += bv * cc;
+          }
+          var mr = rSum / wSum, mg = gSum / wSum, mb = bSum / wSum, vr = 0, vg = 0, vb = 0;
+          for (p = start; p < end; p++) {
+            var id2 = idx[p], wv2 = bw[id2], dr = br[id2] - mr, dg = bg[id2] - mg, db = bb[id2] - mb;
+            vr += dr * dr * wv2; vg += dg * dg * wv2; vb += db * db * wv2;
+          }
+          var wr = vr * 2, wg = vg * 4, wb = vb * 3;
+          return {
+            start: start, end: end, wSum: wSum,
+            mr: rcSum / cSum, mg: gcSum / cSum, mb: bcSum / cSum,
+            score: (end - start <= 1) ? -1 : (wr + wg + wb),
+            axis: (wg >= wr && wg >= wb) ? 1 : (wb >= wr ? 2 : 0)
+          };
+        }
+        var boxes = [makeBox(0, M)];
+        while (boxes.length < maxColors) {
+          var bestI = -1, bestS = 0;
+          for (var bi = 0; bi < boxes.length; bi++) {
+            if (boxes[bi].score > bestS) { bestS = boxes[bi].score; bestI = bi; }
+          }
+          if (bestI < 0) break;
+          var box = boxes[bestI];
+          var arr = box.axis === 0 ? br : (box.axis === 1 ? bg : bb);
+          idx.subarray(box.start, box.end).sort(function (a, b) { return arr[a] - arr[b]; });
+          var leftW = 0, leftS = 0, totalS = 0, p;
+          for (p = box.start; p < box.end; p++) totalS += arr[idx[p]] * bw[idx[p]];
+          var cut = box.start + 1, bestGain = -1;
+          for (p = box.start; p < box.end - 1; p++) {
+            var id = idx[p], wv = bw[id];
+            leftW += wv; leftS += arr[id] * wv;
+            var rightW = box.wSum - leftW;
+            if (leftW <= 0 || rightW <= 0) continue;
+            var rightS = totalS - leftS;
+            var gain = (leftS * leftS) / leftW + (rightS * rightS) / rightW;
+            if (gain > bestGain) { bestGain = gain; cut = p + 1; }
+          }
+          boxes[bestI] = makeBox(box.start, cut);
+          boxes.push(makeBox(cut, box.end));
+        }
+        var pal = [];
+        for (var outI = 0; outI < boxes.length; outI++) {
+          var bx = boxes[outI];
+          pal.push([
+            Math.max(0, Math.min(255, Math.round(bx.mr))),
+            Math.max(0, Math.min(255, Math.round(bx.mg))),
+            Math.max(0, Math.min(255, Math.round(bx.mb)))
+          ]);
+        }
+        return pal;
+      }
+
+      // High-precision perceptual 6-6-6 palette quantizer (exact 8-bit RGB averages, no 5-bit R/B truncation or 4-bit rgb444 fallback).
+      function pickLocalPalette(encoderLib, rgba, w, h) {
+        var samp = sampleRgbaUniform(rgba, w, h, 48000);
+        return quantizePerceptual555(samp, 256);
+      }
+
+      // Fast luminance-only 3x3 unsharp mask with flat-area threshold.
+      // Restores the crispness lost when high-res camera shots and frame artwork are scaled down to GIF / video size,
+      // while leaving flat backdrops and smooth skin untouched (no grain or colour fringing). Self-contained for the GIF worker.
+      function gifSharpenRgba(d, w, h, amt, thresh) {
+        if (!d || !(amt > 0) || w < 3 || h < 3) return;
+        var th = typeof thresh === 'number' ? thresh : 2;
+        var n = w * h, lum = new Uint8Array(n);
+        for (var i = 0, p = 0; i < n; i++, p += 4) lum[i] = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8;
+        for (var y = 1; y < h - 1; y++) {
+          var row = y * w;
+          for (var x = 1; x < w - 1; x++) {
+            var idx = row + x, c = lum[idx];
+            var blur = (
+              lum[idx - w - 1] + lum[idx - w] + lum[idx - w + 1] +
+              lum[idx - 1] + c + lum[idx + 1] +
+              lum[idx + w - 1] + lum[idx + w] + lum[idx + w + 1]
+            ) / 9;
+            var diff = c - blur;
+            if (diff >= th || diff <= -th) {
+              var delta = Math.round(diff * amt);
+              if (!delta) continue;
+              var q = idx << 2;
+              var r = d[q] + delta, g = d[q + 1] + delta, b = d[q + 2] + delta;
+              d[q] = r < 0 ? 0 : r > 255 ? 255 : r;
+              d[q + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+              d[q + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+            }
+          }
+        }
+      }
+
+      // Ordered 4x4 Bayer dithering for live motion GIFs: removes colour banding on skin and gradients with zero temporal
+      // shimmer between moving frames and spotless flat borders/backgrounds. Self-contained for the GIF worker.
+      function gifDitherBayer(rgba, w, h, pal) {
+        var n = pal.length, pr = new Int16Array(n), pg = new Int16Array(n), pb = new Int16Array(n), i;
+        for (i = 0; i < n; i++) { pr[i] = pal[i][0]; pg[i] = pal[i][1]; pb[i] = pal[i][2]; }
+        var lut = new Int16Array(262144); lut.fill(-1);
+        var out = new Uint8Array(w * h);
+        var B4 = [-0.9375, 0.0625, -0.6875, 0.3125, 0.5625, -0.4375, 0.8125, -0.1875, -0.5625, 0.4375, -0.8125, 0.1875, 0.9375, -0.0625, 0.6875, -0.3125];
+        function nearest(r, g, b) {
+          var key = (((r | 0) >> 2) << 12) | (((g | 0) >> 2) << 6) | ((b | 0) >> 2);
+          var idx = lut[key];
+          if (idx < 0) {
+            var cr = ((r | 0) & 252) | 2, cg = ((g | 0) & 252) | 2, cb = ((b | 0) & 252) | 2, best = 0, bd = 1e9;
+            for (i = 0; i < n; i++) {
+              var qr = cr - pr[i], qg = cg - pg[i], qb = cb - pb[i], d = qr * qr * 2 + qg * qg * 4 + qb * qb * 3;
+              if (d < bd) { bd = d; best = i; }
+            }
+            idx = lut[key] = best;
+          }
+          return idx;
+        }
+        for (var y = 0; y < h; y++) {
+          var rowB = (y & 3) << 2, rowP = y * w;
+          for (var x = 0; x < w; x++) {
+            var p = (rowP + x) << 2, r0 = rgba[p], g0 = rgba[p + 1], b0 = rgba[p + 2];
+            var baseIdx = nearest(r0, g0, b0);
+            var er = r0 - pr[baseIdx], eg = g0 - pg[baseIdx], eb = b0 - pb[baseIdx];
+            var err2 = er * er + eg * eg + eb * eb;
+            if (err2 <= 28) { out[rowP + x] = baseIdx; continue; }
+            var amp = Math.min(44, Math.sqrt(err2) * 1.15);
+            var off = B4[rowB | (x & 3)] * amp;
+            var r = r0 + off, g = g0 + off, b = b0 + off;
+            r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+            out[rowP + x] = nearest(r, g, b);
+          }
+        }
+        return out;
       }
 
       // Floyd-Steinberg colour reduction for a still photo: the same job as gifenc.applyPalette (every pixel gets a colour from the
@@ -46765,7 +47294,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function gifDitherFS(rgba, w, h, pal) {
         var n = pal.length, pr = new Int16Array(n), pg = new Int16Array(n), pb = new Int16Array(n), i;
         for (i = 0; i < n; i++) { pr[i] = pal[i][0]; pg[i] = pal[i][1]; pb[i] = pal[i][2]; }
-        var lut = new Int16Array(32768); lut.fill(-1);           // nearest palette colour per 5-5-5 bit colour, filled as pixels need it (small = fast)
+        var lut = new Int16Array(262144); lut.fill(-1);          // nearest palette colour per 6-6-6 bit colour, filled lazily (4-level precision, no 8-level skin rings)
         var out = new Uint8Array(w * h), rowLen = (w + 2) * 3;
         var cur = new Float32Array(rowLen), nxt = new Float32Array(rowLen);
         for (var y = 0; y < h; y++) {
@@ -46774,10 +47303,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var x = fwd ? s : w - 1 - s, p = (y * w + x) << 2, e = (x + 1) * 3;
             var r = rgba[p] + cur[e], g = rgba[p + 1] + cur[e + 1], b = rgba[p + 2] + cur[e + 2];
             r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
-            var key = (((r | 0) >> 3) << 10) | (((g | 0) >> 3) << 5) | ((b | 0) >> 3);
+            var key = (((r | 0) >> 2) << 12) | (((g | 0) >> 2) << 6) | ((b | 0) >> 2);
             var idx = lut[key];
             if (idx < 0) {
-              var cr = ((r | 0) & 248) | 4, cg = ((g | 0) & 248) | 4, cb = ((b | 0) & 248) | 4, best = 0, bd = 1e9;
+              var cr = ((r | 0) & 252) | 2, cg = ((g | 0) & 252) | 2, cb = ((b | 0) & 252) | 2, best = 0, bd = 1e9;
               for (i = 0; i < n; i++) {
                 var qr = cr - pr[i], qg = cg - pg[i], qb = cb - pb[i], d = qr * qr * 2 + qg * qg * 4 + qb * qb * 3;
                 if (d < bd) { bd = d; best = i; }
@@ -46786,7 +47315,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
             out[y * w + x] = idx;
             var er = r - pr[idx], eg = g - pg[idx], eb = b - pb[idx];
-            if (er * er + eg * eg + eb * eb <= 90) continue;     // already (almost) a palette colour: nothing to pass on
+            if (er * er + eg * eg + eb * eb <= 78) continue;     // already (almost) a palette colour: nothing to pass on
+            if (er > 48) er = 48; else if (er < -48) er = -48;
+            if (eg > 48) eg = 48; else if (eg < -48) eg = -48;
+            if (eb > 48) eb = 48; else if (eb < -48) eb = -48;
             er *= 0.7; eg *= 0.7; eb *= 0.7;                     // less than all of it: no bright speckles in skin, no worm patterns
             var a = e + dx, bk = e - dx;
             cur[a] += er * 0.4375; cur[a + 1] += eg * 0.4375; cur[a + 2] += eb * 0.4375;
@@ -46802,7 +47334,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var _gifWorker = null, _gifWorkerUrl = null, _gifWorkerBroken = false, _gifJobSeq = 0;
       var _gifWorkerCode = [
         sampleRgbaUniform.toString(),
+        quantizePerceptual555.toString(),
         pickLocalPalette.toString(),
+        gifSharpenRgba.toString(),
+        gifDitherBayer.toString(),
         gifDitherFS.toString(),
         'var jobs = {};',
         'self.onmessage = function(ev) {',
@@ -46829,8 +47364,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '        if (--job.reuseLeft[d.reuseOf] <= 0) { delete job.reuseIdx[d.reuseOf]; delete job.reuseLeft[d.reuseOf]; }',
         '      } else {',
         '        var rgba = new Uint8ClampedArray(d.buffer);',
+        '        if (d.sharpen > 0) gifSharpenRgba(rgba, d.width, d.height, d.sharpen, 2);',
         '        pal = d.localPalettes ? pickLocalPalette(gifenc, rgba, d.width, d.height) : job.globalPal;',
-        '        idx = d.dither ? gifDitherFS(rgba, d.width, d.height, pal) : gifenc.applyPalette(rgba, pal, "rgb565");',
+        '        idx = d.dither ? gifDitherFS(rgba, d.width, d.height, pal) : d.bayer ? gifDitherBayer(rgba, d.width, d.height, pal) : gifenc.applyPalette(rgba, pal, "rgb565");',
         '        if (d.reuseCount > 0) {',
         '          job.reuseIdx[d.frameIndex] = { idx: idx, pal: pal };',
         '          job.reuseLeft[d.frameIndex] = d.reuseCount;',
@@ -46856,6 +47392,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '  }',
         '};'
       ].join('\n');
+
+      // Applies gifSharpenRgba to a temporary CPU-backed canvas (gracefully skips mock canvases without putImageData).
+      function gifSharpenCanvas(cv, amt, thresh) {
+        if (!cv || !(amt > 0) || cv.width < 3 || cv.height < 3 || typeof gifSharpenRgba !== 'function') return;
+        try {
+          var cx = cv.getContext('2d', { willReadFrequently: true });
+          if (!cx || typeof cx.getImageData !== 'function' || typeof cx.putImageData !== 'function') return;
+          var id = cx.getImageData(0, 0, cv.width, cv.height);
+          if (!id || !id.data || id.data.length !== cv.width * cv.height * 4) return;
+          gifSharpenRgba(id.data, cv.width, cv.height, amt, thresh);
+          cx.putImageData(id, 0, 0);
+        } catch (e) { }
+      }
 
       function getGifWorker() {
         if (_gifWorkerBroken || typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return null;
@@ -47027,6 +47576,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                   delay: delay,
                   localPalettes: useLocal,
                   dither: !!(frame && frame.dither),
+                  bayer: !!(frame && frame.bayer),
+                  sharpen: (frame && typeof frame.sharpen === 'number' && frame.sharpen > 0) ? frame.sharpen : 0,
                   reuseCount: workerReuseLeft[i] || 0,
                   buffer: rgba.buffer
                 }, [rgba.buffer], 'frameDone');
@@ -47067,8 +47618,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (--fbReuseLeft[fbRef] <= 0) delete fbReuseIdx[fbRef];
           } else {
             var rgba = await frameRgba(frame);
+            if (frame && typeof frame.sharpen === 'number' && frame.sharpen > 0) gifSharpenRgba(rgba, width, height, frame.sharpen, 2);
             pal = useLocal ? pickLocalPalette(encoderLib, rgba, width, height) : globalPalette;
-            index = (frame && frame.dither) ? gifDitherFS(rgba, width, height, pal) : encoderLib.applyPalette(rgba, pal, 'rgb565');
+            index = (frame && frame.dither) ? gifDitherFS(rgba, width, height, pal) : (frame && frame.bayer) ? gifDitherBayer(rgba, width, height, pal) : encoderLib.applyPalette(rgba, pal, 'rgb565');
             if (fbReuseLeft[i] > 0) fbReuseIdx[i] = { idx: index, pal: pal };
           }
 
@@ -47144,12 +47696,25 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
       }
 
+      function gifComposeFrame(key, box, slots, opts) {
+        if (key === 'gifcustom') {
+          var cf = (typeof gifActiveCustomFrame === 'function' ? gifActiveCustomFrame() : null) || (typeof gifCustomFrameState === 'function' ? gifCustomFrameState() : null);
+          if (cf) return composeGifCustomFrame(cf, box, slots, opts);
+        }
+        return composeCanvas(key, box, slots);
+      }
+
       function gifComposeScaledFrame(key, box, slots, small, sx, ow, oh) {
         // With a Ready design the frame colour is the design's own; it is read while the design is applied, then the booth's colour comes back.
-        var themed = !!gifDesignTheme(), themedFill = '';
-        withGifComposeState(key, function () { composeCanvas(key, box, slots); if (themed) themedFill = currentFrameColor || ''; });
+        var themed = !!(typeof gifDesignTheme === 'function' && gifDesignTheme()), themedFill = '';
+        var customF = (key === 'gifcustom');
+        withGifComposeState(key, function () {
+          if (customF && typeof gifComposeFrame === 'function') gifComposeFrame(key, box, slots, { maxSide: Math.max(ow, oh), exactMax: true });
+          else composeCanvas(key, box, slots);
+          if (themed) themedFill = currentFrameColor || '';
+        });
         stampTrialMark(box);
-        sx.fillStyle = themedFill || currentFrameColor || '#ffffff';
+        sx.fillStyle = customF ? '#ffffff' : (themedFill || currentFrameColor || '#ffffff');
         sx.fillRect(0, 0, ow, oh);
         // Never stretch: if this frame came out a different shape from the GIF's size, fit it whole (thin bands of frame colour).
         var bw = box.width || ow, bh = box.height || oh;
@@ -47191,18 +47756,24 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
       async function gifIntoLayoutMultiBox(key, n, framesObj, styleOverride) {
         var motionStyle = styleOverride || resolveGifMotionStyle(key);
+        var availShots = (gifSrcShots() || []).filter(Boolean);
+        var shotForSlot = function (slotIdx) {
+          return gifSrcShots()[slotIdx] || (key === 'gifcustom' && availShots.length ? availShots[slotIdx % availShots.length] : null);
+        };
         var rawShotClips = [];
         if (n === 1) {
           rawShotClips.push(gifCollectSoloSequence(1));
         } else {
+          var availClips = (gifSrcClips() || []).filter(function (c) { return c && c.length; });
           for (var s = 0; s < n; s++) {
-            var clip = gifSrcClips()[s] || [];
-            if (!clip.length && gifSrcShots()[s]) {
-              rawShotClips.push([{ isCanvas: true, canvas: gifSrcShots()[s] }]);
+            var clip = gifSrcClips()[s] || (key === 'gifcustom' && availClips.length ? availClips[s % availClips.length] : []);
+            var shotFallback = shotForSlot(s);
+            if (!clip.length && shotFallback) {
+              rawShotClips.push([{ isCanvas: true, canvas: shotFallback }]);
             } else if (clip.length) {
               var copy = clip.slice();
-              if (copy.length === 1 && !copy[0].isCanvas && gifSrcShots()[s]) {
-                copy.push({ isCanvas: true, canvas: gifSrcShots()[s] });
+              if (copy.length === 1 && !copy[0].isCanvas && shotFallback) {
+                copy.push({ isCanvas: true, canvas: shotFallback });
               }
               rawShotClips.push(copy);
             } else {
@@ -47214,7 +47785,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var camW = (typeof camVideoSize === 'function' && camVideoSize().w) || (typeof video !== 'undefined' && video && video.videoWidth) || (gifSrcShots() && gifSrcShots()[0] && gifSrcShots()[0].width) || (framesObj && framesObj.width) || 640;
         var camH = (typeof camVideoSize === 'function' && camVideoSize().h) || (typeof video !== 'undefined' && video && video.videoHeight) || (gifSrcShots() && gifSrcShots()[0] && gifSrcShots()[0].height) || (framesObj && framesObj.height) || 480;
         var lowIos = (typeof isLowRamIos === 'function' && isLowRamIos());
-        var maxSlotSide = n === 1 ? 1080 : 720;
+        var maxSlotSide = n === 1 ? 1080 : 900;
         var slotScale = Math.min(1, maxSlotSide / Math.max(camW, camH));
         var sampleW = Math.max(2, Math.round(camW * slotScale));
         var sampleH = Math.max(2, Math.round(camH * slotScale));
@@ -47233,7 +47804,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var outCap = 1200;
         var box = document.createElement('canvas');
         if (lowIos) box._thumbPreview = outCap;
-        withGifComposeState(key, function () { composeCanvas(key, box, dummyShots); });
+        withGifComposeState(key, function () { gifComposeFrame(key, box, dummyShots, key === 'gifcustom' ? { maxSide: outCap } : undefined); });
         var k = Math.min(1, outCap / Math.max(box.width, box.height));
         var ow = Math.max(2, Math.round(box.width * k)), oh = Math.max(2, Math.round(box.height * k));
         var small = document.createElement('canvas'); small.width = ow; small.height = oh;
@@ -47296,11 +47867,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               (function (frameIdx) {
                 outFrames.push({
                   time: frameIdx * frameDelayMs,
+                  bayer: true,
+                  sharpen: 0.42,
                   make: async function () {
                     for (var sIdx = 0; sIdx < n; sIdx++) {
                       var seq = shotSeqs[sIdx];
                       var item = (seq && seq.length > 0) ? seq[frameIdx % seq.length] : null;
-                      await gifDrawMotionItem(slotCanvases[sIdx], item, gifSrcShots()[sIdx]);
+                      await gifDrawMotionItem(slotCanvases[sIdx], item, shotForSlot(sIdx));
                     }
                     return gifComposeScaledFrame(key, box, slotCanvases, small, sx, ow, oh);
                   }
@@ -47314,11 +47887,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var staticSlotCanvases = [];
           for (var st = 0; st < n; st++) {
             var stc = document.createElement('canvas');
-            stc.width = sampleW; stc.height = sampleH; stc._isShot = true;
-            if (gifSrcShots()[st]) {
-              var stCtx = stc.getContext('2d');
+            stc.width = sampleW; stc.height = sampleH; stc._isShot = true; stc._stepShrink = true;
+            var stSrc = shotForSlot(st);
+            if (stSrc) {
+              var stCtx = stc.getContext('2d', { willReadFrequently: true });
               stCtx.imageSmoothingEnabled = true; stCtx.imageSmoothingQuality = 'high';
-              drawImageCover(stCtx, gifSrcShots()[st], 0, 0, stc.width, stc.height);
+              drawImageCover(stCtx, stSrc, 0, 0, stc.width, stc.height);
+              if (typeof gifSharpenCanvas === 'function') gifSharpenCanvas(stc, 0.35, 3);
             }
             staticSlotCanvases.push(stc);
           }
@@ -47353,9 +47928,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 totalDurationMs += stepDelayMs;
                 outFrames.push({
                   time: curTime,
+                  bayer: true,
+                  sharpen: 0.42,
                   make: async function () {
                     var frameSlots = staticSlotCanvases.slice();
-                    await gifDrawMotionItem(slotCanvases[targetSlot], stepItem, gifSrcShots()[targetSlot]);
+                    await gifDrawMotionItem(slotCanvases[targetSlot], stepItem, shotForSlot(targetSlot));
                     frameSlots[targetSlot] = slotCanvases[targetSlot];
                     return gifComposeScaledFrame(key, box, frameSlots, small, sx, ow, oh);
                   }
@@ -47372,6 +47949,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
           outFrames.push({
             time: totalDurationMs,
+            dither: true,
+            sharpen: 0.28,
             make: async function () {
               return gifComposeScaledFrame(key, box, staticSlotCanvases, small, sx, ow, oh);
             }
@@ -47384,7 +47963,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           width: ow,
           height: oh,
           durationMs: totalDurationMs,
-          speed: 1
+          speed: 1,
+          localPalettes: true
         };
       }
 
@@ -47479,7 +48059,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var k = Math.min(1, 1200 / Math.max(w, h));
           return { w: Math.max(2, Math.round(w * k)), h: Math.max(2, Math.round(h * k)) };
         }
-        var shotSide = video ? 1920 : 1280;   // size of the photo copies the layouts are built from
+        var shotSide = video ? 1920 : 1440;   // size of the photo copies the layouts are built from
 
         function steppedShotCopy(src, maxSide) {
           var r = Math.min(1, maxSide / Math.max(src.width, src.height));
@@ -47494,9 +48074,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             curImg = tmp; cw = nw; ch = nh;
           }
           var dst = document.createElement('canvas'); dst.width = tw; dst.height = th;
-          var dx = dst.getContext('2d'); dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = 'high';
+          var dx = dst.getContext('2d', { willReadFrequently: true }); dx.imageSmoothingEnabled = true; dx.imageSmoothingQuality = 'high';
           dx.drawImage(curImg, 0, 0, cw, ch, 0, 0, tw, th);
           if (curImg !== src) { curImg.width = 0; curImg.height = 0; }
+          if ((src.width > tw * 1.15 || src.height > th * 1.15) && typeof gifSharpenCanvas === 'function') {
+            gifSharpenCanvas(dst, 0.45, 2);
+          }
           dst._isShot = true;
           return dst;
         }
@@ -47566,7 +48149,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var lframes = [], lt = 0;
           for (var cnt = 1; cnt <= nSlots; cnt++) {
             (function (count) {
-              lframes.push({ time: lt, dither: true, make: async function () {
+              lframes.push({ time: lt, dither: true, sharpen: 0.22, make: async function () {
                 composeStep(count);
                 sx.fillStyle = isSolo ? '#ffffff' : (currentFrameColor || '#ffffff'); sx.fillRect(0, 0, lw, lh);
                 drawBoxFit(sx, box, lw, lh);
@@ -47627,6 +48210,62 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var rfit = fitOut(rBox.width, rBox.height);
           ow = rfit.w; oh = rfit.h;
           render = function (ctx, i) { rCompose(i); ctx.fillStyle = rFill; ctx.fillRect(0, 0, ow, oh); drawBoxFit(ctx, rBox, ow, oh); };
+        } else if (gifSlideFrame === 'custom' && typeof gifSlideCustomFrame === 'function' && gifSlideCustomFrame()) {
+          // Operator's own uploaded GIF frame design (separate from print layouts).
+          // 1-photo / border overlay: each final photo sits inside the uploaded design (500 ms straight cuts; 1080p for MP4 video).
+          // Multi-spot uploaded frame (2+ spots): final photos drop into the spots one by one, then the completed frame holds.
+          var cFrame = gifSlideCustomFrame();
+          var cSlots = gifCustomFrameShotCount(cFrame);
+          var cFit = fitOut(cFrame.w, cFrame.h);
+          var cMax = Math.max(cFit.w, cFit.h);
+          if (cSlots >= 2) {
+            var cImgs = [], cBlanks = [];
+            for (var cq = 0; cq < cSlots; cq++) {
+              var cSrc = gifSrcShots()[cq] || shots[cq % shots.length] || null;
+              cImgs.push(cSrc ? steppedShotCopy(cSrc, shotSide) : null);
+              var cbl = document.createElement('canvas'); cbl.width = 64; cbl.height = 64; cbl._isShot = true; cBlanks.push(cbl);
+            }
+            var cBoxM = document.createElement('canvas');
+            cBoxM._stepShrink = true;
+            var cComposeStep = function (count) {
+              var sls = [];
+              for (var cz = 0; cz < cSlots; cz++) sls.push((cz < count && cImgs[cz]) ? cImgs[cz] : cBlanks[cz]);
+              withSrcEdits(function () { composeGifCustomFrame(cFrame, cBoxM, sls, { maxSide: cMax, exactMax: true }); });
+              stampTrialMark(cBoxM);
+            };
+            cComposeStep(cSlots);
+            var cmw = cFit.w, cmh = cFit.h;
+            var cSmall = document.createElement('canvas'); cSmall.width = cmw; cSmall.height = cmh;
+            cSmall._stepShrink = true;
+            var csx = cSmall.getContext('2d', { willReadFrequently: !video }); csx.imageSmoothingEnabled = true; csx.imageSmoothingQuality = 'high';
+            var cFrames = [], clt = 0;
+            for (var cCnt = 1; cCnt <= cSlots; cCnt++) {
+              (function (count) {
+                cFrames.push({ time: clt, dither: true, sharpen: 0.25, make: async function () {
+                  cComposeStep(count);
+                  csx.fillStyle = '#ffffff'; csx.fillRect(0, 0, cmw, cmh);
+                  drawBoxFit(csx, cBoxM, cmw, cmh);
+                  return cSmall;
+                } });
+              })(cCnt);
+              clt += (cCnt < cSlots) ? 900 : 2400;
+            }
+            return { frames: cFrames, width: cmw, height: cmh, durationMs: clt, speed: 1, localPalettes: true, video: video, stills: true };
+          }
+          var cBox = document.createElement('canvas');
+          cBox._stepShrink = true;
+          var cCompose = function (i) {
+            withSrcEdits(function () {
+              var savedCrop, hasCrops = (typeof shotCrops !== 'undefined') && shotCrops;
+              if (hasCrops) { savedCrop = shotCrops[0]; shotCrops[0] = shotCrops[i]; }
+              try { composeGifCustomFrame(cFrame, cBox, [copyOf(i, shotSide)], { maxSide: cMax, exactMax: true }); }
+              finally { if (hasCrops) shotCrops[0] = savedCrop; }
+            });
+            stampTrialMark(cBox);
+          };
+          cCompose(0);
+          ow = cFit.w; oh = cFit.h;
+          render = function (ctx, i) { cCompose(i); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, ow, oh); drawBoxFit(ctx, cBox, ow, oh); };
         } else if (video) {
           // GIF VIDEO with the Polaroid card (or "Ready design" with nothing usable picked yet): no card and no background, the photo fills
           // the whole picture. It keeps the photo's own shape (same 0.5-2.2 limits as the card: an extreme photo is cropped, never stretched).
@@ -47665,7 +48304,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         for (var i = 0; i < n; i++) {
           (function (idx) {
             // dither: the GIF colour-reduces this still with dithering so it keeps its real colours (ignored by the video encoder).
-            frames.push({ time: idx * HOLD, dither: true, make: async function () {
+            frames.push({ time: idx * HOLD, dither: true, sharpen: 0.22, make: async function () {
               oc.globalAlpha = 1; oc.clearRect(0, 0, ow, oh);
               render(oc, idx);
               dropCopy(idx);
@@ -47682,10 +48321,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // The frames are drawn one at a time while the GIF is encoded (each has a make() that returns the framed picture),
       // so nothing big is kept in memory and no extra JPEG step slows it down.
       async function gifIntoLayout(framesObj) {
-        // 'design' = a one-photo Ready design picked in Setup. If that design is missing the GIF follows the guest's layout.
+        // 'design' = a one-photo Ready design picked in Setup; 'custom' = operator's uploaded GIF frame design.
+        // If either is missing, the GIF falls back cleanly to the guest's layout.
         var gTheme = gifDesignTheme();
-        var key = (gifLayoutMode === 'follow' || (gifLayoutMode === 'design' && !gTheme)) ? gifSrcLayout() : (gTheme ? gifThemeKey(gTheme) : 'solo');
-        var ld = (typeof layoutDef === 'function') ? layoutDef(key) : LAYOUT_DEFS[key];
+        var gCustom = (typeof gifActiveCustomFrame === 'function') ? gifActiveCustomFrame() : null;
+        var key = (gifLayoutMode === 'custom' && gCustom) ? 'gifcustom'
+          : (gifLayoutMode === 'follow' || (gifLayoutMode === 'design' && !gTheme) || (gifLayoutMode === 'custom' && !gCustom)) ? gifSrcLayout()
+          : (gTheme ? gifThemeKey(gTheme) : 'solo');
+        var ld = (key === 'gifcustom') ? { kind: 'frame', shots: gifCustomFrameShotCount(gCustom) }
+          : ((typeof layoutDef === 'function') ? layoutDef(key) : LAYOUT_DEFS[key]);
         if (!ld) return framesObj;
         var n = Math.max(1, gifShotsNeeded(key));
 
@@ -47714,7 +48358,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (lowIos) box._thumbPreview = outCap;
         src.width = framesObj.width; src.height = framesObj.height; src._isShot = true;
         var sc = src.getContext('2d', { willReadFrequently: true });   // CPU-backed (read often), see gifDrawMotionItem
-        withGifComposeState(key, function () { composeCanvas(key, box, new Array(n).fill(src)); });
+        withGifComposeState(key, function () { gifComposeFrame(key, box, new Array(n).fill(src), key === 'gifcustom' ? { maxSide: outCap } : undefined); });
         var k = Math.min(1, outCap / Math.max(box.width, box.height));
         var ow = Math.max(2, Math.round(box.width * k)), oh = Math.max(2, Math.round(box.height * k));
         var small = document.createElement('canvas'); small.width = ow; small.height = oh;
@@ -47731,6 +48375,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var frames = baseFrames.map(function (f, idx) {
           return {
             time: idx * frameDelayMs,
+            bayer: true,
+            sharpen: 0.42,
             make: async function () {
               await gifDrawMotionItem(src, f, null);
               return gifComposeScaledFrame(key, box, new Array(n).fill(src), small, sx, ow, oh);
@@ -47742,7 +48388,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             frames.push({ time: frames.length * frameDelayMs, reuseOf: r });
           }
         }
-        return { frames: frames, width: ow, height: oh, durationMs: frames.length * frameDelayMs, speed: 1 };
+        return { frames: frames, width: ow, height: oh, durationMs: frames.length * frameDelayMs, speed: 1, localPalettes: true };
       }
 
       async function gifRawFrames(framesObj) {
@@ -47781,6 +48427,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var out = baseSeq.map(function (item, idx) {
           return {
             time: idx * rawDelayMs,
+            bayer: true,
+            sharpen: 0.42,
             make: async function () {
               await gifDrawMotionItem(rawCanvas, item, null);
               stampTrialMark(rawCanvas);
@@ -47793,7 +48441,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             out.push({ time: out.length * rawDelayMs, reuseOf: r });
           }
         }
-        return { frames: out, width: ow, height: oh, durationMs: out.length * rawDelayMs, speed: 1 };
+        return { frames: out, width: ow, height: oh, durationMs: out.length * rawDelayMs, speed: 1, localPalettes: true };
       }
       function gifFrameSource(fr) { return fr.make ? fr.make() : createImageBitmap(fr.blob); }
 
@@ -48290,7 +48938,7 @@ async function gifMp4EncodeDesktopFfmpeg(framesObj, timeline, outW, outH, repeat
       }
       var jpgBlob = await new Promise(function (resolve) {
         if (typeof workCanvas.toBlob === 'function') {
-          workCanvas.toBlob(function (b) { resolve(b); }, 'image/jpeg', 0.92);
+          workCanvas.toBlob(function (b) { resolve(b); }, 'image/jpeg', 0.95);
         } else {
           resolve(null);
         }
@@ -48465,7 +49113,8 @@ async function encodeMp4(framesObj, opts) {
           frameId: currentLayout === 'myframe' ? activeFrameId : null,   // which custom frame, see withGifFrame
           sheetSnap: (currentLayout === 'framesheet' && typeof sheet !== 'undefined' && typeof sheetSize !== 'undefined') ? { sheet: JSON.parse(JSON.stringify(sheet)), size: sheetSize } : null,
           boxAspect: gifFinalBoxAspect(), crops: shotCrops, decor: guestDecor, flip: flipbookResult, capture: completedGifCapture,
-          format: wantFormat, repeats: wantRepeats
+          format: wantFormat, repeats: wantRepeats,
+          customFrame: (typeof gifCustomFrame !== 'undefined' && gifCustomFrame) ? Object.assign({}, gifCustomFrame) : null
         };
         completedGifCapture = null;
         _gifHeld.push(src);
@@ -48582,6 +49231,25 @@ async function encodeMp4(framesObj, opts) {
             if (sinceGifPrint >= 0 && sinceGifPrint < 2500) await wait(2500 - sinceGifPrint);
           }
         }
+
+        // If an uploaded custom GIF frame is active and its asset has not finished loading yet (e.g. synced from another device), load it first.
+        try {
+          var _cfNeed = (gifMotionStyle === 'slideshow' && gifSlideFrame === 'custom')
+            ? (typeof gifSlideCustomFrame === 'function' ? gifSlideCustomFrame() : null)
+            : (gifLayoutMode === 'custom' && typeof gifActiveCustomFrame === 'function' ? gifActiveCustomFrame() : null);
+          if (_cfNeed && _cfNeed.id && typeof assetImg === 'function') {
+            var _cfIds = [_cfNeed.id];
+            if (Array.isArray(_cfNeed.overlays)) _cfNeed.overlays.forEach(function (ov) { if (ov && ov.id) _cfIds.push(ov.id); });
+            var _cfMissing = _cfIds.filter(function (aid) { return !assetImg(aid); });
+            if (_cfMissing.length && typeof ensureAssets === 'function') await ensureAssets(_cfMissing);
+            for (var _ci = 0; _ci < _cfIds.length; _ci++) {
+              var _aid = _cfIds[_ci];
+              if (!assetImg(_aid) && typeof ASSETS !== 'undefined' && ASSETS[_aid] && ASSETS[_aid].url && typeof loadImageUrl === 'function') {
+                ASSETS[_aid].img = await loadImageUrl(ASSETS[_aid].url);
+              }
+            }
+          }
+        } catch (e) { }
 
         var _dgGifFz = gifFreezeWatch(), _dgGif0 = performance.now(), _dgWaitMs = Math.round(_dgGif0 - _dgJob0);
         var framesObj;
@@ -49095,8 +49763,8 @@ async function encodeMp4(framesObj, opts) {
       function nativeCamPumpSpec() {
         if (!nativeCam.active || document.hidden || isStartScreenCovering() || (typeof spinArmOpen !== 'undefined' && spinArmOpen) || (typeof lanQrOpen !== 'undefined' && lanQrOpen)) return { ms: 0, max: 640, q: 0.74 };
         try { if (typeof vgIsOpen === 'function' && vgIsOpen()) return { ms: 0, max: 640, q: 0.74 }; } catch (e) { }
-        if (nativeCam.flipCapturing) return { ms: 65, max: 640, q: 0.76 };
-        if (nativeCam.motionCapturing) return { ms: (typeof gifMotionStyle !== 'undefined' && gifMotionStyle === 'session') ? 220 : 90, max: 640, q: 0.76 };
+        if (nativeCam.flipCapturing) return { ms: 65, max: 900, q: 0.86 };
+        if (nativeCam.motionCapturing) return { ms: (typeof gifMotionStyle !== 'undefined' && gifMotionStyle === 'session') ? 220 : 90, max: 1080, q: 0.90 };
         try {
           if (typeof tabSetup !== 'undefined' && tabSetup && !tabSetup.classList.contains('hidden') && typeof curStep !== 'undefined' && curStep === 4) return { ms: 33, max: 640, q: 0.74 };
         } catch (e) { }
@@ -124231,7 +124899,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
-          outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
+          outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifCustomFrame: (typeof cleanGifCustomFrame === 'function' ? cleanGifCustomFrame(gifCustomFrame) : null), gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
           frameColorChoice: frameColorChoice, photoPlacement: photoPlacement, cropFocus: cropFocus,
           label: labelInput.value, font: currentFont, dateFont: currentDateFont, dateOn: dateOn, date: dateInput.value,
@@ -124488,12 +125156,13 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           if (opts && opts.fastGuest && typeof guestWelcomeForcedOut === 'string' && guestWelcomeForcedOut) {
             outputMode = guestWelcomeForcedOut;
           }
-          if (s.gifLayout === 'solo' || s.gifLayout === 'follow' || s.gifLayout === 'raw' || s.gifLayout === 'design') { gifLayoutMode = s.gifLayout; }
+          if (s.gifLayout === 'solo' || s.gifLayout === 'follow' || s.gifLayout === 'raw' || s.gifLayout === 'design' || s.gifLayout === 'custom') { gifLayoutMode = s.gifLayout; }
           if (typeof s.gifThemeId === 'string') { gifThemeId = s.gifThemeId.slice(0, 80); }
+          gifCustomFrame = (s.gifCustomFrame && typeof cleanGifCustomFrame === 'function') ? cleanGifCustomFrame(s.gifCustomFrame) : null;
           if (s.gifMotionStyle === 'auto' || s.gifMotionStyle === 'multibox' || s.gifMotionStyle === 'sequential' || s.gifMotionStyle === 'session' || s.gifMotionStyle === 'slideshow') { gifMotionStyle = s.gifMotionStyle; }
           if (['white', 'cream', 'black', 'none'].indexOf(s.gifSlideCard) >= 0) { gifSlideCard = s.gifSlideCard; }
           if (GIF_SLIDE_BGS[s.gifSlideBg]) { gifSlideBg = s.gifSlideBg; }
-          if (s.gifSlideFrame === 'card' || s.gifSlideFrame === 'design' || s.gifSlideFrame === 'layout' || s.gifSlideFrame === 'ready') { gifSlideFrame = s.gifSlideFrame; }
+          if (s.gifSlideFrame === 'card' || s.gifSlideFrame === 'design' || s.gifSlideFrame === 'layout' || s.gifSlideFrame === 'ready' || s.gifSlideFrame === 'custom') { gifSlideFrame = s.gifSlideFrame; }
           if (typeof s.gifSlideThemeId === 'string') { gifSlideThemeId = s.gifSlideThemeId.slice(0, 80); }
           if (s.gifLoopMode === 'boomerang' || s.gifLoopMode === 'forward') { gifLoopMode = s.gifLoopMode; }
           gifFormat = (s.gifFormat === 'mp4') ? 'mp4' : 'gif';
@@ -127001,6 +127670,9 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
           if (typeof flipCoverAssetId !== 'undefined' && id === flipCoverAssetId && typeof refreshFlipCoverUI === 'function') {
             try { refreshFlipCoverUI(); } catch (e) { }
           }
+          if (typeof gifCustomFrame !== 'undefined' && gifCustomFrame && (id === gifCustomFrame.id || (Array.isArray(gifCustomFrame.overlays) && gifCustomFrame.overlays.some(function (o) { return o && o.id === id; }))) && typeof refreshGifCustomRow === 'function') {
+            try { var _gct = document.getElementById('gifCustomThumb'); if (_gct) _gct.dataset.cid = ''; refreshGifCustomRow(); } catch (e) { }
+          }
           if (typeof resBrand !== 'undefined' && resBrand && (id === resBrand.bgId || id === resBrand.bgPortId || id === resBrand.qrBgId || id === resBrand.qrBgPortId || id === resBrand.logoId || id === resBrand.footerId) && typeof syncResBrandAll === 'function') {
             try { syncResBrandAll(false); } catch (e) { }
           }
@@ -127209,6 +127881,10 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
         }
         if (typeof flipCoverAssetId !== 'undefined' && flipCoverAssetId) ids.push(flipCoverAssetId);
         if (typeof flipOverlayAssetId !== 'undefined' && flipOverlayAssetId) ids.push(flipOverlayAssetId);
+        if (typeof gifCustomFrame !== 'undefined' && gifCustomFrame && gifCustomFrame.id) {
+          ids.push(gifCustomFrame.id);
+          if (Array.isArray(gifCustomFrame.overlays)) gifCustomFrame.overlays.forEach(function (o) { if (o && o.id) ids.push(o.id); });
+        }
         if (typeof guestDesigns !== 'undefined' && Array.isArray(guestDesigns) && guestDesigns.length) {
           collectAllAssetIds(guestDesigns).forEach(function (id) { ids.push(id); });
         }
@@ -137322,6 +137998,14 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
             var gdCv = document.getElementById('gifDesignThumb');
             if (gdT && typeof gifThemeUsable === 'function' && gifThemeUsable(gdT) && gdCv && gdCv.width > 1 && gdCv.dataset.tid === gdT.id) {
               return { url: gdCv.toDataURL('image/jpeg', 0.85), label: 'Linked to: ' + gdT.name };
+            }
+            return null;
+          }
+          if (kind === 'gifcustom') {
+            var gcF = (typeof gifCustomFrame !== 'undefined' && typeof gifCustomFrameUsable === 'function' && gifCustomFrameUsable(gifCustomFrame)) ? gifCustomFrame : null;
+            var gcCv = document.getElementById('gifCustomThumb');
+            if (gcF && gcCv && gcCv.width > 1) {
+              return { url: gcCv.toDataURL('image/jpeg', 0.85), label: 'Uploaded: ' + gcF.name };
             }
             return null;
           }

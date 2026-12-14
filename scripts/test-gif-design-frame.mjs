@@ -459,7 +459,7 @@ async function soloRun(env, src) {
   }
   assert(/gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId/.test(html), 'gifSlideThemeId must be saved with the setup');
   assert(/s\.gifSlideFrame === 'ready'/.test(html) && /s\.gifSlideThemeId/.test(html), 'the Ready design slide frame and its design must be loaded from a saved setup');
-  assert(/gifSlideFrame = \(gsf\.value === 'design' \|\| gsf\.value === 'layout' \|\| gsf\.value === 'ready'\)/.test(html), 'the slide frame select must accept Ready design');
+  assert(/gifSlideFrame = \(gsf\.value === 'design' \|\| gsf\.value === 'layout' \|\| gsf\.value === 'ready' \|\| gsf\.value === 'custom'\)/.test(html), 'the slide frame select must accept Ready design and Uploaded design');
   assert(/var slideBlocked = noMultiPossible && !anyMultiFrame;\s*slideOpt\.disabled = slideBlocked;/.test(html), 'the slideshow option is only blocked when no layout can hold 2+ photos');
   console.log('PASS: built page has the slideshow Ready design option, its list host and its save / load');
 }
@@ -869,4 +869,177 @@ const frameEnv = (over) => {
   console.log('PASS: gifDitherFS keeps flat areas clean, restores colour on ramps, and runs in the worker with the real gifenc');
 }
 
-console.log('OK: GIF Ready design frame + Solo / receipt follow the final shot + GIF timing line + CPU-backed frame canvases + slideshow Ready design + crisp slideshow + 1080p slideshow video + lazy photo copies');
+// ---- 8. Uploaded custom GIF frame design (separate from print layouts) ----
+{
+  // 8a. built page carries the option in both GIF frame layout & Slide frame, upload controls, save/load, and asset sync
+  for (const needle of [
+    '<option value="custom"', 'id="gifCustomHome"', 'id="gifCustomRow"', 'id="gifCustomThumb"',
+    'id="gifCustomInput"', 'id="gifCustomRemove"', 'id="gifCustomFromFrames"', 'id="gifSlideCustomHost"',
+    'data-tip-preview="gifcustom"', 'function cleanGifCustomFrame(', 'function composeGifCustomFrame(',
+    'async function handleGifCustomFrameFile('
+  ]) assert(html.includes(needle), 'built page is missing custom GIF frame piece: ' + needle);
+  assert(/gifCustomFrame: \(typeof cleanGifCustomFrame === 'function' \? cleanGifCustomFrame\(gifCustomFrame\) : null\)/.test(html), 'gifCustomFrame must be saved with the setup');
+  assert(/s\.gifLayout === 'custom'/.test(html) && /s\.gifSlideFrame === 'custom'/.test(html) && /gifCustomFrame = \(s\.gifCustomFrame/.test(html), 'custom GIF frame settings must be loaded from a saved setup');
+  assert(/if \(typeof gifCustomFrame !== 'undefined' && gifCustomFrame && gifCustomFrame\.id\)/.test(html), 'designAssetIds must include gifCustomFrame.id for sync');
+  console.log('PASS: built page has custom uploaded GIF frame UI, save/load, and asset sync');
+
+  // 8b. cleanGifCustomFrame sanitization
+  const { ctx } = makeEnv({});
+  assert.equal(ctx.cleanGifCustomFrame(null), null);
+  assert.equal(ctx.cleanGifCustomFrame({ id: 'bad', w: 1200, h: 1200, spots: [{ x: 0, y: 0, w: 1, h: 1 }] }), null, 'invalid asset id rejected');
+  const cleaned = ctx.cleanGifCustomFrame({ id: 'a1234567890abcdef', name: 'Wedding GIF Border', w: 1200, h: 1500, spots: [{ x: 0.1, y: 0.1, w: 0.8, h: 0.7 }], overlayOnly: true });
+  assert.equal(cleaned.id, 'a1234567890abcdef');
+  assert.equal(cleaned.w, 1200); assert.equal(cleaned.h, 1500);
+  assert.equal(cleaned.overlayOnly, true);
+
+  // 8c. Live Motion GIF with uploaded 1-photo border overlay (never calls print composeCanvas, restores booth, falls back if empty)
+  const drawCalls = [];
+  const fakeImg = { width: 1200, height: 1500, _isFrameImg: true };
+  const overlayFrame = { id: 'a1234567890abcdef', name: 'Party Border', w: 1200, h: 1500, spots: [{ x: 0, y: 0, w: 1, h: 1 }], overlayOnly: true };
+  const eLive = makeEnv({
+    gifLayoutMode: 'custom', gifCustomFrame: overlayFrame, currentLayout: 'strip4',
+    assetImg: (id) => (id === overlayFrame.id ? fakeImg : null),
+    drawImageCover: (cx, img, x, y, w, h) => drawCalls.push(['cover', x, y, w, h, !!img]),
+    document: {
+      createElement() {
+        const cv = new MockCanvas();
+        const origGet = cv.getContext.bind(cv);
+        cv.getContext = function () {
+          const c = origGet();
+          c.drawImage = (src, ...args) => { if (src === fakeImg) drawCalls.push(['frameImg', ...args]); };
+          return c;
+        };
+        return cv;
+      }
+    }
+  });
+  const beforeLive = boothSnapshot(eLive.sandbox);
+  const outLive = await eLive.ctx.gifIntoLayout({ frames: [], width: 640, height: 480 });
+  assert(outLive && outLive.frames && outLive.frames.length >= 1, 'custom uploaded frame produces live motion GIF frames');
+  assert.equal(outLive.width, 960); assert.equal(outLive.height, 1200, 'live GIF preserves uploaded 1200x1500 aspect at 1200 cap');
+  assert.equal(outLive.localPalettes, true, 'live motion GIF enables per-frame local palettes');
+  assert(outLive.frames.some((fr) => fr.bayer === true && fr.sharpen > 0), 'live motion GIF frames use Bayer dithering and sharpening');
+  drawCalls.length = 0;
+  await outLive.frames[0].make();
+  assert.equal(eLive.composeLog.length, 0, 'uploaded GIF frame must not compose the guest print layout');
+  assert(drawCalls.some((c) => c[0] === 'frameImg'), 'uploaded transparent border PNG is drawn on top');
+  assert.equal(boothSnapshot(eLive.sandbox), beforeLive, 'booth settings untouched');
+
+  // Missing custom frame falls back cleanly to guest layout
+  const eMiss = makeEnv({ gifLayoutMode: 'custom', gifCustomFrame: null, currentLayout: 'strip4' });
+  const outMiss = await eMiss.ctx.gifIntoLayout({ frames: [], width: 640, height: 480 });
+  await outMiss.frames[0].make();
+  assert(eMiss.composeLog.every((c) => c.key === 'strip4'), 'missing uploaded GIF frame falls back to guest layout');
+
+  // 8d. Final Shots Slideshow with uploaded 1-photo frame (GIF <=1200px & MP4 up to 1080p keeping the frame!)
+  const eSlide = makeEnv({
+    gifMotionStyle: 'slideshow', gifSlideFrame: 'custom', gifCustomFrame: overlayFrame,
+    assetImg: (id) => (id === overlayFrame.id ? fakeImg : null),
+    drawImageCover: () => {}
+  });
+  eSlide.ctx._gifSrc = { layout: 'strip4', boxAspect: 1.33, crops: {}, decor: [], shots: eSlide.sandbox.shotCanvases.slice(0, 3), clips: [], customFrame: overlayFrame };
+  const sGif = await eSlide.ctx.gifSlideshowFrames();
+  assert.equal(sGif.frames.length, 3, '1-photo uploaded frame slideshow makes 3 straight-cut frames');
+  assert.equal(sGif.width, 960); assert.equal(sGif.height, 1200, 'slideshow GIF uses uploaded frame aspect at 1200px cap');
+  assert(sGif.frames.every((fr) => fr.dither === true && fr.sharpen > 0), 'slideshow frames dither + sharpen');
+  for (const fr of sGif.frames) await fr.make();
+  assert.equal(eSlide.composeLog.length, 0, 'slideshow custom frame never invokes print composeCanvas');
+
+  const bigCustom = { id: 'a1234567890abcdef', name: 'HD Poster Frame', w: 1800, h: 2400, spots: [{ x: 0.1, y: 0.1, w: 0.8, h: 0.7 }], overlayOnly: true };
+  const eSlideVid = makeEnv({
+    gifMotionStyle: 'slideshow', gifSlideFrame: 'custom', gifCustomFrame: bigCustom,
+    assetImg: (id) => (id === bigCustom.id ? fakeImg : null),
+    drawImageCover: () => {}
+  });
+  eSlideVid.ctx._gifSrc = { layout: 'strip4', boxAspect: 1.33, crops: {}, decor: [], shots: eSlideVid.sandbox.shotCanvases.slice(0, 3), clips: [], customFrame: bigCustom };
+  const sVid = await eSlideVid.ctx.gifSlideshowFrames({ video: true });
+  assert.equal(sVid.video, true); assert.equal(sVid.stills, true);
+  assert(sVid.width * sVid.height > 1500000 && sVid.width * sVid.height <= 1920 * 1080 * 1.001, 'slideshow MP4 keeps uploaded frame at 1080p class, got ' + sVid.width + 'x' + sVid.height);
+
+  // 8e. Multi-spot uploaded GIF frame in Slideshow drops photos in one by one
+  const multiFrame = { id: 'a9876543210fedcba', name: '3-Spot Strip GIF', w: 600, h: 1800, spots: [{ x: 0.1, y: 0.05, w: 0.8, h: 0.25 }, { x: 0.1, y: 0.35, w: 0.8, h: 0.25 }, { x: 0.1, y: 0.65, w: 0.8, h: 0.25 }] };
+  const eMulti = makeEnv({
+    gifMotionStyle: 'slideshow', gifSlideFrame: 'custom', gifCustomFrame: multiFrame,
+    frameShotCount: (f) => (f && f.spots ? f.spots.length : 1),
+    assetImg: () => fakeImg, drawImageCover: () => {}
+  });
+  eMulti.ctx._gifSrc = { layout: 'solo', boxAspect: 1.33, crops: {}, decor: [], shots: eMulti.sandbox.shotCanvases.slice(0, 3), clips: [], customFrame: multiFrame };
+  const sMulti = await eMulti.ctx.gifSlideshowFrames();
+  assert.equal(sMulti.frames.length, 3, '3-spot uploaded frame drops 3 photos in one by one');
+  assert.equal(sMulti.width, 400); assert.equal(sMulti.height, 1200);
+  console.log('PASS: uploaded custom GIF frame works for live motion, 1-photo slideshow (GIF + 1080p MP4), multi-spot slideshow, and falls back safely');
+}
+
+// ---- 9. GIF sharpness, perceptual 555 palette, Bayer motion dithering, and camera capture quality ----
+{
+  const gifencSrc = extractRange('function __gifencFactory()', '</script>');
+  const helperSrc = extractRange('// Uniform 2D pixel sampler', 'var _gifWorker = null');
+  const codeSrc = extractRange('var _gifWorkerCode = [', 'function getGifWorker()');
+  const ctx9 = vm.createContext({ Uint8Array, Uint8ClampedArray, Int16Array, Float32Array, Int32Array, Uint32Array, Uint16Array, Map, Math, Array, Object, Error, console });
+  vm.runInContext(gifencSrc + '\nvar gifenc = __gifencFactory();\n' + helperSrc + '\n' + codeSrc + '\nvar __code = _gifWorkerCode;', ctx9);
+
+  // 9a. Busy >1800 unique rgb565 bin photo uses quantizePerceptual555 (not rgb444) and returns <=256 valid colors
+  const W = 128, H = 128, busy = new Uint8ClampedArray(W * H * 4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    busy[i] = (x * 2) & 255;
+    busy[i + 1] = (y * 2) & 255;
+    busy[i + 2] = ((x * 3 + y * 5) & 255);
+    busy[i + 3] = 255;
+  }
+  const pal = ctx9.pickLocalPalette(ctx9.gifenc, busy, W, H);
+  assert(Array.isArray(pal) && pal.length >= 128 && pal.length <= 256, 'perceptual555 palette size valid: ' + pal.length);
+  assert(pal.every((c) => c.length === 3 && c.every((v) => v >= 0 && v <= 255)), 'every palette color is valid 8-bit RGB');
+  assert(!/format:\s*uniq <= 1800 \? 'rgb565' : 'rgb444'/.test(html), 'pickLocalPalette must no longer drop to coarse 4-bit rgb444');
+
+  // 9b. gifSharpenRgba boosts blurred edges while keeping flat regions 100% untouched
+  const SW = 24, SH = 24, edge = new Uint8ClampedArray(SW * SH * 4);
+  for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) {
+    const i = (y * SW + x) * 4;
+    const v = x < 10 ? 60 : x === 10 ? 100 : x === 11 ? 155 : 200; // slightly soft step edge
+    edge[i] = edge[i + 1] = edge[i + 2] = v; edge[i + 3] = 255;
+  }
+  const beforeContrast = edge[(12 * SW + 11) * 4] - edge[(12 * SW + 10) * 4];
+  const flatBefore = edge[(12 * SW + 3) * 4];
+  ctx9.gifSharpenRgba(edge, SW, SH, 0.5, 2);
+  const afterContrast = edge[(12 * SW + 11) * 4] - edge[(12 * SW + 10) * 4];
+  assert(afterContrast > beforeContrast, 'gifSharpenRgba increases soft edge contrast: ' + beforeContrast + ' -> ' + afterContrast);
+  assert.equal(edge[(12 * SW + 3) * 4], flatBefore, 'flat regions remain 100% untouched (no grain)');
+
+  // 9c. gifDitherBayer keeps flat areas clean and cuts banding error on smooth ramps
+  const PAL = [[0, 0, 0], [85, 85, 85], [170, 170, 170], [255, 255, 255]];
+  const flat = new Uint8ClampedArray(16 * 16 * 4);
+  for (let i = 0; i < flat.length; i += 4) { flat[i] = 252; flat[i + 1] = 252; flat[i + 2] = 252; flat[i + 3] = 255; }
+  const bFlat = ctx9.gifDitherBayer(flat, 16, 16, PAL);
+  assert(bFlat.every((v) => v === 3), 'gifDitherBayer keeps flat near-white border spotless');
+  const ramp = new Uint8ClampedArray(64 * 16 * 4);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 64; x++) {
+    const i = (y * 64 + x) * 4; ramp[i] = ramp[i + 1] = ramp[i + 2] = x * 4; ramp[i + 3] = 255;
+  }
+  const bRamp = ctx9.gifDitherBayer(ramp, 64, 16, PAL);
+  const nearRamp = new Uint8Array(64 * 16);
+  for (let i = 0; i < 64 * 16; i++) { let b = 0, bd = 1e9; for (let k = 0; k < 4; k++) { const d = Math.abs(ramp[i * 4] - PAL[k][0]); if (d < bd) { bd = d; b = k; } } nearRamp[i] = b; }
+  const blockErr = (idx) => { let e = 0, n = 0; for (let y = 0; y + 4 <= 16; y += 4) for (let x = 0; x + 8 <= 64; x += 8) { let s = 0, t = 0; for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < 8; xx++) { const p = (y + yy) * 64 + x + xx; s += PAL[idx[p]][0]; t += ramp[p * 4]; } e += Math.abs(s - t) / 32; n++; } return e / n; };
+  assert(blockErr(bRamp) < blockErr(nearRamp) * 0.75, 'gifDitherBayer reduces gradient banding cleanly');
+
+  // 9d. Worker supports bayer + sharpen with real gifenc
+  const posts = [];
+  const w = { postMessage: (m) => posts.push(m), console, Uint8Array, Uint8ClampedArray, Int16Array, Float32Array, Int32Array, Uint32Array, Uint16Array, Map, Math, Array, Object, Error };
+  w.self = w; const wc = vm.createContext(w);
+  vm.runInContext(gifencSrc + '\n' + ctx9.__code, wc);
+  wc.self.onmessage({ data: { cmd: 'init', jobId: 9, sampleBuffer: null } });
+  wc.self.onmessage({ data: { cmd: 'frame', jobId: 9, frameIndex: 0, width: 128, height: 128, delay: 100, localPalettes: true, dither: false, bayer: true, sharpen: 0.42, reuseCount: 0, buffer: busy.slice().buffer } });
+  wc.self.onmessage({ data: { cmd: 'finish', jobId: 9 } });
+  assert(!posts.some((m) => m.cmd === 'error'), 'worker error on bayer+sharpen: ' + JSON.stringify(posts.find((m) => m.cmd === 'error')));
+  const done9 = posts.find((m) => m.cmd === 'done');
+  assert(done9 && Buffer.from(done9.buffer).slice(0, 6).toString() === 'GIF89a', 'worker emits valid GIF89a for bayer+sharpen+perceptual555');
+
+  // 9e. Capture & encoding quality wiring in built page + desktop spin.mjs
+  assert(/if \(nativeCam\.motionCapturing\) return \{[^}]*max:\s*1080,\s*q:\s*0\.9/.test(html), 'iOS native camera motion capture must be 1080px / 0.90 (not 640px)');
+  assert(/gifSharpenCanvas\(dst,\s*0\.45,\s*2\)/.test(html), 'steppedShotCopy must sharpen downscaled camera shots');
+  const spinSrc = readFileSync(join(ROOT, 'desktop', 'lib', 'spin.mjs'), 'utf8');
+  assert(spinSrc.includes("'-crf', '18'"), 'desktop FFmpeg GIF MP4 must encode at high quality CRF 18');
+  console.log('PASS: perceptual 555 palette, edge-preserving sharpening, Bayer motion dithering, worker support, and 1080p capture verified');
+}
+
+console.log('OK: GIF Ready design frame + Uploaded custom GIF frame + Solo / receipt follow the final shot + GIF timing line + CPU-backed frame canvases + slideshow Ready design + crisp slideshow + 1080p slideshow video + lazy photo copies + sharp perceptual GIF quality');

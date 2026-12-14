@@ -32,15 +32,10 @@
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-store"
 
-# Customer Account & Events Portal: /myaccount/ and /myaccount/<CODE>
+# Customer Account & Events Portal: /myaccount, /myaccount/ and /myaccount/<CODE>
 # Legacy /lifetime/ and /lifetime/#<CODE> stay live untouched for existing customers.
 [[redirects]]
   from = "/myaccount"
-  to = "/myaccount/"
-  status = 301
-
-[[redirects]]
-  from = "/myaccount/"
   to = "/lifetime/index.html"
   status = 200
 

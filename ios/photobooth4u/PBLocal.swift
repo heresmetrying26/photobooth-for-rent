@@ -833,7 +833,100 @@ class PBLocal {
     /// The event folders sit in Documents/Pictures/photobooth4u, so two levels below the app's own folder.
     func photosPath() -> String {
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
-        return "Files › On My \(device) › photobooth4u › Pictures › photobooth4u"
+        // The app's own folder in Files carries the app's name ("photobooth4u", or "360 Arm Cam" for the standalone 360 app).
+        let appName = (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "photobooth4u"
+        return "Files › On My \(device) › \(appName) › Pictures › photobooth4u"
+    }
+
+    // MARK: - Event videos (360 app: Select all → Share / Save all to Photos)
+
+    private static let videoExts: Set<String> = ["mp4", "mov", "m4v", "webm"]
+
+    /// The finished videos of one event folder, newest first. GIF clips (a short mp4 named "..._gif") are not listed:
+    /// the screen is for the videos a client wants to take home.
+    func videoFiles(in folder: Folder) -> [URL] {
+        return photosIn(dir: dirOf(folder: folder)).filter { u in
+            guard PBLocal.videoExts.contains(u.pathExtension.lowercased()) else { return false }
+            return u.lastPathComponent.lowercased().range(of: "_gif[._]", options: .regularExpression) == nil
+        }
+    }
+
+    /// Every event that has at least one video, newest event first (an empty event folder is not worth a line).
+    func foldersWithVideos() -> [(folder: Folder, videos: [URL])] {
+        lock.lock()
+        let all = Array(folders.values).sorted { $0.at > $1.at }
+        lock.unlock()
+        var out: [(folder: Folder, videos: [URL])] = []
+        for f in all {
+            let vids = videoFiles(in: f)
+            if !vids.isEmpty { out.append((f, vids)) }
+        }
+        return out
+    }
+
+    /// Copies many videos into the Photos app one after the other (the same two tries and older fallback as a single
+    /// copy), so one stuck file does not stop the rest. `progress` and `completion` are called on the main thread.
+    /// `denied` = the person has not allowed adding to Photos (nothing was copied).
+    func saveVideosToPhotos(_ urls: [URL],
+                            progress: @escaping (_ done: Int, _ total: Int) -> Void,
+                            completion: @escaping (_ added: Int, _ failed: Int, _ denied: Bool) -> Void) {
+        let total = urls.count
+        guard total > 0 else { completion(0, 0, false); return }
+
+        let run: () -> Void = { [weak self] in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                // Keeps the copy going for a while if the phone is locked or switched to another app halfway.
+                let bg = PBBackgroundTask(name: "pb4u-photos-batch")
+                self.photosQueue.async {
+                    defer { bg.end() }
+                    var added = 0
+                    var failed = 0
+                    for (i, url) in urls.enumerated() {
+                        let ext = url.pathExtension.lowercased()
+                        var res = self.importToPhotos(fileUrl: url, isVideo: true, gifAsResource: false)
+                        if !res.ok {
+                            Thread.sleep(forTimeInterval: 1.5)
+                            res = self.importToPhotos(fileUrl: url, isVideo: true, gifAsResource: false)
+                        }
+                        if res.ok || self.fallbackToPhotos(fileUrl: url, isVideo: true, ext: ext) {
+                            added += 1
+                        } else {
+                            failed += 1
+                            self.notePhotosFailure(url.lastPathComponent, res.error)
+                        }
+                        let done = i + 1
+                        DispatchQueue.main.async { progress(done, total) }
+                    }
+                    DispatchQueue.main.async { completion(added, failed, false) }
+                }
+            }
+        }
+
+        let status: PHAuthorizationStatus
+        if #available(iOS 14, *) {
+            status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+        } else {
+            status = PHPhotoLibrary.authorizationStatus()
+        }
+        if status == .authorized || status == .limited {
+            run()
+        } else if status == .notDetermined {
+            let answered: (PHAuthorizationStatus) -> Void = { newStatus in
+                if newStatus == .authorized || newStatus == .limited {
+                    run()
+                } else {
+                    DispatchQueue.main.async { completion(0, total, true) }
+                }
+            }
+            if #available(iOS 14, *) {
+                PHPhotoLibrary.requestAuthorization(for: .addOnly, handler: answered)
+            } else {
+                PHPhotoLibrary.requestAuthorization(answered)
+            }
+        } else {
+            completion(0, total, true)
+        }
     }
 
     // MARK: - Network Address Picker (Wi-Fi en0 / Hotspot bridge100)

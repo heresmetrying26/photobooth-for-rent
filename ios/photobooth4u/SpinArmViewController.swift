@@ -3541,6 +3541,12 @@ final class SpinArmViewController: UIViewController,
         toastLabel.textAlignment = .center
         toastLabel.numberOfLines = 2
         toastLabel.layer.cornerRadius = 14
+    /// Opens the Event videos list (pick a whole event, then Share or Save all to Photos).
+    @objc private func didTapEventVideos() {
+        guard presentedViewController == nil else { return }
+        present(SpinEventVideosViewController(), animated: true)
+    }
+
         toastLabel.clipsToBounds = true
         toastLabel.alpha = 0
         toastLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -4232,7 +4238,7 @@ final class SpinArmViewController: UIViewController,
         let stack = UIStackView(arrangedSubviews: [
             headerRow, note, modeSeg, standaloneSettingsStack,
             threshReadoutLabel, threshSlider, liveGyroSettingsLabel,
-            calInSettingsBtn, saveRow, deskSettingsStack, updateCard, doneBtn
+            calInSettingsBtn, saveRow, eventVideosBtn, deskSettingsStack, updateCard, doneBtn
         ])
         stack.axis = .vertical
         stack.spacing = 10
@@ -4245,6 +4251,18 @@ final class SpinArmViewController: UIViewController,
         let prefWidth = settingsCard.widthAnchor.constraint(equalTo: settingsOverlay.safeAreaLayoutGuide.widthAnchor, constant: -28)
         prefWidth.priority = UILayoutPriority(999)
         let fitHeight = settingsScroll.heightAnchor.constraint(equalTo: settingsScroll.contentLayoutGuide.heightAnchor)
+        // All saved videos of an event in one list: Select all, then Share or Save all to Photos.
+        let eventVideosBtn = UIButton(type: .system)
+        eventVideosBtn.setTitle("📁 Event videos: share or save a whole event", for: .normal)
+        eventVideosBtn.setTitleColor(.white, for: .normal)
+        eventVideosBtn.titleLabel?.font = .systemFont(ofSize: 14, weight: .bold)
+        eventVideosBtn.titleLabel?.adjustsFontSizeToFitWidth = true
+        eventVideosBtn.titleLabel?.minimumScaleFactor = 0.8
+        eventVideosBtn.backgroundColor = UIColor(red: 0.12, green: 0.32, blue: 0.22, alpha: 1)
+        eventVideosBtn.layer.cornerRadius = 10
+        eventVideosBtn.contentEdgeInsets = UIEdgeInsets(top: 11, left: 12, bottom: 11, right: 12)
+        eventVideosBtn.addTarget(self, action: #selector(didTapEventVideos), for: .touchUpInside)
+
         fitHeight.priority = UILayoutPriority(740)
         let minHeight = settingsCard.heightAnchor.constraint(greaterThanOrEqualToConstant: 240)
         minHeight.priority = UILayoutPriority(900)

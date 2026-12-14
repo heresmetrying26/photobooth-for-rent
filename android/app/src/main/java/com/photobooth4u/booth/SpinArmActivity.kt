@@ -2566,6 +2566,11 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         body.addView(threshReadoutLabel); body.addView(threshSeek); body.addView(liveGyroLabel); body.addView(calInSettingsBtn); body.addView(saveGallerySwitch)
 
+        // All saved videos of an event in one list: Select all, then Share or Save all to the Gallery.
+        val eventVideosBtn = hudBtn("📁 Event videos: share or save a whole event", "#1F5238") { SpinEventVideosActivity.open(this) }
+        eventVideosBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(44)).apply { topMargin = px(10) }
+        body.addView(eventVideosBtn)
+
         // In-App Update Card (Check & Install directly without uninstalling)
         val curVer = AppUpdater.installedVersion(this)
         val updateCard = LinearLayout(this).apply {
@@ -2615,11 +2620,6 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         body.addView(updateCard)
 
         val cardW = min(px(390), max(px(280), resources.displayMetrics.widthPixels - px(24)))
-        // All saved videos of an event in one list: Select all, then Share or Save all to the Gallery.
-        val eventVideosBtn = hudBtn("📁 Event videos: share or save a whole event", "#1F5238") { SpinEventVideosActivity.open(this) }
-        eventVideosBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(44)).apply { topMargin = px(10) }
-        body.addView(eventVideosBtn)
-
         val cardH = min(px(560), max(px(260), resources.displayMetrics.heightPixels - px(24)))
         val cardLp = FrameLayout.LayoutParams(cardW, cardH, Gravity.CENTER)
         settingsOverlay.addView(card, cardLp)

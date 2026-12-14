@@ -1411,7 +1411,6 @@ class PBLocal(private val ctx: Context) {
 
     /** Removes the app copy of every photo, GIF or video that was deleted from the Gallery. [force] looks now, otherwise at most every few seconds. */
     fun syncGalleryDeletes(force: Boolean = false): Int = galleryLinks.sync(force)
-}
 
     // ---------- Event videos (360 app: Select all, then Share or Save all to the Gallery) ----------
 
@@ -1487,3 +1486,4 @@ class PBLocal(private val ctx: Context) {
         }
         return GalleryCopyResult(added, already, failed, false)
     }
+}

@@ -1,5 +1,6 @@
 // End-to-end unit & integration tests for the AI Support Chatbot (Gemini Interactions API,
-// photo validation/storage, signed image tokens, escalation email, and static HTML/JS syntax).
+// photo validation/storage, signed image tokens, escalation email, rolling 30-day releases,
+// auto-indexed live guides + live booth UI button map, and static HTML/JS syntax).
 //
 //   node scripts/test-support-chat.mjs      exit 1 on any failure
 import assert from 'node:assert/strict';
@@ -27,8 +28,30 @@ const {
   deleteSupportSession,
   countSupportIndex,
   buildEscalationMail,
-  buildSystemInstruction
+  buildSystemInstruction,
+  PHOEBE_GREETING,
+  cleanTextForSpeech,
+  synthesizeElevenLabsSpeech,
+  listElevenLabsVoices,
+  ttsCacheKey,
+  loadCachedTts,
+  saveCachedTts
 } = await import('../netlify/lib/support.mjs');
+
+const {
+  getRecentReleaseNotes,
+  searchRelevantReleaseNotes,
+  searchRelevantGuideSections,
+  searchLiveUiControls,
+  getLatestVersions
+} = await import('../netlify/lib/support-kb.mjs');
+
+const {
+  GUIDE_SECTIONS,
+  LIVE_UI_SECTIONS
+} = await import('../netlify/lib/support-guides.mjs');
+
+const { buildSupportGuidesModule } = await import('./build-support-kb.mjs');
 
 let passed = 0;
 async function test(name, fn) {
@@ -83,9 +106,9 @@ await test('normalizeSupportModel preserves current models & upgrades deprecated
   assert.equal(normalizeSupportModel('gemini-4-hydrogen'), 'gemini-4-hydrogen');
   assert.equal(normalizeSupportModel('gemini-3.5-flash-lite'), 'gemini-3.5-flash-lite');
   assert.equal(normalizeSupportModel('gemini-4-argon'), 'gemini-4-argon');
-  assert.equal(normalizeSupportModel('gemini-2.5-flash'), 'gemini-4-hydrogen');
-  assert.equal(normalizeSupportModel('gemini-2.0-flash'), 'gemini-4-hydrogen');
-  assert.equal(normalizeSupportModel('gemini-1.5-pro'), 'gemini-4-hydrogen');
+  assert.equal(normalizeSupportModel('gemini-2.5-flash'), DEFAULT_SUPPORT_MODEL);
+  assert.equal(normalizeSupportModel('gemini-2.0-flash'), DEFAULT_SUPPORT_MODEL);
+  assert.equal(normalizeSupportModel('gemini-1.5-pro'), DEFAULT_SUPPORT_MODEL);
   assert.equal(normalizeSupportModel('gemini-2.5-flash-lite'), 'gemini-3.5-flash-lite');
   assert.equal(normalizeSupportModel('bad model with spaces!'), DEFAULT_SUPPORT_MODEL);
 });
@@ -148,7 +171,6 @@ await test('callGeminiSupport sends Interactions API multimodal payload & retrie
   const mockFetch = async (url, init) => {
     const body = JSON.parse(init.body);
     calls.push({ url, headers: init.headers, body });
-    // Simulate expired previous_interaction_id on first call
     if (calls.length === 1 && body.previous_interaction_id === 'int_expired') {
       return new Response(JSON.stringify({ error: { message: 'Interaction not found' } }), { status: 404 });
     }
@@ -185,6 +207,50 @@ await test('callGeminiSupport sends Interactions API multimodal payload & retrie
   assert.match(calls[1].body.input[0].text, /Earlier conversation summary:/);
   assert.equal(res.id, 'int_fresh_123');
   assert.match(res.text, /Epson L8050/);
+});
+
+await test('callGeminiSupport falls back automatically on 503/timeout and fails fast on 401', async () => {
+  const modelsTried = [];
+  const bodies = [];
+  const res = await callGeminiSupport({
+    apiKey: 'AIzaTestKey1234567890',
+    model: 'gemini-4-hydrogen',
+    systemInstruction: 'Be concise.',
+    previousInteractionId: 'int_old_hydrogen',
+    historyMessages: [{ role: 'user', text: 'Earlier message' }],
+    userText: 'How to use offline QR?',
+    fetchImpl: async (_url, init) => {
+      const b = JSON.parse(init.body);
+      modelsTried.push(b.model);
+      bodies.push(b);
+      if (b.model === 'gemini-4-hydrogen') {
+        return new Response(JSON.stringify({ error: { message: 'currently experiencing high demand' } }), { status: 503 });
+      }
+      return new Response(JSON.stringify({
+        id: 'int_fb_1',
+        steps: [{ type: 'model_output', content: [{ type: 'text', text: 'Turn on Booth Wi-Fi in Setup -> 6 Share.' }] }]
+      }), { status: 200 });
+    }
+  });
+  assert.deepEqual(modelsTried, ['gemini-4-hydrogen', 'gemini-3.5-flash-lite']);
+  assert.equal(bodies[1].previous_interaction_id, undefined, 'fallback model must not inherit previous_interaction_id');
+  assert.match(bodies[1].input[0].text, /Earlier conversation summary:/);
+  assert.equal(res.model, 'gemini-3.5-flash-lite');
+  assert.match(res.text, /Booth Wi-Fi/);
+
+  // 401 auth errors must NOT loop through fallback models
+  let authAttempts = 0;
+  await assert.rejects(() => callGeminiSupport({
+    apiKey: 'AIzaBadKey',
+    model: 'gemini-4-hydrogen',
+    systemInstruction: 'Be concise.',
+    userText: 'Hi',
+    fetchImpl: async () => {
+      authAttempts++;
+      return new Response(JSON.stringify({ error: { message: 'API key invalid' } }), { status: 401 });
+    }
+  }), /API key invalid/);
+  assert.equal(authAttempts, 1, '401 auth errors should fail fast without fallback');
 });
 
 await test('session + image store lifecycle and full deletion (no orphan images)', async () => {
@@ -252,22 +318,163 @@ await test('shouldSuggestHuman flags account/payment escalation topics only', ()
   assert.equal(shouldSuggestHuman('How do I set 2x6 cut on HiTi?', 'Set 2-inch cut in printer preferences.'), false);
 });
 
-await test('client HTML inline scripts and floating widget JS parse with zero syntax errors', () => {
-  // Check floating widget JS syntax
+await test('auto-generated support-guides.mjs is fresh and indexes guides + live UI areas', () => {
+  assert.ok(GUIDE_SECTIONS.length >= 100, `expected >=100 guide sections, got ${GUIDE_SECTIONS.length}`);
+  assert.ok(LIVE_UI_SECTIONS.length >= 14, `expected >=14 live UI areas, got ${LIVE_UI_SECTIONS.length}`);
+  assert.ok(GUIDE_SECTIONS.some((s) => s.pageUrl === '/how-to-setup/'), 'should index /how-to-setup/');
+  assert.ok(GUIDE_SECTIONS.some((s) => s.url === '/how-to-print-dnp/#align'), 'should index /how-to-print-dnp/#align');
+  assert.ok(LIVE_UI_SECTIONS.some((u) => u.id === 'step7_display'), 'should split Step 7 Display & lock');
+  const existing = fs.readFileSync('netlify/lib/support-guides.mjs', 'utf8');
+  const rebuilt = buildSupportGuidesModule().code;
+  assert.equal(existing, rebuilt, 'netlify/lib/support-guides.mjs must match scripts/build-support-kb.mjs output');
+});
+
+await test('dynamic guide retrieval surfaces DNP #align + 2inch cut rules for English & Taglish queries', () => {
+  const taglish = searchRelevantGuideSections('dnp 2x6 strip hindi pantay sa gitna at hindi nagcucut walang auto cut');
+  assert.ok(taglish.some((s) => s.pageUrl === '/how-to-print-dnp/'), 'Taglish DNP query should pull /how-to-print-dnp/');
+  assert.ok(taglish.some((s) => s.url === '/how-to-print-dnp/#align' || /2inch cut/i.test(s.text)), 'should include DNP #align or 2inch cut section');
+
+  const prompt = buildSystemInstruction({
+    queryText: 'my DNP DS-RX1 2x6 strips are off-center and not auto cutting',
+    pageUrl: '/how-to-print-dnp/',
+    now: Date.parse('2026-12-14T00:00:00Z')
+  });
+  assert.match(prompt, /RELEVANT OFFICIAL GUIDE SECTIONS/);
+  assert.match(prompt, /https:\/\/photobooth4u\.netlify\.app\/how-to-print-dnp\/#align/);
+  assert.match(prompt, /2inch cut/);
+  assert.match(prompt, /PR \(4x6\) x 2/);
+  assert.ok(prompt.length < 65000, `DNP system prompt should stay under 65 KB (got ${prompt.length} chars)`);
+});
+
+await test('dynamic live UI retrieval pinpoints exact controls from booth.src.html for button queries', () => {
+  const mirrorHits = searchLiveUiControls('where is the mirror camera button? baliktad live view');
+  assert.ok(mirrorHits.some((u) => u.id === 'step4'), 'mirror query should hit Setup → 3 Camera (step4)');
+
+  const lockHits = searchLiveUiControls('where is lock booth 4-digit pin and rotate 90?');
+  assert.ok(lockHits.some((u) => u.id === 'step7_display'), 'lock/pin query should hit Setup → 7 Session → Display & lock');
+
+  const syncHits = searchLiveUiControls('where is share settings with my other devices or app updates?');
+  assert.ok(syncHits.some((u) => u.id === 'step6'), 'sync/updates query should hit Setup → 6 Share (step6)');
+
+  const qrPrintHits = searchLiveUiControls('where is scan laptop qr and print edge test?');
+  assert.ok(qrPrintHits.some((u) => u.id === 'printSection'), 'Scan Laptop QR / edge test should hit printSection');
+
+  const prompt = buildSystemInstruction({
+    queryText: 'where is Mirror the live view, Scan Laptop QR, and Print alignment & edges?',
+    now: Date.parse('2026-12-14T00:00:00Z')
+  });
+  assert.match(prompt, /LIVE APP BUTTONS & CONTROLS MATCHING THIS QUESTION/);
+  assert.match(prompt, /Mirror the live view/);
+  assert.match(prompt, /Scan Laptop QR/);
+  assert.ok(prompt.length < 65000, `Button query prompt should stay under 65 KB (got ${prompt.length} chars)`);
+});
+
+await test('rolling 30-day release knowledge, button map, and print edges/scaling retrieval', () => {
+  const refNow = Date.parse('2026-12-14T00:00:00Z');
+  const recent = getRecentReleaseNotes(30, refNow);
+  assert.ok(recent.length > 0, 'should include notes from the last 30 days');
+  const cutoff = refNow - 30 * 86400000;
+  for (const n of recent) {
+    const t = Date.parse(n.date + 'T00:00:00Z');
+    assert.ok(t >= cutoff, `note ${n.date} should be within 30 days`);
+  }
+
+  const vers = getLatestVersions();
+  assert.ok(vers.desktop, 'should report latest desktop version');
+  assert.ok(vers.android, 'should report latest android version');
+
+  const edgeMatches = searchRelevantReleaseNotes('my 2x6 strip print has white lines on the edge and middle cut is uneven, where is scale?', { days: 30, now: refNow });
+  assert.ok(edgeMatches.some((n) => /middle cut|print alignment|edge/i.test(n.title)), 'should retrieve edge/alignment/middle cut release notes');
+
+  const prompt = buildSystemInstruction({
+    queryText: 'where is the button for scaling, white lines on edges, and middle cut?',
+    customPrompt: 'Extra store announcement '.repeat(120),
+    now: refNow
+  });
+  assert.match(prompt, /Print alignment & edges/);
+  assert.match(prompt, /Middle cut/);
+  assert.match(prompt, /Print edge test/);
+  assert.match(prompt, /ROLLING LAST 30 DAYS OF RELEASES/);
+  assert.ok(prompt.length < 65000, `worst-case system prompt should stay under 65 KB (got ${prompt.length} chars)`);
+});
+
+await test('Phoebe avatar asset and ElevenLabs TTS speech cleaning, synthesis, caching & voice list', async () => {
+  const av = fs.readFileSync('public/assets/phoebe-avatar.jpg');
+  assert.ok(av.length > 5000 && av.length < 100000, `avatar should be optimized (got ${av.length} bytes)`);
+  assert.equal(av[0], 0xff);
+  assert.equal(av[1], 0xd8);
+
+  const spoken = cleanTextForSpeech('🎉 Go to **Setup → 4 Printer** for 2×6 strips! Price is ₱4,999. See /how-to-print-hiti/ or [FAQ](https://photobooth4u.netlify.app/faq/).');
+  assert.match(spoken, /Setup, then 4 Printer/);
+  assert.match(spoken, /2 by 6/);
+  assert.match(spoken, /4,999 pesos/);
+  assert.match(spoken, /the guide link below/);
+  assert.equal(spoken.includes('**'), false);
+  assert.equal(spoken.includes('https://'), false);
+
+  let ttsReq = null;
+  const fakeMp3 = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00]);
+  const ttsRes = await synthesizeElevenLabsSpeech({
+    apiKey: 'sk_test_eleven_1234567890',
+    voiceId: 'cgSgspJ2msm6clMCkdW9',
+    modelId: 'eleven_flash_v2_5',
+    text: PHOEBE_GREETING,
+    fetchImpl: async (url, init) => {
+      ttsReq = { url, headers: init.headers, body: JSON.parse(init.body) };
+      return new Response(fakeMp3, { status: 200, headers: { 'content-type': 'audio/mpeg' } });
+    }
+  });
+  assert.match(ttsReq.url, /\/v1\/text-to-speech\/cgSgspJ2msm6clMCkdW9\?output_format=mp3_44100_128$/);
+  assert.equal(ttsReq.headers['xi-api-key'], 'sk_test_eleven_1234567890');
+  assert.equal(ttsReq.body.model_id, 'eleven_flash_v2_5');
+  assert.equal(ttsRes.audio.length, fakeMp3.length);
+
+  const store = makeMockStore();
+  const cKey = ttsCacheKey(ttsRes.voiceId, ttsRes.modelId, PHOEBE_GREETING);
+  await saveCachedTts(cKey, ttsRes.audio, store);
+  const hit = await loadCachedTts(cKey, store);
+  assert.ok(hit && hit.length === fakeMp3.length);
+
+  const voices = await listElevenLabsVoices({
+    apiKey: 'sk_test_eleven_1234567890',
+    fetchImpl: async () => new Response(JSON.stringify({
+      voices: [{ voice_id: 'v_abc12345', name: 'Phoebe Custom', category: 'cloned', labels: { accent: 'filipino', gender: 'female' } }]
+    }), { status: 200 })
+  });
+  assert.equal(voices.length, 1);
+  assert.equal(voices[0].name, 'Phoebe Custom');
+  assert.equal(voices[0].accent, 'filipino');
+});
+
+await test('client HTML inline scripts, floating widget JS, and /how-to-setup/ guide are valid', () => {
   const widgetJs = fs.readFileSync('public/assets/support-widget.js', 'utf8');
   new vm.Script(widgetJs, { filename: 'public/assets/support-widget.js' });
 
-  // Check inline <script> blocks in public/support/index.html and public/admin.html
-  for (const htmlFile of ['public/support/index.html', 'public/admin.html']) {
+  for (const htmlFile of ['public/support/index.html', 'public/admin.html', 'public/how-to-setup/index.html']) {
     const html = fs.readFileSync(htmlFile, 'utf8');
     const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
-    assert.ok(scripts.length > 0, `${htmlFile} should have inline script`);
+    assert.ok(scripts.length > 0, `${htmlFile} should have script tags`);
     scripts.forEach((m, idx) => {
       if (m[1].trim()) {
         new vm.Script(m[1], { filename: `${htmlFile}#script${idx}` });
       }
     });
   }
+
+  // Validate internal #anchors and balanced section/details tags in public/how-to-setup/index.html
+  const setupHtml = fs.readFileSync('public/how-to-setup/index.html', 'utf8');
+  const ids = new Set([...setupHtml.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const hrefs = [...setupHtml.matchAll(/\bhref="#([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(hrefs.length >= 10, '/how-to-setup/ should have TOC anchors');
+  for (const h of hrefs) {
+    assert.ok(ids.has(h), `/how-to-setup/ broken internal anchor #${h}`);
+  }
+  for (const tag of ['section', 'details', 'table', 'main']) {
+    const open = (setupHtml.match(new RegExp(`<${tag}\\b`, 'gi')) || []).length;
+    const close = (setupHtml.match(new RegExp(`</${tag}>`, 'gi')) || []).length;
+    assert.equal(open, close, `/how-to-setup/ unbalanced <${tag}> (${open} vs ${close})`);
+  }
+  assert.match(setupHtml, /support-widget\.js/, '/how-to-setup/ should include the floating AI support widget');
 });
 
 if (!process.exitCode) {

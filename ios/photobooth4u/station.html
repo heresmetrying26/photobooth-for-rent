@@ -224,6 +224,39 @@
     }
 
     /* Standby screen (Clean kiosk standby - LumaShare style) */
+    /* Videos the booth recorded but has not finished yet */
+    .pending-bar {
+      display: none;
+      width: fit-content;
+      max-width: 92%;
+      margin: 10px auto 0;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgba(255, 214, 10, .14);
+      border: 1px solid rgba(255, 214, 10, .5);
+      color: #ffd60a;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: center
+    }
+
+    /* Floats over the video corner, so it takes no room in the popup's share column */
+    .pending-note {
+      display: none;
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      z-index: 5;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(24, 22, 29, .92);
+      border: 1px solid rgba(255, 214, 10, .5);
+      color: #ffd60a;
+      font-size: 14px;
+      font-weight: 700;
+      pointer-events: none
+    }
+
     .standby-wrap {
       display: flex;
       flex-direction: column;
@@ -762,6 +795,8 @@
     <div class="stat"><button type="button" class="mode-btn" id="stModeBtn">Gallery</button><span class="pulse"></span><span id="stCount">Live</span></div>
   </header>
 
+  <div class="pending-bar" id="stPending" role="status"></div>
+
   <div class="controls" id="stControls">
     <div class="tabs">
       <button type="button" class="tab active" data-filter="all">All</button>
@@ -799,6 +834,7 @@
   <div class="modal-overlay" id="modal">
     <div class="modal">
       <button type="button" class="close-btn" id="mClose">✕</button>
+      <div class="pending-note" id="mPending"></div>
       <div class="modal-media" id="mMedia"></div>
       <div class="modal-share">
         <h2 id="mShareTitle">Scan to save</h2>
@@ -1349,6 +1385,18 @@
     });
 
     var pollBusy = false;
+    // Shown above the grid and inside the video popup, which covers it.
+    function renderPending(n) {
+      n = Number(n) || 0;
+      var text = n > 0 ? '⏳ ' + n + ' more video' + (n === 1 ? '' : 's') + ' on the way' : '';
+      ['stPending', 'mPending'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.style.display = n > 0 ? 'block' : 'none';
+        el.textContent = text;
+      });
+    }
+
     async function poll() {
       if (pollBusy) return;
       pollBusy = true;
@@ -1366,6 +1414,7 @@
           if (killer) clearTimeout(killer);
         }
         if (j && j.ok && Array.isArray(j.files)) {
+          renderPending(j.pending);
           var nextWifi = (j.wifi && j.wifi.ssid) ? { ssid: String(j.wifi.ssid), pass: String(j.wifi.pass || '') } : null;
           if (JSON.stringify(nextWifi) !== JSON.stringify(guestWifi)) {
             guestWifi = nextWifi;

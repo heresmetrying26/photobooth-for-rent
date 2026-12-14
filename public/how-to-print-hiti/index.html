@@ -422,7 +422,8 @@
     <div class="pills">
       <span class="pill ok">&#10003; 300 DPI Full-Bleed</span>
       <span class="pill ok">&#10003; Silent Auto-Print</span>
-      <span class="pill ok">&#10003; Secondary 2×6 Printer Slot</span>
+      <span class="pill ok">&#10003; 2×6 Strip Auto-Cut Routing</span>
+      <span class="pill ok">&#10003; Print Alignment &amp; Middle Cut</span>
       <span class="pill">P525L · P520L · P510S/L/K · P720L · P750L</span>
     </div>
   </div>
@@ -434,6 +435,7 @@
     <a href="#modes"><b>Choose Mode</b><span>Auto-Split vs Dual-Queue</span></a>
     <a href="#driver"><b>Steps 1–2</b><span>Windows &amp; Mac Setup</span></a>
     <a href="#booth"><b>Step 3</b><span>Booth Print Settings</span></a>
+    <a href="#align"><b>Alignment</b><span>Centering &amp; Middle Cut</span></a>
     <a href="#tablets"><b>Step 4</b><span>iPad &amp; Android Tablets</span></a>
     <a href="#helper-trouble"><b>Help</b><span>Fixes &amp; Print Helper</span></a>
   </nav>
@@ -499,7 +501,7 @@
         <p>Install the same HiTi twice on the same USB port: <code>HiTi 4x6</code> and <code>HiTi 2x6 cut</code> (same workflow as LumaBooth's Primary + Secondary Printer).</p>
         <ul>
           <li><b>100% reliable</b> across all HiTi models &amp; driver versions — even drivers where 2-inch cut is a checkbox instead of a paper size.</li>
-          <li><b>Independent settings per mode:</b> separate Lightness, Colour Balance, Edges, and Glossy/Matte overcoat for 4×6 vs 2×6.</li>
+          <li><b>Independent settings per mode:</b> separate <b>Print alignment</b> (Horizontal / Vertical / Scale), <b>Middle cut</b>, <b>Edges</b>, Lightness &amp; Colour, and Glossy/Matte overcoat for 4×6 vs 2×6.</li>
           <li>photobooth4u preserves each queue's private HiTi driver settings automatically.</li>
         </ul>
       </div>
@@ -509,7 +511,7 @@
         <ul>
           <li>No duplicate printer queue needed.</li>
           <li>photobooth4u automatically switches to <code>6x4 Split</code> / <code>2-UP</code> for strip layouts and switches back to whole <code>6x4</code> for 4R layouts.</li>
-          <li>If your driver uses a custom split name, you can lock the exact slot once under <b>2×6 split driver paper slot</b>.</li>
+          <li>If your driver uses a custom split name, you can lock the exact slot once under <b>2×6 Strip templates &rarr; Advanced &rarr; Driver paper slot for 2×6 strips</b>.</li>
         </ul>
       </div>
     </div>
@@ -586,8 +588,8 @@
         <div class="ui-select">HiTi P525L &#9662;</div>
         <div class="ui-btns">
           <span class="ui-btn">Configure printer</span>
-          <span class="ui-btn">Lightness &amp; Colour (4×6)</span>
-          <span class="ui-btn">Edges (4×6)</span>
+          <span class="ui-btn">Refresh printer list</span>
+          <span class="ui-btn">Fine-tune print &#9662;</span>
         </div>
       </div>
 
@@ -598,6 +600,7 @@
         </div>
         <div class="ui-select">Same as Printer 1 (HiTi P525L) &#9662; <span style="color:var(--dim);font-weight:500;">&nbsp;(or a separate "HiTi 2x6 cut" queue)</span></div>
         <div class="ui-btns">
+          <span class="ui-btn">Configure strip printer</span>
           <span class="ui-btn primary">Test whole 4×6 page</span>
           <span class="ui-btn primary" style="background:var(--purple);border-color:var(--purple);">Test 2×6 strips (cut)</span>
         </div>
@@ -625,23 +628,37 @@
           <h3>Strip Templates: Usually Nothing to Do</h3>
           <p>Right below Printer 1 is the <b>Strip templates</b> card:<br>
             &bull; <b>One HiTi queue (most booths):</b> leave it on <b>Same as Printer 1</b>. The booth prints two strips on one 4×6 sheet and uses your driver's <code>6x4 Split</code> / <code>2-UP</code> slot automatically (or pick the slot yourself under <b>Advanced</b>).<br>
-            &bull; <b>Two queues (<code>HiTi 4x6</code> + <code>HiTi 2x6 cut</code>):</b> pick <code>HiTi 2x6 cut</code> here. It keeps its own <b>Driver paper slot</b>, <b>Edges</b> and <b>Lightness &amp; Colour Correction</b> inside this card.</p>
+            &bull; <b>Two queues (<code>HiTi 4x6</code> + <code>HiTi 2x6 cut</code>):</b> pick <code>HiTi 2x6 cut</code> here. It keeps its own <b>Configure strip printer</b>, <b>Middle cut</b>, <b>Print alignment</b>, <b>Edges</b>, and <b>Lightness &amp; Colour Correction</b> inside this card.</p>
         </div>
       </li>
       <li>
         <span class="n">4</span>
         <div>
           <h3>Check the &ldquo;Where Prints Go&rdquo; Box</h3>
-          <p>Both lines must show a printer name. A line that says <b>No printer chosen</b> means that kind of template will <b>not print</b> after a session (strip templates or 4R templates). Fix it with Printer 1 or the Strip templates card.</p>
+          <p>Both lines must show a printer name. A line that says <b>No printer chosen</b> means that kind of template will <b>not print</b> after a session (strip templates or 4R templates). Fix it with Printer 1 or the Strip templates card. <i>(If you uploaded a custom 4×6 frame with two strips drawn side-by-side, check <b>Setup &rarr; 2 Layout &rarr; Your frames &rarr; Print size</b> is on <b>Auto</b> or <b>Strips</b>, not <b>4R</b>.)</i></p>
         </div>
       </li>
       <li>
         <span class="n">5</span>
         <div>
           <h3>Verify Both Formats in 20 Seconds, Then Turn On Auto-Print</h3>
-          <p>Tap <b>Test whole 4×6 page</b> (check uncut full-bleed photo &amp; colour swatches), then tap <b>Test 2×6 strips (cut)</b> (check two clean 2×6 strips cut right on the dashed center line). Once both look sharp, switch on <b>Print after each session</b> (Setup &rarr; Printer). Without it nothing prints by itself: guests have to tap Print.</p>
+          <p>Tap <b>Test whole 4×6 page</b> (check uncut full-bleed photo &amp; colour swatches), then tap <b>Test 2×6 strips (cut)</b> (check two clean 2×6 strips cut right on the dashed center line). If borders or cuts look slightly shifted, adjust <a href="#align">Print alignment &amp; Middle cut</a> below. Once both look sharp, switch on <b>Print after each session</b> under <b>Automatic &amp; guest printing</b> (Setup &rarr; 4 Printer).</p>
         </div>
       </li>
+    </ol>
+  </section>
+
+  <!-- PRINT ALIGNMENT & MIDDLE CUT -->
+  <section class="part" id="align">
+    <p class="kicker">Centering &amp; Cut Balance · Laptop App 1.1.182+ &amp; Website</p>
+    <h2>Fixing Off-Center Cuts, Portrait/Landscape Alignment &amp; Middle Borders</h2>
+    <p class="why">
+      Update to Laptop App <b>1.1.182+</b> (<b>Setup &rarr; 6 Share &rarr; App &amp; device &rarr; App updates</b>) for per-printer <b>Print alignment</b> and <b>Middle cut</b> controls right inside <b>Printer 1 &rarr; Fine-tune print &rarr; Print alignment &amp; edges</b> (or inside the <b>2×6 Strip templates</b> card when using a separate cut queue).
+    </p>
+    <ol class="steps">
+      <li><span class="n">1</span><div><h3>Shift or Resize the Whole Print (Print alignment)</h3><p>&bull; <b>Off-center 2×6 cut (sliver of one strip on the other):</b> tap <b>Horizontal</b> (<b>&larr; Left</b> / <b>Right &rarr;</b>, 0.5 mm steps).<br>&bull; <b>White line at top or bottom:</b> tap <b>Vertical</b> (<b>&uarr; Up</b> / <b>Down &darr;</b>). Horizontal &amp; Vertical follow the paper upright for <b>both portrait and landscape layouts</b>.<br>&bull; <b>Thin white lines on every side (or slight over-crop):</b> nudge <b>Scale</b> (<code>0.5%</code> steps). Any uncovered edge automatically fills with your design's own edge colour (never white).</p></div></li>
+      <li><span class="n purple">2</span><div><h3>Balance Inner vs. Outer Strip Borders (Middle cut)</h3><p>Some HiTi cutters (such as P525L) trim almost 0 mm at the middle seam, while the app defaults to a <code>1.5 mm</code> cut allowance per strip. If <b>both</b> cut strips have a wider border on the middle/cut side than on the outer side, lower <b>Middle cut</b> (under <i>Cut line between the 2 strips</i>) toward <code>0.0 mm</code>. If the middle border gets trimmed too close, raise it with <b>+</b>. Check with a real strip print.</p></div></li>
+      <li><span class="n">3</span><div><h3>Outer Margin Fine-Tuning (Edges)</h3><p>Tap <b>Print edge test</b> on Printer 1 (or <b>Print edge test (2×6 printer)</b>, which prints upright like your strips), read the first visible bar on each side, and set <b>Edges (margins)</b> (<b>+</b> pulls in, <b>&minus;</b> pushes out). Clicking <b>Reset to 0</b> keeps your <b>Middle cut</b> value.</p></div></li>
     </ol>
   </section>
 
@@ -656,12 +673,11 @@
 
     <div class="grid-2">
       <div class="card">
-        <h3>Method 1 · Laptop App LAN Sharing <span class="tag ok">Best for iPad · Offline</span></h3>
+        <h3>Method 1 · Offline Laptop Print Station <span class="tag ok">Best for iPad / Android · Offline</span></h3>
         <ol>
-          <li>Plug the HiTi into your laptop and open the <b>photobooth4u Laptop App</b>.</li>
-          <li>Choose <b>Printer 1</b> (<code>HiTi 4x6</code>) and, if you have a separate cut queue, the <b>Strip templates</b> printer (<code>HiTi 2x6 cut</code>) on the laptop. Otherwise leave Strip templates on <b>Same as Printer 1</b>.</li>
-          <li>Go to <b>Setup &rarr; Share &amp; start</b> and enable <b>iPad sharing</b>.</li>
-          <li>Open the shown local link (<code>http://&lt;laptop&gt;:47777/ipad/&lt;PIN&gt;</code>) on your iPad. Every 4×6 and 2×6 print goes straight to the laptop over local Wi-Fi at <b>300 DPI lossless PNG</b> — no internet needed.</li>
+          <li>Plug the HiTi into your laptop and open <b>Offline Print Station (iPad / Tablet)</b> inside the Laptop App (<i>Setup bottom bar &rarr; &ctdot; &rarr; Offline Print Station</i>) or run standalone Print Helper (0 extra slots).</li>
+          <li>Join the iPad/Android tablet to the laptop's Wi-Fi / Booth Hotspot, open <b>Setup &rarr; 4 Printer</b>, turn ON <b>Laptop Print Station (Wi-Fi · Offline USB printer)</b>, and tap <b>Scan Laptop QR</b> (or enter the 6-digit PIN).</li>
+          <li>Pick <code>HiTi 4x6</code> in <b>Printer 1</b> and (if using two queues) <code>HiTi 2x6 cut</code> in <b>2×6 Strip templates</b>. See the <a href="/how-to-print-station/">Offline Print Station guide &rarr;</a></li>
         </ol>
       </div>
 
@@ -730,7 +746,11 @@
           </tr>
           <tr>
             <td>Strips print side-by-side but aren't cut</td>
-            <td>Open <code>HiTi 2x6 cut</code> &rarr; <b>Printing preferences</b> (Windows) or <code>localhost:631/printers</code> &rarr; <b>Set Default Options</b> (Mac) and make sure <b>6x4 Split (6x2 2 prints)</b> / <b>2-inch cut</b> is saved as the default. In photobooth4u, verify <b>Strip templates</b> is set to <code>HiTi 2x6 cut</code> (or, on one queue, that its driver paper slot under <b>Advanced</b> is the Split / 2-UP one).</td>
+            <td>Open <code>HiTi 2x6 cut</code> &rarr; <b>Printing preferences</b> (Windows) or <code>localhost:631/printers</code> &rarr; <b>Set Default Options</b> (Mac) and make sure <b>6x4 Split (6x2 2 prints)</b> / <b>2-inch cut</b> is saved as the default. In photobooth4u, verify <b>2×6 Strip templates</b> is set to <code>HiTi 2x6 cut</code> (or, on one queue, that its driver paper slot under <b>Advanced</b> is the Split / 2-UP one). For a custom 4×6 double-strip frame, check <b>Setup &rarr; 2 Layout &rarr; Your frames &rarr; Print size</b> is <b>Auto</b> or <b>Strips</b> (not <b>4R</b>).</td>
+          </tr>
+          <tr>
+            <td>2×6 strips cut off-center or extra border on the middle side</td>
+            <td>Update to Laptop App <b>1.1.182+</b>, then open <b>2×6 Strip templates</b> (or <b>Printer 1 &rarr; Fine-tune print &rarr; Print alignment &amp; edges</b>):<br>&bull; <b>Cut shifted left/right:</b> nudge <b>Print alignment &rarr; Horizontal</b> (<b>&larr; Left</b> / <b>Right &rarr;</b>, 0.5 mm steps; gaps fill with your frame's colour).<br>&bull; <b>Both strips have wider border on the middle/cut side than the outer side:</b> lower <b>Middle cut</b> (under <i>Cut line between the 2 strips</i>) toward <code>0.0 mm</code> (common on HiTi P525L). See <a href="#align">Alignment &amp; Middle Cut &rarr;</a></td>
           </tr>
           <tr>
             <td>Whole 4×6 photo gets cut in half</td>
@@ -742,7 +762,7 @@
           </tr>
           <tr>
             <td>White edge or slight trim along one side</td>
-            <td>Make sure the printer name contains <code>HiTi</code>. Then tap <b>Print edge test</b> inside that printer's card and adjust <b>Edges (margins)</b> in 0.5 mm steps (<code>+</code> pulls image inward, <code>&minus;</code> pushes outward).</td>
+            <td>Make sure the printer name contains <code>HiTi</code>. Open <b>Fine-tune print &rarr; Print alignment &amp; edges</b>: use <b>Vertical</b> / <b>Horizontal</b> / <b>Scale</b> for whole-sheet shifts (works identically on portrait &amp; landscape), or tap <b>Print edge test</b> (or <b>Print edge test (2×6 printer)</b>) and adjust <b>Edges (margins)</b> in 0.5 mm steps (<code>+</code> pulls inward, <code>&minus;</code> pushes outward).</td>
           </tr>
           <tr>
             <td>Print looks slightly dark or warm</td>

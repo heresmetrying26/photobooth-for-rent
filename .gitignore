@@ -21,3 +21,6 @@ __pycache__/
 node_modules/esbuild/
 node_modules/@esbuild/
 node_modules/.bin/
+
+# Raw natural-voice recordings + listening samples from scripts/gen-voice-clips.mjs (what the booth downloads is public/voice/natural/)
+voice-clips/

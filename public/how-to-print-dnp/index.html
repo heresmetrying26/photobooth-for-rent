@@ -449,6 +449,7 @@
       <span class="pill ok">&#10003; 300 DPI Full-Bleed</span>
       <span class="pill ok">&#10003; Silent Auto-Print</span>
       <span class="pill ok">&#10003; 2×6 Split Auto-Cut Routing</span>
+      <span class="pill ok">&#10003; Print Alignment &amp; Middle Cut</span>
       <span class="pill ok">&#10003; Offline iPad / Android Print Station</span>
     </div>
   </div>
@@ -461,6 +462,7 @@
     <a href="#install"><b>Steps 1–2</b><span>Driver &amp; Cut Queue</span></a>
     <a href="#booth"><b>Step 3</b><span>Booth Settings</span></a>
     <a href="#test"><b>Step 4</b><span>Test &amp; Event Prep</span></a>
+    <a href="#align"><b>Alignment</b><span>Centering &amp; Middle Cut</span></a>
     <a href="#ipad"><b>iPad / Tablet</b><span>Offline Print Station</span></a>
     <a href="#android"><b>Android</b><span>Direct USB (Beta)</span></a>
     <a href="#fixes"><b>Help</b><span>Fixes &amp; Tips</span></a>
@@ -486,18 +488,18 @@
         <tbody>
           <tr>
             <td>Windows or Mac Laptop Booth</td>
-            <td><span class="tag ok">Best</span> <b>photobooth4u Laptop App</b> + USB DNP driver &rarr; <a href="#install">Steps 1–4</a></td>
-            <td>Silent printing is built right into the app (no separate Print Helper window, zero internet needed, private DNP driver settings protected).</td>
+            <td><span class="tag ok">Best</span> <b>photobooth4u Laptop App</b> (1.1.182+) + USB DNP driver &rarr; <a href="#install">Steps 1–4</a></td>
+            <td>Silent printing is built right into the app (no separate Print Helper window, zero internet needed, private DNP driver settings protected, plus built-in <b>Print alignment</b> &amp; <b>Middle cut</b>).</td>
           </tr>
           <tr>
             <td>Laptop Web Booth (Chrome)</td>
-            <td><b>photobooth4u.netlify.app</b> + <b>Print Helper 1.1.25+</b> &rarr; <a href="#install">Steps 1–4</a></td>
-            <td>Same silent dye-sub engine with automatic 4×6 / 2×6 routing and zero browser print dialogs.</td>
+            <td><b>photobooth4u.netlify.app</b> + <b>Print Helper 1.1.31+</b> &rarr; <a href="#install">Steps 1–4</a></td>
+            <td>Same silent dye-sub engine with automatic 4×6 / 2×6 routing, DS-RX1 Unidrv cutter support, and zero browser print dialogs.</td>
           </tr>
           <tr>
             <td>iPad Booth (Offline · Zero Internet)</td>
-            <td><span class="tag ok">Best</span> <b>Offline Laptop Print Station</b> (Wi-Fi / Hotspot + 6-Digit PIN) &rarr; <a href="#ipad">iPad steps</a></td>
-            <td>Zero internet required, zero pop-ups, and uses <b>0 extra license slots</b> when run with Print Helper (or built straight into Laptop App 1.1.112+).</td>
+            <td><span class="tag ok">Best</span> <b>Offline Laptop Print Station</b> (Wi-Fi / Hotspot + 1-tap <b>Scan Laptop QR</b>) &rarr; <a href="#ipad">iPad steps</a></td>
+            <td>Zero internet required, zero pop-ups, and uses <b>0 extra license slots</b> when run with Print Helper (or built straight into the Laptop App).</td>
           </tr>
           <tr>
             <td>iPad Booth (No Laptop)</td>
@@ -506,7 +508,7 @@
           </tr>
           <tr>
             <td>Android Tablet Booth</td>
-            <td><b>Direct USB OTG</b> (App 1.1.10+ · Beta) &rarr; <a href="#android">Android steps</a><br><small style="color:var(--dim);font-weight:500;">Or Offline Laptop Print Station for QW410 / DS80 / DS820A</small></td>
+            <td><b>Direct USB OTG</b> (App 1.2.43+ recommended · Beta) &rarr; <a href="#android">Android steps</a><br><small style="color:var(--dim);font-weight:500;">Or Offline Laptop Print Station for QW410 / DS80 / DS820A</small></td>
             <td>For DS-RX1/RX1HS, DS620/DS620A &amp; DS40: plug straight into the tablet with zero laptop, zero driver, and zero second 2×6 queue.</td>
           </tr>
         </tbody>
@@ -591,7 +593,7 @@
           <text x="110" y="136" text-anchor="middle" font-size="10" font-weight="800" fill="#c8402a">AUTO-CUT</text>
         </svg>
         <h4>2×6 Split Strips (2 copies per sheet)</h4>
-        <p>Sent to <b>2×6 Split Printer</b> (<code>DNP 2x6 Strips</code>). Two strips side-by-side sliced down the exact center seam.</p>
+        <p>Sent to <b>2×6 Strip templates</b> (<code>DNP 2x6 Strips</code>). Two strips side-by-side sliced down the exact center seam.</p>
       </div>
     </div>
   </section>
@@ -609,17 +611,17 @@
         <h3>Option A · Dual-Queue Driver <span class="tag ok">Best Default on Windows</span></h3>
         <p>Install the same DNP twice on the exact same USB port: <code>DNP 4x6</code> (uncut) and <code>DNP 2x6 Strips</code> (2-inch cut enabled).</p>
         <ul>
-          <li><b>Required when 2-inch cut is a driver checkbox</b> (most Windows DS-RX1HS, DS620A &amp; DS40 drivers store 2-inch cut under <i>Layout &rarr; Advanced</i> rather than as a separate paper size).</li>
-          <li><b>Independent tuning per mode:</b> separate Lightness, Colour Balance, Edges, and Glossy/Matte finish for 4×6 vs 2×6 strips.</li>
+          <li><b>100% reliable on every Windows DNP model</b> (DS620 / DS620A, DS-RX1 / DS-RX1HS, DS40) — works even when 2-inch cut is buried under <i>Layout &rarr; Advanced</i> instead of a separate paper size.</li>
+          <li><b>Independent tuning per mode:</b> separate <b>Print alignment</b> (Horizontal / Vertical / Scale), <b>Middle cut</b>, <b>Edges</b>, Lightness &amp; Colour, and Glossy/Matte finish for 4×6 vs 2×6 strips.</li>
           <li>Uses photobooth4u's <b>warm background Windows print worker</b> (zero cold PowerShell delay) while preserving private DNP driver settings.</li>
         </ul>
       </div>
       <div class="card">
-        <h3>Option B · Single-Queue Auto-Split <span class="tag purple">Fastest on Mac</span></h3>
-        <p>Keep just <b>one</b> printer queue (e.g. <code>DNP DS620</code> or <code>DNP DS-RX1</code>). Works whenever your driver lists both <code>4x6</code> and a split slot (e.g. <code>w288h432-div2</code>, <code>PR (4x6)*2</code>, <code>4x6 2-cut</code>, <code>(2) 2x6" cut</code>) or a macOS CUPS cut option.</p>
+        <h3>Option B · Single-Queue Auto-Split <span class="tag purple">Fastest on Mac &amp; RX1</span></h3>
+        <p>Keep just <b>one</b> printer queue (e.g. <code>DNP DS620</code> or <code>DNP DS-RX1</code>). Works automatically on macOS CUPS split slots (e.g. <code>w288h432-div2</code>, <code>4x6 2-cut</code>, <code>(2) 2x6" cut</code>) and on Windows <b>DS-RX1 / DS-RX1HS</b> Unidrv drivers that expose <code>CUTTERCONTROL</code> (Laptop App 1.1.129+ / Print Helper 1.1.31+).</p>
         <ul>
-          <li>No duplicate printer queue needed.</li>
-          <li>photobooth4u switches to the split slot for 2×6 strip layouts and back to uncut 4×6 for full-sheet layouts automatically.</li>
+          <li>No duplicate printer queue needed — leave <b>2×6 Strip templates</b> on <b>Same as Printer 1</b>.</li>
+          <li><b>Do not pick <code>PR (4x6) x 2</code> or <code>(6x4) x 2</code>:</b> those DNP driver slots print two 4×6 photos on a 6×8 roll, not 2×6 strips. If your Windows driver doesn't cut in single-queue mode, use <b>Option A (Dual-Queue)</b>.</li>
           <li><b>QW410 users:</b> always use a single queue (load perforated <code>PD-2S</code> 4×6 media — no cutter option exists).</li>
         </ul>
       </div>
@@ -629,15 +631,15 @@
         <ul>
           <li><b>1-click auto-detect</b> finds standard folders (e.g. <code>C:\DNP\Hot Folder\Prints\4x6</code>, <code>2x6</code>, or macOS <code>~/Documents/HotFolderPrint/Prints/</code>).</li>
           <li><b>Atomic file drop</b> (<code>.tmp</code> &rarr; rename) bypasses the Windows/Mac print spooler completely, preserves DNP ICC profiles, and unlocks DS620A panoramics (<code>6×14</code>, <code>6×20</code>).</li>
-          <li>Appears as <code>Hot Folder: DNP 4x6</code> / <code>Hot Folder: DNP 2x6</code> — works with Printer 1, 2×6 Split Strips Printer, Auto-Print, and Offline Laptop Print Station!</li>
+          <li>Appears as <code>Hot Folder: DNP 4x6</code> / <code>Hot Folder: DNP 2x6</code> — works with Printer 1, <b>2×6 Strip templates</b>, Auto-Print, and Offline Laptop Print Station!</li>
         </ul>
       </div>
       <div class="card">
         <h3>Option D · Desktop Direct-USB <span class="tag warn">No Driver · Beta</span></h3>
-        <p>On a fresh Windows or Mac laptop with <b>no DNP driver installed yet</b>, the Laptop App can print straight over USB to <b>DS-RX1 / RX1HS, DS620 / DS620A, and DS40</b>.</p>
+        <p>On a fresh Windows or Mac laptop with <b>no DNP driver installed yet</b>, the Laptop App (1.1.129+) can print straight over USB to <b>DS-RX1 / RX1HS, DS620 / DS620A, and DS40</b> (uses Windows' built-in <code>usbprint.sys</code> — no extra USB driver needed).</p>
         <ul>
-          <li>Plug in USB &rarr; click <b>Find Wi-Fi / USB printers</b> &rarr; pick <code>DNP DS-RX1 (USB direct)</code>.</li>
-          <li>No driver, no second 2×6 queue, Glossy/Matte selectable under Paper Type, plus <b>live low-media alerts</b> from the printer's roll counter.</li>
+          <li>Plug in USB &rarr; expand <b>Find a Wi-Fi, USB, Bluetooth, Hot Folder, or Instax printer</b> &rarr; click <b>Find Wi-Fi / USB printers</b> &rarr; pick <code>DNP DS-RX1 (USB direct)</code>.</li>
+          <li>No driver, no second 2×6 queue, Glossy/Matte selectable under Paper / media type, plus <b>live low-media alerts</b> from the printer's roll counter.</li>
           <li>If you install DNP's official driver later, the app automatically prefers the official driver queue for factory ICC colour accuracy.</li>
         </ul>
       </div>
@@ -718,7 +720,7 @@
         <ol>
           <li><b>Try Single-Queue Auto-Split first:</b> On most DNP macOS drivers, photobooth4u detects <code>w288h432-div2</code> / <code>(2) 2x6" cut</code> / <code>4x6 2-cut</code> and switches automatically with just <code>DNP 4x6</code>. Run <b>Test 2×6 strips (cut)</b> in Step 4 to check!</li>
           <li><b>Or add a dedicated 2nd queue:</b> In <b>System Settings &rarr; Printers &amp; Scanners</b>, click <b>Add Printer</b> again, pick the same DNP, and name it <code>DNP 2x6 Strips</code>.</li>
-          <li><b>In Laptop App:</b> Select <code>DNP 2x6 Strips</code> under <i>2×6 Split Strips Printer</i> &rarr; click <b>Configure 2×6 printer</b> &rarr; pick the 2-inch cut Page Size or Cutter option &rarr; click <b>Save printer settings</b>.</li>
+          <li><b>In Laptop App:</b> Under <b>2×6 Strip templates</b>, select <code>DNP 2x6 Strips</code> &rarr; click <b>Configure strip printer</b> &rarr; pick the 2-inch cut Page Size or Cutter option &rarr; click <b>Save printer settings</b>.</li>
           <li><b>In Chrome + Print Helper (CUPS fallback):</b> Run in <b>Terminal</b>, then open <a href="http://localhost:631/printers" target="_blank" rel="noopener">http://localhost:631/printers</a> (sign in with your Mac username &amp; password):
             <div class="codeblock"><span>cupsctl WebInterface=yes</span><button class="copy" type="button">Copy</button></div>
             Click <b>DNP_2x6_Strips</b> &rarr; <b>Administration &rarr; Set Default Options</b> &rarr; pick <code>(2) 2x6" cut</code>, <code>w288h432-div2</code>, or <code>4x6 2-cut</code> (or enable the 2-inch cut option) &rarr; <b>Set Default Options</b>.
@@ -731,35 +733,44 @@
   <!-- PART 3: INSIDE PHOTOBOOTH4U -->
   <section class="part" id="booth">
     <p class="kicker">Step 3 · Inside photobooth4u</p>
-    <h2>Assign Printer 1 (4×6) &amp; 2×6 Split Strips Printer</h2>
+    <h2>Choose Your Printers: 4R Photos &amp; 2×6 Strips</h2>
     <p class="why">
       Open the <b>photobooth4u Laptop App</b> (recommended — printing is built in) or open <b>photobooth4u.netlify.app</b> in Chrome with the <a href="/downloads/">Print Helper</a> running.
       Go to <b>Setup &rarr; 4 Printer</b> (or tap <b>&#128424; Print settings</b> inside Photo Session).
+      The <b>Where prints go</b> box at the top shows which printer each template type uses.
     </p>
 
     <div class="ui-mock" aria-label="photobooth4u Print Settings preview">
+      <div class="ui-slot" style="background:#faf6f0;">
+        <div class="ui-head" style="margin-bottom:4px;">
+          <span class="ui-title" style="text-transform:uppercase;font-size:11.5px;letter-spacing:.06em;color:var(--dim);">Where prints go</span>
+        </div>
+        <p style="margin:3px 0;font-size:13.5px;"><b>Strip templates</b> <small style="color:var(--dim);">2 strips on one sheet, auto-cut</small> &nbsp;&rarr;&nbsp; <b style="color:var(--ok);">DNP 2x6 Strips</b></p>
+        <p style="margin:3px 0;font-size:13.5px;"><b>4R (4×6) photo templates</b> <small style="color:var(--dim);">whole page</small> &nbsp;&rarr;&nbsp; <b style="color:var(--ok);">DNP 4x6</b></p>
+      </div>
+
       <div class="ui-slot">
         <div class="ui-head">
-          <span class="ui-title"><span class="ui-num">1</span> Printer 1 <small style="color:var(--dim);font-weight:600;">for 4R (4×6)</small></span>
+          <span class="ui-title"><span class="ui-num">1</span> Printer 1 <small style="color:var(--dim);font-weight:600;">for 4R (4×6) &middot; whole-page templates</small></span>
           <span class="ui-badge">DNP 4x6</span>
         </div>
         <div class="ui-select">DNP 4x6 &#9662;</div>
         <div class="ui-btns">
           <span class="ui-btn">Configure printer</span>
-          <span class="ui-btn">Lightness &amp; Colour</span>
-          <span class="ui-btn">Edges (margins)</span>
+          <span class="ui-btn">Refresh printer list</span>
+          <span class="ui-btn">Fine-tune print &#9662;</span>
         </div>
       </div>
 
       <div class="ui-slot" style="border-color:#d9c8ff; background:#fcfaff;">
         <div class="ui-head">
-          <span class="ui-title"><span class="ui-num purple">2×6</span> 2×6 Split Strips Printer <small style="color:var(--dim);font-weight:600;">under Multiple printers &amp; 2×6 strip cutter</small></span>
+          <span class="ui-title"><span class="ui-num purple">2×6</span> Strip templates <small style="color:var(--dim);font-weight:600;">2 strips on one sheet, auto-cut</small></span>
           <span class="ui-badge">DNP 2x6 Strips</span>
         </div>
-        <div class="ui-select">DNP 2x6 Strips &#9662; <span style="color:var(--dim);font-weight:500;">&nbsp;(or "Same as 4×6 — auto-switch Split")</span></div>
+        <div class="ui-select">DNP 2x6 Strips &#9662; <span style="color:var(--dim);font-weight:500;">&nbsp;(or "Same as Printer 1 (DNP 4x6)")</span></div>
         <div class="ui-btns">
-          <span class="ui-btn">Configure 2×6 printer</span>
-          <span class="ui-btn primary">Test 4×6 whole</span>
+          <span class="ui-btn">Configure strip printer</span>
+          <span class="ui-btn primary">Test whole 4×6 page</span>
           <span class="ui-btn primary" style="background:var(--purple);border-color:var(--purple);">Test 2×6 strips (cut)</span>
         </div>
       </div>
@@ -777,16 +788,23 @@
         <span class="n">2</span>
         <div>
           <h3>Pick Printer 1 for Whole 4×6 Prints</h3>
-          <p>Under <b>Printer 1</b>, pick <code>DNP 4x6</code> (or your single DNP queue on macOS / QW410).</p>
+          <p>Under <b>Printer 1</b>, pick <code>DNP 4x6</code> (or your single DNP queue on macOS / RX1 single-queue / QW410). Its <b>Print alignment &amp; edges</b>, <b>Middle cut</b>, <b>Driver paper size / slot</b>, and <b>Lightness &amp; Colour Correction</b> sit inside <b>Fine-tune print</b> right below the dropdown.</p>
         </div>
       </li>
       <li>
         <span class="n purple">3</span>
         <div>
-          <h3>Pick Your 2×6 Split Strips Printer</h3>
-          <p>Expand <b>Multiple printers &amp; 2×6 strip cutter</b> &rarr; <b>2×6 Split Strips Printer</b>:<br>
-            &bull; <b>Dual-Queue (Windows recommended):</b> pick <code>DNP 2x6 Strips</code>. Its own independent <b>Configure 2×6 printer</b>, <b>Edges</b>, and <b>Lightness &amp; Colour</b> appear right inside this card.<br>
-            &bull; <b>Single-Queue Auto-Split (Mac / split-slot drivers):</b> leave on <b>Same as 4×6 (auto-switch Split)</b> — or pick your exact driver split slot under <b>2×6 split driver paper slot</b>.</p>
+          <h3>Pick Your &ldquo;2×6 Strip templates&rdquo; Printer</h3>
+          <p>Right below Printer 1 is the purple <b>2×6 Strip templates</b> card (no need to open <i>More printers</i>):<br>
+            &bull; <b>Dual-Queue (Windows recommended):</b> pick <code>DNP 2x6 Strips</code>. Its own independent <b>Configure strip printer</b>, <b>Middle cut</b>, <b>Print alignment</b>, <b>Edges</b>, and <b>Lightness &amp; Colour Correction</b> appear right inside this card.<br>
+            &bull; <b>Single-Queue Auto-Split (Mac / RX1 Unidrv):</b> leave on <b>Same as Printer 1</b> — or expand <b>Advanced &rarr; Driver paper slot for 2×6 strips</b> to pick an exact split slot.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n ok">4</span>
+        <div>
+          <h3>Check the &ldquo;Where prints go&rdquo; Box</h3>
+          <p>Confirm <b>both</b> lines show a printer name (neither line should say <b>No printer chosen</b>). If you uploaded a <b>custom 4×6 frame that already has two strips drawn side-by-side</b>, open <b>Setup &rarr; 2 Layout &rarr; Your frames</b> and leave its <b>Print size</b> on <b>Auto (Strips)</b> or <b>Strips</b> — never <b>4R</b>, or it will print uncut.</p>
         </div>
       </li>
     </ol>
@@ -798,7 +816,8 @@
         </thead>
         <tbody>
           <tr><td><b>4R (4×6)</b> photo / postcard / grid</td><td><code>DNP 4x6</code> (Printer 1)</td><td>1 full-bleed 4×6 sheet, uncut</td></tr>
-          <tr><td><b>2×6 strip</b> layout (3-photo / 4-photo strip)</td><td><code>DNP 2x6 Strips</code> (or auto-split slot)</td><td>2 identical 2×6 strips sliced down the middle</td></tr>
+          <tr><td><b>2×6 strip</b> layout (built-in or 2×6 custom frame)</td><td><code>DNP 2x6 Strips</code> (or auto-split)</td><td>2 identical 2×6 strips sliced down the middle</td></tr>
+          <tr><td><b>Custom 4×6 double-strip frame</b> (2 strips drawn on 1 4×6 PNG)</td><td><code>DNP 2x6 Strips</code> (when Print size &ne; 4R)</td><td>Full 4×6 design sliced cleanly down the middle</td></tr>
           <tr><td><b>5×7, 6×8, 8×10</b> (DS620 / DS40 / DS820A)</td><td>Assign that paper size under <b>Paper size</b></td><td>Full-bleed print matching the loaded roll</td></tr>
         </tbody>
       </table>
@@ -810,9 +829,9 @@
     <p class="kicker">Step 4 · 20-second check before guests arrive</p>
     <h2>Test Both Modes, Turn On Auto-Print &amp; Lock Event Stability</h2>
     <div class="check">
-      <div><b>1</b><h3>Tap &ldquo;Test 4×6 whole&rdquo;</h3><p>Inside <b>2×6 Split Strips Printer</b>, tap <b>Test 4×6 whole</b>. Confirm one crisp, full-bleed 4×6 sheet with zero white lines and accurate colour bars.</p></div>
-      <div><b>2</b><h3>Tap &ldquo;Test 2×6 strips (cut)&rdquo;</h3><p>Tap <b>Test 2×6 strips (cut)</b>. Confirm the DNP slices cleanly down the center dashed line into two separate 2×6 strips (or aligns with the perforation on QW410).</p></div>
-      <div><b>3</b><h3>Turn On Auto-Print</h3><p>Under <b>Automatic printing</b>, turn on <b>Print after each session</b> (or <b>Send a print automatically after each session</b>). Guests get instant prints with zero operator taps.</p></div>
+      <div><b>1</b><h3>Tap &ldquo;Test whole 4×6 page&rdquo;</h3><p>Inside <b>2×6 Strip templates</b>, tap <b>Test whole 4×6 page</b>. Confirm one crisp, full-bleed 4×6 sheet with zero white lines and accurate colour bars.</p></div>
+      <div><b>2</b><h3>Tap &ldquo;Test 2×6 strips (cut)&rdquo;</h3><p>Tap <b>Test 2×6 strips (cut)</b>. Confirm the DNP slices cleanly down the center dashed line into two even 2×6 strips (if off-center, follow <a href="#align">Alignment &amp; Middle Cut</a> below).</p></div>
+      <div><b>3</b><h3>Turn On Auto-Print</h3><p>Under <b>Automatic &amp; guest printing</b>, turn on <b>Print after each session</b> (or <b>Send a print automatically after each session</b> inside Photo Session). Guests get instant prints with zero operator taps.</p></div>
     </div>
 
     <div class="callout warn">
@@ -827,6 +846,65 @@
     </div>
   </section>
 
+  <!-- PART 5: PRINT ALIGNMENT & MIDDLE CUT -->
+  <section class="part" id="align">
+    <p class="kicker">Centering &amp; Cut Balance · Laptop App 1.1.182+ &amp; Website</p>
+    <h2>Fixing Off-Center 2×6 Cuts &amp; Uneven Strip Borders</h2>
+    <p class="why">
+      Every physical DNP unit has a small mechanical paper-feed offset (often 1–3 mm), so a cut 2×6 strip can sometimes come out off-center or with uneven inner vs. outer borders.
+      photobooth4u includes per-printer <b>Print alignment</b> and <b>Middle cut</b> controls right inside <b>Setup &rarr; 4 Printer</b> so you can dial in exact centering in under 2 minutes — without editing your frame designs.
+    </p>
+
+    <div class="callout purple">
+      <h3>First: Update to Laptop App 1.1.182+ (or Reload the Website)</h3>
+      <p>
+        Open <b>Setup &rarr; 6 Share &rarr; App &amp; device &rarr; App updates</b> and tap <b>Check for updates</b> (your licence, designs, and photos stay intact).
+        Where to find these controls: inside the <b>2×6 Strip templates</b> card (when using a dedicated <code>DNP 2x6 Strips</code> queue) — or under <b>Printer 1 &rarr; Fine-tune print &rarr; Print alignment &amp; edges</b> (when using a single queue).
+      </p>
+    </div>
+
+    <ol class="steps" style="margin-top:14px;">
+      <li>
+        <span class="n">1</span>
+        <div>
+          <h3>Center the Sheet Against the Cutter (Print alignment &rarr; Horizontal)</h3>
+          <p>
+            <b>Symptom:</b> After cutting, one strip has a wide inner border on the cut edge while the other strip's outer edge is tight or clipped (the whole 4×6 print is shifted left or right).<br>
+            &bull; Open <b>Print alignment</b> and tap <b>Horizontal</b> (<b>&larr; Left</b> / <b>Right &rarr;</b>, <code>0.5 mm</code> per tap):<br>
+            &nbsp;&nbsp;&ndash; <b>Right strip clipped on its right edge &amp; wide gap on its cut edge:</b> press <b>&larr; Left</b> (try <code>&minus;2.0 mm</code> first, then test a real strip).<br>
+            &nbsp;&nbsp;&ndash; <b>Left strip clipped on its left edge &amp; wide gap on its cut edge:</b> press <b>Right &rarr;</b> (try <code>+2.0 mm</code> first, then test).<br>
+            &bull; <b>Smart edge fill:</b> any gap created by moving the print is automatically filled with your design's own edge colour (never a white band!).<br>
+            &bull; <b>Portrait &amp; landscape consistent:</b> <b>Horizontal</b> and <b>Vertical</b> always follow the paper upright, so one alignment works for both portrait and landscape templates on that printer.
+          </p>
+        </div>
+      </li>
+      <li>
+        <span class="n purple">2</span>
+        <div>
+          <h3>Balance Inner vs. Outer Strip Borders (Middle cut)</h3>
+          <p>
+            <b>Symptom:</b> Left and right strips now match each other, <i>but</i> <b>both</b> strips have a wider border on the middle (cut) side than on the outer side — or the cutter trims too close to the middle side of both strips.<br>
+            &bull; Under <b>Cut line between the 2 strips</b>, adjust <b>Middle cut</b> (<code>0.0</code> to <code>4.0 mm</code> in <code>0.5 mm</code> steps; default is <code>1.5 mm</code>):<br>
+            &nbsp;&nbsp;&ndash; <b>More border on the middle/cut side than on the outer side:</b> press <b>&minus;</b> (try <code>0.5 mm</code> or <code>0.0 mm</code>).<br>
+            &nbsp;&nbsp;&ndash; <b>Border on the middle/cut side is cut off / too thin:</b> press <b>+</b> (try <code>2.0 mm</code> or <code>2.5 mm</code>).<br>
+            &bull; <i>Note:</i> <b>Middle cut</b> is checked with a real strip print (not the edge test), and clicking <b>Reset to 0</b> on Edges keeps your <b>Middle cut</b> value safe.
+          </p>
+        </div>
+      </li>
+      <li>
+        <span class="n ok">3</span>
+        <div>
+          <h3>Fix Top/Bottom Shift or Outer White Hairlines (Vertical, Scale &amp; Edges)</h3>
+          <p>
+            &bull; <b>White line at top &amp; bottom cut off:</b> tap <b>&uarr; Up</b> on <b>Vertical</b> (or <b>Down &darr;</b> if white shows at the bottom).<br>
+            &bull; <b>Thin white lines on all four sides:</b> tap <b>+</b> on <b>Scale</b> (<code>0.5%</code> steps) to slightly enlarge about the center — or tap <b>&minus;</b> if all edges are slightly over-cropped.<br>
+            &bull; <b>Need side-by-side outer margin measurement?</b> Tap <b>Print edge test (2×6 printer)</b> (prints upright like your strips) or <b>Print edge test</b> on Printer 1, then nudge <b>Edges (margins)</b> (<b>&minus;</b> pushes out, <b>+</b> pulls in).
+          </p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
   <!-- IPAD & TABLET BOOTH -->
   <section class="part" id="ipad">
     <p class="kicker">iPad &amp; Tablet Booths · Zero Internet Needed</p>
@@ -839,12 +917,12 @@
     <div class="grid-2">
       <div class="card" style="border-color: var(--ok);">
         <h3>Method 1 · Offline Laptop Print Station <span class="tag ok">Recommended · Zero Internet</span></h3>
-        <p>Print silently over a travel Wi-Fi router or Windows Mobile Hotspot with a <b>6-Digit PIN</b>. Works on iPad &amp; Android apps with <b>DS620A, RX1HS, DS40, QW410, DS80, and DS820A</b>.</p>
+        <p>Print silently over a travel Wi-Fi router or Windows Mobile Hotspot with 1-tap <b>Scan Laptop QR</b> (or a <b>6-Digit PIN</b>). Works on iPad &amp; Android apps with <b>DS620A, RX1HS, DS40, QW410, DS80, and DS820A</b>.</p>
         <ol>
           <li>Connect the DNP to your Windows/Mac laptop via USB (Steps 1 &amp; 2 done).</li>
-          <li>On the laptop, open <b>Offline Print Station</b> inside <b>Laptop App 1.1.112+</b> (<i>Setup bottom bar &rarr; &ctdot; &rarr; Offline Print Station</i>) — <b>OR</b> run standalone <b>Print Helper 1.1.25+</b> (uses <b>0 license slots</b>!).</li>
+          <li>On the laptop, open <b>Offline Print Station (iPad / Tablet)</b> inside the <b>Laptop App</b> (<i>Setup bottom bar &rarr; &ctdot; &rarr; Offline Print Station</i>) — <b>OR</b> run standalone <b>Print Helper</b> (uses <b>0 license slots</b>!).</li>
           <li>Turn on your travel router or click <b>Turn On Booth Hotspot</b>, tick only your DNP queues (click <b>Hide unused</b>), and run a test print.</li>
-          <li>On your iPad/Android app: join that Wi-Fi &rarr; open <b>Setup &rarr; 4 Printer</b> &rarr; turn ON <b>Laptop Print Station (Wi-Fi · Offline USB printer)</b> &rarr; tap <b>Find Laptop on Wi-Fi</b> &rarr; enter the <b>6-Digit PIN</b> &rarr; pick <code>DNP 4x6</code> &amp; <code>DNP 2x6 Strips</code>!</li>
+          <li>On your iPad/Android app: join that Wi-Fi &rarr; open <b>Setup &rarr; 4 Printer</b> &rarr; turn ON <b>Laptop Print Station (Wi-Fi · Offline USB printer)</b> &rarr; tap <b>Scan Laptop QR</b> (or <b>Find Laptop on Wi-Fi</b> + <b>6-Digit PIN</b>) &rarr; choose <b>Auto-print on laptop</b> or <b>Queue &amp; view on laptop first</b> &rarr; pick <code>DNP 4x6</code> &amp; <code>DNP 2x6 Strips</code>!</li>
         </ol>
         <p style="margin-top:8px;">Need step-by-step screenshots &amp; DSLR tips? See the <a href="/how-to-print-station/">full Offline Print Station guide &rarr;</a></p>
       </div>
@@ -873,14 +951,14 @@
 
   <!-- ANDROID DIRECT USB (preserves #android anchor!) -->
   <section class="part" id="android">
-    <p class="kicker">Android Tablet App · 1.1.10 or newer · Beta</p>
+    <p class="kicker">Android Tablet App · 1.2.43+ recommended (1.1.10+) · Beta</p>
     <h2>Plug the DNP Straight Into Your Android Tablet (No Laptop)</h2>
     <p class="why">
       The photobooth4u Android app speaks DNP's native USB print protocol directly — <b>no driver, no laptop, no second &ldquo;2x6&rdquo; printer queue, and no internet needed</b> (works fully offline).
       Supports <b>DS-RX1 / RX1HS, DS620 / DS620A, and DS40</b>. You can skip Steps 1 and 2.
     </p>
     <ol class="steps">
-      <li><span class="n ok">1</span><div><h3>Update the Android App</h3><p>On the tablet, open <b>Setup &rsaquo; Share &rsaquo; App updates</b> and tap <b>Check for updates</b> (requires <b>1.1.10</b> or newer), or install the latest APK from the <a href="/downloads/">downloads page</a>. Your activation, designs, and photos stay intact.</p></div></li>
+      <li><span class="n ok">1</span><div><h3>Update the Android App</h3><p>On the tablet, open <b>Setup &rarr; 6 Share &rarr; App &amp; device &rarr; App updates</b> and tap <b>Check for updates</b> (requires <b>1.1.10+</b>; <b>1.2.43+</b> recommended for latest DNP command order and <b>1.2.96+</b> for Print alignment), or install the latest APK from the <a href="/downloads/">downloads page</a>. Your activation, designs, and photos stay intact.</p></div></li>
       <li><span class="n ok">2</span><div><h3>Connect via USB OTG (Powered Hub Recommended)</h3><p>Plug the DNP's USB cable into the tablet with a <b>USB OTG adapter</b> (USB-C to USB-B, or a <b>USB-C hub with Power Delivery pass-through</b> so the tablet stays charged all event). Load paper and ribbon, then power the DNP ON.</p></div></li>
       <li><span class="n ok">3</span><div><h3>Pick Matching Paper Size</h3><p>Open <b>Setup &rarr; 4 Printer</b> and choose the paper size that matches the loaded roll — for example <b>4R (4×6)</b> for 4×6 media.</p></div></li>
       <li><span class="n ok">4</span><div><h3>Select the DNP &amp; Allow USB Access</h3><p>Under <b>Find Wi-Fi &amp; USB printers</b>, tap <b>DNP DS-RX1 (USB) · Photo (DNP DS-RX1)</b> (shows your detected model). Tick <b>Always open</b> and tap <b>OK</b> when Android asks for USB permission.</p></div></li>
@@ -939,16 +1017,29 @@
         <thead><tr><th style="width:34%">Symptom</th><th>Fastest Fix</th></tr></thead>
         <tbody>
           <tr>
-            <td>Strips print on 4×6 but aren't cut</td>
-            <td>In photobooth4u, expand <b>Multiple printers &amp; 2×6 strip cutter</b> and verify <b>2×6 Split Strips Printer</b> is set to <code>DNP 2x6 Strips</code>. On Windows, open <code>DNP 2x6 Strips</code> &rarr; <b>Printer properties</b> and confirm <b>2inch cut: Enable</b> is saved in <b>both</b> <i>Preferences</i> and <i>Advanced &rarr; Printing Defaults</i>. <i>(QW410 has no cutter — use perforated <code>PD-2S</code> media.)</i></td>
+            <td>Strips print on 4×6 but aren't cut (no auto-cut)</td>
+            <td>1) In <b>Setup &rarr; 4 Printer</b>, check <b>Where prints go</b> and verify the <b>2×6 Strip templates</b> card (directly under Printer 1) is set to <code>DNP 2x6 Strips</code>.<br>
+            2) On Windows, open <code>DNP 2x6 Strips</code> &rarr; <b>Printer properties</b> and confirm <b>2inch cut: Enable</b> is saved in <b>both</b> <i>General &rarr; Preferences &rarr; Layout &rarr; Advanced</i> and <i>Advanced &rarr; Printing Defaults</i> (never pick <code>PR (4x6) x 2</code> — that is a 6×8 roll slot).<br>
+            3) <b>Uploaded a 4×6 frame with 2 strips drawn side-by-side?</b> Open <b>Setup &rarr; 2 Layout &rarr; Your frames</b> and make sure its <b>Print size</b> is set to <b>Auto</b> or <b>Strips</b> (not <b>4R</b>), and keep photo slots clear of the center line.<br>
+            4) Confirm the printer queue name includes <code>DNP</code> (or <code>DS620</code> / <code>RX1</code> / <code>DS40</code>). <i>(QW410 has no cutter — use perforated <code>PD-2S</code> media.)</i></td>
+          </tr>
+          <tr>
+            <td>2×6 strips are uneven / cut off-center after cutting</td>
+            <td>Update to Laptop App <b>1.1.182+</b> (or reload the website), then open <b>Setup &rarr; 4 Printer &rarr; 2×6 Strip templates</b> (or <b>Printer 1 &rarr; Fine-tune print &rarr; Print alignment &amp; edges</b>):<br>
+            &bull; <b>One strip has a wide border at the cut while the other's outer edge is tight/clipped:</b> under <b>Print alignment &rarr; Horizontal</b>, tap <b>&larr; Left</b> (if right edge is clipped) or <b>Right &rarr;</b> (if left edge is clipped) in <code>0.5 mm</code> steps (try <code>&minus;2.0 mm</code> first). Gaps auto-fill with your design's background colour, not white.<br>
+            &bull; <b>Left &amp; right strips match, but both have wider/thinner borders on the middle cut edge than the outer edge:</b> adjust <b>Middle cut</b> (under <i>Cut line between the 2 strips</i>) — press <b>&minus;</b> toward <code>0.0 mm</code> if the middle border is too wide, or <b>+</b> if it's cut too close. See <a href="#align">Alignment &amp; Middle Cut &rarr;</a></td>
+          </tr>
+          <tr>
+            <td>Test prints work, but nothing prints after a session</td>
+            <td>Open <b>Setup &rarr; 4 Printer</b> and check the <b>Where prints go</b> box at the top: both <i>Strip templates</i> and <i>4R photo templates</i> must show a printer name (not <b>No printer chosen</b>). Then confirm <b>Print after each session</b> is ON under <b>Automatic &amp; guest printing</b>.</td>
           </tr>
           <tr>
             <td>Whole 4×6 photo gets cut in half</td>
-            <td>Open <code>DNP 4x6</code> &rarr; <b>Printing preferences</b> &amp; <b>Printing Defaults</b> and set <b>2inch cut</b> to <b>Disable</b>. In Single-Queue mode, check <b>Driver paper size / slot</b> under Printer 1 is on <b>Auto match</b> or uncut <code>4x6</code>.</td>
+            <td>Open <code>DNP 4x6</code> &rarr; <b>Printing preferences</b> &amp; <b>Printing Defaults</b> and set <b>2inch cut</b> to <b>Disable</b>. In Single-Queue mode, check <b>Printer 1 &rarr; Fine-tune print &rarr; Driver paper size / slot</b> is on <b>Auto match</b> or uncut <code>4x6</code>.</td>
           </tr>
           <tr>
             <td>Thin white border on one edge (or edge slightly cropped)</td>
-            <td>Confirm the printer queue name includes <code>DNP</code> (or <code>DS620</code> / <code>RX1</code> / <code>QW410</code>) and borderless/overscan is enabled in the driver. Then open <b>Print settings &rarr; Edges (margins)</b> and tap <b>Print edge test</b>:<br>&bull; <b>Thin white line on a side:</b> press <b>&minus;</b> (minus) to push the image outward (0.5 mm per tap).<br>&bull; <b>Side slightly cut off:</b> press <b>+</b> (plus) to pull the image inward.</td>
+            <td>Confirm the printer queue name includes <code>DNP</code> (or <code>DS620</code> / <code>RX1</code> / <code>QW410</code>) and borderless/overscan is enabled in the driver. Open <b>Fine-tune print &rarr; Print alignment &amp; edges</b>:<br>&bull; <b>White line at top/bottom:</b> use <b>Vertical</b> (<b>&uarr; Up</b> / <b>Down &darr;</b>).<br>&bull; <b>Thin white lines on all sides:</b> press <b>+</b> on <b>Scale</b>.<br>&bull; <b>Fine-tune individual sides:</b> tap <b>Print edge test</b> (or <b>Print edge test (2×6 printer)</b>), then press <b>&minus;</b> to push out or <b>+</b> to pull in (0.5 mm per tap).</td>
           </tr>
           <tr>
             <td>Prints are slow (~20–30 sec on DS620A / RX1HS)</td>
@@ -964,11 +1055,11 @@
           </tr>
           <tr>
             <td>Prints look slightly dark, warm, or washed out</td>
-            <td>Open <b>Lightness &amp; Colour Correction</b> inside that printer's card in photobooth4u (independent per printer!) and nudge <b>Lightness</b> (e.g. <code>+10</code> to <code>+20</code>) or colour balance. Digital/QR copies stay unchanged. Avoid enabling ICC colour management in two apps at once.</td>
+            <td>Open <b>Fine-tune print &rarr; Lightness &amp; Colour Correction</b> inside Printer 1 (or inside the <b>2×6 Strip templates</b> card — independent per printer!) and nudge <b>Lightness / Exposure</b> (e.g. <code>+10</code> to <code>+20</code>) or colour balance. Digital/QR copies stay unchanged. Avoid enabling ICC colour management in two apps at once.</td>
           </tr>
           <tr>
             <td>Android: DNP isn't listed or asks for USB access</td>
-            <td>Confirm Android app is <b>1.1.10+</b>, printer is ON, and your USB-C cable/adapter supports OTG data (charge-only cables won't work). Tap <b>Refresh printer list</b>, tap the DNP, tick <b>Always open</b>, and tap <b>OK</b>.</td>
+            <td>Confirm Android app is <b>1.2.43+</b> (min <b>1.1.10</b>), printer is ON, and your USB-C cable/adapter supports OTG data (charge-only cables won't work). Tap <b>Refresh printer list</b>, tap the DNP, tick <b>Always open</b>, and tap <b>OK</b>.</td>
           </tr>
           <tr>
             <td>Android: &ldquo;Paper definition error&rdquo; or &ldquo;Paper/Ribbon end&rdquo;</td>

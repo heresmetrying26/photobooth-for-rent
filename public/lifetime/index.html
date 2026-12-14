@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>My Events | photobooth4u</title>
+  <title>My Account &amp; Events | photobooth4u</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -162,7 +162,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     <nav class="navlinks" aria-label="Main">
       <a href="/about-us/">About us</a>
       <a href="/about-us/#packages">Pricing</a>
-      <a href="/lifetime/" aria-current="page">My events</a>
+      <a href="/myaccount/" aria-current="page">My account</a>
       <a href="/">Open booth</a>
       <a href="/updates/">What’s new</a>
       <a class="cta" href="/about-us/#avail">Book now</a>
@@ -171,12 +171,12 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 
   <main>
     <section id="signinView" class="signin hidden">
-      <p class="eyebrow">My events</p>
-      <h1>Find your event photos</h1>
-      <p class="lead" style="margin:0 auto;">Enter your photobooth4u code to see every event's photo gallery, QR code and link.</p>
+      <p class="eyebrow">My account &amp; events</p>
+      <h1>Manage your account &amp; events</h1>
+      <p class="lead" style="margin:0 auto;">Enter your photobooth4u code to manage or remove devices, edit print settings, and see every event's photo gallery, QR code &amp; link.</p>
       <form id="signinForm" autocomplete="off">
         <input id="codeInput" type="text" inputmode="text" placeholder="PB-XXXX-XXXX-XXXX" aria-label="Your code" spellcheck="false">
-        <button class="btn primary" id="signinBtn" type="submit">See my events</button>
+        <button class="btn primary" id="signinBtn" type="submit">Open my account</button>
         <p class="msg" id="signinMsg" role="alert"></p>
       </form>
       <p class="hint"><a href="#" id="forgotLink" style="font-weight:800;color:var(--red)">Forgot your code?</a></p>
@@ -185,15 +185,15 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
         <button class="btn" id="forgotBtn" type="submit">Email me my code</button>
         <p class="msg" id="forgotMsg" role="status"></p>
       </form>
-      <p class="hint">Opening this page doesn't use up any of your devices. Keep your code private — anyone with it can see your event photos.</p>
+      <p class="hint">Opening this page doesn't use up any of your devices. Keep your code private — anyone with it can manage devices or view your event photos.</p>
     </section>
 
-    <section id="loadingView" class="signin"><p class="lead" style="margin:0 auto;">Loading your events…</p></section>
+    <section id="loadingView" class="signin"><p class="lead" style="margin:0 auto;">Loading your account…</p></section>
 
     <section id="accountView" class="hidden">
       <div class="account">
         <div>
-          <p class="eyebrow">My events</p>
+          <p class="eyebrow">My account &amp; events</p>
           <h1 id="acctName"></h1>
           <div class="badges" id="acctBadges"></div>
           <p class="acct-meta" id="acctMeta"></p>
@@ -335,6 +335,22 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     var tt;
     function toast(t){ var el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(function(){ el.classList.remove('show'); }, 2400); }
     function show(view){ ['signinView','loadingView','accountView'].forEach(function(v){ $(v).classList.toggle('hidden', v !== view); }); }
+    function portalBasePath(){ return /^\/myaccount(?:\/|$)/i.test(location.pathname || '') ? '/myaccount/' : '/lifetime/'; }
+    function codeFromUrl(){
+      var m = /^\/myaccount\/([^/?#]+)\/?$/i.exec(location.pathname || '');
+      if(m && !/^index\.html?$/i.test(m[1])){
+        try{ return decodeURIComponent(m[1]).trim(); }catch(e){ return m[1].trim(); }
+      }
+      var h = (location.hash || '').replace(/^#/, '');
+      if(h){
+        try{ return decodeURIComponent(h).trim(); }catch(e){ return h.trim(); }
+      }
+      try{
+        var qp = new URLSearchParams(location.search || '').get('code');
+        if(qp) return qp.trim();
+      }catch(e){}
+      return '';
+    }
 
     var auth = null, data = null;
 
@@ -364,7 +380,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       if(/[?&]welcome=1/.test(location.search)){
         $('startTitle').textContent = 'Welcome, ' + j.label + '!';
         $('startText').textContent = 'Your lifetime code is active on this device. Download the setup guide first, then open the photo booth when you\u2019re ready. You can come back here any time for your event links.';
-        try{ history.replaceState(null, '', location.pathname); }catch(e){}
+        try{ history.replaceState(null, '', portalBasePath()); }catch(e){}
       }
       return true;
     }
@@ -766,16 +782,22 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       load({ code: code }).then(function(){ $('signinBtn').disabled = false; });
     });
     $('refreshBtn').addEventListener('click', function(){ if(auth) load(auth, true).then(function(ok){ if(ok) toast('Updated'); }); });
-    $('signoutBtn').addEventListener('click', function(){ store(CODE_KEY, null); auth = null; data = null; $('codeInput').value = ''; show('signinView'); });
+    $('signoutBtn').addEventListener('click', function(){ store(CODE_KEY, null); auth = null; data = null; $('codeInput').value = ''; try{ history.replaceState(null, '', portalBasePath()); }catch(e){} show('signinView'); });
 
-    // Sign-in order: a code in the link (#PB-...), a remembered code, then the
-    // booth's own unlock on this device. Otherwise ask for the code.
+    // Sign-in order: a code in the link (/myaccount/<CODE>, #<CODE>, or ?code=<CODE>),
+    // a remembered code, then the booth's own unlock on this device. Otherwise ask for the code.
     (async function boot(){
+      var base = portalBasePath();
       var fromBooth = /[?&]booth=1/.test(location.search);
       var token0 = read('pb_token'), device0 = read('pb_device');
-      if(fromBooth){ try{ history.replaceState(null, '', location.pathname); }catch(e){} if(token0 && device0 && await load({ token: token0, deviceId: device0 })) return; }
-      var fromLink = decodeURIComponent((location.hash || '').replace(/^#/, '')).trim();
-      if(fromLink){ try{ history.replaceState(null, '', location.pathname); }catch(e){} if(await load({ code: fromLink })) return; }
+      if(fromBooth){ try{ history.replaceState(null, '', base); }catch(e){} if(token0 && device0 && await load({ token: token0, deviceId: device0 })) return; }
+      var fromLink = codeFromUrl();
+      if(fromLink){
+        try{ history.replaceState(null, '', base); }catch(e){}
+        if(await load({ code: fromLink })) return;
+        $('codeInput').value = fromLink;
+        return;
+      }
       var saved = read(CODE_KEY);
       if(saved && await load({ code: saved })) return;
       var token = read('pb_token'), device = read('pb_device');

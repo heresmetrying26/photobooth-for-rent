@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { safe, json, clientIp, throttle, recordFail } from '../lib/core.mjs';
 import {
+  PHOEBE_GREETING,
   getSupportConfig,
+  getVoiceConfig,
   cleanLine,
   cleanText,
   parseUploadedImages,
@@ -28,11 +30,15 @@ export default safe(async (req, context) => {
   const cfg = await getSupportConfig();
 
   if (req.method === 'GET') {
+    const vcfg = await getVoiceConfig();
     return json({
       ok: true,
       enabled: cfg.enabled,
       configured: cfg.configured,
       active: cfg.active,
+      voiceActive: vcfg.active,
+      greeting: PHOEBE_GREETING,
+      avatar: '/assets/phoebe-avatar.jpg',
       messengerUrl: cfg.messengerUrl,
       maxImages: MAX_IMAGES_PER_MSG,
       maxImageBytes: MAX_IMAGE_BYTES
@@ -268,20 +274,27 @@ export default safe(async (req, context) => {
     });
   }
 
+  const recentUserQuery = [
+    ...priorMessages.filter((m) => m && m.role === 'user').slice(-2).map((m) => m.text || ''),
+    userText
+  ].filter(Boolean).join(' ');
+
   const systemInstruction = buildSystemInstruction({
     customPrompt: cfg.customPrompt,
     messengerUrl: cfg.messengerUrl,
     pageUrl: session.pageUrl,
     clientName: session.clientName,
-    clientCode: session.clientCode
+    clientCode: session.clientCode,
+    queryText: recentUserQuery
   });
 
   try {
+    const canReuseInteraction = !session.lastInteractionModel || session.lastInteractionModel === cfg.model;
     const ai = await callGeminiSupport({
       apiKey: cfg.apiKey,
       model: cfg.model,
       systemInstruction,
-      previousInteractionId: session.lastInteractionId,
+      previousInteractionId: canReuseInteraction ? session.lastInteractionId : null,
       historyMessages: priorMessages,
       userText,
       images: uploadedImages
@@ -295,7 +308,10 @@ export default safe(async (req, context) => {
       images: []
     };
     session.messages.push(replyMsg);
-    if (ai.id) session.lastInteractionId = ai.id;
+    if (ai.id) {
+      session.lastInteractionId = ai.id;
+      session.lastInteractionModel = ai.model || cfg.model;
+    }
     session.updatedAt = replyMsg.at;
     await saveSupportSession(session);
 

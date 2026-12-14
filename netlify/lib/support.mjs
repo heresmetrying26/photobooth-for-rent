@@ -2,12 +2,24 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { supportStore, getSettings, sign, verifyToken, sendMail, throttle, recordFail } from './core.mjs';
 import { buildSystemInstruction, DEFAULT_MESSENGER_URL } from './support-kb.mjs';
 
-export const DEFAULT_SUPPORT_MODEL = 'gemini-4-hydrogen';
+export const DEFAULT_SUPPORT_MODEL = 'gemini-3.5-flash-lite';
+export const PHOEBE_GREETING = "I'm Phoebe, here 4 u! How can I help?";
+export const DEFAULT_VOICE_ID = 'cgSgspJ2msm6clMCkdW9'; // Jessica — warm, bright, conversational female voice
+export const DEFAULT_VOICE_MODEL = 'eleven_flash_v2_5'; // Ultra-fast (~75ms), English + Filipino/Tagalog, 50% fewer credits
+export const ALLOWED_VOICE_MODELS = ['eleven_flash_v2_5', 'eleven_multilingual_v2', 'eleven_turbo_v2_5'];
+export const MAX_TTS_CHARS = 1200;
+const ELEVENLABS_BASE = 'https://api.elevenlabs.io/v1';
+const VOICE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 export const RECOMMENDED_MODELS = [
-  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Recommended — fast & best vision)' },
-  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Fastest & lowest cost)' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Recommended — fastest, vision & most reliable)' },
+  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Strongest vision; auto-falls back if busy)' },
   { id: 'gemini-4-argon', label: 'Gemini 4 Argon (Deep technical reasoning)' }
 ];
+export const FALLBACK_MODELS = {
+  'gemini-3.5-flash-lite': ['gemini-4-hydrogen'],
+  'gemini-4-hydrogen': ['gemini-3.5-flash-lite', 'gemini-4-argon'],
+  'gemini-4-argon': ['gemini-3.5-flash-lite', 'gemini-4-hydrogen']
+};
 
 export const MAX_IMAGES_PER_MSG = 3;
 export const MAX_IMAGE_BYTES = 1500000; // 1.5 MB per compressed photo
@@ -225,6 +237,10 @@ export async function callGeminiSupport({
 }) {
   if (!apiKey) throw new Error('Gemini API key is not configured.');
   const safeModel = normalizeSupportModel(model);
+  const candidates = [safeModel];
+  for (const fb of (FALLBACK_MODELS[safeModel] || [DEFAULT_SUPPORT_MODEL])) {
+    if (fb && !candidates.includes(fb)) candidates.push(fb);
+  }
 
   const buildInput = (includePreamble) => {
     const blocks = [];
@@ -247,9 +263,11 @@ export async function callGeminiSupport({
     return blocks;
   };
 
-  const invoke = async (prevId, includePreamble) => {
+  const deadline = Date.now() + Math.max(4000, Number(timeoutMs) || 24000);
+
+  const invoke = async (targetModel, prevId, includePreamble, attemptTimeoutMs) => {
     const payload = {
-      model: safeModel,
+      model: targetModel,
       system_instruction: systemInstruction,
       input: buildInput(includePreamble),
       generation_config: { thinking_level: 'low' }
@@ -264,7 +282,7 @@ export async function callGeminiSupport({
         'api-revision': API_REVISION
       },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(timeoutMs)
+      signal: AbortSignal.timeout(Math.max(3000, attemptTimeoutMs))
     });
     const text = await r.text();
     let data = null;
@@ -272,28 +290,62 @@ export async function callGeminiSupport({
     return { ok: r.ok, status: r.status, data, rawText: text };
   };
 
-  let res = await invoke(previousInteractionId, !previousInteractionId && historyMessages.length > 0);
-  // If a stored previous_interaction_id expired (e.g. 24h free-tier retention) or was not found, retry statelessly with summary.
-  if (!res.ok && previousInteractionId && (res.status === 400 || res.status === 404)) {
-    res = await invoke(null, true);
+  const isTransientStatus = (s) => s === 429 || s === 500 || s === 502 || s === 503 || s === 504;
+  let lastErr = null;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const targetModel = candidates[i];
+    const hasMore = i < candidates.length - 1;
+    const remaining = deadline - Date.now();
+    if (remaining < 2500 && i > 0) break;
+
+    // Reserve budget for a fallback model if the primary model hangs under high demand.
+    const attemptBudget = hasMore
+      ? Math.min(remaining, Math.max(9000, Math.floor((Number(timeoutMs) || 24000) * 0.45)))
+      : Math.max(4000, remaining);
+
+    const canReusePrev = i === 0 && !!previousInteractionId;
+    try {
+      let res = await invoke(targetModel, canReusePrev ? previousInteractionId : null, !canReusePrev && historyMessages.length > 0, attemptBudget);
+      // If a stored previous_interaction_id expired (e.g. 24h free-tier retention) or was not found, retry statelessly with summary.
+      if (!res.ok && canReusePrev && (res.status === 400 || res.status === 404)) {
+        const left = deadline - Date.now();
+        if (left >= 3000) {
+          res = await invoke(targetModel, null, true, hasMore ? Math.min(left, attemptBudget) : left);
+        }
+      }
+
+      if (!res.ok) {
+        const msg = (res.data && res.data.error && res.data.error.message) || res.rawText.slice(0, 220) || `Gemini API HTTP ${res.status}`;
+        const err = new Error(msg);
+        err.status = res.status;
+        lastErr = err;
+        // Auth errors fail immediately; transient overload / 5xx / 429 fall back to the next healthy model.
+        if (res.status === 401 || res.status === 403) throw err;
+        if (hasMore && isTransientStatus(res.status)) continue;
+        throw err;
+      }
+
+      const replyText = extractInteractionText(res.data);
+      if (!replyText) {
+        lastErr = new Error('AI returned an empty response. Please try again.');
+        if (hasMore) continue;
+        throw lastErr;
+      }
+      return {
+        id: (res.data && res.data.id) || null,
+        model: targetModel,
+        text: replyText
+      };
+    } catch (err) {
+      lastErr = err;
+      if (err && (err.status === 401 || err.status === 403)) throw err;
+      if (hasMore) continue;
+      throw err;
+    }
   }
 
-  if (!res.ok) {
-    const msg = (res.data && res.data.error && res.data.error.message) || res.rawText.slice(0, 220) || `Gemini API HTTP ${res.status}`;
-    const err = new Error(msg);
-    err.status = res.status;
-    throw err;
-  }
-
-  const replyText = extractInteractionText(res.data);
-  if (!replyText) {
-    throw new Error('AI returned an empty response. Please try again.');
-  }
-  return {
-    id: (res.data && res.data.id) || null,
-    model: safeModel,
-    text: replyText
-  };
+  throw lastErr || new Error('AI support failed to respond.');
 }
 
 export async function testGeminiConnection({ apiKey, model = DEFAULT_SUPPORT_MODEL, fetchImpl = fetch }) {
@@ -436,6 +488,170 @@ export async function checkSupportRateLimit(ip) {
   if (dayWin.blocked) return { blocked: true, error: 'Daily chat limit reached for this connection. Please use "Talk to a Human" or message us on Messenger.' };
   await Promise.all([recordFail(shortWin), recordFail(dayWin)]);
   return { blocked: false };
+}
+
+// ---------- Phoebe Voice (ElevenLabs TTS) ----------
+export function normalizeVoiceId(raw) {
+  const v = String(raw || '').trim();
+  return VOICE_ID_RE.test(v) ? v : DEFAULT_VOICE_ID;
+}
+
+export function normalizeVoiceModel(raw) {
+  const m = String(raw || '').trim();
+  return ALLOWED_VOICE_MODELS.includes(m) ? m : DEFAULT_VOICE_MODEL;
+}
+
+export async function getVoiceConfig(rawSettingsInput) {
+  const s = rawSettingsInput || (await getSettings().catch(() => ({})));
+  const adminKey = String(s.elevenLabsApiKey || '').trim();
+  const envKey = String(process.env.ELEVENLABS_API_KEY || '').trim();
+  const apiKey = adminKey || envKey;
+  const source = adminKey ? 'admin' : (envKey ? 'netlify' : 'none');
+  const enabled = s.voiceEnabled !== false;
+  const voiceId = normalizeVoiceId(s.elevenLabsVoiceId || process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID);
+  const modelId = normalizeVoiceModel(s.elevenLabsModel || process.env.ELEVENLABS_MODEL || DEFAULT_VOICE_MODEL);
+  return {
+    apiKey,
+    configured: !!apiKey,
+    enabled,
+    active: !!apiKey && enabled,
+    source,
+    keyLast4: apiKey.length > 4 ? apiKey.slice(-4) : '',
+    voiceId,
+    modelId
+  };
+}
+
+// Convert markdown / UI paths / currency into natural spoken text for ElevenLabs.
+export function cleanTextForSpeech(raw, maxChars = MAX_TTS_CHARS) {
+  let s = String(raw == null ? '' : raw);
+  // Markdown links [label](url) -> label
+  s = s.replace(/\[([^\]]+)\]\((?:https?:\/\/|\/)[^)]+\)/g, '$1');
+  // Strip raw https URLs and relative guide paths so TTS doesn't read slashes/dots
+  s = s.replace(/https?:\/\/[^\s)]+/gi, '');
+  s = s.replace(/(^|[\s(])\/(?:about-us|compare|faq|downloads|lifetime|printers|cameras|updates|agreement|keychain-guide|printer-test|camera-test|laptop-check|mac-check|ipad-debug|print-station|rush|support|features|how-to-[a-z0-9-]+)\/?/gi, '$1the guide link below');
+  // Currency & dimensions
+  s = s.replace(/₱\s*([\d,]+(?:\.\d+)?)/g, '$1 pesos');
+  s = s.replace(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/gi, '$1 by $2');
+  // UI arrows -> natural pause
+  s = s.replace(/\s*(?:→|->|&rarr;)\s*/g, ', then ');
+  // Plus/minus buttons -> spoken words
+  s = s.replace(/(?:^|\s)\+(?=\s|$|\)|,|\.)/g, ' plus');
+  s = s.replace(/(?:^|\s)[−](?=\s|$|\)|,|\.)/g, ' minus');
+  // Remove markdown symbols & emojis
+  s = s.replace(/[*_`~#]+/g, '');
+  s = s.replace(/^\s*[-•]\s+/gm, '');
+  s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
+  // Normalize whitespace & newlines into pauses
+  s = s.replace(/\n{2,}/g, '. ');
+  s = s.replace(/\n/g, '. ');
+  s = s.replace(/\s+/g, ' ').replace(/\.{2,}/g, '.').replace(/\s+([.,!?;:])/g, '$1').trim();
+  if (s.length > maxChars) {
+    const slice = s.slice(0, maxChars);
+    const cut = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('! '), slice.lastIndexOf('? '));
+    s = (cut > maxChars * 0.55 ? slice.slice(0, cut + 1) : slice.trim());
+  }
+  return s;
+}
+
+export function ttsCacheKey(voiceId, modelId, speechText) {
+  return 'tts/' + createHash('sha256').update(`${voiceId}|${modelId}|${speechText}`).digest('hex').slice(0, 28);
+}
+
+export async function loadCachedTts(key, store = supportStore()) {
+  const data = await store.get(key, { type: 'arrayBuffer' });
+  return data || null;
+}
+
+export async function saveCachedTts(key, buffer, store = supportStore()) {
+  await store.set(key, buffer, { metadata: { mime: 'audio/mpeg', at: Date.now() } });
+}
+
+export async function checkVoiceRateLimit(ip) {
+  const shortWin = await throttle('supvox15', ip, 15, 15 * 60000);
+  if (shortWin.blocked) return { blocked: true, error: 'Voice playback limit reached for now. Please wait a few minutes.' };
+  const dayWin = await throttle('supvoxday', ip, 45, 24 * 3600000);
+  if (dayWin.blocked) return { blocked: true, error: 'Daily voice limit reached for this connection.' };
+  await Promise.all([recordFail(shortWin), recordFail(dayWin)]);
+  return { blocked: false };
+}
+
+export async function synthesizeElevenLabsSpeech({
+  apiKey,
+  voiceId = DEFAULT_VOICE_ID,
+  modelId = DEFAULT_VOICE_MODEL,
+  text,
+  fetchImpl = fetch,
+  timeoutMs = 20000
+}) {
+  if (!apiKey) throw new Error('ElevenLabs API key is not configured.');
+  const safeVoice = normalizeVoiceId(voiceId);
+  const safeModel = normalizeVoiceModel(modelId);
+  const speechText = cleanTextForSpeech(text);
+  if (!speechText) throw new Error('Nothing to speak.');
+
+  const url = `${ELEVENLABS_BASE}/text-to-speech/${encodeURIComponent(safeVoice)}?output_format=mp3_44100_128`;
+  const r = await fetchImpl(url, {
+    method: 'POST',
+    headers: {
+      'xi-api-key': apiKey,
+      'content-type': 'application/json',
+      'accept': 'audio/mpeg'
+    },
+    body: JSON.stringify({
+      text: speechText,
+      model_id: safeModel,
+      voice_settings: {
+        stability: 0.45,
+        similarity_boost: 0.78,
+        style: 0.15,
+        use_speaker_boost: true
+      }
+    }),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+
+  if (!r.ok) {
+    const errTxt = await r.text().catch(() => '');
+    let msg = `ElevenLabs HTTP ${r.status}`;
+    try {
+      const j = JSON.parse(errTxt);
+      msg = (j && j.detail && (j.detail.message || j.detail)) || j.message || msg;
+    } catch {}
+    const err = new Error(String(msg).slice(0, 220));
+    err.status = r.status;
+    throw err;
+  }
+
+  const ab = await r.arrayBuffer();
+  const audio = Buffer.from(ab);
+  if (!audio.length) throw new Error('ElevenLabs returned empty audio.');
+  return { audio, contentType: 'audio/mpeg', chars: speechText.length, voiceId: safeVoice, modelId: safeModel };
+}
+
+export async function listElevenLabsVoices({ apiKey, fetchImpl = fetch, timeoutMs = 15000 }) {
+  if (!apiKey) throw new Error('ElevenLabs API key is not configured.');
+  const r = await fetchImpl(`${ELEVENLABS_BASE}/voices`, {
+    method: 'GET',
+    headers: { 'xi-api-key': apiKey, 'accept': 'application/json' },
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  const text = await r.text().catch(() => '');
+  let j = null;
+  try { j = JSON.parse(text); } catch {}
+  if (!r.ok) {
+    const msg = (j && j.detail && (j.detail.message || j.detail)) || `ElevenLabs HTTP ${r.status}`;
+    throw new Error(String(msg).slice(0, 200));
+  }
+  const voices = Array.isArray(j && j.voices) ? j.voices : [];
+  return voices.map((v) => ({
+    id: String(v.voice_id || ''),
+    name: cleanLine(v.name || 'Unnamed voice', 60),
+    category: cleanLine(v.category || '', 30),
+    accent: cleanLine((v.labels && v.labels.accent) || '', 30),
+    gender: cleanLine((v.labels && v.labels.gender) || '', 20),
+    previewUrl: cleanUrl(v.preview_url || '')
+  })).filter((v) => v.id);
 }
 
 export function countSupportIndex(items) {

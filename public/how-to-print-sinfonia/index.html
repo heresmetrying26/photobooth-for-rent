@@ -103,8 +103,9 @@
       <tr><th>How you run the booth</th><th>Works?</th></tr>
       <tr><td>Windows / Mac laptop app (offline)</td><td><b>Yes.</b> Prints straight to the printer, no pop-up, no internet needed.</td></tr>
       <tr><td>Windows / Mac laptop, online booth in Chrome</td><td><b>Yes.</b> Open the Print Helper so the booth prints without a pop-up.</td></tr>
-      <tr><td>iPad or Android tablet booth (online)</td><td><b>Through a laptop.</b> Plug the printer into a laptop running <b>photobooth4u.netlify.app/print-station/</b>; on the tablet choose <b>Printer &rarr; Send prints to &rarr; Laptop print station</b>.</td></tr>
-      <tr><td>Android tablet app (APK)</td><td><b>No.</b> These printers need their own driver, which the Android app does not have (the Android print dialog only helps when the maker has an Android print service). Use a laptop for these printers.</td></tr>
+      <tr><td>iPad or Android app (offline)</td><td><b>Through a laptop.</b> Plug the Sinfonia into a laptop running <b>Offline Print Station</b> (Laptop App or Print Helper). On the tablet go to <b>Setup &rarr; 4 Printer &rarr; Laptop Print Station (Wi-Fi · Offline USB printer)</b> and tap <b>Scan Laptop QR</b>. See the <a href="/how-to-print-station/">Offline Print Station guide</a>.</td></tr>
+      <tr><td>iPad or Android tablet booth (online)</td><td><b>Through a laptop.</b> Plug the printer into a laptop running <b>photobooth4u.netlify.app/print-station/</b>; on the tablet choose <b>Printer &rarr; Send prints to &rarr; Send to a laptop print station</b>.</td></tr>
+      <tr><td>Android tablet direct USB</td><td><b>No.</b> Use <b>Offline Laptop Print Station</b> above (Sinfonia's driver runs on Windows/Mac).</td></tr>
     </table>
   </section>
 
@@ -138,8 +139,8 @@
     <h2>Choose the printer and paper</h2>
     <ol class="steps">
       <li><span class="n">1</span><div><h3>Laptop app or Print Helper</h3><p><b>Laptop app:</b> nothing to open. <b>Online booth in Chrome:</b> open the <b>Print Helper</b> and keep its window open. Always open the booth from <b>photobooth4u.netlify.app</b>.</p></div></li>
-      <li><span class="n">2</span><div><h3>Pick a printer per paper size</h3><p>In <b>Photo Session &rarr; Print settings (or Setup &rarr; 4 Printer)</b>, tap the paper size (for example <b>4&times;6 in</b>) and choose your Sinfonia in the list.</p></div></li>
-      <li><span class="n">3</span><div><h3>Auto-print (optional)</h3><p>After one good test, tick <b>Auto-print every session</b>.</p></div></li>
+      <li><span class="n">2</span><div><h3>Pick a printer per paper size</h3><p>In <b>Setup &rarr; 4 Printer</b> (or <b>&#128424; Print settings</b> inside Photo Session), tap the paper size (for example <b>4R (4&times;6)</b>) and choose your Sinfonia in <b>Printer 1</b>. Confirm <b>Where prints go</b> at the top shows your printer for both 4R and Strip templates.</p></div></li>
+      <li><span class="n">3</span><div><h3>Auto-print (optional)</h3><p>After one good test, switch on <b>Print after each session</b> under <b>Automatic &amp; guest printing</b>.</p></div></li>
     </ol>
   </section>
 
@@ -148,9 +149,9 @@
     <h2>Photo strips</h2>
     <p class="why">The booth puts two 2&times;6 strips side by side on one 4&times;6 sheet. On the Color Stream CS2 the printer itself cuts the sheet into two 2&times;6 strips.</p>
     <ol class="steps">
-      <li><span class="n">1</span><div><h3>Add the printer a second time</h3><p>Add the same printer again in Windows or macOS and name it <code>Sinfonia 2x6 cut</code>. In that copy's printing preferences choose the <b>2&times;6</b> (two strips) paper option. Keep the first copy on plain 4&times;6.</p></div></li>
-      <li><span class="n">2</span><div><h3>Assign them in the booth</h3><p>In <b>Print settings</b>, give the <b>4&times;6</b> size the first printer and the <b>2&times;6</b> strips the <code>2x6 cut</code> printer.</p></div></li>
-      <li><span class="n">3</span><div><h3>Other models</h3><p>For printers other than the CS2 and S2145, look for a 2&times;6 option in the driver. If it isn't there, cut the sheet in half by hand.</p></div></li>
+      <li><span class="n">1</span><div><h3>Add the printer a second time</h3><p>Add the same printer again in Windows or macOS and name it <code>Sinfonia 2x6 cut</code> (keep <code>Sinfonia</code> in the name). In that copy's <b>Printing Preferences</b> <i>and</i> <b>Advanced &rarr; Printing Defaults</b>, choose the <b>2&times;6</b> (two strips) paper/cut option. Keep the first copy on plain 4&times;6.</p></div></li>
+      <li><span class="n">2</span><div><h3>Assign them in the booth</h3><p>In <b>Setup &rarr; 4 Printer</b>, keep Paper size on <b>4R (4&times;6)</b>, pick your uncut queue in <b>Printer 1</b>, and pick <code>Sinfonia 2x6 cut</code> in the <b>2&times;6 Strip templates</b> card directly below Printer 1. Tap <b>Test whole 4&times;6 page</b> and <b>Test 2&times;6 strips (cut)</b>.</p></div></li>
+      <li><span class="n">3</span><div><h3>Centering off-center cuts (Laptop App 1.1.182+)</h3><p>If cut strips look uneven, open the <b>2&times;6 Strip templates</b> card (or <b>Printer 1 &rarr; Fine-tune print &rarr; Print alignment &amp; edges</b>) and adjust <b>Print alignment &rarr; Horizontal</b> (<b>&larr; Left</b> / <b>Right &rarr;</b>; gaps fill with your frame's colour) and <b>Middle cut</b> (under <i>Cut line between the 2 strips</i>). For models without a cutter, cut the sheet in half by hand.</p></div></li>
     </ol>
   </section>
 
@@ -160,7 +161,7 @@
     <table>
       <tr><th>Problem</th><th>Try this</th></tr>
       <tr><td>Printer not in the booth's list</td><td>Check it shows in Windows / Mac Printers &amp; scanners. Reopen the Print Helper, or restart the laptop app.</td></tr>
-      <tr><td>Wrong size or a white border</td><td>Set the paper size in the driver's preferences to match the kit; choose borderless if offered.</td></tr>
+      <tr><td>Wrong size, off-center 2&times;6 cut, or white border</td><td>Set the driver paper size to match the kit and enable borderless if offered. In photobooth4u (Laptop App 1.1.182+), open <b>Fine-tune print &rarr; Print alignment &amp; edges</b> (or the <b>2&times;6 Strip templates</b> card) to adjust <b>Horizontal</b> / <b>Vertical</b> / <b>Scale</b>, <b>Middle cut</b>, or <b>Edges (margins)</b>.</td></tr>
       <tr><td>The program crashes after you change colour in the driver</td><td>One Mac tester reported the driver's colour and brightness corrections crashing the program they were printing from. Leave the driver at its defaults and set the look in the booth.</td></tr>
       <tr><td>Pop-up print dialog every time</td><td>Online booth: open the Print Helper. Or use the laptop app.</td></tr>
     </table>

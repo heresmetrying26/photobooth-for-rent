@@ -69,6 +69,8 @@ class PBLocal(private val ctx: Context) {
 
     companion object {
         private const val TAG = "PBLocal"
+        /** 360 videos recorded but not yet on the Sharing Station (rendering or waiting); shown on the station. */
+        @Volatile var spinPendingVideos = 0
         val IMG_RE = Regex("\\.(jpe?g|png|webp|gif|mp4|webm|mov|m4v)$", RegexOption.IGNORE_CASE)
         val VIDEO_RE = Regex("\\.(mp4|webm|mov|m4v)$", RegexOption.IGNORE_CASE)
         val SOLO_RE = Regex("_solo_\\d+", RegexOption.IGNORE_CASE)
@@ -1409,7 +1411,6 @@ class PBLocal(private val ctx: Context) {
 
     /** Removes the app copy of every photo, GIF or video that was deleted from the Gallery. [force] looks now, otherwise at most every few seconds. */
     fun syncGalleryDeletes(force: Boolean = false): Int = galleryLinks.sync(force)
-}
 
     // ---------- Event videos (360 app: Select all, then Share or Save all to the Gallery) ----------
 
@@ -1485,3 +1486,4 @@ class PBLocal(private val ctx: Context) {
         }
         return GalleryCopyResult(added, already, failed, false)
     }
+}

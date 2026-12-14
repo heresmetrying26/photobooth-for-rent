@@ -72,7 +72,7 @@ const RULES = [
   ['only the clip being recorded may change the phase when its file finishes', /private func noteRecordingFileFinished\(_ url: URL\) \{\s*guard url == currentRecordingURL else \{ return \}\s*currentRecordingURL = nil\s*guard phase == \.recording else \{ return \}/],
   ['a finished file starts a remembered Start first, then renders', /guard let self = self else \{ return \}\s*self\.noteRecordingFileFinished\(outputFileURL\)\s*\/\/[^\n]*\n\s*self\.startPendingRecordingIfNeeded\(\)\s*if self\.isStandaloneMode \{\s*self\.renderAndSaveStandaloneClip/],
   ['a remembered Start is retried on each motion sample', /healRecordingStateIfNeeded\(\)\s*if pendingStartReason != nil \{ startPendingRecordingIfNeeded\(\) \}/],
-  ['a clip finishing while the next guest records renders in the background without touching the phase', /let nextGuestRecording = phase == \.recording \|\| movieOutput\.isRecording\s*if \(skipQuickSharePopup && bgRenderQueue\.count < \d+\) \|\| isBgRendering \|\| nextGuestRecording \{\s*bgRenderQueue\.append\(\(rawURL, opts\)\)\s*(\/\/[^\n]*\s*)*updateUIState\(\)\s*processNextBgRenderIfNeeded\(\)\s*return/],
+  ['a clip finishing while the next guest records renders in the background without touching the phase', /let nextGuestRecording = phase == \.recording \|\| movieOutput\.isRecording\s*if \(skipQuickSharePopup && bgRenderQueue\.count < \d+\) \|\| isBgRendering \|\| nextGuestRecording \{\s*bgRenderQueue\.append\(\(rawURL, opts\)\)\s*publishPendingVideos\(\)\s*(\/\/[^\n]*\s*)*updateUIState\(\)\s*processNextBgRenderIfNeeded\(\)\s*return/],
   ['Quick Share mode renders on screen (phase .rendering)', /phase = \.rendering\s*renderProgress = 0\.0/],
   ['a new recording moves the on-screen render to the background and closes Quick Share', /if phase == \.rendering \{ moveOnScreenRenderToBackground\(\) \}\s*closeQuickShareForNextSpin\(\)/],
   ['a moved render finishes as a background render', /if self\.onScreenRenderMovedToBackground \{[\s\S]{0,200}self\.isBgRendering = false\s*self\.finishRenderedStandaloneClip\([^)]*isBackground: true\)\s*self\.processNextBgRenderIfNeeded\(\)/],
@@ -81,9 +81,11 @@ const RULES = [
   ['the desk Start also works during an on-screen render', /if phase == \.idle \|\| phase == \.cooldown \|\| phase == \.rendering \{\s*if phase == \.cooldown \{ phase = \.idle \}\s*beginRecording\(reason: "desk"\)/],
   ['the camera is never left recording unseen', /guard phase != \.recording, phase != \.calibrating, !recordingStopRequested, currentRecordingURL != nil, movieOutput\.isRecording else \{ return \}/],
   ['closing waits for renders, with a safety timer', /if phase == \.rendering \|\| isBgRendering \|\| !bgRenderQueue\.isEmpty \|\| movieOutput\.isRecording \{\s*requestExitAfterSave\(\)/],
-  ['closing keeps unrendered clips on disk for the next open', /bgRenderQueue\.removeAll\(\)\s*let done = onDismiss/],
+  ['closing keeps unrendered clips on disk for the next open', /bgRenderQueue\.removeAll\(\)\s*publishPendingVideos\(\)\s*let done = onDismiss/],
   ['a clip finishing after the screen closed stays in its pending folder', /Screen already closed: a standalone raw clip stays[^\n]*\n\s*guard let self = self else \{ return \}/],
   ['standalone raw clips have their own pending folder', /let dir = isStandaloneMode \? standalonePendingDirectory\(\) : pendingDirectory\(\)/],
+  ['the phone applies its own stop delay (Normal or Quick) in standalone mode', /armConfig\.fixedSec = saFixedSec\s*armConfig\.tailSec = saTailSec/],
+  ['the stop delay is only ever Normal or Quick', /saTailSec = ud\.double\(forKey: Keys\.saTailSec\) == [\d.]+ \? [\d.]+ : [\d.]+/],
   ['leftover clips are skipped while recording, queued or rendering', /url != currentRecordingURL\s*&& !Self\.rawClipsInFlight\.contains\(url\.path\)\s*&& !bgRenderQueue\.contains/],
 ];
 const ruleMisses = RULES.filter(([, r]) => !(typeof r === 'function' ? r() : r.test(SRC))).map(([d]) => d);
@@ -91,6 +93,7 @@ if (ruleMisses.length) {
   console.error('Model out of date. These rules were not found in SpinArmViewController.swift:\n - ' + ruleMisses.join('\n - '));
   process.exit(2);
 }
+C.quickTail = num(/saTailSec = saTailSeg\.selectedSegmentIndex == 1 \? ([\d.]+) :/, 'quick stop delay');
 C.minGap = num(/minGapAfterStopSec: CFTimeInterval = ([\d.]+)/, 'minimum gap after a stop');
 C.leftoverDelay = num(/asyncAfter\(deadline: \.now\(\) \+ ([\d.]+)\) \{ \[weak self\] in self\?\.queueLeftoverStandaloneClips\(\) \}/, 'leftover clip delay');
 if (count(/now - \(aboveThresholdSince \?\? now\) >= 0\.32/) !== 2) { console.error('Model out of date: idle and next-spin start holds differ'); process.exit(2); }
@@ -121,7 +124,7 @@ function rng(seed) {
 class Sim {
   constructor(opts, segments, actions = []) {
     this.o = { ...DEF, ...opts };
-    this.cfg = { cooldownSec: C.cooldownSec, tailSec: C.tailSec, maxSec: C.maxSec, fixedSec: this.o.fixedSec ?? C.fixedSec };
+    this.cfg = { cooldownSec: C.cooldownSec, tailSec: this.o.tailSec ?? C.tailSec, maxSec: C.maxSec, fixedSec: this.o.fixedSec ?? C.fixedSec };
     this.rand = rng(this.o.seed);
     this.q = []; this.seq = 0; this.t = 0; this.mainBusyUntil = 0; this.camFreeAt = 0;
     // phone state (names follow the Swift file)
@@ -613,6 +616,26 @@ function expectAll(name, r) { must.push({ name, ...r }); return r; }
       if (gap >= 3) must.push({ name: `I ${label} ${gap}s`, ok, total: 8 });
     }
     console.log(`    ${label.padEnd(15)} saved of 8 by gap -> ${line.join('  ')}`);
+  }
+}
+{
+  console.log(`\n=== J. Stop delay "Quick (${C.quickTail} s)" instead of "Normal (${C.tailSec} s)", follow the arm, 8 guests`);
+  const own = rows => rows.filter(r => r.status === 'saved' && !r.why.includes('same video')).length;
+  for (const [label, o] of [['Normal', {}], ['Quick', { tailSec: C.quickTail }]]) {
+    const line = [];
+    for (const gap of [1.5, 2, 2.5, 3]) {
+      const seg = guests(8, 12, gap);
+      const ok = own(new Sim(o, seg).run(END(seg)).report());
+      line.push(`${gap}s:${ok}`);
+      if (label === 'Quick' && gap >= 2) must.push({ name: `J quick ${gap}s`, ok, total: 8 });
+    }
+    let pause = 0;   // the longest mid-spin stop that still leaves one guest with one video
+    for (let p = 0.25; p <= 5; p += 0.25) {
+      const seg = [{ dur: 2, dps: 0 }, { dur: 6, dps: DEF.spinDps, guest: true }, { dur: p, dps: 0 }, { dur: 6, dps: DEF.spinDps }, { dur: 8, dps: 0 }];
+      if (new Sim(o, seg).run(END(seg)).saved.length !== 1) break;
+      pause = p;
+    }
+    console.log(`    ${label.padEnd(7)} own video of 8, by gap -> ${line.join('  ')}   |  one guest may pause mid-spin up to ${pause} s`);
   }
 }
 const failed = must.filter(m => m.ok !== m.total);

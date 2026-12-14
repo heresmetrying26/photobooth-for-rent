@@ -173,13 +173,14 @@ export function getPlanDeliverables(planKey, code) {
       url: code ? `/?code=${encodeURIComponent(code)}` : '/',
       desc: 'Open the booth in your browser with your access code pre-filled'
     });
-    links.push({
-      id: 'my-events',
-      name: 'My Events Portal',
-      url: code ? `/lifetime/#${encodeURIComponent(code)}` : '/lifetime/',
-      desc: 'Manage your events, guest galleries, guest payments and Drive photos'
-    });
   }
+
+  links.push({
+    id: 'my-events',
+    name: 'My Account & Events Portal',
+    url: code ? `/myaccount/${encodeURIComponent(code)}` : '/myaccount/',
+    desc: 'Manage or remove devices, view event galleries, guest payments and print settings'
+  });
 
   if (isOffline) {
     files.push({

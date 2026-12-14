@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>AI Support Chat · photobooth4u</title>
-  <meta name="description" content="Ask photobooth4u AI Support any question or send photos/screenshots of your printer, camera, or booth concern for instant step-by-step troubleshooting.">
+  <title>Phoebe · photobooth4u AI Support</title>
+  <meta name="description" content="Chat with Phoebe, photobooth4u's AI Support Assistant. Ask questions or send photos/screenshots of your printer, camera, or booth concern for instant step-by-step troubleshooting.">
   <meta name="theme-color" content="#F5F1EA">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -125,17 +125,71 @@
     }
     .head-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
     .bot-avatar {
-      width: 40px;
-      height: 40px;
-      border-radius: 13px;
-      background: linear-gradient(135deg, var(--red), #E4674E);
-      color: #fff;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: #F5F1EA;
+      border: 2px solid var(--red);
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
       flex: none;
       box-shadow: 0 6px 16px rgba(201, 61, 39, .35);
+      transition: box-shadow .2s, transform .2s;
     }
+    .bot-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .bot-avatar.speaking {
+      animation: pbSpeakPulse 1.15s infinite ease-in-out;
+      border-color: #FF8C73;
+    }
+    @keyframes pbSpeakPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(201, 61, 39, .65); transform: scale(1); }
+      50% { box-shadow: 0 0 0 8px rgba(201, 61, 39, 0); transform: scale(1.04); }
+    }
+    .hbtn.voice-on { background: rgba(52, 211, 153, .18); border-color: #34D399; color: #A7F3D0; }
+    .welcome-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+    .welcome-avatar {
+      width: 66px;
+      height: 66px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2.5px solid var(--red);
+      box-shadow: 0 8px 20px rgba(201, 61, 39, .18);
+      flex: none;
+      background: #fff;
+    }
+    .welcome-avatar.speaking {
+      animation: pbSpeakPulse 1.15s infinite ease-in-out;
+    }
+    .mini-av {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid var(--line);
+    }
+    .speak-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      font: 700 11.5px 'Manrope', sans-serif;
+      cursor: pointer;
+      transition: background .15s, border-color .15s, color .15s;
+    }
+    .speak-btn:hover { border-color: var(--red); color: var(--red); background: var(--tint); }
+    .speak-btn.playing { border-color: var(--red); background: var(--red); color: #fff; }
+    .speak-btn:disabled { opacity: .6; cursor: wait; }
     .head-title { margin: 0; font-family: 'Fraunces', Georgia, serif; font-size: 19px; font-weight: 600; line-height: 1.15; }
     .head-sub {
       margin: 2px 0 0;
@@ -565,30 +619,28 @@
     </a>
     <nav class="navlinks" aria-label="Site links">
       <a href="/about-us/">Plans</a>
+      <a href="/how-to-setup/">Full Manual</a>
       <a href="/printers/">Printers</a>
       <a href="/cameras/">Cameras</a>
       <a href="/downloads/">Downloads</a>
       <a href="/faq/">FAQ</a>
-      <a href="/lifetime/">My Events</a>
+      <a href="/myaccount/">My Account</a>
     </nav>
   </header>
 
   <main class="shell" id="shell">
     <div class="chat-head">
       <div class="head-info">
-        <div class="bot-avatar" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3l1.9 4.2L18 9l-4.1 1.8L12 15l-1.9-4.2L6 9l4.1-1.8L12 3z"/>
-            <path d="M5 17l.9 2L8 20l-2.1.9L5 23l-.9-2.1L2 20l2.1-1L5 17z"/>
-            <path d="M19 14l.8 1.7L21.5 16.5l-1.7.8L19 19l-.8-1.7-1.7-.8 1.7-.8L19 14z"/>
-          </svg>
+        <div class="bot-avatar" id="headAvatar">
+          <img src="/assets/phoebe-avatar.jpg" alt="Phoebe">
         </div>
         <div>
-          <h1 class="head-title">AI Support Assistant</h1>
+          <h1 class="head-title">Phoebe · PB4u Support</h1>
           <p class="head-sub"><span class="status-dot" id="statusDot"></span><span id="statusText">Online · Send questions or photos of your concern</span></p>
         </div>
       </div>
       <div class="head-acts">
+        <button type="button" class="hbtn" id="voiceToggleBtn" style="display:none;" title="Automatically play Phoebe's voice on new replies">&#128266; Auto-voice: Off</button>
         <button type="button" class="hbtn" id="newChatBtn" title="Start a fresh conversation">New chat</button>
         <button type="button" class="hbtn human" id="humanBtn">Talk to a Human</button>
       </div>
@@ -601,11 +653,17 @@
 
     <div class="messages" id="messages" aria-live="polite">
       <div class="welcome" id="welcomeCard">
-        <h2>Hi! How can we help today?</h2>
-        <p>Ask any question in <b>English or Tagalog/Taglish</b>, or send up to 3 <b>photos / screenshots</b> of your concern (error messages, printer settings, print outputs, camera screens, or Wi-Fi/QR setup) and I’ll guide you step by step.</p>
+        <div class="welcome-head">
+          <img src="/assets/phoebe-avatar.jpg" alt="Phoebe" class="welcome-avatar" id="welcomeAvatar">
+          <div>
+            <h2>I&rsquo;m Phoebe, here 4 u! How can I help?</h2>
+            <button type="button" class="speak-btn" id="hearGreetingBtn" style="display:none;margin-top:4px;">&#128266; Hear Phoebe</button>
+          </div>
+        </div>
+        <p>Ask any question in <b>English or Tagalog/Taglish</b>, or send up to 3 <b>photos / screenshots</b> of your concern (error messages, printer settings, print edges/scaling, camera screens, or Wi-Fi/QR setup) and I&rsquo;ll guide you step by step.</p>
         <div class="chips">
           <button type="button" class="chip photo-chip" id="quickPhotoBtn">&#128247; Send a photo of my concern</button>
-          <button type="button" class="chip" data-prompt="My printer isn't printing or the print size/crop looks wrong. How do I fix it?">&#128424;&#65039; Printer issue / wrong size</button>
+          <button type="button" class="chip" data-prompt="My print has white lines, cut-off edges, or wrong scaling/middle cut. Where are the settings to fix it?">&#128207; Print edges, white lines &amp; scaling</button>
           <button type="button" class="chip" data-prompt="My DSLR / mirrorless camera won't connect over USB. Can you help me troubleshoot?">&#128247; Camera won't connect</button>
           <button type="button" class="chip" data-prompt="Guests can't scan or open the Offline QR code on their phones. What should I check?">&#128241; Offline QR help</button>
           <button type="button" class="chip" data-prompt="What are the Discount Season plans, prices, and how does the Free Trial work?">&#128179; Plans, pricing &amp; trial</button>
@@ -692,6 +750,7 @@
   <script>
     (function () {
       var STORE_KEY = 'pb4u_support_session_v1';
+      var VOICE_PREF_KEY = 'pb4u_phoebe_auto_voice';
       var MAX_PHOTOS = 3;
       var MAX_DIM = 1600;
       var $ = function (id) { return document.getElementById(id); };
@@ -705,8 +764,97 @@
         status: 'open',
         humanTakeover: false,
         messengerUrl: 'https://web.facebook.com/roktetnachi/',
-        active: true
+        active: true,
+        voiceActive: false,
+        autoVoice: false,
+        playingKey: ''
       };
+      try { state.autoVoice = localStorage.getItem(VOICE_PREF_KEY) === '1'; } catch (e) {}
+
+      var audioCache = {};
+      var currentAudio = null;
+
+      function setSpeakingUI(key) {
+        state.playingKey = key || '';
+        var speaking = !!state.playingKey;
+        if ($('headAvatar')) $('headAvatar').classList.toggle('speaking', speaking);
+        if ($('welcomeAvatar')) $('welcomeAvatar').classList.toggle('speaking', state.playingKey === 'greeting');
+        var gBtn = $('hearGreetingBtn');
+        if (gBtn) {
+          gBtn.classList.toggle('playing', state.playingKey === 'greeting');
+          gBtn.innerHTML = state.playingKey === 'greeting' ? '&#9209; Stop' : '&#128266; Hear Phoebe';
+        }
+        document.querySelectorAll('.speak-btn[data-mid]').forEach(function (btn) {
+          var on = btn.getAttribute('data-mid') === state.playingKey;
+          btn.classList.toggle('playing', on);
+          btn.innerHTML = on ? '&#9209; Stop' : '&#128266; Listen';
+        });
+      }
+
+      function stopVoice() {
+        if (currentAudio) {
+          try { currentAudio.pause(); currentAudio.currentTime = 0; } catch (e) {}
+          currentAudio = null;
+        }
+        setSpeakingUI('');
+      }
+
+      async function playPhoebeVoice(key, payload, btnEl) {
+        if (!state.voiceActive) return;
+        if (state.playingKey && state.playingKey === key) {
+          stopVoice();
+          return;
+        }
+        stopVoice();
+        if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Loading…'; }
+        try {
+          var url = audioCache[key];
+          if (!url) {
+            var r = await fetch('/api/support/voice', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (!r.ok) {
+              var ej = await r.json().catch(function () { return {}; });
+              throw new Error(ej.error || 'Voice unavailable right now.');
+            }
+            var blob = await r.blob();
+            url = URL.createObjectURL(blob);
+            audioCache[key] = url;
+          }
+          var audio = new Audio(url);
+          currentAudio = audio;
+          setSpeakingUI(key);
+          audio.addEventListener('ended', function () {
+            if (currentAudio === audio) { currentAudio = null; setSpeakingUI(''); }
+          });
+          audio.addEventListener('error', function () {
+            if (currentAudio === audio) { currentAudio = null; setSpeakingUI(''); }
+          });
+          await audio.play();
+        } catch (err) {
+          setSpeakingUI('');
+          if (btnEl) showErr(err.message || 'Could not play voice.', false);
+        }
+        if (btnEl) {
+          btnEl.disabled = false;
+          setSpeakingUI(state.playingKey);
+        }
+      }
+
+      function updateVoiceControls() {
+        var btn = $('voiceToggleBtn');
+        var gBtn = $('hearGreetingBtn');
+        if (btn) {
+          btn.style.display = state.voiceActive ? 'inline-flex' : 'none';
+          btn.classList.toggle('voice-on', state.autoVoice);
+          btn.innerHTML = state.autoVoice ? '&#128266; Auto-voice: On' : '&#128264; Auto-voice: Off';
+        }
+        if (gBtn) {
+          gBtn.style.display = state.voiceActive ? 'inline-flex' : 'none';
+        }
+      }
 
       function loadSavedSession() {
         try {
@@ -856,7 +1004,22 @@
           } else if (m.role === 'admin') {
             meta.innerHTML = '<span class="role-pill human">photobooth4u Team</span><span>' + esc(fmtTime(m.at)) + '</span>';
           } else {
-            meta.innerHTML = '<span class="role-pill ai">AI Support</span><span>' + esc(fmtTime(m.at)) + '</span>';
+            meta.innerHTML = '<img class="mini-av" src="/assets/phoebe-avatar.jpg" alt="Phoebe"><span class="role-pill ai">Phoebe</span><span>' + esc(fmtTime(m.at)) + '</span>';
+          }
+          if (state.voiceActive && (m.role === 'assistant' || m.role === 'admin') && m.id && m.text) {
+            var sp = document.createElement('button');
+            sp.type = 'button';
+            sp.className = 'speak-btn' + (state.playingKey === m.id ? ' playing' : '');
+            sp.setAttribute('data-mid', m.id);
+            sp.innerHTML = state.playingKey === m.id ? '&#9209; Stop' : '&#128266; Listen';
+            sp.addEventListener('click', function () {
+              playPhoebeVoice(m.id, {
+                sessionId: state.sessionId,
+                sessionToken: state.sessionToken,
+                messageId: m.id
+              }, sp);
+            });
+            meta.appendChild(sp);
           }
           row.appendChild(meta);
 
@@ -1052,6 +1215,13 @@
             if (j.notice) {
               updateBanner();
             }
+            if (state.voiceActive && state.autoVoice && j.replyMessage && j.replyMessage.id) {
+              playPhoebeVoice(j.replyMessage.id, {
+                sessionId: state.sessionId,
+                sessionToken: state.sessionToken,
+                messageId: j.replyMessage.id
+              }, null);
+            }
           }
         } catch (e) {
           showErr('Network error — please check your connection and try again.', true);
@@ -1106,7 +1276,10 @@
           var j = await r.json().catch(function () { return {}; });
           if (j.messengerUrl) state.messengerUrl = j.messengerUrl;
           state.active = j.active !== false;
+          state.voiceActive = !!j.voiceActive;
+          updateVoiceControls();
           updateBanner();
+          renderMessages();
         } catch (e) {}
       }
 
@@ -1141,6 +1314,19 @@
       }
 
       // Wire events
+      if ($('voiceToggleBtn')) {
+        $('voiceToggleBtn').addEventListener('click', function () {
+          state.autoVoice = !state.autoVoice;
+          try { localStorage.setItem(VOICE_PREF_KEY, state.autoVoice ? '1' : '0'); } catch (e) {}
+          if (!state.autoVoice) stopVoice();
+          updateVoiceControls();
+        });
+      }
+      if ($('hearGreetingBtn')) {
+        $('hearGreetingBtn').addEventListener('click', function () {
+          playPhoebeVoice('greeting', { kind: 'greeting' }, this);
+        });
+      }
       $('chatForm').addEventListener('submit', function (e) { e.preventDefault(); sendMessage(); });
       $('msgInput').addEventListener('input', autoGrow);
       $('msgInput').addEventListener('keydown', function (e) {

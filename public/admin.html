@@ -4072,15 +4072,28 @@
               (chipsHtml ? '<div class="code-meta">' + chipsHtml + '</div>' : '') +
             '</div>' +
             '<div class="actions" style="flex:none;">' +
-              '<button type="button" class="small" data-copy="' + esc(l.code) + '">Copy</button>' +
-              '<button type="button" class="small" data-new-copymsg="' + esc(l.code) + '" title="Copy full message with links &amp; guides">Copy msg</button>' +
+              '<button type="button" class="small primary" data-new-copymsg="' + esc(l.code) + '" title="Copy full customer message with setup guide, downloads, /myaccount/ link &amp; Phoebe Bot">📋 Copy message</button>' +
+              '<button type="button" class="small" data-copy="' + esc(l.code) + '" title="Copy only the access code">Copy code</button>' +
               '<button type="button" class="small" data-new-pdf="' + esc(l.code) + '" title="Open Customer Handout PDF">PDF</button>' +
             '</div>' +
           '</div>';
         }).join('');
 
+        var previewHtml = '';
+        if (created.length === 1) {
+          var one = created[0];
+          var previewMsg = customerMessageText({ code: one.code, name: one.label || one.code, rec: one });
+          var badgeHtml = LAST_CREATED_BATCH.autoCopied
+            ? '<span class="badge b-active" style="margin-left:auto;">Message copied to clipboard ✓</span>'
+            : '<span class="badge b-unused" style="margin-left:auto;">Click “Copy message” to copy</span>';
+          previewHtml = '<div style="margin-top:8px;">' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;"><small style="font-weight:700;color:var(--dim);">Customer message preview</small>' + badgeHtml + '</div>' +
+            '<pre class="copy-pre" style="max-height:190px;overflow:auto;">' + esc(previewMsg) + '</pre>' +
+          '</div>';
+        }
+
         box.classList.remove('hidden');
-        box.innerHTML = headerHtml + rowsHtml;
+        box.innerHTML = headerHtml + rowsHtml + previewHtml;
       }
 
       $('newEmails').addEventListener('input', syncEmailCreateUI);
@@ -4116,13 +4129,14 @@
           var createBody = { action: 'create', label: $('newLabel').value, folderName: $('newFolderName').value, days: $('newDays').value, count: parsedEmails.entries.length ? (emailMode === 'shared' ? 1 : parsedEmails.entries.length) : $('newCount').value, startsAt: startsAt, lifetime: $('newLifetime').checked, agreementAccepted: $('newAgreed').checked, maxDevices: $('newDevices').value, emails: $('newEmails').value.trim(), emailMode: emailMode, sendEmail: sendEmail, retakeOpt: $('newRetake').checked, typesOpt: $('newTypes').checked, rushOpt: $('newRush').checked, printStationOpt: !!($('newPrintStation') && $('newPrintStation').checked), arrangePrintOpt: !!($('newArrangePrint') && $('newArrangePrint').checked), lockOpt: $('newLock').checked, extras: { vintage: $('newXVintage').checked, roving: $('newXRoving').checked, flipbook: $('newXFlipbook').checked, video: $('newXVideo').checked, spin360: $('newXSpin').checked }, payOpt: $('newPay').checked, printEnabled: np.enabled, printSizes: np.sizes, printEventLimit: np.eventLimit, printSessionLimit: np.sessionLimit, traditional: $('newTraditional').checked, gifOpt: $('newGif').checked, offlineOpt: hasOff, offlineOnly: $('newOfflineOnly').checked, appMode: appBoth ? 'both' : (hasOff ? 'offline' : null), defaultTheme: $('newTheme').value || null, orientation: (document.querySelector('[name="newOrientation"]:checked') || {}).value || 'either' };
           var j = await createWithDuplicatePrompt(createBody);
           if (!j) { btn.disabled = false; return; }
-          LAST_CREATED_BATCH = { created: j.created || [], emailResults: j.emailResults || [] };
-          renderNewBox();
+          LAST_CREATED_BATCH = { created: j.created || [], emailResults: j.emailResults || [], autoCopied: false };
           var autoCopiedMsg = false;
           if (j.created && j.created.length === 1) {
             var oneRec = j.created[0];
             autoCopiedMsg = await copyCustomerMessage({ code: oneRec.code, name: oneRec.label || oneRec.code, rec: oneRec }, true);
+            LAST_CREATED_BATCH.autoCopied = !!autoCopiedMsg;
           }
+          renderNewBox();
           if (j.emailResults && j.emailResults.length) {
             var sCnt = j.emailResults.filter(function (r) { return r.status === 'sent'; }).length;
             var fCnt = j.emailResults.length - sCnt;
@@ -4150,8 +4164,10 @@
         if (bCopy) { var okC = await copyTextSafe(bCopy.dataset.copy); toast(okC ? 'Copied ' + bCopy.dataset.copy : 'Could not copy', !okC); return; }
         var bMsg = e.target.closest('button[data-new-copymsg]');
         if (bMsg) {
-          var recM = LIC[bMsg.dataset.newCopymsg];
+          var codeM = bMsg.dataset.newCopymsg;
+          var recM = (LAST_CREATED_BATCH && LAST_CREATED_BATCH.created || []).find(function (x) { return x && x.code === codeM; }) || LIC[codeM] || (await fetchLatestRec(codeM).catch(function () { return null; }));
           if (recM) copyCustomerMessage({ code: recM.code, name: recM.label || recM.code, rec: recM });
+          else toast('Could not load code details for message', true);
           return;
         }
         var bPdf = e.target.closest('button[data-new-pdf]');

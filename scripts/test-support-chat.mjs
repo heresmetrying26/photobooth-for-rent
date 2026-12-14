@@ -106,9 +106,9 @@ await test('normalizeSupportModel preserves current models & upgrades deprecated
   assert.equal(normalizeSupportModel('gemini-4-hydrogen'), 'gemini-4-hydrogen');
   assert.equal(normalizeSupportModel('gemini-3.5-flash-lite'), 'gemini-3.5-flash-lite');
   assert.equal(normalizeSupportModel('gemini-4-argon'), 'gemini-4-argon');
-  assert.equal(normalizeSupportModel('gemini-2.5-flash'), 'gemini-4-hydrogen');
-  assert.equal(normalizeSupportModel('gemini-2.0-flash'), 'gemini-4-hydrogen');
-  assert.equal(normalizeSupportModel('gemini-1.5-pro'), 'gemini-4-hydrogen');
+  assert.equal(normalizeSupportModel('gemini-2.5-flash'), DEFAULT_SUPPORT_MODEL);
+  assert.equal(normalizeSupportModel('gemini-2.0-flash'), DEFAULT_SUPPORT_MODEL);
+  assert.equal(normalizeSupportModel('gemini-1.5-pro'), DEFAULT_SUPPORT_MODEL);
   assert.equal(normalizeSupportModel('gemini-2.5-flash-lite'), 'gemini-3.5-flash-lite');
   assert.equal(normalizeSupportModel('bad model with spaces!'), DEFAULT_SUPPORT_MODEL);
 });
@@ -207,6 +207,50 @@ await test('callGeminiSupport sends Interactions API multimodal payload & retrie
   assert.match(calls[1].body.input[0].text, /Earlier conversation summary:/);
   assert.equal(res.id, 'int_fresh_123');
   assert.match(res.text, /Epson L8050/);
+});
+
+await test('callGeminiSupport falls back automatically on 503/timeout and fails fast on 401', async () => {
+  const modelsTried = [];
+  const bodies = [];
+  const res = await callGeminiSupport({
+    apiKey: 'AIzaTestKey1234567890',
+    model: 'gemini-4-hydrogen',
+    systemInstruction: 'Be concise.',
+    previousInteractionId: 'int_old_hydrogen',
+    historyMessages: [{ role: 'user', text: 'Earlier message' }],
+    userText: 'How to use offline QR?',
+    fetchImpl: async (_url, init) => {
+      const b = JSON.parse(init.body);
+      modelsTried.push(b.model);
+      bodies.push(b);
+      if (b.model === 'gemini-4-hydrogen') {
+        return new Response(JSON.stringify({ error: { message: 'currently experiencing high demand' } }), { status: 503 });
+      }
+      return new Response(JSON.stringify({
+        id: 'int_fb_1',
+        steps: [{ type: 'model_output', content: [{ type: 'text', text: 'Turn on Booth Wi-Fi in Setup -> 6 Share.' }] }]
+      }), { status: 200 });
+    }
+  });
+  assert.deepEqual(modelsTried, ['gemini-4-hydrogen', 'gemini-3.5-flash-lite']);
+  assert.equal(bodies[1].previous_interaction_id, undefined, 'fallback model must not inherit previous_interaction_id');
+  assert.match(bodies[1].input[0].text, /Earlier conversation summary:/);
+  assert.equal(res.model, 'gemini-3.5-flash-lite');
+  assert.match(res.text, /Booth Wi-Fi/);
+
+  // 401 auth errors must NOT loop through fallback models
+  let authAttempts = 0;
+  await assert.rejects(() => callGeminiSupport({
+    apiKey: 'AIzaBadKey',
+    model: 'gemini-4-hydrogen',
+    systemInstruction: 'Be concise.',
+    userText: 'Hi',
+    fetchImpl: async () => {
+      authAttempts++;
+      return new Response(JSON.stringify({ error: { message: 'API key invalid' } }), { status: 401 });
+    }
+  }), /API key invalid/);
+  assert.equal(authAttempts, 1, '401 auth errors should fail fast without fallback');
 });
 
 await test('session + image store lifecycle and full deletion (no orphan images)', async () => {

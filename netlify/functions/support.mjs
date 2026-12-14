@@ -289,11 +289,12 @@ export default safe(async (req, context) => {
   });
 
   try {
+    const canReuseInteraction = !session.lastInteractionModel || session.lastInteractionModel === cfg.model;
     const ai = await callGeminiSupport({
       apiKey: cfg.apiKey,
       model: cfg.model,
       systemInstruction,
-      previousInteractionId: session.lastInteractionId,
+      previousInteractionId: canReuseInteraction ? session.lastInteractionId : null,
       historyMessages: priorMessages,
       userText,
       images: uploadedImages
@@ -307,7 +308,10 @@ export default safe(async (req, context) => {
       images: []
     };
     session.messages.push(replyMsg);
-    if (ai.id) session.lastInteractionId = ai.id;
+    if (ai.id) {
+      session.lastInteractionId = ai.id;
+      session.lastInteractionModel = ai.model || cfg.model;
+    }
     session.updatedAt = replyMsg.at;
     await saveSupportSession(session);
 

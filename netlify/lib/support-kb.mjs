@@ -230,7 +230,7 @@ export function searchRelevantGuideSections(queryText, { pageUrl = '', limit = 4
   return picked;
 }
 
-export function buildRelevantGuidesSection({ queryText = '', pageUrl = '', maxChars = 8500 } = {}) {
+export function buildRelevantGuidesSection({ queryText = '', pageUrl = '', maxChars = 6200 } = {}) {
   const matches = searchRelevantGuideSections(queryText, { pageUrl, limit: 4 });
   if (!matches.length) return '';
 
@@ -381,30 +381,30 @@ export function buildRollingReleasesSection({ queryText = '', days = ROLLING_REL
     return added.join('\n');
   };
 
-  // 1) Always include full bullet details of the newest 5 releases (capped at 6.5 KB).
-  const newest = recent.slice(0, 5);
+  // 1) Always include full bullet details of the newest 4 releases (capped at 4 KB).
+  const newest = recent.slice(0, 4);
   const includedSet = new Set(newest);
 
-  // 2) Dynamically include full bullet details of up to 7 additional 30-day releases matching the client's concern (capped at 7.5 KB).
-  const matched = searchRelevantReleaseNotes(queryText, { days, now, limit: 12 })
+  // 2) Dynamically include full bullet details of up to 5 additional 30-day releases matching the client's concern (capped at 4.5 KB).
+  const matched = searchRelevantReleaseNotes(queryText, { days, now, limit: 10 })
     .filter((n) => !includedSet.has(n))
-    .slice(0, 7);
+    .slice(0, 5);
   matched.forEach((n) => includedSet.add(n));
 
   lines.push('\n### Newest Releases (Full Details)');
-  lines.push(appendCapped(newest, 6500));
+  lines.push(appendCapped(newest, 4000));
 
   if (matched.length) {
     lines.push(`\n### Relevant Updates From the Last ${days} Days Matching This Conversation (Full Details)`);
-    lines.push(appendCapped(matched, 7500));
+    lines.push(appendCapped(matched, 4500));
   }
 
-  // 3) Compact index of remaining titles from the last 30 days (capped at 9 KB) so no recent release is invisible.
+  // 3) Compact index of remaining titles from the last 30 days (capped at 4 KB) so no recent release is invisible.
   const remaining = recent.filter((n) => !includedSet.has(n));
   if (remaining.length) {
     lines.push(`\n### Other Releases in the Last ${days} Days (Index)`);
     let chars = 0;
-    const MAX_INDEX_CHARS = 9000;
+    const MAX_INDEX_CHARS = 4000;
     for (const n of remaining) {
       const row = formatNoteCompact(n);
       if (chars + row.length + 1 > MAX_INDEX_CHARS) break;

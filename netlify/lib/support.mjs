@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { supportStore, getSettings, sign, verifyToken, sendMail, throttle, recordFail } from './core.mjs';
 import { buildSystemInstruction, DEFAULT_MESSENGER_URL } from './support-kb.mjs';
 
-export const DEFAULT_SUPPORT_MODEL = 'gemini-4-hydrogen';
+export const DEFAULT_SUPPORT_MODEL = 'gemini-3.5-flash-lite';
 export const PHOEBE_GREETING = "I'm Phoebe, here 4 u! How can I help?";
 export const DEFAULT_VOICE_ID = 'cgSgspJ2msm6clMCkdW9'; // Jessica — warm, bright, conversational female voice
 export const DEFAULT_VOICE_MODEL = 'eleven_flash_v2_5'; // Ultra-fast (~75ms), English + Filipino/Tagalog, 50% fewer credits
@@ -11,10 +11,15 @@ export const MAX_TTS_CHARS = 1200;
 const ELEVENLABS_BASE = 'https://api.elevenlabs.io/v1';
 const VOICE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 export const RECOMMENDED_MODELS = [
-  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Recommended — fast & best vision)' },
-  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Fastest & lowest cost)' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Recommended — fastest, vision & most reliable)' },
+  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Strongest vision; auto-falls back if busy)' },
   { id: 'gemini-4-argon', label: 'Gemini 4 Argon (Deep technical reasoning)' }
 ];
+export const FALLBACK_MODELS = {
+  'gemini-3.5-flash-lite': ['gemini-4-hydrogen'],
+  'gemini-4-hydrogen': ['gemini-3.5-flash-lite', 'gemini-4-argon'],
+  'gemini-4-argon': ['gemini-3.5-flash-lite', 'gemini-4-hydrogen']
+};
 
 export const MAX_IMAGES_PER_MSG = 3;
 export const MAX_IMAGE_BYTES = 1500000; // 1.5 MB per compressed photo
@@ -232,6 +237,10 @@ export async function callGeminiSupport({
 }) {
   if (!apiKey) throw new Error('Gemini API key is not configured.');
   const safeModel = normalizeSupportModel(model);
+  const candidates = [safeModel];
+  for (const fb of (FALLBACK_MODELS[safeModel] || [DEFAULT_SUPPORT_MODEL])) {
+    if (fb && !candidates.includes(fb)) candidates.push(fb);
+  }
 
   const buildInput = (includePreamble) => {
     const blocks = [];
@@ -254,9 +263,11 @@ export async function callGeminiSupport({
     return blocks;
   };
 
-  const invoke = async (prevId, includePreamble) => {
+  const deadline = Date.now() + Math.max(4000, Number(timeoutMs) || 24000);
+
+  const invoke = async (targetModel, prevId, includePreamble, attemptTimeoutMs) => {
     const payload = {
-      model: safeModel,
+      model: targetModel,
       system_instruction: systemInstruction,
       input: buildInput(includePreamble),
       generation_config: { thinking_level: 'low' }
@@ -271,7 +282,7 @@ export async function callGeminiSupport({
         'api-revision': API_REVISION
       },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(timeoutMs)
+      signal: AbortSignal.timeout(Math.max(3000, attemptTimeoutMs))
     });
     const text = await r.text();
     let data = null;
@@ -279,28 +290,62 @@ export async function callGeminiSupport({
     return { ok: r.ok, status: r.status, data, rawText: text };
   };
 
-  let res = await invoke(previousInteractionId, !previousInteractionId && historyMessages.length > 0);
-  // If a stored previous_interaction_id expired (e.g. 24h free-tier retention) or was not found, retry statelessly with summary.
-  if (!res.ok && previousInteractionId && (res.status === 400 || res.status === 404)) {
-    res = await invoke(null, true);
+  const isTransientStatus = (s) => s === 429 || s === 500 || s === 502 || s === 503 || s === 504;
+  let lastErr = null;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const targetModel = candidates[i];
+    const hasMore = i < candidates.length - 1;
+    const remaining = deadline - Date.now();
+    if (remaining < 2500 && i > 0) break;
+
+    // Reserve budget for a fallback model if the primary model hangs under high demand.
+    const attemptBudget = hasMore
+      ? Math.min(remaining, Math.max(9000, Math.floor((Number(timeoutMs) || 24000) * 0.45)))
+      : Math.max(4000, remaining);
+
+    const canReusePrev = i === 0 && !!previousInteractionId;
+    try {
+      let res = await invoke(targetModel, canReusePrev ? previousInteractionId : null, !canReusePrev && historyMessages.length > 0, attemptBudget);
+      // If a stored previous_interaction_id expired (e.g. 24h free-tier retention) or was not found, retry statelessly with summary.
+      if (!res.ok && canReusePrev && (res.status === 400 || res.status === 404)) {
+        const left = deadline - Date.now();
+        if (left >= 3000) {
+          res = await invoke(targetModel, null, true, hasMore ? Math.min(left, attemptBudget) : left);
+        }
+      }
+
+      if (!res.ok) {
+        const msg = (res.data && res.data.error && res.data.error.message) || res.rawText.slice(0, 220) || `Gemini API HTTP ${res.status}`;
+        const err = new Error(msg);
+        err.status = res.status;
+        lastErr = err;
+        // Auth errors fail immediately; transient overload / 5xx / 429 fall back to the next healthy model.
+        if (res.status === 401 || res.status === 403) throw err;
+        if (hasMore && isTransientStatus(res.status)) continue;
+        throw err;
+      }
+
+      const replyText = extractInteractionText(res.data);
+      if (!replyText) {
+        lastErr = new Error('AI returned an empty response. Please try again.');
+        if (hasMore) continue;
+        throw lastErr;
+      }
+      return {
+        id: (res.data && res.data.id) || null,
+        model: targetModel,
+        text: replyText
+      };
+    } catch (err) {
+      lastErr = err;
+      if (err && (err.status === 401 || err.status === 403)) throw err;
+      if (hasMore) continue;
+      throw err;
+    }
   }
 
-  if (!res.ok) {
-    const msg = (res.data && res.data.error && res.data.error.message) || res.rawText.slice(0, 220) || `Gemini API HTTP ${res.status}`;
-    const err = new Error(msg);
-    err.status = res.status;
-    throw err;
-  }
-
-  const replyText = extractInteractionText(res.data);
-  if (!replyText) {
-    throw new Error('AI returned an empty response. Please try again.');
-  }
-  return {
-    id: (res.data && res.data.id) || null,
-    model: safeModel,
-    text: replyText
-  };
+  throw lastErr || new Error('AI support failed to respond.');
 }
 
 export async function testGeminiConnection({ apiKey, model = DEFAULT_SUPPORT_MODEL, fetchImpl = fetch }) {

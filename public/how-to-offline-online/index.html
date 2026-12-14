@@ -1,0 +1,1055 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Offline Mode vs Online Mode · Setup, Guest Photos &amp; Gallery Guide · photobooth4u</title>
+<style>
+  :root {
+    --bg: #f6f1ea;
+    --card: #fffdf9;
+    --ink: #1f1a1d;
+    --dim: #5d555b;
+    --line: #e4ddd3;
+    --red: #c8402a;
+    --red-soft: #fbeee9;
+    --red-line: #efc4ba;
+    --ok: #1f6f62;
+    --ok-soft: #e6f4f1;
+    --ok-line: #bfe3da;
+    --blue: #1b63c7;
+    --blue-soft: #eef3fb;
+    --blue-line: #cfdcf2;
+    --purple: #6d35d1;
+    --purple-soft: #f3eeff;
+    --purple-line: #ddd2fb;
+    --amber: #995d13;
+    --amber-soft: #fef7eb;
+    --amber-line: #f3d9ae;
+    --dark: #1f1a1d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 15.5px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--red); font-weight: 600; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 18px; }
+
+  /* Hero */
+  header.hero {
+    background: linear-gradient(135deg, #162220 0%, #1f1a1d 55%, #1c2640 100%);
+    color: #f6f1ea;
+    padding: 38px 0 44px;
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 10px;
+    font: 700 22px Georgia, "Times New Roman", serif;
+    color: #f6f1ea; text-decoration: none;
+  }
+  .brand .mark { display: grid; grid-template-columns: repeat(2, 9px); gap: 3px; }
+  .brand .mark i { width: 9px; height: 9px; border-radius: 2px; background: #f6f1ea; display: block; }
+  .brand .mark i:nth-child(2) { background: var(--red); }
+  .brand .badge {
+    background: var(--red); color: #fff; font: 800 11px system-ui, sans-serif;
+    padding: 2px 6px; border-radius: 6px; transform: translateY(-4px);
+  }
+  .eyebrow {
+    font-size: 12px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+    color: #6ee7b7; margin: 22px 0 8px;
+  }
+  h1 {
+    font: 700 clamp(29px, 5vw, 46px)/1.08 Georgia, "Times New Roman", serif;
+    letter-spacing: -0.02em; margin-bottom: 12px;
+  }
+  h1 em { color: #f2846e; font-style: italic; }
+  h1 .cloud { color: #8db8ff; font-style: italic; }
+  .lead { color: #ded5cc; font-size: 16.5px; max-width: 780px; margin-bottom: 20px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #f6f1ea; border-radius: 999px; padding: 5px 13px; font-size: 13px; font-weight: 600;
+  }
+  .pill.ok { background: rgba(31, 111, 98, 0.45); border-color: rgba(110, 231, 183, 0.42); }
+  .pill.blue { background: rgba(27, 99, 199, 0.42); border-color: rgba(141, 184, 255, 0.5); }
+
+  /* Mode switch (sticky) */
+  .mode-switch {
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(246, 241, 234, 0.96);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line);
+    padding: 9px 0;
+  }
+  .tab-bar { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: stretch; }
+  .tab-btn {
+    appearance: none; text-align: left; cursor: pointer;
+    border: 2px solid var(--line); background: var(--card); color: var(--ink);
+    font: 700 15.5px system-ui, -apple-system, sans-serif;
+    padding: 8px 16px; border-radius: 14px;
+    display: flex; flex-direction: column; gap: 0; line-height: 1.35;
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  }
+  .tab-btn small { font-weight: 600; font-size: 12.5px; color: var(--dim); }
+  .tab-btn:hover { border-color: var(--ink); }
+  .tab-btn:focus-visible { outline: 3px solid #9bbcf0; outline-offset: 2px; }
+  .tab-btn[data-tab="offline"][aria-selected="true"] { background: var(--ok); border-color: var(--ok); color: #fff; box-shadow: 0 8px 20px rgba(31, 111, 98, 0.28); }
+  .tab-btn[data-tab="online"][aria-selected="true"] { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 8px 20px rgba(27, 99, 199, 0.28); }
+  .tab-btn[aria-selected="true"] small { color: rgba(255, 255, 255, 0.86); }
+  .tab-btn.both-btn { background: #faf6f0; color: var(--dim); font-size: 13.5px; justify-content: center; text-align: center; padding: 11px 14px; }
+  .tab-btn.both-btn[aria-selected="true"] { background: var(--dark); border-color: var(--dark); color: #fff; box-shadow: 0 8px 20px rgba(31, 26, 29, 0.2); }
+  .jump { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; font-size: 13px; }
+  .jump a { text-decoration: none; color: var(--dim); font-weight: 700; }
+  .jump a:hover { color: var(--red); }
+  .jump b { color: var(--ink); font-weight: 800; }
+
+  /* Sections */
+  section.part { padding: 30px 0 6px; scroll-margin-top: 84px; }
+  .kicker {
+    font-size: 11.5px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--ok); margin-bottom: 4px;
+  }
+  .kicker.red { color: var(--red); }
+  .kicker.blue { color: var(--blue); }
+  h2 { font: 700 clamp(22px, 3.6vw, 31px)/1.18 Georgia, "Times New Roman", serif; margin-bottom: 8px; }
+  h2 em { color: var(--red); font-style: italic; }
+  .why { color: var(--dim); margin-bottom: 14px; max-width: 820px; }
+
+  /* Cards & panels */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+  .card h3 { font-size: 16.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card p, .card li { color: var(--dim); font-size: 14.5px; }
+  .card ul, .card ol { padding-left: 20px; margin-top: 8px; }
+  .card li { margin: 5px 0; }
+  .card b { color: var(--ink); }
+  .panel-ok, .panel-blue, .panel-warm, .panel-amber, .panel-red { border-radius: 16px; padding: 17px 20px; border: 1px solid var(--line); }
+  .panel-ok { background: var(--ok-soft); border-color: var(--ok-line); }
+  .panel-blue { background: var(--blue-soft); border-color: var(--blue-line); }
+  .panel-warm { background: #faf6f0; }
+  .panel-amber { background: var(--amber-soft); border-color: var(--amber-line); }
+  .panel-red { background: var(--red-soft); border-color: var(--red-line); }
+  .panel-ok h3, .panel-blue h3, .panel-warm h3, .panel-amber h3, .panel-red h3 { font-size: 16.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .panel-ok p, .panel-blue p, .panel-warm p, .panel-amber p, .panel-red p,
+  .panel-ok li, .panel-blue li, .panel-warm li, .panel-amber li, .panel-red li { color: var(--dim); font-size: 14.5px; }
+  .panel-ok ul, .panel-blue ul, .panel-warm ul, .panel-amber ul, .panel-red ul,
+  .panel-ok ol, .panel-blue ol, .panel-warm ol, .panel-amber ol, .panel-red ol { padding-left: 20px; margin-top: 6px; }
+  .panel-ok li, .panel-blue li, .panel-warm li, .panel-amber li, .panel-red li { margin: 5px 0; }
+  .panel-ok b, .panel-blue b, .panel-warm b, .panel-amber b, .panel-red b { color: var(--ink); }
+
+  .tag {
+    display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
+    border-radius: 999px; padding: 2px 9px; vertical-align: middle;
+  }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok-line); }
+  .tag.red { background: var(--red-soft); color: var(--red); border: 1px solid var(--red-line); }
+  .tag.blue { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-line); }
+  .tag.purple { background: var(--purple-soft); color: var(--purple); border: 1px solid var(--purple-line); }
+  .tag.amber { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-line); }
+  .tag.same { background: #f3ece3; color: var(--dim); border: 1px solid var(--line); }
+  code {
+    font: 600 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    background: #efe7dd; border-radius: 6px; padding: 1px 6px; color: var(--ink); word-break: break-word;
+  }
+  .path { font-weight: 700; color: var(--ink); background: #f3ece3; border-radius: 6px; padding: 1px 7px; }
+
+  /* Flow diagrams */
+  .diagram-banner { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin-bottom: 14px; }
+  .flow-rail { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; gap: 10px; align-items: center; }
+  .flow-rail.three { grid-template-columns: 1fr auto 1fr auto 1fr; }
+  .flow-node { background: #faf6f0; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 12px; text-align: center; }
+  .flow-node.hi-ok { background: var(--ok-soft); border-color: var(--ok-line); }
+  .flow-node.hi-red { background: var(--red-soft); border-color: var(--red-line); }
+  .flow-node.hi-blue { background: var(--blue-soft); border-color: var(--blue-line); }
+  .flow-node .ic { font-size: 26px; line-height: 1; margin-bottom: 6px; }
+  .flow-node > b { display: block; font-size: 14px; color: var(--ink); margin-bottom: 3px; }
+  .flow-node > span { display: block; font-size: 12.5px; color: var(--dim); line-height: 1.38; }
+  .flow-node > span b { color: var(--ink); }
+  .flow-arrow { font-size: 22px; font-weight: 800; color: var(--red); text-align: center; }
+
+  .callout {
+    border-radius: 14px; padding: 14px 18px; margin-top: 12px; font-size: 14.5px; color: var(--dim);
+    border: 1px solid var(--line); background: var(--card);
+  }
+  .callout b { color: var(--ink); }
+  .callout.amber { background: var(--amber-soft); border-color: var(--amber-line); }
+  .callout.ok { background: var(--ok-soft); border-color: var(--ok-line); }
+  .callout.red { background: var(--red-soft); border-color: var(--red-line); }
+  .callout.blue { background: var(--blue-soft); border-color: var(--blue-line); }
+
+  /* Setup step list */
+  ol.steps { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  ol.steps > li {
+    display: grid; grid-template-columns: 38px 1fr; gap: 14px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; align-items: start;
+  }
+  ol.steps > li.differs { border-color: #e5b857; background: #fffdf7; }
+  ol.steps > li > div { min-width: 0; }
+  ol.steps .n {
+    width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: #fff;
+    font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  ol.steps li.differs .n { background: var(--red); }
+  ol.steps h4 { font-size: 16px; margin: 2px 0 4px; color: var(--ink); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  ol.steps p { margin: 0; font-size: 14.2px; color: var(--dim); }
+  ol.steps p + p { margin-top: 6px; }
+  ol.steps b { color: var(--ink); }
+
+  /* Mode-specific blocks (hidden when the other mode is selected) */
+  .mode { border-radius: 12px; padding: 11px 14px; margin-top: 10px; font-size: 14px; color: var(--dim); border: 1px solid var(--line); }
+  .mode b { color: var(--ink); }
+  .mode ul, .mode ol { padding-left: 20px; margin-top: 5px; }
+  .mode li { margin: 4px 0; }
+  .mode p + p { margin-top: 6px; }
+  .mode.off-only { background: var(--ok-soft); border-color: var(--ok-line); }
+  .mode.on-only { background: var(--blue-soft); border-color: var(--blue-line); }
+  /* Real text labels (not CSS content) so screen readers and the support-chat index see which mode a block is for */
+  .mlabel { display: none; grid-column: 1 / -1; font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
+  .mlabel.off { color: var(--ok); }
+  .mlabel.on { color: var(--blue); }
+  .anchor { display: block; height: 0; scroll-margin-top: 84px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  section.part.cont { padding-top: 14px; }
+  @media screen {
+    #guide[data-mode="offline"] .on-only { display: none !important; }
+    #guide[data-mode="online"] .off-only { display: none !important; }
+    #guide[data-mode="both"] .mlabel { display: block; }
+    #guide[data-mode="both"] h2 > span { display: block; }
+    #guide[data-mode="both"] h2 > span + span { margin-top: 4px; }
+  }
+  @media print {
+    .mlabel { display: block; }
+    h2 > span { display: block; }
+  }
+
+  /* Small app mock-ups */
+  .ui-mock { background: #fbf8f3; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 10px; }
+  .ui-head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); font-weight: 800; font-size: 13.5px; color: var(--ink); flex-wrap: wrap; }
+  .ui-num { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+  .ui-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin: 6px 0; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .toggle-pill { width: 40px; height: 23px; border-radius: 999px; background: #cfc8be; position: relative; flex-shrink: 0; }
+  .toggle-pill::after { content: ""; width: 17px; height: 17px; border-radius: 50%; background: #fff; position: absolute; top: 3px; left: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .toggle-pill.on { background: var(--ok); }
+  .toggle-pill.on::after { left: 20px; }
+  .ui-status { font-size: 12.5px; padding: 8px 11px; border-radius: 9px; margin: 6px 0; font-weight: 600; }
+  .ui-status.ok { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok-line); }
+  .ui-select { background: #fff; border: 1px solid #d2c8ba; border-radius: 999px; padding: 5px 14px; font-size: 12.5px; font-weight: 700; color: var(--ink); display: inline-block; }
+  .ui-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .ui-btn { display: inline-block; background: #fff; border: 1px solid #d2c8ba; border-radius: 9px; padding: 5px 11px; font-size: 12.3px; font-weight: 700; color: var(--ink); }
+  .ui-btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+  .ui-btn.blue { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .ev-mock { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .ev-mock h5 { font-size: 15.5px; color: var(--ink); }
+  .ev-mock .sub { font-size: 12.6px; color: var(--dim); line-height: 1.5; }
+  .ev-mock .del { font-weight: 800; color: var(--ink); }
+  .ev-mock .del.soon { color: var(--red); }
+  .mock-cap { font-size: 12px; font-weight: 700; color: var(--dim); margin: 0 0 6px; letter-spacing: .02em; }
+
+  /* Tables */
+  .tbl-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); background: #f3ece3; }
+  th.c-off { color: var(--ok); }
+  th.c-on { color: var(--blue); }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { font-weight: 700; color: var(--ink); }
+  td b { color: var(--ink); }
+  #guide[data-mode="both"] tr.off-only td:first-child { box-shadow: inset 4px 0 0 var(--ok); }
+  #guide[data-mode="both"] tr.on-only td:first-child { box-shadow: inset 4px 0 0 var(--blue); }
+
+  /* Guest cards */
+  .guest-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 12px; }
+  .guest-grid.three { grid-template-columns: repeat(3, 1fr); }
+  .guest-step { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; display: flex; gap: 14px; align-items: center; }
+  .guest-grid.three .guest-step { flex-direction: column; text-align: center; }
+  .guest-step svg { flex-shrink: 0; width: 118px; height: 118px; }
+  .guest-step .gnum {
+    display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--red); color: #fff; font-weight: 800; font-size: 13px; margin-bottom: 6px;
+  }
+  .guest-step h3 { font-size: 16px; margin-bottom: 4px; color: var(--ink); }
+  .guest-step p { font-size: 13.8px; color: var(--dim); }
+  .guest-step b { color: var(--ink); }
+
+  /* Checklist */
+  .check-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+  .check-item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 15px; }
+  .check-item .ico { width: 30px; height: 30px; border-radius: 9px; background: var(--ok-soft); color: var(--ok); font-weight: 800; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+  .check-item.on-only .ico { background: var(--blue-soft); color: var(--blue); }
+  .check-item h3 { font-size: 14.5px; margin-bottom: 4px; }
+  .check-item p { font-size: 13.2px; color: var(--dim); }
+  #guide[data-mode="both"] .check-item.off-only { border-color: var(--ok-line); }
+  #guide[data-mode="both"] .check-item.on-only { border-color: var(--blue-line); }
+
+  /* Footer */
+  footer { padding: 36px 0 54px; color: var(--dim); font-size: 13.5px; }
+  .more-guides { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .more-guides a { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 13px 16px; text-decoration: none; color: var(--ink); }
+  .more-guides a:hover { border-color: var(--red); }
+  .more-guides b { display: block; font-size: 14.5px; }
+  .more-guides span { font-size: 12.8px; color: var(--dim); font-weight: 500; }
+  .help-box { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--dark); color: #ded5cc; border-radius: 18px; padding: 20px 24px; margin-bottom: 16px; }
+  .help-box h3 { color: #fff; font: 700 19px Georgia, "Times New Roman", serif; margin-bottom: 3px; }
+  .help-box p { font-size: 14px; }
+  .help-btn { display: inline-flex; align-items: center; justify-content: center; background: var(--red); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; padding: 11px 18px; border-radius: 999px; white-space: nowrap; }
+
+  /* Responsive */
+  @media (max-width: 820px) {
+    .flow-rail, .flow-rail.three { grid-template-columns: 1fr; }
+    .flow-arrow { transform: rotate(90deg); line-height: 1; }
+    .grid-2, .grid-3, .guest-grid, .guest-grid.three, .check-grid, .more-guides { grid-template-columns: 1fr; }
+    .grid-5 { grid-template-columns: repeat(2, 1fr); }
+    .help-box { flex-direction: column; align-items: flex-start; }
+    .guest-grid.three .guest-step { flex-direction: row; text-align: left; }
+  }
+  @media (max-width: 560px) {
+    .tab-bar { grid-template-columns: 1fr 1fr auto; gap: 6px; }
+    .tab-btn { padding: 10px 9px; font-size: 14px; align-items: center; text-align: center; }
+    .tab-btn small, .tab-btn .mw { display: none; }
+    .tab-btn.both-btn { padding: 10px 10px; font-size: 13px; }
+    .mode-switch { padding: 7px 0; }
+    .guest-step, .guest-grid.three .guest-step { flex-direction: column; text-align: center; }
+    ol.steps > li { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  }
+  @media print {
+    body { background: #fff; }
+    header.hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .mode-switch { display: none !important; }
+    .card, .panel-ok, .panel-blue, .panel-warm, .mode, .guest-step, .tbl-wrap, ol.steps > li { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <span class="mark"><i></i><i></i><i></i><i></i></span>
+      photobooth<span class="badge">4u</span>
+    </a>
+    <p class="eyebrow">Guide · Offline Mode &amp; Online Mode</p>
+    <h1><em>Offline</em> or <span class="cloud">Online</span>? <br>Same setup, different way to get the photos</h1>
+    <p class="lead">
+      Setting up your booth is the <b>same in both modes</b>. The only things that change are <b>how guests receive their photos</b> and <b>where the gallery lives</b>: in <b>Offline Mode</b> guests join your <b>booth Wi-Fi</b>; in <b>Online Mode</b> they don&rsquo;t join anything &mdash; they scan one QR and open their <b>online gallery</b>.
+    </p>
+    <div class="pills">
+      <span class="pill ok">Offline: guests join the booth Wi-Fi</span>
+      <span class="pill blue">Online: guests use their own data, gallery kept 7 days</span>
+      <span class="pill">Same 8 setup steps</span>
+    </div>
+  </div>
+</header>
+
+<div class="mode-switch">
+  <div class="wrap">
+    <div class="tab-bar" role="tablist" aria-label="Choose your booth mode">
+      <button type="button" class="tab-btn" role="tab" id="tab-offline" data-tab="offline" aria-selected="true" aria-controls="guide">
+        <span>&#128244; Offline<span class="mw"> Mode</span></span>
+        <small>Guests join the booth Wi-Fi</small>
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-online" data-tab="online" aria-selected="false" aria-controls="guide" tabindex="-1">
+        <span>&#9729;&#65039; Online<span class="mw"> Mode</span></span>
+        <small>Guests open their online gallery</small>
+      </button>
+      <button type="button" class="tab-btn both-btn" role="tab" id="tab-both" data-tab="both" aria-selected="false" aria-controls="guide" tabindex="-1">
+        &#8644; Show both
+      </button>
+    </div>
+  </div>
+</div>
+<div class="wrap">
+  <nav class="jump" aria-label="Jump to a part of the guide">
+    <b>Jump to:</b>
+    <a href="#glance">1 · At a glance</a>
+    <a href="#setup">2 · Setup (8 steps)</a>
+    <a href="#guests">3 · What guests do</a>
+    <a href="#gallery">4 · Where the gallery is</a>
+    <a href="#checklist">5 · Checklist &amp; fixes</a>
+  </nav>
+</div>
+
+<main class="wrap" id="guide" data-mode="offline" role="tabpanel" aria-labelledby="tab-offline">
+
+  <!-- ============ 1. AT A GLANCE ============ -->
+  <section class="part" id="glance">
+    <p class="kicker red">Part 1 · At a glance</p>
+    <h2>
+      <span class="off-only">How <em>Offline Mode</em> works</span>
+      <span class="on-only">How <em>Online Mode</em> works</span>
+    </h2>
+
+    <p class="why off-only">
+      Photos stay on your booth device and go <b>straight to the guest&rsquo;s phone</b> over a private <b>booth Wi-Fi</b>. It needs <b>no internet, no SIM and no mobile data</b> &mdash; think of it like SHAREit or AirDrop. Best when the venue has weak or no signal.
+    </p>
+    <p class="why on-only">
+      Photos are <b>uploaded to your online gallery</b> as guests shoot. Guests don&rsquo;t join any Wi-Fi: they scan the photo QR with their <b>own mobile data</b> (or any Wi-Fi) and the gallery opens in their browser &mdash; at the booth <b>or later at home</b>, for 7 days. Best when the venue internet is good.
+    </p>
+
+    <div class="diagram-banner off-only"><span class="mlabel off">Offline Mode</span>
+      <div class="flow-rail">
+        <div class="flow-node hi-ok">
+          <div class="ic">&#128246;</div>
+          <b>1. Booth Wi-Fi ON</b>
+          <span>Your laptop or Android creates its own Wi-Fi (iPad uses a pocket router).</span>
+        </div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-node hi-blue">
+          <div class="ic">&#128247;</div>
+          <b>2. Guest scans Wi-Fi QR</b>
+          <span>Scans the <b>Join Wi-Fi</b> sign and taps <b>Join</b>.</span>
+        </div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-node hi-red">
+          <div class="ic">&#9888;&#65039;</div>
+          <b>3. Tap &ldquo;Stay Connected&rdquo;</b>
+          <span>Phone says <i>&ldquo;No internet&rdquo;</i> &mdash; that&rsquo;s normal.</span>
+        </div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-node">
+          <div class="ic">&#128444;&#65039;</div>
+          <b>4. Scan Photo QR &amp; save</b>
+          <span>Opens from your booth and saves to the camera roll.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="diagram-banner on-only"><span class="mlabel on">Online Mode</span>
+      <div class="flow-rail three">
+        <div class="flow-node hi-blue">
+          <div class="ic">&#9729;&#65039;</div>
+          <b>1. Booth uploads</b>
+          <span>Every finished photo goes up to your online gallery (needs venue internet).</span>
+        </div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-node hi-red">
+          <div class="ic">&#128247;</div>
+          <b>2. Guest scans the Photo QR</b>
+          <span>With their own mobile data or any Wi-Fi. <b>No booth Wi-Fi to join.</b></span>
+        </div>
+        <div class="flow-arrow">&rarr;</div>
+        <div class="flow-node hi-ok">
+          <div class="ic">&#128444;&#65039;</div>
+          <b>3. Gallery opens &amp; downloads</b>
+          <span>Opens in Safari/Chrome. Kept 7 days, so guests can save at home too.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:14px;">
+      <div class="panel-ok">
+        <h3>&#128244; Choose Offline Mode when&hellip;</h3>
+        <ul>
+          <li>The venue has <b>no signal</b>, weak Wi-Fi, or a hotel/mall network that blocks devices.</li>
+          <li>You want guests to get photos <b>instantly with zero data</b>.</li>
+          <li>You run a laptop, Android tablet or iPad offline app.</li>
+        </ul>
+      </div>
+      <div class="panel-blue">
+        <h3>&#9729;&#65039; Choose Online Mode when&hellip;</h3>
+        <ul>
+          <li>The venue has <b>fast, stable internet</b> (or you bring a SIM hotspot).</li>
+          <li>You want guests to save photos <b>later at home</b> and share the link with their client.</li>
+          <li>You want <b>GCash / Maya QR payments</b> (PayMongo).</li>
+        </ul>
+      </div>
+    </div>
+
+  </section>
+
+  <section class="part cont" id="compare">
+    <h3 style="font-size:18px;">Offline Mode vs Online Mode, side by side</h3>
+    <div class="tbl-wrap" style="margin-top:8px;">
+      <table>
+        <thead>
+          <tr><th>&nbsp;</th><th class="c-off">&#128244; Offline Mode</th><th class="c-on">&#9729;&#65039; Online Mode</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Internet at the booth</td><td>Not needed</td><td>Needed for the whole event</td></tr>
+          <tr><td>Guest joins booth Wi-Fi?</td><td><b>Yes</b> &mdash; scans the Wi-Fi QR first</td><td><b>No</b> &mdash; uses own mobile data or any Wi-Fi</td></tr>
+          <tr><td>QR scans per guest</td><td>2 (Wi-Fi QR, then Photo QR)</td><td>1 (Photo QR)</td></tr>
+          <tr><td>Where photos live</td><td>On the booth device only</td><td>Online gallery <b>and</b> a copy on the booth laptop</td></tr>
+          <tr><td>How long guests can open them</td><td>While they&rsquo;re on the booth Wi-Fi &mdash; <b>save before leaving</b></td><td>7 days after the last photo of the event</td></tr>
+          <tr><td>You open the gallery from</td><td>The photos folder on the device</td><td>My Account page (<code>/myaccount/</code>)</td></tr>
+          <tr><td>GCash / Maya QR payments</td><td>Not available (use vouchers or a cash acceptor)</td><td>Available (PayMongo)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 2. SETUP ============ -->
+  <section class="part" id="setup">
+    <p class="kicker">Part 2 · Setup</p>
+    <h2>The same 8 setup steps <em>in both modes</em></h2>
+    <p class="why">
+      Steps with a <span class="tag same">Same in both</span> tag are identical. Steps with a red number are where the two modes differ &mdash; follow the green (Offline) or blue (Online) box for the mode you picked above.
+    </p>
+
+    <ol class="steps">
+      <li>
+        <span class="n">1</span>
+        <div>
+          <h4>Install the app &amp; activate your code <span class="tag same">Same in both</span></h4>
+          <p>Get your device&rsquo;s app at <a href="/downloads/">/downloads/</a> (Windows, Mac, Android tablet, iPad) or open <a href="/">photobooth4u.netlify.app</a> in Chrome/Safari for the web booth. Paste your access code <code>PB-XXXX-XXXX-XXXX</code> (or type <code>TRIAL</code> on the offline apps for a 5-day free trial).</p>
+          <div class="mode off-only"><span class="mlabel off">Offline Mode</span><p>An app needs internet <b>once</b> to activate. After that it works <b>100% offline</b> &mdash; just reconnect at least once every <b>75 days</b> so the licence refreshes.</p></div>
+          <div class="mode on-only"><span class="mlabel on">Online Mode</span><p>Online Mode needs internet <b>during the whole event</b>. Test the venue&rsquo;s signal the day before, and bring a SIM hotspot or pocket router as a backup.</p></div>
+        </div>
+      </li>
+
+      <li class="differs">
+        <span class="n">2</span>
+        <div>
+          <h4>Pick your mode</h4>
+          <p>On the <b>laptop app</b>, open <span class="path">Setup &rarr; 6 Share</span>. The <b>Booth mode</b> box tells you which mode you&rsquo;re in. If your code includes both, you&rsquo;ll see two buttons &mdash; tap <b>Offline Mode</b> or <b>Online Mode</b>. Finish any running session first; the app reloads when you switch.</p>
+          <div class="ui-mock">
+            <div class="ui-head"><span class="ui-num">6</span> Share &rarr; Booth mode</div>
+            <div class="ui-status ok off-only">Offline Mode &middot; Local Wi-Fi + Local Copy</div>
+            <div class="ui-status on-only" style="background:var(--blue-soft);color:var(--blue);border:1px solid var(--blue-line);">Online Mode &middot; Google Drive + Local Copy + PayMongo QR</div>
+            <div class="ui-btns">
+              <span class="ui-btn" id="mockOffBtn">Offline Mode</span>
+              <span class="ui-btn" id="mockOnBtn">Online Mode</span>
+            </div>
+          </div>
+          <div class="callout amber">
+            <b>No buttons showing?</b> Your code is set to one mode only. The <b>website booth</b> is always online, and the <b>Android / iPad offline apps</b> keep photos on the tablet. Want the other mode added to your code? <a href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a>.
+          </div>
+        </div>
+      </li>
+
+      <li>
+        <span class="n">3</span>
+        <div>
+          <h4>Create a clean event for every booking <span class="tag same">Same in both</span></h4>
+          <p>Open <span class="path">Setup &rarr; 6 Share &rarr; Share &amp; QR &rarr; &#128197; My events &rarr; &#65291; New event</span> and type the event name. Each event keeps its own folder, QR code and setup, so you can prepare next weekend ahead of time without touching today&rsquo;s photos.</p>
+          <div class="mode on-only"><span class="mlabel on">Online Mode</span><p>In Online Mode the event also appears in your <b>My Account</b> page with its gallery link and QR code (see Part 4).</p></div>
+        </div>
+      </li>
+
+      <li>
+        <span class="n">4</span>
+        <div>
+          <h4>Style the booth: Setup steps 1 to 5 <span class="tag same">Same in both</span></h4>
+          <p>Nothing here depends on the mode. Work left to right through the Setup tabs &mdash; the full details are in the <a href="/how-to-setup/">Complete Setup Guide</a>.</p>
+          <div class="grid-5">
+            <div class="card" style="padding:12px 13px;"><h3 style="font-size:14px;">1 &middot; Design</h3><p style="font-size:12.8px;">Themes, colours, text</p></div>
+            <div class="card" style="padding:12px 13px;"><h3 style="font-size:14px;">2 &middot; Layout</h3><p style="font-size:12.8px;">Strips, frames, photo spots</p></div>
+            <div class="card" style="padding:12px 13px;"><h3 style="font-size:14px;">3 &middot; Camera</h3><p style="font-size:12.8px;">DSLR, webcam, iPad bridge</p></div>
+            <div class="card" style="padding:12px 13px;"><h3 style="font-size:14px;">4 &middot; Printer</h3><p style="font-size:12.8px;">4R, 2&times;6, auto-print</p></div>
+            <div class="card" style="padding:12px 13px;"><h3 style="font-size:14px;">5 &middot; Extras</h3><p style="font-size:12.8px;">GIF, stickers, filters</p></div>
+          </div>
+        </div>
+      </li>
+
+    </ol>
+  </section>
+
+  <section class="part cont" id="setup-share">
+    <h3 class="sr-only">Setup step 5: Share, how guests get their photos (Offline Mode vs Online Mode)</h3>
+    <ol class="steps">
+      <li class="differs">
+        <span class="n">5</span>
+        <div>
+          <h4>Share: how guests get their photos <span class="tag red">Main difference</span></h4>
+          <p>Open <span class="path">Setup &rarr; 6 Share &rarr; Share &amp; QR</span>. This is the one screen where the two modes are set up differently.</p>
+
+          <div class="mode off-only"><span class="mlabel off">Offline Mode</span>
+            <ol>
+              <li>Switch ON <b>Make this laptop the booth Wi-Fi</b> (Android: <b>Make this tablet the booth Wi-Fi</b>).</li>
+              <li>Give it a friendly <b>Wi-Fi name and password</b> (8+ characters) and turn on <b>Turn it on whenever the app opens</b>.</li>
+              <li>Check that <b>Guests&rsquo; phones</b> shows a green address like <code>http://192.168.x.x:47777 &#10003;</code>.</li>
+              <li>Tap <b>Download WIFI QR sign</b> to print the &ldquo;Join Wi-Fi&rdquo; sign.</li>
+            </ol>
+            <div class="ui-mock">
+              <p class="mock-cap">What you should see (example)</p>
+              <div class="ui-switch"><span>Make this laptop the booth Wi-Fi</span><span class="toggle-pill on"></span></div>
+              <div class="ui-status ok">Guests&rsquo; phones &middot; http://192.168.137.1:47777 &#10003;</div>
+              <div class="ui-btns"><span class="ui-btn primary">Download WIFI QR sign</span><span class="ui-btn">Copy link</span></div>
+            </div>
+            <div class="tbl-wrap" style="margin-top:10px;">
+              <table>
+                <thead><tr><th>Your booth device</th><th>Booth Wi-Fi</th></tr></thead>
+                <tbody>
+                  <tr><td>Windows laptop</td><td>Built in. If Windows says there&rsquo;s no connection to share, tap <b>Set up (one time)</b> &rarr; <b>Yes</b> once at home.</td></tr>
+                  <tr><td>Mac laptop</td><td>Built in, with a one-time <b>Set up</b> + macOS Internet Sharing. Or use a pocket router.</td></tr>
+                  <tr><td>Android tablet / phone</td><td>Built in (Wi-Fi Direct), or use the phone&rsquo;s own Hotspot.</td></tr>
+                  <tr><td>iPad</td><td>iPadOS can&rsquo;t create a hotspot: connect to a pocket Wi-Fi router (no SIM) or a spare phone hotspot and type its name &amp; password in the app.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p style="margin-top:8px;">Per-device steps: <a href="/how-to-offline-qr/">Offline QR &amp; Booth Wi-Fi Guide</a>.</p>
+          </div>
+
+          <div class="mode on-only"><span class="mlabel on">Online Mode</span>
+            <ol>
+              <li><b>No Wi-Fi settings to fill in</b> &mdash; leave the booth Wi-Fi switch alone. Just make sure the booth device is <b>online</b> (venue Wi-Fi, Ethernet or a SIM hotspot).</li>
+              <li>Choose <b>After guests scan their QR</b> (who sees what &mdash; see Part 4): <b>Everyone&rsquo;s photos</b>, <b>Mine first</b> or <b>Only their own</b>.</li>
+              <li>Tap <b>Copy link</b> to get the event gallery link, or <b>Download QR sign</b> for a print-ready A5 sign.</li>
+              <li>Optional: <b>Also share with my Google account</b> puts the event folder in your own Google Drive under <i>Shared with me</i>.</li>
+            </ol>
+            <div class="ui-mock">
+              <p class="mock-cap">What you should see (example)</p>
+              <div style="font-size:12.5px;font-weight:700;color:var(--dim);margin-bottom:5px;">After guests scan their QR</div>
+              <span class="ui-select">Everyone&rsquo;s photos &#9662;</span>
+              <div class="ui-btns"><span class="ui-btn blue">Copy link</span><span class="ui-btn">Download QR sign</span><span class="ui-btn">&#128197; My events</span></div>
+            </div>
+          </div>
+        </div>
+      </li>
+
+    </ol>
+  </section>
+
+  <section class="part cont" id="setup-session">
+    <h3 class="sr-only">Setup steps 6 to 8: Session and payments, signs, and the test run (Offline Mode vs Online Mode)</h3>
+    <ol class="steps">
+      <li class="differs">
+        <span class="n">6</span>
+        <div>
+          <h4>Session: result screen, countdown &amp; payments</h4>
+          <p>Open <span class="path">Setup &rarr; 7 Session</span>. The <b>Result &amp; QR</b>, <b>Welcome</b>, <b>Countdown</b>, <b>Sound &amp; FX</b> and <b>Display &amp; lock</b> tabs work exactly the same in both modes. Only <b>Payments</b> changes:</p>
+          <div class="mode off-only"><span class="mlabel off">Offline Mode</span><p>No online (GCash / Maya) payments. Sell <b>vouchers</b> at the booth and guests type theirs before each session, or connect a <b>cash / coin acceptor</b>.</p></div>
+          <div class="mode on-only"><span class="mlabel on">Online Mode</span><p><b>PayMongo QR</b> works: paste your PayMongo key and guests can pay with <b>GCash / Maya / QR Ph</b> for an instant unlock. Vouchers and cash acceptors still work too.</p></div>
+        </div>
+      </li>
+
+      <li class="differs">
+        <span class="n">7</span>
+        <div>
+          <h4>Put the signs by the booth</h4>
+          <div class="mode off-only"><span class="mlabel off">Offline Mode</span>
+            <p>Print the <b>WIFI QR sign</b> and put it beside the booth so guests can join the booth Wi-Fi <b>while they wait in line</b>. The Photo QR appears on the booth screen after each session. A <b>Wi-Fi</b> button in the bottom dock also pops up the Join-Wi-Fi QR any time.</p>
+          </div>
+          <div class="mode on-only"><span class="mlabel on">Online Mode</span>
+            <p>You don&rsquo;t need a Wi-Fi sign. The <b>Photo QR</b> appears on the booth screen after each session, and guests scan it with their own phone. Optionally print the <b>QR sign</b> so guests can also open the whole event gallery.</p>
+          </div>
+        </div>
+      </li>
+
+      <li class="differs">
+        <span class="n">8</span>
+        <div>
+          <h4>Do a 60-second test before doors open</h4>
+          <div class="mode off-only"><span class="mlabel off">Offline Mode</span>
+            <ol>
+              <li>On <b>your own phone, turn mobile data OFF</b>, then scan the <b>Wi-Fi QR</b> and tap <b>Stay Connected</b> when it says &ldquo;No internet&rdquo;.</li>
+              <li>Shoot one test session on the booth.</li>
+              <li>Scan the <b>Photo QR</b> and tap <b>Save photo</b>. If it lands in your camera roll, you&rsquo;re ready.</li>
+            </ol>
+          </div>
+          <div class="mode on-only"><span class="mlabel on">Online Mode</span>
+            <ol>
+              <li>On <b>your own phone, keep mobile data ON</b> and don&rsquo;t join any booth Wi-Fi.</li>
+              <li>Shoot one test session on the booth, then scan the <b>Photo QR</b>.</li>
+              <li>The gallery should open and your photos appear within a few seconds. Then open <b>My Account</b> and confirm the event is listed.</li>
+            </ol>
+          </div>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ============ 3. GUESTS ============ -->
+  <span class="anchor" id="guests"></span>
+  <section class="part off-only" id="guests-offline">
+    <p class="kicker red">Part 3 · What guests do</p>
+    <h2>Guest flow in Offline Mode: <em>scan Wi-Fi first, then the photo</em></h2>
+    <p class="why">
+      The same on Windows, Mac, Android or iPad &mdash; no app to install, works on iPhone and Android guest phones.
+    </p>
+
+    <div class="guest-grid">
+      <div class="guest-step">
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="8" y="8" width="104" height="104" rx="18" fill="#eef3fb" stroke="#cfdcf2" stroke-width="2"/>
+          <rect x="26" y="18" width="68" height="84" rx="10" fill="#fff" stroke="#1f1a1d" stroke-width="2.5"/>
+          <text x="60" y="34" text-anchor="middle" font-size="9" font-weight="800" fill="#1b63c7" font-family="system-ui,sans-serif">BOOTH WI-FI</text>
+          <rect x="38" y="40" width="44" height="44" rx="4" fill="#1f1a1d"/>
+          <rect x="42" y="44" width="12" height="12" fill="#fff"/><rect x="45" y="47" width="6" height="6" fill="#1f1a1d"/>
+          <rect x="66" y="44" width="12" height="12" fill="#fff"/><rect x="69" y="47" width="6" height="6" fill="#1f1a1d"/>
+          <rect x="42" y="68" width="12" height="12" fill="#fff"/><rect x="45" y="71" width="6" height="6" fill="#1f1a1d"/>
+          <rect x="59" y="59" width="6" height="6" fill="#fff"/><rect x="68" y="68" width="10" height="10" fill="#fff"/>
+          <text x="60" y="95" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5d555b" font-family="system-ui,sans-serif">Scan to Join</text>
+        </svg>
+        <div>
+          <span class="gnum">1</span>
+          <h3>Scan the Booth Wi-Fi QR</h3>
+          <p>Open the phone <b>Camera</b>, point it at your <b>WIFI QR sign</b> (or the Wi-Fi QR on the booth screen) and tap <b>Join</b>.</p>
+        </div>
+      </div>
+      <div class="guest-step" style="border-color:var(--amber-line);background:#fffdf7;">
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="8" y="8" width="104" height="104" rx="18" fill="#fef7eb" stroke="#f3d9ae" stroke-width="2"/>
+          <rect x="24" y="18" width="72" height="84" rx="12" fill="#1f1a1d"/>
+          <rect x="29" y="25" width="62" height="70" rx="7" fill="#fff"/>
+          <text x="60" y="43" text-anchor="middle" font-size="8.5" font-weight="800" fill="#995d13" font-family="system-ui,sans-serif">No Internet</text>
+          <text x="60" y="54" text-anchor="middle" font-size="7.5" fill="#5d555b" font-family="system-ui,sans-serif">Stay on Wi-Fi?</text>
+          <rect x="35" y="64" width="50" height="18" rx="9" fill="#1f6f62"/>
+          <text x="60" y="76" text-anchor="middle" font-size="7.5" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">Stay Connected</text>
+        </svg>
+        <div>
+          <span class="gnum" style="background:var(--amber);">2</span>
+          <h3>Tap &ldquo;Stay Connected&rdquo;</h3>
+          <p>The phone warns <i>&ldquo;no internet&rdquo;</i>. Guests <b>must tap Stay Connected / Keep Wi-Fi</b> and not switch back to 4G/5G.</p>
+        </div>
+      </div>
+      <div class="guest-step">
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="8" y="8" width="104" height="104" rx="18" fill="#fbeee9" stroke="#efc4ba" stroke-width="2"/>
+          <rect x="26" y="18" width="68" height="84" rx="10" fill="#fff" stroke="#c8402a" stroke-width="2.5"/>
+          <text x="60" y="34" text-anchor="middle" font-size="9" font-weight="800" fill="#c8402a" font-family="system-ui,sans-serif">PHOTO QR</text>
+          <rect x="38" y="40" width="44" height="44" rx="4" fill="#1f1a1d"/>
+          <rect x="42" y="44" width="11" height="11" fill="#fff"/><rect x="45" y="47" width="5" height="5" fill="#c8402a"/>
+          <rect x="67" y="44" width="11" height="11" fill="#fff"/><rect x="70" y="47" width="5" height="5" fill="#c8402a"/>
+          <rect x="42" y="69" width="11" height="11" fill="#fff"/><rect x="45" y="72" width="5" height="5" fill="#c8402a"/>
+          <rect x="57" y="57" width="8" height="8" fill="#fff"/><rect x="68" y="66" width="8" height="8" fill="#fff"/>
+          <text x="60" y="95" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5d555b" font-family="system-ui,sans-serif">Tap the Link</text>
+        </svg>
+        <div>
+          <span class="gnum">3</span>
+          <h3>Scan their Photo QR</h3>
+          <p>After the session, point the Camera at the <b>Photo / GIF / 360 QR</b> on the booth screen and tap the link that pops up.</p>
+        </div>
+      </div>
+      <div class="guest-step">
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="8" y="8" width="104" height="104" rx="18" fill="#e6f4f1" stroke="#bfe3da" stroke-width="2"/>
+          <rect x="28" y="16" width="64" height="88" rx="12" fill="#1f1a1d"/>
+          <rect x="33" y="23" width="54" height="74" rx="7" fill="#fff"/>
+          <rect x="38" y="29" width="20" height="26" rx="3" fill="#f6c7a8"/>
+          <rect x="62" y="29" width="20" height="26" rx="3" fill="#bcd3ee"/>
+          <rect x="38" y="59" width="44" height="12" rx="3" fill="#f0e3c8"/>
+          <rect x="40" y="76" width="40" height="15" rx="7.5" fill="#1f6f62"/>
+          <text x="60" y="86.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">Save Photo</text>
+        </svg>
+        <div>
+          <span class="gnum" style="background:var(--ok);">4</span>
+          <h3>Tap &ldquo;Save photo&rdquo;</h3>
+          <p>The strip, solo shots, GIF or 360 video open in Safari/Chrome. <b>Save before leaving</b> &mdash; the link only works on the booth Wi-Fi.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout ok">
+      <b>Table sign tip:</b> Put the <b>WIFI QR sign</b> right beside the booth. Guests can join the booth Wi-Fi while waiting in line, so the Photo QR works the moment their session ends.
+    </div>
+  </section>
+
+  <section class="part on-only" id="guests-online">
+    <p class="kicker red">Part 3 · What guests do</p>
+    <h2>Guest flow in Online Mode: <em>just scan the photo QR</em></h2>
+    <p class="why">
+      No Wi-Fi to join, no app to install, no account to create. Works on any iPhone or Android guest phone with signal.
+    </p>
+
+    <div class="guest-grid three">
+      <div class="guest-step">
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="8" y="8" width="104" height="104" rx="18" fill="#fbeee9" stroke="#efc4ba" stroke-width="2"/>
+          <rect x="26" y="18" width="68" height="84" rx="10" fill="#fff" stroke="#c8402a" stroke-width="2.5"/>
+          <text x="60" y="34" text-anchor="middle" font-size="9" font-weight="800" fill="#c8402a" font-family="system-ui,sans-serif">PHOTO QR</text>
+          <rect x="38" y="40" width="44" height="44" rx="4" fill="#1f1a1d"/>
+          <rect x="42" y="44" width="11" height="11" fill="#fff"/><rect x="45" y="47" width="5" height="5" fill="#c8402a"/>
+          <rect x="67" y="44" width="11" height="11" fill="#fff"/><rect x="70" y="47" width="5" height="5" fill="#c8402a"/>
+          <rect x="42" y="69" width="11" height="11" fill="#fff"/><rect x="45" y="72" width="5" height="5" fill="#c8402a"/>
+          <rect x="57" y="57" width="8" height="8" fill="#fff"/><rect x="68" y="66" width="8" height="8" fill="#fff"/>
+          <text x="60" y="95" text-anchor="middle" font-size="8.5" font-weight="700" fill="#5d555b" font-family="system-ui,sans-serif">Scan to open</text>
+        </svg>
+        <div>
+          <span class="gnum">1</span>
+          <h3>Scan the Photo QR</h3>
+          <p>Open the phone <b>Camera</b> and point it at the QR on the booth screen. <b>Mobile data or any Wi-Fi is fine</b> &mdash; nothing to join. (Can&rsquo;t wait? They can <b>take a picture of the QR</b> and open it later.)</p>
+        </div>
+      </div>
+      <div class="guest-step">
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="8" y="8" width="104" height="104" rx="18" fill="#eef3fb" stroke="#cfdcf2" stroke-width="2"/>
+          <rect x="28" y="16" width="64" height="88" rx="12" fill="#1f1a1d"/>
+          <rect x="33" y="23" width="54" height="74" rx="7" fill="#fff"/>
+          <rect x="37" y="27" width="46" height="9" rx="3" fill="#eef3fb" stroke="#cfdcf2"/>
+          <text x="60" y="34" text-anchor="middle" font-size="5.5" font-weight="700" fill="#1b63c7" font-family="system-ui,sans-serif">photobooth4u.netlify.app/g/&hellip;</text>
+          <rect x="38" y="42" width="20" height="26" rx="3" fill="#f6c7a8"/>
+          <rect x="62" y="42" width="20" height="26" rx="3" fill="#bcd3ee"/>
+          <rect x="38" y="72" width="44" height="14" rx="3" fill="#f0e3c8"/>
+        </svg>
+        <div>
+          <span class="gnum" style="background:var(--blue);">2</span>
+          <h3>The gallery opens</h3>
+          <p>Their photos open in the phone&rsquo;s browser. If the booth is still uploading, the page says <i>&ldquo;Your photos are on their way&rdquo;</i> and refreshes by itself.</p>
+        </div>
+      </div>
+      <div class="guest-step">
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="8" y="8" width="104" height="104" rx="18" fill="#e6f4f1" stroke="#bfe3da" stroke-width="2"/>
+          <rect x="28" y="16" width="64" height="88" rx="12" fill="#1f1a1d"/>
+          <rect x="33" y="23" width="54" height="74" rx="7" fill="#fff"/>
+          <rect x="38" y="29" width="20" height="26" rx="3" fill="#f6c7a8"/>
+          <rect x="62" y="29" width="20" height="26" rx="3" fill="#bcd3ee"/>
+          <rect x="38" y="59" width="44" height="10" rx="3" fill="#f0e3c8"/>
+          <text x="60" y="76.5" text-anchor="middle" font-size="6" font-weight="700" fill="#c8402a" font-family="system-ui,sans-serif">Download by &hellip;</text>
+          <rect x="40" y="80" width="40" height="13" rx="6.5" fill="#1f6f62"/>
+          <text x="60" y="89" text-anchor="middle" font-size="7.5" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">Download</text>
+        </svg>
+        <div>
+          <span class="gnum" style="background:var(--ok);">3</span>
+          <h3>Download &mdash; now or at home</h3>
+          <p>Tap <b>Download</b> to save to the camera roll. The link keeps working for <b>7 days</b>, so guests can come back later from any place.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout blue">
+      <b>Tell your guests:</b> &ldquo;Scan the QR with your phone camera &mdash; you can also screenshot or take a photo of it and download your pictures at home within 7 days.&rdquo;
+    </div>
+  </section>
+
+  <!-- ============ 4. GALLERY ============ -->
+  <span class="anchor" id="gallery"></span>
+  <section class="part off-only" id="gallery-offline">
+    <p class="kicker blue">Part 4 · Where the gallery is</p>
+    <h2>Offline Mode: the gallery is <em>on your booth device</em></h2>
+
+    <div>
+      <p class="why">There&rsquo;s no online account to log into. Everything stays on the booth device, and guests only reach it through the booth Wi-Fi.</p>
+      <div class="grid-2">
+        <div class="panel-ok">
+          <h3>&#128241; Guests <span class="tag ok">No login</span></h3>
+          <ul>
+            <li>The Photo QR opens their photos straight from your booth (<code>http://192.168.x.x:47777/e/&hellip;</code>).</li>
+            <li>It works <b>only while they&rsquo;re on the booth Wi-Fi</b>. After they leave, the link won&rsquo;t open &mdash; remind them to tap <b>Save photo</b> before going.</li>
+          </ul>
+        </div>
+        <div class="panel-warm">
+          <h3>&#128187; You <span class="tag amber">On the device</span></h3>
+          <ul>
+            <li><span class="path">Setup &rarr; 6 Share &rarr; Gallery &amp; copies &rarr; Open photos folder</span> opens every event folder.</li>
+            <li><span class="path">Share &amp; QR &rarr; Browse &amp; Reprint</span> shows all photos; tap <b>Show guest QR</b> to bring a guest&rsquo;s QR back.</li>
+            <li>After the event, <b>copy the event folder to a USB drive or Google Drive</b> and send it to your client.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout amber">
+        <b>Offline-only codes have no online gallery.</b> If you open My Account with an offline-only code it says <i>&ldquo;Your events are on your laptop&rdquo;</i>. That&rsquo;s normal &mdash; want online galleries as well? <a href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a> to add Online Mode.
+      </div>
+    </div>
+  </section>
+
+  <section class="part on-only" id="gallery-online">
+    <p class="kicker blue">Part 4 · Where the gallery is</p>
+    <h2>Online Mode: the gallery is <em>online</em> &mdash; here&rsquo;s where to open it</h2>
+
+    <div>
+      <p class="why">Photos go to your online event gallery. Neither you nor your guests need to create an account &mdash; guests open it with the QR, and you open it with your access code.</p>
+
+      <div class="grid-2">
+        <div class="panel-blue">
+          <h3>&#128241; Guests <span class="tag blue">No login</span></h3>
+          <ul>
+            <li>Scan the <b>Photo QR</b> on the booth screen &rarr; the gallery opens at <code>photobooth4u.netlify.app/g/&hellip;</code></li>
+            <li>The same link works at home for <b>7 days</b> after the last photo of the event.</li>
+            <li>Page says <i>&ldquo;This page has expired&rdquo;</i>? The 7 days are over.</li>
+          </ul>
+        </div>
+        <div class="panel-ok">
+          <h3>&#128187; You &amp; your client <span class="tag ok">My Account</span></h3>
+          <ol>
+            <li>Open <a href="/myaccount/">photobooth4u.netlify.app/myaccount/</a> and type your access code &mdash; or go straight to <code>/myaccount/YOUR-CODE</code>. (It never uses up a device slot.)</li>
+            <li>Under <b>Your events</b>, find the event card.</li>
+            <li>Tap <b>Open gallery</b>, <b>Copy link</b> or <b>Show QR</b>.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="ui-mock" style="margin-top:14px;">
+        <p class="mock-cap">What the My Account page looks like (example event)</p>
+        <div class="ev-mock">
+          <div>
+            <h5>Anna &amp; Mark Wedding</h5>
+            <p class="sub">Last photo Dec 20, 9:42 PM &middot; 86 sessions<br><span class="del soon">Download by Dec 27, 9:42 PM</span></p>
+          </div>
+          <div class="ui-btns" style="margin:0;"><span class="ui-btn">Show QR</span><span class="ui-btn">Copy link</span><span class="ui-btn primary">Open gallery</span></div>
+        </div>
+        <p class="sub" style="margin-top:8px;font-size:12.6px;color:var(--dim);">The date turns <b style="color:var(--red)">red</b> when there are less than 2 days left. After that date the photos are deleted.</p>
+      </div>
+
+      <div class="grid-2" style="margin-top:14px;">
+        <div class="card">
+          <h3>&#128241; Other ways to open it</h3>
+          <ul>
+            <li>In the app: <span class="path">&#8943; More &rarr; Web dashboard &#8599;</span> opens My Account already signed in.</li>
+            <li>In the app: <span class="path">Setup &rarr; 6 Share &rarr; Share &amp; QR</span> &rarr; <b>Copy link</b> / <b>Download QR sign</b> / <b>Browse &amp; Reprint</b>.</li>
+            <li>The laptop app also keeps a <b>local copy</b> of every photo in <code>Pictures/photobooth4u/&lt;event&gt;</code>.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>&#128231; Send it to your client</h3>
+          <ul>
+            <li>Tap <b>Copy link</b> and send it by Messenger, email or SMS &mdash; <b>right after the event</b>.</li>
+            <li>Or fill in <b>Also share with my Google account</b> in Setup &rarr; 6 Share so the folder shows in your Google Drive under <i>Shared with me</i>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 style="margin:22px 0 4px;font-size:18px;">Who sees what? &mdash; &ldquo;After guests scan their QR&rdquo;</h3>
+      <p class="why" style="margin-bottom:0;">Pick this in <span class="path">Setup &rarr; 6 Share &rarr; Share &amp; QR</span>. It decides what the gallery shows when a guest scans.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Setting</th><th>What the guest sees</th><th>Good for</th></tr></thead>
+          <tbody>
+            <tr><td>Everyone&rsquo;s photos</td><td>The whole event gallery, with their own photo first.</td><td>Weddings, parties &mdash; guests love finding friends&rsquo; photos.</td></tr>
+            <tr><td>Mine first</td><td>Their own photos first, plus a <b>Show photos with other guests</b> button.</td><td>A good middle ground.</td></tr>
+            <tr><td>Only their own</td><td>Only their own photos. The event gallery and the <b>All photos</b> QR are closed to guests.</td><td>Private events, corporate, ID-style shoots. Pair it with <b>Lock booth</b>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. CHECKLIST & FIXES ============ -->
+  <span class="anchor" id="checklist"></span>
+  <section class="part off-only" id="checklist-offline">
+    <p class="kicker">Part 5 · Before doors open</p>
+    <h2>Offline Mode: event-day checklist &amp; quick fixes</h2>
+
+    <div class="check-grid">
+      <div class="check-item off-only"><div class="ico">1</div><h3>Check the green &#10003;</h3><p><b>Guests&rsquo; phones</b> in Setup &rarr; 6 Share shows <code>http://192.168.x.x:47777 &#10003;</code>.</p></div>
+      <div class="check-item off-only"><div class="ico">2</div><h3>Test with mobile data OFF</h3><p>Scan the Wi-Fi QR, shoot one test, scan the Photo QR, tap <b>Save</b>.</p></div>
+      <div class="check-item off-only"><div class="ico">3</div><h3>Print the WIFI QR sign</h3><p>Put it on the table. Keep the dock&rsquo;s <b>Wi-Fi</b> button ready too.</p></div>
+      <div class="check-item off-only"><div class="ico">4</div><h3>Keep the device awake</h3><p>Plug in the charger and turn off sleep/auto-lock so the booth Wi-Fi never drops.</p></div>
+    </div>
+
+    <div class="tbl-wrap" style="margin-top:16px;">
+      <table>
+        <thead><tr><th>Problem</th><th>Quick fix</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Guest scans the Photo QR but sees &ldquo;Site can&rsquo;t be reached&rdquo;</td>
+            <td>Their phone is on 4G/5G or another Wi-Fi. Have them re-join the <b>booth Wi-Fi</b>, tap <b>Stay Connected</b>, or turn mobile data OFF for a few seconds while saving.</td>
+          </tr>
+          <tr>
+            <td>iPhones keep dropping off the booth Wi-Fi</td>
+            <td>iOS may silently route links over 4G/5G on a no-internet Wi-Fi. Ask the guest to switch <b>Mobile Data OFF</b> for 5 seconds and reload. Windows hotspots also allow only <b>8 phones at once</b> &mdash; ask guests to disconnect after saving, or use a pocket Wi-Fi router for busy crowds.</td>
+          </tr>
+          <tr>
+            <td>App says &ldquo;Connect to the booth Wi-Fi to show the QR&rdquo;</td>
+            <td>The booth device isn&rsquo;t on any Wi-Fi yet. Turn ON <b>Make this laptop / tablet the booth Wi-Fi</b>, or connect it to a pocket router or phone hotspot (no internet needed).</td>
+          </tr>
+          <tr>
+            <td>Works at home but not at the hotel / mall</td>
+            <td>Venue Wi-Fi often blocks devices from reaching each other (&ldquo;client isolation&rdquo;). Turn ON the booth Wi-Fi so guests join <b>your</b> network instead.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="part on-only" id="checklist-online">
+    <p class="kicker">Part 5 · Before doors open</p>
+    <h2>Online Mode: event-day checklist &amp; quick fixes</h2>
+
+    <div class="check-grid">
+      <div class="check-item on-only"><div class="ico">1</div><h3>Test the venue internet</h3><p>Open a website on the booth device. Slow? Switch to a SIM hotspot.</p></div>
+      <div class="check-item on-only"><div class="ico">2</div><h3>Test with mobile data ON</h3><p>Shoot one test and scan the Photo QR on your own phone. The gallery should open.</p></div>
+      <div class="check-item on-only"><div class="ico">3</div><h3>Find it in My Account</h3><p>Confirm the event shows with its <b>Download by</b> date.</p></div>
+      <div class="check-item on-only"><div class="ico">4</div><h3>Send the link after</h3><p>Copy the gallery link to your client the same night &mdash; 7 days goes fast.</p></div>
+    </div>
+
+    <div class="tbl-wrap" style="margin-top:16px;">
+      <table>
+        <thead><tr><th>Problem</th><th>Quick fix</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Page says &ldquo;Your photos are on their way&rdquo;</td>
+            <td>The booth is still uploading. Keep the page open &mdash; it checks again every few seconds by itself. If it takes minutes, check the booth&rsquo;s internet.</td>
+          </tr>
+          <tr>
+            <td>Page says &ldquo;Can&rsquo;t load the photos&rdquo;</td>
+            <td>The guest&rsquo;s phone has no signal. Ask them to check their internet and tap <b>Try again</b>.</td>
+          </tr>
+          <tr>
+            <td>Venue internet drops mid-event</td>
+            <td>Keep shooting &mdash; photos wait in the booth&rsquo;s queue and upload again when the signal returns. Don&rsquo;t close the app until they&rsquo;re up.</td>
+          </tr>
+          <tr>
+            <td>&ldquo;This gallery is private&rdquo;</td>
+            <td>The event is set to <b>Only their own</b>. Guests must scan <b>their own</b> session QR at the booth; the event link is for you.</td>
+          </tr>
+          <tr>
+            <td>&ldquo;This page has expired&rdquo;</td>
+            <td>Online photos are kept <b>7 days</b> after the last photo of the event. Open the event folder on the booth laptop (<code>Pictures/photobooth4u</code>) for a copy.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <div class="more-guides">
+      <a href="/how-to-setup/"><b>Complete Setup Guide</b><span>Every Setup tab, step by step</span></a>
+      <a href="/how-to-offline-qr/"><b>Offline QR &amp; Booth Wi-Fi Guide</b><span>Per-device booth Wi-Fi steps &amp; fixes</span></a>
+      <a href="/myaccount/"><b>My Account &amp; Events</b><span>Your online galleries, links &amp; devices</span></a>
+    </div>
+    <div class="help-box">
+      <div>
+        <h3>Not sure which mode fits your event?</h3>
+        <p>Tell us the venue and your device (Windows, Mac, Android or iPad) &mdash; we&rsquo;ll help you pick and set it up.</p>
+      </div>
+      <a class="help-btn" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message photobooth4u</a>
+    </div>
+    photobooth4u &middot; Offline Mode &amp; Online Mode Guide &middot; Press <b>Ctrl+P</b> (or <b>Cmd+P</b>) to save as PDF &mdash; the PDF includes both modes.
+  </footer>
+</main>
+
+<script>
+  (function () {
+    var guide = document.getElementById('guide');
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab-btn[data-tab]'));
+    var mockOff = document.getElementById('mockOffBtn');
+    var mockOn = document.getElementById('mockOnBtn');
+    var MODES = ['offline', 'online', 'both'];
+
+    function selectMode(mode, focus) {
+      if (MODES.indexOf(mode) < 0) mode = 'offline';
+      guide.setAttribute('data-mode', mode);
+      guide.setAttribute('aria-labelledby', 'tab-' + mode);
+      tabs.forEach(function (btn) {
+        var on = btn.getAttribute('data-tab') === mode;
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        btn.setAttribute('tabindex', on ? '0' : '-1');
+        if (on && focus) btn.focus();
+      });
+      if (mockOff) mockOff.classList.toggle('primary', mode === 'offline');
+      if (mockOn) mockOn.classList.toggle('blue', mode === 'online');
+      try {
+        var u = new URL(location.href);
+        u.searchParams.set('mode', mode);
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+      } catch (e) { }
+    }
+
+    tabs.forEach(function (btn, i) {
+      btn.addEventListener('click', function () { selectMode(btn.getAttribute('data-tab')); });
+      btn.addEventListener('keydown', function (ev) {
+        var next = -1;
+        if (ev.key === 'ArrowRight') next = (i + 1) % tabs.length;
+        else if (ev.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+        else if (ev.key === 'Home') next = 0;
+        else if (ev.key === 'End') next = tabs.length - 1;
+        if (next >= 0) { ev.preventDefault(); selectMode(tabs[next].getAttribute('data-tab'), true); }
+      });
+    });
+
+    var start = 'offline';
+    try { start = new URLSearchParams(location.search).get('mode') || 'offline'; } catch (e) { }
+    selectMode(start);
+  })();
+</script>
+<script src="/assets/support-widget.js" defer></script>
+</body>
+</html>

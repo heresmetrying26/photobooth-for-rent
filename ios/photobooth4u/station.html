@@ -883,6 +883,8 @@
     var SLUG = "__SLUG__";
     var PINNED = "__PINNED__" === "true";
     var files = [], currentFilter = 'all', activeItem = null, activePageUrl = '', activeSessionCount = 1, timerId = null, timeLeft = 35;
+    // 360 Settings > Guest QR = "whole event": { on, local: '/e/<slug>/', online: 'https://.../g/<Drive folder>' } (from /station/list).
+    var eventQr = null;
     var guestWifi = null; // { ssid, pass } from /station/list, set in the 360 app's Sharing Station card
     // Default mode is pure LumaShare Session Mode (Standby + auto-pop current session only).
     // Guests/operators can also toggle Gallery Mode anytime via the header button or ?gallery=1.
@@ -1043,8 +1045,8 @@
           : it.kind === 'gif'
             ? { title: 'Scan to save this GIF', description: 'Scan the QR code or open the link to save this GIF.' }
             : { title: 'Scan to save your photo', description: 'Scan the QR code or open the link to save your photo.' };
-      if (shareTitle) shareTitle.textContent = mediaCopy.title;
-      if (shareDescription) shareDescription.textContent = mediaCopy.description;
+      if (shareTitle) { shareTitle.textContent = mediaCopy.title; shareTitle.setAttribute('data-media', mediaCopy.title); }
+      if (shareDescription) { shareDescription.textContent = mediaCopy.description; shareDescription.setAttribute('data-media', mediaCopy.description); }
 
       if (it.kind === 'video' || it.kind === 'guestbook') {
         med.innerHTML = '<video src="' + it.url + '"' + (it.thumbUrl ? ' poster="' + it.thumbUrl + '"' : '') + ' preload="auto" controls autoplay loop playsinline></video>';
@@ -1151,6 +1153,23 @@
       el.className = 'share-msg' + (cls ? ' ' + cls : '');
     }
 
+    // 360 Settings > Guest QR. "One per video" (default): every video has its own QR. "Whole event": one QR and link open the
+    // event page with every video: the online gallery when the phone is online with a Drive folder, else the booth Wi-Fi page.
+    function eventTarget() {
+      if (!eventQr || !eventQr.on) return null;
+      var online = (eventQr.online && navigator.onLine !== false) ? String(eventQr.online) : '';
+      var url = online || (eventQr.local ? location.origin + eventQr.local : '');
+      return url ? { url: url, online: !!online } : null;
+    }
+    // Where this video's QR, link box and Copy / WhatsApp / Email buttons point.
+    function shareTargetFor(it) {
+      var ev = eventTarget();
+      if (ev) return { url: ev.url, online: ev.online, event: true };
+      var onlineUrl = (it && it.onlineUrl) ? it.onlineUrl : '';
+      var hasOnline = !!onlineUrl && navigator.onLine !== false;
+      return { url: hasOnline ? onlineUrl : activePageUrl, online: hasOnline, event: false };
+    }
+
     function syncStationShareControls(it, localPageUrl) {
       activePageUrl = localPageUrl || '';
       var shareBtn = document.getElementById('mShareFile');
@@ -1195,9 +1214,21 @@
     // Before, the QR was always the Wi-Fi link: a guest's Android phone on mobile data could not open it.
     // poll() calls this again when the cloud link arrives while the modal is open; it never clears what a guest typed.
     function showShareTarget(it) {
-      var onlineUrl = (it && it.onlineUrl) ? it.onlineUrl : '';
-      var hasOnline = !!onlineUrl && navigator.onLine !== false;
-      var displayUrl = hasOnline ? onlineUrl : activePageUrl;
+      var tgt = shareTargetFor(it);
+      var hasOnline = tgt.online;
+      var displayUrl = tgt.url;
+      // The heading follows the setting too (render() writes the one-video wording and keeps it in data-media).
+      var shTitle = document.getElementById('mShareTitle');
+      var shDesc = document.getElementById('mShareDescription');
+      if (shTitle && shDesc) {
+        if (tgt.event) {
+          shTitle.textContent = 'Scan to see all videos from this event';
+          shDesc.textContent = 'Scan the QR code or open the link to watch and save every video from this event.';
+        } else if (shTitle.getAttribute('data-media')) {
+          shTitle.textContent = shTitle.getAttribute('data-media');
+          shDesc.textContent = shDesc.getAttribute('data-media') || shDesc.textContent;
+        }
+      }
       var linkIn = document.getElementById('mLinkInput');
       var linkBox = document.getElementById('mLinkBox');
       if (linkIn) linkIn.value = displayUrl ? displayUrl.replace(/^https?:\/\//i, '') : '';
@@ -1207,7 +1238,16 @@
       // working once the guest leaves, and the iPad screen needs the room for the two QRs.
       if (onlineBox) onlineBox.style.display = (displayUrl && (hasOnline || !guestWifi)) ? 'flex' : 'none';
       var qrNote = document.getElementById('mQrNote');
-      if (qrNote) qrNote.style.display = (!hasOnline && activeSessionCount > 1) ? 'block' : 'none';
+      if (qrNote) {
+        if (tgt.event) {
+          if (!qrNote.getAttribute('data-ev')) { qrNote.setAttribute('data-sess', qrNote.textContent || ''); qrNote.setAttribute('data-ev', '1'); }
+          qrNote.textContent = 'One QR opens every video of this event.';
+          qrNote.style.display = 'block';
+        } else {
+          if (qrNote.getAttribute('data-ev')) { qrNote.textContent = qrNote.getAttribute('data-sess') || ''; qrNote.removeAttribute('data-ev'); }
+          qrNote.style.display = (!hasOnline && activeSessionCount > 1) ? 'block' : 'none';
+        }
+      }
       // Offline booth with a guest Wi-Fi set: "1 Join the Wi-Fi" QR beside "2 Save your video".
       var showWifi = !hasOnline && !!guestWifi;
       var steps = document.getElementById('mQrSteps');
@@ -1219,7 +1259,7 @@
       var vText = document.getElementById('mVideoStepText');
       if (vText) {
         var kind = it && it.kind;
-        vText.textContent = kind === 'video' ? 'Save your video' : kind === 'guestbook' ? 'Save your message' : kind === 'gif' ? 'Save your GIF' : 'Save your photo';
+        vText.textContent = tgt.event ? 'See all event videos' : kind === 'video' ? 'Save your video' : kind === 'guestbook' ? 'Save your message' : kind === 'gif' ? 'Save your GIF' : 'Save your photo';
       }
       var wifiTip = document.getElementById('mWifiTip');
       if (wifiTip) wifiTip.style.display = showWifi ? 'block' : 'none';
@@ -1265,7 +1305,7 @@
     if (mCopyLinkBtn) {
       mCopyLinkBtn.addEventListener('click', async function () {
         resetTimer();
-        var target = (activeItem && activeItem.onlineUrl && navigator.onLine !== false) ? activeItem.onlineUrl : activePageUrl;
+        var target = shareTargetFor(activeItem).url;
         if (!target) return;
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1304,13 +1344,14 @@
     if (mWaBtn) {
       mWaBtn.addEventListener('click', function () {
         resetTimer();
-        var shareUrl = ((activeItem && activeItem.onlineUrl) && navigator.onLine !== false) ? activeItem.onlineUrl : activePageUrl;
+        var tgtW = shareTargetFor(activeItem);
+        var shareUrl = tgtW.url;
         if (!shareUrl) { setShareMsg('No share link available yet.', 'err'); return; }
         var phone = normalizeWhatsAppPhone(document.getElementById('mWaInput').value);
         if (!phone) { setShareMsg('Enter a valid WhatsApp number (e.g. 09171234567).', 'err'); return; }
         var evTitle = currentStationTitle();
         var kind = activeItem && activeItem.kind === 'video' ? '360 video' : activeItem && activeItem.kind === 'gif' ? 'GIF' : 'photo';
-        var msg = 'Here is your ' + kind + ' from ' + evTitle + ': ' + shareUrl;
+        var msg = (tgtW.event ? 'Here are all the 360 videos from ' + evTitle : 'Here is your ' + kind + ' from ' + evTitle) + ': ' + shareUrl;
         var isMob = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '');
         var target = (isMob ? 'whatsapp://send?phone=' : 'https://wa.me/') + encodeURIComponent(phone) + (isMob ? '&text=' : '?text=') + encodeURIComponent(msg);
         setShareMsg('Opening WhatsApp…', 'ok');
@@ -1323,8 +1364,10 @@
     if (mMailBtn) {
       mMailBtn.addEventListener('click', async function () {
         resetTimer();
-        var onlineUrl = (activeItem && activeItem.onlineUrl) || '';
-        var shareUrl = (onlineUrl && navigator.onLine !== false) ? onlineUrl : activePageUrl;
+        var tgtM = shareTargetFor(activeItem);
+        // The server's email is written for one video, so an event link goes through the phone's Mail app instead.
+        var onlineUrl = (!tgtM.event && activeItem && activeItem.onlineUrl) || '';
+        var shareUrl = tgtM.url;
         if (!shareUrl) { setShareMsg('No share link available yet.', 'err'); return; }
         var to = String(document.getElementById('mMailInput').value || '').trim();
         if (!/^[^\s@<>"']+@[^\s@<>"']+\.[A-Za-z]{2,24}$/.test(to)) {
@@ -1334,7 +1377,7 @@
         var evTitle = currentStationTitle();
         var kind = activeItem && activeItem.kind === 'video' ? '360 video' : activeItem && activeItem.kind === 'gif' ? 'GIF' : 'photo';
         if (!onlineUrl || navigator.onLine === false) {
-          location.href = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(evTitle + ' — Your ' + kind) + '&body=' + encodeURIComponent(shareUrl);
+          location.href = 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(tgtM.event ? evTitle + ' — All 360 videos' : evTitle + ' — Your ' + kind) + '&body=' + encodeURIComponent(shareUrl);
           setShareMsg('Opening Mail app with Wi-Fi link…', 'ok');
           return;
         }
@@ -1419,6 +1462,11 @@
           if (JSON.stringify(nextWifi) !== JSON.stringify(guestWifi)) {
             guestWifi = nextWifi;
             renderStandbyWifi();
+            if (activeItem) showShareTarget(activeItem);
+          }
+          var nextEvQr = (j.eventQr && typeof j.eventQr === 'object') ? { on: !!j.eventQr.on, local: String(j.eventQr.local || ''), online: String(j.eventQr.online || '') } : null;
+          if (JSON.stringify(nextEvQr) !== JSON.stringify(eventQr)) {
+            eventQr = nextEvQr;
             if (activeItem) showShareTarget(activeItem);
           }
           if (!PINNED && j.slug && j.slug !== SLUG) {

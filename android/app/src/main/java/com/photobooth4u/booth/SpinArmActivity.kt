@@ -2566,6 +2566,24 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
         }
         body.addView(threshReadoutLabel); body.addView(threshSeek); body.addView(liveGyroLabel); body.addView(calInSettingsBtn); body.addView(saveGallerySwitch)
 
+        // Guest QR: one per video (default) or one for the whole event (the event page with every video of this event).
+        val qrEventSwitch = Switch(this).apply {
+            text = "Guest QR: one for the whole event"
+            setTextColor(Color.WHITE)
+            isChecked = store.spinQrWholeEvent
+            setOnCheckedChangeListener { _, c ->
+                store.spinQrWholeEvent = c
+                showToast(if (c) "✓ One QR for the whole event" else "✓ One QR per video")
+            }
+        }
+        val qrEventNote = TextView(this).apply {
+            text = "Off: each guest scans their own video. On: one QR opens every video of this event (everyone sees every video), handy for the client."
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#A49FA9"))
+            setPadding(0, px(2), 0, px(6))
+        }
+        body.addView(qrEventSwitch); body.addView(qrEventNote)
+
         // All saved videos of an event in one list: Select all, then Share or Save all to the Gallery.
         val eventVideosBtn = hudBtn("📁 Event videos: share or save a whole event", "#1F5238") { SpinEventVideosActivity.open(this) }
         eventVideosBtn.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(44)).apply { topMargin = px(10) }
@@ -3345,16 +3363,20 @@ class SpinArmActivity : AppCompatActivity(), SensorEventListener {
 
     private fun openQuickShare(share: ReadyShare) {
         val lanBase = store.lanBase()
+        // Settings > Guest QR: "whole event" shows the event page (every video of the event) instead of this one video's page.
+        val wholeEvent = store.spinQrWholeEvent
+        val eventLinks = store.spinEventLinks(share.slug)
         shownShare = share
         SpinQuickShareActivity.closedBySpin = false
         val i = Intent(this, SpinQuickShareActivity::class.java).apply {
             putExtra(SpinQuickShareActivity.EXTRA_VIDEO_PATH, share.videoPath)
-            putExtra(SpinQuickShareActivity.EXTRA_LOCAL_PAGE_URL, if (lanBase.isNotEmpty()) "$lanBase${share.pageUrl}" else "")
+            putExtra(SpinQuickShareActivity.EXTRA_WHOLE_EVENT, wholeEvent)
+            putExtra(SpinQuickShareActivity.EXTRA_LOCAL_PAGE_URL, if (wholeEvent) eventLinks.first else if (lanBase.isNotEmpty()) "$lanBase${share.pageUrl}" else "")
             putExtra(SpinQuickShareActivity.EXTRA_STATION_URL, store.stationUrl())
             putExtra(SpinQuickShareActivity.EXTRA_EVENT_TITLE, share.eventTitle)
             putExtra(SpinQuickShareActivity.EXTRA_SLUG, share.slug)
             putExtra(SpinQuickShareActivity.EXTRA_FILENAME, share.filename)
-            putExtra(SpinQuickShareActivity.EXTRA_ONLINE_URL, PBLocal.onlineShareUrl(share.slug, share.filename))
+            putExtra(SpinQuickShareActivity.EXTRA_ONLINE_URL, if (wholeEvent) eventLinks.second else PBLocal.onlineShareUrl(share.slug, share.filename))
             putExtra(SpinQuickShareActivity.EXTRA_SPIN_START_DPS, if (isThresholdCalibrated && armConfig.trigger == "arm") startThresholdDps else 0.0)
         }
         startActivity(i)

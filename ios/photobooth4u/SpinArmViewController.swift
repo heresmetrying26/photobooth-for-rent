@@ -1802,14 +1802,20 @@ final class SpinArmViewController: UIViewController,
             return
         }
         let lanBase = PBLocal.shared.lanBase()
+        // Settings > Guest QR: "Whole event" shows the event page (every video of the event) instead of this one video's page.
+        let wholeEvent = PBLocal.shared.spinQrWholeEvent
+        let eventLinks = PBLocal.shared.spinEventLinks(slug: share.slug)
         let vc = SpinQuickShareViewController(
             videoURL: share.videoURL,
-            localPageURL: lanBase.isEmpty ? "" : "\(lanBase)\(share.pageUrl)",
+            localPageURL: wholeEvent ? eventLinks.local : (lanBase.isEmpty ? "" : "\(lanBase)\(share.pageUrl)"),
             stationURL: PBLocal.shared.stationUrl(),
             eventTitle: share.eventTitle,
             slug: share.slug,
             filename: share.filename,
-            initialOnlineURL: PBLocal.shared.onlineShareUrl(slug: share.slug, filename: share.filename)
+            initialOnlineURL: wholeEvent
+                ? (eventLinks.online.isEmpty ? nil : eventLinks.online)
+                : PBLocal.shared.onlineShareUrl(slug: share.slug, filename: share.filename),
+            wholeEvent: wholeEvent
         )
         vc.onDone = { [weak self] in
             guard let self = self else { return }
@@ -3474,6 +3480,14 @@ final class SpinArmViewController: UIViewController,
         present(SpinEventVideosViewController(), animated: true)
     }
 
+    /// Settings > Guest QR: one QR per video (default), or one QR for the whole event (the event page with every video).
+    /// Read each time a QR is shown (the QR screen and the Sharing Station), so it applies from the next QR.
+    @objc private func didChangeQrMode(_ sender: UISegmentedControl) {
+        let whole = (sender.selectedSegmentIndex == 1)
+        PBLocal.shared.spinQrWholeEvent = whole
+        showToast(whole ? "✓ One QR for the whole event" : "✓ One QR per video")
+    }
+
     @objc private func didTapRetryPending() {
         refreshPendingQueueFromDisk()
         if sendUrl.isEmpty {
@@ -4156,6 +4170,27 @@ final class SpinArmViewController: UIViewController,
         saveRow.axis = .horizontal
         saveRow.alignment = .center
 
+        // Guest QR: one per video (default), or one for the whole event (the event page: every video of this event).
+        let qrModeLbl = UILabel()
+        qrModeLbl.text = "Guest QR code"
+        qrModeLbl.font = .systemFont(ofSize: 14, weight: .medium)
+        qrModeLbl.textColor = .white
+        let qrModeSeg = UISegmentedControl(items: ["One per video", "Whole event"])
+        qrModeSeg.selectedSegmentIndex = PBLocal.shared.spinQrWholeEvent ? 1 : 0
+        qrModeSeg.selectedSegmentTintColor = UIColor(red: 0.79, green: 0.24, blue: 0.15, alpha: 1)
+        qrModeSeg.setTitleTextAttributes([.foregroundColor: UIColor.white, .font: UIFont.systemFont(ofSize: 13, weight: .bold)], for: .selected)
+        qrModeSeg.setTitleTextAttributes([.foregroundColor: UIColor(white: 0.85, alpha: 1), .font: UIFont.systemFont(ofSize: 13, weight: .semibold)], for: .normal)
+        qrModeSeg.backgroundColor = UIColor(white: 1, alpha: 0.10)
+        qrModeSeg.addTarget(self, action: #selector(didChangeQrMode(_:)), for: .valueChanged)
+        let qrModeNote = UILabel()
+        qrModeNote.text = "One per video: each guest scans their own video. Whole event: one QR opens every video of this event (everyone sees every video), handy for the client."
+        qrModeNote.font = .systemFont(ofSize: 11.5, weight: .regular)
+        qrModeNote.textColor = UIColor(white: 0.76, alpha: 1)
+        qrModeNote.numberOfLines = 0
+        let qrModeStack = UIStackView(arrangedSubviews: [qrModeLbl, qrModeSeg, qrModeNote])
+        qrModeStack.axis = .vertical
+        qrModeStack.spacing = 6
+
         // All saved videos of an event in one list: Select all, then Share or Save all to Photos.
         let eventVideosBtn = UIButton(type: .system)
         eventVideosBtn.setTitle("📁 Event videos: share or save a whole event", for: .normal)
@@ -4257,7 +4292,7 @@ final class SpinArmViewController: UIViewController,
         let stack = UIStackView(arrangedSubviews: [
             headerRow, note, modeSeg, standaloneSettingsStack,
             threshReadoutLabel, threshSlider, liveGyroSettingsLabel,
-            calInSettingsBtn, saveRow, eventVideosBtn, deskSettingsStack, updateCard, doneBtn
+            calInSettingsBtn, saveRow, qrModeStack, eventVideosBtn, deskSettingsStack, updateCard, doneBtn
         ])
         stack.axis = .vertical
         stack.spacing = 10

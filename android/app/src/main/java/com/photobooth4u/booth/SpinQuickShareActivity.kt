@@ -50,6 +50,8 @@ class SpinQuickShareActivity : AppCompatActivity() {
         const val EXTRA_SLUG = "slug"
         const val EXTRA_FILENAME = "filename"
         const val EXTRA_ONLINE_URL = "online_url"
+        /** 360 Settings > Guest QR = whole event: the QR, link and messages are about the event page (all its videos), not this video. */
+        const val EXTRA_WHOLE_EVENT = "whole_event"
         /** The 360 screen's spin trigger (°/s); 0 = do not watch the arm. */
         const val EXTRA_SPIN_START_DPS = "spin_start_dps"
         /** Set when the next guest's spin closed this screen, so the 360 screen keeps a "Show QR" button for it. */
@@ -206,6 +208,8 @@ class SpinQuickShareActivity : AppCompatActivity() {
     private var slug: String = ""
     private var filename: String = ""
     private var onlineShareUrl: String = ""
+    /** Guest QR = whole event: the QR and messages are the event page; this video's own cloud link must not replace them. */
+    private var wholeEvent: Boolean = false
     private var isMuted: Boolean = true
     private var activePlayer: MediaPlayer? = null
 
@@ -279,6 +283,7 @@ class SpinQuickShareActivity : AppCompatActivity() {
         slug = intent.getStringExtra(EXTRA_SLUG) ?: ""
         filename = intent.getStringExtra(EXTRA_FILENAME) ?: videoFile.name
         onlineShareUrl = intent.getStringExtra(EXTRA_ONLINE_URL) ?: ""
+        wholeEvent = intent.getBooleanExtra(EXTRA_WHOLE_EVENT, false)
 
         currentVisible = this
         buildUI()
@@ -645,13 +650,15 @@ class SpinQuickShareActivity : AppCompatActivity() {
 
         val online = PBLocal.ensureActive(this).isOnline()
         if (onlineShareUrl.isNotEmpty() && online) {
-            qrSubLabel.text = "Scan QR or type the link below (cloud ready)"
+            qrSubLabel.text = if (wholeEvent) "One QR opens every 360 video of this event (cloud ready)"
+            else "Scan QR or type the link below (cloud ready)"
             onlineControlsBox.visibility = View.VISIBLE
             onlineStatusLabel.text = "☁️ Online: WhatsApp & Email ready"
             onlineStatusLabel.setTextColor(Color.parseColor("#8CD9AD"))
         } else {
             qrSubLabel.text = if (localPageUrl.isEmpty())
                 "Join Wi-Fi/Hotspot for QR download, or tap Quick Share below"
+            else if (wholeEvent) "One QR opens every 360 video of this event. Guest phone must be on the booth Wi-Fi: join it first, then scan"
             else "Guest phone must be on the booth Wi-Fi: join it first, then scan"
             onlineControlsBox.visibility = if (localPageUrl.isEmpty()) View.GONE else View.VISIBLE
             if (onlineStatusLabel.text.isNullOrBlank()) {
@@ -690,7 +697,8 @@ class SpinQuickShareActivity : AppCompatActivity() {
             feedbackLabel.text = "Enter a valid WhatsApp number (e.g. 09171234567)."
             return
         }
-        val msg = "Here is your 360 video from $eventTitle: $shareUrl"
+        val msg = if (wholeEvent) "Here are all the 360 videos from $eventTitle: $shareUrl"
+        else "Here is your 360 video from $eventTitle: $shareUrl"
         val appUri = Uri.parse("whatsapp://send?phone=${encodeQueryValue(phone)}&text=${encodeQueryValue(msg)}")
         val webUri = Uri.parse("https://wa.me/${encodeQueryValue(phone)}?text=${encodeQueryValue(msg)}")
         try {
@@ -707,8 +715,10 @@ class SpinQuickShareActivity : AppCompatActivity() {
 
     private fun sendEmail() {
         val online = PBLocal.ensureActive(this).isOnline()
-        val hasCloud = online && onlineShareUrl.isNotEmpty()
-        val shareUrl = if (hasCloud) onlineShareUrl else localPageUrl
+        val cloudLink = if (online) onlineShareUrl else ""
+        // The server's email is written for one video: an event link goes through the phone's own Email app instead.
+        val hasCloud = cloudLink.isNotEmpty() && !wholeEvent
+        val shareUrl = cloudLink.ifEmpty { localPageUrl }
         if (shareUrl.isEmpty()) {
             feedbackLabel.text = "Join Wi-Fi or connect online to get a share link."
             return
@@ -719,8 +729,9 @@ class SpinQuickShareActivity : AppCompatActivity() {
             return
         }
         if (!hasCloud) {
-            val subj = "$eventTitle — Your 360 Video"
-            val bodyTxt = "Watch and save your 360 video (connect to booth Wi-Fi):\n\n$shareUrl"
+            val subj = if (wholeEvent) "$eventTitle — All 360 videos" else "$eventTitle — Your 360 Video"
+            val bodyTxt = if (wholeEvent) "Watch and save all the 360 videos from this event:\n\n$shareUrl"
+            else "Watch and save your 360 video (connect to booth Wi-Fi):\n\n$shareUrl"
             val mailto = Uri.parse(
                 "mailto:${Uri.encode(to)}?subject=${encodeQueryValue(subj)}&body=${encodeQueryValue(bodyTxt)}"
             )
@@ -802,7 +813,8 @@ class SpinQuickShareActivity : AppCompatActivity() {
         val local = PBLocal.ensureActive(this)
         val ctx = PBLocal.spinContext
         val licStr = ctx.licence.ifEmpty { AppLicence(applicationContext).currentLicenceString() ?: "" }
-        if (onlineShareUrl.isNotEmpty()) return
+        // Whole event: onlineShareUrl is the event page, so it says nothing about this clip being uploaded yet.
+        if (!wholeEvent && onlineShareUrl.isNotEmpty()) return
         if (!local.isOnline() || ctx.driveFolderId.isEmpty() || ctx.folderKey.isEmpty() || licStr.isEmpty()) return
         if (videoFile.length() <= 27L * 1024L * 1024L) {
             onlineStatusLabel.text = "☁️ Syncing to cloud for WhatsApp & Email…"
@@ -811,7 +823,7 @@ class SpinQuickShareActivity : AppCompatActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (cloudUrl.isNotEmpty()) {
-                    onlineShareUrl = cloudUrl
+                    if (!wholeEvent) onlineShareUrl = cloudUrl      // whole event keeps the event page as the QR
                     refreshShareState()
                 } else {
                     onlineStatusLabel.text = statusNote

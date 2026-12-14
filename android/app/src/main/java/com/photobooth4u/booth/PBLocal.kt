@@ -1196,6 +1196,24 @@ class PBLocal(private val ctx: Context) {
         return if (base.isNotEmpty()) "$base/station" else ""
     }
 
+    /** 360 Settings > Guest QR. false = one QR per video (the default), true = one QR for the whole event. */
+    var spinQrWholeEvent: Boolean
+        get() = ctx.getSharedPreferences("pb4u_spin_qr", Context.MODE_PRIVATE).getBoolean("whole_event", false)
+        set(value) { ctx.getSharedPreferences("pb4u_spin_qr", Context.MODE_PRIVATE).edit().putBoolean("whole_event", value).apply() }
+
+    /**
+     * Where "one QR for the whole event" points: first the booth Wi-Fi event page (opens on a phone on the booth Wi-Fi),
+     * second the online event gallery (opens on any phone; only while this phone is online with a Drive folder set).
+     * Either is "" when it is not available.
+     */
+    fun spinEventLinks(slug: String): Pair<String, String> {
+        val lan = lanBase()
+        val local = if (lan.isEmpty() || slug.isEmpty()) "" else "$lan/e/$slug/"
+        val folder = spinContext.driveFolderId
+        val online = if (isOnline() && folder.isNotEmpty()) "${AppLicence.SERVER}/g/$folder" else ""
+        return local to online
+    }
+
     // Booth Wi-Fi for guests, set in the 360 Sharing Station card. The Sharing Station shows it as a Wi-Fi join QR
     // (step 1, before the video QR), so guests of an offline booth join the right network with one scan.
     private fun guestWifiPrefs() = ctx.getSharedPreferences("photobooth_prefs", Context.MODE_PRIVATE)

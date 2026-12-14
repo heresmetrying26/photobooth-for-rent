@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-14 - Release Desktop 1.1.186 / Android 1.2.101 / iPad & iPhone 1.1.107 / Website: own GIF frame, sharper GIF/MP4, paid-cancel warning
+
+- **Shipped (two commits from other sessions, cherry-picked onto main):** custom uploaded GIF/slideshow frame design + GIF colour/sharpness and MP4 quality work (`scripts/test-gif-design-frame.mjs`); warning before cancelling a voucher/paid session with a retake option, Retake and Cancel separated, confirm before clearing the Photographer Desk photo list or Photoman prints list (`scripts/test-cancel-and-desk-warnings.mjs`).
+- **Also reaches Android/iPad now:** the Desktop 1.1.185 DNP/dye-sub strip alignment + 4x6 double-strip cut fix (`ad29c02e`), in the apps' bundled booth page.
+- **CI:** `spinarm-android.yml` retries the website APK copy and fails if it never lands (`98127fc0`).
+- **Not tried:** real GIF from a camera, real paid session, real printer or tablet.
+
 ## 2026-12-14 - Release Desktop 1.1.185
 
 - **Ships:** 32559988 (warn on non-paper printers: `isNoPaperPrinter` in `protected/src/booth.src.html`, matched by name) and ad29c02e (DNP / dye-sub strip alignment sync, 4x6 double-strip auto-cut; already live on the website) to the laptop app.

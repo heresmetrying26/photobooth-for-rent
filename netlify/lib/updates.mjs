@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.186', date: '2026-12-14' },
   { version: '1.1.185', date: '2026-12-14' },
   { version: '1.1.184', date: '2026-12-13' },
   { version: '1.1.183', date: '2026-12-13' },
@@ -476,6 +477,16 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-14', title: 'Desktop 1.1.186, Android 1.2.101, iPad & iPhone 1.1.107 & Website: your own GIF frame, sharper GIFs, a warning before a paid session is cancelled', for: ['website', 'app', 'android', 'ipad'], app: '1.1.186', android: '1.2.101', ipad: '1.1.107',
+    items: [
+      '🖼️ Your own GIF frame: under GIF frame layout, pick Uploaded design and upload a PNG or JPG frame just for your GIF or slideshow, or reuse one from Your frames. It is separate from the print choices, so guests do not see it. Transparent borders and frames with white or transparent photo windows work.',
+      '✨ Sharper GIFs: smoother colours and clearer detail, and the MP4 video version is sharper too. For the best quality on Facebook or Instagram, choose MP4 Video as the GIF format.',
+      '⚠️ Paid and voucher sessions: tapping Cancel now warns the guest that the voucher or payment has already been used and cannot be used again, and offers a retake instead. Retake and Cancel are also further apart, so guests do not tap the wrong one.',
+      '🧹 Photographer Desk and Photoman: clearing the photo list or the prints list now asks first, and says how many photos are not printed yet or have edits. Your original files are not touched.',
+      '✂️ Android tablets and iPads: 2×6 strips on DNP and other dye-sublimation printers now use your changes to alignment, size, Middle cut and colour from the next print, and 4×6 frames you marked as Strips are now cut in two. Laptops got this in 1.1.185.'
+    ]
+  },
   {
     date: '2026-12-14', title: 'Desktop 1.1.185: a warning when the chosen printer will not print on paper, and 2×6 strip fixes for DNP printers', for: ['website', 'app'], app: '1.1.185',
     items: [

@@ -1259,8 +1259,8 @@ export async function encodeGifMp4({ frames, schedule, width, height, repeats = 
     const cyclePath = join(workDir, 'cycle.mp4');
     const outPath = join(workDir, 'out.mp4');
     const vf = (wEven && hEven)
-      ? 'scale=' + wEven + ':' + hEven + ':flags=lanczos'
-      : 'scale=trunc(iw/2)*2:trunc(ih/2)*2';
+      ? 'scale=' + wEven + ':' + hEven + ':flags=lanczos:in_range=full:out_color_matrix=bt709:out_range=tv'
+      : 'scale=trunc(iw/2)*2:trunc(ih/2)*2:in_range=full:out_color_matrix=bt709:out_range=tv';
 
     const macroblocks = (wEven && hEven) ? (Math.ceil(wEven / 16) * Math.ceil(hEven / 16)) : 3600;
     const h264Level = macroblocks > 3600 ? '4.0' : '3.1';
@@ -1276,6 +1276,10 @@ export async function encodeGifMp4({ frames, schedule, width, height, repeats = 
       '-profile:v', 'baseline',
       '-level', h264Level,
       '-pix_fmt', 'yuv420p',
+      '-colorspace', 'bt709',
+      '-color_primaries', 'bt709',
+      '-color_trc', 'bt709',
+      '-color_range', 'tv',
       '-bf', '0',
       '-preset', 'fast',
       '-crf', '18',

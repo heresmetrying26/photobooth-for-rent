@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-14 - Release Desktop 1.1.185
+
+- **Ships:** 32559988 (warn on non-paper printers: `isNoPaperPrinter` in `protected/src/booth.src.html`, matched by name) and ad29c02e (DNP / dye-sub strip alignment sync, 4x6 double-strip auto-cut; already live on the website) to the laptop app.
+- **Report (client):** "Save Print Output As" on every print; the printer chosen for the booth was Microsoft Print to PDF.
+- **Not tried:** a real Windows laptop with that printer chosen, any Mac, any real strip print.
+
 ## 2026-12-13 - DNP & dye-sub strip alignment sync, 4x6 double-strip auto-cut fixes, and printer guides refresh (Website)
 
 - **Report (client, DNP DS-RX1 / 4-photo 2x6 strips):** printed strips came out uneven / shifted right relative to the cut line, and another sheet did not auto-cut.

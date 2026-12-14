@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.185', date: '2026-12-14' },
   { version: '1.1.184', date: '2026-12-13' },
   { version: '1.1.183', date: '2026-12-13' },
   { version: '1.1.182', date: '2026-12-13' },
@@ -475,6 +476,13 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-14', title: 'Desktop 1.1.185: a warning when the chosen printer will not print on paper, and 2×6 strip fixes for DNP printers', for: ['website', 'app'], app: '1.1.185',
+    items: [
+      '🖨️ Wrong printer warning: if a PDF, XPS, OneNote or Fax printer is picked (for example "Microsoft Print to PDF"), the booth now tells you it will not print on paper. If a "Save" box pops up every time you print, open the Printer settings and choose your real photo printer.',
+      '✂️ 2×6 strips on DNP and other dye-sublimation printers: changes to alignment, size, Middle cut and colour in the Strip templates card now apply to the next print. 4×6 frames you marked as Strips are now cut in two as well.'
+    ]
+  },
   {
     date: '2026-12-13', title: 'Android 1.2.100, iPad & iPhone 1.1.106 and 360 Arm Cam 1.0.9 / 1.0.10: 360 Show QR button, Quick stop for busy events, videos on the way', for: ['android', 'ipad'], android: '1.2.100', ipad: '1.1.106',
     items: [

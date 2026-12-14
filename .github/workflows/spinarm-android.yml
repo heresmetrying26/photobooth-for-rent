@@ -135,4 +135,12 @@ jobs:
           cp "$RUNNER_TEMP/photobooth4u-360-arm-cam-android.apk" public/downloads/photobooth4u-360-arm-cam-android.apk
           git add public/downloads/photobooth4u-360-arm-cam-android.apk
           git commit -m "Deploy 360 Arm Cam ${{ github.ref_name }} APK to Netlify CDN" || echo "No changes to commit"
-          git push origin main
+          # Another build (main Android, Roving) can push its APK to main at the same moment and get there first:
+          # take its commit and try again, and fail the run if the website copy never lands.
+          pushed=
+          for i in 1 2 3 4 5; do
+            if git push origin main; then pushed=1; break; fi
+            git pull --rebase origin main
+            sleep 2
+          done
+          [ -n "$pushed" ] || { echo "::error::Could not push the APK to main after 5 tries"; exit 1; }

@@ -1410,3 +1410,78 @@ class PBLocal(private val ctx: Context) {
     /** Removes the app copy of every photo, GIF or video that was deleted from the Gallery. [force] looks now, otherwise at most every few seconds. */
     fun syncGalleryDeletes(force: Boolean = false): Int = galleryLinks.sync(force)
 }
+
+    // ---------- Event videos (360 app: Select all, then Share or Save all to the Gallery) ----------
+
+    private val gifVideoRe = Regex("_gif[._]", RegexOption.IGNORE_CASE)
+
+    /** The finished videos of one event, newest first. GIF clips ("..._gif.mp4") are left out: this list is for the videos a client takes home. */
+    fun videoFiles(f: Folder): List<File> =
+        photosIn(dirOf(f)).filter { VIDEO_RE.containsMatchIn(it.name) && !gifVideoRe.containsMatchIn(it.name) }
+
+    /** Every event that has at least one video, newest event first (an empty event is not worth a line). */
+    fun foldersWithVideos(): List<Pair<Folder, List<File>>> {
+        val all = synchronized(lock) { folders.values.toList() }.sortedByDescending { it.at }
+        val out = ArrayList<Pair<Folder, List<File>>>()
+        for (f in all) {
+            val vids = videoFiles(f)
+            if (vids.isNotEmpty()) out.add(f to vids)
+        }
+        return out
+    }
+
+    /** What "Save all to Gallery" did: new Gallery copies, videos that already had one, failures, and (Android 9 or lower) storage not allowed. */
+    class GalleryCopyResult(val added: Int, val already: Int, val failed: Int, val needsPermission: Boolean)
+
+    /** True on Android 9 and lower when the storage permission is still missing (the Gallery copy cannot be written without it). */
+    fun galleryNeedsPermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !legacyGalleryAllowed()
+
+    /**
+     * Puts these app videos in the phone's Gallery (Movies/photobooth4u/<event>/360 Videos), the same place the
+     * "Save rendered clips to Phone Gallery" switch uses. A video that already has its Gallery copy is skipped, so pressing
+     * it twice never makes duplicates. Slow (big files): call it from a background thread; [progress] is called after each file.
+     */
+    fun copyVideosToGallery(files: List<File>, progress: (done: Int, total: Int) -> Unit): GalleryCopyResult {
+        if (galleryNeedsPermission()) return GalleryCopyResult(0, 0, files.size, true)
+        var added = 0
+        var already = 0
+        var failed = 0
+        for ((i, f) in files.withIndex()) {
+            try {
+                val old = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                val has = if (old) isLegacyDone(f) else galleryLinks.hasCopy(f)
+                if (!f.isFile) {
+                    failed++
+                } else if (has) {
+                    already++
+                } else {
+                    val relDir = (relOfRoot(f) ?: "").substringBeforeLast('/', "")
+                    val ok = if (old) {
+                        legacyCopy(f.name, relDir, true, f) { out -> f.inputStream().use { it.copyTo(out, 65536) } }
+                    } else {
+                        val mime = when (f.extension.lowercase(Locale.ROOT)) {
+                            "mov" -> "video/quicktime"
+                            "webm" -> "video/webm"
+                            else -> "video/mp4"
+                        }
+                        val values = ContentValues()
+                        values.put(MediaStore.MediaColumns.DISPLAY_NAME, f.name)
+                        values.put(MediaStore.MediaColumns.MIME_TYPE, mime)
+                        val rel = if (relDir.isEmpty()) "" else "/$relDir"
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/photobooth4u" + rel)
+                        val uri = addToGallery(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) { out ->
+                            f.inputStream().use { it.copyTo(out, 65536) }
+                        }
+                        if (uri != null) galleryLinks.remember(f, uri)      // written in full: the two copies now go together
+                        uri != null
+                    }
+                    if (ok) added++ else failed++
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not copy ${f.name} to the Gallery", e)
+                failed++
+            }
+            progress(i + 1, files.size)
+        }
+        return GalleryCopyResult(added, already, failed, false)
+    }

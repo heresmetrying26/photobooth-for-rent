@@ -51,6 +51,10 @@
     <string>360 Arm Cam uses motion sensors to detect when your 360 booth arm starts and stops spinning.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>360 Arm Cam hosts a local Wi-Fi Sharing Station for guest QR downloads and streams clips to your Laptop 360 Desk over booth Wi-Fi.</string>
+    <key>UIFileSharingEnabled</key>
+    <true/>
+    <key>LSSupportsOpeningDocumentsInPlace</key>
+    <true/>
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>360 Arm Cam saves rendered 360 videos to your Photos library when enabled.</string>
     <key>NSPhotoLibraryUsageDescription</key>

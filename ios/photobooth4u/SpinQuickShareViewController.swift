@@ -632,3 +632,471 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
         scrollView.verticalScrollIndicatorInsets.bottom = inset
     }
 }
+
+// MARK: - Event videos (all saved videos of an event in one list)
+
+/// One line of the Event videos list: preview picture, file name, size / time, and a tick when it is chosen.
+private final class EventVideoCell: UITableViewCell {
+    let thumb = UIImageView()
+    let nameLabel = UILabel()
+    let detailLabel = UILabel()
+    let checkView = UIImageView()
+    /// Which file this (re-used) cell shows now, so a late preview picture is not put on the wrong line.
+    var representedPath = ""
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        backgroundColor = .clear
+        selectionStyle = .none
+
+        thumb.contentMode = .scaleAspectFill
+        thumb.clipsToBounds = true
+        thumb.layer.cornerRadius = 8
+        thumb.backgroundColor = UIColor(white: 1, alpha: 0.10)
+        thumb.translatesAutoresizingMaskIntoConstraints = false
+
+        nameLabel.font = .systemFont(ofSize: 14, weight: .semibold)
+        nameLabel.textColor = .white
+        nameLabel.lineBreakMode = .byTruncatingMiddle
+
+        detailLabel.font = .systemFont(ofSize: 12, weight: .regular)
+        detailLabel.textColor = UIColor(white: 0.70, alpha: 1)
+
+        checkView.contentMode = .scaleAspectFit
+        checkView.translatesAutoresizingMaskIntoConstraints = false
+
+        let textStack = UIStackView(arrangedSubviews: [nameLabel, detailLabel])
+        textStack.axis = .vertical
+        textStack.spacing = 3
+        textStack.translatesAutoresizingMaskIntoConstraints = false
+
+        contentView.addSubview(thumb)
+        contentView.addSubview(textStack)
+        contentView.addSubview(checkView)
+        NSLayoutConstraint.activate([
+            thumb.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
+            thumb.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            thumb.widthAnchor.constraint(equalToConstant: 56),
+            thumb.heightAnchor.constraint(equalToConstant: 56),
+
+            textStack.leadingAnchor.constraint(equalTo: thumb.trailingAnchor, constant: 12),
+            textStack.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            textStack.trailingAnchor.constraint(equalTo: checkView.leadingAnchor, constant: -10),
+
+            checkView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
+            checkView.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            checkView.widthAnchor.constraint(equalToConstant: 26),
+            checkView.heightAnchor.constraint(equalToConstant: 26)
+        ])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func setChecked(_ on: Bool) {
+        let name = on ? "checkmark.circle.fill" : "circle"
+        checkView.image = UIImage(systemName: name)
+        checkView.tintColor = on ? UIColor(red: 0.30, green: 0.78, blue: 0.45, alpha: 1) : UIColor(white: 1, alpha: 0.35)
+    }
+}
+
+/// "Event videos": every saved video of one event in a single list, so a whole event can go to the client at once.
+/// Pick the videos (or "Select all"), then Share them (AirDrop, Files, Drive, Messenger, ...) or save them all to the
+/// Photos app. Opened from the 360 app's Settings. Works offline: it only reads the app's own event folders.
+final class SpinEventVideosViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
+
+    private struct Row {
+        let url: URL
+        let bytes: Int64
+        let date: Date
+    }
+
+    private var events: [(folder: PBLocal.Folder, videos: [URL])] = []
+    private var eventIndex = 0
+    private var rows: [Row] = []
+    private var selected = Set<URL>()
+    private var busy = false
+    private var idleTimerBefore = false
+
+    private let eventBtn = UIButton(type: .system)
+    private let infoLabel = UILabel()
+    private let pathLabel = UILabel()
+    private let table = UITableView(frame: .zero, style: .plain)
+    private let emptyLabel = UILabel()
+    private let statusLabel = UILabel()
+    private let progressBar = UIProgressView(progressViewStyle: .default)
+    private let selectAllBtn = UIButton(type: .system)
+    private let shareBtn = UIButton(type: .system)
+    private let photosBtn = UIButton(type: .system)
+
+    private let thumbCache = NSCache<NSURL, UIImage>()
+    private let thumbQueue = DispatchQueue(label: "com.photobooth4u.eventvideos.thumbs", qos: .utility)
+
+    init() {
+        super.init(nibName: nil, bundle: nil)
+        // Like the QR screen: the 360 camera screen underneath is not told it disappeared, so nothing there restarts on return.
+        modalPresentationStyle = .overFullScreen
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0.06, green: 0.055, blue: 0.075, alpha: 1)
+        buildUI()
+        loadEvents()
+    }
+
+    override var prefersStatusBarHidden: Bool { false }
+
+    // MARK: Data
+
+    private func loadEvents() {
+        statusLabel.text = "Loading…"
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let list = PBLocal.shared.foldersWithVideos()
+            let latestSlug = PBLocal.shared.latestFolder()?.slug ?? ""
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.events = list
+                self.statusLabel.text = ""
+                let start = list.firstIndex(where: { $0.folder.slug == latestSlug }) ?? 0
+                self.showEvent(start)
+            }
+        }
+    }
+
+    private func showEvent(_ index: Int) {
+        selected.removeAll()
+        guard events.indices.contains(index) else {
+            rows = []
+            eventIndex = 0
+            refreshHeader()
+            table.reloadData()
+            refreshButtons()
+            return
+        }
+        eventIndex = index
+        rows = events[index].videos.map { u in
+            let v = try? u.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            return Row(url: u, bytes: Int64(v?.fileSize ?? 0), date: v?.contentModificationDate ?? .distantPast)
+        }
+        refreshHeader()
+        table.reloadData()
+        table.setContentOffset(.zero, animated: false)
+        refreshButtons()
+    }
+
+    private func refreshHeader() {
+        guard events.indices.contains(eventIndex) else {
+            eventBtn.setTitle("No events yet", for: .normal)
+            eventBtn.isEnabled = false
+            infoLabel.text = ""
+            emptyLabel.isHidden = false
+            return
+        }
+        let ev = events[eventIndex]
+        eventBtn.setTitle(PBLocal.shared.galleryTitle(folder: ev.folder) + (events.count > 1 ? "  ▾" : ""), for: .normal)
+        eventBtn.isEnabled = events.count > 1
+        let total = rows.reduce(Int64(0)) { $0 + $1.bytes }
+        let count = rows.count
+        infoLabel.text = "\(count) video\(count == 1 ? "" : "s") · \(ByteCountFormatter.string(fromByteCount: total, countStyle: .file))"
+        emptyLabel.isHidden = !rows.isEmpty
+    }
+
+    private func selectedURLs() -> [URL] {
+        return rows.map { $0.url }.filter { selected.contains($0) }
+    }
+
+    private func refreshButtons() {
+        let n = selected.count
+        let all = !rows.isEmpty && n == rows.count
+        selectAllBtn.setTitle(all ? "Clear" : "Select all", for: .normal)
+        shareBtn.setTitle(n > 0 ? "Share (\(n))" : "Share", for: .normal)
+        photosBtn.setTitle(n > 0 ? "Save to Photos (\(n))" : "Save to Photos", for: .normal)
+        selectAllBtn.isEnabled = !rows.isEmpty && !busy
+        shareBtn.isEnabled = n > 0 && !busy
+        photosBtn.isEnabled = n > 0 && !busy
+        eventBtn.isEnabled = events.count > 1 && !busy
+        for b in [selectAllBtn, shareBtn, photosBtn] { b.alpha = b.isEnabled ? 1 : 0.4 }
+    }
+
+    // MARK: Table
+
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        return rows.count
+    }
+
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "EventVideoCell", for: indexPath) as! EventVideoCell
+        let row = rows[indexPath.row]
+        cell.representedPath = row.url.path
+        cell.nameLabel.text = row.url.lastPathComponent
+        let when = row.date == .distantPast ? "" : DateFormatter.localizedString(from: row.date, dateStyle: .medium, timeStyle: .short) + " · "
+        cell.detailLabel.text = when + ByteCountFormatter.string(fromByteCount: row.bytes, countStyle: .file)
+        cell.setChecked(selected.contains(row.url))
+        loadThumb(for: row.url, into: cell)
+        return cell
+    }
+
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: false)
+        guard !busy, rows.indices.contains(indexPath.row) else { return }
+        let url = rows[indexPath.row].url
+        if selected.contains(url) { selected.remove(url) } else { selected.insert(url) }
+        if let cell = tableView.cellForRow(at: indexPath) as? EventVideoCell {
+            cell.setChecked(selected.contains(url))
+        }
+        refreshButtons()
+    }
+
+    /// A preview picture (one frame near the start), made one at a time in the background and kept for scrolling back.
+    private func loadThumb(for url: URL, into cell: EventVideoCell) {
+        if let img = thumbCache.object(forKey: url as NSURL) {
+            cell.thumb.image = img
+            return
+        }
+        cell.thumb.image = nil
+        let path = url.path
+        thumbQueue.async { [weak self, weak cell] in
+            let gen = AVAssetImageGenerator(asset: AVAsset(url: url))
+            gen.appliesPreferredTrackTransform = true
+            gen.maximumSize = CGSize(width: 240, height: 240)
+            guard let cg = try? gen.copyCGImage(at: CMTime(seconds: 0.5, preferredTimescale: 600), actualTime: nil) else { return }
+            let img = UIImage(cgImage: cg)
+            self?.thumbCache.setObject(img, forKey: url as NSURL)
+            DispatchQueue.main.async {
+                if let cell = cell, cell.representedPath == path { cell.thumb.image = img }
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    @objc private func didTapClose() {
+        dismiss(animated: true)
+    }
+
+    @objc private func didTapEvent() {
+        guard events.count > 1, !busy else { return }
+        let sheet = UIAlertController(title: "Choose event", message: nil, preferredStyle: .actionSheet)
+        for (i, ev) in events.enumerated() {
+            let n = ev.videos.count
+            let mark = (i == eventIndex) ? "✓ " : ""
+            let title = "\(mark)\(PBLocal.shared.galleryTitle(folder: ev.folder)) · \(n) video\(n == 1 ? "" : "s")"
+            sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in self?.showEvent(i) })
+        }
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = eventBtn
+            pop.sourceRect = eventBtn.bounds
+        }
+        present(sheet, animated: true)
+    }
+
+    @objc private func didTapSelectAll() {
+        guard !busy, !rows.isEmpty else { return }
+        if selected.count == rows.count {
+            selected.removeAll()
+        } else {
+            selected = Set(rows.map { $0.url })
+        }
+        table.reloadData()
+        refreshButtons()
+    }
+
+    @objc private func didTapShare(_ sender: UIButton) {
+        let urls = selectedURLs()
+        guard !urls.isEmpty, !busy else { return }
+        let ac = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+        if let pop = ac.popoverPresentationController {
+            pop.sourceView = sender
+            pop.sourceRect = sender.bounds
+        }
+        present(ac, animated: true)
+    }
+
+    @objc private func didTapSaveToPhotos() {
+        let urls = selectedURLs()
+        guard !urls.isEmpty, !busy else { return }
+        let n = urls.count
+        let alert = UIAlertController(
+            title: "Save \(n) video\(n == 1 ? "" : "s") to Photos?",
+            message: "They are added to your Photos app. A video that is already in Photos will appear twice.",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Save", style: .default) { [weak self] _ in self?.runSaveToPhotos(urls) })
+        present(alert, animated: true)
+    }
+
+    private func runSaveToPhotos(_ urls: [URL]) {
+        busy = true
+        idleTimerBefore = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true   // keep the phone awake while the copies run
+        progressBar.progress = 0
+        progressBar.isHidden = false
+        statusLabel.text = "Saving to Photos… 0 of \(urls.count)"
+        refreshButtons()
+        PBLocal.shared.saveVideosToPhotos(urls, progress: { [weak self] done, total in
+            self?.progressBar.progress = total > 0 ? Float(done) / Float(total) : 1
+            self?.statusLabel.text = "Saving to Photos… \(done) of \(total)"
+        }, completion: { [weak self] added, failed, denied in
+            guard let self = self else { return }
+            self.busy = false
+            UIApplication.shared.isIdleTimerDisabled = self.idleTimerBefore
+            self.progressBar.isHidden = true
+            self.refreshButtons()
+            if denied {
+                self.statusLabel.text = "Photos access is off."
+                self.askForPhotosAccess()
+            } else if failed > 0 {
+                self.statusLabel.text = "✓ \(added) saved to Photos · \(failed) could not be saved. Try those again."
+            } else {
+                self.statusLabel.text = "✓ \(added) video\(added == 1 ? "" : "s") saved to Photos"
+            }
+        })
+    }
+
+    private func askForPhotosAccess() {
+        let appName = (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "this app"
+        let alert = UIAlertController(
+            title: "Allow Photos",
+            message: "Turn on Photos for \(appName) in Settings (choose “Add Photos Only” or “All Photos”), then try again. You can also use Share › Save to Files.",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "Not now", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Open Settings", style: .default) { _ in
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+        })
+        present(alert, animated: true)
+    }
+
+    // MARK: UI
+
+    private func styleButton(_ b: UIButton, color: UIColor) {
+        b.setTitleColor(.white, for: .normal)
+        b.setTitleColor(UIColor(white: 1, alpha: 0.5), for: .disabled)
+        b.titleLabel?.font = .systemFont(ofSize: 15, weight: .bold)
+        b.titleLabel?.adjustsFontSizeToFitWidth = true
+        b.titleLabel?.minimumScaleFactor = 0.8
+        b.backgroundColor = color
+        b.layer.cornerRadius = 12
+        b.contentEdgeInsets = UIEdgeInsets(top: 12, left: 10, bottom: 12, right: 10)
+    }
+
+    private func buildUI() {
+        let title = UILabel()
+        title.text = "📁 Event videos"
+        title.font = .systemFont(ofSize: 20, weight: .heavy)
+        title.textColor = .white
+
+        let closeBtn = UIButton(type: .system)
+        closeBtn.setTitle("Close", for: .normal)
+        closeBtn.setTitleColor(.white, for: .normal)
+        closeBtn.titleLabel?.font = .systemFont(ofSize: 15, weight: .bold)
+        closeBtn.backgroundColor = UIColor(red: 0.79, green: 0.24, blue: 0.15, alpha: 1)
+        closeBtn.layer.cornerRadius = 10
+        closeBtn.contentEdgeInsets = UIEdgeInsets(top: 8, left: 14, bottom: 8, right: 14)
+        closeBtn.addTarget(self, action: #selector(didTapClose), for: .touchUpInside)
+
+        let headerRow = UIStackView(arrangedSubviews: [title, UIView(), closeBtn])
+        headerRow.axis = .horizontal
+        headerRow.alignment = .center
+
+        eventBtn.setTitleColor(.white, for: .normal)
+        eventBtn.setTitleColor(.white, for: .disabled)
+        eventBtn.titleLabel?.font = .systemFont(ofSize: 15, weight: .bold)
+        eventBtn.titleLabel?.lineBreakMode = .byTruncatingTail
+        eventBtn.backgroundColor = UIColor(white: 1, alpha: 0.12)
+        eventBtn.layer.cornerRadius = 12
+        eventBtn.contentEdgeInsets = UIEdgeInsets(top: 11, left: 12, bottom: 11, right: 12)
+        eventBtn.addTarget(self, action: #selector(didTapEvent), for: .touchUpInside)
+
+        infoLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        infoLabel.textColor = UIColor(white: 0.85, alpha: 1)
+
+        pathLabel.text = "Also in \(PBLocal.shared.photosPath())"
+        pathLabel.font = .systemFont(ofSize: 11, weight: .regular)
+        pathLabel.textColor = UIColor(white: 0.60, alpha: 1)
+        pathLabel.numberOfLines = 0
+
+        let top = UIStackView(arrangedSubviews: [headerRow, eventBtn, infoLabel, pathLabel])
+        top.axis = .vertical
+        top.spacing = 8
+        top.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(top)
+
+        table.backgroundColor = .clear
+        table.separatorColor = UIColor(white: 1, alpha: 0.10)
+        table.rowHeight = 76
+        table.dataSource = self
+        table.delegate = self
+        table.register(EventVideoCell.self, forCellReuseIdentifier: "EventVideoCell")
+        table.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(table)
+
+        emptyLabel.text = "No videos saved on this phone yet.\nFinished 360 videos appear here after each spin."
+        emptyLabel.font = .systemFont(ofSize: 14, weight: .medium)
+        emptyLabel.textColor = UIColor(white: 0.70, alpha: 1)
+        emptyLabel.textAlignment = .center
+        emptyLabel.numberOfLines = 0
+        emptyLabel.isHidden = true
+        emptyLabel.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(emptyLabel)
+
+        statusLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        statusLabel.textColor = UIColor(red: 0.35, green: 0.78, blue: 0.98, alpha: 1)
+        statusLabel.numberOfLines = 0
+        statusLabel.textAlignment = .center
+
+        progressBar.isHidden = true
+        progressBar.progressTintColor = UIColor(red: 0.30, green: 0.78, blue: 0.45, alpha: 1)
+        progressBar.trackTintColor = UIColor(white: 1, alpha: 0.15)
+
+        styleButton(selectAllBtn, color: UIColor(white: 1, alpha: 0.16))
+        selectAllBtn.addTarget(self, action: #selector(didTapSelectAll), for: .touchUpInside)
+        styleButton(shareBtn, color: UIColor(red: 0.12, green: 0.23, blue: 0.32, alpha: 1))
+        shareBtn.addTarget(self, action: #selector(didTapShare(_:)), for: .touchUpInside)
+        styleButton(photosBtn, color: UIColor(red: 0.12, green: 0.40, blue: 0.26, alpha: 1))
+        photosBtn.addTarget(self, action: #selector(didTapSaveToPhotos), for: .touchUpInside)
+
+        let btnRow = UIStackView(arrangedSubviews: [selectAllBtn, shareBtn])
+        btnRow.axis = .horizontal
+        btnRow.spacing = 8
+        btnRow.distribution = .fillEqually
+
+        let bottom = UIStackView(arrangedSubviews: [statusLabel, progressBar, btnRow, photosBtn])
+        bottom.axis = .vertical
+        bottom.spacing = 8
+        bottom.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(bottom)
+
+        let safe = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            top.topAnchor.constraint(equalTo: safe.topAnchor, constant: 12),
+            top.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
+            top.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
+
+            table.topAnchor.constraint(equalTo: top.bottomAnchor, constant: 8),
+            table.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+            table.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+            table.bottomAnchor.constraint(equalTo: bottom.topAnchor, constant: -8),
+
+            emptyLabel.centerXAnchor.constraint(equalTo: table.centerXAnchor),
+            emptyLabel.centerYAnchor.constraint(equalTo: table.centerYAnchor),
+            emptyLabel.leadingAnchor.constraint(greaterThanOrEqualTo: table.leadingAnchor, constant: 24),
+            emptyLabel.trailingAnchor.constraint(lessThanOrEqualTo: table.trailingAnchor, constant: -24),
+
+            bottom.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
+            bottom.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
+            bottom.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -12)
+        ])
+        refreshButtons()
+    }
+}

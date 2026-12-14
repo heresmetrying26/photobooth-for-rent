@@ -181,6 +181,15 @@
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Event videos list (360 app Settings): pick a whole event, then Share or Save all to the Gallery -->
+        <activity
+            android:name=".SpinEventVideosActivity"
+            android:exported="false"
+            android:label="Event videos"
+            android:icon="@mipmap/ic_launcher"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
+            android:screenOrientation="unspecified" />
+
         <!-- Foreground service for 127.0.0.1:17321 Print & Camera Helper -->
         <service
             android:name=".PrintHelperService"

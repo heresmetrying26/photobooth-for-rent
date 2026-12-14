@@ -105,6 +105,12 @@ class GalleryLinks(private val ctx: Context, private val root: File, private val
         }
     }
 
+    /** True when this app file already has a Gallery copy that this app made and recorded (see [remember]). */
+    fun hasCopy(appFile: File): Boolean {
+        val rel = relToRoot(appFile) ?: return false
+        return synchronized(lock) { links.containsKey(rel) }
+    }
+
     private fun rewrite() {
         synchronized(lock) {
             try {

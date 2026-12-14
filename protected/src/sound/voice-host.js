@@ -6,6 +6,13 @@
 // Pasted into the booth script via /*@include sound/voice-host.js*/ — top-level `var` and `function` only.
 
 var VOICE_HOST_LEAD_MS = 150;   // speech starts slightly ahead of the visual tick so the word lands on the number
+// Set by sound/voice-clips.js: (text) -> the real length in ms of the recording of that line, 0 = the recordings are not in use,
+// -1 = recordings are in use but this line has none (so it is never picked: the host keeps one voice for the whole countdown).
+var VOICE_HOST_MEASURE = null;
+function voiceHostMeasure(text) {
+  if (typeof VOICE_HOST_MEASURE !== 'function') return 0;
+  try { return Number(VOICE_HOST_MEASURE(text)) || 0; } catch (e) { return 0; }
+}
 var _vhRecent = {};             // anti-repeat ring per dialogue bucket
 var _vhPreviewSeqIdx = 0;       // cycles through realistic Shot 1 / Shot 2 / Final previews on repeated test taps
 
@@ -687,6 +694,8 @@ function voiceHostFormat(tpl, vars) {
 function voiceHostEstimateMs(text, rate) {
   var s = String(text || '').trim();
   if (!s) return 0;
+  var real = voiceHostMeasure(s);     // a recording of this exact line: its real length, no guessing
+  if (real > 0) return Math.round(real + 60);
   var body = s.replace(/[!?,.;:]+$/g, '');
   var words = body.split(/\s+/).filter(Boolean).length;
   var chars = body.replace(/[^A-Za-z0-9\u00C0-\u024F]/g, '').length;
@@ -702,6 +711,7 @@ function voiceHostPickFit(bucketKey, list, vars, windowMs, rate) {
   var fit = [], i, txt;
   for (i = 0; i < list.length; i++) {
     txt = voiceHostFormat(list[i], vars);
+    if (voiceHostMeasure(txt) < 0) continue;       // the natural voice has no recording of this line (e.g. a timer length that was not recorded)
     if (voiceHostEstimateMs(txt, rate) <= windowMs) fit.push(txt);
   }
   return fit.length ? voiceHostPick(bucketKey + ':fit', fit) : '';

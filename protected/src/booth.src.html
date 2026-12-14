@@ -109878,6 +109878,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       /*@include sound/fx-sounds.js*/
       /*@include sound/voice-host.js*/
+      /*@include sound/voice-clips.js*/
       /*@include ui/booth-animations.js*/
       /*@include ui/layout-tabs.js*/
       /*@include ui/frame-studio.js*/
@@ -109911,7 +109912,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       // The laptop app with a tablet guest screen connected: the tablet says the countdown (see tabletVoiceOn in the tablet bridge).
       function voiceViaTablet() { try { return typeof tabletVoiceOn === 'function' && tabletVoiceOn(); } catch (e) { return false; } }
-      function voiceEngine() { return voiceViaTablet() ? 'tablet' : voiceNative() ? 'native' : voiceSynth() ? 'web' : ''; }
+      // 'clips' = the natural recorded voice (sound/voice-clips.js) on a device that has no voice of its own.
+      function voiceEngine() { return voiceViaTablet() ? 'tablet' : voiceNative() ? 'native' : voiceSynth() ? 'web' : voiceClipsWanted() ? 'clips' : ''; }
       // The app's voice list is asked for once per language and kept. Asking is a blocking call into the app (on the iPad it
       // lists every voice installed on the device), and every spoken countdown number asked several times, so the camera
       // picture stalled each time the countdown counted down.
@@ -109947,18 +109949,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return v.name.replace(/^Microsoft\s+/i, '');
       }
       // Tagalog needs a Filipino voice on the device; without one the English words are used.
-      function voiceLang() { return fx.vLang === 'fil' && voicesFor('fil').length ? 'fil' : 'en'; }
+      function voiceLang() { return fx.vLang === 'fil' && (voicesFor('fil').length || (voiceClipsNameOk() && voiceClipsReadyFor('fil', voiceStyle()))) ? 'fil' : 'en'; }
       function voiceStyle() { return voiceHostCleanStyle(fx.vStyle); }
-      function voicePick() {
+      // The voice installed on this device (the choice in Setup, or the best one when Automatic).
+      function voiceDevicePick() {
         const lang = voiceLang(), list = voicesFor(lang);
         if (!list.length) return null;
         return voiceHostPickBest(list, fx.vName, lang, voiceStyle());
       }
+      // The natural recorded voice when there is a complete set of clips for this language + style, otherwise the device voice.
+      function voicePick() { return voiceClipsWanted() ? VOICE_NATURAL : voiceDevicePick(); }
       function voiceActive() { return !!(fx.sound && fx.vOn && voiceEngine() && voicePick()); }
       function voiceStop() {
         voiceTestClear();
         if (_voiceDoneTimer) { clearTimeout(_voiceDoneTimer); _voiceDoneTimer = null; }
         _voiceEndsAt = 0;
+        try { voiceClipStop(); } catch (e) { }
         try { if (typeof tabletVoiceStop === 'function') tabletVoiceStop(); } catch (e) { }
         const V = voiceNative();
         if (V) { try { V.stop(); } catch (e) { } return; }
@@ -109966,9 +109972,24 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function voiceSay(text, prosody) {
         if (!voiceActive() || !text) return false;
-        const V = voiceNative(), v = voicePick(), vol = fx.vol === 1 ? 1 : fx.vol === 0.35 ? 0.5 : 0.85;
+        const vol = fx.vol === 1 ? 1 : fx.vol === 0.35 ? 0.5 : 0.85;
         const rate = prosody && Number(prosody.rate) > 0 ? Math.max(0.8, Math.min(1.25, Number(prosody.rate))) : 1;
         const pitch = prosody && Number(prosody.pitch) > 0 ? Math.max(0.8, Math.min(1.35, Number(prosody.pitch))) : 1;
+        let v = voicePick();
+        if (v && v.natural) {
+          // The natural voice plays the recording of exactly this line (its speed and pitch are in the recording).
+          // A line with no recording, or one that can't be loaded, is said by the device voice instead, if it has one.
+          const dv = voiceDevicePick();
+          const ms = voiceClipSay(voiceLang(), voiceStyle(), text, vol, dv ? function () { voiceSayDevice(dv, text, vol, rate, pitch); } : null);
+          if (ms) { _voiceEndsAt = performance.now() + ms + 60; return true; }
+          if (!dv) return false;
+          v = dv;
+        }
+        return voiceSayDevice(v, text, vol, rate, pitch);
+      }
+      // The device's own voice: the tablet's, the app's text-to-speech, or the browser's.
+      function voiceSayDevice(v, text, vol, rate, pitch) {
+        const V = voiceNative();
         const estEnd = performance.now() + voiceHostEstimateMs(text, rate) + 120;
         if (voiceViaTablet()) {
           const sent = tabletVoiceSend(text, voiceLang(), v && v.name, vol, { rate: rate, pitch: pitch });      // the tablet speaks; nothing comes out of the laptop
@@ -110000,7 +110021,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function voiceNumber(n) {
         if (!voiceActive()) return false;
         if (fx.vCount !== 'all' && n > 3) return true;
-        voiceSay(voiceWords().n[n] || String(n), voiceHostProsody(voiceStyle(), 'num', n));
+        const said = voiceSay(voiceWords().n[n] || String(n), voiceHostProsody(voiceStyle(), 'num', n));
+        if (!said && voiceClipsWanted() && !voiceDevicePick()) return false;     // a number with no recording and no device voice: the beep instead
         return true;
       }
       // Builds the timed dialogue plan for this shot (intro, optional mid/pre-3 bridge, and smile cue).
@@ -110238,10 +110260,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         (function () {
           const sel = document.getElementById('fxVName'), lang = voiceLang(), list = voicesFor(lang), hint = document.getElementById('fxVHint'), st = voiceStyle();
           sel.innerHTML = '';
+          const nat = !voiceViaTablet() && voiceClipsReadyFor(lang, st);       // a complete set of recorded clips (sound/voice-clips.js)
           const auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Automatic'; sel.appendChild(auto);
+          if (nat) { const no = document.createElement('option'); no.value = '@natural'; no.textContent = 'Natural voice (' + (voiceClipsName() || 'recorded') + ')'; sel.appendChild(no); }
           list.forEach(function (v) { const o = document.createElement('option'); o.value = v.name; o.textContent = voiceLabel(v); sel.appendChild(o); });
-          sel.value = list.some(function (v) { return v.name === fx.vName; }) ? fx.vName : '';
-          sel.disabled = !list.length;
+          sel.value = list.some(function (v) { return v.name === fx.vName; }) ? fx.vName : (nat && fx.vName === '@natural' ? '@natural' : '');
+          sel.disabled = !list.length && !nat;
           // The tablet's speech engine takes a moment to start: look again for a few seconds before saying there is no voice.
           if (voiceNative() && !list.length && (refreshFxUI.tries = (refreshFxUI.tries || 0) + 1) < 12) setTimeout(refreshFxUI, 1500);
           const styleHint = st === 'classic'
@@ -110254,7 +110278,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               : (st === 'hype'
                 ? 'Party hype talks guests through every shot with fun pose ideas (“Silly face!”, “Grand finale!”), adapted to your shot count and timer.'
                 : 'Lively host talks guests through every shot (“Another one! Get ready to smile in 3, 2, 1…”) and adapts automatically to your shot count and timer.');
-          hint.textContent = !voiceEngine() ? 'This device can’t speak, so the booth uses the beeps.'
+          hint.textContent = voiceClipsWanted() ? 'Natural recorded voice' + (voiceClipsName() ? ' (' + voiceClipsName() + ')' : '') + '. ' + styleHint
+            : !voiceEngine() ?'This device can’t speak, so the booth uses the beeps.'
             : !list.length && voiceNative() ? 'No voice found on this tablet yet, so the booth uses the beeps. Open the tablet’s Settings → System → Languages → Text-to-speech output, then download the English voice data (Tagalog too, if you want it).'
               : !list.length ? 'No voice found on this device yet, so the booth uses the beeps. Install an English voice in the device’s speech settings.'
                 : voiceViaTablet() && fx.vLang === 'fil' && lang !== 'fil' ? 'The tablet has no Tagalog voice, so English is used. Add one in the tablet’s Settings → System → Languages → Text-to-speech output.'

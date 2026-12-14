@@ -120,6 +120,19 @@ function gifMp4DrawIntoCanvas(src, dst, dstCtx, outW, outH) {
   dstCtx.drawImage(src, 0, 0, outW, outH);
 }
 
+// Applies the frame's luminance-only unsharp mask once per unique MP4 frame so GIF videos match classic GIF & print crispness.
+function gifMp4MaybeSharpen(canvas, frame) {
+  if (!canvas || !frame || !(typeof frame.sharpen === 'number' && frame.sharpen > 0)) return;
+  if (typeof gifSharpenCanvas === 'function') {
+    var thresh = (typeof frame.sharpenThresh === 'number' && frame.sharpenThresh > 0) ? frame.sharpenThresh : 2;
+    gifSharpenCanvas(canvas, frame.sharpen, thresh);
+  }
+}
+
+function gifMp4HasSharpen(framesObj) {
+  return !!(framesObj && Array.isArray(framesObj.frames) && framesObj.frames.some(function (f) { return !!(f && typeof f.sharpen === 'number' && f.sharpen > 0); }));
+}
+
 // Clones an already-drawn canvas into its own standalone canvas (protects against
 // make() functions that mutate a shared scratch canvas between frames).
 function gifMp4CloneCanvas(srcCanvas, outW, outH) {
@@ -213,7 +226,7 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
   var workCanvas = document.createElement('canvas');
   workCanvas.width = outW;
   workCanvas.height = outH;
-  var workCtx = workCanvas.getContext('2d');
+  var workCtx = workCanvas.getContext('2d', gifMp4HasSharpen(framesObj) ? { willReadFrequently: true } : undefined);
   workCtx.imageSmoothingEnabled = true;
   workCtx.imageSmoothingQuality = 'high';
 
@@ -262,6 +275,7 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
         if (bmp && bmp.close && !(typeof HTMLCanvasElement !== 'undefined' && bmp instanceof HTMLCanvasElement)) {
           try { bmp.close(); } catch (e) { }
         }
+        gifMp4MaybeSharpen(workCanvas, framesObj.frames[srcIdx]);
         if (forceFullCache || remainingUses[srcIdx] > 1) {
           frameCache[srcIdx] = gifMp4CloneCanvas(workCanvas, outW, outH);
           drawSrc = frameCache[srcIdx];
@@ -420,7 +434,7 @@ async function gifMp4EncodeWebCodecsMultiPass(framesObj, timeline, outW, outH, r
 
   var workCanvas = document.createElement('canvas');
   workCanvas.width = outW; workCanvas.height = outH;
-  var workCtx = workCanvas.getContext('2d');
+  var workCtx = workCanvas.getContext('2d', gifMp4HasSharpen(framesObj) ? { willReadFrequently: true } : undefined);
   workCtx.imageSmoothingEnabled = true; workCtx.imageSmoothingQuality = 'high';
   var cache = {};
 
@@ -437,6 +451,7 @@ async function gifMp4EncodeWebCodecsMultiPass(framesObj, timeline, outW, outH, r
           if (bmp && bmp.close && !(typeof HTMLCanvasElement !== 'undefined' && bmp instanceof HTMLCanvasElement)) {
             try { bmp.close(); } catch (e) { }
           }
+          gifMp4MaybeSharpen(workCanvas, framesObj.frames[st.srcIdx]);
           c = cache[st.srcIdx] = gifMp4CloneCanvas(workCanvas, outW, outH);
         }
         var spins = 0;
@@ -475,7 +490,7 @@ async function gifMp4EncodeDesktopFfmpeg(framesObj, timeline, outW, outH, repeat
 
   var workCanvas = document.createElement('canvas');
   workCanvas.width = outW; workCanvas.height = outH;
-  var workCtx = workCanvas.getContext('2d');
+  var workCtx = workCanvas.getContext('2d', gifMp4HasSharpen(framesObj) ? { willReadFrequently: true } : undefined);
   workCtx.imageSmoothingEnabled = true; workCtx.imageSmoothingQuality = 'high';
 
   try {
@@ -489,6 +504,7 @@ async function gifMp4EncodeDesktopFfmpeg(framesObj, timeline, outW, outH, repeat
       if (bmp && bmp.close && !(typeof HTMLCanvasElement !== 'undefined' && bmp instanceof HTMLCanvasElement)) {
         try { bmp.close(); } catch (e) { }
       }
+      gifMp4MaybeSharpen(workCanvas, framesObj.frames[srcIdx]);
       var jpgBlob = await new Promise(function (resolve) {
         if (typeof workCanvas.toBlob === 'function') {
           workCanvas.toBlob(function (b) { resolve(b); }, 'image/jpeg', 0.95);
@@ -534,7 +550,7 @@ async function gifMp4EncodeMediaRecorder(framesObj, timeline, outW, outH, repeat
   var canvas = document.createElement('canvas');
   canvas.width = outW; canvas.height = outH;
   if (typeof canvas.captureStream !== 'function') return null;
-  var ctx = canvas.getContext('2d');
+  var ctx = canvas.getContext('2d', gifMp4HasSharpen(framesObj) ? { willReadFrequently: true } : undefined);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
 
   var cache = {};
@@ -549,6 +565,7 @@ async function gifMp4EncodeMediaRecorder(framesObj, timeline, outW, outH, repeat
       if (bmp && bmp.close && !(typeof HTMLCanvasElement !== 'undefined' && bmp instanceof HTMLCanvasElement)) {
         try { bmp.close(); } catch (e) { }
       }
+      gifMp4MaybeSharpen(canvas, framesObj.frames[srcIdx]);
       cache[srcIdx] = gifMp4CloneCanvas(canvas, outW, outH);
     }
 

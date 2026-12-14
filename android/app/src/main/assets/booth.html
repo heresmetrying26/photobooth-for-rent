@@ -46962,9 +46962,62 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var vw = (sz && sz.w) || (src && (src.videoWidth || src.naturalWidth || src.width)) || 0;
         var vh = (sz && sz.h) || (src && (src.videoHeight || src.naturalHeight || src.height)) || 0;
         if (!vw || !vh) return null;
+        var rot = (typeof cameraRotation === 'number') ? cameraRotation : 0;
+        var swap = (rot === 90 || rot === 270);
+        var dw = swap ? vh : vw, dh = swap ? vw : vh;
         var maxSide = 1080;
-        var scale = Math.min(1, maxSide / Math.max(vw, vh));
-        return { w: Math.max(2, Math.round(vw * scale)), h: Math.max(2, Math.round(vh * scale)) };
+        var scale = Math.min(1, maxSide / Math.max(dw, dh));
+        return { w: Math.max(2, Math.round(dw * scale)), h: Math.max(2, Math.round(dh * scale)), rawW: Math.max(2, Math.round(vw * scale)), rawH: Math.max(2, Math.round(vh * scale)), rot: rot };
+      }
+
+      // Fast 16x12 black-frame guard (<0.05 ms): rejects sleeping/unready/wake-up pitch-black frames so Slot 1 never opens on a black box.
+      var _gifBlankCv = null, _gifBlankCtx = null;
+      function gifIsBlankCanvas(src) {
+        if (!src || !(src.width > 0) || !(src.height > 0)) return true;
+        try {
+          if (!_gifBlankCv) {
+            _gifBlankCv = document.createElement('canvas');
+            _gifBlankCv.width = 16; _gifBlankCv.height = 12;
+            _gifBlankCtx = _gifBlankCv.getContext('2d', { willReadFrequently: true });
+          }
+          if (!_gifBlankCtx || typeof _gifBlankCtx.getImageData !== 'function') return false;
+          _gifBlankCtx.drawImage(src, 0, 0, 16, 12);
+          var d = _gifBlankCtx.getImageData(0, 0, 16, 12).data;
+          var n = 16 * 12, dark = 0, maxL = 0;
+          for (var i = 0; i < d.length; i += 4) {
+            var y = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+            if (y > maxL) maxL = y;
+            if (y <= 3) dark++;
+          }
+          return (dark >= Math.floor(n * 0.90) && maxL < 12);
+        } catch (e) { return false; }
+      }
+
+      function gifCamReadyForMotion() {
+        if (typeof camSleeping !== 'undefined' && camSleeping) return false;
+        if (typeof screenFlash !== 'undefined' && screenFlash && screenFlash.classList && screenFlash.classList.contains('on')) return false;
+        if (typeof usbCam !== 'undefined' && usbCam && usbCam.active && typeof USB_CAM_ID !== 'undefined' && currentDeviceId === USB_CAM_ID) {
+          if (usbCam.sleeping || usbCam.shooting || usbCam.holdLive || !usbCam.frameAt) return false;
+        }
+        return true;
+      }
+
+      function gifDrawCaptureFrame(ctx, src, canvas, dims) {
+        var mir = (typeof mirrorOutput === 'function' && mirrorOutput());
+        var deg = (dims && dims.rot) ? dims.rot : 0;
+        if (mir && (deg === 90 || deg === 270)) deg = (360 - deg) % 360;
+        ctx.save();
+        if (deg) {
+          ctx.translate(canvas.width / 2, canvas.height / 2);
+          ctx.rotate(deg * Math.PI / 180);
+          if (mir) ctx.scale(-1, 1);
+          var dw = (dims && dims.rawW) || canvas.width, dh = (dims && dims.rawH) || canvas.height;
+          ctx.drawImage(src, -dw / 2, -dh / 2, dw, dh);
+        } else {
+          if (mir) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+          ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+        }
+        ctx.restore();
       }
 
       function gifCamFrameToken() {
@@ -46988,6 +47041,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
         function grabOne() {
           if (stopped || busy) return;
+          if (!gifCamReadyForMotion()) return;
           var src = camFrameSource();
           if (!pbDrawableReady(src)) return;
           var tok = gifCamFrameToken();
@@ -47003,26 +47057,20 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             ctx.imageSmoothingQuality = 'high';
             lastW = dims.w; lastH = dims.h;
           }
-          if (tok) lastToken = tok;
-          busy = true;
-          ctx.save();
-          if (typeof mirrorOutput === 'function' && mirrorOutput()) {
-            ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
-          }
           try {
-            ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+            gifDrawCaptureFrame(ctx, src, canvas, dims);
           } catch (e) {
-            ctx.restore();
-            busy = false;
             return;
           }
-          ctx.restore();
-          // Filter applied during GIF compilation to keep live camera view silky smooth during countdown
+          if (gifIsBlankCanvas(canvas)) return;
+          if (tok) lastToken = tok;
+          busy = true;
+          // Tone match + filter are applied during GIF compilation so live camera view stays silky smooth during countdown
           canvas.toBlob(function (blob) {
             busy = false;
             if (!blob || shotCanvases !== sessShotsRef || shotMotionClips[shotIdx] !== clipRef) return;
             if (clipRef.length >= maxFrames) clipRef.shift();
-            clipRef.push({ blob: blob, time: performance.now() });
+            clipRef.push({ blob: blob, time: performance.now(), shotIdx: shotIdx });
           }, 'image/jpeg', 0.92);
         }
 
@@ -47047,6 +47095,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // Capture compressed source frames while keeping memory and CPU bounded for long sessions.
       function captureGifFrame(capture, timeMs) {
         if (capture.busy) return;
+        if (!gifCamReadyForMotion()) return;
         var src = camFrameSource();
         if (!pbDrawableReady(src)) return;
         var tok = gifCamFrameToken();
@@ -47060,17 +47109,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           capture.context.imageSmoothingEnabled = true;
           capture.context.imageSmoothingQuality = 'high';
         }
-        if (tok) capture.lastToken = tok;
-        var ctx = capture.context;
-        ctx.save();
-        if (typeof mirrorOutput === 'function' && mirrorOutput()) { ctx.translate(capture.canvas.width, 0); ctx.scale(-1, 1); }
         try {
-          ctx.drawImage(src, 0, 0, capture.canvas.width, capture.canvas.height);
+          gifDrawCaptureFrame(capture.context, src, capture.canvas, dims);
         } catch (e) {
-          ctx.restore();
           return;
         }
-        ctx.restore();
+        if (gifIsBlankCanvas(capture.canvas)) return;
+        if (tok) capture.lastToken = tok;
         capture.busy = true;
         capture.pending = new Promise(function (resolve) {
           capture.canvas.toBlob(function (blob) {
@@ -47376,7 +47421,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '        if (--job.reuseLeft[d.reuseOf] <= 0) { delete job.reuseIdx[d.reuseOf]; delete job.reuseLeft[d.reuseOf]; }',
         '      } else {',
         '        var rgba = new Uint8ClampedArray(d.buffer);',
-        '        if (d.sharpen > 0) gifSharpenRgba(rgba, d.width, d.height, d.sharpen, 2);',
+        '        if (d.sharpen > 0) gifSharpenRgba(rgba, d.width, d.height, d.sharpen, d.sharpenThresh || 2);',
         '        pal = d.localPalettes ? pickLocalPalette(gifenc, rgba, d.width, d.height) : job.globalPal;',
         '        idx = d.dither ? gifDitherFS(rgba, d.width, d.height, pal) : d.bayer ? gifDitherBayer(rgba, d.width, d.height, pal) : gifenc.applyPalette(rgba, pal, "rgb565");',
         '        if (d.reuseCount > 0) {',
@@ -47590,6 +47635,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                   dither: !!(frame && frame.dither),
                   bayer: !!(frame && frame.bayer),
                   sharpen: (frame && typeof frame.sharpen === 'number' && frame.sharpen > 0) ? frame.sharpen : 0,
+                  sharpenThresh: (frame && typeof frame.sharpenThresh === 'number' && frame.sharpenThresh > 0) ? frame.sharpenThresh : 2,
                   reuseCount: workerReuseLeft[i] || 0,
                   buffer: rgba.buffer
                 }, [rgba.buffer], 'frameDone');
@@ -47630,7 +47676,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (--fbReuseLeft[fbRef] <= 0) delete fbReuseIdx[fbRef];
           } else {
             var rgba = await frameRgba(frame);
-            if (frame && typeof frame.sharpen === 'number' && frame.sharpen > 0) gifSharpenRgba(rgba, width, height, frame.sharpen, 2);
+            if (frame && typeof frame.sharpen === 'number' && frame.sharpen > 0) gifSharpenRgba(rgba, width, height, frame.sharpen, (typeof frame.sharpenThresh === 'number' && frame.sharpenThresh > 0) ? frame.sharpenThresh : 2);
             pal = useLocal ? pickLocalPalette(encoderLib, rgba, width, height) : globalPalette;
             index = (frame && frame.dither) ? gifDitherFS(rgba, width, height, pal) : (frame && frame.bayer) ? gifDitherBayer(rgba, width, height, pal) : encoderLib.applyPalette(rgba, pal, 'rgb565');
             if (fbReuseLeft[i] > 0) fbReuseIdx[i] = { idx: index, pal: pal };
@@ -47660,6 +47706,300 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return res;
       }
 
+      // ---- Photo-matched exposure, white-balance & tone calibration for live-motion GIFs / MP4s ----
+      // In flash / strobe / screen-flash setups, Live View motion clips are captured under dimmer ambient light (often with a
+      // greenish LED/fluorescent cast) while the final printed still photos (shotCanvases) are bright and colour-accurate.
+      // Computing one smooth 3x256 linear-light exposure + white-balance + filmic highlight-shoulder LUT per slot against the
+      // slot's own pre-filter still photo lifts dark motion clips to match the printed copy with zero flicker, zero blown whites,
+      // and rich blacks (and becomes a zero-cost no-op whenever live view already matches the still).
+      function gifSrgbToLin(c) {
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      }
+      function gifLinToSrgb(c) {
+        if (c <= 0) return 0;
+        if (c >= 1) return 1;
+        return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+      }
+      function gifClamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+      var _gifToneProbeCv = null, _gifToneProbeCtx = null;
+      function gifRgbaToneStats(data, pixelCount) {
+        if (!data || !pixelCount || data.length < pixelCount * 4) return null;
+        var mkHist = function () { return typeof Uint32Array === 'function' ? new Uint32Array(256) : new Array(256).fill(0); };
+        var hR = mkHist(), hG = mkHist(), hB = mkHist(), hY = mkHist();
+        var n = 0, maxY = 0;
+        for (var i = 0, end = pixelCount * 4; i < end; i += 4) {
+          if (data[i + 3] < 16) continue;
+          var r = data[i], g = data[i + 1], b = data[i + 2];
+          var y = (r * 77 + g * 150 + b * 29) >> 8;
+          if (y > maxY) maxY = y;
+          hR[r]++; hG[g]++; hB[b]++; hY[y]++;
+          n++;
+        }
+        if (!n) return null;
+        var qOf = function (hist, q) {
+          var target = n * q, acc = 0;
+          for (var k = 0; k < 256; k++) { acc += hist[k]; if (acc >= target) return k / 255; }
+          return 1;
+        };
+        var y90 = qOf(hY, 0.90);
+        if (y90 < 0.015 && maxY < 12) return { blank: true, n: n, maxY: maxY, y90: y90 };
+        return {
+          blank: false, n: n, maxY: maxY,
+          y05: qOf(hY, 0.05), y25: qOf(hY, 0.25), y50: qOf(hY, 0.50), y75: qOf(hY, 0.75), y90: y90, y95: qOf(hY, 0.95),
+          r50: qOf(hR, 0.50), g50: qOf(hG, 0.50), b50: qOf(hB, 0.50),
+          r75: qOf(hR, 0.75), g75: qOf(hG, 0.75), b75: qOf(hB, 0.75)
+        };
+      }
+
+      function gifSourceToneStats(src) {
+        if (!src) return null;
+        var sw = src.naturalWidth || src.videoWidth || src.width || 0;
+        var sh = src.naturalHeight || src.videoHeight || src.height || 0;
+        if (!(sw > 0) || !(sh > 0)) return null;
+        try {
+          if (!_gifToneProbeCv) {
+            _gifToneProbeCv = document.createElement('canvas');
+            _gifToneProbeCv.width = 48; _gifToneProbeCv.height = 48;
+            _gifToneProbeCtx = _gifToneProbeCv.getContext('2d', { willReadFrequently: true });
+          }
+          if (!_gifToneProbeCtx || typeof _gifToneProbeCtx.getImageData !== 'function') return null;
+          _gifToneProbeCtx.clearRect(0, 0, 48, 48);
+          drawImageCover(_gifToneProbeCtx, src, 0, 0, 48, 48);
+          var id = _gifToneProbeCtx.getImageData(0, 0, 48, 48);
+          if (!id || !id.data) return null;
+          return gifRgbaToneStats(id.data, 48 * 48);
+        } catch (e) { return null; }
+      }
+
+      function gifMergeToneStats(list) {
+        var valid = (list || []).filter(function (s) { return s && !s.blank && s.n > 0; });
+        if (!valid.length) return null;
+        if (valid.length === 1) return valid[0];
+        var keys = ['y05', 'y25', 'y50', 'y75', 'y90', 'y95', 'r50', 'g50', 'b50', 'r75', 'g75', 'b75'];
+        var out = { blank: false, n: valid[0].n, maxY: 0 };
+        var mid = Math.floor(valid.length / 2);
+        for (var k = 0; k < keys.length; k++) {
+          var key = keys[k], vals = [];
+          for (var i = 0; i < valid.length; i++) vals.push(valid[i][key]);
+          vals.sort(function (a, b) { return a - b; });
+          // Median across sampled frames makes tone calibration immune to a single startup glitch or waving hand.
+          out[key] = (vals.length % 2 === 1) ? vals[mid] : (vals[mid - 1] + vals[mid]) * 0.5;
+        }
+        for (var j = 0; j < valid.length; j++) if (valid[j].maxY > out.maxY) out.maxY = valid[j].maxY;
+        return out;
+      }
+
+      function gifComputeToneLutFromStats(srcS, refS) {
+        if (!srcS || !refS || srcS.blank || refS.blank) return null;
+        // Guard against broken / pitch-black still photos (e.g. flash misfire) or pitch-black clips
+        if (!(srcS.y90 >= 0.02) || !(refS.y90 >= 0.12)) return null;
+
+        var sY05 = gifSrgbToLin(gifClamp(srcS.y05, 0.002, 0.50)), rY05 = gifSrgbToLin(gifClamp(refS.y05, 0.002, 0.50));
+        var sY25 = gifSrgbToLin(gifClamp(srcS.y25, 0.01, 0.90)),  rY25 = gifSrgbToLin(gifClamp(refS.y25, 0.01, 0.90));
+        var sY50 = gifSrgbToLin(gifClamp(srcS.y50, 0.02, 0.95)),  rY50 = gifSrgbToLin(gifClamp(refS.y50, 0.02, 0.95));
+        var sY75 = gifSrgbToLin(gifClamp(srcS.y75, 0.04, 0.97)),  rY75 = gifSrgbToLin(gifClamp(refS.y75, 0.04, 0.97));
+
+        var e25 = rY25 / Math.max(0.003, sY25);
+        var e50 = rY50 / Math.max(0.004, sY50);
+        var e75 = rY75 / Math.max(0.008, sY75);
+        var rawExp = Math.pow(e50, 0.55) * Math.pow(e75, 0.30) * Math.pow(e25, 0.15);
+        var expGain = gifClamp(rawExp, 0.60, 6.0);
+        // Extreme dark mirror / ballroom booths (rawExp > 6x linear light): add a smooth highlight-safe midtone lift while keeping blacks anchored.
+        var extraLift = rawExp > 6.0 ? Math.max(0.68, 1 / Math.pow(Math.min(3.5, rawExp / 6.0), 0.32)) : 1;
+
+        var chRatio = function (r50, s50, r75, s75) {
+          var a = gifSrgbToLin(gifClamp(r50, 0.02, 0.95)) / Math.max(0.004, gifSrgbToLin(gifClamp(s50, 0.02, 0.95)));
+          var b = gifSrgbToLin(gifClamp(r75, 0.03, 0.97)) / Math.max(0.006, gifSrgbToLin(gifClamp(s75, 0.03, 0.97)));
+          return Math.pow(a, 0.6) * Math.pow(b, 0.4);
+        };
+        var gR = chRatio(refS.r50, srcS.r50, refS.r75, srcS.r75);
+        var gG = chRatio(refS.g50, srcS.g50, refS.g75, srcS.g75);
+        var gB = chRatio(refS.b50, srcS.b50, refS.b75, srcS.b75);
+        var gLum = Math.max(0.001, 0.2126 * gR + 0.7152 * gG + 0.0722 * gB);
+        var wbR = gifClamp(gR / gLum, 0.72, 1.40);
+        var wbG = gifClamp(gG / gLum, 0.72, 1.40);
+        var wbB = gifClamp(gB / gLum, 0.72, 1.40);
+
+        var sSpan = Math.log(Math.max(0.01, sY75) / Math.max(0.003, sY25));
+        var rSpan = Math.log(Math.max(0.01, rY75) / Math.max(0.003, rY25));
+        var minGamma = expGain > 1.25 ? 0.96 : 0.88;
+        var gamma = (sSpan > 0.25 && rSpan > 0.25) ? 1 + (gifClamp(rSpan / sSpan, minGamma, 1.22) - 1) * 0.5 : 1;
+
+        var boostedBlack = sY05 * expGain;
+        var blackToe = (expGain > 1.2 && boostedBlack > rY05 + 0.004) ? Math.min(0.028, (boostedBlack - rY05) * 0.45) : 0;
+
+        // Already matching: zero-cost no-op
+        var maxWbDelta = Math.max(Math.abs(wbR - 1), Math.abs(wbG - 1), Math.abs(wbB - 1));
+        if (Math.abs(expGain - 1) < 0.05 && maxWbDelta < 0.04 && Math.abs(gamma - 1) < 0.03 && blackToe < 0.002 && extraLift >= 0.999) {
+          return null;
+        }
+
+        var knee = 0.72, room = 1 - knee;
+        var makeCh = function (gain) {
+          var lut = typeof Uint8Array === 'function' ? new Uint8Array(256) : new Uint8ClampedArray(256);
+          for (var i = 0; i < 256; i++) {
+            var lin = gifSrgbToLin(i / 255);
+            var m = lin > 0 ? sY50 * Math.pow(lin / Math.max(0.004, sY50), gamma) * gain : 0;
+            if (blackToe > 0 && m > 0) {
+              m = Math.max(0, m - blackToe * Math.exp(-m / 0.08));
+            }
+            if (extraLift < 0.999 && m > 0.015) {
+              var lifted = Math.pow(Math.min(1, m), extraLift);
+              var wL = Math.min(1, (m - 0.015) / 0.065);
+              m = m + (lifted - m) * wL;
+            }
+            if (m > knee) {
+              var ov = m - knee;
+              m = knee + room * (ov / (ov + room));
+            }
+            lut[i] = Math.round(gifClamp(gifLinToSrgb(gifClamp(m, 0, 1)), 0, 1) * 255);
+          }
+          return lut;
+        };
+
+        return {
+          r: makeCh(expGain * wbR),
+          g: makeCh(expGain * wbG),
+          b: makeCh(expGain * wbB),
+          expGain: expGain,
+          extraLift: extraLift,
+          wbR: wbR, wbG: wbG, wbB: wbB, gamma: gamma
+        };
+      }
+
+      function gifApplyToneLutToContext(ctx, w, h, lut) {
+        if (!ctx || !lut || !lut.r || !(w > 0) || !(h > 0)) return;
+        if (typeof ctx.getImageData !== 'function' || typeof ctx.putImageData !== 'function') return;
+        try {
+          var id = ctx.getImageData(0, 0, w, h);
+          if (!id || !id.data || id.data.length < w * h * 4) return;
+          var d = id.data, lr = lut.r, lg = lut.g, lb = lut.b;
+          for (var i = 0; i < d.length; i += 4) {
+            d[i] = lr[d[i]];
+            d[i + 1] = lg[d[i + 1]];
+            d[i + 2] = lb[d[i + 2]];
+          }
+          ctx.putImageData(id, 0, 0);
+        } catch (e) { }
+      }
+
+      async function gifProbeBlobStats(blob) {
+        if (!blob || typeof createImageBitmap !== 'function') return null;
+        try {
+          var bmp = await createImageBitmap(blob);
+          try { return gifSourceToneStats(bmp); }
+          finally { if (bmp && bmp.close) bmp.close(); }
+        } catch (e) { return null; }
+      }
+
+      // Strips pitch-black wake-up / mirror-down frames and dark AE cold-start outliers from a raw motion clip before sampling,
+      // then computes a median-calibrated photo-matched tone LUT against the slot's pre-filter final still photo.
+      async function gifPrepareClipAndTone(clip, refShot) {
+        if (!Array.isArray(clip) || !clip.length) return { clip: clip || [], lut: null };
+        var blobIndices = [];
+        for (var ci = 0; ci < clip.length; ci++) {
+          if (clip[ci] && clip[ci].blob && !clip[ci].isCanvas) blobIndices.push(ci);
+        }
+        if (!blobIndices.length) return { clip: clip, lut: null };
+
+        var cachedStats = new Map();
+        var checkIdx = async function (idx) {
+          if (cachedStats.has(idx)) return cachedStats.get(idx);
+          var st = await gifProbeBlobStats(clip[idx].blob);
+          cachedStats.set(idx, st);
+          return st;
+        };
+
+        // Probe up to 5 evenly spaced frames (0%, 25%, 50%, 75%, 100%) to both detect blank frames anywhere in the clip
+        // and build robust median exposure/WB statistics without extra decodes.
+        var probeCount = Math.min(5, blobIndices.length);
+        var probeIdxs = [];
+        for (var pi = 0; pi < probeCount; pi++) {
+          var bPos = probeCount === 1 ? 0 : Math.floor(pi * (blobIndices.length - 1) / (probeCount - 1));
+          var origI = blobIndices[bPos];
+          if (probeIdxs.indexOf(origI) < 0) probeIdxs.push(origI);
+        }
+        var sawBlank = false;
+        for (var pk = 0; pk < probeIdxs.length; pk++) {
+          var stp = await checkIdx(probeIdxs[pk]);
+          if (stp && stp.blank) sawBlank = true;
+        }
+
+        var cleaned = clip;
+        if (sawBlank) {
+          var kept = [];
+          for (var fi = 0; fi < clip.length; fi++) {
+            var it = clip[fi];
+            if (!it) continue;
+            if (it.isCanvas || !it.blob) { kept.push(it); continue; }
+            var stf = await checkIdx(fi);
+            if (!stf || !stf.blank) kept.push(it);
+          }
+          if (kept.length) {
+            cleaned = kept;
+          } else if (refShot) {
+            var refCheck = gifSourceToneStats(refShot);
+            if (refCheck && !refCheck.blank) {
+              return { clip: [{ isCanvas: true, canvas: refShot }], lut: null };
+            }
+          }
+        }
+
+        // Gather stats across up to 5 evenly spaced frames of the cleaned clip.
+        var cleanedBlobs = [];
+        for (var cbi = 0; cbi < cleaned.length; cbi++) {
+          if (cleaned[cbi] && cleaned[cbi].blob && !cleaned[cbi].isCanvas) cleanedBlobs.push(cleaned[cbi]);
+        }
+        if (!cleanedBlobs.length) return { clip: cleaned, lut: null };
+
+        var sCount = Math.min(5, cleanedBlobs.length);
+        var sampleItems = [], sampleStats = [];
+        for (var si = 0; si < sCount; si++) {
+          var sPos = sCount === 1 ? 0 : Math.floor(si * (cleanedBlobs.length - 1) / (sCount - 1));
+          var sItem = cleanedBlobs[sPos];
+          if (!sItem || sampleItems.indexOf(sItem) >= 0) continue;
+          sampleItems.push(sItem);
+          var origPos = clip.indexOf(sItem);
+          var sts = (origPos >= 0 && cachedStats.has(origPos)) ? cachedStats.get(origPos) : await gifProbeBlobStats(sItem.blob);
+          if (sts && !sts.blank) sampleStats.push(sts);
+        }
+        var srcStats = gifMergeToneStats(sampleStats);
+
+        // Trim severely underexposed camera wake-up / ISO-drop boundary outlier frames (< 45% of clip median brightness)
+        // so Frame 0 (video thumbnail) and the final frame never flash dark.
+        if (srcStats && srcStats.y50 >= 0.14 && cleanedBlobs.length >= 4) {
+          var darkCutoff = srcStats.y50 * 0.45;
+          var trimStart = 0, trimEnd = cleaned.length;
+          while (trimEnd - trimStart > 3 && cleaned[trimStart] && cleaned[trimStart].blob && !cleaned[trimStart].isCanvas) {
+            var o0 = clip.indexOf(cleaned[trimStart]);
+            var st0 = (o0 >= 0 && cachedStats.has(o0)) ? cachedStats.get(o0) : await gifProbeBlobStats(cleaned[trimStart].blob);
+            if (st0 && !st0.blank && st0.y50 < darkCutoff) trimStart++;
+            else break;
+          }
+          while (trimEnd - trimStart > 3 && cleaned[trimEnd - 1] && cleaned[trimEnd - 1].blob && !cleaned[trimEnd - 1].isCanvas) {
+            var oL = clip.indexOf(cleaned[trimEnd - 1]);
+            var stL = (oL >= 0 && cachedStats.has(oL)) ? cachedStats.get(oL) : await gifProbeBlobStats(cleaned[trimEnd - 1].blob);
+            if (stL && !stL.blank && stL.y50 < darkCutoff) trimEnd--;
+            else break;
+          }
+          if (trimStart > 0 || trimEnd < cleaned.length) {
+            cleaned = cleaned.slice(trimStart, trimEnd);
+          }
+        }
+
+        // Skip WB/tone matching if chroma-key / AI background replacement altered the still photo's background scene.
+        if (typeof bgRep !== 'undefined' && bgRep && bgRep.mode && bgRep.mode !== 'off') {
+          return { clip: cleaned, lut: null };
+        }
+        var refCanvas = (refShot && refShot._raw && refShot._raw.width > 0) ? refShot._raw : refShot;
+        var refStats = gifSourceToneStats(refCanvas);
+        if (!refStats || refStats.blank) return { clip: cleaned, lut: null };
+
+        var lut = gifComputeToneLutFromStats(srcStats, refStats);
+        return { clip: cleaned, lut: lut };
+      }
+
       function withGifComposeState(key, fn) {
         var suppressSoloOverlay = (key === 'solo' && typeof gifSrcLayout() !== 'undefined' && gifSrcLayout() !== 'solo');
         var prevOverlay = overlay;
@@ -47683,7 +48023,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
       }
 
-      async function gifDrawMotionItem(sc, item, fallbackCanvas) {
+      async function gifDrawMotionItem(sc, item, fallbackCanvas, toneLut) {
         // CPU-backed (read often): these small canvases are filtered and read back for every frame; on the graphics chip each read waited for it
         // (a 4-photo GIF with a colour filter took 2.7 s and froze the screen for 130 ms at a time, now 1.2 s and about 40 ms). The big layout canvas stays on the chip.
         var sCtx = sc.getContext('2d', { willReadFrequently: true });
@@ -47698,7 +48038,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var bmp = await createImageBitmap(item.blob);
               try { drawImageCover(sCtx, bmp, 0, 0, sc.width, sc.height); }
               finally { if (bmp && bmp.close) bmp.close(); }
-              try { if (typeof applyFilterToCanvas === 'function') applyFilterToCanvas(sc); } catch (e) { }
+              if (toneLut && typeof gifApplyToneLutToContext === 'function') {
+                gifApplyToneLutToContext(sCtx, sc.width, sc.height, toneLut);
+              }
+              try {
+                if (typeof applyFilterToCanvas === 'function') {
+                  var gsrc = (typeof _gifSrc !== 'undefined') ? _gifSrc : null;
+                  if (gsrc && typeof gsrc.filterKey === 'string') {
+                    applyFilterToCanvas(sc, { filterKey: gsrc.filterKey, softSkin: !!gsrc.softSkin, noDateStamp: !gsrc.dateStamp });
+                  } else {
+                    applyFilterToCanvas(sc);
+                  }
+                }
+              } catch (e) { }
               return;
             } catch (e) { }
           }
@@ -47773,8 +48125,28 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           return gifSrcShots()[slotIdx] || (key === 'gifcustom' && availShots.length ? availShots[slotIdx % availShots.length] : null);
         };
         var rawShotClips = [];
+        var slotToneLuts = [];
+        var soloToneLutsByShot = {};
         if (n === 1) {
-          rawShotClips.push(gifCollectSoloSequence(1));
+          var soloSeq = gifCollectSoloSequence(1);
+          // Group solo sequence frames by source shot index so each shot segment is cleaned & calibrated against its own still photo.
+          var soloByShot = {}, soloShotKeys = [];
+          for (var si = 0; si < soloSeq.length; si++) {
+            var sIt = soloSeq[si];
+            var sKey = (sIt && typeof sIt.shotIdx === 'number') ? sIt.shotIdx : 0;
+            if (!soloByShot[sKey]) { soloByShot[sKey] = []; soloShotKeys.push(sKey); }
+            soloByShot[sKey].push(sIt);
+          }
+          var cleanedSolo = [];
+          for (var ski = 0; ski < soloShotKeys.length; ski++) {
+            var kShot = soloShotKeys[ski];
+            var refS = shotForSlot(kShot) || availShots[0] || null;
+            var prepS = await gifPrepareClipAndTone(soloByShot[kShot], refS);
+            soloToneLutsByShot[kShot] = prepS.lut;
+            for (var pi = 0; pi < prepS.clip.length; pi++) cleanedSolo.push(prepS.clip[pi]);
+          }
+          rawShotClips.push(cleanedSolo);
+          slotToneLuts.push(soloToneLutsByShot[0] || null);
         } else {
           var availClips = (gifSrcClips() || []).filter(function (c) { return c && c.length; });
           for (var s = 0; s < n; s++) {
@@ -47782,17 +48154,38 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var shotFallback = shotForSlot(s);
             if (!clip.length && shotFallback) {
               rawShotClips.push([{ isCanvas: true, canvas: shotFallback }]);
+              slotToneLuts.push(null);
             } else if (clip.length) {
               var copy = clip.slice();
-              if (copy.length === 1 && !copy[0].isCanvas && shotFallback) {
-                copy.push({ isCanvas: true, canvas: shotFallback });
+              var prep = await gifPrepareClipAndTone(copy, shotFallback || availShots[0] || null);
+              var cleanCopy = prep.clip;
+              if (cleanCopy.length === 1 && !cleanCopy[0].isCanvas && shotFallback) {
+                cleanCopy = cleanCopy.slice();
+                cleanCopy.push({ isCanvas: true, canvas: shotFallback });
               }
-              rawShotClips.push(copy);
+              rawShotClips.push(cleanCopy);
+              slotToneLuts.push(prep.lut);
             } else {
               rawShotClips.push([]);
+              slotToneLuts.push(null);
             }
           }
         }
+        var toneLutFor = function (slotIdx, item) {
+          if (n === 1) {
+            var kShot = (item && typeof item.shotIdx === 'number') ? item.shotIdx : 0;
+            return soloToneLutsByShot[kShot] || slotToneLuts[0] || null;
+          }
+          return slotToneLuts[slotIdx] || null;
+        };
+        var maxBoostGain = 1;
+        for (var gi = 0; gi < slotToneLuts.length; gi++) {
+          if (slotToneLuts[gi] && slotToneLuts[gi].expGain > maxBoostGain) maxBoostGain = slotToneLuts[gi].expGain;
+        }
+        for (var sk in soloToneLutsByShot) {
+          if (soloToneLutsByShot[sk] && soloToneLutsByShot[sk].expGain > maxBoostGain) maxBoostGain = soloToneLutsByShot[sk].expGain;
+        }
+        var motionSharpThresh = maxBoostGain >= 1.4 ? 3 : 2;
 
         var camW = (typeof camVideoSize === 'function' && camVideoSize().w) || (typeof video !== 'undefined' && video && video.videoWidth) || (gifSrcShots() && gifSrcShots()[0] && gifSrcShots()[0].width) || (framesObj && framesObj.width) || 640;
         var camH = (typeof camVideoSize === 'function' && camVideoSize().h) || (typeof video !== 'undefined' && video && video.videoHeight) || (gifSrcShots() && gifSrcShots()[0] && gifSrcShots()[0].height) || (framesObj && framesObj.height) || 480;
@@ -47816,6 +48209,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var outCap = 1200;
         var box = document.createElement('canvas');
         if (lowIos) box._thumbPreview = outCap;
+        else box._stepShrink = true;
         withGifComposeState(key, function () { gifComposeFrame(key, box, dummyShots, key === 'gifcustom' ? { maxSide: outCap } : undefined); });
         var k = Math.min(1, outCap / Math.max(box.width, box.height));
         var ow = Math.max(2, Math.round(box.width * k)), oh = Math.max(2, Math.round(box.height * k));
@@ -47881,11 +48275,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                   time: frameIdx * frameDelayMs,
                   bayer: true,
                   sharpen: 0.42,
+                  sharpenThresh: motionSharpThresh,
                   make: async function () {
                     for (var sIdx = 0; sIdx < n; sIdx++) {
                       var seq = shotSeqs[sIdx];
                       var item = (seq && seq.length > 0) ? seq[frameIdx % seq.length] : null;
-                      await gifDrawMotionItem(slotCanvases[sIdx], item, shotForSlot(sIdx));
+                      await gifDrawMotionItem(slotCanvases[sIdx], item, shotForSlot(sIdx), toneLutFor(sIdx, item));
                     }
                     return gifComposeScaledFrame(key, box, slotCanvases, small, sx, ow, oh);
                   }
@@ -47942,9 +48337,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                   time: curTime,
                   bayer: true,
                   sharpen: 0.42,
+                  sharpenThresh: motionSharpThresh,
                   make: async function () {
                     var frameSlots = staticSlotCanvases.slice();
-                    await gifDrawMotionItem(slotCanvases[targetSlot], stepItem, shotForSlot(targetSlot));
+                    await gifDrawMotionItem(slotCanvases[targetSlot], stepItem, shotForSlot(targetSlot), toneLutFor(targetSlot, stepItem));
                     frameSlots[targetSlot] = slotCanvases[targetSlot];
                     return gifComposeScaledFrame(key, box, frameSlots, small, sx, ow, oh);
                   }
@@ -48376,8 +48772,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var small = document.createElement('canvas'); small.width = ow; small.height = oh;
         var sx = small.getContext('2d', { willReadFrequently: true }); sx.imageSmoothingQuality = 'high';
 
-        // Full session: cap unique source frames before boomeranging to prevent encoding stalls
-        var baseFrames = sampleClipFrames(framesObj.frames || [], (gifLoopMode === 'boomerang') ? 26 : 42);
+        // Full session: strip blank frames, match tone to the session's still photo, and cap unique frames before boomeranging
+        var sessRefShot = (gifSrcShots() || []).find(Boolean) || null;
+        var sessPrep = await gifPrepareClipAndTone(framesObj.frames || [], sessRefShot);
+        var sessToneLut = sessPrep.lut;
+        var sessSharpThresh = (sessToneLut && sessToneLut.expGain >= 1.4) ? 3 : 2;
+        var baseFrames = sampleClipFrames(sessPrep.clip || [], (gifLoopMode === 'boomerang') ? 26 : 42);
         var fwdLen = baseFrames.length;
         var doPong = (gifLoopMode === 'boomerang' && fwdLen > 2);
         var totalCount = doPong ? (fwdLen * 2 - 2) : fwdLen;
@@ -48389,8 +48789,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             time: idx * frameDelayMs,
             bayer: true,
             sharpen: 0.42,
+            sharpenThresh: sessSharpThresh,
             make: async function () {
-              await gifDrawMotionItem(src, f, null);
+              await gifDrawMotionItem(src, f, null, sessToneLut);
               return gifComposeScaledFrame(key, box, new Array(n).fill(src), small, sx, ow, oh);
             }
           };
@@ -48406,10 +48807,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       async function gifRawFrames(framesObj) {
         var baseSeq = [];
         if (framesObj && framesObj.frames && framesObj.frames.length) {
-          baseSeq = sampleClipFrames(framesObj.frames, (gifLoopMode === 'boomerang') ? 26 : 42);
+          baseSeq = framesObj.frames.slice();
         } else {
           baseSeq = gifCollectSoloSequence(1);
         }
+        var rawRefShot = (gifSrcShots() || []).find(Boolean) || null;
+        var rawPrep = await gifPrepareClipAndTone(baseSeq, rawRefShot);
+        var rawToneLut = rawPrep.lut;
+        var rawSharpThresh = (rawToneLut && rawToneLut.expGain >= 1.4) ? 3 : 2;
+        baseSeq = sampleClipFrames(rawPrep.clip || [], (gifLoopMode === 'boomerang') ? 26 : 42);
         if (!baseSeq.length) return framesObj;
 
         var camW = (framesObj && framesObj.width) || (typeof camVideoSize === 'function' && camVideoSize().w) || (gifSrcShots() && gifSrcShots()[0] && gifSrcShots()[0].width) || 640;
@@ -48441,8 +48847,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             time: idx * rawDelayMs,
             bayer: true,
             sharpen: 0.42,
+            sharpenThresh: rawSharpThresh,
             make: async function () {
-              await gifDrawMotionItem(rawCanvas, item, null);
+              await gifDrawMotionItem(rawCanvas, item, null, rawToneLut);
               stampTrialMark(rawCanvas);
               return rawCanvas;
             }
@@ -48579,6 +48986,19 @@ function gifMp4DrawIntoCanvas(src, dst, dstCtx, outW, outH) {
   dstCtx.drawImage(src, 0, 0, outW, outH);
 }
 
+// Applies the frame's luminance-only unsharp mask once per unique MP4 frame so GIF videos match classic GIF & print crispness.
+function gifMp4MaybeSharpen(canvas, frame) {
+  if (!canvas || !frame || !(typeof frame.sharpen === 'number' && frame.sharpen > 0)) return;
+  if (typeof gifSharpenCanvas === 'function') {
+    var thresh = (typeof frame.sharpenThresh === 'number' && frame.sharpenThresh > 0) ? frame.sharpenThresh : 2;
+    gifSharpenCanvas(canvas, frame.sharpen, thresh);
+  }
+}
+
+function gifMp4HasSharpen(framesObj) {
+  return !!(framesObj && Array.isArray(framesObj.frames) && framesObj.frames.some(function (f) { return !!(f && typeof f.sharpen === 'number' && f.sharpen > 0); }));
+}
+
 // Clones an already-drawn canvas into its own standalone canvas (protects against
 // make() functions that mutate a shared scratch canvas between frames).
 function gifMp4CloneCanvas(srcCanvas, outW, outH) {
@@ -48672,7 +49092,7 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
   var workCanvas = document.createElement('canvas');
   workCanvas.width = outW;
   workCanvas.height = outH;
-  var workCtx = workCanvas.getContext('2d');
+  var workCtx = workCanvas.getContext('2d', gifMp4HasSharpen(framesObj) ? { willReadFrequently: true } : undefined);
   workCtx.imageSmoothingEnabled = true;
   workCtx.imageSmoothingQuality = 'high';
 
@@ -48721,6 +49141,7 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
         if (bmp && bmp.close && !(typeof HTMLCanvasElement !== 'undefined' && bmp instanceof HTMLCanvasElement)) {
           try { bmp.close(); } catch (e) { }
         }
+        gifMp4MaybeSharpen(workCanvas, framesObj.frames[srcIdx]);
         if (forceFullCache || remainingUses[srcIdx] > 1) {
           frameCache[srcIdx] = gifMp4CloneCanvas(workCanvas, outW, outH);
           drawSrc = frameCache[srcIdx];
@@ -48879,7 +49300,7 @@ async function gifMp4EncodeWebCodecsMultiPass(framesObj, timeline, outW, outH, r
 
   var workCanvas = document.createElement('canvas');
   workCanvas.width = outW; workCanvas.height = outH;
-  var workCtx = workCanvas.getContext('2d');
+  var workCtx = workCanvas.getContext('2d', gifMp4HasSharpen(framesObj) ? { willReadFrequently: true } : undefined);
   workCtx.imageSmoothingEnabled = true; workCtx.imageSmoothingQuality = 'high';
   var cache = {};
 
@@ -48896,6 +49317,7 @@ async function gifMp4EncodeWebCodecsMultiPass(framesObj, timeline, outW, outH, r
           if (bmp && bmp.close && !(typeof HTMLCanvasElement !== 'undefined' && bmp instanceof HTMLCanvasElement)) {
             try { bmp.close(); } catch (e) { }
           }
+          gifMp4MaybeSharpen(workCanvas, framesObj.frames[st.srcIdx]);
           c = cache[st.srcIdx] = gifMp4CloneCanvas(workCanvas, outW, outH);
         }
         var spins = 0;
@@ -48934,7 +49356,7 @@ async function gifMp4EncodeDesktopFfmpeg(framesObj, timeline, outW, outH, repeat
 
   var workCanvas = document.createElement('canvas');
   workCanvas.width = outW; workCanvas.height = outH;
-  var workCtx = workCanvas.getContext('2d');
+  var workCtx = workCanvas.getContext('2d', gifMp4HasSharpen(framesObj) ? { willReadFrequently: true } : undefined);
   workCtx.imageSmoothingEnabled = true; workCtx.imageSmoothingQuality = 'high';
 
   try {
@@ -48948,6 +49370,7 @@ async function gifMp4EncodeDesktopFfmpeg(framesObj, timeline, outW, outH, repeat
       if (bmp && bmp.close && !(typeof HTMLCanvasElement !== 'undefined' && bmp instanceof HTMLCanvasElement)) {
         try { bmp.close(); } catch (e) { }
       }
+      gifMp4MaybeSharpen(workCanvas, framesObj.frames[srcIdx]);
       var jpgBlob = await new Promise(function (resolve) {
         if (typeof workCanvas.toBlob === 'function') {
           workCanvas.toBlob(function (b) { resolve(b); }, 'image/jpeg', 0.95);
@@ -48993,7 +49416,7 @@ async function gifMp4EncodeMediaRecorder(framesObj, timeline, outW, outH, repeat
   var canvas = document.createElement('canvas');
   canvas.width = outW; canvas.height = outH;
   if (typeof canvas.captureStream !== 'function') return null;
-  var ctx = canvas.getContext('2d');
+  var ctx = canvas.getContext('2d', gifMp4HasSharpen(framesObj) ? { willReadFrequently: true } : undefined);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
 
   var cache = {};
@@ -49008,6 +49431,7 @@ async function gifMp4EncodeMediaRecorder(framesObj, timeline, outW, outH, repeat
       if (bmp && bmp.close && !(typeof HTMLCanvasElement !== 'undefined' && bmp instanceof HTMLCanvasElement)) {
         try { bmp.close(); } catch (e) { }
       }
+      gifMp4MaybeSharpen(canvas, framesObj.frames[srcIdx]);
       cache[srcIdx] = gifMp4CloneCanvas(canvas, outW, outH);
     }
 
@@ -49126,6 +49550,9 @@ async function encodeMp4(framesObj, opts) {
           sheetSnap: (currentLayout === 'framesheet' && typeof sheet !== 'undefined' && typeof sheetSize !== 'undefined') ? { sheet: JSON.parse(JSON.stringify(sheet)), size: sheetSize } : null,
           boxAspect: gifFinalBoxAspect(), crops: shotCrops, decor: guestDecor, flip: flipbookResult, capture: completedGifCapture,
           format: wantFormat, repeats: wantRepeats,
+          filterKey: (typeof filterKey !== 'undefined') ? filterKey : 'none',
+          softSkin: (typeof softSkin !== 'undefined') ? !!softSkin : false,
+          dateStamp: (typeof dateStamp !== 'undefined') ? !!dateStamp : false,
           customFrame: (typeof gifCustomFrame !== 'undefined' && gifCustomFrame) ? Object.assign({}, gifCustomFrame) : null
         };
         completedGifCapture = null;
@@ -52514,6 +52941,7 @@ async function encodeMp4(framesObj, opts) {
               // DSLR / Mirrorless: turn off live viewfinder (do NOT call video.pause() on the canvas captureStream,
               // which leaves iOS WKWebView frozen on the black frame when live view resumes).
               try { if (usbCam.ctx) { usbCam.ctx.fillStyle = '#000'; usbCam.ctx.fillRect(0, 0, usbCam.canvas.width, usbCam.canvas.height); } } catch (e) { }
+              usbCam.frameAt = 0;
               try { usbSyncStageCanvases(true); } catch (e) { }
               usbLog('live-sleep', { camera: usbCam.name });
               try { if (usbCam.camera) await usbCam.camera.setConfigValue('viewfinder', 0); }
@@ -59369,6 +59797,8 @@ async function encodeMp4(framesObj, opts) {
           await runCountdown(shotSec, index, lead > 600 ? lead - 600 : 0, fireNow, holdCam, voicePlan);
           clearTimeout(preFocusTimer);
           if (sess && sess.cancelled) { stopShotMotionCapture(index); return; }
+          // Stop USB DSLR motion capture right before holding live view / dropping ISO / mirror down so dark or black transition frames are never recorded.
+          if (usbCam.active && currentDeviceId === USB_CAM_ID) stopShotMotionCapture(index);
           // Pause new live-view frame prefetch during the 600 ms "Pose" window so any in-flight /camera/frame finishes before /camera/capture.
           holdCam();
           // Live view brightness (Canon): the photo's own ISO goes back now, inside this pause, so the shutter has nothing left to wait for.
@@ -61812,7 +62242,7 @@ async function encodeMp4(framesObj, opts) {
         if (mallRound > 0) {
           await tabletStillSettle();   // a late full-size tablet photo belongs to the round it was taken in
           if (sess.cancelled) break;
-          shotCanvases.forEach(function (cv, j) { if (cv) mallPool.push({ cv: cv, spot: j }); });
+          shotCanvases.forEach(function (cv, j) { if (cv) mallPool.push({ cv: cv, spot: j, clip: (Array.isArray(shotMotionClips) && shotMotionClips[j]) ? shotMotionClips[j].slice() : [] }); });
           if (mallTimeUp()) { shotCanvases = new Array(mallNeed).fill(null); break; }
           shotCanvases = new Array(mallNeed).fill(null);
           sess.missed = 0;
@@ -61848,7 +62278,7 @@ async function encodeMp4(framesObj, opts) {
         }
         if (!sess.cancelled) await tabletStillSettle();   // Android tablet: the last full-size photo is still arriving
         if (!sess.cancelled && mallPool.length) {
-          shotCanvases.forEach(function (cv, j) { if (cv) mallPool.push({ cv: cv, spot: j }); });
+          shotCanvases.forEach(function (cv, j) { if (cv) mallPool.push({ cv: cv, spot: j, clip: (Array.isArray(shotMotionClips) && shotMotionClips[j]) ? shotMotionClips[j].slice() : [] }); });
         }
         usbCam.shotsDone = true;   // all photos taken: live view may switch off while the guest reviews and decorates
         completedGifCapture = await stopGifSessionCapture(!sess.cancelled);
@@ -61858,6 +62288,10 @@ async function encodeMp4(framesObj, opts) {
           const kept = await mallPickPhase(mallPool, mallNeed);
           if (kept && !sess.cancelled) {
             shotCanvases = kept.map(function (k) { return mallPool[k].cv; });
+            shotMotionClips = kept.map(function (k, slotIdx) {
+              var cl = (mallPool[k] && Array.isArray(mallPool[k].clip)) ? mallPool[k].clip : [];
+              return cl.map(function (it) { return it && it.blob ? Object.assign({}, it, { shotIdx: slotIdx }) : it; });
+            });
             mallPool.forEach(function (it, k) { if (kept.indexOf(k) < 0) { try { pbReleaseShotCanvas(it.cv); } catch (e) { } } });
             try { for (var ck in shotCrops) delete shotCrops[ck]; } catch (e) { }
             updateFilmTrack(); guestCall('shots');

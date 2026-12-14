@@ -1042,4 +1042,241 @@ const frameEnv = (over) => {
   console.log('PASS: perceptual 555 palette, edge-preserving sharpening, Bayer motion dithering, worker support, and 1080p capture verified');
 }
 
-console.log('OK: GIF Ready design frame + Uploaded custom GIF frame + Solo / receipt follow the final shot + GIF timing line + CPU-backed frame canvases + slideshow Ready design + crisp slideshow + 1080p slideshow video + lazy photo copies + sharp perceptual GIF quality');
+// ---- 10. Photo-matched exposure/WB tone calibration, black-frame rejection, capture guards & MP4 sharpening ----
+{
+  const mkSolidImg = (w, h, fn) => {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const [r, g, b] = fn(x, y);
+      const i = (y * w + x) * 4;
+      data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255;
+    }
+    return data;
+  };
+  const meanRgb = (data) => {
+    let r = 0, g = 0, b = 0, n = data.length / 4;
+    for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; }
+    return { r: r / n, g: g / n, b: b / n, lum: (0.299 * r + 0.587 * g + 0.114 * b) / n };
+  };
+
+  // Real canvas simulator backed by pixel buffers so drawImageCover + getImageData + putImageData work on real pixels
+  class PixelCanvas {
+    constructor(w = 48, h = 48, rgba = null) {
+      this.width = w; this.height = h;
+      this._rgba = rgba ? new Uint8ClampedArray(rgba) : new Uint8ClampedArray(w * h * 4);
+    }
+    getContext() {
+      const self = this;
+      return {
+        canvas: self, imageSmoothingEnabled: true, imageSmoothingQuality: 'high', globalAlpha: 1, fillStyle: '#000',
+        save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+        clearRect() { self._rgba.fill(0); },
+        fillRect() {},
+        drawImage(src) {
+          if (src && src._rgba && src._rgba.length === self._rgba.length) self._rgba.set(src._rgba);
+          else if (src && src._rgba) {
+            for (let y = 0; y < self.height; y++) {
+              const sy = Math.min(src.height - 1, Math.floor(y * src.height / self.height));
+              for (let x = 0; x < self.width; x++) {
+                const sx = Math.min(src.width - 1, Math.floor(x * src.width / self.width));
+                const si = (sy * src.width + sx) * 4, di = (y * self.width + x) * 4;
+                self._rgba[di] = src._rgba[si]; self._rgba[di + 1] = src._rgba[si + 1];
+                self._rgba[di + 2] = src._rgba[si + 2]; self._rgba[di + 3] = src._rgba[si + 3];
+              }
+            }
+          }
+        },
+        getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(self._rgba), width: w, height: h }; },
+        putImageData(id) { self._rgba.set(id.data); }
+      };
+    }
+  }
+
+  // Synthetic studio scene: 20% deep dark jeans/hair, 55% skin/wall midtones, 25% bright white shirt
+  const makeScene = (mode) => mkSolidImg(48, 48, (x, y) => {
+    const t = y / 48;
+    if (mode === 'black') return [x % 2, 0, y % 2];
+    if (mode === 'dim_real') return t < 0.25 ? [8, 8, 7] : t < 0.75 ? [28, 26, 22] : [52, 50, 44];
+    if (mode === 'ambient_dark') {
+      // Matches a dark greenish LED live view (~Lum 101, G > R, B crushed)
+      if (t < 0.20) return [16, 18, 16];
+      if (t < 0.75) return [104, 107, 84];
+      return x < 24 ? [182, 184, 170] : [208, 210, 196];
+    }
+    // Flash-lit studio print (~Lum 165, warm/neutral daylight balance R > G > B)
+    if (t < 0.20) return [24, 24, 26];
+    if (t < 0.75) return [176, 166, 152];
+    return x < 24 ? [232, 228, 222] : [248, 246, 242];
+  });
+
+  const filterCalls = [];
+  const pEnv = makeEnv({
+    Uint8Array, Uint32Array,
+    document: { createElement(tag) { if (tag === 'canvas') return new PixelCanvas(48, 48); throw new Error('unexpected ' + tag); } },
+    drawImageCover(ctx, src) { ctx.drawImage(src); },
+    createImageBitmap(blob) { return Promise.resolve(new PixelCanvas(48, 48, blob._rgba)); },
+    applyFilterToCanvas(c, opts) { filterCalls.push(opts || null); }
+  });
+  const pCtx = pEnv.ctx;
+
+  // 10a. Dark green-tinted ambient live view matches bright warm flash still
+  const darkPx = makeScene('ambient_dark');
+  const brightPx = makeScene('flash_bright');
+  const sDark = pCtx.gifRgbaToneStats(darkPx, 48 * 48);
+  const sBright = pCtx.gifRgbaToneStats(brightPx, 48 * 48);
+  assert.equal(sDark.blank, false); assert.equal(sBright.blank, false);
+  const lut = pCtx.gifComputeToneLutFromStats(sDark, sBright);
+  assert(lut && lut.expGain > 1.8 && lut.expGain < 4.5, 'dark ambient clip gets strong linear exposure lift, got ' + (lut && lut.expGain));
+  assert(lut.wbR > lut.wbG && lut.wbB > lut.wbG, 'green ambient cast is corrected (R & B lifted relative to G)');
+  assert(lut.gamma >= 0.96, 'shadow-preserving gamma stays >= 0.96 when lifting dark clips, got ' + lut.gamma);
+  const cvDark = new PixelCanvas(48, 48, darkPx);
+  pCtx.gifApplyToneLutToContext(cvDark.getContext('2d'), 48, 48, lut);
+  const mBefore = meanRgb(darkPx), mRef = meanRgb(brightPx), mAfter = meanRgb(cvDark._rgba);
+  assert(Math.abs(mAfter.lum - mRef.lum) < 10, 'lifted GIF luminance (' + mAfter.lum.toFixed(1) + ') matches flash print (' + mRef.lum.toFixed(1) + '), was ' + mBefore.lum.toFixed(1));
+  assert(mAfter.r > mAfter.g && mAfter.g > mAfter.b, 'white balance matches warm/neutral flash order R > G > B: ' + JSON.stringify(mAfter));
+  assert(cvDark._rgba[0] < 45, 'deep dark jeans/shadows stay rich and dark (not milky grey), got ' + cvDark._rgba[0]);
+  const hi1 = cvDark._rgba[(42 * 48 + 10) * 4], hi2 = cvDark._rgba[(42 * 48 + 36) * 4];
+  assert(hi2 > hi1, 'highlight detail on white shirt is preserved without flat clipping (' + hi1 + ' < ' + hi2 + ')');
+
+  // 10b. Already-matching live view is a zero-cost no-op (returns null)
+  assert.equal(pCtx.gifComputeToneLutFromStats(sBright, sBright), null, 'matching live view and still photo returns null (no-op)');
+
+  // 10c. Broken / misfired black still photo never darkens a normal live-view clip
+  const sBlack = pCtx.gifRgbaToneStats(makeScene('black'), 48 * 48);
+  assert.equal(sBlack.blank, true, 'pitch-black frame is flagged blank');
+  assert.equal(pCtx.gifComputeToneLutFromStats(sDark, sBlack), null, 'blank reference still never darkens live clip');
+  assert.equal(pCtx.gifComputeToneLutFromStats(sDark, { blank: false, y05: 0, y25: 0.01, y50: 0.02, y75: 0.04, y90: 0.06, y95: 0.08, r50: 0.02, g50: 0.02, b50: 0.02, r75: 0.04, g75: 0.04, b75: 0.04 }), null, 'underexposed misfired still (y90 < 0.12) never darkens live clip');
+
+  // 10d. Dim-but-real low-light frame is NEVER falsely rejected as blank
+  const sDim = pCtx.gifRgbaToneStats(makeScene('dim_real'), 48 * 48);
+  assert.equal(sDim.blank, false, 'real dim-room frame is kept, not treated as black');
+
+  // 10e. gifPrepareClipAndTone strips black wake-up/mid-clip frames, trims dark AE cold-start/tail outliers, uses median stats,
+  //      matches against refShot._raw, falls back if all black, and respects bgRep
+  const blackBlob = { blob: { _rgba: makeScene('black') }, time: 0, shotIdx: 0 };
+  const dimOutlierBlob = { blob: { _rgba: makeScene('dim_real') }, time: 40, shotIdx: 0 };
+  const darkBlob1 = { blob: { _rgba: darkPx }, time: 85, shotIdx: 0 };
+  const darkBlob2 = { blob: { _rgba: darkPx }, time: 170, shotIdx: 0 };
+  const darkBlob3 = { blob: { _rgba: darkPx }, time: 255, shotIdx: 0 };
+  const darkBlob4 = { blob: { _rgba: darkPx }, time: 340, shotIdx: 0 };
+  const refShot = new PixelCanvas(48, 48, brightPx);
+  refShot._raw = new PixelCanvas(48, 48, brightPx);
+  const prep = await pCtx.gifPrepareClipAndTone([blackBlob, darkBlob1, blackBlob, darkBlob2], refShot);
+  assert.equal(prep.clip.length, 2, 'leading and mid-clip black frames are stripped');
+  assert.equal(prep.clip[0], darkBlob1, 'first frame of cleaned clip is the first real frame');
+  assert(prep.lut && prep.lut.expGain > 1.8, 'tone LUT is calibrated from the cleaned clip against refShot._raw');
+
+  // Dark startup & tail AE outlier trimming (< 45% of median brightness)
+  const outlierPrep = await pCtx.gifPrepareClipAndTone([dimOutlierBlob, darkBlob1, darkBlob2, darkBlob3, darkBlob4, dimOutlierBlob], refShot);
+  assert.equal(outlierPrep.clip.length, 4, 'severely underexposed startup and tail AE outlier frames are trimmed');
+  assert.equal(outlierPrep.clip[0], darkBlob1, 'first frame after outlier trim is properly settled');
+  assert.equal(outlierPrep.clip[3], darkBlob4, 'last frame after outlier trim is properly settled');
+
+  // Extreme dark mirror/club booth (-3.5 EV) triggers extraLift while keeping deep blacks rich
+  const mirrorPx = mkSolidImg(48, 48, (x, y) => {
+    const t = y / 48;
+    if (t < 0.20) return [6, 6, 6];
+    if (t < 0.75) return [46, 47, 40];
+    return [92, 94, 84];
+  });
+  const sMirror = pCtx.gifRgbaToneStats(mirrorPx, 48 * 48);
+  const lutMirror = pCtx.gifComputeToneLutFromStats(sMirror, sBright);
+  assert(lutMirror && lutMirror.expGain === 6 && lutMirror.extraLift < 0.95, 'extreme dark mirror booth engages extraLift: ' + JSON.stringify({ exp: lutMirror && lutMirror.expGain, lift: lutMirror && lutMirror.extraLift }));
+  const cvMirror = new PixelCanvas(48, 48, mirrorPx);
+  pCtx.gifApplyToneLutToContext(cvMirror.getContext('2d'), 48, 48, lutMirror);
+  const mMirAfter = meanRgb(cvMirror._rgba);
+  assert(mMirAfter.lum > 125, 'extreme dark -3.5 EV booth lifts to bright usable luminance (' + mMirAfter.lum.toFixed(1) + ')');
+  assert(cvMirror._rgba[0] < 38, 'extreme dark booth still keeps deep blacks dark, got ' + cvMirror._rgba[0]);
+
+  // Warm tungsten 2800K ambient vs 5500K flash: blue lifted, red tamed cleanly
+  const tungstenPx = mkSolidImg(48, 48, (x, y) => {
+    const t = y / 48;
+    if (t < 0.20) return [18, 12, 8];
+    if (t < 0.75) return [124, 92, 56];
+    return [192, 162, 118];
+  });
+  const lutTung = pCtx.gifComputeToneLutFromStats(pCtx.gifRgbaToneStats(tungstenPx, 48 * 48), sBright);
+  assert(lutTung && lutTung.wbB > 1.25 && lutTung.wbR < 0.85, 'tungsten room WB boosts blue and tames orange cast');
+
+  const allBlackPrep = await pCtx.gifPrepareClipAndTone([blackBlob, blackBlob], refShot);
+  assert.equal(allBlackPrep.clip.length, 1);
+  assert.equal(allBlackPrep.clip[0].isCanvas, true, '100% black clip falls back cleanly to the real final still photo');
+  assert.equal(allBlackPrep.clip[0].canvas, refShot);
+
+  pEnv.sandbox.bgRep = { mode: 'chroma' };
+  const bgPrep = await pCtx.gifPrepareClipAndTone([blackBlob, darkBlob1], refShot);
+  assert.equal(bgPrep.clip.length, 1, 'black frames are still stripped when bg replacement is on');
+  assert.equal(bgPrep.lut, null, 'tone/WB matching skips when bg replacement altered the still background');
+  pEnv.sandbox.bgRep = { mode: 'off' };
+
+  // 10f. gifDrawMotionItem lifts raw blobs with toneLut and passes snapshotted filter settings, never double-applying on isCanvas stills
+  pCtx._gifSrc = { filterKey: 'korean', softSkin: true, dateStamp: false };
+  filterCalls.length = 0;
+  const slotCv = new PixelCanvas(48, 48);
+  await pCtx.gifDrawMotionItem(slotCv, darkBlob1, refShot, prep.lut);
+  assert(meanRgb(slotCv._rgba).lum > 150, 'gifDrawMotionItem lifts dark blob using toneLut');
+  assert.equal(filterCalls.length, 1);
+  assert.equal(JSON.stringify(filterCalls[0]), JSON.stringify({ filterKey: 'korean', softSkin: true, noDateStamp: true }), 'gifDrawMotionItem applies the session-snapshotted filter');
+
+  filterCalls.length = 0;
+  const stillCv = new PixelCanvas(48, 48);
+  await pCtx.gifDrawMotionItem(stillCv, { isCanvas: true, canvas: refShot }, refShot, prep.lut);
+  assert.equal(filterCalls.length, 0, 'isCanvas still photo is never double-filtered or double-toned');
+  assert(Math.abs(meanRgb(stillCv._rgba).lum - mRef.lum) < 1, 'isCanvas still photo brightness stays untouched');
+
+  // 10g. Built page wiring: black-frame capture guard, sleep frameAt reset, USB stop before holdCam, filter snapshot, Mall Pick clip sync, BT.709 FFmpeg & MP4 sharpening
+  assert(html.includes('function gifIsBlankCanvas('), 'built page includes gifIsBlankCanvas black-frame guard');
+  assert(html.includes('function gifCamReadyForMotion('), 'built page includes gifCamReadyForMotion guard');
+  assert(/usbCam\.ctx\.fillRect\(0, 0, usbCam\.canvas\.width, usbCam\.canvas\.height\); \} \} catch \(e\) \{ \}\s*\n\s*usbCam\.frameAt = 0;/.test(html), 'camLiveSleep clears usbCam.frameAt when blanking canvas to black');
+  assert(/if \(usbCam\.active && currentDeviceId === USB_CAM_ID\) stopShotMotionCapture\(index\);\s*\n\s*\/\/ Pause new live-view frame prefetch[\s\S]{0,160}holdCam\(\);/.test(html), 'USB DSLR motion capture stops right before holdCam / liveAssistRelease');
+  assert(/filterKey: \(typeof filterKey !== 'undefined'\) \? filterKey : 'none'/.test(html), 'showQRForCurrentGIF snapshots filterKey/softSkin/dateStamp');
+  assert(/shotMotionClips = kept\.map\(function \(k, slotIdx\)/.test(html), 'Mall Pick remaps shotMotionClips to match the chosen photos');
+  assert(html.includes('function gifMp4MaybeSharpen('), 'MP4 encoder applies frame.sharpen once per unique frame');
+  const spinSrc10 = readFileSync(join(ROOT, 'desktop', 'lib', 'spin.mjs'), 'utf8');
+  assert(spinSrc10.includes('out_color_matrix=bt709:out_range=tv') && spinSrc10.includes("'-colorspace', 'bt709'"), 'desktop FFmpeg GIF MP4 converts and tags BT.709 color space accurately');
+
+  // 10h. Real gif-mp4-encoder.js calls gifSharpenCanvas once per unique sharpened frame (never on reuseOf or cloned repeats)
+  const encSrc = readFileSync(join(ROOT, 'protected', 'src', 'media', 'gif-mp4-encoder.js'), 'utf8');
+  const muxSrc = readFileSync(join(ROOT, 'protected', 'src', 'media', 'mp4-muxer.js'), 'utf8');
+  const sharpLog = [];
+  const mp4Sb = {
+    console, Math, Array, Object, Uint8Array, Uint8ClampedArray, Uint16Array, Uint32Array, Int8Array, Int16Array, Int32Array, Float32Array, Float64Array, DataView, ArrayBuffer,
+    Promise, Error, Set, Map, JSON, String, Number, Boolean, RegExp, Date, performance, setTimeout, clearTimeout, TextEncoder, TextDecoder,
+    Blob: class { constructor(parts, o) { this.type = o && o.type; this.size = 16; } },
+    HTMLCanvasElement: class {},
+    gifFrameSource: (fr) => fr.make(),
+    gifSharpenCanvas: (cv, amt, thr) => sharpLog.push({ w: cv.width, h: cv.height, amt, thr }),
+    document: { createElement() { return { width: 0, height: 0, getContext() { return { imageSmoothingEnabled: true, imageSmoothingQuality: 'high', clearRect() {}, drawImage() {} }; } }; } },
+    VideoFrame: class { constructor(s, i) { this.timestamp = i.timestamp; this.duration = i.duration; } close() {} },
+    VideoEncoder: class {
+      constructor({ output }) { this._o = output; this._p = []; this.encodeQueueSize = 0; }
+      static async isConfigSupported(cfg) { return { supported: true, config: cfg }; }
+      configure(cfg) { this._c = cfg; }
+      encode(f, o) {
+        const pay = new Uint8Array([0, 0, 0, 4, o && o.keyFrame ? 0x65 : 0x41, 1, 2, 3]);
+        this._p.push({ type: o && o.keyFrame ? 'key' : 'delta', timestamp: f.timestamp, duration: f.duration, byteLength: 8, copyTo(d) { d.set(pay); } });
+      }
+      async flush() {
+        const avcc = new Uint8Array([1, 0x42, 0xE0, 0x1E, 0xFF, 0xE1, 0, 4, 0x67, 0x42, 0xE0, 0x1E, 1, 0, 4, 0x68, 0xCE, 0x3C, 0x80]);
+        this._p.forEach((ch, idx) => this._o(ch, idx === 0 ? { decoderConfig: { codec: this._c.codec, codedWidth: this._c.width, codedHeight: this._c.height, description: avcc } } : undefined));
+      }
+      close() {}
+    },
+    window: {}
+  };
+  mp4Sb.window = mp4Sb;
+  const mp4Ctx = vm.createContext(mp4Sb);
+  vm.runInContext(muxSrc + '\n' + encSrc, mp4Ctx);
+  const dummyFrameCv = { width: 600, height: 800 };
+  const mp4Frames = [
+    { time: 0, sharpen: 0.42, sharpenThresh: 3, make: async () => dummyFrameCv },
+    { time: 100, sharpen: 0.42, sharpenThresh: 3, make: async () => dummyFrameCv },
+    { time: 200, reuseOf: 0 }
+  ];
+  await mp4Ctx.encodeMp4({ frames: mp4Frames, width: 600, height: 800, durationMs: 300, speed: 1 }, { repeats: '3' });
+  assert.equal(sharpLog.length, 2, 'encodeMp4 sharpens only the 2 unique frames once across boomerang reuse & 3x repeats, got ' + sharpLog.length);
+  assert.equal(sharpLog[0].amt, 0.42); assert.equal(sharpLog[0].thr, 3);
+  console.log('PASS: photo-matched GIF tone/WB calibration, black-frame rejection, capture guards, filter snapshotting, and MP4 sharpening verified');
+}
+
+console.log('OK: GIF Ready design frame + Uploaded custom GIF frame + Solo / receipt follow the final shot + GIF timing line + CPU-backed frame canvases + slideshow Ready design + crisp slideshow + 1080p slideshow video + lazy photo copies + sharp perceptual GIF quality + photo-matched GIF tone & black-frame guard');

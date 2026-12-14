@@ -19,8 +19,8 @@
   .heads { display:grid; grid-template-columns:330px repeat(3, 1fr); gap:12px; padding:0 22px; margin:30px 0 10px; color:var(--muted); font-weight:800; font-size:14px; letter-spacing:.1em; text-transform:uppercase; }
   .heads div { text-align:center; }
   .heads div:first-child { text-align:left; }
-  .plans { display:flex; flex-direction:column; gap:30px; }
-  .plan { background:#fff; border:1px solid var(--line); border-radius:22px; padding:44px 24px; display:grid; grid-template-columns:330px repeat(3, 1fr); gap:12px; align-items:center; box-shadow:0 8px 24px rgba(34,24,18,.06); }
+  .plans { display:flex; flex-direction:column; gap:22px; }
+  .plan { background:#fff; border:1px solid var(--line); border-radius:22px; padding:30px 24px; display:grid; grid-template-columns:330px repeat(3, 1fr); gap:12px; align-items:center; box-shadow:0 8px 24px rgba(34,24,18,.06); }
   .plan.best { border:2px solid var(--red); background:linear-gradient(0deg,#fff,#fff), #fff; position:relative; }
   .plan.best::after { content:'Best value'; position:absolute; top:-13px; left:22px; background:var(--red); color:#fff; font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:5px 11px; border-radius:999px; }
   .name { font-weight:800; font-size:23px; line-height:1.15; }
@@ -72,6 +72,12 @@
       <div class="price"><div class="amt"><small>₱</small>799</div><div class="dev">up to 2 devices</div></div>
       <div class="price"><div class="amt"><small>₱</small>1,699</div><div class="dev">up to 3 devices</div></div>
       <div class="price"><div class="amt"><small>₱</small>3,299</div><div class="dev">up to 5 devices</div></div>
+    </div>
+    <div class="plan">
+      <div><span class="pill both">Online + Offline</span><div class="name">Combo Single Device</div><div class="desc">Online and Offline apps on one code</div></div>
+      <div class="price"><div class="amt"><small>₱</small>999</div><div class="dev">1 device</div></div>
+      <div class="price"><div class="amt"><small>₱</small>1,999</div><div class="dev">1 device</div></div>
+      <div class="price"><div class="amt"><small>₱</small>3,999</div><div class="dev">1 device</div></div>
     </div>
     <div class="plan best">
       <div><span class="pill both">Online + Offline</span><div class="name">Combo</div><div class="desc">Everything in Online and the Offline apps on one code</div></div>

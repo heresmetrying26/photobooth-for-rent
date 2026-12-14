@@ -1794,6 +1794,13 @@ final class SpinArmViewController: UIViewController,
     }
 
     private func presentQuickShare(_ share: ReadyShare) {
+        // Another screen (Event videos, a dialog) is open over this one and a clip finished behind it: UIKit would refuse a second
+        // screen on top, and the QR state would stay "open" with no screen. Offer this QR on the "Show QR" card instead.
+        if presentedViewController != nil {
+            readyShare = share
+            updateReadyShareCard()
+            return
+        }
         let lanBase = PBLocal.shared.lanBase()
         let vc = SpinQuickShareViewController(
             videoURL: share.videoURL,

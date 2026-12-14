@@ -478,6 +478,14 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-14', title: 'Android 1.2.102, iPad & iPhone 1.1.108 and 360 Arm Cam 1.0.10 / 1.0.11: Event videos, share or save all the 360 videos of an event at once', for: ['android', 'ipad'], android: '1.2.102', ipad: '1.1.108',
+    items: [
+      '📁 360, new Event videos: in the 360 settings, tap Event videos to see every video of an event in one list. Tap Select all, then Share to send them all in one go (AirDrop, Google Drive, WhatsApp, Messenger and more), or Save to Photos (Save to Gallery on Android) to put them all on the phone. It works without internet and also lists the videos of earlier events.',
+      '🗂️ 360 Arm Cam on iPhone and iPad: your event folders now also show in the Files app, under On My iPhone, then 360 Arm Cam, so you can copy them to a computer.',
+      '📱 The standalone 360 Arm Cam apps get the same: 1.0.10 for Android and 1.0.11 for iPhone.'
+    ]
+  },
+  {
     date: '2026-12-14', title: 'Desktop 1.1.186, Android 1.2.101, iPad & iPhone 1.1.107 & Website: your own GIF frame, sharper GIFs, a warning before a paid session is cancelled', for: ['website', 'app', 'android', 'ipad'], app: '1.1.186', android: '1.2.101', ipad: '1.1.107',
     items: [
       '🖼️ Your own GIF frame: under GIF frame layout, pick Uploaded design and upload a PNG or JPG frame just for your GIF or slideshow, or reuse one from Your frames. It is separate from the print choices, so guests do not see it. Transparent borders and frames with white or transparent photo windows work.',

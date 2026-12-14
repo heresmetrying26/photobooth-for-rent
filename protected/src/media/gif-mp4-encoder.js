@@ -491,7 +491,7 @@ async function gifMp4EncodeDesktopFfmpeg(framesObj, timeline, outW, outH, repeat
       }
       var jpgBlob = await new Promise(function (resolve) {
         if (typeof workCanvas.toBlob === 'function') {
-          workCanvas.toBlob(function (b) { resolve(b); }, 'image/jpeg', 0.92);
+          workCanvas.toBlob(function (b) { resolve(b); }, 'image/jpeg', 0.95);
         } else {
           resolve(null);
         }

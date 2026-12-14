@@ -1277,8 +1277,8 @@ export async function encodeGifMp4({ frames, schedule, width, height, repeats = 
       '-level', h264Level,
       '-pix_fmt', 'yuv420p',
       '-bf', '0',
-      '-preset', 'veryfast',
-      '-crf', '22',
+      '-preset', 'fast',
+      '-crf', '18',
       '-an'
     ];
     if (rep <= 1) encArgs.push('-movflags', '+faststart');

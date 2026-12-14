@@ -28,7 +28,14 @@ const {
   deleteSupportSession,
   countSupportIndex,
   buildEscalationMail,
-  buildSystemInstruction
+  buildSystemInstruction,
+  PHOEBE_GREETING,
+  cleanTextForSpeech,
+  synthesizeElevenLabsSpeech,
+  listElevenLabsVoices,
+  ttsCacheKey,
+  loadCachedTts,
+  saveCachedTts
 } = await import('../netlify/lib/support.mjs');
 
 const {
@@ -345,6 +352,54 @@ await test('rolling 30-day release knowledge, button map, and print edges/scalin
   assert.match(prompt, /Print edge test/);
   assert.match(prompt, /ROLLING LAST 30 DAYS OF RELEASES/);
   assert.ok(prompt.length < 65000, `worst-case system prompt should stay under 65 KB (got ${prompt.length} chars)`);
+});
+
+await test('Phoebe avatar asset and ElevenLabs TTS speech cleaning, synthesis, caching & voice list', async () => {
+  const av = fs.readFileSync('public/assets/phoebe-avatar.jpg');
+  assert.ok(av.length > 5000 && av.length < 100000, `avatar should be optimized (got ${av.length} bytes)`);
+  assert.equal(av[0], 0xff);
+  assert.equal(av[1], 0xd8);
+
+  const spoken = cleanTextForSpeech('🎉 Go to **Setup → 4 Printer** for 2×6 strips! Price is ₱4,999. See /how-to-print-hiti/ or [FAQ](https://photobooth4u.netlify.app/faq/).');
+  assert.match(spoken, /Setup, then 4 Printer/);
+  assert.match(spoken, /2 by 6/);
+  assert.match(spoken, /4,999 pesos/);
+  assert.match(spoken, /the guide link below/);
+  assert.equal(spoken.includes('**'), false);
+  assert.equal(spoken.includes('https://'), false);
+
+  let ttsReq = null;
+  const fakeMp3 = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00]);
+  const ttsRes = await synthesizeElevenLabsSpeech({
+    apiKey: 'sk_test_eleven_1234567890',
+    voiceId: 'cgSgspJ2msm6clMCkdW9',
+    modelId: 'eleven_flash_v2_5',
+    text: PHOEBE_GREETING,
+    fetchImpl: async (url, init) => {
+      ttsReq = { url, headers: init.headers, body: JSON.parse(init.body) };
+      return new Response(fakeMp3, { status: 200, headers: { 'content-type': 'audio/mpeg' } });
+    }
+  });
+  assert.match(ttsReq.url, /\/v1\/text-to-speech\/cgSgspJ2msm6clMCkdW9\?output_format=mp3_44100_128$/);
+  assert.equal(ttsReq.headers['xi-api-key'], 'sk_test_eleven_1234567890');
+  assert.equal(ttsReq.body.model_id, 'eleven_flash_v2_5');
+  assert.equal(ttsRes.audio.length, fakeMp3.length);
+
+  const store = makeMockStore();
+  const cKey = ttsCacheKey(ttsRes.voiceId, ttsRes.modelId, PHOEBE_GREETING);
+  await saveCachedTts(cKey, ttsRes.audio, store);
+  const hit = await loadCachedTts(cKey, store);
+  assert.ok(hit && hit.length === fakeMp3.length);
+
+  const voices = await listElevenLabsVoices({
+    apiKey: 'sk_test_eleven_1234567890',
+    fetchImpl: async () => new Response(JSON.stringify({
+      voices: [{ voice_id: 'v_abc12345', name: 'Phoebe Custom', category: 'cloned', labels: { accent: 'filipino', gender: 'female' } }]
+    }), { status: 200 })
+  });
+  assert.equal(voices.length, 1);
+  assert.equal(voices[0].name, 'Phoebe Custom');
+  assert.equal(voices[0].accent, 'filipino');
 });
 
 await test('client HTML inline scripts, floating widget JS, and /how-to-setup/ guide are valid', () => {

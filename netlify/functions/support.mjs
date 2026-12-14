@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { safe, json, clientIp, throttle, recordFail } from '../lib/core.mjs';
 import {
+  PHOEBE_GREETING,
   getSupportConfig,
+  getVoiceConfig,
   cleanLine,
   cleanText,
   parseUploadedImages,
@@ -28,11 +30,15 @@ export default safe(async (req, context) => {
   const cfg = await getSupportConfig();
 
   if (req.method === 'GET') {
+    const vcfg = await getVoiceConfig();
     return json({
       ok: true,
       enabled: cfg.enabled,
       configured: cfg.configured,
       active: cfg.active,
+      voiceActive: vcfg.active,
+      greeting: PHOEBE_GREETING,
+      avatar: '/assets/phoebe-avatar.jpg',
       messengerUrl: cfg.messengerUrl,
       maxImages: MAX_IMAGES_PER_MSG,
       maxImageBytes: MAX_IMAGE_BYTES

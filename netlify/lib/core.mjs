@@ -467,8 +467,8 @@ export function codeEmail(recs, origin, opts = {}) {
     else if (regEmails.length > 1) lines.push('Registered emails: ' + regEmails.join(', '));
     if (f.online) {
       lines.push('Launch Booth: ' + site + '/?code=' + encodeURIComponent(f.code));
-      lines.push('My Events Portal: ' + site + '/lifetime/#' + encodeURIComponent(f.code));
     }
+    lines.push('My Account (manage/remove devices & events): ' + site + '/myaccount/' + encodeURIComponent(f.code));
     if (f.offlineOpt) {
       lines.push('Laptop App Downloads (Win/Mac): ' + site + '/app/#' + encodeURIComponent(f.code));
       lines.push('Android App & Print Helper: ' + site + '/downloads/');
@@ -489,8 +489,8 @@ export function codeEmail(recs, origin, opts = {}) {
     const actions = [];
     if (f.online) {
       actions.push('<a href="' + site + '/?code=' + encodeURIComponent(f.code) + '" style="color:#c93d27;font-weight:bold">Launch Booth</a>');
-      actions.push('<a href="' + site + '/lifetime/#' + encodeURIComponent(f.code) + '" style="color:#c93d27;font-weight:bold">My Events</a>');
     }
+    actions.push('<a href="' + site + '/myaccount/' + encodeURIComponent(f.code) + '" style="color:#c93d27;font-weight:bold">My Account &amp; Devices</a>');
     if (f.offlineOpt) {
       actions.push('<a href="' + site + '/app/#' + encodeURIComponent(f.code) + '" style="color:#c93d27;font-weight:bold">Laptop App (Win/Mac)</a>');
       actions.push('<a href="' + site + '/downloads/" style="color:#c93d27;font-weight:bold">Android App &amp; Downloads</a>');
@@ -546,7 +546,7 @@ export function upgradeEmail(rec, plan, origin) {
   const stays = 'Your code stays the same, and your saved setup, frames and photos are unchanged.';
   const offline = rec.offlineOpt ? 'Offline app: connect the laptop or tablet to the internet once (or reopen the app while online) so it picks up the new dates, then it works with no internet again.' : '';
   const lifeNote = life ? 'The booth now asks for an event name, so each event gets its own folder. A laptop with the offline app should go online every few weeks to renew its licence.' : '';
-  const links = [['Open the booth', site + '/?code=' + encodeURIComponent(rec.code)], ['My Events', site + '/lifetime/#' + encodeURIComponent(rec.code)]];
+  const links = [['Open the booth', site + '/?code=' + encodeURIComponent(rec.code)], ['My Account & Devices', site + '/myaccount/' + encodeURIComponent(rec.code)]];
   if (life) links.push(['Lifetime Access Agreement', site + '/agreement/'], ['Lifetime FAQ', site + '/faq/']);
   const text = 'Hi' + (name ? ' ' + name : '') + ',\n\nThank you for availing photobooth4u! Your account is upgraded to ' + label + '. ' + term +
     '\n\nAccess code: ' + rec.code + '\n' + devLine + '\n' + stays + (offline ? '\n' + offline : '') + (lifeNote ? '\n' + lifeNote : '') +

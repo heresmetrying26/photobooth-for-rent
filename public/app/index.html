@@ -668,7 +668,7 @@
           class="nword"><b>photobooth</b><em>4u</em></span></a>
       <nav class="navlinks" aria-label="Main">
         <a href="/about-us/">About us</a>
-        <a href="/lifetime/">My events</a>
+        <a href="/myaccount/">My account</a>
         <a href="/app/" aria-current="page">Laptop app</a>
         <a href="/updates/">What’s new</a>
         <a class="cta" href="/about-us/#avail">Book now</a>
@@ -724,7 +724,7 @@
       <span><b style="color:var(--ink)">photobooth4u.netlify.app</b> · Cebu</span>
       <nav aria-label="Footer">
         <a href="/about-us/">About us</a>
-        <a href="/lifetime/">My events</a>
+        <a href="/myaccount/">My account</a>
         <a href="/downloads/">Helper &amp; printer guides</a>
         <a href="/app/">Laptop app</a>
         <a href="/updates/">What’s new</a>
@@ -771,7 +771,7 @@
       }
       $('resPlan').innerHTML = plan.filter(Boolean).join('<span aria-hidden="true">·</span>');
       if (!d.hasApp) {
-        $('resBody').innerHTML = '<div class="tips"><p><b>This code doesn’t include the laptop app.</b> It works in the online booth: open <a href="/">photobooth4u.netlify.app</a> on your tablet or laptop, and see your events in <a href="/lifetime/">My events</a>.</p><p>Want the app too, for events with no internet? <a href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a>.</p></div>';
+        $('resBody').innerHTML = '<div class="tips"><p><b>This code doesn’t include the laptop app.</b> It works in the online booth: open <a href="/">photobooth4u.netlify.app</a> on your tablet or laptop, and manage your account &amp; events in <a href="/myaccount/">My account</a>.</p><p>Want the app too, for events with no internet? <a href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a>.</p></div>';
         return;
       }
       var dl = d.downloads, v = esc(isWin ? (dl.windowsVersion || dl.version) : (dl.macVersion || dl.version));
@@ -789,7 +789,7 @@
         '<p><b>Already have the app?</b> Download and install the new version over the old one. Your activation, designs and photos stay.</p>' +
         '<p><b>First time?</b> Follow the <a href="/lifetime/photobooth4u-offline-app-guide.pdf" target="_blank" rel="noopener">Offline app guide (PDF)</a>: install, activate with this code, then set up your event.</p>' +
         (isMac ? '<p>Not sure which Mac? Apple menu → About This Mac: “Chip: Apple M…” is Apple Silicon, “Processor: Intel” is Intel.</p>' : '') +
-        (d.offlineOnly ? '' : '<p>Your code also works on the website: <a href="/lifetime/">My events</a> (events, payments, printing) and the <a href="/">online booth</a>.</p>') +
+        '<p>Manage or remove devices anytime at <a href="/myaccount/">My account</a>' + (d.offlineOnly ? '.</p>' : ' (also includes events, payments, printing) and open the <a href="/">online booth</a>.</p>') +
         '</div>';
     }
     async function lookup(code) {

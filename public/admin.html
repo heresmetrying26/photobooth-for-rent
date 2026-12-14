@@ -2003,10 +2003,10 @@
           <button class="small" id="payAlertSetupBtn">Set up payment alerts</button>
         </details>
 
-        <div class="group">AI Support Chatbot</div>
+        <div class="group">AI Support Chatbot (Phoebe)</div>
         <details class="card" id="geminiSupportCard" open>
           <summary>
-            <h2>AI Support Chatbot (Gemini Vision)</h2>
+            <h2 style="display:inline-flex;align-items:center;gap:8px;"><img src="/assets/phoebe-avatar.jpg" alt="Phoebe" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid #c93d27;"> Phoebe AI Support (Gemini Vision + ElevenLabs Voice)</h2>
           </summary>
           <div id="geminiStatusBadge" style="margin-bottom:12px;font-size:13px;font-weight:600;">
             Status: <span id="geminiStatusText" style="color:var(--dim);">Checking…</span>
@@ -2014,7 +2014,7 @@
           <label class="toggle" style="margin-bottom:12px;">
             <input type="checkbox" id="supEnabledToggle" checked> Enable AI Support Chatbot on <code>/support/</code> &amp; floating help button
           </label>
-          <label for="geminiApiKeyInput">Google Gemini API Key (<code>AIza...</code>)</label>
+          <label for="geminiApiKeyInput">Google Gemini API Key (<code>AIza...</code> or <code>AQ....</code>)</label>
           <div class="row" style="align-items:center;">
             <div style="flex:3;min-width:240px;">
               <input id="geminiApiKeyInput" type="password" placeholder="Paste your Gemini API key from aistudio.google.com" autocomplete="off">
@@ -2048,10 +2048,57 @@
           </div>
           <label for="supMessengerUrl" style="margin-top:10px;">Facebook Messenger link (fallback &amp; escalation button)</label>
           <input id="supMessengerUrl" type="url" placeholder="https://web.facebook.com/roktetnachi/">
-          <label for="supCustomPrompt" style="margin-top:10px;">Extra instructions / latest announcements for the AI (optional)</label>
-          <textarea id="supCustomPrompt" rows="4" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--line);font:inherit;font-size:13.5px;" placeholder="e.g. Current promo, temporary maintenance notice, or new printer troubleshooting notes you want the AI to mention right away…"></textarea>
-          <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <button type="button" class="primary" id="saveSupSettingsBtn">Save AI Support settings</button>
+          <label for="supCustomPrompt" style="margin-top:10px;">Extra instructions / latest announcements for Phoebe (optional)</label>
+          <textarea id="supCustomPrompt" rows="4" style="width:100%;padding:10px;border-radius:10px;border:1.5px solid var(--line);font:inherit;font-size:13.5px;" placeholder="e.g. Current promo, temporary maintenance notice, or new printer troubleshooting notes you want Phoebe to mention right away…"></textarea>
+
+          <hr style="border:0;border-top:1px solid var(--line);margin:16px 0 12px;">
+          <h3 style="margin:0 0 8px;font-size:15px;">Phoebe Natural Voice (ElevenLabs TTS)</h3>
+          <div style="margin-bottom:10px;font-size:13px;font-weight:600;">
+            Voice status: <span id="elevenStatusText" style="color:var(--dim);">Checking…</span>
+          </div>
+          <label class="toggle" style="margin-bottom:10px;">
+            <input type="checkbox" id="voiceEnabledToggle" checked> Enable Phoebe Voice (Listen button &amp; optional Auto-read on <code>/support/</code> and floating widget)
+          </label>
+          <label for="elevenApiKeyInput">ElevenLabs API Key (<code>sk_...</code>)</label>
+          <div class="row" style="align-items:center;">
+            <div style="flex:3;min-width:240px;">
+              <input id="elevenApiKeyInput" type="password" placeholder="Paste your ElevenLabs API key from elevenlabs.io" autocomplete="off">
+            </div>
+            <div style="flex:1;min-width:210px;display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="elevenToggleShow" class="small">Show</button>
+              <button type="button" id="saveElevenKeyBtn" class="primary small">Save Key</button>
+              <button type="button" id="testElevenBtn" class="small">&#9654; Test Voice</button>
+            </div>
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="small danger" id="clearElevenKeyBtn" style="display:none;">Remove Voice Key from Admin</button>
+            <button type="button" class="small" id="loadElevenVoicesBtn">Load my ElevenLabs voices</button>
+            <span class="meta" style="margin:0;">Or set <code>ELEVENLABS_API_KEY</code> in Netlify Environment Variables.</span>
+          </div>
+          <div class="row" style="margin-top:12px;">
+            <div style="flex:1;min-width:220px;">
+              <label for="elevenVoiceSelect">Phoebe Voice</label>
+              <select id="elevenVoiceSelect" class="sel" style="width:100%;">
+                <option value="cgSgspJ2msm6clMCkdW9">Jessica (Default — warm, bright conversational female)</option>
+                <option value="EXAVITQu4vr4xnSDxMaL">Sarah (Warm, reassuring clear female)</option>
+                <option value="Xb7hH8MSUJpSbSDYk0k2">Alice (Friendly, clear guide female)</option>
+                <option value="__custom__">Custom ElevenLabs Voice ID…</option>
+              </select>
+              <input id="elevenVoiceCustom" type="text" placeholder="Paste ElevenLabs Voice ID" style="display:none;margin-top:6px;">
+            </div>
+            <div style="flex:1;min-width:220px;">
+              <label for="elevenModelSelect">ElevenLabs Model</label>
+              <select id="elevenModelSelect" class="sel" style="width:100%;">
+                <option value="eleven_flash_v2_5">eleven_flash_v2_5 (Recommended — fastest, EN &amp; Tagalog, 50% fewer credits)</option>
+                <option value="eleven_multilingual_v2">eleven_multilingual_v2 (Richest expressive EN &amp; Tagalog)</option>
+                <option value="eleven_turbo_v2_5">eleven_turbo_v2_5 (Balanced speed &amp; quality)</option>
+              </select>
+            </div>
+          </div>
+          <div id="elevenTestResult" class="meta" style="margin:8px 0 0;"></div>
+
+          <div style="margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="primary" id="saveSupSettingsBtn">Save AI Support &amp; Voice settings</button>
             <span id="geminiTestResult" class="meta" style="margin:0;"></span>
           </div>
         </details>
@@ -3098,7 +3145,7 @@
           '<div class="printbox hidden" data-pay-box></div>' +
           '<div class="printbox hidden" data-offkey-box></div>' +
           '<div class="printbox hidden" data-sched-edit></div>' +
-          '<div class="actions"><button class="small" data-a="copy" data-c="' + c + '">Copy code</button>' + (!bonus && /^test/i.test(String(l.label || '').trim()) ? '<button class="small" data-a="copytester" data-c="' + c + '" title="Copy the ready-to-paste tester access message">📋 Copy tester msg</button>' : '') + (bonus ? '' : '<button class="small" data-a="portal" data-c="' + c + '" title="Link to the customer\'s My Events page (signs them in with this code)">Copy events page link</button>') + '<button class="small" data-a="previewcard" data-c="' + c + '" title="Instant live preview of the branded welcome card in a popup">Preview card 👁</button><button class="small" data-a="preview" data-c="' + c + '" title="Open this code in the photobooth (admin preview mode, zero devices used)">Preview booth &nearr;</button>' + acts + '</div>';
+          '<div class="actions"><button class="small" data-a="copy" data-c="' + c + '">Copy code</button>' + (!bonus && /^test/i.test(String(l.label || '').trim()) ? '<button class="small" data-a="copytester" data-c="' + c + '" title="Copy the ready-to-paste tester access message">📋 Copy tester msg</button>' : '') + (bonus ? '' : '<button class="small" data-a="portal" data-c="' + c + '" title="Link to the customer\'s My Account page (/myaccount/CODE) to manage devices &amp; events">Copy account link</button>') + '<button class="small" data-a="previewcard" data-c="' + c + '" title="Instant live preview of the branded welcome card in a popup">Preview card 👁</button><button class="small" data-a="preview" data-c="' + c + '" title="Open this code in the photobooth (admin preview mode, zero devices used)">Preview booth &nearr;</button>' + acts + '</div>';
       }
 
       // ---- Guest payments box (one booking): PayMongo status — never the key — money taken, vouchers ----
@@ -3414,7 +3461,7 @@
             refresh();
             return;
           }
-          if (a === 'portal') { await navigator.clipboard.writeText(location.origin + '/lifetime/#' + code); toast('Copied the My Events link for ' + code); return; }
+          if (a === 'portal') { await navigator.clipboard.writeText(location.origin + '/myaccount/' + encodeURIComponent(code)); toast('Copied the My Account link for ' + code); return; }
           if (a === 'previewcard') {
             openCardPreviewModal(code);
             return;
@@ -4071,12 +4118,17 @@
           if (!j) { btn.disabled = false; return; }
           LAST_CREATED_BATCH = { created: j.created || [], emailResults: j.emailResults || [] };
           renderNewBox();
+          var autoCopiedMsg = false;
+          if (j.created && j.created.length === 1) {
+            var oneRec = j.created[0];
+            autoCopiedMsg = await copyCustomerMessage({ code: oneRec.code, name: oneRec.label || oneRec.code, rec: oneRec }, true);
+          }
           if (j.emailResults && j.emailResults.length) {
             var sCnt = j.emailResults.filter(function (r) { return r.status === 'sent'; }).length;
             var fCnt = j.emailResults.length - sCnt;
             toast(fCnt ? ('Created ' + j.created.length + ' code(s). Sent ' + sCnt + ' email(s), ' + fCnt + ' failed.') : ('Created ' + j.created.length + ' code(s) & emailed credentials + guides to ' + sCnt + ' address(es)!'), fCnt > 0);
           } else {
-            toast('Created ' + j.created.length + ' code' + (j.created.length === 1 ? '' : 's'));
+            toast('Created ' + j.created.length + ' code' + (j.created.length === 1 ? (autoCopiedMsg ? ' & copied customer message!' : '') : 's'));
           }
           $('newLabel').value = ''; $('newEmails').value = '';
           $('newStartDate').value = '';
@@ -4659,8 +4711,8 @@
         var links = [];
         if (f.online) {
           links.push(['🚀 Launch Booth', origin + '/?code=' + code, 'Open the booth in your browser']);
-          links.push(['📁 My Events Portal', origin + '/lifetime/#' + code, 'Galleries, Drive photos &amp; settings']);
         }
+        links.push(['👤 My Account &amp; Devices', origin + '/myaccount/' + encodeURIComponent(code), 'Manage/remove devices, galleries &amp; settings']);
         if (f.offlineOpt) {
           links.push(['💻 App Downloads', origin + '/app/#' + code, 'Windows &amp; Mac desktop app']);
           links.push(['📱 Android App', origin + '/downloads/', 'Android tablet APK']);
@@ -4787,23 +4839,28 @@
           isLife ? '📁 The booth now asks for an event name, so each event gets its own folder.' : '',
           f.offlineOpt ? '💻 Offline app: connect to the internet once (or reopen the app while online) so it picks up ' + (isLife ? 'your Lifetime upgrade.' : 'the new dates.') : '',
           f.online ? '🚀 *Launch Booth:* ' + origin + '/?code=' + code : '',
-          f.online ? '📁 *My Events Portal:* ' + origin + '/lifetime/#' + code : '',
+          '👤 *My Account (manage / remove a device & events):* ' + origin + '/myaccount/' + encodeURIComponent(code),
           isLife ? '📄 *Lifetime Access Agreement:* ' + origin + '/agreement/' : '',
           '',
-          'Message us anytime if you need help. Enjoy your events! 🙌'
+          '📖 *Complete Step-by-Step Setup Guide:* ' + origin + '/how-to-setup/',
+          '',
+          '💬 If you have any concerns, message us or ask *Phoebe Bot*, our AI chatbot who can answer your queries while Rhox, the developer, isn\'t available to reply:',
+          '🤖 *Ask Phoebe Bot:* ' + origin + '/support/',
+          '',
+          'Enjoy your events! 🙌'
         ].filter(function (l, i, a) { return l !== '' || (i > 0 && a[i - 1] !== ''); });
         return lines.join('\n');
       }
       function copyUpgradeMessage(info, silent) {
         var text = upgradeMessageText(info);
         if (!text) { toast('This code has no upgrade yet', true); return Promise.resolve(false); }
-        return navigator.clipboard.writeText(text).then(function () {
-          if (!silent) toast('Upgrade message copied — paste into Messenger or WhatsApp');
-          return true;
-        }).catch(function () { if (!silent) toast('Could not copy. Code: ' + info.code, true); return false; });
+        return copyTextSafe(text).then(function (ok) {
+          if (!silent) toast(ok ? 'Upgrade message copied — paste into Messenger or WhatsApp' : ('Could not copy. Code: ' + info.code), !ok);
+          return ok;
+        });
       }
 
-      function copyCustomerMessage(info) {
+      function customerMessageText(info) {
         var origin = location.origin;
         var f = handoutFacts(info);
         var code = f.code;
@@ -4814,26 +4871,35 @@
           '⏳ *Valid:* ' + f.valid + (f.devices > 1 ? ' · up to ' + f.devices + ' devices' : ''),
           '✨ *Includes:* ' + handoutFeatures(f).join(', '),
           '',
-          f.online ? '🚀 *Launch Booth:* ' + origin + '/?code=' + code : '',
-          f.online ? '📁 *My Events Portal:* ' + origin + '/lifetime/#' + code : '',
-          f.offlineOpt ? '💻 *App Downloads (Win/Mac):* ' + origin + '/app/#' + code : '',
-          f.offlineOpt ? '📱 *Android App:* ' + origin + '/downloads/' : '',
+          '📖 *Start Here — Complete Step-by-Step Setup Guide:*',
+          origin + '/how-to-setup/',
           '',
-          f.online ? '📖 *Laptop Setup Guide PDF:* ' + origin + '/lifetime/photobooth4u-setup-guide.pdf' : '',
-          f.online ? '📖 *Tablet Guide PDF:* ' + origin + '/lifetime/photobooth4u-tablet-guide.pdf' : '',
-          f.offlineOpt ? '📖 *Offline App Guide PDF:* ' + origin + '/lifetime/photobooth4u-offline-app-guide.pdf' : '',
-          f.print ? '🖨️ *Photo Printer Guide PDF:* ' + origin + '/lifetime/photobooth4u-hiti-printing-guide.pdf' : '',
-          '✨ *Booth Extras Guide:* ' + origin + '/how-to-extras/',
-          f.spin360 ? '🎥 *360 Video Guide:* ' + origin + '/how-to-360/' : '',
-          f.print ? '🖨️ *Which Printers Work:* ' + origin + '/printers/' : '',
-          f.print ? '🖨️ *Citizen Printer Guide:* ' + origin + '/how-to-print-citizen/' : '',
-          f.print ? '🧾 *Thermal Printer Guide:* ' + origin + '/how-to-print-thermal/' : '',
+          '⬇️ *Where to Download the Apps:*',
+          '💻 *Laptop (Windows / Mac) & Android App:* ' + origin + '/downloads/',
+          '🍎 *iPad / iPhone Offline App:* ' + origin + '/how-to-ipad-offline/',
+          '📷 *Roving DSLR Bridge App:* ' + origin + '/how-to-install-roving-bridge/',
+          f.online ? '🚀 *Online Web Booth:* ' + origin + '/?code=' + code : '',
           '',
-          'Message us anytime if you need help. Enjoy your event! 🎉'
-        ].filter(function (l, i, a) { return l !== '' || (i > 0 && a[i - 1] !== ''); }).join('\n');
-        navigator.clipboard.writeText(lines).then(function () {
-          toast('Customer message copied — paste into Messenger or WhatsApp');
-        }).catch(function () { toast('Could not copy. Code: ' + code, true); });
+          '👤 *My Account (if you want to remove a specific device, view events & details):*',
+          origin + '/myaccount/' + encodeURIComponent(code),
+          '',
+          '📶 *How to Use Offline QR Sharing:*',
+          origin + '/how-to-offline-qr/',
+          '',
+          '💬 If you have any concerns, message us or ask *Phoebe Bot*, our AI chatbot who can answer your queries (you can also send photos of your concern!) while Rhox, the developer, isn\'t available to reply:',
+          '🤖 *Ask Phoebe Bot:* ' + origin + '/support/',
+          '',
+          'Enjoy your events! 🎉'
+        ].filter(function (l, i, a) { return l !== '' || (i > 0 && a[i - 1] !== ''); });
+        return lines.join('\n');
+      }
+
+      function copyCustomerMessage(info, silent) {
+        var lines = customerMessageText(info);
+        return copyTextSafe(lines).then(function (ok) {
+          if (!silent) toast(ok ? 'Customer message copied — paste into Messenger or WhatsApp' : ('Could not copy. Code: ' + (info && info.code || '')), !ok);
+          return ok;
+        });
       }
 
       // ---- Card Preview Modal ----
@@ -5312,6 +5378,27 @@
           txt.innerHTML = '<span style="color:var(--dim);">Not configured — paste a Gemini API key below or set GEMINI_API_KEY in Netlify</span>';
           if ($('clearGeminiKeyBtn')) $('clearGeminiKeyBtn').style.display = 'none';
         }
+        updateElevenUI(s);
+      }
+
+      var ELEVEN_PRESET_VOICES = ['cgSgspJ2msm6clMCkdW9', 'EXAVITQu4vr4xnSDxMaL', 'Xb7hH8MSUJpSbSDYk0k2'];
+      function updateElevenUI(s) {
+        var txt = $('elevenStatusText');
+        if (!txt || !s) return;
+        if (s.elevenLabsSet) {
+          var srcBadge = s.elevenLabsSource === 'netlify'
+            ? '<span class="badge b-scheduled" style="margin-left:4px;">Netlify Env</span>'
+            : '<span class="badge" style="margin-left:4px;background:#EAE8E4;color:#4A464C;">Admin Key</span>';
+          var stBadge = s.voiceEnabled === false
+            ? '<span class="badge b-revoked" style="margin-left:4px;">OFF</span>'
+            : '<span class="badge b-active" style="margin-left:4px;">VOICE ON</span>';
+          txt.innerHTML = '<span style="color:#1e8449;font-weight:700;">Connected</span> ' + stBadge + ' ' + srcBadge +
+            (s.elevenLabsLast4 ? ' <span style="color:var(--dim);margin-left:6px;font-size:12px;">(•••• ' + esc(s.elevenLabsLast4) + ')</span>' : '');
+          if ($('clearElevenKeyBtn')) $('clearElevenKeyBtn').style.display = s.elevenLabsSource === 'admin' ? 'inline-block' : 'none';
+        } else {
+          txt.innerHTML = '<span style="color:var(--dim);">Not configured — paste an ElevenLabs API key below to give Phoebe a natural voice</span>';
+          if ($('clearElevenKeyBtn')) $('clearElevenKeyBtn').style.display = 'none';
+        }
       }
 
       function populateSupportSettingsForm(s) {
@@ -5329,11 +5416,29 @@
         if ($('supNotifyEmail')) $('supNotifyEmail').value = s.supportNotifyEmail || '';
         if ($('supMessengerUrl')) $('supMessengerUrl').value = s.supportMessengerUrl || '';
         if ($('supCustomPrompt')) $('supCustomPrompt').value = s.supportCustomPrompt || '';
+        if ($('voiceEnabledToggle')) $('voiceEnabledToggle').checked = s.voiceEnabled !== false;
+        var vid = s.elevenLabsVoiceId || 'cgSgspJ2msm6clMCkdW9';
+        if ($('elevenVoiceSelect')) {
+          var hasOpt = [].some.call($('elevenVoiceSelect').options, function (o) { return o.value === vid; });
+          if (hasOpt) {
+            $('elevenVoiceSelect').value = vid;
+            if ($('elevenVoiceCustom')) $('elevenVoiceCustom').style.display = 'none';
+          } else {
+            $('elevenVoiceSelect').value = '__custom__';
+            if ($('elevenVoiceCustom')) { $('elevenVoiceCustom').style.display = 'block'; $('elevenVoiceCustom').value = vid; }
+          }
+        }
+        if ($('elevenModelSelect') && s.elevenLabsModel) $('elevenModelSelect').value = s.elevenLabsModel;
       }
 
       function currentSupModelValue() {
         var sel = $('supModelSelect') ? $('supModelSelect').value : 'gemini-4-hydrogen';
         if (sel === '__custom__') return ($('supModelCustom').value || '').trim() || 'gemini-4-hydrogen';
+        return sel;
+      }
+      function currentVoiceIdValue() {
+        var sel = $('elevenVoiceSelect') ? $('elevenVoiceSelect').value : 'cgSgspJ2msm6clMCkdW9';
+        if (sel === '__custom__') return ($('elevenVoiceCustom').value || '').trim() || 'cgSgspJ2msm6clMCkdW9';
         return sel;
       }
 
@@ -5394,6 +5499,105 @@
           btn.disabled = false;
         });
       }
+      if ($('elevenVoiceSelect')) {
+        $('elevenVoiceSelect').addEventListener('change', function () {
+          if ($('elevenVoiceCustom')) $('elevenVoiceCustom').style.display = this.value === '__custom__' ? 'block' : 'none';
+        });
+      }
+      if ($('elevenToggleShow')) {
+        $('elevenToggleShow').addEventListener('click', function () {
+          var inp = $('elevenApiKeyInput');
+          var isPw = inp.type === 'password';
+          inp.type = isPw ? 'text' : 'password';
+          this.textContent = isPw ? 'Hide' : 'Show';
+        });
+      }
+      if ($('saveElevenKeyBtn')) {
+        $('saveElevenKeyBtn').addEventListener('click', async function () {
+          var k = $('elevenApiKeyInput').value.trim();
+          if (!k) { toast('Paste your ElevenLabs API key first.', true); return; }
+          try {
+            var res = await api({ action: 'savesupportsettings', elevenLabsApiKey: k });
+            updateElevenUI(res);
+            $('elevenApiKeyInput').value = '';
+            $('elevenApiKeyInput').type = 'password';
+            $('elevenToggleShow').textContent = 'Show';
+            toast('ElevenLabs API key saved');
+          } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+        });
+      }
+      if ($('clearElevenKeyBtn')) {
+        $('clearElevenKeyBtn').addEventListener('click', async function () {
+          if (!confirm('Remove the saved ElevenLabs API key from Admin Settings?')) return;
+          try {
+            var res = await api({ action: 'savesupportsettings', elevenLabsApiKey: '' });
+            updateElevenUI(res);
+            $('elevenApiKeyInput').value = '';
+            toast('ElevenLabs API key removed');
+          } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
+        });
+      }
+      if ($('loadElevenVoicesBtn')) {
+        $('loadElevenVoicesBtn').addEventListener('click', async function () {
+          var btn = this;
+          btn.disabled = true;
+          $('elevenTestResult').textContent = 'Loading your ElevenLabs voices…';
+          try {
+            var pasted = $('elevenApiKeyInput').value.trim();
+            var res = await api({ action: 'listelevenvoices', key: pasted || undefined });
+            var sel = $('elevenVoiceSelect');
+            var cur = currentVoiceIdValue();
+            var list = res.voices || [];
+            if (!list.length) {
+              $('elevenTestResult').textContent = 'No voices returned from ElevenLabs.';
+            } else {
+              sel.innerHTML = list.map(function (v) {
+                var meta = [v.category, v.accent, v.gender].filter(Boolean).join(', ');
+                return '<option value="' + esc(v.id) + '">' + esc(v.name) + (meta ? ' (' + esc(meta) + ')' : '') + '</option>';
+              }).join('') + '<option value="__custom__">Custom ElevenLabs Voice ID…</option>';
+              var hasCur = list.some(function (v) { return v.id === cur; });
+              sel.value = hasCur ? cur : list[0].id;
+              if ($('elevenVoiceCustom')) $('elevenVoiceCustom').style.display = 'none';
+              $('elevenTestResult').innerHTML = '<span style="color:#1e8449;font-weight:700;">Loaded ' + list.length + ' voices from your ElevenLabs account.</span> Pick one and click Save.';
+            }
+          } catch (err) {
+            if (err.message !== 'auth') {
+              $('elevenTestResult').innerHTML = '<span style="color:#c93d27;font-weight:700;">' + esc(err.message) + '</span>';
+              toast(err.message, true);
+            }
+          }
+          btn.disabled = false;
+        });
+      }
+      var adminTestAudio = null;
+      if ($('testElevenBtn')) {
+        $('testElevenBtn').addEventListener('click', async function () {
+          var btn = this;
+          btn.disabled = true;
+          $('elevenTestResult').textContent = 'Generating Phoebe voice sample…';
+          try {
+            var pasted = $('elevenApiKeyInput').value.trim();
+            var res = await api({
+              action: 'testelevenvoice',
+              key: pasted || undefined,
+              voiceId: currentVoiceIdValue(),
+              modelId: $('elevenModelSelect') ? $('elevenModelSelect').value : 'eleven_flash_v2_5'
+            });
+            if (adminTestAudio) { try { adminTestAudio.pause(); } catch (e) {} }
+            adminTestAudio = new Audio('data:' + (res.contentType || 'audio/mpeg') + ';base64,' + res.audioBase64);
+            adminTestAudio.play().catch(function () {});
+            $('elevenTestResult').innerHTML = '<span style="color:#1e8449;font-weight:700;">Playing Phoebe greeting!</span> (' + esc(res.modelId) + ', ' + res.chars + ' chars)';
+            toast('Playing Phoebe voice sample!');
+          } catch (err) {
+            if (err.message !== 'auth') {
+              $('elevenTestResult').innerHTML = '<span style="color:#c93d27;font-weight:700;">' + esc(err.message) + '</span>';
+              toast(err.message, true);
+            }
+          }
+          btn.disabled = false;
+        });
+      }
+
       if ($('saveSupSettingsBtn')) {
         $('saveSupSettingsBtn').addEventListener('click', async function () {
           var btn = this;
@@ -5405,10 +5609,15 @@
               supportModel: currentSupModelValue(),
               supportNotifyEmail: $('supNotifyEmail').value.trim(),
               supportMessengerUrl: $('supMessengerUrl').value.trim(),
-              supportCustomPrompt: $('supCustomPrompt').value
+              supportCustomPrompt: $('supCustomPrompt').value,
+              voiceEnabled: $('voiceEnabledToggle') ? $('voiceEnabledToggle').checked : true,
+              elevenLabsVoiceId: currentVoiceIdValue(),
+              elevenLabsModel: $('elevenModelSelect') ? $('elevenModelSelect').value : 'eleven_flash_v2_5'
             };
             var pastedKey = $('geminiApiKeyInput').value.trim();
             if (pastedKey) payload.geminiApiKey = pastedKey;
+            var pastedEleven = $('elevenApiKeyInput') ? $('elevenApiKeyInput').value.trim() : '';
+            if (pastedEleven) payload.elevenLabsApiKey = pastedEleven;
             var res = await api(payload);
             updateGeminiUI(res);
             populateSupportSettingsForm(res);
@@ -5417,7 +5626,12 @@
               $('geminiApiKeyInput').type = 'password';
               $('geminiToggleShow').textContent = 'Show';
             }
-            toast('AI Support settings saved');
+            if (pastedEleven && $('elevenApiKeyInput')) {
+              $('elevenApiKeyInput').value = '';
+              $('elevenApiKeyInput').type = 'password';
+              if ($('elevenToggleShow')) $('elevenToggleShow').textContent = 'Show';
+            }
+            toast('AI Support & Voice settings saved');
           } catch (err) { if (err.message !== 'auth') toast(err.message, true); }
           btn.disabled = false;
         });
@@ -5485,7 +5699,7 @@
           ? '<span class="badge b-revoked">Needs human</span>'
           : (s.status === 'resolved' ? '<span class="badge b-active">Resolved</span>' : '<span class="badge b-scheduled">Open</span>');
         var msgsHtml = (s.messages || []).map(function (m) {
-          var who = m.role === 'user' ? 'Client' : (m.role === 'admin' ? 'You (Human Support)' : 'Gemini AI');
+          var who = m.role === 'user' ? 'Client' : (m.role === 'admin' ? 'You (Human Support)' : 'Phoebe (AI)');
           var imgs = (m.images || []).length
             ? '<div class="sup-photos">' + m.images.map(function (im) {
                 return '<img src="' + esc(im.url) + '" alt="' + esc(im.name || 'Concern photo') + '" data-zoom="' + esc(im.url) + '">';

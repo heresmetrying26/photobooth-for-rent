@@ -32,6 +32,29 @@
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-store"
 
+# Customer Account & Events Portal: /myaccount/ and /myaccount/<CODE>
+# Legacy /lifetime/ and /lifetime/#<CODE> stay live untouched for existing customers.
+[[redirects]]
+  from = "/myaccount"
+  to = "/myaccount/"
+  status = 301
+
+[[redirects]]
+  from = "/myaccount/"
+  to = "/lifetime/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/myaccount/*"
+  to = "/lifetime/index.html"
+  status = 200
+
+[[headers]]
+  for = "/myaccount*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+
 # Background swap files (MediaPipe runtime + model). Big, rarely changed:
 # let browsers keep them for a week so events don't download them again.
 [[headers]]
@@ -304,5 +327,26 @@
 
 [[headers]]
   for = "/support/*"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# Complete All-in-One App Manual (/how-to-setup/ + short links /guide and /manual)
+[[redirects]]
+  from = "/how-to-setup"
+  to = "/how-to-setup/"
+  status = 301
+
+[[redirects]]
+  from = "/guide"
+  to = "/how-to-setup/"
+  status = 301
+
+[[redirects]]
+  from = "/manual"
+  to = "/how-to-setup/"
+  status = 301
+
+[[headers]]
+  for = "/how-to-setup/*"
   [headers.values]
     Cache-Control = "no-cache"

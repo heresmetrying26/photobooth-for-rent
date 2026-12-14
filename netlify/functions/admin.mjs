@@ -14,8 +14,11 @@ import { buildBackup, backupName, runDriveBackup } from '../lib/backup.mjs';
 import { licenceFor, activateOn, saveMap, dropMap, licenceReady, MID_RE, DEVICE_MODES, effectiveCodeMode, effectiveDeviceMode, readTrialDevice, clearTrialDevice } from '../lib/license.mjs';
 import { ALL_PLANS, fulfillPlanPayment, getPlanDeliverables } from '../lib/plans.mjs';
 import {
-  getSupportConfig, normalizeSupportModel, cleanUrl, cleanLine, cleanText,
-  testGeminiConnection, listSupportIndex, loadSupportSession, saveSupportSession,
+  PHOEBE_GREETING,
+  getSupportConfig, getVoiceConfig, normalizeSupportModel, normalizeVoiceId, normalizeVoiceModel,
+  cleanUrl, cleanLine, cleanText,
+  testGeminiConnection, synthesizeElevenLabsSpeech, listElevenLabsVoices,
+  listSupportIndex, loadSupportSession, saveSupportSession,
   deleteSupportSession, decorateMessages, countSupportIndex
 } from '../lib/support.mjs';
 
@@ -239,6 +242,7 @@ export default safe(async (req, context) => {
       const rawSettings = await getSettings();
       const pmKey = rawSettings.paymongoSecretKey || process.env.PAYMONGO_SECRET_KEY || '';
       const supCfg = await getSupportConfig(rawSettings);
+      const voxCfg = await getVoiceConfig(rawSettings);
       const supIx = await listSupportIndex().catch(() => ({ items: [] }));
       const safeSettings = {
         ...rawSettings,
@@ -253,10 +257,17 @@ export default safe(async (req, context) => {
         supportModel: supCfg.model,
         supportNotifyEmail: supCfg.notifyEmail,
         supportMessengerUrl: supCfg.messengerUrl,
-        supportCustomPrompt: supCfg.customPrompt
+        supportCustomPrompt: supCfg.customPrompt,
+        elevenLabsSet: voxCfg.configured,
+        elevenLabsSource: voxCfg.source,
+        elevenLabsLast4: voxCfg.keyLast4,
+        voiceEnabled: voxCfg.enabled,
+        elevenLabsVoiceId: voxCfg.voiceId,
+        elevenLabsModel: voxCfg.modelId
       };
       delete safeSettings.paymongoSecretKey;
       delete safeSettings.geminiApiKey;
+      delete safeSettings.elevenLabsApiKey;
       return json({ rows, counts, stats, supportCounts: countSupportIndex(supIx.items), page, pages, total: list.length, settings: safeSettings, now, indexBuiltAt: ix.builtAt || null });
     }
 
@@ -1308,8 +1319,20 @@ export default safe(async (req, context) => {
       if (b.supportCustomPrompt !== undefined) {
         settings.supportCustomPrompt = cleanText(b.supportCustomPrompt, 4000);
       }
+      if (b.elevenLabsApiKey !== undefined) {
+        const ek = String(b.elevenLabsApiKey || '').trim();
+        if (ek && (ek.length < 15 || ek.length > 200 || /\s/.test(ek))) {
+          return json({ error: 'That does not look like a valid ElevenLabs API key.' }, 400);
+        }
+        if (ek) settings.elevenLabsApiKey = ek;
+        else delete settings.elevenLabsApiKey;
+      }
+      if (typeof b.voiceEnabled === 'boolean') settings.voiceEnabled = b.voiceEnabled;
+      if (b.elevenLabsVoiceId !== undefined) settings.elevenLabsVoiceId = normalizeVoiceId(b.elevenLabsVoiceId);
+      if (b.elevenLabsModel !== undefined) settings.elevenLabsModel = normalizeVoiceModel(b.elevenLabsModel);
       await meta().setJSON('settings', settings);
       const cfg = await getSupportConfig(settings);
+      const vcfg = await getVoiceConfig(settings);
       return json({
         ok: true,
         geminiSet: cfg.configured,
@@ -1319,8 +1342,48 @@ export default safe(async (req, context) => {
         supportModel: cfg.model,
         supportNotifyEmail: cfg.notifyEmail,
         supportMessengerUrl: cfg.messengerUrl,
-        supportCustomPrompt: cfg.customPrompt
+        supportCustomPrompt: cfg.customPrompt,
+        elevenLabsSet: vcfg.configured,
+        elevenLabsSource: vcfg.source,
+        elevenLabsLast4: vcfg.keyLast4,
+        voiceEnabled: vcfg.enabled,
+        elevenLabsVoiceId: vcfg.voiceId,
+        elevenLabsModel: vcfg.modelId
       });
+    }
+
+    case 'listelevenvoices': { // fetch voices available on the admin's ElevenLabs account
+      const vcfg = await getVoiceConfig();
+      const key = String(b.key || '').trim() || vcfg.apiKey;
+      if (!key) return json({ error: 'Paste or save your ElevenLabs API key first.' }, 400);
+      try {
+        const voices = await listElevenLabsVoices({ apiKey: key });
+        return json({ ok: true, voices });
+      } catch (e) {
+        return json({ error: 'Could not load ElevenLabs voices: ' + (e.message || 'Unknown error') }, 502);
+      }
+    }
+
+    case 'testelevenvoice': { // live audio preview of Phoebe's greeting via ElevenLabs
+      const vcfg = await getVoiceConfig();
+      const key = String(b.key || '').trim() || vcfg.apiKey;
+      const voiceId = normalizeVoiceId(b.voiceId || vcfg.voiceId);
+      const modelId = normalizeVoiceModel(b.modelId || vcfg.modelId);
+      if (!key) return json({ error: 'No ElevenLabs API key configured yet.' }, 400);
+      try {
+        const sample = cleanText(b.text || PHOEBE_GREETING, 260) || PHOEBE_GREETING;
+        const res = await synthesizeElevenLabsSpeech({ apiKey: key, voiceId, modelId, text: sample });
+        return json({
+          ok: true,
+          audioBase64: res.audio.toString('base64'),
+          contentType: res.contentType,
+          voiceId: res.voiceId,
+          modelId: res.modelId,
+          chars: res.chars
+        });
+      } catch (e) {
+        return json({ error: 'ElevenLabs test failed: ' + (e.message || 'Unknown error') }, 502);
+      }
     }
 
     case 'testgemini': { // ping Gemini API with the configured or pasted key
@@ -1514,6 +1577,10 @@ export default safe(async (req, context) => {
       if (prev.supportNotifyEmail) settings.supportNotifyEmail = prev.supportNotifyEmail;
       if (prev.supportMessengerUrl) settings.supportMessengerUrl = prev.supportMessengerUrl;
       if (prev.supportCustomPrompt) settings.supportCustomPrompt = prev.supportCustomPrompt;
+      if (prev.elevenLabsApiKey) settings.elevenLabsApiKey = prev.elevenLabsApiKey;
+      if (prev.voiceEnabled !== undefined) settings.voiceEnabled = prev.voiceEnabled;
+      if (prev.elevenLabsVoiceId) settings.elevenLabsVoiceId = prev.elevenLabsVoiceId;
+      if (prev.elevenLabsModel) settings.elevenLabsModel = prev.elevenLabsModel;
       await meta().setJSON('settings', settings);
       return json({ settings });
     }

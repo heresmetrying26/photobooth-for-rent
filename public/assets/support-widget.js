@@ -4,6 +4,7 @@
   window.__PB4U_SUPPORT_WIDGET__ = true;
 
   var STORE_KEY = 'pb4u_support_session_v1';
+  var VOICE_PREF_KEY = 'pb4u_phoebe_auto_voice';
   var MAX_PHOTOS = 3;
   var MAX_DIM = 1600;
 
@@ -19,8 +20,12 @@
     humanTakeover: false,
     messengerUrl: 'https://web.facebook.com/roktetnachi/',
     active: true,
+    voiceActive: false,
+    autoVoice: false,
+    playingKey: '',
     loadedHistory: false
   };
+  try { state.autoVoice = localStorage.getItem(VOICE_PREF_KEY) === '1'; } catch (e) {}
 
   function loadSession() {
     try {
@@ -155,7 +160,8 @@
       '  transition: transform .16s ease, background .16s ease;',
       '}',
       '.fab:hover { transform: translateY(-2px); background: #2A262D; }',
-      '.fab .ic { width: 26px; height: 26px; border-radius: 50%; background: #C93D27; color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; }',
+      '.fab .ic { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid #C93D27; background: #F5F1EA; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex: none; }',
+      '.fab .ic img { width: 100%; height: 100%; object-fit: cover; display: block; }',
       '.fab.hidden { display: none; }',
 
       '.panel {',
@@ -174,7 +180,10 @@
 
       '.head { background: #1C1A1E; color: #F5F1EA; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; }',
       '.head-l { display: flex; align-items: center; gap: 9px; min-width: 0; }',
-      '.av { width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(135deg, #C93D27, #E4674E); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }',
+      '.av { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #C93D27; background: #F5F1EA; overflow: hidden; display: flex; align-items: center; justify-content: center; flex: none; transition: box-shadow .2s, transform .2s; }',
+      '.av img { width: 100%; height: 100%; object-fit: cover; display: block; }',
+      '.av.speaking { animation: pbPulse 1.15s infinite ease-in-out; border-color: #FF8C73; }',
+      '@keyframes pbPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(201,61,39,.65); } 50% { box-shadow: 0 0 0 7px rgba(201,61,39,0); } }',
       '.htitle { font-weight: 800; font-size: 14.5px; line-height: 1.15; }',
       '.hsub { font-size: 11.5px; color: #D7CEC6; display: flex; align-items: center; gap: 5px; margin-top: 2px; }',
       '.dot { width: 7px; height: 7px; border-radius: 50%; background: #34D399; display: inline-block; }',
@@ -182,11 +191,18 @@
       '.hb { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); color: #F5F1EA; border-radius: 8px; padding: 5px 8px; font: 700 11.5px/1 inherit; cursor: pointer; text-decoration: none; }',
       '.hb:hover { background: rgba(255,255,255,.18); }',
       '.hb.red { background: #C93D27; border-color: #C93D27; color: #fff; }',
+      '.hb.von { background: rgba(52,211,153,.2); border-color: #34D399; color: #A7F3D0; }',
       '.hb.close { font-size: 17px; padding: 3px 8px; }',
 
       '.msgs { flex: 1 1 auto; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; background: #FFFEFC; }',
       '.welcome { background: #FAF6F0; border: 1px solid #E4DCCF; border-radius: 14px; padding: 13px; font-size: 13px; line-height: 1.5; color: #4A444B; }',
       '.welcome b { color: #1C1A1E; }',
+      '.w-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }',
+      '.w-av { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid #C93D27; flex: none; background: #fff; }',
+      '.spk { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; border: 1px solid #DDD3C4; background: #fff; color: #1C1A1E; font: 700 11px inherit; cursor: pointer; margin-left: 4px; }',
+      '.spk:hover { border-color: #C93D27; color: #C93D27; background: #FBEDEA; }',
+      '.spk.playing { background: #C93D27; border-color: #C93D27; color: #fff; }',
+      '.spk:disabled { opacity: .6; cursor: wait; }',
       '.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }',
       '.chip { background: #fff; border: 1px solid #E4DCCF; border-radius: 999px; padding: 6px 10px; font: 700 12px inherit; color: #1C1A1E; cursor: pointer; }',
       '.chip:hover { border-color: #C93D27; background: #FBEDEA; }',
@@ -241,18 +257,19 @@
       '}',
       '</style>',
 
-      '<button type="button" class="fab" id="fab" aria-label="Open AI Support Chat">',
-      '  <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>',
-      '  <span>AI Support · Send Photo</span>',
+      '<button type="button" class="fab" id="fab" aria-label="Chat with Phoebe — photobooth4u AI Support">',
+      '  <span class="ic"><img src="/assets/phoebe-avatar.jpg" alt="Phoebe"></span>',
+      '  <span>Ask Phoebe · Send Photo</span>',
       '</button>',
 
-      '<section class="panel" id="panel" aria-label="photobooth4u AI Support Chat">',
+      '<section class="panel" id="panel" aria-label="Phoebe — photobooth4u AI Support Chat">',
       '  <div class="head">',
       '    <div class="head-l">',
-      '      <div class="av"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 4.2L18 9l-4.1 1.8L12 15l-1.9-4.2L6 9l4.1-1.8L12 3z"/></svg></div>',
-      '      <div><div class="htitle">AI Support</div><div class="hsub"><span class="dot"></span><span id="wSub">Ask or send photos</span></div></div>',
+      '      <div class="av" id="wAv"><img src="/assets/phoebe-avatar.jpg" alt="Phoebe"></div>',
+      '      <div><div class="htitle">Phoebe · PB4u</div><div class="hsub"><span class="dot"></span><span id="wSub">Here 4 u · Send photos</span></div></div>',
       '    </div>',
       '    <div class="head-r">',
+      '      <button type="button" class="hb" id="wVoiceBtn" style="display:none;" title="Toggle auto-voice on replies">&#128264;</button>',
       '      <button type="button" class="hb red" id="wHumanBtn">Human</button>',
       '      <a class="hb" href="/support/" title="Open full-page chat">&nearr;</a>',
       '      <button type="button" class="hb close" id="wCloseBtn" aria-label="Close">&times;</button>',
@@ -317,19 +334,91 @@
       });
     }
 
+    var audioCache = {};
+    var curAudio = null;
+
+    function syncSpeakUI(key) {
+      state.playingKey = key || '';
+      var av = q('wAv');
+      if (av) av.classList.toggle('speaking', !!state.playingKey);
+      root.querySelectorAll('.spk[data-vkey]').forEach(function (btn) {
+        var on = btn.getAttribute('data-vkey') === state.playingKey;
+        btn.classList.toggle('playing', on);
+        btn.innerHTML = on ? '&#9209; Stop' : (btn.getAttribute('data-vkey') === 'greeting' ? '&#128266; Hear Phoebe' : '&#128266; Listen');
+      });
+    }
+
+    function stopVoice() {
+      if (curAudio) { try { curAudio.pause(); curAudio.currentTime = 0; } catch (e) {} curAudio = null; }
+      syncSpeakUI('');
+    }
+
+    async function playVoice(key, payload, btnEl) {
+      if (!state.voiceActive) return;
+      if (state.playingKey && state.playingKey === key) { stopVoice(); return; }
+      stopVoice();
+      if (btnEl) { btnEl.disabled = true; btnEl.textContent = '…'; }
+      try {
+        var url = audioCache[key];
+        if (!url) {
+          var r = await fetch('/api/support/voice', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!r.ok) {
+            var ej = await r.json().catch(function () { return {}; });
+            throw new Error(ej.error || 'Voice unavailable.');
+          }
+          var blob = await r.blob();
+          url = URL.createObjectURL(blob);
+          audioCache[key] = url;
+        }
+        var a = new Audio(url);
+        curAudio = a;
+        syncSpeakUI(key);
+        a.addEventListener('ended', function () { if (curAudio === a) { curAudio = null; syncSpeakUI(''); } });
+        a.addEventListener('error', function () { if (curAudio === a) { curAudio = null; syncSpeakUI(''); } });
+        await a.play();
+      } catch (err) {
+        syncSpeakUI('');
+        if (btnEl) showErr(err.message || 'Voice error.');
+      }
+      if (btnEl) { btnEl.disabled = false; syncSpeakUI(state.playingKey); }
+    }
+
+    function syncVoiceToggle() {
+      var vb = q('wVoiceBtn');
+      if (!vb) return;
+      vb.style.display = state.voiceActive ? 'inline-flex' : 'none';
+      vb.classList.toggle('von', state.autoVoice);
+      vb.innerHTML = state.autoVoice ? '&#128266;' : '&#128264;';
+      vb.title = state.autoVoice ? 'Auto-voice: ON (tap to turn off)' : 'Auto-voice: OFF (tap to turn on)';
+    }
+
     function renderMsgs() {
       msgsEl.innerHTML = '';
       if (!state.messages.length) {
         var w = document.createElement('div');
         w.className = 'welcome';
         w.innerHTML =
-          '<b>Hi! Need help with photobooth4u?</b><br>Ask in English or Tagalog/Taglish, or attach a <b>photo/screenshot</b> of your printer, camera, or error screen.' +
+          '<div class="w-top">' +
+            '<img class="w-av" src="/assets/phoebe-avatar.jpg" alt="Phoebe">' +
+            '<div><b>I&rsquo;m Phoebe, here 4 u! How can I help?</b>' +
+              (state.voiceActive ? '<div style="margin-top:4px;"><button type="button" class="spk" data-vkey="greeting" style="margin-left:0;">&#128266; Hear Phoebe</button></div>' : '') +
+            '</div>' +
+          '</div>' +
+          'Ask in English or Tagalog/Taglish, or attach a <b>photo/screenshot</b> of your printer, edges/scaling, camera, or error screen.' +
           '<div class="chips">' +
             '<button type="button" class="chip" data-act="photo">&#128247; Send a photo</button>' +
-            '<button type="button" class="chip" data-q="My printer is not printing or the print size looks wrong.">Printer help</button>' +
+            '<button type="button" class="chip" data-q="My print has white lines, cut-off edges, or wrong scaling/middle cut. Where are the settings?">Edges &amp; scaling</button>' +
             '<button type="button" class="chip" data-q="My camera will not connect over USB.">Camera help</button>' +
             '<button type="button" class="chip" data-q="What are the Discount Season plans and Free Trial details?">Plans &amp; trial</button>' +
           '</div>';
+        var gBtn = w.querySelector('.spk[data-vkey="greeting"]');
+        if (gBtn) {
+          gBtn.addEventListener('click', function () { playVoice('greeting', { kind: 'greeting' }, gBtn); });
+        }
         w.querySelectorAll('.chip').forEach(function (btn) {
           btn.addEventListener('click', function () {
             if (btn.getAttribute('data-act') === 'photo') q('wFile').click();
@@ -342,8 +431,22 @@
       state.messages.forEach(function (m) {
         var row = document.createElement('div');
         row.className = 'row ' + (m.role || 'assistant');
-        var who = m.role === 'user' ? 'You' : (m.role === 'admin' ? 'photobooth4u Team' : 'AI Support');
-        row.innerHTML = '<div class="meta">' + who + (m.at ? ' · ' + esc(fmtTime(m.at)) : '') + '</div>';
+        var who = m.role === 'user' ? 'You' : (m.role === 'admin' ? 'photobooth4u Team' : 'Phoebe');
+        var meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = who + (m.at ? ' · ' + fmtTime(m.at) : '');
+        if (state.voiceActive && (m.role === 'assistant' || m.role === 'admin') && m.id && m.text) {
+          var sp = document.createElement('button');
+          sp.type = 'button';
+          sp.className = 'spk' + (state.playingKey === m.id ? ' playing' : '');
+          sp.setAttribute('data-vkey', m.id);
+          sp.innerHTML = state.playingKey === m.id ? '&#9209; Stop' : '&#128266; Listen';
+          sp.addEventListener('click', function () {
+            playVoice(m.id, { sessionId: state.sessionId, sessionToken: state.sessionToken, messageId: m.id }, sp);
+          });
+          meta.appendChild(sp);
+        }
+        row.appendChild(meta);
         var bub = document.createElement('div');
         bub.className = 'bub';
         bub.innerHTML = m.text
@@ -467,6 +570,13 @@
           state.status = j.status || state.status;
           state.humanTakeover = !!j.humanTakeover;
           if (Array.isArray(j.messages)) state.messages = j.messages;
+          if (state.voiceActive && state.autoVoice && j.replyMessage && j.replyMessage.id) {
+            playVoice(j.replyMessage.id, {
+              sessionId: state.sessionId,
+              sessionToken: state.sessionToken,
+              messageId: j.replyMessage.id
+            }, null);
+          }
         }
       } catch (e) {
         showErr('Network error — please try again or tap Human.');
@@ -491,7 +601,15 @@
     }
 
     fab.addEventListener('click', function () { setOpen(true); });
-    q('wCloseBtn').addEventListener('click', function () { setOpen(false); });
+    q('wCloseBtn').addEventListener('click', function () { stopVoice(); setOpen(false); });
+    if (q('wVoiceBtn')) {
+      q('wVoiceBtn').addEventListener('click', function () {
+        state.autoVoice = !state.autoVoice;
+        try { localStorage.setItem(VOICE_PREF_KEY, state.autoVoice ? '1' : '0'); } catch (e) {}
+        if (!state.autoVoice) stopVoice();
+        syncVoiceToggle();
+      });
+    }
     q('wPickBtn').addEventListener('click', function () { q('wFile').click(); });
     q('wFile').addEventListener('change', function () { addFiles(this.files); this.value = ''; });
     q('wForm').addEventListener('submit', function (e) { e.preventDefault(); send(); });
@@ -579,6 +697,11 @@
       }
       if (j && j.enabled === false) {
         fab.classList.add('hidden');
+      }
+      if (j && j.voiceActive) {
+        state.voiceActive = true;
+        syncVoiceToggle();
+        if (state.open) renderMsgs();
       }
     }).catch(function () {});
   }

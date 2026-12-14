@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Complete Step-by-Step App &amp; Buttons Guide (Setup 1–7, More Menu &amp; Desks) · photobooth4u</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500..700;1,500..700&family=Manrope:wght@400..800&display=swap">
+<style>
+  :root {
+    --bg: #f6f1ea;
+    --card: #fffdf9;
+    --ink: #1f1a1d;
+    --dim: #5d555b;
+    --line: #e4ddd3;
+    --red: #c8402a;
+    --red-soft: #fbeee9;
+    --purple: #7c3aed;
+    --purple-soft: #f3eeff;
+    --ok: #1f6f62;
+    --ok-soft: #e6f4f1;
+    --warn: #fff7e0;
+    --warn-line: #edd38c;
+    --dark: #1f1a1d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 15.5px/1.6 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--red); font-weight: 600; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 18px; }
+
+  header.hero {
+    background: linear-gradient(135deg, #1f1a1d 0%, #2d2429 100%);
+    color: #f6f1ea;
+    padding: 40px 0 48px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font: 600 22px 'Fraunces', Georgia, serif;
+    color: #f6f1ea;
+    text-decoration: none;
+  }
+  .brand .mark { display: grid; grid-template-columns: repeat(2, 9px); gap: 3px; }
+  .brand .mark i { width: 9px; height: 9px; border-radius: 2px; background: #f6f1ea; display: block; }
+  .brand .mark i:nth-child(2) { background: var(--red); }
+  .brand .badge {
+    background: var(--red);
+    color: #fff;
+    font: 800 11px 'Manrope', sans-serif;
+    padding: 2px 6px;
+    border-radius: 6px;
+    transform: translateY(-4px);
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #f2846e;
+    margin: 22px 0 8px;
+  }
+  h1 {
+    font: 600 clamp(30px, 5.2vw, 48px)/1.07 'Fraunces', Georgia, serif;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+  }
+  h1 em { color: #f2846e; font-style: italic; }
+  .lead {
+    color: #ded5cc;
+    font-size: 16.5px;
+    max-width: 720px;
+    margin-bottom: 18px;
+  }
+  .search-bar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    max-width: 640px;
+    margin-bottom: 14px;
+  }
+  .search-bar input {
+    flex: 1;
+    min-width: 240px;
+    padding: 11px 16px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    font: 600 14.5px 'Manrope', sans-serif;
+    outline: none;
+  }
+  .search-bar input::placeholder { color: #c7bdb5; }
+  .search-bar input:focus { border-color: #f2846e; background: rgba(255,255,255,0.16); }
+  .search-status { font-size: 13px; color: #f2c8bc; min-height: 20px; }
+
+  nav.toc {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+    gap: 9px;
+    margin: -22px 0 18px;
+    position: relative;
+  }
+  nav.toc a {
+    display: block;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 10px 12px;
+    text-decoration: none;
+    color: var(--ink);
+    box-shadow: 0 8px 20px rgba(31, 26, 29, 0.07);
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  nav.toc a:hover { border-color: var(--red); transform: translateY(-1px); }
+  nav.toc b { display: block; color: var(--red); font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; }
+  nav.toc span { font-weight: 700; font-size: 13.5px; }
+
+  section.part { padding: 30px 0 8px; scroll-margin-top: 14px; }
+  section.part.dimmed { opacity: 0.3; }
+  .kicker {
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 4px;
+  }
+  h2 {
+    font: 600 clamp(23px, 3.8vw, 32px)/1.16 'Fraunces', Georgia, serif;
+    margin-bottom: 8px;
+  }
+  .why { color: var(--dim); margin-bottom: 14px; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px 18px;
+  }
+  .card h3 { font-size: 16px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card p, .card li { color: var(--dim); font-size: 14.5px; }
+  .card ul, .card ol { padding-left: 19px; margin-top: 6px; }
+  .card li { margin: 5px 0; }
+  .card b { color: var(--ink); }
+
+  .tag {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    padding: 2px 8px;
+    background: var(--red-soft);
+    color: var(--red);
+  }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .tag.purple { background: var(--purple-soft); color: var(--purple); }
+
+  .tbl-wrap { overflow-x: auto; margin-top: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); }
+  table { width: 100%; border-collapse: collapse; font-size: 14.2px; }
+  th, td { text-align: left; padding: 10px 13px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); background: #f3ece3; }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { font-weight: 700; width: 32%; }
+  tr.hit { background: #fff4df; }
+
+  code {
+    font: 600 13px ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    background: #efe7dd;
+    border-radius: 6px;
+    padding: 1px 6px;
+    color: var(--ink);
+  }
+
+  .callout {
+    background: var(--ok-soft);
+    border: 1px solid #bfe3da;
+    border-left: 4px solid var(--ok);
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-top: 12px;
+  }
+  .callout.warn { background: var(--warn); border-color: var(--warn-line); border-left-color: #c2810a; }
+  .callout h3 { font-size: 15.5px; margin-bottom: 4px; }
+  .callout p, .callout li { font-size: 14.2px; color: var(--dim); }
+  .callout b { color: var(--ink); }
+
+  footer {
+    margin-top: 38px;
+    padding: 24px 0 44px;
+    border-top: 1px solid var(--line);
+    color: var(--dim);
+    font-size: 13.5px;
+  }
+  .help-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--dark);
+    color: #f6f1ea;
+    border-radius: 16px;
+    padding: 18px 22px;
+    margin-bottom: 14px;
+  }
+  .help-box h3 { font: 600 20px 'Fraunces', Georgia, serif; margin-bottom: 2px; }
+  .help-box p { color: #d9cfc6; font-size: 14px; }
+  .help-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-weight: 800;
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  @media (max-width: 760px) { .grid-2 { grid-template-columns: 1fr; } }
+  @media print {
+    body { background: #fff; font-size: 12px; }
+    header.hero { background: #1f1a1d !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 20px 0; }
+    .search-bar, nav.toc { display: none !important; }
+    section.part, .card, tr { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <a class="brand" href="/">
+      <span class="mark"><i></i><i></i><i></i><i></i></span>
+      photobooth<span class="badge">4u</span>
+    </a>
+    <p class="eyebrow">Complete App Handbook · Windows · macOS · Android · iPad · Web</p>
+    <h1>Every Step &amp; Button,<br><em>Explained Step by Step</em></h1>
+    <p class="lead">
+      A complete button-by-button reference for the latest photobooth4u app — from <b>Step 1 Design</b> through <b>Step 7 Session</b>, the <b>⋯ More menu</b>, <b>Photo Session</b>, <b>Photographer Desk</b>, and <b>360 Desk</b>.
+    </p>
+    <div class="search-bar">
+      <input type="search" id="guideSearch" placeholder="Find any button or feature… (e.g. mirror, middle cut, reprint, lock, QR, sync)" aria-label="Search buttons and features">
+    </div>
+    <p class="search-status" id="searchStatus"></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="toc" aria-label="App sections">
+    <a href="#quick-start"><b>Start Here</b><span>5-Min Setup Path</span></a>
+    <a href="#step1-design"><b>Step 1</b><span>Design &amp; Text</span></a>
+    <a href="#step2-layout"><b>Step 2</b><span>Layout &amp; Frames</span></a>
+    <a href="#step3-camera"><b>Step 3</b><span>Camera &amp; Mirror</span></a>
+    <a href="#step4-printer"><b>Step 4</b><span>Printer &amp; Alignment</span></a>
+    <a href="#step5-extras"><b>Step 5</b><span>Extras &amp; Flipbook</span></a>
+    <a href="#step6-share"><b>Step 6</b><span>Share, QR &amp; Updates</span></a>
+    <a href="#step7-session"><b>Step 7</b><span>Session, Pay &amp; Lock</span></a>
+    <a href="#more-menu"><b>⋯ Menu</b><span>Tools &amp; Profiles</span></a>
+    <a href="#photo-session"><b>Live Booth</b><span>Photo Session</span></a>
+    <a href="#desks"><b>Studios</b><span>Photoman &amp; 360 Desk</span></a>
+  </nav>
+
+  <!-- QUICK START -->
+  <section class="part" id="quick-start">
+    <p class="kicker">Start Here · First Event in 5 Minutes</p>
+    <h2>How the Booth Screen Is Organized</h2>
+    <p class="why">
+      At the top of the app you have two main modes — <b>1 Setup</b> (for the operator) and <b>2 Photo Session</b> (for guests) — plus the <b>⋯</b> More menu for studio tools, profiles, Print Station, and app updates. Inside <b>1 Setup</b>, work left to right across the 7 numbered tabs:
+    </p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Setup Tab</th><th>What You Set There</th><th>Must-Check Before Guests Arrive</th></tr></thead>
+        <tbody>
+          <tr><td><b>1 Design</b></td><td>Pick built-in themes, colours, backgrounds, event name, date &amp; fonts</td><td>Confirm event title/date spelling in the live preview</td></tr>
+          <tr><td><b>2 Layout</b></td><td>Pick 2×6 strips, 4R grids, collages, or upload your own Canva PNG frames</td><td>Check photo boxes &amp; set <b>Print size</b> (Auto / Strips / 4R) on custom frames</td></tr>
+          <tr><td><b>3 Camera</b></td><td>Connect DSLR/webcam, mirror preview/prints, focus, exposure &amp; test shot</td><td>Tap <b>Take Test Shot</b> and verify framing &amp; brightness</td></tr>
+          <tr><td><b>4 Printer</b></td><td>Pick paper size, Printer 1 (4R), 2×6 Strip templates, alignment, colour &amp; Auto-Print</td><td>Check <b>Where prints go</b>, run 1 test print, switch on <b>Print after each session</b></td></tr>
+          <tr><td><b>5 Extras</b></td><td>Photo / GIF / Both / Flipbook, stickers, filters, green screen, Video guestbook</td><td>Confirm Output mode (e.g. Photo only vs Photo + GIF)</td></tr>
+          <tr><td><b>6 Share</b></td><td>Event folder/My events, Online vs Offline QR, Booth Wi-Fi, Sync, backups &amp; App updates</td><td>Confirm event folder name and Booth Wi-Fi (if running offline)</td></tr>
+          <tr><td><b>7 Session</b></td><td>Welcome screen, Result &amp; QR screen, Countdown, Payments, Voice host &amp; Lock PIN</td><td>Set a 4-digit <b>Lock booth</b> PIN before handing the screen to guests</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- STEP 1: DESIGN -->
+  <section class="part" id="step1-design">
+    <p class="kicker">Setup → Step 1</p>
+    <h2>Step 1 · Design (Themes, Colours, Backgrounds &amp; Text)</h2>
+    <p class="why">
+      Controls the visual style of built-in layouts, card/certificate booths, and retro receipt booths. Split into three sub-tabs: <b>Ready designs</b> | <b>Colours &amp; background</b> | <b>Aa Text</b>.
+    </p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Tab / Button / Control</th><th>Where to Find It &amp; What It Does</th></tr></thead>
+        <tbody>
+          <tr><td><b>Ready designs</b></td><td><b>Setup → 1 Design → Ready designs:</b> Browse and tap ready-made themes (minimalist, wedding, kawaii, retro receipt, holiday, etc.). Tap <b>Pick multiple</b> to let guests choose between several designs at the event, or <b>Save my design</b> to save a custom theme into <i>My themes</i>.</td></tr>
+          <tr><td><b>Colours &amp; background</b></td><td><b>Setup → 1 Design → Colours &amp; background:</b> Change the frame's solid colour, upload a custom background image, and adjust <b>Placement</b> &amp; <b>Crop</b>.</td></tr>
+          <tr><td><b>Aa Text</b></td><td><b>Setup → 1 Design → Aa Text:</b> Set <b>Name on the photo</b> (event title), <b>Small line</b> (date or subtitle), <b>Title style</b>, <b>Font</b>, <b>Text colour</b>, and <b>Text size</b>. For receipt booths, set <b>Receipt template style</b> and <b>Receipt note &amp; social handle</b>.</td></tr>
+          <tr><td><b>Card / Certificate options</b></td><td>When running a Card or Certificate booth, Step 1 also reveals <b>Card style</b>, <b>Questions for the back of the card</b>, <b>Certificate title</b>, <b>Line above the name</b>, <b>Message under the name</b>, <b>Signed by</b>, and <b>Their role</b>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- STEP 2: LAYOUT -->
+  <section class="part" id="step2-layout">
+    <p class="kicker">Setup → Step 2</p>
+    <h2>Step 2 · Layout (Built-In Layouts, Custom PNG Frames &amp; Photo Spots)</h2>
+    <p class="why">
+      Choose which strip/4R/landscape/receipt layouts guests can pick — or upload your own Canva/Photoshop PNG templates and position photo windows precisely. Split into two sub-tabs: <b>Ready design layouts</b> | <b>Customised frames</b>.
+    </p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Button / Control</th><th>Where to Find It &amp; What It Does</th></tr></thead>
+        <tbody>
+          <tr><td><b>Ready design layouts</b></td><td><b>Setup → 2 Layout → Ready design layouts:</b> Pick 2×6 strips (3-shot / 4-shot), 4R grids, landscape layouts, keychain strips, or receipt layouts. Tick multiple layouts (or <b>Tick all layouts</b>) so guests see a layout picker before shooting.</td></tr>
+          <tr><td><b>Customised frames / Your frames</b></td><td><b>Setup → 2 Layout → Customised frames:</b> Upload your own PNG/JPG frames. Each frame card includes a <b>Print size</b> dropdown: <b>Auto</b>, <b>Strips</b>, or <b>4R</b>. <i>Important for 4×6 double-strip custom PNGs:</i> keep <b>Print size</b> on <b>Auto (Strips)</b> or <b>Strips</b> — never <b>4R</b> — so DNP/HiTi/Mitsubishi auto-cuts them in half.</td></tr>
+          <tr><td><b>Edit photo spots</b></td><td>Tap the edit icon on any uploaded frame to position photo windows: <b>+ Add box</b>, <b>+ Add circle</b>, <b>Remove box</b>, <b>Fit to window</b> (auto-snaps to the white/transparent hole), <b>Duplicate (same #)</b> (repeats the same photo on both strips), rotation (<b>0° / +90° / 180° / -90°</b>), and <b>Done</b>.</td></tr>
+          <tr><td><b>Advanced spot tools</b></td><td>Inside <b>Edit photo spots → Advanced spot tools</b>: <b>Auto-detect &amp; window colour</b> (<b>Find spots again</b>, <b>Pick window colour</b>, <b>White / see-through only</b>), <b>Copy, split &amp; overlap</b> (<b>Split 2 ↔ / ↕</b>, <b>Split 4</b>, <b>Front / Back</b>, <b>Copy another strip…</b>, <b>Reset photo #s</b>), <b>Exact position &amp; tilt</b> (<b>↺/↻ 1°</b>), and <b>4-in-1 &amp; cuttable sections</b>.</td></tr>
+          <tr><td><b>Frame collage &amp; More collage options</b></td><td>Arrange multiple frames onto one printable sheet (e.g. keychain 4R/A4 sheets), save reusable collage presets, toggle edge-to-edge, and add overlays.</td></tr>
+          <tr><td><b>Separate B&amp;W and colour prints (optional)</b></td><td><b>Setup → 2 Layout:</b> Switch ON when running BOTH a B&amp;W thermal receipt printer and a colour photo printer in the same booth — unlocks separate B&amp;W vs Colour tags and routing in Step 4 Printer.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- STEP 3: CAMERA -->
+  <section class="part" id="step3-camera">
+    <p class="kicker">Setup → Step 3</p>
+    <h2>Step 3 · Camera (DSLR, Webcam, Mirror, Live View &amp; Focus)</h2>
+    <p class="why">
+      Connect any Canon EOS, Nikon DSLR/Z, Sony Alpha, Fujifilm, USB webcam, HDMI capture card, or built-in tablet/laptop camera. Split into three sub-tabs: <b>Connect</b> | <b>Settings</b> | <b>Focus &amp; Test</b>.
+    </p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Tab / Button / Switch</th><th>Where to Find It &amp; What It Does</th></tr></thead>
+        <tbody>
+          <tr><td><b>Connect a camera &amp; Camera setup guides</b></td><td><b>Setup → 3 Camera → Connect:</b> Pick your USB DSLR/mirrorless camera or webcam. Expand <b>Camera setup guides</b> for brand-specific tips (Canon <i>Live View shoot: Enable</i>, Sony <i>USB Connection: PC Remote</i>, Nikon PTP/JPEG).</td></tr>
+          <tr><td><b>Live viewfinder &amp; Camera photo resolution</b></td><td><b>Setup → 3 Camera → Connect:</b> Choose live preview quality and capture resolution, plus <b>Webcam Image &amp; Focus Controls</b> (exposure, white balance, manual focus for webcams) and <b>Shot timing</b>.</td></tr>
+          <tr><td><b>Camera troubleshooting &amp; diagnostics</b></td><td><b>Setup → 3 Camera → Connect:</b> Tap <b>Camera check</b> (inspects ISO, shutter speed, flash sync, and warns on slow shutter/high ISO), <b>Copy check result</b>, <b>Copy camera log</b>, and read <b>Camera Battery &amp; Heat Tips</b>.</td></tr>
+          <tr><td><b>Mirror the live view / Mirror saved &amp; printed photos too</b></td><td><b>Setup → 3 Camera → Settings:</b> Turn <b>Mirror the live view</b> ON so guests see themselves like a mirror while posing; keep <b>Mirror saved &amp; printed photos too</b> OFF if you want text on shirts/props to print readable (not backwards).</td></tr>
+          <tr><td><b>Show the whole camera picture</b></td><td><b>Setup → 3 Camera → Settings:</b> Shows the full uncropped camera frame with a highlighted crop box so guests know where they fit before the shutter fires.</td></tr>
+          <tr><td><b>Auto-adjust live view brightness &amp; Photo options</b></td><td><b>Setup → 3 Camera → Settings:</b> Brightens dark reception-hall live previews automatically without affecting the real DSLR exposure; expand <b>Photo options</b> for clean-up/grain removal, skin tone, and sharpness tuning.</td></tr>
+          <tr><td><b>Sony: disconnect after 10 idle minutes</b></td><td><b>Setup → 3 Camera → Settings:</b> Lets Sony bodies cool down and save battery during long quiet stretches, then reconnects automatically.</td></tr>
+          <tr><td><b>Auto-Focus Lens, Take Test Shot &amp; Adjust camera exposure</b></td><td><b>Setup → 3 Camera → Focus &amp; Test:</b> Trigger autofocus, take a real test photo to inspect lighting/sharpness, and tweak shutter speed, aperture, and ISO directly from the booth on supported DSLRs.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- STEP 4: PRINTER -->
+  <section class="part" id="step4-printer">
+    <p class="kicker">Setup → Step 4 (Also available via Photo Session → Printer)</p>
+    <h2>Step 4 · Printer (4R, 2×6 Auto-Cut, Print Alignment, Middle Cut &amp; Auto-Print)</h2>
+    <p class="why">
+      Every printer setting lives in one clean view. Works with DNP, HiTi, Mitsubishi, Citizen, Sinfonia, Canon SELPHY, Epson EcoTank (L8050 / L3210), Canon PIXMA/G-series, Instax Link, and 58 mm / 80 mm Bluetooth/USB thermal receipt printers.
+    </p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Card / Button / Switch</th><th>Where to Find It &amp; What It Does</th></tr></thead>
+        <tbody>
+          <tr><td><b>Where prints go</b></td><td><b>Top of Setup → 4 Printer:</b> Live summary showing which printer prints <b>Strip templates (2 strips on one sheet, auto-cut)</b> and which prints <b>4R (4×6) photo templates (whole page)</b>. Make sure neither line says <i>No printer chosen</i>!</td></tr>
+          <tr><td><b>Paper size &amp; More paper sizes &amp; routing</b></td><td><b>Setup → 4 Printer:</b> Pick <b>4R (4×6)</b> (use 4R for both whole 4×6 photos AND auto-cut 2×6 strips on DNP/HiTi/Mitsubishi), <b>Canon Selphy postcard (100×148 mm)</b>, 5R, 6R, A4, Receipt 80 mm / 58 mm, or expand <b>More paper sizes &amp; routing</b> to add <b>Own size</b>, <b>XL strip presets</b>, or <b>Keychain strips</b>.</td></tr>
+          <tr><td><b>1 · Printer 1</b></td><td>Assigns your main printer for whole-page templates (e.g. <code>DNP 4x6</code> or <code>HiTi P525L</code>). Includes <b>Configure printer</b> (opens driver preferences/CUPS options), <b>Refresh printer list</b>, and <b>Find a Wi-Fi, USB, Bluetooth, Hot Folder, or Instax printer</b> (includes <b>Find Wi-Fi / USB printers</b> and <b>DNP Hot Folder Print</b>).</td></tr>
+          <tr><td><b>2×6 Strip templates (purple card right under Printer 1)</b></td><td>Assigns the printer queue for 2×6 strip templates (e.g. <code>DNP 2x6 Strips</code> or <code>Same as Printer 1</code>). Includes <b>Configure strip printer</b>, <b>Test whole 4×6 page</b>, <b>Test 2×6 strips (cut)</b>, <b>Advanced → Driver paper slot for 2×6 strips</b>, and its own independent <b>Middle cut</b>, <b>Print alignment</b>, <b>Edges</b>, and <b>Lightness &amp; Colour Correction</b>.</td></tr>
+          <tr><td><b>More printers</b></td><td>Expand below <b>2×6 Strip templates</b> to add <b>Printer 2+</b> to either <b>Share the work</b> (load-balanced faster printing across multiple printers) or print an <b>Extra</b> copy on a second paper size (e.g. receipt + 4R).</td></tr>
+          <tr><td><b>Fine-tune print → Print alignment &amp; edges</b></td><td>Inside <b>Printer 1 → Fine-tune print</b> (or inside the <b>2×6 Strip templates</b> card):<br>
+          &bull; <b>Print alignment:</b> <b>Scale (%)</b>, <b>Horizontal (← Left / Right →)</b>, <b>Vertical (↑ Up / Down ↓)</b> in 0.5 mm steps. Moves/resizes the whole print on the paper identically for portrait &amp; landscape layouts and auto-fills uncovered edges with your frame's colour (never white). Fixes off-center 2×6 cuts!<br>
+          &bull; <b>Edges (margins):</b> Top / Bottom / Left / Right (<b>+</b> pulls inward, <b>−</b> pushes outward) + <b>Print edge test</b> (upright on the 2×6 card).</td></tr>
+          <tr><td><b>Fine-tune print → Cut line between the 2 strips &amp; Middle cut</b></td><td>For hand-cut printers (SELPHY / Epson), picks a <b>Faint</b>, <b>Clear</b>, or <b>Off</b> dotted cut line. For self-cutting dye-sub printers (DNP / HiTi / Mitsubishi), reveals <b>Middle cut</b> (<code>0.0–4.0 mm</code>, default <code>1.5 mm</code>): press <b>−</b> if both strips show extra border on the cut edge, or <b>+</b> if the cut edge gets trimmed too tight.</td></tr>
+          <tr><td><b>Fine-tune print → Quality, Paper type, Borderless &amp; Lightness</b></td><td>Set <b>Print quality</b>, <b>Paper / media type</b> (e.g. Glossy / Matte), <b>Driver paper size / slot</b>, <b>Photo size on paper</b>, <b>1 strip per sheet</b>, <b>Borderless, no trimming</b>, and per-printer <b>Lightness &amp; Colour Correction</b> (raise Lightness <code>+15</code> to <code>+35</code> for dark prints; digital QR copies stay untouched).</td></tr>
+          <tr><td><b>Automatic &amp; guest printing</b></td><td>Switch ON <b>Print after each session</b> (Auto-print), set <b>Copies each time</b>, toggle <b>Print button for guests</b>, pick <b>Print button colour</b>, and toggle <b>Let guests choose how many copies</b>.</td></tr>
+          <tr><td><b>More print options</b></td><td>Expand for <b>Check the page before the first print</b>, <b>Print first before showing QR</b> (holds QR until printing finishes), <b>Let guests ask for a print from their phone</b>, <b>Link vouchers to printers</b>, and <b>Change the wording guests see</b>.</td></tr>
+          <tr><td><b>Laptop Print Station (Wi-Fi · Offline USB printer)</b></td><td>On iPad/Android apps: switch ON, tap <b>Scan Laptop QR</b> (or <b>Find Laptop on Wi-Fi</b> + 6-digit PIN), and pick <b>Auto-print on laptop</b> or <b>Queue &amp; view on laptop first</b>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <h3>Brand-Specific Printer Guides</h3>
+      <p>Need driver setup or 2×6 cut steps for a specific printer? Open: <a href="/how-to-print-dnp/">DNP</a> · <a href="/how-to-print-hiti/">HiTi</a> · <a href="/how-to-print-mitsubishi/">Mitsubishi</a> · <a href="/how-to-print-citizen/">Citizen</a> · <a href="/how-to-print-sinfonia/">Sinfonia</a> · <a href="/how-to-print-selphy/">Canon SELPHY</a> · <a href="/how-to-print-thermal/">Thermal Receipt</a> · <a href="/how-to-print-station/">Offline Print Station</a>.</p>
+    </div>
+  </section>
+
+  <!-- STEP 5: EXTRAS -->
+  <section class="part" id="step5-extras">
+    <p class="kicker">Setup → Step 5</p>
+    <h2>Step 5 · Extras (GIF, Flipbook, Stickers, Filters, Green Screen &amp; Video Guestbook)</h2>
+    <p class="why">
+      Adds interactive modes and decorations to your booth. Split into three sub-tabs: <b>Output mode</b> | <b>Decorations</b> | <b>Video guestbook</b>.
+    </p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Tab / Button / Switch</th><th>Where to Find It &amp; What It Does</th></tr></thead>
+        <tbody>
+          <tr><td><b>Output mode</b></td><td><b>Setup → 5 Extras → Output mode:</b> Choose <b>Photo only</b>, <b>GIF only</b>, <b>Both (Photo + GIF on one QR)</b>, or <b>Flipbook</b> (sets clip length 4–7s, 16–40 frames, cover/back card, digital flipbook QR in GIF or MP4, binding margin &amp; staple dots, and optional two-printer pooling).</td></tr>
+          <tr><td><b>Decorations: Logo, Stickers, Filters &amp; Skin</b></td><td><b>Setup → 5 Extras → Decorations:</b> Upload a <b>Print logo</b> (position &amp; size), enable <b>Customise stickers, text &amp; photo framing before printing</b>, pick <b>Sticker packages guests can use</b>, choose a default <b>Filter / Look</b>, toggle <b>Let guests choose a look on guest screen</b>, turn on <b>Soft skin smoothing</b>, or add an orange <b>Date stamp</b>.</td></tr>
+          <tr><td><b>Green screen (AI or Cloth)</b></td><td><b>Setup → 5 Extras → Decorations:</b> Swap guest backgrounds using either <b>No cloth (AI)</b> or a physical green/blue backdrop with custom background images and <b>Show swapped background in live view</b>.</td></tr>
+          <tr><td><b>Video guestbook</b></td><td><b>Setup → 5 Extras → Video guestbook:</b> Let guests record short video messages with custom prompts, optional laptop mic for DSLR video, review/retake, QR sharing, and <b>Show shortcut on Welcome screen</b>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- STEP 6: SHARE -->
+  <section class="part" id="step6-share">
+    <p class="kicker">Setup → Step 6</p>
+    <h2>Step 6 · Share (Events, QR, Offline Wi-Fi, Device Sync, Backups &amp; App Updates)</h2>
+    <p class="why">
+      Manages how photos are saved, shared via QR, synced across devices, and how you update the app. Split into three sub-tabs: <b>Share &amp; QR</b> | <b>Gallery &amp; copies</b> | <b>App &amp; device</b>.
+    </p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Tab / Button / Switch</th><th>Where to Find It &amp; What It Does</th></tr></thead>
+        <tbody>
+          <tr><td><b>Share &amp; QR: Events &amp; Mode</b></td><td><b>Setup → 6 Share → Share &amp; QR:</b> Switch between <b>Offline Mode</b> and <b>Online Mode</b>, open <b>My events</b> / <b>+ New event</b> (each event keeps its own folder and QR), tap <b>Browse &amp; Reprint</b> (reprint any past guest or re-show their QR), <b>Copy link</b>, or <b>Download QR sign</b> (A5 300 DPI printable sign).</td></tr>
+          <tr><td><b>Sync with other devices</b></td><td><b>Setup → 6 Share → Share &amp; QR:</b> Off by default (each laptop/tablet keeps its own settings &amp; layouts). Switch ON <b>Share settings &amp; layouts with my other devices</b> and tick specific devices only when you want them to share the same setup.</td></tr>
+          <tr><td><b>Booth Wi-Fi for guests (Offline QR)</b></td><td><b>Setup → 6 Share → Share &amp; QR:</b> Switch ON <b>Make this laptop the booth Wi-Fi (no router needed)</b>, set custom Wi-Fi name &amp; password, enable <b>Turn it on whenever the app opens</b>, and keep <b>Auto-clear idle phones when full</b> ON so guests never hit Windows' 8-device hotspot limit. See <a href="/how-to-offline-qr/">Offline QR guide</a>.</td></tr>
+          <tr><td><b>iPad with this laptop's camera</b></td><td><b>Setup → 6 Share → Share &amp; QR:</b> Switch ON <b>Let an iPad use this laptop's camera</b> to run an iPad guest screen over local Wi-Fi powered by your laptop's DSLR and printer.</td></tr>
+          <tr><td><b>Gallery &amp; copies</b></td><td><b>Setup → 6 Share → Gallery &amp; copies:</b> Open or change <b>Photos on this laptop</b> (local event save folder), or enable <b>Backup on this computer</b> in Chrome.</td></tr>
+          <tr><td><b>App &amp; device (Updates, Licence &amp; Support Logs)</b></td><td><b>Setup → 6 Share → App &amp; device:</b> View your <b>Licence &amp; Device label</b>, open <b>App updates &amp; version checks → Check for updates</b> (keep <b>Pop up automatically when an update is available</b> ON), run <b>Laptop check</b>, or open <b>Diagnostics: send log to support / live hang trace</b> to send logs when troubleshooting.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- STEP 7: SESSION -->
+  <section class="part" id="step7-session">
+    <p class="kicker">Setup → Step 7</p>
+    <h2>Step 7 · Session (Welcome, Result &amp; QR, Countdown, Payments, Sound &amp; Lock)</h2>
+    <p class="why">
+      Controls everything guests see and hear during a live session, plus payments and booth lock security. Split into six sub-tabs: <b>Welcome</b> | <b>Result &amp; QR</b> | <b>Countdown</b> | <b>Payments</b> | <b>Sound &amp; FX</b> | <b>Display &amp; lock</b>.
+    </p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Sub-Tab</th><th>Key Controls &amp; Buttons Inside</th></tr></thead>
+        <tbody>
+          <tr><td><b>Welcome</b></td><td>Customize the Welcome / Attract screen: <b>Style &amp; media</b> (background photo, idle video or slideshow, <b>Play idle video sound</b>), <b>Button &amp; text</b> (CTA button colour &amp; text), <b>Logos &amp; footer</b>, <b>Live camera screen</b> (frame live camera inside your welcome card), and <b>Show welcome screen between guests</b>.</td></tr>
+          <tr><td><b>Result &amp; QR</b></td><td>Two sub-tabs: <b>Design screen</b> (customize Background, Logo, Photo window, Buttons &amp; Footer of the finished photo screen) and <b>QR, timer &amp; sharing</b> (<b>Wait for the print before showing the QR</b>, <b>Ask "How many copies?" when guests tap Print</b>, <b>Show stylized "Thank you! Printing" beat</b>, <b>Include solo shots in gallery</b>, <b>Also save copies without filters</b>, <b>Also keep a lossless PNG master</b>).</td></tr>
+          <tr><td><b>Countdown</b></td><td>Set <b>1st photo countdown</b> and <b>Next photos countdown</b>, <b>Countdown position</b> (Top/Center/Bottom), <b>Keep shot strip [1] [2] [3] visible below live view</b>, <b>Show animated "Look Up ▲▲"</b>, <b>Show animated "Are you ready?"</b>, <b>Reveal style</b>, and <b>Timer &amp; retake options</b> (<b>Guests can start over</b>, <b>Retake</b>, <b>Cancel photos</b>, <b>Change layout</b>).</td></tr>
+          <tr><td><b>Payments</b></td><td>Enable <b>PayMongo QR</b> (online), <b>Your own GCash QR</b> (attendant confirms on phone), <b>Cash acceptor (coins / bills, ESP32)</b>, <b>Vouchers</b>, <b>Multiple payment options</b> (e.g. Strips-only vs 4R-only pricing), <b>Link each option / voucher to its own printer</b>, <b>Mall mode</b> (extra shots + guest picks + time limit), and attendant phone PIN control page.</td></tr>
+          <tr><td><b>Sound &amp; FX</b></td><td>Toggle <b>Countdown beeps and shutter click</b>, <b>Voice countdown (virtual host)</b>, <b>Screen flash</b>, <b>Start without touching</b> (Off / Wave / Smile), and <b>ESP32 Relay Lighting &amp; NeoPixels</b>.</td></tr>
+          <tr><td><b>Display &amp; lock</b></td><td>Set a 4-digit PIN under <b>Lock booth</b> (hides Setup and operator dock buttons during events), configure a <b>Guest monitor / 2nd screen</b> (including attract screen &amp; logo position), or turn on <b>Rotate 90°</b> for vertical mirror booths with a sideways camera.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- MORE MENU -->
+  <section class="part" id="more-menu">
+    <p class="kicker">Top Bar &amp; Setup Bottom Bar → ⋯ (More Menu)</p>
+    <h2>Every Tool Inside the ⋯ More Menu</h2>
+    <p class="why">
+      Tap the <b>⋯</b> button on the top bar (or bottom bar in Setup) for 1-tap access to studio desks, saved profiles, Print Station, and diagnostics without leaving Setup.
+    </p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Menu Item</th><th>What It Opens</th></tr></thead>
+        <tbody>
+          <tr><td><b>Web dashboard ↗ (links, payments, printing)</b></td><td>Opens <b>My Events</b> (<a href="/lifetime/">/lifetime/</a>) for online galleries, device slot management, and code tools.</td></tr>
+          <tr><td><b>Laptop Guest Screen + Camera Bridge</b></td><td>Connects a tablet as an external guest screen or camera bridge to your laptop.</td></tr>
+          <tr><td><b>Offline Print Station (iPad / Tablet)</b></td><td>Turns your laptop into a zero-internet print server with QR + 6-digit PIN pairing for iPad/Android booths (<a href="/how-to-print-station/">guide</a>).</td></tr>
+          <tr><td><b>Photographer desk</b></td><td>Opens the Roving DSLR / Photoman photo queue, Lightroom-style editor, AI masks, Template Maker &amp; instant printing (<a href="/how-to-photoman/">guide</a>).</td></tr>
+          <tr><td><b>360 desk</b></td><td>Opens the offline 360 Video Studio for recording, speed ramps, music, overlays &amp; Sharing Station (<a href="/how-to-360-arm/">guide</a>).</td></tr>
+          <tr><td><b>Print requests</b></td><td>Shows pending print requests submitted by guests from their phone gallery page.</td></tr>
+          <tr><td><b>Arrange &amp; Print</b></td><td>Lets you place multiple photos or custom frames onto one printable sheet.</td></tr>
+          <tr><td><b>Video guestbook</b></td><td>View, play, and manage recorded video guestbook clips from the event.</td></tr>
+          <tr><td><b>Booth Wi-Fi</b></td><td>Jumps straight to your laptop's built-in guest Wi-Fi hotspot controls.</td></tr>
+          <tr><td><b>Roving DSLR &amp; 360 Arm Cam</b></td><td>Shows pairing QR codes for the companion Roving DSLR Bridge and 360 Arm Cam phone apps.</td></tr>
+          <tr><td><b>Switch event…</b></td><td>Opens My Events to switch between saved event folders or create a new event.</td></tr>
+          <tr><td><b>Saved profiles…</b></td><td>Save your entire booth setup as a named profile (e.g. "Wedding 2x6 DNP", "Receipt Party") and reload it in 1 tap.</td></tr>
+          <tr><td><b>App &amp; device (updates, licence, logs)…</b></td><td>Jumps straight to <b>Setup → 6 Share → App &amp; device</b> for updates, licence info, and support diagnostics.</td></tr>
+          <tr><td><b>What's new</b></td><td>Shows recent app updates and improvements inside the app.</td></tr>
+          <tr><td><b>Full screen (hide tabs) &amp; Reset setup</b></td><td><b>Full screen</b> hides the operator tabs for clean kiosk display; <b>Reset setup</b> restores default settings.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- PHOTO SESSION -->
+  <section class="part" id="photo-session">
+    <p class="kicker">2 Photo Session · Live Guest Screen</p>
+    <h2>Buttons on the Live Photo Session Screen</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Operator Bottom Dock <span class="tag">Hidden When Locked</span></h3>
+        <ul>
+          <li><b>Camera</b> — quick pop-up for camera connection, exposure &amp; focus without leaving the session.</li>
+          <li><b>Printer</b> — quick pop-up for <b>Choose printer &amp; paper</b>, <b>Print alignment &amp; edges</b>, <b>Middle cut</b>, copies &amp; Auto-Print.</li>
+          <li><b>Unlock (PIN)</b> — when <b>Lock booth</b> is active, tap the lock icon and enter your 4-digit PIN to return to Setup.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Guest Interactive Controls <span class="tag ok">Touch-Friendly</span></h3>
+        <ul>
+          <li><b>Tap to start / ← Change layout</b> — starts the countdown or switches layout before shooting.</li>
+          <li><b>Retake / Cancel / Start over</b> — lets guests retake a shot or restart (if enabled in <b>Step 7 → Countdown</b>; keeps payment when paid).</li>
+          <li><b>Review &amp; Edit:</b> <b>Stickers</b>, <b>Add Text</b>, <b>Draw &amp; Sign</b>, <b>Photo Framing</b> (pan/zoom each shot), <b>Look</b> (filter swap), <b>Print</b>, and <b>Done</b>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- DESKS -->
+  <section class="part" id="desks">
+    <p class="kicker">Studio Desks · ⋯ Menu</p>
+    <h2>Photographer Desk (Photoman) &amp; 360 Desk</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Photographer Desk <span class="tag purple">⋯ → Photographer desk</span></h3>
+        <ul>
+          <li><b>Queue</b> — live incoming photos from USB/Wi-Fi DSLR or phone bridge; filter Portrait/Landscape, bulk select, add to print queue, or click <b>Edit look</b>.</li>
+          <li><b>Editor (Edit look)</b> — <b>Looks</b> (presets), <b>Adjust</b> (Exposure, Whites, Blacks, Temp, Tint, Vibrance, Clarity, Dehaze, Vignette, Grain, 8-colour HSL mixer, Histogram, Auto fix, Copy/Paste settings), and <b>Retouch</b> (AI <b>Masks</b> for Face skin, Body skin, Hair, Clothes + tap-to-remove <b>Blemish</b> tool).</li>
+          <li><b>Prints</b> — queue &amp; reprint desk photos with dedicated printer settings.</li>
+          <li><b>Template &amp; Flow / Template Maker</b> — build branded portrait/landscape templates with Design, Bg, Photos, Text &amp; Elements.</li>
+          <li><b>Connect &amp; QR / Live Preview</b> — pair companion phones, show guest QR, or pop out a live display.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>360 Desk <span class="tag ok">⋯ → 360 desk</span></h3>
+        <ul>
+          <li><b>Videos / Record 360</b> — connect USB DSLR, GoPro, HDMI card, webcam, or phone <b>360 Arm Cam</b>; start/stop with <b>Arm Trigger</b> (gyro auto-start) or manual record.</li>
+          <li><b>Style &amp; Music</b> — choose motion <b>Presets</b> (Slow-mo, Super slow, Speed ramp, Boomerang), <b>Look &amp; Frame</b> overlays, <b>Text &amp; Branding</b>, and <b>Audio &amp; FX</b> (music &amp; real-speed original sound).</li>
+          <li><b>Sharing Station</b> — serve finished 360 videos over local booth Wi-Fi QR (with optional Guest Wi-Fi QR) or cloud link.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="help-box">
+      <div>
+        <h3>Still can't find a button or setting?</h3>
+        <p>Ask our AI Support chat at the bottom-right corner — or message us directly anytime.</p>
+      </div>
+      <a class="help-btn" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message photobooth4u &rarr;</a>
+    </div>
+    photobooth4u · <a href="/features/">Features overview</a> · <a href="/printers/">All printers</a> · <a href="/how-to-print-dnp/">DNP guide</a> · <a href="/how-to-print-hiti/">HiTi guide</a> · <a href="/how-to-print-station/">Offline Print Station</a> · <a href="/faq/">FAQ</a> · <a href="/downloads/">Downloads</a>
+  </footer>
+</main>
+
+<script>
+  (function () {
+    var input = document.getElementById('guideSearch');
+    var status = document.getElementById('searchStatus');
+    if (!input) return;
+    var parts = Array.prototype.slice.call(document.querySelectorAll('section.part'));
+    var rows = Array.prototype.slice.call(document.querySelectorAll('section.part tbody tr'));
+    input.addEventListener('input', function () {
+      var q = (input.value || '').trim().toLowerCase();
+      if (!q) {
+        parts.forEach(function (p) { p.classList.remove('dimmed'); });
+        rows.forEach(function (r) { r.classList.remove('hit'); });
+        status.textContent = '';
+        return;
+      }
+      var terms = q.split(/\s+/).filter(Boolean);
+      var matchedSections = 0;
+      var matchedRows = 0;
+      parts.forEach(function (p) {
+        var txt = (p.textContent || '').toLowerCase();
+        var ok = terms.every(function (t) { return txt.indexOf(t) >= 0; });
+        p.classList.toggle('dimmed', !ok);
+        if (ok) matchedSections++;
+      });
+      rows.forEach(function (r) {
+        var txt = (r.textContent || '').toLowerCase();
+        var ok = terms.every(function (t) { return txt.indexOf(t) >= 0; });
+        r.classList.toggle('hit', ok);
+        if (ok) matchedRows++;
+      });
+      status.textContent = matchedSections
+        ? ('Found in ' + matchedSections + ' section' + (matchedSections === 1 ? '' : 's') + (matchedRows ? ' (' + matchedRows + ' highlighted controls)' : '') + '.')
+        : 'No exact match — try shorter words like "mirror", "cut", "QR", "lock", or ask the AI chat below.';
+    });
+  })();
+</script>
+  <script src="/assets/support-widget.js" defer></script>
+</body>
+</html>

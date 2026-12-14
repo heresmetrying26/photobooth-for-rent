@@ -1,7 +1,7 @@
 [build]
-  # Re-bundles protected/booth.html into the server function every deploy,
-  # so you only ever edit protected/src/booth.src.html and its part files (protected/booth.html is generated from them).
-  command = "node scripts/build-booth.mjs && node scripts/build-rush.mjs"
+  # Re-bundles protected/booth.html, rush, and the AI support chatbot knowledge index every deploy,
+  # so guide edits and booth UI button changes reach the chatbot automatically.
+  command = "node scripts/build-booth.mjs && node scripts/build-rush.mjs && node scripts/build-support-kb.mjs"
   publish = "public"
   functions = "netlify/functions"
 
@@ -89,6 +89,11 @@
 [[redirects]]
   from = "/comparison"
   to = "/compare/"
+  status = 301
+
+[[redirects]]
+  from = "/setup-guide"
+  to = "/how-to-setup/"
   status = 301
 
 [[redirects]]

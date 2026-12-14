@@ -4,8 +4,9 @@
   "version": "1.0.0",
   "description": "Photo booth with rental lock (trial + one-time day-based codes) and admin panel",
   "scripts": {
-    "build": "node scripts/build-booth.mjs && node scripts/build-rush.mjs",
+    "build": "node scripts/build-booth.mjs && node scripts/build-rush.mjs && node scripts/build-support-kb.mjs",
     "check:booth": "node scripts/assemble-booth.mjs --check",
+    "check:support-kb": "node scripts/build-support-kb.mjs --check",
     "test:camera": "node scripts/test-camera-quality.mjs",
     "test:camera-start": "node scripts/test-camera-worker-start.mjs",
     "test:startup": "node scripts/test-booth-startup.mjs",

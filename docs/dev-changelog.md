@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-14 - AI Support Chatbot auto-synced guides + live booth UI buttons & Complete Step-by-Step App Guide
+
+- **New public guide (`public/how-to-setup/index.html`, short link `/setup-guide` -> `/how-to-setup/`):** searchable step-by-step client guide covering the top bar, Setup Steps 1–7 (`Design`, `Layout`, `Camera`, `Printer`, `Extras`, `Share`, `Session`), every tool in the `⋯` More menu, the live Photo Session screen buttons, Photographer Desk, and 360 Desk, with `#anchor` deep links and the floating AI Support widget.
+- **Automated build-time KB indexer (`scripts/build-support-kb.mjs` -> `netlify/lib/support-guides.mjs`):** wired into `package.json` `build` and `netlify.toml` `[build].command` (plus `npm run check:support-kb`) so every Netlify deploy automatically indexes all 30 public HTML guides (197 `#anchor` sections) and extracts live tabs, labels, expandable drawers, switches, and buttons from 16 areas of `protected/src/booth.src.html` (including splitting Step 7 Session into its 6 sub-tabs).
+- **Upgraded AI Support retrieval (`netlify/lib/support-kb.mjs`, `netlify/functions/support.mjs`):** combines rolling 30-day release notes (`updates.mjs`), dynamic relevant guide section injection with clickable `#anchor` URLs, dynamic live UI button injection, Tagalog/Taglish + printer/alignment synonym expansion (direct-term weighted over sibling synonyms), and updated DNP (`2inch cut`, never `PR (4x6) x 2`), HiTi (`6x4-Split`), Mitsubishi (`5x15x2 Type1`), custom 4x6 double-strip (`Auto`/`Strips`, never `4R`), and Print Station (`Scan Laptop QR`) rules.
+- **Checks:** `node scripts/build-support-kb.mjs --check`, `node scripts/test-support-chat.mjs`, `node scripts/test-updates-notes.mjs`, `node scripts/assemble-booth.mjs --check`, and HTML/anchor validation on `public/how-to-setup/index.html`.
+
 ## 2026-12-14 - Release Desktop 1.1.186 / Android 1.2.101 / iPad & iPhone 1.1.107 / Website: own GIF frame, sharper GIF/MP4, paid-cancel warning
 
 - **Shipped (two commits from other sessions, cherry-picked onto main):** custom uploaded GIF/slideshow frame design + GIF colour/sharpness and MP4 quality work (`scripts/test-gif-design-frame.mjs`); warning before cancelling a voucher/paid session with a retake option, Retake and Cancel separated, confirm before clearing the Photographer Desk photo list or Photoman prints list (`scripts/test-cancel-and-desk-warnings.mjs`).

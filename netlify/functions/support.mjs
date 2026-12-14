@@ -268,12 +268,18 @@ export default safe(async (req, context) => {
     });
   }
 
+  const recentUserQuery = [
+    ...priorMessages.filter((m) => m && m.role === 'user').slice(-2).map((m) => m.text || ''),
+    userText
+  ].filter(Boolean).join(' ');
+
   const systemInstruction = buildSystemInstruction({
     customPrompt: cfg.customPrompt,
     messengerUrl: cfg.messengerUrl,
     pageUrl: session.pageUrl,
     clientName: session.clientName,
-    clientCode: session.clientCode
+    clientCode: session.clientCode,
+    queryText: recentUserQuery
   });
 
   try {

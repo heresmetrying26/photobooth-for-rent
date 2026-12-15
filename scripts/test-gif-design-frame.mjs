@@ -305,7 +305,7 @@ async function soloRun(env, src) {
 // 3d. the result screen records the shape, and both slideshow frame styles that fall back to Solo use it too
 {
   assert(/boxAspect: gifFinalBoxAspect\(\), crops: shotCrops/.test(html), 'the GIF source snapshot must carry boxAspect');
-  assert(/withGifSoloShape\(key, function \(\) \{ composeCanvas\(key, box, slots\); \}\)/.test(html), 'slideshow "layout" frames must use the Solo shape');
+  assert(/withGifSoloShape\(key, function \(\) \{ composeCanvas\(key, (?:box|cv), slots\); \}\)/.test(html), 'slideshow "layout" frames must use the Solo shape');
   assert(/withGifSoloShape\(key, function \(\) \{ composeCanvas\(key, box, \[slot\]\); \}\)/.test(html), 'slideshow "design" frames must use the Solo shape');
   console.log('PASS: boxAspect is recorded and the slideshow frame styles use the Solo shape');
 }

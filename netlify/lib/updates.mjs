@@ -481,6 +481,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-15', title: 'Desktop 1.1.190, Android 1.2.104, iPad & iPhone 1.1.110 & Website: two GIFs from one session, for prints you cut in half', for: ['website', 'app', 'android', 'ipad'], app: '1.1.190', android: '1.2.104', ipad: '1.1.110',
+    items: [
+      '✂️ New: Two GIFs per session. Do you cut each print in the middle so two guests each take a half? In Setup, Extras, GIF, set GIFs per session to Two GIFs. A 4-photo strip then gives one GIF of photos 1 and 2, and a second GIF of photos 3 and 4.',
+      '🖼️ When the GIF uses your layout, or your own uploaded GIF frame with a window for every photo, each GIF shows just its own half of the frame, the same as the piece the guest takes home. With a one-photo design, a Solo frame or a slideshow card, each GIF plays its own two photos.',
+      '📱 Each GIF gets its own QR on the result screen. When guests only see their own photos, one QR opens a page with both GIFs.',
+      '💡 It works with GIF and MP4 video, and both files go to the GIFs folder. One GIF per session stays the default.'
+    ]
+  },
+  {
     date: '2026-12-15', title: 'Website & iPad: the iPad switches back to the printer’s own Wi-Fi before printing', for: ['website', 'ipad'],
     items: [
       '📶 Printing on an Epson’s own Wi-Fi (its name starts with DIRECT-)? In Setup > Printer, type that Wi-Fi name and its password once under Printer’s own Wi-Fi, then tap Save & join now. Both are on the printer’s network status sheet.',

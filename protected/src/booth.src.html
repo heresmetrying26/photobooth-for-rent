@@ -33349,6 +33349,16 @@
               </div>
               <p class="panel-hint" id="gifLoopHint" style="margin:6px 0 0; color:var(--ink-dim);"></p>
 
+              <div class="fb-row" id="gifSplitRow" style="margin-top:10px;"><span class="lbl">GIFs per session</span>
+                <select id="gifSplitSelect" class="pillify" aria-label="GIFs per session">
+                  <option value="off" selected data-tip-title="🎞️ One GIF" data-tip-tag="Usual"
+                    data-tip-desc="One GIF with every photo of the session.">One GIF (all photos)</option>
+                  <option value="halves" data-tip-title="✂️ Two GIFs" data-tip-tag="Print Cut In Half"
+                    data-tip-desc="Two GIFs from one session: the first half of the photos, then the second half (photos 1–2 and photos 3–4 on a 4-photo strip). For a print you cut in the middle so two guests each take a half. When the GIF uses your layout, or a GIF frame with a box for every photo, each GIF shows only its own half.">Two GIFs (first half, second half)</option>
+                </select>
+              </div>
+              <p class="panel-hint" id="gifSplitHint" style="margin:6px 0 0; color:var(--ink-dim);"></p>
+
               <div id="gifSlideOpts" style="display:none;">
                 <div class="fb-row" style="margin-top:10px;"><span class="lbl">Slide frame</span>
                   <select id="gifSlideFrameSelect" class="pillify" aria-label="Slideshow frame">
@@ -45648,6 +45658,7 @@
       var gifLoopMode = 'boomerang'; // 'boomerang' (ping-pong) | 'forward'
       var gifFormat = 'gif';        // 'gif' (classic .gif) | 'mp4' (looping H.264 MP4 for social media)
       var gifMp4Repeats = 'auto';   // 'auto' (2x-3x) | '1' | '2' | '3'
+      var gifSplit = 'off';         // 'off' (one GIF per session) | 'halves' (two GIFs: first half of the photos, then the second half)
 var gifSlideCard = 'white';   // slideshow card: 'white' | 'cream' | 'black' | 'none'
 var gifSlideBg = 'white';     // slideshow background: 'white' | 'blush' | 'sunset' | 'ocean' | 'lavender' | 'mint' | 'midnight'
 var gifSlideFrame = 'card';   // slideshow frame: 'card' (Polaroid card, shaped like the photos) | 'design' (one photo in the event's design / template) | 'ready' (one photo in a one-photo Ready design the operator picks) | 'custom' (operator's uploaded GIF frame design) | 'layout' (event layout, still photos drop in one by one)
@@ -46242,6 +46253,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               : '📱 Saves as an HD MP4 video at normal GIF speed (repeated ' + curGifReps + '×) with full photo colours — sharpest choice for Facebook Pages, Instagram & TikTok.')
             : 'Classic animated GIF (256 colours). For the sharpest quality on Facebook Pages, Instagram & TikTok (full photo colours), switch to MP4 Video.';
         }
+        var gspSel = document.getElementById('gifSplitSelect');
+        if (gspSel) {
+          gspSel.value = gifSplit === 'halves' ? 'halves' : 'off';
+          if (typeof gspSel._pillRefresh === 'function') gspSel._pillRefresh();
+        }
+        var gspHint = document.getElementById('gifSplitHint');
+        if (gspHint) {
+          var gspN = shotStats.curShots || 1;
+          var gspOne = curGifFmt === 'mp4' ? 'GIF video' : 'GIF';
+          gspHint.textContent = gifSplit !== 'halves'
+            ? 'One ' + gspOne + ' with every photo. Cutting each print in half for two guests? Choose Two GIFs.'
+            : (gspN < 2
+              ? 'Your layout (' + curLayoutName + ') takes 1 photo, so each session still makes one ' + gspOne + '.'
+              : 'Each session makes two ' + gspOne + 's: ' + gifHalfLabel(0, gspN) + ', and ' + gifHalfLabel(1, gspN) + '. Both are on the guest’s QR page and in the GIFs folder. '
+                + 'With your layout, or a GIF frame with a box for every photo, each one shows only its own half of the frame.');
+        }
         try { refreshGifDesignRow(); } catch (e) { console.error('gif design row', e); }
         try { refreshGifCustomRow(); } catch (e) { console.error('gif custom row', e); }
       }
@@ -46656,6 +46683,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var grep = document.getElementById('gifMp4RepeatsSelect');
         if (grep) grep.addEventListener('change', function () {
           gifMp4Repeats = ['auto', '1', '2', '3'].indexOf(grep.value) >= 0 ? grep.value : 'auto';
+          refreshGifLayoutUI();
+          if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
+        });
+        var gspl = document.getElementById('gifSplitSelect');
+        if (gspl) gspl.addEventListener('change', function () {
+          gifSplit = gspl.value === 'halves' ? 'halves' : 'off';
           refreshGifLayoutUI();
           if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
         });
@@ -48068,6 +48101,196 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return merged;
       }
 
+      // ---- Two GIFs per session (Setup > Extras > GIF: "GIFs per session") ----
+      // A print cut in the middle gives two guests a half each (a 4-photo strip: photos 1-2 and 3-4), so each half gets its own GIF.
+      // The second file is "<session>_gif_2": "_gif_" still marks it as a GIF everywhere (galleries, GIFs folder, apps), and it sits on
+      // the same guest page as the first. Each half runs through the usual GIF job with its own photo set (gifHalfSource):
+      //  - the GIF frame has a box for every photo (the chosen strip, or an uploaded GIF frame like it): each photo keeps its own box,
+      //    only this half moves, and the finished frame is cut to this half (gifHalfRegion + gifCropFrames);
+      //  - any other GIF frame (one photo, Solo, Ready design, plain camera, slideshow card, a 2-box GIF frame): it just gets this half's photos.
+      function gifHalfLabel(part, n) {
+        var a = Math.ceil(n / 2), lo = part ? a + 1 : 1, hi = part ? n : a;
+        return lo === hi ? 'photo ' + lo : 'photos ' + lo + '–' + hi;
+      }
+      // " 1 of 2" in a half's status lines ("Creating your GIF 1 of 2, please wait…").
+      function gifPartTxt(src) { return (src && src.half) ? ' ' + src.half + ' of 2' : ''; }
+      // The GIF QR caption. A half with its own QR names its photos; two GIFs on one QR (the guest's page) say "Your 2 GIFs".
+      function gifCapText(src, outWord, done) {
+        if (!src || !src.half) return 'Your ' + outWord;
+        if (src.twoQr) return 'Your ' + outWord + ' · ' + src.halfLabel;
+        return 'Your 2 ' + outWord + 's' + ((done && src.half === 1) ? ' · the second in a few seconds' : '');
+      }
+      function gifSplitWanted(src) {
+        if (gifSplit !== 'halves' || !src || src.flip || !Array.isArray(src.shots)) return false;
+        return src.shots.length >= 2 && src.shots.filter(Boolean).length >= 2;
+      }
+      // The key the GIF frames are drawn with (same choice as gifIntoLayout). Needs _gifSrc set to the session.
+      function gifFrameKey() {
+        var gTheme = gifDesignTheme();
+        var gCustom = (typeof gifActiveCustomFrame === 'function') ? gifActiveCustomFrame() : null;
+        return (gifLayoutMode === 'custom' && gCustom) ? 'gifcustom'
+          : (gifLayoutMode === 'follow' || (gifLayoutMode === 'design' && !gTheme) || (gifLayoutMode === 'custom' && !gCustom)) ? gifSrcLayout()
+          : (gTheme ? gifThemeKey(gTheme) : 'solo');
+      }
+      // How many photo boxes the GIF's frame has. Needs _gifSrc set to the session.
+      function gifFrameBoxCount() {
+        try {
+          if (gifMotionStyle === 'slideshow') {
+            if (gifSlideFrame === 'layout') {
+              var hasLay = typeof layoutDef === 'function' ? !!layoutDef(gifSrcLayout()) : !!LAYOUT_DEFS[gifSrcLayout()];
+              return hasLay ? Math.max(1, gifShotsNeeded(gifSrcLayout())) : 1;
+            }
+            if (gifSlideFrame === 'custom') {
+              var scf = typeof gifSlideCustomFrame === 'function' ? gifSlideCustomFrame() : null;
+              return scf ? Math.max(1, gifCustomFrameShotCount(scf)) : 1;
+            }
+            return 1;
+          }
+          if (gifLayoutMode === 'raw') return 1;
+          return Math.max(1, gifShotsNeeded(gifFrameKey()));
+        } catch (e) { return 1; }
+      }
+      // The photo set of one half (part 0 = first, 1 = second) of a session's GIF source.
+      function gifHalfSource(src, part) {
+        var n = src.shots.length, mid = Math.ceil(n / 2), lo = part ? mid : 0, hi = part ? n : mid;
+        var clips = src.clips || [];
+        var hs = Object.assign({}, src, {
+          parent: src, half: part + 1, halfRange: [lo, hi], halfLabel: gifHalfLabel(part, n), capture: null,
+          slotKind: (src.twoQr && part) ? 'gif2' : 'gif', statusId: (src.twoQr && part) ? 'gifStatusMsg2' : 'gifStatusMsg',
+          keepPlaces: false, halfRegion: null
+        });
+        var halfMoves = false;
+        for (var i = lo; i < hi; i++) if (Array.isArray(clips[i]) && clips[i].length) halfMoves = true;
+        var prev = _gifSrc, boxes = 1;
+        _gifSrc = src;
+        try { boxes = gifFrameBoxCount(); } finally { _gifSrc = prev; }
+        // A slideshow needs no motion; a moving GIF with no motion recorded for this half falls back to a slideshow of its photos.
+        if (boxes === n && (gifMotionStyle === 'slideshow' || halfMoves)) {
+          hs.keepPlaces = true;
+          hs.shots = src.shots.slice();     // the other half stays as still photos: it is cut away
+          hs.clips = src.shots.map(function (s, j) { return (j >= lo && j < hi && Array.isArray(clips[j])) ? clips[j] : []; });
+        } else {
+          hs.shots = src.shots.slice(lo, hi);
+          hs.clips = src.shots.slice(lo, hi).map(function (s, j) {
+            var c = clips[lo + j];
+            if (!Array.isArray(c)) return [];
+            return c.map(function (it) { return (it && typeof it.shotIdx === 'number') ? Object.assign({}, it, { shotIdx: it.shotIdx - lo }) : it; });
+          });
+          var cr = {};
+          for (var k = lo; k < hi; k++) if (src.crops && src.crops[k]) cr[k - lo] = src.crops[k];
+          hs.crops = cr;
+        }
+        return hs;
+      }
+      // [lo, hi) of the photos this GIF moves when it is one half of a frame that keeps every photo in its box, else null.
+      function gifKeepRange() {
+        var g = _gifSrc;
+        return (g && g.keepPlaces && g.halfRange) ? g.halfRange : null;
+      }
+      // Where this half sits in a frame drawn by compose(canvas, slots) with n photo boxes: { x, y, w, h } as fractions of the frame,
+      // plus scale (how much bigger to build the whole frame so the half comes out at the usual GIF size). The frame is drawn once
+      // with stand-in photos and the boxes are read back (the same record the crop editor uses). Halves one above the other are cut
+      // across, side by side are cut down; the cut is the middle of the print when that falls between the two halves' photos
+      // (a strip cut in half), otherwise halfway between them. Photos drawn whole record no box: the frame is then cut in the
+      // middle of its longer side. Halves whose photos mix (no clean cut) give null: the whole frame is kept.
+      function gifHalfRegion(compose, n) {
+        var hr = gifKeepRange();
+        if (!hr || !(n >= 2)) return null;
+        var lo = hr[0], hi = hr[1], first = lo === 0;
+        var s0 = null, g = _gifSrc;
+        for (var si = 0; si < ((g && g.shots) || []).length; si++) if (g.shots[si]) { s0 = g.shots[si]; break; }
+        var dh = 120, dw = Math.max(2, Math.round(dh * ((s0 && s0.width) || 4) / ((s0 && s0.height) || 3)));
+        var dummies = [];
+        for (var i = 0; i < n; i++) {
+          var d = document.createElement('canvas'); d.width = dw; d.height = dh; d._isShot = true; d._shotIndex = i;
+          dummies.push(d);
+        }
+        var probe = document.createElement('canvas');
+        probe._recordSlots = true;
+        var keep = shotSlotBoxes, rec = null;
+        shotSlotBoxes = {};
+        try { compose(probe, dummies); rec = shotSlotBoxes; }
+        catch (e) { console.warn('GIF half: frame probe failed', e); rec = null; }
+        finally { shotSlotBoxes = keep; }
+        var W = probe.width || 0, H = probe.height || 0;
+        dummies.forEach(function (c) { pbReleaseCanvas(c); });
+        pbReleaseCanvas(probe);
+        if (!(W > 1 && H > 1)) return null;
+        function union(from, to) {
+          var u = null;
+          for (var j = from; j < to; j++) {
+            var b = rec && rec[j];
+            if (!b || !(b.w > 0) || !(b.h > 0)) return null;
+            u = u ? { x0: Math.min(u.x0, b.x), y0: Math.min(u.y0, b.y), x1: Math.max(u.x1, b.x + b.w), y1: Math.max(u.y1, b.y + b.h) }
+              : { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h };
+          }
+          return u;
+        }
+        var A = union(lo, hi), B = first ? union(hi, n) : union(0, lo);
+        var reg = null;
+        if (A && B) {
+          var tolY = 0.02 * H, tolX = 0.02 * W;
+          var cutAt = function (g0, g1, mid) { return (g0 <= mid && mid <= g1) ? mid : (g0 + g1) / 2; };
+          if (A.y1 <= B.y0 + tolY) {            // this half is above the other
+            var cy = cutAt(A.y1, B.y0, H / 2); reg = { x: 0, y: 0, w: 1, h: cy / H };
+          } else if (B.y1 <= A.y0 + tolY) {     // below
+            var cy2 = cutAt(B.y1, A.y0, H / 2); reg = { x: 0, y: cy2 / H, w: 1, h: 1 - cy2 / H };
+          } else if (A.x1 <= B.x0 + tolX) {     // left of it
+            var cx = cutAt(A.x1, B.x0, W / 2); reg = { x: 0, y: 0, w: cx / W, h: 1 };
+          } else if (B.x1 <= A.x0 + tolX) {     // right of it
+            var cx2 = cutAt(B.x1, A.x0, W / 2); reg = { x: cx2 / W, y: 0, w: 1 - cx2 / W, h: 1 };
+          }
+        } else if (!rec || !Object.keys(rec).length) {
+          reg = H >= W ? { x: 0, y: first ? 0 : 0.5, w: 1, h: 0.5 } : { x: first ? 0 : 0.5, y: 0, w: 0.5, h: 1 };
+        }
+        if (!reg || !(reg.w > 0.05 && reg.h > 0.05)) return null;
+        var lowMem = (typeof isLowRamIos === 'function' && isLowRamIos()) || (typeof pbLowMemDevice === 'function' && pbLowMemDevice());
+        reg.scale = lowMem ? 1 : Math.max(1, Math.min(2, Math.max(W, H) / Math.max(W * reg.w, H * reg.h)));
+        return reg;
+      }
+      // Builds this half's region once (compose: how the GIF frame is drawn) and returns it.
+      function gifNoteHalfRegion(compose, n) {
+        var g = _gifSrc;
+        if (!g || !g.keepPlaces) return null;
+        if (!g.halfRegion) g.halfRegion = gifHalfRegion(compose, n);
+        return g.halfRegion;
+      }
+      function gifHalfScale() {
+        var r = _gifSrc && _gifSrc.keepPlaces ? _gifSrc.halfRegion : null;
+        return (r && r.scale > 1) ? r.scale : 1;
+      }
+      // Size to build a whole frame at so that its half comes out at the size fit() gives a whole picture.
+      function gifHalfFit(w, h, fit) {
+        var r = _gifSrc && _gifSrc.keepPlaces ? _gifSrc.halfRegion : null;
+        if (!r || !(r.scale > 1)) return fit(w, h);
+        var hf = fit(Math.max(2, Math.round(w * r.w)), Math.max(2, Math.round(h * r.h)));
+        return { w: Math.max(2, Math.round(hf.w / r.w)), h: Math.max(2, Math.round(hf.h / r.h)) };
+      }
+      // Cuts every frame to region r (fractions of the frame). Each cut frame is drawn when the encoder asks for it, like the frames it wraps.
+      function gifCropFrames(fo, r) {
+        if (!fo || !Array.isArray(fo.frames) || !fo.frames.length || !r || !(fo.width > 1) || !(fo.height > 1)) return fo;
+        var W = fo.width, H = fo.height;
+        var cx = Math.max(0, Math.min(W - 2, Math.round(r.x * W))), cy = Math.max(0, Math.min(H - 2, Math.round(r.y * H)));
+        var cw = Math.max(2, Math.min(W - cx, Math.round(r.w * W))), ch = Math.max(2, Math.min(H - cy, Math.round(r.h * H)));
+        var out = document.createElement('canvas'); out.width = cw; out.height = ch;
+        var ox = out.getContext('2d', { willReadFrequently: !fo.video });
+        ox.imageSmoothingEnabled = true; ox.imageSmoothingQuality = 'high';
+        var frames = fo.frames.map(function (f) {
+          if (!f || f.reuseOf != null || (!f.make && !f.blob)) return f;
+          var nf = Object.assign({}, f);
+          delete nf.blob;
+          nf.make = async function () {
+            var c = await gifFrameSource(f);
+            ox.clearRect(0, 0, cw, ch);
+            ox.drawImage(c, cx, cy, cw, ch, 0, 0, cw, ch);
+            if (!f.make && c && typeof c.close === 'function') { try { c.close(); } catch (e) { } }
+            return out;
+          };
+          return nf;
+        });
+        return Object.assign({}, fo, { frames: frames, width: cw, height: ch });
+      }
+
       async function gifIntoLayoutMultiBox(key, n, framesObj, styleOverride) {
         var motionStyle = styleOverride || resolveGifMotionStyle(key);
         var availShots = (gifSrcShots() || []).filter(Boolean);
@@ -48156,7 +48379,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           slotCanvases.push(sc);
         }
 
-        var outCap = 1200;
+        // Two GIFs per session: when this GIF is one half of a frame that keeps every photo in its box, find that half (it is cut out
+        // after framing) and build the whole frame bigger, so the half comes out at the usual size.
+        if (gifKeepRange()) {
+          gifNoteHalfRegion(function (cv, slots) {
+            withGifComposeState(key, function () { gifComposeFrame(key, cv, slots, key === 'gifcustom' ? { maxSide: 600 } : undefined); });
+          }, n);
+        }
+        var outCap = Math.round(1200 * gifHalfScale());
         var box = document.createElement('canvas');
         if (lowIos) box._thumbPreview = outCap;
         else box._stepShrink = true;
@@ -48257,9 +48487,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
           var pauseHoldMs = 1100;
           var activeBudgetMs = (gifLoopMode === 'boomerang') ? 4200 : 3800;
-          var slotBudgetMs = Math.max(750, Math.round(activeBudgetMs / n));
+          var seqHalf = gifKeepRange();   // one half of the frame: only its own boxes take a turn (the rest is cut away)
+          var slotBudgetMs = Math.max(750, Math.round(activeBudgetMs / (seqHalf ? Math.max(1, seqHalf[1] - seqHalf[0]) : n)));
 
           for (var sTarget = 0; sTarget < n; sTarget++) {
+            if (seqHalf && (sTarget < seqHalf[0] || sTarget >= seqHalf[1])) continue;
             var raw = rawShotClips[sTarget] || [];
             var sampled;
             if (!raw.length || (raw.length === 1 && raw[0] && raw[0].isCanvas)) {
@@ -48482,30 +48714,37 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var key = hasLay ? gifSrcLayout() : 'solo';
           var isSolo = key === 'solo' && (typeof gifSrcLayout() === 'undefined' || gifSrcLayout() !== 'solo');
           var nSlots = Math.max(1, gifShotsNeeded(key));
+          // Two GIFs per session, one half of this layout: only its own photos drop in (the other half is cut away afterwards).
+          var lHalf = gifKeepRange();
+          var lFirst = lHalf ? lHalf[0] : 0, lSteps = lHalf ? (lHalf[1] - lHalf[0]) : nSlots;
           var imgs = [], blanks = [];
           for (var q = 0; q < nSlots; q++) {
-            var src = gifSrcShots()[q] || null;
+            var src = (!lHalf || (q >= lHalf[0] && q < lHalf[1])) ? (gifSrcShots()[q] || null) : null;
             imgs.push(src ? steppedShotCopy(src, shotSide) : null);
             var bl = document.createElement('canvas'); bl.width = 64; bl.height = 64; bl._isShot = true; blanks.push(bl);   // empty box
           }
           var box = document.createElement('canvas');
           box._stepShrink = true;
-          function composeStep(count) {
-            var slots = [];
-            for (var z = 0; z < nSlots; z++) slots.push((z < count && imgs[z]) ? imgs[z] : blanks[z]);
+          function composeInto(cv, slots) {
             var po = overlay, pc = currentFrameColor;
             if (isSolo) { overlay = null; currentFrameColor = '#ffffff'; }
-            try { withSrcEdits(function () { withGifSoloShape(key, function () { composeCanvas(key, box, slots); }); }); }
+            try { withSrcEdits(function () { withGifSoloShape(key, function () { composeCanvas(key, cv, slots); }); }); }
             finally { overlay = po; currentFrameColor = pc; }
+          }
+          function composeStep(count) {
+            var slots = [];
+            for (var z = 0; z < nSlots; z++) slots.push((z >= lFirst && z - lFirst < count && imgs[z]) ? imgs[z] : blanks[z]);
+            composeInto(box, slots);
             stampTrialMark(box);
           }
-          composeStep(nSlots);
-          var lfit = fitOut(box.width, box.height), lw = lfit.w, lh = lfit.h;
+          if (lHalf) gifNoteHalfRegion(composeInto, nSlots);
+          composeStep(lSteps);
+          var lfit = gifHalfFit(box.width, box.height, fitOut), lw = lfit.w, lh = lfit.h;
           var small = document.createElement('canvas'); small.width = lw; small.height = lh;
           small._stepShrink = true;
           var sx = small.getContext('2d', { willReadFrequently: !video }); sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
           var lframes = [], lt = 0;
-          for (var cnt = 1; cnt <= nSlots; cnt++) {
+          for (var cnt = 1; cnt <= lSteps; cnt++) {
             (function (count) {
               lframes.push({ time: lt, dither: true, sharpen: 0.22, make: async function () {
                 composeStep(count);
@@ -48514,7 +48753,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 return small;
               } });
             })(cnt);
-            lt += (cnt < nSlots) ? 900 : 2400;      // each photo about a second, the finished layout a little longer
+            lt += (cnt < lSteps) ? 900 : 2400;      // each photo about a second, the finished layout a little longer
           }
           return { frames: lframes, width: lw, height: lh, durationMs: lt, speed: 1, localPalettes: true, video: video, stills: true };
         } else if (gifSlideFrame === 'design') {
@@ -48577,9 +48816,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var cFit = fitOut(cFrame.w, cFrame.h);
           var cMax = Math.max(cFit.w, cFit.h);
           if (cSlots >= 2) {
+            // Two GIFs per session, one half of this frame: only its own photos drop in (the other half is cut away afterwards).
+            var cHalf = gifKeepRange();
+            var cFirst = cHalf ? cHalf[0] : 0, cSteps = cHalf ? (cHalf[1] - cHalf[0]) : cSlots;
+            if (cHalf) {
+              gifNoteHalfRegion(function (cv, sls0) { withSrcEdits(function () { composeGifCustomFrame(cFrame, cv, sls0, { maxSide: 600 }); }); }, cSlots);
+              cFit = gifHalfFit(cFrame.w, cFrame.h, fitOut); cMax = Math.max(cFit.w, cFit.h);
+            }
             var cImgs = [], cBlanks = [];
             for (var cq = 0; cq < cSlots; cq++) {
-              var cSrc = gifSrcShots()[cq] || shots[cq % shots.length] || null;
+              var cSrc = (cHalf && (cq < cHalf[0] || cq >= cHalf[1])) ? null : (gifSrcShots()[cq] || shots[cq % shots.length] || null);
               cImgs.push(cSrc ? steppedShotCopy(cSrc, shotSide) : null);
               var cbl = document.createElement('canvas'); cbl.width = 64; cbl.height = 64; cbl._isShot = true; cBlanks.push(cbl);
             }
@@ -48587,17 +48833,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             cBoxM._stepShrink = true;
             var cComposeStep = function (count) {
               var sls = [];
-              for (var cz = 0; cz < cSlots; cz++) sls.push((cz < count && cImgs[cz]) ? cImgs[cz] : cBlanks[cz]);
+              for (var cz = 0; cz < cSlots; cz++) sls.push((cz >= cFirst && cz - cFirst < count && cImgs[cz]) ? cImgs[cz] : cBlanks[cz]);
               withSrcEdits(function () { composeGifCustomFrame(cFrame, cBoxM, sls, { maxSide: cMax, exactMax: true }); });
               stampTrialMark(cBoxM);
             };
-            cComposeStep(cSlots);
+            cComposeStep(cSteps);
             var cmw = cFit.w, cmh = cFit.h;
             var cSmall = document.createElement('canvas'); cSmall.width = cmw; cSmall.height = cmh;
             cSmall._stepShrink = true;
             var csx = cSmall.getContext('2d', { willReadFrequently: !video }); csx.imageSmoothingEnabled = true; csx.imageSmoothingQuality = 'high';
             var cFrames = [], clt = 0;
-            for (var cCnt = 1; cCnt <= cSlots; cCnt++) {
+            for (var cCnt = 1; cCnt <= cSteps; cCnt++) {
               (function (count) {
                 cFrames.push({ time: clt, dither: true, sharpen: 0.25, make: async function () {
                   cComposeStep(count);
@@ -48606,7 +48852,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                   return cSmall;
                 } });
               })(cCnt);
-              clt += (cCnt < cSlots) ? 900 : 2400;
+              clt += (cCnt < cSteps) ? 900 : 2400;
             }
             return { frames: cFrames, width: cmw, height: cmh, durationMs: clt, speed: 1, localPalettes: true, video: video, stills: true };
           }
@@ -48683,9 +48929,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // If either is missing, the GIF falls back cleanly to the guest's layout.
         var gTheme = gifDesignTheme();
         var gCustom = (typeof gifActiveCustomFrame === 'function') ? gifActiveCustomFrame() : null;
-        var key = (gifLayoutMode === 'custom' && gCustom) ? 'gifcustom'
-          : (gifLayoutMode === 'follow' || (gifLayoutMode === 'design' && !gTheme) || (gifLayoutMode === 'custom' && !gCustom)) ? gifSrcLayout()
-          : (gTheme ? gifThemeKey(gTheme) : 'solo');
+        var key = gifFrameKey();
         var ld = (key === 'gifcustom') ? { kind: 'frame', shots: gifCustomFrameShotCount(gCustom) }
           : ((typeof layoutDef === 'function') ? layoutDef(key) : LAYOUT_DEFS[key]);
         if (!ld) return framesObj;
@@ -48693,6 +48937,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
         var effectiveStyle = resolveGifMotionStyle(key);
         if (effectiveStyle === 'slideshow' && n === 1) effectiveStyle = 'multibox';
+        // Two GIFs per session: the whole-session recording cannot be split by photo, so each half replays its own photos' motion.
+        if (effectiveStyle === 'session' && _gifSrc && _gifSrc.half) effectiveStyle = 'sequential';
         // For multibox/sequential we always attempt gifIntoLayoutMultiBox — it handles empty clips gracefully
         // by falling back to the final shot canvas. Only session-recorded framesObj is skipped (uses the path below).
         var hasMulti = Array.isArray(gifSrcClips()) && gifSrcClips().some(function (c) { return c && c.length > 0; });
@@ -48842,20 +49088,35 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           customFrame: (typeof gifCustomFrame !== 'undefined' && gifCustomFrame) ? Object.assign({}, gifCustomFrame) : null
         };
         completedGifCapture = null;
+        // Two GIFs per session (first half of the photos, second half). With guest pages both GIFs are on the guest's one page (one QR);
+        // otherwise each GIF has its own link, so each gets its own QR.
+        src.split = gifSplitWanted(src);
+        src.twoQr = src.split && !(typeof gvActive === 'function' && gvActive());
         _gifHeld.push(src);
         gifPendingSession = src.session;
         // Add a GIF QR slot next to any existing photo slot.
         var existing = qrResults.querySelector('.qr-result[data-kind="gif"]');
-        if (!isBoth && !existing) {
+        var addGifSlot = function (kind, statusId, waitText, capText) {
           var slot = document.createElement('div');
-          slot.className = 'qr-result'; slot.dataset.kind = 'gif';
+          slot.className = 'qr-result'; slot.dataset.kind = kind;
           var box = document.createElement('div'); box.className = 'qr-box';
           var wait0 = document.createElement('span'); wait0.className = 'qr-wait';
-          wait0.id = 'gifStatusMsg'; wait0.textContent = 'Your ' + mediaWord + ' will be ready in a few seconds…';
+          wait0.id = statusId; wait0.textContent = waitText;
           box.appendChild(wait0);
-          var cap = document.createElement('p'); cap.className = 'qr-caption'; cap.textContent = gvInstant ? ('Your ' + mediaWord + ' · ready in a few seconds') : ('Your ' + mediaWord);
+          var cap = document.createElement('p'); cap.className = 'qr-caption'; cap.textContent = capText;
           slot.append(box, cap);
           qrResults.appendChild(slot);
+        };
+        if (!isBoth && !existing) {
+          var nShots = src.shots.length;
+          if (src.twoQr) {
+            addGifSlot('gif', 'gifStatusMsg', 'Your ' + mediaWord + ' will be ready in a few seconds…', 'Your ' + mediaWord + ' · ' + gifHalfLabel(0, nShots));
+            addGifSlot('gif2', 'gifStatusMsg2', 'Your second ' + mediaWord + ' comes right after…', 'Your ' + mediaWord + ' · ' + gifHalfLabel(1, nShots));
+          } else {
+            var capWord = src.split ? ('Your 2 ' + mediaWord + 's') : ('Your ' + mediaWord);
+            addGifSlot('gif', 'gifStatusMsg', (src.split ? 'Your 2 ' + mediaWord + 's will be' : 'Your ' + mediaWord + ' will be') + ' ready in a few seconds…',
+              gvInstant ? (capWord + ' · ready in a few seconds') : capWord);
+          }
           if (gvInstant) fillQrSlot('gif', gvSessionUrl());
         }
         if (typeof guestRender === 'function') guestRender();
@@ -48866,16 +49127,29 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       async function gifJobRun(src, myGen, isBoth, gvInstant) {
         // Only the GIF of the guest on screen updates the result card; an earlier guest's GIF still finishes and saves.
         var onScreen = function () { return myGen === gifGeneration; };
-        var setGifCap = function (t) {
-          if (!onScreen()) return;
-          var el = qrResults.querySelector('.qr-result[data-kind="gif"] .qr-caption');
-          if (el) el.textContent = t;
+        var capSetter = function (kind) {
+          return function (t) {
+            if (!onScreen()) return;
+            var el = qrResults.querySelector('.qr-result[data-kind="' + kind + '"] .qr-caption');
+            if (el) el.textContent = t;
+          };
         };
-        _gifSrc = src;
         try {
-          await gifJobBody(src, isBoth, gvInstant, onScreen, setGifCap);
+          if (src.split) {
+            // Two GIFs, one after the other: the first half of the photos, then the second half (see gifHalfSource).
+            for (var part = 0; part < 2; part++) {
+              var hs = gifHalfSource(src, part);
+              _gifSrc = hs;
+              try { await gifJobBody(hs, isBoth, gvInstant, onScreen, capSetter(hs.slotKind)); }
+              catch (e) { console.error('GIF ' + (part + 1) + ' of 2 failed:', e); }
+              finally { if (_gifSrc === hs) _gifSrc = null; }
+            }
+          } else {
+            _gifSrc = src;
+            await gifJobBody(src, isBoth, gvInstant, onScreen, capSetter('gif'));
+          }
         } finally {
-          if (_gifSrc === src) _gifSrc = null;
+          if (_gifSrc === src || (_gifSrc && _gifSrc.parent === src)) _gifSrc = null;
           var hi = _gifHeld.indexOf(src); if (hi >= 0) _gifHeld.splice(hi, 1);
           if (gifPendingSession === src.session) gifPendingSession = 0;
           if (isBoth && onScreen()) {
@@ -49001,29 +49275,34 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           }
         } catch (e) {
           console.error('GIF capture failed:', e);
-          var w = onScreen() ? qrResults.querySelector('.qr-result[data-kind="gif"] .qr-wait') : null;
+          var w = onScreen() ? qrResults.querySelector('.qr-result[data-kind="' + (src.slotKind || 'gif') + '"] .qr-wait') : null;
           if (w) w.textContent = 'GIF capture failed.';
           _dgGifFz.stop();
           return;
         }
 
-        var statusEl = onScreen() ? document.getElementById('gifStatusMsg') : null;
+        var statusEl = onScreen() ? document.getElementById(src.statusId || 'gifStatusMsg') : null;
         if ((gifMotionStyle === 'slideshow' && !src.flip && !slideshowBlocked) || usedSlideshowFallback) {
           // already framed on its Polaroid card / slideshow layout: skip layout and boomerang handling
         } else if (gifLayoutMode !== 'raw' && !src.flip) {
-          if (statusEl) statusEl.textContent = 'Framing your GIF, please wait…';
+          if (statusEl) statusEl.textContent = 'Framing your GIF' + gifPartTxt(src) + ', please wait…';
           try { framesObj = await gifIntoLayout(framesObj); }
           catch (e) { console.error('GIF framing failed, using the plain camera view:', e); }
-          statusEl = onScreen() ? document.getElementById('gifStatusMsg') : null;
+          statusEl = onScreen() ? document.getElementById(src.statusId || 'gifStatusMsg') : null;
         } else if (gifLayoutMode === 'raw' && !src.flip) {
-          if (statusEl) statusEl.textContent = 'Preparing your GIF, please wait…';
+          if (statusEl) statusEl.textContent = 'Preparing your GIF' + gifPartTxt(src) + ', please wait…';
           try { framesObj = await gifRawFrames(framesObj); }
           catch (e) { console.error('Raw GIF preparation failed:', e); }
-          statusEl = onScreen() ? document.getElementById('gifStatusMsg') : null;
+          statusEl = onScreen() ? document.getElementById(src.statusId || 'gifStatusMsg') : null;
+        }
+        // Two GIFs per session: cut the finished frames to this half of the frame (see gifHalfSource / gifHalfRegion).
+        if (src.keepPlaces && src.halfRegion) {
+          try { framesObj = gifCropFrames(framesObj, src.halfRegion); }
+          catch (e) { console.error('GIF half cut failed, keeping the whole frame:', e); }
         }
         var wantMp4 = (src.format === 'mp4');
         var wantRepeats = src.repeats || 'auto';
-        if (statusEl) statusEl.textContent = wantMp4 ? 'Creating your GIF video, please wait…' : 'Creating your GIF, please wait…';
+        if (statusEl) statusEl.textContent = (wantMp4 ? 'Creating your GIF video' : 'Creating your GIF') + gifPartTxt(src) + ', please wait…';
 
         var blob = null, fellBackToGif = false;
         var _dgEnc0 = performance.now(), _dgW = framesObj && framesObj.width, _dgH = framesObj && framesObj.height;
@@ -49064,7 +49343,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             }
           }
           if (!blob) {
-            var w2 = onScreen() ? qrResults.querySelector('.qr-result[data-kind="gif"] .qr-wait') : null;
+            var w2 = onScreen() ? qrResults.querySelector('.qr-result[data-kind="' + (src.slotKind || 'gif') + '"] .qr-wait') : null;
             if (w2) w2.textContent = wantMp4 ? 'Video encoding failed.' : 'GIF encoding failed.';
             return;
           }
@@ -49088,11 +49367,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
         var isMp4Out = /^video\/mp4/i.test(blob.type || '');
         var outWord = isMp4Out ? 'GIF video' : 'GIF';
-        if (statusEl) statusEl.textContent = isMp4Out ? 'Uploading GIF video, please wait…' : 'Uploading GIF, please wait…';
-        else if (gvInstant) setGifCap('Your ' + outWord + ' · saving…');
+        if (statusEl) statusEl.textContent = (isMp4Out ? 'Uploading GIF video' : 'Uploading GIF') + gifPartTxt(src) + ', please wait…';
+        else if (gvInstant) setGifCap(gifCapText(src, outWord, false) + ' · saving…');
 
         var gifFilename = (typeof filePrefix === 'function' ? filePrefix() : '') +
-          src.session + '_gif' +
+          src.session + '_gif' + (src.half === 2 ? '_2' : '') +
           (typeof deviceTag === 'function' ? deviceTag() : '') + (isMp4Out ? '.mp4' : '.gif');
         var dest = { folderKey: (typeof rawFolderKey === 'function' ? rawFolderKey() : ''), subfolder: (typeof driveSubfolder === 'function' ? driveSubfolder() : '') };
         if (DESKTOP_ONLINE) saveDesktopLocalCopy(blob, gifFilename, dest);
@@ -49110,7 +49389,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
 
         if (isBoth) {
           if (gifResult && gifResult.fileId) {
-            if (onScreen()) showToast(isMp4Out ? 'Photo & GIF video saved' : 'Photo & GIF saved');
+            if (onScreen()) showToast(src.half ? (outWord + ' ' + src.half + ' of 2 saved') : (isMp4Out ? 'Photo & GIF video saved' : 'Photo & GIF saved'));
             if (onScreen() && src.flip && src.flip === flipbookResult && flipBack && typeof makeFlipBack === 'function') {
               var gifUrl = fileShareUrl(gifResult.fileId, true);
               if (gifUrl) {
@@ -49125,9 +49404,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
 
         if (!onScreen()) return;
-        var gifSlot = qrResults.querySelector('.qr-result[data-kind="gif"]');
+        var gifSlot = qrResults.querySelector('.qr-result[data-kind="' + (src.slotKind || 'gif') + '"]');
         if (!gifSlot) return;
-        setGifCap('Your ' + outWord);
+        setGifCap(gifCapText(src, outWord, true));
         var gifBox = gifSlot.querySelector('.qr-box');
         var oldLink = gifSlot.querySelector('.qr-link');
 
@@ -49145,7 +49424,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               gifBox.appendChild(img);
             }
             if (oldLink) oldLink.remove();
-            showToast(outWord + ' saved');
+            showToast(outWord + (src.half ? ' ' + src.half + ' of 2' : '') + ' saved');
             if (src.flip && src.flip === flipbookResult && flipBack && typeof makeFlipBack === 'function') {
               if (flipbookResult.back) pbReleaseCanvas(flipbookResult.back);
               flipbookResult.back = makeFlipBack(gifUrl);
@@ -111279,7 +111558,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           firstTimerSec: firstTimerSec, timerSec: timerSec, firstExtraSec: firstExtraSec, betweenSec: betweenSec, advanceMode: advanceMode, lastPhotoMode: lastPhotoMode, reviewWaitSave: lastPhotoMode === 'save', photoFit: photoFit,
           reviewEach: reviewEach, resultReviewSec: resultReviewSec, allowRetake: allowRetake, mallExtra: mallExtraRounds, mallTime: mallTimeLimitSec, reviewFraming: !!reviewFramingOn, liveFull: !!liveFullOn, liveSize: liveSizeMode, liveSizeAmt: liveSizeAmt, sessUi: sessUiAuto ? 'auto' : sessUiPct, filmAlwaysOn: !!filmAlwaysOn, cdPos: typeof getUiCdPos === 'function' ? getUiCdPos() : 'center', cdOpacity: typeof getUiOpacity === 'function' ? Math.round(getUiOpacity('cd') * 100) / 100 : 1, cdOpacityUser: (function () { try { return localStorage.getItem(UI_CD_OP_USER_KEY) === '1'; } catch (e) { return false; } })(), qrPop: qrPopOn, hideQr: hideQrOn, qrPopDelay: qrPopDelay, qrMatchWelcome: qrMatchWelcome, printBtnColor: isHex(printBtnColor) ? printBtnColor : '',
           shareStation: shareStationOn, shareStationHandoff: shareStationHandoff, shareStationPrivacy: shareStationPrivacy,
-          outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifCustomFrame: (typeof cleanGifCustomFrame === 'function' ? cleanGifCustomFrame(gifCustomFrame) : null), gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
+          outputMode: outputMode, gifSpeed: gifSpeed, gifLayout: gifLayoutMode, gifThemeId: gifThemeId, gifCustomFrame: (typeof cleanGifCustomFrame === 'function' ? cleanGifCustomFrame(gifCustomFrame) : null), gifMotionStyle: gifMotionStyle, gifLoopMode: gifLoopMode, gifFormat: gifFormat, gifMp4Repeats: gifMp4Repeats, gifSplit: gifSplit, gifSlideCard: gifSlideCard, gifSlideBg: gifSlideBg, gifSlideFrame: gifSlideFrame, gifSlideThemeId: gifSlideThemeId, flipSec: flipSec, flipFrames: flipFrames, flipCover: flipCover, flipBack: flipBack, flipFormat: flipFormat, flipMp4Repeats: flipMp4Repeats, flipCollation: flipCollation, flipGutter: flipGutter, flipGutterMm: flipGutterMm, flipNumbers: flipNumbers, flipCues: flipCues, flipGridPreset: flipGridPreset, flipCardLayout: flipCardLayout, flipBorderSize: flipBorderSize, flipBorderColor: flipBorderColor, flipCardCaption: flipCardCaption, flipOverlayAssetId: flipOverlayAssetId, flipOverlayBorder: flipOverlayBorder, flipPrinterPool: flipPrinterPool, flipPoolMode: flipPoolMode, flipCoverStyle: flipCoverStyle, flipCoverAssetId: flipCoverAssetId, flipBackQr: flipBackQr, flipBackText: flipBackText,
           backdropPreset: pendingCustom ? 'custom' : backdropPreset, backdropColor: backdropColor, elementsChoice: elementsChoice,
           frameColorChoice: frameColorChoice, photoPlacement: photoPlacement, cropFocus: cropFocus,
           label: labelInput.value, font: currentFont, dateFont: currentDateFont, dateOn: dateOn, date: dateInput.value,
@@ -111547,6 +111826,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (s.gifLoopMode === 'boomerang' || s.gifLoopMode === 'forward') { gifLoopMode = s.gifLoopMode; }
           gifFormat = (s.gifFormat === 'mp4') ? 'mp4' : 'gif';
           gifMp4Repeats = (['auto', '1', '2', '3'].indexOf(String(s.gifMp4Repeats)) >= 0) ? String(s.gifMp4Repeats) : 'auto';
+          gifSplit = s.gifSplit === 'halves' ? 'halves' : 'off';
           refreshGifLayoutUI();
           if ([4, 5, 6, 7].indexOf(Number(s.flipSec)) >= 0) { flipSec = Number(s.flipSec); var fsEl = document.getElementById('flipSecSelect'); if (fsEl) fsEl.value = String(flipSec); }
           if ([16, 24, 30, 40].indexOf(Number(s.flipFrames)) >= 0) { flipFrames = Number(s.flipFrames); var ffEl = document.getElementById('flipFramesSelect'); if (ffEl) ffEl.value = String(flipFrames); }

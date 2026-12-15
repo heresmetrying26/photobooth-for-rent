@@ -598,3 +598,39 @@ test('a thin laptop (4 threads or fewer) stays on normal graphics after a freeze
     assert.equal(recordUnresponsive({ dataDir: d2, safe: false }).switchedToSafe, true);
   } finally { rmSync(d1, { recursive: true, force: true }); rmSync(d2, { recursive: true, force: true }); }
 });
+
+test('renderer OOM never switches to Safe Graphics and legacy renderer-oom locks heal automatically', () => {
+  const dir = makeTmpDir('pb-gfx-oom-');
+  try {
+    const t0 = 1_700_600_000_000;
+    // Repeated OOM stops must never trip Safe Graphics (Safe Graphics moves canvases into renderer RAM).
+    const r1 = recordGpuCrash({ dataDir: dir, reason: 'renderer-oom', safe: false, now: t0 });
+    const r2 = recordGpuCrash({ dataDir: dir, reason: 'renderer-oom', safe: false, now: t0 + 1000 });
+    const r3 = recordGpuCrash({ dataDir: dir, reason: 'oom', safe: false, now: t0 + 2000 });
+    assert.equal(r1.switchedToSafe, false);
+    assert.equal(r2.switchedToSafe, false);
+    assert.equal(r3.switchedToSafe, false);
+    assert.equal(evalNormal({ dataDir: dir, now: t0 + 3000 }).safe, false);
+
+    // A laptop previously locked in Safe Graphics by <=1.1.187 (lastReason = gpu-crash:renderer-oom) heals on startup.
+    writeFileSync(join(dir, 'graphics.json'), JSON.stringify({ safeAt: t0, lastReason: 'gpu-crash:renderer-oom', crashes: [] }));
+    const healed = evalNormal({ dataDir: dir, now: t0 + DAY_MS });
+    assert.equal(healed.safe, false, 'legacy renderer-oom Safe Graphics lock must be cleared automatically');
+    assert.equal(healed.reason, 'normal');
+
+    // Manual override ON still wins even if lastReason mentions oom.
+    writeFileSync(join(dir, 'graphics.json'), JSON.stringify({ safeAt: t0, lastReason: 'gpu-crash:renderer-oom', manualSafe: true }));
+    assert.equal(evalNormal({ dataDir: dir, now: t0 + DAY_MS }).safe, true);
+
+    // Genuine GPU crashes still lock Safe Graphics for 30 days.
+    writeFileSync(join(dir, 'graphics.json'), JSON.stringify({ safeAt: t0, lastReason: 'gpu-crash:crashed' }));
+    assert.equal(evalNormal({ dataDir: dir, now: t0 + DAY_MS }).safe, true);
+
+    // Static guard: main.mjs render-process-gone must not feed 'oom' into recordGpuCrash.
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+    const main = readFileSync(join(root, 'desktop', 'main.mjs'), 'utf8');
+    assert.equal(/if\s*\(\s*reason\s*===\s*'crashed'\s*\|\|\s*reason\s*===\s*'oom'\s*\)\s*\{\s*recordGpuCrash/.test(main), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -122,7 +122,19 @@ const bright = [170, 170, 170], m120 = flatMap(120);
 if (!(dv(bright, { cla: 60 }, m120)[0] > dv(bright, {}, m120)[0] + 3)) bad('Clarity + should lift a pixel brighter than its surroundings');
 if (!(dv(bright, { cla: -60 }, m120)[0] < 168)) bad('Clarity - should soften (pull towards the surroundings)');
 if (Math.abs(dv(bright, { cla: 60 }, flatMap(170))[0] - dv(bright, {}, flatMap(170))[0]) > 0.6) bad('Clarity must do nothing on a flat area');
+// Texture (medium-scale detail, edge-safe): lifts small detail cleanly, softens when negative, silent on flat areas, restrained on hard edges.
+const m150 = { w: 1, h: 1, data: new Uint8Array([150]), dark: new Uint8Array([150]), tex: new Uint8Array([150]) };
+const texPos = dv(bright, { tex: 60 }, m150)[0] - dv(bright, {}, m150)[0];
+const texNeg = dv(bright, { tex: -60 }, m150)[0] - dv(bright, {}, m150)[0];
+if (!(texPos > 3 && texNeg < -3)) bad('Texture +/- should boost and soften detail (' + texPos.toFixed(1) + ' / ' + texNeg.toFixed(1) + ')');
+if (Math.abs(dv(bright, { tex: 60 }, flatMap(170))[0] - dv(bright, {}, flatMap(170))[0]) > 0.6) bad('Texture must do nothing on a flat area');
+const hardEdgeRatio = (dv(bright, { tex: 60 }, flatMap(40))[0] - 170) / (170 - 40);
+const fineDetailRatio = texPos / (170 - 150);
+if (!(fineDetailRatio > hardEdgeRatio * 2)) bad('Texture should attenuate hard edges relative to fine detail');
+// Dark-Channel Dehaze: cuts milky haze using dark channel (G) without dark halos when dark channel is clean beside bright walls.
 if (!(dv([150, 150, 160], { dhz: 60 }, flatMap(200))[0] < 140)) bad('Dehaze + should cut the haze (darker, clearer)');
+const cleanDarkBesideWall = { w: 1, h: 1, data: new Uint8Array([220]), dark: new Uint8Array([12]), tex: new Uint8Array([150]) };
+if (!(dv([150, 130, 120], { dhz: 60 }, cleanDarkBesideWall)[0] > 140)) bad('Dark-channel Dehaze should not crush clean dark subjects beside bright walls');
 if (!(dv([40, 40, 40], { dhz: -60 }, flatMap(60))[0] > 60)) bad('Dehaze - should add a mist');
 const corner = dv(grey, { vig: -80 }, null, 0.02, 0.02)[0], centre = dv(grey, { vig: -80 }, null, 0.5, 0.5)[0];
 if (!(corner < 100 && Math.abs(centre - 128) < 0.5)) bad('Vignette - should darken corners only (' + corner.toFixed(1) + ' / ' + centre.toFixed(1) + ')');
@@ -141,17 +153,17 @@ R.grainData(gd, 64, 64, R.prep({ grn: 60 })); R.grainData(gd2, 64, 64, R.prep({ 
 let gsum = 0, gvar = 0; for (let i = 0; i < gd.length; i += 4) { gsum += gd[i] - 128; gvar += (gd[i] - 128) ** 2; }
 if (!(gvar / 4096 > 4 && Math.abs(gsum / 4096) < 1.5)) bad('Grain should add even noise around the original (' + (gvar / 4096).toFixed(1) + ', ' + (gsum / 4096).toFixed(2) + ')');
 if (gd.some((v, i) => v !== gd2[i])) bad('Grain must give the same pattern every time (preview = print)');
-if (!R.active({ cla: 5 }) || !R.active({ mgs: -5 }) || !R.active({ grn: 5 }) || R.simple(R.prep({ vig: 10 })) || !R.simple(R.prep({ b: 10, wh: 5, grn: 10 }))) bad('active()/simple() pick the wrong keys');
-for (const s of ['u_cla*0.8*(Lin-B)*min(1.0,4.0*Lt*(1.0-Lt))', 'float k=u_dhz*0.3*B;c=(c-k)/(1.0-k)', '(1.0+0.3*u_dhz)', 'vec3(0.72+0.25*B)', '(-u_dhz*0.35)', 'smoothstep(0.30,1.0,length(dd)/1.41421356)', 'u_vig*0.75*m',
-  'e=e-360.0*floor((e+180.0)/360.0)', 'min(1.0,s*4.0)', 'h+=dh*30.0*sw', 'l+dl*0.3*sw*min(1.0,4.0*l*(1.0-l))', 'u_grn*0.18*(0.35+2.6*L*(1.0-L))', 'fract(vec3(p.x,p.y,p.x)*0.1031)', 'p3+=dot(p3,p3.yzx+33.33)']) {
+if (!R.active({ cla: 5 }) || !R.active({ tex: 5 }) || !R.active({ mgs: -5 }) || !R.active({ grn: 5 }) || R.simple(R.prep({ vig: 10 })) || !R.simple(R.prep({ b: 10, wh: 5, grn: 10 }))) bad('active()/simple() pick the wrong keys');
+for (const s of ['u_tex*0.95*df0/(1.0+abs(df0)*7.0)*min(1.0,4.0*Lt0*(1.0-Lt0))', 'u_cla*0.8*(Lin-B)*min(1.0,4.0*Lt*(1.0-Lt))', 'float k=min(0.75,u_dhz*0.55*D);c=max(vec3(0.0),(c-k)/(1.0-k))', '0.35*u_dhz*(1.0-min(1.0,st0*0.85))', 'vec3(0.72+0.25*B)', '(-u_dhz*0.35)', 'smoothstep(0.30,1.0,length(dd)/1.41421356)', 'u_vig*0.75*m',
+  'e=e-360.0*floor((e+180.0)/360.0)', 'min(1.0,s*4.0)', 'h+=dh*30.0*sw', 'l+dl*0.3*sw*min(1.0,4.0*l*(1.0-l))', 'u_grn*0.18*(0.35+2.6*L*(1.0-L))', 'fract(vec3(p.x,p.y,p.x)*0.1031)', 'p3+=dot(p3,p3.yzx+33.33)', 'applySkin: applySkin', 'float kL=mk*u_ks*0.52*keep,kC=mk*u_ks*0.88*keep']) {
   if (!eng.includes(s)) bad('shader is missing ' + s);
 }
-for (const s of ['P.cla * 0.8 * (Lin - B) * mid', 'P.dhz * 0.3 * B', '1 + 0.3 * P.dhz', '0.72 + 0.25 * B', '-P.dhz * 0.35', 'smooth(0.30, 1.0,', 'P.vig * 0.75 * m', 'e = e - 360 * Math.floor((e + 180) / 360)', 'Math.min(1, s * 4)', 'h += dh * 30 * sw', 'l + dl * 0.3 * sw * Math.min(1, 4 * l * (1 - l))', 'P.grn * 0.18 * 255', '(0.35 + 2.6 * L * (1 - L))']) {
+for (const s of ['P.tex * 0.95 * df0 * ef0 * mid0', 'P.cla * 0.8 * (Lin - B) * mid', 'Math.min(0.75, P.dhz * 0.55 * D)', '1 + 0.35 * P.dhz * (1 - Math.min(1, st0 * 0.85))', '0.72 + 0.25 * B', '-P.dhz * 0.35', 'smooth(0.30, 1.0,', 'P.vig * 0.75 * m', 'e = e - 360 * Math.floor((e + 180) / 360)', 'Math.min(1, s * 4)', 'h += dh * 30 * sw', 'l + dl * 0.3 * sw * Math.min(1, 4 * l * (1 - l))', 'P.grn * 0.18 * 255', '(0.35 + 2.6 * L * (1 - L))']) {
   if (!eng.includes(s)) bad('JS maths is missing ' + s);
 }
-const kept2 = pm.cleanEditAdj({ cla: 20, dhz: -10, vig: -30, grn: 15, mrh: 5, mbs: -40, mml: 12 });
-for (const k of ['cla', 'dhz', 'vig', 'grn', 'mrh', 'mbs', 'mml']) if (!kept2[k]) bad('My presets sync drops ' + k);
-for (const k of ['cla', 'dhz', 'vig', 'grn']) if (!new RegExp("\\['" + k + "', '").test(src)) bad('no Desk slider for ' + k);
+const kept2 = pm.cleanEditAdj({ tex: 25, cla: 20, dhz: -10, vig: -30, grn: 15, mrh: 5, mbs: -40, mml: 12, ske: 40, sksh: 30, skm: 1 });
+for (const k of ['tex', 'cla', 'dhz', 'vig', 'grn', 'mrh', 'mbs', 'mml', 'ske', 'sksh', 'skm']) if (!kept2[k]) bad('My presets sync drops ' + k);
+for (const k of ['tex', 'cla', 'dhz', 'vig', 'grn', 'ske', 'sksh']) if (!new RegExp("\\['" + k + "', '").test(src)) bad('no Desk slider for ' + k);
 // 6. Lightroom-style tools (phase 2) and speed (phase 3).
 for (const id of ['deskEdHist', 'deskEdAutoBtn', 'deskEdSplitBtn', 'deskEdSplitPos', 'deskEdUndo', 'deskEdRedo', 'deskEdCopy', 'deskEdPaste', 'deskEdAmtRow', 'deskEdAmt']) if (!src.includes('id="' + id + '"')) bad('Edit photo is missing #' + id);
 // Friendlier layout: photo with its toolbar on the left; Looks / Adjust / Retouch tabs; look cards; slider reset arrows.
@@ -172,17 +184,17 @@ if (!/if \(deskEd\.dragging && adjC && \(!adjC\.mk \|\| !deskEd\.mShow\) && !des
 if (!/function deskEdHoverPaint\(/.test(src) || !/healHover = deskEdPt\(e\); deskEdHoverPaint\(\)/.test(readFileSync(new URL('protected/src/ui/desk-masks-ui.js', root), 'utf8'))) bad('heal / brush hover must not repaint the whole photo');
 if (!/if \(!deskEd\.dragging\) \{ try \{ deskEdHistDraw\(\)/.test(src)) bad('histogram must wait for the end of a slider drag');
 if (!/deskApplyMasks\(cv, adjC\.mk, deskEd\.mSrc, deskEd\.mCache/.test(src)) bad('editor must keep each mask area between slider moves');
-if (!/var src = adj\.mk \? deskMaskSrc\(c\) : null;\s*\n\s*if \(adj\.hl\) deskHealSpots/.test(src)) bad('masks must be found before healing (one AI run per photo)');
+if (!/var src = \(adj\.mk \|\| \(deskSkinActive\(adj\) && adj\.skm !== 2\)\) \? deskMaskSrc\(c\) : null;\s*\n\s*if \(adj\.hl\) deskHealSpots/.test(src)) bad('masks and AI skin must be found before healing (one AI run per photo)');
 if (!/window\.addEventListener\(ev, function \(\) \{ if \(deskEd\.dragging\) \{ deskEd\.dragging = false; deskEdSchedule\(\); \} \}\)/.test(src)) bad('releasing a slider must repaint at full size');
-if (!/function deskEdMapCached\(ctx, adj\)/.test(src) || !/deskApplyGlobal\(cv, rest, map\)/.test(src)) bad('clarity / dehaze map must be cached per photo');
+if (!/function deskEdMapCached\(ctx, adj\)/.test(src) || !/deskApplyGlobal\(cv, rest, map/.test(src)) bad('texture / clarity / dehaze map must be cached per photo');
 if (!/mod && k === 'z'\) deskEdHistGo/.test(src) || !src.includes("e.key === '\\\\'")) bad('Ctrl+Z / \\ shortcuts missing');
 if (src.indexOf('/*@include camera/develop-engine.js*/') > src.indexOf('var DESK_MIX_KEYS')) bad('develop-engine.js must be included before DESK_MIX_KEYS uses pbDevRef');
 // devData (the CPU whole-photo loop) gives what dev() gives per pixel.
 {
   const W = 23, H = 17, data = new Uint8ClampedArray(W * H * 4); let sd = 11;
   for (let i = 0; i < data.length; i++) { sd = (sd * 1103515245 + 12345) & 0x7fffffff; data[i] = sd % 256; }
-  const map = { w: 5, h: 4, data: new Uint8Array(20).map((_, i) => 40 + i * 9) };
-  for (const a of [{ b: 10, tmp: 30, tnt: -20, cla: 50, dhz: 30, vig: -40, moh: 30, mbs: -60, mgl: 20, vib: 30, s: 10, w: 12 }, { dhz: -50, vig: 60, sh: 40, wh: -30 }]) {
+  const map = { w: 5, h: 4, data: new Uint8Array(20).map((_, i) => 40 + i * 9), dark: new Uint8Array(20).map((_, i) => 20 + i * 7), tex: new Uint8Array(20).map((_, i) => 50 + i * 6) };
+  for (const a of [{ b: 10, tmp: 30, tnt: -20, tex: 45, cla: 50, dhz: 30, vig: -40, moh: 30, mbs: -60, mgl: 20, vib: 30, s: 10, w: 12 }, { tex: -45, dhz: -50, vig: 60, sh: 40, wh: -30 }]) {
     const P = R.prep(a), d2 = new Uint8ClampedArray(data);
     R.devData(d2, W, H, P, map);
     let worstD = 0;

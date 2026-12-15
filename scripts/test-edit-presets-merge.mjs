@@ -40,13 +40,22 @@ const o = mergeFrameOrder({ on: true, ids: ['aAAAAAAAA1', 'aBBBBBBBB2'], savedAt
 assert.deepEqual(o, { on: true, ids: ['aAAAAAAAA1', 'aBBBBBBBB2'], savedAt: 10 });
 assert.deepEqual(mergeFrameOrder(null, { on: true, ids: ['aAAAAAAAA1', 'aAAAAAAAA1'], savedAt: 1 }).ids, ['aAAAAAAAA1']);
 
-// Masks in presets: new sliders, strength, AI parts and their Add / Subtract areas survive; hand-drawn areas never do.
+// Masks in presets: new sliders, strength, AI parts (All skin 's', multi-part, subject focus, bokeh, skin sliders) and Add / Subtract areas survive; hand-drawn areas never do.
 {
-  const out = cleanEditAdj({ mk: [
+  const out = cleanEditAdj({ tex: 22, ske: 40, sksh: 30, skm: 1, mk: [
     { t: 'f', pt: 'h', a: { vib: 30, tmp: 999 }, amt: 40, pa: [{ o: 's', t: 'f', pt: 'f' }, { o: 'a', t: 'r', x: 0.5 }, { o: 'a', t: 'c', col: [1, 2, 3] }] },
+    { t: 'f', pt: 'fk', sub: 1, a: { skb: 28, ske: 35, sks: 30, tex: -10 } },
+    { t: 'p', i: 1, a: { blr: 50, dhz: 24 } },
     { t: 'f', pt: 'h', a: { b: 5 }, amt: 0 },
     { t: 'r', x: 0.5, a: { b: 5 } },
   ], hl: [[0.5, 0.5, 0.01]] });
-  assert.deepEqual(out, { mk: [{ t: 'f', pt: 'h', a: { tmp: 100, vib: 30 }, amt: 40, pa: [{ t: 'f', pt: 'f', o: 's' }, { t: 'c', col: [1, 2, 3], tol: 30, o: 'a' }] }] });
+  assert.deepEqual(out, {
+    tex: 22, ske: 40, sksh: 30, skm: 1,
+    mk: [
+      { t: 'f', pt: 'h', a: { tmp: 100, vib: 30 }, amt: 40, pa: [{ t: 'f', pt: 'f', o: 's' }, { t: 'c', col: [1, 2, 3], tol: 30, o: 'a' }] },
+      { t: 'f', pt: 's', sub: 1, a: { tex: -10, skb: 28, sks: 30, ske: 35 } },
+      { t: 'p', i: 1, a: { dhz: 24, blr: 50 } },
+    ]
+  });
 }
 console.log('OK: My presets and frame order merge safely across devices.');

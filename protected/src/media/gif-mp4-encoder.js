@@ -238,9 +238,25 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
     }
   }
   var frameCache = {};
+  var frameUrlCache = {};
+  var frameCacheOrder = [];
+  var maxCachedFrames = stills ? 16 : ((typeof pbSerializeHeavyJobs === 'function' && pbSerializeHeavyJobs()) ? 4 : 6);
+  var canUrlCache = !stills && typeof workCanvas.toDataURL === 'function' && typeof fetch === 'function' && typeof createImageBitmap === 'function';
   // Also track whether we need to retain unique frames for multi-loop fallback if GOP cloning is rejected.
   var keepAllForFallback = false;
   var encoder = null;
+
+  function dropCachedFrame(idx) {
+    if (frameCache[idx]) {
+      gifMp4ReleaseCanvas(frameCache[idx]);
+      delete frameCache[idx];
+    }
+    if (frameUrlCache[idx]) {
+      delete frameUrlCache[idx];
+    }
+    var pos = frameCacheOrder.indexOf(idx);
+    if (pos >= 0) frameCacheOrder.splice(pos, 1);
+  }
 
   function cleanupCanvases() {
     for (var k in frameCache) {
@@ -249,6 +265,12 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
         delete frameCache[k];
       }
     }
+    for (var bk in frameUrlCache) {
+      if (Object.prototype.hasOwnProperty.call(frameUrlCache, bk)) {
+        delete frameUrlCache[bk];
+      }
+    }
+    frameCacheOrder.length = 0;
     gifMp4ReleaseCanvas(workCanvas);
   }
 
@@ -263,6 +285,17 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
 
       if (frameCache[srcIdx]) {
         drawSrc = frameCache[srcIdx];
+      } else if (frameUrlCache[srcIdx]) {
+        var cachedResp = await fetch(frameUrlCache[srcIdx]);
+        var cachedBlob = await cachedResp.blob();
+        var cachedBmp = await createImageBitmap(cachedBlob);
+        try {
+          if (isCancelled && isCancelled()) return { cancelled: true, endUs: tUs };
+          gifMp4DrawIntoCanvas(cachedBmp, workCanvas, workCtx, outW, outH);
+        } finally {
+          try { cachedBmp.close(); } catch (e) { }
+        }
+        drawSrc = workCanvas;
       } else {
         var bmp = await gifFrameSource(framesObj.frames[srcIdx]);
         if (isCancelled && isCancelled()) {
@@ -276,8 +309,31 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
           try { bmp.close(); } catch (e) { }
         }
         gifMp4MaybeSharpen(workCanvas, framesObj.frames[srcIdx]);
-        if (forceFullCache || remainingUses[srcIdx] > 1) {
+        if (!forceFullCache && remainingUses[srcIdx] > 1 && canUrlCache) {
+          // Cache boomerang repeat frames as ~65 KB JPEG data URLs (~1.2 MB total for 18 frames)
+          // instead of 18 uncompressed 1200x800 canvases (69 MB). Uses toDataURL (~22 ms) rather than
+          // canvas.toBlob / convertToBlob, which Chromium delays ~1 s per call on Blink's IdleTask queue.
+          var spillUrl = '';
+          try { spillUrl = workCanvas.toDataURL('image/jpeg', 0.95); } catch (e) { spillUrl = ''; }
+          if (spillUrl && spillUrl.indexOf('data:image/') === 0) {
+            frameUrlCache[srcIdx] = spillUrl;
+            drawSrc = workCanvas;
+          } else {
+            while (frameCacheOrder.length >= maxCachedFrames) {
+              dropCachedFrame(frameCacheOrder[0]);
+            }
+            frameCache[srcIdx] = gifMp4CloneCanvas(workCanvas, outW, outH);
+            frameCacheOrder.push(srcIdx);
+            drawSrc = frameCache[srcIdx];
+          }
+        } else if (forceFullCache || remainingUses[srcIdx] > 1) {
+          if (!forceFullCache) {
+            while (frameCacheOrder.length >= maxCachedFrames) {
+              dropCachedFrame(frameCacheOrder[0]);
+            }
+          }
           frameCache[srcIdx] = gifMp4CloneCanvas(workCanvas, outW, outH);
+          frameCacheOrder.push(srcIdx);
           drawSrc = frameCache[srcIdx];
         } else {
           drawSrc = workCanvas;
@@ -306,10 +362,9 @@ async function gifMp4EncodeWebCodecs(framesObj, timeline, outW, outH, repeatCoun
       }
       tUs += durUs;
 
-      // Release cached canvas immediately once no later step in Loop #1 needs it.
-      if (!forceFullCache && frameCache[srcIdx] && remainingUses[srcIdx] <= 0) {
-        gifMp4ReleaseCanvas(frameCache[srcIdx]);
-        delete frameCache[srcIdx];
+      // Release cached frame immediately once no later step in Loop #1 needs it.
+      if (!forceFullCache && (frameCache[srcIdx] || frameUrlCache[srcIdx]) && remainingUses[srcIdx] <= 0) {
+        dropCachedFrame(srcIdx);
       }
     }
     return { cancelled: false, endUs: tUs };

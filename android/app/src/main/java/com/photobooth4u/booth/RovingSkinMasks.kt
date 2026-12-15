@@ -34,22 +34,27 @@ import kotlin.math.sqrt
 object DeskLook {
     /** key, label, min, max: same as the desk's DESK_SKIN_KEYS. */
     val SKIN_KEYS = listOf(
-        arrayOf("skr", "Skin range (narrow ↔ wide)", -50, 50),
+        arrayOf("skb", "Skin fairness (darker ↔ brighter)", -50, 100),
+        arrayOf("sks", "Smooth skin (keep detail)", 0, 100),
+        arrayOf("ske", "Even skin tone (unify colour)", 0, 100),
+        arrayOf("skrd", "Even out redness", 0, 100),
+        arrayOf("sksh", "Tame shine (oil / flash)", 0, 100),
         arrayOf("skh", "Skin hue (pinker ↔ golden)", -50, 50),
         arrayOf("sksa", "Skin saturation", -100, 50),
-        arrayOf("skb", "Skin luminance (darker ↔ brighter)", -50, 100),
-        arrayOf("sks", "Texture (smooth pores)", 0, 100),
-        arrayOf("skc", "Clarity (soft glow)", 0, 100),
-        arrayOf("skrd", "Even out redness", 0, 100)
+        arrayOf("skc", "Soft glow", 0, 100),
+        arrayOf("skr", "Skin range (narrow ↔ wide)", -50, 50)
     )
-    /** The desk's DESK_MASK_LOCAL_KEYS (all 15 local mask adjustments). */
+    /** The desk's DESK_MASK_LOCAL_KEYS (all local mask adjustments including skin retouch, texture & bokeh). */
     val MASK_KEYS = listOf(
         arrayOf("b", "Exposure", -60, 60), arrayOf("c", "Contrast", -50, 50), arrayOf("hi", "Highlights", -100, 40),
         arrayOf("sh", "Shadows", -40, 100), arrayOf("wh", "Whites", -100, 100), arrayOf("bk", "Blacks", -100, 100),
         arrayOf("tmp", "Temp", -100, 100), arrayOf("tnt", "Tint", -100, 100),
         arrayOf("w", "Warmth", -50, 50), arrayOf("vib", "Vibrance", -100, 100), arrayOf("s", "Saturation", -100, 60),
-        arrayOf("cla", "Clarity", -100, 100), arrayOf("dhz", "Dehaze", -100, 100),
-        arrayOf("sp", "Sharpness", 0, 100), arrayOf("n", "Soften", 0, 100)
+        arrayOf("tex", "Texture", -100, 100), arrayOf("cla", "Clarity", -100, 100), arrayOf("dhz", "Dehaze", -100, 100),
+        arrayOf("sp", "Sharpness", 0, 100), arrayOf("n", "Soften", 0, 100), arrayOf("blr", "Background blur (bokeh)", 0, 100),
+        arrayOf("skb", "Skin fairness", -50, 100), arrayOf("sks", "Smooth skin", 0, 100),
+        arrayOf("ske", "Even skin tone", 0, 100), arrayOf("skrd", "Even redness", 0, 100),
+        arrayOf("sksh", "Tame shine", 0, 100), arrayOf("skh", "Skin hue", -50, 50), arrayOf("sksa", "Skin saturation", -100, 50)
     )
     const val MAX_MASKS = 8
     private const val HAND = "brl"
@@ -57,12 +62,13 @@ object DeskLook {
     fun parse(json: String): JSONObject = try { if (json.isBlank()) JSONObject() else JSONObject(json) } catch (_: Exception) { JSONObject() }
     fun masks(o: JSONObject): JSONArray = o.optJSONArray("mk") ?: JSONArray().also { o.put("mk", it) }
 
-    fun skinActive(o: JSONObject): Boolean = listOf("skb", "sks", "skc", "skh", "sksa", "skrd").any { o.optInt(it, 0) != 0 }
+    fun skinActive(o: JSONObject): Boolean = listOf("skb", "sks", "skc", "skh", "sksa", "skrd", "ske", "sksh").any { o.optInt(it, 0) != 0 }
 
     fun maskName(m: JSONObject): String = when (m.optString("t")) {
         "p" -> if (m.optInt("i", 0) != 0) "Background" else "Person"
         "f" -> when (m.optString("pt", "f")) {
-            "k" -> "Body skin"; "h" -> "Hair"; "c" -> "Clothes"; else -> "Face skin"
+            "s", "fk" -> "All skin (Face + Neck)"
+            "k" -> "Neck & body skin"; "h" -> "Hair"; "c" -> "Clothes"; else -> "Face skin"
         }
         "b" -> "Brush"; "r" -> "Radial"; "l" -> "Linear"; "c" -> "Colour"; "y" -> "Brightness"
         else -> "Mask"
@@ -183,22 +189,26 @@ object DeskLook {
 
     // ---------------------------------------------------------------- preview (close, not exact: the laptop renders)
 
-    /** The desk's deskSkinWeight: 0..1 how much this colour is skin. */
+    /** The desk's deskSkinWeight (tightened against warm indoor walls/straps): 0..1 how much this colour is skin. */
     fun skinWeight(r: Int, g: Int, b: Int, rng: Int): Float {
         if (r <= g || r <= b) return 0f
         val mn = min(g, b); val ch = (r - mn).toFloat()
-        if (ch < 8f) return 0f
+        if (ch < 14f) return 0f
         val f = 1f + rng.coerceIn(-50, 50) / 100f
         val y = 0.299f * r + 0.587f * g + 0.114f * b; val ylo = 40f - (f - 1f) * 30f
         if (y < ylo || y > 248f) return 0f
         val hue = 60f * (g - b) / ch
-        val hLo = 8f * f; val hCore = 32f + (f - 1f) * 10f; val hFall = 6f * f
+        val hLo = 8f * f; val hCore = 31f + (f - 1f) * 10f; val hFall = 5f * f
         val wh = if (hue < 0f) (if (hue > -hLo) 1f + hue / hLo else 0f) else if (hue <= hCore) 1f else if (hue < hCore + hFall) (hCore + hFall - hue) / hFall else 0f
         if (wh <= 0f) return 0f
-        val sat = ch / r; val sMin = 0.05f / f; val sFull = 0.1f / f; val sTop = 0.6f + (f - 1f) * 0.4f
+        val sat = ch / r; val sMin = 0.13f / f; val sFull = 0.20f / f; val sTop = 0.62f + (f - 1f) * 0.36f
         val ws = if (sat < sFull) max(0f, (sat - sMin) / (sFull - sMin)) else if (sat <= sTop) 1f else max(0f, (sTop + 0.12f - sat) / 0.12f)
+        if (ws <= 0f) return 0f
+        val cr = 0.5f * r - 0.4187f * g - 0.0813f * b; val crMin = 8.5f / f; val crFull = 14.0f / f
+        val wcr = if (cr < crFull) max(0f, (cr - crMin) / (crFull - crMin)) else 1f
+        if (wcr <= 0f) return 0f
         val wy = if (y < ylo + 30f) (y - ylo) / 30f else if (y > 235f) (248f - y) / 13f else 1f
-        return wh * ws * wy
+        return wh * ws * wcr * wy
     }
 
     /** A small copy (long side 512) of the upright photo: masks and skin are found on it. */

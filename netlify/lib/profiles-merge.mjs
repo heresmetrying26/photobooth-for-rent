@@ -212,12 +212,12 @@ const EDIT_ADJ_RANGES = {
   sh: [-40, 100], hi: [-100, 40], cn: [0, 100], sp: [0, 100],
   // Lightroom-style Light / Color (camera/develop-engine.js): whites, blacks, temp, tint, vibrance.
   wh: [-100, 100], bk: [-100, 100], tmp: [-100, 100], tnt: [-100, 100], vib: [-100, 100],
-  // Effects: clarity, dehaze, vignette, grain.
-  cla: [-100, 100], dhz: [-100, 100], vig: [-100, 100], grn: [0, 100],
+  // Presence & Effects: texture, clarity, dehaze, vignette, grain.
+  tex: [-100, 100], cla: [-100, 100], dhz: [-100, 100], vig: [-100, 100], grn: [0, 100],
   // Colour mixer: m + red/orange/yellow/green/aqua/blue/purple/magenta + hue/saturation/luminance.
   ...Object.fromEntries(['r', 'o', 'y', 'g', 'a', 'b', 'p', 'm'].flatMap((c) => ['h', 's', 'l'].map((t) => ['m' + c + t, [-100, 100]]))),
-  // Skin tone enhance (Lightroom-style): range, hue, saturation, luminance, texture, clarity, even out redness.
-  skr: [-50, 50], skh: [-50, 50], sksa: [-100, 50], skb: [-50, 100], sks: [0, 100], skc: [0, 100], skrd: [0, 100],
+  // Skin tone enhance (Lightroom-style + AI subject focus): range, hue, saturation, luminance, smooth, glow, redness, even tone, tame shine, focus mode.
+  skr: [-50, 50], skh: [-50, 50], sksa: [-100, 50], skb: [-50, 100], sks: [0, 100], skc: [0, 100], skrd: [0, 100], ske: [0, 100], sksh: [0, 100], skm: [0, 2],
 };
 export function cleanEditAdj(a) {
   const out = {};
@@ -235,11 +235,24 @@ export function cleanEditAdj(a) {
 // saved in a preset (nor as Add / Subtract areas). amt = mask strength 0..100 (left out = 100); pa = up to 4 Add / Subtract areas.
 const MASK_LOCAL_RANGES = {
   b: [-60, 60], c: [-50, 50], hi: [-100, 40], sh: [-40, 100], w: [-50, 50], s: [-100, 60], sp: [0, 100], n: [0, 100],
-  wh: [-100, 100], bk: [-100, 100], tmp: [-100, 100], tnt: [-100, 100], vib: [-100, 100], cla: [-100, 100], dhz: [-100, 100],
+  wh: [-100, 100], bk: [-100, 100], tmp: [-100, 100], tnt: [-100, 100], vib: [-100, 100], tex: [-100, 100], cla: [-100, 100], dhz: [-100, 100], blr: [0, 100],
+  skb: [-50, 100], sks: [0, 100], ske: [0, 100], skrd: [0, 100], sksh: [0, 100], skh: [-50, 50], sksa: [-100, 50],
 };
 const MASK_AUTO = ['p', 'c', 'y', 'f'];
-const MASK_PARTS = ['f', 'k', 'h', 'c'];
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+function cleanMaskPt(pt) {
+  if (typeof pt !== 'string' || !pt.length || pt.length > 4) return 'f';
+  if (pt === 's') return 's';
+  const has = { f: false, k: false, h: false, c: false };
+  for (let i = 0; i < pt.length; i++) {
+    const ch = pt[i];
+    if (ch === 's') { has.f = true; has.k = true; }
+    else if (ch in has) has[ch] = true;
+    else return 'f';
+  }
+  if (has.f && has.k && !has.h && !has.c) return 's';
+  return (has.f ? 'f' : '') + (has.k ? 'k' : '') + (has.h ? 'h' : '') + (has.c ? 'c' : '') || 'f';
+}
 function cleanMaskShape(m) {
   if (!m || typeof m !== 'object' || !MASK_AUTO.includes(m.t)) return null;
   const o = { t: m.t };
@@ -249,7 +262,7 @@ function cleanMaskShape(m) {
     o.col = m.col.map((v) => clampN(v, 0, 255)); o.tol = clampN(m.tol == null ? 30 : m.tol, 0, 100);
   }
   if (m.t === 'y') { const lo = clampN(m.lo, 0, 100), hi = clampN(m.hi == null ? 100 : m.hi, 0, 100); o.lo = Math.min(lo, hi); o.hi = Math.max(lo, hi); }
-  if (m.t === 'f') o.pt = MASK_PARTS.includes(m.pt) ? m.pt : 'f';
+  if (m.t === 'f') { o.pt = cleanMaskPt(m.pt); if (m.sub) o.sub = 1; }
   return o;
 }
 export function cleanEditMasks(list) {

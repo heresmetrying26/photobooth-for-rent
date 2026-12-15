@@ -8,10 +8,11 @@
       //     rest of the session and the existing CPU code takes over;
       //   - photos larger than the GPU allows also use the CPU code.
       // Order per pixel: white balance (tmp/tnt) -> tone (b exposure, sh, hi, wh whites, bk blacks, c contrast) ->
-      // clarity (cla) / dehaze (dhz) -> colour mixer (m?h / m?s / m?l) -> saturation (s) -> vibrance (vib) -> warmth (w) ->
-      // vignette (vig) -> sharpen (sp) -> grain (grn). Noise reduction and skin stay on the CPU (cached by the editor), so a
-      // slider drag only reruns this pass. Clarity / dehaze read a small blurred brightness map of the photo (buildMap),
-      // made once by the same JS for both paths.
+      // texture (tex) / clarity (cla) / dehaze (dhz) -> colour mixer (m?h / m?s / m?l) -> saturation (s) -> vibrance (vib) ->
+      // warmth (w) -> vignette (vig) -> sharpen (sp) -> grain (grn). Noise reduction stays on the CPU (cached by the editor),
+      // and skin retouch runs on the GPU when open (pbDevelop.applySkin) with matching CPU fallback, so slider drags stay crisp.
+      // Texture / clarity / dark-channel dehaze read one small RGBA map of the photo (buildMap: R=coarse luma, G=dark channel,
+      // B=medium luma), made once by the same JS for both paths.
       // Keys used here must stay <= 4 lowercase letters (desktop/lib/photos.mjs) and be listed in EDIT_ADJ_RANGES in
       // netlify/lib/profiles-merge.mjs, or My presets sync drops them.
       var pbDevRef = (function () {
@@ -20,7 +21,7 @@
         var MIX_NAMES = ['Red', 'Orange', 'Yellow', 'Green', 'Aqua', 'Blue', 'Purple', 'Magenta'];
         var CEN = [0, 30, 60, 120, 180, 240, 270, 300];
         var SPL = [60, 30, 30, 60, 60, 60, 30, 30], SPR = [30, 30, 60, 60, 60, 30, 30, 60];   // gap to the band before / after
-        var MAP_SIDE = 160;   // long side of the clarity / dehaze brightness map
+        var MAP_SIDE = 240;   // long side of the texture / clarity / dark-channel dehaze map
         function n100(a, k) { return (Number(a[k]) || 0) / 100; }
         function prep(a) {
           a = a || {};
@@ -39,11 +40,11 @@
             sf: 1 + n100(a, 's'), vib: n100(a, 'vib'),
             wo: (Number(a.w) || 0) * 0.4,                    // 0..255 units, as before
             hasWb: !!(tmp || tnt), wb: [gr / L, gg / L, gb / L],
-            cla: n100(a, 'cla'), dhz: n100(a, 'dhz'), vig: n100(a, 'vig'), grn: Math.max(0, n100(a, 'grn')),
+            cla: n100(a, 'cla'), tex: n100(a, 'tex'), dhz: n100(a, 'dhz'), vig: n100(a, 'vig'), grn: Math.max(0, n100(a, 'grn')),
             mixOn: mixOn, mh: mh, ms: ms, ml: ml,
             sp: Number(a.sp) > 0 ? Math.min(1, a.sp / 100) * 1.15 : 0
           };
-          P.needMap = !!(P.cla || P.dhz);
+          P.needMap = !!(P.cla || P.tex || P.dhz);
           return P;
         }
         // One channel, 0..1 in, 0..1 out. The first part is the Desk's original curve (unchanged for old presets).
@@ -114,37 +115,99 @@
           var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
           c[0] = hue2rgb(p, q, h + 1 / 3); c[1] = hue2rgb(p, q, h); c[2] = hue2rgb(p, q, h - 1 / 3);
         }
-        // Blurred brightness map (MAP_SIDE px long side, 8-bit) of canvas c: clarity and dehaze compare each pixel with it.
+        // Multi-channel local map (MAP_SIDE px long side) of canvas c:
+        //   data (R) = coarse blurred luminance (Clarity & negative Dehaze mist)
+        //   dark (G) = local dark channel min(R,G,B), 3x3 eroded + smoothed (Dark-Channel Dehaze: no halos around subjects)
+        //   tex  (B) = medium-scale blurred luminance (Lightroom-style Texture: pores / hair / fabric)
+        //   rgba     = packed [R, G, B, 255] for a single GPU texture upload
+        function erode3(src, dst, w, h) {
+          for (var y = 0; y < h; y++) {
+            var ym = y > 0 ? y - 1 : 0, yp = y + 1 < h ? y + 1 : h - 1;
+            for (var x = 0; x < w; x++) {
+              var xm = x > 0 ? x - 1 : 0, xp = x + 1 < w ? x + 1 : w - 1;
+              var m = src[ym * w + xm], v;
+              v = src[ym * w + x]; if (v < m) m = v; v = src[ym * w + xp]; if (v < m) m = v;
+              v = src[y * w + xm]; if (v < m) m = v; v = src[y * w + x]; if (v < m) m = v; v = src[y * w + xp]; if (v < m) m = v;
+              v = src[yp * w + xm]; if (v < m) m = v; v = src[yp * w + x]; if (v < m) m = v; v = src[yp * w + xp]; if (v < m) m = v;
+              dst[y * w + x] = m;
+            }
+          }
+        }
         function buildMap(c) {
           var w = c.width, h = c.height, k = Math.min(1, MAP_SIDE / Math.max(w, h));
-          var mw = Math.max(2, Math.round(w * k)), mh = Math.max(2, Math.round(h * k));
+          var mw = Math.max(2, Math.round(w * k)), mh = Math.max(2, Math.round(h * k)), n = mw * mh;
           var t = document.createElement('canvas'); t.width = mw; t.height = mh;
           var x = t.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
           x.drawImage(c, 0, 0, mw, mh);
           var px = x.getImageData(0, 0, mw, mh).data; t.width = 0;
-          var a = new Float32Array(mw * mh), bb = new Float32Array(mw * mh), i;
-          for (i = 0; i < mw * mh; i++) a[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
-          boxBlur(a, bb, mw, mh, 3); boxBlur(bb, a, mw, mh, 3);
-          var out = new Uint8Array(mw * mh);
-          for (i = 0; i < mw * mh; i++) out[i] = Math.round(a[i]);
-          return { w: mw, h: mh, data: out };
+          var lum = new Float32Array(n), mn = new Float32Array(n), tmp = new Float32Array(n), i;
+          for (i = 0; i < n; i++) {
+            var r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+            lum[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+            mn[i] = r < g ? (r < b ? r : b) : (g < b ? g : b);
+          }
+          var rCoarse = Math.max(3, Math.round(Math.max(mw, mh) / 48));
+          var rTex = Math.max(1, Math.round(Math.max(mw, mh) / 160));
+          var texF = new Float32Array(n), coarseF = new Float32Array(n), darkF = new Float32Array(n);
+          boxBlur(lum, texF, mw, mh, rTex);
+          boxBlur(lum, tmp, mw, mh, rCoarse); boxBlur(tmp, coarseF, mw, mh, rCoarse);
+          erode3(mn, tmp, mw, mh); boxBlur(tmp, darkF, mw, mh, rCoarse); boxBlur(darkF, tmp, mw, mh, rCoarse);
+          var data = new Uint8Array(n), dark = new Uint8Array(n), tex = new Uint8Array(n), rgba = new Uint8Array(n * 4);
+          for (i = 0; i < n; i++) {
+            var bv = Math.round(coarseF[i]), dv = Math.round(tmp[i]), tv = Math.round(texF[i]);
+            data[i] = bv; dark[i] = dv; tex[i] = tv;
+            rgba[i * 4] = bv; rgba[i * 4 + 1] = dv; rgba[i * 4 + 2] = tv; rgba[i * 4 + 3] = 255;
+          }
+          return { w: mw, h: mh, data: data, dark: dark, tex: tex, rgba: rgba };
         }
-        function boxBlur(src, dst, w, h, r) {                           // separable box blur, edges clamped
-          var tmp = new Float32Array(w * h), x, y, k, s, n = 2 * r + 1;
-          for (y = 0; y < h; y++) for (x = 0; x < w; x++) { s = 0; for (k = -r; k <= r; k++) s += src[y * w + Math.min(w - 1, Math.max(0, x + k))]; tmp[y * w + x] = s / n; }
-          for (y = 0; y < h; y++) for (x = 0; x < w; x++) { s = 0; for (k = -r; k <= r; k++) s += tmp[Math.min(h - 1, Math.max(0, y + k)) * w + x]; dst[y * w + x] = s / n; }
+        function boxBlur(src, dst, w, h, r) {                           // separable O(N) sliding box blur, edges clamped
+          var tmp = new Float32Array(w * h), x, y, k, s, n = 2 * r + 1, inv = 1 / n;
+          for (y = 0; y < h; y++) {
+            var row = y * w; s = 0;
+            for (k = -r; k <= r; k++) s += src[row + (k < 0 ? 0 : k >= w ? w - 1 : k)];
+            tmp[row] = s * inv;
+            for (x = 1; x < w; x++) {
+              var add = x + r < w ? x + r : w - 1, rem = x - r - 1 >= 0 ? x - r - 1 : 0;
+              s += src[row + add] - src[row + rem];
+              tmp[row + x] = s * inv;
+            }
+          }
+          for (x = 0; x < w; x++) {
+            s = 0;
+            for (k = -r; k <= r; k++) s += tmp[(k < 0 ? 0 : k >= h ? h - 1 : k) * w + x];
+            dst[x] = s * inv;
+            for (y = 1; y < h; y++) {
+              var addY = y + r < h ? y + r : h - 1, remY = y - r - 1 >= 0 ? y - r - 1 : 0;
+              s += tmp[addY * w + x] - tmp[remY * w + x];
+              dst[y * w + x] = s * inv;
+            }
+          }
         }
-        // Bilinear read of the map at u, v (0..1, top-left origin), like the GPU's LINEAR filter. Returns 0..1.
-        function sampleMap(m, u, v) {
-          var fx = u * m.w - 0.5, fy = v * m.h - 0.5;
-          if (fx < 0) fx = 0; else if (fx > m.w - 1) fx = m.w - 1;
-          if (fy < 0) fy = 0; else if (fy > m.h - 1) fy = m.h - 1;
-          var x0 = fx | 0, y0 = fy | 0, x1 = x0 + 1 < m.w ? x0 + 1 : x0, y1 = y0 + 1 < m.h ? y0 + 1 : y0, tx = fx - x0, ty = fy - y0, d = m.data;
-          var top = d[y0 * m.w + x0] + (d[y0 * m.w + x1] - d[y0 * m.w + x0]) * tx, bot = d[y1 * m.w + x0] + (d[y1 * m.w + x1] - d[y1 * m.w + x0]) * tx;
+        // Bilinear read of a channel array (0..255) at u, v (0..1, top-left origin), like the GPU's LINEAR filter. Returns 0..1.
+        function sampleArr(d, mw, mh, u, v) {
+          var fx = u * mw - 0.5, fy = v * mh - 0.5;
+          if (fx < 0) fx = 0; else if (fx > mw - 1) fx = mw - 1;
+          if (fy < 0) fy = 0; else if (fy > mh - 1) fy = mh - 1;
+          var x0 = fx | 0, y0 = fy | 0, x1 = x0 + 1 < mw ? x0 + 1 : x0, y1 = y0 + 1 < mh ? y0 + 1 : y0, tx = fx - x0, ty = fy - y0;
+          var top = d[y0 * mw + x0] + (d[y0 * mw + x1] - d[y0 * mw + x0]) * tx, bot = d[y1 * mw + x0] + (d[y1 * mw + x1] - d[y1 * mw + x0]) * tx;
           return (top + (bot - top) * ty) / 255;
         }
+        function sampleMap(m, u, v) { return sampleArr(m.data, m.w, m.h, u, v); }
+        function sampleMap3(m, u, v, out) {
+          var mw = m.w, mh = m.h, fx = u * mw - 0.5, fy = v * mh - 0.5;
+          if (fx < 0) fx = 0; else if (fx > mw - 1) fx = mw - 1;
+          if (fy < 0) fy = 0; else if (fy > mh - 1) fy = mh - 1;
+          var x0 = fx | 0, y0 = fy | 0, x1 = x0 + 1 < mw ? x0 + 1 : x0, y1 = y0 + 1 < mh ? y0 + 1 : y0, tx = fx - x0, ty = fy - y0;
+          var i00 = y0 * mw + x0, i01 = y0 * mw + x1, i10 = y1 * mw + x0, i11 = y1 * mw + x1;
+          var w00 = (1 - tx) * (1 - ty), w01 = tx * (1 - ty), w10 = (1 - tx) * ty, w11 = tx * ty;
+          var d0 = m.data, d1 = m.dark || d0, d2 = m.tex || d0;
+          out[0] = (d0[i00] * w00 + d0[i01] * w01 + d0[i10] * w10 + d0[i11] * w11) / 255;
+          out[1] = (d1[i00] * w00 + d1[i01] * w01 + d1[i10] * w10 + d1[i11] * w11) / 255;
+          out[2] = (d2[i00] * w00 + d2[i01] * w01 + d2[i10] * w10 + d2[i11] * w11) / 255;
+          return out;
+        }
         // Full pass for one pixel (0..255 in / out, clamped) at u, v with the map: what the shader's dev() does.
-        var C3 = [0, 0, 0];
+        var C3 = [0, 0, 0], M3 = [0, 0, 0];
         function dev(r, g, b, P, u, v, map, out) {
           var Lin = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
           if (P.hasWb) {                                                   // r, g, b are whole 0..255 values here: use tables
@@ -154,14 +217,23 @@
           var c = C3;
           c[0] = toneFast(r / 255, P); c[1] = toneFast(g / 255, P); c[2] = toneFast(b / 255, P);
           if (P.needMap && map) {
-            var B = sampleMap(map, u, v), i;
+            sampleMap3(map, u, v, M3);
+            var B = M3[0], D = M3[1], Tm = M3[2], i;
+            if (P.tex) {
+              var Lt0 = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2], mid0 = Math.min(1, 4 * Lt0 * (1 - Lt0));
+              var df0 = Lin - Tm, ef0 = 1 / (1 + Math.abs(df0) * 7.0), dt0 = P.tex * 0.95 * df0 * ef0 * mid0;
+              c[0] += dt0; c[1] += dt0; c[2] += dt0;
+            }
             if (P.cla) {
               var Lt = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2], mid = Math.min(1, 4 * Lt * (1 - Lt)), dc = P.cla * 0.8 * (Lin - B) * mid;
               c[0] += dc; c[1] += dc; c[2] += dc;
             }
             if (P.dhz > 0) {
-              var k = P.dhz * 0.3 * B, y0, sf2 = 1 + 0.3 * P.dhz;
-              for (i = 0; i < 3; i++) c[i] = (c[i] - k) / (1 - k);
+              var k = Math.min(0.75, P.dhz * 0.55 * D), y0;
+              for (i = 0; i < 3; i++) c[i] = Math.max(0, (c[i] - k) / (1 - k));
+              var mx0 = Math.max(c[0], c[1], c[2]), mn0 = Math.min(c[0], c[1], c[2]);
+              var st0 = mx0 > 0 ? (mx0 - mn0) / mx0 : 0;
+              var sf2 = 1 + 0.35 * P.dhz * (1 - Math.min(1, st0 * 0.85));
               y0 = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
               for (i = 0; i < 3; i++) c[i] = y0 + (c[i] - y0) * sf2;
             } else if (P.dhz < 0) {
@@ -196,8 +268,8 @@
         function devData(d, w, h, P, map) {
           var T = [new Float32Array(256), new Float32Array(256), new Float32Array(256)], v, ch;
           for (ch = 0; ch < 3; ch++) for (v = 0; v < 256; v++) T[ch][v] = toneFast((P.hasWb ? wb(v, P.wb[ch]) : v) / 255, P);
-          var T0 = T[0], T1 = T[1], T2 = T[2], useMap = !!(P.needMap && map), cla = P.cla, dhz = P.dhz, mixOn = P.mixOn;
-          var sf = P.sf, vib = P.vib, wo = P.wo / 255, vig = P.vig, c = [0, 0, 0];
+          var T0 = T[0], T1 = T[1], T2 = T[2], useMap = !!(P.needMap && map), cla = P.cla, tex = P.tex, dhz = P.dhz, mixOn = P.mixOn;
+          var sf = P.sf, vib = P.vib, wo = P.wo / 255, vig = P.vig, c = [0, 0, 0], mv = [0, 0, 0];
           var vx = null;
           if (vig) { vx = new Float32Array(w); for (var xx = 0; xx < w; xx++) { var dxv = ((xx + 0.5) / w - 0.5) * 2; vx[xx] = dxv * dxv; } }
           for (var y = 0; y < h; y++) {
@@ -206,14 +278,26 @@
               var r = d[i], g = d[i + 1], b = d[i + 2];
               var c0 = T0[r], c1 = T1[g], c2 = T2[b], yl;
               if (useMap) {
-                var B = sampleMap(map, (x + 0.5) / w, vv);
+                sampleMap3(map, (x + 0.5) / w, vv, mv);
+                var B = mv[0], D = mv[1], Tm = mv[2];
+                var Lin = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                if (tex) {
+                  var Lt0 = 0.299 * c0 + 0.587 * c1 + 0.114 * c2, df0 = Lin - Tm;
+                  var dt0 = tex * 0.95 * df0 / (1 + (df0 < 0 ? -df0 : df0) * 7.0) * Math.min(1, 4 * Lt0 * (1 - Lt0));
+                  c0 += dt0; c1 += dt0; c2 += dt0;
+                }
                 if (cla) {
-                  var Lin = (0.299 * r + 0.587 * g + 0.114 * b) / 255, Lt = 0.299 * c0 + 0.587 * c1 + 0.114 * c2;
+                  var Lt = 0.299 * c0 + 0.587 * c1 + 0.114 * c2;
                   var dc = cla * 0.8 * (Lin - B) * Math.min(1, 4 * Lt * (1 - Lt)); c0 += dc; c1 += dc; c2 += dc;
                 }
                 if (dhz > 0) {
-                  var k = dhz * 0.3 * B, ik = 1 / (1 - k), sf2 = 1 + 0.3 * dhz;
-                  c0 = (c0 - k) * ik; c1 = (c1 - k) * ik; c2 = (c2 - k) * ik;
+                  var k = dhz * 0.55 * D; if (k > 0.75) k = 0.75;
+                  var ik = 1 / (1 - k);
+                  c0 = (c0 - k) * ik; if (c0 < 0) c0 = 0;
+                  c1 = (c1 - k) * ik; if (c1 < 0) c1 = 0;
+                  c2 = (c2 - k) * ik; if (c2 < 0) c2 = 0;
+                  var mx0 = c0 > c1 ? (c0 > c2 ? c0 : c2) : (c1 > c2 ? c1 : c2), mn0 = c0 < c1 ? (c0 < c2 ? c0 : c2) : (c1 < c2 ? c1 : c2);
+                  var st0 = mx0 > 0 ? (mx0 - mn0) / mx0 : 0, sf2 = 1 + 0.35 * dhz * (1 - (st0 * 0.85 > 1 ? 1 : st0 * 0.85));
                   yl = 0.299 * c0 + 0.587 * c1 + 0.114 * c2; c0 = yl + (c0 - yl) * sf2; c1 = yl + (c1 - yl) * sf2; c2 = yl + (c2 - yl) * sf2;
                 } else if (dhz < 0) {
                   var fog = 0.72 + 0.25 * B, fa = -dhz * 0.35;
@@ -255,7 +339,7 @@
         // Any key this pass changes (sp included: the shader sharpens too).
         function active(a) {
           if (!a) return false;
-          if (a.b || a.c || a.w || a.s || a.sh || a.hi || a.wh || a.bk || a.tmp || a.tnt || a.vib || a.sp > 0 || a.cla || a.dhz || a.vig || a.grn > 0) return true;
+          if (a.b || a.c || a.w || a.s || a.sh || a.hi || a.wh || a.bk || a.tmp || a.tnt || a.vib || a.sp > 0 || a.cla || a.tex || a.dhz || a.vig || a.grn > 0) return true;
           for (var i = 0; i < 8; i++) if (a['m' + MIX[i] + 'h'] || a['m' + MIX[i] + 's'] || a['m' + MIX[i] + 'l']) return true;
           return false;
         }
@@ -264,7 +348,7 @@
         return {
           MIX: MIX, MIX_NAMES: MIX_NAMES, CEN: CEN, SPL: SPL, SPR: SPR, MAP_SIDE: MAP_SIDE,
           prep: prep, tone: tone, wb: wb, color: color, pixel: pixel, dev: dev, mixer: mixer, buildMap: buildMap, boxBlur: boxBlur,
-          sampleMap: sampleMap, hash: hash, grainSize: grainSize, grainData: grainData, devData: devData, active: active, simple: simple
+          sampleMap: sampleMap, sampleMap3: sampleMap3, hash: hash, grainSize: grainSize, grainData: grainData, devData: devData, active: active, simple: simple
         };
       })();
 
@@ -273,7 +357,7 @@
         var FS = [
           'precision highp float;',
           'uniform sampler2D u_img,u_map;uniform vec2 u_px,u_size;uniform float u_step,u_gs;',
-          'uniform float u_hasExp,u_g,u_sh,u_hi,u_wh,u_bk,u_cf,u_sf,u_vib,u_wo,u_hasWb,u_sp,u_cla,u_dhz,u_vig,u_grn,u_map_on,u_mix;uniform vec3 u_wb;',
+          'uniform float u_hasExp,u_g,u_sh,u_hi,u_wh,u_bk,u_cf,u_sf,u_vib,u_wo,u_hasWb,u_sp,u_cla,u_tex,u_dhz,u_vig,u_grn,u_map_on,u_mix;uniform vec3 u_wb;',
           'uniform float u_mh[8],u_ms[8],u_ml[8],u_cen[8],u_spl[8],u_spr[8];',
           'const vec3 Y=vec3(0.299,0.587,0.114);',
           'float tone(float t){',
@@ -302,9 +386,10 @@
           ' if(u_hasWb>0.5){c=pow(clamp(pow(c,vec3(2.2))*u_wb,0.0,1.0),vec3(1.0/2.2));}',
           ' c=vec3(tone(c.r),tone(c.g),tone(c.b));',
           ' if(u_map_on>0.5){',
-          '  float B=texture2D(u_map,uv).r;',
+          '  vec3 M=texture2D(u_map,uv).rgb;float B=M.r,D=M.g,Tm=M.b;',
+          '  if(u_tex!=0.0){float Lt0=dot(c,Y);float df0=Lin-Tm;c+=u_tex*0.95*df0/(1.0+abs(df0)*7.0)*min(1.0,4.0*Lt0*(1.0-Lt0));}',
           '  if(u_cla!=0.0){float Lt=dot(c,Y);c+=u_cla*0.8*(Lin-B)*min(1.0,4.0*Lt*(1.0-Lt));}',
-          '  if(u_dhz>0.0){float k=u_dhz*0.3*B;c=(c-k)/(1.0-k);float y0=dot(c,Y);c=y0+(c-y0)*(1.0+0.3*u_dhz);}',
+          '  if(u_dhz>0.0){float k=min(0.75,u_dhz*0.55*D);c=max(vec3(0.0),(c-k)/(1.0-k));float mx0=max(c.r,max(c.g,c.b)),mn0=min(c.r,min(c.g,c.b));float st0=mx0>0.0?(mx0-mn0)/mx0:0.0;float y0=dot(c,Y);c=y0+(c-y0)*(1.0+0.35*u_dhz*(1.0-min(1.0,st0*0.85)));}',
           '  else if(u_dhz<0.0){c=c+(vec3(0.72+0.25*B)-c)*(-u_dhz*0.35);}',
           '  c=clamp(c,0.0,1.0);}',
           ' if(u_mix>0.5)c=mixer(c);',
@@ -334,17 +419,68 @@
           ' gl_FragColor=vec4(c,s.a);}'
         ].join('\n');
         var UNI = ['u_img', 'u_map', 'u_px', 'u_size', 'u_step', 'u_gs', 'u_hasExp', 'u_g', 'u_sh', 'u_hi', 'u_wh', 'u_bk', 'u_cf', 'u_sf', 'u_vib', 'u_wo',
-          'u_hasWb', 'u_sp', 'u_wb', 'u_cla', 'u_dhz', 'u_vig', 'u_grn', 'u_map_on', 'u_mix', 'u_mh', 'u_ms', 'u_ml', 'u_cen', 'u_spl', 'u_spr'];
-        var S = { allowed: false, off: false, cv: null, gl: null, prog: null, tex: null, mapTex: null, mapRef: null, buf: null, loc: null, maxSize: 0, frames: 0, why: '', lastMs: 0 };
+          'u_hasWb', 'u_sp', 'u_wb', 'u_cla', 'u_tex', 'u_dhz', 'u_vig', 'u_grn', 'u_map_on', 'u_mix', 'u_mh', 'u_ms', 'u_ml', 'u_cen', 'u_spl', 'u_spr'];
+        // GPU skin pass shader: runs the exact same frequency-separation smooth, glow, even skin tone, tame shine,
+        // redness, hue, saturation and luminance maths as deskSkinPass at full preview resolution (<2 ms, no drag blur).
+        var SKIN_FS = [
+          'precision highp float;',
+          'uniform sampler2D u_img,u_msk,u_b1,u_b2;uniform vec2 u_px,u_med;',
+          'uniform float u_ks,u_kc,u_ke,u_ksh,u_kr,u_kh,u_ksa,u_kb,u_tint;',
+          'const vec3 Y=vec3(0.299,0.587,0.114);',
+          'const vec3 L256=vec3(77.0,150.0,29.0)/256.0;',
+          'float h2r(float p,float q,float t){t=fract(t);return t<1.0/6.0?p+(q-p)*6.0*t:t<0.5?q:t<2.0/3.0?p+(q-p)*(2.0/3.0-t)*6.0:p;}',
+          'vec3 toYcc(vec3 c){float y=dot(c,Y);return vec3(y,-0.168736*c.r-0.331264*c.g+0.5*c.b,0.5*c.r-0.418688*c.g-0.081312*c.b);}',
+          'vec3 fromYcc(vec3 q){return clamp(vec3(q.x+1.402*q.z,q.x-0.344136*q.y-0.714136*q.z,q.x+1.772*q.y),0.0,1.0);}',
+          'void main(){',
+          ' vec2 uv=gl_FragCoord.xy*u_px;vec4 s=texture2D(u_img,uv);vec3 c=s.rgb;',
+          ' float mk=texture2D(u_msk,uv).a;',
+          ' if(mk<0.02){gl_FragColor=s;return;}',
+          ' if(u_tint>0.5){float tA=mk*0.65;gl_FragColor=vec4(mix(c,vec3(1.0,70.0/255.0,170.0/255.0),tA),s.a);return;}',
+          ' if(u_ks>0.0){',
+          '  vec3 b1=texture2D(u_b1,uv).rgb;float dl=abs(dot(c,L256)-dot(b1,L256))*255.0;',
+          '  float keep=clamp((28.0-dl)/18.0,0.0,1.0);',
+          '  if(keep>0.0){vec3 y0=toYcc(c),y1=toYcc(b1);float kL=mk*u_ks*0.52*keep,kC=mk*u_ks*0.88*keep;',
+          '   c=fromYcc(vec3(mix(y0.x,y1.x,kL),mix(y0.y,y1.y,kC),mix(y0.z,y1.z,kC)));}',
+          ' }',
+          ' if(u_kc>0.0){',
+          '  vec3 b2=texture2D(u_b2,uv).rgb;float dl2=abs(dot(c,L256)-dot(b2,L256))*255.0;',
+          '  float keep2=clamp((42.0-dl2)/28.0,0.0,1.0);',
+          '  c=mix(c,b2,mk*u_kc*0.42*keep2);',
+          ' }',
+          ' if(u_ke>0.0||u_ksh>0.0){',
+          '  vec3 q=toYcc(c);',
+          '  if(u_ke>0.0){float ke=mk*u_ke*0.65;q.y=mix(q.y,u_med.x,ke);q.z=mix(q.z,u_med.y,ke);}',
+          '  if(u_ksh>0.0){float hiW=smoothstep(0.66,0.88,q.x);float shA=hiW*mk*u_ksh;',
+          '   q.x-=shA*0.18*max(0.0,q.x-0.55);q.y=mix(q.y,u_med.x,shA*0.55);q.z=mix(q.z,u_med.y,shA*0.55);}',
+          '  c=fromYcc(q);',
+          ' }',
+          ' if(u_kr>0.0||u_kh!=0.0||u_ksa!=0.0){',
+          '  float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),l=(mx+mn)*0.5,d=mx-mn,hh=0.0,ss=0.0;',
+          '  if(d>1e-6){ss=l>0.5?d/(2.0-mx-mn):d/(mx+mn);hh=(mx==c.r?(c.g-c.b)/d+(c.g<c.b?6.0:0.0):mx==c.g?(c.b-c.r)/d+2.0:(c.r-c.g)/d+4.0)*60.0;}',
+          '  if(u_kr>0.0){float hd=hh>180.0?hh-360.0:hh;float rw=hd<-30.0?0.0:hd<=8.0?1.0:hd>=18.0?0.0:(18.0-hd)/10.0;float kk=mk*u_kr*rw;if(kk>0.0){hd+=(20.0-hd)*kk*0.7;ss*=1.0-0.3*kk;hh=hd;}}',
+          '  if(u_kh!=0.0)hh+=u_kh*mk;',
+          '  if(u_ksa!=0.0)ss=clamp(ss*(1.0+u_ksa*mk),0.0,1.0);',
+          '  if(ss<=0.0)c=vec3(l);else{float h=hh/360.0;float q2=l<0.5?l*(1.0+ss):l+ss-l*ss,p2=2.0*l-q2;c=vec3(h2r(p2,q2,h+1.0/3.0),h2r(p2,q2,h),h2r(p2,q2,h-1.0/3.0));}',
+          ' }',
+          ' if(u_kb>0.0){float k=mk*u_kb;c+=k*0.7*c*(1.0-c);float yl=dot(c,Y);c=yl+(c-yl)*(1.0-0.18*k);}',
+          ' else if(u_kb<0.0){float kd=-mk*u_kb;c*=1.0-kd*0.6*c;}',
+          ' gl_FragColor=vec4(clamp(c,0.0,1.0),s.a);}'
+        ].join('\n');
+        var SKIN_UNI = ['u_img', 'u_msk', 'u_b1', 'u_b2', 'u_px', 'u_med', 'u_ks', 'u_kc', 'u_ke', 'u_ksh', 'u_kr', 'u_kh', 'u_ksa', 'u_kb', 'u_tint'];
+        var S = { allowed: false, off: false, cv: null, gl: null, prog: null, tex: null, mapTex: null, mapRef: null, buf: null, loc: null, skProg: null, skLoc: null, skTex: null, skRefs: null, maxSize: 0, frames: 0, why: '', lastMs: 0 };
         function off(why) { S.off = true; S.why = why || 'off'; release(); }
         function release() {
           var gl = S.gl;
           if (gl) {
-            try { if (S.tex) gl.deleteTexture(S.tex); if (S.mapTex) gl.deleteTexture(S.mapTex); if (S.buf) gl.deleteBuffer(S.buf); if (S.prog) gl.deleteProgram(S.prog); } catch (e) { }
+            try {
+              if (S.tex) gl.deleteTexture(S.tex); if (S.mapTex) gl.deleteTexture(S.mapTex); if (S.buf) gl.deleteBuffer(S.buf); if (S.prog) gl.deleteProgram(S.prog);
+              if (S.skProg) gl.deleteProgram(S.skProg);
+              if (S.skTex) S.skTex.forEach(function (t) { if (t) gl.deleteTexture(t); });
+            } catch (e) { }
             try { var lc = gl.getExtension('WEBGL_lose_context'); if (lc) lc.loseContext(); } catch (e) { }
           }
           if (S.cv) { S.cv.width = 1; S.cv.height = 1; }
-          S.gl = null; S.cv = null; S.prog = null; S.tex = null; S.mapTex = null; S.mapRef = null; S.buf = null; S.loc = null;
+          S.gl = null; S.cv = null; S.prog = null; S.tex = null; S.mapTex = null; S.mapRef = null; S.buf = null; S.loc = null; S.skProg = null; S.skLoc = null; S.skTex = null; S.skRefs = null;
         }
         function sh(gl, type, src) {
           var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
@@ -385,7 +521,7 @@
             gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
             gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
             var mapTex = mkTex(gl, gl.LINEAR);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, new Uint8Array([128]));
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
             var tex = mkTex(gl, gl.NEAREST);
             var loc = {};
             UNI.forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n) || gl.getUniformLocation(prog, n + '[0]'); });
@@ -410,10 +546,19 @@
             if (S.cv.width !== w || S.cv.height !== h) { S.cv.width = w; S.cv.height = h; }
             if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) return false;   // the browser capped it
             gl.viewport(0, 0, w, h);
-            if (P.needMap && map !== S.mapRef) {
+            gl.useProgram(S.prog);
+            if (P.needMap) {
               gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, S.mapTex);
-              gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, map.w, map.h, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, map.data);
-              S.mapRef = map;
+              if (map !== S.mapRef) {
+                if (map.rgba) {
+                  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, map.w, map.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, map.rgba);
+                } else {
+                  var rg = new Uint8Array(map.w * map.h * 4);
+                  for (var mi = 0; mi < map.w * map.h; mi++) { rg[mi * 4] = map.data[mi]; rg[mi * 4 + 1] = (map.dark || map.data)[mi]; rg[mi * 4 + 2] = (map.tex || map.data)[mi]; rg[mi * 4 + 3] = 255; }
+                  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, map.w, map.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, rg);
+                }
+                S.mapRef = map;
+              }
             }
             gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.tex);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
@@ -425,7 +570,7 @@
             gl.uniform1f(L.u_cf, P.cf); gl.uniform1f(L.u_sf, P.sf); gl.uniform1f(L.u_vib, P.vib); gl.uniform1f(L.u_wo, P.wo / 255);
             gl.uniform1f(L.u_hasWb, P.hasWb ? 1 : 0); gl.uniform3f(L.u_wb, P.wb[0], P.wb[1], P.wb[2]);
             gl.uniform1f(L.u_sp, P.sp);
-            gl.uniform1f(L.u_cla, P.cla); gl.uniform1f(L.u_dhz, P.dhz); gl.uniform1f(L.u_vig, P.vig); gl.uniform1f(L.u_grn, P.grn);
+            gl.uniform1f(L.u_cla, P.cla); gl.uniform1f(L.u_tex, P.tex); gl.uniform1f(L.u_dhz, P.dhz); gl.uniform1f(L.u_vig, P.vig); gl.uniform1f(L.u_grn, P.grn);
             gl.uniform1f(L.u_map_on, P.needMap ? 1 : 0); gl.uniform1f(L.u_mix, P.mixOn ? 1 : 0);
             gl.uniform1fv(L.u_mh, new Float32Array(P.mh)); gl.uniform1fv(L.u_ms, new Float32Array(P.ms)); gl.uniform1fv(L.u_ml, new Float32Array(P.ml));
             gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -438,11 +583,76 @@
           if (S.frames > 1 && w * h <= 1400000 && ms > 250) off('slow (' + Math.round(ms) + ' ms)');
           return true;
         }
+        function initSkin() {
+          if (S.skProg) return true;
+          if (!init()) return false;
+          var gl = S.gl;
+          try {
+            var prog = gl.createProgram();
+            gl.attachShader(prog, sh(gl, gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl, gl.FRAGMENT_SHADER, SKIN_FS));
+            gl.linkProgram(prog);
+            if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'skin link');
+            gl.useProgram(prog);
+            var pl = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(pl); gl.vertexAttribPointer(pl, 2, gl.FLOAT, false, 0, 0);
+            var loc = {};
+            SKIN_UNI.forEach(function (n) { loc[n] = gl.getUniformLocation(prog, n); });
+            gl.uniform1i(loc.u_img, 0); gl.uniform1i(loc.u_msk, 2); gl.uniform1i(loc.u_b1, 3); gl.uniform1i(loc.u_b2, 4);
+            var skTex = [];
+            for (var si = 0; si < 3; si++) {
+              gl.activeTexture(gl.TEXTURE2 + si);
+              var tx = mkTex(gl, gl.LINEAR);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+              skTex.push(tx);
+            }
+            gl.activeTexture(gl.TEXTURE0);
+            S.skProg = prog; S.skLoc = loc; S.skTex = skTex; S.skRefs = [null, null, null];
+            gl.useProgram(S.prog);
+            return true;
+          } catch (e) { return false; }
+        }
+        // Runs skin retouching on the GPU using pre-built mask / blur canvases. Returns false when CPU must handle it.
+        function applySkin(c, maskCv, blur1Cv, blur2Cv, o) {
+          if (!c || !maskCv || !o || !initSkin()) return false;
+          var w = c.width, h = c.height;
+          if (w < 2 || h < 2 || w > S.maxSize || h > S.maxSize) return false;
+          var gl = S.gl, L = S.skLoc;
+          try {
+            if (S.cv.width !== w || S.cv.height !== h) { S.cv.width = w; S.cv.height = h; }
+            if (gl.drawingBufferWidth !== w || gl.drawingBufferHeight !== h) return false;
+            gl.viewport(0, 0, w, h);
+            gl.useProgram(S.skProg);
+            gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, S.tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+            var cvs = [maskCv, blur1Cv, blur2Cv];
+            for (var ti = 0; ti < 3; ti++) {
+              if (!cvs[ti]) continue;
+              gl.activeTexture(gl.TEXTURE2 + ti); gl.bindTexture(gl.TEXTURE_2D, S.skTex[ti]);
+              var tag = cvs[ti]._pbKey;
+              if (!tag || tag !== S.skRefs[ti]) {
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cvs[ti]);
+                S.skRefs[ti] = tag || null;
+              }
+            }
+            gl.uniform2f(L.u_px, 1 / w, 1 / h);
+            gl.uniform2f(L.u_med, o.medCb || 0, o.medCr || 0);
+            gl.uniform1f(L.u_ks, o.ks || 0); gl.uniform1f(L.u_kc, o.kc || 0);
+            gl.uniform1f(L.u_ke, o.ke || 0); gl.uniform1f(L.u_ksh, o.ksh || 0);
+            gl.uniform1f(L.u_kr, o.kr || 0); gl.uniform1f(L.u_kh, o.kh || 0);
+            gl.uniform1f(L.u_ksa, o.ksa || 0); gl.uniform1f(L.u_kb, o.kb || 0);
+            gl.uniform1f(L.u_tint, o.tint ? 1 : 0);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            if (gl.getError() !== gl.NO_ERROR) return false;
+            var ctx = c.getContext('2d', { willReadFrequently: true });
+            ctx.save(); ctx.globalCompositeOperation = 'copy'; ctx.drawImage(S.cv, 0, 0); ctx.restore();
+            return true;
+          } catch (e) { return false; }
+        }
         return {
           open: function () { S.allowed = true; },                 // Desk editor opened: the GPU may be used
           close: function () { S.allowed = false; release(); },     // editor closed: give the GPU back
           ready: function () { return S.allowed && !S.off; },
           apply: apply,
+          applySkin: applySkin,
           status: function () { return { allowed: S.allowed, off: S.off, why: S.why, live: !!S.gl, maxSize: S.maxSize, frames: S.frames, lastMs: Math.round(S.lastMs * 10) / 10 }; }
         };
       })();

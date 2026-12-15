@@ -2335,8 +2335,8 @@ class RovingStudioController(
         val addScroll = HorizontalScrollView(activity).apply { isHorizontalScrollBarEnabled = false }
         val addRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         val kinds = listOf(
-            "p0" to "+ Person", "p1" to "+ Background",
-            "ff" to "+ Face", "fk" to "+ Body", "fh" to "+ Hair", "fc" to "+ Clothes",
+            "fs" to "+ All skin", "p0" to "+ Person", "p1" to "+ Background",
+            "ff" to "+ Face", "fk" to "+ Neck/Body", "fh" to "+ Hair", "fc" to "+ Clothes",
             "b" to "+ Brush", "r" to "+ Radial", "l" to "+ Linear", "c" to "+ Colour", "y" to "+ Luma"
         )
         for ((k, label) in kinds) {
@@ -2364,8 +2364,9 @@ class RovingStudioController(
         val m = org.json.JSONObject().put("t", kind.substring(0, 1)).put("a", org.json.JSONObject())
         when (kind) {
             "p1" -> m.put("i", 1)
-            "ff" -> m.put("pt", "f")
-            "fk" -> m.put("pt", "k")
+            "fs" -> m.put("pt", "s").put("sub", 1)
+            "ff" -> m.put("pt", "f").put("sub", 1)
+            "fk" -> m.put("pt", "k").put("sub", 1)
             "fh" -> m.put("pt", "h")
             "fc" -> m.put("pt", "c")
             "b" -> m.put("s", org.json.JSONArray())

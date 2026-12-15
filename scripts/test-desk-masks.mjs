@@ -5,10 +5,10 @@ const src = readFileSync(new URL('../protected/src/ui/desk-masks.js', import.met
 // Client: "no changes with masking". The red overlay (on when a mask is added) hid the change; moving a mask slider must hide it.
 {
   const ui = readFileSync(new URL('../protected/src/ui/desk-masks-ui.js', import.meta.url), 'utf8');
-  const i = ui.indexOf("DESK_MASK_LOCAL_KEYS.forEach(function (k) {\n            adjBox"), j = ui.indexOf('panel.appendChild(adjBox)', i);
+  const i = ui.indexOf('function addMaskKeySlider('), j = ui.indexOf('panel.appendChild(adjBox)', i);
   if (i < 0 || j < 0 || !/deskEd\.mShow = false/.test(ui.slice(i, j))) { console.error('FAIL: moving a mask slider must hide the red overlay'); process.exit(1); }
 }
-const api = new Function('deskEd', src + '\nreturn { deskMaskReusable, deskMaskKindOf, deskMaskQuick, DESK_MASK_QUICK, DESK_MASK_LOCAL_KEYS, deskMaskClean, deskMasksClean, deskAdjNoHandMasks, deskAdjHasHandMasks, deskEdKeepMasks, deskMaskName, deskHealClean, deskHealOne };');
+const api = new Function('deskEd', src + '\nreturn { deskMaskReusable, deskMaskKindOf, deskMaskQuick, DESK_MASK_QUICK, DESK_MASK_LOCAL_KEYS, deskMaskClean, deskMasksClean, deskAdjNoHandMasks, deskAdjHasHandMasks, deskEdKeepMasks, deskMaskName, deskHealClean, deskHealOne, deskMaskPtClean, deskMaskPtParts, deskMaskIsSkinPt, deskMaskGuidedRefine, deskMaskSkinFeatureGate, deskMaskSubjectFilter };');
 const deskEd = { adj: {} };
 const M = api(deskEd);
 
@@ -95,9 +95,76 @@ assert.equal(M.deskHealClean(Array.from({ length: 99 }, () => [0.5, 0.5, 0.01]))
   for (const [kind, list2] of Object.entries(M.DESK_MASK_QUICK)) for (const [label, vals] of list2) for (const [k, v] of Object.entries(vals)) {
     assert.ok(R[k] && v >= R[k][0] && v <= R[k][1] && v !== 0, kind + ' ' + label + ' ' + k + '=' + v);
   }
-  for (const k of ['p0', 'p1', 'ff', 'fk', 'fh', 'fc', 'b', 'r', 'l', 'c', 'y']) assert.ok(M.deskMaskQuick(k.length > 1 ? (k[0] === 'p' ? { t: 'p', i: k[1] === '1' ? 1 : 0 } : { t: 'f', pt: k[1] }) : { t: k }).length >= 2, k);
+  for (const k of ['p0', 'p1', 'fs', 'ff', 'fk', 'fh', 'fc', 'b', 'r', 'l', 'c', 'y']) assert.ok(M.deskMaskQuick(k.length > 1 ? (k[0] === 'p' ? { t: 'p', i: k[1] === '1' ? 1 : 0 } : { t: 'f', pt: k[1] }) : { t: k }).length >= 2, k);
   // A quick change makes the mask count (not "not used yet").
   assert.ok(M.deskMaskClean({ t: 'f', pt: 'f', a: Object.assign({}, M.DESK_MASK_QUICK.ff[0][1]) }, true));
+  assert.ok(M.deskMaskClean({ t: 'f', pt: 's', sub: 1, a: Object.assign({}, M.DESK_MASK_QUICK.fs[0][1]) }, true));
+}
+// All skin (Face + Neck), multi-part toggles, subject focus, bokeh & skin sliders inside masks.
+{
+  assert.equal(M.deskMaskPtClean('s'), 's');
+  assert.equal(M.deskMaskPtClean('fk'), 's');
+  assert.equal(M.deskMaskPtClean('kf'), 's');
+  assert.equal(M.deskMaskPtClean('fkh'), 'fkh');
+  assert.equal(M.deskMaskPtClean('zz'), 'f');
+  assert.deepEqual(M.deskMaskPtParts('s'), ['f', 'k']);
+  assert.equal(M.deskMaskName({ t: 'f', pt: 's' }), 'All skin (Face + Neck)');
+  assert.equal(M.deskMaskName({ t: 'f', pt: 'fkh' }), 'Skin + Hair');
+  assert.ok(M.deskMaskIsSkinPt('s') && M.deskMaskIsSkinPt('f') && M.deskMaskIsSkinPt('k') && !M.deskMaskIsSkinPt('h'));
+  const skMask = M.deskMaskClean({ t: 'f', pt: 'fk', sub: 1, a: { skb: 30, ske: 45, sksh: 25, tex: 20 } }, true);
+  assert.deepEqual(skMask, { t: 'f', pt: 's', sub: 1, a: { tex: 20, skb: 30, ske: 45, sksh: 25 } });
+  const bgBokeh = M.deskMaskClean({ t: 'p', i: 1, a: { blr: 55, dhz: 25 } }, true);
+  assert.deepEqual(bgBokeh, { t: 'p', i: 1, a: { dhz: 25, blr: 55 } });
+}
+// Guided edge refinement snaps blurry AI mask transition to a sharp subject/backdrop luminance boundary (zero halo).
+{
+  const W = 40, H = 20, lum = new Float32Array(W * H), prob = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    lum[y * W + x] = x < 20 ? 0.35 : 0.95;                           // sharp dark subject on left, bright white wall on right
+    prob[y * W + x] = x < 16 ? 1 : x > 24 ? 0 : (24 - x) / 8;        // blurry 8px AI ramp spilling onto white wall
+  }
+  const ref = M.deskMaskGuidedRefine(prob, lum, W, H, 3, 0.006);
+  const inside = ref[10 * W + 18], outside = ref[10 * W + 22];       // 2px inside vs 2px outside the true edge
+  assert.ok(inside > 0.85 && outside < 0.15, 'guided filter snaps mask tightly to edge: inside=' + inside.toFixed(2) + ' outside=' + outside.toFixed(2));
+}
+// Adaptive eye / eyebrow / sclera / lip / non-skin protection works for both fair and deep skin tones.
+{
+  for (const [label, skinRgb, eyeRgb] of [['fair', [230, 188, 162], [30, 24, 22]], ['deep', [120, 78, 58], [18, 14, 12]]]) {
+    const W = 24, H = 24, rgba = new Uint8ClampedArray(W * H * 4), prob = new Float32Array(W * H).fill(1), rawF = new Uint8Array(W * H).fill(240);
+    for (let i = 0; i < W * H; i++) { rgba[i * 4] = skinRgb[0]; rgba[i * 4 + 1] = skinRgb[1]; rgba[i * 4 + 2] = skinRgb[2]; rgba[i * 4 + 3] = 255; }
+    // Plant dark eye/brow patch, white sclera patch, vivid red lip patch, and blue collar spillover patch
+    const paint = (x0, y0, col) => { for (let y = y0; y < y0 + 3; y++) for (let x = x0; x < x0 + 3; x++) { const p = (y * W + x) * 4; rgba[p] = col[0]; rgba[p + 1] = col[1]; rgba[p + 2] = col[2]; } };
+    paint(4, 4, eyeRgb); paint(10, 4, [242, 242, 244]); paint(16, 4, [215, 45, 70]); paint(4, 16, [55, 95, 190]);
+    const g = M.deskMaskSkinFeatureGate(prob, rgba, rawF, W, H);
+    const cheek = g[12 * W + 12], eye = g[5 * W + 5], sclera = g[5 * W + 11], lip = g[5 * W + 17], collar = g[17 * W + 5];
+    assert.ok(cheek > 0.85, label + ' cheek skin stays high: ' + cheek.toFixed(2));
+    assert.ok(eye < 0.2, label + ' eye/brow protected: ' + eye.toFixed(2));
+    assert.ok(sclera < 0.35, label + ' eye white protected: ' + sclera.toFixed(2));
+    assert.ok(lip < 0.7, label + ' vivid lip attenuated: ' + lip.toFixed(2));
+    assert.ok(collar < 0.15, label + ' blue collar excluded: ' + collar.toFixed(2));
+  }
+}
+// Main-subject filter keeps foreground subject (face + neck + below-sleeve arm) and drops distant bystanders; keeps couples/groups.
+{
+  const W = 80, H = 80, rawF = new Uint8Array(W * H), rawK = new Uint8Array(W * H);
+  const fill = (arr, x0, y0, x1, y1, v) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) arr[y * W + x] = v; };
+  fill(rawF, 30, 12, 48, 32, 240);   // big center subject face (19x21 = 399 px)
+  fill(rawK, 34, 33, 44, 42, 240);   // connected neck
+  fill(rawK, 26, 56, 33, 72, 240);   // main subject's forearm below shirt sleeve
+  fill(rawF, 66, 28, 72, 36, 240);   // small distant bystander face on right (7x9 = 63 px < 30% of 399)
+  fill(rawK, 66, 37, 72, 46, 240);   // bystander neck/arm
+  fill(rawK, 2, 34, 8, 46, 240);     // faceless turned-away bystander on far left
+  const sub = M.deskMaskSubjectFilter(rawF, rawK, W, H);
+  assert.ok(sub, 'subject filter returned mask');
+  assert.ok(sub[22 * W + 39] > 0.9, 'center face kept');
+  assert.ok(sub[37 * W + 39] > 0.9, 'connected neck kept');
+  assert.ok(sub[64 * W + 29] > 0.85, 'subject forearm kept');
+  assert.ok(sub[32 * W + 69] < 0.1, 'small distant bystander dropped: ' + sub[32 * W + 69].toFixed(2));
+  assert.ok(sub[40 * W + 5] < 0.1, 'far-left turned-away bystander dropped: ' + sub[40 * W + 5].toFixed(2));
+  // Group/couple shot: second equally large foreground face is kept too!
+  fill(rawF, 8, 14, 24, 32, 240);
+  const grp = M.deskMaskSubjectFilter(rawF, rawK, W, H);
+  assert.ok(grp[22 * W + 39] > 0.9 && grp[22 * W + 16] > 0.9, 'both people in a foreground couple/group kept');
 }
 console.log('OK: desk masks clean, save and keep correctly.');
 

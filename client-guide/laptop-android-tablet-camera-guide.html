@@ -634,7 +634,7 @@
     <p class="eyebrow">Step-by-Step Setup Guide · Online &amp; Offline Ready</p>
     <h1>Laptop &rarr; <em>Android, Huawei or iPad</em><br>Guest Screen &amp; Camera Bridge</h1>
     <p class="lead">
-      Start from your <b>laptop</b> (Desktop App or Online Website + Print Helper), then open Bridge mode on your
+      Start from your <b>laptop</b> (Desktop App or Online Website + Print Helper), connect over <b>Wi-Fi, Laptop Hotspot, or wired USB Tethering</b> (Android / Huawei on Windows), then open Bridge mode on your
       <b>Android tablet, Huawei tablet or iPad</b> and pair with one QR scan. It works whether the tablet is on its first
       (activation) screen or already running the booth.
     </p>
@@ -650,7 +650,7 @@
 
 <main class="wrap">
   <nav class="toc" aria-label="Guide sections">
-    <a href="#step-connect"><b>Step 1</b><span>Connect Wi-Fi</span></a>
+    <a href="#step-connect"><b>Step 1</b><span>Wi-Fi or USB</span></a>
     <a href="#step-laptop"><b>Step 2</b><span>Open QR on Laptop</span></a>
     <a href="#step-tablet"><b>Step 3</b><span>Android / Huawei</span></a>
     <a href="#step-ipad"><b>Step 3</b><span>iPad</span></a>
@@ -658,17 +658,17 @@
     <a href="#fixes"><b>Step 5</b><span>Offline &amp; Timeout Fixes</span></a>
   </nav>
 
-  <!-- STEP 1: WI-FI CONNECTION -->
+  <!-- STEP 1: CONNECTION OPTIONS -->
   <section class="part" id="step-connect">
     <p class="kicker">Step 1 · Link Laptop &amp; Tablet / iPad First</p>
-    <h2>Connect Both Devices on Wi-Fi (Online or Offline)</h2>
+    <h2>Connect Over Wi-Fi or Wired USB Tethering</h2>
     <p class="why">
-      Before scanning the QR code, connect your laptop and your tablet or iPad using <b>one</b> of these two reliable Wi-Fi methods:
+      Before scanning the QR code, link your laptop and your tablet or iPad using <b>one</b> of these three methods:
     </p>
 
-    <div class="grid-2">
+    <div class="grid-3">
       <div class="panel-ok">
-        <h3>Option A · Same Wi-Fi Router <span class="tag ok">Recommended · Online or Offline</span></h3>
+        <h3>Option A · Same Wi-Fi Router <span class="tag ok">Online or Offline</span></h3>
         <ol>
           <li>Connect <b>both the laptop and the tablet or iPad</b> to the <b>exact same Wi-Fi router / SSID</b> (works with internet OR your own offline pocket router).</li>
           <li>Avoid hotel/mall &ldquo;Guest Wi-Fi&rdquo; that blocks device-to-device traffic.</li>
@@ -677,11 +677,20 @@
       </div>
 
       <div class="panel-blue">
-        <h3>Option B · Laptop Booth Wi-Fi / Mobile Hotspot <span class="tag blue">100% Offline · No Router Needed</span></h3>
+        <h3>Option B · Laptop Booth Wi-Fi / Hotspot <span class="tag blue">100% Offline · No Router</span></h3>
         <ol>
           <li>Turn ON your laptop&rsquo;s <b>Mobile Hotspot / Booth Wi-Fi</b>.</li>
           <li>Connect your tablet or iPad to that laptop Wi-Fi name.</li>
           <li>No venue router needed — stays private and works 100% offline.</li>
+        </ol>
+      </div>
+
+      <div class="panel-warm">
+        <h3>Option C · Wired USB Tethering <span class="tag amber">Android / Huawei · Windows</span></h3>
+        <ol>
+          <li>Plug a <b>USB data cable</b> between your Android or Huawei tablet and a Windows laptop, then switch ON <b>USB tethering</b> in tablet Settings.</li>
+          <li>Most stable in crowded venues with heavy Wi-Fi interference and keeps the tablet powered.</li>
+          <li>Follow the <a href="#usb-tethering">step-by-step wired USB Tethering guide below &darr;</a>.</li>
         </ol>
       </div>
     </div>
@@ -689,8 +698,90 @@
     <div class="callout amber">
       <h3>Two Quick Tips Before You Pair:</h3>
       <p>
-        &bull; <b>Do not use USB Tethering:</b> An iPad cannot use it at all, and many Android / Huawei tablets either disable it or block the Guest Screen over it. Always connect via <b>Same Wi-Fi Router</b> or <b>Laptop Booth Wi-Fi / Hotspot</b> (you can still plug a charger or power bank into the tablet to keep it charged).<br>
-        &bull; <b>If your Android tablet was used standalone before:</b> Make sure <b>&ldquo;Make this tablet the booth Wi-Fi&rdquo;</b> (in tablet Setup &rarr; 6 Share) is switched <b>OFF</b> so the tablet stays connected to your router or laptop Wi-Fi.
+        &bull; <b>iPad &amp; Mac note:</b> An <b>iPad</b> cannot use USB tethering at all — always connect iPads via <b>Option A or Option B (Wi-Fi / Hotspot)</b>. Most <b>Macs</b> also lack built-in Android RNDIS USB tethering drivers, so use Wi-Fi / Hotspot on MacBooks too.<br>
+        &bull; <b>If your Android tablet was used standalone before:</b> Make sure <b>&ldquo;Make this tablet the booth Wi-Fi&rdquo;</b> (in tablet Setup &rarr; 6 Share) is switched <b>OFF</b> so the tablet stays connected to your router, laptop Wi-Fi, or USB cable.
+      </p>
+    </div>
+  </section>
+
+  <!-- STEP 1B: WIRED USB TETHERING WALKTHROUGH -->
+  <section class="part" id="usb-tethering">
+    <p class="kicker">Option C Walkthrough · Wired USB Tethering (Android &amp; Huawei on Windows)</p>
+    <h2>How to Connect Using Wired USB Tethering</h2>
+    <p class="why">
+      Use a direct USB cable with <b>photobooth4u Desktop (Windows)</b> or the <b>Online Website + Print Helper (v1.1.21+)</b>.
+      Enable USB Tethering <b>before</b> scanning the pairing QR so the laptop includes the wired address first.
+    </p>
+
+    <ol class="steps">
+      <li>
+        <span class="n">1</span>
+        <div>
+          <h3>Plug in a data-capable USB cable first</h3>
+          <p>
+            Connect your Android or Huawei tablet straight to a USB port on your Windows laptop using a <b>data-capable USB-C / USB cable</b>
+            (charge-only cables will not work, and avoid unpowered USB hubs).
+          </p>
+        </div>
+      </li>
+      <li>
+        <span class="n">2</span>
+        <div>
+          <h3>Switch ON USB Tethering on the tablet</h3>
+          <p>
+            Many tablets keep <b>USB tethering</b> greyed out until the USB cable is plugged in. Open your tablet&rsquo;s Settings and turn it ON:<br>
+            &bull; <b>Samsung Galaxy Tab:</b> <b>Settings &rarr; Connections &rarr; Mobile Hotspot and Tethering &rarr; USB tethering</b><br>
+            &bull; <b>Huawei / HarmonyOS (MatePad):</b> <b>Settings &rarr; Mobile network &rarr; Personal hotspot &rarr; More &rarr; USB tethering</b><br>
+            &bull; <b>Xiaomi / Redmi / Generic Android:</b> <b>Settings &rarr; Portable hotspot &rarr; USB tethering</b> (or <b>Settings &rarr; Network &amp; internet &rarr; Hotspot &amp; tethering &rarr; USB tethering</b>)<br>
+            <i>Note: Some Wi-Fi-only tablets hide or disable USB Tethering in firmware. If it is missing or stays greyed out, connect over Wi-Fi using Option A or Option B above.</i>
+          </p>
+        </div>
+      </li>
+      <li>
+        <span class="n">3</span>
+        <div>
+          <h3>Turn tablet Wi-Fi OFF &amp; Mobile Data OFF</h3>
+          <p>
+            On the tablet, turn <b>Wi-Fi OFF</b> and <b>Mobile Data OFF</b> (or switch <b>Airplane Mode ON</b> if your tablet still lets you toggle USB tethering ON afterward).
+            This prevents the tablet&rsquo;s Guest Screen from routing through Wi-Fi or 4G instead of the USB cable. Also keep <b>Make this tablet the booth Wi-Fi</b> <b>OFF</b> in the booth app.
+          </p>
+        </div>
+      </li>
+      <li>
+        <span class="n">4</span>
+        <div>
+          <h3>Wait 5&ndash;10 seconds for the laptop QR to update</h3>
+          <p>
+            Windows creates a wired adapter (often named <code>Remote NDIS</code>, <code>Ethernet 2</code>, or <code>Ethernet 3</code>), and <b>photobooth4u</b> automatically prioritizes that wired address at the top of the QR in <b>Setup &rarr; 7 Session &rarr; Display &amp; lock &rarr; Guest screen</b> within ~10 seconds.
+            If the QR was already open on your laptop before you plugged in, click <b>New pairing code</b> (or reopen Guest screen) to refresh it immediately.
+          </p>
+        </div>
+      </li>
+      <li>
+        <span class="n">5</span>
+        <div>
+          <h3>Allow Windows Firewall on Private &amp; Public networks</h3>
+          <p>
+            Windows classifies new USB tethering adapters as a <b>Public</b> network. When Windows Defender Firewall prompts for <b>photobooth4u</b> or <b>Print Helper</b>, tick both <b>Private &amp; Public</b> and click <b>Allow</b> (reinstalling Desktop or clicking <b>Fix Hotspot Firewall</b> in Print Station also opens ports <code>47777&ndash;47797</code> automatically).
+          </p>
+        </div>
+      </li>
+      <li>
+        <span class="n">6</span>
+        <div>
+          <h3>Open Bridge mode on the tablet &amp; scan the QR</h3>
+          <p>
+            Open <b>Laptop Guest Screen + Camera Bridge</b> on the tablet (<a href="#step-tablet">Step 3</a>) and scan the laptop&rsquo;s QR (<a href="#step-scan">Step 4</a>).
+            Once paired, the laptop shows green: <b>Connected: [Tablet Name] (Guest Screen + Camera ready) &middot; over USB Tether</b> (or <b>over USB tether / Ethernet</b>).
+          </p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="callout blue">
+      <h3>Guests still scan QR codes normally while the tablet is wired</h3>
+      <p>
+        Turning Wi-Fi OFF only applies to the tablet. Your Windows laptop can still keep its <b>Booth Wi-Fi / Mobile Hotspot</b> ON for guests&rsquo; phone QR downloads (Offline mode), or stay connected to venue Wi-Fi / router (Online mode), while the tablet runs steadily over the USB cable.
       </p>
     </div>
   </section>
@@ -747,7 +838,7 @@
             <i></i><i class="w"></i><i></i><i></i><i></i>
           </div>
           <div style="flex:1;min-width:200px;font-size:13.5px;color:var(--dim);">
-            1. Connect both devices to the <b>same Wi-Fi router</b> (online or offline) or the laptop&rsquo;s <b>Booth Wi-Fi / Hotspot</b>.<br>
+            1. Connect both devices to the <b>same Wi-Fi router</b> (online or offline), the laptop&rsquo;s <b>Booth Wi-Fi / Hotspot</b>, or wired <b>USB Tethering</b> (Android / Huawei on Windows).<br>
             2. On the tablet or iPad, open <b>Laptop Guest + Camera Bridge</b> (Step 3 below) and scan this QR.<br>
             <code>http://192.168.1.42:47777/bridge/a9f3...</code>
           </div>
@@ -1014,7 +1105,7 @@
           <tr>
             <td>Tablet or iPad says &ldquo;Timed out reaching 192.168.x.x:47777&rdquo; or can&rsquo;t reach the laptop</td>
             <td>
-              1. Confirm both devices are on the <b>same Wi-Fi network</b> (or the tablet is connected to the laptop&rsquo;s <b>Booth Wi-Fi / Mobile Hotspot</b>), and keep <b>USB Tethering OFF</b>.<br>
+              1. Confirm both devices are on the <b>same Wi-Fi network</b> (or the tablet is connected to the laptop&rsquo;s <b>Booth Wi-Fi / Mobile Hotspot</b>), and keep <b>USB Tethering OFF</b> when pairing wirelessly. (If using wired USB Tethering instead, turn tablet <b>Wi-Fi OFF</b> and <b>Mobile Data OFF</b> and refresh the QR.)<br>
               2. On Windows, open <b>Settings &rarr; Network &amp; internet &rarr; Wi-Fi &rarr; [your Wi-Fi]</b> and change Network profile type to <b>Private</b> (or allow photobooth4u / Print Helper on both Private &amp; Public in Windows Firewall).<br>
               3. On your router / pocket Wi-Fi, turn <b>AP Isolation / Client Isolation OFF</b>.<br>
               4. On an offline tablet with a SIM card, turn <b>Airplane Mode ON &rarr; Wi-Fi back ON</b>, and tap <b>Stay connected</b> if Android says &ldquo;No internet&rdquo;.<br>
@@ -1054,7 +1145,12 @@
           <tr>
             <td>USB Tethering does not connect or times out</td>
             <td>
-              An iPad cannot use USB tethering at all, and Android / Huawei tablets restrict local Guest Screen traffic over it. Turn <b>USB Tethering OFF</b> and use <b>Step 1 Option A (Same Wi-Fi Router — online or offline pocket router)</b> or <b>Option B (Laptop Booth Wi-Fi / Mobile Hotspot)</b> instead.
+              1. Confirm you are pairing an <b>Android / Huawei tablet with a Windows laptop</b> (an iPad cannot use USB tethering at all, and Macs usually lack RNDIS USB tethering drivers).<br>
+              2. Use a <b>data-capable USB cable</b> (not charge-only) and verify <b>USB tethering</b> is switched ON in tablet Settings. (If your Wi-Fi-only tablet hides or disables it, use <b>Option A</b> or <b>Option B</b> over Wi-Fi instead.)<br>
+              3. Turn tablet <b>Wi-Fi OFF</b> and <b>Mobile Data OFF</b> so the Guest Screen does not try to load over another network.<br>
+              4. Wait 5&ndash;10 seconds after enabling USB tethering (or click <b>New pairing code</b> on the laptop) so the pairing QR updates to the wired address <b>before</b> scanning.<br>
+              5. Allow <b>photobooth4u</b> / <b>Print Helper</b> on both <b>Private &amp; Public</b> networks in Windows Firewall (Windows labels USB tether adapters as Public).<br>
+              6. Note: A few Android / Huawei tablet firmwares still restrict local Guest Screen WebView traffic over USB tethering — if yours connects Camera only or still times out after steps 1&ndash;5, switch USB Tethering OFF and use <b>Option A (Same Wi-Fi Router)</b> or <b>Option B (Laptop Booth Wi-Fi / Mobile Hotspot)</b>.
             </td>
           </tr>
           <tr>

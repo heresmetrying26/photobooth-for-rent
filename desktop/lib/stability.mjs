@@ -271,6 +271,16 @@ export function evaluateGraphicsMode({ dataDir, argv = [], now = Date.now(), pla
     }
   }
 
+  // Earlier builds (<= 1.1.187) passed renderer OOM stops into recordGpuCrash, locking 8 GB laptops into
+  // 30-day Safe Graphics where Canvas 2D surfaces move out of GPU VRAM into the Tab renderer and worsen OOMs.
+  // Heal any trapped laptop automatically on upgrade (manualSafe === true still wins below).
+  if (st.safeAt && /^gpu-crash:.*oom/i.test(String(st.lastReason || ''))) {
+    st.safeAt = 0;
+    st.lastReason = '';
+    st.crashes = [];
+    dirty = true;
+  }
+
   let safe = false;
   let reason = 'normal';
   if (cliSafe) {
@@ -359,6 +369,11 @@ export function markStartupReady(dataDir) {
 /** Records a GPU child-process crash; activates Safe Graphics on 2nd crash in 7 days (or 1st after a hang). */
 export function recordGpuCrash({ dataDir, reason = '', safe = false, now = Date.now() }) {
   const st = readGraphicsState(dataDir);
+  // Out-of-memory stops are never a graphics-driver crash; Safe Graphics moves canvas buffers into
+  // the renderer process and makes OOMs more likely.
+  if (/\boom\b|renderer-oom/i.test(String(reason || ''))) {
+    return { switchedToSafe: false, count: st.crashes.length, state: st };
+  }
   st.clearCache = true;
   if (safe || st.manualSafe === false) {
     writeGraphicsState(dataDir, st);

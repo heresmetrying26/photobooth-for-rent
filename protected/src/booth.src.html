@@ -34787,6 +34787,19 @@
                 id="saveNoFilterToggle"></label>
             <p class="panel-hint" style="margin-top:6px;">Saves clean un-filtered copies (named &ldquo;_nofilter&rdquo;) alongside filtered photos. Prints keep the filter.</p>
           </div>
+          <div class="sub-group" id="gdBox" style="margin-top:12px; display:none;">
+            <p class="sub-label">Save photos to my own Google Drive</p>
+            <p class="panel-hint" id="gdLead" style="margin-top:6px;">Connect once and every photo is also saved in <b>your</b> Google Drive, in a folder called <b>photobooth4u</b>. Your Drive keeps them until you delete them.</p>
+            <p class="panel-hint" id="gdStatus" style="display:none; margin-top:6px; font-weight:700;"></p>
+            <p class="panel-hint" id="gdLinkRow" style="display:none; margin-top:6px;"><a id="gdFolderLink" href="#" target="_blank" rel="noopener">Open the folder in Google Drive</a></p>
+            <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px;">
+              <button type="button" class="btn alt" id="gdConnectBtn" style="font-size:13px;padding:9px 14px;border-radius:10px;cursor:pointer;">Connect Google account</button>
+              <button type="button" class="btn alt" id="gdCheckBtn" style="display:none;font-size:13px;padding:9px 14px;border-radius:10px;cursor:pointer;">Check again</button>
+              <button type="button" class="link-btn" id="gdDisconnectBtn" style="display:none;">Disconnect</button>
+            </div>
+            <p class="panel-hint" id="gdWaitRow" style="display:none; margin-top:6px;">Finish signing in with Google in the window that opened. <a id="gdWaitLink" href="#" target="_blank" rel="noopener">Nothing opened? Tap here.</a></p>
+            <p class="panel-hint" style="margin-top:6px;">Guests&rsquo; QR codes and the online gallery keep working for 7 days after the last photo. The copy in your Google Drive stays.</p>
+          </div>
           <div class="sub-group web-only" id="shareEmailBox" style="margin-top:12px;">
             <p class="sub-label">Also send to my email (optional)</p>
             <input type="email" class="label-input" id="shareEmailInput" maxlength="120" placeholder="name@example.com"
@@ -40788,8 +40801,16 @@
           </section>
           <section class="de-sec" data-sec="retouch" role="tabpanel" aria-labelledby="deskEdTab_retouch" hidden>
             <div class="de-box de-skin" id="deskEdSkin">
-              <label class="de-auto-chk" style="margin:0;"><input type="checkbox" id="deskEdSkinOn"><span>&#10024; Skin tone enhance (brighter, softer skin)</span></label>
-              <button type="button" class="desk-btn" style="margin:6px 0 2px;" id="deskEdSkinShow" hidden aria-pressed="false" title="Tap to see which parts of the photo are treated as skin (shown pink). Tap again to hide.">&#9675; Show skin areas</button>
+              <label class="de-auto-chk" style="margin:0;"><input type="checkbox" id="deskEdSkinOn"><span>&#10024; Skin tone enhance (AI face + neck, keeps details crisp)</span></label>
+              <div id="deskEdSkinScopeWrap" hidden style="margin-top:6px;">
+                <div class="de-presets" id="deskEdSkinScope" style="margin:0 0 4px;">
+                  <button type="button" class="desk-btn" data-skm="0" title="AI focuses only on the main foreground subject(s) face and neck, ignoring walls, clothes and distant bystanders">&#127919; Subject(s)</button>
+                  <button type="button" class="desk-btn" data-skm="1" title="AI selects every person's face and neck skin, ignoring walls and clothes">&#128101; All people</button>
+                  <button type="button" class="desk-btn" data-skm="2" title="Classic colour-only skin detection (no AI)">&#127912; Colour only</button>
+                </div>
+                <div class="de-note" id="deskEdSkinAiNote" style="margin:0 0 4px;"></div>
+              </div>
+              <button type="button" class="desk-btn" style="margin:4px 0 2px;" id="deskEdSkinShow" hidden aria-pressed="false" title="Tap to see which parts of the photo are treated as skin (shown pink). Tap again to hide.">&#9675; Show skin areas</button>
               <div id="deskEdSkinSliders" hidden></div>
             </div>
             <div class="de-box de-heal" id="deskEdHeal">
@@ -41748,18 +41769,26 @@
         try {
           if (!blob || !(dpi > 0) || typeof blob.arrayBuffer !== 'function') return blob;
           const d = Math.max(1, Math.min(65535, Math.round(dpi)));
-          const b = new Uint8Array(await blob.arrayBuffer());
-          if (b.length > 24 && b[0] === 0xFF && b[1] === 0xD8) {
+          // Read only the first 400 bytes instead of copying a full 10+ MB JPEG into RAM just to patch 5 header bytes.
+          const canSlice = typeof blob.slice === 'function';
+          const headBlob = canSlice ? blob.slice(0, 400) : blob;
+          const b = new Uint8Array(await headBlob.arrayBuffer());
+          const totalLen = typeof blob.size === 'number' ? blob.size : b.length;
+          if (totalLen > 24 && b.length > 24 && b[0] === 0xFF && b[1] === 0xD8) {
             // JPEG: the JFIF header right after the start marker holds units (1 = dots per inch) and the two densities.
             if (b[2] === 0xFF && b[3] === 0xE0 && b[6] === 0x4A && b[7] === 0x46 && b[8] === 0x49 && b[9] === 0x46 && b[10] === 0) {
               b[13] = 1; b[14] = d >> 8; b[15] = d & 255; b[16] = d >> 8; b[17] = d & 255;
-              return new Blob([b], { type: blob.type || 'image/jpeg' });
+              return canSlice
+                ? new Blob([b, blob.slice(b.length)], { type: blob.type || 'image/jpeg' })
+                : new Blob([b], { type: blob.type || 'image/jpeg' });
             }
             const seg = new Uint8Array([0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46, 0, 1, 1, 1, d >> 8, d & 255, d >> 8, d & 255, 0, 0]);
-            return new Blob([b.subarray(0, 2), seg, b.subarray(2)], { type: blob.type || 'image/jpeg' });
+            return canSlice
+              ? new Blob([b.subarray(0, 2), seg, blob.slice(2)], { type: blob.type || 'image/jpeg' })
+              : new Blob([b.subarray(0, 2), seg, b.subarray(2)], { type: blob.type || 'image/jpeg' });
           }
           const sig = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-          if (b.length > 33 && sig.every(function (v, i) { return b[i] === v; })) {
+          if (totalLen > 33 && b.length > 33 && sig.every(function (v, i) { return b[i] === v; })) {
             // PNG: a pHYs chunk (pixels per metre) right after the IHDR chunk, unless the file already has one.
             for (let q = 8; q + 8 <= b.length && q < 400;) {
               const len = ((b[q] << 24) | (b[q + 1] << 16) | (b[q + 2] << 8) | b[q + 3]) >>> 0;
@@ -41771,7 +41800,9 @@
             for (let k = 0; k < 4; k++) { chunk[8 + k] = (ppm >>> (24 - 8 * k)) & 255; chunk[12 + k] = (ppm >>> (24 - 8 * k)) & 255; }
             chunk[16] = 1;                                   // unit: metre
             const crc = pbCrc32(chunk, 4, 17); for (let k = 0; k < 4; k++) chunk[17 + k] = (crc >>> (24 - 8 * k)) & 255;
-            return new Blob([b.subarray(0, 33), chunk, b.subarray(33)], { type: blob.type || 'image/png' });
+            return canSlice
+              ? new Blob([b.subarray(0, 33), chunk, blob.slice(33)], { type: blob.type || 'image/png' })
+              : new Blob([b.subarray(0, 33), chunk, b.subarray(33)], { type: blob.type || 'image/png' });
           }
         } catch (e) { }
         return blob;
@@ -41871,6 +41902,8 @@
         const isPhotoman = !!(dest && dest.photoman);
         const isMaster = /_master\.png$/i.test(filename || '');   // the operator's lossless copy: belongs to no guest's page
         const guestCode = (!isMaster && (LOCALSHARE || outputMode === 'both') && (gvActive() || outputMode === 'both') && gvFileNum(filename)) ? gvCodeFor(gvFileNum(filename)) : undefined;
+        // A copy in the renter's own Google Drive (Setup > Share > Connect Google account), in the background: never delays or stops this upload.
+        if (!LOCALSHARE && !subfolder && !isPhotoman && blob) { try { if (gdv.connected && !gdv.lost) gdvMirror(blob, filename, folderKey); } catch (e) { } }
         let res;
         if (LOCALSHARE && !TABLET_LOCAL && blob && typeof blob.arrayBuffer === 'function') {
           const q = new URLSearchParams();
@@ -41951,6 +41984,20 @@
           var m = Number(navigator.deviceMemory) || 0, cores = Number(navigator.hardwareConcurrency) || 0;
           if (/iPhone|iPad/i.test(navigator.userAgent || '')) return false;   // iPads: only the app's own low-RAM flag (above)
           return (m > 0 && m <= 3) || (cores > 0 && cores <= 4);
+        } catch (e) { return false; }
+      }
+      // Serialize heavy result-screen jobs (QR flat encode, print, GIF/MP4 encode) and bound caches on low-memory devices,
+      // 8 GB desktop laptops (exact OS RAM from main.mjs), or laptops running in Safe Graphics (software Canvas 2D in Tab RAM).
+      // Timing & cache sizing only — photo, print and GIF quality remain identical on every laptop.
+      function pbSerializeHeavyJobs() {
+        try {
+          if (IS_IOS_APP || pbLowMemDevice()) return true;
+          var d = typeof window !== 'undefined' && window && window.__PB && window.__PB.desktop;
+          if (d) {
+            if (d.safeGraphics) return true;
+            if (typeof d.ramMB === 'number' && d.ramMB > 0 && d.ramMB <= 9000) return true;
+          }
+          return false;
         } catch (e) { return false; }
       }
       function offlineOutputScale(cv, kind) {
@@ -42496,6 +42543,9 @@
             var qpc = document.getElementById('qrPopPhoto');
             if (qpc && (qpc.width || qpc.height)) pbReleaseCanvas(qpc);
           }
+        } catch (e) { }
+        try {
+          if (typeof pbTrimFrameMemory === 'function') pbTrimFrameMemory(true);
         } catch (e) { }
         try {
           if (typeof PM_PUNCH_CACHE !== 'undefined' && PM_PUNCH_CACHE) {
@@ -44298,6 +44348,7 @@
           driveFolderQrPreview.style.display = 'none';
           return;
         }
+        try { gdvWarm(); } catch (e) { }   // renter's own Google Drive: make the event folder there now, before the first guest
         const cached = getCachedFolderUrl();
         if (cached && !LOCALSHARE) {            // the apps always ask (it's instant, and gives the folder's name)
           showDriveFolderPreview(cached);
@@ -44818,35 +44869,51 @@
         }
         // High-quality JPEG: preserves fine high-DPI detail while keeping QR generation and download fast on booth Wi-Fi.
         // Flattened onto white first so any transparent edges don't turn black.
+        var _flatDoneResolve = null;
+        var _flatBusyP = new Promise(function (r) { _flatDoneResolve = r; });
+        _pbFlatBusyPromise = _flatBusyP;
+        var _finishFlatBusy = function () {
+          if (_flatDoneResolve) { var fn = _flatDoneResolve; _flatDoneResolve = null; fn(); }
+          if (_pbFlatBusyPromise === _flatBusyP) _pbFlatBusyPromise = null;
+        };
         const flat = document.createElement('canvas');
-        flat.width = srcCanvas.width; flat.height = srcCanvas.height;
-        const fctx = flat.getContext('2d', { alpha: false });   // opaque: also makes the lossless master a 24-bit PNG
-        fctx.fillStyle = '#ffffff'; fctx.fillRect(0, 0, flat.width, flat.height);
-        fctx.imageSmoothingEnabled = true; fctx.imageSmoothingQuality = 'high';
-        fctx.drawImage(srcCanvas, 0, 0);
-        if (!canReusePreview && srcCanvas !== previewCanvas) pbReleaseCanvas(srcCanvas);
-        const flatW = flat.width, flatH = flat.height;
-        const blob = await pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('print'));
-        if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'uploadLayoutForQR blob ready (' + flatW + 'x' + flatH + ', ' + Math.round((blob ? blob.size : 0) / 1024) + 'KB)', { state: 'start', ms: Math.round(performance.now() - _dgT0), w: flatW, h: flatH, reuse: canReusePreview }, true);
-        if (!blob) {
-          // No picture (out of memory, even after a second try in pbCanvasBlob): say so. It used to be sent three times as
-          // nothing and then kept as an empty file in the waiting list, where it blocked the photos behind it.
-          flat._pbFlatDone = null;
-          pbReleaseCanvas(flat);
-          throw new Error('The photo could not be made because this device is short of memory. Close other apps, or restart the app.');
-        }
-        const cutFrame = (layoutKey === 'myframe' && typeof activeFrame === 'function') ? activeFrame() : null;
-        const hasCutSections = !!(cutFrame && cutFrame.saveCuts && Array.isArray(cutFrame.sections) && cutFrame.sections.length > 1);
-        const needsFlatAfterBlob = !!((driveReady() || LOCALSHARE) && (masterPngOn() || hasCutSections));
+        let blob = null, flatW = 0, flatH = 0, needsFlatAfterBlob = false;
         let flatRefs = 0;
         const retainFlat = () => { flatRefs++; };
         const releaseFlat = () => { if (--flatRefs <= 0) { flat._pbFlatDone = null; pbReleaseCanvas(flat); } };
-        if (needsFlatAfterBlob) {
-          flat._pbFlatDone = releaseFlat;
-        } else {
-          // Release the flattened composite canvas (~19 MB RGBA on 3 GB iPads) BEFORE base64 encoding and IPC upload.
+        try {
+          flat.width = srcCanvas.width; flat.height = srcCanvas.height;
+          const fctx = flat.getContext('2d', { alpha: false });   // opaque: also makes the lossless master a 24-bit PNG
+          fctx.fillStyle = '#ffffff'; fctx.fillRect(0, 0, flat.width, flat.height);
+          fctx.imageSmoothingEnabled = true; fctx.imageSmoothingQuality = 'high';
+          fctx.drawImage(srcCanvas, 0, 0);
+          if (!canReusePreview && srcCanvas !== previewCanvas) pbReleaseCanvas(srcCanvas);
+          flatW = flat.width; flatH = flat.height;
+          blob = await pbCanvasBlob(flat, 'image/jpeg', offlineJpegQuality('print'));
+          if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'uploadLayoutForQR blob ready (' + flatW + 'x' + flatH + ', ' + Math.round((blob ? blob.size : 0) / 1024) + 'KB)', { state: 'start', ms: Math.round(performance.now() - _dgT0), w: flatW, h: flatH, reuse: canReusePreview }, true);
+          if (!blob) {
+            // No picture (out of memory, even after a second try in pbCanvasBlob): say so. It used to be sent three times as
+            // nothing and then kept as an empty file in the waiting list, where it blocked the photos behind it.
+            flat._pbFlatDone = null;
+            pbReleaseCanvas(flat);
+            throw new Error('The photo could not be made because this device is short of memory. Close other apps, or restart the app.');
+          }
+          const cutFrame = (layoutKey === 'myframe' && typeof activeFrame === 'function') ? activeFrame() : null;
+          const hasCutSections = !!(cutFrame && cutFrame.saveCuts && Array.isArray(cutFrame.sections) && cutFrame.sections.length > 1);
+          needsFlatAfterBlob = !!((driveReady() || LOCALSHARE) && (masterPngOn() || hasCutSections));
+          if (needsFlatAfterBlob) {
+            flat._pbFlatDone = releaseFlat;
+          } else {
+            // Release the flattened composite canvas (~19-54 MB RGBA) BEFORE upload, printing, or GIF encoding.
+            flat._pbFlatDone = null;
+            pbReleaseCanvas(flat);
+          }
+        } catch (flatErr) {
           flat._pbFlatDone = null;
           pbReleaseCanvas(flat);
+          throw flatErr;
+        } finally {
+          _finishFlatBusy();
         }
         const label = layoutDef(layoutKey).name + ' Layout';
         // e.g. "1_strip.jpg" / "2_grid.jpg" so files sort cleanly in the folder —
@@ -45067,6 +45134,304 @@
           shareFolderWithEmail();
         });
       })();
+
+      // ---- GDV-BEGIN: a copy of every photo in the renter's OWN Google Drive (Setup > Share > Connect Google account) ----
+      // The renter signs in with Google once, in a browser window; the website keeps the sign-in (encrypted). The booth then asks
+      // /api/gdrive for a short-lived Drive token and puts a copy of each photo into <their Drive>/photobooth4u/<event>/<Prints,
+      // Solo Shots, GIFs...> itself, in the background. Our own upload (guests' QR codes, the gallery, 360, roving) is unchanged and
+      // a failure here never stops a photo: Drive full / connection lost put a small notice on screen with the link to our gallery copy.
+      // Online only (web booth and the laptop app's Online mode); never in the offline apps.
+      var gdv = { avail: false, connected: false, email: '', lost: false, known: false, waiting: false, pollT: null, pollN: 0, statusAt: 0,
+        prep: null, prepP: null, paused: 0, folderUrl: '', state: '', missed: 0, saved: 0, alertKind: '' };
+      function gdvEl(id) { return document.getElementById(id); }
+      // Same sort sub-folders as apps-script/upload.gs (fileCategory_) and desktop/lib/photos.mjs (categoryOf).
+      function gdvCat(name) {
+        var n = String(name || '');
+        if (/_master\.png$/i.test(n)) return 'Masters';
+        if (/\.gif$/i.test(n) || /_gif[._]/i.test(n)) return 'GIFs';
+        if (/\.(mp4|webm|mov|m4v)$/i.test(n) || /^360_|_360\./i.test(n)) return '360 Videos';
+        if (/_solo_\d+/i.test(n)) return 'Solo Shots';
+        return 'Prints';
+      }
+      async function gdvApi(action, extra) {
+        var token = null, deviceId = null;
+        try { token = localStorage.getItem('pb_token'); deviceId = localStorage.getItem('pb_device'); } catch (e) { }
+        try {
+          var res = await fetch('/api/gdrive', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ token: token, deviceId: deviceId, action: action }, extra || {})) });
+          var data = await res.json().catch(function () { return {}; });
+          return { status: res.status, data: data };
+        } catch (e) { return { status: 0, data: {} }; }
+      }
+      function gdvSay(text, kind) {
+        var st = gdvEl('gdStatus');
+        if (!st) return;
+        st.textContent = text || '';
+        st.style.display = text ? '' : 'none';
+        st.style.color = kind === 'bad' ? '#c0392b' : (kind === 'ok' ? '#1e8449' : '');
+      }
+      function gdvRender() {
+        var box = gdvEl('gdBox');
+        if (!box) return;
+        var conn = gdv.connected && !gdv.lost;
+        box.style.display = (!LOCALSHARE && gdv.avail) ? '' : 'none';
+        var cb = gdvEl('gdConnectBtn');
+        cb.style.display = conn ? 'none' : '';
+        cb.textContent = gdv.lost ? 'Reconnect Google account' : (gdv.waiting ? 'Open Google sign-in again' : 'Connect Google account');
+        gdvEl('gdCheckBtn').style.display = conn ? '' : 'none';
+        gdvEl('gdDisconnectBtn').style.display = (conn || gdv.lost) ? '' : 'none';
+        gdvEl('gdWaitRow').style.display = gdv.waiting ? '' : 'none';
+        var line = '', kind = '';
+        if (conn) {
+          line = 'Connected as ' + gdv.email + ' ✓ Every photo is also saved in your Google Drive.'; kind = 'ok';
+          if (gdv.state === 'full') { line = 'Your Google Drive is full' + (gdv.missed ? ': ' + gdv.missed + ' photo' + (gdv.missed === 1 ? ' is' : 's are') + ' only in our gallery for now (kept 7 days)' : '') + '. Free up space or add storage, then tap Check again.'; kind = 'bad'; }
+          else if (gdv.state === 'trouble') { line = 'Connected as ' + gdv.email + '. Google Drive did not answer for ' + gdv.missed + ' photo' + (gdv.missed === 1 ? '' : 's') + ' (they are safe in our gallery for 7 days). Tap Check again.'; kind = 'bad'; }
+        } else if (gdv.lost) {
+          line = 'The Google connection was lost' + (gdv.email ? ' (' + gdv.email + ')' : '') + ', so photos are not being copied to your Drive. Tap Reconnect Google account.'; kind = 'bad';
+        }
+        if (!gdv.waiting) gdvSay(line, kind);
+        var link = gdvEl('gdFolderLink'), row = gdvEl('gdLinkRow');
+        if (conn && gdv.folderUrl) { link.href = gdv.folderUrl; row.style.display = ''; } else row.style.display = 'none';
+      }
+      function gdvOn() { return !LOCALSHARE && gdv.connected && !gdv.lost && Date.now() >= gdv.paused; }
+
+      // What the website knows: is Google sign-in set up, is this code connected, as whom. false = could not ask (not unlocked yet / offline).
+      async function gdvRefreshStatus() {
+        if (LOCALSHARE) return false;
+        gdv.statusAt = Date.now();
+        var r = await gdvApi('status'), d = r.data || {};
+        if (r.status !== 200 || !d.ok) return false;
+        var was = gdv.connected && !gdv.lost;
+        gdv.known = true; gdv.avail = !!d.available;
+        gdv.connected = !!d.connected; gdv.email = String(d.email || ''); gdv.lost = !!d.needsReconnect;
+        if (gdv.connected && !gdv.lost) { if (!was) { gdv.state = ''; gdv.paused = 0; gdv.missed = 0; } }
+        else { gdv.prep = null; gdv.folderUrl = ''; }
+        gdvRender();
+        if (gdv.connected && !gdv.lost) gdvWarm();
+        return true;
+      }
+      function gdvBoot(n) {
+        if (LOCALSHARE) return;
+        gdvRefreshStatus().then(function (ok) { if (!ok && n < 60) setTimeout(function () { gdvBoot(n + 1); }, 20000); }, function () { });
+      }
+
+      // The folder in the renter's Drive for the event typed in Setup, with a short-lived upload token (kept until a minute before it ends).
+      async function gdvPrepareNow(folderKey) {
+        var r = await gdvApi('prepare', { folderKey: folderKey }), d = r.data || {};
+        if (r.status === 200 && d.ok) {
+          gdv.prep = { key: folderKey, token: d.token, exp: Number(d.exp) || 0, folderUrl: d.folderUrl, subs: d.subs || {} };
+          gdv.folderUrl = d.folderUrl;
+          return gdv.prep;
+        }
+        var e = new Error(d.error || 'Could not reach your Google Drive folder');
+        e.code = r.status === 200 ? (d.code || 'google') : (r.status === 0 ? 'net' : 'server');
+        throw e;
+      }
+      function gdvPrepare(folderKey) {
+        var p = gdv.prep;
+        if (p && p.key === folderKey && p.exp - Date.now() > 45000) return Promise.resolve(p);
+        if (!(gdv.prepP && gdv.prepP.key === folderKey)) {
+          var pr = gdvPrepareNow(folderKey);
+          gdv.prepP = { key: folderKey, p: pr };
+          var clear = function () { if (gdv.prepP && gdv.prepP.p === pr) gdv.prepP = null; };
+          pr.then(clear, clear);
+        }
+        return gdv.prepP.p;
+      }
+      function gdvWarm() {
+        if (!gdvOn()) return;
+        var key = '';
+        try { key = rawFolderKey(); } catch (e) { }
+        if (!key) return;
+        gdvPrepare(key).then(function () { gdvRender(); }, function (e) { gdvFailed(e, false); });
+      }
+
+      async function gdvHttpErr(res) {
+        var j = {};
+        try { j = await res.json(); } catch (e) { }
+        var e0 = (j && j.error) || {};
+        var reason = String((e0.errors && e0.errors[0] && e0.errors[0].reason) || e0.status || '');
+        var msg = String(e0.message || ('Google Drive answered ' + res.status));
+        var err = new Error(msg);
+        if (res.status === 401) err.code = 'auth';
+        else if (/storageQuotaExceeded/i.test(reason) || /storage quota/i.test(msg)) err.code = 'quota';
+        else if (res.status === 429 || /rateLimit/i.test(reason)) err.code = 'rate';
+        else err.code = 'google';
+        return err;
+      }
+      async function gdvFetch(u, init) {
+        try { return await fetch(u, init); }
+        catch (e) { var ne = new Error('No connection to Google Drive'); ne.code = 'net'; throw ne; }
+      }
+      // One file into one Drive folder. The same name and size already there means an earlier try that landed (the booth retries
+      // when no answer came back), so it is not saved twice.
+      async function gdvPut(token, parent, name, blob) {
+        var q = "name='" + name.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "' and '" + parent + "' in parents and trashed=false";
+        var f = await gdvFetch('https://www.googleapis.com/drive/v3/files?pageSize=10&fields=files(id,size)&q=' + encodeURIComponent(q), { headers: { Authorization: 'Bearer ' + token } });
+        if (!f.ok) throw await gdvHttpErr(f);
+        var fj = await f.json().catch(function () { return {}; });
+        var same = (fj.files || []).filter(function (x) { return Number(x.size) === blob.size; })[0];
+        if (same) return { fileId: same.id };
+        var boundary = 'pb4u' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+        var body = new Blob(['--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: name, parents: [parent] }) +
+          '\r\n--' + boundary + '\r\nContent-Type: ' + (blob.type || 'application/octet-stream') + '\r\n\r\n', blob, '\r\n--' + boundary + '--']);
+        var u = await gdvFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
+          method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'multipart/related; boundary=' + boundary }, body: body
+        });
+        if (!u.ok) throw await gdvHttpErr(u);
+        var uj = await u.json().catch(function () { return {}; });
+        return { fileId: uj.id };
+      }
+      async function gdvUpload(blob, filename, folderKey) {
+        var name = String(filename || ('photo-' + Date.now() + '.png')).replace(/[\/\\]/g, '_').slice(0, 120);
+        var cat = gdvCat(name);
+        for (var attempt = 0; ; attempt++) {
+          var p = await gdvPrepare(folderKey);
+          var parent = p.subs[cat];
+          if (!parent) {
+            var s = await gdvApi('sub', { folderKey: folderKey, cat: cat }), sd = s.data || {};
+            if (!(s.status === 200 && sd.ok && sd.id)) { var se = new Error(sd.error || 'Could not make the folder in your Google Drive'); se.code = s.status === 200 ? (sd.code || 'google') : (s.status === 0 ? 'net' : 'server'); throw se; }
+            parent = p.subs[cat] = sd.id;
+          }
+          try { return await gdvPut(p.token, parent, name, blob); }
+          catch (e) {
+            if (e && e.code === 'auth' && attempt === 0) { gdv.prep = null; continue; }   // the token ended mid-way: ask for a fresh one once
+            throw e;
+          }
+        }
+      }
+      // Fire and forget, called next to every upload to our own folder. Never throws.
+      function gdvMirror(blob, filename, folderKey) {
+        if (!blob || typeof blob.size !== 'number') return;
+        if (LOCALSHARE || !gdv.connected || gdv.lost) return;   // not connected (or the connection is lost): nothing to send
+        if (Date.now() < gdv.paused) { gdv.missed++; return; }   // Drive was full / not answering a moment ago: do not wait on it for each photo
+        gdvUpload(blob, filename, folderKey).then(function () {
+          gdv.saved++;
+          if (gdv.state) { gdv.state = ''; gdv.missed = 0; gdv.alertKind = ''; var a = gdvEl('gdAlert'); if (a && a.parentNode) a.parentNode.removeChild(a); gdvRender(); }
+        }, function (e) { gdvFailed(e, true); });
+      }
+      function gdvFailed(e, isFile) {
+        var code = (e && e.code) || 'google';
+        if (isFile) gdv.missed++;
+        try { if (typeof window.pbDiag === 'function') window.pbDiag('GDRIVE', 'copy to Google Drive failed: ' + code + ' ' + String((e && e.message) || '').slice(0, 120), { state: 'error', code: code }, true); } catch (x) { }
+        if (code === 'quota') { gdv.state = 'full'; gdv.paused = Date.now() + 300000; gdvShowAlert('full'); }
+        else if (code === 'revoked' || code === 'auth') { gdv.lost = true; gdv.prep = null; gdvShowAlert('lost'); }
+        else { gdv.state = 'trouble'; gdv.paused = Date.now() + 60000; }
+        gdvRender();
+      }
+
+      // The notice with the link to the copy that IS saved (our gallery, kept 7 days after the last photo). Once per cause, until OK.
+      function gdvGalleryLink() {
+        try { var u = getCachedFolderUrl(); return u ? galleryUrlFor(u) : null; } catch (e) { return null; }
+      }
+      function gdvShowAlert(kind) {
+        if (gdv.alertKind === kind) return;
+        gdv.alertKind = kind;
+        var box = gdvEl('gdAlert');
+        if (!box) {
+          box = document.createElement('div');
+          box.id = 'gdAlert'; box.setAttribute('role', 'alert');
+          box.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:99999;max-width:min(92vw,420px);background:#fff;color:#222;border:2px solid #c0392b;border-radius:12px;padding:12px 14px;font:14px/1.45 Manrope,Arial,sans-serif;';
+          document.body.appendChild(box);
+        }
+        while (box.firstChild) box.removeChild(box.firstChild);
+        var mk = function (tag, text, css) { var el = document.createElement(tag); if (text) el.textContent = text; if (css) el.style.cssText = css; return el; };
+        box.appendChild(mk('div', kind === 'full' ? 'Your Google Drive is full' : 'Google Drive connection lost', 'font-weight:700;margin-bottom:4px;'));
+        box.appendChild(mk('div', 'These photos are still saved in our gallery, kept for 7 days after the last photo.' +
+          (kind === 'full' ? ' Free up space or add storage in Google Drive, then open Setup > Share and tap Check again.' : ' Open Setup > Share and tap Reconnect Google account.'), ''));
+        var link = gdvGalleryLink();
+        if (link) {
+          box.appendChild(mk('div', link, 'margin-top:6px;word-break:break-all;font-size:13px;color:#1a5fb4;'));
+          var row = mk('div', '', 'display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;');
+          var copy = mk('button', 'Copy link', 'padding:7px 12px;border-radius:8px;border:1px solid #999;background:#f4f4f4;cursor:pointer;font:inherit;');
+          copy.type = 'button';
+          copy.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            try { navigator.clipboard.writeText(link).then(function () { copy.textContent = 'Copied ✓'; }, function () { copy.textContent = 'Select the link above'; }); } catch (e) { copy.textContent = 'Select the link above'; }
+          });
+          var open = mk('button', 'Open gallery', 'padding:7px 12px;border-radius:8px;border:1px solid #999;background:#f4f4f4;cursor:pointer;font:inherit;');
+          open.type = 'button';
+          open.addEventListener('click', function (ev) { ev.stopPropagation(); try { window.open(link, '_blank'); } catch (e) { } });
+          row.appendChild(copy); row.appendChild(open);
+          box.appendChild(row);
+        }
+        var ok = mk('button', 'OK', 'margin-top:10px;padding:7px 18px;border-radius:8px;border:none;background:#222;color:#fff;cursor:pointer;font:inherit;');
+        ok.type = 'button';
+        ok.addEventListener('click', function (ev) { ev.stopPropagation(); if (box.parentNode) box.parentNode.removeChild(box); });
+        box.appendChild(ok);
+      }
+
+      // ---- Setup > Share buttons ----
+      async function gdvConnect() {
+        gdvSay('Opening Google…', '');
+        var r = await gdvApi('start'), d = r.data || {};
+        if (!(r.status === 200 && d.ok && d.url)) { gdvSay(d.error || 'Could not start the Google sign-in. Check the internet and try again.', 'bad'); return; }
+        gdv.waiting = true; gdv.pollN = 0;
+        var a = gdvEl('gdWaitLink'); if (a) a.href = d.url;
+        try { window.open(d.url, '_blank'); } catch (e) { }   // if the browser blocks it, the "Nothing opened? Tap here." link below does the same
+        gdvRender();
+        gdvSay('Finish signing in with Google in the window that opened…', '');
+        gdvPoll();
+      }
+      function gdvPoll() {
+        clearTimeout(gdv.pollT);
+        gdv.pollT = setTimeout(async function () {
+          if (!gdv.waiting) return;
+          gdv.pollN++;
+          await gdvRefreshStatus();
+          if (gdv.connected && !gdv.lost) { gdv.waiting = false; gdvRender(); gdvSay('Connected as ' + gdv.email + ' ✓ Photos are now also saved in your Google Drive.', 'ok'); return; }
+          if (gdv.pollN >= 120) { gdv.waiting = false; gdvRender(); gdvSay('The Google sign-in was not finished. Tap Connect Google account to try again.', 'bad'); return; }
+          gdvPoll();
+        }, 2500);
+      }
+      async function gdvCheck() {
+        gdv.paused = 0; gdv.state = ''; gdv.prep = null;
+        gdvSay('Checking your Google Drive…', '');
+        var ok = await gdvRefreshStatus();
+        if (!ok) { gdvSay('Could not check. Check the internet and try again.', 'bad'); return; }
+        if (!(gdv.connected && !gdv.lost)) return;   // gdvRender says why
+        var key = '';
+        try { key = rawFolderKey(); } catch (e) { }
+        if (!key) { gdvSay('Connected as ' + gdv.email + ' ✓ Type the event name above and your folder is made.', 'ok'); return; }
+        try {
+          var p = await gdvPrepare(key);
+          gdvRender();
+          var space = '';   // best effort: free space, when Google tells us (needs no extra permission, but is not guaranteed)
+          try {
+            var ab = await fetch('https://www.googleapis.com/drive/v3/about?fields=storageQuota', { headers: { Authorization: 'Bearer ' + p.token } });
+            var aj = ab.ok ? await ab.json() : null, lim = aj && aj.storageQuota && Number(aj.storageQuota.limit), use = aj && aj.storageQuota && Number(aj.storageQuota.usage);
+            if (lim > 0 && use >= lim - 5 * 1048576) { gdv.state = 'full'; gdv.paused = Date.now() + 300000; gdvRender(); return; }
+            if (lim > 0 && use >= 0) space = ' ' + Math.max(0, Math.round((lim - use) / 1073741824 * 10) / 10) + ' GB free.';
+          } catch (e) { }
+          gdvSay('Connected as ' + gdv.email + ' ✓ Folder ready in your Google Drive.' + space, 'ok');
+        } catch (e) { gdvFailed(e, false); }
+      }
+      var gdvDiscAt = 0;
+      async function gdvDisconnect() {
+        var b = gdvEl('gdDisconnectBtn');
+        if (!gdvDiscAt || Date.now() - gdvDiscAt > 5000) {   // two taps, so a stray touch on a kiosk does not do it
+          gdvDiscAt = Date.now(); b.textContent = 'Tap again to disconnect';
+          setTimeout(function () { gdvDiscAt = 0; b.textContent = 'Disconnect'; }, 5000);
+          return;
+        }
+        gdvDiscAt = 0; b.textContent = 'Disconnect';
+        var r = await gdvApi('disconnect');
+        if (r.status === 200 && r.data && r.data.ok) {
+          gdv.connected = false; gdv.lost = false; gdv.email = ''; gdv.prep = null; gdv.folderUrl = ''; gdv.state = ''; gdv.missed = 0; gdv.waiting = false;
+          gdvRender();
+          gdvSay('Disconnected. New photos are no longer copied to your Google Drive. What is already there stays.', 'ok');
+        } else gdvSay('Could not disconnect. Check the internet and try again.', 'bad');
+      }
+      (function () {
+        var on = function (id, fn) { var el = gdvEl(id); if (el) el.addEventListener('click', function () { try { fn(); } catch (e) { } }); };
+        on('gdConnectBtn', gdvConnect); on('gdCheckBtn', gdvCheck); on('gdDisconnectBtn', gdvDisconnect);
+        if (LOCALSHARE) return;
+        setTimeout(function () { gdvBoot(0); }, 1500);
+        // Coming back from the Google window (or the booth waking up): ask again, at most every 30 seconds.
+        var again = function () { if (!LOCALSHARE && Date.now() - gdv.statusAt > 30000) gdvRefreshStatus().catch(function () { }); };
+        window.addEventListener('focus', again);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) again(); });
+      })();
+      // ---- GDV-END ----
 
       // A solo shot on the laptop app is the camera's own file when the booth didn't change the picture (no mirror, background swap
       // or look: see captureShot and the snapshot in showQRForCurrentPhoto): the camera's full size and quality, untouched. Not when
@@ -45535,6 +45900,7 @@
 
       let qrGeneration = 0;
       let _pbActiveSavePromise = null;
+      var _pbFlatBusyPromise = null;
       var _pbLastPrintSentAt = 0;
       var _pbAutoPrintPendingUntil = 0;
       async function showQRForCurrentPhoto() {
@@ -47056,6 +47422,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           // Tone match + filter are applied during GIF compilation so live camera view stays silky smooth during countdown
           canvas.toBlob(function (blob) {
             busy = false;
+            if (stopped && canvas) { pbReleaseCanvas(canvas); canvas = null; ctx = null; }
             if (!blob || shotCanvases !== sessShotsRef || shotMotionClips[shotIdx] !== clipRef) return;
             if (clipRef.length >= maxFrames) clipRef.shift();
             clipRef.push({ blob: blob, time: performance.now(), shotIdx: shotIdx });
@@ -47067,7 +47434,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         activeShotMotion = {
           shotIdx: shotIdx,
           timer: timer,
-          stop: function () { stopped = true; clearInterval(timer); }
+          stop: function () {
+            stopped = true;
+            clearInterval(timer);
+            if (!busy && canvas) { pbReleaseCanvas(canvas); canvas = null; ctx = null; }
+          }
         };
       }
 
@@ -47132,11 +47503,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         await capture.pending;
         var durationMs = Math.max(1, performance.now() - capture.startedAt);
         if (keepFrames) { captureGifFrame(capture, durationMs); await capture.pending; }
-        if (!keepFrames || !capture.frames.length || !capture.canvas) return null;
+        var cw = capture.canvas ? capture.canvas.width : 0, ch = capture.canvas ? capture.canvas.height : 0;
+        if (capture.canvas) { pbReleaseCanvas(capture.canvas); capture.canvas = null; capture.context = null; }
+        if (!keepFrames || !capture.frames.length || !cw || !ch) return null;
         // Dynamically fast-forward the session into a satisfying ~4.0 to 5.0 second GIF based on session length
         var targetSec = (gifLoopMode === 'boomerang') ? 2.8 : 4.5;
         var speed = Math.max(1.5, Math.min(12, durationMs / (targetSec * 1000)));
-        return { frames: capture.frames, width: capture.canvas.width, height: capture.canvas.height, durationMs: durationMs, speed: speed };
+        return { frames: capture.frames, width: cw, height: ch, durationMs: durationMs, speed: speed };
       }
 
       // Uniform 2D pixel sampler (~36k pixels) so per-frame palette quantization never stalls on 1M+ pixels.
@@ -48393,11 +48766,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         var outCap = Math.round(1200 * gifHalfScale());
         var box = document.createElement('canvas');
-        if (lowIos) box._thumbPreview = outCap;
-        else box._stepShrink = true;
+        // Render frame art at the GIF's own 1200 px output cap (crisp 1:1) instead of pulling 4500x3000 full-res print art 20x.
+        box._thumbPreview = outCap;
+        if (!lowIos) box._stepShrink = true;
         withGifComposeState(key, function () { gifComposeFrame(key, box, dummyShots, key === 'gifcustom' ? { maxSide: outCap } : undefined); });
         var k = Math.min(1, outCap / Math.max(box.width, box.height));
         var ow = Math.max(2, Math.round(box.width * k)), oh = Math.max(2, Math.round(box.height * k));
+        // dummyShots were only needed to probe the layout dimensions above; release them immediately.
+        var relCv = function (cv) { if (!cv) return; if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cv); else { try { cv.width = 0; cv.height = 0; } catch (e) { } } };
+        for (var dr = 0; dr < dummyShots.length; dr++) relCv(dummyShots[dr]);
+        dummyShots.length = 0;
         var small = document.createElement('canvas'); small.width = ow; small.height = oh;
         var sx = small.getContext('2d', { willReadFrequently: true });
         sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
@@ -48559,7 +48937,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           height: oh,
           durationMs: totalDurationMs,
           speed: 1,
-          localPalettes: true
+          localPalettes: true,
+          cleanup: function () {
+            relCv(box);
+            relCv(small);
+            for (var ci = 0; ci < slotCanvases.length; ci++) relCv(slotCanvases[ci]);
+            slotCanvases.length = 0;
+            if (Array.isArray(staticSlotCanvases)) {
+              for (var si = 0; si < staticSlotCanvases.length; si++) relCv(staticSlotCanvases[si]);
+              staticSlotCanvases.length = 0;
+            }
+          }
         };
       }
 
@@ -48760,7 +49148,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             })(cnt);
             lt += (cnt < lSteps) ? 900 : 2400;      // each photo about a second, the finished layout a little longer
           }
-          return { frames: lframes, width: lw, height: lh, durationMs: lt, speed: 1, localPalettes: true, video: video, stills: true };
+          return {
+            frames: lframes, width: lw, height: lh, durationMs: lt, speed: 1, localPalettes: true, video: video, stills: true,
+            cleanup: function () {
+              var rel = function (cv) { if (!cv) return; if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cv); else { try { cv.width = 0; cv.height = 0; } catch (e) { } } };
+              rel(box); rel(small);
+              for (var i = 0; i < imgs.length; i++) rel(imgs[i]);
+              for (var j = 0; j < blanks.length; j++) rel(blanks[j]);
+              imgs.length = 0; blanks.length = 0;
+            }
+          };
         } else if (gifSlideFrame === 'design') {
           // Chosen layout when it holds ONE photo (this includes 1-photo custom templates); otherwise the Solo layout,
           // which still carries the event's backdrop, colours and title.
@@ -48859,7 +49256,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               })(cCnt);
               clt += (cCnt < cSteps) ? 900 : 2400;
             }
-            return { frames: cFrames, width: cmw, height: cmh, durationMs: clt, speed: 1, localPalettes: true, video: video, stills: true };
+            return {
+              frames: cFrames, width: cmw, height: cmh, durationMs: clt, speed: 1, localPalettes: true, video: video, stills: true,
+              cleanup: function () {
+                var rel = function (cv) { if (!cv) return; if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cv); else { try { cv.width = 0; cv.height = 0; } catch (e) { } } };
+                rel(cBoxM); rel(cSmall);
+                for (var i = 0; i < cImgs.length; i++) rel(cImgs[i]);
+                for (var j = 0; j < cBlanks.length; j++) rel(cBlanks[j]);
+                cImgs.length = 0; cBlanks.length = 0;
+              }
+            };
           }
           var cBox = document.createElement('canvas');
           cBox._stepShrink = true;
@@ -48922,7 +49328,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           })(i);
         }
         // video / stills: tells encodeMp4 this is a slideshow of stills (a sharp keyframe at every photo, a higher bitrate, up to 1080p).
-        return { frames: frames, width: ow, height: oh, durationMs: n * HOLD, speed: 1, localPalettes: true, video: video, stills: true };
+        return {
+          frames: frames, width: ow, height: oh, durationMs: n * HOLD, speed: 1, localPalettes: true, video: video, stills: true,
+          cleanup: function () {
+            var rel = function (cv) { if (!cv) return; if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cv); else { try { cv.width = 0; cv.height = 0; } catch (e) { } } };
+            rel(out); rel(box); rel(rBox); rel(cBox);
+            for (var ci = 0; ci < n; ci++) dropCopy(ci);
+          }
+        };
       }
 
       // Puts every GIF frame inside the booth's frame, so the GIF carries the event's title and design.
@@ -48964,7 +49377,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var lowIos = (typeof isLowRamIos === 'function' && isLowRamIos());
         var outCap = 1200;
         var box = document.createElement('canvas'), src = document.createElement('canvas');
-        if (lowIos) box._thumbPreview = outCap;
+        box._thumbPreview = outCap;
         src.width = framesObj.width; src.height = framesObj.height; src._isShot = true;
         var sc = src.getContext('2d', { willReadFrequently: true });   // CPU-backed (read often), see gifDrawMotionItem
         withGifComposeState(key, function () { gifComposeFrame(key, box, new Array(n).fill(src), key === 'gifcustom' ? { maxSide: outCap } : undefined); });
@@ -49002,7 +49415,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             frames.push({ time: frames.length * frameDelayMs, reuseOf: r });
           }
         }
-        return { frames: frames, width: ow, height: oh, durationMs: frames.length * frameDelayMs, speed: 1, localPalettes: true };
+        return {
+          frames: frames, width: ow, height: oh, durationMs: frames.length * frameDelayMs, speed: 1, localPalettes: true,
+          cleanup: function () {
+            var rel = function (cv) { if (!cv) return; if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cv); else { try { cv.width = 0; cv.height = 0; } catch (e) { } } };
+            rel(box); rel(src); rel(small);
+          }
+        };
       }
 
       async function gifRawFrames(framesObj) {
@@ -49218,10 +49637,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { requestAnimationFrame(function () { setTimeout(fin, 0); }); } catch (e) { fin(); }
         });
 
-        // On iOS / low-memory devices and the laptop app (where hi-res 4500px composites + DSLR shots + auto-print + GIF
-        // encoding would otherwise allocate huge canvases at the same time), let the composite photo save and active auto-print
-        // finish first so GIF framing + encoding never collide with QR save or printing.
-        if (IS_IOS_APP || pbLowMemDevice() || (typeof DESKTOP !== 'undefined' && DESKTOP)) {
+        // Always let the local 4500x3000 flat JPEG encode finish & release its 54 MB canvas before GIF framing starts
+        // (avoids starving uploadLayoutForQR for 7+ s and prevents concurrent 54 MB + WebCodecs peaks on Desktop).
+        var serialHeavy = typeof pbSerializeHeavyJobs === 'function' && pbSerializeHeavyJobs();
+        var gifOnLaptop = typeof DESKTOP !== 'undefined' && DESKTOP;
+        if ((IS_IOS_APP || serialHeavy || gifOnLaptop) && _pbFlatBusyPromise) {
+          try { await Promise.race([_pbFlatBusyPromise.catch(function () { }), wait(3500)]); } catch (e) { }
+        }
+        // On iOS / low-memory devices / 8 GB laptops / Safe Graphics and the laptop app (where hi-res 4500px composites + DSLR shots
+        // + auto-print + GIF encoding would otherwise allocate huge canvases at the same time), let the composite photo save and
+        // active auto-print finish first so GIF framing + encoding never collide with QR save or printing.
+        if (IS_IOS_APP || pbLowMemDevice() || serialHeavy || gifOnLaptop) {
           if (_pbActiveSavePromise) {
             try { await Promise.race([_pbActiveSavePromise.catch(function () { }), wait(4000)]); } catch (e) { }
           }
@@ -49231,10 +49657,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof printing !== 'undefined' && printing) {
             for (var gpw = 0; gpw < 80 && printing; gpw++) await wait(150);
           }
-          if ((IS_IOS_APP || pbLowMemDevice()) && typeof _pbLastPrintSentAt === 'number' && _pbLastPrintSentAt > 0) {
+          if (typeof _pbLastPrintSentAt === 'number' && _pbLastPrintSentAt > 0) {
+            var gifPrintGap = (IS_IOS_APP || pbLowMemDevice()) ? 2500 : 250;
             var sinceGifPrint = Date.now() - _pbLastPrintSentAt;
-            if (sinceGifPrint >= 0 && sinceGifPrint < 2500) await wait(2500 - sinceGifPrint);
+            if (sinceGifPrint >= 0 && sinceGifPrint < gifPrintGap) await wait(gifPrintGap - sinceGifPrint);
           }
+          // Print + composite QR save are done: shed per-shot full-res cleaned tiles (~45 MB) and
+          // full-res SPOT_TMP (~11-17 MB) right before GIF/WebCodecs allocates its working buffers.
+          try {
+            if (typeof SPOT_TMP !== 'undefined' && SPOT_TMP) { pbReleaseCanvas(SPOT_TMP); SPOT_TMP = null; }
+            if (Array.isArray(src.shots) && typeof pbClearShotTileCache === 'function') {
+              for (var gti = 0; gti < src.shots.length; gti++) { if (src.shots[gti]) pbClearShotTileCache(src.shots[gti]); }
+            }
+          } catch (e) { }
         }
 
         // If an uploaded custom GIF frame is active and its asset has not finished loading yet (e.g. synced from another device), load it first.
@@ -49315,11 +49750,17 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var _dgN = (framesObj && framesObj.frames) ? framesObj.frames.length : 0;
         // A slideshow built big for a video (up to 1080p, no card) must not go into the GIF encoder as it is: if the video cannot be made,
         // the slideshow is built again at GIF size (card, <= 1200 px).
+        var cleanupFramesObj = function (fo) {
+          if (fo && typeof fo.cleanup === 'function') { try { fo.cleanup(); } catch (ce) { } }
+        };
         var gifRebuildSmall = async function () {
           if (!framesObj || !framesObj.video) return;
           try {
             var g = await gifSlideshowFrames();
-            if (g && g.frames && g.frames.length) { framesObj = g; _dgW = g.width; _dgH = g.height; _dgN = g.frames.length; }
+            if (g && g.frames && g.frames.length) {
+              cleanupFramesObj(framesObj);
+              framesObj = g; _dgW = g.width; _dgH = g.height; _dgN = g.frames.length;
+            }
           } catch (e) { console.error('Slideshow rebuild at GIF size failed:', e); }
         };
         try {
@@ -49353,9 +49794,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (w2) w2.textContent = wantMp4 ? 'Video encoding failed.' : 'GIF encoding failed.';
             return;
           }
+        } finally {
+          cleanupFramesObj(framesObj);
+          framesObj = null;
         }
         var _dgFreeze = _dgGifFz.stop();
-        framesObj = null;
         if (!blob) return;
         // One line in the on-device diagnostics log (never photos): build time, longest screen freeze, size. Tag GIF.
         try {
@@ -64667,8 +65110,40 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           targetCanvas._renderedBack = !!(typeof btViewBack !== 'undefined' && btViewBack);
           targetCanvas._hasCropOverlay = false;
           pbBumpCanvasRev(targetCanvas);
+          targetCanvas._pbDispUrl = null;
         }
         return r;
+      }
+      // Cached downscaled JPEG of previewCanvas for guest screens & tablet bridge so they never
+      // synchronously re-encode a 4500x3000 (54 MB) canvas 10x per guest.
+      function pbPreviewDisplayDataUrl(maxSide, quality) {
+        if (!previewCanvas || !previewCanvas.width || !previewCanvas.height) return '';
+        var cap = Math.max(320, Number(maxSide) || 1800);
+        var q = typeof quality === 'number' ? quality : 0.88;
+        var decLen = (typeof guestDecor !== 'undefined' && Array.isArray(guestDecor)) ? guestDecor.length : 0;
+        var sig = previewCanvas.width + 'x' + previewCanvas.height + '|' + (previewCanvas._renderedForLayout || '') + '|' + (previewCanvas._renderedSession || 0) + '|' + (previewCanvas._renderedBack ? 1 : 0) + '|' + decLen + '|' + cap + '|' + q;
+        if (previewCanvas._pbDispUrl && previewCanvas._pbDispUrl.sig === sig) return previewCanvas._pbDispUrl.url;
+        var pw = previewCanvas.width, ph = previewCanvas.height;
+        var s = Math.min(1, cap / Math.max(pw, ph));
+        var url = '';
+        if (s < 0.99) {
+          var tmp = document.createElement('canvas');
+          try {
+            tmp.width = Math.max(2, Math.round(pw * s));
+            tmp.height = Math.max(2, Math.round(ph * s));
+            var tx = tmp.getContext('2d', { alpha: false });
+            tx.fillStyle = '#ffffff'; tx.fillRect(0, 0, tmp.width, tmp.height);
+            tx.imageSmoothingEnabled = true; tx.imageSmoothingQuality = 'high';
+            tx.drawImage(previewCanvas, 0, 0, tmp.width, tmp.height);
+            url = tmp.toDataURL('image/jpeg', q);
+          } finally {
+            pbReleaseCanvas(tmp);
+          }
+        } else {
+          url = previewCanvas.toDataURL('image/jpeg', q);
+        }
+        previewCanvas._pbDispUrl = { sig: sig, url: url };
+        return url;
       }
 
       // ---- Trial watermark: a faint photobooth4u logo in the bottom-left corner ----
@@ -65222,6 +65697,24 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function ipSubnet24(ip) {
         const m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$/.exec(String(ip || '').trim());
         return m ? (m[1] + '.') : '';
+      }
+      // Add-by-address check. Returns '' when the address looks reachable, otherwise a plain-language reason it probably is not the printer.
+      function wifiAddrWarning(addr) {
+        const ip = String(addr || '').trim();
+        const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+        if (!m) return '';
+        const a = +m[1], b = +m[2];
+        if (ip === '192.168.223.1') return '';   // the Epson's own Wi-Fi Direct address: valid whenever the iPad has joined the printer's DIRECT- Wi-Fi
+        if (a === 169 && b === 254) return 'This address (' + ip + ') is a self-assigned one, so the device has no real network address. Join the printer\u2019s Wi-Fi or the same router, then check the printer\u2019s IP in Epson Smart Panel.';
+        const priv = a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+        if (!priv) return 'This address (' + ip + ') is not a local Wi-Fi address, so it cannot be the printer. A printer on Wi-Fi starts with 192.168, 10 or 172.16\u201331. Check it in Epson Smart Panel.';
+        const myIp = deviceWifiIpNow();
+        const myPfx = ipSubnet24(myIp);
+        if (!myPfx || ipSubnet24(ip) === myPfx) return '';
+        let msg = 'This device is on ' + myIp + ' but the printer address is ' + ip + '. They must start with the same first three numbers (' + myPfx + 'x), so this is probably not the printer. Check it in Epson Smart Panel while the printer and this device are on the same Wi-Fi.';
+        if (myPfx === '172.20.10.') msg += ' On an iPhone hotspot, the printer address starts with 172.20.10.';
+        else if (a === 10 || (a === 172 && b >= 16)) msg += ' An address like this can be a phone\u2019s mobile-data address, not the printer.';
+        return msg;
       }
       function lanStationUnreachableMsg(host, port) {
         const target = String(host || '').trim();
@@ -69390,7 +69883,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         c._pbTurned = turned;           // turned 90° clockwise: the Edges settings follow the picture, not the sheet (Scale / Move follow the sheet)
         if (pair2x6 || doubleStripSheet) c._pbAutoTwoUp4x6 = true;
         if (pair2x6 || epsonSingle2x6On4x6 || doubleStripSheet) c._pbSheet4x6 = true;
-        const ctx = c.getContext('2d');
+        const ctx = c.getContext('2d', { willReadFrequently: true });
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, c.width, c.height);
         ctx.imageSmoothingQuality = 'high';
@@ -69439,7 +69932,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           c._pbDpi = sheetDpi;
           if (_pair) c._pbAutoTwoUp4x6 = true;
           if (_epsonSheet) c._pbSheet4x6 = true;
-          const ctx = c.getContext('2d');
+          const ctx = c.getContext('2d', { willReadFrequently: true });
           ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
           ctx.imageSmoothingQuality = 'high';
           if (_pair) {
@@ -71290,10 +71783,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           const inp = document.getElementById('wifiPrinterIp');
           if (!inp || !wifiNetAvailable()) return;
           if (window.__PBNet.addByIp(inp.value) !== 'ok') { showToast('Invalid IP address. Format: 192.168.1.50', 4000); return; }
+          // Address check: say plainly when the address cannot be a printer this device can reach (e.g. a phone's mobile-data address).
+          const addrWarn = wifiAddrWarning(inp.value);
+          if (addrWarn) {
+            showToast(addrWarn, 12000);
+            const stw = document.getElementById('wifiPrinterStatus'); if (stw) stw.textContent = addrWarn;
+          }
           if (IOS_APP) {
             // The iPad probes IPP (:631), ESC/P-R (:9100), and LPD (:515): a photo printer (e.g. Epson L8050 on Wi-Fi or Wi-Fi Direct) becomes "Photo" within a few seconds; a thermal receipt printer stays "Receipt".
             inp.value = ''; wifiRenderList(wifiList()); refreshPrintUI();
-            showToast('Added ✓ Checking printer (IPP / LPD / ESC/P-R)… Tap it above to select it. If iPad asks to allow Local Network access, tap Allow.', 6000);
+            if (!addrWarn) showToast('Added ✓ Checking printer (IPP / LPD / ESC/P-R)… Tap it above to select it. If iPad asks to allow Local Network access, tap Allow.', 6000);
             setTimeout(() => { wifiRenderList(wifiList()); refreshPrintUI(); }, 1500);
             setTimeout(() => { wifiRenderList(wifiList()); refreshPrintUI(); }, 3500);
             setTimeout(() => { wifiRenderList(wifiList()); refreshPrintUI(); }, 6500);
@@ -72405,6 +72904,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         let pages = null, keepPagesForQueue = false;
         const releasePages = () => { if (pages) { pbReleaseCanvasList(pages); pages = null; } };
         try {
+          var serialPrint = typeof pbSerializeHeavyJobs === 'function' && pbSerializeHeavyJobs();
+          if (serialPrint && _pbFlatBusyPromise) {
+            // Let uploadLayoutForQR finish encoding & releasing its 54 MB flat canvas before allocating print canvases.
+            if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'waiting for composite flat canvas release before print alloc', { state: 'start' }, false);
+            try { await Promise.race([_pbFlatBusyPromise.catch(() => { }), wait(3000)]); } catch (e) { }
+            await wait(16);
+          }
           if ((IS_IOS_APP || pbLowMemDevice()) && _pbActiveSavePromise) {
             // Let the composite photo save finish and release its flat canvas before allocating print canvases on 3 GB iPads.
             if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'waiting for active composite save before print canvas alloc', { state: 'start' }, true);
@@ -74246,12 +74752,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             G.sub.textContent = 'Tap one to start';
             G.chip.textContent = 'Pick one';
           } else if (sess && sess.decorating) {
-            G.res.src = previewCanvas.toDataURL('image/jpeg', 0.85);
+            G.res.src = pbPreviewDisplayDataUrl(1600, 0.85);
             G.msg.textContent = 'Customising photo…';
             G.sub.textContent = 'Add stickers on the booth screen';
             G.chip.textContent = 'Decorate';
           } else if (result) {
-            G.res.src = previewCanvas.toDataURL('image/jpeg', 0.9);
+            G.res.src = pbPreviewDisplayDataUrl(1800, 0.9);
             G.msg.textContent = printFirstHolding ? ((printFirstState && printFirstState.doubleChecked) ? 'Still printing…' : 'Printing your photos…') : 'Looking good!';
             G.sub.textContent = printFirstHolding ? ((printFirstState && printFirstState.guestSub) || 'Your QR code will appear once printing is done') : (showQr ? 'Scan to get your photo' : (autoPrint ? 'Printing…' : 'Your photo is ready'));
             G.chip.textContent = printFirstHolding ? 'Printing' : 'Done';
@@ -76977,7 +77483,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         cancelSessionBtn.hidden = true;
         video.style.display = 'block';
         previewCanvas.style.display = 'none';
-        if (previewCanvas) { pbReleaseCanvas(previewCanvas); previewCanvas._renderedForLayout = ''; }
+        if (previewCanvas) { pbReleaseCanvas(previewCanvas); previewCanvas._renderedForLayout = ''; previewCanvas._pbDispUrl = null; }
+        try { if (typeof pbTrimFrameMemory === 'function') pbTrimFrameMemory(false); } catch (e) { }
         updateFilmTrack();
         updateUI();
         var liveWelNeedsCam = !(opts && opts.fromBeginFlow) && typeof isLiveCamWelcomeShowing === 'function' && isLiveCamWelcomeShowing() && typeof tabSession !== 'undefined' && tabSession && !tabSession.classList.contains('hidden');
@@ -81163,21 +81670,24 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ['cn', 'Color grain removal (chroma)', 0, 100],
         ['sp', 'Crispness / Detail (post-NR)', 0, 100]
       ];
-      // Skin tone enhance: only skin-coloured parts of the photo get brighter (skb) and softer (sks). See deskSkinPass.
-      // Lightroom-style: Range picks what counts as skin; Hue / Saturation / Luminance work like Lightroom's orange Color Mixer;
-      // Texture smooths fine detail (pores), Clarity softens larger shapes for a glow; Even out redness calms red patches.
+      // Skin tone enhance: AI-focused face + neck/body skin (with eye/brow/lip protection & subject focus) or colour fallback.
+      // Smooth skin uses chroma-prioritized frequency separation (no blurry photo); Even skin tone unifies blotchy colour;
+      // Tame shine calms oily/flash glare; Luminance lifts midtones while taming harsh orange casts.
       var DESK_SKIN_KEYS = [
-        ['skr', 'Skin range (narrow ↔ wide)', -50, 50],
+        ['skb', 'Skin fairness (darker ↔ brighter)', -50, 100],
+        ['sks', 'Smooth skin (keep detail)', 0, 100],
+        ['ske', 'Even skin tone (unify colour)', 0, 100],
+        ['skrd', 'Even out redness', 0, 100],
+        ['sksh', 'Tame shine (oil / flash)', 0, 100],
         ['skh', 'Skin hue (pinker ↔ golden)', -50, 50],
         ['sksa', 'Skin saturation', -100, 50],
-        ['skb', 'Skin luminance (darker ↔ brighter)', -50, 100],
-        ['sks', 'Texture (smooth pores)', 0, 100],
-        ['skc', 'Clarity (soft glow)', 0, 100],
-        ['skrd', 'Even out redness', 0, 100]
+        ['skc', 'Soft glow', 0, 100],
+        ['skr', 'Skin range (narrow ↔ wide)', -50, 50]
       ];
-      var DESK_SKIN_DEFAULT = { skb: 35, sks: 40 };
-      // Effects and the Colour mixer (camera/develop-engine.js). Mixer keys: m + colour letter (pbDevRef.MIX) + h / s / l.
+      var DESK_SKIN_DEFAULT = { skb: 28, sks: 34, ske: 30 };
+      // Presence & Effects and the Colour mixer (camera/develop-engine.js). Mixer keys: m + colour letter (pbDevRef.MIX) + h / s / l.
       var DESK_FX_KEYS = [
+        ['tex', 'Texture (crisp \u2194 smooth)', -100, 100],
         ['cla', 'Clarity (punchy \u2194 soft)', -100, 100],
         ['dhz', 'Dehaze (clear \u2194 misty)', -100, 100],
         ['vig', 'Vignette (dark \u2194 light edges)', -100, 100],
@@ -81192,7 +81702,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var DESK_PANELS = [
         { id: 'light', label: '\u2600 Light', sub: 'brightness & contrast', keys: ['b', 'c', 'hi', 'sh', 'wh', 'bk'], open: true },
         { id: 'color', label: '\uD83C\uDFA8 Colour', sub: 'warm, cool, colourful', keys: ['tmp', 'tnt', 'w', 'vib', 's'], open: true, mixer: true },
-        { id: 'fx', label: '\u2728 Effects', sub: 'punch, haze, edges, grain', keys: ['cla', 'dhz', 'vig', 'grn'] },
+        { id: 'fx', label: '\u2728 Presence & Effects', sub: 'texture, clarity, dehaze, vignette', keys: ['tex', 'cla', 'dhz', 'vig', 'grn'], open: true },
         { id: 'detail', label: '\uD83D\uDD0D Detail', sub: 'sharpness & noise', keys: ['sp', 'n', 'cn'] }
       ];
       var DESK_ADJ_PRESETS = [
@@ -81204,7 +81714,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ['Cool', { w: -26 }],
         ['Crisp', { c: 16, s: 24 }],
         ['Black & white', { c: 16, s: -100 }],
-        ['Bright & soft skin', { skb: 35, sks: 40 }],
+        ['Bright & soft skin', { skb: 28, sks: 34, ske: 30 }],
+        ['Subject Pop', { dhz: 16, tex: 14, skb: 22, ske: 28, sks: 26, mk: [{ t: 'p', i: 1, a: { blr: 35, b: -10, dhz: 18 } }] }],
         ['Vivid', { c: 8, vib: 32, cla: 14 }],
         ['Soft & airy', { b: 14, c: -10, hi: -18, sh: 20, dhz: -14 }],
         ['Moody', { b: -6, c: 16, bk: -14, s: -14, vig: 30 }],
@@ -81228,6 +81739,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (o[k[0]]) any = true;
           }
         });
+        if (a && (a.skm === 1 || a.skm === 2) && deskSkinActive(o)) { o.skm = a.skm; any = true; }
         if (a && Array.isArray(a.mk)) { var mk = deskMasksClean(a.mk, true); if (mk.length) { o.mk = mk; any = true; } }   // masks: ui/desk-masks.js
         if (a && Array.isArray(a.hl)) { var hl = deskHealClean(a.hl); if (hl.length) { o.hl = hl; any = true; } }   // blemish spots
         return any ? o : null;
@@ -81375,27 +81887,27 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function deskApplyAdj(c, adj) {
         adj = deskAdjClean(adj); if (!adj || !c) return;
-        // Masks are found on the photo before any change. Before healing too: a spot doesn't move hair or faces, and the
-        // editor can then keep its AI results while spots are added.
-        var src = adj.mk ? deskMaskSrc(c) : null;
+        // Masks (and AI skin) are found on the photo before any change. Before healing too: a spot doesn't move hair or
+        // faces, and the editor can keep its AI results while spots are added.
+        var src = (adj.mk || (deskSkinActive(adj) && adj.skm !== 2)) ? deskMaskSrc(c) : null;
         if (adj.hl) deskHealSpots(c, adj.hl);   // blemishes first, so every other change applies to the healed skin
-        deskApplyGlobal(c, adj);
+        deskApplyGlobal(c, adj, null, null, null, src);
         if (adj.mk) deskApplyMasks(c, adj.mk, src);
       }
       // The whole-photo sliders (adj already clean). Masks run this again with their own sliders on the masked part.
-      // While the Desk editor is open (pbDevelop.ready) the tone / colour / sharpen part runs on the GPU in one pass; noise
-      // reduction and skin stay on the CPU. Closed editor, old device or any GPU trouble: the CPU code below, same maths.
-      // map (optional): the clarity / dehaze brightness map of this photo (pbDevRef.buildMap); the editor keeps one per photo.
-      function deskApplyGlobal(c, adj, map) {
+      // While the Desk editor is open (pbDevelop.ready) tone / colour / sharpen AND skin retouch run on the GPU; noise
+      // reduction stays on the CPU. Closed editor, old device or any GPU trouble: the CPU code below, same maths.
+      // map (optional): pbDevRef.buildMap(c). extMask/extMode: mask canvas from deskApplyMasks. origSrc: unedited src for AI skin.
+      function deskApplyGlobal(c, adj, map, extMask, extMode, origSrc) {
         if (!adj || !c) return;
         var ctx = c.getContext('2d', { willReadFrequently: true }), w = c.width, h = c.height;
         var nr = adj.n > 0 || adj.cn > 0, pt = pbDevRef.active(adj);
-        if (!(nr || pt)) { if (deskSkinActive(adj)) deskSkinPass(c, adj, false); return; }
+        if (!(nr || pt)) { if (deskSkinActive(adj)) deskSkinPass(c, adj, false, extMask, extMode, origSrc); return; }
         var img = null, d, i;
         if (nr) { img = ctx.getImageData(0, 0, w, h); deskDenoiseData(img.data, w, h, adj.n || 0, adj.cn || 0); }
         if (pt && pbDevelop.ready()) {
           if (img) { ctx.putImageData(img, 0, 0); img = null; }
-          if (pbDevelop.apply(c, adj, map)) { if (deskSkinActive(adj)) deskSkinPass(c, adj, false); return; }
+          if (pbDevelop.apply(c, adj, map)) { if (deskSkinActive(adj)) deskSkinPass(c, adj, false, extMask, extMode, origSrc); return; }
         }
         var P = pbDevRef.prep(adj);
         if (P.needMap && !map) { if (img) { ctx.putImageData(img, 0, 0); img = null; } map = pbDevRef.buildMap(c); }
@@ -81413,40 +81925,39 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               d[i] = r0; d[i + 1] = g0; d[i + 2] = b0;
             }
           } else {
-            // New Lightroom-style sliders: the shader's dev() over the whole photo (vignette / clarity use the position).
+            // New Lightroom-style sliders: the shader's dev() over the whole photo (vignette / clarity / texture / dehaze use position).
             pbDevRef.devData(d, w, h, P, map);
           }
         }
         if (adj.sp > 0) deskSharpenLumaData(d, w, h, adj.sp);
         if (P.grn) pbDevRef.grainData(d, w, h, P);
         ctx.putImageData(img, 0, 0);
-        if (deskSkinActive(adj)) deskSkinPass(c, adj, false);
+        if (deskSkinActive(adj)) deskSkinPass(c, adj, false, extMask, extMode, origSrc);
       }
       // Any skin slider in use (Skin range alone only changes what counts as skin, so it does nothing by itself).
-      function deskSkinActive(a) { return !!(a && (a.skb || a.sks || a.skc || a.skh || a.sksa || a.skrd)); }
-      // Skin tone enhance (offline, no AI model): finds skin by colour on a small blurred copy of the photo, then brightens
-      // the midtones and blends in that blurred copy only where the skin mask is on. Edges (eyes, lips, hair) are kept by
-      // skipping the blur where the photo and its blurred copy differ a lot. Skin has red as its strongest channel and a
-      // hue of about 5-35 degrees; tan rattan / bamboo walls and wood sit at about 38-50 degrees and are left alone.
-      // tint = true paints the mask pink instead (Show skin areas, and while a skin slider is dragged).
-      // Lightroom-style controls on the skin only: Skin range (skr, what counts as skin), Luminance (skb), Hue (skh), Saturation
-      // (sksa), Texture (sks, fine detail), Clarity (skc, softer glow) and Even out redness (skrd).
-      // rng (Skin range, -50..50): 0 = the tested default; wider takes in tan / warm-lit / deeper tones, narrower avoids walls and wood.
+      function deskSkinActive(a) { return !!(a && (a.skb || a.sks || a.skc || a.skh || a.sksa || a.skrd || a.ske || a.sksh)); }
+      // Skin colour detector (tightened for warm indoor lighting, used as fallback & colour-only mode):
+      // Picks fair to deep human skin while rejecting warm white walls, cream straps, white shirts, tan rattan and wood.
+      // rng (Skin range, -50..50): 0 = tested default; wider takes in warm tungsten / deeper tones, narrower avoids edge spill.
       function deskSkinWeight(r, g, b, rng) {
         if (r <= g || r <= b) return 0;
         var mx = r, mn = g < b ? g : b, ch = mx - mn;
-        if (ch < 8) return 0;
+        if (ch < 14) return 0;
         var f = 1 + Math.max(-50, Math.min(50, Number(rng) || 0)) / 100;          // 0.5 .. 1.5
         var y = 0.299 * r + 0.587 * g + 0.114 * b, ylo = 40 - (f - 1) * 30;
         if (y < ylo || y > 248) return 0;
         var hue = 60 * (g - b) / ch;              // red is the max channel: -60..60
-        var hLo = 8 * f, hCore = 32 + (f - 1) * 10, hFall = 6 * f;
+        var hLo = 8 * f, hCore = 31 + (f - 1) * 10, hFall = 5 * f;
         var wh = hue < 0 ? (hue > -hLo ? 1 + hue / hLo : 0) : hue <= hCore ? 1 : hue < hCore + hFall ? (hCore + hFall - hue) / hFall : 0;
         if (!wh) return 0;
-        var sat = ch / mx, sMin = 0.05 / f, sFull = 0.1 / f, sTop = 0.6 + (f - 1) * 0.4;
+        var sat = ch / mx, sMin = 0.13 / f, sFull = 0.20 / f, sTop = 0.62 + (f - 1) * 0.36;
         var ws = sat < sFull ? Math.max(0, (sat - sMin) / (sFull - sMin)) : sat <= sTop ? 1 : Math.max(0, (sTop + 0.12 - sat) / 0.12);
+        if (!ws) return 0;
+        var cr = 0.5 * r - 0.4187 * g - 0.0813 * b, crMin = 8.5 / f, crFull = 14.0 / f;
+        var wcr = cr < crFull ? Math.max(0, (cr - crMin) / (crFull - crMin)) : 1;
+        if (!wcr) return 0;
         var wy = y < ylo + 30 ? (y - ylo) / 30 : y > 235 ? (248 - y) / 13 : 1;
-        return wh * ws * wy;
+        return wh * ws * wcr * wy;
       }
       function deskRgbToHsl(r, g, b, out) {
         r /= 255; g /= 255; b /= 255;
@@ -81465,48 +81976,189 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var t = function (x) { x = x < 0 ? x + 1 : x > 1 ? x - 1 : x; return x < 1 / 6 ? p + (q - p) * 6 * x : x < 0.5 ? q : x < 2 / 3 ? p + (q - p) * (2 / 3 - x) * 6 : p; };
         out[0] = t(h + 1 / 3) * 255; out[1] = t(h) * 255; out[2] = t(h - 1 / 3) * 255; return out;
       }
-      function deskSkinPass(c, o, tint) {
-        o = o || {};
-        var cl = function (v, a, b) { v = Math.round(Number(v) || 0); return v < a ? a : v > b ? b : v; };
-        var skb = cl(o.skb, -50, 100), sks = cl(o.sks, 0, 100), skc = cl(o.skc, 0, 100), skh = cl(o.skh, -50, 50);
-        var sksa = cl(o.sksa, -100, 50), skrd = cl(o.skrd, 0, 100), skr = cl(o.skr, -50, 50);
-        var w = c.width, h = c.height;
-        if (w < 8 || h < 8) return;
-        var ctx = c.getContext('2d', { willReadFrequently: true });
-        var sc = Math.max(2, Math.round(Math.max(w, h) / 240));       // blur size scales with the photo (same look on preview and print)
-        var sw = Math.max(2, Math.ceil(w / sc)), sh = Math.max(2, Math.ceil(h / sc));
+      // Masked normalised blur of RGBA pixel data at (bw x bh): blurs ONLY pixels inside weight array m (0..1) so
+      // bright walls, hair and dark shirt collars never bleed onto cheeks or jawlines during skin smoothing.
+      function deskSkinMaskedBlur(rgba, m, bw, bh, rad) {
+        var n = bw * bh, rA = new Float32Array(n), gA = new Float32Array(n), bA = new Float32Array(n), wA = new Float32Array(n), tmp = new Float32Array(n), i;
+        for (i = 0; i < n; i++) {
+          var wg = m[i] > 0.05 ? m[i] : 0;
+          rA[i] = rgba[i * 4] * wg; gA[i] = rgba[i * 4 + 1] * wg; bA[i] = rgba[i * 4 + 2] * wg; wA[i] = wg;
+        }
+        var blur = typeof deskMaskBoxBlur === 'function' ? deskMaskBoxBlur : pbDevRef.boxBlur;
+        blur(rA, tmp, bw, bh, rad); blur(tmp, rA, bw, bh, rad);
+        blur(gA, tmp, bw, bh, rad); blur(tmp, gA, bw, bh, rad);
+        blur(bA, tmp, bw, bh, rad); blur(tmp, bA, bw, bh, rad);
+        blur(wA, tmp, bw, bh, rad); blur(tmp, wA, bw, bh, rad);
+        var out = new Uint8ClampedArray(n * 4);
+        for (i = 0; i < n; i++) {
+          var den = wA[i];
+          if (den > 0.01) { out[i * 4] = rA[i] / den; out[i * 4 + 1] = gA[i] / den; out[i * 4 + 2] = bA[i] / den; }
+          else { out[i * 4] = rgba[i * 4]; out[i * 4 + 1] = rgba[i * 4 + 1]; out[i * 4 + 2] = rgba[i * 4 + 2]; }
+          out[i * 4 + 3] = 255;
+        }
+        return out;
+      }
+      function deskSkinBuildAux(c, o, extMask, extMode, origSrc) {
+        var w = c.width, h = c.height, skr = Math.max(-50, Math.min(50, Math.round(Number(o.skr) || 0)));
+        var skm = (o.skm === 1 || o.skm === 2) ? o.skm : 0;
+        var aiCv = null, mode = 'color';
+        if (extMask && extMode === 'direct') { aiCv = extMask; mode = 'direct'; }
+        else if (extMask && extMode === 'gate') { aiCv = extMask; mode = 'gate'; }
+        else if (!extMask && skm !== 2 && typeof deskMaskSkinAiCanvas === 'function') {
+          var srcForAi = origSrc || (typeof deskEd !== 'undefined' && deskEd.mSrc) || deskMaskSrc(c);
+          aiCv = deskMaskSkinAiCanvas(srcForAi, skm !== 1);
+          if (aiCv) mode = 'ai';
+        }
+        // Higher resolution (420px instead of 240px) preserves skin micro-detail and crisp mask borders.
+        var sc = Math.max(1, Math.round(Math.max(w, h) / 420));
+        var sw = Math.max(4, Math.ceil(w / sc)), sh = Math.max(4, Math.ceil(h / sc)), sn = sw * sh;
         var small = document.createElement('canvas'); small.width = sw; small.height = sh;
         var sx = small.getContext('2d', { willReadFrequently: true }); sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
         sx.drawImage(c, 0, 0, sw, sh);
         var sd = sx.getImageData(0, 0, sw, sh).data;
-        if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(small);
-        var m0 = new Float32Array(sw * sh), m = new Float32Array(sw * sh), i, x, y;
-        for (i = 0; i < sw * sh; i++) m0[i] = deskSkinWeight(sd[i * 4], sd[i * 4 + 1], sd[i * 4 + 2], skr);
-        for (y = 0; y < sh; y++) for (x = 0; x < sw; x++) {          // 3x3 average: no speckles at the mask edge
-          var sum = 0, n = 0;
-          for (var dy = -1; dy <= 1; dy++) { var yy = y + dy; if (yy < 0 || yy >= sh) continue; for (var dx = -1; dx <= 1; dx++) { var xx = x + dx; if (xx < 0 || xx >= sw) continue; sum += m0[yy * sw + xx]; n++; } }
-          m[y * sw + x] = sum / n;
+        if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(small); else small.width = 0;
+        var m0 = new Float32Array(sn), m = new Float32Array(sn), i, x, y;
+        var aiD = null;
+        if (aiCv) {
+          var ac = document.createElement('canvas'); ac.width = sw; ac.height = sh;
+          var ax = ac.getContext('2d', { willReadFrequently: true }); ax.imageSmoothingEnabled = true; ax.imageSmoothingQuality = 'high';
+          ax.drawImage(aiCv, 0, 0, sw, sh);
+          aiD = ax.getImageData(0, 0, sw, sh).data;
+          if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(ac); else ac.width = 0;
         }
-        // Clarity: a much coarser blurred copy (about 4x the Texture blur), so blending it in softens the larger shapes
-        // (the Lightroom "minus Clarity" glow) while Texture only smooths fine detail such as pores.
-        var cw = 0, chh = 0, cd = null;
-        if (skc && !tint) {
-          cw = Math.max(2, Math.ceil(sw / 4)); chh = Math.max(2, Math.ceil(sh / 4));
-          var cc = document.createElement('canvas'); cc.width = cw; cc.height = chh;
-          var cx = cc.getContext('2d', { willReadFrequently: true }); cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
-          cx.filter = 'blur(1px)'; cx.drawImage(c, 0, 0, cw, chh); cx.filter = 'none';
-          cd = cx.getImageData(0, 0, cw, chh).data;
-          if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(cc);
+        for (i = 0; i < sn; i++) {
+          var p = i * 4;
+          if (mode === 'direct') {
+            m0[i] = aiD[p + 3] / 255;
+          } else if (mode === 'ai') {
+            var aw = aiD[p + 3] / 255;
+            if (aw < 0.01) { m0[i] = 0; continue; }
+            if (skr < 0) {
+              var cw = deskSkinWeight(sd[p], sd[p + 1], sd[p + 2], skr), mix = -skr / 50;
+              m0[i] = aw * ((1 - mix) + mix * cw);
+            } else if (skr > 0) {
+              var boost = 1 + (skr / 50) * 0.45;
+              m0[i] = aw * boost > 1 ? 1 : aw * boost;
+            } else m0[i] = aw;
+          } else if (mode === 'gate') {
+            m0[i] = (aiD[p + 3] / 255) * deskSkinWeight(sd[p], sd[p + 1], sd[p + 2], skr);
+          } else {
+            m0[i] = deskSkinWeight(sd[p], sd[p + 1], sd[p + 2], skr);
+          }
         }
+        // Light 3x3 average removes speckles without softening guided AI edges.
+        for (y = 0; y < sh; y++) for (x = 0; x < sw; x++) {
+          var sum = 0, cnt = 0;
+          for (var dy = -1; dy <= 1; dy++) { var yy = y + dy; if (yy < 0 || yy >= sh) continue; for (var dx = -1; dx <= 1; dx++) { var xx = x + dx; if (xx < 0 || xx >= sw) continue; sum += m0[yy * sw + xx]; cnt++; } }
+          m[y * sw + x] = mode === 'ai' || mode === 'direct' ? (m0[y * sw + x] * 0.65 + (sum / cnt) * 0.35) : (sum / cnt);
+        }
+        // Subject's median clean skin chrominance (Cb, Cr in -0.5..0.5) for Even skin tone (ske) and Tame shine (sksh).
+        var cbs = [], crs = [];
+        for (i = 0; i < sn; i++) {
+          if (m[i] < 0.55) continue;
+          var r0 = sd[i * 4] / 255, g0 = sd[i * 4 + 1] / 255, b0 = sd[i * 4 + 2] / 255;
+          var y0 = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
+          if (y0 < 0.14 || y0 > 0.88) continue;   // skip deep shadows and specular flash spots when finding healthy skin colour
+          cbs.push(-0.168736 * r0 - 0.331264 * g0 + 0.5 * b0);
+          crs.push(0.5 * r0 - 0.418688 * g0 - 0.081312 * b0);
+        }
+        var medCb = -0.06, medCr = 0.08;
+        if (cbs.length >= 12) {
+          cbs.sort(function (a, b) { return a - b; }); crs.sort(function (a, b) { return a - b; });
+          medCb = cbs[cbs.length >> 1]; medCr = crs[crs.length >> 1];
+        }
+        // Masked normalised smooth base (radius scales smoothly with photo size, zero background/collar colour bleed).
+        var rad1 = Math.max(2, Math.round(Math.max(sw, sh) / 110));
+        var b1d = deskSkinMaskedBlur(sd, m, sw, sh, rad1);
+        var mCv = document.createElement('canvas'); mCv.width = sw; mCv.height = sh;
+        var mX = mCv.getContext('2d'), mId = mX.createImageData(sw, sh), mD = mId.data;
+        for (i = 0; i < sn; i++) mD[i * 4 + 3] = Math.round(Math.max(0, Math.min(1, m[i])) * 255);
+        mX.putImageData(mId, 0, 0);
+        var b1Cv = document.createElement('canvas'); b1Cv.width = sw; b1Cv.height = sh;
+        var b1X = b1Cv.getContext('2d'), b1Id = b1X.createImageData(sw, sh); b1Id.data.set(b1d); b1X.putImageData(b1Id, 0, 0);
+        // Optional coarse glow canvas (built lazily only when Soft glow skc > 0)
+        var tag = sw + 'x' + sh + ':' + Date.now() + ':' + Math.random();
+        mCv._pbKey = 'm:' + tag; b1Cv._pbKey = 'b1:' + tag;
+        return { sw: sw, sh: sh, m: m, b1d: b1d, mCv: mCv, b1Cv: b1Cv, b2d: null, b2Cv: null, cw: 0, chh: 0, sd: sd, medCb: medCb, medCr: medCr, mode: mode };
+      }
+      function deskSkinEnsureGlow(aux) {
+        if (aux.b2d) return;
+        var cw = Math.max(4, Math.ceil(aux.sw / 3)), chh = Math.max(4, Math.ceil(aux.sh / 3)), cn = cw * chh;
+        var s2 = document.createElement('canvas'); s2.width = cw; s2.height = chh;
+        var x2 = s2.getContext('2d', { willReadFrequently: true }); x2.imageSmoothingEnabled = true; x2.imageSmoothingQuality = 'high';
+        x2.drawImage(aux.b1Cv, 0, 0, cw, chh);
+        var sd2 = x2.getImageData(0, 0, cw, chh).data; s2.width = 0;
+        var m2c = document.createElement('canvas'); m2c.width = cw; m2c.height = chh;
+        var m2x = m2c.getContext('2d', { willReadFrequently: true }); m2x.drawImage(aux.mCv, 0, 0, cw, chh);
+        var m2d = m2x.getImageData(0, 0, cw, chh).data; m2c.width = 0;
+        var m2 = new Float32Array(cn), i;
+        for (i = 0; i < cn; i++) m2[i] = m2d[i * 4 + 3] / 255;
+        var b2d = deskSkinMaskedBlur(sd2, m2, cw, chh, Math.max(2, Math.round(Math.max(cw, chh) / 36)));
+        var b2Cv = document.createElement('canvas'); b2Cv.width = cw; b2Cv.height = chh;
+        var b2X = b2Cv.getContext('2d'), b2Id = b2X.createImageData(cw, chh); b2Id.data.set(b2d); b2X.putImageData(b2Id, 0, 0);
+        b2Cv._pbKey = 'b2:' + aux.mCv._pbKey;
+        aux.cw = cw; aux.chh = chh; aux.b2d = b2d; aux.b2Cv = b2Cv;
+      }
+      var deskSkinSeq = 0;
+      function deskSkinFreeAux(aux) {
+        if (!aux) return;
+        try { if (aux.mCv) aux.mCv.width = 0; if (aux.b1Cv) aux.b1Cv.width = 0; if (aux.b2Cv) aux.b2Cv.width = 0; } catch (e) { }
+      }
+      function deskSkinCacheKey(c, o, extMask, extMode, origSrc) {
+        if (typeof deskEd === 'undefined' || !deskEd.base || !deskEd.lookBase || (c.width < 200 && c.height < 200)) return '';
+        var b = deskEd.lookBase, bid = b._pbSkinId || (b._pbSkinId = ++deskSkinSeq);
+        var pre = {};
+        Object.keys(o || {}).forEach(function (k) {
+          if (k === 'skb' || k === 'sks' || k === 'skc' || k === 'skh' || k === 'sksa' || k === 'skrd' || k === 'ske' || k === 'sksh' || k === 'skr' || k === 'skm') return;
+          if (o[k]) pre[k] = o[k];
+        });
+        var emId = extMask ? (extMask._pbSkinId || (extMask._pbSkinId = ++deskSkinSeq)) : 0;
+        var gSig = (extMask && deskEd.gCache && deskEd.gCache.sig) ? deskEd.gCache.sig : '';
+        var fp = (origSrc || deskEd.mSrc) ? deskMaskFingerprint(origSrc || deskEd.mSrc) : '';
+        var aiOn = (fp && typeof deskMaskPartsHit === 'function' && deskMaskPartsHit(fp)) ? 1 : 0;
+        return bid + '|' + c.width + 'x' + c.height + '|' + emId + '|' + (extMode || '') + '|' + (o.skr || 0) + '|' + (o.skm || 0) + '|' + aiOn + '|' + gSig + '|' + JSON.stringify(pre);
+      }
+      function deskSkinPass(c, o, tint, extMask, extMode, origSrc) {
+        o = o || {};
+        var cl = function (v, a, b) { v = Math.round(Number(v) || 0); return v < a ? a : v > b ? b : v; };
+        var skb = cl(o.skb, -50, 100), sks = cl(o.sks, 0, 100), skc = cl(o.skc, 0, 100), skh = cl(o.skh, -50, 50);
+        var sksa = cl(o.sksa, -100, 50), skrd = cl(o.skrd, 0, 100), ske = cl(o.ske, 0, 100), sksh = cl(o.sksh, 0, 100);
+        var w = c.width, h = c.height;
+        if (w < 8 || h < 8) return;
+        var cacheKey = deskSkinCacheKey(c, o, extMask, extMode, origSrc), aux = null, cached = false;
+        if (cacheKey) {
+          var pool = deskEd.skinAux || (deskEd.skinAux = []);
+          var hit = pool.find(function (e) { return e.k === cacheKey; });
+          if (hit) { aux = hit.aux; cached = true; }
+          else {
+            aux = deskSkinBuildAux(c, o, extMask, extMode, origSrc);
+            pool.unshift({ k: cacheKey, aux: aux });
+            while (pool.length > 3) deskSkinFreeAux(pool.pop().aux);
+            cached = true;
+          }
+        } else {
+          aux = deskSkinBuildAux(c, o, extMask, extMode, origSrc);
+        }
+        if (skc && !tint) deskSkinEnsureGlow(aux);
+        var kb = Math.max(-0.5, Math.min(1, skb / 100)), ks = Math.max(0, Math.min(1, sks / 100));
+        var kc = skc / 100, ke = ske / 100, ksh = sksh / 100, kh = skh / 50 * 12, ksa = sksa / 100, kr = skrd / 100;
+        // GPU fast path while the Desk editor is open (<2 ms at 1080px, prevents blurry drag proxy).
+        if (typeof pbDevelop !== 'undefined' && pbDevelop.ready() && typeof pbDevelop.applySkin === 'function') {
+          if (pbDevelop.applySkin(c, aux.mCv, aux.b1Cv, aux.b2Cv || aux.b1Cv, { ks: ks, kc: kc, ke: ke, ksh: ksh, kr: kr, kh: kh, ksa: ksa, kb: kb, medCb: aux.medCb, medCr: aux.medCr, tint: !!tint })) {
+            if (!cached) deskSkinFreeAux(aux);
+            return;
+          }
+        }
+        var ctx = c.getContext('2d', { willReadFrequently: true });
         var img = ctx.getImageData(0, 0, w, h), d = img.data;
-        var kb = Math.max(-0.5, Math.min(1, skb / 100)), ks = Math.max(0, Math.min(1, sks / 100)) * 0.85;
-        var kc = skc / 100 * 0.6, kh = skh / 50 * 12, ksa = sksa / 100, kr = skrd / 100;
+        var sw = aux.sw, sh = aux.sh, m = aux.m, b1d = aux.b1d, cw = aux.cw, chh = aux.chh, cd = aux.b2d;
+        var medCb = aux.medCb * 255, medCr = aux.medCr * 255;
         var doHsl = !!(kh || ksa || kr), hsl = [0, 0, 0], rgb = [0, 0, 0];
         var fx = (sw - 1) / Math.max(1, w - 1), fy = (sh - 1) / Math.max(1, h - 1);
         var cfx = cw ? (cw - 1) / Math.max(1, w - 1) : 0, cfy = chh ? (chh - 1) / Math.max(1, h - 1) : 0;
-        for (y = 0; y < h; y++) {
+        for (var y = 0; y < h; y++) {
           var gy = y * fy, y0 = gy | 0, y1 = y0 + 1 < sh ? y0 + 1 : y0, ty = gy - y0;
-          for (x = 0; x < w; x++) {
+          for (var x = 0; x < w; x++) {
             var gx = x * fx, x0 = gx | 0, x1 = x0 + 1 < sw ? x0 + 1 : x0, tx = gx - x0;
             var i00 = y0 * sw + x0, i01 = y0 * sw + x1, i10 = y1 * sw + x0, i11 = y1 * sw + x1;
             var a00 = (1 - tx) * (1 - ty), a01 = tx * (1 - ty), a10 = (1 - tx) * ty, a11 = tx * ty;
@@ -81515,56 +82167,76 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var p = (y * w + x) * 4, r = d[p], g = d[p + 1], b = d[p + 2];
             if (tint) { var tA = mk * 0.65; d[p] = r + (255 - r) * tA; d[p + 1] = g + (70 - g) * tA; d[p + 2] = b + (170 - b) * tA; continue; }
             if (ks) {
-              var br = sd[i00 * 4] * a00 + sd[i01 * 4] * a01 + sd[i10 * 4] * a10 + sd[i11 * 4] * a11;
-              var bg = sd[i00 * 4 + 1] * a00 + sd[i01 * 4 + 1] * a01 + sd[i10 * 4 + 1] * a10 + sd[i11 * 4 + 1] * a11;
-              var bb = sd[i00 * 4 + 2] * a00 + sd[i01 * 4 + 2] * a01 + sd[i10 * 4 + 2] * a10 + sd[i11 * 4 + 2] * a11;
+              var br = b1d[i00 * 4] * a00 + b1d[i01 * 4] * a01 + b1d[i10 * 4] * a10 + b1d[i11 * 4] * a11;
+              var bg = b1d[i00 * 4 + 1] * a00 + b1d[i01 * 4 + 1] * a01 + b1d[i10 * 4 + 1] * a10 + b1d[i11 * 4 + 1] * a11;
+              var bb = b1d[i00 * 4 + 2] * a00 + b1d[i01 * 4 + 2] * a01 + b1d[i10 * 4 + 2] * a10 + b1d[i11 * 4 + 2] * a11;
               var dl = Math.abs((r * 77 + g * 150 + b * 29) / 256 - (br * 77 + bg * 150 + bb * 29) / 256);
-              var keep = dl <= 10 ? 1 : dl >= 40 ? 0 : (40 - dl) / 30;   // strong edges (eyes, lips, hair) stay sharp
-              var sa = mk * ks * keep;
-              if (sa > 0) { r += (br - r) * sa; g += (bg - g) * sa; b += (bb - b) * sa; }
+              var keep = dl <= 10 ? 1 : dl >= 28 ? 0 : (28 - dl) / 18;
+              if (keep > 0) {
+                var kL = mk * ks * 0.52 * keep, kC = mk * ks * 0.88 * keep;
+                var yA = 0.299 * r + 0.587 * g + 0.114 * b, cbA = -0.168736 * r - 0.331264 * g + 0.5 * b, crA = 0.5 * r - 0.418688 * g - 0.081312 * b;
+                var yB = 0.299 * br + 0.587 * bg + 0.114 * bb, cbB = -0.168736 * br - 0.331264 * bg + 0.5 * bb, crB = 0.5 * br - 0.418688 * bg - 0.081312 * bb;
+                var oY = yA + (yB - yA) * kL, oCb = cbA + (cbB - cbA) * kC, oCr = crA + (crB - crA) * kC;
+                r = oY + 1.402 * oCr; g = oY - 0.344136 * oCb - 0.714136 * oCr; b = oY + 1.772 * oCb;
+                r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+              }
             }
-            if (kc) {
+            if (kc && cd) {
               var cgx = x * cfx, cx0 = cgx | 0, cx1 = cx0 + 1 < cw ? cx0 + 1 : cx0, ctx_ = cgx - cx0;
               var cgy = y * cfy, cy0 = cgy | 0, cy1 = cy0 + 1 < chh ? cy0 + 1 : cy0, cty = cgy - cy0;
               var c00 = (cy0 * cw + cx0) * 4, c01 = (cy0 * cw + cx1) * 4, c10 = (cy1 * cw + cx0) * 4, c11 = (cy1 * cw + cx1) * 4;
               var b00 = (1 - ctx_) * (1 - cty), b01 = ctx_ * (1 - cty), b10 = (1 - ctx_) * cty, b11 = ctx_ * cty;
-              var cr = cd[c00] * b00 + cd[c01] * b01 + cd[c10] * b10 + cd[c11] * b11;
-              var cg = cd[c00 + 1] * b00 + cd[c01 + 1] * b01 + cd[c10 + 1] * b10 + cd[c11 + 1] * b11;
-              var cb = cd[c00 + 2] * b00 + cd[c01 + 2] * b01 + cd[c10 + 2] * b10 + cd[c11 + 2] * b11;
-              var dl2 = Math.abs((r * 77 + g * 150 + b * 29) / 256 - (cr * 77 + cg * 150 + cb * 29) / 256);
-              var keep2 = dl2 <= 18 ? 1 : dl2 >= 60 ? 0 : (60 - dl2) / 42;  // eyes, brows, lips and hair edges stay sharp
-              var ca = mk * kc * keep2;
-              if (ca > 0) { r += (cr - r) * ca; g += (cg - g) * ca; b += (cb - b) * ca; }
+              var cr2 = cd[c00] * b00 + cd[c01] * b01 + cd[c10] * b10 + cd[c11] * b11;
+              var cg2 = cd[c00 + 1] * b00 + cd[c01 + 1] * b01 + cd[c10 + 1] * b10 + cd[c11 + 1] * b11;
+              var cb2 = cd[c00 + 2] * b00 + cd[c01 + 2] * b01 + cd[c10 + 2] * b10 + cd[c11 + 2] * b11;
+              var dl2 = Math.abs((r * 77 + g * 150 + b * 29) / 256 - (cr2 * 77 + cg2 * 150 + cb2 * 29) / 256);
+              var keep2 = dl2 <= 14 ? 1 : dl2 >= 42 ? 0 : (42 - dl2) / 28;
+              var ca = mk * kc * 0.42 * keep2;
+              if (ca > 0) { r += (cr2 - r) * ca; g += (cg2 - g) * ca; b += (cb2 - b) * ca; }
+            }
+            if (ke || ksh) {
+              var qY = 0.299 * r + 0.587 * g + 0.114 * b, qCb = -0.168736 * r - 0.331264 * g + 0.5 * b, qCr = 0.5 * r - 0.418688 * g - 0.081312 * b;
+              if (ke) { var ek = mk * ke * 0.65; qCb += (medCb - qCb) * ek; qCr += (medCr - qCr) * ek; }
+              if (ksh) {
+                var ht = (qY / 255 - 0.66) / 0.22; var hiW = ht <= 0 ? 0 : ht >= 1 ? 1 : ht * ht * (3 - 2 * ht);
+                var shA = hiW * mk * ksh;
+                if (shA > 0) {
+                  qY -= shA * 0.18 * Math.max(0, qY - 140.25);
+                  qCb += (medCb - qCb) * shA * 0.55; qCr += (medCr - qCr) * shA * 0.55;
+                }
+              }
+              r = qY + 1.402 * qCr; g = qY - 0.344136 * qCb - 0.714136 * qCr; b = qY + 1.772 * qCb;
+              r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
             }
             if (doHsl) {
               deskRgbToHsl(r, g, b, hsl);
               var hh = hsl[0], ss = hsl[1];
               if (kr) {
-                // Even out redness: pinker / redder patches (hue under about 18) move toward the face's own warm hue and calm down.
-                var hd = hh > 180 ? hh - 360 : hh;                         // -180..180, red around 0
+                var hd = hh > 180 ? hh - 360 : hh;
                 var redW = hd <= 8 ? 1 : hd >= 18 ? 0 : (18 - hd) / 10;
                 if (hd < -30) redW = 0;
                 var kk = mk * kr * redW;
                 if (kk > 0) { hd += (20 - hd) * kk * 0.7; ss *= 1 - 0.3 * kk; hh = hd; }
               }
-              if (kh) hh += kh * mk;                                       // + golden / yellow, - pinker
+              if (kh) hh += kh * mk;
               if (ksa) ss = Math.max(0, Math.min(1, ss * (1 + ksa * mk)));
               deskHslToRgb(hh, ss, hsl[2], rgb);
               r = rgb[0]; g = rgb[1]; b = rgb[2];
             }
             if (kb > 0) {
               var k = mk * kb;
-              r += k * 0.7 * r * (255 - r) / 255; g += k * 0.7 * g * (255 - g) / 255; b += k * 0.7 * b * (255 - b) / 255;   // lifts midtones, keeps highlights
-              var yl = 0.299 * r + 0.587 * g + 0.114 * b, ds = 1 - 0.2 * k;                                           // a little less orange
+              r += k * 0.7 * r * (255 - r) / 255; g += k * 0.7 * g * (255 - g) / 255; b += k * 0.7 * b * (255 - b) / 255;
+              var yl = 0.299 * r + 0.587 * g + 0.114 * b, ds = 1 - 0.18 * k;
               r = yl + (r - yl) * ds; g = yl + (g - yl) * ds; b = yl + (b - yl) * ds;
             } else if (kb < 0) {
-              var kd = -mk * kb;                                           // darker: tames shiny / flash-bright skin most
+              var kd = -mk * kb;
               r *= 1 - kd * 0.6 * r / 255; g *= 1 - kd * 0.6 * g / 255; b *= 1 - kd * 0.6 * b / 255;
             }
             d[p] = r; d[p + 1] = g; d[p + 2] = b;
           }
         }
         ctx.putImageData(img, 0, 0);
+        if (!cached) deskSkinFreeAux(aux);
       }
       var deskEd = { it: null, adj: {}, base: null, raf: 0, hold: false, showSkin: false, batchItems: null };
       var deskEdOv = document.getElementById('deskEdOverlay'), deskEdCv = document.getElementById('deskEdCanvas');
@@ -81591,9 +82263,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function deskDenoiseOnly(ctx, w, h, n, cn) {
         var img = ctx.getImageData(0, 0, w, h); deskDenoiseData(img.data, w, h, n, cn); ctx.putImageData(img, 0, 0);
       }
-      // Clarity / Dehaze brightness map: made once per photo (and noise setting), from the (de-noised) photo on ctx.
+      // Texture / Clarity / Dehaze map: made once per photo (and noise setting), from the (de-noised) photo on ctx.
       function deskEdMapCached(ctx, adj) {
-        if (!(adj.cla || adj.dhz)) return null;
+        if (!(adj.cla || adj.tex || adj.dhz)) return null;
         var mc = deskEd.mapCache, n = adj.n || 0, cn = adj.cn || 0;
         var ph = deskEd.lookBase || deskEd.base;
         if (mc && mc.photo === ph && mc.n === n && mc.cn === cn) return mc.map;
@@ -81605,24 +82277,27 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function deskEdRenderLook(ctx, b, adjC) {
         if (!adjC) return;
         var cv = ctx.canvas, rest, map;
+        if ((adjC.mk || (deskSkinActive(adjC) && adjC.skm !== 2)) && (!deskEd.mSrc || deskEd.mSrcBase !== deskEd.base)) {
+          deskEd.mSrc = deskMaskSrc(deskEd.base); deskEd.mSrcBase = deskEd.base;
+        }
         if (adjC.mk) {
           // With masks: the whole-photo look is kept between repaints, so dragging a mask only redoes the masks.
           var g = Object.assign({}, adjC); delete g.mk;
           var slot = b === deskEd.pBase ? 'gCacheP' : 'gCache';   // the small drag copy keeps its own
-          var gSig = JSON.stringify(g), gc = deskEd[slot];
+          var gSig = JSON.stringify(g) + '|' + (deskEd.mSrc ? deskMaskFingerprint(deskEd.mSrc) : '') + '|' + (typeof deskMaskPartsHit === 'function' && deskEd.mSrc && deskMaskPartsHit(deskMaskFingerprint(deskEd.mSrc)) ? '1' : '0');
+          var gc = deskEd[slot];
           if (gc && gc.sig === gSig && gc.base === b) ctx.drawImage(gc.cv, 0, 0);
           else {
             rest = deskEdNrCached(ctx, b, g); map = deskEdMapCached(ctx, g);
-            deskApplyGlobal(cv, rest, map);
+            deskApplyGlobal(cv, rest, map, null, null, deskEd.mSrc);
             if (!gc) gc = deskEd[slot] = { cv: document.createElement('canvas') };
             gc.cv.width = b.width; gc.cv.height = b.height; gc.cv.getContext('2d').drawImage(cv, 0, 0); gc.sig = gSig; gc.base = b;
           }
           // Masks are found on the unedited photo (same as deskApplyAdj): one AI run per photo, not per spot or size.
-          if (!deskEd.mSrc || deskEd.mSrcBase !== deskEd.base) { deskEd.mSrc = deskMaskSrc(deskEd.base); deskEd.mSrcBase = deskEd.base; }
           deskApplyMasks(cv, adjC.mk, deskEd.mSrc, deskEd.mCache || (deskEd.mCache = { list: [] }));
         } else {
           rest = deskEdNrCached(ctx, b, adjC); map = deskEdMapCached(ctx, adjC);
-          deskApplyGlobal(cv, rest, map);
+          deskApplyGlobal(cv, rest, map, null, null, deskEd.mSrc);
         }
       }
       // The photo with its blemish spots healed, kept until the spots change (a new canvas then, so every cache keyed on
@@ -81641,11 +82316,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         deskEd.healCache = { src: b, sig: sig, cv: cv, n: hl.length };
         return cv;
       }
-      // Small copy of the photo (about 560 px long side) for the drag preview.
+      // Smaller copy of the photo for the drag preview on very slow (no-WebGL) laptops; stays sharp (680-840px).
       function deskEdProxyBase(b) {
-        // 560 px; 400 px when a full repaint is very slow (no GPU / Safe Graphics on an older laptop, several masks).
-        // Only what's shown while the finger moves: the full repaint on release is unchanged.
-        var side = (deskEd.fullMs || 0) > 150 ? 400 : 560;
+        var side = (deskEd.fullMs || 0) > 150 ? 680 : 840;
         if (deskEd.pBase && deskEd.pBaseOf === b && deskEd.pBaseSide === side) return deskEd.pBase;
         deskEd.pBaseSide = side;
         var k = Math.min(1, side / Math.max(b.width, b.height)), c = deskEd.pBase || document.createElement('canvas');
@@ -81683,7 +82356,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var px = pc.getContext('2d', { willReadFrequently: true }); px.drawImage(pb, 0, 0);
               deskEdRenderLook(px, pb, adjC);
               if (useFilter) { try { applyFilterToCanvas(pc); } catch (e) { } }
-              ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.drawImage(pc, 0, 0, b.width, b.height); ctx.restore();
+              ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium'; ctx.drawImage(pc, 0, 0, b.width, b.height); ctx.restore();
               deskEdAfterPaint(b);
               return;
             }
@@ -81691,11 +82364,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           } catch (e) { }
         }
         else {
-          // Pink = what counts as skin. Painted on the photo before the skin changes, with the current Skin range.
+          // Pink = what counts as skin. Painted on the photo before the skin changes, with the current AI focus & Skin range.
           try {
-            var noSkin = Object.assign({}, deskEd.adj); DESK_SKIN_KEYS.forEach(function (k) { delete noSkin[k[0]]; });
+            if (!deskEd.mSrc || deskEd.mSrcBase !== deskEd.base) { deskEd.mSrc = deskMaskSrc(deskEd.base); deskEd.mSrcBase = deskEd.base; }
+            var noSkin = Object.assign({}, deskEd.adj); DESK_SKIN_KEYS.forEach(function (k) { delete noSkin[k[0]]; }); delete noSkin.skm;
             deskApplyAdj(deskEdCv, noSkin);
-            deskSkinPass(deskEdCv, { skr: deskEd.adj.skr || 0 }, true);
+            deskSkinPass(deskEdCv, { skr: deskEd.adj.skr || 0, skm: deskEd.adj.skm || 0 }, true, null, null, deskEd.mSrc);
           } catch (e) { }
           return;
         }
@@ -81878,7 +82552,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         deskEdSync(); deskEdSchedule();
       }
       function deskEdFormatVal(key, n) {
-        if (key === 'n' || key === 'cn' || key === 'sp' || key === 'sks' || key === 'skc' || key === 'skrd' || key === 'grn') return n > 0 ? n + '%' : 'Off';
+        if (key === 'n' || key === 'cn' || key === 'sp' || key === 'sks' || key === 'skc' || key === 'skrd' || key === 'ske' || key === 'sksh' || key === 'grn') return n > 0 ? n + '%' : 'Off';
         return (n > 0 ? '+' : '') + n;
       }
       function deskEdSync() {
@@ -81912,8 +82586,32 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         var skinOn = deskSkinActive(deskAdjClean(deskEd.adj)) || !!deskEd.skinOpen;
         var skinCb = document.getElementById('deskEdSkinOn'), skinSl = document.getElementById('deskEdSkinSliders'), skinShow = document.getElementById('deskEdSkinShow');
+        var skinScopeWrap = document.getElementById('deskEdSkinScopeWrap'), skinScope = document.getElementById('deskEdSkinScope'), skinNote = document.getElementById('deskEdSkinAiNote');
         if (skinCb) skinCb.checked = skinOn;
         if (skinSl) skinSl.hidden = !skinOn;
+        if (skinScopeWrap) skinScopeWrap.hidden = !skinOn;
+        if (skinScope) {
+          var curSkm = (deskEd.adj.skm === 1 || deskEd.adj.skm === 2) ? deskEd.adj.skm : 0;
+          Array.prototype.forEach.call(skinScope.querySelectorAll('button[data-skm]'), function (btn) {
+            var on = Number(btn.getAttribute('data-skm')) === curSkm;
+            btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          if (skinNote) {
+            if (curSkm === 2) skinNote.textContent = 'Colour-only mode (warm walls & white backgrounds filtered out).';
+            else {
+              var pst = typeof deskMaskPartsState === 'function' ? deskMaskPartsState() : 'none';
+              if (pst === 'loading') skinNote.textContent = 'Preparing AI skin focus… (uses colour-safe fallback until ready).';
+              else if (pst === 'failed' || pst === 'none') skinNote.textContent = 'AI skin finder unavailable here — using tightened colour detection.';
+              else {
+                var fpNow = deskEd.mSrc ? deskMaskFingerprint(deskEd.mSrc) : '';
+                var hasHit = !!(fpNow && typeof deskMaskPartsHit === 'function' && deskMaskPartsHit(fpNow));
+                skinNote.textContent = hasHit
+                  ? (curSkm === 1 ? 'AI active: all people’s face + neck skin (walls, clothes, eyes & lips protected).' : 'AI active: main subject(s) face + neck only (walls, bystanders, eyes & lips protected).')
+                  : 'Finding subject’s face & neck skin… (about 1 second).';
+              }
+            }
+          }
+        }
         try { deskEdMaskUi(false); } catch (e) { }
         if (skinShow) {
           skinShow.hidden = !skinOn;
@@ -82138,17 +82836,30 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         if (skinSl) Array.prototype.forEach.call(skinSl.querySelectorAll('input[type=range]'), function (inp) {
           var isRange = inp.id === 'deskEdS_skr', held = false;
-          inp.addEventListener('pointerdown', function () { held = isRange; skinPeek(true, isRange ? 0 : 450); });
-          if (isRange) {
-            // Held with the mouse / finger: stays on until let go. Moved any other way (keys, a click): shows, then fades.
-            inp.addEventListener('input', function () { skinPeek(true, held ? 0 : 900); });
-            ['pointerup', 'pointercancel', 'blur'].forEach(function (ev) { inp.addEventListener(ev, function () { held = false; skinPeek(false); }); });
-          }
+          if (!isRange) return;   // Only Skin range peeks pink overlay; other skin sliders show the real skin edit cleanly
+          inp.addEventListener('pointerdown', function () { held = true; skinPeek(true, 0); });
+          inp.addEventListener('input', function () { skinPeek(true, held ? 0 : 900); });
+          ['pointerup', 'pointercancel', 'blur'].forEach(function (ev) { inp.addEventListener(ev, function () { held = false; skinPeek(false); }); });
+        });
+        var skinScope = document.getElementById('deskEdSkinScope');
+        if (skinScope) Array.prototype.forEach.call(skinScope.querySelectorAll('button[data-skm]'), function (btn) {
+          btn.addEventListener('click', function () {
+            var v = Number(btn.getAttribute('data-skm')) || 0;
+            if (v) deskEd.adj.skm = v; else delete deskEd.adj.skm;
+            if (v !== 2 && typeof deskMaskWantParts === 'function') deskMaskWantParts(true);
+            deskEdSync(); deskEdSchedule();
+          });
         });
         if (skinCb) skinCb.addEventListener('change', function () {
           deskEd.skinOpen = skinCb.checked;
-          if (skinCb.checked) { if (!deskSkinActive(deskEd.adj)) { deskEd.adj.skb = DESK_SKIN_DEFAULT.skb; deskEd.adj.sks = DESK_SKIN_DEFAULT.sks; } }
-          else { DESK_SKIN_KEYS.forEach(function (k) { deskEd.adj[k[0]] = 0; }); deskEd.showSkin = false; deskEd.skinPeek = false; }
+          if (skinCb.checked) {
+            if (!deskSkinActive(deskEd.adj)) {
+              deskEd.adj.skb = DESK_SKIN_DEFAULT.skb; deskEd.adj.sks = DESK_SKIN_DEFAULT.sks; deskEd.adj.ske = DESK_SKIN_DEFAULT.ske;
+            }
+            if (deskEd.adj.skm !== 2 && typeof deskMaskWantParts === 'function') deskMaskWantParts(true);
+          } else {
+            DESK_SKIN_KEYS.forEach(function (k) { deskEd.adj[k[0]] = 0; }); delete deskEd.adj.skm; deskEd.showSkin = false; deskEd.skinPeek = false;
+          }
           deskEdSync(); deskEdSchedule();
         });
         if (skinShow) skinShow.addEventListener('click', function (e) {
@@ -82358,6 +83069,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         deskEdOv.hidden = false; deskEdMaskUi(true); deskEdSync(); deskEdPaint(); deskEdCropInfoSync();
         deskEdHistReset(); deskEdCopySync();
         if (deskEd.adj.mk && deskEd.adj.mk.some(function (m) { return m && m.t === 'p'; })) deskMaskWantSeg();
+        // Pre-warm the AI skin/parts worker in the background so Skin tone enhance & All skin masks are ready immediately.
+        setTimeout(function () { try { if (!deskEdOv.hidden && typeof deskMaskWantParts === 'function') deskMaskWantParts(false); } catch (e) { } }, 250);
       }
       function deskEdClose() {
         deskEdOv.hidden = true;
@@ -82369,6 +83082,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (deskEd.pBase) deskEd.pBase.width = 0; if (deskEd.pcv) deskEd.pcv.width = 0; if (deskEd.hsrc) deskEd.hsrc.width = 0;
         if (deskEd.healCache && deskEd.healCache.cv) deskEd.healCache.cv.width = 0; deskEd.healCache = null; deskEd.lookBase = null; deskEd.heal = false;
         try { deskMaskCacheClear(deskEd.mCache); } catch (e) { } deskEd.mCache = null;
+        if (deskEd.skinAux) { deskEd.skinAux.forEach(function (e) { deskSkinFreeAux(e.aux); }); deskEd.skinAux = null; }
         ['gCacheP', 'frame', 'tint'].forEach(function (k) { var o = deskEd[k]; if (o) { if (o.cv) o.cv.width = 0; else if (o.width) o.width = 0; } deskEd[k] = null; }); deskEd.frameOk = false;
         deskEd.pBase = null; deskEd.pBaseOf = null; deskEd.pcv = null; deskEd.hsrc = null; deskEd.mapCache = null; deskEd.dragging = false;
         clearTimeout(deskEd.histT); deskEd.hist = null; deskEd.pre = null;
@@ -109846,7 +110560,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         '      try {',
         '        [["h", 1], ["k", 2], ["f", 3], ["c", 4]].forEach(function (p) { var cm = res.confidenceMasks[p[1]]; if (!cm) return;',
         '          var arr = cm.getAsFloat32Array(), a = new Uint8Array(arr.length); mw = cm.width; mh = cm.height;',
-        '          for (var i = 0; i < arr.length; i++) { var v = (arr[i] - 0.25) / 0.5; v = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); a[i] = Math.round(v * 255); }',
+        '          for (var i = 0; i < arr.length; i++) { var v = arr[i]; a[i] = v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255); }',
         '          out[p[0]] = a; bufs.push(a.buffer); });',
         '      } finally { try { res.close(); } catch (er) { } }',
         '      self.postMessage({ t: "done", id: m.id, w: mw, h: mh, parts: out }, bufs);',
@@ -109903,18 +110617,32 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function partsAlphaCanvas(a, mw, mh) {
         const cv = document.createElement('canvas'); cv.width = mw; cv.height = mh;
         const ox = cv.getContext('2d'), id = ox.createImageData(mw, mh), d = id.data;
-        for (let i = 0, j = 3; i < a.length; i++, j += 4) d[j] = a[i];
+        for (let i = 0, j = 3; i < a.length; i++, j += 4) {
+          let v = (a[i] / 255 - 0.25) / 0.5;
+          v = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+          d[j] = Math.round(v * 255);
+        }
         ox.putImageData(id, 0, 0);
         return cv;
       }
-      // { f: face skin, k: body skin, h: hair, c: clothes }, each a small canvas whose alpha is that part. Promise.
+      function partsPackRaw(raw, mw, mh) {
+        const out = { raw: raw, w: mw, h: mh, _built: {} };
+        Object.keys(raw || {}).forEach((k) => { out[k] = partsAlphaCanvas(raw[k], mw, mh); });
+        if (raw && raw.f && raw.k) {
+          const comb = new Uint8Array(raw.f.length);
+          for (let i = 0; i < comb.length; i++) { const v = raw.f[i] + raw.k[i]; comb[i] = v > 255 ? 255 : v; }
+          out.s = partsAlphaCanvas(comb, mw, mh);
+        }
+        return out;
+      }
+      // { f: face skin, k: body skin, s: all skin (face+neck/body), h: hair, c: clothes, raw, w, h }. Promise.
       function personPartsRun(src) {
         if (segParts.task) return Promise.resolve(personPartsMasks(src, src.width, src.height, 512));
         if (!segParts.worker || !segParts.ready) return Promise.reject(new Error('not ready'));
         const x = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, src.width, src.height);
         return new Promise((ok, no) => {
           const id = ++segParts.seq;
-          segParts.jobs[id] = { ok: (m) => { const out = {}; Object.keys(m.parts || {}).forEach((k) => { out[k] = partsAlphaCanvas(m.parts[k], m.w, m.h); }); ok(out); }, no: no };
+          segParts.jobs[id] = { ok: (m) => ok(partsPackRaw(m.parts || {}, m.w, m.h)), no: no };
           segParts.worker.postMessage({ t: 'run', id: id, w: x.width, h: x.height, buf: x.data.buffer }, [x.data.buffer]);
         });
       }
@@ -109924,16 +110652,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         segPartsIn.width = Math.max(2, Math.round(sw * k)); segPartsIn.height = Math.max(2, Math.round(sh * k));
         segPartsIn.getContext('2d').drawImage(src, 0, 0, segPartsIn.width, segPartsIn.height);
         let ts = performance.now(); if (ts <= segParts.lastTs) ts = segParts.lastTs + 1; segParts.lastTs = ts;
-        const res = segParts.task.segmentForVideo(segPartsIn, ts), out = {};
+        const res = segParts.task.segmentForVideo(segPartsIn, ts), raw = {};
+        let mw = 0, mh = 0;
         try {
           [['h', 1], ['k', 2], ['f', 3], ['c', 4]].forEach(([key, ci]) => {
             const m = res.confidenceMasks[ci]; if (!m) return;
+            mw = m.width; mh = m.height;
             const arr = m.getAsFloat32Array(), a = new Uint8Array(arr.length);
-            for (let i = 0; i < arr.length; i++) { let v = (arr[i] - 0.25) / 0.5; v = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); a[i] = Math.round(v * 255); }
-            out[key] = partsAlphaCanvas(a, m.width, m.height);
+            for (let i = 0; i < arr.length; i++) { const v = arr[i]; a[i] = v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255); }
+            raw[key] = a;
           });
         } finally { try { res.close(); } catch (e) { } }
-        return out;
+        return partsPackRaw(raw, mw, mh);
       }
 
       // ---- Green screen (chroma key) ----
@@ -117504,6 +118234,31 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (FRAME_CACHE[fid]) { clearFrameCacheEntry(FRAME_CACHE[fid]); delete FRAME_CACHE[fid]; }
         if (FRAME_CACHE_PREV[fid]) { clearFrameCacheEntry(FRAME_CACHE_PREV[fid]); delete FRAME_CACHE_PREV[fid]; }
       }
+      function pbTrimFrameMemory(clearAll) {
+        // Release the reusable spot-mask scratch canvas (grows up to 2089x1994 across portrait + landscape).
+        if (typeof SPOT_TMP !== 'undefined' && SPOT_TMP) {
+          try { SPOT_TMP.width = 0; SPOT_TMP.height = 0; } catch (e) { }
+          SPOT_TMP = null;
+        }
+        if (clearAll) {
+          Object.keys(FRAME_CACHE).forEach(function (k) { clearFrameCacheEntry(FRAME_CACHE[k]); delete FRAME_CACHE[k]; });
+          Object.keys(FRAME_CACHE_PREV).forEach(function (k) { clearFrameCacheEntry(FRAME_CACHE_PREV[k]); delete FRAME_CACHE_PREV[k]; });
+          return;
+        }
+        // Between guests, keep only the currently active frame(s) in full-res FRAME_CACHE so switching
+        // between portrait and landscape designs never leaves 70+ MB dead frames pinned in memory.
+        var keep = {};
+        try {
+          if (currentLayout === 'framesheet' && typeof sheetFrameIds === 'function') {
+            sheetFrameIds().forEach(function (id) { if (id) keep[id] = true; });
+          } else if (typeof activeFrameId !== 'undefined' && activeFrameId) {
+            keep[activeFrameId] = true;
+          }
+        } catch (e) { }
+        Object.keys(FRAME_CACHE).forEach(function (k) {
+          if (!keep[k]) { clearFrameCacheEntry(FRAME_CACHE[k]); delete FRAME_CACHE[k]; }
+        });
+      }
       var selFrameOv = -1;          // selected overlay in the Setup preview (for active frame or collage sheet)
       var MAX_FRAME_OVS = 30;
       var FRAME_OV_CACHE = {};      // assetId -> { img, out } (cached border-flood-fill white knockout for Canva Free overlays)
@@ -119678,7 +120433,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var iw = img.width || img.naturalWidth || 1, ih = img.height || img.naturalHeight || 1;
         var c = targetCanvas || document.createElement('canvas');
         if (c.width !== iw || c.height !== ih) { c.width = iw; c.height = ih; }
-        var x = c.getContext('2d');
+        var x = c.getContext('2d', { willReadFrequently: true });
         x.clearRect(0, 0, c.width, c.height);
         try {
           if (hasAnySplice(sections)) {
@@ -119735,10 +120490,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (c && c.img === img && c.key === key) { c.ts = ++_fcTick; return c; }
           if (c) clearFrameCacheEntry(c);
           c = FRAME_CACHE[f.id] = { img: img, key: key, isPreview: false, punched: punchFrame(img, f.spots, f.key, f.sections), masks: null, ts: ++_fcTick };
-          evictFrameCache(FRAME_CACHE, 4, f.id);
+          var fcMax = (typeof currentLayout !== 'undefined' && currentLayout === 'framesheet' && typeof sheetFrameIds === 'function')
+            ? Math.min(4, Math.max(2, sheetFrameIds().length))
+            : ((typeof pbSerializeHeavyJobs === 'function' && pbSerializeHeavyJobs()) ? 1 : 2);
+          evictFrameCache(FRAME_CACHE, fcMax, f.id);
           return c;
         }
-        var wantSide = Math.max(240, Math.min(900, (opts && opts.maxSide) || 760));
+        var wantSide = Math.max(240, Math.min(1200, (opts && opts.maxSide) || 760));
         var p = FRAME_CACHE_PREV[f.id], fast = !!(opts && opts.fast);
         if (!p || p.img !== img || wantSide > p.srcSide + 120 || p.srcSide > wantSide * 2.2) {
           if (p) clearFrameCacheEntry(p);
@@ -119750,7 +120508,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           sx.imageSmoothingEnabled = true; sx.imageSmoothingQuality = 'high';
           sx.drawImage(img, 0, 0, scv.width, scv.height);
           p = FRAME_CACHE_PREV[f.id] = { img: img, key: '', srcCv: scv, srcSide: wantSide, isPreview: true, punched: null, fastCv: null, lastTint: null, masks: null, ts: ++_fcTick };
-          evictFrameCache(FRAME_CACHE_PREV, 8, f.id);
+          evictFrameCache(FRAME_CACHE_PREV, (typeof pbSerializeHeavyJobs === 'function' && pbSerializeHeavyJobs()) ? 4 : 8, f.id);
         }
         p.ts = ++_fcTick;
         if (fast) {
@@ -119778,12 +120536,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function frameMasks(f, art, opts) {
         if (opts && opts.fast) return null;
         if (art.masks) return art.masks;
-        var P = art.punched, maxM = art.isPreview ? 440 : 1000, sc = Math.min(1, maxM / Math.max(P.width, P.height));
+        var P = art.punched;
+        var maxM = art.isPreview ? Math.min(800, Math.max(440, Math.round(Math.max(P.width, P.height) * 0.67))) : 1000;
+        var sc = Math.min(1, maxM / Math.max(P.width, P.height));
         var mw = Math.max(4, Math.round(P.width * sc)), mh = Math.max(4, Math.round(P.height * sc)), n = mw * mh;
         var out = { list: f.spots.map(function () { return null; }), tint: null };
         try {
           var tc = document.createElement('canvas'); tc.width = mw; tc.height = mh;
-          var tx = tc.getContext('2d'); tx.drawImage(P, 0, 0, mw, mh);
+          var tx = tc.getContext('2d', { willReadFrequently: true }); tx.drawImage(P, 0, 0, mw, mh);
           var al = tx.getImageData(0, 0, mw, mh).data, hole = new Uint8Array(n), i;
           for (i = 0; i < n; i++) hole[i] = al[i * 4 + 3] < 128 ? 1 : 0;
           // windows = connected see-through areas
@@ -119929,16 +120689,18 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var f = activeFrame();
           var k = f ? (prevMax > 0 ? prevMax / Math.max(f.w, f.h) : Math.round(1800 * sc) / Math.max(f.w, f.h)) : sc;
           W = f ? Math.round(f.w * k) : Math.round(SHEET_W * sc); H = f ? Math.round(f.h * k) : Math.round(SHEET_H * sc);
-          targetCanvas.width = W; targetCanvas.height = H;
+          if (targetCanvas.width !== W || targetCanvas.height !== H) { targetCanvas.width = W; targetCanvas.height = H; }
           ctx = targetCanvas.getContext('2d');
+          ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
           ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = fast ? 'medium' : 'high';
           ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
           if (f) drawFrameInto(ctx, f, 0, 0, W, H, shots, drawOpts);
         } else {
           var ssc = prevMax > 0 ? Math.min(sc, prevMax / Math.max(SW(), SH())) : sc;
           W = Math.round(SW() * ssc); H = Math.round(SH() * ssc);
-          targetCanvas.width = W; targetCanvas.height = H;
+          if (targetCanvas.width !== W || targetCanvas.height !== H) { targetCanvas.width = W; targetCanvas.height = H; }
           ctx = targetCanvas.getContext('2d');
+          ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
           ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = fast ? 'medium' : 'high';
           ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
           var readyCache = {};

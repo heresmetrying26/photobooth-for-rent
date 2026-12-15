@@ -48,7 +48,7 @@ const VERSION = app.getVersion();
 const IS_WIN_STORE = process.platform === 'win32' && !!process.windowsStore;
 const KEY_A = 'pb4u·desk·7f3c1e9a';
 const DRIVE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxv0WfF9rxFY9QlseCoSjrA7vePwHE-Uc8QTURZYyN6yIzcTj4SIlktEWT6Xnaw6Pv9OA/exec';
-const CLOUD_API_PATHS = new Set(['/api/ticket', '/api/guestview', '/api/events', '/api/printreq', '/api/pay', '/api/gallery']);
+const CLOUD_API_PATHS = new Set(['/api/ticket', '/api/guestview', '/api/events', '/api/printreq', '/api/pay', '/api/gallery', '/api/gdrive']);
 
 // Graphics & hang protection (see lib/stability.mjs).
 // On Windows, disable SkiaGraphite (stay on Ganesh + ANGLE D3D11) and never force enable-gpu-rasterization:
@@ -139,7 +139,8 @@ const memTracker = createMemoryTracker({
   getAppMetrics: () => app.getAppMetrics()
 });
 function memSnapshot() {
-  return memTracker.formatCrashSnapshot({ resetAlive: true });
+  const snap = memTracker.formatCrashSnapshot({ resetAlive: true });
+  return snap ? snap.replace('; app: ', '; graphics: ' + (SAFE_GFX ? 'safe' : 'normal') + '; app: ') : snap;
 }
 // One line at every start so a camera log always says which laptop, how much memory and which graphics chip it came from.
 function logSystemBanner() {
@@ -266,7 +267,9 @@ function desktopHead() {
     online: onlineNow,
     printStationOpt: !!feat.printStationOpt,
     deviceNo: feat.deviceNo || 1,
-    deviceLabel: feat.deviceLabel || (s.p && s.p.label) || ''
+    deviceLabel: feat.deviceLabel || (s.p && s.p.label) || '',
+    ramMB: Math.round(totalmem() / 1048576),
+    safeGraphics: !!SAFE_GFX
   };
   const trialWm = !!(feat.trial && feat.watermark !== false);
   const isSelfTrial = !!(feat.selfTrial && !(s.p && s.p.lifetime));

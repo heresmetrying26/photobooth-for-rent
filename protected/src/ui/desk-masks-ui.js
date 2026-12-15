@@ -1,10 +1,11 @@
       // ---- Photographer Desk: the Masks panel and drawing masks on the photo (engine in ui/desk-masks.js) ----
       // deskEd.adj.mk holds the masks being edited; deskEd.mSel is the one picked, deskEd.mShow its red overlay.
       var DESK_MASK_ADD = [
-        ['p0', '👤 Person', 'Picks the people in the photo (AI). Brighten faces, add warmth to skin.'],
-        ['p1', '🏞 Background', 'Everything except the people (AI). Darken or calm a busy venue.'],
-        ['ff', '🙂 Face skin', 'Only the faces (AI). Brighten, warm or soften faces.'],
-        ['fk', '💪 Body skin', 'Arms, shoulders and other skin, not the face (AI).'],
+        ['fs', '🧑 All skin (Face + Neck)', 'Face, neck and body skin together (AI). Protects eyes, brows, lips and background.'],
+        ['p0', '👤 Person', 'Picks the people in the photo (AI). Subject pop, brighten or warm up people.'],
+        ['p1', '🏞 Background', 'Everything except the people (AI). Blur background (bokeh), dehaze or calm a busy venue.'],
+        ['ff', '🙂 Face skin', 'Only the faces (AI). Eyes, brows and lips are protected automatically.'],
+        ['fk', '💪 Neck & body skin', 'Neck, shoulders and arms (AI). Combine with Face using the part toggles.'],
         ['fh', '💇 Hair', 'Only the hair (AI). Add shine or deepen the colour.'],
         ['fc', '👕 Clothes', 'Only the clothes (AI). Make an outfit pop or calm a loud colour.'],
         ['b', '🖌 Brush', 'Paint where the change goes.'],
@@ -32,7 +33,10 @@
       function deskEdMaskNewShape(kind) {
         var t = kind.charAt(0), m = { t: t };
         if (kind === 'p1') m.i = 1;
-        if (t === 'f') m.pt = kind.charAt(1);
+        if (t === 'f') {
+          m.pt = deskMaskPtClean(kind.slice(1) || 'f');
+          if (deskMaskIsSkinPt(m.pt)) m.sub = 1;   // default: focus on main foreground subject(s), ignore distant bystanders
+        }
         if (t === 'b') m.s = [];
         if (t === 'r') { m.x = 0.5; m.y = 0.42; m.rx = 0.2; m.ry = 0.28; m.f = 50; }
         if (t === 'l') { m.x0 = 0.5; m.y0 = 0; m.x1 = 0.5; m.y1 = 0.45; }
@@ -122,7 +126,7 @@
         inp.addEventListener('dblclick', function () { inp.value = '0'; out.textContent = fmt(0); fill(0); onInput(0); });
         return row;
       }
-      function deskEdMaskFmt(k) { return function (v) { return (k === 'sp' || k === 'n') ? (v > 0 ? v + '%' : 'Off') : k === 'amt' ? v + '%' : ((v > 0 ? '+' : '') + v); }; }
+      function deskEdMaskFmt(k) { return function (v) { return (k === 'sp' || k === 'n' || k === 'blr' || k === 'sks' || k === 'ske' || k === 'skrd' || k === 'sksh') ? (v > 0 ? v + '%' : 'Off') : k === 'amt' ? v + '%' : ((v > 0 ? '+' : '') + v); }; }
       // Rebuilds the list (always) and the picked mask's controls (when rebuild, or when another mask was picked).
       function deskEdMaskUi(rebuild) {
         var listEl = document.getElementById('deskEdMaskList'), panel = document.getElementById('deskEdMaskPanel');
@@ -137,7 +141,13 @@
           if (!used) { b.style.opacity = '0.7'; b.title = 'This mask changes nothing until you tap a quick change or move a slider.'; }
           b.setAttribute('aria-pressed', i === deskEd.mSel ? 'true' : 'false');
           if (Array.isArray(m.pa) && m.pa.length) b.textContent += ' (+' + m.pa.length + ')';
-          b.addEventListener('click', function () { deskEd.mSel = (deskEd.mSel === i) ? -1 : i; deskEd.mPart = -1; deskEd.mShow = deskEd.mSel >= 0; if (deskEd.mSel >= 0) deskEd.heal = false; deskEdMaskUi(true); deskEdSchedule(); if (deskEd.mSel >= 0) deskEdMaskReveal(); });
+          b.addEventListener('click', function () {
+            deskEd.mSel = (deskEd.mSel === i) ? -1 : i; deskEd.mPart = -1;
+            // Only auto-show the red overlay if this mask hasn't been edited yet; otherwise let the photographer see the real edit.
+            deskEd.mShow = deskEd.mSel >= 0 && !deskMaskClean(list[deskEd.mSel], true);
+            if (deskEd.mSel >= 0) deskEd.heal = false;
+            deskEdMaskUi(true); deskEdSchedule(); if (deskEd.mSel >= 0) deskEdMaskReveal();
+          });
           listEl.appendChild(b);
         });
         var m = deskEdMaskSel(), g = deskEdMaskGeo();
@@ -147,7 +157,7 @@
         deskEdCv.style.cursor = drawOn ? 'crosshair' : '';
         try { deskEdHealUi(); } catch (e) { }
         if (!m) { deskEd.mUiFor = null; return; }
-        var key = deskEd.mSel + ':' + m.t + ':' + (deskEd.mPart >= 0 ? deskEd.mPart + g.t : '');
+        var key = deskEd.mSel + ':' + m.t + ':' + (m.t === 'f' ? deskMaskPtClean(m.pt) : (m.i ? '1' : '0')) + ':' + (deskEd.mPart >= 0 ? deskEd.mPart + g.t : '');
         var status = document.getElementById('deskEdMaskStatus');
         if (rebuild || deskEd.mUiFor !== key || !status) {
           deskEd.mUiFor = key;
@@ -221,6 +231,38 @@
             tool.appendChild(deskEdMaskSlider('deskEdMaskYLo', 'Darkest', 0, 100, g.lo || 0, pct, setM('lo')));
             tool.appendChild(deskEdMaskSlider('deskEdMaskYHi', 'Brightest', 0, 100, g.hi == null ? 100 : g.hi, pct, setM('hi')));
           }
+          if (g.t === 'f') {
+            // Multi-part toggles (Lightroom Select People style): edit Face + Neck/body + Hair + Clothes in one seamless mask.
+            var ptRow = document.createElement('div'); ptRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0 6px;';
+            var ptLbl = document.createElement('span'); ptLbl.className = 'de-note'; ptLbl.style.margin = '0'; ptLbl.textContent = 'Parts:';
+            ptRow.appendChild(ptLbl);
+            var activePts = deskMaskPtParts(g.pt);
+            [['f', 'Face'], ['k', 'Neck & body'], ['h', 'Hair'], ['c', 'Clothes']].forEach(function (pr) {
+              var on = activePts.indexOf(pr[0]) >= 0;
+              var pb = document.createElement('button'); pb.type = 'button'; pb.className = 'desk-btn' + (on ? ' active' : '');
+              pb.textContent = (on ? '✓ ' : '') + pr[1];
+              pb.setAttribute('aria-pressed', on ? 'true' : 'false');
+              pb.addEventListener('click', function () {
+                var s = deskEdMaskGeo(); if (!s || s.t !== 'f') return;
+                var cur = deskMaskPtParts(s.pt), idx = cur.indexOf(pr[0]);
+                if (idx >= 0) { if (cur.length <= 1) return; cur.splice(idx, 1); } else cur.push(pr[0]);
+                s.pt = deskMaskPtClean(cur.join(''));
+                deskEdMaskUi(true); deskEdSync(); deskEdSchedule();
+              });
+              ptRow.appendChild(pb);
+            });
+            var subChk = document.createElement('label'); subChk.className = 'de-auto-chk'; subChk.style.margin = '0 0 0 4px';
+            subChk.innerHTML = '<input type="checkbox" id="deskEdMaskSub"><span>Main subject(s) only</span>';
+            subChk.title = 'Focus only on foreground subject(s) and ignore distant background bystanders';
+            subChk.querySelector('input').checked = !!g.sub;
+            subChk.querySelector('input').addEventListener('change', function (e) {
+              var s = deskEdMaskGeo(); if (!s || s.t !== 'f') return;
+              if (e.target.checked) s.sub = 1; else delete s.sub;
+              deskEdMaskUi(false); deskEdSync(); deskEdSchedule();
+            });
+            ptRow.appendChild(subChk);
+            tool.appendChild(ptRow);
+          }
           if (deskEd.mPart >= 0) {
             var pinv = document.createElement('label'); pinv.className = 'de-auto-chk'; pinv.style.margin = '4px 0';
             pinv.innerHTML = '<input type="checkbox"><span>Invert this area</span>';
@@ -238,13 +280,42 @@
             var s = deskEdMaskSel(); if (!s) return; if (v >= 100) delete s.amt; else s.amt = v;
             deskEd.mShow = false; deskEdMaskUi(false); deskEdSync(); deskEdSchedule();
           }));
-          DESK_MASK_LOCAL_KEYS.forEach(function (k) {
-            adjBox.appendChild(deskEdMaskSlider('deskEdMS_' + k[0], k[1], k[2], k[3], Math.round(Number(m.a && m.a[k[0]]) || 0), deskEdMaskFmt(k[0]), function (v) {
+          var isSkinMask = (m.t === 'f' && deskMaskIsSkinPt(m.pt));
+          var isBgMask = (m.t === 'p' && !!m.i);
+          var skinSet = {}; (typeof DESK_MASK_SKIN_KEYS !== 'undefined' ? DESK_MASK_SKIN_KEYS : []).forEach(function (sk) { skinSet[sk] = 1; });
+          var primaryBox = adjBox, extraDetails = null;
+          var orderedKeys = DESK_MASK_LOCAL_KEYS.slice();
+          if (isBgMask) {
+            var bgPri = { blr: 1, dhz: 2, b: 3, hi: 4, s: 5, cla: 6, tex: 7 };
+            orderedKeys.sort(function (a, b) { return (bgPri[a[0]] || 50) - (bgPri[b[0]] || 50); });
+          }
+          function addMaskKeySlider(target, k) {
+            target.appendChild(deskEdMaskSlider('deskEdMS_' + k[0], k[1], k[2], k[3], Math.round(Number(m.a && m.a[k[0]]) || 0), deskEdMaskFmt(k[0]), function (v) {
               var s = deskEdMaskSel(); if (!s) return; s.a = s.a || {}; if (v) s.a[k[0]] = v; else delete s.a[k[0]];
               deskEd.mShow = false;   // like Lightroom: the red overlay hides while you change the mask, so the change shows
               deskEdMaskUi(false); deskEdSync(); deskEdSchedule();
             }));
-          });
+          }
+          if (isSkinMask) {
+            // Skin masks put genuine skin retouching sliders right at the top; general Light/Presence sliders sit below.
+            orderedKeys.forEach(function (k) { if (skinSet[k[0]]) addMaskKeySlider(primaryBox, k); });
+            extraDetails = document.createElement('details'); extraDetails.className = 'de-panel'; extraDetails.style.marginTop = '6px';
+            var hasTone = orderedKeys.some(function (k) { return !skinSet[k[0]] && k[0] !== 'blr' && !!(m.a && m.a[k[0]]); });
+            extraDetails.open = hasTone;
+            extraDetails.innerHTML = '<summary><span>Light, Colour &amp; Presence</span><span class="de-panel-sub">exposure, dehaze, texture</span></summary>';
+            var exBody = document.createElement('div'); extraDetails.appendChild(exBody);
+            orderedKeys.forEach(function (k) { if (!skinSet[k[0]] && k[0] !== 'blr') addMaskKeySlider(exBody, k); });
+            adjBox.appendChild(extraDetails);
+          } else {
+            orderedKeys.forEach(function (k) { if (!skinSet[k[0]]) addMaskKeySlider(primaryBox, k); });
+            extraDetails = document.createElement('details'); extraDetails.className = 'de-panel'; extraDetails.style.marginTop = '6px';
+            var hasSk = orderedKeys.some(function (k) { return skinSet[k[0]] && !!(m.a && m.a[k[0]]); });
+            extraDetails.open = hasSk;
+            extraDetails.innerHTML = '<summary><span>Skin retouch inside mask</span><span class="de-panel-sub">fairness, smooth, even tone</span></summary>';
+            var skBody = document.createElement('div'); extraDetails.appendChild(skBody);
+            orderedKeys.forEach(function (k) { if (skinSet[k[0]]) addMaskKeySlider(skBody, k); });
+            adjBox.appendChild(extraDetails);
+          }
           panel.appendChild(adjBox);
         }
         // Values that change without a rebuild.

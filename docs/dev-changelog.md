@@ -4,6 +4,12 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-15 - Diagnostics log: Wi-Fi print job result and add-by-address line (Website only)
+
+- **Why:** an iPad 1.1.92 log showed `bridge printEscpr start` then `returned (0-1ms)` (the call only starts a background job), then the AirPrint sheet opened and closed `printed=false`. Nothing said whether the printer was reached.
+- **Change:** `window.__PBNetResult` now logs `Wi-Fi print job finished OK` (PRINT) or `FAILED: <reason>` (ERR, so the summary counts it); `wifiJob`'s timeout logs `FAILED: no answer`; the add-by-address click logs the address, this device's address and whether the address warning showed. Uses `pbDiag` (always writes to the on-device black box).
+- **Release:** website only; the iPad gets it with the booth update.
+
 ## 2026-12-15 - Add-printer address check (Website only)
 
 - **Report:** iPad app 1.1.92 (no printer search on iPad) user added 10.182.249.178 while on a phone hotspot; it was not the printer (likely the phone's mobile-data address; iPhone hotspots use 172.20.10.x).

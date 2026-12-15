@@ -75012,6 +75012,8 @@ async function encodeMp4(framesObj, opts) {
         const j = r && wifiJobs[r.job];
         if (!j) return;
         delete wifiJobs[r.job];
+        // Black box: say how the Wi-Fi print job ended (the start line alone never showed whether the printer was reached).
+        try { if (window.pbDiag) window.pbDiag(r.ok ? 'PRINT' : 'ERR', 'Wi-Fi print job ' + (r.ok ? 'finished OK' : 'FAILED: ' + String(r.error || 'the printer did not answer').slice(0, 240)), { state: r.ok ? 'end' : 'error', job: String(r.job || '') }, !r.ok); } catch (e) { }
         if (r.ok && r.waitWarning) { try { showToast('Printer needs attention (' + r.waitWarning + ') — showing QR now.', 8000); } catch (e) { } }
         if (r.ok) j.res(r); else j.rej(new Error(r.error || 'The printer did not answer.'));
       };
@@ -75101,7 +75103,7 @@ async function encodeMp4(framesObj, opts) {
         return new Promise((res, rej) => {
           const id = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
           wifiJobs[id] = { res, rej };
-          setTimeout(() => { if (wifiJobs[id]) { delete wifiJobs[id]; rej(new Error('The printer took too long to answer.')); } }, Math.max(120000, Number(timeoutMs) || 0));
+          setTimeout(() => { if (wifiJobs[id]) { delete wifiJobs[id]; try { if (window.pbDiag) window.pbDiag('ERR', 'Wi-Fi print job FAILED: no answer from the app or printer in time', { state: 'error', job: id }, true); } catch (e) { } rej(new Error('The printer took too long to answer.')); } }, Math.max(120000, Number(timeoutMs) || 0));
           try { start(id); } catch (e) { delete wifiJobs[id]; rej(e); }
         });
       }
@@ -76101,6 +76103,7 @@ async function encodeMp4(framesObj, opts) {
           if (window.__PBNet.addByIp(inp.value) !== 'ok') { showToast('Invalid IP address. Format: 192.168.1.50', 4000); return; }
           // Address check: say plainly when the address cannot be a printer this device can reach (e.g. a phone's mobile-data address).
           const addrWarn = wifiAddrWarning(inp.value);
+          try { if (window.pbDiag) window.pbDiag('PRINT', 'Printer added by address ' + String(inp.value).trim() + ' (this device: ' + (deviceWifiIpNow() || 'unknown') + ')' + (addrWarn ? ', address warning shown' : ', address looks reachable'), null, true); } catch (e) { }
           if (addrWarn) {
             showToast(addrWarn, 12000);
             const stw = document.getElementById('wifiPrinterStatus'); if (stw) stw.textContent = addrWarn;

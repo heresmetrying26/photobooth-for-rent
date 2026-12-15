@@ -2081,7 +2081,7 @@ const isGoproDev = (d) => /gopro|\bhero\s?\d/i.test(String((d && d.name) || '') 
 const goproJson = (r) => { try { return r && r.status === 'OK' ? JSON.parse(r.body.toString('utf8')) : null; } catch { return null; } };
 const dslrPresent = (j) => !!(j && (j.open || (j.devices || []).some((d) => d.camera && !isGoproDev(d))));
 const WIN_LIBUSB = () => IS_WIN && !IS_MAC && !process.env.PB_CAMERA_WORKER;
-const WIN_USB_MAKERS = new Map([[0x04a9, 'Canon'], [0x04b0, 'Nikon'], [0x054c, 'Sony']]);
+const WIN_USB_MAKERS = new Map([[0x04a9, 'Canon'], [0x04b0, 'Nikon'], [0x054c, 'Sony'], [0x04da, 'Panasonic']]);
 let winUsbLastScanAt = 0;
 let winUsbLastResult = null;
 const WIN_USB_BG_TTL_MS = 15000;

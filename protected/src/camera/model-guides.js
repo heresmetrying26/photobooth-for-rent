@@ -61,6 +61,20 @@
               'For flash, start at 1/160 s or slower and set aperture/ISO for the room and group depth.',
               'Keep the camera menu closed during live view. Use a charged battery or external power and disable Auto Power OFF for long events.'
             ]
+          },
+          lumix: {
+            title: 'Panasonic Lumix S5 II / S5 / S1 / GH / G9',
+            connection: [
+              'On the camera, open the Setup menu → IN/OUT → USB → USB Mode → PC(Tether). Older bodies list it under Setup → USB Mode.',
+              'Connect the camera directly to the booth laptop with a USB-C data cable (no hub), then turn the camera on. The booth laptop app drives it; tablets need an HDMI capture card for now.',
+              'Turn Wi-Fi and Bluetooth off and close LUMIX Tether or any other app using the camera.'
+            ],
+            settings: [
+              'Use a photo mode (P, A, S or M), not movie mode, and single shooting.',
+              'The booth sets JPEG Fine and sends photos straight to the laptop, so no memory card is needed. To keep RAW backups on the card, turn on camera-card backup in the booth and use RAW+FINE.',
+              'Use AF-C with face/eye detection, or MF focused once on the guest spot: the Lumix will not take a photo it cannot focus.',
+              'For flash, start at 1/160 s or slower. Keep the camera menu closed during live view, use a charged battery or DC coupler, and turn off auto power off for long events.'
+            ]
           }
         };
 

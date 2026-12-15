@@ -6,7 +6,8 @@
 #   request : "<id> <command> [argument]\n"
 #   reply   : "<id> <OK|ERR|GONE> <J|B|N> <byte length>\n" + that many bytes
 #             (J = JSON text, B = JPEG bytes, N = nothing; ERR/GONE carry a message)
-# Nikon DSLRs / mirrorless (D-series, Z-series) and Canon EOS (DSLRs, M, R) and Sony Alpha (PC Remote mode).
+# Nikon DSLRs / mirrorless (D-series, Z-series) and Canon EOS (DSLRs, M, R) and Sony Alpha (PC Remote mode)
+# and Panasonic Lumix (USB Mode PC(Tether): S5 / S5II / S1 / GH5 / GH6 / G9 family).
 param([int]$Port)
 $ErrorActionPreference = 'Stop'
 
@@ -591,7 +592,7 @@ namespace Pb4uCam
         static Ptp ptp;
         static string camName = "", camModel = "", camMaker = "", devId = null;
         static uint vendor;
-        static bool nikon, canon, sony;
+        static bool nikon, canon, sony, pana;
         // Stand-ins for tests; the real thing talks to Windows' camera driver.
         public static Func<Ptp> NewPtp = delegate { return new Ptp(); };
         public static Func<List<DevInfo>> ListDevs = Ptp.ListDevices;
@@ -684,7 +685,7 @@ namespace Pb4uCam
             else if (cam.Problem == 43) why = "Windows stopped it after it reported a problem (code 43)";
             else if (cam.Problem != 0) why = "Windows reports a problem with it (code " + cam.Problem + ")";
             else why = "Windows didn't add it to its list of cameras (" + (cam.Class == "" ? "no device type" : cam.Class) + ", driver " + (cam.Service == "" ? "none" : cam.Service) + ")";
-            string apps = mk == "Canon" ? "EOS Utility" : mk == "Nikon" ? "Nikon Transfer and NX Tether" : mk == "Sony" ? "Imaging Edge" : "other camera apps";
+            string apps = mk == "Canon" ? "EOS Utility" : mk == "Nikon" ? "Nikon Transfer and NX Tether" : mk == "Sony" ? "Imaging Edge" : mk == "Panasonic" ? "LUMIX Tether" : "other camera apps";
             // Programs open right now that may be holding the camera: name them instead of guessing.
             List<string> open = null;
             try { open = OpenApps(); } catch (Exception e) { Log("Open-programs check failed: " + e.Message); }
@@ -752,8 +753,10 @@ namespace Pb4uCam
             nikon = vendor == 0x0A || camMaker.IndexOf("nikon", StringComparison.OrdinalIgnoreCase) >= 0;
             canon = !nikon && (vendor == 0x0B || camMaker.IndexOf("canon", StringComparison.OrdinalIgnoreCase) >= 0);
             sony = !nikon && !canon && (vendor == 0x11 || camMaker.IndexOf("sony", StringComparison.OrdinalIgnoreCase) >= 0);
+            pana = !nikon && !canon && !sony && (vendor == 0x1C || camMaker.IndexOf("panasonic", StringComparison.OrdinalIgnoreCase) >= 0);
             // The commands that matter for this brand: which ones the camera lists, which ones Windows passes on.
-            ushort[] mine = canon ? new ushort[] { 0x9114, 0x9115, 0x9116, 0x9153, 0x9110, 0x910F, 0x9128, 0x911A, 0x9117, 0x9107 } : sony ? new ushort[] { 0x9201, 0x9202, 0x9205, 0x9207, 0x9209 } : new ushort[] { 0x9201, 0x9203, 0x90C0, 0x90C7, 0x90C8 };
+            ushort[] mine = canon ? new ushort[] { 0x9114, 0x9115, 0x9116, 0x9153, 0x9110, 0x910F, 0x9128, 0x911A, 0x9117, 0x9107 } : sony ? new ushort[] { 0x9201, 0x9202, 0x9205, 0x9207, 0x9209 }
+                : pana ? new ushort[] { 0x9102, 0x9402, 0x9403, 0x9404, 0x940A, 0x940B, 0x9412, 0x9414, 0x9415, 0x9706 } : new ushort[] { 0x9201, 0x9203, 0x90C0, 0x90C7, 0x90C8 };
             var listed = new List<string>();
             foreach (ushort op in mine) if (ops.Contains(op)) listed.Add(op.ToString("X4"));
             string driverOps = "?";
@@ -794,9 +797,11 @@ namespace Pb4uCam
                     try { if (nikonPrevLvSel != null) { ptp.Op(0x9202); SetProp(0xD1A6, nikonPrevLvSelType, nikonPrevLvSel); nikonPrevLvSel = null; } } catch { }
                 }
                 if (sony) SonyReleaseButtons(false);
+                if (pana) PanaHandBack();
                 ptp.Close();
             }
             ptp = null; live = false; devId = null; nikon = false; canon = false; sony = false; sonyClock = null; sonyDestBlocked = false;
+            pana = false; panaSession = false; panaTargetOrig = -1; panaTarget = -1; panaQualityOrig = -1; panaRawToo = false; panaQueueCheck = false;
             canonHostGaveUp = false; canonHostWorked = false; canonNoAfBad = false; canonToHost = false; canonSaveBoth = false; canonLiveOffSw.Reset();
             canonAspectChanged = false; canonAspectCrop = false; canonAspectOrig = 0;
             canonExpSimChanged = false; canonExpSimOrig = 0;
@@ -821,7 +826,7 @@ namespace Pb4uCam
             foreach (var d in all) if (LooksLikeCamera(d)) order.Add(d);
             foreach (var d in all) if (!LooksLikeCamera(d)) order.Add(d);
             string seen = "";
-            CamException canonErr = null, sonyErr = null;
+            CamException canonErr = null, sonyErr = null, panaErr = null;
             foreach (var d in order)
             {
                 var p = NewPtp();
@@ -855,11 +860,22 @@ namespace Pb4uCam
                         PrepareSony();
                         return InfoJson();
                     }
+                    if (pana)   // Panasonic Lumix in PC(Tether) mode: connect now, live view when the booth asks
+                    {
+                        devId = d.Id;
+                        camName = PanaName(camModel);
+                        Log("Opened " + camName + " (" + d.Name + ")");
+                        PreparePana();
+                        return InfoJson();
+                    }
                     CloseCamera();
                 }
                 catch (Exception e)
                 {
                     Log("Skipped " + d.Name + ": " + e.Message);
+                    if (pana && e is CamException) panaErr = (CamException)e;
+                    else if (pana && e is GoneException) panaErr = new CamException("NOCAMERA The camera disconnected while connecting. Check the USB cable, switch the camera off and on, and try again.");
+                    else if (pana) panaErr = new CamException("DRIVER Windows' camera driver didn't pass the remote-control command to the " + camName + " (" + e.Message + "). " + PANA_HINT + " [" + diag + "]");
                     if (canon && e is CamException) canonErr = (CamException)e;
                     else if (canon && e is GoneException) canonErr = new CamException("NOCAMERA The camera disconnected while connecting. Check the USB cable, switch the camera off and on, and try again.");
                     else if (canon) canonErr = new CamException("DRIVER Windows' camera driver didn't pass the remote-control command to the " + (camMaker + " " + camModel).Trim() + " (" + e.Message + "). Close EOS Utility and any photo-import window, unplug the camera, switch it off and on, plug it in again and try again.");
@@ -871,20 +887,22 @@ namespace Pb4uCam
             }
             if (canonErr != null) throw canonErr;
             if (sonyErr != null) throw sonyErr;
+            if (panaErr != null) throw panaErr;
             string usbHint = UsbHint(all);   // e.g. a phone was listed, the camera itself wasn't
             if (usbHint != null) throw new CamException(usbHint);
-            if (seen != "") throw new CamException("NOCAMERA Found " + seen + ", but no Nikon, Canon EOS or Sony Alpha camera with live view. Switch the camera on and check its cable.");
+            if (seen != "") throw new CamException("NOCAMERA Found " + seen + ", but no Nikon, Canon EOS, Sony Alpha or Panasonic Lumix camera with live view. Switch the camera on and check its cable.");
             throw new CamException("NOCAMERA No camera found. Plug the camera into this laptop with a data USB cable (not charge-only) and switch it on.");
         }
 
         static string InfoJson()
         {
-            bool canPreFocus = !canon || Has(0x9128);   // Nikon & newer Canon (0x9128) fire once at the shutter moment; older Canon (without 0x9128) focuses inside 0x910F
+            bool canPreFocus = !pana && (!canon || Has(0x9128));   // Nikon & newer Canon (0x9128) fire once at the shutter moment; older Canon (without 0x9128) focuses inside 0x910F;
+            // a Lumix focuses inside its shutter command (like a Sony), so the booth sends it early by the delay it measured
             bool older = canon && !Has(0x9128);
             bool mf = CanonLensMf();
             bool dslr = canon && CanonIsDslr();
             bool keepLive = canon && CanonKeepCardAndLcd();
-            return "{\"name\":" + Js(camName) + ",\"model\":" + Js(camModel) + ",\"maker\":" + Js(camMaker) + ",\"brand\":" + Js(nikon ? "nikon" : canon ? "canon" : sony ? "sony" : "") + ",\"vendor\":" + vendor
+            return "{\"name\":" + Js(camName) + ",\"model\":" + Js(camModel) + ",\"maker\":" + Js(camMaker) + ",\"brand\":" + Js(nikon ? "nikon" : canon ? "canon" : sony ? "sony" : pana ? "panasonic" : "") + ",\"vendor\":" + vendor
                 + ",\"liveview\":" + (live ? "true" : "false") + ",\"battery\":" + Battery() + ",\"note\":" + Js(setupNote) + ",\"diag\":" + Js(diag)
                 + ",\"shutterMs\":" + lastShutterMs
                 + ",\"preFocus\":" + (canPreFocus ? "true" : "false")
@@ -3782,6 +3800,422 @@ namespace Pb4uCam
             return img;
         }
 
+        // ================= Panasonic Lumix (USB Mode: PC(Tether)) =================
+        // Panasonic's own PTP commands, the ones LUMIX Tether sends (libgphoto2 uses them for the GH5 / G9, and an open-source booth
+        // project ran them on an S5II through this same Windows driver). Settings are 32-bit codes sent as { u32 code, u32 size, value }.
+        // Session 0x9102 / 0x9103 (0x00010001), read 0x9402, write 0x9403, shutter 0x9404 (0x03000011), where photos go 0x940A / 0x940B
+        // (0x08000091: 0 card, 1 computer = held in the camera's memory, 2 both), live view 0x9412 (on 0x0D000010, off 0x0D000011),
+        // live view sizes 0x9414 / 0x9415 (0x0D800012 the list, 0x0D800011 the one in use), live view picture 0x9706.
+        // A photo for the computer waits in the camera's memory under handle 0x12345678. It is a queue: every file in it (RAW too) has to
+        // be fetched before the next one shows, and an empty queue answers InvalidParameter (0x201D).
+        // The camera also sends events (0xC109 "a photo is ready"); this program doesn't listen for events, it asks for 0x12345678 instead.
+        // Never sent: 0x9406 (format card), 0x940D (power), 0x9606 / 0x9607 (firmware update).
+        const uint PANA_PHOTO = 0x12345678, PANA_SESSION = 0x00010001;
+        const uint PANA_TARGET = 0x08000091, PANA_TARGET_ASK = 0x08000090;
+        const uint PANA_QUALITY = 0x020000A2, PANA_QUALITY_GROUP = 0x020000A0;
+        const string PANA_HINT = "On the camera set USB Mode to PC(Tether) (Setup menu > IN/OUT > USB > USB Mode), turn its Wi-Fi and Bluetooth off, close LUMIX Tether and other camera apps, switch the camera off and on, unplug and replug the USB cable, then try again.";
+        static bool panaSession;               // 0x9102 was accepted (0x9103 when we let go)
+        static int panaTargetOrig = -1, panaTarget = -1;   // where the camera put photos before we came / now
+        static int panaQualityOrig = -1;       // the camera's own photo quality, when we changed it (-1: not changed)
+        static bool panaRawToo;                // RAW + JPEG: a RAW file follows each photo into the queue
+        static bool panaQueueCheck;            // after a RAW + JPEG photo: live view fetches the RAW out of the way
+        static Stopwatch panaLiveSw = new Stopwatch(), panaQueueSw = new Stopwatch(), panaShotSw = new Stopwatch();
+        static string panaPeekErr = "";
+
+        static string PanaName(string model)
+        {
+            string key = (model ?? "").ToUpperInvariant().Replace("PANASONIC", "").Trim();
+            string[] map = {
+                "DC-S5M2X", "S5IIX", "DC-S5M2", "S5II", "DC-S5", "S5", "DC-S5D", "S5D", "DC-S1RM2", "S1RII", "DC-S1M2ES", "S1IIE", "DC-S1M2", "S1II",
+                "DC-S1R", "S1R", "DC-S1H", "S1H", "DC-S1", "S1", "DC-S9", "S9", "DC-BS1H", "BS1H",
+                "DC-GH5M2", "GH5 II", "DC-GH5S", "GH5S", "DC-GH5", "GH5", "DC-GH6", "GH6", "DC-GH7", "GH7",
+                "DC-G9M2", "G9 II", "DC-G9", "G9", "DC-BGH1", "BGH1" };
+            for (int k = 0; k + 1 < map.Length; k += 2) if (key == map[k]) return "Lumix " + map[k + 1];
+            return "Panasonic " + (key == "" ? "Lumix" : key);
+        }
+
+        // One code's value in a Panasonic answer: { u32 code, u32 size, value } blocks, possibly inside a group's block. -1: not there.
+        static long PanaTlv(byte[] d, uint code) { return d == null ? -1 : PanaTlvIn(d, 0, d.Length, code, 0); }
+        static long PanaTlvIn(byte[] d, int start, int end, uint code, int depth)
+        {
+            int off = start;
+            for (int n = 0; n < 256 && off + 8 <= end; n++)
+            {
+                uint c = U32(d, off), size = U32(d, off + 4);
+                if (size > (uint)(end - off - 8)) break;
+                if (c == code)
+                {
+                    if (size == 1) return d[off + 8];
+                    if (size == 2) return U16(d, off + 8);
+                    if (size == 4) return U32(d, off + 8);
+                    return -1;
+                }
+                if (depth == 0 && size >= 10)
+                {
+                    long v = PanaTlvIn(d, off + 8, off + 8 + (int)size, code, 1);
+                    if (v >= 0) return v;
+                }
+                off += 8 + (int)size;
+            }
+            return -1;
+        }
+        static void PanaPut32(byte[] b, int i, uint v) { b[i] = (byte)v; b[i + 1] = (byte)(v >> 8); b[i + 2] = (byte)(v >> 16); b[i + 3] = (byte)(v >> 24); }
+        static byte[] PanaValue(uint code, uint value, int size)
+        {
+            var b = new byte[8 + size];
+            PanaPut32(b, 0, code); PanaPut32(b, 4, (uint)size);
+            for (int k = 0; k < size; k++) b[8 + k] = (byte)(value >> (8 * k));
+            return b;
+        }
+        static string PanaTargetName(int v) { return v == 0 ? "the card" : v == 1 ? "the computer" : v == 2 ? "the computer + card" : "#" + v; }
+
+        static int PanaGetTarget(out uint resp)
+        {
+            byte[] d; resp = ptp.OpRead(0x940A, out d, PANA_TARGET_ASK);
+            if (resp != Ptp.OK) return -1;
+            long v = PanaTlv(d, PANA_TARGET);
+            return v < 0 ? -1 : (int)v;
+        }
+        static bool PanaSetTarget(int want)
+        {
+            uint r = ptp.OpWrite(0x940B, PanaValue(PANA_TARGET, (uint)want, 2), 0);
+            uint rr; int now = PanaGetTarget(out rr);
+            Log("Save to " + PanaTargetName(want) + ": " + H(r) + ", camera now saves to " + (now >= 0 ? PanaTargetName(now) : "? (" + H(rr) + ")"));
+            return r == Ptp.OK && (now < 0 || now == want);
+        }
+
+        static long PanaGetQuality()
+        {
+            byte[] d; uint r = ptp.OpRead(0x9402, out d, PANA_QUALITY_GROUP);
+            long v = r == Ptp.OK ? PanaTlv(d, PANA_QUALITY) : -1;
+            if (v >= 0) return v;
+            r = ptp.OpRead(0x9402, out d, PANA_QUALITY);
+            return r == Ptp.OK ? PanaTlv(d, PANA_QUALITY) : -1;
+        }
+        // JPEG Fine for the booth: Standard squeezes the JPEG hard (blocky detail) and RAW alone gives the booth no photo. RAW + JPEG
+        // stays only with the SD card backup on (the RAW is fetched and dropped here; the card keeps it). Put back when we let go.
+        // 0 Fine, 1 Standard, 3 RAW, 4 RAW + Fine, 5 RAW + Standard (any other value is left alone).
+        static void PanaQuality()
+        {
+            panaRawToo = false;
+            try
+            {
+                long q = PanaGetQuality();
+                if (q < 0) { Log("Photo quality: not read"); return; }
+                long want = q;
+                if (q == 1 || q == 3) want = 0;
+                else if (q == 4 || q == 5) want = saveToCard ? 4 : 0;
+                if (want == q) { Log("Photo quality " + q); panaRawToo = q == 4 || q == 5; return; }
+                uint r = ptp.OpWrite(0x9403, PanaValue(PANA_QUALITY, (uint)want, 2), PANA_QUALITY);
+                long now = PanaGetQuality();
+                if (r == Ptp.OK && (now < 0 || now == want))
+                {
+                    panaQualityOrig = (int)q;
+                    panaRawToo = want == 4;
+                    setupNote += want == 0 ? "Set to JPEG Fine. " : "Set to RAW + JPEG Fine. ";
+                    Log("Photo quality " + q + " -> " + want);
+                }
+                else
+                {
+                    panaRawToo = q == 4 || q == 5 || q == 3;
+                    Log("Photo quality not changed (" + H(r) + ", still " + now + ")");
+                }
+            }
+            catch (GoneException) { throw; }
+            catch (Exception e) { Log("Photo quality not changed: " + e.Message); }
+        }
+
+        // The biggest live view up to 1280 px wide (the camera starts small, e.g. 640 x 480). The list: { 0x0D800012, size, u16 count,
+        // u16 8, then per size: u16 height, width, kB, fps }. Setting one sends { 0x0D800011, 8, that size's 8 bytes }.
+        static void PanaLiveSize()
+        {
+            try
+            {
+                byte[] d; uint r = ptp.OpRead(0x9414, out d, 0x0D800012);
+                if (r != Ptp.OK || d.Length < 12) { Log("Live view sizes: " + H(r)); return; }
+                int count = (int)U16(d, 8), ss = (int)U16(d, 10);
+                if (ss < 8) { Log("Live view sizes: unexpected list"); return; }
+                int best = -1, bestW = 0;
+                var seen = new List<string>();
+                for (int k = 0; k < count && k < 32 && 12 + (k + 1) * ss <= d.Length; k++)
+                {
+                    int o = 12 + k * ss, h = (int)U16(d, o), w = (int)U16(d, o + 2);
+                    seen.Add(w + "x" + h + "@" + U16(d, o + 6));
+                    if (w <= 1280 && w > bestW) { bestW = w; best = o; }
+                }
+                Log("Live view sizes: " + string.Join(" ", seen.ToArray()));
+                if (best < 0) return;
+                byte[] cur; uint rc = ptp.OpRead(0x9414, out cur, 0x0D800011);
+                if (rc == Ptp.OK && cur.Length >= 12 && U16(cur, 8) == U16(d, best) && U16(cur, 10) == U16(d, best + 2)) { Log("Live view size " + bestW + "x" + U16(d, best)); return; }
+                var set = new byte[16];
+                PanaPut32(set, 0, 0x0D800011); PanaPut32(set, 4, 8);
+                Array.Copy(d, best, set, 8, 8);
+                for (int t = 0; t < 3; t++)
+                {
+                    uint rs = ptp.OpWrite(0x9415, set, 0x0D800011);
+                    if (rs == Ptp.OK) { Log("Live view size -> " + bestW + "x" + U16(d, best)); return; }
+                    if (rs != Ptp.BUSY && rs != 0x201D) { Log("Live view size not set: " + H(rs)); return; }
+                    Thread.Sleep(300);   // refused for a moment (right after live view stopped)
+                }
+                Log("Live view size not set: the camera stayed busy");
+            }
+            catch (GoneException) { throw; }
+            catch (Exception e) { Log("Live view size not set: " + e.Message); }
+        }
+
+        static void PreparePana()
+        {
+            setupNote = "";
+            panaSession = false; panaTargetOrig = -1; panaTarget = -1; panaQualityOrig = -1; panaRawToo = false; panaQueueCheck = false;
+            live = false;
+            // Optional (live view and photos work without it); sent because LUMIX Tether sends it.
+            try { uint r = ptp.Op(0x9102, PANA_SESSION); panaSession = r == Ptp.OK; Log("Panasonic session: " + H(r)); }
+            catch (GoneException) { throw; }
+            catch (Exception e) { Log("Panasonic session not opened: " + e.Message); }
+            uint tr; int cur;
+            try { cur = PanaGetTarget(out tr); }
+            catch (GoneException) { throw; }
+            catch (Exception e) { throw new CamException("DRIVER Windows' camera driver didn't pass the remote-control command to the " + camName + " (" + e.Message + "). " + PANA_HINT + " [" + diag + "]"); }
+            if (cur < 0)
+                throw new CamException("MODE The " + camName + " is connected for copying files, not for remote control (" + H(tr) + "). " + PANA_HINT + " [" + diag + "]");
+            panaTargetOrig = cur;
+            // Photos to the computer: the camera's memory, so no card is needed and nothing waits for the card. With the SD card backup
+            // On: the computer + card (Auto stays on the computer only, as nobody has timed the card copy on a Lumix yet).
+            int want = saveToCard ? 2 : 1;
+            if (cur != want)
+            {
+                if (PanaSetTarget(want)) cur = want;
+                else if (want == 2 && cur != 1 && PanaSetTarget(1)) cur = 1;
+            }
+            panaTarget = cur;
+            if (cur == 1) setupNote += "Photos go to the computer only (no memory card needed). " + (saveToCard ? "The camera would not also keep the card copy. " : "");
+            else if (cur == 2) setupNote += "Backup saved to the camera's SD card too. ";
+            else throw new CamException("MODE The " + camName + " keeps saving photos to " + PanaTargetName(cur) + " and won't send them to the computer. " + PANA_HINT + " [" + diag + "]");
+            diag += "; saves to " + PanaTargetName(cur);
+            // Battery as Panasonic reports it (scale not known yet: logged for the first real run, not shown as a percent).
+            try { byte[] bd; uint br = ptp.OpRead(0x9414, out bd, 0x16000010); Log("Panasonic battery " + H(br) + " " + PanaTlv(bd, 0x16000011)); }
+            catch (GoneException) { throw; }
+            catch { }
+            PanaQuality();
+            PanaLiveSize();
+            PanaDrain("connecting");
+        }
+
+        // Let go of the camera as we found it: live view off, photos where they went before, its own photo quality.
+        static void PanaHandBack()
+        {
+            try { if (live) ptp.Op(0x9412, 0x0D000011); } catch { }
+            try { if (panaQualityOrig >= 0) ptp.OpWrite(0x9403, PanaValue(PANA_QUALITY, (uint)panaQualityOrig, 2), PANA_QUALITY); } catch { }
+            try { if (panaTargetOrig >= 0 && panaTargetOrig != panaTarget) ptp.OpWrite(0x940B, PanaValue(PANA_TARGET, (uint)panaTargetOrig, 2), 0); } catch { }
+            try { if (panaSession) ptp.Op(0x9103, PANA_SESSION); } catch { }
+        }
+
+        // What is waiting in the camera's memory (false: nothing).
+        static bool PanaInfo(out ushort fmt, out uint size, out uint ro)
+        {
+            fmt = 0; size = 0;
+            byte[] oi; ro = ptp.OpRead(0x1008, out oi, PANA_PHOTO);
+            if (ro != Ptp.OK || oi.Length < 12) return false;
+            fmt = (ushort)U16(oi, 4); size = U32(oi, 8);
+            return true;
+        }
+        // The same while waiting for a photo: a failed call is "not yet" (it is logged once), only a camera that is gone stops the wait.
+        static bool PanaPeek(out ushort fmt, out uint size, out uint ro)
+        {
+            try { return PanaInfo(out fmt, out size, out ro); }
+            catch (GoneException) { throw; }
+            catch (Exception e)
+            {
+                fmt = 0; size = 0; ro = 0xFFFF;
+                if (panaPeekErr != e.Message) { panaPeekErr = e.Message; Log("Photo check failed: " + e.Message); }
+                return false;
+            }
+        }
+        // The file at the front of the queue (which takes it out of the queue): whole, or in 1 MB pieces when the whole one doesn't come.
+        static byte[] PanaGet(uint size, ref string cd)
+        {
+            byte[] img = new byte[0]; uint r = 0;
+            try { r = ptp.OpRead(0x1009, out img, PANA_PHOTO); cd += "; get " + H(r) + " " + img.Length + " B"; }
+            catch (GoneException) { throw; }
+            catch (Exception e) { img = new byte[0]; cd += "; get failed " + e.Message; }
+            if (r == Ptp.OK && img.Length >= 4 && (size == 0 || img.Length >= size)) return img;
+            if (size == 0) return new byte[0];
+            var ms = new MemoryStream();
+            uint off = 0, pr = 0;
+            try
+            {
+                while (off < size)
+                {
+                    byte[] part; pr = ptp.OpRead(0x101B, out part, PANA_PHOTO, off, Math.Min(1048576U, size - off));
+                    if (pr != Ptp.OK || part.Length == 0) break;
+                    ms.Write(part, 0, part.Length); off += (uint)part.Length;
+                }
+            }
+            catch (GoneException) { throw; }
+            catch (Exception e) { cd += "; pieces failed " + e.Message; }
+            cd += "; pieces " + H(pr) + " " + off + " B";
+            return off >= size ? ms.ToArray() : new byte[0];
+        }
+        // Files left in the camera's memory (an interrupted photo, the RAW of a RAW + JPEG one) would block the next photo: fetch and drop them.
+        static int PanaDrain(string why)
+        {
+            int n = 0;
+            for (int k = 0; k < 8; k++)
+            {
+                ushort fmt; uint size, ro;
+                if (!PanaPeek(out fmt, out size, out ro)) break;
+                string cd = "";
+                byte[] b = PanaGet(size, ref cd);
+                n++;
+                Log("Cleared " + (fmt == 0x3801 ? "a photo" : "a file " + H(fmt)) + " left in the camera's memory (" + why + cd + ")");
+                if (b.Length == 0) break;   // it won't hand it over: don't loop on it
+            }
+            return n;
+        }
+
+        static void PanaLiveOn()
+        {
+            uint r = ptp.Op(0x9412, 0x0D000010);
+            Log("Live view on: " + H(r));
+            if (r != Ptp.OK && r != Ptp.BUSY)
+                throw new CamException("LIVEVIEW The camera refused live view (" + H(r) + "). Close the camera's menu, turn the mode dial to a photo mode (P, A, S or M, not movie) and check its USB Mode is PC(Tether).");
+            panaLiveSw.Restart();
+            live = true;
+        }
+        static void PanaLiveOff()
+        {
+            if (!live) return;
+            try { Log("Live view off: " + H(ptp.Op(0x9412, 0x0D000011))); }
+            catch (GoneException) { throw; }
+            catch (Exception e) { Log("Live view off failed: " + e.Message); }
+            live = false;
+        }
+        // A live view answer: { u32 tag 0x17xxxxxx, u32 size, body } blocks (the body of 0x17000001 holds the JPEG's offset at bytes 4-7),
+        // then the JPEG up to the end.
+        static byte[] PanaJpeg(byte[] d)
+        {
+            if (d == null || d.Length < 16) return null;
+            int s = -1, off = 0;
+            for (int k = 0; k < 16 && off + 8 <= d.Length; k++)
+            {
+                uint tag = U32(d, off), size = U32(d, off + 4);
+                if ((tag >> 24) != 0x17 || size > (uint)(d.Length - off - 8)) break;
+                if (tag == 0x17000001 && size >= 8)
+                {
+                    uint jo = U32(d, off + 12);
+                    if (jo + 2 < (uint)d.Length && d[jo] == 0xFF && d[jo + 1] == 0xD8) s = (int)jo;
+                    break;
+                }
+                off += 8 + (int)size;
+            }
+            if (s < 0) for (int k = 0; k + 2 < d.Length && k < 8192; k++) if (d[k] == 0xFF && d[k + 1] == 0xD8 && d[k + 2] == 0xFF) { s = k; break; }
+            if (s < 0) return null;
+            int e = d.Length;
+            for (int k = d.Length - 2; k > s; k--) if (d[k] == 0xFF && d[k + 1] == 0xD9) { e = k + 2; break; }
+            var o = new byte[e - s];
+            Array.Copy(d, s, o, 0, o.Length);
+            return o;
+        }
+        static byte[] PanaFrame()
+        {
+            if (!live) PanaLiveOn();
+            // The RAW of the last RAW + JPEG photo: fetch it now, between frames, so the next photo isn't held up by it.
+            if (panaQueueCheck && panaQueueSw.ElapsedMilliseconds > 500)
+            {
+                panaQueueSw.Restart();
+                if (PanaDrain("after the photo") > 0 || panaShotSw.ElapsedMilliseconds > 8000) panaQueueCheck = false;
+            }
+            var sw = Stopwatch.StartNew();
+            uint last = 0;
+            int restarts = 0;
+            while (sw.ElapsedMilliseconds < 2500)
+            {
+                long since = panaLiveSw.ElapsedMilliseconds;
+                if (since < 200) { Thread.Sleep((int)(200 - since)); continue; }   // the first picture comes ~200 ms after live view starts
+                byte[] lv; uint r = ptp.OpRead(0x9706, out lv);
+                last = r;
+                if (r == Ptp.OK && lv.Length > 0)
+                {
+                    var j = PanaJpeg(lv);
+                    if (j != null) return j;
+                }
+                else if (r != Ptp.OK && r != Ptp.BUSY && restarts < 2)
+                {
+                    restarts++;   // live view stopped (a menu was opened, the camera slept): start it again
+                    Thread.Sleep(300);
+                    PanaLiveOn();
+                    continue;
+                }
+                Thread.Sleep(20);   // busy: taking a photo, or no new picture yet
+            }
+            if (last != Ptp.OK && last != Ptp.BUSY && last != 0)
+                throw new CamException("LIVEVIEW The camera sends no live view (" + H(last) + "). Close the camera's menu, turn the mode dial to a photo mode (not movie) and check its USB Mode is PC(Tether).");
+            return null;
+        }
+
+        static byte[] PanaCapture()
+        {
+            var sw = Stopwatch.StartNew();
+            panaQueueCheck = false;
+            PanaDrain("before the photo");
+            // The camera focuses and shoots on this one command; live view keeps running.
+            var lagSw = Stopwatch.StartNew();
+            uint r = ptp.Op(0x9404, 0x03000011);
+            if (r == 0x2002)
+            {
+                Log("Shutter: " + H(r) + ", asking again in 1 s");   // refused for a moment, e.g. right after focusing
+                Thread.Sleep(1000);
+                lagSw.Restart();
+                r = ptp.Op(0x9404, 0x03000011);
+            }
+            if (r != Ptp.OK)
+                throw new CamException("CAPTURE The camera refused the shutter (" + H(r) + "). Check the mode dial isn't on movie, the camera's menu is closed and its USB Mode is PC(Tether).");
+            // "OK" only means the command was taken: a camera that can't focus takes no photo and says nothing, so wait a limited time.
+            ushort fmt = 0; uint size = 0, ro = 0;
+            bool got = false;
+            panaPeekErr = "";
+            while (lagSw.ElapsedMilliseconds < 10000)
+            {
+                if (PanaPeek(out fmt, out size, out ro)) { got = true; break; }
+                Thread.Sleep(60);
+            }
+            string cd = "info " + H(ro) + " fmt " + H(fmt) + " " + size + " B after " + lagSw.ElapsedMilliseconds + " ms";
+            if (!got)
+            {
+                Log("No photo appeared: " + cd);
+                throw new CamException("FOCUS The camera didn't take the photo: it couldn't focus. Point it at something with detail or set the focus mode to AF-C or MF (manual focus), and check the mode dial isn't on movie.");
+            }
+            lastShutterMs = (int)Math.Min(lagSw.ElapsedMilliseconds, 10000);
+            Log("Shutter lag " + lastShutterMs + " ms");
+            // RAW + JPEG: the RAW may come first. Fetch files until the JPEG is there.
+            byte[] img = new byte[0];
+            bool sawRaw = false;
+            for (int k = 0; k < 4; k++)
+            {
+                if (k > 0)
+                {
+                    bool more = false;
+                    var wn = Stopwatch.StartNew();
+                    while (wn.ElapsedMilliseconds < 4000) { if (PanaPeek(out fmt, out size, out ro)) { more = true; break; } Thread.Sleep(60); }
+                    if (!more) break;
+                    cd += "; next fmt " + H(fmt) + " " + size + " B";
+                }
+                byte[] b = PanaGet(size, ref cd);
+                if (b.Length >= 4 && b[0] == 0xFF && b[1] == 0xD8) { img = b; break; }
+                if (b.Length == 0) break;
+                sawRaw = true;
+            }
+            Log("Photo download: " + cd);
+            if (img.Length < 4)
+            {
+                if (sawRaw) throw new CamException("CAPTURE The camera saved a RAW photo only. Set Picture Quality to FINE (or RAW+FINE) on the camera.");
+                throw new CamException("CAPTURE The photo didn't come through from the camera (" + cd + ").");
+            }
+            if (panaRawToo) { panaQueueCheck = true; panaQueueSw.Restart(); panaShotSw.Restart(); }
+            Log("Photo " + (img.Length / 1024) + " KB in " + sw.ElapsedMilliseconds + " ms");
+            return img;
+        }
+
         // Says in the log when one camera call has been waiting a long time (the helper restarts this program after ~10 s),
         // so a hang shows which command it was stuck on.
         static void Watch()
@@ -3887,14 +4321,14 @@ namespace Pb4uCam
                             break;
                         case "live":
                             Need();
-                            if (arg == "off") { if (canon) CanonLiveOff(); else if (sony) live = false; else StopLive(); }
+                            if (arg == "off") { if (canon) CanonLiveOff(); else if (sony) live = false; else if (pana) PanaLiveOff(); else StopLive(); }
                             else if (canon) CanonRestartLive();   // "on" is also how the booth asks for live view again when frames stopped
-                            else if (!live) { if (sony) live = true; else StartLive(); }
+                            else if (!live) { if (sony) live = true; else if (pana) PanaLiveOn(); else StartLive(); }
                             break;
                         case "frame":
                             {
                                 Need();
-                                var f = canon ? CanonFrame() : sony ? SonyFrame() : Frame();
+                                var f = canon ? CanonFrame() : sony ? SonyFrame() : pana ? PanaFrame() : Frame();
                                 if (f != null) { kind = "B"; body = f; }
                                 break;
                             }
@@ -3902,13 +4336,14 @@ namespace Pb4uCam
                             Need(); kind = "B";
                             // A Canon often leaves live view after a photo: the next frame request starts it again right away.
                             if (canon) { try { body = CanonCapture(); } finally { live = false; canonShotEnd.Restart(); canonLiveBackPending = true; } }
-                            else body = sony ? SonyCapture() : Capture();
+                            else body = sony ? SonyCapture() : pana ? PanaCapture() : Capture();
                             break;
                         case "moviestart":
                             Need(); kind = "J";
                             if (canon) body = Encoding.UTF8.GetBytes(CanonMovieStart());
                             else if (nikon) body = Encoding.UTF8.GetBytes(NikonMovieStart());
                             else if (sony) throw new CamException("UNSUPPORTED Sony Alpha cameras don't transfer 360 videos over USB in PC Remote mode. Choose HDMI Capture Card / Webcam in Camera Source.");
+                            else if (pana) throw new CamException("UNSUPPORTED Panasonic Lumix cameras don't record 360 videos over USB in the booth yet. Choose HDMI Capture Card / Webcam in Camera Source.");
                             else throw new CamException("UNSUPPORTED This camera doesn't support USB movie recording.");
                             break;
                         case "moviestop":
@@ -3916,6 +4351,7 @@ namespace Pb4uCam
                             if (canon) body = Encoding.UTF8.GetBytes(CanonMovieStop(arg));
                             else if (nikon) body = Encoding.UTF8.GetBytes(NikonMovieStop(arg));
                             else if (sony) throw new CamException("UNSUPPORTED Sony Alpha cameras don't transfer 360 videos over USB in PC Remote mode.");
+                            else if (pana) throw new CamException("UNSUPPORTED Panasonic Lumix cameras don't record 360 videos over USB in the booth yet.");
                             else throw new CamException("UNSUPPORTED This camera doesn't support USB movie recording.");
                             break;
                         case "close": CloseCamera(); break;

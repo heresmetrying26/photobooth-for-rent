@@ -32510,6 +32510,7 @@ If you want to offset all timestamps of a track such that the first one is zero,
               <button type="button" class="chip" data-camera-guide="a7iv" aria-controls="cameraGuideInfo" aria-pressed="false">Sony A7 IV</button>
               <button type="button" class="chip" data-camera-guide="canon" aria-controls="cameraGuideInfo" aria-pressed="false">Canon EOS</button>
               <button type="button" class="chip" data-camera-guide="nikon" aria-controls="cameraGuideInfo" aria-pressed="false">Nikon DSLR / Z</button>
+              <button type="button" class="chip" data-camera-guide="lumix" aria-controls="cameraGuideInfo" aria-pressed="false">Panasonic Lumix</button>
             </div>
             <div id="cameraGuideInfo" role="region" aria-live="polite" aria-label="Camera setup advice" hidden style="margin-top:10px;padding:8px 10px;border-radius:8px;background:#fff;border:1px solid var(--line);"></div>
           </details>
@@ -51766,7 +51767,7 @@ async function encodeMp4(framesObj, opts) {
       }
 
       // ---- USB camera: DSLR / mirrorless remote control over USB ----
-      // For cameras in "Photo Import / Remote Control" (Canon), PTP (Nikon) or PC Remote (Sony) USB
+      // For cameras in "Photo Import / Remote Control" (Canon), PTP (Nikon), PC Remote (Sony) or PC(Tether) (Panasonic) USB
       // mode, which aren't webcams. gPhoto2 (web-gphoto2, LGPL) runs in the page
       // and talks to the camera over WebUSB: live view comes from the camera's
       // preview frames (drawn to a canvas and turned into a normal video stream,
@@ -52240,7 +52241,7 @@ async function encodeMp4(framesObj, opts) {
         }
         if (!usbCam.viaHelper && err && err.helperMsg) return err.helperMsg + (auto ? ' The booth keeps trying.' : ' Then tap Try Again.');      // the Mac app's own Canon connection explains itself
         if (err && err.name === 'NotFoundError' && win) return 'No USB camera picked. On Windows the camera only appears after a one-time driver switch (Zadig). Steps: open /camera-test/ on this site. Or use a Mac or Android device, where it works with no setup.';
-        if (err && err.name === 'NotFoundError') return 'No USB camera detected. Verify camera is set to PC Remote / PTP mode, powered on, and tap Try Again.' + usbMacHint();
+        if (err && err.name === 'NotFoundError') return 'No USB camera detected. Verify camera is set to PC Remote / PTP / PC(Tether) mode, powered on, and tap Try Again.' + usbMacHint();
         if (err && err.name === 'SecurityError') return 'Tap Try Again to pick the USB camera.';
         if (err && err.name === 'UsbNoLiveView') return (usbLvBlockedText() || 'The camera connected but live view didn’t start. Close the camera’s menu, put the mode dial on M, P, A or S, take the lens cap off and check there’s a memory card in it.') + ' Then tap Try Again.';
         if (usbCam.freed && usbBusyError(err)) return 'Another app is still holding the camera, even after ' + (DESKTOP ? 'the app' : 'the Helper') + ' tried to let go of it. Quit Imaging Edge, Photos and Image Capture, switch the camera off and on, unplug and replug the cable, then tap Try Again.';
@@ -52270,7 +52271,7 @@ async function encodeMp4(framesObj, opts) {
         if (m.cameras && m.cameras.length) return ' The Mac does list a camera (' + m.cameras.join(', ') + '), so the cable works. Quit Photos and Image Capture, switch the camera off and on, then tap Try Again.';
         return ' The Mac does not list any camera on USB at all (' + m.count + ' other USB device' + (m.count === 1 ? '' : 's') + ' seen), so this is the cable, the adapter or the camera, not the booth: use the camera’s own data cable (not a charge-only one), try another USB-C port or adapter, switch the camera on with Wi-Fi off, then unplug and replug it.';
       }
-      // Asks the app whether a Canon, Nikon or Sony camera is on USB and connects to it that way. null = none / not one it can drive: use the browser path.
+      // Asks the app whether a Canon, Nikon, Sony or Panasonic camera is on USB and connects to it that way. null = none / not one it can drive: use the browser path.
       async function usbNativeConnect() {
         if (!(DESKTOP && USB_MAC)) return null;
         let list;
@@ -52326,7 +52327,7 @@ async function encodeMp4(framesObj, opts) {
               canon = !!seen;
               const brandName = seen && seen.brand ? seen.brand.charAt(0).toUpperCase() + seen.brand.slice(1) : 'Canon';
               const n = (diag.usb || []).length;
-              add(canon ? 1 : 0, 'The app\u2019s USB library sees ' + n + ' USB device' + (n === 1 ? '' : 's') + (canon ? ', including a ' + brandName + ' camera with a picture interface.' : ' and no Canon, Nikon or Sony camera with a picture interface.') + (n ? ' [' + diag.usb.map(d => d.id + (d.classes.length ? ' c' + d.classes.join('/') : '')).join(' ') + ']' : ''));
+              add(canon ? 1 : 0, 'The app\u2019s USB library sees ' + n + ' USB device' + (n === 1 ? '' : 's') + (canon ? ', including a ' + brandName + ' camera with a picture interface.' : ' and no Canon, Nikon, Sony or Panasonic camera with a picture interface.') + (n ? ' [' + diag.usb.map(d => d.id + (d.classes.length ? ' c' + d.classes.join('/') : '')).join(' ') + ']' : ''));
             } else add(0, 'The app\u2019s camera part did not answer.');
             // 3. open it and ask for a live picture
             if (canon) {
@@ -52349,7 +52350,7 @@ async function encodeMp4(framesObj, opts) {
               } catch (e) {
                 add(0, 'Could not connect directly: ' + (e.helperMsg || e.message || e));
               }
-            } else if (macOk) add(0, 'The Mac lists a camera but it is not a Canon, Nikon or Sony the app drives directly. Pick DSLR / mirrorless over USB in the camera list instead (the browser path).');
+            } else if (macOk) add(0, 'The Mac lists a camera but it is not a Canon, Nikon, Sony or Panasonic the app drives directly. Pick DSLR / mirrorless over USB in the camera list instead (the browser path).');
             // 4. what the camera part did
             try {
               const r = await fetch(CAM_HELPER + '/camera/diag', { cache: 'no-store', signal: AbortSignal.timeout(9000) });
@@ -52402,7 +52403,7 @@ async function encodeMp4(framesObj, opts) {
           if (hopt) hopt.textContent = usbOptionLabel();
           return hc;
         }
-        // Mac app: Canon EOS, Nikon and Sony Alpha are driven by the app itself over USB (libusb), which works where the browser's WebUSB layer does not.
+        // Mac app: Canon EOS, Nikon, Sony Alpha and Panasonic Lumix are driven by the app itself over USB (libusb), which works where the browser's WebUSB layer does not.
         const nat = await usbNativeConnect();
         if (nat) {
           usbCam.camera = nat;
@@ -57900,6 +57901,20 @@ async function encodeMp4(framesObj, opts) {
               'The booth normally requests JPEG Fine and a suitable still-photo size. To keep RAW backups, enable camera-card backup in the booth and use RAW+JPEG; avoid RAW-only.',
               'For flash, start at 1/160 s or slower and set aperture/ISO for the room and group depth.',
               'Keep the camera menu closed during live view. Use a charged battery or external power and disable Auto Power OFF for long events.'
+            ]
+          },
+          lumix: {
+            title: 'Panasonic Lumix S5 II / S5 / S1 / GH / G9',
+            connection: [
+              'On the camera, open the Setup menu → IN/OUT → USB → USB Mode → PC(Tether). Older bodies list it under Setup → USB Mode.',
+              'Connect the camera directly to the booth laptop with a USB-C data cable (no hub), then turn the camera on. The booth laptop app drives it; tablets need an HDMI capture card for now.',
+              'Turn Wi-Fi and Bluetooth off and close LUMIX Tether or any other app using the camera.'
+            ],
+            settings: [
+              'Use a photo mode (P, A, S or M), not movie mode, and single shooting.',
+              'The booth sets JPEG Fine and sends photos straight to the laptop, so no memory card is needed. To keep RAW backups on the card, turn on camera-card backup in the booth and use RAW+FINE.',
+              'Use AF-C with face/eye detection, or MF focused once on the guest spot: the Lumix will not take a photo it cannot focus.',
+              'For flash, start at 1/160 s or slower. Keep the camera menu closed during live view, use a charged battery or DC coupler, and turn off auto power off for long events.'
             ]
           }
         };
@@ -103322,10 +103337,12 @@ function renderTabletBridgeSetup(info) {
             st.camBrand = String(info.brand || (info.gopro ? 'gopro' : '')).toLowerCase();
             var nm = el('spinCapCamName'), sw = el('spinCapSonyWarn');
             if (nm) nm.textContent = st.camName;
-            if (sw) sw.hidden = st.camBrand !== 'sony';
+            // Sony and Panasonic over USB take photos only: 360 videos need the HDMI card.
+            var photosOnly = st.camBrand === 'sony' || st.camBrand === 'panasonic';
+            if (sw) { sw.hidden = !photosOnly; if (photosOnly) sw.textContent = (st.camBrand === 'panasonic' ? 'Panasonic Lumix' : 'Sony Alpha') + ' over USB transfers photos only \u2014 plug into an HDMI Capture Card (Cam Link) and switch above to HDMI Card / Webcam.'; }
             setStatus('Connected: ' + st.camName);
             await readProps();
-            if (startPreview !== false && st.camBrand !== 'sony') startUsbLive();
+            if (startPreview !== false && !photosOnly) startUsbLive();
             return true;
           } catch (e) {
             setStatus((e && (e.helperMsg || e.message)) || 'No USB camera found. Plug camera in & turn on.', true);
@@ -140464,7 +140481,7 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
     // Feature 2: Mouse hover / focus / tap (?) help guides across Setup & Printer Settings.
     (function () {
       var CURATED_TIPS = {
-        cameraSelect: 'Switch between connected webcams, HDMI capture cards, and USB Canon/Nikon/Sony cameras before starting.',
+        cameraSelect: 'Switch between connected webcams, HDMI capture cards, and USB Canon/Nikon/Sony/Panasonic cameras before starting.',
         camPowerSel: 'Balanced keeps the camera on while guests keep coming and rests it after 3 quiet minutes. Always on never rests (use AC power). Save battery rests it right after each guest.',
         shotTimingSel: 'Auto aligns shutter timing with camera preview delay. Choose an earlier offset if guests move slightly before capture.',
         mirrorToggle: 'When On, guests see themselves mirrored like a bathroom mirror while saved/printed photos keep natural framing.',

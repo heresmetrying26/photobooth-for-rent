@@ -1706,6 +1706,7 @@ export const LIVE_UI_SECTIONS = [
       "Sony A7 IV",
       "Canon EOS",
       "Nikon DSLR / Z",
+      "Panasonic Lumix",
       "Reset webcam controls",
       "Copy camera log",
       "Camera check",

@@ -1,6 +1,6 @@
-// Canon EOS, Nikon and Sony Alpha cameras on a Mac, straight over USB (libusb), without the browser's WebUSB layer.
+// Canon EOS, Nikon, Sony Alpha and Panasonic Lumix cameras on a Mac, straight over USB (libusb), without the browser's WebUSB layer.
 // It is a port of tools/print-helper/camera-worker.ps1 (the Windows camera part), which runs the same commands EOS Utility,
-// Nikon's tools and gphoto2 use. Canon is handled in this file; Nikon is lib/cam-nikon.mjs and Sony lib/cam-sony.mjs, which
+// Nikon's tools and gphoto2 use. Canon is handled in this file; Nikon is lib/cam-nikon.mjs, Sony lib/cam-sony.mjs and Panasonic lib/cam-panasonic.mjs, which
 // get the opened camera from here. The booth reaches all of them through the app's /helper/camera/* addresses (lib/helper.mjs),
 // so they behave like the Windows camera.
 //
@@ -9,6 +9,7 @@ import { PtpSession, OK, BUSY, GoneError, CamError, TimeoutError, Reader, hex, s
 import { freeCamera, guardCamera } from './camfree.mjs';
 import { createNikon } from './cam-nikon.mjs';
 import { createSony, sonyName } from './cam-sony.mjs';
+import { createPanasonic, panaName } from './cam-panasonic.mjs';
 import { ptpObjectMeta, isStillOrRaw, streamObjectToFile, canonExposureJson, canonSetExposure } from './cam-movie.mjs';
 
 const NOTREADY = 0xA102;                 // Canon: "not ready yet, ask again"
@@ -17,9 +18,9 @@ const EOS_SAVETO = 0xD11C;
 const EOS_MULTI_ASPECT = 0xD194;         // 0 = 3:2 (native full sensor), 1 = 1:1, 2 = 4:3, 3/7 = 16:9
 const EOS_EXPSIM = 0xD1B7;               // 0 = Exposure simulation disabled (auto-bright live view), 1 = enabled
 const SAVETO_CARD = 2, SAVETO_HOST = 4;
-const CANON = 0x04a9, NIKON = 0x04b0, SONY = 0x054c;   // USB vendor ids
-const BRANDS = new Map([[CANON, 'canon'], [NIKON, 'nikon'], [SONY, 'sony']]);
-const MAKERS = new Map([[CANON, 'Canon'], [NIKON, 'Nikon'], [SONY, 'Sony']]);
+const CANON = 0x04a9, NIKON = 0x04b0, SONY = 0x054c, PANASONIC = 0x04da;   // USB vendor ids
+const BRANDS = new Map([[CANON, 'canon'], [NIKON, 'nikon'], [SONY, 'sony'], [PANASONIC, 'panasonic']]);
+const MAKERS = new Map([[CANON, 'Canon'], [NIKON, 'Nikon'], [SONY, 'Sony'], [PANASONIC, 'Panasonic']]);
 
 // What talks to the hardware; tests replace it with a fake camera.
 const realBackend = {
@@ -663,7 +664,7 @@ const infoJson = () => {
   return JSON.stringify({
     name: s.name, model: s.model, maker: s.maker, brand: s.brand, vendor: s.vendorExt,
     liveview: s.drv ? s.drv.live : s.live, battery: s.battery, note: s.setupNote, diag: s.diag,
-    shutterMs: s.lastShutterMs, preFocus: !cn || has(0x9128), olderCanon: older, lensMf: mf, canonDslr: dslr, canonKeepLive: keepLive,
+    shutterMs: s.lastShutterMs, preFocus: (!cn || has(0x9128)) && s.brand !== 'panasonic', olderCanon: older, lensMf: mf, canonDslr: dslr, canonKeepLive: keepLive,
     saveTo: cn ? (s.toHost ? 'host' : 'card') : '', toCard: cn && !s.toHost && !keepLive && !s.saveToCard, aspectCrop: cn && s.aspectCrop
   });
 };
@@ -681,7 +682,7 @@ async function open(recover, saveToCard = false, cardAuto = false) {
   if (s.ptp && (s.saveToCard !== !!saveToCard || !!s.cardAuto !== wantAuto || recover)) { try { await closeCamera(); } catch { /* ignore */ } }
   if (s.ptp) { try { await alive(); return infoJson(); } catch { /* reconnect below */ } await closeCamera(); }
   const cams = backend.list().filter((e) => BRANDS.has(e.vendor));
-  if (!cams.length) throw new CamError('NOCAMERA No Canon, Nikon or Sony camera found on USB. Plug the camera into this ' + (process.platform === 'win32' ? 'PC' : 'Mac') + ' with a data USB cable (not charge-only) and switch it on. Canon: Photo Import / Remote Control. Nikon: PTP or MTP. Sony: PC Remote.');
+  if (!cams.length) throw new CamError('NOCAMERA No Canon, Nikon, Sony or Panasonic camera found on USB. Plug the camera into this ' + (process.platform === 'win32' ? 'PC' : 'Mac') + ' with a data USB cable (not charge-only) and switch it on. Canon: Photo Import / Remote Control. Nikon: PTP or MTP. Sony: PC Remote. Panasonic: USB Mode PC(Tether).');
   await backend.free();
   s.recoverNext = !!recover;
   s.saveToCard = !!saveToCard;
@@ -700,11 +701,11 @@ async function open(recover, saveToCard = false, cardAuto = false) {
         await prepare();
         s.battery = await canonBattery();
       } else {
-        s.name = entry.vendor === SONY ? sonyName(s.model) : 'Nikon ' + s.model.replace(/nikon/gi, '').trim();
+        s.name = entry.vendor === SONY ? sonyName(s.model) : entry.vendor === PANASONIC ? panaName(s.model) : 'Nikon ' + s.model.replace(/nikon/gi, '').trim();
         log('Opened ' + s.name);
         s.setupNote = '';
         const ctx = { ptp: p, ops: s.ops, props: s.props, name: s.name, model: s.model, product: entry.product, saveToCard: s.saveToCard || (s.cardAuto && entry.vendor === SONY), log, note: (t) => { s.setupNote += t; }, diag: () => s.diag, addDiag: (t) => { s.diag += '; ' + t; } };
-        s.drv = entry.vendor === SONY ? createSony(ctx) : createNikon(ctx);
+        s.drv = entry.vendor === SONY ? createSony(ctx) : entry.vendor === PANASONIC ? createPanasonic(ctx) : createNikon(ctx);
         await s.drv.prepare();
         s.battery = await s.drv.battery();
       }
@@ -717,7 +718,7 @@ async function open(recover, saveToCard = false, cardAuto = false) {
   }
   if (lastErr instanceof GoneError) throw new CamError('NOCAMERA The camera disconnected while connecting. Check the USB cable, switch the camera off and on, and try again.');
   if (lastErr instanceof CamError) throw lastErr;
-  throw new CamError('DRIVER The camera did not answer (' + (lastErr && lastErr.message) + '). ' + (process.platform === 'win32' ? 'Close EOS Utility and Imaging Edge' : 'Quit Photos, Image Capture, EOS Utility and Imaging Edge') + ', switch the camera off and on, unplug and replug it, and try again.');
+  throw new CamError('DRIVER The camera did not answer (' + (lastErr && lastErr.message) + '). ' + (process.platform === 'win32' ? 'Close EOS Utility, Imaging Edge and LUMIX Tether' : 'Quit Photos, Image Capture, EOS Utility, Imaging Edge and LUMIX Tether') + ', switch the camera off and on, unplug and replug it, and try again.');
 }
 
 async function listJson() {
@@ -776,11 +777,13 @@ export async function call(cmd, arg) {
     if (cmd === 'moviestart') {
       if (s.drv && typeof s.drv.movieStart === 'function') return reply('OK', 'J', JSON.stringify(await s.drv.movieStart()));
       if (s.brand === 'canon') return reply('OK', 'J', await canonMovieStart());
+      if (s.brand === 'panasonic') throw new CamError("UNSUPPORTED Panasonic Lumix cameras don't record 360 videos over USB in the booth yet. Choose HDMI Capture Card / Webcam in Camera Source.");
       throw new CamError("UNSUPPORTED Sony Alpha cameras don't transfer 360 videos over USB in PC Remote mode. Choose HDMI Capture Card / Webcam in Camera Source.");
     }
     if (cmd === 'moviestop') {
       if (s.drv && typeof s.drv.movieStop === 'function') return reply('OK', 'J', JSON.stringify(await s.drv.movieStop(arg)));
       if (s.brand === 'canon') return reply('OK', 'J', await canonMovieStop(arg));
+      if (s.brand === 'panasonic') throw new CamError("UNSUPPORTED Panasonic Lumix cameras don't record 360 videos over USB in the booth yet.");
       throw new CamError("UNSUPPORTED Sony Alpha cameras don't transfer 360 videos over USB in PC Remote mode.");
     }
     if (cmd === 'af') {

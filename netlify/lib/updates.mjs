@@ -481,6 +481,14 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-15', title: 'Website & iPad: the iPad switches back to the printer’s own Wi-Fi before printing', for: ['website', 'ipad'],
+    items: [
+      '📶 Printing on an Epson’s own Wi-Fi (its name starts with DIRECT-)? In Setup > Printer, type that Wi-Fi name and its password once under Printer’s own Wi-Fi, then tap Save & join now. Both are on the printer’s network status sheet.',
+      '🔁 Before each print, if the iPad has moved to another Wi-Fi, the app now switches it back to the printer’s Wi-Fi first. If a print still did not reach the printer, it switches back and sends it once more.',
+      '💡 The iPad may ask to join the printer’s Wi-Fi: tap Join. That Wi-Fi has no internet, so use it with Offline mode. Guests who scan the QR still need a Wi-Fi of their own, such as a pocket router.'
+    ]
+  },
+  {
     date: '2026-12-15', title: 'Website & iPad: clearer message when the iPad can’t reach a Wi-Fi printer', for: ['website', 'ipad'],
     items: [
       '📶 When a print can’t reach a Wi-Fi printer, the iPad now says why in plain words. For example: the iPad is on a different Wi-Fi from the printer, with the steps to join the printer’s own Wi-Fi (its name starts with DIRECT-).',

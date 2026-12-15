@@ -949,34 +949,131 @@ test('Epson L8050 2x6 strip & 4R built-in frame routing: auto-pairs 2x6 onto 4x6
 });
 
 // Client 2026-12-15: iPad + L8050 on Wi-Fi Direct, "Test print failed: Could not reach printer at 192.168.223.1 on port 9100: Connection
-// timed out." The printer had answered when it was added, so the iPad had left the printer's own Wi-Fi. The operator now reads that.
+// timed out." The printer had answered when it was added, so the iPad had left the printer's own Wi-Fi. The operator now reads that, and
+// with the printer's Wi-Fi saved (Setup > Printer, "Printer's own Wi-Fi") the app switches the iPad back to it before printing.
+const wdHtml = assemble().html;
+const wdJns = wdHtml.match(/function wifiJobNeverSent\(e\) \{[^\n]*\}/)[0];
+const wdSub = "function ipSubnet24(ip) { const m = /^(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})\\.\\d{1,3}$/.exec(String(ip || '').trim()); return m ? (m[1] + '.') : ''; }";
+const WD_SAVED = { '192.168.223.1': { ssid: 'DIRECT-AB12CD34', pass: '12345678' } };
+const WD_L8050 = { ip: '192.168.223.1', name: 'EPSON L8050 Series', escpr: true };
+const WD_TIMED_OUT = 'Could not reach printer at 192.168.223.1 on port 9100: Connection timed out.';
+// The page's functions with a stand-in iPad app: its Wi-Fi address can change, and __PBJoinWifi moves it onto the printer's Wi-Fi.
+function wdPage({ ios = true, myIp = '192.168.1.23', saved = null, join = 'ok', joinable = true } = {}) {
+  const a = wdHtml.indexOf('function wifiNotReachedHint(p, e) {'), b = wdHtml.indexOf('// Pack pages', a);
+  assert.ok(a > 0 && b > a, 'wifiNotReachedHint + printer Wi-Fi functions found');
+  const env = { myIp, joins: [], toasts: [], store: {} };
+  if (saved) env.store.pb_printer_wifi_join = JSON.stringify(saved);
+  const listeners = new Set();
+  const win = {
+    addEventListener: (n, f) => { if (n === 'pb-lan-change') listeners.add(f); },
+    removeEventListener: (n, f) => { if (n === 'pb-lan-change') listeners.delete(f); }
+  };
+  env.moveTo = (ip) => { env.myIp = ip; [...listeners].forEach(f => f()); };
+  if (joinable) win.__PBJoinWifi = async (ssid, pass) => {
+    env.joins.push([ssid, pass]);
+    await new Promise(r => setTimeout(r, 30));
+    if (join === 'ok') { setTimeout(() => env.moveTo('192.168.223.3'), 200); return { ok: true, ssid }; }
+    if (join === 'okNoMove') return { ok: true, ssid };
+    if (join === 'cancel') return { ok: false, cancelled: true, ssid };
+    return { ok: false, fallbackSettings: true, error: 'no entitlement' };
+  };
+  const store = { getItem: k => (k in env.store ? env.store[k] : null), setItem: (k, v) => { env.store[k] = String(v); } };
+  const fns = new Function('IOS_APP', 'deviceWifiIpNow', 'window', 'localStorage', 'showToast', 'document', 'wifiPrinter',
+    wdJns + wdSub + wdHtml.slice(a, b) + '; return { wifiNotReachedHint, wdEnsureOnPrinterWifi, wdJoinFor, wdOnPrinterWifi };')(
+    ios, () => env.myIp, win, store, (m) => env.toasts.push(String(m)), {}, null);
+  return Object.assign(env, fns);
+}
+const atest = async (name, fn) => { try { await fn(); passed++; console.log('PASS: ' + name); } catch (e) { console.error('FAIL: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } };
+
 test('iPad: a Wi-Fi printer that never answered says in plain words when the iPad is on another Wi-Fi', () => {
-  const html = assemble().html;
-  const a = html.indexOf('function wifiNotReachedHint(p, e) {'), b = html.indexOf('// Pack pages', a);
-  assert.ok(a > 0 && b > a, 'wifiNotReachedHint found');
-  const jns = html.match(/function wifiJobNeverSent\(e\) \{[^\n]*\}/)[0];
-  const sub = "function ipSubnet24(ip) { const m = /^(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})\\.\\d{1,3}$/.exec(String(ip || '').trim()); return m ? (m[1] + '.') : ''; }";
-  const mk = (ios, myIp) => new Function('IOS_APP', 'deviceWifiIpNow', jns + sub + html.slice(a, b) + '; return wifiNotReachedHint;')(ios, () => myIp);
-  const wd = { ip: '192.168.223.1', name: 'EPSON L8050 Series', escpr: true };
-  const timedOut = new Error('Could not reach printer at 192.168.223.1 on port 9100: Connection timed out.');
-
-  const other = mk(true, '192.168.1.23')(wd, timedOut);
+  const timedOut = new Error(WD_TIMED_OUT);
+  const other = wdPage().wifiNotReachedHint(WD_L8050, timedOut);
   assert.ok(/different Wi-Fi \(192\.168\.1\.23\) from the printer \(192\.168\.223\.1\)/.test(other), other);
-  assert.ok(/DIRECT-/.test(other) && /Auto-Join off/.test(other), 'Wi-Fi Direct: tells how to join the printer’s own Wi-Fi');
-  assert.ok(/switched on/.test(mk(true, '192.168.223.5')(wd, timedOut)), 'same Wi-Fi: printer off / asleep');
-  assert.ok(/DIRECT-/.test(mk(true, '')(wd, timedOut)), 'iPad address unknown: still names the printer’s Wi-Fi');
-  const lan = mk(true, '192.168.1.23')({ ip: '192.168.0.40', name: 'Canon G4010', ipp: true }, new Error('Could not reach the printer.'));
+  assert.ok(/DIRECT-/.test(other) && /Printer.s own Wi-Fi in Setup > Printer/.test(other), 'Wi-Fi Direct: how to join, and where to save it so the app switches back');
+  assert.ok(/switched on/.test(wdPage({ myIp: '192.168.223.5' }).wifiNotReachedHint(WD_L8050, timedOut)), 'same Wi-Fi: printer off / asleep');
+  assert.ok(/DIRECT-/.test(wdPage({ myIp: '' }).wifiNotReachedHint(WD_L8050, timedOut)), 'iPad address unknown: still names the printer’s Wi-Fi');
+  const lan = wdPage().wifiNotReachedHint({ ip: '192.168.0.40', name: 'Canon G4010', ipp: true }, new Error('Could not reach the printer.'));
   assert.ok(/same Wi-Fi as the printer/.test(lan) && !/DIRECT-/.test(lan), 'router printer: no Wi-Fi Direct steps');
+  const saved = wdPage({ saved: WD_SAVED }).wifiNotReachedHint(WD_L8050, timedOut);
+  assert.ok(/did not switch back to DIRECT-AB12CD34/.test(saved) && /name and password/.test(saved), 'saved Wi-Fi that did not work: check its name and password');
 
-  assert.equal(mk(false, '192.168.1.23')(wd, timedOut), '', 'Android keeps its own native hint');
-  assert.equal(mk(true, '192.168.1.23')(wd, new Error('Printer at 192.168.223.1 stopped answering while receiving photo')), '', 'mid-send errors are left alone');
-  assert.equal(mk(true, '192.168.1.23')({ ip: 'usb:1', usb: true }, timedOut), '', 'USB printers are left alone');
+  assert.equal(wdPage({ ios: false }).wifiNotReachedHint(WD_L8050, timedOut), '', 'Android keeps its own native hint');
+  assert.equal(wdPage().wifiNotReachedHint(WD_L8050, new Error('Printer at 192.168.223.1 stopped answering while receiving photo')), '', 'mid-send errors are left alone');
+  assert.equal(wdPage().wifiNotReachedHint({ ip: 'usb:1', usb: true }, timedOut), '', 'USB printers are left alone');
 
   // printViaWifi keeps the original error in brackets (callers test it with wifiJobNeverSent) and reports the original to diagnostics.
-  const pv = html.slice(html.indexOf('async function printViaWifi('), html.indexOf('async function printViaWifiRaw('));
+  const pv = wdHtml.slice(wdHtml.indexOf('async function printViaWifi('), wdHtml.indexOf('async function printViaWifiRaw('));
   assert.ok(/const hint = wifiNotReachedHint\(p, e\);\s*if \(hint\) throw new Error\(hint \+ ' \(' \+ \(\(e && e\.message\) \|\| e\) \+ '\)'\);/.test(pv), 'printViaWifi rethrows with the hint first');
   assert.ok(pv.indexOf("pdiagSend('print', p, { ok: false, error: e && e.message") < pv.indexOf('wifiNotReachedHint'), 'diagnostics get the original error');
-  assert.ok(new Function(jns + '; return wifiJobNeverSent;')()(new Error(other + ' (' + timedOut.message + ')')), 'the wrapped error still counts as never sent');
+  assert.ok(new Function(wdJns + '; return wifiJobNeverSent;')()(new Error(other + ' (' + timedOut.message + ')')), 'the wrapped error still counts as never sent');
+});
+
+await atest('iPad: with the printer’s Wi-Fi saved, the app switches the iPad back to it, only when it has moved', async () => {
+  let pg = wdPage();
+  assert.equal(await pg.wdEnsureOnPrinterWifi(WD_L8050), false, 'nothing saved: never switches');
+  assert.equal(pg.joins.length, 0);
+
+  pg = wdPage({ saved: WD_SAVED });
+  const t0 = Date.now();
+  assert.equal(await pg.wdEnsureOnPrinterWifi(WD_L8050), true, 'on another Wi-Fi: switches');
+  assert.deepEqual(pg.joins, [['DIRECT-AB12CD34', '12345678']], 'with the saved name and password');
+  assert.equal(pg.myIp, '192.168.223.3');
+  assert.ok(Date.now() - t0 >= 1500, 'waits a moment once the iPad has a printer-Wi-Fi address');
+  assert.equal(await pg.wdEnsureOnPrinterWifi(WD_L8050), false, 'already on the printer’s Wi-Fi: nothing to do');
+  assert.equal(pg.joins.length, 1, 'no second Join');
+
+  pg = wdPage({ saved: WD_SAVED });
+  const both = await Promise.all([pg.wdEnsureOnPrinterWifi(WD_L8050), pg.wdEnsureOnPrinterWifi(WD_L8050)]);
+  assert.ok(both[0] && both[1] && pg.joins.length === 1, 'two prints at once: one switch');
+
+  pg = wdPage({ saved: WD_SAVED, join: 'cancel' });
+  assert.equal(await pg.wdEnsureOnPrinterWifi(WD_L8050), false);
+  assert.ok(/Tap Join/.test(pg.toasts.join(' ')), 'tapped Cancel: says to tap Join');
+  pg = wdPage({ saved: WD_SAVED, join: 'fail' });
+  assert.equal(await pg.wdEnsureOnPrinterWifi(WD_L8050), false);
+  assert.ok(/Settings > Wi-Fi and join DIRECT-AB12CD34/.test(pg.toasts.join(' ')), 'app cannot switch: says where to join by hand');
+
+  pg = wdPage({ saved: WD_SAVED, myIp: '', join: 'okNoMove' });
+  assert.equal(await pg.wdEnsureOnPrinterWifi(WD_L8050), false, 'iPad address unknown: no switch before a print');
+  assert.equal(pg.joins.length, 0);
+  assert.equal(await pg.wdEnsureOnPrinterWifi(WD_L8050, { force: true }), true, 'unknown, after a print that never arrived: switches');
+  assert.equal(pg.joins.length, 1);
+
+  const savedAll = Object.assign({}, WD_SAVED, { 'usb:1': WD_SAVED['192.168.223.1'], 'ios:airprint': WD_SAVED['192.168.223.1'] });
+  for (const [o, p, why] of [[{ ios: false }, WD_L8050, 'Android'], [{}, { ip: 'usb:1', usb: true }, 'USB'], [{}, { ip: 'ios:airprint', dialog: true }, 'AirPrint'], [{ joinable: false }, WD_L8050, 'iPad app without the switch']]) {
+    pg = wdPage(Object.assign({ saved: savedAll }, o));
+    assert.equal(await pg.wdEnsureOnPrinterWifi(p, { force: true }), false, why + ': never switches');
+    assert.equal(pg.joins.length, 0, why);
+  }
+});
+
+await atest('iPad: a print that never reached the printer is sent once more after switching back; a half-sent one never', async () => {
+  const a = wdHtml.indexOf('      async function printViaWifi('), b = wdHtml.indexOf('      // iPad: receipt data sent to an inkjet', a);
+  assert.ok(a > 0 && b > a, 'printViaWifi found');
+  const run = async (fails, switched) => {
+    const c = { raw: 0, ensure: [], ok: 0 };
+    const pv = new Function('printViaWifiRaw', 'printOkMark', 'pdiagSend', 'wifiOpts', 'wifiNotReachedHint', 'wdJoinFor', 'wdEnsureOnPrinterWifi', 'wifiJobNeverSent', 'wifiPrinter',
+      wdHtml.slice(a, b) + '; return printViaWifi;')(
+      async () => { const m = fails[c.raw++]; if (m) throw new Error(m); },
+      () => { c.ok++; }, () => { }, () => ({}), () => '', () => WD_SAVED['192.168.223.1'],
+      async (p, o) => { c.ensure.push(!!(o && o.force)); return !!(o && o.force) && switched; },
+      new Function(wdJns + '; return wifiJobNeverSent;')(), null);
+    let err = null;
+    try { await pv([{}], { w: 101.6, h: 152.4, name: '4R' }, WD_L8050, {}); } catch (e) { err = e; }
+    return { c, err };
+  };
+  let r = await run([WD_TIMED_OUT], true);
+  assert.equal(r.err, null, 'printed on the second send');
+  assert.equal(r.c.raw, 2);
+  assert.deepEqual(r.c.ensure, [false, true], 'checked before the print, switched after it never arrived');
+  assert.equal(r.c.ok, 1);
+  r = await run(['Printer at 192.168.223.1 stopped answering while receiving photo (x).'], true);
+  assert.ok(r.err && r.c.raw === 1, 'half-sent: never sent again');
+  assert.deepEqual(r.c.ensure, [false]);
+  r = await run([WD_TIMED_OUT], false);
+  assert.ok(r.err && r.c.raw === 1, 'no switch (already on the printer’s Wi-Fi): no second send');
+  r = await run([WD_TIMED_OUT, WD_TIMED_OUT], true);
+  assert.ok(r.err && r.c.raw === 2, 'only one extra send');
 });
 
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

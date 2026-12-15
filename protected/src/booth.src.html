@@ -37409,6 +37409,20 @@
             </div>
             <p class="panel-hint" id="wifiPrinterStatus" style="margin:4px 0 6px;"></p>
             <div id="wifiPrinterList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
+            <!-- iPad + a printer on its own Wi-Fi Direct network (192.168.223.x): the app switches the iPad back to that Wi-Fi before printing (wdEnsureOnPrinterWifi) -->
+            <div id="wdJoinBox" style="display:none;margin:2px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;">
+              <label class="sub-label" style="display:block;margin:0 0 2px;">Printer&rsquo;s own Wi-Fi</label>
+              <p class="panel-hint" style="margin:0 0 8px;">Type the printer&rsquo;s Wi-Fi name (it starts with DIRECT-) and its password once. Both are on the printer&rsquo;s network status sheet. Before each print, the app switches this iPad back to that Wi-Fi if it has moved to another one. That Wi-Fi has no internet, so use it with Offline mode.</p>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <input type="text" id="wdJoinSsid" class="printer-input" placeholder="Wi-Fi name, e.g. DIRECT-AB12CD34" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="32" style="flex:2;min-width:170px;">
+                <input type="text" id="wdJoinPass" class="printer-input" placeholder="Password" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="63" style="flex:1;min-width:120px;">
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+                <button type="button" class="action-btn primary" id="wdJoinSave" style="width:auto;margin:0;">Save &amp; join now</button>
+                <button type="button" class="action-btn" id="wdJoinRemove" style="display:none;width:auto;margin:0;">Stop switching</button>
+              </div>
+              <p class="panel-hint" id="wdJoinStatus" style="margin:6px 0 0;"></p>
+            </div>
             <details class="pb-more" id="wifiMoreDetails" style="margin-top:6px;">
               <summary>Printer options, manual IP &amp; troubleshooting <small>Quality, add by IP, reports &amp; calibration</small></summary>
               <div class="pb-more-body">
@@ -69794,12 +69808,89 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const direct = /^192\.168\.223\./.test(pip);
         const me = deviceWifiIpNow();
         if (me && ipSubnet24(me) !== ipSubnet24(pip)) {
+          const saved = wdJoinFor(p);
+          if (saved) return 'This iPad is on a different Wi-Fi (' + me + ') from the printer (' + pip + ') and did not switch back to ' + saved.ssid + '. Check that Wi-Fi name and password under Printer\u2019s own Wi-Fi in Setup > Printer, or join it in the iPad Settings > Wi-Fi.';
           return 'This iPad is on a different Wi-Fi (' + me + ') from the printer (' + pip + '). ' + (direct
-            ? 'Open the iPad Settings > Wi-Fi, join the printer\u2019s own Wi-Fi (its name starts with DIRECT-), come back and print again. Turn Auto-Join off on your other Wi-Fi so the iPad stays on the printer\u2019s.'
+            ? 'Join the printer\u2019s own Wi-Fi (its name starts with DIRECT-) in the iPad Settings > Wi-Fi, then print again. To have the app switch back by itself, save that Wi-Fi under Printer\u2019s own Wi-Fi in Setup > Printer.'
             : 'Put the iPad on the same Wi-Fi as the printer, then print again.');
         }
         if (me) return 'This iPad is on the printer\u2019s Wi-Fi, but the printer did not answer. Check it is switched on (it may have turned itself off), then print again.';
         return 'The printer did not answer. Check it is switched on and that this iPad is on the printer\u2019s Wi-Fi' + (direct ? ' (its name starts with DIRECT-)' : '') + ', then print again.';
+      }
+      // iPad + a printer on its own Wi-Fi Direct network (Epson 192.168.223.x): that Wi-Fi has no internet, so iPadOS keeps moving back to
+      // a known Wi-Fi and prints fail. With the printer's Wi-Fi name + password saved (Setup > Printer, "Printer's own Wi-Fi", this device
+      // only, keyed by the printer's address), the app switches the iPad back to it (window.__PBJoinWifi, iPad app 1.1.47+) before a print,
+      // and once more when a print never reached the printer. Nothing reached the printer then, so sending again cannot print twice.
+      function wdJoinKey() { return 'pb_printer_wifi_join'; }      // a function, not a const: the auto-print note may read it early in start-up
+      function wdHost(p) { return String((p && p.ip) || '').split(':')[0].trim(); }
+      function wdJoinAll() { try { return JSON.parse(localStorage.getItem(wdJoinKey()) || '{}') || {}; } catch (e) { return {}; } }
+      function wdJoinFor(p) {
+        if (!IOS_APP || !p || p.usb || p.dialog || typeof window.__PBJoinWifi !== 'function') return null;
+        const c = wdJoinAll()[wdHost(p)];
+        return c && c.ssid ? c : null;
+      }
+      // true / false from the iPad's own Wi-Fi address (pushed by the app on every network change), null when it is not known.
+      function wdOnPrinterWifi(p) { const me = deviceWifiIpNow(); return me ? ipSubnet24(me) === ipSubnet24(wdHost(p)) : null; }
+      function wdWaitOnPrinterWifi(p, ms) {
+        return new Promise(res => {
+          const t0 = Date.now();
+          let iv = 0;
+          const done = (v) => { clearInterval(iv); window.removeEventListener('pb-lan-change', tick); res(v); };
+          function tick() {
+            if (wdOnPrinterWifi(p) === true) { done(true); return; }
+            if (Date.now() - t0 > ms) done(false);
+          }
+          iv = setInterval(tick, 500);
+          window.addEventListener('pb-lan-change', tick);
+          tick();
+        }).then(v => v ? new Promise(r => setTimeout(() => r(true), 1500)) : false);      // a moment for the new address to settle
+      }
+      var wdJoining = null;
+      // Returns true only when it switched the iPad onto the printer's Wi-Fi just now. force: also when the iPad's address is not known.
+      function wdEnsureOnPrinterWifi(p, opts) {
+        const c = wdJoinFor(p);
+        if (!c) return Promise.resolve(false);
+        const on = wdOnPrinterWifi(p);
+        if (on === true || (on === null && !(opts && opts.force))) return Promise.resolve(false);
+        if (wdJoining) return wdJoining;
+        wdJoining = (async () => {
+          try {
+            showToast('Switching this iPad back to the printer\u2019s Wi-Fi (' + c.ssid + ')\u2026', 6000);
+            const jw = await window.__PBJoinWifi(c.ssid, c.pass || '');
+            if (!jw || !jw.ok) {
+              showToast(jw && jw.cancelled
+                ? 'The iPad did not switch to the printer\u2019s Wi-Fi (' + c.ssid + '). Tap Join when the iPad asks, or join it in the iPad Settings > Wi-Fi.'
+                : 'This iPad could not switch to the printer\u2019s Wi-Fi by itself. Open the iPad Settings > Wi-Fi and join ' + c.ssid + '.', 9000);
+              return false;
+            }
+            if (wdOnPrinterWifi(p) === null) { await new Promise(r => setTimeout(r, 4000)); return true; }
+            const ok = await wdWaitOnPrinterWifi(p, 15000);
+            if (!ok) showToast('The iPad did not get onto ' + c.ssid + '. Check the printer is on, and the Wi-Fi name and password under Printer\u2019s own Wi-Fi in Setup > Printer.', 9000);
+            return ok;
+          } catch (e) { return false; }
+          finally { wdJoining = null; }
+        })();
+        return wdJoining;
+      }
+      function wdJoinRender() {
+        const box = document.getElementById('wdJoinBox');
+        if (!box) return;
+        const p = wifiPrinter;
+        const show = !!(IOS_APP && typeof window.__PBJoinWifi === 'function' && p && !p.usb && !p.dialog && /^192\.168\.223\./.test(wdHost(p)));
+        box.style.display = show ? '' : 'none';
+        if (!show) return;
+        const c = wdJoinAll()[wdHost(p)] || {};
+        const si = document.getElementById('wdJoinSsid'), pi = document.getElementById('wdJoinPass');
+        if (si && pi && document.activeElement !== si && document.activeElement !== pi) { si.value = c.ssid || ''; pi.value = c.pass || ''; }
+        const rm = document.getElementById('wdJoinRemove');
+        if (rm) rm.style.display = c.ssid ? '' : 'none';
+        const st = document.getElementById('wdJoinStatus');
+        if (st && !st.dataset.busy) {
+          const on = wdOnPrinterWifi(p);
+          st.textContent = c.ssid
+            ? 'Saved. Before each print this iPad switches back to ' + c.ssid + ' if it has moved.' + (on === true ? ' It is on the printer\u2019s Wi-Fi now \u2713' : on === false ? ' It is on another Wi-Fi right now.' : '')
+            : 'Not saved yet: the app will not switch Wi-Fi for you.';
+        }
       }
       // Pack pages for WebView -> native print bridge: identical copies of one sheet are encoded once with copies=N
       // (keeps JNI payload small on 600/720 dpi sheets) and scales timeout so multi-copy photo jobs never time out early.
@@ -70506,6 +70597,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         if (st && d.addNote) st.textContent = d.addNote;
         try { wifiOptsUI(); } catch (e) { }
+        try { wdJoinRender(); } catch (e) { }
       }
       function wifiScan() {
         if (!wifiNetAvailable()) return;
@@ -70589,6 +70681,42 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (f) f.addEventListener('click', wifiScan);
         const t = document.getElementById('wifiPrinterTestBtn');
         if (t) t.addEventListener('click', wifiTestPrint);
+        const wjSave = document.getElementById('wdJoinSave'), wjRm = document.getElementById('wdJoinRemove'), wjSt = document.getElementById('wdJoinStatus');
+        if (wjSave) wjSave.addEventListener('click', async () => {
+          const p = wifiPrinter;
+          if (!p || !wdHost(p)) return;
+          const ssid = String((document.getElementById('wdJoinSsid') || {}).value || '').trim();
+          const pass = String((document.getElementById('wdJoinPass') || {}).value || '');
+          if (!ssid) { showToast('Type the printer\u2019s Wi-Fi name first (it starts with DIRECT-).', 4500); return; }
+          if (pass && pass.length < 8) { showToast('A Wi-Fi password has at least 8 characters. Check it on the printer\u2019s network status sheet.', 6000); return; }
+          const all = wdJoinAll();
+          all[wdHost(p)] = { ssid: ssid.slice(0, 32), pass: pass.slice(0, 63) };
+          try { localStorage.setItem(wdJoinKey(), JSON.stringify(all)); } catch (e) { }
+          wjSave.disabled = true;
+          if (wjSt) { wjSt.dataset.busy = '1'; wjSt.textContent = 'Saved. Switching this iPad to ' + ssid + '\u2026'; }
+          let moved = false;
+          try { moved = await wdEnsureOnPrinterWifi(p, { force: true }); } catch (e) { }
+          wjSave.disabled = false;
+          if (wjSt) delete wjSt.dataset.busy;
+          try { wdJoinRender(); } catch (e) { }
+          if (wjSt) {      // after wdJoinRender, so this answer stays until the Wi-Fi changes again
+            const on = wdOnPrinterWifi(p);
+            wjSt.textContent = on === true || moved
+              ? 'Saved \u2713 This iPad is on ' + ssid + '. Before each print it switches back if it has moved. Tap Test print to check.'
+              : 'Saved, but the iPad is not on ' + ssid + ' yet. Check the name and password, or join it in the iPad Settings > Wi-Fi.';
+          }
+          try { refreshPrintUI(); } catch (e) { }
+        });
+        if (wjRm) wjRm.addEventListener('click', () => {
+          const p = wifiPrinter;
+          const all = wdJoinAll();
+          if (p) delete all[wdHost(p)];
+          try { localStorage.setItem(wdJoinKey(), JSON.stringify(all)); } catch (e) { }
+          showToast('The app will no longer switch this iPad to the printer\u2019s Wi-Fi.', 4500);
+          try { wdJoinRender(); } catch (e) { }
+          try { refreshPrintUI(); } catch (e) { }
+        });
+        window.addEventListener('pb-lan-change', () => { try { wdJoinRender(); } catch (e) { } });
         const ps = document.getElementById('wifiPrinterSettingsBtn');
         if (ps) ps.addEventListener('click', () => { try { window.__PBPrint.openPrintSettings(); } catch (e) { } });
         async function copyReportText(txt) {
@@ -71169,7 +71297,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           : paper;
         const wo = wopts || wifiOpts(p);
         try {
-          await printViaWifiRaw(all, sendPaper, printer, wopts);
+          if (wdJoinFor(p)) { try { await wdEnsureOnPrinterWifi(p); } catch (e) { } }      // iPad wandered off the printer's own Wi-Fi
+          try { await printViaWifiRaw(all, sendPaper, printer, wopts); }
+          catch (e1) {
+            // Nothing reached the printer: when the iPad was switched back onto the printer's Wi-Fi just now, send it once more.
+            if (!wifiJobNeverSent(e1) || !wdJoinFor(p) || !(await wdEnsureOnPrinterWifi(p, { force: true }))) throw e1;
+            await printViaWifiRaw(all, sendPaper, printer, wopts);
+          }
           printOkMark(p, sendPaper);
           if (p && !p.dialog) pdiagSend('print', p, { ok: true, paper: { w: sendPaper && sendPaper.w, h: sendPaper && sendPaper.h, name: sendPaper && sendPaper.name }, opts: { quality: wo && wo.quality, color: wo && wo.color, media: wo && wo.media, borderless: wo && wo.borderless } });
         } catch (e) {
@@ -72474,7 +72608,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           // A Wi-Fi printer the app prints to itself (Epson L8050 ...) is used before AirPrint (see the auto-print path), with no pop-up.
           const wfp = (() => { try { return wifiPrinter && !wifiPrinter.dialog && wifiNetAvailable() ? wifiPrinter : null; } catch (e) { return null; } })();
           if (wfp) return 'Each session prints on ' + (wfp.name || 'the Wi-Fi printer') + ' by itself, with no pop-up.' +
-            (/^192\.168\.223\./.test(String(wfp.ip || '')) ? ' Keep this iPad on the printer\u2019s own Wi-Fi (its name starts with DIRECT-) during the event.' : ' Keep this iPad on the same Wi-Fi as the printer.');
+            (/^192\.168\.223\./.test(String(wfp.ip || ''))
+              ? (wdJoinFor(wfp) ? ' Before printing, the app switches this iPad back to the printer\u2019s Wi-Fi (' + wdJoinFor(wfp).ssid + ') if it has moved.' : ' Keep this iPad on the printer\u2019s own Wi-Fi (its name starts with DIRECT-) during the event, or save it under Printer\u2019s own Wi-Fi in Setup > Printer.')
+              : ' Keep this iPad on the same Wi-Fi as the printer.');
           const apInfo = (() => { try { return (window.__PBPrint && typeof window.__PBPrint.savedAirPrint === 'function') ? JSON.parse(window.__PBPrint.savedAirPrint() || '{}') : {}; } catch (e) { return {}; } })();
           return apInfo && apInfo.name
             ? 'Silent AirPrint active (' + apInfo.name + '): each session prints automatically with zero pop-ups.'

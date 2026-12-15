@@ -1323,6 +1323,7 @@ app.whenReady().then(async () => {
   }));
   initBridge({
     getPort: sharePortNow,
+    tokenFile: join(dataDir(), 'tablet-bridge.json'),   // same pairing code after a restart: the tablet reconnects by itself
     logger: (m) => console.log(m),
     onStatus: (info) => { if (win && !win.isDestroyed()) win.webContents.send('pb4u:bridgeStatus', info); },
     onAction: (act) => { if (win && !win.isDestroyed()) win.webContents.send('pb4u:bridgeAction', act); }

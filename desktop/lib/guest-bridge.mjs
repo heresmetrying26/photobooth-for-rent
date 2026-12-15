@@ -13,6 +13,8 @@
 //     POST http://127.0.0.1:<port>/bridge-local/media/<slot>.
 import { createHash, randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
+import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_WS_PAYLOAD = 8 * 1024 * 1024;
@@ -27,6 +29,7 @@ let cfg = {
 };
 
 let token = randomBytes(8).toString('hex');
+let tokenFile = '';
 let camSocket = null;
 const guestSockets = new Set();
 let hbTimer = null;
@@ -87,6 +90,29 @@ function log(msg) {
   try { cfg.logger('[bridge] ' + msg); } catch { /* ignore */ }
 }
 
+// The pairing code is kept on disk (options.tokenFile), so a paired tablet reconnects by itself when the laptop app starts again
+// (a freeze or crash restart, or the operator closing and reopening it). Before, every start made a new code: the tablet kept
+// knocking with the old one, was refused, and sat on its last picture with "Reconnecting to laptop…" until the QR code was
+// scanned again (client report 2026-12-15: app closed itself during an event, then the tablet guest screen hung).
+// "New pairing code" in Setup (renewBridgeToken) still makes a new one, and saves that.
+const TOKEN_RE = /^[A-Za-z0-9_-]{6,64}$/;
+function loadSavedToken(file) {
+  try {
+    const j = JSON.parse(readFileSync(file, 'utf8'));
+    const t = j && typeof j.token === 'string' ? j.token : '';
+    return TOKEN_RE.test(t) ? t : '';
+  } catch { return ''; }
+}
+function saveToken(file, t) {
+  if (!file) return;
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    const tmp = file + '.tmp';
+    writeFileSync(tmp, JSON.stringify({ token: t, savedAt: new Date().toISOString() }), 'utf8');
+    renameSync(tmp, file);
+  } catch (e) { log('could not save the pairing code: ' + ((e && e.message) || e)); }
+}
+
 export function initBridge(options = {}) {
   cfg = {
     getPort: typeof options.getPort === 'function' ? options.getPort : () => 0,
@@ -95,6 +121,12 @@ export function initBridge(options = {}) {
     logger: typeof options.logger === 'function' ? options.logger : () => { }
   };
   lastStateMsg = null;
+  tokenFile = typeof options.tokenFile === 'string' ? options.tokenFile : '';
+  if (tokenFile) {
+    const saved = loadSavedToken(tokenFile);
+    if (saved) token = saved;
+    else saveToken(tokenFile, token);
+  }
 }
 
 export function allBridgeUrls(nets = networkInterfaces()) {
@@ -185,6 +217,7 @@ function notifyStatus() {
 
 export function renewBridgeToken() {
   token = randomBytes(8).toString('hex');
+  saveToken(tokenFile, token);
   try { if (camSocket) wsClose(camSocket, 1000, 'token renewed'); } catch { /* ignore */ }
   for (const s of [...guestSockets]) {
     try { wsClose(s, 1000, 'token renewed'); } catch { /* ignore */ }
@@ -1058,7 +1091,7 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
     if (!ln) { ln = document.createElement('link'); ln.id = 'ovCss'; ln.rel = 'stylesheet'; document.head.appendChild(ln); }
     ln.href = href;
   }
-  var ws = null, curState = null, toastTimer = null, remotePollOn = false;
+  var ws = null, curState = null, toastTimer = null, remotePollOn = false, remoteGen = 0, remoteTick = 0;
   var copyCount = 1, copyMax = 1, lastRectSig = '', lastFitSig = '', revealTimers = [];
   var RB_SVG_SCAN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M5 12h14"/></svg>';
   var RB_SVG_PRINT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V4h12v5"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="6" rx="1"/><path d="M9 17h6"/></svg>';
@@ -1287,21 +1320,39 @@ body.is-result.pb-reveal-wait #frame img.res{opacity:0 !important;}
       try { b.setPreviewRect(left, top, w, h, !!showCam, mir, bg); } catch(e){}
     }
   }
+  // The laptop camera's live picture, one frame after another. Each frame gets 4 s: a request that never answers (a Wi-Fi blip,
+  // the laptop busy or restarting) used to stop the loop for good, with remotePollOn left on, so the tablet showed one frozen
+  // picture until the page was opened again. A loop that has not moved for 6 s is replaced by a new one the next time the
+  // laptop sends the screen.
   function startRemoteLoop(){
-    if (remotePollOn) return;
+    if (remotePollOn && Date.now() - remoteTick < 6000) return;
     remotePollOn = true;
+    var gen = ++remoteGen;
+    remoteTick = Date.now();
     var img = els.vRemote;
     function step(){
+      if (gen !== remoteGen) return;
       if (!curState || !curState.useRemoteStream) { remotePollOn = false; img.style.display = 'none'; return; }
-      var next = new Image();
-      next.onload = function(){
-        if (curState && curState.useRemoteStream) {
+      remoteTick = Date.now();
+      var next = new Image(), settled = false;
+      var guard = setTimeout(function(){ finish(false); }, 4000);
+      function finish(ok){
+        if (settled) return;
+        settled = true;
+        clearTimeout(guard);
+        next.onload = null;
+        next.onerror = null;
+        if (!ok) { try { next.src = ''; } catch(e){} }
+        if (gen !== remoteGen) return;
+        if (!curState || !curState.useRemoteStream) { remotePollOn = false; return; }
+        if (ok) {
           img.src = next.src;
           img.style.display = 'block';
-          setTimeout(step, 35);
-        } else { remotePollOn = false; }
-      };
-      next.onerror = function(){ if (curState && curState.useRemoteStream) setTimeout(step, 200); else remotePollOn = false; };
+        }
+        setTimeout(step, ok ? 35 : 200);
+      }
+      next.onload = function(){ finish(true); };
+      next.onerror = function(){ finish(false); };
       next.src = base + '/media/remoteFrame?t=' + Date.now();
     }
     step();

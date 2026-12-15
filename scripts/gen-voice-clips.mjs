@@ -28,9 +28,14 @@
 //   --limit N                 stop after N new clips
 //   --yes                     really spend credits (needed for anything but --sample)
 //   --verbose                 with --list: print every line
+//   --gender male|female      recorded with the voice, shown in Setup: "Natural voice (Liam, male)"
 //   --publish                 copy the finished clips into public/voice/natural/ (what the booth downloads). No key needed.
 //                             Only language + style sets that were recorded COMPLETE are switched on in the booth;
 //                             a run with --limit, or a --sample run, never marks a set complete.
+//   --voices a,b              with --publish: the voice folders to publish (names inside --out, e.g.
+//                             jessica-eleven_flash_v2_5,liam-eleven_flash_v2_5). The first is the main voice (booths from before
+//                             the second voice only know that one); the others are extra voices in the Setup list.
+//   --default <name>          with --publish: the voice "Automatic" uses (e.g. liam). Default: the main voice.
 //   --page                    rebuild voice-clips/samples/compare.html from the sample clips already recorded
 //
 // Timers: the long intro lines that say "{sec} seconds" are recorded for the --secs values only. A custom timer length
@@ -58,12 +63,13 @@ const STYLE_SETTINGS = {
 };
 
 function die(msg) { console.error('\n' + msg + '\n'); process.exit(1); }
+const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
 
 function parseArgs(argv) {
   const o = {
     lang: 'en', style: 'lively', voice: JESSICA, voiceLabel: 'Jessica', model: 'eleven_multilingual_v2',
     format: 'mp3_44100_96', out: '', secs: [10, 15, 30, 60], maxShots: 6, maxNum: 15, limit: 0,
-    list: false, sample: false, yes: false, verbose: false
+    list: false, sample: false, yes: false, verbose: false, voices: [], defaultVoice: '', gender: ''
   };
   const need = (i, name) => { if (i + 1 >= argv.length) die('Missing value for ' + name); return argv[i + 1]; };
   for (let i = 0; i < argv.length; i++) {
@@ -72,6 +78,9 @@ function parseArgs(argv) {
     else if (a === '--sample') o.sample = true;
     else if (a === '--page') o.page = true;
     else if (a === '--publish') o.publish = true;
+    else if (a === '--voices') o.voices = need(i++, a).split(',').map((s) => s.trim()).filter(Boolean);
+    else if (a === '--default') o.defaultVoice = need(i++, a);
+    else if (a === '--gender') { o.gender = need(i++, a).toLowerCase(); if (!['male', 'female'].includes(o.gender)) die('--gender must be male or female'); }
     else if (a === '--publish-to') o.publishTo = need(i++, a);       // testing: publish somewhere other than public/voice/natural
     else if (a === '--yes') o.yes = true;
     else if (a === '--verbose') o.verbose = true;
@@ -267,27 +276,45 @@ function updateSets(man, items, dir, o) {
 
 // Writes what the booth downloads: public/voice/natural/manifest.json (slim: key -> [file, ms]) + the MP3s of the complete sets.
 function publish(o) {
-  const dir = path.join(o.out, `${o.voiceLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${o.model}`);
-  const man = loadManifest(dir);
-  if (!man) die('No recordings in ' + path.relative(ROOT, dir) + ' (check --voice-label and --model).');
-  const sets = Object.keys(man.sets || {});
-  if (!sets.length) die('No complete set in ' + path.relative(ROOT, dir) + ' yet. Record one first (a full run, without --limit and without --sample).');
+  const names = o.voices.length ? o.voices : [`${slug(o.voiceLabel)}-${o.model}`];
+  const voices = names.map((n) => {
+    const dir = path.join(o.out, n);
+    const man = loadManifest(dir);
+    if (!man) die('No recordings in ' + path.relative(ROOT, dir) + ' (check the folder name, or --voice-label and --model).');
+    const sets = Object.keys(man.sets || {});
+    if (!sets.length) die('No complete set in ' + path.relative(ROOT, dir) + ' yet. Record one first (a full run, without --limit and without --sample).');
+    return { n, dir, man, sets, id: slug(man.voice.label) };
+  });
+  if (new Set(voices.map((v) => v.id)).size !== voices.length) die('Two of the voices have the same name; give each its own --voice-label when recording.');
   const dest = o.publishTo ? path.resolve(o.publishTo) : path.join(ROOT, 'public', 'voice', 'natural');
   if (path.basename(dest) !== 'natural') die('The publish folder must be called "natural" (it is emptied first): ' + dest);
   fs.rmSync(dest, { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
-  const slim = { v: 1, voice: man.voice.label, model: man.model, built: new Date().toISOString().slice(0, 10), sets: {}, clips: {} };
   let files = 0, bytes = 0;
-  for (const s of sets) slim.sets[s] = true;
-  for (const [k, c] of Object.entries(man.clips)) {
-    const [lang, style] = k.split('|');
-    if (c.variant || !slim.sets[`${lang}|${style}`]) continue;      // listening-test variants are never published
-    slim.clips[k] = [c.file, c.ms];
-    const to = path.join(dest, c.file);
-    if (!fs.existsSync(to)) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(dir, c.file), to); files++; bytes += c.bytes; }
+  const build = (v) => {
+    const out = { sets: {}, clips: {} };
+    for (const s of v.sets) out.sets[s] = true;
+    for (const [k, c] of Object.entries(v.man.clips)) {
+      const [lang, style] = k.split('|');
+      if (c.variant || !out.sets[`${lang}|${style}`]) continue;      // listening-test variants are never published
+      out.clips[k] = [c.file, c.ms];
+      const to = path.join(dest, c.file);
+      if (!fs.existsSync(to)) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(v.dir, c.file), to); files++; bytes += c.bytes; }
+    }
+    return out;
+  };
+  const main = voices[0];
+  // The first voice stays at the top level exactly as before, so booths released before the second voice keep working.
+  const slim = { v: 2, voice: main.man.voice.label, gender: main.man.voice.gender || '', model: main.man.model, built: new Date().toISOString().slice(0, 10), ...build(main) };
+  if (voices.length > 1) slim.extra = voices.slice(1).map((v) => ({ id: v.id, label: v.man.voice.label, gender: v.man.voice.gender || '', model: v.man.model, ...build(v) }));
+  if (o.defaultVoice) {
+    const id = slug(o.defaultVoice);
+    if (voices.slice(1).some((v) => v.id === id)) slim.default = id;
+    else if (id !== main.id) die('--default ' + o.defaultVoice + ' is not one of the published voices (' + voices.map((v) => v.id).join(', ') + ').');
   }
   fs.writeFileSync(path.join(dest, 'manifest.json'), JSON.stringify(slim));
-  console.log(`\nPublished ${sets.join(', ')}: ${files} clip files (${(bytes / 1048576).toFixed(1)} MB) + manifest.json in ${path.relative(ROOT, dest)}`);
+  for (const v of voices) console.log(`  ${v.id}${v === main ? ' (main)' : ''}${slim.default === v.id ? ' (Automatic uses this)' : ''}: ${v.sets.join(', ')}  [${v.man.voice.gender || 'no gender set'}]`);
+  console.log(`\nPublished ${voices.length} voice${voices.length > 1 ? 's' : ''}: ${files} clip files (${(bytes / 1048576).toFixed(1)} MB) + manifest.json in ${path.relative(ROOT, dest)}`);
   console.log('Deploy the website to switch the natural voice on in the booths (they pick it up on their next start).\n');
 }
 
@@ -410,7 +437,7 @@ async function main() {
   const dir = path.join(o.out, `${o.voiceLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${o.model}`);
   fs.mkdirSync(dir, { recursive: true });
   const man = loadManifest(dir) || { voice: { id: o.voice, label: o.voiceLabel }, model: o.model, format: o.format, kbps: o.kbps, clips: {} };
-  man.voice = { id: o.voice, label: o.voiceLabel }; man.model = o.model; man.format = o.format; man.kbps = o.kbps;
+  man.voice = { id: o.voice, label: o.voiceLabel, gender: o.gender || (man.voice && man.voice.gender) || '' }; man.model = o.model; man.format = o.format; man.kbps = o.kbps;
 
   const todo = items.filter((it) => {
     const c = man.clips[it.key];

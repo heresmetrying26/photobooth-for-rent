@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-15 - Natural voice: a second (male) voice can be added to the pack (booth page + generator; code only, no male clips yet, not deployed)
+
+- **Ask (owner):** make the natural voice the default and add a male natural voice.
+- **Default:** already true for English + Lively: "Automatic" uses the natural voice whenever the pack has a complete set for the language + style. The Setup list now says "Automatic (natural voice)" when that is the case. Hype, Classic and Filipino still use the device voice until their sets are recorded (en classic = 18 lines / about 50 credits on Flash, en hype = about 3,160).
+- **Pack format (backward compatible):** the main voice stays at the top level of `manifest.json` (`voice`, `gender`, `sets`, `clips`) exactly as before, so every booth already released keeps working and never sees the new field. Extra voices go in `extra: [{ id, label, gender, sets, clips }]`; `default: "<id>"` makes one of them the voice "Automatic" uses.
+- **Booth (`voice-clips.js`, `booth.src.html`):** Setup > Voice lists one "Natural voice (Name, female/male)" per voice that has a complete set for the chosen language + style (`@natural` = the main voice, `@natural:<id>` = an extra one). A voice picked on purpose is used only if it has the set (otherwise the device voice, never another recorded voice); "Automatic" uses the pack default, else the first voice that has the set. Only the voice in use is downloaded (a few MB per language + style). Old stored choices keep working.
+- **Generator:** `--gender male|female` when recording (kept in the voice folder's manifest); `--publish --voices jessica-eleven_flash_v2_5,liam-eleven_flash_v2_5 [--default liam]` writes both voices into one pack (first = main). Clip file names include the voice, so voices never collide.
+- **To add the male voice:** record it (`ELEVENLABS_API_KEY` set, e.g. `node scripts/gen-voice-clips.mjs --yes --voice <id> --voice-label Liam --gender male --lang en --style lively --model eleven_flash_v2_5`; Liam = `TX3LPaxmHKxFdv7VOQHJ`, about 5,030 credits for the full English Lively set), then publish both voices, commit `public/voice/natural/`, deploy. Booths from before this change play only the main voice; the apps need their next release to show the second voice in Setup.
+- **Checks:** `npm run build`, `check:booth`, `test-voice-clips` (new second-voice cases), `test-voice-host`, `test-booth-startup`, `test-print-alignment`, `test-camera-quality`. Real headless Chrome, built booth, pack with two voices (stand-in clips): the list shows both, picking the second one through the real select switches the clips, only the chosen voice is downloaded, a device voice picked on purpose is kept.
+- **Open:** account credits (Free plan: 1,455 left on 2026-12-15, resets 2026-12-19, shared with Phoebe's voice); no male clips recorded; free-plan audio licence question as before.
+
 ## 2026-12-15 - Website (iPad booth page): switch back to the printer's Wi-Fi Direct network before printing
 
 - **Why:** same client as below (iPad + L8050 on 192.168.223.1). The DIRECT- network has no internet, so iPadOS keeps moving back to a known Wi-Fi and prints time out. The plain message alone still needed the operator to rejoin by hand.

@@ -146,8 +146,53 @@ const loaded = async (sb) => { sb.voiceClipsReadyFor('en', 'lively'); await wait
   ok('natural voice: real timing, only recorded lines, leading silence skipped, cut-off, cancel while loading, fallback on a failed download');
 }
 
+// 3b. a second voice (the pack's "extra"): picked in Setup, a default for Automatic, old booths ignore it
+{
+  const LIAM = {
+    id: 'liam', label: 'Liam', gender: 'male', sets: { 'en|lively': true, 'en|hype': true },
+    clips: { [THREE]: ['en/lively/L-three.mp3', 700], [TWO]: ['en/lively/L-two.mp3', 650], [ONE]: ['en/lively/L-one.mp3', 600], 'en|lively|Smile!': ['en/lively/L-smile.mp3', 640], 'en|hype|Three': ['en/hype/L-three.mp3', 700] }
+  };
+  const PACK2 = Object.assign({}, PACK, { gender: 'female', extra: [LIAM] });
+  const file = (sb) => { const e = sb.voiceClipEntry('en', 'lively', 'Three'); return e && e.file; };
+
+  const auto = await loaded(makeCtx({ manifest: PACK2 }));
+  check(auto.voiceClipsWanted() === true && file(auto) === 'en/lively/three.mp3', 'Automatic must use the main voice when the pack names no default (got ' + file(auto) + ')');
+  const opts = auto.voiceClipsOptions('en', 'lively');
+  check(opts.length === 2 && opts[0].value === '@natural' && opts[1].value === '@natural:liam', 'the Setup list must offer both voices for a set both have: ' + JSON.stringify(opts));
+  check(opts[0].label === 'Natural voice (Jessica, female)' && opts[1].label === 'Natural voice (Liam, male)', 'the labels name the voice and say male / female: ' + JSON.stringify(opts.map((o) => o.label)));
+  const optsHype = auto.voiceClipsOptions('en', 'hype');
+  check(optsHype.length === 1 && optsHype[0].value === '@natural:liam', 'a style only the second voice has must list only that voice: ' + JSON.stringify(optsHype));
+
+  const liam = await loaded(makeCtx({ manifest: PACK2, fx: { vName: '@natural:liam' } }));
+  check(liam.voiceClipsWanted() === true && file(liam) === 'en/lively/L-three.mp3', 'picking Liam in Setup must play Liam\'s clips (got ' + file(liam) + ')');
+  check(liam.voiceClipsName() === 'Liam', 'the hint must name the voice in use');
+  check(liam.voiceHostEstimateMs('Three', 1) === 700 + 60, 'timing must use Liam\'s clip length (got ' + liam.voiceHostEstimateMs('Three', 1) + ')');
+  liam.voiceClipSay('en', 'lively', 'Three', 1, null);
+  await wait(40);
+  check(liam.fetched.some((u) => u.endsWith('en/lively/L-three.mp3')) && !liam.fetched.some((u) => u.endsWith('en/lively/three.mp3')), 'only the voice in use may be downloaded (fetched: ' + liam.fetched.map((u) => u.split('/').pop()).join(', ') + ')');
+
+  const dflt = await loaded(makeCtx({ manifest: Object.assign({}, PACK2, { default: 'liam' }) }));
+  check(file(dflt) === 'en/lively/L-three.mp3', 'a pack default must decide what Automatic uses (got ' + file(dflt) + ')');
+  const dfltJ = await loaded(makeCtx({ manifest: Object.assign({}, PACK2, { default: 'liam' }), fx: { vName: '@natural' } }));
+  check(file(dfltJ) === 'en/lively/three.mp3', 'picking "Natural voice (Jessica)" on purpose must still give Jessica when the default is Liam (got ' + file(dfltJ) + ')');
+
+  const hypeAuto = await loaded(makeCtx({ manifest: PACK2, fx: { vStyle: 'hype' } }));
+  check(hypeAuto.voiceClipsWanted() === true && hypeAuto.voiceClipEntry('en', 'hype', 'Three').file === 'en/hype/L-three.mp3', 'Automatic must use whichever voice has the set (Hype: only Liam)');
+  const hypeJ = await loaded(makeCtx({ manifest: PACK2, fx: { vStyle: 'hype', vName: '@natural' } }));
+  check(hypeJ.voiceClipsWanted() === false, 'Jessica picked on purpose, with no Hype set: the device voice, not another recorded voice');
+  const nobody = await loaded(makeCtx({ manifest: PACK2, fx: { vName: '@natural:nobody' } }));
+  check(nobody.voiceClipsWanted() === false, 'a voice the pack no longer has must fall back to the device voice');
+  const dev = await loaded(makeCtx({ manifest: PACK2, fx: { vName: 'Microsoft Zira' } }));
+  check(dev.voiceClipsWanted() === false && dev.voiceClipsOptions('en', 'lively').length === 2, 'a device voice picked on purpose stays, and the natural voices are still listed');
+  const badPack = await loaded(makeCtx({ manifest: Object.assign({}, PACK, { extra: [{ id: 'Bad Id!', label: 'x', sets: { 'en|lively': true }, clips: {} }, null, { id: 'ok-one', sets: {}, clips: {} }] }) }));
+  check(badPack.voiceClipsOptions('en', 'lively').length === 1, 'a broken or empty extra voice must be ignored');
+  const old = await loaded(makeCtx({ manifest: PACK }));
+  check(old.voiceClipsOptions('en', 'lively').length === 1 && old.voiceClipsOptions('en', 'lively')[0].label === 'Natural voice (Jessica)', 'a pack with one voice and no gender keeps the old label');
+  ok('second voice: Setup list, picking it, the pack default, Automatic fallback, only the voice in use is downloaded, bad extras ignored');
+}
+
 // 4. built page
-for (const token of ['voiceClipSay', 'voiceClipsWanted', 'voiceDevicePick', 'voiceSayDevice', "o.value = '@natural'", 'Natural voice (', 'VOICE_HOST_MEASURE = voiceClipsMeasure']) {
+for (const token of ['voiceClipSay', 'voiceClipsWanted', 'voiceDevicePick', 'voiceSayDevice', 'voiceClipsOptions', 'Automatic (natural voice)', 'VOICE_HOST_MEASURE = voiceClipsMeasure']) {
   if (!built.includes(token)) fail('protected/booth.html is missing: ' + token + ' (run npm run build)');
 }
 ok('built protected/booth.html carries the natural-voice wiring');

@@ -28,7 +28,8 @@ var _vcOrder = [];            // decoded files, oldest first
 var _vcPinned = {};           // files that are never dropped (3, 2, 1 and the smile cue)
 var _vcActive = [];           // sources playing right now
 var _vcGen = 0;               // bumped on every new line / stop: a clip still loading then stays silent
-var _vcPrefetched = {};       // 'en|lively' -> true once the whole set has been asked for
+var _vcPrefetched = {};       // '<voice id>#en|lively' -> true once the whole set has been asked for
+var _vcVoices = null;         // the voices in the manifest (see voiceClipsVoices)
 
 function voiceClipTimeout(ms) {
   try { return typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined; } catch (e) { return undefined; }
@@ -67,17 +68,62 @@ function voiceClipsLoad() {
   };
   try { voiceClipsFetchManifest().then(done, function () { done(null); }); } catch (e) { done(null); }
 }
-function voiceClipsName() { return _vcMan && _vcMan.voice ? String(_vcMan.voice).slice(0, 30) : ''; }
+// The voices in the manifest: the main one (id '', picked in Setup as "@natural") and then any extra ones ("@natural:<id>").
+// A pack with one voice has no "extra"; booths from before the second voice ignore "extra" and keep using the main voice.
+function voiceClipsVoices() {
+  if (!_vcMan) return [];
+  if (_vcVoices) return _vcVoices;
+  var list = [{ id: '', label: String(_vcMan.voice || '').slice(0, 30), gender: String(_vcMan.gender || '').slice(0, 10), sets: _vcMan.sets || {}, clips: _vcMan.clips || {} }];
+  var extra = Array.isArray(_vcMan.extra) ? _vcMan.extra : [];
+  for (var i = 0; i < extra.length; i++) {
+    var v = extra[i];
+    if (v && typeof v.id === 'string' && /^[a-z0-9-]{1,30}$/.test(v.id) && v.sets && v.clips) {
+      list.push({ id: v.id, label: String(v.label || v.id).slice(0, 30), gender: String(v.gender || '').slice(0, 10), sets: v.sets, clips: v.clips });
+    }
+  }
+  _vcVoices = list;
+  return list;
+}
+// Which recorded voice says this language + style: the one picked in Setup (it needs a complete set here, otherwise the
+// device voice is used); for "Automatic" the pack's default voice, else the first voice that has the set.
+function voiceClipsVoiceFor(lang, style) {
+  var vs = voiceClipsVoices(), key = lang + '|' + style, name = fx.vName, i;
+  if (!vs.length) return null;
+  if (name.indexOf('@natural:') === 0) {
+    for (i = 0; i < vs.length; i++) { if (vs[i].id === name.slice(9)) return vs[i].sets[key] ? vs[i] : null; }
+    return null;
+  }
+  if (name === '@natural') return vs[0].sets[key] ? vs[0] : null;
+  var def = String(_vcMan.default || '');
+  if (def) { for (i = 0; i < vs.length; i++) { if (vs[i].id === def && vs[i].sets[key]) return vs[i]; } }
+  for (i = 0; i < vs.length; i++) { if (vs[i].sets[key]) return vs[i]; }
+  return null;
+}
+// What the Setup voice list offers for this language + style: [{ value, label }], one per voice with a complete set.
+function voiceClipsOptions(lang, style) {
+  if (!_vcMan) { voiceClipsReadyFor(lang, style); return []; }      // the first call starts loading the manifest
+  var vs = voiceClipsVoices(), out = [];
+  for (var i = 0; i < vs.length; i++) {
+    if (!vs[i].sets[lang + '|' + style]) continue;
+    out.push({ value: vs[i].id ? '@natural:' + vs[i].id : '@natural', label: 'Natural voice (' + (vs[i].label || 'recorded') + (vs[i].gender ? ', ' + vs[i].gender : '') + ')' });
+  }
+  return out;
+}
+// The name of the recorded voice in use now (for the Setup hint).
+function voiceClipsName() {
+  var v = voiceClipsVoiceFor(voiceLang(), voiceStyle());
+  return v ? v.label : '';
+}
 // Is there a complete natural-voice set for this language + style? (The first call starts loading the manifest.)
 function voiceClipsReadyFor(lang, style) {
   if (!_vcMan) {
     try { if (typeof fx === 'undefined' || fx.vOn !== false) voiceClipsLoad(); } catch (e) { }
     return false;
   }
-  return !!(_vcMan.sets && _vcMan.sets[lang + '|' + style]);
+  return !!voiceClipsVoiceFor(lang, style);
 }
 // "Automatic" and "Natural voice" use the clips; a device voice picked on purpose does not.
-function voiceClipsNameOk() { return fx.vName === '' || fx.vName === '@natural'; }
+function voiceClipsNameOk() { return fx.vName === '' || fx.vName === '@natural' || fx.vName.indexOf('@natural:') === 0; }
 // Should the natural voice say the countdown right now?
 function voiceClipsWanted() {
   try {
@@ -91,7 +137,8 @@ function voiceClipsWanted() {
   } catch (e) { return false; }
 }
 function voiceClipEntry(lang, style, text) {
-  var e = _vcMan && _vcMan.clips && _vcMan.clips[lang + '|' + style + '|' + text];
+  var v = voiceClipsVoiceFor(lang, style);
+  var e = v && v.clips[lang + '|' + style + '|' + text];
   return e ? { file: String(e[0]), ms: Number(e[1]) || 0 } : null;
 }
 // For voice-host.js: the real length of a recorded line (its timing needs no guessing), 0 when the natural voice is not in
@@ -146,10 +193,10 @@ function voiceClipDecode(file) {
 }
 // Quietly downloads this language + style (a few MB) and keeps 3, 2, 1 and the smile cue ready to play at once.
 function voiceClipsPrefetch(lang, style) {
-  var key = lang + '|' + style;
-  if (_vcPrefetched[key] || !_vcMan || !_vcMan.sets || !_vcMan.sets[key]) return;
+  var key = lang + '|' + style, vv = voiceClipsVoiceFor(lang, style);
+  if (!vv || _vcPrefetched[vv.id + '#' + key]) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-  _vcPrefetched[key] = true;
+  _vcPrefetched[vv.id + '#' + key] = true;
   try {
     var seen = {}, rest = [], first = [], nums = (typeof VOICE_HOST_NUMS !== 'undefined' && VOICE_HOST_NUMS[lang]) || [];
     var banks = (typeof VOICE_HOST_LINES !== 'undefined' && VOICE_HOST_LINES[lang] && VOICE_HOST_LINES[lang][style]) || {};
@@ -157,9 +204,9 @@ function voiceClipsPrefetch(lang, style) {
       var e = t && voiceClipEntry(lang, style, t);
       if (e && !seen[e.file]) { seen[e.file] = 1; _vcPinned[e.file] = true; first.push(e.file); }
     });
-    for (var k in _vcMan.clips) {
+    for (var k in vv.clips) {
       if (k.indexOf(key + '|') !== 0) continue;
-      var f = String(_vcMan.clips[k][0]);
+      var f = String(vv.clips[k][0]);
       if (!seen[f]) { seen[f] = 1; rest.push(f); }
     }
     first.forEach(function (f2) { voiceClipDecode(f2).catch(function () { }); });

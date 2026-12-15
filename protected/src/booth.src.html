@@ -110430,11 +110430,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         (function () {
           const sel = document.getElementById('fxVName'), lang = voiceLang(), list = voicesFor(lang), hint = document.getElementById('fxVHint'), st = voiceStyle();
           sel.innerHTML = '';
-          const nat = !voiceViaTablet() && voiceClipsReadyFor(lang, st);       // a complete set of recorded clips (sound/voice-clips.js)
-          const auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Automatic'; sel.appendChild(auto);
-          if (nat) { const no = document.createElement('option'); no.value = '@natural'; no.textContent = 'Natural voice (' + (voiceClipsName() || 'recorded') + ')'; sel.appendChild(no); }
+          const natOpts = voiceViaTablet() ? [] : voiceClipsOptions(lang, st), nat = natOpts.length > 0;      // recorded voices with a complete set (sound/voice-clips.js)
+          const auto = document.createElement('option'); auto.value = ''; auto.textContent = nat ? 'Automatic (natural voice)' : 'Automatic'; sel.appendChild(auto);
+          natOpts.forEach(function (n) { const no = document.createElement('option'); no.value = n.value; no.textContent = n.label; sel.appendChild(no); });
           list.forEach(function (v) { const o = document.createElement('option'); o.value = v.name; o.textContent = voiceLabel(v); sel.appendChild(o); });
-          sel.value = list.some(function (v) { return v.name === fx.vName; }) ? fx.vName : (nat && fx.vName === '@natural' ? '@natural' : '');
+          sel.value = list.some(function (v) { return v.name === fx.vName; }) ? fx.vName : (natOpts.some(function (n) { return n.value === fx.vName; }) ? fx.vName : '');
           sel.disabled = !list.length && !nat;
           // The tablet's speech engine takes a moment to start: look again for a few seconds before saying there is no voice.
           if (voiceNative() && !list.length && (refreshFxUI.tries = (refreshFxUI.tries || 0) + 1) < 12) setTimeout(refreshFxUI, 1500);

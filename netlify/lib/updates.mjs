@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.189', date: '2026-12-15' },
   { version: '1.1.188', date: '2026-12-15' },
   { version: '1.1.187', date: '2026-12-14' },
   { version: '1.1.186', date: '2026-12-14' },
@@ -300,7 +301,7 @@ export const APP = APP_RELEASES[0];
 export const WINDOWS_ONLY_APP_RELEASES = [
   { version: '1.1.133', date: '2026-11-30', tag: 'desktop-v1.1.133' }
 ];
-export const HELPER = { version: '1.1.37', date: '2026-12-07' };
+export const HELPER = { version: '1.1.38', date: '2026-12-15' };
 // The newest Android tablet app (tag android-v<version> on GitHub). Tablets ask /api/updates at launch and
 // offer to download it when theirs is older. Hosted directly on Netlify CDN for fast, reliable delivery.
 // The tablet downloads the APK from the GitHub release, not from the website: Netlify cuts any single download
@@ -479,6 +480,17 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-15', title: 'Desktop 1.1.189, Print Helper 1.1.38 & Website: Panasonic Lumix cameras over USB', for: ['website', 'app', 'helper'], app: '1.1.189', helper: '1.1.38',
+    items: [
+      '📷 New: Panasonic Lumix cameras work with the laptop app over USB. The S5 II, S5, S1, GH5, GH6, GH7 and G9 show live view on the booth screen, take the photo on the countdown and send the full-size photo straight to the laptop. No HDMI capture card and no memory card needed.',
+      '⚙️ On the camera, set USB Mode to PC(Tether), turn Wi-Fi and Bluetooth off, and use AF-C with face detection. While the booth runs, the app sets the camera to JPEG Fine and puts your own settings back when you close it.',
+      '💾 Want a copy on the camera card too? Set SD card backup to On in Setup, Camera. With RAW+FINE on the camera, the card also keeps the RAW files.',
+      '📖 New Lumix setup guide on the website, and Panasonic Lumix is now on the Compatible cameras page.',
+      '📱 Android and iPad: a Lumix still connects through an HDMI capture card for now.',
+      '🧩 Print Helper 1.1.38 brings the same Lumix support to the booth in a browser on Windows.'
+    ]
+  },
   {
     date: '2026-12-15', title: 'Desktop 1.1.188, Android 1.2.103, iPad & iPhone 1.1.109 and 360 Arm Cam 1.0.11 / 1.0.12: the names you type stay on every 360 video', for: ['app', 'android', 'ipad'], app: '1.1.188', android: '1.2.103', ipad: '1.1.109',
     items: [

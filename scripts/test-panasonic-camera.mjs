@@ -259,12 +259,17 @@ function client(sock) {
       w({ status: head[1], kind: head[2], body, text: body.toString('utf8') });
     }
   });
+  let broken = null, failWait = null;
+  sock.on('error', (e) => { broken = e; if (failWait) { const f = failWait; failWait = null; f(e); } });
+  sock.on('close', () => { if (!broken) broken = new Error('the camera part closed the connection'); if (failWait) { const f = failWait; failWait = null; f(broken); } });
   return {
     call(cmd, arg = '', ms = 30000) {
       const id = String(++seq);
       return new Promise((res, rej) => {
+        if (broken) return rej(new Error(cmd + ': ' + broken.message));
         const t = setTimeout(() => rej(new Error('no answer to ' + cmd)), ms);
-        wait = (r) => { clearTimeout(t); res(r); };
+        failWait = (e) => { clearTimeout(t); wait = null; rej(new Error(cmd + ': ' + e.message)); };
+        wait = (r) => { clearTimeout(t); failWait = null; res(r); };
         sock.write(id + ' ' + cmd + (arg ? ' ' + arg : '') + '\n');
       });
     },

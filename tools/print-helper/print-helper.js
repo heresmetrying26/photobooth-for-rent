@@ -36,7 +36,7 @@ import QR_JS from '../../desktop/lib/qr.js' with { type: 'text' };
 import { createWinPrintWorker } from '../../desktop/lib/winprint-worker.mjs';
 import { createHotFolderStore, detectDnpHotFolders, dropToHotFolder } from '../../desktop/lib/hotfolder.mjs';
 
-const VERSION = '1.1.37';
+const VERSION = '1.1.38';
 const PORT = 17321;
 const OPEN_STATION_ON_START = process.argv.includes('--station');
 const ALLOWED_ORIGINS = new Set([
@@ -1528,7 +1528,7 @@ function printStationBanner(bp) {
 }
 
 console.log('');
-console.log('  photobooth4u Helper ' + VERSION + ' (printing' + (CAMERA_OK ? ' + Nikon / Canon / Sony camera over USB' : '') + (IS_MAC ? ' + frees USB cameras for the browser' : '') + ')');
+console.log('  photobooth4u Helper ' + VERSION + ' (printing' + (CAMERA_OK ? ' + Nikon / Canon / Sony / Panasonic camera over USB' : '') + (IS_MAC ? ' + frees USB cameras for the browser' : '') + ')');
 console.log('  Running. Keep this window open while the booth is in use.');
 console.log('  (Close it to stop. Listening on 127.0.0.1:' + server.port + ' for ' + [...ALLOWED_ORIGINS][0] + ')');
 console.log('');

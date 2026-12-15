@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panasonic Lumix Setup Guide · photobooth4u</title>
+<meta name="description" content="Connect a Panasonic Lumix S5 II, S5, S1, GH5, GH6, GH7 or G9 to the photobooth4u laptop app over USB: live view, shutter and full-size photos, no HDMI capture card.">
+<style>
+  :root {
+    --bg: #f6f1ea;
+    --card: #fffdf9;
+    --ink: #1f1a1d;
+    --dim: #5d555b;
+    --line: #e4ddd3;
+    --red: #c8402a;
+    --red-soft: #fbeee9;
+    --red-line: #f1cfc5;
+    --ok: #1f6f62;
+    --ok-soft: #e6f4f1;
+    --ok-line: #bfe3da;
+    --blue: #1b63c7;
+    --blue-soft: #eef3fb;
+    --blue-line: #cfdcf2;
+    --amber: #995d13;
+    --amber-soft: #fef7eb;
+    --amber-line: #f3d9ae;
+    --dark: #1f1a1d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 15.5px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--red); font-weight: 600; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 18px; }
+
+  /* Hero */
+  header.hero {
+    background: linear-gradient(135deg, #161a24 0%, #1f1a1d 60%, #2e2226 100%);
+    color: #f6f1ea;
+    padding: 40px 0 48px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font: 700 22px Georgia, "Times New Roman", serif;
+    color: #f6f1ea;
+    text-decoration: none;
+  }
+  .brand .mark { display: grid; grid-template-columns: repeat(2, 9px); gap: 3px; }
+  .brand .mark i { width: 9px; height: 9px; border-radius: 2px; background: #f6f1ea; display: block; }
+  .brand .mark i:nth-child(2) { background: var(--red); }
+  .brand .badge {
+    background: var(--red);
+    color: #fff;
+    font: 800 11px system-ui, sans-serif;
+    padding: 2px 6px;
+    border-radius: 6px;
+    transform: translateY(-4px);
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #f2846e;
+    margin: 24px 0 8px;
+  }
+  h1 {
+    font: 700 clamp(29px, 5.2vw, 46px)/1.08 Georgia, "Times New Roman", serif;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+  }
+  h1 em { color: #f2846e; font-style: italic; }
+  .lead {
+    color: #ded5cc;
+    font-size: 16.5px;
+    max-width: 720px;
+    margin-bottom: 20px;
+  }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #f6f1ea;
+    border-radius: 999px;
+    padding: 5px 13px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .pill.accent { background: rgba(200, 64, 42, 0.36); border-color: rgba(242, 132, 110, 0.45); }
+  .pill.ok { background: rgba(31, 111, 98, 0.42); border-color: rgba(140, 217, 200, 0.4); }
+
+  /* Quick TOC */
+  nav.toc {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: -24px 0 18px;
+    position: relative;
+  }
+  nav.toc a {
+    display: block;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 14px;
+    text-decoration: none;
+    color: var(--ink);
+    box-shadow: 0 8px 20px rgba(31, 26, 29, 0.07);
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  nav.toc a:hover { border-color: var(--red); transform: translateY(-1px); }
+  nav.toc b { display: block; color: var(--red); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+  nav.toc span { font-weight: 700; font-size: 14px; }
+
+  /* Sections */
+  section.part { padding: 30px 0 6px; scroll-margin-top: 14px; }
+  .kicker {
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--red);
+    margin-bottom: 4px;
+  }
+  h2 {
+    font: 700 clamp(23px, 3.6vw, 31px)/1.18 Georgia, "Times New Roman", serif;
+    margin-bottom: 8px;
+  }
+  .why { color: var(--dim); margin-bottom: 14px; }
+
+  /* Cards & Grids */
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 20px;
+  }
+  .card h3 { font-size: 16.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card p, .card li { color: var(--dim); font-size: 14.5px; }
+  .card ul, .card ol { padding-left: 20px; margin-top: 8px; }
+  .card li { margin: 5px 0; }
+  .card b { color: var(--ink); }
+
+  .tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 999px;
+    padding: 2px 9px;
+  }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .tag.red { background: var(--red-soft); color: var(--red); }
+  .tag.blue { background: var(--blue-soft); color: var(--blue); }
+  .tag.amber { background: var(--amber-soft); color: var(--amber); }
+
+  /* Numbered Steps */
+  ol.steps { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+  ol.steps li {
+    display: grid;
+    grid-template-columns: 38px 1fr;
+    gap: 14px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px 18px;
+  }
+  ol.steps .n {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: var(--red);
+    color: #fff;
+    font-weight: 800;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  ol.steps h3 { font-size: 16.5px; margin: 4px 0 4px; }
+  ol.steps p { color: var(--dim); font-size: 14.5px; }
+  ol.steps p + p { margin-top: 6px; }
+  ol.steps b { color: var(--ink); }
+
+  /* Wiring diagrams */
+  .diagram-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 18px;
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 14px;
+  }
+  .diagram-box {
+    background: #faf6f0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .diagram-box.rec { background: var(--ok-soft); border-color: var(--ok-line); }
+  .diagram-box h4 { font-size: 15.5px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .diagram-box p { font-size: 13.5px; color: var(--dim); margin-top: 8px; }
+  .diagram-box svg { width: 100%; height: auto; display: block; margin-top: 6px; }
+
+  /* App UI Mockup */
+  .ui-mock {
+    background: var(--card);
+    border: 1.5px solid var(--line);
+    border-radius: 18px;
+    padding: 18px;
+    margin-top: 14px;
+    box-shadow: 0 10px 26px rgba(31, 26, 29, 0.06);
+  }
+  .ui-slot {
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 14px 16px;
+    background: #fff;
+    margin-bottom: 10px;
+  }
+  .ui-slot:last-child { margin-bottom: 0; }
+  .ui-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 9px;
+  }
+  .ui-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+  .ui-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .ui-badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--ok-soft);
+    color: var(--ok);
+  }
+  .ui-label { font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); margin: 10px 0 4px; }
+  .ui-label:first-of-type { margin-top: 0; }
+  .ui-select {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 9px;
+    border: 1px solid #d5cdc2;
+    background: #faf8f4;
+    font: 600 13.5px system-ui, sans-serif;
+    color: var(--ink);
+  }
+  .ui-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .ui-chip {
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid #d5cdc2;
+    background: #fff;
+    font: 700 12.5px system-ui, sans-serif;
+    color: var(--dim);
+  }
+  .ui-chip.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+  /* Code */
+  code {
+    font: 600 13px ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    background: #efe7dd;
+    border-radius: 6px;
+    padding: 1px 6px;
+    color: var(--ink);
+  }
+
+  /* Callouts */
+  .callout {
+    background: var(--blue-soft);
+    border: 1px solid var(--blue-line);
+    border-left: 4px solid var(--blue);
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-top: 14px;
+  }
+  .callout.amber { background: var(--amber-soft); border-color: var(--amber-line); border-left-color: var(--amber); }
+  .callout.ok { background: var(--ok-soft); border-color: var(--ok-line); border-left-color: var(--ok); }
+  .callout.red { background: var(--red-soft); border-color: var(--red-line); border-left-color: var(--red); }
+  .callout h3 { font-size: 15.5px; margin-bottom: 4px; }
+  .callout p { font-size: 14.5px; color: var(--dim); }
+  .callout p + p { margin-top: 6px; }
+  .callout b { color: var(--ink); }
+
+  /* Checklist grid */
+  .check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 12px; }
+  .check-item {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    padding: 15px 16px;
+  }
+  .check-item .ico {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--red-soft);
+    color: var(--red);
+    font-weight: 800;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+  }
+  .check-item h3 { font-size: 15px; margin-bottom: 4px; }
+  .check-item p { font-size: 13.5px; color: var(--dim); }
+  .check-item b { color: var(--ink); }
+
+  /* Tables */
+  .tbl-wrap { overflow-x: auto; margin-top: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); background: #f3ece3; }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { font-weight: 700; width: 34%; }
+
+  /* Footer */
+  footer { padding: 36px 0 54px; color: var(--dim); font-size: 13.5px; }
+  .help-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+  .help-box h3 { font-size: 17px; margin-bottom: 3px; color: var(--ink); }
+  .help-box p { font-size: 14.5px; color: var(--dim); }
+  .help-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: var(--red);
+    color: #fff;
+    font-weight: 800;
+    font-size: 14.5px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 720px) {
+    .grid-2, .diagram-card { grid-template-columns: 1fr; }
+    td:first-child { width: auto; }
+    .help-box { flex-direction: column; align-items: flex-start; }
+  }
+  @media print {
+    body { background: #fff; font-size: 13px; }
+    header.hero { padding: 24px 0 28px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    nav.toc, .help-btn { display: none; }
+    .card, ol.steps li, .diagram-card, .ui-mock, .callout, .check-item, .tbl-wrap { break-inside: avoid; }
+    section.part { padding-top: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="brand">
+      <span class="mark"><i></i><i></i><i></i><i></i></span>
+      photobooth4u <span class="badge">Laptop</span>
+    </div>
+    <p class="eyebrow">Panasonic Lumix · Setup Guide</p>
+    <h1>Use your <em>Panasonic Lumix</em> as the booth camera</h1>
+    <p class="lead">The laptop app now controls Lumix S5 II, S5, S1, GH5, GH6, GH7 and G9 cameras over one USB cable: live view on the booth screen, the shutter fired by the countdown, and full-size photos straight to the laptop. No HDMI capture card and no memory card needed.</p>
+    <div class="pills">
+      <span class="pill accent">Laptop app 1.1.189 or newer</span>
+      <span class="pill ok">Windows &amp; Mac</span>
+      <span class="pill">USB Mode: PC(Tether)</span>
+      <span class="pill">No capture card</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="toc">
+    <a href="#need"><b>Step 0</b><span>What You Need</span></a>
+    <a href="#camera"><b>Part 1</b><span>Camera Settings</span></a>
+    <a href="#app"><b>Part 2</b><span>photobooth4u Setup</span></a>
+    <a href="#tablets"><b>Part 3</b><span>Tablets &amp; 360</span></a>
+    <a href="#fixes"><b>Part 4</b><span>Event Tips &amp; Fixes</span></a>
+  </nav>
+
+  <!-- STEP 0: WHAT YOU NEED -->
+  <section class="part" id="need">
+    <p class="kicker">Before you start</p>
+    <h2>What you need</h2>
+    <p class="why">Lumix cameras have a computer control mode called <b>PC(Tether)</b>. In that mode the photobooth4u laptop app runs the camera for you, the same way it runs a Canon, Nikon or Sony.</p>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Which Lumix cameras <span class="tag ok">USB remote</span></h3>
+        <ul>
+          <li><b>Full frame:</b> S5 II, S5 IIX, S5, S1, S1R, S1H.</li>
+          <li><b>Micro Four Thirds:</b> GH5, GH5 II, GH5S, GH6, GH7, G9, G9 II.</li>
+          <li><b>S1 II, S1R II, S1 IIE:</b> these also have a built-in USB webcam mode, <b>PC(Webcam)</b>, that works like a webcam on every app (photos are taken from the live video).</li>
+          <li><b>Other Lumix models</b> (G7, G85, GX85, FZ and others): use an <a href="/cameras/">HDMI capture card</a>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Laptop, cable &amp; power <span class="tag blue">Required</span></h3>
+        <ul>
+          <li><b>photobooth4u laptop app 1.1.189 or newer</b> on Windows or Mac (<a href="/downloads/">Downloads</a>). The app updates itself when it starts.</li>
+          <li>A <b>USB-C data cable</b> plugged <b>straight into the laptop</b>, not through a hub. The cable that came with the camera is ideal; charge-only cables do not work.</li>
+          <li>A <b>charged battery</b>, or a DC coupler (dummy battery) for long events.</li>
+          <li>Your usual <b>flash or lighting</b>. The camera fires a real still photo, so a hot-shoe flash or studio strobe works as normal.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout ok">
+      <h3>New in Desktop 1.1.189</h3>
+      <p>Panasonic Lumix USB control is new. Please run a full test session before your first event with it, and tell us how it went: <a href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">message photobooth4u</a>.</p>
+    </div>
+  </section>
+
+  <!-- PART 1: CAMERA SETTINGS -->
+  <section class="part" id="camera">
+    <p class="kicker">Part 1 · On the Camera</p>
+    <h2>Set up the Lumix</h2>
+    <p class="why">Do these once. The camera remembers them, so next time you only plug in and switch on.</p>
+
+    <ol class="steps">
+      <li>
+        <span class="n">1</span>
+        <div>
+          <h3>Set <b>USB Mode</b> to <b>PC(Tether)</b></h3>
+          <p>On the S5 II, S5, S1 and GH6 / GH7 / G9 II: <b>MENU &rarr; Setup (wrench) &rarr; IN/OUT &rarr; USB &rarr; USB Mode &rarr; PC(Tether)</b>.</p>
+          <p>On the GH5 and G9: <b>MENU &rarr; Setup &rarr; USB Mode &rarr; PC(Tether)</b>. If USB Mode is set to <i>Select on connection</i>, pick <b>PC(Tether)</b> on the camera screen each time you plug in.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">2</span>
+        <div>
+          <h3>Turn <b>Wi-Fi</b> and <b>Bluetooth</b> off</h3>
+          <p>A phone connection (LUMIX Sync) can stop the camera from talking over USB. Also close <b>LUMIX Tether</b> and any other camera app on the laptop.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">3</span>
+        <div>
+          <h3>Use a photo mode</h3>
+          <p>Turn the mode dial to <b>P, A, S or M</b>, not the movie position, and set the drive mode to <b>single shot</b> (no burst, no self-timer).</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">4</span>
+        <div>
+          <h3>Make focus easy</h3>
+          <p>Set focus to <b>AF-C</b> with <b>face / eye detection</b>, or use <b>MF</b> and focus once on the spot where guests stand.</p>
+          <p>A Lumix will not take a photo it cannot focus. If that happens, the booth says the camera couldn&rsquo;t focus and the guest can simply try again.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">5</span>
+        <div>
+          <h3>Keep it awake</h3>
+          <p>Turn <b>auto power off</b> (Power Save / Economy) <b>off</b> so the camera doesn&rsquo;t sleep between guests. Use a charged battery or a DC coupler.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="callout">
+      <h3>You don&rsquo;t need to change the photo quality</h3>
+      <p>While the booth runs, the app sets the camera to <b>JPEG Fine</b> and sends every photo straight to the laptop, so the camera works with no memory card. When you close the app, your own photo quality and save settings are put back.</p>
+    </div>
+  </section>
+
+  <!-- PART 2: PHOTOBOOTH4U SETUP -->
+  <section class="part" id="app">
+    <p class="kicker">Part 2 · Inside photobooth4u</p>
+    <h2>Connect the Lumix in photobooth4u</h2>
+    <p class="why">Open the laptop app and check these in <b>Setup &rarr; 3 Camera</b>.</p>
+
+    <ol class="steps">
+      <li>
+        <span class="n">1</span>
+        <div>
+          <h3>Plug in and switch on</h3>
+          <p>Connect the USB-C cable from the camera straight into the laptop, then switch the camera on. If the camera was already on, switch it off and on once.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">2</span>
+        <div>
+          <h3>Choose the camera in <b>Setup &rarr; 3 Camera</b></h3>
+          <p>The camera list shows it by name, for example <b>Lumix S5II (USB)</b>. Pick it, and the live view appears on the booth screen in a few seconds.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">3</span>
+        <div>
+          <h3>Decide on the <b>SD card backup</b></h3>
+          <p><b>Auto</b> or <b>Off</b>: photos go to the laptop only (fastest, no card needed).</p>
+          <p><b>On</b>: the camera also keeps a copy on its memory card. Set the camera to <b>RAW+FINE</b> if you also want RAW files on the card; the booth still prints the JPEG.</p>
+        </div>
+      </li>
+      <li>
+        <span class="n">4</span>
+        <div>
+          <h3>Take one full test session</h3>
+          <p>Tap <b>Start</b> and run a full countdown. The app measures how long your camera takes to focus and shoot, then fires the shutter that much earlier, so the photo lands on &ldquo;Pose&rdquo;. Taking one test session before guests arrive means guest number one is on time too.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="ui-mock" aria-label="Recommended photobooth4u Setup Camera settings for a Lumix">
+      <div class="ui-slot">
+        <div class="ui-head">
+          <span class="ui-title"><span class="ui-num">3</span> Setup &rarr; Camera</span>
+          <span class="ui-badge">Lumix over USB</span>
+        </div>
+
+        <div class="ui-label">Camera</div>
+        <div class="ui-select">Lumix S5II (USB) &#9662;</div>
+
+        <div class="ui-label">SD card backup</div>
+        <div class="ui-select">Auto (recommended) &#9662;</div>
+
+        <div class="ui-label">What the app sets on the camera</div>
+        <div class="ui-chips">
+          <span class="ui-chip active">Photos to the laptop &#10003;</span>
+          <span class="ui-chip active">JPEG Fine &#10003;</span>
+          <span class="ui-chip">Your settings back on close</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PART 3: TABLETS & 360 -->
+  <section class="part" id="tablets">
+    <p class="kicker">Part 3 · Android, iPad &amp; 360</p>
+    <h2>Using a Lumix with a tablet or the 360 booth</h2>
+    <p class="why">USB remote control is in the laptop app first.</p>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Android &amp; iPad <span class="tag amber">HDMI card for now</span></h3>
+        <ul>
+          <li>Connect the camera&rsquo;s <b>HDMI output</b> to a <b>USB HDMI capture card</b>, and the card to the tablet. The tablet sees it as a webcam.</li>
+          <li>On the camera, turn off the on-screen info for HDMI output so the picture is clean.</li>
+          <li>S1 II, S1R II and S1 IIE can skip the card: set USB Mode to <b>PC(Webcam)</b>.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>360 video booth <span class="tag amber">HDMI card</span></h3>
+        <ul>
+          <li>Over USB a Lumix takes <b>photos only</b>; it does not record 360 videos for the booth.</li>
+          <li>For 360 video, use an HDMI capture card and choose <b>HDMI Card / Webcam</b> in the 360 camera source.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- PART 4: CHECKLIST & TROUBLESHOOTING -->
+  <section class="part" id="fixes">
+    <p class="kicker">Part 4 · Event-Day Checklist &amp; Quick Fixes</p>
+    <h2>Event-Day Checklist &amp; Troubleshooting</h2>
+
+    <div class="check-grid">
+      <div class="check-item">
+        <div class="ico">1</div>
+        <h3>USB Mode: PC(Tether)</h3>
+        <p>Check it before every event, especially if the camera was used with a phone or another computer.</p>
+      </div>
+      <div class="check-item">
+        <div class="ico">2</div>
+        <h3>Direct cable, no hub</h3>
+        <p>Plug the camera <b>straight into the laptop</b> with a data cable, and tape the cable so guests can&rsquo;t pull it.</p>
+      </div>
+      <div class="check-item">
+        <div class="ico">3</div>
+        <h3>Power for the whole event</h3>
+        <p>Charged battery or DC coupler, auto power off <b>off</b>, and the laptop plugged into the wall.</p>
+      </div>
+      <div class="check-item">
+        <div class="ico">4</div>
+        <h3>Focus &amp; light</h3>
+        <p>AF-C with face detection (or MF on the guest spot) and good front light, so every shot can focus.</p>
+      </div>
+    </div>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Problem</th>
+            <th>Quick Fix</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>The booth says the Lumix is &ldquo;connected for copying files, not for remote control&rdquo;</td>
+            <td>Set USB Mode to <b>PC(Tether)</b> (Part 1, step 1), switch the camera off and on, and unplug and replug the cable.</td>
+          </tr>
+          <tr>
+            <td>No camera found</td>
+            <td>Use a data cable straight into the laptop (not a hub), switch the camera on, turn its Wi-Fi and Bluetooth off, and close LUMIX Tether. Then choose the camera again in <b>Setup &rarr; 3 Camera</b>.</td>
+          </tr>
+          <tr>
+            <td>&ldquo;The camera didn&rsquo;t take the photo: it couldn&rsquo;t focus&rdquo;</td>
+            <td>Set focus to <b>AF-C</b> with face detection, add more front light, or switch the lens to <b>MF</b> and focus on the guest spot.</td>
+          </tr>
+          <tr>
+            <td>Live view is black or stops</td>
+            <td>Close the camera&rsquo;s menu, turn the mode dial away from movie to P, A, S or M, and make sure the camera hasn&rsquo;t gone to sleep (auto power off off).</td>
+          </tr>
+          <tr>
+            <td>&ldquo;The camera saved a RAW photo only&rdquo;</td>
+            <td>Set Picture Quality on the camera to <b>FINE</b> or <b>RAW+FINE</b>.</td>
+          </tr>
+          <tr>
+            <td>Photos land a little after &ldquo;Pose&rdquo;</td>
+            <td>Take one more test session: the app learns your camera&rsquo;s timing from the first photo and fires earlier from then on.</td>
+          </tr>
+          <tr>
+            <td>Something else</td>
+            <td>On Windows, press <b>Windows key + R</b>, type <code>%APPDATA%\photobooth4u</code> and press Enter, then send us the file <b>camera.log</b> with your camera model.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <div class="help-box">
+      <div>
+        <h3>Need help with your Lumix setup?</h3>
+        <p>Message us your camera model, laptop (Windows or Mac) and what the booth shows, and we&rsquo;ll help you get it running.</p>
+      </div>
+      <a class="help-btn" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message photobooth4u</a>
+    </div>
+    photobooth4u &middot; Panasonic Lumix Setup Guide &middot; <a href="/cameras/">All cameras</a> &middot; Open in any browser, or press <b>Ctrl+P</b> / <b>Cmd+P</b> to save as PDF.
+  </footer>
+</main>
+
+  <script src="/assets/support-widget.js" defer></script>
+</body>
+</html>

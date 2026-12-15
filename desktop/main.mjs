@@ -34,7 +34,7 @@ import { freeCamera, guardCamera, stopGuardCamera } from './lib/camfree.mjs';
 import { scanUsb } from './lib/usbscan.mjs';
 import { stopUsbEnum } from './lib/usb-enum.mjs';
 import { readAppLogTail } from './lib/applog.mjs';
-import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStartupReady, markRunBegin, markRunClean, recordGpuCrash, recordUnresponsive, markAutoRelaunch, canAutoRelaunchNow, describeAppCrash, setManualSafeGraphics, graphicsStatusSummary, SAFE_GFX_CSS } from './lib/stability.mjs';
+import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStartupReady, markRunBegin, markRunClean, recordGpuCrash, recordUnresponsive, markAutoRelaunch, canAutoRelaunchNow, describeAppCrash, setManualSafeGraphics, graphicsStatusSummary, createMemoryTracker, SAFE_GFX_CSS } from './lib/stability.mjs';
 import { totalmem, cpus, release as osRelease } from 'node:os';
 import * as U from './lib/updater.mjs';
 import { readLaptopHealth, describeLaptopHealth } from './lib/laptop-health.mjs';
@@ -131,14 +131,15 @@ function installRuntimeGuards() {
   process.on('uncaughtException', (err) => noteMainError('main process error', err));
   process.on('unhandledRejection', (reason) => noteMainError('unhandled promise rejection', reason));
 }
-// Free memory and each Electron process's size, for the lines about a page that stopped.
+// Free memory and each Electron process's size, sampled every 30 s so an OOM stop (where Tab already reads 0 MB)
+// still includes the last live Tab size and peak before the stop; periodic [memory] lines go to camera.log every 5 min
+// or on a +150 MB peak jump.
+const memTracker = createMemoryTracker({
+  getSystemMemoryInfo: () => process.getSystemMemoryInfo(),
+  getAppMetrics: () => app.getAppMetrics()
+});
 function memSnapshot() {
-  try {
-    const m = process.getSystemMemoryInfo();
-    const mb = (kb) => Math.round((Number(kb) || 0) / 1024);
-    const procs = app.getAppMetrics().map((p) => p.type + ' ' + mb(p.memory && p.memory.workingSetSize) + ' MB').join(', ');
-    return ' (laptop memory: ' + mb(m.free) + ' MB free of ' + mb(m.total) + ' MB; app: ' + procs + ')';
-  } catch { return ''; }
+  return memTracker.formatCrashSnapshot({ resetAlive: true });
 }
 // One line at every start so a camera log always says which laptop, how much memory and which graphics chip it came from.
 function logSystemBanner() {
@@ -176,7 +177,7 @@ protocol.registerSchemesAsPrivileged([{
 }]);
 
 let win = null, photomanWin = null, blocker = null, settings = {};
-let isQuitting = false, clockTimer = null, checkinTimer = null;
+let isQuitting = false, clockTimer = null, checkinTimer = null, memTimer = null, memInitTimer = null;
 function broadcastWin(channel, data) {
   [win, photomanWin].forEach((w) => {
     try { if (w && !w.isDestroyed()) w.webContents.send(channel, data); } catch { /* ignore */ }
@@ -441,6 +442,8 @@ function cleanupForExit() {
   }
   if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
   if (checkinTimer) { clearInterval(checkinTimer); checkinTimer = null; }
+  if (memTimer) { clearInterval(memTimer); memTimer = null; }
+  if (memInitTimer) { clearTimeout(memInitTimer); memInitTimer = null; }
   try { markStartupReady(dataDir()); } catch { /* ignore */ }
   try { markRunClean(dataDir()); } catch { /* ignore */ }
   try { stopSensor(); } catch { /* ignore */ }
@@ -507,7 +510,8 @@ function attachStabilityWatchdogs(targetWin, { primary = false, reloadUrl = ORIG
     if (reason === 'clean-exit') return;
     console.log('[stability] renderer stopped: ' + reason);
     writeCamLogAsync('[stability] renderer stopped: ' + reason + memSnapshot());
-    if (reason === 'crashed' || reason === 'oom') {
+    if (reason === 'crashed') {
+      // Only a renderer crash counts toward Safe Graphics; an OOM is a memory limit and Safe Graphics (CPU rendering) would not help it.
       recordGpuCrash({ dataDir: dataDir(), reason: 'renderer-' + reason, safe: SAFE_GFX });
     }
     if (allowReload(3, 60000)) {
@@ -1417,4 +1421,7 @@ app.whenReady().then(async () => {
   });
   clockTimer = setInterval(() => { L.touchClock(); refreshRecord().catch(() => { }); }, 5 * 60000);
   checkinTimer = setInterval(() => { checkinNow(false).catch(() => { }); syncAllNow().catch(() => { }); }, 2 * 60000);   // checks in every 10 min (see licence.mjs) & syncs setups/profiles when online
+  const sampleMem = () => { const line = memTracker.tick(); if (line) writeCamLogAsync(line); };
+  memInitTimer = setTimeout(() => { memInitTimer = null; sampleMem(); }, 15000);
+  memTimer = setInterval(sampleMem, 30000);
 });

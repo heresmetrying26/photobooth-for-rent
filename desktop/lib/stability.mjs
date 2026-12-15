@@ -457,3 +457,123 @@ export function graphicsStatusSummary({ dataDir, activeSafe, activeReason, platf
     lastReason: st.lastReason || ''
   };
 }
+
+/**
+ * Tracks renderer (Tab) memory usage in RAM at a fast cadence (e.g. every 30 s) so an OOM stop — where Windows has
+ * already reaped the Tab process and Electron reports `Tab 0 MB` — still logs the last live Tab size and peak before
+ * the stop. Emits compact `[memory]` lines on a slower schedule (default 5 min) or whenever Tab memory crosses a new
+ * +150 MB high-water mark so camera.log stays small while still distinguishing steady leaks from single-session spikes.
+ */
+export function createMemoryTracker({
+  getSystemMemoryInfo,
+  getAppMetrics,
+  now = Date.now,
+  logIntervalMs = 5 * 60 * 1000,
+  peakStepMB = 150
+} = {}) {
+  const toMB = (kb) => Math.round((Number(kb) || 0) / 1024);
+  let lastAlive = null;
+  let peakTabMB = 0;
+  let peakTabPrivateMB = 0;
+  let lastLoggedAt = 0;
+  let lastLoggedPeakMB = 0;
+
+  function read() {
+    try {
+      const m = typeof getSystemMemoryInfo === 'function' ? (getSystemMemoryInfo() || {}) : {};
+      const list = typeof getAppMetrics === 'function' ? (getAppMetrics() || []) : [];
+      let tabMB = 0, tabPrivateMB = 0, tabOsPeakMB = 0, tabCount = 0, hasZeroTab = false, gpuMB = 0, appTotalMB = 0;
+      const procs = [];
+      for (const p of list) {
+        if (!p) continue;
+        const ws = toMB(p.memory && p.memory.workingSetSize);
+        const priv = toMB(p.memory && p.memory.privateBytes);
+        const osPeak = toMB(p.memory && p.memory.peakWorkingSetSize);
+        appTotalMB += ws;
+        if (p.type === 'Tab') {
+          tabCount++;
+          if (ws === 0) hasZeroTab = true;
+          tabMB += ws;
+          tabPrivateMB += priv;
+          tabOsPeakMB += Math.max(ws, osPeak);
+        } else if (p.type === 'GPU') {
+          gpuMB += ws;
+        }
+        procs.push((p.type || 'Unknown') + ' ' + ws + ' MB');
+      }
+      return {
+        at: Number(now()) || Date.now(),
+        freeMB: toMB(m.free),
+        totalMB: toMB(m.total),
+        tabMB,
+        tabPrivateMB,
+        tabOsPeakMB,
+        tabCount,
+        hasZeroTab,
+        gpuMB,
+        appTotalMB,
+        procs: procs.join(', ')
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function record(snap) {
+    if (!snap || !(snap.tabMB > 0)) return;
+    lastAlive = snap;
+    const peakNow = Math.max(snap.tabMB, snap.tabOsPeakMB || 0);
+    if (peakNow > peakTabMB) peakTabMB = peakNow;
+    if (snap.tabPrivateMB > peakTabPrivateMB) peakTabPrivateMB = snap.tabPrivateMB;
+  }
+
+  function tick() {
+    const snap = read();
+    if (!snap || !(snap.tabMB > 0)) return null;
+    record(snap);
+    const due = !lastLoggedAt || (snap.at - lastLoggedAt >= logIntervalMs);
+    const highNow = Math.max(snap.tabMB, snap.tabOsPeakMB || 0);
+    const newHigh = highNow >= lastLoggedPeakMB + peakStepMB;
+    if (!due && !newHigh) return null;
+    lastLoggedAt = snap.at;
+    if (highNow > lastLoggedPeakMB) lastLoggedPeakMB = highNow;
+    const detail = (snap.tabPrivateMB > 0 ? 'priv ' + snap.tabPrivateMB + ' MB, ' : '') + 'peak ' + peakTabMB + ' MB';
+    return '[memory] tab ' + snap.tabMB + ' MB (' + detail + '), gpu ' + snap.gpuMB + ' MB, app ' + snap.appTotalMB + ' MB, laptop ' + snap.freeMB + ' MB free of ' + snap.totalMB + ' MB';
+  }
+
+  function formatCrashSnapshot({ resetAlive = true } = {}) {
+    const snap = read();
+    const prev = lastAlive;
+    const prevPeak = peakTabMB;
+    const prevPeakPriv = peakTabPrivateMB;
+    if (resetAlive) {
+      lastAlive = null;
+      peakTabMB = 0;
+      peakTabPrivateMB = 0;
+      lastLoggedPeakMB = 0;
+    }
+    if (!snap) {
+      if (!prev) return '';
+      const privPart = prev.tabPrivateMB > 0 ? ', priv ' + prev.tabPrivateMB + ' MB' : '';
+      return ' (last before stop: tab ' + prev.tabMB + ' MB' + privPart + ', peak ' + prevPeak + ' MB, laptop ' + prev.freeMB + ' MB free of ' + prev.totalMB + ' MB)';
+    }
+    let tail = '';
+    const tabDropped = snap.tabMB === 0 || snap.hasZeroTab || (prev && snap.tabCount < prev.tabCount);
+    if (tabDropped && prev) {
+      const ageSec = Math.max(0, Math.round((snap.at - prev.at) / 1000));
+      const privPart = prev.tabPrivateMB > 0 ? ', priv ' + prev.tabPrivateMB + ' MB' : '';
+      const peakPrivPart = prevPeakPriv > 0 && prevPeakPriv !== prev.tabPrivateMB ? ' / priv ' + prevPeakPriv + ' MB' : '';
+      tail = '; last before stop ' + ageSec + 's ago: tab ' + prev.tabMB + ' MB' + privPart + ', peak ' + prevPeak + ' MB' + peakPrivPart + ', laptop ' + prev.freeMB + ' MB free';
+    } else if (snap.tabMB > 0 && prevPeak > snap.tabMB) {
+      tail = '; peak tab ' + prevPeak + ' MB';
+    }
+    return ' (laptop memory: ' + snap.freeMB + ' MB free of ' + snap.totalMB + ' MB; app: ' + snap.procs + tail + ')';
+  }
+
+  return {
+    read,
+    tick,
+    formatCrashSnapshot,
+    state: () => ({ lastAlive, peakTabMB, peakTabPrivateMB, lastLoggedAt, lastLoggedPeakMB })
+  };
+}

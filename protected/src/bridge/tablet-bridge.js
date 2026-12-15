@@ -31,6 +31,10 @@ var tabletBridge = {
   mediaUrls: Object.create(null),
   mediaUploading: Object.create(null),
   syncQueued: false,
+  syncInFlight: false,
+  syncDirty: false,
+  syncStartedAt: 0,
+  syncGen: 0,
   lastError: '',    // why the last screen update could not be built (shown in Setup), '' when it worked
   lastPushAt: 0,
   aspKey: '',
@@ -187,8 +191,9 @@ function tabletUiVars() {
 }
 // True when a picture has no see-through parts (checked on a small copy), so it can be sent as a JPEG.
 function tabletPicOpaque(bmp) {
+  let c = null;
   try {
-    const c = document.createElement('canvas');
+    c = document.createElement('canvas');
     c.width = 64; c.height = 64;
     const x = c.getContext('2d', { willReadFrequently: true });
     x.drawImage(bmp, 0, 0, 64, 64);
@@ -196,6 +201,121 @@ function tabletPicOpaque(bmp) {
     for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return false;
     return true;
   } catch (e) { return false; }
+  finally { if (c) { try { c.width = 0; c.height = 0; } catch (e) { } } }
+}
+// Encodes a live canvas directly into a scaled JPEG Blob (<= maxDim on its longest side) without first building a
+// full-resolution data URL or decoding a full-size ImageBitmap. Always frees its temporary scratch canvas.
+async function tabletCanvasToScaledJpegBlob(canvas, maxDim, quality) {
+  const w = Number(canvas && canvas.width) || 0, h = Number(canvas && canvas.height) || 0;
+  if (!w || !h) return null;
+  const s = (maxDim && Math.max(w, h) > maxDim) ? (maxDim / Math.max(w, h)) : 1;
+  const c = document.createElement('canvas');
+  try {
+    c.width = Math.max(1, Math.round(w * s));
+    c.height = Math.max(1, Math.round(h * s));
+    const ctx = c.getContext('2d', { alpha: false }) || c.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(canvas, 0, 0, c.width, c.height);
+    return await new Promise((res) => {
+      try { c.toBlob((b) => res(b || null), 'image/jpeg', quality); } catch (e) { res(null); }
+    });
+  } catch (e) {
+    return null;
+  } finally {
+    try { c.width = 0; c.height = 0; } catch (e) { }
+  }
+}
+async function tabletPostMediaBlob(slot, blob, mime, sig) {
+  try {
+    const base = tabletBridgeLocalBase();
+    if (!base || !blob) return '';
+    const reqInit = {
+      method: 'POST',
+      headers: { 'content-type': (blob && blob.type) || mime || 'image/jpeg' },
+      body: blob
+    };
+    if (typeof AbortSignal !== 'undefined' && AbortSignal && typeof AbortSignal.timeout === 'function') {
+      reqInit.signal = AbortSignal.timeout(8000);
+    }
+    const resp = await fetch(base + '/media/' + encodeURIComponent(slot), reqInit);
+    if (resp.ok) {
+      const j = await resp.json();
+      const out = '/media/' + encodeURIComponent(slot) + '?v=' + (j.seq || Date.now());
+      tabletBridge.mediaSigs[slot] = sig;
+      tabletBridge.mediaUrls[slot] = out;
+      return out;
+    }
+  } catch (e) { /* ignore upload error */ }
+  return '';
+}
+// Sends a live canvas (such as the 4500x3000 result picture) to the bridge at tablet display size (<= maxDim).
+// When the canvas carries a draw revision (_pbRev, bumped on every redraw of previewCanvas), repeat screen updates on the
+// result screen (QR updates, print status, pop-up phase, GIF caption) skip encoding completely. Falls back to
+// tabletBridgeUploadMedia() in test sandboxes whose stand-in canvas has no 2D context / toBlob.
+async function tabletBridgeUploadCanvas(slot, canvas, maxDim, quality) {
+  if (!tabletBridgeLocalBase() || !canvas) return '';
+  const w = Number(canvas.width) || 0, h = Number(canvas.height) || 0;
+  const q = (typeof quality === 'number' && quality > 0 && quality <= 1) ? quality : 0.85;
+  const lim = Number(maxDim) > 0 ? Number(maxDim) : 1800;
+  let canScaleDirect = false;
+  if (w > 0 && h > 0 && typeof document !== 'undefined' && document && typeof document.createElement === 'function') {
+    try {
+      const probe = document.createElement('canvas');
+      canScaleDirect = !!(probe && typeof probe.getContext === 'function' && typeof probe.toBlob === 'function');
+    } catch (e) { canScaleDirect = false; }
+  }
+  if (!canScaleDirect) {
+    if (typeof canvas.toDataURL !== 'function') return '';
+    return tabletBridgeUploadMedia(slot, canvas.toDataURL('image/jpeg', q), 'image/jpeg', lim);
+  }
+  const rev = Number(canvas._pbRev) || 0;
+  if (rev > 0) {
+    const sig = 'cv:' + rev + ':' + w + 'x' + h + ':' + lim + ':' + q;
+    if (tabletBridge.mediaSigs[slot] === sig && tabletBridge.mediaUrls[slot]) return tabletBridge.mediaUrls[slot];
+    const cur = tabletBridge.mediaUploading[slot];
+    if (cur && cur.sig === sig) return cur.p;
+    const after = cur ? cur.p.catch(() => { }) : Promise.resolve();
+    const p = (async () => {
+      // Scale & encode now while previewCanvas still holds this revision, then serialize POST behind any older upload for this slot.
+      const blob = await tabletCanvasToScaledJpegBlob(canvas, lim, q);
+      await after;
+      if (!blob) return '';
+      return tabletPostMediaBlob(slot, blob, 'image/jpeg', sig);
+    })().finally(() => {
+      const now = tabletBridge.mediaUploading[slot];
+      if (now && now.p === p) delete tabletBridge.mediaUploading[slot];
+    });
+    tabletBridge.mediaUploading[slot] = { sig, p };
+    return p;
+  }
+  // Real canvas without _pbRev: still shrink directly to maxDim before encoding so we never build a full-res data URL.
+  const blob = await tabletCanvasToScaledJpegBlob(canvas, lim, q);
+  if (!blob) return '';
+  let bSig = 'cb:' + blob.size + ':' + w + 'x' + h + ':' + lim + ':' + q;
+  try {
+    const U8 = typeof window !== 'undefined' && window && window.Uint8Array;
+    if (typeof U8 === 'function' && typeof blob.arrayBuffer === 'function') {
+      const bytes = new U8(await blob.arrayBuffer());
+      const step = Math.max(1, Math.floor(bytes.length / 64));
+      let h0 = 0;
+      for (let i = 0; i < bytes.length; i += step) h0 = (h0 * 31 + bytes[i]) | 0;
+      bSig = 'cb:' + bytes.length + ':' + h0;
+    }
+  } catch (e) { }
+  if (tabletBridge.mediaSigs[slot] === bSig && tabletBridge.mediaUrls[slot]) return tabletBridge.mediaUrls[slot];
+  const cur = tabletBridge.mediaUploading[slot];
+  if (cur && cur.sig === bSig) return cur.p;
+  const after = cur ? cur.p.catch(() => { }) : Promise.resolve();
+  const p = after.then(() => tabletPostMediaBlob(slot, blob, 'image/jpeg', bSig)).finally(() => {
+    const now = tabletBridge.mediaUploading[slot];
+    if (now && now.p === p) delete tabletBridge.mediaUploading[slot];
+  });
+  tabletBridge.mediaUploading[slot] = { sig: bSig, p };
+  return p;
 }
 // Sends a picture to the laptop's bridge so the tablet can load it. A second request for the same picture waits for the one that is
 // already on its way (the old code answered with the previous guest's picture, or none), and a new picture for a slot goes after the
@@ -232,12 +352,17 @@ async function tabletUploadMediaNow(slot, srcUrl, mime, maxDim, sig) {
         const s = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
         if (s < 1 || heavy) {
           const c = document.createElement('canvas');
-          c.width = Math.max(1, Math.round(bmp.width * s));
-          c.height = Math.max(1, Math.round(bmp.height * s));
-          c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-          const type = heavy ? 'image/jpeg' : (mime || blob.type || 'image/jpeg');
-          const out = await new Promise((res) => c.toBlob(res, type, heavy ? 0.9 : 0.85));
-          if (out && (s < 1 || out.size < blob.size)) blob = out;   // same size picture: only when the JPEG really is smaller
+          try {
+            c.width = Math.max(1, Math.round(bmp.width * s));
+            c.height = Math.max(1, Math.round(bmp.height * s));
+            const cx = c.getContext('2d');
+            cx.imageSmoothingEnabled = true;
+            cx.imageSmoothingQuality = 'high';
+            cx.drawImage(bmp, 0, 0, c.width, c.height);
+            const type = heavy ? 'image/jpeg' : (mime || blob.type || 'image/jpeg');
+            const out = await new Promise((res) => c.toBlob(res, type, heavy ? 0.9 : 0.85));
+            if (out && (s < 1 || out.size < blob.size)) blob = out;   // same size picture: only when the JPEG really is smaller
+          } finally { try { c.width = 0; c.height = 0; } catch (e) { } }
         }
       } finally { try { bmp.close(); } catch (e) { } }
     }
@@ -536,11 +661,11 @@ async function buildAndPushTabletState() {
   }
   try {
   if (sess && sess.decorating) {
-    resSrc = await tabletBridgeUploadMedia('result', previewCanvas.toDataURL('image/jpeg', 0.85), 'image/jpeg', 1600);
+    resSrc = await tabletBridgeUploadCanvas('result', previewCanvas, 1600, 0.85);
   } else if (result) {
-    resSrc = await tabletBridgeUploadMedia('result', previewCanvas.toDataURL('image/jpeg', 0.9), 'image/jpeg', 1800);
+    resSrc = await tabletBridgeUploadCanvas('result', previewCanvas, 1800, 0.88);
   } else if (reviewing) {
-    resSrc = await tabletBridgeUploadMedia('result', previewCanvas.toDataURL('image/jpeg', 0.85), 'image/jpeg', 1600);
+    resSrc = await tabletBridgeUploadCanvas('result', previewCanvas, 1600, 0.85);
   } else if (shotReview) {
     resSrc = await tabletBridgeUploadMedia('review', tabletBridge.reviewSrc, 'image/jpeg', 1600);
     resFit = 'contain';
@@ -1097,15 +1222,33 @@ function tabletWatchPaySheet() {
 }
 
 function tabletBridgeSync() {
-  if (!tabletGuestOpen() || tabletBridge.syncQueued) return;
+  if (!tabletGuestOpen()) return;
   try { tabletWatchPaySheet(); } catch (e) { }
+  if (tabletBridge.syncInFlight && Date.now() - (tabletBridge.syncStartedAt || 0) < 10000) {
+    tabletBridge.syncDirty = true;
+    return;
+  }
+  if (tabletBridge.syncQueued) return;
   tabletBridge.syncQueued = true;
   setTimeout(() => {
     tabletBridge.syncQueued = false;
+    if (!tabletGuestOpen()) return;
+    const myGen = ++tabletBridge.syncGen;
+    tabletBridge.syncInFlight = true;
+    tabletBridge.syncStartedAt = Date.now();
+    tabletBridge.syncDirty = false;
     buildAndPushTabletState().catch((e) => {
       tabletBridge.lastError = String((e && e.message) || e);
       try { console.error('Tablet guest screen update failed:', e); } catch (e2) { }
       try { renderTabletBridgeSetup(tabletBridge.info); } catch (e3) { }
+    }).finally(() => {
+      if (tabletBridge.syncGen !== myGen) return;
+      tabletBridge.syncInFlight = false;
+      tabletBridge.syncStartedAt = 0;
+      if (tabletBridge.syncDirty) {
+        tabletBridge.syncDirty = false;
+        tabletBridgeSync();
+      }
     });
   }, 16);
 }

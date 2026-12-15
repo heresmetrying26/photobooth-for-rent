@@ -42366,8 +42366,13 @@
       var btdOpen = false;                          // the name / title form is on screen
       let backgroundImg = null;
       let shotCanvases = new Array(shotsNeeded('strip')).fill(null);
+      function pbBumpCanvasRev(cv) {
+        if (!cv) return;
+        cv._pbRev = ((cv._pbRev || 0) + 1) | 0;
+      }
       function pbReleaseCanvas(cv) {
         if (!cv) return;
+        pbBumpCanvasRev(cv);
         try { cv.width = 0; cv.height = 0; } catch (e) { }
       }
       function pbDrawableReady(src) {
@@ -49213,9 +49218,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { requestAnimationFrame(function () { setTimeout(fin, 0); }); } catch (e) { fin(); }
         });
 
-        // On iOS / 3 GB iPads in Photo+GIF mode, let the composite photo save and active auto-print finish first
-        // so GIF framing + LZW encoding never collide with QR save or Print Station canvas allocation.
-        if (IS_IOS_APP || pbLowMemDevice()) {
+        // On iOS / low-memory devices and the laptop app (where hi-res 4500px composites + DSLR shots + auto-print + GIF
+        // encoding would otherwise allocate huge canvases at the same time), let the composite photo save and active auto-print
+        // finish first so GIF framing + encoding never collide with QR save or printing.
+        if (IS_IOS_APP || pbLowMemDevice() || (typeof DESKTOP !== 'undefined' && DESKTOP)) {
           if (_pbActiveSavePromise) {
             try { await Promise.race([_pbActiveSavePromise.catch(function () { }), wait(4000)]); } catch (e) { }
           }
@@ -49225,7 +49231,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof printing !== 'undefined' && printing) {
             for (var gpw = 0; gpw < 80 && printing; gpw++) await wait(150);
           }
-          if (typeof _pbLastPrintSentAt === 'number' && _pbLastPrintSentAt > 0) {
+          if ((IS_IOS_APP || pbLowMemDevice()) && typeof _pbLastPrintSentAt === 'number' && _pbLastPrintSentAt > 0) {
             var sinceGifPrint = Date.now() - _pbLastPrintSentAt;
             if (sinceGifPrint >= 0 && sinceGifPrint < 2500) await wait(2500 - sinceGifPrint);
           }
@@ -57006,7 +57012,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           video.style.display = 'none'; previewCanvas.style.display = 'block';
           try { if (typeof usbSyncStageCanvases === 'function') usbSyncStageCanvases(); } catch (e) { }
           countdownOverlay.style.display = 'none'; recDot.style.display = 'none';
-          try { if (guestOpen()) guestCall('review', previewCanvas.toDataURL('image/jpeg', 0.85)); } catch (e) { }   // encode the whole strip only when a guest screen will show it
+          // Tablet guest screen reads previewCanvas directly at <=1600px in buildAndPushTabletState(); only encode a data URL for a local guest window.
+          try { if (guestOpen()) guestCall('review', localGuestOpen() ? previewCanvas.toDataURL('image/jpeg', 0.85) : ''); } catch (e) { }
           if (framing) {
             selCropShot = sess.pick;
             document.body.classList.add('stage-framing');
@@ -57151,6 +57158,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ctx.textBaseline = 'middle';
         ctx.fillText(badgeTxt, b.x + 8 + bw / 2, b.y + 8 + bh / 2);
         ctx.restore();
+        if (ctx && ctx.canvas) pbBumpCanvasRev(ctx.canvas);
       }
 
       function refreshCropUI() {
@@ -64658,6 +64666,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           targetCanvas._renderedSession = typeof sessionNumber !== 'undefined' ? (sessionNumber || 0) : 0;
           targetCanvas._renderedBack = !!(typeof btViewBack !== 'undefined' && btViewBack);
           targetCanvas._hasCropOverlay = false;
+          pbBumpCanvasRev(targetCanvas);
         }
         return r;
       }
@@ -76215,7 +76224,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { reapplyFiltersToShots(); } catch (e) { }
           try { reviewFramingRedraw(); } catch (e) { }
           try { updateFilmTrack(); guestCall('shots'); } catch (e) { }
-          try { if (guestOpen()) guestCall('review', previewCanvas.toDataURL('image/jpeg', 0.85)); } catch (e) { }
+          try { if (guestOpen()) guestCall('review', localGuestOpen() ? previewCanvas.toDataURL('image/jpeg', 0.85) : ''); } catch (e) { }
         }
         clearTimeout(guestLookIdle); guestLookIdle = setTimeout(function () { if (state === 'idle') restoreGuestLook(); }, 90000);
         guestRender();
@@ -77693,6 +77702,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           x.font = '500 13px Manrope, sans-serif';
           x.textAlign = 'center';
           x.fillText('Drag slider or tap booklet to flip', PW / 2, cy + 62);
+          pbBumpCanvasRev(previewCanvas);
           return;
         }
 
@@ -77732,6 +77742,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             x.fillText(it.label, cx + cw - 25, cy + 14);
           }
         });
+        pbBumpCanvasRev(previewCanvas);
       }
 
       // Pointer/Touch interactions for Flipbook preview
@@ -86977,6 +86988,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var src = plainResult; if (!src) return;
         previewCanvas.width = src.width; previewCanvas.height = src.height;
         previewCanvas.getContext('2d').drawImage(src, 0, 0);
+        pbBumpCanvasRev(previewCanvas);
       }
       function buildPlainPrint(key, srcIn, opt) {
         var paper = paperFor(key), src = srcIn || plainResult;

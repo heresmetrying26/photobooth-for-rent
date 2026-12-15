@@ -760,6 +760,13 @@
         if (!orig) orig = it.file.size * 8 / Math.max(1, dur || it.dur || 1);
         // never below the original's own bitrate (+25%), so the rest of the picture keeps its quality
         var rate = Math.round(Math.min(50e6, Math.max(W * H * 30 * 0.12, orig * 1.25)));
+        // Guests' online QR links can pass on a video of up to 30 MB: when the original fits, keep the new one under it too.
+        if (it.file.size <= 30 * 1048576 && dur > 0) {
+          var aRate = 192000;
+          try { var at = await input.getPrimaryAudioTrack(); if (!at) aRate = 0; else { var ast = await at.computePacketStats(); if (ast && ast.averageBitrate) aRate = ast.averageBitrate; } } catch (e) { }
+          var room = Math.floor(27 * 1048576 * 8 / dur - aRate);
+          if (room > 1e6 && room < rate) rate = room;
+        }
         var codec = await MB.getFirstEncodableVideoCodec(['avc', 'hevc'], { width: W, height: H, bitrate: rate });
         if (!codec) return null;
         var c = $('liveCanvas'); c.width = W; c.height = H;

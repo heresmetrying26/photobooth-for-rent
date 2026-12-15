@@ -17,15 +17,24 @@ const ID_RE = /^[A-Za-z0-9_-]{10,80}$/;
 const MEDIA_PATH_RE = /^\/api\/gallery\/(img|vid)\/([A-Za-z0-9_-]{10,80})\/?$/;
 const MAX_BYTES = 30 * 1024 * 1024;
 const LEGACY_VARY = 'query=f|v|rove|spin|k|img|vid|s';
-const MEDIA_VARY = 'query=s';
-const sigOf = (id) => hmac('gallery|' + id).slice(0, 22);
-const imgUrl = (id) => '/api/gallery/img/' + encodeURIComponent(id) + '?s=' + sigOf(id);
-const vidUrl = (id) => '/api/gallery/vid/' + encodeURIComponent(id) + '?s=' + sigOf(id);
+const MEDIA_VARY = 'query=s|v';
+// A file's version ("v"): its size from the Drive relay (an upload with Drive's "Manage versions" changes it), or
+// its last-updated time if the relay sends one (m). It is part of the signed media URL, so a replaced file gets a
+// new URL and skips every old cached copy (Netlify's CDN keeps one for up to 7 days, the guest's browser 1 day).
+// Signed with the file id, so a made-up v cannot be used to skip the cache and fetch from Drive again and again.
+// URLs without v (older listings, guestview.mjs) keep working with the plain id signature.
+const VER_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const verOf = (x) => { const v = String((x && (x.m || x.size)) || ''); return VER_RE.test(v) ? v : ''; };
+const sigOf = (id, v) => hmac('gallery|' + id + (v ? '|' + v : '')).slice(0, 22);
+const mediaQs = (id, v) => (v ? 'v=' + v + '&' : '') + 's=' + sigOf(id, v);
+const imgUrl = (id, v) => '/api/gallery/img/' + encodeURIComponent(id) + '?' + mediaQs(id, v);
+const vidUrl = (id, v) => '/api/gallery/vid/' + encodeURIComponent(id) + '?' + mediaQs(id, v);
+const sigOk = (id, sig, v) => ID_RE.test(id) && (!v || VER_RE.test(v)) && sig === sigOf(id, v);
 
 const notFound = () => new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
 
-async function serveImage(id, sig, req, vary) {
-  if (!ID_RE.test(id) || sig !== sigOf(id)) return notFound();
+async function serveImage(id, sig, req, vary, v = '') {
+  if (!sigOk(id, sig, v)) return notFound();
   let r;
   try { r = await fetch('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id), { redirect: 'follow' }); }
   catch { return notFound(); }
@@ -50,8 +59,8 @@ async function serveImage(id, sig, req, vary) {
 // A session's short video for the moving-picture page (/ar/<code>) and native MP4 GIF / guestbook
 // playback in the online gallery: same signature rule as images, so only listed files can be fetched.
 // Supports HTTP Range requests (206 Partial Content) so iOS Safari plays <video> inline immediately.
-async function serveVideo(id, sig, req, vary) {
-  if (!ID_RE.test(id) || sig !== sigOf(id)) return notFound();
+async function serveVideo(id, sig, req, vary, v = '') {
+  if (!sigOk(id, sig, v)) return notFound();
   let r;
   try { r = await fetch('https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id), { redirect: 'follow' }); }
   catch { return notFound(); }
@@ -115,10 +124,10 @@ export default safe(async (req) => {
   const u = new URL(req.url);
   const mediaMatch = MEDIA_PATH_RE.exec(u.pathname);
   if (mediaMatch) {
-    const kind = mediaMatch[1], id = mediaMatch[2], sig = u.searchParams.get('s') || '';
+    const kind = mediaMatch[1], id = mediaMatch[2], sig = u.searchParams.get('s') || '', v = u.searchParams.get('v') || '';
     return kind === 'img'
-      ? serveImage(id, sig, req, MEDIA_VARY)
-      : serveVideo(id, sig, req, MEDIA_VARY);
+      ? serveImage(id, sig, req, MEDIA_VARY, v)
+      : serveVideo(id, sig, req, MEDIA_VARY, v);
   }
   if (u.pathname !== '/api/gallery' && u.pathname !== '/api/gallery/') return notFound();
   const img = u.searchParams.get('img');
@@ -158,8 +167,8 @@ export default safe(async (req) => {
     name: String(x.name || '').slice(0, 120),
     mime: x.mime,
     t: Number(x.t) || 0,
-    src: /^video\//.test(x.mime) ? '' : imgUrl(x.id),
-    vsrc: /^video\//.test(x.mime) ? vidUrl(x.id) : undefined
+    src: /^video\//.test(x.mime) ? '' : imgUrl(x.id, verOf(x)),
+    vsrc: /^video\//.test(x.mime) ? vidUrl(x.id, verOf(x)) : undefined
   }));
   return new Response(JSON.stringify({
     ok: true,

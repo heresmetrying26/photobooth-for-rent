@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-15 - Website: guest gallery links follow a file replaced in Drive (Manage versions)
+
+- **Why:** after fixing 360 videos with /fix-360-text/, the owner can put the new video behind the guests' existing QR links with Drive's "Manage versions > Upload new version" (same file id). Guests play 360 videos in Drive's own player and Download goes straight to Drive, so those already followed the new version (once Drive processes it). But the tile preview, "Download all" (zip) and the station page fetch through `/api/gallery/vid|img/<id>`, which Netlify kept for 7 days (durable CDN) and the browser for 1 day, keyed only on `s`.
+- **Change (`netlify/functions/gallery.mjs`):** listing media URLs now carry `v` = the file's version, which is the relay's `m` (last-updated time, if `upload.gs` ever sends it) or else its `size` (already sent by `action=list`, and changed by a new version). The signature covers it: `hmac('gallery|' + id + '|' + v)`. `MEDIA_VARY` is now `query=s|v` on every img/vid media response, so each path still has one Netlify-Vary. A made-up `v` gets 404 without a Drive fetch. Links without `v` (older listings, `guestview.mjs` per-guest pages) still check against the plain id signature. After a replacement, the listing (CDN 15 s + 45 s stale) gives the new URL within about a minute.
+- **Page:** /fix-360-text/ keeps the new video under 30 MB (the relay's `MAX_BYTES`) when the original was under it. Bitrate is capped to `27 MiB*8/duration - audio`. Tested: a 26.4 MiB 1080x1920 original came out at 27.0 MiB (it would have been about 33 MiB at the usual ×1.25).
+- **Test:** `scripts/test-gallery-replaced-file.mjs` (8 checks: versioned links, CDN hit, replacement gives the new bytes, Range, made-up versions 404 with no Drive fetch, unversioned links, signatures not interchangeable, `m` preferred). It fails against the previous gallery.mjs. `test-gallery-download.mjs` still passes. `test-gif-mp4.mjs` fails at a gallery tile assertion on the previous commit too (stale test, unrelated).
+- **Not covered:** per-guest pages from `guestview.mjs` keep unversioned links (their file list is saved at session time, with no size), so they still serve the CDN copy until it expires or the next deploy. Only the Google account that runs the relay can upload a new version, because event folders are shared view-only.
+
 ## 2026-12-15 - Website: /fix-360-text/ page to correct the names on finished 360 videos
 
 - **Why:** a client's event had some 360 videos with an old template's names (the bug fixed in Desktop 1.1.188 / Android 1.2.103 / iPad 1.1.109). Phone-made 360 videos cannot be re-rendered because the phone deletes the raw clip after a successful save, so the fix has to work on the finished MP4.

@@ -481,6 +481,14 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-15', title: 'Website & iPad: clearer message when the iPad can’t reach a Wi-Fi printer', for: ['website', 'ipad'],
+    items: [
+      '📶 When a print can’t reach a Wi-Fi printer, the iPad now says why in plain words. For example: the iPad is on a different Wi-Fi from the printer, with the steps to join the printer’s own Wi-Fi (its name starts with DIRECT-).',
+      '🖨️ Under Print after each session, the note now says each session prints on your Wi-Fi printer by itself when one is picked. It used to say AirPrint would open.',
+      '💡 Printing on the Epson’s own Wi-Fi (DIRECT-)? In the iPad Settings, turn Auto-Join off on your other Wi-Fi so the iPad stays on the printer’s Wi-Fi during the event.'
+    ]
+  },
+  {
     date: '2026-12-15', title: 'Website: Fix the names on finished 360 videos', for: ['website'],
     items: [
       '✏️ New page: photobooth4u.netlify.app/fix-360-text. Add the 360 videos that show the wrong names, drag a box over the old text and type the right names. The page erases the old text and puts the new names on every video you added.',

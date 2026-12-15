@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-15 - Website (iPad booth page): plain message when an iPad can't reach a Wi-Fi printer
+
+- **Client report:** iPad app, Epson L8050 added with "Connect Epson L8050 · Wi-Fi Direct (192.168.223.1)", auto-print and Test print failed with "Could not reach printer at 192.168.223.1 on port 9100: Connection timed out."
+- **Cause (from code, not a print-path bug):** that text only comes from `EscprNet.netRawStream` (`ios/photobooth4u/EscprLpdPrint.swift`), reached after `sendEscprPrint` found neither 9100 nor 515 open and the `_printer._tcp` Bonjour re-find failed. The saved name "EPSON L8050 Series" (the entry starts as "Receipt (ip)") shows the probe reached the printer when it was added, so at print time the iPad had left the printer's DIRECT- network (it has no internet, iPadOS moves back to a known Wi-Fi) or the printer was off.
+- **Change (`protected/src/booth.src.html`, page only, reaches iPads over the air):** `wifiNotReachedHint(p, e)` next to `wifiJobNeverSent` (iOS app, network printers, never-sent errors only) compares `deviceWifiIpNow()` (the iPad's Wi-Fi IP from `__pbIosLanBase`, pushed on every NWPathMonitor change) with the printer's /24 and says "different Wi-Fi" + DIRECT- join steps, or "printer did not answer, check it is on". `printViaWifi` sends the original error to `pdiagSend`, then rethrows `hint + ' (' + original + ')'`, so `wifiJobNeverSent` still matches for callers. Test print / auto-print failure toasts stay 12 s when long. The Wi-Fi Direct connect button warns first when the iPad is not on 192.168.223.x. `autoPrintHintText` on iPad no longer says "AirPrint opens" when a direct Wi-Fi printer is picked (the auto-print path uses it before AirPrint). Android is untouched (its native errors already add "Tablet Wi-Fi is ...").
+- **Test:** new last test in `scripts/test-epson-l8050.mjs`. Three older tests in that file fail at origin/main too (JFIF DPI Swift/Kotlin text checks, `isDoubleStripDesign` stub). Not run on a real iPad or L8050.
+
 ## 2026-12-15 - Website: guest gallery links follow a file replaced in Drive (Manage versions)
 
 - **Why:** after fixing 360 videos with /fix-360-text/, the owner can put the new video behind the guests' existing QR links with Drive's "Manage versions > Upload new version" (same file id). Guests play 360 videos in Drive's own player and Download goes straight to Drive, so those already followed the new version (once Drive processes it). But the tile preview, "Download all" (zip) and the station page fetch through `/api/gallery/vid|img/<id>`, which Netlify kept for 7 days (durable CDN) and the browser for 1 day, keyed only on `s`.

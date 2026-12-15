@@ -948,4 +948,35 @@ test('Epson L8050 2x6 strip & 4R built-in frame routing: auto-pairs 2x6 onto 4x6
   assert.ok(/EPSON_ESCPR_BORDERLESS\.some\(\(\[w, h\]\)/.test(html), 'printViaWifiRaw p.epsonL gates L8050 borderless against EPSON_ESCPR_BORDERLESS');
 });
 
+// Client 2026-12-15: iPad + L8050 on Wi-Fi Direct, "Test print failed: Could not reach printer at 192.168.223.1 on port 9100: Connection
+// timed out." The printer had answered when it was added, so the iPad had left the printer's own Wi-Fi. The operator now reads that.
+test('iPad: a Wi-Fi printer that never answered says in plain words when the iPad is on another Wi-Fi', () => {
+  const html = assemble().html;
+  const a = html.indexOf('function wifiNotReachedHint(p, e) {'), b = html.indexOf('// Pack pages', a);
+  assert.ok(a > 0 && b > a, 'wifiNotReachedHint found');
+  const jns = html.match(/function wifiJobNeverSent\(e\) \{[^\n]*\}/)[0];
+  const sub = "function ipSubnet24(ip) { const m = /^(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})\\.\\d{1,3}$/.exec(String(ip || '').trim()); return m ? (m[1] + '.') : ''; }";
+  const mk = (ios, myIp) => new Function('IOS_APP', 'deviceWifiIpNow', jns + sub + html.slice(a, b) + '; return wifiNotReachedHint;')(ios, () => myIp);
+  const wd = { ip: '192.168.223.1', name: 'EPSON L8050 Series', escpr: true };
+  const timedOut = new Error('Could not reach printer at 192.168.223.1 on port 9100: Connection timed out.');
+
+  const other = mk(true, '192.168.1.23')(wd, timedOut);
+  assert.ok(/different Wi-Fi \(192\.168\.1\.23\) from the printer \(192\.168\.223\.1\)/.test(other), other);
+  assert.ok(/DIRECT-/.test(other) && /Auto-Join off/.test(other), 'Wi-Fi Direct: tells how to join the printer’s own Wi-Fi');
+  assert.ok(/switched on/.test(mk(true, '192.168.223.5')(wd, timedOut)), 'same Wi-Fi: printer off / asleep');
+  assert.ok(/DIRECT-/.test(mk(true, '')(wd, timedOut)), 'iPad address unknown: still names the printer’s Wi-Fi');
+  const lan = mk(true, '192.168.1.23')({ ip: '192.168.0.40', name: 'Canon G4010', ipp: true }, new Error('Could not reach the printer.'));
+  assert.ok(/same Wi-Fi as the printer/.test(lan) && !/DIRECT-/.test(lan), 'router printer: no Wi-Fi Direct steps');
+
+  assert.equal(mk(false, '192.168.1.23')(wd, timedOut), '', 'Android keeps its own native hint');
+  assert.equal(mk(true, '192.168.1.23')(wd, new Error('Printer at 192.168.223.1 stopped answering while receiving photo')), '', 'mid-send errors are left alone');
+  assert.equal(mk(true, '192.168.1.23')({ ip: 'usb:1', usb: true }, timedOut), '', 'USB printers are left alone');
+
+  // printViaWifi keeps the original error in brackets (callers test it with wifiJobNeverSent) and reports the original to diagnostics.
+  const pv = html.slice(html.indexOf('async function printViaWifi('), html.indexOf('async function printViaWifiRaw('));
+  assert.ok(/const hint = wifiNotReachedHint\(p, e\);\s*if \(hint\) throw new Error\(hint \+ ' \(' \+ \(\(e && e\.message\) \|\| e\) \+ '\)'\);/.test(pv), 'printViaWifi rethrows with the hint first');
+  assert.ok(pv.indexOf("pdiagSend('print', p, { ok: false, error: e && e.message") < pv.indexOf('wifiNotReachedHint'), 'diagnostics get the original error');
+  assert.ok(new Function(jns + '; return wifiJobNeverSent;')()(new Error(other + ' (' + timedOut.message + ')')), 'the wrapped error still counts as never sent');
+});
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

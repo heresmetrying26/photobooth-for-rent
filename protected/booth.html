@@ -75066,6 +75066,23 @@ async function encodeMp4(framesObj, opts) {
       // An error that means nothing reached the printer: the other way of sending can still be tried.
       // ("connection reset" / "broken pipe" are NOT in this list: those happen after the photo started to go out.)
       function wifiJobNeverSent(e) { return /could not reach|failed to connect|connection refused|refused the connection|connect timed out|econnrefused|etimedout|ehostunreach|enetunreach|unreachable|no route to host|did not answer within/i.test((e && e.message) || ''); }
+      // iPad: a Wi-Fi printer that never answered. Almost always the iPad is on another Wi-Fi than the printer: an Epson on its own
+      // Wi-Fi Direct network (192.168.223.x) has no internet, so iPadOS often moves back to a known Wi-Fi. The iPad's own address
+      // (pushed by the app on every network change) says which, so the operator reads what to do instead of "port 9100: timed out".
+      function wifiNotReachedHint(p, e) {
+        if (!IOS_APP || !p || p.usb || p.dialog || !wifiJobNeverSent(e)) return '';
+        const pip = String(p.ip || '').split(':')[0].trim();
+        if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(pip)) return '';
+        const direct = /^192\.168\.223\./.test(pip);
+        const me = deviceWifiIpNow();
+        if (me && ipSubnet24(me) !== ipSubnet24(pip)) {
+          return 'This iPad is on a different Wi-Fi (' + me + ') from the printer (' + pip + '). ' + (direct
+            ? 'Open the iPad Settings > Wi-Fi, join the printer\u2019s own Wi-Fi (its name starts with DIRECT-), come back and print again. Turn Auto-Join off on your other Wi-Fi so the iPad stays on the printer\u2019s.'
+            : 'Put the iPad on the same Wi-Fi as the printer, then print again.');
+        }
+        if (me) return 'This iPad is on the printer\u2019s Wi-Fi, but the printer did not answer. Check it is switched on (it may have turned itself off), then print again.';
+        return 'The printer did not answer. Check it is switched on and that this iPad is on the printer\u2019s Wi-Fi' + (direct ? ' (its name starts with DIRECT-)' : '') + ', then print again.';
+      }
       // Pack pages for WebView -> native print bridge: identical copies of one sheet are encoded once with copies=N
       // (keeps JNI payload small on 600/720 dpi sheets) and scales timeout so multi-copy photo jobs never time out early.
       function wifiPackPages(all, enc) {
@@ -75630,7 +75647,9 @@ async function encodeMp4(framesObj, opts) {
             bl8.addEventListener('click', () => {
               if (window.__PBNet.addByIp('192.168.223.1') !== 'ok') return;
               wifiRenderList(wifiList()); refreshPrintUI();
-              showToast('Connecting to Epson Wi-Fi Direct (192.168.223.1)… Tap Allow if iPad asks for Local Network access.', 6000);
+              const myWd = deviceWifiIpNow();
+              if (myWd && ipSubnet24(myWd) !== '192.168.223.') showToast('This iPad is on another Wi-Fi (' + myWd + '). First open the iPad Settings > Wi-Fi and join the printer\u2019s own Wi-Fi (its name starts with DIRECT-), then come back and tap this button again.', 12000);
+              else showToast('Connecting to Epson Wi-Fi Direct (192.168.223.1)… Tap Allow if iPad asks for Local Network access.', 6000);
               setTimeout(() => { wifiRenderList(wifiList()); refreshPrintUI(); }, 1500);
               setTimeout(() => { wifiRenderList(wifiList()); refreshPrintUI(); }, 3500);
               setTimeout(() => { wifiRenderList(wifiList()); refreshPrintUI(); }, 6500);
@@ -76437,6 +76456,9 @@ async function encodeMp4(framesObj, opts) {
           if (p && !p.dialog) pdiagSend('print', p, { ok: true, paper: { w: sendPaper && sendPaper.w, h: sendPaper && sendPaper.h, name: sendPaper && sendPaper.name }, opts: { quality: wo && wo.quality, color: wo && wo.color, media: wo && wo.media, borderless: wo && wo.borderless } });
         } catch (e) {
           if (p) pdiagSend('print', p, { ok: false, error: e && e.message, paper: { w: sendPaper && sendPaper.w, h: sendPaper && sendPaper.h, name: sendPaper && sendPaper.name }, opts: { quality: wo && wo.quality, color: wo && wo.color, media: wo && wo.media, borderless: wo && wo.borderless } });
+          // The original text stays in brackets: callers test it (wifiJobNeverSent) and support reads it.
+          const hint = wifiNotReachedHint(p, e);
+          if (hint) throw new Error(hint + ' (' + ((e && e.message) || e) + ')');
           throw e;
         }
       }
@@ -76647,7 +76669,8 @@ async function encodeMp4(framesObj, opts) {
           await printViaWifi([cv], paper);
           showToast('Test print sent. If the border is cut off or the size is wrong, check the paper in the printer.', 6500);
         } catch (e) {
-          showToast('Test print failed: ' + (e.message || e), 6500);
+          const tm = 'Test print failed: ' + (e.message || e);
+          showToast(tm, tm.length > 160 ? 12000 : 6500);
         } finally {
           pbReleaseCanvas(cv);
           wifiTesting = false;
@@ -77455,7 +77478,8 @@ async function encodeMp4(framesObj, opts) {
               armAutoPrintAfterFirst(auto === true);
               return true;
             } catch (wErr) {
-              showToast('Wi-Fi print failed: ' + (wErr.message || wErr) + ' Opening the print dialog instead.', 6500);
+              const wm = 'Wi-Fi print failed: ' + (wErr.message || wErr) + ' Opening the print dialog instead.';
+              showToast(wm, wm.length > 160 ? 12000 : 6500);
             }
           }
           // Android tablet app: WebView can't window.print(), so hand the sheets to Android's print system,
@@ -77729,6 +77753,10 @@ async function encodeMp4(framesObj, opts) {
         if (DESKTOP) return printSize && printerFor(printSize) ? 'The app is still looking for “' + printerFor(printSize) + '”. Tap Refresh printer list below. It will never open the Windows print dialog.' : 'Pick a printer for this paper size below and each session prints with no dialog.';
         if (helperOn && helper.ok) return 'Pick a printer for this paper size below and each session prints with no dialog.';
         if (IOS_APP) {
+          // A Wi-Fi printer the app prints to itself (Epson L8050 ...) is used before AirPrint (see the auto-print path), with no pop-up.
+          const wfp = (() => { try { return wifiPrinter && !wifiPrinter.dialog && wifiNetAvailable() ? wifiPrinter : null; } catch (e) { return null; } })();
+          if (wfp) return 'Each session prints on ' + (wfp.name || 'the Wi-Fi printer') + ' by itself, with no pop-up.' +
+            (/^192\.168\.223\./.test(String(wfp.ip || '')) ? ' Keep this iPad on the printer\u2019s own Wi-Fi (its name starts with DIRECT-) during the event.' : ' Keep this iPad on the same Wi-Fi as the printer.');
           const apInfo = (() => { try { return (window.__PBPrint && typeof window.__PBPrint.savedAirPrint === 'function') ? JSON.parse(window.__PBPrint.savedAirPrint() || '{}') : {}; } catch (e) { return {}; } })();
           return apInfo && apInfo.name
             ? 'Silent AirPrint active (' + apInfo.name + '): each session prints automatically with zero pop-ups.'

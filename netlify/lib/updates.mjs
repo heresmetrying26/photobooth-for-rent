@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.190', date: '2026-12-15' },
   { version: '1.1.189', date: '2026-12-15' },
   { version: '1.1.188', date: '2026-12-15' },
   { version: '1.1.187', date: '2026-12-14' },
@@ -481,12 +482,13 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
-    date: '2026-12-15', title: 'Desktop 1.1.190, Android 1.2.104, iPad & iPhone 1.1.110 & Website: two GIFs from one session, for prints you cut in half', for: ['website', 'app', 'android', 'ipad'], app: '1.1.190', android: '1.2.104', ipad: '1.1.110',
+    date: '2026-12-15', title: 'Desktop 1.1.190, Android 1.2.104, iPad & iPhone 1.1.110 & Website: two GIFs from one session and natural countdown voice', for: ['website', 'app', 'android', 'ipad'], app: '1.1.190', android: '1.2.104', ipad: '1.1.110',
     items: [
       '✂️ New: Two GIFs per session. Do you cut each print in the middle so two guests each take a half? In Setup, Extras, GIF, set GIFs per session to Two GIFs. A 4-photo strip then gives one GIF of photos 1 and 2, and a second GIF of photos 3 and 4.',
       '🖼️ When the GIF uses your layout, or your own uploaded GIF frame with a window for every photo, each GIF shows just its own half of the frame, the same as the piece the guest takes home. With a one-photo design, a Solo frame or a slideshow card, each GIF plays its own two photos.',
-      '📱 Each GIF gets its own QR on the result screen. When guests only see their own photos, one QR opens a page with both GIFs.',
-      '💡 It works with GIF and MP4 video, and both files go to the GIFs folder. One GIF per session stays the default.'
+      '📱 Each GIF gets its own QR on the result screen. When guests only see their own photos, one QR opens a page with both GIFs. Works with GIF and MP4 video, both files go to the GIFs folder, and One GIF per session stays the default.',
+      '🎙️ Natural countdown voice: the English Lively host now speaks with a real recorded voice instead of the device voice, and keeps working offline once downloaded. Pick Automatic (natural voice) or your preferred voice in Setup, Session, Sounds & voice (other languages and styles, or any device without a download yet, still use the device voice automatically).',
+      '🔊 Ready for more recorded voices: when extra voices (such as a male host) are added to the voice pack, they appear automatically in Setup, Session, Sounds & voice without needing another app update.'
     ]
   },
   {

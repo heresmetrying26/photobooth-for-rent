@@ -28,6 +28,10 @@ object SpinCloudSync {
     private const val KEY_DELETED = "saved_presets_del_json"
     private const val KEY_LAST_SYNC_AT = "last_sync_at"
     private const val KEY_LAST_SYNC_LABEL = "last_sync_label"
+    // Edit time of the cloud's active look when this phone last saw it (a pull) or put it there (its own Save & Sync).
+    // A pull only takes a cloud look newer than that: the same old template is never put back over the phone's
+    // own text again (the echo of its own push, or a phone clock a little behind the server's).
+    private const val KEY_SEEN_CLOUD_LOOK_AT = "seen_cloud_look_at"
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -79,6 +83,12 @@ object SpinCloudSync {
     }
 
     fun lastSyncLabel(ctx: Context): String = prefs(ctx).getString(KEY_LAST_SYNC_LABEL, "") ?: ""
+
+    private fun seenCloudLookAt(ctx: Context): Long = prefs(ctx).getLong(KEY_SEEN_CLOUD_LOOK_AT, 0L)
+
+    private fun markCloudLookSeen(ctx: Context, at: Long) {
+        if (at > seenCloudLookAt(ctx)) prefs(ctx).edit().putLong(KEY_SEEN_CLOUD_LOOK_AT, at).apply()
+    }
 
     fun cachedOverlayFile(store: PBLocal, assetId: String): File =
         File(store.overlaysDirectory(), "spin_asset_$assetId.png")
@@ -160,9 +170,12 @@ object SpinCloudSync {
                 resp.optJSONObject("activeLook")?.let { activeObj ->
                     val parsed = SpinStudioLook.fromJson(activeObj, currentLook)
                     remoteLook = parsed
-                    if (forceApplyRemote || parsed.updatedAt > currentLook.updatedAt) {
+                    val cloudAt = activeObj.optLong("updatedAt", 0L)
+                    val isNewCloudLook = cloudAt > seenCloudLookAt(appCtx)
+                    if (forceApplyRemote || (isNewCloudLook && parsed.updatedAt > currentLook.updatedAt)) {
                         shouldApply = true
                     }
+                    if (isNewCloudLook) markCloudLookSeen(appCtx, cloudAt)
                 }
 
                 // Download missing custom PNG & M4A assets once and cache offline
@@ -250,6 +263,8 @@ object SpinCloudSync {
                         val synced = (0 until arr.length()).mapNotNull { SpinSavedPreset.fromJson(arr.optJSONObject(it)) }
                         saveLocalPresets(appCtx, synced)
                     }
+                    // The cloud look is now this phone's own (the server stamps it with its own time): not a new one to load back.
+                    if (forceActiveLook) markCloudLookSeen(appCtx, resp.optJSONObject("activeLook")?.optLong("updatedAt", 0L) ?: 0L)
                     prefs(appCtx).edit()
                         .putLong(KEY_LAST_SYNC_AT, System.currentTimeMillis())
                         .putString(KEY_LAST_SYNC_LABEL, lookToSend.templateName)

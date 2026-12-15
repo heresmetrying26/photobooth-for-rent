@@ -76,6 +76,21 @@ final class SpinCloudSync {
         set { ud.set(newValue, forKey: keyLastSyncLabel) }
     }
 
+    /// Edit time of the cloud's active look when this phone last saw it (a pull) or put it there (its own Save & Sync).
+    /// A pull only takes a cloud look that is newer than that: the same old template is never put back over the
+    /// phone's own text again (the echo of its own push, or a phone clock a little behind the server's).
+    private let keySeenCloudLookAt = "pb4u_spin_cloud_seen_look_at"
+    private var seenCloudLookAt: Int64 {
+        get { Int64(ud.double(forKey: keySeenCloudLookAt)) }
+        set { ud.set(Double(newValue), forKey: keySeenCloudLookAt) }
+    }
+    private static func lookTime(_ dict: [String: Any]?) -> Int64 {
+        guard let v = dict?["updatedAt"] else { return 0 }
+        if let n = v as? NSNumber { return n.int64Value }
+        if let s = v as? String, let d = Double(s) { return Int64(d) }
+        return 0
+    }
+
     // MARK: - Auth Payload
 
     private func authFields() -> [String: Any]? {
@@ -166,9 +181,12 @@ final class SpinCloudSync {
             if let activeDict = json["activeLook"] as? [String: Any] {
                 let parsed = SpinStudioLook.fromDictionary(activeDict, base: currentLook)
                 remoteLook = parsed
-                if forceApplyRemote || parsed.updatedAt > currentLook.updatedAt {
+                let cloudAt = SpinCloudSync.lookTime(activeDict)
+                let isNewCloudLook = cloudAt > self.seenCloudLookAt
+                if forceApplyRemote || (isNewCloudLook && parsed.updatedAt > currentLook.updatedAt) {
                     shouldApply = true
                 }
+                if isNewCloudLook { self.seenCloudLookAt = cloudAt }
             }
 
             // Download any missing custom PNG frame & trimmed M4A music assets referenced by active look or presets
@@ -226,6 +244,11 @@ final class SpinCloudSync {
                     if let arr = json["presets"] as? [[String: Any]] {
                         let synced = arr.compactMap { SpinSavedPreset.fromDictionary($0) }
                         self.saveLocalPresets(synced)
+                    }
+                    // The cloud look is now this phone's own (the server stamps it with its own time): not a new one to load back.
+                    if forceActiveLook {
+                        let cloudAt = SpinCloudSync.lookTime(json["activeLook"] as? [String: Any])
+                        if cloudAt > self.seenCloudLookAt { self.seenCloudLookAt = cloudAt }
                     }
                     self.lastSyncAt = Int64(Date().timeIntervalSince1970 * 1000)
                     self.lastSyncLabel = finalLook.templateName

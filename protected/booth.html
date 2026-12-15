@@ -95553,6 +95553,9 @@ function renderTabletBridgeSetup(info) {
         if (!key) return false;
         var out = spinPresetResolve(key), p = spinPresetGet(key);
         if (!out || !p) return false;
+        // A look chosen by itself (a different look each time, the guest's choice, the phone's choice) keeps the event's words:
+        // a saved preset carries the names typed when it was saved, which put an older event's names on some of the videos.
+        if (opts.keepText) { delete out.text1; delete out.text2; delete out.textOn; }
         spinLook.activeDesignPreset = key;
         Object.keys(out).forEach(function (k) { spinLook[k] = out[k]; });
         spinLook.music = (spinLook.musicByLook || {})[key] || '';       // each look can have its own song
@@ -102382,7 +102385,7 @@ function renderTabletBridgeSetup(info) {
       // Automatic edit of a new video, with the next rotating look when that is on. One at a time so a look is never swapped under a running edit.
       function spinAutoWithLook(it) {
         spinGuestChain = spinGuestChain.then(function () {
-          if (spinLook.rotate) { var k = spinNextRotateKey(); if (k) spinApplyDesignPreset(k, { quiet: true }); }
+          if (spinLook.rotate) { var k = spinNextRotateKey(); if (k) spinApplyDesignPreset(k, { quiet: true, keepText: true }); }
           return spinAuto(it);
         }).catch(function () { });
       }
@@ -102440,7 +102443,7 @@ function renderTabletBridgeSetup(info) {
       function spinSendApply(it) {
         var pk = spinSendPicks[it.name]; delete spinSendPicks[it.name];
         if (!pk) return function () { };
-        if (pk.look) { try { spinApplyDesignPreset(pk.look, { quiet: true }); } catch (e) { } }
+        if (pk.look) { try { spinApplyDesignPreset(pk.look, { quiet: true, keepText: true }); } catch (e) { } }
         var snap = { music: spinLook.music, speed: spinLook.speed, rates: spinLook.rates, reverse: spinLook.reverse, alsoGif: spinLook.alsoGif };
         if (pk.music) spinLook.music = pk.music;
         if (pk.speed) { spinLook.speed = pk.speed; spinLook.rates = []; spinLook.reverse = false; }
@@ -102660,7 +102663,7 @@ function renderTabletBridgeSetup(info) {
           ov.hidden = true; try { vid.pause(); } catch (e) { } vid.removeAttribute('src');
           spinGuestBusy = false;
           // one render at a time: the look is applied right before this clip's edit starts, so two guests' choices never mix
-          spinGuestChain = spinGuestChain.then(function () { if (key) spinApplyDesignPreset(key, { quiet: true }); return spinAuto(it); }).catch(function () { });
+          spinGuestChain = spinGuestChain.then(function () { if (key) spinApplyDesignPreset(key, { quiet: true, keepText: true }); return spinAuto(it); }).catch(function () { });
           showToast(key ? 'Making your video…' : 'Making your video with the default look…', 3000);
           spinGuestNext();
         };
@@ -102705,7 +102708,7 @@ function renderTabletBridgeSetup(info) {
         if (!todo.length) { showToast('Every video in the list is already edited.', 3500); return; }
         showToast('Editing ' + todo.length + ' video' + (todo.length > 1 ? 's' : '') + ' with this look…', 4000);
         for (var i = 0; i < todo.length; i++) {
-          if (spinLook.rotate) { var rk = spinNextRotateKey(); if (rk) spinApplyDesignPreset(rk, { quiet: true }); }       // a different look for each, when rotating is on
+          if (spinLook.rotate) { var rk = spinNextRotateKey(); if (rk) spinApplyDesignPreset(rk, { quiet: true, keepText: true }); }       // a different look for each, when rotating is on
           todo[i].noText = spinAutoNoText(todo[i]);
           await spinEdit(todo[i]);
         }

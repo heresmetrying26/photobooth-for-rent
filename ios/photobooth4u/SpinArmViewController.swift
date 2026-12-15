@@ -139,6 +139,8 @@ final class SpinArmViewController: UIViewController,
         get { studioLook.text2 }
         set { studioLook.text2 = newValue }
     }
+    /// What the Settings title boxes showed when last filled from the look (trimmed); commitTextFields writes only a change.
+    private var saTextShown: (String, String) = ("", "")
     private var saTrigger: String = "manual"
     private var saStopMode: String = "follow"
     private var saFixedSec: Double = 8.0
@@ -3069,6 +3071,7 @@ final class SpinArmViewController: UIViewController,
         overlayStatusLabel.text = saOverlayImage == nil ? "No frame overlay (tap to add PNG)" : "Overlay active ✓"
         saTitleField.text = saTitleText
         saSubField.text = saSubText
+        saTextShown = (saTitleText.trimmingCharacters(in: .whitespacesAndNewlines), saSubText.trimmingCharacters(in: .whitespacesAndNewlines))
         musicStatusLabel.text = saMusicFilename.isEmpty ? "No background music" : "🎵 \(saMusicFilename)"
         saTriggerSeg.selectedSegmentIndex = (saTrigger == "manual") ? 1 : 0
         if saStopMode == "fixed" {
@@ -3232,10 +3235,21 @@ final class SpinArmViewController: UIViewController,
 
     @objc private func commitTextFields() {
         guard saTitleField.superview != nil else { return }
-        saTitleText = (saTitleField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        saSubText = (saSubField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        UserDefaults.standard.set(saTitleText, forKey: Keys.overlayTitle)
-        UserDefaults.standard.set(saSubText, forKey: Keys.overlaySub)
+        let title = (saTitleField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let sub = (saSubField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // Only what the operator typed: boxes filled before the look changed elsewhere must not put old words back.
+        guard title != saTextShown.0 || sub != saTextShown.1 else { return }
+        saTextShown = (title, sub)
+        UserDefaults.standard.set(title, forKey: Keys.overlayTitle)
+        UserDefaults.standard.set(sub, forKey: Keys.overlaySub)
+        // The Settings title boxes edit the 360 look like the Studio does: saved in the look with a new edit time.
+        // Before, the words stayed in memory only, so reopening the 360 screen or the next cloud sync put the old
+        // template's names back on the next videos (some videos of one event had the right names, some the old ones).
+        var next = studioLook
+        next.text1 = title
+        next.text2 = sub
+        if (!title.isEmpty || !sub.isEmpty) && !next.textOn { next.textOn = true }
+        handleStudioLookChanged(next)
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {

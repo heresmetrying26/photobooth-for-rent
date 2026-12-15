@@ -4,7 +4,7 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
-## 2026-12-15 - 360: some videos of one event had an old template's text (fix branch `fix-360-text-revert`, unreleased)
+## 2026-12-15 - 360: some videos of one event had an old template's text (Desktop 1.1.188, Android 1.2.103, iPad & iPhone 1.1.109, 360 Arm Cam 1.0.11 / 1.0.12)
 
 - **Report (client, via owner):** for one event, some 360 videos show the right names and some an "old template". Asked if the text on the wrong ones can be corrected. Which device the client uses was not stated; "template" is the phone apps' word ("Loaded template from Laptop"), the laptop 360 desk never says it.
 - **Cause 1, iPhone/iPad (most likely):** Settings > "Overlay Title" / subtitle boxes (`commitTextFields`, SpinArmViewController.swift) only changed `studioLook.text1/text2` in memory: not saved with `saveLocalLook`, no new `updatedAt`. Reopening the 360 screen reloads the saved look (old words), and the next cloud pull (every `didBecomeActive`) could replace it too. Fix: the boxes go through `handleStudioLookChanged` (new time + saved), and only when the operator changed them (`saTextShown`, filled in `refreshSettingsUI`), so boxes filled before a look change elsewhere never write old words back.

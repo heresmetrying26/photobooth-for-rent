@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.188', date: '2026-12-15' },
   { version: '1.1.187', date: '2026-12-14' },
   { version: '1.1.186', date: '2026-12-14' },
   { version: '1.1.185', date: '2026-12-14' },
@@ -478,6 +479,16 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-15', title: 'Desktop 1.1.188, Android 1.2.103, iPad & iPhone 1.1.109 and 360 Arm Cam 1.0.11 / 1.0.12: the names you type stay on every 360 video', for: ['app', 'android', 'ipad'], app: '1.1.188', android: '1.2.103', ipad: '1.1.109',
+    items: [
+      '🎬 360 text: the names you type now stay on every video of the event. Before, some videos of the same event could show the names from an older template.',
+      '📱 iPhone and iPad: the Overlay Title and subtitle you type in the 360 settings are now kept when you close and open the 360 screen again.',
+      '☁️ iPhone, iPad and Android: syncing 360 templates no longer brings back an older template over the names you typed.',
+      '💻 Laptop 360: with a different look for each video, or when the guest or the 360 phone picks the look, every video keeps your event text. A saved look no longer brings back the names it was saved with.',
+      '📱 The standalone 360 Arm Cam apps get the same fix: 1.0.11 for Android and 1.0.12 for iPhone.'
+    ]
+  },
   {
     date: '2026-12-14', title: 'Desktop 1.1.187, Android 1.2.102, iPad & iPhone 1.1.108, 360 Arm Cam 1.0.10 / 1.0.11 & Website: Event videos for 360, brighter GIFs that match your prints', for: ['website', 'app', 'android', 'ipad'], app: '1.1.187', android: '1.2.102', ipad: '1.1.108',
     items: [

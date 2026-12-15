@@ -282,6 +282,18 @@
     X-Robots-Tag = "noindex, nofollow"
     Cache-Control = "no-cache"
 
+# 360 video text fixer (100% client-side in-browser, zero upload): covers old names, draws new ones
+[[redirects]]
+  from = "/fix-360-text"
+  to = "/fix-360-text/"
+  status = 301
+
+[[headers]]
+  for = "/fix-360-text/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-cache"
+
 # Master Solo Shot Extractor utility (100% client-side in-browser, zero upload)
 [[redirects]]
   from = "/extract-solos"

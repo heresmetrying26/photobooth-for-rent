@@ -481,6 +481,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-15', title: 'Website: Fix the names on finished 360 videos', for: ['website'],
+    items: [
+      '✏️ New page: photobooth4u.netlify.app/fix-360-text. Add the 360 videos that show the wrong names, drag a box over the old text and type the right names. The page erases the old text and puts the new names on every video you added.',
+      '🎞️ The new videos keep the same size, frame rate and length, and the music and sound are copied as they are. Your videos stay on your device and are not uploaded.',
+      '💻 On a laptop with Chrome or Edge, Replace the old file saves the new video over the old one, with the same name in the same folder. On a phone, save the new video to Photos or Gallery, then delete the old one.',
+      '🔁 Videos made on the laptop app can also be made again from the start: open the video in 360, tap Edit again, change the text, then Process changes.'
+    ]
+  },
+  {
     date: '2026-12-15', title: 'Desktop 1.1.189, Print Helper 1.1.38 & Website: Panasonic Lumix cameras over USB', for: ['website', 'app', 'helper'], app: '1.1.189', helper: '1.1.38',
     items: [
       '📷 New: Panasonic Lumix cameras work with the laptop app over USB. The S5 II, S5, S1, GH5, GH6, GH7 and G9 show live view on the booth screen, take the photo on the countdown and send the full-size photo straight to the laptop. No HDMI capture card and no memory card needed.',

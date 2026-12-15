@@ -1,0 +1,4 @@
+This page uses Mediabunny 1.66.7 (mediabunny.min.js), unmodified.
+Copyright (c) 2026-present, Vanilagy and contributors.
+Licensed under the Mozilla Public License 2.0, see mediabunny-LICENSE.txt.
+Source code: https://github.com/Vanilagy/mediabunny and https://www.npmjs.com/package/mediabunny

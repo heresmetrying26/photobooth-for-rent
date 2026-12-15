@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-15 - Add-printer address check (Website only)
+
+- **Report:** iPad app 1.1.92 (no printer search on iPad) user added 10.182.249.178 while on a phone hotspot; it was not the printer (likely the phone's mobile-data address; iPhone hotspots use 172.20.10.x).
+- **Change:** `wifiAddrWarning(ip)` in `protected/src/booth.src.html` (next to `deviceWifiIpNow` / `ipSubnet24`), called from the add-by-IP click handler. Warns (still adds) for: non-private address, 169.254.x.x, or a different /24 than the device (`deviceWifiIpNow()`, from `lanBase()`; skipped when that is unknown). 192.168.223.1 (Epson Wi-Fi Direct) never warns. Nothing blocks the add because the subnet may be wider than /24.
+- **Tests:** `assemble-booth --check`, `test-booth-startup` pass. Not tried on a real iPad; `deviceWifiIpNow()` on iPad was not confirmed to return the iPad's own address.
+- **Release:** website only (booth page is served by Netlify); no app version bump.
+
 ## 2026-12-14 - New guide page: Offline Mode vs Online Mode + Phoebe knows it (website only, committed, not pushed)
 
 - **Ask (owner):** one guide with an Offline tab and an Online tab so renters see that setup is the same and only the guest side differs: Offline = guests join the booth Wi-Fi, Online = no booth Wi-Fi, and where the gallery account is.

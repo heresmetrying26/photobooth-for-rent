@@ -475,6 +475,13 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-15', title: 'Website: Setup warns you when a printer address cannot be the printer', for: ['website'],
+    items: [
+      '🖨️ Setup › Printer: when you add a Wi-Fi printer by its address, the app now checks it. If the address is on a different Wi-Fi from this device, is a phone\'s mobile-data address, is not a local address at all, or is a self-assigned 169.254 address, you get a plain message saying it is probably not the printer and what to check. The printer is still added, so nothing you had before stops working.',
+      'ℹ️ A printer address and this device must start with the same first three numbers (for example 192.168.1). The printer\'s own Wi-Fi (Wi-Fi Direct, 192.168.223.1) is never flagged. No app update is needed: the check arrives with the website.'
+    ]
+  },
+  {
     date: '2026-12-13', title: 'Desktop 1.1.183, Android 1.2.98, iPad & iPhone 1.1.104 & Website: easier masks in the Photographer Desk', for: ['website', 'app', 'android', 'ipad'], app: '1.1.183', android: '1.2.98', ipad: '1.1.104',
     items: [
       '🎭 Masks: every mask now has one-tap quick changes, so you see a difference straight away. Face skin has Brighten, Smooth skin and Warm, Background has Darken, Calm colours and Soften, Hair has Shine and Deepen, Clothes has Pop and Calm. Move the sliders after to fine-tune, or tap Reset sliders.',

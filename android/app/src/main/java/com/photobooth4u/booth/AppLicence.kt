@@ -92,6 +92,7 @@ class AppLicence(private val ctx: Context) {
         private const val PREFS = "photobooth_licence"
         private const val KEY_STATE = "state"
         private const val KEY_RANDOM_ID = "random_id"
+        private const val KEY_PRIOR_TRIAL_MID = "prior_trial_mid"
 
         // The same Ed25519 public key the desktop app has built in (desktop/license-pubkey.txt),
         // as its raw 32 bytes — the last 32 bytes of the SPKI DER the server also hands out at
@@ -352,6 +353,8 @@ class AppLicence(private val ctx: Context) {
                 .put("action", "activate").put("code", c).put("mid", machineId())
                 .put("name", deviceName()).put("os", "android").put("ver", appVersion())
             if (tn.isNotEmpty()) body.put("trialName", tn)
+            // Reinstall guard: the first trial device ID survives in Auto Backup, so a reinstall still points at the locked ID.
+            prefs.getString(KEY_PRIOR_TRIAL_MID, null)?.takeIf { it.isNotBlank() }?.let { body.put("priorTrialMid", it) }
             if (spin360Companion) body.put("spin360Companion", true)
             if (rovingCompanion) body.put("rovingCompanion", true)
             val res = post(body, 20000)
@@ -367,6 +370,7 @@ class AppLicence(private val ctx: Context) {
             applyClockFrom(res.date)
             store(licText)
             val isTrial = res.json.optBoolean("trial", false)
+            if (isTrial && prefs.getString(KEY_PRIOR_TRIAL_MID, null).isNullOrBlank()) prefs.edit().putString(KEY_PRIOR_TRIAL_MID, machineId()).apply()
             val days = res.json.optInt("days", 0)
             val contactUrl = res.json.optString("contactUrl", "").ifBlank { null }
             mainHandler.post { cb(ActivateResult(true, null, null, contactUrl, isTrial, days)) }

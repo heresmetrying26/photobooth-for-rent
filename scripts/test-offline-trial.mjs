@@ -4,12 +4,15 @@
 // (with Rhoxette / Photobooth4u Facebook prompt on repeat), and keeps Web /api/redeem unchanged.
 // Run from the repo root: node scripts/test-offline-trial.mjs
 import { pathToFileURL } from 'node:url';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generateKeyPairSync } from 'node:crypto';
 import vm from 'node:vm';
 
+// Keep the desktop trial marker (~/AppData/Local/.pb4u-trial) inside a temp home, not the real user profile.
+const fakeHome = mkdtempSync(join(tmpdir(), 'pb-home-'));
+process.env.USERPROFILE = fakeHome; process.env.HOME = fakeHome;
 const repo = process.argv[2] || process.cwd();
 const url = (p) => pathToFileURL(join(repo, p)).href;
 
@@ -187,6 +190,21 @@ const dInfo = deskLic.info();
 ok(dInfo.ok && dInfo.selfTrial === true && dInfo.isTrial === true && dInfo.contactUrl === FB_PAGE_URL, 'Desktop L.info reports selfTrial + FB URL');
 const dRepeat = await deskLic.activate(fakeFetch, 'TRIAL', '', 'Blessh Second');
 ok(!dRepeat.ok && dRepeat.code === 'trial-already-used' && dRepeat.contactUrl === FB_PAGE_URL, 'Desktop L.activate blocks repeat TRIAL on same machine');
+
+// 15b. Reinstall guard: marker outside the app folder + priorTrialMid sent on activation.
+const markFile = join(fakeHome, 'AppData', 'Local', '.pb4u-trial');
+const markFile2 = join(fakeHome, '.pb4u-trial');
+const markPath = existsSync(markFile) ? markFile : markFile2;
+const markMid = existsSync(markPath) ? readFileSync(markPath, 'utf8').trim() : '';
+ok(markMid === deskLic.machineId(), 'Desktop trial marker saved outside app data folder with device ID', { markPath, markMid });
+let sentPrior = null;
+const spyFetch = async (u, init) => { try { sentPrior = JSON.parse(init.body).priorTrialMid || null; } catch { /* ignore */ } return lic(new Request(u, init), { ip: '5.5.5.5' }); };
+await deskLic.activate(spyFetch, 'TRIAL', '', 'Blessh Third');
+ok(sentPrior === markMid, 'Desktop activation sends priorTrialMid from marker', sentPrior);
+// Fresh data dir (app uninstalled) + brand-new device ID (hardware ID unreadable) -> still blocked via marker.
+const newMid = 'WIN-ZZZZ-ZZZZ-ZZZZ-ZZZZ';
+const reinstall = await post(lic, { action: 'activate', code: 'TRIAL', trialName: 'Blessh Reinstall', mid: newMid, priorTrialMid: markMid, name: 'DESKTOP-PC9', os: 'win', ver: '1.1.164' });
+ok(reinstall.status !== 200 && reinstall.j.code === 'trial-already-used', 'Desktop reinstall with new device ID + marker is blocked', reinstall.j);
 
 // 16. Download pages show 5-day TRIAL banner at top + /api/updates accepts TRIAL
 const dlHtml = readFileSync(join(repo, 'public/downloads/index.html'), 'utf8');

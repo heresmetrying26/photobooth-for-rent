@@ -34,6 +34,20 @@ const stateFile = () => join(DIR, 'licence.json');
 // app data doesn't wind the clock check back.
 const seenFile = () => join(homedir(), platform() === 'win32' ? 'AppData/Local/.pb4u-ts' : '.pb4u-ts');
 
+// Trial marker kept OUTSIDE the app's data folder, so uninstalling/reinstalling the app
+// (or deleting its data) still points the server at the locked trial device ID.
+const trialMarkFile = () => join(homedir(), platform() === 'win32' ? 'AppData/Local/.pb4u-trial' : '.pb4u-trial');
+function readTrialMark() {
+  try { return readFileSync(trialMarkFile(), 'utf8').trim().toUpperCase(); } catch { return ''; }
+}
+function writeTrialMark(mid) {
+  try {
+    if (readTrialMark()) return; // keep the earliest trial ID
+    mkdirSync(dirname(trialMarkFile()), { recursive: true });
+    writeFileSync(trialMarkFile(), String(mid || ''));
+  } catch { /* best effort */ }
+}
+
 export function initLicence({ dataDir, pubKeyB64, version }) {
   DIR = dataDir; ver = version || '0';
   mkdirSync(DIR, { recursive: true });
@@ -193,6 +207,8 @@ export async function activate(fetchFn, code, label, trialName) {
   const tn = String(trialName || '').replace(/[<>"'\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 70);
   const payload = { action: 'activate', code: c, mid: machineId(), name: computerName(), label: lbl, os: osKey(), ver, onlineCapable: true };
   if (tn) payload.trialName = tn;
+  const priorMark = readTrialMark();
+  if (priorMark) payload.priorTrialMid = priorMark;
   let r;
   try { r = await post(fetchFn, payload, 20000); }
   catch { return { ok: false, offline: true, error: 'Can’t reach photobooth4u. Check the internet, or use “Activate without internet”.' }; }
@@ -201,6 +217,7 @@ export async function activate(fetchFn, code, label, trialName) {
   store(r.j.licence);
   noteLatest(r.j.app);
   save();
+  if (r.j.trial || r.j.selfTrial) writeTrialMark(machineId());
   return { ok: true, trial: !!r.j.trial, selfTrial: !!r.j.selfTrial, days: r.j.days || null, exp: r.j.exp || null, label: r.j.label || '', deviceNo: r.j.deviceNo || 1, deviceLabel: r.j.deviceLabel || lbl || tn || '', appMode: r.j.appMode || 'offline' };
 }
 // Pasted licence from Admin ("Offline activation key").

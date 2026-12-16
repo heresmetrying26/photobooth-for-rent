@@ -418,7 +418,24 @@ await test('rolling 30-day release knowledge, button map, and print edges/scalin
 
   const vers = getLatestVersions();
   assert.ok(vers.desktop, 'should report latest desktop version');
+  assert.equal(vers.windows, vers.desktop, 'Windows latest version must not be stuck on an older Windows-only release');
   assert.ok(vers.android, 'should report latest android version');
+
+  const kbPrompt = buildSystemInstruction({
+    queryText: 'how do I add auto text print number to my Canva frame, use whole event 360 QR, and do updates install automatically?',
+    now: Date.parse('2026-12-16T08:00:00Z')
+  });
+  assert.match(kbPrompt, /Edit design → Auto text/);
+  assert.match(kbPrompt, /Copy to all frames/);
+  assert.match(kbPrompt, /In front of frame/);
+  assert.match(kbPrompt, /manual-only/);
+  assert.match(kbPrompt, /Open installer/);
+  assert.match(kbPrompt, /Whole event/);
+  assert.match(kbPrompt, /Two GIFs/);
+  assert.match(kbPrompt, /Panasonic Lumix/);
+  assert.match(kbPrompt, /Find Wi-Fi printers/);
+  assert.match(kbPrompt, /Check Printer & QR Ready/);
+  assert.ok(kbPrompt.length < 65000, `1.1.192 KB prompt should stay under 65 KB (got ${kbPrompt.length} chars)`);
 
   const edgeMatches = searchRelevantReleaseNotes('my 2x6 strip print has white lines on the edge and middle cut is uneven, where is scale?', { days: 30, now: refNow });
   assert.ok(edgeMatches.some((n) => /middle cut|print alignment|edge/i.test(n.title)), 'should retrieve edge/alignment/middle cut release notes');

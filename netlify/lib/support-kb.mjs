@@ -19,14 +19,14 @@ const DAY_MS = 86400000;
 const SYNONYM_GROUPS = [
   ['edge', 'edges', 'border', 'borders', 'margin', 'margins', 'white line', 'white lines', 'cut off', 'cut-off', 'trim', 'trimmed', 'trimming', 'crop', 'cropped', 'bleed', 'overscan', 'borderless', 'scale', 'scaling', 'zoom', 'alignment', 'align', 'center', 'centered', 'centering', 'off-center', 'off center', 'uneven', 'pantay', 'hindi pantay', 'tabingi', 'gitna', 'horizontal', 'vertical', 'middle cut', 'cut line', 'strip cut', 'edge test', 'print edge test'],
   ['auto cut', 'auto-cut', 'autocut', '2inch cut', '2-inch cut', '2 inch cut', 'nagcucut', 'hindi nagcucut', 'walang cut', 'no cut', 'not cutting', 'strip', 'strips', '2x6', '6x4-split', 'type1', 'type2', 'printing defaults', 'double-strip', 'double strip', '1 strip per sheet', 'strip templates', 'print size'],
-  ['printer', 'print', 'prints', 'printing', 'hiti', 'dnp', 'ds-rx1', 'rx1', 'ds620', 'qw410', 'epson', 'l8050', 'selphy', 'canon', 'citizen', 'mitsubishi', 'sinfonia', 'thermal', 'receipt', 'instax', 'vozy', 'airprint', 'mopria', 'usb', 'ipp', 'bluetooth', '4r', '4x6', 'keychain', 'xl', 'reprint', 'reprints', 'hot folder', 'print station', 'scan laptop qr', 'auto-print', 'auto print'],
-  ['camera', 'dslr', 'mirrorless', 'canon', 'nikon', 'sony', 'fujifilm', 'webcam', 'hdmi', 'live view', 'focus', 'auto-focus', 'autofocus', 'shutter', 'exposure', 'raw', 'jpeg', 'mirror', 'baliktad', 'flip', 'flipped', 'battery', 'heat', 'ptpcamerad', 'rotate', 'rotate 90', 'orientation'],
-  ['desk', 'photoman', 'roving', 'photographer', 'mask', 'masks', 'blemish', 'retouch', 'editor', 'preset', 'presets', 'template', 'template maker', 'skin', 'face skin', 'hair', 'clothes', 'develop', 'histogram', 'queue'],
-  ['360', 'spin', 'arm', 'slow', 'slow motion', 'audio', 'sound', 'music', 'video', 'live wall', 'booth', 'dji', 'osmo'],
-  ['qr', 'wifi', 'wi-fi', 'hotspot', 'offline', 'offline mode', 'online mode', 'booth wifi', 'booth wi-fi', 'stay connected', 'photo qr', 'myaccount', 'my account', 'station', 'sharing station', 'lumashare', 'gallery', 'cloud', 'sync', 'share settings', 'event', 'events', 'folder', 'backup', 'browse & reprint', 'update', 'updates', 'app updates', 'version', 'licence', 'license'],
+  ['printer', 'print', 'prints', 'printing', 'hiti', 'dnp', 'ds-rx1', 'rx1', 'ds620', 'qw410', 'epson', 'l8050', 'selphy', 'canon', 'citizen', 'mitsubishi', 'sinfonia', 'thermal', 'receipt', 'instax', 'vozy', 'airprint', 'mopria', 'usb', 'ipp', 'bluetooth', '4r', '4x6', 'keychain', 'xl', 'reprint', 'reprints', 'hot folder', 'print station', 'scan laptop qr', 'auto-print', 'auto print', 'find wi-fi printers', 'find wifi printers', 'check printer', 'blank router', 'save before print'],
+  ['camera', 'dslr', 'mirrorless', 'canon', 'nikon', 'sony', 'fujifilm', 'panasonic', 'lumix', 'gopro', 'webcam', 'hdmi', 'live view', 'focus', 'auto-focus', 'autofocus', 'shutter', 'exposure', 'raw', 'jpeg', 'mirror', 'baliktad', 'flip', 'flipped', 'battery', 'heat', 'ptpcamerad', 'rotate', 'rotate 90', 'orientation'],
+  ['desk', 'photoman', 'roving', 'photographer', 'mask', 'masks', 'all skin', 'smooth skin', 'tame shine', 'even out redness', 'main subject only', 'blemish', 'retouch', 'editor', 'preset', 'presets', 'template', 'template maker', 'skin', 'face skin', 'hair', 'clothes', 'develop', 'histogram', 'queue'],
+  ['360', 'spin', 'arm', 'slow', 'slow motion', 'audio', 'sound', 'music', 'video', 'live wall', 'booth', 'dji', 'osmo', 'whole event', 'one per video', 'guest qr code', 'event videos'],
+  ['qr', 'wifi', 'wi-fi', 'hotspot', 'offline', 'offline mode', 'online mode', 'booth wifi', 'booth wi-fi', 'stay connected', 'photo qr', 'myaccount', 'my account', 'station', 'sharing station', 'lumashare', 'gallery', 'cloud', 'sync', 'share settings', 'event', 'events', 'folder', 'backup', 'browse & reprint', 'update', 'updates', 'app updates', 'manual update', 'auto update', 'open installer', 'restart now', 'install now', 'version', 'licence', 'license'],
   ['pay', 'payment', 'payments', 'paymongo', 'gcash', 'cash', 'coin', 'voucher', 'vouchers', 'mall', 'attendant', 'pin', 'lock', 'lock booth', 'cashier', 'esp32'],
   ['ipad', 'iphone', 'ios', 'android', 'tablet', 'mac', 'macos', 'windows', 'laptop', 'bridge', 'guest screen', 'guest monitor', 'second screen'],
-  ['frame', 'frames', 'layout', 'layouts', 'spot', 'spots', 'window', 'collage', 'sticker', 'stickers', 'green screen', 'chroma', 'background', 'flipbook', 'gif', 'guestbook', 'welcome', 'result', 'countdown', 'retake', 'voice', 'hands-free', 'wave', 'smile', 'start without touching', 'flash', 'screen flash']
+  ['frame', 'frames', 'canva', 'sample picture', 'auto text', 'print number', 'copy to all frames', 'in front of frame', 'behind frame', 'layout', 'layouts', 'spot', 'spots', 'window', 'collage', 'sticker', 'stickers', 'green screen', 'chroma', 'background', 'flipbook', 'gif', 'two gifs', 'guestbook', 'welcome', 'result', 'countdown', 'retake', 'voice', 'natural voice', 'hands-free', 'wave', 'smile', 'start without touching', 'flash', 'screen flash']
 ];
 
 const STOP_WORDS = new Set([
@@ -54,6 +54,17 @@ function noteTimestamp(note) {
   return Number.isFinite(t) ? t : 0;
 }
 
+function isNewerVersion(a, b) {
+  const pa = String(a || '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return false;
+}
+
 export function getLatestVersions() {
   const latestOf = (field) => {
     for (const n of NOTES) {
@@ -61,9 +72,11 @@ export function getLatestVersions() {
     }
     return '';
   };
-  const winVer = (WINDOWS_ONLY_APP_RELEASES && WINDOWS_ONLY_APP_RELEASES[0] && WINDOWS_ONLY_APP_RELEASES[0].version) || (APP && APP.version) || '';
+  const desktopVer = (APP && APP.version) || latestOf('app') || '';
+  const winOnlyVer = (WINDOWS_ONLY_APP_RELEASES && WINDOWS_ONLY_APP_RELEASES[0] && WINDOWS_ONLY_APP_RELEASES[0].version) || '';
+  const winVer = (winOnlyVer && isNewerVersion(winOnlyVer, desktopVer)) ? winOnlyVer : desktopVer;
   return {
-    desktop: (APP && APP.version) || latestOf('app') || '',
+    desktop: desktopVer,
     windows: winVer,
     android: (ANDROID && ANDROID.version) || latestOf('android') || '',
     ipad: latestOf('ipad') || '',
@@ -473,8 +486,8 @@ Use these exact menu paths when a user asks "where is [button/feature]?" or need
    - Sub-tabs: **Ready designs** | **Colours & background** | **Aa Text**
    - Buttons: **Pick a design**, **Save my design**, **Pick multiple** / **+ Tick all**, **Customised frames** / **My frames**, **Card style** & **Preview the back**, **More options**.
 2. **Setup → 2 Layout** (/how-to-setup/#step2-layout)
-   - Sub-tabs: **Ready design layouts** | **Customised frames** (upload your own PNG frames, **Tick all layouts**, **Print size: Auto / Strips / 4R** per custom frame).
-   - **Edit photo spots**: **+ Add box**, **+ Add circle**, **Remove box**, **🧲 Fit to window**, **Duplicate (same #)**, rotation (**0° / +90° / 180° / -90°**), **✓ Done**.
+   - Sub-tabs: **Ready design layouts** | **Customised frames** (upload your own Canva/PNG frames — sample-picture windows including gradient skies & overlapping leaves/flowers are auto-cleared — **Tick all layouts**, **Print size: Auto / Strips / 4R** per custom frame, **Edit design → Auto text** for live auto-updating **Date**, **#0001 Print No.**, **Time**, and **Event name** plus **Copy to all frames**).
+   - **Edit photo spots**: **+ Add box**, **+ Add circle**, **Remove box**, **🧲 Fit to window**, **Duplicate (same #)**, **Layer: Behind frame / In front of frame**, rotation (**0° / +90° / 180° / -90°**), **✓ Done**.
    - **Advanced spot tools**: **Find spots again**, **🎯 Pick window colour**, **White / see-through only**, **Split 2 ↔ / ↕**, **Split 4**, **Front / Back**, **Earlier / Later box**, **Copy another strip…**, **Reset photo #s**, **Exact position & tilt**.
 3. **Setup → 3 Camera** (/how-to-setup/#step3-camera)
    - Sub-tabs: **Connect** | **Settings** | **Focus & Test**
@@ -482,21 +495,21 @@ Use these exact menu paths when a user asks "where is [button/feature]?" or need
    - **Settings**: **Mirror the live view**, **Mirror saved & printed photos too**, **Show the whole camera picture**, **Live view size**, **Auto-adjust live view brightness**, **Photo options**, **Sony: disconnect after 10 idle minutes**.
    - **Focus & Test**: **🔍 Auto-Focus Lens**, **📸 Take Test Shot**, **Adjust camera exposure**.
 4. **Setup → 4 Printer** (/how-to-setup/#step4-printer — also reachable directly from **Printer** on the Photo Session bottom dock!)
-   - **Choose printer & paper**: pick paper size, **More paper sizes & routing** (custom sizes, XL strips, keychains, Laptop Print Station with **Scan Laptop QR**), **1 Printer 1 for this size**, **Find a Wi-Fi, USB, Bluetooth, Hot Folder, or Instax printer**, **2×6 Strip templates** (separate printer/queue for 2 strips on one sheet + auto-cut; shows **Where prints go** routing badges), **More printers** (Printer 2+ load balancing or second size).
-   - **Print preview** · **Print after each session** (Auto-print) · **Print button for guests** · **Let guests choose how many copies**.
+   - **Choose printer & paper**: pick paper size, **More paper sizes & routing** (custom sizes, XL strips, keychains, Laptop Print Station with **Scan Laptop QR**), **1 Printer 1 for this size**, **Find a Wi-Fi, USB, Bluetooth, Hot Folder, or Instax printer** (iPad 1.1.112+ also has **Find Wi-Fi printers** and **Check Printer & QR Ready**), **2×6 Strip templates** (separate printer/queue for 2 strips on one sheet + auto-cut; shows **Where prints go** routing badges), **More printers** (Printer 2+ load balancing or second size).
+   - **Print preview** · **Print after each session** (Auto-print; on the offline laptop app 1.1.192+, each guest's finished photo and solo shots are saved to the laptop before the print is sent, waiting up to 10 s so photos are never lost) · **Print button for guests** · **Let guests choose how many copies**.
    - **More print options**: **Check the page before the first print**, **Print first before showing QR**, **Let guests ask for a print from their phone**, **Link vouchers to printers**, **Change the wording guests see**, **Laptop Print Station handling**.
    - **Fine-tune print** (inside Printer 1 AND inside **2×6 Strip templates**): **Print quality**, **Photo size on paper**, **1 strip per sheet (full size, don’t pair 2 side-by-side)**, **Cut line between the 2 strips** (**Off** / **Faint** / **Clear**) + **Middle cut**, **Large / XL sheet resolution**, **Borderless, no trimming**, **Print alignment & edges** (**Scale**, **Horizontal**, **Vertical**, **Edges (margins)** Top/Bottom/Left/Right, **Print edge test**), **Lightness & Colour Correction**, **Thermal test strips**, **Printer options, manual IP & troubleshooting**.
 5. **Setup → 5 Extras** (/how-to-setup/#step5-extras)
-   - Sub-tabs: **Output mode** (**📷 Photo only**, **🎞️ GIF only**, **📷 + 🎞️ Both**, **📖 Flipbook**) | **Decorations** (**Print logo**, **Stickers**, **Filter**, **Green screen**) | **Video guestbook**.
+   - Sub-tabs: **Output mode** (**📷 Photo only**, **🎞️ GIF only**, **📷 + 🎞️ Both** — with **GIFs per session: One GIF / Two GIFs** for split strips — **📖 Flipbook**) | **Decorations** (**Print logo**, **Stickers**, **Filter**, **Green screen**) | **Video guestbook**.
 6. **Setup → 6 Share** (/how-to-setup/#step6-share)
-   - Sub-tabs: **Share & QR** (**Offline Mode** / **Online Mode**, **🖨️ Browse & Reprint**, **Copy link**, **Download QR sign**, **📅 My events** / **＋ New event**, **Share settings & layouts with my other devices** [per-device by default], **Make this laptop the booth Wi-Fi** + **Auto-clear idle phones when full**, **Let an iPad use this laptop's camera**) | **Gallery & copies** (**Choose backup folder**, **Open photos folder**) | **App & device** (**This laptop's licence & diagnostics**, **App updates & version checks**, **Diagnostics: send log to support / live hang trace**).
+   - Sub-tabs: **Share & QR** (**Offline Mode** / **Online Mode**, **🖨️ Browse & Reprint**, **Copy link**, **Download QR sign**, **📅 My events** / **＋ New event**, **Share settings & layouts with my other devices** [per-device by default], **Make this laptop the booth Wi-Fi** + **Auto-clear idle phones when full**, **Let an iPad use this laptop's camera**) | **Gallery & copies** (**Choose backup folder**, **Open photos folder**) | **App & device** (**This laptop's licence & diagnostics**, **App updates & version checks** — updates are always manual-only: never auto-download or install on close; two deliberate taps: **Download** → **Restart now / Install now** on Windows/Android or **Open installer** on Mac; closing the laptop app with an update waiting asks once — **Diagnostics: send log to support / live hang trace**).
 7. **Setup → 7 Session** (/how-to-setup/#step7-session)
-   - Sub-tabs: **Welcome** | **Result & QR** | **Countdown** | **Payments** | **Sound & FX** | **Display & lock** (**Lock booth**, **Set a 4-digit PIN**, **Turn this screen (Windows)**, **Camera orientation / Rotate 90°**, **Guest screen**, **Tablet Bridge**).
+   - Sub-tabs: **Welcome** | **Result & QR** | **Countdown** | **Payments** | **Sound & FX** (**Automatic (natural voice)** recorded ElevenLabs countdown clips, works offline once downloaded) | **Display & lock** (**Lock booth**, **Set a 4-digit PIN**, **Turn this screen (Windows)**, **Camera orientation / Rotate 90°**, **Guest screen**, **Tablet Bridge** — auto-reconnects after laptop restart).
 
 ### Photo Session Screen & Studio Desks
 - **Photo Session screen**: Bottom dock has **Camera** and **Printer** quick buttons + remaining time (hidden when locked). On review/edit: **✨ Stickers**, **🔤 Add Text**, **✍️ Draw & Sign**, **✂️ Photo Framing**; between shots **Retake** / **Cancel**; on Welcome/Ready screen **Tap to start** / **← Change layout**.
-- **Photographer Desk** (**⋯ → Photographer desk**): **📥 Queue**, **🖨️ Prints**, **🖼️ Template & Flow**, **🎨 Template Maker**, **🔌 Connect & QR**, **👁️ Live Preview**, plus Lightroom-style **Looks / Adjust / Retouch (Masks & Blemish)** editor.
-- **360 Desk** (**⋯ → 360 desk**): **📷 Record 360**, **🎬 Videos & Queue**, **✨ Presets**, **🎨 Look & Frame**, **✍️ Text & Branding**, **🎵 Audio & FX**, **👁️ Live Preview**.
+- **Photographer Desk** (**⋯ → Photographer desk**): **📥 Queue**, **🖨️ Prints**, **🖼️ Template & Flow**, **🎨 Template Maker**, **🔌 Connect & QR**, **👁️ Live Preview**, plus Lightroom-style **Looks / Adjust / Retouch (Masks & Blemish)** editor with AI masks (**All skin**, **Face**, **Neck & body**, **Hair**, **Clothes**, **Main subject only**, **Smooth skin**, **Tame shine**, **Even out redness**, warm skin-tone shadow lift).
+- **360 Desk** (**⋯ → 360 desk**): **📷 Record 360**, **🎬 Videos & Queue**, **✨ Presets**, **🎨 Look & Frame**, **✍️ Text & Branding**, **🎵 Audio & FX**, **👁️ Live Preview**; 360 apps also include **Event videos** and **360 Settings → Guest QR code** (**One per video** default vs. **Whole event** one QR for all event videos).
 
 ## PRINT EDGES, SCALING, ALIGNMENT, AUTO-CUT & MIDDLE CUT PLAYBOOK (SUPER IMPORTANT!)
 Whenever a client sends a photo or asks about **edges, white lines, cut-off sides/borders, scaling, zooming, cropping, off-center prints, 2×6 strips not auto-cutting, or uneven middle cut**, give exact steps using **Setup → 4 Printer → Choose printer & paper → (open Printer 1 or 2×6 Strip templates) → Fine-tune print → Print alignment & edges**:
@@ -544,7 +557,7 @@ Whenever a client sends a photo or asks about **edges, white lines, cut-off side
 - **Supported OS**: Windows 10+, macOS 11+, Android 7.0+, iPadOS/iOS 15.0+ (Offline Apps); current Chrome/Safari (Online Web Booth).
 - **Activation & Device Swaps**: Needs internet once to activate (or offline activation key via Machine ID \`WIN-...\` / \`MAC-...\`). Reconnect at least once every 75 days (+30-day grace). Up to 3 device slot swaps/month on Lifetime codes: remove a specific device at https://photobooth4u.netlify.app/myaccount/YOUR-CODE (or /myaccount/; older /lifetime/ links still work) or via in-app deactivation (escalate to a human if lost/stolen/broken). Forgot code → "Forgot your code?" on /myaccount/.
 - **Printers**: DNP, HiTi, Citizen, Mitsubishi, Sinfonia (need Desktop App, Print Helper, or Laptop Print Station; DNP also supports Android Direct USB OTG), Canon SELPHY CP1300/CP1500, Epson EcoTank L8050/L3210 (Android USB OTG plain RGB default), Canon PIXMA/G-series, HP, Brother, Instax, 58mm/80mm thermal receipt printers (Vozy, Epson TM, Xprinter, Rongta, Munbyn).
-- **Cameras**: Canon EOS, Nikon DSLR/Z, Sony Alpha (USB Connection = **PC Remote**), Fujifilm, webcams, HDMI capture cards. Use data USB cable, JPEG mode (not RAW-only), M/P/A/S dial, dummy battery, quit EOS Utility / Photos / Image Capture, enable **Live View shoot** on Canon.
+- **Cameras**: Canon EOS, Nikon DSLR/Z, Sony Alpha (USB Connection = **PC Remote**), Panasonic Lumix (USB remote in laptop app, Windows & Mac), Fujifilm, GoPro (HERO9+), webcams, HDMI capture cards. Use data USB cable, JPEG mode (not RAW-only), M/P/A/S dial, dummy battery, quit EOS Utility / Photos / Image Capture, enable **Live View shoot** on Canon.
 - **Offline QR & Events**: Guests join booth Wi-Fi and scan QR. Each event in **My events** keeps its own setup and folder. Online gallery photos auto-delete after **7 days** (1 day for Bonus); offline photos stay on your device.
 - **Offline Mode vs Online Mode** (one guide with a tab for each mode: https://photobooth4u.netlify.app/how-to-offline-online/ — add ?mode=offline or ?mode=online to open a specific tab). Setup is the SAME in both modes: install & activate, then Setup → 6 Share → Share & QR → 📅 My events → ＋ New event, then Setup 1 Design to 5 Extras, then 7 Session. Only three things differ — how guests connect, where the gallery lives, and payments:
   - **Offline Mode** (laptop app, Android and iPad offline apps): photos stay on the booth device, no internet needed. Guests do 2 scans: first the **Wi-Fi QR** (join the booth Wi-Fi, tap **Stay Connected** when the phone says "no internet"), then their **Photo QR**, then **Save photo**. The photo link only works while the guest is still on the booth Wi-Fi, so tell them to save before leaving. There is NO online gallery account: the operator opens the photos from **Setup → 6 Share → Gallery & copies → Open photos folder** or **Browse & Reprint → Show guest QR**, and copies the event folder to USB or Google Drive after the event. Booth Wi-Fi is turned on in **Setup → 6 Share → Share & QR → Make this laptop the booth Wi-Fi** (Android: Make this tablet the booth Wi-Fi; iPad cannot make a hotspot, so it uses a pocket router or phone hotspot); the **Guests' phones** line should show a green ✓ address.

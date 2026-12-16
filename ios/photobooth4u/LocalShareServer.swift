@@ -421,6 +421,12 @@ class LocalShareServer {
                 ]
                 if let w = wifiObj { jsonObj["wifi"] = w }
                 jsonObj["pending"] = PBLocal.shared.spinPendingVideos()
+                // 360 Settings > Guest QR: "whole event" makes the station's QR and share links point at the event page.
+                jsonObj["eventQr"] = [
+                    "on": PBLocal.shared.spinQrWholeEvent,
+                    "local": "/e/\(f.slug)/",
+                    "online": PBLocal.shared.spinEventLinks(slug: f.slug).online
+                ] as [String: Any]
                 let data = (try? JSONSerialization.data(withJSONObject: jsonObj)) ?? Data("{\"ok\":true,\"files\":[]}".utf8)
                 sendResponse(sock, status: 200, type: "application/json; charset=utf-8", body: data, headOnly: headOnly)
                 return

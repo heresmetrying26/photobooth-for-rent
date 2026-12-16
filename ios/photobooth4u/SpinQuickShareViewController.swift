@@ -12,6 +12,9 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
     private let eventTitle: String
     private let slug: String
     private let filename: String
+    /// 360 Settings > Guest QR = whole event: the QR, the link and the messages are about the event's page (all its videos),
+    /// not this one video, so a cloud link for this video arriving later must not replace them.
+    private let wholeEvent: Bool
     var onDone: (() -> Void)?
 
     private var onlineShareURL: String?
@@ -50,7 +53,8 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
         eventTitle: String,
         slug: String,
         filename: String,
-        initialOnlineURL: String? = nil
+        initialOnlineURL: String? = nil,
+        wholeEvent: Bool = false
     ) {
         self.videoURL = videoURL
         self.localPageURL = localPageURL
@@ -58,6 +62,7 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
         self.eventTitle = eventTitle
         self.slug = slug
         self.filename = filename
+        self.wholeEvent = wholeEvent
         self.onlineShareURL = initialOnlineURL
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .overFullScreen
@@ -103,6 +108,7 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
     }
 
     func setOnlineShareURL(_ url: String) {
+        if wholeEvent { return }   // the QR is the event page: this video's own cloud link is not what guests scan
         onlineShareURL = url
         onlineStatusLabel.text = "☁️ Online: WhatsApp & Email ready"
         refreshShareState()
@@ -413,7 +419,9 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
 
         let online = PBLocal.shared.isOnline()
         if let cloud = onlineShareURL, !cloud.isEmpty, online {
-            qrSubLabel.text = "Scan QR or type the link below (cloud ready)"
+            qrSubLabel.text = wholeEvent
+                ? "One QR opens every 360 video of this event (cloud ready)"
+                : "Scan QR or type the link below (cloud ready)"
             onlineControlsStack.isHidden = false
             if onlineStatusLabel.text?.isEmpty != false {
                 onlineStatusLabel.text = "☁️ Online: WhatsApp & Email ready"
@@ -422,7 +430,9 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
         } else {
             qrSubLabel.text = localPageURL.isEmpty
                 ? "Join Wi-Fi/Hotspot for QR download, or tap Save / AirDrop below"
-                : "Guest phone must be on the booth Wi-Fi: join it first, then scan"
+                : (wholeEvent
+                    ? "One QR opens every 360 video of this event. Guest phone must be on the booth Wi-Fi: join it first, then scan"
+                    : "Guest phone must be on the booth Wi-Fi: join it first, then scan")
             onlineControlsStack.isHidden = localPageURL.isEmpty
             if onlineStatusLabel.text?.isEmpty != false {
                 onlineStatusLabel.text = localPageURL.isEmpty
@@ -503,7 +513,9 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
             return
         }
         let title = eventTitle.isEmpty ? "your 360 event" : eventTitle
-        let msg = "Here is your 360 video from \(title): \(shareUrl)"
+        let msg = wholeEvent
+            ? "Here are all the 360 videos from \(title): \(shareUrl)"
+            : "Here is your 360 video from \(title): \(shareUrl)"
         let encPhone = Self.encodeQueryValue(phone)
         let encMsg = Self.encodeQueryValue(msg)
 
@@ -519,8 +531,10 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
 
     @objc private func didTapSendEmail() {
         dismissKeyboard()
-        let hasCloud = (onlineShareURL?.isEmpty == false && PBLocal.shared.isOnline())
-        let shareUrl = hasCloud ? (onlineShareURL ?? "") : localPageURL
+        let cloudLink = (onlineShareURL?.isEmpty == false && PBLocal.shared.isOnline()) ? (onlineShareURL ?? "") : ""
+        // The server's email is written for one video: an event link goes through the phone's own Mail app instead.
+        let hasCloud = !cloudLink.isEmpty && !wholeEvent
+        let shareUrl = cloudLink.isEmpty ? localPageURL : cloudLink
         guard !shareUrl.isEmpty else {
             feedbackLabel.text = "Join Wi-Fi or connect online to get a share link."
             return
@@ -532,8 +546,10 @@ final class SpinQuickShareViewController: UIViewController, UITextFieldDelegate 
         }
 
         if !hasCloud {
-            let subj = "\(eventTitle.isEmpty ? "360 Video Booth" : eventTitle) — Your 360 Video"
-            let bodyTxt = "Watch and save your 360 video (connect to booth Wi-Fi):\n\n\(shareUrl)"
+            let subj = "\(eventTitle.isEmpty ? "360 Video Booth" : eventTitle) — \(wholeEvent ? "All 360 videos" : "Your 360 Video")"
+            let bodyTxt = wholeEvent
+                ? "Watch and save all the 360 videos from this event:\n\n\(shareUrl)"
+                : "Watch and save your 360 video (connect to booth Wi-Fi):\n\n\(shareUrl)"
             let sEnc = Self.encodeQueryValue(subj)
             let bEnc = Self.encodeQueryValue(bodyTxt)
             let tEnc = to.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? to

@@ -824,6 +824,11 @@ class LocalShareServer(private val store: PBLocal) {
             val listObj = JSONObject().put("ok", true).put("slug", folder.slug).put("name", store.galleryTitle(folder)).put("count", arr.length()).put("files", arr)
             if (wifi != null) listObj.put("wifi", wifi)
             listObj.put("pending", PBLocal.spinPendingVideos)
+            // 360 Settings > Guest QR: "whole event" makes the station's QR and share links point at the event page.
+            listObj.put("eventQr", JSONObject()
+                .put("on", store.spinQrWholeEvent)
+                .put("local", "/e/${folder.slug}/")
+                .put("online", store.spinEventLinks(folder.slug).second))
             return sendJson(out, 200, listObj.toString())
         }
         val slug = folder?.slug ?: ""

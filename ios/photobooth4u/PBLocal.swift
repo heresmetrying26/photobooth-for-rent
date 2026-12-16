@@ -829,6 +829,23 @@ class PBLocal {
         return base.isEmpty ? "" : "\(base)/station"
     }
 
+    /// 360 Settings > Guest QR. false = one QR per video (the default), true = one QR for the whole event.
+    var spinQrWholeEvent: Bool {
+        get { UserDefaults.standard.bool(forKey: "pb4u_spin_qr_whole_event") }
+        set { UserDefaults.standard.set(newValue, forKey: "pb4u_spin_qr_whole_event") }
+    }
+
+    /// Where "one QR for the whole event" points. `local` opens on a phone on the booth Wi-Fi (this phone's event page);
+    /// `online` opens on any phone, and only exists while this phone is online with a Drive folder set (the online event
+    /// gallery). Either is "" when it is not available.
+    func spinEventLinks(slug: String) -> (local: String, online: String) {
+        let lan = lanBase()
+        let local = (lan.isEmpty || slug.isEmpty) ? "" : "\(lan)/e/\(slug)/"
+        let folder = spinContext.driveFolderId
+        let online = (isOnline() && !folder.isEmpty) ? "\(AppLicence.serverUrl)/g/\(folder)" : ""
+        return (local, online)
+    }
+
     /// Where an operator finds the photos in the Files app (Documents is shared there: Info.plist UIFileSharingEnabled).
     /// The event folders sit in Documents/Pictures/photobooth4u, so two levels below the app's own folder.
     func photosPath() -> String {

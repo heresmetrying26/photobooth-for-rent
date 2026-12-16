@@ -485,6 +485,14 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-16', title: 'iPad & iPhone 1.1.114 & Website: Epson L8050 added by its IP address prints photos again', for: ['website', 'ipad'], ipad: '1.1.114',
+    items: [
+      '🖨️ Adding a Wi-Fi photo printer such as the Epson L8050 by typing its IP address no longer shows it as a receipt printer. While the iPad checks the printer it now says Checking…, then Photo. Wait for Photo before you tap it.',
+      '⏳ The iPad no longer gives up on a photo when the Epson L8050 stops to clean its print head first (it hums for a minute or two). It now waits up to 5 minutes, so the photo prints when the printer is ready instead of stopping halfway.',
+      '💬 If a Wi-Fi photo still stops partway, the message now tells you what to do: wait until the printer is quiet, turn it off and on, then print again.'
+    ]
+  },
+  {
     date: '2026-12-16', title: 'Desktop 1.1.193, Android 1.2.107, iPad & iPhone 1.1.113 & Website: wait for a tap between the two halves', for: ['website', 'app', 'android', 'ipad'], app: '1.1.193', android: '1.2.107', ipad: '1.1.113',
     items: [
       '✂️ Cutting each print in the middle for two groups? Setup, Session, Countdown, Between photos has a new choice: Wait for a tap between halves. The first half of the photos runs by itself, then the booth stops and waits for a tap before the second half (photos 1 and 2, tap, photos 3 and 4 on a 4-photo strip), so the second group has time to step in. Tap Next photo, or press your clicker. It goes well with Two GIFs in Extras, GIF.'

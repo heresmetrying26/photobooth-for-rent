@@ -45642,6 +45642,22 @@ If you want to offset all timestamps of a track such that the first one is zero,
       // If the next guest starts before solo saving finishes, pbSnapshotDeferredSoloShots() snapshots only the
       // remaining unsaved shots right before pbReleaseShotList() clears shotCanvases — zero solo photos lost.
       var _pbDeferredSoloJobs = [];
+      // Laptop app, photos saved on this laptop (offline mode): a guest's files (the finished photo and the single shots) are written
+      // to the laptop BEFORE their print is sent. On 2026-12-15 an 8 GB laptop's booth page ran out of memory 2 s into printing and the
+      // guest's files, which were still waiting for the print, were never saved: only the paper print was left. The print pages are
+      // built first (a quick Done cannot cancel the print), then held until the files are written, PB_SAVE_BEFORE_PRINT_MAX_MS at most.
+      var _pbGuestFilesGate = null;      // { gen, session, p, done }: this guest's files are being written; p settles when they are
+      var PB_SAVE_BEFORE_PRINT_MAX_MS = 10000;
+      function pbSaveBeforePrintOn() { return !!(DESKTOP && LOCALSHARE); }
+      // While a guest's files are still being written, their single photos never wait for a print: the print waits for them.
+      function pbGuestFilesPending() { return !!(_pbGuestFilesGate && !_pbGuestFilesGate.done); }
+      function pbOpenGuestFilesGate(gen) {
+        if (!pbSaveBeforePrintOn()) return null;
+        var g = { gen: gen, session: sessionNumber || 1, done: false, p: null, open: null };
+        g.p = new Promise(function (r) { g.open = function () { if (!g.done) { g.done = true; r(); } }; });
+        _pbGuestFilesGate = g;
+        return g;
+      }
       function pbSnapshotDeferredSoloShots(arr) {
         if (!Array.isArray(arr) || !_pbDeferredSoloJobs.length) return;
         for (var j = 0; j < _pbDeferredSoloJobs.length; j++) {
@@ -45686,9 +45702,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
               for (var aw = 0; aw < 12 && _pbAutoPrintPendingUntil > Date.now() && !(typeof printing !== 'undefined' && printing); aw++) await wait(100);
             }
             // Never collide solo-shot JPEG encoding + Photos import with active printing or AirPrint/Print-Station handoff.
-            if (typeof printing !== 'undefined' && printing) {
+            // (Not while the laptop app holds the print for these files: the print waits for them, see _pbGuestFilesGate.)
+            if (typeof printing !== 'undefined' && printing && !pbGuestFilesPending()) {
               if (typeof window !== 'undefined' && typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'saveSolo waiting for active print (shot ' + (i + 1) + ')', null, false);
-              for (var pw = 0; pw < 80 && printing; pw++) await wait(150);
+              for (var pw = 0; pw < 80 && printing && !pbGuestFilesPending(); pw++) await wait(150);
             }
             if ((IS_IOS_APP || lowIos) && typeof _pbLastPrintSentAt === 'number' && _pbLastPrintSentAt > 0) {
               var sincePrint = Date.now() - _pbLastPrintSentAt;
@@ -46014,6 +46031,8 @@ If you want to offset all timestamps of a track such that the first one is zero,
         const isPhotoman = isPhotomanSave();
         const myGeneration = ++qrGeneration;
         const qrT0 = performance.now(); let qrFirstMs = null;   // timing for the camera log ("qr-timing"): how long the guest waited for a QR
+        // Laptop app (offline): this guest's print is held until the files below are on the laptop (set before the auto-print timer runs).
+        const filesGate = pbOpenGuestFilesGate(myGeneration);
         qrResults.innerHTML = '';
         lastRenderedFolderUrl = null;
         const isBoth = (outputMode === 'both');
@@ -46043,15 +46062,20 @@ If you want to offset all timestamps of a track such that the first one is zero,
           setTimeout(fin, 40);
           try { requestAnimationFrame(function () { setTimeout(fin, 0); }); } catch (e) { fin(); }
         });
-        if (myGeneration !== qrGeneration) { clearTimeout(slowTimer); return null; }
+        if (myGeneration !== qrGeneration) { clearTimeout(slowTimer); if (filesGate) filesGate.open(); return null; }
         let result = null, lastError = null;
         const onRetry = () => { if (myGeneration !== qrGeneration) return; if (evFolder) setCap('All photos \u00b7 weak internet, still uploading\u2026'); else failQrSlot('photo', 'Weak internet. Trying again\u2026'); };
         const saveP = uploadLayoutForQR(currentLayout, onRetry, { photoman: isPhotoman });
         _pbActiveSavePromise = saveP;
         // Register the solo-save job before awaiting the composite upload, but do not clone the
         // full-size shots until that upload finishes and the guest-facing QR screen has painted.
+        let soloP = null;
         if (saveSoloLater && soloSourceShots === shotCanvases && state === 'result') {
-          saveSoloPhotosAsync(soloSessionNum, soloSourceShots, { lazySource: true, waitFor: saveP, photoman: isPhotoman });
+          soloP = saveSoloPhotosAsync(soloSessionNum, soloSourceShots, { lazySource: true, waitFor: saveP, photoman: isPhotoman });
+        }
+        if (filesGate) {
+          // Saved or failed, the print goes on (a failed file is kept in the waiting list; the print is never lost to it).
+          Promise.all([saveP.catch(function () { }), Promise.resolve(soloP).catch(function () { })]).then(filesGate.open, filesGate.open);
         }
         try { result = await saveP; }
         catch (err) { lastError = err; console.error('Photo upload failed:', err); }
@@ -78272,6 +78296,8 @@ async function encodeMp4(framesObj, opts) {
         try { wifiRelink(); wifiSyncForSize(); } catch (e) { }
         try { if (window._syncColorAdjToPrinter) window._syncColorAdjToPrinter(); } catch (e) { }
         if (printing || !printSize || !(state === 'result' && shotCanvases.every(Boolean))) return bailPrintFirst();
+        // Laptop app (offline): this guest's files still being written? The print waits for them once its pages are built (below).
+        const filesGate = (_pbGuestFilesGate && !_pbGuestFilesGate.done && _pbGuestFilesGate.gen === qrGeneration && _pbGuestFilesGate.session === (sessionNumber || 1)) ? _pbGuestFilesGate : null;
         const curPaper = paperFor(printSize);
         if (curPaper && curPaper.w <= 55 && printQueued > 0) return bailPrintFirst();
         if (!useStation() && lanStationActive() && !lanStationQueueNoPrinter() && !(forcedPrinterName() || printerFor(printSize))) {
@@ -78330,6 +78356,16 @@ async function encodeMp4(framesObj, opts) {
           if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'print pages built (' + pages.length + 'p, ' + (pages[0] ? (pages[0].width + 'x' + pages[0].height) : '0x0') + ' in ' + Math.round(performance.now() - _dgPg0) + 'ms)', { state: 'start', pages: pages.length, w: pages[0] ? pages[0].width : 0, h: pages[0] ? pages[0].height : 0, ms: Math.round(performance.now() - _dgPg0) }, true);
           // Receipt rolls: the "page" is as long as the receipt.
           if (paper.receipt) paper = Object.assign({}, paper, { h: (pages[0] && pages[0]._pbKeepColor) ? Math.round(paper.w * pages[0].height / Math.max(1, pages[0].width) * 10) / 10 : Math.round(pages[0].height / RECEIPT_DPI * 254) / 10 });
+          if (filesGate && !filesGate.done) {
+            // The pages are made, so Done or the next guest cannot stop this print now. Send it once the guest's files are on the
+            // laptop: if the page then stops while printing (out of memory), the photos are already saved.
+            const _dgHold0 = performance.now();
+            if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'print held until the guest\'s files are saved', { state: 'start', session: filesGate.session }, false);
+            try { await Promise.race([filesGate.p, wait(PB_SAVE_BEFORE_PRINT_MAX_MS)]); }
+            catch (e) { }
+            const heldMs = Math.round(performance.now() - _dgHold0);
+            if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', filesGate.done ? 'guest\'s files saved, printing (' + heldMs + 'ms)' : 'guest\'s files not saved after ' + heldMs + 'ms, printing anyway', { state: 'end', ms: heldMs, saved: filesGate.done }, true);
+          }
           const label = (n > 1 ? n + ' copies, ' : '') + paper.name;
           if (useStation()) {
             try {

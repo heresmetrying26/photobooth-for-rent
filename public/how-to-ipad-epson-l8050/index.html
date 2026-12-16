@@ -121,10 +121,11 @@
     </div>
     <div class="tbl-wrap">
       <table>
-        <tr><th>How you connect</th><th>Printing</th><th>Guest QR (offline)</th></tr>
-        <tr><td>Pocket Wi-Fi router <small>(best)</small></td><td><span class="yes">Yes</span></td><td><span class="yes">Yes</span>, many phones</td></tr>
-        <tr><td>Spare phone hotspot</td><td><span class="yes">Yes</span></td><td><span class="meh">Yes</span>, but only a few phones at a time</td></tr>
-        <tr><td>The printer&rsquo;s own Wi-Fi (name starts with DIRECT-)</td><td><span class="meh">Yes</span>, but the iPad often drops off it</td><td><span class="no">No</span>. The QR still shows on screen, but guests&rsquo; phones cannot open it</td></tr>
+        <tr><th>How you connect</th><th>Printing</th><th>Guest QR</th></tr>
+        <tr><td><b>Plan A:</b> Pocket Wi-Fi router <small>(best for offline)</small></td><td><span class="yes">Yes</span></td><td><span class="yes">Yes (Offline)</span>, many phones, no internet needed</td></tr>
+        <tr><td><b>Plan B:</b> Cellular iPad + printer&rsquo;s <code>DIRECT-</code> Wi-Fi <small>(Blank Router)</small></td><td><span class="yes">Yes</span></td><td><span class="yes">Yes (Online)</span> via iPad&rsquo;s 4G/5G SIM, no router needed</td></tr>
+        <tr><td>Spare phone hotspot</td><td><span class="meh">Depends on phone</span></td><td><span class="meh">Yes</span>, few phones (some phones block printer)</td></tr>
+        <tr><td>Wi-Fi-only iPad on printer&rsquo;s <code>DIRECT-</code> Wi-Fi</td><td><span class="yes">Yes</span></td><td><span class="no">No</span>. Epson blocks guests from opening Offline QR on DIRECT-</td></tr>
       </table>
     </div>
     <div class="callout">
@@ -191,8 +192,8 @@
         <p>In photobooth4u open <span class="path">Setup &rarr; 4 Printer</span>. Under <b>Paper size</b> pick <b>4R (4&times;6)</b>.</p>
       </div></li>
       <li><span class="n">3</span><div>
-        <h3>Add the printer by its IP address</h3>
-        <p>Under <b>AirPrint &amp; Wi-Fi Printers</b>, open <b>Printer options, manual IP &amp; troubleshooting</b>. Type the <b>IP Address</b> from the status sheet in the box <i>&ldquo;Printer not listed? Type its IP&rdquo;</i> and tap <b>Add</b>. If the iPad asks to find devices on your local network, tap <b>Allow</b>.</p>
+        <h3>Find or add the printer</h3>
+        <p>Under <b>AirPrint &amp; Wi-Fi Printers</b>, tap <b>Find Wi-Fi printers</b> (iPad app 1.1.112+) to auto-detect the Epson L8050 on your pocket Wi-Fi. If you are on an older app version or it doesn&rsquo;t appear, open <b>Printer options, manual IP &amp; troubleshooting</b>, type the <b>IP Address</b> from the status sheet in <i>&ldquo;Printer not listed? Type its IP&rdquo;</i> and tap <b>Add</b>. If the iPad asks to find devices on your local network, tap <b>Allow</b>.</p>
         <div class="ui-mock">
           <p class="cap">What you should see (example)</p>
           <p class="lbl">AirPrint &amp; Wi-Fi Printers</p>
@@ -202,9 +203,9 @@
         </div>
       </div></li>
       <li><span class="n">4</span><div>
-        <h3>Select it and print a test</h3>
-        <p>After a few seconds the printer shows as <b>EPSON L8050 Series &hellip; Photo</b>. Tap it so it has a &#10003;, then tap <b>Test print</b>. The app sets the L8050 to glossy photo paper and High quality by itself, so you don&rsquo;t need to change the printer options. Check the test print before the event.</p>
-        <p>Do <b>not</b> use the <b>Connect Epson L8050 &middot; Wi-Fi Direct (192.168.223.1)</b> button for this setup. That one is for the printer&rsquo;s own Wi-Fi.</p>
+        <h3>Select it, check ready &amp; print a test</h3>
+        <p>After a few seconds the printer shows as <b>EPSON L8050 Series &hellip; Photo</b>. Tap it so it has a &#10003;, tap <b>Check Printer &amp; QR Ready</b> to verify printer ports, paper/ink status, and Guest QR, then tap <b>Test print</b>. The app sets the L8050 to glossy photo paper and High quality by itself. (Do <b>not</b> pick AirPrint: the Epson L8050 does not support Apple AirPrint.)</p>
+        <p>Do <b>not</b> use the <b>Connect Epson L8050 &middot; Wi-Fi Direct (192.168.223.1)</b> button for the pocket router setup. That one is for Plan B or print-only Wi-Fi Direct.</p>
       </div></li>
     </ol>
     <div class="callout amber">
@@ -234,6 +235,35 @@
     <div class="callout ok">
       <h3>Tell guests to save before they leave</h3>
       <p>The photo page opens only while the phone is on the booth Wi-Fi, so guests should save their photos right away. All photos also stay on the iPad in <b>Photos</b> and in <span class="path">Files &rarr; On My iPad &rarr; photobooth4u</span>.</p>
+    </div>
+  </section>
+
+  <section class="part" id="cellular">
+    <p class="kicker">Plan B · Cellular iPad Only (No Router Needed)</p>
+    <h2>Wi-Fi Direct + Online QR on a Cellular iPad (Blank Router trick)</h2>
+    <p class="why">If your iPad is a <b>Wi-Fi + Cellular</b> model with an active 4G/5G SIM card and mobile signal at the venue, you can stay on the Epson L8050&rsquo;s own <code>DIRECT-</code> Wi-Fi for printing <b>and</b> still upload Online QR codes over mobile data &mdash; with zero pocket router.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div>
+        <h3>Join the printer&rsquo;s DIRECT- Wi-Fi</h3>
+        <p>Print the L8050&rsquo;s Wi-Fi Direct password (hold <span class="key">Wi-Fi</span> + <span class="key">i</span> to turn Wi-Fi Direct on, then hold <span class="key">i</span> for 5 seconds). Join the <code>DIRECT-...</code> network in <span class="path">iPad Settings &rarr; Wi-Fi</span>.</p>
+      </div></li>
+      <li><span class="n">2</span><div>
+        <h3>Set Manual IP with a blank Router</h3>
+        <p>Tap the <b>(i)</b> next to <code>DIRECT-...</code> &rarr; tap <b>Configure IP</b> &rarr; pick <b>Manual</b>, enter these exact values, and tap <b>Save</b>:</p>
+        <ul>
+          <li><b>IP Address:</b> <code>192.168.223.10</code></li>
+          <li><b>Subnet Mask:</b> <code>255.255.255.0</code></li>
+          <li><b>Router:</b> <b>leave completely blank</b> (this tells iPadOS to send all internet / Online QR traffic over your 4G/5G SIM while keeping <code>192.168.223.1</code> on Wi-Fi!)</li>
+        </ul>
+      </div></li>
+      <li><span class="n">3</span><div>
+        <h3>Connect Epson Wi-Fi Direct &amp; verify Plan B</h3>
+        <p>In photobooth4u open <span class="path">Setup &rarr; 4 Printer</span>, pick <b>4R (4&times;6)</b>, tap <b>Connect Epson L8050 &middot; Wi-Fi Direct (192.168.223.1)</b>, select <b>EPSON L8050 Series &middot; Photo</b>, and tap <b>Check Printer &amp; QR Ready</b>. You should see <b>Plan B active (Wi-Fi Direct + Cellular) &#10003;</b>. Run in <b>Online mode</b> so guests scan the cloud QR on their own phones.</p>
+      </div></li>
+    </ol>
+    <div class="callout amber">
+      <h3>Wi-Fi-only iPad? Use Plan A (pocket router)</h3>
+      <p>Without a Cellular SIM, leaving Router blank has no mobile data to fall back to. Wi-Fi-only iPads must use a pocket Wi-Fi router (Parts 1&ndash;3 above) for printing + Offline Guest QR.</p>
     </div>
   </section>
 

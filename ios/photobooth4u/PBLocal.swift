@@ -67,6 +67,7 @@ class PBLocal {
     private let pathMonitor = NWPathMonitor()
     private let onlineLock = NSLock()
     private var onlineNow = true
+    private var cellularNow = false
     var onOnlineChange: ((Bool) -> Void)?
     var onNetworkUpdate: ((Bool, String, String) -> Void)?
 
@@ -123,9 +124,11 @@ class PBLocal {
         pathMonitor.pathUpdateHandler = { [weak self] path in
             guard let self = self else { return }
             let online = (path.status == .satisfied)
+            let cellular = (path.status == .satisfied && path.usesInterfaceType(.cellular))
             self.onlineLock.lock()
             let changed = (self.onlineNow != online)
             self.onlineNow = online
+            self.cellularNow = cellular
             self.onlineLock.unlock()
             let lan = self.lanBase()
             let loc = self.localBase()
@@ -142,6 +145,14 @@ class PBLocal {
     func isOnline() -> Bool {
         onlineLock.lock()
         let v = onlineNow
+        onlineLock.unlock()
+        return v
+    }
+
+    /// True when the active default internet route goes over Cellular (e.g. Plan B: Cellular iPad joined to Wi-Fi Direct with blank Router).
+    func isCellular() -> Bool {
+        onlineLock.lock()
+        let v = cellularNow
         onlineLock.unlock()
         return v
     }

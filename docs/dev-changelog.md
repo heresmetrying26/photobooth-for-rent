@@ -4,6 +4,20 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-16 - iPad + Epson L8050 Plan A & Plan B: Wi-Fi printer scan, LPD/Raw fallback, ENPC re-find, SNMP status, Cellular Blank Router detection, and Booth Ready check (unreleased, branch `ipad-printer-scan`)
+
+- **Report (client, iPad app 1.1.92 + Epson L8050 on Android hotspot):** when printing, `bridge printEscpr start` timed out after ~23 s and fell through to `window.__PBPrint.print`, opening AirPrint over the toast ("No AirPrint Printers Found" — L8050 does not support AirPrint). Once the right hotspot IP showed `EPSON L8050 Series · Photo`, prints stayed queued. Also needed clear Plan A (pocket router + Offline QR) and Plan B (Cellular iPad + Wi-Fi Direct Blank Router + Online QR) support.
+- **Native iPad (`ios/photobooth4u/`):**
+  - `Info.plist`: added `_pdl-datastream._tcp` under `NSBonjourServices`.
+  - `PBLocal.swift`: tracks `cellularNow` (`path.status == .satisfied && path.usesInterfaceType(.cellular)`) and exposes `isCellular()` → `window.__pbIosCellular` so the booth detects Plan B (Cellular default route active while joined to `192.168.223.x` Wi-Fi Direct).
+  - `EscprLpdPrint.swift` (`PrinterProbe`): added `wifiInterfaces()`, `wifiDirectCandidateIps()`, `discoverEpsonEnpc` (UDP :3289 `"EPSONQ"` / `"EPSONq"`, `IP_BOUND_IF`), `discoverSnmpPrinters` (UDP :161), and `snmpPrinterStatus(ip:)` (RFC 3805 `hrPrinterStatus.1` + `hrPrinterDetectedErrorState.1` bitmask: out of paper, paper jam, cover open, out of ink, offline, service needed, busy).
+  - `ViewController.swift`: wired `window.__PBNet.supportsScan()` + `scan()` → `__PBNet_scan_sync__` → `startNetPrinterScan()` (Bonjour + ENPC + SNMP + Wi-Fi Direct), `checkPrinter(ip)` → `pbCheckPrinter` async health check (TCP ports 631/9100/515 + SNMP status + model), `sendEscprPrint` automatic LPD `:515` ↔ Raw `:9100` fallback on unreached/pre-data errors, ENPC `:3289` IP re-find when Bonjour fails, and SNMP hardware fault details appended to print failures.
+- **Booth page (`protected/src/booth.src.html`):**
+  - Shows **Find Wi-Fi printers** on iPad when `supportsScan()` is true (hidden on older iPad builds like 1.1.92), updates live on `pb-net-change`.
+  - Added `iosSkipAirPrintFallback(p)` across `printCurrentPhoto`, `queuedPrintFailed`, Arrange & Print, and Rush ID; added `pbDiag` logging for Wi-Fi print OK/FAILED/timeout, printer warnings, and manual IP adds.
+  - Added **Check Printer & QR Ready** (`#wifiReadyCheckBtn`) in Setup › 4 Printer, **Plan B (Cellular iPad Blank Router)** live status + collapsible setup tip in `#wdJoinBox`, and a smart Wi-Fi Direct (`192.168.223.x`) status banner in Setup › 6 Share distinguishing Plan B (Cellular Online QR ✓) from Wi-Fi-only `DIRECT-` (Offline QR blocked by Epson).
+- **Guide & Phoebe (`public/how-to-ipad-epson-l8050/index.html`, `netlify/lib/support-kb.mjs`):** added Plan B (Cellular iPad Blank Router `192.168.223.10` / `255.255.255.0` / blank Router) and Find Wi-Fi printers guidance.
+
 ## 2026-12-16 - Release Desktop 1.1.191 / Android 1.2.105 / iPad & iPhone 1.1.111 / Roving (Android) 1.1.14 / Website
 
 - **What went out:** four commits that were committed but never released, cherry-picked onto origin/main b3b6133a (after 1.1.190 / 1.2.104 / 1.1.110): the tablet guest screen reconnect (5b9e5118), OOM mitigation + memory logging + lighter tablet updates (ea8f887b), the all-in "OOM & Safe Graphics loop, Google Drive copy, desk masks, guides" commit from dec-14-unreleased (7a273a8e), and the AI skin mask fix + Canva sample-picture clearing + photo "In front of frame" layer (ffe636d2). The other commits on dec-14-unreleased were already released under other hashes.

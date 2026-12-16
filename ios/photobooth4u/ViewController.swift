@@ -71,6 +71,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private let tcpPrintersKey = "pb4u_tcp_printers"
     private var netAddNote = ""
     private let netAddNoteLock = NSLock()
+    private var netScanning = false
+    private var netScanSeq = 0
+    private let netScanLock = NSLock()
     private let lanHttpLock = NSLock()
     private var _lanStationSession: URLSession?
 
@@ -185,12 +188,14 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     }
 
     private func pushNetworkAddressesToJs(online: Bool, lanBase: String, localBase: String) {
+        let cellular = PBLocal.shared.isCellular()
         DispatchQueue.main.async { [weak self] in
             guard let wv = self?.webView else { return }
             let flag = online ? "true" : "false"
+            let cellFlag = cellular ? "true" : "false"
             let lanLit = self?.jsStringLiteral(lanBase) ?? "\"\""
             let locLit = self?.jsStringLiteral(localBase) ?? "\"\""
-            wv.evaluateJavaScript("try{window.__pbIosOnline=\(flag);window.__pbIosLanBase=\(lanLit);window.__pbIosLocalBase=\(locLit);window.dispatchEvent(new Event('pb-lan-change'));}catch(e){}", completionHandler: nil)
+            wv.evaluateJavaScript("try{window.__pbIosOnline=\(flag);window.__pbIosCellular=\(cellFlag);window.__pbIosLanBase=\(lanLit);window.__pbIosLocalBase=\(locLit);window.dispatchEvent(new Event('pb-lan-change'));}catch(e){}", completionHandler: nil)
         }
     }
 
@@ -199,7 +204,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         DispatchQueue.main.async { [weak self] in
             guard let self = self, let wv = self.webView else { return }
             let lit = self.jsStringLiteral(jsonStrVal)
-            wv.evaluateJavaScript("try{window.__pbIosNetList=\(lit);}catch(e){}", completionHandler: nil)
+            wv.evaluateJavaScript("try{window.__pbIosNetList=\(lit);window.dispatchEvent(new Event('pb-net-change'));}catch(e){}", completionHandler: nil)
         }
     }
 
@@ -210,6 +215,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         DispatchQueue.global(qos: .utility).async { [weak self] in
             guard let self = self else { return }
             let online = PBLocal.shared.isOnline()
+            let cellular = PBLocal.shared.isCellular()
             let lan = PBLocal.shared.lanBase()
             let loc = PBLocal.shared.localBase()
             let enVoices = VoiceBridge.shared.voicesJson(lang: "en")
@@ -217,11 +223,12 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             DispatchQueue.main.async { [weak self] in
                 guard let self = self, let wv = self.webView else { return }
                 let flag = online ? "true" : "false"
+                let cellFlag = cellular ? "true" : "false"
                 let lanLit = self.jsStringLiteral(lan)
                 let locLit = self.jsStringLiteral(loc)
                 let enLit = self.jsStringLiteral(enVoices)
                 let filLit = self.jsStringLiteral(filVoices)
-                wv.evaluateJavaScript("try{window.__pbIosOnline=\(flag);window.__pbIosLanBase=\(lanLit);window.__pbIosLocalBase=\(locLit);window.__pbIosVoices={en:\(enLit),fil:\(filLit)};window.dispatchEvent(new Event('pb-lan-change'));}catch(e){}", completionHandler: nil)
+                wv.evaluateJavaScript("try{window.__pbIosOnline=\(flag);window.__pbIosCellular=\(cellFlag);window.__pbIosLanBase=\(lanLit);window.__pbIosLocalBase=\(locLit);window.__pbIosVoices={en:\(enLit),fil:\(filLit)};window.dispatchEvent(new Event('pb-lan-change'));}catch(e){}", completionHandler: nil)
             }
         }
     }
@@ -375,6 +382,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         userContent.add(self, name: "pbPrintRawTcp")
         userContent.add(self, name: "pbPrintIpp")
         userContent.add(self, name: "pbPrintEscpr")
+        userContent.add(self, name: "pbCheckPrinter")
         userContent.add(self, name: "pbBt")
         userContent.add(self, name: "pbSave")
         userContent.add(self, name: "pbCam")
@@ -467,6 +475,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
               var v = (prompt('__PBLocal_isOnline_sync__', '') === '1');
               window.__pbIosOnline = v;
               return v;
+            },
+            isCellular: function() {
+              return window.__pbIosCellular === true;
             }
           };
 
@@ -550,7 +561,13 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
               window.__pbIosNetList = res;
               return res;
             },
-            scan: function() {},
+            supportsScan: function() { return true; },
+            scan: function() {
+              delete window.__pbIosNetList;
+              var res = prompt('__PBNet_scan_sync__', '');
+              delete window.__pbIosNetList;
+              return res || 'ok';
+            },
             addByIp: function(ip) {
               var res = prompt('__PBNet_addByIp_sync__', String(ip || ''));
               delete window.__pbIosNetList;
@@ -607,6 +624,24 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                   optionsJson: String(optionsJson || '{}')
                 });
               } catch (e) {}
+            },
+            checkPrinter: function(ip) {
+              return new Promise(function(resolve) {
+                window.__pbChkSeq = (window.__pbChkSeq || 0) + 1;
+                var id = window.__pbChkSeq;
+                window.__pbChkPend = window.__pbChkPend || {};
+                var t = setTimeout(function() {
+                  if (window.__pbChkPend[id]) { delete window.__pbChkPend[id]; resolve({ ok: false, error: 'Check timed out.' }); }
+                }, 10000);
+                window.__pbChkPend[id] = function(obj) { clearTimeout(t); resolve(obj || { ok: false }); };
+                try { window.webkit.messageHandlers.pbCheckPrinter.postMessage({ id: id, ip: String(ip || '') }); }
+                catch (e) { clearTimeout(t); delete window.__pbChkPend[id]; resolve({ ok: false, error: 'Check unavailable.' }); }
+              });
+            }
+          };
+          window.__pbCheckPrinterResolve = function(id, obj) {
+            if (window.__pbChkPend && window.__pbChkPend[id]) {
+              var fn = window.__pbChkPend[id]; delete window.__pbChkPend[id]; fn(obj);
             }
           };
 
@@ -2362,13 +2397,154 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         return netAddNote
     }
 
+    private func isNetScanning() -> Bool {
+        netScanLock.lock()
+        defer { netScanLock.unlock() }
+        return netScanning
+    }
+
     private func tcpPrintersListJson() -> String {
-        let obj: [String: Any] = ["printers": loadTcpPrinters(), "scanning": false, "addNote": getNetAddNote()]
+        let obj: [String: Any] = ["printers": loadTcpPrinters(), "scanning": isNetScanning(), "addNote": getNetAddNote()]
         guard let data = try? JSONSerialization.data(withJSONObject: obj, options: []),
               let str = String(data: data, encoding: .utf8) else {
             return "{\"printers\":[],\"scanning\":false}"
         }
         return str
+    }
+
+    /// Scans the local Wi-Fi network for printers via Bonjour (_ipp, _printer, _pdl-datastream),
+    /// Epson ENPC UDP :3289 broadcast, SNMP UDP :161 broadcast, and active Wi-Fi Direct gateways.
+    private func startNetPrinterScan() -> String {
+        netScanLock.lock()
+        netScanSeq += 1
+        let mySeq = netScanSeq
+        netScanning = true
+        netScanLock.unlock()
+
+        netAddNoteLock.lock()
+        netAddNote = ""
+        netAddNoteLock.unlock()
+        pushNetPrintersState()
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+
+            let candLock = NSLock()
+            var candidates: [String: String] = [:] // ip -> bonjour display/service name hint
+            func addCandidate(_ ip: String, name: String = "") {
+                let cleanIp = ip.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !cleanIp.isEmpty else { return }
+                candLock.lock()
+                let prev = candidates[cleanIp] ?? ""
+                if prev.isEmpty || !name.isEmpty {
+                    candidates[cleanIp] = name.isEmpty ? prev : name
+                }
+                candLock.unlock()
+            }
+
+            for wdIp in PrinterProbe.wifiDirectCandidateIps() {
+                addCandidate(wdIp)
+            }
+
+            let discGrp = DispatchGroup()
+            discGrp.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                let bonjour = IppNet.discoverBonjourPrinters(
+                    serviceTypes: ["_ipp._tcp", "_printer._tcp", "_pdl-datastream._tcp"],
+                    wait: 2.8
+                )
+                for b in bonjour {
+                    addCandidate(b.ip, name: b.name)
+                }
+                discGrp.leave()
+            }
+            discGrp.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                for ip in PrinterProbe.discoverEpsonEnpc(timeout: 2.5) {
+                    addCandidate(ip)
+                }
+                discGrp.leave()
+            }
+            discGrp.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                for ip in PrinterProbe.discoverSnmpPrinters(timeout: 2.3) {
+                    addCandidate(ip)
+                }
+                discGrp.leave()
+            }
+            _ = discGrp.wait(timeout: .now() + 7.5)
+
+            candLock.lock()
+            let toProbe = Array(candidates.prefix(24))
+            candLock.unlock()
+
+            let foundLock = NSLock()
+            var foundCount = 0
+            let probeGrp = DispatchGroup()
+            for (ip, bonjourName) in toProbe {
+                probeGrp.enter()
+                DispatchQueue.global(qos: .utility).async { [weak self] in
+                    defer { probeGrp.leave() }
+                    guard let self = self else { return }
+                    let ports = PrinterProbe.probePorts(ip: ip, timeout: 1.8)
+                    if ports.ippPort > 0, let caps = IppNet.fetchCaps(ip: ip, port: 631),
+                       caps.formats.isEmpty || caps.formats.contains("image/jpeg") {
+                        foundLock.lock()
+                        foundCount += 1
+                        foundLock.unlock()
+                        DispatchQueue.main.async {
+                            self.ensureTcpPrinterSlot(ip)
+                            self.applyIppCaps(ip, caps, lpdPort: ports.lpdPort, rawPort: ports.rawPort, bonjourName: bonjourName)
+                        }
+                        return
+                    }
+                    if ports.lpdPort > 0 || ports.rawPort > 0 {
+                        let web = PrinterProbe.fetchWebModel(ip: ip)
+                        let model = web.model.isEmpty ? bonjourName : web.model
+                        let hint = web.vendorHint.isEmpty ? bonjourName : web.vendorHint
+                        foundLock.lock()
+                        foundCount += 1
+                        foundLock.unlock()
+                        DispatchQueue.main.async {
+                            self.ensureTcpPrinterSlot(ip)
+                            self.applyEscprOrRawProbe(ip, host: ip, ports: ports, model: model, vendorHint: hint)
+                        }
+                    }
+                }
+            }
+            _ = probeGrp.wait(timeout: .now() + 8.0)
+
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.netScanLock.lock()
+                let stillMine = (self.netScanSeq == mySeq)
+                if stillMine { self.netScanning = false }
+                self.netScanLock.unlock()
+                guard stillMine else { return }
+
+                foundLock.lock()
+                let totalFound = foundCount
+                foundLock.unlock()
+                if totalFound == 0 {
+                    self.setNetAddNote("No Wi-Fi printers answered on this network. Check the printer is on the same Wi-Fi, allow Local Network access in iPad Settings > photobooth4u, or add by IP below. (Some phone hotspots block devices from reaching each other.)")
+                } else {
+                    self.setNetAddNote("")
+                }
+            }
+        }
+        return "ok"
+    }
+
+    private func ensureTcpPrinterSlot(_ ipPort: String) {
+        var list = loadTcpPrinters()
+        if list.contains(where: { ($0["ip"] as? String) == ipPort }) { return }
+        list.insert([
+            "ip": ipPort,
+            "name": "Wi-Fi printer (\(ipPort))",
+            "raw": true,
+            "usb": false
+        ], at: 0)
+        saveTcpPrinters(list)
     }
 
     private func addTcpPrinterByIp(_ rawIp: String) -> String {
@@ -2506,7 +2682,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         }
     }
 
-    private func applyIppCaps(_ ipPort: String, _ caps: IppNet.Caps, lpdPort: Int = 0, rawPort: Int = 0) {
+    private func applyIppCaps(_ ipPort: String, _ caps: IppNet.Caps, lpdPort: Int = 0, rawPort: Int = 0, bonjourName: String = "") {
         setNetAddNote("")
         var list = loadTcpPrinters()
         guard let i = list.firstIndex(where: { ($0["ip"] as? String) == ipPort }) else { return }
@@ -2518,10 +2694,12 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         e["lpd"] = (lpdPort > 0)
         e["lpdPort"] = lpdPort
         e["rawPort"] = rawPort
-        e["name"] = caps.model.isEmpty ? "Wi-Fi printer (\(ipPort))" : caps.model
+        let displayModel = !caps.model.isEmpty ? caps.model : bonjourName
+        e["name"] = displayModel.isEmpty ? "Wi-Fi printer (\(ipPort))" : displayModel
         e["ippPath"] = caps.path
-        if PrinterProbe.isL8050Name(caps.model) { e["epsonModel"] = "L8050" }
-        if !caps.serviceName.isEmpty { e["dnssd"] = caps.serviceName }      // lets the app find this printer again by name if its address changes
+        if PrinterProbe.isL8050Name(displayModel) { e["epsonModel"] = "L8050" }
+        let dnssd = !caps.serviceName.isEmpty ? caps.serviceName : bonjourName
+        if !dnssd.isEmpty { e["dnssd"] = dnssd }      // lets the app find this printer again by name if its address changes
         e["qualities"] = caps.qualities
         e["colorModes"] = caps.colorModes
         e["mediaTypes"] = caps.mediaTypes
@@ -2746,11 +2924,52 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         }
     }
 
+    private func handleCheckPrinter(dict: [String: Any]) {
+        let id = (dict["id"] as? NSNumber)?.intValue ?? 0
+        guard id != 0 else { return }
+        let rawIp = ((dict["ip"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let host = self.ippTarget(rawIp)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let ports = PrinterProbe.probePorts(ip: host, timeout: 1.6)
+            let reachable = (ports.ippPort > 0 || ports.rawPort > 0 || ports.lpdPort > 0)
+            var model = ""
+            var snmpState = ""
+            var snmpFaults: [String] = []
+            var snmpSummary = ""
+            if reachable {
+                model = PrinterProbe.fetchWebModel(ip: host).model
+                if let st = PrinterProbe.snmpPrinterStatus(ip: host) {
+                    snmpState = st.state
+                    snmpFaults = st.faults
+                    snmpSummary = st.summary
+                }
+            }
+            let payload: [String: Any] = [
+                "ok": true,
+                "ip": host,
+                "reachable": reachable,
+                "ports": ["ipp": ports.ippPort, "raw": ports.rawPort, "lpd": ports.lpdPort],
+                "model": model,
+                "snmpState": snmpState,
+                "snmpFaults": snmpFaults,
+                "snmpSummary": snmpSummary,
+                "cellular": PBLocal.shared.isCellular(),
+                "online": PBLocal.shared.isOnline()
+            ]
+            let json = self.safeJsJson(payload, fallback: "{\"ok\":false}")
+            DispatchQueue.main.async { [weak self] in
+                self?.webView?.evaluateJavaScript("window.__pbCheckPrinterResolve && window.__pbCheckPrinterResolve(\(id), \(json));", completionHandler: nil)
+            }
+        }
+    }
+
     /// window.__PBNet.printEscpr: streams Epson ESC/P-R (L8050 360/720 dpi borderless or generic Epson) over LPD (:515) or Raw (:9100).
     private func sendEscprPrint(job: String, ipPort: String, widthMm: Double, heightMm: Double, copies: Int, pagesJson: String, optionsJson: String) {
         guard !job.isEmpty else { return }
         printQueue.async { [weak self] in
             guard let self = self else { return }
+            var activeHost = self.ippTarget(ipPort)
             do {
                 let pages: [Data] = try autoreleasepool {
                     guard let pd = pagesJson.data(using: .utf8),
@@ -2779,7 +2998,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     opts = o
                 }
 
-                var host = self.ippTarget(ipPort)
+                var host = activeHost
                 let savedEntry = self.loadTcpPrinters().first(where: { ($0["ip"] as? String) == ipPort })
                 let savedRawPort = (savedEntry?["rawPort"] as? NSNumber)?.intValue ?? 0
                 let savedLpdPort = (savedEntry?["lpdPort"] as? NSNumber)?.intValue ?? 0
@@ -2792,15 +3011,37 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     if !PrinterProbe.isPortOpen(ip: host, port: rawPort, timeout: 1.5) &&
                        !PrinterProbe.isPortOpen(ip: host, port: lpdPort, timeout: 1.5) {
                         let name = self.ippIdentity(ipPort)
+                        var relocated = false
                         if !name.isEmpty,
-                           let fresh = IppNet.findByName(name, serviceType: "_printer._tcp", wait: 5.0),
+                           let fresh = IppNet.findByName(name, serviceType: "_printer._tcp", wait: 4.0),
                            PrinterProbe.isPortOpen(ip: fresh, port: lpdPort, timeout: 1.5) || PrinterProbe.isPortOpen(ip: fresh, port: rawPort, timeout: 1.5) {
                             host = fresh
                             self.rememberIppAddress(ipPort, fresh)
+                            relocated = true
+                        }
+                        // Fallback: Epson ENPC UDP :3289 broadcast catches L8050 IP changes on routers/hotspots even when mDNS is dropped.
+                        if !relocated {
+                            let enpcIps = PrinterProbe.discoverEpsonEnpc(timeout: 2.0)
+                            let wantL8050 = PrinterProbe.isL8050Name(name) || ((savedEntry?["epsonModel"] as? String)?.caseInsensitiveCompare("L8050") == .orderedSame)
+                            for cand in enpcIps where cand != host {
+                                guard PrinterProbe.isPortOpen(ip: cand, port: lpdPort, timeout: 1.5) || PrinterProbe.isPortOpen(ip: cand, port: rawPort, timeout: 1.5) else { continue }
+                                if enpcIps.count == 1 {
+                                    host = cand
+                                    self.rememberIppAddress(ipPort, cand)
+                                    break
+                                }
+                                let web = PrinterProbe.fetchWebModel(ip: cand)
+                                if (wantL8050 && PrinterProbe.isL8050Name(web.model)) || (!name.isEmpty && web.model.lowercased().contains(name.lowercased())) {
+                                    host = cand
+                                    self.rememberIppAddress(ipPort, cand)
+                                    break
+                                }
+                            }
                         }
                     }
                 }
 
+                activeHost = host
                 let optModel = (opts["epsonModel"] as? String) ?? ""
                 let optName = (opts["printerName"] as? String) ?? ""
                 let savedName = (savedEntry?["name"] as? String) ?? ""
@@ -2833,7 +3074,15 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                     for (i, jpeg) in pages.enumerated() {
                         if c > 0 || i > 0 { Thread.sleep(forTimeInterval: 0.4) }
                         if useLpdFirst {
-                            try EscprNet.netLpdStream(ip: host, port: lpdPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
+                            do {
+                                try EscprNet.netLpdStream(ip: host, port: lpdPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
+                            } catch let f as EscprNet.Failure where f.unreached {
+                                if PrinterProbe.isPortOpen(ip: host, port: rawPort, timeout: 1.5) {
+                                    try EscprNet.netRawStream(ip: host, port: rawPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
+                                } else {
+                                    throw f
+                                }
+                            }
                         } else {
                             do {
                                 try EscprNet.netRawStream(ip: host, port: rawPort, jpegData: jpeg, widthMm: widthMm, heightMm: heightMm, cfg: cfg)
@@ -2849,9 +3098,17 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 }
                 self.emitNetResult(job: job, ok: true)
             } catch let f as EscprNet.Failure {
-                self.emitNetResult(job: job, ok: false, error: f.localizedDescription)
+                var msg = f.localizedDescription
+                if let st = PrinterProbe.snmpPrinterStatus(ip: activeHost), !st.faults.isEmpty {
+                    msg += " (\(st.summary).)"
+                }
+                self.emitNetResult(job: job, ok: false, error: msg)
             } catch {
-                self.emitNetResult(job: job, ok: false, error: error.localizedDescription)
+                var msg = error.localizedDescription
+                if let st = PrinterProbe.snmpPrinterStatus(ip: activeHost), !st.faults.isEmpty {
+                    msg += " (\(st.summary).)"
+                }
+                self.emitNetResult(job: job, ok: false, error: msg)
             }
         }
     }
@@ -3069,6 +3326,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             openLanQrScanner(id: id, promptText: promptText)
         } else if message.name == "pbJoinWifi", let dict = message.body as? [String: Any] {
             handleJoinWifi(dict: dict)
+        } else if message.name == "pbCheckPrinter", let dict = message.body as? [String: Any] {
+            handleCheckPrinter(dict: dict)
         } else if message.name == "pbOrientation", let mode = message.body as? String {
             DispatchQueue.main.async { [weak self] in self?.applyOrientationLock(mode) }
         } else if message.name == "pbGuestBridge" {
@@ -3113,6 +3372,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             completionHandler(savedAirPrintJson())
         case "__PBNet_list_sync__":
             completionHandler(tcpPrintersListJson())
+        case "__PBNet_scan_sync__":
+            completionHandler(startNetPrinterScan())
         case "__PBNet_addByIp_sync__":
             completionHandler(addTcpPrinterByIp(defaultText ?? ""))
         case "__PBNet_forget_sync__":

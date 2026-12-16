@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.192', date: '2026-12-16' },
   { version: '1.1.191', date: '2026-12-16' },
   { version: '1.1.190', date: '2026-12-15' },
   { version: '1.1.189', date: '2026-12-15' },
@@ -482,6 +483,19 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-16', title: 'Desktop 1.1.192, Android 1.2.106, iPad & iPhone 1.1.112 and 360 Arm Cam 1.0.12 / 1.0.13 & Website: saved before printing, your own live text on frames, iPad Epson Wi-Fi printer finder and updates only when you choose', for: ['website', 'app', 'android', 'ipad'], app: '1.1.192', android: '1.2.106', ipad: '1.1.112',
+    items: [
+      '💾 Laptop app: each guest’s finished photo and single shots are now saved on the laptop before their print is sent. If the booth page ever runs out of memory while printing, that guest’s photos are no longer lost. The print waits up to 10 seconds for the save, and saving a single photo never waits for a print.',
+      '🔔 Updates only happen when you choose. The laptop app (Windows and Mac) and the Android tablet app never download or install an update by themselves. Tap Download, then Restart now or Install now. Close the laptop app with an update waiting and it asks once: open App updates, or close without updating. On a Mac, tap Open installer to open the download.',
+      '🏷️ Your own frames can now show live text that updates by itself: today’s date, a print number such as 0001, the time, or the event name. Open Edit design, then Auto text, to place them on a frame. Copy to all frames puts the same text on every frame.',
+      '🖼️ Canva frames with sample pictures: more kinds of sample pictures now work, including a sky that fades to white and frames with leaves or flowers laid over a photo window. If a frame did not clear well before, upload it again.',
+      '🧑 Photographer Desk (laptop app): the face mask no longer drifts or zooms in while you drag a slider. Lifting Shadows, Blacks or Exposure inside a skin mask keeps natural skin colour. Smoothing, shine and redness are more natural, the quick-start mask buttons now replace the sliders instead of piling up, and the Texture, Clarity and Dehaze labels now point the right way.',
+      '🖨️ iPad with an Epson L8050 or other L-series printer: Setup, Printer has a new Find Wi-Fi printers button that looks for printers near the iPad, including a printer on its own Wi-Fi. The iPad now tells you when the printer is out of paper, out of ink, jammed or has its cover open. If one way of sending a photo does not work it tries the printer’s other way, and it no longer shows the misleading No AirPrint Printers Found message for these printers.',
+      '✅ iPad: new Check Printer & QR Ready button in Setup, Printer. Tap it before an event to check that the printer answers and that guests will be able to open their QR. If the iPad uses mobile data while joined to the printer’s own Wi-Fi, Setup now shows that guests can still get their QR online.',
+      '🎞️ 360 apps (Android tablet, iPad and the 360 Arm Cam apps): new Guest QR code choice in 360 Settings. One per video stays the default. Whole event gives one QR that opens a page with every video from the event, from the online gallery when you are online, or from the booth Wi-Fi.'
+    ]
+  },
   {
     date: '2026-12-16', title: 'Desktop 1.1.191, Android 1.2.105, iPad & iPhone 1.1.111 & Website: Canva frames with sample pictures, photo layer choice, tablet reconnect, steadier laptop app and AI skin masks', for: ['website', 'app', 'android', 'ipad'], app: '1.1.191', android: '1.2.105', ipad: '1.1.111',
     items: [

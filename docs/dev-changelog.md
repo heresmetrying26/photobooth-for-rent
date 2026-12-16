@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-16 - Release Desktop 1.1.192 / Android 1.2.106 / iPad & iPhone 1.1.112 / 360 Arm Cam Android 1.0.12 / iOS 1.0.13 / Website
+
+- **What went out:** everything committed but not released after 1.1.191, merged into main together: `ipad-printer-scan` (3b588f8f + eb9fe777), `save-before-print` (650e524f), `spin-event-qr` (3f742b4f), the Custom frames Auto text fields (98383c71, already on main), and the main-only commits b58e38e0 / ed2e9eec (manual-only updates, Desk mask zoom/skin, Canva gradient sky) and 1554433a / d65bddc7. Bumps: Desktop 1.1.191 -> 1.1.192, Android 1.2.105 -> 1.2.106 (versionCode 308), iPad & iPhone 1.1.111 -> 1.1.112 (build 121), 360 Arm Cam Android 1.0.11 -> 1.0.12, iOS 1.0.12 -> 1.0.13 (tags set the version). Not tagged: Roving, Print Helper, Rush ID.
+- **Not merged on purpose:** d6cb2982 (diagnostics log lines for Wi-Fi print jobs and printer-added-by-address). `ipad-printer-scan` already logs both with more detail (job time, device address), so the cherry-pick conflicted and was dropped.
+- **Merge notes:** generated booth bundles conflicted on every merge and were rebuilt with `npm run build` (never hand-merged). `netlify/lib/booth.mjs` was briefly committed with conflict markers after the iPad merge (3fbbd9e0 fixes it before any tag).
+- **Known failing tests, unchanged by this release:** `scripts/test-ipad-low-ram-print.mjs` (3 checks: `isDoubleStripDesign` not defined in the test harness, GIF collision-guard text) fails identically on main before the merges (d65bddc7). `scripts/test-epson-l8050.mjs` (3 checks: JFIF DPI writer wiring, 2x6 routing) fails identically on the `ipad-printer-scan` branch itself. Neither is a regression from merging; both need a follow-up.
+- **Checked here:** assemble-booth --check, test-booth-startup, test-updates-notes, test-save-before-print, test-spin-event-qr, test-update-never-auto-installs. Swift and Kotlin were not compiled on this laptop; nothing was run on a real laptop, iPad or tablet. The zero-gap Windows installer (installer.nsi) is NOT part of this release; it is stashed (`wip-zero-gap-updater-and-other-uncommitted`) because it was never run on a real install.
 ## 2026-12-16 - Custom frames: live Auto text fields (Date, Print No., Time, Event name) (unreleased)
 
 - **Ask (client):** wanted to upload custom designs into Step 1 (`#1 Design`) because Ready designs (receipts, newspaper, magazine, tickets) auto-fill incrementing print numbers (`#0001`) and dates, while uploaded custom frames in Step 2 (`Layout → Customised frames`) only saved static PNGs.

@@ -70,6 +70,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private let airprintNameKey = "pb4u_airprint_name"
     private let tcpPrintersKey = "pb4u_tcp_printers"
     private var netAddNote = ""
+    /// Printers typed in by IP that are still being checked (kept in memory only, so a check cut short by closing the app
+    /// never leaves a printer stuck on "Checking…").
+    private var netProbingIps = Set<String>()
     private let netAddNoteLock = NSLock()
     private var netScanning = false
     private var netScanSeq = 0
@@ -2403,8 +2406,23 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         return netScanning
     }
 
+    private func setNetProbing(_ ipPort: String, _ on: Bool) {
+        netAddNoteLock.lock()
+        if on { netProbingIps.insert(ipPort) } else { netProbingIps.remove(ipPort) }
+        netAddNoteLock.unlock()
+    }
+
     private func tcpPrintersListJson() -> String {
-        let obj: [String: Any] = ["printers": loadTcpPrinters(), "scanning": isNetScanning(), "addNote": getNetAddNote()]
+        netAddNoteLock.lock()
+        let probing = netProbingIps
+        netAddNoteLock.unlock()
+        let printers: [[String: Any]] = loadTcpPrinters().map { e in
+            guard let ip = e["ip"] as? String, probing.contains(ip) else { return e }
+            var c = e
+            c["probing"] = true
+            return c
+        }
+        let obj: [String: Any] = ["printers": printers, "scanning": isNetScanning(), "addNote": getNetAddNote()]
         guard let data = try? JSONSerialization.data(withJSONObject: obj, options: []),
               let str = String(data: data, encoding: .utf8) else {
             return "{\"printers\":[],\"scanning\":false}"
@@ -2561,13 +2579,16 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             let existing = list.remove(at: idx)
             list.insert(existing, at: 0)
         } else {
+            // Not a receipt printer until the probe says so: an Epson L8050 typed in here used to show as "Receipt (IP)" and
+            // got receipt data if it was tapped before the IPP / ESC/P-R check below finished.
             list.insert([
                 "ip": trimmed,
-                "name": "Receipt (\(trimmed))",
+                "name": "Wi-Fi printer (\(trimmed))",
                 "raw": true,
                 "usb": false
             ], at: 0)
         }
+        setNetProbing(trimmed, true)
         saveTcpPrinters(list)
         probeNetworkPrinter(trimmed)     // checks IPP (:631), ESC/P-R (:9100), and LPD (:515) for Epson L8050 / Wi-Fi printers
         return "ok"
@@ -2664,25 +2685,34 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         let host = String(ipPort.split(separator: ":", maxSplits: 1).first ?? Substring(ipPort))
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let ports = PrinterProbe.probePorts(ip: host)
-            if ports.ippPort > 0, let caps = IppNet.fetchCaps(ip: host, port: 631),
-               caps.formats.isEmpty || caps.formats.contains("image/jpeg") {
+            // A printer coming out of sleep can take more than one try to answer IPP; one slow answer used to drop an
+            // Epson L8050 on a router to the receipt / LPD path.
+            var caps: IppNet.Caps? = nil
+            if ports.ippPort > 0, case .ok(let c) = IppNet.reach(ip: host, port: 631, tries: 3) { caps = c }
+            if let caps = caps, caps.formats.isEmpty || caps.formats.contains("image/jpeg") {
                 DispatchQueue.main.async {
                     self?.applyIppCaps(ipPort, caps, lpdPort: ports.lpdPort, rawPort: ports.rawPort)
                 }
                 return
             }
-            if ports.lpdPort > 0 || ports.rawPort > 0 {
+            if ports.lpdPort > 0 || ports.rawPort > 0 || ports.ippPort > 0 {
                 let web = PrinterProbe.fetchWebModel(ip: host)
+                let model = web.model.isEmpty ? (caps?.model ?? "") : web.model
                 DispatchQueue.main.async {
-                    self?.applyEscprOrRawProbe(ipPort, host: host, ports: ports, model: web.model, vendorHint: web.vendorHint)
+                    self?.applyEscprOrRawProbe(ipPort, host: host, ports: ports, model: model, vendorHint: web.vendorHint)
                 }
                 return
             }
-            self?.setNetAddNote("Nothing at \(host) answered on the printing ports (631, 9100, 515). Check the printer is on, this iPad is on the same Wi-Fi, and Local Network access is allowed.")
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.setNetProbing(ipPort, false)
+                self.setNetAddNote("Nothing at \(host) answered on the printing ports (631, 9100, 515). Check the printer is on, this iPad is on the same Wi-Fi, and Local Network access is allowed.")
+            }
         }
     }
 
     private func applyIppCaps(_ ipPort: String, _ caps: IppNet.Caps, lpdPort: Int = 0, rawPort: Int = 0, bonjourName: String = "") {
+        setNetProbing(ipPort, false)
         setNetAddNote("")
         var list = loadTcpPrinters()
         guard let i = list.firstIndex(where: { ($0["ip"] as? String) == ipPort }) else { return }
@@ -2709,6 +2739,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     }
 
     private func applyEscprOrRawProbe(_ ipPort: String, host: String, ports: PrinterProbe.PortResult, model: String, vendorHint: String) {
+        setNetProbing(ipPort, false)
         setNetAddNote("")
         var list = loadTcpPrinters()
         guard let i = list.firstIndex(where: { ($0["ip"] as? String) == ipPort }) else { return }
@@ -2723,10 +2754,17 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             host == "192.168.223.1"
         )
         let lpdOnly = (ports.ippPort == 0 && ports.rawPort == 0 && ports.lpdPort > 0)
-        let escprNet = !isHp && !isBrother && (
-            (ports.rawPort > 0 && PrinterProbe.isEpsonLSeries(model)) ||
-            (lpdOnly && (isEpson || (model.isEmpty && vendorHint.isEmpty)))
+        // Epson's TM receipt printers also answer as "Epson": they stay receipt printers.
+        let isEpsonReceipt = model.range(of: "(^|[^A-Za-z0-9])TM-", options: [.regularExpression, .caseInsensitive]) != nil
+        // A device with the IPP port (631) open is an inkjet / photo printer, never a thermal receipt printer.
+        let ippPortOpen = ports.ippPort > 0
+        let escprNet = !isHp && !isBrother && !isEpsonReceipt && (ports.rawPort > 0 || ports.lpdPort > 0) && (
+            PrinterProbe.isEpsonLSeries(model) ||
+            (isEpson && (ippPortOpen || lpdOnly)) ||
+            (lpdOnly && model.isEmpty && vendorHint.isEmpty)
         )
+        // Not Epson's own print mode, but it does speak IPP: send photos the standard way (the print step asks it again).
+        let ippOnly = !escprNet && ippPortOpen && !isEpsonReceipt
         let isL8050 = PrinterProbe.isL8050Name(model)
 
         let displayName: String
@@ -2736,6 +2774,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             displayName = isHp ? "HP Wi-Fi Direct (\(host))" : (lpdOnly ? "Epson Wi-Fi Direct (\(host))" : "Epson / HP Wi-Fi Direct (\(host))")
         } else if escprNet {
             displayName = "Epson printer (\(host))"
+        } else if ippOnly {
+            displayName = "Wi-Fi printer (\(host))"
         } else {
             displayName = "Receipt (\(ipPort))"
         }
@@ -2752,6 +2792,12 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             e["lpd"] = (ports.lpdPort > 0)
             if isL8050 { e["epsonModel"] = "L8050" }
             if !model.isEmpty { e["dnssd"] = model }
+        } else if ippOnly {
+            e["raw"] = false
+            e["escpr"] = false
+            e["ipp"] = true
+            e["lpd"] = false
+            if isL8050 { e["epsonModel"] = "L8050" }
         } else {
             e["raw"] = true
             e["escpr"] = false

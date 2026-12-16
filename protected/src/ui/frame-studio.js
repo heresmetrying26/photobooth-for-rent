@@ -96,6 +96,7 @@ function fsImgToOverlay(el, W, H, id) {
 function fsSpotFromFrame(sp, W, H) {
   var r = fsQ(sp.r), odd = r === 90 || r === 270, wpx = sp.w * W, hpx = sp.h * H;
   var o = { k: 's', id: fsNext(), x: (sp.x + sp.w / 2) * W, y: (sp.y + sp.h / 2) * H, w: odd ? hpx : wpx, h: odd ? wpx : hpx, rot: fsDeg((sp.a || 0) + r), s: sp.s >= 1 ? Math.round(sp.s) : 0, round: !!sp.round, z: Math.round(sp.z || 0) };
+  if (sp.top) o.top = true;
   if (sp.k && sp.k.c) o.kc = { c: sp.k.c.slice(), t: sp.k.t };
   return o;
 }
@@ -108,6 +109,7 @@ function fsSpotToFrame(el, W, H) {
   o.x = fsRnd(o.x, 4); o.y = fsRnd(o.y, 4); o.w = fsRnd(o.w, 4); o.h = fsRnd(o.h, 4);
   if (q) o.r = q * 90;
   if (el.z) o.z = Math.round(el.z);
+  if (el.top) o.top = true;
   if (el.s >= 1) o.s = Math.round(el.s);
   if (el.round) o.round = true;
   if (el.kc && el.kc.c) o.k = { c: el.kc.c.slice(), t: el.kc.t };
@@ -883,6 +885,14 @@ async function fsLoadArtFile(s, file) {
     var url = await readImageFile(file, (typeof LOCALSHARE !== 'undefined' && LOCALSHARE) ? 3600 : 2400);
     var img = await loadImageUrl(url);
     if (fsS !== s) return;
+    var samplesCleared = false;
+    if ((s.doc.starter || !fsSpotsOf(s.doc).length) && typeof detectSpotsAuto === 'function' && typeof clearSamplePictureWindows === 'function') {
+      try {                                                    // sample pictures in the windows (Canva ...): clear them so the photo fills the whole window
+        var pa = detectSpotsAuto(img, { pictures: true });
+        if (pa.picture) { var sm = await clearSamplePictureWindows(url, img, pa); if (sm) { url = sm.url; img = sm.img; samplesCleared = true; } }
+      } catch (e2) { }
+      if (fsS !== s) return;
+    }
     var tok = 'art' + (++s.artSeq);
     s.arts[tok] = { img: img, id: '', url: url, name: String(file.name || 'Artwork').slice(0, 40) };
     fsEvictArts(s, tok);
@@ -894,7 +904,7 @@ async function fsLoadArtFile(s, file) {
     var found = 0;
     if (wasStarter || !fsSpotsOf(d).length) found = fsDetect(s, true);
     fsCommit(s); fsChanged(s, { base: true });
-    fsToast(found ? ('Artwork added. Found ' + found + ' photo spot' + (found === 1 ? '' : 's') + '.') : 'Artwork added. Use ✨ Find photo spots, or place the boxes yourself.', 5000);
+    fsToast(found ? ('Artwork added. Found ' + found + ' photo spot' + (found === 1 ? '' : 's') + '.' + (samplesCleared ? ' The sample pictures in the windows were cleared.' : '')) : 'Artwork added. Use ✨ Find photo spots, or place the boxes yourself.', 5000);
   } catch (e) { fsToast((e && e.message) || 'That picture could not be opened.', 4500); }
 }
 function fsEvictArts(s, keep) {                           // keep memory small: at most the 3 most recent pictures can be undone back to

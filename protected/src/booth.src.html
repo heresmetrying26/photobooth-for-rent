@@ -32121,6 +32121,14 @@
                     <button type="button" class="spot-quick-chip" data-spot-shape="circle">&#9679; Circle</button>
                   </div>
                 </div>
+                <div class="spot-photo-ctrl">
+                  <span class="spot-shot-title">Layer</span>
+                  <div class="spot-shot-chips" id="spotLayerChips">
+                    <button type="button" class="spot-quick-chip active" data-spot-layer="behind" title="The frame artwork stays in front of this photo (the usual way)">&#11015; Behind frame</button>
+                    <button type="button" class="spot-quick-chip" data-spot-layer="front" title="This photo sits on top of the frame artwork, over its whole box">&#11014; In front of frame</button>
+                  </div>
+                </div>
+                <p class="panel-hint" style="margin:-2px 0 0;font-size:11.5px;"><b>In front of frame</b> shows this photo over the artwork, across its whole box (to cover a sample picture, or to lay a photo over a border or another photo's frame). Resize the box to cover what you want.</p>
                 <div class="spot-box-acts">
                   <button type="button" class="action-btn" id="spotSnap"
                     title="Fit this box to the photo window under it: edges, size and tilt">&#129522; Fit to window</button>
@@ -32155,7 +32163,7 @@
                   </div>
                   <div class="spot-adv-card">
                     <p class="sub-label">Copy, split &amp; overlap</p>
-                    <p class="panel-hint" style="margin:0 0 6px;font-size:11.5px;">Frame PNG artwork always stays in front automatically. Use <b>Front / Back</b> only when two photo boxes overlap each other.</p>
+                    <p class="panel-hint" style="margin:0 0 6px;font-size:11.5px;">Frame PNG artwork stays in front of the photos unless a box is set to <b>In front of frame</b> (Layer, above). <b>Front / Back</b> says which photo wins where two photo boxes overlap each other.</p>
                     <div class="decor-btns">
                       <button type="button" class="action-btn" id="spotCopy"
                         title="Make another box the same size and tilt as a new shot">Copy as new shot</button>
@@ -46194,6 +46202,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (s.round) o.round = true;
           if (s.s) o.s = Number(s.s) || 0;
           if (s.z) o.z = Number(s.z) || 0;
+          if (s.top) o.top = true;
           if (s.k && Array.isArray(s.k.c) && s.k.c.length === 3) {
             o.k = { c: s.k.c.map(function (n) { return Math.max(0, Math.min(255, Math.round(Number(n) || 0))); }), t: Math.max(5, Math.min(90, Math.round(Number(s.k.t) || 26))) };
           }
@@ -46851,7 +46860,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try {
           var url = await readImageFile(file, (typeof LOCALSHARE !== 'undefined' && LOCALSHARE) ? 2400 : 1800);
           var img = await loadImageUrl(url);
-          var auto = (typeof detectSpotsAuto === 'function') ? detectSpotsAuto(img) : { spots: [], key: null };
+          var auto = (typeof detectSpotsAuto === 'function') ? detectSpotsAuto(img, { pictures: true }) : { spots: [], key: null };
+          if (auto.picture) {                                     // sample pictures in the windows: clear them, then scan the cleared artwork
+            var gfSmp = await clearSamplePictureWindows(url, img, auto);
+            if (gfSmp) { url = gfSmp.url; img = gfSmp.img; }
+            auto = detectSpotsAuto(img);
+          }
           var spots = Array.isArray(auto.spots) ? auto.spots.slice() : [];
           var see = (typeof seeThroughShare === 'function') ? seeThroughShare(img) : 0;
           var spotsArea = 0;
@@ -84423,6 +84437,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try {
           var dataUrl = await readImageFile(file, LOCALSHARE ? 3000 : 2200);
           var img = await loadImageUrl(dataUrl);
+          var pmSamples = false;
+          try {
+            // Sample pictures in the windows (Canva ...): clear them so the photo fills the whole window.
+            if (seeThroughShare(img) < 0.03) {
+              var pmAuto = detectSpotsAuto(img, { pictures: true });
+              if (pmAuto.picture) { var pmSmp = await clearSamplePictureWindows(dataUrl, img, pmAuto); if (pmSmp) { dataUrl = pmSmp.url; img = pmSmp.img; pmSamples = true; } }
+            }
+          } catch (e) { }
           var aid = await addAsset(dataUrl, null, img);
           var isStrip = (img.width / Math.max(1, img.height)) < 0.45;
           var cw = isStrip ? 600 : (img.width > img.height ? 1800 : 1200);
@@ -84470,7 +84492,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           pmRefreshAllUi();
           showToast(
             detected.length
-              ? ('PNG frame loaded (' + detected.length + ' spot' + (detected.length === 1 ? '' : 's') + (hasWhite ? (detected.key ? ', window colour boxes knocked out' : ', white boxes knocked out') : '') + ').')
+              ? ('PNG frame loaded (' + detected.length + ' spot' + (detected.length === 1 ? '' : 's') + (hasWhite ? (detected.key ? ', window colour boxes knocked out' : ', white boxes knocked out') : '') + (pmSamples ? ', sample pictures cleared' : '') + ').')
               : 'PNG overlay uploaded — adjust or add photo spots.',
             3500
           );
@@ -110626,7 +110648,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return cv;
       }
       function partsPackRaw(raw, mw, mh) {
-        const out = { raw: raw, w: mw, h: mh, _built: {} };
+        const out = { _raw: raw, _w: mw, _h: mh, _built: {} };
         Object.keys(raw || {}).forEach((k) => { out[k] = partsAlphaCanvas(raw[k], mw, mh); });
         if (raw && raw.f && raw.k) {
           const comb = new Uint8Array(raw.f.length);
@@ -119706,6 +119728,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (src.a) c.a = src.a;
         if (src.r) c.r = normalizeSpotRot(src.r);
         if (src.z) c.z = src.z;
+        if (src.top) c.top = true;
         if (src.k && Array.isArray(src.k.c)) c.k = { c: src.k.c.slice(), t: src.k.t };
         if (src.round) c.round = true;
         if (samePhoto) {
@@ -119878,7 +119901,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         for (d = mid - 0.5; d <= mid + 0.5; d += 0.05) { var f2 = fit(d); if (f2.area < best.area) best = f2; }
         return best;
       }
-      function detectSpots(img, key) {
+      function detectSpots(img, key, mk) {
+        // mk (optional): builds the window mask itself, from the scanned pixels, in place of white / see-through / the window colour
+        // (used to find sample-picture boxes). Its boxes are not snapped to the full-size picture afterwards.
         // Scanned at up to 1600 px: thin dividers between photo boxes (a few px
         // in the original) blur into white on a smaller copy and boxes merge.
         var S = 1600, sc = Math.min(1, S / Math.max(img.width, img.height));
@@ -119887,7 +119912,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
         var d = x.getImageData(0, 0, w, h).data;
         var cls = new Uint8Array(n);   // 0 design, 1 see-through, 2 white (or the picked window colour)
-        for (var i = 0; i < n; i++) {
+        if (mk) cls = mk(d, w, h);
+        else for (var i = 0; i < n; i++) {
           var r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], a = d[i * 4 + 3];
           if (a < 60) cls[i] = 1;
           else if (slotPixel(r, g, b, a, key)) cls[i] = 2;
@@ -119898,6 +119924,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // windows) joins them into one blob and is thrown out. Cut the thin parts off (a morphological opening)
         // for the blobs that were thrown out, and look at what is left.
         if (rej) scan(openMask(), false);
+        if (mk) return sortSpots(spots).slice(0, MAX_SPOTS).map(function (sp) { var o = { x: sp.x, y: sp.y, w: sp.w, h: sp.h }; if (sp.a) o.a = sp.a; if (sp.round) o.round = true; return o; });
         return refineSpots(img, sortSpots(spots).slice(0, MAX_SPOTS), key);
         function openMask() {
           var out = new Uint8Array(n), R = Math.max(3, Math.round(Math.min(w, h) * 0.025)), kk, i;
@@ -120165,7 +120192,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function spotsAreaSum(list) { var a = 0; list.forEach(function (s) { a += s.w * s.h; }); return a; }
       // The normal scan (white / see-through) first. When it finds little, try the flat colours of the design as the
       // window colour and keep the one that makes the most photo window area. Returns { spots, key } (key null = white).
-      function detectSpotsAuto(img) {
+      // opts.pictures: the caller can replace the artwork (an upload), so a design of sample pictures (see findPictureWindows) may come
+      // back as { spots, key: null, picture: { bg } }: clear those boxes with clearSamplePictures, then scan the cleared artwork again.
+      function detectSpotsAuto(img, opts) {
+        var plain = detectSpotsAutoPlain(img);
+        if (opts && opts.pictures) {
+          try { var pic = pictureWindowsResult(img, plain); if (pic) return pic; } catch (e) { }
+        }
+        return plain;
+      }
+      function detectSpotsAutoPlain(img) {
         var white = detectSpots(img), wArea = spotsAreaSum(white);
         if (wArea >= 0.15) return { spots: white, key: null };
         var best = null, found = [];
@@ -120231,15 +120267,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             var i = (py * W + px) * 4;
             return slotPixel(d[i], d[i + 1], d[i + 2], d[i + 3], key);
           };
+          // A see-through window is only as big as its see-through part: white paper next to it is not part of the window.
+          var openTr = function (px, py) { return d[(py * W + px) * 4 + 3] < 60; };
+          var cur = open;
           var share = function (horiz, at, from, to) {
             var n = 0, t = 0;
-            for (var v = from; v <= to; v += 2) { t++; if (horiz ? open(v, at) : open(at, v)) n++; }
+            for (var v = from; v <= to; v += 2) { t++; if (horiz ? cur(v, at) : cur(at, v)) n++; }
             return t ? n / t : 0;
           };
           return spots.map(function (sp) {
             if (sp._exact) { var o = { x: sp.x, y: sp.y, w: sp.w, h: sp.h }; if (sp.a) o.a = sp.a; if (sp.round) o.round = true; return o; }
             var x0 = Math.round(sp.x * W), y0 = Math.round(sp.y * H), x1 = Math.round((sp.x + sp.w) * W) - 1, y1 = Math.round((sp.y + sp.h) * H) - 1;
             var lim = Math.ceil(Math.max(W, H) * 0.02);
+            cur = d[(Math.min(H - 1, Math.max(0, Math.round((y0 + y1) / 2))) * W + Math.min(W - 1, Math.max(0, Math.round((x0 + x1) / 2)))) * 4 + 3] < 60 ? openTr : open;
             for (var k = 0; k < lim && y0 > 0 && share(true, y0 - 1, x0, x1) > 0.6; k++) y0--;
             for (k = 0; k < lim && y1 < H - 1 && share(true, y1 + 1, x0, x1) > 0.6; k++) y1++;
             for (k = 0; k < lim && x0 > 0 && share(false, x0 - 1, y0, y1) > 0.6; k++) x0--;
@@ -120258,6 +120298,174 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           a = a.filter(function (s) { return row.indexOf(s) < 0; });
         }
         return out;
+      }
+      // ---- Sample pictures in the photo windows (Canva and other template sites) ----
+      // Many templates draw a sample picture in every photo window: a pale sky, white clouds, green hills. The window colour scan finds
+      // only the flat sky (or, on white paper, only the clouds), so the guest's photo would sit in that part and the hills would print
+      // over it. When the design is made of box-shaped pictures on a plain paper colour, find the WHOLE picture boxes instead and clear
+      // them (see clearSamplePictures), so the photo fills the window. Only used when the caller can replace the artwork (an upload).
+      // The paper colour around the design: the commonest colour along the picture's edge (null when there is none, or it is see-through).
+      function sampleEdgeColour(d, w, h) {
+        var bins = {}, ring = 0, best = null, bestN = 0, k, x, y;
+        var add = function (px, py) {
+          var i = (py * w + px) * 4; ring++;
+          if (d[i + 3] < 200) return;
+          var key = (d[i] >> 5) * 64 + (d[i + 1] >> 5) * 8 + (d[i + 2] >> 5), e = bins[key];
+          if (!e) e = bins[key] = { n: 0, r: 0, g: 0, b: 0 };
+          e.n++; e.r += d[i]; e.g += d[i + 1]; e.b += d[i + 2];
+        };
+        for (x = 0; x < w; x++) { add(x, 0); add(x, 1); add(x, h - 1); add(x, h - 2); }
+        for (y = 2; y < h - 2; y++) { add(0, y); add(1, y); add(w - 1, y); add(w - 2, y); }
+        for (k in bins) if (bins[k].n > bestN) { bestN = bins[k].n; best = bins[k]; }
+        if (!best || bestN < ring * 0.5) return null;
+        return [Math.round(best.r / best.n), Math.round(best.g / best.n), Math.round(best.b / best.n)];
+      }
+      // Picture colour: not the paper round the design and not white (a white photo border or a cloud is not "more picture").
+      function isSampleArt(r, g, b, a, bg) {
+        if (a < 200) return false;
+        if (keyDist(r, g, b, { c: bg }) <= 34) return false;
+        return !(Math.min(r, g, b) > 228 && Math.max(r, g, b) - Math.min(r, g, b) < 24);
+      }
+      // 2 = picture pixel, 0 = anything else. Small enclosed gaps in a picture (a white cloud in a sky) count as picture; a big enclosed
+      // gap (the inside of a border line round the whole card) does not, so the windows inside it are still found.
+      function pictureWindowMask(d, w, h, bg) {
+        var n = w * h, art = new Uint8Array(n), i, p, c, cx, head, tail;
+        for (i = 0; i < n; i++) art[i] = isSampleArt(d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3], bg) ? 1 : 0;
+        var q = new Int32Array(n), lab = new Int32Array(n), areas = [0], nl = 0;
+        for (p = 0; p < n; p++) {                              // each picture area: its label and size
+          if (!art[p] || lab[p]) continue;
+          nl++; head = 0; tail = 0; q[tail++] = p; lab[p] = nl;
+          while (head < tail) {
+            c = q[head++]; cx = c % w;
+            if (cx > 0 && art[c - 1] && !lab[c - 1]) { lab[c - 1] = nl; q[tail++] = c - 1; }
+            if (cx < w - 1 && art[c + 1] && !lab[c + 1]) { lab[c + 1] = nl; q[tail++] = c + 1; }
+            if (c >= w && art[c - w] && !lab[c - w]) { lab[c - w] = nl; q[tail++] = c - w; }
+            if (c < n - w && art[c + w] && !lab[c + w]) { lab[c + w] = nl; q[tail++] = c + w; }
+          }
+          areas[nl] = tail;
+        }
+        var out = new Uint8Array(n), seen = new Uint8Array(n);
+        for (p = 0; p < n; p++) if (art[p]) out[p] = 2;
+        var flood = function (s0, collect) {                   // the not-picture area round s0 (4-connected); returns its size
+          head = 0; tail = 0; q[tail++] = s0; seen[s0] = 1;
+          var owner = 0;
+          while (head < tail) {
+            c = q[head++]; cx = c % w;
+            if (collect) {
+              if (cx > 0 && lab[c - 1]) owner = owner || lab[c - 1];
+              if (cx < w - 1 && lab[c + 1]) owner = owner || lab[c + 1];
+              if (c >= w && lab[c - w]) owner = owner || lab[c - w];
+              if (c < n - w && lab[c + w]) owner = owner || lab[c + w];
+            }
+            if (cx > 0 && !art[c - 1] && !seen[c - 1]) { seen[c - 1] = 1; q[tail++] = c - 1; }
+            if (cx < w - 1 && !art[c + 1] && !seen[c + 1]) { seen[c + 1] = 1; q[tail++] = c + 1; }
+            if (c >= w && !art[c - w] && !seen[c - w]) { seen[c - w] = 1; q[tail++] = c - w; }
+            if (c < n - w && !art[c + w] && !seen[c + w]) { seen[c + w] = 1; q[tail++] = c + w; }
+          }
+          return owner;
+        };
+        for (i = 0; i < w; i++) { if (!art[i] && !seen[i]) flood(i, false); var bi = (h - 1) * w + i; if (!art[bi] && !seen[bi]) flood(bi, false); }
+        for (i = 0; i < h; i++) { var li = i * w, ri = i * w + w - 1; if (!art[li] && !seen[li]) flood(li, false); if (!art[ri] && !seen[ri]) flood(ri, false); }
+        for (p = 0; p < n; p++) {                              // what the outside flood did not reach: holes
+          if (art[p] || seen[p]) continue;
+          var owner2 = flood(p, true), size = tail;
+          if (owner2 && size <= 0.3 * areas[owner2]) for (var k2 = 0; k2 < size; k2++) out[q[k2]] = 2;
+        }
+        return out;
+      }
+      // Share of a window's pixels that are within a small distance of its commonest colour: ~1 for a flat window, well under 0.8 for a picture.
+      function windowDominance(d, w, h, sp) {
+        var cx = (sp.x + sp.w / 2) * w, cy = (sp.y + sp.h / 2) * h, hw = sp.w * w / 2, hh = sp.h * h / 2;
+        var a = (sp.a || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+        var ex = Math.abs(c) * hw + Math.abs(s) * hh, ey = Math.abs(s) * hw + Math.abs(c) * hh;
+        var x0 = Math.max(0, Math.floor(cx - ex)), x1 = Math.min(w - 1, Math.ceil(cx + ex)), y0 = Math.max(0, Math.floor(cy - ey)), y1 = Math.min(h - 1, Math.ceil(cy + ey));
+        var bins = {}, total = 0, best = null, bestN = 0, k, x, y, i;
+        var inside = function (px, py) {
+          var dx = px + 0.5 - cx, dy = py + 0.5 - cy, lx = dx * c + dy * s, ly = -dx * s + dy * c;
+          if (sp.round) return (lx * lx) / (hw * hw) + (ly * ly) / (hh * hh) <= 1;
+          return Math.abs(lx) <= hw && Math.abs(ly) <= hh;
+        };
+        for (y = y0; y <= y1; y += 2) for (x = x0; x <= x1; x += 2) {
+          if (!inside(x, y)) continue;
+          i = (y * w + x) * 4; if (d[i + 3] < 200) continue;
+          total++;
+          var key = (d[i] >> 5) * 64 + (d[i + 1] >> 5) * 8 + (d[i + 2] >> 5), e = bins[key];
+          if (!e) e = bins[key] = { n: 0, r: 0, g: 0, b: 0 };
+          e.n++; e.r += d[i]; e.g += d[i + 1]; e.b += d[i + 2];
+        }
+        for (k in bins) if (bins[k].n > bestN) { bestN = bins[k].n; best = bins[k]; }
+        if (!best || !total) return 1;
+        var ref = { c: [best.r / best.n, best.g / best.n, best.b / best.n] }, near = 0;
+        for (y = y0; y <= y1; y += 2) for (x = x0; x <= x1; x += 2) {
+          if (!inside(x, y)) continue;
+          i = (y * w + x) * 4; if (d[i + 3] < 200) continue;
+          if (keyDist(d[i], d[i + 1], d[i + 2], ref) <= 40) near++;
+        }
+        return near / total;
+      }
+      // The whole picture boxes of a design made of sample pictures on plain paper: { spots, bg } or null.
+      function findPictureWindows(img) {
+        var bg = null, cap = null;
+        var mk = function (d, w, h) { cap = { d: d, w: w, h: h }; bg = sampleEdgeColour(d, w, h); return bg ? pictureWindowMask(d, w, h, bg) : new Uint8Array(w * h); };
+        var list = detectSpots(img, { c: [0, 0, 0], t: 0 }, mk);   // (the dummy colour only keeps the white-area splitting off)
+        if (!bg || !cap || !list.length) return null;
+        list = list.filter(function (sp) { return windowDominance(cap.d, cap.w, cap.h, sp) <= 0.72; });   // a flat box is no picture
+        var big = 0; list.forEach(function (sp) { big = Math.max(big, sp.w * sp.h); });
+        list = list.filter(function (sp) { return sp.w * sp.h >= big * 0.12; });                        // a small box is a sticker or a label
+        return list.length ? { spots: list, bg: bg } : null;
+      }
+      // Share of box e that lies inside box p (straight boxes; a slightly turned window is close enough for this).
+      function boxShareInside(e, p) {
+        var ox = Math.min(e.x + e.w, p.x + p.w) - Math.max(e.x, p.x), oy = Math.min(e.y + e.h, p.y + p.h) - Math.max(e.y, p.y);
+        return ox > 0 && oy > 0 ? (ox * oy) / Math.max(1e-9, e.w * e.h) : 0;
+      }
+      // Is this frame a design of sample pictures? Then the picture boxes replace what the normal scan found (a sky, or clouds), which must
+      // lie inside them. Returns { spots, key: null, picture: { bg } }, or null to keep the normal result.
+      function pictureWindowsResult(img, plain) {
+        var E = plain.spots || [];
+        if (!plain.key && spotsAreaSum(E) >= 0.15) return null;                                  // plenty of white / see-through windows already
+        var P = findPictureWindows(img);
+        if (!P) return null;
+        // Two or more similar boxes: one big picture box holding the real windows is a panel, not sample pictures.
+        if (P.spots.length < 2 || spotsAreaSum(P.spots) < 0.04) return null;
+        if (!E.length) {                                                               // nothing else to go by: the boxes must be about the same size (a strip's windows)
+          var pmin = 1, pmax = 0;
+          P.spots.forEach(function (sp) { pmin = Math.min(pmin, sp.w * sp.h); pmax = Math.max(pmax, sp.w * sp.h); });
+          if (pmin < pmax * 0.45) return null;
+        }
+        if (E.length) {
+          // what the normal scan found (a sky, some clouds, a strip of hills) must lie inside the picture boxes
+          var inside = E.filter(function (e) { return P.spots.some(function (p) { return boxShareInside(e, p) >= 0.7; }); }).length;
+          if (inside < Math.ceil(E.length * 0.7)) return null;
+          // A window with a ring of another colour all round it (a frame border or a coloured panel) is a panel holding the real window,
+          // not a sample picture (a sky runs to the picture's edge on at least one side).
+          for (var pi = 0; pi < P.spots.length; pi++) {
+            var pp = P.spots[pi], es = E.filter(function (e) { return boxShareInside(e, pp) >= 0.7; });
+            if (!es.length) continue;
+            var ex0 = 1, ey0 = 1, ex1 = 0, ey1 = 0;
+            es.forEach(function (e) { ex0 = Math.min(ex0, e.x); ey0 = Math.min(ey0, e.y); ex1 = Math.max(ex1, e.x + e.w); ey1 = Math.max(ey1, e.y + e.h); });
+            var ring = [(ex0 - pp.x) / pp.w, (pp.x + pp.w - ex1) / pp.w, (ey0 - pp.y) / pp.h, (pp.y + pp.h - ey1) / pp.h].filter(function (m) { return m >= 0.06; }).length;
+            if (ring === 4 && spotsAreaSum(es) / (pp.w * pp.h) >= 0.35) return null;
+          }
+        }
+        return { spots: P.spots, key: null, picture: { bg: P.bg } };
+      }
+      // Makes the windows see-through in pixel data (RGBA, W x H): everything inside each box (or inside its circle), and the clearly-picture
+      // pixels in a 2 px rim round it (a soft edge of the sample picture). White photo borders and the paper colour round it stay.
+      function clearSamplePictures(d, W, H, spots, bg) {
+        spots.forEach(function (sp) {
+          var cx = (sp.x + sp.w / 2) * W, cy = (sp.y + sp.h / 2) * H, hw = sp.w * W / 2, hh = sp.h * H / 2;
+          var a = (sp.a || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+          var ex = Math.abs(c) * hw + Math.abs(s) * hh + 3, ey = Math.abs(s) * hw + Math.abs(c) * hh + 3;
+          var x0 = Math.max(0, Math.floor(cx - ex)), x1 = Math.min(W - 1, Math.ceil(cx + ex)), y0 = Math.max(0, Math.floor(cy - ey)), y1 = Math.min(H - 1, Math.ceil(cy + ey));
+          for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
+            var dx = x + 0.5 - cx, dy = y + 0.5 - cy, lx = Math.abs(dx * c + dy * s), ly = Math.abs(-dx * s + dy * c), i = (y * W + x) * 4, inBox, inRim;
+            if (sp.round) { inBox = (lx * lx) / (hw * hw) + (ly * ly) / (hh * hh) <= 1; inRim = (lx * lx) / ((hw + 2) * (hw + 2)) + (ly * ly) / ((hh + 2) * (hh + 2)) <= 1; }
+            else { inBox = lx <= hw && ly <= hh; inRim = lx <= hw + 2 && ly <= hh + 2; }
+            if (inBox) d[i + 3] = 0;
+            else if (inRim && isSampleArt(d[i], d[i + 1], d[i + 2], d[i + 3], bg)) d[i + 3] = 0;
+          }
+        });
       }
       // A spot in pixels of a W x H frame: centre, size, angle (radians).
       // Drawing order of a frame's spots: lowest layer first (section z-order when spliced, then spot.z, then its number).
@@ -120466,7 +120674,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
       function spotsKey(f) {
         var sk = (f && Array.isArray(f.spots) ? f.spots : []).map(function (s) {
-          return [s.x, s.y, s.w, s.h].map(function (v) { return v.toFixed(4); }).join(',') + (s.a ? '@' + s.a : '') + (s.r ? 'r' + normalizeSpotRot(s.r) : '') + (s.z ? '^' + s.z : '') + (s.k && s.k.c ? 'k' + s.k.c.join('.') : '') + (s.round ? 'o' : '');
+          return [s.x, s.y, s.w, s.h].map(function (v) { return v.toFixed(4); }).join(',') + (s.a ? '@' + s.a : '') + (s.r ? 'r' + normalizeSpotRot(s.r) : '') + (s.z ? '^' + s.z : '') + (s.k && s.k.c ? 'k' + s.k.c.join('.') : '') + (s.round ? 'o' : '') + (s.top ? 'T' : '');
         }).join(';') + (f && f.key ? '#' + f.key.c.join('.') + ':' + f.key.t : '');
         if (f && Array.isArray(f.sections) && hasAnySplice(f.sections)) {
           var ak = f.sections.map(function (sec, idx) {
@@ -120615,21 +120823,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function drawFrameInto(ctx, f, x, y, w, h, shots, opts) {
         var art = frameArt(f, opts), pairs = framePairs(f), masks = art ? frameMasks(f, art, opts) : null;
         var fast = !!(opts && opts.fast);
-        spotOrder(f).forEach(function (i) {
+        // A spot set to "In front of frame" is drawn after the artwork, over its whole box; the others sit behind it, in their windows.
+        var drawSpot = function (i, onTop) {
           var sp = f.spots[i];
           var si = pairs ? pairs[i] : i;
           var shot = shots[si] || shots[si % Math.max(1, shots.length)];
-          var g = spotPx(sp, w, h), mask = masks && masks.list[i];
+          var g = spotPx(sp, w, h), mask = (masks && !onTop) ? masks.list[i] : null;
           var rotDeg = normalizeSpotRot(sp.r), quarter = (rotDeg === 90 || rotDeg === 270);
           var drawW = quarter ? g.h : g.w, drawH = quarter ? g.w : g.h;
           // With its window known, the photo is drawn slightly bigger (covers soft
           // window corners) and then cut to the window, so it never spills over or zooms heads out.
-          var e = mask ? Math.max(2, Math.max(g.w, g.h) * 0.008) : (fast ? 0 : Math.max(1, w * 0.003));
+          var e = mask ? Math.max(2, Math.max(g.w, g.h) * 0.008) : ((fast || onTop) ? 0 : Math.max(1, w * 0.003));
           var paint = function (c2, ox, oy) {
             c2.save(); c2.translate(ox + g.cx, oy + g.cy);
             if (g.a || rotDeg) c2.rotate(g.a + rotDeg * Math.PI / 180);
             if (sp.round) { c2.beginPath(); c2.ellipse(0, 0, drawW / 2 + e, drawH / 2 + e, 0, 0, Math.PI * 2); c2.clip(); }   // a round spot: the photo is a circle
-            else if (!mask && fast) { c2.beginPath(); c2.rect(-drawW / 2, -drawH / 2, drawW, drawH); c2.clip(); }
+            else if (!mask && (fast || onTop)) { c2.beginPath(); c2.rect(-drawW / 2, -drawH / 2, drawW, drawH); c2.clip(); }
             if (shot) {
               if (BOX_PROBE && BOX_PROBE.set.has(shot) && drawW > 0 && drawH > 0) {
                 if (!BOX_PROBE.aspect) BOX_PROBE.aspect = drawW / drawH;
@@ -120640,7 +120849,16 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             else { c2.fillStyle = '#e8e2d8'; c2.fillRect(-drawW / 2 - e, -drawH / 2 - e, drawW + 2 * e, drawH + 2 * e); }
             c2.restore();
           };
-          if (!mask) { paint(ctx, x, y); return; }
+          if (!mask) {
+            paint(ctx, x, y);
+            if (onTop && shot && typeof shot._shotIndex === 'number' && !BOX_PROBE && (ctx.canvas === previewCanvas || (ctx.canvas && ctx.canvas._recordSlots))) {
+              ctx.save(); ctx.translate(x + g.cx, y + g.cy);
+              if (g.a || rotDeg) ctx.rotate(g.a + rotDeg * Math.PI / 180);
+              recordShotSlotBox(shot._shotIndex, ctx, -drawW / 2, -drawH / 2, drawW, drawH);
+              ctx.restore();
+            }
+            return;
+          }
           // Work only in the area around this spot (its turned box plus the bleed).
           var ca = Math.abs(Math.cos(g.a)), sa = Math.abs(Math.sin(g.a));
           var hw = ((g.w + 2 * e) * ca + (g.h + 2 * e) * sa) / 2 + 2, hh = ((g.w + 2 * e) * sa + (g.h + 2 * e) * ca) / 2 + 2;
@@ -120667,10 +120885,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             recordShotSlotBox(shot._shotIndex, ctx, -drawW / 2, -drawH / 2, drawW, drawH);
             ctx.restore();
           }
-        });
+        };
+        var order = spotOrder(f);
+        order.forEach(function (i) { if (!f.spots[i].top) drawSpot(i, false); });
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = fast ? 'medium' : 'high';
         if (art) ctx.drawImage(art.punched, x, y, w, h);
         else { ctx.save(); ctx.strokeStyle = '#999'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); ctx.restore(); }
+        order.forEach(function (i) { if (f.spots[i].top) drawSpot(i, true); });
         if (f) drawFrameOverlaysList(ctx, frameOverlayList(f), x, y, w, h);
       }
       function sheetItemSize(it) {
@@ -121812,6 +122033,22 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           framesChanged({ layout: 'myframe', spotOnly: true });
         });
       });
+      // Layer for the selected spot: behind the frame artwork (usual) or in front of it, over the whole box.
+      Array.prototype.forEach.call(document.querySelectorAll('#spotLayerChips [data-spot-layer]'), function (b) {
+        b.addEventListener('click', function () {
+          var f = spotEdit && frameById(spotEdit.f), s = f && f.spots[spotEdit.sel];
+          if (!s) { showToast('Tap a box first.'); return; }
+          if (b.getAttribute('data-spot-layer') === 'front') s.top = true; else delete s.top;
+          framesChanged({ layout: 'myframe', spotOnly: true });
+          showToast(s.top ? 'Photo ' + (spotEdit.sel + 1) + ' is in front of the frame artwork.' : 'Photo ' + (spotEdit.sel + 1) + ' is behind the frame artwork.', 2400);
+        });
+      });
+      function refreshSpotLayerUI() {
+        var f = spotEdit && frameById(spotEdit.f), s = f && f.spots[spotEdit.sel];
+        Array.prototype.forEach.call(document.querySelectorAll('#spotLayerChips [data-spot-layer]'), function (b) {
+          b.classList.toggle('active', !!s && (b.getAttribute('data-spot-layer') === 'front') === !!s.top);
+        });
+      }
       function refreshSpotShapeUI() {
         var f = spotEdit && frameById(spotEdit.f), s = f && f.spots[spotEdit.sel];
         Array.prototype.forEach.call(document.querySelectorAll('#spotShapeChips [data-spot-shape]'), function (b) {
@@ -121882,6 +122119,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var lx = -g.w / 2 + g.w * (c + 0.5) / nx, ly = -g.h / 2 + g.h * (r + 0.5) / ny, part = { a: sp.a || 0 };
           if (sp.r) part.r = normalizeSpotRot(sp.r);
           if (sp.z) part.z = sp.z;
+          if (sp.top) part.top = true;
           if (sp.s) part.s = sp.s;
           setSpotPx(part, f, g.cx + lx * ca - ly * sa, g.cy + lx * sa + ly * ca, g.w / nx, g.h / ny);
           if (!part.a) delete part.a;
@@ -121999,6 +122237,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (advDet && spotEdit && spotEdit.pick) advDet.open = true;
         try { refreshKeyUI(); } catch (e) { }
         try { refreshSpotShapeUI(); } catch (e) { }
+        try { refreshSpotLayerUI(); } catch (e) { }
         try { refreshSpotSecUI(); } catch (e) { }
         var totalShots = f ? frameShotCount(f) : 0;
         var badge = document.getElementById('spotShotBadge');
@@ -122370,6 +122609,31 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // ---- Upload: frames with boxes become "My frame"; anything else is an overlay ----
       function loadImageUrl(url) {
         return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('That image could not be opened.')); }; im.src = url; });
+      }
+      // An upload whose photo windows hold sample pictures (a Canva sky and hills ...): detectSpotsAuto(img, { pictures: true }) says so with
+      // auto.picture. Returns the artwork with those windows cleared as { url, img } (the photo then fills the whole window), or null
+      // when there is nothing to clear or it cannot be done (the caller then scans the artwork as it was).
+      async function clearSamplePictureWindows(url, img, auto) {
+        try {
+          if (!auto || !auto.picture || !auto.spots || !auto.spots.length) return null;
+          var W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+          var c = document.createElement('canvas'); c.width = W; c.height = H;
+          var x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+          var id = x.getImageData(0, 0, W, H);
+          clearSamplePictures(id.data, W, H, auto.spots, auto.picture.bg);
+          x.putImageData(id, 0, 0);
+          var out = c.toDataURL('image/png'), sc = 1, tries = 0;
+          while (out.length > 3400000 && tries < 8) {            // the server's picture size limit: shrink in small steps
+            sc *= 0.88; tries++;
+            var c2 = document.createElement('canvas'); c2.width = Math.max(1, Math.round(W * sc)); c2.height = Math.max(1, Math.round(H * sc));
+            var x2 = c2.getContext('2d'); x2.imageSmoothingEnabled = true; x2.imageSmoothingQuality = 'high'; x2.drawImage(c, 0, 0, c2.width, c2.height);
+            out = c2.toDataURL('image/png');
+            if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(c2);
+          }
+          if (typeof pbReleaseCanvas === 'function') pbReleaseCanvas(c);
+          if (!out || out.length > 3400000) return null;
+          return { url: out, img: await loadImageUrl(out) };
+        } catch (e) { return null; }
       }
       // Share of see-through pixels (overlays have lots; a flat Canva frame has none).
       function seeThroughShare(img) {
@@ -123126,7 +123390,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       }
 
       async function handleFrameFiles(files) {
-        var added = [], noSpotOverlays = [];
+        var added = [], noSpotOverlays = [], samplesCleared = 0;
         for (var i = 0; i < files.length; i++) {
           if (files.length >= 5 && (i === 0 || i % 3 === 0)) {
             showToast('Uploading frame ' + (i + 1) + ' of ' + files.length + '…', 2000);
@@ -123135,7 +123399,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try {
             var url = await readImageFile(files[i], LOCALSHARE ? 3600 : 2400);
             var img = await loadImageUrl(url);
-            var auto = detectSpotsAuto(img), spots = auto.spots, needPick = false;   // white, see-through, or a window colour found by itself
+            var auto = detectSpotsAuto(img, { pictures: true }), spots, needPick = false;   // white, see-through, a window colour found by itself, or sample pictures
+            if (auto.picture) {
+              // Sample pictures in the windows (Canva ...): clear them so the photo fills the whole window, then scan the cleared artwork.
+              var smp = await clearSamplePictureWindows(url, img, auto);
+              if (smp) { url = smp.url; img = smp.img; samplesCleared++; }
+              auto = detectSpotsAuto(img);
+            }
+            spots = auto.spots;
             // One see-through middle covering most of the image is a border overlay, not a photo frame.
             if (spots.length === 1 && spots[0].w * spots[0].h > 0.75) spots = [];
             // No white or see-through windows, and nothing see-through at all: a frame
@@ -123219,7 +123490,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                 + (rotN ? ' (' + rotN + ' rotated to match)' : '')
                 + (fr.spots.some(function (p) { return p.a; }) ? ' (tilted ones turned to match)' : '')
                 + (framePairs(fr) ? ' (two matching strips: ' + frameShotCount(fr) + ' shots, copied to both)' : '')
-                + '.' + ovNoteTxt + ' Tap \u201cEdit layout\u201d to slice sections or \u201cEdit photo spots\u201d to adjust boxes.';
+                + '.' + (samplesCleared ? ' The sample pictures in the windows were cleared, so your photos fill them.' : '') + ovNoteTxt + ' Tap \u201cEdit layout\u201d to slice sections or \u201cEdit photo spots\u201d to adjust boxes.';
             })(added[0])
             : (ids.length + ' frames added' + (noSpotOverlays.length ? ' with overlay on top' : '') + ': guests choose one before each session. Want them all on one print? Tap \u201cFrame collage\u201d.'), 6500);
         }
@@ -123816,6 +124087,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               if (s.a) q.a = Math.round(s.a * 10) / 10;
               var sr = normalizeSpotRot(s.r); if (sr) q.r = sr;
               if (s.z) q.z = s.z;
+              if (s.top) q.top = true;                       // the photo sits in front of the frame artwork
               if (s.s >= 1) q.s = s.s;
               if (s.k && Array.isArray(s.k.c) && s.k.c.length === 3) q.k = { c: s.k.c.slice(), t: s.k.t };   // a window of its own colour (one colour per photo): without this the colours are lost on the first save
               if (s.round) q.round = true;
@@ -123874,6 +124146,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           else { var x = num(p.x, 0, 1, 0), y = num(p.y, 0, 1, 0); o = { x: x, y: y, w: num(p.w, 0.01, 1 - x, 0.3), h: num(p.h, 0.01, 1 - y, 0.3) }; }
           if (sr) o.r = sr;
           if (z) o.z = z;
+          if (p.top === true) o.top = true;
           var sn = Math.round(num(p.s, 0, MAX_SPOTS, 0)); if (sn >= 1) o.s = sn;
           // a window of its own colour (one colour per photo): kept so it is cut out in that colour
           if (p.k && Array.isArray(p.k.c) && p.k.c.length === 3) o.k = { c: p.k.c.map(function (v) { return Math.round(num(v, 0, 255, 0)); }), t: Math.round(num(p.k.t, 4, 100, 26)) };

@@ -4,6 +4,25 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-16 - Canva templates with sample pictures in the photo windows (unreleased)
+
+- **Report (client, Merry Christmas collage from Canva, tilted photo boxes on black):** only the blue sky of each sample picture was taken as the photo window; the clouds and green hills of the sample picture printed over the guest photo. Same on a plain Canva "DIY photo card" on white paper: the sky merges with the white paper, so nothing useful was found (only the clouds).
+- **Cause:** `detectSpotsAuto` knows white, see-through and one flat window colour. A sample picture (sky + clouds + hills) is none of those.
+- **Fix (`protected/src/booth.src.html`, detection block above `spotPx`):** `detectSpotsAuto(img, { pictures: true })` (uploads only) also looks for box-shaped *picture areas* on a plain paper colour: `sampleEdgeColour` (commonest colour on the picture edge), `pictureWindowMask` (not paper, not white; small enclosed gaps such as clouds count as picture, the inside of a big border line does not), then the normal `detectSpots` scan with that mask (`detectSpots(img, key, mk)`, so tilted and round boxes work too), `windowDominance` (a flat box is not a picture: more than 72% one colour is rejected). It is adopted only when there are 2+ similar boxes and what the normal scan found lies inside them (a window with a ring of another colour all round it is a panel, not a sample picture). Result: `{ spots, key: null, picture: { bg } }`.
+- **Clearing:** `clearSamplePictures` (pixel data) / `clearSamplePictureWindows` (async, next to `loadImageUrl`) make the boxes see-through (plus a 2 px rim of clearly-picture pixels) and return a new PNG (shrunk in 0.88 steps to stay under the 3.4M-char asset limit). White photo borders and the paper stay. The caller then scans the cleared artwork as an ordinary see-through frame.
+- **Callers:** `handleFrameFiles` (My frames), `pmImportOverlayFile` (Photoman template), `fsLoadArtFile` (Frame Studio, only when it is about to find spots), `handleGifCustomFrameFile`. Re-detect buttons, `applyStartFrame` and frames uploaded before this change are NOT touched (they cannot replace their artwork): re-upload the PNG to get the clearing.
+- **Also:** `refineSpots` no longer grows a see-through window into white paper next to it (it used to add up to 2% of the picture on every side).
+- **Tests:** `scripts/test-detect-spots.mjs` (Canva strip on white, tilted collage on black, equal / unequal boxes, and flat windows, panels, white windows and colour-per-photo frames left alone). Also run in real Chrome against canvas-drawn cards: 4/4 windows found and cleared on both, exact boxes and tilts (-3, 4, -2, 3 deg). Not run on the client's own file.
+- **Not done:** the client also asked to arrange photos on top of or below the frame art (layer order). Done: see the next entry.
+
+## 2026-12-16 - Photo spot layer: "In front of frame" (unreleased)
+
+- **Ask (same client, "arrange the pictures on top or below like other photobooth apps"):** until now a frame's artwork was always drawn over the photos; Front / Back (`layerSpot`, Advanced spot tools) only ordered photo boxes against each other, so it did nothing for flat Canva art.
+- **Change (My frames only):** each spot can carry `top: true` ("In front of frame"). `drawFrameInto` now draws the spots without it first (cut to their windows, as before), then the artwork, then the `top` spots over it: whole box, no window mask, exact clip (round spots stay round), no bleed. Frame overlays (stickers) still go over everything. Chips "Behind frame / In front of frame" in Edit photo spots, right under Shape (`#spotLayerChips`, `refreshSpotLayerUI`).
+- **Kept by:** `serializeFramesList`, `sanitizeFrameObj`, `cloneFrameSpot`, `splitSpot`, `spotsKey` (cache key, suffix `T`), the GIF custom-frame serializer and Frame Studio (`fsSpotFromFrame` / `fsSpotToFrame`). The server stores frame JSON as is.
+- **Not covered:** Photoman templates keep their own fixed order (photos, decor, PNG overlay, stickers, text); no layer option there yet. The Frame Studio editor itself does not show the option (it only keeps it).
+- **Checked:** `scripts/test-detect-spots.mjs` (save / load / copy / page wiring) and the real booth page in headless Chrome: default unchanged (paper stays), chip sets it, the enlarged photo box covers paper and outline, the other window stays behind the artwork, save keeps `top`, switching back restores the default.
+
 ## 2026-12-15 - OOM mitigation, memory logging & lighter tablet updates (Desktop 1.1.191 / booth page, unreleased)
 
 - **Why:** client event log (Desktop 1.1.187, Canon 1100D 12 MP, SELPHY CP1500, 4500x3000 `myframe`, 8 GB laptop) showed `renderer stopped: oom` 2 s into a result screen after a shot-4 retake (`Tab 0 MB` because Windows had already reaped the renderer). The app never restarted; it reloaded the booth page 0.6 s later.

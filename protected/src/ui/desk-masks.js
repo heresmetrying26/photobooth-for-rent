@@ -394,20 +394,23 @@
           }
           if (hitPrim) { keepId[comp.id] = 1; return; }
           if (hitBg) return;
-          // Separated arm / hand below shirt sleeve: sits well below chin and within natural shoulder width (~1.75x face width).
+          // Separated arm / hand below shirt sleeve: sits well below chin and within natural shoulder width (~1.85x face width).
+          // Compare distance normalised by face scale so a small distant bystander face never steals the main subject's arm.
           var bestP = Infinity, bestPf = null, bestB = Infinity;
           for (var p2 = 0; p2 < prim.length; p2++) {
             var pf = prim[p2];
             if (comp.cy < pf.y1 + pf.h * 0.55) continue;
-            var dx = Math.abs(comp.cx - pf.cx), maxDx = Math.max(pf.w * 1.75, sw * 0.14);
+            var dx = Math.abs(comp.cx - pf.cx), maxDx = Math.max(pf.w * 1.85, sw * 0.14);
             if (dx > maxDx) continue;
             if ((comp.x0 <= 1 || comp.x1 >= sw - 2) && dx > pf.w * 1.3) continue;   // edge-cropped bystander at frame border
-            var dist = Math.hypot(comp.cx - pf.cx, (comp.cy - pf.y1) * 0.5);
+            var dist = Math.hypot((comp.cx - pf.cx) / Math.max(4, pf.w), (comp.cy - pf.y1) / Math.max(8, pf.h * 2.4));
             if (dist < bestP) { bestP = dist; bestPf = pf; }
           }
           if (!bestPf || comp.area < bestPf.area * 0.05) return;
           for (var b2 = 0; b2 < bgF.length; b2++) {
-            var d2 = Math.hypot(comp.cx - bgF[b2].cx, (comp.cy - bgF[b2].y1) * 0.5);
+            var bf = bgF[b2];
+            if (comp.cy < bf.y1) continue;
+            var d2 = Math.hypot((comp.cx - bf.cx) / Math.max(4, bf.w), (comp.cy - bf.y1) / Math.max(8, bf.h * 2.4));
             if (d2 < bestB) bestB = d2;
           }
           if (bestP <= bestB) keepId[comp.id] = 1;
@@ -446,11 +449,12 @@
         pt = deskMaskPtClean(pt);
         var key = pt + '|' + (subOnly ? '1' : '0') + '|' + (featGate ? '1' : '0');
         if (parts._built && parts._built[key]) return parts._built[key];
-        if (!parts.raw || !parts.w || !parts.h) return parts[pt] || parts.f || null;
-        var w = parts.w, h = parts.h, n = w * h, list = deskMaskPtParts(pt);
+        var raw = parts._raw, w = parts._w, h = parts._h;
+        if (!raw || !w || !h) return parts[pt] || parts.f || null;
+        var n = w * h, list = deskMaskPtParts(pt);
         var prob = new Float32Array(n), i;
         for (var li = 0; li < list.length; li++) {
-          var arr = parts.raw[list[li]]; if (!arr) continue;
+          var arr = raw[list[li]]; if (!arr) continue;
           for (i = 0; i < n; i++) { var s = prob[i] + arr[i] / 255; prob[i] = s > 1 ? 1 : s; }
         }
         // Sample src at (w x h) once and cache its RGBA + luminance on parts for all part builds on this photo.
@@ -464,12 +468,12 @@
           parts._srcRgba = sd; parts._srcLum = lum;
         }
         var refined = deskMaskGuidedRefine(prob, parts._srcLum, w, h, Math.max(2, Math.round(Math.max(w, h) / 64)), 0.008);
-        if (subOnly && parts.raw.f && parts.raw.k) {
-          if (parts._subMap === undefined) parts._subMap = deskMaskSubjectFilter(parts.raw.f, parts.raw.k, w, h);
+        if (subOnly && raw.f && raw.k) {
+          if (parts._subMap === undefined) parts._subMap = deskMaskSubjectFilter(raw.f, raw.k, w, h);
           if (parts._subMap) for (i = 0; i < n; i++) refined[i] *= parts._subMap[i];
         }
         if (featGate && deskMaskIsSkinPt(pt)) {
-          refined = deskMaskSkinFeatureGate(refined, parts._srcRgba, parts.raw.f, w, h);
+          refined = deskMaskSkinFeatureGate(refined, parts._srcRgba, raw.f, w, h);
         }
         var out = document.createElement('canvas'); out.width = w; out.height = h;
         var ox = out.getContext('2d'), id = ox.createImageData(w, h), d = id.data;

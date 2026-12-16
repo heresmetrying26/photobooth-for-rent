@@ -1708,6 +1708,8 @@ export const LIVE_UI_SECTIONS = [
       "Remove box",
       "▭ Box",
       "● Circle",
+      "⬇ Behind frame",
+      "⬆ In front of frame",
       "🧲 Fit to window",
       "Duplicate (same #)",
       "+90 ↻",

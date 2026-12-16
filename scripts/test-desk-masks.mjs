@@ -166,6 +166,12 @@ assert.equal(M.deskHealClean(Array.from({ length: 99 }, () => [0.5, 0.5, 0.01]))
   const grp = M.deskMaskSubjectFilter(rawF, rawK, W, H);
   assert.ok(grp[22 * W + 39] > 0.9 && grp[22 * W + 16] > 0.9, 'both people in a foreground couple/group kept');
 }
+// Regression: partsPackRaw must never store height in .h (which collides with the 'h' Hair canvas!).
+{
+  const boothSrc = readFileSync(new URL('../protected/src/booth.src.html', import.meta.url), 'utf8');
+  assert.ok(boothSrc.includes('const out = { _raw: raw, _w: mw, _h: mh, _built: {} };'), 'partsPackRaw must use _raw/_w/_h so hair key "h" never overwrites height');
+  assert.ok(src.includes('var raw = parts._raw, w = parts._w, h = parts._h;'), 'deskMaskBuildPartCanvas must read _raw/_w/_h');
+}
 console.log('OK: desk masks clean, save and keep correctly.');
 
 // Roving phone looks: read from the JPEG comment, merged into the arriving photo's look.

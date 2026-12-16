@@ -40,7 +40,7 @@ function makeCanvasEnv() {
   };
 }
 makeCanvasEnv();
-const api = new Function('MAX_SPOTS', code + '\nreturn { detectSpots, detectSpotsAuto, autoWindowCandidates, measureCornerRadii };')(40);
+const api = new Function('MAX_SPOTS', code + '\nreturn { detectSpots, detectSpotsAuto, autoWindowCandidates, measureCornerRadii, clearSamplePictures };')(40);
 
 // ---- tiny drawing kit ----
 function frame(w, h, bg) {
@@ -262,6 +262,101 @@ const alphaAt = (f, x, y) => f.data[(y * f.width + x) * 4 + 3];
   check('round wreath ring is not found as a window', api.detectSpots(f).length === 0, fmt(api.detectSpots(f)));
 }
 
+// 9. Sample pictures in the windows (a Canva "DIY photo card": every window shows a pale sky, white clouds and green hills).
+//    Only the flat sky is found as the window colour; the hills and clouds would print over the guest's photo. The app grows the sky
+//    box over the whole sample picture and clears it, so the photo fills the window. (Straight on white paper, and tilted on black.)
+const SKY = [186, 222, 250], HILL1 = [128, 168, 24], HILL2 = [96, 140, 12], WHITE = [255, 255, 255];
+// colour of the sample picture at (u, v), both 0..1 across the picture (clouds, a sky, two hills with a wavy top)
+function samplePicture(u, v) {
+  const cloud = (cu, cv, rx, ry) => ((u - cu) / rx) ** 2 + ((v - cv) / ry) ** 2 <= 1;
+  if (v < 0.62 + 0.07 * Math.sin(u * 7)) return (cloud(0.3, 0.2, 0.2, 0.11) || cloud(0.62, 0.3, 0.16, 0.09) || cloud(0.18, 0.26, 0.1, 0.07)) ? WHITE : SKY;
+  if (v < 0.8 + 0.05 * Math.sin(u * 5 + 1)) return HILL1;
+  return HILL2;
+}
+function drawSample(f, x, y, w, h) { for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) put(f, x + xx, y + yy, samplePicture((xx + 0.5) / w, (yy + 0.5) / h)); }
+{
+  const W = 600, H = 1800, f = frame(W, H, [255, 255, 255]);
+  const wins = [[60, 130, 480, 270], [60, 420, 480, 270], [60, 710, 480, 270], [60, 1000, 480, 270]];
+  wins.forEach((b) => drawSample(f, ...b));
+  blob(f, 70, 150, 40, [110, 130, 70]); blob(f, 540, 1260, 44, [110, 130, 70]);       // leaves over two corners
+  for (let k = 0; k < 6; k++) fill(f, 120 + k * 60, 1380 + (k % 2) * 6, 40, 3, [60, 60, 60]);   // a line of small lettering under the windows
+  noise(f, 3);
+  const auto = api.detectSpotsAuto(f);
+  console.log('info  Canva strip, normal detection alone finds: ' + fmt(auto.spots) + (auto.key ? ' (window colour ' + auto.key.c.join(',') + ')' : ' (white)'));
+  const found = api.detectSpotsAuto(f, { pictures: true });
+  const want = wins.map((b) => [b[0] / W, b[1] / H, b[2] / W, b[3] / H]);
+  check('sample pictures: the 4 whole picture boxes are found (not the sky or the clouds)', !!found.picture && matches(found.spots, want, 0.012), fmt(found.spots));
+  if (found.picture) {
+    api.clearSamplePictures(f.data, W, H, found.spots, found.picture.bg);
+    const r = api.detectSpotsAuto(f);
+    check('sample pictures: once cleared the 4 windows are plain see-through spots (no window colour)', !r.key && matches(r.spots, want, 0.012), fmt(r.spots));
+    const a = (x, y) => alphaAt(f, x, y);
+    check('sample pictures: sky, cloud, hills and the lowest hill are all cleared', [[300, 140], [140, 190], [300, 300], [300, 390], [100, 1250]].every(([x, y]) => a(x, y) === 0), [[300, 140], [140, 190], [300, 300], [300, 390], [100, 1250]].map(([x, y]) => a(x, y)).join(','));
+    check('sample pictures: the paper round the windows and the lettering stay', a(20, 300) === 255 && a(300, 410) === 255 && a(300, 1381) === 255, [a(20, 300), a(300, 410), a(300, 1381)].join(','));
+  }
+}
+{
+  // the same on black, with a white photo border and every window turned a little (a collage; the white border stays as design)
+  const W = 1200, H = 1200, f = frame(W, H, [8, 8, 10]);
+  const wins = [[300, 300, 440, 340, -3], [880, 300, 440, 340, 4], [300, 820, 440, 340, -2], [880, 820, 440, 340, 3]];   // cx, cy, w, h (the picture), degrees
+  const border = 14;
+  wins.forEach(([cx, cy, ww, hh, deg]) => {
+    const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), R = Math.hypot(ww, hh) / 2 + border + 4;
+    for (let y = Math.floor(cy - R); y <= cy + R; y++) for (let x = Math.floor(cx - R); x <= cx + R; x++) {
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, lx = dx * c + dy * s, ly = -dx * s + dy * c;
+      if (Math.abs(lx) <= ww / 2 && Math.abs(ly) <= hh / 2) put(f, x, y, samplePicture((lx + ww / 2) / ww, (ly + hh / 2) / hh));
+      else if (Math.abs(lx) <= ww / 2 + border && Math.abs(ly) <= hh / 2 + border) put(f, x, y, WHITE);
+    }
+  });
+  for (let k = 0; k < 9; k++) fill(f, 120 + k * 110, 40, 60, 40, WHITE);          // a row of big white letters at the top
+  noise(f, 2);
+  const auto = api.detectSpotsAuto(f);
+  console.log('info  tilted collage, normal detection alone finds: ' + fmt(auto.spots) + (auto.key ? ' (window colour)' : ' (white)'));
+  const found = api.detectSpotsAuto(f, { pictures: true });
+  const expectArea = 440 * 340 / (W * H);
+  check('sample pictures (tilted, on black): the 4 whole picture boxes are found', !!found.picture && found.spots.length === 4 && found.spots.every((s) => near(s.w * W * s.h * H / (W * H), expectArea, expectArea * 0.1)), found.spots.map((s) => (s.w * W).toFixed(0) + 'x' + (s.h * H).toFixed(0) + '@' + (s.a || 0)).join(' '));
+  if (found.picture) {
+    api.clearSamplePictures(f.data, W, H, found.spots, found.picture.bg);
+    const a = (x, y) => alphaAt(f, x, y);
+    check('sample pictures (tilted): the whole picture is cleared, the white photo border stays', a(300, 300) === 0 && a(300, 440) === 0 && a(300, 300 + 170 - 4) === 0 && a(300, 300 - 170 - 8) === 255, [a(300, 300), a(300, 440), a(300, 466), a(300, 122)].join(','));
+  }
+}
+{
+  // nothing else to go by (no clouds, the sky runs into the white paper): equal picture boxes are windows, boxes of very different sizes are not
+  const mk = (boxes) => { const f = frame(600, 1500, [255, 255, 255]); boxes.forEach((b) => { for (let yy = 0; yy < b[3]; yy++) for (let xx = 0; xx < b[2]; xx++) { const v = yy / b[3]; put(f, b[0] + xx, b[1] + yy, v < 0.6 ? SKY : v < 0.8 ? HILL1 : HILL2); } }); noise(f, 3); return f; };
+  const same = mk([[60, 100, 480, 300], [60, 460, 480, 300], [60, 820, 480, 300]]);
+  const rs = api.detectSpotsAuto(same, { pictures: true });
+  check('sample pictures: three equal picture boxes (no clouds) are found as windows', !!rs.picture && rs.spots.length === 3, fmt(rs.spots));
+  const odd = mk([[60, 100, 480, 300], [60, 460, 160, 100]]);
+  check('no sample pictures: two boxes of very different sizes are not taken for windows', !api.detectSpotsAuto(odd, { pictures: true }).picture);
+}
+// not sample pictures: a flat window with an outline, a coloured panel all round a window, and plain colour windows stay as they were
+{
+  const f = frame(500, 1500, [250, 248, 252]);
+  [[18, 200, 464, 300], [18, 535, 464, 300], [18, 870, 464, 300]].forEach((b) => roundBox(f, b[0], b[1], b[2], b[3], 26, [200, 200, 200], [95, 60, 120], 4));
+  noise(f, 3);
+  const auto = api.detectSpotsAuto(f);
+  check('no sample pictures: grey windows with a thin outline are left alone', !!auto.key && !api.detectSpotsAuto(f, { pictures: true }).picture);
+}
+{
+  const f = frame(600, 900, [255, 220, 40]);
+  roundBox(f, 40, 40, 520, 380, 30, [220, 30, 30], 0, 0); roundBox(f, 40, 460, 250, 390, 30, [220, 30, 30], 0, 0); roundBox(f, 310, 460, 250, 390, 30, [220, 30, 30], 0, 0);
+  const auto = api.detectSpotsAuto(f);
+  check('no sample pictures: red windows on yellow are left alone', !!auto.key && !api.detectSpotsAuto(f, { pictures: true }).picture);
+}
+{
+  // a pink panel all round a grey window on white paper is a panel (grown on all four sides), not a picture carrying on
+  const f = frame(500, 1200, [255, 255, 255]);
+  [[30, 60, 440, 340], [30, 460, 440, 340]].forEach((b) => { fill(f, b[0], b[1], b[2], b[3], [240, 150, 190]); fill(f, b[0] + 40, b[1] + 40, b[2] - 80, b[3] - 80, [200, 200, 200]); });
+  const auto = api.detectSpotsAuto(f);
+  check('no sample pictures: a coloured panel all round a window is not grown over', !api.detectSpotsAuto(f, { pictures: true }).picture, auto.key ? 'key ' + auto.key.c.join(',') : 'white');
+}
+{
+  const f = frame(800, 1200, [250, 80, 40]);
+  roundBox(f, 48, 58, 704, 540, 14, [255, 255, 255], 0, 0); roundBox(f, 24, 620, 372, 330, 14, [255, 255, 255], 0, 0);
+  check('no sample pictures: white windows (no window colour) are left alone', !api.detectSpotsAuto(f, { pictures: true }).picture);
+}
+
 // 4. A plain background colour is never mistaken for a window
 {
   const f = frame(600, 900, [230, 60, 60]);
@@ -297,6 +392,19 @@ const frameApi = (() => {
   const cl = { id: fr.id, w: 468, h: 699, spots: fr.spots.map((s) => ({ ...s, k: s.k && { c: s.k.c.slice(), t: s.k.t } })) };
   const c = frameApi.cloneFrameSpot(cl, 1, true, 40);
   check('duplicate: a copy of a round spot is round and has the same colour', !!c && c.round === true && c.k.c.join() === blue.join() && c.k.c !== cl.spots[1].k.c);
+}
+{
+  // "In front of frame" (a photo drawn over the artwork): kept by a save and a load, by a copy, and by the editor wiring
+  const fr = { id: 'aTestFrame5678', w: 468, h: 699, savedAt: 1, spots: [{ x: 0.1, y: 0.1, w: 0.4, h: 0.3, s: 1, top: true }, { x: 0.1, y: 0.5, w: 0.4, h: 0.3, s: 2 }] };
+  const saved = JSON.parse(JSON.stringify(frameApi.serializeFramesList([fr])[0]));
+  check('layer: a save keeps "In front of frame" on that spot only', saved.spots[0].top === true && !saved.spots[1].top, JSON.stringify(saved.spots));
+  const back = frameApi.sanitizeFrameObj(saved);
+  check('layer: a load keeps it too', !!back && back.spots[0].top === true && !back.spots[1].top, JSON.stringify(back && back.spots));
+  const cl = frameApi.cloneFrameSpot({ id: fr.id, w: 468, h: 699, spots: fr.spots.map((s) => ({ ...s })) }, 0, false, 40);
+  check('layer: a copy of a spot keeps it', !!cl && cl.top === true);
+  const page = src.join('\n'), has = (s) => page.includes(s);
+  check('layer: Layer chips, their handler, the drawing order (behind spots, artwork, spots in front) and the cache key are in the page',
+    has('id="spotLayerChips"') && has('data-spot-layer="front"') && has("'#spotLayerChips [data-spot-layer]'") && has('order.forEach(function (i) { if (!f.spots[i].top) drawSpot(i, false); });') && has('order.forEach(function (i) { if (f.spots[i].top) drawSpot(i, true); });') && has("(s.top ? 'T' : '')"));
 }
 {
   // a round spot over a white window on a white sheet cuts only its circle (a box would cut the white corners too)

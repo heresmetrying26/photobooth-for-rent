@@ -1052,12 +1052,13 @@ await atest('iPad: a print that never reached the printer is sent once more afte
   assert.ok(a > 0 && b > a, 'printViaWifi found');
   const run = async (fails, switched) => {
     const c = { raw: 0, ensure: [], ok: 0 };
-    const pv = new Function('printViaWifiRaw', 'printOkMark', 'pdiagSend', 'wifiOpts', 'wifiNotReachedHint', 'wdJoinFor', 'wdEnsureOnPrinterWifi', 'wifiJobNeverSent', 'wifiPrinter',
+    // wifiFollowOnThisWifi (same printer found on the iPad's Wi-Fi) has its own test: scripts/test-ipad-printer-follow-wifi.mjs.
+    const pv = new Function('printViaWifiRaw', 'printOkMark', 'pdiagSend', 'wifiOpts', 'wifiNotReachedHint', 'wdJoinFor', 'wdEnsureOnPrinterWifi', 'wifiJobNeverSent', 'wifiPrinter', 'wifiFollowOnThisWifi', 'wifiFollowMarkOk',
       wdHtml.slice(a, b) + '; return printViaWifi;')(
       async () => { const m = fails[c.raw++]; if (m) throw new Error(m); },
       () => { c.ok++; }, () => { }, () => ({}), () => '', () => WD_SAVED['192.168.223.1'],
       async (p, o) => { c.ensure.push(!!(o && o.force)); return !!(o && o.force) && switched; },
-      new Function(wdJns + '; return wifiJobNeverSent;')(), null);
+      new Function(wdJns + '; return wifiJobNeverSent;')(), null, async () => false, () => { });
     let err = null;
     try { await pv([{}], { w: 101.6, h: 152.4, name: '4R' }, WD_L8050, {}); } catch (e) { err = e; }
     return { c, err };

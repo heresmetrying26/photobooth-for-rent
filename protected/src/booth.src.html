@@ -70720,8 +70720,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (me && ipSubnet24(me) !== ipSubnet24(pip)) {
           const saved = wdJoinFor(p);
           if (saved) return 'This iPad is on a different Wi-Fi (' + me + ') from the printer (' + pip + ') and did not switch back to ' + saved.ssid + '. Check that Wi-Fi name and password under Printer\u2019s own Wi-Fi in Setup > Printer, or join it in the iPad Settings > Wi-Fi.';
-          return 'This iPad is on a different Wi-Fi (' + me + ') from the printer (' + pip + '). ' + (direct
-            ? 'Join the printer\u2019s own Wi-Fi (its name starts with DIRECT-) in the iPad Settings > Wi-Fi, then print again. To have the app switch back by itself, save that Wi-Fi under Printer\u2019s own Wi-Fi in Setup > Printer.'
+          const looked = wifiFollowLooked(p, me) ? 'The app looked for the printer on this Wi-Fi and did not find it. ' : '';
+          return 'This iPad is on a different Wi-Fi (' + me + ') from the printer (' + pip + '). ' + looked + (direct
+            ? 'Join the printer\u2019s own Wi-Fi (its name starts with DIRECT-) in the iPad Settings > Wi-Fi, or connect the printer to this Wi-Fi (press the router\u2019s WPS button, then hold the printer\u2019s Wi-Fi button for 5 seconds), then print again: the app finds it there by itself. To have the app switch back to the printer\u2019s own Wi-Fi by itself, save that Wi-Fi under Printer\u2019s own Wi-Fi in Setup > Printer.'
             : 'Put the iPad on the same Wi-Fi as the printer, then print again.');
         }
         if (me) return 'This iPad is on the printer\u2019s Wi-Fi, but the printer did not answer. Check it is switched on (it may have turned itself off), then print again.';
@@ -70781,6 +70782,110 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           finally { wdJoining = null; }
         })();
         return wdJoining;
+      }
+      // iPad: the saved printer's address is on another Wi-Fi than the iPad. Client 2026-12-16: an Epson L8050 kept at its own Wi-Fi
+      // Direct address (192.168.223.1) while the iPad was on the venue router (192.168.254.x), so every print timed out. The iPad's
+      // printer list keeps every printer it ever saved, so wifiRelink never left the old address by itself. Before a print (only when
+      // the iPad is on another Wi-Fi than the printer) and after a print that never reached the printer, the app looks for the same
+      // printer (same name, or same Epson model) answering on the iPad's Wi-Fi now (Find Wi-Fi printers, iPad app 1.1.112+), then uses
+      // and saves that address. Nothing reached the old address, so the photo cannot print twice. More than one match: it does not guess.
+      var wifiFollowLast = null;              // the last search: { host, net, at, found }
+      var wifiFollowing = null;               // the search in progress (two prints at once share one)
+      var wifiFollowOkElsewhere = {};         // 'printer|iPad Wi-Fi' where a print worked across two networks (a routed setup): no search
+      var WIFI_FOLLOW_PLACEHOLDER = /^(?:printer at |wi-fi printer \(|receipt \(|(?:epson(?: \/ hp)?|hp|brother) wi-fi direct \()/i;
+      function wifiFollowHost(ip) { const h = String(ip || '').split(':')[0].trim(); return /^\d{1,3}(\.\d{1,3}){3}$/.test(h) ? h : ''; }
+      function wifiFollowSame(a, b) {
+        if (!a || !b) return false;
+        const na = String(a.name || '').trim().toLowerCase(), nb = String(b.name || '').trim().toLowerCase();
+        if (na && na === nb && !WIFI_FOLLOW_PLACEHOLDER.test(na)) return true;
+        const ma = String(a.epsonModel || '').trim().toUpperCase(), mb = String(b.epsonModel || '').trim().toUpperCase();
+        if (ma && ma === mb) return true;
+        return isEpsonL8050(a) && isEpsonL8050(b);
+      }
+      // The same printer, able to take a photo, at another address on the iPad's Wi-Fi (same /24 as the iPad).
+      function wifiFollowCandidates(p, me) {
+        const net = ipSubnet24(me);
+        if (!net) return [];
+        let list = [];
+        try { list = (wifiList().printers) || []; } catch (e) { }
+        return list.filter(q => q && !q.usb && !q.dialog && !q.probing && q.ip && q.ip !== p.ip && (q.ipp || q.escpr) &&
+          ipSubnet24(wifiFollowHost(q.ip)) === net && wifiFollowSame(p, q));
+      }
+      // true when a search for this printer on the iPad's present Wi-Fi ran in the last 2 minutes and found nothing.
+      function wifiFollowLooked(p, me) {
+        const l = wifiFollowLast;
+        return !!(l && !l.found && l.host === wifiFollowHost(p && p.ip) && l.net === ipSubnet24(me) && Date.now() - l.at < 120000);
+      }
+      // Moves every saved copy of the printer (each paper size, the default, the one in use) to the address found. Its print settings
+      // are kept by name, so they come along.
+      function wifiFollowMove(p, q) {
+        const oldIp = p.ip, oldName = String(p.name || '');
+        const newName = (WIFI_FOLLOW_PLACEHOLDER.test(oldName) && q.name && !WIFI_FOLLOW_PLACEHOLDER.test(q.name)) ? q.name : '';
+        if (newName && typeof wifiOptsMap !== 'undefined' && wifiOptsMap[oldName] && !wifiOptsMap[newName]) {
+          wifiOptsMap[newName] = Object.assign({}, wifiOptsMap[oldName]);
+          try { localStorage.setItem(WIFI_OPTS_MAP_KEY, JSON.stringify(wifiOptsMap)); } catch (e) { }
+        }
+        const take = (sp) => {
+          if (!sp || sp.usb || sp.dialog || sp.ip !== oldIp) return;
+          sp.ip = q.ip;
+          if (newName) sp.name = newName;
+          if (q.epsonModel) sp.epsonModel = q.epsonModel;
+          if (sp.epsonLForced) return;            // the app's own Epson mode was picked by hand: only the address changes
+          sp.ipp = !!q.ipp; sp.escpr = !!q.escpr; sp.lpd = !!q.lpd; sp.raw = false;
+          sp.qualities = q.qualities || []; sp.colorModes = q.colorModes || []; sp.mediaTypes = q.mediaTypes || [];
+          if (q.bcap !== undefined) sp.bcap = !!q.bcap;
+        };
+        take(p);
+        Object.keys(wifiSizeMap).forEach(k => take(wifiSizeMap[k]));
+        take(wifiDefault); take(wifiPrinter);
+        try { localStorage.setItem(WIFI_SIZE_MAP_KEY, JSON.stringify(wifiSizeMap)); } catch (e) { }
+        try { if (wifiDefault) localStorage.setItem(WIFI_PRINTER_KEY, JSON.stringify(wifiDefault)); } catch (e) { }
+      }
+      // why: 'before' (runs only when the iPad is on another Wi-Fi than the printer) or 'failed' (a print that never reached it).
+      // Returns true when the printer is now at an address on the iPad's Wi-Fi.
+      async function wifiFollowOnThisWifi(p, why) {
+        if (!IOS_APP || !p || p.usb || p.dialog || p.instax || !(p.ipp || p.escpr) || !wifiNetAvailable()) return false;
+        const host = wifiFollowHost(p.ip), me = deviceWifiIpNow();
+        if (!host || !me) return false;
+        const net = ipSubnet24(me);
+        if (why === 'before' && (ipSubnet24(host) === net || wifiFollowOkElsewhere[host + '|' + net])) return false;
+        let c = wifiFollowCandidates(p, me);
+        const l = wifiFollowLast;
+        const searchedJustNow = !!(l && l.host === host && l.net === net && Date.now() - l.at < 45000);
+        if (c.length !== 1 && !searchedJustNow && iosCanScanPrinters()) {
+          if (!wifiFollowing) {
+            wifiFollowing = (async () => {
+              showToast('Looking for ' + (p.name || 'the printer') + ' on this iPad’s Wi-Fi…', 8000);
+              try { wifiScan(); } catch (e) { }
+              const t0 = Date.now();
+              await new Promise(r => setTimeout(r, 2500));
+              while (Date.now() - t0 < 25000) {
+                let d = null; try { d = wifiList(); } catch (e) { }
+                if (!d || !d.scanning) break;
+                await new Promise(r => setTimeout(r, 1000));
+              }
+            })().finally(() => { wifiFollowing = null; });
+          }
+          await wifiFollowing;
+          wifiFollowLast = { host, net, at: Date.now(), found: false };
+          c = wifiFollowCandidates(p, deviceWifiIpNow() || me);
+        }
+        if (wifiFollowLast && wifiFollowLast.host === host && wifiFollowLast.net === net) wifiFollowLast.found = c.length === 1;
+        if (c.length !== 1) {
+          if (c.length > 1) showToast('More than one ' + (p.name || 'printer') + ' answers on this Wi-Fi. Pick the right one in Setup > Printer.', 9000);
+          return false;
+        }
+        const to = wifiFollowHost(c[0].ip);
+        wifiFollowMove(p, c[0]);
+        showToast('Found ' + (p.name || 'the printer') + ' on this Wi-Fi (' + to + '). Printing there; it is saved for the next prints.', 7000);
+        try { wifiRenderList(wifiList()); refreshPrintUI(); } catch (e) { }
+        return true;
+      }
+      // A print that worked while the iPad and printer are on two networks (a routed setup): no search before prints there again.
+      function wifiFollowMarkOk(p) {
+        if (!IOS_APP || !p || p.usb || p.dialog) return;
+        const host = wifiFollowHost(p.ip), me = deviceWifiIpNow();
+        if (host && me && ipSubnet24(host) !== ipSubnet24(me)) wifiFollowOkElsewhere[host + '|' + ipSubnet24(me)] = true;
       }
       function iosCellularNow() {
         try {
@@ -71490,7 +71595,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           // iPad: a printer typed in by IP is checked (IPP 631 / ESC/P-R 9100 / LPD 515) before it is called a photo or receipt printer.
           var tag = (p.probing && !p.usb) ? ' · Checking…' : p.needsPermission ? ' · Tap to allow USB access' : p.noDriver ? (p.usb ? (isBrotherNoIpp ? ' · USB not driverless · use Wi-Fi or print screen' : isInkjetNoDriver ? ' · USB needs Wi-Fi or print screen' : (wifiPrinter && wifiPrinter.forcedRaw && wifiPrinter.ip === p.ip ? ' · Receipt (tried manually)' : ' · Unknown model · tap to try as a thermal printer')) : ' · No driver') : (p.raw && !(p.ipp && !p.usb)) ? ' · Receipt' : p.dnp ? ' · Photo (DNP' + (p.dnpModel ? ' ' + p.dnpModel : '') + ')' : p.escp2 ? ' · Photo (' + (p.epsonModel ? 'Epson ' + p.epsonModel : 'Photo') + ')' : p.epsonL ? ' · Photo (' + (p.epsonModel || 'Photo') + ')' : p.selphy ? ' · Photo (SELPHY)' : p.canon ? ' · Photo (' + (p.canonModel ? 'Canon ' + p.canonModel : 'Canon') + ')' : (p.ipp || p.escpr) ? ' · Photo' : '';
           var connTag = (p.name && p.name.indexOf('(USB)') >= 0) ? '' : (p.usb ? ' · USB' : (p.ip ? ' · Wi-Fi' : ''));
-          b.textContent = (sel ? '✓ ' : '') + p.name + connTag + tag;
+          // iPad: the list keeps printers saved on other Wi-Fis (an L8050 at its Wi-Fi Direct 192.168.223.1 and again on the router).
+          // Two rows with one name show their address, and a row on another Wi-Fi than the iPad says so.
+          var netTag = '';
+          if (IOS_APP && !p.usb && p.ip) {
+            const h = wifiFollowHost(p.ip), meNet = ipSubnet24(deviceWifiIpNow());
+            if (h && d.printers.some(o => o && o !== p && !o.usb && o.name === p.name)) netTag += ' · ' + h;
+            if (h && meNet && ipSubnet24(h) !== meNet) netTag += ' · other Wi-Fi';
+          }
+          b.textContent = (sel ? '✓ ' : '') + p.name + connTag + netTag + tag;
           b.addEventListener('click', () => {
             if (p.needsPermission) {
               // The tablet has not been given access to this USB printer yet, so it cannot read what it is.
@@ -72355,12 +72468,19 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         const wo = wopts || wifiOpts(p);
         try {
           if (wdJoinFor(p)) { try { await wdEnsureOnPrinterWifi(p); } catch (e) { } }      // iPad wandered off the printer's own Wi-Fi
+          try { await wifiFollowOnThisWifi(p, 'before'); } catch (e) { }                  // iPad on another Wi-Fi: the same printer there?
           try { await printViaWifiRaw(all, sendPaper, printer, wopts); }
           catch (e1) {
-            // Nothing reached the printer: when the iPad was switched back onto the printer's Wi-Fi just now, send it once more.
-            if (!wifiJobNeverSent(e1) || !wdJoinFor(p) || !(await wdEnsureOnPrinterWifi(p, { force: true }))) throw e1;
+            // Nothing reached the printer: when the iPad was switched back onto the printer's Wi-Fi just now, or the same printer was
+            // found at another address on the iPad's Wi-Fi, send it once more (once only).
+            if (!wifiJobNeverSent(e1)) throw e1;
+            let moved = false;
+            if (wdJoinFor(p)) moved = await wdEnsureOnPrinterWifi(p, { force: true });
+            if (!moved) { try { moved = await wifiFollowOnThisWifi(p, 'failed'); } catch (e) { moved = false; } }
+            if (!moved) throw e1;
             await printViaWifiRaw(all, sendPaper, printer, wopts);
           }
+          wifiFollowMarkOk(p);
           printOkMark(p, sendPaper);
           if (p && !p.dialog) pdiagSend('print', p, { ok: true, paper: { w: sendPaper && sendPaper.w, h: sendPaper && sendPaper.h, name: sendPaper && sendPaper.name }, opts: { quality: wo && wo.quality, color: wo && wo.color, media: wo && wo.media, borderless: wo && wo.borderless } });
         } catch (e) {

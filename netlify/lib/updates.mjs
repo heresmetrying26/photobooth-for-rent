@@ -485,6 +485,15 @@ export async function liveWindowsApp() {
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
   {
+    date: '2026-12-17', title: 'Website & iPad: the iPad finds your Wi-Fi photo printer on the Wi-Fi it is on', for: ['website', 'ipad'],
+    items: [
+      '🔎 Your printer was saved on its own Wi-Fi (its name starts with DIRECT-) but the iPad is now on your router? Before printing, the iPad looks for the same printer on the router and prints there. It shows Found, with the printer’s address, and remembers it for the next prints.',
+      '🔁 If the router gives the printer a new address and a print does not reach it, the iPad finds the printer again and sends that photo once more. A photo that already started printing is never sent twice.',
+      '📶 Printer not on your router yet? The message now says so and how to connect it: press the router’s WPS button, then hold the printer’s Wi-Fi button for 5 seconds, then print again.',
+      '🖨️ In Setup > Printer, two printers with the same name now show their address, and a printer on another Wi-Fi says other Wi-Fi.'
+    ]
+  },
+  {
     date: '2026-12-16', title: 'iPad & iPhone 1.1.114 & Website: Epson L8050 added by its IP address prints photos again', for: ['website', 'ipad'], ipad: '1.1.114',
     items: [
       '🖨️ Adding a Wi-Fi photo printer such as the Epson L8050 by typing its IP address no longer shows it as a receipt printer. While the iPad checks the printer it now says Checking…, then Photo. Wait for Photo before you tap it.',

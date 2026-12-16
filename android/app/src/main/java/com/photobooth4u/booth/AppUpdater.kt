@@ -21,8 +21,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Updates the app from inside the app: downloads the new APK with a progress bar, then hands it to
- * Android's installer ("Do you want to update this app?" → Update → Open). Nobody sees GitHub or the browser.
+ * Updates the app from inside the app, in two taps that are both on purpose: "Update" downloads the new APK with
+ * a progress bar, then "Install now" hands it to Android's installer ("Do you want to update this app?" → Update
+ * → Open). Nothing downloads or installs by itself. Nobody sees GitHub or the browser.
  *
  * The first time, Android must allow this app to "Install unknown apps"; we explain that, open the right
  * settings page, and carry on by ourselves when the person comes back (onResume).
@@ -283,7 +284,8 @@ class AppUpdater(private val activity: AppCompatActivity) {
                 apk.delete()
                 if (!part.renameTo(apk)) throw IOException("the file couldn't be saved")
                 checkApk(apk)?.let { apk.delete(); throw IOException(it) }
-                activity.runOnUiThread { showProgress(done, if (total > 0) total else done); closeDialog(); install(apk, url, version) }
+                // Downloaded. Nothing installs by itself: the person taps "Install now" (or "Later").
+                activity.runOnUiThread { showProgress(done, if (total > 0) total else done); closeDialog(); showReady(apk, url, version) }
             } catch (e: Exception) {
                 // The part already saved stays: "Try again" carries on from it.
                 val why = e.message ?: "no connection"
@@ -356,6 +358,18 @@ class AppUpdater(private val activity: AppCompatActivity) {
         return null
     }
 
+    /** The update is saved on this device. Wait for "Install now"; "Later" keeps the file (Setup → App updates installs it). */
+    private fun showReady(apk: File, url: String, version: String) {
+        if (!alive()) return
+        dialog = AlertDialog.Builder(activity)
+            .setTitle("$appLabel $version is downloaded")
+            .setMessage("Install it when the booth is not in use. Android asks you to confirm, and the app closes while it updates. Your activation, designs and photos stay.")
+            .setCancelable(false)
+            .setPositiveButton("Install now") { _, _ -> install(apk, url, version) }
+            .setNegativeButton("Later") { _, _ -> toast("Saved. Open Setup → App updates and tap Install when you are ready.") }
+            .show()
+    }
+
     private fun install(apk: File, url: String, version: String) {
         if (!alive()) return
         try {
@@ -377,7 +391,7 @@ class AppUpdater(private val activity: AppCompatActivity) {
         box.addView(label)
         box.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
         box.addView(TextView(activity).apply {
-            text = "Keep the app open. Android asks to install it when the download is done."
+            text = "Keep the app open. When it is downloaded, you choose when to install it."
             textSize = 13f; alpha = 0.7f; setPadding(0, dp(12), 0, 0)
         })
         dialog = AlertDialog.Builder(activity)

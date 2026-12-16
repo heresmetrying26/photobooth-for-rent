@@ -41048,7 +41048,7 @@
 
         function label() {
           if (u.state === 'downloading') return 'Downloading update ' + pct();
-          if (u.state === 'ready') return u.os === 'win' ? 'Update ready — tap to install' : 'Update downloaded — tap for steps';
+          if (u.state === 'ready') return u.os === 'win' ? 'Update ready — tap to install' : 'Update downloaded — tap to open it';
           if (u.state === 'error') return 'Update problem — tap to retry';
           return 'Update ' + u.latest + ' available — tap';
         }
@@ -41074,13 +41074,13 @@
             var pc = mk('span', 'pbu-pc'); pc.textContent = pct(); note.appendChild(pc);
           } else if (u.state === 'ready' && u.os === 'win') {
             title.textContent = 'Version ' + u.latest + ' is ready';
-            note.textContent = 'Restart now to install it (Windows asks once for permission). The app closes and opens again by itself after 3 to 4 minutes: it is not uninstalled, just wait. Or choose Later and it installs when you close the app.';
+            note.textContent = 'Restart now to install it (Windows asks once for permission). The app closes and opens again by itself after 3 to 4 minutes: it is not uninstalled, just wait. Or choose Later: nothing is installed until you tap Install now in Setup → App updates.';
             row.appendChild(button('Later', '', function () { later = true; ov.hidden = true; sync(); }));
             row.appendChild(button('Restart now', 'go', function (b) { b.disabled = true; b.textContent = 'Updating, wait 3 to 4 min…'; up.install(); }));
           } else if (u.state === 'ready') {
             title.textContent = 'Version ' + u.latest + ' is downloaded';
-            note.textContent = 'In the window that opened, drag photobooth4u into Applications and choose Replace. Then quit this app and open it again.';
-            row.appendChild(button('Show it again', 'go', function () { up.open(); }));
+            note.textContent = 'Tap Open installer, then drag photobooth4u into Applications and choose Replace. Then quit this app and open it again.';
+            row.appendChild(button('Open installer', 'go', function () { up.open(); }));
           } else if (u.state === 'error') {
             title.textContent = 'Couldn’t download version ' + u.latest;
             note.textContent = u.error || 'Check the internet connection and try again.';
@@ -81701,9 +81701,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var DESK_SKIN_DEFAULT = { skb: 28, sks: 34, ske: 30 };
       // Presence & Effects and the Colour mixer (camera/develop-engine.js). Mixer keys: m + colour letter (pbDevRef.MIX) + h / s / l.
       var DESK_FX_KEYS = [
-        ['tex', 'Texture (crisp \u2194 smooth)', -100, 100],
-        ['cla', 'Clarity (punchy \u2194 soft)', -100, 100],
-        ['dhz', 'Dehaze (clear \u2194 misty)', -100, 100],
+        ['tex', 'Texture (smooth \u2194 crisp)', -100, 100],
+        ['cla', 'Clarity (soft \u2194 punchy)', -100, 100],
+        ['dhz', 'Dehaze (misty \u2194 clear)', -100, 100],
         ['vig', 'Vignette (dark \u2194 light edges)', -100, 100],
         ['grn', 'Grain (film look)', 0, 100]
       ];
@@ -81732,7 +81732,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         ['Subject Pop', { dhz: 16, tex: 14, skb: 22, ske: 28, sks: 26, mk: [{ t: 'p', i: 1, a: { blr: 35, b: -10, dhz: 18 } }] }],
         ['Vivid', { c: 8, vib: 32, cla: 14 }],
         ['Soft & airy', { b: 14, c: -10, hi: -18, sh: 20, dhz: -14 }],
-        ['Moody', { b: -6, c: 16, bk: -14, s: -14, vig: 30 }],
+        ['Moody', { b: -6, c: 16, bk: -14, s: -14, vig: -30 }],
         ['Film', { c: -6, w: 8, s: -10, bk: 10, grn: 26 }]
       ];
       var DESK_ADV_PRESETS = [
@@ -81903,7 +81903,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         adj = deskAdjClean(adj); if (!adj || !c) return;
         // Masks (and AI skin) are found on the photo before any change. Before healing too: a spot doesn't move hair or
         // faces, and the editor can keep its AI results while spots are added.
-        var src = (adj.mk || (deskSkinActive(adj) && adj.skm !== 2)) ? deskMaskSrc(c) : null;
+        var src = null;
+        if (adj.mk || (deskSkinActive(adj) && adj.skm !== 2)) {
+          if (c._pbReadySrc && c._pbReadyDim === (c.width + 'x' + c.height)) { src = c._pbReadySrc; delete c._pbReadySrc; delete c._pbReadyDim; }
+          else src = deskMaskSrc(c);
+        }
         if (adj.hl) deskHealSpots(c, adj.hl);   // blemishes first, so every other change applies to the healed skin
         deskApplyGlobal(c, adj, null, null, null, src);
         if (adj.mk) deskApplyMasks(c, adj.mk, src);
@@ -82066,23 +82070,24 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           for (var dy = -1; dy <= 1; dy++) { var yy = y + dy; if (yy < 0 || yy >= sh) continue; for (var dx = -1; dx <= 1; dx++) { var xx = x + dx; if (xx < 0 || xx >= sw) continue; sum += m0[yy * sw + xx]; cnt++; } }
           m[y * sw + x] = mode === 'ai' || mode === 'direct' ? (m0[y * sw + x] * 0.65 + (sum / cnt) * 0.35) : (sum / cnt);
         }
-        // Subject's median clean skin chrominance (Cb, Cr in -0.5..0.5) for Even skin tone (ske) and Tame shine (sksh).
-        var cbs = [], crs = [];
+        // Subject's median clean skin chrominance & luminance (Cb, Cr in -0.5..0.5, Y in 0..1) for Even skin tone (ske) and adaptive Tame shine (sksh).
+        var cbs = [], crs = [], ys2 = [];
         for (i = 0; i < sn; i++) {
           if (m[i] < 0.55) continue;
           var r0 = sd[i * 4] / 255, g0 = sd[i * 4 + 1] / 255, b0 = sd[i * 4 + 2] / 255;
           var y0 = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
           if (y0 < 0.14 || y0 > 0.88) continue;   // skip deep shadows and specular flash spots when finding healthy skin colour
+          ys2.push(y0);
           cbs.push(-0.168736 * r0 - 0.331264 * g0 + 0.5 * b0);
           crs.push(0.5 * r0 - 0.418688 * g0 - 0.081312 * b0);
         }
-        var medCb = -0.06, medCr = 0.08;
+        var medCb = -0.06, medCr = 0.08, medY = 0.60;
         if (cbs.length >= 12) {
-          cbs.sort(function (a, b) { return a - b; }); crs.sort(function (a, b) { return a - b; });
-          medCb = cbs[cbs.length >> 1]; medCr = crs[crs.length >> 1];
+          ys2.sort(function (a, b) { return a - b; }); cbs.sort(function (a, b) { return a - b; }); crs.sort(function (a, b) { return a - b; });
+          medY = ys2[ys2.length >> 1]; medCb = cbs[cbs.length >> 1]; medCr = crs[crs.length >> 1];
         }
         // Masked normalised smooth base (radius scales smoothly with photo size, zero background/collar colour bleed).
-        var rad1 = Math.max(2, Math.round(Math.max(sw, sh) / 110));
+        var rad1 = Math.max(2, Math.round(Math.max(sw, sh) / 72));
         var b1d = deskSkinMaskedBlur(sd, m, sw, sh, rad1);
         var mCv = document.createElement('canvas'); mCv.width = sw; mCv.height = sh;
         var mX = mCv.getContext('2d'), mId = mX.createImageData(sw, sh), mD = mId.data;
@@ -82093,7 +82098,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         // Optional coarse glow canvas (built lazily only when Soft glow skc > 0)
         var tag = sw + 'x' + sh + ':' + Date.now() + ':' + Math.random();
         mCv._pbKey = 'm:' + tag; b1Cv._pbKey = 'b1:' + tag;
-        return { sw: sw, sh: sh, m: m, b1d: b1d, mCv: mCv, b1Cv: b1Cv, b2d: null, b2Cv: null, cw: 0, chh: 0, sd: sd, medCb: medCb, medCr: medCr, mode: mode };
+        return { sw: sw, sh: sh, m: m, b1d: b1d, mCv: mCv, b1Cv: b1Cv, b2d: null, b2Cv: null, cw: 0, chh: 0, sd: sd, medCb: medCb, medCr: medCr, medY: medY, mode: mode };
       }
       function deskSkinEnsureGlow(aux) {
         if (aux.b2d) return;
@@ -82158,7 +82163,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var kc = skc / 100, ke = ske / 100, ksh = sksh / 100, kh = skh / 50 * 12, ksa = sksa / 100, kr = skrd / 100;
         // GPU fast path while the Desk editor is open (<2 ms at 1080px, prevents blurry drag proxy).
         if (typeof pbDevelop !== 'undefined' && pbDevelop.ready() && typeof pbDevelop.applySkin === 'function') {
-          if (pbDevelop.applySkin(c, aux.mCv, aux.b1Cv, aux.b2Cv || aux.b1Cv, { ks: ks, kc: kc, ke: ke, ksh: ksh, kr: kr, kh: kh, ksa: ksa, kb: kb, medCb: aux.medCb, medCr: aux.medCr, tint: !!tint })) {
+          if (pbDevelop.applySkin(c, aux.mCv, aux.b1Cv, aux.b2Cv || aux.b1Cv, { ks: ks, kc: kc, ke: ke, ksh: ksh, kr: kr, kh: kh, ksa: ksa, kb: kb, medCb: aux.medCb, medCr: aux.medCr, medY: aux.medY, tint: !!tint })) {
             if (!cached) deskSkinFreeAux(aux);
             return;
           }
@@ -82166,7 +82171,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var ctx = c.getContext('2d', { willReadFrequently: true });
         var img = ctx.getImageData(0, 0, w, h), d = img.data;
         var sw = aux.sw, sh = aux.sh, m = aux.m, b1d = aux.b1d, cw = aux.cw, chh = aux.chh, cd = aux.b2d;
-        var medCb = aux.medCb * 255, medCr = aux.medCr * 255;
+        var medCb = aux.medCb * 255, medCr = aux.medCr * 255, shLo = Math.max(0.56, Math.min(0.72, (aux.medY != null ? aux.medY : 0.60) + 0.06));
         var doHsl = !!(kh || ksa || kr), hsl = [0, 0, 0], rgb = [0, 0, 0];
         var fx = (sw - 1) / Math.max(1, w - 1), fy = (sh - 1) / Math.max(1, h - 1);
         var cfx = cw ? (cw - 1) / Math.max(1, w - 1) : 0, cfy = chh ? (chh - 1) / Math.max(1, h - 1) : 0;
@@ -82187,7 +82192,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var dl = Math.abs((r * 77 + g * 150 + b * 29) / 256 - (br * 77 + bg * 150 + bb * 29) / 256);
               var keep = dl <= 10 ? 1 : dl >= 28 ? 0 : (28 - dl) / 18;
               if (keep > 0) {
-                var kL = mk * ks * 0.52 * keep, kC = mk * ks * 0.88 * keep;
+                var kL = mk * ks * 0.66 * keep, kC = mk * ks * 0.90 * keep;
                 var yA = 0.299 * r + 0.587 * g + 0.114 * b, cbA = -0.168736 * r - 0.331264 * g + 0.5 * b, crA = 0.5 * r - 0.418688 * g - 0.081312 * b;
                 var yB = 0.299 * br + 0.587 * bg + 0.114 * bb, cbB = -0.168736 * br - 0.331264 * bg + 0.5 * bb, crB = 0.5 * br - 0.418688 * bg - 0.081312 * bb;
                 var oY = yA + (yB - yA) * kL, oCb = cbA + (cbB - cbA) * kC, oCr = crA + (crB - crA) * kC;
@@ -82212,11 +82217,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var qY = 0.299 * r + 0.587 * g + 0.114 * b, qCb = -0.168736 * r - 0.331264 * g + 0.5 * b, qCr = 0.5 * r - 0.418688 * g - 0.081312 * b;
               if (ke) { var ek = mk * ke * 0.65; qCb += (medCb - qCb) * ek; qCr += (medCr - qCr) * ek; }
               if (ksh) {
-                var ht = (qY / 255 - 0.66) / 0.22; var hiW = ht <= 0 ? 0 : ht >= 1 ? 1 : ht * ht * (3 - 2 * ht);
+                var ht = (qY / 255 - shLo) / 0.20; var hiW = ht <= 0 ? 0 : ht >= 1 ? 1 : ht * ht * (3 - 2 * ht);
                 var shA = hiW * mk * ksh;
                 if (shA > 0) {
-                  qY -= shA * 0.18 * Math.max(0, qY - 140.25);
-                  qCb += (medCb - qCb) * shA * 0.55; qCr += (medCr - qCr) * shA * 0.55;
+                  qY -= shA * 0.20 * Math.max(0, qY - (shLo - 0.10) * 255);
+                  qCb += (medCb - qCb) * shA * 0.60; qCr += (medCr - qCr) * shA * 0.60;
                 }
               }
               r = qY + 1.402 * qCr; g = qY - 0.344136 * qCb - 0.714136 * qCr; b = qY + 1.772 * qCb;
@@ -82227,10 +82232,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               var hh = hsl[0], ss = hsl[1];
               if (kr) {
                 var hd = hh > 180 ? hh - 360 : hh;
-                var redW = hd <= 8 ? 1 : hd >= 18 ? 0 : (18 - hd) / 10;
+                var redW = hd <= 12 ? 1 : hd >= 24 ? 0 : (24 - hd) / 12;
                 if (hd < -30) redW = 0;
                 var kk = mk * kr * redW;
-                if (kk > 0) { hd += (20 - hd) * kk * 0.7; ss *= 1 - 0.3 * kk; hh = hd; }
+                if (kk > 0) { hd += (24 - hd) * kk * 0.7; ss *= 1 - 0.28 * kk; hh = hd; }
               }
               if (kh) hh += kh * mk;
               if (ksa) ss = Math.max(0, Math.min(1, ss * (1 + ksa * mk)));
@@ -82240,11 +82245,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (kb > 0) {
               var k = mk * kb;
               r += k * 0.7 * r * (255 - r) / 255; g += k * 0.7 * g * (255 - g) / 255; b += k * 0.7 * b * (255 - b) / 255;
-              var yl = 0.299 * r + 0.587 * g + 0.114 * b, ds = 1 - 0.18 * k;
+              var yl = 0.299 * r + 0.587 * g + 0.114 * b, ds = 1 - 0.12 * k;
               r = yl + (r - yl) * ds; g = yl + (g - yl) * ds; b = yl + (b - yl) * ds;
             } else if (kb < 0) {
-              var kd = -mk * kb;
-              r *= 1 - kd * 0.6 * r / 255; g *= 1 - kd * 0.6 * g / 255; b *= 1 - kd * 0.6 * b / 255;
+              var kd = -mk * kb, yl2 = (0.299 * r + 0.587 * g + 0.114 * b) / 255, sc2 = 1 - kd * 0.46 * (0.4 + 0.6 * yl2);
+              r *= sc2; g *= sc2; b *= sc2;
             }
             d[p] = r; d[p + 1] = g; d[p + 2] = b;
           }
@@ -82265,7 +82270,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (!(adj.n > 0 || adj.cn > 0)) return adj;
         var list = deskEd.nrCache || (deskEd.nrCache = []), n = adj.n || 0, cn = adj.cn || 0, nc = null, i;
         for (i = 0; i < list.length; i++) if (list[i].base === b) nc = list[i];
-        if (!(nc && nc.n === n && nc.cn === cn)) {
+        if (!(nc && nc.n === n && nc.cn === cn && nc.cv && nc.cv.width === b.width && nc.cv.height === b.height)) {
           deskDenoiseOnly(ctx, b.width, b.height, n, cn);
           if (!nc) { nc = { cv: document.createElement('canvas'), base: b }; list.push(nc); if (list.length > 2) list.shift().cv.width = 0; }
           nc.cv.width = b.width; nc.cv.height = b.height; nc.cv.getContext('2d').drawImage(ctx.canvas, 0, 0);
@@ -82300,7 +82305,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var slot = b === deskEd.pBase ? 'gCacheP' : 'gCache';   // the small drag copy keeps its own
           var gSig = JSON.stringify(g) + '|' + (deskEd.mSrc ? deskMaskFingerprint(deskEd.mSrc) : '') + '|' + (typeof deskMaskPartsHit === 'function' && deskEd.mSrc && deskMaskPartsHit(deskMaskFingerprint(deskEd.mSrc)) ? '1' : '0');
           var gc = deskEd[slot];
-          if (gc && gc.sig === gSig && gc.base === b) ctx.drawImage(gc.cv, 0, 0);
+          if (gc && gc.sig === gSig && gc.base === b && gc.cv && gc.cv.width === b.width && gc.cv.height === b.height) ctx.drawImage(gc.cv, 0, 0);
           else {
             rest = deskEdNrCached(ctx, b, g); map = deskEdMapCached(ctx, g);
             deskApplyGlobal(cv, rest, map, null, null, deskEd.mSrc);
@@ -82331,14 +82336,21 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return cv;
       }
       // Smaller copy of the photo for the drag preview on very slow (no-WebGL) laptops; stays sharp (680-840px).
+      // Allocates a fresh canvas when dimensions change so gCacheP / nrCache can never draw an old size onto a resized proxy.
       function deskEdProxyBase(b) {
         var side = (deskEd.fullMs || 0) > 150 ? 680 : 840;
         if (deskEd.pBase && deskEd.pBaseOf === b && deskEd.pBaseSide === side) return deskEd.pBase;
+        var oldP = deskEd.pBase;
         deskEd.pBaseSide = side;
-        var k = Math.min(1, side / Math.max(b.width, b.height)), c = deskEd.pBase || document.createElement('canvas');
+        var k = Math.min(1, side / Math.max(b.width, b.height)), c = document.createElement('canvas');
         c.width = Math.max(2, Math.round(b.width * k)); c.height = Math.max(2, Math.round(b.height * k));
         var x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height);
         deskEd.pBase = c; deskEd.pBaseOf = b;
+        if (oldP && oldP !== c) {
+          if (deskEd.gCacheP && deskEd.gCacheP.base === oldP) { if (deskEd.gCacheP.cv) deskEd.gCacheP.cv.width = 0; deskEd.gCacheP = null; }
+          if (deskEd.nrCache) deskEd.nrCache = deskEd.nrCache.filter(function (e) { if (e.base === oldP) { if (e.cv) e.cv.width = 0; return false; } return true; });
+          oldP.width = 0;
+        }
         return c;
       }
       // A guest is having their photos taken on this computer: the editor repaints at most every 0.6 s until they're done
@@ -82500,7 +82512,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         Ls.sort(function (a, b) { return a - b; });
         var q = function (p) { return Ls[Math.min(Ls.length - 1, Math.max(0, Math.round(p * (Ls.length - 1))))]; };
         var med = q(0.5), best = 0, bestErr = 9;
-        for (var bv = -60; bv <= 60; bv += 2) { var e = Math.abs(pbDevRef.tone(med, pbDevRef.prep({ b: bv })) - 0.46); if (e < bestErr) { bestErr = e; best = bv; } }
+        for (var bv = -60; bv <= 28; bv += 2) { var e = Math.abs(pbDevRef.tone(med, pbDevRef.prep({ b: bv })) - 0.46); if (e < bestErr) { bestErr = e; best = bv; } }
         var P0 = pbDevRef.prep({ b: best }), T = function (v) { return pbDevRef.tone(v, P0); };
         var o = { b: best };
         var clipHi = 0; for (i = Ls.length - 1; i >= 0 && Ls[i] > 0.94; i--) clipHi++;
@@ -82508,7 +82520,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (clipHi > 0.01 || T(q(0.98)) > 0.97) o.hi = -Math.round(Math.min(70, 20 + clipHi * 900));
         var p25 = T(q(0.25)); if (p25 < 0.2) o.sh = Math.round(Math.min(60, (0.2 - p25) * 300));
         var p995 = T(q(0.995)); if (p995 < 0.93) o.wh = Math.round(Math.max(-40, Math.min(60, (0.96 - p995) * 250)));
-        var p005 = T(q(0.005)); o.bk = Math.round(Math.max(-40, Math.min(30, (0.03 - p005) * 400)));
+        var p005 = T(q(0.005)); if (p005 > 0.04) o.bk = Math.round(Math.max(-35, (0.03 - p005) * 400));
         if (T(q(0.95)) - T(q(0.05)) < 0.55) o.c = 10;
         if (nm > 50) {
           var qb = B / Math.max(1, R), tmp = (qb - 1) / (0.28 * (qb + 1)) * 100 * 0.6;
@@ -82835,8 +82847,27 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (amt) amt.addEventListener('input', function () { deskEdPresetAmount(Number(amt.value) || 0); });
         var spl = document.getElementById('deskEdSplitPos');
         if (spl) spl.addEventListener('input', function () { deskEd.splitPos = (Number(spl.value) || 50) / 100; deskEdSchedule(); });
-        deskEdOv.addEventListener('pointerdown', function (e) { if (e.target && e.target.type === 'range' && e.target.id !== 'deskEdSplitPos') deskEd.dragging = true; });
-        ['pointerup', 'pointercancel'].forEach(function (ev) { window.addEventListener(ev, function () { if (deskEd.dragging) { deskEd.dragging = false; deskEdSchedule(); } }); });
+        function deskEdDragEnd() {
+          clearTimeout(deskEd.dragSettleT); deskEd.dragSettleT = 0;
+          if (deskEd.dragging) { deskEd.dragging = false; deskEdSchedule(); }
+        }
+        deskEdOv.addEventListener('pointerdown', function (e) {
+          if (e.target && e.target.type === 'range' && e.target.id !== 'deskEdSplitPos') {
+            deskEd.dragging = true;
+            clearTimeout(deskEd.dragSettleT);
+            deskEd.dragSettleT = setTimeout(deskEdDragEnd, 260);
+          }
+        });
+        deskEdOv.addEventListener('input', function (e) {
+          if (deskEd.dragging && e.target && e.target.type === 'range' && e.target.id !== 'deskEdSplitPos') {
+            clearTimeout(deskEd.dragSettleT);
+            deskEd.dragSettleT = setTimeout(deskEdDragEnd, 220);
+          }
+        });
+        deskEdOv.addEventListener('change', function (e) {
+          if (e.target && e.target.type === 'range' && e.target.id !== 'deskEdSplitPos') deskEdDragEnd();
+        });
+        ['pointerup', 'pointercancel', 'mouseup', 'touchend', 'touchcancel', 'blur'].forEach(function (ev) { window.addEventListener(ev, deskEdDragEnd); });
         deskEdCopySync();
         var skinSl = document.getElementById('deskEdSkinSliders'), skinCb = document.getElementById('deskEdSkinOn'), skinShow = document.getElementById('deskEdSkinShow');
         if (skinSl) DESK_SKIN_KEYS.forEach(function (k) { addSlider(skinSl, k); });
@@ -83098,7 +83129,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         try { deskMaskCacheClear(deskEd.mCache); } catch (e) { } deskEd.mCache = null;
         if (deskEd.skinAux) { deskEd.skinAux.forEach(function (e) { deskSkinFreeAux(e.aux); }); deskEd.skinAux = null; }
         ['gCacheP', 'frame', 'tint'].forEach(function (k) { var o = deskEd[k]; if (o) { if (o.cv) o.cv.width = 0; else if (o.width) o.width = 0; } deskEd[k] = null; }); deskEd.frameOk = false;
-        deskEd.pBase = null; deskEd.pBaseOf = null; deskEd.pcv = null; deskEd.hsrc = null; deskEd.mapCache = null; deskEd.dragging = false;
+        deskEd.pBase = null; deskEd.pBaseOf = null; deskEd.pcv = null; deskEd.hsrc = null; deskEd.mapCache = null; deskEd.dragging = false; clearTimeout(deskEd.dragSettleT); deskEd.dragSettleT = 0;
         clearTimeout(deskEd.histT); deskEd.hist = null; deskEd.pre = null;
         try { deskEdMoreClose(); } catch (e) { }
       }
@@ -120321,10 +120352,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return [Math.round(best.r / best.n), Math.round(best.g / best.n), Math.round(best.b / best.n)];
       }
       // Picture colour: not the paper round the design and not white (a white photo border or a cloud is not "more picture").
+      // A sky that fades to almost white is still picture: it keeps a blue tint that neutral white paper, a white card and grey or
+      // cream paper do not have, so a pixel that is only pale counts when its tint differs from the paper's own tint.
       function isSampleArt(r, g, b, a, bg) {
         if (a < 200) return false;
-        if (keyDist(r, g, b, { c: bg }) <= 34) return false;
-        return !(Math.min(r, g, b) > 228 && Math.max(r, g, b) - Math.min(r, g, b) < 24);
+        var mn = Math.min(r, g, b), mx = Math.max(r, g, b);
+        if (mn > 228 && mx - mn < 13) return false;                          // neutral white (a cloud, a white border, a white card)
+        if (keyDist(r, g, b, { c: bg }) > 34) return true;
+        return Math.max(Math.abs((g - r) - (bg[1] - bg[0])), Math.abs((b - r) - (bg[2] - bg[0]))) >= 16;
       }
       // 2 = picture pixel, 0 = anything else. Small enclosed gaps in a picture (a white cloud in a sky) count as picture; a big enclosed
       // gap (the inside of a border line round the whole card) does not, so the windows inside it are still found.
@@ -120373,7 +120408,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         return out;
       }
-      // Share of a window's pixels that are within a small distance of its commonest colour: ~1 for a flat window, well under 0.8 for a picture.
+      // Share of a window's pixels that are within a small distance of its commonest colour: ~1 for a flat window, well under 0.8 for a picture
+      // (a sky that fades from blue to white is a picture: it spreads over many colours, so the distance is kept small).
       function windowDominance(d, w, h, sp) {
         var cx = (sp.x + sp.w / 2) * w, cy = (sp.y + sp.h / 2) * h, hw = sp.w * w / 2, hh = sp.h * h / 2;
         var a = (sp.a || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
@@ -120399,19 +120435,100 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         for (y = y0; y <= y1; y += 2) for (x = x0; x <= x1; x += 2) {
           if (!inside(x, y)) continue;
           i = (y * w + x) * 4; if (d[i + 3] < 200) continue;
-          if (keyDist(d[i], d[i + 1], d[i + 2], ref) <= 40) near++;
+          if (keyDist(d[i], d[i + 1], d[i + 2], ref) <= 16) near++;
         }
         return near / total;
+      }
+      // Windows of a strip are the same size and line up. The biggest group of straight boxes of about one size (2 or more, and at least half of
+      // the straight boxes): { grp, cw, ch } in scan pixels, or null.
+      function peerGroup(list, w, h) {
+        var straight = list.filter(function (sp) { return !sp.a && !sp.round; });
+        if (straight.length < 2) return null;
+        var near = function (p, q) { return Math.abs(p - q) <= 0.04 * Math.max(p, q); };
+        var grp = null;
+        straight.forEach(function (a) {
+          var g = straight.filter(function (b) { return near(a.w, b.w) && near(a.h, b.h); });
+          if (!grp || g.length > grp.length) grp = g;
+        });
+        if (!grp || grp.length < 2 || grp.length < straight.length * 0.5) return null;
+        var sum = function (k) { return grp.reduce(function (s, b) { return s + b[k]; }, 0) / grp.length; };
+        return { grp: grp, straight: straight, cw: Math.round(sum('w') * w), ch: Math.round(sum('h') * h) };
+      }
+      // Share of the mask inside a pixel rectangle (x0, y0, x1, y1), from an integral image.
+      function maskCover(mask, w, h) {
+        var I = new Int32Array((w + 1) * (h + 1)), x, y, row;
+        for (y = 0; y < h; y++) { row = 0; for (x = 0; x < w; x++) { row += mask[y * w + x] ? 1 : 0; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
+        return function (x0, y0, x1, y1) { return (I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0]) / Math.max(1, (x1 - x0) * (y1 - y0)); };
+      }
+      // A flower or a leaf branch laid over one window is joined to it in the mask and stretches its box. A box bigger than the common size,
+      // with plenty of gaps (a solid picture fills its box), is cut back to a box of the common size placed where it holds the most picture
+      // (lined up with the others when that holds as much).
+      function snapToPeerSize(list, pg, cover, w, h) {
+        var cw = pg.cw, ch = pg.ch, peerX = pg.grp.map(function (b) { return Math.round(b.x * w); });
+        var alignedX = Math.max.apply(null, peerX) - Math.min.apply(null, peerX) <= 3 ? peerX[0] : null;
+        return list.map(function (sp) {
+          if (sp.a || sp.round || pg.grp.indexOf(sp) >= 0) return sp;
+          var bx0 = Math.round(sp.x * w), by0 = Math.round(sp.y * h), bx1 = Math.round((sp.x + sp.w) * w), by1 = Math.round((sp.y + sp.h) * h);
+          var bigger = (bx1 - bx0) > cw * 1.04 || (by1 - by0) > ch * 1.04;
+          if (!bigger || bx1 - bx0 < cw * 0.96 || by1 - by0 < ch * 0.96) return sp;
+          // a picture that is far bigger (a hero photo), or a perfectly solid one, is a window of its own; a decoration only adds a margin to the box
+          if ((bx1 - bx0) > cw * 1.35 || (by1 - by0) > ch * 1.35 || cover(bx0, by0, bx1, by1) >= 0.985) return sp;
+          var best = null, cands = [];
+          for (var cy = by0; cy + ch <= by1; cy++) for (var cx = bx0; cx + cw <= bx1; cx++) { var c = cover(cx, cy, cx + cw, cy + ch); cands.push([cx, cy, c]); if (!best || c > best[2]) best = [cx, cy, c]; }
+          if (!best || best[2] < 0.92) return sp;
+          var pick = best;
+          if (alignedX !== null) cands.forEach(function (cd) { if (cd[2] >= best[2] - 0.015 && (pick === best || Math.abs(cd[0] - alignedX) < Math.abs(pick[0] - alignedX) || (Math.abs(cd[0] - alignedX) === Math.abs(pick[0] - alignedX) && cd[2] > pick[2]))) pick = cd; });
+          return { x: pick[0] / w, y: pick[1] / h, w: cw / w, h: ch / h };
+        });
+      }
+      // A window that a decoration hides too much of is not found as a box of its own (its blob runs to the picture's edge and is thrown
+      // out). The windows of a strip, a row or a grid line up, so look at the empty places of that grid (and one step on along an evenly
+      // spaced row or column) for a box of the common size that is nearly all picture and not one flat colour.
+      function completePeerWindows(list, pg, cover, cap) {
+        var w = cap.w, h = cap.h, cw = pg.cw, ch = pg.ch, out = list.slice(), cands = [], k;
+        var cluster = function (vals) { var o = []; vals.slice().sort(function (p, q) { return p - q; }).forEach(function (v) { if (!o.length || v - o[o.length - 1] > 3) o.push(v); }); return o; };
+        var xs = cluster(pg.grp.map(function (b) { return Math.round(b.x * w); })), ys = cluster(pg.grp.map(function (b) { return Math.round(b.y * h); }));
+        xs.forEach(function (x) { ys.forEach(function (y) { cands.push([x, y]); }); });
+        var step = function (vals) {                                                          // the even step of a row / column of 2 or more
+          if (vals.length < 2) return 0;
+          var p = Infinity; for (k = 1; k < vals.length; k++) p = Math.min(p, vals[k] - vals[k - 1]);
+          return vals.every(function (v, i) { var m = Math.round((v - vals[0]) / p); return Math.abs(v - (vals[0] + m * p)) <= 3 * Math.max(1, m); }) ? p : 0;
+        };
+        var py = xs.length === 1 ? step(ys) : 0, px = ys.length === 1 ? step(xs) : 0;
+        if (py > ch * 0.9) { for (k = 1; ys[0] - py * k >= 0; k++) cands.push([xs[0], Math.round(ys[0] - py * k)]); for (k = 1; ys[ys.length - 1] + py * k + ch <= h; k++) cands.push([xs[0], Math.round(ys[ys.length - 1] + py * k)]); }
+        if (px > cw * 0.9) { for (k = 1; xs[0] - px * k >= 0; k++) cands.push([Math.round(xs[0] - px * k), ys[0]]); for (k = 1; xs[xs.length - 1] + px * k + cw <= w; k++) cands.push([Math.round(xs[xs.length - 1] + px * k), ys[0]]); }
+        cands.forEach(function (cd) {
+          var best = null, dx, dy, rx = xs.indexOf(cd[0]) >= 0 ? 0 : 3, ry = ys.indexOf(cd[1]) >= 0 ? 0 : 3;   // a line the others are on stays on it
+          for (dy = -ry; dy <= ry; dy++) for (dx = -rx; dx <= rx; dx++) {
+            var x0 = cd[0] + dx, y0 = cd[1] + dy;
+            if (x0 < 0 || y0 < 0 || x0 + cw > w || y0 + ch > h) continue;
+            var c = cover(x0, y0, x0 + cw, y0 + ch);
+            if (!best || c > best[2]) best = [x0, y0, c];
+          }
+          if (!best || best[2] < 0.93) return;
+          var box = { x: best[0] / w, y: best[1] / h, w: cw / w, h: ch / h };
+          if (out.some(function (o) { return boxShareInside(box, o) > 0.05 || boxShareInside(o, box) > 0.05; })) return;
+          if (windowDominance(cap.d, w, h, box) > 0.72) return;
+          out.push(box);
+        });
+        return out.length === list.length ? list : sortSpots(out);
       }
       // The whole picture boxes of a design made of sample pictures on plain paper: { spots, bg } or null.
       function findPictureWindows(img) {
         var bg = null, cap = null;
-        var mk = function (d, w, h) { cap = { d: d, w: w, h: h }; bg = sampleEdgeColour(d, w, h); return bg ? pictureWindowMask(d, w, h, bg) : new Uint8Array(w * h); };
+        var mk = function (d, w, h) { cap = { d: d, w: w, h: h }; bg = sampleEdgeColour(d, w, h); cap.m = bg ? pictureWindowMask(d, w, h, bg) : new Uint8Array(w * h); return cap.m; };
         var list = detectSpots(img, { c: [0, 0, 0], t: 0 }, mk);   // (the dummy colour only keeps the white-area splitting off)
         if (!bg || !cap || !list.length) return null;
         list = list.filter(function (sp) { return windowDominance(cap.d, cap.w, cap.h, sp) <= 0.72; });   // a flat box is no picture
         var big = 0; list.forEach(function (sp) { big = Math.max(big, sp.w * sp.h); });
         list = list.filter(function (sp) { return sp.w * sp.h >= big * 0.12; });                        // a small box is a sticker or a label
+        var pg = peerGroup(list, cap.w, cap.h);
+        if (pg) {
+          var cover = maskCover(cap.m, cap.w, cap.h);
+          if (pg.straight.length >= 3) list = snapToPeerSize(list, pg, cover, cap.w, cap.h);
+          pg = peerGroup(list, cap.w, cap.h) || pg;
+          list = completePeerWindows(list, pg, cover, cap);
+        }
         return list.length ? { spots: list, bg: bg } : null;
       }
       // Share of box e that lies inside box p (straight boxes; a slightly turned window is close enough for this).
@@ -126580,8 +126697,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               txt.textContent = 'Native iPad app v' + r.latest + ' is out (' + base() + ') — download the new .ipa from the iPad offline guide when ready.';
               if (r.url) { pendingNativeUrl = 'https://photobooth4u.netlify.app/how-to-ipad-offline/'; go.textContent = 'Open guide'; go.style.display = ''; go.disabled = false; }
             } else {
-              txt.textContent = 'Version ' + r.latest + ' is out. ' + base() + ' Tap Update now, then Update and Open when Android asks.';
-              go.textContent = 'Update now'; go.style.display = ''; go.disabled = false;
+              txt.textContent = 'Version ' + r.latest + ' is out. ' + base() + ' Tap Download. When it has downloaded, tap Install now, then Update and Open when Android asks.';
+              go.textContent = 'Download'; go.style.display = ''; go.disabled = false;
             }
           } else if (r.state === 'latest') txt.textContent = base() + ' It\u2019s the newest version.';
           else if (r.state === 'offline') txt.textContent = 'No internet. Connect the ' + devWord + ' to Wi-Fi and check again. ' + base();
@@ -126705,7 +126822,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var updBar = document.getElementById('deskUpdBar'), updLater = false, updSig = '';
         function updRender(u) {
           if (!updBar || !u) return;
-          var show = !!u.latest && !(updLater && u.state === 'ready') && u.state !== 'idle' && !(u.os === 'win' && u.state === 'error');
+          var show = !!u.latest && !(updLater && u.state === 'ready') && u.state !== 'idle';
           updBar.hidden = !show;
           if (!show) { updSig = ''; return; }
           var sig = [u.state, u.latest, u.os, u.state === 'downloading' ? '' : u.progress].join('|');
@@ -126715,10 +126832,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var news = '<button type="button" data-u="news">What\u2019s new</button>';
           var h;
           if (u.state === 'downloading') h = '<span class="du-txt">Downloading ' + v + ' of the app\u2026 <span class="du-pc">' + (u.progress || 0) + '%</span><small>You can keep using the booth.</small></span>' + news + '<span class="du-bar"><i style="width:' + (u.progress || 0) + '%"></i></span>';
-          else if (u.os === 'win' && u.state === 'ready') h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' is ready.</b><small>Restart now to install it (Windows asks once for permission). The app closes and opens again after 3 to 4 minutes: it is not uninstalled, just wait. Or later: it installs when you close the app.</small></span>' + news + '<button type="button" data-u="later">Later</button><button type="button" class="go" data-u="install">Restart now</button>';
-          else if (u.os === 'mac' && u.state === 'ready') h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' is downloaded.</b><small>In the window that opened, drag photobooth4u into Applications and choose Replace. Then quit this app and open it again.</small></span><button type="button" data-u="open">Show it again</button>';
-          else if (u.os === 'mac' && u.state === 'error') h = '<span class="du-txt"><b>Couldn\u2019t download ' + v + '.</b><small>' + escT(u.error || '') + '</small></span><button type="button" class="go" data-u="download">Try again</button>';
-          else h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' of the app is out.</b><small>This laptop has ' + escT(u.current || info0.version || '') + '. Your activation, designs and photos stay.</small></span>' + news + (u.os === 'mac' ? '<button type="button" class="go" data-u="download">Download</button>' : '');
+          else if (u.os === 'win' && u.state === 'ready') h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' is ready.</b><small>Restart now to install it (Windows asks once for permission). The app closes and opens again after 3 to 4 minutes: it is not uninstalled, just wait. Or later: nothing is installed until you tap Restart now.</small></span>' + news + '<button type="button" data-u="later">Later</button><button type="button" class="go" data-u="install">Restart now</button>';
+          else if (u.os === 'mac' && u.state === 'ready') h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' is downloaded.</b><small>Tap Open installer, then drag photobooth4u into Applications and choose Replace. Then quit this app and open it again.</small></span><button type="button" class="go" data-u="open">Open installer</button>';
+          else if (u.state === 'error') h = '<span class="du-txt"><b>Couldn\u2019t download ' + v + '.</b><small>' + escT(u.error || '') + '</small></span><button type="button" class="go" data-u="download">Try again</button>';
+          else h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' of the app is out.</b><small>This laptop has ' + escT(u.current || info0.version || '') + '. Your activation, designs and photos stay.</small></span>' + news + '<button type="button" class="go" data-u="download">Download</button>';
           updBar.innerHTML = h;
         }
         var escT = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -126735,6 +126852,20 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (api.update) {
           api.update.on(updRender);
           api.info().then(function (i) { info0 = i || {}; updRender(i && i.update); }).catch(function () { });
+          // The laptop app was closed (X or Quit) while an update was waiting and the renter chose "Open App updates":
+          // updates never install by themselves, so take them to Setup → App & device → App updates to do it on purpose.
+          if (typeof api.update.onOpenAppUpdates === 'function') api.update.onOpenAppUpdates(function () {
+            try {
+              if (document.body.classList.contains('booth-locked')) { showToast('The booth is locked. Unlock it, then open Setup → App & device → App updates.', 7000); return; }
+              if (typeof state !== 'undefined' && state === 'capturing') { showToast('Finish the session first, then open Setup → App & device → App updates.', 7000); return; }
+              switchTab('setup'); goStep(6); setSharePane('device', true);
+              updLater = false;
+              Promise.resolve(api.update.info()).then(updRender).catch(function () { });
+              var dr = document.getElementById('appUpdDrawer'); if (dr) dr.open = true;
+              var ub = document.getElementById('appUpdBox');
+              if (ub && ub.scrollIntoView) setTimeout(function () { try { ub.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { } }, 120);
+            } catch (e) { }
+          });
         }
         // Setup → App updates: check for a new version by hand (also brings the bar back after "Later").
         (function () {
@@ -126749,7 +126880,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (!u) return;
             var cur = u.current || info0.version || '', v = u.latest, t, a = '', label = '';
             if (v && u.state === 'downloading') t = 'Downloading version ' + v + '… ' + (u.progress || 0) + '%. You can keep using the booth.';
-            else if (v && u.state === 'ready' && u.os === 'win') { t = 'Version ' + v + ' is downloaded. Install now: the app closes, installs it and opens again (Windows asks once for permission). If you don’t, it installs when you close the app.'; a = 'install'; label = 'Install now'; }
+            else if (v && u.state === 'ready' && u.os === 'win') { t = 'Version ' + v + ' is downloaded. Install now: the app closes, installs it and opens again (Windows asks once for permission). Nothing is installed until you tap Install now.'; a = 'install'; label = 'Install now'; }
             else if (v && u.state === 'ready') { t = 'Version ' + v + ' is in your Downloads folder. Open it, drag photobooth4u into Applications and choose Replace. Then quit this app and open it again.'; a = 'open'; label = 'Open the download'; }
             else if (v && u.state === 'error') { t = 'Couldn’t download version ' + v + (u.error ? ' (' + String(u.error).replace(/[.\s]+$/, '') + ')' : '') + '. Check the internet and try again.'; a = 'download'; label = 'Try again'; }
             else if (v && u.state === 'available') { t = 'Version ' + v + ' is out. This app has ' + cur + '.'; a = 'download'; label = 'Download'; }

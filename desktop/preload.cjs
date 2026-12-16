@@ -145,7 +145,9 @@ contextBridge.exposeInMainWorld('pb4u', {
     download: () => ipcRenderer.invoke('pb4u:updateDownload'),
     open: () => ipcRenderer.invoke('pb4u:updateOpen'),
     install: () => ipcRenderer.invoke('pb4u:updateInstall'),
-    on: (fn) => { ipcRenderer.on('pb4u:update', (e, info) => { try { fn(info); } catch (err) { /* ignore */ } }); }
+    on: (fn) => { ipcRenderer.on('pb4u:update', (e, info) => { try { fn(info); } catch (err) { /* ignore */ } }); },
+    // The renter closed the app with an update waiting and chose "Open App updates": show Setup → App & device → App updates.
+    onOpenAppUpdates: (fn) => { ipcRenderer.on('pb4u:openAppUpdates', () => { try { fn(); } catch (err) { /* ignore */ } }); }
   },
   sensor: {
     probe: () => ipcRenderer.invoke('pb4u:sensorProbe'),

@@ -155,7 +155,7 @@ if (!(gvar / 4096 > 4 && Math.abs(gsum / 4096) < 1.5)) bad('Grain should add eve
 if (gd.some((v, i) => v !== gd2[i])) bad('Grain must give the same pattern every time (preview = print)');
 if (!R.active({ cla: 5 }) || !R.active({ tex: 5 }) || !R.active({ mgs: -5 }) || !R.active({ grn: 5 }) || R.simple(R.prep({ vig: 10 })) || !R.simple(R.prep({ b: 10, wh: 5, grn: 10 }))) bad('active()/simple() pick the wrong keys');
 for (const s of ['u_tex*0.95*df0/(1.0+abs(df0)*7.0)*min(1.0,4.0*Lt0*(1.0-Lt0))', 'u_cla*0.8*(Lin-B)*min(1.0,4.0*Lt*(1.0-Lt))', 'float k=min(0.75,u_dhz*0.55*D);c=max(vec3(0.0),(c-k)/(1.0-k))', '0.35*u_dhz*(1.0-min(1.0,st0*0.85))', 'vec3(0.72+0.25*B)', '(-u_dhz*0.35)', 'smoothstep(0.30,1.0,length(dd)/1.41421356)', 'u_vig*0.75*m',
-  'e=e-360.0*floor((e+180.0)/360.0)', 'min(1.0,s*4.0)', 'h+=dh*30.0*sw', 'l+dl*0.3*sw*min(1.0,4.0*l*(1.0-l))', 'u_grn*0.18*(0.35+2.6*L*(1.0-L))', 'fract(vec3(p.x,p.y,p.x)*0.1031)', 'p3+=dot(p3,p3.yzx+33.33)', 'applySkin: applySkin', 'float kL=mk*u_ks*0.52*keep,kC=mk*u_ks*0.88*keep']) {
+  'e=e-360.0*floor((e+180.0)/360.0)', 'min(1.0,s*4.0)', 'h+=dh*30.0*sw', 'l+dl*0.3*sw*min(1.0,4.0*l*(1.0-l))', 'u_grn*0.18*(0.35+2.6*L*(1.0-L))', 'fract(vec3(p.x,p.y,p.x)*0.1031)', 'p3+=dot(p3,p3.yzx+33.33)', 'applySkin: applySkin', 'float kL=mk*u_ks*0.66*keep,kC=mk*u_ks*0.90*keep']) {
   if (!eng.includes(s)) bad('shader is missing ' + s);
 }
 for (const s of ['P.tex * 0.95 * df0 * ef0 * mid0', 'P.cla * 0.8 * (Lin - B) * mid', 'Math.min(0.75, P.dhz * 0.55 * D)', '1 + 0.35 * P.dhz * (1 - Math.min(1, st0 * 0.85))', '0.72 + 0.25 * B', '-P.dhz * 0.35', 'smooth(0.30, 1.0,', 'P.vig * 0.75 * m', 'e = e - 360 * Math.floor((e + 180) / 360)', 'Math.min(1, s * 4)', 'h += dh * 30 * sw', 'l + dl * 0.3 * sw * Math.min(1, 4 * l * (1 - l))', 'P.grn * 0.18 * 255', '(0.35 + 2.6 * L * (1 - L))']) {
@@ -184,8 +184,8 @@ if (!/if \(deskEd\.dragging && adjC && \(!adjC\.mk \|\| !deskEd\.mShow\) && !des
 if (!/function deskEdHoverPaint\(/.test(src) || !/healHover = deskEdPt\(e\); deskEdHoverPaint\(\)/.test(readFileSync(new URL('protected/src/ui/desk-masks-ui.js', root), 'utf8'))) bad('heal / brush hover must not repaint the whole photo');
 if (!/if \(!deskEd\.dragging\) \{ try \{ deskEdHistDraw\(\)/.test(src)) bad('histogram must wait for the end of a slider drag');
 if (!/deskApplyMasks\(cv, adjC\.mk, deskEd\.mSrc, deskEd\.mCache/.test(src)) bad('editor must keep each mask area between slider moves');
-if (!/var src = \(adj\.mk \|\| \(deskSkinActive\(adj\) && adj\.skm !== 2\)\) \? deskMaskSrc\(c\) : null;\s*\n\s*if \(adj\.hl\) deskHealSpots/.test(src)) bad('masks and AI skin must be found before healing (one AI run per photo)');
-if (!/window\.addEventListener\(ev, function \(\) \{ if \(deskEd\.dragging\) \{ deskEd\.dragging = false; deskEdSchedule\(\); \} \}\)/.test(src)) bad('releasing a slider must repaint at full size');
+if (!/deskMaskSrc\(c\);[\s\S]{0,160}if \(adj\.hl\) deskHealSpots/.test(src)) bad('masks and AI skin must be found before healing (one AI run per photo)');
+if (!/function deskEdDragEnd\(\) \{[\s\S]{0,160}deskEd\.dragging = false; deskEdSchedule\(\);[\s\S]{0,1200}window\.addEventListener\(ev, deskEdDragEnd\)/.test(src)) bad('releasing a slider must repaint at full size');
 if (!/function deskEdMapCached\(ctx, adj\)/.test(src) || !/deskApplyGlobal\(cv, rest, map/.test(src)) bad('texture / clarity / dehaze map must be cached per photo');
 if (!/mod && k === 'z'\) deskEdHistGo/.test(src) || !src.includes("e.key === '\\\\'")) bad('Ctrl+Z / \\ shortcuts missing');
 if (src.indexOf('/*@include camera/develop-engine.js*/') > src.indexOf('var DESK_MIX_KEYS')) bad('develop-engine.js must be included before DESK_MIX_KEYS uses pbDevRef');
@@ -194,7 +194,7 @@ if (src.indexOf('/*@include camera/develop-engine.js*/') > src.indexOf('var DESK
   const W = 23, H = 17, data = new Uint8ClampedArray(W * H * 4); let sd = 11;
   for (let i = 0; i < data.length; i++) { sd = (sd * 1103515245 + 12345) & 0x7fffffff; data[i] = sd % 256; }
   const map = { w: 5, h: 4, data: new Uint8Array(20).map((_, i) => 40 + i * 9), dark: new Uint8Array(20).map((_, i) => 20 + i * 7), tex: new Uint8Array(20).map((_, i) => 50 + i * 6) };
-  for (const a of [{ b: 10, tmp: 30, tnt: -20, tex: 45, cla: 50, dhz: 30, vig: -40, moh: 30, mbs: -60, mgl: 20, vib: 30, s: 10, w: 12 }, { tex: -45, dhz: -50, vig: 60, sh: 40, wh: -30 }]) {
+  for (const a of [{ b: 10, tmp: 30, tnt: -20, tex: 45, cla: 50, dhz: 30, vig: -40, moh: 30, mbs: -60, mgl: 20, vib: 30, s: 10, w: 12 }, { tex: -45, dhz: -50, vig: 60, sh: 40, wh: -30 }, { _skLift: 1, sh: 100, bk: 30, tmp: 20 }]) {
     const P = R.prep(a), d2 = new Uint8ClampedArray(data);
     R.devData(d2, W, H, P, map);
     let worstD = 0;
@@ -203,6 +203,22 @@ if (src.indexOf('/*@include camera/develop-engine.js*/') > src.indexOf('var DESK
       for (let k = 0; k < 3; k++) worstD = Math.max(worstD, Math.abs(Math.round(o[k]) - d2[i + k]));
     }
     if (worstD > 1) bad('devData differs from dev() by ' + worstD + ' for ' + JSON.stringify(a));
+  }
+  // Skin-mask luminance-preserving shadow & exposure lift keeps skin warm instead of chalky grey, and shader mirrors it.
+  const darkSkin = [133, 97, 73];
+  const chalky = R.dev(...darkSkin, R.prep({ sh: 100 }), 0.5, 0.5, null, [0, 0, 0]);
+  const warmLift = R.dev(...darkSkin, R.prep({ _skLift: 1, sh: 100 }), 0.5, 0.5, null, [0, 0, 0]);
+  if (!(satOf(warmLift) > satOf(chalky) + 0.15 && (warmLift[0] - warmLift[2]) > (chalky[0] - chalky[2]) + 30)) {
+    bad('skin shadow lift did not preserve warm skin chroma: ' + chalky.map(Math.round) + ' vs ' + warmLift.map(Math.round));
+  }
+  const chalkyExp = R.dev(...darkSkin, R.prep({ b: 25 }), 0.5, 0.5, null, [0, 0, 0]);
+  const warmExp = R.dev(...darkSkin, R.prep({ _skLift: 1, b: 25 }), 0.5, 0.5, null, [0, 0, 0]);
+  if (!(satOf(warmExp) > satOf(chalkyExp) + 0.05)) {
+    bad('skin exposure lift did not preserve warm skin chroma: ' + chalkyExp.map(Math.round) + ' vs ' + warmExp.map(Math.round));
+  }
+  if (!eng.includes('u_skLift>0.5') || !eng.includes('gl.uniform1f(L.u_skLift')) bad('GPU shader missing u_skLift uniform');
+  if (!src.includes('Texture (smooth \\u2194 crisp)') || !src.includes('Clarity (soft \\u2194 punchy)') || !src.includes('Dehaze (misty \\u2194 clear)')) {
+    bad('Texture / Clarity / Dehaze slider direction labels must match negative=left, positive=right');
   }
 }
 if (fail) process.exit(1);

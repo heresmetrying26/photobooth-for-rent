@@ -179,6 +179,32 @@ protocol.registerSchemesAsPrivileged([{
 
 let win = null, photomanWin = null, blocker = null, settings = {};
 let isQuitting = false, clockTimer = null, checkinTimer = null, memTimer = null, memInitTimer = null;
+// A downloaded update is never installed by itself, not even when the app is closed. If someone closes the app (X button
+// or the in-app Quit) while one is waiting, ask once per launch: open Setup → App & device → App updates and install it on
+// purpose, or close without updating. Returns true when the close was held for that question.
+let updateCloseAsked = false, sessionEnding = false;
+function holdCloseForUpdate() {
+  if (isQuitting || updateCloseAsked || sessionEnding || IS_WIN_STORE || !U.updateWaiting()) return false;
+  if (!win || win.isDestroyed() || win.webContents.isCrashed() || win.webContents.isLoading()) return false;
+  updateCloseAsked = true;
+  const v = U.info().latest;
+  dialog.showMessageBox(win, {
+    type: 'info', title: 'photobooth4u', buttons: ['Open App updates', 'Close without updating'], defaultId: 0, cancelId: 0, noLink: true,
+    message: 'Version ' + v + ' is ready to install',
+    detail: 'Updates never install by themselves. Open App updates and tap Install now when the booth is not in use. '
+      + 'Windows asks once for permission, prepares the update while the app stays open, then restarts cleanly in a moment. Your licence, settings and photos are kept.'
+  }).then((r) => {
+    if (r && r.response === 1) { app.quit(); return; }
+    try {
+      if (win && !win.isDestroyed()) {
+        if (win.isMinimized()) win.restore();
+        win.show(); win.focus();
+        win.webContents.send('pb4u:openAppUpdates');
+      }
+    } catch { /* ignore */ }
+  }).catch(() => { app.quit(); });
+  return true;
+}
 function broadcastWin(channel, data) {
   [win, photomanWin].forEach((w) => {
     try { if (w && !w.isDestroyed()) w.webContents.send(channel, data); } catch { /* ignore */ }
@@ -570,7 +596,9 @@ function createWindow() {
   attachStabilityWatchdogs(win, { primary: true, reloadUrl: ORIGIN + '/' });
   wireContents(win.webContents);
   // Windows is signing out or shutting down / restarting on purpose: that is not a crash, so the next start must not count it.
-  win.on('session-end', () => { try { markRunClean(dataDir()); } catch { /* ignore */ } });
+  win.on('session-end', () => { sessionEnding = true; try { markRunClean(dataDir()); } catch { /* ignore */ } });
+  win.on('query-session-end', () => { sessionEnding = true; });   // Windows is shutting down: never hold that for the update question
+  win.on('close', (e) => { if (holdCloseForUpdate()) e.preventDefault(); });
   win.loadURL(ORIGIN + '/');
   win.on('closed', () => {
     clearTimeout(showFallback);
@@ -1169,7 +1197,7 @@ function wireIpc() {
   });
   ipcMain.handle('pb4u:copy', (e, t) => { clipboard.writeText(String(t || '')); return true; });
   ipcMain.handle('pb4u:openUrl', (e, u) => { openOutside(String(u || '')); return true; });
-  ipcMain.handle('pb4u:quit', () => { app.quit(); return true; });
+  ipcMain.handle('pb4u:quit', () => { if (holdCloseForUpdate()) return true; app.quit(); return true; });
   // Mac: let go of the camera macOS grabbed (its camera service, Image Capture) so the booth can use it.
   ipcMain.handle('pb4u:freeCamera', async () => { const r = await freeCamera(); guardCamera(15000); return r; });
   ipcMain.handle('pb4u:usbScan', async () => { try { return await scanUsb(); } catch { return { ok: false, mac: false, count: 0, cameras: [] }; } });
@@ -1264,7 +1292,7 @@ app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
   if (isQuitting) return;
   isQuitting = true;
-  if (!IS_WIN_STORE) { try { U.installOnQuit(); } catch { /* ignore */ } }
+  try { U.stopUpdater(); } catch { /* ignore */ }   // updates never install by themselves on close
   cleanupForExit();
 });
 
@@ -1420,7 +1448,13 @@ app.whenReady().then(async () => {
   checkinNow(true).catch(() => { });                      // every start-up, when online
   U.initUpdater({
     server: L.SERVER, version: VERSION, log: (m) => { console.log('[update] ' + m); writeCamLogAsync('[update] ' + m); },
-    notify: (i) => { broadcastWin('pb4u:update', i); }
+    notify: (i) => { broadcastWin('pb4u:update', i); },
+    beforeInstall: () => {
+      // Exit fullscreen so Windows' permission prompt and the native update progress bar stay clearly visible,
+      // and clear the unexpected-exit marker so an update restart can never be mistaken for a crash.
+      try { if (win && !win.isDestroyed() && win.isFullScreen()) win.setFullScreen(false); } catch { /* ignore */ }
+      try { markRunClean(dataDir()); } catch { /* ignore */ }
+    }
   });
   clockTimer = setInterval(() => { L.touchClock(); refreshRecord().catch(() => { }); }, 5 * 60000);
   checkinTimer = setInterval(() => { checkinNow(false).catch(() => { }); syncAllNow().catch(() => { }); }, 2 * 60000);   // checks in every 10 min (see licence.mjs) & syncs setups/profiles when online

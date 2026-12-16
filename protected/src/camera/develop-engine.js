@@ -42,7 +42,8 @@
             hasWb: !!(tmp || tnt), wb: [gr / L, gg / L, gb / L],
             cla: n100(a, 'cla'), tex: n100(a, 'tex'), dhz: n100(a, 'dhz'), vig: n100(a, 'vig'), grn: Math.max(0, n100(a, 'grn')),
             mixOn: mixOn, mh: mh, ms: ms, ml: ml,
-            sp: Number(a.sp) > 0 ? Math.min(1, a.sp / 100) * 1.15 : 0
+            sp: Number(a.sp) > 0 ? Math.min(1, a.sp / 100) * 1.15 : 0,
+            skLift: (a._skLift && ((Number(a.sh) || 0) > 0 || (Number(a.bk) || 0) > 0 || (Number(a.b) || 0) > 0)) ? 1 : 0
           };
           P.needMap = !!(P.cla || P.tex || P.dhz);
           return P;
@@ -215,7 +216,18 @@
             r = P.wbT[0][r | 0]; g = P.wbT[1][g | 0]; b = P.wbT[2][b | 0];
           }
           var c = C3;
-          c[0] = toneFast(r / 255, P); c[1] = toneFast(g / 255, P); c[2] = toneFast(b / 255, P);
+          var rIn = r / 255, gIn = g / 255, bIn = b / 255;
+          c[0] = toneFast(rIn, P); c[1] = toneFast(gIn, P); c[2] = toneFast(bIn, P);
+          if (P.skLift) {
+            var yIn = 0.299 * rIn + 0.587 * gIn + 0.114 * bIn;
+            var yOut = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+            if (yOut > yIn && yIn > 0.02) {
+              var lw = 0.80 * smooth(0.02, 0.10, yIn) * (1 - smooth(0.75, 0.96, yOut)), sc = yOut / yIn;
+              c[0] += (cl(rIn * sc) - c[0]) * lw;
+              c[1] += (cl(gIn * sc) - c[1]) * lw;
+              c[2] += (cl(bIn * sc) - c[2]) * lw;
+            }
+          }
           if (P.needMap && map) {
             sampleMap3(map, u, v, M3);
             var B = M3[0], D = M3[1], Tm = M3[2], i;
@@ -268,7 +280,16 @@
         function devData(d, w, h, P, map) {
           var T = [new Float32Array(256), new Float32Array(256), new Float32Array(256)], v, ch;
           for (ch = 0; ch < 3; ch++) for (v = 0; v < 256; v++) T[ch][v] = toneFast((P.hasWb ? wb(v, P.wb[ch]) : v) / 255, P);
-          var T0 = T[0], T1 = T[1], T2 = T[2], useMap = !!(P.needMap && map), cla = P.cla, tex = P.tex, dhz = P.dhz, mixOn = P.mixOn;
+          var T0 = T[0], T1 = T[1], T2 = T[2], useMap = !!(P.needMap && map), cla = P.cla, tex = P.tex, dhz = P.dhz, mixOn = P.mixOn, skLift = P.skLift;
+          var W0 = null, W1 = null, W2 = null;
+          if (skLift) {
+            W0 = new Float32Array(256); W1 = new Float32Array(256); W2 = new Float32Array(256);
+            for (v = 0; v < 256; v++) {
+              W0[v] = (P.hasWb ? wb(v, P.wb[0]) : v) / 255;
+              W1[v] = (P.hasWb ? wb(v, P.wb[1]) : v) / 255;
+              W2[v] = (P.hasWb ? wb(v, P.wb[2]) : v) / 255;
+            }
+          }
           var sf = P.sf, vib = P.vib, wo = P.wo / 255, vig = P.vig, c = [0, 0, 0], mv = [0, 0, 0];
           var vx = null;
           if (vig) { vx = new Float32Array(w); for (var xx = 0; xx < w; xx++) { var dxv = ((xx + 0.5) / w - 0.5) * 2; vx[xx] = dxv * dxv; } }
@@ -277,6 +298,18 @@
             for (var x = 0, i = y * w * 4; x < w; x++, i += 4) {
               var r = d[i], g = d[i + 1], b = d[i + 2];
               var c0 = T0[r], c1 = T1[g], c2 = T2[b], yl;
+              if (skLift) {
+                var rIn = W0[r], gIn = W1[g], bIn = W2[b];
+                var yIn = 0.299 * rIn + 0.587 * gIn + 0.114 * bIn;
+                var yOut = 0.299 * c0 + 0.587 * c1 + 0.114 * c2;
+                if (yOut > yIn && yIn > 0.02) {
+                  var lw = 0.80 * smooth(0.02, 0.10, yIn) * (1 - smooth(0.75, 0.96, yOut)), sc = yOut / yIn;
+                  var l0 = rIn * sc; if (l0 > 1) l0 = 1;
+                  var l1 = gIn * sc; if (l1 > 1) l1 = 1;
+                  var l2 = bIn * sc; if (l2 > 1) l2 = 1;
+                  c0 += (l0 - c0) * lw; c1 += (l1 - c1) * lw; c2 += (l2 - c2) * lw;
+                }
+              }
               if (useMap) {
                 sampleMap3(map, (x + 0.5) / w, vv, mv);
                 var B = mv[0], D = mv[1], Tm = mv[2];
@@ -344,7 +377,7 @@
           return false;
         }
         // Old-slider-only looks keep the original fast CPU loop (and give exactly the old result).
-        function simple(P) { return !(P.hasWb || P.vib || P.needMap || P.mixOn || P.vig); }
+        function simple(P) { return !(P.hasWb || P.vib || P.needMap || P.mixOn || P.vig || P.skLift); }
         return {
           MIX: MIX, MIX_NAMES: MIX_NAMES, CEN: CEN, SPL: SPL, SPR: SPR, MAP_SIDE: MAP_SIDE,
           prep: prep, tone: tone, wb: wb, color: color, pixel: pixel, dev: dev, mixer: mixer, buildMap: buildMap, boxBlur: boxBlur,
@@ -357,7 +390,7 @@
         var FS = [
           'precision highp float;',
           'uniform sampler2D u_img,u_map;uniform vec2 u_px,u_size;uniform float u_step,u_gs;',
-          'uniform float u_hasExp,u_g,u_sh,u_hi,u_wh,u_bk,u_cf,u_sf,u_vib,u_wo,u_hasWb,u_sp,u_cla,u_tex,u_dhz,u_vig,u_grn,u_map_on,u_mix;uniform vec3 u_wb;',
+          'uniform float u_hasExp,u_g,u_sh,u_hi,u_wh,u_bk,u_cf,u_sf,u_vib,u_wo,u_hasWb,u_sp,u_cla,u_tex,u_dhz,u_vig,u_grn,u_map_on,u_mix,u_skLift;uniform vec3 u_wb;',
           'uniform float u_mh[8],u_ms[8],u_ml[8],u_cen[8],u_spl[8],u_spr[8];',
           'const vec3 Y=vec3(0.299,0.587,0.114);',
           'float tone(float t){',
@@ -384,7 +417,9 @@
           'vec3 dev(vec3 c,vec2 uv){',
           ' float Lin=dot(c,Y);',
           ' if(u_hasWb>0.5){c=pow(clamp(pow(c,vec3(2.2))*u_wb,0.0,1.0),vec3(1.0/2.2));}',
+          ' vec3 cIn=c;',
           ' c=vec3(tone(c.r),tone(c.g),tone(c.b));',
+          ' if(u_skLift>0.5){float yIn=dot(cIn,Y),yOut=dot(c,Y);if(yOut>yIn&&yIn>0.02){float lw=0.80*smoothstep(0.02,0.10,yIn)*(1.0-smoothstep(0.75,0.96,yOut));c=mix(c,min(vec3(1.0),cIn*(yOut/yIn)),lw);}}',
           ' if(u_map_on>0.5){',
           '  vec3 M=texture2D(u_map,uv).rgb;float B=M.r,D=M.g,Tm=M.b;',
           '  if(u_tex!=0.0){float Lt0=dot(c,Y);float df0=Lin-Tm;c+=u_tex*0.95*df0/(1.0+abs(df0)*7.0)*min(1.0,4.0*Lt0*(1.0-Lt0));}',
@@ -419,12 +454,12 @@
           ' gl_FragColor=vec4(c,s.a);}'
         ].join('\n');
         var UNI = ['u_img', 'u_map', 'u_px', 'u_size', 'u_step', 'u_gs', 'u_hasExp', 'u_g', 'u_sh', 'u_hi', 'u_wh', 'u_bk', 'u_cf', 'u_sf', 'u_vib', 'u_wo',
-          'u_hasWb', 'u_sp', 'u_wb', 'u_cla', 'u_tex', 'u_dhz', 'u_vig', 'u_grn', 'u_map_on', 'u_mix', 'u_mh', 'u_ms', 'u_ml', 'u_cen', 'u_spl', 'u_spr'];
+          'u_hasWb', 'u_sp', 'u_wb', 'u_cla', 'u_tex', 'u_dhz', 'u_vig', 'u_grn', 'u_map_on', 'u_mix', 'u_skLift', 'u_mh', 'u_ms', 'u_ml', 'u_cen', 'u_spl', 'u_spr'];
         // GPU skin pass shader: runs the exact same frequency-separation smooth, glow, even skin tone, tame shine,
         // redness, hue, saturation and luminance maths as deskSkinPass at full preview resolution (<2 ms, no drag blur).
         var SKIN_FS = [
           'precision highp float;',
-          'uniform sampler2D u_img,u_msk,u_b1,u_b2;uniform vec2 u_px,u_med;',
+          'uniform sampler2D u_img,u_msk,u_b1,u_b2;uniform vec2 u_px;uniform vec3 u_med;',
           'uniform float u_ks,u_kc,u_ke,u_ksh,u_kr,u_kh,u_ksa,u_kb,u_tint;',
           'const vec3 Y=vec3(0.299,0.587,0.114);',
           'const vec3 L256=vec3(77.0,150.0,29.0)/256.0;',
@@ -439,7 +474,7 @@
           ' if(u_ks>0.0){',
           '  vec3 b1=texture2D(u_b1,uv).rgb;float dl=abs(dot(c,L256)-dot(b1,L256))*255.0;',
           '  float keep=clamp((28.0-dl)/18.0,0.0,1.0);',
-          '  if(keep>0.0){vec3 y0=toYcc(c),y1=toYcc(b1);float kL=mk*u_ks*0.52*keep,kC=mk*u_ks*0.88*keep;',
+          '  if(keep>0.0){vec3 y0=toYcc(c),y1=toYcc(b1);float kL=mk*u_ks*0.66*keep,kC=mk*u_ks*0.90*keep;',
           '   c=fromYcc(vec3(mix(y0.x,y1.x,kL),mix(y0.y,y1.y,kC),mix(y0.z,y1.z,kC)));}',
           ' }',
           ' if(u_kc>0.0){',
@@ -450,20 +485,20 @@
           ' if(u_ke>0.0||u_ksh>0.0){',
           '  vec3 q=toYcc(c);',
           '  if(u_ke>0.0){float ke=mk*u_ke*0.65;q.y=mix(q.y,u_med.x,ke);q.z=mix(q.z,u_med.y,ke);}',
-          '  if(u_ksh>0.0){float hiW=smoothstep(0.66,0.88,q.x);float shA=hiW*mk*u_ksh;',
-          '   q.x-=shA*0.18*max(0.0,q.x-0.55);q.y=mix(q.y,u_med.x,shA*0.55);q.z=mix(q.z,u_med.y,shA*0.55);}',
+          '  if(u_ksh>0.0){float shLo=clamp(u_med.z+0.06,0.56,0.72);float hiW=smoothstep(shLo,shLo+0.20,q.x);float shA=hiW*mk*u_ksh;',
+          '   q.x-=shA*0.20*max(0.0,q.x-(shLo-0.10));q.y=mix(q.y,u_med.x,shA*0.60);q.z=mix(q.z,u_med.y,shA*0.60);}',
           '  c=fromYcc(q);',
           ' }',
           ' if(u_kr>0.0||u_kh!=0.0||u_ksa!=0.0){',
           '  float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),l=(mx+mn)*0.5,d=mx-mn,hh=0.0,ss=0.0;',
           '  if(d>1e-6){ss=l>0.5?d/(2.0-mx-mn):d/(mx+mn);hh=(mx==c.r?(c.g-c.b)/d+(c.g<c.b?6.0:0.0):mx==c.g?(c.b-c.r)/d+2.0:(c.r-c.g)/d+4.0)*60.0;}',
-          '  if(u_kr>0.0){float hd=hh>180.0?hh-360.0:hh;float rw=hd<-30.0?0.0:hd<=8.0?1.0:hd>=18.0?0.0:(18.0-hd)/10.0;float kk=mk*u_kr*rw;if(kk>0.0){hd+=(20.0-hd)*kk*0.7;ss*=1.0-0.3*kk;hh=hd;}}',
+          '  if(u_kr>0.0){float hd=hh>180.0?hh-360.0:hh;float rw=hd<-30.0?0.0:hd<=12.0?1.0:hd>=24.0?0.0:(24.0-hd)/12.0;float kk=mk*u_kr*rw;if(kk>0.0){hd+=(24.0-hd)*kk*0.7;ss*=1.0-0.28*kk;hh=hd;}}',
           '  if(u_kh!=0.0)hh+=u_kh*mk;',
           '  if(u_ksa!=0.0)ss=clamp(ss*(1.0+u_ksa*mk),0.0,1.0);',
           '  if(ss<=0.0)c=vec3(l);else{float h=hh/360.0;float q2=l<0.5?l*(1.0+ss):l+ss-l*ss,p2=2.0*l-q2;c=vec3(h2r(p2,q2,h+1.0/3.0),h2r(p2,q2,h),h2r(p2,q2,h-1.0/3.0));}',
           ' }',
-          ' if(u_kb>0.0){float k=mk*u_kb;c+=k*0.7*c*(1.0-c);float yl=dot(c,Y);c=yl+(c-yl)*(1.0-0.18*k);}',
-          ' else if(u_kb<0.0){float kd=-mk*u_kb;c*=1.0-kd*0.6*c;}',
+          ' if(u_kb>0.0){float k=mk*u_kb;c+=k*0.7*c*(1.0-c);float yl=dot(c,Y);c=yl+(c-yl)*(1.0-0.12*k);}',
+          ' else if(u_kb<0.0){float kd=-mk*u_kb;float yl=dot(c,Y);c*=1.0-kd*0.46*(0.4+0.6*yl);}',
           ' gl_FragColor=vec4(clamp(c,0.0,1.0),s.a);}'
         ].join('\n');
         var SKIN_UNI = ['u_img', 'u_msk', 'u_b1', 'u_b2', 'u_px', 'u_med', 'u_ks', 'u_kc', 'u_ke', 'u_ksh', 'u_kr', 'u_kh', 'u_ksa', 'u_kb', 'u_tint'];
@@ -571,7 +606,7 @@
             gl.uniform1f(L.u_hasWb, P.hasWb ? 1 : 0); gl.uniform3f(L.u_wb, P.wb[0], P.wb[1], P.wb[2]);
             gl.uniform1f(L.u_sp, P.sp);
             gl.uniform1f(L.u_cla, P.cla); gl.uniform1f(L.u_tex, P.tex); gl.uniform1f(L.u_dhz, P.dhz); gl.uniform1f(L.u_vig, P.vig); gl.uniform1f(L.u_grn, P.grn);
-            gl.uniform1f(L.u_map_on, P.needMap ? 1 : 0); gl.uniform1f(L.u_mix, P.mixOn ? 1 : 0);
+            gl.uniform1f(L.u_map_on, P.needMap ? 1 : 0); gl.uniform1f(L.u_mix, P.mixOn ? 1 : 0); gl.uniform1f(L.u_skLift, P.skLift ? 1 : 0);
             gl.uniform1fv(L.u_mh, new Float32Array(P.mh)); gl.uniform1fv(L.u_ms, new Float32Array(P.ms)); gl.uniform1fv(L.u_ml, new Float32Array(P.ml));
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             if (gl.getError() !== gl.NO_ERROR) return false;
@@ -634,7 +669,7 @@
               }
             }
             gl.uniform2f(L.u_px, 1 / w, 1 / h);
-            gl.uniform2f(L.u_med, o.medCb || 0, o.medCr || 0);
+            gl.uniform3f(L.u_med, o.medCb || 0, o.medCr || 0, o.medY != null ? o.medY : 0.60);
             gl.uniform1f(L.u_ks, o.ks || 0); gl.uniform1f(L.u_kc, o.kc || 0);
             gl.uniform1f(L.u_ke, o.ke || 0); gl.uniform1f(L.u_ksh, o.ksh || 0);
             gl.uniform1f(L.u_kr, o.kr || 0); gl.uniform1f(L.u_kh, o.kh || 0);

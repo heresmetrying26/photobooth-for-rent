@@ -78,11 +78,17 @@ when online). That only changes once the release `desktop-vX.Y.Z` has all 3 inst
 `netlify/lib/updates.mjs`), and the installer always comes from that GitHub release. To release:
 bump `version` here, add it at the top of `APP_RELEASES` in `netlify/lib/updates.mjs` with a note, push,
 then push the tag `desktop-vX.Y.Z`.
-- **Windows**: downloads the new installer in the background, then Setup shows **Restart now / Later**
-  (Later = it installs, silently, when the app is closed). Windows asks once for permission.
-- **Mac**: Setup shows **Download**; the app saves the right `.dmg` in Downloads and opens it, and the
-  renter drags the app into Applications (Replace). Fully automatic Mac updates need an Apple Developer
-  ID (code signing).
+- **Windows**: Setup shows **Download** (nothing is downloaded until it is tapped, and a failed download
+  is not retried by itself). When the installer is downloaded, Setup shows **Restart now / Later**
+  (Later = nothing is installed; the installer stays downloaded until the renter taps Restart now or
+  Install now in Setup → App updates). An update is never downloaded or installed by itself, not even
+  when the app is closed (closing with one waiting asks once and points to App updates). Windows asks
+  once for permission.
+- **Mac**: Setup shows **Download**; the app saves the right `.dmg` in Downloads, then **Open installer**
+  opens it, and the renter drags the app into Applications (Replace). Fully automatic Mac updates need
+  an Apple Developer ID (code signing).
+- **Android**: **Download** (Setup → App updates), then **Install now / Later** once it is saved, then
+  Android's own confirm. **iPad**: Check, then **Update now** (a booth-page refresh, nothing runs by itself).
 The bar only shows in Setup, never during a guest session.
 
 ### Not code-signed yet

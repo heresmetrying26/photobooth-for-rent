@@ -2,11 +2,13 @@
 // photobooth4u.netlify.app/api/updates says which version is out (it only changes
 // after the release's installers are on GitHub). The installer always comes from
 // this repo's GitHub release for that version, over HTTPS, never from anywhere else.
-//   Windows: downloads the new installer in the background, then the booth asks
-//            "Restart now / Later". Later = it installs when the app is closed.
-//   Mac:     the booth asks "Download"; the app downloads the right .dmg into
-//            Downloads and opens it, and the renter drags the app into Applications.
-// Nothing happens while offline, and the app never restarts by itself.
+// Two taps, both on purpose, on Windows and Mac:
+//   1. "Download"        (nothing is downloaded until the renter taps it)
+//   2. Windows: "Restart now / Install now" runs the installer. Later = nothing happens, the installer
+//               stays downloaded until the renter taps it (Setup → App updates).
+//      Mac:     "Open installer" opens the .dmg in Downloads, and the renter drags the app into Applications.
+// Nothing happens while offline. An update is NEVER downloaded or installed by itself: not on a timer,
+// not when the app is closed, and a failed download is not retried on its own. The app never restarts by itself.
 import { app, net, shell } from 'electron';
 import { createWriteStream, existsSync, mkdirSync, renameSync, statSync, unlinkSync, readdirSync, openSync, readSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
@@ -110,9 +112,8 @@ export async function check() {
   }
   if (!/^\d+\.\d+\.\d+$/.test(v) || !newer(v, cfg.version)) return info();
   if (st.latest !== v || st.tag !== tag) st = { latest: v, tag, date, state: 'available', progress: 0, error: '', file: '' };
-  // Windows downloads by itself, but only starts once per version (a failed download retries on its own timer).
-  if (IS_WIN) { if (st.state === 'available') download().catch(() => {}); }
-  else tell();
+  // Nothing is downloaded here: the booth shows "Version X is out" and the renter taps Download (see download()).
+  tell();
   return info();
 }
 
@@ -146,23 +147,18 @@ export async function download() {
     renameSync(part, file);
     st.state = 'ready'; st.file = file; st.progress = 100;
     cfg.log('Update ' + st.latest + ': downloaded');
-    tell();
-    if (IS_MAC) {
-      const openError = await shell.openPath(file);
-      if (openError) { st.error = openError; cfg.log('Update ' + st.latest + ': downloaded, but could not open installer: ' + openError); tell(); }
-    }
+    tell();   // downloaded. Windows waits for "Restart now / Install now"; Mac waits for "Open installer".
   } catch (e) {
     try { unlinkSync(part); } catch { /* none */ }
     st.state = 'error'; st.error = String(e && e.message || e);
     cfg.log('Update ' + st.latest + ' failed: ' + st.error);
     tell();
-    // Try again later (Windows downloads by itself; on a Mac the renter taps Download again).
-    if (IS_WIN) setTimeout(() => { if (st.state === 'error') { st.state = 'available'; download().catch(() => {}); } }, 30 * 60000);
+    // No automatic retry: the renter taps Try again.
   }
   return info();
 }
 
-// Mac: open the downloaded disk image again.
+// Mac: open the downloaded disk image (on the renter's tap).
 export function openDownloaded() { if (st.file && existsSync(st.file)) { shell.openPath(st.file); return true; } return false; }
 
 // Windows: run the installer silently and close the app. It asks once for
@@ -249,8 +245,13 @@ export function installNow() {
   setTimeout(() => app.quit(), 600);
   return true;
 }
-// Called when the app closes: a downloaded update installs then (no reopening).
-export function installOnQuit() {
-  if (timer) clearInterval(timer);
-  return runInstaller(false);
+// Windows: an update is downloaded and waiting for the renter to install it (not started yet).
+export function updateWaiting() {
+  return IS_WIN && !IS_WIN_STORE && !launched && st.state === 'ready' && !!st.file && existsSync(st.file);
+}
+// Called when the app closes: only stops the update checks. A downloaded update is NOT installed here any more
+// (it used to run silently on quit; renters didn't expect a 3-4 minute install, with a permission prompt, on close).
+// It installs only through installNow(), when the renter taps Restart now / Install now.
+export function stopUpdater() {
+  if (timer) { clearInterval(timer); timer = null; }
 }

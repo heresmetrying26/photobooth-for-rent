@@ -167,10 +167,15 @@ assert.equal(M.deskHealClean(Array.from({ length: 99 }, () => [0.5, 0.5, 0.01]))
   assert.ok(grp[22 * W + 39] > 0.9 && grp[22 * W + 16] > 0.9, 'both people in a foreground couple/group kept');
 }
 // Regression: partsPackRaw must never store height in .h (which collides with the 'h' Hair canvas!).
+// Regression: proxy resize (840 <-> 680) must never reuse an old-size gCacheP / nrCache canvas (caused 1.235x zoom + mask shift).
 {
   const boothSrc = readFileSync(new URL('../protected/src/booth.src.html', import.meta.url), 'utf8');
   assert.ok(boothSrc.includes('const out = { _raw: raw, _w: mw, _h: mh, _built: {} };'), 'partsPackRaw must use _raw/_w/_h so hair key "h" never overwrites height');
   assert.ok(src.includes('var raw = parts._raw, w = parts._w, h = parts._h;'), 'deskMaskBuildPartCanvas must read _raw/_w/_h');
+  assert.ok(boothSrc.includes('gc.cv.width === b.width && gc.cv.height === b.height'), 'gCache / gCacheP must verify cached canvas dimensions match b');
+  assert.ok(boothSrc.includes('nc.cv.width === b.width && nc.cv.height === b.height'), 'nrCache must verify cached canvas dimensions match b');
+  assert.ok(boothSrc.includes('var oldP = deskEd.pBase;'), 'deskEdProxyBase must allocate fresh canvas when proxy size changes');
+  assert.ok(src.includes('hit.M.width === w && hit.M.height === h'), 'deskApplyMasks cache hit must check mask dimensions');
 }
 console.log('OK: desk masks clean, save and keep correctly.');
 

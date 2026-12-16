@@ -330,7 +330,95 @@ function drawSample(f, x, y, w, h) { for (let yy = 0; yy < h; yy++) for (let xx 
   const odd = mk([[60, 100, 480, 300], [60, 460, 160, 100]]);
   check('no sample pictures: two boxes of very different sizes are not taken for windows', !api.detectSpotsAuto(odd, { pictures: true }).picture);
 }
+// 9b. The real Canva placeholder: the sky is a GRADIENT that fades to almost white at the bottom, so the lower half of every window looked
+//     like paper (white card, or grey textured paper) and the boxes came out as thin strips, merged, or missing. And a flower or leaf laid
+//     over one window joined it and stretched (or hid) its box. Drawn like the two real templates that failed (a wedding strip on a white
+//     card with leaves over window 1, and a newspaper card with three big windows on grey textured paper).
+function gradSample(u, v) {
+  const cloud = (cu, cv, rx, ry) => ((u - cu) / rx) ** 2 + ((v - cv) / ry) ** 2 <= 1;
+  const top = 0.74 + 0.05 * Math.sin(u * 6);
+  if (v < top) {
+    if (cloud(0.5, 0.2, 0.17, 0.1) || cloud(0.02, 0.18, 0.08, 0.06)) return WHITE;       // one cloud inside, one cut by the window's left edge
+    const t = Math.min(1, v / top);
+    return [Math.round(197 + 38 * t), Math.round(235 + 15 * t), 254];                     // (197,235,254) at the top to (235,250,254) at the bottom
+  }
+  if (v < 0.86 + 0.04 * Math.sin(u * 5 + 1)) return [197, 223, 130];
+  return [136, 162, 1];
+}
+function drawGrad(f, x, y, w, h) { for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) put(f, x + xx, y + yy, gradSample((xx + 0.5) / w, (yy + 0.5) / h)); }
+{
+  const W = 400, H = 1200, f = frame(W, H, [255, 255, 255]);
+  const wins = [[66, 50, 260, 170], [66, 235, 260, 170], [66, 420, 260, 170], [66, 605, 260, 170]];
+  wins.forEach((b) => drawGrad(f, ...b));
+  // leaves over window 1: a branch down its left edge that runs off the left side of the picture, and a bunch over its top-left corner
+  fill(f, 0, 20, 78, 140, [70, 100, 85]); fill(f, 0, 20, 160, 40, [70, 100, 85]); blob(f, 90, 70, 22, [240, 238, 225]);
+  for (let k = 0; k < 6; k++) fill(f, 80 + k * 36, 900 + (k % 2) * 5, 22, 3, [110, 125, 130]);          // a line of small lettering
+  noise(f, 2);
+  const want = wins.map((b) => [b[0] / W, b[1] / H, b[2] / W, b[3] / H]);
+  const found = api.detectSpotsAuto(f, { pictures: true });
+  check('gradient sky on a white card: all 4 whole picture boxes are found, even with leaves over window 1', !!found.picture && found.spots.length === 4 && matches(found.spots, want, 0.012), fmt(found.spots));
+  if (found.picture) {
+    const left = found.spots.map((s) => s.x * W).sort((p, q) => p - q);
+    check('gradient sky: the 4 boxes are one size and line up exactly (window 1 is cut back from the leaves)', found.spots.every((s) => near(s.w, found.spots[1].w, 0.004) && near(s.h, found.spots[1].h, 0.004)) && left[3] - left[0] <= 1.5, found.spots.map((s) => (s.x * W).toFixed(1) + ',' + (s.y * H).toFixed(1) + ' ' + (s.w * W).toFixed(0) + 'x' + (s.h * H).toFixed(0)).join(' | '));
+    api.clearSamplePictures(f.data, W, H, found.spots, found.picture.bg);
+    const a = (x, y) => alphaAt(f, x, y);
+    check('gradient sky: the pale lower sky, the cloud, the hills are all cleared; the card and the lettering stay', [[200, 120], [200, 200], [150, 210], [200, 400]].every(([x, y]) => a(x, y) === 0) && a(30, 400) === 255 && a(200, 410) === 255 && a(90, 901) === 255, [[200, 120], [200, 200], [150, 210], [200, 400], [30, 400], [200, 410]].map(([x, y]) => a(x, y)).join(','));
+    const r = api.detectSpotsAuto(f);
+    check('gradient sky: once cleared there are 4 plain see-through windows of the same size', !r.key && r.spots.length === 4 && matches(r.spots, want, 0.03), fmt(r.spots));
+  }
+}
+{
+  // the same sky on the card itself with no margin at the picture's edge (a card cropped to its edge): window 1 runs into the leaves and the picture's
+  // edge and is not found as a box of its own; it is found by lining up with the others
+  const W = 330, H = 800, f = frame(W, H, [253, 253, 252]);
+  const wins = [[35, 20, 260, 170], [35, 205, 260, 170], [35, 390, 260, 170], [35, 575, 260, 170]];
+  wins.forEach((b) => drawGrad(f, ...b));
+  fill(f, 0, 0, 48, 200, [70, 100, 85]); fill(f, 0, 0, 150, 34, [70, 100, 85]);
+  noise(f, 2);
+  const want = wins.map((b) => [b[0] / W, b[1] / H, b[2] / W, b[3] / H]);
+  const found = api.detectSpotsAuto(f, { pictures: true });
+  check('gradient sky, leaves running into the picture edge: window 1 is still found by lining up with the other 3', !!found.picture && found.spots.length === 4 && matches(found.spots, want, 0.015), fmt(found.spots));
+}
+{
+  // grey textured paper (grain and darker patches), three big windows, dark label bars above and below, big dark lettering over the top
+  const W = 600, H = 1800, f = frame(W, H, [237, 234, 230]);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (x > 540 || y > 1700) { const i = (y * W + x) * 4; f.data[i] -= 8; f.data[i + 1] -= 9; f.data[i + 2] -= 11; } }   // a darker edge patch of the paper
+  const wins = [[42, 490, 516, 380], [42, 885, 516, 380], [42, 1275, 516, 380]];
+  wins.forEach((b) => drawGrad(f, ...b));
+  fill(f, 42, 428, 516, 48, [64, 64, 64]); fill(f, 42, 1665, 516, 48, [64, 64, 64]);                  // label bars
+  for (let k = 0; k < 7; k++) fill(f, 90 + k * 60, 180 + (k % 3) * 20, 40, 110, [64, 64, 64]);       // big dark title lettering
+  noise(f, 9);
+  const want = wins.map((b) => [b[0] / W, b[1] / H, b[2] / W, b[3] / H]);
+  const found = api.detectSpotsAuto(f, { pictures: true });
+  check('gradient sky on grey textured paper: the 3 big windows are found (not the label bars or the lettering)', !!found.picture && found.spots.length === 3 && matches(found.spots, want, 0.012), fmt(found.spots));
+  if (found.picture) {
+    api.clearSamplePictures(f.data, W, H, found.spots, found.picture.bg);
+    const r = api.detectSpotsAuto(f);
+    check('gradient sky on grey paper: once cleared, 3 see-through windows and the bars stay', !r.key && r.spots.length === 3 && matches(r.spots, want, 0.015) && alphaAt(f, 300, 450) === 255, fmt(r.spots));
+  }
+}
+{
+  // the same real-looking pictures at half and double size, and noisy like a JPEG: the same windows each time
+  const R = Math.round;
+  const mkStrip = (S, amp) => { const W = R(400 * S), H = R(1200 * S), f = frame(W, H, [255, 255, 255]); [[66, 50], [66, 235], [66, 420], [66, 605]].forEach((b) => drawGrad(f, R(b[0] * S), R(b[1] * S), R(260 * S), R(170 * S))); fill(f, 0, R(20 * S), R(78 * S), R(140 * S), [70, 100, 85]); noise(f, amp); return f; };
+  const res = [[0.5, 2], [1, 6], [2, 2]].map(([S, amp]) => { const f = mkStrip(S, amp), r = api.detectSpotsAuto(f, { pictures: true }); return { S, ok: !!r.picture && r.spots.length === 4 && matches(r.spots, [[66, 50], [66, 235], [66, 420], [66, 605]].map((b) => [b[0] / 400, b[1] / 1200, 260 / 400, 170 / 1200]), 0.015), n: r.spots.length }; });
+  check('gradient sky: the same 4 windows at half size, normal size (JPEG-like noise) and double size', res.every((x) => x.ok), res.map((x) => x.S + 'x:' + (x.ok ? 'ok' : x.n + ' boxes')).join(' '));
+}
+
 // not sample pictures: a flat window with an outline, a coloured panel all round a window, and plain colour windows stay as they were
+{
+  // pale flat windows (nearly white, a faint blue) on white paper are not pictures, even though they now count as "tinted"
+  const f = frame(500, 1500, [255, 255, 255]);
+  [[30, 100, 440, 320], [30, 520, 440, 320], [30, 940, 440, 320]].forEach((b) => fill(f, b[0], b[1], b[2], b[3], [232, 246, 255]));
+  noise(f, 2);
+  check('no sample pictures: flat pale-blue windows on white paper are left alone', !api.detectSpotsAuto(f, { pictures: true }).picture);
+}
+{
+  // a cream card with a faint tint and one soft-shadow-like darker patch: nothing to find
+  const f = frame(500, 1500, [250, 246, 236]);
+  fill(f, 40, 1300, 420, 100, [236, 231, 220]); noise(f, 4);
+  check('no sample pictures: plain cream paper with a soft patch has no picture boxes', !api.detectSpotsAuto(f, { pictures: true }).picture);
+}
 {
   const f = frame(500, 1500, [250, 248, 252]);
   [[18, 200, 464, 300], [18, 535, 464, 300], [18, 870, 464, 300]].forEach((b) => roundBox(f, b[0], b[1], b[2], b[3], 26, [200, 200, 200], [95, 60, 120], 4));

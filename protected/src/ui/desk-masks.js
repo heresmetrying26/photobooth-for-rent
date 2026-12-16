@@ -18,7 +18,7 @@
         ['wh', 'Whites', -100, 100], ['bk', 'Blacks', -100, 100],
         ['tmp', 'Temp (blue ↔ yellow)', -100, 100], ['tnt', 'Tint (green ↔ magenta)', -100, 100],
         ['w', 'Warmth (cool ↔ warm)', -50, 50], ['vib', 'Vibrance', -100, 100], ['s', 'Saturation', -100, 60],
-        ['tex', 'Texture (crisp ↔ smooth)', -100, 100], ['cla', 'Clarity', -100, 100], ['dhz', 'Dehaze', -100, 100],
+        ['tex', 'Texture (smooth ↔ crisp)', -100, 100], ['cla', 'Clarity (soft ↔ punchy)', -100, 100], ['dhz', 'Dehaze (misty ↔ clear)', -100, 100],
         ['sp', 'Sharpness', 0, 100], ['n', 'Soften (denoise)', 0, 100], ['blr', 'Background blur (bokeh)', 0, 100],
         ['skb', 'Skin fairness (darker ↔ brighter)', -50, 100], ['sks', 'Smooth skin (keep detail)', 0, 100],
         ['ske', 'Even skin tone (unify colour)', 0, 100], ['skrd', 'Even out redness', 0, 100],
@@ -152,11 +152,11 @@
       var DESK_MASK_QUICK = {
         p0: [['✨ Subject pop', { b: 12, sh: 16, tex: 18, vib: 14 }], ['☀ Brighten', { b: 18, sh: 15 }], ['🔥 Warm', { w: 15 }]],
         p1: [['📷 Soft bokeh', { blr: 45, b: -10 }], ['🌫 Dehaze', { dhz: 32, cla: 10 }], ['🌙 Darken', { b: -25, hi: -20 }], ['🩶 Calm colours', { s: -35 }]],
-        fs: [['✨ Clean & Fair', { skb: 28, ske: 35, sks: 32 }], ['🎨 Even tone', { ske: 55, skrd: 35, sksh: 25 }], ['🫧 Natural smooth', { sks: 50, ske: 25, sksh: 20 }], ['🔥 Warm glow', { skh: 12, skb: 18, sksa: 8 }]],
-        ff: [['✨ Clean & Fair', { skb: 28, ske: 35, sks: 32 }], ['🎨 Even tone', { ske: 55, skrd: 35, sksh: 25 }], ['🫧 Natural smooth', { sks: 50, ske: 25, sksh: 20 }], ['🔥 Warm glow', { skh: 12, skb: 18, sksa: 8 }]],
-        fk: [['✨ Clean & Fair', { skb: 24, ske: 35, sks: 28 }], ['🎨 Even tone', { ske: 50, skrd: 30 }], ['🫧 Natural smooth', { sks: 45, ske: 20 }]],
-        fh: [['✨ Shine', { tex: 24, cla: 16, hi: 12 }], ['🌑 Deepen', { b: -12, s: 15 }]],
-        fc: [['🎨 Pop', { vib: 28, tex: 16, cla: 10 }], ['🩶 Calm', { s: -35 }], ['🌙 Darken', { b: -15 }]],
+        fs: [['✨ Clean & Fair', { skb: 28, ske: 35, sks: 38 }], ['🎨 Even tone', { ske: 65, skrd: 45, sksh: 40, sks: 28 }], ['🫧 Natural smooth', { sks: 60, ske: 30, sksh: 30, tex: -25 }], ['🔥 Warm glow', { skh: 14, skb: 20, sksa: 12, sks: 22 }]],
+        ff: [['✨ Clean & Fair', { skb: 28, ske: 35, sks: 38 }], ['🎨 Even tone', { ske: 65, skrd: 45, sksh: 40, sks: 28 }], ['🫧 Natural smooth', { sks: 60, ske: 30, sksh: 30, tex: -25 }], ['🔥 Warm glow', { skh: 14, skb: 20, sksa: 12, sks: 22 }]],
+        fk: [['✨ Clean & Fair', { skb: 24, ske: 35, sks: 34 }], ['🎨 Even tone', { ske: 60, skrd: 40, sks: 24 }], ['🫧 Natural smooth', { sks: 55, ske: 25, tex: -20 }]],
+        fh: [['✨ Shine', { sh: 18, c: 12, hi: 22, tex: 32, cla: 20, sp: 24 }], ['🌑 Deepen', { b: -14, c: 10, s: 15 }]],
+        fc: [['🎨 Pop', { vib: 36, s: 12, c: 10, tex: 22, cla: 16 }], ['🩶 Calm', { s: -40 }], ['🌙 Darken', { b: -18 }]],
         '*': [['☀ Brighten', { b: 20 }], ['🌙 Darken', { b: -20 }], ['🌫 Dehaze', { dhz: 28 }]]
       };
       function deskMaskQuick(m) {
@@ -647,7 +647,7 @@
         var w = c.width, h = c.height, ctx = c.getContext('2d', { willReadFrequently: true });
         (mk || []).forEach(function (m) {
           var M = null, key = '', hit = null;
-          if (cache) { key = deskMaskAreaKey(m, w, h, src); hit = cache.list.find(function (e) { return e.k === key; }); M = hit ? hit.M : null; }
+          if (cache) { key = deskMaskAreaKey(m, w, h, src); hit = cache.list.find(function (e) { return e.k === key; }); M = (hit && hit.M && hit.M.width === w && hit.M.height === h) ? hit.M : null; }
           if (!M) {
             M = deskMaskCanvas(m, w, h, src); if (!M) return;
             if (cache) { cache.list.unshift({ k: key, M: M }); while (cache.list.length > 10) cache.list.pop().M.width = 0; }
@@ -657,10 +657,11 @@
           var ma = m.a || {};
           if (ma.blr > 0) deskMaskApplyBokeh(t, M, ma.blr);
           var skinDirect = (m.t === 'f' && deskMaskIsSkinPt(m.pt) && !(Array.isArray(m.pa) && m.pa.some(function (q) { return q && q.o === 'a' && !(q.t === 'f' && deskMaskIsSkinPt(q.pt)); })));
-          deskApplyGlobal(t, ma, null, M, skinDirect ? 'direct' : 'gate');
-          tx.globalCompositeOperation = 'destination-in'; tx.drawImage(M, 0, 0);
+          var maRun = ((skinDirect || (m.t === 'p' && !m.i)) && (ma.sh > 0 || ma.bk > 0 || ma.b > 0)) ? Object.assign({ _skLift: 1 }, ma) : ma;
+          deskApplyGlobal(t, maRun, null, M, skinDirect ? 'direct' : 'gate');
+          tx.globalCompositeOperation = 'destination-in'; tx.drawImage(M, 0, 0, w, h);
           var amt = m.amt == null ? 1 : Math.max(0, Math.min(1, m.amt / 100));
-          ctx.save(); ctx.globalAlpha = amt; ctx.drawImage(t, 0, 0); ctx.restore();
+          ctx.save(); ctx.globalAlpha = amt; ctx.drawImage(t, 0, 0, w, h); ctx.restore();
           t.width = 0; if (!cache) M.width = 0;
         });
       }
@@ -762,6 +763,7 @@
           var ps = deskMaskPartsState();
           if ((kinds.indexOf('f') >= 0 || wantAiSkin) && ps !== 'none' && ps !== 'failed') {
             var src = deskMaskSrc(c);   // same as deskApplyAdj makes from the same photo, so the result is found there
+            c._pbReadySrc = src; c._pbReadyDim = c.width + 'x' + c.height;
             jobs.push(loadPartsSegmenter().then(function () { return deskMaskPartsFor(src); }).then(null, function () { }));
           }
           if (!jobs.length) return Promise.resolve();

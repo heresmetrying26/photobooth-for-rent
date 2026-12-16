@@ -87,7 +87,9 @@
         quick.innerHTML = '';
         deskMaskQuick(m).forEach(function (qk) {
           var qb = document.createElement('button'); qb.type = 'button'; qb.className = 'desk-btn'; qb.textContent = qk[0];
-          var on = Object.keys(qk[1]).every(function (k) { return Math.round(Number(m.a && m.a[k]) || 0) === qk[1][k]; });
+          var mKeys = Object.keys(m.a || {}).filter(function (k) { return !!Math.round(Number(m.a[k]) || 0); });
+          var qKeys = Object.keys(qk[1]);
+          var on = mKeys.length === qKeys.length && qKeys.every(function (k) { return Math.round(Number(m.a && m.a[k]) || 0) === qk[1][k]; });
           if (on) qb.classList.add('active');
           qb.setAttribute('aria-pressed', on ? 'true' : 'false');
           qb.title = 'Sets a few sliders below for you. Move them to fine-tune.';
@@ -107,11 +109,10 @@
         if (!deskEd.mSrc || deskEd.mSrcBase !== deskEd.base) { deskEd.mSrc = deskMaskSrc(deskEd.base); deskEd.mSrcBase = deskEd.base; }
         return deskEd.mSrc;
       }
-      // A quick change: sets its sliders on the picked mask, hides the red overlay so the change shows.
+      // A quick change: applies that look cleanly (replacing previous quick-start sliders), hides the red overlay so the change shows.
       function deskEdMaskQuickSet(vals) {
         var s = deskEdMaskSel(); if (!s) return;
-        s.a = s.a || {};
-        Object.keys(vals).forEach(function (k) { s.a[k] = vals[k]; });
+        s.a = Object.assign({}, vals);
         deskEd.mShow = false;
         deskEdMaskUi(true); deskEdSync(); deskEdSchedule();
       }
@@ -371,7 +372,7 @@
         if (!deskEd.mSrc || deskEd.mSrcBase !== deskEd.base) { deskEd.mSrc = deskMaskSrc(deskEd.base); deskEd.mSrcBase = deskEd.base; }
         if (deskEd.mShow || deskEd.mDrag) {
           var cm = deskMaskClean(m, false), tk = cm ? deskMaskAreaKey(cm, w, h, deskEd.mSrc) : '', tc = deskEd.tint;
-          if (cm && tc && tc.k === tk) { ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(tc.cv, 0, 0); ctx.restore(); }   // same area: kept red layer
+          if (cm && tc && tc.k === tk && tc.cv && tc.cv.width === w && tc.cv.height === h) { ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(tc.cv, 0, 0); ctx.restore(); }   // same area: kept red layer
           else {
             var M = cm ? deskMaskCanvas(cm, w, h, deskEd.mSrc) : null;
             if (M) {

@@ -4,6 +4,14 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-16 - Unreleased (branch `claude/project-thread-r7nfkh`): iPad manual IP Epson L8050 shown as Receipt, LPD photo cut off
+
+- **Report (client Pia, Messenger):** iPad + Epson L8050 on the same router. Typing the printer's IP in Manual IP & troubleshooting showed "Receipt (IP) · Wi-Fi · Receipt"; test print failed with "Receipt printer did not respond at IP:9100". After the probe finished it became "Wi-Fi · Photo", then failed with "stopped answering while receiving LPD photo (Timed out sending print data.)" while the printer hummed (like first setup) and never printed.
+- **Cause 1 (label / receipt data):** `addTcpPrinterByIp` saved the entry as `Receipt (IP)` with `raw: true` before `probeNetworkPrinter` ran, so a tap during the probe picked a receipt printer. `probeNetworkPrinter` asked IPP once (6 s); a sleeping printer that missed it fell to `applyEscprOrRawProbe`, which only treats 9100 as ESC/P-R when the web/SNMP model matched `isEpsonLSeries` and otherwise named it `Receipt (IP)` even with 631 open.
+- **Cause 2 (LPD timeout):** `SyncTcpConn.send` gave each 64 KB slice of ESC/P-R data 30 s (LPD) / each chunk 30 s (9100). The L8050 reads data only as it prints and reads nothing during an automatic head cleaning / ink charge, so the send timed out and the connection closed mid-job. Android never times out socket writes (`soTimeout` is read-only), which is why the same path works there.
+- **Fix:** placeholder `Wi-Fi printer (IP)` + `probing` flag (booth list shows "Checking…", refreshes for ~30 s); IPP via `IppNet.reach(tries: 3)`; a 631-only device goes through classification; open 631 => never Receipt (`ippOnly` -> `ipp: true`); Epson identified by model/hint/223.1 with 9100 or 515 => ESC/P-R (Epson `TM-` receipt models excluded); `EscprNet.dataStallTimeout` = 300 s for 9100 and LPD data, LPD final ack 240 s, failures add `EscprNet.stallHint`; booth `ESCPR_NET_WAIT_MS` = 6 min for `printEscpr` jobs. Wi-Fi Direct 192.168.223.1 LPD-only path unchanged.
+- **Checked here:** new `scripts/test-ipad-manual-ip-printer.mjs`, assemble-booth --check, test-booth-startup, test-print-alignment, test-camera-quality. `test-epson-l8050.mjs` / `test-ipad-low-ram-print.mjs` keep their 3 known failures each (same before this change). Swift not compiled here; not run on a real iPad or L8050.
+
 ## 2026-12-16 - Release Desktop 1.1.193 / Android 1.2.107 / iPad & iPhone 1.1.113 / Website: "Wait for a tap between halves"
 
 - **Ask (client, Messenger):** with Two GIFs per session (strip cut in half for two groups) she wanted a tap before each group's photos. The existing "Wait for a tap" stops after every photo.

@@ -1960,6 +1960,13 @@ enum EscprNet {
         )
     }
 
+    /// How long one piece of the photo may wait for the printer to take it. An inkjet only reads more data as it prints, and an
+    /// Epson L8050 that starts an automatic head cleaning or ink charge (it hums for a minute or more, like during first setup)
+    /// reads nothing until it is done. Android never times these writes out; the old 30 s limit here cut the photo off halfway,
+    /// which left the printer humming with half a job that never printed.
+    static let dataStallTimeout: TimeInterval = 300.0
+    static let stallHint = "If the printer was humming or cleaning its print head, wait until it is quiet, turn it off and on to clear the half-sent photo, then print again."
+
     /// Streams one ESC/P-R job directly over TCP port 9100 without holding the whole page in RAM.
     static func netRawStream(ip: String, port: UInt16 = 9100, jpegData: Data, widthMm: Double, heightMm: Double, cfg: EscprJob.Config) throws {
         let conn: SyncTcpConn
@@ -1971,11 +1978,11 @@ enum EscprNet {
         defer { conn.close() }
         do {
             _ = try EscprJob.streamWithConfig(jpegData: jpegData, widthMm: widthMm, heightMm: heightMm, cfg: cfg) { buf, len in
-                try conn.sendBytes(buf, count: len, timeout: 30.0)
+                try conn.sendBytes(buf, count: len, timeout: EscprNet.dataStallTimeout)
             }
             conn.finishOutput(timeout: 10.0)
         } catch {
-            throw Failure.message("Printer at \(ip) stopped answering while receiving photo (\(error.localizedDescription)).", unreached: false)
+            throw Failure.message("Printer at \(ip) stopped answering while receiving photo (\(error.localizedDescription)). \(EscprNet.stallHint)", unreached: false)
         }
         conn.drainQuietly(idleTimeout: 3.0, maxTotal: 20.0)
     }
@@ -2118,16 +2125,16 @@ enum EscprNet {
                         let done: Bool = try autoreleasepool {
                             let slice = try rf.read(upToCount: 65536) ?? Data()
                             if slice.isEmpty { return true }
-                            try conn.send(slice, timeout: 30.0)
+                            try conn.send(slice, timeout: EscprNet.dataStallTimeout)
                             return false
                         }
                         if done { break }
                     }
-                    try conn.send(Data([0x00]), timeout: 30.0)
+                    try conn.send(Data([0x00]), timeout: EscprNet.dataStallTimeout)
 
                     stage = 3
-                    // Epson may finish feeding/printing before sending the final 0x00 ACK (up to ~45s at 720 dpi).
-                    let dfAck = try conn.readByte(timeout: 90.0)
+                    // Epson may finish feeding/printing before sending the final 0x00 ACK (up to ~45s at 720 dpi, longer after a cleaning cycle).
+                    let dfAck = try conn.readByte(timeout: 240.0)
                     if dfAck > 0 {
                         throw Failure.message("Printer at \(ip) rejected LPD print data on queue \(queue) (code \(dfAck)).", unreached: false)
                     }
@@ -2146,13 +2153,13 @@ enum EscprNet {
                     if stage == 3, case .timedOut = ce {
                         throw Failure.message("Printer at \(ip) took too long to answer after receiving LPD photo.", unreached: false)
                     }
-                    throw Failure.message("Printer at \(ip) stopped answering while receiving LPD photo (\(ce.localizedDescription)).", unreached: false)
+                    throw Failure.message("Printer at \(ip) stopped answering while receiving LPD photo (\(ce.localizedDescription)). \(EscprNet.stallHint)", unreached: false)
                 } catch {
                     if stage == 1 {
                         lastQueueErr = "queue=\(queue) (\(error.localizedDescription))"
                         continue
                     }
-                    throw Failure.message("Printer at \(ip) stopped answering while receiving LPD photo (\(error.localizedDescription)).", unreached: false)
+                    throw Failure.message("Printer at \(ip) stopped answering while receiving LPD photo (\(error.localizedDescription)). \(EscprNet.stallHint)", unreached: false)
                 }
             }
         }

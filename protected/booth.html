@@ -76034,6 +76034,9 @@ async function encodeMp4(framesObj, opts) {
       // sends over USB. When the standard Wi-Fi (IPP) job fails on one of them, for example an L18050 on its own Wi-Fi Direct
       // network (192.168.223.1), the photo is sent that way instead. The L1xx models (ESC/P2) and 5-digit A3 models are left out.
       const EPSON_L_NET_NAME = /\b(L\s?(2\d\d|3\d\d|5\d\d|8\d\d|[1-8]\d{3}|18050)|ET-?18100)\b/i;
+      // Epson's own print mode (ESC/P-R on 9100 / LPD 515): the printer only takes the photo as fast as it prints, and waits out a head
+      // cleaning first (the iPad app now waits up to 5 minutes for it), so the booth must not give up on the job at 2 minutes.
+      var ESCPR_NET_WAIT_MS = 360000;
       function epsonLNetPrinter(p) { return !!(p && p.ip && !p.usb && !p.dialog && (isEpsonL8050(p) || EPSON_L_NET_NAME.test(p.name || ''))); }
       // Printers (by address) that refused the standard job but took Epson's own: later prints in this app session go straight to it.
       const wifiEscprFirst = {};
@@ -76226,7 +76229,7 @@ async function encodeMp4(framesObj, opts) {
             epsonModel: p.epsonModel || (isEpsonL8050(p) ? 'L8050' : ''),
             lpd: !!(p.lpd && !p.raw)
           });
-          return wifiJob(id => window.__PBNet.printEscpr(id, p.ip, paper.w, paper.h, pack.copies, JSON.stringify(pack.pics), JSON.stringify(escprOpts)), pack.ms);
+          return wifiJob(id => window.__PBNet.printEscpr(id, p.ip, paper.w, paper.h, pack.copies, JSON.stringify(pack.pics), JSON.stringify(escprOpts)), Math.max(pack.ms, ESCPR_NET_WAIT_MS));
         };
         // Opt-in L8050 720 dpi on Wi-Fi (4x6 only): stream native 720 dpi ESC/P-R directly over port 9100 or LPD :515 (fall back to IPP only if refused).
         const is4x6 = !!(paper && Math.abs(Math.min(paper.w, paper.h) - 101.6) <= 1.5 && Math.abs(Math.max(paper.w, paper.h) - 152.4) <= 1.5);
@@ -76831,7 +76834,8 @@ async function encodeMp4(framesObj, opts) {
           const sel = wifiPrinter && wifiPrinter.ip === p.ip && !(p.ipp && wifiPrinter.epsonLForced);
           const isBrotherNoIpp = !!(p.noDriver && p.usb && (p.brotherNoIpp || p.vid === 1273));
           const isInkjetNoDriver = !!(p.noDriver && p.usb && (p.vid === 1273 || p.vid === 1208 || p.vid === 1193 || p.vid === 1008));
-          var tag = p.needsPermission ? ' · Tap to allow USB access' : p.noDriver ? (p.usb ? (isBrotherNoIpp ? ' · USB not driverless · use Wi-Fi or print screen' : isInkjetNoDriver ? ' · USB needs Wi-Fi or print screen' : (wifiPrinter && wifiPrinter.forcedRaw && wifiPrinter.ip === p.ip ? ' · Receipt (tried manually)' : ' · Unknown model · tap to try as a thermal printer')) : ' · No driver') : (p.raw && !(p.ipp && !p.usb)) ? ' · Receipt' : p.dnp ? ' · Photo (DNP' + (p.dnpModel ? ' ' + p.dnpModel : '') + ')' : p.escp2 ? ' · Photo (' + (p.epsonModel ? 'Epson ' + p.epsonModel : 'Photo') + ')' : p.epsonL ? ' · Photo (' + (p.epsonModel || 'Photo') + ')' : p.selphy ? ' · Photo (SELPHY)' : p.canon ? ' · Photo (' + (p.canonModel ? 'Canon ' + p.canonModel : 'Canon') + ')' : (p.ipp || p.escpr) ? ' · Photo' : '';
+          // iPad: a printer typed in by IP is checked (IPP 631 / ESC/P-R 9100 / LPD 515) before it is called a photo or receipt printer.
+          var tag = (p.probing && !p.usb) ? ' · Checking…' : p.needsPermission ? ' · Tap to allow USB access' : p.noDriver ? (p.usb ? (isBrotherNoIpp ? ' · USB not driverless · use Wi-Fi or print screen' : isInkjetNoDriver ? ' · USB needs Wi-Fi or print screen' : (wifiPrinter && wifiPrinter.forcedRaw && wifiPrinter.ip === p.ip ? ' · Receipt (tried manually)' : ' · Unknown model · tap to try as a thermal printer')) : ' · No driver') : (p.raw && !(p.ipp && !p.usb)) ? ' · Receipt' : p.dnp ? ' · Photo (DNP' + (p.dnpModel ? ' ' + p.dnpModel : '') + ')' : p.escp2 ? ' · Photo (' + (p.epsonModel ? 'Epson ' + p.epsonModel : 'Photo') + ')' : p.epsonL ? ' · Photo (' + (p.epsonModel || 'Photo') + ')' : p.selphy ? ' · Photo (SELPHY)' : p.canon ? ' · Photo (' + (p.canonModel ? 'Canon ' + p.canonModel : 'Canon') + ')' : (p.ipp || p.escpr) ? ' · Photo' : '';
           var connTag = (p.name && p.name.indexOf('(USB)') >= 0) ? '' : (p.usb ? ' · USB' : (p.ip ? ' · Wi-Fi' : ''));
           b.textContent = (sel ? '✓ ' : '') + p.name + connTag + tag;
           b.addEventListener('click', () => {
@@ -77407,11 +77411,9 @@ async function encodeMp4(framesObj, opts) {
           if (IOS_APP) {
             // The iPad probes IPP (:631), ESC/P-R (:9100), and LPD (:515): a photo printer (e.g. Epson L8050 on Wi-Fi or Wi-Fi Direct) becomes "Photo" within a few seconds; a thermal receipt printer stays "Receipt".
             inp.value = ''; wifiRenderList(wifiList()); refreshPrintUI();
-            if (!addrWarn) showToast('Added ✓ Checking printer (IPP / LPD / ESC/P-R)… Tap it above to select it. If iPad asks to allow Local Network access, tap Allow.', 6000);
-            setTimeout(() => { wifiRenderList(wifiList()); refreshPrintUI(); }, 1500);
-            setTimeout(() => { wifiRenderList(wifiList()); refreshPrintUI(); }, 3500);
-            setTimeout(() => { wifiRenderList(wifiList()); refreshPrintUI(); }, 6500);
-            setTimeout(() => { wifiRenderList(wifiList()); refreshPrintUI(); }, 9500);
+            if (!addrWarn) showToast('Added ✓ Checking the printer… When it shows “Photo” (or “Receipt” for a receipt printer), tap it above to select it. If iPad asks to allow Local Network access, tap Allow.', 8000);
+            // A sleeping printer can take 20 s or more to answer, so the list keeps refreshing until the check is done.
+            [1500, 3500, 6500, 9500, 14000, 20000, 28000].forEach(ms => setTimeout(() => { wifiRenderList(wifiList()); refreshPrintUI(); }, ms));
             return;
           }
           const st = document.getElementById('wifiPrinterStatus'); if (st) st.textContent = 'Checking ' + inp.value.trim() + '…';
@@ -77874,7 +77876,7 @@ async function encodeMp4(framesObj, opts) {
             epsonModel: p.epsonModel || (isEpsonL8050(p) ? 'L8050' : ''),
             lpd: !!(p.lpd && !p.raw)
           });
-          await wifiJob(id => window.__PBNet.printEscpr(id, p.ip, paper.w, paper.h, packE.copies, JSON.stringify(packE.pics), JSON.stringify(escprOpts)), packE.ms);
+          await wifiJob(id => window.__PBNet.printEscpr(id, p.ip, paper.w, paper.h, packE.copies, JSON.stringify(packE.pics), JSON.stringify(escprOpts)), Math.max(packE.ms, ESCPR_NET_WAIT_MS));
           return;
         }
         if (!p.ipp) throw new Error(p.name + ' only takes receipts. Pick a photo printer.');

@@ -471,11 +471,25 @@ export async function driveRequest(body) {
   const targetDir = join(baseDir, cat);
   mkdirSync(targetDir, { recursive: true });
   let out = name, i = 2;
-  while (fileExistsInEvent(f, cat, out)) { out = name.replace(/(\.[a-z0-9]+)$/i, ' (' + i + ')$1'); i++; }
-  writeFileAtomic(join(targetDir, out), buf);
-  invalidatePhotosCache(f.dir);
+  // A save that is tried again (the first try wrote the file but the answer was lost, or the waiting list resends it) must not
+  // make a second copy: if the same name already holds exactly these bytes, that file IS this photo.
+  let already = false;
+  while (fileExistsInEvent(f, cat, out)) {
+    try {
+      const ep = join(targetDir, out);
+      const st = existsSync(ep) ? statSync(ep) : null;
+      if (st && st.isFile() && st.size === buf.length && readFileSync(ep).equals(buf)) { already = true; break; }
+    } catch { /* unreadable: treat as a different file */ }
+    out = name.replace(/(\.[a-z0-9]+)$/i, ' (' + i + ')$1'); i++;
+  }
+  if (!already) {
+    writeFileAtomic(join(targetDir, out), buf);
+    invalidatePhotosCache(f.dir);
+  }
   if (cat !== 'Masters') noteGuestFile(body.guestCode, f.slug, out);   // a master belongs to no guest's page
-  return { ok: true, fileId: f.slug + '/' + out, downloadUrl: 'pb4u-local:' + f.slug + '/' + out, folderUrl, folderName: f.name, folderPath: f.dir, photomanPath: f.photomanDir };
+  const reply = { ok: true, fileId: f.slug + '/' + out, downloadUrl: 'pb4u-local:' + f.slug + '/' + out, folderUrl, folderName: f.name, folderPath: f.dir, photomanPath: f.photomanDir };
+  if (already) reply.reused = true;
+  return reply;
 }
 export function folderPathOf(folderUrl) {
   const m = /^pb4u-local:([A-Za-z0-9]+)/.exec(String(folderUrl || ''));

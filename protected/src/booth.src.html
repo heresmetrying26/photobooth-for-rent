@@ -44520,8 +44520,12 @@
       // itself later (processQueue). The GIF used to get one try and was lost after it.
       async function saveLocalOrKeep(blob, filename, dest, tries) {
         let lastErr = null;
-        for (let a = 0; a < (tries || 2); a++) {
-          if (a) await wait(a === 1 ? 1500 : 4000);
+        const maxTries = tries || 2;
+        for (let a = 0; a < maxTries; a++) {
+          if (a) {
+            await wait(a === 1 ? 1500 : 4000);
+            try { if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'save retry ' + a + '/' + (maxTries - 1) + ' (' + filename + ') ' + String((lastErr && lastErr.message) || lastErr || '').slice(0, 120), { state: 'retry', file: filename, attempt: a }, true); } catch (e) { }
+          }
           try { return await uploadToDrive(blob, filename, dest); }
           catch (e) { lastErr = e; if (isPermanentUploadError(e)) break; }
         }
@@ -44985,9 +44989,9 @@
           // Clearly offline or recent dead-internet router fail: queue right away instead of burning 5.5s on retries.
           if (!online) lastErr = new Error('offline');
           const netRecentFail = !LOCALSHARE && _driveNetDownAt && (Date.now() - _driveNetDownAt) < 15000;
-          const maxAttempts = netRecentFail ? 1 : 3;
+          const maxAttempts = netRecentFail ? 1 : (LOCALSHARE ? PB_SAVE_RETRIES : 3);
           for (let attempt = 0; attempt < maxAttempts && !drive && online; attempt++) {
-            if (attempt) { if (onRetry) onRetry(attempt); await wait(attempt === 1 ? 1500 : 4000); }
+            if (attempt) { if (onRetry) onRetry(attempt); await wait(attempt === 1 ? 1500 : 4000); try { if (typeof window.pbDiag === 'function') window.pbDiag('SAVE', 'save retry ' + attempt + '/' + (maxAttempts - 1) + ' (' + filename + ') ' + String((lastErr && lastErr.message) || lastErr || '').slice(0, 120), { state: 'retry', file: filename, attempt: attempt }, true); } catch (e) { } }
             try { drive = await uploadToDrive(blob, filename, dest); _driveNetDownAt = 0; }
             catch (e) {
               lastErr = e;
@@ -45581,7 +45585,10 @@
       // built first (a quick Done cannot cancel the print), then held until the files are written, PB_SAVE_BEFORE_PRINT_MAX_MS at most.
       var _pbGuestFilesGate = null;      // { gen, session, p, done }: this guest's files are being written; p settles when they are
       var PB_SAVE_BEFORE_PRINT_MAX_MS = 10000;
-      function pbSaveBeforePrintOn() { return !!(DESKTOP && LOCALSHARE); }
+      var PB_SAVE_RETRIES = 5;   // tries for a photo saved on this device (laptop/tablet app) before it goes to the waiting list
+      // 2026-12-17: OFF again. Save-before-print (added 2026-12-15) coincided with blank prints + photos not saving at a client with a DNP DP-QW410.
+      // Back to the old order: the print goes out first, then the files are saved (with more retries, see PB_SAVE_RETRIES).
+      function pbSaveBeforePrintOn() { return false; }
       // While a guest's files are still being written, their single photos never wait for a print: the print waits for them.
       function pbGuestFilesPending() { return !!(_pbGuestFilesGate && !_pbGuestFilesGate.done); }
       function pbOpenGuestFilesGate(gen) {
@@ -45768,8 +45775,8 @@
             try { await uploadViaOutbox(blob, soloFilename, dest, 2); }
             catch (err) { console.warn('Solo photo not uploaded yet' + (err && err.queued ? ' (kept on this device, will retry)' : '') + ':', err); }
           } else {
-            // Saved on this device: tried twice, then kept in the waiting list (see saveLocalOrKeep).
-            try { await saveLocalOrKeep(blob, soloFilename, dest, 2); }
+            // Saved on this device: retried up to PB_SAVE_RETRIES times, then kept in the waiting list (see saveLocalOrKeep).
+            try { await saveLocalOrKeep(blob, soloFilename, dest, PB_SAVE_RETRIES); }
             catch (err) { console.warn('Solo photo not saved yet' + (err && err.queued ? ' (kept, will retry)' : '') + ':', err); }
           }
         }
@@ -49910,8 +49917,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var gifResult = null, gifKept = false;
         try {
           // Online: kept on this device first, retried, and uploaded later if the internet is weak (it used to be lost).
-          // Laptop app / iPad / tablet: tried twice, then kept and saved later (one try used to lose the GIF, see saveLocalOrKeep).
-          gifResult = LOCALSHARE ? await saveLocalOrKeep(blob, gifFilename, dest, 2) : await uploadViaOutbox(blob, gifFilename, dest, 3);
+          // Laptop app / iPad / tablet: retried up to PB_SAVE_RETRIES times, then kept and saved later (one try used to lose the GIF, see saveLocalOrKeep).
+          gifResult = LOCALSHARE ? await saveLocalOrKeep(blob, gifFilename, dest, PB_SAVE_RETRIES) : await uploadViaOutbox(blob, gifFilename, dest, 3);
         } catch (e) {
           gifKept = !!(e && e.queued);
           console.error(outWord + ' upload failed' + (gifKept ? ' (kept on this device, will retry)' : '') + ':', e);

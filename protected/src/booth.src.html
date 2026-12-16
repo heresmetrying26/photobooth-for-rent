@@ -34147,8 +34147,10 @@
               <select class="mini-select pillify" id="advanceSelect">
                 <option value="auto" selected>Continue by itself</option>
                 <option value="tap">Wait for a tap</option>
+                <option value="halves">Wait for a tap between halves</option>
               </select>
             </div>
+            <p class="panel-hint" id="advanceHint" style="margin:2px 0 6px;" hidden>The first half of the photos carries on by itself, then the booth waits for a tap before the second half (photos 1&ndash;2, tap, photos 3&ndash;4 on a 4-photo strip). For a print you cut in the middle, so the second group can step in. Goes with <b>Two GIFs</b> in Extras &gt; GIF.</p>
             <div class="opt-row" id="betweenRow">
               <span class="lbl">Pause between photos</span>
               <select class="mini-select pillify" id="betweenSelect">
@@ -46707,6 +46709,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               ? 'Your layout (' + curLayoutName + ') takes 1 photo, so each session still makes one ' + gspOne + '.'
               : 'Each session makes two ' + gspOne + 's: ' + gifHalfLabel(0, gspN) + ', and ' + gifHalfLabel(1, gspN) + '. Both are on the guest’s QR page and in the GIFs folder. '
                 + 'With your layout, or a GIF frame with a box for every photo, each one shows only its own half of the frame.');
+          // Point to the matching countdown choice, so the second group can step in before its half (advanceMode is declared further
+          // down the script: read inside try, a first call before it exists just leaves the tip out).
+          try {
+            if (gifSplit === 'halves' && gspN >= 2 && advanceMode === 'auto')
+              gspHint.textContent += ' To let the second group step in, set Session > Countdown > Between photos to "Wait for a tap between halves".';
+          } catch (e) { }
         }
         try { refreshGifDesignRow(); } catch (e) { console.error('gif design row', e); }
         try { refreshGifCustomRow(); } catch (e) { console.error('gif custom row', e); }
@@ -55700,7 +55708,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var lastPhotoMode = 'preview';
       // Reposition & resize happens on the final preview, so that preview is kept even when 'now' is chosen.
       function skipFinalReview() { return lastPhotoMode === 'now' && !reviewFramingOn; }
-      let advanceMode = 'auto'; // 'auto' = next photo after the pause; 'tap' = waits for a tap / clicker
+      // 'auto' = next photo after the pause; 'tap' = waits for a tap / clicker after every photo;
+      // 'halves' = carries on by itself, but waits for a tap once, after the first half of the photos (after photo 2 of 4), the same
+      // split as "Two GIFs" (gifHalfLabel): a print cut in the middle for two groups, so the second group can step in.
+      let advanceMode = 'auto';
+      // Does the booth wait for a tap after photo `index` (0-based) of `n`?
+      function tapAfterShot(index, n) {
+        if (advanceMode === 'tap') return true;
+        return advanceMode === 'halves' && n >= 2 && index === Math.ceil(n / 2) - 1;
+      }
       const firstTimerChips = document.getElementById('firstTimerChips');
       const firstTimerInput = document.getElementById('firstTimerInput');
       const timerChips = document.getElementById('timerChips');
@@ -55734,6 +55750,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof mallTimeLimitSec !== 'undefined' && mallTimeLimitSec > 0) parts.push(fmtSec(mallTimeLimitSec / 60) + ' min limit');
         parts.push(n === 1 || firstTimerSec === timerSec ? fmtSec(firstTimerSec) + 's countdown' : '1st ' + fmtSec(firstTimerSec) + 's \u00b7 next ' + fmtSec(timerSec) + 's');
         if (n > 1 && typeof advanceMode !== 'undefined' && advanceMode === 'tap') parts.push('tap for next');
+        else if (n > 1 && typeof advanceMode !== 'undefined' && advanceMode === 'halves') parts.push(n === 2 ? 'tap for next' : 'tap after photo ' + Math.ceil(n / 2));
         readySub.textContent = parts.join(' \u00b7 ');
       }
       function setFirstTimer(v) {
@@ -56613,9 +56630,13 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       });
       // The pause still sets how long the final preview stays while "Preview, then QR" is chosen, so it hides only when nothing uses it.
-      function refreshAdvanceUI() { document.getElementById('betweenRow').style.display = (advanceMode === 'tap' && lastPhotoMode !== 'preview') ? 'none' : ''; }
+      // "Between halves" still uses the pause for every other photo, so the row stays.
+      function refreshAdvanceUI() {
+        document.getElementById('betweenRow').style.display = (advanceMode === 'tap' && lastPhotoMode !== 'preview') ? 'none' : '';
+        var ah = document.getElementById('advanceHint'); if (ah) ah.hidden = advanceMode !== 'halves';
+      }
       document.getElementById('advanceSelect').addEventListener('change', (e) => {
-        advanceMode = e.target.value === 'tap' ? 'tap' : 'auto'; refreshAdvanceUI(); updateReadySub();
+        advanceMode = (e.target.value === 'tap' || e.target.value === 'halves') ? e.target.value : 'auto'; refreshAdvanceUI(); updateReadySub();
         if (typeof scheduleSetupSave === 'function') scheduleSetupSave();
       });
       document.getElementById('lastAdvanceSelect').addEventListener('change', (e) => {
@@ -56712,7 +56733,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         var isGif = isGifAllowed() && (outputMode === 'gif' || outputMode === 'both');
         var plannedShots = Math.max(1, (shotCanvases && shotCanvases.length) || shotsNeeded());
         var prevVoiceLeftMs = typeof voiceRemainingMs === 'function' ? voiceRemainingMs() : 0;
-        var isTightAfter = !noPause && index < plannedShots - 1 && betweenSec <= 0 && advanceMode !== 'tap';
+        var isTightAfter = !noPause && index < plannedShots - 1 && betweenSec <= 0 && !tapAfterShot(index, plannedShots);
         var voicePlan = null;
         try { voiceTestClear(); voicePlan = voiceReady(index, isRetake, shotSec, plannedShots, prevVoiceLeftMs, isTightAfter); } catch (e) { }
         // Slideshow skips motion capture on multi-shot sessions (stills only), but keeps capturing on 1-shot layouts so Solo never fails or stays still.
@@ -56778,12 +56799,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         guestCall('shots');
         if (sess && sess.cancelled) return;
-        if (!noPause && index < shotCanvases.length - 1 && (betweenSec > 0 || advanceMode === 'tap')) {
+        // Tap mode waits after every photo; "between halves" only after the first half (a retake of that photo waits again).
+        const tapHere = tapAfterShot(index, shotCanvases.length);
+        if (!noPause && index < shotCanvases.length - 1 && (betweenSec > 0 || tapHere)) {
           if (reviewEach) showShotReview(index);
           popNum('', true);
           countdownOverlay.classList.add('pausing');        // no countdown circle between shots
           document.body.classList.add('stage-pause');       // reveal previous shots bar during in-between pause only
-          const tapMode = advanceMode === 'tap';
+          const tapMode = tapHere;
           // Photos that follow on their own just carry on (no "Next: photo 2 of 3" over the guest); only tap mode says what to do.
           const nextText = tapMode ? 'Tap for photo ' + (index + 2) + ' of ' + shotsNeeded() : '';
           cdShot.textContent = nextText;
@@ -112818,7 +112841,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           else if (typeof s.firstExtraSec === 'number') setFirstTimer((typeof s.timerSec === 'number' ? s.timerSec : timerSec) + s.firstExtraSec);
           else if (typeof s.timerSec === 'number') setFirstTimer(s.timerSec);
           if (typeof s.betweenSec === 'number') { betweenSec = s.betweenSec; setSelectValue('betweenSelect', s.betweenSec); }
-          if (s.advanceMode === 'tap' || s.advanceMode === 'auto') { advanceMode = s.advanceMode; setSelectValue('advanceSelect', s.advanceMode); refreshAdvanceUI(); }
+          if (s.advanceMode === 'tap' || s.advanceMode === 'auto' || s.advanceMode === 'halves') { advanceMode = s.advanceMode; setSelectValue('advanceSelect', s.advanceMode); refreshAdvanceUI(); }
           // lastPhotoMode is the real setting; reviewWaitSave is what Desktop 1.1.147 / Android 1.2.60 / iPad 1.1.69 saved (true = wait for Save Photo).
           if (s.lastPhotoMode === 'preview' || s.lastPhotoMode === 'now' || s.lastPhotoMode === 'save') { lastPhotoMode = s.lastPhotoMode; setSelectValue('lastAdvanceSelect', lastPhotoMode); refreshAdvanceUI(); }
           else if (typeof s.reviewWaitSave === 'boolean') { lastPhotoMode = s.reviewWaitSave ? 'save' : 'preview'; setSelectValue('lastAdvanceSelect', lastPhotoMode); refreshAdvanceUI(); }
@@ -125533,7 +125556,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         setStepSum(5, ex.length ? ex.join(', ') : 'None');
         var folderOk = !!rawFolderKey();
         setStepSum(6, folderOk ? 'Ready' : 'Folder needed', !folderOk);
-        setStepSum(7, fmtSec(timerSec) + ' s countdown' + (advanceMode === 'tap' ? ', tap for next' : ''));
+        setStepSum(7, fmtSec(timerSec) + ' s countdown' + (advanceMode === 'tap' ? ', tap for next' : advanceMode === 'halves' ? ', tap between halves' : ''));
         stepTab(1).classList.toggle('done', !!nm);
         stepTab(6).classList.toggle('done', folderOk);
         stepTab(7).classList.remove('done');

@@ -11,6 +11,7 @@ import ANDROID_VERSION from './android-version.mjs';
 export const REPO = 'heresmetrying26/photobooth-for-rent';
 // Newest first. The newest one whose installers are on GitHub is the one offered.
 export const APP_RELEASES = [
+  { version: '1.1.191', date: '2026-12-16' },
   { version: '1.1.190', date: '2026-12-15' },
   { version: '1.1.189', date: '2026-12-15' },
   { version: '1.1.188', date: '2026-12-15' },
@@ -481,6 +482,17 @@ export async function liveWindowsApp() {
 // Newest first. for: 'website' | 'app' (laptop app) | 'android' | 'ipad' | 'helper' (Print Helper).
 // Keep titles and items in plain client language (no markdown, hex codes, or internal symbols). Put technical notes in docs/dev-changelog.md.
 export const NOTES = [
+  {
+    date: '2026-12-16', title: 'Desktop 1.1.191, Android 1.2.105, iPad & iPhone 1.1.111 & Website: Canva frames with sample pictures, photo layer choice, tablet reconnect, steadier laptop app and AI skin masks', for: ['website', 'app', 'android', 'ipad'], app: '1.1.191', android: '1.2.105', ipad: '1.1.111',
+    items: [
+      '🖼️ Frames from Canva and other template sites: if your frame shows a sample picture in every photo window (a sky and hills, for example), upload it as usual. The app now finds the whole window, clears the sample picture, and your guests’ photos fill each window. Upload frames you made before this update again to get this.',
+      '⬆️ New: choose a layer for each photo box. In Edit photo spots, Layer: Behind frame works as before, and In front of frame puts that photo over the frame artwork, across its whole box.',
+      '📺 Laptop app: the tablet guest screen now reconnects by itself after you restart the laptop app. The pairing code stays the same, so there is nothing to pair again.',
+      '🧠 Laptop app: steadier on busy sessions. On laptops with 8 GB of memory or less, the work after a session (saving, printing and the GIF) now runs one step at a time, and the tablet picture uses less memory. A memory stop no longer locks your laptop into Safe Graphics for 30 days, and laptops already stuck there after an earlier memory stop are released on update.',
+      '🧑 Photographer Desk AI skin masks (laptop app): a new All skin choice (face and neck together), buttons for Face, Neck & body, Hair and Clothes, and a Main subject only tick that ignores people far behind. New skin sliders for smoothing, even skin tone, redness and shine, and background blur on the Background mask. Also fixes a mix-up that could break the mask when Hair was included, and a case where only one arm was picked.',
+      '📘 The Setup guide and the laptop + Android tablet camera guide on the website were updated.'
+    ]
+  },
   {
     date: '2026-12-15', title: 'Desktop 1.1.190, Android 1.2.104, iPad & iPhone 1.1.110 & Website: two GIFs from one session and natural countdown voice', for: ['website', 'app', 'android', 'ipad'], app: '1.1.190', android: '1.2.104', ipad: '1.1.110',
     items: [

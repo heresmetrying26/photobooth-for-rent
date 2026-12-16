@@ -267,9 +267,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 {
   const gifIdx = BOOTH_BUILT.indexOf('async function gifJobBody(');
   assert(gifIdx > 0, 'gifJobBody present in built booth.html');
-  const gifHead = BOOTH_BUILT.slice(gifIdx, gifIdx + 1600);
-  assert(gifHead.includes("IS_IOS_APP || pbLowMemDevice() || (typeof DESKTOP !== 'undefined' && DESKTOP)"), 'Desktop staggers GIF behind composite save and printing');
-  assert(gifHead.includes('(IS_IOS_APP || pbLowMemDevice()) && typeof _pbLastPrintSentAt'), '2500ms iOS AirPrint cooldown stays iOS/lowMem-only');
+  const gifHead = BOOTH_BUILT.slice(gifIdx, gifIdx + 3200);
+  assert(gifHead.includes("var gifOnLaptop = typeof DESKTOP !== 'undefined' && DESKTOP;") && gifHead.includes("if (IS_IOS_APP || pbLowMemDevice() || serialHeavy || gifOnLaptop) {"), 'Desktop (and 8 GB / Safe Graphics laptops) stagger GIF behind composite save and printing');
+  assert(gifHead.includes('var gifPrintGap = (IS_IOS_APP || pbLowMemDevice()) ? 2500 : 250;'), '2500ms iOS AirPrint cooldown stays iOS/lowMem-only (other devices wait 250 ms at most)');
   assert(BOOTH_BUILT.includes('function pbBumpCanvasRev('), 'pbBumpCanvasRev built into booth.html');
   assert(BOOTH_BUILT.includes('tabletBridgeUploadCanvas('), 'tabletBridgeUploadCanvas built into booth.html');
   assert(BOOTH_BUILT.includes("guestCall('review', localGuestOpen() ? previewCanvas.toDataURL('image/jpeg', 0.85) : '')"), 'reviewOnce / guestPickLook skip full-res toDataURL when only tablet is open');

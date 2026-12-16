@@ -4,6 +4,13 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-16 - Release Desktop 1.1.191 / Android 1.2.105 / iPad & iPhone 1.1.111 / Roving (Android) 1.1.14 / Website
+
+- **What went out:** four commits that were committed but never released, cherry-picked onto origin/main b3b6133a (after 1.1.190 / 1.2.104 / 1.1.110): the tablet guest screen reconnect (5b9e5118), OOM mitigation + memory logging + lighter tablet updates (ea8f887b), the all-in "OOM & Safe Graphics loop, Google Drive copy, desk masks, guides" commit from dec-14-unreleased (7a273a8e), and the AI skin mask fix + Canva sample-picture clearing + photo "In front of frame" layer (ffe636d2). The other commits on dec-14-unreleased were already released under other hashes.
+- **Two OOM designs merged:** ea8f887b (30 s `createMemoryTracker`, `[memory]` lines, tablet pictures shrunk first) and 7a273a8e (heavy result-screen jobs serialised on <= 9 GB / Safe Graphics laptops, legacy `gpu-crash:renderer-oom` lock healing, oom never counts toward Safe Graphics) overlapped in `desktop/main.mjs`, `tablet-bridge.js` and the GIF-wait block of `booth.src.html`. Kept ea8f887b's tracker (its older 4 s `memWatchSamples` sampler was removed, the "graphics: safe/normal" word was kept on the stop line), ea8f887b's tablet upload path, and for the GIF wait the union of both conditions (iOS, low memory, serialHeavy, laptop app).
+- **Connect Google account** ships dark: `/api/gdrive` answers `available: false` until `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` are set on Netlify (owner steps: `docs/google-oauth-setup.md`), so the card stays hidden. No client note on purpose.
+- **Roving (Android) 1.1.14:** `RovingSkinMasks.kt` / `RovingStudioController.kt` follow the desk (skin sliders, All skin part). Roving iOS has no changes and was not tagged. Not tagged: 360 Arm Cam, Print Helper.
+
 ## 2026-12-16 - Canva templates with sample pictures in the photo windows (unreleased)
 
 - **Report (client, Merry Christmas collage from Canva, tilted photo boxes on black):** only the blue sky of each sample picture was taken as the photo window; the clouds and green hills of the sample picture printed over the guest photo. Same on a plain Canva "DIY photo card" on white paper: the sky merges with the white paper, so nothing useful was found (only the clouds).

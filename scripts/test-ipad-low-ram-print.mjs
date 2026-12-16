@@ -227,8 +227,8 @@ test('booth.html: cloneShotForSolo caps to 1600px on 3 GB iPads and saveSoloPhot
     'var saveNoFilterCopy = false; var saveLocalOrKeep = function (b, n, d) { return uploadToDrive(b, n, d); }; var pbLowMemDevice = isLowRamIos; var printing, _pbLastPrintSentAt;' +
     'function _syncState(){ printing = getState().printing; _pbLastPrintSentAt = getState().lastPrintAt; }' +
     html.slice(a, b)
-      .replace(/if \(typeof printing !== 'undefined' && printing\)/g, 'if (getState().printing)')
-      .replace(/for \(var pw = 0; pw < 80 && printing; pw\+\+\)/g, 'for (var pw = 0; pw < 80 && getState().printing; pw++)')
+      .replace(/if \(typeof printing !== 'undefined' && printing( && !pbGuestFilesPending\(\))?\)/g, 'if (getState().printing)')
+      .replace(/for \(var pw = 0; pw < 80 && printing( && !pbGuestFilesPending\(\))?; pw\+\+\)/g, 'for (var pw = 0; pw < 80 && getState().printing; pw++)')
       .replace(/typeof _pbLastPrintSentAt === 'number' && _pbLastPrintSentAt > 0/g, 'getState().lastPrintAt > 0')
       .replace(/Date\.now\(\) - _pbLastPrintSentAt/g, 'Date.now() - getState().lastPrintAt') +
     '; return { cloneShotForSolo, saveSoloPhotosAsync };'
@@ -479,8 +479,8 @@ test('booth.html: lazy deferred solo saves clone 1-at-a-time AFTER printing and 
     'wait', 'softSkin', 'filterKey', 'dateStamp', 'isPhotomanSave', 'getState', 'onCloneStart', 'onCloneRelease',
     'var saveNoFilterCopy = false; var saveLocalOrKeep = function (b, n, d) { return uploadToDrive(b, n, d); }; var pbLowMemDevice = isLowRamIos; var printing, _pbLastPrintSentAt, _pbAutoPrintPendingUntil;' +
     html.slice(a, b)
-      .replace(/if \(typeof printing !== 'undefined' && printing\)/g, 'if (getState().printing)')
-      .replace(/for \(var pw = 0; pw < 80 && printing; pw\+\+\)/g, 'for (var pw = 0; pw < 80 && getState().printing; pw++)')
+      .replace(/if \(typeof printing !== 'undefined' && printing( && !pbGuestFilesPending\(\))?\)/g, 'if (getState().printing)')
+      .replace(/for \(var pw = 0; pw < 80 && printing( && !pbGuestFilesPending\(\))?; pw\+\+\)/g, 'for (var pw = 0; pw < 80 && getState().printing; pw++)')
       .replace(/typeof _pbLastPrintSentAt === 'number' && _pbLastPrintSentAt > 0/g, 'getState().lastPrintAt > 0')
       .replace(/Date\.now\(\) - _pbLastPrintSentAt/g, 'Date.now() - getState().lastPrintAt')
       .replace(/typeof _pbAutoPrintPendingUntil === 'number' && _pbAutoPrintPendingUntil > Date\.now\(\)/g, 'getState().autoPendingUntil > Date.now()')

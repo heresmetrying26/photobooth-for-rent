@@ -37446,8 +37446,8 @@
             <!-- iPad + a printer on its own Wi-Fi Direct network (192.168.223.x): the app switches the iPad back to that Wi-Fi before printing (wdEnsureOnPrinterWifi) -->
             <div id="wdJoinBox" style="display:none;margin:2px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;">
               <label class="sub-label" style="display:block;margin:0 0 2px;">Printer&rsquo;s own Wi-Fi</label>
-              <p class="panel-hint" style="margin:0 0 8px;">Type the printer&rsquo;s Wi-Fi name (it starts with DIRECT-) and its password once. Both are on the printer&rsquo;s network status sheet. Before each print, the app switches this iPad back to that Wi-Fi if it has moved to another one. Epson blocks offline guest QR on DIRECT- Wi-Fi &mdash; use a pocket Wi-Fi router for offline QR, or use a Cellular iPad with Blank Router below for online QR.</p>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <p class="panel-hint" id="wdJoinAutoHint" style="margin:0 0 8px;">Type the printer&rsquo;s Wi-Fi name (it starts with DIRECT-) and its password once. Both are on the printer&rsquo;s network status sheet. Before each print, the app switches this iPad back to that Wi-Fi if it has moved to another one. Epson blocks offline guest QR on DIRECT- Wi-Fi &mdash; use a pocket Wi-Fi router for offline QR, or use a Cellular iPad with Blank Router below for online QR.</p>
+              <div id="wdJoinAutoRow" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                 <input type="text" id="wdJoinSsid" class="printer-input" placeholder="Wi-Fi name, e.g. DIRECT-AB12CD34" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="32" style="flex:2;min-width:170px;">
                 <input type="text" id="wdJoinPass" class="printer-input" placeholder="Password" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="63" style="flex:1;min-width:120px;">
               </div>
@@ -70709,7 +70709,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         } catch (e) { return false; }
       }
       // Classifies the iPad + Epson L8050 networking setup for Plan A (pocket router / hotspot) vs Plan B (Wi-Fi Direct + Cellular Blank Router).
-      function ipadPrintQrPlan(myIp, printerIp, cellular) {
+      function ipadPrintQrPlan(myIp, printerIp, cellular, reachable) {
         const me = String(myIp || '').trim();
         const pip = String(printerIp || '').split(':')[0].trim();
         const onWd = /^192\.168\.223\./.test(me);
@@ -70720,6 +70720,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             mode: 'mismatch', ok: false, qr: onWd ? 'blocked' : 'local',
             msg: 'iPad (' + me + ') and printer (' + pip + ') are on different Wi-Fi networks.' + (targetWd ? ' Join the printer\u2019s DIRECT- Wi-Fi, or add the printer\u2019s pocket-router IP instead.' : ' Put both on the same pocket Wi-Fi router or hotspot.')
           };
+        }
+        if (reachable === false) {
+          if (onWd) {
+            return { mode: 'unreachable', ok: false, qr: cellular ? 'online-cellular' : 'blocked', msg: 'On DIRECT- Wi-Fi (' + me + '), but the printer (' + (pip || '192.168.223.1') + ') did not answer. Check printer power, confirm IP is 192.168.223.1, and check iPad Settings > photobooth4u > Local Network.' };
+          }
+          return { mode: 'unreachable', ok: false, qr: 'isolated', msg: 'Same network (' + me + '), but the printer did not answer. If using a phone hotspot, it may block devices from reaching each other (AP isolation) \u2014 use a pocket Wi-Fi router (Plan A) or Cellular iPad Blank Router (Plan B). Also check printer power and Local Network permission.' };
         }
         if (onWd && cellular) {
           return { mode: 'plan-b', ok: true, qr: 'online-cellular', msg: 'Plan B active (Wi-Fi Direct + Cellular) \u2713 Printing goes to ' + (pip || '192.168.223.1') + ' over Wi-Fi Direct while Online QR uploads use Cellular data.' };
@@ -70737,6 +70743,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         box.style.display = show ? '' : 'none';
         if (!show) return;
         const canAutoJoin = typeof window.__PBJoinWifi === 'function';
+        const autoRow = document.getElementById('wdJoinAutoRow');
+        const autoHint = document.getElementById('wdJoinAutoHint');
+        if (autoRow) autoRow.style.display = canAutoJoin ? 'flex' : 'none';
+        if (autoHint) autoHint.style.display = canAutoJoin ? '' : 'none';
         const c = canAutoJoin ? (wdJoinAll()[wdHost(p)] || {}) : {};
         const si = document.getElementById('wdJoinSsid'), pi = document.getElementById('wdJoinPass');
         if (si && pi && document.activeElement !== si && document.activeElement !== pi) { si.value = c.ssid || ''; pi.value = c.pass || ''; }
@@ -71593,12 +71603,14 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             const myIp = deviceWifiIpNow();
             const lanUrl = lanBaseNow();
             let cell = iosCellularNow();
+            let reachable = null;
             const lines = [];
             lines.push('1. iPad Wi-Fi: ' + (myIp || 'not connected'));
             if (window.__PBNet && typeof window.__PBNet.checkPrinter === 'function') {
               const res = await window.__PBNet.checkPrinter(p.ip);
               if (res && typeof res.cellular === 'boolean') cell = res.cellular;
               if (res && res.ok && res.reachable) {
+                reachable = true;
                 const openPorts = [];
                 if (res.ports && res.ports.ipp) openPorts.push('IPP ' + res.ports.ipp);
                 if (res.ports && res.ports.lpd) openPorts.push('LPD ' + res.ports.lpd);
@@ -71610,14 +71622,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
                   lines.push('3. Printer status: Ready (no SNMP alerts)');
                 }
               } else {
+                reachable = false;
                 lines.push('2. Printer (' + p.ip + '): \u274c Not reachable on ports 631 / 515 / 9100. Check power, Wi-Fi, and iPad Settings > photobooth4u > Local Network.');
               }
             } else {
               lines.push('2. Printer (' + p.ip + '): Tap Test print to verify connection (update iPad app for instant port & paper/ink check).');
             }
-            const plan = ipadPrintQrPlan(myIp, p.ip, cell);
+            const plan = ipadPrintQrPlan(myIp, p.ip, cell, reachable);
             lines.push('4. Print + QR setup: ' + plan.msg);
-            if (plan.mode === 'plan-a' && lanUrl) lines.push('   Guest QR address: ' + lanUrl + ' \u2713');
+            if (plan.mode === 'plan-a' && reachable !== false && lanUrl) lines.push('   Guest QR address: ' + lanUrl + ' \u2713');
             box.textContent = lines.join('\n');
             try { if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'Booth ready check: ' + lines.join(' | ').slice(0, 320), null, false); } catch (e) { }
           } catch (err) {

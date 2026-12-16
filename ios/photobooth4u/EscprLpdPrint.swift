@@ -1426,7 +1426,8 @@ enum PrinterProbe {
             if (b0 & 0x01) != 0 { faults.append("needs service / ink pad check") }
             if (b0 & 0x80) != 0 && !faults.contains("out of paper") { faults.append("low paper") }
             if (b0 & 0x20) != 0 && !faults.contains("out of ink") { faults.append("low ink") }
-            if (b1 & 0x40) != 0 && !faults.contains("out of paper") { faults.append("paper tray missing") }
+            if (b1 & 0x80) != 0 && !faults.contains("out of paper") { faults.append("paper tray missing") }
+            if (b1 & 0x04) != 0 && !faults.contains("out of paper") { faults.append("paper tray empty") }
         }
         guard answered else { return nil }
         let hardFaults = faults.filter { $0 != "low paper" && $0 != "low ink" }

@@ -632,7 +632,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 window.__pbChkPend = window.__pbChkPend || {};
                 var t = setTimeout(function() {
                   if (window.__pbChkPend[id]) { delete window.__pbChkPend[id]; resolve({ ok: false, error: 'Check timed out.' }); }
-                }, 10000);
+                }, 12000);
                 window.__pbChkPend[id] = function(obj) { clearTimeout(t); resolve(obj || { ok: false }); };
                 try { window.webkit.messageHandlers.pbCheckPrinter.postMessage({ id: id, ip: String(ip || '') }); }
                 catch (e) { clearTimeout(t); delete window.__pbChkPend[id]; resolve({ ok: false, error: 'Check unavailable.' }); }
@@ -2931,7 +2931,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         let host = self.ippTarget(rawIp)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
-            let ports = PrinterProbe.probePorts(ip: host, timeout: 1.6)
+            let ports = host.isEmpty ? PrinterProbe.PortResult() : PrinterProbe.probePorts(ip: host, timeout: 1.6)
             let reachable = (ports.ippPort > 0 || ports.rawPort > 0 || ports.lpdPort > 0)
             var model = ""
             var snmpState = ""

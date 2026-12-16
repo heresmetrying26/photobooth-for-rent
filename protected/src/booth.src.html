@@ -70686,9 +70686,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       // sends over USB. When the standard Wi-Fi (IPP) job fails on one of them, for example an L18050 on its own Wi-Fi Direct
       // network (192.168.223.1), the photo is sent that way instead. The L1xx models (ESC/P2) and 5-digit A3 models are left out.
       const EPSON_L_NET_NAME = /\b(L\s?(2\d\d|3\d\d|5\d\d|8\d\d|[1-8]\d{3}|18050)|ET-?18100)\b/i;
-      // Epson's own print mode (ESC/P-R on 9100 / LPD 515): the printer only takes the photo as fast as it prints, and waits out a head
-      // cleaning first (the iPad app now waits up to 5 minutes for it), so the booth must not give up on the job at 2 minutes.
-      var ESCPR_NET_WAIT_MS = 360000;
+      // Epson's own print mode (ESC/P-R on 9100 / LPD 515) on the iPad: the printer only takes the photo as fast as it prints, and waits
+      // out a head cleaning first (the iPad app now waits up to 5 minutes for it), so the booth must not give up on the job at 2 minutes.
+      // Android keeps its 2-minute wait (unchanged).
+      var ESCPR_NET_WAIT_MS = IOS_APP ? 360000 : 0;
       function epsonLNetPrinter(p) { return !!(p && p.ip && !p.usb && !p.dialog && (isEpsonL8050(p) || EPSON_L_NET_NAME.test(p.name || ''))); }
       // Printers (by address) that refused the standard job but took Epson's own: later prints in this app session go straight to it.
       const wifiEscprFirst = {};

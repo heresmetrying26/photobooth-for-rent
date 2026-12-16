@@ -13,14 +13,17 @@ function check(name, fn) { try { fn(); console.log('PASS: ' + name); } catch (e)
 const addFn = vc.slice(vc.indexOf('private func addTcpPrinterByIp'), vc.indexOf('private func forgetTcpPrinter'));
 check('manual IP entry starts as "Wi-Fi printer (IP)" with probing, not "Receipt (IP)"', () => {
   assert.ok(addFn.includes('"Wi-Fi printer (\\(trimmed))"'), 'placeholder name');
-  assert.ok(addFn.includes('"probing": true'), 'probing flag on new entry');
+  assert.ok(addFn.includes('setNetProbing(trimmed, true)'), 'probing on while checked');
+  assert.ok(!addFn.includes('"probing"'), 'probing is never saved with the printer (a closed app must not leave it stuck)');
+  assert.ok(vc.includes('private var netProbingIps = Set<String>()'), 'kept in memory only');
+  assert.ok(/c\["probing"\] = true/.test(vc), 'list JSON marks printers being checked');
   assert.ok(!addFn.includes('"Receipt (\\(trimmed))"'), 'no Receipt placeholder');
 });
 const probeFn = vc.slice(vc.indexOf('private func probeNetworkPrinter'), vc.indexOf('private func applyIppCaps'));
 check('IPP probe retries a sleeping printer and an open 631 is never dropped', () => {
   assert.ok(/IppNet\.reach\(ip: host, port: 631, tries: 3\)/.test(probeFn), 'reach with 3 tries');
   assert.ok(probeFn.includes('ports.lpdPort > 0 || ports.rawPort > 0 || ports.ippPort > 0'), '631-only goes to classification');
-  assert.ok(probeFn.includes('list[i]["probing"] = false'), 'probing cleared when nothing answers');
+  assert.ok(probeFn.includes('self.setNetProbing(ipPort, false)'), 'probing cleared when nothing answers');
 });
 const applyFn = vc.slice(vc.indexOf('private func applyEscprOrRawProbe'), vc.indexOf('private func ippTarget'));
 check('classification: IPP port means photo printer; Epson TM stays receipt; Wi-Fi Direct LPD kept', () => {
@@ -29,9 +32,10 @@ check('classification: IPP port means photo printer; Epson TM stays receipt; Wi-
   assert.ok(applyFn.includes('let ippOnly = !escprNet && ippPortOpen && !isEpsonReceipt'));
   assert.ok(applyFn.includes('"Epson Wi-Fi Direct (\\(host))"'), 'Wi-Fi Direct 192.168.223.1 name kept');
   assert.ok(applyFn.includes('(lpdOnly && model.isEmpty && vendorHint.isEmpty)'), 'LPD-only unknown still ESC/P-R');
-  assert.ok(/e\["probing"\] = false/.test(applyFn));
+  assert.ok(applyFn.includes('(isEpson && (ippPortOpen || lpdOnly))'), 'Epson with 9100 + 515 but no IPP stays as before (TM receipt printers, Wi-Fi Direct)');
+  assert.ok(applyFn.includes('setNetProbing(ipPort, false)'));
   const ippFn = vc.slice(vc.indexOf('private func applyIppCaps'), vc.indexOf('private func applyEscprOrRawProbe'));
-  assert.ok(/e\["probing"\] = false/.test(ippFn));
+  assert.ok(ippFn.includes('setNetProbing(ipPort, false)'));
 });
 check('ESC/P-R data over 9100 and LPD 515 waits up to 300 s per piece, with a plain hint', () => {
   assert.ok(lpd.includes('static let dataStallTimeout: TimeInterval = 300.0'));
@@ -39,6 +43,11 @@ check('ESC/P-R data over 9100 and LPD 515 waits up to 300 s per piece, with a pl
   assert.ok(lpd.includes('try conn.send(slice, timeout: EscprNet.dataStallTimeout)'));
   assert.ok(!/conn\.send\(slice, timeout: 30\.0\)/.test(lpd), 'old 30 s slice timeout gone');
   assert.ok((lpd.match(/EscprNet\.stallHint|\\\(EscprNet\.stallHint\)/g) || []).length >= 3, 'hint on failures');
+});
+check('LPD data header waits 120 s; booth waits 6 min on iPad only (Android unchanged)', () => {
+  assert.ok(lpd.includes('try conn.send(dfHdr, timeout: 120.0)'));
+  assert.ok(src.includes('var ESCPR_NET_WAIT_MS = IOS_APP ? 360000 : 0;'));
+  assert.equal((src.match(/Math\.max\(pack(E)?\.ms, ESCPR_NET_WAIT_MS\)/g) || []).length, 2);
 });
 check('booth list shows "Checking…" while the iPad probes, and keeps refreshing for ~30 s', () => {
   assert.ok(src.includes("(p.probing && !p.usb) ? ' · Checking…'"));

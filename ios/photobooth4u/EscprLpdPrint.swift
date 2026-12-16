@@ -2113,8 +2113,8 @@ enum EscprNet {
 
                     var dfHdr = Data([0x03])
                     dfHdr.append(contentsOf: "\(dataLen) \(dfName)\n".utf8)
-                    try conn.send(dfHdr, timeout: 30.0)
-                    let dfHdrAck = try conn.readByte(timeout: 30.0)
+                    try conn.send(dfHdr, timeout: 120.0)
+                    let dfHdrAck = try conn.readByte(timeout: 120.0)      // a printer busy cleaning its head can be slow to say "go ahead"
                     if dfHdrAck != 0 {
                         throw Failure.message("LPD data-file header rejected for \(dataLen) bytes (ack=\(dfHdrAck)).", unreached: false)
                     }

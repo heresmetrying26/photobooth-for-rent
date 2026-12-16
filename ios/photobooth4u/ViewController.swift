@@ -70,6 +70,9 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     private let airprintNameKey = "pb4u_airprint_name"
     private let tcpPrintersKey = "pb4u_tcp_printers"
     private var netAddNote = ""
+    /// Printers typed in by IP that are still being checked (kept in memory only, so a check cut short by closing the app
+    /// never leaves a printer stuck on "Checking…").
+    private var netProbingIps = Set<String>()
     private let netAddNoteLock = NSLock()
     private var netScanning = false
     private var netScanSeq = 0
@@ -2403,8 +2406,23 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         return netScanning
     }
 
+    private func setNetProbing(_ ipPort: String, _ on: Bool) {
+        netAddNoteLock.lock()
+        if on { netProbingIps.insert(ipPort) } else { netProbingIps.remove(ipPort) }
+        netAddNoteLock.unlock()
+    }
+
     private func tcpPrintersListJson() -> String {
-        let obj: [String: Any] = ["printers": loadTcpPrinters(), "scanning": isNetScanning(), "addNote": getNetAddNote()]
+        netAddNoteLock.lock()
+        let probing = netProbingIps
+        netAddNoteLock.unlock()
+        let printers: [[String: Any]] = loadTcpPrinters().map { e in
+            guard let ip = e["ip"] as? String, probing.contains(ip) else { return e }
+            var c = e
+            c["probing"] = true
+            return c
+        }
+        let obj: [String: Any] = ["printers": printers, "scanning": isNetScanning(), "addNote": getNetAddNote()]
         guard let data = try? JSONSerialization.data(withJSONObject: obj, options: []),
               let str = String(data: data, encoding: .utf8) else {
             return "{\"printers\":[],\"scanning\":false}"
@@ -2558,8 +2576,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         setNetAddNote("")
         var list = loadTcpPrinters()
         if let idx = list.firstIndex(where: { ($0["ip"] as? String) == trimmed }) {
-            var existing = list.remove(at: idx)
-            existing["probing"] = true
+            let existing = list.remove(at: idx)
             list.insert(existing, at: 0)
         } else {
             // Not a receipt printer until the probe says so: an Epson L8050 typed in here used to show as "Receipt (IP)" and
@@ -2568,10 +2585,10 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
                 "ip": trimmed,
                 "name": "Wi-Fi printer (\(trimmed))",
                 "raw": true,
-                "probing": true,
                 "usb": false
             ], at: 0)
         }
+        setNetProbing(trimmed, true)
         saveTcpPrinters(list)
         probeNetworkPrinter(trimmed)     // checks IPP (:631), ESC/P-R (:9100), and LPD (:515) for Epson L8050 / Wi-Fi printers
         return "ok"
@@ -2688,22 +2705,18 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
             }
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                var list = self.loadTcpPrinters()
-                if let i = list.firstIndex(where: { ($0["ip"] as? String) == ipPort }) {
-                    list[i]["probing"] = false
-                    self.saveTcpPrinters(list)
-                }
+                self.setNetProbing(ipPort, false)
                 self.setNetAddNote("Nothing at \(host) answered on the printing ports (631, 9100, 515). Check the printer is on, this iPad is on the same Wi-Fi, and Local Network access is allowed.")
             }
         }
     }
 
     private func applyIppCaps(_ ipPort: String, _ caps: IppNet.Caps, lpdPort: Int = 0, rawPort: Int = 0, bonjourName: String = "") {
+        setNetProbing(ipPort, false)
         setNetAddNote("")
         var list = loadTcpPrinters()
         guard let i = list.firstIndex(where: { ($0["ip"] as? String) == ipPort }) else { return }
         var e = list[i]
-        e["probing"] = false
         e["ipp"] = true
         e["raw"] = false
         e["escpr"] = false
@@ -2726,6 +2739,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
     }
 
     private func applyEscprOrRawProbe(_ ipPort: String, host: String, ports: PrinterProbe.PortResult, model: String, vendorHint: String) {
+        setNetProbing(ipPort, false)
         setNetAddNote("")
         var list = loadTcpPrinters()
         guard let i = list.firstIndex(where: { ($0["ip"] as? String) == ipPort }) else { return }
@@ -2746,7 +2760,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         let ippPortOpen = ports.ippPort > 0
         let escprNet = !isHp && !isBrother && !isEpsonReceipt && (ports.rawPort > 0 || ports.lpdPort > 0) && (
             PrinterProbe.isEpsonLSeries(model) ||
-            (isEpson && (ippPortOpen || lpdOnly || ports.lpdPort > 0)) ||
+            (isEpson && (ippPortOpen || lpdOnly)) ||
             (lpdOnly && model.isEmpty && vendorHint.isEmpty)
         )
         // Not Epson's own print mode, but it does speak IPP: send photos the standard way (the print step asks it again).
@@ -2767,7 +2781,6 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         }
 
         var e = list[i]
-        e["probing"] = false
         e["ipp"] = false
         e["usb"] = false
         e["lpdPort"] = ports.lpdPort

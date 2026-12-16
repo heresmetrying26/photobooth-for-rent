@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>iPad + Epson L8050 via Wi-Fi Direct · photobooth4u</title>
+<meta name="description" content="Step-by-step guide to print on an Epson L8050 from the photobooth4u iPad app (1.1.112+) using Wi-Fi Direct, including the Cellular iPad Blank Router setup for Online Guest QR.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500..700;1,500..700&family=Manrope:wght@400..800&display=swap">
+<style>
+  :root{ --bg:#f6f1ea; --card:#fffdf9; --ink:#1f1a1d; --dim:#5d555b; --line:#e4ddd3; --red:#c8402a; --red-soft:#fbeee9; --dark:#1f1a1d; --green:#21764d; --green-soft:#eef6ef; --amber:#8a5a00; --amber-soft:#fff6e0; }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;}
+  a{color:var(--red);}
+  .wrap{max-width:860px; margin:0 auto; padding:0 16px;}
+  header.hero{background:var(--dark); color:#f6f1ea; padding:44px 0 48px;}
+  .brand{display:flex; align-items:center; gap:10px; font:600 22px 'Fraunces',Georgia,serif; color:#f6f1ea; text-decoration:none;}
+  .brand .mark{display:grid; grid-template-columns:repeat(2,9px); gap:3px;}
+  .brand .mark i{width:9px; height:9px; border-radius:2px; background:#f6f1ea;} .brand .mark i:nth-child(2){background:var(--red);}
+  .eyebrow{font-size:13px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#e8715a; margin:28px 0 8px;}
+  h1{font:600 clamp(32px,6.5vw,50px)/1.06 'Fraunces',Georgia,serif; margin:0 0 14px;}
+  h1 em{color:#e8715a; font-style:italic;}
+  .lead{color:#d9cfc6; font-size:17px; max-width:680px; margin:0 0 22px;}
+  .hero-actions{display:flex; flex-wrap:wrap; gap:12px; align-items:center;}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:11px 20px; border-radius:999px; font-weight:800; font-size:15px; text-decoration:none; background:var(--red); color:#fff;}
+  .btn.alt{background:transparent; border:1.5px solid #6b615b; color:#f6f1ea;}
+  nav.toc{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:-24px 0 8px; position:relative;}
+  nav.toc a{display:block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; text-decoration:none; color:var(--ink); box-shadow:0 8px 20px rgba(70,45,25,.08);}
+  nav.toc b{display:block; color:var(--red); font-size:11px; letter-spacing:.14em; text-transform:uppercase;} nav.toc span{font-weight:700; font-size:14px;}
+  section.part{padding:34px 0 6px; scroll-margin-top:14px;}
+  section.part h2{font:600 clamp(25px,4.2vw,33px)/1.15 'Fraunces',Georgia,serif; margin:0 0 6px;}
+  .part .kicker{font-size:12px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--red); margin:0 0 4px;}
+  .part .why{color:var(--dim); margin:0 0 14px;}
+  ol.steps{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;}
+  ol.steps > li{display:grid; grid-template-columns:40px 1fr; gap:14px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 18px;}
+  ol.steps .n{width:40px; height:40px; border-radius:50%; background:var(--red); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center;}
+  ol.steps h3{margin:4px 0 3px; font-size:17px;}
+  ol.steps p{margin:0; color:var(--dim);}
+  ol.steps p + p{margin-top:6px;}
+  ol.steps ul{margin:6px 0 0; padding-left:18px; color:var(--dim);}
+  code{font:600 13.5px ui-monospace,'SF Mono',Menlo,Consolas,monospace; background:#efe7dd; border-radius:6px; padding:1px 6px; color:var(--ink); word-break:break-all;}
+  .path{font-weight:700; color:var(--ink); white-space:nowrap;}
+  .key{display:inline-block; min-width:26px; padding:0 7px; border:1.5px solid var(--ink); border-radius:999px; font-weight:800; font-size:13px; line-height:22px; text-align:center; color:var(--ink); background:#fff;}
+  table{width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size:15px;}
+  th, td{text-align:left; padding:11px 14px; border-bottom:1px solid var(--line); vertical-align:top;}
+  th{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); background:#f3ece3;}
+  tr:last-child td{border-bottom:0;}
+  td:first-child{font-weight:700; width:32%;}
+  .tbl-wrap{overflow-x:auto;}
+  .yes{color:var(--green); font-weight:800;} .no{color:var(--red); font-weight:800;} .meh{color:var(--amber); font-weight:800;}
+  .callout{background:var(--red-soft); border:1px solid #f1cfc5; border-radius:16px; padding:16px 18px; margin-top:14px;}
+  .callout h3{margin:0 0 4px; font-size:16px;} .callout p{margin:0; color:var(--dim);} .callout p + p{margin-top:6px;}
+  .callout.ok{background:var(--green-soft); border-color:#cfe5d2;}
+  .callout.ok h3{color:var(--green);}
+  .callout.amber{background:var(--amber-soft); border-color:#f0dca8;}
+  .callout.amber h3{color:var(--amber);}
+  .net{background:#1f1a1d; color:#f6f1ea; border-radius:16px; padding:18px 16px; margin:12px 0 14px; display:flex; flex-direction:column; align-items:center; gap:6px;}
+  .net-row{display:flex; align-items:center; justify-content:center; gap:8px; width:100%;}
+  .net .node{background:#2e272b; border:1px solid #4a4044; border-radius:12px; padding:9px 14px; font-weight:800; font-size:14px; text-align:center; line-height:1.3;}
+  .net .node small{display:block; font-weight:600; font-size:11.5px; color:#c9bdb4;}
+  .net .node.hub{border-color:#e8715a; background:#3a2a26;}
+  .net .link{color:#e8715a; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap;}
+  .net .link::before{content:'\2194\00a0';} .net .link.down::before{content:'\2195\00a0';}
+  @media (max-width:640px){ .net-row{flex-direction:column;} .net .link::before{content:'\2195\00a0';} }
+  .ui-mock{margin-top:10px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; max-width:520px; font-size:13.5px;}
+  .ui-mock .cap{font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); margin:0 0 8px;}
+  .ui-mock .lbl{font-weight:800; margin:0 0 6px;}
+  .ui-row{display:block; border:1px solid var(--line); border-radius:9px; padding:7px 10px; margin:0 0 6px; background:#faf7f2; color:var(--ink);}
+  .ui-row.on{border-color:var(--green); background:var(--green-soft); font-weight:700;}
+  .ui-row.btn-mock{background:var(--ink); color:#fff; border-color:var(--ink); font-weight:700; text-align:center;}
+  .ui-row.dim{color:#9a9096; text-decoration:line-through;}
+  .ip-box{margin-top:10px; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; max-width:440px; font-size:14px;}
+  .ip-box .row{display:flex; justify-content:space-between; padding:9px 14px; border-bottom:1px solid var(--line);}
+  .ip-box .row:last-child{border-bottom:0;}
+  .ip-box .val{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace; font-weight:700; color:var(--ink);}
+  .ip-box .val.blank{color:var(--red); font-family:inherit;}
+  footer{padding:40px 0 60px; color:var(--dim); font-size:14px;}
+  .help{display:flex; align-items:center; justify-content:space-between; gap:16px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px 18px; margin-bottom:18px;}
+  .help h3{margin:0 0 2px;} .help p{margin:0;}
+  @media (max-width:720px){ nav.toc{grid-template-columns:1fr 1fr;} td:first-child{width:auto;} .help{flex-direction:column; align-items:flex-start;} .path{white-space:normal;} }
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <a class="brand" href="/"><span class="mark"><i></i><i></i><i></i><i></i></span>photobooth4u</a>
+  <p class="eyebrow">iPad App 1.1.112+ · Epson L8050 · Wi-Fi Direct</p>
+  <h1>Print on an <em>Epson L8050</em> from iPad using Wi-Fi Direct</h1>
+  <p class="lead">Connect your iPad straight to the Epson L8050&rsquo;s built-in <code>DIRECT-</code> Wi-Fi &mdash; no router needed. Works print-only on any iPad, or with <b>Online Guest QR</b> on a Cellular iPad using the Blank Router setting.</p>
+  <div class="hero-actions">
+    <a class="btn" href="#update">Start setup</a>
+    <a class="btn alt" href="#cellular">Cellular iPad + Online QR</a>
+    <a class="btn alt" href="#fix">Troubleshooting</a>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <nav class="toc">
+    <a href="#update"><b>Step 0</b><span>Update iPad app</span></a>
+    <a href="#printer"><b>Part 1</b><span>L8050 Wi-Fi Direct</span></a>
+    <a href="#ipad"><b>Part 2</b><span>iPad Wi-Fi &amp; IP</span></a>
+    <a href="#app"><b>Part 3</b><span>Connect &amp; Print</span></a>
+  </nav>
+
+  <section class="part" id="overview">
+    <p class="kicker">Before you start</p>
+    <h2>What Wi-Fi Direct can and cannot do on Epson L8050</h2>
+    <div class="net" role="img" aria-label="iPad prints straight to Epson L8050 at 192.168.223.1; Cellular iPad uploads Online QR via 4G/5G SIM">
+      <div class="net-row">
+        <span class="node hub">&#128424;&#65039; Epson L8050<small>DIRECT- Wi-Fi &middot; 192.168.223.1</small></span>
+        <span class="link">Wi-Fi Direct (Prints)</span>
+        <span class="node">&#128241; iPad &middot; photobooth4u<small>1.1.112+</small></span>
+        <span class="link">4G/5G SIM (Cellular iPad)</span>
+        <span class="node">&#9729;&#65039; Online Guest QR<small>Plan B &middot; Optional</small></span>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <tr><th>Your iPad setup on DIRECT-</th><th>Printing</th><th>Guest QR</th></tr>
+        <tr><td><b><a href="#cellular">Cellular iPad (with 4G/5G SIM)</a></b> + Blank Router <small>(Plan B)</small></td><td><span class="yes">Yes</span> (direct)</td><td><span class="yes">Yes (Online QR)</span> via iPad&rsquo;s SIM, no router needed</td></tr>
+        <tr><td><b>Wi-Fi-only iPad</b> on <code>DIRECT-</code> Wi-Fi</td><td><span class="yes">Yes</span> (direct)</td><td><span class="no">No</span> &mdash; Epson blocks guests&rsquo; phones from talking to the iPad on <code>DIRECT-</code></td></tr>
+      </table>
+    </div>
+    <div class="callout amber">
+      <h3>Important: Epson L8050 does NOT support Apple AirPrint</h3>
+      <p>Never choose <b>AirPrint</b> in the app &mdash; it will always say <i>&ldquo;No AirPrint Printers Found.&rdquo;</i> photobooth4u prints directly to the L8050 using its own Epson ESC/P-R driver. Always pick <b>EPSON L8050 Series &middot; Photo</b>.</p>
+      <p>Need <b>Offline Guest QR on a Wi-Fi-only iPad</b>? Use a pocket Wi-Fi router instead (<a href="/how-to-ipad-epson-l8050/">Plan A Pocket Router Guide</a>).</p>
+    </div>
+  </section>
+
+  <section class="part" id="update">
+    <p class="kicker">Step 0 · Required first</p>
+    <h2>Update the iPad app to version 1.1.112+</h2>
+    <p class="why">Version <b>1.1.112</b> (and newer) adds automatic Wi-Fi printer scan, backup print transport (LPD <code>:515</code> &harr; Raw <code>:9100</code>), live paper/ink error alerts, stops the AirPrint popup on Epson L8050, and adds the one-tap <b>Check Printer &amp; QR Ready</b> tester.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div>
+        <h3>Install the latest .ipa using Sideloadly</h3>
+        <p>Download the latest <b>photobooth4u iPad (.ipa)</b> file and install it over your existing app using Sideloadly (same Apple ID &mdash; your saved events and settings stay intact). Follow the full Sideloadly steps in the <a href="/how-to-ipad-offline/">iPad Offline App Guide</a>.</p>
+      </div></li>
+      <li><span class="n">2</span><div>
+        <h3>Allow Local Network access on the iPad</h3>
+        <p>Open <span class="path">iPad Settings &rarr; photobooth4u</span> (or <span class="path">Settings &rarr; Privacy &amp; Security &rarr; Local Network</span>) and make sure <b>Local Network</b> is <b>ON</b>. Without this, iPadOS silently blocks all printing to the Epson.</p>
+      </div></li>
+    </ol>
+  </section>
+
+  <section class="part" id="printer">
+    <p class="kicker">Part 1 · On the Epson L8050</p>
+    <h2>Turn on Wi-Fi Direct &amp; print the Wi-Fi password</h2>
+    <p class="why">The L8050 has no screen. You only need two buttons on the printer: <span class="key">Wi-Fi</span> and <span class="key">i</span> (network status button).</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div>
+        <h3>Load 4R glossy photo paper</h3>
+        <p>Load <b>4R (4&times;6) glossy photo paper</b> shiny side up in the rear feeder (plus one plain sheet if you want to print the status sheet on plain paper first).</p>
+      </div></li>
+      <li><span class="n">2</span><div>
+        <h3>Turn Wi-Fi Direct ON</h3>
+        <p>Hold the <span class="key">Wi-Fi</span> button and press the <span class="key">i</span> button until the two Wi-Fi lights flash alternately, then let go. Wait until the Wi-Fi Direct light stays solid.</p>
+      </div></li>
+      <li><span class="n">3</span><div>
+        <h3>Print the Network Status Sheet</h3>
+        <p>Hold the <span class="key">i</span> button for <b>at least 5 seconds</b> until the printer starts feeding paper. On the printed sheet, find the <b>Wi-Fi Direct</b> section and note:</p>
+        <ul>
+          <li><b>SSID (Wi-Fi name):</b> starts with <code>DIRECT-...</code></li>
+          <li><b>Password:</b> 8+ characters</li>
+          <li><b>IP Address:</b> <code>192.168.223.1</code> (always fixed for Epson Wi-Fi Direct)</li>
+        </ul>
+      </div></li>
+    </ol>
+  </section>
+
+  <section class="part" id="ipad">
+    <p class="kicker">Part 2 · On the iPad</p>
+    <h2>Join DIRECT- Wi-Fi &amp; stop iPad from jumping away</h2>
+    <p class="why">Because the printer&rsquo;s Wi-Fi has no internet, iPadOS will quietly switch back to your home Wi-Fi or phone hotspot unless you turn Auto-Join off on other networks.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div>
+        <h3>Stop other networks from stealing the iPad</h3>
+        <ul>
+          <li>Go to <span class="path">iPad Settings &rarr; Wi-Fi &rarr; Auto-Join Hotspot</span> &rarr; choose <b>Never</b>.</li>
+          <li>In <span class="path">Settings &rarr; Wi-Fi</span>, tap the <b>(i)</b> next to your other saved Wi-Fi networks (home, venue, phone hotspot) and turn <b>Auto-Join OFF</b>.</li>
+        </ul>
+      </div></li>
+      <li><span class="n">2</span><div>
+        <h3>Join the printer&rsquo;s DIRECT- Wi-Fi</h3>
+        <p>In <span class="path">iPad Settings &rarr; Wi-Fi</span>, tap the <code>DIRECT-...</code> network from the status sheet and enter its password. Seeing <i>&ldquo;No Internet Connection&rdquo;</i> is completely normal &mdash; stay connected.</p>
+      </div></li>
+    </ol>
+  </section>
+
+  <section class="part" id="cellular">
+    <p class="kicker">Optional · Plan B (Cellular iPad Only)</p>
+    <h2>Keep Online Guest QR active with the Blank Router setting</h2>
+    <p class="why"><b>Skip this section if your iPad is Wi-Fi-only</b> (leave Configure IP on Automatic and run print-only in Offline Mode). If your iPad has an active <b>4G/5G SIM card</b>, this setting lets you print over Wi-Fi Direct <b>and</b> upload Online Guest QR photos over mobile data at the same time &mdash; no router needed.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><div>
+        <h3>Set Manual IP with a blank Router</h3>
+        <p>In <span class="path">iPad Settings &rarr; Wi-Fi</span>, tap the <b>(i)</b> next to <code>DIRECT-...</code> &rarr; tap <b>Configure IP</b> &rarr; pick <b>Manual</b> &rarr; enter these exact values &rarr; tap <b>Save</b>:</p>
+        <div class="ip-box">
+          <div class="row"><span>IP Address</span><span class="val">192.168.223.10</span></div>
+          <div class="row"><span>Subnet Mask</span><span class="val">255.255.255.0</span></div>
+          <div class="row"><span>Router</span><span class="val blank">Leave completely BLANK</span></div>
+        </div>
+        <p style="margin-top:8px;">Leaving <b>Router</b> blank tells iPadOS to send print jobs (<code>192.168.223.1</code>) over Wi-Fi Direct while sending internet &amp; Online QR uploads over your 4G/5G SIM.</p>
+      </div></li>
+    </ol>
+  </section>
+
+  <section class="part" id="app">
+    <p class="kicker">Part 3 · In photobooth4u (1.1.112+)</p>
+    <h2>Connect the Epson L8050, check ready &amp; test print</h2>
+    <ol class="steps">
+      <li><span class="n">1</span><div>
+        <h3>Open Printer setup &amp; pick 4R (4&times;6)</h3>
+        <p>Open <b>photobooth4u</b> &rarr; go to <span class="path">Setup &rarr; 4 Printer</span>. Under <b>Paper size</b>, select <b>4R (4&times;6)</b>.</p>
+      </div></li>
+      <li><span class="n">2</span><div>
+        <h3>Clear old entries &amp; tap Connect Epson L8050 &middot; Wi-Fi Direct</h3>
+        <p>If an old printer is saved (like <i>Receipt (...)</i> or an old router/hotspot IP), tap <b>Forget</b> first. Then tap <b>Connect Epson L8050 &middot; Wi-Fi Direct (192.168.223.1)</b> and wait 5&ndash;10 seconds.</p>
+        <div class="ui-mock">
+          <p class="cap">What you should see in Setup &rarr; 4 Printer</p>
+          <p class="lbl">AirPrint &amp; Wi-Fi Printers</p>
+          <span class="ui-row dim">AirPrint &middot; wireless photo printer (do NOT use for L8050)</span>
+          <span class="ui-row on">&#10003; EPSON L8050 Series &middot; Photo</span>
+          <span class="ui-row btn-mock">Check Printer &amp; QR Ready</span>
+        </div>
+      </div></li>
+      <li><span class="n">3</span><div>
+        <h3>Select EPSON L8050 Series &middot; Photo &amp; tap Check Printer &amp; QR Ready</h3>
+        <p>Tap <b>EPSON L8050 Series &middot; Photo</b> so it has a <b>&#10003;</b>. Tap <b>Check Printer &amp; QR Ready</b> to verify in one tap:</p>
+        <ul>
+          <li><b>1. iPad Wi-Fi:</b> <code>192.168.223.x</code></li>
+          <li><b>2. Printer (192.168.223.1):</b> <b>Reachable &#10003;</b> (LPD 515 / Raw 9100)</li>
+          <li><b>3. Printer status:</b> <b>&#10003; Printer is ready</b> (or alerts you if out of paper / jam / ink)</li>
+          <li><b>4. Print + QR setup:</b> <b>Plan B active (Wi-Fi Direct + Cellular) &#10003;</b> on a Cellular iPad, or <b>Print-only on DIRECT- Wi-Fi</b> on a Wi-Fi-only iPad.</li>
+        </ul>
+      </div></li>
+      <li><span class="n">4</span><div>
+        <h3>Tap Test print</h3>
+        <p>Tap <b>Test print</b>. photobooth4u automatically configures 4R borderless glossy photo settings for the L8050. If you are using Plan B (Cellular iPad), run the booth in <b>Online Mode</b> so guests scan the cloud QR on their own phones.</p>
+      </div></li>
+    </ol>
+    <div class="callout ok">
+      <h3>Event-day quick check (takes 15 seconds)</h3>
+      <p>Before guests arrive: verify <span class="path">iPad Settings &rarr; Wi-Fi</span> is still on <code>DIRECT-...</code>, open <span class="path">Setup &rarr; 4 Printer</span>, tap <b>Check Printer &amp; QR Ready</b>, and print one test photo.</p>
+    </div>
+  </section>
+
+  <section class="part" id="fix">
+    <p class="kicker">Troubleshooting</p>
+    <h2>If something doesn&rsquo;t print</h2>
+    <div class="tbl-wrap">
+      <table>
+        <tr><th>What you see</th><th>How to fix it</th></tr>
+        <tr><td>Check says <b>&ldquo;different Wi-Fi&rdquo;</b> or <b>&ldquo;Could not reach 192.168.223.1&rdquo;</b></td><td>Your iPad jumped back to another Wi-Fi. Open <span class="path">iPad Settings &rarr; Wi-Fi</span>, rejoin <code>DIRECT-...</code>, and turn <b>Auto-Join OFF</b> on your other saved networks.</td></tr>
+        <tr><td>Check says <b>&ldquo;Not reachable on ports 631 / 515 / 9100&rdquo;</b> while on <code>DIRECT-</code></td><td>Turn ON <span class="path">iPad Settings &rarr; photobooth4u &rarr; Local Network</span>. Restart the Epson L8050 and wait 20 seconds until its lights stop blinking.</td></tr>
+        <tr><td>Printer status shows <b>out of paper / jam / cover open / ink</b></td><td>Clear the error directly on the Epson L8050 (check the red/orange error light on the printer), then tap <b>Check Printer &amp; QR Ready</b> again.</td></tr>
+        <tr><td>Cellular iPad Plan B has no internet for Online QR</td><td>Check <span class="path">Settings &rarr; Wi-Fi &rarr; DIRECT-... &rarr; (i) &rarr; Configure IP</span>: confirm it is <b>Manual</b>, IP is <code>192.168.223.10</code>, Subnet Mask is <code>255.255.255.0</code>, and <b>Router is completely empty</b>. Make sure Cellular Data is ON and has signal.</td></tr>
+        <tr><td>Wi-Fi-only iPad needs Offline Guest QR too</td><td>Epson blocks phones from reaching the iPad on <code>DIRECT-</code>. Switch to a pocket Wi-Fi router (no SIM/load needed): <a href="/how-to-ipad-epson-l8050/">Plan A Pocket Router Guide</a>.</td></tr>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <div class="help"><div><h3>Still need help?</h3><p>Tap <b>Check Printer &amp; QR Ready</b>, take a screenshot of <b>Setup &rarr; 4 Printer</b>, and send it to us on Messenger.</p></div><a class="btn" href="https://web.facebook.com/roktetnachi/" target="_blank" rel="noopener">Message us</a></div>
+  photobooth4u &middot; <a href="/how-to-ipad-epson-l8050/">Pocket Router + L8050 Guide</a> &middot; <a href="/how-to-ipad-offline/">iPad Offline App Guide</a> &middot; <a href="/how-to-offline-qr/">Offline QR &amp; Booth Wi-Fi</a> &middot; <a href="/printers/">Printers</a> &middot; <a href="/downloads/">Downloads</a>
+</footer>
+  <script src="/assets/support-widget.js" defer></script>
+</body>
+</html>

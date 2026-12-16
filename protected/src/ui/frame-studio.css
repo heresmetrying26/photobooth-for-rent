@@ -44,6 +44,17 @@ html.fs-open .toast { z-index: 2147483000; }
 .fs-sw { width: 26px; height: 26px; padding: 0; border: 1.5px solid #cfc6b8; border-radius: 50%; }
 .fs-row input[type=color] { width: 40px; height: 34px; padding: 2px; border: 1px solid var(--line, #e4dccf); border-radius: 8px; background: #fff; }
 .fs-artname { flex: 1 1 100%; font-size: 12px; color: var(--ink-dim, #6b666c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-live-badge { display: inline-block; margin-left: 6px; padding: 2px 7px; border-radius: 999px; background: #fdeceb; color: var(--brand, #c93d27); font-size: 11px; font-weight: 800; vertical-align: middle; }
+.fs-auto-box { margin: 8px 0 6px; padding: 8px 10px; border: 1px solid var(--line, #e4dccf); border-radius: 10px; background: var(--panel-2, #faf7f2); }
+.fs-auto-head { font-size: 11px; font-weight: 800; color: var(--ink-dim, #6b666c); margin-bottom: 6px; }
+.fs-auto-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.fs-auto-chips .fs-mini { height: 30px; padding: 0 8px; font-size: 11.5px; }
+.fs-auto-preview { margin: 7px 0 2px; padding: 5px 8px; border-radius: 7px; background: #fff; border: 1px dashed var(--line, #e4dccf); font-size: 11.5px; font-weight: 700; color: var(--ink, #1c1a1e); word-break: break-word; }
+.fs-auto-opt { margin-top: 4px; }
+.frame-live-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 6px 10px; border-radius: 9px; background: #fdf6f3; border: 1px solid #f2d3cc; font-size: 12px; }
+.frame-live-info { font-weight: 700; color: var(--ink, #1c1a1e); }
+.frame-live-acts { display: flex; align-items: center; gap: 10px; }
+.frame-live-acts .link-btn { font-size: 12px; margin: 0; }
 .fs-foot { display: flex; justify-content: space-between; gap: 12px; padding: 6px 14px calc(env(safe-area-inset-bottom, 0px) + 6px); background: #fff; border-top: 1px solid var(--line, #e4dccf); font-size: 11.5px; font-weight: 600; color: var(--ink-dim, #6b666c); flex: 0 0 auto; }
 @media (max-width: 900px) {
   .fs-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) minmax(0, 36vh); }

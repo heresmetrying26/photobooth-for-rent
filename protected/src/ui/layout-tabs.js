@@ -29,7 +29,7 @@ function layTabLabels() {
   var note = document.getElementById('layTabNote');
   if (note) {
     note.textContent = layTab === 'frames'
-      ? 'Your own frames: upload a Canva PNG or tap Create in app. Tap any frame to select it.'
+      ? 'Your own frames: upload a Canva PNG or tap Create in app. Use Edit design to add text, auto date or #0001.'
       : 'Built-in layouts that work with every Ready design from Step 1.';
   }
 }

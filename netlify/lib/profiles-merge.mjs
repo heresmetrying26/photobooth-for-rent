@@ -147,6 +147,15 @@ export function cleanFrames(list) {
     .map((f) => {
       const out = { ...f, id: f.id, savedAt: Math.max(0, Number(f.savedAt) || 0) };
       if (typeof out.name === 'string') out.name = out.name.trim().slice(0, 40) || undefined;
+      if (Array.isArray(out.fields)) {
+        const cleaned = out.fields
+          .filter((fd) => fd && typeof fd === 'object' && typeof fd.t === 'string' && /\{(date|no|time|event)\}/i.test(fd.t))
+          .slice(0, 12);
+        if (cleaned.length) out.fields = cleaned;
+        else delete out.fields;
+      } else if ('fields' in out) {
+        delete out.fields;
+      }
       return out;
     });
 }

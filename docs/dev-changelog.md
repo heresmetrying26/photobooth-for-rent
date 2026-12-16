@@ -4,6 +4,17 @@ Internal technical release notes extracted from client-facing updates (`netlify/
 
 ---
 
+## 2026-12-16 - Custom frames: live Auto text fields (Date, Print No., Time, Event name) (unreleased)
+
+- **Ask (client):** wanted to upload custom designs into Step 1 (`#1 Design`) because Ready designs (receipts, newspaper, magazine, tickets) auto-fill incrementing print numbers (`#0001`) and dates, while uploaded custom frames in Step 2 (`Layout → Customised frames`) only saved static PNGs.
+- **Change (Plan 3 Hybrid — zero extra Step 2 clutter):**
+  - Added live auto-text tokens `{date}`, `{no}`, `{time}`, `{event}` (combinable, e.g. `VOL. 01 · {no} · {date}`) to Frame Studio (`protected/src/ui/frame-studio.js`, `protected/src/ui/frame-studio.css`) via the **`⚡ Auto text`** toolbar button and one-tap chips + conditional format pickers in the Text panel (Date: `today` auto or `event` from Step 1, formats `mdy2`/`mdy4`/`dmy4`/`ymd`/`mon`/`MON`; Number: `hash4`/`no4`/`pad4`/`pad3`/`hash`/`plain`; Time: `12h`/`24h`; Event name from Step 1).
+  - Live fields are never baked into the frame PNG (`fsRenderExport` draws `fsStaticTextsOf(d)` only). Instead they are saved in normalized `0–1` coordinates on `f.fields` (max 12 per frame), synced via `serializeFramesList` / `sanitizeFrameObj` / `framesSig` (`protected/src/booth.src.html`) and `cleanFrames` (`netlify/lib/profiles-merge.mjs`).
+  - **In-place save (`fsCanSaveInPlace`):** opening an uploaded Canva PNG in `🎨 Edit design` and adding/editing only live fields, overlays, photo spots, or window key updates the existing frame in place (no duplicate `(edited)` copy, no PNG re-encode).
+  - **Rendering & cache guard:** `fsDrawFieldsList` runs inside `drawFrameInto` (covering single custom frames, 2-up/collage `framesheet`, thumbnails, prints, and GIF custom frames) using a shared `fsPaintText` helper for exact WYSIWYG parity with Frame Studio. `layoutUsesSessionNumber` now checks `fsLayoutUsesSessionNo(layoutKey)` so custom frames using `{no}` or `{time}` never reuse stale preview canvases across sessions.
+  - **Step 2 summary bar (`fsAddLiveSummaryRow`):** hidden on frames without live fields; when present, shows `⚡ Auto text: ...` with `Edit` and `Copy to all frames`.
+- **Tests:** expanded `scripts/test-frame-studio.mjs` (+8 suites covering token formatting, round-trip sanitization, non-baking PNG export, in-place save rules, `fsDrawFieldsList` + `fsLayoutUsesSessionNo`, token chip layering, and `profiles-merge.mjs` `cleanFrames`), plus a 21-check real headless-Chrome black-box E2E + `@netlify/blobs` `/api/setup` (`frames-save` / `frames-get`) verification. Also wired `<select>` `change` fallback in Frame Studio (`onInput`) for iOS/WebView reliability and `todayISO()` rollover into `layoutDesignSig` / `currentPickThumbSig` whenever a frame uses `{date}`.
+
 ## 2026-12-16 - Release Desktop 1.1.191 / Android 1.2.105 / iPad & iPhone 1.1.111 / Roving (Android) 1.1.14 / Website
 
 - **What went out:** four commits that were committed but never released, cherry-picked onto origin/main b3b6133a (after 1.1.190 / 1.2.104 / 1.1.110): the tablet guest screen reconnect (5b9e5118), OOM mitigation + memory logging + lighter tablet updates (ea8f887b), the all-in "OOM & Safe Graphics loop, Google Drive copy, desk masks, guides" commit from dec-14-unreleased (7a273a8e), and the AI skin mask fix + Canva sample-picture clearing + photo "In front of frame" layer (ffe636d2). The other commits on dec-14-unreleased were already released under other hashes.

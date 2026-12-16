@@ -41029,6 +41029,8 @@
           '.pbu-card p{margin:6px 0 0;font-size:13.5px;line-height:1.5;color:#5b5560}' +
           '.pbu-bar{height:6px;margin-top:14px;border-radius:6px;background:#ece8f0;overflow:hidden}' +
           '.pbu-bar i{display:block;height:100%;width:0;background:#1C1A1E}' +
+          '.pbu-bar.ind i{width:40%!important;animation:pbuSlide 1.2s ease-in-out infinite}' +
+          '@keyframes pbuSlide{0%{transform:translateX(-110%)}100%{transform:translateX(270%)}}' +
           '.pbu-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:16px}' +
           '.pbu-row button{min-height:44px;padding:0 20px;border-radius:999px;border:1.5px solid #cfc8d6;background:#fff;color:#1C1A1E;font:700 14px Manrope,system-ui,sans-serif;cursor:pointer}' +
           '.pbu-row button.go{background:#1C1A1E;border-color:#1C1A1E;color:#fff}' +
@@ -41048,6 +41050,7 @@
 
         function label() {
           if (u.state === 'downloading') return 'Downloading update ' + pct();
+          if (u.state === 'installing') return u.stage === 'restarting' ? 'Restarting to finish update…' : 'Updating photobooth4u…';
           if (u.state === 'ready') return u.os === 'win' ? 'Update ready — tap to install' : 'Update downloaded — tap to open it';
           if (u.state === 'error') return 'Update problem — tap to retry';
           return 'Update ' + u.latest + ' available — tap';
@@ -41058,9 +41061,9 @@
           return b;
         }
         function fillCard() {
-          var s = [u.state, u.latest, u.os, u.state === 'downloading' ? '' : u.progress, u.error].join('|');
+          var s = [u.state, u.stage || '', u.latest, u.os, u.state === 'downloading' ? '' : u.progress, u.error].join('|');
           if (s === sig) {
-            var bi = ov.querySelector('.pbu-bar i'); if (bi) bi.style.width = pct();
+            var bi = ov.querySelector('.pbu-bar i'); if (bi && u.state === 'downloading') bi.style.width = pct();
             var pc = ov.querySelector('.pbu-pc'); if (pc) pc.textContent = pct();
             return;
           }
@@ -41072,11 +41075,16 @@
             title.textContent = 'Downloading version ' + u.latest;
             note.appendChild(document.createTextNode('Almost there: '));
             var pc = mk('span', 'pbu-pc'); pc.textContent = pct(); note.appendChild(pc);
+          } else if (u.state === 'installing') {
+            title.textContent = u.stage === 'restarting' ? 'Restarting photobooth4u…' : 'Updating to version ' + u.latest;
+            if (u.stage === 'confirm') note.textContent = 'Click Yes when Windows asks for permission. photobooth4u stays open while preparing the update, then restarts by itself in a moment. Your licence, designs and photos stay safe.';
+            else if (u.stage === 'restarting') note.textContent = 'Update is ready — reopening photobooth4u in a few seconds. Your licence, designs and photos are kept.';
+            else note.textContent = 'Preparing the new version now. Keep the laptop on — photobooth4u will restart automatically as soon as it is ready. Your licence, designs and photos stay safe.';
           } else if (u.state === 'ready' && u.os === 'win') {
             title.textContent = 'Version ' + u.latest + ' is ready';
-            note.textContent = 'Restart now to install it (Windows asks once for permission). The app closes and opens again by itself after 3 to 4 minutes: it is not uninstalled, just wait. Or choose Later: nothing is installed until you tap Install now in Setup → App updates.';
+            note.textContent = (u.error ? u.error + ' ' : '') + 'Restart now to install it (Windows asks once for permission). The booth stays open while preparing the update, then restarts cleanly in a moment. Or choose Later: nothing is installed until you tap Install now in Setup → App updates.';
             row.appendChild(button('Later', '', function () { later = true; ov.hidden = true; sync(); }));
-            row.appendChild(button('Restart now', 'go', function (b) { b.disabled = true; b.textContent = 'Updating, wait 3 to 4 min…'; up.install(); }));
+            row.appendChild(button('Restart now', 'go', function (b) { b.disabled = true; b.textContent = 'Starting update…'; up.install(); }));
           } else if (u.state === 'ready') {
             title.textContent = 'Version ' + u.latest + ' is downloaded';
             note.textContent = 'Tap Open installer, then drag photobooth4u into Applications and choose Replace. Then quit this app and open it again.';
@@ -41090,13 +41098,26 @@
             note.textContent = keep;
             row.appendChild(button('Download', 'go', function (b) { b.disabled = true; up.download().then(take); }));
           }
-          row.insertBefore(button('Close', '', function () { ov.hidden = true; }), row.firstChild);
+          if (u.state !== 'installing') row.insertBefore(button('Close', '', function () { ov.hidden = true; }), row.firstChild);
           card.appendChild(title); card.appendChild(note);
-          if (u.state === 'downloading') { var bar = mk('div', 'pbu-bar'), fill = mk('i'); fill.style.width = pct(); bar.appendChild(fill); card.appendChild(bar); }
-          card.appendChild(row);
+          if (u.state === 'downloading' || u.state === 'installing') {
+            var bar = mk('div', 'pbu-bar' + (u.state === 'installing' ? ' ind' : '')), fill = mk('i');
+            if (u.state === 'downloading') fill.style.width = pct();
+            bar.appendChild(fill); card.appendChild(bar);
+          }
+          if (row.childNodes.length) card.appendChild(row);
           ov.appendChild(card);
         }
+        var wasInstalling = false;
         function sync() {
+          if (u && u.state === 'installing') {
+            wasInstalling = true;
+            chip.hidden = true;
+            fillCard();
+            ov.hidden = false;
+            return;
+          }
+          if (wasInstalling) { wasInstalling = false; ov.hidden = true; sig = ''; }
           var show = wanted() && startUp() && !document.body.classList.contains('booth-locked');
           chip.hidden = !show;
           if (!show) { ov.hidden = true; return; }
@@ -41105,7 +41126,7 @@
         }
 
         chip.addEventListener('click', function (e) { e.stopPropagation(); if (!wanted()) return; sig = ''; fillCard(); ov.hidden = false; });
-        ov.addEventListener('click', function (e) { if (e.target === ov) ov.hidden = true; });
+        ov.addEventListener('click', function (e) { if (e.target === ov && (!u || u.state !== 'installing')) ov.hidden = true; });
         up.on(take);
         api.info().then(function (i) { take(i && i.update); }).catch(function () { });
         // The app checks on its own 20 s after it opens; ask now so the prompt shows right away.
@@ -44838,6 +44859,7 @@
 
       function layoutUsesSessionNumber(layoutKey) {
         try {
+          if (typeof fsLayoutUsesSessionNo === 'function' && fsLayoutUsesSessionNo(layoutKey)) return true;
           const kind = layoutDef(layoutKey).kind;
           return kind === 'card' || kind === 'receipt';
         } catch (e) { return true; }
@@ -46284,6 +46306,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           if (typeof drawFrameOverlaysList === 'function' && Array.isArray(f.overlays) && f.overlays.length) {
             drawFrameOverlaysList(ctx, f.overlays, 0, 0, W, H);
           }
+          if (typeof fsDrawFieldsList === 'function' && Array.isArray(f.fields) && f.fields.length) {
+            fsDrawFieldsList(ctx, f, 0, 0, W, H, opts);
+          }
         } else if (f.photoOnTop) {
           if (im) ctx.drawImage(im, 0, 0, W, H);
           var sp0 = f.spots[0] || { x: 0.08, y: 0.08, w: 0.84, h: 0.72 };
@@ -46291,6 +46316,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           else { ctx.fillStyle = '#e8e2d8'; ctx.fillRect(sp0.x * W, sp0.y * H, sp0.w * W, sp0.h * H); }
           if (typeof drawFrameOverlaysList === 'function' && Array.isArray(f.overlays) && f.overlays.length) {
             drawFrameOverlaysList(ctx, f.overlays, 0, 0, W, H);
+          }
+          if (typeof fsDrawFieldsList === 'function' && Array.isArray(f.fields) && f.fields.length) {
+            fsDrawFieldsList(ctx, f, 0, 0, W, H, opts);
           }
         } else if (typeof drawFrameInto === 'function') {
           var drawOpts = (opts && opts.preview) ? { preview: true, maxSide: maxSide } : null;
@@ -105912,7 +105940,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       var pickOpen = false, pickResolve = null, pickKeys = [], pickIdx = 0;
       var pickThumbs = { sig: '', urls: {} };
       function currentPickThumbSig() {
-        return JSON.stringify(Object.assign({}, snapshotSetup({ skipDesignSync: true }), { activeFrame: null, guestDesigns: null })) + (backgroundImg ? backgroundImg.src.length : 0);
+        var liveDay = (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.some(function (fr) { return fr && Array.isArray(fr.fields) && fr.fields.some(function (fd) { return fd && /\{date\}/i.test(fd.t || ''); }); })) ? ('|' + todayISO()) : '';
+        return JSON.stringify(Object.assign({}, snapshotSetup({ skipDesignSync: true }), { activeFrame: null, guestDesigns: null })) + (backgroundImg ? backgroundImg.src.length : 0) + liveDay;
       }
       function renderThumbBitmap(key, opts) {
         var big = document.createElement('canvas');
@@ -121010,6 +121039,9 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         else { ctx.save(); ctx.strokeStyle = '#999'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); ctx.restore(); }
         order.forEach(function (i) { if (f.spots[i].top) drawSpot(i, true); });
         if (f) drawFrameOverlaysList(ctx, frameOverlayList(f), x, y, w, h);
+        if (f && typeof fsDrawFieldsList === 'function' && Array.isArray(f.fields) && f.fields.length) {
+          fsDrawFieldsList(ctx, f, x, y, w, h, opts);
+        }
       }
       function sheetItemSize(it) {
         var f = sheetPieceById(it.f);
@@ -121456,6 +121488,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           btns.append(ed, ovBtn, prevBtn, rm);
           try { if (typeof fsAddEditButton === 'function') fsAddEditButton(btns, f, ed); } catch (e) { }   // "Edit design": the Frame Studio
           ctx.append(top, btns);
+          try { if (typeof fsAddLiveSummaryRow === 'function') fsAddLiveSummaryRow(ctx, f); } catch (e) { }
           var anyOvs = myFrames.length > 1 && anyFrameHasOverlays();
           if (fOvs.length || anyOvs) {
             ctx.appendChild(buildOverlayControlBox({
@@ -124249,6 +124282,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
               return qo;
             });
           }
+          if (Array.isArray(f.fields) && f.fields.length) {
+            var flds = typeof fsCleanFields === 'function' ? fsCleanFields(f.fields) : f.fields.slice(0, 12);
+            if (flds.length) o.fields = flds;
+          }
           return o;
         });
       }
@@ -124292,6 +124329,10 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }).filter(function (sec) { return sec.spots.length > 0; }) : undefined;
         if (sections && sections.length <= 1) sections = undefined;
         var parsedOvs = cleanFrameOverlays(f.overlays, f.overlay);
+        var parsedFields = (Array.isArray(f.fields) && f.fields.length)
+          ? (typeof fsCleanFields === 'function' ? fsCleanFields(f.fields) : f.fields.slice(0, 12))
+          : undefined;
+        if (parsedFields && !parsedFields.length) parsedFields = undefined;
         return {
           id: f.id, name: name, w: num(f.w, 1, 10000, 1200), h: num(f.h, 1, 10000, 1800), key: key, spots: parsedSpots,
           copy: typeof f.copy === 'boolean' ? f.copy : undefined,
@@ -124304,6 +124345,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           sections: sections,
           saveCuts: f.saveCuts === true ? true : undefined,
           overlays: parsedOvs,
+          fields: parsedFields,
           savedAt: Math.max(0, Math.floor(Number(f.savedAt) || 0))
         };
       }
@@ -124429,7 +124471,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         return (Array.isArray(list) ? list : []).map(function (f) {
           var nOv = Array.isArray(f.overlays) ? f.overlays.length : (f.overlay ? 1 : 0);
           var nSec = Array.isArray(f.sections) ? f.sections.length : 0;
-          return f.id + '@' + (f.savedAt || 0) + '@' + (f.name || '') + '@' + (f.spots ? f.spots.length : 0) + '@' + nOv + '@' + nSec + '@' + (f.tier || '');
+          var nFld = Array.isArray(f.fields) ? f.fields.length : 0;
+          return f.id + '@' + (f.savedAt || 0) + '@' + (f.name || '') + '@' + (f.spots ? f.spots.length : 0) + '@' + nOv + '@' + nSec + '@' + nFld + '@' + (f.tier || '');
         }).join('|');
       }
       function refreshFramesAfterSync() {
@@ -124449,6 +124492,7 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         }
         chooseIds = chooseIds.filter(function (id) { return frameById(id); });
         if (myFrames.length && !liveSheetItems().length) applyPattern(sheet.pattern);
+        if (typeof fsWarmAllFrameFonts === 'function') fsWarmAllFrameFonts();
         if (typeof buildLayoutPicker === 'function') buildLayoutPicker();
         if (typeof refreshFrameUI === 'function') refreshFrameUI();
         if (typeof refreshGuestLayoutChoices === 'function') refreshGuestLayoutChoices();
@@ -126002,7 +126046,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
       function layoutDesignSig() {
         var s = snapshotSetup({ skipDesignSync: true });
         ['layout', 'activeFrame', 'chooseIds', 'frameMode', 'guestPick', 'guestLayouts', 'guestDesigns', 'activeDesignIdx', 'firstTimerSec', 'timerSec', 'firstExtraSec', 'betweenSec', 'reviewEach', 'resultReview', 'resultReviewSec', 'allowRetake', 'mallExtra', 'mallTime', 'guestRestart', 'guestReadyBack', 'reviewWaitSave', 'lastPhotoMode', 'reviewFraming', 'cdPos', 'cdOpacity', 'qrPop', 'qrPopDelay', 'qrMatchWelcome', 'printBtnColor', 'shareStation', 'shareStationHandoff', 'shareStationPrivacy', 'attractPosterCardOn', 'welcomeCardX', 'welcomeCardY', 'welcomeCardScale', 'welcomeSampleX', 'welcomeSampleY', 'welcomeSampleScale'].forEach(function (k) { delete s[k]; });
-        return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value;
+        var liveDay = (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.some(function (fr) { return fr && Array.isArray(fr.fields) && fr.fields.some(function (fd) { return fd && /\{date\}/i.test(fd.t || ''); }); })) ? ('|' + todayISO()) : '';
+        return JSON.stringify(s) + '|' + (backgroundImg ? backgroundImg.src.length : 0) + '|' + labelInput.value + liveDay;
       }
       function setLayoutThumb(btn, url) {
         var im = btn.querySelector('img.lt-img');
@@ -126825,14 +126870,15 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           var show = !!u.latest && !(updLater && u.state === 'ready') && u.state !== 'idle';
           updBar.hidden = !show;
           if (!show) { updSig = ''; return; }
-          var sig = [u.state, u.latest, u.os, u.state === 'downloading' ? '' : u.progress].join('|');
+          var sig = [u.state, u.stage || '', u.latest, u.os, u.state === 'downloading' ? '' : u.progress, u.error || ''].join('|');
           var v = 'version ' + escT(u.latest);
           if (sig === updSig) { var bi = updBar.querySelector('.du-bar i'); if (bi) bi.style.width = (u.progress || 0) + '%'; var pc = updBar.querySelector('.du-pc'); if (pc) pc.textContent = (u.progress || 0) + '%'; return; }
           updSig = sig;
           var news = '<button type="button" data-u="news">What\u2019s new</button>';
           var h;
           if (u.state === 'downloading') h = '<span class="du-txt">Downloading ' + v + ' of the app\u2026 <span class="du-pc">' + (u.progress || 0) + '%</span><small>You can keep using the booth.</small></span>' + news + '<span class="du-bar"><i style="width:' + (u.progress || 0) + '%"></i></span>';
-          else if (u.os === 'win' && u.state === 'ready') h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' is ready.</b><small>Restart now to install it (Windows asks once for permission). The app closes and opens again after 3 to 4 minutes: it is not uninstalled, just wait. Or later: nothing is installed until you tap Restart now.</small></span>' + news + '<button type="button" data-u="later">Later</button><button type="button" class="go" data-u="install">Restart now</button>';
+          else if (u.state === 'installing') h = '<span class="du-txt"><b>Updating to ' + v + '\u2026</b><small>' + escT(u.stage === 'confirm' ? 'Click Yes when Windows asks for permission. The booth stays open while preparing the update, then restarts by itself.' : u.stage === 'restarting' ? 'Update is ready — reopening photobooth4u in a few seconds…' : 'Preparing the new version now. Keep the laptop on — photobooth4u will restart automatically as soon as it is ready.') + '</small></span>';
+          else if (u.os === 'win' && u.state === 'ready') h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' is ready.</b><small>' + (u.error ? escT(u.error) + ' ' : '') + 'Restart now to install it (Windows asks once for permission). The booth stays open while preparing the update, then restarts cleanly in a moment. Or later: nothing is installed until you tap Restart now.</small></span>' + news + '<button type="button" data-u="later">Later</button><button type="button" class="go" data-u="install">Restart now</button>';
           else if (u.os === 'mac' && u.state === 'ready') h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' is downloaded.</b><small>Tap Open installer, then drag photobooth4u into Applications and choose Replace. Then quit this app and open it again.</small></span><button type="button" class="go" data-u="open">Open installer</button>';
           else if (u.state === 'error') h = '<span class="du-txt"><b>Couldn\u2019t download ' + v + '.</b><small>' + escT(u.error || '') + '</small></span><button type="button" class="go" data-u="download">Try again</button>';
           else h = '<span class="du-txt"><b>Version ' + escT(u.latest) + ' of the app is out.</b><small>This laptop has ' + escT(u.current || info0.version || '') + '. Your activation, designs and photos stay.</small></span>' + news + '<button type="button" class="go" data-u="download">Download</button>';
@@ -126880,7 +126926,8 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
             if (!u) return;
             var cur = u.current || info0.version || '', v = u.latest, t, a = '', label = '';
             if (v && u.state === 'downloading') t = 'Downloading version ' + v + '… ' + (u.progress || 0) + '%. You can keep using the booth.';
-            else if (v && u.state === 'ready' && u.os === 'win') { t = 'Version ' + v + ' is downloaded. Install now: the app closes, installs it and opens again (Windows asks once for permission). Nothing is installed until you tap Install now.'; a = 'install'; label = 'Install now'; }
+            else if (v && u.state === 'installing') t = u.stage === 'confirm' ? 'Click Yes when Windows asks for permission to install version ' + v + '. The booth stays open while preparing the update, then restarts by itself.' : u.stage === 'restarting' ? 'Version ' + v + ' is ready — restarting photobooth4u now…' : 'Preparing version ' + v + '… Keep the laptop on — photobooth4u will restart automatically as soon as it is ready.';
+            else if (v && u.state === 'ready' && u.os === 'win') { t = (u.error ? u.error + ' ' : '') + 'Version ' + v + ' is downloaded. Install now: Windows asks once for permission, prepares the update while the booth stays open, then restarts cleanly in a moment. Nothing is installed until you tap Install now.'; a = 'install'; label = 'Install now'; }
             else if (v && u.state === 'ready') { t = 'Version ' + v + ' is in your Downloads folder. Open it, drag photobooth4u into Applications and choose Replace. Then quit this app and open it again.'; a = 'open'; label = 'Open the download'; }
             else if (v && u.state === 'error') { t = 'Couldn’t download version ' + v + (u.error ? ' (' + String(u.error).replace(/[.\s]+$/, '') + ')' : '') + '. Check the internet and try again.'; a = 'download'; label = 'Try again'; }
             else if (v && u.state === 'available') { t = 'Version ' + v + ' is out. This app has ' + cur + '.'; a = 'download'; label = 'Download'; }

@@ -748,4 +748,160 @@ test('a copied picture follows its saved id when the studio closes; an unsaved o
   assert.equal(env.run('fsClip.aid'), 'aSomeOtherAsset1', 'a picture that is already an asset stays copyable');
 });
 
+// ================================================================================ live auto-text fields (Date, #0001, Time, Event name)
+test('live auto-text wiring: toolbar, inspector, drawFrameInto, session cache guard, persistence, summary bar', () => {
+  assert.ok(/data-fs="addauto"/.test(STUDIO), 'Auto text toolbar button');
+  assert.ok(/data-tok="date"/.test(STUDIO) && /data-tok="no"/.test(STUDIO) && /data-tok="time"/.test(STUDIO) && /data-tok="event"/.test(STUDIO), 'token chips');
+  assert.ok(/fsDrawFieldsList\(ctx, f, x, y, w, h, opts\)/.test(SRC), 'drawFrameInto draws live fields');
+  assert.ok(/fsLayoutUsesSessionNo\(layoutKey\)/.test(SRC), 'layoutUsesSessionNumber checks custom frame fields');
+  assert.ok(/fsAddLiveSummaryRow\(ctx, f\)/.test(SRC), 'refreshFrameUI renders live summary bar');
+  assert.ok(/fsCleanFields\(f\.fields\)/.test(SRC), 'serialize/sanitize clean f.fields');
+});
+
+test('live field formatting: all date, number, time, event and combined tokens resolve accurately', () => {
+  const env = E();
+  const r = J(env.run(`(function(){
+    var d = new Date(2026, 11, 16, 14, 5, 0);
+    var dMid = new Date(2026, 0, 5, 0, 9, 0);
+    var dNoon = new Date(2026, 0, 5, 12, 30, 0);
+    return {
+      mdy2: fsFormatDate(d, 'mdy2'), mdy4: fsFormatDate(d, 'mdy4'), dmy4: fsFormatDate(d, 'dmy4'),
+      ymd: fsFormatDate(d, 'ymd'), mon: fsFormatDate(d, 'mon'), MON: fsFormatDate(d, 'MON'),
+      hash4: fsFormatNo(7, 'hash4'), no4: fsFormatNo(42, 'no4'), pad4: fsFormatNo(7, 'pad4'),
+      pad3: fsFormatNo(7, 'pad3'), hash: fsFormatNo(7, 'hash'), plain: fsFormatNo(7, 'plain'),
+      t12: fsFormatTime(d, '12h'), t24: fsFormatTime(d, '24h'), tMid: fsFormatTime(dMid, '12h'), tNoon: fsFormatTime(dNoon, '12h'),
+      combo: fsFieldResolve({ text: 'VOL. 01 · {no} · {date} · {time} · {event}', df: 'ymd', nf: 'no4', tf: '24h' }, { now: d, sessionNo: 12, eventName: 'Ana & Ben' }),
+      evDate: fsFieldResolve({ text: '{date}', ds: 'event', df: 'mon' }, { now: d, eventDate: '2027-02-14' }),
+      evFallback: fsFieldResolve({ text: '{date}', ds: 'event', df: 'ymd' }, { now: d, eventDate: '' }),
+      evPrevBlank: fsFieldResolve({ text: '{event}' }, { eventName: '', isPreview: true }),
+      evLiveBlank: fsFieldResolve({ text: '{event}' }, { eventName: '', isPreview: false }),
+    };
+  })()`));
+  assert.equal(r.mdy2, '12/16/26'); assert.equal(r.mdy4, '12/16/2026'); assert.equal(r.dmy4, '16/12/2026');
+  assert.equal(r.ymd, '2026.12.16'); assert.equal(r.mon, 'Dec 16, 2026'); assert.equal(r.MON, 'DEC 16, 2026');
+  assert.equal(r.hash4, '#0007'); assert.equal(r.no4, 'NO. 0042'); assert.equal(r.pad4, '0007');
+  assert.equal(r.pad3, '007'); assert.equal(r.hash, '#7'); assert.equal(r.plain, '7');
+  assert.equal(r.t12, '2:05 PM'); assert.equal(r.t24, '14:05'); assert.equal(r.tMid, '12:09 AM'); assert.equal(r.tNoon, '12:30 PM');
+  assert.equal(r.combo, 'VOL. 01 · NO. 0012 · 2026.12.16 · 14:05 · Ana & Ben');
+  assert.equal(r.evDate, 'Feb 14, 2027'); assert.equal(r.evFallback, '2026.12.16');
+  assert.equal(r.evPrevBlank, 'Event Name'); assert.equal(r.evLiveBlank, '');
+});
+
+test('live field round-trip & sanitization: compact JSON, drops non-tokens, caps at 12', () => {
+  const env = E();
+  const r = J(env.run(`(function(){
+    var el = fsMakeText({ w: 1200, h: 1800 }, { x: 300, y: 1620, size: 60, rot: -5, text: 'ISSUE {no} · {date}', font: "'Courier New', monospace", color: '#111111', bold: true, align: 'left', df: 'MON', ds: 'event', nf: 'no4' });
+    var saved = fsFieldToFrame(el, 1200, 1800);
+    var back = fsFieldFromFrame(saved, 600, 900);
+    var many = []; for (var i = 0; i < 20; i++) many.push({ t: '{no}', x: 0.5, y: 0.5, size: 0.05 });
+    var cleaned = fsCleanFields([{ t: 'plain static text' }, { t: '{date}', x: 9, y: -9, size: 9, color: 'bad', df: 'bad', ds: 'bad' }]);
+    return { saved: saved, back: back, cap: fsCleanFields(many).length, cleaned: cleaned, sum: fsFieldSummary([saved]) };
+  })()`));
+  assert.equal(r.saved.x, 0.25); assert.equal(r.saved.y, 0.9); assert.equal(r.saved.size, 0.05);
+  assert.equal(r.saved.rot, -5); assert.equal(r.saved.bold, true); assert.equal(r.saved.align, 'left');
+  assert.equal(r.saved.df, 'MON'); assert.equal(r.saved.ds, 'event'); assert.equal(r.saved.nf, 'no4');
+  assert.ok(!('tf' in r.saved), 'unused time format is omitted');
+  near(r.back.x, 150); near(r.back.y, 810); near(r.back.size, 30); assert.equal(r.back.ds, 'event');
+  assert.equal(r.cap, 12);
+  assert.equal(r.cleaned.length, 1, 'non-token item dropped');
+  assert.equal(r.cleaned[0].x, 1.1); assert.equal(r.cleaned[0].y, -0.1); assert.equal(r.cleaned[0].size, 0.4); assert.equal(r.cleaned[0].color, '#1c1a1e');
+  assert.equal(r.sum, 'Date · #0001');
+});
+
+test('Save: live auto-text fields are NOT baked into the PNG (only static texts are baked)', () => {
+  const env = exportEnv({ img: { width: 600, height: 900 }, id: '', url: '', name: 'a' });
+  return env.run(`(function(){ var s = { doc: fsNewDoc(fsPresetById('4r-p')), arts: { a1: __art }, sel: '', pics: {} }; s.doc.artTok = 'a1'; s.doc.bg = '';
+    s.doc.els = [fsMakeSpot(s.doc), fsMakeText(s.doc, { text: 'Static Title' }), fsMakeText(s.doc, { text: '{date}' }), fsMakeText(s.doc, { text: 'NO. {no}' })];
+    return fsRenderExport(s).then(function () { return fsFieldsOut(s.doc); }); })()`).then((fields) => {
+    const fills = env.log.filter((c) => c[0] === 'fillText').map((c) => c[1]);
+    assert.deepEqual(fills, ['Static Title'], 'only static text was baked into PNG: ' + JSON.stringify(fills));
+    assert.equal(fields.length, 2);
+    assert.equal(fields[0].t, '{date}');
+    assert.equal(fields[1].t, 'NO. {no}');
+  });
+});
+
+test('in-place save: uploaded Canva PNG with only live fields / overlays / spots saves in place; static text or bg forces a PNG export', () => {
+  const env = E();
+  const r = J(env.run(`(function(){
+    var src = { id: 'aCanvaFrame0001', w: 1200, h: 1800, spots: [{ x: 0.1, y: 0.1, w: 0.8, h: 0.6 }] };
+    var s = { studioMade: false, arts: { art0: { id: 'aCanvaFrame0001', img: {} } }, doc: { w: 1200, h: 1800, bg: '', artTok: 'art0', els: [fsMakeSpot({ w: 1200, h: 1800 }), fsMakeText({ w: 1200, h: 1800 }, { text: '{no}' })] } };
+    var okLiveOnly = fsCanSaveInPlace(s, src);
+    s.doc.els.push(fsMakeText({ w: 1200, h: 1800 }, { text: 'Baked Hello' }));
+    var withStatic = fsCanSaveInPlace(s, src);
+    s.doc.els.pop();
+    s.doc.bg = '#ffffff';
+    var withBg = fsCanSaveInPlace(s, src);
+    s.doc.bg = '';
+    s.studioMade = true;
+    var studioFrame = fsCanSaveInPlace(s, src);
+    return { okLiveOnly: okLiveOnly, withStatic: withStatic, withBg: withBg, studioFrame: studioFrame };
+  })()`));
+  assert.equal(r.okLiveOnly, true);
+  assert.equal(r.withStatic, false);
+  assert.equal(r.withBg, false);
+  assert.equal(r.studioFrame, false);
+});
+
+test('fsDrawFieldsList draws resolved live fields onto custom frames and fsLayoutUsesSessionNo detects {no}/{time}', () => {
+  const f1 = { id: 'aFrameNo0000001', fields: [{ t: '{no}', x: 0.2, y: 0.1, size: 0.05, font: 'Arial', color: '#000000' }, { t: '{event}', x: 0.5, y: 0.9, size: 0.05, font: 'Arial', color: '#000000' }] };
+  const f2 = { id: 'aFrameDateOnly1', fields: [{ t: '{date}', x: 0.5, y: 0.9, size: 0.05, font: 'Arial', color: '#000000' }] };
+  const env = makeEnv({
+    sessionNumber: 9,
+    labelInput: { value: '' },
+    activeFrame: () => f1,
+    frameById: (id) => (id === f1.id ? f1 : (id === f2.id ? f2 : null)),
+    liveSheetItems: () => [{ f: f1.id }],
+    sheetPieceById: (id) => (id === f1.id ? f1 : null),
+  });
+  load(env, STUDIO);
+  env.ctx.__f1 = f1;
+  env.ctx.__f2 = f2;
+  const r = J(env.run(`(function(){
+    var c = document.createElement('canvas'); c.width = 600; c.height = 900;
+    fsDrawFieldsList(c.getContext('2d'), __f1, 0, 0, 600, 900, null);
+    return {
+      myframe: fsLayoutUsesSessionNo('myframe'),
+      byIdNo: fsLayoutUsesSessionNo('frame:' + __f1.id),
+      byIdDate: fsLayoutUsesSessionNo('frame:' + __f2.id),
+      sheet: fsLayoutUsesSessionNo('framesheet'),
+      strip: fsLayoutUsesSessionNo('strip'),
+    };
+  })()`));
+  const fills = env.log.filter((c) => c[0] === 'fillText').map((c) => c[1]);
+  assert.deepEqual(fills, ['#0009'], 'live capture draws #0009 and skips blank {event}: ' + JSON.stringify(fills));
+  assert.equal(r.myframe, true); assert.equal(r.byIdNo, true); assert.equal(r.byIdDate, false); assert.equal(r.sheet, true); assert.equal(r.strip, false);
+});
+
+test('Auto text helper cycles Date -> # No. -> Time -> Event, sits on top of overlays, and token chips switch or combine cleanly', () => {
+  const env = ovEnv(); newStudio2(env, '4r-p'); stubUi(env);
+  const r = J(env.run(`(function(s){
+    fsAddEl(s.doc, fsMakeSpot(s.doc));
+    fsAddEl(s.doc, fsMakeImg(s.doc, 'p1', 1));
+    fsAddAutoField(s, ''); var first = fsSel(s).text;
+    fsApplyTokenChip(s, fsSel(s), 'no'); var switched = fsSel(s).text;
+    fsSel(s)._freshAuto = false;
+    fsApplyTokenChip(s, fsSel(s), 'date'); var combined = fsSel(s).text;
+    fsAddAutoField(s, ''); var second = fsSel(s).text;
+    var layers = s.doc.els.map(fsLayerOf).join(',');
+    return { first: first, switched: switched, combined: combined, second: second, layers: layers };
+  })(__s)`));
+  assert.equal(r.first, '{date}');
+  assert.equal(r.switched, '{no}');
+  assert.equal(r.combined, '{no} · {date}');
+  assert.equal(r.second, '{time}', 'date and no are already used, so next auto field picks time');
+  assert.equal(r.layers, 's,i,lt,lt', 'live auto-texts sit on top of overlay photos');
+});
+
+test('profiles-merge.mjs cleanFrames preserves valid live fields and drops invalid ones', async () => {
+  const mod = await import('../netlify/lib/profiles-merge.mjs');
+  const out = mod.cleanFrames([
+    { id: 'aFrameSync00001', w: 1200, h: 1800, spots: [{ x: 0.1, y: 0.1, w: 0.8, h: 0.6 }], fields: [{ t: '{no}', x: 0.5, y: 0.9, size: 0.05 }, { t: 'not a token' }], savedAt: 100 },
+    { id: 'aFrameSync00002', w: 1200, h: 1800, spots: [{ x: 0.1, y: 0.1, w: 0.8, h: 0.6 }], fields: [{ t: 'bad' }], savedAt: 100 },
+  ]);
+  assert.equal(out[0].fields.length, 1);
+  assert.equal(out[0].fields[0].t, '{no}');
+  assert.equal('fields' in out[1], false, 'empty/invalid fields array is stripped cleanly');
+});
+
 await runAll();

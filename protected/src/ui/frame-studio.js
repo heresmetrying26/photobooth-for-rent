@@ -21,7 +21,30 @@
 var FS_LS = 'pb_fs:';
 var FS_HIST_MAX = 60;
 var FS_MAX_TEXTS = 30;
+var FS_MAX_FIELDS = 12;            // live auto-text fields (Date, #0001, Time, Event name) saved on the frame itself, never baked into the PNG
 var FS_MAX_PICS = 24;            // different overlay pictures added in one session (each stays decoded in memory until Save / Close)
+var FS_DATE_FMTS = [
+  ['mdy2', 'MM/DD/YY (12/16/26)'],
+  ['mdy4', 'MM/DD/YYYY (12/16/2026)'],
+  ['dmy4', 'DD/MM/YYYY (16/12/2026)'],
+  ['ymd', 'YYYY.MM.DD (2026.12.16)'],
+  ['mon', 'Dec 16, 2026'],
+  ['MON', 'DEC 16, 2026']
+];
+var FS_NO_FMTS = [
+  ['hash4', '#0001'],
+  ['no4', 'NO. 0001'],
+  ['pad4', '0001'],
+  ['pad3', '001'],
+  ['hash', '#1'],
+  ['plain', '1']
+];
+var FS_TIME_FMTS = [
+  ['12h', '2:34 PM'],
+  ['24h', '14:34']
+];
+var FS_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var fsWarmedFonts = {};
 var FS_PRESETS = [
   { id: '4r-p', name: '4R portrait (4×6)', w: 1200, h: 1800 },
   { id: '4r-l', name: '4R landscape (6×4)', w: 1800, h: 1200 },
@@ -56,6 +79,219 @@ function fsTextsOf(doc) { return doc.els.filter(fsIsText); }
 function fsIsImg(el) { return !!el && el.k === 'i'; }
 function fsMaxImgs() { return (typeof MAX_FRAME_OVS === 'number' && MAX_FRAME_OVS) || 30; }
 function fsImgsOf(doc) { return doc.els.filter(fsIsImg); }
+
+/* ---- live auto-text fields: {date}, {no}, {time}, {event} (drawn fresh on every photo, synced across devices) ---- */
+function fsFieldHasToken(str) { return /\{(date|no|time|event)\}/i.test(String(str || '')); }
+function fsFieldTokens(str) {
+  var s = String(str || '');
+  return { date: /\{date\}/i.test(s), no: /\{no\}/i.test(s), time: /\{time\}/i.test(s), event: /\{event\}/i.test(s) };
+}
+function fsFieldUsesSession(str) { return /\{(no|time)\}/i.test(String(str || '')); }
+function fsIsLiveText(el) { return fsIsText(el) && fsFieldHasToken(el.text); }
+function fsStaticTextsOf(doc) { return fsTextsOf(doc).filter(function (e) { return !fsIsLiveText(e); }); }
+function fsLiveTextsOf(doc) { return fsTextsOf(doc).filter(fsIsLiveText); }
+function fsLayerOf(el) { return fsIsSpot(el) ? 's' : (fsIsImg(el) ? 'i' : (fsIsLiveText(el) ? 'lt' : 't')); }
+function fsPad(n, w) { var s = String(Math.max(0, Math.floor(Number(n) || 0))); while (s.length < w) s = '0' + s; return s; }
+function fsValidOpt(list, v, dflt) {
+  for (var i = 0; i < list.length; i++) if (list[i][0] === v) return v;
+  return dflt;
+}
+function fsParseIsoDate(v) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '').trim());
+  if (!m) return null;
+  var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return isNaN(d.getTime()) ? null : d;
+}
+function fsFormatDate(d, fmt) {
+  if (!(d instanceof Date) || isNaN(d.getTime())) d = new Date();
+  var y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+  var mm = fsPad(m, 2), dd = fsPad(day, 2), yy = String(y).slice(-2), mon = FS_MONTHS[d.getMonth()] || 'Jan';
+  if (fmt === 'mdy4') return mm + '/' + dd + '/' + y;
+  if (fmt === 'dmy4') return dd + '/' + mm + '/' + y;
+  if (fmt === 'ymd') return y + '.' + mm + '.' + dd;
+  if (fmt === 'mon') return mon + ' ' + day + ', ' + y;
+  if (fmt === 'MON') return mon.toUpperCase() + ' ' + day + ', ' + y;
+  return mm + '/' + dd + '/' + yy;
+}
+function fsFormatNo(n, fmt) {
+  var num = Math.max(1, Math.floor(Number(n) || 1));
+  if (fmt === 'no4') return 'NO. ' + fsPad(num, 4);
+  if (fmt === 'pad4') return fsPad(num, 4);
+  if (fmt === 'pad3') return fsPad(num, 3);
+  if (fmt === 'hash') return '#' + num;
+  if (fmt === 'plain') return String(num);
+  return '#' + fsPad(num, 4);
+}
+function fsFormatTime(d, fmt) {
+  if (!(d instanceof Date) || isNaN(d.getTime())) d = new Date();
+  var h = d.getHours(), m = fsPad(d.getMinutes(), 2);
+  if (fmt === '24h') return fsPad(h, 2) + ':' + m;
+  var ap = h >= 12 ? 'PM' : 'AM';
+  return (h % 12 || 12) + ':' + m + ' ' + ap;
+}
+function fsFieldResolve(el, opts) {
+  opts = opts || {};
+  var raw = String((el && (el.text != null ? el.text : el.t)) || '');
+  if (!fsFieldHasToken(raw)) return raw;
+  var isPrev = !!opts.isPreview;
+  var liveSess = (typeof sessionNumber === 'number' && sessionNumber > 0) ? sessionNumber : 0;
+  var sessNo = opts.sessionNo != null ? opts.sessionNo : (liveSess || 1);
+  var now = (opts.now instanceof Date && !isNaN(opts.now.getTime()))
+    ? opts.now
+    : ((!isPrev && liveSess && typeof receiptTime === 'function') ? receiptTime(liveSess) : new Date());
+  var evDate = null;
+  if (opts.eventDate != null) evDate = opts.eventDate instanceof Date ? opts.eventDate : fsParseIsoDate(opts.eventDate);
+  else if (typeof dateOn !== 'undefined' && dateOn && typeof dateInput !== 'undefined' && dateInput && dateInput.value) evDate = fsParseIsoDate(dateInput.value);
+  var dateObj = (el.ds === 'event' && evDate) ? evDate : now;
+  var evName = opts.eventName != null
+    ? String(opts.eventName).trim()
+    : ((typeof labelInput !== 'undefined' && labelInput) ? String(labelInput.value || '').trim() : '');
+  return raw.replace(/\{(date|no|time|event)\}/gi, function (_, tok) {
+    var k = tok.toLowerCase();
+    if (k === 'date') return fsFormatDate(dateObj, el.df || 'mdy2');
+    if (k === 'no') return fsFormatNo(sessNo, el.nf || 'hash4');
+    if (k === 'time') return fsFormatTime(now, el.tf || '12h');
+    if (k === 'event') return evName || (isPrev ? 'Event Name' : '');
+    return '';
+  });
+}
+function fsCleanField(fd) {
+  if (!fd || typeof fd !== 'object') return null;
+  var t = String(fd.t == null ? '' : fd.t).slice(0, 200);
+  if (!fsFieldHasToken(t)) return null;
+  var tk = fsFieldTokens(t);
+  var o = {
+    t: t,
+    x: fsRnd(fsClamp(fsNum(fd.x, 0.5), -0.1, 1.1), 4),
+    y: fsRnd(fsClamp(fsNum(fd.y, 0.88), -0.1, 1.1), 4),
+    size: fsRnd(fsClamp(fsNum(fd.size, 0.045), 0.008, 0.4), 4),
+    font: String(fd.font || fsDefaultFont()).slice(0, 120),
+    color: /^#[0-9a-f]{6}$/i.test(fd.color || '') ? fd.color : '#1c1a1e'
+  };
+  var rot = fsRnd(fsDeg(fsNum(fd.rot, 0)), 1);
+  if (rot) o.rot = rot;
+  if (fd.bold) o.bold = true;
+  if (fd.italic) o.italic = true;
+  if (fd.align === 'left' || fd.align === 'right') o.align = fd.align;
+  if (tk.date) {
+    var df = fsValidOpt(FS_DATE_FMTS, fd.df, 'mdy2');
+    if (df !== 'mdy2') o.df = df;
+    if (fd.ds === 'event') o.ds = 'event';
+  }
+  if (tk.no) {
+    var nf = fsValidOpt(FS_NO_FMTS, fd.nf, 'hash4');
+    if (nf !== 'hash4') o.nf = nf;
+  }
+  if (tk.time) {
+    var tf = fsValidOpt(FS_TIME_FMTS, fd.tf, '12h');
+    if (tf !== '12h') o.tf = tf;
+  }
+  return o;
+}
+function fsCleanFields(arr) {
+  if (!Array.isArray(arr) || !arr.length) return [];
+  var out = [];
+  for (var i = 0; i < arr.length && out.length < FS_MAX_FIELDS; i++) {
+    var c = fsCleanField(arr[i]);
+    if (c) out.push(c);
+  }
+  return out;
+}
+function fsCloneFields(arr) { return fsCleanFields(arr).map(function (fd) { return JSON.parse(JSON.stringify(fd)); }); }
+function fsFieldToFrame(el, W, H) {
+  return fsCleanField({
+    t: el.text, x: el.x / W, y: el.y / H, size: el.size / W, rot: el.rot || 0,
+    font: el.font, color: el.color, bold: !!el.bold, italic: !!el.italic, align: el.align,
+    df: el.df, ds: el.ds, nf: el.nf, tf: el.tf
+  });
+}
+function fsFieldFromFrame(fd, W, H) {
+  var c = fsCleanField(fd);
+  if (!c) return null;
+  var t = {
+    k: 't', id: fsNext(), x: c.x * W, y: c.y * H, size: fsClamp(c.size * W, 8, W * 0.6), rot: c.rot || 0,
+    text: c.t, font: c.font, color: c.color, bold: !!c.bold, italic: !!c.italic, align: c.align || 'center'
+  };
+  if (c.df) t.df = c.df;
+  if (c.ds) t.ds = c.ds;
+  if (c.nf) t.nf = c.nf;
+  if (c.tf) t.tf = c.tf;
+  return t;
+}
+function fsFieldsOut(doc) {
+  var out = [];
+  fsLiveTextsOf(doc).forEach(function (t) {
+    if (out.length >= FS_MAX_FIELDS) return;
+    var fd = fsFieldToFrame(t, doc.w, doc.h);
+    if (fd) out.push(fd);
+  });
+  return out;
+}
+function fsFrameFieldsList(f) { return (f && Array.isArray(f.fields)) ? f.fields : []; }
+function fsFrameUsesSessionNo(f) {
+  var list = fsFrameFieldsList(f);
+  for (var i = 0; i < list.length; i++) if (list[i] && fsFieldUsesSession(list[i].t)) return true;
+  return false;
+}
+function fsLayoutUsesSessionNo(layoutKey) {
+  var k = String(layoutKey || '');
+  if (k === 'myframe') return typeof activeFrame === 'function' ? fsFrameUsesSessionNo(activeFrame()) : false;
+  if (/^frame:/.test(k)) return typeof frameById === 'function' ? fsFrameUsesSessionNo(frameById(k.slice(6))) : false;
+  if (k === 'framesheet') {
+    var items = typeof liveSheetItems === 'function' ? liveSheetItems() : [];
+    for (var i = 0; i < items.length; i++) {
+      var pc = typeof sheetPieceById === 'function' ? sheetPieceById(items[i].f) : null;
+      if (pc && !pc.isReady && fsFrameUsesSessionNo(pc)) return true;
+    }
+    return false;
+  }
+  if (/^sheet:/.test(k) && typeof sheetPresets !== 'undefined' && Array.isArray(sheetPresets)) {
+    var pid = k.slice(6), pr = null;
+    for (var j = 0; j < sheetPresets.length; j++) if (sheetPresets[j] && sheetPresets[j].id === pid) { pr = sheetPresets[j]; break; }
+    var pItems = pr && Array.isArray(pr.items) ? pr.items : [];
+    for (var m = 0; m < pItems.length; m++) {
+      var f2 = typeof frameById === 'function' ? frameById(pItems[m].f) : null;
+      if (f2 && fsFrameUsesSessionNo(f2)) return true;
+    }
+  }
+  return false;
+}
+function fsFieldSummary(fields) {
+  var has = { date: false, no: false, time: false, event: false };
+  (Array.isArray(fields) ? fields : []).forEach(function (fd) {
+    var tk = fsFieldTokens(fd && (fd.t != null ? fd.t : fd.text));
+    if (tk.date) has.date = true;
+    if (tk.no) has.no = true;
+    if (tk.time) has.time = true;
+    if (tk.event) has.event = true;
+  });
+  var parts = [];
+  if (has.date) parts.push('Date');
+  if (has.no) parts.push('#0001');
+  if (has.time) parts.push('Time');
+  if (has.event) parts.push('Event name');
+  return parts.join(' · ');
+}
+function fsWarmFieldFonts(fields, onReady) {
+  if (!document.fonts || !document.fonts.load || !Array.isArray(fields) || !fields.length) return;
+  var need = [];
+  fields.forEach(function (fd) {
+    if (!fd || !fd.font) return;
+    var css = fsFontCss(fd, 40);
+    if (fsWarmedFonts[css]) return;
+    fsWarmedFonts[css] = 1;
+    need.push(document.fonts.load(css, '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/:.#').catch(function () { }));
+  });
+  if (need.length && typeof onReady === 'function') {
+    Promise.all(need).then(function () { try { onReady(); } catch (e) { } }, function () { });
+  }
+}
+function fsWarmAllFrameFonts() {
+  if (typeof myFrames === 'undefined' || !Array.isArray(myFrames)) return;
+  var all = [];
+  myFrames.forEach(function (f) { fsFrameFieldsList(f).forEach(function (fd) { all.push(fd); }); });
+  if (all.length) fsWarmFieldFonts(all, function () { try { if (typeof renderSetupPreview === 'function') renderSetupPreview(); } catch (e) { } });
+}
 
 function fsMakeText(doc, over) {
   var t = { k: 't', id: fsNext(), x: doc.w / 2, y: doc.h * 0.88, size: Math.round(doc.w * 0.075), rot: 0, text: 'Your text', font: fsDefaultFont(), color: '#1c1a1e', bold: false, italic: false, align: 'center' };
@@ -216,18 +452,27 @@ function fsRedo(s) { if (s.hi >= s.hist.length - 1) return false; s.hi++; fsRest
 /* ---- selection, copy & paste, order ---- */
 function fsSel(s) { if (!s || !s.sel) return null; for (var i = 0; i < s.doc.els.length; i++) if (s.doc.els[i].id === s.sel) return s.doc.els[i]; return null; }
 function fsIndexOf(doc, el) { return doc.els.indexOf(el); }
-function fsAddEl(doc, el) {            // the order is photo boxes, then texts, then overlay photos: how the booth draws them (and a text over a photo box can still be picked)
-  var i = 0, n = doc.els.length;
-  if (fsIsSpot(el)) { while (i < n && fsIsSpot(doc.els[i])) i++; }
-  else if (fsIsText(el)) { while (i < n && !fsIsImg(doc.els[i])) i++; }
+function fsAddEl(doc, el) {            // order: photo boxes, static texts, overlay photos, live auto-texts (exact match with drawFrameInto)
+  var i = 0, n = doc.els.length, lay = fsLayerOf(el);
+  if (lay === 's') { while (i < n && fsLayerOf(doc.els[i]) === 's') i++; }
+  else if (lay === 't') { while (i < n && (fsLayerOf(doc.els[i]) === 's' || fsLayerOf(doc.els[i]) === 't')) i++; }
+  else if (lay === 'i') { while (i < n && fsLayerOf(doc.els[i]) !== 'lt') i++; }
   else i = n;
   doc.els.splice(i, 0, el);
   return el;
+}
+function fsSyncElLayer(doc, el) {        // if a static text becomes live (or vice versa), move it to its true layer
+  if (!doc || !el || !fsIsText(el)) return;
+  var i = doc.els.indexOf(el);
+  if (i < 0) return;
+  doc.els.splice(i, 1);
+  fsAddEl(doc, el);
 }
 function fsRemoveEl(doc, el) { var i = doc.els.indexOf(el); if (i >= 0) doc.els.splice(i, 1); }
 function fsCanAdd(doc, kind) {
   if (kind === 's') return fsSpotsOf(doc).length < fsMaxSpots();
   if (kind === 'i') return fsImgsOf(doc).length < fsMaxImgs();
+  if (kind === 'lt') return fsLiveTextsOf(doc).length < FS_MAX_FIELDS && fsTextsOf(doc).length < FS_MAX_TEXTS;
   return fsTextsOf(doc).length < FS_MAX_TEXTS;
 }
 function fsCopySel(s) {
@@ -237,7 +482,7 @@ function fsCopySel(s) {
 }
 function fsPasteClip(s) {
   if (!fsClip) return null;
-  var doc = s.doc, kind = fsClip.k;
+  var doc = s.doc, kind = fsLayerOf(fsClip);
   if (!fsCanAdd(doc, kind)) return null;
   fsClipN++;
   var el = JSON.parse(JSON.stringify(fsClip)), sx = fsClipDoc && fsClipDoc.w ? doc.w / fsClipDoc.w : 1, sy = fsClipDoc && fsClipDoc.h ? doc.h / fsClipDoc.h : 1;
@@ -256,7 +501,7 @@ function fsPasteClip(s) {
 function fsDuplicate(s, samePhoto) {
   var el = fsSel(s); if (!el || el.full) return null;
   var doc = s.doc;
-  if (!fsCanAdd(doc, el.k)) return null;
+  if (!fsCanAdd(doc, fsLayerOf(el))) return null;
   var c = fsCopyEl(el), off = Math.max(8, Math.round(Math.min(doc.w, doc.h) * 0.025));
   c.id = fsNext(); c.x = fsClamp(c.x + off, 0, doc.w); c.y = fsClamp(c.y + off, 0, doc.h);
   if (fsIsSpot(c)) {
@@ -266,16 +511,16 @@ function fsDuplicate(s, samePhoto) {
   s.sel = c.id;
   return c;
 }
-function fsKindRange(doc, k) { var a = -1, b = -1; doc.els.forEach(function (e, i) { if (e.k === k) { if (a < 0) a = i; b = i; } }); return [a, b]; }
-function fsToFront(doc, el) {         // to the front of its own kind: texts stay under the overlay photos, overlay photos stay on top
+function fsKindRange(doc, lay) { var a = -1, b = -1; doc.els.forEach(function (e, i) { if (fsLayerOf(e) === lay) { if (a < 0) a = i; b = i; } }); return [a, b]; }
+function fsToFront(doc, el) {         // to the front of its own layer: static texts stay under overlay photos, live texts stay on top
   if (fsIsSpot(el)) return false;
-  var i = doc.els.indexOf(el), r = fsKindRange(doc, el.k);
+  var i = doc.els.indexOf(el), r = fsKindRange(doc, fsLayerOf(el));
   if (i < 0 || i === r[1]) return false;
   doc.els.splice(i, 1); doc.els.splice(r[1], 0, el); return true;
 }
 function fsToBack(doc, el) {
   if (fsIsSpot(el)) return false;
-  var i = doc.els.indexOf(el), r = fsKindRange(doc, el.k);
+  var i = doc.els.indexOf(el), r = fsKindRange(doc, fsLayerOf(el));
   if (i < 0 || i === r[0]) return false;
   doc.els.splice(i, 1); doc.els.splice(r[0], 0, el); return true;
 }
@@ -283,8 +528,9 @@ function fsToBack(doc, el) {
 /* ---- geometry: where is a point, what is under it, what do the handles do ---- */
 function fsLocal(el, px, py) { var a = (el.rot || 0) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), dx = px - el.x, dy = py - el.y; return { x: dx * c + dy * sn, y: -dx * sn + dy * c }; }
 function fsToDoc(el, lx, ly) { var a = (el.rot || 0) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a); return { x: el.x + lx * c - ly * sn, y: el.y + lx * sn + ly * c }; }
-function fsEstW(el) { var m = 0; String(el.text || '').split('\n').forEach(function (l) { if (l.length > m) m = l.length; }); return Math.max(8, m * el.size * 0.55); }
-function fsEstH(el) { return Math.max(1, String(el.text || '').split('\n').length) * el.size * 1.2; }
+function fsDisplayText(el) { return fsIsLiveText(el) ? fsFieldResolve(el, { isPreview: true }) : String(el.text || ''); }
+function fsEstW(el) { var m = 0; fsDisplayText(el).split('\n').forEach(function (l) { if (l.length > m) m = l.length; }); return Math.max(8, m * el.size * 0.55); }
+function fsEstH(el) { return Math.max(1, fsDisplayText(el).split('\n').length) * el.size * 1.2; }
 function fsBox(el) {                                      // half the width / height, in design pixels
   if (fsIsSpot(el) || fsIsImg(el)) return { hw: el.w / 2, hh: el.h / 2 };
   return { hw: (el._w || fsEstW(el)) / 2, hh: (el._h || fsEstH(el)) / 2 };
@@ -360,12 +606,12 @@ function fsKeepInside(doc, el) {
   el.x = fsClamp(el.x, ew / 2, doc.w - ew / 2); el.y = fsClamp(el.y, eh / 2, doc.h - eh / 2);
 }
 
-/* ---- what is kept on this device so text stays editable (positions as 0-1 of the page) ---- */
+/* ---- what is kept on this device so static text stays editable (positions as 0-1 of the page); live auto-texts live on the frame itself ---- */
 function fsProjectOut(s, baseId) {
   var d = s.doc;
   return {
     v: 1, baseId: baseId || '', bg: d.bg || '', key: d.key || null, w: d.w, h: d.h,
-    texts: fsTextsOf(d).map(function (t) {
+    texts: fsStaticTextsOf(d).map(function (t) {
       return { t: t.text, x: fsRnd(t.x / d.w, 4), y: fsRnd(t.y / d.h, 4), size: fsRnd(t.size / d.w, 4), rot: t.rot || 0, font: t.font, color: t.color, bold: !!t.bold, italic: !!t.italic, align: t.align };
     })
   };
@@ -401,21 +647,41 @@ function fsProjectsTidy() {                                // forget the editabl
 
 /* ------------------------------------------------ 2. drawing ------------------------------------------------ */
 function fsFontCss(el, px) { return (el.italic ? 'italic ' : '') + (el.bold ? '700 ' : '400 ') + (Math.round(px * 10) / 10) + 'px ' + (el.font || fsDefaultFont()); }
-// Draws one text (centre el.x / el.y, turned el.rot) at scale k. Returns its size in design pixels, for picking.
-function fsDrawText(ctx, el, k) {
-  var lines = String(el.text || '').split('\n'), size = el.size * k, lh = size * 1.2, i, maxW = 0;
+// Single text painter shared by Frame Studio AND drawFrameInto(), so live fields match pixel-for-pixel at any resolution.
+function fsPaintText(ctx, textStr, cx, cy, size, rot, font, color, bold, italic, align) {
+  var lines = String(textStr || '').split('\n'), lh = size * 1.2, i, maxW = 0;
   ctx.save();
-  ctx.translate(el.x * k, el.y * k);
-  ctx.rotate((el.rot || 0) * Math.PI / 180);
-  ctx.font = fsFontCss(el, size);
+  ctx.translate(cx, cy);
+  if (rot) ctx.rotate(rot * Math.PI / 180);
+  ctx.font = fsFontCss({ font: font, bold: bold, italic: italic }, size);
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = el.color || '#1c1a1e';
+  ctx.fillStyle = color || '#1c1a1e';
   for (i = 0; i < lines.length; i++) { var w = ctx.measureText(lines[i]).width; if (w > maxW) maxW = w; }
-  ctx.textAlign = el.align === 'left' ? 'left' : (el.align === 'right' ? 'right' : 'center');
-  var x0 = el.align === 'left' ? -maxW / 2 : (el.align === 'right' ? maxW / 2 : 0), top = -(lines.length * lh) / 2 + lh / 2;
+  ctx.textAlign = align === 'left' ? 'left' : (align === 'right' ? 'right' : 'center');
+  var x0 = align === 'left' ? -maxW / 2 : (align === 'right' ? maxW / 2 : 0), top = -(lines.length * lh) / 2 + lh / 2;
   for (i = 0; i < lines.length; i++) if (lines[i]) ctx.fillText(lines[i], x0, top + i * lh);
   ctx.restore();
-  return { w: Math.max(maxW / k, 1), h: lines.length * lh / k };
+  return { w: maxW, h: lines.length * lh };
+}
+// Draws one text (centre el.x / el.y, turned el.rot) at scale k. Returns its size in design pixels, for picking.
+function fsDrawText(ctx, el, k) {
+  var disp = fsDisplayText(el);
+  var m = fsPaintText(ctx, disp, el.x * k, el.y * k, el.size * k, el.rot || 0, el.font, el.color, !!el.bold, !!el.italic, el.align || 'center');
+  return { w: Math.max(m.w / k, 1), h: Math.max(m.h / k, 1) };
+}
+// Draws a custom frame's live auto-text fields (Date, #0001, Time, Event name) at print / preview / sheet time.
+function fsDrawFieldsList(ctx, f, x, y, w, h, opts) {
+  var list = fsFrameFieldsList(f);
+  if (!list.length) return;
+  fsWarmFieldFonts(list, function () { try { if (typeof renderSetupPreview === 'function') renderSetupPreview(); } catch (e) { } });
+  var isPrev = !!(opts && opts.preview) || !!(ctx && ctx.canvas && typeof setupPreviewCanvas !== 'undefined' && ctx.canvas === setupPreviewCanvas);
+  for (var i = 0; i < list.length; i++) {
+    var fd = list[i];
+    if (!fd || !fd.t) continue;
+    var txt = fsFieldResolve(fd, { isPreview: isPrev });
+    if (!String(txt || '').trim()) continue;
+    fsPaintText(ctx, txt, x + fd.x * w, y + fd.y * h, fd.size * w, fd.rot || 0, fd.font, fd.color, !!fd.bold, !!fd.italic, fd.align || 'center');
+  }
 }
 function fsSpotPath(ctx, w, h, round) {
   ctx.beginPath();
@@ -555,7 +821,10 @@ function fsDraw(s) {
     ctx.restore();
   }
   var sel = fsSel(s);
-  if (sel) fsDrawSelection(ctx, sel, k, s.scale, dpr, s.drag && s.drag.type === 'rot' ? Math.round(sel.rot) + '°' : '');
+  if (sel) {
+    var bdg = (s.drag && s.drag.type === 'rot') ? (Math.round(sel.rot) + '°') : (fsIsLiveText(sel) ? '⚡ Auto' : '');
+    fsDrawSelection(ctx, sel, k, s.scale, dpr, bdg);
+  }
 }
 function fsRedraw(s) { if (!s || s.raf) return; s.raf = (window.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(function () { if (fsS === s) fsDraw(s); }); }
 
@@ -588,6 +857,7 @@ var FS_HTML = '' +
   '<div class="fs-body">' +
   '<div class="fs-tools" role="toolbar" aria-label="Add and edit">' +
   '<button type="button" data-fs="addtext" title="Add a text">T<span>Text</span></button>' +
+  '<button type="button" data-fs="addauto" title="Add automatic Date, Print No. (#0001), Time or Event name that updates on every photo">⚡<span>Auto text</span></button>' +
   '<button type="button" data-fs="addbox" title="Add a photo box">▭<span>Photo box</span></button>' +
   '<button type="button" data-fs="addcircle" title="Add a round photo spot">●<span>Circle</span></button>' +
   '<button type="button" data-fs="addimg" title="Add an overlay photo on top of the frame: a sticker, logo, doodle or photo (a PNG with a see-through background looks best)">🧩<span>Overlay photo</span></button>' +
@@ -615,8 +885,33 @@ var FS_HTML = '' +
   '<p class="fs-sub fs-keys">Ctrl+Z undo · Ctrl+C / Ctrl+V copy &amp; paste · Ctrl+D duplicate · Del delete · arrows nudge (Shift = 10×)</p>' +
   '</div>' +
   '<div class="fs-p" data-p="text" hidden>' +
-  '<p class="fs-h">Text</p>' +
+  '<p class="fs-h">Text <span class="fs-live-badge" hidden>⚡ Auto</span></p>' +
   '<textarea class="fs-txt" rows="2" maxlength="400" aria-label="The text"></textarea>' +
+  '<div class="fs-auto-box">' +
+  '<div class="fs-auto-head"><span>Auto fields (update every photo)</span></div>' +
+  '<div class="fs-auto-chips">' +
+  '<button type="button" class="fs-mini" data-tok="date" title="Auto-updating date">📅 Date</button>' +
+  '<button type="button" class="fs-mini" data-tok="no" title="Auto-incrementing print/session number (#0001, #0002…)"># No.</button>' +
+  '<button type="button" class="fs-mini" data-tok="time" title="Auto capture time">🕒 Time</button>' +
+  '<button type="button" class="fs-mini" data-tok="event" title="Event name from Step 1">🏷 Event</button>' +
+  '</div>' +
+  '<p class="fs-auto-preview" hidden></p>' +
+  '<div class="fs-auto-opt fs-opt-date" hidden>' +
+  '<label class="fs-lbl">Date source</label>' +
+  '<select class="fs-ds" aria-label="Date source"><option value="today">Today (updates automatically)</option><option value="event">Event date (from Step 1)</option></select>' +
+  '<label class="fs-lbl">Date style</label>' +
+  '<select class="fs-df" aria-label="Date style"></select>' +
+  '</div>' +
+  '<div class="fs-auto-opt fs-opt-no" hidden>' +
+  '<label class="fs-lbl">Number style</label>' +
+  '<select class="fs-nf" aria-label="Number style"></select>' +
+  '</div>' +
+  '<div class="fs-auto-opt fs-opt-time" hidden>' +
+  '<label class="fs-lbl">Time style</label>' +
+  '<select class="fs-tf" aria-label="Time style"></select>' +
+  '</div>' +
+  '<p class="fs-sub fs-opt-event" style="margin:6px 0 0;" hidden>Shows the Event name from Step 1 (Text tab).</p>' +
+  '</div>' +
   '<label class="fs-lbl">Font</label><select class="fs-font" aria-label="Font"></select>' +
   '<div class="fs-row"><span class="fs-lbl">Size</span><button type="button" class="fs-mini" data-fs="sizedown">−</button><input type="number" class="fs-num fs-tsize" min="8" max="900" step="1" aria-label="Text size"><button type="button" class="fs-mini" data-fs="sizeup">+</button></div>' +
   '<label class="fs-lbl">Colour</label><div class="fs-row fs-txsw"></div>' +
@@ -720,6 +1015,19 @@ function fsSyncUi(s) {
     fsQ1(s, '.fs-tb').classList.toggle('on', !!el.bold); fsQ1(s, '.fs-ti').classList.toggle('on', !!el.italic);
     var als = s.root.querySelectorAll('[data-al]'); for (i = 0; i < als.length; i++) als[i].classList.toggle('on', als[i].getAttribute('data-al') === (el.align || 'center'));
     var fo = fsQ1(s, '.fs-font'); if (fo && !fo.value) { var op = document.createElement('option'); op.value = el.font; op.textContent = String(el.font).split(',')[0].replace(/['"]/g, ''); fo.appendChild(op); fo.value = el.font; }
+    var isLive = fsIsLiveText(el), tk = fsFieldTokens(el.text);
+    var lb = fsQ1(s, '.fs-live-badge'); if (lb) lb.hidden = !isLive;
+    var pv = fsQ1(s, '.fs-auto-preview');
+    if (pv) { pv.hidden = !isLive; if (isLive) pv.textContent = 'Shows as: ' + fsFieldResolve(el, { isPreview: true }); }
+    var tks = s.root.querySelectorAll('[data-tok]');
+    for (i = 0; i < tks.length; i++) tks[i].classList.toggle('on', !!tk[tks[i].getAttribute('data-tok')]);
+    var od = fsQ1(s, '.fs-opt-date'); if (od) od.hidden = !tk.date;
+    var on = fsQ1(s, '.fs-opt-no'); if (on) on.hidden = !tk.no;
+    var ot = fsQ1(s, '.fs-opt-time'); if (ot) ot.hidden = !tk.time;
+    var oe = fsQ1(s, '.fs-opt-event'); if (oe) oe.hidden = !tk.event;
+    if (tk.date) { setv('.fs-ds', el.ds === 'event' ? 'event' : 'today'); setv('.fs-df', fsValidOpt(FS_DATE_FMTS, el.df, 'mdy2')); }
+    if (tk.no) setv('.fs-nf', fsValidOpt(FS_NO_FMTS, el.nf, 'hash4'));
+    if (tk.time) setv('.fs-tf', fsValidOpt(FS_TIME_FMTS, el.tf, '12h'));
   } else if (mode === 'spot') {
     var manual = fsManual(s.doc), idx = fsSpotsOf(s.doc).indexOf(el) + 1;
     setv('.fs-shot', el.s >= 1 ? el.s : idx); setv('.fs-rot', Math.round(el.rot || 0)); setv('.fs-spw', fsRnd(el.w / s.doc.w * 100, 1)); setv('.fs-sph', fsRnd(el.h / s.doc.h * 100, 1));
@@ -738,8 +1046,8 @@ function fsSyncUi(s) {
     var sz = fsQ1(s, '.fs-size'); if (sz) { var rows = s.root.querySelectorAll('.fs-sizerow'); for (i = 0; i < rows.length; i++) rows[i].hidden = !!art || !s.isNew; if (!art && s.isNew) sz.value = s.doc.preset || ''; }
     var nm = fsQ1(s, '[data-fs=artoff]'); if (nm) nm.disabled = !art;
   }
-  var nSp = fsSpotsOf(s.doc).length, nImg = fsImgsOf(s.doc).length;
-  fsMsg(s, s.pick ? 'Tap one photo window in the picture to pick its colour.' : (nSp + ' photo box' + (nSp === 1 ? '' : 'es') + ' · ' + fsTextsOf(s.doc).length + ' text' + (fsTextsOf(s.doc).length === 1 ? '' : 's') + (nImg ? ' · ' + nImg + ' overlay photo' + (nImg === 1 ? '' : 's') : '')));
+  var nSp = fsSpotsOf(s.doc).length, nImg = fsImgsOf(s.doc).length, nLive = fsLiveTextsOf(s.doc).length, nStat = fsStaticTextsOf(s.doc).length;
+  fsMsg(s, s.pick ? 'Tap one photo window in the picture to pick its colour.' : (nSp + ' photo box' + (nSp === 1 ? '' : 'es') + ' · ' + nStat + ' text' + (nStat === 1 ? '' : 's') + (nLive ? ' · ' + nLive + ' auto text' + (nLive === 1 ? '' : 's') : '') + (nImg ? ' · ' + nImg + ' overlay photo' + (nImg === 1 ? '' : 's') : '')));
 }
 
 function fsAddText(s) {
@@ -747,6 +1055,59 @@ function fsAddText(s) {
   var t = fsAddEl(s.doc, fsMakeText(s.doc, { y: s.doc.h * 0.5 }));
   s.sel = t.id; fsEnsureFont(s, t); fsCommit(s); fsChanged(s);
   var ta = fsQ1(s, '.fs-txt'); if (ta) { try { ta.focus(); ta.select(); } catch (e) { } }
+}
+function fsAddAutoField(s, kind) {
+  var d = s.doc;
+  if (!fsCanAdd(d, 'lt')) { fsToast('Up to ' + FS_MAX_FIELDS + ' auto text fields per frame.'); return; }
+  var existing = fsLiveTextsOf(d);
+  if (!kind) {
+    var hasD = existing.some(function (e) { return /\{date\}/i.test(e.text); });
+    var hasN = existing.some(function (e) { return /\{no\}/i.test(e.text); });
+    var hasT = existing.some(function (e) { return /\{time\}/i.test(e.text); });
+    kind = !hasD ? 'date' : (!hasN ? 'no' : (!hasT ? 'time' : 'event'));
+  }
+  var ys = [0.88, 0.10, 0.93, 0.16, 0.50, 0.82];
+  var yFrac = ys[existing.length % ys.length];
+  var mono = "'Courier New', monospace";
+  var sans = "'Montserrat', sans-serif";
+  var sz = Math.max(12, Math.round(d.w * (d.w / d.h <= 0.45 ? 0.062 : 0.042)));
+  var el = fsMakeText(d, {
+    x: d.w / 2,
+    y: d.h * yFrac,
+    size: sz,
+    text: '{' + kind + '}',
+    font: (kind === 'no' || kind === 'time') ? mono : sans,
+    bold: true
+  });
+  el._freshAuto = true;
+  fsAddEl(d, el);
+  s.sel = el.id;
+  fsEnsureFont(s, el);
+  fsCommit(s);
+  fsChanged(s);
+  fsToast('Auto text added — drag it into place, or tap Date / # No. / Time / Event on the right.', 4500);
+}
+function fsApplyTokenChip(s, el, tok) {
+  if (!el || !fsIsText(el)) return;
+  var tag = '{' + tok + '}';
+  var cur = String(el.text || '').trim();
+  if (!fsIsLiveText(el) && fsLiveTextsOf(s.doc).length >= FS_MAX_FIELDS) {
+    fsToast('Up to ' + FS_MAX_FIELDS + ' auto text fields per frame.');
+    return;
+  }
+  if (el._freshAuto || !cur || cur === 'Your text') {
+    el.text = tag;
+    if (el._freshAuto) el._freshAuto = true;
+  } else if (new RegExp('\\{' + tok + '\\}', 'i').test(cur)) {
+    return;
+  } else {
+    el.text = cur + ' · ' + tag;
+    el._freshAuto = false;
+  }
+  fsSyncElLayer(s.doc, el);
+  fsEnsureFont(s, el);
+  fsCommit(s);
+  fsChanged(s);
 }
 function fsAddBox(s, round) {
   var d = s.doc;
@@ -839,9 +1200,9 @@ function fsToggleKw(s) {
 
 // New spots from the artwork: the white / see-through windows, or the windows of one picked colour.
 function fsSetSpots(s, list, key) {
-  var d = s.doc, keepTexts = fsTextsOf(d), keepImgs = fsImgsOf(d);
+  var d = s.doc, keepStat = fsStaticTextsOf(d), keepImgs = fsImgsOf(d), keepLive = fsLiveTextsOf(d);
   var spots = list.slice(0, fsMaxSpots()).map(function (sp) { return fsSpotFromFrame(sp, d.w, d.h); });
-  d.els = spots.concat(keepTexts, keepImgs);
+  d.els = spots.concat(keepStat, keepImgs, keepLive);
   d.key = key || null;
   s.sel = '';
 }
@@ -995,6 +1356,7 @@ function fsBindUi(s) {
     var b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b || b.disabled || s.busy) return;
     var a = b.getAttribute('data-fs'), el = fsSel(s);
     if (b.hasAttribute('data-al')) { if (el && fsIsText(el)) { el.align = b.getAttribute('data-al'); fsCommit(s); fsChanged(s); } return; }
+    if (b.hasAttribute('data-tok')) { if (el && fsIsText(el)) fsApplyTokenChip(s, el, b.getAttribute('data-tok')); return; }
     if (b.hasAttribute('data-shape')) {
       if (el && fsIsSpot(el)) {
         if (b.getAttribute('data-shape') === 'circle') { var m = Math.min(el.w, el.h); el.w = m; el.h = m; el.round = true; } else el.round = false;
@@ -1015,6 +1377,7 @@ function fsBindUi(s) {
       case 'save': fsSave(s, false); break;
       case 'savecopy': fsSave(s, true); break;
       case 'addtext': fsAddText(s); break;
+      case 'addauto': fsAddAutoField(s, ''); break;
       case 'addbox': fsAddBox(s, false); break;
       case 'addcircle': fsAddBox(s, true); break;
       case 'addimg': fsQ1(s, '.fs-imgfile').click(); break;
@@ -1045,9 +1408,24 @@ function fsBindUi(s) {
   });
   function onInput(sel, fn, commitNow) {
     var n = fsQ1(s, sel); if (!n) return;
-    n.addEventListener('input', function () { var el = fsSel(s); if (!el) return; fn(el, n); fsChanged(s); if (commitNow) fsCommit(s); else fsCommitSoon(s); });
+    var handler = function () { var el = fsSel(s); if (!el) return; fn(el, n); fsChanged(s); if (commitNow) fsCommit(s); else fsCommitSoon(s); };
+    n.addEventListener('input', handler);
+    if (n.tagName && n.tagName.toLowerCase() === 'select') n.addEventListener('change', handler);
   }
-  onInput('.fs-txt', function (el, n) { el.text = n.value; });
+  onInput('.fs-txt', function (el, n) {
+    var wasLive = fsIsLiveText(el);
+    el.text = n.value;
+    el._freshAuto = false;
+    var nowLive = fsIsLiveText(el);
+    if (nowLive && !wasLive && fsLiveTextsOf(s.doc).length > FS_MAX_FIELDS) {
+      fsToast('Up to ' + FS_MAX_FIELDS + ' auto text fields per frame.');
+    }
+    if (wasLive !== nowLive) fsSyncElLayer(s.doc, el);
+  });
+  onInput('.fs-ds', function (el, n) { el.ds = n.value === 'event' ? 'event' : 'today'; }, true);
+  onInput('.fs-df', function (el, n) { el.df = fsValidOpt(FS_DATE_FMTS, n.value, 'mdy2'); }, true);
+  onInput('.fs-nf', function (el, n) { el.nf = fsValidOpt(FS_NO_FMTS, n.value, 'hash4'); }, true);
+  onInput('.fs-tf', function (el, n) { el.tf = fsValidOpt(FS_TIME_FMTS, n.value, '12h'); }, true);
   onInput('.fs-font', function (el, n) { el.font = n.value; }, true);
   onInput('.fs-tsize', function (el, n) { var v = fsNum(n.value, el.size); if (v >= 8) el.size = fsClamp(v, 8, s.doc.w * 0.6); });
   onInput('.fs-tcol', function (el, n) { el.color = n.value; });
@@ -1091,6 +1469,13 @@ function fsBuildDom(s) {
   fsQ1(s, '.fs-txsw').innerHTML = fsSwatches(FS_TXT_SWATCHES, 'fs-sw-tx');
   var fo = fsQ1(s, '.fs-font'), fl = fsFonts();
   fl.forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; op.style.fontFamily = o[0]; fo.appendChild(op); });
+  var fillOpts = function (sel, list) {
+    var el = fsQ1(s, sel); if (!el) return;
+    list.forEach(function (p) { var op = document.createElement('option'); op.value = p[0]; op.textContent = p[1]; el.appendChild(op); });
+  };
+  fillOpts('.fs-df', FS_DATE_FMTS);
+  fillOpts('.fs-nf', FS_NO_FMTS);
+  fillOpts('.fs-tf', FS_TIME_FMTS);
   var sz = fsQ1(s, '.fs-size');
   FS_PRESETS.forEach(function (p) { var op = document.createElement('option'); op.value = p.id; op.textContent = p.name; sz.appendChild(op); });
   fsQ1(s, '.fs-name').value = s.name || '';
@@ -1131,10 +1516,13 @@ async function fsOpen(opts) {
         s.arts.art0 = { img: own, id: f.id, url: '', name: f.name || 'Frame picture' }; doc.artTok = 'art0';
         doc.key = f.key || null;
         doc.els = f.spots.map(function (sp) { return fsSpotFromFrame(sp, doc.w, doc.h); });
-        if (s.name && !/\(edited\)$/i.test(s.name)) s.name = (s.name + ' (edited)').slice(0, 40);
       }
       s.doc = doc; s.artSeq = 0;
       fsLoadOverlays(s, f);
+      fsFrameFieldsList(f).forEach(function (fd) {
+        var fe = fsFieldFromFrame(fd, doc.w, doc.h);
+        if (fe) fsAddEl(doc, fe);
+      });
     } else {
       var preset = fsPresetById(opts.size) || FS_PRESETS[0];
       s.doc = fsNewDoc(preset);
@@ -1215,8 +1603,16 @@ async function fsRenderExport(s) {
     x.restore();
   }
   if (punched) { x.imageSmoothingEnabled = true; x.drawImage(punched, 0, 0); pbReleaseCanvasSafe(punched); }
-  fsTextsOf(d).forEach(function (t) { if (String(t.text || '').trim()) fsDrawText(x, t, k); });
+  fsStaticTextsOf(d).forEach(function (t) { if (String(t.text || '').trim()) fsDrawText(x, t, k); });
   return { canvas: out, w: EW, h: EH, spots: spots };
+}
+// Uploaded Canva PNG where only live auto-texts, overlays, photo spots or window colour changed: update in place (no duplicate, no PNG re-encode).
+function fsCanSaveInPlace(s, src) {
+  if (!s || !src || s.studioMade) return false;
+  var d = s.doc;
+  if (!d || d.bg || d.w !== src.w || d.h !== src.h) return false;
+  if (d.artTok !== 'art0' || !s.arts || !s.arts.art0 || s.arts.art0.id !== src.id) return false;
+  return !fsStaticTextsOf(d).some(function (t) { return !!String(t.text || '').trim(); });
 }
 function fsPng(cv) {                                       // PNG, shrunk a little at a time if it is over the server's limit
   var url = cv.toDataURL('image/png'), c = cv, tries = 0;
@@ -1271,12 +1667,44 @@ async function fsSave(s, asCopy) {
   fsFlush(s);
   var d = s.doc;
   if (!fsSpotsOf(d).length) { fsToast('Add at least one photo box first (▭ Photo box).', 4500); return; }
-  var src = s.srcId ? frameById(s.srcId) : null, replace = !!(src && s.studioMade && !asCopy);
-  if (!replace && myFrames.length >= MAX_FRAMES) { fsToast('Up to ' + MAX_FRAMES + ' frames: remove one first.', 5000); return; }
+  var src = s.srcId ? frameById(s.srcId) : null;
+  var inPlace = !!(src && !asCopy && fsCanSaveInPlace(s, src));
+  var replace = !!(src && s.studioMade && !asCopy);
+  if (!inPlace && !replace && myFrames.length >= MAX_FRAMES) { fsToast('Up to ' + MAX_FRAMES + ' frames: remove one first.', 5000); return; }
   s.busy = true; s.root.classList.add('fs-busy'); fsMsg(s, 'Saving…');
   var out = null;
   try {
     fsCompact(d);
+    var fields = fsFieldsOut(d);
+    var name = String(s.name || '').trim().slice(0, 40) || 'My frame';
+    if (inPlace) {
+      var spots = fsSpotsOf(d).map(function (e) { return fsSpotToFrame(e, d.w, d.h); });
+      var ovs = await fsOverlaysOut(s);
+      var spotsChanged = JSON.stringify(src.spots || []) !== JSON.stringify(spots) || JSON.stringify(src.key || null) !== JSON.stringify(d.key || null);
+      src.name = name;
+      src.spots = spots;
+      if (d.key && d.key.c) src.key = { c: d.key.c.slice(), t: d.key.t }; else delete src.key;
+      src.overlays = ovs;
+      if (fields.length) src.fields = fields; else delete src.fields;
+      try {
+        if (!src.color && fsImgsOf(d).some(function (e) { var im = fsImgSrc(s, e); return !!im && frameHasColour(im); })) {
+          src.color = true;
+          if (typeof tierSplitOn === 'function' && tierSplitOn() && src.tier !== 'receipt') src.tier = 'photo';
+        }
+      } catch (e) { }
+      src.savedAt = Math.max(Date.now(), (src.savedAt || 0) + 1);
+      if (spotsChanged) { try { if (typeof dropFrameCache === 'function') dropFrameCache(src.id); } catch (e) { } }
+      activeFrameId = src.id; setupActiveFrameId = src.id; setupLayout = 'myframe'; layoutPicked = true;
+      try { spotEdit = null; layoutEdit = null; selFrameOv = -1; } catch (e) { }
+      if (typeof layTabSet === 'function') layTabSet('frames');
+      framesChanged({ layout: 'myframe' });
+      fsFree(s);
+      fsToast('“' + name + '” saved.', 4000);
+      return;
+    }
+    if (!replace && !asCopy && src && !s.studioMade && name === (src.name || '') && !/\(edited\)$/i.test(name)) {
+      name = (name + ' (edited)').slice(0, 40);
+    }
     out = await fsRenderExport(s);
     var hasCol = false; try { hasCol = frameHasColour(out.canvas); } catch (e) { }
     var ovs = await fsOverlaysOut(s);
@@ -1285,8 +1713,8 @@ async function fsSave(s, asCopy) {
     var art = fsArtOf(s), baseId = '';
     if (art) { if (!art.id) art.id = await addAsset(art.url, null, art.img); baseId = art.id; }
     var id = await addAsset(png.url, null, null);
-    var name = String(s.name || '').trim().slice(0, 40) || 'My frame';
     var nf = { id: id, name: name, w: png.w, h: png.h, spots: out.spots, overlays: ovs, savedAt: Date.now(), color: hasCol };
+    if (fields.length) nf.fields = fields;
     nf.tier = src && src.tier ? src.tier : 'all';
     if (hasCol && typeof tierSplitOn === 'function' && tierSplitOn() && nf.tier !== 'receipt') nf.tier = 'photo';
     if (src) {
@@ -1326,7 +1754,7 @@ async function fsSave(s, asCopy) {
   }
 }
 
-/* ---- the two doors into the studio, added to the Layout step ---- */
+/* ---- the doors into the studio + subtle live-field summary chip on Setup > Layout ---- */
 function fsDecorateFramesGrid() {                          // the "Create in app" card next to "Add frame"
   var grid = document.querySelector('#layoutGrid .lay-group-frames .layout-grid');
   if (!grid || grid.querySelector('.fs-create-card')) return;
@@ -1341,7 +1769,41 @@ function fsAddEditButton(btns, f, before) {                // "Edit design" in t
   if (!btns || !f) return;
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'action-btn mini primary'; b.textContent = '🎨 Edit design';
-  b.title = 'Add text, move, rotate and copy things on this frame, and find its photo spots';
+  b.title = 'Add text, auto date or print number (#0001), overlays, and photo spots on this frame';
   b.addEventListener('click', function () { fsOpen({ frameId: f.id }); });
   if (before && before.parentNode === btns) btns.insertBefore(b, before); else btns.appendChild(b);
+}
+function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when this frame already uses live auto-text (zero clutter otherwise)
+  if (!ctxEl || !f) return;
+  var fields = fsFrameFieldsList(f);
+  if (!fields.length) return;
+  var bar = document.createElement('div');
+  bar.className = 'frame-live-bar';
+  var info = document.createElement('span');
+  info.className = 'frame-live-info';
+  info.textContent = '⚡ Auto text: ' + (fsFieldSummary(fields) || (fields.length + ' field' + (fields.length === 1 ? '' : 's')));
+  var acts = document.createElement('span');
+  acts.className = 'frame-live-acts';
+  var ed = document.createElement('button');
+  ed.type = 'button'; ed.className = 'link-btn'; ed.textContent = 'Edit';
+  ed.addEventListener('click', function () { fsOpen({ frameId: f.id }); });
+  acts.appendChild(ed);
+  if (typeof myFrames !== 'undefined' && Array.isArray(myFrames) && myFrames.length > 1) {
+    var cp = document.createElement('button');
+    cp.type = 'button'; cp.className = 'link-btn'; cp.textContent = 'Copy to all frames';
+    cp.title = 'Place the same auto date / print number fields onto all ' + myFrames.length + ' custom frames';
+    cp.addEventListener('click', function () {
+      var sum = fsFieldSummary(fields) || 'auto text';
+      if (!confirm('Copy these auto text fields (' + sum + ') to all ' + myFrames.length + ' custom frames?')) return;
+      myFrames.forEach(function (fr) {
+        if (!fr || fr.id === f.id) return;
+        fr.fields = fsCloneFields(fields);
+      });
+      framesChanged({ layout: 'myframe', touchAll: true });
+      fsToast('Auto text copied to all ' + myFrames.length + ' frames ✓', 3500);
+    });
+    acts.appendChild(cp);
+  }
+  bar.append(info, acts);
+  ctxEl.appendChild(bar);
 }

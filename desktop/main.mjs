@@ -517,6 +517,7 @@ function attachStabilityWatchdogs(targetWin, { primary = false, reloadUrl = ORIG
         markAutoRelaunch({ dataDir: dataDir() });
         isQuitting = true;
         cleanupForExit();
+        try { app.releaseSingleInstanceLock(); } catch { /* ignore */ }
         app.relaunch({ args: relaunchArgs(['--safe-graphics']) });
         app.exit(0);
         return;
@@ -560,6 +561,7 @@ function attachStabilityWatchdogs(targetWin, { primary = false, reloadUrl = ORIG
       markAutoRelaunch({ dataDir: dataDir() });
       isQuitting = true;
       cleanupForExit();
+      try { app.releaseSingleInstanceLock(); } catch { /* ignore */ }
       app.relaunch({ args: relaunchArgs(reason === 'oom' ? [] : ['--safe-graphics']) });
       app.exit(0);
     }
@@ -791,6 +793,7 @@ function wireIpc() {
       setTimeout(() => {
         isQuitting = true;
         cleanupForExit();
+        try { app.releaseSingleInstanceLock(); } catch { /* ignore */ }
         app.relaunch({ args: relaunchArgs(cleanMode === 'on' ? ['--safe-graphics'] : []) });
         app.exit(0);
       }, 150);
@@ -1361,7 +1364,7 @@ app.whenReady().then(async () => {
   initBridge({
     getPort: sharePortNow,
     tokenFile: join(dataDir(), 'tablet-bridge.json'),   // same pairing code after a restart: the tablet reconnects by itself
-    logger: (m) => console.log(m),
+    logger: (m) => { console.log(m); writeCamLogAsync(m); },
     onStatus: (info) => { if (win && !win.isDestroyed()) win.webContents.send('pb4u:bridgeStatus', info); },
     onAction: (act) => { if (win && !win.isDestroyed()) win.webContents.send('pb4u:bridgeAction', act); }
   });
@@ -1421,7 +1424,7 @@ app.whenReady().then(async () => {
   const lanInfo = getLanStationInfo();
   if (lanInfo && lanInfo.port) console.log('[LAN Print Station] port ' + lanInfo.port + ' PIN: ' + lanInfo.pin);
   initHotspot({
-    get: () => (settings.hotspot = settings.hotspot || {}), save: saveSettings, logger: (m) => console.log('[hotspot] ' + m),
+    get: () => (settings.hotspot = settings.hotspot || {}), save: saveSettings, logger: (m) => { console.log('[hotspot] ' + m); writeCamLogAsync('[hotspot] ' + m); },
     dir: app.getPath('userData'),   // where the "hotspot is starting" crash marker lives
     version: VERSION,               // the firewall check is done once per app version on each laptop
     skipAuto: isOnlineMode(),

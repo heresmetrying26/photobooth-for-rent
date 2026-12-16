@@ -19,6 +19,9 @@ import { dirname } from 'node:path';
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_WS_PAYLOAD = 8 * 1024 * 1024;
 const MAX_HTTP_BODY = 32 * 1024 * 1024;
+export const MAX_MEDIA_ITEMS = 60;
+export const MAX_MEDIA_BYTES = 160 * 1024 * 1024;
+export const MAX_WS_BUFFERED = 4 * 1024 * 1024;
 const VIRTUAL_IFACE = /(vEthernet|VirtualBox|VMware|Hyper-V|docker|br-|veth|utun|awdl|llw|bridge|ZeroTier|Tailscale|Loopback|vboxnet|WSL|WireGuard|NordLynx|OpenVPN|TAP-Windows|CloudflareWARP|ProtonVPN|\bwg\d+\b|\btun\d+\b)/i;
 
 let cfg = {
@@ -81,7 +84,10 @@ const camState = {
 };
 
 let lastStateMsg = null;
-const mediaStore = new Map(); // slot -> { type, buf, seq }
+const mediaStore = new Map(); // slot -> { type, buf, seq } (insertion order = LRU, newest last)
+let mediaBytes = 0;
+let maxMediaBytes = MAX_MEDIA_BYTES;
+let maxWsBuffered = MAX_WS_BUFFERED;
 let mediaSeq = Date.now();   // goes into each picture's ?v=; starts at the clock so a restarted laptop never reuses an address the tablet kept
 const pendingShots = new Map(); // reqId -> { resolve, reject, timer }
 const frameWaiters = new Set(); // resolve functions waiting for next frame
@@ -121,6 +127,8 @@ export function initBridge(options = {}) {
     logger: typeof options.logger === 'function' ? options.logger : () => { }
   };
   lastStateMsg = null;
+  maxMediaBytes = (Number.isFinite(Number(options.maxMediaBytes)) && Number(options.maxMediaBytes) > 0) ? Number(options.maxMediaBytes) : MAX_MEDIA_BYTES;
+  maxWsBuffered = (Number.isFinite(Number(options.maxWsBuffered)) && Number(options.maxWsBuffered) > 0) ? Number(options.maxWsBuffered) : MAX_WS_BUFFERED;
   tokenFile = typeof options.tokenFile === 'string' ? options.tokenFile : '';
   if (tokenFile) {
     const saved = loadSavedToken(tokenFile);
@@ -231,6 +239,8 @@ export function renewBridgeToken() {
 // ---------- minimal RFC-6455 WebSocket implementation ----------
 function wsSendFrame(socket, opcode, payloadBuf) {
   if (!socket || socket.destroyed || !socket.writable) return false;
+  // Drop non-close frames when a slow/half-open tablet socket already has megabytes queued in RAM.
+  if (opcode !== 0x8 && Number(socket.writableLength) > maxWsBuffered) return false;
   const payload = Buffer.isBuffer(payloadBuf) ? payloadBuf : Buffer.from(String(payloadBuf || ''), 'utf8');
   const len = payload.length;
   let header;
@@ -272,6 +282,8 @@ function wsClose(socket, code = 1000, reason = '') {
     wsSendFrame(socket, 0x8, b);
   } catch { /* ignore */ }
   try { socket.end(); } catch { /* ignore */ }
+  const kill = setTimeout(() => { try { if (!socket.destroyed) socket.destroy(); } catch { /* ignore */ } }, 1000);
+  if (typeof kill.unref === 'function') kill.unref();
 }
 
 // Copy a masked WebSocket payload out of `buf` (mask at `off`, data after it) and XOR the mask off. Whole 32-bit words
@@ -434,6 +446,8 @@ function pushFrame(buf) {
 export function attachBridgeUpgrade(httpServer) {
   if (!httpServer) return;
   httpServer.on('upgrade', (req, socket) => {
+    const onEarlyErr = () => { try { socket.destroy(); } catch { /* ignore */ } };
+    socket.on('error', onEarlyErr);
     let url;
     try { url = new URL(req.url, 'http://x'); } catch { socket.destroy(); return; }
     const m = /^\/bridge\/([A-Za-z0-9_-]{6,64})\/ws\/?$/.exec(url.pathname);
@@ -504,18 +518,48 @@ export function attachBridgeUpgrade(httpServer) {
 export function pushBridgeState(state) {
   const msg = { type: 'state', state: state || {} };
   lastStateMsg = msg;
-  for (const s of guestSockets) wsSendJson(s, msg);
+  if (guestSockets.size === 0) return 0;
+  const payload = Buffer.from(JSON.stringify(msg), 'utf8');
+  for (const s of guestSockets) wsSendFrame(s, 0x1, payload);
   return guestSockets.size;
 }
 
 export function sendBridgeEvent(ev) {
   if (!ev || typeof ev !== 'object') return 0;
   if (ev.type === 'state') return pushBridgeState(ev.state);
+  if (guestSockets.size === 0) return 0;
+  const payload = Buffer.from(JSON.stringify(ev), 'utf8');
   let n = 0;
   for (const s of guestSockets) {
-    if (wsSendJson(s, ev)) n++;
+    if (wsSendFrame(s, 0x1, payload)) n++;
   }
   return n;
+}
+
+// Immediately tear down detached WebSocket sockets and release cached bridge buffers on server shutdown / relaunch
+// (http.Server.closeAllConnections does not close upgraded sockets).
+export function closeBridgeSockets() {
+  if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
+  const cam = camSocket;
+  camSocket = null;
+  camState.connected = false;
+  camState.latestFrame = null;
+  if (cam) { try { cam.destroy(); } catch { /* ignore */ } }
+  for (const s of [...guestSockets]) {
+    guestSockets.delete(s);
+    try { s.destroy(); } catch { /* ignore */ }
+  }
+  for (const [id, p] of pendingShots) {
+    clearTimeout(p.timer);
+    pendingShots.delete(id);
+    try { p.reject(new Error('Bridge closed')); } catch { /* ignore */ }
+  }
+  for (const resolve of [...frameWaiters]) {
+    frameWaiters.delete(resolve);
+    try { resolve(false); } catch { /* ignore */ }
+  }
+  mediaStore.clear();
+  mediaBytes = 0;
 }
 
 export function sendCamCommand(cmd) {
@@ -551,17 +595,30 @@ function readRawBody(req, maxBytes = MAX_HTTP_BODY) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      chunks.length = 0;
+      reject(err);
+    };
     req.on('data', (c) => {
+      if (settled) return;
       total += c.length;
       if (total > maxBytes) {
-        reject(new Error('Body too large'));
+        fail(new Error('Body too large'));
         try { req.destroy(); } catch { /* ignore */ }
         return;
       }
       chunks.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks, total));
+    });
+    req.on('error', fail);
+    req.on('close', () => { if (!settled && !req.complete) fail(new Error('Request aborted')); });
   });
 }
 
@@ -604,15 +661,21 @@ export async function captureBridgeShot(timeoutMs = 15000) {
 export function setBridgeMedia(slot, contentType, buf) {
   const ct = String(contentType || 'application/octet-stream').split(';')[0].trim();
   const data = Buffer.isBuffer(buf) ? buf : Buffer.from(buf || []);
+  const prev = mediaStore.get(slot);
+  if (prev) {
+    mediaBytes = Math.max(0, mediaBytes - prev.buf.length);
+    mediaStore.delete(slot);
+  }
   if (data.length) {
     mediaSeq++;
     mediaStore.set(slot, { type: ct, buf: data, seq: mediaSeq });
-    if (mediaStore.size > 60) {
-      const oldest = mediaStore.keys().next().value;
-      if (oldest && oldest !== slot) mediaStore.delete(oldest);
+    mediaBytes += data.length;
+    for (const [k, v] of mediaStore) {
+      if (mediaStore.size <= MAX_MEDIA_ITEMS && mediaBytes <= maxMediaBytes) break;
+      if (k === slot) continue;
+      mediaStore.delete(k);
+      mediaBytes = Math.max(0, mediaBytes - v.buf.length);
     }
-  } else {
-    mediaStore.delete(slot);
   }
   return { ok: true, seq: mediaSeq, slot };
 }

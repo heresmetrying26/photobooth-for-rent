@@ -14,7 +14,7 @@ import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import { hotspotInfo } from './hotspot.mjs';
-import { attachBridgeUpgrade, handleBridgeHttp, hasHotspotBridgeClient } from './guest-bridge.mjs';
+import { attachBridgeUpgrade, handleBridgeHttp, hasHotspotBridgeClient, closeBridgeSockets } from './guest-bridge.mjs';
 import { handleLanStationHttp, getLanStationInfo } from './lan-print-station.mjs';
 import { startLanDiscovery, stopLanDiscovery } from './lan-discovery.mjs';
 import { initPayPhone, handlePayPhoneHttp, payPhoneInfo, setPayPhoneProviders, isPayPhonePath } from './pay-phone.mjs';
@@ -4078,4 +4078,13 @@ export function startShareServer() {
     tryNext();
   });
 }
-export function stopShareServer() { stopLanDiscovery(); try { server && server.close(); } catch { /* ignore */ } }
+export function stopShareServer() {
+  stopLanDiscovery();
+  try { closeBridgeSockets(); } catch { /* ignore */ }
+  const s = server;
+  server = null;
+  if (s) {
+    try { if (typeof s.closeAllConnections === 'function') s.closeAllConnections(); } catch { /* ignore */ }
+    try { s.close(); } catch { /* ignore */ }
+  }
+}

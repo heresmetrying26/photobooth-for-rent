@@ -27,6 +27,8 @@ var tabletBridge = {
   stream: null,
   pumpStop: null,
   bgTimer: null,
+  bgSending: false,
+  bgGen: 0,
   mediaSigs: Object.create(null),
   mediaUrls: Object.create(null),
   mediaUploading: Object.create(null),
@@ -368,11 +370,15 @@ async function tabletUploadMediaNow(slot, srcUrl, mime, maxDim, sig) {
     }
     const base = tabletBridgeLocalBase();
     if (!base) return '';
-    const resp = await fetch(base + '/media/' + encodeURIComponent(slot), {
+    const reqInit = {
       method: 'POST',
       headers: { 'content-type': (blob && blob.type) || mime || 'image/jpeg' },
       body: blob
-    });
+    };
+    if (typeof AbortSignal !== 'undefined' && AbortSignal && typeof AbortSignal.timeout === 'function') {
+      reqInit.signal = AbortSignal.timeout(String(slot).indexOf('welvid_') === 0 ? 45000 : 8000);
+    }
+    const resp = await fetch(base + '/media/' + encodeURIComponent(slot), reqInit);
     if (resp.ok) {
       const j = await resp.json();
       const out = '/media/' + encodeURIComponent(slot) + '?v=' + (j.seq || Date.now());
@@ -401,6 +407,7 @@ function openTabletCameraStream() {
     if (!alive) return;
     alive = false;
     try { origStop(); } catch (e) { }
+    try { canvas.width = 0; canvas.height = 0; } catch (e) { }
     if (tabletBridge.stream === stream) tabletBridge.stream = null;
   };
   track.stop = stopAll;
@@ -437,11 +444,15 @@ function openTabletCameraStream() {
           const nextSeq = Number(r.headers.get('x-pb-seq') || 0);
           if (nextSeq) seq = nextSeq;
           const bmp = await createImageBitmap(await r.blob());
-          if (bmp.width !== canvas.width || bmp.height !== canvas.height) {
-            canvas.width = bmp.width; canvas.height = bmp.height;
+          try {
+            if (!alive) return;
+            if (bmp.width !== canvas.width || bmp.height !== canvas.height) {
+              canvas.width = bmp.width; canvas.height = bmp.height;
+            }
+            ctx.drawImage(bmp, 0, 0);
+          } finally {
+            try { bmp.close(); } catch (e) { }
           }
-          ctx.drawImage(bmp, 0, 0);
-          try { bmp.close(); } catch (e) { }
           fails = 0;
         } else {
           await wait(25);
@@ -529,8 +540,10 @@ var bridgeRemoteCanvas = null;
 function syncRemoteFrameToBridge(active, bgActive) {
   if (active && tabletGuestOpen() && tabletBridge.port) {
     if (!tabletBridge.bgTimer) {
+      const myGen = ((tabletBridge.bgGen || 0) + 1) | 0;
+      tabletBridge.bgGen = myGen;
       tabletBridge.bgTimer = setInterval(() => {
-        if (!tabletGuestOpen() || !tabletBridge.port || tabletBridge.bgSending) return;
+        if (tabletBridge.bgGen !== myGen || !tabletGuestOpen() || !tabletBridge.port || tabletBridge.bgSending) return;
         const lutCv = (typeof lutLive !== 'undefined' && lutLive && lutLive.canvas && lutLive.canvas.style.display !== 'none') ? lutLive.canvas : null;
         const bgCv = (bgActive && typeof bgLive !== 'undefined' && bgLive && bgLive.canvas && bgLive.canvas.style.display !== 'none') ? bgLive.canvas : null;
         const src = lutCv || bgCv || (typeof camFrameSource === 'function' ? camFrameSource() : null);
@@ -539,30 +552,53 @@ function syncRemoteFrameToBridge(active, bgActive) {
         const sh = src.videoHeight || src.height || 0;
         if (!sw || !sh) return;
         let outCanvas = src;
-        if (src !== bgCv && src !== lutCv) {
+        if ((src !== bgCv && src !== lutCv) || Math.max(sw, sh) > 720) {
           if (!bridgeRemoteCanvas) bridgeRemoteCanvas = document.createElement('canvas');
           const scale = Math.min(1, 720 / Math.max(sw, sh));
-          bridgeRemoteCanvas.width = Math.max(1, Math.round(sw * scale));
-          bridgeRemoteCanvas.height = Math.max(1, Math.round(sh * scale));
-          bridgeRemoteCanvas.getContext('2d').drawImage(src, 0, 0, bridgeRemoteCanvas.width, bridgeRemoteCanvas.height);
+          const tw = Math.max(1, Math.round(sw * scale));
+          const th = Math.max(1, Math.round(sh * scale));
+          if (bridgeRemoteCanvas.width !== tw || bridgeRemoteCanvas.height !== th) {
+            bridgeRemoteCanvas.width = tw;
+            bridgeRemoteCanvas.height = th;
+          }
+          const rctx = bridgeRemoteCanvas.getContext('2d', { alpha: false }) || bridgeRemoteCanvas.getContext('2d');
+          if (!rctx) return;
+          rctx.drawImage(src, 0, 0, tw, th);
           outCanvas = bridgeRemoteCanvas;
         }
         tabletBridge.bgSending = true;
         try {
           outCanvas.toBlob((b) => {
+            if (tabletBridge.bgGen !== myGen || !tabletBridge.bgTimer) {
+              if (tabletBridge.bgGen === myGen) tabletBridge.bgSending = false;
+              return;
+            }
             const base = tabletBridgeLocalBase();
             if (!b || !base) { tabletBridge.bgSending = false; return; }
-            fetch(base + '/media/remoteFrame', {
-              method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: b
-            }).catch(() => { }).finally(() => { tabletBridge.bgSending = false; });
+            const reqInit = { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: b };
+            if (typeof AbortSignal !== 'undefined' && AbortSignal && typeof AbortSignal.timeout === 'function') {
+              reqInit.signal = AbortSignal.timeout(5000);
+            }
+            fetch(base + '/media/remoteFrame', reqInit)
+              .catch(() => { })
+              .finally(() => { if (tabletBridge.bgGen === myGen) tabletBridge.bgSending = false; });
           }, 'image/jpeg', 0.72);
-        } catch (e) { tabletBridge.bgSending = false; }
+        } catch (e) { if (tabletBridge.bgGen === myGen) tabletBridge.bgSending = false; }
       }, 75);
     }
-  } else if (tabletBridge.bgTimer) {
-    clearInterval(tabletBridge.bgTimer);
-    tabletBridge.bgTimer = null;
-    tabletBridge.bgSending = false;
+  } else {
+    if (tabletBridge.bgTimer || tabletBridge.bgSending) {
+      if (tabletBridge.bgTimer) {
+        clearInterval(tabletBridge.bgTimer);
+        tabletBridge.bgTimer = null;
+      }
+      tabletBridge.bgGen = ((tabletBridge.bgGen || 0) + 1) | 0;
+      tabletBridge.bgSending = false;
+    }
+    if (bridgeRemoteCanvas) {
+      try { bridgeRemoteCanvas.width = 0; bridgeRemoteCanvas.height = 0; } catch (e) { }
+      bridgeRemoteCanvas = null;
+    }
   }
 }
 
@@ -776,37 +812,49 @@ async function buildAndPushTabletState() {
   let layouts = [];
   try {
   if (pickOpen) {
-    layouts = await Promise.all(pickKeys.map(async (k, i) => {
-      let rawThumb = '';
-      let nm = '';
-      let sh = '';
-      let tag = '';
-      let tagCls = '';
-      if (pickDesignMode) {
-        const srcBtn = pickGrid.children[i];
-        const nmEl = srcBtn && srcBtn.querySelector('.pick-name');
-        const shEl = srcBtn && srcBtn.querySelector('.pick-shots');
-        const tagEl = srcBtn && srcBtn.querySelector('.pick-tier-tag');
-        rawThumb = (srcBtn && srcBtn.querySelector('img') && srcBtn.querySelector('img').src) || '';
-        nm = (nmEl && nmEl.textContent) || (pickDesignsList[i] && pickDesignsList[i].name) || ('Design ' + (i + 1));
-        sh = (shEl && shEl.textContent) || 'Ready';
-        if (tagEl && tagEl.textContent) {
-          tag = tagEl.textContent;
-          tagCls = tagEl.classList.contains('thermal') ? 'thermal' : (tagEl.classList.contains('color') ? 'color' : '');
+    const pickOut = new Array(pickKeys.length);
+    let pickNext = 0;
+    const pickWorker = async () => {
+      while (pickNext < pickKeys.length) {
+        const i = pickNext++;
+        const k = pickKeys[i];
+        let rawThumb = '';
+        let nm = '';
+        let sh = '';
+        let tag = '';
+        let tagCls = '';
+        if (pickDesignMode) {
+          const srcBtn = pickGrid.children[i];
+          const nmEl = srcBtn && srcBtn.querySelector('.pick-name');
+          const shEl = srcBtn && srcBtn.querySelector('.pick-shots');
+          const tagEl = srcBtn && srcBtn.querySelector('.pick-tier-tag');
+          rawThumb = (srcBtn && srcBtn.querySelector('img') && srcBtn.querySelector('img').src) || '';
+          nm = (nmEl && nmEl.textContent) || (pickDesignsList[i] && pickDesignsList[i].name) || ('Design ' + (i + 1));
+          sh = (shEl && shEl.textContent) || 'Ready';
+          if (tagEl && tagEl.textContent) {
+            tag = tagEl.textContent;
+            tagCls = tagEl.classList.contains('thermal') ? 'thermal' : (tagEl.classList.contains('color') ? 'color' : '');
+          }
+        } else {
+          rawThumb = layoutThumbUrl(k);
+          nm = pickName(k);
+          const isFr = /^frame:/.test(k);
+          const isPr = /^sheet:/.test(k);
+          const fObj = isFr && typeof frameById === 'function' ? frameById(k.slice(6)) : null;
+          const prObj = isPr && typeof presetById === 'function' ? presetById(k.slice(6)) : null;
+          const nShots = isFr ? frameShotCount(fObj) : (isPr ? presetShotCount(prObj) : (LAYOUT_DEFS[k] ? LAYOUT_DEFS[k].shots : 4));
+          sh = nShots + (nShots === 1 ? ' shot' : ' shots');
         }
-      } else {
-        rawThumb = layoutThumbUrl(k);
-        nm = pickName(k);
-        const isFr = /^frame:/.test(k), isPr = /^sheet:/.test(k);
-        const fObj = isFr && typeof frameById === 'function' ? frameById(k.slice(6)) : null;
-        const prObj = isPr && typeof presetById === 'function' ? presetById(k.slice(6)) : null;
-        const nShots = isFr ? frameShotCount(fObj) : (isPr ? presetShotCount(prObj) : (LAYOUT_DEFS[k] ? LAYOUT_DEFS[k].shots : 4));
-        sh = nShots + (nShots === 1 ? ' shot' : ' shots');
+        const isJpeg = /^data:image\/jpe?g/i.test(rawThumb);
+        const thumb = rawThumb ? await tabletBridgeUploadMedia('lay_' + i + '_' + k.replace(/[^A-Za-z0-9_-]/g, '_'), rawThumb, isJpeg ? 'image/jpeg' : 'image/png', isJpeg ? 0 : 480) : '';
+        pickOut[i] = { k, name: nm, shots: sh, thumb, tag, tagCls };
       }
-      const isJpeg = /^data:image\/jpe?g/i.test(rawThumb);
-      const thumb = rawThumb ? await tabletBridgeUploadMedia('lay_' + i + '_' + k.replace(/[^A-Za-z0-9_-]/g, '_'), rawThumb, isJpeg ? 'image/jpeg' : 'image/png', isJpeg ? 0 : 480) : '';
-      return { k, name: nm, shots: sh, thumb, tag, tagCls };
-    }));
+    };
+    const workers = [];
+    const pickConc = Math.min(3, pickKeys.length);
+    for (let wi = 0; wi < pickConc; wi++) workers.push(pickWorker());
+    await Promise.all(workers);
+    layouts = pickOut;
   }
   } catch (e) {
     soft.push('layout picker: ' + String((e && e.message) || e));
@@ -1540,7 +1588,12 @@ function renderTabletBridgeSetup(info) {
       try { qrGeneration++; } catch (e) { }
       try { if (typeof lastSessionThumbUrl !== 'undefined') lastSessionThumbUrl = ''; } catch (e) { }
       try { if (typeof syncWelcomeLastThumb === 'function') syncWelcomeLastThumb(); } catch (e) { }
-      try { if (Array.isArray(shotCanvases)) shotCanvases = []; } catch (e) { }
+      try {
+        if (Array.isArray(shotCanvases)) {
+          if (typeof pbReleaseShotList === 'function') pbReleaseShotList(shotCanvases);
+          shotCanvases = [];
+        }
+      } catch (e) { }
       if (typeof resetForNextGuest === 'function') resetForNextGuest();
       if (typeof showToast === 'function') showToast('Session deleted.', 2600);
       return;

@@ -20,7 +20,7 @@ const REPO = 'heresmetrying26/photobooth-for-rent';
 const IS_WIN = process.platform === 'win32';
 const IS_WIN_STORE = IS_WIN && !!process.windowsStore;
 const IS_MAC = process.platform === 'darwin';
-let cfg = { server: '', version: '', log: () => {}, notify: () => {} };
+let cfg = { server: '', version: '', log: () => {}, notify: () => {}, beforeInstall: null };
 let st = { latest: '', tag: '', notes: '', date: '', state: 'idle', progress: 0, error: '', file: '' };
 let launched = false, timer = null;
 let lastCheck = { at: 0, offline: false, why: '', code: '' };   // Setup → App updates: when the server last answered, or why it didn't
@@ -74,8 +74,8 @@ function looksOk(f) {
   } catch { return false; }
 }
 
-export function initUpdater({ server, version, log, notify }) {
-  cfg = { server, version, log: log || (() => {}), notify: notify || (() => {}) };
+export function initUpdater({ server, version, log, notify, beforeInstall }) {
+  cfg = { server, version, log: log || (() => {}), notify: notify || (() => {}), beforeInstall: typeof beforeInstall === 'function' ? beforeInstall : null };
   // Microsoft Store manages updates for MSIX/AppX builds (Policy 10.2.5 prohibits external self-updaters).
   if (IS_WIN_STORE) return;
   // Installers of this version or older, left from earlier updates (a newer one is kept: it's reused).
@@ -241,6 +241,7 @@ function showUpdatingNotice() {
 }
 export function installNow() {
   if (!runInstaller(true)) return false;
+  try { if (typeof cfg.beforeInstall === 'function') cfg.beforeInstall(); } catch { /* ignore */ }
   showUpdatingNotice();
   setTimeout(() => app.quit(), 600);
   return true;

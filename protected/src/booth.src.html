@@ -55092,7 +55092,11 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
         if (c && c._pbShotPlaceholder) {
           delete c._pbShotPlaceholder;
           c._thumb = ''; c._thumbA = null;
-        } else c = rotateCameraShotCanvas(c);
+        } else {
+          var _rot = rotateCameraShotCanvas(c);
+          if (_rot !== c) pbReleaseCanvas(c);
+          c = _rot;
+        }
         try { if (typeof webcamMarkShot === 'function') webcamMarkShot(c); } catch (e) { }
         applyBgReplace(c);
         if (filterKey !== 'none' || softSkin || dateStamp || (typeof guestLooksOn !== 'undefined' && guestLooksOn)) {
@@ -59481,7 +59485,12 @@ var gifSlideThemeId = '';     // with slide frame 'ready': the id (in THEMES) of
           try { qrGeneration++; } catch (er) { }
           lastSessionThumbUrl = '';
           try { if (typeof syncWelcomeLastThumb === 'function') syncWelcomeLastThumb(); } catch (er) { }
-          try { if (Array.isArray(shotCanvases)) shotCanvases = []; } catch (er) { }
+          try {
+            if (Array.isArray(shotCanvases)) {
+              if (typeof pbReleaseShotList === 'function') pbReleaseShotList(shotCanvases);
+              shotCanvases = [];
+            }
+          } catch (er) { }
           if (typeof resetForNextGuest === 'function') resetForNextGuest();
           if (typeof showToast === 'function') showToast('Session deleted.', 2600);
         });

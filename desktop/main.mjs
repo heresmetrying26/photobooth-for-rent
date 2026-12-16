@@ -34,6 +34,7 @@ import { freeCamera, guardCamera, stopGuardCamera } from './lib/camfree.mjs';
 import { scanUsb } from './lib/usbscan.mjs';
 import { stopUsbEnum } from './lib/usb-enum.mjs';
 import { readAppLogTail } from './lib/applog.mjs';
+import { DIAG_API_PATHS, forwardDiag } from './lib/diag.mjs';
 import { evaluateGraphicsMode, buildChromiumSwitches, markStartupBegin, markStartupReady, markRunBegin, markRunClean, recordGpuCrash, recordUnresponsive, markAutoRelaunch, canAutoRelaunchNow, describeAppCrash, setManualSafeGraphics, graphicsStatusSummary, createMemoryTracker, SAFE_GFX_CSS } from './lib/stability.mjs';
 import { totalmem, cpus, release as osRelease } from 'node:os';
 import * as U from './lib/updater.mjs';
@@ -399,6 +400,7 @@ async function handle(req) {
     if (p.startsWith('/api/')) {
       if (!L.status().ok) return jsonRes({ error: 'locked', reason: 'invalid' }, 401);
       if (p === '/api/camdiag' && req.method === 'POST') return await camDiagForward(req);
+      if (DIAG_API_PATHS.has(p) && req.method === 'POST') return await forwardDiag(net.fetch.bind(net), L.SERVER, req, p);
       if (p === '/api/setup' && req.method === 'POST') return await handleSetupRequest(req);
       if (isOnlineMode() && CLOUD_API_PATHS.has(p)) return await cloudApiForward(req, p + url.search);
       return await handleApi(req, p);

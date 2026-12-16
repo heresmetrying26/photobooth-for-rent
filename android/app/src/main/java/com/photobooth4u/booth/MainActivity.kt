@@ -1588,8 +1588,8 @@ class MainActivity : AppCompatActivity() {
             host.contains("script.google.com") || host.contains("drive.google.com")
         ) {
             // When internet is available, allow /api/setup (for syncing setup, profiles, themes and assets),
-            // /api/camdiag, /api/printerdiag and /api/updates. Vouchers (/api/pay) and print counts (/api/prints) stay separate per device.
-            if (isNetworkAvailable() && (path.startsWith("/api/setup") || path.startsWith("/api/camdiag") || path.startsWith("/api/printerdiag") || path.startsWith("/api/updates") || path.startsWith("/api/ticket") || path.startsWith("/api/gdrive") || path.startsWith("/api/station-mail"))) {
+            // /api/camdiag, /api/printerdiag, /api/diagmail, /api/ipaddiag and /api/updates. Vouchers (/api/pay) and print counts (/api/prints) stay separate per device.
+            if (isNetworkAvailable() && (path.startsWith("/api/setup") || path.startsWith("/api/camdiag") || path.startsWith("/api/printerdiag") || path.startsWith("/api/diagmail") || path.startsWith("/api/ipaddiag") || path.startsWith("/api/updates") || path.startsWith("/api/ticket") || path.startsWith("/api/gdrive") || path.startsWith("/api/station-mail"))) {
                 return null
             }
             return webResponse(

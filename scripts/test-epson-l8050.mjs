@@ -1076,4 +1076,132 @@ await atest('iPad: a print that never reached the printer is sent once more afte
   assert.ok(r.err && r.c.raw === 2, 'only one extra send');
 });
 
+// Client 2026-12-15: iPad + Epson L8050 on Android hotspot — printEscpr timed out after ~23 s and fell back to AirPrint,
+// which covered the real Wi-Fi error behind "No AirPrint Printers Found" (L8050 does not support AirPrint). Also wire up
+// native iPad Wi-Fi printer discovery (Bonjour + Epson ENPC UDP 3289 + SNMP UDP 161 + active Wi-Fi Direct gateway).
+test('iPad: skip misleading AirPrint fallback when a direct non-AirPrint Wi-Fi printer fails', () => {
+  const html = assemble().html;
+  const fnMatch = html.match(/function iosSkipAirPrintFallback\(p\) \{[\s\S]*?\n      \}/);
+  assert.ok(fnMatch, 'iosSkipAirPrintFallback found in booth page');
+  const mk = (ios) => new Function('IOS_APP', 'isEpsonL8050', 'epsonLNetPrinter', fnMatch[0] + '; return iosSkipAirPrintFallback;')(
+    ios,
+    (p) => !!(p && (String(p.epsonModel || '').toUpperCase() === 'L8050' || /(?:^|[^A-Za-z0-9])L8050(?![0-9])/i.test(String(p.name || '')))),
+    (p) => !!(p && p.ip && !p.usb && !p.dialog && /\bL\s?8050\b/i.test(String(p.name || '')))
+  );
+  const onIpad = mk(true);
+  const onAndroid = mk(false);
+
+  assert.equal(onIpad({ ip: '192.168.223.1', name: 'EPSON L8050 Series', escpr: true }), true, 'L8050 Wi-Fi Direct skips AirPrint');
+  assert.equal(onIpad({ ip: '192.168.43.25', name: 'EPSON L8050 Series', ipp: true }), true, 'L8050 on hotspot/router skips AirPrint');
+  assert.equal(onIpad({ ip: '192.168.1.50', name: 'Epson L3250', escpr: true }), true, 'ESC/P-R printer skips AirPrint');
+  assert.equal(onIpad({ ip: '10.182.249.178', name: 'Receipt (10.182.249.178)', raw: true }), true, 'raw LAN receipt printer skips AirPrint');
+  assert.equal(onIpad({ ip: '192.168.223.1', name: 'Wi-Fi printer', ipp: true }), true, '192.168.223.x Wi-Fi Direct skips AirPrint');
+  assert.equal(onIpad({ ip: '192.168.1.40', name: 'Canon G4010', ipp: true }), false, 'generic router IPP printer may still use AirPrint fallback');
+  assert.equal(onIpad({ ip: 'ios:airprint', name: 'AirPrint', dialog: true }), false, 'explicit AirPrint selection untouched');
+  assert.equal(onAndroid({ ip: '192.168.223.1', name: 'EPSON L8050 Series', escpr: true }), false, 'Android keeps its print dialog fallback');
+
+  // All four fallback call sites check iosSkipAirPrintFallback (main unqueued, main queued via queuedPrintFailed, Arrange & Print, Rush ID)
+  const matches = html.match(/if \(iosSkipAirPrintFallback\(wf\)\)/g) || [];
+  assert.equal(matches.length, 3, 'main print, Arrange & Print, and Rush ID all guard AirPrint fallback');
+  assert.ok(/function queuedPrintFailed\(why, all, paper, printer\) \{\s*if \(iosSkipAirPrintFallback\(printer\)\)/.test(html), 'queuedPrintFailed guards AirPrint fallback on iPad');
+  assert.ok(/queuedPrintFailed\(\(wp\.usb \? 'USB' : 'Wi-Fi'\) \+ ' print failed: ' \+ \(\(wErr && wErr\.message\) \|\| wErr\), all, paper, wp\)/.test(html), 'wFail passes wp to queuedPrintFailed');
+  // Diagnostics black box records Wi-Fi print job outcome, timeout, printer warnings, and manual IP adds
+  assert.ok(/Wi-Fi print job ' \+ \(r\.ok \? \('finished OK/.test(html), '__PBNetResult records Wi-Fi print job OK/FAILED in pbDiag');
+  assert.ok(/timed out waiting for app or printer/.test(html), 'wifiJob timeout records FAILED in pbDiag');
+  assert.ok(/Printer warning: /.test(html), '__PBIppWarn records printer warnings in pbDiag');
+  assert.ok(/Printer added by address /.test(html), 'manual add-by-IP logs address and device IP in pbDiag');
+});
+
+test('iPad: native Wi-Fi printer scan (Bonjour + Epson ENPC UDP 3289 + SNMP) and gated Find button', () => {
+  const html = assemble().html;
+  const plist = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'Info.plist'), 'utf8');
+  const vc = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'ViewController.swift'), 'utf8');
+  const escpr = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'EscprLpdPrint.swift'), 'utf8');
+
+  assert.ok(plist.includes('<string>_ipp._tcp</string>'), 'Info.plist lists _ipp._tcp');
+  assert.ok(plist.includes('<string>_printer._tcp</string>'), 'Info.plist lists _printer._tcp');
+  assert.ok(plist.includes('<string>_pdl-datastream._tcp</string>'), 'Info.plist lists _pdl-datastream._tcp');
+
+  assert.ok(escpr.includes('static func discoverEpsonEnpc('), 'EscprLpdPrint has Epson ENPC discovery');
+  assert.ok(escpr.includes('port: 3289') && escpr.includes('0x45, 0x50, 0x53, 0x4F, 0x4E, 0x51') && escpr.includes('0x45, 0x50, 0x53, 0x4F, 0x4E, 0x71'), 'ENPC uses UDP 3289 EPSONQ/EPSONq');
+  assert.ok(escpr.includes('SO_BROADCAST') && escpr.includes('IP_BOUND_IF'), 'UDP broadcast binds to Wi-Fi interface');
+  assert.ok(escpr.includes('static func discoverSnmpPrinters('), 'EscprLpdPrint has SNMP UDP 161 broadcast discovery');
+  assert.ok(escpr.includes('static func wifiDirectCandidateIps('), 'EscprLpdPrint checks active Wi-Fi Direct gateway');
+
+  assert.ok(vc.includes('supportsScan: function() { return true; }'), 'iOS JS bridge advertises native scan support');
+  assert.ok(vc.includes("prompt('__PBNet_scan_sync__', '')"), 'iOS JS bridge invokes sync scan prompt');
+  assert.ok(vc.includes('case "__PBNet_scan_sync__":'), 'ViewController handles __PBNet_scan_sync__');
+  assert.ok(vc.includes('IppNet.discoverBonjourPrinters(') && vc.includes('PrinterProbe.discoverEpsonEnpc(') && vc.includes('PrinterProbe.discoverSnmpPrinters('), 'startNetPrinterScan runs Bonjour + ENPC + SNMP');
+  assert.ok(vc.includes('"scanning": isNetScanning()'), 'tcpPrintersListJson reports live scanning flag');
+  assert.ok(vc.includes("window.dispatchEvent(new Event('pb-net-change'))"), 'pushNetPrintersState notifies page immediately');
+
+  // Booth page gates the Find button on supportsScan() so older iPad app versions (e.g. 1.1.92) keep it hidden.
+  assert.ok(/function iosCanScanPrinters\(\)/.test(html), 'booth page defines iosCanScanPrinters');
+  assert.ok(/fb\.style\.display = \(IOS_APP && !iosScan\) \? 'none' : ''/.test(html), 'Find button hidden on old iPad apps, shown when supportsScan is true');
+  assert.ok(/window\.addEventListener\('pb-net-change'/.test(html), 'booth page listens for pb-net-change live scan updates');
+});
+
+test('iPad + Epson L8050 Plan A (pocket router + Offline QR) & Plan B (Cellular Blank Router + Wi-Fi Direct): Swift, UI & guide', () => {
+  const html = assemble().html;
+  const pbl = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'PBLocal.swift'), 'utf8');
+  const vc = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'ViewController.swift'), 'utf8');
+  const escpr = readFileSync(join(ROOT, 'ios', 'photobooth4u', 'EscprLpdPrint.swift'), 'utf8');
+  const guide = readFileSync(join(ROOT, 'public', 'how-to-ipad-epson-l8050', 'index.html'), 'utf8');
+  const kb = readFileSync(join(ROOT, 'netlify', 'lib', 'support-kb.mjs'), 'utf8');
+
+  // 1. Plan classifier runtime behavior (including port suffixes & unreachable / AP-isolation guard)
+  const fnMatch = html.match(/function ipadPrintQrPlan\(myIp, printerIp, cellular, reachable\) \{[\s\S]*?\n      \}/);
+  assert.ok(fnMatch, 'ipadPrintQrPlan found in booth page');
+  const planFn = new Function(wdSub + fnMatch[0] + '; return ipadPrintQrPlan;')();
+  assert.equal(planFn('', '192.168.0.105', false).mode, 'no-wifi', 'no Wi-Fi');
+  assert.equal(planFn('192.168.1.20', '192.168.0.105', false).mode, 'mismatch', 'different subnet');
+  assert.equal(planFn('192.168.0.101', '192.168.0.105:515', false, true).mode, 'plan-a', 'Plan A pocket router + Offline QR (strips :port)');
+  assert.equal(planFn('192.168.223.10', '192.168.223.1:9100', true, true).mode, 'plan-b', 'Plan B Cellular Blank Router + Wi-Fi Direct');
+  assert.equal(planFn('192.168.223.3', '192.168.223.1', false, true).mode, 'direct-only', 'Wi-Fi-only on DIRECT- warns Offline QR blocked');
+  const iso = planFn('172.20.10.3', '172.20.10.5', false, false);
+  assert.equal(iso.mode, 'unreachable', 'same subnet but unreachable does NOT claim Plan A ready');
+  assert.equal(iso.ok, false, 'unreachable sets ok=false');
+  assert.match(iso.msg, /AP isolation|blocking|block devices/i, 'unreachable on hotspot/router mentions AP isolation');
+  const wdUnreach = planFn('192.168.223.10', '192.168.223.1', true, false);
+  assert.equal(wdUnreach.mode, 'unreachable', 'unreachable on DIRECT- does NOT claim Plan B active');
+  assert.equal(wdUnreach.ok, false, 'unreachable on DIRECT- sets ok=false');
+
+  // 1b. iosCanScanPrinters runtime check: old iPad 1.1.92 (no supportsScan) vs new iPad vs Android
+  const scanFnMatch = html.match(/function iosCanScanPrinters\(\) \{[\s\S]*?\n      \}/);
+  assert.ok(scanFnMatch, 'iosCanScanPrinters found in booth page');
+  const runScanCheck = (ios, netObj) => new Function('IOS_APP', 'window', scanFnMatch[0] + '; return iosCanScanPrinters();')(ios, { __PBNet: netObj });
+  assert.equal(runScanCheck(true, { list: () => '{}', scan: () => {} }), false, 'old iPad 1.1.92 (no supportsScan) hides Find button');
+  assert.equal(runScanCheck(true, { supportsScan: () => true }), true, 'new iPad (supportsScan=true) shows Find button');
+  assert.equal(runScanCheck(false, { supportsScan: () => true }), false, 'non-iPad returns false');
+
+  // 1c. wdJoinRender hides auto-join inputs when __PBJoinWifi is absent (older iPad builds) while keeping Plan B help visible
+  assert.ok(html.includes('id="wdJoinAutoRow"') && html.includes('id="wdJoinAutoHint"'), 'wdJoinBox wraps auto-join inputs for gating');
+  assert.ok(/if \(autoRow\) autoRow\.style\.display = canAutoJoin \? 'flex' : 'none'/.test(html), 'wdJoinRender hides auto-join inputs when __PBJoinWifi is absent');
+
+  // 2. Swift cellular detection, bidirectional LPD<->Raw fallback, ENPC re-find, RFC 2790 SNMP status, checkPrinter bridge
+  assert.ok(pbl.includes('path.usesInterfaceType(.cellular)') && pbl.includes('func isCellular() -> Bool'), 'PBLocal tracks Cellular default route');
+  assert.ok(vc.includes('window.__pbIosCellular=') && vc.includes('isCellular: function()'), 'ViewController pushes __pbIosCellular to JS');
+  assert.ok(escpr.includes('static func snmpPrinterStatus(ip: String)') && escpr.includes('out of paper') && escpr.includes('paper jam'), 'EscprLpdPrint checks RFC 2790/3805 SNMP printer status');
+  assert.ok(escpr.includes('(b1 & 0x80) != 0') && escpr.includes('paper tray missing') && escpr.includes('(b1 & 0x04) != 0') && escpr.includes('paper tray empty'), 'SNMP byte 1 uses RFC 2790 bit 8 (0x80) inputTrayMissing and bit 13 (0x04) inputTrayEmpty');
+  assert.ok(escpr.includes('Could not reach LPD print queue on \\(ip):\\(port)') && /Could not reach LPD print queue[^\n]*unreached: true/.test(escpr), 'LPD pre-data queue rejection allows Raw 9100 fallback');
+  assert.ok(vc.includes('let enpcIps = PrinterProbe.discoverEpsonEnpc(timeout: 2.0)'), 'sendEscprPrint falls back to ENPC UDP 3289 re-find');
+  assert.ok(vc.includes('try EscprNet.netRawStream(ip: host, port: rawPort') && /try EscprNet\.netLpdStream[\s\S]*?catch let f as EscprNet\.Failure where f\.unreached[\s\S]*?try EscprNet\.netRawStream/.test(vc), 'sendEscprPrint falls back LPD 515 -> Raw 9100 on unreached');
+  assert.ok(vc.includes('PrinterProbe.snmpPrinterStatus(ip: activeHost)'), 'sendEscprPrint appends SNMP hardware faults on failure');
+  assert.ok(vc.includes('name: "pbCheckPrinter"') && vc.includes('checkPrinter: function(ip)') && vc.includes('private func handleCheckPrinter(') && vc.includes('host.isEmpty ? PrinterProbe.PortResult()'), 'pbCheckPrinter health check bridge wired with empty-host fast path');
+
+  // 3. Booth UI, guide & support KB anchor integrity
+  assert.ok(html.includes('id="wifiReadyCheckBtn"') && html.includes('id="wifiReadyBox"'), 'Setup > Printer has Check Printer & QR Ready button and readout');
+  assert.ok(html.includes('id="wdPlanBHelp"') && html.includes('192.168.223.10'), 'Setup > Printer includes Plan B Cellular Blank Router tip');
+  assert.ok(/Plan B active \(Wi-Fi Direct \+ Cellular\)/.test(html) && /Epson blocks guests’ phones from opening Offline QR on DIRECT-/.test(html), 'Setup > Share warns on DIRECT- Wi-Fi and confirms Plan B');
+  assert.ok(guide.includes('id="cellular"') && guide.includes('href="#cellular"') && guide.includes('192.168.223.10') && guide.includes('Find Wi-Fi printers'), 'iPad L8050 guide covers both Plan A and Plan B with jump link');
+  const kbSectionLine = kb.match(/\/how-to-ipad-epson-l8050\/\s*Sections:\s*([^\n]+)/);
+  assert.ok(kbSectionLine, 'support-kb.mjs lists iPad L8050 guide sections');
+  for (const m of kbSectionLine[1].matchAll(/#([a-z0-9-]+)/gi)) {
+    assert.ok(guide.includes('id="' + m[1] + '"'), 'guide contains anchor #' + m[1] + ' listed in support-kb.mjs');
+  }
+  for (const m of guide.matchAll(/href="#([a-z0-9-]+)"/gi)) {
+    assert.ok(guide.includes('id="' + m[1] + '"'), 'guide internal link #' + m[1] + ' resolves to a real section id');
+  }
+});
+
 console.log(passed + ' passed' + (process.exitCode ? ', some FAILED' : ''));

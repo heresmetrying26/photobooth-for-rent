@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import UIKit
 import CoreGraphics
 import ImageIO
@@ -1330,6 +1331,120 @@ enum PrinterProbe {
         return ""
     }
 
+    /// Parses the first SNMP GetResponse varbind value (tag 0x02 INTEGER or 0x04 OCTET STRING) as raw bytes.
+    private static func snmpParseFirstValue(_ pkt: Data) -> (tag: UInt8, bytes: [UInt8])? {
+        let buf = [UInt8](pkt)
+        let len = buf.count
+        func readLen(_ i: Int) -> (Int, Int)? {
+            guard i < len else { return nil }
+            let b = Int(buf[i])
+            if (b & 0x80) == 0 { return (b, i + 1) }
+            let n = b & 0x7F
+            guard n >= 1 && n <= 2 && i + 1 + n <= len else { return nil }
+            var v = 0
+            for k in 0..<n { v = (v << 8) | Int(buf[i + 1 + k]) }
+            return (v, i + 1 + n)
+        }
+        guard len >= 12, buf[0] == 0x30, let top = readLen(1) else { return nil }
+        var p = top.1
+        let topEnd = min(len, p + top.0)
+        while p < topEnd {
+            let tag = buf[p]
+            guard let lv = readLen(p + 1) else { return nil }
+            let vStart = lv.1
+            let vEnd = min(topEnd, vStart + lv.0)
+            if tag == 0xA2 {
+                var q = vStart
+                var intsSeen = 0
+                while q < vEnd {
+                    let t2 = buf[q]
+                    guard let lv2 = readLen(q + 1) else { return nil }
+                    let s2 = lv2.1
+                    let e2 = min(vEnd, s2 + lv2.0)
+                    if t2 == 0x02 {
+                        intsSeen += 1
+                        if intsSeen == 2 && (lv2.0 != 1 || s2 >= e2 || buf[s2] != 0) { return nil }
+                    } else if t2 == 0x30 {
+                        if s2 < e2 && buf[s2] == 0x30, let lv3 = readLen(s2 + 1) {
+                            var r = lv3.1
+                            let e3 = min(e2, r + lv3.0)
+                            while r < e3 {
+                                let t4 = buf[r]
+                                guard let lv4 = readLen(r + 1) else { return nil }
+                                let s4 = lv4.1
+                                let e4 = min(e3, s4 + lv4.0)
+                                if (t4 == 0x02 || t4 == 0x04) && e4 >= s4 {
+                                    return (t4, Array(buf[s4..<e4]))
+                                }
+                                r = e4
+                            }
+                        }
+                    }
+                    q = e2
+                }
+                return nil
+            }
+            p = vEnd
+        }
+        return nil
+    }
+
+    struct SnmpStatus {
+        let state: String       // "ready" | "printing" | "warmup" | "error" | "unknown"
+        let faults: [String]    // plain-English hardware faults from hrPrinterDetectedErrorState
+        let summary: String
+    }
+
+    /// Queries RFC 2790/3805 hrPrinterStatus.1 & hrPrinterDetectedErrorState.1 over SNMP (UDP :161).
+    /// Returns nil when the printer does not answer SNMP.
+    static func snmpPrinterStatus(ip: String) -> SnmpStatus? {
+        var answered = false
+        var state = "unknown"
+        if let pkt1 = udpRoundTrip(ip: ip, port: 161, payload: snmpBuildGet(oid: [1, 3, 6, 1, 2, 1, 25, 3, 5, 1, 1, 1], reqId: 11), timeout: 0.6),
+           let val1 = snmpParseFirstValue(pkt1), val1.tag == 0x02, !val1.bytes.isEmpty {
+            answered = true
+            var code = 0
+            for b in val1.bytes { code = (code << 8) | Int(b) }
+            switch code {
+            case 3: state = "ready"
+            case 4: state = "printing"
+            case 5: state = "warmup"
+            default: state = "other"
+            }
+        }
+        var faults: [String] = []
+        if let pkt2 = udpRoundTrip(ip: ip, port: 161, payload: snmpBuildGet(oid: [1, 3, 6, 1, 2, 1, 25, 3, 5, 1, 2, 1], reqId: 12), timeout: 0.6),
+           let val2 = snmpParseFirstValue(pkt2), val2.tag == 0x04 {
+            answered = true
+            let b0: UInt8 = val2.bytes.count > 0 ? val2.bytes[0] : 0
+            let b1: UInt8 = val2.bytes.count > 1 ? val2.bytes[1] : 0
+            if (b0 & 0x40) != 0 { faults.append("out of paper") }
+            if (b0 & 0x04) != 0 { faults.append("paper jam") }
+            if (b0 & 0x08) != 0 { faults.append("cover open") }
+            if (b0 & 0x10) != 0 { faults.append("out of ink") }
+            if (b0 & 0x02) != 0 { faults.append("offline") }
+            if (b0 & 0x01) != 0 { faults.append("needs service / ink pad check") }
+            if (b0 & 0x80) != 0 && !faults.contains("out of paper") { faults.append("low paper") }
+            if (b0 & 0x20) != 0 && !faults.contains("out of ink") { faults.append("low ink") }
+            if (b1 & 0x80) != 0 && !faults.contains("out of paper") { faults.append("paper tray missing") }
+            if (b1 & 0x04) != 0 && !faults.contains("out of paper") { faults.append("paper tray empty") }
+        }
+        guard answered else { return nil }
+        let hardFaults = faults.filter { $0 != "low paper" && $0 != "low ink" }
+        if !hardFaults.isEmpty { state = "error" }
+        let summary: String
+        if !faults.isEmpty {
+            summary = "Printer reports: " + faults.joined(separator: ", ")
+        } else if state == "printing" {
+            summary = "Printer is busy printing"
+        } else if state == "warmup" {
+            summary = "Printer is warming up"
+        } else {
+            summary = "Printer is ready"
+        }
+        return SnmpStatus(state: state, faults: faults, summary: summary)
+    }
+
     private static func udpRoundTrip(ip: String, port: UInt16, payload: Data, timeout: TimeInterval) -> Data? {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else { return nil }
         let params = NWParameters.udp
@@ -1514,6 +1629,241 @@ enum PrinterProbe {
             return (web.model, web.vendorHint.isEmpty ? web.model : web.vendorHint)
         }
         return ("", web.vendorHint.isEmpty ? snmp.vendorHint : web.vendorHint)
+    }
+
+    // MARK: - Local Network Printer Discovery (Epson ENPC UDP :3289, SNMP UDP :161, Wi-Fi Direct)
+
+    struct WifiIface {
+        let name: String
+        let ip: String
+        let broadcast: String
+        let ifIndex: Int32
+    }
+
+    /// Returns active IPv4 Wi-Fi / hotspot interfaces (en0, en1, bridge*) with their directed broadcast addresses.
+    static func wifiInterfaces() -> [WifiIface] {
+        var ifaddr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddr) == 0, let firstAddr = ifaddr else { return [] }
+        defer { freeifaddrs(ifaddr) }
+
+        var out: [WifiIface] = []
+        var seen = Set<String>()
+        for ptr in sequence(first: firstAddr, next: { $0.pointee.ifa_next }) {
+            let flags = Int32(ptr.pointee.ifa_flags)
+            guard (flags & (IFF_UP | IFF_RUNNING | IFF_LOOPBACK)) == (IFF_UP | IFF_RUNNING) else { continue }
+            guard let ifaAddr = ptr.pointee.ifa_addr, ifaAddr.pointee.sa_family == UInt8(AF_INET) else { continue }
+
+            let rawName = String(cString: ptr.pointee.ifa_name)
+            let lower = rawName.lowercased()
+            let isLan = (lower == "en0" || lower == "en1" || lower.hasPrefix("bridge"))
+            if !isLan || lower.hasPrefix("pdp_ip") || lower.hasPrefix("utun") || lower.hasPrefix("ipsec") || lower.hasPrefix("awdl") || lower.hasPrefix("llw") {
+                continue
+            }
+
+            var hostBuf = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard getnameinfo(ifaAddr, socklen_t(ifaAddr.pointee.sa_len), &hostBuf, socklen_t(hostBuf.count), nil, 0, NI_NUMERICHOST) == 0 else {
+                continue
+            }
+            let ip = String(cString: hostBuf)
+            if ip.isEmpty || ip.hasPrefix("127.") || ip.hasPrefix("169.254.") || !seen.insert(ip).inserted { continue }
+
+            var broadcast = ""
+            if (flags & IFF_BROADCAST) != 0,
+               let dst = ptr.pointee.ifa_dstaddr,
+               dst.pointee.sa_family == UInt8(AF_INET) {
+                var bHost = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                if getnameinfo(dst, socklen_t(dst.pointee.sa_len), &bHost, socklen_t(bHost.count), nil, 0, NI_NUMERICHOST) == 0 {
+                    broadcast = String(cString: bHost)
+                }
+            }
+            if broadcast.isEmpty,
+               let mask = ptr.pointee.ifa_netmask,
+               mask.pointee.sa_family == UInt8(AF_INET) {
+                let ipRaw = ifaAddr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
+                let maskRaw = mask.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
+                var bIn = in_addr(s_addr: ipRaw | ~maskRaw)
+                var bBuf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+                if inet_ntop(AF_INET, &bIn, &bBuf, socklen_t(INET_ADDRSTRLEN)) != nil {
+                    broadcast = String(cString: bBuf)
+                }
+            }
+            if broadcast.isEmpty { broadcast = "255.255.255.255" }
+            let idx = Int32(if_nametoindex(rawName))
+            out.append(WifiIface(name: rawName, ip: ip, broadcast: broadcast, ifIndex: idx))
+        }
+        return out
+    }
+
+    /// Well-known printer Wi-Fi Direct gateway IPs when the iPad is currently joined to that subnet.
+    static func wifiDirectCandidateIps() -> [String] {
+        var out: [String] = []
+        for iface in wifiInterfaces() {
+            if iface.ip.hasPrefix("192.168.223.") && !out.contains("192.168.223.1") { out.append("192.168.223.1") }
+            if iface.ip.hasPrefix("192.168.0.") && !out.contains("192.168.0.1") { out.append("192.168.0.1") }
+            if iface.ip.hasPrefix("192.168.118.") && !out.contains("192.168.118.1") { out.append("192.168.118.1") }
+        }
+        return out
+    }
+
+    private static func sendBroadcastAndListen(
+        iface: WifiIface,
+        port: UInt16,
+        payloads: [Data],
+        timeout: TimeInterval,
+        selfIps: Set<String>,
+        validReply: ((Data) -> Bool)?
+    ) -> [String] {
+        let sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+        guard sock >= 0 else { return [] }
+        defer { close(sock) }
+
+        var on: Int32 = 1
+        _ = setsockopt(sock, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size))
+        _ = setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &on, socklen_t(MemoryLayout<Int32>.size))
+        if iface.ifIndex > 0 {
+            var boundIf = iface.ifIndex
+            _ = setsockopt(sock, IPPROTO_IP, IP_BOUND_IF, &boundIf, socklen_t(MemoryLayout<Int32>.size))
+        }
+        var rcvTv = timeval(tv_sec: 0, tv_usec: 250_000)
+        _ = setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &rcvTv, socklen_t(MemoryLayout<timeval>.size))
+
+        var local = sockaddr_in()
+        local.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        local.sin_family = sa_family_t(AF_INET)
+        local.sin_port = 0
+        local.sin_addr.s_addr = INADDR_ANY
+        let bindRes = withUnsafePointer(to: &local) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(sock, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        guard bindRes >= 0 else { return [] }
+
+        var dests: [String] = [iface.broadcast]
+        if iface.broadcast != "255.255.255.255" { dests.append("255.255.255.255") }
+
+        func blast() {
+            for destIp in dests {
+                var dest = sockaddr_in()
+                dest.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+                dest.sin_family = sa_family_t(AF_INET)
+                dest.sin_port = port.bigEndian
+                guard inet_pton(AF_INET, destIp, &dest.sin_addr) == 1 else { continue }
+                for pkt in payloads {
+                    pkt.withUnsafeBytes { rawBuf in
+                        guard let base = rawBuf.baseAddress else { return }
+                        _ = withUnsafePointer(to: &dest) {
+                            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                                sendto(sock, base, pkt.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let start = Date()
+        let deadline = start.addingTimeInterval(timeout)
+        var resent = false
+        blast()
+
+        var found = Set<String>()
+        var buf = [UInt8](repeating: 0, count: 2048)
+        while Date() < deadline {
+            if !resent && Date().timeIntervalSince(start) >= 0.35 {
+                resent = true
+                blast()
+            }
+            var sender = sockaddr_in()
+            var senderLen = socklen_t(MemoryLayout<sockaddr_in>.size)
+            let n: Int = withUnsafeMutablePointer(to: &sender) { sPtr in
+                sPtr.withMemoryRebound(to: sockaddr.self, capacity: 1) { saPtr in
+                    buf.withUnsafeMutableBytes { bPtr in
+                        recvfrom(sock, bPtr.baseAddress, bPtr.count, 0, saPtr, &senderLen)
+                    }
+                }
+            }
+            if n <= 0 { continue }
+            var senderIn = sender.sin_addr
+            var ipBuf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+            guard inet_ntop(AF_INET, &senderIn, &ipBuf, socklen_t(INET_ADDRSTRLEN)) != nil else { continue }
+            let senderIp = String(cString: ipBuf)
+            if senderIp.isEmpty || senderIp == "0.0.0.0" || senderIp.hasPrefix("127.") || selfIps.contains(senderIp) {
+                continue
+            }
+            let replyData = Data(buf[0..<n])
+            if let check = validReply, !check(replyData) { continue }
+            found.insert(senderIp)
+        }
+        return Array(found).sorted()
+    }
+
+    /// Discovers Epson network printers (L8050, L3250, L18050, L805, etc.) via ENPC UDP port 3289 broadcast ("EPSONQ").
+    static func discoverEpsonEnpc(timeout: TimeInterval = 2.4) -> [String] {
+        let ifaces = wifiInterfaces()
+        guard !ifaces.isEmpty else { return [] }
+        let selfIps = Set(ifaces.map { $0.ip })
+        let payloads: [Data] = [
+            Data([0x45, 0x50, 0x53, 0x4F, 0x4E, 0x51, 0x03, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00]),
+            Data([0x45, 0x50, 0x53, 0x4F, 0x4E, 0x51, 0x03, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+        ]
+        let replyMagic: [UInt8] = [0x45, 0x50, 0x53, 0x4F, 0x4E, 0x71] // "EPSONq"
+        let lock = NSLock()
+        var found = Set<String>()
+        let grp = DispatchGroup()
+        for iface in ifaces {
+            grp.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                let ips = sendBroadcastAndListen(
+                    iface: iface,
+                    port: 3289,
+                    payloads: payloads,
+                    timeout: timeout,
+                    selfIps: selfIps,
+                    validReply: { data in
+                        data.count >= 6 && Array(data.prefix(6)) == replyMagic
+                    }
+                )
+                lock.lock()
+                for ip in ips { found.insert(ip) }
+                lock.unlock()
+                grp.leave()
+            }
+        }
+        _ = grp.wait(timeout: .now() + timeout + 0.6)
+        return Array(found).sorted()
+    }
+
+    /// Discovers SNMP-enabled printers via UDP port 161 broadcast (hrDeviceDescr.1).
+    static func discoverSnmpPrinters(timeout: TimeInterval = 2.2) -> [String] {
+        let ifaces = wifiInterfaces()
+        guard !ifaces.isEmpty else { return [] }
+        let selfIps = Set(ifaces.map { $0.ip })
+        let req = snmpBuildGet(oid: [1, 3, 6, 1, 2, 1, 25, 3, 2, 1, 3, 1], reqId: 1)
+        let lock = NSLock()
+        var found = Set<String>()
+        let grp = DispatchGroup()
+        for iface in ifaces {
+            grp.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                let ips = sendBroadcastAndListen(
+                    iface: iface,
+                    port: 161,
+                    payloads: [req],
+                    timeout: timeout,
+                    selfIps: selfIps,
+                    validReply: { data in
+                        !snmpParseOctetString(data).isEmpty
+                    }
+                )
+                lock.lock()
+                for ip in ips { found.insert(ip) }
+                lock.unlock()
+                grp.leave()
+            }
+        }
+        _ = grp.wait(timeout: .now() + timeout + 0.6)
+        return Array(found).sorted()
     }
 
     private static func firstRegexMatch(_ text: String, _ pattern: String) -> String? {
@@ -1806,6 +2156,6 @@ enum EscprNet {
                 }
             }
         }
-        throw Failure.message("Could not reach LPD print queue on \(ip):\(port) (rejected \(tried.joined(separator: ", ")); \(lastQueueErr)).", unreached: false)
+        throw Failure.message("Could not reach LPD print queue on \(ip):\(port) (rejected \(tried.joined(separator: ", ")); \(lastQueueErr)).", unreached: true)
     }
 }

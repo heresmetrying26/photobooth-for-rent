@@ -37513,14 +37513,17 @@ If you want to offset all timestamps of a track such that the first one is zero,
                 Wi-Fi &amp; USB printers</button>
               <button type="button" class="action-btn" id="wifiPrinterTestBtn"
                 style="display:none;width:auto;margin:0 0 8px 0;">Test print</button>
+              <button type="button" class="action-btn" id="wifiReadyCheckBtn"
+                style="display:none;width:auto;margin:0 0 8px 0;">Check Printer &amp; QR Ready</button>
             </div>
             <p class="panel-hint" id="wifiPrinterStatus" style="margin:4px 0 6px;"></p>
+            <div id="wifiReadyBox" style="display:none;margin:0 0 8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:13px;line-height:1.5;white-space:pre-line;"></div>
             <div id="wifiPrinterList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;"></div>
             <!-- iPad + a printer on its own Wi-Fi Direct network (192.168.223.x): the app switches the iPad back to that Wi-Fi before printing (wdEnsureOnPrinterWifi) -->
             <div id="wdJoinBox" style="display:none;margin:2px 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;">
               <label class="sub-label" style="display:block;margin:0 0 2px;">Printer&rsquo;s own Wi-Fi</label>
-              <p class="panel-hint" style="margin:0 0 8px;">Type the printer&rsquo;s Wi-Fi name (it starts with DIRECT-) and its password once. Both are on the printer&rsquo;s network status sheet. Before each print, the app switches this iPad back to that Wi-Fi if it has moved to another one. That Wi-Fi has no internet, so use it with Offline mode.</p>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <p class="panel-hint" id="wdJoinAutoHint" style="margin:0 0 8px;">Type the printer&rsquo;s Wi-Fi name (it starts with DIRECT-) and its password once. Both are on the printer&rsquo;s network status sheet. Before each print, the app switches this iPad back to that Wi-Fi if it has moved to another one. Epson blocks offline guest QR on DIRECT- Wi-Fi &mdash; use a pocket Wi-Fi router for offline QR, or use a Cellular iPad with Blank Router below for online QR.</p>
+              <div id="wdJoinAutoRow" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                 <input type="text" id="wdJoinSsid" class="printer-input" placeholder="Wi-Fi name, e.g. DIRECT-AB12CD34" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="32" style="flex:2;min-width:170px;">
                 <input type="text" id="wdJoinPass" class="printer-input" placeholder="Password" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="63" style="flex:1;min-width:120px;">
               </div>
@@ -37529,6 +37532,10 @@ If you want to offset all timestamps of a track such that the first one is zero,
                 <button type="button" class="action-btn" id="wdJoinRemove" style="display:none;width:auto;margin:0;">Stop switching</button>
               </div>
               <p class="panel-hint" id="wdJoinStatus" style="margin:6px 0 0;"></p>
+              <details id="wdPlanBHelp" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line);">
+                <summary style="cursor:pointer;font-weight:700;font-size:13px;">Cellular iPad (with SIM)? Keep Online QR while on Wi-Fi Direct</summary>
+                <p class="panel-hint" style="margin:6px 0 0;">On a Wi-Fi + Cellular iPad, join the printer&rsquo;s <b>DIRECT-</b> Wi-Fi in iPad <b>Settings &rsaquo; Wi-Fi</b>, tap <b>(i) &rsaquo; Configure IP &rsaquo; Manual</b>, set IP Address <code>192.168.223.10</code>, Subnet Mask <code>255.255.255.0</code>, and leave <b>Router blank</b>, then tap <b>Save</b>. Prints go to the Epson while Online QR uploads use your iPad&rsquo;s 4G/5G SIM. (Wi-Fi-only iPads need a pocket Wi-Fi router for guest QR.)</p>
+              </details>
             </div>
             <details class="pb-more" id="wifiMoreDetails" style="margin-top:6px;">
               <summary>Printer options, manual IP &amp; troubleshooting <small>Quality, add by IP, reports &amp; calibration</small></summary>
@@ -75971,12 +75978,31 @@ async function encodeMp4(framesObj, opts) {
       // iPad app, Wi-Fi photo printer: after the printer took a photo the app keeps watching it, and says here when it did not
       // print (out of paper, a jam, switched off). It shows as a message and never holds the booth up.
       window.__PBIppWarn = function (r) {
-        try { const m = r && r.message; if (m) showToast(String(m), 9000); } catch (e) { }
+        try {
+          const m = r && r.message;
+          if (m) {
+            if (typeof window.pbDiag === 'function') window.pbDiag('ERR', 'Printer warning: ' + String(m).slice(0, 220), null, true);
+            showToast(String(m), 9000);
+          }
+        } catch (e) { }
       };
       window.__PBNetResult = function (r) {
         const j = r && wifiJobs[r.job];
         if (!j) return;
         delete wifiJobs[r.job];
+        try {
+          if (typeof window.pbDiag === 'function') {
+            const ms = j.t0 ? Math.round(Date.now() - j.t0) : 0;
+            const me = (typeof deviceWifiIpNow === 'function' ? deviceWifiIpNow() : '') || '';
+            const netNote = !r.ok && me ? (' [device=' + me + ']') : '';
+            window.pbDiag(
+              r.ok ? 'PRINT' : 'ERR',
+              'Wi-Fi print job ' + (r.ok ? ('finished OK (' + ms + 'ms)') : ('FAILED (' + ms + 'ms): ' + String(r.error || 'the printer did not answer').slice(0, 220) + netNote)),
+              { state: r.ok ? 'end' : 'error', job: String(r.job || ''), ms: ms },
+              !r.ok
+            );
+          }
+        } catch (e) { }
         if (r.ok && r.waitWarning) { try { showToast('Printer needs attention (' + r.waitWarning + ') — showing QR now.', 8000); } catch (e) { } }
         if (r.ok) j.res(r); else j.rej(new Error(r.error || 'The printer did not answer.'));
       };
@@ -75993,6 +76019,16 @@ async function encodeMp4(framesObj, opts) {
       // An error that means nothing reached the printer: the other way of sending can still be tried.
       // ("connection reset" / "broken pipe" are NOT in this list: those happen after the photo started to go out.)
       function wifiJobNeverSent(e) { return /could not reach|failed to connect|connection refused|refused the connection|connect timed out|econnrefused|etimedout|ehostunreach|enetunreach|unreachable|no route to host|did not answer within/i.test((e && e.message) || ''); }
+      // iPad: printers that do not support Apple AirPrint (Epson L8050 / L-series ESC/P-R, LAN raw thermal receipt printers, or a
+      // printer on its own Wi-Fi Direct network 192.168.223.x) never appear in the iPad AirPrint sheet. Falling back to AirPrint
+      // when they fail only covers the real Wi-Fi error behind "No AirPrint Printers Found".
+      function iosSkipAirPrintFallback(p) {
+        if (!IOS_APP || !p || p.dialog) return false;
+        if (p.escpr || p.epsonL || p.raw || isEpsonL8050(p) || epsonLNetPrinter(p)) return true;
+        const pip = String(p.ip || '').split(':')[0].trim();
+        if (/^192\.168\.223\./.test(pip)) return true;
+        return false;
+      }
       // iPad: a Wi-Fi printer that never answered. Almost always the iPad is on another Wi-Fi than the printer: an Epson on its own
       // Wi-Fi Direct network (192.168.223.x) has no internet, so iPadOS often moves back to a known Wi-Fi. The iPad's own address
       // (pushed by the app on every network change) says which, so the operator reads what to do instead of "port 9100: timed out".
@@ -76067,24 +76103,66 @@ async function encodeMp4(framesObj, opts) {
         })();
         return wdJoining;
       }
+      function iosCellularNow() {
+        try {
+          return !!(IOS_APP && typeof window !== 'undefined' && (window.__pbIosCellular === true || (window.__PBLocal && typeof window.__PBLocal.isCellular === 'function' && window.__PBLocal.isCellular())));
+        } catch (e) { return false; }
+      }
+      // Classifies the iPad + Epson L8050 networking setup for Plan A (pocket router / hotspot) vs Plan B (Wi-Fi Direct + Cellular Blank Router).
+      function ipadPrintQrPlan(myIp, printerIp, cellular, reachable) {
+        const me = String(myIp || '').trim();
+        const pip = String(printerIp || '').split(':')[0].trim();
+        const onWd = /^192\.168\.223\./.test(me);
+        const targetWd = /^192\.168\.223\./.test(pip);
+        if (!me) return { mode: 'no-wifi', ok: false, qr: 'none', msg: 'iPad is not on Wi-Fi yet. Join your pocket Wi-Fi router (Plan A) or the printer\u2019s DIRECT- Wi-Fi (Plan B).' };
+        if (pip && ipSubnet24(me) !== ipSubnet24(pip)) {
+          return {
+            mode: 'mismatch', ok: false, qr: onWd ? 'blocked' : 'local',
+            msg: 'iPad (' + me + ') and printer (' + pip + ') are on different Wi-Fi networks.' + (targetWd ? ' Join the printer\u2019s DIRECT- Wi-Fi, or add the printer\u2019s pocket-router IP instead.' : ' Put both on the same pocket Wi-Fi router or hotspot.')
+          };
+        }
+        if (reachable === false) {
+          if (onWd) {
+            return { mode: 'unreachable', ok: false, qr: cellular ? 'online-cellular' : 'blocked', msg: 'On DIRECT- Wi-Fi (' + me + '), but the printer (' + (pip || '192.168.223.1') + ') did not answer. Check printer power, confirm IP is 192.168.223.1, and check iPad Settings > photobooth4u > Local Network.' };
+          }
+          return { mode: 'unreachable', ok: false, qr: 'isolated', msg: 'Same network (' + me + '), but the printer did not answer. If using a phone hotspot, it may block devices from reaching each other (AP isolation) \u2014 use a pocket Wi-Fi router (Plan A) or Cellular iPad Blank Router (Plan B). Also check printer power and Local Network permission.' };
+        }
+        if (onWd && cellular) {
+          return { mode: 'plan-b', ok: true, qr: 'online-cellular', msg: 'Plan B active (Wi-Fi Direct + Cellular) \u2713 Printing goes to ' + (pip || '192.168.223.1') + ' over Wi-Fi Direct while Online QR uploads use Cellular data.' };
+        }
+        if (onWd) {
+          return { mode: 'direct-only', ok: true, qr: 'blocked', msg: 'Print-only on DIRECT- Wi-Fi (' + me + ') \u26a0\ufe0f Epson blocks guests\u2019 phones from opening Offline QR here. For Offline QR + printing use a pocket Wi-Fi router (Plan A). On a Cellular iPad, set DIRECT- IP to Manual 192.168.223.10 / 255.255.255.0 with Router blank for Online QR (Plan B).' };
+        }
+        return { mode: 'plan-a', ok: true, qr: 'offline-lan', msg: 'Plan A ready (Pocket Wi-Fi / Hotspot: ' + me + ') \u2713 Direct printing and Offline Guest QR share this network.' };
+      }
       function wdJoinRender() {
         const box = document.getElementById('wdJoinBox');
         if (!box) return;
         const p = wifiPrinter;
-        const show = !!(IOS_APP && typeof window.__PBJoinWifi === 'function' && p && !p.usb && !p.dialog && /^192\.168\.223\./.test(wdHost(p)));
+        const show = !!(IOS_APP && p && !p.usb && !p.dialog && /^192\.168\.223\./.test(wdHost(p)));
         box.style.display = show ? '' : 'none';
         if (!show) return;
-        const c = wdJoinAll()[wdHost(p)] || {};
+        const canAutoJoin = typeof window.__PBJoinWifi === 'function';
+        const autoRow = document.getElementById('wdJoinAutoRow');
+        const autoHint = document.getElementById('wdJoinAutoHint');
+        if (autoRow) autoRow.style.display = canAutoJoin ? 'flex' : 'none';
+        if (autoHint) autoHint.style.display = canAutoJoin ? '' : 'none';
+        const c = canAutoJoin ? (wdJoinAll()[wdHost(p)] || {}) : {};
         const si = document.getElementById('wdJoinSsid'), pi = document.getElementById('wdJoinPass');
         if (si && pi && document.activeElement !== si && document.activeElement !== pi) { si.value = c.ssid || ''; pi.value = c.pass || ''; }
         const rm = document.getElementById('wdJoinRemove');
-        if (rm) rm.style.display = c.ssid ? '' : 'none';
+        if (rm) rm.style.display = (canAutoJoin && c.ssid) ? '' : 'none';
         const st = document.getElementById('wdJoinStatus');
         if (st && !st.dataset.busy) {
           const on = wdOnPrinterWifi(p);
-          st.textContent = c.ssid
-            ? 'Saved. Before each print this iPad switches back to ' + c.ssid + ' if it has moved.' + (on === true ? ' It is on the printer\u2019s Wi-Fi now \u2713' : on === false ? ' It is on another Wi-Fi right now.' : '')
-            : 'Not saved yet: the app will not switch Wi-Fi for you.';
+          const cell = iosCellularNow();
+          if (on === true && cell) {
+            st.textContent = 'Plan B active \u2713 On the printer\u2019s Wi-Fi Direct and Cellular data is active, so Online QR works alongside printing.';
+          } else {
+            st.textContent = c.ssid
+              ? 'Saved. Before each print this iPad switches back to ' + c.ssid + ' if it has moved.' + (on === true ? ' It is on the printer\u2019s Wi-Fi now \u2713' : on === false ? ' It is on another Wi-Fi right now.' : '')
+              : (on === true ? 'On the printer\u2019s Wi-Fi Direct now \u2713 (print-only unless Cellular Blank Router is set below).' : 'Not saved yet: the app will not switch Wi-Fi for you.');
+          }
         }
       }
       // Pack pages for WebView -> native print bridge: identical copies of one sheet are encoded once with copies=N
@@ -76159,8 +76237,20 @@ async function encodeMp4(framesObj, opts) {
       function wifiJob(start, timeoutMs) {
         return new Promise((res, rej) => {
           const id = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-          wifiJobs[id] = { res, rej };
-          setTimeout(() => { if (wifiJobs[id]) { delete wifiJobs[id]; rej(new Error('The printer took too long to answer.')); } }, Math.max(120000, Number(timeoutMs) || 0));
+          const t0 = Date.now();
+          wifiJobs[id] = { res, rej, t0 };
+          setTimeout(() => {
+            if (wifiJobs[id]) {
+              delete wifiJobs[id];
+              try {
+                if (typeof window.pbDiag === 'function') {
+                  const me = (typeof deviceWifiIpNow === 'function' ? deviceWifiIpNow() : '') || '';
+                  window.pbDiag('ERR', 'Wi-Fi print job FAILED (' + Math.round(Date.now() - t0) + 'ms): timed out waiting for app or printer' + (me ? ' [device=' + me + ']' : ''), { state: 'error', job: id }, true);
+                }
+              } catch (e) { }
+              rej(new Error('The printer took too long to answer.'));
+            }
+          }, Math.max(120000, Number(timeoutMs) || 0));
           try { start(id); } catch (e) { delete wifiJobs[id]; rej(e); }
         });
       }
@@ -76596,6 +76686,10 @@ async function encodeMp4(framesObj, opts) {
         }
         try { wifiSyncForSize(); } catch (e) { }
       }
+      function iosCanScanPrinters() {
+        return !!(IOS_APP && window.__PBNet && typeof window.__PBNet.supportsScan === 'function' && window.__PBNet.supportsScan());
+      }
+      let _wifiDismissedNote = '';
       function wifiList() {
         try { return JSON.parse(window.__PBNet.list()) || { printers: [], scanning: false }; } catch (e) { return { printers: [], scanning: false }; }
       }
@@ -76610,6 +76704,7 @@ async function encodeMp4(framesObj, opts) {
           bd.type = 'button'; bd.className = 'action-btn'; bd.style.cssText = 'width:auto;margin:0;text-align:left;';
           bd.textContent = (wifiPrinter && wifiPrinter.dialog ? '\u2713 ' : '') + (IOS_APP ? (apInfo && apInfo.name ? 'AirPrint (Silent): ' + apInfo.name : 'AirPrint \u00b7 wireless photo printer') : 'Android print screen \u00b7 any printer');
           bd.addEventListener('click', () => {
+            _wifiDismissedNote = String((d && d.addNote) || '');
             wifiSave({ ip: IOS_APP ? 'ios:airprint' : 'android:dialog', name: IOS_APP ? (apInfo && apInfo.name ? 'AirPrint (' + apInfo.name + ')' : 'AirPrint') : 'Android print dialog', dialog: true });
             showToast(IOS_APP ? (apInfo && apInfo.name ? 'Prints will send silently to ' + apInfo.name + '.' : 'Prints will open the AirPrint sheet.') : 'Prints will open the Android print screen.', 3500);
             wifiRenderList(wifiList());
@@ -76759,6 +76854,7 @@ async function encodeMp4(framesObj, opts) {
               showToast(p.name + ' is detected, but requires the System Print Dialog or Print Station.' + idTxt, pbDebug() ? 10000 : 5000);
               return;
             }
+            _wifiDismissedNote = String((d && d.addNote) || '');
             wifiSave({ ip: p.ip, name: p.name, ipp: !!p.ipp, raw: !!p.raw, usb: !!p.usb, escpr: !!p.escpr, lpd: !!p.lpd, escp2: !!p.escp2, canon: !!p.canon, canonModel: p.canonModel || '', selphy: !!p.selphy, dnp: !!p.dnp, dnpModel: p.dnpModel || '', epsonL: !!p.epsonL, epsonModel: p.epsonModel || '', l3210HiRes: !!p.l3210HiRes, borderless: !!p.borderless, bcap: !!p.bcap, info: p.info || '', vid: p.vid || 0, pid: p.pid || 0, qualities: p.qualities || [], colorModes: p.colorModes || [], mediaTypes: p.mediaTypes || [] });
             showToast('Printer selected: ' + p.name, 3000);
             wifiRenderList(wifiList());
@@ -76785,21 +76881,30 @@ async function encodeMp4(framesObj, opts) {
         if (st && !wifiPrinter) {
           const prog = d.total ? ' ' + Math.min(d.checked || 0, d.total) + ' of ' + d.total + ' addresses checked.' : '';
           st.textContent = IOS_APP
-            ? (d.printers.length ? 'Pick AirPrint above or tap a saved Wi-Fi printer below.' : 'Pick an AirPrint wireless photo printer above (supports Silent Auto-Print), or add a Wi-Fi printer by its IP below (a photo printer that is not AirPrint, such as an Epson L8050, or a LAN thermal receipt printer).')
+            ? (d.scanning ? 'Scanning Wi-Fi for printers…' + (d.printers.length ? ' Tap a printer below.' : '')
+              : d.printers.length ? 'Pick AirPrint above or tap a Wi-Fi printer below.'
+                : iosCanScanPrinters()
+                  ? 'Pick an AirPrint wireless photo printer above (supports Silent Auto-Print), tap Find Wi-Fi printers, or add a Wi-Fi printer by its IP below (such as an Epson L8050 or LAN thermal receipt printer).'
+                  : 'Pick an AirPrint wireless photo printer above (supports Silent Auto-Print), or add a Wi-Fi printer by its IP below (a photo printer that is not AirPrint, such as an Epson L8050, or a LAN thermal receipt printer).')
             : (d.scanning ? 'Scanning for printers…' + (d.printers.length ? ' Select a printer below.' : '')
               : d.printers.length ? 'Select a printer below.'
                 : 'No printers found. Ensure Wi-Fi printers are on the same network or USB printers are connected via USB-OTG.');
+        } else if (st && IOS_APP && d.scanning) {
+          st.textContent = 'Scanning Wi-Fi for printers…';
         }
-        if (st && d.addNote) st.textContent = d.addNote;
+        if (st && d.addNote && d.addNote !== _wifiDismissedNote) st.textContent = d.addNote;
         try { wifiOptsUI(); } catch (e) { }
         try { wdJoinRender(); } catch (e) { }
       }
       function wifiScan() {
         if (!wifiNetAvailable()) return;
+        const iosScan = iosCanScanPrinters();
+        if (IOS_APP && !iosScan) return;
+        _wifiDismissedNote = '';
         try { window.__PBNet.scan(); } catch (e) { return; }
         clearInterval(wifiScanTimer);
         const fb = document.getElementById('wifiPrinterFindBtn');
-        if (fb) fb.textContent = 'Scanning Wi-Fi & USB…';
+        if (fb) fb.textContent = iosScan ? 'Scanning Wi-Fi…' : 'Scanning Wi-Fi & USB…';
         const t0 = Date.now();
         const tick = () => {
           const d = wifiList();
@@ -76807,7 +76912,7 @@ async function encodeMp4(framesObj, opts) {
           if (!d.scanning || Date.now() - t0 > 50000) {
             clearInterval(wifiScanTimer);
             wifiScanTimer = null;
-            if (fb) fb.textContent = 'Find Wi-Fi & USB printers';
+            if (fb) fb.textContent = iosScan ? 'Find Wi-Fi printers' : 'Find Wi-Fi & USB printers';
           }
         };
         wifiScanTimer = setInterval(tick, 1000);
@@ -76822,6 +76927,10 @@ async function encodeMp4(framesObj, opts) {
         if (forget) forget.style.display = wifiPrinter ? '' : 'none';
         const tst = document.getElementById('wifiPrinterTestBtn');
         if (tst) tst.style.display = wifiPrinter ? '' : 'none';
+        const rdyBtn = document.getElementById('wifiReadyCheckBtn'), rdyBox = document.getElementById('wifiReadyBox');
+        const showRdy = !!(IOS_APP && wifiPrinter && !wifiPrinter.dialog && !wifiPrinter.usb);
+        if (rdyBtn) rdyBtn.style.display = showRdy ? '' : 'none';
+        if (rdyBox && !showRdy) rdyBox.style.display = 'none';
         const pset = document.getElementById('wifiPrinterSettingsBtn');
         if (pset) pset.style.display = window.__PBPrint && typeof window.__PBPrint.openPrintSettings === 'function' ? '' : 'none';
         // The printer report (Android app): Wi-Fi IPP capabilities and/or USB interface probe (7/1/4 vs 7/1/2), to copy for diagnostics.
@@ -76855,12 +76964,18 @@ async function encodeMp4(framesObj, opts) {
         const dg = document.getElementById('wifiDiag');
         if (dg) dg.style.display = pbDebug() && wifiPrinter && wifiPrinter.escp2 ? '' : 'none';
         const fb = document.getElementById('wifiPrinterFindBtn');
-        if (fb) fb.style.display = IOS_APP ? 'none' : '';
+        const iosScan = iosCanScanPrinters();
+        if (fb) {
+          fb.style.display = (IOS_APP && !iosScan) ? 'none' : '';
+          if (IOS_APP && iosScan && !wifiScanTimer) fb.textContent = 'Find Wi-Fi printers';
+        }
         if (IOS_APP) {
           const wLbl = row.querySelector('.sub-label');
           const wHint = row.querySelector('.panel-hint');
           if (wLbl) wLbl.textContent = 'AirPrint & Wi-Fi Printers';
-          if (wHint && wHint.id !== 'wifiPrinterStatus') wHint.textContent = 'Pick a wireless AirPrint photo printer (supports Silent Auto-Print), tap Connect Epson L8050 · Wi-Fi Direct (192.168.223.1), or add a router Wi-Fi printer by IP below (Epson L8050 or LAN thermal receipt printer).';
+          if (wHint && wHint.id !== 'wifiPrinterStatus') wHint.textContent = iosScan
+            ? 'Pick a wireless AirPrint photo printer (supports Silent Auto-Print), tap Find Wi-Fi printers to auto-detect Epson L8050 / router Wi-Fi printers, tap Connect Epson L8050 · Wi-Fi Direct (192.168.223.1), or add a printer by IP below.'
+            : 'Pick a wireless AirPrint photo printer (supports Silent Auto-Print), tap Connect Epson L8050 · Wi-Fi Direct (192.168.223.1), or add a router Wi-Fi printer by IP below (Epson L8050 or LAN thermal receipt printer).';
         }
         if (st && wifiPrinter && wifiPrinter.dialog) {
           const apInfo = (() => { try { return (IOS_APP && typeof window.__PBPrint.savedAirPrint === 'function') ? JSON.parse(window.__PBPrint.savedAirPrint() || '{}') : {}; } catch (e) { return {}; } })();
@@ -76876,6 +76991,54 @@ async function encodeMp4(framesObj, opts) {
         if (f) f.addEventListener('click', wifiScan);
         const t = document.getElementById('wifiPrinterTestBtn');
         if (t) t.addEventListener('click', wifiTestPrint);
+        const rdy = document.getElementById('wifiReadyCheckBtn');
+        if (rdy) rdy.addEventListener('click', async () => {
+          const box = document.getElementById('wifiReadyBox');
+          const p = wifiPrinter;
+          if (!box || !p || p.dialog || p.usb) return;
+          rdy.disabled = true;
+          box.style.display = 'block';
+          box.textContent = 'Checking iPad Wi-Fi, printer ports, paper/ink status & Guest QR…';
+          try {
+            const myIp = deviceWifiIpNow();
+            const lanUrl = lanBaseNow();
+            let cell = iosCellularNow();
+            let reachable = null;
+            const lines = [];
+            lines.push('1. iPad Wi-Fi: ' + (myIp || 'not connected'));
+            if (window.__PBNet && typeof window.__PBNet.checkPrinter === 'function') {
+              const res = await window.__PBNet.checkPrinter(p.ip);
+              if (res && typeof res.cellular === 'boolean') cell = res.cellular;
+              if (res && res.ok && res.reachable) {
+                reachable = true;
+                const openPorts = [];
+                if (res.ports && res.ports.ipp) openPorts.push('IPP ' + res.ports.ipp);
+                if (res.ports && res.ports.lpd) openPorts.push('LPD ' + res.ports.lpd);
+                if (res.ports && res.ports.raw) openPorts.push('Raw ' + res.ports.raw);
+                lines.push('2. Printer (' + (res.ip || p.ip) + '): Reachable \u2713' + (res.model ? ' · ' + res.model : '') + (openPorts.length ? ' (' + openPorts.join(', ') + ')' : ''));
+                if (res.snmpSummary) {
+                  lines.push('3. Printer status: ' + (res.snmpFaults && res.snmpFaults.length ? '\u26a0\ufe0f ' : '\u2713 ') + res.snmpSummary);
+                } else {
+                  lines.push('3. Printer status: Ready (no SNMP alerts)');
+                }
+              } else {
+                reachable = false;
+                lines.push('2. Printer (' + p.ip + '): \u274c Not reachable on ports 631 / 515 / 9100. Check power, Wi-Fi, and iPad Settings > photobooth4u > Local Network.');
+              }
+            } else {
+              lines.push('2. Printer (' + p.ip + '): Tap Test print to verify connection (update iPad app for instant port & paper/ink check).');
+            }
+            const plan = ipadPrintQrPlan(myIp, p.ip, cell, reachable);
+            lines.push('4. Print + QR setup: ' + plan.msg);
+            if (plan.mode === 'plan-a' && reachable !== false && lanUrl) lines.push('   Guest QR address: ' + lanUrl + ' \u2713');
+            box.textContent = lines.join('\n');
+            try { if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'Booth ready check: ' + lines.join(' | ').slice(0, 320), null, false); } catch (e) { }
+          } catch (err) {
+            box.textContent = 'Check failed: ' + ((err && err.message) || err);
+          } finally {
+            rdy.disabled = false;
+          }
+        });
         const wjSave = document.getElementById('wdJoinSave'), wjRm = document.getElementById('wdJoinRemove'), wjSt = document.getElementById('wdJoinStatus');
         if (wjSave) wjSave.addEventListener('click', async () => {
           const p = wifiPrinter;
@@ -77192,13 +77355,28 @@ async function encodeMp4(framesObj, opts) {
           const sig = JSON.stringify([!!(d && d.scanning), ((d && d.printers) || []).map(q => [q.ip, q.name, q.ipp, q.escpr, q.epsonL, q.l3210HiRes, q.needsPermission, q.borderless, q.qualities && q.qualities.length, q.mediaTypes && q.mediaTypes.length]), wifiPrinter ? [wifiPrinter.ip, !!wifiPrinter.epsonL] : '']);
           if (sig !== _lastWifiPollSig) { _lastWifiPollSig = sig; wifiRenderList(d); }
         }, 3000);
-        if (g) g.addEventListener('click', () => { if (IOS_APP && wifiPrinter && !wifiPrinter.dialog && !wifiPrinter.usb && wifiPrinter.ip && window.__PBNet && typeof window.__PBNet.forgetIp === 'function') { try { window.__PBNet.forgetIp(wifiPrinter.ip); } catch (e) { } } wifiSave(null); wifiRenderList(wifiList()); refreshPrintUI(); });
+        if (IOS_APP) {
+          window.addEventListener('pb-net-change', () => {
+            if (!wifiNetAvailable()) return;
+            const d = wifiList();
+            wifiRenderList(d);
+            if (!d.scanning && wifiScanTimer) {
+              clearInterval(wifiScanTimer);
+              wifiScanTimer = null;
+              const fb = document.getElementById('wifiPrinterFindBtn');
+              if (fb && iosCanScanPrinters()) fb.textContent = 'Find Wi-Fi printers';
+            }
+          });
+        }
+        if (g) g.addEventListener('click', () => { _wifiDismissedNote = ''; if (IOS_APP && wifiPrinter && !wifiPrinter.dialog && !wifiPrinter.usb && wifiPrinter.ip && window.__PBNet && typeof window.__PBNet.forgetIp === 'function') { try { window.__PBNet.forgetIp(wifiPrinter.ip); } catch (e) { } } wifiSave(null); wifiRenderList(wifiList()); refreshPrintUI(); });
         if (a) a.addEventListener('click', () => {
           const inp = document.getElementById('wifiPrinterIp');
           if (!inp || !wifiNetAvailable()) return;
+          _wifiDismissedNote = '';
           if (window.__PBNet.addByIp(inp.value) !== 'ok') { showToast('Invalid IP address. Format: 192.168.1.50', 4000); return; }
           // Address check: say plainly when the address cannot be a printer this device can reach (e.g. a phone's mobile-data address).
           const addrWarn = wifiAddrWarning(inp.value);
+          try { if (typeof window.pbDiag === 'function') window.pbDiag('PRINT', 'Printer added by address ' + String(inp.value).trim() + ' [device=' + (deviceWifiIpNow() || 'unknown') + ']' + (addrWarn ? ' (address warning)' : ''), null, true); } catch (e) { }
           if (addrWarn) {
             showToast(addrWarn, 12000);
             const stw = document.getElementById('wifiPrinterStatus'); if (stw) stw.textContent = addrWarn;
@@ -77909,8 +78087,14 @@ async function encodeMp4(framesObj, opts) {
         run.then(done, done);
         return run;
       }
-      // A queued print that failed: say so, and open system print (AirPrint / Android) so the sheet is not lost.
-      function queuedPrintFailed(why, all, paper) {
+      // A queued print that failed: say so, and open system print (AirPrint / Android) so the sheet is not lost,
+      // except on iPad for direct non-AirPrint printers (Epson L8050, ESC/P-R, LAN raw receipt, Wi-Fi Direct) where
+      // AirPrint only covers the real Wi-Fi error behind "No AirPrint Printers Found".
+      function queuedPrintFailed(why, all, paper, printer) {
+        if (iosSkipAirPrintFallback(printer)) {
+          showToast(why, 12000);
+          return;
+        }
         showToast(why + (IOS_APP ? ' Opening AirPrint instead.' : ' Opening the Android print screen instead.'), 6500);
         try {
           if (window.__PBPrint && typeof window.__PBPrint.print === 'function') {
@@ -78520,7 +78704,7 @@ async function encodeMp4(framesObj, opts) {
             try {
               const wp = wf, wo = wifiOpts(wp);      // this printer and its own settings, fixed now (the paper size may change while the sheet waits)
               const wRun = () => printViaWifi(all, paper, wp, wo);       // wp is the saved printer: a replugged USB printer's new address is filled in
-              const wFail = (wErr) => queuedPrintFailed((wp.usb ? 'USB' : 'Wi-Fi') + ' print failed: ' + ((wErr && wErr.message) || wErr), all, paper);
+              const wFail = (wErr) => queuedPrintFailed((wp.usb ? 'USB' : 'Wi-Fi') + ' print failed: ' + ((wErr && wErr.message) || wErr), all, paper, wp);
               const wHeldRun = () => wRun().then(() => { releasePages(); });
               const wHeldFail = (wErr) => { try { wFail(wErr); } finally { releasePages(); } };
               if (wp.usb && pwAuto && !pwUsbHere(wp) && pwHoldUsb(wp, label, wHeldRun, wHeldFail)) {
@@ -78550,6 +78734,11 @@ async function encodeMp4(framesObj, opts) {
               armAutoPrintAfterFirst(auto === true);
               return true;
             } catch (wErr) {
+              if (iosSkipAirPrintFallback(wf)) {
+                const wm = 'Wi-Fi print failed: ' + (wErr.message || wErr);
+                showToast(wm, 12000);
+                return false;
+              }
               const wm = 'Wi-Fi print failed: ' + (wErr.message || wErr) + ' Opening the print dialog instead.';
               showToast(wm, wm.length > 160 ? 12000 : 6500);
             }
@@ -101886,7 +102075,10 @@ function renderTabletBridgeSetup(info) {
           var wf = wifiPrinter;
           if (wf && !wf.dialog && wifiNetAvailable()) {
             try { await printViaWifi(all, P, wf, wifiOpts(wf)); stSay('Printing on ' + wf.name + ' (' + label + ').'); return; }
-            catch (wErr) { stSay('Wi-Fi print failed: ' + (wErr.message || wErr) + ' Opening the print dialog instead.', true); }
+            catch (wErr) {
+              if (iosSkipAirPrintFallback(wf)) { stSay('Wi-Fi print failed: ' + (wErr.message || wErr), true); return; }
+              stSay('Wi-Fi print failed: ' + (wErr.message || wErr) + ' Opening the print dialog instead.', true);
+            }
           }
           if (window.__PBPrint && typeof window.__PBPrint.print === 'function') {
             var imgs = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92, P);
@@ -101962,7 +102154,10 @@ function renderTabletBridgeSetup(info) {
           var wf = wifiPrinter;
           if (wf && !wf.dialog && wifiNetAvailable()) {
             try { await printViaWifi(all, P, wf, wifiOpts(wf)); return { ok: true, msg: 'Printing on ' + wf.name + ' (' + label + ').' }; }
-            catch (wErr) { showToast('Wi-Fi print failed: ' + (wErr.message || wErr) + ' Opening the print dialog instead.', 6500); }
+            catch (wErr) {
+              if (iosSkipAirPrintFallback(wf)) return { ok: false, msg: 'Wi-Fi print failed: ' + (wErr.message || wErr) };
+              showToast('Wi-Fi print failed: ' + (wErr.message || wErr) + ' Opening the print dialog instead.', 6500);
+            }
           }
           if (window.__PBPrint && typeof window.__PBPrint.print === 'function') {
             var imgs = pbEncodePrintDataUrls(all, 'image/jpeg', 0.92);
@@ -142598,18 +142793,31 @@ function fsAddLiveSummaryRow(ctxEl, f) {                   // shown ONLY when th
         if (signHint) signHint.textContent = 'Print the sign and put it by the booth. Guests’ phones must be on the same Wi-Fi as this tablet to open the photos; add the Wi-Fi below so the sign and each guest’s QR show how to join.';
         if (!(window.__PB && window.__PB.folderPrefix)) driveFolderKeyInput.placeholder = 'Event name';
         try { document.getElementById('deskPhotos').textContent = window.__PBLocal.photosPath() + (IOS_LOCAL ? ' (a copy of each photo is also in Photos)' : ' (a copy of each photo is also in Pictures/photobooth4u)'); } catch (e) { }
-        var lan = document.getElementById('deskLan'), lastBase = null;
+        var lan = document.getElementById('deskLan'), lastBase = null, lastSig = null;
         function renderLan() {
           var base = ''; try { base = window.__PBLocal.lanBase(); } catch (e) { }
-          if (base === lastBase) return;
+          var isCell = !!(IOS_LOCAL && (window.__pbIosCellular === true || (window.__PBLocal && typeof window.__PBLocal.isCellular === 'function' && window.__PBLocal.isCellular())));
+          var sig = base + '|' + (isCell ? '1' : '0');
+          if (sig === lastSig) return;
           var first = lastBase === null;
+          var baseChanged = base !== lastBase;
           lastBase = base;
-          lan.className = 'panel-hint' + (base ? '' : ' bad');
-          lan.textContent = base
-            ? 'Guests open their photos at ' + base + ' ✓ Their phones must be on the same Wi-Fi as this tablet.'
-            : 'This tablet isn’t on a Wi-Fi network, so guests can’t open their photos yet. ' + (window.__PBWifi ? 'Turn on “Make this tablet the booth Wi-Fi” below, or connect it' : 'Connect it') + ' to the booth Wi-Fi router or a phone hotspot (no internet needed).';
+          lastSig = sig;
+          var isEpsonWd = /^https?:\/\/192\.168\.223\./.test(base);
+          if (IOS_LOCAL && isEpsonWd && isCell) {
+            lan.className = 'panel-hint';
+            lan.textContent = 'Plan B active (Wi-Fi Direct + Cellular) ✓ Printing uses the Epson (192.168.223.1) while Online QR uploads use mobile data. (Offline guest QR is blocked by Epson on DIRECT- Wi-Fi — use Online mode for guest QR, or a pocket Wi-Fi router for Offline QR.)';
+          } else if (IOS_LOCAL && isEpsonWd) {
+            lan.className = 'panel-hint bad';
+            lan.textContent = 'This iPad is on the printer’s Wi-Fi Direct (' + base + '). Epson blocks guests’ phones from opening Offline QR on DIRECT- Wi-Fi. Plan A (Offline QR + print): put both the iPad and Epson on a pocket Wi-Fi router. Plan B (Cellular iPad, Online QR + print): set DIRECT- IP to Manual 192.168.223.10, Mask 255.255.255.0, leave Router BLANK.';
+          } else {
+            lan.className = 'panel-hint' + (base ? '' : ' bad');
+            lan.textContent = base
+              ? 'Guests open their photos at ' + base + ' ✓ Their phones must be on the same Wi-Fi as this tablet.'
+              : 'This tablet isn’t on a Wi-Fi network, so guests can’t open their photos yet. ' + (window.__PBWifi ? 'Turn on “Make this tablet the booth Wi-Fi” below, or connect it' : 'Connect it') + ' to the booth Wi-Fi router or a phone hotspot (no internet needed).';
+          }
           // The event's QR points at the tablet's address: refresh it when the address changes.
-          if (!first) { try { if (rawFolderKey()) resolveDriveFolder(); } catch (e) { } }
+          if (!first && baseChanged) { try { if (rawFolderKey()) resolveDriveFolder(); } catch (e) { } }
         }
         renderLan();
         window.addEventListener('pb-lan-change', function () {
